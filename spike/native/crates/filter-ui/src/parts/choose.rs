@@ -72,7 +72,7 @@ pub fn adder(id: impl Into<SharedString>, placeholder: &'static str, names: std:
     };
     let field = state.read(cx).field.clone();
     let focused = field.read(cx).is_focused(window);
-    well(focused).relative().flex().items_center().h(woke_ui::look::tall(22.)).px(px(6.)).child(spot.mark()).child(div().flex_1().min_w_0().child(field)).into_any_element()
+    well(focused).relative().flex().items_center().h(woke_ui::look::tall(22.)).px(px(6.)).children(woke_ui::places::spot(|| "adder")).child(spot.mark()).child(div().flex_1().min_w_0().child(field)).into_any_element()
 }
 const SHOWN: usize = 40;
 fn suggestions(popups: &Entity<Popups>, field: &Entity<Field>, names: &[Str], calls: &Entity<Option<On<String>>>, cx: &App) -> AnyElement {

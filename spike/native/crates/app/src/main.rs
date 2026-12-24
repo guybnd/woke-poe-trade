@@ -70,6 +70,7 @@ fn main() {
     }
     faults::keep_log();
     memory::follow();
+    web::end_left();
     #[cfg(feature = "test-build")]
     made_up::without_window();
     // A start for a try, by hand and without a made-up home, keeps its filters to itself.

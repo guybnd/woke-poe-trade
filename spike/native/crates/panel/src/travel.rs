@@ -210,7 +210,7 @@ impl Panel {
 
     /// The trade site in the app, if the player wants that, else in their browser.
     pub(crate) fn open_link(&self, url: &str, cx: &mut Context<Self>) {
-        if self.web.builtin { cx.emit(PanelEvent::Browse(url.into())) } else { cx.open_url(url) }
+        if self.web.builtin { cx.emit(PanelEvent::Browse(url.into())) } else { woke_ui::open_link(url, cx) }
     }
 }
 

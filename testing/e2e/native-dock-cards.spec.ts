@@ -143,6 +143,21 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
+// The native app starts with every window shut: the Run timer's too, and it times all the same.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the campaign card has the run's time with the Run timer's window shut`, async ({ overlay, fakeApp, page }) => {
+    await native(page)
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot({ game, patch: game === 'poe2' ? poe2League : undefined, widgets: [{ wmType: 'woke-campaign', wmWants: 'show', timerPlaced: true }, { wmType: 'woke-run-timer', wmWants: 'hide' }], overlayActive: true })
+    if (game === 'poe2') await overlay.log([...enter('G1_1', 'The Riverbank', 1), ...enter('G1_2', 'Clearfell', 2, 7)])
+    else await overlay.replayLog('client-logs/campaign-act1.txt')
+    const icon = () => (fakeApp.received.filter(e => e.name === 'OVERLAY->MAIN::woke-dock').at(-1)?.payload as unknown as Said | undefined)?.icons.find(i => i.id === 'campaign')
+    const say = (what: object) => { fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::woke-dock', payload: { id: 'campaign', ...what } } as never) }
+    const tips = () => (icon()?.card?.parts ?? []).map(p => p.tip ?? '')
+    await expect.poll(() => { say({ do: 'open', on: true }); return tips() }, { timeout: 20_000 }).toContain('Open your splits')
+  })
+}
+
 // ---- Charts and tiles that show something for the mouse ----
 
 const lastSaid = (fakeApp: FakeApp) => fakeApp.received.filter(e => e.name === 'OVERLAY->MAIN::woke-dock').at(-1)?.payload as unknown as Said | undefined

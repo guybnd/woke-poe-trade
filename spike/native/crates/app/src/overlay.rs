@@ -89,6 +89,10 @@ const FADE: Duration = Duration::from_millis(50);
 /// The fade starts partly there: a first picture nobody can see is a frame lost.
 const SEEN: f32 = 0.35;
 /// `WOKE_FADE` sets another length in ms, 0 for none, to measure with.
+/// What the browsers get to end by themselves when the app does. With 3 s for what is
+/// written first and a second each for three that have to be ended, it stays within what setup and the starter wait.
+const BROWSERS: Duration = Duration::from_secs(4);
+const _: () = assert!(BROWSERS.as_secs() + 3 + 3 < woke_install::guard::QUITS.as_secs());
 static FADES: LazyLock<Duration> = LazyLock::new(|| std::env::var("WOKE_FADE").ok().and_then(|v| v.parse().ok()).map_or(FADE, Duration::from_millis));
 /// Slower to draw than this, a fade has one step or two: it's not seen, only waited for.
 const TOO_SLOW: Duration = Duration::from_millis(25);
@@ -649,7 +653,7 @@ impl Overlay {
             said => self.say(format!("not in the native app yet: {}", format!("{said:?}").split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default())),
         }
     }
-    /// The app ends, or starts again. The pages' last changes are written first, 2.5 s at most.
+    /// The app ends, or starts again: only once its browsers are gone, so nobody swaps files under them. The pages' last changes are written first, 2.5 s at most.
     fn end(&mut self, again: bool, cx: &mut Context<Self>) {
         platform::send(Cmd::Show(false));
         let host = self.host.clone();
@@ -657,11 +661,21 @@ impl Overlay {
         cx.spawn(async move |this, cx| {
             written.await;
             // The page's answer came through here.
-            let _ = this.update(cx, |this, cx| {
+            let shut = this.update(cx, |this, cx| {
                 this.save_settings();
                 this.host.setup.store_flushed();
-                if again { crate::again::start() }
                 crate::tray::end();
+                // Its window's end is no fault now, and nobody waits to hear of it.
+                this.tools.update(cx, |t, _| t.shut());
+                this.web.update(cx, |w, _| w.close_trade());
+                // Most are gone within a second. One left behind would keep the login's folder.
+                cx.background_spawn(async { woke_web::end_all(BROWSERS) })
+            });
+            let Ok(shut) = shut else { return };
+            let ended = shut.await;
+            if ended > 0 { crate::faults::note(&format!("{ended} browser processes had to be ended")) }
+            let _ = this.update(cx, |_, cx| {
+                if again { crate::again::start() }
                 cx.quit();
             });
         }).detach();
@@ -753,7 +767,7 @@ impl Overlay {
             ToolsEvent::Changed => { self.see_typed(); self.save_settings(); self.apply_settings(cx); self.stand(cx); self.dock.update(cx, |_, cx| cx.notify()) }
             ToolsEvent::Saved => self.host.flushed(),
             ToolsEvent::Asked(said) => self.asked(said, window, cx),
-            ToolsEvent::Link(url) => if woke_pages::desk::is_web(url) { cx.open_url(url) },
+            ToolsEvent::Link(url) => if woke_pages::desk::is_web(url) { woke_ui::open_link(url, cx) },
             ToolsEvent::Slow(name) => self.opening(name.as_deref(), cx),
             ToolsEvent::Dock(icons) => {
                 if icons["kind"] == "notes" { return self.page_notes(icons, cx) }
@@ -1644,7 +1658,7 @@ impl Overlay {
     }
     /// The trade site beside the window, if the player wants that, else in their browser.
     fn open_link(&mut self, url: &str, cx: &mut Context<Self>) {
-        if !matches!(&self.open, Some(Open { shown: Shown::Window(_), .. })) || !self.web.read(cx).for_panel().builtin { return cx.open_url(url) }
+        if !matches!(&self.open, Some(Open { shown: Shown::Window(_), .. })) || !self.web.read(cx).for_panel().builtin { return woke_ui::open_link(url, cx) }
         let at = self.beside(cx);
         self.web.update(cx, |w, _| w.browse(url, at));
     }
@@ -1685,6 +1699,7 @@ impl Overlay {
         let Some(was) = self.open.take() else { return };
         self.web.read(cx).show_trade(false);
         if let Shown::Card { card, .. } = &was.shown { let span = card.read(cx).span(); self.keep_span(span) }
+        if let Shown::Rule { card, .. } = &was.shown { card.update(cx, |c, _| c.put_away()) }
         (self.used, self.drag) = (false, None);
         if let Shown::Window(Checked { view: View::Check(p), .. }) = &was.shown && p.read(cx).tour_seen() { self.tour_over() }
         if std::mem::take(&mut self.pinned) {
@@ -1754,6 +1769,13 @@ impl Render for Overlay {
                 let pressed: String = [(m.control, "ctrl + "), (m.shift, "shift + "), (m.alt, "alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([e.keystroke.key.as_str()]).collect();
                 let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
                 if own && !e.is_held { cx.stop_propagation(); return this.leave(cx) }
+                // The hotkeys are the game's, off while the overlay has the keyboard: its button names this one.
+                let pin = this.pin_key().is_some_and(|k| keys::key_id(&k) == pressed.to_lowercase());
+                if pin && matches!(&this.open, Some(Open { shown: Shown::Window(_), .. })) && !this.hidden {
+                    cx.stop_propagation();
+                    if !e.is_held { this.pin_pressed(w, cx) }
+                    return
+                }
                 if !e.is_held { this.filter_hint(&pressed, w, cx) }
                 if this.play_key(e, w, cx) || this.typed_beside(e, w, cx) { return cx.stop_propagation() }
                 // The filter's window took it already when the keyboard was in there.
@@ -1764,8 +1786,10 @@ impl Render for Overlay {
                 if plain && e.keystroke.key == "enter" && let Some(Open { shown: Shown::Window(Checked { view: View::Check(panel), .. }), .. }) = &this.open {
                     panel.clone().update(cx, |p, cx| if p.can_search() { p.submit(cx) });
                 }
-            })).on_modifiers_changed(cx.listener(|this, e: &ModifiersChangedEvent, _, cx| {
+            })).on_modifiers_changed(cx.listener(|this, e: &ModifiersChangedEvent, w, cx| {
                 let m = e.modifiers;
+                // A tooltip is another with Alt held, and nothing else draws it anew while the mouse rests.
+                w.refresh();
                 this.play.icons.update(cx, |p, cx| p.alt(m.alt, !(m.control || m.shift || m.platform), cx));
             })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, w, cx| if !this.kept_escape(w, cx) && !this.check_back_out(w, cx) { this.escape(cx) }))
             // Asked last of all: whatever lies above may take the button first.

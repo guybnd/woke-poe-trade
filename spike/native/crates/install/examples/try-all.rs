@@ -43,6 +43,22 @@ mod it {
         fn said(&self) -> String { std::fs::read_to_string(self.data.join("said.txt")).unwrap_or_default() }
         /// What the app does at its next starts.
         fn plan(&self, what: &str) { std::fs::create_dir_all(&self.data).unwrap(); let _ = std::fs::remove_file(self.data.join("said.txt")); std::fs::write(self.data.join("do.txt"), what).unwrap() }
+        /// How many seconds the app takes to quit; the real one waits for its browsers.
+        fn slow(&self, secs: u32) { let at = self.data.join("slow.txt"); if secs == 0 { let _ = std::fs::remove_file(at); } else { std::fs::write(at, secs.to_string()).unwrap() } }
+        /// It is on its way out, slowly: `before` is still the version in use and nothing else was opened.
+        /// Then `after` opens, once the old one has let go of everything, and nothing counts as a crash.
+        fn waits_for(&self, before: &str, after: &str, word: &str, reports: usize) -> bool {
+            let began = until(60, || self.said().contains(word));
+            std::thread::sleep(Duration::from_secs(1));
+            let said = self.said();
+            let still = !said.contains("browsers gone") && !said.contains(&format!("{after} up ")) && self.state().current == Some(v(before)) && self.root.is_whole(v(before));
+            let opened = until(40, || self.said().contains(&format!("{after} up ")));
+            let said = self.said();
+            let order = said.find("browsers gone").zip(said.find(&format!("{after} up "))).is_some_and(|(a, b)| a < b);
+            let once = said.matches(" up ").count() == 2 && self.state().trying.is_none_or(|t| t.starts <= 1);
+            if !(began && still && opened && order && once) { println!("     began {began}, waited {still}, opened {opened}, in order {order}, once {once}") }
+            began && still && opened && order && once && self.reports().len() == reports
+        }
         fn open(&self) -> Child { Command::new(self.starter()).spawn().expect("the starter starts") }
         /// Its starter holds this; one that only sees to the web view doesn't.
         fn runs(&self) -> bool { win::is_open(ID) }
@@ -57,7 +73,7 @@ mod it {
             fn walk(at: &Path, top: &Path, all: &mut Vec<(String, Vec<u8>)>) {
                 for e in std::fs::read_dir(at).into_iter().flatten().flatten() {
                     let name = e.path().strip_prefix(top).unwrap().to_string_lossy().replace('\\', "/");
-                    if e.path().is_dir() { if name != "crash-reports" { walk(&e.path(), top, all) } } else if name != "said.txt" && name != "do.txt" { all.push((name, std::fs::read(e.path()).unwrap_or_default())) }
+                    if e.path().is_dir() { if name != "crash-reports" { walk(&e.path(), top, all) } } else if !["said.txt", "do.txt", "slow.txt"].contains(&&*name) { all.push((name, std::fs::read(e.path()).unwrap_or_default())) }
                 }
             }
             let mut all = vec![];
@@ -143,6 +159,17 @@ mod it {
         let gone = pc.close() && pc.said().contains("asked Quit") && code(c.wait()) == Some(0);
         pc.check("asked to close, it closes", gone);
 
+        pc.plan("quit-soon\nwait");
+        pc.slow(5);
+        let mut c = pc.open();
+        until(20, || pc.said().contains("quitting"));
+        let second = code(Command::new(pc.starter()).status());
+        let back = second == Some(0) && until(20, || pc.said().matches(" up ").count() == 2) && pc.said().contains("browsers gone") && pc.runs();
+        pc.slow(0);
+        pc.check("opened again while it is still quitting: it comes back", back && pc.reports().is_empty());
+        pc.close();
+        let _ = c.wait();
+
         // ---------- Crashes ----------
         pc.crash("fault", "native-crash", "0xC0000005 (a memory fault)", true);
         // Wine ends the program itself then, with no word to anyone.
@@ -178,7 +205,12 @@ mod it {
         *pc.server.newest.lock().unwrap() = "1.0.1".into();
         pc.server.sent.store(0, Relaxed);
         pc.plan("update\nwait");
+        pc.slow(5);
+        let had = pc.reports().len();
         let mut c = pc.open();
+        let waited = pc.waits_for("1.0.0", "1.0.1", "restarting", had);
+        pc.slow(0);
+        pc.check("Restart now with an app that takes 5 seconds to quit: 1.0.1 only opens once it is gone, and it is no crash", waited);
         let new = until(60, || pc.said().contains("1.0.1 up "));
         pc.check("1.0.0 updates itself to 1.0.1", new && pc.state().current == Some(v("1.0.1")) && pc.state().previous == Some(v("1.0.0")));
         let (sent, whole) = (pc.server.sent.load(Relaxed), std::fs::metadata(pc.from.join("1.0.1/woke-1.0.1.pack")).unwrap().len());
@@ -198,7 +230,12 @@ mod it {
         println!("PART previous-version");
         pc.server.off.store(true, Relaxed);
         pc.plan("back\nwait");
+        pc.slow(5);
+        let had = pc.reports().len();
         let mut c = pc.open();
+        let waited = pc.waits_for("1.0.1", "1.0.0", "restarting", had);
+        pc.slow(0);
+        pc.check("going back with an app that takes 5 seconds to quit: 1.0.0 only opens once it is gone, and it is no crash", waited);
         let old = until(30, || pc.said().contains("1.0.0 up "));
         pc.check("back to 1.0.0, with no connection", old && pc.state().skip == Some(v("1.0.1")));
         pc.close();
@@ -263,9 +300,16 @@ mod it {
         let _ = std::fs::remove_file(&cut);
         pc.check("a damaged setup changes nothing", refused == Some(1) && pc.state().current == Some(v("1.0.3")) && pc.runs());
         std::fs::write(pc.data.join("do.txt"), "wait").unwrap();
+        // Longer than the app ever takes, and still not ended by force.
+        pc.slow(12);
+        let had = pc.reports().len();
         let got = code(Command::new(pc.setup("1.0.1")).args(["/S", "--updated", "--force-run"]).status());
+        pc.slow(0);
         let over = until(30, || pc.said().contains("1.0.1 up "));
         pc.check("setup over a running app closes it, puts its own version in and opens it", got == Some(0) && over && pc.said().contains("asked Quit") && pc.state().current == Some(v("1.0.1")));
+        let said = pc.said();
+        let waited = said.find("browsers gone").zip(said.rfind("1.0.1 up ")).is_some_and(|(a, b)| a < b) && pc.reports().len() == had;
+        pc.check("setup waits for an app that takes 12 seconds to quit, and it is no crash", waited);
         let _ = c.wait();
         // Setup opened this one, so its starter is found by name.
         for (id, _) in win::running().unwrap_or_default().iter().filter(|p| p.1.eq_ignore_ascii_case(&pc.who.starter())) { let _ = Command::new("taskkill").args(["/f", "/pid", &id.to_string()]).output(); }

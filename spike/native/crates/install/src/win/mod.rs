@@ -113,9 +113,9 @@ pub struct Closed([Handle; 2]);
 impl Drop for Closed { fn drop(&mut self) { for m in &self.0 { let _ = unsafe { ReleaseMutex(m.0) }; } } }
 /// The app is open: its starter runs.
 pub fn is_open(id: &str) -> bool { mutex(&name(id, "")).is_none_or(|m| { let free = m.wait(0); if free { let _ = unsafe { ReleaseMutex(m.0) }; } !free }) }
-/// Asks what runs to close, and waits up to 20 seconds. None: it still runs.
+/// Asks what runs to close, and waits for it: its starter ends one that takes longer than `QUITS`. None: it still runs.
 pub fn stop(id: &str) -> Option<Closed> {
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    let end = std::time::Instant::now() + crate::guard::QUITS + std::time::Duration::from_secs(10);
     // Asked again and again: one just starting doesn't hear the first time.
     let wait = |what: &str| {
         let m = mutex(&name(id, what))?;

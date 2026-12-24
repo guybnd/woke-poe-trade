@@ -70,7 +70,7 @@ export default ({ game, how, say, where, gets }) => {
       if (menu) { a.menu = [x + 200, y + 100, 200, 100]; for (const i of menu.rows) a[i] = [x + 205, y + 105 + i * 25, 190, 22] }
     }
     if (card) {
-      w[`card: ${card}`] = [300, 300, 90, 20]; w[`card says: ${says()}`] = [300, 330, 90, 20]
+      w[`card: ${card}`] = [300, 300, 90, 20]; w[`card says: ${says() === 'Hidden' ? 'Hidden' : 'Shows'}`] = [300, 330, 90, 20]; w[`card keys: ${says() === 'Hidden' ? 'Hide' : says()}${own === null ? ', By price' : ''}`] = [300, 340, 90, 20]
       w[`card why: ${area < 60 && how !== 'one-level' ? 'The levelling rules show it: rare.' : 'Its score is 12.'}`] = [300, 350, 90, 20]
       for (const k of [0, 1, 2, 3, 4, 5, 9]) a[`key-${k}`] = [300 + k * 25, 400, 22, 22]
       Object.assign(a, { undo: [300, 440, 40, 20], save: [360, 440, 40, 20], go: [420, 300, 40, 20], 'card-right': [300 + wide, 300, 6, 200] })

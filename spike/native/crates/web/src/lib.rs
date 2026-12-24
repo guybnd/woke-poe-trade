@@ -10,6 +10,7 @@
 //! or puts anything in it: no scripts, no messages, no autofill. Only the
 //! site's login cookie is asked for, once a page of the site has loaded.
 mod empty;
+mod ending;
 mod loader;
 pub mod page;
 pub mod vault;
@@ -19,7 +20,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 pub use empty::{asides, clear_asides};
-pub use window::{address, is_asleep, no_files, read_login};
+pub use ending::{browsers_on, end_all, end_left};
+pub use window::{address, is_asleep, is_visible, no_files, read_login};
 use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2Controller};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
@@ -130,10 +132,10 @@ type OnPage = Box<dyn FnOnce(&ICoreWebView2Controller, &ICoreWebView2) + Send>;
 #[derive(Default)]
 struct Line { window: isize, waiting: Vec<Cmd>, answers: Vec<(u64, page::Answer)>, over: bool }
 
-/// The open windows and their folders, and the folders being emptied.
+/// The open windows and their folders, the folders being emptied, and whether the app is about to end.
 #[derive(Default)]
-struct Folders { open: Vec<(PathBuf, Arc<Mutex<Line>>)>, emptied: Vec<PathBuf> }
-static FOLDERS: Mutex<Folders> = Mutex::new(Folders { open: vec![], emptied: vec![] });
+struct Folders { open: Vec<(PathBuf, Arc<Mutex<Line>>)>, emptied: Vec<PathBuf>, ending: bool }
+static FOLDERS: Mutex<Folders> = Mutex::new(Folders { open: vec![], emptied: vec![], ending: false });
 static FREED: Condvar = Condvar::new();
 fn folders() -> MutexGuard<'static, Folders> { FOLDERS.lock().unwrap_or_else(|e| e.into_inner()) }
 
@@ -154,6 +156,8 @@ fn enter(data: &Path, line: &Arc<Mutex<Line>>, gate: Option<&dyn Gate>) -> Optio
     loop {
         if !gate.is_none_or(|g| g.waits()) { return None }
         let hold = Hold::new(data, line);
+        // Either `end_all` found this one, or it is seen here.
+        if folders().ending { return None }
         if gate.is_some() && is_closed(&line.lock().unwrap_or_else(|e| e.into_inner())) { return None }
         if gate.is_none_or(|g| g.is_open()) { return Some(hold) }
     }
@@ -223,11 +227,13 @@ impl Browser {
         let line = Arc::new(Mutex::new(Line::default()));
         let theirs = line.clone();
         std::thread::Builder::new().name("woke-web".into()).spawn(move || {
+            let left = end_left(&options.data);
+            if left > 0 { heard(Event::Uneasy(format!("{left} browser processes of an earlier run had stayed behind, ended"))) }
             let Some(_hold) = enter(&options.data, &theirs, extra.gate.as_deref()) else {
                 let mut l = theirs.lock().unwrap_or_else(|e| e.into_inner());
                 l.over = true;
                 // Closed before it opened is no failure.
-                let closed = is_closed(&l);
+                let closed = is_closed(&l) || folders().ending;
                 l.waiting.clear();
                 drop(l);
                 if !closed { heard(Event::Failed("the last sign-out isn't finished".into())) }

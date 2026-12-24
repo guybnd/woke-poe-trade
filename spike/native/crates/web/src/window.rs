@@ -1,6 +1,6 @@
 //! The window's own thread: its message loop, the page in it, and seeing the
 //! browser's processes off when it closes.
-use super::{Browser, Cmd, Extra, Fill, Gate, Kept, OnPage, Event, Line, Options, Place, WM_WAKE, is_account_page, is_link_out, is_open_to_all, is_page, is_signed_in_page, loader, page};
+use super::{Browser, Cmd, Extra, Fill, Gate, Kept, OnPage, Event, Line, Options, Place, WM_WAKE, is_account_page, is_closed, is_link_out, is_open_to_all, is_page, is_signed_in_page, loader, page};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
@@ -88,6 +88,8 @@ pub fn run(options: Options, extra: Extra, line: Arc<Mutex<Line>>, heard: Heard)
         let hidden = matches!(options.place, Place::Over { .. });
         let shows = if matches!(options.place, Place::Window { .. }) { SW_SHOWNORMAL } else { SW_SHOWNOACTIVATE };
         match make_window(&options) {
+            // The window it goes in went first, and it was closed with it: no failure.
+            Err(_) if is_closed(&line.lock().unwrap_or_else(|e| e.into_inner())) => {}
             Err(e) => tell(Event::Failed(why(&e))),
             Ok(window) => {
                 STATE.with(|s| {
@@ -185,7 +187,6 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         WM_MOVE => {
             if let Some(Some(c)) = with(|s| s.controller.clone()) { unsafe { let _ = c.NotifyParentWindowPositionChanged(); } }
             page::moved();
-            page::stands();
         }
         WM_SETFOCUS => {
             if let Some(Some(c)) = with(|s| s.controller.clone()) { unsafe { let _ = c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC); } }
@@ -232,16 +233,14 @@ fn obey(cmd: Cmd) {
                 page::spots(Some(&[]));
                 if let Some(c) = controller { let _ = c.SetIsVisible(false); }
                 let _ = ShowWindow(window, SW_HIDE);
-                page::stands();
-                if let Some(v) = view.filter(|_| asleep) { let _ = sleep(&v); }
+                    if let Some(v) = view.filter(|_| asleep) { let _ = sleep(&v); }
             }
             Cmd::Lean(clear) => if let Some(v) = &view { lean(v, true, clear); tell(Event::Lean) },
             Cmd::Show(on) => {
                 if on && let Some(v) = &view { wake(v); lean(v, false, false) }
                 if let Some(c) = controller { let _ = c.SetIsVisible(on); }
                 let _ = ShowWindow(window, if on { SW_SHOWNOACTIVATE } else { SW_HIDE });
-                page::stands();
-            }
+                }
             Cmd::Go(url) if is_page(&url) => match view {
                 Some(v) if with(|s| s.is_new) != Some(true) => { loads(|l| l.sent()); let _ = v.Navigate(&HSTRING::from(url)); }
                 _ => { with(|s| s.options.url = url); }
@@ -302,7 +301,7 @@ fn lean(view: &ICoreWebView2, on: bool, clear: bool) {
 fn fail(e: &windows::core::Error) {
     let closing = with(|s| {
         s.making = false;
-        s.closing
+        s.closing || is_closed(&s.line.lock().unwrap_or_else(|e| e.into_inner()))
     });
     if closing == Some(false) { tell(Event::Failed(why(e))) }
     shut();
@@ -521,6 +520,11 @@ fn give(view: &ICoreWebView2, kept: &Kept) -> Result<()> {
 /// All of this browser's cookies: for a sign-out, before it closes.
 pub fn drop_cookies(view: &ICoreWebView2) {
     let _ = view.cast::<ICoreWebView2_2>().and_then(|v| unsafe { v.CookieManager()?.DeleteAllCookies() });
+}
+/// Whether it counts as shown: only a hidden page can sleep.
+pub fn is_visible(c: &ICoreWebView2Controller) -> bool {
+    let mut on = Default::default();
+    unsafe { c.IsVisible(&mut on) }.is_ok() && on.as_bool()
 }
 /// The page stopped, and what memory it can spare is back with Windows.
 pub fn is_asleep(view: &ICoreWebView2) -> bool {

@@ -98,6 +98,7 @@ pub fn read(dir: &Path, name: &str, online: bool) -> io::Result<String> {
 const WAITS: [u64; 6] = [50, 100, 200, 400, 700, 1000];
 /// A file's bytes, waiting out a moment in which another program holds it.
 pub fn bytes(path: &Path) -> io::Result<Vec<u8>> {
+    if !woke_made_up::may(path) { return refuse(OUTSIDE) }
     patient(&WAITS[..4], || fs::read(path)).map_err(|e| if matches!(e.raw_os_error(), Some(32 | 33)) { in_use(e) } else { e })
 }
 /// Still held after all that waiting. Its kind is `ResourceBusy`.

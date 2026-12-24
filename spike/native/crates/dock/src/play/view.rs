@@ -913,13 +913,17 @@ mod tests {
     #[gpui::test]
     fn a_long_line_of_the_shelf_shows_whole(cx: &mut TestAppContext) {
         const LONG: &str = "Buyer_two wants Headhunter Leather Belt of the very long name that no line of the shelf has room for, 5 chaos";
-        for game in [Game::Poe1, Game::Poe2] {
+        for (game, zoom) in [Game::Poe1, Game::Poe2].into_iter().flat_map(|g| [0.75, 1., 1.33].map(|z| (g, z))) {
             let mut book = Book::of(game).default.clone();
             book["woke"]["setupDone"] = json!(true);
             book["woke"]["seenNews"] = json!([]);
             let settings = Rc::new(RefCell::new(Settings::new(game, book)));
             woke_ui::places::on();
-            let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
+            // On a big screen all of it is drawn bigger, on a small one smaller.
+            struct Zoomed(Entity<Play>, f32);
+            impl Render for Zoomed { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().child(woke_ui::look::window(self.1, self.0.clone())) } }
+            let (at, cx) = cx.add_window_view(|_, cx| Zoomed(cx.new(|cx| Play::new(settings, 0., cx)), zoom));
+            let play = at.read_with(cx, |z, _| z.0.clone());
             play.update(cx, |p, cx| { p.state(true, true, false, cx); p.with(cx, |c| c.peek("whats-new", "x", LONG, None)) });
             for _ in 0..3 { woke_ui::places::taken(); cx.update(|w, _| w.refresh()); cx.run_until_parked() }
             let z = cx.update(|w, _| w.scale_factor());
@@ -928,7 +932,7 @@ mod tests {
             cx.simulate_mouse_move(point(px(b[0] + b[2] / 2.), px(b[1] + b[3] / 2.)), None, Modifiers::none());
             cx.executor().advance_clock(Duration::from_secs(2));
             cx.run_until_parked();
-            assert!(cx.debug_bounds("tip").is_some(), "{game:?}: at {b:?}");
+            assert!(cx.debug_bounds("tip").is_some(), "{game:?}: at {b:?}, zoom {zoom}");
         }
     }
     /// Over the game an Undo takes its click whoever's note it is; the rest of the note, and one without it, lets clicks through.

@@ -104,6 +104,6 @@ pub(crate) fn on_ask(f: impl Fn(Asked) + Send + 'static) {
     let (Some(quit), Some(again)) = (event(&name(&id, "-quit"), true), event(&name(&id, "-again"), false)) else { return };
     let _ = std::thread::Builder::new().name("woke-asked".into()).spawn(move || loop {
         let (quit, again) = (&quit, &again);
-        match unsafe { WaitForMultipleObjects(&[quit.0, again.0], false, INFINITE) }.0 { 0 => return f(Asked::Quit), 1 => f(Asked::Show), _ => return }
+        match unsafe { WaitForMultipleObjects(&[quit.0, again.0], false, INFINITE) }.0 { 0 => return f(Asked::Quit), 1 => if !crate::guard::comes_back() { f(Asked::Show) }, _ => return }
     });
 }

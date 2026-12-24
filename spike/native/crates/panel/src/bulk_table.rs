@@ -411,7 +411,7 @@ impl BulkTable {
             .child({
                 let (this, inside, saved) = (cx.weak_entity(), link.clone(), link.clone());
                 let mark = self.save.clone().map(|(done, press)| super::save_box::bookmark(22., done, move |at, w, cx| press(at, saved.clone(), w, cx)));
-                div().flex().flex_none().child(super::travel::trade_links(22., self.builtin, move |cx| { let _ = this.update(cx, |_, cx| cx.emit(BulkEvent::Browse(inside.clone()))); }, move |cx| cx.open_url(&link))).children(mark)
+                div().flex().flex_none().child(super::travel::trade_links(22., self.builtin, move |cx| { let _ = this.update(cx, |_, cx| cx.emit(BulkEvent::Browse(inside.clone()))); }, move |cx| woke_ui::open_link(&link, cx))).children(mark)
             })
     }
 
@@ -419,7 +419,7 @@ impl BulkTable {
         let cell = || div().flex_none().px(px(8.));
         // A line of its own would move the rows under the mouse.
         let seller = div().placed("bulk-seller").flex_1().min_w_0().px(px(8.)).truncate().map(|d| match &self.note {
-            Some(n) => d.text_color(FG).tooltip(tip(n.clone())).child(n.clone()),
+            Some(n) => d.text_color(FG).tooltip(tip(n.clone())).children(woke_ui::places::word(|| n.clone())).child(n.clone()),
             None => d.child("Seller"),
         });
         div().flex().w_full().items_center().h(look::tall(21.)).border_b_1().border_color(LINE_STRONG).num(MD).text_color(DIM)

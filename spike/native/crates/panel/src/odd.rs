@@ -232,7 +232,7 @@ impl Odd {
             }
         };
         let link = self.link(item);
-        out.child(body).child(div().flex().child(button("new-open").child(icon('\u{f35d}', px(11.))).child("Open on trade site").on_click(move |_, _, cx| cx.open_url(&link))))
+        out.child(body).child(div().flex().child(button("new-open").child(icon('\u{f35d}', px(11.))).child("Open on trade site").on_click(move |_, _, cx| woke_ui::open_link(&link, cx))))
     }
 
     fn bad(&self, unknown: bool, search: Option<&NewItem>, cx: &mut Context<Self>) -> Div {
@@ -245,7 +245,7 @@ impl Odd {
         div().flex().flex_col()
             .child(div().m(px(16.)).px(px(16.)).py(px(8.)).border_1().border_color(c(0xfc8181)).rounded(px(4.)).body(MD).child(div().text_color(c(0xfc8181)).child(name)).child(help))
             .child(div().mx(px(16.)).flex().flex_wrap().gap(px(8.))
-                .children(link.map(|url| button("bad-search").bg(BEVEL_PRIMARY).text_color(GOLD_HI).child(icon('\u{f35d}', px(10.))).child("Search on trade").on_click(move |_, _, cx| cx.open_url(&url))))
+                .children(link.map(|url| button("bad-search").bg(BEVEL_PRIMARY).text_color(GOLD_HI).child(icon('\u{f35d}', px(10.))).child("Search on trade").on_click(move |_, _, cx| woke_ui::open_link(&url, cx))))
                 .child(button("bad-copy").child(icon(if self.copied { '\u{f00c}' } else { '\u{f0c5}' }, px(10.))).child(if self.copied { "Copied" } else { "Copy text" }).on_click(cx.listener(|this, _, _, cx| this.copy(cx)))))
             .child(div().m(px(16.)).p(px(8.)).bg(WELL).rounded(px(4.)).num(MD).line_height(relative(1.5)).overflow_hidden().flex().flex_col()
                 .children(self.text.trim_end().lines().map(|l| div().min_h(px(19.5)).child(l.trim_end().to_string()))))

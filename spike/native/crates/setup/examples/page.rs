@@ -7,7 +7,7 @@ use std::io::{BufRead, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use woke_choices::{Choices, Ticks};
-use woke_pages::{Pages, Part, Said};
+use woke_pages::{Pages, Part, Said, Watched};
 use woke_setup::{Desk, Events, Places, Setup, game};
 
 fn out(v: Value) {
@@ -70,7 +70,9 @@ fn native(setup: &Setup, looks: &Value) -> Value {
 
 fn main() {
     let mut now: Option<(Arc<Setup>, Arc<Pages>)> = None;
-    let mut looks = Value::Null;
+    // What the setup window's last save began with, as crates/app/src/host.rs keeps it.
+    let fresh = Arc::new(Mutex::new(Arc::new(Value::Null)));
+    let (mut looks, mut setup_window) = (Value::Null, false);
     for line in std::io::stdin().lock().lines() {
         let m: Value = serde_json::from_str(&line.unwrap()).unwrap();
         if let Some(s) = m.get("start") {
@@ -84,7 +86,11 @@ fn main() {
                 config: Arc::new(move || json!({ "version": "0.0.0-test", "updater": woke_pages::updater(), "contents": config.settings().to_string(), "configNotice": config.notice() })),
                 ask_about_crashes: Box::new(|| true), log: None, perf: None,
             }, Arc::new(|words| out(json!({ "say": words }))));
-            pages.join(Arc::new(Settings(setup.clone())));
+            *fresh.lock().unwrap() = setup.settings();
+            let has = fresh.clone();
+            pages.join(Arc::new(Watched { part: Settings(setup.clone()), op: "config-fresh", look: move |v: &Value| {
+                if let Some(v) = v.as_str().and_then(woke_setup::files::parse) { *has.lock().unwrap() = Arc::new(v) }
+            } }));
             pages.join(Arc::new(Logs(s["logs"].clone())));
             pages.perf.watch(Arc::new(Paper));
             pages.perf.mark("overlay window created");
@@ -96,6 +102,13 @@ fn main() {
         let (setup, pages) = now.clone().expect("started");
         if let Some(words) = m["hear"].as_str() {
             match pages.hear(words) {
+                Said::Save { value, text, temporary: false, quiet } if setup_window => {
+                    let had = fresh.lock().unwrap().clone();
+                    let all = setup.save_since(&had, &value);
+                    *fresh.lock().unwrap() = Arc::new(value.clone());
+                    let words = if *all != value { Some(all.to_string()) } else { (!quiet).then_some(text) };
+                    if let Some(words) = words { out(json!({ "say": woke_pages::tell::changed(&words) })) }
+                }
                 Said::Save { text, temporary, quiet, .. } => setup.save(&text, temporary, quiet),
                 Said::Flushed => { setup.event("CLIENT->MAIN::config-flushed", &Value::Null); }
                 Said::Ready => out(json!({ "desk": "page ready" })),
@@ -112,6 +125,7 @@ fn main() {
         } else if m.get("native").is_some() {
             out(json!({ "native": native(&setup, &looks) }));
         } else if m.get("open").is_some() {
+            setup_window = true;
             setup.open_setup();
         } else if m.get("closed").is_some() {
             setup.setup_closed(false);

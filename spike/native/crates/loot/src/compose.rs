@@ -60,7 +60,11 @@ impl Config {
     }
     /// A new player's: the Loot sections and the rare weights on, Regular.
     pub fn fresh(game: Game) -> Config {
-        Config::read(&serde_json::json!({ "ownBase": true, "neversink": { "level": 1 }, "presets": { "currency": { "on": true }, "weights": { "on": true } } }), game)
+// No presets at all: one with only some of its parts is read as an old save, and moved.
+        let mut c = Config::read(&serde_json::json!({ "ownBase": true, "neversink": { "level": 1 } }), game);
+        c.presets.currency.on = true;
+        c.presets.weights = Weights { on: true, ..Weights::defaults(game) };
+        c
     }
     pub fn save(&self) -> Value {
         let mut out = self.rest.clone();

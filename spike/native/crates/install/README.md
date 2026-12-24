@@ -100,7 +100,10 @@ Microsoft signed it, and runs it for this user. The app can ask again:
    `guard::restart_after_quit()`, quit.
    A name for "only one copy" has to hold `WOKE_APP_ID`: a fixed one makes a
    test build and the real app keep each other out.
-5. `guard::on_ask`: `Show` brings the app forward, `Quit` saves and quits within 10 s.
+5. `guard::on_ask`: `Show` brings the app forward, `Quit` saves and quits within
+   `guard::QUITS` (15 s). `guard::quitting()` as soon as it begins to quit: opened again after
+   that, the app comes back once it's gone. `restart_after_quit()` only when everything of it
+   has ended, its browsers too.
 6. `guard::log` for every line of the log, `guard::game(poe2)` when the game changes.
 7. Start with Windows: `win::place::start_with_windows` / `starts_with_windows`.
 

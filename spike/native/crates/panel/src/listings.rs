@@ -52,6 +52,8 @@ const FEW_WHITES: f64 = 3.;
 const STAT: f32 = 50.;
 /// Wider for a long heading ("SOCKETS"), so it stays clear of the next.
 fn stat_width(c: &Column) -> f32 { STAT.max(c.label.chars().count() as f32 * 7.2 + 9.) }
+/// What a column can spare: four digits, or its heading.
+fn stat_gives(c: &Column) -> f32 { stat_width(c) - 40f32.max(c.label.chars().count() as f32 * 7.2 + 9.) }
 const NUMBER: f32 = 44.;
 /// A seller with several rows gets one of these.
 const SELLERS: [Rgba; 4] = [LOWER, MOD_VESTIGIAL, MOD_PSEUDO, MOD_FOULBORN];
@@ -445,10 +447,10 @@ impl Panel {
         if table.counts && table.fit == 0 { table.ways.bar(table.lines.iter().map(|l| l.row.count).max().unwrap_or(1)) }
         if self.used(&table) > self.room() { table.ways.tighten() }
         // Still too wide for the names that were asked for: they go before your own coin's price.
-        let names_need = self.used(&table) - (SELLER - SELLER_LEAST) - Self::price_gives(&table) - if table.tags { 28. } else { 0. };
+        let names_need = self.used(&table) - (SELLER - SELLER_LEAST) - Self::gives(&table);
         if self.seller != Seller::No && names_need > self.room() { table.any_yours = false }
-        // Big text: even the first stat column goes to the "+3" before the time would be cut.
-        while look::widened() > 1. && table.fit > 0 && self.used(&table) - Self::price_gives(&table) - if table.tags { 28. } else { 0. } > self.room() { table.fit -= 1 }
+        // Long headings, sockets or big text: stat columns go to the "+3", even the first, before the time would be cut.
+        while table.fit > 0 && self.used(&table) - Self::gives(&table) > self.room() { table.fit -= 1 }
         // Still too wide: the rated mods are cut shorter.
         let over = (self.used(&table) - self.room()).max(0.);
         table.marks -= over.min(table.marks);
@@ -728,7 +730,7 @@ impl Panel {
     pub(crate) fn trade_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let (inside, outside) = (cx.weak_entity(), cx.weak_entity());
         let links = trade_links(24., self.web.builtin, move |cx| { let _ = inside.update(cx, |this, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }); },
-            move |cx| { let _ = outside.update(cx, |this, cx| if let Some(url) = this.trade_link() { cx.open_url(&url) }); });
+            move |cx| { let _ = outside.update(cx, |this, cx| if let Some(url) = this.trade_link() { woke_ui::open_link(&url, cx) }); });
         div().flex().flex_none().child(links).children(self.save_button(24., cx)).into_any_element()
     }
     pub(crate) fn ways(&self) -> impl Iterator<Item = &Way> {
@@ -799,13 +801,15 @@ impl Panel {
     fn price_width(t: &Table) -> f32 { 98. + if t.any_yours { 79. } else { 0. } }
     /// What the price can spare: at the usual text size only your own coin's price has room to.
     fn price_gives(t: &Table) -> f32 { if t.any_yours || look::widened() > 1. { 28. } else { 0. } }
+    /// What all of them can spare on a table that is too wide.
+    fn gives(t: &Table) -> f32 { Self::price_gives(t) + if t.tags { 28. } else { 0. } + t.columns[..t.fit].iter().map(stat_gives).sum::<f32>() }
     fn count_width(t: &Table) -> f32 { 21. + t.ways.width(t.counts) + if t.tags { 62. } else { 0. } + if t.twice { 40. } else { 0. } + if t.keeps > 0 { KEEP } else { 0. } + t.marks }
 
     /// The table's other columns, in order: a cell of each for one line.
     fn cells(&self, t: &Table, first: AnyElement, second: AnyElement, number: impl Fn(&str) -> AnyElement, stats: Vec<AnyElement>, last: AnyElement) -> gpui::Div {
         let (price, count) = (Self::price_width(t), Self::count_width(t));
         let slot = |w: f32, e: AnyElement| div().flex_none().w(look::wide(w)).h_full().flex().items_center().child(e);
-        // Short of room, the two widest give some, on every line alike, so the time stays in.
+        // Short of room, the two widest and the numbers give some, on every line alike, so the time stays in.
         let give = |w: f32, less: f32, e: AnyElement| slot(w, e).flex_shrink(177. / w).min_w(look::wide(w - less));
         let mut d = div().flex().items_center().w_full().h(look::tall(24.))
             .child(give(price, Self::price_gives(t), first)).child(give(count, if t.tags { 28. } else { 0. }, second));
@@ -813,7 +817,7 @@ impl Panel {
             if on { d = d.child(give(NUMBER, if self.seller == Seller::No { 0. } else { 10. }, number(what))) }
         }
         if t.runes > 0 { d = d.child(slot(16. + 18. * t.runes as f32, number("runes"))) }
-        d.children(stats.into_iter().zip(&t.columns[..t.fit]).map(|(s, c)| slot(stat_width(c), s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(look::wide(22.))))
+        d.children(stats.into_iter().zip(&t.columns[..t.fit]).map(|(s, c)| give(stat_width(c), stat_gives(c), s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(look::wide(22.))))
             .child(div().flex_1().min_w(look::wide(if self.seller == Seller::No { 54. } else { 54. + SELLER_LEAST })).h_full().flex().items_center().justify_end().child(last))
     }
 

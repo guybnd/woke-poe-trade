@@ -556,7 +556,7 @@ fn alt(t: &mut Try, other: HWND) {
 }
 
 /// Two different lines both go out, in order; a double click is one; and what can't go out in time is told, and never typed later.
-fn lines_close_together(t: &mut Try) {
+fn lines_close_together(t: &mut Try, other: HWND) {
     let g0 = t.game;
     let pasted = |g: &[String]| g.iter().filter(|k| k.starts_with("paste[")).cloned().collect::<Vec<_>>();
     t.tell("restore on");
@@ -584,14 +584,34 @@ fn lines_close_together(t: &mut Try) {
     wait(1500);
     let (g, s, up) = (pasted(&got()), said(), holds());
     wait(2000);
-    let (late, lost) = (pasted(&got()), lost(&s));
-    let all: Vec<String> = g.iter().map(|p| p[6..p.len() - 1].to_string()).chain(lost.iter().map(|l| l["rig dropped ".len()..].to_string())).collect();
+    let (late, gone) = (pasted(&got()), lost(&s));
+    let all: Vec<String> = g.iter().map(|p| p[6..p.len() - 1].to_string()).chain(gone.iter().map(|l| l["rig dropped ".len()..].to_string())).collect();
     let note: Vec<&String> = s.iter().filter(|l| l.starts_with("note: Not sent: ")).collect();
     // By what stands on the screen at one moment: a line for each note comes again whenever the list changes.
     let most = s.iter().filter_map(|l| serde_json::from_str::<serde_json::Value>(l.strip_prefix("overlay where ")?).ok())
         .map(|w| w["words"].as_array().map_or(0, |w| w.iter().filter(|w| w[0].as_str().is_some_and(|t| t.starts_with("Not sent"))).count())).max().unwrap_or(0);
-    t.say("five searches at once: the first ones in order, the rest told with one note over the game and never typed", most == 1 && all == ["a", "b", "c", "d", "e"] && !g.is_empty() && !lost.is_empty() && late.is_empty() && has(&s, "rig why busy") && !note.is_empty() && note.iter().all(|n| n.contains("the stash search. Too many at once")) && up.contains("a note"), format!("typed {g:?}, dropped {lost:?}, later {late:?}, notes {note:?}, at one time {most}, on screen: {up}"));
+    t.say("five searches at once: the first ones in order, the rest told with one note over the game and never typed", most == 1 && all == ["a", "b", "c", "d", "e"] && !g.is_empty() && !gone.is_empty() && late.is_empty() && has(&s, "rig why busy") && !note.is_empty() && note.iter().all(|n| n.contains("the stash search. Too many at once")) && up.contains("a note"), format!("typed {g:?}, dropped {gone:?}, later {late:?}, notes {note:?}, at one time {most}, on screen: {up}"));
     t.stuck("five searches at once");
+    // As fast as the game takes them: one each 250 ms.
+    t.fresh();
+    let all: Vec<String> = (1..=10).map(|n| format!("@Buyer_{n} line {n} of ten, whole to its end")).collect();
+    for l in &all { t.tell_now(&format!("chat {l}")); wait(250) }
+    wait(1500);
+    let (g, s) = (got(), said());
+    t.say("ten chat lines close together all go out, whole, in order and once", pasted(&g) == all.iter().map(|l| format!("paste[{l}]")).collect::<Vec<_>>() && lost(&s).is_empty() && t.playing(), format!("{:?}, app {s:?}", pasted(&g)));
+    t.stuck("ten chat lines");
+    t.fresh();
+    to_front(other);
+    wait(400);
+    got();
+    OTHER.lock().unwrap().clear();
+    t.tell("chat @Buyer_1 thanks");
+    wait(1000);
+    // It hears what is typed: a key of its own shows that.
+    combo(&[letter('A')]);
+    wait(100);
+    let (g, o, s) = (got(), std::mem::take(&mut *OTHER.lock().unwrap()), said());
+    t.say("one asked for with another program in front isn't typed, and is told", front() == other && g.is_empty() && o == ["+A", "-A"] && lost(&s) == ["rig dropped @Buyer_1 thanks"], format!("game {g:?}, other {o:?}, app {s:?}"));
 }
 fn typing(t: &mut Try, other: HWND) {
     let g0 = t.game;
@@ -701,10 +721,10 @@ fn items(t: &mut Try, files: &[std::path::PathBuf]) {
     t.say("no item under the mouse: the clipboard is as it was", now == "MINE" && s.iter().any(|l| l.contains("no item text")), format!("{now:?}, {s:?}"));
 }
 
+fn is_open(t: &mut Try) -> bool { said(); t.tell("state"); said().iter().any(|l| l.contains("did state: ") && l.contains("active=true")) }
 /// The overlay opens, and Windows leaves the front with the game.
 fn refused(t: &mut Try, other: HWND) {
     fn opened(t: &mut Try) { t.fresh(); t.tell("refuse on"); t.tell("open"); wait(500); }
-    fn is_open(t: &mut Try) -> bool { said(); t.tell("state"); said().iter().any(|l| l.contains("did state: ") && l.contains("active=true")) }
     t.tell("restore on");
     opened(t);
     let open = is_open(t);
@@ -783,6 +803,16 @@ fn went_elsewhere(t: &mut Try, other: HWND, item: &std::path::Path) {
     let gone = !overlay_shows(t.pid);
     to_front(t.game);
     wait(700);
+    let (sw, sh) = screen();
+    to_front(other);
+    wait(300);
+    OTHER.lock().unwrap().clear();
+    go((sw - 250, sh - 200));
+    click();
+    let o = std::mem::take(&mut *OTHER.lock().unwrap());
+    t.say("that program gets its clicks", has(&o, "press") && has(&o, "let go"), format!("{o:?}"));
+    to_front(t.game);
+    wait(500);
     t.say("a price check left open is gone after a trip to another program", up && gone && !overlay_shows(t.pid), format!("it was up: {up}, gone there: {gone}, {}", holds()));
     t.stuck("a price check");
     ITEM.lock().unwrap().clear();
@@ -809,6 +839,154 @@ fn went_elsewhere(t: &mut Try, other: HWND, item: &std::path::Path) {
     let g = got();
     t.say("and back to the first one once that is closed", t.playing() && pastes(&g) == 1, format!("game {g:?}, in front {}", who()));
     t.stuck("two windows of the game");
+}
+
+/// The same, refused by Windows itself: the program in front, this one, asks it to let no other come there.
+/// Windows forgets that at an Alt, a click or a change of who is in front.
+fn refused_by_windows(t: &mut Try, other: HWND, item: &std::path::Path) {
+    let keys_ = |s: &[String], k: &str| s.iter().filter(|l| **l == format!("hotkey {k}")).count();
+    let opened = |t: &mut Try| {
+        t.fresh();
+        let asked = unsafe { LockSetForegroundWindow(LSFW_LOCK) };
+        t.tell("open");
+        wait(600);
+        let s = said();
+        let refused = s.iter().any(|l| l.starts_with("Windows refused to change who is in front"));
+        if !refused { println!("UNPROVEN Windows didn't refuse here: asked for it {}, in front {}", asked.map_or_else(|e| e.message(), |_| "well".into()), who()) }
+        refused
+    };
+    let unlock = || unsafe { let _ = LockSetForegroundWindow(LSFW_UNLOCK); };
+    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+    if opened(t) {
+        let open = is_open(t);
+        t.say("Windows refuses the overlay the front: it is open over the game, which keeps the keyboard", open && overlay_shows(t.pid) && t.playing(), format!("open: {open}, in front {}", who()));
+        got();
+        combo(&[VK_CONTROL, letter('D')]);
+        wait(900);
+        let (g, s) = (got(), said());
+        t.say("the check key works there: one press, one copy", keys_(&s, "Ctrl + D") == 1 && g.iter().filter(|k| *k == "+C").count() == 1, format!("app {s:?}, game {g:?}"));
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(700);
+        let s = said();
+        let open = is_open(t);
+        t.say("the overlay key is heard too, and shuts it", keys_(&s, "Shift + Space") == 1 && !open && t.playing(), format!("open: {open}, app {s:?}, in front {}", who()));
+        t.stuck("an overlay Windows refused");
+        if opened(t) {
+            unlock();
+            to_front(other);
+            wait(700);
+            got();
+            said();
+            OTHER.lock().unwrap().clear();
+            combo(&[VK_F5]);
+            combo(&[VK_CONTROL, letter('D')]);
+            wait(700);
+            let (g, o, s, shows) = (got(), std::mem::take(&mut *OTHER.lock().unwrap()), said(), overlay_shows(t.pid));
+            t.say("then to another program: the overlay is gone and no hotkey works there", front() == other && !shows && g.is_empty() && has(&o, "+F5") && has(&o, "+D") && !s.iter().any(|l| l.starts_with("hotkey ")), format!("shows: {shows}, game {g:?}, other {o:?}, app {s:?}, in front {}", who()));
+        }
+    }
+    unlock();
+    ITEM.lock().unwrap().clear();
+    t.fresh();
+    if is_open(t) { combo(&[VK_SHIFT, VK_SPACE]); wait(700) }
+}
+
+/// What the game's own window heard, in `same_name`.
+static TWIN: Mutex<Vec<String>> = Mutex::new(vec![]);
+/// The copy of this program that is the game by its name. guard.exe knows it, and only it, and only as one of the run's own.
+const TWIN_NAME: &str = "PathOfExile_WokeTest.exe";
+const TWIN_AT: (i32, i32, i32, i32) = (100, 100, 900, 600);
+fn twin(title: &str) {
+    std::thread::spawn(|| { for _ in std::io::stdin().lines() {} std::process::exit(0) });
+    println!("window {}", window(title, TWIN_AT, true).0 as isize);
+    loop { for l in got() { println!("{l}") } wait(20) }
+}
+/// To a window as a player goes there: Windows is asked, and where it refuses the window is clicked. Never one of somebody else.
+fn visit(h: HWND, at: (i32, i32)) -> bool {
+    let there = || { let from = Instant::now(); while front() != h && from.elapsed() < Duration::from_millis(500) { wait(10) } front() == h };
+    let _ = unsafe { SetForegroundWindow(h) };
+    if !there() {
+        go(at);
+        if unsafe { WindowFromPoint(POINT { x: at.0, y: at.1 }) } != h { return false }
+        click();
+    }
+    there()
+}
+/// Whether a window of the app's lies over just this part of the screen.
+fn lies_over(pid: u32, at: (i32, i32, i32, i32)) -> bool {
+    struct Look { pid: u32, at: (i32, i32, i32, i32), found: bool }
+    unsafe extern "system" fn one(h: HWND, l: LPARAM) -> BOOL {
+        let look = unsafe { &mut *(l.0 as *mut Look) };
+        let mut r = RECT::default();
+        unsafe { if owner(h) == look.pid && IsWindowVisible(h).as_bool() && GetWindowRect(h, &mut r).is_ok() && (r.left, r.top, r.right - r.left, r.bottom - r.top) == look.at { look.found = true } }
+        true.into()
+    }
+    let mut look = Look { pid, at, found: false };
+    unsafe { let _ = EnumWindows(Some(one), LPARAM(&mut look as *mut _ as isize)); }
+    look.found
+}
+/// Two windows of the game's name, and only one is a program of the game's, by its file's name: the stand-in is
+/// the other, as a folder's window would be.
+fn same_name(t: &mut Try) {
+    t.tell("restore on");
+    t.fresh();
+    let folder = std::path::absolute(std::env::var_os("WOKE_NATIVE_KEPT").expect("WOKE_NATIVE_KEPT")).unwrap();
+    let file = folder.join(TWIN_NAME);
+    std::fs::copy(std::env::current_exe().unwrap(), &file).expect("a copy of this program");
+    let mut title = [0u16; 128];
+    let n = unsafe { GetWindowTextW(t.game, &mut title) } as usize;
+    let mut game = Kill(Command::new(&file).args(["--twin", &String::from_utf16_lossy(&title[..n])]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("the game's own program"));
+    let mut out = BufReader::new(game.0.stdout.take().unwrap());
+    let mut first = String::new();
+    let _ = out.read_line(&mut first);
+    let own = first.trim().strip_prefix("window ").and_then(|n| n.parse::<isize>().ok()).map(|n| HWND(n as *mut _));
+    std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { TWIN.lock().unwrap().push(l) });
+    let heard = || std::mem::take(&mut *TWIN.lock().unwrap());
+    // Beside the game's own window, on the stand-in alone.
+    let beside = (1150, 750);
+    if let Some(own) = own && visit(own, (400, 400)) {
+        wait(900);
+        (heard(), got(), said());
+        combo(&[VK_F5]);
+        wait(900);
+        let (h, g, s) = (heard(), got(), said());
+        t.say("the game's own window comes to the front: F5 types its line there, once", front() == own && pastes(&h) == 1 && has(&h, "paste[/hideout]") && g.is_empty(), format!("the game {h:?}, the folder {g:?}, app {s:?}, in front {}", who()));
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(800);
+        let (ours, over) = (t.ours(), lies_over(t.pid, TWIN_AT));
+        t.say("and the overlay opens over just that window", ours && over, format!("in front {}, over it {over}", who()));
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(800);
+        t.say("and gives the keyboard back to it", front() == own, format!("in front {}", who()));
+        if visit(t.game, beside) {
+            wait(900);
+            (heard(), got(), said());
+            combo(&[VK_F5]);
+            wait(700);
+            combo(&[VK_SHIFT, VK_SPACE]);
+            wait(800);
+            let (h, g, s) = (heard(), got(), said());
+            // It has the keys themselves, so they were pressed and nobody took them.
+            t.say("the folder of the same name comes to the front: no hotkey works there and no overlay opens", t.playing() && has(&g, "+F5") && has(&g, "+Space") && pastes(&g) == 0 && h.is_empty() && !s.iter().any(|l| l.starts_with("hotkey ")) && !lies_over(t.pid, TWIN_AT) && !overlay_shows(t.pid), format!("the folder {g:?}, the game {h:?}, app {s:?}, in front {}", who()));
+            if visit(own, (400, 400)) {
+                wait(900);
+                (heard(), got());
+                combo(&[VK_F5]);
+                wait(900);
+                let (h, g) = (heard(), got());
+                t.say("back in the game's own window they work again", pastes(&h) == 1 && g.is_empty(), format!("the game {h:?}, the folder {g:?}"));
+            } else { t.say("back to the game's own window", false, format!("in front {}", who())) }
+        } else { println!("UNPROVEN the folder's window couldn't be brought to the front, which is {}", who()) }
+    } else { println!("UNPROVEN the game's own window couldn't be brought to the front: {}, in front {}", first.trim(), who()) }
+    drop(game.0.stdin.take());
+    let from = Instant::now();
+    while matches!(game.0.try_wait(), Ok(None)) && from.elapsed() < Duration::from_secs(5) { wait(50) }
+    drop(game);
+    // No other window has the name now, so the app goes back to this one.
+    visit(t.game, beside);
+    wait(2500);
+    let _ = std::fs::remove_file(&file);
+    t.stuck("the game and a folder of its name");
 }
 
 fn back(t: &mut Try, item: &std::path::Path) {
@@ -957,15 +1135,17 @@ fn toolkit(t: &mut Try) {
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 11] = [
+const PARTS: [(&str, Part); 13] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
     ("alt-see-through", |t, other, _| alt(t, other)),
     ("game-typing", |t, other, _| typing(t, other)),
-    ("game-lines", |t, _, _| lines_close_together(t)),
+    ("game-lines", |t, other, _| lines_close_together(t, other)),
     ("item-keys", |t, _, files| items(t, files)),
     ("refused-front", |t, other, _| refused(t, other)),
+    ("refused-by-windows", |t, other, files| refused_by_windows(t, other, &files[0])),
+    ("same-name", |t, _, _| same_name(t)),
     ("other-program", |t, other, files| went_elsewhere(t, other, &files[0])),
     ("hide-and-back", |t, _, files| back(t, &files[0])),
     ("toolkit-no-files", |t, _, _| toolkit(t)),
@@ -986,6 +1166,7 @@ fn main() {
     let mut flag = |f: &str| { let on = a.first().is_some_and(|x| x == f); if on { a.remove(0); } on };
     let (serves, no_files) = (flag("--serve"), flag("--no-files"));
     if a.first().is_some_and(|x| x == "--odd") { unsafe { let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); } return odd() }
+    if a.first().is_some_and(|x| x == "--twin") { unsafe { let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); } return twin(&a[1]) }
     let cut = a.iter().position(|x| x == "--").expect("-- <app>");
     let mut files: Vec<_> = std::fs::read_dir(&a[1]).expect("items folder").flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
     files.sort();

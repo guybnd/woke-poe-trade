@@ -13,7 +13,7 @@ and its tests in `loot-filter.test.mjs`.
 | `settings.mjs` | the Settings pages |
 | `tool-windows.mjs`, `windows.mjs` | the tools' own windows |
 | `log.mjs` | lines of the game's log: areas, sessions, trades, and going on with no tool open |
-| `loot-filter.mjs`, `game.mjs`, `keys.mjs`, `stops.mjs`, `reads.mjs` | the filter, the game and its keys, the guard, on-screen reads |
+| `loot-filter.mjs`, `loot-editor.mjs`, `game.mjs`, `keys.mjs`, `stops.mjs`, `reads.mjs` | the filter, the game and its keys, the guard, on-screen reads |
 
 Write in your own area's file, on your own branch, and send the coordinator the hash. All are
 registered in `run.mjs`. Shared, so not yours to change: `run`, `runner`, `safe`, `session`,
@@ -113,6 +113,10 @@ compared after each, also after those the app makes itself, and one process of t
 | `p.act('browser 9333 <folder>')` | Edge without a window, asked by that port, for what a player opens in a browser of his own: `up`, `none` without Edge, `refused` for a folder outside this run's. All it keeps goes in that folder, so make it with `ctx.folder(name)`, or under `s.kept`. It reaches only this PC, runs inside the app's guard, and ends with `p.act('browser')` or with the start |
 | `p.act('move 5 5')` | also `right x y`, `wheel -120`, `back`, `drag x y x y`, `down Alt`, `up Alt` |
 | `p.overlay(true)`, `p.front()` | the overlay opened or shut; whether the game is in front |
+| `p.act('back')` | the mouse's Back button where the cursor is; the game writes `back` for one it gets |
+| `p.act('clip')`, `'clip <words>'` | what is on the clipboard, in one line; or puts words there first, to see that they come back: `'true'` |
+| `p.act('held')` | the keys Windows says are down, by number: empty when none is stuck |
+| `p.act('light NumLock')`, `'light CapsLock'` | whether that light is on, `'true'` or `'false'`; put it back as it was, by its key |
 | `p.got()` | what the game was sent since the last time: ask once before, to empty it |
 | `p.mark()`, `p.said('check: copied')` | whether the log has a line that holds this since `mark` |
 | `p.wait(() => ..., ms)` | until it answers something |
@@ -172,6 +176,10 @@ other than the made-up user's of this start ends the whole run, and so does a st
 a folder by itself. The real game folders' `.filter` files are compared before and after by name,
 size and time, and the results only give their number. A filter that isn't ours, for a test:
 `MINE` of `parts/loot-filter.mjs`; `whole(file)` reads one of ours only when all of it is there.
+
+What the filter's window calls its places can be tried on Linux, on the real one: `cargo run -p
+woke-filter-ui --example pages <out> by-name` clicks them by those names in both games and lists what
+is there after each. "MISSING" is a name that isn't.
 
 ## Never
 
