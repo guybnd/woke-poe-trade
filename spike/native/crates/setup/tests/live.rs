@@ -93,13 +93,13 @@ fn a_save_from_an_older_copy_keeps_what_was_saved_since() {
     a.save(&all("Standard", 16).to_string(), false, true);
     let had = a.settings();
     a.save(&all("Mirage", 16).to_string(), false, true);
-    assert_eq!(*a.save_over(&had, &all("Standard", 20)), all("Mirage", 20));
+    assert_eq!(*a.save_since(&had, &all("Standard", 20)), all("Mirage", 20));
     assert_eq!(*a.settings(), all("Mirage", 20));
     // It still holds the old league when it saves again.
-    a.save_over(&all("Standard", 20), &all("Standard", 22));
+    a.save_since(&Arc::new(all("Standard", 20)), &all("Standard", 22));
     assert_eq!(*a.settings(), all("Mirage", 22));
     // Nobody else saved: as it is.
-    a.save_over(&all("Mirage", 22), &all("Keepers", 16));
+    a.save_since(&Arc::new(all("Mirage", 22)), &all("Keepers", 16));
     assert_eq!(*a.settings(), all("Keepers", 16));
 }
 
@@ -279,4 +279,74 @@ fn each_game_has_its_own_keys() {
         assert_eq!(c.binds().len(), 1);
     }
     let _ = std::fs::remove_dir_all(at);
+}
+
+/// The overlay, the setup window and a browser tab each hold a copy, and hear of each
+/// other's saves a moment late.
+#[test]
+fn a_save_never_takes_back_what_another_window_changed() {
+    for (game, league) in [(Game::Poe1, "league"), (Game::Poe2, "poe2")] {
+        let kept = folder(&format!("both-{game:?}"));
+        let (a, heard) = app(&kept);
+        a.start(&[game]);
+        let first = a.settings();
+        let changed = |f: &dyn Fn(&mut Value)| { let mut v = (*first).clone(); f(&mut v); v };
+        let widget = first["widgets"][0]["wmId"].clone();
+        assert!(widget.is_i64());
+        // All three from the same copy.
+        let setup = changed(&|v| { v["woke"]["off"] = json!(["campaign"]); v["woke"][league] = json!({ "picked": "Mirage" }) });
+        let overlay = changed(&|v| { v["fontSize"] = 21.into(); v["widgets"][0]["moved"] = 5.into() });
+        let tab = changed(&|v| v["widgets"][0]["note"] = "x".into());
+        a.save_since(&first, &setup);
+        a.save_since(&first, &overlay);
+        let now = a.save_since(&first, &tab);
+        let whole = |v: &Value| {
+            assert_eq!(v["woke"]["off"], json!(["campaign"]));
+            assert_eq!(v["woke"][league]["picked"], "Mirage");
+            assert_eq!(v["fontSize"], 21);
+            assert_eq!((&v["widgets"][0]["wmId"], &v["widgets"][0]["moved"], &v["widgets"][0]["note"]), (&widget, &json!(5), &json!("x")));
+        };
+        whole(&now);
+        assert!(Arc::ptr_eq(&now, &a.settings()));
+        // The overlay hasn't heard yet and saves again: only what is new in its own copy counts.
+        let had = Arc::new(overlay.clone());
+        let mut again = overlay;
+        again["fontSize"] = 16.into();
+        let now = a.save_since(&had, &again);
+        assert_eq!((&now["fontSize"], &now["woke"]["off"]), (&json!(16), &json!(["campaign"])));
+        // Taking something back works too.
+        let mut back = (*now).clone();
+        back["woke"]["off"] = json!([]);
+        assert_eq!(a.save_since(&now, &back)["woke"]["off"], json!([]));
+        a.store_flushed();
+        let file: Value = serde_json::from_str(&std::fs::read_to_string(kept.join("apt-data/config.json")).unwrap()).unwrap();
+        assert_eq!(file, *a.settings());
+        assert!(!heard.0.lock().unwrap().iter().any(|e| e.0 == "MAIN->CLIENT::config-changed"), "who tells whom is the app's");
+        let _ = std::fs::remove_dir_all(kept);
+    }
+}
+
+#[test]
+fn saves_at_the_same_moment_all_count() {
+    let kept = folder("same-moment");
+    let (a, _) = app(&kept);
+    a.start(&[Game::Poe1]);
+    let first = a.settings();
+    std::thread::scope(|s| {
+        for n in 0..8 {
+            let (a, first) = (&a, &first);
+            s.spawn(move || {
+                let (mut had, mut mine) = (first.clone(), (**first).clone());
+                for i in 1..=20 {
+                    mine["woke"][format!("holder{n}")] = i.into();
+                    a.save_since(&had, &mine);
+                    had = Arc::new(mine.clone());
+                }
+            });
+        }
+    });
+    let now = a.settings();
+    for n in 0..8 { assert_eq!(now["woke"][format!("holder{n}")], 20, "{n}") }
+    a.store_flushed();
+    let _ = std::fs::remove_dir_all(kept);
 }
