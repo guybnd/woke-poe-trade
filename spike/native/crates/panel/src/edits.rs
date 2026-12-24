@@ -178,7 +178,7 @@ impl Panel {
     /// Does a menu line's work and closes the menu.
     pub(crate) fn pick(&mut self, id: RowId, action: Action, cx: &mut Context<Self>) {
         self.menu = None;
-        self.edit(cx, |p| p.run(id, action));
+        self.edit(cx, |p| p.run_from_menu(id, action));
     }
     pub(crate) fn choose_tick(&mut self, id: RowId, choice: Option<bool>, cx: &mut Context<Self>) {
         let Some(row) = self.row(id).cloned() else { return };

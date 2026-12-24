@@ -874,6 +874,22 @@ mod header {
         }
     }
 
+    /// "Search only this" on a number that can't roll: its row shows, with this item's number to search by.
+    fn a_number_picked_in_the_menu_has_a_least(game: Game, name: &str, cx: &mut TestAppContext) {
+        let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        let id = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| woke_price::look::tiles::is_header_row(f) && f.hidden.is_some() && f.disabled && f.roll.as_ref().is_some_and(|r| r.min.is_none())).map(|f| f.id)).expect("a tile without a number to search by");
+        o.panel.update(o.cx, |p, cx| p.pick(id, woke_price::actions::Action::SearchOnly, cx));
+        o.panel.read_with(o.cx, |p, _| {
+            let f = p.stats().iter().map(|s| s.head()).find(|f| f.id == id).unwrap();
+            assert!(!f.disabled && f.hidden.is_none() && f.roll.as_ref().unwrap().min.is_some());
+            assert_eq!(p.stats().iter().filter(|s| !s.head().disabled).count(), 1);
+        });
+    }
+    #[gpui::test]
+    fn a_number_picked_in_the_menu_has_a_least_poe1(cx: &mut TestAppContext) { a_number_picked_in_the_menu_has_a_least(Game::Poe1, "unique-bubonic-trail", cx) }
+    #[gpui::test]
+    fn a_number_picked_in_the_menu_has_a_least_poe2(cx: &mut TestAppContext) { a_number_picked_in_the_menu_has_a_least(Game::Poe2, "SvalinnTowerShield", cx) }
+
     /// The step of your loot filter beside a unique: also where the item has no list of its own.
     #[gpui::test]
     fn the_filter_step_draws(cx: &mut TestAppContext) {

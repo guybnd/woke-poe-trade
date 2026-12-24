@@ -222,11 +222,15 @@ impl<'a> Panel<'a> {
 
     /// Does a menu line's work.
     pub fn run(&mut self, id: RowId, action: Action) {
-        let off = self.row(id).is_some_and(|r| r.disabled);
         match action {
             Action::SearchOnly => self.search_only(id),
             Action::Exclude => self.toggle_exclude(id),
         }
+    }
+    /// The same from the window's menu, where a number may be a tile.
+    pub fn run_from_menu(&mut self, id: RowId, action: Action) {
+        let off = self.row(id).is_some_and(|r| r.disabled);
+        self.run(id, action);
         self.picked_elsewhere(id, off);
     }
 }
