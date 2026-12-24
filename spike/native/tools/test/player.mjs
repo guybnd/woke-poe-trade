@@ -14,10 +14,11 @@ const free = () => new Promise((resolve, reject) => { const s = net.createServer
  *   `change`: the settings; `saved`: true for the answers of testing/fixtures in place of none, or a function
  *   that is given a copy of them (its folder and the game) to change; `before`: is given the app's folder before the
  *   start; `flags`, `keys`: the app's; `page`: false for parts that never ask the tools' page, which start sooner.
+ *   `takes`: hotkeys another program has before the app starts, as 'Ctrl+Alt+J'.
  *   `kept` is only for `again`: the folder of the start before.
  */
 export async function player (ctx, o) {
-  const { run, title, also = [], change, saved = false, before = () => {}, page = true, flags = [], keys = [], env = {}, kept = ctx.folder(ctx.name) } = o
+  const { run, title, also = [], change, saved = false, before = () => {}, page = true, flags = [], keys = [], takes = [], env = {}, kept = ctx.folder(ctx.name) } = o
   const shots = path.join(kept, 'shots'), items = path.join(kept, 'items'), web = path.join(kept, 'web'), port = await free()
   if (!o.kept) { fs.mkdirSync(shots); fs.mkdirSync(items); ctx.settings(kept, ctx.game, change) }
   if (typeof saved === 'function') {
@@ -27,10 +28,10 @@ export async function player (ctx, o) {
   before(kept)
   const s = ctx.start({
     run, kept, program: ctx.tool('examples/press'),
-    app: ['--log', ...(saved ? [] : ['--offline']), '--title', [title, ...also].join('|'), ...flags, ...keys.flatMap(k => ['--key', k])],
+    app: ['--log', '--quits', ...(saved ? [] : ['--offline']), '--title', [title, ...also].join('|'), ...flags, ...keys.flatMap(k => ['--key', k])],
     args: app => [title, items, shots, 'drive', '1000', '--', ...app],
     env: {
-      WOKE_CLICKS: '1', ...(saved ? { WOKE_SAVED_WEB: saved === true ? path.join(ctx.repo, 'testing/fixtures') : web } : {}),
+      WOKE_CLICKS: '1', ...(takes.length ? { PRESS_TAKE: takes.join() } : {}), ...(saved ? { WOKE_SAVED_WEB: saved === true ? path.join(ctx.repo, 'testing/fixtures') : web } : {}),
       // No site of the internet is ever asked: only this PC answers.
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, ...env
     }
@@ -38,6 +39,7 @@ export async function player (ctx, o) {
   ctx.opened(s)
   const p = new Player(s, port, shots, ctx)
   s.player = p
+  s.quit = async () => await p.act('end') === 'true'
   s.redo = (opened, more = {}) => player({ ...ctx, opened }, { ...o, ...more, kept })
   const up = await s.until(l => (l === null ? 'ended' : l === '  app: ready' ? 'ready' : undefined))
   if (up === 'ended') throw new Error('the app ended before it was ready')
@@ -61,7 +63,7 @@ function copyAnswers (from, to) {
 export const start = o => ctx => player(ctx, o(ctx))
 /**
  * A part over a `player`. `run(p, finds, ctx, s)` checks; what it left open is shut after it, and what can't be
- * shut gives the next part a start of its own. `ctx.again(more)` ends the app and starts it on the same folder.
+ * shut gives the next part a start of its own. `ctx.again(more)` has the app quit and starts it on the same folder; with `crash: true` it's killed.
  */
 export const part = (id, seconds, shows, not, run, more = {}) => ({
   id, limit: seconds * 1000, proves: { shows, not }, ...more,
@@ -98,6 +100,7 @@ export class Player {
     this.session.send(line)
     const told = await did
     if (told === 'gone') throw new Error(`the test program ended at "${line}"`)
+    if (told.startsWith('?? ')) throw new Error(`press knows no key for "${told.slice(3)}"`)
     if (told === '?') throw new NotReached(`press doesn't know "${word}": it's from another build`)
     return told
   }
@@ -107,6 +110,9 @@ export class Player {
     if (!fs.existsSync(file)) throw new Error(`no item ${name} in testing/fixtures`)
     return this.act(`item ${file}`)
   }
+  /** Another program has this hotkey from now on, till `give`. */
+  async take (keys) { const told = await this.act(`take ${keys}`); if (told !== 'true') throw new NotReached(`${keys} can't be taken: ${told}`) }
+  give () { return this.act('give') }
   key (k) { return this.act(`key ${k}`) }
   async click ([x, y]) { await this.act(`click ${Math.round(x)} ${Math.round(y)}`) }
   async front () { return await this.act('front') === 'true' }

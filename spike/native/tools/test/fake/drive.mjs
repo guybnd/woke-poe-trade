@@ -45,6 +45,6 @@ createInterface({ input: process.stdin }).on('line', line => {
   else if (what === 'got') { told = got.join(' '); got = [] } else if (what === 'shot') { fs.writeFileSync(`${shots}/${rest}.png`, png(640, 360, app.picture?.() ?? [10, 10, 10])); told = '0 0' }
   // The overlay's own key, as every app of ours has it.
   else if (what === 'key' && rest === 'Shift+Space' && !app.overlay) app.front = !app.front
-  else told = app.heard?.(what, rest, at) ?? ''
+  else if (what === 'end') { told = String(app.quits ?? true); if (told === 'true') say('the app quits') } else told = app.heard?.(what, rest, at) ?? ''
   console.log(`did ${what} ${told}`)
 }).on('close', () => process.exit(0))

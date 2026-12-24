@@ -1901,6 +1901,7 @@ pub fn run(args: &[String]) {
     let stand_in = after("--title");
     let listen: Vec<String> = args.iter().filter(|a| a.starts_with("--listen")).cloned().collect();
     let rigged = stand_in.is_some() && flag("--rig");
+    let quits = stand_in.is_some() && !rigged && flag("--quits");
     if log && stand_in.is_some() { woke_ui::places::on() }
     gpui_platform::application().run(move |cx| {
         let _starting = crate::faults::Starting;
@@ -1908,6 +1909,11 @@ pub fn run(args: &[String]) {
         cx.bind_keys([KeyBinding::new("escape", Escape, Some("Overlay")), KeyBinding::new("ctrl-w", Escape, Some("Overlay"))]);
         let (tx, mut heard) = mpsc::unbounded();
         let (word, mut words) = mpsc::unbounded();
+        // A test over a stand-in quits it as the menu by the clock does, which a test hasn't got.
+        if quits {
+            let word = word.clone();
+            std::thread::spawn(move || for l in std::io::stdin().lines().map_while(Result::ok) { if l == "quit" && word.unbounded_send(Word::Quit).is_err() { return } });
+        }
         if !test { crate::tray::start(word.clone()) }
         let tips = word.clone();
         woke_ui::tips::heard_by(move || { let _ = tips.unbounded_send(Word::Tips); });
