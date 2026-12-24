@@ -9,3 +9,7 @@ export function inNativeApp (): boolean {
 export function drawnNatively (part: 'big-hit' | 'notices' | 'scan-marks' | 'tree-marks'): boolean {
   return list()?.includes(part) ?? false
 }
+/** The app shows its browser window for a tool the page opens by itself. */
+export function tellOpened (id: number, kind: string): void {
+  (window as { wokeTell?: (what: object) => void }).wokeTell?.({ opened: { id, kind } })
+}
