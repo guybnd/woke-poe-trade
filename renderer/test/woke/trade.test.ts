@@ -6,7 +6,7 @@ import { fixture } from '../helpers/game-data'
 import fs from 'fs'
 import path from 'path'
 import { artNames, CURRENCY_TAGS, parseOffer, parsePrice, parseTradeLine, offerLabel, priceLabel } from '@/web/woke/trade/whispers'
-import { alreadyClosed, alreadyLogged, applyEvent, belongsInHistory, dismiss, front, markSent, markTraded, newBook, nextStep, prune, queue, recordFor, reopen, skip, OPEN_FOR_MS } from '@/web/woke/trade/book'
+import { alreadyClosed, alreadyLogged, applyEvent, belongsInHistory, dismiss, front, markSent, markTraded, newBook, nextStep, prune, queue, recordFor, reopen, sentLine, skip, takeBack, OPEN_FOR_MS } from '@/web/woke/trade/book'
 import type { Offer, TradeBook } from '@/web/woke/trade/book'
 import { DEFAULT_REPLIES, fillReply, replyText } from '@/web/woke/trade/widget'
 import { bulkDelta, deltaTone, priceChaos } from '@/web/woke/trade/value'
@@ -162,6 +162,13 @@ describe('offer tracking', () => {
     // One that closes the offer opens it again.
     markSent(book, o, 'sold', at + 6000)()
     expect([o.closed, o.closedAt, front(book)]).toEqual([null, null, o])
+    // Reopened and dismissed by hand before the drop came back: that stands too.
+    const late = markSent(book, o, 'sold', at + 6000)
+    reopen(book, o, at + 6200)
+    dismiss(o, at + 6400)
+    late()
+    expect(o.closedAt).toBe(at + 6400)
+    reopen(book, o, at + 6500)
     // They walked in meanwhile: that stands. So does a trade.
     let undo = markSent(book, o, 'invite', at + 7000)
     replay(['2026/11/04 21:40:07 1 2 [INFO Client 1] : Buyer has joined the area.'], book)
@@ -171,6 +178,78 @@ describe('offer tracking', () => {
     replay(['2026/11/04 21:40:08 1 2 [INFO Client 1] : Trade accepted.'], book)
     undo()
     expect(nextStep(o)).toBe('thanks')
+  })
+
+  describe('a dropped line, with more going on', () => {
+    const at = Date.UTC(2026, 10, 4, 21, 40)
+    const whisper = '2026/11/04 21:40:00 1 2 [INFO Client 1] @From Buyer: Hi, I would like to buy your Tabula Rasa Simple Robe listed for 5 chaos in Settlers (stash tab "S"; position: left 1, top 1)'
+    const start = () => {
+      const book = newBook()
+      replay([whisper], book)
+      return { book, o: front(book)! }
+    }
+
+    it('keeps the lines that did go out after it', () => {
+      const { book, o } = start()
+      const lines = [sentLine(book, o, 'invite', at + 5000), sentLine(book, o, 'trade', at + 5600)]
+      takeBack(book, lines)
+      expect(nextStep(o)).toBe('thanks')
+      // That one never arrived either.
+      takeBack(book, lines.slice(1))
+      expect(nextStep(o)).toBe('invite')
+    })
+
+    it('keeps a Reopen and a Skip clicked after the lines', () => {
+      const { book, o } = start()
+      const lines = [sentLine(book, o, 'invite', at + 5000), sentLine(book, o, 'sold', at + 5500)]
+      reopen(book, o, at + 5600)
+      takeBack(book, lines)
+      expect(o.closed).toBeNull()
+      const more = [sentLine(book, o, 'invite', at + 8000), sentLine(book, o, 'busy', at + 8500)]
+      skip(o, at + 8600)
+      takeBack(book, more)
+      expect(o.skippedAt).toBe(at + 8600)
+    })
+
+    it('knows who walked in while it was closed', () => {
+      const { book, o } = start()
+      const lines = [sentLine(book, o, 'sold', at + 5000)]
+      replay(['2026/11/04 21:40:05 1 2 [INFO Client 1] : Buyer has joined the area.'], book)
+      takeBack(book, lines)
+      expect([o.closed, o.inArea, nextStep(o)]).toEqual([null, true, 'trade'])
+    })
+
+    it('a skip from before the line is over once they walked in', () => {
+      const { book, o } = start()
+      skip(o, at + 4000)
+      const lines = [sentLine(book, o, 'invite', at + 5000)]
+      replay(['2026/11/04 21:40:05 1 2 [INFO Client 1] : Buyer has joined the area.'], book)
+      takeBack(book, lines)
+      expect(o.skippedAt).toBeNull()
+    })
+
+    it('Reopen goes on at Trade when they walked in while it was closed', () => {
+      const { book, o } = start()
+      dismiss(o, at + 5000)
+      replay(['2026/11/04 21:40:05 1 2 [INFO Client 1] : Buyer has joined the area.'], book)
+      reopen(book, o, at + 6000)
+      expect([o.inArea, nextStep(o)]).toEqual([true, 'trade'])
+    })
+
+    it('stays closed once they left with the item, or asked for it again', () => {
+      const { book, o } = start()
+      replay(['2026/11/04 21:40:03 1 2 [INFO Client 1] : Buyer has joined the area.', '2026/11/04 21:40:04 1 2 [INFO Client 1] : Trade accepted.'], book)
+      const kick = [sentLine(book, o, 'kick', at + 5000)]
+      replay(['2026/11/04 21:40:05 1 2 [INFO Client 1] : Buyer has left the area.'], book)
+      takeBack(book, kick)
+      expect(o.closed).toBe('done')
+
+      const again = start()
+      const sold = [sentLine(again.book, again.o, 'sold', at + 5000)]
+      replay([whisper.replace('21:40:00', '21:40:05')], again.book)
+      takeBack(again.book, sold)
+      expect(queue(again.book)).toHaveLength(1)
+    })
   })
 
   it('joining counts as invited, so the key goes straight to trade', () => {

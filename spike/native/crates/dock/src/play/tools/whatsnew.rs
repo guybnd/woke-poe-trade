@@ -11,6 +11,7 @@ use gpui::{AnyElement, Div, div, prelude::*};
 use serde_json::{Value, json};
 use woke_settings::Settings;
 use woke_ui::theme::*;
+use woke_ui::widgets::tip;
 use crate::FAINT;
 
 /// A line shows for the release it came in and the next one.
@@ -155,7 +156,7 @@ impl Tool for WhatsNew {
         let cross = |id: String, act: &str, arg: &str| ink.does(ghost(ink.row(0.)).child(ink.sign("fa-times", 11.)), gpui::SharedString::from(id), act, arg).hover(|s| s.text_color(c(0xf0dcb2)));
         let line = |n: &News, head: Option<Div>, text: AnyElement| ink.row(4.).child(ink.col(1.).flex_1().min_w_0().children(head).child(text))
             .children(n.show.then(|| ink.does(ghost(div()).child("Show me"), gpui::SharedString::from(format!("show-{}", n.id)), "show", &n.id).hover(|s| s.text_color(c(0xf0dcb2)))))
-            .child(cross(format!("seen-{}", n.id), "seen", &n.id));
+            .child(cross(format!("seen-{}", n.id), "seen", &n.id).tooltip(tip("Dismiss")));
         let mut out: Vec<Div> = groups.iter().map(|g| {
             let many = g.lines.len() > 1;
             let on = many && open.as_deref() == Some(&g.key);
@@ -164,7 +165,7 @@ impl Tool for WhatsNew {
                 .child(name(&g.lines[0].wm_type, &g.name, g.topic.as_deref()))
                 .child(div().flex_none().text_size(ink.px(10.5)).px(ink.px(6.)).rounded(ink.px(8.)).border_1().border_color(LINE).child(g.lines.len().to_string()))
                 .children((!on).then(|| div().flex_1().min_w_0().truncate().text_size(ink.px(11.5)).text_color(FAINT).child(sentence(&g.lines[0].note)))))
-                .child(cross(format!("group-{}", g.key), "group", &g.key)));
+                .child(cross(format!("group-{}", g.key), "group", &g.key).tooltip(tip(format!("Dismiss these {}", g.lines.len())))));
             let list = (!many || on).then(|| ink.col(6.).pl(ink.px(16.)).when(many, |d| d.pt(ink.px(4.))).children(g.lines.iter().map(|n| line(n, (!many).then(|| name(&n.wm_type, &n.name, None)), sentence(&n.note).into_any_element()))));
             div().children(head).children(list)
         }).collect();

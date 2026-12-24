@@ -125,7 +125,7 @@ pub enum Out {
     Item(Ask, String),
     NoItem(Ask),
     /// Chat asked for by a page, or by a window of the app: the game wasn't there to take it.
-    ChatDropped(String),
+    ChatDropped { text: String, id: Option<String> },
     /// What became of a line asked for with a number: its keys went to the game, or why not.
     Line(u32, Result<(), &'static str>),
     Log(String),
@@ -139,7 +139,7 @@ impl What {
 
 #[derive(Clone, Copy)]
 enum Step { /** Until the player stops typing. */ Pause { since: Duration }, Start, Focus { since: Duration, had: Option<Duration> }, Type { since: Duration } }
-struct Job { what: What, step: Step, /** Not a hotkey's own: whoever asked hears when it's dropped. */ asked: bool, /** Whoever asked with this hears what became of it. */ number: Option<u32> }
+struct Job { what: What, step: Step, /** Not a hotkey's own: whoever asked hears when it's dropped. */ asked: bool, /** Whoever asked with this hears what became of it. */ number: Option<u32>, /** A page's own name for it: such a line waits its turn, and is never skipped for coming right after another. */ id: Option<String> }
 /// `before`: goes back when it's over.
 struct Copying { asks: Vec<Ask>, since: Duration, seq: u32, before: Option<Kept>, /** What's on the clipboard is our own line. */ ours: bool }
 struct Owed { kept: Kept, seq: u32, due: Duration, until: Duration }
@@ -162,14 +162,19 @@ impl GameActions {
     pub fn pressed(&mut self, what: What, pc: &mut impl Pc) -> Vec<Out> {
         // With nobody in front the key is still the game's own, and that comes back first.
         let step = if pc.front() == Front::Nobody { Step::Start } else { Step::Type { since: pc.now() } };
-        self.jobs.push(Job { what, step, asked: false, number: None });
+        self.jobs.push(Job { what, step, asked: false, number: None, id: None });
         self.tick(pc)
     }
     /// Asked for by a click or a page. `pause`: once the player stops typing.
     pub fn asked(&mut self, what: What, pause: bool, pc: &mut impl Pc) -> Vec<Out> { self.numbered(what, pause, None, pc) }
     /// The same, with one [`Out::Line`] in the end for a `number`.
     pub fn numbered(&mut self, what: What, pause: bool, number: Option<u32>, pc: &mut impl Pc) -> Vec<Out> {
-        self.jobs.push(Job { what, step: if pause { Step::Pause { since: pc.now() } } else { Step::Start }, asked: true, number });
+        self.push(what, pause, number, None, pc)
+    }
+    /// A line a page named, or not.
+    pub fn named(&mut self, what: What, pause: bool, id: Option<String>, pc: &mut impl Pc) -> Vec<Out> { self.push(what, pause, None, id, pc) }
+    fn push(&mut self, what: What, pause: bool, number: Option<u32>, id: Option<String>, pc: &mut impl Pc) -> Vec<Out> {
+        self.jobs.push(Job { what, step: if pause { Step::Pause { since: pc.now() } } else { Step::Start }, asked: true, number, id });
         self.tick(pc)
     }
     /// An item hotkey. False: the game isn't in front, so nothing was pressed.
@@ -271,12 +276,15 @@ impl GameActions {
         if pc.front() != Front::Game { return dropped(job, out, "the game doesn't have the keyboard") }
         // The item comes first. A key pressed over and over can't hold a line back for good.
         if self.copying.is_some() { return if now.saturating_sub(since) < 2 * COPY_LIMIT { Some(step) } else { dropped(job, out, "an item was being copied all along") } }
-        if self.typed.is_some_and(|t| now.saturating_sub(t) < RESTORE_AFTER) {
+        let soon = self.typed.is_some_and(|t| now.saturating_sub(t) < RESTORE_AFTER);
+        // Those before it are back in `jobs` while they wait.
+        if job.id.is_some() && (soon || self.jobs.iter().any(|j| j.id.is_some())) { return Some(step) }
+        if soon {
             let why = "too soon after the last";
             out.push(Out::Log(format!("dropped a {}: {why}", job.what.name())));
             if let Some(n) = job.number { out.push(Out::Line(n, Err(why))) }
             // Told by its text alone: a second click's same line would take back the one that just went out.
-            if let (true, What::Chat { text, .. }) = (job.asked, &job.what) && *text != self.said { out.push(Out::ChatDropped(text.clone())) }
+            if let (true, What::Chat { text, .. }) = (job.asked, &job.what) && *text != self.said { out.push(Out::ChatDropped { text: text.clone(), id: None }) }
             return None;
         }
         let (text, keys) = match &job.what { What::Stash(t) => (t.as_str(), stash_keys()), What::Chat { text, send } => chat_keys(text, *send) };
@@ -316,7 +324,7 @@ impl GameActions {
 fn dropped(job: &Job, out: &mut Vec<Out>, why: &'static str) -> Option<Step> {
     if let Some(n) = job.number { out.push(Out::Line(n, Err(why))) }
     out.push(Out::Log(format!("dropped a {}: {why}", job.what.name())));
-    if let (true, What::Chat { text, .. }) = (job.asked, &job.what) { out.push(Out::ChatDropped(text.clone())) }
+    if let (true, What::Chat { text, .. }) = (job.asked, &job.what) { out.push(Out::ChatDropped { text: text.clone(), id: job.id.clone() }) }
     None
 }
 
@@ -442,7 +450,7 @@ impl Waiting {
         std::mem::take(&mut self.0).into_iter().filter(|w| now.saturating_duration_since(w.0) < KEPT_FOR).map(|w| w.1).collect()
     }
 }
-pub fn chat_dropped(text: &str) -> Hand { Hand { words: woke_pages::tell::chat_dropped(text), wake: false } }
+pub fn chat_dropped(text: &str, id: Option<&str>) -> Hand { Hand { words: woke_pages::tell::chat_dropped(text, id), wake: false } }
 
 #[cfg(test)]
 mod tests {
@@ -527,7 +535,7 @@ mod tests {
     fn chat(text: &str) -> What { What::Chat { text: text.into(), send: true } }
     fn mine() -> Kept { Kept::Text("mine".into()) }
     fn text(t: &str) -> Kept { Kept::Text(t.into()) }
-    fn drops(out: &[Out]) -> usize { out.iter().filter(|o| matches!(o, Out::ChatDropped(_))).count() }
+    fn drops(out: &[Out]) -> usize { out.iter().filter(|o| matches!(o, Out::ChatDropped { .. })).count() }
     /// Every key that went down came up, after it.
     fn all_up(pc: &Fake) {
         let mut down = vec![];
@@ -643,6 +651,19 @@ mod tests {
         assert_eq!((pc.front, pc.coming, pc.sent.len()), (Front::Other, None, 0));
     }
     #[test]
+    fn lines_a_page_named_go_out_in_order_and_come_back_by_name() {
+        let (mut a, mut pc) = (with_restore(), Fake::new());
+        pc.front = Front::Overlay;
+        let mut out = a.named(chat("/invite A"), false, Some("a:1".into()), &mut pc);
+        pc.step(ms(10));
+        out.extend(a.named(chat("ty A"), false, Some("a:2".into()), &mut pc));
+        out.extend(run(&mut a, &mut pc, 1500));
+        assert_eq!((pc.pasted.clone(), drops(&out), pc.clip.clone()), (vec![text("/invite A"), text("ty A")], 0, mine()));
+        assert!(a.wait().is_none());
+        pc.front = Front::Other;
+        assert!(a.named(chat("ty A"), false, Some("a:3".into()), &mut pc).contains(&Out::ChatDropped { text: "ty A".into(), id: Some("a:3".into()) }));
+    }
+    #[test]
     fn a_line_too_soon_after_another_is_told_but_a_double_click_is_not() {
         for (second, told) in [("/invite Another", 1), ("/invite Someone", 0)] {
             let (mut a, mut pc) = (with_restore(), Fake::new());
@@ -651,7 +672,7 @@ mod tests {
             out.extend(a.asked(chat(second), false, &mut pc));
             out.extend(run(&mut a, &mut pc, 1500));
             assert_eq!((pc.pasted.len(), drops(&out)), (1, told), "{second}");
-            assert_eq!(out.contains(&Out::ChatDropped(second.into())), told == 1);
+            assert_eq!(out.contains(&Out::ChatDropped { text: second.into(), id: None }), told == 1);
         }
         // After a search it's a line of its own, and a hotkey's own line has nobody to tell.
         let (mut a, mut pc) = (with_restore(), Fake::new());
@@ -944,7 +965,7 @@ mod tests {
     #[test]
     fn a_page_at_rest_wakes_for_an_item_or_a_key_and_for_nothing_else() {
         let wakes = [item("woke-craft-item", "x", (0, 0), (0, 0), true, Instant::now()), action("woke-trade:3:step")];
-        let not = [item("price-check", "x", (0, 0), (0, 0), true, Instant::now()), action(woke_settings::keys::HIDE_ALL), chat_dropped("hi")];
+        let not = [item("price-check", "x", (0, 0), (0, 0), true, Instant::now()), action(woke_settings::keys::HIDE_ALL), chat_dropped("hi", None)];
         let all = |h: &Hand| [Page::None, Page::Starting, Page::Resting, Page::Up].map(|p| give(h.wake, p));
         for h in &wakes { assert_eq!(all(h), [Give::KeepAndStart, Give::Keep, Give::WakeAndSay, Give::Say]) }
         for h in &not { assert_eq!(all(h), [Give::Drop, Give::Drop, Give::Say, Give::Say]) }

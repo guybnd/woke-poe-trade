@@ -124,7 +124,7 @@ pub enum Said {
     StashSearch(String),
     /// Sends this in chat: at once, or after a pause in typing. Say
     /// `chat_dropped` when the game didn't have the keyboard.
-    Chat { text: String, at_once: bool },
+    Chat { text: String, at_once: bool, /** The page's name for the line. */ id: Option<String> },
     Quit,
     /// Start the app again (an update, in today's app).
     Restart,
@@ -281,7 +281,7 @@ impl Pages {
                 let text = || p["text"].as_str().unwrap_or("").to_string();
                 match p["action"].as_str().unwrap_or("") {
                     "stash-search" => Said::StashSearch(text()),
-                    "paste-in-chat" => Said::Chat { text: text(), at_once: p["immediate"] == true },
+                    "paste-in-chat" => Said::Chat { text: text(), at_once: p["immediate"] == true, id: p["id"].as_str().map(String::from) },
                     "quit" => Said::Quit,
                     "update-and-restart" => Said::Restart,
                     _ => Said::Nothing,
@@ -297,6 +297,10 @@ impl Pages {
         }
         if v["line"] == true {
             (self.say)(self.log.so_far());
+            return Said::Nothing;
+        }
+        if let Some(text) = v["copy"].as_str() {
+            if let Err(e) = self.o.desk.copy(text) { self.log.write(&format!("warn [copy] {e}")) }
             return Said::Nothing;
         }
         if let Some(site) = v.get("site") { return sites::read(site).map_or(Said::Nothing, Said::Site) }
@@ -466,7 +470,7 @@ pub mod tell {
     }
     /// Nothing was under the mouse.
     pub fn no_item(target: &str, at: [f64; 2]) -> String { event("MAIN->CLIENT::item-text-failed", json!({ "target": target, "px": { "x": at[0], "y": at[1] } })) }
-    pub fn chat_dropped(text: &str) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "text": text } })) }
+    pub fn chat_dropped(text: &str, id: Option<&str>) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "text": text, "id": id } })) }
     pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
 }
 

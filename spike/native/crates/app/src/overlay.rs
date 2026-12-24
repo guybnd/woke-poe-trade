@@ -283,6 +283,8 @@ pub struct Overlay {
     ties: loot_ties::Ties,
     /// The last areas you entered, for a filter that is read later.
     areas: Vec<(String, u32)>,
+    /// An area was entered since the log's end was asked for.
+    moved: bool,
     rule: Option<Entity<ItemCard>>,
     pub(crate) judged: Option<crate::verdict::Judge>,
     /// The listing Net worth's Reprice asked a check for, and when.
@@ -368,13 +370,13 @@ impl Overlay {
             Event::MouseOver(ids) => self.play.icons.update(cx, |p, cx| p.mouse_over(&ids, cx)),
             Event::Pressed { id, right } => self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)),
             Event::KeyboardLost => self.play.icons.update(cx, |p, cx| p.keyboard_lost(cx)),
-            // For keywords in a tooltip that holds the mouse: none does while you play.
+            // For keywords in a tooltip that holds the mouse: with the overlay open it hears the key itself.
             Event::Alt(_) => {}
             // For whoever asked with `platform::type_line`: nobody yet, ChatFailed says it for the pages.
             Event::Line { .. } => {}
-            Event::ChatFailed { text } => {
+            Event::ChatFailed { text, id } => {
                 if text.starts_with("/itemfilter ") && let Some(f) = &self.filter { f.update(cx, |f, cx| f.reload_dropped(cx)) }
-                game_actions::hand(game_actions::chat_dropped(&text));
+                game_actions::hand(game_actions::chat_dropped(&text, id.as_deref()));
                 if let Some((t, _)) = self.whisper.take_if(|w| w.1 == text) { let _ = t.update(cx, |t, cx| t.not_sent(cx)); }
             }
             Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
@@ -599,7 +601,8 @@ impl Overlay {
                 self.dock.update(cx, |_, cx| cx.notify());
             }
             Word::Update(waits) => { self.notices.update = waits.map(|(version, when)| notices::Update { version, when }); cx.notify() }
-            Word::Zones(lines) => { self.zones(&lines, cx); self.play.icons.update(cx, |p, cx| p.log(&lines, cx)) }
+            Word::LogOpened => self.read_back(cx),
+            Word::Zones(lines) => { self.moved = true; self.zones(&lines, cx); self.play.icons.update(cx, |p, cx| p.log(&lines, cx)) }
             Word::Scan(said) => self.marks_heard(&said, cx),
             Word::Log(line) => self.say(line),
         }
@@ -683,6 +686,7 @@ impl Overlay {
         self.play.icons.update(cx, |p, cx| p.game(settings_game(game), cx));
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
+        self.read_back(cx);
         let books = cx.background_spawn(async move { let start = Instant::now(); (new_data::read(game), ms(start.elapsed())) });
         cx.spawn(async move |this, cx| {
             let (books, took) = books.await;
@@ -690,7 +694,10 @@ impl Overlay {
                 Ok(b) => { this.say(format!("data: read in {took:.1} ms")); this.use_books(b, cx); this.price_dock(cx); this.warm(game, cx) }
                 Err(e) => { this.say(format!("data: {e}")); false }
             });
-            if !warm.unwrap_or(false) { return }
+            if !warm.unwrap_or(false) {
+                let _ = this.update(cx, |this, cx| this.saved_filter(cx));
+                return
+            }
             let _ = window.update(cx, |_, w, cx| w.draw(cx).clear(cx));
             let _ = this.update(cx, |this, cx| {
                 // A real check may have come first.
@@ -704,6 +711,7 @@ impl Overlay {
                     let _ = this.update(cx, |this, _| this.say(format!("memory a minute after launch: {memory}")));
                 }).detach();
                 cx.notify();
+                this.saved_filter(cx);
                 this.look_for_data(cx);
                 this.look_for_crash(cx);
                 if let Some(b) = this.books.clone() {
@@ -763,7 +771,6 @@ impl Overlay {
                     Some(Shown::Rule { .. } | Shown::Note(_) | Shown::Ready) | None => {}
                 }
                 this.loot_prices(cx);
-                this.price_play(cx);
                 this.price_dock(cx);
                 this.marks_know(cx);
             });
@@ -826,6 +833,22 @@ impl Overlay {
         f.update(cx, |f, cx| for (id, level) in &self.areas { f.entered(id, *level, cx) });
         f
     }
+    /// Started in the middle of an area: the log's end says which.
+    fn read_back(&mut self, cx: &mut Context<Self>) {
+        self.moved = false;
+        let host = self.host.clone();
+        let tail = cx.background_spawn(async move {
+            let said: serde_json::Value = serde_json::from_str(&host.ask("game-log-tail", &serde_json::json!({}))?.ok()?).ok()?;
+            Some(said["lines"].as_array()?.iter().filter_map(|l| l.as_str().map(String::from)).collect::<Vec<_>>())
+        });
+        cx.spawn(async move |this, cx| if let Some(lines) = tail.await {
+            let _ = this.update(cx, |this, cx| if !this.moved { this.play.icons.update(cx, |p, cx| p.read_back(&lines, cx)) });
+        }).detach();
+    }
+    /// A filter you saved is read at the start: its icon says when it needs you.
+    fn saved_filter(&mut self, cx: &mut Context<Self>) {
+        if self.disk().dir.join("settings.json").exists() { self.filter(cx); }
+    }
     /// Lines of the game's log that name an area: the filter follows your maps.
     fn zones(&mut self, lines: &[String], cx: &mut Context<Self>) {
         for (id, level) in lines.iter().filter_map(|l| area_of(l)) {
@@ -834,9 +857,8 @@ impl Overlay {
             self.areas.push((id.into(), level));
             match &self.filter {
                 Some(f) => f.update(cx, |f, cx| f.entered(id, level, cx)),
-                // One you saved is read once you're in an area; it hears of this one as it opens.
-                None if self.disk().dir.join("settings.json").exists() => { self.filter(cx); }
-                None => {}
+                // It hears of this one as it opens.
+                None => self.saved_filter(cx),
             }
         }
     }
@@ -1112,7 +1134,7 @@ impl Overlay {
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
             PanelEvent::Browse(url) => this.open_link(url, cx),
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
-            PanelEvent::Chat { text, from } => { this.whisper = Some((from.clone(), text.clone())); platform::send(Cmd::Chat { text: text.clone(), idle: false }) }
+            PanelEvent::Chat { text, from } => { this.whisper = Some((from.clone(), text.clone())); platform::send(Cmd::Chat { text: text.clone(), idle: false, id: None }) }
         })
     }
 
@@ -1500,6 +1522,9 @@ impl Render for Overlay {
                 if plain && e.keystroke.key == "enter" && let Some(Open { shown: Shown::Window(Checked { view: View::Check(panel), .. }), .. }) = &this.open {
                     panel.clone().update(cx, |p, cx| if p.can_search() { p.submit(cx) });
                 }
+            })).on_modifiers_changed(cx.listener(|this, e: &ModifiersChangedEvent, _, cx| {
+                let m = e.modifiers;
+                this.play.icons.update(cx, |p, cx| p.alt(m.alt, !(m.control || m.shift || m.platform), cx));
             })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| this.escape(cx)))
             // Asked last of all: whatever lies above may take the button first.
             .child(canvas(|_, _, _| (), { let me = cx.entity().downgrade(); move |_, _, w, _| w.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
@@ -1728,6 +1753,7 @@ pub fn run(args: &[String]) {
                 clusters: None,
                 filter: None,
                 areas: vec![],
+                moved: false,
                 rule: None,
                 judged: None,
                 reprice: None,

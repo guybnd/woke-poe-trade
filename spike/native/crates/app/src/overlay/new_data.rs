@@ -122,8 +122,11 @@ impl Overlay {
             let made = match &self.item { Some(i) => books.check_item((**i).clone(), &self.league), None => books.check(&self.text, &self.league) };
             self.last = self.make(made, None, true, right, at, cx);
         }
-        // Read again when next asked for; the saved file gets the new items now.
+        // Read again; the saved file gets the new items now.
+        let areas = std::mem::take(&mut self.areas);
         self.forget_filter();
+        self.areas = areas;
+        self.saved_filter(cx);
         self.loot_prices(cx);
         cx.notify();
     }

@@ -79,6 +79,16 @@
     return dispatch.call(this, e)
   }
 
+  // The browser copies only for a page with the keyboard. A tool's card is
+  // drawn natively, so a copy in it is made with the page in the background.
+  const copy = navigator.clipboard?.writeText
+  if (copy) {
+    navigator.clipboard.writeText = async function (text) {
+      if (document.hasFocus()) return copy.call(this, text)
+      tellApp({ copy: String(text) })
+    }
+  }
+
   // ---- The look ----
 
   // The native windows wear what Settings › Look keeps in this page's storage:
