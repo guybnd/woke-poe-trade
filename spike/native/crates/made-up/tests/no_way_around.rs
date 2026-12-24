@@ -86,6 +86,28 @@ fn named_paths_are_looked_at() {
     if woke_made_up::TEST { assert!(std::fs::read_to_string(crates.join("../packaging/build.sh")).unwrap().contains(&format!("'{}'", woke_made_up::MARK))) }
 }
 
+/// Every browser that is made keeps its pages from files before it shows one:
+/// a new place that makes browsers has to be added here, with the guard.
+#[test]
+fn every_browser_is_kept_from_files() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let mut makes = vec![];
+    let mut dirs = vec![crates.to_path_buf()];
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(d).unwrap().flatten().map(|e| e.path()) {
+            if e.is_dir() { dirs.push(e) } else if e.extension().is_some_and(|x| x == "rs") && !e.ends_with("no_way_around.rs") {
+                let text = std::fs::read_to_string(&e).unwrap();
+                if text.contains("ControllerCompletedHandler::create(") {
+                    assert!(text.lines().any(|l| l.contains("if woke_made_up::TEST {") && l.contains("no_files(")), "{} makes a browser without the guard", e.display());
+                    makes.push(e.strip_prefix(crates).unwrap().to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+    }
+    makes.sort();
+    assert_eq!(makes, ["pages/src/windows.rs", "web/src/window.rs"]);
+}
+
 /// The names built in are those of the test app, and no other app has them.
 #[test]
 fn the_names_are_the_test_apps() {
