@@ -6,6 +6,10 @@ import { GameLogWatcher } from '../../../../main/src/host-files/GameLogWatcher'
 import { findGameLogs } from '../../../../main/src/woke/game-log-finder'
 import { readGameLogTail } from '../../../../main/src/woke/game-log-tail'
 import { readLogRange } from '../../../../main/src/woke/game-log-range'
+import { sessionHandlers } from '../../../../main/src/woke/session-store'
+import { tradeLogHandlers } from '../../../../main/src/woke/trade-log'
+import { deathRecapHandlers } from '../../../../main/src/woke/death-recap-store'
+import { marketHandlers, trimOldSnapshots } from '../../../../main/src/woke/market-store'
 import { isGame, pathForActiveGame, setActiveGame } from '../../../../main/src/woke/game'
 
 type Handler = (args: any) => Promise<unknown>
@@ -19,7 +23,11 @@ const handlers: Record<string, Handler> = {
   // As registered in main/src/woke/index.ts and setup.ts.
   'game-log-tail': async (args) => await readGameLogTail(log, args ?? undefined),
   'game-log-range': async (args) => await readLogRange(log.actualPath, Number(args?.from), Number(args?.to), args?.sessions === true),
-  'setup-game-logs': async (args) => await findGameLogs({ ...(isGame(args?.game) ? { game: args.game } : {}), quick: args?.quick === true })
+  'setup-game-logs': async (args) => await findGameLogs({ ...(isGame(args?.game) ? { game: args.game } : {}), quick: args?.quick === true }),
+  ...sessionHandlers as Record<string, Handler>,
+  ...tradeLogHandlers as Record<string, Handler>,
+  ...deathRecapHandlers as Record<string, Handler>,
+  ...marketHandlers as Record<string, Handler>
 }
 
 async function hear (m: any) {
@@ -33,6 +41,8 @@ async function hear (m: any) {
     else await log.restart(pathForActiveGame(m.config.clientLog))
   } else if (m.gameStarted) {
     await log.gameStarted()
+  } else if (m.trim) {
+    say('trimmed', await trimOldSnapshots(m.trim))
   } else if (m.ask) {
     const { id, op, args } = m.ask
     const from = performance.now()

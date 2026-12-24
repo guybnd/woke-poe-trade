@@ -1,9 +1,13 @@
-# Background work behind the browser windows: the game log
+# Background work behind the browser windows
 
-What `main/` does today with Client.txt for the Vue windows, outside Electron:
-finding it, following it, and reading back in it. Same message names and same
-JSON as `ipc/types.ts` and `ipc/woke-ops.ts`. Works for PoE 1 and PoE 2.
-Saved files and what pathofexile.com knows about you are not in here yet.
+**UNFINISHED: this version does not compile.** Saved files and the signed-in
+parts were stopped midway. The finished game log piece is the commit before.
+
+What `main/` does today for the Vue windows, outside Electron: the game log
+(Client.txt), saved sessions, trades, deaths and prices, and what
+pathofexile.com knows about you. Same message names and same JSON as
+`ipc/types.ts` and `ipc/woke-ops.ts`. Works for PoE 1 and PoE 2; each game has
+the folders and files it has today, and both apps can use them in turn.
 
 ## Connecting it
 
@@ -17,17 +21,62 @@ let app = Background::new(kept_dir, Game::Poe2, events);
 | `CLIENT->MAIN::woke-request { id, op, args }` | `answer(op, args)`: None is not one of ours; else `Ok(data)` or `Err(error)` |
 | `CLIENT->MAIN::update-host-config` | `config(payload)`: reads `clientLog` and `wokeGameLog` |
 | the game's window appeared | `game_started()` |
+| once, after the app has started | `start()`: old price snapshots go a minute later |
 | no page has sent its config | `follow_log(None)` |
 | the app's own `game-files` answer | `log_path()` |
-| stop following | `stop_log()`; quitting: drop it |
+| quitting | `flush(up to)`, then drop it |
 
-- Ops: `game-log-tail`, `game-log-range`, `setup-game-logs`.
-- Events: `MAIN->CLIENT::game-log { lines }`, `MAIN->CLIENT::game-log-opened { path }`,
-  sent from this crate's own thread.
-- `answer` may be called from any thread and may block on the disk. Never call
-  it on the UI thread.
-- Nothing starts by itself: no thread, timer or file before `config` or
-  `follow_log`. Dropping it stops everything. `tests/quiet.rs` checks both.
+- `answer` may be called from any thread and may block: on the disk, and for a
+  read of pathofexile.com for minutes. Never call it on the UI thread.
+- `Events::send` is called from this crate's threads, with an event's name and
+  payload: `MAIN->CLIENT::game-log`, `MAIN->CLIENT::game-log-opened`,
+  `MAIN->CLIENT::woke-event`.
+- Nothing starts by itself: no thread, timer or file before `start`, `config`
+  or `follow_log`. Dropping it stops everything. `tests/quiet.rs` checks both.
+- `answer_text` is `answer` as JSON text, to put straight into the page's
+  message. Only a gain for answers of megabytes (sessions, price files), which
+  otherwise are parsed to a value and written out again.
+
+Ops: `game-log-tail`, `game-log-range`, `setup-game-logs`; `sessions-*`,
+`deck-sessions-*`; `trades-*`, `offer-history-*`; `death-recap-*`; `market-*`.
+Not here: `doc-*` (`crates/tools`), and log lines for the page's `log-entry`.
+
+## The signed-in parts: UNTESTED against the live site
+
+Compared with today's code on a made-up site only. No call has been made to
+pathofexile.com from here, and nobody has signed in.
+
+```rust
+let app = Background::new(kept_dir, game, events).signed(Signed {
+    transport,                  // crates/net's own, whose calls carry the login
+    login,                      // the app's sign-in window
+    clock: Arc::new(PcClock),
+});
+```
+
+Ops: `stash-auth-status`, `stash-sign-in`, `stash-sign-out`, `stash-reader-*`,
+`stash-cache`, `stash-tab-*`, `character-sync`, `trade-history`, `poe2-stash*`,
+`poe2-sync-exclusions`, `trade-allowance`, `personal-flag`, `personal-set`,
+`experimental-set`. Topics: `personal`, `stash-reader`, `character-sync`,
+`trade-history`, `poe2-stash`, `trade-allowance`. The PoE 2 stash by itself on
+entering a town is PoE 2's alone, as today; all else is both games'.
+
+Nothing is asked of the site before you sign in, and dropping it ends a sync
+(`tests/quiet.rs`). `flush` doesn't wait for a read of the site.
+
+What this needs from the rest of the app:
+
+- **One `Transport` for everything**, with the login's cookies in it, handed in
+  as `Signed.transport`. This crate never sees the login itself. A redirect must
+  come back as its 3xx (`Request::stay`): that is how the site says "signed out".
+- **`trade_started()` before each trade call and `trade_ended(...)` after it**,
+  with its kind, status and headers, or None when no reply came, and which tool
+  asked. The PoE 2 sync waits while a price check is under way and counts its
+  calls against the same limit. Without it the two compete and the site locks
+  you out for minutes. `trade-allowance` shows the same numbers.
+- **A `Login`**: `sign_in` shows the window and waits for it, `close` closes it,
+  `sign_out` forgets the cookies.
+- `crates/tools` answers `personal-flag` with a fixed "off": ask this crate first.
 
 ## What today's app runs all the time
 
@@ -63,10 +112,16 @@ two Vue files, the third the most work. My pick is the second.
   sleeps for good.
 - The running game and Steam's folders are found with Windows' own calls, not
   through PowerShell and reg.exe.
+- Half an emoji (JavaScript cuts a text in the middle of one) isn't a character
+  to Rust. It is kept as "\ufffd", which looks the same on screen. serde refuses
+  a message with one: read page messages with `woke_background::parse`.
+- Texts of errors from the system (a file that can't be read) are Rust's, not Node's.
 
 ## The comparison
 
-`goldens/background/run.sh` runs today's code from `main/`, in the app's own
-Electron, and this crate on the same logs with the same questions, and compares
-every answer and event. It prints the times beside each other. Needs `main`'s
-node_modules. No expected output is written by hand.
+`goldens/background/run.sh [log] [files] [signed]` runs today's code from `main/`, in the
+app's own Electron, and this crate on the same files with the same questions,
+and compares every answer, event and file. It prints the times beside each
+other. Needs `main`'s node_modules. No expected output is written by hand.
+`signed` puts both on one made-up clock and one made-up site, and compares
+every call to it too: no call leaves the PC.

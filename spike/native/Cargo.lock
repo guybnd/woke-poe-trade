@@ -6679,9 +6679,11 @@ dependencies = [
  "libc",
  "memchr",
  "regex",
+ "serde",
  "serde_json",
  "windows-sys 0.61.2",
  "woke-core",
+ "woke-net",
 ]
 
 [[package]]

@@ -1,0 +1,281 @@
+//! Your sold items. The site keeps the last 100, so every read is merged into
+//! a file per league. Ported from main/src/woke/personal/trade-history.ts.
+use super::items::{jn, s, sale_fields};
+use super::limit::{Limiter, SALES};
+use super::{Fail, Reader, SIGNED_OUT};
+use crate::files::{league_name, read_strict_text, write};
+use crate::game::Game;
+use crate::json::{fields, parse, rows, shown, text};
+use crate::spread;
+use serde::Deserialize;
+use serde_json::value::RawValue;
+use serde_json::{Map, Value};
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Condvar, Mutex};
+use woke_net::http::Request;
+
+/// The limit is 15 calls in 3 hours, shared with your browser.
+const AUTO_EVERY_MS: f64 = 30. * 60_000.;
+const MANUAL_GAP_MS: f64 = 5. * 60_000.;
+const MAX_SALES: usize = 5000;
+const WAIT: &str = "pathofexile.com asks to wait before reading your sales again.";
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Mode {
+    Manual,
+    Auto,
+    /// Only the file.
+    Saved,
+}
+
+fn sale(e: &Value) -> Option<Value> {
+    let (item, price) = (&e["item"], &e["price"]);
+    let at = woke_net::js::date_parse(s(&e["time"]))?;
+    let amount = Some(&price["amount"]).filter(|a| a.as_f64().is_some_and(|n| n > 0.))?;
+    let currency = Some(s(&price["currency"])).filter(|c| !c.is_empty())?;
+    let id = [&e["item_id"], &item["id"]].into_iter().map(s).find(|id| !id.is_empty()).filter(|_| item.is_object())?;
+    let mut out = Map::new();
+    out.insert("id".into(), id.into());
+    out.insert("at".into(), jn(at));
+    sale_fields(item, &mut out);
+    out.insert("price".into(), serde_json::json!({ "amount": amount, "currency": currency }));
+    Some(out.into())
+}
+
+/// A sale as it is saved: its id and time, and its text.
+type Kept<'a> = (String, f64, Cow<'a, str>);
+
+fn read_reply(body: &str) -> Option<Vec<Kept<'static>>> {
+    let row = |v: &Value| {
+        let v = sale(v)?;
+        let at = v["at"].as_f64()?;
+        Some((format!("{}|{}", s(&v["id"]), woke_net::js::num(at)), at, Cow::Owned(text(&v))))
+    };
+    #[derive(Deserialize)]
+    struct Parts<'a> {
+        #[serde(borrow)]
+        result: &'a RawValue,
+    }
+    let parts = serde_json::from_str(body).ok().and_then(fields::<Parts>);
+    if let Some(list) = parts.and_then(|p| rows(p.result.get())) {
+        return Some(spread(&list, 300, |r| row(&parse(r.get().as_bytes()).ok()?)).into_iter().flatten().collect());
+    }
+    Some(parse(body.as_bytes()).ok()?["result"].as_array()?.iter().filter_map(row).collect())
+}
+
+#[derive(Deserialize)]
+struct File<'a> {
+    #[serde(borrow)]
+    version: Option<&'a RawValue>,
+    #[serde(borrow)]
+    sales: Option<&'a RawValue>,
+}
+
+#[derive(Deserialize)]
+struct Row<'a> {
+    #[serde(borrow)]
+    id: Option<&'a RawValue>,
+    #[serde(borrow)]
+    at: Option<&'a RawValue>,
+}
+
+fn ours<'a>(f: &File<'a>) -> Option<&'a str> {
+    f.sales.map(RawValue::get).filter(|l| f.version.is_some_and(|v| v.get() == "1") && l.starts_with('['))
+}
+
+/// The sales of a file's text, when it is one of ours.
+fn saved(file: &str) -> Option<Vec<&RawValue>> {
+    let f: File = serde_json::from_str(file).ok()?;
+    rows(ours(&f)?)
+}
+
+/// By id and time (an item sold again is another sale), newest first.
+fn merge<'a>(old: &[&'a RawValue], fresh: Vec<Kept<'a>>) -> Vec<Cow<'a, str>> {
+    let old = spread(old, 1000, |raw| {
+        let r: Row = fields(raw).unwrap_or(Row { id: None, at: None });
+        (format!("{}|{}", shown(r.id), shown(r.at)), crate::json::num(r.at).unwrap_or(f64::NAN), Cow::Borrowed(raw.get()))
+    });
+    let mut place: HashMap<String, usize> = HashMap::new();
+    let mut out: Vec<(f64, Cow<str>)> = vec![];
+    for (key, at, row) in old.into_iter().chain(fresh) {
+        match place.get(&key) {
+            Some(i) => out[*i] = (at, row),
+            None => {
+                place.insert(key, out.len());
+                out.push((at, row));
+            }
+        }
+    }
+    out.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    out.truncate(MAX_SALES);
+    out.into_iter().map(|(_, row)| row).collect()
+}
+
+fn file_text(league: &str, read_at: Option<f64>, sales: &[Cow<str>]) -> String {
+    let at = read_at.map_or("null".into(), woke_net::js::num);
+    format!("{{\"version\":1,\"league\":{},\"readAt\":{at},\"sales\":[{}]}}", text(&league.into()), sales.join(","))
+}
+
+/// A file's text with the reply's error in it.
+fn with_error(mut file: String, error: Option<&Fail>) -> String {
+    let error = error.map_or("null".into(), |e| text(&e.json()));
+    file.truncate(file.trim_end().len());
+    file.pop();
+    file.push_str(&format!(",\"error\":{error}}}"));
+    file
+}
+
+#[derive(Default)]
+struct State {
+    running: Option<String>,
+    answer: Option<Result<String, String>>,
+    last_fetch: f64,
+    last_try: f64,
+    last_auto: f64,
+    error: Option<(String, Fail)>,
+}
+
+pub struct Sales {
+    dir: PathBuf,
+    game: Game,
+    limiter: Mutex<Limiter>,
+    state: Mutex<State>,
+    done: Condvar,
+}
+
+impl Sales {
+    pub fn new(dir: PathBuf, game: Game) -> Self {
+        Sales { dir, game, limiter: Mutex::new(Limiter::new(SALES)), state: Mutex::default(), done: Condvar::new() }
+    }
+
+    fn file(&self, league: &str) -> PathBuf {
+        self.dir.join(format!("{}.json", league_name(&league.into())))
+    }
+
+    /// When a call last went out: the windows hear of one after it.
+    pub fn last_fetch(&self) -> f64 {
+        self.state.lock().unwrap().last_fetch
+    }
+
+    /// Signed in again: a read only turned away for that is due at once.
+    pub fn signed_in(&self) {
+        let mut st = self.state.lock().unwrap();
+        if st.error.as_ref().is_some_and(|(_, e)| e.kind == "signed-out") {
+            (st.error, st.last_try, st.last_auto) = (None, 0., 0.);
+        }
+    }
+
+    fn set_error(&self, league: &str, error: Option<Fail>) {
+        self.state.lock().unwrap().error = error.map(|e| (league.to_string(), e));
+    }
+
+    /// The file, and this league's error unless its wait is over.
+    fn reply(&self, r: &Reader, league: &str) -> String {
+        let error = self.state.lock().unwrap().error.clone().filter(|(l, _)| l == league).map(|(_, e)| e);
+        let error = error.filter(|e| !(e.kind == "rate-limited" && e.retry_at.is_some_and(|at| at <= r.site.now())));
+        // Looked through once: megabytes.
+        let is_ours = |f: &String| serde_json::from_str::<File>(f).ok().and_then(|f| ours(&f)).is_some();
+        let bytes = std::fs::read(self.file(league)).ok();
+        let file = bytes.map(|b| String::from_utf8(b).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())).filter(is_ours);
+        with_error(file.unwrap_or_else(|| file_text(league, None, &[])), error.as_ref())
+    }
+
+    /// As JSON text. A quiet read asks the site when the last is half an hour
+    /// old, Refresh when it is 5 minutes old.
+    pub fn read(&self, r: &Reader, league: &str, mode: Mode) -> Result<String, String> {
+        {
+            let mut st = self.state.lock().unwrap();
+            if let Some(other) = &st.running {
+                if other != league {
+                    drop(st);
+                    return Ok(self.reply(r, league));
+                }
+                st = self.done.wait_while(st, |st| st.running.is_some()).unwrap();
+                return st.answer.clone().expect("a read that ended has an answer");
+            }
+            let now = r.site.now();
+            let due = match mode {
+                Mode::Saved => false,
+                Mode::Auto => now - st.last_auto >= AUTO_EVERY_MS,
+                Mode::Manual => now - st.last_try >= MANUAL_GAP_MS,
+            };
+            let wait = self.limiter.lock().unwrap().delay(now);
+            if !due || !r.site.live() || wait > 0. {
+                // A quiet read just skips.
+                if due && r.site.live() && mode == Mode::Manual {
+                    st.error = Some((league.to_string(), Fail::new("rate-limited", WAIT).until(now + wait)));
+                }
+                drop(st);
+                return Ok(self.reply(r, league));
+            }
+            // Any read counts for the quiet ones.
+            (st.last_try, st.last_fetch, st.last_auto) = (now, now, now);
+            st.running = Some(league.to_string());
+            self.limiter.lock().unwrap().record(now);
+        }
+        let answer = self.ask(r, league);
+        let mut st = self.state.lock().unwrap();
+        st.answer = Some(answer.clone());
+        st.running = None;
+        drop(st);
+        self.done.notify_all();
+        answer
+    }
+
+    fn ask(&self, r: &Reader, league: &str) -> Result<String, String> {
+        // PoE 2's trade site keeps a history of its own, in the same shape.
+        let site = if self.game == Game::Poe2 { "trade2" } else { "trade" };
+        let failed = |f: Fail| {
+            self.set_error(league, Some(f));
+            Ok(self.reply(r, league))
+        };
+        let reply = match r.site.send(Request::get(super::SITE, format!("/api/{site}/history/{}", woke_net::js::encode_uri_component(league)))) {
+            Ok(reply) => reply,
+            Err(e) => return failed(Fail::new("failed", if e.is_empty() { super::NO_ANSWER } else { &e })),
+        };
+        let blocked = {
+            let mut l = self.limiter.lock().unwrap();
+            l.update(reply.status, &reply.headers, r.site.now());
+            l.blocked_until
+        };
+        if !r.site.live() {
+            return Ok(self.reply(r, league));
+        }
+        match reply.status {
+            200 => {}
+            // This call's 403 says nothing about the login.
+            401 | 300..=399 => {
+                self.set_error(league, Some(Fail::new("signed-out", SIGNED_OUT)));
+                r.login_lost();
+                return Ok(self.reply(r, league));
+            }
+            429 => return failed(Fail::new("rate-limited", WAIT).until(blocked)),
+            n => {
+                r.site.log(&format!("warn [trade-history] HTTP {n}"));
+                let none = format!("pathofexile.com has no trade history for {league}.");
+                return failed(Fail::new("failed", if n == 400 { none } else { format!("pathofexile.com answered {n}.") }));
+            }
+        }
+        let Some(fresh) = read_reply(&reply.body) else { return failed(Fail::new("failed", "pathofexile.com's reply wasn't trade history.")) };
+        let file = self.file(league);
+        // A file that can't be read right now stops this: the sales in it that
+        // the site no longer has would be gone.
+        let kept = read_strict_text(&file).and_then(|old| {
+            let sales = merge(&old.as_deref().and_then(saved).unwrap_or_default(), fresh);
+            let next = file_text(league, Some(r.site.now()), &sales);
+            write(&file, &next).map(|_| next)
+        });
+        match kept {
+            Ok(next) => {
+                self.set_error(league, None);
+                Ok(with_error(next, None))
+            }
+            Err(e) => {
+                r.site.log(&format!("warn [trade-history] couldn't save: {e}"));
+                Err("Couldn't save the sales file. Try again in a moment.".into())
+            }
+        }
+    }
+}
