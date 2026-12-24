@@ -1,0 +1,68 @@
+   0.02  ## screen 2560 1440 144
+   0.59  ## app 16868 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 1" --rig --key "item-check.hotkey=Alt + I"
+   0.71    app: marks say {}
+   0.71    app: overlay where {"areas":[],"words":[]}
+   0.71    app: dock where {"areas":[],"words":[]}
+   0.71    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-5-11\user\Documents\My Games\Path of Exile
+   0.71    app: game: Woke test 1
+   0.71    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-5-11\user\Documents\My Games\Path of Exile
+   0.72    app: data: read in 11.4 ms
+   0.74    app: overlay where {"areas":[["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254
+   0.74    app: ready
+   2.69    app: tools: none open, the browser window rests
+   2.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-5-11\user\Documents\My Games\Path of Exile
+   9.05    app: no event told who is in front: Game, the app had Seen { game: false, open: false, kept: false, typing: false }
+   9.05    app: rig focus game=true overlay=false
+   9.05    app: window kept up by: nothing
+   9.33  ## ready
+   9.46    app: hotkey Alt + I
+   9.52    app: no event told who is in front: Other, the app had Seen { game: true, open: false, kept: false, typing: false }
+   9.52    app: rig focus game=false overlay=false
+   9.76    app: the item for item-check is dropped: another program is in front
+  10.50  PASS off to another program during a copy: nothing opens over it: in front WokeActsOther 0x51b06e4 of process 21720, app ["hotkey Alt + I", "no event told who is in front: Other, the app had Seen { game: true, open: false, kept: false, typing: false }", "rig focus game=false overlay=false", "the item for item-check is dropped: another program is in 
+  10.50    app: rig did open: open=false active=false pinned=false hidden=false
+  10.50    app: the overlay stays shut: in front is another window (0x51b06e4), the overlay is shut
+  10.69    app: memory: spare parts given back in 0.3 ms
+  11.15  PASS nor does the overlay, asked for late: in front WokeActsOther 0x51b06e4 of process 21720
+  11.15    app: rig did keys on: open=false active=false pinned=false hidden=false
+  11.30    app: rig elsewhere key F9 down
+  11.34    app: rig elsewhere key F9 up
+  11.34    app: rig elsewhere a key down
+  11.38    app: rig elsewhere a key up
+  11.68    app: rig did keys off: open=false active=false pinned=false hidden=false
+  12.22  PASS "Log keys" hears another program's keys only while it's on: on ["rig elsewhere key F9 down", "rig elsewhere key F9 up", "rig elsewhere a key down", "rig elsewhere a key up"], off []
+  12.22  PASS "Log keys" doesn't name a letter that was typed: ["rig elsewhere key F9 down", "rig elsewhere key F9 up", "rig elsewhere a key down", "rig elsewhere a key up"]
+  12.34    app: rig focus game=true overlay=false
+  12.74    app: hotkey Ctrl + D
+  12.75    app: check: copied 3.9 ms, built 4.7 ms
+  12.75    app: overlay where {"areas":[["scroll",[904,61,689,160]],["filters",[928,79,641,67]],["name",[928,79,216,36]],["search",[929,159,118,37]],["bulk",[1055,159,134,37]],["trade",[1481,160,87,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right
+  12.77    app: rig focus game=false overlay=true
+  12.77    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,160]],["filters",[928,79,641,67]],["name",[928,79,216,36]],["search",[929,159,118,37]],["bulk",[1055,159,134,37]],["trade",[1481,160,87,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close
+  12.78    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,160]],["filters",[928,79,641,67]],["name",[928,79,216,36]],["search",[929,159,118,37]],["bulk",[1055,159,134,37]],["trade",[1481,160,87,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close
+  13.79    app: rig focus game=false overlay=false
+  14.30    app: rig focus game=true overlay=false
+  15.01    app: rig focus game=false overlay=false
+  15.66  PASS that program gets its clicks: ["press", "let go"]
+  15.66    app: rig focus game=true overlay=false
+  16.17  PASS a price check left open is gone after a trip to another program: it was up: true, gone there: true, window kept up by: nothing; 
+  16.17  PASS no key stuck after a price check: the game thinks [], Windows says []
+  16.29    app: game: Woke test 1
+  16.29    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-5-11\user\Documents\My Games\Path of Exile
+  16.30    app: data: read in 12.0 ms
+  16.31    app: overlay where {"areas":[["scroll",[387,61,513,539]],["filters",[411,79,489,521]],["name",[411,79,172,36]],["num-12",[596,85,91,23]],["word",[608,82,15,29]],["less",[625,81,18,32]],["box ",[644,81,21,31]],["more",[666,81,18,32]],["num-13",[689,85,91,23]],["word",[701,82,15,29]],["less",[718,81,18,32]],["box ",[737,81,21,31
+  16.31    app: ready
+  17.11    app: hotkey F5
+  18.05  PASS a second window of the game: the hotkeys go with the player: game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"], in front WokeActsGame 0x4e90a0a of process 21720
+  18.05    app: game: Woke test 1
+  18.05    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-5-11\user\Documents\My Games\Path of Exile
+  18.07    app: data: read in 11.7 ms
+  18.07    app: overlay where {"areas":[["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254
+  18.07    app: ready
+  20.95    app: hotkey F5
+  21.89  PASS and back to the first one once that is closed: game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"], in front WokeActsGame 0x4ff086a of process 21720
+  21.89  PASS no key stuck after two windows of the game: the game thinks [], Windows says []
+  21.89    app: rig did areas off: open=false active=false pinned=false hidden=false
+  22.04    app: rig did restore on: open=false active=false pinned=false hidden=false
+  22.32    app: rig did state: open=false active=false pinned=false hidden=false
+  22.47  ## end other-program rested
+  22.78  ## left keys=[] clipboard=put back

@@ -1,0 +1,150 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 7048 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke check 1"
+   0.69    app: marks say {}
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   0.69    app: game: Woke check 1
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: info [personal] stash reader on.
+   0.70    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.70    app: data: read in 11.0 ms
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less"
+   0.72    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.72    app: ready
+   0.73    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   1.15    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   2.31  did item 
+   2.37  did move 
+   2.37    app: hotkey Ctrl + D
+   2.38    app: check: copied 10.8 ms, built 17.0 ms
+   2.39    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,869]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   2.39    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   2.40    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,869]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   2.41  did key 
+   2.41    app: window kept up by: a price check, the open overlay
+   2.41    app: dock over the game: put away
+   2.45    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,869]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   2.50    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,869]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   2.61    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,950]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   2.66    app: tools: none open, the browser window rests
+   2.67    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   3.06  did click 
+   3.07    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,950]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   3.23  did click 
+   3.24    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,469]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   3.24    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   3.30    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,469]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   3.30    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,469]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   3.77  did click 
+   3.77    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,869]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   3.83    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,869]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   3.89    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,950]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   4.28  did up 
+   4.28  did up 
+   4.28  did up 
+   4.34  did move 
+   4.44    app: window kept up by: a price check, dock
+   4.44    app: window kept up by: dock
+   4.44    app: dock over the game: whats-new
+   4.44    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   4.48  did key 
+   4.72    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   5.08  did end true
+   5.39  ## left keys=[] clipboard=put back
+## the app is started again
+   0.02  ## screen 2560 1440 144
+   0.57  screen 2560x1440, stand-in in front: true
+   0.57  ## app 28336 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke check 1"
+   0.68    app: marks say {}
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   0.68    app: game: Woke check 1
+   0.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   0.68    app: window kept up by: dock
+   0.68    app: dock over the game: whats-new
+   0.68    app: info [personal] stash reader on.
+   0.68    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.69    app: data: read in 11.1 ms
+   0.71    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less"
+   0.71    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.71    app: ready
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   2.29  did item 
+   2.35  did move 
+   2.36    app: hotkey Ctrl + D
+   2.37    app: check: copied 11.1 ms, built 17.1 ms
+   2.38    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,869]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   2.38    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   2.39    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,869]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   2.40  did key 
+   2.40    app: window kept up by: a price check, the open overlay
+   2.40    app: dock over the game: put away
+   2.43    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,869]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   2.49    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,869]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   2.59    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,950]],["filters",[991,161,641,294]],["name",[991,161,165,36]],["corrupted",[992,223,106,34]],["uncatalysed",[1109,223,153,34]],["dust",[1461,216,156,32]],["fold",[991,282,115,36]],["add-0",[983,400,551,45]],["box Add a mod to search for…",[1031
+   2.64    app: tools: none open, the browser window rests
+   2.65    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   2.95  did up 
+   2.95  did up 
+   2.95  did up 
+   3.01  did move 
+   3.11    app: window kept up by: a price check, dock
+   3.11    app: window kept up by: dock
+   3.11    app: dock over the game: whats-new
+   3.11    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   3.15  did key 
+   3.39  did item 
+   3.45  did move 
+   3.45    app: hotkey Ctrl + D
+   3.46    app: check: copied 11.8 ms, built 14.4 ms
+   3.47    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,838]],["filters",[991,79,641,745]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   3.47    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   3.48    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,838]],["filters",[991,79,641,745]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   3.49    app: window kept up by: a price check, the open overlay
+   3.49    app: dock over the game: put away
+   3.49  did key 
+   3.90  did click 
+   3.90    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,903]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   3.90    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   3.90    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   4.37  did click 
+   4.37    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,1339]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   4.43    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,1339]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   4.49    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   4.98  did click 
+   4.98    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   5.15  did click 
+   5.16    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,903]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   5.16    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-10-16\user\Documents\My Games\Path of Exile
+   5.21    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,903]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   5.22    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,903]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   5.58  did up 
+   5.58  did up 
+   5.58  did up 
+   5.65  did move 
+   5.74    app: window kept up by: a price check, dock
+   5.74    app: window kept up by: dock
+   5.74    app: dock over the game: whats-new
+   5.75    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   5.78  did key 
+   6.08  did move 
+   6.08  did up 
+   6.08  did up 
+   6.08  did up 
+   6.09    app: window kept up by: the open overlay
+   6.09    app: dock over the game: put away
+   6.09    app: hotkey Shift + Space
+   6.09    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+   6.12  did key 
+   6.43    app: window kept up by: dock
+   6.43    app: dock over the game: whats-new
+   6.43    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   6.43    app: tools: none open, the browser window rests
+   6.47  did key 
+   6.53  did move 
+   6.84  ## left keys=[] clipboard=put back

@@ -1,0 +1,43 @@
+   0.03  ## screen 2560 1440 144
+   0.59  screen 2560x1440, stand-in in front: true
+   0.59  ## app 11100 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke tool keys 1"
+   0.69    app: marks say {}
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\play-tools-poe1-21-27\user\Documents\My Games\Path of Exile
+   0.69    app: game: Woke tool keys 1
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\play-tools-poe1-21-27\user\Documents\My Games\Path of Exile
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: info [personal] stash reader on (personal.flag).
+   0.70    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   0.70    app: data: read in 11.4 ms
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less"
+   0.72    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.72    app: ready
+   0.72    app: hotkeys taken: Ctrl + Alt + M
+   0.72    app: hotkeys taken: Ctrl + Alt + M
+   0.73    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   1.16    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\play-tools-poe1-21-27\user\Documents\My Games\Path of Exile
+   1.16    app: hotkeys taken: Ctrl + Alt + M
+   1.30    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.34    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]]],"words":[]}
+   1.34    app: dock where {"areas":[["icon toolkit",[1222,1325,43,43]],["icon whats-new",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]]],"words":[]}
+   2.68    app: tools: none open, the browser window rests
+   2.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\play-tools-poe1-21-27\user\Documents\My Games\Path of Exile
+   2.69    app: hotkeys taken: Ctrl + Alt + M
+   4.17  did move 
+   4.17  did item 
+   4.17  did clip true
+   4.18    app: hotkey Ctrl + Alt + W
+   4.19    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\play-tools-poe1-21-27\user\Documents\My Games\Path of Exile
+   4.21    app: tools: the page opened item-check (5)
+   4.21    app: window kept up by: the open overlay
+   4.21    app: dock over the game: put away
+   4.21    app: tools: the browser window comes back
+   4.21    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\play-tools-poe1-21-27\user\Documents\My Games\Path of Exile
+   4.21  did key 
+   4.22    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["tool-19",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1192,1325,22,40]]],"words":[]}
+   4.29    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\play-tools-poe1-21-27\user\Documents\My Games\Path of Exile
+   4.98  ## picture taken
+   5.30  ## left keys=[] clipboard=put back

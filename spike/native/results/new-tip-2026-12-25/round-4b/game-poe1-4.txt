@@ -1,0 +1,53 @@
+   0.02  ## screen 2560 1440 144
+   0.58  ## app 29008 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 1" --rig --key "item-check.hotkey=Alt + I"
+   0.72    app: marks say {}
+   0.72    app: overlay where {"areas":[],"words":[]}
+   0.72    app: dock where {"areas":[],"words":[]}
+   0.73    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-4-10\user\Documents\My Games\Path of Exile
+   0.73    app: game: Woke test 1
+   0.73    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-4-10\user\Documents\My Games\Path of Exile
+   0.74    app: data: read in 11.8 ms
+   0.76    app: overlay where {"areas":[["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254
+   0.76    app: ready
+   2.68    app: tools: none open, the browser window rests
+   2.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-4-10\user\Documents\My Games\Path of Exile
+   9.05    app: no event told who is in front: Game, the app had Seen { game: false, open: false, kept: false, typing: false }
+   9.05    app: rig focus game=true overlay=false
+   9.05    app: window kept up by: nothing
+   9.32  ## ready
+   9.32    app: rig did restore on: open=false active=false pinned=false hidden=false
+   9.66    app: game: Woke test 1
+   9.66    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-4-10\user\Documents\My Games\Path of Exile
+   9.68    app: data: read in 11.7 ms
+   9.68    app: overlay where {"areas":[["scroll",[387,61,513,539]],["filters",[411,79,489,521]],["name",[411,79,172,36]],["num-12",[596,85,91,23]],["word",[608,82,15,29]],["less",[625,81,18,32]],["box ",[644,81,21,31]],["more",[666,81,18,32]],["num-13",[689,85,91,23]],["word",[701,82,15,29]],["less",[718,81,18,32]],["box ",[737,81,21,31
+   9.68    app: ready
+  10.59    app: hotkey F5
+  10.68    app: memory: spare parts given back in 1.3 ms
+  11.53  PASS the game's own window comes to the front: F5 types its line there, once: the game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"], the folder [], app ["hotkey F5", "memory: spare parts given back in 1.3 ms"], in front WokeActs
+  11.53    app: overlay where {"areas":[],"words":[]}
+  11.55    app: rig focus game=false overlay=true
+  11.55    app: hotkey Shift + Space
+  11.55    app: overlay where {"areas":[["layout",[11,79,79,56]],["all-tools",[11,172,79,79]],["tool-2",[11,288,79,79]],["tool-3",[11,374,79,79]],["grip",[11,460,79,33]],["row-grip",[450,552,17,31]]],"words":[]}
+  11.56    app: overlay where {"areas":[["layout",[11,79,79,56]],["all-tools",[11,172,79,79]],["tool-2",[11,288,79,79]],["tool-3",[11,374,79,79]],["grip",[11,460,79,33]],["row-grip",[441,552,17,31]]],"words":[]}
+  12.37  PASS and the overlay opens over just that window: in front Zed::Window 0x4af06d8 of process 29008, over it true
+  12.38    app: overlay where {"areas":[],"words":[]}
+  12.39    app: rig focus game=true overlay=false
+  13.22  PASS and gives the keyboard back to it: in front WokeActsGame 0x38b09fc of process 15824
+  13.22    app: rig focus game=false overlay=false
+  15.71  PASS the folder of the same name comes to the front: no hotkey works there and no overlay opens: the folder ["+F5", "-F5", "+Shift", "+Space", "-Space", "-Shift"], the game [], app [], in front WokeActsGame 0x5f709da of process 16140
+  15.71    app: rig focus game=true overlay=false
+  16.63    app: hotkey F5
+  17.56  PASS back in the game's own window they work again: the game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"], the folder []
+  17.57    app: game: Woke test 1
+  17.57    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-4-10\user\Documents\My Games\Path of Exile
+  17.57    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-4-10\user\Documents\My Games\Path of Exile
+  17.58    app: rig focus game=true overlay=false
+  17.59    app: data: read in 13.2 ms
+  17.59    app: overlay where {"areas":[["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254
+  17.59    app: ready
+  20.12  PASS no key stuck after the game and a folder of its name: the game thinks [], Windows says []
+  20.12    app: rig did areas off: open=false active=false pinned=false hidden=false
+  20.27    app: rig did restore on: open=false active=false pinned=false hidden=false
+  20.54    app: rig did state: open=false active=false pinned=false hidden=false
+  20.69  ## end same-name rested
+  21.01  ## left keys=[] clipboard=put back

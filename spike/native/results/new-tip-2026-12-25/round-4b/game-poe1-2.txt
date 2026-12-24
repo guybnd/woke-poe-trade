@@ -1,0 +1,84 @@
+   0.02  ## screen 2560 1440 144
+   0.60  ## app 19888 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 1" --rig --key "item-check.hotkey=Alt + I"
+   0.70    app: marks say {}
+   0.70    app: overlay where {"areas":[],"words":[]}
+   0.70    app: dock where {"areas":[],"words":[]}
+   0.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   0.70    app: game: Woke test 1
+   0.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   0.70    app: rig focus game=true overlay=false
+   0.70    app: window kept up by: nothing
+   0.71    app: data: read in 10.3 ms
+   0.73    app: overlay where {"areas":[["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254
+   0.73    app: ready
+   2.67    app: tools: none open, the browser window rests
+   2.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   8.92  ## ready
+   8.92    app: rig did restore on: open=false active=false pinned=false hidden=false
+   9.19    app: rig did chat @Ann hi: open=false active=false pinned=false hidden=false
+   9.34    app: rig did stash life: open=false active=false pinned=false hidden=false
+   9.49    app: hotkey F5
+  10.68    app: memory: spare parts given back in 0.2 ms
+  11.03  PASS a whisper, a stash search and F5 close together all go out, in order: ["paste[@Ann hi]", "paste[life]", "paste[/hideout]"], app ["rig did chat @Ann hi: open=false active=false pinned=false hidden=false", "rig did stash life: open=false active=false pinned=false hidden=false", "hotkey F5", "memory: spare parts given back in 0.2 ms"], clipboard M
+  11.03  PASS no key stuck after three lines close together: the game thinks [], Windows says []
+  11.76    app: rig did chat @Ann hi: open=false active=false pinned=false hidden=false
+  11.91    app: rig did chat @Ann hi: open=false active=false pinned=false hidden=false
+  13.26  PASS a double click sends once (chat @Ann hi): ["paste[@Ann hi]"]
+  13.38    app: rig did stash life: open=false active=false pinned=false hidden=false
+  13.53    app: rig did stash life: open=false active=false pinned=false hidden=false
+  14.88  PASS a double click sends once (stash life): ["paste[life]"]
+  15.00    app: rig did stash a: open=false active=false pinned=false hidden=false
+  15.00    app: rig did stash b: open=false active=false pinned=false hidden=false
+  15.00    app: rig did stash c: open=false active=false pinned=false hidden=false
+  15.00    app: rig did stash d: open=false active=false pinned=false hidden=false
+  15.00    app: rig did stash e: open=false active=false pinned=false hidden=false
+  15.79    app: dropped a stash search: the lines before it took too long
+  15.79    app: rig dropped d
+  15.79    app: rig why busy
+  15.79    app: dropped a stash search: the lines before it took too long
+  15.79    app: rig dropped e
+  15.79    app: rig why busy
+  15.79    app: note: Not sent: the stash search. Too many at once, try again.
+  15.79    app: window kept up by: dock
+  15.79    app: dock over the game: a note
+  15.79    app: overlay where {"areas":[],"words":[["Not sent: the stash search. Too many at once, try again.",[1088,1345,388,27]]]}
+  15.80    app: window kept up by: nothing
+  15.80    app: dock over the game: put away
+  15.80    app: note: Not sent: the stash search. Too many at once, try again.
+  15.80    app: window kept up by: dock
+  15.80    app: dock over the game: a note
+  18.50  PASS five searches at once: the first ones in order, the rest told with one note over the game and never typed: typed ["paste[a]", "paste[b]", "paste[c]"], dropped ["rig dropped d", "rig dropped e"], later [], notes ["note: Not sent: the stash search. Too many at once, try again.", "note: Not sent: the stash search. Too many at once, try again."], a
+  18.50  PASS no key stuck after five searches at once: the game thinks [], Windows says []
+  18.62    app: rig did chat @Buyer_1 line 1 of ten, whole to its end: open=false active=false pinned=false hidden=false
+  18.87    app: rig did chat @Buyer_2 line 2 of ten, whole to its end: open=false active=false pinned=false hidden=false
+  19.12    app: rig did chat @Buyer_3 line 3 of ten, whole to its end: open=false active=false pinned=false hidden=false
+  19.37    app: rig did chat @Buyer_4 line 4 of ten, whole to its end: open=false active=false pinned=false hidden=false
+  19.62    app: rig did chat @Buyer_5 line 5 of ten, whole to its end: open=false active=false pinned=false hidden=false
+  19.87    app: rig did chat @Buyer_6 line 6 of ten, whole to its end: open=false active=false pinned=false hidden=false
+  20.12    app: rig did chat @Buyer_7 line 7 of ten, whole to its end: open=false active=false pinned=false hidden=false
+  20.37    app: rig did chat @Buyer_8 line 8 of ten, whole to its end: open=false active=false pinned=false hidden=false
+  20.62    app: rig did chat @Buyer_9 line 9 of ten, whole to its end: open=false active=false pinned=false hidden=false
+  20.88    app: rig did chat @Buyer_10 line 10 of ten, whole to its end: open=false active=false pinned=false hidden=false
+  22.63  PASS ten chat lines close together all go out, whole, in order and once: ["paste[@Buyer_1 line 1 of ten, whole to its end]", "paste[@Buyer_2 line 2 of ten, whole to its end]", "paste[@Buyer_3 line 3 of ten, whole to its end]", "paste[@Buyer_4 line 4 of ten, whole to its end]", "paste[@Buyer_5 line 5 of ten, whole to its end]", "paste[@Buyer_6 line 6
+  22.63  PASS no key stuck after ten chat lines: the game thinks [], Windows says []
+  22.75    app: rig focus game=false overlay=false
+  23.16    app: rig did chat @Buyer_1 thanks: open=false active=false pinned=false hidden=false
+  23.16    app: dropped a chat command: the game doesn't have the keyboard
+  23.16    app: rig dropped @Buyer_1 thanks
+  23.16    app: rig why away
+  23.80    app: dock over the game: put away
+  23.80    app: window kept up by: nothing
+  24.45  PASS one asked for with another program in front isn't typed, and is told: game [], other ["+A", "-A"], app ["rig focus game=false overlay=false", "rig did chat @Buyer_1 thanks: open=false active=false pinned=false hidden=false", "dropped a chat command: the game doesn't have the keyboard", "rig dropped @Buyer_1 thanks", "rig why away", "dock over t
+  24.45    app: rig did areas off: open=false active=false pinned=false hidden=false
+  24.60    app: rig did restore on: open=false active=false pinned=false hidden=false
+  24.88    app: rig focus game=true overlay=false
+  24.88    app: note: Not sent: your whisper to Buyer_1. The game wasn't in front, try again.
+  24.88    app: window kept up by: dock
+  24.88    app: dock over the game: a note
+  24.88    app: overlay where {"areas":[],"words":[["Not sent: your whisper to Buyer_1. The game wasn't in front, try again.",[1051,1318,463,54]]]}
+  32.88    app: dock over the game: put away
+  32.88    app: window kept up by: nothing
+  32.88    app: overlay where {"areas":[],"words":[]}
+  32.94    app: rig did state: open=false active=false pinned=false hidden=false
+  33.09  ## end game-lines rested
+  33.40  ## left keys=[] clipboard=put back

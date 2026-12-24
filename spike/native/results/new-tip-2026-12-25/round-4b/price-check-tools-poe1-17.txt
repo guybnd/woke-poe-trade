@@ -1,0 +1,89 @@
+   0.02  ## screen 2560 1440 144
+   0.57  screen 2560x1440, stand-in in front: true
+   0.58  ## app 3888 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke check 1"
+   0.69    app: marks say {}
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-17-23\user\Documents\My Games\Path of Exile
+   0.69    app: game: Woke check 1
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-17-23\user\Documents\My Games\Path of Exile
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: info [personal] stash reader on.
+   0.69    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   0.70    app: data: read in 12.3 ms
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less"
+   0.72    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.72    app: ready
+   0.73    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   1.14    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-17-23\user\Documents\My Games\Path of Exile
+   1.30    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.30    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+   2.66    app: tools: none open, the browser window rests
+   2.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-17-23\user\Documents\My Games\Path of Exile
+   4.10  did item 
+   4.16  did move 
+   4.16    app: hotkey Ctrl + D
+   4.18    app: check: copied 11.5 ms, built 16.9 ms
+   4.18    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[2269,783,183,38]],["instant-price",[2110,830,450,125]],["instant-graph",[2110,970,450,212]],["24h",[2279,979,59,37]],["3d",[2344,979,46,37]],["7d",[2396,979,46,37]],["instant-change",[2334,1092,53,39]],["instant-badge",[2257,1135,207,37]]],"words":[["
+   4.19    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,125]],["instant-graph",[1522,970,502,212]],["24h",[1691,979,59,37]],["3d",[1756,979,46,37]],["7d",[1808,979,46,37]],["instant-change",[1746,1092,53,39]],["instant-badge",[1669,1135,207,37]],["head/cards
+   4.20    app: window kept up by: a price card, the open overlay
+   4.20    app: dock over the game: put away
+   4.20    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,125]],["instant-graph",[1522,970,502,212]],["24h",[1691,979,59,37]],["3d",[1756,979,46,37]],["7d",[1808,979,46,37]],["instant-change",[1746,1092,53,39]],["instant-badge",[1669,1135,207,37]],["head/cards
+   4.20  did key 
+   4.51    app: check: copied 0.0 ms, built 0.9 ms
+   4.51    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,585]],["filters",[991,79,641,67]],["name",[991,79,143,36]],["num-8",[1499,80,132,34]],["word",[1511,81,56,32]],["less",[1569,81,18,32]],["box ",[1588,81,21,31]],["more",[1610,81,18,32]],["bulk-seller",[1180,240,368,32]],["listed",[1563,240,57,32]
+   4.54  did key 
+   4.57    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-17-23\user\Documents\My Games\Path of Exile
+   4.58    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,511]],["filters",[991,79,641,67]],["name",[991,79,143,36]],["num-8",[1499,80,132,34]],["word",[1511,81,56,32]],["less",[1569,81,18,32]],["box ",[1588,81,21,31]],["more",[1610,81,18,32]],["Chaos",[1005,201,116,29]],["Divine",[1122,201,119,29]],["b
+   4.95  did key 
+   5.06  did click 
+   5.06    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,511]],["filters",[991,79,641,67]],["name",[991,79,143,36]],["num-8",[1499,80,132,34]],["word",[1511,81,56,32]],["less",[1569,81,18,32]],["box ",[1588,81,21,31]],["more",[1610,81,18,32]],["Chaos",[1005,201,116,29]],["Divine",[1122,201,119,29]],["b
+   5.07    app: window kept up by: a price check, dock
+   5.07    app: dock over the game: whats-new, net-worth
+   5.22    app: window kept up by: a price check, the open overlay
+   5.22    app: dock over the game: put away
+   5.46    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,511]],["filters",[991,79,641,67]],["name",[991,79,143,36]],["num-8",[1499,80,132,34]],["word",[1511,81,56,32]],["less",[1569,81,18,32]],["box ",[1588,81,21,31]],["more",[1610,81,18,32]],["Chaos",[1005,201,116,29]],["Divine",[1122,201,119,29]],["b
+   5.66    app: dropped a chat command: the game didn't take the keyboard
+   5.66    app: note: Not sent: your whisper to SellerChar. The game wasn't in front, try again.
+   5.66    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,511]],["filters",[991,79,641,67]],["name",[991,79,143,36]],["num-8",[1499,80,132,34]],["word",[1511,81,56,32]],["less",[1569,81,18,32]],["box ",[1588,81,21,31]],["more",[1610,81,18,32]],["Chaos",[1005,201,116,29]],["Divine",[1122,201,119,29]],["b
+   9.19  ## picture taken
+  10.71  ## picture taken
+  10.73  did shot 0 0
+  12.30    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,511]],["filters",[991,79,641,67]],["name",[991,79,143,36]],["num-8",[1499,80,132,34]],["word",[1511,81,56,32]],["less",[1569,81,18,32]],["box ",[1588,81,21,31]],["more",[1610,81,18,32]],["Chaos",[1005,201,116,29]],["Divine",[1122,201,119,29]],["b
+  12.34  did click 
+  12.34    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,511]],["filters",[991,79,641,67]],["name",[991,79,143,36]],["num-8",[1499,80,132,34]],["word",[1511,81,56,32]],["less",[1569,81,18,32]],["box ",[1588,81,21,31]],["more",[1610,81,18,32]],["Chaos",[1005,201,116,29]],["Divine",[1122,201,119,29]],["b
+  12.35    app: window kept up by: a price check, dock
+  12.36    app: dock over the game: whats-new, net-worth, a note
+  12.36  did other true
+  12.97    app: dropped a chat command: the game didn't take the keyboard
+  14.86  did other-got 
+  14.86    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,511]],["filters",[991,79,641,67]],["name",[991,79,143,36]],["num-8",[1499,80,132,34]],["word",[1511,81,56,32]],["less",[1569,81,18,32]],["box ",[1588,81,21,31]],["more",[1610,81,18,32]],["Chaos",[1005,201,116,29]],["Divine",[1122,201,119,29]],["b
+  14.86    app: note: Not sent: your whisper to SellerChar. The game wasn't in front, try again.
+  14.87  did game true
+  14.87  did up 
+  14.87  did up 
+  14.87  did up 
+  14.89    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,511]],["filters",[991,79,641,67]],["name",[991,79,143,36]],["num-8",[1499,80,132,34]],["word",[1511,81,56,32]],["less",[1569,81,18,32]],["box ",[1588,81,21,31]],["more",[1610,81,18,32]],["Chaos",[1005,201,116,29]],["Divine",[1122,201,119,29]],["b
+  14.93  did move 
+  15.05  did key 
+  15.36  did move 
+  15.45    app: window kept up by: dock
+  15.45    app: hotkey Ctrl + P
+  15.45    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[["Not sent: your whisper to SellerChar. The game wasn't in front, try again.",[1051,1254,463,54]]]}
+  15.49  did key 
+  15.79  did move 
+  15.79  did up 
+  15.79  did up 
+  15.79  did up 
+  15.80    app: window kept up by: the open overlay
+  15.80    app: dock over the game: put away
+  15.80    app: hotkey Shift + Space
+  15.81    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1218,1325,22,40]]],"words":[["Not sent: your whisper to SellerChar. The game wasn't in front, try aga
+  15.83  did key 
+  16.14    app: window kept up by: dock
+  16.14    app: dock over the game: whats-new, net-worth, a note
+  16.14    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[["Not sent: your whisper to SellerChar. The game wasn't in front, try again.",[1051,1254,463,54]]]}
+  16.18  did key 
+  16.24  did move 
+  16.56  ## left keys=[] clipboard=put back

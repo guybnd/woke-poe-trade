@@ -1,0 +1,104 @@
+   0.02  ## screen 2560 1440 144
+   0.59  screen 2560x1440, stand-in in front: true
+   0.59  ## app 22444 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke check 1"
+   0.70    app: marks say {}
+   0.70    app: overlay where {"areas":[],"words":[]}
+   0.70    app: dock where {"areas":[],"words":[]}
+   0.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-6-12\user\Documents\My Games\Path of Exile
+   0.70    app: game: Woke check 1
+   0.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-6-12\user\Documents\My Games\Path of Exile
+   0.70    app: window kept up by: dock
+   0.70    app: dock over the game: whats-new
+   0.70    app: info [personal] stash reader on.
+   0.71    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   0.71    app: data: read in 10.5 ms
+   0.73    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less"
+   0.73    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.73    app: ready
+   0.74    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   1.16    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-6-12\user\Documents\My Games\Path of Exile
+   2.31  did item 
+   2.37  did move 
+   2.37    app: hotkey Ctrl + D
+   2.39    app: check: copied 11.0 ms, built 17.9 ms
+   2.40    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,903]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   2.40    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-6-12\user\Documents\My Games\Path of Exile
+   2.41    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,903]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   2.41  did key 
+   2.41    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-6-12\user\Documents\My Games\Path of Exile
+   2.42    app: window kept up by: a price check, the open overlay
+   2.42    app: dock over the game: put away
+   2.67    app: tools: none open, the browser window rests
+   2.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-6-12\user\Documents\My Games\Path of Exile
+   2.78  did shot 0 0
+   2.78    app: window kept up by: a price check, dock
+   2.78    app: window kept up by: dock
+   2.78    app: dock over the game: whats-new
+   2.79    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   2.82  did key 
+   2.82  did item 
+   2.88  did move 
+   2.88    app: hotkey Ctrl + D
+   2.90    app: check: copied 11.4 ms, built 12.6 ms
+   2.90    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,903]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   2.90    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-6-12\user\Documents\My Games\Path of Exile
+   2.92    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-poe1-6-12\user\Documents\My Games\Path of Exile
+   2.92    app: window kept up by: a price check, the open overlay
+   2.92    app: dock over the game: put away
+   2.92  did key 
+   3.30    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[997,67,689,903]],["filters",[1021,85,641,810]],["name",[1021,85,201,36]],["corrupted",[1022,147,106,34]],["rarity",[1139,147,134,34]],["num-0",[1499,86,162,23]],["word",[1530,83,47,29]],["less",[1599,81,18,32]],["box ",[1618,82,21,31]],["more",[1640,81,18,3
+   3.30    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[997,67,689,903]],["filters",[1021,85,641,810]],["name",[1021,85,201,36]],["corrupted",[1022,147,106,34]],["rarity",[1139,147,134,34]],["num-0",[1499,86,162,23]],["word",[1530,83,47,29]],["less",[1599,81,18,32]],["box ",[1618,82,21,31]],["more",[1640,81,18,3
+   3.36    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[1027,73,689,903]],["filters",[1051,91,641,810]],["name",[1051,91,201,36]],["corrupted",[1052,153,106,34]],["rarity",[1169,153,134,34]],["num-0",[1529,92,162,23]],["word",[1560,89,47,29]],["less",[1629,87,18,32]],["box ",[1648,88,21,31]],["more",[1670,87,18,
+   3.42    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[1057,79,689,903]],["filters",[1081,97,641,810]],["name",[1081,97,201,36]],["corrupted",[1082,159,106,34]],["rarity",[1199,159,134,34]],["num-0",[1559,98,162,23]],["word",[1590,95,47,29]],["less",[1659,93,18,32]],["box ",[1678,94,21,31]],["more",[1700,93,18,
+   3.48    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[1087,85,689,903]],["filters",[1111,103,641,810]],["name",[1111,103,201,36]],["corrupted",[1112,165,106,34]],["rarity",[1229,165,134,34]],["num-0",[1589,104,162,23]],["word",[1620,101,47,29]],["less",[1689,99,18,32]],["box ",[1708,100,21,31]],["more",[1730,9
+   3.54    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[1117,91,689,903]],["filters",[1141,109,641,810]],["name",[1141,109,201,36]],["corrupted",[1142,171,106,34]],["rarity",[1259,171,134,34]],["num-0",[1619,110,162,23]],["word",[1650,107,47,29]],["less",[1719,105,18,32]],["box ",[1738,106,21,31]],["more",[1760,
+   3.60    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[1147,97,689,903]],["filters",[1171,115,641,810]],["name",[1171,115,201,36]],["corrupted",[1172,177,106,34]],["rarity",[1289,177,134,34]],["num-0",[1649,116,162,23]],["word",[1680,113,47,29]],["less",[1749,111,18,32]],["box ",[1768,112,21,31]],["more",[1790,
+   3.66    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[1177,103,689,903]],["filters",[1201,121,641,810]],["name",[1201,121,201,36]],["corrupted",[1202,183,106,34]],["rarity",[1319,183,134,34]],["num-0",[1679,122,162,23]],["word",[1710,119,47,29]],["less",[1779,117,18,32]],["box ",[1798,118,21,31]],["more",[1820
+   3.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[1207,109,689,903]],["filters",[1231,127,641,810]],["name",[1231,127,201,36]],["corrupted",[1232,189,106,34]],["rarity",[1349,189,134,34]],["num-0",[1709,128,162,23]],["word",[1740,125,47,29]],["less",[1809,123,18,32]],["box ",[1828,124,21,31]],["more",[1850
+   3.78    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[1238,115,689,903]],["filters",[1262,133,641,810]],["name",[1262,133,201,36]],["corrupted",[1263,195,106,34]],["rarity",[1380,195,134,34]],["num-0",[1740,134,162,23]],["word",[1771,131,47,29]],["less",[1840,129,18,32]],["box ",[1859,130,21,31]],["more",[1881
+   3.84    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[1267,121,689,903]],["filters",[1291,139,641,810]],["name",[1291,139,201,36]],["corrupted",[1292,201,106,34]],["rarity",[1409,201,134,34]],["num-0",[1769,140,162,23]],["word",[1800,137,47,29]],["less",[1869,135,18,32]],["box ",[1888,136,21,31]],["more",[1910
+   3.90  did drag 
+   4.31  did click 
+   4.31    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,903]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   4.32    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,903]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   4.72  did key 
+   5.08  did move 
+   5.17    app: window kept up by: a price check, dock
+   5.17    app: window kept up by: dock
+   5.17    app: dock over the game: whats-new
+   5.17    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   5.20  did key 
+   5.26  ## picture taken
+   5.28  did shot 0 0
+   5.38  did click 
+   5.89    app: check: copied 0.0 ms, built 0.1 ms
+   5.89    app: hotkey Ctrl + P
+   5.89    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,903]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   5.93  did key 
+   5.94  ## picture taken
+   8.98  ## picture taken
+   8.98  did up 
+   8.98  did up 
+   8.98  did up 
+   9.04  did move 
+   9.17  did key 
+   9.47  did move 
+   9.56    app: hotkey Ctrl + P
+   9.56    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   9.60  did key 
+   9.90  did move 
+   9.90  did up 
+   9.90  did up 
+   9.90  did up 
+   9.91    app: window kept up by: the open overlay
+   9.91    app: dock over the game: put away
+   9.91    app: hotkey Shift + Space
+   9.91    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+   9.94  did key 
+  10.24    app: window kept up by: dock
+  10.24    app: dock over the game: whats-new
+  10.25    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+  10.25    app: tools: none open, the browser window rests
+  10.28  did key 
+  10.35  did move 
+  10.66  ## left keys=[] clipboard=put back

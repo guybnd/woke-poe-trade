@@ -1,0 +1,132 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 23220 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke check 1"
+   0.68    app: marks say {}
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   0.68    app: game: Woke check 1
+   0.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   0.68    app: window kept up by: dock
+   0.68    app: dock over the game: whats-new
+   0.69    app: info [personal] stash reader on.
+   0.69    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.70    app: data: read in 11.8 ms
+   0.71    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less"
+   0.71    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.71    app: ready
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   1.13    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   1.29    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.29    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+   2.66    app: tools: none open, the browser window rests
+   2.67    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   4.10  did item 
+   4.16  did move 
+   4.16    app: hotkey Ctrl + D
+   4.18    app: check: copied 11.7 ms, built 17.5 ms
+   4.19    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,903]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   4.19    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   4.19    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   4.20  did key 
+   4.20    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,903]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]]
+   4.21    app: window kept up by: a price check, the open overlay
+   4.21    app: dock over the game: put away
+   5.42  did click 
+   5.43    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1339]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   5.49    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1339]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   5.55    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1339]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   5.65    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.06  did click 
+   6.06    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.17  did key 
+   6.17    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.20    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.23    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.26    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.29    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.33    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.36    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.38    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.42    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.45    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.48    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.51    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.54    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.57    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.60  did type 
+   6.66  did shot 0 0
+   6.66    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   6.67    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[967,61,689,1362]],["filters",[991,79,641,810]],["name",[991,79,201,36]],["corrupted",[992,141,106,34]],["rarity",[1109,141,134,34]],["num-0",[1469,80,162,23]],["word",[1500,77,47,29]],["less",[1569,75,18,32]],["box ",[1588,76,21,31]],["more",[1610,75,18,32]
+   6.67    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   6.70  did key 
+   7.08  did shot 0 0
+   7.08  did up 
+   7.08  did up 
+   7.08  did up 
+   7.14  did move 
+   7.24    app: window kept up by: a price check, dock
+   7.24    app: window kept up by: dock
+   7.24    app: dock over the game: whats-new, net-worth
+   7.24    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   7.28  did key 
+   7.53    app: window kept up by: the open overlay
+   7.53    app: dock over the game: put away
+   7.53    app: hotkey Shift + Space
+   7.53    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   7.56  did key 
+   7.56    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["tip All tools · 6 new",[111,275,206,48]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   7.65    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   7.66  did click 
+   7.67    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w93",[131,304,382,63]],["pin",[474,3
+   7.68    app: overlay where {"areas":[["popup",[107,151,2040,876]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w93",[1
+   8.13    app: overlay where {"areas":[["popup",[107,151,2040,876]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w93",[1
+   8.13    app: overlay where {"areas":[["popup",[107,151,2040,498]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w93",[1
+   8.16    app: overlay where {"areas":[["popup",[107,151,2040,498]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["price-0
+   8.16    app: overlay where {"areas":[["popup",[107,151,2040,677]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["price-0
+   8.19    app: overlay where {"areas":[["popup",[107,151,2040,677]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["price-0
+   8.19    app: overlay where {"areas":[["popup",[107,151,2040,581]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["price-0
+   8.22    app: overlay where {"areas":[["popup",[107,151,2040,581]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.22    app: overlay where {"areas":[["popup",[107,151,2040,372]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.25    app: overlay where {"areas":[["popup",[107,151,2040,372]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.28    app: overlay where {"areas":[["popup",[107,151,2040,372]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.31    app: overlay where {"areas":[["popup",[107,151,2040,372]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.31    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.34    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.37    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.40    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.43    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.46    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.49    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.53    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w91",[1
+   8.55  did type 
+   8.91    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   8.92    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   8.92    app: tools: 91 opens the browser window, shown
+   8.92    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-91",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   8.94    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   8.95    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   8.95    app: tools: drawn 30 ms after it was opened (woke-trade-searches), the page took 18, 0 files
+   8.96  did key 
+   8.96    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   8.97    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   8.99    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+   9.54  did shot 0 0
+   9.54  did up 
+   9.54  did up 
+   9.54  did up 
+  11.66  did move 
+  11.66  did up 
+  11.66  did up 
+  11.66  did up 
+  12.12    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+  12.12    app: tools: none open, the browser window waits
+  12.12    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+  12.25    app: window kept up by: dock
+  12.25    app: dock over the game: whats-new, net-worth
+  12.25    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+  12.25    app: tools: none open, the browser window rests
+  12.27    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-tools-poe1-14-20\user\Documents\My Games\Path of Exile
+  12.29  did key 
+  12.35  did move 
+  12.67  ## left keys=[] clipboard=put back
