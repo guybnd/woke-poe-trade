@@ -16,15 +16,35 @@ let pendingFor: string | null = null
 // The earliest time that read covers (null: just the last 256 KB).
 let pendingSince: number | null = null
 
+// Reads that found no log and wait to try again.
+const waiting = new Set<() => void>()
+let opened = 0
+// The app opened a log: those try again now. What is written during a wait would
+// come as old lines, and a map entered then never met the map you checked for it.
+export function logOpened () {
+  opened++
+  for (const again of [...waiting]) again()
+}
+async function pause (ms: number) {
+  await new Promise<void>(resolve => {
+    const again = () => { clearTimeout(timer); waiting.delete(again); resolve() }
+    const timer = setTimeout(again, ms)
+    waiting.add(again)
+  })
+}
+
 async function load (since: number | null): Promise<LogTail> {
   // The log watcher starts once the overlay sends its config, which can be
   // a moment after widgets mount: retry a few times before giving up.
   for (let attempt = 0; attempt < 4; attempt++) {
+    const before = opened
     try {
       const tail = await hostRequest('game-log-tail', since != null ? { since } : {}, 20_000)
       if (tail.path) return tail
     } catch {}
-    await new Promise(resolve => setTimeout(resolve, 2500))
+    if (opened === before) await pause(2500)
+    // A log opening is a try of its own, not one of the four.
+    if (opened !== before) attempt--
   }
   return { path: null, lines: [] }
 }

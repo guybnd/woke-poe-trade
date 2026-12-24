@@ -7,7 +7,6 @@ use gpui::{ClipboardItem, Context, Entity, Subscription, Window, prelude::*};
 use serde_json::{Value, json};
 use woke_dock::play::{Play, PlayEvent};
 use std::time::Instant;
-use woke_pages::Said;
 
 /// All the overlay keeps for them.
 pub(super) struct Playing {
@@ -58,7 +57,7 @@ impl Overlay {
             }
             PlayEvent::Open(id) => self.open_from_play(*id, window, cx),
             PlayEvent::Settings(page) => self.open_page(page, cx),
-            PlayEvent::Search(text) => self.asked(&Said::StashSearch(text.clone()), window, cx),
+            PlayEvent::Search(text) => platform::search_stash(text),
             PlayEvent::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text.clone())),
             PlayEvent::Page(what) => {
                 // How a box to type in was left.

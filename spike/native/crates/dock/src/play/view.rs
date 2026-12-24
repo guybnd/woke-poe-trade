@@ -16,7 +16,7 @@ use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::look::tall;
 use woke_ui::theme::*;
-use woke_ui::widgets::{Act, tip, tip_acts};
+use woke_ui::widgets::{Act, tip, tip_acts, whole};
 
 /// A part of the overlay the mouse matters in, in the screen's own pixels from the overlay's top left.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -382,7 +382,7 @@ impl Play {
             .child(self.area(Spot::Icon(id), true, move |b| { icons.borrow_mut().insert(id, b); }))
             .child(slot)
             .children(l.progress.map(ring))
-            .children(l.readouts.iter().map(|r| div().num(px(12.)).text_color(words(r.tone)).whitespace_nowrap().max_w(px(288.)).truncate().min_w(px(r.min_ch * 7.2)).child(r.text.clone())))
+            .children(l.readouts.iter().enumerate().map(|(i, r)| whole(("readout", i), r.text.clone()).num(px(12.)).text_color(words(r.tone)).max_w(px(288.)).min_w(px(r.min_ch * 7.2))))
             .children(l.stack.as_ref().filter(|_| badge.is_none()).map(|s| {
                 let colour = match s.tone { Some(Tone::Up) => c(0x8fe39c), Some(Tone::Down) => c(0xff8a7d), _ => c(0xffffff) };
                 div().absolute().left(px(-15.)).bottom(px(-4.)).w(px(60.)).flex().justify_center().num(px(11.)).bold().line_height(px(11.)).text_color(colour).child(woke_ui::widgets::shaded(s.text.clone().into()))
@@ -436,7 +436,7 @@ impl Play {
         let room = match acts.len() { 0 => 12., 1 => 32., _ => 58. } * z;
         div().relative().flex().items_center().justify_center().gap(px(6. * z)).px(px(room)).py(px(4. * z)).mb(px(1.)).label(px(15. * z)).text_color(GOLD)
             .child(tool_icon(l.art.as_deref(), sign(&l.icon), 20. * z, 15. * z))
-            .child(div().min_w_0().truncate().child(l.title.clone()))
+            .child(whole("title", l.title.clone()))
             .child(div().absolute().right(px(6. * z)).top_0().h_full().flex().items_center().gap(px(1.)).children(acts))
             .child(div().absolute().left(px(12. * z)).right(px(12. * z)).bottom(px(-1.)).h(px(1.)).bg(GOLD_FADE))
     }
@@ -533,7 +533,7 @@ impl Play {
         for (id, s) in steady {
             n += 1;
             let mut d = base().bg(ca(0xd4a64a, 0.07)).child(button(face(id, n, cx)))
-                .child(div().flex_1().min_w_0().flex().flex_col().child(div().truncate().text_color(ACCENT).child(s.text.clone())).children(s.sub.as_ref().map(|t| div().truncate().text_size(XS).text_color(DIM).child(t.clone()))));
+                .child(div().flex_1().min_w_0().flex().flex_col().child(whole(("shelf-text", n), s.text.clone()).text_color(ACCENT)).children(s.sub.as_ref().map(|t| whole(("shelf-sub", n), t.clone()).text_size(XS).text_color(DIM))));
             if self.core.asking == Some(id) {
                 d = d.child(div().text_color(DIM).child("Hide"));
                 for (i, a) in s.menu.iter().enumerate() {
@@ -550,7 +550,7 @@ impl Play {
             let key = m.key.clone();
             // How much of its time is left.
             let left = m.until.is_finite().then(|| ((m.until - now) / m.ms).clamp(0., 1.) as f32);
-            rows.push(base().child(button(face(id, n, cx))).child(div().flex_1().min_w_0().truncate().child(m.text.clone()))
+            rows.push(base().child(button(face(id, n, cx))).child(whole(("shelf-text", n), m.text.clone()).flex_1())
                 .children(shelf::countdown(&m, now).map(|t| div().id(("shelf-secs", n)).num(XS).text_color(FAINT).tooltip(tip("Goes in")).child(t)))
                 .child(button(cross(n, "Close").on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.close_line(id, &key))))))
                 .children(left.map(|f| div().absolute().left_0().bottom_0().h(px(2.)).w(relative(f)).bg(ca(0xd4a64a, 0.6)))));
@@ -661,7 +661,7 @@ fn choice(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> {
     div().id(id).flex().items_center().gap(px(8.)).h(woke_ui::look::row_height()).px(px(8.)).rounded(px(2.)).body(MD).text_color(FG)
         .map(|d| if a.disabled { d.opacity(0.45) } else { d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)) })
         .child(div().w(px(16.)).flex_none().flex().justify_center().child(icon(glyph(sign(&a.icon)), SM).text_color(DIM)))
-        .child(div().flex_1().min_w_0().truncate().child(a.label.clone()))
+        .child(whole("label", a.label.clone()).flex_1())
         .when(a.checked, |d| d.child(icon(glyph("fa-check"), XS).text_color(ACCENT)))
 }
 /// How far something is, round its icon.
@@ -739,6 +739,25 @@ mod tests {
     #[gpui::test]
     fn an_icon_that_comes_back_is_seen_poe2(cx: &mut TestAppContext) { comes_back(Game::Poe2, cx) }
 
+    /// A name cut short shows whole on hover, one that fits shows nothing.
+    #[gpui::test]
+    fn a_cut_name_shows_whole(cx: &mut TestAppContext) {
+        struct Names;
+        impl Render for Names {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().flex().flex_col()
+                    .child(div().w(px(60.)).h(px(20.)).child(whole("cut", "Orb of Unravelling and more")))
+                    .child(div().w(px(600.)).h(px(20.)).child(whole("fits", "Orb")))
+            }
+        }
+        let (_, cx) = cx.add_window_view(|_, _| Names);
+        for (y, shows) in [(10., true), (30., false)] {
+            cx.simulate_mouse_move(point(px(5.), px(y)), None, Modifiers::default());
+            cx.executor().advance_clock(Duration::from_secs(2));
+            cx.run_until_parked();
+            assert_eq!(cx.debug_bounds("tip").is_some(), shows, "at {y}");
+        }
+    }
     #[test]
     fn a_hint_reads_what_the_page_wrote() {
         let p: Part = serde_json::from_value(json!({ "k": "hit", "r": [0, 0, 9, 9], "n": 1, "tip": "Remove", "acts": "click:Fold|right:Menu|odd:x", "keys": "Del" })).unwrap();

@@ -13,6 +13,8 @@
 //! - Between the key and `show` this thread works for about 1 ms. Nothing there
 //!   reads a file, waits for a lock someone holds long, or asks another thread.
 //! - `loot::IN_GAME` stays false until Guy says yes: no filter in PoE's own folder.
+use crate::game_actions::{Lost, What, Who};
+use crate::lost_lines::{self, LostLines, Tell};
 use crate::{game_actions, loot, paths};
 use crate::host::{Host, Word};
 use crate::tools::{READY, Tools, ToolsEvent};
@@ -55,7 +57,6 @@ use woke_net::prices::history::History;
 use woke_net::prices::trust::CardChances;
 use woke_net::prices::unid::UnidPrices;
 use woke_net::prices::units::PriceUnit;
-use woke_panel::bulk_table::BulkTable;
 use woke_panel::ninja::{About, InstantCard, NinjaEvent, Span, instant_area, instant_place};
 use woke_core::parser::meta::ItemCategory;
 use woke_net::trade::leagues::Leagues;
@@ -210,8 +211,8 @@ pub struct Overlay {
     league: String,
     /// The instant card's range, as last left.
     span: Span,
-    /// Where the last whisper came from, to say so if it never went out.
-    whisper: Option<(WeakEntity<BulkTable>, String)>,
+    /// The note about lines the game never got: over everything else, and beside any other note.
+    lost: LostLines,
     keys: FocusHandle,
     /// The window stays open while you play, see-through with the mouse off it.
     pinned: bool,
@@ -324,6 +325,8 @@ impl Overlay {
                 self.active = overlay;
                 crate::performance::in_game(game);
                 self.marks_front(game || overlay, overlay, cx);
+                self.tools.update(cx, |t, _| t.near(game || overlay));
+                if self.lost.front(game || overlay, Instant::now()) { self.lost_note(cx) }
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
                 // Nothing on it was clicked yet: Escape and the overlay's key work all the same.
                 if overlay && window.focused(cx).is_none() { window.focus(&self.keys, cx) }
@@ -372,13 +375,9 @@ impl Overlay {
             Event::KeyboardLost => self.play.icons.update(cx, |p, cx| p.keyboard_lost(cx)),
             // For keywords in a tooltip that holds the mouse: with the overlay open it hears the key itself.
             Event::Alt(_) => {}
-            // For whoever asked with `platform::type_line`: nobody yet, ChatFailed says it for the pages.
+            // For whoever asked with `platform::type_line`: Lost says it for everyone.
             Event::Line { .. } => {}
-            Event::ChatFailed { text, id } => {
-                if text.starts_with("/itemfilter ") && let Some(f) = &self.filter { f.update(cx, |f, cx| f.reload_dropped(cx)) }
-                game_actions::hand(game_actions::chat_dropped(&text, id.as_deref()));
-                if let Some((t, _)) = self.whisper.take_if(|w| w.1 == text) { let _ = t.update(cx, |t, cx| t.not_sent(cx)); }
-            }
+            Event::Lost(l) => self.line_lost(l, cx),
             Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
                 self.say(format!("hotkeys taken: {}", keys.join(", ")));
@@ -386,6 +385,26 @@ impl Overlay {
             }
         }
         self.playing(cx);
+    }
+    /// The page tells the player of its own lines, and the note of all others: never both.
+    fn line_lost(&mut self, l: Lost, cx: &mut Context<Self>) {
+        // The native filter's own reload goes back to waiting, unless another filter was picked meanwhile.
+        if l.asks.iter().any(|w| matches!(w, Who::App(_))) && let Some(f) = &self.filter {
+            f.update(cx, |f, cx| if l.what.text() == loot::reload_line(&f.file()) { f.reload_dropped(cx) });
+        }
+        match lost_lines::who_tells(&l.asks, self.tools.read(cx).hears()) {
+            Tell::Page(ids) => for id in ids { game_actions::hand(game_actions::chat_dropped(&l, id.as_deref())); },
+            Tell::Note => if self.lost.lose(matches!(l.what, What::Stash(_)), l.what.text(), l.busy, Instant::now()) { self.lost_note(cx) },
+        }
+    }
+    fn lost_note(&mut self, cx: &mut Context<Self>) {
+        if let Some(n) = self.lost.note() { self.say(format!("note: {n}")) }
+        self.on_screen();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(lost_lines::SHOWN).await;
+            let _ = this.update(cx, |this, cx| if this.lost.over(Instant::now()) { this.on_screen(); cx.notify() });
+        }).detach();
+        cx.notify();
     }
     /// A key of a tool that has no native window yet.
     fn other(&mut self, target: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -654,7 +673,7 @@ impl Overlay {
     /// The window is over the game only while there's something to draw on it.
     /// Whatever else is drawn while you play counts here too.
     fn on_screen(&self) {
-        platform::send(Cmd::Show(self.open.is_some() || self.active));
+        platform::send(Cmd::Show(self.open.is_some() || self.active || self.lost.note().is_some()));
         platform::set_shown_without_focus(self.drawn_in_play());
         self.say_holding();
     }
@@ -1134,7 +1153,7 @@ impl Overlay {
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
             PanelEvent::Browse(url) => this.open_link(url, cx),
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
-            PanelEvent::Chat { text, from } => { this.whisper = Some((from.clone(), text.clone())); platform::send(Cmd::Chat { text: text.clone(), idle: false, id: None }) }
+            PanelEvent::Chat { text } => platform::send_chat(text, None),
         })
     }
 
@@ -1603,10 +1622,15 @@ impl Render for Overlay {
                 };
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
-            })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.reminder_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
+            })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.lost.note().map(lost_drawn)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.reminder_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
     }
+}
+
+/// Above where any other note stands.
+fn lost_drawn(note: &str) -> impl IntoElement {
+    div().absolute().left_0().right_0().bottom(px(140.)).flex().justify_center().child(div().max_w(px(640.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(SharedString::from(note.to_string())))
 }
 
 /// The internet, or a test's saved answers.
@@ -1726,7 +1750,7 @@ pub fn run(args: &[String]) {
                 play,
                 rig: rigged.then(rig::new),
                 span: Span::Day,
-                whisper: None,
+                lost: LostLines::default(),
                 keys: cx.focus_handle(),
                 pinned: false,
                 hovered: false,

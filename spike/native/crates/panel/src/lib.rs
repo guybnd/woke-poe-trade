@@ -63,7 +63,7 @@ mod window;
 mod testing;
 mod worth;
 
-use gpui::{actions, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, prelude::*};
+use gpui::{actions, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, Window, prelude::*};
 use numbers::{Num, NumberBox};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -98,7 +98,7 @@ pub enum PanelEvent {
     /// Its pin was clicked.
     Pin,
     /// Paste this into the game's chat and send it.
-    Chat { text: String, from: WeakEntity<bulk_table::BulkTable> },
+    Chat { text: String },
     /// Open this trade site page in the app.
     Browse(String),
     /// Price check this in the window.

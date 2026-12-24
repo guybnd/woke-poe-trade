@@ -1,6 +1,7 @@
 //! All tools: every tool by group, one box to find one or paste an item.
 use super::*;
 use woke_ui::look::tall;
+use woke_ui::widgets::whole;
 use play::facts::{Facts, News};
 use play::tools::whatsnew;
 
@@ -74,7 +75,7 @@ impl Dock {
             let sub = match &g.prices[..] { [(v, _)] => v.clone().unwrap_or_default(), all => format!("{} prices", all.len()) };
             div().id(("price", i)).flex().flex_none().items_center().gap(px(9.)).min_h(tall(32.)).px(px(7.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
                 .child(look.as_ref().map_or_else(|| div().size(px(20.)).flex_none().into_any_element(), |l| woke_ui::widgets::item_picture(&l.icon, 20.)))
-                .child(div().min_w_0().truncate().text_color(ink).child(g.name.clone()))
+                .child(line(g.name.clone(), look.is_none()).text_color(ink))
                 .child(div().flex_none().text_size(SM).text_color(DIM).whitespace_nowrap().child(sub))
                 .child(div().flex_1())
                 .child(div().flex().flex_none().items_center().gap(px(4.)).when(g.low() != g.high(), |d| d.child(price(g.low())).child("to")).child(price(g.high())))
@@ -155,7 +156,7 @@ impl Dock {
             .when(!hint.is_empty(), |d| d.tooltip(tip(hint)))
             .when_some(tab, |d, id| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Menu(id), e.position, w, cx) })))
             .child(div().flex_none().text_color(DIM).when(off, |d| d.opacity(0.55)).child(tool_icon(e.art.as_deref(), &e.icon, 28., 15.)))
-            .child(div().min_w_0().truncate().body(XL).text_color(if pinned { ACCENT } else { FG }).when(off, |d| d.opacity(0.55)).child(e.name.clone()))
+            .child(line(e.name.clone(), hint.is_empty()).body(XL).text_color(if pinned { ACCENT } else { FG }).when(off, |d| d.opacity(0.55)))
             .when(new, |d| d.child(div().flex_none().px(px(5.)).label(SM).text_color(GOLD_HI).bg(ca(0xe3b75f, 0.14)).border_1().border_color(FRAME_HI).rounded(px(2.)).child("New")))
             .when(open, |d| d.child(div().id("window-open").flex_none().size(px(6.)).rounded_full().bg(INFO).tooltip(tip("Window open"))))
             .when(copies > 1, |d| d.child(div().id("copies").tooltip(tip("Several copies of this tool")).flex_none().num(XS).px(px(3.)).border_1().border_color(ca(0xe0675a, 0.45)).rounded(px(2.)).text_color(DOWN).child(format!("×{copies}"))))
@@ -201,13 +202,17 @@ impl Dock {
                 (e.name.clone(), [about, hint(e)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(". "))
             });
             div().flex().flex_none().items_baseline().gap(px(8.)).min_h(tall(38.)).mt(px(8.)).px(px(8.)).pt(px(8.)).border_t_1().border_color(LINE)
-                .when_some(said, |d, (name, about)| d.child(div().flex_none().label(XL).text_color(ACCENT).child(name)).child(div().min_w_0().truncate().body(LG).text_color(DIM).child(about)))
+                .when_some(said, |d, (name, about)| d.child(div().flex_none().label(XL).text_color(ACCENT).child(name)).child(whole("about", about).body(LG).text_color(DIM)))
         };
         div().flex().flex_col().child(find).children(self.price_rows(cx)).child(div().id("columns").flex().items_start().gap(px(14.)).on_hover(cx.listener(|this, on: &bool, _, cx| if !*on { this.point_away(cx) })).children(columns)).child(foot).into_any_element()
     }
 }
 
 /// What a click on a tool that isn't placed does.
+/// A row's name. `alone`: the row has no tooltip of its own, so a cut name shows whole.
+fn line(name: String, alone: bool) -> Stateful<Div> {
+    if alone { whole("name", name) } else { div().id("name").min_w_0().truncate().child(name) }
+}
 fn hint(e: &Entry) -> &'static str {
     match e.state {
         State::Off if e.kind == "woke-net-worth" => "Off. Click for its switch in Settings (it asks first)",
