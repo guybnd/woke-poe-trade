@@ -11,6 +11,7 @@ mod pages;
 pub mod prefs;
 pub mod storage;
 pub mod store;
+pub mod takeover;
 #[cfg(windows)]
 pub mod windows;
 
@@ -103,7 +104,7 @@ impl Setup {
         let game = game::pick(p.game, running, p.last_game);
         self.run.lock().unwrap().game = game;
         if p.last_game != Some(game) {
-            self.change_prefs(&json!({ "lastGame": game::id(game) }));
+            let _ = self.change_prefs(&json!({ "lastGame": game::id(game) }));
         }
         game
     }
@@ -115,7 +116,7 @@ impl Setup {
     pub fn playing(&self, game: Game) {
         self.run.lock().unwrap().game = game;
         if self.prefs.get().last_game != Some(game) {
-            self.change_prefs(&json!({ "lastGame": game::id(game) }));
+            let _ = self.change_prefs(&json!({ "lastGame": game::id(game) }));
         }
     }
 
@@ -214,11 +215,11 @@ impl Setup {
     pub fn on_prefs(&self, f: impl Fn(&AppPrefs) + Send + Sync + 'static) {
         self.on_prefs.lock().unwrap().push(Arc::new(f));
     }
-    /// By their names in the file.
-    pub fn change_prefs(&self, patch: &Value) -> AppPrefs {
-        let p = self.prefs.set(patch);
+    /// By their names in the file. An error, for the player: nothing changed.
+    pub fn change_prefs(&self, patch: &Value) -> Result<AppPrefs, String> {
+        let p = self.prefs.set(patch).inspect_err(|e| self.events.log(&format!("warn [app-prefs] {e}")))?;
         tell(&self.on_prefs, &p);
-        p
+        Ok(p)
     }
     /// Waits up to 3 s for preferences that another program held at the start.
     pub fn wait_for_prefs(&self) {
@@ -250,7 +251,7 @@ impl Setup {
         v
     }
 
-    fn change_from_page(&self, patch: &Value) -> Value {
+    fn change_from_page(&self, patch: &Value) -> Result<Value, String> {
         let mut rest = patch.clone();
         if let Some(o) = rest.as_object_mut() {
             // The stash reader's switches only through personal-set, which
@@ -259,7 +260,7 @@ impl Setup {
                 o.remove(k);
             }
         }
-        self.change_prefs(&rest);
+        self.change_prefs(&rest)?;
         if let Some(on) = patch["autoUpdate"].as_bool() {
             self.desk.auto_update(on);
         }
@@ -271,7 +272,7 @@ impl Setup {
         {
             self.desk.set_opens_at_login(on);
         }
-        self.prefs_view()
+        Ok(self.prefs_view())
     }
 
     // ---- the setup window ----
@@ -282,7 +283,7 @@ impl Setup {
     }
     pub fn open_setup(&self) {
         if self.desk.open_setup() {
-            self.change_prefs(&json!({ "wizardShown": true }));
+            let _ = self.change_prefs(&json!({ "wizardShown": true }));
         }
     }
     /// The setup window has gone. The game to start again for: this has asked
@@ -305,7 +306,7 @@ impl Setup {
         let done = args["game"].as_str().and_then(game::of_id).unwrap_or(run.game);
         run.finished = Some(done);
         drop(run);
-        self.change_prefs(&json!({ "wizardShown": true, "lastGame": game::id(done) }));
+        let _ = self.change_prefs(&json!({ "wizardShown": true, "lastGame": game::id(done) }));
         // Let the answer reach the page before it goes away.
         let desk = self.desk.clone();
         std::thread::spawn(move || {
@@ -375,7 +376,14 @@ impl Setup {
     /// JavaScript that puts them into a page's own storage the first time. Run
     /// it before the page's own code, in every window that shares the storage.
     pub fn page_script(&self) -> Option<String> {
-        storage::script(&self.page_file())
+        let mut file = self.page_file();
+        // Days of prices are of no use later, and too long to hand to each page for good.
+        if file["at"].as_i64().is_some_and(|at| at < files::now_ms() as i64 - storage::DAYS_LAST)
+            && let Some(v) = file["values"].as_object_mut()
+        {
+            v.retain(|k, _| !k.starts_with(storage::DAYS));
+        }
+        storage::script(&file)
     }
     fn page_file(&self) -> Value {
         files::read_text(&self.kept.join(import::LOOKS)).ok().and_then(|t| files::parse(&t)).unwrap_or_default()
@@ -415,7 +423,7 @@ impl Setup {
                 Ok(json!(self.fresh(Duration::from_secs_f64(ms / 1000.))))
             }
             "setup-prefs" => Ok(self.prefs_view()),
-            "setup-prefs-set" => Ok(self.change_from_page(args)),
+            "setup-prefs-set" => self.change_from_page(args),
             "setup-browse-log" => Ok(pages::browse_log(desk)),
             "setup-open" => {
                 self.open_setup();

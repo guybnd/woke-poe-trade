@@ -33,6 +33,7 @@ impl Play {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
         let help = help("pin-help", "Drag the title: move it. Towns and hideouts keep one spot, maps another\nWheel over the half-moon: more or less see-through\nClick the crossed-out pin: unpin it", self.set(), z);
         let head = div().id("pin-head").flex_none().flex().items_center().gap(p(6.)).py(p(4.)).pr(p(4.)).pl(p(12.)).border_b_1().border_color(LINE).cursor_grab()
+            .tooltip(tip("Drag to move. It keeps one spot in towns and hideouts and another everywhere else."))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
                 let Some(b) = this.pins.borrow().get(&id).copied() else { return };
@@ -60,7 +61,7 @@ impl Play {
         });
         let more: Vec<AnyElement> = self.core.inside(id).into_iter().filter_map(|e| Some((e, self.core.look(e)?))).map(|(e, l)| div()
             .child(div().flex().items_center().gap(p(4.)).px(p(12.)).pt(p(4.)).pb(p(2.)).border_t_1().border_color(LINE).label(p(13.)).text_color(FAINT).child(tool_icon(l.art.as_deref(), sign(&l.icon), 14. * z, 13. * z)).child(l.title.clone()))
-            .child(self.inside(e, z, cx)).into_any_element()).collect();
+            .child(self.inside(e, Spot::Pin(id), z, cx)).into_any_element()).collect();
         // The game's window: its floor, and its frame over whatever reaches the edge.
         let set = self.set();
         let floor = canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32 * z, s.height.0 as f32 * z), (-37. * z, -23. * z)) }).absolute().inset_0();
@@ -75,7 +76,7 @@ impl Play {
                 .child(seen)
                 .child(canvas(move |b, w, cx| if Some(b.size) != was.map(|b| b.size) { let me = me.clone(); w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); }) }, |_, _, _, _| ()).absolute().size_full())
                 .child(floor).child(head)
-                .child(div().id("pin-body").min_h_0().mx(p(INSET)).mb(p(INSET)).overflow_y_scroll().children(own).child(self.inside(id, z, cx)).children(more)).child(frame)
+                .child(div().id("pin-body").track_scroll(&self.scroll(Spot::Pin(id))).min_h_0().mx(p(INSET)).mb(p(INSET)).overflow_y_scroll().children(own).child(self.inside(id, Spot::Pin(id), z, cx)).children(more)).child(frame)
                 .on_hover(cx.listener(move |this, _, w, cx| { let at = w.mouse_position(); this.on_card(id, at, cx) }))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         ).into_any_element())

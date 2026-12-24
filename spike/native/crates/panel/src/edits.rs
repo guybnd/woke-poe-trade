@@ -9,19 +9,23 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use woke_choices::{Choices, Ticks};
-use woke_core::GameData;
+use woke_core::{GameData, ParsedItem};
 use woke_core::parser::modifiers::StatSource;
 use woke_core::parser::mods::ParsedModifier;
 use woke_net::prices::units::PriceUnit;
 use woke_price::actions::rolls::{self, RollPreset};
 use woke_price::actions::runes::Pools;
 use woke_price::add::Index;
+use woke_price::suggest::{self, Known};
 use woke_price::actions::{self, Action, AllState, Keys, Tiers, number, scope, worth};
 use woke_price::look::order::Line;
 use woke_price::maps::layout_without;
 use woke_price::look::slider::End;
 use woke_price::tables::Tables;
 use woke_price::*;
+
+/// Each rare and magic piece the PoB build in use wears: its slot and its text. Reads the build's file.
+pub type BuildGear = Arc<dyn Fn() -> Vec<(String, String)> + Send + Sync>;
 
 /// What every check of a game shares.
 pub struct Kit {
@@ -35,9 +39,10 @@ pub struct Kit {
     /// "Add a mod": every stat, and those a map can roll. Made on the first letter typed.
     add: [OnceLock<Index>; 2],
     pools: OnceLock<Option<Pools>>,
-    /// The unit prices show in, and its file.
+    /// The gear of the PoB build in use.
+    build: Mutex<Option<BuildGear>>,
+    /// The unit prices show in.
     unit: Mutex<PriceUnit>,
-    kept: PathBuf,
     /// What the player chose in Settings for every check.
     player: Mutex<Choices>,
     pub(crate) folds: Folds,
@@ -46,20 +51,27 @@ pub struct Kit {
 }
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
-        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::default(), files: files.into(), add: Default::default(), pools: OnceLock::new(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
+        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::default(), files: files.into(), add: Default::default(), pools: OnceLock::new(), build: Mutex::default(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
             player: Mutex::new(Choices::read(&serde_json::Value::Null, false)),
             folds: Folds::open(kept),
-            unit: Mutex::default(), kept: kept.into() }
+            unit: Mutex::default() }
     }
-    /// The app's `data` folder, and this game's kept settings.
+    /// The app's `data` folder.
     pub(crate) fn files(&self) -> &Path { &self.files }
-    pub(crate) fn kept(&self) -> &Path { &self.kept }
     pub fn unit(&self) -> PriceUnit { *self.unit.lock().unwrap_or_else(|e| e.into_inner()) }
     /// "Prices in", as the settings have it. The overlay keeps a new pick there (`PanelEvent::Unit`).
     pub fn set_unit(&self, unit: PriceUnit) { *self.unit.lock().unwrap_or_else(|e| e.into_inner()) = unit }
     pub fn player(&self) -> Choices { self.player.lock().unwrap_or_else(|e| e.into_inner()).clone() }
     pub fn set_player(&self, c: Choices) { *self.player.lock().unwrap_or_else(|e| e.into_inner()) = c }
     pub(crate) fn add_index(&self, map: bool) -> &Index { self.add[map as usize].get_or_init(|| Index::new(&self.data, map)) }
+    pub fn set_build(&self, gear: Option<BuildGear>) { *self.build.lock().unwrap_or_else(|e| e.into_inner()) = gear }
+    /// What "Add a mod" offers before anything is typed. Reads files.
+    pub(crate) fn offers(&self, item: &ParsedItem) -> Known {
+        let Some(rolls) = self.tiers.get().and_then(|t| suggest::rolls(&self.files, self.data.game, t, item)) else { return Known::default() };
+        self.add_index(false);
+        let gear = self.build.lock().unwrap_or_else(|e| e.into_inner()).clone().map_or(vec![], |g| g());
+        Known { rolls, build: suggest::build_stats(&self.data, &gear, item), popular: suggest::popular(&self.tables, item, self.data.is_poe2()) }
+    }
     pub(crate) fn pools(&self) -> Option<&Pools> { self.pools.get_or_init(|| Pools::load(&self.files)).as_ref() }
 }
 
@@ -176,11 +188,14 @@ impl Panel {
     }
 
     /// A short note at the window's foot.
-    pub fn say(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
-        self.note = Some(text.into());
+    pub fn say(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) { self.say_with(text, None, cx) }
+    /// The same with an Undo button, a little longer.
+    pub fn say_with(&mut self, text: impl Into<SharedString>, undo: Option<super::ties::Undo>, cx: &mut Context<Self>) {
+        let stays = Duration::from_millis(if undo.is_some() { 6000 } else { 2500 });
+        (self.note, self.undo) = (Some(text.into()), undo);
         self.note_gone = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_millis(2500)).await;
-            let _ = this.update(cx, |this, cx| { this.note = None; cx.notify() });
+            cx.background_executor().timer(stays).await;
+            let _ = this.update(cx, |this, cx| { (this.note, this.undo) = (None, None); cx.notify() });
         }));
         cx.notify();
     }

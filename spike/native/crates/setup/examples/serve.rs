@@ -111,7 +111,7 @@ fn main() {
         } else if m.get("prefs").is_some() {
             say("prefs", serde_json::to_value(app.prefs()).unwrap());
         } else if let Some(p) = m.get("setPrefs") {
-            say("prefs", serde_json::to_value(app.change_prefs(p)).unwrap());
+            say("prefs", serde_json::to_value(app.change_prefs(p).unwrap()).unwrap());
         } else if m.get("gameStarted").is_some() {
             app.game_started();
             let c = app.game_config();

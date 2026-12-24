@@ -39,6 +39,10 @@ pub enum Word {
     OpenSetup,
     OpenFolder,
     ResetKey,
+    /// Start again, and take over today's settings once more.
+    TakeOver,
+    /// A tip was shown or closed (ui/src/tips.rs).
+    Tips,
     /// The page's look settings, by name.
     Look(Value),
     /// The app's own switches changed (woke-app.json).
@@ -49,6 +53,8 @@ pub enum Word {
     Update(Option<(String, &'static str)>),
     /// Areas entered, as the game's log has them, while you play.
     Zones(Vec<String>),
+    /// The game's log was found, or another one: lines from before are in it.
+    LogOpened,
     /// What a scan of the game's screen said, as the page gets it.
     Scan(Value),
     Log(String),
@@ -155,6 +161,7 @@ impl woke_background::Events for Events {
             let zones: Vec<String> = payload["lines"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|l| l.contains("Generating level ") || l.contains("] : You have entered ") || l.contains("[SCENE] Set Source [")).map(Into::into).collect();
             if !zones.is_empty() { let _ = self.tell.unbounded_send(Word::Zones(zones)); }
         }
+        if name == "MAIN->CLIENT::game-log-opened" { let _ = self.tell.unbounded_send(Word::LogOpened); }
         self.mouths.say(&woke_pages::event(name, payload))
     }
     fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }
@@ -227,6 +234,7 @@ impl Host {
     pub fn play(&self, game: Game, client: Option<Client>) {
         let poe2 = game == Game::Poe2;
         updates::playing(poe2);
+        crate::faults::playing(poe2);
         // The same game again, and its page stayed: both go on with the calls they have.
         let stayed = { let now = lock(&self.playing); now.desk.clone().filter(|_| now.poe2 == poe2 && now.client.is_some() == client.is_some()) };
         if let Some(desk) = stayed { desk.background.game_started() } else {
@@ -393,14 +401,17 @@ impl Host {
     }
 }
 
-/// The first start: everything today's app saved on this PC is copied over.
-/// Its own folder is only read. Before anything here has read its settings.
+/// The first start: everything today's app saved on this PC is copied over, or
+/// once more when you asked for it. Its own folder is only read. Before
+/// anything here has read its settings.
 fn today(setup: &Setup, tell: &UnboundedSender<Word>) {
-    if paths::kept().join("apt-data").exists() { return }
-    let Some(from) = woke_setup::windows::todays_folder().filter(|d| d.join("apt-data").join("config.json").is_file()) else { return };
-    let said = match setup.bring_over(&from) {
-        Ok(_) => "Took over the settings of the app you had.".to_string(),
-        Err(e) => format!("Couldn't take over the settings of the app you had: {e}"),
-    };
+    use woke_net::prices::poe2::DaysStore;
+    let kept = paths::kept();
+    let Some((said, over)) = woke_setup::takeover::at_start(setup, &kept, woke_setup::windows::source) else { return };
+    if over {
+        // The price check keeps PoE 2's days of prices in files of its own.
+        let all = setup.page_storage();
+        DaysStore(&kept).take_over(all.iter().filter_map(|(k, v)| Some((k.strip_prefix(woke_setup::storage::DAYS)?, v.as_str()?))));
+    }
     let _ = tell.unbounded_send(Word::Log(said));
 }

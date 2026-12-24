@@ -97,6 +97,7 @@ impl Panel {
     pub(crate) fn tier_mark(&self, f: &StatFilter) -> AnyElement {
         let d = self.tiers_on_hover(div().id(("tier", f.id.0 as usize)), f).flex_none().min_w(px(20.)).whitespace_nowrap().num(XS).semibold().text_color(FAINT);
         let t = kind::tier(f);
+        let d = d.relative().when(!t.is_empty(), |d| d.children(super::flash::mark("mod-tiers")));
         let top = kind::is_top_tier(&t);
         if let Some(m) = kind::eldritch_mark(f) { return d.child(eldritch(&m)).into_any_element() }
         d.when(top, |d| d.text_color(GOLD_HI)).child(if t.is_empty() { kind::mod_count(f) } else { t }).into_any_element()

@@ -4,6 +4,7 @@
 use crate::paths;
 use std::collections::HashSet;
 use std::process::Command;
+use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use woke_pages::log::Log;
@@ -32,9 +33,21 @@ pub fn keep_log() {
     log().keep(paths::kept(), "native-log", format!("Woke PoE Trade (native) {}, started {}", crate::updates::version(), woke_pages::time::iso(woke_pages::time::now_ms())));
 }
 
+/// The game being played: 1 or 2, and 0 before there is one.
+static GAME: AtomicU8 = AtomicU8::new(0);
+pub fn playing(poe2: bool) { GAME.store(if poe2 { 2 } else { 1 }, Relaxed) }
+/// The one picked in Settings, or else played last. Only read, and by itself: a
+/// report may be of what reads it.
+fn last_was_poe2() -> bool {
+    let saved: serde_json::Value = std::fs::read(paths::kept().join("apt-data/woke-app.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    match saved["game"].as_str() { Some("poe1") => false, Some("poe2") => true, _ => saved["lastGame"] == "poe2" }
+}
+
 /// From here on a fault anywhere leaves a report. `args`: the app's own.
 pub fn report(args: &[String]) {
     let reports = Reports::new(&paths::kept(), false, crate::updates::version(), Arc::new(woke_pages::desk::Windows), log(), Box::new(|| true));
+    let last = last_was_poe2();
+    let reports = reports.with_game(move || match GAME.load(Relaxed) { 0 => last, g => g == 2 });
     if let Some(code) = after(args, AFTER_CRASH) { reports.broke("process-gone", "The app stopped by itself and was started again", &format!("Its last process ended with {code}.")) }
     let (seen, usual) = (Mutex::new(HashSet::new()), std::panic::take_hook());
     std::panic::set_hook(Box::new(move |info| {

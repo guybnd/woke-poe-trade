@@ -34,7 +34,8 @@ pub const READY: [&str; 32] = ["woke-net-worth", "woke-trade", "woke-session-ana
 const TRIED: &str = "woke-regex-library";
 /// An item can be for a look only, with the game still in front.
 fn with_overlay(words: &str) -> bool { !words.contains("\"focusOverlay\":false") }
-fn focus(on: bool) -> String { tell::focus(on, !on, false) }
+/// `near`: the game or the overlay is in front, not another program.
+fn focus(on: bool, near: bool) -> String { tell::focus(on, !on && near, false) }
 
 thread_local! {
     /// Other sites shown inside a tool, on the browser window's own thread.
@@ -121,6 +122,8 @@ pub struct Tools {
     /// Items and keys from the game for a page that isn't there yet.
     hands: Waiting,
     seen: bool,
+    /// The game or the overlay is in front.
+    near: bool,
     rect: Rect,
     host: Arc<Host>,
     tell: UnboundedSender<(u64, Heard)>,
@@ -155,7 +158,7 @@ impl Tools {
         }).detach();
         let hands = tell.clone();
         game_actions::on_hand(move |h| { let _ = hands.unbounded_send((0, Heard::Hand(h))); });
-        Tools { settings, window: None, todo: vec![], hands: Waiting::default(), seen: false, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: vec![], ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default() }
+        Tools { settings, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: vec![], ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default() }
     }
 
     /// Opens or shuts a tool's window.
@@ -187,7 +190,7 @@ impl Tools {
             self.pass();
             if let (Some(t), Some(w)) = (tried, &self.window) { w.browser.unseen(false, t != id) }
             if let Some(w) = self.window.as_ref().filter(|_| self.seen) {
-                w.browser.say(focus(true));
+                w.browser.say(focus(true, self.near));
                 w.browser.show(true);
                 sites_seen(&w.browser, true);
                 w.browser.focus();
@@ -366,7 +369,7 @@ impl Tools {
     /// its alerts, whispers and live searches, a session that ends. What it
     /// changed so far is saved now.
     pub fn leave(&mut self, cx: &mut Context<Self>) {
-        self.gone = true;
+        (self.gone, self.near) = (true, false);
         self.show(false, cx);
         self.ask();
         cx.spawn(async move |this, cx| {
@@ -398,6 +401,12 @@ impl Tools {
         if let Some(w) = &self.window { w.browser.under(front.clone()) }
         self.front = front;
     }
+    /// The page hears when you go to another program and come back: what it has
+    /// to say waits for you.
+    pub fn near(&mut self, near: bool) {
+        if std::mem::replace(&mut self.near, near) == near || self.seen { return }
+        if let Some(w) = self.window.as_ref().filter(|w| w.held.ready()) { w.browser.say(focus(false, near)) }
+    }
     pub fn placed(&mut self, r: Rect) {
         self.rect = r;
         if let Some(w) = &self.window { w.browser.place(r.x, r.y, r.w, r.h) }
@@ -407,7 +416,7 @@ impl Tools {
         if std::mem::replace(&mut self.seen, on) == on { return self.give_keys() }
         let Some(w) = self.window.as_ref().filter(|w| w.held.ready()) else { return };
         // Also at rest: tools look again at what changed meanwhile (a build's file).
-        w.browser.say(focus(on));
+        w.browser.say(focus(on, self.near));
         if self.resting { return }
         cx.emit(ToolsEvent::Log(format!("tools: the browser window {}", if on { "comes back" } else { "goes, the overlay is away or a check is up" })));
         w.browser.show(on);
@@ -458,7 +467,7 @@ impl Tools {
     fn rise(&mut self, cx: &mut Context<Self>) {
         self.resting = false;
         let Some(w) = &self.window else { return };
-        if self.seen { w.browser.say(focus(true)) }
+        if self.seen { w.browser.say(focus(true, self.near)) }
         w.browser.show(self.seen);
         sites_seen(&w.browser, self.seen);
         cx.emit(ToolsEvent::Log(format!("tools: the page opened one by itself, the browser window is {}", if self.seen { "shown" } else { "unseen" })));
@@ -474,11 +483,13 @@ impl Tools {
         let Some(w) = &self.window else { return };
         if tried { w.browser.unseen(false, true) }
         if self.seen {
-            w.browser.say(focus(true));
+            w.browser.say(focus(true, self.near));
             w.browser.show(true);
         } else { w.browser.show(false) }
         sites_seen(&w.browser, self.seen);
     }
+    /// The page is there and hears what it's told now ([`Give::Say`]).
+    pub fn hears(&self) -> bool { self.leaving.is_none() && self.window.as_ref().is_some_and(|w| w.held.ready()) }
     /// An item or a tool's key: the page opens what it's for by itself.
     fn hand(&mut self, h: Hand, cx: &mut Context<Self>) {
         if self.leaving.is_some() {
@@ -533,7 +544,7 @@ impl Tools {
             Heard::Said(Said::Ready) => if w.held.up() {
                 if !self.any_open() && self.todo.is_empty() && !self.hands.any(Instant::now()) { return if matches!(self.keep, Keep::Loaded | Keep::Asleep) { self.try_out(cx) } else { self.rest(cx) } }
                 let Some(w) = self.window.as_mut() else { return };
-                w.browser.say(focus(self.seen));
+                w.browser.say(focus(self.seen, self.near));
                 if self.seen {
                     w.browser.show(true);
                     sites_seen(&w.browser, true);

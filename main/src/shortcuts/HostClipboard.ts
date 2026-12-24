@@ -20,6 +20,15 @@ export class HostClipboard {
   private shouldRestore = false
 
   private isRestored = true
+  // What an item copy puts back once it's read.
+  private before: { text: string, image: NativeImage | null } = { text: '', image: null }
+
+  // A line typed now would be skipped (restoreShortly), or an item copy still
+  // being read could put your own text back before the game pastes the line.
+  get isBusy () { return !this.isRestored || this.isPolling }
+
+  // The last line is still being typed.
+  get isTyping () { return !this.isRestored }
 
   get isPolling () { return this.pollPromise != null }
 
@@ -39,10 +48,7 @@ export class HostClipboard {
 
     let textBefore = clipboard.readText()
     const imageBefore = this.shouldRestore && !textBefore ? keepImage() : null
-    const restore = () => {
-      if (imageBefore) clipboard.writeImage(imageBefore)
-      else clipboard.writeText(textBefore)
-    }
+    const restore = () => { putBack(this.before) }
     if (isPoeItem(textBefore)) {
       textBefore = ''
       if (process.platform !== 'linux') {
@@ -56,6 +62,7 @@ export class HostClipboard {
       // workaround bug in Proton 10+ https://github.com/SnosMe/awakened-poe-trade/issues/1846
       clipboard.writeText(`__APT_FORCE_EMPTY_${Date.now()}`)
     }
+    this.before = { text: textBefore, image: imageBefore }
 
     this.pollPromise = new Promise((resolve, reject) => {
       const poll = () => {
@@ -105,12 +112,20 @@ export class HostClipboard {
     cb(clipboard)
     setTimeout(() => {
       if (this.shouldRestore) {
-        if (savedImage) clipboard.writeImage(savedImage)
-        else clipboard.writeText(saved)
+        const own = { text: saved, image: savedImage }
+        // An item copy began meanwhile and took the line for your own text: it
+        // puts the right one back when it's done.
+        if (this.isPolling) this.before = own
+        else putBack(own)
       }
       this.isRestored = true
     }, RESTORE_AFTER)
   }
+}
+
+function putBack ({ text, image }: { text: string, image: NativeImage | null }) {
+  if (image) clipboard.writeImage(image)
+  else clipboard.writeText(text)
 }
 
 // woke: a screenshot on the clipboard used to be lost, as only text was kept.

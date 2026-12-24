@@ -41,6 +41,39 @@ test('regex library icon: resting on it opens the card, and its strings can be c
   expect(fakeApp.game.focused).toBe(true)
 })
 
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`two searches clicked right after each other both reach the stash, and a lost one is said (${game})`, async ({ overlay, fakeApp }) => {
+    await overlay.boot({
+      game,
+      overlayActive: true,
+      patch: c => { c.commands = [{ hotkey: 'F9', text: '/hideout', send: true }] }
+    })
+    const searches = async (...texts: string[]) => {
+      await overlay.page.evaluate(async (texts) => {
+        const ws = new WebSocket(`ws://${location.host}/events`)
+        await new Promise(resolve => { ws.onopen = resolve })
+        for (const text of texts) ws.send(JSON.stringify({ name: 'CLIENT->MAIN::user-action', payload: { action: 'stash-search', text } }))
+      }, texts)
+    }
+    await searches('"jewel"', '"jewel"', '"ring"')
+    await expect.poll(() => fakeApp.game.stashSearches).toEqual(['"jewel"', '"ring"'])
+    // Another program in front: it goes nowhere, now or later, and you're told once you're back.
+    fakeApp.focusGame(false)
+    await searches('"belt"')
+    await overlay.page.waitForTimeout(300)
+    fakeApp.focusGame(true)
+    await expect(overlay.page.getByRole('status')).toContainText("Not sent: the stash search. The game wasn't in front, try again.")
+    await overlay.snap(`a stash search that was not sent (${game})`)
+    await overlay.page.waitForTimeout(900)
+    expect(fakeApp.game.stashSearches).toEqual(['"jewel"', '"ring"'])
+    // A hotkey right after a search waits for it.
+    await searches('"amulet"')
+    await expect.poll(() => fakeApp.game.stashSearches.at(-1)).toBe('"amulet"')
+    fakeApp.pressHotkey('F9')
+    await expect.poll(() => fakeApp.game.chat).toEqual(['/hideout'])
+  })
+}
+
 test('league mechanics icon: shows in a mechanic zone, hides in the hideout', async ({ overlay }) => {
   await overlay.boot({ widgets: [{ wmType: 'woke-mechanics' }] })
   const icon = overlay.dockIcon('mechanics')

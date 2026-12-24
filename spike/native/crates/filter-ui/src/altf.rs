@@ -22,6 +22,8 @@ pub const WEIGHTS: &str = "woke->weights";
 pub struct Rule {
     pub kind: Str,
     pub tier: Str,
+    /// The item's own class, when the way to its page needs it.
+    pub class: Option<Str>,
     pub line: u32,
     pub added: bool,
     pub edit_id: Option<f64>,
@@ -37,10 +39,12 @@ pub struct Rule {
 impl Rule {
     fn of(game: Game, b: &Block, row: Option<&Row>) -> Rule {
         Rule {
-            kind: b.kind.clone(), tier: b.tier.clone(), line: b.line, added: b.added, edit_id: b.edit_id, visibility: b.visibility, note: b.comment.clone(), conds: b.conditions.clone(),
+            kind: b.kind.clone(), tier: b.tier.clone(), class: None, line: b.line, added: b.added, edit_id: b.edit_id, visibility: b.visibility, note: b.comment.clone(), conds: b.conditions.clone(),
             look: style::read(b.unlooked.as_deref().unwrap_or(&b.actions)), signature: signature(b).as_str().into(), place: place(game, &b.kind, &b.tier, row),
         }
     }
+    /// A rule known by its name alone.
+    pub fn named(game: Game, b: &Block) -> Rule { Rule::of(game, b, None) }
     pub fn own(&self) -> bool { self.kind == OWN }
     /// It has a page to go to.
     pub fn goes(&self) -> bool { !self.kind.is_empty() && !self.tier.is_empty() && !self.tier.starts_with('#') }

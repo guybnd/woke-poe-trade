@@ -11,6 +11,7 @@
  "woke.panelSolidOnHover": "0",
  "woke.pinScale": "75",
  "woke.pins": "[{\"id\":\"dock:market\",\"kind\":\"dock\",\"title\":\"Märkte 😀\",\"icon\":\"fas fa-coins\",\"data\":{\"id\":\"market\"},\"opacity\":60,\"spots\":{\"field\":{\"x\":7,\"y\":9}}},{\"id\":\"dock:campaign\",\"kind\":\"dock\",\"title\":\"Campaign\",\"icon\":\"fas fa-flag\",\"data\":{\"id\":\"campaign\"},\"opacity\":85,\"spots\":{\"field\":{\"x\":40.5,\"y\":12.25}}}]",
+ "woke.poe2.priceDays.Märkte 😀": "{\"days\":[\"2025-12-23\",\"2025-12-24\"],\"prices\":{\"Made up\":[1.5,null]}}",
  "woke.priceDriverSeed": "[\"to Strength\",\"Spirit\"]",
  "woke.seenVersions": "{\"poe2\":[{\"v\":\"0.5.5h\",\"at\":1700000000000}]}",
  "woke.settings.size": "{\"w\":900,\"h\":700}",

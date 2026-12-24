@@ -1,6 +1,7 @@
 //! The Loot tab's page list (LootTab.vue).
 use crate::nav::{Loot, Nav, Tab};
 use crate::pages::PageCx;
+use crate::parts::reach::ByKey;
 use crate::parts::bits::{NONE};
 use crate::parts::item::picture;
 use gpui::{AnyElement, App, div, prelude::*, px};
@@ -48,14 +49,14 @@ pub fn rail(p: &PageCx, cx: &App) -> AnyElement {
         let (lit, off, nav) = (l.page == now, off(l.page), p.nav.clone());
         let rules = f.cfg.rules.len();
         let state = match l.page { Loot::OwnRules if rules > 0 => rules.to_string(), Loot::AlwaysOn if f.all_mine() > 0 => f.all_mine().to_string(), _ if off => "Off".into(), _ => String::new() };
-        div().id(l.name).flex().flex_none().items_center().gap(px(7.)).px(px(7.)).py(px(4.)).border_1().rounded(px(2.)).cursor_pointer().num(SM)
+        div().id(l.name).flex().flex_none().items_center().gap(px(7.)).px(px(7.)).py(px(4.)).border_1().rounded(px(2.)).cursor_pointer().reach().num(SM)
             .border_color(if lit { ACCENT } else { NONE }).when(lit, |d| d.bg(PANEL_2)).hover(|s| s.bg(PANEL_2))
             .child(if l.art.starts_with('/') { item_picture(l.art, 18.) } else if l.art.is_empty() { div().w(px(18.)).flex().justify_center().text_color(GOLD).child(icon(l.sign, SM)).into_any_element() } else { picture(f, l.art, 18.) })
             .child(div().flex_1().min_w_0().truncate().when(off, |d| d.opacity(0.55)).child(l.name)).child(div().text_size(XS).text_color(DIM).child(state))
             .on_click(move |_, _, cx| nav.update(cx, |n: &mut Nav, cx| n.pick(l.page, cx)))
     };
-    let back = nav.behind().filter(|b| b.0 == Tab::Loot).map(|(tab, page)| {
-        let (name, nav) = (name_of(tab, page, poe2), p.nav.clone());
+    let back = nav.behind().0.map(|page| {
+        let (name, nav) = (name_of(Tab::Loot, page, poe2), p.nav.clone());
         div().id("back").flex().items_center().gap(px(6.)).px(px(7.)).py(px(4.)).num(SM).text_color(GOLD).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).tooltip(tip(format!("Back to {name} (mouse back button)")))
             .child(icon('\u{f060}', XS)).child(name).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
     });

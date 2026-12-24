@@ -9,7 +9,7 @@
 //! Ported from the earlier overlay test (PR 79) and today's app:
 //! Shortcuts.ts, HostClipboard.ts, synthetic-keys.ts, OverlayWindow.ts,
 //! WidgetAreaTracker.ts.
-use crate::game_actions::{Ask, Front, GameActions, Kept, Key, Out, Pc, What};
+use crate::game_actions::{Ask, Front, GameActions, Kept, Key, Lost, Out, Pc, What, Who};
 use crate::touch::{self, Act, Touch};
 pub use crate::touch::{HitArea, Rect};
 use woke_pages::hover::Button;
@@ -68,13 +68,11 @@ pub enum Cmd {
     /// Says when the mouse goes in and out of here, with the game in front too.
     Zone(Option<Rect>),
     RestoreClipboard(bool),
-    /// See [`type_line`].
-    Line { number: u32, text: String },
-    /// Paste into the game's chat and send it. `idle`: once the player stops
-    /// typing, so it never lands in the middle of a message or a held key.
-    Chat { text: String, idle: bool },
-    /// Types it in the stash's search box.
-    StashSearch(String),
+    /// Types a chat line or a stash search, in its turn: [`Event::Lost`] when it
+    /// can't go out in time. `idle`: once the player stops typing, so it never
+    /// lands in the middle of a message or a held key. `version`: the same text
+    /// in another one is a line of its own, not a double click.
+    Line { what: What, idle: bool, version: Option<String>, who: Who },
     /// Ctrl + wheel turns the stash's tabs, anywhere but over the stash.
     StashScroll(bool),
     /// Every key pressed in the game is written to the log.
@@ -108,8 +106,8 @@ pub enum Event {
     Alt(bool),
     /// Hotkeys another program holds, or the game's own.
     HotkeysFailed(Vec<String>),
-    /// The game didn't have the keyboard, so this wasn't typed.
-    ChatFailed { text: String },
+    /// The game never got this line, and won't: whose it was, and why.
+    Lost(Lost),
     /// What became of the line with this number ([`type_line`]), once: its keys went
     /// to the game, or why they didn't. The game says nothing about what it did with them.
     Line { number: u32, sent: Result<(), &'static str> },
@@ -155,12 +153,18 @@ fn log(s: impl Into<String>) { emit(Event::Log(s.into())) }
 #[allow(dead_code)]
 pub fn page_asked(said: &Said) -> bool {
     match said {
-        Said::StashSearch(text) => send(Cmd::StashSearch(text.clone())),
-        Said::Chat { text, at_once } => send(Cmd::Chat { text: text.clone(), idle: !at_once }),
+        Said::StashSearch(text) => send(Cmd::Line { what: What::Stash(text.clone()), idle: false, version: None, who: Who::Page(None) }),
+        Said::Chat { text, at_once, id, version } => send(Cmd::Line { what: chat(text), idle: !at_once, version: version.clone(), who: Who::Page(id.clone()) }),
         _ => return false,
     }
     true
 }
+
+fn chat(text: &str) -> What { What::Chat { text: text.into(), send: true } }
+/// A chat line for a click on a window the app draws itself, at once.
+pub fn send_chat(text: &str, version: Option<String>) { send(Cmd::Line { what: chat(text), idle: false, version, who: Who::App(None) }) }
+/// The same for a stash search.
+pub fn search_stash(text: &str) { send(Cmd::Line { what: What::Stash(text.into()), idle: false, version: None, who: Who::App(None) }) }
 
 /// Where our window answers the mouse while the game has the keyboard: from the
 /// overlay window's top left, in real pixels. Send it only when it changed. An
@@ -188,7 +192,7 @@ pub fn give_back_keyboard() { send(Cmd::GiveBackKeyboard) }
 pub fn type_line(text: impl Into<String>) -> u32 {
     static NEXT: AtomicU32 = AtomicU32::new(1);
     let number = NEXT.fetch_add(1, Ordering::Relaxed);
-    send(Cmd::Line { number, text: text.into() });
+    send(Cmd::Line { what: chat(&text.into()), idle: false, version: None, who: Who::App(Some(number)) });
     number
 }
 
@@ -362,7 +366,7 @@ fn done(list: Vec<Out>) {
                 if a.focus_overlay { open_overlay() }
             }
             Out::NoItem(a) => emit(Event::ItemFailed { target: a.target, at: a.at }),
-            Out::ChatDropped(text) => emit(Event::ChatFailed { text }),
+            Out::Lost(l) => emit(Event::Lost(l)),
             Out::Line(number, sent) => emit(Event::Line { number, sent }),
             Out::Log(line) => log(line),
         }
@@ -420,9 +424,7 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
             watch_keys();
         }
         Cmd::GiveBackKeyboard => { with(|s| s.touch.done(clock())); watch_keys() }
-        Cmd::Line { number, text } => done(actions.numbered(What::Chat { text, send: true }, false, Some(number), pc)),
-        Cmd::Chat { text, idle } => done(actions.asked(What::Chat { text, send: true }, idle, pc)),
-        Cmd::StashSearch(text) => done(actions.asked(What::Stash(text), false, pc)),
+        Cmd::Line { what, idle, version, who } => done(actions.asked(what, idle, version.as_deref(), who, pc)),
         Cmd::LogKeys(on) => with(|s| s.log_keys = on),
         Cmd::StashScroll(on) => { with(|s| s.stash_scroll = on); listen() }
         Cmd::RestoreClipboard(on) => actions.restore = on,

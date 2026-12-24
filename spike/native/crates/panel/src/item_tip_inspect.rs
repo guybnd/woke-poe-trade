@@ -1,0 +1,157 @@
+//! A tooltip looked at with Alt held, as the game's own inspect: it stays, and a
+//! word or number under the pointer says more: what a keyword means, or how
+//! Armour, Evasion, Energy Shield, Ward and Physical Damage come together.
+use super::text::*;
+use super::{Look, MIN};
+use gpui::{AnyElement, AvailableSpace, Bounds, MouseMoveEvent, Pixels, Window, canvas, div, point, prelude::*, px};
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+use woke_core::data::ArmourInfo;
+use woke_ui::theme::*;
+
+#[derive(Debug, PartialEq)]
+pub enum Say { Keyword { term: String, means: String }, Steps(Vec<Step>) }
+#[derive(Debug, PartialEq)]
+pub struct Step { label: String, value: String, total: bool }
+
+struct Open { say: Arc<Say>, word: Bounds<Pixels>, card: Option<Bounds<Pixels>> }
+thread_local! { static OPEN: RefCell<Option<Open>> = const { RefCell::new(None) } }
+
+#[cfg(test)]
+pub(crate) fn open() -> Option<Arc<Say>> { OPEN.with_borrow(|o| o.as_ref().map(|o| o.say.clone())) }
+
+/// A word that says more, where it stands in this frame.
+pub(super) fn word(say: &Arc<Say>, at: Bounds<Pixels>, w: &Window) {
+    if !w.modifiers().alt || !at.contains(&w.mouse_position()) { return }
+    OPEN.with_borrow_mut(|o| {
+        // Its card may lie over other words.
+        if o.as_ref().is_some_and(|o| Arc::ptr_eq(&o.say, say) || o.card.is_some_and(|c| c.contains(&w.mouse_position()))) { return }
+        *o = Some(Open { say: say.clone(), word: at, card: None });
+    });
+}
+/// Whether the pointer is on the word, its card, or the strip between them.
+fn keeps(o: &Open, p: gpui::Point<Pixels>) -> bool {
+    let Some(c) = o.card else { return o.word.contains(&p) };
+    let (top, bottom) = if c.bottom() <= o.word.top() { (c.bottom(), o.word.top()) } else { (o.word.bottom(), c.top()) };
+    o.word.contains(&p) || c.contains(&p) || (p.x >= o.word.left() && p.x <= o.word.right() && p.y >= top - px(1.) && p.y <= bottom + px(1.))
+}
+
+fn card(say: &Say, poe2: bool, w: &Window) -> AnyElement {
+    let look = Look::new(poe2, "");
+    match say {
+        Say::Keyword { term, means } => {
+            let head = Rc::new(lay(&[span(term.as_str(), NAME_FACE, c(0xffffff))], NAME_FACE, 380., false, w));
+            let paras: Vec<_> = means.split("\n\n").map(|p| Rc::new(lay(&super::keywords(poe2).spans(&p.replace('\n', " "), LINE_FACE, NORMAL), LINE_FACE, 402., false, w))).collect();
+            let wide = paras.iter().map(|p| p.w + 30.).fold(head.w + 70., f32::max).clamp(200., 432.);
+            look.shell(wide).child(div().flex().justify_center().py(px(5.)).border_b_1().border_color(ca(0xc8c8c8, 0.35)).child(head.draw()))
+                .child(div().flex().flex_col().items_center().gap(px(6.)).px(px(14.)).pt(px(6.)).pb(px(8.)).children(paras.iter().map(Rich::draw))).into_any_element()
+        }
+        Say::Steps(steps) => look.shell(MIN).px(px(10.)).py(px(6.)).gap(px(2.)).children(steps.iter().map(|s| {
+            let part = |t: &str, color| Rc::new(lay(&[span(t, FOOT_FACE, color)], FOOT_FACE, MIN, true, w)).draw();
+            div().flex().justify_between().gap(px(12.)).when(s.total, |d| d.border_t_1().border_color(ca(0xffffff, 0.15)).pt(px(2.)))
+                .child(part(&s.label, look.label)).child(part(&s.value, if s.total { MAGIC } else { look.value }))
+        })).into_any_element(),
+    }
+}
+/// The open word's card: the last child of a tooltip, outside its box.
+pub(crate) fn layer(poe2: bool) -> AnyElement {
+    canvas(move |_, w, cx| {
+        let p = w.mouse_position();
+        let (say, word) = OPEN.with_borrow_mut(|o| {
+            if !w.modifiers().alt || !o.as_ref().is_some_and(|o| keeps(o, p)) { *o = None }
+            o.as_ref().map(|o| (o.say.clone(), o.word))
+        })?;
+        let mut e = card(&say, poe2, w);
+        let size = e.layout_as_root(AvailableSpace::min_size(), w, cx);
+        let all = w.viewport_size();
+        let (edge, gap) = (px(8.), px(6.));
+        let above = word.top() - gap - size.height;
+        // Above the word, as the game puts it, so it never lands under the pointer.
+        let y = if above >= edge { above } else { (word.bottom() + gap).min(all.height - size.height - edge) };
+        let at = point(word.left().min(all.width - size.width - edge).max(edge), y);
+        w.with_absolute_element_offset(at, |w| e.prepaint(w, cx));
+        OPEN.with_borrow_mut(|o| if let Some(o) = o { o.card = Some(Bounds::new(at, size)) });
+        Some(e)
+    }, |_, e: Option<AnyElement>, w, cx| {
+        w.on_mouse_event(|e: &MouseMoveEvent, phase, w, _| if phase.capture() && (e.modifiers.alt || OPEN.with_borrow(Option::is_some)) { w.refresh() });
+        if let Some(mut e) = e { e.paint(w, cx) }
+    }).absolute().size_0().into_any_element()
+}
+
+/// What each of a tooltip's numbers is raised by, as the page's number-breakdown.ts.
+#[derive(Clone, Copy, PartialEq)]
+enum Key { Ar, Ev, Es, Wd, Ph }
+fn keys(of: &str) -> &'static [Key] {
+    use Key::*;
+    match of {
+        "Armour" => &[Ar],
+        "Evasion Rating" | "Evasion" => &[Ev],
+        "Energy Shield" | "maximum Energy Shield" => &[Es],
+        "Armour and Evasion" | "Armour and Evasion Rating" => &[Ar, Ev],
+        "Armour and Energy Shield" => &[Ar, Es],
+        "Evasion and Energy Shield" | "Evasion Rating and Energy Shield" => &[Ev, Es],
+        "Armour, Evasion and Energy Shield" => &[Ar, Ev, Es],
+        "Ward" => &[Wd],
+        "Physical Damage" => &[Ph],
+        _ => &[],
+    }
+}
+fn number(t: &str) -> Option<f64> { t.starts_with(|c: char| c.is_ascii_digit()).then(|| t.parse().ok()).flatten() }
+
+/// The steps from the base to the number shown, worked back from it, so they add up.
+pub(super) fn steps(label: &str, shown: &str, mods: &[String], quality: f64, base: Option<&ArmourInfo>) -> Option<Say> {
+    let key = match label { "Armour" => Key::Ar, "Evasion" | "Evasion Rating" => Key::Ev, "Energy Shield" => Key::Es, "Ward" => Key::Wd, "Physical Damage" => Key::Ph, _ => return None };
+    let nums: Vec<f64> = shown.split(|c: char| !c.is_ascii_digit() && c != '.').filter_map(number).collect();
+    let first = *nums.first()?;
+    let (mut inc, mut from, mut flat) = (0., 0, [0f64; 2]);
+    for m in mods.iter().map(|m| m.trim()) {
+        if let Some((n, rest)) = m.split_once("% ").and_then(|(n, r)| Some((number(n)?, r))) {
+            let (sign, of) = if let Some(of) = rest.strip_prefix("increased ") { (1., of) } else if let Some(of) = rest.strip_prefix("reduced ") { (-1., of) } else { continue };
+            if keys(of).contains(&key) { inc += n * sign; from += 1 }
+        } else if let Some((n, of)) = m.strip_prefix('+').and_then(|m| m.split_once(" to ")).and_then(|(n, of)| Some((number(n)?, of))) {
+            if key != Key::Ph && keys(of).contains(&key) { flat = [flat[0] + n, flat[1] + n] }
+        } else if key == Key::Ph && let Some((a, b)) = m.strip_prefix("Adds ").and_then(|m| m.strip_suffix(" Physical Damage")).and_then(|m| m.split_once(" to ")).and_then(|(a, b)| Some((number(a)?, number(b)?))) {
+            flat = [flat[0] + a, flat[1] + b];
+        }
+    }
+    // An enchant can say quality doesn't count here.
+    let not = if key == Key::Ph { "Quality does not increase Physical Damage" } else { "Quality does not increase Defences" };
+    let q = if mods.iter().any(|m| m.trim().starts_with(not)) { 0. } else { quality.max(0.) };
+    if inc == 0. && q == 0. && flat == [0.; 2] { return None }
+    let more = (1. + inc / 100.) * (1. + q / 100.);
+    let round = |n: f64| (n + 0.5).floor();
+    let two = nums.len() > 1 && key == Key::Ph;
+    let low = round(first / more - flat[0]);
+    let high = if two { round(nums[1] / more - flat[1]) } else { low };
+    let pair = |a: f64, b: f64| if a == b { a.to_string() } else { format!("{a}-{b}") };
+    let rolls = base.and_then(|b| match key { Key::Ar => b.ar, Key::Ev => b.ev, Key::Es => b.es, Key::Wd => b.ward, Key::Ph => None }).filter(|r| r[0] != r[1]);
+    let step = |label: &str, value: String| Step { label: label.into(), value, total: false };
+    let mut out = vec![step("Base", format!("{}{}", pair(low, high), rolls.map_or(String::new(), |r| format!(" (rolls {}-{})", r[0], r[1]))))];
+    if flat != [0.; 2] { out.push(step(if key == Key::Ph { "Added by mods" } else { "Flat from mods" }, format!("+{}", pair(flat[0], flat[1])))) }
+    if inc != 0. { out.push(step(&format!("Increased ({from} mod{})", if from == 1 { "" } else { "s" }), format!("{}{inc}% (×{:.2})", if inc > 0. { "+" } else { "" }, 1. + inc / 100.))) }
+    if q > 0. { out.push(step("Quality", format!("+{q}% (×{:.2})", 1. + q / 100.))) }
+    out.push(Step { total: true, ..step("Shown", if two { format!("{first}-{}", nums[1]) } else { first.to_string() }) });
+    Some(Say::Steps(out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn said(s: Option<Say>) -> Vec<String> {
+        let Some(Say::Steps(s)) = s else { return vec![] };
+        s.iter().map(|s| format!("{}: {}", s.label, s.value)).collect()
+    }
+    /// The page's own case: PoE 2's Morior Invictus, 182 Armour before its mods.
+    #[test]
+    fn steps_add_up() {
+        let m = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let base = ArmourInfo { ar: Some([170., 190.]), ..Default::default() };
+        assert_eq!(said(steps("Armour", "832", &m(&["281% increased Armour, Evasion and Energy Shield", "+20 to Strength"]), 20., Some(&base))),
+            ["Base: 182 (rolls 170-190)", "Increased (1 mod): +281% (×3.81)", "Quality: +20% (×1.20)", "Shown: 832"]);
+        assert_eq!(said(steps("Physical Damage", "60-120", &m(&["Adds 10 to 20 Physical Damage", "100% increased Physical Damage"]), 0., None)),
+            ["Base: 20-40", "Added by mods: +10-20", "Increased (1 mod): +100% (×2.00)", "Shown: 60-120"]);
+        assert!(steps("Armour", "100", &m(&["+20 to Strength"]), 0., None).is_none());
+        assert!(steps("Critical Strike Chance", "5.00%", &[], 20., None).is_none());
+    }
+}

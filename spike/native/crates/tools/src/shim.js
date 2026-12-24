@@ -32,8 +32,10 @@
     [data-wm-type="menu"], [data-wm-type="price-check"], [data-wm-type="woke-loot-filter"] { display: none !important }`)
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, css]
 
-  // As main reads keys before the page does.
+  // As main reads keys before the page does. Only real ones: Escape for a box on
+  // the dock is sent to that box by the page itself.
   window.addEventListener('keydown', e => {
+    if (!e.isTrusted) return
     const plain = e.code.replace(/^(Key|Digit)/, '')
     const code = [[e.ctrlKey, 'Ctrl'], [e.shiftKey, 'Shift'], [e.altKey, 'Alt']].filter(k => k[0]).map(k => k[1] + ' + ').join('') + plain
     if (code === 'Escape' || code === 'Ctrl + W' || code === OVERLAY_KEY) {

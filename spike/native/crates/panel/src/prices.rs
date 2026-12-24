@@ -224,8 +224,8 @@ impl Panel {
         let (builtin, by_account) = (self.web.builtin, self.seller == woke_choices::Seller::Account);
         let save = self.bulk_save(cx);
         let table = cx.new(|cx| { let mut t = BulkTable::new(about, ask, by_account, cx); t.builtin = builtin; t.save = save; t.who = who; t });
-        let events = cx.subscribe(&table, |this: &mut Panel, table, e: &BulkEvent, cx| match e {
-            BulkEvent::Whisper { text } => cx.emit(PanelEvent::Chat { text: text.clone(), from: table.downgrade() }),
+        let events = cx.subscribe(&table, |this: &mut Panel, _, e: &BulkEvent, cx| match e {
+            BulkEvent::Whisper { text } => cx.emit(PanelEvent::Chat { text: text.clone() }),
             BulkEvent::OnlineMenu(at) => this.open_online(*at, true, cx),
             BulkEvent::OnlineHover(on, at) => this.hover_who(*on, true, *at, cx),
             BulkEvent::Back => this.search(false, false, cx),

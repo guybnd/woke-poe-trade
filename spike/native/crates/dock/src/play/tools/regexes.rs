@@ -5,6 +5,7 @@ use super::super::{Id, PlayEvent, Tool, World};
 use gpui::{AnyElement, div, prelude::*};
 use serde_json::Value;
 use woke_ui::theme::*;
+use woke_ui::widgets::{Act, tip_acts};
 use crate::FAINT;
 
 const KIND: &str = "woke-regex-library";
@@ -51,7 +52,7 @@ impl Tool for Regexes {
         div().pt(ink.px(4.)).pb(ink.px(6.)).children(first(entries(w)).into_iter().enumerate().map(|(i, e)| {
             let row = ink.row(8.).h(woke_ui::look::tall(28. * ink.z)).px(ink.px(12.)).border_b_1().border_color(ca(0x8a7040, 0.35)).hover(|s| s.bg(ACCENT_SOFT)).child(ink.sign("fa-search", 11.).text_color(FAINT))
                 .child(div().flex_1().min_w_0().truncate().child(e.name)).children(e.key.filter(|_| on).map(|k| ink.keys(&k)));
-            ink.does(row, ("entry", i), "search", &e.text)
+            ink.does(row, ("entry", i), "search", &e.text).tooltip(tip_acts(e.text, vec![(Act::Click, "Search stash".into())], None))
         })).into_any_element()
     }
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {

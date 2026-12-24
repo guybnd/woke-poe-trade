@@ -120,6 +120,14 @@ impl Tiers {
         self.classes.iter().find(|c| c.key == key)
     }
 
+    /// The data's name for the item's kind of gear.
+    pub(crate) fn class_key(&self, item: &ParsedItem) -> Option<&str> { self.class_of(item).map(|c| c.key.as_str()) }
+
+    /// Each of its kind of gear's mod families, with the item level its best tier needs.
+    pub fn top_levels(&self, item: &ParsedItem) -> Vec<(&str, f64)> {
+        self.class_of(item).map_or(vec![], |c| c.raw.iter().map(|m| (m.family.as_str(), m.level)).collect())
+    }
+
     /// PoE 2: by the base's own class and tags; jewels have a class per base.
     fn poe2_class_of(&self, item: &ParsedItem) -> Option<&Class> {
         let (name, category) = (&item.info.ref_name, item.info.craftable.as_ref()?.category.as_str());

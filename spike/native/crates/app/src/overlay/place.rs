@@ -6,7 +6,8 @@ use crate::platform::{self, Cmd, Rect};
 use gpui::{Context, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, canvas, point, px, size, prelude::*};
 use serde::{Serialize, de::DeserializeOwned};
 use woke_panel::Edge;
-use woke_price::frame::{DRAG_FROM, Floating, Position, Screen, Start, clamp_drag, floating, moved, resized};
+use woke_ui::tips;
+use woke_price::frame::{Hints, DRAG_FROM, Floating, Position, Screen, Start, clamp_drag, floating, moved, resized};
 
 /// The mouse is down on the title bar or an edge.
 pub(super) struct Drag { pub edge: Edge, pub from: Point<Pixels>, pub start: Start, pub saved: Position, pub moving: bool, /** The loot filter's window, not the check's. */ pub loot: bool }
@@ -23,7 +24,12 @@ pub(super) fn save<T: Serialize>(name: &str, what: &T) {
 /// What the window's frame takes of its width.
 const SIDES: f64 = 22.;
 const FILE: &str = "window.json";
-pub(super) fn saved_place() -> Option<Position> { load::<Option<Position>>(FILE).flatten() }
+/// As today's app calls it (tour-steps.ts).
+const TOUR: &str = "price-check-tour";
+/// Never placed here: where today's app has it (`wokeWindow` in the settings).
+pub(super) fn saved_place(todays: &serde_json::Value) -> Option<Position> {
+    load::<Option<Position>>(FILE).unwrap_or_else(|| serde_json::from_value(todays.clone()).ok())
+}
 
 impl Overlay {
     pub(super) fn screen(&self) -> Screen { Screen { w: (self.rect.w as f32 / self.scale) as f64, h: (self.rect.h as f32 / self.scale) as f64 } }
@@ -58,11 +64,12 @@ impl Overlay {
         let (view, f) = (view.clone(), self.standing(*right));
         let (tall, moved) = (Some(f.tallest(self.screen()) as f32), self.place.is_some());
         let (banner, key, craft) = (self.banner(), self.pin_key(), self.craft_help());
+        let font = self.check_font();
         // Where it will be, so the first drawing is already right.
         // The window counts in its own pixels.
         let z = self.check_zoom();
         let at = gpui::bounds(point(px(f.left as f32 / z), px(f.top as f32 / z)), size(px(f.width as f32 / z), px(0.)));
-        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.pin_key, v.craft) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, key, craft) });
+        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.pin_key, v.craft, v.font) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, key, craft, font) });
         cx.notify();
     }
 
@@ -133,14 +140,17 @@ impl Overlay {
     /// One more check in the window. True: the tour shows on it.
     pub(super) fn count_check(&mut self) -> bool {
         if self.offline { return false }
-        self.hints.checks = self.hints.checks.saturating_add(1);
-        let tour = self.hints.may_tour();
-        if tour { self.hints.shows += 1 }
-        save("tour.json", &self.hints);
-        tour
+        let hints = |checks| Hints { checks, shows: tips::shows(TOUR) as u32, done: tips::gone(TOUR) };
+        // Once it can't come any more there's nothing to count for.
+        if !hints(u32::MAX).may_tour() { return false }
+        hints(tips::count_check() as u32).may_tour() && tips::take(TOUR, u64::MAX)
     }
     pub(super) fn tour_over(&mut self) {
-        self.hints.done = true;
-        save("tour.json", &self.hints);
+        tips::retire(TOUR);
+    }
+    /// The tips as the settings have them now. True: something was noted that is to be saved.
+    pub(super) fn keep_tips(&self) -> bool {
+        let value = &mut self.settings.borrow_mut().value;
+        tips::keep(value.get_mut("woke").unwrap_or(&mut serde_json::Value::Null))
     }
 }
