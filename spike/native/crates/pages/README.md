@@ -1,0 +1,26 @@
+# woke-pages
+
+What today's pages have for a main process in the native app: their files,
+settings, saved data, web requests and calls. `Pages` answers what it can by
+itself and hands the rest to the parts the app joins to it (`Pages::join`):
+settings, builds, game log, screen reader.
+
+- `shim.js` runs before the page's own scripts and stands in for its
+  connection to main.
+- `sites.rs` hears where a page wants another site shown (Trade searches,
+  Regex library's poe.re tab, Lab layout); `windows.rs` shows it in WebView2.
+  Windows only.
+- `READY` is the first set of windows whose tests passed on this side. The app
+  keeps its own list in `crates/app/src/tools.rs`.
+
+Different from today's app on purpose:
+
+- Reports say "native" where they said which Electron it was.
+- The Lab picture is refused from an address with a port or a password in it.
+- Updates: the page gets a link to the release. Nothing installs itself here.
+
+- The new Escape rule isn't different: today's app takes Escape, Ctrl+W and
+the overlay key before the page, and so does `shim.js`.
+
+Checked by `cargo test -p woke-pages --lib`, and against today's code in
+`goldens/pages`. `windows.rs` only has a type check here.

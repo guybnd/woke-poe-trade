@@ -2,8 +2,8 @@
 //! it, on the game's stone. Ported from LoadingAnimation.vue.
 use gpui::prelude::FluentBuilder as _;
 use gpui::*;
-use woke_ui::art::{self, Set};
-use woke_ui::theme::*;
+use crate::art::{self, Set};
+use crate::theme::*;
 
 pub fn strip(key: &str, icon: &str, poe2: bool) -> impl IntoElement {
     let set = if poe2 { Set::Poe2 } else { Set::Poe1 };

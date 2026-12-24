@@ -81,6 +81,11 @@ impl Filter {
     }
     /// Saved by you, and the game waits for a reload.
     pub fn waits_for_reload(&self) -> bool { self.game_side.pending }
+    /// Written without your asking for a reload: the game runs on with the old one.
+    pub(crate) fn wait_for_reload(&mut self) { self.game_side.pending = self.game_side.reload.is_some(); self.remind_again() }
+    /// New prices went into the file, and the game runs on with the version before.
+    pub(crate) fn prices_wait(&self) -> bool { self.disk_in_game() && !self.game_side.pending && store::held(&self.disk(), &self.file()).is_some() }
+    pub(crate) fn is_new_in_game(&self) -> bool { self.new_file().is_some() }
     fn stale(&self) -> bool {
         self.in_game() && self.last_save().is_some() && (self.dirty() || self.game_side.pending || store::held(&self.disk(), &self.file()).is_some())
     }
@@ -115,7 +120,7 @@ impl Filter {
         (g.copy, g.reading, g.failed) = (None, false, None);
     }
     /// The game's version is the file as it is now.
-    fn forget(&mut self) { self.let_go(); store::unhold(&self.disk(), &self.file()) }
+    fn forget(&mut self) { self.let_go(); self.remind_afresh(); store::unhold(&self.disk(), &self.file()) }
     /// Another profile's file.
     pub(crate) fn game_reset(&mut self) {
         self.forget();
@@ -154,7 +159,7 @@ impl Filter {
         self.let_go();
         if !s.asked { return }
         match self.new_file_mut() {
-            Some(n) => { (n.told, n.shown) = (true, true); self.game_side.pending = can }
+            Some(n) => { (n.told, n.shown) = (true, true); self.game_side.pending = can; self.remind_again() }
             None if can => self.reload_now(cx),
             None => self.forget(),
         }
@@ -178,6 +183,7 @@ impl Filter {
     /// The game wasn't in front, so the reload never went out: it still waits.
     pub fn reload_dropped(&mut self, cx: &mut Context<Self>) {
         (self.game_side.pending, self.game_side.sent_over) = (true, None);
+        self.remind_again();
         cx.notify();
     }
 }

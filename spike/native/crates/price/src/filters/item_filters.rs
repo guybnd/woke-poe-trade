@@ -197,8 +197,7 @@ pub(crate) fn create_filters(
         return Ok(f);
     }
     if info.ref_name == "Scrying Orb" {
-        let area = item.map_area.as_ref().ok_or(Error("a Scrying Orb without its area"))?;
-        f.search_exact.sub = area_search(item, area);
+        f.search_exact.sub = item.map_area.as_ref().and_then(|area| area_search(item, area));
         return Ok(f);
     }
     // A Chronicle has no category in the data.

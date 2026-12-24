@@ -1,0 +1,100 @@
+//! What the app draws over the game itself: the marks of a scan (`woke_over`),
+//! and the note that everything is hidden.
+use super::Overlay;
+use crate::host::Host;
+use crate::platform::{self, Cmd};
+use gpui::prelude::FluentBuilder as _;
+use gpui::*;
+use serde_json::Value;
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+use woke_core::{GameData, Namespace};
+use woke_net::prices::book::PriceBook;
+use woke_net::prices::units::PriceUnit;
+use woke_over::{Over, OverEvent, Sources};
+use woke_ui::theme::*;
+
+/// What the marks are drawn with, as the overlay last had it.
+#[derive(Default)]
+pub(super) struct Known { book: Option<Arc<PriceBook>>, unit: PriceUnit, data: Option<Arc<GameData>> }
+
+pub(super) struct Marks { over: Entity<Over>, known: Rc<RefCell<Known>>, /** There's something to draw. */ up: bool, _heard: Subscription }
+
+pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> Marks {
+    let known = Rc::<RefCell<Known>>::default();
+    let (book, unit, data) = (known.clone(), known.clone(), known.clone());
+    let over = cx.new(|_| Over::new(Sources {
+        ask: Arc::new(move |op, args| host.ask(op, args)),
+        settings,
+        book: Rc::new(move || book.borrow().book.clone()),
+        unit: Rc::new(move || unit.borrow().unit),
+        icon: Rc::new(move |name| {
+            let known = data.borrow();
+            let d = known.data.as_ref()?;
+            let found = [Namespace::Item, Namespace::Unique, Namespace::DivinationCard, Namespace::Gem].into_iter().find_map(|ns| d.items_by_ref(ns, name)?.first().map(|b| b.icon.to_string()))?;
+            (found.starts_with('/') || found.starts_with("http")).then(|| found.into())
+        }),
+    }));
+    let _heard = cx.subscribe_in(&over, window, |this: &mut Overlay, _, e: &OverEvent, w, cx| match e {
+        OverEvent::Shows(on) => { this.marks.up = *on; this.on_screen(); cx.notify() }
+        OverEvent::Failed(why) => { this.say(format!("scan: {why}")); this.note(why.clone(), w, cx) }
+    });
+    Marks { over, known, up: false, _heard }
+}
+
+impl Overlay {
+    pub(super) fn marks_heard(&self, event: &Value, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| o.heard(event, cx)) }
+    /// A scan's key that the marks answer. False: the page's.
+    pub(super) fn marks_key(&self, target: &str, cx: &mut Context<Self>) -> bool { self.marks.over.update(cx, |o, cx| o.key(target, cx)) }
+    pub(super) fn marks_front(&self, on: bool, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| o.front(on, cx)) }
+    /// New prices, another league, or another game's data.
+    pub(super) fn marks_know(&self) {
+        *self.marks.known.borrow_mut() = Known {
+            book: self.market.as_ref().map(|(m, _)| m.prices.book()),
+            unit: self.books.as_ref().map(|b| b.kit.unit()).unwrap_or_default(),
+            data: self.books.as_ref().map(|b| b.kit.data.clone()),
+        };
+    }
+    pub(super) fn marks_clear(&self, cx: &mut Context<Self>) {
+        self.marks_know();
+        self.marks.over.update(cx, |o, cx| o.clear(cx));
+    }
+    /// The marks lie under every window.
+    pub(super) fn marks_drawn(&self) -> Option<Entity<Over>> { (!self.hidden).then(|| self.marks.over.clone()) }
+    /// What is on screen with the game in front.
+    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up || self.notices.keys || self.rig_up() }
+
+    /// The key that hides every panel, and brings them back. A price check isn't one.
+    pub(super) fn hide_all(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.hidden = on;
+        self.say(format!("panels {}", if on { "hidden" } else { "shown again" }));
+        self.on_screen();
+        cx.notify();
+    }
+    /// At the game's top: how to bring them back. Seen while you play too.
+    pub(super) fn hidden_note(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        if !self.hidden { return None }
+        let key = self.settings.borrow().value["woke"]["hideAllHotkey"].as_str().filter(|k| !k.is_empty()).map(str::to_owned);
+        Some(div().absolute().top(px(6.)).left_0().right_0().flex().justify_center().child(
+            div().id("panels-hidden").occlude().flex().items_center().gap(px(6.)).px(px(8.)).py(px(2.)).body(XS).text_color(DIM).bg(ca(0x0a0806, 0.96)).border_1().border_color(LINE).rounded_full().opacity(0.85)
+                .child("Toolkit panels hidden")
+                .when_some(key, |d, k| d.child(", press").child(woke_dock::caps(&k, 0.9)).child("to show"))
+                .child(icon('\u{f06e}', XS).id("show-panels").cursor_pointer().p(px(3.)).hover(|d| d.text_color(FG)).on_click(cx.listener(|this, _, _, cx| this.hide_all(false, cx))))
+        ))
+    }
+
+    /// The mouse's Back button, where nothing else took it: to the game, as Escape does.
+    /// The loot filter's own window keeps it for its folders.
+    pub(super) fn mouse_back(&mut self, at: Point<Pixels>, screen: Size<Pixels>, cx: &mut Context<Self>) {
+        if !self.hidden && self.loot_up.is_some() && self.active && self.loot_standing(screen).contains(&at) { return }
+        if self.active { self.leave(cx) } else { self.close(cx); platform::send(Cmd::FocusGame) }
+    }
+    /// Back on the price check itself: it closes and the overlay stays. A pinned
+    /// one stays, and the game gets the keyboard.
+    pub(super) fn back_on_check(&mut self, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        if self.pinned { return platform::send(Cmd::FocusGame) }
+        if !self.shut_side_menu(cx) { self.close(cx) }
+    }
+}

@@ -22,7 +22,7 @@ use woke_ui::text_input::{Field, FieldEvent, Paste};
 
 const RARITIES: [&str; 3] = ["Normal", "Magic", "Rare"];
 struct Hit { facts: Facts, name: Str, art: Str, frame: &'static str, gear: bool, words: SharedString, look: Patch, hidden: bool, line: SharedString, title: String, place: Option<Place>, rule: Option<SharedString> }
-type Key = ((u64, usize), String, usize);
+type Key = ((u64, usize), String, usize, u64);
 
 pub struct Finder {
     p: PageCx,
@@ -62,7 +62,8 @@ impl Finder {
         let q = self.typed(cx);
         let f = self.p.filter.read(cx);
         let (Some(t), Some(b)) = (f.tables(), f.built.clone()) else { return };
-        let key = (f.stamp(), q.clone(), self.rarity);
+        let area = f.area_level();
+        let key = (f.stamp(), q.clone(), self.rarity, area.to_bits());
         if self.found.as_ref().is_some_and(|x| x.0 == key) { return }
         if self.list.is_empty() { self.list = Arc::new(find::catalog(t)) }
         if self.classes.0 != key.0.1 { self.classes = (key.0.1, find::classes(&b.doc)) }
@@ -83,11 +84,11 @@ impl Finder {
             Hit {
                 facts: facts.clone(), name: i.name.clone(), art: if unique { i.name.clone() } else { i.base.clone() }, gear: i.gear, words: facts.base_type.as_ref().unwrap_or(&i.name).to_string().into(), look, hidden: got.hidden(), line: format!("{who}{hidden}{rule}").into(),
                 frame: match i.sort { find::Sort::Unique => "unique", find::Sort::Gem => "gem", find::Sort::Currency => "currency", _ => "normal" },
-                title: if pasted { format!("{}, as you copied it", i.name) } else { format!("{}, as it drops in an area of level {}", i.name, find::AREA) }, place, rule: got.rule.filter(|b| !b.kind.is_empty()).map(|_| rule.into()),
+                title: if pasted { format!("{}, as you copied it", i.name) } else { format!("{}, as it drops in an area of level {}", i.name, woke_loot::js::num(area)) }, place, rule: got.rule.filter(|b| !b.kind.is_empty()).map(|_| rule.into()),
             }
         };
         let mut hits: Vec<Hit> = copy.iter().map(|(_, i, facts)| hit(i, facts, true)).collect();
-        hits.extend(find::search(&self.list, &q).into_iter().filter(|i| copy.is_none_or(|c| c.1 != **i)).map(|i| hit(i, &find::facts(i, t, rarity, &self.classes.1, find::AREA), false)));
+        hits.extend(find::search(&self.list, &q).into_iter().filter(|i| copy.is_none_or(|c| c.1 != **i)).map(|i| hit(i, &find::facts(i, t, rarity, &self.classes.1, area), false)));
         self.found = Some((key, hits));
     }
     fn pick(&mut self, i: usize, cx: &mut Context<Self>) {
@@ -127,7 +128,7 @@ impl Finder {
             let f = self.p.filter.read(cx);
             let Some(t) = f.tables() else { return };
             if self.list.is_empty() { self.list = Arc::new(find::catalog(t)) }
-            find::copied(&text, &self.list, t, &self.classes.1)
+            find::copied(&text, &self.list, t, &self.classes.1, f.area_level())
         };
         let Some(got) = got else { return };
         cx.stop_propagation();

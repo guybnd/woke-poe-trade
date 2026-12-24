@@ -102,6 +102,7 @@ export type IpcEvent =
   IpcWokeEvent |
   IpcWokePanelKeys |
   IpcWokeHoverZones |
+  IpcWokeDock |
   IpcWokeHover |
   IpcWokeHoverClick |
   IpcWokeHoverContext
@@ -264,6 +265,25 @@ type IpcWokeResponse =
 type IpcWokePanelKeys =
   Event<'OVERLAY->MAIN::woke-panel-keys', { keys: string[] }> |
   Event<'MAIN->OVERLAY::woke-panel-key', { key: string }>
+
+// To the native app only: what the page finds and the app draws over the game.
+// null: the big-hit popup goes (the sample from "Place the big-hit popup" is over).
+export interface DeckHit {
+  name: string
+  art: string | null
+  chaos: number
+  // Which card of the session it was.
+  deck: number
+  // The session's result in chaos, null when it can't be told.
+  result: number | null
+  // As the popup writes them.
+  chaosText: string
+  resultText: string
+  // Stays until null comes or another hit; a real one goes after 6 s.
+  sample: boolean
+}
+type IpcWokeDock =
+  Event<'OVERLAY->MAIN::woke-dock', { kind: 'deck-hit', hit: DeckHit | null }>
 
 type IpcWokeHoverZones =
   Event<'OVERLAY->MAIN::woke-open-overlay', undefined> |

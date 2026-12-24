@@ -1,6 +1,7 @@
 //! The parts every screen is built from: look, art, fields, buttons.
 pub mod art;
 pub mod text_input;
+pub mod ready;
 pub mod theme;
 pub mod widgets;
 

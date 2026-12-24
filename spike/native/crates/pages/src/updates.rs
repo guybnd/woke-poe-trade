@@ -9,9 +9,9 @@ use woke_net::http::{Request, Response};
 const RELEASES: &str = "https://github.com/guybnd/woke-poe-trade/releases";
 const WAIT: Duration = Duration::from_secs(15);
 
-fn version(v: &str) -> Option<[u64; 3]> {
+fn version(v: &str) -> Option<[f64; 3]> {
     let v = v.trim();
-    let parts: Vec<u64> = v.strip_prefix('v').unwrap_or(v).split('.').map(|p| p.parse().ok().filter(|_| p.bytes().all(|b| b.is_ascii_digit()))).collect::<Option<_>>()?;
+    let parts: Vec<f64> = v.strip_prefix('v').unwrap_or(v).split('.').map(|p| p.parse().ok().filter(|_| p.bytes().all(|b| b.is_ascii_digit()))).collect::<Option<_>>()?;
     parts.try_into().ok()
 }
 fn failed(current: &str, message: impl Into<String>) -> Value { json!({ "kind": "error", "current": current, "message": message.into() }) }
