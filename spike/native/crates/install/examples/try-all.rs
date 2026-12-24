@@ -275,13 +275,17 @@ mod it {
         let bytes = std::fs::read(pc.setup("1.0.1")).unwrap();
         let cut = pc.from.join("damaged-setup.exe");
         let mut wrong = bytes.clone();
-        // One bit of the program in the pack it carries. A file the PC has already is taken from there.
+        // One bit of the pack it carries, in a file the PC doesn't have: those it has are taken from there.
+        let _ = std::fs::remove_dir_all(pc.root.version(v("1.0.1")));
         let pack = std::fs::read(pc.from.join("1.0.1/woke-1.0.1.pack")).unwrap();
         let list = woke_install::pack::Manifest::at(&pc.from.join("1.0.1")).unwrap();
-        let app = list.files.iter().find(|f| f.path == list.exe).unwrap();
-        let some = &pack[(app.at + app.packed / 2) as usize..][..64];
-        let at = wrong.windows(64).position(|w| w == some).expect("setup carries the pack as it is");
-        wrong[at] ^= 1;
+        let here: Vec<_> = std::fs::read_dir(pc.root.0.join("versions")).unwrap().flatten().filter_map(|e| woke_install::pack::Manifest::at(&e.path()).ok()).flat_map(|m| m.files).map(|f| f.sha256).collect();
+        let new = list.files.iter().filter(|f| !here.contains(&f.sha256)).max_by_key(|f| f.packed).expect("a file of its own");
+        println!("     damaged: {}", new.path);
+        let n = (new.packed as usize).min(64);
+        let some = &pack[new.at as usize..][..n];
+        let at = wrong.windows(n).position(|w| w == some).expect("setup carries the pack as it is");
+        wrong[at + n / 2] ^= 1;
         std::fs::write(&cut, &wrong).unwrap();
         // Without setup's own check first, so the check of every file is what refuses it.
         let refused = code(Command::new(&cut).args(["/S", "/NCRC"]).status());
