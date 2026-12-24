@@ -648,18 +648,7 @@ pub struct Tone {
 /// This far from yours, as a share of it, gets the full colour.
 const FULL_AT: f64 = 0.05;
 
-fn round_roll(value: f64, dp: bool, places: Option<u8>) -> f64 {
-    let places = match (places, value.abs()) {
-        (Some(n), _) => i32::from(n),
-        (None, a) if !dp || a >= 10.0 => 0,
-        (None, a) if a < 2.3 => 2,
-        _ => 1,
-    };
-    let rounding = 10f64.powi(places);
-    // 1.15 * 100 is 114.999...: a nudge away from zero keeps the float error out.
-    let scaled = value * rounding;
-    (scaled + js::sign(scaled) * 1e-9).trunc() / rounding
-}
+fn round_roll(value: f64, dp: bool, places: Option<u8>) -> f64 { places.map_or(Decimals::Flag(dp), Decimals::Places).round(value) }
 
 const STAT_WIDTH: f64 = 50.0;
 const MORE_WIDTH: f64 = 22.0;
