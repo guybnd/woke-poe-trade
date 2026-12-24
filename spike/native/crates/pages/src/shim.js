@@ -10,6 +10,7 @@
   const app = window.chrome.webview
   const say = text => { app.postMessage(text) }
   const tellApp = what => { say('!' + JSON.stringify(what)) }
+  window.wokeTell = tellApp
   let overlayKey = key
   let panelKeys = new Set()
   const post = window.setTimeout
@@ -85,13 +86,17 @@
   css.replaceSync(`${hidden.join(', ')} { display: none !important } webview { display: flex }`)
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, css]
 
-  // As main reads keys before the page does.
+  // As main reads keys before the page does. A field that waits for a new
+  // hotkey gets them first; one that doesn't say when it waits leaves the two
+  // that always close.
   window.addEventListener('keydown', e => {
+    const field = e.target?.closest?.('[data-takes-hotkey]')?.dataset.takesHotkey
+    if (field === 'all') return
     const plain = e.code.replace(/^(Key|Digit)/, '')
     const code = [[e.ctrlKey, 'Ctrl'], [e.shiftKey, 'Shift'], [e.altKey, 'Alt']].filter(k => k[0]).map(k => k[1] + ' + ').join('') + plain
-    if (code === 'Escape' || code === 'Ctrl + W' || code === overlayKey) {
+    if (code === 'Escape' || code === 'Ctrl + W' || (code === overlayKey && field == null)) {
       say(JSON.stringify({ name: 'OVERLAY->MAIN::focus-game' }))
-    } else if (panelKeys.has(code)) {
+    } else if (panelKeys.has(code) && field == null) {
       if (!e.repeat) tellApp({ panelKey: code })
     } else return
     e.preventDefault()

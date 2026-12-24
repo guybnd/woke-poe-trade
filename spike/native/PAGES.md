@@ -87,3 +87,32 @@ searcher), Session story and Death recap (now part of Sessions).
   answers there today, which is fine for docs but not for a stash read.
 - **Loot filter calls (`filter-*`, `game-filter`) aren't answered here.** The
   native loot filter owns them.
+
+## Notices
+
+The page shows its notices (settings back from a backup, a crash last time, an update ready) at the top of the open overlay. With no tool open the app hides the page, so it now says when it has one: `Said::Notices(true)`, and `false` once none is left. The app has to keep the page on screen for it, as for an open tool. In `crates/app/src/tools.rs`:
+
+1. A field `notices: bool` in `Tools`, `false` in `new` and in `shut`.
+2. `any_open` answers `self.notices || ...`.
+3. In `heard`, above the last `Heard::Said(said)`:
+   `Heard::Said(Said::Notices(on)) => { self.notices = on; if on && self.resting { self.wake() } else if !on { self.ask() } }`
+   (`ask` ends in `Flushed`, which rests the browser when nothing else is open.)
+
+## Hotkey fields
+
+The page's script takes Escape, Ctrl + W, the overlay's own key and the tools' keys before the page does, as today's main process does. A field that waits for a new hotkey (`data-takes-hotkey`) now gets them all while it waits, also Escape, which cancels there (the few old plain fields leave Escape and Ctrl + W). The app holds no hotkeys while the overlay has the keyboard (`platform.rs`, `unregister` in `on_foreground`), except the rescue key. Left for Windows: Alt with a key in the real web view.
+
+## Hover zones
+
+Not needed. They let the page take the mouse while the game has the keyboard, and the app hides the page then. Dock cards and pins over the game are native (`crates/dock`) and answer the mouse themselves. A toast or a kept tooltip of the page goes with the page. `crates/pages/src/hover.rs` stays unused; it is only needed if the page is ever shown while you play.
+
+## Put off
+
+Put off until the features are in. Measured on 24 December on the devbox, once, headless, short of memory, with made-up prices: sizes are rough.
+
+- **Memory growth per round** (every tool opened and closed, PoE 1, five rounds; PoE 2 and the comparison runs not done). Script memory after a forced collection: 25.5, 25.8, 26.1, 26.2, 26.4 MB, with the same 12,805 elements each time. The page's whole process: 114, 114, 158, 161, 163 MB. So it grows outside the script memory; what holds it isn't found. Next step: a memory-infra trace per round. The page grows in today's app too.
+- **Unloading closed windows**: a try is kept in a patch outside the repo, never tested. It loses what a window only holds in memory (tree edits, open tabs, filters, scroll), so each window needs a look first.
+- **Layers and web view size**: with everything closed one 14 MB screen layer is left at 2560x1440, in both games. With several windows open 40 to 124 MB, most of it layers that overlap (resize grips, Boss runs' long list at 28 MB, Settings' opening fade at 14 MB). A web view smaller than the overlay could move windows, as their places count from its full size; not checked.
+- **The graphics process** (`--disable-gpu`, one process, a memory limit): with the laptop thread.
+- **A cap on kept windows**: not started.
+- `goldens/pages/memory.config.ts` runs the two measuring tools; they are not tests.

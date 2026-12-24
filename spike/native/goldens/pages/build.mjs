@@ -27,6 +27,9 @@ for (const name of fs.readdirSync(path.join(native, 'crates'))) {
   run('rsync', ['-a', '--delete', '--exclude', 'target', path.join(native, 'crates', name) + '/', path.join(world, 'crates', name) + '/'])
 }
 run('rsync', ['-a', '--delete', path.join(here, 'host') + '/', path.join(world, 'crates/host') + '/'])
+// Patched outside crates, named by the workspace file.
+fs.rmSync(path.join(world, 'vendor'), { recursive: true, force: true })
+fs.symlinkSync(path.join(native, 'vendor'), path.join(world, 'vendor'))
 const toml = fs.readFileSync(path.join(native, 'Cargo.toml'), 'utf8').replace(/members = .*/, 'members = ["crates/host"]').replace(/exclude = .*\n/, '')
 const put = (f, s) => { if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== s) fs.writeFileSync(f, s) }
 put(path.join(world, 'Cargo.toml'), toml)

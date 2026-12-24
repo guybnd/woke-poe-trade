@@ -23,12 +23,13 @@
 <script setup lang="ts">
 // Small notices at the top of the overlay, shown only while it is open:
 // an update waiting to install, and a crash from the last run to report.
-import { computed, inject, shallowRef } from 'vue'
+import { computed, inject, shallowRef, watch } from 'vue'
 import { Host } from '@/web/background/IPC'
 import type { ConfigNotice } from '@ipc/types'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { WButton } from '../ui'
 import { hostRequest } from '../shared/host'
+import { tellNotices } from '../shared/native'
 import { reportProblem } from './report'
 
 interface PendingCrash { id: string, at: number, title: string, count: number }
@@ -77,6 +78,8 @@ const configNotice = computed(() => {
 
 const crash = shallowRef<PendingCrash | null>(null)
 hostRequest('crash-pending', {}).then(c => { crash.value = c }).catch(() => {})
+
+watch(() => updateReady.value != null || configNotice.value != null || crash.value != null, on => { tellNotices(on) }, { immediate: true })
 
 async function report () {
   const c = crash.value

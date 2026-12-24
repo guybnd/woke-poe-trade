@@ -9,3 +9,7 @@ export function inNativeApp (): boolean {
 export function drawnNatively (part: 'big-hit'): boolean {
   return list()?.includes(part) ?? false
 }
+/** The app keeps the page on screen, beside the dock, while it has a notice. */
+export function tellNotices (on: boolean): void {
+  (window as { wokeTell?: (what: object) => void }).wokeTell?.({ notices: on })
+}

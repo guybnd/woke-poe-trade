@@ -226,7 +226,7 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
     if (SHIM && (bare === '/index.html' || bare === '/')) {
       // Today's app takes Escape before the page hears it, and so does the page
       // script; the fake app doesn't, and specs close menus with it.
-      const script = (process.env.WOKE_HIDDEN ? HIDDEN : '') + CHANNEL + native!.script.replace("code === 'Escape' || code === 'Ctrl + W' || code === overlayKey", 'false').replace("'wss://woke.invalid/events'", "'ws://' + location.host + '/events'")
+      const script = (process.env.WOKE_HIDDEN ? HIDDEN : '') + CHANNEL + native!.script.replace("code === 'Escape' || code === 'Ctrl + W' || ", '').replace("'wss://woke.invalid/events'", "'ws://' + location.host + '/events'")
       out = Buffer.from(out.toString('utf8').replace(/<head[^>]*>/, h => `${h}<script>${script.replaceAll('</script', '<\\/script')}</script>`))
     }
     res.statusCode = a.status
