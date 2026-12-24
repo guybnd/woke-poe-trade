@@ -142,8 +142,10 @@ impl Spot {
 pub enum Held { /** Until the overlay shuts. */ Click, Key }
 #[derive(Default)]
 struct Lines { list: Vec<Message>, closed: Vec<(String, String)> }
-pub enum Back { Icons(Undo, Option<Value>), Module(String) }
-pub struct Toast { pub id: Id, pub text: String, until: f64, back: Back }
+pub enum Back { Icons(Undo, Option<Value>), Module(String), /** The page's own Undo, by its number; none without one. */ Page(Option<u64>) }
+/// `id`: the icon it is about. A page's can be about none.
+pub struct Toast { pub id: Option<Id>, pub text: String, until: f64, back: Back }
+impl Toast { pub fn undoes(&self) -> bool { !matches!(self.back, Back::Page(None)) } }
 
 /// `r`: left, top, width and height on the overlay.
 #[derive(serde::Deserialize)]
@@ -510,14 +512,23 @@ impl Core {
         let w = &mut self.world;
         let (said, undo) = self.away.put(&mut w.settings.borrow_mut(), &ids, how, &w.zone, w.now, w.offset);
         w.say(PlayEvent::Changed);
-        self.toast = Some(Toast { id, text: format!("{title} dismissed {said}"), until: self.world.now + TOAST, back: Back::Icons(undo, seen) });
+        self.toast = Some(Toast { id: Some(id), text: format!("{title} dismissed {said}"), until: self.world.now + TOAST, back: Back::Icons(undo, seen) });
         self.look_again();
     }
     pub fn turn_off(&mut self, id: Id) {
         self.close();
         let Some((module, name)) = self.module(id) else { return };
         self.world.change(|s| s.set_module(&module, false));
-        self.toast = Some(Toast { id, text: format!("{name} turned off"), until: self.world.now + TOAST, back: Back::Module(module) });
+        self.toast = Some(Toast { id: Some(id), text: format!("{name} turned off"), until: self.world.now + TOAST, back: Back::Module(module) });
+        self.look_again();
+    }
+    /// A note of the page's, which is out of sight while you play: `text`, `n`
+    /// (its number), `undo` (it has one), `icon` it is about, `ms` it stays.
+    pub fn note(&mut self, v: &Value) {
+        let Some(text) = v["text"].as_str().filter(|t| !t.is_empty()) else { return };
+        let id = v["icon"].as_str().and_then(|i| row::ORDER.iter().copied().find(|o| *o == i));
+        let back = Back::Page(v["n"].as_u64().filter(|_| v["undo"] == true));
+        self.toast = Some(Toast { id, text: text.into(), until: self.world.now + v["ms"].as_f64().unwrap_or(TOAST), back });
         self.look_again();
     }
     pub fn undo(&mut self) {
@@ -528,6 +539,7 @@ impl Core {
                 self.world.say(PlayEvent::Changed);
             }
             Some(Back::Module(m)) => self.world.change(|s| s.set_module(&m, true)),
+            Some(Back::Page(n)) => if let Some(n) = n { self.world.say(PlayEvent::Page(serde_json::json!({ "do": "note-undo", "arg": n.to_string() }))) },
             None => return,
         }
         self.look_again();
