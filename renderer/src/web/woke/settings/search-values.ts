@@ -24,6 +24,7 @@ const VALUES: Record<string, (c: Config, game: Game) => string | null> = {
   // Read as panel-opacity.ts stores it, without loading that module's page styles here.
   'Panel opacity': () => `${parsePanelOpacity(storedRaw('woke.panelOpacity'))}%`,
   'Darken the game': c => `${backdropPercent(c.overlayBackground)}%`,
+  'Animations': c => onOff(c.animations !== false),
   'Stash scroll': c => onOff(c.stashScroll),
   'Restore clipboard': c => onOff(c.restoreClipboard),
   'Overlay ready notice': c => onOff(c.showAttachNotification),

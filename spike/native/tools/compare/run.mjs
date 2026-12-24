@@ -73,6 +73,8 @@ function afresh (game, gpu) {
   const file = path.join(profile(game, gpu), 'appdata', 'woke-poe-trade', 'apt-data', 'config.json')
   if (fs.existsSync(file + '.fresh')) fs.copyFileSync(file + '.fresh', file)
   fs.rmSync(path.join(out, 'native-kept', 'settings.json'), { force: true })
+  // The game's folder, as a player has it: without one the filter only says so.
+  fs.mkdirSync(path.join(profile(game, gpu), 'documents', 'My Games', game === 'poe2' ? 'Path of Exile 2' : 'Path of Exile'), { recursive: true })
 }
 
 class InUse extends Error {}
@@ -118,7 +120,7 @@ try {
       // Forwards, then backwards: neither app is always first.
       const order = round % 2 ? variants : [...variants].reverse()
       for (const v of solo ? [] : order) { press(v, game, round, bands[game]); await wait(1500) }
-      for (let i = 0; i < (solo ? 0 : 2); i++) for (const v of order.filter(v => !v.includes('still'))) { press(v, game, round, bands[game], 'launch'); await wait(2500) }
+      for (let i = 0; i < (solo ? 0 : 2); i++) for (const v of order.filter(v => !v.includes('still') || order.every(o => o.includes('still')))) { press(v, game, round, bands[game], 'launch'); await wait(2500) }
       if (acts) for (const v of order) { press(v, game, round, bands[game], 'actions'); await wait(2500) }
     }
     console.log(`round ${round} done after ${Math.round((Date.now() - began) / 60000)} minutes`)

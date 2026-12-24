@@ -121,7 +121,7 @@ pub fn say(words: &str) {
     if let Some(v) = view_of() { unsafe { let _ = v.PostWebMessageAsString(&HSTRING::from(words)); } }
 }
 #[derive(Clone, Default)]
-struct Region { spots: Option<Vec<[i32; 4]>>, under: Option<[i32; 4]>, active: bool }
+struct Region { spots: Option<Vec<[i32; 4]>>, under: Option<[i32; 4]>, active: bool, unseen: bool }
 thread_local! {
     static REGION: RefCell<Region> = RefCell::default();
 }
@@ -140,9 +140,19 @@ pub fn active(on: bool) {
     // Only with something to lie under does it change anything.
     if REGION.with(|r| r.borrow().under.is_some()) { cut() }
 }
+/// Unseen, the page draws as ever and nothing of it is on screen.
+pub fn unseen(on: bool, forget: bool) {
+    REGION.with(|r| {
+        let mut r = r.borrow_mut();
+        r.unseen = on;
+        if forget { r.spots = Some(vec![]) }
+    });
+    cut();
+}
 fn cut() {
     let Some(window) = window_of() else { return };
-    let Region { spots, under, active } = REGION.with(|r| r.borrow().clone());
+    let Region { spots, under, active, unseen } = REGION.with(|r| r.borrow().clone());
+    let spots = if unseen { Some(vec![]) } else { spots };
     unsafe {
         // Held: the whole of it, while something on it is dragged.
         let Some(list) = spots else { SetWindowRgn(window, None, false); return };

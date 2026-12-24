@@ -194,6 +194,7 @@ fn obey(cmd: Cmd) {
     unsafe {
         match cmd {
             Cmd::Under(front) => page::under(front),
+            Cmd::Unseen(on, forget) => page::unseen(on, forget),
             Cmd::Rest(asleep) => {
                 page::spots(Some(&[]));
                 if let Some(c) = controller { let _ = c.SetIsVisible(false); }

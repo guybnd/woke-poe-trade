@@ -14,6 +14,7 @@ use woke_tools::{Home, Said, changed, flush, focus};
 use woke_web::{Browser, Event, Options, Place, page};
 
 /// Drawn natively, so never in the page.
+const TRIED: &str = "woke-regex-library";
 const NATIVE: [&str; 3] = ["menu", "price-check", "woke-loot-filter"];
 
 pub enum ToolsEvent {
@@ -52,6 +53,8 @@ pub struct Tools {
     /// No tool is open, and the page has every setting as it is here.
     resting: bool,
     rests: u64,
+    /// The tool a browser just started draws unseen: the first one you open comes as quickly as the next.
+    trying: Option<i64>,
     /// The loot filter's window, in real pixels from the game's corner.
     front: Option<[i32; 4]>,
 }
@@ -63,7 +66,7 @@ impl Tools {
         cx.spawn(async move |this, cx| while let Some((id, h)) = heard.next().await {
             if this.update(cx, |this: &mut Tools, cx| this.heard(id, h, cx)).is_err() { break }
         }).detach();
-        Tools { settings, window: None, todo: vec![], seen: false, rect: Rect::default(), http: None, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, front: None }
+        Tools { settings, window: None, todo: vec![], seen: false, rect: Rect::default(), http: None, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: None }
     }
 
     /// Opens or shuts a tool's window.
@@ -80,9 +83,11 @@ impl Tools {
         }
         if self.resting && open {
             self.resting = false;
+            let tried = self.trying.take();
             self.settings.borrow_mut().set_open(id, true);
             cx.emit(ToolsEvent::Changed);
             self.pass();
+            if let (Some(t), Some(w)) = (tried, &self.window) { w.browser.unseen(false, t != id) }
             if let Some(w) = self.window.as_ref().filter(|_| self.seen) {
                 w.browser.say(focus(true));
                 w.browser.show(true);
@@ -159,6 +164,27 @@ impl Tools {
         }).detach();
     }
 
+    fn try_out(&mut self, cx: &mut Context<Self>) {
+        let with_tool = {
+            let mut s = self.settings.borrow_mut();
+            let was = s.value.clone();
+            s.widget(TRIED)["wmId"].as_i64().map(|id| { s.set_open(id, true); (id, std::mem::replace(&mut s.value, was)) })
+        };
+        let (Some((id, value)), Some(w)) = (with_tool, self.window.as_mut()) else { return self.rest(cx) };
+        (self.resting, self.trying) = (true, Some(id));
+        w.browser.unseen(true, true);
+        w.browser.say(changed(&value.to_string()));
+        w.page = value;
+        w.browser.show(true);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(1500)).await;
+            let _ = this.update(cx, |this, cx| if this.trying.take().is_some() {
+                this.rest(cx);
+                if let Some(w) = &this.window { w.browser.unseen(false, true) }
+            });
+        }).detach();
+    }
+
     fn start(&mut self, cx: &mut Context<Self>) {
         let s = self.settings.borrow();
         let key = s.value["overlayKey"].as_str().filter(|k| !k.is_empty()).map(Into::into);
@@ -193,7 +219,7 @@ impl Tools {
             Err(e) => cx.emit(ToolsEvent::Log(format!("tools: {e}"))),
         }
     }
-    pub fn shut(&mut self) { (self.window, self.todo, self.resting) = (None, vec![], false) }
+    pub fn shut(&mut self) { (self.window, self.todo, self.resting, self.trying) = (None, vec![], false, None) }
 
     /// A native window that lies in front while it has the keyboard, or none.
     pub fn under(&mut self, front: Option<[i32; 4]>) {
@@ -233,7 +259,7 @@ impl Tools {
             }
             Heard::Web(_) => {}
             Heard::Said(Said::Ready) => if !std::mem::replace(&mut w.ready, true) {
-                if !self.any_open() && self.todo.is_empty() { return self.rest(cx) }
+                if !self.any_open() && self.todo.is_empty() { return if matches!(self.keep, Keep::Loaded | Keep::Asleep) { self.try_out(cx) } else { self.rest(cx) } }
                 let Some(w) = self.window.as_mut() else { return };
                 w.browser.say(focus(self.seen));
                 if self.seen {
@@ -244,6 +270,12 @@ impl Tools {
             },
             Heard::Said(Said::Save { value, text, temporary, quiet }) => {
                 if temporary { return }
+                // Only the unseen try: none of it is yours to keep.
+                if self.trying.is_some() {
+                    w.page = value;
+                    if !quiet { w.browser.say(changed(&text)) }
+                    return
+                }
                 let mut s = self.settings.borrow_mut();
                 s.value = merge(&w.page, &s.value, &value);
                 w.page = value;
@@ -253,6 +285,7 @@ impl Tools {
                 cx.emit(ToolsEvent::Changed);
             }
             Heard::Said(Said::Flushed) => {
+                if self.trying.is_some() { return }
                 let todo = std::mem::take(&mut self.todo);
                 for (id, open) in &todo { self.settings.borrow_mut().set_open(*id, *open) }
                 if !todo.is_empty() { cx.emit(ToolsEvent::Changed) }
@@ -262,7 +295,7 @@ impl Tools {
                 if todo.iter().any(|t| t.1) && self.seen { w.browser.focus() }
             }
             Heard::Said(Said::ToGame) => cx.emit(ToolsEvent::ToGame),
-            Heard::Said(Said::Showing { kinds, .. }) => if self.seen && w.ready && w.shown != kinds {
+            Heard::Said(Said::Showing { kinds, .. }) => if self.seen && w.ready && self.trying.is_none() && w.shown != kinds {
                 w.shown = kinds;
                 self.ask();
             },

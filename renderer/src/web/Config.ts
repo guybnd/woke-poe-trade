@@ -243,6 +243,8 @@ export interface Config {
   overlayBackgroundClose: boolean
   showAttachNotification: boolean
   fontSize: number
+  // Fades and other motion; unset means on.
+  animations?: boolean
   // An id from woke/ui/app-icon.ts; unset means the default.
   appIcon?: string
 
