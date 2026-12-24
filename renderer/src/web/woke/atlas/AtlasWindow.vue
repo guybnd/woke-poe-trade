@@ -1,6 +1,6 @@
 <template>
     <div class="flex gap-2 min-h-0 items-start">
-      <WPanel ref="panel" :keys="LIST_KEYS" :title="config.wmTitle || 'Atlas strategies'" icon="map" width="22rem" max-height="80vh"
+      <WPanel ref="panel" :keys="LIST_KEYS" :title="config.wmTitle || 'Atlas strategies'" icon="map" width="28rem" max-height="80vh"
         :updated="prices.snapshot.value?.ts ?? null" :fresh-min="60" :stale-min="360">
         <!-- Only while a strategy still lists 3.29 scarabs. -->
         <template v-if="hasScarabs" #banner>

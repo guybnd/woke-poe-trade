@@ -1187,6 +1187,21 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "poe2-search-campaign.spec.ts": [
+   "renderer/src/web/woke/search/item-actions.ts",
+   "renderer/src/web/woke/search/rows/settings.ts",
+   "renderer/src/web/woke/poe2/campaign/zones.ts",
+   "renderer/src/web/woke/tab-bar/tools.ts"
+  ],
+  "title-keys.spec.ts": [
+   "renderer/src/web/woke/ui/WPanel.vue",
+   "renderer/src/web/woke/ui/WKbd.vue",
+   "renderer/src/web/woke/essence-scan/",
+   "renderer/src/web/woke/runeshape/",
+   "renderer/src/web/woke/atlas/AtlasWindow.vue",
+   "renderer/src/web/woke/pob-builds/WidgetPobBuilds.vue",
+   "renderer/src/web/woke/lab/WidgetLab.vue"
+  ],
   "poe2-search-trials.spec.ts": [
    "renderer/src/web/woke/search/poe2/trials.ts",
    "renderer/src/web/woke/search/poe2/trials-data.ts",
