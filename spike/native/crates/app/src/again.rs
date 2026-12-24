@@ -5,6 +5,8 @@ use std::process::Command;
 /// The app as it was started, once this one has ended: two at a time would
 /// fight over the hotkeys.
 pub fn start() {
+    // The starter does it, on the version that is ready.
+    if woke_install::guard::restart_after_quit() { return }
     let Ok(exe) = std::env::current_exe() else { return };
     let args = crate::faults::plain(std::env::args().skip(1));
     let _ = Command::new(exe).args(args).args(["--after".into(), std::process::id().to_string()]).spawn();
@@ -28,9 +30,11 @@ pub fn wait_for_last(args: &[String]) {
 pub fn is_first() -> bool {
     use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, GetLastError};
     use windows::Win32::System::Threading::CreateMutexW;
+    // A test build and the real app aren't copies of each other.
+    let name = std::env::var(woke_install::guard::APP_ID).ok().filter(|_| woke_install::guard::join().is_some()).map_or("woke-native-overlay".into(), |id| format!("woke-native-overlay-{id}"));
     // SAFETY: the handle is kept open on purpose until the process ends.
     // One that runs as admin doesn't let this one have it at all.
-    unsafe { match CreateMutexW(None, false, windows::core::w!("woke-native-overlay")) { Err(e) => e.code() != ERROR_ACCESS_DENIED.to_hresult(), Ok(_) => GetLastError() != ERROR_ALREADY_EXISTS } }
+    unsafe { match CreateMutexW(None, false, &windows::core::HSTRING::from(name)) { Err(e) => e.code() != ERROR_ACCESS_DENIED.to_hresult(), Ok(_) => GetLastError() != ERROR_ALREADY_EXISTS } }
 }
 
 /// Today's app runs: it wants the same hotkeys, and only one of two gets them.

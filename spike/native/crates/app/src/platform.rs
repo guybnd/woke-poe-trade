@@ -968,6 +968,7 @@ fn send_keys(list: &[INPUT]) -> bool {
 fn mod_vk(k: &str) -> Option<u16> { match k { "Ctrl" => Some(0x11), "Shift" => Some(0x10), "Alt" => Some(0x12), _ => None } }
 
 fn pressed(hk: &Shortcut, actions: &mut GameActions, pc: &mut Windows) {
+    crate::updates::used();
     let at_press = Instant::now();
     let parts: Vec<&str> = hk.shortcut.split(" + ").collect();
     let main = parts.iter().find(|k| mod_vk(k).is_none()).and_then(|k| vk_of(k)).unwrap_or(0) as u16;

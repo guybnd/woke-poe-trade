@@ -7324,6 +7324,7 @@ dependencies = [
  "woke-desktop",
  "woke-dock",
  "woke-filter-ui",
+ "woke-install",
  "woke-live",
  "woke-loot",
  "woke-net",
@@ -7424,6 +7425,17 @@ dependencies = [
  "woke-net",
  "woke-panel",
  "woke-ui",
+]
+
+[[package]]
+name = "woke-install"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "sha2",
+ "windows 0.62.2",
 ]
 
 [[package]]

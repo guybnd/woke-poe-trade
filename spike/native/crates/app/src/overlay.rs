@@ -301,6 +301,7 @@ impl Overlay {
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
                 // Nothing on it was clicked yet: Escape and the overlay's key work all the same.
                 if overlay && window.focused(cx).is_none() { window.focus(&self.keys, cx) }
+                if overlay { crate::updates::used() }
                 if overlay { self.used = true } else if game && std::mem::take(&mut self.used) && !self.pinned { self.close(cx) }
                 // Only the dock was up: with the game in front there's nothing to show.
                 if game { self.on_screen() }
@@ -537,6 +538,7 @@ impl Overlay {
             }
             Word::Look(all) => self.looks(&all, cx),
             Word::Prefs => self.apply_prefs(cx),
+            Word::Update(waits) => { self.notices.update = waits.map(|(version, when)| notices::Update { version, when }); cx.notify() }
             // For the dock's icons too: not in here yet.
             Word::Zones(lines) => self.zones(&lines, cx),
             Word::Scan(said) => self.marks_heard(&said, cx),

@@ -18,6 +18,7 @@ woke-web = { path = "../web" }
 woke-signin = { path = "../signin" }
 woke-pages = { path = "../pages" }
 woke-setup = { path = "../setup" }
+woke-install = { path = "../install" }
 woke-screen = { path = "../screen" }
 woke-capture = { path = "../capture" }
 woke-background = { path = "../background" }

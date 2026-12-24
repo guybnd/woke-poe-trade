@@ -27,10 +27,14 @@ mod sign_in;
 mod tools;
 mod touch;
 mod tray;
+mod updates;
 mod verdict;
 mod web;
 
 fn main() {
+    // A copy setup put here has a starter beside it, which writes down a crash of
+    // any process of the app and opens it again: first, so nothing is missed.
+    let here = woke_install::guard::join();
     // The text reader's own process is this program too.
     woke_screen::apart::run_if_asked();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -42,7 +46,7 @@ fn main() {
     if args.first().is_some_and(|a| a == "sign-in" || a == "signed-in") { return sign_in::run(args[0] == "signed-in") }
     performance::all();
     if admin::at_start(&args) { return }
-    if faults::watch(&args) { return }
+    if here.is_none() && faults::watch(&args) { return }
     faults::report(&args);
     again::wait_for_last(&args);
     if !args.iter().any(|a| a == "--title") {

@@ -4,6 +4,7 @@
 //! `save` and `play`, and none of those waits for a file while you play.
 use crate::paths;
 use crate::sight::Sight;
+use crate::updates;
 use futures::channel::mpsc::UnboundedSender;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -40,6 +41,8 @@ pub enum Word {
     Look(Value),
     /// The app's own switches changed (woke-app.json).
     Prefs,
+    /// The update that waits, and when it goes in; None: none does.
+    Update(Option<(String, &'static str)>),
     /// Areas entered, as the game's log has them, while you play.
     Zones(Vec<String>),
     /// What a scan of the game's screen said, as the page gets it.
@@ -144,7 +147,12 @@ impl woke_setup::Desk for Ours {
     fn close_setup(&self) { if let Some(h) = self.host() { if let Some(w) = &*lock(&h.window) { w.close() } } }
     fn can_restart(&self) -> bool { true }
     fn restart(&self) { let _ = self.tell.unbounded_send(Word::Restart); }
-    fn version(&self) -> String { env!("CARGO_PKG_VERSION").into() }
+    fn version(&self) -> String { updates::version() }
+    fn can_update(&self) -> bool { updates::can() }
+    fn auto_update(&self, on: bool) { updates::set_auto(on) }
+    fn update_while_playing(&self, on: bool) { updates::set_while_playing(on) }
+    fn opens_at_login(&self) -> Option<bool> { updates::opens_at_login() }
+    fn set_opens_at_login(&self, on: bool) { updates::set_opens_at_login(on) }
 }
 
 impl Host {
@@ -162,12 +170,16 @@ impl Host {
             if std::thread::current().id() != ui { let _ = to.unbounded_send(Word::Settings(now.clone())); }
         });
         let to = tell.clone();
-        setup.on_prefs(move |_| { let _ = to.unbounded_send(Word::Prefs); });
+        setup.on_prefs(move |p| { updates::set_auto(p.auto_update); updates::set_while_playing(p.update_while_playing); let _ = to.unbounded_send(Word::Prefs); });
         let open = mouths.clone();
         crate::faults::heard_by(move |words| open.say(&words));
         crate::performance::watch();
         if bring_over { today(&setup, &tell) }
-        woke_web::use_card(setup.prefs().gpu_drawing);
+        let (prefs, open) = (setup.prefs(), mouths.clone());
+        woke_web::use_card(prefs.gpu_drawing);
+        let read = setup.clone();
+        let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
+        updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
         let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::default(), window: Mutex::default(), ui });
         let _ = own.set(Arc::downgrade(&host));
         host
@@ -187,6 +199,7 @@ impl Host {
     /// A game's window is there. `client`: the price check's own, so the trade
     /// calls of every window are counted together.
     pub fn play(&self, game: Game, client: Option<Client>) {
+        updates::playing(game == Game::Poe2);
         let sight = {
             let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
             let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
@@ -244,7 +257,7 @@ impl Host {
         if let Some(c) = &client { c.watch(Arc::new(Counted(background.clone()))) }
         // Links to builds lead to other sites, and never with the login.
         let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
-        let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone()))];
+        let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone()))];
         if let Some(s) = sight { parts.push(s) }
         let mouths = self.mouths.clone();
         let contents: Arc<Mutex<String>> = Arc::default();
@@ -254,10 +267,10 @@ impl Host {
     fn pages(&self, poe2: bool, client: Option<Client>, contents: Arc<Mutex<String>>, parts: &[Arc<dyn Part>], say: impl Fn(String) + Send + Sync + 'static) -> Arc<Pages> {
         let (setup, prefs) = (self.setup.clone(), self.setup.clone());
         let config = move || {
-            json!({ "version": env!("CARGO_PKG_VERSION"), "updater": woke_pages::updater(), "contents": *lock(&contents), "configNotice": setup.notice() })
+            json!({ "version": updates::version(), "updater": updates::state(), "contents": *lock(&contents), "configNotice": setup.notice() })
         };
         let pages = Pages::new(woke_pages::Options {
-            page: paths::page(), kept: paths::kept(), poe2, version: env!("CARGO_PKG_VERSION").into(), http: client, desk: Arc::new(woke_pages::desk::Windows),
+            page: paths::page(), kept: paths::kept(), poe2, version: updates::version(), http: client, desk: Arc::new(woke_pages::desk::Windows),
             config: Arc::new(config), ask_about_crashes: Box::new(move || prefs.prefs().crash_prompt), log: Some(crate::faults::log()), perf: Some(crate::performance::all()),
         }, Arc::new(say));
         for p in parts { pages.join(p.clone()) }
@@ -326,6 +339,7 @@ impl Host {
 
     /// Before the app ends: what the pages hold is asked for and written. 2.5 s at most.
     pub fn before_quit(&self) {
+        updates::end();
         let desk = lock(&self.playing).desk.clone();
         if let Some(d) = desk { d.pages.flush(Duration::from_millis(500)); }
         self.setup.before_quit();
