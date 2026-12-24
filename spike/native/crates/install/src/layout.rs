@@ -13,7 +13,7 @@
 use crate::pack::{LIST, Manifest};
 use crate::{Version, patient, said, write_whole};
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// A new version that ends badly this many times in its first minute is left again.
 pub const TRIES: u32 = 3;
@@ -45,6 +45,9 @@ pub struct State {
     /// New here, and hasn't run for a minute yet.
     pub trying: Option<Trying>,
     pub note: Option<Note>,
+    /// It was ready and then not whole any more at the start, as when antivirus takes a file:
+    /// the app never restarts by itself for this one, or it would do so for ever.
+    pub lost: Option<Version>,
 }
 
 #[derive(Clone, Debug)]
@@ -70,7 +73,14 @@ impl Root {
         }
     }
     /// Held while a version is being filled or removed. None: another program is at it.
-    pub fn hold_files(&self) -> Result<Option<Held>, String> { self.hold("files.lock", false) }
+    pub fn hold_files(&self) -> Result<Option<Held>, String> {
+        // Tidying takes a moment, a download takes long.
+        for _ in 0..20 {
+            if let Some(h) = self.hold("files.lock", false)? { return Ok(Some(h)) }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        Ok(None)
+    }
 
     /// A state that is missing or damaged is worked out from the versions there.
     pub fn state(&self) -> State {
@@ -93,6 +103,8 @@ impl Root {
         let dir = self.version(v);
         Manifest::at(&dir).is_ok_and(|m| m.version == v && m.files.iter().find(|f| f.path == m.exe).is_some_and(|f| std::fs::metadata(dir.join(&f.path)).is_ok_and(|d| d.len() == f.size)))
     }
+    /// Every file with its size: before a switch to it.
+    pub fn is_whole(&self, v: Version) -> bool { let dir = self.version(v); Manifest::at(&dir).is_ok_and(|m| m.version == v && m.is_whole(&dir)) }
     /// Oldest first.
     pub fn usable(&self) -> Vec<Version> {
         let mut all: Vec<Version> = std::fs::read_dir(self.0.join("versions")).into_iter().flatten().flatten().filter_map(|e| Version::read(e.file_name().to_str()?)).filter(|v| self.is_usable(*v)).collect();
@@ -119,12 +131,13 @@ impl Root {
         std::fs::remove_dir_all(&dir).map_err(|e| said("Couldn't remove", &dir, e))
     }
 
-    /// Before a start: takes the version that is ready, and says which one to
-    /// run. `keep`: the one still running, if any.
+    /// Before a start: takes the version that is ready, and says which one to run.
     pub fn choose(&self) -> Result<Option<Version>, String> {
         self.change(|s| {
-            if let Some(r) = s.ready.take().filter(|r| self.is_usable(r.version) && Manifest::at(&self.version(r.version)).is_ok_and(|m| m.is_whole(&self.version(r.version))))
-                && s.current != Some(r.version) {
+            let ready = s.ready.take();
+            let whole = ready.filter(|r| self.is_whole(r.version));
+            if let Some(r) = ready { s.lost = whole.is_none().then_some(r.version) }
+            if let Some(r) = whole && s.current != Some(r.version) {
                 let old = s.current.replace(r.version);
                 if r.back {
                     // Going back twice must not bring the first bad one back.
@@ -137,10 +150,14 @@ impl Root {
                 }
             }
             // A new one that keeps ending at once.
-            if let Some(t) = s.trying && t.starts >= TRIES && s.current == Some(t.version) && let Some(p) = s.previous.filter(|p| self.is_usable(*p)) {
-                s.skip = s.skip.max(Some(t.version));
-                (s.current, s.previous, s.trying) = (Some(p), None, None);
-                s.note = Some(Note::WentBack { from: t.version, to: p });
+            if let Some(t) = s.trying && t.starts >= TRIES && s.current == Some(t.version) {
+                s.trying = None;
+                // With nothing to go back to, it is a version like any other from here on.
+                if let Some(p) = s.previous.filter(|p| self.is_whole(*p)) {
+                    s.skip = s.skip.max(Some(t.version));
+                    (s.current, s.previous) = (Some(p), None);
+                    s.note = Some(Note::WentBack { from: t.version, to: p });
+                }
             }
             // Files gone (antivirus, a cleaner): any whole one beats none.
             if !s.current.is_some_and(|c| self.is_usable(c)) {

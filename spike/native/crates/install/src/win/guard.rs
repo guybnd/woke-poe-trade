@@ -26,7 +26,10 @@ pub(crate) fn join() {
     let Some(shared) = (unsafe { OpenFileMappingW((FILE_MAP_READ | FILE_MAP_WRITE).0, false, &HSTRING::from(&guard)) }).ok().and_then(map).filter(|s| s.magic.load(Acquire) == MAGIC) else { return };
     let Ok(bell) = (unsafe { OpenEventW(EVENT_MODIFY_STATE, false, &HSTRING::from(format!("{guard}-crash"))) }) else { return };
     let own = std::process::id();
-    let Some(slot) = shared.slots.iter().find(|s| s.process.compare_exchange(0, own, AcqRel, Relaxed).is_ok()) else { return };
+    // A place whose process has gone is free again: the app may start its helper many times.
+    let Some(slot) = shared.slots.iter().find(|s| { let had = s.process.load(Acquire); (had == 0 || gone(had)) && s.process.compare_exchange(had, own, AcqRel, Relaxed).is_ok() }) else { return };
+    slot.thread.store(0, Relaxed);
+    slot.state.store(0, Release);
     let _ = LINE.set(Line { slot, bell: Handle(bell) });
     unsafe {
         SetUnhandledExceptionFilter(Some(fault));
@@ -34,6 +37,10 @@ pub(crate) fn join() {
         signal(SIGABRT, aborted);
     }
     crate::guard::_share(shared);
+}
+
+fn gone(id: u32) -> bool {
+    match unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, id) } { Ok(h) => Handle(h).wait(0), Err(_) => true }
 }
 
 const SIGABRT: i32 = 22;
@@ -78,6 +85,7 @@ pub(crate) fn on_ask(f: impl Fn(Asked) + Send + 'static) {
     let Ok(id) = std::env::var(APP_ID) else { return };
     let (Some(quit), Some(again)) = (event(&name(&id, "-quit"), true), event(&name(&id, "-again"), false)) else { return };
     let _ = std::thread::Builder::new().name("woke-asked".into()).spawn(move || loop {
+        let (quit, again) = (&quit, &again);
         match unsafe { WaitForMultipleObjects(&[quit.0, again.0], false, INFINITE) }.0 { 0 => return f(Asked::Quit), 1 => f(Asked::Show), _ => return }
     });
 }

@@ -11,7 +11,7 @@ use windows::Win32::System::Diagnostics::ToolHelp::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{GUID, HSTRING, PCWSTR, w};
+use windows::core::{GUID, HSTRING, w};
 
 pub(crate) struct Handle(pub HANDLE);
 impl Drop for Handle { fn drop(&mut self) { let _ = unsafe { CloseHandle(self.0) }; } }
@@ -82,4 +82,3 @@ pub fn stop(id: &str) -> bool {
     free
 }
 pub(crate) fn wide(p: &std::path::Path) -> Vec<u16> { use std::os::windows::ffi::OsStrExt; p.as_os_str().encode_wide().chain([0]).collect() }
-pub(crate) fn ptr(w: &[u16]) -> PCWSTR { PCWSTR(w.as_ptr()) }

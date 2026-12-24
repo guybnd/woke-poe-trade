@@ -6715,6 +6715,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-install"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "sha2",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "woke-loot"
 version = "0.0.0"
 dependencies = [

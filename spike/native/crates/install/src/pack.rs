@@ -174,13 +174,14 @@ pub fn stage(m: &Manifest, folder: &Path, have: Option<&Path>, source: &mut dyn 
         wanted.entry(&e.sha256).or_default().push(e);
     }
     let mut blobs: Vec<Vec<&Entry>> = wanted.into_values().collect();
-    blobs.sort_by_key(|b| b[0].at);
+    // An empty one is at the same place as the one after it.
+    blobs.sort_by_key(|b| (b[0].at, b[0].packed));
     let total: u64 = blobs.iter().map(|b| b[0].packed).sum();
     let (mut done, mut next, mut tries, mut damaged) = (0u64, 0usize, 0u32, None::<usize>);
     while next < blobs.len() {
         watch.check()?;
         let mut last = next;
-        while last + 1 < blobs.len() && blobs[last + 1][0].at <= blobs[last][0].at + blobs[last][0].packed + GAP { last += 1 }
+        while last + 1 < blobs.len() && blobs[last + 1][0].at.checked_sub(blobs[last][0].at + blobs[last][0].packed).is_some_and(|gap| gap <= GAP) { last += 1 }
         let (from, to) = (blobs[next][0].at, blobs[last][0].at + blobs[last][0].packed);
         let before = next;
         let run = (|| -> Result<(), Result<Fail, String>> {

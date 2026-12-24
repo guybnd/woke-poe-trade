@@ -52,6 +52,8 @@ struct Now {
     checked: Option<Instant>,
     /// Fetched because the switch was just turned on: that mustn't restart the app a minute later.
     waits_for_start: Option<Version>,
+    /// See `State::lost`.
+    lost: Option<Version>,
     phase: Phase,
     target: Option<Version>,
     progress: Option<f64>,
@@ -89,7 +91,7 @@ impl Updater {
     pub fn with_wait(root: Root, who: Identity, current: Version, web: Arc<dyn Web>, app: Arc<dyn App>, auto: bool, while_playing: bool, wait: Duration) -> Arc<Updater> {
         let (send, jobs) = channel();
         let now = Now {
-            auto, while_playing, info: json!({ "state": "initial" }), downloaded: None, found: None, fetching: false, checking: false, checked: None, waits_for_start: None, phase: Phase::Idle, target: None,
+            auto, while_playing, info: json!({ "state": "initial" }), downloaded: None, found: None, fetching: false, checking: false, checked: None, waits_for_start: None, lost: None, phase: Phase::Idle, target: None,
             progress: None, error: None, told: Instant::now(), restarting: false, game_seen: Instant::now(), verdict: None, stop: Arc::default(),
         };
         let this = Arc::new(Updater { root, app, web, who, current, started: Instant::now(), now: Mutex::new(now), turn: Condvar::new(), jobs: Mutex::new(send), wait });
@@ -144,7 +146,7 @@ impl Updater {
         self.app.tell("updater-state", info);
     }
     fn downloaded_info(&self, n: &Now, v: Version) -> Value {
-        let own = n.auto && n.waits_for_start.is_none_or(|w| w != v || n.while_playing);
+        let own = n.auto && n.lost != Some(v) && n.waits_for_start.is_none_or(|w| w != v || n.while_playing);
         json!({ "state": "update-downloaded", "version": v, "whenClosed": own, "whenIdle": own && n.while_playing, "blocked": self.goes_back(n) })
     }
     fn goes_back(&self, n: &Now) -> bool { matches!(n.phase, Phase::Downloading | Phase::Ready | Phase::Installing) }
@@ -330,8 +332,10 @@ impl Updater {
             if s.ready.is_none_or(|r| !r.back) && Some(v) > s.skip { s.ready = Some(Ready { version: v, back: false }) }
         }));
         if let Err(e) = done { return self.failed(v, e) }
+        let lost = self.root.state().lost;
         let info = {
             let mut n = self.now();
+            n.lost = lost;
             (n.fetching, n.found, n.downloaded) = (false, None, Some(v));
             self.downloaded_info(&n, v)
         };
@@ -346,7 +350,7 @@ impl Updater {
             if n.restarting { return }
             match (n.phase, n.downloaded) {
                 (Phase::Ready, _) => (true, n.target, true),
-                (Phase::Idle | Phase::Failed, Some(v)) => (false, Some(v), n.waits_for_start != Some(v) || n.while_playing),
+                (Phase::Idle | Phase::Failed, Some(v)) => (false, Some(v), n.lost != Some(v) && (n.waits_for_start != Some(v) || n.while_playing)),
                 _ => return,
             }
         };
@@ -410,7 +414,7 @@ impl Updater {
         };
         let done = (|| {
             let v = target.ok_or_else(|| Fail::Other("no earlier release found".into()))?;
-            if !(self.root.is_usable(v) && Manifest::at(&self.root.version(v)).is_ok_and(|m| m.is_whole(&self.root.version(v)))) {
+            if !self.root.is_whole(v) {
                 self.log(format!("info [Rollback] Going back to {v}: downloading."));
                 let m = self.list_of(v).map_err(Fail::Other)?;
                 self.bring(&m, &stop, &|got, all| {
