@@ -3,11 +3,12 @@
 use woke_ui::places::Placed as _;
 use super::text::*;
 use super::named::{STRIP, Strip};
-use super::{MIN, data_file, keywords};
+use super::{MIN, data_file, data_records, keywords};
 use gpui::{Bounds, Context, Div, Pixels, Rgba, Window, canvas, div, prelude::*, px};
 use serde_json::Value;
 use std::rc::Rc;
 use std::sync::OnceLock;
+use woke_core::data::Records;
 use woke_net::table::tip::gem_tip;
 use woke_ui::art;
 use woke_ui::look;
@@ -23,13 +24,17 @@ const MOD: Rgba = c(0x8e8cf0);
 const DESC: Rgba = c(0xb9af9c);
 const DIMMED: Rgba = c(0x848484);
 
-pub(super) struct Texts { gems: Value, levels: Value }
+/// `requires`: the level a gem's own level asks for, where it has no list of its own.
+pub(super) struct Texts { gems: Option<Records>, levels: Option<Records>, requires: Value }
 static READ: OnceLock<Texts> = OnceLock::new();
 pub(super) fn is_read() -> bool { READ.get().is_some() }
 pub(super) fn texts() -> &'static Texts {
     READ.get_or_init(|| {
-        let read = |path: &str| data_file(path).and_then(|j| serde_json::from_str::<Value>(&j).ok()).unwrap_or_default();
-        Texts { gems: read("poe2/item-text.json")["gems"].take(), levels: read("poe2/gem-levels.json") }
+        #[derive(Default, serde::Deserialize)]
+        struct Shared { requires: Value }
+        let levels = "poe2/gem-levels.json";
+        let shared = data_file(levels).and_then(|j| serde_json::from_str::<Shared>(&j).ok()).unwrap_or_default();
+        Texts { gems: data_records("poe2/item-text.json", Some("gems")), levels: data_records(levels, Some("gems")), requires: shared.requires }
     })
 }
 
@@ -92,8 +97,8 @@ impl GemView {
         // By name for the level: its type isn't the same on every gem.
         let tip = gem_tip(item, first("Level", u64::MAX), first("Quality", 6))?;
         let texts = texts();
-        let g = texts.gems.get(&tip.name)?;
-        let l = &texts.levels["gems"][&tip.name];
+        let g: Value = texts.gems.as_ref()?.get(&tip.name)?;
+        let l: Value = texts.levels.as_ref().and_then(|l| l.get(&tip.name)).unwrap_or_default();
         let support = g["class"] == "support";
         let variant = tip.variant.as_ref().map(|v| {
             let mut n = v.trim_end_matches('c').split('/').map(|n| n.parse::<i64>().unwrap_or(0));
@@ -108,7 +113,7 @@ impl GemView {
         let at = have.iter().rev().find(|h| **h <= level.unwrap_or(1)).or(have.first()).copied();
         let none = Value::Null;
         let row = at.map_or(&none, |a| &l["levels"][a.to_string()]);
-        let table = if l["requires"].is_array() { &l["requires"] } else { &texts.levels["requires"] };
+        let table = if l["requires"].is_array() { &l["requires"] } else { &texts.requires };
         let needs = match (level, table.as_array()) {
             (Some(n), Some(t)) if !support && !t.is_empty() && !l.is_null() => t[(n.max(0) as usize).min(t.len() - 1)].as_f64().unwrap_or(0.),
             _ => g["level"].as_f64().unwrap_or(0.),
@@ -169,7 +174,7 @@ impl GemView {
             let head = if quality_line.is_some() { "Gemling (Advanced Thaumaturgy):" } else { "Gemling (Advanced Thaumaturgy), 20% Quality:" };
             sections.push((vec![], vec![mid(text(head, DIMMED)), mid(text(q, MOD))]));
         }
-        let (words, tier) = source(g);
+        let (words, tier) = source(&g);
         sections.push((vec![], vec![mid(text(&words, DIMMED))]));
 
         // The app's pictures are named after the gem.

@@ -42,6 +42,11 @@ pub(crate) fn data_file(path: &str) -> Option<String> {
     std::fs::read_to_string(PUBLIC.get()?.join("data").join(path)).ok()
 }
 
+/// A big one, of which only what is asked for is read.
+pub(crate) fn data_records(path: &str, inside: Option<&str>) -> Option<woke_core::data::Records> {
+    woke_core::data::Records::open(&PUBLIC.get()?.join("data").join(path), inside).ok()
+}
+
 /// The files a tooltip reads, each on the first tooltip that needs it.
 fn keywords(poe2: bool) -> &'static Keywords {
     static BOTH: [OnceLock<Keywords>; 2] = [OnceLock::new(), OnceLock::new()];

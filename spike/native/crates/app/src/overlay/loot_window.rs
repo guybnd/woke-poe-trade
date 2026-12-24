@@ -14,7 +14,7 @@ const FILE: &str = "loot-window.json";
 const LEAST: (f64, f64) = (760., 420.);
 /// Closed this long, its pages are let go.
 const REST: std::time::Duration = std::time::Duration::from_secs(60);
-pub(super) struct LootWindow { pub editor: Entity<Editor>, /** Clicked after the check beside it: drawn over it. */ pub front: bool, pub opened: usize, /** Its key, and what takes the line off again. */ pub next_time: Option<(String, Task<()>)>, pub small: Option<Small>, pub _events: Subscription }
+pub(super) struct LootWindow { pub editor: Entity<Editor>, /** Clicked after the check beside it: drawn over it. */ pub front: bool, pub opened: usize, /** Its key, and what takes the line off again. */ pub next_time: Option<(String, Task<()>)>, pub small: Option<Small>, /** The filter stays built while it's up. */ pub _showing: woke_filter_ui::Showing, pub _events: Subscription }
 /// Minimized: where the bar is, and whether it was dragged there.
 #[derive(Clone, Copy)]
 pub(super) struct Small { at: Position, moved: bool }
@@ -102,7 +102,7 @@ impl Overlay {
             cx.background_executor().timer(REST).await;
             let _ = this.update(cx, |this, cx| {
                 if let Some(e) = &this.loot { e.update(cx, |e, cx| e.rest(cx)) }
-                this.give_back();
+                this.give_back(cx);
             });
         }));
         self.save_settings();

@@ -159,6 +159,12 @@ impl Overlay {
                 if filter.update(cx, |f, _| f.ready()) { break }
                 cx.background_executor().timer(std::time::Duration::from_millis(50)).await;
             }
+            // One that was let go is built again first.
+            let _showing = filter.update(cx, |f, cx| f.show(cx));
+            for _ in 0..200 {
+                if filter.update(cx, |f, _| f.built.is_some() || !f.was_built()) { break }
+                cx.background_executor().timer(std::time::Duration::from_millis(5)).await;
+            }
             let Some((built, area, prices)) = filter.update(cx, |f, _| Some((f.built.clone()?, f.area_level(), f.currency().on))) else { return };
             cx.background_spawn(async move { host.filter_takes(woke_filter_ui::takes::takes(&built, &items, area, prices)) }).await;
         }).detach();

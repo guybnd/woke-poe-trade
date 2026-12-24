@@ -166,8 +166,9 @@ fn get_device(
     } else {
         D3D11_CREATE_DEVICE_BGRA_SUPPORT
     };
-    // To measure what the driver's own threads take: not set in what ships.
-    let device_flags = if std::env::var_os("WOKE_ONE_DRIVER_THREAD").is_some() {
+    // Without threads of its own the driver takes some 18 MB less, and a window of ours is
+    // little work for it. `WOKE_ONE_DRIVER_THREAD=0` gives them back, to measure.
+    let device_flags = if std::env::var_os("WOKE_ONE_DRIVER_THREAD").is_none_or(|v| v != "0") {
         device_flags | D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS
     } else {
         device_flags

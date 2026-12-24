@@ -6,6 +6,7 @@ use crate::client::Inner;
 use crate::http::{Request, Response};
 use crate::job::lock;
 use std::collections::HashMap;
+use std::io::{Read as _, Write as _};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
@@ -26,7 +27,24 @@ type Heard = Box<dyn Fn(&str) + Send + Sync>;
 struct Answer {
     asked: f64,
     until: f64,
-    response: Arc<Response>,
+    response: Arc<Packed>,
+}
+/// An answer with its body packed: PoE 1's list is some MB of text, kept all the
+/// time and asked for again once or twice.
+struct Packed(Response);
+impl Packed {
+    fn of(r: &Response) -> Option<Packed> {
+        let mut to = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+        to.write_all(&r.body).ok()?;
+        let mut body = to.finish().ok()?;
+        body.shrink_to_fit();
+        Some(Packed(Response { status: r.status, headers: r.headers.clone(), body }))
+    }
+    fn open(&self) -> Option<Response> {
+        let mut body = Vec::new();
+        flate2::read::DeflateDecoder::new(&self.0.body[..]).read_to_end(&mut body).ok()?;
+        Some(Response { status: self.0.status, headers: self.0.headers.clone(), body })
+    }
 }
 
 #[derive(Default)]
@@ -111,7 +129,7 @@ impl Shared {
                 if let Some(a) = held.answers.get(&path).filter(|a| now < a.until) {
                     let (asked, response) = (a.asked, a.response.clone());
                     drop(held);
-                    return Ok((asked, (*response).clone()));
+                    return response.open().map(|r| (asked, r)).ok_or_else(|| "a kept price list doesn't open".into());
                 }
                 if !held.asking.iter().any(|(p, at)| *p == path && now - at < STUCK_MS) {
                     held.asking.push((path.clone(), now));
@@ -123,8 +141,8 @@ impl Shared {
         let asking = Asking(self, (path.clone(), asked));
         let response = c.transport.send(req)?;
         let good = good_for(&path, &response);
-        if let Some(ms) = good {
-            let kept = Answer { asked, until: asked + ms, response: Arc::new(response.clone()) };
+        if let Some(ms) = good && let Some(packed) = Packed::of(&response) {
+            let kept = Answer { asked, until: asked + ms, response: Arc::new(packed) };
             lock(&self.held).answers.insert(path.clone(), kept);
         }
         drop(asking);

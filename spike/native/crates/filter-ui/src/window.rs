@@ -99,7 +99,7 @@ impl Editor {
                 FilterEvent::Toast(t) => this.say(t.clone(), None, cx),
                 FilterEvent::Undoable(t, part, level) => this.say(t.clone(), Some(Undo::Settings(part.clone(), *level)), cx),
                 FilterEvent::Switched(t, back) => this.say(t.clone(), Some(Undo::Level(*back)), cx),
-                FilterEvent::Written(_) => {}
+                FilterEvent::Written(_) | FilterEvent::Rested => {}
             }),
         ];
         // What had the keyboard went away with its page: the window keeps the keys, so Ctrl+Z still works.

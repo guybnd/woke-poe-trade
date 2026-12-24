@@ -57,7 +57,7 @@ mod window;
 pub use card::{CardEvent, ItemCard};
 pub use follow::Back;
 pub use in_game::{GameFilter, GameRun, game_filter};
-pub use model::{Filter, FilterEvent, HOTKEYS};
+pub use model::{Filter, FilterEvent, HOTKEYS, Showing};
 pub use ladder::LEVEL_SHORT;
 pub use notes::{DockNote, DockReload};
 pub use store::{Disk, Market, app_version, keep_written};
