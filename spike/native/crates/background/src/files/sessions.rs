@@ -1,6 +1,6 @@
 //! Farming and Stacked Deck sessions: one file each, in league folders.
 //! Ported from main/src/woke/session-store.ts.
-use super::{league_name, names, now_ms, remove, safe_name, write};
+use super::{Turns, league_name, names, now_ms, remove, safe_name, write};
 use crate::json::{Out, fields, string, text};
 use serde::Deserialize;
 use serde_json::Value;
@@ -21,7 +21,7 @@ pub struct Records {
     /// putting them side by side.
     known: Mutex<Option<Vec<Record>>>,
     /// Held through a write, so two never cross.
-    writing: Mutex<()>,
+    writing: Turns,
 }
 
 #[derive(Deserialize)]
@@ -41,7 +41,7 @@ fn put(list: &mut Vec<Record>, r: Record) {
 
 impl Records {
     pub fn new(root: PathBuf) -> Self {
-        Records { root, known: Mutex::default(), writing: Mutex::default() }
+        Records { root, known: Mutex::default(), writing: Turns::default() }
     }
 
     fn file(&self, id: &str, league: &Value) -> PathBuf {
@@ -118,7 +118,7 @@ impl Records {
     }
 
     pub fn save(&self, s: &Value) -> Result<(), String> {
-        let _one = self.writing.lock().unwrap();
+        let _one = self.writing.wait();
         let r = self.record(s)?;
         let old = self.with(|l| l.iter().find(|o| o.id == r.id).map(|o| o.file.clone()));
         write(&r.file, &r.text)?;
@@ -133,7 +133,7 @@ impl Records {
 
     /// Only those not saved yet.
     pub fn save_many(&self, list: &[Value]) -> Result<(), String> {
-        let _one = self.writing.lock().unwrap();
+        let _one = self.writing.wait();
         for s in list {
             if self.with(|l| l.iter().any(|o| Some(o.id.as_str()) == s["id"].as_str())) {
                 continue;
@@ -146,7 +146,7 @@ impl Records {
     }
 
     pub fn remove(&self, id: &Value) -> Result<(), String> {
-        let _one = self.writing.lock().unwrap();
+        let _one = self.writing.wait();
         let Some(id) = id.as_str() else { return Ok(()) };
         if let Some(file) = self.with(|l| l.iter().find(|o| o.id == id).map(|o| o.file.clone())) {
             remove(&file)?;
