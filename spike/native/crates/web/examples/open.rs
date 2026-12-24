@@ -125,7 +125,7 @@ fn round(name: &str, data: &Path, port: u16, open: &dyn Fn(Options) -> Browser, 
         place: Place::At { x: 100, y: 60, w: 800, h: 600 },
         data: data.into(),
         new_windows_here: false,
-        login: Some((site.clone(), SESSION.into())),
+        login: Some((site.clone(), SESSION.into())), own: None
     });
     let ms = || from.elapsed().as_secs_f64() * 1000.;
     let window = wait(seen, "window", |s| if let Seen::Web(Event::Opened { window }) = s { Some(window) } else { None });
@@ -203,7 +203,7 @@ fn main() {
     let before = engines();
     for ms in [0, 60, 250] {
         let b = open(Options {
-            title: "Gone".into(), url: "about:blank".into(), place: Place::Middle { w: 520, h: 760 }, data: data.clone(), new_windows_here: true, login: None,
+            title: "Gone".into(), url: "about:blank".into(), place: Place::Middle { w: 520, h: 760 }, data: data.clone(), new_windows_here: true, login: None, own: None
         });
         std::thread::sleep(Duration::from_millis(ms));
         let from = Instant::now();
@@ -215,7 +215,7 @@ fn main() {
     }
     // Two at once share one browser: closing the first must leave the second whole.
     let two = || open(Options {
-        title: "Two".into(), url: format!("http://127.0.0.1:{port}/two"), place: Place::Middle { w: 520, h: 760 }, data: data.clone(), new_windows_here: false, login: None,
+        title: "Two".into(), url: format!("http://127.0.0.1:{port}/two"), place: Place::Middle { w: 520, h: 760 }, data: data.clone(), new_windows_here: false, login: None, own: None
     });
     let drawn = |s: Seen| matches!(s, Seen::Asked(p) if p == "/drawn").then_some(());
     let first = two();

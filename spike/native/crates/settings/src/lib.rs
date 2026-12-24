@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 
 pub mod dock;
 pub mod keys;
+pub mod merge;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Game { Poe1, Poe2 }

@@ -1,14 +1,16 @@
 #![cfg(windows)]
 //! The only places with a browser engine: a window for signing in to
-//! pathofexile.com, and one for the trade site beside a price check. Each is
+//! pathofexile.com, one for the trade site beside a price check, and one for
+//! the app's own tools that aren't native (`page`). Each is
 //! made when asked for, on a thread of its own; closed, its thread and every
 //! browser process end.
 //!
 //! The page is Edge's own engine (WebView2), which Windows has. The person
-//! types their details into the site's own page. Nothing here reads that page
+//! types their details into the site's own page. Nothing here reads a site's page
 //! or puts anything in it: no scripts, no messages, no autofill. Only the
 //! site's login cookie is asked for, once a page of the site has loaded.
 mod loader;
+pub mod page;
 pub mod vault;
 mod window;
 
@@ -23,9 +25,15 @@ pub enum Place {
     Middle { w: i32, h: i32 },
     /// Exactly here, with no frame, in real pixels.
     At { x: i32, y: i32, w: i32, h: i32 },
+    /// The same, hidden at first and see-through where the page is.
+    Over { x: i32, y: i32, w: i32, h: i32 },
 }
 
-#[derive(Clone, Debug)]
+/// A page of the app's own.
+#[derive(Clone)]
+pub struct Own { pub desk: page::Desk, /** Runs before the page's own scripts. */ pub script: String }
+
+#[derive(Clone)]
 pub struct Options {
     pub title: String,
     pub url: String,
@@ -36,6 +44,8 @@ pub struct Options {
     pub new_windows_here: bool,
     /// The site and the name of the cookie to hand over, "https://www.pathofexile.com" and "POESESSID".
     pub login: Option<(String, String)>,
+    /// Only the app's own page, at `page::SITE`; links to elsewhere are told as `Link`.
+    pub own: Option<Own>,
 }
 
 /// Not `Debug`: a login must not end up in a log.
@@ -47,16 +57,20 @@ pub enum Event {
     /// A page of the site loaded, and this is its login cookie. It may be a
     /// visitor's: only the site can say whose.
     Login(String),
+    /// The app's own page said this.
+    Said(String),
+    /// It wants this web page opened, in the player's own browser.
+    Link(String),
     /// It couldn't be made; `Closed` follows.
     Failed(String),
     /// The window is gone. False: its browser had to be ended by force.
     Closed { cleanly: bool },
 }
 
-enum Cmd { Show(bool), Go(String), Focus, Close }
+enum Cmd { Show(bool), Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
 
 #[derive(Default)]
-struct Line { window: isize, waiting: Vec<Cmd>, over: bool }
+struct Line { window: isize, waiting: Vec<Cmd>, answers: Vec<(u64, page::Answer)>, over: bool }
 
 /// Dropping it closes the window.
 pub struct Browser { line: Arc<Mutex<Line>> }
@@ -79,6 +93,11 @@ impl Browser {
     }
     pub fn show(&self, on: bool) { self.send(Cmd::Show(on)) }
     pub fn go(&self, url: impl Into<String>) { self.send(Cmd::Go(url.into())) }
+    /// To the app's own page.
+    pub fn say(&self, words: impl Into<String>) { self.send(Cmd::Say(words.into())) }
+    pub fn place(&self, x: i32, y: i32, w: i32, h: i32) { self.send(Cmd::Move([x, y, w, h])) }
+    /// What the page shows, as a PNG file; for tests.
+    pub fn picture(&self, file: PathBuf) { self.send(Cmd::Picture(file)) }
     /// To the front, with the keyboard.
     pub fn focus(&self) { self.send(Cmd::Focus) }
     pub fn close(&self) { self.send(Cmd::Close) }

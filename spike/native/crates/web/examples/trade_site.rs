@@ -15,7 +15,7 @@ fn main() {
     let from = Instant::now();
     let browser = Browser::open(Options {
         title: "Trade".into(), url: args[1].clone(), place: Place::At { x: 60, y: 40, w: 1300, h: 900 },
-        data: data.clone(), new_windows_here: false, login: None,
+        data: data.clone(), new_windows_here: false, login: None, own: None
     }, move |e| { let _ = tell.send(e); }).expect("thread");
     for (i, url) in args[1..].iter().enumerate() {
         if i > 0 { browser.go(url.clone()) }
