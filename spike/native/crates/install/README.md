@@ -70,7 +70,7 @@ anything the app had in memory, so it is never offered in "Report an issue".
 
 ## Microsoft's web view
 
-`WebView2Loader.dll` is beside the program (`tools/webview2-loader.sh`). The web
+`WebView2Loader.dll` is in the program itself (`crates/web/build.rs`). The web
 view itself is there on Windows 11 and nearly every Windows 10. When it isn't,
 setup fetches Microsoft's small installer in the background, checks that
 Microsoft signed it, and runs it for this user. The app can ask again:

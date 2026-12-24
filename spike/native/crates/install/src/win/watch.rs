@@ -95,7 +95,7 @@ pub fn run(root: &Root, args: Vec<String>) -> i32 {
     }
     let _ = unsafe { ReleaseMutex(one.0) };
     // Only now: setup and another start wait for the mutex, and a box can stay open for hours.
-    if let Some(w) = words { say(&who.name, &w, false) }
+    if let Some(w) = words { say(&who.name, &w, false); }
     code
 }
 
