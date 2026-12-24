@@ -150,9 +150,34 @@ fn grab_as(x: i32, y: i32, w: i32, h: i32, op: ROP_CODE) -> Vec<u8> {
 }
 /// Only of the stand-in's window. Says why when there's none.
 fn save(path: &str) -> Option<Rect> {
-    let ours = tree(std::process::id());
+    let ours = of_test();
     let done = shot::take(HWND(GAME.load(Ordering::SeqCst) as *mut _), |p| ours.contains(&p)).and_then(|p| shot::write(path, p.at.w, &p.pixels).map(|_| p.at));
     done.map_err(|why| println!("no picture {}: {why}", path.rsplit(['/', '\\']).next().unwrap_or_default())).ok()
+}
+
+/// All that runs for this test, also what a process that has ended started: those in one job with
+/// this one (guard.exe's), or, without a guard, what came of this process.
+fn of_test() -> Vec<u32> {
+    use windows::Win32::System::JobObjects::*;
+    let mut all = tree(std::process::id());
+    #[repr(C)]
+    struct List { all: u32, here: u32, ids: [usize; 512] }
+    let mut l = List { all: 0, here: 0, ids: [0; 512] };
+    if unsafe { QueryInformationJobObject(None, JobObjectBasicProcessIdList, &mut l as *mut _ as *mut _, size_of::<List>() as u32, None) }.is_ok() {
+        all.extend(l.ids[..(l.here as usize).min(512)].iter().map(|p| *p as u32));
+    }
+    all
+}
+/// Those of them that are the app itself, not its browser.
+fn apps() -> Vec<u32> {
+    let name = |pid| unsafe {
+        let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let (mut path, mut n) = ([0u16; 1024], 1024);
+        let ok = QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, windows::core::PWSTR(path.as_mut_ptr()), &mut n).is_ok() && WaitForSingleObject(p, 0) == WAIT_TIMEOUT;
+        let _ = CloseHandle(p);
+        ok.then(|| String::from_utf16_lossy(&path[..n as usize]).to_lowercase())
+    };
+    of_test().into_iter().filter(|p| name(*p).is_some_and(|n| n.ends_with("\\woke-app.exe"))).collect()
 }
 
 /// The app and every process it started: (working set, private) in MB.
@@ -887,12 +912,16 @@ fn take(chord: &str, n: i32) -> Result<(), String> {
 /// for that long, 0 to 1000, or "none" with nothing to play on. "take Ctrl+Alt+J" is another program that
 /// has that hotkey, "give" lets go of them all. "end" has the app quit as its menu does and says whether it
 /// did. A key by a name it doesn't know: "?? <name>", and nothing is pressed.
+/// "browser 9333 <folder>" is Edge without a window, asked by that port, all it keeps in that folder, and
+/// only this PC to reach; "browser" alone ends it. "none" where Edge isn't. It ends with this program too.
 /// "scene [1920x1080 900,500] <png>"
 /// shows a picture as the game, or that part of a black one, and says how big the game is now;
 /// "watch 700 Alt+Q" presses keys and says, as `reads` does, the ms until what they bring stands
 /// and how many pixels are other. Both want `READS` set, which has the game draw in its corner only.
-fn drive(shots: &str, child: &mut Kill, mut tell: std::process::ChildStdin, mut taken: i32) {
+/// "second" starts the app once more, "crash" has it die as of a memory fault.
+fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process::ChildStdin, mut taken: i32) {
     let app = child.0.id();
+    let mut web: Option<Kill> = None;
     let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
     let mouse = |flags, data: i32| { let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, mouseData: data as u32, ..Default::default() } } }; unsafe { SendInput(&[one], size_of::<INPUT>() as i32) }; };
     let go = |x: i32, y: i32| { unsafe { let _ = SetCursorPos(x, y); } nudge(1, 0); wait(60) };
@@ -922,8 +951,22 @@ fn drive(shots: &str, child: &mut Kill, mut tell: std::process::ChildStdin, mut 
                 use std::io::Write;
                 let _ = writeln!(tell, "quit").and_then(|_| tell.flush());
                 let from = Instant::now();
-                while matches!(child.0.try_wait(), Ok(None)) && from.elapsed() < Duration::from_secs(12) { wait(50) }
-                told = matches!(child.0.try_wait(), Ok(Some(_))).to_string()
+                // One it was started again by counts too.
+                let runs = |child: &mut Kill| matches!(child.0.try_wait(), Ok(None)) || !apps().is_empty();
+                while runs(child) && from.elapsed() < Duration::from_secs(12) { wait(50) }
+                told = (!runs(child)).to_string()
+            }
+            // The player starts it once more, the same way.
+            "second" => {
+                let mut two = Kill(Command::new(&start[0]).args(&start[1..]).stdin(Stdio::null()).stdout(Stdio::null()).spawn().expect("the app"));
+                let from = Instant::now();
+                while matches!(two.0.try_wait(), Ok(None)) && from.elapsed() < Duration::from_secs(5) { wait(20) }
+                told = if matches!(two.0.try_wait(), Ok(Some(_))) { format!("ended after {} ms", from.elapsed().as_millis()) } else { "still runs".into() }
+            }
+            // The app dies as of a memory fault. Started as a player does it's the second process: the first starts it again.
+            "crash" => {
+                let one = if start.iter().any(|a| a == "--title") { None } else { let all = apps(); tree(app).into_iter().skip(1).find(|p| all.contains(p)) }.unwrap_or(app);
+                told = unsafe { OpenProcess(PROCESS_TERMINATE, false, one).is_ok_and(|p| { let ok = TerminateProcess(p, 0xC000_0005).is_ok(); let _ = CloseHandle(p); ok }) }.to_string()
             }
             "wheel" => mouse(MOUSEEVENTF_WHEEL, n[0]),
             "drag" => {
@@ -939,6 +982,15 @@ fn drive(shots: &str, child: &mut Kill, mut tell: std::process::ChildStdin, mut 
             "sound" => told = sound(app, Duration::from_millis(n[0] as u64)).map_or("none".into(), |p| ((p * 1000.).round() as i32).to_string()),
             "got" => told = std::mem::take(&mut *GOT.lock().unwrap()).join(" "),
             "item" => *ITEM.lock().unwrap() = std::fs::read_to_string(rest).unwrap_or_default(),
+            "browser" => {
+                web = None;
+                if let Some((port, folder)) = rest.split_once(' ') {
+                    let edge = ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"].iter().filter_map(std::env::var_os).map(|d| std::path::Path::new(&d).join("Microsoft/Edge/Application/msedge.exe")).find(|f| f.exists());
+                    web = edge.and_then(|e| Command::new(e).args(["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--window-size=1600,1000", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"])
+                        .arg(format!("--remote-debugging-port={port}")).arg(format!("--user-data-dir={folder}")).arg("about:blank").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()).map(Kill);
+                    told = if web.is_some() { "up" } else { "none" }.into();
+                }
+            }
             "scene" => told = scene(rest).map_or_else(|why| format!("none: {why}"), |(w, h)| format!("{w} {h}")),
             "watch" => {
                 let (long, keys) = rest.split_once(' ').unwrap_or((rest, ""));
@@ -1199,7 +1251,7 @@ fn main() {
     if word == "drive" {
         std::thread::sleep(Duration::from_millis(wait));
         let tell = app.0.stdin.take().expect("its input");
-        drive(&shots, &mut app, tell, taken);
+        drive(&shots, &mut app, &a[cut + 1..], tell, taken);
         drop(app);
         return
     }

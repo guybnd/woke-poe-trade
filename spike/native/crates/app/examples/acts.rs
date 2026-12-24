@@ -587,7 +587,10 @@ fn lines_close_together(t: &mut Try) {
     let (late, lost) = (pasted(&got()), lost(&s));
     let all: Vec<String> = g.iter().map(|p| p[6..p.len() - 1].to_string()).chain(lost.iter().map(|l| l["rig dropped ".len()..].to_string())).collect();
     let note: Vec<&String> = s.iter().filter(|l| l.starts_with("note: Not sent: ")).collect();
-    t.say("five searches at once: the first ones in order, the rest told with one note over the game and never typed", all == ["a", "b", "c", "d", "e"] && !g.is_empty() && !lost.is_empty() && late.is_empty() && has(&s, "rig why busy") && !note.is_empty() && note.iter().all(|n| n.contains("the stash search. Too many at once")) && up.contains("a note"), format!("typed {g:?}, dropped {lost:?}, later {late:?}, notes {note:?}, on screen: {up}"));
+    // By what stands on the screen at one moment: a line for each note comes again whenever the list changes.
+    let most = s.iter().filter_map(|l| serde_json::from_str::<serde_json::Value>(l.strip_prefix("overlay where ")?).ok())
+        .map(|w| w["words"].as_array().map_or(0, |w| w.iter().filter(|w| w[0].as_str().is_some_and(|t| t.starts_with("Not sent"))).count())).max().unwrap_or(0);
+    t.say("five searches at once: the first ones in order, the rest told with one note over the game and never typed", most == 1 && all == ["a", "b", "c", "d", "e"] && !g.is_empty() && !lost.is_empty() && late.is_empty() && has(&s, "rig why busy") && !note.is_empty() && note.iter().all(|n| n.contains("the stash search. Too many at once")) && up.contains("a note"), format!("typed {g:?}, dropped {lost:?}, later {late:?}, notes {note:?}, at one time {most}, on screen: {up}"));
     t.stuck("five searches at once");
 }
 fn typing(t: &mut Try, other: HWND) {

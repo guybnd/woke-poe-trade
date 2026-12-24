@@ -7,11 +7,15 @@ import { createInterface } from 'node:readline'
 import { STOPS } from './safe.mjs'
 
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+/** What it answers, or undefined after `ms`. The clock isn't left running: the script would wait for it at its end. */
+export const within = (what, ms) => { let clock; return Promise.race([what, new Promise(resolve => { clock = setTimeout(resolve, ms) })]).finally(() => clearTimeout(clock)) }
 
 export class Session {
   /** @type {string[]} */ log = []
   /** The app's own guard stopped it: this script gave it a wrong folder. */ refused = null
   over = false; code = null; left = null
+  /** Why nothing more may be started: the real game, or a process of the app that is no test. */ halt = null
+  /** Told of each process of the app, whoever started it. */ onApp = null
   #hear = new Set()
   constructor (guard, program, args, env, folder) {
     this.from = Date.now()
@@ -20,6 +24,8 @@ export class Session {
     const line = l => {
       this.log.push(`${((Date.now() - this.from) / 1000).toFixed(2).padStart(7)}  ${l}`)
       if (l.startsWith('## left ')) this.left = l.slice(8)
+      if (l.startsWith('## stopped: ')) this.halt ??= l.slice(12)
+      if (l.startsWith('## app ')) this.onApp?.(l.slice(7))
       // It ends with code 78, which only the program that started it sees: this line is the sign.
       const no = l.indexOf(STOPS)
       if (no >= 0) { this.refused = l.slice(no); this.child.stdin.end(); setTimeout(() => this.over || this.child.kill('SIGKILL'), 5000).unref() }
@@ -27,11 +33,13 @@ export class Session {
     }
     const all = [this.child.stdout, this.child.stderr].map(s => { const r = createInterface({ input: s }); r.on('line', line); return new Promise(resolve => r.on('close', resolve)) })
     this.ended = new Promise(resolve => {
-      const end = code => { if (!this.over) Promise.race([Promise.all(all), sleep(1000)]).then(() => { this.over = true; this.code = code; for (const f of [...this.#hear]) f(null); resolve() }) }
+      const end = code => { if (!this.over) within(Promise.all(all), 1000).then(() => { this.over = true; this.code = code; for (const f of [...this.#hear]) f(null); resolve() }) }
       this.child.on('error', e => { line(`## failed: ${e.message}`); end(3) })
       this.child.on('exit', code => end(code ?? 1))
     })
   }
+  /** At once, and nothing more is started. */
+  end (why) { this.halt ??= why; this.child.kill('SIGKILL') }
   send (line) { if (!this.over) this.child.stdin.write(line + '\n') }
   /** Every line goes to `f`, and null at the end, until it answers other than undefined. */
   until (f) {
@@ -46,15 +54,15 @@ export class Session {
     if (this.over) return none('the test program had ended')
     const taken = this.until(l => (l === null ? none('the test program ended') : l.startsWith('## no picture ') ? false : l === '## picture taken' ? true : undefined))
     this.send(`guard picture ${file}`)
-    const got = await Promise.race([taken, sleep(5000)])
+    const got = await within(taken, 5000)
     return got === undefined ? none('no answer in 5 s') : got && fs.existsSync(file)
   }
   async close () {
     if (!this.over) {
       this.child.stdin.end()
-      await Promise.race([this.ended, sleep(12000)])
+      await within(this.ended, 12000)
       // Windows ends all it held when the guard goes.
-      if (!this.over) { this.child.kill('SIGKILL'); await Promise.race([this.ended, sleep(5000)]) }
+      if (!this.over) { this.child.kill('SIGKILL'); await within(this.ended, 5000) }
     }
     return this.left
   }

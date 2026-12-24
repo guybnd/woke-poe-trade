@@ -739,7 +739,7 @@ fn a_save_survives_a_change_of_games(cx: &mut TestAppContext) {
         let (filter, weak) = (r.filter.clone(), r.filter.downgrade());
         r.cx.update(|cx| { leaving.let_go(filter, cx); assert!(leaving.has(game, cx)) });
         // The overlay holds nothing of it from here on.
-        let (sent, dir, games, mut run, name) = (r.sent.clone(), r.dir.clone(), r.games.clone(), r.cx.clone(), r.filter.read_with(&r.cx, |f, _| f.file()));
+        let (sent, dir, games, run, name) = (r.sent.clone(), r.dir.clone(), r.games.clone(), r.cx.clone(), r.filter.read_with(&r.cx, |f, _| f.file()));
         r.dir = dir.with_extension("kept");
         drop(r);
         for _ in 0..20_000 {

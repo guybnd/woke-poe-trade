@@ -76,7 +76,7 @@ pub enum Event {
     Closed { cleanly: bool },
 }
 
-enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Vec<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed. */ Lean, Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
+enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Vec<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed; true clears what it can at once. */ Lean(bool), Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
 
 #[derive(Default)]
 struct Line { window: isize, waiting: Vec<Cmd>, answers: Vec<(u64, page::Answer)>, over: bool }
@@ -172,8 +172,9 @@ impl Browser {
     /// its page and takes back what memory it can; showing or telling it something wakes it.
     pub fn rest(&self, asleep: bool) { self.send(Cmd::Rest(asleep)) }
     /// The page works on, and the engine lets go of what it can make again:
-    /// pictures, compiled scripts. Showing it ends that.
-    pub fn lean(&self) { self.send(Cmd::Lean) }
+    /// pictures, compiled scripts. Showing it ends that. `clear`: at once, and not
+    /// only as it goes.
+    pub fn lean(&self, clear: bool) { self.send(Cmd::Lean(clear)) }
     pub fn go(&self, url: impl Into<String>) { self.send(Cmd::Go(url.into())) }
     /// To the app's own page.
     pub fn say(&self, words: impl Into<String>) { self.send(Cmd::Say(words.into())) }
