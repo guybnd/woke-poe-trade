@@ -10,7 +10,7 @@ WHO = {"test": "a", "script": "b", "person": "c", "guy": "d"}
 GROUPS = {"a": "needs no Windows test", "b": "can be scripted", "c": "needs a person at the laptop", "d": "needs the real game or Guy's sign-in"}
 RUNS, PARTS = {}, []
 # Not to be run yet: they would read or write the real user's folders. Out of windows-list.json.
-HELD = {"import", "filter-in-game", "desktop"}
+HELD = set()
 
 def R(run, start): RUNS[run] = start
 def slug(t): return re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")

@@ -111,7 +111,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 
 ## Run `import`
 
-**Don't run this yet**, not before native-spike-test-guard is in the build: until then it would use the real user's folders. Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_NATIVE_KEPT` (the app's own), both full paths, new for each run; the app stops with code 78 without them. A start WITHOUT `--title` (with it nothing is taken over) and an empty kept folder. In the made-up home, `AppData/Roaming/woke-poe-trade` is a made-up folder of today's app (the one `goldens/setup/storage.mjs --keep` and `crates/setup/tests/import.rs` make), copied fresh for each part. Take a list of every file's hash before and after.
+Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_NATIVE_KEPT` (the app's own), both full paths, new for each run; the app stops with code 78 without them. A start WITHOUT `--title` (with it nothing is taken over) and an empty kept folder. In the made-up home, `AppData/Roaming/woke-poe-trade` is a made-up folder of today's app (the one `goldens/setup/storage.mjs --keep` and `crates/setup/tests/import.rs` make), copied fresh for each part. Take a list of every file's hash before and after.
 
 | Id | Row | Group | Games | Who | Steps | What proves it | Needs first |
 |---|---|---|---|---|---|---|---|
@@ -201,7 +201,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 
 ## Run `desktop`
 
-**Don't run this yet**, not before native-spike-test-guard is in the build: until then it would use the real user's folders. Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_NATIVE_KEPT` (the app's own), both full paths, new for each run; the app stops with code 78 without them. A start WITHOUT `--title`: only this way are there an icon by the clock, setup and the admin question. The kept folder's `apt-data/config.json` names the stand-in's title as `windowTitle`, or the app looks for the real game. `woke-app.json` has `wizardShown`.
+Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_NATIVE_KEPT` (the app's own), both full paths, new for each run; the app stops with code 78 without them. A start WITHOUT `--title`: only this way are there an icon by the clock, setup and the admin question. The kept folder's `apt-data/config.json` names the stand-in's title as `windowTitle`, or the app looks for the real game. `woke-app.json` has `wizardShown`.
 
 | Id | Row | Group | Games | Who | Steps | What proves it | Needs first |
 |---|---|---|---|---|---|---|---|
@@ -247,7 +247,7 @@ One short session of Guy's, signed in, with the real game: about 20 minutes a ga
 
 ## Run `filter-in-game`
 
-**Don't run this yet**, not before native-spike-test-guard is in the build: until then it would use the real user's folders. Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_NATIVE_KEPT` (the app's own), both full paths, new for each run; the app stops with code 78 without them. As `filter`. The made-up home has `Documents/My Games/Path of Exile` and `Path of Exile 2`; the app stops if its filter folder is anywhere else. Only after Guy's yes: it needs a build with `IN_GAME` on.
+Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_NATIVE_KEPT` (the app's own), both full paths, new for each run; the app stops with code 78 without them. As `filter`. The made-up home has `Documents/My Games/Path of Exile` and `Path of Exile 2`; the app stops if its filter folder is anywhere else. Only after Guy's yes: it needs a build with `IN_GAME` on.
 
 | Id | Row | Group | Games | Who | Steps | What proves it | Needs first |
 |---|---|---|---|---|---|---|---|

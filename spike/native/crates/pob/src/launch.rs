@@ -129,6 +129,7 @@ mod win {
 
     impl Desk for Windows {
         fn documents(&self) -> PathBuf {
+            if let Some(at) = woke_home::at(woke_home::DOCUMENTS) { return at }
             unsafe {
                 let mut p = null_mut();
                 let ok = SHGetKnownFolderPath(&FOLDERID_Documents, 0, null_mut(), &mut p) == 0 && !p.is_null();
@@ -137,8 +138,13 @@ mod win {
                 out.map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join("Documents"))
             }
         }
-        fn programs(&self) -> Vec<PathBuf> { ["APPDATA", "ProgramFiles(x86)", "ProgramFiles"].iter().filter_map(std::env::var_os).map(PathBuf::from).collect() }
+        fn programs(&self) -> Vec<PathBuf> {
+            if let Some(home) = woke_home::at("") { return vec![home.join(woke_home::ROAMING), home.join("Program Files")] }
+            ["APPDATA", "ProgramFiles(x86)", "ProgramFiles"].iter().filter_map(std::env::var_os).map(PathBuf::from).collect()
+        }
         fn command(&self, scheme: &str) -> Option<String> {
+            // A test never finds the real Path of Building.
+            if woke_home::is_test() { return None }
             [(HKEY_CURRENT_USER, format!("Software\\Classes\\{scheme}\\shell\\Open\\command")), (HKEY_CLASSES_ROOT, format!("{scheme}\\shell\\Open\\command"))].into_iter().find_map(|(root, key)| {
                 let key = wide(key);
                 let mut buf = vec![0u16; 2048];

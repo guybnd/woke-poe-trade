@@ -7324,6 +7324,7 @@ dependencies = [
  "woke-desktop",
  "woke-dock",
  "woke-filter-ui",
+ "woke-home",
  "woke-install",
  "woke-live",
  "woke-loot",
@@ -7354,6 +7355,7 @@ dependencies = [
  "serde_json",
  "windows-sys 0.61.2",
  "woke-core",
+ "woke-home",
  "woke-net",
  "woke-prefs-lock",
 ]
@@ -7428,12 +7430,17 @@ dependencies = [
  "serde",
  "serde_json",
  "woke-core",
+ "woke-home",
  "woke-loot",
  "woke-net",
  "woke-panel",
  "woke-pob",
  "woke-ui",
 ]
+
+[[package]]
+name = "woke-home"
+version = "0.0.0"
 
 [[package]]
 name = "woke-install"
@@ -7444,6 +7451,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "windows 0.62.2",
+ "woke-home",
 ]
 
 [[package]]
@@ -7573,6 +7581,7 @@ dependencies = [
  "serde",
  "serde_json",
  "windows-sys 0.61.2",
+ "woke-home",
  "woke-net",
 ]
 
@@ -7620,6 +7629,7 @@ dependencies = [
  "serde_json",
  "windows 0.62.2",
  "woke-choices",
+ "woke-home",
  "woke-loot",
  "woke-pages",
  "woke-prefs-lock",

@@ -23,6 +23,7 @@ woke-screen = { path = "../screen" }
 woke-capture = { path = "../capture" }
 woke-background = { path = "../background" }
 woke-pob = { path = "../pob" }
+woke-home = { path = "../home" }
 woke-loot = { path = "../loot" }
 woke-live = { path = "../live" }
 woke-filter-ui = { path = "../filter-ui" }
