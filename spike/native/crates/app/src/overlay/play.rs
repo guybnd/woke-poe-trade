@@ -16,13 +16,14 @@ pub(super) fn new(settings: woke_dock::Shared, window: &mut Window, cx: &mut Con
 
 impl Overlay {
     /// The game is there, the overlay has the keyboard, the settings are open:
-    /// after anything that may have changed one of them. True: icons to be seen
-    /// while you play, so the window stays.
-    pub(super) fn playing(&self, cx: &mut Context<Self>) -> bool {
+    /// after anything that may have changed one of them.
+    pub(super) fn playing(&mut self, cx: &mut Context<Self>) {
         let covered = self.active && self.settings.borrow().widget("settings")["wmWants"] == "show";
         let (found, active) = (self.found, self.active);
-        self.play.update(cx, |p, cx| { p.state(found, active, covered, cx); p.core().wanted() })
+        let seen = self.play.update(cx, |p, cx| { p.state(found, active, covered, cx); p.core().wanted() });
+        self.see_play(seen);
     }
+    fn see_play(&mut self, on: bool) { if std::mem::replace(&mut self.play_seen, on) != on { self.on_screen() } }
     /// Prices and the league, for the bosses' worth.
     pub(super) fn price_play(&self, cx: &mut Context<Self>) {
         let Some((market, _)) = &self.market else { return };
@@ -37,7 +38,7 @@ impl Overlay {
                 self.tools.read(cx).told();
                 self.dock.update(cx, |_, cx| cx.notify());
             }
-            PlayEvent::Shown(on) => if !self.active && self.open.is_none() { platform::send(Cmd::Show(*on)) },
+            PlayEvent::Shown(on) => self.see_play(*on),
             PlayEvent::Open(id) => self.open_from_play(*id, window, cx),
             PlayEvent::Settings(page) => self.open_page(page, cx),
             PlayEvent::Search(text) => self.asked(&Said::StashSearch(text.clone()), window, cx),
