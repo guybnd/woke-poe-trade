@@ -70,8 +70,8 @@ pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
         cx.observe(&p.filter, |this: &mut Preview, _, cx| this.read(cx)).detach();
         cx.observe(&p.nav, |this, _, cx| this.read(cx)).detach();
-        let area = p.filter.read(cx).cfg.rest.get("fallbackAreaLevel").and_then(|v| v.as_u64()).map_or(83, |n| n.clamp(1, 100) as u16);
-        let area = first_area(p.filter.read(cx).poe2(), area);
+        let f = p.filter.read(cx);
+        let area = f.area_now().map_or_else(|| first_area(f.poe2(), f.area_level() as u16), |a| a as u16);
         let mut out = Preview { p, area, seed: 1, pile: Pile::Steps, against: Against::Off, ghosts: true, drops: vec![], picks: 0, sides: vec![], asked: None, other: None, comparing: false, turn: 0 };
         out.read(cx);
         out
@@ -165,6 +165,7 @@ impl Preview {
         let mut areas: Vec<(u16, SharedString)> = vec![(45, "Acts".into())];
         let poe2 = self.p.filter.read(cx).poe2();
         areas.extend([1, 10, 16].map(|t| (level_of(poe2, t), SharedString::from(format!("T{t}")))));
+        if let Some(now) = self.p.filter.read(cx).area_now().map(|a| a as u16).filter(|n| !areas.iter().any(|a| a.0 == *n)) { areas.push((now, format!("Now {now}").into())) }
         if !areas.iter().any(|a| a.0 == self.area) { areas.push((self.area, self.area.to_string().into())) }
         let set = { let this = this.clone(); on(move |a, _: &mut Window, cx: &mut App| this.update(cx, |t, cx| { t.area = a; t.read(cx) })) };
         let area = choose("preview-area", &self.area, areas, &self.p.popups, set).tooltip(tip("Area level the pile drops in"));
