@@ -11,7 +11,7 @@
   <!-- Tooltips dragged off their row while pinned (tooltip.ts parkTip). -->
   <GameTooltip v-for="p in parkedTips" :key="p.id" :parked="p" />
   <HelpCard />
-  <AppNotices />
+  <AppNotices v-if="!drawnNatively('notices')" />
   <ReportDialog v-if="reportDialogOpen" />
   <NewFilePopup v-if="newFilePopup" />
   <!-- 3.30 Wickerman module (remove with the league). -->
@@ -30,6 +30,7 @@ import GameTooltip from './ui/tooltip/GameTooltip.vue'
 import { parkedTips } from './ui/tooltip/tooltip'
 import HelpCard from './ui/HelpCard.vue'
 import AppNotices from './app/AppNotices.vue'
+import { drawnNatively } from './shared/native'
 import { reportDialogOpen } from './app/report'
 import { MainProcess } from '@/web/background/IPC'
 import { AppConfig, pushHostConfig, saveConfigQuietly } from '@/web/Config'
