@@ -90,7 +90,7 @@ Time the next price check and the next tool opened after it, with and without: n
 
 Each run as in section 1, in both games:
 
-1. `WOKE_MEMORY=5` writes the memory line into the log every 5 s. Beside the "tools:" lines it shows which window takes what, and what comes back.
+1. `WOKE_MEMORY=5` writes the memory line into the log every 5 s, and one "memory at …" line after each step of the start: what a step costs is the difference from the line before it. Beside the "tools:" lines it shows which window takes what, and what comes back.
 2. A build that says who holds the memory in the app itself: `cargo build -p woke-app --features heap` (not `--release`: it needs the symbols). Each "memory" line then names a file `heap-….txt` in the app's own folder: the largest holders with the calls that led to them. "in Rust's hands" in the line against "heaps" is what belongs to the driver, fonts and the browser's part.
 3. `WOKE_ONE_DRIVER_THREAD=1` starts the graphics driver without its own threads: does the app start lower, and does a price check stay as fast?
 4. Fewer browser processes: `set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --in-process-gpu --enable-features=NetworkServiceInProcess2`. The graphics and network parts (24 and 12 MB) then live in the browser's own process. On Linux, with our page, the whole browser goes from 151 to 141 MB after launch and from 204 to 192 after tools. Watch: does the memory line show both gone, does everything still open and draw, does the sign-in page load, is the first tool as fast? If one of the two spoils something, try the other alone.

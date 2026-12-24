@@ -857,7 +857,7 @@ impl Overlay {
                 return
             }
             let warm = this.update(cx, |this, cx| match books {
-                Ok(b) => { this.say(format!("data: read in {took:.1} ms")); this.use_books(b, cx); this.price_dock(cx); this.warm(game, cx) }
+                Ok(b) => { this.say(format!("data: read in {took:.1} ms")); crate::memory::step("item data"); this.use_books(b, cx); this.price_dock(cx); this.warm(game, cx) }
                 Err(e) => { this.say(format!("data: {e}")); false }
             });
             if !warm.unwrap_or(false) {
@@ -865,6 +865,7 @@ impl Overlay {
                 return
             }
             let _ = window.update(cx, |_, w, cx| w.draw(cx).clear(cx));
+            crate::memory::step("the first check drawn");
             if late(&this, cx) { return }
             let _ = this.update(cx, |this, cx| {
                 // A real check may have come first.
@@ -1936,7 +1937,9 @@ pub fn run(args: &[String]) {
     if log && told { woke_ui::places::on() }
     gpui_platform::application().run(move |cx| {
         let _starting = crate::faults::Starting;
+        crate::memory::step("the drawing library");
         start(offline, cx);
+        crate::memory::step("fonts");
         cx.bind_keys([KeyBinding::new("escape", Escape, Some("Overlay")), KeyBinding::new("ctrl-w", Escape, Some("Overlay"))]);
         let (tx, mut heard) = mpsc::unbounded();
         let (word, mut words) = mpsc::unbounded();
@@ -1951,6 +1954,7 @@ pub fn run(args: &[String]) {
         let host = Host::new(word.clone(), !test, offline);
         #[cfg(feature = "test-build")]
         crate::made_up::listen(host.clone());
+        crate::memory::step("the host of the pages");
         if !listen.is_empty() { let host = host.clone(); std::thread::spawn(move || host.listen(&listen)); }
         if !test { crate::admin::start(host.setup.clone(), word) }
         looks::first(|| host.setup.page_storage(), cx);
@@ -2074,6 +2078,7 @@ pub fn run(args: &[String]) {
                 let _ = tx.unbounded_send(e);
             });
             crate::performance::mark("overlay window created");
+            crate::memory::step("the overlay's window");
             platform::calm(handle);
             platform::send(Cmd::Overlay(handle));
             let _ = win.update(cx, |this, _, cx| this.apply_settings(cx));
