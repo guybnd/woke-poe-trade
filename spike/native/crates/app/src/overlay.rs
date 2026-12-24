@@ -337,6 +337,8 @@ impl Overlay {
             Event::InZone(on) => self.hover(on, cx),
             // The dock's, once it asks for them (platform::set_hit_areas).
             Event::MouseOver(_) | Event::Pressed { .. } | Event::KeyboardLost | Event::Alt(_) => {}
+            // For whoever asked with `platform::type_line`: the dock, once it does.
+            Event::Line { .. } => {}
             Event::ChatFailed { text } => {
                 game_actions::hand(game_actions::chat_dropped(&text));
                 if let Some((t, _)) = self.whisper.take_if(|w| w.1 == text) { let _ = t.update(cx, |t, cx| t.not_sent(cx)); }
@@ -1424,7 +1426,7 @@ impl Render for Overlay {
                             }, |_, _, _, _| ()).absolute().size_full()
                         };
                         div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(x).top(at.y).child(look::window(z, card.clone())).child(measure(size)))
-                            .child(div().occlude().absolute().left(lists).top(at.y).child(look::window(z, side.clone())).child(measure(side_size)))
+                            .child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(lists).top(at.y).child(look::window(z, side.clone())).child(measure(side_size)))
                     }
                 };
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };

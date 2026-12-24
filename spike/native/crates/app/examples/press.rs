@@ -964,6 +964,12 @@ fn main() {
     std::thread::sleep(Duration::from_millis(1500));
     println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
     memory(pid);
+    // Its places are read off a screen of that size; at any other it clicks beside them.
+    if word == "keys" && ((sw, sh) != (1024, 768) || unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(HWND(h as *mut _)) } != 96) {
+        println!("keys needs a 1024x768 screen at 100 %. On any other: node tools/drive/keys.mjs <1 or 2>, which asks the page for its places.");
+        drop(app);
+        std::process::exit(2);
+    }
     if word == "keys" {
         let fine = play(&shots, &std::fs::read_to_string(&files[0]).unwrap(), (sw, sh), h, pid);
         drop(app);
