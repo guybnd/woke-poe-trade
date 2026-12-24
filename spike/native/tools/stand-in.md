@@ -43,8 +43,9 @@ picture; a page's stash search with the game in front and with the overlay open,
 Shift held; nothing typed with another program in front; an item key with Alt
 held; no item under the mouse; hide all; Back beside everything. On the dock's
 places also: hover, pointer, right click, wheel, drags, a place that moves along
-or starts taking clicks, a chat line asked for by a click, and the game coming
-back when Windows has given the front to nobody. After each
+or starts taking clicks, a chat line asked for by a click. With nobody in front, after
+a click on another program's overlay that refuses the front: F5 and a click on a
+place bring the game back and type once, a line with neither is dropped. After each
 group: no key stuck, neither for the game nor for Windows.
 
 `--rig` does nothing without `--title`, and is off unless asked for.
