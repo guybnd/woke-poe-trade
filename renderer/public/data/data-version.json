@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 127,
+  "version": 128,
   "files": {
     "en": {
       "items": "10b4c70217931804b4ecb4674e818b9e0e688f15ac105713ead348aa3a39a44f",
@@ -19,8 +19,8 @@
       "stats": "9ee21a76923483500ee3c8d5bd9df94f07aa69175ad598a25487245fbcf47ab8"
     },
     "poe2/en": {
-      "items": "e688866b0f003ebdc13c04c85438c0bfd8c32eb8e455a44426a7e7199653f06f",
-      "stats": "9e0e1ad30e362dfe83978ebf362a60a1ae63b9ceb9b0a32e047256d776155b95"
+      "items": "b31e1141dc8b19cc6eb13c528e820a67ce9678ab5a04ce3c0b1969f4953560a5",
+      "stats": "0b3eec733803ce0140272f6a9b7f4986d6a0f4bd580bf4625b059ade6474b8d2"
     }
   },
   "shared": {
@@ -48,30 +48,30 @@
     "tips/keywords.json": "bd6be60d2c46b60d20c4373bd880589c05581ab2abffb6f5f4095749265933ee",
     "poe2/affinities.json": "8f087838195172fcca74068d85a428a535020d1890d166f92b71bc5b8415c754",
     "poe2/bespoke-pools.json": "066f0d81b212a15e085f54cc6ecdf618169ce8b6ec2d749113aad18815fd16de",
-    "poe2/areas.json": "165b0b0b9a786d2e347b43177bf02e43646afb9c91acc0050fb3394e5dbb6181",
-    "poe2/base-drops.json": "d5f7f74159e584a6da0c051866d88a5eff227cf1d7ca0e511ef8b056638b8bfd",
-    "poe2/bosses.json": "5cdcaafabfc3ae25e5c9c24da9713d1686eb7bc197f6f1fab48055ce966bb990",
+    "poe2/areas.json": "fd109b99d8cd8f062f0af12ee9a48d57444aab79aa4a1331ef4ee020a5c919cb",
+    "poe2/base-drops.json": "12991f0353c199d3a2b4ba2dae80a3d47883556737bbb209ceedc60e9c66ea5e",
+    "poe2/bosses.json": "99f527163cb838a7d253bd8038759802d5c31366252a0e5d66467df6f2300c4c",
     "poe2/campaign-route.json": "20467a5e50d476d2d27a411b158504d18001551b7fa52dc897fc190fb38444d3",
-    "poe2/corruption.json": "2829fb6b7f278398047c5a90c6556fdfb0938b9c11d1a585a9613d4ebcc0289d",
-    "poe2/forgemarks.json": "d51266b2a6c45d1dc9d5943333ba0ebd63aaf2e748b9aec6ed03ebdd19e37286",
-    "poe2/emotions.json": "dd4a7f2d55d39c4deadc8b2aef51b2d11f929e5a0140ecb52411ba31bf6703a1",
+    "poe2/corruption.json": "042b3be373d5c4c79d4ff246b1466d498305803b0b5204e9637ef02e436e6774",
+    "poe2/forgemarks.json": "f3b885cc44422ebc09da4601132ec0c85ea7f913dc584f036eba7ce4fcd08087",
+    "poe2/emotions.json": "96f7cf4d481a3209dc603a779d0162551f853154151a142bb929b8d7eab5173b",
     "poe2/corruption-special.json": "2bc1750b54c5374831a13f6333eda5d0d692b89fac4853ca442ba393a6fe30bf",
-    "poe2/expedition-mods.json": "9a64c05445904b5a0ca07b685a285b695aa412607a95c2dc827bdd471cb2464f",
-    "poe2/filter-names.json": "3bd76525e8328907126890ab874a0683f217d0d82ccaa5cee33d1aeb5cdf5f5e",
-    "poe2/gem-levels.json": "8b7ea1996595c153b495b14d67f89a2a2cdc923fc18425541a98ede11b6d683e",
-    "poe2/item-text.json": "ec49d010510f8f387a3d77a1e2503730f50bbdd778c83ef36ccf4b01c6510780",
-    "poe2/maps.json": "5faf83843387ec0002e6f50457a0ce507ee130a90d9d92980497672ca675b15d",
-    "poe2/mod-tiers.json": "cde4d7e6b51cbfda6f435058a1c5dbd2d21b3c3ac52bb9533b2d6dd19823c1d7",
-    "poe2/explicit-pools.json": "605e8e1ac07cc9d10f4e267c71f635677cf9f3a06168ed4d1435b5225d06743e",
-    "poe2/passive-tree.json": "8f8aa7d413c901dccecc02bc1999c1d1bfb738fd5a087195039cea60afafc6a2",
-    "poe2/trials.json": "5a00c77016775a6923392b2e7a199dac01bb49f3a39df9f744f90fa5edeeae89",
-    "poe2/uniques.json": "795d77d7f29bd3d1e1c05734e24ed2de187757a7b64babb6bcd050bce14d8fe2",
-    "poe2/waystone-mods.json": "723ab5d180b208aefcb890ded9ea8e06a1ab0fef2819ee2ee0b720024578b050",
+    "poe2/expedition-mods.json": "7a885e324ee8fa82231b81e056f7c3d4ca3382b88c4871c2ad9daf0c4616fa31",
+    "poe2/filter-names.json": "24e99fd48ba88f1d281d9d9833c3eacfc3ddc37f9fddcd05cfe5845744038e18",
+    "poe2/gem-levels.json": "4a8f6160e87953f4ee128105c570ef43cd7ab1efa2a03b367e30911280259ebd",
+    "poe2/item-text.json": "ecdee89297c1981349dcbbbd6cf877cd5b4f484fd8d87c7b40c7fef9f0d76780",
+    "poe2/maps.json": "76961c6d6896b7ce589a05d0836216b70d1d66cd50325516109be53799e934b8",
+    "poe2/mod-tiers.json": "da358310aa0be067a6dabdcf0a317c2311d6def0403d77f0d7ae6a023fa7e011",
+    "poe2/explicit-pools.json": "111775340f951081889d74e25a76b86aa2da34549a5f5a7a33af51a71bb77811",
+    "poe2/passive-tree.json": "4b7ae0647e59e02f7b8f18dcaf6cd044a000733954af604ea78ec55eb6640da4",
+    "poe2/trials.json": "17c556f209e4dc58be2972e2e6d79d42e48bc78ae5d14a70e48e86beed38e7f4",
+    "poe2/uniques.json": "f46d270444f1fc831c19b372fb25aae93151fe5c56044eb38c0b22240d99ae0c",
+    "poe2/waystone-mods.json": "311cba96c296681888f8926e4380d2097ffc3d87db7cf83fd165e06a30fc0fbd",
     "poe2/day1-prices.json": "e06dcc37ca2632592f2b29299e6beefd379a05c821d03075db5924ac690d0cb9",
     "poe2/exchange-groups.json": "9a326bcf617567e763fc75b4080087c03506947aa0d640d65b1b1c247e80a483",
     "poe2/unique-no-trade.json": "375af32c416c3b46cfd00a62af511bd47fe203ac462f77263bdce2050ab79567",
-    "poe2/quest-items.json": "870e8a4f009a96881bdeb153dac4580e2430f30fb98c2a7e930042c0eb56f607",
-    "poe2/keywords.json": "f66c07d6b4a7182b9da01c13f943b875269d0eb58389b8be38323b5e26026102"
+    "poe2/quest-items.json": "bacaaa438b9201ba7fa54d10ec2ec5f37e8d7e9c69970459d2843ca0f93c8214",
+    "poe2/keywords.json": "a57a5fc8a5ff2ae60b9cf30cb9341f2fc0c2ba7fda29e9e4a803e0b230319181"
   },
   "formats": {
     "poe2": 1

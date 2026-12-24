@@ -86,7 +86,7 @@ for (const r of gems) {
 }
 const py = path.join(tmp, 'webp.py')
 fs.writeFileSync(py, "import sys\nfrom PIL import Image\na = sys.argv[1:]\nfor s, d in zip(a[0::2], a[1::2]):\n    Image.open(s).save(d, 'WEBP', quality=72, method=6)\n")
-for (let i = 0; i < pairs.length; i += 40) execFileSync('python', ['-I', py, ...pairs.slice(i, i + 40)], { stdio: 'inherit' })
+for (let i = 0; i < pairs.length; i += 40) execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-I', py, ...pairs.slice(i, i + 40)], { stdio: 'inherit' })
 fs.rmSync(tmp, { recursive: true, force: true })
 
 const sorted = Object.fromEntries(Object.entries(list).sort(([a], [b]) => a.localeCompare(b)))

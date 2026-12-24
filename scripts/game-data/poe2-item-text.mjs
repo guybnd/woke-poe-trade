@@ -19,9 +19,11 @@
 // it bare. A trap's text is the skill it grants (ItemInherentSkills); most
 // traps grant none and have no text.
 //
-// What the game's tables don't hold (a tablet's stat lines, an essence's
-// outcomes after its description) the build carries over from the file it
-// replaces: see mergeItemText.
+// An essence's outcomes follow its description, as its tooltip lists them:
+// "... guaranteed modifier Staff or Wand: <the mod's line>" (essenceOutcomes).
+//
+// What the game's tables don't hold (a tablet's stat lines) the build carries
+// over from the file it replaces: see mergeItemText.
 
 import { statText } from './stat-text.mjs'
 
@@ -49,6 +51,48 @@ export function plain (s) {
 
 const sortKeys = (o) => Object.fromEntries(Object.entries(o).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0))
 const hidden = (name) => !name || /^\[/.test(name)
+
+/**
+ * An essence's row as it ships. Apps up to 1.330.47 don't know Trap as a kind of
+ * gear and ran it into the line before, so `text` leaves it out and `now` has the
+ * whole text, which this app reads (src/assets/data/poe2/wiki.ts). `now` can go
+ * once apps that old no longer matter.
+ */
+export const forReleasedApps = (row) => row.text?.includes(', Trap or ')
+  ? { ...row, text: row.text.replaceAll(', Trap or ', ' or '), now: row.text }
+  : row
+
+/**
+ * What each essence adds, by its base's row number: "Belt or Ring: +(30-39) to
+ * maximum Life Boots: ...", one part per kind of gear, in the game's order.
+ */
+export async function essenceOutcomes (game, words) {
+  const [essences, essenceMods, targets, mods, stats] = await Promise.all([
+    game.table('Essences', ['BaseItemType']),
+    game.table('EssenceMods', ['Essence', 'TargetItemCategory', 'Mod', 'DisplayMod', 'Text']),
+    game.table('EssenceTargetItemCategories', ['Text']),
+    game.table('Mods', [1, 2, 3, 4, 5, 6, 7, 8].flatMap(k => [`Stat${k}`, `Stat${k}Value`])),
+    game.table('Stats', ['Id'])
+  ])
+  const out = new Map()
+  for (const e of essenceMods) {
+    // Its own line ("Mark of the Abyssal Lord"), else the mod the game shows
+    // for one that adds one of several, else the mod it adds.
+    let line = plain(e.Text)
+    const mod = mods[e.DisplayMod ?? e.Mod]
+    if (!line && mod) {
+      const values = {}
+      for (let k = 1; k <= 8; k++) if (mod[`Stat${k}`] != null) values[stats[mod[`Stat${k}`]].Id] = mod[`Stat${k}Value`]
+      line = words.lines(values).map(plain).filter(Boolean).join(' ')
+    }
+    // "Ranged Weapon" by its classes, as the other groups name theirs.
+    const slot = plain(targets[e.TargetItemCategory]?.Text).replace('Ranged Weapon', 'Bow, Trap or Crossbow')
+    if (!line || !slot) continue
+    const base = essences[e.Essence].BaseItemType
+    out.set(base, [...out.get(base) ?? [], `${slot}: ${line}`])
+  }
+  return new Map([...out].map(([base, parts]) => [base, parts.join(' ')]))
+}
 
 /**
  * @param game openGame('poe2')
@@ -157,6 +201,7 @@ export async function poe2ItemText (game, opts = {}) {
     if (limit) out.limit = plain(String(limit.Text ?? '').replace('{0}', String(limit.Limit))) || String(limit.Limit)
     return out
   }
+  const outcomes = await essenceOutcomes(game, words)
   const stackables = {}
   for (const b of bases) {
     const cls = classes[b.ItemClass]?.Id
@@ -164,7 +209,7 @@ export async function poe2ItemText (game, opts = {}) {
     const c = currencyOf.get(b._index)
     const fruit = fruitOf.get(b._index)
     const row = { class: cls }
-    const description = plain(c?.Description ?? fruit?.Description)
+    const description = [plain(c?.Description ?? fruit?.Description), outcomes.get(b._index)].filter(Boolean).join(' ')
     const directions = plain(c?.Directions ?? fruit?.PCPrompt)
     // A rune or soul core's description is how it's used ("Place into an
     // empty Augment Socket..."), as the wiki keeps it.
@@ -184,7 +229,7 @@ export async function poe2ItemText (game, opts = {}) {
       const text = granted.map(gemText).filter(Boolean).join(' ')
       if (text) row.text = text
     }
-    stackables[b.Name] = row
+    stackables[b.Name] = outcomes.has(b._index) ? forReleasedApps(row) : row
   }
   return { gems: sortKeys(gems), stackables: sortKeys(stackables), flasks: await poe2Flasks(game, words), unworded }
 }
@@ -294,10 +339,12 @@ export function mergeItemText (game, old, known) {
       const merged = { ...prev, ...row }
       if (row.text && prev.text && prev.text.length > row.text.length) {
         if (prev.text.startsWith(row.text)) merged.text = prev.text
-        else reworded.push(`${kind}: ${name}`)
+        // An essence's row has its outcomes: nothing is lost.
+        else if (!/\bEssence\b/.test(name)) reworded.push(`${kind}: ${name}`)
       }
+      if (!row.now) delete merged.now
       // Keep the old file's key order, so a diff shows only real changes.
-      rows[name] = Object.fromEntries([...new Set([...Object.keys(prev), ...Object.keys(row)])].map(k => [k, merged[k]]))
+      rows[name] = Object.fromEntries([...new Set([...Object.keys(prev), ...Object.keys(row)])].map(k => [k, merged[k]]).filter(([, v]) => v !== undefined))
     }
     for (const [name, row] of Object.entries(old?.[kind] ?? {})) if (!rows[name]) { rows[name] = row; kept.push(`${kind}: ${name}`) }
     out[kind] = sortKeys(rows)
