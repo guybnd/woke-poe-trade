@@ -14,7 +14,9 @@
 //
 // Needs main built with `node build/script.mjs --prod` and the overlay built
 // (`renderer: npx vite build`). It uses the files the installer packs, not the
-// installed app, and a data folder of its own.
+// installed app, and a data folder of its own. WOKE_TEST_TITLE="Some title" names
+// the stand-in "Some title 1" or "Some title 2" instead of the game, so another copy of
+// the app that waits for the real game can stay open.
 import { spawn, execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -70,7 +72,9 @@ if (hidden && !process.env.WOKE_ON_HIDDEN_DESKTOP) {
 }
 
 async function run (game, deskExe) {
-  const { title, item, line, league } = GAMES[game]
+  const { item, line, league } = GAMES[game]
+  const ownTitle = process.env.WOKE_TEST_TITLE
+  const title = ownTitle ? `${ownTitle} ${game.slice(-1)}` : GAMES[game].title
   const itemFile = path.join(root, 'testing/fixtures', item)
   const dir = path.join(stage, game)
   const appDir = path.join(dir, 'app')
@@ -159,6 +163,7 @@ async function run (game, deskExe) {
     if (!saved.ok || !quit.ok) return failed
     const config = JSON.parse(fs.readFileSync(configFile, 'utf8'))
     league(config, { list: ['Standard'], known: ['Standard'] })
+    if (ownTitle) config.windowTitle = title
     fs.writeFileSync(configFile, JSON.stringify(config))
     fs.rmSync(path.join(data, 'door'))
     app = start(); listen()
@@ -240,8 +245,16 @@ async function run (game, deskExe) {
     await wait(200)
     if (await ask('inFront') === 'game') {
       check((await door('state')).focused, 'Windows refuses the overlay the front, Electron says it has it')
+      // Asked once: the app takes the overlay back by itself after a moment, hotkeys and all.
+      const kept = await hotkeys(true)
+      check(kept === true, 'and the hotkeys stay on for the game', JSON.stringify(kept))
       await ask('front', 'other')
       await expect('another program still hides the overlay', gone)
+      await expect('and lets go of the hotkeys', () => hotkeys(false))
+      await until(() => inFront('other'))
+      await ask('got', 'other')
+      await ask('press', 'Ctrl+D')
+      await expect('which then reach that program', async () => (await ask('got', 'other')).some(k => /^D\+/.test(k)))
       await ask('front', 'game')
       await expect('and the game brings it back', onGame)
       await ask('min', 'game')
@@ -253,6 +266,25 @@ async function run (game, deskExe) {
       await expect('and it takes clicks again', async () => (await overlay())?.clickThrough === false)
       await ask('press', 'Escape')
       await expect('and Escape still closes it', () => inFront('game'))
+
+      // The same refusal, and a hotkey pressed in the game.
+      await ask('press', 'Ctrl+C')
+      await door('askFront')
+      await wait(200)
+      const refused = await ask('inFront') === 'game'
+      check(refused, 'Windows refuses the overlay the front again', 'it gave it, so a hotkey after a refusal was not checked')
+      if (refused) {
+        await ask('got', 'game')
+        await ask('press', 'Shift+Space')
+        await wait(200)
+        const got = await ask('got', 'game')
+        check(!got.some(k => k.startsWith('Space')), 'and Shift + Space in the game goes to the app, not the game', JSON.stringify(got))
+      }
+      await ask('front', 'other')
+      await expect('another program hides the overlay after that too', gone)
+      await expect('and lets go of the hotkeys again', () => hotkeys(false))
+      await ask('front', 'game')
+      await expect('and the game brings both back', async () => { const r = await onGame(); return r === true ? hotkeys(true) : r })
     } else {
       check(false, 'Windows refuses the overlay the front', 'it gave it, so what follows a refusal was not checked')
       await ask('front', 'game')
