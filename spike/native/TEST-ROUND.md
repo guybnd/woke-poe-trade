@@ -67,6 +67,7 @@ The bar there is 246 and 280, so 15 MB must go after use. PoE 1's bar is 234 and
 ### What has been tried and found
 
 - **The page's garbage** is worth 26 to 38 MB on Linux and next to nothing on Windows (the page stayed at 92). What stays there: 17 MB of decoded pictures, 8 of loaded ones, 25 of scripts, the rest the page itself.
+- **The page's pictures.** With item pictures in the Linux run (`PICTURES=item.png`), telling the browser that memory is short gives back 20 of 158 MB there, and the garbage another 14. The quieter "low memory" level gives back neither. Not measured on Windows yet.
 - **Item data, price lists, window art and fonts** aren't it in the app: on Linux, with a check of 17 kinds of items opened and closed, everything Rust holds for the price check is 15 MB for both games together, and it doesn't grow. So most of the 84 belongs to the graphics driver, Windows' fonts and the browser's part inside our process.
 - **The script engine's switches** (`--optimize-for-size`, `--max-semi-space-size=1`) save 10 to 15 MB while tools are in use and next to nothing after.
 

@@ -75,7 +75,7 @@ pub fn follow() {
     let Some(each) = std::env::var("WOKE_MEMORY").ok().and_then(|s| s.parse().ok()).filter(|s| *s > 0) else { return };
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(each));
-        let line = format!("memory now: {}", line());
+        let line = format!("memory now: {}", now());
         crate::faults::note(&line);
         println!("{line}");
     });
@@ -98,22 +98,22 @@ pub fn let_go() {
     }
 }
 
-/// `line`, and in a build that knows (heap.rs) who holds it, in a file of its own.
-pub fn full(when: &str) -> String {
-    let line = line();
+/// For the log. A build that knows who holds the memory (heap.rs) writes that
+/// down in a file of its own, and names it. Not on the window's thread.
+pub fn line() -> String {
+    let line = now();
     #[cfg(feature = "heap")]
-    {
+    let line = {
         static FILES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
         let name = format!("heap-{}-{}.txt", unsafe { GetCurrentProcessId() }, FILES.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
-        let told = std::fs::write(crate::paths::kept().join(&name), crate::heap::list(&format!("{when}: {line}"))).map_or_else(|e| e.to_string(), |()| name);
-        return format!("{line}; {told}");
-    }
-    #[cfg(not(feature = "heap"))]
-    { let _ = when; line }
+        let told = std::fs::write(crate::paths::kept().join(&name), crate::heap::list(&line)).map_or_else(|e| e.to_string(), |()| name);
+        format!("{line}; {told}")
+    };
+    line
 }
 
-/// Takes some 10 ms: not on the window's thread.
-pub fn line() -> String {
+/// Takes some 10 ms.
+fn now() -> String {
     let me = unsafe { GetCurrentProcessId() };
     let ours = woke_pages::desk::family(|_| true);
     // SAFETY: a plain struct whose size is given, and every handle closed.

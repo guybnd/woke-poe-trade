@@ -742,7 +742,7 @@ impl Overlay {
                     // What reading the item data and starting up left behind.
                     let _ = this.update(cx, |this, _| this.give_back());
                     cx.background_executor().timer(Duration::from_secs(20)).await;
-                    let memory = cx.background_spawn(async { crate::memory::full("a minute after launch") }).await;
+                    let memory = cx.background_spawn(async { crate::memory::line() }).await;
                     let _ = this.update(cx, |this, _| this.say(format!("memory a minute after launch: {memory}")));
                 }).detach();
                 cx.notify();
