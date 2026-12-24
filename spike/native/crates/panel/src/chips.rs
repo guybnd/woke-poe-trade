@@ -1,4 +1,5 @@
 //! The quiet facts of the header: dust, High roll, Base price. Worked out when the check opens or changes.
+use woke_ui::places::Placed as _;
 use super::Panel;
 use super::cards::Special;
 use super::gem_versions::Gem;
@@ -67,7 +68,7 @@ pub(crate) fn pill(id: &'static str) -> Stateful<Div> { pill_at(id, 1.) }
 /// In the window a pill is Inter; the instant card draws it `zoom` times as big, in the card's own small caps.
 pub(crate) fn pill_at(id: &'static str, zoom: f32) -> Stateful<Div> {
     let z = |v: f32| px(v * zoom);
-    div().id(id).flex().flex_none().items_center().gap(z(4.)).h(z(20.)).px(z(8.)).rounded(z(10.)).border_1().border_color(LINE_STRONG)
+    div().placed(id).flex().flex_none().items_center().gap(z(4.)).h(z(20.)).px(z(8.)).rounded(z(10.)).border_1().border_color(LINE_STRONG)
         .map(|d| if zoom > 1. { d.label(z(11.5)) } else { d.num(SM) }).line_height(z(18.)).whitespace_nowrap().text_color(FG)
 }
 pub(crate) fn alpha(a: f32, colour: Rgba) -> Rgba { Rgba { a, ..colour } }
@@ -118,7 +119,13 @@ impl Panel {
     }
     /// Asks for the files and prices only this kind of item needs.
     pub(crate) fn load_chips(&mut self, cx: &mut Context<Self>) {
-        if let Some(p) = &self.parts { Special::load(&p.about, false, cx, |this: &mut Panel, _| this.price_special()) }
+        if let Some(p) = &self.parts {
+            Special::load(&p.about, false, cx, |this: &mut Panel, _| this.price_special());
+            super::own::Own::load(&p.about, cx, |this: &mut Panel, cx| {
+                this.price_special();
+                if let Some(p) = &this.parts { p.verdict.update(cx, |_, cx| cx.notify()); p.mark.update(cx, |_, cx| cx.notify()) }
+            });
+        }
         self.load_strips(cx);
         self.load_rune_art(cx);
     }
@@ -171,7 +178,7 @@ impl Panel {
         let mut out: Vec<AnyElement> = vec![];
         if let Some(dust) = self.item.dust_equivalent.filter(|d| *d > 0.) {
             let n = js::locale(dust);
-            out.push(div().id("dust").flex().flex_none().items_center().gap(px(2.)).px(px(8.)).num(MD).text_color(DIM).whitespace_nowrap()
+            out.push(div().placed("dust").flex().flex_none().items_center().gap(px(2.)).px(px(8.)).num(MD).text_color(DIM).whitespace_nowrap()
                 .child(picture("dust.png", 20.)).child(n.clone()).tooltip(tip(format!("Disenchanting: {n} Kalguuran dust"))).into_any_element());
         }
         if let Some(d) = &x.dust {
@@ -190,7 +197,7 @@ impl Panel {
                 .on_click(cx.listener(|this, _, _, cx| this.search_high_roll(cx))).into_any_element());
         }
         if let Some(b) = &x.base {
-            out.push(div().id("base-price").flex().flex_none().items_center().gap(px(4.)).h(look::tall(24.)).px(px(6.)).border_1().border_color(LINE_SOFT).rounded(px(2.))
+            out.push(div().placed("base-price").flex().flex_none().items_center().gap(px(4.)).h(look::tall(24.)).px(px(6.)).border_1().border_color(LINE_SOFT).rounded(px(2.))
                 .num(px(12.)).whitespace_nowrap().cursor_pointer().hover(|s| s.border_color(LINE).bg(c(0x29241d)))
                 .child(div().text_color(DIM).child("Base")).child(div().text_size(MD).semibold().child(b.price.clone())).child(picture(coin_file(b.coin, false), 14.))
                 .tooltip(tip(b.title.clone())).on_click(cx.listener(|this, _, _, cx| this.price_as_base(cx))).into_any_element());

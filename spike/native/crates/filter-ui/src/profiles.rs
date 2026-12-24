@@ -1,4 +1,5 @@
 //! The profile in use, in the title bar, and its menu (ProfileSwitcher.vue).
+use woke_ui::places::Placed as _;
 use crate::model::Filter;
 use crate::pages::PageCx;
 use crate::parts::bits::{Spot, ghost};
@@ -48,7 +49,7 @@ fn done(a: &mut Ask, filter: &Entity<Filter>, cx: &mut gpui::Context<Ask>) {
     a.stop(cx);
 }
 
-fn chip() -> gpui::Stateful<gpui::Div> { div().id("profile").flex().items_center().gap(px(6.)).max_w(px(224.)).px(px(9.)).py(px(1.)).rounded(px(2.)).border_1().border_color(ca(0xc8a565, 0.7)).bg(ca(0xc8a565, 0.18)).num(SM).text_color(c(0xf2d79e)) }
+fn chip() -> gpui::Stateful<gpui::Div> { div().placed("profile").flex().items_center().gap(px(6.)).max_w(px(224.)).px(px(9.)).py(px(1.)).rounded(px(2.)).border_1().border_color(ca(0xc8a565, 0.7)).bg(ca(0xc8a565, 0.18)).num(SM).text_color(c(0xf2d79e)) }
 
 pub fn switcher(p: &PageCx, ask: &Entity<Ask>, share: &Entity<ShareBox>, cx: &App) -> AnyElement {
     let f = p.filter.read(cx);

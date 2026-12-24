@@ -2,6 +2,7 @@
 //! an item known by its name, and the menu's buttons that reach other tools.
 use super::Market;
 use super::edits::Kit;
+use super::own::Files;
 use super::prices::Sources;
 use gpui::{App, Global};
 use serde_json::Value;
@@ -9,6 +10,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use woke_net::nightmare::BossRuns;
 
 /// Puts back what a click changed.
 pub type Undo = Rc<dyn Fn(&mut App)>;
@@ -20,6 +22,8 @@ pub trait MenuTies {
     /// Ctrl + Space's own keys, "" for none. None: it's switched off.
     fn search_keys(&self) -> Option<String>;
     fn search(&self, name: &str, cx: &mut App);
+    /// The wiki's page in Item info. `plate`: the item's text down to its name.
+    fn wiki(&self, plate: &str, cx: &mut App);
     /// Whether Market watches it. `kind`: poe.ninja's word for it. None: Market is off.
     fn watched(&self, kind: &str, name: &str) -> Option<bool>;
     /// Whether a tooltip still says what a right-click opens; counts as shown.
@@ -60,7 +64,7 @@ fn count(read: &Value) -> HashMap<String, f64> {
 }
 
 #[derive(Default)]
-pub struct Ties { pub market: Option<Market>, pub sources: Option<Sources>, pub kit: Option<Arc<Kit>>, pub menu: Option<Rc<dyn MenuTies>>, pub stash: Option<Arc<Stash>> }
+pub struct Ties { pub market: Option<Market>, pub sources: Option<Sources>, pub kit: Option<Arc<Kit>>, pub menu: Option<Rc<dyn MenuTies>>, pub stash: Option<Arc<Stash>>, /** What the app has saved. */ pub files: Option<Files>, /** Boss runs' own numbers, PoE 1's. */ pub bosses: Arc<BossRuns> }
 impl Global for Ties {}
 
 pub(crate) fn menu(cx: &App) -> Option<Rc<dyn MenuTies>> { cx.try_global::<Ties>()?.menu.clone() }

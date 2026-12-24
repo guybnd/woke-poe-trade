@@ -12,7 +12,7 @@ use woke_install::identity::Identity;
 use woke_install::layout::{Note, Ready, Root, State};
 use woke_install::pack::{self, Fail, LIST, Manifest, OnDisk, Watch, stage};
 use woke_install::rules::is_game;
-use woke_install::update::{App, Updater, waiting};
+use woke_install::update::{App, Updater, there_is, waiting};
 use woke_install::{Version, fetch};
 
 // ---------- A server that can misbehave ----------
@@ -829,4 +829,18 @@ fn a_refused_move_leaves_both_where_they_are() {
 fn state_files_of_a_later_version_are_read() {
     let s: State = serde_json::from_str(r#"{"current":"1.0.0","something":1}"#).unwrap();
     assert_eq!(s.current, Some(v("1.0.0")));
+}
+
+#[test]
+fn a_price_check_says_which_update_there_is() {
+    let say = |v: Value| there_is(&v).map(|(there, then)| format!("{there}. {then}"));
+    let all = [
+        (json!({ "state": "update-downloaded", "version": "1.0.1", "whenClosed": true }), Some("Update available: 1.0.1. Installs when Path of Exile is closed, or when you quit")),
+        (json!({ "state": "update-downloaded", "version": "1.0.1", "whenClosed": false }), Some("Update available: 1.0.1. Installs when you quit")),
+        (json!({ "state": "update-downloaded", "version": "1.0.1", "blocked": true }), None),
+        (json!({ "state": "update-available", "version": "1.0.1", "noDownloadReason": "disabled-by-flag" }), Some("Update available: 1.0.1. You have disabled automatic updates download")),
+        (json!({ "state": "update-available", "version": "1.0.1", "noDownloadReason": null }), None),
+        (json!({ "state": "initial" }), None),
+    ];
+    for (state, words) in all { assert_eq!(say(state.clone()).as_deref(), words, "{state}"); }
 }

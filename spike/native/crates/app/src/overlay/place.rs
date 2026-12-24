@@ -65,11 +65,12 @@ impl Overlay {
         let (tall, moved) = (Some(f.tallest(self.screen()) as f32), self.place.is_some());
         let (banner, key, craft) = (self.banner(), self.pin_key(), self.craft_help());
         let font = self.check_font();
+        let update = self.notices.there_is.clone();
         // Where it will be, so the first drawing is already right.
         // The window counts in its own pixels.
         let z = self.check_zoom();
         let at = gpui::bounds(point(px(f.left as f32 / z), px(f.top as f32 / z)), size(px(f.width as f32 / z), px(0.)));
-        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.pin_key, v.craft, v.font) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, key, craft, font) });
+        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.update, v.pin_key, v.craft, v.font) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, update, key, craft, font) });
         cx.notify();
     }
 

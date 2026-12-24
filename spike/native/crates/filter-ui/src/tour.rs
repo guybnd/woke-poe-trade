@@ -1,5 +1,6 @@
 //! The filter's tutorial (filter-tour.ts, FilterHelp.vue, TourCard.vue): six
 //! cards the first time the window opens, and the page behind "?".
+use woke_ui::places::Placed as _;
 use crate::look::*;
 use crate::nav::{Loot, Tab};
 use crate::pages::PageCx;
@@ -173,7 +174,7 @@ impl Tour {
         let shade = |l: f32, t: f32, w: f32, h: f32| div().absolute().left(px(l)).top(px(t)).w(px(w.max(0.))).h(px(h.max(0.))).bg(ca(0, 0.45));
         let ring = div().absolute().left(px(l)).top(px(top)).w(px(r - l)).h(px(b - top)).border_2().border_color(ACCENT);
         let step = &STEPS[at];
-        let card = div().id("tour").absolute().left(px(x)).top(px(y)).w(px(260.)).occlude().px(px(8.)).py(px(6.)).bg(PANEL_SOLID).border_1().border_color(ACCENT).num(XS).text_color(FG)
+        let card = div().placed("tour").absolute().left(px(x)).top(px(y)).w(px(260.)).occlude().px(px(8.)).py(px(6.)).bg(PANEL_SOLID).border_1().border_color(ACCENT).num(XS).text_color(FG)
             .shadow(vec![shadow(0., 4., 14., 0., ca(0, 0.55), false)]).when(known.is_none(), |d| d.opacity(0.))
             .child(mark("tour-card"))
             // The arrow: a sliver of the frame's colour towards the target.
@@ -219,7 +220,7 @@ impl Tour {
                 .child(div().flex_1().body(XS).child(t.text))
                 .when(can, |d| d.child(div().flex().child(button(("show", i)).border_color(ACCENT).text_color(GOLD_HI).child("Show me").on_click(cx.listener(move |this, _, w, cx| this.show(&TILES[i], w, cx))))))
         }).collect::<Vec<_>>();
-        div().id("filter-help").absolute().top(px(40.)).left(px(11.)).right(px(11.)).bottom(px(11.)).occlude().overflow_y_scroll().px(px(12.)).pt(px(10.)).pb(px(12.)).bg(PANEL_SOLID).border_t_1().border_color(ACCENT).text_color(FG)
+        div().placed("filter-help").absolute().top(px(40.)).left(px(11.)).right(px(11.)).bottom(px(11.)).occlude().overflow_y_scroll().px(px(12.)).pt(px(10.)).pb(px(12.)).bg(PANEL_SOLID).border_t_1().border_color(ACCENT).text_color(FG)
             .child(div().flex().items_center().gap(px(6.)).mb(px(10.)).child(div().label(LG).text_color(ACCENT).child("How the filter works")).child(div().flex_1())
                 .child(button("replay").child(icon('\u{f01e}', XS)).child(div().pl(px(5.)).child("Replay tour")).on_click(cx.listener(|this, _, _, cx| this.replay(cx))))
                 .child(ghost("help-close").child("Close").on_click(cx.listener(|this, _, _, cx| this.toggle_help(cx))))
@@ -229,7 +230,7 @@ impl Tour {
     /// The "?" of the title bar.
     pub fn button(&self, cx: &mut Context<Self>) -> AnyElement {
         let lit = self.lit(cx);
-        div().id("how").relative().child(mark("help")).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).border_1().num(SM).cursor_pointer().child("?").tooltip(tip("How the filter works"))
+        div().placed("how").relative().child(mark("help")).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).border_1().num(SM).cursor_pointer().child("?").tooltip(tip("How the filter works"))
             .border_color(if lit || self.help { ACCENT } else { LINE_STRONG }).text_color(if lit || self.help { ACCENT } else { DIM }).hover(|s| s.text_color(FG))
             .when(lit, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT_SOFT, false)])).on_click(cx.listener(|this, _, _, cx| this.toggle_help(cx))).into_any_element()
     }

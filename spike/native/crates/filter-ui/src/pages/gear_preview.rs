@@ -1,5 +1,6 @@
 //! The Gear page's drops preview (WeightsTab.vue): test drops, best first,
 //! ajar on the right edge, open over the cards; and why each one shows.
+use woke_ui::places::Placed as _;
 use super::gear::change;
 use super::gear_rares::Rares;
 use crate::gear;
@@ -81,7 +82,7 @@ impl Rares {
             let (look, hidden) = self.drop_look(*i, cx);
             div().flex().flex_none().border_l(px(3.)).pl(px(2.)).border_color(if hidden { NONE } else { GEAR_CSS[self.drops[*i].step as usize] }).when(hidden, |d| d.opacity(0.4)).child(label(self.words(*i), &look, 0.75, hidden).flex_none().max_w(px(400.))).into_any_element()
         }).collect();
-        div().id("ajar").absolute().top_0().right_0().bottom_0().w(px(58.)).flex().flex_col().overflow_hidden().cursor_pointer().occlude().border_1().border_r_0().border_color(ca(0xc8a565, 0.45)).rounded_l(px(2.))
+        div().placed("ajar").absolute().top_0().right_0().bottom_0().w(px(58.)).flex().flex_col().overflow_hidden().cursor_pointer().occlude().border_1().border_r_0().border_color(ca(0xc8a565, 0.45)).rounded_l(px(2.))
             .bg(vertical(c(0x1a150e), c(0x14100b))).shadow(vec![shadow(-8., 0., 16., 0., ca(0, 0.7), false)]).hover(|s| s.border_color(ACCENT))
             .child(div().flex().flex_none().items_center().gap(px(2.)).px(px(3.)).py(px(3.)).border_b_1().border_color(LINE).num(px(10.)).text_color(GOLD_HI).whitespace_nowrap().child(icon('\u{f053}', px(8.))).child(format!("{} of {}", self.shown(cx), self.drops.len())))
             .child(div().flex().flex_col().gap(px(2.)).pt(px(4.)).pl(px(4.)).children(list))
@@ -94,7 +95,7 @@ impl Rares {
         let entity: Entity<Self> = cx.entity();
         let seg = |id: &'static str, sign: char, words: Option<String>, lit: bool, says: &'static str, act: fn(&mut Self, &mut Context<Self>)| {
             let this = entity.clone();
-            div().id(id).flex().items_center().gap(px(4.)).px(px(7.)).h(woke_ui::look::tall(18.)).num(XS).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(lit, |d| d.bg(PANEL_2).border_b_2().border_color(ACCENT)).hover(|s| s.text_color(FG)).child(icon(sign, XS)).children(words).tooltip(tip(says))
+            div().placed(id).flex().items_center().gap(px(4.)).px(px(7.)).h(woke_ui::look::tall(18.)).num(XS).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(lit, |d| d.bg(PANEL_2).border_b_2().border_color(ACCENT)).hover(|s| s.text_color(FG)).child(icon(sign, XS)).children(words).tooltip(tip(says))
                 .on_click(move |_, _, cx| this.update(cx, |t, cx| { act(t, cx); cx.notify() }))
         };
         let group = || div().flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).overflow_hidden();
@@ -110,9 +111,9 @@ impl Rares {
             .when(n > 0, |d| d.child(icon_button("clear", '\u{f00d}', "Clear pasted items").on_click(cx.listener(|this, _, _, cx| { this.pasted.clear(); if this.source == Source::Pasted { this.source = Source::Set } this.read_drops(cx) }))));
         let at = self.pinned.unwrap_or(self.over).min(self.drops.len().saturating_sub(1));
         let rows: Vec<AnyElement> = self.order.iter().map(|i| self.drop_row(*i, *i == at, cx)).collect();
-        div().id("gear-preview").absolute().top_0().right_0().bottom_0().w(px(352.)).occlude().flex().flex_col().gap(px(4.)).p(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(vertical(c(0x2a261f), c(0x14120f))).shadow(vec![shadow(-10., 0., 24., 0., ca(0, 0.7), false)])
+        div().placed("gear-preview").absolute().top_0().right_0().bottom_0().w(px(352.)).occlude().flex().flex_col().gap(px(4.)).p(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(vertical(c(0x2a261f), c(0x14120f))).shadow(vec![shadow(-10., 0., 24., 0., ca(0, 0.7), false)])
             .child(head).when(!self.note.is_empty(), |d| d.child(div().num(XS).text_color(FAINT).child(self.note.clone()))).children(self.drops.get(at).map(|d| self.why(at, d, cx)))
-            .child(div().id("drops").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().gap(px(2.)).children(rows)).into_any_element()
+            .child(div().placed("drops").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().gap(px(2.)).children(rows)).into_any_element()
     }
     fn pick_source(&mut self, s: Source, cx: &mut Context<Self>) {
         if s == Source::Random && self.source == s { self.seed = self.seed * 48271 % 2147483647 }
@@ -133,13 +134,13 @@ impl Rares {
             let (sign, ink) = gear::sign(*k);
             let p = counted.iter().position(|x| x == k).map_or_else(|| gear::points_of(&d.live, *k), |i| fit[i]);
             let says = if *counts { name(*k).to_string() } else { format!("{}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)", name(*k)) };
-            div().id(n).flex().flex_none().items_center().gap(px(4.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.35)).num(XS).line_height(px(15.)).text_color(FG).whitespace_nowrap().when(!counts, |d| d.opacity(0.45).line_through())
+            div().placed(n).flex().flex_none().items_center().gap(px(4.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.35)).num(XS).line_height(px(15.)).text_color(FG).whitespace_nowrap().when(!counts, |d| d.opacity(0.45).line_through())
                 .child(icon(sign, px(9.)).text_color(ink)).child(gear::chip_label(*k, poe2)).child(div().text_color(if p < 0. { NEG } else { GOLD_HI }).child(points_text(p))).tooltip(tip(says))
         });
         let by = self.decided.as_ref().and_then(|x| x.by.get(i)).filter(|b| !b.is_empty()).cloned();
         // One height for all: the list under it never moves as the mouse goes over it.
         div().flex_none().h(px(56.)).overflow_hidden().flex().flex_wrap().items_start().content_start().gap(px(3.)).p(px(3.)).border_b_1().border_color(LINE)
-            .children(chips).children(extra.map(|p| div().id("extra").flex().flex_none().items_center().gap(px(4.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.35)).num(XS).line_height(px(15.)).text_color(FG).whitespace_nowrap()
+            .children(chips).children(extra.map(|p| div().placed("extra").flex().flex_none().items_center().gap(px(4.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.35)).num(XS).line_height(px(15.)).text_color(FG).whitespace_nowrap()
                 .child(icon('\u{e43c}', px(9.))).child("Extra").child(div().text_color(if p < 0. { NEG } else { GOLD_HI }).child(points_text(p))).tooltip(tip("Your extra score for this base and its class, on top of its rank"))))
             .child(div().ml_auto().num(XS).text_color(GEAR_CSS[d.step.max(1) as usize]).whitespace_nowrap().child(format!("= {} · {}", points_text(d.pts), STEP_NAMES[d.step as usize]))).children(by.map(|b| div().num(XS).text_color(FAINT).child(b))).into_any_element()
     }
@@ -152,9 +153,9 @@ impl Rares {
         let pick = on(move |k: Option<Wk>, _, cx: &mut App| change(&p, cx, |_, w| w.set_rank(&name, ours, k.unwrap_or(ours))));
         let chip = rank_pick(format!("rank-{i}"), &self.p.popups, &row.name, row.rank, was, f.cfg.presets.weights.mult, pick, cx);
         let marks = d.terms.iter().filter(|t| is_mark(t.0)).map(|t| { let (s, ink) = gear::sign(t.0); icon(s, XS).text_color(ink) });
-        div().id(("drop", i)).flex().flex_none().items_center().gap(px(4.)).px(px(4.)).py(px(1.)).border_l(px(3.)).border_color(if hidden { NONE } else { GEAR_CSS[d.step as usize] }).rounded(px(2.)).cursor_pointer().when(hidden, |x| x.opacity(0.45)).hover(|s| s.bg(ca(0xffffff, 0.05))).when(lit, |x| x.bg(ca(0xffffff, 0.05)).shadow(vec![shadow(0., 0., 0., 1., ACCENT, true)]))
+        div().placed(("drop", i)).flex().flex_none().items_center().gap(px(4.)).px(px(4.)).py(px(1.)).border_l(px(3.)).border_color(if hidden { NONE } else { GEAR_CSS[d.step as usize] }).rounded(px(2.)).cursor_pointer().when(hidden, |x| x.opacity(0.45)).hover(|s| s.bg(ca(0xffffff, 0.05))).when(lit, |x| x.bg(ca(0xffffff, 0.05)).shadow(vec![shadow(0., 0., 0., 1., ACCENT, true)]))
             .child(chip)
-            .child(div().id("label").flex().flex_1().min_w_0().items_center().gap(px(3.)).children(marks).child(label(self.words(i), &look, 0.9, hidden)).tooltip(drop_tip(f.poe2(), &d.row.name, &d.it)))
+            .child(div().placed("label").flex().flex_1().min_w_0().items_center().gap(px(3.)).children(marks).child(label(self.words(i), &look, 0.9, hidden)).tooltip(drop_tip(f.poe2(), &d.row.name, &d.it)))
             .child(drop_points(d.pts))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on && this.over != i { this.over = i; cx.notify() }))
             .on_click(cx.listener(move |this, _, _, cx| { this.pinned = if this.pinned == Some(i) { None } else { Some(i) }; cx.notify() })).into_any_element()

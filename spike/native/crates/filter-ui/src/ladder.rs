@@ -1,5 +1,6 @@
 //! Strictness that follows your maps (strictness.ts, StrictnessMenu.vue): the
 //! ladder, and the Maps chip that folds it out. `follow` switches by it.
+use woke_ui::places::Placed as _;
 use crate::look::*;
 use crate::model::Filter;
 use crate::pages::PageCx;
@@ -82,7 +83,7 @@ pub fn maps(p: &PageCx, window: &mut Window, cx: &mut App) -> (AnyElement, Optio
     let (a, poe2) = (f.auto(), f.poe2());
     let (looser, stricter) = (f.hotkey("looserHotkey").map(str::to_owned), f.hotkey("stricterHotkey").map(str::to_owned));
     let has = (looser.is_some(), stricter.is_some());
-    let chip = div().id("maps").flex().flex_none().items_center().gap(px(4.)).px(px(7.)).py(px(1.)).border_1().rounded(px(2.)).bg(PANEL_2).num(XS).cursor_pointer().whitespace_nowrap()
+    let chip = div().placed("maps").flex().flex_none().items_center().gap(px(4.)).px(px(7.)).py(px(1.)).border_1().rounded(px(2.)).bg(PANEL_2).num(XS).cursor_pointer().whitespace_nowrap()
         .border_color(if a.on { ACCENT } else { LINE }).text_color(if a.on { FG } else { DIM }).hover(|s| s.text_color(FG)).child(icon('\u{f2f1}', XS)).child("Maps")
         .when(a.on && a.paused, |d| d.child(div().text_color(WARN).child("paused")))
         .tooltip(tip(if a.on { "Strictness follows your maps: click for the ladder" } else { "Strictness stays put: click to follow your maps" }))

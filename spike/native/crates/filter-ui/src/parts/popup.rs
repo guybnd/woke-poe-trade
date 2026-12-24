@@ -1,5 +1,6 @@
 //! One popup at a time over the window: menus and popovers. What it draws is
 //! asked for on every frame, so it shows the filter as it is now.
+use woke_ui::places::Placed as _;
 use super::On;
 use super::bits::{NONE, Spot};
 use crate::model::Filter;
@@ -42,7 +43,7 @@ impl Render for Popups {
         let shown = self.open.clone().map(|(id, at, draw)| {
             let inside = draw(window, cx);
             deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-                div().id(id).occlude().on_mouse_down_out(cx.listener(|this, _, _, cx| this.close(cx))).child(inside))).with_priority(10)
+                div().placed(id).occlude().on_mouse_down_out(cx.listener(|this, _, _, cx| this.close(cx))).child(inside))).with_priority(10)
         });
         div().absolute().top_0().left_0().children(shown)
     }
@@ -71,7 +72,7 @@ pub fn menu(popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement {
         };
         let sign = if e.checked { Some('\u{f00c}') } else { e.sign };
         let (popups, act) = (popups.clone(), e.act.filter(|_| !e.off));
-        div().id(i).flex().flex_none().items_center().gap(px(9.)).h(woke_ui::look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().border_color(NONE)
+        div().placed(i).flex().flex_none().items_center().gap(px(9.)).h(woke_ui::look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().border_color(NONE)
             .when(e.off, |d| d.opacity(0.5)).when(!e.off, |d| d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT).border_color(ca(0xd9c08a, 0.6))))
             .child(div().flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).border_1()
                 .bg(if e.checked { ACCENT_SOFT } else { c(0x120e09) }).border_color(if e.checked { FRAME_HI } else { ca(0x6b5636, 0.55) }).text_color(if e.checked { GOLD_HI } else { GOLD })
@@ -81,7 +82,7 @@ pub fn menu(popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement {
             .when_some(act, |d, act| d.on_click(move |_, w, cx| { popups.update(cx, |p, cx| p.close(cx)); act((), w, cx) }))
             .into_any_element()
     });
-    div().id("menu").min_w(px(200.)).max_w(px(320.)).max_h(px(480.)).overflow_y_scroll().p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG)
+    div().placed("menu").min_w(px(200.)).max_w(px(320.)).max_h(px(480.)).overflow_y_scroll().p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG)
         .rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG).children(lines.collect::<Vec<_>>()).into_any_element()
 }
 

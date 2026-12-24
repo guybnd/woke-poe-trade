@@ -1,4 +1,5 @@
 //! The price check in its window: what is in it, top to bottom.
+use woke_ui::places::Placed as _;
 use super::frame::{Frame, Framed, note_box, plaque_left, shell};
 use super::{Escape, Panel};
 use gpui::{AnyElement, Context, MouseButton, Window, div, prelude::*, px};
@@ -9,6 +10,7 @@ impl Framed for Panel {
     fn frame(&mut self) -> &mut Frame { &mut self.frame }
     fn pinned(&self) -> bool { self.pinned }
     fn league(&self) -> String { self.title.clone() }
+    fn told(&mut self, words: &'static str, undo: super::ties::Undo, cx: &mut Context<Self>) { self.say_with(words, Some(undo), cx) }
 }
 
 impl Panel {
@@ -70,14 +72,14 @@ impl Render for Panel {
         let mods_spot = self.mark_spot(Stop::Mods).filter(|_| self.list_open && !self.stats().is_empty());
         let content = div().flex().flex_col().children(unid)
             .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
-                .child(div().id("filters").on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
+                .child(div().placed("filters").on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
                     .child(head).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
                     .child(div().relative().pt(px(4.)).child(mods).children(mods_spot)))
                 .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
         // The bar for a new price stays in view under a long list.
         shell(self, &scroll, rate, right, content, listed, note, window, cx)
-            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() || this.magic_menu.take().is_some() || this.cluster.take().is_some() { cx.notify() } else if this.shut_save(cx) {} else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() || this.shut_picker(w, cx) { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
+            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() | this.menu.take().is_some() || this.magic_menu.take().is_some() || this.cluster.take().is_some() { cx.notify() } else if this.shut_save(cx) {} else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.shut_picker(w, cx) { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))

@@ -255,7 +255,7 @@ impl Pages {
     /// the page by itself, from another thread.
     pub fn hear(self: &Arc<Self>, words: &str) -> Said {
         if let Some(own) = words.strip_prefix('!') { return self.shim_said(&serde_json::from_str(own).unwrap_or_default()) }
-        let Ok(mut v) = js::parse(words.as_bytes()) else {
+        let Some(mut v) = js::parse(words.as_bytes()).ok().filter(Value::is_object) else {
             self.log.write("warn [server] Ignored a message it couldn't read.");
             return Said::Nothing;
         };
@@ -278,7 +278,7 @@ impl Pages {
             "OVERLAY->MAIN::woke-panel-keys" => Said::PanelKeys(p["keys"].as_array().into_iter().flatten().filter_map(|k| k.as_str().map(Into::into)).collect()),
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
-            "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(whole) {
+            "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(whole).filter(|w| settings_shaped(&w.0)) {
                 Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true },
                 None => Said::Nothing,
             },
@@ -494,6 +494,9 @@ pub mod tell {
     pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
 }
 
+/// The app writes into these, which only an object takes.
+fn settings_shaped(v: &Value) -> bool { v.is_object() && v.get("woke").is_none_or(|w| w.is_object() || w.is_null()) }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -567,6 +570,25 @@ mod tests {
         assert!(matches!(pages.hear(r#"{"name":"CLIENT->MAIN::user-action","payload":{"action":"stash-search","text":"a\ud83d"}}"#), Said::StashSearch(t) if t == "a\u{fffd}"));
         let Said::Save { value, text, .. } = pages.hear(r#"{"name":"CLIENT->MAIN::save-config","payload":{"contents":"{\"a\":\"b\\ud83d\"}"}}"#) else { panic!("not saved") };
         assert_eq!((value, text.as_str()), (json!({ "a": "b\u{fffd}" }), r#"{"a":"b\ufffd"}"#));
+    }
+    /// A page's words, whatever they are: nothing done, and nothing breaks.
+    #[test]
+    fn words_that_make_no_sense() {
+        let kept = std::env::temp_dir().join(format!("woke-pages-words-{}", std::process::id()));
+        let pages = Pages::new(Options {
+            page: kept.clone(), kept, poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+        }, Arc::new(|_| ()));
+        // As the settings, too: the app writes into those.
+        let save = |c: &str| pages.hear(&json!({ "name": "CLIENT->MAIN::save-config", "payload": { "contents": c } }).to_string());
+        for odd in ["[]", r#"["payload"]"#, "1", "1.5", r#""x""#, "true", "null", "{}", "", "{", r#"{"name":1,"payload":[]}"#] {
+            assert!(matches!(pages.hear(odd), Said::Nothing), "{odd}");
+            assert!(matches!(pages.hear(&format!("!{odd}")), Said::Nothing), "!{odd}");
+            assert!(matches!(pages.hear(&format!(r#"!{{"site":{odd}}}"#)), Said::Nothing), "site {odd}");
+            if !odd.starts_with('{') { assert!(matches!(save(odd), Said::Nothing), "save {odd}") }
+        }
+        assert!(matches!(save(r#"{"woke":"x"}"#), Said::Nothing));
+        for good in ["{}", r#"{"woke":{}}"#, r#"{"woke":null}"#] { assert!(matches!(save(good), Said::Save { .. }), "{good}") }
     }
     #[test]
     fn the_games_own_filter() {

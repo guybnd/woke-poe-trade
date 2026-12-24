@@ -1,4 +1,5 @@
 //! White bases whose Chance Orb unique is worth the line (ChancingTab.vue).
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::look::*;
 use crate::parts::bits::{info, toggle};
@@ -58,10 +59,10 @@ impl Page {
         let dim = |d: gpui::Div| d.when(!on_, |d| d.opacity(0.45));
         div().flex().flex_none().items_start().gap(px(8.)).num(SM)
             .child(div().pt(px(3.)).child(tick(("tick", i), on_, Some(set))))
-            .child(dim(div()).flex_none().w(px(208.)).child(div().id(("base", i)).text_color(FG).when(!on_, |d| d.line_through()).child(b.base.to_string()).tooltip(name_tip(&self.p.filter, b.base.to_string(), "normal", None))))
-            .child(dim(div()).flex_none().w(px(72.)).flex().justify_end().child(div().id(("avg", i)).child(rates.divs(b.avg)).tooltip(tip(format!("Average unique from a Chance Orb on {}", b.base)))))
+            .child(dim(div()).flex_none().w(px(208.)).child(div().placed(("base", i)).text_color(FG).when(!on_, |d| d.line_through()).child(b.base.to_string()).tooltip(name_tip(&self.p.filter, b.base.to_string(), "normal", None))))
+            .child(dim(div()).flex_none().w(px(72.)).flex().justify_end().child(div().placed(("avg", i)).child(rates.divs(b.avg)).tooltip(tip(format!("Average unique from a Chance Orb on {}", b.base)))))
             .child(dim(div()).flex_1().min_w_0().flex().flex_wrap().gap_x(px(10.)).gap_y(px(2.)).children(b.uniques.iter().enumerate().map(|(k, u)| {
-                div().id(k).flex().gap(px(4.)).text_color(UNIQUE).child(u.name.to_string()).child(div().text_color(FAINT).child(format!("{} · {}", rates.divs(u.chaos), pct(u.share))))
+                div().placed(k).flex().gap(px(4.)).text_color(UNIQUE).child(u.name.to_string()).child(div().text_color(FAINT).child(format!("{} · {}", rates.divs(u.chaos), pct(u.share))))
                     .tooltip(name_tip(&self.p.filter, u.name.to_string(), "unique", Some(format!("{} of chanced {}s", pct(u.share), b.base))))
             }))).into_any_element()
     }
@@ -86,14 +87,14 @@ impl Render for Page {
         let under = all.len() - at;
         let open = self.below;
         let below: Vec<_> = if open { (at..all.len()).map(|i| self.row(i, &all[i], cx)).collect() } else { vec![] };
-        div().id("chancing").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(12.)).py(px(10.))
+        div().placed("chancing").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(12.)).py(px(10.))
             .child(div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).mb(px(4.))
                 .child(toggle("on", c.on, "Show bases worth chancing: uniques on them average", set_on))
                 .child(div().flex().items_center().gap(px(5.)).w(px(88.)).h(woke_ui::look::tall(24.)).px(px(7.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).num(SM).child(div().flex_1().child(field)).child(div().text_color(FAINT).child("div")))
                 .child(info("info", INFO)))
             .when(c.on, |d| d.child(div().num(XS).text_color(FAINT).child(words)).child(div().flex().flex_col().flex_none().gap(px(2.)).children(above)))
             .when(under > 0, |d| d
-                .child(div().id("below").reach().flex().flex_none().items_center().gap(px(6.)).mt(px(6.)).num(SM).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
+                .child(div().placed("below").reach().flex().flex_none().items_center().gap(px(6.)).mt(px(6.)).num(SM).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
                     .child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.)))
                     .child(SharedString::from(format!("Under the line: {under} base{}{}", if under == 1 { "" } else { "s" }, if more > 0 { format!(", {more} ticked") } else { String::new() })))
                     .on_click(cx.listener(|this, _, _, cx| { this.below = !this.below; cx.notify() })))
