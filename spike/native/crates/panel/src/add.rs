@@ -143,7 +143,7 @@ impl Panel {
         let mut row = div().flex().items_center().gap(px(6.)).px(px(6.)).py(px(3.))
             .child(div().id(("tick", at)).flex_none().cursor_pointer().text_color(if off { DIM } else { GOLD_HI })
                 .tooltip(tip(if off { "Search with this mod" } else { "Leave this mod out of the search" }))
-                .child(icon(if off { '\u{f0c8}' } else { '\u{f14a}' }, px(13.)))
+                .child(tick_box(!off, px(13.)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(m) = this.preset_mut().filters.added_mods.get_mut(at) { m.disabled = !m.disabled }
                     this.changed(cx);

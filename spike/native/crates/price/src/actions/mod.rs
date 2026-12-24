@@ -137,8 +137,9 @@ impl<'a> Panel<'a> {
         lone_mut(self.stats).find(|r| r.id == id)
     }
 
+    /// Any row's own box, one inside a group too.
     pub fn tick(&mut self, id: RowId) {
-        if let Some(r) = self.row_mut(id) { r.disabled = !r.disabled }
+        if let Some(r) = rows_mut(self.stats).find(|r| r.id == id) { r.disabled = !r.disabled }
     }
 
     /// Ticks this row and unticks every other, the lookups and the added mods too.
@@ -147,6 +148,8 @@ impl<'a> Panel<'a> {
             let on = matches!(s, FilterOrGroup::Row(r) if r.id == id);
             s.head_mut().disabled = !on;
         }
+        // A group's own switch, or a row inside one.
+        if let Some(r) = rows_mut(self.stats).find(|r| r.id == id) { r.disabled = false }
         lookups(self.filters).for_each(|off| *off = true);
         self.filters.added_mods.iter_mut().for_each(|m| m.disabled = true);
     }
@@ -176,6 +179,13 @@ impl<'a> Panel<'a> {
         } else {
             g.meta.disabled = !g.meta.disabled;
             g.expanded |= !g.meta.disabled;
+        }
+    }
+
+    /// The arrow beside a group's words: opens or closes it, and ticks nothing.
+    pub fn fold_group(&mut self, id: RowId) {
+        for s in self.stats.iter_mut() {
+            if let FilterOrGroup::Group(g) = s && g.meta.id == id { g.expanded = !g.expanded }
         }
     }
 

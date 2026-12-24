@@ -93,7 +93,9 @@ Ticket WOKEPOET-1148. The full list is `/home/guy/work/shrink-app-picks.md` on t
 
 ## Known gaps in the price check
 
-- Not built: the item pickers and Mageblood lookup (PC-0816 to 0841, 1300 to 1326), the listed price bar (PC-1391 to 1397), the build fit chip (PC-1041), the tier table on hover (PC-1236 to 1241), warrant gem tooltips (PC-1229, 1230), the look menu's Filters and Size, the Rows layout's fold headings.
+- Not built: the build fit chip (PC-1041), the look menu's Filters and Size, the Rows layout's fold headings, the PoE 2 Pause sync button.
+- Your own checks saved by today's app don't carry over: the search is named in another way there. New ones are kept.
+- Left as they are, side by side in `pictures/price-check-final`: the item level tile stands at the top right, so a cluster jewel's title is cut at another place; "Add a mod" isn't slanted; the lit Pseudo tab is brighter; "By value" has a ≈; the table's headings stand a little to the side while it is empty.
 - Keep only's hint is cut off at the window's right edge: `panel/src/listings.rs`, needs to wrap.
 - PoE 2's "18%" chip shows no icon in offline pictures. Open: it may only be the missing picture.
 - Long names cut at a different width than today's.

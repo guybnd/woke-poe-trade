@@ -75,7 +75,7 @@ impl Look {
     }
     /// The instant card and the circle on the checked item: UI size alone.
     pub fn ui_zoom(&self) -> f32 { self.ui_size / 100. }
-    /// The dock, the loot filter and its item card. `height`: the game window's, in its own pixels.
+    /// The icons over the game, the loot filter and its item card. Not the dock: today's toolbar has sizes of its own (tab-bar/TabBar.vue RAIL_ZOOM) and no data-w-panel. `height`: the game window's, in its own pixels.
     pub fn panel_zoom(&self, height: f32) -> f32 {
         let auto = || (round(f64::from(height) / 1080. * 100. / 5.) * 5.).clamp(70., 160.) as f32;
         self.panel_size.unwrap_or_else(auto) * self.ui_size / 10_000.

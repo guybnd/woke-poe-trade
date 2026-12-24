@@ -11,6 +11,7 @@ use gpui::{AnyElement, Div, div, prelude::*};
 use serde_json::{Value, json};
 use woke_settings::Settings;
 use woke_ui::theme::*;
+use crate::FAINT;
 
 /// A line shows for the release it came in and the next one.
 const RELEASES: u32 = 2;
@@ -150,10 +151,10 @@ impl Tool for WhatsNew {
             ink.row(5.).flex_none().label(ink.px(13.)).text_color(ACCENT).child(tool_icon(i.and_then(|i| i.art.as_deref()), i.map_or("fa-window-maximize", |i| &i.fa), 16. * ink.z, 13. * ink.z)).child(name.to_owned())
                 .children(topic.map(|t| div().opacity(0.8).child(format!("· {t}"))))
         };
-        let ghost = |d: Div| d.flex_none().flex().items_center().h(woke_ui::look::tall(22. * ink.z)).px(ink.px(6.)).rounded(ink.px(2.)).label(ink.px(12.)).text_color(DIM);
-        let cross = |id: String, act: &str, arg: &str| ink.does(ghost(ink.row(0.)).child(ink.sign("fa-times", 11.)), gpui::SharedString::from(id), act, arg).hover(|s| s.bg(ACCENT_SOFT).text_color(FG));
+        let ghost = |d: Div| d.flex_none().flex().items_center().h(woke_ui::look::tall(22. * ink.z)).px(ink.px(8.)).rounded(ink.px(2.)).label(ink.px(13.)).text_color(c(0xab774c));
+        let cross = |id: String, act: &str, arg: &str| ink.does(ghost(ink.row(0.)).child(ink.sign("fa-times", 11.)), gpui::SharedString::from(id), act, arg).hover(|s| s.text_color(c(0xf0dcb2)));
         let line = |n: &News, head: Option<Div>, text: AnyElement| ink.row(4.).child(ink.col(1.).flex_1().min_w_0().children(head).child(text))
-            .children(n.show.then(|| ink.does(ghost(div()).child("Show me"), gpui::SharedString::from(format!("show-{}", n.id)), "show", &n.id).hover(|s| s.bg(ACCENT_SOFT).text_color(FG))))
+            .children(n.show.then(|| ink.does(ghost(div()).child("Show me"), gpui::SharedString::from(format!("show-{}", n.id)), "show", &n.id).hover(|s| s.text_color(c(0xf0dcb2)))))
             .child(cross(format!("seen-{}", n.id), "seen", &n.id));
         let mut out: Vec<Div> = groups.iter().map(|g| {
             let many = g.lines.len() > 1;
@@ -168,7 +169,7 @@ impl Tool for WhatsNew {
             div().children(head).children(list)
         }).collect();
         if let Some(n) = worth { out.push(div().child(ink.col(6.).pl(ink.px(16.)).child(line(n, Some(name(&n.wm_type, &n.name, Some("Worth knowing"))), note(ink, &n.note, key.as_deref()).into_any_element())))) }
-        ink.col(6.).px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(8.)).children(out.into_iter().enumerate().map(|(i, d)| d.when(i > 0, |d| d.border_t_1().border_color(LINE).pt(ink.px(6.))))).into_any_element()
+        ink.col(6.).px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(8.)).children(out.into_iter().enumerate().map(|(i, d)| d.when(i > 0, |d| d.border_t_1().border_color(LINE_SOFT).pt(ink.px(6.))))).into_any_element()
     }
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {
         let lines = Self::unseen(w);

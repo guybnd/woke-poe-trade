@@ -324,7 +324,7 @@ impl Panel {
             .when(r.rare_only, |d| d.child(div().id(("rare-only", i)).flex_none().tooltip(tip("Rare-only map mod")).child(picture("rareonly.png", 14.))))
             .child(div().id(("map-mod-text", i)).flex_1().min_w_0().text_color(colour).when(state == State::Not, |d| d.line_through()).tooltip(mod_tip("Map mod", &r.text, notes)).child(r.text.clone()))
             .when_some(r.any_of.as_ref().zip(filter), |d, (a, id)| d.child(div().id(("any-of", i)).flex().flex_none().items_center().gap(px(3.)).text_size(XS).text_color(if a.on { FG } else { DIM }).whitespace_nowrap().cursor_pointer()
-                .tooltip(tip(a.title.clone())).child(icon(if a.on { '\u{f14a}' } else { '\u{f0c8}' }, px(12.)).when(a.on, |d| d.text_color(ACCENT))).child(format!("any {}", a.label))
+                .tooltip(tip(a.title.clone())).child(tick_box(a.on, px(12.)).when(a.on, |d| d.text_color(ACCENT))).child(format!("any {}", a.label))
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.strip_step(cx, |s, at| s.toggle_any_of(at, id)) }))))
             .when_some(filter, |d, id| d.child(self.states(("map-state", i), state, state_title, cx, move |this, to, cx| this.strip_step(cx, |s, at| s.set_state(at, id, to)))))
             .into_any_element()

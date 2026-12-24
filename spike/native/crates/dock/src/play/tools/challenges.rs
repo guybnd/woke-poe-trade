@@ -5,6 +5,7 @@ use super::super::{Id, PlayEvent, Tool, World};
 use gpui::{AnyElement, div, prelude::*, relative};
 use serde_json::json;
 use woke_ui::theme::*;
+use crate::DIM;
 
 const KIND: &str = "woke-challenges";
 #[derive(Default)]

@@ -1,6 +1,7 @@
 //! A listed PoE 2 gem, as the game's skill tooltip draws it: its numbers at the
 //! level and quality it is listed at, and a ring for each support socket.
 use super::text::*;
+use super::named::{STRIP, Strip};
 use super::{GAP, MIN, data_file, keywords};
 use gpui::{Bounds, Context, Div, Pixels, Rgba, Window, canvas, div, prelude::*, px};
 use serde_json::Value;
@@ -20,9 +21,10 @@ const MOD: Rgba = c(0x8e8cf0);
 const DESC: Rgba = c(0xb9af9c);
 const DIMMED: Rgba = c(0x848484);
 
-struct Texts { gems: Value, levels: Value }
-fn texts() -> &'static Texts {
-    static READ: OnceLock<Texts> = OnceLock::new();
+pub(super) struct Texts { gems: Value, levels: Value }
+static READ: OnceLock<Texts> = OnceLock::new();
+pub(super) fn is_read() -> bool { READ.get().is_some() }
+pub(super) fn texts() -> &'static Texts {
     READ.get_or_init(|| {
         let read = |path: &str| data_file(path).and_then(|j| serde_json::from_str::<Value>(&j).ok()).unwrap_or_default();
         Texts { gems: read("poe2/item-text.json")["gems"].take(), levels: read("poe2/gem-levels.json") }
@@ -70,6 +72,7 @@ pub struct GemView {
     left: Vec<Rc<Rich>>,
     /// Each with the tabs over it, if it has any.
     sections: Vec<(Vec<String>, Vec<Rc<Rich>>)>,
+    strip: Option<Strip>,
 }
 
 impl GemView {
@@ -168,8 +171,13 @@ impl GemView {
         Some(GemView {
             w: (inner + 2.).ceil().clamp(MIN, MAX), name, icon, scene: picture("poe2-gem-art"), left, sections,
             kind: tags.first().map(|t| Rc::new(lay(&text(t, GEM), LINE_FACE, MAX, true, window))),
-            sockets: tip.sockets.unwrap_or(0), tier: tier.map(roman),
+            sockets: tip.sockets.unwrap_or(0), tier: tier.map(roman), strip: None,
         })
+    }
+    /// With what it sells for under it.
+    pub fn sell(&mut self, strip: Option<Strip>) {
+        if strip.is_some() { self.w = self.w.max(STRIP) }
+        self.strip = strip;
     }
 
     fn head(&self) -> Div {
@@ -228,6 +236,7 @@ impl Render for GemView {
         div().p(px(GAP)).child(super::Look::new(true, "").shell(self.w).children(scene).child(self.head())
             .child(block().children(self.left.iter().map(Rich::draw)))
             .children(self.sections.iter().map(|(tabs, lines)| block().items_center().child(divider())
-                .when(!tabs.is_empty(), |d| d.child(tab_row(tabs))).children(lines.iter().map(Rich::draw)))))
+                .when(!tabs.is_empty(), |d| d.child(tab_row(tabs))).children(lines.iter().map(Rich::draw))))
+            .children(self.strip.as_ref().map(|s| s.draw(0x84c5bf))))
     }
 }

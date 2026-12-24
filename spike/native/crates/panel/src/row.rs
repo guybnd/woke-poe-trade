@@ -1,7 +1,8 @@
 //! One mod: a tooltip line, and once ticked a framed row with its min and max.
 use super::edits::Fact;
 use super::numbers::{End2, NumberBox};
-use super::by_name::name_tip;
+use super::by_name::priced_tip;
+use super::item_tip::named::Shop;
 use super::{Drag, Panel};
 use gpui::{AnyElement, ClickEvent, Context, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, StyledText, Window, div, prelude::*, px, relative};
 use woke_core::parser::mods::Eldritch;
@@ -76,10 +77,13 @@ fn eldritch(m: &kind::EldritchMark) -> AnyElement {
 }
 
 impl Panel {
+    pub(crate) fn shop(&self) -> Option<Shop> {
+        Some(Shop { market: self.market.clone()?, league: self.preset().filters.trade.league.clone(), unit: self.kit.unit() })
+    }
     /// What hovering a row's words shows: a skill's or a mercenary's gem. The mod's tiers open from its tier alone.
-    fn words_on_hover(&self, d: gpui::Stateful<gpui::Div>, f: &StatFilter, or: Option<gpui::SharedString>) -> gpui::Stateful<gpui::Div> {
+    pub(crate) fn words_on_hover(&self, d: gpui::Stateful<gpui::Div>, f: &StatFilter, or: Option<gpui::SharedString>) -> gpui::Stateful<gpui::Div> {
         let gem = f.mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| f.text.clone()).or_else(|| f.item_tip.clone());
-        match gem { Some(gem) => d.tooltip(name_tip(&self.data, gem)), None => match or { Some(t) => d.tooltip(tip(t)), None => d } }
+        match gem { Some(gem) => d.tooltip(priced_tip(&self.data, gem, self.shop())), None => match or { Some(t) => d.tooltip(tip(t)), None => d } }
     }
     pub(crate) fn mod_text(&self, f: &StatFilter) -> StyledText {
         let ranges = text::line_ranges(f, &self.item);
@@ -89,7 +93,7 @@ impl Panel {
     }
 
     /// The tier at the row's left; a total without one says how many mods it adds up.
-    fn tier_mark(&self, f: &StatFilter) -> AnyElement {
+    pub(crate) fn tier_mark(&self, f: &StatFilter) -> AnyElement {
         let d = self.tiers_on_hover(div().id(("tier", f.id.0 as usize)), f).flex_none().min_w(px(20.)).whitespace_nowrap().num(XS).semibold().text_color(FAINT);
         let t = kind::tier(f);
         let top = kind::is_top_tier(&t);
@@ -113,7 +117,7 @@ impl Panel {
         look.corrupted.then(|| icon('\u{f219}', px(9.)).text_color(MOD_CORRUPTED).into_any_element())
     }
 
-    fn click_row(&mut self, id: RowId, e: &ClickEvent, cx: &mut Context<Self>) {
+    pub(crate) fn click_row(&mut self, id: RowId, e: &ClickEvent, cx: &mut Context<Self>) {
         // The end of a sweep isn't a click.
         if matches!(self.drag, Some(Drag::Paint { moved: true, .. })) { return }
         self.click(id, Keys { ctrl: e.modifiers().control, alt: e.modifiers().alt }, cx);
@@ -208,7 +212,7 @@ impl Panel {
     }
 
     /// Any, Near or Top for one row. Doesn't search.
-    fn roll_pick(&self, f: &StatFilter, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn roll_pick(&self, f: &StatFilter, cx: &mut Context<Self>) -> Option<AnyElement> {
         if !rolls::can_pick(f) { return None }
         let (id, now) = (f.id, rolls::picked(f));
         let options = [
@@ -225,7 +229,7 @@ impl Panel {
 }
 
 /// A mercenary's skill, before its name.
-fn gem_icon(f: &StatFilter) -> Option<AnyElement> {
+pub(crate) fn gem_icon(f: &StatFilter) -> Option<AnyElement> {
     Some(item_picture(f.mercenary.as_ref()?.icon.as_ref()?, 18.))
 }
 

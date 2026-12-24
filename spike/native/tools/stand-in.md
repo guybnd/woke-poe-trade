@@ -15,11 +15,14 @@ In Git Bash, from `spike/native`:
     cp ../../testing/fixtures/items/beast-*.txt out/acts-poe1/
     cp ../../testing/fixtures/poe2/{AnointedAmuletAdvanced,ArmourHighValueRareItem,BowThreeAugments}.txt out/acts-poe2/
 
-The two exported folders keep the player's real settings out of it.
+The two exported folders keep the player's real settings out of it. The script puts
+a profile for each game in the first one, with a Client.txt and a settings file made
+from fixtures.
 
 ## 1. By script
 
-About two minutes a game. The app's title ending in 2 makes it PoE 2.
+About two minutes a game, PoE 2 a minute more: it starts the app again with the
+game's files missing. The app's title ending in 2 makes it PoE 2.
 
     for n in 1 2; do target/release/examples/acts.exe "Woke acts $n" out/acts-poe$n -- target/release/woke-app.exe --log --offline --title "Woke acts $n" --rig --key "item-check.hotkey=Alt + I" > out/acts-$n.txt 2>&1; echo "game $n: $?"; grep -E "^(FAIL|NOTE|PASS OPEN)" out/acts-$n.txt; done
 
@@ -28,7 +31,8 @@ asks the page where its buttons are. `press.exe ... keys` does the same by fixed
 places, only on a 1024x768 screen at 100 %; on any other it says so and stops.
 
 0 and `ALL PASS` at the end of `out/acts-1.txt` and `out/acts-2.txt` is a good
-run. Send both files back whole, also when all is well. Read these first:
+run. Send both files back whole, also when all is well, with `out/toolkit-*.png`:
+the Toolkit icon that has to show when PoE 2's files are missing. Read these first:
 
 - `OPEN QUESTION 1a` and `1b`: a click on the dock leaves the keyboard with the
   game, and our window may still come to the front for a text box after it.
@@ -43,8 +47,9 @@ picture; a page's stash search with the game in front and with the overlay open,
 Shift held; nothing typed with another program in front; an item key with Alt
 held; no item under the mouse; hide all; Back beside everything. On the dock's
 places also: hover, pointer, right click, wheel, drags, a place that moves along
-or starts taking clicks, a chat line asked for by a click, and the game coming
-back when Windows has given the front to nobody. After each
+or starts taking clicks, a chat line asked for by a click. With nobody in front, after
+a click on another program's overlay that refuses the front: F5 and a click on a
+place bring the game back and type once, a line with neither is dropped. After each
 group: no key stuck, neither for the game nor for Windows.
 
 `--rig` does nothing without `--title`, and is off unless asked for.

@@ -110,6 +110,7 @@ pub fn parse(data: &GameData, clipboard: &str) -> Result<ParsedItem, ParseError>
             }
         }
     }
+    item.mods_lost = steps::mods_lost(data, &sections, &item);
     Ok(item)
 }
 
