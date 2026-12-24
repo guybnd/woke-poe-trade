@@ -79,7 +79,7 @@ impl Render for Stage {
 /// What a shot does before its picture.
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
-enum Do { Go(Tab, Loot), OnGear(Gear), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Type(&'static str), Key(&'static str), Copy(&'static str), Right(f32, f32), Set(fn(&mut Config)), Ui(fn(&mut Editor, &mut Window, &mut Context<Editor>)), Shake, Sec(Kind, Cat), Item(Kind, &'static str) }
+enum Do { Tap(&'static str, &'static str), Drop(&'static str, f32), Go(Tab, Loot), OnGear(Gear), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Type(&'static str), Type2(&'static str), Key(&'static str), Copy(&'static str), Right(f32, f32), Set(fn(&mut Config)), Ui(fn(&mut Editor, &mut Window, &mut Context<Editor>)), Shake, Sec(Kind, Cat), Item(Kind, &'static str) }
 use Do::*;
 /// (name, steps): each goes on from the one before it.
 type Shot = (&'static str, &'static [Do]);
@@ -203,6 +203,49 @@ const GEAR: &[Shot] = &[
     ("levelling", &[Go(Tab::Loot, Loot::Levelling)]),
     ("levelling-more", &[Wheel(600., 500., 900.)]),
 ];
+/// What the test script clicks, by the names it clicks them by (tools/test/parts/loot-editor.mjs).
+/// Only with "by-name" as the pages to draw: each shot then says what it has.
+const BY_NAME: &[Shot] = &[
+    ("by-name-start", &[Go(Tab::Loot, CURRENCY)]),
+    ("by-name-open", &[Tap("", "head-orbs")]),
+    ("by-name-folded", &[Tap("", "head-orbs")]),
+    ("by-name-found", &[Type("orb of a")]),
+    ("by-name-item", &[Type("Orb of Annulment"), Key("enter")]),
+    ("by-name-cycled", &[Tap("row-Orb of Annulment", "state")]),
+    ("by-name-undo", &[Tap("", "undo")]),
+    ("by-name-sec", &[Tap("card-body-Orb of Annulment", "sec")]),
+    ("by-name-look", &[Tap("card-body-Orb of Annulment", "look")]),
+    ("by-name-lower", &[Wheel(480., 560., 400.)]),
+    ("by-name-sound", &[Tap("card-body-Orb of Annulment", "Sound-on")]),
+    ("by-name-ruler", &[Wheel(480., 560., -400.), Tap("card-body-Orb of Annulment", "look"), Tap("card-body-Orb of Annulment", "item")]),
+    ("by-name-dragged", &[Drop("track", 0.4)]),
+    ("by-name-rules", &[Tap("rail", "Your rules")]),
+    ("by-name-new", &[Tap("rules", "new")]),
+    ("by-name-class", &[Tap("builder", "adder"), Type2("Rings")]),
+    ("by-name-classed", &[Key("enter")]),
+    ("by-name-history", &[Tap("", "History")]),
+    ("by-name-redo", &[Tap("history", "redo")]),
+    ("by-name-saved", &[Ui(|e, _, cx| { let f = e.filter().clone(); f.update(cx, |f, cx| f.save(cx)) })]),
+    ("by-name-other", &[Type("Orb of Annulment"), Key("enter"), Tap("row-Orb of Annulment", "state")]),
+    ("by-name-discard", &[Tap("", "discard")]),
+    ("by-name-back", &[Tap("", "toast-undo")]),
+    ("by-name-menu", &[Tap("", "profile")]),
+    ("by-name-share", &[Tap("menu", "5")]),
+    ("by-name-shut", &[Tap("", "share-close")]),
+    ("by-name-again", &[Tap("", "profile")]),
+    ("by-name-read", &[Tap("menu", "6")]),
+    ("by-name-readable", &[Ui(|e, _, cx| e.share().clone().update(cx, |s, cx| s.paste(&friends_code(), cx)))]),
+    ("by-name-into", &[Tap("", "read")]),
+    ("by-name-help", &[Tap("", "share-close"), Tap("", "how")]),
+    ("by-name-shown", &[Tap("filter-help", "show-0")]),
+    ("by-name-gold", &[Tap("rail", "Currency"), Key("tab"), Key("enter")]),
+    ("by-name-ladder", &[Tap("", "ladder"), Key("right")]),
+    ("by-name-always", &[Tap("rail", "Always on")]),
+    ("by-name-gear", &[Tap("", "Gear"), Tap("gear-rail", "Base ranks")]),
+    ("by-name-copy", &[Tap("", "Your rules"), Tap("", "profile")]),
+    ("by-name-named", &[Tap("menu", "3")]),
+    ("by-name-made", &[Tap("", "go")]),
+];
 /// The title bar's own menu, and the bar alone.
 const BAR: &[Shot] = &[
     ("bar-menu", &[Set(|c| c.presets.chancing.on = false), Go(Tab::Loot, Loot::Chancing), Ui(|e, _, cx| { e.sized = true; cx.notify() }), Right(300., 20.)]),
@@ -317,6 +360,17 @@ const OURS: Do = Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| game_has(f,
 const IN_GAME1: &[Shot] = &[("ingame-altf-wrong", &[Copy(WHITE1), Hover(5., 700.)]), ("ingame-altf-older-hidden", &[OURS, Key("2"), Hover(5., 700.)]), ("ingame-altf-older-look", &[Copy(CHAOS), Key("2"), Hover(5., 700.)])];
 const IN_GAME2: &[Shot] = &[("ingame-altf-wrong", &[Copy(WHITE2), Hover(5., 700.)]), ("ingame-altf-older-hidden", &[OURS, Key("4"), Hover(5., 700.)]), ("ingame-altf-older-look", &[Copy(CHAOS), Key("2"), Hover(5., 700.)])];
 
+/// The lowest place of that name as last drawn, within the place `within`: as the test script picks it.
+fn place(within: &str, name: &str, scale: f32) -> Option<[f32; 4]> {
+    let [areas, _] = woke_ui::places::taken();
+    let f = |b: [i32; 4]| b.map(|v| v as f32 / scale);
+    let of = |n: &str| areas.iter().find(|a| a.0 == n).map(|a| f(a.1));
+    let boxed = if within.is_empty() { None } else { Some(of(within)?) };
+    areas.iter().filter(|a| a.0 == name).map(|a| f(a.1))
+        .filter(|b| boxed.is_none_or(|o| { let (x, y) = (b[0] + b[2] / 2., b[1] + b[3] / 2.); x >= o[0] && x <= o[0] + o[2] && y >= o[1] && y <= o[1] + o[3] }))
+        .max_by(|a, b| a[1].total_cmp(&b[1]))
+}
+
 fn mouse(w: &mut Window, cx: &mut App, what: Do) {
     let at = |x: f32, y: f32| point(px(x + 4.), px(y + 4.));
     let to = |w: &mut Window, cx: &mut App, p, held| { w.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: p, pressed_button: held, modifiers: Default::default() }), cx); };
@@ -331,13 +385,18 @@ fn mouse(w: &mut Window, cx: &mut App, what: Do) {
             to(w, cx, b, Some(MouseButton::Left)); w.draw(cx).clear(cx); up(w, cx, b)
         }
         Wheel(x, y, by) => { w.dispatch_event(ScrollEvent { position: at(x, y), delta: ScrollDelta::Pixels(point(px(0.), px(-by))), ..Default::default() }.to_platform_input(), cx); }
-        Key(k) => { w.dispatch_keystroke(Keystroke::parse(k).unwrap(), cx); }
+        Key(k) => {
+            let keystroke = Keystroke::parse(k).unwrap();
+            w.dispatch_keystroke(keystroke.clone(), cx);
+            // A button is pressed as the key comes up again.
+            if woke_ui::places::is_on() { w.draw(cx).clear(cx); w.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx); }
+        }
         Right(x, y) => {
             let p = at(x, y);
             to(w, cx, p, None); w.draw(cx).clear(cx);
             w.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Right, position: p, modifiers: Default::default(), click_count: 1, first_mouse: false }), cx);
         }
-        Go(..) | OnGear(_) | Find(_) | Type(_) | Copy(_) | Set(_) | Ui(_) | Shake | Sec(..) | Item(..) => {}
+        Tap(..) | Drop(..) | Type2(_) | Go(..) | OnGear(_) | Find(_) | Type(_) | Copy(_) | Set(_) | Ui(_) | Shake | Sec(..) | Item(..) => {}
     }
 }
 
@@ -387,6 +446,7 @@ fn main() {
         })
     });
     woke_panel::item_tip::set_data_root(public.clone());
+    if only.starts_with("by-name") { woke_ui::places::on() }
     run(move |cx, done| {
         woke_ui::init(assets.as_ref(), cx);
         woke_ui::look::set(woke_ui::look::Look::from_env(), cx);
@@ -400,7 +460,7 @@ fn main() {
             // Drawing needs the view free, so by the window alone from here.
             let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
             let win: AnyWindowHandle = win.into();
-            let all = |gear: &[Shot], more: &[Shot], card: &[Shot]| [ONE, RULES, GEAR, gear, more, OVER, PRICES, card, BAR].concat();
+            let all = |gear: &[Shot], more: &[Shot], card: &[Shot]| if only.starts_with("by-name") { BY_NAME.to_vec() } else { [ONE, RULES, GEAR, gear, more, OVER, PRICES, card, BAR].concat() };
             for (poe2, in_game, shots) in [(false, false, all(GEAR1, MORE, CARD1)), (true, false, all(GEAR2, MORE2, CARD2)), (false, true, [IN_GAME, IN_GAME1].concat()), (true, true, [IN_GAME, IN_GAME2].concat())] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);
@@ -428,8 +488,19 @@ fn main() {
                 for (name, steps) in shots.iter().filter(|s| s.0.contains(&only)) {
                     for s in *steps {
                         win.update(cx, |_, w, cx| {
+                            let _ = woke_ui::places::taken();
+                            if woke_ui::places::is_on() { w.refresh() }
                             w.draw(cx).clear(cx);
                             match *s {
+                                Tap(within, name) => match place(within, name, w.scale_factor()) {
+                                    Some([x, y, bw, bh]) => mouse(w, cx, Click(x + bw / 2. - 4., y + bh / 2. - 4.)),
+                                    None => println!("MISSING {tag} {name} in {within:?}"),
+                                },
+                                Drop(name, by) => match place("", name, w.scale_factor()) {
+                                    Some([x, y, bw, bh]) => { let (x, y) = (x + bw / 2. - 4., y + bh / 2. - 4.); mouse(w, cx, Drag((x, y), (x + by * bw, y))) }
+                                    None => println!("MISSING {tag} {name}"),
+                                },
+                                Type2(t) => for c in t.chars() { w.dispatch_keystroke(Keystroke { key: c.to_lowercase().to_string().into(), key_char: Some(c.to_string().into()), modifiers: Default::default() }, cx); },
                                 Go(tab, page) => editor.read(cx).nav().clone().update(cx, |n, cx| { n.search("".into(), cx); if tab == Tab::Loot { n.pick(page, cx) } else { n.pick_tab(tab, cx) } }),
                                 OnGear(g) => editor.read(cx).nav().clone().update(cx, |n, cx| { n.pick_tab(Tab::Gear, cx); n.pick_gear(g, cx) }),
                                 Find(q) => editor.read(cx).nav().clone().update(cx, |n, cx| n.search(q.into(), cx)),
@@ -454,7 +525,12 @@ fn main() {
                     // Hints show after a rest; places are known a draw later.
                     for wait in [60, 700, 60] {
                         cx.background_executor().timer(Duration::from_millis(wait)).await;
-                        win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap();
+                        win.update(cx, |_, w, cx| { w.refresh(); let _ = woke_ui::places::taken(); w.draw(cx).clear(cx) }).unwrap();
+                    }
+                    if woke_ui::places::is_on() {
+                        let [areas, words] = woke_ui::places::taken();
+                        let list = |all: &[woke_ui::places::Place]| all.iter().map(|a| a.0.as_str()).collect::<Vec<_>>().join(" | ");
+                        println!("{tag}-{name}\n  areas: {}\n  words: {}", list(&areas), list(&words));
                     }
                     let img = win.update(cx, |_, w, _| w.render_to_image()).unwrap().unwrap();
                     let file = out.join(format!("{tag}-{name}.png"));
