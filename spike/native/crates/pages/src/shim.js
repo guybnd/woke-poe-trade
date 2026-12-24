@@ -192,8 +192,9 @@
         continue
       }
       const place = placeOf(site.el)
-      const text = JSON.stringify(place)
-      if (text !== site.place) { site.place = text; tellApp({ site: { id, place } }) }
+      const cuts = place ? coversOf(site.el, place) : []
+      const text = JSON.stringify([place, cuts])
+      if (text !== site.place) { site.place = text; tellApp({ site: { id, place, cuts } }) }
     }
   }
   // Where it shows, in real pixels, cut to what its parents show of it; null: nowhere.
@@ -212,6 +213,54 @@
     const z = devicePixelRatio
     return [l, t, right - l, b - t].map(v => Math.round(v * z))
   }
+
+  // What of the page is drawn over it, in real pixels. The site is a window of
+  // its own and would lie over all of it.
+  function coversOf (el, [x, y, w, h]) {
+    const z = devicePixelRatio
+    const out = []
+    // `at`: the layer it draws in, `fixed` once a z-index settled it.
+    const take = (e, deep, over, at, fixed) => {
+      if (e.nodeType !== 1 || e.tagName === 'SCRIPT' || e.tagName === 'STYLE') return
+      const style = getComputedStyle(e)
+      if (style.display === 'none' || Number(style.opacity) === 0) return
+      if (!fixed) [at, fixed] = layerOf(style, at)
+      if (fixed && !over(at)) return
+      const r = e.getBoundingClientRect()
+      const drawn = over(at) && style.visibility !== 'hidden' && r.width >= 1 && r.height >= 1 && (paints(style) || PICTURE.test(e.tagName) ||
+        (!e.children.length && e.textContent.trim()) || ['::before', '::after'].some(part => fills(getComputedStyle(e, part), r)))
+      if (drawn) {
+        const [l, t] = [Math.max(Math.floor(r.left * z), x), Math.max(Math.floor(r.top * z), y)]
+        const [right, b] = [Math.min(Math.ceil(r.right * z), x + w), Math.min(Math.ceil(r.bottom * z), y + h)]
+        // A window's own corner may reach a hair over its site.
+        if (right - l > 3 && b - t > 3) out.push([l, t, right - l, b - t])
+      } else if (deep < 10) for (const c of e.children) take(c, deep + 1, over, at, fixed)
+    }
+    const path = []
+    for (let p = el; p !== document.body && p.parentElement; p = p.parentElement) {
+      path.unshift(p)
+      let [mine, fixed] = [FLOW, false]
+      for (const e of path) if (!fixed) [mine, fixed] = layerOf(getComputedStyle(e), mine)
+      let after = false
+      for (const s of p.parentElement.children) {
+        if (s === p) { after = true; continue }
+        const later = after
+        take(s, 0, at => at > mine || (later && at === mine), FLOW, false)
+      }
+    }
+    return out
+  }
+  const PICTURE = /^(svg|img|canvas|video|webview)$/i
+  // Text that isn't placed draws under all that is, but for what is put below it.
+  const FLOW = -0.5
+  const layerOf = (style, at) => style.position === 'static' ? [at, false] : style.zIndex === 'auto' ? [Math.max(at, 0), false] : [Number(style.zIndex), true]
+  // A shade that only dims what's under it doesn't hide it.
+  function paints (style) {
+    if (style.backgroundImage !== 'none') return true
+    const alpha = /^rgba\(.*[, /]([\d.]+)\)$/.exec(style.backgroundColor)
+    return !alpha || Number(alpha[1]) > 0.6
+  }
+  const fills = (s, r) => s.content !== 'none' && s.position === 'absolute' && paints(s) && parseFloat(s.width) >= r.width * 0.9 && parseFloat(s.height) >= r.height * 0.9
 
   function heard ({ site: said }) {
     if (!said) return
