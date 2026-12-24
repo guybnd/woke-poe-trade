@@ -92,14 +92,8 @@ impl Settings {
     pub fn widget_by_id(&mut self, id: i64) -> Option<&mut Value> { self.value["widgets"].as_array_mut()?.iter_mut().find(|w| w["wmId"] == id) }
 
     /// False for a tool this game doesn't have.
-    pub fn module_on(&self, id: &str) -> bool {
-        self.book().modules.iter().any(|m| m.id == id) && !self.value["woke"]["off"].as_array().is_some_and(|off| off.iter().any(|o| o == id))
-    }
-    pub fn widget_on(&self, kind: &str) -> bool {
-        if kind == NET_WORTH { return self.reader }
-        if self.book().removed.iter().any(|r| r == kind) { return false }
-        self.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).is_none_or(|m| self.module_on(&m.id))
-    }
+    pub fn module_on(&self, id: &str) -> bool { module_on(self.book(), &self.value, id) }
+    pub fn widget_on(&self, kind: &str) -> bool { if kind == NET_WORTH { self.reader } else { is_on(self.game, &self.value, kind) } }
     pub fn set_module(&mut self, id: &str, on: bool) {
         let woke = &mut self.value["woke"];
         if woke.is_null() { *woke = json!({ "setupDone": false, "version": 5, "off": [] }) }
@@ -108,6 +102,17 @@ impl Settings {
         if !on { off.push(id.into()) }
         woke["off"] = off.into();
     }
+}
+
+fn module_on(book: &Book, settings: &Value, id: &str) -> bool {
+    book.modules.iter().any(|m| m.id == id) && !settings["woke"]["off"].as_array().is_some_and(|off| off.iter().any(|o| o == id))
+}
+/// Whether a kind of window is switched on in that game's tools, for one who only
+/// has the settings to read. Net worth goes by its reader too: `Settings::widget_on`.
+pub fn is_on(game: Game, settings: &Value, kind: &str) -> bool {
+    let book = Book::of(game);
+    if book.removed.iter().any(|r| r == kind) { return false }
+    book.modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).is_none_or(|m| module_on(book, settings, &m.id))
 }
 
 /// As JavaScript reads a setting as yes or no.

@@ -130,6 +130,7 @@ impl Timer {
 }
 #[derive(Clone)]
 pub struct Removed { run: Run, older: Vec<i64>, raced: bool }
+impl Removed { pub fn id(&self) -> i64 { self.run.id } }
 
 /// Past runs: finished ones as they are, then those quit early, which fold away. With
 /// none finished yet the quit ones are the whole list.
