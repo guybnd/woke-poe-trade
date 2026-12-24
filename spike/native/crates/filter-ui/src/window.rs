@@ -112,6 +112,13 @@ impl Editor {
     pub fn search_box(&self) -> &Entity<Field> { &self.find }
     pub fn nav(&self) -> &Entity<Nav> { &self.p.nav }
     pub fn tour(&self) -> &Entity<Tour> { &self.tour }
+    /// Closed for a while: its pages are made anew when it opens. Where you were and what you typed in the search stay.
+    pub fn rest(&mut self, cx: &mut Context<Self>) {
+        self.pages.clear();
+        self.finder.update(cx, |f, _| f.rest());
+    }
+    /// The open menu's place, which can lie past the window's edge.
+    pub fn popup_at(&self, cx: &gpui::App) -> Option<gpui::Bounds<gpui::Pixels>> { self.p.popups.read(cx).place() }
     pub fn share(&self) -> &Entity<ShareBox> { &self.share }
     /// What opens the Alt+F card on an item's text, for the help page.
     pub fn show_samples(&mut self, by: Sample, cx: &mut Context<Self>) { self.tour.update(cx, |t, _| t.sample = Some(by)) }

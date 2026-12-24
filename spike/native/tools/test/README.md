@@ -108,3 +108,21 @@ changes, tooltips, an unidentified ring, a map's mods. `parts/tab.mjs` opens the
 without a window, on this PC's own address only. How long each read took is in `read-times.md` of
 the run. After a change to what the marks say: `node tools/test/fake/said.mjs`, which the made-up
 apps of `reads.test.mjs` read.
+
+## The price check
+
+`parts/price-check.mjs`, on `testing/fixtures`' own answers (`crates/net/src/saved.rs`), which prints
+an `asked: <address> <body>` line for every question to the trade site. Its starts can set
+`WOKE_SAVED_LIMIT=12:60:60` (12 searches in 60 s, then shut for 60) and `WOKE_SAVED_SILENT=/search/`
+(those are never answered).
+
+Most of it can be tried on Linux first, over the same panel with no app around it. Parts marked
+`app: true` are left out there:
+
+    cargo build -p woke-panel --example stand_in
+    node tools/test/fake/stand-in.mjs [--game 2] [--only id,id]
+
+`price-check-window/speed` times the native app alone, into `check-times.md` of the run. Beside today's app,
+item by item, with a verdict at the end (it takes about half an hour):
+
+    node tools/compare/run.mjs <today's exe> <native exe> <press exe> samples <out folder> 4 2 today-still,native-still

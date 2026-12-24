@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 woke-base = { path = "../base" }
+woke-made-up = { path = "../made-up" }
 woke-core = { path = "../core" }
 woke-loot = { path = "../loot" }
 woke-net = { path = "../net" }

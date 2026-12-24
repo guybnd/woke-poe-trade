@@ -38,10 +38,15 @@ for (const game of ['poe1', 'poe2'] as const) {
       ch.port1.onmessage = () => { const now = performance.now(); w.__gap = Math.max(w.__gap, now - t); t = now; setTimeout(() => { ch.port2.postMessage(0) }, 1) }
       ch.port2.postMessage(0)
     })
-    const say = (name: string, r: { shown: number, right: number, gap: number }) => console.log(`${game.padEnd(5)} ${name.padEnd(34)} shown ${r.shown.toFixed(1).padStart(7)}  done ${r.right.toFixed(1).padStart(7)}  longest stop ${r.gap.toFixed(1).padStart(6)}`)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Performance.enable', { timeDomain: 'threadTicks' })
+    // What the page's thread has worked so far, in ms.
+    const worked = async () => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'TaskDuration')!.value * 1000
+    const say = (name: string, r: { shown: number, right: number, gap: number, work?: number }) => console.log(`${game.padEnd(5)} ${name.padEnd(34)} shown ${r.shown.toFixed(1).padStart(7)}  work ${(r.work ?? 0).toFixed(1).padStart(6)}  done ${r.right.toFixed(1).padStart(7)}  longest stop ${r.gap.toFixed(1).padStart(6)}`)
     const time = async (name: string, act: Act) => {
       await page.waitForTimeout(150)
-      const r = await page.evaluate(async ({ act, QUIET }) => {
+      const from = await worked()
+      const first = await page.evaluate(async ({ act }) => {
         const w = window as any // eslint-disable-line @typescript-eslint/no-explicit-any
         const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
         const all = [...document.querySelectorAll<HTMLElement>(act.click ?? act.set?.[0] ?? act.key?.[0] ?? 'nothing')].filter(e => e.getClientRects().length)
@@ -56,15 +61,19 @@ for (const game of ['poe1', 'poe2'] as const) {
         }
         if (act.key) el.dispatchEvent(new KeyboardEvent('keydown', { key: act.key[1], bubbles: true, cancelable: true }))
         await frames()
-        const shown = performance.now() - t
+        return { t, shown: performance.now() - t }
+      }, { act })
+      const work = await worked() - from
+      const r = first && await page.evaluate(async ({ t, shown, QUIET }) => {
+        const w = window as any // eslint-disable-line @typescript-eslint/no-explicit-any
         for (;;) {
           await new Promise(resolve => setTimeout(resolve, 20))
           if (performance.now() - Math.max(w.__last, t) > QUIET) break
         }
         // Two frames after the last change, as for the first.
         return { shown, right: Math.max(shown, w.__last ? w.__last - t + 17 : 0), gap: w.__gap }
-      }, { act, QUIET })
-      if (r) say(name, r)
+      }, { ...first, QUIET })
+      if (r) say(name, { ...r, work })
       else console.log(`${game.padEnd(5)} ${name.padEnd(34)} not found`)
     }
     // Opening goes through the hotkey: from the press to the last change.
