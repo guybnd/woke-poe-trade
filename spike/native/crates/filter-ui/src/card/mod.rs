@@ -3,6 +3,7 @@
 //! out the words; the rule is looked for off the window's thread.
 pub mod says;
 
+use woke_ui::places::Placed as _;
 use crate::altf::{self, Found, Rule, Spot, Trail};
 use crate::edit::set_item;
 use crate::footer::woke_reload::Reload;
@@ -347,9 +348,9 @@ impl ItemCard {
         let me = cx.entity();
         let area = levels.then(|| {
             let set = on(move |v: f64, _: &mut Window, cx: &mut App| me.update(cx, |this, cx| if (1. ..=86.).contains(&v) { this.area = Some(v.round()); this.work(cx); cx.notify() }));
-            div().id("area").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).child("AL").child(number("area-level", self.area.unwrap_or_else(|| self.p.filter.read(cx).area_level()), set, window, cx)).tooltip(tip("Area level: AreaLevel conditions use it. It follows the last map or zone you entered."))
+            div().placed("area").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).child("AL").child(number("area-level", self.area.unwrap_or_else(|| self.p.filter.read(cx).area_level()), set, window, cx)).tooltip(tip("Area level: AreaLevel conditions use it. It follows the last map or zone you entered."))
         });
-        let go = self.go_words().map(|words| div().id("go").flex().flex_none().items_center().gap(px(6.)).px(px(10.)).py(px(4.)).border_1().border_color(c(0xe0b860)).rounded(px(2.)).num(SM).text_color(c(0xf3d48a)).bg(ca(0xe0b860, 0.16)).cursor_pointer().hover(|s| s.bg(ca(0xe0b860, 0.26)))
+        let go = self.go_words().map(|words| div().placed("go").flex().flex_none().items_center().gap(px(6.)).px(px(10.)).py(px(4.)).border_1().border_color(c(0xe0b860)).rounded(px(2.)).num(SM).text_color(c(0xf3d48a)).bg(ca(0xe0b860, 0.16)).cursor_pointer().hover(|s| s.bg(ca(0xe0b860, 0.26)))
             .child(Self::cap("G", lit)).child("Go to rule ›").tooltip(tip(words)).on_click(cx.listener(|this, _, _, cx| this.go(cx))));
         div().flex().items_center().gap(px(8.)).child(art)
             .child(div().flex_1().min_w_0().flex().flex_col().child(div().label(LG).line_clamp(2).text_color(ink).child(title.to_string())).when(!sub.is_empty(), |d| d.child(div().num(XS).text_color(DIM).truncate().child(sub.to_string()))))
@@ -364,7 +365,7 @@ impl ItemCard {
             .child(div().flex().items_center().gap(px(8.)).child(div().flex_none().label(LG).text_color(if s.maybe { WARN } else if up { UP } else { DOWN }).child(s.verdict.clone())).child(drawn))
             .child(div().num(XS).text_color(DIM).child(s.why.clone()))
             // Rules above that may catch it first, when the copy doesn't say (Vaal...).
-            .when(!found.maybe.is_empty(), |d| d.child(div().id("maybe").num(XS).text_color(WARN).child(found.maybe_label()).tooltip(tip(found.maybe_tip()))))
+            .when(!found.maybe.is_empty(), |d| d.child(div().placed("maybe").num(XS).text_color(WARN).child(found.maybe_label()).tooltip(tip(found.maybe_tip()))))
             .child(div().num(XS).child(s.price.clone()))
     }
     /// What the filter picks, Hide, and the steps on their number keys.
@@ -372,7 +373,7 @@ impl ItemCard {
         let key = |k: &Key, cx: &mut Context<Self>| {
             let (auto, off) = (k.key == 9, k.act.is_none() && k.key != 9);
             let top = if auto { div().text_color(DIM).child(icon('\u{f0e2}', XS)) } else { Self::cap(k.key.to_string(), lit) };
-            div().id(("key", k.key as usize)).map(|d| if auto { d.flex_none().w(woke_ui::look::tall(58.)) } else { d.flex_auto().whitespace_nowrap() }).flex().flex_col().items_center().gap(px(2.)).px(px(2.)).py(px(4.)).border_1().rounded(px(2.)).num(XS)
+            div().placed(("key", k.key as usize)).map(|d| if auto { d.flex_none().w(woke_ui::look::tall(58.)) } else { d.flex_auto().whitespace_nowrap() }).flex().flex_col().items_center().gap(px(2.)).px(px(2.)).py(px(4.)).border_1().rounded(px(2.)).num(XS)
                 .border_color(if k.on { ACCENT } else { LINE }).bg(if k.on { ACCENT_SOFT } else { PANEL_2 }).tooltip(tip(k.title.clone())).when(off, |d| d.opacity(0.4))
                 .child(top).child(div().max_w_full().flex().items_center().justify_center().gap(px(4.)).text_center().line_height(px(14.)).children(k.css.map(|ink| div().flex_none().size(px(7.)).rounded_full().bg(ink))).child(div().min_w_0().child(k.label.clone())))
                 .when_some(k.act.clone(), |d, act| d.cursor_pointer().hover(|s| s.border_color(ACCENT)).on_click(cx.listener(move |this, _, _, cx| this.run(act.clone(), cx))))
@@ -411,7 +412,7 @@ impl ItemCard {
             (None, 0) => (if f.waits_for_reload() { "Saved, not in the game until you reload" } else if saved { "Saved" } else { "" }).into_any_element(),
             (None, n) => {
                 let list = mine.iter().rev().take(12).cloned().collect::<Vec<_>>().join("\n");
-                div().flex().child("Unsaved · ").child(div().id("changes").border_b_1().border_dashed().border_color(DIM).child(format!("{n} change{}", if n == 1 { "" } else { "s" })).tooltip(tip(list))).into_any_element()
+                div().flex().child("Unsaved · ").child(div().placed("changes").border_b_1().border_dashed().border_color(DIM).child(format!("{n} change{}", if n == 1 { "" } else { "s" })).tooltip(tip(list))).into_any_element()
             }
         };
         let off = f.saving || !f.ready();
@@ -419,7 +420,7 @@ impl ItemCard {
         let open = self.go_words().is_none().then(|| ghost("editor").child("Open editor").on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Open(None)))));
         div().flex().flex_none().items_center().gap(px(8.)).min_h(px(36.)).px(px(10.)).py(px(5.)).border_t_1().border_color(LINE).num(XS).text_color(DIM)
             .child(div().flex_1().min_w_0().child(left)).children(undo).children(open)
-            .child(button("save").border_color(ACCENT).text_color(GOLD_HI).when(off, |d| d.opacity(0.5)).child(if f.reload().is_some() { "Save + reload" } else { "Save" }).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl + S"))
+            .child(button("save").border_color(ACCENT).text_color(GOLD_HI).when(off, |d| d.opacity(0.5)).child(f.save_name()).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl + S"))
                 .when(!off, |d| d.on_click(cx.listener(|this, _, _, cx| this.save(cx))))).into_any_element()
     }
 }
@@ -452,25 +453,25 @@ impl Render for ItemCard {
                 cx.notify()
             }); });
         }).absolute().top_0().left_0().size_full();
-        let edge = |id: &'static str, edge: Edge, cursor: gpui::CursorStyle| div().id(id).absolute().occlude().cursor(cursor).on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| { this.hold(edge, e, cx); cx.stop_propagation() }));
+        let edge = |id: &'static str, edge: Edge, cursor: gpui::CursorStyle| div().placed(id).absolute().occlude().cursor(cursor).on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| { this.hold(edge, e, cx); cx.stop_propagation() }));
         let edges = [
             edge("card-right", Edge::Right, gpui::CursorStyle::ResizeLeftRight).right_0().top(px(40.)).bottom(px(14.)).w(px(6.)),
             edge("card-bottom", Edge::Bottom, gpui::CursorStyle::ResizeUpDown).bottom_0().left_0().right(px(14.)).h(px(6.)),
             edge("card-corner", Edge::Corner, gpui::CursorStyle::ResizeUpLeftDownRight).right_0().bottom_0().size(px(14.)),
         ];
         let (wide, tall) = self.size;
-        div().id("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y).w(px(wide)).when_some(tall, |d, h| d.h(px(h)).flex().flex_col()).pt(px(40.)).px(px(11.)).pb(px(11.)).bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
+        div().placed("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y).w(px(wide)).when_some(tall, |d, h| d.h(px(h)).flex().flex_col()).pt(px(40.)).px(px(11.)).pb(px(11.)).bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
             .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
             .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().top_0().left_0().size_full())
-            .child(div().relative().flex().flex_col().when(tall.is_some(), |d| d.flex_1().min_h_0()).bg(ca(0x0a0806, 0.55)).children(banner).child(div().id("card-body").flex().flex_col().map(|d| if tall.is_some() { d.flex_1().min_h_0() } else { d.max_h(most) }).overflow_y_scroll().child(body)).child(footer))
+            .child(div().relative().flex().flex_col().when(tall.is_some(), |d| d.flex_1().min_h_0()).bg(ca(0x0a0806, 0.55)).children(banner).child(div().placed("card-body").flex().flex_col().map(|d| if tall.is_some() { d.flex_1().min_h_0() } else { d.max_h(most) }).overflow_y_scroll().child(body)).child(footer))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(40.)));
                 art::title_bar(w, set, bar);
                 art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
             }).absolute().top_0().left_0().size_full())
-            .child(follow).child(div().id("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor_move().on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| this.hold(Edge::Title, e, cx))).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Filter rule for this item".into())))
-            .child(div().id("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Close))))
+            .child(follow).child(div().placed("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor_move().on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| this.hold(Edge::Title, e, cx))).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Filter rule for this item".into())))
+            .child(div().placed("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Close))))
             .children(edges).children(toast).children(steps.map(|s| div().absolute().top(px(44.)).left_0().right_0().flex().justify_center().child(s))).child(self.p.popups.clone())
     }
 }

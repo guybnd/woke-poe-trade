@@ -1,5 +1,6 @@
 //! Your rules: the list on the left, first one wins, and what makes and looks
 //! after the picked one on the right (OwnRulesPage.vue, RuleBuilder.vue).
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::drops::{self, Catch};
 use crate::look::*;
@@ -140,9 +141,9 @@ impl Rules {
             let off = !r.on || wrong.is_some();
             let says = match wrong { Some(w) => div().text_color(WARN).child(w), None => div().text_color(DIM).child(format!("{}{}", if r.on { "" } else { "off · " }, rules::summary(kinds, r))) };
             let (id, own) = (r.id, r.clone());
-            div().id(i).flex().flex_none().items_center().gap(px(10.)).px(px(8.)).py(px(6.)).border_1().rounded(px(2.)).cursor_pointer().bg(if lit { ACCENT_SOFT } else { PANEL_2 }).border_color(if lit { LINE_STRONG } else { NONE })
+            div().placed(i).flex().flex_none().items_center().gap(px(10.)).px(px(8.)).py(px(6.)).border_1().rounded(px(2.)).cursor_pointer().bg(if lit { ACCENT_SOFT } else { PANEL_2 }).border_color(if lit { LINE_STRONG } else { NONE })
                 .when(!lit, |d| d.hover(|s| s.border_color(LINE))).when(off, |d| d.opacity(0.5).line_through())
-                .child(div().id("name").w(px(128.)).flex_none().truncate().num(SM).text_color(DIM).child(r.name.to_string()).tooltip(tip(r.name.to_string())))
+                .child(div().placed("name").w(px(128.)).flex_none().truncate().num(SM).text_color(DIM).child(r.name.to_string()).tooltip(tip(r.name.to_string())))
                 .child(div().w(px(176.)).flex_none().overflow_hidden().flex().items_center().gap(px(6.)).child(label(text.to_string(), &r.patch, 1., r.visibility == Visibility::Hide)).when(r.visibility != Visibility::Hide, |d| d.child(extras(&r.patch, &self.p.filter))))
                 .child(says.flex_1().min_w_0().truncate().num(XS))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick(Some(id), cx)))
@@ -150,7 +151,7 @@ impl Rules {
                 .into_any_element()
         }).collect();
         let none = rows.is_empty();
-        div().id("rules").flex_1().min_w_0().h_full().overflow_y_scroll().p(px(8.)).flex().flex_col().gap(px(4.))
+        div().placed("rules").flex_1().min_w_0().h_full().overflow_y_scroll().p(px(8.)).flex().flex_col().gap(px(4.))
             .child(div().flex().flex_none().items_center().gap(px(8.)).pb(px(4.)).child(div().label(LG).text_color(FG).child("Your rules")).child(div().num(XS).text_color(FAINT).child("top of the filter, first one wins")).child(div().flex_1())
                 .child(ghost("new").child(icon('\u{f067}', XS)).child("New rule").tooltip(tip("Make a rule from any conditions, ahead of everything else")).on_click(cx.listener(|this, _, _, cx| this.add(cx)))))
             .when(none, |d| d.child(empty("No rules of your own yet. Make one to show, hide or restyle anything by its conditions.")))
@@ -204,14 +205,14 @@ impl Rules {
             Input::Bool => line().child(segmented(SharedString::from(key("yes")), first == "True", &[(true, "Yes", None, GOLD_HI), (false, "No", None, GOLD_HI)], on(move |yes, w, cx| set_value(if yes { "True" } else { "False" }.into(), w, cx)))).into_any_element(),
             Input::Tier(..) => line().children(rules::ITEM_TIERS.map(|t| {
                 let (lit, edit) = (rules::tier_lit(&op, js::number(&first), t), edit.clone());
-                div().id(t as usize).w(px(32.)).py(px(2.)).flex().justify_center().border_1().num(SM).cursor_pointer().child(format!("T{t}"))
+                div().placed(t as usize).w(px(32.)).py(px(2.)).flex().justify_center().border_1().num(SM).cursor_pointer().child(format!("T{t}"))
                     .map(|d| if lit { d.bg(ACCENT).border_color(ACCENT).text_color(c(0x14100a)).semibold() } else { d.bg(PANEL_2).border_color(LINE).text_color(DIM).hover(|s| s.border_color(LINE_STRONG).text_color(FG)) })
                     .tooltip(tip(if t == 5 { "Tier 5 only".into() } else { format!("Tier {t} and up") }))
                     .on_click(move |_, _, cx| edit(Box::new(move |c| { c.op = ">=".into(); c.values = vec![Str::from(t.to_string())] }), cx))
             })).into_any_element(),
             Input::Influence => line().child(choose(key("inf"), &first, same(&[&["None"][..], &rules::INFLUENCES].concat()), pops, set_value).w(px(110.))).into_any_element(),
         };
-        div().id(i).flex().items_start().gap(px(6.)).py(px(4.)).border_b_1().border_color(LINE_SOFT)
+        div().placed(i).flex().items_start().gap(px(6.)).py(px(4.)).border_b_1().border_color(LINE_SOFT)
             .child(div().w(px(88.)).flex_none().pt(px(4.)).num(XS).text_color(DIM).child(name.clone())).child(div().flex_1().min_w_0().child(value))
             .child(icon_button("gone", '\u{f00d}', format!("Remove {name}")).on_click(cx.listener(move |this, _, _, cx| this.change(id, cx, |r| if i < r.conditions.len() { r.conditions.remove(i); }))))
             .into_any_element()
@@ -262,6 +263,6 @@ impl Render for Rules {
         let picked = self.p.filter.read(cx).cfg.rules.iter().find(|r| Some(r.id) == self.picked).cloned();
         let side = match picked { Some(r) => self.builder(&r, window, cx), None => empty("Pick a rule to change it, or make a new one.").into_any_element() };
         div().flex().size_full().min_h_0().child(self.list(cx))
-            .child(div().id("builder").w(px(384.)).flex_none().h_full().overflow_y_scroll().border_l_1().border_color(LINE).p(px(10.)).flex().flex_col().child(side))
+            .child(div().placed("builder").w(px(384.)).flex_none().h_full().overflow_y_scroll().border_l_1().border_color(LINE).p(px(10.)).flex().flex_col().child(side))
     }
 }

@@ -1,5 +1,6 @@
 //! How much of a rare's price each mod carries, a rough guess from the mod and
 //! its roll: the tag on each row, and what "By value" goes by.
+use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, SharedString, div, prelude::*, px};
 use std::collections::HashMap;
@@ -70,7 +71,7 @@ impl Panel {
     pub(crate) fn worth_tag(&self, f: &StatFilter) -> Option<AnyElement> {
         if !self.has_worth() { return None }
         let Some(t) = self.worth.tags.get(&f.stat_ref) else { return Some(div().flex_none().w(px(40.)).into_any_element()) };
-        Some(div().id(("worth", f.id.0 as usize)).flex_none().min_w(px(40.)).px(px(5.)).rounded(px(2.)).num(XS).line_height(px(16.)).text_center().whitespace_nowrap()
+        Some(div().placed(("worth", f.id.0 as usize)).flex_none().min_w(px(40.)).px(px(5.)).rounded(px(2.)).num(XS).line_height(px(16.)).text_center().whitespace_nowrap()
             .map(|d| match t.band {
                 WorthBand::Carry => d.bg(ACCENT_SOFT).text_color(ACCENT),
                 WorthBand::Adds => d.bg(c(0x29241d)).text_color(FG),

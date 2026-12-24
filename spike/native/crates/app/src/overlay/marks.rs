@@ -67,18 +67,27 @@ impl Overlay {
     }
     /// The way back on a note that has one.
     pub(super) fn marks_undo(&self, note: &SharedString, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        (self.marks.undo.as_ref() == Some(note)).then(|| woke_ui::widgets::button("marks-undo").child("Undo").on_click(cx.listener(|this, _, _, cx| {
-            this.marks.undo = None;
-            this.marks.over.update(cx, |o, cx| o.undo(cx));
-            this.close(cx);
-        })))
+        (self.marks.undo.as_ref() == Some(note)).then(|| woke_ui::widgets::button("marks-undo").child("Undo").on_click(cx.listener(|this, _, _, cx| { this.press_undo(cx); })))
+    }
+    /// The Undo of the note that is up, by its button or Ctrl + Z. False: it has none.
+    /// Only the note goes: a price check under it stays.
+    pub(super) fn press_undo(&mut self, cx: &mut Context<Self>) -> bool {
+        let words = match (&self.aside, &self.open) { (Some(t), _) => t.clone(), (None, Some(Open { shown: Shown::Note(t), .. })) => t.clone(), _ => return false };
+        if self.marks.undo.take_if(|t| *t == words).is_some() { self.marks.over.update(cx, |o, cx| o.undo(cx)) }
+        // In the game the mouse and the keys are the game's.
+        else if !self.active { return false }
+        else if let Some(back) = self.undo.take() { if let Some(f) = &self.filter { f.update(cx, |f, cx| f.undo_switch(back, cx)) } }
+        else if let Some(n) = self.page_undo.take() { self.tools.read(cx).to_dock(&serde_json::json!({ "do": "note-undo", "arg": n.to_string() })) }
+        else { return false }
+        self.end_note(cx);
+        true
     }
     /// A note of the page while it is off screen; a number 0 ends it, the page shows its own again.
     /// The row over the game has it while you play, else it stands where ours do.
     pub(super) fn page_note(&mut self, note: &Value, window: &mut Window, cx: &mut Context<Self>) {
         self.play.icons.update(cx, |p, cx| p.note(if self.active { &Value::Null } else { note }, cx));
         let text = note["text"].as_str().unwrap_or_default();
-        if !text.is_empty() { self.say(format!("note: {text}")) }
+        if !text.is_empty() { self.say_note(text) }
         if !text.is_empty() && self.active {
             self.note_for(text.to_owned(), Duration::from_millis(note["ms"].as_u64().unwrap_or(5000)), window, cx);
             self.page_undo = note["n"].as_u64().filter(|_| note["undo"] == true);
@@ -88,12 +97,8 @@ impl Overlay {
     }
     pub(super) fn page_undo_button(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         // In the game the mouse is the game's.
-        let n = self.page_undo.filter(|_| self.active)?;
-        Some(woke_ui::widgets::button("page-undo").occlude().child("Undo").children(woke_ui::places::spot("button undo")).on_click(cx.listener(move |this, _, _, cx| {
-            this.page_undo = None;
-            this.close(cx);
-            this.tools.read(cx).to_dock(&serde_json::json!({ "do": "note-undo", "arg": n.to_string() }));
-        })))
+        self.page_undo.filter(|_| self.active)?;
+        Some(woke_ui::widgets::button("page-undo").occlude().child("Undo").children(woke_ui::places::spot(|| "button undo")).on_click(cx.listener(|this, _, _, cx| { this.press_undo(cx); })))
     }
     pub(super) fn marks_clear(&self, cx: &mut Context<Self>) {
         self.marks_know(cx);
@@ -126,6 +131,8 @@ impl Overlay {
     pub(super) fn hide_all(&mut self, on: bool, cx: &mut Context<Self>) {
         self.hidden = on;
         self.say(format!("panels {}", if on { "hidden" } else { "shown again" }));
+        // A build or an atlas strategy drawn on the game's tree stops with them.
+        self.to_page(&serde_json::json!({ "id": "rail", "do": "panels-hidden", "arg": if on { "1" } else { "" } }), cx);
         self.on_screen();
         self.playing(cx);
         cx.notify();

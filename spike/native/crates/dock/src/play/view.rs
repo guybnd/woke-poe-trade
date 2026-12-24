@@ -17,6 +17,7 @@ use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::look::tall;
 use woke_ui::theme::*;
 use woke_ui::widgets::{Act, tip, tip_acts, whole};
+use keys::GripMenu;
 
 /// A part of the overlay the mouse matters in, in the screen's own pixels from the overlay's top left.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -152,6 +153,7 @@ impl Ink {
 }
 
 mod hovered;
+mod keys;
 mod pinned;
 mod typing;
 
@@ -183,7 +185,7 @@ pub struct Play {
     drag: Option<Drag>,
     /// The press that opened the overlay is still down.
     opened: bool,
-    grip_menu: Option<Point<Pixels>>,
+    grip_menu: Option<GripMenu>,
     /// Where each pin was laid out, and its slider.
     pins: Rc<RefCell<HashMap<Id, Bounds<Pixels>>>>,
     range: Rc<Cell<Bounds<Pixels>>>,
@@ -642,7 +644,7 @@ impl Play {
                 if e.click_count == 2 { this.drag = None; this.with(cx, |c| c.world.change(row::flip)) }
                 cx.notify();
             }))
-            .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.grip_menu = Some(e.position); cx.notify() })));
+            .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.grip_menu = Some(GripMenu { at: e.position, lit: None }); cx.notify() })));
         let icons: Vec<AnyElement> = ids.into_iter().filter_map(|id| cx.part_if_any(self, window, |t, _, cx| { let groups = t.core.groups(); let g = groups.iter().find(|g| g.host.id == id)?; Some(t.icon(g, screen, cx)) })).collect();
         let shelf = cx.part_if_any(self, window, |t, _, cx| t.shelf(screen, cx));
         let seen = self.row.clone();
@@ -655,15 +657,18 @@ impl Play {
 
     /// The grip's menu: icons put away, to bring back.
     fn grip_layer(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let at = self.grip_menu?;
+        let GripMenu { at, lit } = self.grip_menu?;
+        // One line lit at a time, the mouse's or the arrow keys'.
+        let line = |i: usize, id: ElementId, c: &Choice, cx: &mut Context<Self>| choice_line(id, c).when(lit == Some(i), |d| d.bg(ACCENT_SOFT))
+            .on_mouse_move(cx.listener(move |this, _, _, cx| if let Some(m) = &mut this.grip_menu && m.lit != Some(i) { m.lit = Some(i); cx.notify() }))
+            .on_click(cx.listener(move |this, _, _, cx| this.grip_pick(i, cx))).into_any_element();
         let away = self.core.away();
-        let mut rows: Vec<AnyElement> = away.iter().map(|(id, left)| {
-            let id = *id;
-            let name = self.core.world.facts.icons.get(id).map_or(id, |i| &i.name);
-            choice(id, &Choice::new(format!("{name} · {left}"), "fas fa-eye", "")).on_click(cx.listener(move |this, _, _, cx| { this.grip_menu = None; this.with(cx, |c| c.bring_back(id)) })).into_any_element()
+        let mut rows: Vec<AnyElement> = away.iter().enumerate().map(|(i, (id, left))| {
+            let name = self.core.world.facts.icons.get(*id).map_or(*id, |i| &i.name);
+            line(i, (*id).into(), &Choice::new(format!("{name} · {left}"), "fas fa-eye", ""), cx)
         }).collect();
         if !rows.is_empty() { rows.push(div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(LINE).into_any_element()) }
-        rows.push(choice("row-settings", &Choice::new("Icon row settings", "fas fa-cog", "")).on_click(cx.listener(|this, _, _, cx| { this.grip_menu = None; this.with(cx, |c| c.world.say(PlayEvent::Settings("Icon row".into()))) })).into_any_element());
+        rows.push(line(away.len(), "row-settings".into(), &Choice::new("Icon row settings", "fas fa-cog", ""), cx));
         let up = at.y > screen.height / 2.;
         Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
             .child(div().absolute().left(at.x.min(screen.width - px(280.)).max(px(EDGE))).map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).child(window(self.set()).child(div().p(px(4.)).min_w(px(200.)).children(rows))))).with_priority(3).into_any_element())
@@ -704,9 +709,11 @@ fn card_window(set: Set) -> Div {
         .child(div().absolute().inset(px(THIN)).shadow(vec![shadow(0., 0., 12., 2., ca(0, 0.45), true)])))
 }
 /// A row of a menu.
-fn choice(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> {
+fn choice(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> { choice_line(id, a).when(!a.disabled, |d| d.hover(|s| s.bg(ACCENT_SOFT))) }
+/// Unlit under the mouse: for a menu that says itself which line is on.
+fn choice_line(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> {
     div().id(id).flex().items_center().gap(px(8.)).h(woke_ui::look::row_height()).px(px(8.)).rounded(px(2.)).body(MD).text_color(FG)
-        .map(|d| if a.disabled { d.opacity(0.45) } else { d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)) })
+        .map(|d| if a.disabled { d.opacity(0.45) } else { d.cursor_pointer() })
         .child(div().w(px(16.)).flex_none().flex().justify_center().child(icon(glyph(sign(&a.icon)), SM).text_color(DIM)))
         .child(whole("label", a.label.clone()).flex_1())
         .when(a.checked, |d| d.child(icon(glyph("fa-check"), XS).text_color(ACCENT)))

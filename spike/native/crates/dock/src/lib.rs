@@ -639,14 +639,18 @@ impl Dock {
             let _ = this.update(cx, |this, cx| { this.undo = None; cx.notify() });
         }));
     }
+    /// The Undo of its note, by its button or Ctrl + Z. False: no note is up.
+    pub fn undo_note(&mut self, cx: &mut Context<Self>) -> bool {
+        self._undo = None;
+        let Some((_, gone)) = self.undo.take() else { return false };
+        self.change(cx, |s| s.put_back(gone));
+        true
+    }
     fn undo_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (said, _) = self.undo.as_ref()?;
         Some(div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(
             div().id("undo").occlude().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(said.clone())
-                .child(woke_ui::widgets::button("undo-button").child("Undo").on_click(cx.listener(|this, _, _, cx| {
-                    this._undo = None;
-                    if let Some((_, gone)) = this.undo.take() { this.change(cx, |s| s.put_back(gone)) }
-                })))).into_any_element())
+                .child(woke_ui::widgets::button("undo-button").child("Undo").on_click(cx.listener(|this, _, _, cx| { this.undo_note(cx); })))).into_any_element())
     }
 }
 

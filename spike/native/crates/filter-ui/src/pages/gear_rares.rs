@@ -1,5 +1,6 @@
 //! Rare gear (WeightsTab.vue): Strictness and the score ruler on top, every
 //! mark as a card of points under it, the test drops in a panel at the right.
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use super::gear::change;
 use super::gear_legend::legend;
@@ -167,7 +168,7 @@ impl Rares {
         div().flex().flex_none().items_center().gap(px(8.))
             .child(toggle("weights-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Weights decide endgame gear" } else { "Off: our own gear rules decide" })))
             .child(info("info", &words)).child(ladder)
-            .child(div().id("bias").num(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
+            .child(div().placed("bias").num(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
                 .tooltip(tip(format!("The line is {line} at {}: where Strictness puts it{}. Strictness still moves it.", LEVEL_NAMES[now.level], if bias != 0. { format!(", {} from dragging it", points_text(bias)) } else { String::new() }))))
             .when(bias != 0., |d| d.child(tool("line-back", '\u{f0e2}', "Gear line back to where Strictness puts it".into(), false).on_click(cx.listener(|this, _, _, cx| change(&this.p, cx, |_, w| { w.need = woke_loot::weight_settings::need_default(); w.line_v = 1 })))))
             .child(div().flex_1())
@@ -251,7 +252,7 @@ impl Rares {
         let v = gear::points_of(&self.p.filter.read(cx).cfg.presets.weights.mult, k).round() + 0.;
         let p = self.p.clone();
         let set = on(move |n: Option<f64>, _: &mut Window, cx: &mut App| change(&p, cx, |c, w| match n { Some(n) => gear::set_points(&mut w.mult, k, n), None => gear::clear_points(&mut w.mult, k, &default_mult(c.game)) }));
-        div().id(k.as_str()).flex().flex_1().min_w_0().justify_center().py(px(1.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.25)).overflow_hidden().text_color(if v < 0. { NEG } else if v == 0. { FAINT } else { GOLD_HI }).tooltip(tip(title))
+        div().placed(k.as_str()).flex().flex_1().min_w_0().justify_center().py(px(1.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.25)).overflow_hidden().text_color(if v < 0. { NEG } else if v == 0. { FAINT } else { GOLD_HI }).tooltip(tip(title))
             .child(points(format!("cell-{}", k.as_str()), v, set, window, cx)).into_any_element()
     }
     fn card(&self, art: Art, title: &'static str, says: &'static str, rows: Vec<AnyElement>, cx: &App) -> Card {
@@ -260,7 +261,7 @@ impl Rares {
     }
     fn card_of(&self, art: Art, title: &'static str, says: &'static str, more: Option<AnyElement>, height: f32, body: AnyElement, cx: &App) -> Card {
         let mark = match art { Art::Sign(s) => icon(s, XS).text_color(ACCENT).into_any_element(), Art::Of(a) if a.starts_with('/') => item_picture(a, 14.), Art::Of(a) => picture(self.p.filter.read(cx), a, 14.) };
-        let head = div().id(title).flex().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(8.)).mb(px(2.)).border_b_1().border_color(LINE).bg(vertical(ca(0xffffff, 0.04), ca(0xffffff, 0.))).label(XS).text_color(if title == "Veiled" { c(0x00f0be) } else { GOLD_HI })
+        let head = div().placed(title).flex().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(8.)).mb(px(2.)).border_b_1().border_color(LINE).bg(vertical(ca(0xffffff, 0.04), ca(0xffffff, 0.))).label(XS).text_color(if title == "Veiled" { c(0x00f0be) } else { GOLD_HI })
             .child(mark).child(div().min_w_0().truncate().child(title)).when(!says.is_empty(), |d| d.tooltip(tip(says))).when_some(more, |d, m| d.child(div().flex_1()).child(m));
         (height, div().mb(px(6.)).pb(px(2.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.22)).when(title == "Legacy", |d| d.opacity(0.8)).child(head).child(body).into_any_element())
     }
@@ -279,7 +280,7 @@ impl Rares {
         let own = (!self.now.own.is_empty()).then(|| {
             let list = self.now.own.iter().map(|(n, was, to)| format!("{n} {} → {}", gear::rank_text(*was), gear::rank_text(*to))).collect::<Vec<_>>().join(", ");
             let nav = self.p.nav.clone();
-            div().id("own-ranks").flex().items_center().gap(px(3.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).num(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f007}', px(9.))).child(self.now.own.len().to_string())
+            div().placed("own-ranks").flex().items_center().gap(px(3.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).num(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f007}', px(9.))).child(self.now.own.len().to_string())
                 .tooltip(tip(format!("Ranks you set: {list}. Click to see them in Base ranks."))).on_click(move |_, _, cx| { cx.stop_propagation(); nav.update(cx, |n, cx| n.pick_gear(crate::nav::Gear::Ranks, cx)) }).into_any_element()
         });
         let h = |n: usize| 28. + 19. * n as f32 + 6.;
@@ -319,12 +320,12 @@ impl Rares {
         }
         div().flex().flex_col().gap(px(6.)).child(columns(top, cols))
             .child(div().relative().pt(px(18.)).px(px(5.)).border_1().border_dashed().border_color(ca(0xc8a565, 0.55)).rounded(px(2.)).bg(ca(0xc8a565, 0.035))
-                .child(div().id("best").absolute().top(px(2.)).left(px(8.)).flex().items_center().gap(px(5.)).label(XS).text_color(GOLD_HI).child(icon('\u{f005}', XS)).child("Best one counts").tooltip(tip("A drop with several of these scores only its biggest. None count on corrupted or mirrored gear.")))
+                .child(div().placed("best").absolute().top(px(2.)).left(px(8.)).flex().items_center().gap(px(5.)).label(XS).text_color(GOLD_HI).child(icon('\u{f005}', XS)).child("Best one counts").tooltip(tip("A drop with several of these scores only its biggest. None count on corrupted or mirrored gear.")))
                 .child(columns(marks, cols))).into_any_element()
     }
     fn tiers(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let line = || div().flex().items_center().gap(px(3.));
-        let heads = line().child(div().flex_none().w(woke_ui::look::wide(34.))).children((1..=5).map(|n| div().id(n as usize).flex().flex_1().justify_center().text_color(FAINT).child(if n == 1 { "None".to_string() } else { format!("T{n}") }).tooltip(tip(if n == 1 { "No drop tier: the label shows no tier".to_string() } else { format!("Tier {n}") }))));
+        let heads = line().child(div().flex_none().w(woke_ui::look::wide(34.))).children((1..=5).map(|n| div().placed(n as usize).flex().flex_1().justify_center().text_color(FAINT).child(if n == 1 { "None".to_string() } else { format!("T{n}") }).tooltip(tip(if n == 1 { "No drop tier: the label shows no tier".to_string() } else { format!("Tier {n}") }))));
         let rows: Vec<_> = gear::TIERS.iter().map(|(label, ink, keys)| line().child(div().flex_none().w(woke_ui::look::wide(34.)).text_color(c(*ink)).child(*label)).children(keys.iter().map(|k| self.cell(*k, format!("{label}, {}", k.label()), window, cx)).collect::<Vec<_>>())).collect();
         div().flex().flex_col().gap(px(3.)).px(px(8.)).pt(px(3.)).pb(px(4.)).num(XS).child(heads).children(rows).into_any_element()
     }
@@ -352,15 +353,15 @@ impl Rares {
                 let title = if dead { format!("{}: under the score step, which always sets the background, so it never shows", k.label()) } else {
                     format!("{}: rank {} for {}. Drag to move.{}", k.label(), i + 1, match ch { Channel::Bg => "background", Channel::Text => "text colour", Channel::Border => "border" }, if k != Look::Score && score_at.is_some_and(|at| at > i) { " Above the score step, it doubles the rules or more." } else { "" })
                 };
-                look_chip(k).id((ch.as_str(), i)).group("chip").when(dead, |d| d.opacity(0.45)).cursor_grab().tooltip(tip(title)).child(div().text_color(FAINT).child((i + 1).to_string())).child(swatch(k)).child(k.label())
-                    .child(div().id("x").text_color(FAINT).opacity(0.).group_hover("chip", |s| s.opacity(1.)).hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(9.))).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); change(&this.p, cx, |_, w| gear::move_look(w, k, None, None)) })))
+                look_chip(k).placed((ch.as_str(), i)).group("chip").when(dead, |d| d.opacity(0.45)).cursor_grab().tooltip(tip(title)).child(div().text_color(FAINT).child((i + 1).to_string())).child(swatch(k)).child(k.label())
+                    .child(div().placed("x").text_color(FAINT).opacity(0.).group_hover("chip", |s| s.opacity(1.)).hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(9.))).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); change(&this.p, cx, |_, w| gear::move_look(w, k, None, None)) })))
                     .on_drag(Dragged(k), |d, _, _, cx| cx.new(|_| Dragged(d.0)))
                     .on_drop(cx.listener(move |this, d: &Dragged, _, cx| { let k = d.0; cx.stop_propagation(); change(&this.p, cx, |_, w| gear::move_look(w, k, Some(ch), Some(i))) }))
             }).collect::<Vec<_>>();
             let add = (!unused.is_empty()).then(|| {
                 let (spot, popups, p, unused) = (crate::parts::bits::Spot::default(), self.p.popups.clone(), self.p.clone(), unused.clone());
                 let at = spot.clone();
-                look_chip(Look::Score).id((ch.as_str(), 99usize)).border_dashed().cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG)).child(spot.mark()).child("+").tooltip(tip(format!("Add to {}", name.to_lowercase())))
+                look_chip(Look::Score).placed((ch.as_str(), 99usize)).border_dashed().cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG)).child(spot.mark()).child("+").tooltip(tip(format!("Add to {}", name.to_lowercase())))
                     .on_click(move |_, _, cx| {
                         let (inner, p, unused) = (popups.clone(), p.clone(), unused.clone());
                         popups.update(cx, |x, cx| x.toggle(format!("add-look-{}", ch.as_str()), at.under(), cx, move |_, _| {
@@ -369,7 +370,7 @@ impl Rares {
                         }));
                     })
             });
-            div().id(name).flex().items_start().gap(px(6.)).p(px(3.)).border_1().border_dashed().border_color(crate::parts::bits::NONE).rounded(px(2.)).bg(ca(0, 0.22)).tooltip(tip(job))
+            div().placed(name).flex().items_start().gap(px(6.)).p(px(3.)).border_1().border_dashed().border_color(crate::parts::bits::NONE).rounded(px(2.)).bg(ca(0, 0.22)).tooltip(tip(job))
                 .drag_over::<Dragged>(|s, _, _, _| s.border_color(ACCENT)).on_drop(cx.listener(move |this, d: &Dragged, _, cx| { let k = d.0; change(&this.p, cx, |_, w| gear::move_look(w, k, Some(ch), None)) }))
                 .child(div().flex_none().w(px(104.)).num(XS).semibold().text_color(FG).child(name)).child(div().flex().flex_1().flex_wrap().items_center().gap(px(3.)).children(chips).children(add))
         })).into_any_element()
@@ -411,6 +412,6 @@ impl Render for Rares {
         div().track_focus(&self.focus).on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| if e.keystroke.modifiers.control && e.keystroke.key == "v" { this.paste(cx); cx.stop_propagation() }))
             .flex().flex_col().size_full().min_h_0().gap(px(6.)).px(px(10.)).pt(px(6.)).pb(px(8.)).child(top).child(ruler)
             .child(div().relative().flex().flex_col().flex_1().min_h_0().child(canvas(move |b, _, cx| if (width.get() - f32::from(b.size.width) + 64.).abs() > 0.5 { width.set(f32::from(b.size.width) - 64.); me.update(cx, |_, cx| cx.notify()) }, |_, _, _, _| ()).absolute().size_full())
-                .child(div().id("gear-body").flex_1().min_h_0().overflow_y_scroll().pr(px(64.)).child(body)).child(side))
+                .child(div().placed("gear-body").flex_1().min_h_0().overflow_y_scroll().pr(px(64.)).child(body)).child(side))
     }
 }

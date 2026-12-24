@@ -1,4 +1,5 @@
 //! An item's label as the filter draws it in game (LabelPreview.vue).
+use woke_ui::places::Placed as _;
 use super::bits::{NONE, css, game_colour, glyph};
 use crate::model::Filter;
 use crate::sound::{can_play, is_file};
@@ -28,11 +29,11 @@ pub fn extras(look: &Patch, filter: &Entity<Filter>) -> Div {
     let mark = look.icon.clone().flatten();
     let sound = look.sound.clone().flatten();
     div().flex().flex_none().items_center().gap(px(6.)).num(SM)
-        .children(beam.map(|b| div().id("beam").w(px(3.)).h(px(14.)).rounded(px(2.)).bg(game_colour(&b.color)).tooltip(tip(format!("Beam: {}{}", b.color, if b.temp { " (temporary)" } else { "" })))))
-        .children(mark.map(|m| div().id("icon").text_color(game_colour(&m.color)).child(glyph(&m.shape)).tooltip(tip(format!("Minimap: {} {}", m.color, m.shape)))))
+        .children(beam.map(|b| div().placed("beam").w(px(3.)).h(px(14.)).rounded(px(2.)).bg(game_colour(&b.color)).tooltip(tip(format!("Beam: {}{}", b.color, if b.temp { " (temporary)" } else { "" })))))
+        .children(mark.map(|m| div().placed("icon").text_color(game_colour(&m.color)).child(glyph(&m.shape)).tooltip(tip(format!("Minimap: {} {}", m.color, m.shape)))))
         .children(sound.map(|s| {
             let (own, plays, filter) = (is_file(&s.id), can_play(&s.id), filter.clone());
-            div().id("sound").flex().items_center().gap(px(3.)).text_color(DIM).child(icon(if own { '\u{f001}' } else { '\u{f028}' }, XS)).when(!own, |d| d.child(s.id.to_string()))
+            div().placed("sound").flex().items_center().gap(px(3.)).text_color(DIM).child(icon(if own { '\u{f001}' } else { '\u{f028}' }, XS)).when(!own, |d| d.child(s.id.to_string()))
                 .tooltip(tip(format!("{}, volume {}{}", sound_name(&s.id), woke_loot::js::num(s.volume), if plays { " (click to play)" } else { "" })))
                 .when(plays, |d| d.cursor_pointer().hover(|x| x.text_color(ACCENT)).on_click(move |_, _, cx| { cx.stop_propagation(); filter.update(cx, |f, cx| f.play(&s.id, s.volume, cx)) }))
         }))

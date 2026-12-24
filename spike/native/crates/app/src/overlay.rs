@@ -450,7 +450,7 @@ impl Overlay {
         }
     }
     fn lost_note(&mut self, cx: &mut Context<Self>) {
-        if let Some(n) = self.lost.note() { self.say(format!("note: {n}")) }
+        if let Some(n) = self.lost.note() { self.say_note(n) }
         self.on_screen();
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(lost_lines::SHOWN).await;
@@ -634,7 +634,8 @@ impl Overlay {
             Said::Alert { title, body } => { self.say(format!("price alert: {title}: {body}")); crate::tray::say(title, body) }
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
-            said => self.say(format!("not in the native app yet: {said:?}")),
+            // Only which: it may hold what the player typed or copied.
+            said => self.say(format!("not in the native app yet: {}", format!("{said:?}").split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default())),
         }
     }
     /// The app ends, or starts again. The pages' last changes are written first, 2.5 s at most.
@@ -782,6 +783,11 @@ impl Overlay {
     /// A click beside everything, or the overlay's own key: back to the game.
     fn leave(&mut self, cx: &mut Context<Self>) {
         if self.pinned { platform::send(Cmd::FocusGame) } else { self.shut(cx) }
+    }
+    /// A note may quote a chat line, a buyer or a name the player gave: its words go to a test only, never to the log.
+    fn say_note(&self, text: &str) {
+        crate::faults::note("a note was shown");
+        if self.log { println!("note: {text}") }
     }
     fn say(&self, line: String) {
         crate::faults::note(&line);
@@ -1710,7 +1716,7 @@ impl Render for Overlay {
                 let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
                 if own && !e.is_held { cx.stop_propagation(); return this.leave(cx) }
                 if !e.is_held { this.filter_hint(&pressed, w, cx) }
-                if this.typed_beside(e, w, cx) { return cx.stop_propagation() }
+                if this.play_key(e, w, cx) || this.typed_beside(e, w, cx) { return cx.stop_propagation() }
                 // The filter's window took it already when the keyboard was in there.
                 if let Some(up) = this.loot_up.as_ref().filter(|_| this.active && !this.hidden) && up.editor.clone().update(cx, |ed, cx| ed.undo_key(e, w, cx)) { return cx.stop_propagation() }
                 let plain = !e.is_held && !e.keystroke.modifiers.modified();

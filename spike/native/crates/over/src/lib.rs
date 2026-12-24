@@ -259,12 +259,14 @@ struct Told { marks: Arc<Marks>, last: Rc<RefCell<(Vec<Rect>, u64)>> }
 impl Told {
     fn now(self, places: Vec<Rect>) {
         let mut l = self.last.borrow_mut();
+        if l.0 != places { woke_ui::places::marks(places.iter().map(|r| [r.x, r.y, r.w, r.h])) }
         *l = (places.clone(), l.1 + 1);
         self.marks.at(places);
     }
     fn drawing(self, places: Vec<Rect>, window: &Window) {
         let mut l = self.last.borrow_mut();
         if l.0 == places { return }
+        woke_ui::places::marks(places.iter().map(|r| [r.x, r.y, r.w, r.h]));
         self.marks.at(l.0.iter().chain(&places).copied().collect());
         *l = (places.clone(), l.1 + 1);
         let of = l.1;

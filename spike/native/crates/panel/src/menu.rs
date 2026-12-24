@@ -1,4 +1,5 @@
 //! A row's right-click menu, over everything else in the window.
+use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, Context, KeyDownEvent, Pixels, Point, anchored, deferred, div, prelude::*, px};
 use woke_price::RowId;
@@ -41,7 +42,7 @@ impl Panel {
         }).collect();
         let shut = |this: &mut Panel, cx: &mut Context<Panel>| { this.menu = None; cx.notify() };
         Some(deferred(anchored().position(m.at).snap_to_window_with_margin(px(8.)).child(
-            div().id("menu").occlude().track_focus(&self.menu_focus).min_w(look::wide(200.)).max_w(look::wide(320.)).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
+            div().placed("menu").occlude().track_focus(&self.menu_focus).min_w(look::wide(200.)).max_w(look::wide(320.)).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
                 .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
                 .body(MD).text_color(FG)
                 .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.menu_key(e, cx)))
@@ -57,7 +58,7 @@ impl Panel {
             .border_color(if e.checked || lit { FRAME_HI } else { ca(0x6b5636, 0.55) })
             .text_color(if e.checked || lit { GOLD_HI } else { GOLD });
         let mark = icon(if e.checked { '\u{f00c}' } else { glyph(action) }, px(11.));
-        div().id(("line", i)).flex().flex_none().items_center().gap(px(9.)).h(look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().cursor_pointer()
+        div().placed(("line", i)).flex().flex_none().items_center().gap(px(9.)).h(look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().cursor_pointer()
             .border_color(gpui::transparent_black())
             .when(after_line && !lit, |d| d.border_t_1().border_color(LINE_SOFT))
             .when(lit, |d| d.bg(ACCENT_SOFT).border_color(ca(0xd9c08a, 0.6)))
@@ -80,7 +81,7 @@ impl Panel {
         ];
         div().flex().flex_none().mx(px(6.)).mt(px(2.)).mb(px(6.)).border_1().border_color(line).rounded(px(2.)).overflow_hidden()
             .children(options.into_iter().enumerate().map(|(i, (word, choice, mark, help))| {
-                div().id(word).flex_1().flex().items_center().justify_center().gap(px(5.)).py(px(3.)).px(px(4.)).cursor_pointer().text_color(DIM)
+                div().placed(word).flex_1().flex().items_center().justify_center().gap(px(5.)).py(px(3.)).px(px(4.)).cursor_pointer().text_color(DIM)
                     .when(i > 0, |d| d.border_l_1().border_color(line))
                     .hover(|s| s.text_color(FG).bg(ACCENT_SOFT))
                     .when(now == choice, |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI).shadow(vec![shadow(0., -2., 0., 0., GOLD, true)]))

@@ -1,4 +1,5 @@
 //! The editor's window (FilterEditor.vue): title bar, tabs, search, the page, the foot.
+use woke_ui::places::Placed as _;
 use crate::all_loot::all_loot;
 use crate::finder::Finder;
 use crate::footer::{footer, woke_reload::Reload};
@@ -188,8 +189,8 @@ impl Editor {
     fn ends(&self, poe2: bool, cx: &mut Context<Self>) -> gpui::Div {
         let small = self.small;
         div().absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).h(px(22.)).flex().items_center().gap(px(6.))
-            .child(div().id("small").flex().items_center().justify_center().w(px(20.)).h_full().cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Small))))
-            .child(div().id("close").cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Close))))
+            .child(div().placed("small").flex().items_center().justify_center().w(px(20.)).h_full().cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Small))))
+            .child(div().placed("close").cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Close))))
     }
     fn tabs(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let f = self.p.filter.read(cx);
@@ -205,7 +206,7 @@ impl Editor {
             let name = rail::name_of(t, Loot::OwnRules, poe2);
             let n = match t { Tab::History => homeless, Tab::Prices => waits, _ => 0 };
             let spot = match t { Tab::Gear => Some("tab-gear"), Tab::Preview => Some("tab-preview"), _ => None };
-            div().id(name).relative().children(spot.map(tour::mark)).flex().items_center().gap(px(5.)).px(px(11.)).py(px(6.)).label(MD).cursor_pointer().reach().border_b_2().border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
+            div().placed(name).relative().children(spot.map(tour::mark)).flex().items_center().gap(px(5.)).px(px(11.)).py(px(6.)).label(MD).cursor_pointer().reach().border_b_2().border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
                 .child(if t == Tab::Loot { "Loot" } else { name }).when(n > 0, |d| d.child(div().num(XS).text_color(FAINT).child(n.to_string())))
                 .tooltip(tip(says)).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.pick_tab(t, cx)))
         }))
@@ -218,7 +219,7 @@ impl Editor {
             (Some(e), _) => e.to_string(),
             (None, 0) if f.rejected => "The game would reject this filter as it is. See History for the rule to fix.".into(),
             (None, 0) if f.game_failed() => return Some(bar("The game couldn't load your filter last time it tried. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Save again; the syntax check will name the rule if one is broken.".into())),
-            (None, 0) if f.leaves_yours() => return Some(bar("The filter in your game stays as it is until you press Save.".into())),
+            (None, 0) if let Some(why) = f.says_it_waits() => return Some(bar(why)),
             (None, 0) => {
                 let filter = self.p.filter.clone();
                 let text = format!("Your changes won't show in game: it's using \"{}\", not your saved copy \"{}\".", f.wrong_in_game()?, new_file::listed_as(&f.file()));
@@ -241,7 +242,7 @@ impl Render for Editor {
         let poe2 = f.poe2();
         let opens = f.hotkey("editorHotkey").map(str::to_owned);
         if self.small {
-            return div().id("loot-filter").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().w(px(SMALL.0)).h(px(SMALL.1)).bg(PANEL_SOLID).occlude()
+            return div().placed("loot-filter").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().w(px(SMALL.0)).h(px(SMALL.1)).bg(PANEL_SOLID).occlude()
                 .child(canvas(|_, _, _| (), move |b, _, w, _| art::title_bar(w, set, b)).absolute().size_full())
                 .child(self.bar(cx)).child(self.ends(poe2, cx)).child(self.p.popups.clone())
         }
@@ -262,7 +263,7 @@ impl Render for Editor {
         });
         let tools = div().flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).children(back).child(self.finder.clone());
         let nav = self.p.nav.clone();
-        div().id("loot-filter").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).on_mouse_down(MouseButton::Navigate(gpui::NavigationDirection::Back), move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
+        div().placed("loot-filter").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).on_mouse_down(MouseButton::Navigate(gpui::NavigationDirection::Back), move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
             .relative().size_full().bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
             .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
             .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().size_full())
@@ -275,7 +276,7 @@ impl Render for Editor {
                 art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
             }).absolute().size_full())
             .child(self.bar(cx))
-            .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).children(opens.map(|k| div().id("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}"))))).child(info("window-keys", KEYS)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
+            .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).children(opens.map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}"))))).child(info("window-keys", KEYS)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
             .child(self.ends(poe2, cx))
             .child(tour::mark("window")).child(self.tour.clone())
             .child(div().absolute().top(px(40.)).right(px(64.)).child(self.share.clone()))

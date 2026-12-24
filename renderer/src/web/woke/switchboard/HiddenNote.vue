@@ -1,5 +1,5 @@
 <template>
-  <div v-if="panelsHidden" :class="$style.hiddenNote">
+  <div v-if="panelsHidden && !nativeDock" :class="$style.hiddenNote">
     Toolkit panels hidden<template v-if="hideKey">, press <w-kbd :keys="hideKey" /> to show</template>
     <button type="button" class="w-icon-btn" title="Show panels" @click="setPanelsHidden(false)"><i class="fas fa-eye" /></button>
   </div>
@@ -10,6 +10,7 @@
 // or Settings → Modules → Run setup again); this only owns the hide-all key.
 import { computed } from 'vue'
 import { AppConfig } from '@/web/Config'
+import { nativeDock } from '../dock/native'
 import { WKbd } from '../ui'
 import { panelsHidden, setPanelsHidden, useHideAllHotkey } from '../shared/hide-all'
 

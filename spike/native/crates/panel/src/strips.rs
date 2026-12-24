@@ -1,5 +1,6 @@
 //! PoE 1's special items in the window: a Viscera's versions, an Inscribed
 //! Ultimatum's deal and a Chronicle of Atzoatl's rooms.
+use woke_ui::places::Placed as _;
 use super::{Panel, WICKERMAN, tool_on};
 use super::by_name::{name_tip, room_tip};
 use super::chips::coined;
@@ -48,7 +49,7 @@ pub(crate) fn count(n: usize) -> Div {
         .bg(GOLD).text_color(c(0x1a1206)).border_1().border_color(c(0)).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, false)]).child(n.to_string())
 }
 fn dotted(id: impl Into<gpui::ElementId>, text: String, unsure: bool) -> Stateful<Div> {
-    div().id(id).min_w_0().child(text).when(unsure, |d| d.underline().text_decoration_1().tooltip(tip("Not confirmed")))
+    div().placed(id).min_w_0().child(text).when(unsure, |d| d.underline().text_decoration_1().tooltip(tip("Not confirmed")))
 }
 
 impl Panel {
@@ -129,7 +130,7 @@ impl Panel {
         let tiers = v.all.tiers.iter().enumerate().map(|(i, t)| {
             let (on, can) = (Some(i) == v.shown, Self::can_price(v, i));
             let title = if Some(i) == v.held { "Back to your version".to_string() } else { format!("Price the {} version", t.label) };
-            div().id(("viscera", i)).flex().items_baseline().gap(px(8.)).px(px(4.)).py(px(1.)).mx(px(-4.)).rounded(px(2.)).when(on, |d| d.bg(ACCENT_SOFT))
+            div().placed(("viscera", i)).flex().items_baseline().gap(px(8.)).px(px(4.)).py(px(1.)).mx(px(-4.)).rounded(px(2.)).when(on, |d| d.bg(ACCENT_SOFT))
                 .when(can, |d| d.cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).tooltip(tip(title)).on_click(cx.listener(move |this, _, _, cx| this.price_version(i, cx))))
                 .child(div().flex_none().min_w(px(40.)).label(SM).text_color(GOLD).child(t.label.clone()))
                 .child(div().min_w_0().text_color(if on { MAGIC } else { DIM }).children(t.text.split('\n').map(|l| div().child(l.to_string()))))
@@ -156,16 +157,16 @@ impl Panel {
         let part = |label: &'static str, p: &Part, chaos: Option<f64>| {
             let price = match (p.unpriced, value, chaos) {
                 (true, ..) => None,
-                (_, None, _) => Some(div().id(label).text_color(FAINT).child("…").tooltip(tip("Loading poe.ninja prices"))),
-                (_, _, None) => Some(div().id(label).text_color(FAINT).child("—").tooltip(tip(format!("No poe.ninja price for {}", p.name)))),
-                (_, _, Some(c)) => Some(div().id(label).child(money(c))),
+                (_, None, _) => Some(div().placed(label).text_color(FAINT).child("…").tooltip(tip("Loading poe.ninja prices"))),
+                (_, _, None) => Some(div().placed(label).text_color(FAINT).child("—").tooltip(tip(format!("No poe.ninja price for {}", p.name)))),
+                (_, _, Some(c)) => Some(div().placed(label).child(money(c))),
             };
             row().child(div().flex_none().min_w(px(63.)).label(SM).text_color(DIM).child(label))
-                .child(div().flex_1().min_w_0().flex().gap(px(3.)).when(p.count > 1., |d| d.child(div().num(SM).child(format!("{}×", p.count)))).child(div().id(SharedString::from(format!("{label}-name"))).min_w_0().tooltip(name_tip(&self.data, p.name.clone())).child(p.name.clone()))).children(price)
+                .child(div().flex_1().min_w_0().flex().gap(px(3.)).when(p.count > 1., |d| d.child(div().num(SM).child(format!("{}×", p.count)))).child(div().placed(SharedString::from(format!("{label}-name"))).min_w_0().tooltip(name_tip(&self.data, p.name.clone())).child(p.name.clone()))).children(price)
         };
         let net = value.as_ref().and_then(|v| Some((v.profit?, v.runs()?, v.own))).map(|(profit, runs, own)| {
             let against = if own.is_some() { "selling this Ultimatum" } else { "nothing (poe.ninja has no price for the Ultimatum itself)" };
-            row().border_b_0().id("deal").text_size(MD).child(div().bold().text_color(if runs { UP } else { DOWN }).child(if runs { "Worth running" } else { "Not worth it" }))
+            row().border_b_0().placed("deal").text_size(MD).child(div().bold().text_color(if runs { UP } else { DOWN }).child(if runs { "Worth running" } else { "Not worth it" }))
                 .child(div().flex_1().min_w_0().flex().items_center().gap(px(3.)).text_color(DIM).when_some(own, |d, c| d.child("sells for").child(coined(&rates, c, 13., 16., false))))
                 .child(div().bold().text_color(if profit >= 0. { UP } else { DOWN }).child(super::ninja::price_text(&super::chips::signed(&rates, profit), 13., false)))
                 .tooltip(tip(format!("Reward less sacrifice, against {against}. The trial's risk isn't counted.")))
@@ -217,24 +218,24 @@ impl Panel {
             .map(|d| if state == Mine::Off { d.border_color(WELL_LINE).bg(WELL) } else { d.border_color(ACCENT).bg(ACCENT).text_color(c(0x1a1206)) })
             .map(|d| match state { Mine::On => d.child(icon('\u{f00c}', px(9.))), Mine::Mixed => d.child(div().w(px(7.)).h(px(2.)).bg(c(0x1a1206))), Mine::Off => d });
         let important = rooms.iter().filter(|r| r.important && r.row.is_some()).count();
-        let mine = temple::my_temple(stats, rooms).map(|state| row().border_t_0().id("my-temple").cursor_pointer().child(tick(state)).child(div().flex_1().bold().child("My temple")).child(count(important))
+        let mine = temple::my_temple(stats, rooms).map(|state| row().border_t_0().placed("my-temple").cursor_pointer().child(tick(state)).child(div().flex_1().bold().child("My temple")).child(count(important))
             .tooltip(tip(format!("My temple ticks Tier 3 rooms, the Apex and any room poe.ninja prices at twice a usual Chronicle or more ({important} here). Untick to clear them.")))
             .on_click(cx.listener(|this, _, _, cx| this.tick_my_temple(cx))));
         let first = mine.is_none();
         let lines: Vec<AnyElement> = rooms.iter().enumerate().map(|(i, r)| {
             let on = r.row.and_then(|id| self.row(id)).map(|f| !f.disabled);
             let price = match (loaded, r.chaos) {
-                (false, _) => div().id(("room-price", i)).w(px(34.)).h(px(9.)).rounded(px(2.)).bg(BEVEL).tooltip(tip("Loading poe.ninja prices")),
-                (_, None) => div().id(("room-price", i)).text_color(FAINT).child("—").tooltip(tip("No poe.ninja price for this room")),
-                (_, Some(c)) => div().id(("room-price", i)).child(coined(&rates, c, 11.5, 16., false)),
+                (false, _) => div().placed(("room-price", i)).w(px(34.)).h(px(9.)).rounded(px(2.)).bg(BEVEL).tooltip(tip("Loading poe.ninja prices")),
+                (_, None) => div().placed(("room-price", i)).text_color(FAINT).child("—").tooltip(tip("No poe.ninja price for this room")),
+                (_, Some(c)) => div().placed(("room-price", i)).child(coined(&rates, c, 11.5, 16., false)),
             };
             let box_ = match on {
-                Some(on) => div().id(("room-tick", i)).cursor_pointer().child(tick(if on { Mine::On } else { Mine::Off })).on_click(cx.listener(move |this, _, _, cx| this.tick_room(i, cx))),
-                None => div().id(("room-tick", i)).w(px(13.)).flex_none().text_center().text_color(FAINT).child("–")
+                Some(on) => div().placed(("room-tick", i)).cursor_pointer().child(tick(if on { Mine::On } else { Mine::Off })).on_click(cx.listener(move |this, _, _, cx| this.tick_room(i, cx))),
+                None => div().placed(("room-tick", i)).w(px(13.)).flex_none().text_center().text_color(FAINT).child("–")
                     .tooltip(tip("Left out of the price check's search: it hardly changes a Chronicle's price. The search icon looks for it alone.")),
             };
-            row().when(first && i == 0, |d| d.border_t_0()).child(box_).child(div().flex_1().min_w_0().when(on == Some(false), |d| d.text_color(DIM)).flex().child(div().id(("room-name", i)).min_w_0().tooltip(room_tip(&r.name)).child(r.short().to_string()))).child(price)
-                .when(!r.trade_ids.is_empty(), |d| d.child(div().id(("room-trade", i)).flex_none().w(px(22.)).h(look::tall(20.)).flex().items_center().justify_center().text_color(GOLD).cursor_pointer()
+            row().when(first && i == 0, |d| d.border_t_0()).child(box_).child(div().flex_1().min_w_0().when(on == Some(false), |d| d.text_color(DIM)).flex().child(div().placed(("room-name", i)).min_w_0().tooltip(room_tip(&r.name)).child(r.short().to_string()))).child(price)
+                .when(!r.trade_ids.is_empty(), |d| d.child(div().placed(("room-trade", i)).flex_none().w(px(22.)).h(look::tall(20.)).flex().items_center().justify_center().text_color(GOLD).cursor_pointer()
                     .hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f002}', px(10.))).tooltip(tip(format!("Trade search: a Chronicle with {} open", r.short())))
                     .on_click(cx.listener(move |this, _, _, cx| if let Some(r) = this.extras.strips.rooms.get(i) { this.open_rooms(&[r], cx) })))).into_any_element()
         }).collect();
@@ -248,8 +249,8 @@ impl Panel {
         let foot = rooms.iter().any(|r| r.row.is_some()).then(|| div().mt(px(3.)).pt(px(5.)).border_t_1().border_color(LINE_STRONG).flex().items_center().gap(px(6.))
             .child(button("search-ticked").h(look::tall(20.)).px(px(8.)).label(SM).gap(px(5.)).child(icon('\u{f5fd}', px(10.))).child("Search all ticked").tooltip(tip(title)).when(none, |d| d.opacity(0.45))
                 .when(!none, |d| d.on_click(cx.listener(|this, _, _, cx| { let t = temple::ticked(this.stats(), &this.extras.strips.rooms); this.open_rooms(&t, cx) }))))
-            .child(div().id("ticked-count").child(count(ticked.len())).tooltip(tip(sum))));
+            .child(div().placed("ticked-count").child(count(ticked.len())).tooltip(tip(sum))));
         let title: SharedString = "Open rooms: poe.ninja's price for a Chronicle with the room. Tick the rooms to search a Chronicle with all of them.".into();
-        Some(strip().gap(px(1.)).id("temple").tooltip(tip(title)).children(mine).children(lines).children(foot).into_any_element())
+        Some(strip().gap(px(1.)).placed("temple").tooltip(tip(title)).children(mine).children(lines).children(foot).into_any_element())
     }
 }

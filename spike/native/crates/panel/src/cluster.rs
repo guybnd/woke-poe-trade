@@ -1,5 +1,6 @@
 //! A cluster jewel's title: its size and type, and a list to search another
 //! (ClusterTypePick.vue). Picking never searches: the Search button lights up.
+use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton, ScrollHandle, Subscription, Window, deferred, div, prelude::*, px};
 use woke_core::data::Namespace;
@@ -122,9 +123,9 @@ impl Panel {
         let tabs = ClusterSize::ALL.into_iter().enumerate().map(|(i, s)| {
             let (on, n) = (s == l.tab, l.found(s, cx).len());
             let art = self.data.items_by_ref(Namespace::Item, s.base()).and_then(|l| l.first().map(|b| b.icon.clone()));
-            div().id(("cluster-size", i)).flex_1().flex().items_center().justify_center().gap(px(4.)).pt(px(3.)).pb(px(4.)).mb(px(-1.)).border_b_1().cursor_pointer()
+            div().placed(("cluster-size", i)).flex_1().flex().items_center().justify_center().gap(px(4.)).pt(px(3.)).pb(px(4.)).mb(px(-1.)).border_b_1().cursor_pointer()
                 .border_color(if on { GOLD } else { ca(0, 0.) }).text_color(if on { GOLD_HI } else { DIM }).when(n == 0, |d| d.opacity(0.4))
-                .children(art.map(|a| div().id(("cluster-art", i)).tooltip(super::by_name::name_tip(&self.data, s.base().to_owned())).child(item_picture(&a, 16.)))).child(s.name())
+                .children(art.map(|a| div().placed(("cluster-art", i)).tooltip(super::by_name::name_tip(&self.data, s.base().to_owned())).child(item_picture(&a, 16.)))).child(s.name())
                 .when(typed, |d| d.child(div().text_size(XS).text_color(FAINT).child(n.to_string())))
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(l) = &mut this.cluster { l.turn(s) } cx.notify() }))
         }).collect::<Vec<_>>();
@@ -133,15 +134,15 @@ impl Panel {
             let is_now = l.tab == size && now.as_ref().is_some_and(|n| n.stat_ref == t.stat_ref);
             let is_own = l.tab == own && l.own.as_ref().is_some_and(|o| o.stat_ref == t.stat_ref);
             let kind = (*t).clone();
-            div().id(("cluster-type", i)).flex_none().flex().items_center().gap(px(8.)).px(px(8.)).py(px(2.)).cursor_pointer().text_color(if is_now { GOLD_HI } else { FG })
+            div().placed(("cluster-type", i)).flex_none().flex().items_center().gap(px(8.)).px(px(8.)).py(px(2.)).cursor_pointer().text_color(if is_now { GOLD_HI } else { FG })
                 .when(i == l.sel, |d| d.bg(ca(0xaf8c50, 0.2)))
-                .child(div().flex_1().min_w_0().child(t.name.clone())).when(is_own, |d| d.child(div().id(("cluster-own", i)).flex_none().text_color(GOLD_HI).tooltip(tip("Your jewel's type")).child("\u{2022}")))
+                .child(div().flex_1().min_w_0().child(t.name.clone())).when(is_own, |d| d.child(div().placed(("cluster-own", i)).flex_none().text_color(GOLD_HI).tooltip(tip("Your jewel's type")).child("\u{2022}")))
                 .on_hover(cx.listener(move |this, on: &bool, _, cx| if let (true, Some(l)) = (*on, &mut this.cluster) { l.sel = i; cx.notify() }))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_cluster(kind.clone(), cx)))
         }).collect::<Vec<_>>();
         let key = |k: &'static str| div().num(XS).px(px(4.)).h(look::tall(15.)).flex().items_center().rounded(px(2.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).child(k);
         let hint = |keys: Vec<&'static str>, words: &'static str| div().flex().items_center().gap(px(3.)).children(keys.into_iter().map(key)).child(words);
-        let drop = div().id("cluster-drop").occlude().absolute().top(look::tall(28.)).left_0().w(px(300.)).flex().flex_col().label(LG).text_color(FG)
+        let drop = div().placed("cluster-drop").occlude().absolute().top(look::tall(28.)).left_0().w(px(300.)).flex().flex_col().label(LG).text_color(FG)
             .border_1().border_color(GOLD_FADE).bg(PANEL_SOLID).shadow(vec![shadow(0., 6., 16., 0., ca(0, 0.6), false)])
             // The mouse going down leaves the typing where it is.
             .on_mouse_down(MouseButton::Left, |_, w, cx| { w.prevent_default(); cx.stop_propagation() })

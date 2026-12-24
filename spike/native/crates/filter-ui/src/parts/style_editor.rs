@@ -1,5 +1,6 @@
 //! The one style editor: a rule, a step, a section and an item all open this
 //! one (StyleEditor.vue): size, colours, sound, beam and map icon.
+use woke_ui::places::Placed as _;
 use super::bits::{COLOURS, NONE, SHAPES, Spot, css, game_colour, glyph, icon_button, switch};
 use super::choose::{segmented, select};
 use super::ink;
@@ -133,7 +134,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
         let words = now.map_or("none".into(), |c| c.rgb().map(|n| woke_loot::js::num(n).to_string()).join(" "));
         let none = patch.clone();
         div().flex().items_center().gap(px(4.))
-            .child(div().id(name).relative().size(px(22.)).border_1().border_color(LINE_STRONG).bg(now.as_ref().map_or(c(0), css)).cursor_pointer().child(spot.mark()).tooltip(tip(words)).on_click(opens))
+            .child(div().placed(name).relative().size(px(22.)).border_1().border_color(LINE_STRONG).bg(now.as_ref().map_or(c(0), css)).cursor_pointer().child(spot.mark()).tooltip(tip(words)).on_click(opens))
             .child(div().num(XS).text_color(DIM).child(short))
             .when(i == 1 && now.is_some(), |d| d.child(icon_button("no-border", '\u{f00d}', "No border").on_click(move |_, w, cx| none(Patch { border: Some(None), ..Patch::default() }, w, cx))))
     });
@@ -143,7 +144,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
     let fold = |n: u8, title: &'static str, now: AnyElement, is_on: bool, flip: On<bool>| {
         let mem = mem.clone();
         div().flex().items_center().gap(px(6.)).pr(px(6.)).bg(PANEL_2).rounded(px(2.))
-            .child(div().id(title).flex().flex_1().min_w_0().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).border_1().border_color(NONE).rounded(px(2.)).num(SM).text_color(DIM).cursor_pointer().hover(|s| s.border_color(LINE)).reach()
+            .child(div().placed(title).flex().flex_1().min_w_0().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).border_1().border_color(NONE).rounded(px(2.)).num(SM).text_color(DIM).cursor_pointer().hover(|s| s.border_color(LINE)).reach()
                 .child(icon(if open == Some(n) { '\u{f078}' } else { '\u{f054}' }, px(9.))).child(div().flex_none().child(title)).child(div().flex().flex_auto().min_w_0().justify_end().child(now))
                 .on_click(move |_, _, cx| mem.update(cx, |m, cx| { m.open = if m.open == Some(n) { None } else { Some(n) }; cx.notify() })))
             .child(switch(SharedString::from(format!("{title}-on")), is_on).tooltip(tip(format!("Turn {} {}", title.to_lowercase(), if is_on { "off" } else { "on" }))).on_click(move |_, w, cx| flip(!is_on, w, cx)))
@@ -172,7 +173,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
                     .child(icon_button("play", '\u{f04b}', if can { "Play" } else { "This sound can't be played here" }).when(!can, |d| d.opacity(0.45)).on_click(move |_, _, cx| f.update(cx, |f, cx| {
                         if can { f.play(&id, vol, cx) } else { cx.emit(crate::FilterEvent::Toast(format!("{} can't be played here", sound_name(&id)).into())) }
                     })))
-                    .child(div().id("volume").flex().flex_1().min_w_0().tooltip(tip(format!("Volume {}", woke_loot::js::num(at)))).child(track)).child(div().num(XS).text_color(FAINT).child(woke_loot::js::num(at).to_string())));
+                    .child(div().placed("volume").flex().flex_1().min_w_0().tooltip(tip(format!("Volume {}", woke_loot::js::num(at)))).child(track)).child(div().num(XS).text_color(FAINT).child(woke_loot::js::num(at).to_string())));
             }
             more = Some(b);
         }
@@ -242,7 +243,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
 }
 fn bar(ink: Rgba) -> Div { div().w(px(4.)).h(px(16.)).rounded(px(2.)).bg(ink) }
 fn dot(id: &'static str, lit: bool, title: impl Into<SharedString>) -> Stateful<Div> {
-    div().id(id).size(px(20.)).flex().flex_none().items_center().justify_center().border_1().rounded(px(2.)).bg(c(0x1b1a17)).cursor_pointer()
+    div().placed(id).size(px(20.)).flex().flex_none().items_center().justify_center().border_1().rounded(px(2.)).bg(c(0x1b1a17)).cursor_pointer()
         .border_color(if lit { ACCENT } else { LINE }).when(lit, |d| d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false)])).when(!lit, |d| d.hover(|s| s.border_color(LINE_STRONG))).tooltip(tip(title.into()))
 }
 /// A sound as its own list shows it.
@@ -259,10 +260,10 @@ fn sound_list(now: &Option<Sound>, list: &Sounds, put: &On<Option<Sound>>) -> An
     let volume = now.as_ref().map_or(300., |s| s.volume);
     let one = |id: &str, words: String, to: Option<Sound>| {
         let (put, lit) = (put.clone(), now.as_ref().map(|s| &s.id) == to.as_ref().map(|s| &s.id));
-        div().id(SharedString::from(id.to_string())).flex().items_center().h(woke_ui::look::tall(20.)).px(px(5.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.05)))
+        div().placed(SharedString::from(id.to_string())).flex().items_center().h(woke_ui::look::tall(20.)).px(px(5.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.05)))
             .border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { FG }).child(words).on_click(move |_, w, cx| put(to.clone(), w, cx))
     };
-    div().id("sounds").flex().flex_wrap().gap(px(3.)).max_h(px(170.)).overflow_y_scroll().child(one("none", "None".into(), None))
+    div().placed("sounds").flex().flex_wrap().gap(px(3.)).max_h(px(170.)).overflow_y_scroll().child(one("none", "None".into(), None))
         .children(sounds_in(list).into_iter().flat_map(|(head, all)| {
             std::iter::once(div().w_full().num(XS).text_color(DIM).child(head).into_any_element()).chain(all.into_iter().map(|(id, words)| one(&id, words, Some(Sound { id: id.as_str().into(), volume })).into_any_element())).collect::<Vec<_>>()
         })).into_any_element()

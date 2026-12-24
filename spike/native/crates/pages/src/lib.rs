@@ -178,7 +178,7 @@ fn lane(op: &str) -> Option<&'static str> {
 
 impl Pages {
     pub fn new(o: Options, say: Say) -> Arc<Pages> {
-        let log = o.log.clone().unwrap_or_else(|| Arc::new(Log::new(say.clone())));
+        let log = o.log.clone().unwrap_or_else(|| { let say = say.clone(); Arc::new(Log::new(Arc::new(move |line, _| say(log::entry(line))))) });
         let ask = std::sync::Arc::new(o.ask_about_crashes);
         let reports = Arc::new(Reports::new(&o.kept, o.poe2, o.version.clone(), o.desk.clone(), log.clone(), Box::new(move || ask())));
         let http = o.http.clone();
@@ -303,7 +303,8 @@ impl Pages {
             return Said::Nothing;
         }
         if v["line"] == true {
-            (self.say)(self.log.so_far());
+            // Only a window of the app has the script that asks this: a tab gets its past lines from tab.rs.
+            (self.say)(self.log.so_far(log::Goes::ScreenOnly));
             return Said::Nothing;
         }
         if let Some(text) = v["copy"].as_str() {

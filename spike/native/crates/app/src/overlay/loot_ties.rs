@@ -127,11 +127,18 @@ impl Overlay {
     /// The settings changed: the filter's page, or the build in use.
     pub(super) fn loot_settings(&mut self, cx: &mut Context<Self>) {
         self.offer_build();
-        let Some(f) = self.filter.clone() else { return };
+        let Some(f) = self.filter.clone() else { return self.first_rules(cx) };
         let page = page_of(self.settings.borrow().widget("woke-loot-filter"), self.two());
         f.update(cx, |f, cx| f.page_settings(&page, cx));
         self.loot_rules(&f, cx);
         self.loot_build(false, cx);
+    }
+    /// No filter opened yet: PoB builds has the switches of a new one, to set before it is.
+    fn first_rules(&mut self, cx: &mut Context<Self>) {
+        let two = self.two();
+        if !self.settings.borrow_mut().widget_mut("woke-loot-filter").is_some_and(|w| page_of(w, two)["buildRules"].is_null() && tell_page(w, two, Switches::default(), "")) { return }
+        self.save_settings();
+        self.tools.read(cx).told();
     }
     /// Switched in the filter's window, by a profile, or never told: the page shows them as they are.
     pub(super) fn loot_rules(&mut self, f: &Entity<Filter>, cx: &mut Context<Self>) {
@@ -203,12 +210,8 @@ impl Overlay {
     }
     pub(super) fn undo_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         // In the game the mouse is the game's.
-        let back = self.undo.filter(|_| self.active)?;
-        Some(woke_ui::widgets::button("undo-switch").occlude().child("Undo").on_click(cx.listener(move |this, _, _, cx| {
-            this.undo = None;
-            if let Some(f) = &this.filter { f.update(cx, |f, cx| f.undo_switch(back, cx)) }
-            this.close(cx);
-        })).into_any_element())
+        self.undo.filter(|_| self.active)?;
+        Some(woke_ui::widgets::button("undo-switch").occlude().child("Undo").on_click(cx.listener(|this, _, _, cx| { this.press_undo(cx); })).into_any_element())
     }
 }
 

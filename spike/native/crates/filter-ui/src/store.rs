@@ -274,7 +274,7 @@ pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::R
     if m.prices.is_none() || !v["savedSettings"].is_object() || crate::Filter::too_old(m.at) { return Ok(false) }
     let mut kept = v.clone();
     let profiles = Profiles::read(v, game);
-    if before::waits_for_save(disk, &profiles.file(profiles.active())) { return Ok(false) }
+    if before::waits_for_save(disk, &profiles.file(profiles.active())).is_some() { return Ok(false) }
     let Some(cfg) = as_saved(&profiles, game) else { return Ok(false) };
     // Another build than it was saved with waits for Save, as your changes do.
     let saved = kept.as_object().and_then(last_save);
