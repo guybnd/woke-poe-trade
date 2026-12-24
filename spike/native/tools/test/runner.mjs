@@ -57,8 +57,10 @@ class Finds {
  * @param {(part, game) => object} [o.past]  its result in the last run, if that wasn't a pass; `same`: with this very build
  * @param {object} o.earlier   results of the last run, for the parts that aren't wanted now
  * @param {() => string | null} o.trouble  asked after each session: why the whole run has to stop
+ * @param {{ read: () => string, put: (was: string) => string }} [o.lights]  the keyboard's: "CapsLock=off NumLock=on ScrollLock=off".
+ *   `put` answers why it couldn't. They're looked at after each part, and are as before the first one when the run ends.
  */
-export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx, times = () => 1, past = () => null, earlier = [], unwritten = [], trouble = () => null, say = console.log, about = {} }) {
+export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx, times = () => 1, past = () => null, earlier = [], unwritten = [], trouble = () => null, lights = null, say = console.log, about = {} }) {
   fs.mkdirSync(dir, { recursive: true })
   ctx.results = dir
   const plan = []
@@ -94,6 +96,14 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
   write()
 
   let session = null, held = null, n = 0, bad = 0
+  const lit = lights?.read(), changedLights = now => lit.split(' ').filter(w => !now?.split(' ').includes(w)).map(w => w.split('=')).map(([k, was]) => `${k} was ${was}`).join(', ')
+  let lamps = lit
+  const relight = (last = false) => {
+    if (!lights || lights.read() === lit) return lamps = lit
+    const why = lights.put(lit)
+    lamps = lights.read()
+    if (last && lamps !== lit) run.left.push(`the keyboard's lights are NOT as before the run: ${changedLights(lamps)}. Press it once by hand${why ? ` (${why})` : ''}`)
+  }
   const shut = async () => {
     if (!session) return
     const [s, h] = [session, held]
@@ -102,9 +112,10 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     if (left && !CLEAN.test(left)) run.left.push(`${h}: ${left}`)
     s.save?.(path.join(dir, 'logs', `${h}.txt`))
     s.after?.()
+    relight()
     run.stopped ??= s.halt ?? trouble()
   }
-  ctx.stop = async why => { run.stopped ??= why; await shut(); run.ended = new Date().toISOString(); write() }
+  ctx.stop = async why => { run.stopped ??= why; await shut(); relight(true); run.ended = new Date().toISOString(); write() }
 
   let open = !gate
   for (const [at, { area, part, game, turn }] of plan.entries()) {
@@ -186,12 +197,17 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     if (gate?.id === part.id) if (r.result === 'PASS' && !run.stopped) { open = true; gate.passed() } else run.stopped ??= `${gate.id} didn't pass: ${r.why ?? r.result}. Nothing else is started.`
     r.seconds = Math.round((Date.now() - from) / 100) / 10
     r.fresh = rested === true || rested === 'rested' ? undefined : rested ?? undefined
+    // By who left it, before the end of its program puts it right. Whatever the result: the next part starts anew.
+    const now = lights?.read(), dark = lights && now !== lamps && now !== lit
+    if (dark) run.left.push(`${key(part.id, game)}${nth.replaceAll('-', ' ')} changed the keyboard's lights: ${changedLights(now)}`)
     if (whole.tries) together(whole)
     say(`${r.result.padEnd(11)} ${`${key(part.id, game)}${nth.replaceAll('-', ' ')}`.padEnd(28)} ${r.seconds.toFixed(1).padStart(6)} s  ${finds.checks.length - wrong.length} of ${finds.checks.length} checks${r.why ? `. ${r.why}` : ''}${r.notes.length ? ` [${r.notes.join('; ')}]` : ''}`)
-    if (r.result === 'FAIL' || !(rested === true || rested === 'rested') || fresh || r.result === 'NOT REACHED') await shut()
+    if (r.result === 'FAIL' || !(rested === true || rested === 'rested') || fresh || dark || r.result === 'NOT REACHED') await shut()
+    if (dark) relight()
     write()
   }
   await shut()
+  relight(true)
   run.filters = filters?.()
   run.ended = new Date().toISOString()
   write()

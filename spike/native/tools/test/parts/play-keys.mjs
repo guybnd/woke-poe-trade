@@ -346,8 +346,9 @@ const odd = part('tool-hotkeys/odd-keys', 120, "Caps Lock and the number pad's +
       }
     }
   } finally {
-    await lock(num)
+    // Whatever stops this, guard.exe puts both back too.
     if (await light('CapsLock') !== caps) await p.key('CapsLock')
+    await lock(num)
     await sleep(200)
   }
   finds.check('the lights are as they were', await light('NumLock') === num && await light('CapsLock') === caps)
