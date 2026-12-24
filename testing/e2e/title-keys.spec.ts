@@ -33,7 +33,7 @@ for (const game of ['poe1', 'poe2'] as const) {
         if (!head || !title || !head.getClientRects().length) return []
         const words = document.createRange()
         words.selectNodeContents(title)
-        const right = Math.max(...[...head.querySelectorAll('*')].map(e => e.getBoundingClientRect()).filter(b => b.width).map(b => b.right))
+        const right = Math.max(...[...head.querySelectorAll(':not([aria-hidden])')].map(e => e.getBoundingClientRect()).filter(b => b.width).map(b => b.right))
         return [{
           name: title.textContent!.trim(),
           cut: Math.round(words.getBoundingClientRect().width - title.getBoundingClientRect().width),
