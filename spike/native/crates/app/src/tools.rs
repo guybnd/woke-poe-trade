@@ -562,7 +562,10 @@ impl Tools {
         match h {
             Heard::Web(Event::Opened { window }) => platform::send(Cmd::Friend(window)),
             Heard::Web(Event::Link(url)) => cx.emit(ToolsEvent::Link(url)),
-            Heard::Web(Event::Failed(e)) => cx.emit(ToolsEvent::Log(format!("tools: {e}"))),
+            Heard::Web(Event::Failed(e)) => {
+                if e.ends_with(woke_web::BY_ITSELF) { crate::faults::tools_ended(&e) }
+                cx.emit(ToolsEvent::Log(format!("tools: {e}")))
+            }
             Heard::Web(Event::Closed { .. }) => {
                 // It ended by itself: nothing of it is open, and none of its icons are true any more (a live search's).
                 self.shut();

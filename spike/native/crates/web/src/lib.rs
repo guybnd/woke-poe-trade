@@ -93,6 +93,9 @@ impl Options {
 /// `Event::Failed` with this: only its page, which loads again unless it keeps ending.
 pub const PAGE_ENDED: &str = "the page ended by itself";
 const PAGE_KEEPS_ENDING: &str = "the page keeps ending by itself";
+/// How `Event::Failed` ends when a page or the browser broke, rather than didn't start.
+pub const BY_ITSELF: &str = "by itself";
+
 /// Not `Debug`: a login must not end up in a log.
 pub enum Event {
     /// On screen, still empty.

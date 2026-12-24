@@ -7664,6 +7664,7 @@ dependencies = [
  "woke-choices",
  "woke-home",
  "woke-loot",
+ "woke-net",
  "woke-pages",
  "woke-prefs-lock",
  "woke-settings",
