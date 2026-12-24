@@ -72,7 +72,7 @@
       <span class="w-pc-wait-drain"><i :style="{ width: waitLeft }" /></span>
       <AllowanceWhy />
     </div>
-    <no-answer v-else-if="noAnswer" :old="limitOld" @again="tryAgain">
+    <no-answer v-else-if="noAnswer && !tableLoading" :old="limitOld" @again="tryAgain">
       <button type="button" class="w-pc-bulk" @click="openTradeLink">{{ t('Browser') }}</button>
     </no-answer>
     <slow-answer v-else :asked="unanswered" />
@@ -449,6 +449,9 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   const noAnswer = shallowRef(false)
   // The same for a later page, under the listings that did load.
   const pageNoAnswer = shallowRef(false)
+  // Requests the site never answered. More pages asked for before one of those aren't
+  // sent after it: the player presses again.
+  let givenUp = 0
   // The listings kept under either came from an earlier search of this item, not this one.
   const limitOld = shallowRef(false)
   // What the listings on screen were searched for: a wait never brings back another item's.
@@ -483,6 +486,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
 
   function readPage (_searchId: number, { id }: SearchResult, ids: string[], mostWait: number, isWanted = () => true) {
     return requestResults(id, ids, { accountName: AppConfig().accountName, tag: tagOf(), mostWait, afterWaiting: mostWait === NEXT_PAGE_WAIT_MS, isCurrent: () => _searchId === searchId && isWanted() })
+      .catch(err => { if (isNoAnswer(err)) givenUp += 1; throw err })
   }
 
   function fetchPage (_searchId: number, _searchResult: SearchResult, into: PricingResult[]) {
@@ -491,7 +495,15 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     pageLoading = true
     return readPage(_searchId, _searchResult, ids, NEXT_PAGE_WAIT_MS)
       .then(
-        results => { if (_searchId === searchId) { pageLoading = false; noAnswer.value = false; into.push(...results) } },
+        results => {
+          if (_searchId === searchId) {
+            pageLoading = false
+            pageNoAnswer.value = false
+            // Under older listings the strip stays: it's the newer search that got no answer.
+            if (!into.length) noAnswer.value = false
+            into.push(...results)
+          }
+        },
         // A failed page can be asked for again.
         err => { if (_searchId === searchId) { pageLoading = false; fetched -= 10 } throw err })
   }
@@ -644,9 +656,11 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   // runs out. Searches nothing new. Resolves with a note when the trade site stopped it, else null.
   function loadMore (enough: () => boolean, maxPages = Infinity): Promise<string | null> {
     const _searchId = searchId
+    const before = givenUp
     const run = pages.then(async (): Promise<string | null> => {
       const _searchResult = source
       if (_searchId !== searchId || !_searchResult || error.value) return null
+      if (givenUp !== before) return NO_ANSWER
       const into = fetchResults.value
       fetching.value = true
       try {
@@ -657,7 +671,9 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         }
         return null
       } catch (err) {
-        return _searchId === searchId ? (err as Error).message : null
+        if (_searchId !== searchId) return null
+        if (isNoAnswer(err) && into.length) pageNoAnswer.value = true
+        return (err as Error).message
       } finally {
         if (_searchId === searchId) {
           fetching.value = false
@@ -674,8 +690,10 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   // site stopped it, 'none' when it found nothing not shown already.
   function loadPricier (filters: ItemFilters, stats: FilterOrGroup[], min: number): Promise<string | null> {
     const _searchId = searchId
+    const before = givenUp
     const run = pages.then(async (): Promise<string | null> => {
       if (_searchId !== searchId || !searchResult.value || error.value) return null
+      if (givenUp !== before) return NO_ANSWER
       const into = fetchResults.value
       fetching.value = true
       try {
@@ -782,7 +800,7 @@ export default defineComponent({
     const shownCount = computed(() => fetchResults.value.filter(r => r != null && !valdoSkipped(r) && !keepMissing(r)).length)
     const countTitle = computed(() => {
       const list = searchResult.value
-      if (!list) return 'Searching the trade site'
+      if (!list) return noAnswer.value ? NO_ANSWER : 'Searching the trade site'
       const found = `${list.total}${list.inexact ? '+' : ''}`
       return list.total > shownCount.value
         ? `${shownCount.value} listings shown of the ${found} the search found`
@@ -990,6 +1008,8 @@ export default defineComponent({
     const currencyNote = shallowRef('')
     // Search bulk asks for it with the search itself; any other search starts with it off.
     let bulkNext = false
+    // Bulk as the player last left it, for Try again.
+    let bulkWanted = false
     // A new search's listings start on All, Bulk off. The listings a trade wait put back
     // are the same ones: they keep the view they had.
     let viewedResult: unknown = null
@@ -1055,6 +1075,7 @@ export default defineComponent({
     }
     async function toggleBulk () {
       bulk.value = !bulk.value
+      bulkWanted = bulk.value
       bulkNote.value = ''
       if (!bulk.value) return
       const forSearch = searchResult.value
@@ -1132,7 +1153,10 @@ export default defineComponent({
     const { retryIn: moreWaitIn } = useRetryCountdown(moreNote)
     const moreFailed = computed(() => moreNote.value != null && !isRateLimitError(moreNote.value) ? moreNote.value : null)
     watch(searchResult, () => { moreNote.value = null })
-    watch(pageNoAnswer, (is) => { if (is) moreNote.value = NO_ANSWER })
+    watch(pageNoAnswer, (is) => {
+      if (is) moreNote.value = NO_ANSWER
+      else if (moreNote.value === NO_ANSWER) moreNote.value = null
+    })
     async function loadMoreRows () {
       if (loadingMore.value || fetching.value || moreWaitIn.value > 0) return
       loadingMore.value = true
@@ -1148,7 +1172,7 @@ export default defineComponent({
     // The cheapest 100 are all in, and the search found more than that.
     const moreCapped = computed(() => !morePages.value && sourceCapped.value)
     const moreRow = computed(() => !!searchResult.value && !props.stale && !tableLoading.value &&
-      (loadingMore.value || (!fetching.value && rows.value.length > 0 && (morePages.value || moreCapped.value))))
+      (loadingMore.value || (!fetching.value && (rows.value.length > 0 || moreFailed.value != null) && (morePages.value || moreCapped.value))))
     const moreBatch = computed(() => Math.min(MORE_PAGES * 10, leftToLoad.value))
     const moreTitle = computed(() => moreWaitIn.value > 0
       ? 'The trade site asked Woke to slow down. Loading more is back when this reaches 0.'
@@ -1329,6 +1353,7 @@ export default defineComponent({
       clearTradeCache()
       clearDriverCaches()
       bulkNext = bulk.value
+      bulkWanted = bulkNext
       holdVerdictHeight()
       search(props.filters, props.stats)
     }
@@ -1527,6 +1552,7 @@ export default defineComponent({
       },
       execSearch: (bulk?: unknown) => {
         bulkNext = bulk === true
+        bulkWanted = bulkNext
         holdVerdictHeight()
         search(props.filters, props.stats)
       },
@@ -1542,9 +1568,12 @@ export default defineComponent({
       limitWait,
       noAnswer,
       // Asks for what's missing: a search answered in the last few minutes isn't sent again.
-      tryAgain: () => {
+      tryAgain: async () => {
+        bulkNext = bulkWanted
         holdVerdictHeight()
-        search(props.filters, props.stats, true)
+        await search(props.filters, props.stats, true)
+        // A search still known keeps Bulk on by itself, but may have too few sellers.
+        if (bulk.value && !noAnswer.value) await loadMore(() => !bulk.value || enoughShown())
       },
       NO_ANSWER,
       limitOld,

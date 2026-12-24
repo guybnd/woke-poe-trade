@@ -199,6 +199,68 @@ describe.each([
     expect(ids[2]).toBe(ids[1])
   })
 
+  it('Search bulk: nothing more is asked after giving up, and Try again keeps Bulk on', async () => {
+    site.silent = ({ kind }) => kind === 'fetch'
+    mounted = mountSetup(TradeListing, inNewLeague(props))
+    mounted.state.execSearch(true)
+    await pass(30)
+    expect(mounted.state).toMatchObject({ noAnswer: true, bulk: true, fetching: false })
+    expect(count('fetch')).toBe(2)
+    site.silent = () => false
+    mounted.state.tryAgain()
+    await pass(10)
+    expect(mounted.state).toMatchObject({ noAnswer: false, bulk: true, fetching: false })
+    // No seller here has two copies, so Bulk looks through all of them.
+    expect(mounted.state.loadedCount).toBe(100)
+    expect(count('search')).toBe(1)
+  })
+
+  it('a chip pressed while a page is on its way sends nothing once that page is given up on; the row under the table says why', async () => {
+    site.silent = ({ kind }, nth) => kind === 'fetch' && nth === 2
+    await search()
+    await pass(5)
+    mounted.state.toggleBulk()
+    await pass(25)
+    expect(count('fetch')).toBe(2)
+    // Bulk hides all ten.
+    expect(mounted.state.rows).toHaveLength(0)
+    expect(mounted.state).toMatchObject({ moreRow: true, moreFailed: "Trade site didn't answer" })
+    // Pressed again, it loads them, and the note goes.
+    mounted.state.toggleBulk()
+    mounted.state.toggleBulk()
+    await pass(10)
+    expect(mounted.state).toMatchObject({ loadedCount: 100, moreFailed: null })
+  })
+
+  it('older listings under the strip can load more, and the strip stays', async () => {
+    await search()
+    await pass(3)
+    site.silent = ({ kind }) => kind === 'search'
+    mounted.props.filters = inNewLeague(props).filters
+    await nextTick()
+    mounted.state.execSearch()
+    await pass(21)
+    expect(mounted.state).toMatchObject({ noAnswer: true, limitOld: true, loadedCount: 20 })
+    mounted.state.loadMoreRows()
+    await pass(3)
+    expect(mounted.state).toMatchObject({ noAnswer: true, limitOld: true, loadedCount: 40 })
+  })
+
+  it('a refresh with Bulk on, given up on: Try again keeps Bulk on', async () => {
+    await search()
+    await pass(3)
+    mounted.state.toggleBulk()
+    await pass(10)
+    site.silent = () => true
+    mounted.state.refresh()
+    await pass(21)
+    expect(mounted.state).toMatchObject({ noAnswer: true, bulk: true })
+    site.silent = () => false
+    mounted.state.tryAgain()
+    await pass(10)
+    expect(mounted.state).toMatchObject({ noAnswer: false, bulk: true })
+  })
+
   it('a refresh that gets no answer keeps the listings it had', async () => {
     await search()
     await pass(3)
