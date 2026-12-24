@@ -289,7 +289,8 @@ struct State {
 }
 
 thread_local!(static S: RefCell<State> = RefCell::new(State::default()));
-/// Short borrows only: Windows calls back into the hooks from inside many calls.
+/// Short borrows only, with no call of Windows' and nothing sent inside: Windows calls back into the hooks
+/// from within many calls, and the second borrow ends the app. tools/test/source.test.mjs holds it to that.
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R { S.with(|s| f(&mut s.borrow_mut())) }
 fn hwnd(v: isize) -> HWND { HWND(v as *mut _) }
 
@@ -564,7 +565,8 @@ fn watch_keys() {
     let down = |vk: u16| unsafe { GetAsyncKeyState(vk as i32) } < 0;
     // The keys only: the first few are the mouse's buttons.
     let any = with(|s| s.touch.typing()) && (0x08..0xFF).any(down);
-    touched(with(|s| s.touch.keys(any, down(VK_MENU.0), clock())));
+    let alt = down(VK_MENU.0);
+    touched(with(|s| s.touch.keys(any, alt, clock())));
 }
 /// An area has the mouse: does it still? And did the window hear that it hasn't?
 fn watch() {
@@ -807,7 +809,10 @@ fn process_of(w: HWND) -> u32 {
 /// started twice, or a folder of its name was taken for it.
 fn follow(w: HWND) {
     let game = hwnd(with(|s| s.game));
-    if w.0.is_null() || w == game || !with(|s| s.titles.contains(&title_of(w))) { return }
+    if w.0.is_null() || w == game { return }
+    // Asked first: a window of our own answers from its own thread, and a mouse that moves meanwhile comes to our hook.
+    let title = title_of(w);
+    if !with(|s| s.titles.contains(&title)) { return }
     let old = (!game.0.is_null() && unsafe { IsWindow(Some(game)) }.as_bool()).then(|| named(game));
     if front::follows(old.as_ref(), &named(w)) { set_game(w) }
 }
@@ -926,10 +931,9 @@ fn on_foreground() {
     watcher::seen(fg);
     let (game, overlay, was_game, was_open) = with(|s| (s.game, s.overlay, s.game_active, s.open));
     let is_game = game != 0 && fg == game;
-    let friends = with(|s| {
-        s.friends.retain(|w| unsafe { IsWindow(Some(hwnd(*w))) }.as_bool());
-        s.friends.clone()
-    });
+    let mut friends = with(|s| s.friends.clone());
+    friends.retain(|w| unsafe { IsWindow(Some(hwnd(*w))) }.as_bool());
+    with(|s| s.friends = friends.clone());
     let is_overlay = overlay != 0 && fg == overlay || friends.contains(&fg);
     if snipping(is_game, is_overlay, was_game, was_open || with(|s| s.typing)) { return }
     // Nobody has it, or not yet: the game was the last, and stays that until a window
@@ -1550,21 +1554,23 @@ unsafe extern "system" fn on_mouse(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
     if code >= 0 {
         let p = unsafe { &*(lp.0 as *const MSLLHOOKSTRUCT) }.pt;
         let m = wp.0 as u32;
+        let down = |vk: VIRTUAL_KEY| unsafe { GetAsyncKeyState(vk.0 as i32) } < 0;
+        let crossed = with(|s| {
+            let z = s.zone.filter(|_| m == WM_MOUSEMOVE)?;
+            (z.has(p.x, p.y) != s.in_zone).then(|| { s.in_zone = !s.in_zone; s.in_zone })
+        });
+        if let Some(on) = crossed { emit(Event::InZone(on)) }
+        let held = if m != WM_MOUSEMOVE || with(|s| s.track.is_none()) { None } else if down(VK_CONTROL) { Some(Hold::Ctrl) } else if down(VK_MENU) { Some(Hold::Alt) } else { None };
+        let mut left = false;
         // Decided here, done after the hook has answered: Windows drops a slow hook.
         let next = with(|s| {
-            if m == WM_MOUSEMOVE && let Some(z) = s.zone && z.has(p.x, p.y) != s.in_zone {
-                s.in_zone = !s.in_zone;
-                emit(Event::InZone(s.in_zone));
-            }
             // The mouse is a snipping tool's while the overlay waits for it.
             let Some(t) = s.track.as_ref().filter(|_| !s.snip.waits()) else { return vec![] };
             let inside = t.area.has(p.x, p.y);
             if m == WM_MOUSEMOVE {
-                let down = |vk: VIRTUAL_KEY| unsafe { GetAsyncKeyState(vk.0 as i32) } < 0;
-                let held = if down(VK_CONTROL) { Some(Hold::Ctrl) } else if down(VK_MENU) { Some(Hold::Alt) } else { None };
                 if !s.open && held != Some(t.hold) {
                     let d = f64::hypot((p.x - t.from.0) as f64, (p.y - t.from.1) as f64);
-                    if d > t.close_px { s.track = None; emit(Event::HideExclusive); return vec![Cmd::StopTrack] }
+                    if d > t.close_px { (s.track, left) = (None, true); return vec![Cmd::StopTrack] }
                     vec![]
                 } else if inside { if s.open { vec![] } else { vec![Cmd::OpenOverlay] } }
                 // Off the window again: the game gets the mouse back.
@@ -1574,20 +1580,22 @@ unsafe extern "system" fn on_mouse(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
                 vec![Cmd::StopTrack, Cmd::OpenOverlay]
             } else { vec![] }
         });
+        if left { emit(Event::HideExclusive) }
         for c in next { send(c) }
         if with(|s| s.touch.live() && !s.snip.waits()) {
             let (at, now) = (in_window(p), clock());
-            let side = || Button::Other((unsafe { &*(lp.0 as *const MSLLHOOKSTRUCT) }.mouseData >> 16) as u8);
+            let side = Button::Other((unsafe { &*(lp.0 as *const MSLLHOOKSTRUCT) }.mouseData >> 16) as u8);
+            let any = m == WM_MOUSEMOVE && with(|s| s.touch.holds()) && !buttons_down().is_empty();
             touched(with(|s| match m {
-                WM_MOUSEMOVE => s.touch.moved(at, || !buttons_down().is_empty(), now),
+                WM_MOUSEMOVE => s.touch.moved(at, || any, now),
                 WM_LBUTTONDOWN => s.touch.pressed(Button::Left, at, now),
                 WM_RBUTTONDOWN => s.touch.pressed(Button::Right, at, now),
                 WM_MBUTTONDOWN => s.touch.pressed(Button::Other(0), at, now),
-                WM_XBUTTONDOWN => s.touch.pressed(side(), at, now),
+                WM_XBUTTONDOWN => s.touch.pressed(side, at, now),
                 WM_LBUTTONUP => s.touch.released(Button::Left, at, now),
                 WM_RBUTTONUP => s.touch.released(Button::Right, at, now),
                 WM_MBUTTONUP => s.touch.released(Button::Other(0), at, now),
-                WM_XBUTTONUP => s.touch.released(side(), at, now),
+                WM_XBUTTONUP => s.touch.released(side, at, now),
                 _ => vec![],
             }));
         }
