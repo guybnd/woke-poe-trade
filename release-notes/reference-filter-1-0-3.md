@@ -1,0 +1,1 @@
+- Loot filter: Breach Rings and every exotic base now show at every Strictness, whether white, magic or rare, in both games. In PoE 2, 70 weapon and armour bases have new ranks for patch 1.0.1, and the new Enriched amulets and essences are sorted where they belong.

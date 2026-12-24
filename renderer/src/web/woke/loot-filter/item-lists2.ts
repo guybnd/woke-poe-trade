@@ -47,7 +47,7 @@ export interface Lists2 {
 // Lineage supports go by a person's name: "Ailith's Chimes", "Brutus' Brain".
 const LINEAGE = /^[A-Z][\w-]*'s? /
 const SPLINTER = /Splinter$/
-const ESSENCE = /Essence of /
+const ESSENCE = /Essence of |^Bloodbound Essence$/
 const CATALYST = /Catalyst$/
 const EMOTION = /^Distilled /
 

@@ -35,11 +35,11 @@ const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRI
 // Campaign (Acts 2 and 4), then waystones T3, T11 and T16.
 const POE2_AREAS = [30, 60, 70, 78, 82] as const
 // The most item-levels ours may be from the reference filter's (only ever goes down).
-// Set 2026-12-23, when this file moved from the retired PoE 2 editor's filter (10,143)
-// to the one players get since PR 1485. 21,818 to 21,821 on purpose: Guy's own weights
-// hide a plain white Divine Crown at Soft, which the reference filter shows. To 21,848
-// on purpose: from Uber no currency shows Small.
-const GAP_BUDGET = 21848
+// Set 2026-12-24 against 1.0.3, with the samples saying they aren't mirrored and their
+// drop tier: without that no rule for unmirrored gear could take them, so exotic bases
+// and white and magic gear counted as hidden. 1.0.1's new items count too, and exotic
+// bases show at every level, past where the reference filter stops.
+const GAP_BUDGET = 21261
 
 const data = fs.readFileSync(path.join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l) as Poe2DataItem)
