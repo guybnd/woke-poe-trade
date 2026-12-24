@@ -15,6 +15,7 @@ use woke_loot::currency::{Currency, ItemEdit, STEP_NAMES, TYPE as STEPS};
 use woke_loot::doc::Visibility;
 use woke_loot::edits::{Edit, What};
 use woke_loot::js;
+use woke_loot::levelling_gear::{QUESTLIKE_NOTE, TYPE as LEVELLING, note_of};
 use woke_loot::look::full;
 use woke_loot::matcher::Facts;
 use woke_loot::own_rules::known_base;
@@ -56,9 +57,9 @@ pub struct Says {
     pub levels: bool,
 }
 
-/// The step a Loot or Gear rule shows its items at.
+/// The step a Loot, Gear or levelling gear rule shows its items at.
 fn step_of(r: &Rule) -> Option<u8> {
-    if r.kind != STEPS && r.kind != WEIGHTS { return None }
+    if r.kind != STEPS && r.kind != WEIGHTS && r.kind != LEVELLING { return None }
     if r.tier == "faint" { return Some(0) }
     let head = r.tier.strip_prefix('s').filter(|t| t.len() == 1).or_else(|| r.tier.strip_prefix("flask").map(|t| t.trim_start_matches(|c: char| c.is_ascii_lowercase())))?;
     head.parse().ok().filter(|n| *n <= 5)
@@ -155,7 +156,8 @@ pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Opti
         else if let Some(What::Item { visibility: Visibility::Show, patch, .. }) = own.map(|e| &e.what) {
             (1..=5).find(|n| { let s = step_look(*n, c); patch.font_size == s.font_size && patch.text == s.text && patch.background == s.background && patch.border == s.border }).unwrap_or(0)
         } else { 0 };
-    let step = if visible { rule.and_then(step_of).unwrap_or(said) } else { 0 };
+    let by_levelling = !net && rule.is_some_and(|r| r.kind == LEVELLING);
+    let step = if visible { rule.filter(|r| !net || r.kind != LEVELLING).and_then(step_of).unwrap_or(said) } else { 0 };
     let agrees = step == said && visible == (said != 0 || loot.as_ref().is_some_and(|a| a.verdict == "Faint"));
     let (changed, switched) = rule.map_or((false, false), |r| older(&f.cfg.edits, r));
     // A showing rule above might catch it first: never claim "Hidden" then.
@@ -164,7 +166,7 @@ pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Opti
         _ if maybe => "Probably shows".into(),
         Some(a) if agrees => a.verdict.clone(),
         _ if !visible => "Hidden".into(),
-        _ if step == 0 || loot.is_none() && score.is_none() => "Shows".into(),
+        _ if step == 0 || loot.is_none() && score.is_none() && !by_levelling => "Shows".into(),
         _ => format!("Shows · {}", if score.is_some() { SHORT[step.min(4) as usize] } else { STEP_NAMES[step as usize] }),
     };
 
@@ -191,6 +193,10 @@ pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Opti
             let base = s.base.as_deref().unwrap_or_default();
             let own = match base_mode { Some(BaseMode::Off) => format!("{base}: Always hide. "), Some(BaseMode::Always) if s.step == 0 => format!("{base}: Always show. "), _ => s.pinned.map_or(String::new(), |p| format!("Always shows: {p}. ")) };
             return format!("{own}{}.", s.words());
+        }
+        if by_levelling {
+            let note = note_of(&r.note);
+            return if note == QUESTLIKE_NOTE { format!("Always shows: {note}.") } else { format!("The levelling rules {} it: {note}.", if visible { "show" } else { "hide" }) }
         }
         if is_own { return if visible { "Your own rule for this item." } else { "Your own rule hides it." }.into() }
         format!("Rule: {place}.")
@@ -269,6 +275,12 @@ mod tests {
         let r = |kind: &str, tier: &str| Rule { kind: kind.into(), tier: tier.into(), line: 1, added: true, edit_id: None, visibility: Visibility::Show, note: Default::default(), conds: vec![], look: Patch::default(), signature: Default::default(), place: String::new() };
         assert_eq!((step_of(&r(STEPS, "s4")), step_of(&r(STEPS, "faint")), step_of(&r(WEIGHTS, "flasktinc2"))), (Some(4), Some(0), Some(2)));
         assert_eq!((step_of(&r(STEPS, "u-t1")), step_of(&r("woke->rest", "s4")), step_of(&r(WEIGHTS, "s9"))), (None, None, None));
+    }
+    #[test]
+    fn a_levelling_rules_reason() {
+        assert_eq!(note_of("$type->woke->levelling $tier->s3 woke: levelling, decent: 4-links"), "4-links");
+        assert_eq!(note_of("woke: orbs"), "levelling gear");
+        assert_eq!(note_of(&woke_loot::levelling_gear::questlike().comment), QUESTLIKE_NOTE);
     }
     #[test]
     fn a_gem_sections_rule() {

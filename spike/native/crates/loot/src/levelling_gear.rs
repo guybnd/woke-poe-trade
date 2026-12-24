@@ -384,13 +384,19 @@ pub fn blocks(cx: &Ctx, c: &Currency, w: &Weapons, build: &Build, level: Option<
     m.out
 }
 
+pub const QUESTLIKE_NOTE: &str = "quest-like items";
+/// Why a rule of these shows or hides an item, from its comment: "4-links".
+pub fn note_of(comment: &str) -> &str {
+    comment.split_once(" woke: levelling, ").and_then(|c| c.1.split_once(": ")).map(|c| c.1).filter(|n| !n.is_empty()).unwrap_or("levelling gear")
+}
+
 /// PoE 1: heist targets, trial keys and the like.
 pub fn questlike() -> Block {
     let green = [74.0, 230.0, 58.0];
     block(
         4,
         vec![cond!("Class", "==", "Heist Targets", "Labyrinth Items", "Labyrinth Trinkets", "Incursion Items")],
-        "quest-like items",
+        QUESTLIKE_NOTE,
         vec![
             act!("SetFontSize", "45"),
             rgb(l!("SetTextColor"), &green),

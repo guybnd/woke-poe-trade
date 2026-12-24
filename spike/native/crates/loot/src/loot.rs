@@ -780,8 +780,8 @@ pub fn apply<'c>(cx: &Ctx<'c>, doc: &mut Doc, c: &'c Currency, items: &'c Edits,
     let recipe = doc.at(|b| b.kind == TYPE && b.comment.contains(": recipe: ")).unwrap_or(bottom(doc));
     doc.insert(recipe, loudest_first(each(pick(&|r| r.kind == "flasks"))));
     let league = pick(&|r| r.kind == "league");
-    let mut blocks = each(league.iter().copied().filter(|r| r.conds.is_some()).collect());
-    for (_, list) in grouped(league.iter().copied().filter(|r| r.conds.is_none()), |r| r.cat) {
+    let mut blocks = each(league.iter().copied().filter(|r| r.conds.is_some() && r.level.is_none()).collect());
+    for (_, list) in grouped(league.iter().copied().filter(|r| r.conds.is_none() || r.level.is_some()), |r| (r.cat, r.level.clone())) {
         blocks.extend(compile(&eff, &list, opts()));
     }
     let first = doc.first().unwrap_or(doc.chunks.len());

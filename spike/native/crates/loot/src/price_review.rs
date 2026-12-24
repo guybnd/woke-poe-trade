@@ -5,7 +5,7 @@ use crate::js;
 use crate::rows::Row as LootRow;
 use crate::step_hold::{PriceReview, big_jump};
 use std::cmp::Ordering;
-use woke_net::prices::book::{PriceBook, Row};
+use woke_net::prices::book::{PriceBook, Query, Row};
 use woke_net::prices::trust::{self, Doubt, category_of_ns, graph_chaos};
 
 const DAY_MS: f64 = 86_400_000.0;
@@ -40,6 +40,9 @@ pub fn by_jump(a: &PriceReview, b: &PriceReview) -> Ordering {
 /// poe.ninja's own row for an item, and the namespace it's in.
 fn ninja_row(name: &str, item: Option<&LootRow>, book: &PriceBook) -> Option<(Row, &'static str)> {
     if let Some(it) = item {
+        if let (Some(level), Some(gift)) = (&it.level, &it.bt) {
+            return book.find(&Query::new("ITEM", gift, Some(level))).map(|f| (f.row, "ITEM"));
+        }
         if it.bt.is_some() || it.pool.is_some() {
             return None;
         }

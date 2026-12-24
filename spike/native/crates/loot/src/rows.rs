@@ -5,7 +5,7 @@ use crate::cats::{Cat, Kind, Mode};
 use crate::clusters::{self, ClusterPrice};
 use crate::currency::Edits;
 use crate::doc::Cond;
-use crate::economy::{ANY, Group, Lookup, Point, Pool, Price, REPLICAS, UNIQUES, net_group};
+use crate::economy::{ANY, Group, MAP_DROP_LEVEL, Lookup, Point, Pool, Price, REPLICAS, UNIQUES, net_group};
 use crate::items::Ns;
 use crate::lists::between;
 use crate::tables::{SCond, SetRow, conds, get};
@@ -53,6 +53,8 @@ pub struct Row {
     pub pool: Option<Arc<Pool>>,
     pub size: Option<(u8, u8)>,
     pub bt: Option<Str>,
+    /// A Wombgift: the item level poe.ninja's row for it is listed at ("40").
+    pub level: Option<Str>,
     pub bts: Option<Arc<[Str]>>,
     pub conds: Option<Arc<[Cond]>>,
     pub fixed: Option<u8>,
@@ -82,6 +84,7 @@ impl Row {
             pool: None,
             size: None,
             bt: None,
+            level: None,
             bts: None,
             conds: None,
             fixed: None,
@@ -129,7 +132,7 @@ impl Serialize for Row {
         put!("chaos", self.chaos);
         put!("est", self.est);
         flag!("own" self.own, "free" self.free, "none" self.none, "off" self.off);
-        some!("offFrom" self.off_from, "why" self.why, "top" self.top, "bt" self.bt, "bts" self.bts, "conds" self.conds, "fixed" self.fixed, "floor" self.floor, "floorTo" self.floor_to);
+        some!("offFrom" self.off_from, "why" self.why, "top" self.top, "bt" self.bt, "level" self.level, "bts" self.bts, "conds" self.conds, "fixed" self.fixed, "floor" self.floor, "floorTo" self.floor_to);
         some!("of" self.of, "size" self.size.map(|(w, h)| format!("{w}x{h}")));
         put!("full", self.full);
         if let Some(p) = &self.pool {
@@ -351,6 +354,35 @@ impl Rows<'_> {
         }
     }
 }
+/// PoE 1's Wombgifts: poe.ninja prices each by item level and the low ones are the dear ones, so a
+/// row per level. A level it doesn't list counts as a map drop; with that one missing too, a guess.
+fn wombgifts(s: &mut Rows) {
+    let cx = s.cx;
+    let listed: Vec<Str> = cx.rows.iter().filter(|r| r.cls == "Wombgifts").map(|r| r.name.clone()).collect();
+    let page = |level| Group { level: Some(level), ..*net_group("wombgifts") };
+    for name in if listed.is_empty() { WOMBGIFTS.to_vec() } else { listed } {
+        for (i, (level, text)) in WOMBGIFT_BANDS.iter().enumerate() {
+            let p = s.look.get(&page(level), &name).or_else(|| s.look.get(&page(MAP_DROP_LEVEL), &name));
+            let has = p.as_ref().is_some_and(|p| p.chaos > 0.0);
+            let (chaos, est) = priced(&p, if name.starts_with("Ancient ") { 3.0 } else { 1.0 });
+            let mut r = Row::new(wombgift_row(&name, text), l!("Wombgifts"), l!("league"), Cat::Lgwomb);
+            s.price(&mut r, chaos, est);
+            r.free = !r.own && !has;
+            r.bt = Some(name.clone());
+            r.level = Some(Str::from(*level));
+            let from = (i > 0).then(|| cond!("ItemLevel", ">=", *level));
+            let to = WOMBGIFT_BANDS.get(i + 1).map(|b| cond!("ItemLevel", "<", b.0));
+            r.conds = Some(from.into_iter().chain(to).collect());
+            s.put(r);
+        }
+    }
+}
+pub const WOMBGIFTS: [Str; 4] = [l!("Mysterious Wombgift"), l!("Lavish Wombgift"), l!("Provisioning Wombgift"), l!("Ancient Wombgift")];
+/// The item levels poe.ninja lists them from, as the filter reads them.
+pub const WOMBGIFT_BANDS: [(&str, &str); 4] = [("40", "under 68"), ("68", "68 to 74"), ("75", "75 to 83"), ("84", "84+")];
+pub fn wombgift_row(name: &str, text: &str) -> Str {
+    Str::from(format!("{name}, item level {text}"))
+}
 /// The price, a thin one kept near the guess, or the guess; and whether it's no solid live price.
 fn priced(p: &Option<Point>, guess: f64) -> (f64, bool) {
     match p {
@@ -401,8 +433,7 @@ pub fn rows(cx: &Ctx, look: &dyn Lookup, edits: &Edits, extra: &Extra) -> Vec<Ro
         clusters(&mut s, extra.clusters);
         flasks(&mut s);
         s.by_name(l!("Corpses"), Cat::Lgcorpse, net_group("corpses"), |n| if n.starts_with("Perfect ") { 5.0 } else if n.starts_with("Imperfect ") { 0.3 } else { 1.0 }, &[]);
-        const WOMBGIFTS: [Str; 4] = [l!("Mysterious Wombgift"), l!("Lavish Wombgift"), l!("Provisioning Wombgift"), l!("Ancient Wombgift")];
-        s.by_name(l!("Wombgifts"), Cat::Lgwomb, net_group("wombgifts"), |n| if n.starts_with("Ancient ") { 3.0 } else { 1.0 }, &WOMBGIFTS);
+        wombgifts(&mut s);
         for r in t::SPECIAL_ROWS.iter().filter(|r| !edits.get(r.name).is_some_and(|e| e.gone)) {
             s.set_row(r, l!("special"), r.tip.cloned());
         }

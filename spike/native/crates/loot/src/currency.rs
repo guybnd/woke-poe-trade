@@ -2,6 +2,7 @@
 //! config, and the numbers a Strictness level makes of them.
 
 use crate::cats::{Cat, Kind, Mode, kind_of_key};
+use crate::rows::{WOMBGIFTS, WOMBGIFT_BANDS, wombgift_row};
 use crate::style::Patch;
 use crate::tuning::{Game, TuningId};
 use crate::weight_settings::within;
@@ -240,7 +241,7 @@ impl Currency {
             line,
             from,
             bias,
-            items: fields(&c["items"]).filter(|(n, _)| item_name(n)).filter_map(|(n, e)| Some((Str::from(n.as_str()), ItemEdit::read(e)?))).collect(),
+            items: split_gifts(game, fields(&c["items"]).filter(|(n, _)| item_name(n)).filter_map(|(n, e)| Some((Str::from(n.as_str()), ItemEdit::read(e)?))).collect()),
             steps,
             cats: fields(&c["cats"]).filter(|(k, v)| section_id(k) && v.as_object().is_some_and(|o| !o.is_empty())).filter_map(|(k, v)| Some((Str::from(k.as_str()), Patch::read(v)?))).collect(),
             mult: within(&c["mult"], 0.25, 4.0),
@@ -437,4 +438,19 @@ impl<'a> Eff<'a> {
     pub fn faint(&self) -> bool {
         self.c.faint.on && self.mult.unwrap_or_else(|| strict_mult(self.base_level)) < self.c.faint.until
     }
+}
+
+/// What you set on a PoE 1 Wombgift while it was one row goes to each of its item levels (one set on
+/// a level since stays).
+fn split_gifts(game: Game, mut items: Edits) -> Edits {
+    if game != Game::Poe1 {
+        return items;
+    }
+    let old: Vec<(Str, ItemEdit)> = WOMBGIFTS.iter().filter_map(|n| Some((n.clone(), items.shift_remove(n)?))).collect();
+    for (n, e) in old {
+        for (_, text) in WOMBGIFT_BANDS {
+            items.entry(wombgift_row(&n, text)).or_insert_with(|| e.clone());
+        }
+    }
+    items
 }

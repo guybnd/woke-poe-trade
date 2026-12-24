@@ -38,10 +38,12 @@ pub struct Group<'a> {
     pub unique: bool,
     pub foulborn: bool,
     pub replica: bool,
+    /// Only the row of this item level (Wombgifts: "40").
+    pub level: Option<&'static str>,
 }
 impl<'a> Group<'a> {
     pub const fn of(kind: &'a str, ninja: &'a [&'a str]) -> Group<'a> {
-        Group { kind, ninja, unique: false, foulborn: false, replica: false }
+        Group { kind, ninja, unique: false, foulborn: false, replica: false, level: None }
     }
 }
 pub const ANY: Group = Group::of("any", &["*"]);
@@ -186,8 +188,9 @@ fn special_variant(p: &Price) -> bool {
 /// The row of a drop in a tier 15 map (area level 82), where the price list has one per item level:
 /// PoE 1's Wombgifts, listed from 40, 68, 75 and 84.
 fn map_drop(p: &Price) -> bool {
-    p.name.ends_with(" Wombgift") && p.variant.as_str() == "75"
+    p.name.ends_with(" Wombgift") && p.variant.as_str() == MAP_DROP_LEVEL
 }
+pub const MAP_DROP_LEVEL: &str = "75";
 
 impl<'a> Index<'a> {
     pub fn new(items: &'a [Price]) -> Index<'a> {
@@ -198,6 +201,13 @@ impl<'a> Index<'a> {
             }
         }
         Index { items, at }
+    }
+    /// The row of this item level, or a plain one.
+    fn at_level(&self, types: &[&str], name: &str, level: &str) -> Option<&'a Price> {
+        let all = self.at.get(name)?;
+        let items: &'a [Price] = self.items;
+        let lines = types.iter().map(|t| all.iter().map(|i| &items[*i as usize]).filter(|p| p.kind == *t).collect::<Vec<_>>()).find(|l| !l.is_empty())?;
+        lines.iter().find(|p| p.variant == level).or_else(|| lines.iter().find(|p| p.variant.is_empty())).copied()
     }
     fn find(&self, rule: Variants, types: &[&str], name: &str, base: Option<&str>) -> Option<&'a Price> {
         let all = self.at.get(name)?;
@@ -253,6 +263,9 @@ impl<'a> Market<'a> {
 }
 impl Lookup for Market<'_> {
     fn get(&self, g: &Group, base: &str) -> Option<Point> {
+        if let Some(level) = g.level {
+            return self.index.at_level(g.ninja, base, level).map(point);
+        }
         if !g.unique {
             return self.index.find(self.variants, g.ninja, base, None).map(point);
         }
