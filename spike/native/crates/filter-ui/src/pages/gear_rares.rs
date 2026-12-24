@@ -258,7 +258,7 @@ impl Rares {
     }
     fn card_of(&self, art: Art, title: &'static str, says: &'static str, more: Option<AnyElement>, height: f32, body: AnyElement, cx: &App) -> Card {
         let mark = match art { Art::Sign(s) => icon(s, XS).text_color(ACCENT).into_any_element(), Art::Of(a) if a.starts_with('/') => item_picture(a, 14.), Art::Of(a) => picture(self.p.filter.read(cx), a, 14.) };
-        let head = div().id(title).flex().items_center().gap(px(6.)).h(px(22.)).px(px(8.)).mb(px(2.)).border_b_1().border_color(LINE).bg(vertical(ca(0xffffff, 0.04), ca(0xffffff, 0.))).label(XS).text_color(if title == "Veiled" { c(0x00f0be) } else { GOLD_HI })
+        let head = div().id(title).flex().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(8.)).mb(px(2.)).border_b_1().border_color(LINE).bg(vertical(ca(0xffffff, 0.04), ca(0xffffff, 0.))).label(XS).text_color(if title == "Veiled" { c(0x00f0be) } else { GOLD_HI })
             .child(mark).child(div().min_w_0().truncate().child(title)).when(!says.is_empty(), |d| d.tooltip(tip(says))).when_some(more, |d, m| d.child(div().flex_1()).child(m));
         (height, div().mb(px(6.)).pb(px(2.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.22)).when(title == "Legacy", |d| d.opacity(0.8)).child(head).child(body).into_any_element())
     }
@@ -322,8 +322,8 @@ impl Rares {
     }
     fn tiers(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let line = || div().flex().items_center().gap(px(3.));
-        let heads = line().child(div().flex_none().w(px(34.))).children((1..=5).map(|n| div().id(n as usize).flex().flex_1().justify_center().text_color(FAINT).child(if n == 1 { "None".to_string() } else { format!("T{n}") }).tooltip(tip(if n == 1 { "No drop tier: the label shows no tier".to_string() } else { format!("Tier {n}") }))));
-        let rows: Vec<_> = gear::TIERS.iter().map(|(label, ink, keys)| line().child(div().flex_none().w(px(34.)).text_color(c(*ink)).child(*label)).children(keys.iter().map(|k| self.cell(*k, format!("{label}, {}", k.label()), window, cx)).collect::<Vec<_>>())).collect();
+        let heads = line().child(div().flex_none().w(woke_ui::look::wide(34.))).children((1..=5).map(|n| div().id(n as usize).flex().flex_1().justify_center().text_color(FAINT).child(if n == 1 { "None".to_string() } else { format!("T{n}") }).tooltip(tip(if n == 1 { "No drop tier: the label shows no tier".to_string() } else { format!("Tier {n}") }))));
+        let rows: Vec<_> = gear::TIERS.iter().map(|(label, ink, keys)| line().child(div().flex_none().w(woke_ui::look::wide(34.)).text_color(c(*ink)).child(*label)).children(keys.iter().map(|k| self.cell(*k, format!("{label}, {}", k.label()), window, cx)).collect::<Vec<_>>())).collect();
         div().flex().flex_col().gap(px(3.)).px(px(8.)).pt(px(3.)).pb(px(4.)).num(XS).child(heads).children(rows).into_any_element()
     }
     fn quality(&self, keys: Vec<Wk>, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -386,7 +386,7 @@ pub(super) fn swatch(k: Look) -> gpui::Div {
     if let [one] = list { return d.bg(c(*one)) }
     d.children(list.windows(2).map(|w| div().flex_1().h_full().bg(linear_gradient(90., linear_color_stop(c(w[0]), 0.), linear_color_stop(c(w[1]), 1.)))))
 }
-fn look_chip(_: Look) -> gpui::Div { div().relative().flex().flex_none().items_center().gap(px(4.)).num(XS).h(px(18.)).px(px(6.)).rounded(px(2.)).bg(PANEL).border_1().border_color(LINE).whitespace_nowrap() }
+fn look_chip(_: Look) -> gpui::Div { div().relative().flex().flex_none().items_center().gap(px(4.)).num(XS).h(woke_ui::look::tall(18.)).px(px(6.)).rounded(px(2.)).bg(PANEL).border_1().border_color(LINE).whitespace_nowrap() }
 /// A look chip under the mouse.
 struct Dragged(Look);
 impl Render for Dragged { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { look_chip(self.0).text_color(FG).child(swatch(self.0)).child(self.0.label()) } }

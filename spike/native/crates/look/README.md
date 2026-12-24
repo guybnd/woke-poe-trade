@@ -17,6 +17,7 @@ nothing is fetched. Settings and filters go in a folder of the run, never the re
 `SCALE=1` for the real one. Places for `mousemove` are pixels of the picture.
 
 Good to know
+- `LOOK_SET="woke.textScale=150 woke.uiSize=160 woke.density=compact" ./look.sh pic ...` draws it in another look (Settings › Look; the names are in `crates/ui/src/look.rs`).
 - Item art comes from `testing/fixtures/icons`. An item without a picture there has none here either.
 - Built with this crate only. The app never has `hot-reload`.
 - The tools it needs (Rust's settings, a screen, dx 0.7.10) are in `/home/guy/work/rust` on the devbox. Elsewhere, set `LOOK_TOOLS`

@@ -20,6 +20,8 @@ use woke_loot::names::rule_label;
 use woke_loot::style::{Colour, Patch};
 use woke_ui::text_input::{Field, FieldEvent, Paste};
 
+/// More than fit in the list's height.
+const FEW: usize = 20;
 const RARITIES: [&str; 3] = ["Normal", "Magic", "Rare"];
 struct Hit { facts: Facts, name: Str, art: Str, frame: &'static str, gear: bool, words: SharedString, look: Patch, hidden: bool, line: SharedString, title: String, place: Option<Place>, rule: Option<SharedString> }
 type Key = ((u64, usize), String, usize, u64);
@@ -30,6 +32,8 @@ pub struct Finder {
     open: bool,
     at: usize,
     rarity: usize,
+    /// Every hit is drawn: you went down the list. Else the first of them.
+    all: bool,
     /// The last item pasted, while the box still shows its title.
     pasted: Option<(String, Found, Facts)>,
     list: Arc<Vec<Found>>,
@@ -44,7 +48,7 @@ impl Finder {
             cx.observe(field, |_, _, cx| cx.notify()),
             cx.subscribe_in(field, window, |this, _, e: &FieldEvent, _, cx| {
                 match e {
-                    FieldEvent::Changed => (this.open, this.at) = (true, 0),
+                    FieldEvent::Changed => (this.open, this.at, this.all) = (true, 0, false),
                     FieldEvent::Focus => this.open = true,
                     FieldEvent::Blur => this.open = false,
                     FieldEvent::Submit => this.pick(this.at, cx),
@@ -52,7 +56,7 @@ impl Finder {
                 cx.notify();
             }),
         ];
-        Finder { p: p.clone(), field: field.clone(), open: false, at: 0, rarity: 2, pasted: None, list: Arc::default(), classes: Default::default(), found: None, _subs: subs }
+        Finder { p: p.clone(), field: field.clone(), open: false, at: 0, rarity: 2, all: false, pasted: None, list: Arc::default(), classes: Default::default(), found: None, _subs: subs }
     }
     fn typed(&self, cx: &gpui::App) -> String { self.field.read(cx).text().to_string() }
     fn showing(&self, cx: &gpui::App) -> bool { self.open && self.typed(cx).trim().chars().count() >= 2 && self.p.filter.read(cx).built.is_some() }
@@ -118,6 +122,7 @@ impl Finder {
             "escape" => self.open = false,
             _ => return,
         }
+        self.all = true;
         cx.stop_propagation();
         cx.notify();
     }
@@ -155,7 +160,7 @@ impl Render for Finder {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let showing = self.showing(cx);
         if showing { self.look(cx) }
-        let hits = self.found.as_ref().map_or(&[][..], |f| &f.1).iter().take(if showing { 99 } else { 0 });
+        let hits = self.found.as_ref().map_or(&[][..], |f| &f.1).iter().take(if !showing { 0 } else if self.all { 99 } else { FEW });
         let filter: &Entity<Filter> = &self.p.filter;
         let typed = self.typed(cx).trim().to_string();
         let any = hits.len() > 0;
@@ -172,7 +177,7 @@ impl Render for Finder {
                 .tooltip(name_tip(filter, h.name.to_string(), h.frame, Some(h.title.clone())))
                 .on_mouse_move(cx.listener(move |this, _, _, cx| if this.at != i { this.at = i; cx.notify() })).on_click(cx.listener(move |this, _, _, cx| this.pick(i, cx)))
         }).collect();
-        let list = showing.then(|| deferred(div().id("found").occlude().absolute().top(px(26.)).left_0().w(px(416.)).max_h(px(480.)).overflow_y_scroll().flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(PANEL_SOLID)
+        let list = showing.then(|| deferred(div().id("found").occlude().absolute().top(px(26.)).left_0().w(px(416.)).max_h(px(480.)).overflow_y_scroll().on_scroll(cx.listener(|this, _, _, cx| if !this.all { this.all = true; cx.notify() })).flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(PANEL_SOLID)
             .shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.5), false)]).on_mouse_down(gpui::MouseButton::Left, |_, w, _| w.prevent_default()).children(chips).children(lines)
             .when(!any, |d| d.child(div().px(px(6.)).py(px(4.)).num(XS).text_color(FAINT).child(format!("No item matches \"{typed}\". A rare's name is random: search its base, or copy it in game (Ctrl + C) and paste it here."))))).with_priority(5));
         div().relative().flex_none().capture_action(cx.listener(|this, _: &Paste, _, cx| this.paste(cx))).on_key_down(cx.listener(Self::key)).child(search(&self.field, 304., window, cx)).children(list)

@@ -44,7 +44,7 @@ pub fn icon_button(id: impl Into<ElementId>, sign: char, title: impl Into<Shared
 }
 /// A small flat button (WButton ghost, sm).
 pub fn ghost(id: impl Into<ElementId>) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().gap(px(5.)).h(px(22.)).px(px(7.)).rounded(px(2.)).border_1().border_color(NONE)
+    div().id(id).flex().flex_none().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(7.)).rounded(px(2.)).border_1().border_color(NONE)
         .label(SM).text_color(GOLD).cursor_pointer().hover(|s| s.border_color(FRAME).text_color(GOLD_HI))
 }
 /// The square switch of the step popover, 22 by 12.

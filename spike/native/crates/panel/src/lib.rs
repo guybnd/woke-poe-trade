@@ -114,6 +114,8 @@ pub enum PanelEvent {
     Tick(Box<StatFilter>, Option<bool>),
     /// "Prices in" was picked. To be saved.
     Unit(woke_net::prices::units::PriceUnit),
+    /// This game's window art was picked. To be saved.
+    Art(woke_ui::art::Set),
     /// Open Craft on this item's text.
     Craft { text: String, at: Point<Pixels> },
 }
@@ -211,7 +213,7 @@ impl EventEmitter<PanelEvent> for Panel {}
 
 impl Panel {
     pub fn new(kit: Arc<Kit>, check: Check, title: String, cx: &mut Context<Self>) -> Panel {
-        let frame = Frame::new(kit.data.is_poe2(), kit.kept());
+        let frame = Frame::new(kit.data.is_poe2());
         let mut panel = Panel {
             frame, shelf: None, log: Default::default(), listed: Default::default(), lists: false, unid: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,

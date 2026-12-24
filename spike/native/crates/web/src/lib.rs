@@ -106,8 +106,10 @@ impl Drop for Hold {
 
 /// Deletes all a browser kept in this folder: logins, cookies, saved pages.
 /// Closes the windows on it first, and one opened meanwhile waits. It takes
-/// seconds, so not for a window's thread. An error: some of it may be left.
-pub fn forget(data: &Path) -> std::io::Result<()> {
+/// seconds, so not for a window's thread. `gone` says whether the folder is
+/// gone for sure: Windows' own "not found" can mean other things, and a window
+/// that waits makes the folder anew. An error: some of it may be left.
+pub fn forget(data: &Path, gone: &dyn Fn(&Path) -> std::io::Result<()>) -> std::io::Result<()> {
     let lines: Vec<_> = {
         let mut all = FREED.wait_while(folders(), |f| f.emptied.iter().any(|d| d == data)).unwrap_or_else(|e| e.into_inner());
         all.emptied.push(data.into());
@@ -118,11 +120,12 @@ pub fn forget(data: &Path) -> std::io::Result<()> {
     drop(FREED.wait_timeout_while(folders(), Duration::from_secs(20), |f| f.open.iter().any(|(d, _)| d == data)));
     let until = Instant::now() + Duration::from_secs(5);
     let done = loop {
-        match std::fs::remove_dir_all(data) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => break Ok(()),
+        let tried = std::fs::remove_dir_all(data);
+        match gone(data) {
+            Ok(()) => break Ok(()),
             // Its last processes let go of their files a moment after they end.
             Err(_) if Instant::now() < until => std::thread::sleep(Duration::from_millis(100)),
-            done => break done,
+            Err(left) => break Err(tried.err().unwrap_or(left)),
         }
     };
     folders().emptied.retain(|d| d != data);
@@ -230,14 +233,15 @@ mod tests {
         let line = Arc::new(Mutex::new(Line::default()));
         let hold = Hold::new(&data, &line);
         let there = data.clone();
-        let done = std::thread::spawn(move || forget(&there));
+        let gone = |p: &Path| if p.exists() { Err(std::io::Error::other("left")) } else { Ok(()) };
+        let done = std::thread::spawn(move || forget(&there, &gone));
         while line.lock().unwrap().waiting.is_empty() { std::thread::yield_now() }
         assert!(matches!(line.lock().unwrap().waiting[0], Cmd::Close));
         assert!(data.exists());
         drop(hold);
         done.join().unwrap().unwrap();
         assert!(!data.exists());
-        forget(&data).unwrap();
+        forget(&data, &gone).unwrap();
     }
     #[test]
     fn when_to_look_for_the_login() {

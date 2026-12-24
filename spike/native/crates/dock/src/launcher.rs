@@ -127,7 +127,7 @@ impl Dock {
         }
         self.close_popup(cx);
         match e.state {
-            _ if e.kind == "woke-net-worth" => cx.emit(DockEvent::Settings(e.kind.clone())),
+            State::Off if e.kind == "woke-net-worth" => cx.emit(DockEvent::Settings(e.kind.clone())),
             State::Dock => cx.emit(DockEvent::Settings(e.kind.clone())),
             State::Off => {
                 let kind = e.kind.clone();
@@ -185,7 +185,7 @@ impl Dock {
             div()
         } else if no_tools {
             let q = self.find.read(cx).text().trim().to_string();
-            div().flex().flex_col().items_center().gap(px(8.)).py(px(24.)).text_color(DIM).child(icon('\u{f002}', px(18.)).text_color(FAINT)).child(format!("Nothing matches \"{q}\""))
+            div().flex().flex_col().items_center().gap(px(8.)).py(px(24.)).line_height(px(20.)).text_color(DIM).child(icon('\u{f002}', px(18.)).text_color(FAINT)).child(format!("Nothing matches \"{q}\""))
                 .child(plate(self.set(), "clear", "Clear search").on_click(cx.listener(|this, _, w, cx| {
                     this.find.update(cx, |f, cx| f.set("", cx));
                     let focus = this.find.focus_handle(cx);
@@ -197,7 +197,7 @@ impl Dock {
                 let s = self.settings.borrow();
                 let about = self.lit_news.unwrap_or_else(|| s.book().tool(&e.kind).map_or("", |t| t.about.as_str()));
                 let hint = match e.state {
-                    _ if e.kind == "woke-net-worth" => "Off. Click for its switch in Settings (it asks first)",
+                    State::Off if e.kind == "woke-net-worth" => "Off. Click for its switch in Settings (it asks first)",
                     State::Off => "Switched off. Click to turn it on and open it.",
                     State::Dock => "Lives in the icon row. Click for its settings.",
                     _ => "",

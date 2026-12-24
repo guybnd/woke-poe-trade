@@ -25,10 +25,10 @@ impl Ask {
 /// Enough for the dock's find box: a range, a cheap one, a gem and a card.
 const PRICES: &str = r#"{"lines":[{"type":"Currency","lines":[{"name":"Divine Orb","chaos":200},{"name":"Exalted Orb","chaos":0.5},{"name":"Orb of Augmentation","chaos":0.01},{"name":"Orb of Alchemy","chaos":0.1}]},{"type":"UniqueAccessory","lines":[{"name":"Mageblood","variant":"4 Flasks","chaos":40000},{"name":"Mageblood","variant":"5 Flasks","chaos":90000}]},{"type":"SkillGem","lines":[{"name":"Minion Damage Support","variant":"20/20","chaos":12}]},{"type":"DivinationCard","lines":[{"name":"The Mage","chaos":3}]}]}"#;
 
-struct Stage(AnyView, Option<Pixels>);
+struct Stage(AnyView, Option<Pixels>, f32);
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let view = div().h_full().child(self.0.clone());
+        let view = div().h_full().child(woke_ui::look::window(self.2, self.0.clone()));
         div().size_full().bg(rgb(0x30363c)).text_color(woke_ui::theme::FG).font_family("Inter").child(match self.1 { Some(w) => view.w(w), None => view.w_full() })
     }
 }
@@ -91,14 +91,19 @@ fn main() {
         "dock" => (1600., 900., None),
         other => panic!("{other}? One of price, filter, card, dock"),
     };
+    // Settings › Look: LOOK_SET="woke.textScale=150 woke.uiSize=160".
+    let look = woke_ui::look::Look::from_env();
+    let zoom = if what == "price" { look.check_zoom(16.) } else { look.panel_zoom(1080.) };
+    let (w, h, inner) = if what == "dock" { (w, h, inner) } else { (w * zoom, h * zoom, inner.map(|v| v * zoom)) };
     gpui_platform::application().run(move |cx| {
         woke_ui::init(assets.as_ref(), cx);
+        woke_ui::look::set(look, cx);
         cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(w), px(h))))),
             titlebar: Some(TitlebarOptions { title: Some(format!("woke-look {what}").into()), ..Default::default() }), ..Default::default()
         }, move |window, cx| {
             let view = match what.as_str() { "filter" => filter::editor(&ask, window, cx), "card" => filter::card(&ask, window, cx), "dock" => dock(&ask, window, cx), _ => price(&ask, cx) };
-            cx.new(|_| Stage(view, inner))
+            cx.new(|_| Stage(view, inner, zoom))
         }).detach();
     });
 }

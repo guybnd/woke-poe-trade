@@ -16,7 +16,8 @@ use json::Out;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -85,16 +86,33 @@ pub struct Background {
     kept: PathBuf,
     events: Arc<dyn Events>,
     files: Arc<files::Files>,
-    log: log::Follower,
+    log: Arc<log::Follower>,
     site: Option<Arc<site::Personal>>,
     /// Answers under way, for `flush`.
     busy: Mutex<usize>,
     idle: Condvar,
     later: Mutex<Option<(Sender<()>, JoinHandle<()>)>>,
+    /// Another one was started for the same folder.
+    left: Arc<AtomicBool>,
+}
+
+/// The one that follows the log and reads by itself, by its folder.
+static STARTED: Mutex<Vec<Started>> = Mutex::new(vec![]);
+struct Started {
+    kept: PathBuf,
+    left: Arc<AtomicBool>,
+    log: Weak<log::Follower>,
+    site: Weak<site::Personal>,
 }
 
 /// One answer under way, also when it panics.
 struct Busy<'a>(&'a Background);
+impl<'a> Busy<'a> {
+    fn with(b: &'a Background) -> Self {
+        *b.busy.lock().unwrap() += 1;
+        Busy(b)
+    }
+}
 impl Drop for Busy<'_> {
     fn drop(&mut self) {
         *self.0.busy.lock().unwrap() -= 1;
@@ -108,13 +126,14 @@ impl Background {
         Background {
             game,
             kept: kept.clone(),
-            log: log::Follower::new(game, events.clone()),
+            log: Arc::new(log::Follower::new(game, events.clone())),
             files: Arc::new(files::Files::new(&kept, game)),
             events,
             site: None,
             busy: Mutex::new(0),
             idle: Condvar::new(),
             later: Mutex::default(),
+            left: Arc::default(),
         }
     }
 
@@ -134,6 +153,7 @@ impl Background {
     /// may send events.
     pub fn login_now(&self, now: LoginNow) {
         if let Some(s) = &self.site {
+            let _busy = Busy::with(self);
             s.login_now(now);
         }
     }
@@ -162,10 +182,24 @@ impl Background {
 
     /// What today's app does once per run without being asked: a minute from
     /// now, price snapshots past three days go. The log starts with `config`.
+    /// One started before for the same folder goes quiet, though something may
+    /// still hold it: it follows no log and reads nothing by itself any more.
     pub fn start(&self) {
         let mut later = self.later.lock().unwrap();
         if later.is_some() {
             return;
+        }
+        {
+            let me = Started { kept: self.kept.clone(), left: self.left.clone(), log: Arc::downgrade(&self.log), site: self.site.as_ref().map_or(Weak::new(), Arc::downgrade) };
+            let mut started = STARTED.lock().unwrap();
+            let before = started.iter().position(|s| s.kept == me.kept).map(|i| started.swap_remove(i));
+            started.push(me);
+            drop(started);
+            if let Some(b) = before {
+                b.left.store(true, SeqCst);
+                b.log.upgrade().inspect(|l| l.stop());
+                b.site.upgrade().inspect(|s| s.leave());
+            }
         }
         let (stop, stopped) = channel::<()>();
         let files = self.files.clone();
@@ -189,12 +223,20 @@ impl Background {
     /// None finds the log by itself. The same as a page's config does, for
     /// when no page has sent one.
     pub fn follow_log(&self, path: Option<&str>) {
-        self.log.follow(path_for_game(path, self.game));
+        if !self.left.load(SeqCst) {
+            self.log.follow(path_for_game(path, self.game));
+            // Should another have been started just now.
+            if self.left.load(SeqCst) {
+                self.log.stop();
+            }
+        }
     }
 
     /// The game's window appeared.
     pub fn game_started(&self) {
-        self.log.game_started();
+        if !self.left.load(SeqCst) {
+            self.log.game_started();
+        }
     }
 
     /// Stops the log. `config` or `follow_log` starts it again.
@@ -226,13 +268,11 @@ impl Background {
     }
 
     fn out(&self, op: &str, args: &Value) -> Option<Result<Out, String>> {
-        // Not counted for `flush`: a read of the site can take minutes, and
-        // saves whole files as it goes.
+        let _busy = site::saves(op).then(|| Busy::with(self));
         if let Some(out) = self.site.as_ref().and_then(|s| s.answer(op, args)) {
             return Some(out);
         }
-        *self.busy.lock().unwrap() += 1;
-        let _busy = Busy(self);
+        let _busy = Busy::with(self);
         self.log_answer(op, args).map(|v| Ok(v.into())).or_else(|| self.files.answer(op, args, &|f| self.events.show_file(f)))
     }
 
@@ -253,11 +293,15 @@ impl Background {
         })
     }
 
-    /// Waits for the answers under way, so that quitting cuts no save short.
-    /// False: they took longer than this.
+    /// Waits for the answers under way, so that quitting cuts no save short, and
+    /// not for a read of the site. False: they took longer than this.
     pub fn flush(&self, within: Duration) -> bool {
         let busy = self.busy.lock().unwrap();
-        !self.idle.wait_timeout_while(busy, within, |n| *n > 0).unwrap().1.timed_out()
+        let done = !self.idle.wait_timeout_while(busy, within, |n| *n > 0).unwrap().1.timed_out();
+        if let Some(s) = &self.site {
+            s.finish();
+        }
+        done
     }
 }
 

@@ -24,7 +24,7 @@ pub(super) struct Marks { over: Entity<Over>, known: Rc<RefCell<Known>>, /** The
 
 pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> Marks {
     let known = Rc::<RefCell<Known>>::default();
-    let (book, unit, data) = (known.clone(), known.clone(), known.clone());
+    let (book, unit, data, tips) = (known.clone(), known.clone(), known.clone(), known.clone());
     let marks = host.marks.clone();
     let over = cx.new(|cx| Over::new(Sources {
         ask: Arc::new(move |op, args| host.ask(op, args)),
@@ -37,14 +37,13 @@ pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Win
             let found = [Namespace::Item, Namespace::Unique, Namespace::DivinationCard, Namespace::Gem].into_iter().find_map(|ns| d.items_by_ref(ns, name)?.first().map(|b| b.icon.to_string()))?;
             (found.starts_with('/') || found.starts_with("http")).then(|| found.into())
         }),
+        tip: Rc::new(move |name| Some(Rc::new(woke_panel::by_name::name_tip(tips.borrow().data.as_ref()?, name)) as woke_over::ItemTip)),
         file: Arc::new(|name| std::fs::read_to_string(crate::paths::data().join("data").join(name)).ok()),
     }, cx));
     let _heard = cx.subscribe_in(&over, window, |this: &mut Overlay, _, e: &OverEvent, w, cx| match e {
         OverEvent::Shows(on) => { this.marks.up = *on; this.on_screen(); cx.notify() }
         OverEvent::Settings => { this.save_settings(); this.tools.read(cx).told() }
         OverEvent::Say { text, undo } => { let text = SharedString::from(text.clone()); this.marks.undo = undo.then(|| text.clone()); this.note(text, w, cx) }
-        // The item's tooltip over the open overlay isn't in yet.
-        OverEvent::Tip(_) => {}
         OverEvent::Failed(why) => { this.say(format!("scan: {why}")); this.note(why.clone(), w, cx) }
     });
     Marks { over, known, up: false, undo: None, _heard }
@@ -102,7 +101,7 @@ impl Overlay {
     /// The marks lie under every window.
     pub(super) fn marks_drawn(&self) -> Option<Entity<Over>> { (!self.hidden).then(|| self.marks.over.clone()) }
     /// What is on screen with the game in front.
-    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up || self.notices.keys || self.rig_up() || self.play.seen }
+    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up || self.notices.keys || self.notices.left_open.on || self.rig_up() || self.play.seen }
     /// To the log, when it changes: everything that keeps the window over the game,
     /// by name. What the dock shows there is a line of its own ("dock over the game").
     pub(super) fn say_holding(&self) {
@@ -114,7 +113,7 @@ impl Overlay {
             Open { shown: Shown::Note(_), .. } => "a note",
             Open { shown: Shown::Ready, .. } => "the ready note",
         });
-        let rest = [(self.active, "the open overlay"), (self.hidden, "hide all"), (self.marks.up, "marks"), (self.notices.keys, "log keys"), (self.rig_up(), "rig"), (self.play.seen, "dock")];
+        let rest = [(self.active, "the open overlay"), (self.hidden, "hide all"), (self.marks.up, "marks"), (self.notices.keys, "log keys"), (self.notices.left_open.on, "settings left open"), (self.rig_up(), "rig"), (self.play.seen, "dock")];
         let all: Vec<&str> = open.into_iter().chain(rest.into_iter().filter(|r| r.0).map(|r| r.1)).collect();
         let now = if all.is_empty() { "nothing".into() } else { all.join(", ") };
         if *self.holding.borrow() == now { return }

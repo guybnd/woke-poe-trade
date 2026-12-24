@@ -16,6 +16,8 @@ pub mod merge;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Game { Poe1, Poe2 }
 
+pub const NET_WORTH: &str = "woke-net-worth";
+
 /// A key a tool has: the setting that holds it, and what it does.
 #[derive(Deserialize)]
 #[serde(default)]
@@ -73,11 +75,13 @@ impl Book {
 pub struct Settings {
     pub game: Game,
     pub value: Value,
+    /// The stash reader is on (one of the app's own switches): Net worth is a tool then.
+    pub reader: bool,
     file: Option<PathBuf>,
 }
 
 impl Settings {
-    pub fn new(game: Game, value: Value) -> Settings { Settings { game, value, file: None } }
+    pub fn new(game: Game, value: Value) -> Settings { Settings { game, value, reader: false, file: None } }
     /// The saved settings, or a new player's. A file that can't be read is
     /// set aside, never written over.
     pub fn open(file: &Path, game: Game) -> Settings {
@@ -88,7 +92,7 @@ impl Settings {
             },
             Err(_) => None,
         };
-        Settings { game, value: value.unwrap_or_else(|| Book::of(game).default.clone()), file: Some(file.into()) }
+        Settings { game, value: value.unwrap_or_else(|| Book::of(game).default.clone()), reader: false, file: Some(file.into()) }
     }
     /// Written beside and swapped in, so a crash can't leave half a file.
     pub fn save(&self) -> std::io::Result<()> {
@@ -112,6 +116,7 @@ impl Settings {
         self.book().modules.iter().any(|m| m.id == id) && !self.value["woke"]["off"].as_array().is_some_and(|off| off.iter().any(|o| o == id))
     }
     pub fn widget_on(&self, kind: &str) -> bool {
+        if kind == NET_WORTH { return self.reader }
         if self.book().removed.iter().any(|r| r == kind) { return false }
         self.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).is_none_or(|m| self.module_on(&m.id))
     }

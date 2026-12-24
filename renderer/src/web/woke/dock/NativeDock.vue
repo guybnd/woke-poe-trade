@@ -319,8 +319,10 @@ onUnmounted(() => { ear.abort() })
 
 <style module>
 .cards { position: fixed; left: -4000px; top: 0; pointer-events: none; }
-.pin { display: flex; flex-direction: column; width: max-content; min-width: calc(12rem - 2px); max-width: calc(40rem - 2px); }
-.card { color: var(--w-fg); font-size: var(--w-fs-md); }
+/* What the frame leaves a pin: 11 px each side, and its line. */
+.pin { display: flex; flex-direction: column; width: max-content; min-width: calc(12rem - 24px); max-width: calc(40rem - 24px); }
+/* flow-root: a first line's margin counts as the card's own height, as in its pop-up. */
+.card { display: flow-root; color: var(--w-fg); font-size: var(--w-fs-md); }
 /* The app passes on no right-click there, and holds no Alt. */
 :global(body:has([data-app-hover]) :is([data-tip="menu-hint"], [data-tip="pin-hint"])) { display: none; }
 /* The app draws at once what was laid out: nothing halfway. */

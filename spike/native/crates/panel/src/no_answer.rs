@@ -4,6 +4,7 @@ use gpui::{AnyElement, App, ClickEvent, Div, FontWeight, IntoElement, SharedStri
 use std::time::Instant;
 use woke_net::trade::ask::{NO_ANSWER, Stage, refused_for};
 use woke_net::trade::ratelimit::wait_clock;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
@@ -60,5 +61,5 @@ fn line(icon_: char, words: impl Into<SharedString>) -> Div {
 }
 fn aside(words: &'static str) -> Div { div().text_size(XS).text_color(FAINT).child(words) }
 fn small(id: &'static str) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().h(px(19.)).px(px(6.)).border_1().border_color(CHIP_LINE).rounded(px(3.)).label(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
+    div().id(id).flex().flex_none().items_center().h(look::tall(19.)).px(px(6.)).border_1().border_color(CHIP_LINE).rounded(px(3.)).label(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
 }

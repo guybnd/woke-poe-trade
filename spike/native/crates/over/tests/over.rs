@@ -13,7 +13,7 @@ use woke_settings::{Book, Game, Settings};
 fn answers(op: &str) -> Value {
     match op { "runeshape-scan-status" => json!({ "running": false }), "runeshape-scan-cursor" => json!({ "x": 0.11, "y": 0.11 }), "runeshape-scan-tooltip" => json!({ "lines": ["Moon Rune"] }), _ => Value::Null }
 }
-struct Desk { cx: HeadlessAppContext, over: Entity<Over>, said: Rc<RefCell<Vec<OverEvent>>>, drawn: Rc<Cell<usize>>, asked: Arc<Mutex<Vec<String>>>, prices: Arc<AtomicUsize>, settings: Rc<RefCell<Settings>>, marks: Arc<woke_screen::marks::Marks> }
+struct Desk { cx: HeadlessAppContext, over: Entity<Over>, said: Rc<RefCell<Vec<OverEvent>>>, drawn: Rc<Cell<usize>>, asked: Arc<Mutex<Vec<String>>>, prices: Arc<AtomicUsize>, settings: Rc<RefCell<Settings>>, marks: Arc<woke_screen::marks::Marks>, /** Items whose tooltip was opened. */ tips: Rc<RefCell<Vec<String>>> }
 impl Desk {
     fn new(once: Result<Value, String>) -> Desk { Desk::of(Game::Poe1, once) }
     fn of(game: Game, once: Result<Value, String>) -> Desk {
@@ -24,6 +24,8 @@ impl Desk {
         let mut value = Book::of(game).default.clone();
         value["widgets"].as_array_mut().unwrap().push(json!({ "wmId": 9, "wmType": "woke-runeshape-scan", "weights": {}, "carried": [], "glyphs": [], "showPrices": true, "showRumours": true }));
         let settings = Rc::new(RefCell::new(Settings::new(game, value)));
+        let tips = Rc::new(RefCell::new(vec![]));
+        let t = tips.clone();
         let from = Sources {
             ask: Arc::new(move |op, _| {
                 if op == "market-latest" {
@@ -35,7 +37,7 @@ impl Desk {
                 Some(once.clone().map(|v| v.to_string()))
             }),
             settings: settings.clone(),
-            book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new(|_| None), marks: marks.clone(), file: Arc::new(|_| None),
+            book: Rc::new(|| None), unit: Rc::new(Default::default), tip: Rc::new(move |n| { let (t, n) = (t.clone(), n.to_owned()); Some(Rc::new(move |_: &mut gpui::Window, cx: &mut gpui::App| { t.borrow_mut().push(n.clone()); cx.new(|_| gpui::Empty).into() }) as woke_over::ItemTip) }), icon: Rc::new(|_| None), marks: marks.clone(), file: Arc::new(|_| None),
         };
         let over = cx.new(|cx| Over::new(from, cx));
         let (said, drawn) = (Rc::new(RefCell::new(vec![])), Rc::new(Cell::new(0)));
@@ -45,7 +47,7 @@ impl Desk {
             let drawn = drawn.clone();
             cx.observe(&over, move |_, _| drawn.set(drawn.get() + 1)).detach();
         });
-        Desk { cx, over, said, drawn, asked, prices, settings, marks }
+        Desk { cx, over, said, drawn, asked, prices, settings, marks, tips }
     }
     fn hear(&mut self, data: Value) { let o = self.over.clone(); self.cx.update_entity(&o, |o, cx| o.heard(&json!({ "topic": "essence-scan", "data": data }), cx)); self.cx.run_until_parked() }
     fn expedition(&mut self, data: Value) -> bool { let o = self.over.clone(); let pass = self.cx.update_entity(&o, |o, cx| o.heard(&json!({ "topic": "runeshape-scan", "data": data }), cx)); self.cx.run_until_parked(); pass }
@@ -220,4 +222,30 @@ fn expeditions_keys_and_clicks() {
     let o = d.over.clone();
     d.cx.update_entity(&o, |o, cx| o.undo(cx));
     assert_eq!(d.carried(), json!(["moon"]));
+}
+
+/// Each mark's own tooltip with the overlay open; while you play the game has the mouse.
+#[test]
+fn a_mark_has_its_tooltip_over_the_open_overlay() {
+    for open in [true, false] {
+        let mut d = Desk::of(Game::Poe2, Ok(Value::Null));
+        let over = d.over.clone();
+        let win = d.cx.open_window(gpui::size(gpui::px(1000.), gpui::px(500.)), |_, _| over.clone()).unwrap();
+        d.cx.update_entity(&over, |o, cx| o.open(open, cx));
+        d.expedition(json!({ "type": "state", "running": true }));
+        d.expedition(combos());
+        let mut at = |x: f32, y: f32| {
+            for step in 0..3 {
+                let e = gpui::MouseMoveEvent { position: gpui::point(gpui::px(x + step as f32), gpui::px(y)), ..Default::default() };
+                d.cx.update_window(win.into(), |_, w, cx| { w.refresh(); w.draw(cx).clear(cx); w.dispatch_event(gpui::PlatformInput::MouseMove(e), cx) }).unwrap();
+                d.cx.run_until_parked();
+                d.cx.advance_clock(Duration::from_secs(1));
+                d.cx.run_until_parked();
+            }
+        };
+        at(600., 400.);
+        // The price, right of its row.
+        at(318., 55.);
+        assert_eq!(*d.tips.borrow(), if open { vec!["Chaos Orb"] } else { vec![] });
+    }
 }

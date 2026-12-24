@@ -316,7 +316,7 @@ impl Prices {
             .child(div().flex_1())
             .when(undo, |d| d.child(ghost("undo-answer").child(icon('\u{f0e2}', XS)).child("Undo").tooltip(tip("Undo your last answer (Ctrl + Z)")).on_click(cx.listener(|this, _, _, cx| this.undo(cx)))))
             .when(n > 0, |d| {
-                let b = div().id("apply-picked").flex().flex_none().items_center().h(px(22.)).px(px(10.)).rounded(px(2.)).border_1().border_color(ACCENT).bg(ACCENT_SOFT).text_color(GOLD_HI).label(SM).child(if ticked > 0 { format!("Apply {ticked}") } else { "Apply".into() }).tooltip(tip("Move the ticked items to today's price"));
+                let b = div().id("apply-picked").flex().flex_none().items_center().h(woke_ui::look::tall(22.)).px(px(10.)).rounded(px(2.)).border_1().border_color(ACCENT).bg(ACCENT_SOFT).text_color(GOLD_HI).label(SM).child(if ticked > 0 { format!("Apply {ticked}") } else { "Apply".into() }).tooltip(tip("Move the ticked items to today's price"));
                 d.child(if ticked > 0 { b.cursor_pointer().on_click(cx.listener(|this, _, _, cx| { let l = this.ticked(); this.answer(l, Answer::Apply, false, cx) })) } else { b.opacity(0.45) })
             }).into_any_element()
     }
@@ -324,7 +324,7 @@ impl Prices {
         let all = review::sections(&self.lists.waiting);
         if all.len() < 2 { return None }
         let (line, more) = review::chip_line(&all, self.cat);
-        let chip = |id: SharedString, lit: bool| div().id(id).flex().flex_none().items_center().gap(px(5.)).h(px(22.)).px(px(8.)).rounded(px(2.)).border_1().num(SM).cursor_pointer().border_color(if lit { ACCENT } else { CHIP_LINE }).bg(if lit { ACCENT_SOFT } else { CHIP_GROUND }).text_color(if lit { GOLD_HI } else { FG }).hover(|s| s.border_color(ACCENT));
+        let chip = |id: SharedString, lit: bool| div().id(id).flex().flex_none().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(8.)).rounded(px(2.)).border_1().num(SM).cursor_pointer().border_color(if lit { ACCENT } else { CHIP_LINE }).bg(if lit { ACCENT_SOFT } else { CHIP_GROUND }).text_color(if lit { GOLD_HI } else { FG }).hover(|s| s.border_color(ACCENT));
         let rest = (!more.is_empty()).then(|| chip("more".into(), false).child(format!("More {}", more.len())).child(icon('\u{f0d7}', XS)).on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
             let (me, popups, more) = (cx.entity(), this.p.popups.clone(), more.clone());
             this.p.popups.update(cx, |p, cx| p.toggle("price-more", e.position(), cx, move |_, _| menu(&popups, more.iter().map(|(c, n)| {

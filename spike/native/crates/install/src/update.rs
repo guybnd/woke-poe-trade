@@ -316,11 +316,11 @@ impl Updater {
     /// `then` marks it in the state while nobody can tidy it away.
     fn bring(&self, m: &Manifest, stop: &Arc<AtomicBool>, told: &(dyn Fn(u64, u64) + Sync), then: impl FnOnce(&mut State)) -> Result<(), Fail> {
         let _held = self.root.hold_files().map_err(Fail::Disk)?.ok_or_else(|| Fail::Other("Another copy is installing an update".into()))?;
-        if self.root.is_usable(m.version) && Manifest::at(&self.root.version(m.version)).is_ok_and(|h| h == *m && h.is_whole(&self.root.version(m.version))) { return self.root.change(then).map_err(Fail::Disk) }
+        if self.root.is_usable(m.version) && Manifest::at(&self.root.version(m.version)).is_ok_and(|h| h == *m && h.is_right(&self.root.version(m.version))) { return self.root.change(then).map_err(Fail::Disk) }
         let mut from = Remote::new(&*self.web, self.release(m.version, &m.pack.name), m.pack.size, Some(stop.clone()));
         from.wait = self.wait;
         let into = self.root.incoming(m.version);
-        let done = stage(m, &into, Some(&self.root.version(self.current)), &mut from, &Watch { stop: Some(stop), told: Some(told) }).and_then(|_| self.root.settle(m).map_err(Fail::Disk));
+        let done = stage(m, &into, &[self.root.version(self.current), self.root.version(m.version)], &mut from, &Watch { stop: Some(stop), told: Some(told) }).and_then(|_| self.root.settle(m).map_err(Fail::Disk));
         // Not on a full disk, and not over bytes that don't add up.
         if let Err(Fail::Disk(_) | Fail::Damaged(_)) = done { let _ = std::fs::remove_dir_all(&into); }
         done.and_then(|_| self.root.change(then).map_err(Fail::Disk))
@@ -427,9 +427,12 @@ impl Updater {
         };
         let done = (|| {
             let v = target.ok_or_else(|| Fail::Other("no earlier release found".into()))?;
-            if !self.root.is_whole(v) {
+            let dir = self.root.version(v);
+            // Its bytes too: files are shared, so damage in this version may be in that one.
+            if !Manifest::at(&dir).is_ok_and(|m| m.is_right(&dir)) {
                 self.log(format!("info [Rollback] Going back to {v}: downloading."));
-                let m = self.list_of(v).map_err(Fail::Other)?;
+                // With no connection its own list does: what is missing may be in this version.
+                let m = self.list_of(v).or_else(|e| Manifest::at(&dir).map_err(|_| Fail::Other(e)))?;
                 self.bring(&m, &stop, &|got, all| {
                     let mut n = self.now();
                     n.progress = Some(if all == 0 { 1. } else { got as f64 / all as f64 });

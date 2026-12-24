@@ -21,10 +21,10 @@ let app = Background::new(kept_dir, Game::Poe2, events);
 | `CLIENT->MAIN::woke-request { id, op, args }` | `answer(op, args)`: None is not one of ours; else `Ok(data)` or `Err(error)` |
 | `CLIENT->MAIN::update-host-config` | `config(payload)`: reads `clientLog` and `wokeGameLog` |
 | the game's window appeared | `game_started()` |
-| once, after the app has started | `start()`: old price snapshots go a minute later |
+| once, after making it | `start()`: old price snapshots go a minute later, and one started before for the same folder goes quiet |
 | no page has sent its config | `follow_log(None)` |
 | the app's own `game-files` answer | `log_path()` |
-| quitting | `flush(up to)`, then drop it |
+| quitting | `flush(up to)`, then drop it: it waits for every change you made, not for a read of the site |
 
 - `answer` may be called from any thread and may block: on the disk, and for a
   read of pathofexile.com for minutes. Never call it on the UI thread.
@@ -36,6 +36,43 @@ let app = Background::new(kept_dir, Game::Poe2, events);
 - `answer_text` is `answer` as JSON text, to put straight into the page's
   message. Only a gain for answers of megabytes (sessions, price files), which
   otherwise are parsed to a value and written out again.
+
+### The order of saves
+
+Two saves of one kind are written in the order `answer` was entered, never the
+other way round. **The caller must enter it in the order the page asked**: a
+message handed to a thread of its own may arrive after a later one, and nothing
+in this crate can tell. `crates/pages` does that with a queue per group of ops
+(`lane`). Whoever else calls `answer` for ops that save needs the same.
+
+- Not in a lane with others, because they can wait for the site or for the
+  browser's folder to be cleared: `stash-sign-in`, `stash-sign-out`,
+  `stash-auth-status`, `stash-tab-list`, `stash-reader-read`, `trade-history`,
+  `character-sync`, `poe2-stash`.
+- `personal-set` has a lane to itself. Turning the reader off signs out, which
+  can take seconds, and an "on" sent after it has to wait for that, as today.
+  Nothing else waits: not the game log, nor `personal-flag`.
+- Ops of different lanes that write `woke-app.json` can't undo each other: they
+  all go through the run's one `Prefs`, a change at a time, and the settings
+  crate shares the lock of `crates/prefs-lock`.
+
+### One run, several games
+
+The app makes a new `Background` for each game started. What the site told us
+stays for as long as the app runs, by folder (`src/site/run.rs`). A test
+needs a folder of its own, or it starts with what an earlier one was told:
+
+- For both games together: the limits and "slow down" times of stash, sales,
+  character and trade site, the trade allowance and its counts, and
+  `woke-app.json`. The site counts by player and address, not by game.
+- For each game: when sales, stash, character and PoE 2 stash were last read,
+  and the pause of the PoE 2 sync. Turning the reader off forgets these, as
+  today; not the limits, which today's app forgets then.
+
+`start` quiets the one started before for the same folder, also when something
+still holds it (a window, a client's `Watch`): it follows no log and reads
+nothing by itself, and a PoE 2 sync under way ends with what it has read kept.
+It still answers.
 
 Ops: `game-log-tail`, `game-log-range`, `setup-game-logs`; `sessions-*`,
 `deck-sessions-*`; `trades-*`, `offer-history-*`; `death-recap-*`; `market-*`.
@@ -136,8 +173,9 @@ Still to come: building and running it on Windows, and whatever that finds.
 | Saved files and market prices | `src/files` | 6,344 | 1,511 / 1,510 | 0 |
 | Stash tabs, sales, PoE 2 stash, character, switches, trade allowance | `src/site` | 11,606, on a made-up site | 1,714 / 1,716 | 0 |
 
-From a clean Linux machine at `5910ec8c4`, where all 21 of the crate's tests and
-the Windows compile check pass too. The counts of different cases are from the
+From a clean Linux machine at `5910ec8c4`; saved files and `src/site` were
+compared again, with the same result, after the review's fixes. The crate's 39
+tests and the Windows compile check pass with those too. The counts of different cases are from the
 same comparison at `143c153ae`.
 
 PoE 1 and PoE 2 are both in every number.
@@ -234,8 +272,12 @@ of both apps' time is the test's own program unpacking the reply.
 
 ### Who writes woke-app.json
 
-Only `Prefs::save` in `src/site/prefs.rs`, which reads the file and writes it
-back: a lock shared with the app's other settings must cover both. Ops:
+Only `Prefs::put` in `src/site/prefs.rs`, which reads the file and writes it
+back under the lock it shares with the app's other settings
+(`crates/prefs-lock`). A file another program holds is tried again for 0.2 s,
+then written in place, as today. If it can't be read or written even then, the
+app's log says so, and the change is kept and tried again with later questions,
+on `flush` and when it is dropped. Ops:
 `personal-set`, `experimental-set`, `poe2-stash-sync-set`, `poe2-sync-exclusions`
 with a change, `stash-sign-in`, `stash-sign-out` and `stash-auth-status` when
 that changes who is signed in, and the first read of an older version's file.
@@ -287,6 +329,21 @@ trade call `crates/net` makes, the app needs a place to run:
 Every started call must be ended, also a failed one. It also needs the one shared
 `Transport` with the login's cookies (see "The signed-in parts"). Nothing in
 `crates/net` was changed.
+
+### Risks today's app has too
+
+Left as they are, so that both apps do the same:
+
+- Two accounts' sales in one league go into one file.
+- An empty answer to a stash read (status 200, no tabs) clears the saved tabs.
+- PoE 2's foil uniques (frame 10) may be missing from the total when rare and
+  magic gear is left out: only frames 3 and 9 count as unique.
+- Both apps running at once use the same `.tmp` name beside a file, so two saves
+  of one file at the same moment can spoil each other.
+
+And one that is only the native app's: it keeps the price files it has read as
+memory of the system (`memmap2`). On Windows that may stop today's app from
+replacing those files while both run. Not tried.
 
 ### Never tested
 

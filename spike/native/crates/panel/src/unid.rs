@@ -12,6 +12,7 @@ use woke_net::prices::units::{Rates, format_amount};
 use woke_net::prices::variable::is_variable;
 use woke_price::unid::{RuledOut, Unid, resolve};
 use woke_price::{Check, create_presets};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, tip};
 
@@ -224,7 +225,7 @@ impl Panel {
         div().flex().flex_col().label(MD)
             .child(div().mx(px(16.)).mt(px(16.)).mb(px(8.)).px(px(8.)).py(px(4.)).bg(WELL).rounded(px(4.)).child(u.of.question()))
             // Always one line, empty when there's nothing to say, so the tiles never move under the mouse.
-            .child(div().h(px(20.)).mx(px(16.)).mb(px(8.)).line_height(px(20.)).truncate().text_size(SM).text_color(DIM).children(u.guess.note(u.rows.iter().map(|r| &*r.base))))
+            .child(div().h(look::tall(20.)).mx(px(16.)).mb(px(8.)).line_height(px(20.)).truncate().text_size(SM).text_color(DIM).children(u.guess.note(u.rows.iter().map(|r| &*r.base))))
             .child(div().px(px(16.)).pb(px(16.)).flex().flex_col().gap(px(8.)).children(rows))
     }
     fn unid_strip(&self, u: &Picker, by_you: bool, cx: &mut Context<Self>) -> Div {

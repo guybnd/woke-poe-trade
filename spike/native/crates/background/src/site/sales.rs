@@ -1,19 +1,19 @@
 //! Your sold items. The site keeps the last 100, so every read is merged into
 //! a file per league. Ported from main/src/woke/personal/trade-history.ts.
 use super::items::{jn, s, sale_fields};
-use super::limit::{Limiter, SALES};
+use super::run::{AppRun, Shared};
 use super::{Fail, Reader, SIGNED_OUT};
 use crate::files::{league_name, read_file, read_strict_text, write};
 use crate::game::Game;
 use crate::json::{fields, parse, rows, shown, text, utf8};
-use crate::spread;
+use crate::{number, spread};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use woke_net::http::Request;
 
 /// The limit is 15 calls in 3 hours, shared with your browser.
@@ -102,7 +102,9 @@ fn saved(file: &str) -> Option<Vec<&RawValue>> {
 fn merge<'a>(old: &[&'a RawValue], fresh: Vec<Kept<'a>>) -> Vec<Cow<'a, str>> {
     let old = spread(old, 1000, |raw| {
         let r: Row = fields(raw).unwrap_or(Row { id: None, at: None });
-        (format!("{}|{}", shown(r.id), shown(r.at)), crate::json::num(r.at).unwrap_or(f64::NAN), Cow::Borrowed(raw.get()))
+        // `Number(at)`: anything may stand there in a damaged file.
+        let at = crate::json::num(r.at).unwrap_or_else(|| number(r.at.and_then(|at| parse(at.get().as_bytes()).ok()).as_ref()));
+        (format!("{}|{}", shown(r.id), shown(r.at)), at, Cow::Borrowed(raw.get()))
     });
     let mut place: HashMap<String, usize> = HashMap::new();
     let mut out: Vec<(f64, Cow<str>)> = vec![];
@@ -115,7 +117,9 @@ fn merge<'a>(old: &[&'a RawValue], fresh: Vec<Kept<'a>>) -> Vec<Cow<'a, str>> {
             }
         }
     }
-    out.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    // Those without a time last. Told "equal" to every other, they would be no
+    // order at all, and a sort may end the whole app for that.
+    out.sort_by(|a, b| a.0.is_nan().cmp(&b.0.is_nan()).then(b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal)));
     out.truncate(MAX_SALES);
     out.into_iter().map(|(_, row)| row).collect()
 }
@@ -141,6 +145,12 @@ struct State {
     waiting: usize,
     answer: Option<Result<String, String>>,
     last_fetch: f64,
+}
+
+/// Of this run of the app. The error with them: one that says "signed out"
+/// makes the next read due at once.
+#[derive(Default)]
+pub struct Times {
     last_try: f64,
     last_auto: f64,
     error: Option<(String, Fail)>,
@@ -149,14 +159,15 @@ struct State {
 pub struct Sales {
     dir: PathBuf,
     game: Game,
-    limiter: Mutex<Limiter>,
+    limiter: Shared,
+    times: Arc<Mutex<Times>>,
     state: Mutex<State>,
     done: Condvar,
 }
 
 impl Sales {
-    pub fn new(dir: PathBuf, game: Game) -> Self {
-        Sales { dir, game, limiter: Mutex::new(Limiter::new(SALES)), state: Mutex::default(), done: Condvar::new() }
+    pub fn new(dir: PathBuf, game: Game, run: &AppRun) -> Self {
+        Sales { dir, game, limiter: run.sales.clone(), times: run.times(game).sales.clone(), state: Mutex::default(), done: Condvar::new() }
     }
 
     fn file(&self, league: &str) -> PathBuf {
@@ -170,19 +181,19 @@ impl Sales {
 
     /// Signed in again: a read only turned away for that is due at once.
     pub fn signed_in(&self) {
-        let mut st = self.state.lock().unwrap();
-        if st.error.as_ref().is_some_and(|(_, e)| e.kind == "signed-out") {
-            (st.error, st.last_try, st.last_auto) = (None, 0., 0.);
+        let mut t = self.times.lock().unwrap();
+        if t.error.as_ref().is_some_and(|(_, e)| e.kind == "signed-out") {
+            *t = Times::default();
         }
     }
 
     fn set_error(&self, league: &str, error: Option<Fail>) {
-        self.state.lock().unwrap().error = error.map(|e| (league.to_string(), e));
+        self.times.lock().unwrap().error = error.map(|e| (league.to_string(), e));
     }
 
     /// The file, and this league's error unless its wait is over.
     fn reply(&self, r: &Reader, league: &str) -> String {
-        let error = self.state.lock().unwrap().error.clone().filter(|(l, _)| l == league).map(|(_, e)| e);
+        let error = self.times.lock().unwrap().error.clone().filter(|(l, _)| l == league).map(|(_, e)| e);
         let error = error.filter(|e| !(e.kind == "rate-limited" && e.retry_at.is_some_and(|at| at <= r.site.now())));
         // Looked through once: megabytes.
         let is_ours = |f: &String| serde_json::from_str::<File>(f).ok().and_then(|f| ours(&f)).is_some();
@@ -208,22 +219,23 @@ impl Sales {
                 return answer.expect("a read that ended has an answer");
             }
             let now = r.site.now();
+            let mut t = self.times.lock().unwrap();
             let due = match mode {
                 Mode::Saved => false,
-                Mode::Auto => now - st.last_auto >= AUTO_EVERY_MS,
-                Mode::Manual => now - st.last_try >= MANUAL_GAP_MS,
+                Mode::Auto => now - t.last_auto >= AUTO_EVERY_MS,
+                Mode::Manual => now - t.last_try >= MANUAL_GAP_MS,
             };
             let wait = self.limiter.lock().unwrap().delay(now);
             if !due || !r.site.live() || wait > 0. {
                 // A quiet read just skips.
                 if due && r.site.live() && mode == Mode::Manual {
-                    st.error = Some((league.to_string(), Fail::new("rate-limited", WAIT).until(now + wait)));
+                    t.error = Some((league.to_string(), Fail::new("rate-limited", WAIT).until(now + wait)));
                 }
-                drop(st);
+                drop((st, t));
                 return Ok(self.reply(r, league));
             }
             // Any read counts for the quiet ones.
-            (st.last_try, st.last_fetch, st.last_auto) = (now, now, now);
+            (t.last_try, st.last_fetch, t.last_auto) = (now, now, now);
             st.running = Some(league.to_string());
             self.limiter.lock().unwrap().record(now);
         }
@@ -297,5 +309,22 @@ impl Sales {
                 Err("Couldn't save the sales file. Try again in a moment.".into())
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Rows without a time stay, at the end, and no order of them ends the app.
+    #[test]
+    fn a_sale_without_a_time_is_kept() {
+        let row = |n: usize| if n % 3 == 0 { format!(r#"{{"id":"x{n}"}}"#) } else { format!(r#"{{"id":"x{n}","at":{}}}"#, n * 7919 % 1009) };
+        let list = format!("[{}]", (0..900).map(row).collect::<Vec<_>>().join(","));
+        let out = merge(&rows(&list).unwrap(), vec![]);
+        assert_eq!(out.len(), 900);
+        let at: Vec<Option<f64>> = out.iter().map(|r| parse(r.as_bytes()).unwrap()["at"].as_f64()).collect();
+        assert!(at[..600].iter().all(Option::is_some) && at[..600].is_sorted_by(|a, b| a >= b));
+        assert!(at[600..].iter().all(Option::is_none));
     }
 }

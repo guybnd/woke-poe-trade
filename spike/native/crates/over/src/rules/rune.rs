@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 #[derive(Debug, Deserialize)]
-pub struct Rune { pub id: String, pub name: String, pub weight: f64 }
+pub struct Rune { pub id: String, pub name: String, pub effect: String, pub weight: f64 }
 #[derive(Deserialize)]
 struct Runes { runes: Vec<Rune> }
 static RUNES: LazyLock<Vec<Rune>> = LazyLock::new(|| serde_json::from_str::<Runes>(include_str!("../../../../../../renderer/src/web/woke/runeshape/data/runes.json")).expect("the app's own file").runes);
@@ -193,6 +193,15 @@ pub struct Key {
     weight: f64,
     pub mark: Mark,
     pub top_pick: bool,
+}
+impl Key {
+    /// Its tooltip: what it is, what it does and why it's marked.
+    pub fn says(&self) -> String {
+        let name = self.rune_id.as_deref().and_then(by_id).map_or("Unknown rune".into(), |r| format!("{}: {}", r.name, r.effect));
+        let what = match self.mark { Mark::Carried => "carried already", _ if self.top_pick => "best pick here", Mark::Valuable => "worth carrying", Mark::New => "new" };
+        let more = if self.rune_id.is_none() && !self.top_pick { "\nNot named yet: name it in the Expedition Solver panel" } else { "" };
+        format!("{name} ({what}, weight {}){more}", self.weight)
+    }
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct Row { pub keys: Vec<Key>, score: f64, best: bool }

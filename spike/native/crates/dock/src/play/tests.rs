@@ -612,6 +612,18 @@ fn every_icon_has_its_sign() {
         }
     }
 }
+
+/// The page leaves out what's usual.
+#[test]
+fn a_card_is_320_wide_unless_said() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        c.from_page(&json!({ "icons": [{ "id": "market", "title": "Market", "show": true }, { "id": "lab", "title": "Labyrinth", "show": true, "cardWidth": 600 }] }));
+        assert_eq!(c.look("market").unwrap().card_width, 320.);
+        assert_eq!(c.look("lab").unwrap().card_width, 600.);
+    }
+}
+
 /// Nothing holds the overlay over a game with nothing to show. A log that isn't found is told, by its icon.
 #[test]
 fn a_fresh_start_shows_nothing_until_something_is_wrong() {

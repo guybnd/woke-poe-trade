@@ -6,6 +6,7 @@ use gpui::{AnyElement, App, Context, Pixels, Point, anchored, deferred, div, pre
 use std::rc::Rc;
 use woke_core::data::Namespace;
 use woke_price::filters::magic_base::MagicBase;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, tip};
 
@@ -117,7 +118,7 @@ impl Panel {
             .bg(if on { ACCENT_SOFT } else { c(0x120e09) }).border_color(if on { FRAME_HI } else { ca(0x6b5636, 0.55) }).text_color(if on { GOLD_HI } else { GOLD });
         // Its own sign or picture stays when it's on, with a small tick on the corner.
         let tick = || div().absolute().right(px(-4.)).bottom(px(-4.)).p(px(1.)).rounded(px(2.)).bg(c(0x0a0806)).text_color(GOLD_HI).child(icon('\u{f00c}', px(8.)));
-        let line = |id: (&'static str, usize)| div().id(id).flex().flex_none().items_center().gap(px(9.)).min_h(px(28.)).pl(px(6.)).pr(px(8.)).rounded(px(2.));
+        let line = |id: (&'static str, usize)| div().id(id).flex().flex_none().items_center().gap(px(9.)).min_h(look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.));
         let modes = [
             (Mode::Never, '\u{f5fd}', "Never: any item of the category", "Magic items always open on their category, e.g. any Helmet. The name click still switches one check."),
             (Mode::Group, '\u{f0ae}', "Per group: the ones ticked below", "Each group remembers its own choice. Clicking an item's name ticks or unticks its group."),

@@ -33,7 +33,7 @@ const EDGE: f32 = 4.;
 fn clock() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_millis() as f64) }
 
 /// What a card is drawn with: a pinned one can be smaller.
-pub struct Ink { pub z: f32, pub id: Id, pub poe2: bool, pub rates: Rates, play: WeakEntity<Play>, typing: Option<(u32, Entity<Field>)> }
+pub struct Ink { pub z: f32, pub id: Id, pub poe2: bool, set: Set, pub rates: Rates, play: WeakEntity<Play>, typing: Option<(u32, Entity<Field>)> }
 impl Ink {
     /// The box typed in now, when it's this one.
     pub fn typing(&self, u: u32) -> Option<Entity<Field>> { self.typing.as_ref().filter(|t| t.0 == u).map(|t| t.1.clone()) }
@@ -67,7 +67,7 @@ impl Ink {
         })
     }
     /// The "?" that keeps a longer explanation.
-    pub fn help(&self, id: &'static str, text: &str) -> Stateful<Div> { help(id, text, self.z) }
+    pub fn help(&self, id: &'static str, text: &str) -> Stateful<Div> { help(id, text, self.set, self.z) }
     /// A small triangle, pointing up.
     pub fn point(&self, wide: f32) -> impl IntoElement + use<> {
         canvas(|_, _, _| (), |b, _, w, _| {
@@ -296,8 +296,8 @@ impl Play {
 
     // ---- drawing ----
 
-    fn set(&self) -> Set { if self.core.world.poe2() { Set::Poe2 } else { Set::Poe1 } }
-    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { z, id, poe2: self.core.world.poe2(), rates: self.core.world.rates(), play: cx.entity().downgrade(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())) } }
+    fn set(&self) -> Set { woke_ui::look::art(self.core.world.poe2()) }
+    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { z, id, set: self.set(), poe2: self.core.world.poe2(), rates: self.core.world.rates(), play: cx.entity().downgrade(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())) } }
 
     fn icon(&self, g: &Group, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);
@@ -582,9 +582,9 @@ impl Play {
 /// "fas fa-route" is the sign "fa-route".
 fn sign(class: &str) -> &str { class.rsplit(' ').next().unwrap_or(class) }
 
-fn help(id: &'static str, text: &str, z: f32) -> Stateful<Div> {
-    div().id(id).flex_none().size(px(15. * z)).flex().items_center().justify_center().rounded_full().border_1().border_color(LINE_STRONG).text_size(px(11. * z)).semibold().line_height(relative(1.)).text_color(DIM).child("?")
-        .hover(|s| s.text_color(ACCENT).border_color(ACCENT).bg(ACCENT_SOFT)).tooltip(tip(text.to_string()))
+/// The game's info coin, with a long explanation on hover.
+fn help(id: &'static str, text: &str, set: Set, z: f32) -> Stateful<Div> {
+    div().id(id).flex_none().size(tall(24. * z)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip(tip(text.to_string()))
 }
 /// How wide a card's frame is.
 const THIN: f32 = 6.;
@@ -644,7 +644,7 @@ impl Render for Play {
             div().absolute().left(ink.px(k.r.0)).top(ink.px(k.r.1)).w(ink.px(k.r.2)).h(ink.px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
         });
         let me = cx.entity().downgrade();
-        div().absolute().top_0().left_0().size_full().body(MD).line_height(tall(20.)).text_color(FG).children(kept).children(pins).children(row).children(toast).children(menu).children(self.page_tip(screen, cx)).children(self.ears(cx))
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(toast).children(menu).children(self.page_tip(screen, cx)).children(self.ears(cx))
             // Drawn after all of it was laid out.
             .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }

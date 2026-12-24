@@ -36,20 +36,23 @@ pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> 
         format!("{slot}; Gear line {}{}", if line > 0. { "+" } else { "" }, js::num(line))
     }).unwrap_or_default();
     let capped = |i: usize| start.is_some_and(|s| i > s.0);
+    // The dots keep their size, the names under them grow with the text.
+    let notch = NOTCH * (1. + woke_ui::look::widened()) / 2.;
+    let high = px(16.) + woke_ui::look::tall(18.);
     let notches = (0..7).map(|i| {
-        let dot = if i == now { div().mt(px(1.5)).size(px(12.)).bg(c_(0xffd27a)).border_1().border_color(c_(0xfff2c8)).rounded(px(6.)).shadow(vec![shadow(0., 0., 6., 0., ACCENT, false)]) }
-            else if i < now { div().mt(px(3.)).size(px(9.)).bg(c_(0x8a6a3a)).border_1().border_color(ACCENT).rounded(px(5.)) }
-            else { div().mt(px(3.)).size(px(9.)).bg(c_(0x241c12)).border_1().border_color(c_(0x6b5a40)).rounded(px(5.)) };
-        div().w(px(NOTCH)).h(px(34.)).flex().flex_col().items_center().justify_between().when(capped(i), |d| d.opacity(0.5)).child(dot)
+        let dot = if i == now { div().flex_none().mt(px(1.5)).size(px(12.)).bg(c_(0xffd27a)).border_1().border_color(c_(0xfff2c8)).rounded(px(6.)).shadow(vec![shadow(0., 0., 6., 0., ACCENT, false)]) }
+            else if i < now { div().flex_none().mt(px(3.)).size(px(9.)).bg(c_(0x8a6a3a)).border_1().border_color(ACCENT).rounded(px(5.)) }
+            else { div().flex_none().mt(px(3.)).size(px(9.)).bg(c_(0x241c12)).border_1().border_color(c_(0x6b5a40)).rounded(px(5.)) };
+        div().w(px(notch)).h(high).flex().flex_col().items_center().justify_between().when(capped(i), |d| d.opacity(0.5)).child(dot)
             .child(if i == now { div().label(SM).text_color(ACCENT).whitespace_nowrap().child(LEVEL_NAMES[i]) }
                 else { div().flex().items_center().gap(px(3.)).label(XS).text_color(FAINT).when(capped(i), |d| d.child(icon('\u{f023}', px(8.)))).child(SHORT[i]) })
     });
     let filter = p.filter.clone();
     let press = { let state = state.clone(); move |_: &gpui::MouseDownEvent, _: &mut Window, cx: &mut App| { state.update(cx, |s, cx| { *s = Held(Some((0, now as f64))); cx.notify() }); cx.stop_propagation() } };
     // Pressed notch by notch: each is its own target, a drag goes on from there.
-    let targets = (0..7).map(|i| { let state = state.clone(); div().w(px(NOTCH)).h_full().on_mouse_down(MouseButton::Left, move |_, _, cx| { state.update(cx, |s, cx| { *s = Held(Some((0, i as f64))); cx.notify() }); cx.stop_propagation() }) });
-    let ladder = div().id("ladder").relative().flex_none().w(px(NOTCH * 7.)).h(px(34.)).cursor_pointer().tooltip(tip(says)).on_mouse_down(MouseButton::Left, press)
-        .child(div().absolute().left(px(NOTCH / 2.)).right(px(NOTCH / 2.)).top(px(7.)).h(px(2.)).bg(c_(0x3a2e1f)))
+    let targets = (0..7).map(|i| { let state = state.clone(); div().w(px(notch)).h_full().on_mouse_down(MouseButton::Left, move |_, _, cx| { state.update(cx, |s, cx| { *s = Held(Some((0, i as f64))); cx.notify() }); cx.stop_propagation() }) });
+    let ladder = div().id("ladder").relative().flex_none().w(px(notch * 7.)).h(high).cursor_pointer().tooltip(tip(says)).on_mouse_down(MouseButton::Left, press)
+        .child(div().absolute().left(px(notch / 2.)).right(px(notch / 2.)).top(px(7.)).h(px(2.)).bg(c_(0x3a2e1f)))
         .child(div().absolute().top_0().left_0().flex().children(notches))
         .child(div().absolute().top_0().left_0().size_full().flex().children(targets))
         .child(follow(state, Rc::new(|_, k| (k * 7.).floor().min(6.)), on(move |(_, v), _, cx| if v as usize != level { filter.update(cx, |f, cx| f.set_level(v as usize, cx)) })));

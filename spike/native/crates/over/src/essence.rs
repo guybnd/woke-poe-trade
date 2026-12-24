@@ -4,7 +4,7 @@ use crate::look::*;
 use crate::prices::Prices;
 use crate::rules::essence::{Rated, Verdict, parse, rate};
 use crate::{Over, Sources};
-use gpui::{AnyElement, Context, Div, Pixels, Rgba, Task, div, prelude::*, px, relative};
+use gpui::{AnyElement, Context, Div, Pixels, Rgba, Stateful, Task, div, prelude::*, px, relative};
 use serde_json::Value;
 use std::time::Duration;
 use woke_net::prices::units::Rates;
@@ -71,17 +71,25 @@ impl Essence {
             if let Some(m) = parse(&l.lines) { l.rated = rate(&m, &flags, &|n| prices.essence(n), prices.vaal()) }
         }
     }
-    pub fn draw(&self, s: &Sources, prices: &Prices, rates: &Rates, places: &Places) -> Vec<AnyElement> {
-        let d = Draw { s, rates, places };
-        self.now.iter().map(|l| d.card(l, rules(s).alert, prices.has_essences())).chain(self.pins.iter().map(|l| d.pin(l))).collect()
+    pub fn draw(&self, s: &Sources, prices: &Prices, rates: &Rates, places: &Places, tips: Tips) -> Vec<AnyElement> {
+        let d = Draw { s, rates, places, tips };
+        self.now.iter().map(|l| d.card(l, rules(s).alert, prices.has_essences())).chain(self.pins.iter().enumerate().map(|(i, l)| d.pin(i, l))).collect()
     }
 }
 
-struct Draw<'a> { s: &'a Sources, rates: &'a Rates, places: &'a Places }
+struct Draw<'a> { s: &'a Sources, rates: &'a Rates, places: &'a Places, tips: Tips<'a> }
 fn colour(v: Verdict) -> Rgba { match v { Verdict::Corrupt => CORRUPT, Verdict::Open => UP, Verdict::Done => FAINT } }
 
+fn best_case(complete: bool) -> String {
+    let rough = if complete { "" } else { " Some prices are missing, so this is a rough figure." };
+    format!("Best case: every essence goes up a tier, or one Misery, Envy, Dread or Scorn becomes the priciest corruption-only essence. The odds aren't published, so this is what it can reach, not what to expect.{rough}")
+}
+
 impl Draw<'_> {
-    fn price(&self, chaos: Option<f64>, size: Pixels) -> Div { price(self.rates, chaos, size, false) }
+    fn price(&self, chaos: Option<f64>, size: Pixels) -> Div {
+        let shown = price(self.rates, chaos, size, false);
+        if chaos.is_some() { shown } else { div().flex_none().child(self.tips.words(shown, "no-price", "No poe.ninja price yet")) }
+    }
     fn art(&self, name: &str) -> AnyElement {
         match (self.s.icon)(name) {
             Some(url) => picture_or(&url, 16., || icon('\u{f0c3}', px(12.)).size(px(16.)).flex().items_center().justify_center().text_color(DIM).into_any_element()),
@@ -90,36 +98,37 @@ impl Draw<'_> {
     }
     fn total(&self, r: &Rated) -> Div { self.price(Some(r.total_chaos).filter(|t| *t != 0.), MD) }
 
-    fn verdict(&self, v: Verdict) -> Div {
-        let (word, sign) = match v {
-            Verdict::Corrupt => ("Corrupt", self.art("Vaal Orb")),
-            Verdict::Open => ("Open", picture("essence.png", 16.)),
-            Verdict::Done => ("Done", icon('\u{f00c}', px(11.2)).size(px(16.)).flex().items_center().justify_center().into_any_element()),
+    fn verdict(&self, v: Verdict) -> Stateful<Div> {
+        let (word, sign, why) = match v {
+            Verdict::Corrupt => ("Corrupt", self.art("Vaal Orb"), "Worth corrupting: it holds an essence you flag"),
+            Verdict::Open => ("Open", picture("essence.png", 16.), "Open it as it is: nothing flagged to corrupt"),
+            Verdict::Done => ("Done", icon('\u{f00c}', px(11.2)).size(px(16.)).flex().items_center().justify_center().into_any_element(), "Already corrupted"),
         };
-        div().flex().flex_none().items_center().gap(px(4.)).min_w(px(68.)).text_color(colour(v)).child(sign).child(heavy(word))
+        self.tips.words(div().flex().flex_none().items_center().gap(px(4.)).min_w(px(68.)).text_color(colour(v)).child(sign).child(heavy(word)), "verdict", why)
     }
 
     fn card(&self, l: &Label, alert: f64, priced: bool) -> AnyElement {
         let r = &l.rated;
         let big = alert > 0. && r.total_chaos >= alert;
-        let row = |size: Pixels| div().flex().justify_between().items_center().gap(px(8.)).h(high(size)).text_size(size);
+        let row = |i: usize, size: Pixels| div().id(("essence", i)).flex().justify_between().items_center().gap(px(8.)).h(high(size)).text_size(size);
         let head = div().flex().items_center().gap(px(8.)).h(high(MD)).child(self.verdict(r.verdict))
             .child(div().flex_1().text_size(px(12.)).line_height(px(16.)).text_color(DIM).children((big && r.verdict == Verdict::Open).then_some("worth opening")))
             .child(self.total(r).text_color(ACCENT).semibold());
-        let rows = r.rows.iter().map(|x| row(MD)
-            .child(div().when(x.flagged, |d| d.text_color(CORRUPT).semibold()).child(x.essence.short()))
+        let rows = r.rows.iter().enumerate().map(|(i, x)| row(i, MD)
+            .child(self.tips.item(div().when(x.flagged, |d| d.text_color(CORRUPT).semibold()).child(x.essence.short()), "name", &x.essence.name))
             .child(self.price(x.chaos, MD).when(!x.flagged, |d| d.text_color(DIM))));
         let faint = |t: &'static str| div().text_color(FAINT).child(t);
-        let strip = r.estimate.as_ref().map(|e| div().flex().items_center().gap(px(5.)).py(px(3.)).mt(px(2.)).border_t_1().border_color(LINE_SOFT).h(high(SM) + px(7.)).text_size(SM)
+        let strip = r.estimate.as_ref().map(|e| self.tips.words(div().flex().items_center().gap(px(5.)).py(px(3.)).mt(px(2.)).border_t_1().border_color(LINE_SOFT).h(high(SM) + px(7.)).text_size(SM)
             .child(faint("now")).child(self.price(Some(e.now), SM)).child(faint("→")).child(self.art("Vaal Orb")).child(faint("best")).child(self.price(Some(e.best), SM))
-            .child(signed(self.rates, e.best_gain, SM, false).ml_auto().text_color(if e.best_gain >= 0. { UP } else { DOWN })));
-        let specials = r.specials.iter().map(|x| row(SM)
-            .child(div().flex().items_center().gap(px(4.)).child(self.art("Vaal Orb")).child(faint("→"))
-                .child(div().flex().items_center().gap(px(4.)).text_color(CORRUPT).semibold().child(self.art(&x.name)).child(x.name.trim_start_matches("Essence of ").to_owned())))
+            .child(signed(self.rates, e.best_gain, SM, false).ml_auto().text_color(if e.best_gain >= 0. { UP } else { DOWN })), "strip", best_case(e.complete)));
+        let specials = r.specials.iter().enumerate().map(|(i, x)| row(100 + i, SM)
+            .child(div().flex().items_center().gap(px(4.))
+                .child(self.tips.words(div().flex().items_center().gap(px(4.)).child(self.art("Vaal Orb")).child(faint("→")), "vaal", "What a Vaal Orb can turn a flagged essence into"))
+                .child(self.tips.item(div().flex().items_center().gap(px(4.)).text_color(CORRUPT).semibold().child(self.art(&x.name)).child(x.name.trim_start_matches("Essence of ").to_owned()), "name", &x.name)))
             .child(self.price(x.chaos, SM)));
         let top = relative((l.at.1 - 0.18).max(0.02));
-        panel().absolute().top(top).map(|d| if l.at.0 < 0.75 { d.left(relative(l.at.0 + 0.06)) } else { d.right(relative(1. - l.at.0 + 0.06)) })
-            .w(px(240.)).flex().flex_col().gap(px(2.)).px(px(9.)).py(px(7.))
+        panel().id("essence-card").absolute().top(top).map(|d| if l.at.0 < 0.75 { d.left(relative(l.at.0 + 0.06)) } else { d.right(relative(1. - l.at.0 + 0.06)) })
+            .min_w(px(240.)).flex().flex_col().gap(px(2.)).px(px(9.)).py(px(7.))
             .when(r.verdict == Verdict::Corrupt, |d| d.border_color(faded(CORRUPT, 0.7))).when(big, |d| d.border_color(faded(UP, 0.6)))
             .child(head).children(rows).children(strip).children(specials)
             .children((!priced).then(|| div().h(high(XS)).text_size(XS).text_color(FAINT).child("Waiting for poe.ninja prices.")))
@@ -128,13 +137,13 @@ impl Draw<'_> {
     }
 
     /// Centred over its label, its foot a little above it.
-    fn pin(&self, l: &Label) -> AnyElement {
+    fn pin(&self, i: usize, l: &Label) -> AnyElement {
         const WIDE: f32 = 600.;
         let r = &l.rated;
-        let tall = MD.as_f32() * LINE_HEIGHT + 8.;
+        let tall = high(MD) + px(8.);
         let gain = r.estimate.as_ref().filter(|e| e.best_gain > 0.)
-            .map(|e| div().flex().items_center().gap(px(3.)).ml_auto().child(self.art("Vaal Orb")).child(signed(self.rates, e.best_gain, SM, false).text_color(UP)));
-        div().absolute().left(relative(l.at.0)).top(relative(l.at.1)).ml(px(-WIDE / 2.)).mt(px(-1.4 * tall)).w(px(WIDE)).flex().justify_center()
+            .map(|e| self.tips.words(div().flex().items_center().gap(px(3.)).ml_auto().child(self.art("Vaal Orb")).child(signed(self.rates, e.best_gain, SM, false).text_color(UP)), "gain", "Best case after a Vaal Orb; the odds aren't published"));
+        div().id(("essence-pin", i)).absolute().left(relative(l.at.0)).top(relative(l.at.1)).ml(px(-WIDE / 2.)).mt(tall * -1.4).w(px(WIDE)).flex().justify_center()
             .child(panel().flex().flex_none().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).when(r.verdict == Verdict::Corrupt, |d| d.border_color(faded(CORRUPT, 0.7)))
                 .child(self.verdict(r.verdict)).child(self.total(r)).children(gain).child(self.places.note()))
             .into_any_element()
