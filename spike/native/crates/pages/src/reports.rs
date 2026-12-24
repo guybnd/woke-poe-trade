@@ -52,8 +52,7 @@ impl Reports {
     }
     fn write(&self, report: &Value) {
         let Some(id) = report["id"].as_str() else { return };
-        let _ = std::fs::create_dir_all(&self.folder);
-        let _ = std::fs::write(self.folder.join(format!("{id}.json")), serde_json::to_vec_pretty(report).unwrap_or_default());
+        let _ = woke_base::file::keep(&self.folder.join(format!("{id}.json")), &serde_json::to_vec_pretty(report).unwrap_or_default());
         for old in self.files().into_iter().skip(KEEP) { let _ = std::fs::remove_file(self.folder.join(old)); }
     }
 

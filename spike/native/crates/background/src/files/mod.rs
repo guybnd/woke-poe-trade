@@ -17,9 +17,9 @@ use crate::json::{Out, checked, parse};
 use serde_json::Value;
 use std::fs::File;
 use std::io::{BufWriter, ErrorKind, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Condvar, Mutex};
-use std::time::Duration;
+use woke_base::file::{Call, How, LONG, SHORT, beside, broken, held, whole};
 
 /// Every store of one game.
 pub struct Files {
@@ -69,11 +69,6 @@ pub fn league_name(league: &Value) -> String {
     safe_name(league.as_str().filter(|l| !l.is_empty()).unwrap_or("Unknown league"))
 }
 
-/// Another program (antivirus, a sync tool) has the file for a moment.
-fn held(e: &std::io::Error) -> bool {
-    e.kind() == ErrorKind::PermissionDenied || (cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33)))
-}
-
 /// A lock whose turns come in the order they were asked for, as today's
 /// `writeQueue`: a save asked for later is never overtaken by an earlier one.
 /// A `Mutex` promises no order. It can only know the order in which its
@@ -115,13 +110,13 @@ pub fn write(file: &Path, text: &str) -> Result<(), String> {
 /// The same for a text that is made as it is written: megabytes needn't be put
 /// together in memory first, where every new page costs more than its bytes.
 pub fn write_by(file: &Path, each: impl FnOnce(&mut BufWriter<File>) -> std::io::Result<()>) -> Result<(), String> {
-    swap_in(file, &[50, 150, 400, 1000], each).map_err(|e| e.0)
+    swap_in(file, LONG, each).map_err(|e| e.0)
 }
 
 /// For the app's small settings file, as today's `writeAtomicSync`: shorter
 /// waits, and written in place when another program won't let it be replaced.
 pub fn write_anyway(file: &Path, text: &str) -> Result<(), String> {
-    match swap_in(file, &[20, 60, 120], |f| f.write_all(text.as_bytes())) {
+    match swap_in(file, SHORT, |f| f.write_all(text.as_bytes())) {
         Err((_, true)) => {
             let mut f = File::options().write(true).create(true).truncate(true).open(file).map_err(|e| said(&e, "open", Some(file), None))?;
             f.write_all(text.as_bytes()).and_then(|_| f.sync_all()).map_err(|e| said(&e, "write", None, None))
@@ -132,30 +127,18 @@ pub fn write_anyway(file: &Path, text: &str) -> Result<(), String> {
 
 /// What went wrong, and whether another program only has the file for now.
 fn swap_in(file: &Path, waits: &[u64], each: impl FnOnce(&mut BufWriter<File>) -> std::io::Result<()>) -> Result<(), (String, bool)> {
-    let tmp = PathBuf::from(format!("{}.tmp", file.display()));
-    let no = |call: &'static str, path: Option<&Path>, to: Option<&Path>| {
-        let (path, to) = (path.map(Path::to_path_buf), to.map(Path::to_path_buf));
-        move |e: std::io::Error| (said(&e, call, path.as_deref(), to.as_deref()), held(&e))
-    };
+    let tmp = beside(file, ".tmp");
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir).map_err(|e| (said(&e, "mkdir", Some(dir), None), false))?;
     }
-    let put = || {
-        let mut f = BufWriter::with_capacity(1 << 16, File::create(&tmp).map_err(no("open", Some(&tmp), None))?);
-        each(&mut f).and_then(|_| f.flush()).map_err(no("write", None, None))?;
-        f.get_ref().sync_all().map_err(no("fsync", None, None))?;
-        drop(f);
-        for wait in waits {
-            match std::fs::rename(&tmp, file) {
-                Err(e) if held(&e) => std::thread::sleep(Duration::from_millis(*wait)),
-                Err(_) => break,
-                Ok(()) => return Ok(()),
-            }
-        }
-        std::fs::rename(&tmp, file).map_err(no("rename", Some(&tmp), Some(file)))
-    };
-    put().inspect_err(|_| {
-        let _ = std::fs::remove_file(&tmp);
+    whole(file, &How { beside: &tmp, waits, flush: true }, each).map_err(|(call, e)| {
+        let said = match call {
+            Call::Open => said(&e, "open", Some(&tmp), None),
+            Call::Write => said(&e, "write", None, None),
+            Call::Sync => said(&e, "fsync", None, None),
+            Call::Rename => said(&e, "rename", Some(&tmp), Some(file)),
+        };
+        (said, held(&e))
     })
 }
 
@@ -183,7 +166,7 @@ fn strict<T>(file: &Path, read: impl Fn(Vec<u8>) -> Option<T>) -> Result<Option<
     if let Some(v) = read(bytes) {
         return Ok(Some(v));
     }
-    let aside = PathBuf::from(format!("{}.broken-{}", file.display(), now_ms()));
+    let aside = broken(file);
     std::fs::rename(file, &aside).map_err(|e| said(&e, "rename", Some(file), Some(&aside)))?;
     Ok(None)
 }

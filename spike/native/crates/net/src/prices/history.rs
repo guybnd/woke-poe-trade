@@ -437,10 +437,7 @@ impl History {
         let extra = (list.len() + 1).saturating_sub(max);
         list.drain(..extra);
         list.push((key, Kept { d: day, p: points.iter().map(|p| (p.ts, p.chaos)).collect() }));
-        if let (Some(dir), Ok(json)) = (self.file.parent(), serde_json::to_vec(&s.store)) {
-            let _ = std::fs::create_dir_all(dir);
-            let _ = std::fs::write(&*self.file, json);
-        }
+        if let Ok(json) = serde_json::to_vec(&s.store) { let _ = woke_base::file::cache(&self.file, &json); }
         Ok(points)
     }
 }

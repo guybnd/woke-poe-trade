@@ -17,9 +17,7 @@ pub(super) fn load<T: DeserializeOwned>(name: &str) -> Option<T> {
     serde_json::from_slice(&std::fs::read(paths::kept().join(name)).ok()?).ok()
 }
 pub(super) fn save<T: Serialize>(name: &str, what: &T) {
-    let file = paths::kept().join(name);
-    if let Some(dir) = file.parent() { let _ = std::fs::create_dir_all(dir); }
-    let _ = serde_json::to_vec(what).map(|b| std::fs::write(file, b));
+    let _ = serde_json::to_vec(what).map(|b| woke_base::file::keep(&paths::kept().join(name), &b));
 }
 /// What the window's frame takes of its width.
 const SIDES: f64 = 22.;

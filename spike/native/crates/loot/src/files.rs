@@ -5,8 +5,8 @@ use crate::js;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::thread::sleep;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
+use woke_base::file::{How, LONG, whole};
 
 const ONLINE: &str = "OnlineFilters";
 const MAX_ONLINE: u64 = 8 * 1024 * 1024;
@@ -82,23 +82,6 @@ pub fn read(dir: &Path, name: &str, online: bool) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
 }
 
-/// Held open for a moment by the game or a virus scanner.
-fn held(e: &io::Error) -> bool {
-    e.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33)))
-}
-fn save(tmp: &Path, path: &Path, text: &str) -> io::Result<()> {
-    let mut f = File::create(tmp)?;
-    f.write_all(text.as_bytes())?;
-    f.sync_all()?;
-    drop(f);
-    for wait in [50, 150, 400, 1000] {
-        match fs::rename(tmp, path) {
-            Err(e) if held(&e) => sleep(Duration::from_millis(wait)),
-            done => return done,
-        }
-    }
-    fs::rename(tmp, path)
-}
 /// Writes beside the file, then swaps it in: the game never sees half a file.
 /// True when the file is new.
 pub fn write(dir: &Path, name: &str, text: &str) -> io::Result<bool> {
@@ -108,11 +91,8 @@ pub fn write(dir: &Path, name: &str, text: &str) -> io::Result<bool> {
     }
     let new = !path.exists();
     let tmp = dir.join(format!("{name}.tmp"));
-    let done = save(&tmp, &path, text);
-    if done.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    done.map(|()| new)
+    let done = whole(&path, &How { beside: &tmp, waits: LONG, flush: true }, |f| f.write_all(text.as_bytes()));
+    done.map(|()| new).map_err(|e| e.1)
 }
 
 fn sounds_in(dir: &Path, under: &str, out: &mut Vec<(String, u64)>) {

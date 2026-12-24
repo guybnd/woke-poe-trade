@@ -311,10 +311,7 @@ fn work(s: &Shared) {
                 state.0.done(&league, &name, answer, s.client.now());
                 let json = serde_json::to_vec(&state.0.stored).ok().filter(|_| found);
                 drop(state);
-                if let (Some(json), Some(dir)) = (json, s.file.parent()) {
-                    let _ = std::fs::create_dir_all(dir);
-                    let _ = std::fs::write(&s.file, json);
-                }
+                if let Some(json) = json { let _ = woke_base::file::cache(&s.file, &json); }
                 (s.changed)();
                 state = lock(&s.state);
             }

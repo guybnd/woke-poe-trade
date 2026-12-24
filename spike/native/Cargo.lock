@@ -7318,6 +7318,7 @@ dependencies = [
  "serde_json",
  "windows 0.62.2",
  "woke-background",
+ "woke-base",
  "woke-capture",
  "woke-choices",
  "woke-core",
@@ -7510,6 +7511,7 @@ dependencies = [
  "ryu-js",
  "serde",
  "serde_json",
+ "woke-base",
  "woke-net",
 ]
 

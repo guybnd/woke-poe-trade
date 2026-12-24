@@ -64,14 +64,7 @@ fn gone(path: &Path) -> std::io::Result<()> {
 }
 /// Windows won't move a folder while antivirus reads the files just written in it.
 fn shift(from: &Path, to: &Path) -> std::io::Result<()> {
-    let mut wait = 50;
-    loop {
-        match std::fs::rename(from, to) {
-            Err(e) if wait <= 800 && (e.kind() == ErrorKind::PermissionDenied || matches!(e.raw_os_error(), Some(32 | 33)) && cfg!(windows)) => std::thread::sleep(Duration::from_millis(wait)),
-            r => return r,
-        }
-        wait *= 2;
-    }
+    woke_base::file::patient(&[50, 100, 200, 400, 800], || std::fs::rename(from, to))
 }
 /// Anything failing leaves the old set whole.
 fn swap(fresh: &Path, target: &Path) -> std::io::Result<()> {
