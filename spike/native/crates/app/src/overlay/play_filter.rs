@@ -20,12 +20,12 @@ impl Overlay {
     /// The filter was read: from now on its icon hears how it stands.
     pub(super) fn watch_filter(&mut self, filter: &Entity<Filter>, cx: &mut Context<Self>) {
         let mut last = Value::Null;
-        self._play_filter = Some(cx.observe(filter, move |this, f, cx| {
+        self.play.filter = Some(cx.observe(filter, move |this, f, cx| {
             let now = state(f.read(cx));
-            if now != last { last = now; this.play.update(cx, |p, cx| p.tell("loot-filter", "state", &last, cx)) }
+            if now != last { last = now; this.play.icons.update(cx, |p, cx| p.tell("loot-filter", "state", &last, cx)) }
         }));
         let now = state(filter.read(cx));
-        self.play.update(cx, |p, cx| p.tell("loot-filter", "state", &now, cx));
+        self.play.icons.update(cx, |p, cx| p.tell("loot-filter", "state", &now, cx));
     }
     pub(super) fn filter_from_play(&mut self, what: &str, arg: &str, window: &mut Window, cx: &mut Context<Self>) {
         match what {

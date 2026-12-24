@@ -230,11 +230,7 @@ pub struct Overlay {
     dock: Entity<Dock>,
     _dock: [Subscription; 2],
     /// The icons over the game while you play.
-    play: Entity<woke_dock::play::Play>,
-    _play: Subscription,
-    /// Some of them are to be seen while you play.
-    play_seen: bool,
-    _play_filter: Option<Subscription>,
+    play: play::Playing,
     /// What the scans found, drawn on the game.
     marks: marks::Marks,
     /// Every panel is hidden, until the same key. Not kept.
@@ -326,10 +322,10 @@ impl Overlay {
             Event::HideExclusive => if !self.pinned { self.close(cx) },
             Event::InZone(on) => self.hover(on, cx),
             // The dock's, once it asks for them (platform::set_hit_areas).
-            Event::MouseOver(ids) => self.play.update(cx, |p, cx| p.mouse_over(&ids, cx)),
-            Event::Pressed { id, right } => self.play.update(cx, |p, cx| p.pressed(id, right, cx)),
-            Event::KeyboardLost => self.play.update(cx, |p, cx| p.keyboard_lost(cx)),
-            // For keyword tooltips on the dock's cards: not in here yet.
+            Event::MouseOver(ids) => self.play.icons.update(cx, |p, cx| p.mouse_over(&ids, cx)),
+            Event::Pressed { id, right } => self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)),
+            Event::KeyboardLost => self.play.icons.update(cx, |p, cx| p.keyboard_lost(cx)),
+            // For keywords in a tooltip that holds the mouse: none does while you play.
             Event::Alt(_) => {}
             Event::ChatFailed { text } => {
                 game_actions::hand(game_actions::chat_dropped(&text));
@@ -385,7 +381,7 @@ impl Overlay {
         platform::send(Cmd::StashScroll(on("stashScroll")));
         platform::send(Cmd::Hotkeys(s.shortcuts()));
         drop(s);
-        self.play.update(cx, |p, cx| p.settings(cx));
+        self.play.icons.update(cx, |p, cx| p.settings(cx));
         self.see_tray();
     }
     fn see_tray(&self) {
@@ -518,7 +514,7 @@ impl Overlay {
                 self.tools.read(cx).told();
             }
             Word::Prefs => self.apply_prefs(cx),
-            Word::Zones(lines) => { self.zones(&lines, cx); self.play.update(cx, |p, cx| p.log(&lines, cx)) }
+            Word::Zones(lines) => { self.zones(&lines, cx); self.play.icons.update(cx, |p, cx| p.log(&lines, cx)) }
             Word::Scan(said) => self.marks_heard(&said, cx),
             Word::Log(line) => self.say(line),
         }
@@ -547,7 +543,7 @@ impl Overlay {
             ToolsEvent::Link(url) => cx.open_url(url),
             ToolsEvent::Slow(Some(name)) => self.note(format!("Opening {name}…"), window, cx),
             ToolsEvent::Slow(None) => if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) },
-            ToolsEvent::Dock(icons) => self.play.update(cx, |p, cx| p.from_page(icons.clone(), cx)),
+            ToolsEvent::Dock(icons) => self.play.icons.update(cx, |p, cx| p.from_page(icons.clone(), cx)),
             ToolsEvent::Log(line) => self.say(line.clone()),
         }
         self.playing(cx);
@@ -592,7 +588,7 @@ impl Overlay {
         }
         self.game = game;
         self.settings.borrow_mut().game = settings_game(game);
-        self.play.update(cx, |p, cx| p.game(settings_game(game), cx));
+        self.play.icons.update(cx, |p, cx| p.game(settings_game(game), cx));
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
         let books = cx.background_spawn(async move { Books::read(game).map(Arc::new) });
@@ -834,7 +830,7 @@ impl Overlay {
     }
     /// Escape: a menu in the loot filter first, then what is open.
     fn escape(&mut self, cx: &mut Context<Self>) {
-        if self.play.update(cx, |p, cx| p.escape(cx)) { return }
+        if self.play.icons.update(cx, |p, cx| p.escape(cx)) { return }
         if self.dock.read(cx).has_popup() { return self.dock.update(cx, |d, cx| d.close_popup(cx)) }
         if let Some(w) = self.loot_up.as_ref().filter(|_| !self.hidden) && w.editor.clone().update(cx, |e, cx| e.back_out(cx)) { return }
         if let Some(Open { shown: Shown::Rule { card, .. }, .. }) = &self.open && card.clone().update(cx, |c, cx| c.back_out(cx)) { return }
@@ -1334,7 +1330,7 @@ impl Render for Overlay {
                     .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.leave(cx))))
             }))
             .children(self.dock_up().then(|| self.dock.clone()))
-            .child(self.play.clone())
+            .children((!self.hidden).then(|| self.play.icons.clone()))
             .children(self.loot_drawn(false, screen, cx))
             .children(self.open.as_ref().map(|o| {
                 mark("render");
@@ -1472,7 +1468,7 @@ pub fn run(args: &[String]) {
                 // A box that had the keyboard is gone: Escape and the overlay's key still work.
                 cx.on_focus_lost(window, |this: &mut Overlay, w, cx| w.focus(&this.keys, cx)),
             ];
-            let (play, _play) = play::new(settings.clone(), window, cx);
+            let play = play::new(settings.clone(), window, cx);
             let marks = marks::new(host.clone(), settings.clone(), window, cx);
             let web = cx.new(Web::new);
             let _web = cx.subscribe_in(&web, window, |this: &mut Overlay, _, e: &WebEvent, w, cx| match e {
@@ -1484,7 +1480,7 @@ pub fn run(args: &[String]) {
             let _tools = cx.subscribe_in(&tools, window, |this: &mut Overlay, _, e: &ToolsEvent, w, cx| this.tool_said(e, w, cx));
             Overlay {
                 host, found: false, titled, greeting: false, tools, _tools, web, _web, signing_in: None,
-                text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock, marks, hidden: false, play, _play, play_seen: false, _play_filter: None,
+                text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock, marks, hidden: false, play,
                 span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, loot_up: None, loot_place: loot_window::saved_place(), clusters: None, filter: None, areas: vec![], rule: None, judged: None, pricing: None, count: 0, log,
             }
         }));

@@ -82,6 +82,14 @@ impl Ink {
             if let Ok(p) = p.build() { w.paint_path(p, ACCENT) }
         }).w(self.px(wide)).h(self.px(wide / 2.))
     }
+    /// The page hears when the mouse comes and goes, and shows its tooltip or a row's buttons.
+    /// Without a number only the card needs to know: the part has the mouse to itself, so the card would think it left.
+    pub fn over(&self, d: Stateful<Div>, n: Option<u32>) -> Stateful<Div> {
+        let (play, moved, id) = (self.play.clone(), self.play.clone(), self.id);
+        let d = d.on_hover(move |on, w, cx| { let (on, at) = (*on, w.mouse_position()); let _ = play.update(cx, |p, cx| { p.on_card(id, at, cx); if let Some(n) = n { p.over_part(id, n, on, at, cx) } }); });
+        if n.is_none() { return d }
+        d.on_mouse_move(move |e, _, cx| { let _ = moved.update(cx, |p, cx| p.moved_over(e.position, cx)); })
+    }
     /// A click on it goes to the tool, under this name.
     pub fn does(&self, d: Div, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
         let (play, tool, act, arg) = (self.play.clone(), self.id, act.to_string(), arg.to_string());
@@ -89,6 +97,7 @@ impl Ink {
     }
 }
 
+mod hovered;
 mod pinned;
 mod typing;
 
@@ -120,6 +129,8 @@ pub struct Play {
     typing: Option<typing::Typing>,
     /// One that lost it, until its page has heard.
     dropped: Option<(Id, u32)>,
+    /// The part of a card the mouse is on, once its page is to know.
+    under: Option<hovered::Under>,
     timer: Option<(f64, Task<()>)>,
     /// The page's clock, run from here while the game is there.
     beat: Option<(f64, Task<()>)>,
@@ -134,7 +145,7 @@ impl Play {
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -145,6 +156,7 @@ impl Play {
     pub fn with<R>(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Core) -> R) -> R {
         self.core.world.now = self.still.unwrap_or_else(clock);
         let r = f(&mut self.core);
+        self.off_card();
         self.core.see();
         for e in self.core.said() { cx.emit(e) }
         // Nothing of ours is laid out while it isn't seen, so nothing would say the areas are gone.
@@ -346,7 +358,7 @@ impl Play {
         deferred(place.child(
             sheet(1.).id(("card", spot.number() as usize)).w(px(width)).child(self.area(spot, true, move |b| { cards.borrow_mut().insert(id, b); }))
                 .child(div().id("inside").max_h(screen.height * 0.7).overflow_y_scroll().child(inside)).child(corners(1.))
-                .on_hover(cx.listener(move |this, on: &bool, _, cx| this.hover(spot, *on, cx)))
+                .on_hover(cx.listener(move |this, _, w, cx| { let at = w.mouse_position(); this.on_card(id, at, cx) }))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         )).with_priority(2).into_any_element()
     }
@@ -617,7 +629,7 @@ impl Render for Play {
             div().absolute().left(px(k.r.0)).top(px(k.r.1)).w(px(k.r.2)).h(px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
         });
         let me = cx.entity().downgrade();
-        div().absolute().top_0().left_0().size_full().body(MD).line_height(relative(1.45)).text_color(FG).children(kept).children(pins).children(row).children(toast).children(menu).children(self.ears(cx))
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(relative(1.45)).text_color(FG).children(kept).children(pins).children(row).children(toast).children(menu).children(self.page_tip(screen, cx)).children(self.ears(cx))
             // Drawn after all of it was laid out.
             .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }
