@@ -5,6 +5,15 @@
   "in-game.spec.ts"
  ],
  "specs": {
+  "alert-sounds.spec.ts": [
+   "renderer/src/web/woke/dock/",
+   "renderer/src/web/woke/shared/alert-sound.ts",
+   "renderer/src/web/woke/shared/game-log.ts",
+   "renderer/src/web/woke/shared/heard.ts",
+   "renderer/src/web/woke/stacked-decks/",
+   "renderer/src/web/woke/trade-searches/",
+   "renderer/src/web/woke/trade/"
+  ],
   "altf-card-head.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",
