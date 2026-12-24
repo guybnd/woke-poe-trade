@@ -51,3 +51,19 @@ pub use model::{Filter, FilterEvent};
 pub use store::{Disk, Market, keep_written};
 pub use window::{Editor, EditorEvent, SIZE};
 pub use footer::woke_reload::Reload;
+
+use gpui::{Div, ElementId, Stateful, prelude::*};
+
+/// A bar over a page that says what's wrong, with room for a button.
+fn warning(text: String) -> Stateful<Div> {
+    use look::*;
+    use gpui::px;
+    gpui::div().id("banner").flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).num(SM).text_color(FG)
+        .bg(ca(0xe3b341, 0.1)).border_b_1().border_color(ca(0xe3b341, 0.3))
+        .child(gpui::div().flex_none().text_color(WARN).child(icon('\u{f06a}', SM))).child(gpui::div().flex_1().min_w_0().child(text))
+}
+/// Its gold button.
+fn banner_button(id: impl Into<ElementId>) -> Stateful<Div> {
+    use look::*;
+    woke_ui::widgets::button(id).h(gpui::px(22.)).px(gpui::px(7.)).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI)
+}
