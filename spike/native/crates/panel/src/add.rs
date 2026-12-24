@@ -53,9 +53,12 @@ fn ground() -> gpui::Background {
 impl Panel {
     fn on_map(&self) -> bool { self.item.category == Some(woke_core::parser::meta::ItemCategory::Map) }
 
-    /// Anything with a rarity has mods the trade site can search for.
+    /// Anything with a rarity has mods the trade site can search for, unless it
+    /// sells on the currency exchange (a scarab, a rune). An old Logbook has its
+    /// areas' mods.
     pub(crate) fn can_add(&self) -> bool {
-        self.item.rarity.is_some() && self.item.category != Some(woke_core::parser::meta::ItemCategory::CapturedBeast) && self.presets.active != "filters.preset_bulk"
+        (self.item.info.trade_tag.is_none() || self.item.logbook_area_mods.as_ref().is_some_and(|a| !a.is_empty()))
+            && self.item.rarity.is_some() && self.item.category != Some(woke_core::parser::meta::ItemCategory::CapturedBeast) && self.presets.active != "filters.preset_bulk"
     }
     pub(crate) fn added(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         // On a map the strip's mod list holds this.

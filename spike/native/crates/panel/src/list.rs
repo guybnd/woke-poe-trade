@@ -2,7 +2,7 @@
 use super::{Panel, details::sources};
 use gpui::{AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, Rgba, Window, div, prelude::*, px, relative};
 use woke_price::actions::rolls::{self, RollPreset};
-use woke_price::actions::{AllState, Keys};
+use woke_price::actions::{AllState, Keys, can_exclude};
 use woke_price::look::order::{AffixSide, Line, SideSlots};
 use woke_price::look::tiles::{self, Cell, Paint};
 use woke_price::*;
@@ -165,7 +165,13 @@ impl Panel {
         div().id(("chip", id.0 as usize)).flex().items_center().gap(px(4.)).min_h(px(28.)).px(px(6.)).pb(px(4.)).num(MD)
             .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.)).cursor_pointer().text_color(if on { GOLD_HI } else { FG })
             .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT)).when(not, |d| d.border_color(BAD_LINE).text_color(BAD_FG))
-            .tooltip(tip(chip.full.clone()))
+            .tooltip(tip(if not {
+                let given = self.extras.rune_names.get(&id).map(|n| format!("\n{n}")).unwrap_or_default();
+                format!("{}\nLeaves out listings with this line from a rune or soul core.{given}\nClick or Alt + Click to search with it again.", chip.full)
+            } else if on { format!("{}\nClick to stop searching for it.", chip.full) } else {
+                let more = if can_exclude(row) { " Alt + Click or right-click: leave it out." } else { "" };
+                format!("{}\nClick to search for it. Searches when you press Search.{more}", chip.full)
+            }))
             .when(not, |d| d.child("Not"))
             .children(self.chip_art(id, &chip))
             .when(!chip.num.is_empty(), |d| d.child(div().when(not, |d| d.line_through()).child(chip.num.clone())))

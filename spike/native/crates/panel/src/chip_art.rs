@@ -12,6 +12,7 @@ impl Panel {
     /// Reads the whole item list, so away from the window's thread.
     pub(crate) fn load_rune_art(&mut self, cx: &mut Context<Self>) {
         self.extras.rune_art.clear();
+        self.extras.rune_names.clear();
         if !self.data.is_poe2() { return }
         let rows: Vec<(RowId, String, Option<f64>)> = self.stats().iter().map(|s| s.head())
             .filter(|r| matches!(tiles::chip(r).kind, "Rune" | "Not")).map(|r| (r.id, r.stat_ref.clone(), r.roll.as_ref().map(|r| r.value))).collect();
@@ -19,11 +20,18 @@ impl Panel {
         let (data, item) = (self.data.clone(), self.item.clone());
         let read = cx.background_spawn(async move {
             let lines = runes::lines_on(&data, &item).0;
-            rows.into_iter().filter_map(|(id, line, v)| Some((id, runes::icon_for(&lines, &line, v)?.to_owned()))).collect()
+            let art = rows.iter().filter_map(|(id, line, v)| Some((*id, runes::icon_for(&lines, line, *v)?.to_owned()))).collect();
+            let names = rows.iter().filter_map(|(id, line, _)| {
+                let mut from: Vec<&str> = Vec::new();
+                for l in lines.iter().filter(|l| l.stat_ref == *line) { if !from.contains(&&*l.rune) { from.push(&l.rune) } }
+                let more = if from.len() > 8 { format!(" and {} more", from.len() - 8) } else { String::new() };
+                (!from.is_empty()).then(|| (*id, format!("Given by {}{more}.", from[..from.len().min(8)].join(", "))))
+            }).collect();
+            (art, names)
         });
         cx.spawn(async move |this, cx| {
             let found = read.await;
-            let _ = this.update(cx, |this, cx| { this.extras.rune_art = found; cx.notify() });
+            let _ = this.update(cx, |this, cx| { (this.extras.rune_art, this.extras.rune_names) = found; cx.notify() });
         }).detach();
     }
 

@@ -44,6 +44,8 @@ pub(crate) struct Extras {
     pub special: Special,
     /// The art of each rune line's chip.
     pub rune_art: HashMap<woke_price::RowId, String>,
+    /// "Given by ..." for a rune line's hover: what gives it on this gear.
+    pub rune_names: HashMap<woke_price::RowId, String>,
     pub strips: super::strips::Strips,
     /// The chip whose card is open, and where each chip was drawn.
     pub hover: Option<&'static str>,
