@@ -156,7 +156,7 @@ impl ModList {
         let total = |l: &str| re!(r"(?i)(quantity|rarity) of items found|atlas drops|pack size|more .* found in this area|area is corrupted").is_match(l);
         let lines: Vec<&String> = lines.iter().filter(|l| !l.is_empty() && !total(l)).collect();
         let norms: Vec<String> = lines.iter().map(|l| normalize(l)).collect();
-        let (mut mods, mut weak, mut used) = (vec![], vec![], HashSet::new());
+        let (mut mods, mut weak, mut used, mut map) = (vec![], vec![], HashSet::new(), false);
         for m in &self.long {
             // Fixed numbers tell one mod from another, though both read alike.
             let is = |i: usize, j: usize| similarity(&norms[i + j], &m.lines[j]) >= SURE && { let fixed = numbers(&m.raw[j]); fixed.is_empty() || fixed == numbers(lines[i + j]) };
@@ -167,7 +167,7 @@ impl ModList {
         }
         let mut seen: HashSet<String> = mods.iter().map(|m| m.matcher.clone()).collect();
         for (i, (line, norm)) in lines.iter().zip(&norms).enumerate() {
-            if re!(r"(?i)\bmap\s*\(\s*tier\s*([0-9]+)\s*\)").is_match(line) || is_number_line(line) { continue }
+            if re!(r"(?i)\bmap\s*\(\s*tier\s*([0-9]+)\s*\)").is_match(line) || is_number_line(line) { map = true; continue }
             let found = if norm.len() < 8 { None } else { self.best(norm) };
             if let Some((k, _)) = found && seen.insert(self.known[k].0.clone()) { mods.push(Mod { matcher: self.known[k].0.clone(), roll: first_number(line) }) }
             if used.contains(&i) { continue }
@@ -178,6 +178,8 @@ impl ModList {
             };
             if unsure { weak.push(line.to_string()) }
         }
+        // Something else on the screen.
+        if !map && mods.is_empty() { return (mods, vec![]) }
         mods.retain(|m| !total(&m.matcher));
         (mods, weak)
     }

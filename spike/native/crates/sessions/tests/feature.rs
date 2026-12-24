@@ -1,0 +1,230 @@
+//! Sessions in a made-up app, with no window and no game: what lands in its files.
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+use woke_core::GameData;
+use woke_feature::log::Opened;
+use woke_feature::{App, Asked, Features, Handle, Played, Sound, topics};
+use woke_play::areas::Table;
+use woke_play::clock::{day_key, line_time, local_date, time_of_day};
+use woke_sessions::feature::{Do, KIND, Outside, Sessions, State};
+use woke_settings::{Game, Settings};
+
+fn public() -> std::path::PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public") }
+struct Rest;
+impl Outside for Rest {
+    fn data(&self, game: Game) -> Option<Arc<GameData>> {
+        static D: [OnceLock<Arc<GameData>>; 2] = [OnceLock::new(), OnceLock::new()];
+        let (i, g) = if game == Game::Poe2 { (1, woke_core::Game::Poe2) } else { (0, woke_core::Game::Poe1) };
+        Some(D[i].get_or_init(|| Arc::new(GameData::load(&public(), g).unwrap())).clone())
+    }
+    fn areas(&self) -> Option<Table> { Table::read(&std::fs::read(public().join("data/poe2/areas.json")).unwrap()).ok() }
+    fn divine(&self, _: &Played) -> Option<f64> { Some(150.) }
+}
+
+#[derive(Default)]
+struct Fake { settings: Mutex<Arc<Value>>, docs: Mutex<HashMap<String, Value>>, locked: AtomicBool, file: Mutex<Vec<String>>, screen: Mutex<Vec<String>>, looks: Mutex<Vec<Value>> }
+impl App for Fake {
+    fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
+    fn change(&self, _: &mut dyn FnMut(&mut Value)) {}
+    fn ask(&self, op: &str, args: &Value) -> Asked {
+        if op == "area-mods-read" {
+            self.looks.lock().unwrap().push(args.clone());
+            return Ok(json!({ "lines": *self.screen.lock().unwrap() }).to_string())
+        }
+        if self.locked.load(SeqCst) { return Err("held by another program".into()) }
+        let mut docs = self.docs.lock().unwrap();
+        let at = format!("{}/{}", args["collection"].as_str().unwrap_or("deaths"), args["key"].as_str().unwrap_or(args["game"].as_str().unwrap_or("?")));
+        Ok(match op {
+            "doc-get-strict" | "doc-get" => docs.get(&at).unwrap_or(&Value::Null).to_string(),
+            "doc-put" => { docs.insert(at, args["value"].clone()); "true".into() }
+            "doc-list" => { let c = format!("{}/", args["collection"].as_str().unwrap()); json!(docs.iter().filter(|(k, _)| k.starts_with(&c)).map(|d| d.1).collect::<Vec<_>>()).to_string() }
+            "death-recap-read" => docs.get(&at).cloned().unwrap_or(json!({ "deaths": [], "runs": [] })).to_string(),
+            "death-recap-write" => { docs.insert(at, json!({ "deaths": args["deaths"], "runs": args["runs"] })); "true".into() }
+            _ => return Err(format!("nobody asked for {op}")),
+        })
+    }
+    /// Each line counts as one long.
+    fn read_back(&self, _: &str, since: Option<i64>, from: u64, to: u64) -> Vec<(String, Option<i64>)> {
+        self.file.lock().unwrap()[from as usize..to as usize].iter().map(|l| (l.clone(), line_time(l))).filter(|l| since.is_none_or(|s| l.1.is_some_and(|t| t >= s))).collect()
+    }
+    fn chat(&self, _: &str) -> u32 { 0 }
+    fn search_stash(&self, _: &str) {}
+    fn sound(&self, _: Sound) {}
+    fn open(&self, _: &str, _: Value) {}
+    fn alert(&self, _: &str, _: &str) {}
+    fn tell_page(&self, _: &str, _: Value) {}
+    fn log(&self, line: &str) { panic!("{line}") }
+}
+impl Fake {
+    fn doc(&self, at: &str) -> Value { self.docs.lock().unwrap().get(at).cloned().unwrap_or_default() }
+    fn has(&self, at: &str, v: Value) { self.docs.lock().unwrap().insert(at.into(), v); }
+}
+fn settings(on: bool) -> Settings {
+    let mut s = Settings::new(Game::Poe1, json!({ "widgets": [{ "wmId": 3, "wmType": KIND }] }));
+    let id = s.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == KIND)).unwrap().id.clone();
+    s.set_module(&id, on);
+    s
+}
+fn start(app: &Arc<Fake>, game: Game) -> (Features, Handle<Sessions>) {
+    let all = Features::new(app.clone(), Played::new(game, "Mirage"));
+    let h = all.add(|| Sessions::new(Arc::new(Rest)));
+    all.settings(&settings(true));
+    (all, h)
+}
+fn until(what: &str, h: &Handle<Sessions>, f: impl Fn(&State) -> bool) -> Arc<State> {
+    let end = Instant::now() + Duration::from_secs(8);
+    loop {
+        if let Some(s) = h.state().filter(|s| f(s)) { return s }
+        assert!(Instant::now() < end, "{what}");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+fn log(app: &Fake, path: &str, poe2: bool) -> Opened { Opened { path: path.into(), poe2, id: 1, at: app.file.lock().unwrap().len() as u64 } }
+fn now() -> i64 { woke_base::time::now_ms() / 1000 * 1000 }
+/// A line written so many seconds ago.
+fn ago(s: i64, text: &str) -> String {
+    let at = now() - s * 1000;
+    let ((y, m, d), (h, min)) = (local_date(at), time_of_day(at));
+    format!("{y}/{m:02}/{d:02} {h:02}:{min:02}:{:02} 1 a [INFO Client 1] {text}", at / 1000 % 60)
+}
+fn area(id: &str, level: u32, seed: u32) -> String { format!("Generating level {level} area \"{id}\" with seed {seed}") }
+const MIN: i64 = 60;
+
+/// An evening from before the app was opened: two maps, a death, home, then quiet.
+fn evening(poe2: bool) -> Vec<String> {
+    let (one, two) = if poe2 { ("MapRiverhold", "MapSump") } else { ("MapWorldsStrand", "MapWorldsDunes") };
+    let named = |n: &str| if poe2 { format!("[SCENE] Set Source [{n}]") } else { format!(": You have entered {n}.") };
+    let names = if poe2 { ["Riverhold", "Sump"] } else { ["Strand", "Dunes"] };
+    vec![
+        ago(120 * MIN, &area(one, 75, 7)), ago(120 * MIN - 2, &named(names[0])), ago(117 * MIN, ": Zed has been slain."),
+        ago(115 * MIN, &area("HideoutFelled", 60, 1)), ago(112 * MIN, &area(two, 75, 8)), ago(112 * MIN - 2, &named(names[1])), ago(106 * MIN, &area("HideoutFelled", 60, 1)), ago(105 * MIN, ": AFK mode is now OFF."),
+    ]
+}
+
+#[test]
+fn an_evening_with_the_app_closed_and_then_a_map() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let two = game == Game::Poe2;
+        let g = if two { "-poe2" } else { "" };
+        let app = Arc::new(Fake::default());
+        *app.file.lock().unwrap() = evening(two);
+        // Net worth read the stash a minute after the last map.
+        let read = now() - 104 * MIN * 1000;
+        app.has(&format!("net-worth{g}/Mirage-gains"), json!([{ "at": read, "since": read - 1_000_000, "netChaos": 300, "netDivine": 2, "added": 300, "removed": 0 }]));
+        app.has(&format!("net-worth{g}/Mirage-ledger"), json!({ "diffs": [{ "at": read, "added": [{ "name": "Mageblood", "count": 1, "chaos": 290 }] }] }));
+        let (all, h) = start(&app, game);
+        all.log_opened(log(&app, "a", two));
+        let s = until("the evening", &h, |s| s.nights.len() == 1);
+        let n = &s.nights[0];
+        assert_eq!((n.maps.len(), n.deaths_at.len(), n.profit_chaos, n.divine), (2, 1, Some(300.), Some(150.)));
+        assert_eq!(n.best.as_ref().map(|b| b.item()), Some("Mageblood"));
+        assert_eq!((s.maps.len(), s.deaths.deaths.len(), s.live.is_none(), s.poe2), (2, 1, true, two));
+        assert_eq!((s.maps[0].deaths, s.maps[1].deaths, s.maps[0].league.as_deref()), (0, 1, Some("Mirage")));
+
+        // Now a map while it's open, checked before it was opened.
+        let (text, tier) = checked_item(two);
+        all.told(topics::ITEM, &json!({ "text": text }));
+        let (id, name, level) = if two { ("MapRiverhold", "[SCENE] Set Source [Riverhold]", 64 + tier) } else { ("MapWorldsStrand", ": You have entered Strand.", 84) };
+        all.log_lines(&[ago(0, &area(id, level, 99)), ago(0, name)], 10);
+        let s = until("the live map", &h, |s| s.live.is_some() && s.deaths.runs.len() == 1);
+        assert_eq!(s.live.as_ref().unwrap().maps.len(), 1);
+        assert!(s.deaths.runs[0].by_tier || !two);
+        // Every map saved comes in with the older ones while Map history is open.
+        h.act(Do::History(true));
+        until("the history", &h, |s| s.all.as_ref().is_some_and(|a| a.len() == 2));
+        all.log_lines(&[ago(-1, &area("MapWorldsCemetery", 84, 100))], 12);
+        until("one more in it", &h, |s| s.all.as_ref().is_some_and(|a| a.len() == 3));
+        assert!(all.stop(Duration::from_secs(5)));
+        // All of it is in the files, by the names today's app reads.
+        assert_eq!(app.doc(&format!("session-story{g}/nights")).as_array().unwrap().len(), 1);
+        assert_eq!(app.doc(&format!("session-story{g}/recent-maps")).as_array().unwrap().len(), 3);
+        assert!(app.doc(&format!("session-story{g}/tonight"))["segs"].as_array().unwrap().len() >= 2);
+        let days: usize = app.docs.lock().unwrap().iter().filter(|(k, _)| k.starts_with(&format!("map-history{g}/"))).map(|d| d.1.as_array().unwrap().len()).sum();
+        assert_eq!(days, 3);
+        assert!(!app.doc(&format!("map-history{g}/{}", day_key(now() - 120 * MIN * 1000))).is_null());
+        let kept = app.doc(if two { "deaths/poe2" } else { "deaths/poe1" });
+        assert_eq!((kept["deaths"].as_array().unwrap().len(), kept["runs"].as_array().unwrap().len()), (1, 1));
+        // The screen is read in PoE 1 only.
+        if two { assert!(app.looks.lock().unwrap().is_empty()) }
+
+        // Opened again: nothing twice, and tonight goes on.
+        let (all, h) = start(&app, game);
+        app.file.lock().unwrap().extend([ago(0, &area("HideoutFelled", 60, 1))]);
+        all.log_opened(log(&app, "a", two));
+        let s = until("the same again", &h, |s| s.live.is_some());
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!((h.state().unwrap().nights.len(), h.state().unwrap().maps.len(), s.deaths.deaths.len()), (1, 3, 1));
+        assert!(all.stop(Duration::from_secs(5)));
+    }
+}
+/// A copied map of this game that its mods can be read of, and its tier.
+fn checked_item(poe2: bool) -> (String, u32) {
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(std::fs::File::open(concat!(env!("CARGO_MANIFEST_DIR"), "/../../goldens/sessions/mods.ndjson.gz")).unwrap()), &mut text).unwrap();
+    text.lines().map(|l| serde_json::from_str::<Value>(l).unwrap()).find(|l| l["game"] == if poe2 { "poe2" } else { "poe1" } && l["check"]["tier"].as_i64() >= Some(if poe2 { 1 } else { 16 }))
+        .map(|l| (l["text"].as_str().unwrap().to_string(), l["check"]["tier"].as_u64().unwrap() as u32)).unwrap()
+}
+
+#[test]
+fn the_mods_on_the_screen() {
+    let app = Arc::new(Fake::default());
+    *app.screen.lock().unwrap() = vec!["Monsters are Hexproof".into(), "Players are Cursed with Enfeeble".into(), "Area is corrupted".into()];
+    let (all, h) = start(&app, Game::Poe1);
+    all.log_opened(log(&app, "a", false));
+    all.log_lines(&[ago(0, &area("MapWorldsStrand", 84, 99)), ago(0, ": You have entered Strand.")], 2);
+    let s = until("the list", &h, |s| s.deaths.runs.len() == 1);
+    assert!(s.deaths.runs[0].mods.iter().any(|m| m.matcher == "Monsters are Hexproof"));
+    until("both looks", &h, |_| app.looks.lock().unwrap().len() == 2);
+    assert_eq!(*app.looks.lock().unwrap(), [json!({ "delayMs": 3000 }), json!({ "delayMs": 5000 })]);
+    assert!(all.stop(Duration::from_secs(5)));
+}
+
+#[test]
+fn a_held_file_loses_nothing_and_counts_nothing_twice() {
+    let app = Arc::new(Fake::default());
+    *app.file.lock().unwrap() = evening(false);
+    let (all, h) = start(&app, Game::Poe1);
+    all.log_opened(log(&app, "a", false));
+    until("saved", &h, |s| s.nights.len() == 1);
+    assert!(all.stop(Duration::from_secs(5)));
+    let before = app.docs.lock().unwrap().clone();
+
+    app.locked.store(true, SeqCst);
+    let (all, h) = start(&app, Game::Poe1);
+    all.log_opened(log(&app, "a", false));
+    let s = until("the error", &h, |s| !s.nights_error.is_empty() && !s.deaths_error.is_empty());
+    assert!(s.nights.is_empty() && s.live.is_none());
+    app.locked.store(false, SeqCst);
+    // It's tried again after three seconds.
+    let s = until("read", &h, |s| s.nights.len() == 1 && s.nights_error.is_empty());
+    assert_eq!(s.maps.len(), 2);
+    h.act(Do::Retry);
+    until("the deaths", &h, |s| s.deaths.deaths.len() == 1 && s.deaths_error.is_empty());
+    assert!(all.stop(Duration::from_secs(5)));
+    let after = app.docs.lock().unwrap().clone();
+    assert_eq!(before, after);
+}
+
+#[test]
+fn changing_games_keeps_each_ones_own() {
+    let app = Arc::new(Fake::default());
+    let (all, h) = start(&app, Game::Poe1);
+    all.log_opened(log(&app, "a", false));
+    all.log_lines(&[ago(1, &area("MapWorldsStrand", 84, 5)), ago(1, ": Zed has been slain.")], 2);
+    until("one", &h, |s| s.live.is_some() && s.deaths.deaths.len() == 1);
+    // At once, before the death was written.
+    all.played(Played::new(Game::Poe2, "Dawn"));
+    all.log_opened(Opened { path: "b".into(), poe2: true, id: 2, at: 0 });
+    all.log_lines(&[ago(0, &area("MapRiverhold", 80, 6)), ago(0, "[SCENE] Set Source [Riverhold]")], 2);
+    let s = until("the other", &h, |s| s.poe2 && s.live.is_some());
+    assert!(s.deaths.deaths.is_empty());
+    assert!(all.stop(Duration::from_secs(5)));
+    assert_eq!(app.doc("deaths/poe1")["deaths"].as_array().unwrap().len(), 1);
+    assert!(app.doc("deaths/poe2").is_null());
+    assert_eq!(app.doc("session-story/tonight")["segs"].as_array().unwrap().len(), 1);
+    assert_eq!(app.doc("session-story-poe2/tonight")["segs"].as_array().unwrap().len(), 1);
+}

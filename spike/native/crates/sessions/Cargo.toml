@@ -11,7 +11,7 @@ woke-price = { path = "../price" }
 woke-core = { path = "../core" }
 woke-play = { path = "../play" }
 woke-settings = { path = "../settings" }
-regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 
