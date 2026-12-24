@@ -590,6 +590,7 @@ impl Overlay {
             DockEvent::Close { kind, .. } => if kind == "woke-loot-filter" { self.shut_loot(cx) },
             DockEvent::Settings(kind) => self.open_settings(kind, cx),
             DockEvent::Search(text) => self.search_for(text, cx),
+            DockEvent::Near(kind) => if kind == "woke-loot-filter" { self.filter_from_play("near", "", window, cx) },
             DockEvent::Peek { id, kind } => self.next_time(*id, kind, cx),
             DockEvent::Page(what) => self.to_page(what, cx),
             DockEvent::Paste(text) => {
