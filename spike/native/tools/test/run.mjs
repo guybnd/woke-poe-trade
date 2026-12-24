@@ -19,10 +19,15 @@ import keys from './parts/keys.mjs'
 import reads from './parts/reads.mjs'
 import stops from './parts/stops.mjs'
 import others from './parts/windows.mjs'
+import priceCheck from './parts/price-check.mjs'
+import toolWindows from './parts/tool-windows.mjs'
+import toolbar from './parts/toolbar.mjs'
+import settings from './parts/settings.mjs'
+import lootFilter from './parts/loot-filter.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...others, ...reads]
+export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...reads]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {
@@ -111,6 +116,29 @@ function keep (from, to) {
   }
 }
 
+/**
+ * What is wrong with the names of the parts, before anything starts: several people write them at once.
+ * A part proves what `covers` names on the list, or, without it, its own id there. One that is on no list says `covers: []`.
+ */
+export function badNames (areas, list) {
+  const out = [], at = new Map(), on = new Set(list.map(p => p.id)), who = new Map()
+  for (const a of areas) {
+    for (const p of a.parts) {
+      if (at.has(p.id)) out.push(`two parts are called "${p.id}": one in the area ${at.get(p.id)}, one in ${a.name}.`)
+      at.set(p.id, a.name)
+      if (!list.length) continue
+      for (const id of p.covers ?? [p.id]) {
+        if (!on.has(id)) { out.push(p.covers ? `"${p.id}" says it covers "${id}", which isn't on the list.` : `"${p.id}" isn't on the list. Spell it as there, or say covers: [...], empty for one that is on no list.`); continue }
+        for (const g of p.games ?? a.games ?? [1, 2]) {
+          const k = `${id} in PoE ${g}`
+          if (who.has(k) && who.get(k) !== p.id) out.push(`both "${who.get(k)}" and "${p.id}" say they prove ${k}.`)
+          who.set(k, p.id)
+        }
+      }
+    }
+  }
+  return out
+}
 /** The answer is the exit code: 0 all well, 1 something failed, 2 it never started. */
 export async function main (argv, pc, areas = AREAS, say = console.log) {
   let o, folders
@@ -121,11 +149,14 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   const listFile = o.windowsList ?? pc.list ?? path.join(native, 'windows-list.json')
   if (o.windowsList && !fs.existsSync(listFile)) { say(`There is no ${listFile}.`); return 2 }
   const whole = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, 'utf8')).parts : []
+  const wrong = badNames(areas, whole)
+  if (wrong.length) { say(`Not started: the parts' names are wrong.\n${wrong.map(w => `- ${w}`).join('\n')}`); return 2 }
+  const proved = (id, game) => parts.some(q => (q.covers ?? [q.id]).includes(id) && q.games.includes(game))
   const wantedList = whole.filter(p => p.who === 'script'), byHand = whole.filter(p => p.who === 'guy' || p.who === 'person').map(p => p.id)
   const waits = p => (p.run in BLOCKED ? `"${p.run}" is shut: it would use real folders` : p.needs ? `it waits for: ${p.needs}` : null)
   if (o.list) {
     for (const p of parts) say(`${p.id.padEnd(24)} PoE ${p.games.join(' and ')}. ${p.proves.shows}${p.proves.not ? ` Not: ${p.proves.not}` : ''}`)
-    for (const p of wantedList) if (!parts.some(q => q.id === p.id)) say(`${p.id.padEnd(24)} PoE ${p.games.join(' and ')}. Not written yet.${waits(p) ? ` ${waits(p)}.` : ''}`)
+    for (const [p, left] of wantedList.map(p => [p, p.games.filter(g => !proved(p.id, g))])) if (left.length) say(`${p.id.padEnd(24)} PoE ${left.join(' and ')}. Not written yet.${waits(p) ? ` ${waits(p)}.` : ''}`)
     return 0
   }
   for (const id of o.only ?? []) if (!parts.some(p => p.id === id)) { say(`There is no part "${id}". --list has them all.`); return 2 }
@@ -251,7 +282,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, say,
       wanted: (p, g) => p.id === 'guard-stops' || live(p) && (!o.only || o.only.includes(p.id)) && (!redo || redo.has(`${p.id} poe${g}`)),
       earlier: (earlier?.results ?? []).filter(r => r.id !== 'guard-stops'),
-      unwritten: o.only ? [] : wantedList.filter(p => !parts.some(q => q.id === p.id)).flatMap(p => p.games.map(g => ({ id: p.id, game: g, why: waits(p) }))),
+      unwritten: o.only ? [] : wantedList.flatMap(p => p.games.filter(g => !proved(p.id, g)).map(g => ({ id: p.id, game: g, why: waits(p) }))),
       about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, byHand }
     })
     const gone = pc.tasks().filter(t => ['woke-app.exe', 'acts.exe', 'press.exe', 'guard.exe'].includes(t.name.toLowerCase()))

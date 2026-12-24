@@ -11,18 +11,26 @@ const free = () => new Promise((resolve, reject) => { const s = net.createServer
 
 /**
  * @param {object} o  `run`: the list's name; `title`: the stand-in's; `also`: other titles the app waits for;
- *   `change`: the settings; `saved`: answers of testing/fixtures in place of none; `flags`, `keys`: the app's.
+ *   `change`: the settings; `saved`: true for the answers of testing/fixtures in place of none, or a function
+ *   that is given a copy of them (its folder and the game) to change; `before`: is given the app's folder before the
+ *   start; `flags`, `keys`: the app's; `page`: false for parts that never ask the tools' page, which start sooner.
+ *   `kept` is only for `again`: the folder of the start before.
  */
-export async function player (ctx, { run, title, also = [], change, saved = false, flags = [], keys = [], env = {} }) {
-  const kept = ctx.folder(ctx.name), shots = path.join(kept, 'shots'), items = path.join(kept, 'items'), port = await free()
-  fs.mkdirSync(shots); fs.mkdirSync(items)
-  ctx.settings(kept, ctx.game, change)
+export async function player (ctx, o) {
+  const { run, title, also = [], change, saved = false, before = () => {}, page = true, flags = [], keys = [], env = {}, kept = ctx.folder(ctx.name) } = o
+  const shots = path.join(kept, 'shots'), items = path.join(kept, 'items'), web = path.join(kept, 'web'), port = await free()
+  if (!o.kept) { fs.mkdirSync(shots); fs.mkdirSync(items); ctx.settings(kept, ctx.game, change) }
+  if (typeof saved === 'function') {
+    if (!o.kept) copyAnswers(path.join(ctx.repo, 'testing/fixtures'), web)
+    saved(web, ctx.game)
+  }
+  before(kept)
   const s = ctx.start({
     run, kept, program: ctx.tool('examples/press'),
     app: ['--log', ...(saved ? [] : ['--offline']), '--title', [title, ...also].join('|'), ...flags, ...keys.flatMap(k => ['--key', k])],
     args: app => [title, items, shots, 'drive', '1000', '--', ...app],
     env: {
-      WOKE_CLICKS: '1', ...(saved ? { WOKE_SAVED_WEB: path.join(ctx.repo, 'testing/fixtures') } : {}),
+      WOKE_CLICKS: '1', ...(saved ? { WOKE_SAVED_WEB: saved === true ? path.join(ctx.repo, 'testing/fixtures') : web } : {}),
       // No site of the internet is ever asked: only this PC answers.
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, ...env
     }
@@ -30,19 +38,50 @@ export async function player (ctx, { run, title, also = [], change, saved = fals
   ctx.opened(s)
   const p = new Player(s, port, shots, ctx)
   s.player = p
+  s.redo = (opened, more = {}) => player({ ...ctx, opened }, { ...o, ...more, kept })
   const up = await s.until(l => (l === null ? 'ended' : l === '  app: ready' ? 'ready' : undefined))
   if (up === 'ended') throw new Error('the app ended before it was ready')
   await p.wait(async () => await p.front(), 5000)
-  await p.look()
+  if (page) await p.look()
   // The page draws a tool unseen once: over after that.
-  await sleep(2500)
+  await sleep(page ? 2500 : 700)
   return s
 }
+/** What the app is answered in place of the internet, to be changed: PoE 2's prices have their own names there. */
+function copyAnswers (from, to) {
+  for (const d of ['http', 'poe2-trade2']) fs.cpSync(path.join(from, d), path.join(to, d), { recursive: true })
+  for (const f of fs.readdirSync(path.join(from, 'poe2-ninja'))) {
+    const at = path.join(to, 'http/poe.ninja/poe2/api/economy', f.startsWith('Unique') ? 'stash/current/item/overview' : 'exchange/current/overview')
+    fs.mkdirSync(at, { recursive: true })
+    fs.copyFileSync(path.join(from, 'poe2-ninja', f), path.join(at, f))
+  }
+}
+
+/** The way to start the app for an area: `open: start(ctx => ({ run, title, ... }))`, as `player` takes them. */
+export const start = o => ctx => player(ctx, o(ctx))
+/**
+ * A part over a `player`. `run(p, finds, ctx, s)` checks; what it left open is shut after it, and what can't be
+ * shut gives the next part a start of its own. `ctx.again(more)` ends the app and starts it on the same folder.
+ */
+export const part = (id, seconds, shows, not, run, more = {}) => ({
+  id, limit: seconds * 1000, proves: { shows, not }, ...more,
+  run: async (s, finds, ctx) => {
+    let now = s, errors = s.player.errors.length
+    const all = []
+    const again = async more => { all.push(...now.player.errors.slice(errors)); now = await ctx.again(more); errors = 0; return now.player }
+    await run(s.player, finds, { ...ctx, again }, s)
+    all.push(...now.player.errors.slice(errors))
+    // A start that never asked the page can't say this.
+    if (now.player.asked) finds.check('the page threw no error', !all.length, all.join('; '))
+    return now.player.tidy()
+  }
+})
 
 export class Player {
-  errors = []; #ws = null; #id = 0; #asks = new Map(); #where = {}; #from = 0
+  errors = []; /** The tools' page was reached. */ asked = false; #ws = null; #id = 0; #asks = new Map(); #where = {}; #from = 0
   constructor (session, port, shots, ctx) {
     Object.assign(this, { session, port, shots, ctx })
+    this.mark()
     session.until(l => {
       const m = l && /^ {2}app: (dock|overlay) where (\{.*\})$/.exec(l)
       if (m) try { this.#where[m[1]] = JSON.parse(m[2]) } catch {}
@@ -61,6 +100,12 @@ export class Player {
     if (told === 'gone') throw new Error(`the test program ended at "${line}"`)
     if (told === '?') throw new NotReached(`press doesn't know "${word}": it's from another build`)
     return told
+  }
+  /** What the game copies from now on: an item's text, by its file's name under testing/fixtures. */
+  item (name) {
+    const file = path.join(this.ctx.repo, 'testing/fixtures', name)
+    if (!fs.existsSync(file)) throw new Error(`no item ${name} in testing/fixtures`)
+    return this.act(`item ${file}`)
   }
   key (k) { return this.act(`key ${k}`) }
   async click ([x, y]) { await this.act(`click ${Math.round(x)} ${Math.round(y)}`) }
@@ -84,6 +129,7 @@ export class Player {
   async look () {
     const t = await this.wait(async () => { try { return (await this.pages()).find(t => t.type === 'page' && t.url.includes('woke.invalid')) } catch { return null } }, 30000, 300)
     if (!t) throw new Error("the tools' page never came up")
+    this.asked = true
     this.#ws?.close()
     const ws = this.#ws = new WebSocket(t.webSocketDebuggerUrl)
     await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error("the tools' page can't be asked")) })
@@ -132,6 +178,19 @@ export class Player {
   /** Areas and words of the dock over the game, or of the overlay: `[name, [x, y, w, h]]`. */
   places (of, kind = 'areas') { return this.#where[of]?.[kind] ?? [] }
   place (of, name, kind = 'areas') { return this.places(of, kind).find(a => a[0] === name)?.[1] ?? null }
+  /** The place of a name within another box: the Undo of one note where several are up. */
+  inside (of, box, name) { return this.places(of).find(a => { const [x, y] = middle(a[1]); return a[0] === name && x >= box[0] && x < box[0] + box[2] && y >= box[1] && y < box[1] + box[3] })?.[1] ?? null }
+  /** Waits for a named place and answers where it is, or null. */
+  async at (of, name, ms = 3000) { return await this.wait(() => this.place(of, name), ms) || null }
+  /** Whether a place is gone. Only of one that was seen: a name spelt wrong is gone too. */
+  async gone (of, name, ms = 3000) { return await this.wait(() => !this.place(of, name), ms) === true }
+  /** A click on a named place. */
+  async tap (of, name, ms = 3000) {
+    const b = await this.at(of, name, ms)
+    if (!b) throw new NotReached(`no "${name}" in "${of} where": ${this.places(of).map(a => a[0]).slice(0, 60).join(', ') || 'nothing is'}`)
+    await this.click(middle(b))
+    return b
+  }
   tools () { return this.js(`document.visibilityState !== 'visible' ? [] : [...document.querySelectorAll('#overlay-window > [data-wm-type]')].filter(e => getComputedStyle(e).display !== 'none' && [...e.querySelectorAll('*')].some(x => { const r = x.getBoundingClientRect(); return r.width > 90 && r.height > 18 })).map(e => e.dataset.wmType)`) }
   async shows (type) { return (await this.tools() ?? []).includes(type) }
   /** All tools' icon on the bar, by where it is on a new player's. */
