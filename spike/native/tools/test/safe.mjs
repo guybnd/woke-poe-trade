@@ -109,6 +109,19 @@ function linked (dir) {
 }
 
 /** The line the app stops with rather than use a real folder in a test (crates/home), which ends it with 78. */
+/** Sites no part may reach, also not with --live: the game's own, and where somebody signs in or trades. */
+const NEVER = /pathofexile|(^|\.)(grindinggear|garena|kakaogames|kakao|daum|qq|steampowered|steamcommunity|epicgames|google|youtube|live|microsoft|microsoftonline|apple|facebook|discord|discordapp|twitch|gitlab|patreon|paypal)\.[a-z.]+$|(^|\.)(poe\.trade|github\.com)$|(^|\.)(login|signin|auth|oauth|accounts?|sso|id|trade)\./
+/** The real sites a part named, each a plain host name. Anything else is a mistake in the part. */
+export function sites (named) {
+  for (const h of named) {
+    if (typeof h !== 'string' || !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(h)) throw new Error(`"${h}" isn't a plain host name: no *, no path, no port, small letters.`)
+    if (NEVER.test(h)) throw new Error(`${h} is never reached by a test: the game's own site, or one where somebody signs in or trades.`)
+  }
+  return [...new Set(named)]
+}
+/** What a browser of the app may ask: this PC, and those. */
+export const hostRules = named => ['MAP * ~NOTFOUND ', ' EXCLUDE 127.0.0.1', ...sites(named).map(h => ` EXCLUDE ${h}`)].join(',')
+
 export const STOPS = "Stopped: a test would have used the real user's folders"
 
 /**

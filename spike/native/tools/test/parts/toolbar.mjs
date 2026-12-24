@@ -475,8 +475,11 @@ const bar = [
     await p.keep('search-on-item')
   }),
   part('all-tools-search/help', 45, 'A question the search knows is answered in words.', 'It is asked in Ctrl + Space, where today\'s answers are.', async (p, finds) => {
-    await p.overlay(true)
+    // From the game: the hotkeys are off while the overlay has the keyboard, in today's app too.
+    if (!await p.overlay(false) || !await p.front()) throw new NotReached('the game is not in front')
+    p.mark()
     await p.key('Ctrl+Space')
+    finds.check('the hotkey arrives', await p.wait(() => p.said('hotkey Ctrl + Space'), 2000))
     if (!await p.wait(() => p.shows('woke-search'), 5000)) throw new NotReached(`Ctrl + Space didn't open the search. Open: ${(await p.tools())?.join(', ') || 'no tool'}. The game is ${await p.front() ? '' : 'not '}in front`)
     await sleep(400)
     await p.act('type keys')
@@ -675,20 +678,29 @@ const bar = [
       await p.overlay(true)
       await sleep(400)
       finds.check(`no check is up before the one of ${from}`, !checkUp(p))
+      p.mark()
       await p.key('Ctrl+V')
-      finds.check(`an item of ${from} is price checked`, await p.wait(() => checkUp(p), 5000), names(p))
+      finds.check(`an item of ${from} is price checked`, await p.wait(() => checkUp(p), 5000), `${names(p)}; tools ${show(await p.tools())}; ${s.log.slice(-5).join(' | ')}`)
       await p.keep(`pasted-${from.replaceAll(' ', '-')}`)
-      if (from === 'the game') {
-        const clean = new Set(all(p, /./, null, 'words').map(a => a[0]))
-        await p.key('Ctrl+Alt+K')
-        const note = await p.wait(() => all(p, /./, null, 'words').find(a => !clean.has(a[0]) && a[1][1] > ctx.screen.h * 0.6), 4000)
-        await p.keep('note-over-check')
-        if (note) finds.check('a note shows at the foot, and the check stays', checkUp(p), note[0])
-        else finds.unproven('the key for a stricter filter made no note, so there was none over the check')
-      }
       await p.key('Escape')
       await p.wait(() => !checkUp(p), 2500)
     }
+    // The filter's key says something, and works with the game in front: a quick check leaves it there.
+    await p.filters(gameFolder(s.kept, ctx.game))
+    await p.overlay(false)
+    await p.item(ctx.game === 2 ? 'poe2/RareRingResLife.txt' : 'items/rare-ring.txt')
+    await p.key('Alt+K')
+    if (!await p.wait(() => checkUp(p), 6000)) throw new NotReached(`no quick check: ${names(p)}`)
+    finds.check('a quick check leaves the game in front', await p.front())
+    const clean = new Set(all(p, /./, null, 'words').map(a => a[0]))
+    await p.key('Ctrl+Alt+K')
+    const note = await p.wait(() => all(p, /./, null, 'words').find(a => !clean.has(a[0]) && a[1][1] > ctx.screen.h * 0.6), 6000)
+    await p.keep('note-over-check')
+    finds.check('a note shows at the foot, and the check stays', note && checkUp(p), note?.[0] ?? `no note: ${s.log.slice(-6).join(' | ')}`)
+    await p.act('move 5 5')
+    await p.wait(() => !checkUp(p), 2500)
+    await sleep(3000)
+    await p.got()
   }),
   part('cut-off-names-on-the-toolbar', 75, 'A name too long for its line in All tools, and one on the shelf over the game, show whole on hover.', '', async (p, finds, game, ctx, s) => {
     const name = 'my regexes with a name far too long to fit in one column of all tools'
@@ -829,7 +841,8 @@ export default [
     // The reader is off in a new player's folder. PoE 2 has no stash value to draw.
     before: (kept, ctx) => { folder(kept, ctx); if (ctx.game === 1) { readerOn(kept); status = leaveReads(kept, LEAGUE) } }
   }),
-  area('toolbar', bar),
+  // Alt + K is a quick check, which leaves the game in front.
+  area('toolbar', bar, c => Object.assign(c.widgets.find(w => w.wmType === 'price-check'), { hotkey: 'K', hotkeyHold: 'Alt' })),
   // Only what a new player has.
   area('toolbar-first', first, c => { c.woke.welcome = { due: true, labelOpens: 3 } }, { own: () => () => {}, before: () => {} }),
   area('toolbar-key-taken', held, c => { c.woke.hideAllHotkey = TAKEN }, { page: false, takes: [KEYS] })
