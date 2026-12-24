@@ -67,9 +67,9 @@ pub fn resolve(data: &GameData, item: &Arc<ParsedItem>, out: Option<&RuledOut>) 
 }
 impl Unid {
     pub fn can_be(&self, b: &BaseType) -> bool { self.fits.iter().any(|f| f.ref_name == b.ref_name) }
-    /// The Change list: ruled-out ones last, then the priciest first.
-    pub fn sort(&self, rows: &mut [(Arc<BaseType>, f64)]) {
-        rows.sort_by(|a, b| self.can_be(&b.0).cmp(&self.can_be(&a.0)).then(b.1.total_cmp(&a.1)));
+    /// The Change list: ruled-out ones last, then the ones the art shows first, then the priciest.
+    pub fn sort(&self, rows: &mut [(Arc<BaseType>, f64)], best: impl Fn(&BaseType) -> bool) {
+        rows.sort_by(|a, b| self.can_be(&b.0).cmp(&self.can_be(&a.0)).then(best(&b.0).cmp(&best(&a.0))).then(b.1.total_cmp(&a.1)));
     }
     /// Why this one: picked by hand, or the only one left.
     pub fn why(&self, by_you: bool, poe2: bool) -> String {
