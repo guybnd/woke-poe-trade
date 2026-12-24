@@ -5,7 +5,9 @@
 //!
 //! A line for each check: PASS or FAIL, and what was seen. NOTE is for a person
 //! to judge. It ends with an error when one failed.
-//! It takes the keyboard, the mouse and the clipboard for about two minutes:
+//! PoE 2 starts the app once more at the end, with the game's files missing, and
+//! leaves pictures `out/toolkit-*.png` of the icon that says so.
+//! It takes the keyboard, the mouse and the clipboard for two to four minutes:
 //! only for a PC nobody is using, and never with the game open.
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
@@ -13,6 +15,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Memory::*;
 use windows::Win32::System::Threading::*;
@@ -29,6 +32,11 @@ static DOWN: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
 static OTHER: Mutex<Vec<String>> = Mutex::new(vec![]);
 static ITEM: Mutex<String> = Mutex::new(String::new());
 static SAID: Mutex<Vec<String>> = Mutex::new(vec![]);
+/// What the app last said keeps its window over the game.
+static HOLDS: Mutex<String> = Mutex::new(String::new());
+/// And what its dock shows there.
+static DOCK: Mutex<String> = Mutex::new(String::new());
+fn holds() -> String { format!("{}; {}", HOLDS.lock().unwrap(), DOCK.lock().unwrap()) }
 
 fn open(h: HWND) -> bool { (0..100).any(|_| { let ok = unsafe { OpenClipboard(Some(h)) }.is_ok(); if !ok { wait(1) } ok }) }
 fn read(h: HWND, format: u32) -> Option<Vec<u8>> {
@@ -77,7 +85,7 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             }
         }
         WM_KEYUP | WM_SYSKEYUP => { if game { DOWN.lock().unwrap().remove(&vk); } got(format!("-{}", name(vk))) }
-        // The one that leaves the front to nobody, see `nobody`.
+        // See `odd`.
         WM_MOUSEACTIVATE if unsafe { GetWindowLongPtrW(h, GWL_USERDATA) } == 2 => return LRESULT(MA_NOACTIVATE as isize),
         WM_LBUTTONDOWN => got("press".into()),
         WM_LBUTTONUP => got("let go".into()),
@@ -410,34 +418,69 @@ fn asked_by_a_click(t: &mut Try, other: HWND) {
     t.stuck("a line asked for by a click");
     t.tell("areas on");
 
-    // A click on a window of another thread that doesn't want to be active, with no
-    // more said: nobody has the front then. A small one, off our places.
-    let odd = window("Nobody's", (600, 500, 200, 100), false);
-    unsafe { SetWindowLongPtrW(odd, GWL_USERDATA, 2); let _ = SetWindowPos(odd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
-    let nobody = |t: &mut Try| { t.fresh(); go((700, 550)); click(); go(OFF); got(); said(); front().is_invalid() };
-    if nobody(t) {
-        combo(&[VK_ESCAPE]);
-        wait(400);
-        let s = said();
-        t.say("nobody in front: Escape gives the game the keyboard back", t.playing(), format!("{s:?}, in front {}", who()));
-    } else { println!("NOTE nobody in front couldn't be brought about for Escape: in front {}", who()) }
-    if nobody(t) {
-        t.tell("chat hello");
+    // Nobody has the front after a click on another program's overlay that takes
+    // clicks and refuses the front: the one way a player gets there (front.rs).
+    let mut odd = Kill(Command::new(std::env::current_exe().unwrap()).arg("--odd").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("the other program's overlay"));
+    let _ = BufReader::new(odd.0.stdout.take().unwrap()).read_line(&mut String::new());
+    // By a click, as a player: Windows doesn't let this program take the front back then.
+    let into_the_game = || { go(OFF); click(); wait(300) };
+    let nobody = |t: &mut Try, what: &str| {
+        into_the_game();
+        t.fresh();
+        go((700, 550));
+        click();
+        go(OFF);
+        got();
+        said();
+        let none = front().is_invalid();
+        if !none { t.say(&format!("nobody in front for {what}"), false, format!("couldn't be brought about, in front {}", who())) }
+        none
+    };
+    if nobody(t, "F5") {
+        combo(&[VK_F5]);
         wait(1200);
         let (g, s) = (got(), said());
-        t.say("nobody in front: a page's line brings the game back and goes out once", pastes(&g) == 1 && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
-        t.stuck("a line with nobody in front");
-    } else { println!("NOTE nobody in front couldn't be brought about for a line: in front {}", who()) }
-    unsafe { let _ = ShowWindow(odd, SW_HIDE); }
+        t.say("nobody in front: F5 brings the game back and types its line once", pastes(&g) == 1 && has(&g, "paste[/hideout]") && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+        t.stuck("F5 with nobody in front");
+    }
+    t.tell("says /invite Someone");
+    if nobody(t, "a click on a place") {
+        go(TAKES);
+        click();
+        wait(1200);
+        let (g, s) = (got(), said());
+        t.say("nobody in front: a click on a place brings the game back and types its line once", pastes(&g) == 1 && has(&g, "paste[/invite Someone]") && line(&s, "sent") == 1 && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+        t.stuck("a click on a place with nobody in front");
+    }
+    t.tell("areas on");
+    if nobody(t, "a line with no input") {
+        t.tell("chat hello");
+        let s = said();
+        let still = front().is_invalid();
+        into_the_game();
+        wait(1000);
+        let g = got();
+        t.say("nobody in front: a line with no key or click behind it is dropped and told, and not typed later", has(&s, "rig dropped hello") && still && has(&g, "press") && pastes(&g) == 0 && !g.iter().any(|k| k.starts_with('+')) && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+    }
+    // The refusal costs the hotkeys nothing.
+    if nobody(t, "F5 after a refusal") {
+        t.tell("chat hello");
+        combo(&[VK_F5]);
+        wait(1200);
+        let (g, s) = (got(), said());
+        t.say("nobody in front: F5 still works after such a line, and types only its own", pastes(&g) == 1 && has(&g, "paste[/hideout]") && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+        t.stuck("F5 after a refused line");
+    }
+    drop(odd);
+    into_the_game();
     t.fresh();
     to_front(other);
     wait(400);
     got();
-    combo(&[VK_ESCAPE]);
     t.tell("chat hello");
     wait(1000);
     let (g, s) = (got(), said());
-    t.say("another program in front: neither Escape nor a line pulls the game over it", front() == other && g.is_empty(), format!("app {s:?}, game {g:?}, in front {}", who()));
+    t.say("another program in front: a line doesn't pull the game over it", front() == other && g.is_empty(), format!("app {s:?}, game {g:?}, in front {}", who()));
 }
 
 fn alt(t: &mut Try, other: HWND) {
@@ -594,7 +637,7 @@ fn back(t: &mut Try, item: &std::path::Path) {
     // The last check's "no item" note stays for 4 s, hidden panels or not.
     let from = Instant::now();
     while overlay_shows(t.pid) && from.elapsed() < Duration::from_secs(8) { wait(100) }
-    t.say("nothing of ours is on screen once the last note is gone", !overlay_shows(t.pid), format!("after {} ms", from.elapsed().as_millis()));
+    t.say("nothing of ours is on screen once the last note is gone", !overlay_shows(t.pid), format!("after {} ms, {}", from.elapsed().as_millis(), holds()));
     said();
     t.tell("hide");
     let s = said();
@@ -602,7 +645,7 @@ fn back(t: &mut Try, item: &std::path::Path) {
     t.tell("hide");
     wait(200);
     let s = said();
-    t.say("and nothing once it's pressed again", !overlay_shows(t.pid), format!("{s:?}"));
+    t.say("and nothing once it's pressed again", !overlay_shows(t.pid), format!("{s:?}, {}", holds()));
     t.fresh();
     *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
     combo(&[VK_SHIFT, VK_SPACE]);
@@ -616,8 +659,129 @@ fn back(t: &mut Try, item: &std::path::Path) {
     t.say("no crash", !up && runs, "");
 }
 
+/// This program once more, as another program's overlay that takes clicks and
+/// refuses the front. Gone when the first one is.
+fn odd() {
+    std::thread::spawn(|| { for _ in std::io::stdin().lines() {} std::process::exit(0) });
+    unsafe {
+        RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(seen), lpszClassName: w!("WokeActsOdd"), hbrBackground: windows::Win32::Graphics::Gdi::CreateSolidBrush(COLORREF(0x0080_4020)), hCursor: LoadCursorW(None, IDC_ARROW).unwrap(), ..Default::default() });
+        let h = CreateWindowExW(WS_EX_TOPMOST, w!("WokeActsOdd"), w!("Another program's overlay"), WS_POPUP, 600, 500, 200, 100, None, None, None, None).unwrap();
+        SetWindowLongPtrW(h, GWL_USERDATA, 2);
+        let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
+        println!("ready");
+        let mut m = MSG::default();
+        while GetMessageW(&mut m, None, 0, 0).as_bool() { DispatchMessageW(&m); }
+    }
+}
+/// Settings of a new player for this run, with the game's log and settings file
+/// where they're said to be: there from fixtures, or missing. Never the player's own.
+fn profile(poe2: bool, files: bool) -> std::path::PathBuf {
+    let base = std::env::var_os("WOKE_NATIVE_KEPT").expect("WOKE_NATIVE_KEPT, see tools/stand-in.md");
+    let dir = std::path::absolute(base).unwrap().join(match (poe2, files) { (false, _) => "poe1", (true, true) => "poe2", (true, false) => "poe2-no-files" });
+    std::fs::create_dir_all(dir.join("apt-data")).unwrap();
+    let (log, config) = (dir.join("Client.txt"), dir.join("game.ini"));
+    if files {
+        // The game's start, and no area: that would bring icons of its own.
+        let ours = if poe2 { "poe2_production" } else { "PoE release" };
+        let lines: String = include_str!("../../../../../testing/fixtures/client-logs/version-lines.txt").lines().filter(|l| !l.starts_with('#') && l.contains(ours)).map(|l| format!("{l}\r\n")).collect();
+        assert!(!lines.is_empty());
+        std::fs::write(&log, lines).unwrap();
+        std::fs::write(&config, "[DISPLAY]\r\nborderless_windowed_fullscreen=true\r\nfullscreen=false\r\n[ACTION_KEYS]\r\nuse_flask_in_slot1=49\r\n").unwrap();
+    } else { assert!(!log.exists() && !config.exists()) }
+    let game = if poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 };
+    let mut c = woke_settings::Book::of(game).default.clone();
+    let at = if poe2 {
+        if !c["woke"].is_object() { c["woke"] = serde_json::json!({}) }
+        if !c["woke"]["poe2"].is_object() { c["woke"]["poe2"] = serde_json::json!({}) }
+        &mut c["woke"]["poe2"]
+    } else { &mut c };
+    at["clientLog"] = log.to_str().unwrap().into();
+    at["gameConfig"] = config.to_str().unwrap().into();
+    std::fs::write(dir.join("apt-data/config.json"), c.to_string()).unwrap();
+    dir
+}
+/// The app, once it's ready and its first unseen drawings and notes are over.
+fn start(app: &[String], kept: &std::path::Path) -> Kill {
+    said();
+    HOLDS.lock().unwrap().clear();
+    DOCK.lock().unwrap().clear();
+    let mut app = Kill(Command::new(&app[0]).args(&app[1..]).env("WOKE_NATIVE_KEPT", kept).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("app"));
+    let out = BufReader::new(app.0.stdout.take().unwrap());
+    std::thread::spawn(move || for l in out.lines().map_while(Result::ok) {
+        println!("  app: {l}");
+        if l.starts_with("window kept up by: ") { *HOLDS.lock().unwrap() = l.clone() }
+        if l.starts_with("dock over the game: ") { *DOCK.lock().unwrap() = l.clone() }
+        SAID.lock().unwrap().push(l)
+    });
+    let from = Instant::now();
+    while !SAID.lock().unwrap().iter().any(|l| l == "ready") { if from.elapsed() > Duration::from_secs(90) { eprintln!("The app never said it's ready."); drop(app); std::process::exit(2) } wait(100) }
+    wait(8000);
+    app
+}
+/// Where a new player's row of icons is: the middle of the screen's foot.
+fn foot() -> (i32, i32, i32, i32) { let (sw, sh) = screen(); (sw * 3 / 10, sh * 4 / 5, sw * 4 / 10, sh / 5) }
+/// Those pixels, layered windows too, as BGRA rows. Also a picture `out/<name>.png`.
+fn grab(name: &str) -> Vec<u8> {
+    let (x, y, w, h) = foot();
+    let mut out = vec![0u8; (w * h * 4) as usize];
+    unsafe {
+        let s = GetDC(None);
+        let dc = CreateCompatibleDC(Some(s));
+        let bmp = CreateCompatibleBitmap(s, w, h);
+        let old = SelectObject(dc, bmp.into());
+        let ok = BitBlt(dc, 0, 0, w, h, Some(s), x, y, SRCCOPY | CAPTUREBLT);
+        let mut info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() };
+        let rows = GetDIBits(dc, bmp, 0, h as u32, Some(out.as_mut_ptr() as *mut _), &mut info, DIB_RGB_COLORS);
+        SelectObject(dc, old);
+        let _ = DeleteObject(bmp.into());
+        let _ = DeleteDC(dc);
+        ReleaseDC(None, s);
+        assert!(ok.is_ok() && rows == h, "the screen couldn't be read");
+    }
+    let mut p = out.clone();
+    for c in p.chunks_mut(4) { c.swap(0, 2); c[3] = 255 }
+    let _ = std::fs::create_dir_all("out");
+    if let Err(e) = image::save_buffer(format!("out/{name}.png"), &p, w as u32, h as u32, image::ColorType::Rgba8) { println!("NOTE out/{name}.png: {e}") }
+    out
+}
+/// How many pixels are plainly another colour, and the box around them on the screen.
+fn drawn(before: &[u8], after: &[u8]) -> (usize, Option<(i32, i32, i32, i32)>) {
+    let (x, y, w, _) = foot();
+    let (mut n, mut b) = (0, None);
+    for (i, (p, q)) in before.chunks(4).zip(after.chunks(4)).enumerate() {
+        if (0..3).all(|c| p[c].abs_diff(q[c]) < 16) { continue }
+        let (px, py) = (x + i as i32 % w, y + i as i32 / w);
+        n += 1;
+        b = Some(b.map_or((px, py, px, py), |(l, t, r, u): (i32, i32, i32, i32)| (l.min(px), t.min(py), r.max(px), u.max(py))));
+    }
+    (n, b)
+}
+/// PoE 2 without its log and settings file: half a minute after the start the page
+/// says so by the Toolkit icon. It keeps the window up, so it has to be there to see.
+fn toolkit(t: &mut Try) {
+    t.fresh();
+    let from = Instant::now();
+    while overlay_shows(t.pid) && from.elapsed() < Duration::from_secs(8) { wait(100) }
+    let clear = !overlay_shows(t.pid);
+    t.say("game files missing: nothing of ours is on screen at first", clear, holds());
+    if !clear { return }
+    let before = grab("toolkit-before");
+    let named = || DOCK.lock().unwrap().contains("toolkit");
+    while !named() && from.elapsed() < Duration::from_secs(60) { wait(100) }
+    t.say("game files missing: the dock names the Toolkit icon", named(), format!("after {} s more, {}", from.elapsed().as_secs(), holds()));
+    // At once, with its line, and later.
+    for (name, ms) in [("toolkit-after", 2000), ("toolkit-later", 10_000)] {
+        wait(ms);
+        let (n, at) = drawn(&before, &grab(name));
+        let up = overlay_shows(t.pid);
+        // An icon is some 30 pixels wide and high at the least.
+        t.say(&format!("game files missing: the window is up and something is drawn where the icons go ({name})"), up && n >= 300 && t.playing(), format!("window up: {up}, {n} pixels changed, within {at:?}, {}", holds()));
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
+    if a.first().is_some_and(|x| x == "--odd") { unsafe { let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); } return odd() }
     let cut = a.iter().position(|x| x == "--").expect("-- <app>");
     let mut files: Vec<_> = std::fs::read_dir(&a[1]).expect("items folder").flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
     files.sort();
@@ -631,14 +795,9 @@ fn main() {
     let game = window(&a[0], (0, 0, sw, sh), true);
     to_front(game);
     wait(500);
-    let mut app = Kill(Command::new(&a[cut + 1]).args(&a[cut + 2..]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("app"));
+    let poe2 = a[0].ends_with('2');
+    let app = start(&a[cut + 1..], &profile(poe2, true));
     let pid = app.0.id();
-    let out = BufReader::new(app.0.stdout.take().unwrap());
-    std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { println!("  app: {l}"); SAID.lock().unwrap().push(l) });
-    let from = Instant::now();
-    while !SAID.lock().unwrap().iter().any(|l| l == "ready") { if from.elapsed() > Duration::from_secs(90) { eprintln!("The app never said it's ready."); drop(app); std::process::exit(2) } wait(100) }
-    // Its first unseen drawings, and the note that it's ready.
-    wait(8000);
     let mut t = Try { game, app, pid, fine: true };
     t.fresh();
     if !t.playing() { println!("FAIL the stand-in doesn't come to the front: is somebody using the PC?"); t.fine = false } else {
@@ -649,8 +808,16 @@ fn main() {
         back(&mut t, &files[0]);
     }
     t.fresh();
-    let fine = t.fine;
+    let mut fine = t.fine;
     drop(t);
+    if poe2 {
+        wait(1000);
+        let app = start(&a[cut + 1..], &profile(true, false));
+        let pid = app.0.id();
+        let mut t = Try { game, app, pid, fine };
+        toolkit(&mut t);
+        fine = t.fine;
+    }
     println!("{}", if fine { "ALL PASS" } else { "SOME FAILED" });
     std::process::exit(if fine { 0 } else { 1 });
 }

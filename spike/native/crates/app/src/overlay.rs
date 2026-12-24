@@ -257,6 +257,8 @@ pub struct Overlay {
     marks: marks::Marks,
     /// Every panel is hidden, until the same key. Not kept.
     hidden: bool,
+    /// What keeps the window over the game, as last said in the log.
+    holding: std::cell::RefCell<String>,
     /// Only for `examples/acts.rs`.
     rig: Option<rig::Rig>,
     rect: Rect,
@@ -639,6 +641,7 @@ impl Overlay {
     fn on_screen(&self) {
         platform::send(Cmd::Show(self.open.is_some() || self.active));
         platform::set_shown_without_focus(self.drawn_in_play());
+        self.say_holding();
     }
     /// The dock shows whenever the overlay has the keyboard, but not over a price check.
     fn dock_up(&self) -> bool {
@@ -1481,7 +1484,8 @@ impl Render for Overlay {
             .child(canvas(|_, _, _| (), { let me = cx.entity().downgrade(); move |_, _, w, _| w.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
                 if phase == DispatchPhase::Bubble && e.button == BACK { let _ = me.update(cx, |this, cx| this.mouse_back(e.position, screen, cx)); }
             }) }).absolute().size_0())
-            .children(self.marks_drawn())
+            // At the places read off the game, so never zoomed; its text and see-through grounds follow Settings › Look.
+            .children(self.marks_drawn().map(|m| div().absolute().top_0().left_0().size_full().child(look::window(1., m))))
             .children(self.active.then(|| {
                 let s = self.settings.borrow();
                 // No shade behind the small poe.ninja card.
@@ -1666,6 +1670,7 @@ pub fn run(args: &[String]) {
                 _dock,
                 marks,
                 hidden: false,
+                holding: Default::default(),
                 play,
                 rig: rigged.then(rig::new),
                 span: Span::Day,

@@ -1,0 +1,302 @@
+//! A gem's tooltip where only its name is known: a mercenary's skill, a granted
+//! skill, a gem in a list. Its text, what its versions sell for, where to get it
+//! and poe.ninja's price. The page's gem-tip-extras.ts and gem-drops.ts.
+use super::text::*;
+use super::{Block, Head, ItemTip, Look, MIN, data_file, gem, keywords};
+use crate::Market;
+use crate::ninja::{price_text, spark};
+use gpui::{AnyView, App, Div, Rgba, Window, div, prelude::*, px};
+use serde::Deserialize;
+use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
+use std::sync::OnceLock;
+use woke_net::prices::book::Row;
+use woke_net::prices::trust::{category_of_ns, held_price};
+use woke_net::prices::units::{PriceUnit, Rates, bulk_per_divine, format_amount};
+use woke_net::table::tip::TipItem;
+use woke_ui::theme::*;
+
+/// As wide as the page's tooltip gets.
+const MAX: f32 = 432.;
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Needs { s: Option<f64>, d: Option<f64>, i: Option<f64> }
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Level { r: Option<f64>, a: Needs, c: Option<String>, x: Vec<String> }
+/// A gem of tips/gems.json: `t` its tags, `d` its text, `cm` its cost
+/// multiplier, `ct` its cast time in ms, `st` the lines every level has.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Gem { c: String, t: Vec<String>, d: Option<String>, cm: Option<f64>, ct: Option<f64>, st: Vec<String>, lv: BTreeMap<u32, Level> }
+/// Where the campaign gives it: act, quest, who sells it, "q" or "v" for quest or vendor.
+#[derive(Deserialize)]
+struct Source { s: Vec<(u32, String, Option<String>, String, serde_json::Value)> }
+
+struct Texts { gems: HashMap<String, Gem>, sources: HashMap<String, Source> }
+static TEXTS: OnceLock<Texts> = OnceLock::new();
+
+/// Reads the gems' files, off the window's thread.
+pub(crate) fn read(poe2: bool) {
+    if poe2 { gem::texts(); return }
+    TEXTS.get_or_init(|| Texts {
+        gems: data_file("tips/gems.json").and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default(),
+        sources: serde_json::from_str(include_str!("../../../../../renderer/src/web/woke/pob-builds/gem-sources.json")).unwrap_or_default(),
+    });
+}
+pub(crate) fn is_read(poe2: bool) -> bool { if poe2 { gem::is_read() } else { TEXTS.get().is_some() } }
+
+/// Where its prices come from.
+#[derive(Clone)]
+pub(crate) struct Shop { pub market: Market, pub league: String, pub unit: PriceUnit }
+
+/// What a gem sells for, as of when its tooltip opened.
+struct Prices { rates: Rates, row: Option<Row>, held: Option<String>, versions: Vec<Row> }
+impl Prices {
+    fn read(shop: &Shop, name: &str, poe2: bool) -> Option<Prices> {
+        let book = shop.market.prices.book();
+        if book.league != shop.league { return None }
+        let rates = book.rates(shop.unit);
+        let row = book.by_name("GEM", name);
+        let held = row.as_ref().and_then(|r| held_price(r, book.feed_days(), category_of_ns("GEM"), poe2)).map(|h| h.text(&rates));
+        Some(Prices { held, versions: book.variants("GEM", name), row, rates })
+    }
+}
+
+/// The strip under a tooltip: poe.ninja's price and its last 7 days.
+pub(super) struct Strip { rates: Rates, row: Row, held: Option<String>, poe2: bool }
+/// Room for it on one line.
+pub(super) const STRIP: f32 = 300.;
+impl Strip {
+    fn of(p: Prices, poe2: bool) -> Option<Strip> { Some(Strip { row: p.row?, rates: p.rates, held: p.held, poe2 }) }
+    pub(super) fn draw(&self, edge: u32) -> Div {
+        let (r, chaos) = (&self.rates, self.row.chaos);
+        let dim = |t: String| div().flex_none().text_color(DIM).child(t);
+        let small = r.to_small(chaos);
+        // Cheap ones the way traders say it: how many for one chaos.
+        let each = if r.unit_price(chaos).contains('/') || bulk_per_divine(small, r.divine.map(|d| r.to_small(d))).is_some() {
+            format!("({}{} each)", format_amount(small), r.small_suffix())
+        } else if small > 0. && small < 1. {
+            let n = 1. / small;
+            format!("each ({} per {})", if n >= 10. { format!("{}", n.round()) } else { format!("{n:.1}") }, r.small_suffix().trim())
+        } else {
+            "each".into()
+        };
+        let graph: Vec<f64> = self.row.graph.iter().flatten().copied().collect();
+        let change = graph.last().map(|v| {
+            let abs = v.abs();
+            let n = if abs >= 10. { format!("{}", abs.round()) } else { format!("{abs:.1}") };
+            (format!("{}{n}%", if *v >= 0. { '+' } else { '\u{2212}' }), if *v >= 0. { UP } else { DOWN })
+        }).unwrap_or(("\u{2014}".into(), FAINT));
+        let line = || div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(2.)).px(px(12.)).py(px(6.)).bg(ca(0xffffff, 0.03)).border_t_1().border_color(ca(edge, 0.4)).num(SM);
+        div().flex().flex_col()
+            .child(line().child(price_text(&r.unit_price(chaos), 13., self.poe2)).child(dim(each)).children(self.row.variant.clone().map(dim))
+                .child(div().ml_auto().flex_none().flex().gap(px(4.)).child(div().text_color(change.1).child(change.0)).child(dim("7d".into())))
+                .when(graph.len() > 1, |d| d.child(div().flex_none().w(px(72.)).child(spark(graph, 20.)))))
+            .children(self.held.clone().map(|t| line().text_color(WARN).child(div().min_w_0().child(t))))
+    }
+}
+
+/// "20/20c": level, quality, corrupted.
+fn version(variant: &str) -> (u32, u32, bool) {
+    let mut n = variant.trim_end_matches('c').split('/').map(|n| n.parse().ok());
+    match n.next().flatten() { Some(level) => (level, n.next().flatten().unwrap_or(0), variant.ends_with('c')), None => (999, 0, false) }
+}
+
+/// The versions by level, quality and corruption, each with its price, two to a line.
+fn versions(p: &Prices) -> Vec<Vec<(String, bool)>> {
+    const MOST: usize = 10;
+    let mut all: Vec<(&str, f64)> = p.versions.iter().filter_map(|r| Some((r.variant.as_deref()?, r.chaos))).collect();
+    if all.len() < 2 { return vec![] }
+    all.sort_by_key(|v| version(v.0));
+    let hidden = all.len().saturating_sub(MOST);
+    let mut out = vec![];
+    if hidden > 0 { out.push(vec![(format!("{hidden} lower versions not shown"), false)]) }
+    out.extend(all[hidden..].chunks(2).map(|two| two.iter().enumerate().flat_map(|(i, (variant, chaos))| {
+        let name = variant.strip_suffix('c').map_or(variant.to_string(), |v| format!("{v} corrupted"));
+        [(format!("{}{name} ", if i > 0 { "   " } else { "" }), false), (p.rates.price(*chaos), true)]
+    }).collect()));
+    out
+}
+
+/// Where it comes from, in one line. None: the data doesn't say.
+fn source(name: &str, table: &HashMap<String, Source>) -> Option<String> {
+    if let Ok(i) = DROPS.binary_search_by_key(&name, |d| d.0) { return Some(DROPS[i].1.into()) }
+    if name.starts_with("Awakened ") { return Some("No longer drops: Standard trade only".into()) }
+    let Some(own) = table.get(name) else {
+        let base = name.rfind(" of ").map(|i| &name[..i]).filter(|b| !b.is_empty() && table.contains_key(*b))?;
+        return Some(format!("Transfigured {base}: Divine Font in the Labyrinth"));
+    };
+    let first = |kind: &str| own.s.iter().filter(|s| s.3 == kind).min_by_key(|s| s.0);
+    if let Some(q) = first("q") { return Some(format!("Quest reward, Act {} ({})", q.0, q.1)) }
+    if let Some(v) = first("v") { return Some(format!("Sold by {}, Act {}", v.2.as_deref().unwrap_or_default(), v.0)) }
+    name.strip_prefix("Vaal ").filter(|b| table.contains_key(*b)).map(|b| format!("Vaal Orb on a {b}"))
+}
+
+/// A PoE 1 gem at level 1, as the game's tooltip groups it, then its versions and where to get it.
+fn sections(name: &str, look: &Look, prices: Option<&Prices>) -> Option<Vec<Vec<Vec<Span>>>> {
+    let texts = TEXTS.get()?;
+    let g = texts.gems.get(name)?;
+    let row = g.lv.get(&1)?;
+    let kw = keywords(false);
+    let words = |t: &str, color: Rgba| kw.spans(t, LINE_FACE, color);
+    let pair = |label: &str, value: String| [words(&format!("{label}: "), look.label), vec![span(value, LINE_FACE, look.value)]].concat();
+
+    let mut figures = vec![pair("Level", "1".into())];
+    if let Some(m) = g.cm { figures.push(pair("Cost & Reservation Multiplier", format!("{m}%"))) }
+    if let Some(c) = &row.c { figures.push(pair("Cost", c.clone())) }
+    if let Some(ms) = g.ct.filter(|_| !g.t.iter().any(|t| t == "Attack")) { figures.push(pair("Cast Time", format!("{:.2} sec", ms / 1000.))) }
+    let needs: Vec<String> = row.r.filter(|r| *r > 0.).map(|r| format!("Level {r}")).into_iter()
+        .chain([(row.a.s, "Str"), (row.a.d, "Dex"), (row.a.i, "Int")].into_iter().filter_map(|(n, w)| Some(format!("{} {w}", n.filter(|n| *n > 0.)?)))).collect();
+    let mut sections: Vec<Vec<Vec<Span>>> = vec![
+        if g.t.is_empty() { vec![] } else { vec![words(&g.t.join(", "), NORMAL)] },
+        figures,
+        if needs.is_empty() { vec![] } else { vec![[words("Requires ", look.label), vec![span(needs.join(", "), LINE_FACE, look.value)]].concat()] },
+        g.d.iter().map(|d| words(d, GEM)).collect(),
+        g.st.iter().chain(&row.x).map(|l| words(l, MAGIC)).collect(),
+    ];
+    if let Some(p) = prices {
+        sections.push(versions(p).into_iter().map(|l| l.into_iter().map(|(t, price)| span(t, LINE_FACE, if price { look.value } else { look.label })).collect()).collect());
+    }
+    sections.extend(source(name, &texts.sources).map(|t| vec![words(&t, DIM)]));
+    sections.retain(|s| !s.is_empty());
+    Some(sections)
+}
+
+/// The gem's tooltip. None: the data has no text for it, or isn't read yet.
+pub(crate) fn gem_by_name(name: &str, poe2: bool, shop: Option<&Shop>, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+    if !is_read(poe2) { return None }
+    let prices = shop.and_then(|s| Prices::read(s, name, poe2));
+    if poe2 {
+        let mut view = gem::GemView::read(&serde_json::json!({ "frameType": 4, "typeLine": name }), window)?;
+        view.sell(prices.and_then(|p| Strip::of(p, true)));
+        return Some(cx.new(|_| view).into());
+    }
+    let edge = match TEXTS.get()?.gems.get(name)?.c.as_str() { "r" => 0xea6f5f, "g" => 0x72cf64, "b" => 0x7fa8f2, _ => 0xe6e2d8 };
+    let look = Look { frame: "gem", name: c(edge), edge, ..Look::new(false, "NORMAL") };
+    let sections = sections(name, &look, prices.as_ref())?;
+    let blocks: Vec<Block> = sections.iter()
+        .map(|s| Block::Lines(s.iter().map(|l| Rc::new(lay(l, LINE_FACE, MAX - 2. - 28., false, window))).collect())).collect();
+    let head = Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, &look, window);
+    let strip = prices.and_then(|p| Strip::of(p, false));
+    let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), if strip.is_some() { STRIP } else { 0. }]).fold(0., f32::max);
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip };
+    Some(cx.new(|_| view).into())
+}
+
+/// Gems the campaign never gives, by name, in order.
+const DROPS: [(&str, &str); 62] = [
+    ("Ancestral Protector", "Removed from the game"),
+    ("Ancestral Warchief", "Removed from the game"),
+    ("Annihilation Support", "Drops from Sirus"),
+    ("Awakened Empower Support", "Drops from Uber Maven"),
+    ("Awakened Enhance Support", "Drops from Uber Maven"),
+    ("Awakened Enlighten Support", "Drops from Uber Maven"),
+    ("Block Chance Reduction Support", "Vendor recipe"),
+    ("Bloodsoaked Banner Support", "Drops from Kosis (Simulacrum)"),
+    ("Bonespire Support", "Drops from Vruun (Breach)"),
+    ("Cast on Ward Break Support", "Drops from Nightmare of Uhtred"),
+    ("Communion Support", "Drops from Catarina"),
+    ("Companionship Support", "Drops from Aukuna (Legion)"),
+    ("Congregation Support", "Drops from Incarnation of Dread"),
+    ("Cooldown Recovery Support", "Found in Arkhon's Vault"),
+    ("Coursing Current Support", "No longer drops"),
+    ("Crystalfall Support", "Drops from Zorath (Abyss)"),
+    ("Cull the Weak Support", "Drops from Beidat (Beyond)"),
+    ("Divine Sentinel Support", "Drops from Cardinal Sanctus Vox (Legion)"),
+    ("Earthbreaker Support", "Removed from the game"),
+    ("Eclipse Support", "Drops from Uber Maven"),
+    ("Eldritch Blasphemy Support", "Drops from the Elder"),
+    ("Elemental Penetration Support", "Vendor recipe"),
+    ("Empower Support", "Drops anywhere (area level 38+)"),
+    ("Enhance Support", "Drops anywhere (area level 38+)"),
+    ("Enlighten Support", "Drops anywhere (area level 38+)"),
+    ("Fissure Support", "Drops from K'tash (Beyond)"),
+    ("Foulgrasp Support", "Drops from the Hive Colony"),
+    ("Frostmage Support", "Drops from Incarnation of Neglect"),
+    ("Gluttony Support", "Drops from the Eater of Worlds"),
+    ("Greater Ancestral Call Support", "Drops from Ghorr (Beyond)"),
+    ("Greater Chain Support", "Drops from Queen Hyrri (Legion)"),
+    ("Greater Devour Support", "Drops from Incarnation of Fear"),
+    ("Greater Fork Support", "Drops from General Lioneye (Legion)"),
+    ("Greater Kinetic Instability Support", "Drops from Venarius"),
+    ("Greater Multistrike Support", "Found in Zealot's Vault"),
+    ("Greater Spell Cascade Support", "Found in Arkhon's Vault"),
+    ("Greater Spell Echo Support", "Drops from Uber Atziri"),
+    ("Greater Unleash Support", "Drops from Oshabi (Harvest)"),
+    ("Hexpass Support", "Drops from the King in the Mists"),
+    ("Hextoad Support", "Drops from the King in the Mists"),
+    ("Hiveborn Support", "Drops from the Hive Colony"),
+    ("Invention Support", "Found in Zealot's Vault"),
+    ("Invert the Rules Support", "Drops from the Maven"),
+    ("Lethal Dose Support", "Drops from Viper Napuatzi (Legion)"),
+    ("Machinations Support", "Drops from the Trialmaster"),
+    ("Overheat Support", "Drops from the Searing Exarch"),
+    ("Overloaded Intensity Support", "Drops from Nightmare of the Unbreakable"),
+    ("Pacifism Support", "Drops from Oshabi (Harvest)"),
+    ("Pact of Beidat", "Drops from Beidat (Beyond)"),
+    ("Pact of Ghorr", "Drops from Ghorr (Beyond)"),
+    ("Pact of K'Tash", "Drops from K'tash (Beyond)"),
+    ("Pact of Lycia", "Drops from Lycia"),
+    ("Portal", "Drops anywhere"),
+    ("Pyre Support", "Drops from Vruun (Breach)"),
+    ("Scornful Herald Support", "Drops from Nightmare of Lycia"),
+    ("Transfusion Support", "Drops from Saresh (Mirage)"),
+    ("Unholy Trinity Support", "Drops from Nightmare of the Depraved Trinity"),
+    ("Vaal Ancestral Warchief", "Removed from the game"),
+    ("Vaal Sacrifice Support", "Drops from Uber Atziri"),
+    ("Vaal Temptation Support", "Drops from the Trialmaster"),
+    ("Void Shockwave Support", "Drops from Uber Elder"),
+    ("Voidstorm Support", "Drops from the Shaper"),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::public;
+
+    fn text(name: &str, prices: Option<&Prices>) -> Vec<String> {
+        crate::item_tip::set_data_root(public());
+        read(false);
+        let look = Look::new(false, "NORMAL");
+        sections(name, &look, prices).unwrap().iter().flatten().map(|l| l.iter().map(|s| s.text.as_str()).collect()).collect()
+    }
+
+    #[test]
+    fn a_skill_reads_as_todays() {
+        assert_eq!(text("Shield Crush", None)[..6], [
+            "Attack, Melee, Area, Physical", "Level: 1", "Cost: 7 Mana", "Requires Level 1",
+            "Swipe your shield, dealing area damage in three waves in front of you. Enemies can be hit by two of the waves where they overlap.",
+            "4 to 6 Base Off Hand Physical Damage",
+        ]);
+        // An aura has no cost, but attributes to meet.
+        let aura = text("Determination", None);
+        assert!(aura.contains(&"Requires Level 24, 58 Str".into()), "{aura:?}");
+    }
+
+    #[test]
+    fn where_a_gem_comes_from() {
+        assert!(DROPS.is_sorted_by_key(|d| d.0));
+        read(false);
+        let from = |n: &str| source(n, &TEXTS.get().unwrap().sources);
+        assert_eq!(from("Fireball").as_deref(), Some("Sold by Nessa, Act 1"));
+        assert_eq!(from("Vaal Fireball").as_deref(), Some("Vaal Orb on a Fireball"));
+        assert_eq!(from("Awakened Added Fire Damage Support").as_deref(), Some("No longer drops: Standard trade only"));
+        assert_eq!(from("Awakened Empower Support").as_deref(), Some("Drops from Uber Maven"));
+        assert_eq!(from("Fireball of Nowhere").as_deref(), Some("Transfigured Fireball: Divine Font in the Labyrinth"));
+        assert_eq!(from("Nothing"), None);
+    }
+
+    #[test]
+    fn versions_by_level_then_quality() {
+        let row = |v: &str, chaos: f64| Row { name: "X".into(), variant: Some(v.into()), chaos, graph: vec![], vol: None, list: None, est: None };
+        let rates = Rates { divine: Some(200.), exalt: None, pick: PriceUnit::default() };
+        let mut p = Prices { rates, row: None, held: None, versions: vec![row("21/20c", 400.), row("1", 1.), row("20/20", 30.)] };
+        let read = |p: &Prices| versions(p).iter().map(|l| l.iter().map(|x| x.0.as_str()).collect::<String>()).collect::<Vec<_>>();
+        assert_eq!(read(&p), ["1 1 c   20/20 30 c", "21/20 corrupted 2 div"]);
+        p.versions = (1..=12).map(|n| row(&n.to_string(), 5.)).collect();
+        assert_eq!(read(&p)[0], "2 lower versions not shown");
+        assert_eq!(read(&p).len(), 6);
+    }
+}

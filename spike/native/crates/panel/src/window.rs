@@ -18,6 +18,13 @@ impl Panel {
             note_box(INFO, '\u{f05a}', "Price-checking this item will most likely require you to enable the built-in browser and log in to your account.", vec![]).bg(WELL).border_color(WELL).py(px(8.)).pr(px(12.)).pl(px(8.)),
         ))
     }
+    /// The game always copies the mods with their kinds. A text without those
+    /// comes from elsewhere, and searching it as if it had no mods would mislead.
+    pub(crate) fn mods_lost_note(&self) -> Option<gpui::Div> {
+        self.item.mods_lost.then(|| div().mb(px(8.)).child(
+            note_box(WARN, '\u{f06a}', "This item was copied without its mods, so the search leaves them out. Check it again in the game.", vec![]),
+        ))
+    }
 }
 
 impl Render for Panel {
@@ -50,7 +57,7 @@ impl Render for Panel {
         let right = [self.craft_button(cx), self.mark()].into_iter().flatten().collect::<Vec<_>>();
         let mods_spot = self.mark_spot(Stop::Mods).filter(|_| self.list_open && !self.stats().is_empty());
         let content = div().flex().flex_col().children(unid)
-            .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note())
+            .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
                 .child(div().id("filters").on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
                     .child(head).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))

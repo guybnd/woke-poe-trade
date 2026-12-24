@@ -66,7 +66,7 @@ fn art_of(o: &PickOption, poe2: bool) -> Option<AnyElement> {
 
 pub(super) fn tick(id: &'static str, on: bool, word: &'static str) -> Stateful<Div> {
     div().id(id).flex().flex_none().items_center().gap(px(6.)).cursor_pointer().text_color(if on { FG } else { DIM }).hover(|s| s.text_color(FG))
-        .child(icon(if on { '\u{f14a}' } else { '\u{f0c8}' }, px(13.))).child(word)
+        .child(tick_box(on, px(13.))).child(word)
 }
 pub(super) fn frame() -> Div { div().mx(px(6.)).mb(px(8.)).flex().flex_col().border_1().border_color(LINE).rounded(px(3.)).bg(WELL).label(LG) }
 fn small() -> Div { div().text_size(px(12.)).text_color(DIM) }

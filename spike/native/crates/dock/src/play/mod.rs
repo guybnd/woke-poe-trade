@@ -288,6 +288,14 @@ impl Core {
     pub fn place(&self) -> Where { Where::of(self.world.zone.kind) }
     /// Anything to be seen while the game has the keyboard.
     pub fn wanted(&self) -> bool { self.found && !self.active && (!self.groups().is_empty() || !self.pinned().is_empty() || self.kept().is_some() || (self.toast.is_some() && !self.blocked)) }
+    /// What that is, for the log.
+    pub fn names(&self) -> String {
+        let mut all: Vec<String> = self.groups().iter().map(|g| g.host.id.to_string()).collect();
+        all.extend(self.pinned().iter().map(|p| format!("{} pinned", p.1)));
+        if self.kept().is_some() { all.push("craft pinned".into()) }
+        if self.toast.is_some() { all.push("a note".into()) }
+        if all.is_empty() { "nothing".into() } else { all.join(", ") }
+    }
     /// With the overlay open the window itself is there.
     fn kept(&self) -> Option<&Kept> { self.kept.as_ref().filter(|_| !self.active && !self.blocked) }
     pub fn lines(&self) -> (Vec<(Id, Message)>, usize) {
