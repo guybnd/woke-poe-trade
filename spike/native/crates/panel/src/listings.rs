@@ -436,6 +436,8 @@ impl Panel {
             all_shops: false, blank,
         };
         table.all_shops = table.lines.iter().all(|l| table.listings[l.row.members[0]].listing.has_fee);
+        // With no mods to show there is room for how much is for sale at each price.
+        if table.counts && table.fit == 0 { table.ways.bar(table.lines.iter().map(|l| l.row.count).max().unwrap_or(1)) }
         if self.used(&table) > self.room() { table.ways.tighten() }
         // Still too wide for the names that were asked for: they go before your own coin's price.
         let names_need = self.used(&table) - (SELLER - SELLER_LEAST) - Self::price_gives(&table) - if table.tags { 28. } else { 0. };
@@ -613,7 +615,7 @@ impl Panel {
         match market.client.may_search() {
             Err(wait) => self.say_there(Spot::Again, wait, cx),
             // The pages too: a seller may have changed a price.
-            Ok(()) => { market.client.clear_trade_cache(); self.search(false, true, cx) }
+            Ok(()) => { let bulk = l.bulk; market.client.clear_trade_cache(); self.search(bulk, true, cx) }
         }
     }
     fn floor(&self) -> Option<currency::Floor> {
@@ -765,6 +767,8 @@ impl Panel {
                 .on_click(cx.listener(|this, _, _, cx| this.pricier(cx)))))
             // Said after the last one was found: the button is gone by then.
             .when(self.floor().is_none(), |d| d.children(l.said(Spot::Pricier).map(|n| n.num(XS).text_color(DIM))))
+            .when_some(self.map_exchange(), |d, map| d.child(self.small("exchange-now", false).tooltip(tip(Self::exchange_help(&map))).child("Exchange")
+                .on_click(cx.listener(|this, _, _, cx| { let map = this.map_exchange(); this.open_bulk(map, cx) }))))
             .child(div().flex_1())
             .child(div().placed("again").h(look::tall(20.)).min_w(px(20.)).flex().items_center().justify_center().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
                 .tooltip(tip("Search again: results are otherwise kept for 5 minutes")).child(Self::icon("\u{f2f1}", 11.)).children(l.said(Spot::Again).map(|n| n.num(XS)))
@@ -865,7 +869,7 @@ impl Panel {
             .when(t.any_yours, |d| d.child(div().w(look::wide(75.)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
         let covered = t.ways.covers_tags(&line.way, l.over == Some(i));
         let second = div().flex().items_center().gap(px(5.)).px(px(8.)).when(!line.marks.is_empty(), |d| d.w_full().overflow_hidden())
-            .child(self.way(i, &line.way, x.has_note, t.ways, l.over == Some(i), t.counts.then(|| (line.row.count > 1).then(|| format!("×{}", line.row.count))), cx))
+            .child(self.way(i, &line.way, x.has_note, t.ways, l.over == Some(i), t.counts.then_some(line.row.count), cx))
             .children(line.row.dropped.and_then(|d| d.tag()).map(|s| chip(s, 0.).when(covered, |d| d.invisible())))
             .when(x.corrupted == Some(true), |d| d.child(chip(if x.twice_corrupted { "Twice Corrupted" } else { "Corrupted" }, if t.twice { 98. } else { 0. }).when(covered, |d| d.invisible())))
             .children(beast_keep(self.item.category.as_ref(), &x.listed_item).map(|n| div().placed(("keep", i)).flex_none().px(px(4.)).border_1().border_color(UP).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(UP).whitespace_nowrap()
@@ -884,18 +888,25 @@ impl Panel {
         let status = match line.row.status { AccountStatus::Online => c(0x4ade80), AccountStatus::Afk => c(0xfb923c), _ => c(0xf87171) };
         let lit = l.lit.as_ref().is_some_and(|s| *s == x.account_name);
         let last = div().h_full().flex().items_center().gap(px(5.)).px(px(8.)).num(SM).text_color(age).whitespace_nowrap()
-            .when(lit && line.seller.is_some() && self.seller == Seller::No, |d| d.child(div().text_color(line.seller.map_or(LOWER, |s| s.0)).child(x.account_name.split('#').next().unwrap_or("").to_string())))
             .when(x.is_mine && self.seller == Seller::No, |d| d.child(div().px(px(4.)).bg(ACCENT_SOFT).text_color(ACCENT).text_size(XS).child("You")))
             .child(div().size(px(6.)).rounded_full().bg(status))
             .children(line.seller.map(|(tone, n)| div().placed(("seller-n", i)).text_color(tone).child(format!("×{n}"))
                 .tooltip(tip(format!("{} has {n} rows here. Point at one to light up the rest.", x.account_name.split('#').next().unwrap_or(""))))))
             .child(if line.row.age_text.is_empty() { x.relative_date.clone() } else { line.row.age_text.clone() });
+        // Pointed at, the time says whose it is, on each of their lines. Beside it, so nothing moves.
+        let said = (lit && self.seller == Seller::No).then(|| div().absolute().right(gpui::relative(1.)).top_0().h_full().flex().items_center().num(SM).whitespace_nowrap()
+            .text_color(line.seller.map_or(LOWER, |s| s.0)).child(div().max_w(look::wide(104.)).truncate().child(x.account_name.split('#').next().unwrap_or("").to_string())));
+        let (whose, several) = ((!x.is_mine && !x.account_name.is_empty()).then(|| x.account_name.clone()), line.seller.is_some());
+        let last = last.placed(("listed", i)).relative().children(said).on_hover(cx.listener(move |this, on: &bool, _, cx| if let Some(l) = this.listings.as_mut() {
+            l.lit = whose.clone().filter(|_| *on || (several && l.over == Some(i)));
+            cx.notify();
+        }));
         // Settings: a name on every line. Your own says "You".
         let last = match self.seller {
-            Seller::No => last,
+            Seller::No => last.into_any_element(),
             by => div().w_full().h_full().flex().items_center().child(div().flex_1().min_w_0().pl(px(8.)).num(SM).truncate().map(|d| if x.is_mine {
                 d.text_color(ACCENT).child("You")
-            } else { d.text_color(DIM).child(if by == Seller::Character { x.ign.clone() } else { x.account_name.clone() }) })).child(last.flex_none()),
+            } else { d.text_color(DIM).child(if by == Seller::Character { x.ign.clone() } else { x.account_name.clone() }) })).child(last.flex_none()).into_any_element(),
         };
         let name = x.account_name.clone();
         let fade = if line.row.dropped.is_some() { 0.4 } else if line.row.band == AgeBand::Stale && !t.all_stale { 0.5 } else { 1. };
@@ -905,10 +916,10 @@ impl Panel {
             "gem" => div().px(px(8.)).num(MD).flex().gap(px(3.)).children(x.level.clone()).children(x.corrupt_level.map(|n| div().placed(("corrupt-level", i)).text_color(DOWN).child(format!("+{n}"))
                 .tooltip(tip(format!("{} from the gem, +{n} from corruption", x.level.as_deref().and_then(|l| l.split(|c: char| !c.is_ascii_digit()).next()?.parse::<i64>().ok()).unwrap_or(0) - n as i64))))).into_any_element(),
             "quality" => div().w_full().flex().justify_end().px(px(8.)).num(MD).text_color(c(0x60a5fa)).children(x.quality.clone()).into_any_element(),
-            "sockets" if !line.dots.is_empty() => Self::dots(&line.dots),
+            "sockets" if !line.dots.is_empty() => div().placed(("sockets", i)).tooltip(tip(socket_summary(&x.listed_item))).child(Self::dots(&line.dots)).into_any_element(),
             "sockets" => {
                 let s = socket_summary(&x.listed_item);
-                div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(match s.as_str() { "6L" => c(0xe8c470), "6S" => c(0x7fa8f0), _ => DIM }).child(s).into_any_element()
+                div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(match s.as_str() { "6L" => c(0xe8c470), "6S" => c(0x7fa8f0), _ => DIM }).placed(("sockets", i)).tooltip(tip(s.clone())).child(s).into_any_element()
             }
             _ => div().flex().items_center().gap(px(2.)).px(px(8.)).children(line.runes.iter().enumerate().map(|(k, r)| div().placed(("rune", i * 8 + k)).tooltip(tip(r.name.clone().unwrap_or("Empty socket".into()))).child(match &r.icon {
                 Some(icon) => item_picture(icon, 16.),
@@ -924,7 +935,7 @@ impl Panel {
             .when(woke_net::table::tip::tip_item(&x.listed_item).is_some(), |d| d.on_mouse_down(gpui::MouseButton::Right, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| this.open_item_menu(i, e.position, cx))))
             .on_mouse_down(gpui::MouseButton::Middle, cx.listener(move |this, _, _, cx| this.copy_whisper(i, cx)))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if let Some(l) = this.listings.as_mut() {
-                if *on { (l.lit, l.over) = (Some(name.clone()), Some(i)) } else {
+                if *on { (l.lit, l.over) = (several.then(|| name.clone()), Some(i)) } else {
                     if l.lit.as_ref() == Some(&name) { l.lit = None }
                     if l.over == Some(i) { l.over = None }
                 }
