@@ -1,0 +1,26 @@
+// The parts of parts/toolbar.mjs that need no tools' page, over a made-up toolbar that is right, and then wrong in one thing.
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { describe, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { playPart } from './fake/pc.mjs'
+
+const app = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake/toolbar.mjs')
+const PARTS = { 'dock-while-playing': [1, 2], pins: [1, 2], 'wickerman-icon': [1], 'small-toolbar-bits': [1, 2], 'filter-dock-icon': [1, 2], 'taken-key-warning': [1, 2], 'taken-key-warning/goes': [1, 2] }
+const WRONG = [
+  ['dock-while-playing', 'card-stays', /its card shuts/], ['dock-while-playing', 'leaks', /the click itself stays/], ['dock-while-playing', 'stays-gone', /is back in the next area/],
+  ['pins', 'no-pin', /the card is pinned/], ['pins', 'swallows', /goes to the game/], ['pins', 'one-place', /in the hideout/],
+  ['wickerman-icon', 'icon-stays', /goes in Scriptorium/], ['small-toolbar-bits', 'by-one', /by 5/], ['filter-dock-icon', 'not-saved', /it is saved/],
+  ['taken-key-warning', 'silent', /the log says/], ['taken-key-warning', 'no-key', /which key/], ['taken-key-warning/goes', 'warns-on', /the warning is gone/]
+]
+describe('the toolbar', { concurrency: 6 }, () => {
+  for (const [id, games] of Object.entries(PARTS)) for (const game of games) test(`${id} passes with an app that is right, PoE ${game}`, async () => {
+    const r = await playPart(id, game, app)
+    assert.equal(r.result, 'PASS', r.said)
+  })
+  for (const [id, how, why] of WRONG) test(`${id} fails with one that is wrong: ${how}`, async () => {
+    const r = await playPart(id, 1, app, how)
+    assert.equal(r.result, 'FAIL', r.said)
+    assert.match(r.why, why)
+  })
+})

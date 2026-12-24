@@ -1,39 +1,14 @@
 // The runner itself, with a fake app and fake test programs: node --test tools/test/*.test.mjs
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
-import { after, describe, test as one } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { describe, test as one } from 'node:test'
 import { badFolder, badMoment, changed, look, mayStart, real } from './safe.mjs'
-import { AREAS } from './run.mjs'
+import { AREAS, badNames } from './run.mjs'
 import { cross, grown } from './png.mjs'
+import { begin, of, pc, play, results } from './fake/pc.mjs'
 
-const here = path.dirname(fileURLToPath(import.meta.url))
-const roots = []
-after(() => { for (const r of roots) fs.rmSync(r, { recursive: true, force: true }) })
-function pc () {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-test-')); roots.push(root)
-  fs.mkdirSync(path.join(root, 'bin/examples'), { recursive: true })
-  for (const f of ['guard', 'acts', 'press']) fs.symlinkSync(path.join(here, 'fake', f), path.join(root, 'bin/examples', f))
-  fs.symlinkSync(path.join(here, 'fake/woke-app'), path.join(root, 'bin/woke-app'))
-  fs.mkdirSync(path.join(root, 'real/roaming/woke-poe-trade/apt-data'), { recursive: true })
-  fs.writeFileSync(path.join(root, 'real/roaming/woke-poe-trade/apt-data/config.json'), '{}')
-  fs.mkdirSync(path.join(root, 'real/documents/Path of Exile'), { recursive: true })
-  return root
-}
-function begin (root, args, env = {}, more = {}) {
-  const p = spawn(process.execPath, [path.join(here, 'fake/play.mjs'), ...args], { env: { ...process.env, FAKE_PC: JSON.stringify({ root, ...more }), FAKE_STARTS: path.join(root, 'starts.txt'), FAKE_TOUCH: path.join(root, 'real/documents/Path of Exile/new.filter'), ...env } })
-  p.said = ''
-  for (const s of [p.stdout, p.stderr]) s.on('data', d => { p.said += d })
-  p.done = new Promise(resolve => p.on('close', code => resolve({ code, said: p.said })))
-  return p
-}
-const play = (...a) => begin(...a).done
 const starts = root => (fs.existsSync(path.join(root, 'starts.txt')) ? fs.readFileSync(path.join(root, 'starts.txt'), 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [])
-const results = root => { const d = fs.readdirSync(path.join(root, 'out')).filter(d => /^\d/.test(d)).sort().at(-1), dir = path.join(root, 'out', d); return { dir, ...JSON.parse(fs.readFileSync(path.join(dir, 'results.json'), 'utf8')) } }
-const of = (r, id, game) => r.results.find(x => x.id === id && x.game === game)
 const alive = root => fs.readdirSync('/proc').filter(p => /^\d+$/.test(p)).filter(p => { try { return fs.readFileSync(`/proc/${p}/cmdline`, 'utf8').includes(path.join(root, 'bin')) } catch { return false } })
 
 // Side by side: they mostly wait for programs to start.
@@ -43,14 +18,14 @@ test('all well: both games, one start an area, and nothing left', async () => {
   const root = pc(), { code, said } = await play(root, [], { WOKE_EXTRA: 'of the player' })
   assert.equal(code, 0, said)
   const r = results(root)
-  assert.equal(r.results.length, 1 + 10 * 2 + 1 + 2 + 3)
+  assert.equal(r.results.length, 1 + 10 * 2 + 1 + 2 + 4)
   assert.ok(r.results.every(x => x.result === 'PASS'), said)
   const s = starts(root)
-  assert.equal(s.length, 2 + 1 + 2 + 2, 'parts of an area share the app')
+  assert.equal(s.length, 2 + 1 + 2 + 4, 'parts of an area share the app')
   assert.ok(s.every(x => x.args.includes('--title') && x.extra === null && [x.kept, x.home].every(f => f.startsWith(path.join(root, 'out/data')))))
   assert.deepEqual(fs.readdirSync(path.join(root, 'out/data')), [], 'the folders of the run are gone')
   assert.deepEqual(alive(root), [])
-  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /27 PASS[\s\S]*doesn't show/)
+  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /28 PASS[\s\S]*doesn't show/)
   assert.ok(fs.existsSync(path.join(r.dir, 'files')), 'the pictures of the reads are kept')
 })
 test('a failure, a hang, a crash and one that leaves a mess: each is its own, and the next starts afresh', { timeout: 60000 }, async () => {
@@ -83,7 +58,7 @@ test('only what failed or was not reached is played again, and the rest keeps it
   const root = pc()
   await play(root, [], { FAKE_DO: '{"item-keys poe2":"fail"}', FAKE_READS: '{"essence-17":"none"}' })
   const first = results(root)
-  assert.deepEqual(first.results.filter(x => x.result === 'FAIL').map(x => `${x.id} ${x.game}`), ['essence-marks 1', 'item-keys 2'])
+  assert.deepEqual(first.results.filter(x => x.result === 'FAIL').map(x => `${x.id} ${x.game}`), ['essence-scan 1', 'item-keys 2'])
   fs.rmSync(path.join(root, 'starts.txt'))
   await new Promise(resolve => setTimeout(resolve, 1100))
   const { code, said } = await play(root, ['--failed'])
@@ -105,6 +80,34 @@ test('a part that hangs has its time, and a script that dies is a failure', asyn
   assert.deepEqual(out.results.map(r => r.result), ['FAIL', 'FAIL', 'UNPROVEN', 'PASS'])
   assert.match(out.results[0].why, /longer/)
   assert.deepEqual(log, ['open', 'closed', 'open', 'closed', 'open', 'closed'])
+})
+test('a part ends the app and starts it again on its folder: one log, and what comes after its time is shut', async () => {
+  const { play: run } = await import('./runner.mjs')
+  const root = pc(), did = [], wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+  const make = (name, slow = 0) => ({ log: [name], close: async () => { did.push(`shut ${name}`) }, picture: async () => false, redo: async opened => { await wait(slow); const s = make(`${name}+`); opened(s); return s } })
+  const go = (part, slow) => run({ areas: [{ name: 'x', games: [1], open: async () => make('one', slow), parts: [part] }], games: [1], wanted: () => true, dir: path.join(root, part.id), ctx: {}, say: () => {}, trouble: () => (part.id === 'touches' && did.length ? 'a real folder changed' : null) })
+  const again = async (s, f, ctx) => { f.check('a', true); const now = await ctx.again(); f.check('b', now.log.join() === 'one,## the app is started again,one+', now.log.join()); return true }
+  assert.equal((await go({ id: 'fine', proves: {}, run: again })).results[0].result, 'PASS')
+  assert.deepEqual(did.splice(0), ['shut one', 'shut one+'])
+  assert.match((await go({ id: 'late', limit: 60, proves: {}, run: again }, 300)).results[0].why, /longer/)
+  await wait(400)
+  assert.ok(did.includes('shut one+'))
+  did.length = 0
+  const { run: r, results: [t] } = await go({ id: 'touches', proves: {}, run: again })
+  assert.deepEqual([r.stopped, t.result], ['a real folder changed', 'NOT REACHED'])
+  assert.ok(!did.includes('shut one+'), 'nothing is started after that')
+})
+test("an app that doesn't quit is a failure, and a crash doesn't ask it to", async () => {
+  const { play: run } = await import('./runner.mjs')
+  const root = pc(), asked = []
+  const go = async (id, how) => {
+    const s = { log: [], close: async () => null, picture: async () => false, quit: async () => { asked.push(id); return false }, redo: async (opened, more) => { asked.push(more); opened(s); return s } }
+    const out = await run({ areas: [{ name: 'x', games: [1], open: async () => s, parts: [{ id, proves: {}, run: async (_, f, ctx) => { f.check('a', true); await ctx.again(how); return true } }] }], games: [1], wanted: () => true, dir: path.join(root, id), ctx: {}, say: () => {} })
+    return out.results[0]
+  }
+  assert.match((await go('stays')).why, /told to quit, and didn't/)
+  assert.equal((await go('crash', { crash: true, saved: true })).result, 'PASS')
+  assert.deepEqual(asked, ['stays', { saved: true }])
 })
 test("an app that won't start: the rest is not reached, and it says so", async () => {
   const root = pc(), { code } = await play(root, ['--game', '1'], { FAKE_DO: '{"start":"fail"}' })
@@ -250,7 +253,7 @@ test('a program opened half way ends the run there, and what passed stays', asyn
   assert.equal(code, 1)
   assert.ok(said.includes('THE RUN FAILED: A copy of today') && said.includes(dev))
   const r = results(root)
-  assert.deepEqual(['guard-stops', 'item-keys', 'overlay-keys', 'essence-marks'].map(id => of(r, id, 1).result), ['PASS', 'PASS', 'NOT REACHED', 'NOT REACHED'])
+  assert.deepEqual(['guard-stops', 'item-keys', 'overlay-keys', 'essence-scan'].map(id => of(r, id, 1).result), ['PASS', 'PASS', 'NOT REACHED', 'NOT REACHED'])
   assert.deepEqual(alive(root), [])
 })
 test('the app only starts with a title, in a folder of the run, and never as a run that is shut', () => {
@@ -270,11 +273,11 @@ test('the app only starts with a title, in a folder of the run, and never as a r
   assert.throws(() => ask(['--log']), /without --title/, 'an empty folder takes over the real settings')
   for (const bad of [undefined, home, path.dirname(home), path.join(home, '../other'), 'data/a']) assert.throws(() => ask(['--title', 'x'], { WOKE_NATIVE_KEPT: bad }), /its folder/, String(bad))
   for (const bad of [undefined, 'data/a', path.dirname(home), path.join(home, 'missing')]) assert.throws(() => ask(['--title', 'x'], { WOKE_TEST_HOME: bad }), /WOKE_TEST_HOME/, String(bad))
-  for (const run of ['import', 'filter-in-game']) assert.throws(() => ask(['--title', 'x'], { WOKE_TEST_ROAMING: kept }, run), /real folders/)
+  for (const run of ['import', 'filter-in-game', 'desktop']) assert.throws(() => ask(['--title', 'x'], { WOKE_TEST_ROAMING: kept }, run), /real folders/)
 })
 test('the list tells what is not written yet, apart from the rest', async () => {
   const root = pc(), list = path.join(root, 'list.json')
-  fs.writeFileSync(list, JSON.stringify({ parts: [{ id: 'league-list', who: 'script', games: [1, 2], run: 'check' }, { id: 'first-setup', who: 'script', games: [1], run: 'import' }, { id: 'travel', who: 'guy', games: [1] }, { id: 'item-keys', who: 'script', games: [1, 2], run: 'game' }] }))
+  fs.writeFileSync(list, JSON.stringify({ parts: [...AREAS.flatMap(a => a.parts).map(p => ({ id: p.id, who: 'script', games: [], run: 'tools' })), { id: 'league-list', who: 'script', games: [1, 2], run: 'check' }, { id: 'first-setup', who: 'script', games: [1], run: 'import' }, { id: 'travel', who: 'guy', games: [1] }, { id: 'item-keys', who: 'script', games: [1, 2], run: 'game' }] }))
   const listed = await play(root, ['--list'], {}, { list })
   assert.match((await play(root, ['--list', '--windows-list', list])).said, /league-list/)
   assert.equal((await play(root, ['--windows-list', path.join(root, 'gone.json')])).code, 2)
@@ -284,11 +287,29 @@ test('the list tells what is not written yet, apart from the rest', async () => 
   assert.equal(code, 0)
   assert.deepEqual(results(root).results.filter(x => x.result === 'NOT WRITTEN').map(x => `${x.id} ${x.game}`), ['league-list 1', 'league-list 2', 'first-setup 1'])
 })
-test('each part has a name of its own and says what it shows, and the pages parts have a time', () => {
-  const parts = AREAS.flatMap(a => a.parts.map(p => [a, p]))
-  assert.equal(new Set(parts.map(([, p]) => p.id)).size, parts.length)
-  for (const [a, p] of parts) assert.ok(p.id && p.proves.shows && (!a.page || p.limit > 0), p.id)
+test('each part has a name of its own, on the list or on none, and says what it shows, and the pages parts have a time', () => {
+  const list = JSON.parse(fs.readFileSync(new URL('../../windows-list.json', import.meta.url), 'utf8')).parts
+  assert.deepEqual(badNames(AREAS, list), [])
+  for (const [a, p] of AREAS.flatMap(a => a.parts.map(p => [a, p]))) assert.ok(p.id && p.proves.shows && (!a.page || p.limit > 0), p.id)
   assert.ok(AREAS.filter(a => a.page).length >= 4)
+})
+test('two parts of one name, or one that is not on the list, end the run before it starts', async () => {
+  const area = (name, ...parts) => ({ name, parts }), on = [{ id: 'a' }, { id: 'b' }]
+  const says = (areas, list = on) => badNames(areas, list).join('\n')
+  assert.equal(says([area('x', { id: 'a' }, { id: 'own', covers: [] }), area('y', { id: 'more', covers: ['b'] })]), '')
+  assert.match(says([area('x', { id: 'a' }), area('y', { id: 'a' })]), /two parts are called "a": one in the area x, one in y/)
+  assert.match(says([area('x', { id: 'a' }), area('y', { id: 'a' })], []), /two parts/, 'also without a list')
+  assert.match(says([area('x', { id: 'aa' })]), /"aa" isn't on the list/)
+  assert.match(says([area('x', { id: 'a', covers: ['a', 'c'] })]), /covers "c", which isn't/)
+  assert.match(says([area('x', { id: 'a' }, { id: 'half', covers: ['a'] })]), /both "a" and "half" say they prove a in PoE 1/)
+  assert.equal(says([area('x', { id: 'a', games: [1] }, { id: 'other', games: [2], covers: ['a'] })]), '', 'one a game')
+  const root = pc(), list = path.join(root, 'list.json')
+  fs.writeFileSync(list, JSON.stringify({ parts: [{ id: 'item-kyes', who: 'script', games: [1], run: 'game' }] }))
+  // With the areas of the pages, whose parts go by their own names.
+  const { code, said } = await play(root, [], { FAKE_DRIVE: 'none' }, { list })
+  assert.equal(code, 2)
+  assert.match(said, /Not started: the parts' names are wrong/)
+  assert.ok(!fs.existsSync(path.join(root, 'starts.txt')) && !fs.existsSync(path.join(root, 'out')))
 })
 test('a tool may wait for two stand-ins, never for the game', () => {
   const home = path.join(pc(), 'data'), kept = path.join(home, 'a')

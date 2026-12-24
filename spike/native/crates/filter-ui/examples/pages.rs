@@ -66,9 +66,14 @@ fn shaken(m: &Market, poe2: bool) -> Market {
     Market { prices: Some(Arc::new(s)), book, ..m.clone() }
 }
 
+static SMALL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 struct Stage(Option<AnyView>);
 impl Render for Stage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().bg(rgb(0x000000)).p(px(4.)).children(self.0.clone()) }
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let d = div().size_full().bg(rgb(0x000000)).p(px(4.)).children(self.0.clone());
+        // At its smallest. A window that isn't shown keeps its first size, so it's its page that shrinks.
+        if SMALL.load(std::sync::atomic::Ordering::Relaxed) { d.w(px(768.)).h(px(428.)) } else { d }
+    }
 }
 
 /// What a shot does before its picture.
@@ -198,6 +203,13 @@ const GEAR: &[Shot] = &[
     ("levelling", &[Go(Tab::Loot, Loot::Levelling)]),
     ("levelling-more", &[Wheel(600., 500., 900.)]),
 ];
+/// The title bar's own menu, and the bar alone.
+const BAR: &[Shot] = &[
+    ("bar-menu", &[Set(|c| c.presets.chancing.on = false), Go(Tab::Loot, Loot::Chancing), Ui(|e, _, cx| { e.sized = true; cx.notify() }), Right(300., 20.)]),
+    ("bar-small", &[Key("escape"), Ui(|e, _, cx| { e.small = true; cx.notify() }), Hover(5., 400.)]),
+    ("bar-small-menu", &[Right(60., 20.)]),
+    ("bar-back", &[Ui(|e, _, cx| { (e.small, e.sized) = (false, false); cx.notify() }), Set(some_rules), Go(Tab::Loot, Loot::OwnRules), Hover(5., 400.)]),
+];
 const GEAR1: &[Shot] = &[("flasks", &[OnGear(Gear::Flasks)]), ("tinctures", &[OnGear(Gear::Tinctures)])];
 const GEAR2: &[Shot] = &[("charms", &[OnGear(Gear::Charms)]), ("lifemana", &[Go(Tab::Loot, Loot::Flasks)])];
 /// The other pages, each as it opens and then unfolded.
@@ -269,12 +281,22 @@ const IN_GAME: &[Shot] = &[
     ("ingame-yours", &[YOURS]), ("ingame-new", &[Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| f.save(cx)))]),
     ("ingame-wrong", &[Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| { f.close_new_file(true, cx); game_has(f, Some("Someone else.filter"), cx) }))]),
     ("ingame-before", &[BEFORE]), ("ingame-before-list", &[Click(700., 829.)]),
+    ("small-saved", &[Ui(small)]), ("small-theirs", &[THEIRS]), ("small-kept", &[Ui(small)]), ("small-restored", &[RESTORED]),
 ];
 /// A filter that isn't ours in the file, and nothing saved here.
 const YOURS: Do = Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| {
     std::fs::write(f.folder().join(f.file()), "Show\n").unwrap();
     f.page_settings(&serde_json::json!({ "folder": f.folder().to_string_lossy() }), cx);
 }));
+/// The window at its smallest, with why the file waits for your save.
+fn small(e: &mut Editor, _: &mut Window, cx: &mut Context<Editor>) { SMALL.store(true, std::sync::atomic::Ordering::Relaxed); e.filter().clone().update(cx, |f, cx| { f.close_new_file(true, cx); f.save(cx) }) }
+const THEIRS: Do = Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| {
+    f.close_new_file(true, cx);
+    std::fs::write(f.folder().join(f.file()), "Show # theirs\n").unwrap();
+    let m = Market { at: Some(woke_filter_ui::store::now()), ..f.market.clone() };
+    f.set_market(m, cx);
+}));
+const RESTORED: Do = Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| if let Some(b) = f.before.first().cloned() { f.put_file_back(&b, cx) }));
 /// Someone else's filter under our name, then a save over it, and the list to put it back from.
 const BEFORE: Do = Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| {
     std::fs::write(f.folder().join(f.file()), "Show\n").unwrap();
@@ -371,7 +393,7 @@ fn main() {
             // Drawing needs the view free, so by the window alone from here.
             let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
             let win: AnyWindowHandle = win.into();
-            let all = |gear: &[Shot], more: &[Shot], card: &[Shot]| [ONE, RULES, GEAR, gear, more, OVER, PRICES, card].concat();
+            let all = |gear: &[Shot], more: &[Shot], card: &[Shot]| [ONE, RULES, GEAR, gear, more, OVER, PRICES, card, BAR].concat();
             for (poe2, in_game, shots) in [(false, false, all(GEAR1, MORE, CARD1)), (true, false, all(GEAR2, MORE2, CARD2)), (false, true, [IN_GAME, IN_GAME1].concat()), (true, true, [IN_GAME, IN_GAME2].concat())] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);

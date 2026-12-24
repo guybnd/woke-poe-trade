@@ -5,6 +5,7 @@ use super::{BOSS_RUNS, Panel, tool_on};
 use super::maps::*;
 use gpui::{AnyElement, ClickEvent, Context, FontWeight, MouseButton, ScrollDelta, ScrollEvent, Window, div, prelude::*, px};
 use std::time::Duration;
+use woke_price::actions::number;
 use woke_price::maps::check::Verdict;
 use woke_price::maps::settings::{Goal, Rating};
 use woke_price::maps::strip::{self, KindFacts, ModRow, Tile};
@@ -276,14 +277,18 @@ impl Panel {
             .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
                 cx.stop_propagation();
                 let y: f32 = match e.delta { ScrollDelta::Lines(l) => l.y, ScrollDelta::Pixels(p) => p.y.into() };
-                if y != 0. && this.strip_edit(|s, at| s.wheel(at, label, y > 0.)) == Some(true) { this.changed(cx) }
+                if y != 0. && this.strip_edit(|s, at| s.wheel(at, label, y > 0.)) == Some(true) {
+                    // Made anew: one being typed in would put its old number back.
+                    this.maps.mins.remove(label);
+                    this.changed(cx)
+                }
             }))
             .into_any_element()
     }
     /// The least a number may be. Kept when Enter is pressed or the box is left, never past the map's own.
     fn min_box(&mut self, label: &'static str, min: Option<f64>, narrow: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if !self.maps.mins.contains_key(label) {
-            let field = cx.new(|cx| { let mut f = Field::number("", window, cx); f.set_colour(ACCENT); f });
+            let field = cx.new(|cx| { let mut f = Field::number("", window, cx).stepped(); f.set_colour(ACCENT); f });
             let events = cx.subscribe_in(&field, window, move |this: &mut Panel, field, e: &FieldEvent, w, cx| match e {
                 FieldEvent::Blur => {
                     let typed = field.read(cx).value();
@@ -294,6 +299,11 @@ impl Panel {
                     this.changed(cx);
                 }
                 FieldEvent::Submit => w.blur(cx),
+                // Kept when the box is left, as a typed one is.
+                FieldEvent::Step(up) => field.update(cx, |f, cx| {
+                    let next = number::wheel(&number::WheelBox { value: f.value(), step: Some(1.), min: Some(0.), ..Default::default() }, *up);
+                    if next.is_some() { f.set_value(next, cx) }
+                }),
                 _ => {}
             });
             self.maps.mins.insert(label, (field, events));

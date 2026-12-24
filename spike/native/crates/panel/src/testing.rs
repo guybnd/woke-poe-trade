@@ -387,7 +387,7 @@ mod troubles {
     #[gpui::test]
     fn an_item_gone_asks_no_more_pages_poe2(cx: &mut TestAppContext) { an_item_gone_asks_no_more_pages(Game::Poe2, "RareItem", cx) }
 
-    /// The arrow: the same ids, but their prices are asked for again, and Bulk starts off.
+    /// The arrow: the same ids, but their prices are asked for again, and Bulk stays on.
     fn searching_anew_reads_the_pages_anew(game: Game, name: &str, cx: &mut TestAppContext) {
         let (site, pages) = sells(|_| None);
         let mut o = searched(game, name, site, cx);
@@ -397,9 +397,8 @@ mod troubles {
         let before = pages.load(Ordering::Relaxed);
         std::thread::sleep(Duration::from_millis(100));
         o.panel.update(o.cx, |p, cx| p.refresh(cx));
-        o.until("the new listings", |p, _| p.settled() && p.loaded() == 20);
-        assert_eq!(pages.load(Ordering::Relaxed) - before, 2);
-        assert!(!o.panel.read_with(o.cx, |p, _| p.is_bulk()));
+        o.until("the new listings", |p, _| p.settled() && p.loaded() == 60 && p.is_bulk());
+        assert_eq!(pages.load(Ordering::Relaxed) - before, 6);
     }
     #[gpui::test]
     fn searching_anew_reads_the_pages_anew_poe1(cx: &mut TestAppContext) { searching_anew_reads_the_pages_anew(Game::Poe1, "rare-ring", cx) }
@@ -466,6 +465,11 @@ mod troubles {
             o.step("search");
             o.until("offers", |p, cx| p.bulk_table().is_some_and(|b| b.read(cx).has_offers()));
             let bulk = o.panel.read_with(o.cx, |p, _| p.bulk_table()).unwrap();
+            // How many: lots of 9, from one to all they have.
+            let many = |o: &mut Open, up: bool| bulk.update(o.cx, |b, cx| { b.step("a", up, cx); b.asked("a") });
+            assert_eq!((many(&mut o, false), many(&mut o, true)), (None, Some(18.)));
+            for _ in 0..20 { many(&mut o, true); }
+            assert_eq!((many(&mut o, true), many(&mut o, false)), (Some(90.), Some(81.)));
             bulk.update(o.cx, |b, cx| b.whisper(0, cx));
             let text = bulk.read_with(o.cx, |b, _| { assert!(b.said().0.unwrap().starts_with("Whispered ")); b.said().1.to_string() });
             o.panel.update(o.cx, |p, cx| p.line_lost("/hideout", cx));
@@ -746,6 +750,47 @@ mod header {
     use std::cell::RefCell;
     use std::rc::Rc;
     use woke_core::Namespace;
+
+    /// Up and Down step a number, clicking into the header's turns it on, and Esc leaves the box before it closes the check.
+    #[gpui::test]
+    fn the_keys_of_a_number_box(cx: &mut TestAppContext) {
+        use crate::numbers::{AddBox, End2, NumberBox};
+        cx.update(|cx| {
+            woke_ui::text_input::bind_keys(cx);
+            cx.bind_keys([gpui::KeyBinding::new("escape", crate::Escape, None)]);
+        });
+        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
+            let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            let on = |o: &mut Open, id| o.panel.update_in(o.cx, |p, w, cx| p.boxes.get(&id).is_some_and(|b| b.0.read(cx).is_focused(w)));
+            let mut o = o;
+            // Only an active window's boxes hear that they're focused.
+            o.cx.update(|w, _| w.activate_window());
+            let level = o.panel.read_with(o.cx, |p, _| p.level_shown());
+            let row = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.hidden.is_none() && f.roll.as_ref().is_some_and(|r| r.min.is_some() && !r.dp)).unwrap().id);
+            o.panel.update(o.cx, |p, cx| p.set_number(NumberBox::Head(level, false), Some(50.), cx));
+            for id in [NumberBox::Head(level, false), NumberBox::Row(row, End2::Min)] {
+                if let NumberBox::Head(n, _) = id { o.panel.update(o.cx, |p, cx| p.switch_num(n, cx)) }
+                o.cx.run_until_parked();
+                let was = o.panel.read_with(o.cx, |p, _| p.number(id)).unwrap();
+                o.panel.update_in(o.cx, |p, w, cx| { use gpui::Focusable; let f = p.boxes[&id].0.focus_handle(cx); w.focus(&f, cx) });
+                o.cx.run_until_parked();
+                assert!(on(&mut o, id));
+                if let NumberBox::Head(n, _) = id { assert!(!o.panel.read_with(o.cx, |p, _| p.num(n)).unwrap().disabled) }
+                o.cx.simulate_keystrokes("up");
+                assert_eq!(o.panel.read_with(o.cx, |p, _| p.number(id)), Some(was + 1.));
+                o.cx.simulate_keystrokes("down");
+                assert_eq!(o.panel.read_with(o.cx, |p, _| p.number(id)), Some(was));
+                o.cx.simulate_keystrokes("escape");
+                o.cx.run_until_parked();
+                assert!(!on(&mut o, id));
+            }
+            // A mod added by hand: from nothing, and never below 0.
+            o.panel.update_in(o.cx, |p, w, cx| p.type_added("life", true, w, cx));
+            let least = NumberBox::Add(AddBox::Min(0));
+            let step = |o: &mut Open, up| o.panel.update(o.cx, |p, cx| { p.set_number(least, Some(1.), cx); p.step(least, up, cx); p.step(least, up, cx); p.number(least) });
+            assert_eq!((step(&mut o, true), step(&mut o, false)), (Some(3.), Some(0.)));
+        }
+    }
 
     /// Letting go of the roll bar leaves you in the box of the end it set.
     #[gpui::test]

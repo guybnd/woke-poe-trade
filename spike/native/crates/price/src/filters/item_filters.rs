@@ -126,7 +126,8 @@ fn ceil_to_bracket(value: f64, brackets: &[f64]) -> f64 {
     brackets[below.max(1) - 1]
 }
 
-fn has_rarity_chip(item: &ParsedItem) -> bool {
+/// Gear, jewels and the other rolled items the trade site sorts by rarity.
+pub fn has_rarity_chip(item: &ParsedItem) -> bool {
     let chip = |c: &ItemCategory| {
         c.is_armour()
             || c.is_weapon()

@@ -7,6 +7,7 @@
 //! `Core::from_page`: its icons are drawn here too, their cards by the page.
 pub mod facts;
 pub mod look;
+pub mod notes;
 mod picture;
 pub mod pins;
 pub mod row;
@@ -21,8 +22,9 @@ pub use view::{HitArea, Play};
 
 use facts::Facts;
 use look::{FromPage, Group, Look, Shown, known};
+use notes::{Back, Notes, Own};
 use pins::{Pins, Where};
-use row::{Away, Click, For, Row, Undo};
+use row::{Away, Click, For, Row};
 use serde_json::{Value, json};
 use shelf::Message;
 use std::collections::{HashMap, HashSet};
@@ -56,6 +58,8 @@ pub enum PlayEvent {
     ShowNews(String),
     /// A box on this area takes the keyboard while you play; none: the game has it back.
     Keyboard(Option<u32>),
+    /// The Undo of a note of the app's own.
+    Undo(Own),
     /// For the page whose icon it is.
     Page(Value),
     /// The loot filter: "level" with its number, "auto", "reload" and so on.
@@ -114,7 +118,6 @@ const WAKE_AFTER: f64 = 20_000.;
 const REST: f64 = 250.;
 /// A pin shows the level just set this long, before it turns solid under the mouse again.
 const JUST_SET: f64 = 1500.;
-const TOAST: f64 = 5_000.;
 /// The page has heard what it was told by then.
 const HEARD_BY: f64 = 2_000.;
 /// How often a counting line is drawn again.
@@ -122,7 +125,7 @@ const TICK: f64 = 500.;
 
 /// Parts of the screen the mouse can be on.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Spot { Icon(Id), Card(Id), Menu(Id), Pin(Id), /** A button of the shelf, or the note. */ Button(u32), Grip, /** The menu a right-click in a card opened. */ Popup }
+pub enum Spot { Icon(Id), Card(Id), Menu(Id), Pin(Id), /** A button of the shelf, or a note. */ Button(u32), Grip, /** The menu a right-click in a card opened. */ Popup }
 impl Spot {
     pub fn number(self) -> u32 {
         let at = |id| row::order(id) as u32;
@@ -141,10 +144,6 @@ impl Spot {
 pub enum Held { /** Until the overlay shuts. */ Click, Key }
 #[derive(Default)]
 struct Lines { list: Vec<Message>, closed: Vec<(String, String)> }
-pub enum Back { Icons(Undo, Option<Value>), Module(String), /** The page's own Undo, by its number; none without one. */ Page(Option<u64>) }
-/// `id`: the icon it is about. A page's can be about none.
-pub struct Toast { pub id: Option<Id>, pub text: String, until: f64, back: Back }
-impl Toast { pub fn undoes(&self) -> bool { !matches!(self.back, Back::Page(None)) } }
 
 /// `r`: left, top, width and height on the overlay.
 #[derive(serde::Deserialize)]
@@ -208,7 +207,7 @@ pub struct Core {
     /// The rest of the shelf's lines are folded out.
     pub all_lines: bool,
     pub asking: Option<Id>,
-    pub toast: Option<Toast>,
+    pub notes: Notes,
     /// The game's window is there; the overlay has the keyboard; a window that covers everything is open.
     pub found: bool,
     pub active: bool,
@@ -223,7 +222,7 @@ impl Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), out: vec![], peeks: vec![] },
             tools: tools::all(game), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, item_menu: None, item_menu_due: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
-            all_lines: false, asking: None, toast: None, found: false, active: false, blocked: false, seen: false,
+            all_lines: false, asking: None, notes: Notes::default(), found: false, active: false, blocked: false, seen: false,
         };
         c.look_again();
         c
@@ -239,7 +238,8 @@ impl Core {
         self.page_clock = None;
         self.lines.clear();
         self.away = Away::default();
-        (self.card, self.menu, self.toast, self.asking) = (None, None, None, None);
+        (self.card, self.menu, self.asking) = (None, None, None);
+        self.notes.clear();
         self.leave_pins();
         self.held.clear();
         self.page_held.clear();
@@ -300,13 +300,13 @@ impl Core {
     fn tool(&self, id: Id) -> Option<&dyn Tool> { self.tools.iter().find(|t| t.id() == id).map(|t| &**t) }
     pub fn place(&self) -> Where { Where::of(self.world.zone.kind) }
     /// Anything to be seen while the game has the keyboard.
-    pub fn wanted(&self) -> bool { self.found && !self.active && (!self.groups().is_empty() || !self.pinned().is_empty() || self.kept().is_some() || (self.toast.is_some() && !self.blocked)) }
+    pub fn wanted(&self) -> bool { self.found && !self.active && (!self.groups().is_empty() || !self.pinned().is_empty() || self.kept().is_some() || self.notes.shown().next().is_some()) }
     /// What that is, for the log.
     pub fn names(&self) -> String {
         let mut all: Vec<String> = self.groups().iter().map(|g| g.host.id.to_string()).collect();
         all.extend(self.pinned().iter().map(|p| format!("{} pinned", p.1)));
         if self.kept().is_some() { all.push("craft pinned".into()) }
-        if self.toast.is_some() { all.push("a note".into()) }
+        if self.notes.shown().next().is_some() { all.push("a note".into()) }
         if all.is_empty() { "nothing".into() } else { all.join(", ") }
     }
     /// With the overlay open the window itself is there.
@@ -574,40 +574,14 @@ impl Core {
         let w = &mut self.world;
         let (said, undo) = self.away.put(&mut w.settings.borrow_mut(), &ids, how, &w.zone, w.now, w.offset);
         w.say(PlayEvent::Changed);
-        self.toast = Some(Toast { id: Some(id), text: format!("{title} dismissed {said}"), until: self.world.now + TOAST, back: Back::Icons(undo, seen) });
+        self.icon_note(id, format!("{title} dismissed {said}"), Back::Icons(undo, seen));
         self.look_again();
     }
     pub fn turn_off(&mut self, id: Id) {
         self.close();
         let Some((module, name)) = self.module(id) else { return };
         self.world.change(|s| s.set_module(&module, false));
-        self.toast = Some(Toast { id: Some(id), text: format!("{name} turned off"), until: self.world.now + TOAST, back: Back::Module(module) });
-        self.look_again();
-    }
-    /// A note of the page's, which is out of sight while you play: `text`, `n`
-    /// (its number), `undo` (it has one), `icon` it is about, `ms` it stays.
-    pub fn note(&mut self, v: &Value) {
-        let Some(text) = v["text"].as_str().filter(|t| !t.is_empty()) else {
-            // The page shows its notes itself again.
-            if matches!(self.toast, Some(Toast { back: Back::Page(_), .. })) { self.toast = None; self.look_again() }
-            return
-        };
-        let id = v["icon"].as_str().and_then(|i| row::ORDER.iter().copied().find(|o| *o == i));
-        let back = Back::Page(v["n"].as_u64().filter(|_| v["undo"] == true));
-        self.toast = Some(Toast { id, text: text.into(), until: self.world.now + v["ms"].as_f64().unwrap_or(TOAST), back });
-        self.look_again();
-    }
-    pub fn undo(&mut self) {
-        match self.toast.take().map(|t| t.back) {
-            Some(Back::Icons(u, seen)) => {
-                self.away.undo(&mut self.world.settings.borrow_mut(), u);
-                if let Some(seen) = seen { self.world.settings.borrow_mut().value["woke"]["seenNews"] = seen }
-                self.world.say(PlayEvent::Changed);
-            }
-            Some(Back::Module(m)) => self.world.change(|s| s.set_module(&m, true)),
-            Some(Back::Page(n)) => if let Some(n) = n { self.world.say(PlayEvent::Page(serde_json::json!({ "do": "note-undo", "arg": n.to_string() }))) },
-            None => return,
-        }
+        self.icon_note(id, format!("{name} turned off"), Back::Module(module));
         self.look_again();
     }
     pub fn bring_back(&mut self, id: Id) {
@@ -660,7 +634,7 @@ impl Core {
     pub fn next(&self) -> Option<f64> {
         let now = self.world.now;
         let mut at: Vec<f64> = self.due.values().map(|d| d.0).collect();
-        at.extend(self.toast.as_ref().map(|t| t.until));
+        at.extend(self.notes.next());
         at.extend(self.rest.map(|r| r.1));
         at.extend(self.tools.iter().filter_map(|t| t.next()));
         at.extend(self.just_set.map(|j| j.1));
@@ -685,7 +659,7 @@ impl Core {
         if let Some((id, _)) = self.rest.filter(|r| r.1 <= now) { (self.rest, self.rested) = (None, Some(id)) }
         if self.item_menu_due.is_some_and(|at| at <= now) { self.shut_item_menu(); }
         if self.just_set.is_some_and(|j| j.1 <= now) { self.just_set = None }
-        if self.toast.as_ref().is_some_and(|t| t.until <= now) { self.toast = None }
+        self.notes.tick(now);
         for l in self.lines.values_mut() { l.list.retain(|m| m.until > now) }
         self.look_again();
     }

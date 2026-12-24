@@ -100,10 +100,7 @@ pub fn make(t: &Tables, cfg: &Config, m: &Market, hold: Option<&StepHold>, start
 }
 /// The text to write, or why the game would reject it.
 pub fn checked(b: &Built) -> Result<String, String> {
-    match validate::problems(b.game, &b.doc).first() {
-        Some(p) => Err(p.to_string()),
-        None => Ok(b.text()),
-    }
+    validate::why_not(b.game, &b.doc).map_or_else(|| Ok(b.text()), Err)
 }
 
 /// The folder, and an order for its writes: they run on other threads, and an
@@ -277,7 +274,7 @@ pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::R
     if m.prices.is_none() || !v["savedSettings"].is_object() || crate::Filter::too_old(m.at) { return Ok(false) }
     let mut kept = v.clone();
     let profiles = Profiles::read(v, game);
-    if before::waits_for_save(disk, &profiles.file(profiles.active())) { return Ok(false) }
+    if before::waits_for_save(disk, &profiles.file(profiles.active())).is_some() { return Ok(false) }
     let Some(cfg) = as_saved(&profiles, game) else { return Ok(false) };
     // Another build than it was saved with waits for Save, as your changes do.
     let saved = kept.as_object().and_then(last_save);
@@ -345,6 +342,33 @@ mod tests {
         unhold(&d, "a.filter");
         assert_eq!(held(), None);
         assert!(!Disk::new(&dir, Game::Poe1).in_game());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    /// A test that names a real folder, in the page's settings or the filter's own, ends there and then.
+    #[test]
+    fn a_test_never_saves_outside_its_own_folders() {
+        const PART: &str = "WOKE_FILTERS_WHERE";
+        let two = |g: &str| if g == "poe2" { Game::Poe2 } else { Game::Poe1 };
+        if let Ok(part) = std::env::var(PART) {
+            let (how, game) = part.split_once(' ').unwrap();
+            let (home, kept) = (woke_home::at("Documents/My Games/PoE").unwrap(), PathBuf::from(std::env::var_os(woke_home::KEPT).unwrap()));
+            let outside = kept.parent().unwrap().join("the player's");
+            let disk = Disk::new(&kept, two(game));
+            if how == "saved" { disk.turn("settings.json").write(&json!({ "folder": outside }).to_string()).unwrap() }
+            let disk = Disk::for_game(&kept, two(game), if how == "home" { outside.clone() } else { home });
+            if how == "named" { disk.in_folder(outside.to_str()); }
+            return;
+        }
+        let dir = temp("outside");
+        for d in ["home/Documents/My Games/PoE", "kept", "the player's"] { std::fs::create_dir_all(dir.join(d)).unwrap() }
+        for game in ["poe1", "poe2"] {
+            for (how, code) in [("fine", 0), ("named", woke_home::REFUSED), ("saved", woke_home::REFUSED), ("home", woke_home::REFUSED)] {
+                let run = std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", "store::tests::a_test_never_saves_outside_its_own_folders", "--nocapture"])
+                    .env(PART, format!("{how} {game}")).env(woke_home::HOME, dir.join("home")).env(woke_home::KEPT, dir.join("kept")).env_remove("WOKE_APP_ID").output().unwrap();
+                assert_eq!(run.status.code(), Some(code), "{how} {game}: {}", String::from_utf8_lossy(&run.stderr));
+                let _ = std::fs::remove_dir_all(dir.join("kept/loot"));
+            }
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]

@@ -196,10 +196,10 @@ impl Play {
                     if kept::keep_word(one, false, cx) { cx.stop_propagation() }
                 });
             }).absolute().size_0();
-            div().child(keep).when(!kept::word_kept(key, cx), |d| d.child(div().absolute().left(at.x).top(at.y).shadow(shade()).child(k.card.draw(&ink))))
+            div().child(keep).when(!kept::word_kept(key, cx), |d| d.child(div().absolute().left(at.x).top(at.y).shadow(shade()).children(woke_ui::places::spot(|| "word card")).child(k.card.draw(&ink))))
         }).collect::<Vec<_>>();
         // Only a held one takes the mouse.
-        let tip = div().absolute().left(px(x - AROUND)).top(px(y - AROUND)).child(div().absolute().left(px(AROUND)).top(px(AROUND)).w(px(w)).h(px(h)).shadow(shade()).when(held, |d| d.occlude())).child(own.view.clone());
+        let tip = div().absolute().left(px(x - AROUND)).top(px(y - AROUND)).child(div().absolute().left(px(AROUND)).top(px(AROUND)).w(px(w)).h(px(h)).shadow(shade()).when(held, |d| d.occlude()).children(woke_ui::places::spot(|| if held { "row tooltip held" } else { "row tooltip" }))).child(own.view.clone());
         Some(deferred(div().absolute().inset_0().child(tip).children(words)).with_priority(4).into_any_element())
     }
     /// The menu of something in a card, where the mouse asked for it (ui/OverlayLayer.vue).

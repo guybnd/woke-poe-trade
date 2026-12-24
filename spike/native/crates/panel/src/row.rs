@@ -214,7 +214,7 @@ impl Panel {
                     .children(self.oil_price(f)).child(ends)))
             .when(more, |d| d.child(div().flex().items_center().gap(px(8.)).mt(px(4.)).pl(px(20.)).children(hidden).children(fractured).children(choice)
                 .child(match bar { Some(bar) => bar, None => div().flex_1().into_any_element() }).children(pick)))
-            .children(f.reminder_text.as_ref().map(|t| div().ml(px(20.)).body(MD).italic().text_color(DIM).truncate().child(t.clone())))
+            .children(f.reminder_text.as_ref().map(|t| div().placed("reminder").ml(px(20.)).body(MD).italic().text_color(DIM).truncate().tooltip(tip(t.clone())).child(t.clone())))
             .children(past.map(|t| div().ml(px(20.)).body(MD).text_color(MAGIC).child(t)))
             .into_any_element()
     }

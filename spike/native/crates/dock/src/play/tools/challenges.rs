@@ -4,6 +4,7 @@ use super::super::view::Ink;
 use super::super::{Id, PlayEvent, Tool, World};
 use gpui::{AnyElement, SharedString, div, prelude::*, relative};
 use serde_json::json;
+use woke_ui::places::Placed as _;
 use woke_ui::theme::*;
 use woke_ui::widgets::{tip, whole};
 use crate::DIM;
@@ -49,10 +50,10 @@ impl Tool for Challenges {
         let sum = &own["summary"];
         let head = |key: String| ink.row(6.).justify_between().px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(4.)).child(div().text_size(ink.px(11.5)).text_color(DIM).child(key));
         if !sum.is_object() { return div().px(ink.px(12.)).py(ink.px(6.)).text_size(ink.px(11.5)).text_color(DIM).child("Open the guide once to see your next challenges.").into_any_element() }
-        if !self.fresh(w) { return head(league(&w.league).unwrap_or(w.league.clone())).id("new-league").tooltip(tip("A new league started: open the guide to see its challenges")).child(ink.chip().child("0")).into_any_element() }
+        if !self.fresh(w) { return head(league(&w.league).unwrap_or(w.league.clone())).placed("new-league").tooltip(tip("A new league started: open the guide to see its challenges")).child(ink.chip().child("0")).into_any_element() }
         let next = sum["next"].as_array().cloned().unwrap_or_default();
         let synced = own["lastSynced"].as_f64().filter(|t| *t > 0.).map(|t| ago(t, w.now))
-            .map(|t| ink.chip().child(ink.sign("fa-sync-alt", 11.)).child(t.clone()).id("synced").tooltip(tip(format!("Synced from your profile {t}. The list is from when you last opened the guide."))));
+            .map(|t| ink.chip().child(ink.sign("fa-sync-alt", 11.)).child(t.clone()).placed("synced").tooltip(tip(format!("Synced from your profile {t}. The list is from when you last opened the guide."))));
         let none = next.is_empty().then(|| div().px(ink.px(12.)).py(ink.px(2.)).child(format!("All {} done.", sum["total"])));
         div().pb(ink.px(4.)).child(head("Next".into()).children(synced)).children(next.into_iter().map(|c| {
             let (have, need) = (c["have"].as_f64(), c["need"].as_f64());

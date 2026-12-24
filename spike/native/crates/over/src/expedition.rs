@@ -89,6 +89,21 @@ impl Expedition {
         rows.iter().flat_map(|r| &r.0.keys).map(|k| (off(&k.rect), k)).filter(|k| k.0 < 0.75).min_by(|a, b| a.0.total_cmp(&b.0)).map(|k| k.1.carry_id.clone())
     }
 
+    /// For a test.
+    pub fn says(&self) -> Value {
+        match self.seen.as_ref().filter(|_| self.running) {
+            None => Value::Null,
+            Some(Seen::Combos { rows, best, .. }) => {
+                let rows: Vec<Value> = rows.iter().map(|(row, _, pays)| {
+                    let keys: Vec<Value> = row.keys.iter().map(|k| json!({ "says": k.says(), "mark": k.mark, "top": k.top_pick, "at": [k.rect.x + k.rect.width / 2., k.rect.y + k.rect.height / 2.] })).collect();
+                    json!({ "pays": pays.as_ref().map(|p| &p.0), "chaos": pays.as_ref().and_then(|p| p.1), "keys": keys })
+                }).collect();
+                json!({ "rows": rows, "best": best })
+            }
+            Some(Seen::Rumours { lines, best, .. }) => json!({ "rumours": lines.iter().map(|(_, r)| r.map(|r| [&r.name, &r.map, &r.rating])).collect::<Vec<_>>(), "best": best }),
+            Some(Seen::Map { title, rumour, .. }) => json!({ "map": title, "rumour": rumour.map(|r| [&r.name, &r.map, &r.rating]) }),
+        }
+    }
     pub fn draw(&self, s: &Sources, rates: &Rates, all: Size<Pixels>, places: &Places, tips: Tips) -> Vec<AnyElement> {
         let poe2 = s.settings.borrow().poe2();
         match &self.seen {

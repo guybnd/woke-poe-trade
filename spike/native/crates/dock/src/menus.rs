@@ -61,7 +61,7 @@ impl Dock {
     fn line(&self, sign: char, words: impl Into<SharedString>, on: bool, bad: bool, cx: &mut Context<Self>, act: impl Fn(&mut Dock, &mut Window, &mut Context<Dock>) + 'static) -> AnyElement {
         let words = words.into();
         let tint = if bad { DOWN } else if on { FG } else { FAINT };
-        div().id(words.clone()).flex().flex_none().items_center().gap(px(9.)).h(look::row_height()).px(px(8.)).rounded(px(2.)).whitespace_nowrap().text_color(tint)
+        div().placed(words.clone()).flex().flex_none().items_center().gap(px(9.)).h(look::row_height()).px(px(8.)).rounded(px(2.)).whitespace_nowrap().text_color(tint)
             .when(on, |d| d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).on_click(cx.listener(move |this, _, w, cx| act(this, w, cx))))
             .child(div().w(px(14.)).flex().justify_center().child(icon(sign, MD).text_color(if bad { DOWN } else if on { DIM } else { FAINT }))).child(words).into_any_element()
     }
@@ -90,7 +90,7 @@ impl Dock {
         }
         if self.renaming {
             of.push(div().flex().flex_none().gap(px(4.)).p(px(2.)).child(div().flex_1().min_w_0().h(look::tall(26.)).px(px(8.)).flex().items_center().bg(c(0x1d1a16)).border_1().border_color(LINE_STRONG).rounded(px(2.)).child(self.name.clone()))
-                .child(div().id("save-name").h(look::tall(26.)).px(px(8.)).flex().items_center().rounded(px(2.)).cursor_pointer().text_color(DIM).hover(|s| s.bg(PANEL_3).text_color(FG)).child(icon('\u{f00c}', MD))
+                .child(div().placed("save-name").h(look::tall(26.)).px(px(8.)).flex().items_center().rounded(px(2.)).cursor_pointer().text_color(DIM).hover(|s| s.bg(PANEL_3).text_color(FG)).child(icon('\u{f00c}', MD))
                     .on_click(cx.listener(|this, _, _, cx| this.rename(cx)))).into_any_element());
         } else if !tab.icon_only {
             let name = tab.name.clone();
@@ -141,7 +141,7 @@ impl Dock {
     fn layout_menu(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let (flat, size) = { let s = self.settings.borrow(); (s.dock_flat(), s.dock_size()) };
         let head = |t: &'static str| div().flex().items_center().gap(px(6.)).px(px(8.)).pt(px(5.)).pb(px(3.)).text_size(SM).text_color(DIM).child(t);
-        let chip = |t: String, on: bool| div().id(SharedString::from(t.clone())).flex_1().h(look::tall(26.)).flex().items_center().justify_center().label(MD).border_1().rounded(px(2.)).cursor_pointer()
+        let chip = |t: String, on: bool| div().placed(SharedString::from(t.clone())).flex_1().h(look::tall(26.)).flex().items_center().justify_center().label(MD).border_1().rounded(px(2.)).cursor_pointer()
             .map(|d| if on { d.bg(CHIP_ON).border_color(FRAME_HI).text_color(GOLD_HI) } else { d.bg(CHIP_GROUND).border_color(CHIP_LINE).text_color(DIM) })
             .hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI)).child(t);
         let row = || div().flex().flex_none().gap(px(4.)).px(px(6.)).pb(px(5.));
@@ -151,7 +151,7 @@ impl Dock {
         let step = |sign: char, name: &'static str, by: i64| {
             let (to, me) = ((looks.size + by).clamp(UI_SIZES.0, UI_SIZES.1), me.clone());
             let on = to != looks.size;
-            div().id(name).flex_1().min_h(px(26.)).flex().items_center().justify_center().border_1().rounded(px(2.)).bg(CHIP_GROUND).border_color(CHIP_LINE).text_color(if on { DIM } else { FAINT }).child(icon(sign, SM)).tooltip(tip(name))
+            div().placed(name).flex_1().min_h(px(26.)).flex().items_center().justify_center().border_1().rounded(px(2.)).bg(CHIP_GROUND).border_color(CHIP_LINE).text_color(if on { DIM } else { FAINT }).child(icon(sign, SM)).tooltip(tip(name))
                 .when(on, |d| d.cursor_pointer().hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI)).on_click(move |_, _, cx| me.update(cx, |this, cx| this.set_looks(Looks { size: to, ..looks }, cx))))
         };
         div().flex().flex_col().line_height(px(20.))

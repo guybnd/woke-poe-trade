@@ -147,6 +147,7 @@ export interface Toast {
   beside?: { top: number, bottom: number }
   // Takes the mouse while it's over it, so Undo can be clicked in game.
   clickable: boolean
+  since: number
   until: number
   // The dock icon it belongs to: the native app shows it there while the page is off screen.
   icon?: string
@@ -178,6 +179,7 @@ export function toast (text: string, opts: { undo?: () => void, anchor?: Element
     y: r ? r.bottom - 10 : opts.center ? Math.round(window.innerHeight * 0.3) : window.innerHeight - 80,
     beside: r && opts.dock ? { top: r.top, bottom: r.bottom } : over && { top: over.top, bottom: over.bottom },
     clickable: opts.dock === true && opts.undo != null,
+    since: Date.now(),
     until: Date.now() + ms,
     icon: of?.dock ?? of?.nativeCard
   }

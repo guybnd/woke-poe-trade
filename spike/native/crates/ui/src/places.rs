@@ -12,10 +12,13 @@ thread_local! {
     static TOLD: RefCell<String> = const { RefCell::new(String::new()) };
 }
 pub fn on() { ON.set(true) }
+pub fn is_on() -> bool { ON.get() }
 /// What lies over the game by itself, from the game window's corner: `marks where [[x, y, w, h], ...]`.
 pub fn marks(all: impl IntoIterator<Item = [i32; 4]>) {
     if ON.get() { println!("marks where {}", serde_json::json!(all.into_iter().collect::<Vec<_>>())) }
 }
+/// A line for a test to read, made only in one.
+pub fn say(line: impl FnOnce() -> String) { if ON.get() { println!("{}", line()) } }
 fn note(kind: usize, name: String, b: Bounds<Pixels>, scale: f32) {
     let px = |v: Pixels| (f32::from(v) * scale).round() as i32;
     NOW.with_borrow_mut(|n| n[kind].push((name, [px(b.origin.x), px(b.origin.y), px(b.size.width), px(b.size.height)])));
@@ -64,6 +67,7 @@ mod tests {
     fn says_a_place_once_and_that_it_went() {
         let b = Bounds { origin: point(px(10.), px(20.)), size: size(px(30.), px(12.)) };
         put("button undo", b, 1.5);
+        say(|| panic!("no line is made"));
         assert!(NOW.take()[0].is_empty() && spot(|| -> String { panic!("no name is made") }).is_none(), "off");
         on();
         assert!(spot(|| "a").is_some() && word(|| "a").is_some());

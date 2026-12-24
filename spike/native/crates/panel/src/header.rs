@@ -7,6 +7,7 @@ use woke_core::data::Namespace;
 use woke_core::parser::item::ItemRarity;
 use woke_net::prices::lookup::is_valuable_base;
 use woke_price::actions::rarity::{self, Step};
+use woke_price::filters::item_filters::has_rarity_chip;
 use woke_price::*;
 use woke_ui::look;
 use woke_ui::theme::*;
@@ -68,7 +69,7 @@ impl Panel {
     }
     /// The colour of the rarity searched, else the item's own.
     fn heading_colour(&self) -> Rgba {
-        match self.preset().filters.rarity.as_ref().filter(|r| !r.disabled).map(|r| r.value.as_str()) {
+        match self.preset().filters.rarity.as_ref().filter(|r| !r.disabled && has_rarity_chip(&self.item)).map(|r| r.value.as_str()) {
             Some("normal") => NORMAL,
             Some("magic") => MAGIC,
             Some("rare") => RARE,
@@ -94,7 +95,7 @@ impl Panel {
         let colours = self.preset().filters.socket_colours.is_some()
             .then(|| Num::COLOURS.into_iter().filter_map(|n| self.num_chip(n, true, window, cx)).collect::<Vec<_>>());
 
-        let captioned = self.preset().filters.corrupted.is_some() || self.preset().filters.rarity.is_some();
+        let captioned = self.preset().filters.corrupted.is_some() || (self.preset().filters.rarity.is_some() && has_rarity_chip(&self.item));
         let whole = base.as_ref().map(|b| format!("{name}\n{b}")).unwrap_or_else(|| name.to_string());
         let cluster = self.cluster_size();
         let title = match cluster {
@@ -179,7 +180,7 @@ impl Panel {
                     this.changed(cx);
                 })).into_any_element());
         }
-        if let Some(r) = &f.rarity && self.item.rarity != Some(ItemRarity::Unique) {
+        if let Some(r) = &f.rarity && has_rarity_chip(&self.item) {
             let poe2 = self.data.is_poe2();
             let step = Step::of(r);
             let (ink, orb) = match step {
@@ -197,6 +198,13 @@ impl Panel {
                 .when_some(ink, |d, ink| d.border_color(ink).text_color(ink).bg(gpui::Rgba { a: 0.12, ..ink })).child(caption("RARITY"))
                 .gap(px(5.)).child(self.orb(orb, 16.)).child(div().min_w(px(53.)).text_center().child(word))
                 .on_click(cx.listener(move |this, _, _, cx| { this.edit(cx, |p| p.step_rarity(base && !p.item.is_unidentified)) })).into_any_element());
+        }
+        // Not one the site sorts by rarity: on or off.
+        else if let Some(r) = f.rarity.as_ref().filter(|r| r.value == "magic") {
+            out.push(chip("rarity", !r.disabled).child("Magic").on_click(cx.listener(|this, _, _, cx| {
+                if let Some(r) = &mut this.preset_mut().filters.rarity { r.disabled = !r.disabled }
+                this.changed(cx);
+            })).into_any_element());
         }
         // Lit means: this one only.
         type Get = fn(&mut ItemFilters) -> Option<&mut Switch>;

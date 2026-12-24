@@ -105,6 +105,16 @@ impl Ocr {
         Ok(())
     }
 
+    /// A read is about to come: its process starts now, beside the work before
+    /// it. Until it's there, `lines`, `loaded` and `rest` wait for it.
+    pub fn soon(self: &Arc<Self>) {
+        // Held: it's being read with, so it's there.
+        if self.helper.is_none() || !self.apart.try_lock().is_ok_and(|a| a.is_none()) || !self.there() { return }
+        let me = self.clone();
+        // It fails again, and says so, at the read.
+        let _ = std::thread::Builder::new().name("woke-reader-start".into()).spawn(move || me.warm());
+    }
+
     /// The text of each, in order.
     pub fn lines(&self, lines: &[Line]) -> Result<Vec<String>, String> {
         if lines.is_empty() { return Ok(vec![]) }
