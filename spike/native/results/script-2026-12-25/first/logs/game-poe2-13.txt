@@ -1,0 +1,355 @@
+   0.03  ## screen 2560 1440 144
+   0.70    app: overlay where {"areas":[],"words":[]}
+   0.70    app: dock where {"areas":[],"words":[]}
+   0.70    app: game: Woke test 2
+   0.70    app: rig focus game=true overlay=false
+   0.70    app: window kept up by: nothing
+   0.71    app: data: read in 7.4 ms
+   0.73    app: ready
+   2.68    app: tools: none open, the browser window rests
+   8.93  ## ready
+   8.93    app: window kept up by: rig
+   8.93    app: rig did areas on: open=false active=false pinned=false hidden=false
+   9.08  PASS the window shows and the game keeps the keyboard: 
+   9.20    app: rig over [1]
+   9.21    app: rig hover 1 true
+   9.33    app: rig click 1
+   9.33    app: rig pressed 1 at 200,250
+   9.39    app: rig let go outside 2
+   9.39    app: rig let go outside 3
+   9.39    app: rig let go 1
+   9.39    app: click on a place: in front is the game (0x400868), the overlay is shut
+   9.55  PASS OPEN QUESTION 1a: a click on a place reaches our window, and the game keeps the keyboard: app ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place: in front is the game (0x400868), the overlay is shut"], game [], in front WokeActsGame 0x400868 of process 23628
+   9.55    app: rig over []
+   9.55    app: rig hover 1 false
+   9.68    app: rig over [3]
+   9.68    app: rig hover 3 true
+   9.80    app: rig click 3
+   9.80    app: rig pressed 3 at 200,550
+   9.81    app: the overlay (0x1e509f0) is made active while shut: in front is the overlay (0x1e509f0), the overlay is shut
+   9.86    app: rig let go outside 1
+   9.86    app: rig let go outside 2
+   9.86    app: rig let go 3
+   9.86    app: click on a place: in front is the overlay (0x1e509f0), the overlay is shut
+  10.52  PASS OPEN QUESTION 1b: our window comes to the front after such a click: ["rig over [3]", "rig hover 3 true", "rig click 3", "rig pressed 3 at 200,550", "the overlay (0x1e509f0) is made active while shut: in front is the overlay (0x1e509f0), the overlay is shut", "rig let go outside 1", "rig let go outside 2", "rig let go 3", "click on a place: in front is the overlay (0x1e509f0), the overlay is shut"], in front Zed::Window 0x1e509f0 of process 3748
+  10.52    app: rig typed a
+  10.52    app: rig hover 3 false
+  10.60    app: rig typed b
+  10.68    app: rig typed enter
+  11.13  PASS typing lands in the box, and Enter gives the keyboard back: ["rig typed a", "rig hover 3 false", "rig typed b", "rig typed enter"]
+  11.13  PASS the game got none of it, and the overlay didn't open: []
+  11.13  PASS no key stuck after a box: the game thinks [], Windows says []
+  11.13    app: rig over []
+  11.25    app: rig over [1]
+  11.25    app: rig hover 1 true
+  11.37    app: rig hangs
+  13.09  PASS OPEN QUESTION 2: with our window hung, clicks off every place reach the game, at once and later: at once ["press", "let go"], a second later ["press", "let go"], in front WokeActsGame 0x400868 of process 23628
+  15.37    app: rig did hang 4000: open=false active=false pinned=false hidden=false
+  15.37    app: rig hover 1 false
+  15.37    app: rig over []
+  16.71    app: rig over [1]
+  16.72    app: rig hover 1 true
+  16.84    app: rig click 1
+  16.84    app: rig pressed 1 at 200,250
+  16.90    app: rig let go outside 2
+  16.90    app: rig let go outside 3
+  16.90    app: rig let go 1
+  16.90    app: click on a place: in front is the game (0x400868), the overlay is shut
+  17.06  PASS after the hang the place works again and is drawn: ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place: in front is the game (0x400868), the overlay is shut"]
+  17.06    app: rig over []
+  17.06    app: rig hover 1 false
+  17.41  PASS a click beside the places is the game's: ["press", "let go"]
+  17.41    app: rig did areas on: open=false active=false pinned=false hidden=false
+  17.56    app: window kept up by: nothing
+  17.56    app: rig did areas off: open=false active=false pinned=false hidden=false
+  17.71    app: rig did restore on: open=false active=false pinned=false hidden=false
+  17.98    app: rig did state: open=false active=false pinned=false hidden=false
+  18.13  ## end dock-places rested
+  18.13    app: window kept up by: rig
+  18.13    app: rig did areas on: open=false active=false pinned=false hidden=false
+  18.40    app: rig over [1]
+  18.41    app: rig hover 1 true
+  18.65  PASS the mouse on a place is seen there, with the hand as its pointer: ["rig over [1]", "rig hover 1 true"], hand true
+  18.65    app: rig click 1
+  18.65    app: rig pressed 1 at 241,273
+  18.71    app: rig let go outside 2
+  18.71    app: rig let go outside 3
+  18.71    app: rig let go 1
+  18.71    app: click on a place: in front is the game (0x400868), the overlay is shut
+  18.87  PASS a click lands where the mouse is: ["rig click 1", "rig pressed 1 at 241,273", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place: in front is the game (0x400868), the overlay is shut"]
+  18.87    app: rig right 1 at 241,273
+  19.03    app: rig wheel 1 up at 241,273
+  19.13    app: rig wheel 1 down at 241,273
+  19.23  PASS so do a right click and the wheel, up and down: app ["rig right 1 at 241,273", "rig wheel 1 up at 241,273", "rig wheel 1 down at 241,273"], game [], in front WokeActsGame 0x400868 of process 23628
+  19.23    app: rig over []
+  19.23    app: rig hover 1 false
+  19.36  PASS the mouse gone from the place is seen too: ["rig over []", "rig hover 1 false"]
+  19.48    app: rig over [1]
+  19.48    app: rig hover 1 true
+  19.60    app: rig click 1
+  19.60    app: rig pressed 1 at 200,250
+  19.66    app: rig over []
+  19.66    app: rig hover 1 false
+  19.79    app: rig let go outside 1
+  19.79    app: rig let go outside 2
+  19.79    app: rig let go outside 3
+  19.79    app: click on a place: in front is the game (0x400868), the overlay is shut
+  19.95  PASS a drag from a place ends outside it for us, and the game gets nothing of it: app ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig over []", "rig hover 1 false", "rig let go outside 1", "rig let go outside 2", "rig let go outside 3", "click on a place: in front is the game (0x400868), the overlay is shut"], game [], in front WokeActsGame 0x400868 of process 23628
+  20.17  PASS the next click there is the game's again: ["press", "let go"]
+  20.39  PASS the wheel beside the places isn't ours: []
+  20.39    app: rig did moves: open=false active=false pinned=false hidden=false
+  20.54    app: rig over [1]
+  20.55    app: rig hover 1 true
+  20.67    app: rig click 1
+  20.67    app: rig pressed 1 at 200,250
+  20.73    app: rig over []
+  20.73    app: rig hover 1 false
+  20.73    app: rig over [1]
+  20.73    app: rig hover 1 true
+  20.85    app: rig over []
+  20.85    app: rig hover 1 false
+  20.85    app: rig over [1]
+  20.85    app: rig hover 1 true
+  20.97    app: rig over []
+  20.97    app: rig hover 1 false
+  20.97    app: rig over [1]
+  20.97    app: rig hover 1 true
+  21.09    app: rig let go outside 2
+  21.09    app: rig let go outside 3
+  21.09    app: rig dragged to 1000,550
+  21.09    app: rig let go 1
+  21.09    app: click on a place: in front is the game (0x400868), the overlay is shut
+  21.30  PASS a place dragged across the screen goes along to the end: app ["rig did moves: open=false active=false pinned=false hidden=false", "rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig over []", "rig hover 1 false", "rig over [1]", "rig hover 1 true", "rig over []", "rig hover 1 false", "rig over [1]", "rig hover 1 true", "rig over []", "rig hover 1 false", "rig over [1]", "rig hover 1 true", "rig let go outside 2", "rig let go outside 3", "rig dragged to 1000,550", "rig let go 1", "click on a place: in front is the game (0x400868), the overlay is shut"], game [], in front WokeActsGame 0x400868 of process 23628
+  21.43    app: rig click 1
+  21.43    app: rig pressed 1 at 1110,610
+  21.49    app: rig let go outside 2
+  21.49    app: rig let go outside 3
+  21.49    app: rig dragged to 1000,550
+  21.49    app: rig let go 1
+  21.49    app: click on a place: in front is the game (0x400868), the overlay is shut
+  21.65  PASS and takes clicks where it is now: app ["rig click 1", "rig pressed 1 at 1110,610", "rig let go outside 2", "rig let go outside 3", "rig dragged to 1000,550", "rig let go 1", "click on a place: in front is the game (0x400868), the overlay is shut"], game []
+  21.65    app: rig did areas on: open=false active=false pinned=false hidden=false
+  21.65    app: rig over []
+  21.65    app: rig hover 1 false
+  21.92    app: rig over [2]
+  22.04    app: rig did takes on: open=false active=false pinned=false hidden=false
+  22.05    app: rig hover 2 true
+  22.20    app: rig click 2
+  22.20    app: rig pressed 2 at 200,400
+  22.26    app: rig let go outside 1
+  22.26    app: rig let go outside 3
+  22.26    app: rig let go 2
+  22.26    app: click on a place: in front is the game (0x400868), the overlay is shut
+  22.42  PASS a place that starts taking clicks under a still mouse has the next one: app ["rig over [2]", "rig did takes on: open=false active=false pinned=false hidden=false", "rig hover 2 true", "rig click 2", "rig pressed 2 at 200,400", "rig let go outside 1", "rig let go outside 3", "rig let go 2", "click on a place: in front is the game (0x400868), the overlay is shut"], game [], in front WokeActsGame 0x400868 of process 23628
+  22.42    app: rig did areas on: open=false active=false pinned=false hidden=false
+  22.42    app: rig hover 2 false
+  22.57    app: rig over []
+  22.69    app: rig over [1]
+  22.69    app: rig hover 1 true
+  22.81    app: rig click 1
+  22.81    app: rig pressed 1 at 200,250
+  22.87    app: window kept up by: nothing
+  22.87    app: rig did areas off: open=false active=false pinned=false hidden=false
+  22.87    app: rig over []
+  22.87    app: rig let go outside 1
+  22.87    app: rig let go outside 2
+  22.87    app: rig let go outside 3
+  22.87    app: rig hover 1 false
+  22.88    app: rig hover 1 true
+  23.02    app: rig let go outside 2
+  23.02    app: rig let go outside 3
+  23.02    app: rig let go 1
+  23.02    app: click on a place: in front is the game (0x400868), the overlay is shut
+  23.53  PASS the place gone in the middle of a press leaves nothing behind: ["press", "let go"]
+  23.53    app: window kept up by: rig
+  23.53    app: rig did areas on: open=false active=false pinned=false hidden=false
+  23.68    app: window kept up by: nothing
+  23.68    app: rig did areas off: open=false active=false pinned=false hidden=false
+  23.83    app: rig did restore on: open=false active=false pinned=false hidden=false
+  24.10    app: rig did state: open=false active=false pinned=false hidden=false
+  24.25  ## end dock-mouse rested
+  24.26    app: window kept up by: rig
+  24.26    app: rig did areas on: open=false active=false pinned=false hidden=false
+  24.53    app: rig did says /invite Someone: open=false active=false pinned=false hidden=false
+  24.68    app: rig over [1]
+  24.80    app: rig click 1
+  24.80    app: rig pressed 1 at 200,250
+  24.80    app: rig line 1 asked
+  24.81    app: rig line 1 sent
+  24.86    app: rig let go outside 2
+  24.86    app: rig let go outside 3
+  24.86    app: rig let go 1
+  24.86    app: click on a place: in front is the game (0x400868), the overlay is shut
+  25.93  PASS a click on a place that types a line: once, with the game in front all along: app ["rig did says /invite Someone: open=false active=false pinned=false hidden=false", "rig over [1]", "rig click 1", "rig pressed 1 at 200,250", "rig line 1 asked", "rig line 1 sent", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place: in front is the game (0x400868), the overlay is shut"], game ["+Enter", "-Enter", "+Ctrl", "+V", "paste[/invite Someone]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0x400868 of process 23628
+  25.93  PASS no key stuck after a line asked for by a click: the game thinks [], Windows says []
+  25.93    app: rig did areas on: open=false active=false pinned=false hidden=false
+  26.09    app: rig over []
+  26.09    app: rig hover 1 false
+  27.33    app: nobody had the front, so the game was asked back: SetForegroundWindow returned true
+  27.33    app: hotkey F5
+  28.57  PASS nobody in front: F5 brings the game back and types its line once: app ["nobody had the front, so the game was asked back: SetForegroundWindow returned true", "hotkey F5"], game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0x400868 of process 23628
+  28.57  PASS no key stuck after F5 with nobody in front: the game thinks [], Windows says []
+  28.57    app: rig did says /invite Someone: open=false active=false pinned=false hidden=false
+  29.95    app: rig over [1]
+  29.95    app: rig hover 1 true
+  30.07    app: rig click 1
+  30.07    app: rig pressed 1 at 200,250
+  30.07    app: rig line 2 asked
+  30.07    app: nobody had the front, so the game was asked back: SetForegroundWindow returned true
+  30.13    app: rig let go outside 2
+  30.13    app: rig let go outside 3
+  30.13    app: rig let go 1
+  30.13    app: click on a place: in front is the game (0x400868), the overlay is shut
+  30.24    app: rig line 2 sent
+  31.49  PASS nobody in front: a click on a place brings the game back and types its line once: app ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig line 2 asked", "nobody had the front, so the game was asked back: SetForegroundWindow returned true", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place: in front is the game (0x400868), the overlay is shut", "rig line 2 sent"], game ["+Enter", "-Enter", "+Ctrl", "+V", "paste[/invite Someone]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0x400868 of process 23628
+  31.49  PASS no key stuck after a click on a place with nobody in front: the game thinks [], Windows says []
+  31.49    app: rig did areas on: open=false active=false pinned=false hidden=false
+  31.64    app: rig over []
+  31.64    app: rig hover 1 false
+  32.69    app: memory: spare parts given back in 0.2 ms
+  32.88    app: rig did chat hello: open=false active=false pinned=false hidden=false
+  32.88    app: nobody had the front, so the game was asked back: SetForegroundWindow returned false
+  32.88    app: dropped a chat command: the game didn't take the keyboard
+  32.88    app: rig dropped hello
+  32.88    app: rig why away
+  32.88    app: window kept up by: rig, dock
+  32.88    app: dock over the game: a note
+  34.67  PASS nobody in front: a line with no key or click behind it is dropped and told, and not typed later: app ["rig did chat hello: open=false active=false pinned=false hidden=false", "nobody had the front, so the game was asked back: SetForegroundWindow returned false", "dropped a chat command: the game didn't take the keyboard", "rig dropped hello", "rig why away", "window kept up by: rig, dock", "dock over the game: a note"], game ["press", "let go"], in front WokeActsGame 0x400868 of process 23628
+  35.90    app: rig did chat hello: open=false active=false pinned=false hidden=false
+  35.90    app: nobody had the front, so the game was asked back: SetForegroundWindow returned false
+  35.90    app: dropped a chat command: the game didn't take the keyboard
+  35.90    app: rig dropped hello
+  35.90    app: rig why away
+  35.90    app: window kept up by: rig
+  35.90    app: dock over the game: put away
+  35.91    app: window kept up by: rig, dock
+  35.91    app: dock over the game: a note
+  36.05    app: nobody had the front, so the game was asked back: SetForegroundWindow returned true
+  36.05    app: hotkey F5
+  37.29  PASS nobody in front: F5 still works after such a line, and types only its own: app ["rig did chat hello: open=false active=false pinned=false hidden=false", "nobody had the front, so the game was asked back: SetForegroundWindow returned false", "dropped a chat command: the game didn't take the keyboard", "rig dropped hello", "rig why away", "window kept up by: rig", "dock over the game: put away", "window kept up by: rig, dock", "dock over the game: a note", "nobody had the front, so the game was asked back: SetForegroundWindow returned true", "hotkey F5"], game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0x400868 of process 23628
+  37.29  PASS no key stuck after F5 after a refused line: the game thinks [], Windows says []
+  38.06    app: rig focus game=false overlay=false
+  38.47    app: rig did chat hello: open=false active=false pinned=false hidden=false
+  38.47    app: dropped a chat command: the game doesn't have the keyboard
+  38.47    app: rig dropped hello
+  38.47    app: rig why away
+  39.62  PASS another program in front: a line doesn't pull the game over it: app ["rig focus game=false overlay=false", "rig did chat hello: open=false active=false pinned=false hidden=false", "dropped a chat command: the game doesn't have the keyboard", "rig dropped hello", "rig why away"], game [], in front WokeActsOther 0x1cf09d4 of process 23628
+  39.62    app: window kept up by: dock
+  39.62    app: rig did areas off: open=false active=false pinned=false hidden=false
+  39.77    app: rig did restore on: open=false active=false pinned=false hidden=false
+  40.05    app: rig focus game=true overlay=false
+  40.05    app: window kept up by: nothing
+  40.05    app: dock over the game: put away
+  40.05    app: window kept up by: dock
+  40.05    app: dock over the game: a note
+  40.73    app: memory: spare parts given back in 0.1 ms
+  48.06    app: dock over the game: put away
+  48.06    app: window kept up by: nothing
+  48.10    app: rig did state: open=false active=false pinned=false hidden=false
+  48.25  ## end dock-lines rested
+  48.26    app: window kept up by: rig
+  48.26    app: rig did areas on: open=false active=false pinned=false hidden=false
+  48.53    app: rig alt true
+  48.80    app: rig alt false
+  49.38  PASS Alt held alone hides everything and lets it back: ["rig alt true", "rig alt false"]
+  49.38  PASS no key stuck after Alt held alone, the game in front all along: the game thinks [], Windows says []
+  49.38    app: rig alt true
+  49.98  PASS Ctrl and Alt together hide nothing: 
+  49.98    app: rig alt false
+  50.13  PASS no key stuck after Ctrl and Alt, the game in front all along: the game thinks [], Windows says []
+  50.25    app: rig alt true
+  50.54    app: rig alt false
+  50.86    app: rig focus game=false overlay=false
+  51.32    app: rig focus game=true overlay=false
+  51.82  PASS Alt let go in another program doesn't leave it hidden: ["rig alt true", "rig alt false", "rig focus game=false overlay=false", "rig focus game=true overlay=false"]
+  51.82  PASS and that program got the key-up, the game nothing more: other ["-Alt"], game ["+Alt"]
+  51.82    app: rig alt true
+  51.86    app: rig alt false
+  52.01  PASS no key stuck after Alt let go elsewhere and pressed once more in the game: the game thinks [], Windows says []
+  52.01    app: window kept up by: nothing
+  52.01    app: rig did areas off: open=false active=false pinned=false hidden=false
+  52.16    app: rig did restore on: open=false active=false pinned=false hidden=false
+  52.44    app: rig did state: open=false active=false pinned=false hidden=false
+  52.59  ## end alt-see-through rested
+  52.59    app: rig did restore on: open=false active=false pinned=false hidden=false
+  52.87    app: hotkey F5
+  53.80  PASS F5 types /hideout once: Enter Ctrl V paste[/hideout] Enter Enter Up Up Esc
+  53.80  PASS the clipboard is put back: MINE
+  53.80  PASS no key stuck after F5: the game thinks [], Windows says []
+  53.81    app: hotkey F5
+  54.75  PASS a picture is put back too: 
+  54.87    app: hotkey F5
+  54.90    app: hotkey F5
+  56.38  PASS F5 held for a second types one line: 1
+  57.58    app: hotkey F5
+  57.68    app: hotkey F5
+  58.32  PASS F5 twice within a quarter of a second types one line: 1
+  58.44    app: rig did stash life: open=false active=false pinned=false hidden=false
+  59.69  PASS a page's stash search with the game in front and Shift held: ["+Shift", "-Shift", "+Ctrl", "+F", "-F", "-Ctrl", "+Ctrl", "+V", "paste[life]", "-V", "-Ctrl", "+Enter", "-Enter"]
+  59.69  PASS no key stuck after a stash search: the game thinks [], Windows says []
+  59.82    app: rig focus game=false overlay=true
+  59.82    app: hotkey Shift + Space
+  60.56    app: rig did stash life: open=false active=true pinned=false hidden=false
+  60.56    app: rig focus game=true overlay=false
+  60.75    app: memory a minute after launch: 209 MB (app 76, page 49, browser 36, graphics 24, network 13, storage 7, crash 3); app: heaps 39 of 41, pieces 25+16+12+7, graphics card 72 its own, 72 its own, 72 its own
+  61.81  PASS a page's stash search with the overlay open and Shift held: ["-Shift", "+Ctrl", "+F", "-F", "-Ctrl", "+Ctrl", "+V", "paste[life]", "-V", "-Ctrl", "+Enter", "-Enter"]
+  61.81  PASS no key stuck after a stash search: the game thinks [], Windows says []
+  61.93    app: rig focus game=false overlay=false
+  62.38    app: rig did stash life: open=false active=false pinned=false hidden=false
+  62.38    app: dropped a stash search: the game doesn't have the keyboard
+  62.38    app: rig dropped life
+  62.38    app: rig why away
+  62.53    app: rig did chat hello: open=false active=false pinned=false hidden=false
+  62.53    app: dropped a chat command: the game doesn't have the keyboard
+  62.53    app: rig dropped hello
+  62.53    app: rig why away
+  62.71    app: memory with no tool open: 206 MB (app 76, page 50, browser 33, graphics 24, network 13, storage 7, crash 3); app: heaps 39 of 41, pieces 25+16+12+7, graphics card 72 its own, 72 its own, 72 its own
+  63.68  PASS another program in front: nothing is typed anywhere, and the page is told: game [], other ["+F5", "-F5"], app ["rig focus game=false overlay=false", "rig did stash life: open=false active=false pinned=false hidden=false", "dropped a stash search: the game doesn't have the keyboard", "rig dropped life", "rig why away", "rig did chat hello: open=false active=false pinned=false hidden=false", "dropped a chat command: the game doesn't have the keyboard", "rig dropped hello", "rig why away", "memory with no tool open: 206 MB (app 76, page 50, browser 33, graphics 24, network 13, storage 7, crash 3); app: heaps 39 of 41, pieces 25+16+12+7, graphics card 72 its own, 72 its own, 72 its own"]
+  63.68    app: rig did areas off: open=false active=false pinned=false hidden=false
+  63.83    app: rig did restore on: open=false active=false pinned=false hidden=false
+  64.10    app: rig focus game=true overlay=false
+  64.10    app: window kept up by: dock
+  64.11    app: dock over the game: a note
+  72.11    app: dock over the game: put away
+  72.11    app: window kept up by: nothing
+  72.15    app: rig did state: open=false active=false pinned=false hidden=false
+  72.30  ## end game-typing rested
+  72.31    app: rig did restore on: open=false active=false pinned=false hidden=false
+  72.58    app: rig did chat @Ann hi: open=false active=false pinned=false hidden=false
+  72.73    app: rig did stash life: open=false active=false pinned=false hidden=false
+  72.88    app: hotkey F5
+  74.42  PASS a whisper, a stash search and F5 close together all go out, in order: ["paste[@Ann hi]", "paste[life]", "paste[/hideout]"], app ["rig did chat @Ann hi: open=false active=false pinned=false hidden=false", "rig did stash life: open=false active=false pinned=false hidden=false", "hotkey F5"], clipboard MINE
+  74.42  PASS no key stuck after three lines close together: the game thinks [], Windows says []
+  75.14    app: rig did chat @Ann hi: open=false active=false pinned=false hidden=false
+  75.29    app: rig did chat @Ann hi: open=false active=false pinned=false hidden=false
+  76.64  PASS a double click sends once (chat @Ann hi): ["paste[@Ann hi]"]
+  76.77    app: rig did stash life: open=false active=false pinned=false hidden=false
+  76.92    app: rig did stash life: open=false active=false pinned=false hidden=false
+  78.27  PASS a double click sends once (stash life): ["paste[life]"]
+  78.39    app: rig did stash a: open=false active=false pinned=false hidden=false
+  78.39    app: rig did stash b: open=false active=false pinned=false hidden=false
+  78.39    app: rig did stash c: open=false active=false pinned=false hidden=false
+  78.39    app: rig did stash d: open=false active=false pinned=false hidden=false
+  78.39    app: rig did stash e: open=false active=false pinned=false hidden=false
+  79.18    app: dropped a stash search: the lines before it took too long
+  79.18    app: rig dropped d
+  79.18    app: rig why busy
+  79.18    app: dropped a stash search: the lines before it took too long
+  79.18    app: rig dropped e
+  79.18    app: rig why busy
+  79.18    app: window kept up by: dock
+  79.18    app: dock over the game: a note
+  79.18    app: window kept up by: nothing
+  79.18    app: dock over the game: put away
+  79.18    app: window kept up by: dock
+  79.18    app: dock over the game: a note
+  81.89  FAIL five searches at once: the first ones in order, the rest told with one note and never typed: typed ["paste[a]", "paste[b]", "paste[c]"], dropped ["rig dropped d", "rig dropped e"], later [], notes []
+  81.89  PASS no key stuck after five searches at once: the game thinks [], Windows says []
+  81.89    app: rig did areas off: open=false active=false pinned=false hidden=false
+  81.93  ## picture taken
+  82.04    app: rig did restore on: open=false active=false pinned=false hidden=false
+  87.19    app: dock over the game: put away
+  87.19    app: window kept up by: nothing
+  87.24    app: rig did state: open=false active=false pinned=false hidden=false
+  87.39  ## end game-lines rested
+  87.71  ## left keys=[] clipboard=put back

@@ -1,0 +1,144 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 7188 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test
+   0.60  ## app 896 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --watched
+   2.18    app: marks say {}
+   2.18    app: overlay where {"areas":[],"words":[]}
+   2.18    app: dock where {"areas":[],"words":[]}
+   2.18    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\import-setup-poe2-15-user-35\Documents\My Games\Path of Exile
+   2.18    app: game: Path of Exile 2
+   2.18    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\import-setup-poe2-15-user-35\Documents\My Games\Path of Exile 2
+   2.18    app: window kept up by: nothing
+   2.18    app: info [personal] stash reader on.
+   2.18    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.18    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.18    app: data: read in 8.7 ms
+   2.18    app: overlay where {"areas":[["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]]]}
+   2.18    app: ready
+   2.18    app: check: copied 0.0 ms, built 0.0 ms
+   2.18    app: overlay where {"areas":[],"words":[]}
+   2.18    app: leagues: {}
+   2.18    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\import-setup-poe2-15-user-35\Documents\My Games\Path of Exile 2
+   2.18  did front false
+   2.25  did front false
+   2.31  did front false
+   2.37  did front false
+   2.43  did front false
+   2.50  did front false
+   2.56  did front false
+   2.62  did front false
+   2.69  did front false
+   2.75  did front false
+   2.79    app: tools: none open, the browser window rests
+   2.80    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\import-setup-poe2-15-user-35\Documents\My Games\Path of Exile 2
+   2.81  did front false
+   2.87  did front false
+   2.94  did front false
+   3.00  did front false
+   3.06  did front false
+   3.13  did front false
+   3.19  did front false
+   3.25  did front false
+   3.31  did front false
+   3.38  did front false
+   3.44  did front false
+   3.50  did front false
+   3.56  did front false
+   3.63  did front false
+   3.69  did front false
+   3.75  did front false
+   3.81  did front false
+   3.88  did front false
+   3.94  did front false
+   4.00  did front false
+   4.06  did front false
+   4.13  did front false
+   4.19  did front false
+   4.25  did front false
+   4.31  did front false
+   4.38  did front false
+   4.44  did front false
+   4.50  did front false
+   4.56  did front false
+   4.63  did front false
+   4.69  did front false
+   4.75  did front false
+   4.81  did front false
+   4.88  did front false
+   4.94  did front false
+   5.00  did front false
+   5.07  did front false
+   5.13  did front false
+   5.19  did front false
+   5.25  did front false
+   5.32  did front false
+   5.38  did front false
+   5.44  did front false
+   5.50  did front false
+   5.57  did front false
+   5.63  did front false
+   5.69  did front false
+   5.75  did front false
+   5.82  did front false
+   5.88  did front false
+   5.94  did front false
+   6.00  did front false
+   6.07  did front false
+   6.13  did front false
+   6.19  did front false
+   6.25  did front false
+   6.32  did front false
+   6.38  did front false
+   6.44  did front false
+   6.50  did front false
+   6.57  did front false
+   6.63  did front false
+   6.69  did front false
+   6.75  did front false
+   6.82  did front false
+   6.88  did front false
+   6.94  did front false
+   7.00  did front false
+   7.07  did front false
+   7.13  did front false
+   7.19  did front false
+   8.92  no picture import-setup-poe2-15-setup.png: a window of explorer.exe lies over the stand-in
+   8.92  did shot none
+   8.97  no picture import-setup-poe2-15-setup-end.png: a window of explorer.exe lies over the stand-in
+   8.97  did shot none
+  15.07  ## no picture first-setup-poe2-1.png: a window of explorer.exe lies over the stand-in
+  21.33  ## no picture first-setup-poe2-1.png: a window of explorer.exe lies over the stand-in
+  30.48  did click 
+  30.48  did front true
+  30.48  did front true
+  30.49    app: hotkey Shift + Space
+  30.50    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  30.50    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  30.52    app: steps: frame 1.0, render 1.0, painted 3.9, window shown 14.1, frame 29731.1, painted 29731.2, window shown 29731.4, frame 29743.3, painted 29745.6, frame 29746.8, painted 29747.1, frame 29749.7, frame 29754.0, frame 29757.9, frame 29762.1, frame 29766.3
+  30.52  did key 
+  30.52  did front false
+  30.59  did shot 0 0
+  30.59  did front false
+  30.59    app: overlay where {"areas":[],"words":[]}
+  30.59    app: tools: none open, the browser window rests
+  30.63  did key 
+  30.63  did front true
+  30.69  did move 
+  30.69  did up 
+  30.69  did up 
+  30.69  did up 
+  30.69  did front true
+  30.70    app: hotkey Shift + Space
+  30.70    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  30.71    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  30.73  did key 
+  30.73  did front false
+  31.05  did front false
+  31.05    app: overlay where {"areas":[],"words":[]}
+  31.05    app: tools: none open, the browser window rests
+  31.09  did key 
+  31.09  did front true
+  31.15  did move 
+  31.15  did got click
+  31.15  did front true
+  31.46  ## left keys=[] clipboard=untouched
