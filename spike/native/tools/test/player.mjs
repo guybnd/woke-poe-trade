@@ -76,6 +76,7 @@ export const start = o => ctx => player(ctx, o(ctx))
 /**
  * A part over a `player`. `run(p, finds, ctx, s)` checks; what it left open is shut after it, and what can't be
  * shut gives the next part a start of its own. `ctx.again(more)` has the app quit and starts it on the same folder; with `crash: true` it's killed.
+ * `started` is given the new start at once, before the app is up: to end it half way.
  */
 export const part = (id, seconds, shows, not, run, more = {}) => ({
   id, limit: seconds * 1000, proves: { shows, not }, ...more,

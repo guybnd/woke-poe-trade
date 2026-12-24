@@ -5,7 +5,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
-import { middle, part, player, start } from '../player.mjs'
+import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { TOP, ask, check, config, hold, listed, mustCheck, names, page, show, shut, widget } from './settings-page.mjs'
 
@@ -218,7 +218,6 @@ const later = part('taking-over-your-settings/added-later', 240, "Native was use
   finds.check('the start after adds nothing', !r.said(ADDED) && show(json(path.join(s.kept, LOG))) === show(list))
 
   // From before it was added again, with much more to add; ended while the files are being copied.
-  if (await r.act('end') !== 'true') throw new Error("the app was told to quit, and didn't")
   let cut = null, half = false
   const copy = path.join(s.kept, 'catch-up-copy'), done = path.join(s.kept, 'caught-up.json')
   const fresh = (kept, user) => {
@@ -228,9 +227,10 @@ const later = part('taking-over-your-settings/added-later', 240, "Native was use
     was = sums(from)
   }
   const look = setInterval(() => { if (cut && !half && fs.existsSync(copy)) { half = true; cut.child.kill('SIGKILL') } }, 2)
-  try { await player({ ...ctx, name: `${ctx.name}-cut`, opened: x => { cut = x } }, { run: 'import', saved: true, page: false, kept: s.kept, user: s.user, before: fresh }) } catch (e) { if (!half) throw e } finally { clearInterval(look); await cut?.close() }
+  try { await ctx.again({ before: fresh, started: x => { cut = x } }) } catch (e) { if (!half) throw e } finally { clearInterval(look) }
   if (!half || json(done)?.done === true) throw new NotReached('the start was over before it could be ended half way')
-  const last = await ctx.again()
+  // Nobody is left there to be told to quit.
+  const last = await ctx.again({ crash: true })
   finds.check('after a start ended half way the next adds it', last.said(ADDED), last.session.log.filter(l => /the app you had/.test(l)).join(' | '))
   const gone = Array.from({ length: MANY }, (_, i) => `woke-trades/League ${i}.json`).filter(f => text(path.join(s.kept, f)) !== text(path.join(from, f)))
   finds.check(`all ${MANY} files are whole`, !gone.length, `${gone.length} not, such as ${gone.slice(0, 3).join(', ')}`)
