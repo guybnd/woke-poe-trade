@@ -1,0 +1,35 @@
+MEMORY native - poe1 75 s after launch, nothing opened: 239 MB private (app 92, browser 34, crash 3, graphics 24, network 13, storage 7, page 66), 7 processes, working set 192
+PROCESSOR native poe1 after launch, nothing opened: 1125 ms of processor time in 61 s, 1.86 % of one core (app 500, browser 578, crashpad-handler 0, gpu-process 0, network 31, storage 16, renderer 0)
+round 1: a window visible after 64 ms typically, 472 at most; opened and closed 21
+MEMORY native - poe1 with Map mods open: 464 MB private (app 143, browser 37, crash 3, graphics 25, network 14, storage 9, page 234), 8 processes, working set 802
+MEMORY native - poe1 75 s after every window was opened and closed: 424 MB private (app 139, browser 38, crash 3, graphics 25, network 14, storage 9, page 196), 8 processes, working set 202
+PROCESSOR native poe1 in the game, nothing open: 750 ms of processor time in 61 s, 1.24 % of one core (app 109, browser 0, crashpad-handler 0, gpu-process 0, network 0, storage 0, renderer 641)
+MEMORY native - poe1 6 min after the last window closed: 416 MB private (app 134, browser 38, crash 3, graphics 25, network 14, storage 9, page 194), 8 processes, working set 350
+MEMORY native - poe2 75 s after launch, nothing opened: 221 MB private (app 84, browser 32, crash 3, graphics 24, network 12, storage 7, page 59), 7 processes, working set 180
+PROCESSOR native poe2 after launch, nothing opened: 1375 ms of processor time in 61 s, 2.27 % of one core
+round 1: a window visible after 54 ms typically, 85 at most; opened and closed 11
+MEMORY native - poe2 with Map mods open: 300 MB private (app 121, browser 36, crash 3, graphics 25, network 13, storage 7, page 95), 7 processes, working set 528
+MEMORY native - poe2 75 s after every window was opened and closed: 292 MB private (app 119, browser 37, crash 3, graphics 24, network 13, storage 7, page 89), 7 processes, working set 179
+PROCESSOR native poe2 in the game, nothing open: 1875 ms of processor time in 60 s, 3.10 % of one core
+MEMORY native - poe2 6 min after the last window closed: 285 MB private (app 115, browser 36, crash 3, graphics 24, network 12, storage 7, page 86), 7 processes, working set 262
+MEMORY native - poe2 the trade site open for 12 s: 296 MB private (app 116, browser 37, crash 3, graphics 25, network 12, storage 7, page 95), 7 processes, working set 440
+MEMORY native - poe2 the trade site 75 s out of sight: 291 MB private (app 115, browser 36, crash 3, graphics 25, network 12, storage 7, page 92), 7 processes, working set 430
+MEMORY native - poe2 the trade site 6 min out of sight: 283 MB private (app 115, browser 36, crash 3, graphics 24, network 12, storage 7, page 85), 7 processes, working set 373
+MEMORY today - poe1 75 s after launch, nothing opened: 233 MB private (app 96, crash 9, graphics 30, network 16, page 82), 5 processes, working set 491
+PROCESSOR today poe1 after launch, nothing opened: 78 ms of processor time in 61 s, 0.13 % of one core
+round 1: a window visible after 61 ms typically, 458 at most; opened and closed 20, not seen: League mechanics
+MEMORY today - poe1 with Map mods open: 362 MB private (app 102, crash 9, graphics 31, network 16, page 204), 6 processes, working set 808
+MEMORY today - poe1 75 s after every window was opened and closed: 355 MB private (app 101, crash 9, graphics 31, network 16, page 199), 6 processes, working set 737
+PROCESSOR today poe1 in the game, nothing open: 188 ms of processor time in 60 s, 0.31 % of one core
+MEMORY today - poe1 6 min after the last window closed: 350 MB private (app 100, crash 9, graphics 31, network 16, page 193), 6 processes, working set 671
+MEMORY today - poe2 75 s after launch, nothing opened: 251 MB private (app 98, crash 9, graphics 30, network 16, page 98), 5 processes, working set 505
+PROCESSOR today poe2 after launch, nothing opened: 31 ms of processor time in 60 s, 0.05 % of one core (app 31, crashpad-handler 0, gpu-process 0, network 0, renderer 0)
+round 1: a window visible after 49 ms typically, 126 at most; opened and closed 10, not seen: League mechanics
+MEMORY today - poe2 with Map mods open: 295 MB private (app 101, crash 9, graphics 31, network 16, page 138), 5 processes, working set 636
+MEMORY today - poe2 75 s after every window was opened and closed: 288 MB private (app 100, crash 9, graphics 31, network 16, page 133), 5 processes, working set 565
+PROCESSOR today poe2 in the game, nothing open: 78 ms of processor time in 61 s, 0.13 % of one core (app 78, crashpad-handler 0, gpu-process 0, network 0, renderer 0)
+MEMORY today - poe2 6 min after the last window closed: 288 MB private (app 100, crash 9, graphics 31, network 15, page 133), 5 processes, working set 549
+MEMORY native - poe1 75 s after launch, nothing opened: 237 MB private (app 92, browser 33, crash 3, graphics 24, network 13, storage 7, page 65), 7 processes, working set 194
+PROCESSOR native poe1 after launch, nothing opened: 3219 ms of processor time in 61 s, 5.32 % of one core (app 2641, browser 578, crashpad-handler 0, gpu-process 0, network 0, storage 0, renderer 0)
+MEMORY native - poe1 75 s after launch, nothing opened: 241 MB private (app 91, browser 35, crash 3, graphics 24, network 13, storage 8, page 67), 7 processes, working set 193
+PROCESSOR native poe1 after launch, nothing opened: 2203 ms of processor time in 60 s, 3.64 % of one core (app 2125, browser 47, crashpad-handler 0, gpu-process 16, network 16, storage 0, renderer 0)

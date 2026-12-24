@@ -1,0 +1,781 @@
+405 MB (app 268, page 57, browser 33, graphics 24, network 12, storage 7, crash 3, in Rust's hands 188.1); app: heaps 219 of 229, stacks of 46 threads 2, for the card 0, programs' data 4 (igc64.dll 1.4, woke-app.exe 0.6, EmbeddedBrowserWebView.dll 0.3, igd10iumd64.dll 0.2, UIAutomationCore.dll 0.1), rest 29, pieces 16+16+16+16+16+16+16+15+15+14+14+14, graphics card 72 its own, 72 its own, 72 its own
+Rust holds 188.1 MB; seen 11.8 MB
+   2.89 {closure#0} crates/core/src/data/mod.rs:75
+   2.09 run crates/app/src/overlay.rs:1934
+   1.41 clone crates/net/src/http.rs:124
+   0.62 try_insert_with_key<slotmap::DefaultKey, taffy::tree::taffy_tree::NodeData, slotmap::basic slotmap-1.1.1/src/basic.rs:421
+   0.62 {closure#1} crates/price/src/actions/tiers.rs:264
+   0.61 decode crates/ui/src/art.rs:27
+   0.38 reserve_entries<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:509
+   0.35 try_insert_primitive gpui/src/scene.rs:255
+   0.19 clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:162
+   0.17 insert<slotmap::DefaultKey, gpui::taffy::CachedNode> slotmap-1.1.1/src/secondary.rs:309
+   0.16 new crates/core/src/data/index.rs:30
+   0.16 visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/settings/src/lib.rs:54
+   0.15 visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/dock/src/play/facts.rs:32
+   0.15 read crates/net/src/prices/book.rs:239
+   0.14 visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/price/src/tables.rs:46
+   0.14 visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/price/src/actions/tiers.rs:251
+   0.11 item_rows crates/net/src/prices/poe2.rs:157
+   0.11 push_primitive gpui/src/scene.rs:272
+   0.09 push_node gpui/src/key_dispatch.rs:170
+   0.08 push_primitive gpui/src/scene.rs:262
+   0.07 item_rows crates/net/src/prices/poe2.rs:155
+   0.07 decode crates/ui/src/art.rs:31
+   0.07 resolve_glyph gpui/src/window.rs:1515
+   0.06 pass crates/app/src/held.rs:35
+   0.06 merge crates/settings/src/merge.rs:9
+   0.06 {closure#0} crates/background/src/log/follow.rs:137
+   0.06 {closure#0} crates/price/src/actions/tiers.rs:256
+   0.05 exchange_rows crates/net/src/prices/poe2.rs:117
+   0.04 whole crates/ui/src/art.rs:101
+   0.04 read crates/net/src/prices/trust.rs:323
+   0.03 save_days crates/background/src/files/market.rs:563
+   0.03 number_box crates/panel/src/lib.rs:295
+   0.03 {closure#0} crates/background/src/log/follow.rs:135
+   0.03 glyph_utf16_start_indices gpui_platform_windows/src/direct_write.rs:1666
+   0.03 reserve_entries<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:512
+   0.03 visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/price/src/tables.rs:10
+   0.03 {closure#2} crates/app/src/overlay.rs:774
+   0.03 resize regex-automata-0.4.19/src/util/sparse_set.rs:136
+   0.03 add_state<regex_automata::hybrid::dfa::{impl#5}::cache_next_state::{closure_env#0}> regex-automata-0.4.19/src/hybrid/dfa.rs:2321
+   0.03 new crates/app/src/overlay/marks.rs:42
+
+1.81 MB, 1 seen
+    {closure#0} crates/core/src/data/mod.rs:75
+    load crates/core/src/data/mod.rs:83
+    read_at crates/app/src/overlay.rs:145
+    read crates/app/src/overlay.rs:143
+    {closure#1} crates/app/src/overlay/new_data.rs:32
+    read crates/app/src/overlay/new_data.rs:32
+    {async_block#2} crates/app/src/overlay.rs:845
+    run<core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output=(core::resul async-task-4.8.0/src/raw.rs:299
+    run<gpui_scheduler::RunnableMeta> async-task-4.8.0/src/runnable.rs:835
+    {closure#0} gpui_platform_windows/src/dispatcher.rs:97
+
+1.41 MB, 7 seen
+    clone crates/net/src/http.rs:124
+    get crates/net/src/prices/shared.rs:127
+    {closure#0} crates/net/src/prices/store.rs:370
+
+1.04 MB, 1 seen
+    {closure#0} crates/core/src/data/mod.rs:75
+    load crates/core/src/data/mod.rs:84
+    read_at crates/app/src/overlay.rs:145
+    read crates/app/src/overlay.rs:143
+    {closure#1} crates/app/src/overlay/new_data.rs:32
+    read crates/app/src/overlay/new_data.rs:32
+    {async_block#2} crates/app/src/overlay.rs:845
+    run<core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output=(core::resul async-task-4.8.0/src/raw.rs:299
+    run<gpui_scheduler::RunnableMeta> async-task-4.8.0/src/runnable.rs:835
+    {closure#0} gpui_platform_windows/src/dispatcher.rs:97
+
+1.02 MB, 1 seen
+    new gpui/src/arena.rs:43
+    new gpui/src/arena.rs:100
+    {closure#0} gpui/src/app.rs:1186
+    new_app gpui/src/app.rs:1109
+    with_platform gpui/src/app.rs:248
+    run crates/app/src/overlay.rs:1934
+    main crates/app/src/main.rs:78
+    __tmainCRTStartup crt/crtexe.c:249
+    mainCRTStartup crt/crtexe.c:144
+
+1.00 MB, 1 seen
+    new gpui/src/arena.rs:43
+    new gpui/src/arena.rs:100
+    {closure#0} gpui/src/app.rs:1187
+    new_app gpui/src/app.rs:1109
+    with_platform gpui/src/app.rs:248
+    run crates/app/src/overlay.rs:1934
+    main crates/app/src/main.rs:78
+    __tmainCRTStartup crt/crtexe.c:249
+    mainCRTStartup crt/crtexe.c:144
+
+0.62 MB, 1 seen
+    try_insert_with_key<slotmap::DefaultKey, taffy::tree::taffy_tree::NodeData, slotmap::basic slotmap-1.1.1/src/basic.rs:421
+    insert<slotmap::DefaultKey, taffy::tree::taffy_tree::NodeData> slotmap-1.1.1/src/basic.rs:343
+    new_leaf<()> taffy-0.16.1/src/tree/taffy_tree.rs:630
+    acquire_node gpui/src/taffy.rs:350
+    request_layout gpui/src/taffy.rs:252
+    request_layout<[gpui::taffy::LayoutId; 0]> gpui/src/window.rs:6206
+    request_layout<()> gpui/src/elements/canvas.rs:50
+    request_layout<gpui::elements::canvas::Canvas<()>> gpui/src/element.rs:398
+    request_layout gpui/src/element.rs:691
+    {closure#0} gpui/src/elements/div.rs:2053
+
+0.62 MB, 16 seen
+    {closure#1} crates/price/src/actions/tiers.rs:264
+    load_poe2 crates/price/src/actions/tiers.rs:266
+    load crates/price/src/actions/tiers.rs:100
+    read_tiers crates/app/src/overlay.rs:153
+    {async_block#3} crates/app/src/overlay.rs:885
+    run<core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output=core::result async-task-4.8.0/src/raw.rs:299
+    run<gpui_scheduler::RunnableMeta> async-task-4.8.0/src/runnable.rs:835
+    {closure#0} gpui_platform_windows/src/dispatcher.rs:97
+    execute_runnable gpui_platform_windows/src/dispatcher.rs:97
+    run_work_callback gpui_platform_windows/src/dispatcher.rs:181
+
+0.38 MB, 11 seen
+    reserve_entries<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:509
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:101
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:162
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:103
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:162
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:103
+
+0.32 MB, 1 seen
+    try_insert_primitive gpui/src/scene.rs:255
+    paint_glyph gpui/src/scene.rs:0
+    {closure#0} gpui/src/text_system/line.rs:738
+    paint_layer<core::result::Result<(), anyhow::Error>, gpui::text_system::line::paint_line:: gpui/src/window.rs:5425
+    paint_line gpui/src/text_system/line.rs:539
+    paint gpui/src/text_system/line.rs:474
+    paint_lines gpui/src/elements/text.rs:918
+    paint gpui/src/elements/text.rs:871
+    paint gpui/src/elements/text.rs:358
+    paint<gpui_shared_string::SharedString> gpui/src/element.rs:555
+
+0.19 MB, 6 seen
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:162
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:103
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:162
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:103
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:162
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:103
+
+0.17 MB, 1 seen
+    insert<slotmap::DefaultKey, gpui::taffy::CachedNode> slotmap-1.1.1/src/secondary.rs:309
+    acquire_node gpui/src/taffy.rs:356
+    request_layout gpui/src/taffy.rs:252
+    request_layout<[gpui::taffy::LayoutId; 0]> gpui/src/window.rs:6206
+    request_layout<()> gpui/src/elements/canvas.rs:50
+    request_layout<gpui::elements::canvas::Canvas<()>> gpui/src/element.rs:398
+    request_layout gpui/src/element.rs:691
+    {closure#0} gpui/src/elements/div.rs:2053
+    extend<[gpui::taffy::LayoutId; 2], core::iter::adapters::map::Map<core::slice::iter::IterM smallvec-1.16.7/src/lib.rs:2357
+    from_iter<[gpui::taffy::LayoutId; 2], core::iter::adapters::map::Map<core::slice::iter::It smallvec-1.16.7/src/lib.rs:2341
+
+0.15 MB, 1 seen
+    decoder_to_vec<u8, alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::G image-0.25.10/src/io/free_functions.rs:316
+    decoder_to_image<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Glo image-0.25.10/src/images/dynimage.rs:1568
+    from_decoder<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Global> image-0.25.10/src/images/dynimage.rs:244
+    decode<core::io::cursor::Cursor<&[u8]>> image-0.25.10/src/io/image_reader_type.rs:322
+    load_from_memory image-0.25.10/src/images/dynimage.rs:1679
+    decode crates/ui/src/art.rs:27
+    {closure#1} crates/ui/src/art.rs:21
+    image crates/ui/src/art.rs:21
+    get crates/ui/src/art.rs:72
+    {closure#4}<woke_panel::Panel> crates/panel/src/frame.rs:167
+
+0.15 MB, 1 seen
+    read crates/net/src/prices/book.rs:239
+    download crates/net/src/prices/store.rs:346
+    {closure#0} crates/net/src/prices/store.rs:319
+
+0.14 MB, 3 seen
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/price/src/tables.rs:46
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/price/src/tables.rs:46
+    read<woke_price::tables::{impl#2}::load::Implicits> crates/price/src/tables.rs:61
+    load crates/price/src/tables.rs:51
+    read_at crates/app/src/overlay.rs:147
+    read crates/app/src/overlay.rs:143
+    {closure#1} crates/app/src/overlay/new_data.rs:32
+    read crates/app/src/overlay/new_data.rs:32
+    {async_block#2} crates/app/src/overlay.rs:845
+    run<core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output=(core::resul async-task-4.8.0/src/raw.rs:299
+
+0.14 MB, 2 seen
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/price/src/actions/tiers.rs:251
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/price/src/actions/tiers.rs:251
+    read<woke_price::actions::tiers::load_poe2::File> crates/price/src/tables.rs:61
+    load_poe2 crates/price/src/actions/tiers.rs:253
+    load crates/price/src/actions/tiers.rs:100
+    read_tiers crates/app/src/overlay.rs:153
+    {async_block#3} crates/app/src/overlay.rs:885
+    run<core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output=core::result async-task-4.8.0/src/raw.rs:299
+    run<gpui_scheduler::RunnableMeta> async-task-4.8.0/src/runnable.rs:835
+    {closure#0} gpui_platform_windows/src/dispatcher.rs:97
+
+0.14 MB, 1 seen
+    decoder_to_vec<u8, alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::G image-0.25.10/src/io/free_functions.rs:316
+    decoder_to_image<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Glo image-0.25.10/src/images/dynimage.rs:1568
+    from_decoder<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Global> image-0.25.10/src/images/dynimage.rs:244
+    decode<core::io::cursor::Cursor<&[u8]>> image-0.25.10/src/io/image_reader_type.rs:322
+    load_from_memory image-0.25.10/src/images/dynimage.rs:1679
+    decode crates/ui/src/art.rs:27
+    {closure#1} crates/ui/src/art.rs:21
+    image crates/ui/src/art.rs:21
+    get crates/ui/src/art.rs:72
+    {closure#8}<woke_panel::Panel> crates/panel/src/frame.rs:177
+
+0.12 MB, 3 seen
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/dock/src/play/facts.rs:32
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/dock/src/play/facts.rs:32
+    {closure#0} crates/dock/src/play/facts.rs:53
+    of crates/dock/src/play/facts.rs:53
+    game crates/dock/src/play/mod.rs:232
+    {closure#0} crates/dock/src/play/view.rs:288
+    with<(), woke_dock::play::view::{impl#3}::game::{closure_env#0}> crates/dock/src/play/view.rs:243
+    game crates/dock/src/play/view.rs:288
+    {closure#1} crates/app/src/overlay.rs:839
+    {closure#0}<woke_dock::play::view::Play, (), woke_app::overlay::{impl#1}::load::{closure_e gpui/src/app.rs:3696
+
+0.11 MB, 2 seen
+    item_rows crates/net/src/prices/poe2.rs:157
+    {closure#0} crates/net/src/prices/poe2.rs:225
+    overviews crates/net/src/prices/poe2.rs:225
+    poe2_text crates/net/src/prices/store.rs:390
+    download crates/net/src/prices/store.rs:343
+    {closure#0} crates/net/src/prices/store.rs:319
+
+0.11 MB, 1 seen
+    push_primitive gpui/src/scene.rs:272
+    insert_layer gpui/src/scene.rs:175
+    pop_layer gpui/src/scene.rs:155
+    paint_layer<core::result::Result<(), anyhow::Error>, gpui::text_system::line::paint_line:: gpui/src/window.rs:5426
+    paint_line gpui/src/text_system/line.rs:539
+    paint gpui/src/text_system/line.rs:474
+    paint_lines gpui/src/elements/text.rs:918
+    paint gpui/src/elements/text.rs:871
+    paint gpui/src/elements/text.rs:358
+    paint<gpui_shared_string::SharedString> gpui/src/element.rs:555
+
+0.10 MB, 2 seen
+    new crates/core/src/data/index.rs:30
+    of_stats crates/core/src/data/index.rs:129
+    from_text crates/core/src/data/mod.rs:103
+    load crates/core/src/data/mod.rs:81
+    read_at crates/app/src/overlay.rs:145
+    read crates/app/src/overlay.rs:143
+    {closure#1} crates/app/src/overlay/new_data.rs:32
+    read crates/app/src/overlay/new_data.rs:32
+    {async_block#2} crates/app/src/overlay.rs:845
+    run<core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output=(core::resul async-task-4.8.0/src/raw.rs:299
+
+0.10 MB, 3 seen
+    reserve_entries<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:509
+    push_entry<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:345
+    insert_full<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:364
+    insert_full<alloc::string::String, serde_json::value::Value, std::hash::random::RandomStat indexmap-2.15.0/src/map.rs:496
+    insert<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:479
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/settings/src/lib.rs:54
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/settings/src/lib.rs:54
+    {closure#0} crates/settings/src/lib.rs:70
+    of crates/settings/src/lib.rs:70
+    book crates/settings/src/lib.rs:85
+
+0.09 MB, 1 seen
+    push_node gpui/src/key_dispatch.rs:170
+    prepaint<gpui::elements::canvas::Canvas<()>> gpui/src/element.rs:480
+    prepaint gpui/src/element.rs:699
+    {closure#0} gpui/src/elements/div.rs:2140
+    with_element_offset<(), gpui::elements::div::{impl#10}::prepaint::{closure#1}::{closure#0} gpui/src/window.rs:5073
+    {closure#0} gpui/src/elements/div.rs:2130
+    with_image_cache<gpui::elements::div::{impl#10}::prepaint::{closure#1}::{closure_env#0}, ( gpui/src/window.rs:6448
+    {closure#1} gpui/src/elements/div.rs:2129
+    {closure#0}<core::option::Option<gpui::window::Hitbox>, gpui::elements::div::{impl#10}::pr gpui/src/elements/div.rs:2502
+    with_element_opacity<core::option::Option<gpui::window::Hitbox>, gpui::elements::div::{imp gpui/src/window.rs:5103
+
+0.08 MB, 1 seen
+    push_primitive gpui/src/scene.rs:262
+    try_insert_primitive gpui/src/scene.rs:252
+    insert_primitive<gpui::scene::Quad> gpui/src/scene.rs:225
+    insert_quad gpui/src/window.rs:0
+    paint_quad gpui/src/window.rs:5584
+    paint<gpui::elements::div::{impl#11}::paint::{closure#1}::{closure#1}::{closure_env#0}<gpu gpui/src/style.rs:748
+    {closure#1}<gpui::elements::div::{impl#10}::paint::{closure#1}::{closure_env#0}> gpui/src/elements/div.rs:2662
+    with_element_opacity<(), gpui::elements::div::{impl#11}::paint::{closure#1}::{closure_env# gpui/src/window.rs:5103
+    {closure#1}<gpui::elements::div::{impl#10}::paint::{closure#1}::{closure_env#0}> gpui/src/elements/div.rs:2661
+    {closure#0}<gpui::elements::div::InteractiveElementState, (), gpui::elements::div::{impl#1 gpui/src/window.rs:5351
+
+0.08 MB, 1 seen
+    decoder_to_vec<u8, alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::G image-0.25.10/src/io/free_functions.rs:316
+    decoder_to_image<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Glo image-0.25.10/src/images/dynimage.rs:1568
+    from_decoder<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Global> image-0.25.10/src/images/dynimage.rs:244
+    decode<core::io::cursor::Cursor<&[u8]>> image-0.25.10/src/io/image_reader_type.rs:322
+    load_from_memory image-0.25.10/src/images/dynimage.rs:1679
+    decode crates/ui/src/art.rs:27
+    {closure#1} crates/ui/src/art.rs:21
+    image crates/ui/src/art.rs:21
+    get crates/ui/src/art.rs:72
+    crest crates/ui/src/art.rs:217
+
+0.08 MB, 1 seen
+    decoder_to_vec<u8, alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::G image-0.25.10/src/io/free_functions.rs:316
+    decoder_to_image<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Glo image-0.25.10/src/images/dynimage.rs:1568
+    from_decoder<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Global> image-0.25.10/src/images/dynimage.rs:244
+    decode<core::io::cursor::Cursor<&[u8]>> image-0.25.10/src/io/image_reader_type.rs:322
+    load_from_memory image-0.25.10/src/images/dynimage.rs:1679
+    decode crates/ui/src/art.rs:27
+    {closure#1} crates/ui/src/art.rs:21
+    image crates/ui/src/art.rs:21
+    get crates/ui/src/art.rs:72
+    crest crates/ui/src/art.rs:220
+
+0.07 MB, 1 seen
+    new<gpui::text_system::QueuedMissingGlyph> concurrent-queue-2.5.0/src/bounded.rs:62
+    bounded<gpui::text_system::QueuedMissingGlyph> concurrent-queue-2.5.0/src/lib.rs:148
+    bounded<gpui::text_system::QueuedMissingGlyph> async-channel-2.5.0/src/lib.rs:139
+    new gpui/src/text_system.rs:256
+    new_app gpui/src/app.rs:1100
+    with_platform gpui/src/app.rs:248
+    run crates/app/src/overlay.rs:1934
+    main crates/app/src/main.rs:78
+    __tmainCRTStartup crt/crtexe.c:249
+    mainCRTStartup crt/crtexe.c:144
+
+0.07 MB, 2 seen
+    item_rows crates/net/src/prices/poe2.rs:155
+    {closure#0} crates/net/src/prices/poe2.rs:225
+    overviews crates/net/src/prices/poe2.rs:225
+    poe2_text crates/net/src/prices/store.rs:390
+    download crates/net/src/prices/store.rs:343
+    {closure#0} crates/net/src/prices/store.rs:319
+
+0.07 MB, 1 seen
+    decoder_to_vec<u8, alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::G image-0.25.10/src/io/free_functions.rs:316
+    decoder_to_image<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Glo image-0.25.10/src/images/dynimage.rs:1568
+    from_decoder<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Global> image-0.25.10/src/images/dynimage.rs:244
+    decode<core::io::cursor::Cursor<&[u8]>> image-0.25.10/src/io/image_reader_type.rs:322
+    load_from_memory image-0.25.10/src/images/dynimage.rs:1679
+    decode crates/ui/src/art.rs:27
+    {closure#1} crates/ui/src/art.rs:21
+    image crates/ui/src/art.rs:21
+    get crates/ui/src/art.rs:72
+    crest crates/ui/src/art.rs:213
+
+0.07 MB, 2 seen
+    new<image::color::Rgba<u8>> image-0.25.10/src/images/buffer.rs:1398
+    from_fn<image::color::Rgba<u8>, woke_ui::art::decode::{closure_env#0}> image-0.25.10/src/images/buffer.rs:1430
+    decode crates/ui/src/art.rs:31
+    {closure#1} crates/ui/src/art.rs:21
+    image crates/ui/src/art.rs:21
+    get crates/ui/src/art.rs:72
+    crest crates/ui/src/art.rs:209
+    {closure#8}<woke_panel::Panel> crates/panel/src/frame.rs:180
+    {closure#0}<()> gpui/src/elements/canvas.rs:82
+    {closure#0}<(), gpui::elements::canvas::{impl#0}::paint::{closure#0}::{closure_env#0}<()>> gpui/src/fault.rs:97
+
+0.07 MB, 1 seen
+    resolve_glyph gpui/src/window.rs:1515
+    paint_glyph gpui/src/window.rs:5789
+    {closure#0} gpui/src/text_system/line.rs:738
+    paint_layer<core::result::Result<(), anyhow::Error>, gpui::text_system::line::paint_line:: gpui/src/window.rs:5425
+    paint_line gpui/src/text_system/line.rs:539
+    paint gpui/src/text_system/line.rs:474
+    paint_lines gpui/src/elements/text.rs:918
+    paint gpui/src/elements/text.rs:871
+    paint gpui/src/elements/text.rs:292
+    paint<&str> gpui/src/element.rs:555
+
+0.06 MB, 2 seen
+    new crates/core/src/data/index.rs:30
+    of_items crates/core/src/data/index.rs:83
+    from_text crates/core/src/data/mod.rs:102
+    load crates/core/src/data/mod.rs:81
+    read_at crates/app/src/overlay.rs:145
+    read crates/app/src/overlay.rs:143
+    {closure#1} crates/app/src/overlay/new_data.rs:32
+    read crates/app/src/overlay/new_data.rs:32
+    {async_block#2} crates/app/src/overlay.rs:845
+    run<core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output=(core::resul async-task-4.8.0/src/raw.rs:299
+
+0.06 MB, 2 seen
+    reserve_entries<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:509
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:101
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:162
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:103
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    pass crates/app/src/held.rs:35
+    pass crates/app/src/tools.rs:249
+
+0.06 MB, 2 seen
+    decoder_to_vec<u8, alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::G image-0.25.10/src/io/free_functions.rs:316
+    decoder_to_image<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Glo image-0.25.10/src/images/dynimage.rs:1568
+    from_decoder<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Global> image-0.25.10/src/images/dynimage.rs:244
+    decode<core::io::cursor::Cursor<&[u8]>> image-0.25.10/src/io/image_reader_type.rs:322
+    load_from_memory image-0.25.10/src/images/dynimage.rs:1679
+    decode crates/ui/src/art.rs:27
+    {closure#1} crates/ui/src/art.rs:21
+    image crates/ui/src/art.rs:21
+    get crates/ui/src/art.rs:72
+    title_bar crates/ui/src/art.rs:189
+
+0.06 MB, 1 seen
+    {closure#0} crates/background/src/log/follow.rs:137
+
+0.05 MB, 1 seen
+    exchange_rows crates/net/src/prices/poe2.rs:117
+    {closure#0} crates/net/src/prices/poe2.rs:225
+    overviews crates/net/src/prices/poe2.rs:225
+    poe2_text crates/net/src/prices/store.rs:390
+    download crates/net/src/prices/store.rs:343
+    {closure#0} crates/net/src/prices/store.rs:319
+
+0.04 MB, 1 seen
+    {closure#0} crates/core/src/data/mod.rs:75
+    load crates/core/src/data/mod.rs:90
+    read_at crates/app/src/overlay.rs:145
+    read crates/app/src/overlay.rs:143
+    {closure#1} crates/app/src/overlay/new_data.rs:32
+    read crates/app/src/overlay/new_data.rs:32
+    {async_block#2} crates/app/src/overlay.rs:845
+    run<core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output=(core::resul async-task-4.8.0/src/raw.rs:299
+    run<gpui_scheduler::RunnableMeta> async-task-4.8.0/src/runnable.rs:835
+    {closure#0} gpui_platform_windows/src/dispatcher.rs:97
+
+0.04 MB, 1 seen
+    get_or_insert_with<gpui_renderer_d3d11::directx_atlas::DirectXAtlasTextures> gpui/src/platform.rs:2015
+    get_or_insert_with gpui_renderer_d3d11/src/directx_atlas.rs:113
+    paint_image gpui/src/window.rs:6024
+    whole crates/ui/src/art.rs:101
+    crest crates/ui/src/art.rs:215
+    {closure#8}<woke_panel::Panel> crates/panel/src/frame.rs:180
+    {closure#0}<()> gpui/src/elements/canvas.rs:82
+    {closure#0}<(), gpui::elements::canvas::{impl#0}::paint::{closure#0}::{closure_env#0}<()>> gpui/src/fault.rs:97
+    caught<(), gpui::fault::{impl#1}::caught::{closure_env#0}<(), gpui::elements::canvas::{imp gpui/src/fault.rs:26
+    caught<(), gpui::elements::canvas::{impl#0}::paint::{closure#0}::{closure_env#0}<()>> gpui/src/fault.rs:97
+
+0.04 MB, 1 seen
+    read crates/net/src/prices/trust.rs:323
+    sources<woke_app::overlay::{impl#1}::connect::{closure_env#1}> crates/app/src/overlay.rs:1734
+    connect crates/app/src/overlay.rs:938
+    load crates/app/src/overlay.rs:841
+    heard crates/app/src/overlay.rs:359
+    {closure#9} crates/app/src/overlay.rs:2098
+    {closure#1}<woke_app::overlay::Overlay, gpui::app::async_context::AsyncApp, (), woke_app:: gpui/src/window.rs:8553
+    {closure#0}<woke_app::overlay::Overlay, (), gpui::window::{impl#40}::update::{closure#0}:: gpui/src/app.rs:3696
+    {closure#0} gpui/src/app.rs:3629
+    {closure#0}<(&mut gpui::app::App, core::option::Option<gpui::app::entity_map::LeaseInner>) gpui/src/fault.rs:35
+
+0.04 MB, 1 seen
+    try_insert_primitive gpui/src/scene.rs:255
+    insert_primitive<gpui::scene::Shadow> gpui/src/scene.rs:225
+    paint_inset_shadows gpui/src/window.rs:5502
+    paint<gpui::elements::div::{impl#11}::paint::{closure#1}::{closure#1}::{closure_env#0}<gpu gpui/src/style.rs:740
+    {closure#1}<gpui::elements::div::{impl#10}::paint::{closure#1}::{closure_env#0}> gpui/src/elements/div.rs:2662
+    with_element_opacity<(), gpui::elements::div::{impl#11}::paint::{closure#1}::{closure_env# gpui/src/window.rs:5103
+    {closure#1}<gpui::elements::div::{impl#10}::paint::{closure#1}::{closure_env#0}> gpui/src/elements/div.rs:2661
+    with_optional_element_state<gpui::elements::div::InteractiveElementState, (), gpui::elemen gpui/src/window.rs:5357
+    paint<gpui::elements::div::{impl#10}::paint::{closure#1}::{closure_env#0}> gpui/src/elements/div.rs:2632
+    {closure#1} gpui/src/elements/div.rs:2172
+
+0.03 MB, 1 seen
+    save_days crates/background/src/files/market.rs:563
+    save crates/background/src/files/market.rs:480
+    answer crates/background/src/files/market.rs:868
+    {closure#4} crates/background/src/files/mod.rs:58
+    answer crates/background/src/files/mod.rs:58
+    {closure#3} crates/background/src/lib.rs:279
+    out crates/background/src/lib.rs:279
+    answer_text crates/background/src/lib.rs:270
+    answer crates/pages/src/lib.rs:394
+    {closure#0} crates/pages/src/lib.rs:374
+
+0.03 MB, 1 seen
+    decoder_to_vec<u8, alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::G image-0.25.10/src/io/free_functions.rs:316
+    decoder_to_image<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Glo image-0.25.10/src/images/dynimage.rs:1568
+    from_decoder<alloc::boxed::Box<dyn image::io::decoder::ImageDecoder, alloc::alloc::Global> image-0.25.10/src/images/dynimage.rs:244
+    decode<core::io::cursor::Cursor<&[u8]>> image-0.25.10/src/io/image_reader_type.rs:322
+    load_from_memory image-0.25.10/src/images/dynimage.rs:1679
+    decode crates/ui/src/art.rs:27
+    {closure#1} crates/ui/src/art.rs:21
+    image crates/ui/src/art.rs:21
+    get crates/ui/src/art.rs:72
+    {closure#4} crates/dock/src/play/view.rs:436
+
+0.03 MB, 1 seen
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/settings/src/lib.rs:54
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/settings/src/lib.rs:54
+    {closure#0} crates/settings/src/lib.rs:70
+    of crates/settings/src/lib.rs:70
+    book crates/settings/src/lib.rs:85
+    widget_on crates/settings/src/lib.rs:99
+    look crates/dock/src/play/tools/filter.rs:85
+    {closure#1} crates/dock/src/play/mod.rs:259
+    look_again crates/dock/src/play/mod.rs:259
+    new crates/dock/src/play/mod.rs:227
+
+0.03 MB, 1 seen
+    reserve_entries<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:509
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:101
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    merge crates/settings/src/merge.rs:9
+    one crates/settings/src/merge.rs:36
+    by_id crates/settings/src/merge.rs:68
+    merge crates/settings/src/merge.rs:13
+    one crates/settings/src/merge.rs:36
+    objects crates/settings/src/merge.rs:21
+
+0.03 MB, 1 seen
+    push_effect gpui/src/app.rs:2397
+    {closure#0}<woke_ui::text_input::Field, woke_panel::{impl#1}::number_box::{closure_env#1}> gpui/src/app.rs:3659
+    {closure#0}<gpui::app::App, gpui::app::entity_map::Entity<woke_ui::text_input::Field>, gpu gpui/src/fault.rs:35
+    and_then_always<gpui::app::App, gpui::app::entity_map::Entity<woke_ui::text_input::Field>, gpui/src/fault.rs:35
+    update<gpui::app::entity_map::Entity<woke_ui::text_input::Field>, gpui::app::{impl#15}::ne gpui/src/app.rs:1560
+    new<woke_ui::text_input::Field, woke_panel::{impl#1}::number_box::{closure_env#1}> gpui/src/app.rs:3654
+    new<woke_panel::Panel, woke_ui::text_input::Field, woke_panel::{impl#1}::number_box::{clos gpui/src/app/context.rs:759
+    number_box crates/panel/src/lib.rs:295
+    box_of crates/panel/src/numbers.rs:311
+    ticked crates/panel/src/row.rs:184
+
+0.03 MB, 1 seen
+    reserve_entries<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:512
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:101
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    merge crates/settings/src/merge.rs:9
+    one crates/settings/src/merge.rs:36
+    by_id crates/settings/src/merge.rs:68
+    merge crates/settings/src/merge.rs:13
+    one crates/settings/src/merge.rs:36
+    objects crates/settings/src/merge.rs:21
+
+0.03 MB, 1 seen
+    {closure#0} crates/background/src/log/follow.rs:135
+    follow crates/background/src/log/follow.rs:134
+    follow_log crates/background/src/lib.rs:230
+    event crates/app/src/host.rs:136
+    {closure#0} crates/pages/src/lib.rs:292
+    hear crates/pages/src/lib.rs:292
+    {closure#2} crates/app/src/tools.rs:366
+    tell crates/web/src/window.rs:78
+    {closure#2}<woke_web::window::fill::{closure_env#3}> crates/web/src/page.rs:112
+    Invoke webview2-com-0.39.1/src/callback.rs:304
+
+0.03 MB, 1 seen
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/dock/src/play/facts.rs:32
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/dock/src/play/facts.rs:32
+    {closure#0} crates/dock/src/play/facts.rs:53
+    of crates/dock/src/play/facts.rs:53
+    new crates/dock/src/play/mod.rs:222
+    new crates/dock/src/play/view.rs:230
+    {closure#0} crates/app/src/overlay/play.rs:23
+    {closure#0}<woke_dock::play::view::Play, woke_app::overlay::play::new::{closure_env#0}> gpui/src/app.rs:3657
+    {closure#0}<gpui::app::App, gpui::app::entity_map::Entity<woke_dock::play::view::Play>, gp gpui/src/fault.rs:35
+    and_then_always<gpui::app::App, gpui::app::entity_map::Entity<woke_dock::play::view::Play> gpui/src/fault.rs:35
+
+0.03 MB, 1 seen
+    glyph_utf16_start_indices gpui_platform_windows/src/direct_write.rs:1666
+    DrawGlyphRun gpui_platform_windows/src/direct_write.rs:1501
+    DrawGlyphRun<gpui_platform_windows::direct_write::TextRenderer_Impl, -1> windows-0.62.2/src/Windows/Win32/Graphics/DirectWrite/mod.rs:11599
+    Draw<&windows::Win32::Graphics::DirectWrite::IDWriteTextRenderer> windows-0.62.2/src/Windows/Win32/Graphics/DirectWrite/mod.rs:10730
+    layout_line_without_separators gpui_platform_windows/src/direct_write.rs:668
+    layout_line gpui_platform_windows/src/direct_write.rs:491
+    layout_line gpui_platform_windows/src/direct_write.rs:232
+    layout_line<&gpui_shared_string::SharedString> gpui/src/text_system/line_layout.rs:914
+    layout_wrapped_line<&gpui_shared_string::SharedString> gpui/src/text_system/line_layout.rs:838
+    {closure#1} gpui/src/text_system.rs:897
+
+0.03 MB, 1 seen
+    reserve_entries<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:512
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:101
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:162
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:103
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:162
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:103
+
+0.03 MB, 1 seen
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/price/src/tables.rs:10
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/price/src/tables.rs:10
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/price/src/tables.rs:41
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/price/src/tables.rs:41
+    read<woke_price::tables::{impl#2}::load::Wanted> crates/price/src/tables.rs:61
+    load crates/price/src/tables.rs:50
+    read_at crates/app/src/overlay.rs:147
+    read crates/app/src/overlay.rs:143
+    {closure#1} crates/app/src/overlay/new_data.rs:32
+    read crates/app/src/overlay/new_data.rs:32
+
+0.03 MB, 1 seen
+    reserve_entries<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:512
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:101
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:162
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:103
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    {closure#2} crates/app/src/overlay.rs:774
+    {closure#0}<woke_dock::play::view::Play, (), woke_app::overlay::{impl#1}::tool_said::{clos gpui/src/app.rs:3696
+
+0.03 MB, 1 seen
+    resize regex-automata-0.4.19/src/util/sparse_set.rs:136
+    new regex-automata-0.4.19/src/util/sparse_set.rs:119
+    new regex-automata-0.4.19/src/util/sparse_set.rs:48
+    new regex-automata-0.4.19/src/hybrid/dfa.rs:1881
+    new regex-automata-0.4.19/src/hybrid/regex.rs:614
+    create_cache regex-automata-0.4.19/src/hybrid/regex.rs:192
+    {closure#0} regex-automata-0.4.19/src/meta/wrappers.rs:775
+    new regex-automata-0.4.19/src/meta/wrappers.rs:775
+    create_cache regex-automata-0.4.19/src/meta/wrappers.rs:529
+    create_cache regex-automata-0.4.19/src/meta/strategy.rs:686
+
+0.03 MB, 1 seen
+    add_state<regex_automata::hybrid::dfa::{impl#5}::cache_next_state::{closure_env#0}> regex-automata-0.4.19/src/hybrid/dfa.rs:2321
+    add_builder_state<regex_automata::hybrid::dfa::{impl#5}::cache_next_state::{closure_env#0} regex-automata-0.4.19/src/hybrid/dfa.rs:2270
+    cache_next_state regex-automata-0.4.19/src/hybrid/dfa.rs:2151
+    next_state regex-automata-0.4.19/src/hybrid/dfa.rs:1228
+    find_fwd_imp regex-automata-0.4.19/src/hybrid/search.rs:228
+    find_fwd regex-automata-0.4.19/src/hybrid/search.rs:38
+    try_search_fwd regex-automata-0.4.19/src/hybrid/dfa.rs:595
+    try_search regex-automata-0.4.19/src/hybrid/regex.rs:448
+    try_search regex-automata-0.4.19/src/meta/wrappers.rs:636
+    try_search_mayfail regex-automata-0.4.19/src/meta/strategy.rs:563
+
+0.03 MB, 1 seen
+    subscribe_in<woke_app::overlay::Overlay, woke_over::Over, woke_over::OverEvent, woke_app:: gpui/src/app/context.rs:354
+    new crates/app/src/overlay/marks.rs:42
+    {closure#0} crates/app/src/overlay.rs:1974
+    {closure#0}<woke_app::overlay::Overlay, woke_app::overlay::run::{closure#7}::{closure#5}:: gpui/src/app.rs:3657
+    {closure#0}<gpui::app::App, gpui::app::entity_map::Entity<woke_app::overlay::Overlay>, gpu gpui/src/fault.rs:35
+    and_then_always<gpui::app::App, gpui::app::entity_map::Entity<woke_app::overlay::Overlay>, gpui/src/fault.rs:35
+    update<gpui::app::entity_map::Entity<woke_app::overlay::Overlay>, gpui::app::{impl#15}::ne gpui/src/app.rs:1560
+    new<woke_app::overlay::Overlay, woke_app::overlay::run::{closure#7}::{closure#5}::{closure gpui/src/app.rs:3654
+    {closure#5} crates/app/src/overlay.rs:1961
+    {closure#0}<woke_app::overlay::Overlay, woke_app::overlay::run::{closure#7}::{closure_env# gpui/src/app.rs:1804
+
+0.03 MB, 1 seen
+    {closure#3} crates/pages/src/lib.rs:386
+    request crates/pages/src/lib.rs:384
+    hear crates/pages/src/lib.rs:288
+    {closure#2} crates/app/src/tools.rs:366
+    tell crates/web/src/window.rs:78
+    {closure#2}<woke_web::window::fill::{closure_env#3}> crates/web/src/page.rs:112
+    Invoke webview2-com-0.39.1/src/callback.rs:304
+    Invoke<webview2_com::callback::WebMessageReceivedEventHandler_Impl, -1> webview2-com-sys-0.39.1/src/bindings.rs:37937
+    DispatchMessageW windows-0.62.2/src/Windows/Win32/UI/WindowsAndMessaging/mod.rs:577
+    run crates/web/src/window.rs:110
+
+0.03 MB, 1 seen
+    of crates/filter-ui/src/store.rs:127
+    new crates/filter-ui/src/store.rs:137
+    for_game crates/filter-ui/src/store.rs:145
+    disk crates/app/src/loot.rs:66
+    disk crates/app/src/overlay.rs:1012
+    {closure#0} crates/app/src/overlay/loot_ties.rs:90
+    say<woke_app::overlay::loot_ties::{impl#0}::loot_settings::{closure_env#0}> crates/ui/src/places.rs:21
+    loot_settings crates/app/src/overlay/loot_ties.rs:90
+    apply_settings crates/app/src/overlay.rs:543
+    {closure#4} crates/app/src/overlay.rs:2078
+
+0.03 MB, 1 seen
+    item_rows crates/net/src/prices/poe2.rs:154
+    {closure#0} crates/net/src/prices/poe2.rs:225
+    overviews crates/net/src/prices/poe2.rs:225
+    poe2_text crates/net/src/prices/store.rs:390
+    download crates/net/src/prices/store.rs:343
+    {closure#0} crates/net/src/prices/store.rs:319
+
+0.03 MB, 1 seen
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:97
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    merge crates/settings/src/merge.rs:0
+    one crates/settings/src/merge.rs:36
+    objects crates/settings/src/merge.rs:21
+    merge crates/settings/src/merge.rs:12
+    one crates/settings/src/merge.rs:36
+    by_id crates/settings/src/merge.rs:68
+    merge crates/settings/src/merge.rs:13
+
+0.03 MB, 1 seen
+    {closure#0} crates/price/src/actions/tiers.rs:256
+    {closure#2} crates/price/src/actions/tiers.rs:264
+    {closure#1} crates/price/src/actions/tiers.rs:264
+    load_poe2 crates/price/src/actions/tiers.rs:266
+    load crates/price/src/actions/tiers.rs:100
+    read_tiers crates/app/src/overlay.rs:153
+    {async_block#3} crates/app/src/overlay.rs:885
+    run<core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output=core::result async-task-4.8.0/src/raw.rs:299
+    run<gpui_scheduler::RunnableMeta> async-task-4.8.0/src/runnable.rs:835
+    {closure#0} gpui_platform_windows/src/dispatcher.rs:97
+
+0.03 MB, 1 seen
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/settings/src/lib.rs:54
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/settings/src/lib.rs:54
+    {closure#0} crates/settings/src/lib.rs:70
+    of crates/settings/src/lib.rs:70
+    book crates/settings/src/lib.rs:85
+    widget_on crates/settings/src/lib.rs:99
+    look crates/dock/src/play/tools/filter.rs:85
+    {closure#1} crates/dock/src/play/mod.rs:259
+    look_again crates/dock/src/play/mod.rs:259
+    game crates/dock/src/play/mod.rs:250
+
+0.03 MB, 1 seen
+    {closure#0} crates/price/src/actions/tiers.rs:256
+    {closure#1} crates/price/src/actions/tiers.rs:264
+    {closure#1} crates/price/src/actions/tiers.rs:264
+    load_poe2 crates/price/src/actions/tiers.rs:266
+    load crates/price/src/actions/tiers.rs:100
+    read_tiers crates/app/src/overlay.rs:153
+    {async_block#3} crates/app/src/overlay.rs:885
+    run<core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output=core::result async-task-4.8.0/src/raw.rs:299
+    run<gpui_scheduler::RunnableMeta> async-task-4.8.0/src/runnable.rs:835
+    {closure#0} gpui_platform_windows/src/dispatcher.rs:97
+
+0.03 MB, 1 seen
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/settings/src/lib.rs:22
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/settings/src/lib.rs:22
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/settings/src/lib.rs:36
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/settings/src/lib.rs:36
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/settings/src/lib.rs:54
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/settings/src/lib.rs:54
+    {closure#0} crates/settings/src/lib.rs:70
+    of crates/settings/src/lib.rs:70
+    book crates/settings/src/lib.rs:85
+    widget_on crates/settings/src/lib.rs:99
+
+0.03 MB, 1 seen
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:161
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:103
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:162
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:103
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:92
+    clone<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState> indexmap-2.15.0/src/map.rs:119
+    clone<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/lib.rs:162
+    clone_from<alloc::string::String, serde_json::value::Value> indexmap-2.15.0/src/inner.rs:103
+
+0.03 MB, 1 seen
+    visit_map<serde_json::de::MapAccess<serde_json::read::StrRead>> crates/net/src/prices/trust.rs:317
+    deserialize<&mut serde_json::de::Deserializer<serde_json::read::StrRead>> crates/net/src/prices/trust.rs:317
+    read crates/net/src/prices/trust.rs:321
+    sources<woke_app::overlay::{impl#1}::connect::{closure_env#1}> crates/app/src/overlay.rs:1734
+    connect crates/app/src/overlay.rs:938
+    load crates/app/src/overlay.rs:841
+    heard crates/app/src/overlay.rs:359
+    {closure#9} crates/app/src/overlay.rs:2098
+    {closure#1}<woke_app::overlay::Overlay, gpui::app::async_context::AsyncApp, (), woke_app:: gpui/src/window.rs:8553
+    {closure#0}<woke_app::overlay::Overlay, (), gpui::window::{impl#40}::update::{closure#0}:: gpui/src/app.rs:3696
+
+0.03 MB, 1 seen
+    push_layer gpui/src/scene.rs:137
+    paint_layer<core::result::Result<(), anyhow::Error>, gpui::text_system::line::paint_line:: gpui/src/window.rs:5424
+    paint_line gpui/src/text_system/line.rs:539
+    paint gpui/src/text_system/line.rs:474
+    paint_lines gpui/src/elements/text.rs:918
+    paint gpui/src/elements/text.rs:871
+    paint gpui/src/elements/text.rs:358
+    paint<gpui_shared_string::SharedString> gpui/src/element.rs:555
+    paint<gpui_shared_string::SharedString> gpui/src/element.rs:650
+    paint gpui/src/element.rs:710

@@ -1,0 +1,7 @@
+threads over 40 s:
+  1328 ms  first thread
+  453 ms  VSyncProvider
+threads over 40 s:
+  750 ms  first thread
+  531 ms  VSyncProvider
+  31 ms  performance
