@@ -186,7 +186,7 @@ describe('unid picker: the note keeps its line', () => {
       it('a slow answer marks its tile where it is: no tile moves', async () => {
         vi.useFakeTimers()
         try {
-          let answer = (_: unknown) => {}
+          let answer: (r: unknown) => void = () => {}
           const after = await settled(() => new Promise(resolve => { answer = resolve }), async () => {
             await vi.advanceTimersByTimeAsync(1600)
             answer({ ranked: [{ name: 'Beta' }, { name: 'Alpha' }], sure: true })
