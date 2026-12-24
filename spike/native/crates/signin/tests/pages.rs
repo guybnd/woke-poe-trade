@@ -175,9 +175,9 @@ fn a_login_without_a_name_is_net_worths_too() {
         r.shown.says(Seen::Account);
         assert_eq!(over.join().unwrap(), Ended::Unsure);
         until("told", || a.ask("personal-flag", json!({}))["signedIn"] == true);
-        for (mood, kind) in [(Mood::Challenge, "failed"), (Mood::Down, "failed"), (Mood::Limited, "rate-limited")] {
+        for (mood, said) in [(Mood::Challenge, "pathofexile.com did not answer."), (Mood::Down, "pathofexile.com did not answer."), (Mood::Limited, "pathofexile.com asked us to slow down. The rest is read later.")] {
             r.site.set(|w| w.account_mood = Some(mood));
-            assert_eq!(a.ask("stash-reader-read", json!(null))["error"]["kind"], kind, "{mood:?}");
+            assert_eq!(a.ask("stash-tab-list", json!({}))["error"], said, "{mood:?}");
         }
         assert_eq!(r.login.status(), Status::Kept);
     }
