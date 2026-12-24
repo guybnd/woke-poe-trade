@@ -6,12 +6,12 @@ interface ClipboardAddon {
   start: (onChange: () => void) => boolean
 }
 
-/** Calls `onChange` each time the clipboard changes. False: nobody will. */
-export function watchClipboard (onChange: () => void): boolean {
+/** Calls `onChange` each time the clipboard changes. Gives why it won't, or null. */
+export function watchClipboard (onChange: () => void): string | null {
   try {
-    return loadAddon<ClipboardAddon>('clipboard-watch').start(onChange)
-  } catch {
-    // Not built for this system.
-    return false
+    return loadAddon<ClipboardAddon>('clipboard-watch').start(onChange) ? null : 'Windows refused'
+  } catch (e) {
+    // Also where it isn't built for the system.
+    return e instanceof Error ? e.message : String(e)
   }
 }
