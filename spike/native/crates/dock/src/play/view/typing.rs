@@ -57,3 +57,49 @@ impl Play {
         true
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{TestAppContext, actions};
+    use std::prelude::v1::test;
+    use std::{cell::RefCell, rc::Rc};
+    use woke_settings::{Book, Game, Settings};
+
+    actions!(typing_tests, [Escape]);
+    /// As the overlay holds the icons: Escape is its key.
+    struct Over(Entity<Play>);
+    impl Render for Over {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div().key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| { this.0.update(cx, |p, cx| p.escape(cx)); }))
+                .child(div().absolute().size_full().child(woke_ui::look::window(1.3, self.0.clone())))
+        }
+    }
+    fn card(on: bool) -> Value {
+        json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked decks", "show": true, "icon": "fas fa-clone", "card": { "h": 20, "parts": [{ "k": "field", "r": [0, 0, 60, 18], "u": 4, "n": 0, "v": "12", "s": 13, "c": "#ffffffff", "num": true, "on": on }] } }] })
+    }
+    fn typed(game: Game, key: &str, cx: &mut TestAppContext) -> Vec<String> {
+        cx.update(|cx| { woke_ui::text_input::bind_keys(cx); cx.bind_keys([gpui::KeyBinding::new("escape", Escape, Some("Overlay"))]) });
+        let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+        let mut play = None;
+        let (_, cx) = cx.add_window_view(|_, cx| { let p = cx.new(|cx| Play::new(settings, 0., cx)); play = Some(p.clone()); Over(p) });
+        let (play, said) = (play.unwrap(), Rc::new(RefCell::new(vec![])));
+        let all = said.clone();
+        cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| if let PlayEvent::Page(v) = e && let Some(k) = v["key"].as_str() { all.borrow_mut().push(format!("{} {k}", v["do"].as_str().unwrap())) }).detach());
+        play.update(cx, |p, cx| { p.state(true, false, false, cx); p.from_page(card(false), cx); p.with(cx, |c| c.hold("stacked-decks")) });
+        cx.run_until_parked();
+        play.update(cx, |p, cx| p.from_page(card(true), cx));
+        cx.run_until_parked();
+        cx.simulate_input("7");
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+        let said = said.borrow().clone();
+        said
+    }
+    #[gpui::test]
+    fn escape_reaches_the_page_before_the_box_shuts_poe1(cx: &mut TestAppContext) { assert_eq!(typed(Game::Poe1, "escape", cx), ["type 7", "press Escape", "blur "]) }
+    #[gpui::test]
+    fn escape_reaches_the_page_before_the_box_shuts_poe2(cx: &mut TestAppContext) { assert_eq!(typed(Game::Poe2, "escape", cx), ["type 7", "press Escape", "blur "]) }
+    #[gpui::test]
+    fn enter_keeps_what_was_typed(cx: &mut TestAppContext) { assert_eq!(typed(Game::Poe1, "enter", cx), ["type 7", "press Enter"]) }
+}

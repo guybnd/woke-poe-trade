@@ -120,7 +120,7 @@ const WAKE_AFTER: f64 = 20_000.;
 const REST: f64 = 250.;
 /// A pin shows the level just set this long, before it turns solid under the mouse again.
 const JUST_SET: f64 = 1500.;
-const TOAST: f64 = 10_000.;
+const TOAST: f64 = 5_000.;
 /// How often a counting line is drawn again.
 const TICK: f64 = 500.;
 

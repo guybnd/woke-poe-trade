@@ -240,8 +240,17 @@ export function tradePartner (book: TradeBook, at: number): Offer | null {
   return buys.sort((a, b) => Math.max(b.lastAt, b.actedAt ?? 0) - Math.max(a.lastAt, a.actedAt ?? 0))[0] ?? null
 }
 
-// After a reply was sent for `step`: move the offer along.
-export function markSent (book: TradeBook, o: Offer, step: StepId | 'busy' | 'sold' | 'still' | 'again', at: number) {
+// The step an offer is at by what the game's log says alone.
+function stepReached (o: Offer): number {
+  if (o.traded) return stepsOf(o).indexOf('thanks')
+  return o.inArea && o.dir === 'sell' ? SELL_STEPS.indexOf('trade') : 0
+}
+
+// After a reply was sent for `step`: move the offer along. Returns the way
+// back, for a line that never reached the game.
+export function markSent (book: TradeBook, o: Offer, step: StepId | 'busy' | 'sold' | 'still' | 'again', at: number): () => void {
+  const was = { actedAt: o.actedAt, skippedAt: o.skippedAt, step: o.step, closed: o.closed, closedAt: o.closedAt }
+  const lastTarget = book.lastTarget
   o.actedAt = at
   o.skippedAt = null
   book.lastTarget = { who: o.who, at }
@@ -251,6 +260,14 @@ export function markSent (book: TradeBook, o: Offer, step: StepId | 'busy' | 'so
   if (step === 'sold') close(o, 'dismissed', at)
   if (o.dir === 'sell' && step === 'kick') close(o, o.traded ? 'done' : 'dismissed', at)
   if (o.dir === 'buy' && step === 'thanks') close(o, 'done', at)
+  const { step: moved, closed } = o
+  return () => {
+    // What the game's log said since then stands.
+    if (o.step === moved) o.step = Math.max(was.step, stepReached(o))
+    if (o.closed === closed) Object.assign(o, { closed: was.closed, closedAt: was.closedAt })
+    if (o.actedAt === at) Object.assign(o, { actedAt: was.actedAt, skippedAt: was.skippedAt })
+    if (book.lastTarget?.at === at) book.lastTarget = lastTarget
+  }
 }
 
 export function skip (o: Offer, at: number) {

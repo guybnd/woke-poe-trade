@@ -88,6 +88,8 @@ pub struct Touch {
     over: Vec<u32>,
     held: Vec<Button>,
     ours: bool,
+    /// A press held too long, or whose end went unseen, no longer counts as one.
+    given_up: bool,
     /// The rescue key was pressed, and the mouse hasn't left the areas since.
     rescued: bool,
     /// The areas under the last left click our window got, and when.
@@ -96,7 +98,7 @@ pub struct Touch {
     alt: bool,
 }
 impl Default for Touch {
-    fn default() -> Touch { Touch { areas: vec![], front: Front::Away, shown: false, hover: Hover::default(), live: false, told: None, mouse: None, over: vec![], held: vec![], ours: false, rescued: false, clicked: (vec![], 0.), claim: None, alt: false } }
+    fn default() -> Touch { Touch { areas: vec![], front: Front::Away, shown: false, hover: Hover::default(), live: false, told: None, mouse: None, over: vec![], held: vec![], ours: false, given_up: false, rescued: false, clicked: (vec![], 0.), claim: None, alt: false } }
 }
 
 impl Touch {
@@ -105,6 +107,15 @@ impl Touch {
     /// Clicks land on our window because of an area.
     #[cfg(test)]
     pub fn taken(&self) -> bool { self.ours }
+    /// Where the small window that catches the clicks lies. `was`: where it lies
+    /// now. `pressed`: a press on it is still down. It stays put for that, so the
+    /// end of a drag doesn't land in the game, unless our window has no say any more.
+    pub fn catch(&self, was: Option<Rect>, pressed: bool) -> Option<Rect> {
+        if pressed && self.live && !self.given_up && self.front != Front::Open { return was }
+        if !self.ours { return None }
+        // The last one lies on top.
+        self.areas.iter().rev().find(|a| a.takes && self.mouse.is_some_and(|m| a.has(m))).map(|a| a.rect).or(was)
+    }
     /// Our window may be in front for a box, not as the open overlay.
     pub fn typing(&self) -> bool { self.claim.is_some() }
     /// How often [`Touch::check`] and [`Touch::keys`] are to be called, in ms. None: not at all.
@@ -211,6 +222,7 @@ impl Touch {
         let to_game = !self.ours && self.front != Front::Open;
         self.mouse = Some(at);
         self.look(&mut out);
+        self.given_up = false;
         if !self.held.contains(&button) { self.held.push(button) }
         let done = self.hover.pressed(button, at.0 as f64, at.1 as f64, now);
         self.act(done, &mut out);
@@ -238,7 +250,7 @@ impl Touch {
         if !self.live { return out }
         let done = self.hover.check(at.0 as f64, at.1 as f64, now);
         self.act(done, &mut out);
-        if !out.is_empty() { self.mouse = Some(at); self.held.clear(); self.hover.woke_up(); self.look(&mut out); self.hold(now, &mut out) }
+        if !out.is_empty() { self.given_up = true; self.mouse = Some(at); self.held.clear(); self.hover.woke_up(); self.look(&mut out); self.hold(now, &mut out) }
         out
     }
     /// The rescue key: every click is the game's, now.
@@ -359,6 +371,99 @@ mod tests {
         assert_eq!(to(&mut t, (140, 39), 3.), [Act::Give, Act::Over(vec![8])], "the far edge isn't in it");
         assert_eq!(to(&mut t, OFF, 4.), [Act::Over(vec![])]);
         assert!(!t.taken());
+    }
+    #[test]
+    fn clicks_are_caught_on_the_place_under_the_mouse_and_nowhere_else() {
+        const NEXT: HitArea = HitArea { id: 9, rect: Rect { x: 140, y: 0, w: 40, h: 40 }, takes: true };
+        let mut t = rig();
+        assert_eq!(t.catch(None, false), None);
+        t.areas(&[NOTE, ICON, NEXT], OFF, &[], 1.);
+        to(&mut t, (130, 30), 2.);
+        assert_eq!(t.catch(None, false), Some(ICON.rect), "not the note's, which is only told of");
+        to(&mut t, (150, 30), 3.);
+        assert_eq!(t.catch(Some(ICON.rect), false), Some(NEXT.rect), "it goes along");
+        let mut t = typing();
+        assert_eq!(t.catch(None, false), Some(ICON.rect), "a box's own clicks come the same way");
+        t.rescue(20.);
+        assert_eq!(t.catch(Some(ICON.rect), false), None);
+        // Held since the game had the mouse: the game's.
+        let mut t = rig();
+        t.pressed(Button::Right, OFF, 1.);
+        to(&mut t, ON, 2.);
+        assert_eq!(t.catch(None, false), None);
+    }
+    #[test]
+    fn the_end_of_a_drag_is_caught_before_the_mouse_is_the_games() {
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.pressed(Button::Left, ON, 2.);
+        to(&mut t, OFF, 3.);
+        assert_eq!(t.catch(Some(ICON.rect), true), Some(ICON.rect));
+        // The hook hears of it first, and only then does Windows hand it out.
+        t.released(Button::Left, OFF, 4.);
+        assert_eq!(t.catch(Some(ICON.rect), true), Some(ICON.rect));
+        assert_eq!(t.catch(Some(ICON.rect), false), None);
+    }
+    #[test]
+    fn a_place_dragged_along_is_caught_where_it_was_until_let_go() {
+        let at = |x, y| HitArea { rect: Rect { x, y, ..ICON.rect }, ..ICON };
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.pressed(Button::Left, ON, 2.);
+        // The mouse is ahead of it each time.
+        for (n, x) in [300, 600, 890].into_iter().enumerate() {
+            let now = 10. * n as f64;
+            to(&mut t, (x + 200, 700), 10. + now);
+            t.areas(&[at(x, 690)], (x + 200, 700), &[Button::Left], 12. + now);
+            assert_eq!(t.catch(Some(ICON.rect), true), Some(ICON.rect));
+        }
+        t.areas(&[at(890, 690)], OFF, &[Button::Left], 50.);
+        t.released(Button::Left, OFF, 60.);
+        assert_eq!(t.catch(Some(ICON.rect), false), Some(at(890, 690).rect), "let go on it: it's caught there now");
+        // Held still for longer than anyone drags.
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.pressed(Button::Left, ON, 2.);
+        to(&mut t, OFF, 3.);
+        assert_eq!(t.check(OFF, 29_000.), []);
+        assert_eq!(t.catch(Some(ICON.rect), true), Some(ICON.rect));
+        t.check(OFF, 30_100.);
+        t.check(OFF, 31_700.);
+        assert_eq!(t.catch(Some(ICON.rect), true), None);
+        t.released(Button::Left, OFF, 32_000.);
+        to(&mut t, ON, 32_001.);
+        t.pressed(Button::Left, ON, 32_002.);
+        assert_eq!(t.catch(Some(ICON.rect), true), Some(ICON.rect), "the next one counts again");
+    }
+    #[test]
+    fn a_place_that_starts_taking_clicks_under_a_still_mouse_is_caught_and_the_top_one_wins() {
+        let on = (200, 30);
+        let mut t = rig();
+        to(&mut t, on, 1.);
+        assert_eq!(t.catch(None, false), None);
+        assert_eq!(t.areas(&[ICON, HitArea { takes: true, ..NOTE }], on, &[], 250.), [Act::Take]);
+        assert_eq!(t.catch(None, false), Some(NOTE.rect));
+        to(&mut t, (130, 30), 251.);
+        assert_eq!(t.catch(Some(NOTE.rect), false), Some(NOTE.rect), "over the icon as well: the note is later in the list");
+        t.areas(&[HitArea { takes: true, ..NOTE }, ICON], (130, 30), &[], 252.);
+        assert_eq!(t.catch(Some(NOTE.rect), false), Some(ICON.rect));
+    }
+    #[test]
+    fn nothing_is_caught_once_the_overlay_opens_hides_or_the_game_is_left() {
+        for pressed in [false, true] {
+            for (front, shown) in [(Front::Open, true), (Front::Away, true), (Front::Game, false)] {
+                let mut t = rig();
+                to(&mut t, ON, 1.);
+                if pressed { t.pressed(Button::Left, ON, 2.); }
+                t.state(front, shown, ON, &[], 3.);
+                assert_eq!(t.catch(Some(ICON.rect), pressed), None, "{front:?} {shown} {pressed}");
+            }
+            let mut t = rig();
+            to(&mut t, ON, 1.);
+            if pressed { t.pressed(Button::Left, ON, 2.); }
+            t.areas(&[], ON, &[], 3.);
+            assert_eq!(t.catch(Some(ICON.rect), pressed), None);
+        }
     }
     #[test]
     fn a_press_the_game_got_is_told_and_one_of_ours_is_not() {

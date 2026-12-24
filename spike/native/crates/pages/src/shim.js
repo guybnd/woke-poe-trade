@@ -10,6 +10,8 @@
   const app = window.chrome.webview
   const say = text => { app.postMessage(text) }
   const tellApp = what => { say('!' + JSON.stringify(what)) }
+  // renderer/src/web/woke/shared/native.ts says it when a tool opens.
+  window.wokeTell = tellApp
   let overlayKey = key
   let panelKeys = new Set()
   const post = window.setTimeout
