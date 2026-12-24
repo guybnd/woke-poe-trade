@@ -69,7 +69,9 @@ export class Tally {
   constructor () { this.rows = []; this.bad = 0 }
   // Both as JSON text: same values, same order.
   same (area, what, today, native) {
-    const [a, b] = [JSON.stringify(today), JSON.stringify(native)]
+    // Half an emoji (a text cut in two) is no character to Rust: it keeps "\ufffd",
+    // which looks the same on screen. See the README.
+    const [a, b] = [today, native].map(v => JSON.stringify(v)?.replace(/\\+u(d[89a-f][0-9a-f]{2}|fffd)/gi, '\ufffd'))
     this.rows.push(area)
     if (a === b) return
     this.bad++
@@ -87,3 +89,10 @@ export class Tally {
 }
 
 export const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
+
+// The two took turns: the middle of each, and from the quickest to the slowest.
+export function clocks (speed) {
+  console.log('\nms, asked in turns: middle (quickest to slowest)          today                      native')
+  const said = (ms) => `${middle(ms).toFixed(2).padStart(8)} (${Math.min(...ms).toFixed(2)} to ${Math.max(...ms).toFixed(2)})`.padEnd(28)
+  for (const [game, what, a, b] of speed) console.log(`  ${game} ${what.padEnd(42)} ${said(a)} ${said(b)}${middle(b) > middle(a) ? '  SLOWER' : ''}`)
+}

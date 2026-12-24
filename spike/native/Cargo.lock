@@ -6683,10 +6683,14 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "memchr",
+ "memmap2",
  "regex",
+ "serde",
  "serde_json",
  "windows-sys 0.61.2",
  "woke-core",
+ "woke-net",
+ "woke-prefs-lock",
 ]
 
 [[package]]

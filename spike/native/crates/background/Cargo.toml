@@ -6,9 +6,13 @@ publish = false
 
 [dependencies]
 woke-core = { path = "../core" }
+woke-net = { path = "../net" }
+woke-prefs-lock = { path = "../prefs-lock" }
 memchr = "2"
+memmap2 = "0.9"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
-serde_json = { workspace = true, features = ["float_roundtrip"] }
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip", "raw_value"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
