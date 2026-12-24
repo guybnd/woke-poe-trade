@@ -17,7 +17,7 @@ use crate::game_actions::{Lost, What, Who};
 use crate::lost_lines::{self, LostLines, Tell};
 use crate::{game_actions, loot, paths};
 use crate::host::{Host, Word};
-use crate::tools::{READY, Tools, ToolsEvent};
+use crate::tools::{ICON_ONLY, READY, Tools, ToolsEvent};
 use crate::web::{Web, WebEvent};
 use woke_pages::Said;
 use crate::platform::{self, Cmd, Event, Hold, Rect};
@@ -573,6 +573,11 @@ impl Overlay {
             DockEvent::Open { id, kind } if READY.contains(&kind.as_str()) => self.tools.update(cx, |t, cx| t.set(*id, true, cx)),
             DockEvent::Close { id, kind } if READY.contains(&kind.as_str()) => self.tools.update(cx, |t, cx| t.set(*id, false, cx)),
             DockEvent::Open { kind, .. } if kind == "woke-loot-filter" => self.open_loot_at(None, window, cx),
+            // Put on the overlay the first time, its icon is all there is to see. It was there: its settings, as a click on it in All tools.
+            DockEvent::Open { id, kind } if kind == ICON_ONLY => {
+                let there = self.settings.borrow_mut().widget_by_id(*id).is_some_and(|w| w["wmFlags"].as_array().is_some_and(|f| f.iter().any(|f| f == "menu::skip")));
+                if there { self.open_settings(kind, cx) }
+            }
             DockEvent::Open { id, kind } => {
                 self.settings.borrow_mut().set_open(*id, false);
                 self.save_settings();
@@ -1857,6 +1862,7 @@ pub fn run(args: &[String]) {
     let stand_in = after("--title");
     let listen: Vec<String> = args.iter().filter(|a| a.starts_with("--listen")).cloned().collect();
     let rigged = stand_in.is_some() && flag("--rig");
+    let quits = stand_in.is_some() && !rigged && flag("--quits");
     if log && stand_in.is_some() { woke_ui::places::on() }
     gpui_platform::application().run(move |cx| {
         let _starting = crate::faults::Starting;
@@ -1864,6 +1870,11 @@ pub fn run(args: &[String]) {
         cx.bind_keys([KeyBinding::new("escape", Escape, Some("Overlay")), KeyBinding::new("ctrl-w", Escape, Some("Overlay"))]);
         let (tx, mut heard) = mpsc::unbounded();
         let (word, mut words) = mpsc::unbounded();
+        // A test over a stand-in quits it as the menu by the clock does, which a test hasn't got.
+        if quits {
+            let word = word.clone();
+            std::thread::spawn(move || for l in std::io::stdin().lines().map_while(Result::ok) { if l == "quit" && word.unbounded_send(Word::Quit).is_err() { return } });
+        }
         if !test { crate::tray::start(word.clone()) }
         let tips = word.clone();
         woke_ui::tips::heard_by(move || { let _ = tips.unbounded_send(Word::Tips); });

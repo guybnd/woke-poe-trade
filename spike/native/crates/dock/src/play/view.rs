@@ -16,6 +16,7 @@ use woke_settings::Game;
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::look::tall;
+use woke_ui::places::{Placed as _, word};
 use woke_ui::theme::*;
 use woke_ui::widgets::{Act, tip, tip_acts, whole};
 use keys::GripMenu;
@@ -149,7 +150,7 @@ impl Ink {
     /// A click on it goes to the tool, under this name.
     pub fn does(&self, d: Div, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
         let (play, tool, act, arg) = (self.play.clone(), self.id, act.to_string(), arg.to_string());
-        d.id(id).cursor_pointer().on_click(move |_, _, cx| { let _ = play.update(cx, |p, cx| p.with(cx, |c| c.act(tool, &act, &arg))); })
+        d.placed(id).cursor_pointer().on_click(move |_, _, cx| { let _ = play.update(cx, |p, cx| p.with(cx, |c| c.act(tool, &act, &arg))); })
     }
 }
 
@@ -504,7 +505,7 @@ impl Play {
             .child(div().absolute().left(px(12. * z)).right(px(12. * z)).bottom(px(-1.)).h(px(1.)).bg(GOLD_FADE))
     }
     fn head_button(id: &'static str, sign: &str, name: &str, z: f32) -> Stateful<Div> {
-        div().id(id).px(px(6. * z)).py(px(2. * z)).rounded(px(2.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG).bg(ACCENT_SOFT)).child(icon(glyph(sign), px(11. * z))).tooltip(tip(name.to_string()))
+        div().placed(id).px(px(6. * z)).py(px(2. * z)).rounded(px(2.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG).bg(ACCENT_SOFT)).child(icon(glyph(sign), px(11. * z))).tooltip(tip(name.to_string()))
     }
     fn scroll(&self, area: Spot) -> ScrollHandle { self.scrolls.borrow_mut().entry(area.number()).or_default().clone() }
     /// A card's inside, and those of the icons folded into it. `area`: what it scrolls in.
@@ -529,7 +530,7 @@ impl Play {
                 .child(div().flex().items_center().gap(px(4.)).px(px(12.)).pt(px(4.)).pb(px(2.)).border_t_1().border_color(LINE).label(MD).text_color(FAINT).child(tool_icon(e.look.art.as_deref(), sign(&e.look.icon), 14., 13.)).child(e.look.title.clone()))
                 .child(self.inside(e.id, Spot::Card(id), 1., cx))))
             .when(l.wm_id.is_some(), |d| d.child(
-                div().id("open").flex().items_center().gap(px(6.)).px(px(12.)).py(px(4.)).border_t_1().border_color(LINE).label(MD).text_color(GOLD).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT).text_color(GOLD_HI))
+                div().placed("open").flex().items_center().gap(px(6.)).px(px(12.)).py(px(4.)).border_t_1().border_color(LINE).label(MD).text_color(GOLD).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT).text_color(GOLD_HI))
                     .child(format!("Open {}", self.core.name(id))).child(icon(glyph("fa-external-link-alt"), px(10.4)))
                     .on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.open_window(id))))))
             .into_any_element()
@@ -558,7 +559,7 @@ impl Play {
         // The toolkit speaks up only when something is wrong: never for good.
         let ways = [(self.core.here(), For::Here), ("30 min".into(), For::HalfHour), ("Today".into(), For::Today), ("Always".into(), For::Always)];
         rows.push(div().flex().flex_wrap().gap(px(4.)).px(px(4.)).pb(px(4.)).children(ways.into_iter().filter(|w| w.1 != For::Always || id != "toolkit").enumerate().map(|(i, (name, how))| {
-            div().id(("dismiss", i)).flex_1().flex().justify_center().items_center().h(tall(25.)).px(px(7.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).label(MD).text_color(DIM).whitespace_nowrap().cursor_pointer()
+            div().placed(("dismiss", i)).flex_1().flex().justify_center().items_center().h(tall(25.)).px(px(7.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).label(MD).text_color(DIM).whitespace_nowrap().cursor_pointer()
                 .hover(|s| s.text_color(GOLD_HI).border_color(FRAME_HI)).child(name).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.dismiss(id, how))))
         })).into_any_element());
         let peeks = row::PEEKS.contains(&id) && Row::of(&self.core.world.settings.borrow()).all_peeks();
@@ -588,10 +589,10 @@ impl Play {
         let base = || div().relative().flex().items_center().gap(px(6.)).pl(px(4.)).pr(px(4.)).pt(px(2.)).pb(px(3.)).min_h(px(26.)).min_w_0();
         let face = |id: Id, n: usize, cx: &mut Context<Self>| {
             let l = self.core.look(id);
-            div().id(("shelf-icon", n)).size(px(20.)).flex_none().flex().items_center().justify_center().text_color(ACCENT).cursor_pointer()
+            div().placed(("shelf-icon", n)).size(px(20.)).flex_none().flex().items_center().justify_center().text_color(ACCENT).cursor_pointer()
                 .children(l.map(|l| tool_icon(l.art.as_deref(), sign(&l.icon), 16., 11.))).when_some(l, |d, l| d.tooltip(tip(format!("Open {}", l.title)))).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.hold(id))))
         };
-        let cross = |n: usize, what: &'static str| div().id(("shelf-close", n)).tooltip(tip(what)).size(px(22.)).flex_none().flex().items_center().justify_center().rounded(px(2.)).text_color(DIM).opacity(0.6).cursor_pointer().hover(|s| s.opacity(1.).bg(crate::PANEL_3).text_color(FG)).child(icon(glyph("fa-times"), px(11.5)));
+        let cross = |n: usize, what: &'static str| div().placed(("shelf-close", n)).tooltip(tip(what)).size(px(22.)).flex_none().flex().items_center().justify_center().rounded(px(2.)).text_color(DIM).opacity(0.6).cursor_pointer().hover(|s| s.opacity(1.).bg(crate::PANEL_3).text_color(FG)).child(icon(glyph("fa-times"), px(11.5)));
         let mut n = 0;
         for (id, s) in steady {
             n += 1;
@@ -650,7 +651,7 @@ impl Play {
         self.unseen = size.width == px(0.);
         let (x, y) = row::spot(place, (size.width.into(), size.height.into()), self.middle, (screen.width.into(), screen.height.into()));
         // Always takes its room, so the icons don't move when the overlay opens.
-        let grip = div().id("row-grip").flex_none().flex().items_center().justify_center().map(|d| if place.vertical { d.w(px(30.)).h(px(16.)) } else { d.w(px(16.)).h(px(30.)) }).when(active, |d| d
+        let grip = div().placed("row-grip").flex_none().flex().items_center().justify_center().map(|d| if place.vertical { d.w(px(30.)).h(px(16.)) } else { d.w(px(16.)).h(px(30.)) }).when(active, |d| d
             .rounded(px(2.)).text_color(FAINT).cursor_move().hover(|s| s.text_color(FG).bg(PANEL)).child(icon(if place.vertical { '\u{f58d}' } else { glyph("fa-grip-vertical") }, MD)).tooltip(tip_acts("Icon row", Act::read("drag:Move|dbl:Stand on its side|right:Dismissed icons"), None))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
@@ -722,7 +723,7 @@ impl Play {
         // Without an Undo to click it takes no clicks meant for the game.
         let takes = n.back.is_some() && (n.clicks || self.core.active);
         div().relative().flex().items_center().gap(px(8.)).max_w(px(360.)).pl(px(10.)).pr(px(6.)).py(px(5.)).bg(c(0x29241d)).border_1().border_color(LINE_STRONG).rounded(px(4.))
-            .shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.5), false)]).body(SM).text_color(FG).child(div().min_w_0().child(n.text.clone()))
+            .shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.5), false)]).body(SM).text_color(FG).child(div().min_w_0().child(n.text.clone()).children(word(|| n.text.clone())))
             .when(takes, |d| d.occlude().child(self.area(Spot::Button(90 + (id % 10) as u32), true, |_| ())))
             .when(n.back.is_some(), |d| d
                 .child(div().id(("note-undo", id)).relative().flex_none().px(px(4.)).text_color(ACCENT).font_weight(FontWeight::SEMIBOLD).cursor_pointer().hover(|s| s.underline()).child("Undo").children(woke_ui::places::spot(|| "button undo"))
@@ -742,7 +743,7 @@ fn sign(class: &str) -> &str { class.rsplit(' ').next().unwrap_or(class) }
 
 /// The game's info coin, with a long explanation on hover.
 fn help(id: &'static str, text: &str, set: Set, z: f32) -> Stateful<Div> {
-    div().id(id).flex_none().size(tall(24. * z)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip(tip(text.to_string()))
+    div().placed(id).flex_none().size(tall(24. * z)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip(tip(text.to_string()))
 }
 /// How wide a card's frame is.
 const THIN: f32 = 6.;
@@ -759,7 +760,7 @@ fn card_window(set: Set) -> Div {
 fn choice(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> { choice_line(id, a).when(!a.disabled, |d| d.hover(|s| s.bg(ACCENT_SOFT))) }
 /// Unlit under the mouse: for a menu that says itself which line is on.
 fn choice_line(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> {
-    div().id(id).flex().items_center().gap(px(8.)).h(woke_ui::look::row_height()).px(px(8.)).rounded(px(2.)).body(MD).text_color(FG)
+    div().placed(id).flex().items_center().gap(px(8.)).h(woke_ui::look::row_height()).px(px(8.)).rounded(px(2.)).body(MD).text_color(FG)
         .map(|d| if a.disabled { d.opacity(0.45) } else { d.cursor_pointer() })
         .child(div().w(px(16.)).flex_none().flex().justify_center().child(icon(glyph(sign(&a.icon)), SM).text_color(DIM)))
         .child(whole("label", a.label.clone()).flex_1())

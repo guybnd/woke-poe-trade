@@ -189,7 +189,7 @@ const parts = [
     await p.key('Escape')
     const got = await p.got()
     finds.check('the game got none of it', !got, got)
-  }, { covers: [] }),
+  }),
   part('site-keys', 75, 'With the keyboard in a site: Escape, Ctrl + W and Shift + Space go back to the game, Ctrl + Space stays the site\'s own, as in today\'s app.', "The site is a page of this PC, not one of the internet's.", async (p, finds, ctx, s) => {
     const at = await withSite(p, s)
     await alone(p)

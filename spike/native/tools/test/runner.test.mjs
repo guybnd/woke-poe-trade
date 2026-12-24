@@ -18,14 +18,14 @@ test('all well: both games, one start an area, and nothing left', async () => {
   const root = pc(), { code, said } = await play(root, [], { WOKE_EXTRA: 'of the player' })
   assert.equal(code, 0, said)
   const r = results(root)
-  assert.equal(r.results.length, 1 + 10 * 2 + 1 + 2 + 3)
+  assert.equal(r.results.length, 1 + 10 * 2 + 1 + 2 + 4)
   assert.ok(r.results.every(x => x.result === 'PASS'), said)
   const s = starts(root)
-  assert.equal(s.length, 2 + 1 + 2 + 2, 'parts of an area share the app')
+  assert.equal(s.length, 2 + 1 + 2 + 4, 'parts of an area share the app')
   assert.ok(s.every(x => x.args.includes('--title') && x.extra === null && [x.kept, x.home].every(f => f.startsWith(path.join(root, 'out/data')))))
   assert.deepEqual(fs.readdirSync(path.join(root, 'out/data')), [], 'the folders of the run are gone')
   assert.deepEqual(alive(root), [])
-  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /27 PASS[\s\S]*doesn't show/)
+  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /28 PASS[\s\S]*doesn't show/)
   assert.ok(fs.existsSync(path.join(r.dir, 'files')), 'the pictures of the reads are kept')
 })
 test('a failure, a hang, a crash and one that leaves a mess: each is its own, and the next starts afresh', { timeout: 60000 }, async () => {
@@ -58,7 +58,7 @@ test('only what failed or was not reached is played again, and the rest keeps it
   const root = pc()
   await play(root, [], { FAKE_DO: '{"item-keys poe2":"fail"}', FAKE_READS: '{"essence-17":"none"}' })
   const first = results(root)
-  assert.deepEqual(first.results.filter(x => x.result === 'FAIL').map(x => `${x.id} ${x.game}`), ['essence-marks 1', 'item-keys 2'])
+  assert.deepEqual(first.results.filter(x => x.result === 'FAIL').map(x => `${x.id} ${x.game}`), ['essence-scan 1', 'item-keys 2'])
   fs.rmSync(path.join(root, 'starts.txt'))
   await new Promise(resolve => setTimeout(resolve, 1100))
   const { code, said } = await play(root, ['--failed'])
@@ -96,6 +96,18 @@ test('a part ends the app and starts it again on its folder: one log, and what c
   const { run: r, results: [t] } = await go({ id: 'touches', proves: {}, run: again })
   assert.deepEqual([r.stopped, t.result], ['a real folder changed', 'NOT REACHED'])
   assert.ok(!did.includes('shut one+'), 'nothing is started after that')
+})
+test("an app that doesn't quit is a failure, and a crash doesn't ask it to", async () => {
+  const { play: run } = await import('./runner.mjs')
+  const root = pc(), asked = []
+  const go = async (id, how) => {
+    const s = { log: [], close: async () => null, picture: async () => false, quit: async () => { asked.push(id); return false }, redo: async (opened, more) => { asked.push(more); opened(s); return s } }
+    const out = await run({ areas: [{ name: 'x', games: [1], open: async () => s, parts: [{ id, proves: {}, run: async (_, f, ctx) => { f.check('a', true); await ctx.again(how); return true } }] }], games: [1], wanted: () => true, dir: path.join(root, id), ctx: {}, say: () => {} })
+    return out.results[0]
+  }
+  assert.match((await go('stays')).why, /told to quit, and didn't/)
+  assert.equal((await go('crash', { crash: true, saved: true })).result, 'PASS')
+  assert.deepEqual(asked, ['stays', { saved: true }])
 })
 test("an app that won't start: the rest is not reached, and it says so", async () => {
   const root = pc(), { code } = await play(root, ['--game', '1'], { FAKE_DO: '{"start":"fail"}' })
@@ -241,7 +253,7 @@ test('a program opened half way ends the run there, and what passed stays', asyn
   assert.equal(code, 1)
   assert.ok(said.includes('THE RUN FAILED: A copy of today') && said.includes(dev))
   const r = results(root)
-  assert.deepEqual(['guard-stops', 'item-keys', 'overlay-keys', 'essence-marks'].map(id => of(r, id, 1).result), ['PASS', 'PASS', 'NOT REACHED', 'NOT REACHED'])
+  assert.deepEqual(['guard-stops', 'item-keys', 'overlay-keys', 'essence-scan'].map(id => of(r, id, 1).result), ['PASS', 'PASS', 'NOT REACHED', 'NOT REACHED'])
   assert.deepEqual(alive(root), [])
 })
 test('the app only starts with a title, in a folder of the run, and never as a run that is shut', () => {

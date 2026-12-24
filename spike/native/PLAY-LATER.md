@@ -107,6 +107,10 @@ that take the mouse are in `PlayEvent::Areas`, in real pixels.
 
 # The same steps for a script
 
+Written as parts of the Windows test in `tools/test/parts/toolbar.mjs`. They find nearly every button,
+menu row and tooltip of the toolbar by name in `overlay where`, with the overlay open too. The parts
+that don't ask the tools' page are tried on Linux by `tools/test/toolbar.test.mjs`.
+
 `tools/drive/drive.mjs` does the keys and clicks. With `--title` and `--log` the
 app also writes `dock where {"areas": [...], "words": [...]}` each time something
 moves: every icon, card, menu and pin by name (`icon trade`, `card trade`,
@@ -115,7 +119,7 @@ notes) and every word on a card of the page's, each with `[x, y, width, height]`
 in the screen's own pixels. Click the middle of one. `got` says which keys the
 game had, and with `WOKE_CLICKS=1` its clicks too. Run all of it once a game.
 What's new, Loot filter, Regex library, Challenges and Toolkit are drawn by the
-app, so their words aren't in it: those need a place read off a picture.
+app: their buttons and lines are in `overlay where`, each by its name.
 
 | Step | Do | It passes when |
 | --- | --- | --- |

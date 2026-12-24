@@ -7,6 +7,7 @@ pub mod files;
 pub mod game;
 pub mod game_config;
 pub mod import;
+pub mod join;
 mod pages;
 pub mod prefs;
 pub mod storage;
