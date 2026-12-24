@@ -6,7 +6,7 @@ use std::path::Path;
 /// File and what it may ask for: how often, and why that is right.
 const KNOWN: &[(&str, &str, usize)] = &[
     // The made-up PC itself, and the installer: only `%LOCALAPPDATA%`, for its own two folders (tests/identity.rs)...
-    ("made-up/src/lib.rs", "FOLDERID_", 1), ("made-up/src/lib.rs", "SHGetKnownFolderPath", 1),
+    ("made-up/src/lib.rs", "FOLDERID_", 1), ("made-up/src/lib.rs", "SHGetKnownFolderPath", 1), ("made-up/src/lib.rs", "\"APPDATA\"", 1),
     ("install/src/win/mod.rs", "SHGetKnownFolderPath", 2), ("install/src/win/mod.rs", "FOLDERID_", 2),
     // ...and the Start menu and desktop, for shortcuts by its own name.
     ("install/src/win/place.rs", "FOLDERID_", 2),
@@ -14,16 +14,21 @@ const KNOWN: &[(&str, &str, usize)] = &[
     ("app/src/paths.rs", "\"LOCALAPPDATA\"", 1),
     ("setup/src/windows.rs", "FOLDERID_", 6), ("setup/src/windows.rs", "SHGetKnownFolderPath", 2),
     ("pob/src/launch.rs", "FOLDERID_", 1), ("pob/src/launch.rs", "SHGetKnownFolderPath", 1), ("pob/src/launch.rs", "\"USERPROFILE\"", 1), ("pob/src/launch.rs", "\"APPDATA\"", 1), ("pob/src/launch.rs", "\"ProgramFiles", 2),
-    ("background/src/log/find.rs", "\"HOME\"", 1), ("background/src/log/find.rs", "Program Files", 7),
+    ("background/src/log/find.rs", "var(\"HOME\"", 1), ("background/src/log/find.rs", "Program Files", 7),
     ("filter-ui/src/sound.rs", "\"USERPROFILE\"", 1),
     // Only to take the name out of a problem report.
     ("pages/src/desk.rs", "\"USERPROFILE\"", 1),
 ];
-const ASKS: &[&str] = &["FOLDERID_", "CSIDL_", "SHGetKnownFolderPath", "SHGetFolderPath", "SHGetSpecialFolder", "GetUserProfileDirectory", "ExpandEnvironmentStrings", "\"APPDATA\"", "\"LOCALAPPDATA\"", "\"USERPROFILE\"", "\"HOMEPATH\"", "\"HOME\"", "\"PUBLIC\"", "\"ProgramData\"", "\"ProgramFiles", "Program Files", "home_dir()", "dirs::", "GitHub\\\\"];
+const ASKS: &[&str] = &["FOLDERID_", "CSIDL_", "SHGetKnownFolderPath", "SHGetFolderPath", "SHGetSpecialFolder", "GetUserProfileDirectory", "ExpandEnvironmentStrings", "\"APPDATA\"", "\"LOCALAPPDATA\"", "\"USERPROFILE\"", "\"HOMEPATH\"", "var(\"HOME\"", "var_os(\"HOME\"", "var(\"PUBLIC\"", "var_os(\"PUBLIC\"", "\"ProgramData\"", "\"ProgramFiles", "Program Files", "home_dir()", "dirs::", "GitHub\\\\"];
 
-/// Without comments and without the tests at the end of a file.
+/// Without comments and without tests.
 fn code(text: &str) -> String {
-    text.split("\n#[cfg(test)]\nmod tests").next().unwrap().lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n")
+    let mut out = String::new();
+    let mut rest = text;
+    // What stands after a test module counts too.
+    while let Some((before, tests)) = rest.split_once("\n#[cfg(test)]\nmod tests {") { out += before; rest = tests.split_once("\n}").map_or("", |t| t.1); }
+    out += rest;
+    out.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n")
 }
 
 #[test]
@@ -36,7 +41,7 @@ fn nobody_else_asks_for_the_players_folders() {
             if p.is_dir() { walk(&p, crates, found); continue }
             if p.extension().is_none_or(|x| x != "rs") { continue }
             let (text, name) = (code(&std::fs::read_to_string(&p).unwrap()), p.strip_prefix(crates).unwrap().to_string_lossy().replace('\\', "/"));
-            for a in ASKS { let n = text.matches(a).count(); if n > 0 { found.push((name.clone(), a.to_string(), n)) } }
+            for a in ASKS { let n = text.to_lowercase().matches(&a.to_lowercase()).count(); if n > 0 { found.push((name.clone(), a.to_string(), n)) } }
         }
     }
     for c in std::fs::read_dir(crates).unwrap().flatten() { let src = c.path().join("src"); if src.is_dir() { walk(&src, crates, &mut found) } }
@@ -58,6 +63,18 @@ fn those_who_do_ask_the_made_up_pc_first() {
         let first: Vec<_> = text.split(function).skip(1).filter_map(|t| t.lines().nth(1)).collect();
         assert!(first.len() == 1 && first[0].contains("woke_made_up::") && first[0].contains("return"), "{file}: {function} {first:?}");
     }
+}
+
+/// A path that a page, a file or the player names: each of these looks at it first.
+#[test]
+fn named_paths_are_looked_at() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    for (file, n) in [("background/src/lib.rs", 1), ("filter-ui/src/share_box.rs", 2), ("filter-ui/src/store.rs", 2), ("pob/src/launch.rs", 1), ("pob/src/lib.rs", 4), ("setup/src/lib.rs", 1), ("setup/src/pages.rs", 1), ("setup/src/windows.rs", 2)] {
+        assert_eq!(std::fs::read_to_string(crates.join(file)).unwrap().matches("woke_made_up::may(").count(), n, "{file}");
+    }
+    assert!(std::fs::read_to_string(crates.join("filter-ui/src/sound.rs")).unwrap().contains("None if woke_made_up::TEST => vec![],\n        None => std::env::var_os(\"USERPROFILE\")"));
+    let main = std::fs::read_to_string(crates.join("app/src/main.rs")).unwrap();
+    assert!(main.split("fn main() {\n").nth(1).unwrap().lines().find(|l| !l.trim().starts_with("//")).unwrap().contains("woke_made_up::begin()"));
 }
 
 /// The names built in are those of the test app, and no other app has them.

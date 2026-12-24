@@ -57,7 +57,7 @@ impl Pob {
                 let file = launch::settings(&*self.desk, self.flavour(), &exe);
                 let beside = file.parent().unwrap_or(Path::new(""));
                 // One that isn't whole counts from PoB's folder.
-                match disk::text(&file).ok().and_then(|s| launch::save_path(&s)) { Some(set) => disk::resolve(beside, &set), None => beside.join("Builds") }
+                match disk::text(&file).ok().and_then(|s| launch::save_path(&s)) { Some(set) if woke_made_up::may(&disk::resolve(beside, &set)) => disk::resolve(beside, &set), _ => beside.join("Builds") }
             }
             None => self.desk.documents().join(self.flavour().docs).join("Builds"),
         };

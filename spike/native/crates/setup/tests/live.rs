@@ -72,6 +72,12 @@ fn a_change_of_games_reads_the_other_games_file() {
         assert_eq!(a.game_config().path().map(PathBuf::from), Some(kept.join(at)));
         assert_eq!(a.game_config().binds()[0].hotkey, if key == "65" { "A" } else { "B" });
     }
+    // One that isn't there: nothing of the first game stays.
+    std::fs::remove_file(kept.join(files[1].1)).unwrap();
+    a.playing(Game::Poe2);
+    a.read_game_config();
+    a.game_started();
+    assert!(a.game_config().path().is_none() && a.game_config().binds().is_empty());
     let _ = std::fs::remove_dir_all(kept);
 }
 

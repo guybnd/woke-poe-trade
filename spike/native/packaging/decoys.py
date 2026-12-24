@@ -3,7 +3,7 @@
 
   decoys.py put <wine prefix>                 decoy files where the real ones are on a player's PC
   strace -f -qq -e trace=%file,getdents64 -o <log> wine ...   what is tried out; no wineserver may run before it
-  decoys.py look <wine prefix> <log>          ends with 1 when one was opened, asked about or changed
+  decoys.py look <wine prefix> <log> [text]   each text has to be in an opened path: that part ran; ends with 1 when one was opened, asked about or changed
 
 Every call of every process that names a decoy or its folder counts, also one
 that only asks whether it is there.
@@ -38,6 +38,7 @@ what, prefix = sys.argv[1], sys.argv[2]
 kept = Path(prefix) / "decoys.json"
 if what == "put":
     docs = Path(prefix) / "drive_c/users" / os.environ.get("USER", "guy") / "Documents"
+    assert docs.parent.is_dir(), f"{docs.parent} isn't this Wine's user"
     # Wine leads it to the real one of whoever runs this.
     if docs.is_symlink(): docs.unlink()
     all_ = {}
@@ -62,6 +63,11 @@ else:
         for n in names:
             if n.search(flat): seen.setdefault(re.sub(r"^\d+\s+", "", flat).strip()[:230], 0); seen[re.sub(r"^\d+\s+", "", flat).strip()[:230]] += 1; break
     for s, n in list(seen.items())[:40]: print(f"TOUCHED {n}x {s}")
+    # A run that never got far enough proves nothing.
+    ran = {n: sum(1 for l in open(sys.argv[3], errors="replace") if n in l and "open" in l) for n in ["Programs/woke-native-test/", *sys.argv[4:]]}
+    for n, k in ran.items():
+        print(f"{k} opened: {n}")
+        if not k: bad += 1; print("NOT RUN: nothing of it was opened")
     print(f"{lines} calls looked at; {sum(seen.values())} touched a decoy; {bad} folders changed")
     if lines < 1000: print("That is too few: was it traced at all?"); bad += 1
     sys.exit(1 if bad or seen else 0)

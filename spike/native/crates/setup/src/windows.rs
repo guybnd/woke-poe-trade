@@ -17,7 +17,9 @@ use windows::core::{GUID, HSTRING, PCWSTR, PWSTR, Result};
 /// one, and the caller's may be set up otherwise. `owner`: the window it
 /// belongs to, which takes no clicks meanwhile.
 pub fn pick(ask: &Ask, owner: Option<isize>) -> Option<PathBuf> {
-    let ask = ask.clone();
+    let mut ask = ask.clone();
+    // Where it opens; for `Save` only a name.
+    ask.start = ask.start.filter(|s| (ask.what == What::Save && !s.contains(['\\', '/', ':'])) || woke_made_up::may(std::path::Path::new(s)));
     std::thread::spawn(move || unsafe {
         let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
         let out = show(&ask, owner).ok();

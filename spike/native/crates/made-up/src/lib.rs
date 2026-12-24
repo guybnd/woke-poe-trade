@@ -15,6 +15,9 @@ pub const TEST: bool = cfg!(feature = "on");
 /// In every program of a test build, and in no other: packaging/build.sh looks for it.
 pub const MARK: &str = if TEST { "Woke test build: made-up folders only" } else { "" };
 
+/// How a test build ends that would have left its own folders.
+pub const STOPPED: i32 = 78;
+
 /// The one identity a test build works under.
 pub const ID: &str = "io.github.guybnd.woke-poe-trade.native-test";
 /// Its program's folder and its own files' (packaging/test.json).
@@ -102,7 +105,7 @@ pub fn stop(why: &str) -> ! {
         // SAFETY: both texts outlive the call.
         unsafe { MessageBoxW(std::ptr::null_mut(), wide(&words).as_ptr(), wide("Woke Native Test").as_ptr(), MB_OK | MB_ICONSTOP | MB_SETFOREGROUND); }
     }
-    std::process::exit(78)
+    std::process::exit(STOPPED)
 }
 
 /// What is on the made-up PC: settings of both games as today's app saves
@@ -129,7 +132,27 @@ pub static FILES: &[(&str, &[u8])] = &[
 #[inline]
 pub fn begin() {
     #[cfg(feature = "on")]
-    if let Some(pc) = pc() && let Err(e) = make(pc) { stop(&e) }
+    if let Some(pc) = pc() {
+        // Microsoft's web view, and the files the app came with, go by these when they are set.
+        // SAFETY: the first line of `main`: there is no other thread yet.
+        for (name, _) in std::env::vars_os() {
+            let n = name.to_string_lossy().to_uppercase();
+            if n.starts_with("WEBVIEW2_") || ["WOKE_NATIVE_DATA", "WOKE_NATIVE_PAGE", "WOKE_NATIVE_ASSETS", "WOKE_SAVED_WEB", "WOKE_WEB_FLAGS"].contains(&&*n) { unsafe { std::env::remove_var(&name) } }
+        }
+        #[cfg(windows)]
+        if web_view_is_led() { stop("a policy of this PC says where Microsoft's web view keeps its files") }
+        if let Err(e) = make(pc) { stop(&e) }
+    }
+}
+#[cfg(all(feature = "on", windows))]
+fn web_view_is_led() -> bool {
+    use windows_sys::Win32::System::Registry::*;
+    let key: Vec<u16> = r"Software\Policies\Microsoft\Edge\WebView2\UserDataFolder".encode_utf16().chain([0]).collect();
+    [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER].into_iter().any(|root| {
+        let mut h = std::ptr::null_mut();
+        // SAFETY: only looks; closed again.
+        unsafe { RegOpenKeyExW(root, key.as_ptr(), 0, KEY_READ, &mut h) == 0 && { RegCloseKey(h); true } }
+    })
 }
 #[cfg(feature = "on")]
 fn make(pc: &Pc) -> Result<(), String> {

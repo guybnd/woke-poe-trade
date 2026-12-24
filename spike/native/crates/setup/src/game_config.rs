@@ -264,6 +264,8 @@ impl GameConfig {
             if s.wanted.as_ref().is_some_and(|(p, g)| p == path && *g == game) {
                 return;
             }
+            // The other game's keys say nothing about this one.
+            if s.wanted.as_ref().is_some_and(|(_, g)| *g != game) { *s = State::default() }
             s.wanted = Some((path.into(), game));
             s.actual = None;
         }
