@@ -7381,6 +7381,18 @@ name = "woke-base"
 version = "0.0.0"
 
 [[package]]
+name = "woke-campaign"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-feature",
+ "woke-settings",
+]
+
+[[package]]
 name = "woke-capture"
 version = "0.0.0"
 dependencies = [
