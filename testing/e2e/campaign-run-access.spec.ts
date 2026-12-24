@@ -218,16 +218,18 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.page.evaluate(() => document.documentElement.style.setProperty('--w-ui-scale', '1.4'))
     await expect(strip).toHaveCSS('zoom', '1.4')
     // The key works over the game, the strip shows only with the overlay open.
+    // The native app draws the note itself (crates/app overlay/marks.rs): the page then has none.
     const note = overlay.page.getByText('Toolkit panels hidden')
+    const noted = () => process.env.WOKE_NATIVE_HOST ? expect(note).toHaveCount(0) : expect(note).toBeVisible()
     const pressOverGame = async () => {
       overlay.app.focusGame(true)
       await expect(strip).toBeHidden()
       await overlay.pressHotkey('Alt + H')
     }
     await pressOverGame()
-    await expect(note).toBeVisible()
+    await noted()
     await overlay.pressHotkey(overlay.config.overlayKey)
-    await expect(note).toBeVisible()
+    await noted()
     await expect(strip).toBeHidden()
     await pressOverGame()
     await expect(note).toBeHidden()
