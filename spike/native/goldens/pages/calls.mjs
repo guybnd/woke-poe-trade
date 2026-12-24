@@ -45,7 +45,8 @@ const some = (n, f) => Array.from({ length: int(n + 1) }, f)
 const bad = new Map()
 let count = 0
 // "(Electron E, ...)" is "(native, ...)" there on purpose.
-const same = s => s.replaceAll('(Electron E,', '(native,').replaceAll('%28Electron+E%2C', '%28native%2C')
+// What follows a # in the Lab picture's address never leaves the app.
+const same = s => s.replaceAll('(Electron E,', '(native,').replaceAll('%28Electron+E%2C', '%28native%2C').replace(/(poelab\.com[^"\\#]*)#[^"\\]*/g, '$1')
 function check (kind, asked, a, b) {
   count++
   // Told apart by nobody: how a broken version file is worded in the log, and

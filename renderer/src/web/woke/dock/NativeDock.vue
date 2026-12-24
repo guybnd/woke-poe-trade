@@ -16,7 +16,8 @@ import { clockEvery, nativeActs, onClocks, runClocks } from './native'
 import { HOVER, hoverLooks, isTextBox, pictureOf } from './native-card'
 import { pinScale, pins } from '../pins/pins'
 import { setAppHover } from '../ui/app-hover'
-import { closeMenu, menuRefreshing, menuState, settleMenuOffer } from '../ui/layer'
+import { closeMenu, menuRefreshing, menuState, settleMenuOffer, undoToast } from '../ui/layer'
+import { useNotesOut } from './notes-out'
 import { closeUnheld, keywordStack } from '../ui/tooltip/keyword-stack'
 import { closeTip, tip as gameTip, tipPinned } from '../ui/tooltip/tooltip'
 import type { CardPicture } from './native-card'
@@ -27,6 +28,7 @@ import { searchRequest } from '../search/widget'
 
 ensureDockConfig()
 useZone()
+useNotesOut()
 onUnmounted(runDismissals())
 const hotkeys = useHotkeyHealth()
 
@@ -132,6 +134,8 @@ onUnmounted(() => { keptChanges.disconnect() })
 
 watch(wm.active, (active) => { document.body.toggleAttribute('data-app-playing', !active) }, { immediate: true })
 onUnmounted(() => { document.body.removeAttribute('data-app-playing') })
+watch(tipPinned, (held) => { document.body.toggleAttribute('data-app-held', held) }, { immediate: true, flush: 'sync' })
+onUnmounted(() => { document.body.removeAttribute('data-app-held') })
 
 // ---- What the mouse is on over there ----
 
@@ -143,9 +147,9 @@ interface TipOut {
   n: number
   card: CardPicture
   // Held with Alt: it stays where it is and takes the mouse. The keywords open in it, each with
-  // the place of its word there.
+  // the place of its word there and the height of its last line, which a kept one hasn't.
   held?: true
-  words?: Array<{ r: number[], card: CardPicture }>
+  words?: Array<{ r: number[], card: CardPicture, foot: number }>
   // A gem's level, moved by the wheel, and how far it goes.
   level?: number[]
 }
@@ -201,7 +205,7 @@ function lookAtTip () {
     if (opened.some(k => k.style.visibility === 'hidden')) return
     now.words = opened.flatMap((k, i) => {
       const from = keywordStack.value[i]?.from.getBoundingClientRect()
-      return from ? [{ r: [from.left - at.left, from.top - at.top, from.width, from.height].map(Math.round), card: looked(whole(k).card) }] : []
+      return from ? [{ r: [from.left - at.left, from.top - at.top, from.width, from.height].map(Math.round), card: looked(whole(k).card), foot: Math.round(k.querySelector('footer')?.getBoundingClientRect().height ?? 0) }] : []
     })
   }
   const shown = gameTip.value?.content
@@ -335,6 +339,7 @@ function heard ({ id, do: act, arg, on, key, n, at }: Heard) {
   if (act === 'tick') { runClocks(); return }
   // The app started its part again: everything once more.
   if (act === 'all') { send(); return }
+  if (act === 'note-undo') { undoToast(Number(arg)); return }
   if (act === 'menu-shut') { if (menuHost.value != null) closeMenu(); return }
   // Held over a tooltip, as in the game. The page off screen hears no keys.
   if (act === 'alt') { document.body.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { key: 'Alt', code: 'AltLeft', altKey: on, bubbles: true, cancelable: true })); return }
@@ -446,8 +451,8 @@ onUnmounted(() => { ear.abort() })
 .pin { display: flex; flex-direction: column; width: max-content; min-width: calc(12rem - 24px); max-width: calc(40rem - 24px); }
 /* flow-root: a first line's margin counts as the card's own height, as in its pop-up. */
 .card { display: flow-root; color: var(--w-fg); font-size: var(--w-fs-md); }
-/* Kept on screen, or held open, only in the page's own windows. */
-:global(body:has([data-app-hover]) [data-keyword-tip] footer) { display: none; }
+/* Under a held one the app writes the line, as under all its own. */
+:global(body[data-app-held]:has([data-app-hover]) :is([data-tip="pin-hint"], [data-tip="menu-hint"])) { display: none; }
 /* The game has the keyboard: no Alt gets here. */
 :global(body[data-app-playing]:has([data-app-hover]) [data-tip="pin-hint"]) { display: none; }
 /* Laid out at once and whole, for the app to draw. */

@@ -133,7 +133,7 @@ pub fn say(words: &str) {
     if let Some(v) = view_of() { unsafe { let _ = v.PostWebMessageAsString(&HSTRING::from(words)); } }
 }
 #[derive(Clone, Default)]
-struct Region { spots: Option<Vec<[i32; 4]>>, under: Option<[i32; 4]>, active: bool, unseen: bool }
+struct Region { spots: Option<Vec<[i32; 4]>>, under: Vec<[i32; 4]>, active: bool, unseen: bool }
 thread_local! {
     static REGION: RefCell<Region> = RefCell::default();
 }
@@ -143,14 +143,14 @@ pub fn spots(list: Option<&[[i32; 4]]>) {
     REGION.with(|r| r.borrow_mut().spots = list.map(Into::into));
     cut();
 }
-pub fn under(front: Option<[i32; 4]>) {
+pub fn under(front: Vec<[i32; 4]>) {
     REGION.with(|r| r.borrow_mut().under = front);
     cut();
 }
 pub fn active(on: bool) {
     REGION.with(|r| r.borrow_mut().active = on);
     // Only with something to lie under does it change anything.
-    if REGION.with(|r| r.borrow().under.is_some()) { cut() }
+    if REGION.with(|r| !r.borrow().under.is_empty()) { cut() }
 }
 /// Unseen, the page draws as ever and nothing of it is on screen.
 pub fn unseen(on: bool, forget: bool) {
@@ -175,7 +175,7 @@ fn cut() {
             let _ = DeleteObject(one.into());
         };
         for spot in list { mix(spot, RGN_OR) }
-        if let Some(front) = under.filter(|_| !active) { mix(front, RGN_DIFF) }
+        if !active { for front in under { mix(front, RGN_DIFF) } }
         // The window owns it from here.
         if SetWindowRgn(window, Some(all), false) == 0 { let _ = DeleteObject(all.into()); }
     }

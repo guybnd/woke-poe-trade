@@ -27,7 +27,7 @@ const SHIM = process.env.WOKE_NATIVE_SHIM !== '0'
 
 // Not for the pages crate: the native loot filter and setup window have these,
 // and the fake app answers them with what a spec sets.
-const today = (op: string) => op.startsWith('filter-') || /^(setup-prefs|setup-prefs-set|setup-game-logs|setup-finish|draw-mode)$/.test(op)
+const today = (op: string) => op.startsWith('filter-') || /^(setup-prefs|setup-prefs-set|setup-game-logs|setup-finish|draw-mode|game)$/.test(op)
 // Sent by today's code for what the native side now does.
 const doubled = new Set(['MAIN->CLIENT::game-log', 'MAIN->CLIENT::game-log-opened', 'MAIN->CLIENT::config-changed', 'MAIN->CLIENT::config-flush', 'MAIN->CLIENT::log-entry'])
 const doubledTopics = new Set(['personal', 'stash-reader', 'character-sync', 'trade-history', 'poe2-stash', 'trade-allowance', 'essence-scan', 'runeshape-scan', 'tree-overlay', 'atlas-overlay'])
@@ -161,7 +161,10 @@ function reply (app: FakeApp, r: { signed: boolean, method: string, host: string
 }
 
 // WebView2's message channel, over a socket. A page has one shim, so one line.
+// The page draws its icon row beside what it tells the app of it: specs look at
+// the row, and the harness holds the two together (`toldIcons`).
 const CHANNEL = `(() => {
+  window.__wokePageDock = true
   const ws = new WebSocket('ws://' + location.host + '/native')
   const to = [], late = []
   ws.onmessage = e => { for (const f of to) f({ data: e.data }) }
@@ -189,6 +192,8 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   // Before today's parts take hold of them.
   let app: FakeApp | null = null
   let native: Native | null = null
+  let every = 0
+  let clock: NodeJS.Timeout | undefined
   let saves = 0
   eventPipe.onEventAnyClient = ((name: string, cb: (p: unknown) => void) => {
     // The first to listen is the fake app's own record; the store must not save too.
@@ -226,7 +231,7 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
     if (SHIM && (bare === '/index.html' || bare === '/')) {
       // Today's app takes Escape before the page hears it, and so does the page
       // script; the fake app doesn't, and specs close menus with it.
-      const script = (process.env.WOKE_HIDDEN ? HIDDEN : '') + CHANNEL + native!.script.replace("code === 'Escape' || code === 'Ctrl + W' || code === overlayKey", 'false').replace("'wss://woke.invalid/events'", "'ws://' + location.host + '/events'")
+      const script = (process.env.WOKE_HIDDEN ? HIDDEN : '') + CHANNEL + native!.script.replace("code === 'Escape' || code === 'Ctrl + W' || ", '').replace("'wss://woke.invalid/events'", "'ws://' + location.host + '/events'")
       out = Buffer.from(out.toString('utf8').replace(/<head[^>]*>/, h => `${h}<script>${script.replaceAll('</script', '<\\/script')}</script>`))
     }
     res.statusCode = a.status
@@ -246,6 +251,12 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
             .then(data => ({ ok: true, data }), e => ({ ok: false, error: e instanceof Error ? e.message : String(e) }))
             .then(r => { toPage(JSON.stringify({ name: 'MAIN->CLIENT::woke-response', payload: { id: payload.id, ...r } })) })
           return
+        }
+        // The app's clock (dock/src/play/view.rs): it runs the page's while one is asked for.
+        if (name === 'OVERLAY->MAIN::woke-dock' && !payload.kind && payload.every !== every) {
+          every = payload.every
+          clearInterval(clock)
+          if (every >= 100) clock = setInterval(() => { toPage('{"name":"MAIN->OVERLAY::woke-dock","payload":{"do":"tick"}}') }, every)
         }
         if (name === 'CLIENT->MAIN::update-host-config') {
           // The fake game's log, under the game's own folder name.
@@ -276,6 +287,6 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   // A new start forgets prices; the files go as today.
   const out = fake.signOut.bind(fake)
   fake.signOut = async () => { await native?.flush(); await out() }
-  process.on('exit', () => { native?.tell({ flush: true }) })
+  process.on('exit', () => { clearInterval(clock); native?.tell({ flush: true }) })
   return fake
 }

@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+// Stands in for examples/press.rs `reads`. FAKE_READS: {"<scene>": "none" | "big"}
+const { spawn } = require('node:child_process'), fs = require('node:fs')
+const a = process.argv.slice(2), cut = a.indexOf('--'), what = JSON.parse(process.env.FAKE_READS ?? '{}')
+const app = spawn(a[cut + 1], a.slice(cut + 2), { stdio: ['ignore', 'pipe', 'inherit'] })
+app.stdout.on('data', () => {
+fs.mkdirSync(a[2], { recursive: true })
+console.log('screen 2560x1440, stand-in in front: true')
+for (const l of fs.readFileSync(process.env.READS, 'utf8').split('\n')) {
+  const [read, png] = l.split('\t')
+  if (!fs.existsSync(png)) { console.log('no such picture ' + png); process.exit(101) }
+  if (what[read] === 'big') { console.log(JSON.stringify({ read, skipped: '2560x1440 on a screen of 1920x1080' })); continue }
+  fs.writeFileSync(`${a[2]}/${read}.png`, 'a picture')
+  console.log(JSON.stringify(what[read] === 'none' ? { read, pass: 0, marks: null } : { read, pass: 0, marks: 140, changed: 900, blink: 0, moved: 0, cleared: true }))
+}
+process.exit(0)
+})

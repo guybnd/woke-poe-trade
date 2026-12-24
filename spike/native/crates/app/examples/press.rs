@@ -979,7 +979,14 @@ fn main() {
     std::thread::sleep(Duration::from_millis(500));
     println!("screen {sw}x{sh}, stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
     let start = Instant::now();
-    let mut app = Kill(Command::new(&a[cut + 1]).args(&a[cut + 2..]).stdout(Stdio::piped()).spawn().expect("app"));
+    let mut run = Command::new(&a[cut + 1]);
+    // A made-up user's folder: the native app won't start for a test without one.
+    if let (Some(kept), None) = (std::env::var_os("WOKE_NATIVE_KEPT"), std::env::var_os("WOKE_TEST_HOME")) {
+        let home = std::path::absolute(kept).unwrap().join("user");
+        std::fs::create_dir_all(&home).unwrap();
+        run.env("WOKE_TEST_HOME", home);
+    }
+    let mut app = Kill(run.args(&a[cut + 2..]).stdout(Stdio::piped()).spawn().expect("app"));
     let pid = app.0.id();
     let (line, lines) = mpsc::channel();
     let out = BufReader::new(app.0.stdout.take().unwrap());

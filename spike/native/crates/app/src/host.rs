@@ -57,6 +57,8 @@ pub enum Word {
     LogOpened,
     /// What a scan of the game's screen said, as the page gets it.
     Scan(Value),
+    /// The last read of your character from pathofexile.com, and how it went.
+    Character(Value),
     Log(String),
 }
 
@@ -162,6 +164,7 @@ impl woke_background::Events for Events {
             if !zones.is_empty() { let _ = self.tell.unbounded_send(Word::Zones(zones)); }
         }
         if name == "MAIN->CLIENT::game-log-opened" { let _ = self.tell.unbounded_send(Word::LogOpened); }
+        if payload["topic"] == "character-sync" { let _ = self.tell.unbounded_send(Word::Character(payload["data"].clone())); }
         self.mouths.say(&woke_pages::event(name, payload))
     }
     fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }
@@ -232,18 +235,23 @@ impl Host {
     /// A game's window is there. `client`: the price check's own, so the trade
     /// calls of every window are counted together.
     pub fn play(&self, game: Game, client: Option<Client>) {
-        updates::playing(game == Game::Poe2);
-        crate::faults::playing(game == Game::Poe2);
-        let sight = {
-            let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
-            let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
-            Sight::new(Arc::new(move |name: &str, payload: Value| {
-                if payload["topic"].as_str().is_some_and(|t| DRAWN.contains(&t)) { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
-                // A right-click on a rune is answered where the rune is drawn.
-                if payload["topic"] != "runeshape-scan" || payload["data"]["type"] != "right-click" { mouths.say(&woke_pages::event(name, payload)) }
-            }), web, self.marks.clone())
-        };
-        *lock(&self.playing) = Playing { poe2: game == Game::Poe2, client, desk: None, sight: Some(sight) };
+        let poe2 = game == Game::Poe2;
+        updates::playing(poe2);
+        crate::faults::playing(poe2);
+        // The same game again, and its page stayed: both go on with the calls they have.
+        let stayed = { let now = lock(&self.playing); now.desk.clone().filter(|_| now.poe2 == poe2 && now.client.is_some() == client.is_some()) };
+        if let Some(desk) = stayed { desk.background.game_started() } else {
+            let sight = {
+                let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
+                let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
+                Sight::new(Arc::new(move |name: &str, payload: Value| {
+                    if payload["topic"].as_str().is_some_and(|t| DRAWN.contains(&t)) { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
+                    // A right-click on a rune is answered where the rune is drawn.
+                    if payload["topic"] != "runeshape-scan" || payload["data"]["type"] != "right-click" { mouths.say(&woke_pages::event(name, payload)) }
+                }), web, self.marks.clone())
+            };
+            *lock(&self.playing) = Playing { poe2, client, desk: None, sight: Some(sight) };
+        }
         let setup = self.setup.clone();
         let game = if game == Game::Poe2 { woke_setup::Game::Poe2 } else { woke_setup::Game::Poe1 };
         // The game's own keys, from its settings file.
@@ -258,10 +266,16 @@ impl Host {
             }
         });
     }
-    /// The browser is gone: nothing to follow the game's log for.
-    pub fn rest(&self) {
+    /// The trade client of the page that stayed when this game closed.
+    pub fn client(&self, game: Game) -> Option<Client> {
+        let now = lock(&self.playing);
+        now.client.clone().filter(|_| now.desk.is_some() && now.poe2 == (game == Game::Poe2))
+    }
+    /// The browser is gone: nothing to follow the game's log for. `desk`: its own,
+    /// which is the other game's when the player changed games.
+    pub fn rest(&self, desk: &Desk) {
         *lock(&self.mouths.tools) = None;
-        if let Some(d) = &lock(&self.playing).desk { d.background.stop_log() }
+        desk.background.stop_log();
     }
 
     /// What reads the game's screen.
@@ -315,10 +329,11 @@ impl Host {
     }
 
     /// The tools' page: what it's served with, and who hears it. `key` opens and closes the overlay.
-    pub fn serve(&self, key: Option<&str>) -> (Arc<Pages>, Own) {
+    pub fn serve(&self, key: Option<&str>) -> (Arc<Desk>, Own) {
         let desk = self.desk();
         crate::performance::mark("overlay page requested");
-        (desk.pages.clone(), self.own(&desk.pages, key))
+        let own = self.own(&desk.pages, key);
+        (desk, own)
     }
     /// Every load of the tools' page starts with what `load` says: a reload must
     /// not bring back the settings from its first start.

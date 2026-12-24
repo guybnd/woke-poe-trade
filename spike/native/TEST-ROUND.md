@@ -67,6 +67,7 @@ The bar there is 246 and 280, so 15 MB must go after use. PoE 1's bar is 234 and
 ### What has been tried and found
 
 - **The page's garbage** is worth 26 to 38 MB on Linux and next to nothing on Windows (the page stayed at 92). What stays there: 17 MB of decoded pictures, 8 of loaded ones, 25 of scripts, the rest the page itself.
+- **The page's pictures.** With item pictures in the Linux run (`PICTURES=item.png`), telling the browser that memory is short gives back 20 of 158 MB in PoE 2 and 15 of 178 in PoE 1, and the garbage after it another 14 and 45. The quieter "low memory" level gives back neither. Not measured on Windows yet.
 - **Item data, price lists, window art and fonts** aren't it in the app: on Linux, with a check of 17 kinds of items opened and closed, everything Rust holds for the price check is 15 MB for both games together, and it doesn't grow. So most of the 84 belongs to the graphics driver, Windows' fonts and the browser's part inside our process.
 - **The script engine's switches** (`--optimize-for-size`, `--max-semi-space-size=1`) save 10 to 15 MB while tools are in use and next to nothing after.
 
@@ -84,7 +85,8 @@ Each run as in section 1, in both games:
 1. `WOKE_MEMORY=5` writes the memory line into the log every 5 s. Beside the "tools:" lines it shows which window takes what, and what comes back.
 2. A build that says who holds the memory in the app itself: `cargo build -p woke-app --features heap` (not `--release`: it needs the symbols). Each "memory" line then names a file `heap-….txt` in the app's own folder: the largest holders with the calls that led to them. "in Rust's hands" in the line against "heaps" is what belongs to the driver, fonts and the browser's part.
 3. `WOKE_ONE_DRIVER_THREAD=1` starts the graphics driver without its own threads: does the app start lower, and does a price check stay as fast?
-4. The page itself, a minute after the last window closed:
+4. Fewer browser processes: `set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --in-process-gpu --enable-features=NetworkServiceInProcess2`. The graphics and network parts (24 and 12 MB) then live in the browser's own process. On Linux the network part alone saves 16 of 72 MB. Watch: does the memory line show both gone, does everything still open and draw, does the sign-in page load, is the first tool as fast? If one of the two spoils something, try the other alone.
+5. The page itself, a minute after the last window closed:
 
 ```
 set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --remote-debugging-port=9333

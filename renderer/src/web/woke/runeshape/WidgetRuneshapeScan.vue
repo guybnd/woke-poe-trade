@@ -169,7 +169,7 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { WPanel, WButton, WChip, WKbd, WPrice, toast, vItemTip } from '../ui'
 import { hostRequest } from '../shared/host'
-import { drawnNatively } from '../shared/native'
+import { drawnNatively, tellBox } from '../shared/native'
 import { itemChaos } from '../shared/price-row'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
@@ -551,6 +551,8 @@ watch(() => props.config.area, (area) => {
 // The box needs the mouse: the overlay opens with it (from the dock menu it
 // isn't open), and back in the game the box goes, so it never sits there.
 watch(() => wm.active.value, (a) => { if (!a) areaInitial.value = null })
+watch(() => areaInitial.value != null, (on) => { tellBox('scan-area', on) })
+onUnmounted(() => { tellBox('scan-area', false) })
 
 async function startAreaSetup () {
   openOverlay()
