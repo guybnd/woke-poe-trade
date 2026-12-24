@@ -6702,6 +6702,7 @@ dependencies = [
  "flate2",
  "gpui",
  "gpui_platform",
+ "gpui_renderer_wgpu",
  "image",
  "indexmap",
  "rodio",
