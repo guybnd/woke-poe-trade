@@ -359,11 +359,11 @@ const back = part('mouse-back', 90, "The mouse's Back button over a price check 
 const set = (c, type, more) => Object.assign(wants(c, type, {}), more)
 export default [
   {
-    name: 'play-keys', start: 90000,
+    name: 'play-keys', page: true, start: 90000,
     open: start(ctx => ({ run: 'keys', title: `Woke play keys ${ctx.game}`, saved: true, before: readerOn, change: c => bind(c, every(ctx.repo, ctx.game), ctx.game) })), parts: hotkeys
   },
   {
-    name: 'play-tools', start: 90000,
+    name: 'play-tools', page: true, start: 90000,
     open: start(ctx => ({
       run: 'keys', title: `Woke tool keys ${ctx.game}`, saved: true, before: readerOn,
       change: c => {
@@ -391,7 +391,7 @@ export default [
       trades, tools]
   },
   {
-    name: 'play-odd', start: 60000,
+    name: 'play-odd', page: true, start: 60000,
     open: start(ctx => ({ run: 'keys', title: `Woke odd keys ${ctx.game}`, page: false, change: c => { c.commands = ODD.map(k => ({ text: `/test ${k}`, hotkey: k, send: true })) } })), parts: [odd]
   }
 ]
