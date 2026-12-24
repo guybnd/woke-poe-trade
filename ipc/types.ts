@@ -225,6 +225,9 @@ type IpcUserAction =
     // woke: trade replies go out right away instead of waiting for a pause
     // in typing (the key that sent them was just released).
     immediate?: boolean
+    // woke: names this line in 'chat-dropped'. A line with one is never
+    // skipped for coming right after another: it waits its turn.
+    id?: string
   }>
 
 interface Event<TName extends string, TPayload = undefined> {

@@ -45,12 +45,14 @@ export class Shortcuts {
   // woke: injected keys go to whichever window has focus, so a command asked for
   // from the overlay must never type into Discord or a browser. Dropped if
   // neither the game nor the overlay has focus, or the game never takes it.
-  private typeIntoGame (what: string, type: () => void, onDropped?: () => void) {
+  // `isFree`: held back until it says so.
+  private typeIntoGame (what: string, type: () => void, onDropped?: () => void, isFree = () => true) {
     const dropped = () => {
       this.logger.write(`warn [Shortcuts] Dropped a ${what}: the game doesn't have focus.`)
       onDropped?.()
     }
-    if (this.poeWindow.hasFocus && !this.overlay.isInteractable) {
+    const ready = this.poeWindow.hasFocus && !this.overlay.isInteractable
+    if (ready && isFree()) {
       type()
       return
     }
@@ -61,7 +63,7 @@ export class Shortcuts {
         return
       }
       this.overlay.assertGameActive()
-    } else if (!this.poeWindow.isActive) {
+    } else if (!ready && !this.poeWindow.isActive) {
       dropped()
       return
     }
@@ -72,7 +74,7 @@ export class Shortcuts {
       const now = Date.now()
       if (this.poeWindow.hasFocus) {
         focusedAt ??= now
-        if (now - focusedAt >= FOCUS_SETTLE_MS) {
+        if (now - focusedAt >= FOCUS_SETTLE_MS && isFree()) {
           type()
           return
         }
@@ -132,8 +134,8 @@ export class Shortcuts {
         // middle of a chat message or a key you're holding.
         this.whenKeysIdle(() => {
           this.typeIntoGame('chat command', () => { typeInChat(e.text, true, this.clipboard) }, () => {
-            this.server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { text: e.text } } })
-          })
+            this.server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { text: e.text, id: e.id } } })
+          }, e.id == null ? undefined : () => !this.clipboard.isBusy)
         }, e.immediate ? 0 : undefined)
       }
     })

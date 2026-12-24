@@ -21,6 +21,9 @@ export class HostClipboard {
 
   private isRestored = true
 
+  // A line typed now would be skipped (restoreShortly).
+  get isBusy () { return !this.isRestored }
+
   get isPolling () { return this.pollPromise != null }
 
   constructor (
