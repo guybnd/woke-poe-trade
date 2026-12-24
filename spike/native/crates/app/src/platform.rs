@@ -505,7 +505,8 @@ mod clicks {
             let on = THROUGH.load(Ordering::SeqCst);
             unsafe {
                 let ex = GetWindowLongPtrW(hwnd(ov), GWL_EXSTYLE);
-                let (t, l) = (WS_EX_TRANSPARENT.0 as isize, WS_EX_LAYERED.0 as isize);
+                // NOACTIVATE: else a click takes the front from the game before the window is even asked (WM_MOUSEACTIVATE).
+                let (t, l) = (WS_EX_TRANSPARENT.0 as isize, (WS_EX_LAYERED | WS_EX_NOACTIVATE).0 as isize);
                 let next = if on { ex | l | t } else { (ex | l) & !t };
                 if next != ex { SetWindowLongPtrW(hwnd(ov), GWL_EXSTYLE, next); alpha(255) }
             }
