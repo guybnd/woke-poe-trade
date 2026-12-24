@@ -11,6 +11,9 @@ fn sources(dir: &Path, end: &str, out: &mut Vec<PathBuf>) {
 }
 
 fn main() {
+    // For a type check of another system's build without its C++ compiler.
+    println!("cargo:rerun-if-env-changed=WOKE_NO_READER");
+    if std::env::var_os("WOKE_NO_READER").is_some() { return }
     println!("cargo:rerun-if-changed=vendor");
     println!("cargo:rerun-if-changed=build.rs");
     let vendor = Path::new("vendor");
@@ -33,8 +36,8 @@ fn main() {
     for d in ["src/api", "src/arch", "src/ccmain", "src/ccstruct", "src/ccutil", "src/classify", "src/cutil", "src/dict", "src/lstm", "src/textord", "src/viewer", "src/wordrec", "include"] { tess.include(vendor.join("tesseract").join(d)); }
     for d in ["DISABLED_LEGACY_ENGINE", "GRAPHICS_DISABLED", "FAST_FLOAT"] { tess.define(d, None); }
     if x86 { for d in ["HAVE_AVX", "HAVE_AVX2", "HAVE_FMA", "HAVE_SSE4_1"] { tess.define(d, None); } }
-    // Newer compilers no longer bring this in by themselves.
-    if msvc { tess.flag("/EHsc").flag("/FIcstdint"); } else { tess.flag("-include").flag("cstdint"); }
+    // Newer compilers no longer bring these in by themselves.
+    if msvc { tess.flag("/EHsc").flag("/FIcstdint").flag("/FIcstdlib"); } else { tess.flag("-includecstdint").flag("-includecstdlib"); }
     // Which of these runs is chosen by what the processor has.
     let special: [(&str, &[&str], &[&str]); 5] = [
         ("dotproductavx", &["-mavx"], &["/arch:AVX"]), ("dotproductfma", &["-mfma"], &["/arch:AVX2", "-D__FMA__"]), ("dotproductsse", &["-msse4.1"], &["-D__SSE4_1__"]),

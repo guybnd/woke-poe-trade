@@ -2,7 +2,27 @@
 //! last bit (4.x: cvtColor, inRange, resize).
 
 /// A screenshot or part of one: 4 bytes a pixel, blue first.
-pub struct Image { pub w: i32, pub h: i32, pub data: Vec<u8> }
+pub struct Image { pub w: i32, pub h: i32, pub data: Pixels }
+
+/// A picture's bytes, only ever read: its own, or someone else's memory.
+pub struct Pixels { from: std::ptr::NonNull<u8>, len: usize, _own: Vec<u8> }
+// Nothing writes to them.
+unsafe impl Send for Pixels {}
+unsafe impl Sync for Pixels {}
+impl From<Vec<u8>> for Pixels {
+    fn from(v: Vec<u8>) -> Pixels { Pixels { from: std::ptr::NonNull::from(v.as_slice()).cast(), len: v.len(), _own: v } }
+}
+impl Pixels {
+    /// Memory held elsewhere, so a big screenshot isn't copied.
+    /// # Safety
+    /// It stays where it is, and nobody writes to it, until this is dropped.
+    pub unsafe fn held(v: &[u8]) -> Pixels { Pixels { from: std::ptr::NonNull::from(v).cast(), len: v.len(), _own: vec![] } }
+}
+impl std::ops::Deref for Pixels {
+    type Target = [u8];
+    #[inline(always)]
+    fn deref(&self) -> &[u8] { unsafe { std::slice::from_raw_parts(self.from.as_ptr(), self.len) } }
+}
 /// One line of text, dark on white, a byte a pixel.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line { pub w: i32, pub h: i32, pub data: Vec<u8> }
@@ -30,7 +50,7 @@ impl Image {
     pub fn crop(&self, r: Rect) -> Image {
         let mut data = Vec::with_capacity((r.w * r.h * 4) as usize);
         for y in r.y..r.bottom() { data.extend_from_slice(self.row(y)[r.x as usize..r.right() as usize].as_flattened()) }
-        Image { w: r.w, h: r.h, data }
+        Image { w: r.w, h: r.h, data: data.into() }
     }
 }
 #[inline(always)]

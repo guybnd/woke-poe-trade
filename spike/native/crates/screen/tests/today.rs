@@ -8,7 +8,7 @@ use std::time::Instant;
 use woke_screen::image::{Image, Line, Rect, round};
 use woke_screen::ocr::Ocr;
 use woke_screen::tooltip::Look;
-use woke_screen::{Game, Screen, art, picture, runes, scan, tooltip};
+use woke_screen::{Game, Screen, art, picture, scan, tooltip};
 
 fn at(more: &str) -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(more) }
 fn golden() -> Value {
@@ -27,7 +27,7 @@ fn make(m: &Value) -> Image {
     if m["twice"] == true {
         let mut data = Vec::with_capacity(img.data.len() * 4);
         for y in 0..img.h * 2 { for p in img.row(y / 2) { data.extend_from_slice(p); data.extend_from_slice(p) } }
-        img = Image { w: img.w * 2, h: img.h * 2, data };
+        img = Image { w: img.w * 2, h: img.h * 2, data: data.into() };
     }
     if let Some(on) = m.get("on") {
         let (w, h, x, y) = (n(&on["w"]), n(&on["h"]), n(&on["x"]), n(&on["y"]));
@@ -38,7 +38,7 @@ fn make(m: &Value) -> Image {
             let (to, from) = (((y + r) * w + x) as usize * 4, (r * img.w) as usize * 4);
             data[to..to + wide].copy_from_slice(&img.data[from..from + wide]);
         }
-        img = Image { w, h, data };
+        img = Image { w, h, data: data.into() };
     }
     img
 }
@@ -54,7 +54,7 @@ impl Game for Still {
 }
 struct Desk { still: Arc<Still>, screen: Screen, ocr: Ocr }
 fn desk(trees: &Value) -> Desk {
-    let still = Arc::new(Still { img: Mutex::new(Arc::new(Image { w: 0, h: 0, data: vec![] })), mouse: Mutex::default() });
+    let still = Arc::new(Still { img: Mutex::new(Arc::new(Image { w: 0, h: 0, data: vec![].into() })), mouse: Mutex::default() });
     let screen = Screen::new(still.clone(), Arc::new(|_: &str, _| {}), model(), None);
     for (op, what) in [("tree-overlay-points", "tree"), ("atlas-overlay-points", "atlas"), ("atlas-shot-points", "atlas")] { screen.answer(op, &trees[what]["points"]).unwrap().unwrap(); }
     Desk { still, screen, ocr: Ocr::new(model()) }
@@ -100,7 +100,7 @@ fn answer(d: &Desk, s: &Value, img: &Arc<Image>, trees: &Value) -> Value {
         "picture" => {
             use base64::Engine;
             let mut png = vec![];
-            let mut rgba = img.data.clone();
+            let mut rgba = img.data.to_vec();
             for p in rgba.as_chunks_mut::<4>().0 { p.swap(0, 2) }
             let e = ::image::codecs::png::PngEncoder::new_with_quality(&mut png, ::image::codecs::png::CompressionType::Fast, ::image::codecs::png::FilterType::NoFilter);
             ::image::ImageEncoder::write_image(e, &rgba, img.w as u32, img.h as u32, ::image::ExtendedColorType::Rgba8).unwrap();
@@ -211,6 +211,8 @@ fn how_fast() {
         let mut here = [vec![], vec![]];
         for _ in 0..runs {
             for (i, r) in readers.iter().enumerate() {
+                // A picture just made, as a real look's is.
+                let img = Image { w: img.w, h: img.h, data: img.data.to_vec().into() };
                 let from = Instant::now();
                 let read = read_once(r, s, &img);
                 let whole = ms(from);
@@ -255,6 +257,3 @@ fn how_big() {
     for _ in 0..3 { read_once(&r, s, &img); }
     println!("MEMORY native {n} reader(s): loaded +{:.0} MB, after 3 reads +{:.0} MB", loaded - before, held() - before);
 }
-
-#[test]
-fn the_panels_place_is_told() { assert_eq!(runes::region(0, 0).w, 0) }

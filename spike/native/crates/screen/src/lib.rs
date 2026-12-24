@@ -32,7 +32,7 @@ pub mod tooltip;
 mod tree;
 mod unid;
 
-pub use image::{Image, Rect};
+pub use image::{Image, Pixels, Rect};
 use ocr::Ocr;
 use scan::{Kind, Scans};
 use serde_json::{Value, json};

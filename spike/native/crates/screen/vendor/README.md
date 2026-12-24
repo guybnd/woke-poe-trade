@@ -9,7 +9,7 @@ Compiled into the program by `../build.rs`; nothing here is ours except `ocr.cpp
 
 Changed from the archives:
 
-- Only the sources the reader needs. Leptonica's files that nothing linked to are left out, so a linker that complains about a missing name wants its file back from the archive.
+- Only the sources the reader needs. Leptonica's files that nothing here names, however far down, are left out. Linux drops unused code before it looks for missing names and Windows doesn't, so check a cut with a Windows build.
 - `tesseract/include/tesseract/version.h` and `leptonica/src/endianness.h` are written by hand; their own builds generate them.
 - `tprintf.cpp` prints nothing.
 - `ccutil/helpers.h`: the seed of its noise is cut to 32 bits. The reader fills the edges of a picture with noise, and with a 64-bit seed it's other noise than in today's browser build: 38 of our test lines then read differently. With it, none do.
