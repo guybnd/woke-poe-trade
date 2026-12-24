@@ -6,6 +6,7 @@ use super::Event;
 use super::window::{by, take_answers, tell, text, view_of, window_of, with_env};
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -48,7 +49,9 @@ fn clerks(desk: Desk, done: impl Fn(u64, Answer) + Clone + Send + 'static) -> im
             std::thread::spawn(move || loop {
                 let next = rx.lock().unwrap_or_else(|e| e.into_inner()).recv();
                 let Ok((id, ask)) = next else { return };
-                done(id, desk(ask));
+                // One bad answer would hang its request for good, and cost the clerk.
+                let got = catch_unwind(AssertUnwindSafe(|| desk(ask)));
+                done(id, got.unwrap_or_else(|_| Answer { status: 500, headers: vec![], body: vec![] }));
             });
         }
         tx
@@ -122,12 +125,13 @@ pub unsafe fn serve(view: &ICoreWebView2, desk: Desk, script: &str, done: impl F
 pub fn hand_over() {
     for (id, a) in take_answers() {
         let Some((args, later)) = WAITING.with(|w| w.borrow_mut().1.remove(&id)) else { continue };
-        let _ = with_env(|env| unsafe {
+        let given = with_env(|env| unsafe {
             let body = SHCreateMemStream(Some(&a.body));
             let answer = env.CreateWebResourceResponse(body.as_ref(), a.status as i32, &HSTRING::from(if a.status < 400 { "OK" } else { "Failed" }), &HSTRING::from(a.headers.join("\r\n")))?;
             args.SetResponse(&answer)
         });
-        unsafe { let _ = later.Complete(); }
+        let done = given.and_then(|()| unsafe { later.Complete() });
+        if let Err(e) = done { tell(Event::Uneasy(format!("an answer didn't reach the page: {e}"))) }
     }
 }
 /// The page's browser and its window, for another site shown on it. On the window's thread.

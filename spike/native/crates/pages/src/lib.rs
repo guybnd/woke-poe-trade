@@ -211,10 +211,12 @@ impl Pages {
         if path == "/config" { return Answer::json(200, &(self.o.config)()) }
         if let Some(to) = ask.path.strip_prefix("/proxy/") { return self.pass_on(to, ask) }
         if ask.method != "GET" { return Answer::none(405) }
-        match path.strip_prefix("/live-data/") {
+        let got = match path.strip_prefix("/live-data/") {
             Some(path) => file(self.live.root(), path),
             None => file(&self.o.page, if path == "/" { "/index.html" } else { path }),
-        }
+        };
+        if got.status != 200 { self.log.write(&format!("pages: no file for {path}")) }
+        got
     }
 
     fn pass_on(&self, to: &str, ask: &Ask) -> Answer {
