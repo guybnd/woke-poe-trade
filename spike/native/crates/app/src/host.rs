@@ -111,7 +111,8 @@ impl woke_setup::Desk for Ours {
 
 impl Host {
     /// On the window's thread. Reads the app's own switches, one small file.
-    pub fn new(tell: UnboundedSender<Word>) -> Arc<Host> {
+    /// `bring_over`: the first start takes a copy of what today's app saved.
+    pub fn new(tell: UnboundedSender<Word>, bring_over: bool) -> Arc<Host> {
         let own: Arc<OnceLock<Weak<Host>>> = Arc::default();
         let mouths: Arc<Mouths> = Arc::default();
         let events = Arc::new(Events { mouths: mouths.clone(), tell: tell.clone(), host: own.clone() });
@@ -122,6 +123,7 @@ impl Host {
             // The overlay's own save: it knows.
             if std::thread::current().id() != ui { let _ = to.unbounded_send(Word::Settings(now.clone())); }
         });
+        if bring_over { today(&setup, &tell) }
         let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::default(), window: Mutex::default(), ui });
         let _ = own.set(Arc::downgrade(&host));
         host
@@ -192,7 +194,7 @@ impl Host {
     pub fn serve(&self, settings: &Value, key: Option<&str>) -> (Arc<Pages>, Own) {
         let desk = self.desk();
         *lock(&desk.contents) = settings.to_string();
-        (desk.pages.clone(), own(&desk.pages, key))
+        (desk.pages.clone(), self.own(&desk.pages, key))
     }
     pub fn speaks(&self, mouth: Mouth) { *lock(&self.mouths.tools) = Some(mouth) }
 
@@ -207,7 +209,7 @@ impl Host {
         let pages = self.pages(poe2, None, Arc::new(Mutex::new(contents)), &desk.parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
         let options = Options {
             title: "Woke PoE Trade · Setup".into(), url: format!("{}/index.html#setup", woke_pages::SITE), place: Place::Window { w: SETUP.0, h: SETUP.1 },
-            data: paths::kept().join("tools"), new_windows_here: false, login: None, own: Some(own(&pages, None)),
+            data: paths::kept().join("tools"), new_windows_here: false, login: None, own: Some(self.own(&pages, None)),
         };
         let this = Arc::downgrade(self);
         let made = Browser::open(options, move |e| {
@@ -234,6 +236,18 @@ impl Host {
         }
     }
 
+    /// A page's files and calls, answered away from its window's thread.
+    fn own(&self, pages: &Arc<Pages>, key: Option<&str>) -> Own {
+        let answers = pages.clone();
+        let desk = move |a: page::Ask| {
+            let got = answers.ask(&woke_pages::Ask { method: a.method, path: a.path, headers: a.headers, body: a.body });
+            page::Answer { status: got.status, headers: got.headers, body: got.body }
+        };
+        // The looks brought over from today's app go in before the page reads them.
+        let looks = self.setup.page_script().unwrap_or_default();
+        Own { desk: Arc::new(desk), script: format!("{looks}\n{}", pages.script(key, &NATIVE)) }
+    }
+
     /// Before the app ends: what the pages hold is asked for and written. 2.5 s at most.
     pub fn before_quit(&self) {
         let desk = lock(&self.playing).desk.clone();
@@ -242,12 +256,14 @@ impl Host {
     }
 }
 
-/// A page's files and calls, answered away from its window's thread.
-fn own(pages: &Arc<Pages>, key: Option<&str>) -> Own {
-    let answers = pages.clone();
-    let desk = move |a: page::Ask| {
-        let got = answers.ask(&woke_pages::Ask { method: a.method, path: a.path, headers: a.headers, body: a.body });
-        page::Answer { status: got.status, headers: got.headers, body: got.body }
+/// The first start: everything today's app saved on this PC is copied over.
+/// Its own folder is only read. Before anything here has read its settings.
+fn today(setup: &Setup, tell: &UnboundedSender<Word>) {
+    if paths::kept().join("apt-data").exists() { return }
+    let Some(from) = woke_setup::windows::todays_folder().filter(|d| d.join("apt-data").join("config.json").is_file()) else { return };
+    let said = match setup.bring_over(&from) {
+        Ok(_) => "Took over the settings of the app you had.".to_string(),
+        Err(e) => format!("Couldn't take over the settings of the app you had: {e}"),
     };
-    Own { desk: Arc::new(desk), script: pages.script(key, &NATIVE) }
+    let _ = tell.unbounded_send(Word::Log(said));
 }

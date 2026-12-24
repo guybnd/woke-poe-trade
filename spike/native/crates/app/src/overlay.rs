@@ -1214,7 +1214,7 @@ pub fn run(args: &[String]) {
         cx.bind_keys([KeyBinding::new("escape", Escape, Some("Overlay"))]);
         let (tx, mut heard) = mpsc::unbounded();
         let (word, mut words) = mpsc::unbounded();
-        let host = Host::new(word);
+        let host = Host::new(word, !test);
         let first = host.clone();
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1280.), px(800.))))),

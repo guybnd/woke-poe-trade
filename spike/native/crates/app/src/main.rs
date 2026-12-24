@@ -6,6 +6,7 @@
 //! times a check of each item text without a game; `draw` draws one, `look` with its listings;
 //! `loot <poe1|poe2>` opens the loot filter in a window of its own;
 //! `sign-out` forgets the pathofexile.com login.
+//! `sign-in` opens the sign-in window with no game open; `signed-in` says whether it still counts.
 mod again;
 mod bench;
 mod draw;
@@ -16,6 +17,7 @@ mod overlay;
 mod paths;
 #[allow(dead_code)]
 mod platform;
+mod sign_in;
 mod tools;
 mod verdict;
 mod web;
@@ -27,6 +29,7 @@ fn main() {
     if args.first().is_some_and(|a| a == "look") { return look::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "sign-out") { return if let Err(e) = web::sign_out() { eprintln!("{e}") } }
     if args.first().is_some_and(|a| a == "loot") { return loot::run(&args[1..]) }
+    if args.first().is_some_and(|a| a == "sign-in" || a == "signed-in") { return sign_in::run(args[0] == "signed-in") }
     again::wait_for_last(&args);
     overlay::run(&args);
 }
