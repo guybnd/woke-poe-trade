@@ -144,6 +144,8 @@ pub trait View {
     fn run(&self, call: u64, code: &str);
     /// Until anything else is asked of it.
     fn sleep(&self);
+    /// To where it was scrolled before.
+    fn scroll(&self, to: [i32; 2]);
     /// The window around it moved.
     fn moved(&self) {}
 }
@@ -152,6 +154,8 @@ pub trait Opener {
     fn home(&self) -> Home;
     /// `frame`: the window it goes in. Its news comes with `id` and `turn`, through `later`.
     fn open(&self, id: u64, turn: u64, frame: isize, url: &str) -> Option<Box<dyn View>>;
+    /// Out of sight this long, a page the player did nothing on is closed.
+    fn closes(&self) -> Duration { CLOSES }
     /// Runs it on this thread, after what is under way.
     fn later(&self, what: Box<dyn FnOnce() + Send>);
 }
@@ -179,6 +183,12 @@ pub enum News {
     Abroad(bool),
     /// A link leads out of the site.
     Away(String),
+    /// It has the keyboard, as after any click on it; or no longer.
+    Held(bool),
+    /// How far it was scrolled when it was sent to sleep.
+    Scrolled([i32; 2]),
+    /// Whether it does sleep.
+    Slept(bool),
     /// It broke, or may not be opened. `Closed` follows.
     Failed,
     Closed,
@@ -186,6 +196,11 @@ pub enum News {
 
 /// Out of sight this long with nothing asked of it: it sleeps.
 pub const IDLE: Duration = Duration::from_secs(5);
+/// And this long, with nothing done on it since it loaded: it is closed, and
+/// opened again at the same address when it is looked at. Asleep it still holds 85 MB.
+pub const CLOSES: Duration = Duration::from_secs(5 * 60);
+/// One the browser won't let sleep is asked again after this, then after twice as long, and so on.
+const AWAKE: Duration = Duration::from_secs(30);
 /// A page that can't be read after this long is taken as it is.
 pub const LOAD: Duration = Duration::from_secs(60);
 
@@ -228,6 +243,15 @@ pub struct Tab {
     failed: bool,
     asleep: bool,
     hid: Instant,
+    /// Not sent to sleep before; and the wait after that, should it be refused.
+    nap: (Instant, Duration),
+    /// The player clicked on this page, so they may have typed or changed
+    /// something: it says nothing of either. Any click gives it the keyboard.
+    touched: bool,
+    held: bool,
+    scroll: Option<[i32; 2]>,
+    /// It was closed to give its memory back: where it was scrolled.
+    back: Option<[i32; 2]>,
     /// It loads, since then.
     loads: Option<Instant>,
     ran: Option<Instant>,
@@ -243,7 +267,7 @@ impl Tab {
         let Where { id, turns, frame, seen, open } = at;
         let mut t = Tab {
             id, frame, say, view: None, turn: turns, url: url.into(), live: is_live(url), size: None, seen, told: None, tool_open: open, broken: false, failed: false, asleep: false,
-            hid: now, loads: None, ran: None, calls: vec![], abroad: None, ends: vec![],
+            hid: now, nap: (now, AWAKE), touched: false, held: false, scroll: None, back: None, loads: None, ran: None, calls: vec![], abroad: None, ends: vec![],
         };
         // In a closed tool a link of a page's own opens nothing, until the tool is.
         if open || t.live { t.start(o, now) }
@@ -252,12 +276,14 @@ impl Tab {
     pub fn moved(&self) { if let Some(v) = &self.view { v.moved() } }
     /// The page it has: each has another number.
     pub fn page(&self) -> Option<u64> { self.view.as_ref().map(|_| self.turn) }
-    fn shows(&self) -> Option<(i32, i32)> { self.size.filter(|_| self.seen) }
+    /// In a closed tool nothing does, whether or not the page has said so yet.
+    fn shows(&self) -> Option<(i32, i32)> { self.size.filter(|_| self.seen && self.tool_open) }
     fn start(&mut self, o: &dyn Opener, now: Instant) {
         // The old one first: never two of one place.
         self.end();
         self.turn += 1;
         (self.failed, self.broken, self.asleep, self.told, self.hid, self.loads) = (false, false, false, None, now, Some(now));
+        (self.touched, self.held, self.scroll, self.nap) = (false, false, None, (now, AWAKE));
         self.view = o.open(self.id, self.turn, self.frame, &self.url);
         if self.view.is_none() { return self.fail(o) }
         if let (Some(v), Some(size)) = (&self.view, self.shows()) { v.place(Some(size)); self.told = Some(size) }
@@ -294,7 +320,7 @@ impl Tab {
     pub fn ask(&mut self, o: &dyn Opener, ask: Ask, now: Instant) {
         match ask {
             Ask::Go(url) => {
-                (self.live, self.url) = (is_live(&url), url);
+                (self.live, self.url, self.back) = (is_live(&url), url, None);
                 if self.view.is_none() { return self.start(o, now) }
                 self.go(now)
             }
@@ -346,7 +372,7 @@ impl Tab {
 
     fn settle(&mut self, o: &dyn Opener, now: Instant) {
         let shows = self.shows();
-        if shows.is_none() && self.told.is_some() { self.hid = now }
+        if shows.is_none() && self.told.is_some() { (self.hid, self.nap, self.scroll) = (now, (now, AWAKE), None) }
         if shows != self.told {
             let anew = self.told.is_none();
             self.told = shows;
@@ -361,10 +387,19 @@ impl Tab {
             self.end();
             return self.over_if_read(o)
         }
-        if !self.asleep && !self.is_loading(now) && now.duration_since(self.hid) >= IDLE && let Some(v) = &self.view {
+        if self.may_close(o, now) {
+            self.back = self.scroll.take();
+            return self.end()
+        }
+        if !self.asleep && !self.is_loading(now) && now >= self.nap.0 && now.duration_since(self.hid) >= IDLE && let Some(v) = &self.view {
             self.asleep = true;
             v.sleep()
         }
+    }
+    /// Nothing on it is lost, and nothing runs: its address and where it was scrolled are all of it.
+    fn may_close(&self, o: &dyn Opener, now: Instant) -> bool {
+        now.duration_since(self.hid) >= o.closes() && self.scroll.is_some() && !self.touched && !self.held && self.abroad.is_none() && !self.is_loading(now)
+            && !self.live && !is_live(&self.url) && !self.was_read(now) && o.home().has(&self.url) && !o.home().is_login(&self.url)
     }
     /// The address to show in the tools' own browser instead, if it leaves.
     pub fn heard(&mut self, o: &dyn Opener, turn: u64, news: News, now: Instant) -> Option<String> {
@@ -377,6 +412,9 @@ impl Tab {
             },
             News::Ready => {
                 self.loads = None;
+                // A new page. One that came by a click on a link still has the keyboard.
+                self.touched = self.held;
+                if let (Some(at), Some(v)) = (self.back.take(), &self.view) { v.scroll(at) }
                 // From here on the tool has its time to begin.
                 if self.live { self.ran = Some(now) }
             }
@@ -387,6 +425,10 @@ impl Tab {
             News::At(url) => if o.home().has(&url) { self.url = url },
             News::Abroad(on) => self.abroad = on.then(|| self.abroad.unwrap_or(now)),
             News::Away(url) => return Some(url),
+            News::Held(on) => { self.held = on; self.touched |= on }
+            News::Scrolled(at) => if self.shows().is_none() { self.scroll = Some(at) },
+            News::Slept(true) => {}
+            News::Slept(false) => if std::mem::take(&mut self.asleep) { self.nap = (now + self.nap.1, self.nap.1 * 2) },
             News::Failed => self.failed = true,
             News::Closed if self.failed => {
                 if !self.was_read(now) { self.fail(o); return None }
@@ -569,6 +611,7 @@ mod tests {
         fn place(&self, size: Option<(i32, i32)>) { self.put(size.map_or("hide".into(), |(w, h)| format!("show {w}x{h}"))) }
         fn run(&self, call: u64, _: &str) { self.put(format!("run {call}")) }
         fn sleep(&self) { self.put("sleep".into()) }
+        fn scroll(&self, [x, y]: [i32; 2]) { self.put(format!("scroll {x} {y}")) }
     }
     impl Drop for Page { fn drop(&mut self) { self.put("close".into()) } }
     impl Opener for Fake {
@@ -623,11 +666,11 @@ mod tests {
         t.ask(&o, at(8, 6), t0);
         t.heard(&o, 1, News::At("https://www.pathofexile.com/trade/search/L/new".into()), t0);
         o.took();
-        // The word that the tool is shut can come before the page has hidden it, or after.
+        // The word that the tool is shut can come before the page has hidden it, or after:
+        // with the overlay up nothing else says that it is out of sight.
         t.tool(&o, false, t0);
-        assert_eq!(o.took(), [""; 0]);
-        t.ask(&o, Ask::Place(None), t0);
         assert_eq!(o.took(), ["1 hide", "1 close"]);
+        t.ask(&o, Ask::Place(None), t0);
         assert!(t.page().is_none());
         t.tick(&o, t0 + s(9));
         // What it still said on its way out is no news.
@@ -760,6 +803,137 @@ mod tests {
         t.tool(&o, false, t0);
         assert_eq!((t.page(), overs(&said)), (None, 0));
         for (url, live) in [("https://a.b/trade/x/live/", true), ("https://a.b/live?x#y", true), ("https://a.b/alive", false), ("https://a.b/?/live", false), ("", false)] { assert_eq!(is_live(url), live, "{url}") }
+    }
+    const PLAIN: [&str; 2] = ["https://www.pathofexile.com/trade/search/L/abc", "https://www.pathofexile.com/trade2/search/poe2/L/abc"];
+    /// Shown, there, and out of sight since `t0`.
+    fn left(o: &Fake, url: &str, t0: Instant, said: &Said) -> Tab {
+        let mut t = tab(o, 0, url, true, t0, said);
+        t.ask(o, at(8, 6), t0);
+        t.heard(o, 1, News::Ready, t0);
+        t
+    }
+    /// Out of sight for so many seconds, as the browser answers: where it is scrolled first.
+    fn away(o: &Fake, t: &mut Tab, turn: u64, from: Instant, secs: u64) {
+        t.seen(o, false, from);
+        for n in 0..=secs {
+            t.tick(o, from + s(n));
+            if o.asked.borrow().last().is_some_and(|w| w.ends_with(" sleep")) && n < 20 { t.heard(o, turn, News::Scrolled([0, 340]), from + s(n)); }
+        }
+    }
+    #[test]
+    fn one_nobody_touched_gives_its_memory_back() {
+        let wait = CLOSES.as_secs();
+        for url in PLAIN {
+            let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+            let mut t = left(&o, url, t0, &said);
+            o.took();
+            away(&o, &mut t, 1, t0, wait - 1);
+            assert_eq!(o.took(), ["1 hide", "1 sleep"]);
+            t.tick(&o, t0 + CLOSES);
+            assert_eq!((o.took(), t.page()), (vec!["1 close".to_string()], None));
+            for n in 1..99 { t.tick(&o, t0 + CLOSES + s(n)) }
+            // Looked at: the same address, scrolled as it was, and the tool heard of no failure.
+            let t1 = t0 + CLOSES + s(100);
+            t.seen(&o, true, t1);
+            t.heard(&o, 2, News::Ready, t1);
+            assert_eq!(o.took(), [format!("2 open {url}"), "2 show 8x6".into(), "2 scroll 0 340".into()]);
+            assert!(said.borrow().is_empty());
+            // Its next page isn't scrolled.
+            t.heard(&o, 2, News::Ready, t1);
+            assert_eq!(o.took(), [""; 0]);
+            // Closed, and the tool sends it elsewhere meanwhile: from the top.
+            away(&o, &mut t, 2, t1, wait);
+            assert_eq!(o.took(), ["2 hide", "2 sleep", "2 close"]);
+            t.ask(&o, Ask::Go(PLAIN[0].into()), t1 + CLOSES);
+            t.heard(&o, 3, News::Ready, t1 + CLOSES);
+            assert_eq!(o.took(), [format!("3 open {}", PLAIN[0])]);
+            // Its tool shut and opened while it was closed: once.
+            away(&o, &mut t, 3, t1 + CLOSES, wait);
+            o.took();
+            t.tool(&o, false, t1 + CLOSES * 2);
+            t.tool(&o, true, t1 + CLOSES * 2);
+            assert_eq!(o.took(), [format!("4 open {}", PLAIN[0])]);
+        }
+    }
+    #[test]
+    fn one_that_may_have_changed_stays() {
+        let wait = CLOSES.as_secs() * 2;
+        let stays = |what: &str, url: &str, does: &dyn Fn(&Fake, &mut Tab, Instant)| {
+            let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+            let mut t = left(&o, url, t0, &said);
+            does(&o, &mut t, t0);
+            away(&o, &mut t, 1, t0, wait);
+            assert_eq!(t.page(), Some(1), "{what}");
+            assert!(!o.took().contains(&"1 close".to_string()), "{what}");
+        };
+        for (plain, live) in PLAIN.into_iter().zip(TRADES) {
+            let click = |o: &Fake, t: &mut Tab, now| { t.heard(o, 1, News::Held(true), now); t.heard(o, 1, News::Held(false), now); };
+            stays("clicked on", plain, &click);
+            // A search from the page itself only changes its address: typed after it, nobody would know.
+            stays("searched", plain, &|o, t, now| { click(o, t, now); t.heard(o, 1, News::At(format!("{plain}x")), now); });
+            // The click that led to this page still has the keyboard on it.
+            stays("clicked through to", plain, &|o, t, now| { t.heard(o, 1, News::Held(true), now); t.heard(o, 1, News::Ready, now); t.heard(o, 1, News::Held(false), now); });
+            stays("a live search", live, &|_, _, _| ());
+            stays("a live search begun on the page", plain, &|o, t, now| { t.heard(o, 1, News::At(live.into()), now); });
+            stays("at Steam", plain, &|o, t, now| { t.heard(o, 1, News::Abroad(true), now); });
+            stays("at the login page", LOGIN, &|_, _, _| ());
+        }
+        // Nobody knows where it is scrolled.
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let mut t = left(&o, PLAIN[0], t0, &said);
+        t.seen(&o, false, t0);
+        for n in 0..wait { t.tick(&o, t0 + s(n)) }
+        assert_eq!(t.page(), Some(1));
+        // Read all the while.
+        let mut t = left(&o, PLAIN[0], t0, &said);
+        t.seen(&o, false, t0);
+        t.heard(&o, 1, News::Scrolled([0, 0]), t0);
+        for n in 0..wait { t.ask(&o, read(n), t0 + s(n)); t.tick(&o, t0 + s(n)) }
+        assert_eq!(t.page(), Some(1));
+        // A new page after the click: that one is untouched.
+        let mut t = left(&o, PLAIN[0], t0, &said);
+        for news in [News::Held(true), News::Held(false), News::Ready] { t.heard(&o, 1, news, t0); }
+        o.took();
+        away(&o, &mut t, 1, t0, wait);
+        assert_eq!(t.page(), None);
+    }
+    #[test]
+    fn one_that_is_refused_its_sleep_is_asked_again() {
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let mut t = left(&o, PLAIN[0], t0, &said);
+        t.heard(&o, 1, News::Held(true), t0);
+        t.seen(&o, false, t0);
+        o.took();
+        let mut at = vec![];
+        for n in 0..600 {
+            t.tick(&o, t0 + s(n));
+            if !o.took().is_empty() { at.push(n); if at.len() < 4 { t.heard(&o, 1, News::Slept(false), t0 + s(n)); } else { t.heard(&o, 1, News::Slept(true), t0 + s(n)); } }
+        }
+        assert_eq!(at, [5, 35, 95, 215]);
+        // Looked at before the answer came: that one is about nothing.
+        t.seen(&o, true, t0 + s(600));
+        t.heard(&o, 1, News::Slept(false), t0 + s(600));
+        t.seen(&o, false, t0 + s(601));
+        t.tick(&o, t0 + s(606));
+        assert_eq!(o.took(), ["1 show 8x6", "1 hide", "1 sleep"]);
+    }
+    /// The last tool closes with the overlay still up.
+    #[test]
+    fn a_closed_tool_keeps_only_a_live_search() {
+        for (plain, live) in PLAIN.into_iter().zip(TRADES) { for told in [true, false] {
+            let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+            let mut t = left(&o, plain, t0, &said);
+            t.tool(&o, false, t0);
+            if told { t.seen(&o, false, t0) }
+            assert_eq!(t.page(), None);
+            let mut t = left(&o, live, t0, &said);
+            t.tool(&o, false, t0);
+            if told { t.seen(&o, false, t0) }
+            for n in 0..400 { t.ask(&o, read(n), t0 + s(n)); t.tick(&o, t0 + s(n)) }
+            assert_eq!(t.page(), Some(1));
+            t.tick(&o, t0 + s(399) + IDLE);
+            assert_eq!((t.page(), overs(&said)), (None, 1));
+        } }
     }
     #[test]
     fn it_loads_before_it_sleeps() {

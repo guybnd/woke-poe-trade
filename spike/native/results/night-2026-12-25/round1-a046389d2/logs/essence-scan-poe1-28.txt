@@ -1,0 +1,178 @@
+   0.02  ## screen 2560 1440 144
+   0.59  screen 2560x1440, stand-in in front: true
+   0.59  ## app 26680 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --title "Woke reads 1"
+   0.70    app: marks say {}
+   0.70    app: overlay where {"areas":[],"words":[]}
+   0.70    app: dock where {"areas":[],"words":[]}
+   0.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\essence-scan-poe1-28-34\user\Documents\My Games\Path of Exile
+   0.70    app: game: Woke reads 1
+   0.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\essence-scan-poe1-28-34\user\Documents\My Games\Path of Exile
+   0.70    app: window kept up by: dock
+   0.70    app: dock over the game: whats-new
+   0.70    app: info [personal] stash reader on.
+   0.71    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.72    app: data: read in 11.0 ms
+   0.73    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["word",[1311,82,14,29]],["less",[1327,81,18,32]],["box ",[1346,81,21,31]],["more",[1368,81,18,32]],["corrupted",[929,141,106,34]],["influence-0",[1046,141,135,34]],["rarity",[1192,141,134,34]],["num-0",[1406,80,162,23]],["word",[1418,77,47,29]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,200,53,31]],["fold",[993,198,144,36]],["Base",[983,242,75,33]],["Any",[1058,242,71,33]],["Near",[1130,242,81,33]],["Top",[1212,242,69,33]],["By value",[1282,242,130,33]],["hidden",[1480,242,89,31]],["es",[930,297,298,45]],["base",[1236,297,331,45]],["row-1",[930,363,637,87]],["tier-1",[936,376,30,27]],["text",[1064,372,213,29]],["compared-1",[1290,379,41,21]],["worth-1",[1344,378,60,24]],["min-1",[1411,373,70,34]],["box min",[1411,374,70,31]],["max-1",[1484,373,70,34]],["box max",[1484,374,70,31]],["any-value-1",[1383,373,26,34]],["Any",[1412,416,45,23]],["Near",[1457,416,51,23]],["Top",[1509,416,44,23]],["row-6",[929,507,639,38]],["tier-6",[938,512,30,27]],["words-6",[1094,511,309,30]],["row-5",[930,549,637,87]],["tier-5",[936,562,30,27]],["text",[1071,558,273,29]],["worth-5",[1344,564,60,24]],["min-5",[1411,559,70,34]],["box min",[1411,560,70,31]],["max-5",[1484,559,70,34]],["box max",[1484,560,70,31]],["any-value-5",[1383,559,26,34]],["Any",[1412,602,45,23]],["Near",[1457,602,51,23]],["Top",[1509,602,44,23]],["row-3",[930,678,637,87]],["tier-3",[936,691,30,27]],["text",[984,687,360,29]],["worth-3",[1344,693,60,24]],["min-3",[1411,688,70,34]],["box min",[1411,689,70,31]],["max-3",[1484,688,70,34]],["box max",[1484,689,70,31]],["any-value-3",[1383,688,26,34]],["Any",[1412,731,45,23]],["Near",[1457,731,51,23]],["Top",[1509,731,44,23]],["add-0",[920,769,551,45]],["box Add a mod to search for…",[968,773,464,41]],["new-group",[1481,777,95,32]],["search",[929,837,118,37]],["bulk",[1055,837,134,37]],["trade",[1481,838,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,890]],["edge-bottom",[900,908,697,7]],["corner",[1591,897,18,18]]],"words":[["Body Armour",[928,79,148,36]],["1",[1161,81,21,31]],["1",[1254,81,21,31]],["6",[1346,81,21,31]],["6",[1525,76,21,31]],["86",[1513,104,33,31]],["20",[1513,132,33,31]],["Energy Shield: #",[1070,372,201,29]],["1089",[1411,374,70,31]],["",[1484,374,70,31]],["#% increased Energy Shield",[1094,511,309,30]],["+# total maximum Life ",[1077,558,261,29]],["110",[1411,560,70,31]],["",[1484,560,70,31]],["+#% total Elemental Resistance ",[990,687,348,29]],["31",[1411,689,70,31]],["",[1484,689,70,31]],["",[968,773,464,41]]]}
+   0.73    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.73    app: ready
+   0.74    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   0.77    app: league: Testleague
+   1.18    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\essence-scan-poe1-28-34\user\Documents\My Games\Path of Exile
+   1.34    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.34    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon pob-builds",[1299,1325,43,43]]],"words":[]}
+   2.71    app: tools: none open, the browser window rests
+   2.72    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\essence-scan-poe1-28-34\user\Documents\My Games\Path of Exile
+  21.70    app: hotkey Ctrl + Alt + E
+  21.84    app: marks read essence-labels [{"lines":["Increased Area of Effect","Wailing Essence of Anger","Screaming Essence of Doubt"],"at":{"x":0.6892578125,"y":0.10590277777777778}}]
+  21.84    app: window kept up by: marks, dock
+  21.84    app: marks say {"essence":{"card":null,"pins":[{"at":[0.689257800579071,0.1059027761220932],"verdict":"open","total":5.0,"rows":[["Wailing Essence of Anger",2.0,false],["Screaming Essence of Doubt",3.0,false]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  21.84    app: marks where [[1634,50,261,142]]
+  22.80    app: hotkey Ctrl + Alt + E
+  22.87    app: marks where []
+  23.02    app: marks read essence-labels [{"lines":["Increased Area of Effect","Wailing Essence of Anger","Screaming Essence of Doubt"],"at":{"x":0.6892578125,"y":0.10590277777777778}}]
+  23.05    app: marks where [[1634,50,261,142]]
+  32.71    app: memory: spare parts given back in 0.2 ms
+  33.02    app: marks say {}
+  33.02    app: window kept up by: dock
+  33.02    app: marks where []
+  33.12  {"read":"essence-17","pass":0,"marks":148.3,"changed":1497,"blink":187.7,"moved":0,"dock":[0,0],"under":0,"cleared":true}
+  34.21    app: hotkey Ctrl + Alt + E
+  34.29    app: marks read essence-labels [{"lines":["tak"],"at":{"x":0.4185546875,"y":0.03611111111111111}},{"lines":["aly oe","Yoh 2"],"at":{"x":0.305859375,"y":0.03229166666666667}},{"lines":["Weeping Essence of Woe","Wailing Essence of Spite"],"at":{"x":0.3189453125,"y":0.09027777777777778}},{"lines":["The,"],"at":{"x":0.35390625,"y":0.26145833333333335}}]
+  34.29    app: window kept up by: marks, dock
+  34.30    app: marks say {"essence":{"card":null,"pins":[{"at":[0.3189453184604645,0.0902777761220932],"verdict":"open","total":3.0,"rows":[["Weeping Essence of Woe",1.0,false],["Wailing Essence of Spite",2.0,false]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  34.30    app: marks where [[638,28,356,142]]
+  35.31    app: hotkey Ctrl + Alt + E
+  35.37    app: marks where []
+  35.51    app: marks say {"essence":{"card":null,"pins":[]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  35.53    app: marks read essence-labels [{"lines":["tak"],"at":{"x":0.4185546875,"y":0.03611111111111111}},{"lines":["aly oe","Yoh 2"],"at":{"x":0.305859375,"y":0.03229166666666667}},{"lines":["Weeping Essence of Woe","Wailing Essence of Spite"],"at":{"x":0.3189453125,"y":0.09027777777777778}},{"lines":["The,"],"at":{"x":0.35390625,"y":0.26145833333333335}}]
+  35.55    app: marks say {"essence":{"card":null,"pins":[{"at":[0.3189453184604645,0.0902777761220932],"verdict":"open","total":3.0,"rows":[["Weeping Essence of Woe",1.0,false],["Wailing Essence of Spite",2.0,false]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  35.55    app: marks where [[638,28,356,142]]
+  40.74    app: memory: spare parts given back in 0.1 ms
+  45.54    app: marks say {}
+  45.54    app: window kept up by: dock
+  45.54    app: marks where []
+  45.60  {"read":"essence-18","pass":0,"marks":97.6,"changed":3680,"blink":179,"moved":0,"dock":[0,0],"under":0,"cleared":true}
+  46.68    app: hotkey Ctrl + Alt + E
+  46.77    app: marks read essence-labels [{"lines":["Precision Aura","life Regen","Extra Cold Damage and Exposure","Wailing Essence of Doubt","4 Weeping Essence of Hatred","Wailing Essence of Greed"],"at":{"x":0.680078125,"y":0.2864583333333333}}]
+  46.77    app: window kept up by: marks, dock
+  46.77    app: marks say {"essence":{"card":null,"pins":[{"at":[0.6800781488418579,0.2864583432674408],"verdict":"open","total":5.0,"rows":[["Wailing Essence of Doubt",2.0,false],["Weeping Essence of Hatred",1.0,false],["Wailing Essence of Greed",2.0,false]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  46.77    app: marks where [[1563,310,356,142]]
+  47.79    app: hotkey Ctrl + Alt + E
+  47.85    app: marks where []
+  47.99    app: marks say {"essence":{"card":null,"pins":[]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  48.01    app: marks read essence-labels [{"lines":["Precision Aura","life Regen","Extra Cold Damage and Exposure","Wailing Essence of Doubt","4 Weeping Essence of Hatred","Wailing Essence of Greed"],"at":{"x":0.680078125,"y":0.2864583333333333}}]
+  48.03    app: marks say {"essence":{"card":null,"pins":[{"at":[0.6800781488418579,0.2864583432674408],"verdict":"open","total":5.0,"rows":[["Wailing Essence of Doubt",2.0,false],["Weeping Essence of Hatred",1.0,false],["Wailing Essence of Greed",2.0,false]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  48.03    app: marks where [[1563,310,356,142]]
+  58.03    app: marks say {}
+  58.03    app: window kept up by: dock
+  58.03    app: marks where []
+  58.10  {"read":"essence-20","pass":0,"marks":92.9,"changed":4276,"blink":175.2,"moved":0,"dock":[0,0],"under":0,"cleared":true}
+  59.18    app: hotkey Ctrl + Alt + E
+  59.26    app: marks read essence-labels [{"lines":[": a","Lala"],"at":{"x":0.701953125,"y":0.06284722222222222}},{"lines":["Weeping Essence of Greed","4 Screaming Essence of envy"],"at":{"x":0.69453125,"y":0.17777777777777778}}]
+  59.26    app: window kept up by: marks, dock
+  59.27    app: marks say {"essence":{"card":null,"pins":[{"at":[0.694531261920929,0.17777778208255768],"verdict":"corrupt","total":4.0,"rows":[["Weeping Essence of Greed",1.0,false],["Screaming Essence of Envy",3.0,true]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  59.27    app: marks where [[1599,154,357,142]]
+  60.28    app: hotkey Ctrl + Alt + E
+  60.35    app: marks where []
+  60.49    app: marks say {"essence":{"card":null,"pins":[]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  60.50    app: marks read essence-labels [{"lines":[": a","Lala"],"at":{"x":0.701953125,"y":0.06284722222222222}},{"lines":["Weeping Essence of Greed","4 Screaming Essence of envy"],"at":{"x":0.69453125,"y":0.17777777777777778}}]
+  60.52    app: marks say {"essence":{"card":null,"pins":[{"at":[0.694531261920929,0.17777778208255768],"verdict":"corrupt","total":4.0,"rows":[["Weeping Essence of Greed",1.0,false],["Screaming Essence of Envy",3.0,true]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  60.52    app: marks where [[1599,154,357,142]]
+  60.76    app: memory a minute after launch: 260 MB (app 92, page 58, browser 35, reader 29, graphics 24, network 12, storage 8, crash 3); app: heaps 45 of 55, pieces 16+15+15+13+10+7+6, graphics card 74 its own, 74 its own, 74 its own
+  60.80    app: new data: GitHub answered 404
+  62.73    app: memory with no tool open: 248 MB (app 84, page 58, browser 33, reader 27, graphics 24, network 12, storage 7, crash 3); app: heaps 45 of 47, pieces 16+15+12+10+8+7+5, graphics card 74 its own, 74 its own, 74 its own
+  70.50    app: marks say {}
+  70.50    app: window kept up by: dock
+  70.51    app: marks where []
+  70.59  {"read":"essence-23","pass":0,"marks":93,"changed":3565,"blink":175.2,"moved":0,"dock":[0,0],"under":0,"cleared":true}
+  71.69    app: hotkey Ctrl + Alt + E
+  71.81    app: marks read essence-labels [{"lines":["Increased Area of Effect","Wailing Essence of Anger","Screaming Essence of Doubt"],"at":{"x":0.6892578125,"y":0.10590277777777778}},{"lines":["Hinder Aura","Cold, chill and Freeze Resistant","4 screaming Essence of Misery","Screaming Essence of Rage","Screaming Essence of Scorn"],"at":{"x":0.2083984375,"y":0.49236111111111114}},{"lines":["Rr is imprisoned by powerful Essenc: Prayer"],"at":{"x":0.2634765625,"y":0.6138888888888889}}]
+  71.81    app: window kept up by: marks, dock
+  71.81    app: marks say {"essence":{"card":null,"pins":[{"at":[0.689257800579071,0.1059027761220932],"verdict":"open","total":5.0,"rows":[["Wailing Essence of Anger",2.0,false],["Screaming Essence of Doubt",3.0,false]]},{"at":[0.20839843153953552,0.4923610985279083],"verdict":"corrupt","total":9.0,"rows":[["Screaming Essence of Misery",3.0,true],["Screaming Essence of Rage",3.0,false],["Screaming Essence of Scorn",3.0,true]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  71.82    app: marks where [[1634,50,261,142],[355,607,357,142]]
+  72.79    app: hotkey Ctrl + Alt + E
+  72.86    app: marks where []
+  73.00    app: marks say {"essence":{"card":null,"pins":[]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  73.06    app: marks read essence-labels [{"lines":["Increased Area of Effect","Wailing Essence of Anger","Screaming Essence of Doubt"],"at":{"x":0.6892578125,"y":0.10590277777777778}},{"lines":["Hinder Aura","Cold, chill and Freeze Resistant","4 screaming Essence of Misery","Screaming Essence of Rage","Screaming Essence of Scorn"],"at":{"x":0.2083984375,"y":0.49236111111111114}},{"lines":["Rr is imprisoned by powerful Essenc: Prayer"],"at":{"x":0.2634765625,"y":0.6138888888888889}}]
+  73.07    app: marks say {"essence":{"card":null,"pins":[{"at":[0.689257800579071,0.1059027761220932],"verdict":"open","total":5.0,"rows":[["Wailing Essence of Anger",2.0,false],["Screaming Essence of Doubt",3.0,false]]},{"at":[0.20839843153953552,0.4923610985279083],"verdict":"corrupt","total":9.0,"rows":[["Screaming Essence of Misery",3.0,true],["Screaming Essence of Rage",3.0,false],["Screaming Essence of Scorn",3.0,true]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  73.07    app: marks where [[1634,50,261,142],[355,607,357,142]]
+  83.07    app: marks say {}
+  83.07    app: window kept up by: dock
+  83.07    app: marks where []
+  83.13  {"read":"essence-two","pass":0,"marks":142.9,"changed":4101,"blink":212.4,"moved":0,"dock":[0,0],"under":0,"cleared":true}
+  84.20    app: hotkey Ctrl + Alt + E
+  84.28    app: marks read essence-labels [{"lines":["Increased Area of Effect","Wailing Essence of Anger","Screaming Essence of Doubt"],"at":{"x":0.6892578125,"y":0.10590277777777778}}]
+  84.28    app: window kept up by: marks, dock
+  84.29    app: marks say {"essence":{"card":null,"pins":[{"at":[0.689257800579071,0.1059027761220932],"verdict":"open","total":5.0,"rows":[["Wailing Essence of Anger",2.0,false],["Screaming Essence of Doubt",3.0,false]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  84.29    app: marks where [[1634,50,261,142]]
+  85.24    app: hotkey Ctrl + Alt + E
+  85.27    app: marks where []
+  85.42    app: marks say {"essence":{"card":null,"pins":[]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  85.42    app: marks read essence-labels [{"lines":["Increased Area of Effect","Wailing Essence of Anger","Screaming Essence of Doubt"],"at":{"x":0.6892578125,"y":0.10590277777777778}}]
+  85.45    app: marks say {"essence":{"card":null,"pins":[{"at":[0.689257800579071,0.1059027761220932],"verdict":"open","total":5.0,"rows":[["Wailing Essence of Anger",2.0,false],["Screaming Essence of Doubt",3.0,false]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  85.45    app: marks where [[1634,50,261,142]]
+  95.43    app: marks say {}
+  95.43    app: window kept up by: dock
+  95.43    app: marks where []
+  95.54  {"read":"essence-17","pass":1,"marks":87.4,"changed":1497,"blink":174.9,"moved":0,"dock":[0,0],"under":0,"cleared":true}
+  96.62    app: hotkey Ctrl + Alt + E
+  96.70    app: marks read essence-labels [{"lines":["tak"],"at":{"x":0.4185546875,"y":0.03611111111111111}},{"lines":["aly oe","Yoh 2"],"at":{"x":0.305859375,"y":0.03229166666666667}},{"lines":["Weeping Essence of Woe","Wailing Essence of Spite"],"at":{"x":0.3189453125,"y":0.09027777777777778}},{"lines":["The,"],"at":{"x":0.35390625,"y":0.26145833333333335}}]
+  96.70    app: window kept up by: marks, dock
+  96.71    app: marks say {"essence":{"card":null,"pins":[{"at":[0.3189453184604645,0.0902777761220932],"verdict":"open","total":3.0,"rows":[["Weeping Essence of Woe",1.0,false],["Wailing Essence of Spite",2.0,false]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  96.71    app: marks where [[638,28,356,142]]
+  97.66    app: hotkey Ctrl + Alt + E
+  97.69    app: marks where []
+  97.83    app: marks say {"essence":{"card":null,"pins":[]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  97.85    app: marks read essence-labels [{"lines":["tak"],"at":{"x":0.4185546875,"y":0.03611111111111111}},{"lines":["aly oe","Yoh 2"],"at":{"x":0.305859375,"y":0.03229166666666667}},{"lines":["Weeping Essence of Woe","Wailing Essence of Spite"],"at":{"x":0.3189453125,"y":0.09027777777777778}},{"lines":["The,"],"at":{"x":0.35390625,"y":0.26145833333333335}}]
+  97.86    app: marks say {"essence":{"card":null,"pins":[{"at":[0.3189453184604645,0.0902777761220932],"verdict":"open","total":3.0,"rows":[["Weeping Essence of Woe",1.0,false],["Wailing Essence of Spite",2.0,false]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+  97.86    app: marks where [[638,28,356,142]]
+ 107.86    app: marks say {}
+ 107.86    app: window kept up by: dock
+ 107.86    app: marks where []
+ 107.98  {"read":"essence-18","pass":1,"marks":98.2,"changed":3680,"blink":166.7,"moved":0,"dock":[0,0],"under":0,"cleared":true}
+ 109.06    app: hotkey Ctrl + Alt + E
+ 109.15    app: marks read essence-labels [{"lines":["Precision Aura","life Regen","Extra Cold Damage and Exposure","Wailing Essence of Doubt","4 Weeping Essence of Hatred","Wailing Essence of Greed"],"at":{"x":0.680078125,"y":0.2864583333333333}}]
+ 109.15    app: window kept up by: marks, dock
+ 109.15    app: marks say {"essence":{"card":null,"pins":[{"at":[0.6800781488418579,0.2864583432674408],"verdict":"open","total":5.0,"rows":[["Wailing Essence of Doubt",2.0,false],["Weeping Essence of Hatred",1.0,false],["Wailing Essence of Greed",2.0,false]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+ 109.15    app: marks where [[1563,310,356,142]]
+ 110.10    app: hotkey Ctrl + Alt + E
+ 110.13    app: marks where []
+ 110.28    app: marks say {"essence":{"card":null,"pins":[]},"expedition":null,"trees":{"build":null,"atlas":null}}
+ 110.28    app: marks read essence-labels [{"lines":["Precision Aura","life Regen","Extra Cold Damage and Exposure","Wailing Essence of Doubt","4 Weeping Essence of Hatred","Wailing Essence of Greed"],"at":{"x":0.680078125,"y":0.2864583333333333}}]
+ 110.31    app: marks say {"essence":{"card":null,"pins":[{"at":[0.6800781488418579,0.2864583432674408],"verdict":"open","total":5.0,"rows":[["Wailing Essence of Doubt",2.0,false],["Weeping Essence of Hatred",1.0,false],["Wailing Essence of Greed",2.0,false]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+ 110.31    app: marks where [[1563,310,356,142]]
+ 120.28    app: marks say {}
+ 120.28    app: window kept up by: dock
+ 120.28    app: marks where []
+ 120.41  {"read":"essence-20","pass":1,"marks":90.6,"changed":4276,"blink":179.2,"moved":0,"dock":[0,0],"under":0,"cleared":true}
+ 121.50    app: hotkey Ctrl + Alt + E
+ 121.58    app: marks read essence-labels [{"lines":[": a","Lala"],"at":{"x":0.701953125,"y":0.06284722222222222}},{"lines":["Weeping Essence of Greed","4 Screaming Essence of envy"],"at":{"x":0.69453125,"y":0.17777777777777778}}]
+ 121.58    app: window kept up by: marks, dock
+ 121.58    app: marks say {"essence":{"card":null,"pins":[{"at":[0.694531261920929,0.17777778208255768],"verdict":"corrupt","total":4.0,"rows":[["Weeping Essence of Greed",1.0,false],["Screaming Essence of Envy",3.0,true]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+ 121.58    app: marks where [[1599,154,357,142]]
+ 122.54    app: hotkey Ctrl + Alt + E
+ 122.60    app: marks where []
+ 122.74    app: marks say {"essence":{"card":null,"pins":[]},"expedition":null,"trees":{"build":null,"atlas":null}}
+ 122.75    app: marks read essence-labels [{"lines":[": a","Lala"],"at":{"x":0.701953125,"y":0.06284722222222222}},{"lines":["Weeping Essence of Greed","4 Screaming Essence of envy"],"at":{"x":0.69453125,"y":0.17777777777777778}}]
+ 122.77    app: marks say {"essence":{"card":null,"pins":[{"at":[0.694531261920929,0.17777778208255768],"verdict":"corrupt","total":4.0,"rows":[["Weeping Essence of Greed",1.0,false],["Screaming Essence of Envy",3.0,true]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+ 122.77    app: marks where [[1599,154,357,142]]
+ 132.75    app: marks say {}
+ 132.75    app: window kept up by: dock
+ 132.75    app: marks where []
+ 132.78  {"read":"essence-23","pass":1,"marks":90,"changed":3565,"blink":170.8,"moved":0,"dock":[0,0],"under":0,"cleared":true}
+ 133.87    app: hotkey Ctrl + Alt + E
+ 133.99    app: marks read essence-labels [{"lines":["Increased Area of Effect","Wailing Essence of Anger","Screaming Essence of Doubt"],"at":{"x":0.6892578125,"y":0.10590277777777778}},{"lines":["Hinder Aura","Cold, chill and Freeze Resistant","4 screaming Essence of Misery","Screaming Essence of Rage","Screaming Essence of Scorn"],"at":{"x":0.2083984375,"y":0.49236111111111114}},{"lines":["Rr is imprisoned by powerful Essenc: Prayer"],"at":{"x":0.2634765625,"y":0.6138888888888889}}]
+ 133.99    app: window kept up by: marks, dock
+ 133.99    app: marks say {"essence":{"card":null,"pins":[{"at":[0.689257800579071,0.1059027761220932],"verdict":"open","total":5.0,"rows":[["Wailing Essence of Anger",2.0,false],["Screaming Essence of Doubt",3.0,false]]},{"at":[0.20839843153953552,0.4923610985279083],"verdict":"corrupt","total":9.0,"rows":[["Screaming Essence of Misery",3.0,true],["Screaming Essence of Rage",3.0,false],["Screaming Essence of Scorn",3.0,true]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+ 134.00    app: marks where [[1634,50,261,142],[355,607,357,142]]
+ 134.90    app: hotkey Ctrl + Alt + E
+ 134.94    app: marks where []
+ 135.08    app: marks say {"essence":{"card":null,"pins":[]},"expedition":null,"trees":{"build":null,"atlas":null}}
+ 135.15    app: marks read essence-labels [{"lines":["Increased Area of Effect","Wailing Essence of Anger","Screaming Essence of Doubt"],"at":{"x":0.6892578125,"y":0.10590277777777778}},{"lines":["Hinder Aura","Cold, chill and Freeze Resistant","4 screaming Essence of Misery","Screaming Essence of Rage","Screaming Essence of Scorn"],"at":{"x":0.2083984375,"y":0.49236111111111114}},{"lines":["Rr is imprisoned by powerful Essenc: Prayer"],"at":{"x":0.2634765625,"y":0.6138888888888889}}]
+ 135.15    app: marks say {"essence":{"card":null,"pins":[{"at":[0.689257800579071,0.1059027761220932],"verdict":"open","total":5.0,"rows":[["Wailing Essence of Anger",2.0,false],["Screaming Essence of Doubt",3.0,false]]},{"at":[0.20839843153953552,0.4923610985279083],"verdict":"corrupt","total":9.0,"rows":[["Screaming Essence of Misery",3.0,true],["Screaming Essence of Rage",3.0,false],["Screaming Essence of Scorn",3.0,true]]}]},"expedition":null,"trees":{"build":null,"atlas":null}}
+ 135.15    app: marks where [[1634,50,261,142],[355,607,357,142]]
+ 145.15    app: marks say {}
+ 145.15    app: window kept up by: dock
+ 145.15    app: marks where []
+ 145.27  {"read":"essence-two","pass":1,"marks":133.5,"changed":4101,"blink":216.6,"moved":0,"dock":[0,0],"under":0,"cleared":true}
+ 145.59  ## left keys=[] clipboard=untouched

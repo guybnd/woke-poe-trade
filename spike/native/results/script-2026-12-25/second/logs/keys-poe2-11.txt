@@ -1,0 +1,39 @@
+   0.02  ## screen 2560 1440 144
+   7.41  PASS poe2 Shift + Space opens the overlay 
+   8.16  PASS poe2 and shuts it 
+   9.99  PASS poe2 Escape shuts All tools, not the overlay 
+  10.63  PASS poe2 Escape again goes back to the game 
+  11.99  PASS poe2 a click beside everything goes back to the game 
+  15.60  PASS poe2 the Regex library opens 
+  16.48  PASS poe2 a click beside it goes back to the game 
+  16.48  PASS poe2 and it is out of sight 
+  16.53       the game got: 
+  17.48  PASS poe2 Shift + Space brings it back 
+  18.51  PASS poe2 its box takes typing 
+  19.37  PASS poe2 Escape in it goes back to the game 
+  21.34  PASS poe2 its × closes it 
+  22.09  PASS poe2 the game got none of those keys 
+  23.05       F5 gave the game: Enter paste[/hideout] Enter Enter Up Up Esc
+  23.84       Ctrl + wheel gave the game: Ctrl+Right Ctrl+Left
+  25.51       Ctrl + D gave the game:  | the game in front: false
+  26.16  PASS poe2 Escape after the check: the game is in front 
+  28.31  PASS poe2 Alt + ] keeps the game in front 
+  28.31       and gave the game: 
+  30.41  PASS poe2 Alt + [ keeps the game in front 
+  30.41       and gave the game: 
+  30.41    app: hotkey Shift + Space
+  30.41    app: hotkey Shift + Space
+  30.41    app: hotkey Shift + Space
+  30.41    app: hotkey Shift + Space
+  30.41    app: hotkey Shift + Space
+  30.41    app: hotkey Shift + Space
+  30.41    app: hotkey F5
+  30.41    app: hotkey Ctrl + D
+  30.41    app: hotkey Alt + BracketRight
+  30.41    app: Loot filter: Semi-strict · auto strictness paused
+  30.41    app: hotkey Alt + BracketLeft
+  30.41    app: Loot filter: Regular
+  30.41  page errors: 1 [
+  30.41    'log: Failed to load resource: the server responded with a status of 503 (Failed) https://woke.invalid/proxy/www.pathofexile.com/api/trade2/data/leagues'
+  30.41  ]
+  30.73  ## left keys=[] clipboard=put back

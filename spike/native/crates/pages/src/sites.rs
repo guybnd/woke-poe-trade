@@ -80,6 +80,9 @@ pub fn key(code: &str) -> String { format!("!{}", json!({ "key": code })) }
 pub fn value(id: u64, call: u64, result: &str) -> String { line(json!({ "id": id, "call": call, "value": serde_json::from_str::<Value>(result).unwrap_or_default() })) }
 pub fn failed(id: u64, call: u64, why: &str) -> String { line(json!({ "id": id, "call": call, "error": why })) }
 
+/// A script's answer of two whole numbers.
+pub fn two(json: &str) -> Option<[i32; 2]> { serde_json::from_str(json).ok() }
+
 #[cfg(test)]
 mod tests {
     use super::*;

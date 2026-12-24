@@ -88,3 +88,38 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(overlay.errors).toEqual([])
   })
 }
+
+// Which browser shows a site is the app's to say, by its address (crates/pages
+// signed.rs): the page has to tell it the whole address and whose window it is.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`the app is told which site opens in which tool, and that it shut (${game})`, async ({ overlay, page }) => {
+    test.skip(!process.env.WOKE_NATIVE_HOST, 'the native side only')
+    if (game === 'poe2') await routePoe2(overlay)
+    const url = `https://www.pathofexile.com/${game === 'poe2' ? 'trade2/search/poe2' : 'trade/search'}/Standard/a`
+    const list = { levelling: true, entries: [{ id: 1, name: 'Plain one', url, category: 'Rings', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }] }
+    await overlay.boot({
+      game,
+      overlayActive: true,
+      ...(game === 'poe2' ? { patch: poe2League } : {}),
+      widgets: [{ wmType: 'woke-trade-searches', wmWants: 'show', followLeague: false, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 5, y: 5 }, ...(game === 'poe2' ? { entries: [], poe2: list } : list) }]
+    })
+    type Site = { id: number, open?: string, tool?: number, shut?: boolean }
+    await page.evaluate(() => {
+      const w = window as unknown as { told: unknown[], chrome: { webview: { postMessage: (m: string) => void } } }
+      w.told = []
+      const send = w.chrome.webview.postMessage
+      w.chrome.webview.postMessage = m => { if (m.startsWith('!{"site"')) w.told.push(JSON.parse(m.slice(1)).site); send(m) }
+    })
+    const sites = () => page.evaluate(() => (window as unknown as { told: Site[] }).told.filter(t => t.open || t.shut))
+    const idOf = (type: string) => overlay.config.widgets.find((w: { wmType: string }) => w.wmType === type).wmId
+    const w = overlay.widget('woke-trade-searches')
+    await w.locator('[data-row="s:1"]').getByText('Plain one').click()
+    await expect.poll(sites).toHaveLength(1)
+    const [trade] = await sites()
+    expect(trade).toMatchObject({ open: url, tool: idOf('woke-trade-searches') })
+    await overlay.page.evaluate(() => { (window as unknown as { told: Site[] }).told = [] })
+    await w.getByRole('button', { name: /^(Close|Hide)/ }).last().click()
+    await expect.poll(sites).toContainEqual({ id: trade.id, shut: true })
+    expect(overlay.errors).toEqual([])
+  })
+}

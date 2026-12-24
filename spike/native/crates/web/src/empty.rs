@@ -9,7 +9,7 @@ use windows::Win32::System::RestartManager::*;
 use windows::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW, TerminateProcess};
 use windows::core::{PCWSTR, PWSTR};
 
-const ENGINE: &str = "msedgewebview2.exe";
+pub const ENGINE: &str = "msedgewebview2.exe";
 /// Its last processes let go of their files a moment after they end.
 const EDGE: Duration = Duration::from_secs(2);
 const PATIENCE: Duration = Duration::from_secs(6);
@@ -43,9 +43,9 @@ fn sweep(path: &Path, left: &mut Vec<(PathBuf, Error)>) {
 }
 
 /// A process that holds one of these files, by Windows' own account.
-struct Holder { pid: u32, name: String, process: Option<HANDLE> }
+pub struct Holder { pub pid: u32, pub name: String, process: Option<HANDLE> }
 impl Drop for Holder { fn drop(&mut self) { if let Some(p) = self.process { unsafe { let _ = CloseHandle(p); } } } }
-fn holders(files: &[&Path]) -> Vec<Holder> {
+pub fn holders(files: &[&Path]) -> Vec<Holder> {
     let names: Vec<Vec<u16>> = files.iter().filter(|f| !f.is_dir()).map(|f| f.as_os_str().encode_wide().chain([0]).collect()).collect();
     let all: Vec<PCWSTR> = names.iter().map(|n| PCWSTR(n.as_ptr())).collect();
     if all.is_empty() { return vec![] }

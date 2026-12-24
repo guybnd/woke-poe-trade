@@ -2,6 +2,7 @@
 // Nothing about Windows or the app in here: see run.mjs, safe.mjs and parts/.
 import fs from 'node:fs'
 import path from 'node:path'
+import { sites } from './safe.mjs'
 import { sleep } from './session.mjs'
 
 /** Thrown by a part that can't get to what it tests. */
@@ -13,6 +14,20 @@ export class Shut extends NotReached {}
 export const WORDS = ['PASS', 'FAIL', 'REFUSED', 'UNPROVEN', 'NOT REACHED', 'NOT WRITTEN']
 const CLEAN = /^keys=\[\] clipboard=(untouched|put back)$/
 const key = (id, game) => `${id} poe${game}`
+
+/**
+ * One result of all tries of a part: it passes only if each did. All of them stay in `tries`,
+ * and what they checked is beside each other with the number of its try.
+ */
+function together (r) {
+  const all = r.tries, worst = ['REFUSED', 'FAIL', 'NOT REACHED', 'UNPROVEN', 'PASS'].find(w => all.some(t => t.result === w))
+  const good = all.filter(t => t.result === 'PASS').length, first = all.findIndex(t => t.result === worst), each = f => all.flatMap((t, i) => f(t, i + 1))
+  return Object.assign(r, {
+    result: worst, why: `${good} of ${all.length} passed${worst === 'PASS' ? '' : `; try ${first + 1}: ${all[first].why}`}`, seconds: Math.round(all.reduce((n, t) => n + (t.seconds ?? 0), 0) * 10) / 10,
+    checks: each((t, i) => t.checks.map(c => ({ ...c, name: `try ${i}: ${c.name}` }))), pictures: each(t => t.pictures ?? []), noPicture: each(t => t.noPicture ?? []), notes: each((t, i) => (t.notes ?? []).map(n => `try ${i}: ${n}`)),
+    lines: all.find(t => t.result === 'FAIL')?.lines, log: all.map(t => t.log).filter(Boolean).join(', ') || null
+  })
+}
 
 /** What one part finds out. The first failure takes a picture at once. */
 class Finds {
@@ -38,18 +53,34 @@ class Finds {
  * @param {{ id: string, passed: () => void }} [o.first]  the part that has to PASS before any other is played
  * @param {boolean} o.fresh    a start of its own for each part
  * @param {string} o.dir       where the results go
+ * @param {(part, game) => number} [o.times]  how often it's played, each time with a start of its own; needs `fresh`
+ * @param {(part, game) => object} [o.past]  its result in the last run, if that wasn't a pass; `same`: with this very build
  * @param {object} o.earlier   results of the last run, for the parts that aren't wanted now
  * @param {() => string | null} o.trouble  asked after each session: why the whole run has to stop
  */
-export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx, earlier = [], unwritten = [], trouble = () => null, say = console.log, about = {} }) {
+export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx, times = () => 1, past = () => null, earlier = [], unwritten = [], trouble = () => null, say = console.log, about = {} }) {
   fs.mkdirSync(dir, { recursive: true })
   ctx.results = dir
   const plan = []
   for (const game of games) for (const area of areas) for (const part of area.parts) {
-    if ((part.games ?? area.games ?? [1, 2]).includes(game) && wanted(part, game)) plan.push({ area, part, game })
+    if ((part.games ?? area.games ?? [1, 2]).includes(game) && wanted(part, game)) for (let turn = 1; turn <= times(part, game); turn++) plan.push({ area, part, game, turn })
   }
   const results = new Map(earlier.filter(r => !plan.some(p => key(p.part.id, p.game) === key(r.id, r.game))).map(r => [key(r.id, r.game), { ...r, from: r.from ?? about.last }]))
-  for (const p of plan) results.set(key(p.part.id, p.game), { id: p.part.id, game: p.game, area: p.area.name, proves: p.part.proves, result: 'NOT REACHED', why: 'the run was stopped before it', checks: [] })
+  const unplayed = () => ({ result: 'NOT REACHED', why: 'the run was stopped before it', checks: [] })
+  for (const p of plan) {
+    if (p.turn > 1) continue
+    const r = { id: p.part.id, game: p.game, area: p.area.name, proves: p.part.proves, ...unplayed() }, n = times(p.part, p.game), was = past(p.part, p.game)
+    // What went wrong before is told beside what comes now.
+    if (was) r.before = [...(was.before ?? []), { run: was.from ?? about.last, build: was.build, result: was.result, why: was.why }]
+    if (n > 1) {
+      // The same program again: a pass now doesn't undo a failure then.
+      const old = was?.same ? (was.tries ?? []).filter(t => t.log !== undefined).map(t => ({ ...t, from: t.from ?? about.last })) : []
+      r.old = old.length
+      r.tries = [...old, ...Array.from({ length: n }, unplayed)]
+      together(r)
+    }
+    results.set(key(p.part.id, p.game), r)
+  }
   for (const u of unwritten) if (!results.has(key(u.id, u.game))) results.set(key(u.id, u.game), { ...u, result: 'NOT WRITTEN', checks: [] })
   const { filters, ...said } = about
   const run = { ...said, started: new Date().toISOString(), ended: null, stopped: null, left: [] }
@@ -76,15 +107,15 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
   ctx.stop = async why => { run.stopped ??= why; await shut(); run.ended = new Date().toISOString(); write() }
 
   let open = !gate
-  for (const [at, { area, part, game }] of plan.entries()) {
+  for (const [at, { area, part, game, turn }] of plan.entries()) {
     if (!open && part.id !== gate.id) run.stopped ??= `${gate.id} comes first, and wasn't played. Nothing else is started.`
     if (run.stopped) break
     const own = `${area.name}-poe${game}`
     if (held && !held.startsWith(`${own}-`)) await shut()
     if (run.stopped) break
-    const r = results.get(key(part.id, game)), from = Date.now()
+    const whole = results.get(key(part.id, game)), r = whole.tries ? whole.tries[whole.old + turn - 1] : whole, from = Date.now(), nth = whole.tries ? `-try-${whole.old + turn}` : ''
     r.why = null
-    const finds = new Finds(async () => { const file = path.join(dir, 'pictures', `${part.id}-poe${game}-${finds.pictures.length + 1}.png`); fs.mkdirSync(path.dirname(file), { recursive: true }); return await session?.picture(file) ? path.relative(dir, file) : null })
+    const finds = new Finds(async () => { const file = path.join(dir, 'pictures', `${part.id}-poe${game}${nth}-${finds.pictures.length + 1}.png`); fs.mkdirSync(path.dirname(file), { recursive: true }); return await session?.picture(file) ? path.relative(dir, file) : null })
     let first = 0, rested = null
     const limited = async (what, ms, f) => {
       let clock
@@ -93,10 +124,12 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     }
     try {
       if (bad >= 2 && held === null) throw new NotReached(`the last ${bad} starts of the app failed`)
+      // A mistake in the part is one with and without --live.
+      if (sites(part.sites ?? []).length && !ctx.live) throw new NotReached(`it needs ${part.sites.join(', ')}: only with --live`)
       if (!session) {
         held = `${own}-${++n}`
         const parts = fresh ? [part] : plan.slice(at).filter(p => p.area === area && p.game === game).map(p => p.part)
-        try { session = await limited('starting the app', area.start ?? 120000, () => area.open({ ...ctx, game, name: held, opened: s => { session = s } }, parts)); bad = 0 } catch (e) { if (!(e instanceof Shut)) bad++; throw e }
+        try { session = await limited('starting the app', area.start ?? 120000, () => area.open({ ...ctx, game, name: held, sites: ctx.live ? parts.flatMap(p => p.sites ?? []) : [], opened: s => { session = s } }, parts)); bad = 0 } catch (e) { if (!(e instanceof Shut)) bad++; throw e }
       }
       first = session.log.length
       let over = false
@@ -130,6 +163,8 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     r.pictures = finds.pictures
     // Whoever was to take one says why there's none.
     r.noPicture = (session?.log.slice(first) ?? []).flatMap(l => /no picture (.+)/.exec(l)?.[1] ?? [])
+    // It fails nothing, but a game that tries only once would have pasted nothing there.
+    r.notes = [...new Set((session?.log.slice(first) ?? []).flatMap(l => /the clipboard was busy \d+ ms, held by .+/.exec(l)?.[0] ?? []))]
     r.log = held ? `logs/${held}.txt` : null
     const wrong = finds.checks.filter(c => !c.ok)
     if (wrong.length) {
@@ -150,7 +185,8 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     if (gate?.id === part.id) if (r.result === 'PASS' && !run.stopped) { open = true; gate.passed() } else run.stopped ??= `${gate.id} didn't pass: ${r.why ?? r.result}. Nothing else is started.`
     r.seconds = Math.round((Date.now() - from) / 100) / 10
     r.fresh = rested === true || rested === 'rested' ? undefined : rested ?? undefined
-    say(`${r.result.padEnd(11)} ${key(part.id, game).padEnd(28)} ${r.seconds.toFixed(1).padStart(6)} s  ${finds.checks.length - wrong.length} of ${finds.checks.length} checks${r.why ? `. ${r.why}` : ''}`)
+    if (whole.tries) together(whole)
+    say(`${r.result.padEnd(11)} ${`${key(part.id, game)}${nth.replaceAll('-', ' ')}`.padEnd(28)} ${r.seconds.toFixed(1).padStart(6)} s  ${finds.checks.length - wrong.length} of ${finds.checks.length} checks${r.why ? `. ${r.why}` : ''}${r.notes.length ? ` [${r.notes.join('; ')}]` : ''}`)
     if (r.result === 'FAIL' || !(rested === true || rested === 'rested') || fresh || r.result === 'NOT REACHED') await shut()
     write()
   }
@@ -162,6 +198,7 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
   const count = w => all.filter(r => r.result === w).length
   if (run.stopped) say(`\n!!! THE RUN FAILED: ${run.stopped}\n`)
   if (run.filters) say(run.filters)
+  for (const r of all) if (r.tries && !r.from) say(`${r.result.padEnd(11)} ${key(r.id, r.game).padEnd(28)} ${r.why}`)
   for (const l of run.left) say(`!!! left behind: ${l}`)
   say(`\n${WORDS.filter(count).map(w => `${count(w)} ${w}`).join(', ')}. Results: ${dir}`)
   return { run, results: all, fine: !run.stopped && !run.left.length && !all.some(r => ['FAIL', 'REFUSED', 'NOT REACHED'].includes(r.result)) }
@@ -179,7 +216,7 @@ function around (log, wrong) {
 
 export function summary (run, all) {
   const of = w => all.filter(r => r.result === w)
-  const line = r => `| ${r.id} | PoE ${r.game} | ${r.result} | ${r.seconds ?? ''} | ${r.result === 'NOT WRITTEN' ? '' : `${r.checks.filter(c => c.ok).length} of ${r.checks.length}`} | ${(r.why ?? '').replaceAll('|', '/').slice(0, 300)}${r.from ? ` (from ${r.from})` : ''} |`
+  const line = r => `| ${r.id} | PoE ${r.game} | ${r.result} | ${r.seconds ?? ''} | ${r.result === 'NOT WRITTEN' ? '' : `${r.checks.filter(c => c.ok).length} of ${r.checks.length}`} | ${(r.why ?? '').replaceAll('|', '/').slice(0, 300)}${r.from ? ` (from ${r.from})` : ''}${r.result === 'NOT WRITTEN' ? '' : (r.before ?? []).map(b => ` Before, in ${b.run}${b.build && b.build !== run.build ? ` with build ${b.build}` : ''}: ${b.result}, ${(b.why ?? '').replaceAll('|', '/').slice(0, 120)}.`).join('')} |`
   const out = [`# Test of the native app, ${run.started.slice(0, 16).replace('T', ' ')} UTC`, '']
   if (run.stopped) out.push(`**THE RUN FAILED: ${run.stopped}**`, '')
   if (!run.ended) out.push('**It was still going, or stopped half way.**', '')
@@ -195,6 +232,8 @@ export function summary (run, all) {
   }
   const missing = done.filter(r => !r.from && r.noPicture?.length)
   if (missing.length) out.push('## Pictures not taken', '', 'A picture holds only the stand-in game, so there is none while something else is in front or over it.', '', ...missing.flatMap(r => r.noPicture.map(p => `- ${r.id}, PoE ${r.game}: ${p}`)), '')
+  const noted = done.filter(r => !r.from && r.notes?.length)
+  if (noted.length) out.push('## Seen on the way', '', ...noted.flatMap(r => r.notes.map(n => `- ${r.id}, PoE ${r.game}: ${n}`)), '')
   const limits = done.filter((r, i) => r.proves?.not && done.findIndex(o => o.id === r.id) === i)
   if (limits.length) out.push("## What a PASS doesn't show", '', ...limits.map(r => `- ${r.id}: ${r.proves.not}`), '')
   const none = of('NOT WRITTEN').filter((r, i, l) => l.findIndex(o => o.id === r.id) === i)

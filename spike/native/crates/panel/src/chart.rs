@@ -451,7 +451,7 @@ impl Render for Chart {
                     .child(div().flex_1())
                     .children(url.map(|url| div().placed("chart-link").flex().items_center().gap(px(4.)).text_color(FAINT).cursor_pointer().hover(|s| s.text_color(NINJA_BLUE))
                         .child(ninja_face(15.)).child(icon('\u{f35d}', XS)).tooltip(tip("Open this item on poe.ninja"))
-                        .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&url))))))
+                        .on_click(cx.listener(move |_, _, _, cx| woke_ui::open_link(&url, cx))))))
                 .map(|d| match drawing {
                     Some(drawn) => d.child(drawn),
                     None => d.child(div().py(px(6.)).num(px(12.)).text_color(FAINT).child(self.empty_text(range))),

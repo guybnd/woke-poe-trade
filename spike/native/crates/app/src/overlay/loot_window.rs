@@ -95,7 +95,8 @@ impl Overlay {
     }
     /// Its own X, or the dock's icon: the overlay stays.
     pub(super) fn shut_loot(&mut self, cx: &mut Context<Self>) {
-        if self.loot_up.take().is_none() { return }
+        let Some(up) = self.loot_up.take() else { return };
+        up.editor.update(cx, |e, _| e.put_away());
         self.loot_open(false);
         self.loot_rest = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(REST).await;
@@ -176,11 +177,12 @@ mod tests {
     }
     #[test]
     fn small_and_back() {
-        let bar = |b: Start| { let p = shrunk(b, 256., S); (p.x * 20., p.y * 10.) };
+        // In pixels: a share of the screen isn't exact.
+        let bar = |b: Start| { let p = shrunk(b, 256., S); ((p.x * 20.).round(), (p.y * 10.).round()) };
         assert_eq!(bar(FROM), (500., 100.));
         assert_eq!(bar(Start { left: 1100., width: 800., ..FROM }), (1644., 100.));
         // Dragged to the bottom right it opens up and to the left; to the top left the other way.
-        let at = |left, top| { let p = grown(Start { left, top, width: 256., height: 40. }, (1000., 800.), Position { w: Some(1000.), ..Position::default() }, S); (p.x * 20., p.y * 10., p.w) };
+        let at = |left, top| { let p = grown(Start { left, top, width: 256., height: 40. }, (1000., 800.), Position { w: Some(1000.), ..Position::default() }, S); ((p.x * 20.).round(), (p.y * 10.).round(), p.w) };
         assert_eq!(at(1700., 950.), (956., 190., Some(1000.)));
         assert_eq!(at(10., 20.), (10., 20., Some(1000.)));
         // Never off the screen.

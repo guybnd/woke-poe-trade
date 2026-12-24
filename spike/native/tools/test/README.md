@@ -11,9 +11,10 @@ any moment; what was done so far is written down.
 |---|---|
 | `--failed` | only what failed or wasn't reached last time, each with a fresh start |
 | `--only game-lines,item-keys` | these parts, each with a fresh start |
+| `--only tool-sounds --repeat 5` | each of these 5 times, each time with a fresh start; `guard-stops` once |
 | `--game 1` | one game |
 | `--list` | every part, what its PASS shows and what it doesn't |
-| `--live` | also what asks the real internet. No part does yet |
+| `--live` | also what asks the real internet. A part that needs real sites names them (`sites`), and without this is NOT REACHED |
 | `--windows-list <file>` | another list than `windows-list.json` of what is to be proven |
 | `--app <folder>` | the programs from another folder than `target/release` |
 
@@ -39,6 +40,11 @@ is none, and `summary.md` says why. A line for each part:
 - **UNPROVEN**: it ran, but that doesn't show that the thing works.
 - **NOT REACHED**: it couldn't get to it. Counts as not passed.
 - **NOT WRITTEN**: on `windows-list.json`, with no script yet.
+
+A part played with `--repeat` passes only if every try did: `3 of 5 passed` is a FAIL. All tries
+are in `results.json` under `tries`. `--failed` plays such a part as often again. With the same build the
+tries that failed before still count, so it can't pass by luck; with a new build it starts over. What a part
+came to before is told in its line of `summary.md`.
 
 It ends with 0 if all is well, 1 if not, 2 if it never started.
 

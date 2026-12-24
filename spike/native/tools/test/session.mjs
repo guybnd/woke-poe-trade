@@ -26,9 +26,10 @@ export class Session {
       if (l.startsWith('## left ')) this.left = l.slice(8)
       if (l.startsWith('## stopped: ')) this.halt ??= l.slice(12)
       if (l.startsWith('## app ')) this.onApp?.(l.slice(7))
-      // It ends with code 78, which only the program that started it sees: this line is the sign.
+      // It ends by itself with code 78, which only the program that started it sees: this line is the sign.
+      // Ended here at once, a slow PC would lose the code.
       const no = l.indexOf(STOPS)
-      if (no >= 0) { this.refused = l.slice(no); this.child.stdin.end(); setTimeout(() => this.over || this.child.kill('SIGKILL'), 5000).unref() }
+      if (no >= 0) { this.refused = l.slice(no); setTimeout(() => this.over || this.child.stdin.end(), 1500).unref(); setTimeout(() => this.over || this.child.kill('SIGKILL'), 5000).unref() }
       for (const f of [...this.#hear]) f(l)
     }
     const all = [this.child.stdout, this.child.stderr].map(s => { const r = createInterface({ input: s }); r.on('line', line); return new Promise(resolve => r.on('close', resolve)) })

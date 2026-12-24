@@ -119,8 +119,9 @@ pub enum Said {
     Save { value: Value, text: String, temporary: bool, quiet: bool },
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
-    /// `took`: words for the log, when one came up.
-    Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>>, took: Option<String> },
+    Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
+    /// For the log: a tool's window has something to read in it, or still nothing after a while.
+    Filled { kind: String, empty: bool, took: String },
     /// The page opened a tool: by a key or an item it was handed, a link, a scan.
     /// Said at once, also by a hidden page; its settings follow.
     Opened { id: i64, kind: String },
@@ -226,10 +227,12 @@ impl Pages {
         if path == "/config" { return Answer::json(200, &(self.o.config)()) }
         if let Some(to) = ask.path.strip_prefix("/proxy/") { return self.pass_on(to, ask) }
         if ask.method != "GET" { return Answer::none(405) }
-        match path.strip_prefix("/live-data/") {
+        let got = match path.strip_prefix("/live-data/") {
             Some(path) => file(self.live.root(), path),
             None => file(&self.o.page, if path == "/" { "/index.html" } else { path }),
-        }
+        };
+        if got.status != 200 { self.log.write(&format!("pages: no file for {path}")) }
+        got
     }
 
     fn pass_on(&self, to: &str, ask: &Ask) -> Answer {
@@ -344,11 +347,13 @@ impl Pages {
             return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true, listing: p["listing"].as_str().map(Into::into) };
         }
         let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
+        for (name, empty) in [("came", false), ("empty", true)] {
+            if let Some(kind) = v[name].as_str() { return Said::Filled { kind: kind.into(), empty, took: v["took"].as_str().unwrap_or("").into() } }
+        }
         if v.get("shown").is_none() { return Said::Nothing }
         Said::Showing {
             kinds: list(&v["shown"]).iter().filter_map(|k| k.as_str().map(Into::into)).collect(),
             spots: v["spots"].as_array().map(|s| s.iter().map(|r| std::array::from_fn(|i| r[i].as_i64().unwrap_or(0) as i32)).collect()),
-            took: v["took"].as_str().map(Into::into),
         }
     }
 

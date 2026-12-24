@@ -81,6 +81,8 @@ pub fn run(title: &str, parts: Vec<Part>) {
     if let [one, name, folder] = &args[..] && one == "--part" {
         let p = parts.iter().find(|p| p.name == *name).expect("a part of that name");
         (p.run)(Path::new(folder));
+        // As the app ends.
+        woke_web::end_all(Duration::from_secs(4));
         std::process::exit(if BAD.get() == 0 { 0 } else { 1 })
     }
     let is_wanted = |p: &Part| args.is_empty() || args.contains(&p.name) || parts.iter().any(|q| q.needs == Some(p.name.as_str()) && args.contains(&q.name));
