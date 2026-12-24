@@ -1,0 +1,6 @@
+page /index.html: scripts 61.4 of 65.3 MB held, 18566 nodes
+page /: scripts 2.7 of 3.5 MB held, 5542 nodes
+as it is                 all 304.7 MB; page 19880 174.2: scripts in use 61.4, v8 66.8, blink_gc 25.9, malloc 45.2, partition_alloc 18.4, skia 14.2, web_cache 8.8
+garbage collected        all 304.6 MB; page 19880 172.4: scripts in use 61.3, v8 64.6, blink_gc 25.4, malloc 44.4, partition_alloc 18.4, skia 14.2, web_cache 8.8
+told memory is short     all 303.7 MB; page 19880 171.4: scripts in use 61.3, v8 64.6, blink_gc 25.4, malloc 43, partition_alloc 18.4, skia 14.2, web_cache 8.8
+collected once more      all 305.3 MB; page 19880 171.7: scripts in use 61.3, v8 64.3, blink_gc 25.4, malloc 43.9, partition_alloc 18.4, skia 14.2, web_cache 8.8

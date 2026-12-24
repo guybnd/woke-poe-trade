@@ -1,0 +1,40 @@
+First 21 lines: as built, PoE 1 then PoE 2. After them PoE 1 with WOKE_ONE_DRIVER_THREAD=0, whose first three checks another run of mine disturbed: do not read those.
+CHECK poe1 first opening: 52.0 166682
+CHECK poe1 repeat: 54.8 166682
+CHECK poe1 repeat 2: 40.3 166682
+CHECK poe1 62 s after the last closed: 53.0 166682
+CHECK poe1 repeat: 44.6 166682
+CHECK poe1 95 s after the last closed: 47.8 166682
+CHECK poe1 repeat: 47.6 166682
+FILTER poe1 first time: on the screen 183.6 503414
+MEM filter open: app: memory now: 242 MB (app 89, page 86, browser 56, network 7, crash 3); app: heaps 45 of 51, stacks of 38 threads 1, for the card 0, programs' data 3 (igc64.dll 1.4, EmbeddedBrowserWebView.dll 0.3, woke-app.exe 0.2, igd10iumd64
+MEM 90 s after closing: app: memory now: 235 MB (app 89, page 83, browser 53, network 7, crash 3); app: heaps 45 of 51, stacks of 36 threads 1, for the card 0, programs' data 3 (igc64.dll 1.4, EmbeddedBrowserWebView.dll 0.3, woke-app.exe 0.2, igd10iumd64
+FILTER poe1 after 90 s closed: on the screen 59.0 503157
+MEM open again: app: memory now: 236 MB (app 89, page 83, browser 54, network 7, crash 3); app: heaps 45 of 51, stacks of 36 threads 1, for the card 0, programs' data 3 (igc64.dll 1.4, EmbeddedBrowserWebView.dll 0.3, woke-app.exe 0.2, igd10iumd64
+FILTER poe1 straight after closing: on the screen 49.7 503157
+CHECK poe2 first opening: 64.6 140799
+CHECK poe2 repeat: 49.1 140799
+CHECK poe2 repeat 2: 49.6 140799
+CHECK poe2 62 s after the last closed: 46.4 140799
+CHECK poe2 repeat: 49.0 140799
+CHECK poe2 95 s after the last closed: 50.0 140799
+CHECK poe2 repeat: 54.5 140799
+FILTER poe2 first time: on the screen 155.1 502353
+MEM filter open: app: memory now: 200 MB (app 79, page 58, browser 53, network 7, crash 3); app: heaps 36 of 42, stacks of 36 threads 1, for the card 0, programs' data 3 (igc64.dll 1.4, EmbeddedBrowserWebView.dll 0.3, woke-app.exe 0.2, igd10iumd64
+MEM 90 s after closing: app: memory now: 200 MB (app 79, page 58, browser 53, network 7, crash 3); app: heaps 36 of 42, stacks of 35 threads 1, for the card 0, programs' data 3 (igc64.dll 1.4, EmbeddedBrowserWebView.dll 0.3, woke-app.exe 0.2, igd10iumd64
+FILTER poe2 after 90 s closed: on the screen 65.2 502169
+MEM open again: app: memory now: 200 MB (app 79, page 58, browser 53, network 7, crash 3); app: heaps 36 of 42, stacks of 35 threads 1, for the card 0, programs' data 3 (igc64.dll 1.4, EmbeddedBrowserWebView.dll 0.3, woke-app.exe 0.2, igd10iumd64
+FILTER poe2 straight after closing: on the screen 49.2 502169
+CHECK poe1 first opening: 191.8 1226848
+CHECK poe1 repeat: 1559.0 7017 NOT COPIED
+CHECK poe1 repeat 2: 31.8 560 NOT COPIED
+CHECK poe1 62 s after the last closed: 54.2 167059
+CHECK poe1 repeat: 45.4 167059
+CHECK poe1 95 s after the last closed: 63.1 167059
+CHECK poe1 repeat: 58.6 167059
+FILTER poe1 first time: on the screen 205.4 505314
+MEM filter open: app: memory now: 381 MB (page 201, app 112, browser 59, network 7, crash 3); app: heaps 65 of 72, stacks of 40 threads 1, for the card 0, programs' data 3 (igc64.dll 1.4, EmbeddedBrowserWebView.dll 0.3, woke-app.exe 0.2, igd10iumd
+MEM 90 s after closing: app: memory now: 273 MB (app 112, page 95, browser 56, network 7, crash 3); app: heaps 65 of 72, stacks of 40 threads 1, for the card 0, programs' data 3 (igc64.dll 1.4, EmbeddedBrowserWebView.dll 0.3, woke-app.exe 0.2, igd10iumd6
+FILTER poe1 after 90 s closed: on the screen 69.4 504248
+MEM open again: app: memory now: 277 MB (app 113, page 97, browser 56, network 7, crash 3); app: heaps 66 of 73, stacks of 40 threads 1, for the card 0, programs' data 3 (igc64.dll 1.4, EmbeddedBrowserWebView.dll 0.3, woke-app.exe 0.2, igd10iumd6
+FILTER poe1 straight after closing: on the screen 75.0 504248

@@ -1,0 +1,34 @@
+89.6 MB in all: native 27.0, object 18.6, array 15.2, code 14.7, string 8.7, closure 1.5, object shape 1.4, concatenated string 1.4
+
+  89.6  own  49.2  [1]
+  10.5  own  10.5  [1] . (more than one)<Object> {chunks, blocks, version, strictness, isNeverSink, eol, bom}
+   4.9  own   4.0  [1] . (more than one)<system / Context / scope @2563>
+   3.2  own   3.2  [1] . (more than one)<text {"ref":"# Added Passive Skil…> . 1 / backing_store<system / ExternalStringData>
+   3.0  own   3.0  [1] . (more than one)<text {"currencyOverviews":[{"type…> . 1 / backing_store<system / ExternalStringData>
+   2.5  own   2.5  [1] . (more than one)<h4> . _rawValue<Array>
+   2.0  own   0.3  [1] . (more than one)<Object> {v, source, built, texts, classes, more}
+   1.6  own   0.6  [1] . [28]
+   1.6  own   1.1  [1] . (more than one)<blink::ScriptStateImpl> . [1]<blink::V8PerContextData> . [3]<blink::HeapHashTableBacking<bl> . [1]<Modulator>
+   1.5  own   1.5  [1] . (more than one)<system / Context / scope @1917> . o<zC> . text<text {"name":"Abyssal Plain","ref…> . 1 / backing_store<system / ExternalStringData>
+   1.5  own   0.9  [1] . (more than one)<system / Context / scope @3495>
+   1.4  own   1.4  [1] . (more than one) . source<text const __vite__mapDeps=(i,m=_…> . 1 / backing_store<system / ExternalStringData>
+   1.0  own   1.0  [1] . (more than one)<Object> . more<Object> {Helmets_str, Helmets_dex, Helmets_int, Helmets_str_dex, Helmets_str_int, Helmets_dex_int, Gloves_str}
+   1.0  own   1.0  [1] . [28] . static MemoryCache *blink::Mem<blink::MemoryCache>
+   0.9  own   0.9  [1] . (more than one)<system / Context / scope @2563> . es<Promise> . reactions_or_result<Map> . table
+   0.8  own   0.3  [1] . (more than one)<system / SourceTextModule>
+   0.7  own   0.7  [1] . (more than one)<Object> . classes<Object> {Helmets_str, Helmets_dex, Helmets_int, Helmets_str_dex, Helmets_str_int, Helmets_dex_int, Gloves_str}
+   0.6  own   0.6  [1] . (more than one)<system / Context / scope @3495> . yn<Map> . table
+   0.5  own   0.5  [1] . (more than one)<Map> . table
+   0.5  own   0.5  context<system / Context / scope @1570> . e . context<system / Context / scope @1760> . s . context<system / Context / scope @1265> . o<Map> . table
+   0.5  own   0.5  context<system / Context / scope @1570> . e . context<system / Context / scope @1760> . s . context<system / Context / scope @1265> . o<Map> . table
+   0.5  own   0.5  (more than one)<S4> . _value . context<system / Context / scope @1265> . n . context<system / Context / scope @1265> . o<Map> . table
+   0.5  own   0.5  context<system / Context / scope @1570> . e . context<system / Context / scope @1760> . s . context<system / Context / scope @1265> . o<Map> . table
+   0.5  own   0.5  context<system / Context / scope @1570> . e . context<system / Context / scope @1760> . s . context<system / Context / scope @1265> . o<Map> . table
+   0.5  own   0.5  context<system / Context / scope @1570> . e . context<system / Context / scope @1570> . u . context<system / Context / scope @1265> . o<Map> . table
+   0.5  own   0.5  [1] . (more than one) . source<text const __vite__mapDeps=(i,m=_…> . 1 / backing_store<system / ExternalStringData>
+   0.5  own   0.5  [1] . (more than one)<Object> . p<Object> . properties
+   0.5  own   0.5  [1] . (more than one)<Array> . (more than one)<<span class="w-row-acts">> . [6]<<span class="_actions_wjq9d_43>
+   0.4  own   0.4  [1] . (more than one)<blink::ScriptStateImpl> . [1]<blink::V8PerContextData> . [3]<blink::HeapHashTableBacking<bl> . [1]<Modulator> . (more than one)<system / SourceTextModule>
+   0.4  own   0.4  (more than one)<Object> . subTree<Object> . (more than one)<Object> . (more than one)<Object> . (more than one)<Object> . (more than one)<Object> . children<Array>
+   0.4  own   0.4  [1] . (more than one)<system / SourceTextModule> . [5]<Generator> . function . shared . trusted_function_data
+   0.4  own   0.4  [1] . (more than one)<S4> . _value<Map> . table

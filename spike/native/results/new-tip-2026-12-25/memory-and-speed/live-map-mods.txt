@@ -1,0 +1,78 @@
+page /index.html: scripts 61.2 of 65.3 MB held, 18556 nodes
+page /: scripts 2.5 of 3.5 MB held, 5542 nodes
+
+Service: tracing.mojom.TracingService 23884: peak_resident_set_size 0, private_footprint_bytes 11.6
+      1.4  malloc
+      1.2  malloc/partitions
+
+Browser 6356: peak_resident_set_size 0, private_footprint_bytes 59.2
+    200.5  global
+     90.8  shared_memory
+     90.3  gpu
+     90.3  gpu/shared_images
+     65.8  cc
+     46.8  cc/resource_memory
+     28.2  malloc
+     25.6  malloc/partitions
+     23.7  malloc/allocated_objects
+     19.0  cc/tile_memory
+      4.0  global/12e333cf9c027c6f
+      4.0  global/5749ed305c72c079
+      4.0  global/68919e206c2ab738
+      4.0  global/d15cd0d33ae107ab
+      2.6  malloc/win_heap
+      1.3  global/c1f9321d8ba8ecae
+      1.2  global/cbbb45b1da5ca1f7
+      1.1  sqlite
+
+Renderer 19880: peak_resident_set_size 0, private_footprint_bytes 171.4
+     66.8  v8
+     66.8  v8/main
+     65.4  shared_memory
+     51.6  cc
+     47.5  cc/tile_memory
+     42.5  malloc
+     41.9  malloc/partitions
+     32.6  malloc/allocated_objects
+     25.5  blink_gc
+     25.5  blink_gc/main
+     18.2  partition_alloc
+     18.2  partition_alloc/partitions
+     17.5  partition_alloc/allocated_objects
+     17.3  discardable
+     14.2  skia
+     13.2  skia/sk_resource_cache
+     13.1  blink_objects
+     13.1  blink_objects/blink_gc
+      8.8  web_cache
+      5.0  web_cache/Script_resources
+      4.1  cc/image_memory
+      4.0  discardable/segment_0
+      4.0  discardable/segment_1
+      4.0  discardable/segment_2
+
+Renderer 20840: peak_resident_set_size 0, private_footprint_bytes 43.8
+     25.5  shared_memory
+     24.4  cc
+     23.8  cc/tile_memory
+     15.2  malloc
+     14.8  malloc/partitions
+     12.2  malloc/allocated_objects
+     10.9  blink_gc
+     10.9  blink_gc/main
+      5.2  blink_objects
+      5.2  blink_objects/blink_gc
+      3.6  v8
+      3.6  v8/main
+      2.0  partition_alloc
+      2.0  partition_alloc/partitions
+      1.5  partition_alloc/allocated_objects
+      1.2  discardable
+      1.2  discardable/segment_0
+      1.2  shared_memory/42B26EBEB4B1C8D6BE404365EF8A018E
+      1.0  skia
+
+Service: storage.mojom.StorageService 25476: peak_resident_set_size 0, private_footprint_bytes 8
+      2.0  malloc
+      1.8  malloc/partitions
+      1.6  malloc/allocated_objects
