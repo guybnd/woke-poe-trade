@@ -23,6 +23,7 @@ use woke_dock::{Dock, DockEvent, Shared};
 use woke_settings::{Settings, keys};
 mod dock;
 mod leagues;
+mod loot_ties;
 mod looks;
 mod loot_window;
 mod marks;
@@ -42,7 +43,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use woke_core::parser::item::ItemRarity;
 use woke_core::{BaseType, Game, GameData, Namespace, ParsedItem};
-use woke_filter_ui::{CardEvent, Disk, Editor, EditorEvent, Filter, FilterEvent, ItemCard};
+use woke_filter_ui::{Back, CardEvent, Disk, Editor, EditorEvent, Filter, FilterEvent, ItemCard};
 use woke_net::art::Pictures;
 use woke_net::http::Transport;
 use woke_net::prices::clusters::Clusters;
@@ -265,6 +266,9 @@ pub struct Overlay {
     clusters: Option<Clusters>,
     /// The filter that window, the item card and the price check's chip read.
     pub(crate) filter: Option<Entity<Filter>>,
+    /// What the note on screen can undo, and what the filter knows of the game and the build.
+    undo: Option<Back>,
+    ties: loot_ties::Ties,
     /// The last areas you entered, for a filter that is read later.
     areas: Vec<(String, u32)>,
     rule: Option<Entity<ItemCard>>,
@@ -293,16 +297,19 @@ impl Overlay {
             Event::GameFound { title } => {
                 self.say(format!("game: {title}"));
                 self.found = true;
+                self.game_run(true, cx);
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.drop_market(); self.forget_filter(); self.marks_clear(cx) }
+            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.drop_market(); self.forget_filter(); self.marks_clear(cx) }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
                 self.marks_front(game || overlay, cx);
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
                 // Nothing on it was clicked yet: Escape and the overlay's key work all the same.
                 if overlay && window.focused(cx).is_none() { window.focus(&self.keys, cx) }
+                // PoB may have saved it since.
+                if overlay { self.loot_build(true, cx) }
                 if overlay { crate::updates::used() }
                 if overlay { self.used = true } else if game && std::mem::take(&mut self.used) && !self.pinned { self.close(cx) }
                 // Only the dock was up: with the game in front there's nothing to show.
@@ -350,6 +357,7 @@ impl Overlay {
             // For whoever asks with `platform::type_line`: nothing here does yet.
             Event::Line { .. } => {}
             Event::ChatFailed { text } => {
+                if text.starts_with("/itemfilter ") && let Some(f) = &self.filter { f.update(cx, |f, cx| f.reload_dropped(cx)) }
                 game_actions::hand(game_actions::chat_dropped(&text));
                 if let Some((t, _)) = self.whisper.take_if(|w| w.1 == text) { let _ = t.update(cx, |t, cx| t.not_sent(cx)); }
             }
@@ -395,6 +403,7 @@ impl Overlay {
     fn apply_settings(&mut self, cx: &mut Context<Self>) {
         self.apply_prefs(cx);
         self.apply_choices();
+        self.loot_settings(cx);
         self.follow_league(cx);
         let s = self.settings.borrow();
         let on = |k: &str| s.value[k] == true;
@@ -473,7 +482,11 @@ impl Overlay {
         match said {
             Said::OpenOverlay => platform::send(Cmd::OpenOverlay),
             Said::OpenNative(kind) if kind == "woke-loot-filter" => self.open_loot_at(None, window, cx),
-            Said::OpenNative(kind) => self.other(kind, window, cx),
+            Said::ShowMe { kind, spot } if kind == "woke-loot-filter" => {
+                self.open_loot_at(None, window, cx);
+                if let Some(e) = &self.loot { e.update(cx, |e, cx| e.show_me(spot, cx)) }
+            }
+            Said::ShowMe { kind, .. } | Said::OpenNative(kind) => self.other(kind, window, cx),
             Said::PriceCheck { clipboard, item, at, .. } => {
                 let at = (self.rect.x + at[0] as i32, self.rect.y + at[1] as i32);
                 if !clipboard.is_empty() { return self.check(clipboard, at, true, Instant::now(), window, cx) }
@@ -723,16 +736,19 @@ impl Overlay {
         let Some((market, sources)) = self.market.clone() else { return };
         let clusters = self.clusters.clone();
         let (league, game, filter, root) = (self.league.clone(), self.game, self.filter.clone(), self.root());
+        let (build, data) = (self.build_in_use(), self.books.as_ref().map(|b| b.kit.data.clone()));
         let wait = if filter.is_some() { Duration::from_millis(500) } else { SETTLE };
         self.pricing = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
             let saved = filter.is_none();
             let made = cx.background_spawn(async move {
-                let disk = Disk::new(&paths::kept(), loot::game_of(game));
+                let disk = loot::disk(game);
                 // Nothing saved: nothing to keep, and nothing read.
                 if saved && !disk.dir.join("settings.json").exists() { return Ok(None) }
-                let m = loot::market_of(&market.prices.book(), sources.chances.as_deref(), clusters.as_ref(), &league, sources.league_start);
+                let mut m = loot::market_of(&market.prices.book(), sources.chances.as_deref(), clusters.as_ref(), &league, sources.league_start);
                 if !saved { return Ok(Some(m)) }
+                // Without the build it was saved with, a filter isn't written.
+                m.build = match (build, data) { (None, _) => Some(None), (Some(b), Some(d)) => Some(woke_filter_ui::my_build::read(&b, &d, game == Game::Poe2).map(Arc::new)), _ => None };
                 woke_filter_ui::keep_written(&root, &disk, loot::game_of(game), &m).map(|_| None)
             }).await;
             match (made, filter) {
@@ -747,7 +763,7 @@ impl Overlay {
         (self.loot, self.filter, self.rule, self.judged, self.pricing) = (None, None, None, None, None);
         self.areas.clear();
     }
-    pub(crate) fn disk(&self) -> Disk { Disk::new(&paths::kept(), loot::game_of(self.game)) }
+    pub(crate) fn disk(&self) -> Disk { loot::disk(self.game) }
     /// The loot filter, read when something first asks for it.
     pub(crate) fn filter(&mut self, cx: &mut Context<Self>) -> Entity<Filter> {
         if let Some(f) = &self.filter { return f.clone() }
@@ -758,11 +774,12 @@ impl Overlay {
         self.loot_prices(cx);
         // With its window open they show in there, with their Undo.
         cx.subscribe(&f, |this, _, e: &FilterEvent, cx| {
-            let (FilterEvent::Toast(words) | FilterEvent::Switched(words, _)) = e else { return };
+            let (words, back) = match e { FilterEvent::Toast(w) => (w, None), FilterEvent::Switched(w, b) => (w, Some(*b)), _ => return };
             let (Some(win), words) = (this.win.filter(|_| this.loot_up.is_none()), words.clone()) else { return };
             this.say(words.to_string());
-            cx.spawn(async move |this, cx| { let _ = win.update(cx, |_, w, cx| this.update(cx, |this, cx| this.note(words, w, cx))); }).detach();
+            cx.spawn(async move |this, cx| { let _ = win.update(cx, |_, w, cx| this.update(cx, |this, cx| this.note_back(words, back, w, cx))); }).detach();
         }).detach();
+        self.loot_opened(&f, cx);
         // Where you've been since the start.
         f.update(cx, |f, cx| for (id, level) in &self.areas { f.entered(id, *level, cx) });
         f
@@ -808,6 +825,7 @@ impl Overlay {
         }).detach();
     }
     fn note(&mut self, text: impl Into<gpui::SharedString>, window: &mut Window, cx: &mut Context<Self>) {
+        self.undo = None;
         // A newer note takes the place of the last.
         if self.open.as_ref().is_some_and(|o| !matches!(o.shown, Shown::Note(_) | Shown::Ready)) { return }
         let (text, at) = (text.into(), Instant::now());
@@ -837,7 +855,7 @@ impl Overlay {
         let by = match what {
             "stricter" => 1,
             "looser" => -1,
-            _ if loot::IN_GAME => return,
+            _ if loot::IN_GAME => return self.reload_key(window, cx),
             _ => return self.note("The native app's loot filters aren't in the game's folder yet.", window, cx),
         };
         let filter = self.filter(cx);
@@ -850,7 +868,8 @@ impl Overlay {
             }
             let Some((words, back)) = filter.update(cx, |f, cx| (f.ready() && !f.saving).then(|| f.step(by, cx))) else { return };
             let _ = this.update(cx, |this, _| this.say(words.clone()));
-            let _ = this.update_in(cx, |this, w, cx| this.note(words, w, cx));
+            let undo = back.map(|(level, paused)| Back { level, paused });
+            let _ = this.update_in(cx, |this, w, cx| this.note_back(words.into(), undo, w, cx));
             let Some(back) = back else { return };
             while filter.update(cx, |f, _| f.saving) { cx.background_executor().timer(tick).await }
             let failed = filter.update(cx, |f, cx| f.error.is_some().then(|| f.step_back(back, cx)));
@@ -1432,7 +1451,7 @@ impl Render for Overlay {
                         let gap = px(self.gap());
                         div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(div().occlude().child(look::window(self.panel_zoom(), card.clone())))
                     }
-                    Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone())),
+                    Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).flex().items_center().gap(px(10.)).child(text.clone()).children(self.undo_button(cx))),
                     Shown::Ready => {
                         let s = self.settings.borrow();
                         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
@@ -1591,6 +1610,8 @@ pub fn run(args: &[String]) {
                 open: None,
                 game: Game::Poe1,
                 loot: None,
+                undo: None,
+                ties: Default::default(),
                 loot_up: None,
                 loot_place: loot_window::saved_place(),
                 clusters: None,

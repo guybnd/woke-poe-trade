@@ -2,12 +2,14 @@
 //! folder of the app's own: settings.json, history.json, hold.json, filters/.
 use crate::areas::Areas;
 use crate::move_log::{self, Logged, Who};
+use crate::sound;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
+use woke_loot::build_rules::{BuildInput, Switches};
 use woke_loot::compose::{Built, Config, HoldInput, Input, Mods, Snapshot, build};
 use woke_loot::history::{self, Part, Timeline};
 use woke_loot::id_mods::AffixTable;
@@ -16,19 +18,31 @@ use woke_loot::profiles::Profiles;
 use woke_loot::rows::Row;
 use woke_loot::step_hold::{self, StepHold};
 use woke_loot::tuning::Game;
-use woke_loot::{GameTables, dust, files, ranks, validate};
+use woke_loot::{GameTables, dust, files, js, ranks, validate};
 use woke_net::prices::book::PriceBook;
 
 pub fn now() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_millis() as f64) }
 
 /// What a build reads from the app's own files: slow to load, then shared.
-pub struct Tables { pub game: GameTables, pub affixes: Option<AffixTable>, pub areas: Areas, dust: Option<dust::Table> }
+pub struct Tables { pub game: GameTables, pub affixes: Option<AffixTable>, pub areas: Areas, /** What an update changes under your settings: another one, and a saved filter is written again. */ pub stamp: String, dust: Option<dust::Table> }
+static VERSION: OnceLock<String> = OnceLock::new();
+/// The app's version, told once at the start: each update writes a saved filter once.
+pub fn app_version(v: &str) { let _ = VERSION.set(v.into()); }
+/// A default that must reach the file without an update (defaults-stamp.ts).
+const DEFAULTS_V: u32 = 2;
+fn stamp(r: &ranks::Ranks, app: Option<&str>) -> String {
+    let mut v = vec![json!(DEFAULTS_V), json!(r.x1), json!(r.x2), json!(r.r1), json!(r.r2), json!(r.r3)];
+    v.extend(app.map(|a| json!(a)));
+    js::base36(js::hash(&Value::Array(v).to_string()))
+}
 impl Tables {
     /// `public`: the app's public folder; the filter's own tables lie beside it, in `src`.
     pub fn load(public: &Path, game: Game) -> io::Result<Tables> {
         let one = game == Game::Poe1;
+        let tables = GameTables::load(public.parent().unwrap_or(public), game)?;
         Ok(Tables {
-            game: GameTables::load(public.parent().unwrap_or(public), game)?,
+            stamp: stamp(&tables.ranks, VERSION.get().map(|v| v.as_str())),
+            game: tables,
             areas: Areas::load(public, !one),
             affixes: if one { ranks::json(&public.join("data/affix-tiers.json")).ok() } else { None },
             dust: if one { dust::Table::load(public).ok() } else { None },
@@ -47,21 +61,36 @@ pub struct Market {
     pub start: Option<(usize, u32)>,
     /// poe.ninja's own rows: a price's week, and whether to doubt it.
     pub book: Option<Arc<PriceBook>>,
+    /// The build in use, as its rules read it: none in use is `Some(None)`,
+    /// and `None` that nobody has looked yet.
+    pub build: Option<Option<Arc<BuildInput>>>,
 }
 
 impl Market {
     /// Without league start mode when it's turned off for this league.
     pub fn heeding(mut self, cfg: &Config) -> Market {
+        // A median move crossing the line again must not switch the mode on and off.
+        static SETTLED: Mutex<std::collections::BTreeSet<String>> = Mutex::new(std::collections::BTreeSet::new());
+        let mut settled = SETTLED.lock().unwrap();
+        if self.start.is_none() && self.prices.as_ref().is_some_and(|p| woke_loot::compose::settled(&p.items)) { settled.insert(self.league.clone()); }
+        if settled.contains(&self.league) { self.start = None }
         if cfg.presets.currency.start_off.as_deref() == Some(self.league.as_str()) { self.start = None }
         self
     }
+    /// Another build in use, or another switch of its rules, is another mark (store.ts, `buildSig`).
+    pub fn build_mark(&self, on: &Switches) -> String {
+        let said = self.build.as_ref().and_then(|b| b.as_deref()).map_or_else(|| "null".into(), |b| serde_json::to_string(&(b, on)).unwrap_or_default());
+        js::base36(js::hash(&said))
+    }
+    /// A filter saved with a build isn't written again before that one is read.
+    pub fn build_waits(&self, saved: &LastSave) -> bool { self.build.is_none() && saved.build.as_deref().is_some_and(|b| b != self.build_mark(&Switches::default())) }
 }
 
 pub fn make(t: &Tables, cfg: &Config, m: &Market, hold: Option<&StepHold>, start: bool, now: f64) -> Built {
     let doubt = |r: &Row| m.book.as_deref().is_some_and(|b| price_review::doubtful(r, b));
     build(&t.game, cfg, &Input {
         prices: m.prices.as_deref(),
-        build: None,
+        build: m.build.as_ref().and_then(|b| b.as_deref()),
         mods: t.affixes.as_ref().map(|table| Mods { table, seed: None }),
         hold: m.prices.as_ref().map(|_| HoldInput { hold, league: &m.league, now, doubt: Some(&doubt) }),
         start: m.start.map(|s| s.0).filter(|_| start),
@@ -79,7 +108,10 @@ pub fn checked(b: &Built) -> Result<String, String> {
 /// The folder, and an order for its writes: they run on other threads, and an
 /// older one never lands on a newer.
 #[derive(Clone)]
-pub struct Disk { pub dir: PathBuf, games: Option<PathBuf>, turns: Arc<Mutex<Turns>> }
+pub struct Disk { pub dir: PathBuf, games: Option<Games>, turns: Arc<Mutex<Turns>> }
+/// `home`: where the game keeps its settings, and filters unless you named another folder.
+#[derive(Clone)]
+struct Games { home: PathBuf, filters: PathBuf }
 #[derive(Default)]
 struct Turns { given: HashMap<String, u64>, done: HashMap<String, u64> }
 pub struct Turn { disk: Disk, name: String, n: u64 }
@@ -89,9 +121,21 @@ impl Disk {
         Disk { dir: kept.join("loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" }), games: None, turns: Arc::default() }
     }
     /// Filters go into the game's own folder, all else stays in the app's.
-    pub fn for_game(kept: &Path, game: Game, folder: PathBuf) -> Disk { Disk { games: Some(folder), ..Disk::new(kept, game) } }
+    /// `home`: its folder in Documents\My Games. The filter folder in your
+    /// settings comes first; neither is ever made here.
+    pub fn for_game(kept: &Path, game: Game, home: PathBuf) -> Disk {
+        let disk = Disk::new(kept, game);
+        let named = disk.read("settings.json")["folder"].as_str().map(str::trim).filter(|f| !f.is_empty()).map(PathBuf::from);
+        Disk { games: Some(Games { filters: named.unwrap_or_else(|| home.clone()), home }), ..disk }
+    }
+    /// The same, with filters in another folder, or where the game has them.
+    pub fn in_folder(&self, named: Option<&str>) -> Disk {
+        let games = self.games.as_ref().map(|g| Games { home: g.home.clone(), filters: named.map(str::trim).filter(|f| !f.is_empty()).map_or_else(|| g.home.clone(), PathBuf::from) });
+        Disk { games, ..self.clone() }
+    }
+    pub fn home(&self) -> Option<PathBuf> { Some(self.games.as_ref()?.home.clone()) }
     pub fn in_game(&self) -> bool { self.games.is_some() }
-    pub fn filters(&self) -> PathBuf { self.games.clone().unwrap_or_else(|| self.dir.join("filters")) }
+    pub fn filters(&self) -> PathBuf { self.games.as_ref().map_or_else(|| self.dir.join("filters"), |g| g.filters.clone()) }
     /// Codes and filters saved for other players, and theirs to read.
     pub fn shared(&self) -> PathBuf { self.dir.join("shared") }
     pub fn read(&self, name: &str) -> Value {
@@ -120,19 +164,42 @@ impl Turn {
 /// The versions of our files the game still runs, by path: what each held before
 /// a write the game wasn't told of. For as long as the app runs, since a file is
 /// also kept up with prices while no window has its filter open.
-static HELD: Mutex<Option<HashMap<PathBuf, Arc<str>>>> = Mutex::new(None);
-pub fn held(disk: &Disk, name: &str) -> Option<Arc<str>> { HELD.lock().unwrap().as_ref()?.get(&disk.filters().join(name)).cloned() }
+static HELD: Mutex<Option<HashMap<PathBuf, (Arc<str>, Why)>>> = Mutex::new(None);
+/// What a write nobody asked for brought (auto-note.ts).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Why { pub prices: bool, pub update: bool }
+impl Why {
+    /// Next to the last save.
+    pub fn since(last: &LastSave, stamp: &str, prices_at: Option<f64>) -> Why { Why { prices: prices_at.is_some() && prices_at != last.prices_at, update: last.defaults.as_deref() != Some(stamp) } }
+    pub fn note(self) -> &'static str {
+        match (self.prices, self.update) {
+            (true, true) => "Loot filter updated with new prices and an app update.",
+            (true, false) => "Loot filter updated with new prices.",
+            (false, true) => "Loot filter updated with an app update.",
+            _ => "Loot filter updated.",
+        }
+    }
+}
+pub fn held(disk: &Disk, name: &str) -> Option<Arc<str>> { HELD.lock().unwrap().as_ref()?.get(&disk.filters().join(name)).map(|h| h.0.clone()) }
+pub fn held_why(disk: &Disk, name: &str) -> Option<Why> { HELD.lock().unwrap().as_ref()?.get(&disk.filters().join(name)).map(|h| h.1) }
 /// The game has read the file as it is now.
 pub fn unhold(disk: &Disk, name: &str) { if let Some(h) = HELD.lock().unwrap().as_mut() { h.remove(&disk.filters().join(name)); } }
 
 /// Writes a filter into its folder. True when the file is new. `keep`: the game
-/// runs on with the version there, so that one is held on to.
-pub fn write_filter(disk: &Disk, name: &str, text: &str, keep: bool) -> io::Result<bool> {
-    std::fs::create_dir_all(disk.filters())?;
-    if keep && held(disk, name).is_none() && let Some(old) = files::read(&disk.filters(), name, false).ok().filter(|t| t != text) {
-        HELD.lock().unwrap().get_or_insert_default().insert(disk.filters().join(name), old.into());
+/// runs on with the version there, so that one is held on to, with why.
+pub fn write_filter(disk: &Disk, name: &str, text: &str, keep: Option<Why>) -> io::Result<bool> {
+    let dir = disk.filters();
+    if !disk.in_game() { std::fs::create_dir_all(&dir)? }
+    else if !dir.is_dir() { return Err(io::Error::new(io::ErrorKind::NotFound, format!("there is no filter folder at {}", dir.display()))) }
+    if let Some(why) = keep {
+        let at = dir.join(name);
+        let old = if held(disk, name).is_none() { files::read(&dir, name, false).ok().filter(|t| t != text) } else { None };
+        let mut held = HELD.lock().unwrap();
+        let held = held.get_or_insert_default();
+        if let Some(old) = old { held.insert(at.clone(), (old.into(), Why::default())); }
+        if let Some((_, w)) = held.get_mut(&at) { *w = Why { prices: w.prices || why.prices, update: w.update || why.update } }
     }
-    files::write(&disk.filters(), name, text)
+    files::write(&dir, name, text)
 }
 
 /// Saved settings, or a new player's.
@@ -152,7 +219,7 @@ pub fn read(disk: &Disk, t: &Tables) -> Saved {
 
 /// What the last save wrote, kept in the settings.
 #[derive(Debug, Clone, PartialEq)]
-pub struct LastSave { pub settings: Part, pub level: usize, pub step: f64, pub prices_at: Option<f64>, pub league: Option<String> }
+pub struct LastSave { pub settings: Part, pub level: usize, pub step: f64, pub prices_at: Option<f64>, pub league: Option<String>, pub defaults: Option<String>, /** `Market::build_mark`. */ pub build: Option<String> }
 pub fn last_save(rest: &serde_json::Map<String, Value>) -> Option<LastSave> {
     Some(LastSave {
         settings: rest.get("savedSettings")?.as_object()?.clone(),
@@ -160,14 +227,16 @@ pub fn last_save(rest: &serde_json::Map<String, Value>) -> Option<LastSave> {
         step: rest.get("savedStepTs").and_then(Value::as_f64).unwrap_or(0.),
         prices_at: rest.get("savedPricesAt").and_then(Value::as_f64),
         league: rest.get("savedPricesLeague").and_then(Value::as_str).map(Into::into),
+        defaults: rest.get("savedDefaultsSig").and_then(Value::as_str).map(Into::into),
+        build: rest.get("savedBuildSig").and_then(Value::as_str).map(Into::into),
     })
 }
 pub fn put_last_save(rest: &mut serde_json::Map<String, Value>, s: Option<LastSave>) {
-    let (a, b, c, d, e) = match s {
-        Some(s) => (Value::Object(s.settings), json!(s.level), json!(s.step), json!(s.prices_at), json!(s.league)),
+    let (a, b, c, d, e, f, g) = match s {
+        Some(s) => (Value::Object(s.settings), json!(s.level), json!(s.step), json!(s.prices_at), json!(s.league), json!(s.defaults), json!(s.build)),
         None => Default::default(),
     };
-    for (k, v) in [("savedSettings", a), ("savedLevel", b), ("savedStepTs", c), ("savedPricesAt", d), ("savedPricesLeague", e)] { rest.insert(k.into(), v); }
+    for (k, v) in [("savedSettings", a), ("savedLevel", b), ("savedStepTs", c), ("savedPricesAt", d), ("savedPricesLeague", e), ("savedDefaultsSig", f), ("savedBuildSig", g)] { rest.insert(k.into(), v); }
 }
 /// The settings the file in the game was written with.
 fn as_saved(profiles: &Profiles, game: Game) -> Option<Config> {
@@ -188,14 +257,20 @@ pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::R
     let mut kept = v.clone();
     let profiles = Profiles::read(v, game);
     let Some(cfg) = as_saved(&profiles, game) else { return Ok(false) };
+    // Another build than it was saved with waits for Save, as your changes do.
+    let saved = kept.as_object().and_then(last_save);
+    if saved.as_ref().is_some_and(|s| m.build_waits(s) || m.build.is_some() && s.build.as_ref().is_some_and(|b| *b != m.build_mark(&cfg.build_rules))) { return Ok(false) }
     let t = Tables::load(public, game)?;
     let m = &m.clone().heeding(&cfg);
     let hold = StepHold::read(&disk.read("hold.json"));
     let turn = disk.turn("hold.json");
     let b = make(&t, &cfg, m, hold.as_ref(), true, now());
-    write_filter(disk, &profiles.file(profiles.active()), &checked(&b).map_err(io::Error::other)?, disk.in_game())?;
+    let why = saved.map(|s| Why::since(&s, &t.stamp, m.at)).unwrap_or_default();
+    let text = checked(&b).map_err(io::Error::other)?;
+    if disk.in_game() { let _ = sound::install_all(public, &disk.filters(), &b.doc); }
+    write_filter(disk, &profiles.file(profiles.active()), &text, disk.in_game().then_some(why))?;
     // Whose prices the file has now, for the dock's note about old ones.
-    (kept["savedPricesAt"], kept["savedPricesLeague"]) = (json!(m.at), json!(m.league));
+    (kept["savedPricesAt"], kept["savedPricesLeague"], kept["savedDefaultsSig"]) = (json!(m.at), json!(m.league), json!(t.stamp));
     stamp.write(&kept.to_string())?;
     if let Some(h) = &b.hold {
         // Before the hold: the next build no longer sees them as moves. A log that can't be written holds nothing up.
@@ -229,13 +304,18 @@ mod tests {
         let dir = temp("held");
         let d = Disk::for_game(&dir, Game::Poe1, dir.join("game"));
         let held = || held(&d, "a.filter").map(|t| t.to_string());
-        assert!(d.in_game() && write_filter(&d, "a.filter", "1", true).unwrap());
+        let p = Why { prices: true, ..Why::default() };
+        // The game's folder is never made here.
+        assert!(write_filter(&d, "a.filter", "1", None).is_err() && !dir.join("game").exists());
+        std::fs::create_dir_all(dir.join("game")).unwrap();
+        assert!(d.in_game() && write_filter(&d, "a.filter", "1", Some(p)).unwrap());
         assert_eq!(held(), None);
         // Two writes the game wasn't told of: it still runs the first.
-        write_filter(&d, "a.filter", "1", true).unwrap();
+        write_filter(&d, "a.filter", "1", Some(p)).unwrap();
         assert_eq!(held(), None);
-        write_filter(&d, "a.filter", "2", true).unwrap();
-        write_filter(&d, "a.filter", "3", true).unwrap();
+        write_filter(&d, "a.filter", "2", Some(p)).unwrap();
+        write_filter(&d, "a.filter", "3", Some(Why { update: true, ..Why::default() })).unwrap();
+        assert_eq!(held_why(&d, "a.filter").unwrap().note(), "Loot filter updated with new prices and an app update.");
         assert_eq!(held().as_deref(), Some("1"));
         assert_eq!(std::fs::read_to_string(dir.join("game/a.filter")).unwrap(), "3");
         unhold(&d, "a.filter");
@@ -247,7 +327,7 @@ mod tests {
     fn a_save_is_remembered() {
         let mut rest = serde_json::Map::new();
         assert_eq!(last_save(&rest), None);
-        let s = LastSave { settings: Part::new(), level: 3, step: 5., prices_at: None, league: None };
+        let s = LastSave { settings: Part::new(), level: 3, step: 5., prices_at: None, league: None, defaults: Some("x".into()), build: Some("y".into()) };
         put_last_save(&mut rest, Some(s.clone()));
         assert_eq!(last_save(&rest), Some(s));
         put_last_save(&mut rest, None);

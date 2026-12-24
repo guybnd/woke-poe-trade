@@ -97,6 +97,7 @@ impl Filter {
         }
         let lost = self.homeless();
         if lost > 0 { out.push(note("failed", lost, true, Some(Tab::History), if lost == 1 { "1 of your changes does nothing in this filter.".into() } else { format!("{lost} of your changes do nothing in this filter.") })) }
+        if self.update_waits() { out.push(DockNote { passing: true, ..note("update-waits", 1, false, Some(Tab::History), "An update changed your filter. Save your changes to put it in game.") }) }
         out
     }
     /// The league the saved filter's prices should be for, when they're another's.
@@ -135,7 +136,7 @@ impl Filter {
         if !self.waits_for_reload() && !self.prices_wait() { return None }
         let new_file = self.is_new_in_game();
         let text = if new_file { "Loot filter saved as a new file, which the game can't see yet. In Options › Game, press Reload next to Item Filter, then reload here.".into() }
-            else { format!("{} The game still uses your old filter.", if self.waits_for_reload() { "Loot filter saved." } else { "Loot filter updated with new prices." }) };
+            else { format!("{} The game still uses your old filter.", if self.waits_for_reload() { "Loot filter saved." } else { self.why_waiting().note() }) };
         Some(DockReload { text, new_file })
     }
     /// "Rebuild": today's prices, in the file and in the game. False: changes of

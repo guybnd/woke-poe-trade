@@ -4,7 +4,7 @@
 //! It all stays quiet while the filters are in the app's own folder.
 use crate::footer::woke_reload::Reload;
 use crate::model::{Filter, Saved};
-use crate::store;
+use crate::{sound, store};
 use gpui::{Context, prelude::*};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -36,9 +36,14 @@ pub fn game_filter(config: &str) -> GameFilter {
 fn stem(s: &str) -> String { let s = s.to_lowercase(); s.strip_suffix(".filter").unwrap_or(&s).to_string() }
 fn same_file(a: &str, b: &str) -> bool { stem(a) == stem(b) }
 
+/// The game program, as whoever watches it knows it. `Since`: when it started, in ms since 1970.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum GameRun { #[default] Unknown, No, Since(f64) }
 /// A file made while the game ran, which it can't load before its list is
 /// refreshed; `told`: you've seen the steps for that. `shown`: they're up now.
-struct NewFile { file: String, told: bool, shown: bool }
+/// `at`: when it was made. Kept on disk: the app may start again meanwhile.
+struct NewFile { file: String, at: f64, told: bool, shown: bool, /** From before this run of the app. */ recalled: bool }
+const NEW_FILES: &str = "new-filters.json";
 #[derive(Default)]
 pub(crate) struct InGame {
     uses: GameFilter,
@@ -55,18 +60,63 @@ pub(crate) struct InGame {
     /// Grows as `copy` is let go: a read from before then doesn't land.
     seq: u64,
     reload: Option<Reload>,
+    run: GameRun,
+    /// The save under way is a key's: it reloads at once in town only.
+    pub(crate) by_key: bool,
 }
 
 impl Filter {
     /// How to have the game read a filter; the editor and the item card share it.
     pub fn reloads_with(&mut self, r: Option<Reload>) { if r.is_some() { self.game_side.reload = r } }
-    pub fn reload(&self) -> Option<Reload> { self.game_side.reload.clone() }
-    /// What the game's config says now: call it as it's read again, on start, in
-    /// town, and 8 and 60 seconds after a save.
+    pub fn reload(&self) -> Option<Reload> { self.game_side.reload.clone().filter(|_| self.setting("reloadViaChat")) }
+    /// On unless you turned it off.
+    fn setting(&self, key: &str) -> bool { self.cfg.rest.get(key).and_then(|v| v.as_bool()).unwrap_or(true) }
+    /// Reads the game's settings, after a while: what it says stands until it's read again.
+    pub fn look_at_game(&self, after: Duration, cx: &mut Context<Self>) {
+        let (Some(home), two) = (self.disk().home(), self.poe2()) else { return };
+        cx.spawn(async move |this, cx| {
+            if !after.is_zero() { cx.background_executor().timer(after).await }
+            let Some(text) = cx.background_spawn(async move { sound::game_config(&home, two) }).await else { return };
+            let _ = this.update(cx, |f, cx| f.game_uses(game_filter(&text), cx));
+        }).detach();
+    }
+    /// The game started or ended: one that starts finds every file there is.
+    pub fn game_runs(&mut self, run: GameRun, cx: &mut Context<Self>) {
+        if self.game_side.run == run { return }
+        self.game_side.run = run;
+        self.forget_listed(|n| run == GameRun::No || matches!(run, GameRun::Since(t) if t > n.at), cx);
+        cx.notify();
+    }
+    fn forget_listed(&mut self, known: impl Fn(&NewFile) -> bool, cx: &mut Context<Self>) {
+        let (n, file) = (self.game_side.new.len(), self.file());
+        // Only its steps kept a file from before this start waiting.
+        if self.game_side.new.iter().any(|n| known(n) && n.recalled && same_file(&n.file, &file)) { self.game_side.pending = false }
+        self.game_side.new.retain(|n| !known(n));
+        if self.game_side.new.len() != n { self.keep_new(cx) }
+    }
+    fn keep_new(&self, cx: &mut Context<Self>) {
+        let v: serde_json::Map<String, serde_json::Value> = self.game_side.new.iter().map(|n| (n.file.clone(), n.at.into())).collect();
+        self.write_later(NEW_FILES, move || serde_json::Value::Object(v).to_string(), cx);
+    }
+    /// As the settings are in: files the game may not know since before, and what it uses.
+    pub(crate) fn start_in_game(&mut self, made: serde_json::Value, cx: &mut Context<Self>) {
+        if !self.disk_in_game() { return }
+        let run = self.game_side.run;
+        for (file, at) in made.as_object().into_iter().flatten().filter_map(|(f, t)| Some((f.clone(), t.as_f64()?))) {
+            if run == GameRun::No || matches!(run, GameRun::Since(t) if t > at) { continue }
+            self.game_side.new.push(NewFile { file, at, told: false, shown: false, recalled: true });
+        }
+        self.recall();
+        self.look_at_game(Duration::ZERO, cx);
+    }
+    /// The file in use is one the game may not know: its steps wait on the dock.
+    fn recall(&mut self) { if self.new_file().is_some_and(|n| n.recalled) && self.reload().is_some() { self.game_side.pending = true } }
+    /// What the game's config says now (`look_at_game`): on start, in town, and 8
+    /// and 60 seconds after a save.
     pub fn game_uses(&mut self, uses: GameFilter, cx: &mut Context<Self>) {
-        if uses == self.game_side.uses { return }
         // The game loaded it, so it's in its list.
-        if let Some(n) = uses.name.as_ref().filter(|_| uses.loaded == Some(true)) { self.game_side.new.retain(|x| !same_file(&x.file, n)) }
+        if let Some(n) = uses.name.as_ref().filter(|_| uses.loaded == Some(true)) { self.forget_listed(|x| same_file(&x.file, n), cx) }
+        if uses == self.game_side.uses { return }
         self.game_side.uses = uses;
         cx.notify();
     }
@@ -82,9 +132,10 @@ impl Filter {
     /// Saved by you, and the game waits for a reload.
     pub fn waits_for_reload(&self) -> bool { self.game_side.pending }
     /// Written without your asking for a reload: the game runs on with the old one.
-    pub(crate) fn wait_for_reload(&mut self) { self.game_side.pending = self.game_side.reload.is_some(); self.remind_again() }
+    pub(crate) fn wait_for_reload(&mut self) { self.game_side.pending = self.reload().is_some(); self.remind_again() }
     /// New prices went into the file, and the game runs on with the version before.
     pub(crate) fn prices_wait(&self) -> bool { self.disk_in_game() && !self.game_side.pending && store::held(&self.disk(), &self.file()).is_some() }
+    pub(crate) fn why_waiting(&self) -> store::Why { store::held_why(&self.disk(), &self.file()).unwrap_or_default() }
     pub(crate) fn is_new_in_game(&self) -> bool { self.new_file().is_some() }
     fn stale(&self) -> bool {
         self.in_game() && self.last_save().is_some() && (self.dirty() || self.game_side.pending || store::held(&self.disk(), &self.file()).is_some())
@@ -126,9 +177,12 @@ impl Filter {
         self.forget();
         (self.game_side.pending, self.game_side.sent_over) = (false, None);
         for n in &mut self.game_side.new { n.shown = false }
+        self.recall();
     }
     /// Whether a save has to keep the version it writes over: the game runs on with it.
-    pub(crate) fn runs_on(&self, asked: bool) -> bool { self.disk_in_game() && (!asked || self.new_file().is_some()) }
+    pub(crate) fn runs_on(&self, asked: bool) -> bool { self.disk_in_game() && (!asked || self.new_file().is_some() || self.holds_reload()) }
+    /// A key's save, out in a map: the reload waits for your press.
+    fn holds_reload(&self) -> bool { self.game_side.by_key && self.reload().is_some() && self.setting("reloadWhenSafe") && self.in_town() != Some(true) }
 
     fn new_file(&self) -> Option<&NewFile> { let f = self.file(); self.game_side.new.iter().find(|n| same_file(&n.file, &f)) }
     fn new_file_mut(&mut self) -> Option<&mut NewFile> { let f = self.file(); self.game_side.new.iter_mut().find(|n| same_file(&n.file, &f)) }
@@ -137,29 +191,37 @@ impl Filter {
     pub fn show_new_file(&mut self, cx: &mut Context<Self>) {
         let file = self.file();
         self.game_side.new.retain(|n| !same_file(&n.file, &file));
-        self.game_side.new.push(NewFile { file, told: true, shown: true });
+        self.game_side.new.push(NewFile { file, at: store::now(), told: true, shown: true, recalled: false });
         cx.notify();
     }
     /// "Later", and "I've done it".
     pub fn close_new_file(&mut self, done: bool, cx: &mut Context<Self>) {
         if let Some(n) = self.new_file_mut() { n.shown = false }
         if done {
-            if self.game_side.reload.is_some() { return self.reload_now(cx) }
+            if self.reload().is_some() { return self.reload_now(cx) }
             let file = self.file();
-            self.game_side.new.retain(|n| !same_file(&n.file, &file));
+            self.forget_listed(|n| same_file(&n.file, &file), cx);
         }
         cx.notify();
     }
     /// A save reached the file: one you asked for goes straight into the game.
     pub(crate) fn landed_in_game(&mut self, s: Saved, cx: &mut Context<Self>) {
-        let can = self.game_side.reload.is_some();
+        let (can, waits) = (self.reload().is_some(), self.holds_reload());
         if !self.disk_in_game() && !can { return }
-        if s.new { let file = self.file(); self.game_side.new.push(NewFile { file, told: false, shown: false }) }
+        for s in [8, 60] { self.look_at_game(Duration::from_secs(s), cx) }
+        // A game that starts later finds it by itself.
+        if s.new && self.game_side.run != GameRun::No {
+            let file = self.file();
+            self.game_side.new.retain(|n| !same_file(&n.file, &file));
+            self.game_side.new.push(NewFile { file, at: store::now(), told: false, shown: false, recalled: false });
+            self.keep_new(cx);
+        }
         // It wrote over the version kept here, or read here from the file.
         self.let_go();
         if !s.asked { return }
         match self.new_file_mut() {
             Some(n) => { (n.told, n.shown) = (true, true); self.game_side.pending = can; self.remind_again() }
+            None if waits => { self.game_side.pending = true; self.remind_again() }
             None if can => self.reload_now(cx),
             None => self.forget(),
         }
@@ -174,8 +236,8 @@ impl Filter {
         }
         let file = self.file();
         self.forget();
+        self.forget_listed(|n| same_file(&n.file, &file), cx);
         let g = &mut self.game_side;
-        g.new.retain(|n| !same_file(&n.file, &file));
         (g.pending, g.sent_over) = (false, g.uses.name.clone());
         r(&file, cx);
         cx.notify();

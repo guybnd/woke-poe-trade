@@ -26,7 +26,8 @@ pub fn view(p: &PageCx, charms: bool, _: &mut Window, cx: &mut App) -> AnyView {
 pub fn page(p: &PageCx, set: FlaskSet, cx: &mut App) -> AnyView {
     let p = p.clone();
     cx.new(|cx| {
-        cx.observe(&p.filter, |this: &mut Flasks, _, cx| this.read(cx)).detach();
+        cx.observe(&p.filter, |this: &mut Flasks, _, cx| this.heard(cx)).detach();
+        cx.observe(&p.nav, |this, _, cx| this.heard(cx)).detach();
         let mut out = Flasks { p, set, key: None, top: 85, level: 0, rows: vec![], looks: vec![] };
         out.read(cx);
         out
@@ -49,6 +50,12 @@ fn name(set: FlaskSet) -> (&'static str, &'static str) {
 }
 
 impl Flasks {
+    fn heard(&mut self, cx: &mut Context<Self>) {
+        use crate::nav::{Gear, Loot};
+        let (gear, loot) = match self.set { FlaskSet::Flasks => (Gear::Flasks, None), FlaskSet::Tinctures => (Gear::Tinctures, None), FlaskSet::Charms => (Gear::Charms, Some(Loot::Charms)), FlaskSet::LifeMana => (Gear::LifeMana, Some(Loot::Flasks)) };
+        let nav = self.p.nav.read(cx);
+        if nav.on_gear(gear) || loot.is_some_and(|l| nav.on(l)) { self.read(cx) }
+    }
     fn read(&mut self, cx: &mut Context<Self>) {
         cx.notify();
         let x = self.p.filter.read(cx);

@@ -102,15 +102,18 @@ impl Filter {
         self.profiles.change(id, |c| put(&ctx, c, s, &parts, cats, level, true));
         if self.switch_profile(id, cx) { cx.emit(FilterEvent::Toast(format!("Added {name} and switched to it").into())) }
     }
-    /// Writes a file for others into the app's `shared` folder. `then` follows the path.
+    /// Writes a file for others where you say, the app's `shared` folder to
+    /// start with, and there without asking when no window can ask. `then` follows the path.
     pub fn save_shared(&self, name: String, text: impl FnOnce() -> Result<String, String> + Send + 'static, then: &'static str, cx: &mut Context<Self>) {
         let dir = self.disk().shared();
-        let job = cx.background_spawn(async move {
-            let (text, path) = (text()?, dir.join(name));
-            std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, text)).map_err(|e| format!("Couldn't save the file: {e}"))?;
-            Ok::<_, String>(path)
-        });
+        let _ = std::fs::create_dir_all(&dir);
+        let asked = cx.prompt_for_new_path(&dir, Some(&name));
         cx.spawn(async move |this, cx| {
+            let path = match asked.await { Ok(Ok(None)) => return, Ok(Ok(Some(p))) => p, _ => dir.join(name) };
+            let job = cx.background_spawn(async move {
+                std::fs::write(&path, text()?).map_err(|e| format!("Couldn't save the file: {e}"))?;
+                Ok::<_, String>(path)
+            });
             let said = match job.await { Ok(p) => format!("Saved to {}{then}", p.display()), Err(e) => e };
             let _ = this.update(cx, |_, cx| cx.emit(FilterEvent::Toast(said.into())));
         }).detach();
@@ -189,8 +192,23 @@ impl ShareBox {
         if let Some(s) = &o.code { self.p.filter.update(cx, |f, cx| f.import(s, &o.cats, new, cx)) }
         cx.notify();
     }
-    /// The shared filters in the app's own folder, to pick from.
+    /// A file window; the shared filters in the app's own folder where there is none.
     fn open_file(&mut self, cx: &mut Context<Self>) {
+        let asked = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Open a shared loot filter".into()) });
+        cx.spawn(async move |this, cx| {
+            let path = match asked.await { Ok(Ok(Some(p))) => p.into_iter().next(), Ok(Ok(None)) => None, _ => { let _ = this.update(cx, |b, cx| b.pick_file(cx)); None } };
+            let Some(path) = path else { return };
+            let text = cx.background_spawn(async move { std::fs::read_to_string(path) }).await;
+            let _ = this.update(cx, |b, cx| b.opened(text, cx));
+        }).detach();
+    }
+    fn opened(&mut self, text: std::io::Result<String>, cx: &mut Context<Self>) {
+        match text {
+            Ok(t) => self.paste(&t, cx),
+            Err(e) => self.p.filter.update(cx, |_, cx| cx.emit(FilterEvent::Toast(format!("Couldn't open that file: {e}").into()))),
+        }
+    }
+    fn pick_file(&mut self, cx: &mut Context<Self>) {
         let dir = self.p.filter.read(cx).disk().shared();
         let mut names: Vec<String> = std::fs::read_dir(&dir).into_iter().flatten().filter_map(|e| e.ok()?.file_name().into_string().ok()).filter(|n| n.ends_with(".wokefilter") || n.ends_with(".txt")).collect();
         names.sort();
@@ -201,10 +219,7 @@ impl ShareBox {
                 let (this, path) = (this.clone(), dir.join(n));
                 item(n.clone(), on(move |(), _: &mut Window, cx: &mut App| {
                     let text = std::fs::read_to_string(&path);
-                    this.update(cx, |b, cx| match text {
-                        Ok(t) => b.paste(&t, cx),
-                        Err(e) => b.p.filter.update(cx, |_, cx| cx.emit(FilterEvent::Toast(format!("Couldn't open that file: {e}").into()))),
-                    });
+                    this.update(cx, |b, cx| b.opened(text, cx));
                 })).sign('\u{f56f}').into()
             }));
             menu(&popups, out)

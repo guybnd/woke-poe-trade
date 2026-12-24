@@ -147,7 +147,7 @@ pub fn facts(f: &Found, t: &GameTables, rarity: &str, classes: &HashMap<Str, Str
 }
 
 /// A copied item: its title for the box, the base found in it, and what its own
-/// lines say. Its mods aren't read.
+/// lines say, its mods aside (`item_facts` reads those).
 pub fn copied(text: &str, list: &[Found], t: &GameTables, classes: &HashMap<Str, Str>, area: f64) -> Option<(String, Found, Facts)> {
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
     let after = |k: &str| lines.iter().find_map(|l| l.strip_prefix(k)).map(str::trim);

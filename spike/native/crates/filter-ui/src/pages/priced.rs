@@ -105,6 +105,8 @@ pub struct Priced {
     scroll: ScrollHandle,
     /// Its row comes to the middle once it's drawn.
     bring: bool,
+    /// The section a link opened, for Show me's flash.
+    brought: Option<Cat>,
     only: Only,
     open: HashSet<(Cat, &'static str)>,
     panel: Option<(Cat, Panel)>,
@@ -117,11 +119,15 @@ pub struct Priced {
 
 impl Priced {
     fn new(p: PageCx, kind: Kind, cx: &mut Context<Self>) -> Priced {
-        cx.observe(&p.filter, |this, _, cx| this.read(cx)).detach();
-        cx.observe(&p.nav, |this, _, cx| this.read(cx)).detach();
-        let mut out = Priced { p, kind, key: None, facts: Arc::default(), rows: Arc::default(), notes: vec![], jewels: vec![], scroll: ScrollHandle::new(), bring: false, only: Only::All, open: if kind == Kind::Gold { HashSet::from([(Cat::Gold, "")]) } else { HashSet::new() }, panel: None, picked: None, seed: 1, ghosts: true, pile: None, alone: None };
+        cx.observe(&p.filter, |this, _, cx| this.heard(cx)).detach();
+        cx.observe(&p.nav, |this, _, cx| this.heard(cx)).detach();
+        let mut out = Priced { p, kind, key: None, facts: Arc::default(), rows: Arc::default(), notes: vec![], jewels: vec![], scroll: ScrollHandle::new(), bring: false, brought: None, only: Only::All, open: if kind == Kind::Gold { HashSet::from([(Cat::Gold, "")]) } else { HashSet::new() }, panel: None, picked: None, seed: 1, ghosts: true, pile: None, alone: None };
         out.read(cx);
         out
+    }
+    fn heard(&mut self, cx: &mut Context<Self>) {
+        let page = if self.alone.is_some() { crate::nav::Loot::AlwaysOn } else { crate::nav::Loot::Priced(self.kind) };
+        if self.p.nav.read(cx).on(page) { self.read(cx) }
     }
     /// Works the page out again when the filter, the search or the chip changed.
     fn read(&mut self, cx: &mut Context<Self>) {
@@ -145,8 +151,8 @@ impl Priced {
         if nav.loot != crate::nav::Loot::Priced(self.kind) || nav.focus.is_none() || self.alone.is_some() { return }
         match self.p.nav.update(cx, |n, _| n.focus.take()) {
             Some(Focus::Item(name)) => self.go_to(&name, cx),
-            Some(Focus::Section(cat)) => { self.open.insert((cat, "")); self.picked = None; cx.notify() }
-            None => {}
+            Some(Focus::Section(cat)) => { self.open.insert((cat, "")); (self.picked, self.brought, self.bring) = (None, Some(cat), true); cx.notify() }
+            Some(Focus::ExtraScore) | None => {}
         }
     }
     /// Opens an item's row, with its card.
@@ -157,7 +163,7 @@ impl Priced {
         if let Some(r) = self.facts.rows.iter().find(|r| r.name == *name) {
             self.open.insert((r.cat, ""));
             self.open.insert((r.cat, names::group_of(name, r.cat)));
-            self.picked = Some(name.clone());
+            (self.picked, self.brought) = (Some(name.clone()), Some(r.cat));
             self.bring = true;
         }
         cx.notify();
@@ -250,6 +256,19 @@ impl Priced {
             .child(div().flex_none().w(mode_w()).child(h("when", '\u{f1de}', "When they show: by price, always or hidden"))).into_any_element()
     }
 
+    /// Brings what it lies in to the middle of the page, once.
+    fn brings(&self, this: Entity<Self>) -> Option<impl IntoElement + use<>> {
+        self.bring.then(|| {
+            let scroll = self.scroll.clone();
+            canvas(move |b, _, cx| {
+                let (page, at) = (scroll.bounds(), scroll.offset());
+                let y = (at.y - (b.center().y - page.center().y)).min(px(0.)).max(-scroll.max_offset().y);
+                scroll.set_offset(point(at.x, y));
+                cx.defer(move |cx| this.update(cx, |p, cx| { p.bring = false; cx.notify() }));
+            }, |_, _, _, _| ()).absolute().size_full()
+        })
+    }
+
     // ---- sections ----
 
     fn section(&self, s: &Section, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -285,7 +304,8 @@ impl Priced {
             let panel = self.panel.filter(|p| p.0 == cat).map(|p| match p.1 { Panel::Look => self.look_panel(s, window, cx), Panel::Steps => self.steps_panel(s, window, cx) });
             div().px(px(8.)).pb(px(6.)).flex().flex_col().children(panel).when(self.kind != Kind::Gold, |d| d.child(self.row_head(cx))).children(s.groups.iter().map(|g| self.group(s, g, window, cx)).collect::<Vec<_>>())
         });
-        card().child(head).children(body).into_any_element()
+        let led = (self.brought == Some(cat) && self.picked.is_none()).then(|| div().absolute().top_0().left_0().right_0().h(px(32.)).children(self.brings(cx.entity())).child(crate::tour::mark(crate::show_me::FOCUS)));
+        card().relative().children(led).child(head).children(body).into_any_element()
     }
     fn custom_words(&self, c: &woke_loot::currency::Currency, cat: Cat) -> String {
         let mut out = vec![];
@@ -414,15 +434,7 @@ impl Priced {
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); let name = name.clone(); this.edit(cx, move |c| uniques::collect(c, &name)) }))
         });
         // A link's row comes to the middle of the page.
-        let bring = (picked && self.bring).then(|| {
-            let (scroll, this) = (self.scroll.clone(), cx.entity());
-            canvas(move |b, _, cx| {
-                let (page, at) = (scroll.bounds(), scroll.offset());
-                let y = (at.y - (b.center().y - page.center().y)).min(px(0.)).max(-scroll.max_offset().y);
-                scroll.set_offset(point(at.x, y));
-                cx.defer(move |cx| this.update(cx, |p, cx| { p.bring = false; cx.notify() }));
-            }, |_, _, _, _| ()).absolute().size_full()
-        });
+        let bring = picked.then(|| self.brings(cx.entity()));
         let steps = match &r.segs {
             Some(segs) => {
                 let pin = r.pinnable && !r.pinned;
@@ -447,7 +459,7 @@ impl Priced {
             }
             None => div().flex().flex_1().min_w_0().flex_wrap().gap(px(3.)).children(r.pills.iter().map(|p| div().px(px(5.)).rounded(px(2.)).num(XS).bg(STEP_CSS[p.step as usize]).text_color(if p.step >= 3 { c_(0x140f08) } else { c_(0xefe4cc) }).child(p.text.clone()))),
         };
-        line().id(SharedString::from(format!("row-{}", r.name))).relative().children(bring).group("row").cursor_pointer().rounded(px(2.)).hover(|s| s.bg(PANEL_2)).when(picked, |d| d.bg(PANEL_2))
+        line().id(SharedString::from(format!("row-{}", r.name))).relative().children(bring.flatten()).when(picked && self.brought.is_some(), |d| d.child(crate::tour::mark(crate::show_me::FOCUS))).group("row").cursor_pointer().rounded(px(2.)).hover(|s| s.bg(PANEL_2)).when(picked, |d| d.bg(PANEL_2))
             .child(match r.cat { Cat::Gold => section_picture(f, "/images/gold.png", 20.), _ => picture(f, picture_name(it), 20.) })
             .child(div().flex().flex_1().min_w(px(128.)).max_w(px(240.)).items_center().overflow_hidden().child(if gold { div().flex_none().w(px(22.)).into_any_element() } else { state.into_any_element() }).children(star)
                 .child(div().id("name").flex_none().max_w_full().truncate().when(r.never, |d| d.opacity(0.5)).text_color(NAME).child(names::row_name(&r.name, r.cat).to_string()).map(|d| if gold { d } else { d.tooltip(uniques::row_tip(&self.p.filter, it)) }))
