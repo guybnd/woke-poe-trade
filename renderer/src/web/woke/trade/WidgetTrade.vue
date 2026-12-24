@@ -121,7 +121,8 @@ import { usePriceIndex } from '../market/price-index'
 import { priceResolver } from '../boss-runs/calc'
 import { useLeagues } from '@/web/background/Leagues'
 import type { LogTail } from '../campaign/log-tail'
-import { followGameLog, onGameLog } from '../shared/game-log'
+import { playAlert } from '../shared/alert-sound'
+import { followGameLog, onGameLog, missedWhileStarting } from '../shared/game-log'
 import OfferRow from './OfferRow.vue'
 import OfferHistory from './OfferHistory.vue'
 import { LOG_REPLAY_MS, OPEN_FOR_MS, alreadyClosed, alreadyLogged, applyEvent, belongsInHistory, dismiss, front, markTraded, newBook, nextStep, prune, queue, recordFor, reopen, sentLine, skip, stepState, stepsOf, takeBack } from './book'
@@ -292,8 +293,10 @@ function handle (line: string, live: boolean) {
     return
   }
   if (res.finished) logTrade(res.finished, lineAt, false)
-  if (res.added && live) announce(res.added)
   now.value = Date.now()
+  if (!res.added) return
+  if (live) announce(res.added)
+  return { offer: res.added, at: lineAt }
 }
 
 function announce (o: Offer) {
@@ -389,12 +392,14 @@ watch(() => shown.value.filter(o => !o.closed && o.dir === 'sell').map(o => o.id
 // them too.
 let replayed = false
 const seenLive = new Set<string>()
+// Lines whose offer was announced: read back later, they aren't news again.
+const announced = new Set<string>()
 
 onGameLog((lines) => {
   for (const { line } of lines) {
     if (seenAtStart.has(line)) continue
     if (!replayed) seenLive.add(line)
-    handle(line, true)
+    if (handle(line, true)) announced.add(line)
   }
 })
 
@@ -404,6 +409,7 @@ onGameLog((lines) => {
 function restoreFromTail (tail: LogTail) {
   const since = Date.now() - LOG_REPLAY_MS
   const until = Date.now() + 60_000
+  const news: Offer[] = []
   for (const line of tail.lines) {
     if (seenLive.has(line)) continue
     const ev = parseTradeLine(line, 0)
@@ -411,9 +417,15 @@ function restoreFromTail (tail: LogTail) {
     // The same line may also arrive live if it was written as the app
     // started: count it once.
     seenAtStart.add(line)
-    handle(line, false)
+    const added = handle(line, false)
+    // Written while this page was starting: news to you, as a live one.
+    if (added && missedWhileStarting(added.at) && !announced.has(line)) {
+      announced.add(line)
+      news.push(added.offer)
+    }
   }
   prune(book, Date.now())
+  for (const o of news) if (shown.value.some(x => x.id === o.id && !x.closed)) announce(o)
   // Offers open since before a restart: no ping, but the bubble shows for them
   // too (until none are open, or for the bubble time). A later read (Client.txt
   // found later, another install) doesn't bring back a bubble that timed out.
@@ -466,19 +478,7 @@ async function loadHistory () {
 }
 
 function ping () {
-  try {
-    const ctx = new AudioContext()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.frequency.value = 660
-    gain.gain.setValueAtTime(0.12, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4)
-    osc.connect(gain).connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + 0.4)
-    // Each context holds an audio thread until it's closed.
-    osc.onended = () => { ctx.close().catch(() => {}) }
-  } catch {}
+  playAlert('whisper', [{ freq: 660, gain: 0.12, fade: 0.4 }])
 }
 
 // --- Replies ---
