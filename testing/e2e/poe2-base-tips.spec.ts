@@ -66,11 +66,12 @@ test('a 1.0 Legacy rune: its slot and bonded lines', async ({ overlay }) => {
   }).toPass({ timeout: 20_000 })
   await expect(tip).toContainText('Bonded:')
   await expect(tip).toContainText('40% increased Freeze Buildup')
+  await expect(tip).toContainText("Limited to: 1 Aldur's Legacy")
   // Its gear group is a tag with art before each line (tooltip colour pick 5C).
   await expect(tip.locator('[data-tip-tags]', { hasText: /^Daggers$/ })).toHaveCount(2)
   await overlay.snap('poe2 augment tooltip')
   // Its card (the first result's, shown beside the list): the same lines and the limit.
-  await expect(panel.getByText("1 Aldur's Legacy")).toBeVisible()
+  await expect(panel.getByText("Limited to: 1 Aldur's Legacy", { exact: true })).toBeVisible()
   await overlay.snap('poe2 augment card')
   expect(overlay.errors).toEqual([])
 })

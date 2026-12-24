@@ -10,6 +10,7 @@
 // between them), so writing it back reproduces every untouched line exactly.
 
 import { groupLabel, tierLabel } from './names'
+import { ownTierLabel } from './rule-names'
 
 export type Visibility = 'Show' | 'Hide' | 'Minimal'
 
@@ -201,8 +202,12 @@ export const EDITOR_GROUPS: Record<string, string> = {
   'woke->safety': 'Safety net',
   'woke->rule': 'Rules you made',
   'woke->preset': 'Presets',
-  'woke->weights': 'Rare weights',
-  'woke->currency': 'Currency weights',
+  'woke->levelling': 'Levelling',
+  'woke->chancing': 'Bases worth chancing',
+  'woke->look': 'Label look',
+  // By their tabs.
+  'woke->weights': 'Gear',
+  'woke->currency': 'Loot',
   // Our own filter's skeleton (own-base.ts OWN_REST_TYPE): read "Woke › The
   // rest" on Alt+F, the code's name.
   'woke->rest': 'Everything else'
@@ -215,7 +220,7 @@ export function ruleLabel (type: string | null, tier: string | null): string {
   const group = EDITOR_GROUPS[type] ?? (type.startsWith(UNTAGGED_PREFIX)
     ? (type.slice(UNTAGGED_PREFIX.length) || 'Rule')
     : groupLabel(type))
-  return tier && !tier.startsWith('#') && type !== 'woke->own' ? `${group} › ${tierLabel(tier)}` : group
+  return tier && !tier.startsWith('#') && type !== 'woke->own' ? `${group} › ${ownTierLabel(type, tier) ?? tierLabel(tier)}` : group
 }
 
 export function parseFilter (source: string): FilterDoc {
