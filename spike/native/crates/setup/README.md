@@ -80,9 +80,10 @@ itself. `windows::todays_folder()` is where today's app keeps them.
 ## Someone who used this app before
 
 `poe_re::once(kept, source)`, after both and with today's app closed: the filters
-saved on poe.re's own page, once, from the same files and into `poe-re.json`. That
-one site only, and nothing that looks like a login. `poe_re::script(kept)` puts
-them into the page when it opens in a tool, and only what it doesn't have.
+saved on the pages of poe.re and poe2.re, once, from the same files and into
+`poe-re.json` and `poe2-re.json`. Those two sites only, and nothing that looks like
+a login. `poe_re::script(kept)` puts them into the site's page when it opens in a
+tool, and only what it doesn't have.
 
 `catch_up::once(kept, source)`, after `takeover::at_start` had nothing to do:
 once, files missing here come over and lists both apps have are joined (trades,

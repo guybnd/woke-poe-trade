@@ -67,12 +67,13 @@ pub trait Part: Send + Sync {
     fn flush(&self, _within: Duration) -> bool { true }
 }
 
-/// A part as it is, but the app looks at each answer to `op` before the page has it.
+/// A part as it is, but the app hears when `op` is asked (`None`), and looks at its answer before the page has it.
 pub struct Watched<P, F> { pub part: P, pub op: &'static str, pub look: F }
-impl<P: Part, F: Fn(&Value) + Send + Sync> Part for Watched<P, F> {
+impl<P: Part, F: Fn(Option<&Value>) + Send + Sync> Part for Watched<P, F> {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
+        if op == self.op { (self.look)(None) }
         let got = self.part.answer(op, args);
-        if op == self.op && let Some(Ok(v)) = &got { (self.look)(v) }
+        if op == self.op && let Some(Ok(v)) = &got { (self.look)(Some(v)) }
         got
     }
     /// What the page is answered with: the watched call too, or nobody answers it.
@@ -661,11 +662,11 @@ mod tests {
             config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
         }, Arc::new(|_| ()));
         let (seen, saw) = std::sync::mpsc::channel();
-        pages.join(Arc::new(Watched { part: Two, op: "one", look: move |v: &Value| seen.send(v.clone()).unwrap() }));
+        pages.join(Arc::new(Watched { part: Two, op: "one", look: move |v: Option<&Value>| seen.send(v.cloned()).unwrap() }));
         assert_eq!(pages.answer("one", &Value::Null), Ok(r#""one""#.into()));
         assert_eq!(pages.answer("two", &Value::Null), Ok("as text".into()));
         assert!(pages.answer("three", &Value::Null).is_err());
-        assert_eq!(saw.try_iter().collect::<Vec<_>>(), [json!("one")]);
+        assert_eq!(saw.try_iter().collect::<Vec<_>>(), [None, Some(json!("one"))]);
     }
     #[test]
     fn the_games_own_filter() {
