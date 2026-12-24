@@ -391,6 +391,41 @@ pub fn item(target: &str, text: &str, at: (i32, i32), corner: (i32, i32), focus:
 }
 /// A tool's own key.
 pub fn action(target: &str) -> Hand { Hand { words: woke_pages::tell::action(target), wake: target != woke_settings::keys::HIDE_ALL } }
+
+/// The tools' page now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page { /** No browser runs. */ None, /** On its way up. */ Starting, /** Loaded, with no tool open. */ Resting, Up }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Give { Say, /** The page comes back from its rest, then hears it. */ WakeAndSay, Keep, /** Kept too, and a browser starts for it. */ KeepAndStart, Drop }
+pub fn give(wake: bool, page: Page) -> Give {
+    match (page, wake) {
+        (Page::Up, _) | (Page::Resting, false) => Give::Say,
+        (Page::Resting, true) => Give::WakeAndSay,
+        (Page::Starting, true) => Give::Keep,
+        (Page::None, true) => Give::KeepAndStart,
+        (Page::Starting | Page::None, false) => Give::Drop,
+    }
+}
+/// What waits for a page that isn't up yet, in the order of the presses. After
+/// [`KEPT_FOR`] a press counts as forgotten: a tool opening by itself long
+/// after would only be in the way.
+#[derive(Default)]
+pub struct Waiting(Vec<(Instant, String)>);
+const KEPT_FOR: Duration = Duration::from_secs(10);
+/// Of more presses than this, the first ones are dropped.
+const KEPT_MOST: usize = 8;
+impl Waiting {
+    pub fn keep(&mut self, words: String, now: Instant) {
+        self.0.retain(|w| now.saturating_duration_since(w.0) < KEPT_FOR);
+        if self.0.len() == KEPT_MOST { self.0.remove(0); }
+        self.0.push((now, words));
+    }
+    pub fn any(&self, now: Instant) -> bool { self.0.iter().any(|w| now.saturating_duration_since(w.0) < KEPT_FOR) }
+    /// The page listens now.
+    pub fn take(&mut self, now: Instant) -> Vec<String> {
+        std::mem::take(&mut self.0).into_iter().filter(|w| now.saturating_duration_since(w.0) < KEPT_FOR).map(|w| w.1).collect()
+    }
+}
 pub fn chat_dropped(text: &str) -> Hand { Hand { words: woke_pages::tell::chat_dropped(text), wake: false } }
 
 #[cfg(test)]
@@ -808,5 +843,40 @@ mod tests {
         let (tell, heard) = std::sync::mpsc::channel();
         on_hand(move |h| { let _ = tell.send(h); });
         assert!(hand(action("b")) && heard.recv().unwrap() == action("b"));
+    }
+
+    #[test]
+    fn a_page_at_rest_wakes_for_an_item_or_a_key_and_for_nothing_else() {
+        let wakes = [item("woke-craft-item", "x", (0, 0), (0, 0), true, Instant::now()), action("woke-trade:3:step")];
+        let not = [item("price-check", "x", (0, 0), (0, 0), true, Instant::now()), action(woke_settings::keys::HIDE_ALL), chat_dropped("hi")];
+        let all = |h: &Hand| [Page::None, Page::Starting, Page::Resting, Page::Up].map(|p| give(h.wake, p));
+        for h in &wakes { assert_eq!(all(h), [Give::KeepAndStart, Give::Keep, Give::WakeAndSay, Give::Say]) }
+        for h in &not { assert_eq!(all(h), [Give::Drop, Give::Drop, Give::Say, Give::Say]) }
+    }
+    #[test]
+    fn what_waits_for_the_page_comes_in_order_once() {
+        let (mut w, t) = (Waiting::default(), Instant::now());
+        for k in ["a", "b", "a"] { w.keep(k.into(), t) }
+        assert!(w.any(t));
+        assert_eq!(w.take(t), ["a", "b", "a"]);
+        assert!(!w.any(t) && w.take(t).is_empty());
+    }
+    #[test]
+    fn only_the_last_few_presses_wait() {
+        let (mut w, t) = (Waiting::default(), Instant::now());
+        for i in 0..KEPT_MOST + 3 { w.keep(i.to_string(), t) }
+        assert_eq!(w.take(t), (3..KEPT_MOST + 3).map(|i| i.to_string()).collect::<Vec<_>>());
+    }
+    #[test]
+    fn an_old_press_is_forgotten_and_a_page_that_never_comes_keeps_nothing() {
+        let (mut w, t) = (Waiting::default(), Instant::now());
+        w.keep("old".into(), t);
+        let later = t + KEPT_FOR - ms(1);
+        assert!(w.any(later));
+        w.keep("new".into(), later);
+        assert_eq!(w.take(t + KEPT_FOR), ["new"]);
+        for i in 0..50 { w.keep(i.to_string(), t + KEPT_FOR * i) }
+        assert_eq!(w.0.len(), 1);
+        assert!(!w.any(t + KEPT_FOR * 60) && w.take(t + KEPT_FOR * 60).is_empty());
     }
 }
