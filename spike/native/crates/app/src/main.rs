@@ -69,6 +69,7 @@ fn main() {
         if !again::alone() { return }
     }
     faults::keep_log();
+    memory::step("the program's own start");
     memory::follow();
     web::end_left();
     // A start for a try, by hand and without a made-up home, keeps its filters to itself.
