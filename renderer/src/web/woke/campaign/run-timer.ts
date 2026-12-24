@@ -8,8 +8,11 @@ import type { TimelineRules } from './run-timeline'
 import { shallowRef } from 'vue'
 import { actFromAreaId, actLabel, isTownLike, speakerOf } from './log-parse'
 import { formatClock } from '../ui/format'
+import { inNativeApp } from '../shared/native'
 
 export const RUN_TIMER_TYPE = 'woke-run-timer'
+/** A placed run timer that times: closing it turns it off. The native app starts with every window shut, so there it doesn't. */
+export const isTiming = (w: Pick<Widget, 'wmType' | 'wmWants'>): boolean => w.wmType === RUN_TIMER_TYPE && (w.wmWants === 'show' || inNativeApp())
 
 // Acts with a split. Entering act 11 (the Epilogue, after Kitava) ends the run.
 export const LAST_ACT = 10

@@ -10,14 +10,14 @@ import { gameFolder, withFilter } from './loot-filter.mjs'
 import desktop from './desktop.mjs'
 import filterFolder from './filter-folder.mjs'
 import takeOver from './import.mjs'
-import { IN, ITEMS, TOP, area, check, config, files, hold, isOn, listed, looks, mustCheck, names, of, page, pct, press, row, rows, said, saved, seen, show, shut, slide, text, tickAlways, turn, widget, windowUp, without } from './settings-page.mjs'
+import { IN, ITEMS, TOP, area, check, config, files, hold, isOn, listed, looks, mustCheck, names, of, page, pct, press, row, rows, said, saved, search, seen, show, shut, slide, text, tickAlways, turn, widget, windowUp, without } from './settings-page.mjs'
 
 // ---- the parts ----
 
 const priceCheck = part('price-check-settings', 170, "Range, seller names, the listings' currency, and an Always and a Never tick: the price check follows each, they are saved, and it is the same after a restart.", 'That the trade site is asked in that currency: the answers are saved ones. How the columns look is in the pictures.', async (p, finds, ctx, s) => {
   const f = files(p, s)
   await mustCheck(p, ctx, 'ring')
-  if (!await listed(p)) throw new NotReached(`no listings came: ${names(p)}`)
+  if (!await search(p)) throw new NotReached(`no listings came: ${names(p)}`)
   const seller = q => !!q.place('overlay', 'Seller', 'words'), first = rows(p), ticked = first.filter(r => r.on && p.place('overlay', `min-${r.id}`))
   // A mod that is counted in a total stays off on purpose.
   const never = ticked[0], always = first.find(r => !r.on && /maximum Mana|Physical Damage|Rarity of Items/i.test(r.text))
@@ -38,7 +38,7 @@ const priceCheck = part('price-check-settings', 170, "Range, seller names, the l
   await p.keep('settings-page')
 
   await mustCheck(p, ctx, 'ring')
-  finds.check('listings come', await listed(p), names(p))
+  finds.check('listings come', await search(p), names(p))
   finds.check('each has its seller now', await p.wait(() => seller(p), 2000), p.places('overlay', 'words').map(a => a[0]).slice(-12).join(' | '))
   const now = row(p, never.text), there = now && p.place('overlay', `min-${now.id}`)
   if (finds.check('the ticked mod still has its number', before && there, said(rows(p)))) {
@@ -52,7 +52,7 @@ const priceCheck = part('price-check-settings', 170, "Range, seller names, the l
   finds.check('both ticks are saved', await saved(f, c => { const v = Object.values(widget(c, 'price-check').wokeTickPrefs ?? {}); return v.includes('on') && v.includes('off') }), show(widget(config(s), 'price-check')?.wokeTickPrefs))
   const right = async (q, when) => {
     await mustCheck(q, ctx, 'ring')
-    await listed(q)
+    await search(q)
     const [a, n] = [row(q, always.text), row(q, never.text)]
     finds.check(`${when}: the Always mod is ticked`, a?.on === true, said(rows(q)))
     finds.check(`${when}: the Never mod isn't`, n?.on === false, said(rows(q)))
@@ -74,20 +74,20 @@ const switches = part('price-check-switches', 150, "Off, one at a time: the sear
   const FIRST = `${of('poe.ninja price first')}`, CARD = `${of('Instant price card')}`, AUTO = '.w-apt-choice'
   finds.check("with all on, currency comes on the small card", await check(p, ctx, 'money') === 'card', names(p))
   await p.keep('all-on-card')
-  await mustCheck(p, ctx, 'ring')
-  finds.check('and a ring is searched by itself', await listed(p), names(p))
+  await mustCheck(p, ctx, 'itself')
+  finds.check('and what is sold by its name is searched by itself', await listed(p), names(p))
   const had = names(p)
-  await p.keep('all-on-ring')
+  await p.keep('all-on-window')
 
   await page(p, 'Price check')
   await press(p, AUTO, 'Ctrl + D')
   finds.check('the search by itself is saved as off', await saved(f, c => widget(c, 'price-check').lockedInitialSearch === false), show(pc().lockedInitialSearch))
-  await mustCheck(p, ctx, 'ring')
-  const button = await p.at('overlay', 'button search')
-  finds.check('without it the ring waits for Search', button && !await listed(p, 2500), names(p))
-  finds.check('and its mods are all there', rows(p).length > 2, said(rows(p)))
+  await mustCheck(p, ctx, 'itself')
+  const button = await p.at('overlay', 'search')
+  finds.check('without it that waits for Search', button && !await listed(p, 2500), names(p))
+  finds.check('and its window is all there', p.place('overlay', 'filters') && p.place('overlay', 'league'), names(p))
   await p.keep('no-search')
-  if (button) { await p.tap('overlay', 'button search'); finds.check('Search still searches', await listed(p), names(p)) }
+  if (button) { await p.tap('overlay', 'search'); finds.check('Search still searches', await listed(p), names(p)) }
 
   await page(p, 'Price check')
   await press(p, AUTO, 'Ctrl + D')
@@ -112,8 +112,8 @@ const switches = part('price-check-switches', 150, "Off, one at a time: the sear
   await p.act('type 5')
   finds.check('the extra wait is saved', await saved(f, c => widget(c, 'price-check').apiLatencySeconds === 5), show(pc().apiLatencySeconds))
   finds.check('all on again, currency is on the small card', await check(p, ctx, 'money') === 'card', names(p))
-  await mustCheck(p, ctx, 'ring')
-  finds.check('and the ring is searched again', await listed(p), `${names(p)}; at first ${had}`)
+  await mustCheck(p, ctx, 'itself')
+  finds.check('and it is searched by itself again', await listed(p), `${names(p)}; at first ${had}`)
   finds.unproven('each switch did its part; that the rest of the panel is unchanged is for a person to see in the pictures')
 })
 
@@ -160,7 +160,7 @@ const file = part('settings-file', 170, 'A setting changed a second before the a
 /** What the price check measures now, and pictures of it and of the toolbar with the overlay open. */
 async function look (p, ctx, name) {
   await mustCheck(p, ctx, 'belt')
-  await listed(p)
+  await search(p)
   await p.act('move 5 5')
   await sleep(500)
   const picture = await p.shot(`check-${name}`), filters = p.place('overlay', 'filters'), one = rows(p).filter(r => !r.on).map(r => r.box[3])
@@ -237,7 +237,7 @@ const motion = part('look-settings/motion', 200, 'With Animations off a price ch
   finds.check('Animations go off', await turn(p, `${of('Animations')} .w-toggle`, false) && await saved(f, c => c.animations === false), show(config(s)?.animations))
   await turn(p, `${of('Own colours for the app')} .w-toggle`, true)
   await mustCheck(p, ctx, 'belt')
-  await listed(p)
+  await search(p)
   await p.act('move 5 5')
   await sleep(600)
   const still = async (name, box) => {
