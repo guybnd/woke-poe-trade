@@ -28,6 +28,7 @@ vi.mock('@/web/background/Prices', async () => {
     displayRounding: (v: number) => String(Math.round(v * 10) / 10),
     usePoeninja: () => ({
       findPriceByQuery: () => ({ chaos: 120, graph: [0, 2, 4, 3, 6, 8, 9], url: 'https://poe.ninja/x' }),
+      initialLoading: () => false,
       autoCurrency: (c: number) => ({ min: c, max: c, currency: 'chaos' }),
       exaltRate: ref(state.poe2 ? 0.03 : undefined)
     })
@@ -129,29 +130,55 @@ describe('unid picker: the note keeps its line', () => {
       }
 
       // After the art is read: what the always-there line holds (the template above draws it either way).
-      async function settled (reply: () => Promise<unknown>) {
+      async function settled (reply: () => Promise<unknown>, meanwhile = async () => {}) {
         state.host = reply
         const props = reactive({ item: unid() })
         const scope = effectScope()
+        const picked: unknown[] = []
         // Its setup on its own, live: the test build compiles it for the server, which asks for a server context.
         const app = createSSRApp({}).provide(ssrContextKey, {})
         const out = scope.run(() => app.runWithContext(() => (UnidentifiedResolver as unknown as { setup: (p: unknown, c: unknown) => Record<string, Ref> })
-          .setup(props, { emit: () => {}, attrs: {}, slots: {}, expose: () => {} })))!
+          .setup(props, { emit: (...a: unknown[]) => { picked.push(a) }, attrs: {}, slots: {}, expose: () => {} })))!
         await settle()
-        const result = { note: out.note.value, picker: out.pickerShown.value }
+        await meanwhile()
+        await settle()
+        const rows = out.rows.value as Array<{ info: { refName: string }, best: boolean }>
+        const result = { note: out.note.value, picker: out.pickerShown.value, tiles: rows.map(r => r.info.refName + (r.best ? '*' : '')) }
+        // However clear the art, the player picks.
+        expect(picked).toEqual([])
         scope.stop()
         return result
       }
-      it('reading the art: the picker is up and the note says so', async () => {
-        expect(await settled(pending)).toEqual({ note: 'Reading the art…', picker: true })
+      it('reading the art: the picker is up with no tile to click yet, and the note says so', async () => {
+        expect(await settled(pending)).toEqual({ note: 'Reading the art…', picker: true, tiles: [] })
       })
       it('art read but unclear: the note asks for a pick', async () => {
         expect(await settled(async () => ({ ranked: [{ name: 'Beta' }, { name: 'Alpha' }], sure: false })))
-          .toEqual({ note: 'Not clear from the art: pick one.', picker: true })
+          .toEqual({ note: 'Not clear from the art: pick one.', picker: true, tiles: ['Alpha', 'Beta', 'Gamma'] })
       })
-      it('art read and sure: nothing to say, the picker stays', async () => {
+      it('art read and clear: its unique is first and marked, and not picked', async () => {
         expect(await settled(async () => ({ ranked: [{ name: 'Beta' }, { name: 'Alpha' }], sure: true })))
-          .toEqual({ note: null, picker: true })
+          .toEqual({ note: null, picker: true, tiles: ['Beta*', 'Alpha', 'Gamma'] })
+      })
+      it('two uniques with the same art are both marked', async () => {
+        state.candidates[2].icon = state.candidates[1].icon
+        expect(await settled(async () => ({ ranked: [{ name: 'Gamma' }, { name: 'Beta' }, { name: 'Alpha' }], sure: true })))
+          .toMatchObject({ tiles: ['Beta*', 'Gamma*', 'Alpha'] })
+      })
+      it('a slow answer marks its tile where it is: no tile moves', async () => {
+        vi.useFakeTimers()
+        try {
+          let answer = (_: unknown) => {}
+          const after = await settled(() => new Promise(resolve => { answer = resolve }), async () => {
+            await vi.advanceTimersByTimeAsync(1600)
+            answer({ ranked: [{ name: 'Beta' }, { name: 'Alpha' }], sure: true })
+          })
+          const before = await settled(pending, async () => { await vi.advanceTimersByTimeAsync(1600) })
+          expect(before).toMatchObject({ tiles: ['Alpha', 'Beta', 'Gamma'] })
+          expect(after).toEqual({ note: 'Best match: Beta', picker: true, tiles: ['Alpha', 'Beta*', 'Gamma'] })
+        } finally {
+          vi.useRealTimers()
+        }
       })
     })
   }

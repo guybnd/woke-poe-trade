@@ -1,13 +1,13 @@
 // Guessing an unidentified unique from its art (main/src/woke/unid-art-match.ts).
 import { describe, expect, it } from 'vitest'
-import { makeTemplate, prepareShot, cellPxFor, scoreCandidate, finishGuess, cropSquare, CELL, type Candidate, type Rgba } from '../../../main/src/woke/unid-art-match'
+import { makeTemplate, prepareShot, cellPxFor, scoreCandidate, finishGuess, cropSquare, CELL, type Candidate, type Rgba, type Square } from '../../../main/src/woke/unid-art-match'
 
 const SIZE = 47
 
 // Every candidate in one go; the app scores them a few at a time (unid-art.ts).
-function rankByArt (shot: Rgba, cellPx: number, candidates: Candidate[], cells = { w: 1, h: 1 }) {
+function rankByArt (shot: Square, cellPx: number, candidates: Candidate[], cells = { w: 1, h: 1 }) {
   const prepared = prepareShot(shot, cellPx, cellPxFor(cells.w, cells.h))
-  return finishGuess(candidates, candidates.map(c => scoreCandidate(prepared, c.template)), cells)
+  return finishGuess(candidates, candidates.map(c => scoreCandidate(prepared, c.template)))
 }
 
 // A 47 px icon: a coloured shape on a see-through ground.
@@ -74,7 +74,7 @@ function square (art: string | null, windowHeight: number, opts: { quad?: boolea
       data[o] = b; data[o + 1] = g; data[o + 2] = r; data[o + 3] = 255
     }
   }
-  return { square: { width: side, height: side, data }, cellPx: windowHeight * CELL }
+  return { square: { width: side, height: side, data, mx: side / 2, my: side / 2 }, cellPx: windowHeight * CELL }
 }
 
 describe('unid art match', () => {
@@ -185,8 +185,8 @@ describe('unid art match: items of several cells', () => {
 
   it('crops to the item size around the mouse', () => {
     const sq = { width: 100, height: 200, data: new Uint8Array(100 * 200 * 4), cellPx: 10, mx: 50, my: 100 }
-    expect(cropSquare(sq, { w: 1, h: 1 })).toMatchObject({ width: 34, height: 34 })
-    expect(cropSquare(sq, { w: 2, h: 4 })).toMatchObject({ width: 54, height: 94 })
-    expect(cropSquare({ ...sq, mx: 5 }, { w: 1, h: 1 })).toMatchObject({ width: 22 })
+    expect(cropSquare(sq, { w: 1, h: 1 })).toMatchObject({ width: 26, height: 26, mx: 13, my: 13 })
+    expect(cropSquare(sq, { w: 2, h: 4 })).toMatchObject({ width: 46, height: 86 })
+    expect(cropSquare({ ...sq, mx: 5 }, { w: 1, h: 1 })).toMatchObject({ width: 18, mx: 5 })
   })
 })

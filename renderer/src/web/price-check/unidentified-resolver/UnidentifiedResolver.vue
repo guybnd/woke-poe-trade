@@ -1,12 +1,9 @@
 <template>
-  <!-- woke: the guess from the art, with a way to change it. -->
-  <!-- One slim line: the unique's name, a * whose hover says it was guessed, and Change. -->
+  <!-- woke: one slim line: the unique you picked (or the only one it can be), why on hover, and Change. -->
   <div v-if="strip" :class="$style.strip" data-testid="unid-guess">
     <img :src="strip.icon" :class="$style.stripIcon" alt="" />
     <span v-item-tip="{ name: strip.refName }" :class="$style.stripName">{{ strip.name }}</span>
-    <span v-if="!strip.byYou" :class="$style.star" tabindex="0" data-testid="unid-guess-star"
-      :title="strip.why">*</span>
-    <span v-else :class="$style.star" :title="strip.why">✓</span>
+    <span :class="$style.why" tabindex="0" data-testid="unid-guess-why" :title="strip.why">✓</span>
     <span class="flex-1" />
     <button type="button" :class="$style.change" data-testid="unid-guess-change" @click="listOpen = !listOpen">
       {{ listOpen ? 'Close' : 'Change' }}
@@ -18,7 +15,11 @@
     </div>
     <!-- Always one line, empty when there's nothing to say, so the tiles never move under the mouse. -->
     <div :class="$style.note" data-testid="unid-guess-note" :aria-hidden="note ? undefined : 'true'">{{ note ?? '' }}</div>
-    <div class="grid grid-cols-2 gap-2 overflow-auto pb-4 px-4">
+    <!-- Empty tiles while the art is read: nothing to click until the order is final. -->
+    <div v-if="!rows.length" class="grid grid-cols-2 gap-2 overflow-auto pb-4 px-4" data-testid="unid-picker-wait" aria-hidden="true">
+      <div v-for="n in tileCount" :key="n" :class="$style.tile" class="bg-gray-700 rounded p-2"><div class="w-12 h-12" /></div>
+    </div>
+    <div v-else class="grid grid-cols-2 gap-2 overflow-auto pb-4 px-4">
       <div v-for="row in rows" :key="row.info.refName" class="flex">
         <button type="button" :class="[$style.tile, row.best && $style.best]" class="bg-gray-700 rounded flex gap-x-3 items-center p-2 w-full" @click="select(row.info, true)">
           <img :src="row.info.icon" class="w-12" alt="" />
@@ -45,7 +46,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType, computed, ref, shallowRef, watch } from 'vue'
+import { defineComponent, PropType, computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useI18n } from '@/web/i18n'
 import { BaseType, ITEMS_ITERATOR, isPoe2Data } from '@/assets/data'
 import { ItemRarity, ParsedItem, makeIdentifiedUnique } from '@/parser'
@@ -86,9 +87,14 @@ function artCells (list: BaseType[], poe2: boolean): { w: number, h: number } | 
   return poe2 && first.w <= 2 && first.h <= 4 ? first : null
 }
 
-// 'unsure': the art was read but named no unique clearly (a chat link, art
-// half off the slot): the picker, priciest first, with no best match.
-type Guess = { state: 'reading' } | { state: 'none' } | { state: 'unsure' } | { state: 'ranked', order: string[] }
+// The art only suggests: the player picks, however clear the match (Guy, 24 Dec).
+// 'unsure': the art was read but fits no unique clearly (a chat link, art half
+// off the slot): no best match. 'best': the unique it shows, more than one when
+// they share the same art.
+type Guess = { state: 'reading' } | { state: 'none' } | { state: 'unsure' } | { state: 'best', names: string[] }
+
+// How long the tiles wait for the art. An answer after that marks its tile where it is.
+const HOLD_MS = 1500
 
 export default defineComponent({
   directives: { itemTip: vItemTip },
@@ -100,12 +106,15 @@ export default defineComponent({
     }
   },
   setup (props, ctx) {
-    const { findPriceByQuery, autoCurrency } = usePoeninja()
+    const { findPriceByQuery, autoCurrency, initialLoading } = usePoeninja()
     const unidOf = useUnidPrice()
     // The unidentified item this check started from, and what was made of it.
     const origin = shallowRef<ParsedItem | null>(null)
     const made = shallowRef<{ item: ParsedItem, byYou: boolean } | null>(null)
     const guess = ref<Guess>({ state: 'none' })
+    // The list's order (refNames), set once per item so no tile moves under the mouse. Null: not shown yet.
+    const order = shallowRef<string[] | null>(null)
+    let holdTimer: ReturnType<typeof setTimeout> | undefined
     const listOpen = ref(false)
     const baseType = computed(() => origin.value?.info.name ?? '')
     let ask = 0
@@ -155,60 +164,35 @@ export default defineComponent({
       origin.value = item
       const list = candidates.value
       if (list.length === 1) {
-        guess.value = { state: 'none' }
+        setGuess({ state: 'none' })
         select(list[0], false)
         return
       }
       // Art it can't read (PoE 1 armour and weapons) gets the list.
       const cells = artCells(list, poe2)
       if (!cells) {
-        guess.value = { state: 'none' }
+        setGuess({ state: 'none' })
         return
       }
-      guess.value = { state: 'reading' }
+      setGuess({ state: 'reading' })
+      holdTimer = setTimeout(() => { if (id === ask) setOrder(true) }, HOLD_MS)
       hostRequest('unid-art-guess', { itemText: item.rawText, candidates: list.map(c => ({ name: c.refName, icon: artUrl(c.icon) })), size: cells }, 10_000)
         .then(res => {
           if (id !== ask || origin.value !== item || props.item !== item) return
           if (!res.ranked) {
-            guess.value = { state: 'none' }
+            setGuess({ state: 'none' })
             return
           }
-          // A weak guess is no guess: a wrong "best match" misleads more than none.
-          const order = res.ranked.map(r => r.name)
-          const best = list.find(c => c.refName === order[0])
-          if (!res.sure || !best) {
-            guess.value = { state: 'unsure' }
-            return
-          }
-          guess.value = { state: 'ranked', order }
-          select(best, false)
+          // A weak match is no match: a wrong "best match" misleads more than none.
+          const best = res.sure ? list.find(c => c.refName === res.ranked[0].name) : undefined
+          setGuess(best
+            ? { state: 'best', names: list.filter(c => c.icon === best.icon).map(c => c.refName) }
+            : { state: 'unsure' })
         })
         .catch(() => {
-          if (id === ask && origin.value === item) guess.value = { state: 'none' }
+          if (id === ask && origin.value === item) setGuess({ state: 'none' })
         })
     }
-
-    watch(() => props.item, (item) => {
-      if (made.value && item === made.value.item) return
-      made.value = null
-      listOpen.value = false
-      if (!isUnidUnique(item)) {
-        origin.value = null
-        guess.value = { state: 'none' }
-        return
-      }
-      const id = ++ask
-      if (!poe2 || poe2Rules.value) {
-        start(item, id)
-        return
-      }
-      // PoE 2: its rules first (one fetch, the first time), then the same steps.
-      guess.value = { state: 'reading' }
-      import('./poe2/rules')
-        .then(m => m.loadPoe2UnidRules())
-        .then(r => { poe2Rules.value = r }, () => {})
-        .finally(() => { if (id === ask && props.item === item) start(item, id) })
-    }, { immediate: true })
 
     function priceText (chaos: number) {
       const p = autoCurrency(chaos)
@@ -230,53 +214,84 @@ export default defineComponent({
       return { chaos: ninja, text: priceText(ninja) }
     }
 
-    // Best match first when the art was read, else the priciest first.
-    const rows = computed(() => {
-      const g = guess.value
-      // Ruled out by influence: still in the Change list, last.
+    function isBest (info: BaseType): boolean {
+      return guess.value.state === 'best' && guess.value.names.includes(info.refName)
+    }
+
+    // Best match first, then the priciest. Ruled out by influence: last.
+    function setOrder (late = false) {
+      if (order.value || !origin.value) return
+      if (!late && (guess.value.state === 'reading' || initialLoading())) return
       const fits = new Set(candidates.value)
-      const list = onBase.value.map(info => {
-        const p = price(info)
-        return { info, chaos: p?.chaos ?? 0, price: p?.text ?? null, best: false }
-      })
-      const out = (info: BaseType) => fits.has(info) ? 0 : 1
-      if (g.state === 'ranked') {
-        const rank = (name: string) => { const i = g.order.indexOf(name); return i < 0 ? 999 : i }
-        list.sort((a, b) => out(a.info) - out(b.info) || rank(a.info.refName) - rank(b.info.refName))
-        if (list.length) list[0].best = true
-      } else {
-        list.sort((a, b) => out(a.info) - out(b.info) || b.chaos - a.chaos)
-      }
-      return list
-    })
+      order.value = onBase.value
+        .map(info => ({ name: info.refName, out: fits.has(info) ? 0 : 1, best: isBest(info) ? 0 : 1, chaos: price(info)?.chaos ?? 0 }))
+        .sort((a, b) => a.out - b.out || a.best - b.best || b.chaos - a.chaos)
+        .map(r => r.name)
+    }
+
+    function setGuess (g: Guess) {
+      guess.value = g
+      setOrder()
+    }
+
+    const rows = computed(() => (order.value ?? []).flatMap(name => {
+      const info = onBase.value.find(c => c.refName === name)
+      return info ? [{ info, price: price(info)?.text ?? null, best: isBest(info) }] : []
+    }))
 
     const pickerShown = computed(() => isUnidUnique(props.item) && origin.value === props.item && candidates.value.length > 1)
 
     const strip = computed(() => {
       const m = made.value
       if (!m || m.item !== props.item || onBase.value.length < 2) return null
-      const byInfluence = candidates.value.length === 1
       const why = m.byYou
         ? `Your pick of ${onBase.value.length} ${baseType.value} uniques`
-        : byInfluence
-          ? (poe2 ? `The only ${baseType.value} unique that can drop` : `The only ${baseType.value} unique with this influence`)
-          : `Guessed from the art: ${candidates.value.length} ${baseType.value} uniques compared`
-      return { icon: m.item.info.icon, name: m.item.info.name, refName: m.item.info.refName, byYou: m.byYou, why }
+        : (poe2 ? `The only ${baseType.value} unique that can drop` : `The only ${baseType.value} unique with this influence`)
+      return { icon: m.item.info.icon, name: m.item.info.name, refName: m.item.info.refName, why }
     })
 
     const note = computed(() => {
       const g = guess.value
       if (g.state === 'reading') return 'Reading the art…'
+      // The answer came after the tiles: its tile stays put, so say which.
+      if (g.state === 'best' && rows.value.length && !rows.value[0].best) return `Best match: ${rows.value.filter(r => r.best).map(r => r.info.name).join(' or ')}`
       if (g.state === 'unsure') return 'Not clear from the art: pick one.'
       return null
     })
+
+    watch(() => props.item, (item) => {
+      if (made.value && item === made.value.item) return
+      made.value = null
+      listOpen.value = false
+      origin.value = null
+      order.value = null
+      clearTimeout(holdTimer)
+      if (!isUnidUnique(item)) {
+        guess.value = { state: 'none' }
+        return
+      }
+      const id = ++ask
+      if (!poe2 || poe2Rules.value) {
+        start(item, id)
+        return
+      }
+      // PoE 2: its rules first (one fetch, the first time), then the same steps.
+      guess.value = { state: 'reading' }
+      import('./poe2/rules')
+        .then(m => m.loadPoe2UnidRules())
+        .then(r => { poe2Rules.value = r }, () => {})
+        .finally(() => { if (id === ask && props.item === item) start(item, id) })
+    }, { immediate: true })
+    // Prices that finish loading during the wait: the order can be set.
+    watch(() => initialLoading(), () => { setOrder() })
+    onScopeDispose(() => { clearTimeout(holdTimer) })
 
     const { t } = useI18n()
 
     return {
       t,
-      candidates,
       rows,
+      tileCount: computed(() => onBase.value.length),
       pickerShown,
       strip,
       note,
@@ -303,7 +318,7 @@ export default defineComponent({
 }
 .stripIcon { width: 22px; height: 22px; }
 .stripName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--w-r-unique); font-family: var(--w-head); }
-.star { flex: none; margin-left: -4px; color: var(--w-dim); cursor: help; }
+.why { flex: none; margin-left: -4px; color: var(--w-dim); cursor: help; }
 .change { flex: none; color: var(--w-dim); font-size: var(--w-fs-sm); text-decoration: underline; text-underline-offset: 2px; }
 .change:hover { color: var(--w-accent); }
 /* One fixed line: the same height empty, reading or unsure. */

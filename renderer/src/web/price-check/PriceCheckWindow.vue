@@ -204,7 +204,7 @@ export default defineComponent({
     I18nT,
     AppTitleBar,
     CheckedItem,
-    // woke: loaded on the first price check, not at startup (it guesses from the art).
+    // woke: loaded on the first price check, not at startup (it matches the art).
     UnidentifiedResolver: lazyPart(() => import('./unidentified-resolver/UnidentifiedResolver.vue')),
     BackgroundInfo,
     RelatedItems,

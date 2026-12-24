@@ -1,0 +1,140 @@
+{
+ "icons": {
+  "poe1": [
+   {
+    "name": "Blackflame",
+    "file": "poe1-blackflame.png"
+   },
+   {
+    "name": "Circle of Nostalgia",
+    "file": "poe1-circle-of-nostalgia.png"
+   },
+   {
+    "name": "Coiling Whisper",
+    "file": "poe1-coiling-whisper.png"
+   },
+   {
+    "name": "Death Rush",
+    "file": "poe1-death-rush.png"
+   },
+   {
+    "name": "Ming's Heart",
+    "file": "poe1-ming-s-heart.png"
+   },
+   {
+    "name": "Original Sin",
+    "file": "poe1-original-sin.png"
+   }
+  ],
+  "poe2": [
+   {
+    "name": "Blackflame",
+    "file": "poe2-blackflame.png"
+   },
+   {
+    "name": "Ming's Heart",
+    "file": "poe2-ming-s-heart.png"
+   },
+   {
+    "name": "Original Sin",
+    "file": "poe2-original-sin.png"
+   },
+   {
+    "name": "Veilpiercer",
+    "file": "poe2-veilpiercer.png"
+   }
+  ]
+ },
+ "shots": [
+  {
+   "file": "poe1-chat-1080.png",
+   "game": "poe1",
+   "where": "chat",
+   "name": "Original Sin",
+   "height": 1080,
+   "mx": 101,
+   "my": 100
+  },
+  {
+   "file": "poe1-chat-1440.png",
+   "game": "poe1",
+   "where": "chat",
+   "name": "Original Sin",
+   "height": 1440,
+   "mx": 134,
+   "my": 134
+  },
+  {
+   "file": "poe1-chat-2160.png",
+   "game": "poe1",
+   "where": "chat",
+   "name": "Original Sin",
+   "height": 2160,
+   "mx": 201,
+   "my": 201
+  },
+  {
+   "file": "poe2-chat-1080.png",
+   "game": "poe2",
+   "where": "chat",
+   "name": "Original Sin",
+   "height": 1080,
+   "mx": 101,
+   "my": 100
+  },
+  {
+   "file": "poe2-chat-1440.png",
+   "game": "poe2",
+   "where": "chat",
+   "name": "Original Sin",
+   "height": 1440,
+   "mx": 134,
+   "my": 134
+  },
+  {
+   "file": "poe2-chat-2160.png",
+   "game": "poe2",
+   "where": "chat",
+   "name": "Original Sin",
+   "height": 2160,
+   "mx": 201,
+   "my": 201
+  },
+  {
+   "file": "poe1-slot-1080.png",
+   "game": "poe1",
+   "where": "slot",
+   "name": "Original Sin",
+   "height": 1080,
+   "mx": 101,
+   "my": 101
+  },
+  {
+   "file": "poe1-slot-2160.png",
+   "game": "poe1",
+   "where": "slot",
+   "name": "Original Sin",
+   "height": 2160,
+   "mx": 201,
+   "my": 201
+  },
+  {
+   "file": "poe2-slot-quad-1440.png",
+   "game": "poe2",
+   "where": "slot",
+   "name": "Original Sin",
+   "height": 1440,
+   "mx": 134,
+   "my": 134
+  },
+  {
+   "file": "poe2-slot-1080.png",
+   "game": "poe2",
+   "where": "slot",
+   "name": "Original Sin",
+   "height": 1080,
+   "mx": 101,
+   "my": 101
+  }
+ ]
+}
