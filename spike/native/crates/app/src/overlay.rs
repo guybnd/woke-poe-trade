@@ -1764,6 +1764,13 @@ impl Render for Overlay {
                 let pressed: String = [(m.control, "ctrl + "), (m.shift, "shift + "), (m.alt, "alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([e.keystroke.key.as_str()]).collect();
                 let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
                 if own && !e.is_held { cx.stop_propagation(); return this.leave(cx) }
+                // The hotkeys are the game's, off while the overlay has the keyboard: its button names this one.
+                let pin = this.pin_key().is_some_and(|k| keys::key_id(&k) == pressed.to_lowercase());
+                if pin && matches!(&this.open, Some(Open { shown: Shown::Window(_), .. })) && !this.hidden {
+                    cx.stop_propagation();
+                    if !e.is_held { this.pin_pressed(w, cx) }
+                    return
+                }
                 if !e.is_held { this.filter_hint(&pressed, w, cx) }
                 if this.play_key(e, w, cx) || this.typed_beside(e, w, cx) { return cx.stop_propagation() }
                 // The filter's window took it already when the keyboard was in there.
@@ -1774,8 +1781,10 @@ impl Render for Overlay {
                 if plain && e.keystroke.key == "enter" && let Some(Open { shown: Shown::Window(Checked { view: View::Check(panel), .. }), .. }) = &this.open {
                     panel.clone().update(cx, |p, cx| if p.can_search() { p.submit(cx) });
                 }
-            })).on_modifiers_changed(cx.listener(|this, e: &ModifiersChangedEvent, _, cx| {
+            })).on_modifiers_changed(cx.listener(|this, e: &ModifiersChangedEvent, w, cx| {
                 let m = e.modifiers;
+                // A tooltip is another with Alt held, and nothing else draws it anew while the mouse rests.
+                w.refresh();
                 this.play.icons.update(cx, |p, cx| p.alt(m.alt, !(m.control || m.shift || m.platform), cx));
             })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, w, cx| if !this.kept_escape(w, cx) && !this.check_back_out(w, cx) { this.escape(cx) }))
             // Asked last of all: whatever lies above may take the button first.
