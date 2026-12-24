@@ -77,6 +77,7 @@ struct State { asking: bool, dismissed: bool, starting: bool, quitting: bool }
 pub struct Admin<D> { desk: D, state: Mutex<State> }
 impl<D: Desk> Admin<D> {
     pub fn new(desk: D) -> Self { Admin { desk, state: Mutex::default() } }
+    pub fn desk(&self) -> &D { &self.desk }
     fn state(&self) -> MutexGuard<'_, State> { self.state.lock().unwrap_or_else(|e| e.into_inner()) }
 
     fn restart(&self) -> Started {

@@ -50,7 +50,14 @@ impl Overlay {
     /// The settings changed: a league picked there is the one priced in.
     pub(super) fn follow_league(&mut self, cx: &mut Context<Self>) {
         let Some(l) = &mut self.leagues else { return };
-        let picked = woke_choices::league(&self.settings.borrow().value, l.poe2).league_id;
+        let theirs = woke_choices::league(&self.settings.borrow().value, l.poe2);
+        // The list was refreshed in Settings and has one more: read here too, once for each new name.
+        let new = theirs.list.iter().any(|id| !l.list.iter().any(|m| m.id == *id) && !self.leagues_seen.contains(id));
+        let picked = theirs.league_id;
+        if new && self.leagues_read && !self.asking {
+            self.leagues_seen = theirs.list;
+            cx.defer({ let me = cx.weak_entity(); move |cx| { let _ = me.update(cx, |this, cx| this.read_leagues(cx)); } });
+        }
         // None there is a page that hasn't read the list yet.
         if picked.is_none() || picked == l.saved.league_id { return }
         l.saved.league_id = picked;

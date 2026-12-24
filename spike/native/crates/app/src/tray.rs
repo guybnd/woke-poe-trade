@@ -46,6 +46,8 @@ pub fn start(tell: UnboundedSender<Word>) {
             RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(proc), hInstance: module.into(), lpszClassName: w!("woke-tray"), ..Default::default() });
             let Ok(window) = CreateWindowExW(Default::default(), w!("woke-tray"), w!("Woke PoE Trade"), WS_POPUP, 0, 0, 0, 0, None, None, Some(module.into()), None) else { return };
             shared().window = window.0 as isize;
+            // A second copy may tell this one that runs as admin.
+            let _ = ChangeWindowMessageFilterEx(window, AGAIN, MSGFLT_ALLOW, None);
             show(window, NIM_ADD);
             notes(window);
             let mut msg = MSG::default();
@@ -66,6 +68,10 @@ pub fn say(title: &str, words: &str) {
     shared().notes.push((title.into(), words.into()));
     post(NOTES);
 }
+/// What it says changed elsewhere (admin.rs).
+pub fn again() { post(CHANGED) }
+/// A copy of the app runs, and its icon is up.
+pub fn is_there() -> bool { unsafe { FindWindowW(w!("woke-tray"), None) }.is_ok_and(|w| !w.is_invalid()) }
 /// In a second copy: the first one says that it runs. It may still be starting.
 pub fn tell_first() {
     for _ in 0..20 {
@@ -77,7 +83,7 @@ pub fn tell_first() {
 /// Before the app ends: Windows keeps the picture until the mouse passes otherwise.
 pub fn end() { post(END) }
 
-fn status(now: &Now) -> String { if now.found { format!("Attached: press {} in game", now.key) } else { "Waiting for Path of Exile".into() } }
+fn status(now: &Now) -> String { if crate::admin::is_out() { "PoE runs as admin: restart this app as admin".into() } else if now.found { format!("Attached: press {} in game", now.key) } else { "Waiting for Path of Exile".into() } }
 
 fn show(window: HWND, how: NOTIFY_ICON_MESSAGE) {
     let now = shared().now.clone();
@@ -120,6 +126,8 @@ const SETUP: usize = 2;
 const KEY: usize = 3;
 const FOLDER: usize = 4;
 const QUIT: usize = 5;
+const ADMIN: usize = 7;
+const ALWAYS_ADMIN: usize = 8;
 
 unsafe fn menu(window: HWND) {
     let now = shared().now.clone();
@@ -128,6 +136,10 @@ unsafe fn menu(window: HWND) {
         let row = |id: usize, words: &str, on: bool| { let _ = AppendMenuW(m, if on { MF_STRING } else { MF_STRING | MF_GRAYED }, id, &HSTRING::from(words)); };
         let line = || { let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null()); };
         row(0, &status(&now), false);
+        if let Some((offered, always)) = crate::admin::menu() {
+            if offered { row(ADMIN, woke_desktop::admin::RESTART, true) }
+            let _ = AppendMenuW(m, if always { MF_STRING | MF_CHECKED } else { MF_STRING }, ALWAYS_ADMIN, &HSTRING::from(woke_desktop::admin::ALWAYS));
+        }
         line();
         // They're drawn over the game: without one there's no place for them.
         row(SETTINGS, if now.found { "Settings" } else { "Settings (with the game open)" }, now.found);
@@ -143,7 +155,7 @@ unsafe fn menu(window: HWND) {
         let picked = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, at.x, at.y, None, window, None).0 as usize;
         let _ = PostMessageW(Some(window), WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(m);
-        let word = match picked { SETTINGS => Word::OpenSettings, SETUP => Word::OpenSetup, KEY => Word::ResetKey, FOLDER => Word::OpenFolder, QUIT => Word::Quit, _ => return };
+        let word = match picked { SETTINGS => Word::OpenSettings, SETUP => Word::OpenSetup, KEY => Word::ResetKey, FOLDER => Word::OpenFolder, QUIT => Word::Quit, ADMIN => return crate::admin::restart(), ALWAYS_ADMIN => return crate::admin::turn_always(), _ => return };
         TELL.with(|t| if let Some(t) = &*t.borrow() { let _ = t.unbounded_send(word); });
     }
 }

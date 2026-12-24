@@ -85,6 +85,8 @@ pub struct Options {
     pub ask_about_crashes: Box<dyn Fn() -> bool + Send + Sync>,
     /// The app's own log, so its lines and the pages' are one. None: the pages' alone.
     pub log: Option<Arc<Log>>,
+    /// The app's own times and use of the PC, for Settings › Performance.
+    pub perf: Option<Arc<Perf>>,
 }
 /// `/config` without the settings crate. `contents`: the settings file's text.
 pub fn config(version: &str, contents: Option<&str>) -> Value { json!({ "version": version, "updater": updates::state(), "contents": contents, "configNotice": null }) }
@@ -163,7 +165,8 @@ impl Pages {
         let fetch: Fetch = Arc::new(move |req| http.as_ref().ok_or("No connection".to_string())?.send(req));
         let live = live_data::LiveData::new(&o.kept, fetch.clone());
         let o = Options { ask_about_crashes: Box::new(|| true), ..o };
-        Arc::new(Pages { o, say, parts: RwLock::default(), log, reports, perf: Arc::default(), live, fetch, lanes: Mutex::default(), busy: Arc::default(), missing: Mutex::default() })
+        let perf = o.perf.clone().unwrap_or_default();
+        Arc::new(Pages { o, say, parts: RwLock::default(), log, reports, perf, live, fetch, lanes: Mutex::default(), busy: Arc::default(), missing: Mutex::default() })
     }
     /// Its calls are asked before this crate's own.
     pub fn join(&self, part: Arc<dyn Part>) { self.parts.write().unwrap_or_else(|e| e.into_inner()).push(part) }

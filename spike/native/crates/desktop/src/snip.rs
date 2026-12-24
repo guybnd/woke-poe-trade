@@ -64,6 +64,8 @@ impl Hold {
         self.judge(now);
         true
     }
+    /// A hide waits now.
+    pub fn waits(&self) -> bool { self.held.is_some() }
     /// The game or the overlay has the keyboard again.
     pub fn back(&mut self) { *self = Hold::default() }
     pub fn front(&mut self, now: u64, name: &str) {

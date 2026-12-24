@@ -18,3 +18,6 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com"
 
 [dev-dependencies]
 woke-loot = { path = "../loot" }
+# The page the tests drive in a browser (examples/page.rs).
+woke-pages = { path = "../pages" }
+woke-choices = { path = "../choices" }

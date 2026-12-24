@@ -163,6 +163,7 @@ impl Host {
         setup.on_prefs(move |_| { let _ = to.unbounded_send(Word::Prefs); });
         let open = mouths.clone();
         crate::faults::heard_by(move |words| open.say(&words));
+        crate::performance::watch();
         if bring_over { today(&setup, &tell) }
         let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::default(), window: Mutex::default(), ui });
         let _ = own.set(Arc::downgrade(&host));
@@ -254,7 +255,7 @@ impl Host {
         };
         let pages = Pages::new(woke_pages::Options {
             page: paths::page(), kept: paths::kept(), poe2, version: env!("CARGO_PKG_VERSION").into(), http: client, desk: Arc::new(woke_pages::desk::Windows),
-            config: Arc::new(config), ask_about_crashes: Box::new(move || prefs.prefs().crash_prompt), log: Some(crate::faults::log()),
+            config: Arc::new(config), ask_about_crashes: Box::new(move || prefs.prefs().crash_prompt), log: Some(crate::faults::log()), perf: Some(crate::performance::all()),
         }, Arc::new(say));
         for p in parts { pages.join(p.clone()) }
         pages
@@ -263,6 +264,7 @@ impl Host {
     /// The tools' page: what it's served with, and who hears it. `key` opens and closes the overlay.
     pub fn serve(&self, settings: &Value, key: Option<&str>) -> (Arc<Pages>, Own) {
         let desk = self.desk();
+        crate::performance::mark("overlay page requested");
         *lock(&desk.contents) = settings.to_string();
         (desk.pages.clone(), self.own(&desk.pages, key))
     }

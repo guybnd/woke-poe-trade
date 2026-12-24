@@ -4,11 +4,11 @@ use super::Panel;
 use super::chips::{DustLine, Folds};
 use super::menu::Menu;
 use gpui::{Context, Pixels, Point, SharedString};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
-use woke_choices::Choices;
+use woke_choices::{Choices, Ticks};
 use woke_core::GameData;
 use woke_core::parser::modifiers::StatSource;
 use woke_core::parser::mods::ParsedModifier;
@@ -46,7 +46,7 @@ pub struct Kit {
 }
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
-        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
+        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::default(), files: files.into(), add: Default::default(), pools: OnceLock::new(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
             player: Mutex::new(Choices::read(&serde_json::Value::Null, false)),
             dust: DustLine::read(kept), folds: Folds::open(kept),
             unit: { let file = kept.join("price-unit.json"); let unit = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); (file, Mutex::new(unit)) } }
@@ -66,31 +66,19 @@ impl Kit {
     pub(crate) fn pools(&self) -> Option<&Pools> { self.pools.get_or_init(|| Pools::load(&self.files)).as_ref() }
 }
 
-/// "Next price checks, tick this mod": Always (true) or Never, by the row's kind and stat.
-pub struct TickChoices { file: PathBuf, kept: Mutex<BTreeMap<String, bool>> }
+/// "Next price checks, tick this mod", from the settings. The overlay puts a
+/// new choice there (`PanelEvent::Tick`).
+#[derive(Default)]
+pub struct TickChoices(Mutex<Ticks>);
 impl TickChoices {
-    fn open(file: PathBuf) -> TickChoices {
-        let kept = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        TickChoices { file, kept: Mutex::new(kept) }
-    }
-    fn key(f: &StatFilter) -> String { format!("{}|{}", f.tag.as_str(), f.stat_ref) }
-    pub fn get(&self, f: &StatFilter) -> Option<bool> {
-        self.kept.lock().ok()?.get(&Self::key(f)).copied()
-    }
-    pub fn set(&self, f: &StatFilter, choice: Option<bool>) -> std::io::Result<()> {
-        let Ok(mut kept) = self.kept.lock() else { return Ok(()) };
-        match choice { Some(on) => kept.insert(Self::key(f), on), None => kept.remove(&Self::key(f)) };
-        if let Some(dir) = self.file.parent() { std::fs::create_dir_all(dir)? }
-        std::fs::write(&self.file, serde_json::to_vec(&*kept)?)
-    }
-    /// Lays the choices over a new check. Rows kept off on purpose stay off.
-    pub fn apply(&self, stats: &mut [FilterOrGroup]) {
-        for s in stats {
-            let FilterOrGroup::Row(f) = s else { continue };
-            if f.not || f.in_total || f.hidden.is_some() || f.map_kind.is_some() || f.map_extra { continue }
-            if let Some(on) = self.get(f) { f.disabled = !on }
-        }
-    }
+    fn kept(&self) -> std::sync::MutexGuard<'_, Ticks> { self.0.lock().unwrap_or_else(|e| e.into_inner()) }
+    /// As the settings have them now.
+    pub fn know(&self, ticks: Ticks) { *self.kept() = ticks }
+    pub fn get(&self, f: &StatFilter) -> Option<bool> { self.kept().get(f) }
+    /// For the checks until the settings are read again.
+    fn set(&self, f: &StatFilter, choice: Option<bool>) { self.kept().set(&mut serde_json::Value::Null, f, choice) }
+    /// Lays the choices over a new check.
+    pub fn apply(&self, stats: &mut [FilterOrGroup]) { self.kept().apply(stats) }
 }
 
 /// What a row can do, worked out once after each change.
@@ -183,7 +171,8 @@ impl Panel {
     }
     pub(crate) fn choose_tick(&mut self, id: RowId, choice: Option<bool>, cx: &mut Context<Self>) {
         let Some(row) = self.row(id).cloned() else { return };
-        if let Err(e) = self.kit.choices.set(&row, choice) { self.say(format!("Couldn't save that choice: {e}"), cx) }
+        self.kit.choices.set(&row, choice);
+        cx.emit(super::PanelEvent::Tick(Box::new(row), choice));
         if let (Some(on), Some(r)) = (choice, self.row_mut(id)) { r.disabled = !on }
         self.changed(cx);
     }
@@ -260,16 +249,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_tick_choice_is_kept_and_forgotten() {
-        let dir = std::env::temp_dir().join(format!("woke-ticks-{}", std::process::id()));
+    fn a_tick_choice_counts_at_once() {
         let row = StatFilter::new(vec![], "# to maximum Life", "", FilterTag::Property);
-        TickChoices::open(dir.join("t.json")).set(&row, Some(false)).unwrap();
-        let again = TickChoices::open(dir.join("t.json"));
+        let kept = TickChoices::default();
+        kept.set(&row, Some(false));
         let mut stats = vec![FilterOrGroup::Row(row.clone())];
-        again.apply(&mut stats);
+        kept.apply(&mut stats);
         assert!(stats[0].head().disabled);
-        again.set(&row, None).unwrap();
-        assert_eq!(TickChoices::open(dir.join("t.json")).get(&row), None);
-        std::fs::remove_dir_all(dir).unwrap();
+        kept.set(&row, None);
+        assert_eq!(kept.get(&row), None);
     }
 }

@@ -26,10 +26,11 @@ pub fn wait_for_last(args: &[String]) {
 /// Whether no other copy runs: a second one would fight over the hotkeys.
 /// Windows forgets it with the process.
 pub fn is_first() -> bool {
-    use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+    use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, GetLastError};
     use windows::Win32::System::Threading::CreateMutexW;
     // SAFETY: the handle is kept open on purpose until the process ends.
-    unsafe { CreateMutexW(None, false, windows::core::w!("woke-native-overlay")).is_err() || GetLastError() != ERROR_ALREADY_EXISTS }
+    // One that runs as admin doesn't let this one have it at all.
+    unsafe { match CreateMutexW(None, false, windows::core::w!("woke-native-overlay")) { Err(e) => e.code() != ERROR_ACCESS_DENIED.to_hresult(), Ok(_) => GetLastError() != ERROR_ALREADY_EXISTS } }
 }
 
 /// Today's app runs: it wants the same hotkeys, and only one of two gets them.

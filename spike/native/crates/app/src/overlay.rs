@@ -59,7 +59,7 @@ use std::cell::Cell;
 use std::sync::atomic::Ordering::Relaxed;
 use std::rc::Rc;
 use woke_price::actions::Tiers;
-use woke_choices::Choices;
+use woke_choices::{Choices, Ticks};
 use woke_price::filters::{Check, create_presets};
 use woke_price::tables::Tables;
 
@@ -215,6 +215,8 @@ pub struct Overlay {
     leagues: Option<Leagues>,
     /// The list was read this launch; it is being asked for now.
     leagues_read: bool,
+    /// Names a page listed that weren't here: the list was read again for them.
+    leagues_seen: Vec<String>,
     asking: bool,
     reading: Option<Task<()>>,
     hints: Hints,
@@ -284,6 +286,7 @@ impl Overlay {
             Event::GameGone => { (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.drop_market(); self.forget_filter(); self.marks_clear(cx) }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
+                crate::performance::in_game(game);
                 self.marks_front(game || overlay, cx);
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
                 // Nothing on it was clicked yet: Escape and the overlay's key work all the same.
@@ -364,8 +367,17 @@ impl Overlay {
     fn apply_choices(&self) {
         let c = Choices::read(&self.settings.borrow().value, self.game == Game::Poe2);
         if let Some((m, _)) = &self.market { m.client.set_options(ClientOptions { api_latency_seconds: c.latency, account_name: c.account.clone(), ..m.client.options() }) }
-        if let Some(b) = &self.books { b.kit.set_player(c) }
+        if let Some(b) = &self.books { b.kit.set_player(c); b.kit.choices.know(Ticks::read(&self.settings.borrow().value)) }
         self.marks_know();
+    }
+    /// Always or Never from a mod's menu. Settings and today's pages have the same ones.
+    fn keep_tick(&mut self, row: &woke_price::StatFilter, choice: Option<bool>, cx: &mut Context<Self>) {
+        {
+            let value = &mut self.settings.borrow_mut().value;
+            Ticks::read(value).set(value, row, choice);
+        }
+        self.save_settings();
+        self.tools.read(cx).told();
     }
     /// The hotkeys and what else the game side needs, from the settings as they are now.
     fn apply_settings(&mut self, cx: &mut Context<Self>) {
@@ -583,6 +595,7 @@ impl Overlay {
             self.tools.update(cx, |t, _| t.shut());
         }
         self.game = game;
+        crate::performance::mark(if game == Game::Poe2 { "game poe2" } else { "game poe1" });
         self.settings.borrow_mut().game = settings_game(game);
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
@@ -964,6 +977,7 @@ impl Overlay {
             PanelEvent::League(id) => this.pick_league(id, cx),
             PanelEvent::Leagues(act) => this.league_act(*act, cx),
             PanelEvent::TourOver => this.tour_over(),
+            PanelEvent::Tick(row, choice) => this.keep_tick(row, *choice, cx),
             PanelEvent::Close => this.shut(cx),
             PanelEvent::Craft { text, at } => this.craft(text, *at, cx),
             // `hear` has the window it needs.
@@ -1015,6 +1029,11 @@ impl Overlay {
         // Without a fade nothing depends on how long one takes.
         if !fade_now().is_zero() { time_drawing(window) }
         let built = pressed.elapsed();
+        // None without a key: a click made it.
+        if !copied.is_zero() {
+            crate::performance::took("Item hotkey → item text copied", copied);
+            crate::performance::took("Item hotkey → price check ready to draw", built);
+        }
         if self.log {
             println!("check: copied {:.1} ms, built {:.1} ms", ms(copied), ms(built));
             *MARKS.lock().unwrap_or_else(|e| e.into_inner()) = Some(vec![]);
@@ -1459,7 +1478,8 @@ pub fn run(args: &[String]) {
         let (tx, mut heard) = mpsc::unbounded();
         let (word, mut words) = mpsc::unbounded();
         if !test { crate::tray::start(word.clone()) }
-        let host = Host::new(word, !test);
+        let host = Host::new(word.clone(), !test);
+        if !test { crate::admin::start(host.setup.clone(), word) }
         let (first, sight, titled) = (host.clone(), host.clone(), stand_in.is_some());
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1280.), px(800.))))),
@@ -1501,6 +1521,7 @@ pub fn run(args: &[String]) {
                 drawn: Rc::default(),
                 leagues: None,
                 leagues_read: false,
+                leagues_seen: vec![],
                 asking: false,
                 reading: None,
                 hints: place::load("tour.json").unwrap_or_default(),
@@ -1561,9 +1582,11 @@ pub fn run(args: &[String]) {
                 }
                 let _ = tx.unbounded_send(e);
             });
+            crate::performance::mark("overlay window created");
             platform::calm(handle);
             platform::send(Cmd::Overlay(handle));
             let _ = win.update(cx, |this, _, cx| this.apply_settings(cx));
+            crate::performance::mark("hotkeys ready");
             cx.background_spawn(async move { if setup || !test && first.setup.wants_setup(false) { first.setup.open_setup() } }).detach();
             let told = win;
             cx.spawn(async move |cx| while let Some(w) = words.next().await {
