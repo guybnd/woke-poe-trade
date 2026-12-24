@@ -1,11 +1,13 @@
 //! What isn't saved yet, the file, and what saves it (FilterEditor.vue's foot).
 use crate::level::{choice_label, copy_choices};
+use crate::move_log::day_of;
 use crate::nav::Tab;
 use crate::pages::PageCx;
 use crate::parts::bits::{Spot, ghost, info};
 use crate::parts::on;
 use crate::parts::popup::{Entry, item, menu};
 use crate::model::Filter;
+use crate::review::{day_label, time_text};
 use gpui::{AnyElement, App, Context, Div, Entity, Stateful, Window, div, prelude::*, px};
 use woke_loot::LEVEL_NAMES;
 use crate::look::*;
@@ -52,6 +54,22 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     });
     let discard = (dirty && saved).then(|| { let filter = p.filter.clone(); ghost("discard").text_color(DOWN).child("Discard").tooltip(tip("Back to what your last save wrote; Undo brings it all back")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.discard(cx))) });
     let folder = folder(&p.filter, cx).tooltip(tip("Open the filter folder"));
+    let old = Spot::default();
+    let before = (!f.before.is_empty()).then(|| {
+        let (popups, filter, at) = (p.popups.clone(), p.filter.clone(), old.clone());
+        ghost("before").child(old.mark()).child(icon('\u{f1da}', SM)).when(!p.popups.read(cx).is_open("before"), |d| d.tooltip(tip("Filters that were in the game's folder before woke wrote over them. Pick one to put it back."))).on_click(move |_, _, cx| {
+            let (filter, inner) = (filter.clone(), popups.clone());
+            popups.update(cx, |p, cx| p.toggle("before", at.under(), cx, move |_, cx| {
+                let now = crate::store::now();
+                let lines = filter.read(cx).before.iter().map(|b| {
+                    let (f, b2) = (filter.clone(), b.clone());
+                    item(format!("{} · {}, {}", crate::new_file::listed_as(&b.name()), day_label(&day_of(b.at), now), time_text(b.at)), on(move |(), _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.put_file_back(&b2, cx))))
+                        .sign('\u{f0e2}').title(format!("Kept before woke wrote over it. Goes back to {}", b.path.display())).into()
+                });
+                menu(&inner, std::iter::once(Entry::Head("Put an old filter back".into())).chain(lines).collect())
+            }));
+        })
+    });
     let spot = Spot::default();
     let offline = {
         let (popups, filter, at) = (p.popups.clone(), p.filter.clone(), spot.clone());
@@ -65,7 +83,7 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     };
     // The game reads a filter only when told to.
     let can = f.reload();
-    let copy = can.clone().zip(f.copied.clone().filter(|c| !c.created)).map(|(r, c)| ghost("use-copy").child("Use it now").tooltip(tip("Type /itemfilter in chat now to play on the offline copy")).on_click(move |_, _, cx| r(&c.name, cx)));
+    let copy = can.clone().zip(f.copied.clone().filter(|c| !c.created)).map(|(r, c)| ghost("use-copy").child("Use it now").tooltip(tip("Type /itemfilter in chat now to play on the offline copy")).on_click({ let dir = f.folder(); move |_, _, cx| r(&dir.join(&c.name), cx) }));
     let again = can.clone().filter(|_| saved && !dirty).map(|_| { let filter = p.filter.clone(); ghost("reload").child("Reload now").tooltip(tip("Type /itemfilter in chat now to reload the saved filter")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.reload_now(cx))) });
     let offered = f.copied.is_none();
     let save = {
@@ -75,7 +93,8 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     };
     div().flex().flex_none().items_center().gap(px(8.)).min_h(px(38.)).px(px(12.)).py(px(5.)).border_t_1().border_color(LINE).num(SM).when(dirty, |d| d.bg(ca(0xc8a565, 0.12))).relative().child(crate::tour::mark("footer"))
         .child(left).child(file).children(copied.map(|t| div().text_color(UP).child(t))).child(div().flex_1())
-        .children(undo).children(discard).child(folder).children(copy).when(offered, |d| d.child(offline).child(info("no-app", NO_APP))).children(again).child(save).into_any_element()
+        .children(undo).children(discard).child(folder).children(before).children(copy).when(offered, |d| d.child(offline).child(info("no-app", NO_APP))).children(again).child(save).into_any_element()
 }
 /// How the app has the game read a filter file, by name; none until it can.
-pub mod woke_reload { pub type Reload = std::rc::Rc<dyn Fn(&str, &mut gpui::App)>; }
+pub mod woke_reload { /// The file, with its folder.
+    pub type Reload = std::rc::Rc<dyn Fn(&std::path::Path, &mut gpui::App)>; }

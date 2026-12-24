@@ -46,14 +46,11 @@ impl Config {
     /// `restored`: from an old save point.
     pub fn read_as(v: &Value, game: Game, restored: bool) -> Config {
         let list = |k: &str| v[k].as_array().map_or(&[][..], |l| l);
-        let b = &v["buildRules"];
-        let d = Switches::default();
-        let on = |k: &str, or: bool| b[k].as_bool().unwrap_or(or);
         Config {
             level: v["neversink"]["level"].as_f64().map_or(1.0, |n| js::round(n).clamp(0.0, 6.0)) as usize,
             edits: list("edits").iter().filter_map(Edit::read).collect(),
             rules: list("rules").iter().filter_map(OwnRule::read).collect(),
-            build_rules: Switches { gems: on("gems", d.gems), links: on("links", d.links), uniques: on("uniques", d.uniques), bases: on("bases", d.bases), hide_weapons: on("hideWeapons", d.hide_weapons) },
+            build_rules: Switches::read(&v["buildRules"]),
             presets: Presets::read(&v["presets"], game, restored),
             safety_net: SafetyNet::read(&v["safetyNet"]),
             net_dismissed: v["netDismissed"].as_object().into_iter().flatten().filter_map(|(k, n)| Some((Str::from(k.as_str()), n.as_f64()?))).collect(),
