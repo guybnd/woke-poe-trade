@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+woke-prefs-lock = { path = "../prefs-lock" }
 woke-settings = { path = "../settings" }
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip"] }

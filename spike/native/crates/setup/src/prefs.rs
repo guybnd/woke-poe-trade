@@ -215,6 +215,7 @@ impl Prefs {
         })
     }
 
+    /// With `woke_prefs_lock` held.
     fn loaded(&self, s: &mut State) -> AppPrefs {
         if let Some(p) = &s.now {
             return p.clone();
@@ -255,12 +256,18 @@ impl Prefs {
     }
 
     pub fn get(&self) -> AppPrefs {
-        self.loaded(&mut self.state.lock().unwrap())
+        let mut s = self.state.lock().unwrap();
+        if let Some(p) = &s.now {
+            return p.clone();
+        }
+        let _file = woke_prefs_lock::hold();
+        self.loaded(&mut s)
     }
 
     /// With the stash reader's switches as they are this moment.
     pub fn fresh(&self) -> AppPrefs {
         let mut s = self.state.lock().unwrap();
+        let _file = woke_prefs_lock::hold();
         let mut p = self.loaded(&mut s);
         if s.unsaved.is_none() {
             self.reader_now(&mut p);
@@ -281,6 +288,7 @@ impl Prefs {
     /// `patch`, or of the wrong kind, is left out.
     pub fn set(&self, patch: &Value) -> AppPrefs {
         let mut s = self.state.lock().unwrap();
+        let _file = woke_prefs_lock::hold();
         let mut from = self.loaded(&mut s);
         if s.unsaved.is_none() {
             self.reader_now(&mut from);
@@ -314,6 +322,7 @@ impl Prefs {
             }
             std::thread::sleep(Duration::from_millis(ms));
             let mut s = self.state.lock().unwrap();
+            let _file = woke_prefs_lock::hold();
             if let Some(p) = self.again(&mut s) {
                 self.save(&p);
                 s.now = Some(p);

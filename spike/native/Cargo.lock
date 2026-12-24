@@ -6807,6 +6807,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-prefs-lock"
+version = "0.0.0"
+
+[[package]]
 name = "woke-price"
 version = "0.0.0"
 dependencies = [
@@ -6846,6 +6850,7 @@ dependencies = [
  "serde_json",
  "windows 0.62.2",
  "woke-loot",
+ "woke-prefs-lock",
  "woke-settings",
 ]
 
