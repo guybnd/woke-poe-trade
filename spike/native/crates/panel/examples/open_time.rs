@@ -97,4 +97,5 @@ fn main() {
 /// What the app also hands the window.
 fn more(p: Panel, cx: &mut Context<Panel>) -> Panel {
     p.with_searches(std::rc::Rc::new(|edit, _| { edit(&mut serde_json::json!({ "entries": [] })); }), cx).with_saved(Arc::new(|_| None)).with_art(Arc::new(|_| serde_json::json!({ "ranked": null })))
+        .with_docs(Arc::new(|_, _| None), true)
 }
