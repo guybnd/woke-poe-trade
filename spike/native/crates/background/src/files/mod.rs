@@ -52,7 +52,7 @@ impl Files {
         Files {
             sessions: sessions::Records::new(dir("woke-sessions")),
             decks: sessions::Records::new(dir("woke-deck-sessions")),
-            lists: lists::Lists::new(&dir, kept, game == Game::Poe2),
+            lists: lists::Lists::new(&dir),
             market: market::Market::new(dir("woke-market"), game),
         }
     }

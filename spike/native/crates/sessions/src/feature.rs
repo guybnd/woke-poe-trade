@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
 use woke_core::GameData;
-use woke_feature::{Cx, Doc, Feature, Kept, Lane, Line, Log, Played, topics};
+use woke_feature::{Asked, Cx, Doc, Feature, Kept, Lane, Line, Log, Played, topics};
 use woke_play::areas::{Rules, Table};
 use woke_play::clock::day_key;
 use woke_settings::Game;
@@ -37,8 +37,6 @@ pub trait Outside: Send + Sync + 'static {
     fn data(&self, game: Game) -> Option<Arc<GameData>>;
     /// PoE 2's table of areas (data/poe2/areas.json).
     fn areas(&self) -> Option<Table>;
-    /// Chaos for a divine, today.
-    fn divine(&self, played: &Played) -> Option<f64>;
 }
 
 /// A saved list. An entry that can't be read costs only itself.
@@ -80,6 +78,8 @@ struct Book {
     /// Where it's played, as long as this is the game: a session can end after you changed to the other.
     league: String,
     divine: Option<f64>,
+    /// Saved before there were prices: they get today's rate once it's known.
+    undated: Vec<i64>,
     rules: Rules,
     rec: Recorder,
     nights: Doc<Rows<Night>>,
@@ -115,7 +115,7 @@ impl Book {
     fn new(poe2: bool, areas: Option<Table>) -> Book {
         let story = format!("session-story{}", suffix(poe2));
         Book {
-            poe2, league: String::new(), divine: None, rules: if poe2 { Rules::poe2(areas) } else { Rules::poe1() }, rec: Recorder::default(),
+            poe2, league: String::new(), divine: None, undated: vec![], rules: if poe2 { Rules::poe2(areas) } else { Rules::poe1() }, rec: Recorder::default(),
             nights: Doc::new(&story, "nights"), recent: Doc::new(&story, "recent-maps"), draft: Doc::new(&story, "tonight"), days: vec![],
             begin: Some((0, 0)), held: vec![], quiet: None, draft_sig: String::new(), live: None, live_sig: None,
             deaths: Arc::default(), deaths_read: false, deaths_error: String::new(), deaths_at: Some(0), deaths_dirty: false,
@@ -164,6 +164,11 @@ impl Book {
         self.show(x);
         self.quiet = self.rec.nights.draft().map(|_| x.now + GAP + 1000);
     }
+    fn priced(&mut self, x: &At<'_>) {
+        if self.divine.is_none() || self.undated.is_empty() { return }
+        let (divine, late) = (self.divine, std::mem::take(&mut self.undated));
+        self.nights.update(x.cx, move |l| l.put(|mut l| { for n in l.iter_mut().filter(|n| late.contains(&n.started_at)) { n.divine = divine } l }));
+    }
     fn tick(&mut self, x: &mut At<'_>) {
         let mut out = vec![];
         self.rec.tick(&self.rules, x.now, &mut out);
@@ -176,6 +181,7 @@ impl Book {
                 Out::Map(m) => self.save_map(m, x),
                 Out::Night(d) => {
                     let n = self.with_stash(night::summarize(&self.rules, &d, d.last_at), x);
+                    if n.divine.is_none() { self.undated.push(n.started_at) }
                     self.nights.update(x.cx, move |l| l.put(|l| night::keep(l, n.clone())));
                 }
                 Out::Death(d) => if Arc::make_mut(&mut self.deaths).died(d) { self.save_deaths(x) },
@@ -260,27 +266,41 @@ impl Book {
         // Until the saved ones are in, a write would replace them.
         if self.deaths_read { self.deaths_at.get_or_insert(x.now + DEATHS_WAIT); }
     }
-    fn sync_deaths(&mut self, x: &At<'_>) {
+    fn sync_deaths(&mut self, x: &mut At<'_>) {
         self.deaths_at = None;
-        // By its name: the app may be with the other game by now.
-        let game = if self.poe2 { "poe2" } else { "poe1" };
-        if !self.deaths_read {
-            match x.cx.ask("death-recap-read", &json!({ "game": game })) {
-                Ok(t) => {
-                    Arc::make_mut(&mut self.deaths).load(serde_json::from_str(&t).unwrap_or_default());
-                    (self.deaths_read, self.deaths_error) = (true, String::new());
-                }
-                Err(e) => (self.deaths_error, self.deaths_at) = (e, Some(x.now + RETRY)),
+        if !self.deaths_read { x.deaths.push(("death-recap-read", Value::Null)); return }
+        if !std::mem::take(&mut self.deaths_dirty) { return }
+        x.deaths.push(("death-recap-write", json!({ "deaths": self.deaths.deaths, "runs": self.deaths.runs })));
+    }
+    fn deaths_answer(&mut self, op: &str, said: Asked, now: i64) {
+        let read = op == "death-recap-read";
+        match said {
+            Ok(t) if read && !self.deaths_read => {
+                Arc::make_mut(&mut self.deaths).load(serde_json::from_str(&t).unwrap_or_default());
+                (self.deaths_read, self.deaths_error) = (true, String::new());
+                if self.deaths_dirty { self.deaths_at = Some(now) }
             }
+            Ok(_) => {}
+            Err(e) if read => (self.deaths_error, self.deaths_at) = (e, Some(now + RETRY)),
+            Err(_) => (self.deaths_dirty, self.deaths_at) = (true, Some(now + RETRY)),
         }
-        if !self.deaths_read || !self.deaths_dirty { return }
-        match x.cx.ask("death-recap-write", &json!({ "game": game, "deaths": self.deaths.deaths, "runs": self.deaths.runs })) { Ok(_) => self.deaths_dirty = false, Err(_) => self.deaths_at = Some(x.now + RETRY) }
     }
 }
 fn history(poe2: bool) -> String { format!("map-history{}", suffix(poe2)) }
 
 /// The moment something is heard.
-struct At<'a> { cx: &'a Cx<Sessions>, now: i64, /** A map whose mods can be read off the screen. */ look: Option<(u64, crate::deaths::Entry)> }
+struct At<'a> { cx: &'a Cx<Sessions>, now: i64, /** A map whose mods can be read off the screen. */ look: Option<(u64, crate::deaths::Entry)>, /** To ask of the deaths' file. */ deaths: Vec<(&'static str, Value)> }
+impl<'a> At<'a> { fn new(cx: &'a Cx<Sessions>) -> At<'a> { At { cx, now: cx.now(), look: None, deaths: vec![] } } }
+/// In the files' lane, and of the game the deaths are of: another may be played by then.
+fn ask_deaths(cx: &mut Cx<Sessions>, poe2: bool, asks: Vec<(&'static str, Value)>) {
+    for (op, args) in asks {
+        cx.ask_later_in(if poe2 { Game::Poe2 } else { Game::Poe1 }, Lane::Files, op, args, move |said, me, cx| {
+            if let Some(b) = &mut me.books[usize::from(poe2)] { b.deaths_answer(op, said, cx.now()) }
+            me.arm(cx);
+            cx.changed();
+        });
+    }
+}
 
 pub struct Sessions { out: Arc<dyn Outside>, books: [Option<Book>; 2], poe2: bool, skip: Option<Vec<String>> }
 impl Sessions {
@@ -296,12 +316,15 @@ impl Sessions {
     /// Lets this game's book hear something, then sees to the clock and the screen.
     fn hear(&mut self, cx: &mut Cx<Self>, f: impl FnOnce(&mut Book, &mut At<'_>)) {
         self.poe2 = cx.played().poe2();
-        let divine = self.out.divine(cx.played());
-        let mut x = At { now: cx.now(), look: None, cx };
+        let poe2 = self.poe2;
+        let mut x = At::new(cx);
         let b = self.book();
-        (b.league, b.divine) = (x.cx.played().league.to_string(), divine);
+        let league = &*x.cx.played().league;
+        if *b.league != *league { (b.league, b.divine, b.undated) = (league.into(), None, vec![]) }
+        b.divine = x.cx.prices().worth("Divine Orb").or(b.divine);
         f(b, &mut x);
-        let look = x.look;
+        let At { look, deaths, .. } = x;
+        ask_deaths(cx, poe2, deaths);
         if let Some((n, map)) = look { read_mods(cx, self.poe2, n, map, 0) }
         self.arm(cx);
         cx.changed();
@@ -324,7 +347,7 @@ impl Sessions {
     }
 }
 fn read_mods(cx: &mut Cx<Sessions>, poe2: bool, n: u64, map: crate::deaths::Entry, i: usize) {
-    cx.ask_later(Lane::Sites, "area-mods-read", json!({ "delayMs": LOOKS[i] }), move |said, me, cx| {
+    cx.ask_later(Lane::Aside, "area-mods-read", json!({ "delayMs": LOOKS[i] }), move |said, me, cx| {
         let Some(b) = me.books[usize::from(poe2)].as_mut().filter(|b| cx.played().poe2() == poe2 && b.look == n && b.rec.deaths.here() == map.key) else { return };
         let read: Value = said.ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         if read["ocrMissing"] == true { b.blind = true; return }
@@ -394,11 +417,12 @@ impl Feature for Sessions {
     fn log(&mut self, log: Log<'_>, cx: &mut Cx<Self>) { self.hear(cx, |b, x| b.lines(log.lines(), log.live(), x)) }
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {
         if was.game == cx.played().game { return }
-        let x = At { now: cx.now(), look: None, cx };
+        let x = At::new(cx);
         if let Some(b) = &mut self.books[usize::from(was.poe2())] { b.save_draft(true, &x) }
         // The other game's: read before its log comes.
         self.hear(cx, |b, x| b.wake(x));
     }
+    fn prices(&mut self, cx: &mut Cx<Self>) { self.hear(cx, |b, x| b.priced(x)) }
     fn settings(&mut self, cx: &mut Cx<Self>) {
         self.read_skip(cx);
         self.hear(cx, |b, x| b.show(x));
@@ -419,8 +443,11 @@ impl Feature for Sessions {
     }
     fn tick(&mut self, cx: &mut Cx<Self>) {
         // Also a session of the game you changed from.
-        let mut x = At { now: cx.now(), look: None, cx };
-        if let Some(b) = &mut self.books[usize::from(!cx.played().poe2())] { b.wake(&mut x) }
+        let other = !cx.played().poe2();
+        let mut x = At::new(cx);
+        if let Some(b) = &mut self.books[usize::from(other)] { b.wake(&mut x) }
+        let deaths = x.deaths;
+        ask_deaths(cx, other, deaths);
         self.hear(cx, |b, x| b.wake(x));
     }
     fn docs(&mut self) -> Vec<&mut dyn Kept> {
@@ -432,10 +459,14 @@ impl Feature for Sessions {
     }
     /// The map you're in isn't ended here: its lines are read again next time.
     fn stop(&mut self, cx: &mut Cx<Self>) {
-        let x = At { now: cx.now(), look: None, cx };
-        for b in self.books.iter_mut().flatten() {
-            b.save_draft(true, &x);
-            if b.deaths_dirty { b.sync_deaths(&x) }
+        for i in 0..self.books.len() {
+            let mut x = At::new(cx);
+            if let Some(b) = &mut self.books[i] {
+                b.save_draft(true, &x);
+                if b.deaths_dirty { b.sync_deaths(&mut x) }
+            }
+            let deaths = x.deaths;
+            ask_deaths(cx, i == 1, deaths);
         }
     }
 }

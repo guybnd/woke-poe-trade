@@ -297,7 +297,7 @@ mod linux {
             let market = Market { client, prices: Arc::new(prices) };
             let f = self::files(kept.clone(), poe2);
             cx.set_global(woke_panel::ties::Ties { market: Some(market.clone()), sources: Some(sources.clone()), kit: Some(kit.clone()), menu: Some(Rc::new(Menu)), stash: Some(Arc::new(woke_panel::ties::Stash::new({ let f = f.clone(); move |l| f(if poe2 { "poe2-stash" } else { "stash-cache" }, &serde_json::json!({ "league": l })) }))),
-                files: Some(f.clone()), bosses: woke_net::nightmare::BossRuns::read(settings["widgets"].as_array().and_then(|l| l.iter().find(|w| w["wmType"] == "woke-boss-runs")).unwrap_or(&serde_json::Value::Null)).into() });
+                files: Some(f.clone()), bosses: woke_boss_runs::prefs::Prefs::read(settings["widgets"].as_array().and_then(|l| l.iter().find(|w| w["wmType"] == "woke-boss-runs")).unwrap_or(&serde_json::Value::Null), false).into() });
             let tips = KeptTips::host(cx);
             let folds = Arc::new(Folds::open(&kept));
             let stand = cx.new(|cx| Stand { kit, market, sources, league, leagues, settings: Rc::new(RefCell::new(settings)), shown: None, last: RefCell::default(), right: true, at: Default::default(), text: String::new(), asked: Instant::now(), pinned: false, active: false, files: f, tips, keys: cx.focus_handle(), heard: vec![], folds });

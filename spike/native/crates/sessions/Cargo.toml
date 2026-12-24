@@ -17,3 +17,4 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [dev-dependencies]
 flate2 = "1"
+woke-net = { path = "../net" }

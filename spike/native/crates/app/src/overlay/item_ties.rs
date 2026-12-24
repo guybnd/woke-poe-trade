@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::cell::Cell;
 use woke_panel::ties::{MenuTies, Stash, Ties, Undo};
 use woke_dock::Shared;
-use woke_net::nightmare::BossRuns;
+use woke_boss_runs::prefs::Prefs as BossRuns;
 use woke_settings::Settings;
 
 const MARKET: &str = "woke-market-tracker";
@@ -119,7 +119,7 @@ impl Overlay {
         let (market, sources) = self.market.clone().unzip();
         // PoE 2: what stash sync read of the public tabs. Both are the saved copy, no call to the game's site.
         let files = self.host.clone();
-        let bosses = BossRuns::read(self.settings.borrow().widget(BOSS_RUNS));
+        let bosses = BossRuns::read(self.settings.borrow().widget(BOSS_RUNS), false);
         let (host, op) = (self.host.clone(), if self.game == woke_core::Game::Poe2 { "poe2-stash" } else { "stash-cache" });
         let stash = Stash::new(move |league| super::checks::ask(&host, op, &json!({ "league": league })).filter(|v| op != "poe2-stash" || v["league"] == league));
         cx.set_global(Ties { market, sources, kit: self.books.as_ref().map(|b| b.kit.clone()), menu: Some(Rc::new(menu)), stash: Some(Arc::new(stash)), files: Some(Arc::new(move |op, args| super::checks::ask(&files, op, args))), bosses: Arc::new(bosses) });

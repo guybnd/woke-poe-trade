@@ -15,10 +15,10 @@ pub struct Quote { pub chaos: f64, pub listings: f64 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spread { pub min: f64, pub median: f64, pub max: f64, pub count: usize }
 
-pub trait Prices {
+pub trait Prices: Send + Sync {
     fn price(&self, name: &str, variant: Option<&str>) -> Option<f64>;
-    /// The row `price` reads is a thin market.
-    fn thin(&self, name: &str, variant: Option<&str>) -> bool;
+    /// The days without a price of the row `price` reads, when they make it a thin market.
+    fn thin(&self, name: &str, variant: Option<&str>) -> Option<u32>;
     /// `skip_thin`: without the thin ones.
     fn variants(&self, name: &str, skip_thin: bool) -> Option<Spread>;
     /// Each of its rows is a thin market.
@@ -29,7 +29,7 @@ pub trait Prices {
 pub struct NoPrices;
 impl Prices for NoPrices {
     fn price(&self, _: &str, _: Option<&str>) -> Option<f64> { None }
-    fn thin(&self, _: &str, _: Option<&str>) -> bool { false }
+    fn thin(&self, _: &str, _: Option<&str>) -> Option<u32> { None }
     fn variants(&self, _: &str, _: bool) -> Option<Spread> { None }
     fn all_thin(&self, _: &str) -> bool { false }
     fn quote(&self, _: &str) -> Option<Quote> { None }
@@ -37,8 +37,9 @@ impl Prices for NoPrices {
 
 fn cheapest<'a>(rows: impl Iterator<Item = &'a Counted>) -> Option<&'a Counted> { rows.reduce(|m, r| if r.chaos < m.chaos { r } else { m }) }
 
+type Quotes = Box<dyn Fn(&str) -> Option<Quote> + Send + Sync>;
 /// PoE 1's rows by name.
-pub struct Poe1 { rows: Vec<Counted>, by_name: HashMap<Arc<str>, Vec<u32>>, quotes: HashMap<String, Quote> }
+pub struct Poe1 { rows: Vec<Counted>, by_name: HashMap<Arc<str>, Vec<u32>>, quotes: Quotes }
 impl Poe1 {
     pub fn new(book: &PriceBook, cards: Option<&CardChances>) -> Poe1 {
         let rows = counted(book, cards);
@@ -49,11 +50,10 @@ impl Poe1 {
                 None => { by_name.insert(r.row.name.as_str().into(), vec![i as u32]); }
             }
         }
-        Poe1 { rows, by_name, quotes: HashMap::new() }
+        Poe1 { rows, by_name, quotes: Box::new(|_| None) }
     }
     /// The trade site's prices, by name.
-    pub fn quoted(mut self, quotes: HashMap<String, Quote>) -> Poe1 { self.quotes = quotes; self }
-    pub fn set_quotes(&mut self, quotes: HashMap<String, Quote>) { self.quotes = quotes }
+    pub fn quoted(mut self, quotes: impl Fn(&str) -> Option<Quote> + Send + Sync + 'static) -> Poe1 { self.quotes = Box::new(quotes); self }
     fn named(&self, name: &str) -> impl Iterator<Item = &Counted> { self.by_name.get(name).into_iter().flatten().map(|i| &self.rows[*i as usize]) }
     /// The variant asked for, else the plain row, else the one a map drop has,
     /// else the cheapest: what it's worth is never made more of than it is.
@@ -83,7 +83,7 @@ impl Poe1 {
 fn is_thin(r: &Counted) -> bool { r.gaps >= THIN_GAPS }
 impl Prices for Poe1 {
     fn price(&self, name: &str, variant: Option<&str>) -> Option<f64> { self.row(name, variant).map(|r| r.chaos) }
-    fn thin(&self, name: &str, variant: Option<&str>) -> bool { self.row(name, variant).is_some_and(is_thin) }
+    fn thin(&self, name: &str, variant: Option<&str>) -> Option<u32> { self.row(name, variant).filter(|r| is_thin(r)).map(|r| r.gaps) }
     fn variants(&self, name: &str, skip_thin: bool) -> Option<Spread> {
         let mut all: Vec<f64> = self.named(name).filter(|r| !skip_thin || !is_thin(r)).map(|r| r.chaos).collect();
         all.sort_by(f64::total_cmp);
@@ -92,7 +92,7 @@ impl Prices for Poe1 {
         Some(Spread { min: all[0], median, max: *all.last()?, count: all.len() })
     }
     fn all_thin(&self, name: &str) -> bool { self.named(name).next().is_some() && self.named(name).all(is_thin) }
-    fn quote(&self, name: &str) -> Option<Quote> { self.quotes.get(name).copied() }
+    fn quote(&self, name: &str) -> Option<Quote> { (self.quotes)(name) }
 }
 
 /// PoE 2: one price a name. An exchange row, else a unique's cheapest on a base
@@ -108,7 +108,7 @@ impl Prices for Poe2 {
         rows.iter().filter(|r| (only_runic || !runic(r)) && r.chaos > 0.).map(|r| r.chaos).reduce(f64::min)
             .or_else(|| self.0.find(&Query::new("UNIQUE", name, None)).map(|f| f.row.chaos))
     }
-    fn thin(&self, _: &str, _: Option<&str>) -> bool { false }
+    fn thin(&self, _: &str, _: Option<&str>) -> Option<u32> { None }
     fn variants(&self, name: &str, _: bool) -> Option<Spread> { self.price(name, None).map(|p| Spread { min: p, median: p, max: p, count: 1 }) }
     fn all_thin(&self, _: &str) -> bool { false }
     /// The trade site isn't asked for these in PoE 2.

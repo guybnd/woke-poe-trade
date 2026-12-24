@@ -326,11 +326,6 @@ fn deaths_behind_a_space_are_read() {
         put(&dir, file, "\n {\"deaths\":[{\"id\":1}],\"runs\":[2]}");
         let app = Background::new(dir.clone(), game, Arc::new(|_: &str, _: Value| ()));
         assert_eq!(ask(&app, "death-recap-read", Value::Null), json!({ "deaths": [{ "id": 1 }], "runs": [2] }));
-        // The other game's, by its name.
-        let other = if game == Game::Poe2 { "poe1" } else { "poe2" };
-        ask(&app, "death-recap-write", json!({ "game": other, "deaths": [7], "runs": [] }));
-        assert_eq!(ask(&app, "death-recap-read", json!({ "game": other }))["deaths"], json!([7]));
-        assert_eq!(ask(&app, "death-recap-read", json!({ "game": game.id() }))["deaths"], json!([{ "id": 1 }]));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

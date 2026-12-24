@@ -10,8 +10,9 @@ use woke_feature::log::Opened;
 use woke_feature::{App, Asked, Features, Handle, Played, Sound, topics};
 use woke_play::areas::Table;
 use woke_play::clock::{day_key, line_time, local_date, time_of_day};
-use woke_sessions::feature::{Do, KIND, Outside, Sessions, State};
-use woke_settings::{Game, Settings};
+use woke_sessions::feature::{Do, Outside, Sessions, State};
+use woke_net::prices::book::PriceBook;
+use woke_settings::Game;
 
 fn public() -> std::path::PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public") }
 struct Rest;
@@ -22,7 +23,6 @@ impl Outside for Rest {
         Some(D[i].get_or_init(|| Arc::new(GameData::load(&public(), g).unwrap())).clone())
     }
     fn areas(&self) -> Option<Table> { Table::read(&std::fs::read(public().join("data/poe2/areas.json")).unwrap()).ok() }
-    fn divine(&self, _: &Played) -> Option<f64> { Some(150.) }
 }
 
 #[derive(Default)]
@@ -30,14 +30,14 @@ struct Fake { settings: Mutex<Arc<Value>>, docs: Mutex<HashMap<String, Value>>, 
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
     fn change(&self, _: &mut dyn FnMut(&mut Value)) {}
-    fn ask(&self, op: &str, args: &Value) -> Asked {
+    fn ask(&self, game: Option<Game>, op: &str, args: &Value) -> Asked {
         if op == "area-mods-read" {
             self.looks.lock().unwrap().push(args.clone());
             return Ok(json!({ "lines": *self.screen.lock().unwrap() }).to_string())
         }
         if self.locked.load(SeqCst) { return Err("held by another program".into()) }
         let mut docs = self.docs.lock().unwrap();
-        let at = format!("{}/{}", args["collection"].as_str().unwrap_or("deaths"), args["key"].as_str().unwrap_or(args["game"].as_str().unwrap_or("?")));
+        let at = format!("{}/{}", args["collection"].as_str().unwrap_or("deaths"), args["key"].as_str().unwrap_or(if game == Some(Game::Poe2) { "poe2" } else { "poe1" }));
         Ok(match op {
             "doc-get-strict" | "doc-get" => docs.get(&at).unwrap_or(&Value::Null).to_string(),
             "doc-put" => { docs.insert(at, args["value"].clone()); "true".into() }
@@ -55,6 +55,7 @@ impl App for Fake {
     fn search_stash(&self, _: &str) {}
     fn sound(&self, _: Sound) {}
     fn open(&self, _: &str, _: Value) {}
+    fn link(&self, _: &str) {}
     fn alert(&self, _: &str, _: &str) {}
     fn tell_page(&self, _: &str, _: Value) {}
     fn log(&self, line: &str) { panic!("{line}") }
@@ -63,16 +64,15 @@ impl Fake {
     fn doc(&self, at: &str) -> Value { self.docs.lock().unwrap().get(at).cloned().unwrap_or_default() }
     fn has(&self, at: &str, v: Value) { self.docs.lock().unwrap().insert(at.into(), v); }
 }
-fn settings(on: bool) -> Settings {
-    let mut s = Settings::new(Game::Poe1, json!({ "widgets": [{ "wmId": 3, "wmType": KIND }] }));
-    let id = s.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == KIND)).unwrap().id.clone();
-    s.set_module(&id, on);
-    s
+fn prices(game: Game) -> Arc<PriceBook> {
+    let text = json!({ "currencyOverviews": [{ "type": "Currency", "lines": [{ "name": "Divine Orb", "chaos": 150., "graph": [] }] }] }).to_string();
+    Arc::new(PriceBook::read(text, if game == Game::Poe2 { "Dawn" } else { "Mirage" }, game == Game::Poe2, 1.).unwrap())
 }
 fn start(app: &Arc<Fake>, game: Game) -> (Features, Handle<Sessions>) {
     let all = Features::new(app.clone(), Played::new(game, "Mirage"));
     let h = all.add(|| Sessions::new(Arc::new(Rest)));
-    all.settings(&settings(true));
+    all.settings(&|_| true);
+    all.prices(prices(game));
     (all, h)
 }
 fn until(what: &str, h: &Handle<Sessions>, f: impl Fn(&State) -> bool) -> Arc<State> {
@@ -129,14 +129,14 @@ fn an_evening_with_the_app_closed_and_then_a_map() {
         let (text, tier) = checked_item(two);
         all.told(topics::ITEM, &json!({ "text": text }));
         let (id, name, level) = if two { ("MapRiverhold", "[SCENE] Set Source [Riverhold]", 64 + tier) } else { ("MapWorldsStrand", ": You have entered Strand.", 84) };
-        all.log_lines(&[ago(0, &area(id, level, 99)), ago(0, name)], 10);
+        all.log_lines("a", &[ago(0, &area(id, level, 99)), ago(0, name)], line_time, 10);
         let s = until("the live map", &h, |s| s.live.is_some() && s.deaths.runs.len() == 1);
         assert_eq!(s.live.as_ref().unwrap().maps.len(), 1);
         assert!(s.deaths.runs[0].by_tier || !two);
         // Every map saved comes in with the older ones while Map history is open.
         h.act(Do::History(true));
         until("the history", &h, |s| s.all.as_ref().is_some_and(|a| a.len() == 2));
-        all.log_lines(&[ago(-1, &area("MapWorldsCemetery", 84, 100))], 12);
+        all.log_lines("a", &[ago(-1, &area("MapWorldsCemetery", 84, 100))], line_time, 12);
         until("one more in it", &h, |s| s.all.as_ref().is_some_and(|a| a.len() == 3));
         assert!(all.stop(Duration::from_secs(5)));
         // All of it is in the files, by the names today's app reads.
@@ -175,7 +175,7 @@ fn the_mods_on_the_screen() {
     *app.screen.lock().unwrap() = vec!["Monsters are Hexproof".into(), "Players are Cursed with Enfeeble".into(), "Area is corrupted".into()];
     let (all, h) = start(&app, Game::Poe1);
     all.log_opened(log(&app, "a", false));
-    all.log_lines(&[ago(0, &area("MapWorldsStrand", 84, 99)), ago(0, ": You have entered Strand.")], 2);
+    all.log_lines("a", &[ago(0, &area("MapWorldsStrand", 84, 99)), ago(0, ": You have entered Strand.")], line_time, 2);
     let s = until("the list", &h, |s| s.deaths.runs.len() == 1);
     assert!(s.deaths.runs[0].mods.iter().any(|m| m.matcher == "Monsters are Hexproof"));
     until("both looks", &h, |_| app.looks.lock().unwrap().len() == 2);
@@ -214,12 +214,12 @@ fn changing_games_keeps_each_ones_own() {
     let app = Arc::new(Fake::default());
     let (all, h) = start(&app, Game::Poe1);
     all.log_opened(log(&app, "a", false));
-    all.log_lines(&[ago(1, &area("MapWorldsStrand", 84, 5)), ago(1, ": Zed has been slain.")], 2);
+    all.log_lines("a", &[ago(1, &area("MapWorldsStrand", 84, 5)), ago(1, ": Zed has been slain.")], line_time, 2);
     until("one", &h, |s| s.live.is_some() && s.deaths.deaths.len() == 1);
     // At once, before the death was written.
     all.played(Played::new(Game::Poe2, "Dawn"));
     all.log_opened(Opened { path: "b".into(), poe2: true, id: 2, at: 0 });
-    all.log_lines(&[ago(0, &area("MapRiverhold", 80, 6)), ago(0, "[SCENE] Set Source [Riverhold]")], 2);
+    all.log_lines("b", &[ago(0, &area("MapRiverhold", 80, 6)), ago(0, "[SCENE] Set Source [Riverhold]")], line_time, 2);
     let s = until("the other", &h, |s| s.poe2 && s.live.is_some());
     assert!(s.deaths.deaths.is_empty());
     assert!(all.stop(Duration::from_secs(5)));
