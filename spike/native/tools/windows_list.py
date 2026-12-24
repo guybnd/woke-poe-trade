@@ -10,7 +10,7 @@ WHO = {"test": "a", "script": "b", "person": "c", "guy": "d"}
 GROUPS = {"a": "needs no Windows test", "b": "can be scripted", "c": "needs a person at the laptop", "d": "needs the real game or Guy's sign-in"}
 RUNS, PARTS = {}, []
 # Not to be run yet: they would read or write the real user's folders. Out of windows-list.json.
-HELD = {"import", "filter-in-game"}
+HELD = {"import", "filter-in-game", "desktop"}
 
 def R(run, start): RUNS[run] = start
 def slug(t): return re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")
@@ -40,7 +40,8 @@ for p in PARTS: rows.setdefault(p["row"], []).append(p)
 group = {n: max(WHO[p["who"]] for p in ps) for n, ps in rows.items()}
 for n, ps in rows.items():
     played = {g for p in ps for g in p["games"]}
-    assert played == {g for g, c in ((1, "PoE 1"), (2, "PoE 2")) if left[n][c] != "-"}, f"{n}: a game is left out"
+    # Of a partly proven row only what's left is listed, so a game can be done already.
+    assert gaps.how(left[n]) == "partly" or played == {g for g, c in ((1, "PoE 1"), (2, "PoE 2")) if left[n][c] != "-"}, f"{n}: a game is left out"
 count = {g: sum(v == g for v in group.values()) for g in GROUPS}
 here = Path(__file__).parent.parent
 (here / "windows-list.json").write_text(json.dumps(dict(runs={r: s for r, s in RUNS.items() if r not in HELD}, parts=[p | {"group": group[p["row"]]} for p in PARTS if p["run"] not in HELD], not_sorted_yet=missing), indent=1, ensure_ascii=False) + "\n")
@@ -55,7 +56,7 @@ cell = lambda t: t.replace("|", "\\|")
 for run, start in RUNS.items():
     some = [p for p in PARTS if p["run"] == run]
     if not some: continue
-    if run in HELD: start = "**Don't run this yet.** It would use the real user's folders, not made-up ones."
+    if run in HELD: start = "**Don't run this yet**, not before native-spike-test-guard is in the build: until then it would use the real user's folders. " + start
     out += [f"## Run `{run}`", "", start, "", "| Id | Row | Group | Games | Who | Steps | What proves it | Needs first |", "|---|---|---|---|---|---|---|---|"]
     out += ["| " + " | ".join(cell(c) for c in (f"`{p['id']}`", p["row"], group[p["row"]], games(p), p["who"], p["steps"] or "none", p["proof"], p["needs"] or "nothing")) + " |" for p in some] + [""]
 (here / "WINDOWS-LIST.md").write_text("\n".join(out).rstrip() + "\n")
