@@ -17,6 +17,7 @@ const SCENES: Array<[string, string, [number, number], string | null]> = [
 
 for (const set of ['plain', 'carried']) {
   test(`expedition ${set}`, async ({ overlay }) => {
+    if (process.env.WOKE_LOOK) await overlay.page.addInitScript(l => { const [text, solid] = l.split(','); localStorage.setItem('woke.textScale', text); localStorage.setItem('woke.panelOpacity', solid) }, process.env.WOKE_LOOK)
     fs.mkdirSync(out, { recursive: true })
     await routePoe2(overlay)
     const mine = set === 'plain' ? {} : { carried: ['power', 'tidal'], weights: { moon: 6, stone: 5, earth: 0.5 } }

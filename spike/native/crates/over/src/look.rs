@@ -115,3 +115,5 @@ pub fn star_ground() -> Img {
     });
     gpui::img(ROUND.clone())
 }
+/// A line of text this size, at the player's text size.
+pub fn high(size: Pixels) -> Pixels { woke_ui::look::tall((size * LINE_HEIGHT).as_f32()) }

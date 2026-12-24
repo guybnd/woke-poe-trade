@@ -21,6 +21,7 @@ mod unid_art;
 mod edits;
 mod files;
 mod gem_versions;
+mod group;
 mod header;
 mod item_menu;
 pub mod item_tip;
@@ -28,6 +29,7 @@ mod list;
 mod listings;
 mod listing_words;
 mod map_strip;
+mod cluster;
 mod magic_menu;
 mod maps;
 mod menu;
@@ -167,6 +169,7 @@ pub struct Panel {
     item_menu: Option<item_menu::ItemMenu>,
     /// "Magic items: use base type?", where it was opened.
     magic_menu: Option<Point<Pixels>>,
+    cluster: Option<cluster::ClusterList>,
     keep_magic: Option<KeepMagicBase>,
     /// When the mouse last left the filters, and whether it is on Search.
     left: Option<std::time::Instant>,
@@ -214,7 +217,7 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), item_menu: None, magic_menu: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: Default::default(), extras: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), item_menu: None, magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: Default::default(), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), no_trade: vec![],
             web: Web::default(), signed_in_anyway: false, door_clock: None,
         };

@@ -116,6 +116,7 @@ impl Panel {
         let keys = Keys { ctrl: what == "only", alt: what == "not" };
         match (what, id) {
             ("click" | "only" | "not", Some(id)) => self.click(id, keys, cx),
+            ("fold", Some(id)) => self.edit(cx, |p| p.fold_group(id)),
             ("menu", Some(id)) => self.open_menu(id, gpui::point(px(150.), px(230.)), cx),
             ("area", _) => if let Some(id) = self.searches().into_iter().find(|id| *id == text) { self.switch_preset(id, cx) },
             ("type", _) => self.type_added(text, false, window, cx),
@@ -136,6 +137,7 @@ impl Panel {
             ("list" | "take", _) => self.unid_step(what, cx),
             ("scope", _) => self.swap_scope(cx),
             ("unid-chip", _) => { if let Some(u) = &mut self.preset_mut().filters.unidentified { u.disabled = !u.disabled } self.changed(cx); self.unid_clicked(cx) }
+            ("cluster" | "cluster-key" | "cluster-take", _) => self.cluster_step(what, text, window, cx),
             ("magic-menu", _) => self.open_magic_menu(gpui::point(px(60.), px(60.)), cx),
             ("tour", _) => { self.start_tour(); cx.notify() }
             ("next", _) => self.tour_next(cx),

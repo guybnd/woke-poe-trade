@@ -2,7 +2,7 @@ pub mod eldritch;
 pub mod item_filters;
 mod notable_order;
 pub mod magic_base;
-mod cluster_types;
+pub(crate) mod cluster_types;
 pub mod pick_list;
 pub mod pickers;
 pub mod poe2;

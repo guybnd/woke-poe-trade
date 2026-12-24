@@ -100,7 +100,8 @@ pub trait Pc {
     /// Since any fixed moment.
     fn now(&self) -> Duration;
     fn front(&self) -> Front;
-    fn game_to_front(&mut self);
+    /// False: Windows refused, so it won't come.
+    fn game_to_front(&mut self) -> bool;
     /// Ctrl, Shift and Alt keys that are down, each side by itself.
     fn held(&self) -> Vec<u16>;
     /// All at once, with nothing of the player's in between. False: none got through.
@@ -251,7 +252,9 @@ impl GameActions {
         if let Step::Start = step {
             match pc.front() {
                 Front::Game => step = Step::Type { since: now },
-                Front::Overlay | Front::Nobody => { pc.game_to_front(); return Some(Step::Focus { since: now, had: None }) }
+                // Refused, it's over at once: a click of the player's into the game mustn't set it off later.
+                Front::Overlay | Front::Nobody if !pc.game_to_front() => return dropped(job, out, "the game didn't take the keyboard"),
+                Front::Overlay | Front::Nobody => return Some(Step::Focus { since: now, had: None }),
                 Front::Coming => return Some(Step::Focus { since: now, had: None }),
                 Front::Other => return dropped(job, out, "the game doesn't have the keyboard"),
             }
@@ -450,7 +453,7 @@ mod tests {
     /// A PC with a game that answers keys as PoE does: Ctrl+C writes the item
     /// under the mouse, Ctrl+V reads the clipboard, both a little later.
     struct Fake {
-        t: Duration, front: Front, /** When the game gets the keyboard after it's asked. */ comes_in: Option<Duration>, coming: Option<Duration>,
+        t: Duration, front: Front, /** When the game gets the keyboard after it's asked. */ comes_in: Option<Duration>, /** Windows says no when it is asked. */ refused: bool, coming: Option<Duration>,
         clip: Kept, seq: u32, /** Held by another program. */ locked: bool, held: Vec<u16>,
         under_mouse: Option<String>, lag: Duration, later: Vec<(Duration, u16)>,
         sent: Vec<Key>, copies: Vec<(bool, bool)>, pasted: Vec<Kept>, no_keys: bool,
@@ -458,7 +461,7 @@ mod tests {
     }
     impl Fake {
         fn new() -> Fake {
-            Fake { t: ms(60_000), front: Front::Game, comes_in: Some(ms(30)), coming: None, clip: Kept::Text("mine".into()), seq: 1, locked: false, held: vec![],
+            Fake { t: ms(60_000), front: Front::Game, comes_in: Some(ms(30)), refused: false, coming: None, clip: Kept::Text("mine".into()), seq: 1, locked: false, held: vec![],
                 under_mouse: None, lag: ms(10), later: vec![], sent: vec![], copies: vec![], pasted: vec![], no_keys: false, lost_on_write: false }
         }
         fn put(&mut self, k: Kept) { self.clip = k; self.seq += 1 }
@@ -479,7 +482,12 @@ mod tests {
     impl Pc for Fake {
         fn now(&self) -> Duration { self.t }
         fn front(&self) -> Front { self.front }
-        fn game_to_front(&mut self) { self.front = Front::Coming; self.coming = self.comes_in.map(|d| self.t + d) }
+        fn game_to_front(&mut self) -> bool {
+            if self.refused { return false }
+            self.front = Front::Coming;
+            self.coming = self.comes_in.map(|d| self.t + d);
+            true
+        }
         fn held(&self) -> Vec<u16> { self.held.clone() }
         fn send(&mut self, keys: &[Key]) -> bool {
             assert_eq!(self.front, Front::Game, "typed into another window");
@@ -621,6 +629,14 @@ mod tests {
         let mut out = a.asked(chat("hello"), false, &mut pc);
         out.extend(run(&mut a, &mut pc, 3000));
         assert_eq!((drops(&out), pc.sent.len()), (1, 0));
+        // Windows refuses, as with no key or click behind it: told at once, and nothing
+        // is left to be typed when the player clicks into the game right after.
+        let (mut a, mut pc) = (with_restore(), Fake::new());
+        (pc.front, pc.refused) = (Front::Nobody, true);
+        assert_eq!(drops(&a.asked(chat("hello"), false, &mut pc)), 1);
+        pc.front = Front::Game;
+        run(&mut a, &mut pc, 3000);
+        assert!(pc.sent.is_empty() && pc.clip == mine() && a.wait().is_none());
         let (mut a, mut pc) = (with_restore(), Fake::new());
         pc.front = Front::Other;
         assert_eq!(drops(&a.asked(chat("hello"), false, &mut pc)), 1);

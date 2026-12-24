@@ -618,3 +618,18 @@ fn a_card_is_320_wide_unless_said() {
         assert_eq!(c.look("lab").unwrap().card_width, 600.);
     }
 }
+
+/// Nothing holds the overlay over a game with nothing to show. A log that isn't found is told, by its icon.
+#[test]
+fn a_fresh_start_shows_nothing_until_something_is_wrong() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        c.from_page(&json!({ "icons": [], "problems": [], "kept": null, "pins": "[]" }));
+        assert!(!c.wanted() && c.names() == "nothing");
+        c.from_page(&json!({ "icons": [], "problems": [{ "key": "client-log", "text": "Client.txt isn't found yet" }] }));
+        assert!(c.wanted());
+        assert_eq!(c.names(), "toolkit");
+        c.from_page(&json!({ "icons": [], "problems": [] }));
+        assert!(!c.wanted());
+    }
+}

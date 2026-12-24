@@ -22,4 +22,5 @@ def line(some):
 print(" / ".join(STATES), "[being built, with code on its own branch]")
 print("all:", line(rows))
 for a in AREAS: print(f"{a}:", line([r for r in rows if r["Area"] == a]))
-print("done and proven on Windows:", sum(r["State"] == "done" and r["Proven on Windows"].startswith("yes") for r in rows))
+proven = lambda a, how: sum(r["State"] == "done" and r["Area"] in a and r["Proven on Windows"].startswith(how) for r in rows)
+for name, a in [("all", AREAS)] + [(a, [a]) for a in AREAS]: print(f"done and proven on Windows, {name}: {proven(a, 'yes')}, partly {proven(a, 'partly')}, fails {proven(a, 'fails')}")

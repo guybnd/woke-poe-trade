@@ -3,8 +3,11 @@
 //! Everything is measured once when the tooltip opens; drawing only places it.
 #[path = "item_tip_gem.rs"]
 mod gem;
+#[path = "item_tip_named.rs"]
+pub(crate) mod named;
 #[path = "item_tip_mods.rs"]
 mod mods;
+pub(crate) use mods::spot_box;
 #[path = "item_tip_text.rs"]
 pub(crate) mod text;
 
@@ -124,7 +127,7 @@ enum Block {
 
 struct Foot { stats: Vec<Rc<Rich>>, note: Option<Rc<Rich>> }
 
-struct ItemTip { look: Look, w: f32, head: Head, blocks: Vec<Block>, foot: Option<Foot> }
+struct ItemTip { look: Look, w: f32, head: Head, blocks: Vec<Block>, foot: Option<Foot>, strip: Option<named::Strip> }
 
 impl Head {
     fn read(tip: &TipItem, look: &Look, window: &Window) -> Head {
@@ -287,7 +290,7 @@ impl ItemTip {
         });
         let head = Head::read(&tip, &look, window);
         let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), foot.as_ref().map_or(0., Foot::width)]).fold(0., f32::max);
-        ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot }
+        ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot, strip: None }
     }
 }
 
@@ -341,7 +344,8 @@ impl Render for ItemTip {
         let look = self.look;
         div().p(px(GAP)).child(look.shell(self.w).child(self.head.draw(&look))
             .children(self.blocks.iter().enumerate().map(|(i, b)| b.draw().when(i > 0, |d| d.child(look.separator()))))
-            .children(self.foot.as_ref().map(|f| f.draw(&look))))
+            .children(self.foot.as_ref().map(|f| f.draw(&look)))
+            .children(self.strip.as_ref().map(|s| s.draw(look.edge))))
     }
 }
 
@@ -369,14 +373,14 @@ pub fn item_tip(data: Arc<GameData>, item: Arc<Value>) -> impl Fn(&mut Window, &
 
 /// A mod row's tiers (`ladder`: each tier's name, values and item level, with its colour).
 pub(crate) fn ladder_tip(poe2: bool, name: &str, sub: &str, ladder: &[([String; 3], Rgba)], sections: [Vec<(String, Rgba, Face)>; 2], window: &mut Window, cx: &mut App) -> AnyView {
-    let look = Look { name: MAGIC, ..Look::new(poe2, "NORMAL") };
+    let look = Look::new(poe2, "NORMAL");
     let head = Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, &look, window);
     let line = |text: &str, face: Face, color: Rgba| Rc::new(lay(&[span(text, face, color)], face, MAX - 2. - 28., false, window));
     let cell = |text: &String, color: Rgba| Rc::new(lay(&[span(text.as_str(), FOOT_FACE, color)], FOOT_FACE, MAX, true, window));
     let mut blocks = vec![Block::Lines(vec![line(sub, LINE_FACE, look.label)]), Block::Ladder(ladder.iter().map(|(t, color)| [cell(&t[0], *color), cell(&t[1], *color), cell(&t[2], *color)]).collect())];
     blocks.extend(sections.iter().filter(|s| !s.is_empty()).map(|s| Block::Lines(s.iter().map(|(t, color, face)| line(t, *face, *color)).collect())));
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None };
     cx.new(|_| view).into()
 }
 
@@ -402,7 +406,7 @@ pub fn words_tip(poe2: bool, frame: &'static str, name: String, sections: Vec<Ve
         }).collect();
         let head = Head::read(&tip, &look, window);
         let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-        let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None };
+        let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None };
         cx.new(|_| view).into()
     }
 }

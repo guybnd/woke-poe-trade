@@ -73,6 +73,7 @@ pub const NUM: &str = "Inter";
 pub const BODY: &str = "Fontin";
 pub const LABEL: &str = "Fontin SmallCaps";
 // Windows goes by the font's own name, Linux (pictures only) by its family.
+const OUTLINE_ICONS: &str = if cfg!(windows) { "Font Awesome 6 Free Regular" } else { "Font Awesome 6 Free" };
 pub const ICONS: &str = if cfg!(windows) { "Font Awesome 6 Free Solid" } else { "Font Awesome 6 Free" };
 
 static TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".into(), 1)])));
@@ -115,5 +116,13 @@ impl<T: Styled> Type for T {}
 
 /// A Font Awesome sign, as today's app uses.
 pub fn icon(code: char, size: Pixels) -> Div {
-    gpui::div().flex_none().font_family(ICONS).font_weight(FontWeight::NORMAL).text_size(size).line_height(size).child(code.to_string())
+    // Off Windows the solid and outline signs share one family name: the weight tells them apart.
+    sign(code, size, ICONS, if cfg!(windows) { FontWeight::NORMAL } else { FontWeight::BLACK })
+}
+/// A tick box: its empty one is an outline.
+pub fn tick_box(on: bool, size: Pixels) -> Div {
+    if on { icon('\u{f14a}', size) } else { sign('\u{f0c8}', size, OUTLINE_ICONS, FontWeight::NORMAL) }
+}
+fn sign(code: char, size: Pixels, family: &'static str, weight: FontWeight) -> Div {
+    gpui::div().flex_none().font_family(family).font_weight(weight).text_size(size).line_height(size).child(code.to_string())
 }
