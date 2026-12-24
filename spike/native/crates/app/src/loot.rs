@@ -9,7 +9,7 @@ use crate::paths;
 use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::*;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -29,12 +29,12 @@ pub fn game_of(g: Game) -> LootGame { if g == Game::Poe2 { LootGame::Poe2 } else
 
 /// What a filter needs of the price book. Reads a table, so off the window's
 /// thread. Asks for PoE 1's cluster jewel prices when they're due: they come later.
-pub fn market_of(book: &PriceBook, chances: Option<&CardChances>, clusters: Option<&Clusters>, league: &str, started: Option<f64>) -> ui::Market {
+pub fn market_of(book: &PriceBook, chances: Option<&CardChances>, clusters: Option<&Clusters>, league: &str, started: Option<f64>, public: &Path) -> ui::Market {
     let mut out = ui::Market { league: league.into(), at: book.updated_at, ..Default::default() };
     if book.is_empty() { return out }
     let snap = if book.poe2 { woke_loot::ninja::snapshot2(book) } else {
         let none = CardChances::default();
-        woke_loot::ninja::snapshot(book, chances.unwrap_or(&none), priced(clusters, league), &day1(&paths::data()))
+        woke_loot::ninja::snapshot(book, chances.unwrap_or(&none), priced(clusters, league), &day1(public))
     };
     let now = ui::store::now();
     let game = if book.poe2 { LootGame::Poe2 } else { LootGame::Poe1 };
@@ -60,8 +60,8 @@ pub fn editor(filter: Entity<Filter>, window: &mut Window, cx: &mut App) -> Enti
 }
 /// The Alt+F card, with the editor's own reload.
 pub fn card(filter: Entity<Filter>, cx: &mut App) -> Entity<ui::ItemCard> { cx.new(|cx| ui::ItemCard::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), cx)) }
-pub fn filter(game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<Filter> {
-    Filter::open(paths::data(), Disk::new(&paths::kept(), game_of(game)), game_of(game), data, Default::default(), cx)
+pub fn filter(public: PathBuf, game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<Filter> {
+    Filter::open(public, Disk::new(&paths::kept(), game_of(game)), game_of(game), data, Default::default(), cx)
 }
 /// Our filters lie in the app's own folder, where the game never looks: it has
 /// nothing to load, so its buttons stay hidden. True once they're in PoE's
@@ -96,6 +96,7 @@ pub fn run(args: &[String]) {
     let offline = time || flag("--offline");
     gpui_platform::application().run(move |cx| {
         crate::overlay::start(offline, cx);
+        woke_panel::item_tip::set_data_root(paths::data());
         cx.bind_keys([KeyBinding::new("escape", woke_panel::Escape, Some("Overlay"))]);
         let books = GameData::load(&paths::data(), game).ok().map(Arc::new);
         let (start, before) = (Instant::now(), memory());
@@ -104,7 +105,7 @@ pub fn run(args: &[String]) {
             window_bounds: Some(WindowBounds::centered(None, full, cx)), titlebar: (!time).then(Default::default), focus: !time, show: !time,
             kind: if time { WindowKind::PopUp } else { WindowKind::Normal }, ..Default::default()
         }, move |w, cx| cx.new(|cx| {
-            let filter = filter(game, books, cx);
+            let filter = filter(paths::data(), game, books, cx);
             let editor = editor(filter, w, cx);
             let events = cx.subscribe(&editor, |_, _, e, cx| match e { EditorEvent::Close => cx.quit() });
             Alone { editor, _events: events }
@@ -140,7 +141,7 @@ pub fn run(args: &[String]) {
             while heard.next().await.is_some() {
                 while heard.try_recv().is_ok() {}
                 let (book, chances, clusters, league) = (market.prices.book(), sources.chances.clone(), clusters.clone(), league.clone());
-                let m = cx.background_spawn(async move { market_of(&book, chances.as_deref(), Some(&clusters), &league, started) }).await;
+                let m = cx.background_spawn(async move { market_of(&book, chances.as_deref(), Some(&clusters), &league, started, &paths::data()) }).await;
                 filter.update(cx, |f, cx| f.set_market(m, cx));
             }
         }).detach();

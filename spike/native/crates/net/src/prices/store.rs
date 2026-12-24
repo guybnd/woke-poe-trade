@@ -87,7 +87,7 @@ struct Shared {
     wake: Condvar,
     last_good: Mutex<HashMap<String, Vec<Row>>>,
     store_dir: PathBuf,
-    data_dir: PathBuf,
+    data_dir: Mutex<PathBuf>,
     changed: Box<dyn Fn() + Send + Sync>,
 }
 
@@ -116,7 +116,7 @@ impl Prices {
             wake: Condvar::new(),
             last_good: Mutex::default(),
             store_dir,
-            data_dir,
+            data_dir: Mutex::new(data_dir),
             changed: Box::new(changed),
         });
         let ticking = shared.clone();
@@ -140,6 +140,11 @@ impl Prices {
         }
         (self.0.changed)();
         start(&self.0, true);
+    }
+
+    /// Newer game data, for the next load.
+    pub fn read_from(&self, data_dir: PathBuf) {
+        *lock(&self.0.data_dir) = data_dir;
     }
 
     /// Someone looks at prices: loads them if they are due.
@@ -222,7 +227,8 @@ fn poe1_text(c: &Inner, league: &str) -> Result<String, String> {
 }
 
 fn poe2_text(s: &Shared, league: &str, cancel: &Cancel) -> Result<String, String> {
-    let sources = poe2::sources(league, &poe2::read_groups(&s.data_dir));
+    let data_dir = lock(&s.data_dir).clone();
+    let sources = poe2::sources(league, &poe2::read_groups(&data_dir));
     let next = AtomicUsize::new(0);
     let answers: Mutex<Vec<Option<Value>>> = Mutex::new(vec![None; sources.len()]);
     std::thread::scope(|scope| {
@@ -245,7 +251,7 @@ fn poe2_text(s: &Shared, league: &str, cancel: &Cancel) -> Result<String, String
     let store = DaysStore(&s.store_dir);
     let mut days = store.load(league);
     // Read only in a new league's first week.
-    let day1 = crate::trade::leagues::poe2_league_start(league).and_then(|_| Day1Table::read(&s.data_dir));
+    let day1 = crate::trade::leagues::poe2_league_start(league).and_then(|_| Day1Table::read(&data_dir));
     let text = poe2::overviews(league, &answers, &mut lock(&s.last_good), &mut days, day1.as_ref(), now)?;
     store.save(league, &days);
     store.prune(now);

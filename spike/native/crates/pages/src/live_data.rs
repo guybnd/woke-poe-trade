@@ -33,6 +33,8 @@ pub const POE2: &[&str] = &[
 ];
 /// Downloads of older versions of the app.
 const OLD: [&str; 4] = ["all-games", "ru", "cmn-Hant", "ko"];
+/// The version file a download was made from, kept beside it.
+pub const SHEET: &str = "sheet.json";
 const MOST: usize = 32 * 1024 * 1024;
 const WAIT: Duration = Duration::from_secs(90);
 
@@ -46,10 +48,17 @@ type Found = Result<Option<i64>, String>;
 #[derive(Default)]
 struct Check { done: Mutex<Option<Found>>, told: Condvar }
 
-pub struct LiveData { root: PathBuf, fetch: Fetch, checking: Mutex<HashMap<&'static str, Arc<Check>>> }
+type Checks = Mutex<HashMap<&'static str, Arc<Check>>>;
+/// The native windows and every page ask for the same folder: one check at a time for all of them.
+fn checks(root: &Path) -> Arc<Checks> {
+    static ALL: Mutex<Option<HashMap<PathBuf, Arc<Checks>>>> = Mutex::new(None);
+    ALL.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_default().entry(root.into()).or_default().clone()
+}
+
+pub struct LiveData { root: PathBuf, fetch: Fetch, checking: Arc<Checks> }
 
 /// Without carriage returns, as the version file's hashes are made.
-fn hash(text: &str) -> String { Sha256::digest(text.replace("\r\n", "\n").as_bytes()).iter().map(|b| format!("{b:02x}")).collect() }
+pub fn hash(text: &str) -> String { Sha256::digest(text.replace("\r\n", "\n").as_bytes()).iter().map(|b| format!("{b:02x}")).collect() }
 fn gone(path: &Path) -> std::io::Result<()> {
     match std::fs::remove_dir_all(path) { Err(e) if e.kind() != ErrorKind::NotFound => Err(e), _ => Ok(()) }
 }
@@ -80,10 +89,17 @@ fn has(file: &Path, want: &str) -> Option<String> { std::fs::read_to_string(file
 fn write(e: impl std::fmt::Display) -> String { e.to_string() }
 
 impl LiveData {
-    pub fn new(kept: &Path, fetch: Fetch) -> LiveData { LiveData { root: kept.join("live-data"), fetch, checking: Mutex::default() } }
+    pub fn new(kept: &Path, fetch: Fetch) -> LiveData {
+        let root = kept.join("live-data");
+        LiveData { checking: checks(&root), root, fetch }
+    }
     pub fn root(&self) -> &Path { &self.root }
 
-    fn version(&self, dir: &str) -> Option<i64> { serde_json::from_slice::<Value>(&std::fs::read(self.root.join(dir).join("version.json")).ok()?).ok()?["version"].as_i64() }
+    fn version(&self, dir: &str) -> Option<i64> {
+        // Without it (an older download) the native windows can't tell whether it's whole.
+        if !self.root.join(dir).join(SHEET).is_file() { return None }
+        serde_json::from_slice::<Value>(&std::fs::read(self.root.join(dir).join("version.json")).ok()?).ok()?["version"].as_i64()
+    }
     fn get(&self, path: String) -> Result<String, String> {
         let got = within(&self.fetch, Request::get(HOST, path), WAIT).ok_or("GitHub stopped answering")??;
         if !got.ok() { return Err(format!("GitHub answered {}", got.status)) }
@@ -151,6 +167,7 @@ impl LiveData {
         // The page reloads item data only when these change.
         put("files.json", &Value::Object(wanted[..items].iter().map(|(n, _, h)| (n.trim_end_matches(".ndjson").to_string(), json!(h))).collect::<Map<_, _>>()).to_string())?;
         put("shared.json", &json!(wanted[items..].iter().map(|w| &w.0).collect::<Vec<_>>()).to_string())?;
+        put(SHEET, &sheet.to_string())?;
         put("version.json", &json!({ "version": version }).to_string())?;
         swap(&fresh, &target).map_err(write)?;
         Ok(Some(version))
