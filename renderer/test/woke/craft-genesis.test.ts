@@ -17,7 +17,7 @@ const poe2File = JSON.parse(readFileSync(join(DATA, 'poe2/mod-tiers.json'), 'utf
 const genesis = (p: ModPool) => p.unlocked.filter(m => /^Genesis /.test(m.pool ?? ''))
 
 describe('PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('has no Genesis pools', () => {
     const text = fixture('items/rare-body-armour-tiers.txt')
@@ -30,7 +30,7 @@ describe('PoE 1', () => {
 describe('PoE 2', () => {
   let poe2KindOf: KindOf
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })

@@ -7,11 +7,7 @@ let tessModule: any
 export let tessApi: any
 export let cv: any
 
-const langMap = new Map([
-  ['en', 'eng'],
-  ['ru', 'rus'],
-  // ['cmn-Hant', 'chi_tra'],
-])
+const langMap = new Map([['en', 'eng']])
 
 // `anyPlatform`: the OCR bench (ocr-bench/) runs this on Linux with images
 // it converts to BGRA itself.

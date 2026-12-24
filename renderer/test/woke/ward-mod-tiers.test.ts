@@ -32,7 +32,7 @@ const RUNIC_CROWN = [
 ].join('\n')
 
 describe('PoE 1 ward bases', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('have their own tier class: helmets, gloves and boots', () => {
     expect(tierClassKey('Helmet', { wd: [164, 189] })).toBe('Helmets_ward')
@@ -69,7 +69,7 @@ describe('PoE 1 ward bases', () => {
 describe('PoE 2 helmets keep their own kind', () => {
   let poe2KindOf: KindOf
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })

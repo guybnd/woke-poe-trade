@@ -28,9 +28,8 @@ The app isn't code-signed, so Windows SmartScreen may warn on first run: click *
   - ✔ Windowed Fullscreen, Windowed
   - ❌ Fullscreen
 - PoE language
-  - ✔ English, Russian, Korean, Traditional Chinese
-  - ❌ Portuguese, Thai, French, German, Spanish
-- The price check and settings follow your game's language; the newer tools are in English only for now
+  - ✔ English
+  - ❌ Any other: the app reads the game's English text only
 
 No Administrator rights required, but\
 ⚠ **If you run PoE client as Admin, OS security boundaries take effect.

@@ -22,11 +22,11 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   useGameReader(POE2_READER)
 })
 

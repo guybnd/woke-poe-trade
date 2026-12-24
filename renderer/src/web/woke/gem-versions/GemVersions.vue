@@ -53,7 +53,6 @@
 import { computed, inject, shallowRef, watch } from 'vue'
 import type { ParsedItem } from '@/parser'
 import type { ItemFilters } from '@/web/price-check/filters/interfaces'
-import { AppConfig } from '@/web/Config'
 import WPrice from '@/web/woke/ui/WPrice.vue'
 import WItemRow from '@/web/woke/ui/WItemRow.vue'
 import type { ItemTipRef } from '@/web/woke/ui/tooltip/item-tip'
@@ -145,7 +144,7 @@ function isSearched (v: GemVersion): boolean {
 
 function fieldsFor (v: GemVersion, gem: GemForms): VersionFields {
   if (v.own && copied) return rawClone(copied)
-  const next = fieldsOf(versionFilters(props.filters, v, gem, AppConfig().useIntlSite))
+  const next = fieldsOf(versionFilters(props.filters, v, gem))
   // Empower, Enlighten and Enhance have no quality box: don't add one.
   if (!props.filters.quality && v.quality <= 0) next.quality = undefined
   return next

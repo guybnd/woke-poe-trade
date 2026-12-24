@@ -21,7 +21,7 @@ vi.mock('@/web/Config', () => ({
   pushHostConfig: () => {}
 }))
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 const DIR = path.resolve(__dirname, '../../../../testing/fixtures/pob-poe2')
 const read = (file: string) => parseBuild(fs.readFileSync(path.join(DIR, file), 'utf8'))
 const build = read('Flameblast Gemling.xml')
@@ -39,7 +39,7 @@ const asCopied = () => {
   return kept.replace(/(Item Level: \d+\n--------\n)/, `$1${RUNES.map(l => `${l} (rune)`).join('\n')}\n--------\n`)
 }
 
-beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en'); useGameReader(POE2_READER) })
+beforeAll(async () => { Data.useGameData('poe2'); await Data.init(); useGameReader(POE2_READER) })
 
 it('copied in game, the rune is a rune and stays out of the total', () => {
   expect(parseItem(asCopied()).runeMods).toEqual(RUNES)

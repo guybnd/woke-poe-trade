@@ -85,8 +85,7 @@
 // see every mod Watcher's Eye can roll for them, pick some, and price a jewel
 // with them, in the price check or on the trade site. PoE 1 only.
 import { computed, nextTick, shallowRef, watch } from 'vue'
-import { ITEM_BY_REF } from '@/assets/data'
-import { AppConfig, poeWebApi, saveConfig } from '@/web/Config'
+import { poeWebApi, saveConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { WButton, WChip, WIcon, WInfo, WPanel, WSegmented, itemArt, vItemTip } from '../ui'
 import { vModTip } from '../ui/tooltip/mod-line-tip'
@@ -100,7 +99,7 @@ import { loadoutOf } from '../pob-builds/build-model'
 import JewelFoot from '../megalo/JewelFoot.vue'
 import JewelLoad from '../megalo/JewelLoad.vue'
 import SavedMenu from '../megalo/SavedMenu.vue'
-import { WATCHERS_EYE, WATCHERS_EYE_BASE, WE_AURAS, WE_MAX_MODS, auraOfGem, byAura, clampMin, weItemText, weMods, weRowParts, weTradeQuery } from './mods'
+import { WATCHERS_EYE, WE_AURAS, WE_MAX_MODS, auraOfGem, byAura, clampMin, weItemText, weMods, weRowParts, weTradeQuery } from './mods'
 import type { WeAura, WeMod } from './mods'
 import { weStatId } from './trade'
 import type { WatchersEyeWidget } from './widget'
@@ -239,11 +238,9 @@ const DEFAULT_NEED = 2
 const need = computed(() => Math.max(1, Math.min(config.atLeast ?? DEFAULT_NEED, WE_MAX_MODS, active.value.length)))
 // Fewer than all picks: a count search, which the price check can't do.
 const atLeast = computed(() => need.value < active.value.length ? need.value : null)
-// The price check reads the jewel's text in the client's language; this text is English.
-const english = computed(() => AppConfig().language === 'en')
-// The main button: Price check with all picks needed (English client), else
+// The main button: Price check with all picks needed, else
 // the trade site's count search. Never greyed for the Need setting.
-const priceMode = computed(() => atLeast.value == null && english.value)
+const priceMode = computed(() => atLeast.value == null)
 const matchOptions = computed(() => [1, 2, 3].map(n => ({
   value: String(n),
   label: String(n),
@@ -260,9 +257,7 @@ const ruleTip = computed(() => {
 const searchTip = computed(() => {
   if (!active.value.length) return 'Pick mods to search'
   if (priceMode.value) return "One trade search for a Watcher's Eye with all picked mods, in the price check"
-  return english.value
-    ? `Opens the trade site: at least ${need.value} of the ${active.value.length} picks`
-    : 'Opens the trade site with these mods (the price check needs the English game client)'
+  return `Opens the trade site: at least ${need.value} of the ${active.value.length} picks`
 })
 
 // ---- saved setups ----
@@ -356,13 +351,7 @@ function tradeUrl (): string {
   const league = leagues.selectedId.value
   if (!league) return ''
   const q = weTradeQuery(mods.value, picksFor(), weStatId, { atLeast: atLeast.value, status: priceCheckTradeStatus().option })
-  const host = poeWebApi()
-  // The international site takes English names, a regional one its own.
-  if (host !== 'www.pathofexile.com') {
-    q.query.name = ITEM_BY_REF('UNIQUE', WATCHERS_EYE)?.[0]?.name ?? WATCHERS_EYE
-    q.query.type = ITEM_BY_REF('ITEM', WATCHERS_EYE_BASE)?.[0]?.name ?? WATCHERS_EYE_BASE
-  }
-  return tradeSearchUrl(league, q, { host })
+  return tradeSearchUrl(league, q, { host: poeWebApi() })
 }
 function tradeName (): string { return `${WATCHERS_EYE}: ${defaultName()}` }
 

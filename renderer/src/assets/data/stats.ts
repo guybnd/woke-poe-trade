@@ -1,4 +1,4 @@
-// The stats of one game in one language: found by their reference text, by a
+// The stats of one game: found by their reference text, by a
 // line on an item, or by words in their line.
 import type { ShippedStat, Stat, StatGroup, StatMatcher, StatOrGroup } from './interfaces'
 import { GameLines, lineOf } from './game-lines'

@@ -16,7 +16,7 @@ describe.each(['poe1', 'poe2'] as const)('%s: the Rare jewels tab', (game) => {
     stubPage()
     vi.stubGlobal('fetch', async (url: string) => new Response(fs.readFileSync(path.resolve(__dirname, '../../public/data', String(url).split('data/')[1]))))
     Data.useGameData(game)
-    await Data.init('en')
+    await Data.init()
     const C = await import('@/web/Config')
     await import('@/web/background/Prices')
     C.updateConfig(C.defaultConfig())

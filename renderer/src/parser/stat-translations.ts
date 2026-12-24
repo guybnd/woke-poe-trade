@@ -255,9 +255,8 @@ function rollOf ({ stat, matcher }: StatMatch, numbers: LineNumber[], unscalable
 // it isn't a rule: Death's Oath's "450 Chaos Damage per second for 3 seconds"
 // and the idols' "100% chance for up to 5 Rare Monsters to be Possessed" are
 // stored as the average. Kitava's Thirst (Mana, Life), Tinkerskin's Phasing,
-// Deerstalker's Movement Speed. The percentage comes first in English, not in
-// ko and cmn-Hant. Returns its index among the line's numbers, or -1. Picked by
-// the English ref, which every language's data keeps;
+// Deerstalker's Movement Speed. Returns the
+// percentage's index among the line's numbers, or -1.
 // test/woke/trigger-mod-rolls.test.ts checks that this finds exactly those four
 // and fails on a new stat of this shape until it's checked.
 export function searchedNumber (stat: Stat, text: string): number {

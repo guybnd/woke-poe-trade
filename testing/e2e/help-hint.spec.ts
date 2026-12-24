@@ -10,7 +10,7 @@ test('a setting\'s hint sits behind a ?, and a warning stays on screen', async (
   await expect(league).toBeVisible()
   const text = 'Price check, market, lab gems, trade searches and sessions all use this one.'
   await expect(page.getByText(text)).toHaveCount(0)
-  await expect(page.locator('[data-setting="Game language"]').getByText('Must match the game')).toBeVisible()
+  await expect(page.locator('[data-qa="game-english"]')).toContainText('set the game client to English')
 
   const q = league.getByRole('img', { name: text })
   await q.hover()

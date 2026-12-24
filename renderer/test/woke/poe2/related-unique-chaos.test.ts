@@ -15,7 +15,7 @@ const args = (info: Data.BaseType, rows: Row[], poe2: boolean) => ({
 })
 
 describe("PoE 2: a unique's side-list price is its own base's", () => {
-  beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en') }, 60_000)
+  beforeAll(async () => { Data.useGameData('poe2'); await Data.init() }, 60_000)
   afterAll(() => { Data.useGameData('poe1') })
 
   it("Alpha's Howl, also on a Runemastered Plumed Cap", () => {
@@ -37,7 +37,7 @@ describe("PoE 2: a unique's side-list price is its own base's", () => {
 })
 
 describe('PoE 1: unchanged', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') }, 60_000)
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() }, 60_000)
 
   it("a unique on several bases takes its cheapest unlinked row; one on one base its own", () => {
     const emblem = Data.ITEM_BY_REF('UNIQUE', "Precursor's Emblem")!

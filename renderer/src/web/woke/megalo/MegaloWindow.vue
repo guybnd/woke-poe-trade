@@ -119,8 +119,8 @@ import { nextNotableState } from './cycle'
 // Megalomaniac can roll, and searches trade for jewels with the ones you tick.
 import { computed, defineAsyncComponent, inject, onBeforeUnmount, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
-import { STAT_BY_REF_V2, ITEM_BY_REF } from '@/assets/data'
-import { AppConfig, poeWebApi } from '@/web/Config'
+import { STAT_BY_REF_V2 } from '@/assets/data'
+import { AppConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import { WButton, WField, WInfo, WPanel, WSegmented, WTabs, itemArt, toast } from '../ui'
@@ -145,7 +145,7 @@ import { onSharedDataChange } from '../app/live-data'
 import { POB_BUILDS_TYPE, pobApi } from '../pob-builds/widget'
 import type { PobBuildsWidget, PobDetails } from '../pob-builds/widget'
 import { TAG_GROUPS } from './tags'
-import { MAX_TRADE_FILTERS, MEGALO_BASE, MEGALO_NAME, POE1_TAG_SET, buildTags, defaultOn, megaloQuery, notablePool, scoreNotables, suggestedMinWeight, tagWeights } from './score'
+import { MAX_TRADE_FILTERS, POE1_TAG_SET, buildTags, defaultOn, megaloQuery, notablePool, scoreNotables, suggestedMinWeight, tagWeights } from './score'
 import type { BuildSource, FoundTags, Notable, Scored, TagEdits, TagSet } from './score'
 import { activeGame } from '../game'
 import { buildKey, jewelTabs } from './widget'
@@ -553,11 +553,6 @@ function searchLink (quiet = false): string {
     return mod.poe2TradeUrl(league, { ...q2, status: priceCheckTradeStatus() }, getTradeEndpoint())
   }
   const q = megaloQuery(picksForTrade, opts)
-  // The international site takes English names, a regional one its own.
-  if (poeWebApi() !== 'www.pathofexile.com') {
-    q.name = ITEM_BY_REF('UNIQUE', MEGALO_NAME)?.[0]?.name ?? MEGALO_NAME
-    q.type = ITEM_BY_REF('ITEM', MEGALO_BASE)?.[0]?.name ?? MEGALO_BASE
-  }
   // The same listings as the price check.
   const full = { ...q, status: priceCheckTradeStatus() }
   return tradeUrl(league, full, getTradeEndpoint())

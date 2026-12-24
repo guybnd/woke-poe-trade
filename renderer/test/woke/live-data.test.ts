@@ -17,7 +17,7 @@ const bin = (lang: string, name: string) => {
 beforeAll(loadGameData)
 
 describe('downloaded data\'s lookup tables', () => {
-  it.each(['en', 'ru', 'cmn-Hant', 'ko', 'poe2/en'])('are the same as the build\'s for %s', (lang) => {
+  it.each(['en', 'poe2/en'])('are the same as the build\'s for %s', (lang) => {
     const items = buildItemIndexes(read(lang, 'items.ndjson'))
     expect(items.names).toEqual(bin(lang, 'items-name.index.bin'))
     expect(items.refNames).toEqual(bin(lang, 'items-ref.index.bin'))
@@ -34,11 +34,11 @@ describe('useLiveData', () => {
 
   it('makes a new item findable straight away', () => {
     expect(ITEM_BY_REF('ITEM', 'Brand New Mirror')).toBeUndefined()
-    useLiveData('en', `${items}${NEW_ITEM}\n`, stats)
+    useLiveData(`${items}${NEW_ITEM}\n`, stats)
     expect(ITEM_BY_REF('ITEM', 'Brand New Mirror')?.[0].name).toBe('Brand New Mirror')
     // The data everything else already relied on is still there.
     expect(ITEM_BY_REF('ITEM', 'Chaos Orb')).toBeDefined()
-    useLiveData('en', items, stats)
+    useLiveData(items, stats)
     expect(ITEM_BY_REF('ITEM', 'Brand New Mirror')).toBeUndefined()
   })
 
@@ -46,20 +46,20 @@ describe('useLiveData', () => {
     const needed = stat('+#% to Fire Resistance')
     expect(STAT_BY_REF_V2(needed)).toBeDefined()
     const without = stats.split('\n').filter(l => !l.includes('"ref":"+#% to Fire Resistance"')).join('\n')
-    expect(() => { useLiveData('en', items, without) }).toThrow('Cannot find stat')
+    expect(() => { useLiveData(items, without) }).toThrow('Cannot find stat')
     expect(STAT_BY_REF_V2(needed)).toBeDefined()
   })
 
   it('refuses data missing an item the price check relies on', () => {
     const without = items.split('\n').filter(l => !l.includes('"refName":"Map"')).join('\n')
-    expect(() => { useLiveData('en', without, stats) }).toThrow('Cannot find item')
+    expect(() => { useLiveData(without, stats) }).toThrow('Cannot find item')
     expect(ITEM_BY_REF('ITEM', 'Map')).toBeDefined()
   })
 
   it('refuses broken data, and keeps what it had', () => {
-    expect(() => { useLiveData('en', '{"name":\n', stats) }).toThrow()
-    expect(() => { useLiveData('en', items, 'no new line') }).toThrow()
-    expect(() => { useLiveData('en', '', stats) }).toThrow()
+    expect(() => { useLiveData('{"name":\n', stats) }).toThrow()
+    expect(() => { useLiveData(items, 'no new line') }).toThrow()
+    expect(() => { useLiveData('', stats) }).toThrow()
     expect(ITEM_BY_REF('ITEM', 'Chaos Orb')).toBeDefined()
   })
 })

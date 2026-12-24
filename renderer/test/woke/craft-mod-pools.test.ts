@@ -37,7 +37,7 @@ describe('the build keeps a pool\'s defence hybrids to the base\'s own defences'
 })
 
 describe('PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('a rare body armour: no rune pools, and a tier row carries the mod a click adds', () => {
     const { item, pool } = read('poe1', 'items/rare-body-armour-tiers.txt', poe1KindOf)
@@ -52,7 +52,7 @@ describe('PoE 1', () => {
 describe('PoE 2', () => {
   let poe2KindOf: KindOf
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })

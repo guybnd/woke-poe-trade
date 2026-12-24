@@ -82,7 +82,7 @@ describe('the app: gone lines read but aren\'t listed', () => {
 
   it('PoE 2: an old copy still reads; lists and searches leave the line out', async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     expect(Data.ITEM_BY_REF('ITEM', 'Steeltoe Boots')?.[0]?.gone).toBe(true)
     const item = parseItem(['Item Class: Boots', 'Rarity: Normal', 'Steeltoe Boots', '--------', 'Armour: 60', '--------', 'Item Level: 30'].join('\n'))
@@ -97,7 +97,7 @@ describe('the app: gone lines read but aren\'t listed', () => {
   it('PoE 1: every line is still listed', async () => {
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     const file = fs.readFileSync(path.join(__dirname, '../../../public/data/en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean)
     expect(file.some(l => l.includes('"gone":true'))).toBe(false)
     expect([...Data.ITEMS_ITERATOR('"namespace":"')].length).toBe(file.length)

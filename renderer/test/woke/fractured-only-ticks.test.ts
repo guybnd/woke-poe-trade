@@ -10,7 +10,7 @@ vi.mock('@/web/Config', () => ({
   poeWebApi: () => 'www.pathofexile.com'
 }))
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 // Guy's helmet, as copied from the game.
 const CIRCLET = `Item Class: Helmets

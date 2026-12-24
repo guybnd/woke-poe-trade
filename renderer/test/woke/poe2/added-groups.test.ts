@@ -21,12 +21,12 @@ import { addedModFrom, buildAddIndex, AddEntry } from '@/web/woke/price-insight/
 import { addGroup } from '@/web/price-check/filters/added-groups'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 let index: AddEntry[]
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   useGameReader(POE2_READER)
   index = buildAddIndex(Data.STATS_ITERATOR(''))
 })

@@ -24,7 +24,7 @@ import { listingTipItem, type ListingItem } from '@/web/woke/price-insight/listi
 import { pickStatColumns, listingStatValue } from '@/web/woke/price-insight/stat-columns'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 function rowsOf (text: string) {
   const item = parseItem(text)
@@ -52,7 +52,7 @@ const LISTED: ListingItem = {
 describe('PoE 2: granted skill level and item level', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     usePoe2PriceRows(POE2_PRICE_ROWS)
   })

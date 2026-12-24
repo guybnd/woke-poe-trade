@@ -236,10 +236,10 @@ export function augmentLine (a: Pick<Poe2Augment, 'string' | 'values'>): string 
 
 // The same pages as Item info's hotkeys (item-lookup/poe2/links.ts).
 export function poe2dbUrl (name: string): string {
-  return poe2LookupUrl('poedb', { rawText: '', info: { refName: name } }, 'en')
+  return poe2LookupUrl('poedb', { rawText: '', info: { refName: name } })
 }
 export function poe2WikiUrl (name: string): string {
-  return poe2LookupUrl('wiki', { rawText: '', info: { refName: name } }, 'en')
+  return poe2LookupUrl('wiki', { rawText: '', info: { refName: name } })
 }
 
 // What the trade site searches for: a unique by name, anything else by base.

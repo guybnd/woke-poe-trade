@@ -61,7 +61,6 @@ export function hostConfigOf (config: Config): HostConfig {
     clientLog: gamePath(config, 'clientLog', game),
     gameConfig: gamePath(config, 'gameConfig', game),
     windowTitle: config.windowTitle,
-    language: config.language,
     overlayKey: config.overlayKey,
     restoreClipboard: config.restoreClipboard,
     stashScroll: config.stashScroll,

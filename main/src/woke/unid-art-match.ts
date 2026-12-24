@@ -23,6 +23,12 @@ interface Plane {
   a: Float32Array
 }
 
+/** A piece of the screen (BGRA), and where the mouse is on it. */
+export interface Square extends Rgba {
+  mx: number
+  my: number
+}
+
 export interface Template {
   // Its size in pixels: `px` per cell, times the item's cells (1x1 for a ring).
   w: number
@@ -50,11 +56,11 @@ export const SCALES = [1, 0.95, 0.9, 0.85, 1.05, 0.5, 0.45]
 // Sure: the best match beats every other art by this much (a test with all
 // unique jewel icons had no wrong guess at 0.04).
 export const SURE_MARGIN = 0.05
-// Below this the square isn't the art of any candidate (ground label, chat link).
-export const MIN_SCORE = 0.45
-// A bigger item's box takes in more of the slot and the grid, which fits any
-// art's colour a little: it must match better before it counts.
-export const MIN_SCORE_BIG = 0.7
+// Below this what's under the mouse isn't any candidate's art (ground label, chat
+// link). Measured with the real icons in both games: text in a chat link fits some
+// art up to 0.82, while art in a slot scores 0.93 in the middle and 0.81 or more
+// in 19 of 20. Currency and gems in two real game screenshots scored 0.84 to 0.98.
+export const MIN_SCORE = 0.82
 
 // Box-filtered resize. Icons (RGBA, colour weighted by alpha) or screen (BGRA, opaque).
 function resample (src: Uint8Array, sw: number, sh: number, tw: number, th: number, bgra: boolean): Plane {
@@ -140,14 +146,18 @@ function nccAt (img: Plane, t: Template, ox: number, oy: number): number {
   return v > 1e-6 ? dot / (Math.sqrt(v) * t.norm) : -1
 }
 
-// Best score anywhere in the square: every other spot, then around the best few.
-function bestScore (img: Plane, t: Template): number {
-  const maxX = img.w - t.w
-  const maxY = img.h - t.h
-  if (maxX < 0 || maxY < 0) return -1
+// Best score of any spot whose box holds the mouse: every other spot, then
+// around the best few. The hovered item is under the mouse, so art beside it
+// (the next slot, a tooltip's picture) never counts.
+function bestScore ({ img, mx, my }: Shot, t: Template): number {
+  const minX = Math.max(0, Math.ceil(mx - t.w))
+  const minY = Math.max(0, Math.ceil(my - t.h))
+  const maxX = Math.min(img.w - t.w, Math.floor(mx))
+  const maxY = Math.min(img.h - t.h, Math.floor(my))
+  if (maxX < minX || maxY < minY) return -1
   const top: Array<{ s: number, x: number, y: number }> = []
-  for (let y = 0; y <= maxY; y += 2) {
-    for (let x = 0; x <= maxX; x += 2) {
+  for (let y = minY; y <= maxY; y += 2) {
+    for (let x = minX; x <= maxX; x += 2) {
       const s = nccAt(img, t, x, y)
       if (top.length < 3 || s > top[top.length - 1].s) {
         top.push({ s, x, y })
@@ -158,8 +168,8 @@ function bestScore (img: Plane, t: Template): number {
   }
   let best = top.length ? top[0].s : -1
   for (const c of top) {
-    for (let y = Math.max(0, c.y - 1); y <= Math.min(maxY, c.y + 1); y++) {
-      for (let x = Math.max(0, c.x - 1); x <= Math.min(maxX, c.x + 1); x++) {
+    for (let y = Math.max(minY, c.y - 1); y <= Math.min(maxY, c.y + 1); y++) {
+      for (let x = Math.max(minX, c.x - 1); x <= Math.min(maxX, c.x + 1); x++) {
         if ((x - c.x) % 2 === 0 && (y - c.y) % 2 === 0) continue
         best = Math.max(best, nccAt(img, t, x, y))
       }
@@ -167,6 +177,9 @@ function bestScore (img: Plane, t: Template): number {
   }
   return best
 }
+
+// The square at one size, and where the mouse is on it.
+interface Shot { img: Plane, mx: number, my: number }
 
 export interface Candidate {
   name: string
@@ -186,32 +199,31 @@ export interface ArtGuess {
  * The square around the mouse at each size it is compared at.
  * @param px Template pixels a cell (cellPxFor the candidates' size).
  */
-export function prepareShot (shot: Rgba, cellPx: number, px = TEMPLATE): unknown[] {
-  const planes: Plane[] = []
+export function prepareShot (shot: Square, cellPx: number, px = TEMPLATE): unknown[] {
+  const planes: Shot[] = []
   for (const scale of SCALES) {
     const f = px / (cellPx * scale)
     const w = Math.round(shot.width * f)
     const h = Math.round(shot.height * f)
-    if (w >= px && h >= px) planes.push(resample(shot.data, shot.width, shot.height, w, h, true))
+    if (w >= px && h >= px) planes.push({ img: resample(shot.data, shot.width, shot.height, w, h, true), mx: shot.mx * f, my: shot.my * f })
   }
   return planes
 }
 
-/** How well one icon matches anywhere in the square, at any size (about -1..1). */
+/** How well one icon matches under the mouse, at any size (about -1..1). */
 export function scoreCandidate (prepared: unknown[], template: Template | null): number {
   if (!template) return -1
   let best = -1
-  for (const img of prepared as Plane[]) best = Math.max(best, bestScore(img, template))
+  for (const shot of prepared as Shot[]) best = Math.max(best, bestScore(shot, template))
   return best
 }
 
 // Room for the mouse to sit anywhere on the item, at any size it is compared
 // at: the item's cells each way from the mouse, and this much of a cell more.
-// A one-slot item gets 3.4 cells a side.
-export const MARGIN_CELLS = 0.7
+export const MARGIN_CELLS = 0.25
 
 /** The part of the square an item of w x h cells can be in, around the mouse. */
-export function cropSquare (sq: { width: number, height: number, data: Uint8Array, cellPx: number, mx: number, my: number }, cells: { w: number, h: number }) {
+export function cropSquare (sq: Square & { cellPx: number }, cells: { w: number, h: number }): Square {
   const halfX = Math.round(sq.cellPx * (cells.w + MARGIN_CELLS))
   const halfY = Math.round(sq.cellPx * (cells.h + MARGIN_CELLS))
   const x0 = Math.max(0, sq.mx - halfX)
@@ -223,17 +235,16 @@ export function cropSquare (sq: { width: number, height: number, data: Uint8Arra
     const from = ((y0 + y) * sq.width + x0) * 4
     data.set(sq.data.subarray(from, from + width * 4), y * width * 4)
   }
-  return { width, height, data }
+  return { width, height, data, mx: sq.mx - x0, my: sq.my - y0 }
 }
 
 /** Best first, and whether the best clearly beats every other art. */
-export function finishGuess (candidates: Candidate[], scores: number[], cells: { w: number, h: number } = { w: 1, h: 1 }): ArtGuess {
-  const min = cells.w === 1 && cells.h === 1 ? MIN_SCORE : MIN_SCORE_BIG
+export function finishGuess (candidates: Candidate[], scores: number[]): ArtGuess {
   const ranked = candidates.map((c, i) => ({ name: c.name, art: c.art, score: scores[i] }))
     .sort((a, b) => b.score - a.score)
   const best = ranked[0]
   const rival = ranked.find(r => r.art !== best?.art)
-  const sure = best != null && best.score >= min &&
+  const sure = best != null && best.score >= MIN_SCORE &&
     (rival == null || best.score - rival.score >= SURE_MARGIN)
   return { ranked: ranked.map(({ name, score }) => ({ name, score: Math.round(score * 1000) / 1000 })), sure }
 }

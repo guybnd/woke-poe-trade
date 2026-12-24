@@ -93,7 +93,7 @@ describe('the ranked list', () => {
   })
 
   it('builds trade links for the league, with the item level', () => {
-    const url = tradeLink('Allflame', wreath, 84, 'www.pathofexile.com', true)
+    const url = tradeLink('Allflame', wreath, 84, 'www.pathofexile.com')
     expect(url.startsWith('https://www.pathofexile.com/trade/search/Allflame?q=')).toBe(true)
     const q = JSON.parse(decodeURIComponent(url.split('?q=')[1]))
     expect(q.query).toMatchObject({ name: "Speaker's Wreath", type: 'Prophet Crown', filters: { misc_filters: { filters: { ilvl: { min: 84 } } } } })

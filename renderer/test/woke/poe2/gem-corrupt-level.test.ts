@@ -21,7 +21,7 @@ import { createTradeRequest, corruptLevelOf } from '@/web/price-check/trade/path
 import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 // As trade2's fetch sent them for the 19 + 1 Falling Thunder.
 const LISTING_PROPS = [
@@ -36,7 +36,7 @@ const CLEAN_PROPS = [{ name: 'Level', values: [['20 (Max)', 0]], type: 5 }]
 describe('PoE 2: a gem level from corruption', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(() => useGameReader(null))

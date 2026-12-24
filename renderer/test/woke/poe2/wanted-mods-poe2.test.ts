@@ -31,7 +31,7 @@ export function useShippedWantedMods () {
   setWantedMods(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../public/data/wanted-mods.json'), 'utf8')))
 }
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 function ticked (item: ParsedItem): string[] {
   const { presets, active } = createPresets(item, OPTS)
@@ -58,13 +58,13 @@ Item Level: 81
 describe('rare ticks follow the wanted list (PoE 2)', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     useShippedWantedMods()
   })
   afterAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     useGameReader(null)
   })
   beforeEach(() => { widget.wokeRareAutoTick = undefined; widget.wokeTickPrefs = undefined })

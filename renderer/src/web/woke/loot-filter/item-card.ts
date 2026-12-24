@@ -10,6 +10,7 @@ import { OWN_RULE_TYPE, conditionSignature } from './edits'
 import type { StylePatch } from './edits'
 import { rankForStep, scoreLine, useItemScore } from './item-score'
 import type { ItemFacts } from './item-facts'
+import { LV_GEAR_TYPE, QUESTLIKE_NOTE, levellingNote } from './levelling-gear'
 import { useLootAnswer } from './loot-answer'
 import { isPoe2Loot, lootPriceText } from './loot-game'
 import { currencyFullLook } from './loot-looks'
@@ -47,9 +48,9 @@ export interface CardProps {
   areaLevel: number
 }
 
-// The step a Loot or Gear rule shows its items at (none: a rule of another kind).
+// The step a Loot, Gear or levelling gear rule shows its items at (none: a rule of another kind).
 function stepOfRule (b: FilterBlock | null): CStep | null {
-  if (b?.type !== CURRENCY_TYPE && b?.type !== WEIGHT_TYPE) return null
+  if (b?.type !== CURRENCY_TYPE && b?.type !== WEIGHT_TYPE && b?.type !== LV_GEAR_TYPE) return null
   if (b.tier === 'faint') return 0
   const m = /^(?:s|flask[a-z]*)([0-5])$/.exec(b.tier ?? '')
   return m && Number(m[1]) as CStep
@@ -74,6 +75,7 @@ export function useItemCard (props: CardProps) {
   // A normal map is the Loot tab's (its Maps slider), though the rule that
   // shows it is our skeleton's.
   const plainMap = computed(() => cfg.value.on && !byNet.value && rule.value?.type === OWN_REST_TYPE && /^maps\d+$/.test(rule.value.tier ?? ''))
+  const byLevelling = computed(() => !byNet.value && rule.value?.type === LV_GEAR_TYPE)
   const byLoot = computed(() => !byNet.value && (rule.value?.type === CURRENCY_TYPE || plainMap.value))
 
   // ---- the Loot tab's row ----
@@ -133,7 +135,7 @@ export function useItemCard (props: CardProps) {
     const own = ownEdit.value
     return own?.visibility === 'Show' ? ([1, 2, 3, 4, 5] as CStep[]).find(n => sameLook(own.patch, n)) ?? 0 : 0
   })
-  const step = computed(() => visible.value ? stepOfRule(rule.value) ?? said.value : 0)
+  const step = computed(() => visible.value ? (byNet.value && rule.value?.type === LV_GEAR_TYPE ? null : stepOfRule(rule.value)) ?? said.value : 0)
   const agrees = computed(() => step.value === said.value && visible.value === (said.value !== 0 || (onRow.value && loot.verdict.value === 'Faint')))
   // Your changes to the whole rule, made in an older version.
   const older = computed(() => props.config.edits.filter(e => e.type === rule.value?.type && (e.kind === 'group' || (e.kind !== 'item' && 'tier' in e && e.tier === rule.value.tier))))
@@ -145,7 +147,7 @@ export function useItemCard (props: CardProps) {
     if (maybe.value) return 'Probably shows'
     if (onRow.value && agrees.value) return loot.verdict.value
     if (!visible.value) return 'Hidden'
-    if (step.value === 0 || !(onRow.value || byScore.value)) return 'Shows'
+    if (step.value === 0 || !(onRow.value || byScore.value || byLevelling.value)) return 'Shows'
     return `Shows · ${byScore.value ? STEP_SHORT[step.value] : CSTEP_NAMES[step.value]}`
   })
 
@@ -187,6 +189,10 @@ export function useItemCard (props: CardProps) {
         : baseMode.value === 'always' && s.step === 0 ? `${s.base}: Always show. `
           : s.pinned ? `Always shows: ${s.pinned}. ` : ''
       return `${own}${scoreLine(s)}.`
+    }
+    if (byLevelling.value) {
+      const note = levellingNote(b.comment)
+      return note === QUESTLIKE_NOTE ? `Always shows: ${note}.` : `The levelling rules ${visible.value ? 'show' : 'hide'} it: ${note}.`
     }
     if (isOwn.value) return visible.value ? 'Your own rule for this item.' : 'Your own rule hides it.'
     return `Rule: ${placeOf(b)}.`

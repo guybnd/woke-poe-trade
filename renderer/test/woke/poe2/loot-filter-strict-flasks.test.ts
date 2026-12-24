@@ -29,7 +29,7 @@ const flask = (rarity: string, name: string, q: number, ilvl: number) => [
 
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   lootGame.value = 'poe2'
 })
 afterAll(() => { lootGame.value = 'poe1' })

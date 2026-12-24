@@ -6,6 +6,7 @@ import { ARMOUR, JEWELLERY, WEAPON } from '@/parser/meta'
 import { isPoe2Data, type BaseType } from '@/assets/data'
 import { SPECIAL_SUPPORT_GEM, gemNinjaName, imbuedSupport } from '@/web/woke/shared/gem-ninja-name'
 import { GRAND_SPECTRUM, MAGEBLOOD, flasksVariant, forbiddenQuery, grandSpectrumKind, shrineBeltQuery } from '@/web/woke/shared/unique-mod-variant'
+import { ASSUMED_LEVEL, wombgiftLevel } from '@/web/woke/shared/price-row'
 import { floorToBracket } from '../filters/create-item-filters'
 
 interface NinjaRow {
@@ -50,16 +51,13 @@ export function getDetailsId (item: ParsedItem): NinjaRow | undefined {
   }
   if (info.refName === 'Filled Coffin') return coffinRow(item)
   if (category === ItemCategory.ClusterJewel && rarity === ItemRarity.Normal) return clusterRow(item)
-  // Wombgifts go by item level ("Ancient Wombgift", "40").
-  if (info.refName.endsWith(' Wombgift') && item.itemLevel) {
-    return rowOf(item, [String(floorToBracket(item.itemLevel, WOMBGIFT_LEVELS))])
-  }
-  return rowOf(item)
+  // PoE 1 Wombgifts go by item level ("Ancient Wombgift", "40"); one checked by
+  // name has none and is a map drop's.
+  return rowOf(item, isPoe2Data() ? [] : [wombgiftLevel(info.refName, item.itemLevel ?? ASSUMED_LEVEL)])
 }
 
 // The levels poe.ninja lists these at: an item goes with the highest it reaches.
 const COFFIN_LEVELS = [1, 70, 80, 84]
-const WOMBGIFT_LEVELS = [40, 68, 75, 84]
 const CLUSTER_LEVELS = [1, 50, 68, 75, 84]
 
 function rowOf ({ info }: ParsedItem, variant: Array<string | null | undefined> = [], name = info.refName): NinjaRow {

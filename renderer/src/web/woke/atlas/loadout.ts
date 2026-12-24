@@ -1,6 +1,7 @@
 // A strategy's loadout: the Threads and other items each map costs, priced,
 // and what in the tree says about them.
 import type { PriceItem } from '../market/types'
+import { isMapDropRow } from '../shared/price-row'
 import type { AtlasTreeModel } from './atlas-tree'
 import { MAX_THREADS } from './strategies'
 import type { ThreadSlot } from './strategies'
@@ -29,7 +30,7 @@ export function parseCostLines (text: string): CostLine[] {
 // near name among currency-like items ("Chaos Orbs" -> "Chaos Orb").
 export function priceLines (lines: CostLine[], items: PriceItem[]): PricedLine[] {
   const byName = new Map<string, PriceItem>()
-  for (const i of items) if (!byName.has(i.name.toLowerCase())) byName.set(i.name.toLowerCase(), i)
+  for (const i of items) if (isMapDropRow(i) || !byName.has(i.name.toLowerCase())) byName.set(i.name.toLowerCase(), i)
   const loose = items.filter(i => /currency|scarab|fragment|thread|essence|oil|fossil|catalyst/i.test(i.type))
   return lines.map(l => {
     const want = l.name.toLowerCase()

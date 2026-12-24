@@ -16,7 +16,7 @@ import { ninjaFitsSearch, socketColoursOn } from '@/web/woke/price-insight/searc
 import { ownSocketDots, socketDots } from '@/web/woke/price-insight/listing-tip'
 /* eslint-enable import/first */
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: true }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: true }
 
 const SKIN = () => fixture('items/unique-skin-of-the-lords.txt')
 const RARE_6L = `Item Class: Body Armours

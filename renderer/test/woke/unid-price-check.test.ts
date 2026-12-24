@@ -16,7 +16,7 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { virtualUnique } from '@/web/woke/ui/tooltip/item-menu-logic'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 describe('price check of a rolled unique', () => {
   beforeAll(loadGameData)

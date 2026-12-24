@@ -13,7 +13,7 @@ vi.mock('@/web/Config', () => ({
 import { createFilters } from '@/web/price-check/filters/create-item-filters'
 /* eslint-enable import/first */
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: true }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: true }
 
 const belt = (...tail: string[]) => [
   'Item Class: Belts', 'Rarity: Unique', 'String of Servitude', 'Heavy Belt', '--------',

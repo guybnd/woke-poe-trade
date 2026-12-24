@@ -107,7 +107,6 @@
 // The Scrying window: which map's Scrying Orb adds the most per map you run,
 // against what the orb costs: poe.ninja's price, else trade's. Laid out like Boss runs.
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
-import { poeWebApi } from '@/web/Config'
 import { WBanner, WButton, WChip, WDropChip, WIcon, WInfo, WListItem, WPanel, WPrice, WSegmented, WSelect, WSkeleton, itemArt, toast, vItemTip } from '../ui'
 import { usePriceIndex } from '../market/price-index'
 import { loadCardDrops, mapLabel } from '../card-drops/card-drops'
@@ -213,10 +212,8 @@ function buyOrb (map: string) {
   if (url) window.open(url)
 }
 
-// Trade lookups only on a click: the queries use English names, which the
-// regional trade sites won't match.
+// Trade lookups only on a click.
 function canSearch (): boolean {
-  if (poeWebApi() !== 'www.pathofexile.com') { toast('Needs the international trade site'); return false }
   return !!league.value && !!divine.value
 }
 

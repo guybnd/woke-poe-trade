@@ -17,7 +17,7 @@ const { markRetired, staticIds } = script as any
 const DATA = join(__dirname, '../../public/data')
 
 describe('PoE 1 retired exchange items', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('an old scarab copy is retired, its tag and exchange flag kept', () => {
     const item = parseItem(fixture('items/scarab-ambush-containment-329.txt'))
@@ -31,7 +31,7 @@ describe('PoE 1 retired exchange items', () => {
   it('the permanent leagues still trade them, so there they price as before', () => {
     const item = parseItem(fixture('items/scarab-ambush-containment-329.txt'))
     expect(isRetiredItem(item, 'Covens')).toBe(true)
-    for (const league of ['Standard', 'Hardcore', 'SSF Standard', '標準模式']) expect(isRetiredItem(item, league)).toBe(false)
+    for (const league of ['Standard', 'Hardcore', 'SSF Standard']) expect(isRetiredItem(item, league)).toBe(false)
   })
 
   it('a Sacrifice fragment copy is retired', () => {
@@ -44,15 +44,13 @@ describe('PoE 1 retired exchange items', () => {
     }
   })
 
-  it('every language carries the same 136 retired items, scarabs included', () => {
-    const tagsOf = (lang: string) => readFileSync(join(DATA, lang, 'items.ndjson'), 'utf8').trim().split(/\r?\n/)
-      .map(l => JSON.parse(l)).filter(i => i.tradeRetired).map(i => i.tradeTag).sort()
-    const en = tagsOf('en')
-    expect(en).toHaveLength(136)
-    for (const lang of ['ru', 'ko', 'cmn-Hant']) expect(tagsOf(lang)).toEqual(en)
-    expect(en).toEqual(expect.arrayContaining(['abyss-scarab', 'dawn', 'grie', 'templar-astrolabe']))
-    // Every scarab (by English name) is among them.
-    const scarabs = readFileSync(join(DATA, 'en/items.ndjson'), 'utf8').trim().split(/\r?\n/).map(l => JSON.parse(l))
+  it('the data has 136 retired items, scarabs included', () => {
+    const items = readFileSync(join(DATA, 'en/items.ndjson'), 'utf8').trim().split(/\r?\n/).map(l => JSON.parse(l))
+    const tags = items.filter(i => i.tradeRetired).map(i => i.tradeTag)
+    expect(tags).toHaveLength(136)
+    expect(tags).toEqual(expect.arrayContaining(['abyss-scarab', 'dawn', 'grie', 'templar-astrolabe']))
+    // Every scarab is among them.
+    const scarabs = items
       .filter(i => i.namespace === 'ITEM' && / Scarab( of |$)/.test(i.refName) && i.tradeTag)
     expect(scarabs.length).toBeGreaterThan(100)
     expect(scarabs.filter(i => !i.tradeRetired).map(i => i.refName)).toEqual([])
@@ -90,7 +88,7 @@ describe('trade-retired.mjs', () => {
 
 describe('PoE 2 is never retired', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
   })
 

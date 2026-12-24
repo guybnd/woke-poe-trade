@@ -60,11 +60,9 @@ describe('priceCheckInput', () => {
     expect(input('Vaal Grace', 'gem')!.item!.isCorrupted).toBe(true)
   })
 
-  it('has no price check for a Foulborn unique, or a currency outside English', () => {
+  it('has no price check for a Foulborn unique', () => {
     const hh = ITEM_BY_REF('UNIQUE', 'Headhunter')![0]
     expect(priceCheckInput({ name: 'Foulborn Headhunter' }, 'unique', hh)).toBeNull()
-    const orb = ITEM_BY_REF('ITEM', 'Divine Orb')![0]
-    expect(priceCheckInput({ name: 'Divine Orb' }, 'item', orb, false)).toBeNull()
   })
 
   it('uses a build item\'s own text', () => {
@@ -86,7 +84,6 @@ describe('tradeQuery', () => {
     const map = { name: { option: 'Cortex', discriminator: 'map' }, type: { option: 'Map', discriminator: 'map' } }
     expect(tradeQuery({ name: 'Cortex' }, 'unique', cortex)).toEqual(map)
     expect(tradeQuery({ name: 'Cortex' }, 'unique', undefined)).toEqual(map)
-    expect(tradeQuery({ name: 'Cortex' }, 'unique', cortex, false)).toEqual(map)
     expect(tradeQuery({ name: 'Map' }, 'item', ITEM_BY_REF('ITEM', 'Map')![0])).toEqual({ type: { option: 'Map', discriminator: 'map' } })
   })
 
@@ -95,7 +92,7 @@ describe('tradeQuery', () => {
     const only = (v: string) => ({ misc_filters: { filters: { foulborn_item: { option: v } } } })
     expect(tradeSearch({ name: 'Foulborn Headhunter' }, 'unique', hh)).toEqual({ name: 'Headhunter', type: 'Leather Belt', filters: only('true') })
     expect(tradeSearch({ name: 'Headhunter' }, 'unique', hh)).toEqual({ name: 'Headhunter', type: 'Leather Belt', filters: only('false') })
-    expect(tradeSearch({ name: 'Headhunter' }, 'unique', hh, true, true).filters).toEqual(only('true'))
+    expect(tradeSearch({ name: 'Headhunter' }, 'unique', hh, true).filters).toEqual(only('true'))
     expect(tradeSearch({ name: 'Cleave' }, 'gem', undefined)).toEqual({ type: 'Cleave' })
   })
 

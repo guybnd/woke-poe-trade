@@ -17,13 +17,13 @@ import { checkedFair, modWorth } from './check-state'
 import { isValuableBasetype } from '@/web/price-check/trends/getDetailsId'
 import type { BaseState } from './base-preset'
 
-const props = defineProps<{ stats: FilterOrGroup[], item: ParsedItem, filters?: ItemFilters }>()
+const props = defineProps<{ stats: FilterOrGroup[], item: ParsedItem, filters?: ItemFilters, asBase?: boolean }>()
 const emit = defineEmits<{ (e: 'apply', preset: RollPreset | 'value' | 'base'): void }>()
 
 const showValue = computed(() => props.item.rarity === ItemRarity.Rare)
 
-// Gear that isn't unique (base-preset.ts, loaded on the first click).
-const showBase = computed(() => props.filters != null && !props.item.isUnidentified && isValuableBasetype(props.item))
+// Gear that isn't unique (base-preset.ts, loaded on the first click). The Base item search is one already.
+const showBase = computed(() => !props.asBase && props.filters != null && !props.item.isUnidentified && isValuableBasetype(props.item))
 const BASE_TITLE = 'Price it as its base: base, item level, influence, quality over 20; mods off. Click again to undo.'
 
 const VALUE_TITLE = 'Tight on mods that carry the price, loose on the rest: a rough guess from each mod and its roll. Runs the search.'
@@ -87,15 +87,16 @@ async function pickBase (keepOn = false) {
   } finally { baseBusy = false }
 }
 
-// The base price chip's click: turn the Base step on (never off) and search.
-defineExpose({ runBase: () => pickBase(true).catch(() => {}) })
+// The base price chip's click: turn the Base step on (never off) and search. The Base item search only has to run.
+defineExpose({ runBase: () => props.asBase ? emit('apply', 'base') : pickBase(true).catch(() => {}) })
 
 function pick (value: string) {
   if (value === 'base') {
     pickBase().catch(() => {})
     return
   }
-  base.value = null
+  // On the Base item search, the state kept is the Pseudo search's.
+  if (!props.asBase) base.value = null
   if (value === 'value') {
     if (!worth.value) return
     applyValueChanges(props.stats, valueChanges(props.stats, worth.value))

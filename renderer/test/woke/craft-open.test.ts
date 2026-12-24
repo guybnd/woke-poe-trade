@@ -43,7 +43,7 @@ describe('Craft from elsewhere: the copy it opens', () => {
 })
 
 describe('Craft from search, PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   // First: once read, the numbers are kept, and no connection is needed.
   it('a base still opens, bare, when its numbers can\'t be loaded', async () => {
@@ -82,7 +82,7 @@ describe('Craft from search, PoE 1', () => {
 describe('Craft from search, PoE 2', () => {
   let poe2KindOf: KindOf
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })

@@ -20,7 +20,7 @@ import type { StatFilter } from '@/web/price-check/filters/interfaces'
 describe('PoE 2 pseudo stats', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
 

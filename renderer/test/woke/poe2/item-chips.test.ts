@@ -21,7 +21,7 @@ import { POE2_PRICE_ROWS } from '@/web/price-check/filters/poe2/rows'
 import { isChipRow, itemChip } from '@/web/price-check/filters/item-chips'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 function chips (text: string) {
   const out = createPresets(parseItem(text), OPTS)
@@ -31,7 +31,7 @@ function chips (text: string) {
 describe('PoE 1: no chips on a rare', () => {
   beforeAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
   it('a rare body armour keeps every row a row', () => {
     expect(chips(fixture('items/rare-body-armour-es.txt'))).toEqual([])
@@ -41,7 +41,7 @@ describe('PoE 1: no chips on a rare', () => {
 describe('PoE 2: sockets, runes and skills are chips', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     usePoe2PriceRows(POE2_PRICE_ROWS)
   })
@@ -49,7 +49,7 @@ describe('PoE 2: sockets, runes and skills are chips', () => {
     usePoe2PriceRows(null)
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('rare armour: "3 sockets" (one past the base, so on) and its rune line, off', () => {

@@ -5,7 +5,6 @@
 // Mageblood's legacies). Ticking the chip again goes back. "jewels should
 // start as unidentified but if we untick it we should be able to select the
 // mods". Both games.
-import { AppConfig } from '@/web/Config'
 import type { ParsedItem } from '@/parser/ParsedItem'
 import { VARIABLE_ITEMS } from '../shared/unid-prices'
 import { virtualUnique } from '../ui/tooltip/item-menu-logic'
@@ -24,11 +23,7 @@ export async function swapRolledUnique (item: ParsedItem): Promise<ParsedItem | 
   const way = rolledSwap(item)
   if (!way) return null
   if (way === 'unidentify') return virtualUnique(item.info)
-  // Mods are English data: another language gets the identified copy without rows.
-  let mods = null
-  if (AppConfig().language === 'en') {
-    const { loadUniqueModLines } = await import('../ui/tooltip/item-price-check')
-    mods = await loadUniqueModLines(item.info).catch(() => null)
-  }
+  const { loadUniqueModLines } = await import('../ui/tooltip/item-price-check')
+  const mods = await loadUniqueModLines(item.info).catch(() => null)
   return virtualUnique(item.info, mods, true)
 }

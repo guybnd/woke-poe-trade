@@ -7,7 +7,7 @@ import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
 const INTL_SITE = 'www.pathofexile.com'
 
 export interface TradeUrlOptions {
-  // The trade host in use (getTradeEndpoint); the international site unless given.
+  // The trade host in use (getTradeEndpoint); www.pathofexile.com unless given.
   host?: string
   // The game on screen unless given.
   poe2?: boolean

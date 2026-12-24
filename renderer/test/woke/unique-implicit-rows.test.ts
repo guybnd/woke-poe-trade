@@ -22,7 +22,7 @@ import { FilterTag, type StatFilter } from '@/web/price-check/filters/interfaces
 import { poe2UniqueModLines, uniqueModLines, virtualUnique } from '@/web/woke/ui/tooltip/item-menu-logic'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: true }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 function implicitRows (item: ParsedItem) {
   const { presets, active } = createPresets(item, OPTS)
@@ -70,7 +70,7 @@ Item Level: 80
 
 describe('PoE 1: a unique\'s rolled base implicit', () => {
   beforeAll(async () => {
-    Data.useGameData('poe1'); await Data.init('en')
+    Data.useGameData('poe1'); await Data.init()
     useGameReader(null); usePoe2PriceRows(null)
   })
 
@@ -108,7 +108,7 @@ describe('PoE 1: a unique\'s rolled base implicit', () => {
 
 describe('PoE 2: a unique\'s rolled base implicit', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     usePoe2PriceRows((await import('@/web/price-check/filters/poe2/rows')).POE2_PRICE_ROWS)
   })

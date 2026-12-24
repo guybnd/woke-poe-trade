@@ -1,6 +1,6 @@
 // PoE 2's price check chips (PoE 2 gaps picks): the rarity chip searches
 // trade2 by rarity, Roll presets / High roll / Base price stay PoE 1 only,
-// and a guessed unidentified unique shows poe.ninja's price before any trade
+// and an unidentified unique that can only be one shows poe.ninja's price before any trade
 // search.
 import type { Page } from '@playwright/test'
 import { test, expect, pressSearch } from './harness'

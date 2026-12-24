@@ -19,7 +19,7 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 
 beforeAll(loadGameData)
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: true }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 function query (name: string, area?: string) {
   const copy = ['Item Class: Maps', 'Rarity: Normal', `${name} (Tier 16)`, '--------', ...(area ? [`Map Area: ${area}`, '--------'] : []),

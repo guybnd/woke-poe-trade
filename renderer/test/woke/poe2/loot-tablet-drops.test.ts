@@ -30,7 +30,7 @@ let own: OwnTables
 let items: Poe2DataItem[]
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   lootGame.value = 'poe2'
   items = [...Data.ITEMS_ITERATOR('"namespace":"')] as unknown as Poe2DataItem[]
   own = ownTables2(items, DAY1.items, ownRules)!

@@ -23,7 +23,7 @@ export interface NinjaRow {
   // spike rules differ (price-trust.ts ninjaDoubt).
   category?: Category
 }
-export type NinjaFind = (ns: string, name: string) => NinjaRow | null | undefined
+export type NinjaFind = (ns: string, name: string, variant?: string) => NinjaRow | null | undefined
 
 export function isUp (m: Pick<PriceReview, 'from' | 'to'>): boolean {
   return m.to > m.from
@@ -62,6 +62,7 @@ export function byWorth (a: Pick<PriceReview, 'live' | 'name'>, b: Pick<PriceRev
 // unique; a gem band or an average of uniques has no one row.
 export function ninjaRowOf (m: Pick<PriceReview, 'name' | 'item'>, find: NinjaFind): NinjaRow | null {
   const it = m.item
+  if (it?.level) return withCategory(find('ITEM', it.bt!, it.level), 'ITEM')
   if (it?.bt || it?.avg) return null
   if (it?.top) return withCategory(find('UNIQUE', it.top), 'UNIQUE')
   for (const ns of ['ITEM', 'DIVINATION_CARD', 'UNIQUE']) {

@@ -24,7 +24,7 @@ import { forActiveGame, poe2Leagues, POE2_OPTION_BY_ID, toPoe2Request, tradeApiP
 interface Req { query: { status?: unknown, type?: string, stats: Array<{ filters: Array<{ id: string, value?: { min?: number, option?: number | string } }> }>, filters?: Record<string, { filters: Record<string, { option?: string }> }> }, sort?: unknown }
 const asReq = (r: unknown) => r as Req
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 describe('paths', () => {
   it('PoE 1 keeps its paths', () => {
@@ -117,7 +117,7 @@ describe('option stats on PoE 2', () => {
 describe('PoE 2 items to requests', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
 

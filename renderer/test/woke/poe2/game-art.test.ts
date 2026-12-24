@@ -79,7 +79,7 @@ describe('PoE 2 item art: shipped data', () => {
 describe('PoE 2 item art: in the app', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('an item the CDN has no art for shows the game\'s (Shroud, 1.0 bases, uniques)', () => {

@@ -17,7 +17,7 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { addedModFrom, buildAddIndex, kindCounts, searchAddIndex, AddEntry } from '@/web/woke/price-insight/add-mod-search'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 describe('Add a mod', () => {
   let index: AddEntry[]

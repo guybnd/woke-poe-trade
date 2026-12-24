@@ -175,7 +175,7 @@ export interface TranslationDict {
   SOCKETS: string
   QUALITY: string
   MEMORY_STRANDS: string
-  /** woke: Facetor's Lens. English only until the other languages' text is known. */
+  /** woke: Facetor's Lens. */
   STORED_EXPERIENCE?: string
   PHYSICAL_DAMAGE: string
   ELEMENTAL_DAMAGE: string
@@ -285,14 +285,6 @@ export interface TranslationDict {
   MERCENARY_LEVEL: string
   MERCENARY_BUILD: string
   // ---
-  CHAT_SYSTEM: RegExp
-  CHAT_TRADE: RegExp
-  CHAT_GLOBAL: RegExp
-  CHAT_PARTY: RegExp
-  CHAT_GUILD: RegExp
-  CHAT_WHISPER_TO: RegExp
-  CHAT_WHISPER_FROM: RegExp
-  CHAT_WEBTRADE_GEM: RegExp
   // PoE 2 only (data/poe2/en, parser/poe2/steps.ts)
   GRANTS_SKILL?: string
   WAYSTONE_TIER?: string

@@ -50,14 +50,14 @@ function read (game: 'poe1' | 'poe2', file: CraftModFile, rel: string): Read {
 }
 
 beforeAll(async () => {
-  await Data.init('en')
+  await Data.init()
   p1 = {
     body: read('poe1', poe1File, 'items/rare-body-armour-tiers.txt'),
     sword: read('poe1', poe1File, 'items/rare-sword-local-phys.txt'),
     ring: read('poe1', poe1File, 'items/magic-ring.txt')
   }
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   useGameReader(POE2_READER)
   p2 = {
     ring: read('poe2', poe2File, 'poe2/RareRingResLife.txt'),

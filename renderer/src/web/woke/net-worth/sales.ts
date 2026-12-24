@@ -314,7 +314,7 @@ export function saleMods (o: Pick<Sale, 'tip'>): string[] {
 // The stash's key for a sale's item (valuation.ts stashKey), to find its line.
 // identify: the unique an unidentified one is (PriceOf.identify).
 export function saleKey (s: Sale, identify?: PriceOf['identify']): string {
-  return stashKey({ name: s.name, typeLine: s.typeLine, baseType: s.baseType, frame: s.frameType, stack: s.stack, icon: s.icon, gemLevel: s.gemLevel, quality: s.quality, mapTier: s.mapTier, corrupted: s.corrupted, links: s.links, mods: saleMods(s) }, identify)
+  return stashKey({ name: s.name, typeLine: s.typeLine, baseType: s.baseType, frame: s.frameType, stack: s.stack, icon: s.icon, ilvl: s.ilvl, gemLevel: s.gemLevel, quality: s.quality, mapTier: s.mapTier, corrupted: s.corrupted, links: s.links, mods: saleMods(s) }, identify)
 }
 
 // The change list's lines with the sold items taken out of their removed

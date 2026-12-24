@@ -105,7 +105,7 @@ describe('headline', () => {
 
 describe('ninjaFitsSearch', () => {
   beforeAll(loadGameData)
-  const OPT = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+  const OPT = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
   const stats = (item: ParsedItem) => {
     const { presets, active } = createPresets(item, OPT)
     return presets.find(p => p.id === active)!.stats

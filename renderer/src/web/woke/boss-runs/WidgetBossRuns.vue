@@ -314,7 +314,6 @@ import { itemMenuHead } from '../ui/tooltip/item-menu'
 import { itemArt, ninjaIcon } from '../ui/game-icons'
 import { usePriceIndex } from '../market/price-index'
 import { useLeagues } from '@/web/background/Leagues'
-import { poeWebApi } from '@/web/Config'
 import { BOSSES } from './bosses'
 import type { Boss } from './bosses'
 import { DEFAULT_FRAGMENTS_PER_KILL, FAVOURED_SHARE, isNightmare, nightmareBosses } from './nightmare'
@@ -429,8 +428,6 @@ const tradeBusy = computed(() => tradeNames.value.some(n => tradePrices.pending(
 function searchTrade () {
   const league = prices.snapshot.value?.league
   const rate = divine.value
-  // The queries use English names, which the regional trade sites won't match.
-  if (poeWebApi() !== 'www.pathofexile.com') { toast('Needs the international trade site'); return }
   if (!league || !rate) return
   if (!tradeNames.value.length) { toast('Nothing to look up for this boss'); return }
   tradePrices.request(league, rate, tradeNames.value)
@@ -451,7 +448,6 @@ function variesTitle (r: BossResult) {
 function checkVaries () {
   const league = prices.snapshot.value?.league
   const rate = divine.value
-  if (poeWebApi() !== 'www.pathofexile.com') { toast('Needs the international trade site'); return }
   if (!league || !rate) return
   tradePrices.request(league, rate, variesNames.value)
 }

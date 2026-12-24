@@ -24,7 +24,7 @@ import { VARIABLE_UNIQUE_NAMES_POE2 } from '@/web/woke/shared/variable-uniques-p
 describe('PoE 2 tooltips read PoE 2 data only', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
   })
   afterAll(() => { Data.useGameData('poe1') })
 

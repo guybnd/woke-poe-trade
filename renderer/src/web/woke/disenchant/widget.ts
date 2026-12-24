@@ -30,12 +30,12 @@ export function initDisenchant (w: DisenchantWidget) {
   w.bought = {}
 }
 
-export function tradeLink (league: string, row: { name: string, base: string }, ilvl: number, host: string, english: boolean): string {
+export function tradeLink (league: string, row: { name: string, base: string }, ilvl: number, host: string): string {
   const query = {
     query: {
       status: { option: 'online' },
       name: row.name,
-      ...(english ? { type: row.base } : {}),
+      type: row.base,
       filters: { misc_filters: { filters: { ilvl: { min: ilvl } } } }
     },
     sort: { price: 'asc' }

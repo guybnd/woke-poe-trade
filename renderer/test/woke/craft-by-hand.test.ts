@@ -34,8 +34,8 @@ function read (game: CraftGame, rel: string) {
 for (const [game, rare] of [['poe1', 'items/rare-body-armour-tiers.txt'], ['poe2', 'poe2/RareRingResLife.txt']] as const) {
   describe(`${game}: by hand`, () => {
     beforeAll(async () => {
-      if (game === 'poe1') { await Data.init('en'); return }
-      Data.useGameData('poe2'); await Data.init('en')
+      if (game === 'poe1') { await Data.init(); return }
+      Data.useGameData('poe2'); await Data.init()
       useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
       kind2 = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
       runesFor = (await import('@/web/woke/craft/poe2/runes')).runesFor
@@ -92,7 +92,7 @@ const vaalUntil = (item: SimItem, ctx: ReturnType<typeof read>['ctx'], want: Reg
 }
 
 describe('poe2: corrupted, then not', () => {
-  beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en'); useGameReader((await import('@/parser/poe2/steps')).POE2_READER) })
+  beforeAll(async () => { Data.useGameData('poe2'); await Data.init(); useGameReader((await import('@/parser/poe2/steps')).POE2_READER) })
 
   it('Uncorrupt brings back exactly the item before the Vaal Orb: sockets, quality, a unique\'s values', () => {
     for (const [rel, want] of [['poe2/RareTalisman.txt', /socket/], ['poe2/WandRareItem.txt', /quality/], ['poe2/UniqueItem.txt', /multiplied/]] as const) {
@@ -154,7 +154,7 @@ describe('poe2: corrupted, then not', () => {
 })
 
 describe('poe1: corrupted, then not', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
   const copy = (text: string) => {
     const r = readCopy('poe1', text, parseItem(text), files.poe1, poe1KindOf)
     if (!r.item) throw new Error('not read')
@@ -206,7 +206,7 @@ describe('poe1: corrupted, then not', () => {
 })
 
 describe('poe2: flasks, sockets and runes', () => {
-  beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en'); useGameReader((await import('@/parser/poe2/steps')).POE2_READER) })
+  beforeAll(async () => { Data.useGameData('poe2'); await Data.init(); useGameReader((await import('@/parser/poe2/steps')).POE2_READER) })
 
   it('a flask never turns Rare', () => {
     const { item } = read('poe2', 'poe2/RareRingResLife.txt')
@@ -248,7 +248,7 @@ describe('poe2: flasks, sockets and runes', () => {
 })
 
 describe('poe1: corrupted implicits', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('every kind of gear Craft knows has them, and their chances add up', () => {
     const classes = ['Body Armours', 'Helmets', 'Gloves', 'Boots', 'Shields', 'Quivers', 'Rings', 'Amulets', 'Belts', 'Bows', 'Staves', 'Warstaves', 'Wands', 'Sceptres', 'Claws', 'Daggers', 'Rune Daggers', 'One Hand Swords', 'Thrusting One Hand Swords', 'One Hand Axes', 'One Hand Maces', 'Two Hand Swords', 'Two Hand Axes', 'Two Hand Maces', 'Jewels', 'Abyss Jewels']

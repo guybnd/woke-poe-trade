@@ -22,8 +22,7 @@
 //                                                implicit stats its items carry
 //
 // After `apply`, run `node renderer/src/assets/bump-data-version.mjs` and
-// commit: players get the files without a release. Other languages keep
-// the text they have.
+// commit: players get the files without a release.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -33,7 +32,6 @@ const BASELINE = path.join(ROOT, 'scripts/trade-baseline')
 const DATA = path.join(ROOT, 'renderer/public/data/en')
 const API = 'https://www.pathofexile.com/api/trade/data'
 const KINDS = ['stats', 'items', 'static']
-const OTHER_LANGUAGES = ['ru', 'cmn-Hant', 'ko']
 const UA = 'woke-poe-trade data patch (github.com/guybnd/woke-poe-trade)'
 // Stat kinds an item's own text can carry. Others (pseudo, Crucible trees,
 // Sanctum, Ultimatum) aren't read from an item copy.
@@ -208,25 +206,6 @@ export function remap (before, after, statLines) {
       !line.stats.some(o => o !== s && o.ref === s.ref && Object.keys(o.trade.ids).length))
   }
   return report
-}
-
-// Other languages: their texts are upstream's, but their ids are the same as
-// ours. A dead id becomes the id English moved it to, or goes.
-export function remapIds (statLines, liveIds, moved) {
-  let n = 0
-  for (const s of statLines.flatMap(l => l.stats ?? [l])) {
-    let changed = false
-    for (const type of Object.keys(s.trade.ids)) {
-      if (!ITEM_STAT_TYPES.has(type)) continue
-      const ids = s.trade.ids[type]
-      const next = [...new Set(ids.flatMap(id => liveIds.has(id) ? [id] : moved.has(id) ? [moved.get(id)] : []))]
-      if (next.length !== ids.length || next.some((id, i) => id !== ids[i])) changed = true
-      if (next.length) s.trade.ids[type] = next
-      else delete s.trade.ids[type]
-    }
-    if (changed) n++
-  }
-  return n
 }
 
 // The game writes a 100% chance without its number: "#% chance to Blind
@@ -596,16 +575,6 @@ async function main () {
   const write = writeNdjson
   write(statsFile, [...statLines, ...report.newStats])
   write(itemsFile, [...itemLines, ...report.newItems])
-  const liveIds = new Set(after.stats.map(e => e.id))
-  const moved = new Map(moves.moved.map(m => [m.from, m.to]))
-  for (const lang of group ? [] : OTHER_LANGUAGES) {
-    const file = path.join(DATA, '..', lang, 'stats.ndjson')
-    if (!fs.existsSync(file)) continue
-    const lines = readNdjson(file)
-    const n = remapIds(lines, liveIds, moved)
-    if (n) write(file, lines)
-    console.log(`${lang}: ${n} stats with moved or dropped ids`)
-  }
   console.log('Patched. Next: node renderer/src/assets/bump-data-version.mjs')
 }
 

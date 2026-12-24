@@ -33,7 +33,7 @@ describe('ranks', () => {
 })
 
 describe('PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('a body armour: every essence in one cell, ranks low to high', () => {
     const pool = poolOf('poe1', 'items/rare-body-armour-tiers.txt', poe1KindOf)
@@ -58,7 +58,7 @@ describe('PoE 1', () => {
 describe('PoE 2', () => {
   let poe2KindOf: KindOf
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })

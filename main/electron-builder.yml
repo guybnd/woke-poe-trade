@@ -11,8 +11,7 @@ publish:
 npmRebuild: false
 # Chromium's own UI strings (context menus, number and date formats) ship as
 # one .pak per language: 55 of them, ~45 MB unpacked. Keep the languages PoE
-# players mostly use; anything else falls back to English formats. The app's
-# own languages (en, ru, ko, cmn-Hant) don't depend on these.
+# players mostly use; anything else falls back to English formats.
 electronLanguages:
   - en-US
   - en-GB
