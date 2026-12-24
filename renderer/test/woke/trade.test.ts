@@ -6,7 +6,7 @@ import { fixture } from '../helpers/game-data'
 import fs from 'fs'
 import path from 'path'
 import { artNames, CURRENCY_TAGS, parseOffer, parsePrice, parseTradeLine, offerLabel, priceLabel } from '@/web/woke/trade/whispers'
-import { alreadyClosed, alreadyLogged, applyEvent, belongsInHistory, dismiss, front, markSent, markTraded, newBook, nextStep, prune, queue, recordFor, reopen, sentLine, skip, takeBack, OPEN_FOR_MS } from '@/web/woke/trade/book'
+import { alreadyClosed, alreadyLogged, applyEvent, belongsInHistory, dismiss, front, markSent, markTraded, newBook, nextStep, prune, queue, recordFor, reopen, sentLine, skip, stepsOf, stepState, takeBack, OPEN_FOR_MS } from '@/web/woke/trade/book'
 import type { Offer, TradeBook } from '@/web/woke/trade/book'
 import { DEFAULT_REPLIES, fillReply, replyText } from '@/web/woke/trade/widget'
 import { bulkDelta, deltaTone, priceChaos } from '@/web/woke/trade/value'
@@ -197,6 +197,83 @@ describe('offer tracking', () => {
       // That one never arrived either.
       takeBack(book, lines.slice(1))
       expect(nextStep(o)).toBe('invite')
+    })
+
+    // PoE 2's whisper names the base and the price its own way.
+    const poe2 = whisper.replace('Tabula Rasa Simple Robe listed for 5 chaos', 'Tabula Rasa Garment listed for 5 exalted')
+    const states = (o: ReturnType<typeof start>['o']) => stepsOf(o).map(s => stepState(o, s))
+
+    it.each([['PoE 1', whisper], ['PoE 2', poe2]])('a lost step is not done when a later one went out (%s)', (_game, line) => {
+      const book = newBook()
+      replay([line], book)
+      const o = front(book)!
+      const lines = [sentLine(book, o, 'invite', at + 5000), sentLine(book, o, 'trade', at + 5600)]
+      takeBack(book, lines)
+      expect(states(o)).toEqual(['missed', 'done', 'now', 'todo'])
+      expect(nextStep(o)).toBe('thanks')
+      // Sent now, it's done, and nothing goes back.
+      sentLine(book, o, 'invite', at + 9000)
+      expect(states(o)).toEqual(['done', 'done', 'now', 'todo'])
+    })
+
+    it('nor when the later one was only clicked after it was lost', () => {
+      const { book, o } = start()
+      takeBack(book, [sentLine(book, o, 'invite', at + 5000)])
+      expect(states(o)).toEqual(['now', 'todo', 'todo', 'todo'])
+      sentLine(book, o, 'trade', at + 9000)
+      expect(states(o)).toEqual(['missed', 'done', 'now', 'todo'])
+    })
+
+    it('the buyer walking in, or a trade, settles what was lost', () => {
+      const { book, o } = start()
+      takeBack(book, [sentLine(book, o, 'invite', at + 5000), sentLine(book, o, 'trade', at + 5600)])
+      replay(['2026/11/04 21:40:07 1 2 [INFO Client 1] : Buyer has joined the area.'], book)
+      expect(states(o)).toEqual(['done', 'done', 'now', 'todo'])
+      takeBack(book, [sentLine(book, o, 'trade', at + 8000)])
+      expect(states(o)).toEqual(['done', 'done', 'now', 'todo'])
+
+      const b = start()
+      takeBack(b.book, [sentLine(b.book, b.o, 'invite', at + 5000), sentLine(b.book, b.o, 'busy', at + 5600)])
+      const lines = [sentLine(b.book, b.o, 'trade', at + 6000), sentLine(b.book, b.o, 'thanks', at + 6600)]
+      replay(['2026/11/04 21:40:07 1 2 [INFO Client 1] : Trade accepted.'], b.book)
+      takeBack(b.book, lines)
+      expect(states(b.o)).toEqual(['done', 'done', 'done', 'now'])
+    })
+
+    it('a step sent twice is done if either got through, and lost if neither did', () => {
+      const { book, o } = start()
+      const first = sentLine(book, o, 'invite', at + 5000)
+      const second = sentLine(book, o, 'invite', at + 5600)
+      const lines = [first, second]
+      takeBack(book, lines)
+      expect(states(o)[0]).toBe('done')
+      takeBack(book, lines.slice(1))
+      expect(states(o)[0]).toBe('now')
+      sentLine(book, o, 'invite', at + 7000)
+      takeBack(book, [sentLine(book, o, 'invite', at + 8000)])
+      expect(states(o)).toEqual(['done', 'now', 'todo', 'todo'])
+    })
+
+    it('a lost step stays lost in an offer that closed and was opened again', () => {
+      const { book, o } = start()
+      takeBack(book, [sentLine(book, o, 'invite', at + 5000), sentLine(book, o, 'sold', at + 5600)])
+      expect(o.closed).toBe('dismissed')
+      const again = reopen(newBook(), JSON.parse(JSON.stringify(o)), at + 9000)
+      expect(states(again)[0]).toBe('now')
+      const kicked = start()
+      takeBack(kicked.book, [sentLine(kicked.book, kicked.o, 'thanks', at + 5000), sentLine(kicked.book, kicked.o, 'kick', at + 5600)])
+      expect(kicked.o.closed).toBe('dismissed')
+      reopen(kicked.book, kicked.o, at + 9000)
+      expect(states(kicked.o)).toEqual(['done', 'done', 'missed', 'now'])
+    })
+
+    it('buying: a lost Hideout is not done when Thanks went out', () => {
+      const book = newBook()
+      replay([whisper.replace('@From Buyer', '@To Seller')], book)
+      const o = front(book)!
+      takeBack(book, [sentLine(book, o, 'hideout', at + 5000), sentLine(book, o, 'thanks', at + 5600)])
+      expect(o.closed).toBe('done')
+      expect(o.missed).toEqual(['hideout'])
     })
 
     it('keeps a Reopen and a Skip clicked after the lines', () => {

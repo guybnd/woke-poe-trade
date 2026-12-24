@@ -398,11 +398,11 @@ export default defineComponent({
       const text = whisperText(r)
       if (text) send(r, text)
     }
-    // The game didn't have focus, so the whisper never went out.
+    // The whisper never went out: lost-lines.ts says so, also once this panel is gone.
     const chatDropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
       if (topic !== 'chat-dropped' || !lastWhisper || (data as { text?: string }).text !== lastWhisper) return
       lastWhisper = ''
-      showNote("Not sent: the game wasn't in front. Click again")
+      whisperNote.value = ''
     })
     onUnmounted(() => { chatDropped.abort() })
 
