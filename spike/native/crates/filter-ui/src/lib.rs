@@ -45,6 +45,7 @@ pub mod score_card;
 pub mod store;
 pub mod takes;
 pub mod texts;
+pub mod ties;
 pub mod tour;
 mod all_loot;
 mod finder;
