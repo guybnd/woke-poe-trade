@@ -1,0 +1,14 @@
+poe1 first: {"url":"https://poe.re/","top":0,"tall":981,"text":655}
+went to https://poe.re/gems: {"url":"https://poe.re/gems","top":300,"tall":9397,"text":13006}
+close button 2250 197
+after 30 s more: site windows 1
+after 45 s more: site windows 0
+after 45 s more: site windows 0
+poe1 again: {"url":"https://poe.re/gems","top":301,"tall":9397,"text":13006}
+poe2 first: {"url":"https://poe2.re/waystone","top":0,"tall":3028,"text":4103}
+went to https://poe2.re/tablet: {"url":"https://poe2.re/tablet","top":300,"tall":5027,"text":5584}
+close button 2245 198
+after 30 s more: site windows 1
+after 45 s more: site windows 0
+after 45 s more: site windows 0
+poe2 again: {"url":"https://poe2.re/tablet","top":300,"tall":5027,"text":5584}
