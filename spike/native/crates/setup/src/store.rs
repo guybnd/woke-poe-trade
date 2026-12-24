@@ -17,6 +17,12 @@ use std::time::{Duration, Instant};
 /// settings from before any upgrade), then at most this often.
 const BACKUP_EVERY_MS: i64 = 30 * 60 * 1000;
 const READ_RETRY_MS: &[u64] = &[250, 250, 250];
+/// A save the disk refused is tried again after this long, the last for as long as it takes.
+const SAVE_RETRY_MS: &[u64] = &[250, 500, 1000, 2000, 5000];
+/// While the app waits to end.
+const HURRY_MS: u64 = 100;
+/// Settings that couldn't go into the file yet, so an end of the app doesn't lose them.
+pub(crate) const UNSAVED: &str = "config.unsaved.json";
 
 /// `config.json`'s text: an object with a list of windows.
 pub fn is_config(text: &str) -> bool {
@@ -52,6 +58,14 @@ struct State {
     notice: Option<&'static str>,
     pending: Option<String>,
     writing: bool,
+    /// A thread is there for the writes. It stays while one is refused.
+    worker: bool,
+    /// How often in a row the disk refused. `pending` then holds what isn't in the file.
+    refused: usize,
+    /// Nor could it be kept beside it.
+    lost: bool,
+    /// The app ends: the next tries come at once.
+    hurry: bool,
     now: Option<Arc<Value>>,
 }
 
@@ -62,11 +76,50 @@ pub struct Store {
     /// What the run's first load gave.
     first: Mutex<Option<Option<String>>>,
     idle: Condvar,
+    /// For a thread that waits to try again.
+    again: Condvar,
+}
+
+/// Where the settings are when the app ends.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum End {
+    Saved,
+    /// The file couldn't be written: they wait beside it, for the next start.
+    Beside,
+    /// Nor could that: only what the file has is left.
+    Lost,
+}
+
+/// The last run ended before its settings were in the file: they go in now, before anything reads it.
+/// Settings saved into the file since are newer, and stay. A word for the log.
+pub(crate) fn settle(kept: &Path) -> Option<String> {
+    let dir = kept.join("apt-data");
+    let (text, at) = left_over(&dir)?;
+    // Still held: `load_first` takes them from where they are.
+    Some(match write_swapped(&dir.join("config.json"), &text) {
+        Ok(()) => {
+            let _ = std::fs::remove_file(at);
+            "info [ConfigStore] The last run couldn't save its settings. They are in the file now.".into()
+        }
+        Err(e) => format!("error [ConfigStore] The settings of the last run still can't be saved: Error: {}", e.said),
+    })
+}
+/// Settings that never reached the file, unless it was written since.
+fn left_over(dir: &Path) -> Option<(String, PathBuf)> {
+    let at = dir.join(UNSAVED);
+    let when = |f: &Path| std::fs::metadata(f).and_then(|m| m.modified()).ok();
+    let kept = when(&at)?;
+    if when(&dir.join("config.json")).is_some_and(|file| file > kept) {
+        let _ = std::fs::remove_file(&at);
+        return None;
+    }
+    let text = read_text(&at).ok().filter(|t| is_config(t))?;
+    Some((text, at))
 }
 
 impl Store {
     pub fn new(kept: &Path, events: Arc<dyn Events>) -> Self {
-        Store { dir: kept.join("apt-data"), events, state: Mutex::default(), first: Mutex::default(), idle: Condvar::new() }
+        Store { dir: kept.join("apt-data"), events, state: Mutex::default(), first: Mutex::default(), idle: Condvar::new(), again: Condvar::new() }
     }
 
     fn path(&self, temp: bool) -> PathBuf {
@@ -96,8 +149,12 @@ impl Store {
             // A page that loads again in this run gets what the file holds now.
             let first = first.clone();
             self.flushed(None);
-            let text = read_text(&self.path(self.temp())).ok().or(first);
-            let on = self.state.lock().unwrap().now.as_ref().is_some_and(|v| v["logKeys"] == true);
+            let s = self.state.lock().unwrap();
+            // What the disk refused is newer than the file.
+            let (temp, unsaved) = (s.temp, s.pending.clone());
+            let on = s.now.as_ref().is_some_and(|v| v["logKeys"] == true);
+            drop(s);
+            let text = unsaved.or_else(|| read_text(&self.path(temp)).ok()).or(first);
             // Before this run's first save the file is still the older one.
             return text.map(|t| keys(t, on));
         }
@@ -153,6 +210,10 @@ impl Store {
     }
 
     fn load_first(&self) -> Option<String> {
+        // The last run's, when `settle` couldn't put them into the file either.
+        if let Some((text, _)) = left_over(&self.dir).filter(|_| !self.temp()) {
+            return Some(text);
+        }
         let file = self.path(self.temp());
         let text = match self.read(&file) {
             Ok(t) => t,
@@ -213,10 +274,12 @@ impl Store {
         if value.is_some() {
             s.now = value;
         }
-        if s.writing {
+        s.writing = true;
+        if s.worker {
+            self.again.notify_all();
             return;
         }
-        s.writing = true;
+        s.worker = true;
         drop(s);
         let me = self.clone();
         if std::thread::Builder::new().name("settings".into()).spawn(move || me.write()).is_err() {
@@ -228,21 +291,69 @@ impl Store {
         loop {
             let mut s = self.state.lock().unwrap();
             let Some(contents) = s.pending.take() else {
-                s.writing = false;
+                (s.writing, s.worker) = (false, false);
                 self.idle.notify_all();
                 return;
             };
-            let temp = s.temp;
+            let (temp, refused) = (s.temp, s.refused);
             drop(s);
             let target = self.path(temp);
             let put = files::make_dir(&self.dir).and_then(|_| {
                 self.back_up(&target, temp);
                 write_swapped(&target, &contents)
             });
-            if let Err(e) = put {
-                // The next save tries again.
+            let Err(e) = put else {
+                if !temp && refused > 0 {
+                    let _ = std::fs::remove_file(self.dir.join(UNSAVED));
+                    self.events.log("info [ConfigStore] The settings are saved now.");
+                }
+                self.state.lock().unwrap().refused = 0;
+                continue;
+            };
+            if refused == 0 {
                 self.log(format!("Couldn't save settings: Error: {}", e.said));
             }
+            // The app may be ended while it waits.
+            let beside = self.dir.join(UNSAVED);
+            let kept = if temp { false } else { read_text(&beside).ok().as_ref() == Some(&contents) || write_swapped(&beside, &contents).is_ok() };
+            let mut s = self.state.lock().unwrap();
+            s.lost = !kept;
+            s.refused += 1;
+            if s.pending.is_some() {
+                // A newer save came in: that one now.
+                continue;
+            }
+            s.pending = Some(contents);
+            // Nobody waits longer than for one try.
+            s.writing = false;
+            self.idle.notify_all();
+            let wait = Duration::from_millis(if s.hurry { HURRY_MS } else { SAVE_RETRY_MS[(s.refused - 1).min(SAVE_RETRY_MS.len() - 1)] });
+            let mut s = self.again.wait_timeout_while(s, wait, |s| !s.writing).unwrap().0;
+            s.writing = true;
+        }
+    }
+
+    /// Before the app ends: tries for as long as `within`.
+    pub fn last_try(&self, within: Duration) -> End {
+        let until = Instant::now() + within;
+        let mut s = self.state.lock().unwrap();
+        s.hurry = true;
+        if s.refused > 0 && s.pending.is_some() {
+            s.writing = true;
+            self.again.notify_all();
+        }
+        while s.worker {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            s = self.idle.wait_timeout(s, left).unwrap().0;
+        }
+        s.hurry = false;
+        match (s.worker, s.refused > 0 && !s.lost) {
+            (false, _) => End::Saved,
+            (_, true) => End::Beside,
+            _ => End::Lost,
         }
     }
 
@@ -257,7 +368,8 @@ impl Store {
         }
     }
 
-    /// Every save asked for so far is on disk. False if it took longer than `within`.
+    /// Every save asked for so far was tried: it's on disk, unless the disk refused it.
+    /// False if it took longer than `within`.
     pub fn flushed(&self, within: Option<Duration>) -> bool {
         let until = within.map(|w| Instant::now() + w);
         let mut s = self.state.lock().unwrap();

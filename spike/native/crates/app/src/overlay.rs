@@ -668,7 +668,11 @@ impl Overlay {
             // The page's answer came through here.
             let shut = this.update(cx, |this, cx| {
                 this.save_settings();
+                // However long a slow disk takes. Only one that refuses is given up on.
                 this.host.setup.store_flushed();
+                if this.host.setup.last_try(Duration::from_secs(1)) == woke_setup::End::Lost {
+                    crate::tray::say("Your last settings weren't saved", "The settings file couldn't be written. Look whether the disk is full.");
+                }
                 crate::tray::end();
                 // Its window's end is no fault now, and nobody waits to hear of it.
                 this.tools.update(cx, |t, _| t.shut());

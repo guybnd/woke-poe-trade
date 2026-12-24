@@ -7,7 +7,7 @@ import { middle, part, start } from '../player.mjs'
 import { real } from '../safe.mjs'
 import { sleep } from '../session.mjs'
 import { whole, withFilter } from './loot-filter.mjs'
-import { IN, TOP, config, files, page, saved, seen, show, turn, without } from './settings-page.mjs'
+import { IN, TOP, config, files, page, saved, seen, show, turn, within, without } from './settings-page.mjs'
 
 const NAME = 'Loot filter (woke)', FILE = `${NAME}.filter`, LINE = `paste[/itemfilter ${NAME}]`
 const home = (user, game) => path.join(user, 'Documents/My Games', game === 2 ? 'Path of Exile 2' : 'Path of Exile')
@@ -71,7 +71,8 @@ async function card (p) {
   await p.act(`move ${middle(icon).map(Math.round).join(' ')}`)
   const b = await p.wait(() => p.place('dock', 'card loot-filter'), 3000)
   await sleep(500)
-  return b ? p.places('dock', 'words').map(w => w[0]) : []
+  // The dock's cards tell their words with the overlay's.
+  return b ? p.places('overlay', 'words').filter(w => within(b, w[1])).map(w => w[0]) : []
 }
 const away = async p => { await p.act('move 5 5'); await p.wait(() => !p.place('dock', 'card loot-filter'), 3000) }
 /** Rests on the icon until its card says that: the app reads the game's settings a moment after the town. */

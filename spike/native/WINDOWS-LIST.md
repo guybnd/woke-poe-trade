@@ -5,14 +5,14 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 | Group | Rows |
 |---|---|
 | a: needs no Windows test | 4 |
-| b: can be scripted | 68 |
+| b: can be scripted | 58 |
 | c: needs a person at the laptop | 7 |
 | d: needs the real game or Guy's sign-in | 12 |
-| proven, still run | 50 |
+| proven, still run | 60 |
 
 **a** (4): First-day prices, PoE 2 filter names, Not needed in native, What's new at each release.
 
-**b** (68): Price check window, League choice, Price check settings, Price check switches, Kept tooltips, Tooltips by name, Small price check bits, Your listed price, Uniques by name, Craft button, Filter step on uniques, Map and item strips, Save search, Filter editor, Filter editor keys, Alt + F card, Filter in Ctrl + Space, Small filter bits, Filter notices, Old price warning, Filter in the game folder, Reload filter, Filter warnings, Filter settings page, Sound packs, Taking over your settings, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Stacked decks, Tool data, Pop-ups with no tool open, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, New league items, Screenshots, Ctrl + W, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Dock layout, Dock cards, Mouse Back, Notes over the game, Cut-off names on the toolbar, Build on the tree, Small toolbar bits, Undo after Exclude, Save from poe.re.
+**b** (58): Price check window, League choice, Price check settings, Price check switches, Kept tooltips, Tooltips by name, Small price check bits, Your listed price, Uniques by name, Craft button, Filter step on uniques, Map and item strips, Save search, Filter editor, Filter editor keys, Alt + F card, Filter in Ctrl + Space, Small filter bits, Reload filter, Filter warnings, Taking over your settings, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Stacked decks, Tool data, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Dock cards, Mouse Back, Notes over the game, Build on the tree, Undo after Exclude, Save from poe.re.
 
 **c** (7): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon.
 
@@ -110,9 +110,9 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `filter-in-ctrl-space/item-step` | Filter in Ctrl + Space | b | PoE 2 | script | Type a base's and a currency's name; compare each card with the editor's own answer for it. | The card says shown or hidden and by which step, as the editor does; after a stricter step it changes; with the filter off it says nothing. |  | a build with 0f5ce7293 |
 | `your-build-in-the-filter` | Your build in the filter | d | both | script | Give it the build folder `testing/fixtures/pob` (`pob-poe2`), pick a build, open Bases; press the button that puts other bases on Never, Undo. | Pictures: your bases marked; `settings.json` changes and goes back. |  | nothing |
 | `small-filter-bits` | Small filter bits | b | both | script | With the editor open: a step's Show me, a code shared and read again, a group folded, search with no hit. | Pictures; the code read again gives the same `settings.json`. |  | nothing |
-| `filter-notices` | Filter notices | b | both | script | Start with a `loot/…/settings.json` made by an older version; change something and don't save, Escape. | Pictures of the dock icon's note: the change that waits, and its button does what it says. |  | nothing |
+| `filter-notices` | Filter notices | proven | both | script | Start with a `loot/…/settings.json` made by an older version; change something and don't save, Escape. | Pictures of the dock icon's note: the change that waits, and its button does what it says. |  | nothing |
 | `filter-price-refresh` | Filter price refresh | proven | both | script | Start with a made-up price older than an hour in the kept folder, wait a minute. | Log has no `loot filter:` error; the written filter in `<kept>/loot` has a newer time and moves the item whose price the made-up answer changed. |  | nothing |
-| `old-price-warning` | Old price warning | b | both | script | Start with prices dated two weeks back and a `testing/fixtures` copy without `http/poe.ninja`. | Picture: the warning on the dock's filter icon and in the editor. |  | nothing |
+| `old-price-warning` | Old price warning | proven | both | script | Start with prices dated two weeks back and a `testing/fixtures` copy without `http/poe.ninja`. | Picture: the warning on the dock's filter icon and in the editor. |  | nothing |
 
 ## Run `settings`
 
@@ -239,9 +239,9 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
 | `kept-tooltips/toolbar` | Kept tooltips | b | both | script | Drag an item's tooltip off a toolbar card, drop a second one on it; then Alt + click a word in one that isn't dragged off yet. | Pictures: both stay side by side, the word's card stays too. Known: in one already dragged off, words don't open their card. |  | nothing |
-| `dock-layout/typing-and-pasting` | Dock layout | b | both | script | Steps 24 to 26 of PLAY-LATER.md: type `head` on the open overlay; Ctrl + V an item from the game, Path of Building and poe.ninja; a note while a price check is up. | Search has all four letters; three price checks; the note is at the foot and the check stays. |  | nothing |
+| `dock-layout/typing-and-pasting` | Dock layout | proven | both | script | Steps 24 to 26 of PLAY-LATER.md: type `head` on the open overlay; Ctrl + V an item from the game, Path of Building and poe.ninja; a note while a price check is up. | Search has all four letters; three price checks; the note is at the foot and the check stays. |  | nothing |
 | `dock-cards/hovers` | Dock cards | b | both | script | Step 27 of PLAY-LATER.md: the Sessions card's tiles and bar; PoE 1: Net worth's chart, hover, click, click beside. | Pictures: what each one is; the point under the mouse, kept by a click, let go by the next. |  | nothing |
-| `dock-layout` | Dock layout | b | both | script | Layout mode: move an icon, pin and unpin a tool, move the row; restart. | Pictures before and after the restart are the same; `config.json` has it. |  | nothing |
+| `dock-layout` | Dock layout | proven | both | script | Layout mode: move an icon, pin and unpin a tool, move the row; restart. | Pictures before and after the restart are the same; `config.json` has it. |  | nothing |
 | `dock-while-playing` | Dock while playing | d | both | script | Hover each real icon, click one button on its card, right-click to dismiss, an area line. PoE 1 passed most of it (results/d5b434d9e): PoE 2 whole, PoE 1 only League mechanics, Boss runs and the overlay shut over 5 minutes. | Picture of each card; `front` stays true; `got` holds no click or key; the dismissed icon is back after the area line. |  | nothing |
 | `pins` | Pins | proven | both | script | Pin a card, sweep over it, rest on it, press its button, drag it by the head, set see-through, unpin; once more after an area line. | Pictures; `pins.json` has the place; clicks on the see-through part reach the game (`got`). |  | nothing |
 | `dock-cards` | Dock cards | b | both | script | Campaign card whole: Step done, character switch, gems. Right-click an item's name, Copy name. PoE 1: Log a kill. | Pictures; clipboard holds the name; `js`: the kill's form is open. |  | nothing |
@@ -252,9 +252,9 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `dock-size-and-theme` | Dock size and theme | proven | both | script | Layout pop-up: change theme and size, restart. | Pictures of dock, a tool and Settings follow; the same after the restart. |  | nothing |
 | `wickerman-icon` | Wickerman icon | proven | PoE 1 | script | An area line of its map (see dock/src/play/tools/wickerman.rs). | Picture: the icon is there in that map and gone in the next. |  | nothing |
 | `filter-dock-icon` | Filter dock icon | proven | both | script | Hover, pick a level, wheel one step, Rebuild; start again already in a map. | Pictures; `<kept>/loot/…/settings.json` has the level; Rebuild says what it did; the icon is there at once. |  | nothing |
-| `cut-off-names-on-the-toolbar` | Cut-off names on the toolbar | b | both | script | Hover a name that's cut off on a shelf and in All tools. | Picture: the whole name. |  | nothing |
-| `small-toolbar-bits/undo-and-arrows` | Small toolbar bits | b | both | script | Steps 28 and 29 of PLAY-LATER.md: right-click an icon, dismiss it for this map, Ctrl + Z; right-click the grip, Up, Enter; Escape on its menu. | The icon is in `dock where` again; Settings opens on Icon row; Escape shuts only the menu. |  | nothing |
-| `small-toolbar-bits` | Small toolbar bits | b | both | script | A note with Undo, Ctrl + Z; Up and Down on a pin's see-through button; Hide all during a tree scan. PoE 1: hover the Challenges card's head and its synced chip. | The Undo happens; the pin's level moves by 5; the log says the scan stopped; two hints. |  | nothing |
+| `cut-off-names-on-the-toolbar` | Cut-off names on the toolbar | proven | both | script | Hover a name that's cut off on a shelf and in All tools. | Picture: the whole name. |  | nothing |
+| `small-toolbar-bits/undo-and-arrows` | Small toolbar bits | proven | both | script | Steps 28 and 29 of PLAY-LATER.md: right-click an icon, dismiss it for this map, Ctrl + Z; right-click the grip, Up, Enter; Escape on its menu. | The icon is in `dock where` again; Settings opens on Icon row; Escape shuts only the menu. |  | nothing |
+| `small-toolbar-bits` | Small toolbar bits | proven | both | script | A note with Undo, Ctrl + Z; Up and Down on a pin's see-through button; Hide all during a tree scan. PoE 1: hover the Challenges card's head and its synced chip. | The Undo happens; the pin's level moves by 5; the log says the scan stopped; two hints. |  | nothing |
 
 ## Run `desktop`
 
@@ -263,14 +263,14 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
 | `own-window-title` | Own window title | b | both | script | Type a made-up title in Settings; open a stand-in with it. | Log `game: <that title>`. |  | a build with 95f0f447d |
-| `pop-ups-with-no-tool-open` | Pop-ups with no tool open | b | both | script | Report an issue from Ctrl + Space, no tool open; PoE 2: Set scan area. | `js`: the box is there and takes typing; Escape gives the keyboard back to the game. Don't send the report. |  | a build with 95f0f447d |
+| `pop-ups-with-no-tool-open` | Pop-ups with no tool open | proven | both | script | Report an issue from Ctrl + Space, no tool open; PoE 2: Set scan area. | `js`: the box is there and takes typing; Escape gives the keyboard back to the game. Don't send the report. |  | a build with 95f0f447d |
 | `app-notices` | App notices | b | both | script | Start with an update that waits (made-up `state`), and with `takeover.json` that says a try failed. | Pictures of each notice over the game; its buttons do what they say; closed, it stays closed. |  | a build with 95f0f447d |
 | `ready-note` | Ready note | b | both | script | Start with the stand-in in front, then once with it behind another window. | Picture 3 s after it comes to the front: one note with the overlay key; none while it's behind; none twice. |  | a build with 95f0f447d |
 | `fullscreen-warning` | Fullscreen warning | b | both | script | The made-up game settings file (`gameConfig`, in the kept folder) has `fullscreen=true` and `borderless_windowed_fullscreen=false`. | Picture: Windows' note "The overlay can't show over this game", once a run; none with borderless on. |  | a build with 95f0f447d |
 | `second-start` | Second start | b | both | script | Start the app a second time. | The second process ends within 2 s, the first goes on; picture of the note "Woke PoE Trade is already running". |  | a build with 95f0f447d |
 | `crash-reports` | Crash reports | b | both | script | End the app's process and a browser process, start again. | A file in `<kept>/crash-reports/` that names the right game; the notice offers it. Don't send it. |  | a build with 95f0f447d |
 | `reminders` | Reminders | b | both | script | Leave the overlay open and click into the game's window behind it; press Reset overlay key. | Pictures of both notes, each once. |  | a build with 95f0f447d |
-| `new-league-items` | New league items | b | both | script | A copy of `testing/fixtures` with a newer data set in it, and once with a damaged one. | Log `data: version <new>` with nothing open, and an item only it has can be checked; the damaged one gives `new data: …` and the old one stays. |  | a build with 95f0f447d; a made-up answer for the data's address: `net/src/saved.rs` looks under `http/<host>/<path>` |
+| `new-league-items` | New league items | proven | both | script | A copy of `testing/fixtures` with a newer data set in it, and once with a damaged one. | Log `data: version <new>` with nothing open, and an item only it has can be checked; the damaged one gives `new data: …` and the old one stays. |  | a build with 95f0f447d; a made-up answer for the data's address: `net/src/saved.rs` looks under `http/<host>/<path>` |
 
 ## Run `install`
 
@@ -308,11 +308,11 @@ One short session of Guy's, signed in, with the real game: about 20 minutes a ga
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| `filter-in-the-game-folder` | Filter in the game folder | b | both | script | Save in the editor. | The filter is in the made-up `My Games` folder, whole. What lay there before is in `<kept>/filters-before/poe1\|poe2/`, the same to the byte, and still is after a second save; the clock in the editor's foot puts it back. |  | a build with 95f0f447d; a build with 053603b70 |
+| `filter-in-the-game-folder` | Filter in the game folder | proven | both | script | Save in the editor. | The filter is in the made-up `My Games` folder, whole. What lay there before is in `<kept>/filters-before/poe1\|poe2/`, the same to the byte, and still is after a second save; the clock in the editor's foot puts it back. |  | a build with 95f0f447d; a build with 053603b70 |
 | `reload-filter` | Reload filter | b | both | script | Press the reload key. | `got`: the game's reload line once. |  | a build with 95f0f447d; a build with 053603b70 |
 | `filter-warnings` | Filter warnings | b | both | script | Change the filter's file from outside; pick another filter in the made-up game settings. | Picture of each warning on the dock's icon. |  | a build with 95f0f447d; a build with 053603b70 |
-| `filter-settings-page` | Filter settings page | b | both | script | Pick another folder on Settings › Loot filter, turn reload on. | The next save goes there; `config.json` has it. |  | a build with 95f0f447d; a build with 053603b70 |
-| `sound-packs` | Sound packs | b | both | script | Save a filter that plays a pack's sounds, with a file of one of those names there already. | The missing sounds are beside the filter; the file that was there is unchanged. |  | a build with 95f0f447d; a build with 053603b70 |
+| `filter-settings-page` | Filter settings page | proven | both | script | Pick another folder on Settings › Loot filter, turn reload on. | The next save goes there; `config.json` has it. |  | a build with 95f0f447d; a build with 053603b70 |
+| `sound-packs` | Sound packs | proven | both | script | Save a filter that plays a pack's sounds, with a file of one of those names there already. | The missing sounds are beside the filter; the file that was there is unchanged. |  | a build with 95f0f447d; a build with 053603b70 |
 
 ## Run `win-tests`
 
