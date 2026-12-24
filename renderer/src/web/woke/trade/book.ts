@@ -182,8 +182,10 @@ export function applyEvent (book: TradeBook, ev: TradeEvent): ApplyResult {
     case 'joined':
     case 'left': {
       for (const o of book.offers) {
-        if (!isOpen(o) || o.who !== ev.who) continue
+        if (o.who !== ev.who) continue
+        // Closed ones too: they can be opened again.
         o.inArea = ev.kind === 'joined'
+        if (!isOpen(o)) continue
         if (ev.kind === 'joined') o.skippedAt = null
         if (ev.kind === 'joined' && o.dir === 'sell' && o.step < 1) o.step = 1
         // They got their item and left: nothing more to do.
@@ -249,7 +251,7 @@ function stepReached (o: Offer): number {
 // After a reply was sent for `step`: move the offer along. Returns the way
 // back, for a line that never reached the game.
 export function markSent (book: TradeBook, o: Offer, step: StepId | 'busy' | 'sold' | 'still' | 'again', at: number): () => void {
-  const was = { actedAt: o.actedAt, skippedAt: o.skippedAt, step: o.step, closed: o.closed, closedAt: o.closedAt }
+  const was = { actedAt: o.actedAt, skippedAt: o.skippedAt, step: o.step, closed: o.closed, closedAt: o.closedAt, inArea: o.inArea, lastAt: o.lastAt }
   const lastTarget = book.lastTarget
   o.actedAt = at
   o.skippedAt = null
@@ -260,14 +262,45 @@ export function markSent (book: TradeBook, o: Offer, step: StepId | 'busy' | 'so
   if (step === 'sold') close(o, 'dismissed', at)
   if (o.dir === 'sell' && step === 'kick') close(o, o.traded ? 'done' : 'dismissed', at)
   if (o.dir === 'buy' && step === 'thanks') close(o, 'done', at)
-  const { step: moved, closed } = o
+  const { step: moved, closed, closedAt } = o
   return () => {
     // What the game's log said since then stands.
     if (o.step === moved) o.step = Math.max(was.step, stepReached(o))
-    if (o.closed === closed) Object.assign(o, { closed: was.closed, closedAt: was.closedAt })
-    if (o.actedAt === at) Object.assign(o, { actedAt: was.actedAt, skippedAt: was.skippedAt })
+    // They left with their item, or whispered the same again: it stays closed.
+    const over = (o.traded && was.inArea && !o.inArea) || book.offers.some(x => x.id !== o.id && sameOffer(x, o.dir, o.who, o.item))
+    if (o.closed === closed && o.closedAt === closedAt && !(closed && over)) Object.assign(o, { closed: was.closed, closedAt: was.closedAt })
+    // A skip ends once they do something.
+    const quiet = o.lastAt === was.lastAt && o.inArea === was.inArea
+    if (o.actedAt === at) Object.assign(o, { actedAt: was.actedAt, skippedAt: quiet ? was.skippedAt : null })
     if (book.lastTarget?.at === at) book.lastTarget = lastTarget
   }
+}
+
+// A line sent to an offer that may yet turn out never to have reached the game.
+export interface SentLine {
+  o: Offer
+  step: Parameters<typeof markSent>[2]
+  at: number
+  undo: () => void
+  // How it left the offer.
+  after: Pick<Offer, 'closed' | 'closedAt' | 'skippedAt'>
+}
+
+const standing = ({ closed, closedAt, skippedAt }: Offer): SentLine['after'] => ({ closed, closedAt, skippedAt })
+
+export function sentLine (book: TradeBook, o: Offer, step: SentLine['step'], at: number): SentLine {
+  const undo = markSent(book, o, step, at)
+  return { o, step, at, undo, after: standing(o) }
+}
+
+// The first of these lines, all to one offer, never reached the game. The later
+// ones still count, and so does what was done with the offer after them.
+export function takeBack (book: TradeBook, lines: SentLine[]) {
+  const { o, after } = lines.at(-1)!
+  const now = standing(o)
+  for (const l of lines.toReversed()) l.undo()
+  for (const l of lines.slice(1)) Object.assign(l, sentLine(book, o, l.step, l.at))
+  if (now.closed !== after.closed || now.closedAt !== after.closedAt || now.skippedAt !== after.skippedAt) Object.assign(o, now)
 }
 
 export function skip (o: Offer, at: number) {
@@ -298,7 +331,8 @@ export function reopen (book: TradeBook, o: Offer, at: number): Offer {
   // Fresh, or the next prune would expire it again.
   open.lastAt = at
   // Kick and Thanks close an offer past its last step; the key needs one to do.
-  open.step = Math.min(open.step, stepsOf(open).length - 1)
+  // They may have walked in since.
+  open.step = Math.min(Math.max(open.step, stepReached(open)), stepsOf(open).length - 1)
   if (!live) book.offers.push(open)
   return open
 }

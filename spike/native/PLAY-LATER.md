@@ -11,11 +11,12 @@
 - The page really hidden for over 5 minutes in play: a zone change, a whisper and
   a campaign step each reach the dock at once.
 - Known differences: a line's countdown moves twice a second, not smoothly; a
-  right-click on an item in a card doesn't open the item's menu; the wheel over
-  a gem doesn't change its tooltip's level; a slanted fade is drawn straight; a
-  picture half scrolled away in a pinned Craft window isn't drawn; the tooltip of
-  a price in All tools has no price line; outline signs (clock, keyboard, copy)
-  are drawn solid; small capitals have no letter-spacing.
+  tooltip can't be dragged off to keep it, and Alt + click doesn't hold a
+  keyword's; a name cut short on a shelf or in All tools doesn't show whole on
+  hover; a slanted fade is drawn straight; a picture half scrolled away in a
+  pinned Craft window isn't drawn; the tooltip of a price in All tools has no
+  price line; outline signs (clock, keyboard, copy) are drawn solid; small
+  capitals have no letter-spacing.
 
 # The final test, on the laptop, in each game
 
@@ -56,6 +57,24 @@ With the game (or the stand-in game) in front and the overlay shut:
     has its own icon. Pin each card: its clock counts every second in play, also
     after 5 minutes, and it stays after the overlay opens and shuts. Their
     windows stay hidden in play, as today.
+
+17. Open the overlay and click the Campaign icon: the whole card shows, with Step
+    done, the character switch and the gem build (Run timer in PoE 1 and PoE 2).
+    Its key in play holds the card open, and the same key lets it go. The Lab
+    icon does the same in PoE 1.
+18. Overlay open, hover an item's name on a card. Right-click: its menu opens
+    beside the mouse, and Copy name puts it on the clipboard. It goes when the
+    mouse leaves it and the card, and on Escape. Hold Alt over the name: the mod
+    ranges show, and go when you let go. Over a gem, the wheel turns its level.
+19. A card taller than its frame scrolls with the wheel. On a touchpad too, and
+    the wheel over an icon with levels takes one step at a time.
+20. PoE 1: Log a kill on the Boss runs card opens the form in its window.
+21. Start the app while already in a map, then in a hideout. The loot filter icon
+    is there at once, with the right level.
+22. Overlay open, rest on an icon, a grip, a line of the shelf and a button in a
+    card: each says what it does, with the mouse signs under it.
+23. Trades: with another program in front, click a reply. It says "Not sent", and
+    a second click sends it once the game is in front.
 
 A scan that copies the screen sees the dock, as with today's app. The places
 that take the mouse are in `PlayEvent::Areas`, in real pixels.

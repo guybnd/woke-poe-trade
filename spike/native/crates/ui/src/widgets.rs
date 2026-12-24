@@ -1,6 +1,6 @@
 //! Buttons, chips and tooltips as today's controls.css draws them.
 use super::theme::*;
-use gpui::{AnyElement, AnyView, App, Context, Div, ElementId, Render, SharedString, Stateful, Window, div, prelude::*, px, relative};
+use gpui::{AnyElement, AnyView, App, Context, Div, ElementId, Render, Rgba, SharedString, Stateful, Window, div, prelude::*, px, relative};
 
 pub fn button(id: impl Into<ElementId>) -> Stateful<Div> {
     div().id(id).flex().flex_none().items_center().justify_center().gap(px(6.)).px(px(8.)).h(crate::look::tall(24.))
@@ -49,6 +49,44 @@ pub fn tip_frame() -> Div {
 pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
     let text = text.into();
     move |_, cx| cx.new(|_| Tip(text.clone())).into()
+}
+
+/// What the mouse does with a thing, said under its name: a small mouse with
+/// the part that does it lit, and a word (mouse-glyph.ts).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act { Click, Right, Wheel, Twice, Drag }
+impl Act {
+    /// "click:Open|right:Menu", as the page writes them.
+    pub fn read(all: &str) -> Vec<(Act, SharedString)> {
+        all.split('|').filter_map(|one| {
+            let (act, word) = one.split_once(':').unwrap_or((one, ""));
+            let act = match act.trim() { "click" => Act::Click, "right" => Act::Right, "wheel" => Act::Wheel, "dbl" => Act::Twice, "drag" => Act::Drag, _ => return None };
+            Some((act, word.trim().to_string().into()))
+        }).collect()
+    }
+    fn sign(self) -> Div {
+        let mouse = |lit: Div| div().relative().flex_none().w(px(9.)).h(px(12.)).rounded(px(4.)).border_1().border_color(Rgba { a: 0.75, ..DIM }).child(lit.absolute().bg(ACCENT));
+        let left = || mouse(div().left_0().top_0().w(px(3.5)).h(px(5.)).rounded_tl(px(3.)));
+        match self {
+            Act::Click => left(),
+            Act::Twice => div().flex().gap(px(1.)).child(left()).child(left()),
+            Act::Right => mouse(div().right_0().top_0().w(px(3.5)).h(px(5.)).rounded_tr(px(3.))),
+            Act::Wheel => mouse(div().left(px(2.5)).top(px(1.5)).w(px(2.)).h(px(3.)).rounded(px(1.))),
+            Act::Drag => icon('\u{f0b2}', px(11.)).text_color(ACCENT),
+        }
+    }
+}
+struct Acts { text: SharedString, acts: Vec<(Act, SharedString)>, keys: Option<SharedString> }
+impl Render for Acts {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        tip_frame().max_w(px(300.)).child(self.text.clone()).children((!self.acts.is_empty()).then(|| div().flex().flex_wrap().gap_x(px(10.)).gap_y(px(4.)).mt(px(4.)).text_size(XS).text_color(DIM)
+            .children(self.acts.iter().map(|(act, word)| div().flex().items_center().gap(px(4.)).whitespace_nowrap().child(act.sign()).child(word.clone())))))
+            .children(self.keys.as_ref().map(|k| div().flex().gap(px(3.)).mt(px(5.)).children(k.split(" + ").map(|k| div().num(XS).line_height(px(14.)).px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).child(k.to_string())))))
+    }
+}
+pub fn tip_acts(text: impl Into<SharedString>, acts: Vec<(Act, SharedString)>, keys: Option<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    let text = text.into();
+    move |_, cx| cx.new(|_| Acts { text: text.clone(), acts: acts.clone(), keys: keys.clone() }).into()
 }
 
 /// An item's picture: the game's own (`/images/…`) or from its site, empty until it's in.

@@ -38,11 +38,8 @@ impl Overlay {
         self.see_play(seen);
     }
     fn see_play(&mut self, on: bool) { if std::mem::replace(&mut self.play.seen, on) != on { self.on_screen() } }
-    /// Prices and the league, for the bosses' worth.
-    pub(super) fn price_play(&self, cx: &mut Context<Self>) {
-        let Some((market, _)) = &self.market else { return };
-        let (book, league) = (market.prices.book(), self.league.clone());
-        self.play.icons.update(cx, |p, cx| p.prices(Some(book), &league, cx));
+    pub(super) fn league_play(&self, cx: &mut Context<Self>) {
+        self.play.icons.update(cx, |p, cx| p.league(&self.league, cx));
     }
     fn play_said(&mut self, e: &PlayEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {

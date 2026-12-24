@@ -1,4 +1,4 @@
-// The icon row over the game: what today's app knows of areas, bosses and news, and
+// The icon row over the game: what today's app knows of areas and news, and
 // its answers for many cases, for crates/dock. From renderer/:
 //   node node_modules/vitest/vitest.mjs run --config ../spike/native/goldens/dock/dock.config.mts
 import path from 'path'

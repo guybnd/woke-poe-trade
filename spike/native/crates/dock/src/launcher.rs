@@ -127,7 +127,7 @@ impl Dock {
         }
         self.close_popup(cx);
         match e.state {
-            _ if e.kind == "woke-net-worth" => cx.emit(DockEvent::Settings(e.kind.clone())),
+            State::Off if e.kind == "woke-net-worth" => cx.emit(DockEvent::Settings(e.kind.clone())),
             State::Dock => cx.emit(DockEvent::Settings(e.kind.clone())),
             State::Off => {
                 let kind = e.kind.clone();
@@ -148,20 +148,22 @@ impl Dock {
         let (clicked, over, tab) = (e.clone(), e.clone(), e.tab.as_ref().map(|t| t.id));
         let tag = |t: &'static str| div().flex_none().px(px(4.)).text_size(SM).text_color(DIM).child(t);
         let group = id.clone();
+        let hint = hint(e);
         div().id(id.clone()).group(id).relative().flex().flex_none().items_center().gap(px(9.)).h(tall(42.)).pl(px(7.)).pr(px(4.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on { this.point_at(&over, cx) }))
             .on_click(cx.listener(move |this, _, _, cx| this.activate(&clicked, cx)))
+            .when(!hint.is_empty(), |d| d.tooltip(tip(hint)))
             .when_some(tab, |d, id| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Menu(id), e.position, w, cx) })))
             .child(div().flex_none().text_color(DIM).when(off, |d| d.opacity(0.55)).child(tool_icon(e.art.as_deref(), &e.icon, 28., 15.)))
             .child(div().min_w_0().truncate().body(XL).text_color(if pinned { ACCENT } else { FG }).when(off, |d| d.opacity(0.55)).child(e.name.clone()))
             .when(new, |d| d.child(div().flex_none().px(px(5.)).label(SM).text_color(GOLD_HI).bg(ca(0xe3b75f, 0.14)).border_1().border_color(FRAME_HI).rounded(px(2.)).child("New")))
-            .when(open, |d| d.child(div().flex_none().size(px(6.)).rounded_full().bg(INFO)))
-            .when(copies > 1, |d| d.child(div().flex_none().num(XS).px(px(3.)).border_1().border_color(ca(0xe0675a, 0.45)).rounded(px(2.)).text_color(DOWN).child(format!("×{copies}"))))
+            .when(open, |d| d.child(div().id("window-open").flex_none().size(px(6.)).rounded_full().bg(INFO).tooltip(tip("Window open"))))
+            .when(copies > 1, |d| d.child(div().id("copies").tooltip(tip("Several copies of this tool")).flex_none().num(XS).px(px(3.)).border_1().border_color(ca(0xe0675a, 0.45)).rounded(px(2.)).text_color(DOWN).child(format!("×{copies}"))))
             .child(div().flex_1())
             .when(off, |d| d.child(tag("Off"))).when(e.state == State::Dock, |d| d.child(tag("Icon row")))
             .when_some(tab, |d, id| d.child(div().id("pin").flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).hover(|s| s.bg(PANEL_3).text_color(FG))
                 .map(|d| if pinned { d.text_color(ACCENT) } else { d.absolute().right(px(4.)).bg(PANEL_SOLID).text_color(DIM).invisible().group_hover(group, |s| s.visible()) })
-                .child(icon('\u{f08d}', XS)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.change(cx, |s| s.toggle_pin(id)) }))))
+                .tooltip(tip(if pinned { "Unpin from the toolbar" } else { "Pin to the toolbar" })).child(icon('\u{f08d}', XS)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.change(cx, |s| s.toggle_pin(id)) }))))
             .into_any_element()
     }
 
@@ -196,17 +198,21 @@ impl Dock {
             let said = self.lit.as_ref().map(|e| {
                 let s = self.settings.borrow();
                 let about = self.lit_news.unwrap_or_else(|| s.book().tool(&e.kind).map_or("", |t| t.about.as_str()));
-                let hint = match e.state {
-                    _ if e.kind == "woke-net-worth" => "Off. Click for its switch in Settings (it asks first)",
-                    State::Off => "Switched off. Click to turn it on and open it.",
-                    State::Dock => "Lives in the icon row. Click for its settings.",
-                    _ => "",
-                };
-                (e.name.clone(), [about, hint].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(". "))
+                (e.name.clone(), [about, hint(e)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(". "))
             });
             div().flex().flex_none().items_baseline().gap(px(8.)).min_h(tall(38.)).mt(px(8.)).px(px(8.)).pt(px(8.)).border_t_1().border_color(LINE)
                 .when_some(said, |d, (name, about)| d.child(div().flex_none().label(XL).text_color(ACCENT).child(name)).child(div().min_w_0().truncate().body(LG).text_color(DIM).child(about)))
         };
         div().flex().flex_col().child(find).children(self.price_rows(cx)).child(div().id("columns").flex().items_start().gap(px(14.)).on_hover(cx.listener(|this, on: &bool, _, cx| if !*on { this.point_away(cx) })).children(columns)).child(foot).into_any_element()
+    }
+}
+
+/// What a click on a tool that isn't placed does.
+fn hint(e: &Entry) -> &'static str {
+    match e.state {
+        State::Off if e.kind == "woke-net-worth" => "Off. Click for its switch in Settings (it asks first)",
+        State::Off => "Switched off. Click to turn it on and open it.",
+        State::Dock => "Lives in the icon row. Click for its settings.",
+        _ => "",
     }
 }

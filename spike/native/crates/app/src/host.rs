@@ -47,6 +47,8 @@ pub enum Word {
     Update(Option<(String, &'static str)>),
     /// Areas entered, as the game's log has them, while you play.
     Zones(Vec<String>),
+    /// The game's log was found, or another one: lines from before are in it.
+    LogOpened,
     /// What a scan of the game's screen said, as the page gets it.
     Scan(Value),
     Log(String),
@@ -135,6 +137,7 @@ impl woke_background::Events for Events {
             let zones: Vec<String> = payload["lines"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|l| l.contains("Generating level ") || l.contains("] : You have entered ") || l.contains("[SCENE] Set Source [")).map(Into::into).collect();
             if !zones.is_empty() { let _ = self.tell.unbounded_send(Word::Zones(zones)); }
         }
+        if name == "MAIN->CLIENT::game-log-opened" { let _ = self.tell.unbounded_send(Word::LogOpened); }
         self.mouths.say(&woke_pages::event(name, payload))
     }
     fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }

@@ -40,7 +40,7 @@ impl Overlay {
             ("hang", ms) => { tell("hangs".into()); std::thread::sleep(Duration::from_millis(ms.parse().unwrap_or(3000))) }
             ("restore", on) => platform::send(Cmd::RestoreClipboard(on == "on")),
             ("stash", text) => { platform::page_asked(&Said::StashSearch(text.into())); }
-            ("chat", text) => { platform::page_asked(&Said::Chat { text: text.into(), at_once: true }); }
+            ("chat", text) => { platform::page_asked(&Said::Chat { text: text.into(), at_once: true, id: None }); }
             // The one only told of takes clicks from now on, as a pin does after a while.
             ("takes", _) => if let Some(r) = &mut self.rig { r.places[1].takes = true; platform::set_hit_areas(&r.places) },
             ("says", text) => if let Some(r) = &mut self.rig { r.says = Some(text.into()) },
@@ -59,7 +59,7 @@ impl Overlay {
             Event::KeyboardLost => { r.typing = false; tell("lost".into()) }
             Event::Alt(down) => tell(format!("alt {down}")),
             Event::Line { number, sent } => tell(format!("line {number} {}", match sent { Ok(()) => "sent".to_string(), Err(why) => format!("dropped: {why}") })),
-            Event::ChatFailed { text } => tell(format!("dropped {text}")),
+            Event::ChatFailed { text, .. } => tell(format!("dropped {text}")),
             Event::Focus { game, overlay } => tell(format!("focus game={game} overlay={overlay}")),
             _ => {}
         }

@@ -69,7 +69,7 @@ pub enum Cmd {
     Line { number: u32, text: String },
     /// Paste into the game's chat and send it. `idle`: once the player stops
     /// typing, so it never lands in the middle of a message or a held key.
-    Chat { text: String, idle: bool },
+    Chat { text: String, idle: bool, id: Option<String> },
     /// Types it in the stash's search box.
     StashSearch(String),
     /// Ctrl + wheel turns the stash's tabs, anywhere but over the stash.
@@ -104,7 +104,7 @@ pub enum Event {
     /// Hotkeys another program holds, or the game's own.
     HotkeysFailed(Vec<String>),
     /// The game didn't have the keyboard, so this wasn't typed.
-    ChatFailed { text: String },
+    ChatFailed { text: String, id: Option<String> },
     /// What became of the line with this number ([`type_line`]), once: its keys went
     /// to the game, or why they didn't. The game says nothing about what it did with them.
     Line { number: u32, sent: Result<(), &'static str> },
@@ -150,7 +150,7 @@ fn log(s: impl Into<String>) { emit(Event::Log(s.into())) }
 pub fn page_asked(said: &Said) -> bool {
     match said {
         Said::StashSearch(text) => send(Cmd::StashSearch(text.clone())),
-        Said::Chat { text, at_once } => send(Cmd::Chat { text: text.clone(), idle: !at_once }),
+        Said::Chat { text, at_once, id } => send(Cmd::Chat { text: text.clone(), idle: !at_once, id: id.clone() }),
         _ => return false,
     }
     true
@@ -355,7 +355,7 @@ fn done(list: Vec<Out>) {
                 if a.focus_overlay { open_overlay() }
             }
             Out::NoItem(a) => emit(Event::ItemFailed { target: a.target, at: a.at }),
-            Out::ChatDropped(text) => emit(Event::ChatFailed { text }),
+            Out::ChatDropped { text, id } => emit(Event::ChatFailed { text, id }),
             Out::Line(number, sent) => emit(Event::Line { number, sent }),
             Out::Log(line) => log(line),
         }
@@ -412,7 +412,7 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         }
         Cmd::GiveBackKeyboard => { with(|s| s.touch.done(clock())); watch_keys() }
         Cmd::Line { number, text } => done(actions.numbered(What::Chat { text, send: true }, false, Some(number), pc)),
-        Cmd::Chat { text, idle } => done(actions.asked(What::Chat { text, send: true }, idle, pc)),
+        Cmd::Chat { text, idle, id } => done(actions.named(What::Chat { text, send: true }, idle, id, pc)),
         Cmd::StashSearch(text) => done(actions.asked(What::Stash(text), false, pc)),
         Cmd::LogKeys(on) => with(|s| s.log_keys = on),
         Cmd::StashScroll(on) => { with(|s| s.stash_scroll = on); listen() }

@@ -19,7 +19,9 @@ export type CardPart =
   | { k: 'field', r: Rect, u: number, n: number, v: string, ph?: string, s: number, c: string, num?: true, right?: true, on?: true }
   // The mouse on it: `n` goes back with a click. `over`: also when the mouse
   // comes and goes (an item's tooltip, a row's buttons). `still`: nothing to click.
-  | { k: 'hit', r: Rect, n: number, tip?: string, off?: true, over?: true, still?: true }
+  | { k: 'hit', r: Rect, n: number, tip?: string, acts?: string, keys?: string, off?: true, over?: true, still?: true }
+  // The wheel here is the icon's own, while the card has nothing to scroll.
+  | { k: 'wheel', r: Rect }
 export interface CardPicture { w?: number, h: number, parts: CardPart[], rich?: true }
 
 const round = (v: number) => Math.round(v * 10) / 10
@@ -199,6 +201,8 @@ export function hoverLooks () {
   twins.append(more.join('\n'))
 }
 const TIPPED = '[data-item-tip], [data-mod-tip]'
+// These open something only in a tooltip held with Alt.
+const WORDS = '[data-tip-pinned] [data-keyword]'
 
 export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: Map<number, HTMLElement> } {
   const at = root.getBoundingClientRect()
@@ -281,8 +285,10 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: Map
       ground(style, r, opacity)
       edges(style, r, opacity)
       const clicks = el.matches(CLICKS) || (style.cursor === 'pointer' && getComputedStyle(el.parentElement!).cursor !== 'pointer')
+      if (el.hasAttribute('data-native-wheel')) parts.push({ k: 'wheel', r: place(r) })
+      const word = el.matches(WORDS)
       const title = el.getAttribute('title')?.trim() || el.getAttribute('data-title')
-      if (clicks || title || el.matches(TIPPED) || (revealing && el.matches(revealing))) hit(el as HTMLElement, r, el, title || (clicks ? el.getAttribute('aria-label') : null))
+      if (clicks || title || word || el.matches(TIPPED) || (revealing && el.matches(revealing))) hit(el as HTMLElement, r, el, title || (clicks ? el.getAttribute('aria-label') : null))
       for (const which of ['::before', '::after']) sign(el, which, r, opacity, style)
     }
     const inner = style.overflowX !== 'visible' || style.overflowY !== 'visible' ? within(r, clip) : clip
@@ -315,8 +321,10 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: Map
       n,
       // Never over the item's own tooltip.
       ...(words && !tipped && { tip: words }),
+      ...(words && !tipped && el.dataset.tipActs && { acts: el.dataset.tipActs }),
+      ...(words && !tipped && el.dataset.tipKeys && { keys: el.dataset.tipKeys }),
       ...((el as HTMLButtonElement).disabled === true && { off: true as const }),
-      ...((tipped || (revealing && el.closest(revealing))) && { over: true as const }),
+      ...((tipped || el.matches(WORDS) || (revealing && el.closest(revealing))) && { over: true as const }),
       ...(!el.closest(CLICKS) && getComputedStyle(el).cursor !== 'pointer' && { still: true as const })
     })
     hits.set(n, el)

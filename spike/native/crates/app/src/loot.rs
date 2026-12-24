@@ -77,7 +77,7 @@ pub fn filter(public: PathBuf, game: Game, data: Option<Arc<GameData>>, cx: &mut
 pub const IN_GAME: bool = false;
 pub fn reload_line(file: &str) -> String { format!("/itemfilter {}", file.strip_suffix(".filter").unwrap_or(file)) }
 /// Types it in the game's chat, once a click.
-fn reload(file: &str, _: &mut App) { crate::platform::send(crate::platform::Cmd::Chat { text: reload_line(file), idle: true }) }
+fn reload(file: &str, _: &mut App) { crate::platform::send(crate::platform::Cmd::Chat { text: reload_line(file), idle: true, id: None }) }
 
 /// Memory this program uses now, in MB.
 fn memory() -> f64 {
