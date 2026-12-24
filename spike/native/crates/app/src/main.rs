@@ -72,6 +72,8 @@ fn main() {
     memory::step("the program's own start");
     memory::follow();
     web::end_left();
+    #[cfg(feature = "test-build")]
+    made_up::without_window();
     // A start for a try, by hand and without a made-up home, keeps its filters to itself.
     let tries = args.iter().any(|a| matches!(a.as_str(), "--offline" | "--no-setup" | "--key"));
     if woke_home::is_test() || !tries { loot::plays() }

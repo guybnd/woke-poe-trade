@@ -114,3 +114,83 @@ pub fn check(args: &[String]) {
         std::process::exit(0)
     }
 }
+
+/// The game whose window is there: 1, 2, or 0 before the first.
+#[cfg(feature = "test-build")]
+static PLAYS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+#[cfg(feature = "test-build")]
+pub fn plays(game: Game) { PLAYS.store(if game == Game::Poe2 { 2 } else { 1 }, std::sync::atomic::Ordering::Relaxed) }
+
+/// What the test program (crates/install/examples/test-installer) asks of the
+/// running app, a line of JSON each in `test-ask.jsonl` of its data folder; the
+/// answers go to `test-said.jsonl`. The calls are those the app's own pages make.
+#[cfg(feature = "test-build")]
+pub fn listen(host: std::sync::Arc<crate::host::Host>) {
+    use serde_json::{Value, json};
+    use std::io::Write;
+    let kept = crate::paths::kept();
+    let (ask, said) = (kept.join("test-ask.jsonl"), kept.join("test-said.jsonl"));
+    // What was asked of the app before this one is over.
+    let mut done = std::fs::read_to_string(&ask).map_or(0, |t| t.lines().count());
+    let say = move |v: Value| { let _ = std::fs::File::options().create(true).append(true).open(&said).and_then(|mut f| f.write_all(format!("{v}\n").as_bytes())); };
+    say(json!({ "up": crate::updates::version(), "pid": std::process::id() }));
+    let _ = std::thread::Builder::new().name("test program".into()).spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let text = std::fs::read_to_string(&ask).unwrap_or_default();
+        // The last line may still be on its way.
+        let whole = text.rfind('\n').map_or("", |end| &text[..end]);
+        for line in whole.lines().skip(done) {
+            done += 1;
+            let Ok(q) = serde_json::from_str::<Value>(line) else { continue };
+            let answer = match q["op"].as_str().unwrap_or("") {
+                "plays" => json!(PLAYS.load(std::sync::atomic::Ordering::Relaxed)),
+                "updater" => crate::updates::state(),
+                "restart-now" => json!(crate::updates::install_now()),
+                // The loot filter's area level of one game.
+                "set" => {
+                    let mut now = (*host.setup.settings()).clone();
+                    let here = if q["game"] == 2 { "poe2" } else { "poe1" };
+                    let w = now["widgets"].as_array_mut().and_then(|w| w.iter_mut().find(|w| w["wmType"] == "woke-loot-filter"));
+                    let good = w.is_some_and(|w| {
+                        let mine = if w["fieldsGame"].as_str().unwrap_or("poe1") == here { w } else { &mut w["byGame"][here] };
+                        if mine.is_null() { return false }
+                        mine["fallbackAreaLevel"] = q["level"].clone();
+                        true
+                    });
+                    if good { host.setup.save(&now.to_string(), false, false) }
+                    json!(good)
+                }
+                op => match host.ask(op, &q["args"]) { Some(Ok(t)) => serde_json::from_str(&t).unwrap_or(Value::Null), Some(Err(e)) => json!({ "error": e }), None => json!({ "error": "nobody answers that" }) },
+            };
+            say(json!({ "n": q["n"], "answer": answer }));
+        }
+    });
+}
+
+/// `WOKE_NO_WINDOW`: the app without what it draws, for Wine, which can't. Its
+/// settings, updates, restarts and the listener above are the real ones; it looks
+/// for the stand-in game by its window's title.
+#[cfg(feature = "test-build")]
+pub fn without_window() {
+    use crate::host::Word;
+    use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
+    if std::env::var_os("WOKE_NO_WINDOW").is_none() { return }
+    let (tell, mut words) = futures::channel::mpsc::unbounded();
+    let host = crate::host::Host::new(tell, true, false);
+    listen(host.clone());
+    let mut plays = None;
+    loop {
+        for (game, title) in [(Game::Poe1, windows::core::w!("Path of Exile")), (Game::Poe2, windows::core::w!("Path of Exile 2"))] {
+            // SAFETY: only looks.
+            if unsafe { FindWindowW(None, title) }.is_ok_and(|w| !w.is_invalid()) && plays != Some(game) { plays = Some(game); host.play(game, None) }
+        }
+        while let Ok(w) = words.try_recv() {
+            let again = match w { Word::Restart => true, Word::Quit => false, Word::Log(l) => { crate::faults::log().write(&l); continue } _ => continue };
+            host.before_quit();
+            host.setup.store_flushed();
+            if again { crate::again::start() }
+            std::process::exit(0)
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
