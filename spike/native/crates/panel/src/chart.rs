@@ -73,7 +73,11 @@ impl Shape {
 
 // ---- dates in the PC's time ----
 
+/// Only the tests and the viewer run elsewhere: their times are UTC.
+#[cfg(not(windows))]
+fn local_offset() -> f64 { 0. }
 /// Minutes to add to UTC now, from Windows.
+#[cfg(windows)]
 fn local_offset() -> f64 {
     #[repr(C)]
     #[derive(Default)]

@@ -65,3 +65,22 @@ pub fn local_ms(y: i64, m: i64, d: i64, h: i64, min: i64, s: i64) -> i64 {
     LAST.set((quarter, offset));
     (local - offset) * 1000
 }
+
+/// Year, month and day on the PC's clock.
+pub fn local_date(ms: i64) -> (i64, i64, i64) {
+    let s = ms.div_euclid(1000);
+    woke_net::js::civil_from_days((s + offset_at(s)).div_euclid(DAY))
+}
+
+/// "2026-11-17": the UTC day, as `toISOString` starts.
+pub fn utc_date(ms: f64) -> String {
+    let (y, m, d) = woke_net::js::civil_from_days((ms / 86_400_000.).floor() as i64);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// `new Date(ms).toISOString()`.
+pub fn iso(ms: i64) -> String {
+    let t = ms.rem_euclid(DAY * 1000);
+    let (s, ms_) = (t / 1000, t % 1000);
+    format!("{}T{:02}:{:02}:{:02}.{ms_:03}Z", utc_date(ms as f64), s / 3600, s / 60 % 60, s % 60)
+}

@@ -42,9 +42,16 @@ To do in the app when connecting:
   use `settings()`, `on_settings` and `change` instead of `Settings::open` and
   `save`. An existing `settings.json` is not read here.
 - Take the fixed answers for these ops out of `crates/tools`.
-- `crates/background` writes the stash reader's switches in `woke-app.json` by
-  itself. This crate reads them again before each write, so they stay. The two
-  have no lock in common: writes in the same few milliseconds could lose one.
+- `crates/background` writes the stash reader's switches in `woke-app.json` too.
+  Both must hold `woke_prefs_lock::hold()` (`crates/prefs-lock`) from reading
+  the file until it is written. This crate does. `crates/background` still
+  needs: `woke-prefs-lock = { path = "../prefs-lock" }` in its `Cargo.toml`, and
+  `let _file = woke_prefs_lock::hold();` as the first line of `Prefs::save` in
+  `src/site/prefs.rs`. Only there: it is the one place that writes, and a
+  second `hold` on the same thread waits for ever.
+- Bring settings over before `crates/background` starts: it keeps what it read.
+- Give the pages their looks: run `page_script()` before the page's own code, in
+  every window, or load `page_storage()` in whatever way the pages keep things.
 
 ## Bringing over today's settings
 
@@ -62,12 +69,23 @@ itself. `windows::todays_folder()` is where today's app keeps them.
   loot filter with its history, into the files the native filter reads.
 - Stays behind: the pathofexile.com login. Today's app has it only in
   Chromium's cookie store, which is never opened. The copy is signed out.
-- Not brought over: text size, panel opacity, pins and other looks that the page
-  keeps in the browser's own storage (`Local Storage/leveldb`).
+- The page's looks come from the browser's own storage: sizes, density, panel
+  opacity, colours, art, pins, folded parts, followed mods. `storage::KEYS` is
+  the whole list. Only the files of `Local Storage/leveldb` are copied, read
+  there, and the copy is deleted: other sites' storage is in the same files.
+  They are kept as plain JSON in `apt-data/page-storage.json`. Trouble there
+  stops nothing: `looks_problem` says what it was.
+- Not brought over from there: prices and tree tables the page can load again,
+  measured panel heights, and what a run kept under another port because 8585
+  was taken.
 
 ## Checks
 
 - `goldens/setup/run.sh`: today's real code in its own Electron against this
   crate, on the same made-up folders. Compares answers, messages, log lines,
   what was asked of the desktop, and every file left on disk.
-- `cargo test -p woke-setup`: the import, live changes, both games' defaults.
+  First `storage.mjs`: today's page code writes its looks in today's Electron,
+  this crate reads them, and a new browser with `page_script()` shows the same.
+  With `--keep` it writes `crates/setup/tests/storage` anew.
+- `cargo test -p woke-setup`: the import, live changes, both games' defaults,
+  damaged, missing and locked storage, two writers of `woke-app.json`.

@@ -1,19 +1,36 @@
 //! The work today's app does behind its browser windows. See README.md for
 //! the messages, how to connect it, and what has to run all the time.
+mod files;
 mod game;
+mod json;
 pub mod log;
+mod site;
 mod time;
 
+pub use json::parse;
 pub use game::{Game, game_of_path, path_for_game};
+pub use site::{Clock, Login, PcClock, SignIn, Signed, Stopped, Tool, TradeKind};
 
+use json::Out;
 use serde_json::{Value, json};
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread::JoinHandle;
+use std::time::Duration;
 
 /// Given by the app: takes an event's name and payload to the windows, as
 /// today's page expects them. Called from this crate's own threads.
 pub trait Events: Send + Sync {
     fn send(&self, name: &str, payload: Value);
+
+    /// Opens the folder of a file just written (the maps CSV) with it picked out.
+    fn show_file(&self, file: &Path) {
+        files::show_in_folder(file)
+    }
+
+    /// A line for the app's own log: "warn [stash-reader] ...".
+    fn log(&self, _line: &str) {}
 }
 
 impl<F: Fn(&str, Value) + Send + Sync> Events for F {
@@ -33,17 +50,112 @@ pub(crate) fn number(v: Option<&Value>) -> f64 {
     }
 }
 
+/// Each of a long list on a few threads, at least `least` to a thread, in the
+/// list's order.
+pub(crate) fn spread<T: Sync, R: Send>(list: &[T], least: usize, each: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(2)).min(4).min(list.len() / least);
+    if threads < 2 {
+        return list.iter().map(each).collect();
+    }
+    std::thread::scope(|s| {
+        let each = &each;
+        let parts: Vec<_> = list.chunks(list.len().div_ceil(threads)).map(|c| s.spawn(move || c.iter().map(each).collect::<Vec<R>>())).collect();
+        parts.into_iter().flat_map(|p| p.join().expect("a part")).collect()
+    })
+}
+
+/// Old price snapshots go a minute in, out of the way of the app's start.
+const TRIM_AFTER: Duration = Duration::from_secs(60);
+
 /// Starts nothing by itself: no thread, no look at a file and no timer until
-/// `config` or `follow_log` asks for the log. Dropping it stops everything.
+/// `start`, or `config` or `follow_log` asks for the log. Dropping it stops
+/// everything.
 pub struct Background {
     game: Game,
+    kept: PathBuf,
+    events: Arc<dyn Events>,
+    files: Arc<files::Files>,
     log: log::Follower,
+    site: Option<Arc<site::Personal>>,
+    /// Answers under way, for `flush`.
+    busy: Mutex<usize>,
+    idle: Condvar,
+    later: Mutex<Option<(Sender<()>, JoinHandle<()>)>>,
+}
+
+/// One answer under way, also when it panics.
+struct Busy<'a>(&'a Background);
+impl Drop for Busy<'_> {
+    fn drop(&mut self) {
+        *self.0.busy.lock().unwrap() -= 1;
+        self.0.idle.notify_all();
+    }
 }
 
 impl Background {
     /// `kept`: the app's own folder, where today's app has its userData.
-    pub fn new(_kept: PathBuf, game: Game, events: Arc<dyn Events>) -> Self {
-        Background { game, log: log::Follower::new(game, events) }
+    pub fn new(kept: PathBuf, game: Game, events: Arc<dyn Events>) -> Self {
+        Background {
+            game,
+            kept: kept.clone(),
+            log: log::Follower::new(game, events.clone()),
+            files: Arc::new(files::Files::new(&kept, game)),
+            events,
+            site: None,
+            busy: Mutex::new(0),
+            idle: Condvar::new(),
+            later: Mutex::default(),
+        }
+    }
+
+    /// With the parts that ask pathofexile.com. Without this their messages
+    /// are none of ours (`answer` gives None). They ask nothing before you
+    /// sign in, and start with the first of their messages or log lines.
+    pub fn signed(mut self, signed: Signed) -> Self {
+        let site = Arc::new(site::Personal::new(&self.kept, self.game, self.events.clone(), signed));
+        let to = site.clone();
+        self.log.on_lines(Some(Box::new(move |lines| to.lines(lines))));
+        self.site = Some(site);
+        self
+    }
+
+    /// Before each call to the trade site, so that the PoE 2 stash sync gives
+    /// way to it. Hand the number to `trade_ended`.
+    pub fn trade_started(&self) -> u64 {
+        self.site.as_ref().map_or(0, |s| s.trade_started())
+    }
+
+    /// Its reply (kind, status, headers), or None when none came. `item`: what
+    /// kind of item a price check was for.
+    pub fn trade_ended(&self, token: u64, reply: Option<(TradeKind, u16, &woke_net::http::Headers)>, tool: Tool, item: Option<&str>) {
+        if let Some(s) = &self.site {
+            s.trade_ended(token, reply, tool, item);
+        }
+    }
+
+    /// For the comparison: as if the log had these new lines.
+    #[doc(hidden)]
+    pub fn lines(&self, lines: &[String]) {
+        if let Some(s) = &self.site {
+            s.lines(lines);
+        }
+    }
+
+    /// What today's app does once per run without being asked: a minute from
+    /// now, price snapshots past three days go. The log starts with `config`.
+    pub fn start(&self) {
+        let mut later = self.later.lock().unwrap();
+        if later.is_some() {
+            return;
+        }
+        let (stop, stopped) = channel::<()>();
+        let files = self.files.clone();
+        let run = move || {
+            if stopped.recv_timeout(TRIM_AFTER) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                files.trim_prices(files::now_ms());
+            }
+        };
+        *later = Some((stop, std::thread::Builder::new().name("old prices".into()).spawn(run).expect("a thread")));
     }
 
     /// The page's `CLIENT->MAIN::update-host-config`: which log to follow, if any.
@@ -71,32 +183,74 @@ impl Background {
         self.log.stop();
     }
 
+    /// For the app's own "game-files" answer, which also names the game's settings file.
+    pub fn log_path(&self) -> Option<String> {
+        self.log.path()
+    }
+
+    /// `start`'s own work, at once: how many snapshots went.
+    pub fn trim_prices(&self, now_ms: i64) -> usize {
+        self.files.trim_prices(now_ms)
+    }
+
     /// None: not one of these. Any thread may ask, and the answer may take
-    /// a while: the biggest reads go through megabytes of log.
+    /// a while: it waits for the disk, and for a file another program holds.
     pub fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
-        Some(Ok(match op {
-            "game-log-tail" => {
-                let path = self.log.path();
-                let since = Some(number(args.get("since")));
-                let lines = path.as_deref().and_then(|p| log::read_tail(p, args["bytes"].as_f64(), since));
-                json!({ "path": lines.as_ref().and(path), "lines": lines.unwrap_or_default() })
-            }
-            "game-log-range" => {
-                let path = self.log.path();
-                let (from, to) = (number(args.get("from")), number(args.get("to")));
-                let lines = path.as_deref().and_then(|p| log::read_range(p, from, to, args["sessions"] == json!(true)));
-                json!({ "path": lines.as_ref().and(path), "lines": lines.unwrap_or_default() })
-            }
+        self.out(op, args).map(|r| r.and_then(Out::value))
+    }
+
+    /// The same as JSON text, to put into the page's message as it is. Quicker
+    /// for the answers of megabytes (sessions, price files), which are text
+    /// already.
+    pub fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> {
+        self.out(op, args).map(|r| r.map(Out::text))
+    }
+
+    fn out(&self, op: &str, args: &Value) -> Option<Result<Out, String>> {
+        // Not counted for `flush`: a read of the site can take minutes, and
+        // saves whole files as it goes.
+        if let Some(out) = self.site.as_ref().and_then(|s| s.answer(op, args)) {
+            return Some(out);
+        }
+        *self.busy.lock().unwrap() += 1;
+        let _busy = Busy(self);
+        self.log_answer(op, args).map(|v| Ok(v.into())).or_else(|| self.files.answer(op, args, &|f| self.events.show_file(f)))
+    }
+
+    fn log_answer(&self, op: &str, args: &Value) -> Option<Value> {
+        let read = |lines: &dyn Fn(&str) -> Option<Vec<String>>| {
+            let path = self.log.path();
+            let lines = path.as_deref().and_then(lines);
+            json!({ "path": lines.as_ref().and(path), "lines": lines.unwrap_or_default() })
+        };
+        Some(match op {
+            "game-log-tail" => read(&|p| log::read_tail(p, args["bytes"].as_f64(), Some(number(args.get("since"))))),
+            "game-log-range" => read(&|p| log::read_range(p, number(args.get("from")), number(args.get("to")), args["sessions"] == json!(true))),
             "setup-game-logs" => {
                 let game = args["game"].as_str().and_then(Game::from_id).unwrap_or(self.game);
                 log::find_logs(args["quick"] == json!(true), game, self.game).iter().map(log::Found::json).collect()
             }
             _ => return None,
-        }))
+        })
     }
 
-    /// For the app's own "game-files" answer, which also names the game's settings file.
-    pub fn log_path(&self) -> Option<String> {
-        self.log.path()
+    /// Waits for the answers under way, so that quitting cuts no save short.
+    /// False: they took longer than this.
+    pub fn flush(&self, within: Duration) -> bool {
+        let busy = self.busy.lock().unwrap();
+        !self.idle.wait_timeout_while(busy, within, |n| *n > 0).unwrap().1.timed_out()
+    }
+}
+
+impl Drop for Background {
+    fn drop(&mut self) {
+        self.log.on_lines(None);
+        if let Some(s) = &self.site {
+            s.stop();
+        }
+        if let Some((stop, thread)) = self.later.lock().unwrap().take() {
+            drop(stop);
+            let _ = thread.join();
+        }
     }
 }

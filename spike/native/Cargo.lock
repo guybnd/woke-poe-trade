@@ -1864,8 +1864,6 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "92c8921628e3982138048a3f759d156040a440ca299c99977a8472e4c311035c"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2165,8 +2163,6 @@ dependencies = [
 [[package]]
 name = "gpui_platform_windows"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95287a8a84146797f782a341fabb59650cb433cb24c5b02711406c3a5b30b700"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -6665,6 +6661,7 @@ dependencies = [
  "serde",
  "serde_json",
  "windows 0.62.2",
+ "woke-background",
  "woke-core",
  "woke-dock",
  "woke-filter-ui",
@@ -6672,9 +6669,11 @@ dependencies = [
  "woke-net",
  "woke-pages",
  "woke-panel",
+ "woke-pob",
  "woke-price",
+ "woke-screen",
  "woke-settings",
- "woke-tools",
+ "woke-setup",
  "woke-ui",
  "woke-web",
 ]
@@ -6685,10 +6684,14 @@ version = "0.0.0"
 dependencies = [
  "libc",
  "memchr",
+ "memmap2",
  "regex",
+ "serde",
  "serde_json",
  "windows-sys 0.61.2",
  "woke-core",
+ "woke-net",
+ "woke-prefs-lock",
 ]
 
 [[package]]
@@ -6721,6 +6724,7 @@ dependencies = [
  "flate2",
  "gpui",
  "gpui_platform",
+ "gpui_renderer_wgpu",
  "image",
  "indexmap",
  "rodio",
@@ -6805,6 +6809,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-prefs-lock"
+version = "0.0.0"
+
+[[package]]
 name = "woke-price"
 version = "0.0.0"
 dependencies = [
@@ -6844,6 +6852,7 @@ dependencies = [
  "serde_json",
  "windows 0.62.2",
  "woke-loot",
+ "woke-prefs-lock",
  "woke-settings",
 ]
 

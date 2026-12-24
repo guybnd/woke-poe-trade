@@ -19,7 +19,7 @@ use woke_loot::history::Part;
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
 use crate::look::*;
-use woke_ui::widgets::{button, picture, shaded, tip};
+use woke_ui::widgets::{picture, shaded, tip};
 
 /// 68rem wide; as tall as 85% of the game's window, at most this.
 pub const SIZE: (f32, f32) = (1088., 860.);
@@ -141,17 +141,17 @@ impl Editor {
     /// Its problems, over the page.
     fn banner(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let f = self.p.filter.read(cx);
-        let bar = |t: String| div().id("banner").flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(5.)).num(SM).text_color(WARN).bg(ca(0xe0a040, 0.1)).border_b_1().border_color(LINE).child(icon('\u{f071}', SM)).child(div().flex_1().min_w_0().child(t));
+        let bar = crate::warning;
         let text = match (&f.error, f.homeless()) {
             (Some(e), _) => e.to_string(),
-            (None, 0) if f.rejected => "The game would reject this filter as it is. See Changes for the rule to fix.".into(),
+            (None, 0) if f.rejected => "The game would reject this filter as it is. See History for the rule to fix.".into(),
             (None, 0) if f.game_failed() => return Some(bar("The game couldn't load your filter last time it tried. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Save again; the syntax check will name the rule if one is broken.".into())),
             (None, 0) => {
                 let filter = self.p.filter.clone();
                 let text = format!("Your changes won't show in game: it's using \"{}\", not your saved copy \"{}\".", f.wrong_in_game()?, new_file::listed_as(&f.file()));
-                return Some(bar(text).children(f.reload().map(|_| button("use-mine").flex_none().child("Use mine in game").on_click(move |_, _, cx| filter.update(cx, |f, cx| f.reload_now(cx))))));
+                return Some(bar(text).children(f.reload().map(|_| crate::banner_button("use-mine").child("Use mine in game").on_click(move |_, _, cx| filter.update(cx, |f, cx| f.reload_now(cx))))));
             }
-            (None, n) => format!("{n} change{} a new home in this filter version. See Changes.", if n == 1 { " needs" } else { "s need" }),
+            (None, n) => format!("{n} change{} a new home in this filter version. See History.", if n == 1 { " needs" } else { "s need" }),
         };
         let nav = self.p.nav.clone();
         Some(bar(text).child(ghost("review").child("Review changes").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(Tab::History, None, cx)))))
