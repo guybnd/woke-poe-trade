@@ -19,6 +19,7 @@ const NEXT_TIME: Duration = Duration::from_secs(3);
 impl Overlay {
     /// The item data or the prices came in.
     pub(super) fn price_dock(&self, cx: &mut Context<Self>) {
+        self.know_items();
         let items = self.books.as_ref().map(|b| {
             let data = b.kit.data.clone();
             Rc::new(move |g: &Group| {

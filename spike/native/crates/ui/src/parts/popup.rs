@@ -3,7 +3,7 @@
 use crate::places::Placed as _;
 use super::On;
 use super::bits::{NONE, Spot};
-use gpui::{AnyElement, App, Bounds, Context, Entity, Pixels, Point, Rgba, SharedString, Window, anchored, canvas, deferred, div, prelude::*, px};
+use gpui::{AnyElement, App, Bounds, Context, Entity, EventEmitter, Pixels, Point, Rgba, SharedString, Window, anchored, canvas, deferred, div, prelude::*, px};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use super::look::*;
@@ -11,6 +11,10 @@ use crate::widgets::tip;
 
 type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 pub struct Popups { open: Option<(SharedString, Point<Pixels>, Draw)>, shut: Option<(SharedString, Instant)>, /** Where it was drawn, in the window's own pixels. */ at: Bounds<Pixels> }
+
+/// What a menu's line did, for the note at the foot of the window the menu is in, with what Undo does.
+pub struct Did(pub SharedString, pub Option<On<()>>);
+impl EventEmitter<Did> for Popups {}
 
 impl Popups {
     /// `of`: what its menus show; an open one is drawn anew when that changes.
@@ -63,7 +67,9 @@ impl Render for Popups {
     }
 }
 
+#[derive(Clone)]
 pub enum Entry { Item(Item), Line, Head(SharedString) }
+#[derive(Clone)]
 pub struct Item { label: SharedString, sign: Option<char>, ink: Option<Rgba>, title: Option<SharedString>, checked: bool, off: bool, act: Option<On<()>> }
 /// A menu's line. `sign` is a Font Awesome icon; a ticked line shows its tick instead.
 pub fn item(label: impl Into<SharedString>, act: On<()>) -> Item { Item { label: label.into(), sign: None, ink: None, title: None, checked: false, off: false, act: Some(act) } }
@@ -77,7 +83,10 @@ impl Item {
 impl From<Item> for Entry { fn from(i: Item) -> Entry { Entry::Item(i) } }
 
 /// A menu, in the look of the app's right-click menus. A pick closes it.
-pub fn menu(popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement {
+pub fn menu(popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement { menu_under(None, popups, entries) }
+/// The same with something over its lines: an item's own buttons.
+pub fn menu_under(top: Option<AnyElement>, popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement {
+    let (least, most) = if top.is_some() { (320., 420.) } else { (200., 320.) };
     let lines = entries.into_iter().enumerate().map(|(i, e)| {
         let e = match e {
             Entry::Line => return div().h(px(1.)).my(px(3.)).bg(LINE).into_any_element(),
@@ -96,8 +105,8 @@ pub fn menu(popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement {
             .when_some(act, |d, act| d.on_click(move |_, w, cx| { popups.update(cx, |p, cx| p.close(cx)); act((), w, cx) }))
             .into_any_element()
     });
-    div().placed("menu").min_w(px(200.)).max_w(px(320.)).max_h(px(480.)).overflow_y_scroll().p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG)
-        .rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG).children(lines.collect::<Vec<_>>()).into_any_element()
+    div().placed("menu").min_w(px(least)).max_w(px(most)).max_h(px(480.)).overflow_y_scroll().p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG)
+        .rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG).children(top).children(lines.collect::<Vec<_>>()).into_any_element()
 }
 
 /// Opens a popup under `spot` on a click.
@@ -108,4 +117,10 @@ pub fn opener(spot: &Spot, popups: &Entity<Popups>, id: String, draw: impl Fn(&E
         let (draw, inner) = (draw.clone(), popups.clone());
         popups.update(cx, |p, cx| p.toggle(id.clone(), spot.under(), cx, move |_, _| draw(&inner)));
     }
+}
+/// A menu at the mouse, as a right-click opens it.
+pub fn open_menu(id: impl Into<SharedString>, entries: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, cx: &mut App) {
+    if entries.is_empty() { return }
+    let (inner, entries) = (popups.clone(), Rc::new(entries));
+    popups.update(cx, |p, cx| p.show(id, at, cx, move |_, _| menu(&inner, entries.to_vec())));
 }
