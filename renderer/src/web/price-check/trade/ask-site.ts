@@ -19,11 +19,22 @@ interface Question {
   beforeSending?: () => void
 }
 
+// Per kind of question: how many took their turn, and how many of those have been answered.
+const traffic = new WeakMap<Set<RateLimiter>, { sent: number, done: number }>()
+
 export async function askTradeSite<T> (path: string, { limits, body, tag, beforeSending }: Question): Promise<T> {
-  await RateLimiter.waitMulti(limits)
-  beforeSending?.()
-  // The site can shut us out while this waits for its turn.
-  throwIfRestricted(limits)
+  const count = traffic.get(limits) ?? { sent: 0, done: 0 }
+  traffic.set(limits, count)
+  let wasQuiet = false
+  let mine = 0
+  // Looked at before the turn is taken: a question left unsent uses none of the allowance.
+  await RateLimiter.waitMulti(limits, () => {
+    beforeSending?.()
+    // The site can shut us out while this waits for its turn.
+    throwIfRestricted(limits)
+    wasQuiet = count.sent === count.done
+    mine = ++count.sent
+  })
 
   const response = await Host.proxy(`${poeWebApi()}${path}`, body === undefined
     ? { headers: tagHeader(tag) }
@@ -31,8 +42,8 @@ export async function askTradeSite<T> (path: string, { limits, body, tag, before
         method: 'POST',
         headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', ...tagHeader(tag) },
         body: JSON.stringify(body)
-      })
-  adjustRateLimits(limits, response.headers)
+      }).finally(() => { count.done += 1 })
+  adjustRateLimits(limits, response.headers, wasQuiet && count.sent === mine)
   throwIfRateLimited(limits, response)
 
   const answer = await response.json() as T & { error?: { code: number, message: string } | null }

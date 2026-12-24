@@ -1,0 +1,130 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the component's own setup state */
+// Many price checks in a row, against a stand-in trade site that keeps the real
+// one's rules (read off its replies, 24 Dec 2026) and takes as long to answer.
+// Once the allowance runs out the player must see the wait, the wait must be the
+// site's own, and nothing may be spent on an item already checked past.
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import * as Data from '@/assets/data'
+import { useGameReader } from '@/parser/Parser'
+import { fixture, parseItem } from '../helpers/game-data'
+import { mountSetup, stubPage } from '../helpers/mount-setup'
+
+const RULES = {
+  search: { ms: 700, rows: [[5, 10], [15, 60], [30, 300], [600, 21600]] },
+  fetch: { ms: 350, rows: [[12, 4], [16, 12], [50, 300], [1000, 21600]] }
+}
+const site = {
+  sent: { search: [] as number[], fetch: [] as number[] },
+  refused: 0,
+  fetches: [] as Array<{ query: string, at: number }>,
+  // Sellers per page: 10 fills the table in two pages, 1 loads all ten.
+  sellers: 10,
+  currency: 'chaos'
+}
+async function askSite (url: string): Promise<Response> {
+  const kind = url.includes('/fetch/') ? 'fetch' : 'search'
+  const now = performance.now()
+  const { ms, rows } = RULES[kind]
+  const hits = site.sent[kind]
+  if (kind === 'fetch') site.fetches.push({ query: /query=(\w+)/.exec(url)![1], at: now })
+  const used = rows.map(([, s]) => hits.filter(at => now - at < s * 1000).length)
+  const over = rows.some(([max], i) => used[i] >= max)
+  hits.push(now)
+  await new Promise(resolve => setTimeout(resolve, ms))
+  const headers = {
+    'x-rate-limit-rules': 'Ip',
+    'x-rate-limit-ip': rows.map(([max, s]) => `${max}:${s}:60`).join(','),
+    'x-rate-limit-ip-state': rows.map(([, s], i) => `${used[i] + 1}:${s}:0`).join(',')
+  }
+  if (over) { site.refused++; return new Response('{}', { status: 429, headers: { ...headers, 'retry-after': '60' } }) }
+  if (kind === 'search') {
+    const q = `q${hits.length}`
+    return new Response(JSON.stringify({ id: q, total: 500, result: Array.from({ length: 100 }, (_, i) => `${q}x${i}`) }), { headers })
+  }
+  const ids = url.split('/fetch/')[1].split('?')[0].split(',')
+  return new Response(JSON.stringify({
+    result: ids.map((id, i) => ({
+      id,
+      item: { ilvl: 80 },
+      listing: { indexed: new Date().toISOString(), price: { amount: 5, currency: site.currency, type: '~price' }, account: { name: site.sellers === 1 ? 'one' : `s${id}${i}`, lastCharacterName: 'c' } }
+    }))
+  }), { headers })
+}
+vi.mock('@/web/background/IPC', async (original) => {
+  const real = await original<typeof import('@/web/background/IPC')>()
+  real.Host.proxy = askSite as any
+  return real
+})
+
+describe.each([['poe1', 'items/rare-body-armour-es.txt'], ['poe2', 'poe2/NormalItem.txt']] as const)('%s: many price checks in a row', (game, file) => {
+  let TradeListing: any
+  let props: Record<string, any>
+  let limits: typeof import('@/web/price-check/trade/rate-limits')
+  let mounted: ReturnType<typeof mountSetup>
+  let league = 0
+  let days = 0
+  beforeAll(async () => {
+    stubPage()
+    Data.useGameData(game)
+    await Data.init('en')
+    useGameReader(game === 'poe2' ? (await import('@/parser/poe2/steps')).POE2_READER : null)
+    const C = await import('@/web/Config')
+    await import('@/web/background/Prices')
+    limits = await import('@/web/price-check/trade/rate-limits')
+    C.updateConfig(C.defaultConfig())
+    TradeListing = (await import('@/web/price-check/trade/TradeListing.vue')).default
+    const { createPresets } = await import('@/web/price-check/filters/create-presets')
+    const item = parseItem(fixture(file))
+    const { presets } = createPresets(item, { league: 'Standard', merchantOnly: false, currency: null, collapseListings: 'api', activateStockFilter: false, searchStatRange: 10 } as any)
+    props = { item, filters: presets[0].filters, stats: presets[0].stats }
+  }, 60_000)
+  beforeEach(() => {
+    // Each test well after the last one's calls and any time the site shut it out for.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] })
+    vi.advanceTimersByTime(++days * 86_400_000)
+    Object.assign(site, { sent: { search: [], fetch: [] }, refused: 0, fetches: [], sellers: 10, currency: game === 'poe2' ? 'exalted' : 'chaos' })
+    for (const rules of Object.values(limits.RATE_LIMIT_RULES)) rules.clear()
+    mounted = mountSetup(TradeListing, props)
+  })
+  afterEach(() => { mounted.unmount(); vi.useRealTimers() })
+
+  /** Checks a new item, then lets `seconds` pass. How long it showed neither listings nor a reason. */
+  async function check (seconds: number) {
+    // Another league each time: another item, that no kept answer covers.
+    mounted.props.item = { ...props.item }
+    mounted.props.filters = { ...props.filters, trade: { ...props.filters.trade, league: `L${++league}` } }
+    await nextTick()
+    mounted.state.execSearch()
+    let blank = 0
+    for (let ms = 0; ms < seconds * 1000; ms += 100) {
+      await vi.advanceTimersByTimeAsync(100)
+      const s = mounted.state
+      const told = s.limitWait || s.error
+      if (s.tableLoading && !told) blank += 100
+    }
+    return { blank, wait: mounted.state.limitWait as string | null }
+  }
+
+  it.each([[10, 'two pages fill the table'], [1, 'one seller holds every page']])('%i sellers a page (%s): every check shows listings or the wait, and spends nothing on the item before', async (sellers) => {
+    site.sellers = sellers
+    const checks: Array<Awaited<ReturnType<typeof check>>> = []
+    for (let i = 0; i < 60; i++) checks.push(await check(8))
+    // More than the site allows: some had to wait, and said so.
+    expect(checks.some(c => c.wait)).toBe(true)
+    expect(Math.max(...checks.map(c => c.blank))).toBeLessThanOrEqual(1500)
+    expect(site.refused).toBe(0)
+    const sentAt = (q: string) => site.sent.search[Number(q.slice(1)) - 1]
+    const forOldItem = site.fetches.filter(f => site.sent.search.some(t => t > sentAt(f.query) && t < f.at))
+    expect(forOldItem).toEqual([])
+  })
+
+  it('an app started again after a busy few minutes waits no longer than the site asks', async () => {
+    const now = performance.now()
+    // 28 of the 30 searches in five minutes, the last of them four minutes ago.
+    site.sent.search = Array.from({ length: 28 }, (_, i) => now - 290_000 + i * 2000)
+    await check(60)
+    for (let i = 0; i < 10; i++) expect((await check(15)).wait, `check ${i}`).toBeNull()
+    expect(site.refused).toBe(0)
+  })
+})

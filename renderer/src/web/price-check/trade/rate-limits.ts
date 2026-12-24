@@ -64,8 +64,12 @@ function siteRules (headers: Headers): SiteRule[] {
   })
 }
 
-/** Takes over the rules and the count an answer came with. */
-export function adjustRateLimits (limits: Limits, headers: Headers): void {
+/**
+ * Takes over the rules and the count an answer came with.
+ * @param alone nothing else was asked between this question and its answer, so
+ *   the site's count is the whole truth, also when it's lower than the app's
+ */
+export function adjustRateLimits (limits: Limits, headers: Headers, alone = false): void {
   const told = siteRules(headers)
 
   const penalty = Math.max(Number(headers.get('retry-after')) || 0, ...told.map(rule => rule.penalty))
@@ -96,14 +100,18 @@ export function adjustRateLimits (limits: Limits, headers: Headers): void {
     // Requests the app doesn't know of (the browser, another app on this
     // connection). The site can count past its own limit; the app stops at it.
     for (let missing = Math.min(rule.used, rule.max) - limit.stack.length; missing > 0; missing--) limit.take()
+    // Requests found out about late (above, or on the app's start) hold their
+    // place for a whole window from then, longer than the site counts them.
+    // The question itself is always counted: a 0 is a count that wasn't sent.
+    if (alone && rule.used > 0) limit.giveBack(limit.stack.length - rule.used)
   }
 }
 
 /**
- * Throws the wait when these requests would have to stand in line for more than
- * a moment. A wait they'd have even with nothing used yet isn't held against them.
+ * Throws the wait when these requests would have to stand in line for `most`
+ * milliseconds or more. A wait they'd have even with nothing used yet isn't held against them.
  */
-export function preventQueueCreation (targets: Array<{ count: number, limiters: Limits }>): void {
+export function preventQueueCreation (targets: Array<{ count: number, limiters: Limits }>, most = 1500): void {
   for (const target of targets) throwIfRestricted(target.limiters)
 
   const waits = targets.map(({ count, limiters }) => {
@@ -111,5 +119,5 @@ export function preventQueueCreation (targets: Array<{ count: number, limiters: 
     return ms === RateLimiter.estimateTime(count, limiters, true) ? 0 : ms
   })
   const longest = Math.max(...waits)
-  if (longest >= 1500) throw retryAfter(Math.round(longest / 1000))
+  if (longest >= most) throw retryAfter(Math.round(longest / 1000))
 }

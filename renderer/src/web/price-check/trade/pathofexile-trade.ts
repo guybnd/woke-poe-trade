@@ -132,17 +132,31 @@ export async function requestTradeResultList (body: TradeRequest, leagueId: stri
   return found
 }
 
+/** Thrown, without sending, when a page's turn comes after another item was checked. */
+export const PAGE_STALE = 'Listings of a search replaced by a newer one'
+
+/**
+ * @param opts.isCurrent false once nobody looks at this search any more: its pages aren't sent
+ * @param opts.mostWait throws the wait instead of standing in line this many milliseconds or longer
+ */
 export async function requestResults (
   queryId: string,
   resultIds: string[],
-  opts: { accountName: string, fresh?: boolean, tag?: TradeCallTag }
+  opts: { accountName: string, fresh?: boolean, tag?: TradeCallTag, isCurrent?: () => boolean, mostWait?: number }
 ): Promise<PricingResult[]> {
   let listings = opts.fresh ? undefined : answers.get<Listing[]>(resultIds)
   if (!listings) {
     throwIfRestricted(RATE_LIMIT_RULES.FETCH)
+    if (opts.mostWait != null) preventQueueCreation([{ count: 1, limiters: RATE_LIMIT_RULES.FETCH }], opts.mostWait)
     const { result } = await askTradeSite<{ result: Array<Listing | null> }>(
       `${tradeApiPath('fetch')}/${resultIds.join(',')}?query=${queryId}`,
-      { limits: RATE_LIMIT_RULES.FETCH, tag: opts.tag })
+      {
+        limits: RATE_LIMIT_RULES.FETCH,
+        tag: opts.tag,
+        beforeSending () {
+          if (opts.isCurrent && !opts.isCurrent()) throw new Error(PAGE_STALE)
+        }
+      })
     // Null: sold or taken down since the search.
     listings = result.filter(listing => listing != null)
     answers.set(resultIds, listings, ANSWER_SECONDS)

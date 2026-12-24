@@ -39,6 +39,13 @@ export class RateLimiter {
     this.stack.push(place)
   }
 
+  /** Lets the oldest places go before their window has passed. */
+  giveBack (count: number): void {
+    if (count <= 0) return
+    for (const place of this.stack.splice(0, count)) clearTimeout(place.timer)
+    this.wakeAll()
+  }
+
   /** The site replaced this rule: its places are let go, and whoever waits looks at the new rules. */
   destroy (): void {
     for (const place of this.stack) clearTimeout(place.timer)
@@ -62,13 +69,15 @@ export class RateLimiter {
    * Waits until every rule has a place free, then takes one of each. The rules
    * are read again after each wait, as the site can replace or add one
    * meanwhile; nothing can come between the last look and the taking.
+   * `beforeTaking` can throw to give the turn up without using a place.
    */
-  static async waitMulti (limiters: Iterable<RateLimiter>): Promise<void> {
+  static async waitMulti (limiters: Iterable<RateLimiter>, beforeTaking?: () => void): Promise<void> {
     for (;;) {
       const full = Array.from(limiters).filter(rule => !rule.available)
       if (!full.length) break
       await Promise.all(full.map(async rule => { await rule.nextFreed() }))
     }
+    beforeTaking?.()
     for (const rule of limiters) rule.take()
   }
 

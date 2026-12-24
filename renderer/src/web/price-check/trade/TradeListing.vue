@@ -72,6 +72,7 @@
       <span class="w-pc-wait-drain"><i :style="{ width: waitLeft }" /></span>
       <AllowanceWhy />
     </div>
+    <slow-answer v-else :asked="unanswered" />
     <teleport v-if="verdictSlot" :to="verdictSlot">
       <!-- poe.ninja's mark (on the name line) and its chart; no price row. -->
       <price-verdict
@@ -360,6 +361,7 @@ import { artificialSlowdown } from './artificial-slowdown'
 import { isRateLimitError, useRetryCountdown, waitClock } from './retry-countdown'
 import { priceCheckTag, type TradeCallTag } from '@/web/woke/trade-allowance/type-label'
 import OnlineFilter from './OnlineFilter.vue'
+import SlowAnswer from './SlowAnswer.vue'
 import TradeLinks from './TradeLinks.vue'
 import { proposeSearchName } from '@/web/woke/trade-searches/propose-name'
 import PriceVerdict from '@/web/woke/price-insight/PriceVerdict.vue'
@@ -397,6 +399,10 @@ const SELLER_TONES = ['var(--w-info)', 'var(--w-mod-vestigial)', 'var(--w-mod-ps
 const API_FETCH_LIMIT = 100
 // woke: pages one Load more click adds (ten listings each).
 const MORE_PAGES = 2
+// The first page says its wait at once, on the strip. Later pages may stand in
+// line this long under listings already shown; any longer and Load more asks for them.
+const FIRST_PAGE_WAIT_MS = 1500
+const NEXT_PAGE_WAIT_MS = 15_000
 const MIN_NOT_GROUPED = 7
 const MIN_GROUPED = 10
 
@@ -466,11 +472,15 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     leftToLoad.value = src ? Math.max(0, Math.min(src.result.length, API_FETCH_LIMIT) - fetched) : 0
   }
 
+  function readPage (_searchId: number, { id }: SearchResult, ids: string[], mostWait: number) {
+    return requestResults(id, ids, { accountName: AppConfig().accountName, tag: tagOf(), mostWait, isCurrent: () => _searchId === searchId })
+  }
+
   function fetchPage (_searchId: number, _searchResult: SearchResult, into: PricingResult[]) {
     const ids = _searchResult.result.slice(fetched, fetched + 10)
     fetched += 10
     pageLoading = true
-    return requestResults(_searchResult.id, ids, { accountName: AppConfig().accountName, tag: tagOf() })
+    return readPage(_searchId, _searchResult, ids, NEXT_PAGE_WAIT_MS)
       .then(
         results => { if (_searchId === searchId) { pageLoading = false; into.push(...results) } },
         // A failed page can be asked for again.
@@ -523,11 +533,11 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       // first two req are parallel, then sequential on demand
       {
         const r1 = (_searchResult.result.length > 0)
-          ? requestResults(_searchResult.id, _searchResult.result.slice(0, 10), { accountName: AppConfig().accountName, tag: tagOf() })
+          ? readPage(_searchId, _searchResult, _searchResult.result.slice(0, 10), FIRST_PAGE_WAIT_MS)
               .then(results => { if (_searchId === searchId) _fetchResults.push(...results) })
           : Promise.resolve()
         const r2 = (_searchResult.result.length > 10)
-          ? requestResults(_searchResult.id, _searchResult.result.slice(10, 20), { accountName: AppConfig().accountName, tag: tagOf() })
+          ? readPage(_searchId, _searchResult, _searchResult.result.slice(10, 20), NEXT_PAGE_WAIT_MS)
               .then(results => r1
                 .then(() => { if (_searchId === searchId) _fetchResults.push(...results) }))
           : Promise.resolve()
@@ -621,7 +631,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         }
         return null
       } catch (err) {
-        return (err as Error).message
+        return _searchId === searchId ? (err as Error).message : null
       } finally {
         if (_searchId === searchId) {
           fetching.value = false
@@ -664,7 +674,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         }
         return null
       } catch (err) {
-        return (err as Error).message
+        return _searchId === searchId ? (err as Error).message : null
       } finally {
         if (_searchId === searchId) {
           fetching.value = false
@@ -676,11 +686,14 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     return run
   }
 
-  return { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier }
+  // Listings nobody looks at any more: pages still waiting their turn aren't sent.
+  function cancel () { searchId += 1 }
+
+  return { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier, cancel }
 }
 
 export default defineComponent({
-  components: { OnlineFilter, TradeLinks, UiErrorBox, PriceVerdict, AllowanceWhy: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceWhy.vue')) },
+  components: { OnlineFilter, SlowAnswer, TradeLinks, UiErrorBox, PriceVerdict, AllowanceWhy: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceWhy.vue')) },
   emits: ['reset', 'glow', 'any-rarity'],
   props: {
     filters: {
@@ -724,11 +737,12 @@ export default defineComponent({
     const statValue = (listing: PricingResult, col: StatColumn) =>
       listingStatValue(listing.listedItem, col, props.item.category)
 
-    const { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier } = useTradeApi((a, b) =>
+    const { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier, cancel } = useTradeApi((a, b) =>
       // A beast's keep and plain copies stay apart: Keep only and the keep tag read the row's lead.
       beastKeep(a) === beastKeep(b) &&
       allColumns.value.every(col => formatStatValue(statValue(a, col), col) === formatStatValue(statValue(b, col), col)),
     () => priceCheckTag(props.item), () => props.item)
+    onUnmounted(cancel)
     const { retryIn, rateLimited } = useRetryCountdown(error)
     // The trade wait strip: counts down, drains, and searches once by itself at 0.
     const { retryIn: waitIn, retryFrom: waitFrom } = useRetryCountdown(limitWait)
@@ -1147,6 +1161,8 @@ export default defineComponent({
     }
 
     const tableLoading = computed(() => !slowdown.isReady.value || (fetching.value && !rows.value.length))
+    // Each search has its own list, empty until its first page is in.
+    const unanswered = computed(() => fetching.value && !fetchResults.value.length ? fetchResults.value : null)
     const listSettled = computed(() => !tableLoading.value && !fetching.value)
     // Listings that arrive fall into place, a little after each other.
     const listBody = shallowRef<HTMLElement | null>(null)
@@ -1461,6 +1477,7 @@ export default defineComponent({
           ? `Only sellers with 2 or more copies at one price. Loads more listings if fewer than ${BULK_ENOUGH} sellers show (up to ${API_FETCH_LIMIT}).`
           : 'Only sellers with 2 or more copies at one price.'),
       tableLoading,
+      unanswered,
       listSettled,
       // bulk: Search bulk was clicked. (Retry passes its click event, which isn't true.)
       merchantOnly: computed(() => props.filters.trade.merchantOnly && !props.filters.trade.offline),
