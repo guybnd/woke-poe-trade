@@ -5,9 +5,10 @@ import path from 'path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { DEFAULT_ATLAS_DATA_URL } from '@/web/woke/atlas/tree'
 
+let idleIn = 0
 vi.mock('@/web/woke/shared/perf', () => ({
   perfTimeAsync: async <T>(_name: string, p: Promise<T>) => await p,
-  whenIdle: (fn: () => void) => { setTimeout(fn, 0) }
+  whenIdle: (fn: () => void) => { setTimeout(fn, idleIn) }
 }))
 
 const URL_A = 'https://example.test/atlas/data.json'
@@ -59,6 +60,24 @@ describe('atlas data cache', () => {
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(atlasTree.value?.points).toBe(150)
     expect(calls).toEqual([])
+  })
+
+  it("a key press doesn't wait for an idle moment, not even one already waited for", async () => {
+    localStorage.setItem('woke-atlas-data', JSON.stringify({ url: URL_A, json: atlas(150), at: Date.now() - HOUR }))
+    idleIn = 300
+    try {
+      const w = await loadWidget()
+      const { atlasTree } = w.useAtlasData(URL_A)
+      await new Promise(resolve => setTimeout(resolve, 50))
+      expect(atlasTree.value).toBeNull()
+      w.atlasDataNow(URL_A)
+      await new Promise(resolve => setTimeout(resolve, 100))
+      const tree = atlasTree.value
+      expect(tree?.points).toBe(150)
+      // The idle moment comes: not read a second time.
+      await new Promise(resolve => setTimeout(resolve, 300))
+      expect(atlasTree.value).toBe(tree)
+    } finally { idleIn = 0 }
   })
 
   it('an unchanged download only stamps the check time', async () => {

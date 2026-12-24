@@ -82,7 +82,7 @@ function selected (): { w: AtlasWidget, s: AtlasStrategy, url: string } | null {
 // download is tried again on the next press.
 async function loadModel (dataUrl: string): Promise<AtlasTreeModel> {
   let state = atlasDataNow(dataUrl)
-  if (state.atlasDataError.value && !state.atlasTree.value) state = retryAtlasData(dataUrl)
+  if (state.atlasDataError.value && !state.atlasTree.value) state = retryAtlasData(dataUrl, true)
   const { atlasTree, atlasTreeError, atlasDataError } = state
   if (atlasTree.value) return atlasTree.value
   return await new Promise((resolve, reject) => {
