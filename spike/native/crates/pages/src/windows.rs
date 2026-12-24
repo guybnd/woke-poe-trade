@@ -1,6 +1,6 @@
 //! Other sites inside a tool, each a browser of its own over the page: a child
 //! of the page's window, on the window's own thread. Not run yet: it compiles,
-//! and WebView2 is only on Windows. WINDOWS.md in this folder says what to check.
+//! and WebView2 is only on Windows. Only a PC with it can prove this file.
 use crate::sites::{self, Ask, Site, may_show};
 use serde_json::json;
 use std::cell::RefCell;

@@ -6772,6 +6772,7 @@ dependencies = [
  "regex",
  "serde_json",
  "sha2",
+ "url",
  "webview2-com",
  "windows 0.62.2",
  "woke-net",
