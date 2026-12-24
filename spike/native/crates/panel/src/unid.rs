@@ -1,6 +1,7 @@
 //! An unidentified unique: the pick between the uniques on its base, and the
 //! line that says which one is priced.
 use super::item_tip::{has_item_tip, item_tip};
+use super::unid_art::{self, ArtLook, Guess};
 use super::{Kit, Panel};
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, prelude::*, px, relative};
 use std::sync::{Arc, OnceLock};
@@ -22,8 +23,9 @@ pub(crate) struct Picker {
     /// Set once, so no tile moves under the mouse; none while the prices are on their way.
     order: Option<Vec<String>>,
     late: bool,
+    guess: Guess,
 }
-/// How long the tiles wait for the prices.
+/// How long the tiles wait for the art and the prices. An answer after that marks its tile where it is.
 const HOLD: std::time::Duration = std::time::Duration::from_millis(1500);
 
 /// PoE 2's uniques that can't drop.
@@ -49,11 +51,17 @@ fn as_listed(b: &BaseType) -> serde_json::Value {
 }
 
 impl Panel {
+    /// How to ask which unique the item's picture shows. Before `with_unid`.
+    pub fn with_art(mut self, look: ArtLook) -> Panel {
+        self.art = Some(look);
+        self
+    }
     /// Finds what an unidentified unique can be. The only one it can be is taken right away.
     pub fn with_unid(mut self, cx: &mut Context<Self>) -> Panel {
         let Some(of) = resolve(&self.data, &self.item, RULES.get()) else { return self };
         let only = if of.fits.len() == 1 { Some(of.fits[0].clone()) } else { None };
-        self.unid = Some(Picker { of, made: None, open: false, rows: vec![], order: None, late: false });
+        self.unid = Some(Picker { of, made: None, open: false, rows: vec![], order: None, late: false, guess: Guess::None });
+        if only.is_none() { self.ask_art(cx) }
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(HOLD).await;
             let _ = this.update(cx, |this, cx| { this.unid_late(); cx.notify() });
@@ -61,7 +69,26 @@ impl Panel {
         if let Some(one) = only { self.take_unique(one, false, cx); }
         self
     }
-    /// The prices took too long: the tiles show in the order known now.
+    /// Asks what the picture shows, on a thread of its own: it can take a download.
+    fn ask_art(&mut self, cx: &mut Context<Self>) {
+        let (Some(look), Some(u)) = (self.art.clone(), self.unid.as_mut()) else { return };
+        let Some(question) = unid_art::question(&u.of.item.raw_text, &u.of.fits, self.data.is_poe2()) else { return };
+        u.guess = Guess::Reading;
+        let (tell, heard) = futures::channel::oneshot::channel();
+        let _ = std::thread::Builder::new().name("woke-art".into()).spawn(move || { let _ = tell.send(look(question)); });
+        cx.spawn(async move |this, cx| {
+            let gone = cx.background_executor().timer(unid_art::GIVE_UP);
+            // A look that failed drops its end, which says nothing either.
+            let said = match futures::future::select(heard, gone).await { futures::future::Either::Left((said, _)) => said.ok(), _ => None };
+            let _ = this.update(cx, |this, cx| {
+                let Some(u) = &mut this.unid else { return };
+                u.guess = said.map_or(Guess::None, |said| unid_art::answer(&said, &u.of.fits));
+                this.unid_rows();
+                cx.notify();
+            });
+        }).detach();
+    }
+    /// The art or the prices took too long: the tiles show in the order known now.
     fn unid_late(&mut self) {
         let Some(u) = self.unid.as_mut().filter(|u| u.order.is_none()) else { return };
         u.late = true;
@@ -114,7 +141,7 @@ impl Panel {
         }
         let order = match &u.order {
             Some(o) => o.clone(),
-            None if book.is_some() || u.late => { u.of.sort(&mut rows); rows.iter().map(|r| r.0.ref_name.clone()).collect() }
+            None if u.late || (book.is_some() && u.guess != Guess::Reading) => { u.of.sort(&mut rows, |b| u.guess.is_best(&b.ref_name)); rows.iter().map(|r| r.0.ref_name.clone()).collect() }
             None => return,
         };
         rows.sort_by_key(|r| order.iter().position(|n| *n == r.0.ref_name));
@@ -144,15 +171,15 @@ impl Panel {
         }
     }
     fn unid_picker(&self, u: &Picker, cx: &mut Context<Self>) -> Div {
-        // Empty tiles while the prices are on their way: nothing to click until the order is final.
+        // Empty tiles while the art is read and the prices are on their way: nothing to click until the order is final.
         let waiting = if u.order.is_none() { u.of.on_base.len() } else { 0 };
         let tiles: Vec<_> = (0..waiting).map(|_| div().flex_1().min_w_0().p(px(8.)).h(px(66.)).bg(CHIP_ON).border_1().border_color(ca(0, 0.)).rounded(px(4.)).into_any_element()).chain(u.rows.iter().enumerate().map(|(i, r)| {
-            let pick = r.base.clone();
-            div().id(("unid", i)).flex_1().min_w_0().flex().items_center().gap(px(12.)).p(px(8.)).bg(CHIP_ON).border_1().border_color(ca(0, 0.)).rounded(px(4.)).cursor_pointer().hover(|s| s.border_color(CHIP_LINE))
+            let (pick, best) = (r.base.clone(), u.guess.is_best(&r.base.ref_name));
+            div().id(("unid", i)).flex_1().min_w_0().flex().items_center().gap(px(12.)).p(px(8.)).bg(CHIP_ON).border_1().border_color(if best { ACCENT } else { ca(0, 0.) }).rounded(px(4.)).cursor_pointer().hover(|s| s.border_color(if best { ACCENT } else { CHIP_LINE }))
                 .child(item_picture(&r.base.icon, 48.))
                 .child(div().flex_1().min_w_0().flex().flex_col().line_height(relative(1.25)).child(self.unique_name(("unid-name", i), r))
                     // Its line is kept, so a late price moves nothing.
-                    .child(div().num(SM).text_color(DIM).min_h(px(14.)).flex().justify_end().children(r.price.clone())))
+                    .child(div().num(SM).text_color(DIM).min_h(px(14.)).flex().gap(px(6.)).when(best, |d| d.child("best match")).child(div().flex_1()).children(r.price.clone())))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_unique(pick.clone(), cx))).into_any_element()
         })).collect();
         let mut tiles = tiles.into_iter();
@@ -163,8 +190,8 @@ impl Panel {
         }
         div().flex().flex_col().body(MD)
             .child(div().mx(px(16.)).mt(px(16.)).mb(px(8.)).px(px(8.)).py(px(4.)).bg(WELL).rounded(px(4.)).child(u.of.question()))
-            // A line kept for what the art says; nothing reads it here.
-            .child(div().h(px(20.)).mb(px(8.)))
+            // Always one line, empty when there's nothing to say, so the tiles never move under the mouse.
+            .child(div().h(px(20.)).mx(px(16.)).mb(px(8.)).line_height(px(20.)).truncate().text_size(SM).text_color(DIM).children(u.guess.note(u.rows.iter().map(|r| &*r.base))))
             .child(div().px(px(16.)).pb(px(16.)).flex().flex_col().gap(px(8.)).children(rows))
     }
     fn unid_strip(&self, u: &Picker, by_you: bool, cx: &mut Context<Self>) -> Div {
@@ -184,9 +211,171 @@ impl Panel {
                 div().id(("unid-row", i)).flex_none().flex().items_center().gap(px(8.)).px(px(16.)).py(px(3.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
                     .when(on, |d| d.shadow(vec![shadow(3., 0., 0., 0., ACCENT, true)]))
                     .child(item_picture(&r.base.icon, 24.)).child(div().flex_1().min_w_0().truncate().child(self.unique_name(("unid-row-name", i), r))).children(r.price.clone())
-                    .child(div().w(px(48.)).flex_none())
+                    .child(div().w(px(48.)).flex_none().flex().justify_end().text_size(SM).text_color(DIM).when(u.guess.is_best(&r.base.ref_name), |d| d.child("match")))
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_unique(pick.clone(), cx)))
             }).collect::<Vec<_>>()));
         div().flex().flex_col().child(head).children(list)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{Entity, TestAppContext, VisualTestContext};
+    use serde_json::{Value, json};
+    use std::path::PathBuf;
+    use std::sync::Mutex;
+    use std::sync::mpsc::{Receiver, channel};
+    use std::time::{Duration, Instant};
+    use woke_core::{Game, GameData, parse};
+    use woke_price::tables::Tables;
+
+    const RING: &str = "Item Class: Rings\r\nRarity: Unique\r\nTwo-Stone Ring\r\n--------\r\nItem Level: 85\r\n--------\r\nUnidentified\r\n";
+    fn public() -> PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().map(|p| p.join("renderer/public")).find(|p| p.is_dir()).expect("renderer/public")
+    }
+    fn text(game: Game) -> String {
+        if game == Game::Poe1 { return RING.into() }
+        std::fs::read_to_string(public().join("../../testing/fixtures/poe2/UnidentifiedUnique.txt")).unwrap()
+    }
+    struct Open<'a> { panel: Entity<Panel>, cx: &'a mut VisualTestContext, names: Vec<String> }
+    fn open<'a>(game: Game, look: Option<ArtLook>, cx: &'a mut TestAppContext) -> Open<'a> {
+        cx.executor().allow_parking();
+        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let folder = public().join("data");
+        let kept = std::env::temp_dir().join(format!("woke-unid-{}", std::process::id()));
+        let kit = Arc::new(Kit::new(data.clone(), Tables::load(&folder, game).unwrap(), &folder, &kept));
+        kit.read_unid_rules();
+        let item = Arc::new(parse(&data, &text(game)).unwrap());
+        let presets = create_presets(&data, &kit.tables, &item, &Options::new("Standard")).unwrap();
+        let (panel, cx) = cx.add_window_view(|_, cx| {
+            let p = Panel::new(kit, Check { item, presets }, "Standard".into(), cx);
+            match look { Some(l) => p.with_art(l), None => p }.with_unid(cx)
+        });
+        let names = panel.read_with(cx, |p, _| p.unid.as_ref().unwrap().of.on_base.iter().map(|b| b.ref_name.clone()).collect());
+        Open { panel, cx, names }
+    }
+    impl Open<'_> {
+        fn guess(&self) -> Guess { self.panel.read_with(self.cx, |p, _| p.unid.as_ref().unwrap().guess.clone()) }
+        fn rows(&self) -> Vec<String> { self.panel.read_with(self.cx, |p, _| p.unid.as_ref().unwrap().rows.iter().map(|r| r.base.ref_name.clone()).collect()) }
+        fn note(&self) -> Option<String> { self.panel.read_with(self.cx, |p, _| { let u = p.unid.as_ref().unwrap(); u.guess.note(u.rows.iter().map(|r| &*r.base)) }) }
+        fn fits(&self) -> Vec<Arc<BaseType>> { self.panel.read_with(self.cx, |p, _| p.unid.as_ref().unwrap().of.fits.clone()) }
+        /// The answer comes from another thread.
+        fn heard(&mut self) {
+            let end = Instant::now() + Duration::from_secs(10);
+            while self.guess() == Guess::Reading {
+                assert!(Instant::now() < end, "no answer");
+                std::thread::sleep(Duration::from_millis(2));
+                self.cx.run_until_parked();
+            }
+        }
+        fn hold(&mut self) { self.cx.executor().advance_clock(HOLD); self.cx.run_until_parked(); }
+        /// Every unique of the base is there to pick, and none was picked.
+        fn all_there(&self) {
+            let (mut rows, mut names) = (self.rows(), self.names.clone());
+            (rows.sort(), names.sort());
+            assert_eq!(rows, names);
+            assert!(self.panel.read_with(self.cx, |p, _| p.unid.as_ref().unwrap().made.is_none() && p.item.info.unique.is_none()));
+        }
+    }
+    /// Ranks the candidate asked about last first.
+    fn last_first(sure: bool, asked: Arc<Mutex<Vec<Value>>>) -> ArtLook {
+        Arc::new(move |q| {
+            let mut names: Vec<Value> = q["candidates"].as_array().unwrap().iter().map(|c| c["name"].clone()).collect();
+            names.reverse();
+            asked.lock().unwrap().push(q);
+            json!({ "ranked": names.iter().map(|n| json!({ "name": n, "score": 0.5 })).collect::<Vec<_>>(), "sure": sure })
+        })
+    }
+
+    fn a_sure_answer_goes_first(game: Game, cx: &mut TestAppContext) {
+        let asked = Arc::<Mutex<Vec<Value>>>::default();
+        let mut o = open(game, Some(last_first(true, asked.clone())), cx);
+        o.heard();
+        let last = o.fits().last().unwrap().ref_name.clone();
+        assert!(o.guess().is_best(&last), "{:?}", o.guess());
+        // Without a price book the tiles wait the whole while.
+        o.hold();
+        assert!(o.guess().is_best(&o.rows()[0]));
+        assert_eq!(o.note(), None);
+        o.all_there();
+        let asked = asked.lock().unwrap();
+        assert_eq!(asked.len(), 1);
+        assert_eq!(asked[0]["itemText"], text(game));
+        let icon = asked[0]["candidates"][0]["icon"].as_str().unwrap();
+        assert!(icon.starts_with("https://web.poecdn.com/") || icon.starts_with("http://localhost:80/images/poe2-art/"), "{icon}");
+    }
+    #[gpui::test]
+    fn a_sure_answer_goes_first_poe1(cx: &mut TestAppContext) { a_sure_answer_goes_first(Game::Poe1, cx) }
+    #[gpui::test]
+    fn a_sure_answer_goes_first_poe2(cx: &mut TestAppContext) { a_sure_answer_goes_first(Game::Poe2, cx) }
+
+    #[gpui::test]
+    fn an_unsure_answer_says_so_and_changes_no_order(cx: &mut TestAppContext) {
+        let mut o = open(Game::Poe2, Some(last_first(false, Arc::default())), cx);
+        o.heard();
+        o.hold();
+        assert_eq!(o.guess(), Guess::Unsure);
+        assert_eq!(o.note().as_deref(), Some("Not clear from the art: pick one."));
+        assert_eq!(o.rows()[0], o.fits()[0].ref_name);
+        o.all_there();
+    }
+    #[gpui::test]
+    fn no_picture_says_nothing(cx: &mut TestAppContext) {
+        let mut o = open(Game::Poe2, Some(Arc::new(|_| json!({ "ranked": null, "reason": "no-art" }))), cx);
+        o.heard();
+        o.hold();
+        assert_eq!((o.guess(), o.note()), (Guess::None, None));
+        o.all_there();
+    }
+    #[gpui::test]
+    fn a_look_that_breaks_says_nothing(cx: &mut TestAppContext) {
+        let mut o = open(Game::Poe2, Some(Arc::new(|_| panic!("the look broke"))), cx);
+        o.heard();
+        o.hold();
+        assert_eq!((o.guess(), o.note()), (Guess::None, None));
+        o.all_there();
+    }
+    #[gpui::test]
+    fn nobody_to_ask(cx: &mut TestAppContext) {
+        let mut o = open(Game::Poe2, None, cx);
+        assert_eq!(o.guess(), Guess::None);
+        o.hold();
+        assert_eq!(o.note(), None);
+        o.all_there();
+    }
+
+    fn a_late_answer_marks_its_tile_where_it_is(game: Game, cx: &mut TestAppContext) {
+        let (answer, wait): (_, Receiver<Value>) = channel();
+        let wait = Mutex::new(wait);
+        let mut o = open(game, Some(Arc::new(move |_| wait.lock().unwrap().recv().unwrap())), cx);
+        assert_eq!((o.guess(), o.note().as_deref()), (Guess::Reading, Some("Reading the art…")));
+        assert!(o.rows().is_empty(), "nothing to click yet");
+        o.hold();
+        let before = o.rows();
+        assert_eq!(o.guess(), Guess::Reading);
+        o.all_there();
+        let last = o.fits().iter().rfind(|b| b.ref_name != before[0]).unwrap().clone();
+        answer.send(json!({ "ranked": [{ "name": last.ref_name, "score": 0.9 }], "sure": true })).unwrap();
+        o.heard();
+        assert_eq!(o.rows(), before, "no tile moves under the mouse");
+        assert!(o.note().unwrap().starts_with("Best match: ") && o.note().unwrap().contains(&last.name));
+        o.all_there();
+    }
+    #[gpui::test]
+    fn a_late_answer_marks_its_tile_where_it_is_poe1(cx: &mut TestAppContext) { a_late_answer_marks_its_tile_where_it_is(Game::Poe1, cx) }
+    #[gpui::test]
+    fn a_late_answer_marks_its_tile_where_it_is_poe2(cx: &mut TestAppContext) { a_late_answer_marks_its_tile_where_it_is(Game::Poe2, cx) }
+
+    #[gpui::test]
+    fn no_answer_at_all_is_given_up(cx: &mut TestAppContext) {
+        let (_kept, wait): (_, Receiver<Value>) = channel();
+        let wait = Mutex::new(wait);
+        let mut o = open(Game::Poe2, Some(Arc::new(move |_| wait.lock().unwrap().recv().unwrap_or_default())), cx);
+        o.hold();
+        o.cx.executor().advance_clock(unid_art::GIVE_UP);
+        o.cx.run_until_parked();
+        assert_eq!((o.guess(), o.note()), (Guess::None, None));
+        o.all_there();
     }
 }

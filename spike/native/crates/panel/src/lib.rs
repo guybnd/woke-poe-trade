@@ -12,6 +12,7 @@ mod chip_art;
 mod odd;
 mod tour;
 mod unid;
+mod unid_art;
 mod edits;
 mod files;
 mod gem_versions;
@@ -59,6 +60,7 @@ pub use odd::{Odd, UNSUPPORTED, View};
 pub use listings::Market;
 pub use prices::{Sources, is_retired};
 pub use travel::{SignIn, Web};
+pub use unid_art::ArtLook;
 pub use frame::WIDTH;
 pub mod filter_chip;
 
@@ -147,6 +149,7 @@ pub struct Panel {
     door_clock: Option<Task<()>>,
     pub frame: Frame,
     unid: Option<unid::Picker>,
+    art: Option<ArtLook>,
     tour: tour::Guide,
     /// Your loot filter's word on the item, once the app has it.
     pub filter_chip: Option<Entity<filter_chip::FilterChip>>,
@@ -166,7 +169,7 @@ impl Panel {
     pub fn new(kit: Arc<Kit>, check: Check, title: String, cx: &mut Context<Self>) -> Panel {
         let frame = Frame::new(kit.data.is_poe2(), kit.kept());
         let mut panel = Panel {
-            frame, unid: None, tour: Default::default(), filter_chip: None,
+            frame, unid: None, art: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
