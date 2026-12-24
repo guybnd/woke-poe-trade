@@ -221,7 +221,7 @@ for (const g of ['poe1', 'poe2'] as const) {
     await expect.poll(look, SAVED).toMatchObject({ ui: 100, text: 100, panel: null, opacity: 100, compact: false, colors: false, check: 1 })
     await go('Look & icon row')
     await slide('#woke-panel-opacity', 70)
-    await win.getByRole('radio', { name: 'Compact', exact: true }).click()
+    await win.getByRole('button', { name: 'Compact', exact: true }).click()
     await win.locator('#woke-size-fine-tune').click()
     await slide('#woke-text-scale', 120)
     await slide('#woke-ui-size', 110)
