@@ -1,17 +1,18 @@
 //! Your PoE 1 stash tabs, for Net worth. Ported from
 //! main/src/woke/personal/stash-reader.ts.
 use super::items::{jn, query, s};
-use super::limit::{Limiter, MAP_TAB, STASH};
+use super::run::{AppRun, Shared};
 use super::tabs::{Refused, api_id, chosen, is_remove_only, parse_api, parse_stash};
 use super::{Fail, Reader, Reply, SIGNED_OUT, SITE, is_signed_out};
-use crate::files::{league_name, read_file, read_strict, write_by};
+use crate::files::{Turns, league_name, read_file, read_strict, write_by};
+use crate::game::Game;
 use crate::json::{num, parse, string, text, there, utf8};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::{Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use woke_net::http::Request;
 use woke_net::js::encode_uri_component;
 use woke_net::session::{Account, read_account};
@@ -79,8 +80,6 @@ struct State {
     /// The app's Account name setting, for when the site doesn't say.
     fallback: Option<String>,
     account: Option<String>,
-    /// From the last try, so that a failing one isn't tried at every hideout.
-    last_quiet: f64,
     /// A sign-out during a read isn't undone by that read ending.
     sign_outs: u64,
     running: bool,
@@ -89,11 +88,12 @@ struct State {
 
 pub struct Stash {
     dir: PathBuf,
-    limiter: Mutex<Limiter>,
-    map_limiter: Mutex<Limiter>,
+    limiter: Shared,
+    map_limiter: Shared,
+    last_quiet: Arc<Mutex<f64>>,
     state: Mutex<State>,
     done: Condvar,
-    writing: Mutex<()>,
+    writing: Turns,
 }
 
 /// The parts of a saved stash that don't need its items.
@@ -116,14 +116,15 @@ struct HeadTab<'a> {
 }
 
 impl Stash {
-    pub fn new(dir: PathBuf) -> Self {
+    pub fn new(dir: PathBuf, game: Game, run: &AppRun) -> Self {
         Stash {
             dir,
-            limiter: Mutex::new(Limiter::new(STASH)),
-            map_limiter: Mutex::new(Limiter::new(MAP_TAB)),
+            limiter: run.stash.clone(),
+            map_limiter: run.map_tab.clone(),
+            last_quiet: run.times(game).stash.clone(),
             state: Mutex::default(),
             done: Condvar::new(),
-            writing: Mutex::default(),
+            writing: Turns::default(),
         }
     }
 
@@ -208,6 +209,11 @@ impl Stash {
             st.sign_outs += 1;
         }
         self.set(r, |s| (s.account, s.error) = (None, Some(Fail::new("signed-out", SIGNED_OUT))));
+    }
+
+    /// Who it is, before anybody hears of it: `signed_in` tells.
+    pub fn name(&self, account: &str) {
+        self.state.lock().unwrap().account = Some(account.into());
     }
 
     pub fn signed_in(&self, r: &Reader, account: &str) {
@@ -316,11 +322,22 @@ impl Stash {
         if account.is_none() {
             let reply = r.site.ask_account()?;
             self.limiter.lock().unwrap().update(reply.status, &reply.headers, r.site.now());
-            if self.state.lock().unwrap().sign_outs != sign_outs {
-                return Err(stop("signed-out", SIGNED_OUT));
+            let said = read_account(reply.status, &reply.body);
+            {
+                let mut st = self.state.lock().unwrap();
+                if st.sign_outs != sign_outs {
+                    return Err(stop("signed-out", SIGNED_OUT));
+                }
+                // Under the lock a sign-out needs too: it can't come between.
+                if let Account::In(name) = &said {
+                    st.account = Some(name.clone());
+                }
             }
-            if let Account::In(name) = read_account(reply.status, &reply.body) {
-                self.signed_in(r, &name);
+            if let Account::In(name) = said {
+                self.set(r, |s| {
+                    s.account = Some(name.clone());
+                    s.error = s.error.take().filter(|e| e.kind != "signed-out");
+                });
                 account = Some(name);
             } else if self.state.lock().unwrap().fallback.is_none() && r.login.is_good() {
                 // The site was busy, and never said it is over.
@@ -364,15 +381,16 @@ impl Stash {
 
     /// Entering the hideout: a quiet read when one is due.
     pub fn quiet_due(&self, now: f64) -> bool {
-        let mut st = self.state.lock().unwrap();
+        let st = self.state.lock().unwrap();
         let error = st.status.error.as_ref();
         if st.league.is_none() || st.running || error.is_some_and(|e| e.kind == "signed-out" || e.retry_at.is_some_and(|at| at > now)) {
             return false;
         }
-        if now - st.status.last_read.unwrap_or(0.).max(st.last_quiet) < AUTO_EVERY_MS {
+        let mut last = self.last_quiet.lock().unwrap();
+        if now - st.status.last_read.unwrap_or(0.).max(*last) < AUTO_EVERY_MS {
             return false;
         }
-        st.last_quiet = now;
+        *last = now;
         true
     }
 
@@ -551,7 +569,7 @@ impl Run<'_> {
 
     fn save(&self) -> Result<(), String> {
         let Some(cache) = self.cache.as_ref().filter(|_| self.r.site.live()) else { return Ok(()) };
-        let _one = self.stash.writing.lock().unwrap();
+        let _one = self.stash.writing.wait();
         write_by(&self.stash.file(self.league), |f| {
             write!(f, "{{\"version\":1,\"league\":{},\"account\":{},\"listedAt\":{},\"tabs\":[", text(&self.league), text(&cache.account), text(&jn(self.listed_at)))?;
             for (i, t) in cache.tabs.iter().enumerate() {

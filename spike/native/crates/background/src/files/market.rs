@@ -6,7 +6,7 @@
 //! and the day rows are found by an index of 12 bytes a row in files the system
 //! reads as they are needed, where today's app
 //! keeps every row of the league in memory once any is asked for.
-use super::{names, now_ms, read_strict, remove, safe_name, stems, write, write_by};
+use super::{Turns, names, now_ms, read_strict, remove, safe_name, stems, write, write_by};
 use crate::game::Game;
 use crate::{scan, spread, spread_parts};
 use crate::json::{Out, checked, fields, num, rows, shown, string, text, text_to, there};
@@ -37,7 +37,7 @@ const MOVERS: [f64; 2] = [6. * HOUR, 24. * HOUR];
 pub struct Market {
     root: PathBuf,
     game: Game,
-    writing: Mutex<()>,
+    writing: Turns,
     /// The prices last saved per league, as a hash, and their UTC day.
     last: Mutex<HashMap<String, (Key, String)>>,
     /// The day last written per league.
@@ -79,7 +79,26 @@ type Places = Vec<(u32, u32, u32)>;
 /// took longer than today's app, which has all of it in memory.
 struct Day {
     rows: Places,
-    map: Option<Mmap>,
+    text: DayText,
+}
+
+enum DayText {
+    File(Mmap),
+    /// The file couldn't be taken as memory: read each time.
+    Read,
+    /// Something in it isn't UTF-8. As today's app reads it, which makes it
+    /// longer: only here are its rows where the index says.
+    Mended(String),
+}
+
+impl DayText {
+    fn here(&self) -> Option<&[u8]> {
+        match self {
+            DayText::File(m) => Some(m),
+            DayText::Read => None,
+            DayText::Mended(t) => Some(t.as_bytes()),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -255,7 +274,7 @@ impl Day {
 
     /// The same for the row at a place.
     fn row_soon(&self, (from, len): (u32, u32)) {
-        if let Some(row) = self.map.as_deref().and_then(|m| m.get(from as usize..(from + len) as usize)) {
+        if let Some(row) = self.text.here().and_then(|m| m.get(from as usize..(from + len) as usize)) {
             row.iter().step_by(64).for_each(prefetch);
         }
     }
@@ -274,8 +293,8 @@ impl Day {
     fn find<T>(&self, file: impl FnOnce() -> PathBuf, at: impl Iterator<Item = (u32, u32)>, mut each: impl FnMut(&str) -> Option<T>) -> Option<T> {
         let mut at = at.peekable();
         at.peek()?;
-        let read = if self.map.is_none() { std::fs::read(file()).ok() } else { None };
-        let all = self.map.as_deref().or(read.as_deref())?;
+        let read = if self.text.here().is_none() { std::fs::read(file()).ok() } else { None };
+        let all = self.text.here().or(read.as_deref())?;
         at.find_map(|(from, len)| each(std::str::from_utf8(all.get(from as usize..(from + len) as usize)?).ok()?))
     }
 }
@@ -402,7 +421,7 @@ fn map(file: &Path) -> Option<Mmap> {
 
 impl Market {
     pub fn new(root: PathBuf, game: Game) -> Self {
-        Market { root, game, writing: Mutex::default(), last: Mutex::default(), written: Mutex::default(), index: RwLock::default(), lines: Mutex::default(), asked: Mutex::default() }
+        Market { root, game, writing: Turns::default(), last: Mutex::default(), written: Mutex::default(), index: RwLock::default(), lines: Mutex::default(), asked: Mutex::default() }
     }
 
     fn league(&self, league: &Value) -> Result<(String, PathBuf), String> {
@@ -427,7 +446,7 @@ impl Market {
     }
 
     fn save(&self, snap: &Value, daily: Option<&Vec<Value>>) -> Result<(), String> {
-        let _one = self.writing.lock().unwrap();
+        let _one = self.writing.wait();
         let (league, dir) = self.league(&snap["league"])?;
         let ts = snap["ts"].as_f64().ok_or("The prices have no time.")?;
         let day = utc_date(ts);
@@ -571,12 +590,14 @@ impl Market {
             let mut known = self.index.write().unwrap();
             let mut held = known.get_mut(league).and_then(|l| l.get_mut(&date));
             // Windows won't replace a file that is mapped.
-            if let Some(d) = &mut held {
-                d.map = None;
+            let mended = held.as_ref().is_some_and(|d| matches!(d.text, DayText::Mended(_)));
+            if let Some(d) = held.as_mut().filter(|_| !mended) {
+                d.text = DayText::Read;
             }
             let written = write_by(&file, |f| day(f));
-            if let Some(d) = &mut held {
-                d.map = map(&file);
+            // The old file still, and mended: its rows stay with that text.
+            if let Some(d) = held.as_mut().filter(|_| !mended || written.is_ok()) {
+                d.text = map(&file).map_or(DayText::Read, DayText::File);
             }
             written?;
             let mut asked = self.asked.lock().unwrap();
@@ -623,15 +644,20 @@ impl Market {
         if !missing.is_empty() {
             // Held for reading, so no save changes a file between its reading
             // and its place in the index.
-            let _one = self.writing.lock().unwrap();
+            let _one = self.writing.wait();
             let found = spread(&missing, 1, |d| {
                 let file = day_file(dir, d);
                 let map = map(&file);
-                let rows = match map.as_deref().and_then(|m| std::str::from_utf8(m).ok()) {
-                    Some(text) => index(text)?,
-                    None => index(&checked(std::fs::read(&file).ok()?)?)?,
+                let day = match map.as_deref().and_then(|m| std::str::from_utf8(m).ok()) {
+                    Some(text) => Day { rows: index(text)?, text: DayText::File(map?) },
+                    None => {
+                        let bytes = std::fs::read(&file).ok()?;
+                        let whole = std::str::from_utf8(&bytes).is_ok();
+                        let text = checked(bytes)?;
+                        Day { rows: index(&text)?, text: if whole { DayText::Read } else { DayText::Mended(text) } }
+                    }
                 };
-                Some(((*d).clone(), Day { rows, map }))
+                Some(((*d).clone(), day))
             });
             self.index.write().unwrap().entry(league.to_string()).or_default().extend(found.into_iter().flatten());
         }
@@ -781,7 +807,7 @@ impl Market {
             if !dir.is_dir() {
                 continue;
             }
-            let _one = self.writing.lock().unwrap();
+            let _one = self.writing.wait();
             let times = Self::times(&dir);
             let Some(&newest) = times.first() else { continue };
             let days: HashSet<String> = stems(&dir.join("daily"), ".json").into_iter().collect();
@@ -810,7 +836,7 @@ impl Market {
             }
         }
         for (league, list) in by_league {
-            let _one = self.writing.lock().unwrap();
+            let _one = self.writing.wait();
             let (league, dir) = self.league(league)?;
             // Rows already in files are newer: they stay.
             let mut known: HashMap<String, HashSet<u64>> = HashMap::new();
@@ -1102,5 +1128,24 @@ mod tests {
         assert_eq!(pick_times(&times, now, 3. * HOUR, None).len(), 7);
         assert!(pick_times(&times, now, 24. * HOUR, None).is_empty());
         assert!(pick_times(&times, now, f64::NAN, None).is_empty());
+    }
+
+    /// A byte that isn't UTF-8 before a row doesn't move the row.
+    #[test]
+    fn a_day_with_a_bad_byte_keeps_its_rows() {
+        let kept = std::env::temp_dir().join(format!("woke-market-byte-{}", std::process::id()));
+        let row = |name: &str| format!(r#"{{"type":"T","name":"{name}","variant":"","date":"2026-11-07","chaos":5}}"#);
+        let mut file = format!("[{},", row("caf")).into_bytes();
+        let at = file.iter().rposition(|b| *b == b'f').unwrap();
+        file.insert(at + 1, 0xe9);
+        file.extend(format!("{}]", row("after")).bytes());
+        std::fs::create_dir_all(kept.join("L/daily")).unwrap();
+        std::fs::write(kept.join("L/daily/2026-11-07.json"), file).unwrap();
+        let m = Market::new(kept.clone(), Game::Poe1);
+        let args = json!({ "league": "L", "type": "T", "name": "after", "variant": "" });
+        assert_eq!(m.answer("market-daily-item", &args).unwrap().map(Out::text), Ok(format!("[{}]", row("after"))));
+        let prices = m.answer("market-daily-prices", &json!({ "league": "L", "before": "2026-11-08", "days": 3, "names": ["after"] })).unwrap().unwrap();
+        assert_eq!(prices.value().unwrap()["rows"].as_object().unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(kept);
     }
 }
