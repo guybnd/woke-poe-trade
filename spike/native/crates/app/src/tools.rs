@@ -599,6 +599,7 @@ impl Tools {
     /// Back from its rest, on screen if the overlay is open.
     fn wake(&mut self) {
         (self.resting, self.used) = (false, true);
+        self.visit();
         // One is about to open: not now.
         self.waits += 1;
         let tried = self.trying.take().is_some();
