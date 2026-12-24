@@ -19,7 +19,7 @@ def read(text):
 
 here = Path(__file__).parent.parent
 rows = read((here / "GAPS.md").read_text())
-assert len(rows) == 134, len(rows)
+assert len(rows) == 135, len(rows)
 assert all(r["State"] in STATES and r["Area"] in AREAS and (r["List"] in LISTS) == (r["State"] != "done") for r in rows)
 assert len({r["Name"] for r in rows}) == len(rows)
 
