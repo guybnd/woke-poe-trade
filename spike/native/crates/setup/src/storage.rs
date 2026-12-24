@@ -5,7 +5,8 @@
 //!
 //! Only `KEYS` of the app's own page are taken. The same files hold the
 //! storage of every site a tool showed, so the copy is gone again as soon as it
-//! is read, and nothing else in it is looked at.
+//! is read, and nothing else in it is looked at. The one site whose own things
+//! are asked for too is poe.re (`poe_re`).
 use crate::files::{Fail, make_dir};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -45,6 +46,9 @@ pub struct Looks {
     pub problem: Option<String>,
 }
 
+/// Whose things are read, and which of them.
+struct Site<'a> { origin: &'a str, wanted: &'a dyn Fn(&str) -> bool }
+
 struct Gone(PathBuf);
 impl Drop for Gone {
     fn drop(&mut self) {
@@ -55,6 +59,11 @@ impl Drop for Gone {
 /// Copies today's storage to `copy`, reads it there and removes the copy.
 /// `from`: today's folder. No storage at all is nothing to bring, not a problem.
 pub fn bring(from: &Path, copy: &Path) -> Looks {
+    bring_of(from, copy, ORIGIN, &wanted)
+}
+/// The same of another page's things: `origin` is its address, with no "/" after it.
+pub(crate) fn bring_of(from: &Path, copy: &Path, origin: &str, wanted: &dyn Fn(&str) -> bool) -> Looks {
+    let site = Site { origin, wanted };
     let dir = from.join("Local Storage/leveldb");
     // A link could lead anywhere.
     let real = |p: &Path| std::fs::symlink_metadata(p).map(|m| m.is_dir());
@@ -70,7 +79,7 @@ pub fn bring(from: &Path, copy: &Path) -> Looks {
     // is taken again.
     for wait in [100, 300, 600, 0] {
         out = match take(&dir, copy) {
-            Ok(()) => read(copy),
+            Ok(()) => read(copy, &site),
             Err(e) => Looks { problem: Some(e.said), ..Looks::default() },
         };
         if out.problem.is_none() {
@@ -114,7 +123,7 @@ fn take(dir: &Path, copy: &Path) -> Result<(), Fail> {
 type Found = HashMap<String, (u64, Option<String>)>;
 
 /// What the storage in `dir` says now.
-fn read(dir: &Path) -> Looks {
+fn read(dir: &Path, site: &Site) -> Looks {
     let mut problem = None;
     let mut trouble = |what: String| {
         problem.get_or_insert(what);
@@ -139,7 +148,7 @@ fn read(dir: &Path) -> Looks {
     let mut found = Found::new();
     for n in use_now {
         let name = &files[&n];
-        let whole = std::fs::read(dir.join(name)).is_ok_and(|b| if is_log(name) { log(&b, &mut found) } else { table(&b, &mut found) });
+        let whole = std::fs::read(dir.join(name)).is_ok_and(|b| if is_log(name) { log(&b, site, &mut found) } else { table(&b, site, &mut found) });
         if !whole {
             trouble(format!("{name} is damaged."));
         }
@@ -287,11 +296,11 @@ fn live(dir: &Path) -> Option<Live> {
     (whole && !edits.is_empty()).then_some(out)
 }
 
-/// One stored thing, kept if it is one of ours and newer than what is there.
-fn keep(found: &mut Found, key: &[u8], number: u64, value: Option<&[u8]>) -> Option<()> {
-    let Some(key) = key.strip_prefix(b"_").and_then(|k| k.strip_prefix(ORIGIN.as_bytes())).and_then(|k| k.strip_prefix(b"\0")) else { return Some(()) };
+/// One stored thing, kept if it is one of the site's we want and newer than what is there.
+fn keep(found: &mut Found, site: &Site, key: &[u8], number: u64, value: Option<&[u8]>) -> Option<()> {
+    let Some(key) = key.strip_prefix(b"_").and_then(|k| k.strip_prefix(site.origin.as_bytes())).and_then(|k| k.strip_prefix(b"\0")) else { return Some(()) };
     let key = text(key)?;
-    if !wanted(&key) || found.get(&key).is_some_and(|(n, _)| *n >= number) {
+    if !(site.wanted)(&key) || found.get(&key).is_some_and(|(n, _)| *n >= number) {
         return Some(());
     }
     let value = match value {
@@ -311,7 +320,7 @@ fn text(b: &[u8]) -> Option<String> {
     }
 }
 
-fn log(file: &[u8], found: &mut Found) -> bool {
+fn log(file: &[u8], site: &Site, found: &mut Found) -> bool {
     let (batches, mut whole) = records(file);
     for batch in &batches {
         let mut b = Bytes(batch);
@@ -325,7 +334,7 @@ fn log(file: &[u8], found: &mut Found) -> bool {
                     1 => Some(b.piece()?),
                     _ => return None,
                 };
-                keep(found, key, first.checked_add(n)?, value)?;
+                keep(found, site, key, first.checked_add(n)?, value)?;
             }
             Some(())
         })()
@@ -334,7 +343,7 @@ fn log(file: &[u8], found: &mut Found) -> bool {
     whole
 }
 
-fn table(file: &[u8], found: &mut Found) -> bool {
+fn table(file: &[u8], site: &Site, found: &mut Found) -> bool {
     let index = (|| {
         let mut foot = Bytes(file.get(file.len().checked_sub(48)?..)?);
         if foot.0[40..] != 0xdb47_7524_8b80_fb57_u64.to_le_bytes() {
@@ -353,7 +362,7 @@ fn table(file: &[u8], found: &mut Found) -> bool {
             entries(&data, |key, value| {
                 let (key, tail) = key.split_at_checked(key.len().checked_sub(8)?)?;
                 let tail = u64::from_le_bytes(tail.try_into().unwrap());
-                keep(found, key, tail >> 8, (tail & 255 == 1).then_some(value))
+                keep(found, site, key, tail >> 8, (tail & 255 == 1).then_some(value))
             })
         })();
         // The other blocks are still good.
