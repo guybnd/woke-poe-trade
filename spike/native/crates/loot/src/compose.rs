@@ -21,6 +21,7 @@ use crate::weight_settings::{self, Weights, from_pts};
 use crate::{Ctx, GameTables, LEVEL_NAMES, Str, chancing, dust, flask_weights, gem_bases, id_mods, js, levelling, levelling_gear, loot, map_floor, names2, own_base, tables_gen as t, weights};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, OnceLock};
 
 /// The skeleton's `# TYPE:` word for each level.
 pub const LEVEL_IDS: [&str; 7] = ["0-SOFT", "1-REGULAR", "2-SEMI-STRICT", "3-STRICT", "4-VERY-STRICT", "5-UBER-STRICT", "6-UBER-PLUS-STRICT"];
@@ -182,6 +183,8 @@ pub struct Built {
     /// PoE 1: each of `loot::RECIPES`' step, and what its reward is worth.
     pub recipes: Vec<(u8, Option<f64>)>,
     pub game: Game,
+    /// Which rules can take an item, once something was looked up.
+    index: OnceLock<Arc<crate::matcher::Index>>,
 }
 impl Built {
     pub fn text(&self) -> String {
@@ -191,9 +194,9 @@ impl Built {
     pub fn item_rows(&self) -> &[Row] {
         if !self.priced { &[] } else if self.rows.is_empty() { &self.idle } else { &self.rows }
     }
-    /// Finds the rule an item hits.
+    /// Finds the rule an item hits. The first call reads the whole filter, later ones don't.
     pub fn matcher(&self) -> Matcher<'_> {
-        Matcher::new(self.game, &self.doc)
+        Matcher::kept(self.game, &self.doc, &self.index)
     }
 }
 
@@ -421,6 +424,7 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
         chances,
         recipes,
         game: cx.tables.game,
+        index: OnceLock::new(),
     }
 }
 /// A change to a rule our own filter doesn't have.

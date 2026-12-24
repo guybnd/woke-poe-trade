@@ -1,7 +1,11 @@
 # Which user's folders the app may touch
 
-A test never gets the real ones. A run is a test with `--title`, `--rig` or
-`WOKE_TEST_HOME`. It needs both:
+A test never gets the real ones. A run is a test with `--test`, `--title`,
+`--rig` or `WOKE_TEST_HOME`. `--test` changes nothing else: setup, the take-over
+and the icon by the clock are as in a player's start, and every restart hands it
+on. Give it with the variable, so that a lost variable stops the app instead of
+starting it as the player's own. A program that doesn't hold the text
+`KNOWS_TEST` is too old to know it. A test needs both:
 
 - `WOKE_TEST_HOME`: a made-up user's folder. It must exist; put `Documents`,
   `AppData/Roaming` and `AppData/Local` in it as needed.

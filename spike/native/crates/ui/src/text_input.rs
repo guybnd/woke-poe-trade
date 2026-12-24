@@ -3,14 +3,15 @@ use super::theme::{self, FAINT, GOLD_HI, Type, ca};
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, ElementId, ElementInputHandler, Entity, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, GlobalElementId, Hsla, KeyBinding, LayoutId, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, Style, Subscription, TextAlign, TextRun,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, Style, Subscription, Task, TextAlign, TextRun,
     UTF16Selection, Window, actions, div, fill, point, prelude::*, px, relative, size,
 };
 use std::ops::Range;
+use std::time::Duration;
 
 actions!(field, [
     Backspace, Delete, DeleteWord, Left, Right, WordLeft, WordRight, SelectLeft, SelectRight, SelectWordLeft,
-    SelectWordRight, SelectHome, SelectEnd, SelectAll, Home, End, Paste, Cut, Copy, Submit
+    SelectWordRight, SelectHome, SelectEnd, SelectAll, Home, End, Paste, Cut, Copy, Submit, StepUp, StepDown, Undo, Redo
 ]);
 
 pub fn bind_keys(cx: &mut App) {
@@ -35,7 +36,12 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-v", Paste, on),
         KeyBinding::new("ctrl-x", Cut, on),
         KeyBinding::new("ctrl-c", Copy, on),
+        KeyBinding::new("ctrl-z", Undo, on),
+        KeyBinding::new("ctrl-y", Redo, on),
+        KeyBinding::new("ctrl-shift-z", Redo, on),
         KeyBinding::new("enter", Submit, on),
+        KeyBinding::new("up", StepUp, Some("Steps")),
+        KeyBinding::new("down", StepDown, Some("Steps")),
     ]);
 }
 
@@ -43,11 +49,37 @@ pub enum FieldEvent {
     /// Typed, pasted or cut; not sent for `set`.
     Changed,
     Submit,
+    /// Up (true) or Down, in a box that `steps`.
+    Step(bool),
     Focus,
     Blur,
 }
 
+type Was = (SharedString, Range<usize>);
+/// What Undo and Redo go through in one box, as a browser's: letters typed in a row are one step.
+#[derive(Default)]
+struct Past { back: Vec<Was>, on: Vec<Was>, /** Where the next letter typed belongs to the last step. */ typed_to: Option<usize> }
+impl Past {
+    /// Before a change of `was` that puts `new` at `at`.
+    fn note(&mut self, was: Was, at: usize, new: &str) {
+        let letter = was.1.is_empty() && new.chars().count() == 1;
+        if !(letter && self.typed_to == Some(at)) { self.back.push(was); }
+        if self.back.len() > 200 { self.back.remove(0); }
+        self.on.clear();
+        self.typed_to = letter.then_some(at + new.len());
+    }
+    /// The one before or after `now`.
+    fn turn(&mut self, now: Was, back: bool) -> Option<Was> {
+        let (from, to) = if back { (&mut self.back, &mut self.on) } else { (&mut self.on, &mut self.back) };
+        let was = from.pop()?;
+        to.push(now);
+        self.typed_to = None;
+        Some(was)
+    }
+}
+
 pub struct Field {
+    past: Past,
     focus: FocusHandle,
     text: SharedString,
     placeholder: SharedString,
@@ -55,6 +87,10 @@ pub struct Field {
     pub hint: Hsla,
     /// Takes only what a number is written with.
     numeric: bool,
+    /// Up, Down and the wheel step it: its owner does.
+    steps: bool,
+    /// "Wheel steps it up or down", under it for a moment.
+    peek: Option<Task<()>>,
     align: TextAlign,
     colour: Hsla,
     selected: Range<usize>,
@@ -78,15 +114,16 @@ impl Focusable for Field {
 impl Field {
     pub fn new(placeholder: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle().tab_index(0).tab_stop(true);
-        let on = cx.on_focus(&focus, window, |_, _, cx| { cx.emit(FieldEvent::Focus); cx.notify() });
+        let on = cx.on_focus(&focus, window, |this: &mut Self, _, cx| { this.teach(cx); cx.emit(FieldEvent::Focus); cx.notify() });
         let off = cx.on_blur(&focus, window, |this: &mut Self, _, cx| {
             this.selecting = false;
+            this.peek = None;
             this.selected = 0..0;
             cx.emit(FieldEvent::Blur);
             cx.notify()
         });
         Field {
-            focus, text: "".into(), placeholder: placeholder.into(), hint: FAINT.into(), numeric: false, align: TextAlign::Left,
+            past: Past::default(), focus, text: "".into(), placeholder: placeholder.into(), hint: FAINT.into(), numeric: false, steps: false, peek: None, align: TextAlign::Left,
             colour: theme::FG.into(), selected: 0..0, reversed: false, marked: None, line: None, bounds: None,
             scroll: px(0.), selecting: false, _focus: [on, off],
         }
@@ -94,6 +131,19 @@ impl Field {
     /// A min or max box.
     pub fn number(placeholder: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Field { numeric: true, align: TextAlign::Center, colour: GOLD_HI.into(), ..Field::new(placeholder, window, cx) }
+    }
+    /// Up, Down and the wheel step it: `FieldEvent::Step`, and `wheel::notch` where it is drawn.
+    pub fn stepped(mut self) -> Self {
+        self.steps = true;
+        self
+    }
+    /// A box just clicked into says that the wheel steps it: a few times ever, never once that was used.
+    fn teach(&mut self, cx: &mut Context<Self>) {
+        if !self.steps || !crate::tips::take(wheel::HINT, 3) { return }
+        self.peek = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(2500)).await;
+            let _ = this.update(cx, |this, cx| { this.peek = None; cx.notify() });
+        }));
     }
     pub fn centred(mut self) -> Self {
         self.align = TextAlign::Center;
@@ -119,6 +169,7 @@ impl Field {
             return;
         }
         self.text = text;
+        self.past = Past::default();
         self.selected = self.text.len()..self.text.len();
         self.reversed = false;
         self.marked = None;
@@ -184,6 +235,12 @@ impl Field {
             TextAlign::Center => room / 2.,
             TextAlign::Right => room,
         }
+    }
+    fn turn(&mut self, back: bool, cx: &mut Context<Self>) {
+        let Some((text, selected)) = self.past.turn((self.text.clone(), self.selected.clone()), back) else { return };
+        (self.text, self.selected, self.reversed, self.marked) = (text, selected, false, None);
+        cx.emit(FieldEvent::Changed);
+        cx.notify();
     }
     fn erase(&mut self, to: usize, window: &mut Window, cx: &mut Context<Self>) {
         if self.selected.is_empty() {
@@ -264,6 +321,7 @@ impl EntityInputHandler for Field {
     fn replace_text_in_range(&mut self, r: Option<Range<usize>>, new: &str, _: &mut Window, cx: &mut Context<Self>) {
         let range = r.map(|r| self.range_from_utf16(&r)).or(self.marked.take()).unwrap_or(self.selected.clone());
         let new = self.clean(new);
+        if new != self.text[range.clone()] { self.past.note((self.text.clone(), self.selected.clone()), range.start, &new) }
         self.text = format!("{}{new}{}", &self.text[..range.start], &self.text[range.end..]).into();
         self.move_to(range.start + new.len(), cx);
         cx.emit(FieldEvent::Changed);
@@ -346,7 +404,7 @@ impl Render for Field {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .size_full().flex().items_center()
-            .key_context("Field").track_focus(&self.focus).cursor(CursorStyle::IBeam)
+            .key_context(if self.steps { "Field Steps" } else { "Field" }).track_focus(&self.focus).cursor(CursorStyle::IBeam)
             .text_color(self.colour)
             .on_action(cx.listener(|f, _: &Backspace, w, cx| f.erase(f.before(f.cursor()), w, cx)))
             .on_action(cx.listener(|f, _: &DeleteWord, w, cx| f.erase(f.word_before(f.cursor()), w, cx)))
@@ -365,11 +423,15 @@ impl Render for Field {
             .on_action(cx.listener(|f, _: &Home, _, cx| f.move_to(0, cx)))
             .on_action(cx.listener(|f, _: &End, _, cx| f.move_to(f.text.len(), cx)))
             .on_action(cx.listener(|_, _: &Submit, _, cx| cx.emit(FieldEvent::Submit)))
+            .on_action(cx.listener(|_, _: &StepUp, _, cx| cx.emit(FieldEvent::Step(true))))
+            .on_action(cx.listener(|_, _: &StepDown, _, cx| cx.emit(FieldEvent::Step(false))))
             .on_action(cx.listener(|f, _: &Paste, w, cx| {
                 if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {
                     f.replace_text_in_range(None, &text.replace(['\r', '\n'], " "), w, cx);
                 }
             }))
+            .on_action(cx.listener(|f, _: &Undo, _, cx| f.turn(true, cx)))
+            .on_action(cx.listener(|f, _: &Redo, _, cx| f.turn(false, cx)))
             .on_action(cx.listener(|f, _: &Copy, _, cx| {
                 if !f.selected.is_empty() {
                     cx.write_to_clipboard(ClipboardItem::new_string(f.text[f.selected.clone()].to_string()));
@@ -386,7 +448,84 @@ impl Render for Field {
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_move(cx.listener(Self::mouse_move))
             .child(FieldText(cx.entity()))
+            .children(self.peek.as_ref().filter(|_| !crate::tips::gone(wheel::HINT)).map(|_| peek(self.bounds)))
             .children(crate::places::spot(|| format!("box {}", self.placeholder))).children(crate::places::word(|| self.text.clone()))
+    }
+}
+
+fn peek(at: Option<Bounds<Pixels>>) -> impl IntoElement {
+    let at = at.map_or(point(px(0.), px(0.)), |b| point(b.left(), b.bottom() + px(4.)));
+    gpui::deferred(gpui::anchored().position(at).snap_to_window_with_margin(px(4.)).child(
+        div().flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(theme::PANEL_SOLID).border_1().border_color(theme::LINE_STRONG).rounded(px(3.))
+            .shadow(vec![theme::shadow(0., 2., 8., 0., ca(0, 0.45), false)]).num(theme::XS).text_color(theme::DIM).whitespace_nowrap()
+            .child(crate::widgets::wheel_cap()).child("steps it up or down"),
+    )).with_priority(20)
+}
+
+/// The mouse wheel over number boxes (number-wheel.ts). A box takes it, unless
+/// a scroll is going on that only carried the box under the mouse.
+pub mod wheel {
+    use gpui::{App, ScrollDelta, ScrollEvent};
+    use std::cell::RefCell;
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    use std::time::{Duration, Instant};
+
+    pub(super) const HINT: &str = "number-wheel";
+    /// Windows can be set to scroll one line a notch; a touchpad's small moves add up to one.
+    const NOTCH: f32 = 25.;
+    const SCROLLING: Duration = Duration::from_millis(500);
+    const PAUSE: Duration = Duration::from_millis(400);
+
+    #[derive(Default)]
+    struct Last { at: Option<Instant>, /** The box it turned, 0 for anything else. */ on: u64, sum: f32 }
+    impl Last {
+        /// None: the scroll carries on. Else the notches it made: -1, 0 or 1.
+        fn turn(&mut self, on: u64, by: f32, now: Instant) -> Option<f32> {
+            let rest = self.at.map(|at| now - at);
+            self.at = Some(now);
+            if self.on != on && rest.is_some_and(|r| r < SCROLLING) { return None }
+            if self.on != on || rest.is_none_or(|r| r > PAUSE) { self.sum = 0. }
+            self.on = on;
+            self.sum += by;
+            if self.sum.abs() < NOTCH { return Some(0.) }
+            Some(std::mem::take(&mut self.sum).signum())
+        }
+    }
+    thread_local! { static LAST: RefCell<Last> = RefCell::default() }
+
+    /// The wheel turned over something that isn't a box: the list scrolls.
+    pub fn elsewhere() { LAST.with_borrow_mut(|l| (l.at, l.on) = (Some(Instant::now()), 0)) }
+    /// Over the box `on`: whether to step it up or down. Left alone, the event goes on to the list.
+    pub fn notch(on: impl Hash, e: &ScrollEvent, cx: &mut App) -> Option<bool> {
+        if e.modifiers.control { return None }
+        // A mouse's own notch counts whole, however few lines it scrolls.
+        let by = match e.delta { ScrollDelta::Lines(l) if l.y != 0. => l.y.signum() * NOTCH, ScrollDelta::Lines(_) => 0., ScrollDelta::Pixels(p) => p.y.into() };
+        if by == 0. { return None }
+        let mut h = DefaultHasher::new();
+        on.hash(&mut h);
+        let turned = LAST.with_borrow_mut(|l| l.turn(h.finish() | 1, by, Instant::now()))?;
+        cx.stop_propagation();
+        if turned == 0. { return None }
+        used();
+        Some(turned > 0.)
+    }
+    /// The wheel stepped a number: nothing left to teach.
+    pub fn used() { crate::tips::retire(HINT) }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        #[test]
+        fn a_scroll_going_on_carries_on() {
+            let (mut l, t) = (Last::default(), Instant::now());
+            let at = |ms| t + Duration::from_millis(ms);
+            assert_eq!(l.turn(1, NOTCH, at(0)), Some(1.));
+            // Another box slid under the mouse.
+            assert_eq!((l.turn(2, -NOTCH, at(300)), l.turn(2, -NOTCH, at(600))), (None, None));
+            assert_eq!(l.turn(2, -NOTCH, at(1200)), Some(-1.));
+            // A touchpad.
+            assert_eq!((l.turn(2, 10., at(1300)), l.turn(2, 10., at(1310)), l.turn(2, 10., at(1320))), (Some(0.), Some(0.), Some(1.)));
+        }
     }
 }
 
@@ -394,4 +533,29 @@ impl Render for Field {
 pub fn well(focused: bool) -> gpui::Div {
     div().bg(theme::WELL).border_1().border_color(if focused { theme::FRAME_HI } else { theme::WELL_LINE })
         .rounded(px(2.)).shadow(theme::well_shadow()).num(theme::MD)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Types `new` over `now`'s selection.
+    fn put(past: &mut Past, now: &mut Was, new: &str) {
+        let r = now.1.clone();
+        past.note(now.clone(), r.start, new);
+        *now = (format!("{}{new}{}", &now.0[..r.start], &now.0[r.end..]).into(), r.start + new.len()..r.start + new.len());
+    }
+    #[test]
+    fn a_box_undoes_its_own_typing() {
+        let (mut past, mut now): (Past, Was) = (Past::default(), ("".into(), 0..0));
+        for l in ["a", "b", "é"] { put(&mut past, &mut now, l) }
+        put(&mut past, &mut now, " pasted");
+        put(&mut past, &mut now, "!");
+        let mut go = |past: &mut Past, back| { now = past.turn(now.clone(), back)?; Some(now.0.to_string()) };
+        let some = |t: &str| Some(t.to_string());
+        assert_eq!([go(&mut past, true), go(&mut past, true), go(&mut past, true), go(&mut past, true)], [some("abé pasted"), some("abé"), some(""), None]);
+        assert_eq!([go(&mut past, false), go(&mut past, false)], [some("abé"), some("abé pasted")]);
+        // Something new typed, and there is nothing to go forward to.
+        put(&mut past, &mut now, "x");
+        assert!(past.turn(now.clone(), false).is_none() && past.turn(now, true).is_some_and(|w| w.0 == "abé pasted"));
+    }
 }

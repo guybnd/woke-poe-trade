@@ -87,7 +87,7 @@ impl Panel {
         Some(div().flex().flex_col().px(px(8.)).pt(px(4.)).pb(px(6.)).border_1().border_color(LINE_STRONG).rounded(px(4.)).bg(ZONE).text_color(FG).body(XS)
             .child(div().placed("nightmare-fold").flex().items_center().gap(px(8.)).text_size(SM).cursor_pointer()
                 .child(div().label(SM).text_color(GOLD).child("Worth running")).child(div().flex_1())
-                .child(div().flex().gap(px(3.)).text_color(DIM).child(format!("as {}", best.name)).child(worth(&rates, best).text_size(SM)))
+                .child(div().relative().children(woke_ui::places::word(|| format!("worth running {} {}", best.name, best.worth().round()))).flex().gap(px(3.)).text_color(DIM).child(format!("as {}", best.name)).child(worth(&rates, best).text_size(SM)))
                 .child(icon(if open { '\u{f077}' } else { '\u{f078}' }, px(11.)).text_color(DIM))
                 .on_click(cx.listener(move |this, _, _, cx| this.open_nightmare(!open, cx))))
             .when(open && !grid, |d| d.child(self.bars(&f, &rates)))

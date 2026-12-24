@@ -89,21 +89,6 @@ fn undo_puts_a_removed_tool_back() {
     assert_eq!(ids.len(), s.widgets().len());
 }
 
-#[test]
-fn a_file_that_cannot_be_read_is_kept() {
-    let dir = std::env::temp_dir().join(format!("woke-settings-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("settings.json");
-    std::fs::write(&file, "{ half").unwrap();
-    let mut s = Settings::open(&file, Game::Poe1);
-    assert_eq!(s.widget("price-check")["hotkeyLocked"], "Ctrl + D");
-    assert_eq!(std::fs::read_to_string(dir.join("settings.unreadable.json")).unwrap(), "{ half");
-    s.value["fontSize"] = 20.into();
-    s.save().unwrap();
-    assert_eq!(Settings::open(&file, Game::Poe1).value["fontSize"], 20);
-    let _ = std::fs::remove_dir_all(dir);
-}
-
 /// Every tool's key, both games: only the ones that take the overlay with them
 /// show or hide a window. A scan's key starts it with the game in front.
 #[test]

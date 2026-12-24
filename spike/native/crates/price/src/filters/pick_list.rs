@@ -8,6 +8,7 @@ use serde::Deserialize;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
+use woke_base::text::utf16;
 use regex::Regex;
 use woke_core::data::{GameData, Namespace, Stat, StatOrGroup};
 use woke_core::parser::item::ParsedItem;
@@ -549,7 +550,7 @@ fn words(text: &str) -> Vec<&str> {
 /// The query's words that match stat text: no numbers, and enough letters.
 fn effect_words(query: &str) -> Vec<String> {
     let words: Vec<String> = words(&norm(query)).into_iter().filter(|w| !w.bytes().all(|b| b.is_ascii_digit())).map(str::to_owned).collect();
-    let len = |w: &String| w.encode_utf16().count();
+    let len = |w: &String| utf16(w);
     if words.iter().map(len).sum::<usize>() >= 4 && words.iter().any(|w| len(w) >= 3) { words } else { vec![] }
 }
 

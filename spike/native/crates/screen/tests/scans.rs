@@ -12,11 +12,11 @@ fn load(file: &str) -> Image { picture::decode(&std::fs::read(at("testing/fixtur
 fn combos() -> Image { load("screens/runeshape-combos-1080p.png") }
 fn blank() -> Image { Image { w: 1280, h: 720, data: vec![20; 1280 * 720 * 4].into() } }
 
-struct Fake { img: Mutex<Image>, mouse: Mutex<(i32, i32)>, active: Mutex<bool>, shots: AtomicUsize, parts: Mutex<Vec<Rect>>, rests: AtomicUsize }
+struct Fake { img: Mutex<Image>, mouse: Mutex<(i32, i32)>, active: Mutex<bool>, focused: Mutex<bool>, shots: AtomicUsize, parts: Mutex<Vec<Rect>>, rests: AtomicUsize }
 impl Game for Fake {
     fn bounds(&self) -> Option<Rect> { let i = self.img.lock().unwrap(); Some(Rect { x: 0, y: 0, w: i.w, h: i.h }) }
     fn active(&self) -> bool { *self.active.lock().unwrap() }
-    fn focused(&self) -> bool { self.active() }
+    fn focused(&self) -> bool { self.active() && *self.focused.lock().unwrap() }
     fn shot(&self, part: Rect) -> Result<Image, String> { self.shots.fetch_add(1, Ordering::SeqCst); self.parts.lock().unwrap().push(part); Ok(self.img.lock().unwrap().crop(part)) }
     fn cursor(&self) -> (i32, i32) { *self.mouse.lock().unwrap() }
     fn rest(&self) { self.rests.fetch_add(1, Ordering::SeqCst); }
@@ -30,7 +30,7 @@ fn desk(img: Image, minute: u64) -> Desk { desk_with(img, minute, model().into()
 fn model() -> PathBuf { at("renderer/public/data/ocr/poe.traineddata") }
 fn desk_with(img: Image, minute: u64, reader: Ocr) -> Desk {
     let one = ONE.lock().unwrap_or_else(|e| e.into_inner());
-    let game = Arc::new(Fake { img: Mutex::new(img), mouse: Mutex::new((5, 5)), active: Mutex::new(true), shots: AtomicUsize::new(0), parts: Mutex::default(), rests: AtomicUsize::new(0) });
+    let game = Arc::new(Fake { img: Mutex::new(img), mouse: Mutex::new((5, 5)), active: Mutex::new(true), focused: Mutex::new(true), shots: AtomicUsize::new(0), parts: Mutex::default(), rests: AtomicUsize::new(0) });
     let said = Said::default();
     let to = said.clone();
     let emit = Arc::new(move |name: &str, v: Value| {
@@ -347,4 +347,114 @@ fn something_new_is_read_soon() {
     // The look that saw it first, and the one that read it.
     let gap = at[at.len() - 1] - at[at.len() - 2];
     assert!(gap < Duration::from_millis(380), "{gap:?}");
+}
+
+#[test]
+fn with_the_app_open_over_the_game_what_was_read_stays() {
+    let d = desk(combos(), 60_000);
+    d.ask("runeshape-scan-start", json!({}));
+    wait("a reading", || d.count("reading") == 1);
+    // The app's own window lies on the panel, and its Esc closes that.
+    *d.game.focused.lock().unwrap() = false;
+    d.show(blank());
+    d.screen.input(Input::Key { key: Key::Esc, held: false });
+    let shots = d.shots();
+    nap(1000);
+    assert_eq!((d.count("reading"), d.count("clear"), d.shots() - shots <= 1), (1, 0, true));
+    d.show(combos());
+    *d.game.focused.lock().unwrap() = true;
+    nap(900);
+    assert_eq!((d.count("reading"), d.count("clear")), (1, 0));
+    // Back in the game it's looked at as ever.
+    d.show(blank());
+    wait("the marks go", || d.count("clear") == 1);
+}
+
+#[test]
+fn labels_read_again_off_the_same_screen_leave_the_marks_up() {
+    let d = desk(load("screens/essence-real-17.png"), 60_000);
+    let was = d.ask("essence-scan-once", json!({}));
+    assert!(!was["labels"].as_array().unwrap().is_empty());
+    let (_marks, hides) = mark(&d, vec![Rect { x: 1700, y: 60, w: 200, h: 80 }]);
+    assert_eq!((d.ask("essence-scan-once", json!({})), hides.load(Ordering::SeqCst)), (was.clone(), 0));
+    let again = |hidden: usize| { let got = d.ask("essence-scan-once", json!({})); assert_eq!(hides.swap(0, Ordering::SeqCst), hidden); got };
+    // Something else moved, and the light is another: the labels are where they were.
+    d.game.img.lock().unwrap().fill(Rect { x: 40, y: 1300, w: 30, h: 30 }, None);
+    assert_eq!(again(0), was);
+    let dim = |img: &Image| Image { w: img.w, h: img.h, data: img.data.iter().map(|v| (*v as u32 * 9 / 10) as u8).collect::<Vec<_>>().into() };
+    let darker = dim(&d.game.img.lock().unwrap());
+    d.show(darker);
+    assert_eq!(again(0)["labels"][0]["lines"], was["labels"][0]["lines"]);
+}
+
+/// The mark lies on the label's middle, as a pin does.
+#[test]
+fn a_label_that_moved_or_changed_under_its_mark_is_read_without_it() {
+    let img = load("screens/essence-real-17.png");
+    let d = desk(img.crop(Rect { x: 0, y: 0, w: img.w, h: img.h }), 60_000);
+    let was = d.ask("essence-scan-once", json!({}));
+    let at = &was["labels"][0]["at"];
+    let (x, y) = ((at["x"].as_f64().unwrap() * img.w as f64) as i32, (at["y"].as_f64().unwrap() * img.h as f64) as i32);
+    let pin = Rect { x: x - 130, y: y - 60, w: 260, h: 90 };
+    let (marks, hides) = mark(&d, vec![pin]);
+    assert_eq!((d.ask("essence-scan-once", json!({})), hides.swap(0, Ordering::SeqCst)), (was.clone(), 0));
+    // Something moved elsewhere: what the mark covers is known.
+    d.game.img.lock().unwrap().fill(Rect { x: 40, y: 1300, w: 30, h: 30 }, None);
+    assert_eq!((d.ask("essence-scan-once", json!({})), hides.swap(0, Ordering::SeqCst)), (was.clone(), 0));
+    // The whole game moved.
+    let mut moved = img.crop(Rect { x: 0, y: 0, w: img.w, h: img.h });
+    moved.fill(Rect { x: 0, y: 0, w: img.w - 25, h: img.h }, Some((&img, 25, 0)));
+    let clean = moved.crop(Rect { x: 0, y: 0, w: img.w, h: img.h });
+    moved.fill(pin, None);
+    d.show(moved);
+    marks.at(vec![pin]);
+    let game = d.game.clone();
+    let m = Arc::downgrade(&marks);
+    let hid = hides.clone();
+    marks.told(move |hide| if hide {
+        hid.fetch_add(1, Ordering::SeqCst);
+        game.img.lock().unwrap().fill(pin, Some((&clean, pin.x, pin.y)));
+        if let Some(m) = m.upgrade() { m.at(vec![]) }
+    });
+    let is = d.ask("essence-scan-once", json!({}));
+    assert_eq!((hides.load(Ordering::SeqCst), &is["labels"][0]["lines"]), (1, &was["labels"][0]["lines"]));
+    assert!(is["labels"][0]["at"]["x"].as_f64() < at["x"].as_f64());
+}
+
+/// Pins as they're drawn on a 1440 screen, their shadows with them.
+#[test]
+fn pins_over_every_label_stay_while_the_dock_changes() {
+    for name in ["17", "18", "20", "22", "24", "26", "two"] {
+        let d = desk(load(&format!("screens/essence-real-{name}.png")), 60_000);
+        let was = d.ask("essence-scan-once", json!({}));
+        let labels = was["labels"].as_array().unwrap().clone();
+        assert!(!labels.is_empty(), "{name}");
+        let mut img = d.game.img.lock().unwrap().crop(Rect { x: 0, y: 0, w: 2560, h: 1440 });
+        let mut places = vec![];
+        for l in labels.iter().filter(|l| l["lines"].to_string().contains("Essence of")) {
+            let (x, y) = ((l["at"]["x"].as_f64().unwrap() * 2560.) as i32, (l["at"]["y"].as_f64().unwrap() * 1440.) as i32);
+            let (pin, k) = (Rect { x: x - 140, y: y - 54, w: 280, h: 38 }, 40);
+            let place = Rect { x: (pin.x - k).max(0), y: (pin.y - k).max(0), w: pin.w + 2 * k, h: pin.h + k + 53 };
+            let mut data = img.data.to_vec();
+            for y in place.y..place.bottom().min(1440) { for x in place.x..place.right().min(2560) {
+                // Darker the nearer it is.
+                let off = (pin.x - x).max(x - pin.right()).max(pin.y - y).max(y - pin.bottom()).max(0);
+                let i = ((y * 2560 + x) * 4) as usize;
+                for v in &mut data[i..i + 3] { *v = (*v as i32 * (100 + off) / 200).min(255) as u8 }
+            } }
+            img = Image { w: 2560, h: 1440, data: data.into() };
+            img.fill(woke_screen::marks::overlap(pin, Rect { x: 0, y: 0, w: 2560, h: 1440 }).unwrap(), None);
+            places.push(place);
+        }
+        assert!(!places.is_empty(), "{name}");
+        img.fill(Rect { x: 1200, y: 1390, w: 90, h: 40 }, None);
+        d.show(img);
+        let marks = d.screen.marks();
+        marks.at(places);
+        let hides = Arc::new(AtomicUsize::new(0));
+        let (m, h) = (Arc::downgrade(&marks), hides.clone());
+        marks.told(move |hide| if hide { h.fetch_add(1, Ordering::SeqCst); if let Some(m) = m.upgrade() { m.at(vec![]) } });
+        let is = d.ask("essence-scan-once", json!({}));
+        assert_eq!((hides.load(Ordering::SeqCst), is), (0, was), "{name}");
+    }
 }

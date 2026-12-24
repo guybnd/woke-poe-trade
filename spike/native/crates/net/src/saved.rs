@@ -1,10 +1,13 @@
 //! Saved answers in place of the internet, for long tests: the trade site is
 //! never asked. `WOKE_SAVED_WEB` is today's `testing/fixtures`, whose `http`
-//! folder has a file for each address.
+//! folder has a file for each address. `WOKE_SAVED_ART`: a file that names one
+//! on this PC for each picture's path.
 use crate::http::{Headers, Request, Response, Transport};
 use serde_json::{Value, json};
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Instant;
 
 pub struct Saved(PathBuf);
 
@@ -14,8 +17,18 @@ static SEARCHES: AtomicU32 = AtomicU32::new(0);
 
 impl Saved {
     pub fn wanted() -> Option<Saved> { std::env::var_os("WOKE_SAVED_WEB").map(|d| Saved(d.into())) }
+    /// `fixtures`: as `WOKE_SAVED_WEB` has it.
+    pub fn at(fixtures: impl Into<PathBuf>) -> Saved { Saved(fixtures.into()) }
 
     fn read(&self, file: &str) -> Option<Value> { serde_json::from_slice(&std::fs::read(self.0.join(file)).ok()?).ok() }
+
+    /// poe.ninja's price lists as they are in the file: the reader needs their own order.
+    fn prices(&self, req: &Request) -> Option<Vec<u8>> {
+        if req.host != "poe.ninja" { return None }
+        if req.path.contains("/dense/overviews") { return std::fs::read(self.0.join("native/overviews.json")).ok() }
+        let kind = req.path.split("type=").nth(1)?.split('&').next()?;
+        std::fs::read(self.0.join(format!("poe2-ninja/{kind}.json"))).ok()
+    }
 
     fn answer(&self, req: &Request) -> Option<Value> {
         let path = req.path.split('?').next()?;
@@ -28,22 +41,88 @@ impl Saved {
         if let Some(ids) = api.strip_prefix("fetch/") {
             let had = self.read(if poe2 { "poe2-trade2/fetch-gold-rings.json" } else { "http/www.pathofexile.com/api/trade/fetch/_any.json" })?;
             let had = had["result"].as_array()?;
-            let rows: Vec<Value> = ids.split(',').enumerate().map(|(i, id)| { let mut r = had[i % had.len()].clone(); r["id"] = id.into(); r }).collect();
+            let rows: Vec<Value> = ids.split(',').enumerate().map(|(i, id)| {
+                let mut r = had[i % had.len()].clone();
+                r["id"] = id.into();
+                if r["listing"]["whisper"].is_null() { r["listing"]["whisper"] = format!("@SellerChar{i} Hi, a made-up whisper").into() }
+                r
+            }).collect();
             return Some(json!({ "result": rows }));
+        }
+        if poe2 && api == "data/leagues" { return self.read("native/leagues-poe2.json") }
+        // Both games' bulk exchange answers alike.
+        if api.starts_with("exchange/") {
+            let mut all = self.read("http/www.pathofexile.com/api/trade/exchange/_any.post.json")?;
+            // The saved ones came without what to say to the seller.
+            for r in all["result"].as_object_mut()?.values_mut() {
+                r["listing"]["whisper"] = "@SellerChar Hi, I want to buy your {0} for my {1}, a made-up whisper".into();
+                for o in r["listing"]["offers"].as_array_mut().into_iter().flatten() { for side in ["item", "exchange"] { o[side]["whisper"] = format!("{{0}} {}", o[side]["currency"].as_str().unwrap_or_default()).into() } }
+            }
+            return Some(all);
+        }
+        if let Some(id) = req.path.split("/details?").nth(1).and_then(|q| q.split('&').find_map(|a| a.strip_prefix("id="))) {
+            return self.read(&format!("ninja-history/{}-{id}.json", if path.starts_with("/poe2") { "poe2-forbidden-rites" } else { "covens" }));
         }
         let folder = format!("http/{}{path}", req.host);
         let any = format!("{}/_any", folder.rsplit_once('/')?.0);
+        // PoE 2's price lists are one address, told apart by their type alone.
+        let kind = req.path.split_once('?').and_then(|q| q.1.split('&').find_map(|p| p.strip_prefix("type="))).filter(|t| t.bytes().all(|b| b.is_ascii_alphanumeric()));
+        if let Some(had) = kind.and_then(|t| self.read(&format!("{folder}/{t}.json"))) { return Some(had) }
         let post = if req.body.is_some() { ".post" } else { "" };
         [format!("{folder}{post}.json"), format!("{any}{post}.json")].iter().find_map(|f| self.read(f))
     }
+}
+
+/// A connection of its own for what never has the login: pictures, links to builds.
+#[cfg(windows)]
+pub fn plain() -> Result<std::sync::Arc<dyn Transport>, String> {
+    Ok(match Saved::wanted() { Some(saved) => std::sync::Arc::new(saved), None => std::sync::Arc::new(crate::http::WinHttp::new(crate::client::USER_AGENT)?) })
+}
+
+fn art(path: &str) -> Option<Vec<u8>> {
+    let named: Value = serde_json::from_slice(&std::fs::read(std::env::var_os("WOKE_SAVED_ART")?).ok()?).ok()?;
+    std::fs::read(named[path].as_str()?).ok()
 }
 
 impl Transport for Saved {
     fn send(&self, req: &Request) -> Result<Response, String> {
         // About as long as the site takes.
         std::thread::sleep(std::time::Duration::from_millis(60));
-        let Some(answer) = self.answer(req) else { return Ok(Response { status: 404, ..Response::default() }) };
-        let limit = [("content-type", "application/json"), ("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", "100:1:0"), ("x-rate-limit-ip-state", "1:1:0")];
-        Ok(Response { status: 200, headers: Headers(limit.map(|(k, v)| (k.into(), v.into())).into()), body: answer.to_string().into_bytes() })
+        if req.host == "web.poecdn.com" && let Some(body) = art(&req.path) { return Ok(Response { status: 200, headers: Headers(vec![("content-type".into(), "image/png".into())]), body }) }
+        // What was asked for, for the test that is watching: it never leaves this PC.
+        println!("asked: {}{}{}", req.host, req.path, req.body.as_ref().map(|b| format!(" {b}")).unwrap_or_default());
+        // `WOKE_SAVED_SILENT=/search/`: a site that never answers those.
+        if std::env::var("WOKE_SAVED_SILENT").is_ok_and(|k| req.path.contains(&k)) { std::thread::sleep(std::time::Duration::from_secs(90)); return Err("no answer".into()) }
+        let Some(body) = self.prices(req).or_else(|| self.answer(req).map(|v| v.to_string().into_bytes())) else { return Ok(Response { status: 404, ..Response::default() }) };
+        // `WOKE_SAVED_LIMIT=12:60:60` for a tight one: calls, in seconds, then shut for seconds.
+        // Only for searches; the state it answers with counts them, as the site does.
+        let search = ["/search/", "/exchange/"].iter().any(|k| req.path.contains(k));
+        let rule = std::env::var("WOKE_SAVED_LIMIT").ok().filter(|_| search).unwrap_or_else(|| "100:1:0".into());
+        let span: u64 = rule.split(':').nth(1).and_then(|s| s.parse().ok()).unwrap_or(1);
+        let used = if search {
+            static TIMES: Mutex<Vec<Instant>> = Mutex::new(vec![]);
+            let mut t = TIMES.lock().unwrap_or_else(|e| e.into_inner());
+            t.retain(|t| t.elapsed().as_secs() < span);
+            t.push(Instant::now());
+            t.len()
+        } else { 1 };
+        let state = format!("{used}:{span}:0");
+        let limit = [("content-type", "application/json"), ("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", &rule), ("x-rate-limit-ip-state", &state)];
+        Ok(Response { status: 200, headers: Headers(limit.map(|(k, v)| (k.into(), v.into())).into()), body })
     }
+}
+
+#[cfg(test)]
+#[test]
+fn a_price_list_by_its_type_comes_first() {
+    let dir = std::env::temp_dir().join(format!("woke-saved-{}", std::process::id()));
+    let at = dir.join("http/poe.ninja/poe2/api/economy/exchange/current/overview");
+    std::fs::create_dir_all(&at).unwrap();
+    std::fs::write(at.join("Runes.json"), "2").unwrap();
+    let get = |s: &Saved, t: &str| s.answer(&Request::get("poe.ninja", format!("/poe2/api/economy/exchange/current/overview?league=X&type={t}")));
+    let s = Saved(dir.clone());
+    assert_eq!((get(&s, "Runes"), get(&s, "Currency"), get(&s, "../../x")), (Some(json!(2)), None, None));
+    std::fs::write(at.with_extension("json"), "1").unwrap();
+    assert_eq!((get(&s, "Runes"), get(&s, "Currency")), (Some(json!(2)), Some(json!(1))));
+    std::fs::remove_dir_all(dir).unwrap();
 }

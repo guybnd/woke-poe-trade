@@ -1,6 +1,6 @@
 //! Which user's folders the app may touch. A test never gets the real ones:
-//! `--title` or `--rig` (a stand-in game) or `WOKE_TEST_HOME` makes this run a
-//! test. It then needs both `WOKE_TEST_HOME`, a made-up user's folder, and
+//! `--test`, `--title` or `--rig` (a stand-in game) or `WOKE_TEST_HOME` makes
+//! this run a test. It then needs both `WOKE_TEST_HOME`, a made-up user's folder, and
 //! `WOKE_NATIVE_KEPT`, the app's own, and stops with an error instead of
 //! falling back on what Windows says.
 //!
@@ -12,6 +12,11 @@ use std::sync::OnceLock;
 
 pub const HOME: &str = "WOKE_TEST_HOME";
 pub const KEPT: &str = "WOKE_NATIVE_KEPT";
+/// Makes a run a test and changes nothing else: setup and all that a player's start does go on.
+pub const TEST: &str = "--test";
+/// In the program for the test script to look for: one without it doesn't know `--test`, and
+/// would start as the player's own. Never change it.
+pub const KNOWS_TEST: &str = "[woke-home] --test makes this run a test by itself";
 /// What this run ends with when a test would have used a real folder.
 pub const REFUSED: i32 = 78;
 
@@ -58,7 +63,7 @@ impl Run {
             real: [user.clone(), games(DOCUMENTS), games("OneDrive/Documents"), var("APPDATA").map(|d| d.join("woke-poe-trade")), var("APPDATA").map(|d| d.join("awakened-poe-trade")), var("LOCALAPPDATA").map(|d| d.join("woke-native-spike"))].into_iter().flatten().collect(),
         }
     }
-    fn is_test(&self) -> bool { std::env::var_os(HOME).is_some() || self.home.is_some() || self.args.iter().any(|a| a == "--title" || a == "--rig") }
+    fn is_test(&self) -> bool { std::env::var_os(HOME).is_some() || self.home.is_some() || self.args.iter().any(|a| [TEST, "--title", "--rig"].contains(&a.as_str())) }
     /// Why this test may not go on.
     fn wrong(&self) -> Option<String> {
         if self.installed { return Some("this is an installed copy, with a player's own folder".into()) }
@@ -86,6 +91,8 @@ pub fn stop(why: &str) -> ! {
     // The stand-ins read what the app prints, a person reads the errors.
     println!("{line}");
     eprintln!("{line}");
+    // Read here, or the release build leaves it out.
+    eprintln!("{}", std::hint::black_box(KNOWS_TEST));
     std::process::exit(REFUSED)
 }
 /// First thing in `main`.
@@ -127,7 +134,7 @@ mod tests {
         // What the starter and start.cmd set.
         let r = Run { args: vec!["--log".into()], kept: Some("/x".into()), installed: true, ..Run::default() };
         assert!(!r.is_test());
-        for a in ["--title", "--rig"] { assert!(Run { args: vec![a.into()], ..Run::default() }.is_test()) }
+        for a in ["--test", "--title", "--rig"] { assert!(Run { args: vec![a.into()], ..Run::default() }.is_test()) }
         assert!(Run { home: Some("/x".into()), ..Run::default() }.is_test());
     }
     #[test]
@@ -150,6 +157,29 @@ mod tests {
             no(Run { kept: Some(real), ..ok.clone() }, "real folder");
         }
         no(Run { kept: Some(user.join("AppData/Local/woke-native-spike/x")), ..ok.clone() }, "real folder");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+    /// Run by the test below, in a process of its own.
+    #[test]
+    fn started_as_a_test() { if std::env::var_os("WOKE_HOME_TRIES").is_some() { check(); println!("went on in {}", at(ROAMING).unwrap().display()) } }
+    #[test]
+    fn test_alone_never_starts_as_the_player() {
+        let d = dir("alone");
+        let go = |args: &[&str], home: Option<&str>, kept: Option<&str>| {
+            // The test runner takes a `--test` too, and does nothing else with it.
+            let mut c = std::process::Command::new(std::env::current_exe().unwrap());
+            c.args(["tests::started_as_a_test", "--exact", "--nocapture"]).args(args).env("WOKE_HOME_TRIES", "1").env_remove(HOME).env_remove(KEPT).env_remove("WOKE_APP_ID");
+            for (n, v) in [(HOME, home), (KEPT, kept)] { if let Some(v) = v { c.env(n, d.join(v)); } }
+            let out = c.output().unwrap();
+            (out.status.code(), String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned())
+        };
+        for (home, kept) in [(None, None), (Some("made"), None), (None, Some("kept"))] {
+            let (code, said, wrong) = go(&[TEST], home, kept);
+            assert_eq!(code, Some(REFUSED), "{home:?} {kept:?}: {said}");
+            assert!(said.contains("Stopped: a test would have used the real user's folders") && wrong.contains(KNOWS_TEST) && !said.contains("went on"));
+        }
+        let (code, said, _) = go(&[TEST], Some("made"), Some("kept"));
+        assert!(code == Some(0) && said.contains(&format!("went on in {}", d.join("made").join(ROAMING).display())), "{said}");
         std::fs::remove_dir_all(d).unwrap();
     }
     #[cfg(unix)]

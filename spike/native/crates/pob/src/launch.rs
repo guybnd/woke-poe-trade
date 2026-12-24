@@ -118,14 +118,14 @@ pub use win::Windows;
 #[cfg(windows)]
 mod win {
     use super::*;
-    use std::os::windows::{ffi::{OsStrExt, OsStringExt}, process::CommandExt};
+    use std::os::windows::{ffi::OsStringExt, process::CommandExt};
     use std::ptr::{null, null_mut};
+    use woke_base::text::wide;
     use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize};
     use windows_sys::Win32::System::Registry::*;
     use windows_sys::Win32::UI::Shell::*;
 
     pub struct Windows;
-    fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> { s.as_ref().encode_wide().chain([0]).collect() }
 
     impl Desk for Windows {
         fn documents(&self) -> PathBuf {

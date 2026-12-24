@@ -35,17 +35,11 @@ fn open_rooms(item: &ParsedItem) -> Vec<Room> {
             name: s.translation.string.clone(), stat_ref: s.stat.ref_.clone(), trade_ids: s.stat.trade.ids.get("pseudo").unwrap_or_default().to_vec(), chaos: None, row: None, important: false,
         }).collect()
 }
-fn median(mut v: Vec<f64>) -> Option<f64> {
-    v.sort_by(f64::total_cmp);
-    let mid = v.len() / 2;
-    if v.is_empty() { None } else if v.len() % 2 == 1 { Some(v[mid]) } else { Some((v[mid - 1] + v[mid]) / 2.) }
-}
-
 /// The strip's rooms, priciest first: every Tier 3 room, the Apex, a lower room
 /// at twice a usual Chronicle's price or more, and each other the search shows.
 /// `all`: every room's price, whose median is what any Chronicle sells for.
 pub fn rooms(item: &ParsedItem, stats: &[FilterOrGroup], price: impl Fn(&str) -> Option<f64>, all: Vec<f64>) -> Vec<Room> {
-    let floor = median(all);
+    let floor = woke_base::num::median(&all);
     let filter = |stat: &str| stats.iter().find_map(|s| match s {
         FilterOrGroup::Row(f) if f.stat_ref == stat && f.option == Some(OPEN) => Some(f),
         _ => None,
@@ -110,6 +104,5 @@ mod tests {
         assert_eq!(my_temple(&stats, &rooms), Some(Mine::Mixed));
         assert!(tick_mine(&mut stats, &rooms, true) && !tick_mine(&mut stats, &rooms, true));
         assert_eq!((my_temple(&stats, &rooms), ticked(&stats, &rooms).len()), (Some(Mine::On), 2));
-        assert_eq!(median(vec![3., 1., 2., 10.]), Some(2.5));
     }
 }

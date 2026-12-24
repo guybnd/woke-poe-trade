@@ -78,7 +78,7 @@ struct One {
 struct View { mouse: (i32, i32), size: (i32, i32), area: Option<[f64; 4]>, first: bool, crop: Rect }
 struct All { scans: [One; 2], owner: Option<Kind>, waiting: Vec<Kind>, area: Option<[f64; 4]>, threads: Vec<JoinHandle<()>>, gone: bool }
 
-struct Inner { game: Arc<dyn Game>, marks: Arc<Marks>, emit: Emit, ocr: Arc<Ocr>, all: Mutex<All>, wake: Condvar, rest: Later, listening: AtomicBool, /** Shorter in tests. */ minute: Duration }
+struct Inner { game: Arc<dyn Game>, marks: Arc<Marks>, emit: Emit, ocr: Arc<Ocr>, all: Mutex<All>, wake: Condvar, rest: Later, /** The last read of every label. Kept as long as the reader. */ last: Arc<Mutex<Option<Arc<Labels>>>>, listening: AtomicBool, /** Shorter in tests. */ minute: Duration }
 pub struct Scans(Arc<Inner>);
 
 /// What a frame held. `sig`: tells one panel from another. `lines`: read now.
@@ -90,8 +90,9 @@ impl Scans {
         let now = Instant::now();
         let one = |kind| One { kind, running: false, paused: false, auto: false, once: false, ends: None, run: 0, hidden: 0, due: now, in_frame: false, soon: false, why: None, again: false, told: None, instant: false, mouse: (0, 0), empty_at: None, prev: None, read: None, read_at: now, active_at: now, failures: 0, clean: None, filled: None };
         let all = Mutex::new(All { scans: KINDS.map(one), owner: None, waiting: vec![], area: None, threads: vec![], gone: false });
-        let reader = ocr.clone();
-        Scans(Arc::new(Inner { marks, game, emit, ocr, all, wake: Condvar::new(), rest: Later::new(move || reader.rest()), listening: AtomicBool::new(false), minute }))
+        let (reader, last) = (ocr.clone(), Arc::<Mutex<Option<Arc<Labels>>>>::default());
+        let old = last.clone();
+        Scans(Arc::new(Inner { marks, game, emit, ocr, all, wake: Condvar::new(), last, rest: Later::new(move || { *old.lock().unwrap() = None; reader.rest() }), listening: AtomicBool::new(false), minute }))
     }
 
     pub fn marks(&self) -> Arc<Marks> { self.0.marks.clone() }
@@ -194,8 +195,8 @@ impl Scans {
                     if s.once { me.stop(&mut all, kind, None) }
                 }
                 // Esc closes the game's panel: its marks go now. Still open
-                // after all: the next frame shows them again.
-                Input::Key { key: Key::Esc, .. } if quick && s.read.is_some() && me.game.active() => {
+                // after all: the next frame shows them again. With the app open it's the app's.
+                Input::Key { key: Key::Esc, .. } if quick && s.read.is_some() && me.game.focused() => {
                     (s.read, s.prev, s.instant) = (None, None, true);
                     s.hidden += 1;
                     me.over(s);
@@ -210,17 +211,57 @@ impl Scans {
     }
 
     /// Every essence label on screen, read once.
+    ///
+    /// Again with our marks on it, they stay up: on the very screen of last time
+    /// the answer is last time's, and while the labels are where they were, what
+    /// the marks cover is too. Only once a label moved or changed do they go for a grab.
     pub fn labels(&self) -> Result<Value, String> {
-        let (img, _) = self.0.screen()?;
-        let found = tooltip::all(&img);
-        let counts: Vec<usize> = found.iter().map(|(l, _)| l.len()).collect();
-        let at: Vec<(f64, f64)> = found.iter().map(|(_, at)| *at).collect();
-        let mut texts = self.once_read(&found.into_iter().flat_map(|(l, _)| l).collect::<Vec<_>>())?.into_iter();
-        let labels: Vec<Value> = counts.into_iter().zip(at).filter_map(|(n, (x, y))| {
+        let (img, found) = match self.under_marks() {
+            Some(Under::Same(answer)) => return Ok(answer),
+            Some(Under::Filled(img, found)) => (img, found),
+            None => {
+                if !self.0.marks.places().is_empty() { eprintln!("[essence-scan] a label moved, or isn't known: the marks go for this read") }
+                let img = self.0.screen()?.0;
+                let found = tooltip::all(&img);
+                (img, found)
+            }
+        };
+        let (lines, rest): (Vec<_>, Vec<_>) = found.into_iter().map(|t| (t.lines, (t.places, t.at))).unzip();
+        let counts: Vec<usize> = lines.iter().map(Vec::len).collect();
+        let mut texts = self.once_read(&lines.into_iter().flatten().collect::<Vec<_>>())?.into_iter();
+        let labels: Vec<Value> = counts.into_iter().zip(&rest).filter_map(|(n, (_, (x, y)))| {
             let lines: Vec<String> = texts.by_ref().take(n).filter(|t| t.len() > 2).collect();
             (!lines.is_empty()).then(|| json!({ "lines": lines, "at": { "x": x / img.w as f64, "y": y / img.h as f64 } }))
         }).collect();
-        Ok(json!({ "labels": labels }))
+        let answer = json!({ "labels": labels });
+        let last = Labels { tiles: Tiles::of(&img, &[]), img, places: rest.into_iter().map(|r| r.0).collect(), answer: answer.clone() };
+        *self.0.last.lock().unwrap() = Some(Arc::new(last));
+        Ok(answer)
+    }
+    fn under_marks(&self) -> Option<Under> {
+        let b = self.0.game.bounds()?;
+        let mut marks = self.0.marks.places();
+        if marks.is_empty() { return None }
+        let last = self.0.last.lock().unwrap().clone()?;
+        let mut img = self.0.game.shot(Rect { x: 0, y: 0, ..b }).ok()?;
+        // One that came during the grab.
+        marks.extend(self.0.marks.places());
+        if Tiles::of(&img, &marks).same(&last.tiles) { return Some(Under::Same(last.answer.clone())) }
+        let all = Rect { x: 0, y: 0, w: img.w, h: img.h };
+        if (img.w, img.h) != (last.img.w, last.img.h) { return None }
+        // The marks' own labels tell whether anything moved. What else looks like one may be a glow in the game.
+        let mut under = last.places.iter().filter(|l| l.iter().any(|r| marks.iter().any(|m| overlap(*m, *r).is_some()))).peekable();
+        if under.peek().is_none() || !under.all(|l| stands(&last.img, &img, l, &marks)) { return None }
+        for m in marks.iter().filter_map(|m| overlap(*m, all)) { img.fill(m, Some((&last.img, m.x, m.y))) }
+        let found = tooltip::all(&img);
+        // One that reaches under a mark is known only if it was there before, line by line.
+        let near = |a: &Rect, b: &Rect| [a.x - b.x, a.y - b.y, a.right() - b.right(), a.bottom() - b.bottom()].iter().all(|d| d.abs() <= 3);
+        let old = |t: &tooltip::Tip| last.places.iter().any(|l| l.len() == t.places.len() && l.iter().zip(&t.places).all(|(a, b)| near(a, b)));
+        let free = |t: &tooltip::Tip| t.places.iter().all(|r| {
+            let r = Rect { x: r.x - r.h, y: r.y - 2 * r.h, w: r.w + 2 * r.h, h: 5 * r.h };
+            marks.iter().all(|m| overlap(*m, r).is_none())
+        });
+        found.iter().all(|t| free(t) || old(t)).then_some(Under::Filled(img, found))
     }
     /// The text of the tooltip by the mouse, read once.
     pub fn tooltip(&self) -> Result<Value, String> {
@@ -393,6 +434,8 @@ impl Inner {
             return all;
         }
         s.active_at = now;
+        // The app is open over it: its own windows lie on what was read, which stays as it is.
+        if s.read.is_some() && !self.game.focused() { s.read_at = now; return all }
         let Some(b) = self.game.bounds() else { return all };
         let at = self.game.cursor();
         let moved = std::mem::replace(&mut s.mouse, at) != at;
@@ -538,6 +581,71 @@ pub fn reading<T>(ocr: &Ocr, f: impl FnOnce(rumour::Read) -> T) -> Result<T, Str
     let bad = RefCell::new(None);
     let out = f(&|lines| ocr.lines(lines).unwrap_or_else(|e| { *bad.borrow_mut() = Some(e); vec![String::new(); lines.len()] }));
     match bad.into_inner() { Some(e) => Err(e), None => Ok(out) }
+}
+
+/// A read of every label: the screen without marks, where each label's lines are, and the answer.
+struct Labels { tiles: Tiles, img: Image, places: Vec<Vec<Rect>>, answer: Value }
+/// What a screen with our marks on it gives without taking them down. `Filled`:
+/// what they cover comes from the last picture.
+enum Under { Same(Value), Filled(Image, Vec<tooltip::Tip>) }
+
+/// Whether a label still says the same at the same place: its lines, piece by
+/// piece. A piece under a mark may differ, as long as a third of them all is seen
+/// to be the same. A shadow or other light on it is no difference.
+fn stands(was: &Image, is: &Image, lines: &[Rect], marks: &[Rect]) -> bool {
+    let (mut same, mut all) = (0, 0);
+    for l in lines {
+        let wide = (2 * l.h).max(1);
+        for x in (l.x..l.right()).step_by(wide as usize) {
+            let r = Rect { x, w: wide.min(l.right() - x), ..*l };
+            let Some(alike) = alike(was, is, r) else { continue };
+            all += 1;
+            if alike { same += 1 } else if marks.iter().all(|m| overlap(*m, r).is_none()) { return false }
+        }
+    }
+    all > 0 && same * 3 >= all
+}
+/// Whether two pictures have the same shapes there. None: there were none.
+fn alike(was: &Image, is: &Image, r: Rect) -> Option<bool> {
+    let light = |p: [u8; 3]| p.iter().map(|v| *v as f64).sum::<f64>() / 3.;
+    let (mut a, mut b, mut aa, mut bb, mut ab, n) = (0., 0., 0., 0., 0., (r.w * r.h) as f64);
+    for y in r.y..r.bottom() { for x in r.x..r.right() {
+        let (p, q) = (light(was.at(x, y)), light(is.at(x, y)));
+        (a, b, aa, bb, ab) = (a + p, b + q, aa + p * p, bb + q * q, ab + p * q);
+    } }
+    let (va, vb) = ((aa - a * a / n) / n, (bb - b * b / n) / n);
+    // Less than text on its ground.
+    (va > 150.).then(|| vb > 0. && (ab - a * b / n) / n >= 0.9 * (va * vb).sqrt())
+}
+
+/// A picture as a number for each small square of it. None: one of our marks is there.
+#[derive(Clone)]
+struct Tiles { size: (i32, i32), of: Vec<Option<u64>> }
+impl Tiles {
+    const SIDE: i32 = 32;
+    fn of(img: &Image, marks: &[Rect]) -> Tiles {
+        let (across, down) = ((img.w + Self::SIDE - 1) / Self::SIDE, (img.h + Self::SIDE - 1) / Self::SIDE);
+        let one = |i: i32| {
+            let r = overlap(Rect { x: i % across * Self::SIDE, y: i / across * Self::SIDE, w: Self::SIDE, h: Self::SIDE }, Rect { x: 0, y: 0, w: img.w, h: img.h })?;
+            if marks.iter().any(|m| overlap(*m, r).is_some()) { return None }
+            let mut n = 0u64;
+            for y in r.y..r.bottom() {
+                let from = (y * img.w + r.x) as usize * 4;
+                for p in img.data[from..from + r.w as usize * 4].chunks(8) {
+                    let mut b = [0; 8];
+                    b[..p.len()].copy_from_slice(p);
+                    n = (n.rotate_left(5) ^ u64::from_le_bytes(b)).wrapping_mul(0x517c_c1b7_2722_0a95);
+                }
+            }
+            Some(n)
+        };
+        Tiles { size: (img.w, img.h), of: (0..across * down).map(one).collect() }
+    }
+    /// The same wherever neither has a mark, and most of it hasn't.
+    fn same(&self, other: &Tiles) -> bool {
+        let both = || self.of.iter().zip(&other.of).filter_map(|(a, b)| a.zip(*b));
+        self.size == other.size && both().count() * 2 > self.of.len() && both().all(|(a, b)| a == b)
+    }
 }
 
 /// Where the texts are that were read, in the window.

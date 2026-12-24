@@ -104,8 +104,8 @@ impl Priced {
         let line = || div().flex().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).num(SM).text_color(DIM);
         match self {
             Priced::One(s) => s.draw(0x6b5636),
-            Priced::Unid(price, poe2) => line().text_color(FG).child(price_text(price, 13., *poe2)).child(div().text_color(DIM).child("unidentified")),
-            Priced::Varies => line().child("Price depends on the hidden roll"),
+            Priced::Unid(price, poe2) => line().relative().children(woke_ui::places::word(|| format!("sells for {price} unidentified"))).text_color(FG).child(price_text(price, 13., *poe2)).child(div().text_color(DIM).child("unidentified")),
+            Priced::Varies => line().relative().children(woke_ui::places::word(|| "sells for what its roll makes it")).child("Price depends on the hidden roll"),
         }
     }
 }
@@ -149,7 +149,7 @@ impl Strip {
             (format!("{}{n}%", if *v >= 0. { '+' } else { '\u{2212}' }), if *v >= 0. { UP } else { DOWN })
         }).unwrap_or(("\u{2014}".into(), FAINT));
         let line = || div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(2.)).px(px(12.)).py(px(6.)).bg(ca(0xffffff, 0.03)).border_t_1().border_color(ca(edge, 0.4)).num(SM);
-        div().flex().flex_col()
+        div().relative().flex().flex_col().children(woke_ui::places::word(|| format!("sells for {}", r.unit_price(chaos))))
             .child(line().child(price_text(&r.unit_price(chaos), 13., self.poe2)).child(dim(each)).children(self.row.variant.clone().map(dim))
                 .child(div().ml_auto().flex_none().flex().gap(px(4.)).child(div().text_color(change.1).child(change.0)).child(dim("7d".into())))
                 .when(graph.len() > 1, |d| d.child(div().flex_none().w(px(72.)).child(spark(graph, 20.)))))
@@ -360,6 +360,7 @@ mod tests {
     #[test]
     fn where_a_gem_comes_from() {
         assert!(DROPS.is_sorted_by_key(|d| d.0));
+        crate::item_tip::set_data_root(public());
         read(false);
         let from = |n: &str| source(n, &TEXTS.get().unwrap().sources);
         assert_eq!(from("Fireball").as_deref(), Some("Sold by Nessa, Act 1"));

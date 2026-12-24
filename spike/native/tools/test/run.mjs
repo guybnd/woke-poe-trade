@@ -11,18 +11,24 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { Halt, play } from './runner.mjs'
-import { Session, sleep } from './session.mjs'
-import { BLOCKED, STOPS, badFolder, badMoment, changed, inside, look, mayStart, real } from './safe.mjs'
+import { Halt, Shut, play } from './runner.mjs'
+import { Session, within } from './session.mjs'
+import { KNOWS_TEST, OPEN, STOPS, TEST, badFolder, badMoment, changed, filters, inside, look, mayStart, real, unnamed } from './safe.mjs'
 import game from './parts/game.mjs'
 import keys from './parts/keys.mjs'
 import reads from './parts/reads.mjs'
 import stops from './parts/stops.mjs'
 import others from './parts/windows.mjs'
+import priceCheck from './parts/price-check.mjs'
+import toolWindows from './parts/tool-windows.mjs'
+import toolbar from './parts/toolbar.mjs'
+import settings from './parts/settings.mjs'
+import lootFilter from './parts/loot-filter.mjs'
+import log from './parts/log.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...others, ...reads]
+export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...log, ...reads]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {
@@ -111,6 +117,29 @@ function keep (from, to) {
   }
 }
 
+/**
+ * What is wrong with the names of the parts, before anything starts: several people write them at once.
+ * A part proves what `covers` names on the list, or, without it, its own id there. One that is on no list says `covers: []`.
+ */
+export function badNames (areas, list) {
+  const out = [], at = new Map(), on = new Set(list.map(p => p.id)), who = new Map()
+  for (const a of areas) {
+    for (const p of a.parts) {
+      if (at.has(p.id)) out.push(`two parts are called "${p.id}": one in the area ${at.get(p.id)}, one in ${a.name}.`)
+      at.set(p.id, a.name)
+      if (!list.length) continue
+      for (const id of p.covers ?? [p.id]) {
+        if (!on.has(id)) { out.push(p.covers ? `"${p.id}" says it covers "${id}", which isn't on the list.` : `"${p.id}" isn't on the list. Spell it as there, or say covers: [...], empty for one that is on no list.`); continue }
+        for (const g of p.games ?? a.games ?? [1, 2]) {
+          const k = `${id} in PoE ${g}`
+          if (who.has(k) && who.get(k) !== p.id) out.push(`both "${who.get(k)}" and "${p.id}" say they prove ${k}.`)
+          who.set(k, p.id)
+        }
+      }
+    }
+  }
+  return out
+}
 /** The answer is the exit code: 0 all well, 1 something failed, 2 it never started. */
 export async function main (argv, pc, areas = AREAS, say = console.log) {
   let o, folders
@@ -121,11 +150,14 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   const listFile = o.windowsList ?? pc.list ?? path.join(native, 'windows-list.json')
   if (o.windowsList && !fs.existsSync(listFile)) { say(`There is no ${listFile}.`); return 2 }
   const whole = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, 'utf8')).parts : []
+  const wrong = badNames(areas, whole)
+  if (wrong.length) { say(`Not started: the parts' names are wrong.\n${wrong.map(w => `- ${w}`).join('\n')}`); return 2 }
+  const proved = (id, game) => parts.some(q => (q.covers ?? [q.id]).includes(id) && q.games.includes(game))
   const wantedList = whole.filter(p => p.who === 'script'), byHand = whole.filter(p => p.who === 'guy' || p.who === 'person').map(p => p.id)
-  const waits = p => (p.run in BLOCKED ? `"${p.run}" is shut: it would use real folders` : p.needs ? `it waits for: ${p.needs}` : null)
+  const waits = p => (p.needs ? `it waits for: ${p.needs}` : null)
   if (o.list) {
     for (const p of parts) say(`${p.id.padEnd(24)} PoE ${p.games.join(' and ')}. ${p.proves.shows}${p.proves.not ? ` Not: ${p.proves.not}` : ''}`)
-    for (const p of wantedList) if (!parts.some(q => q.id === p.id)) say(`${p.id.padEnd(24)} PoE ${p.games.join(' and ')}. Not written yet.${waits(p) ? ` ${waits(p)}.` : ''}`)
+    for (const [p, left] of wantedList.map(p => [p, p.games.filter(g => !proved(p.id, g))])) if (left.length) say(`${p.id.padEnd(24)} PoE ${left.join(' and ')}. Not written yet.${waits(p) ? ` ${waits(p)}.` : ''}`)
     return 0
   }
   for (const id of o.only ?? []) if (!parts.some(p => p.id === id)) { say(`There is no part "${id}". --list has them all.`); return 2 }
@@ -156,27 +188,43 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   if (!exe.includes(STOPS)) { say(`Not started: this build has no guard, so nothing was started. ${tool('woke-app')} doesn't stop itself when a test would use real folders. Build a newer one.`); return 2 }
   // The one key to every start: guard-stops passed, in this run, with this very program.
   let guarded = false
+  // Starts with --test, such as a player's own but for that word: only with a program that knows it,
+  // which is looked up in the file, and after guard-stops tried it with just that.
+  const knows = exe.includes(KNOWS_TEST), tried = new Set()
+  if (!knows) say(`This build lacks the text "${KNOWS_TEST}": the runs ${Object.keys(OPEN).join(', ')} aren't started with it.`)
 
   // Nothing of the player's own variables reaches the app.
   const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(WOKE_|PRESS_|READS$|ACTS_|DRIVE_|WEBVIEW2_)/i.test(k)))
-  const made = new Set()
+  // The folders made for starts, and what a part put in each made-up user's folder.
+  const made = new Set(), put = new Map()
   // Something opened half way: the run ends there. The last app of ours may just be going.
   const free = () => {
     let why = badMoment(pc.tasks(), process.pid)
     if (why?.startsWith('The native app')) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500); why = badMoment(pc.tasks(), process.pid) }
     if (why) throw new Halt(`${why} It was opened during the run.`)
+    return null
   }
   const same = () => {
     let now = null
     try { now = sum(fs.readFileSync(tool('woke-app'))) } catch {}
     if (now !== build) throw new Halt('the app was built again during the run: guard-stops was about another program.')
   }
-  let folderNo = 0
+  let folderNo = 0, running = null
   const two = v => String(v).padStart(2, '0')
   const ctx = {
     screen: { w, h, dpi }, repo, native, tool, keys: pc.keys ?? path.join(native, 'tools/drive/keys.mjs'),
     /** A folder of its own for one start of the app, away once that is over. */
-    folder: name => { const d = path.join(home, `${name}-${++folderNo}`); fs.mkdirSync(d, { recursive: true }); return d },
+    folder: name => { const d = path.join(home, `${name}-${++folderNo}`); fs.mkdirSync(d, { recursive: true }); made.add(real(d)); return d },
+    /** Whether this program has the word for starts without a title. */ knows,
+    /** What the made-up user has before a start, for the runs of OPEN: `fill` puts it there. Nothing else may be in it then. */
+    put: (user, fill = () => {}) => {
+      const at = real(user), was = put.get(at) ?? new Map([['user', 'folder']])
+      if (!made.has(at)) throw new Error(`${user} isn't a folder this run made.`)
+      const more = changed(was, look({ user }))
+      if (more.length) throw new Halt(`the made-up user's folder had something nobody put there: ${more.slice(0, 5).join('; ')}`)
+      fill()
+      put.set(at, look({ user }))
+    },
     /** Settings for it: a new player's with these changes, or none, for a program that writes them itself. */
     settings: (kept, no, change = () => {}) => {
       const c = JSON.parse(fs.readFileSync(path.join(native, `crates/settings/data/poe${no}.json`), 'utf8')).default
@@ -191,7 +239,6 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       change(c)
       fs.mkdirSync(path.join(kept, 'apt-data'), { recursive: true })
       fs.writeFileSync(path.join(kept, 'apt-data/config.json'), JSON.stringify(c))
-      made.add(real(kept))
     },
     /** Lines the game writes now, each what follows "[INFO Client 1] ". */
     logged: (kept, no, said) => {
@@ -201,18 +248,21 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
     /**
      * A start that the app's own guard has to stop. `change`: its variables to take away (null) or point at a
      * missing folder. Were the guard not to hold, the app would still find made-up AppData folders by their variables.
+     * `alone`: with --test in place of a title, and all that keeps a start to itself.
      */
-    startWrong: async change => {
+    startWrong: async (change, alone = false) => {
+      if (alone && !knows) throw new Halt("this build doesn't know --test, so it would start as the player's own.")
       free()
       same()
       const dir = ctx.folder('guard'), at = name => { const d = path.join(dir, name); fs.mkdirSync(d); return d }
       const env = { ...clean, ...pc.files, WOKE_NATIVE_KEPT: at('kept'), WOKE_TEST_HOME: at('user'), LOCALAPPDATA: at('local'), APPDATA: at('roaming') }
       if (!inside(home, dir)) throw new Error(`${dir} isn't in ${home}`)
       for (const [name, to] of Object.entries(change)) if (to === null) delete env[name]; else env[name] = path.join(dir, to)
-      const s = new Session(tool('examples/guard'), tool('woke-app'), ['--log', '--offline', '--title', 'Woke guard test'], env, dir), from = Date.now()
-      await Promise.race([s.ended, sleep(pc.wait ?? 10000)])
+      const s = new Session(tool('examples/guard'), tool('woke-app'), ['--log', '--offline', ...(alone ? [TEST, '--no-setup'] : ['--title', 'Woke guard test'])], env, dir), from = Date.now()
+      await within(s.ended, pc.wait ?? 10000)
       const ms = Date.now() - from, code = s.over ? s.code : null
       await s.close()
+      if (alone && code === 78 && s.refused !== null) tried.add(Object.keys(change).sort().join())
       const wrote = fs.readdirSync(dir, { recursive: true }).filter(f => !['kept', 'user', 'local', 'roaming'].includes(f))
       fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
       return { code, said: s.refused !== null, ms, log: s.log, wrote, changed: trouble() }
@@ -220,24 +270,44 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
     /**
      * Every start of the app goes through here. `run`: its name in the list; `program`: what
      * plays the player; `app`: the app's own arguments, for the rules; `args(app)`: the program's, with the app in it.
+     * `user`: the made-up user's folder, for the runs of OPEN one beside `kept`.
      */
-    start: ({ run, program, args, app, kept, env = {} }) => {
-      const all = { ...clean, ...pc.files, WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: path.join(kept, 'user'), WOKE_NO_SEARCH: '1', ...env }
+    start: ({ run, program, args, app, kept, user = path.join(kept, 'user'), env = {} }) => {
+      const all = { ...clean, ...pc.files, WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: user, WOKE_NO_SEARCH: '1', ...env }
       if (!guarded) throw new Halt("guard-stops hasn't passed in this run, so the app isn't started.")
+      if (Object.hasOwn(OPEN, run) && !knows) throw new Shut(`this build lacks the text "${KNOWS_TEST}", so nothing is started as "${run}". Build a newer one.`)
       fs.mkdirSync(all.WOKE_TEST_HOME, { recursive: true })
-      free()
       same()
-      mayStart({ run, args: app, env: all, home, made })
+      // Its guard would take the new one for one that got away, and end the run.
+      if (running && !running.over) throw new Error('the start before this one still runs')
+      // Last of all: what runs beside us.
+      const now = free()
+      mayStart({ run, args: app, env: all, home, open: { passed: guarded && tried.size === 3 ? build : null, build, knows, made, put: put.get(real(all.WOKE_TEST_HOME)), now } })
       const s = new Session(tool('examples/guard'), program, args([tool('woke-app'), ...app]), all, kept)
-      s.kept = kept
+      running = s
+      Object.assign(s, { kept, user, filters: null })
+      // Said before the first save: elsewhere than under this start's own user, nothing may be saved at all.
+      s.until(l => {
+        const to = l && /^ {2}app: filters where (.*)$/.exec(l)?.[1].trim()
+        if (to) { s.filters = to; if (!path.isAbsolute(to) || !inside(user, to)) s.end("the app would save loot filters outside the made-up user's folder.") }
+        return l === null ? null : undefined
+      })
+      // The app starts itself again after a crash or a setting: a start as any other.
+      let apps = 0
+      s.onApp = () => { if (++apps > 1) { const why = trouble(); if (why) s.end(why) } }
+      if (put.has(real(user))) {
+        const close = s.close.bind(s)
+        // What the app wrote there is its own from now on.
+        s.close = async () => { const left = await close(); if (fs.existsSync(user)) put.set(real(user), look({ user })); return left }
+      }
       s.after = () => {
         keep(kept, path.join(ctx.results, 'files', path.basename(kept)))
-        try { fs.rmSync(kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) } catch (e) { say(`(left for the next run to clear: ${e.message})`) }
+        for (const d of [kept, user]) try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) } catch (e) { say(`(left for the next run to clear: ${e.message})`) }
       }
       return s
     }
   }
-  const trouble = () => { const c = changed(before, all()); return c.length ? `real folders changed during it. ${c.slice(0, 20).join('; ')}${c.length > 20 ? `; and ${c.length - 20} more` : ''}` : null }
+  const trouble = () => { const c = unnamed(changed(before, all())); return c.length ? `real folders changed during it. ${c.slice(0, 20).join('; ')}${c.length > 20 ? `; and ${c.length - 20} more` : ''}` : null }
   const redo = earlier && new Set(earlier.results.filter(r => ['FAIL', 'REFUSED', 'NOT REACHED'].includes(r.result)).map(r => `${r.id} poe${r.game}`))
   const live = p => o.live || !p.live
   const now = new Date()
@@ -251,8 +321,9 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, say,
       wanted: (p, g) => p.id === 'guard-stops' || live(p) && (!o.only || o.only.includes(p.id)) && (!redo || redo.has(`${p.id} poe${g}`)),
       earlier: (earlier?.results ?? []).filter(r => r.id !== 'guard-stops'),
-      unwritten: o.only ? [] : wantedList.filter(p => !parts.some(q => q.id === p.id)).flatMap(p => p.games.map(g => ({ id: p.id, game: g, why: waits(p) }))),
-      about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, byHand }
+      unwritten: o.only ? [] : wantedList.flatMap(p => p.games.filter(g => !proved(p.id, g)).map(g => ({ id: p.id, game: g, why: waits(p) }))),
+      about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, byHand, filters: () => { const [was, now] = [before, all()].map(filters); const many = new Set([...now].map(([n, v]) => path.basename(n) + v)).size
+        return `Loot filters in the real game folders: ${many}, ${changed(was, now).length ? 'and something there CHANGED' : 'unchanged'}.` } }
     })
     const gone = pc.tasks().filter(t => ['woke-app.exe', 'acts.exe', 'press.exe', 'guard.exe'].includes(t.name.toLowerCase()))
     if (gone.length) say(`!!! still running: ${gone.map(t => t.path || t.name).join(', ')}`)

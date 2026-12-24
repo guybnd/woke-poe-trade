@@ -18,6 +18,7 @@ name = "woke-pack"
 path = "src/bin/pack.rs"
 
 [dependencies]
+woke-base = { path = "../base" }
 woke-made-up = { path = "../made-up" }
 woke-home = { path = "../home" }
 serde = { workspace = true }

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use woke_base::file::cache;
 use woke_net::nightmare::{self, Vaults};
 use woke_price::RowId;
 use woke_price::maps::check::{self, MapCheck};
@@ -60,8 +61,7 @@ impl Store {
     }
     pub(crate) fn set(&self) -> MutexGuard<'_, MapMods> { self.set.lock().unwrap_or_else(PoisonError::into_inner) }
     fn write(&self, name: &str, json: serde_json::Result<Vec<u8>>) {
-        let _ = std::fs::create_dir_all(&self.kept);
-        let _ = json.map(|b| std::fs::write(self.kept.join(name), b));
+        let _ = json.map(|b| cache(&self.kept.join(name), &b));
     }
     pub fn on_change(&self, tell: impl Fn(MapMods, MapMods) + Send + Sync + 'static) { let _ = self.tell.set(Box::new(tell)); }
     /// As the app's settings have them now: the Map mods page changes them too. True: that's news.
@@ -99,7 +99,7 @@ impl Store {
     pub(crate) fn fold(&self, name: &str, open: bool) {
         let Ok(mut f) = self.folds.lock() else { return };
         f.insert(name.into(), open);
-        self.write("folds.json", serde_json::to_vec(&*f));
+        let _ = serde_json::to_vec(&*f).map(|b| cache(&self.kept.join("folds.json"), &b));
     }
     fn waystone(&self) -> Option<&WaystoneMods> {
         self.waystone.get_or_init(|| WaystoneMods::read(&bytes(self.data.join("poe2/waystone-mods.json"))).ok()).as_ref()
@@ -146,6 +146,8 @@ pub(crate) struct Maps {
     pub mins: HashMap<&'static str, Box_>,
     pub naming: Option<Box_>,
     pub deleted: Option<Deleted>,
+    /// How many were, so each one's Undo stays its whole time.
+    pub deletes: usize,
     /// Another goal or template was picked since.
     pub picked_since: bool,
     /// The Valdo reward's search box, and its matches.

@@ -492,7 +492,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
                 std::fs::write(store.join("unid-prices.json"), quote.to_string()).unwrap();
             }
             let unid = Arc::new(UnidPrices::new(&about.market.client, store, || {}));
-            unid.set_league(shop.data.clone(), shop.league, None, 180.);
+            unid.set_league(shop.data.clone(), shop.league, None, woke_net::prices::unid::Worth { divine: Some(180.), exalt: None });
             parts.push(Part::View(cx.new(|_| NinjaVerdict::new(about, Some(unid), 1., false)).into()));
         }
         (parts, true)
@@ -576,7 +576,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     let whole: Vec<Whole> = vec![
         ("window-held", false, own("Orb of Annulment", "14/20"), Site::Offers, &[]),
         ("window-chaos", false, one.item("currency-chaos"), Site::Offers, &[]), ("window-retired", false, one.item("fragment-sacrifice-at-dawn"), Site::Offers, &[]),
-        ("window-map", false, one.item("map-rare-t16"), Site::Offers, &["online"]), ("window-map-exchange", false, one.item("map-rare-t16"), Site::Offers, &["exchange"]),
+        ("window-map", false, one.item("map-rare-t16"), Site::Offers, &["online"]), ("window-map-listed", false, one.item("map-rare-t16"), Site::Doors, &["search"]), ("window-map-exchange", false, one.item("map-rare-t16"), Site::Offers, &["exchange"]),
         ("window-chart", false, one.item("card-the-doctor"), Site::Offers, &["chart"]),
         ("window-poe2-held", true, rune, Site::Offers, &["online"]), ("window-poe2-bulk", true, own("Orb of Annulment", "10/20"), Site::Offers, &[]),
     ];

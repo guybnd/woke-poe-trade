@@ -46,7 +46,7 @@ static OUT: AtomicBool = AtomicBool::new(false);
 /// this one. Only for a start by the player: not a copy started by this app, a
 /// test, or a second start, which only says that the app runs.
 pub fn at_start(args: &[String]) -> bool {
-    args.iter().all(|a| a == "--setup") && !crate::tray::is_there() && Admin::new(Player { args: args.to_vec(), running: None }).at_start(false)
+    args.iter().all(|a| a == "--setup" || a == woke_home::TEST) && !crate::tray::is_there() && Admin::new(Player { args: args.to_vec(), running: None }).at_start(false)
 }
 pub fn start(setup: Arc<Setup>, tell: UnboundedSender<Word>) {
     let args = crate::faults::plain(std::env::args().skip(1));

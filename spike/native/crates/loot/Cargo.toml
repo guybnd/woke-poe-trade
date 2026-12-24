@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+woke-base = { path = "../base" }
 arcstr = { version = "1", features = ["serde"] }
 flate2 = "1"
 indexmap = { version = "2", features = ["serde"] }

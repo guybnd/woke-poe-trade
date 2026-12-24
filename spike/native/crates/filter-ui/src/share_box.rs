@@ -166,7 +166,9 @@ impl ShareBox {
     }
     fn copy(&mut self, cx: &mut Context<Self>) {
         let Some(text) = self.make(cx) else { return };
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+        // Another program can hold it.
+        if cx.read_from_clipboard().and_then(|c| c.text()).as_ref() != Some(&text) { return self.p.filter.update(cx, |_, cx| cx.emit(FilterEvent::Toast("Couldn't copy to the clipboard".into()))) }
         let Some(o) = &mut self.open else { return };
         o.copied += 1;
         let mine = o.copied;

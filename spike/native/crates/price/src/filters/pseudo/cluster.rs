@@ -27,11 +27,6 @@ fn counts_for(row: &StatFilter) -> Option<f64> {
 fn scaled_id(l: &(&str, &str, f64)) -> String {
     if l.2 == 1.0 { l.1.to_owned() } else { format!("{{div_by_{}}}{}", l.2, l.1) }
 }
-/// A row made here: "any one of these lines".
-pub fn is_resistance_total(f: &StatFilter) -> bool {
-    let elements = LINES.iter().filter(|l| l.2 == 1.0).map(scaled_id);
-    f.is_kind(ModifierType::Pseudo) && (LINES.iter().map(scaled_id).eq(f.trade_id.iter().cloned()) || elements.eq(f.trade_id.iter().cloned()))
-}
 
 /// A Fire jewel is priced with the Cold and Lightning ones. The site's totals
 /// don't count these lines, so the row searches "any one of them".

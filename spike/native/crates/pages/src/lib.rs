@@ -3,7 +3,6 @@
 //! No browser in this crate's core, so it runs in tests on any PC. README.md
 //! says how the app connects it.
 pub mod desk;
-#[path = "../../tools/src/docs.rs"]
 mod docs;
 pub use docs::answer as doc_answer;
 pub mod hover;
@@ -13,6 +12,7 @@ pub mod live_data;
 pub mod log;
 pub mod perf;
 pub mod reports;
+pub mod signed;
 pub mod sites;
 pub mod time;
 mod updates;
@@ -104,6 +104,8 @@ pub enum Said {
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
     Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
+    /// For the log: a tool's window has something to read in it, or still nothing after a while.
+    Filled { kind: String, empty: bool, took: String },
     /// The page opened a tool: by a key or an item it was handed, a link, a scan.
     /// Said at once, also by a hidden page; its settings follow.
     Opened { id: i64, kind: String },
@@ -115,6 +117,9 @@ pub enum Said {
     ShowMe { kind: String, spot: String },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
     FilterKey(String),
+    /// Ctrl+Space in PoE 2: what the filter does with these items. Told as a
+    /// "loot-filter-takes" event.
+    FilterTakes(Value),
     /// An item to price in the native price check, at a place in real pixels
     /// from the page's corner. `item`: the page's own reading of it, for one
     /// that has no game text of its own.
@@ -317,12 +322,16 @@ impl Pages {
         if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
         if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), spot: v["spot"].as_str().unwrap_or("").into() } }
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
+        if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative(kind.into()) }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
             return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true, listing: p["listing"].as_str().map(Into::into) };
         }
         let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
+        for (name, empty) in [("came", false), ("empty", true)] {
+            if let Some(kind) = v[name].as_str() { return Said::Filled { kind: kind.into(), empty, took: v["took"].as_str().unwrap_or("").into() } }
+        }
         if v.get("shown").is_none() { return Said::Nothing }
         Said::Showing {
             kinds: list(&v["shown"]).iter().filter_map(|k| k.as_str().map(Into::into)).collect(),
@@ -343,7 +352,10 @@ impl Pages {
         let lane = lane(&op);
         let job: Job = Box::new(move || {
             let _done = done;
-            let words = match this.answer(&op, &p["args"]) {
+            // A page that is never answered waits for good.
+            let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| this.answer(&op, &p["args"])))
+                .unwrap_or_else(|_| { this.log.write(&format!("error [pages] {op} failed")); Err(format!("{op} failed. The app's log says why.")) });
+            let words = match answer {
                 Ok(data) => format!(r#"{{"name":"MAIN->CLIENT::woke-response","payload":{{"id":{},"ok":true,"data":{data}}}}}"#, p["id"]),
                 Err(e) => event("MAIN->CLIENT::woke-response", json!({ "id": p["id"], "ok": false, "error": e })),
             };
@@ -553,6 +565,32 @@ mod tests {
         // Off, on: in that order too.
         assert_eq!(lane("personal-set"), Some("reader"));
         for op in &SITE[1..] { assert_eq!(lane(op), None, "{op}") }
+    }
+    #[test]
+    fn files_stay_in_their_folder() {
+        let at = |p: &str| under(Path::new("C:/page"), p);
+        assert_eq!(at("/images/a%20b.png"), Some(PathBuf::from("C:/page").join("images").join("a b.png")));
+        for bad in ["/../secret", "/a/%2e%2e/b", "/..%5Cb", "/C:/x", "/a%5C..%5Cb"] { assert_eq!(at(bad), None, "{bad}") }
+    }
+    #[test]
+    fn only_known_sites_and_no_cookies() {
+        use woke_net::http::{Headers, Response, Transport};
+        struct Site;
+        impl Transport for Site {
+            fn send(&self, req: &Request) -> Result<Response, String> {
+                Ok(Response { status: 200, headers: Headers::new([("Set-Cookie", "POESESSID=x"), ("Content-Type", "application/json")]), body: format!("{}{}", req.host, req.path).into_bytes() })
+            }
+        }
+        let kept = std::env::temp_dir().join(format!("woke-pages-sites-{}", std::process::id()));
+        let pages = Pages::new(Options {
+            page: kept.clone(), kept, poe2: true, version: "0".into(), http: Some(woke_net::Client::on(Default::default(), Arc::new(Site), Default::default())), desk: Arc::new(NoDesk),
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+        }, Arc::new(|_| ()));
+        let ask = |path: &str| pages.ask(&Ask { method: "GET".into(), path: path.into(), ..Ask::default() });
+        let a = ask("/proxy/poe.ninja/api/data?x=1");
+        assert_eq!((a.status, a.body), (200, b"poe.ninja/api/data?x=1".to_vec()));
+        assert!(!a.headers.iter().any(|h| h.contains("POESESSID")) && a.headers.iter().any(|h| h.ends_with("sandbox")));
+        assert_eq!((ask("/proxy/example.com/").status, ask("/proxy/www.pathofexile.com/api/trade/data/leagues").status), (403, 200));
     }
     #[test]
     fn a_line_for_the_game_as_the_page_asks_for_it() {

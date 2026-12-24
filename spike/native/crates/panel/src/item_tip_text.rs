@@ -157,10 +157,13 @@ impl Rich {
     }
     fn words(&self, lit: bool, b: Bounds<Pixels>, w: &Window) {
         if lit { line_placed(&self.text) }
+        woke_ui::places::line(&self.text, b, w);
         for s in &self.segs {
             let Some(say) = &s.say else { continue };
             let l = &s.line;
-            super::inspect::word(say, Bounds::new(point(b.origin.x + px(s.x), b.origin.y + px(s.baseline) - l.ascent), size(px(s.width), l.ascent + l.descent)), w);
+            let at = Bounds::new(point(b.origin.x + px(s.x), b.origin.y + px(s.baseline) - l.ascent), size(px(s.width), l.ascent + l.descent));
+            if let super::inspect::Say::Keyword { term, .. } = &**say { woke_ui::places::line(&format!("keyword {term}"), at, w) }
+            super::inspect::word(say, at, w);
         }
     }
     pub fn draw(self: &Rc<Self>) -> gpui::Canvas<()> { self.placed(true) }

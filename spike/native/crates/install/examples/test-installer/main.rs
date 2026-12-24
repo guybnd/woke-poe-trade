@@ -104,6 +104,8 @@ mod it {
         let refuse = |why: &str| -> ! { println!("REFUSED: {why}\nNothing was installed or changed."); std::process::exit(2) };
         if !woke_made_up::TEST { refuse("this test program wasn't built for the locked test build.") }
         if let Some(why) = pc::busy(true) { refuse(&why) }
+        // Setup would add it for good. Wine has none, and gets it.
+        if std::env::var_os("WOKE_NO_WINDOW").is_none() && woke_install::runtime::installed().is_none() { refuse("Microsoft's web view (WebView2) isn't on this PC, and setup would add it.") }
         let left = pc::left();
         if !left.is_empty() { refuse(&format!("something of an earlier try is still here:\n  {}\n`test-installer.exe --clean` takes it away.", left.join("\n  "))) }
         woke_made_up::no_links();

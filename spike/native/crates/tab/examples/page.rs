@@ -79,7 +79,7 @@ fn main() {
             let mut all: serde_json::Value = serde_json::from_str(now.settings.lock().unwrap().as_deref().unwrap_or("{}")).unwrap();
             let change: serde_json::Value = serde_json::from_str(change).unwrap();
             for (k, v) in change.as_object().unwrap() { all[k] = v.clone() }
-            let told = now.theirs.lock().unwrap().changed(&all);
+            let told = now.theirs.lock().unwrap().changed(&all, std::time::Instant::now());
             *now.settings.lock().unwrap() = Some(all.to_string());
             println!("told {}", told.is_some());
             if let Some(t) = told { for x in &*now.tabs.lock().unwrap() { x.1(woke_pages::tell::changed(&t)) } }

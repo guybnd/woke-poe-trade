@@ -7,6 +7,7 @@ use gpui::{AnyElement, AvailableSpace, Bounds, MouseButton, MouseDownEvent, Mous
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
+use woke_base::num::half_up;
 use woke_core::data::ArmourInfo;
 use woke_ui::kept::{self, WordCard, alt};
 use woke_ui::theme::*;
@@ -68,7 +69,7 @@ fn card(say: &Say, poe2: bool, kept: bool, w: &Window) -> AnyElement {
             let wide = paras.iter().map(|p| p.w + 30.).fold(head.w + 70., f32::max).clamp(200., 432.);
             look.shell(wide).child(div().flex().justify_center().py(px(5.)).border_b_1().border_color(ca(0xc8c8c8, 0.35)).child(head.draw()))
                 .child(div().flex().flex_col().items_center().gap(px(6.)).px(px(14.)).pt(px(6.)).pb(px(8.)).children(paras.iter().map(Rich::draw)))
-                .when(!kept, |d| d.child(div().pb(px(5.)).flex().justify_center().body(XS).text_color(DIM).child("Alt + click: keep open"))).into_any_element()
+                .when(!kept, |d| d.child(div().pb(px(5.)).flex().justify_center().body(XS).text_color(DIM).child("Alt + click: keep open")).children(woke_ui::places::spot(|| "word-card"))).into_any_element()
         }
         Say::Steps(steps) => look.shell(MIN).px(px(10.)).py(px(6.)).gap(px(2.)).children(steps.iter().map(|s| {
             let part = |t: &str, color| Rc::new(lay(&[span(t, FOOT_FACE, color)], FOOT_FACE, MIN, true, w)).draw();
@@ -158,10 +159,9 @@ pub(super) fn steps(label: &str, shown: &str, mods: &[String], quality: f64, bas
     let q = if mods.iter().any(|m| m.trim().starts_with(not)) { 0. } else { quality.max(0.) };
     if inc == 0. && q == 0. && flat == [0.; 2] { return None }
     let more = (1. + inc / 100.) * (1. + q / 100.);
-    let round = |n: f64| (n + 0.5).floor();
     let two = nums.len() > 1 && key == Key::Ph;
-    let low = round(first / more - flat[0]);
-    let high = if two { round(nums[1] / more - flat[1]) } else { low };
+    let low = half_up(first / more - flat[0]);
+    let high = if two { half_up(nums[1] / more - flat[1]) } else { low };
     let pair = |a: f64, b: f64| if a == b { a.to_string() } else { format!("{a}-{b}") };
     let rolls = base.and_then(|b| match key { Key::Ar => b.ar, Key::Ev => b.ev, Key::Es => b.es, Key::Wd => b.ward, Key::Ph => None }).filter(|r| r[0] != r[1]);
     let step = |label: &str, value: String| Step { label: label.into(), value, total: false };

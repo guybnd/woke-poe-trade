@@ -4,19 +4,19 @@ use woke_ui::places::Placed as _;
 use super::On;
 use super::bits::{NONE, Spot};
 use crate::model::Filter;
-use gpui::{AnyElement, App, Context, Entity, Pixels, Point, Rgba, SharedString, Window, anchored, deferred, div, prelude::*, px};
+use gpui::{AnyElement, App, Bounds, Context, Entity, Pixels, Point, Rgba, SharedString, Window, anchored, canvas, deferred, div, prelude::*, px};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use crate::look::*;
 use woke_ui::widgets::tip;
 
 type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
-pub struct Popups { open: Option<(SharedString, Point<Pixels>, Draw)>, shut: Option<(SharedString, Instant)> }
+pub struct Popups { open: Option<(SharedString, Point<Pixels>, Draw)>, shut: Option<(SharedString, Instant)>, /** Where it was drawn, in the window's own pixels. */ at: Bounds<Pixels> }
 
 impl Popups {
     pub fn new(filter: &Entity<Filter>, cx: &mut Context<Self>) -> Popups {
         cx.observe(filter, |_, _, cx| cx.notify()).detach();
-        Popups { open: None, shut: None }
+        Popups { open: None, shut: None, at: Bounds::default() }
     }
     /// Opens it, or closes it when it's the one open.
     pub fn toggle(&mut self, id: impl Into<SharedString>, at: Point<Pixels>, cx: &mut Context<Self>, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) {
@@ -33,6 +33,17 @@ impl Popups {
     }
     pub fn is_open(&self, id: &str) -> bool { self.open.as_ref().is_some_and(|o| o.0 == id) }
     pub fn any(&self) -> bool { self.open.is_some() }
+    /// Where the open one is, for what must stay out from over it.
+    pub fn place(&self) -> Option<Bounds<Pixels>> { self.open.as_ref().map(|_| self.at).filter(|b| b.size.width > px(0.)) }
+    /// Where it was drawn. Told again only when that changed.
+    fn measure(cx: &Context<Self>) -> impl IntoElement + use<> {
+        let me = cx.entity().downgrade();
+        canvas(move |b, w, cx| {
+            let real = b.map(|v| v * w.zoom());
+            let me = me.clone();
+            w.defer(cx, move |_, cx| { let _ = me.update(cx, |p, cx| if p.at != real { p.at = real; cx.notify() }); });
+        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()
+    }
     pub fn close(&mut self, cx: &mut Context<Self>) {
         self.shut = self.open.take().map(|o| (o.0, Instant::now()));
         cx.notify();
@@ -43,7 +54,7 @@ impl Render for Popups {
         let shown = self.open.clone().map(|(id, at, draw)| {
             let inside = draw(window, cx);
             deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-                div().placed(id).occlude().on_mouse_down_out(cx.listener(|this, _, _, cx| this.close(cx))).child(inside))).with_priority(10)
+                div().placed(id).occlude().on_mouse_down_out(cx.listener(|this, _, _, cx| this.close(cx))).child(inside).child(Popups::measure(cx)))).with_priority(10)
         });
         div().absolute().top_0().left_0().children(shown)
     }

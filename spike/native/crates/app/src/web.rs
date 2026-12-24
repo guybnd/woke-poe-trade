@@ -12,10 +12,10 @@ use woke_net::Client;
 use woke_net::http::Transport;
 use woke_panel::SignIn;
 use woke_signin::{Ended, Signin, Status};
-use woke_web::{Browser, Event, Options, Place};
+use woke_web::{Browser, Event, Extra, Options, Place};
 
 /// The sign-in window has it too, so the trade site is signed in as well.
-fn data_folder() -> PathBuf { paths::kept().join("web") }
+pub fn data_folder() -> PathBuf { paths::kept().join("web") }
 
 static NEWS: Mutex<Vec<UnboundedSender<woke_signin::Event>>> = Mutex::new(vec![]);
 /// The login, one for the whole run: every client and page gets its connection
@@ -44,6 +44,8 @@ pub enum WebEvent {
     SignIn(SignIn),
     /// Words for the player: the site has ended the login, or a sign-out isn't finished.
     Note(&'static str),
+    /// Nobody is signed in: the tools' browser drops what it has of the site too.
+    SignedOut,
     Log(String),
 }
 
@@ -89,7 +91,10 @@ impl Web {
     fn open(&mut self, options: Options) -> Option<Window> {
         self.count += 1;
         let (id, tell) = (self.count, self.tell.clone());
-        let browser = Browser::open(options, move |e| { let _ = tell.unbounded_send((id, e)); }).ok()?;
+        // Not onto what an unfinished sign-out left: it would open with the last login.
+        let gate = login().inspect_err(|e| crate::faults::note(&format!("browser window: {e}"))).ok()?.pass();
+        let gate = woke_signin::tool::Door { pass: gate, site: "https://www.pathofexile.com".into() };
+        let browser = Browser::open_with(options, Extra { gate: Some(Arc::new(gate)), fill: None }, move |e| { let _ = tell.unbounded_send((id, e)); }).ok()?;
         Some(Window { id, browser })
     }
 
@@ -138,7 +143,9 @@ impl Web {
             woke_signin::Event::Changed => {
                 // Listings kept from before have the travel passes of before.
                 if let Some(c) = &self.client { c.clear_trade_cache() }
-                if let Some(words) = login().ok().and_then(|l| l.status().note()) { cx.emit(WebEvent::Note(words)) }
+                let Ok(status) = login().map(|l| l.status()) else { return };
+                if let Some(words) = status.note() { cx.emit(WebEvent::Note(words)) }
+                if status == woke_signin::Status::Out { cx.emit(WebEvent::SignedOut) }
             }
         }
     }
@@ -150,7 +157,8 @@ impl Web {
                 platform::send(Cmd::Friend(window));
                 w.browser.focus();
             }
-            Event::Failed(e) => cx.emit(WebEvent::Log(format!("browser window: {e}"))),
+            Event::Link(url) => { let _ = woke_pages::desk::Desk::open_link(&woke_pages::desk::Windows, &url); }
+            Event::Failed(e) | Event::Uneasy(e) => cx.emit(WebEvent::Log(format!("browser window: {e}"))),
             Event::Closed { cleanly } => {
                 self.trade = None;
                 if !cleanly { cx.emit(WebEvent::Log("a browser window had to be ended".into())) }

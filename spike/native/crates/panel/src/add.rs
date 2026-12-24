@@ -48,6 +48,9 @@ pub(crate) struct Adding {
     /// What the empty box offers, read each time it's clicked into: the build may have changed.
     known: Option<Known>,
     asked: bool,
+    /// None until the app said so. Asked again with each group that needs it.
+    signed_in: Option<bool>,
+    needing: usize,
 }
 
 fn colour(kind: AddedModKind) -> Rgba {
@@ -144,13 +147,25 @@ impl Panel {
             let row = self.added_row(*at, m, g.kind, window, cx);
             out = out.child(div().when(n > 0, |d| d.border_t_1().border_color(LINE)).child(row));
         }
-        if add::is_weighted(g.kind) {
-            out = out.child(div().px(px(8.)).pt(px(2.)).pb(px(3.)).body(px(12.)).text_color(DIM).child("Weighted sums only search while you are signed in to pathofexile.com."));
+        if add::is_weighted(g.kind) { self.ask_signed_in(cx) }
+        if add::is_weighted(g.kind) && self.adding.signed_in != Some(true) {
+            out = out.child(div().px(px(8.)).pt(px(2.)).pb(px(3.)).body(px(12.)).text_color(DIM).child("Weighted sums only search while you are signed in to pathofexile.com in Woke (Net worth settings, Stash reader)."));
         }
         if all.len() > 1 { out = out.child(self.add_line(id, "Add a mod to this group\u{2026}", window, cx)) }
         out.into_any_element()
     }
 
+    fn ask_signed_in(&mut self, cx: &mut Context<Self>) {
+        let need = self.preset().filters.added_groups.iter().filter(|g| add::is_weighted(g.kind)).count();
+        let was = std::mem::replace(&mut self.adding.needing, need);
+        if need <= was { return }
+        let Some(ask) = self.frame.asks() else { return };
+        let said = cx.background_spawn(async move { ask("stash-auth-status", &serde_json::json!({}))?["signedIn"].as_bool() });
+        cx.spawn(async move |this, cx| {
+            let said = said.await;
+            let _ = this.update(cx, |this, cx| if said.is_some() { this.adding.signed_in = said; cx.notify() });
+        }).detach();
+    }
     fn added_row(&mut self, at: usize, m: &AddedMod, group: AddedGroupType, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let off = m.disabled;
         let mut row = div().flex().items_center().gap(px(6.)).px(px(6.)).py(px(3.))

@@ -3,7 +3,6 @@
 use woke_ui::places::Placed as _;
 use super::by_name::rolled;
 use super::item_tip::inspect::with_menu;
-use super::item_tip::{has_item_tip, item_tip};
 use super::unid_art::{self, ArtLook, Guess};
 use super::{Kit, Panel};
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, prelude::*, px, relative};
@@ -18,7 +17,7 @@ use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, tip};
 
-struct Row { base: Arc<BaseType>, price: Option<SharedString>, tip: Option<Arc<serde_json::Value>> }
+struct Row { base: Arc<BaseType>, price: Option<SharedString> }
 pub(crate) struct Picker {
     of: Unid,
     /// One was taken: by the player, or as the only one it can be.
@@ -47,12 +46,6 @@ impl Kit {
 fn price_text(rates: &Rates, chaos: f64) -> String {
     let p = rates.auto_currency(&[chaos]);
     format!("{}{}", format_amount(p.min), match p.currency { "div" => " div", "ex" => " ex", _ => "c" })
-}
-/// A unique by name, as a listing's item: what its tooltip can say without one.
-fn as_listed(b: &BaseType) -> serde_json::Value {
-    let base = b.unique.as_ref().map(|u| u.base.as_str()).unwrap_or_default();
-    let mods = b.unique.as_ref().and_then(|u| u.fixed_stats.clone()).unwrap_or_default();
-    serde_json::json!({ "frameType": 3, "name": b.name, "typeLine": base, "baseType": base, "identified": true, "explicitMods": mods })
 }
 
 impl Panel {
@@ -182,8 +175,7 @@ impl Panel {
         };
         rows.sort_by_key(|r| order.iter().position(|n| *n == r.0.ref_name));
         let rows = rows.into_iter().map(|(base, _)| {
-            let listed = as_listed(&base);
-            Row { price: words.remove(&base.ref_name), tip: has_item_tip(&self.data, &listed).then(|| Arc::new(listed)), base }
+            Row { price: words.remove(&base.ref_name), base }
         }).collect();
         if let Some(u) = &mut self.unid { (u.rows, u.order) = (rows, Some(order)) }
     }
@@ -197,7 +189,7 @@ impl Panel {
 
     fn unique_name(&self, id: (&'static str, usize), r: &Row) -> AnyElement {
         let name = self.with_name_menu(div().placed(id), super::item_menu::Named::Item(r.base.ref_name.clone())).child(r.base.name.clone());
-        name.when_some(r.tip.clone(), |d, t| d.tooltip(with_menu(item_tip(self.data.clone(), t)))).into_any_element()
+        name.tooltip(with_menu(super::by_name::name_tip(&self.data, r.base.ref_name.clone()))).into_any_element()
     }
     /// Over the check: the pick, or the one that was taken with a way to change it.
     pub(crate) fn unid_part(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -212,7 +204,8 @@ impl Panel {
         let waiting = if u.order.is_none() { u.of.on_base.len() } else { 0 };
         let tiles: Vec<_> = (0..waiting).map(|_| div().flex_1().min_w_0().p(px(8.)).h(px(66.)).bg(CHIP_ON).border_1().border_color(ca(0, 0.)).rounded(px(4.)).into_any_element()).chain(u.rows.iter().enumerate().map(|(i, r)| {
             let (pick, best) = (r.base.clone(), u.guess.is_best(&r.base.ref_name));
-            div().placed(("unid", i)).flex_1().min_w_0().flex().items_center().gap(px(12.)).p(px(8.)).bg(CHIP_ON).border_1().border_color(if best { ACCENT } else { ca(0, 0.) }).rounded(px(4.)).cursor_pointer().hover(|s| s.border_color(if best { ACCENT } else { CHIP_LINE }))
+            let words = woke_ui::places::word(|| format!("unid {i}: {}{}, {}", r.base.name, if best { ", best match" } else { "" }, r.price.as_deref().unwrap_or("no price")));
+            div().children(words).placed(("unid", i)).flex_1().min_w_0().flex().items_center().gap(px(12.)).p(px(8.)).bg(CHIP_ON).border_1().border_color(if best { ACCENT } else { ca(0, 0.) }).rounded(px(4.)).cursor_pointer().hover(|s| s.border_color(if best { ACCENT } else { CHIP_LINE }))
                 .child(item_picture(&r.base.icon, 48.))
                 .child(div().flex_1().min_w_0().flex().flex_col().line_height(relative(1.25)).child(self.unique_name(("unid-name", i), r))
                     // Its line is kept, so a late price moves nothing.

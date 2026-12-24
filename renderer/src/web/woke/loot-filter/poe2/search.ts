@@ -3,6 +3,9 @@
 // for search/poe2/registry.ts; it answers once the Loot filter tool has built
 // its filter (active-filter.ts), at the area you're in, as the price check's
 // filter chip does. A unique goes by its base: that's all a filter sees.
+import { shallowRef } from 'vue'
+import { MainProcess } from '@/web/background/IPC'
+import { askFilterTakes, drawnNatively } from '../../shared/native'
 import type { Lookup, LookupCard } from '../../search/lookups/types'
 import type { Poe2SearchProvider } from '../../search/poe2/registry'
 import { useActiveFilter } from '../active-filter'
@@ -20,12 +23,12 @@ const LOOT_FILTER_TYPE = 'woke-loot-filter'
 export const LOOT2_GROUP = 'Loot filter'
 const MAX_CARDS = 3
 
-interface Taken { shown: boolean, where: string }
+export interface Taken { shown: boolean, where: string }
 
 // Each item's answer, kept while the filter and the area stay the same: the
 // palette asks again on every key.
 const answers = new WeakMap<FilterDoc, Map<string, Taken>>()
-function takenBy (store: LootFilterStore, doc: FilterDoc, s: Sample2): Taken {
+export function takenBy (store: LootFilterStore, doc: FilterDoc, s: Sample2): Taken {
   let seen = answers.get(doc)
   if (!seen) answers.set(doc, seen = new Map())
   const areaLevel = store.areaLevel.value ?? store.config.fallbackAreaLevel
@@ -45,22 +48,49 @@ function takenBy (store: LootFilterStore, doc: FilterDoc, s: Sample2): Taken {
   return out
 }
 
+// The native app draws the loot filter and keeps it: it's asked about the items
+// found, and its answers fill the cards as they come.
+const told = shallowRef<Record<string, Taken>>({})
+let asked = { keys: '', at: 0 }
+let heard = false
+const AGAIN_MS = 2000
+function takenNatively (found: Sample2[]): (s: Sample2) => Taken | undefined {
+  if (!heard) {
+    heard = true
+    MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => { if (topic === 'loot-filter-takes') told.value = data as Record<string, Taken> })
+  }
+  const keys = found.map(s => s.key).join('\n')
+  // Asked again now and then: the Strictness, prices or the area may have changed.
+  if (keys && (keys !== asked.keys || Date.now() - asked.at > AGAIN_MS)) {
+    asked = { keys, at: Date.now() }
+    askFilterTakes(Object.fromEntries(found.map(s => [s.key, s.facts])))
+  }
+  const now = told.value
+  return s => now[s.key]
+}
+
 export const lookup: Lookup = (query) => {
+  const native = drawnNatively('woke-loot-filter')
   const store = useActiveFilter().value
   const doc = store?.doc.value
   const q = query.trim().toLowerCase()
   const lists = q.length < 3 ? null : readLists()
-  if (!store || !doc || !lists) return []
+  if (!lists || (!native && !(store && doc))) return []
   const hits = itemSamples(lists)
     .map(s => ({ s, name: s.label.toLowerCase() }))
     .filter(({ name }) => name.startsWith(q) || (q.length >= 4 && name.includes(q)))
-  return hits
+  const found = hits
     .sort((a, b) => Number(b.name === q) - Number(a.name === q) || a.s.label.localeCompare(b.s.label))
     .slice(0, MAX_CARDS)
-    .map(({ s }): LookupCard => {
-      const { shown, where } = takenBy(store, doc, s)
+    .map(({ s }) => s)
+  const taken = native ? takenNatively(found) : (s: Sample2) => takenBy(store!, doc!, s)
+  return found
+    .flatMap((s): LookupCard[] => {
+      const t = taken(s)
+      if (!t) return []
+      const { shown, where } = t
       const unique = s.key.startsWith('unique|')
-      return {
+      return [{
         id: `loot2:${s.key}`,
         group: LOOT2_GROUP,
         name: s.label,
@@ -74,7 +104,7 @@ export const lookup: Lookup = (query) => {
           ]
         }],
         actions: [{ label: 'Open loot filter', tool: LOOT_FILTER_TYPE }]
-      }
+      }]
     })
 }
 

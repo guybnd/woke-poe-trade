@@ -175,8 +175,9 @@ const SHOW_MODS: &str = "show_advanced_item_descriptions";
 
 #[derive(Clone, Debug, Default)]
 struct State {
-    /// And for which game: an empty path finds another file for the other one.
-    wanted: Option<(String, Game)>,
+    /// The game all of it is of.
+    game: Option<Game>,
+    wanted: Option<String>,
     actual: Option<String>,
     show_mods: Option<String>,
     binds: Vec<Bind>,
@@ -261,12 +262,12 @@ impl GameConfig {
     fn read_now(&self, path: &str, at: &Places, game: Game) {
         {
             let mut s = self.state.lock().unwrap();
-            if s.wanted.as_ref().is_some_and(|(p, g)| p == path && *g == game) {
+            if s.game == Some(game) && s.wanted.as_deref() == Some(path) {
                 return;
             }
-            // The other game's keys say nothing about this one.
-            if s.wanted.as_ref().is_some_and(|(_, g)| *g != game) { *s = State::default() }
-            s.wanted = Some((path.into(), game));
+            // The other game's keys are never taken for this one's.
+            if s.game != Some(game) { *s = State { game: Some(game), ..State::default() } }
+            s.wanted = Some(path.into());
             s.actual = None;
         }
         if !path.is_empty() { woke_home::allow("the game's settings file", Path::new(path)) }
@@ -282,9 +283,11 @@ impl GameConfig {
     pub fn refresh(&self, at: &Places, game: Game) {
         let _one = self.reading.lock().unwrap();
         let s = self.state.lock().unwrap().clone();
+        // The other game's: its own is read by `read`, which knows the path.
+        if s.game.is_some_and(|g| g != game) { return }
         let Some(file) = s.actual else {
             // Not there at the start (the game's first run): look again.
-            let Some((wanted, _)) = s.wanted else { return };
+            let Some(wanted) = s.wanted else { return };
             self.state.lock().unwrap().wanted = None;
             return self.read_now(&wanted, at, game);
         };

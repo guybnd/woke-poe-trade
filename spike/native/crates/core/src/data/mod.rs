@@ -122,18 +122,6 @@ impl GameData {
         self.game == Game::Poe2
     }
 
-    /// What this holds on the heap, without the one compiled pattern.
-    pub fn heap_bytes(&self) -> usize {
-        self.items.len()
-            + self.stats.len()
-            + self.local_art.len()
-            + self.drops.len()
-            + [&self.items_by_name, &self.items_by_ref, &self.stats_by_ref, &self.stats_by_match]
-                .iter()
-                .map(|i| i.bytes())
-                .sum::<usize>()
-    }
-
     // ------------------------------------------------------------ items
 
     /// Items by their shown name (`ITEM_BY_TRANSLATED`).

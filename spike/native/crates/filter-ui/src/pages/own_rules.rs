@@ -41,11 +41,18 @@ pub struct Rules {
 }
 impl Rules {
     fn new(p: PageCx, window: &mut Window, cx: &mut Context<Self>) -> Rules {
-        cx.observe(&p.filter, |this, _, cx| this.look(cx)).detach();
+        cx.observe(&p.filter, |this, _, cx| { this.look(cx); this.named_again(cx) }).detach();
         let name = cx.new(|cx| Field::new("", window, cx));
-        let heard = cx.subscribe(&name, |this: &mut Rules, f, e: &FieldEvent, cx| if let (FieldEvent::Changed, Some(id)) = (e, this.picked) {
-            let v = rules::clean(f.read(cx).text());
-            if !v.is_empty() { this.change(id, cx, |r| r.name = v.into()) }
+        let heard = cx.subscribe(&name, |this: &mut Rules, f, e: &FieldEvent, cx| match (e, this.picked) {
+            (FieldEvent::Changed, Some(id)) => {
+                let v = rules::clean(f.read(cx).text());
+                if !v.is_empty() { this.p.filter.update(cx, |x, cx| x.edit_growing(&format!("name-{id}"), cx, |c| if let Some(r) = c.rules.iter_mut().find(|r| r.id == id) { r.name = v.into() })) }
+            }
+            (FieldEvent::Focus | FieldEvent::Blur, _) => {
+                this.p.filter.update(cx, |x, _| x.grown_up());
+                if matches!(e, FieldEvent::Blur) { this.named(cx) }
+            }
+            _ => {}
         });
         let mut out = Rules { picked: p.filter.read(cx).cfg.rules.first().map(|r| r.id), p, read: Read::default(), read_of: 0, caught: None, done: None, job: None, name, _heard: heard };
         out.look(cx);
@@ -57,7 +64,7 @@ impl Rules {
         let f = self.p.filter.read(cx);
         if self.picked.is_some_and(|id| !f.cfg.rules.iter().any(|r| r.id == id)) { self.picked = None }
         let Some(job) = f.job() else { return };
-        let key = (Arc::as_ptr(&job.built) as usize, self.picked);
+        let key = (f.stamp().1, self.picked);
         if self.done == Some(key) { return }
         let fresh = self.read_of != key.0;
         self.done = Some(key);
@@ -86,6 +93,11 @@ impl Rules {
     fn named(&self, cx: &mut Context<Self>) {
         let n = self.p.filter.read(cx).cfg.rules.iter().find(|r| Some(r.id) == self.picked).map(|r| r.name.to_string()).unwrap_or_default();
         self.name.update(cx, |f, cx| f.set(n, cx));
+    }
+    /// The same after an undo; what is being typed stays.
+    fn named_again(&self, cx: &mut Context<Self>) {
+        let typed = rules::clean(self.name.read(cx).text());
+        if !typed.is_empty() && self.p.filter.read(cx).cfg.rules.iter().any(|r| Some(r.id) == self.picked && *r.name != *typed) { self.named(cx) }
     }
     fn change(&self, id: f64, cx: &mut Context<Self>, f: impl FnOnce(&mut OwnRule)) { self.p.filter.update(cx, |x, cx| x.edit(cx, |c| if let Some(r) = c.rules.iter_mut().find(|r| r.id == id) { f(r) })) }
     fn add(&mut self, cx: &mut Context<Self>) {
@@ -144,7 +156,7 @@ impl Rules {
             div().placed(i).flex().flex_none().items_center().gap(px(10.)).px(px(8.)).py(px(6.)).border_1().rounded(px(2.)).cursor_pointer().bg(if lit { ACCENT_SOFT } else { PANEL_2 }).border_color(if lit { LINE_STRONG } else { NONE })
                 .when(!lit, |d| d.hover(|s| s.border_color(LINE))).when(off, |d| d.opacity(0.5).line_through())
                 .child(div().placed("name").w(px(128.)).flex_none().truncate().num(SM).text_color(DIM).child(r.name.to_string()).tooltip(tip(r.name.to_string())))
-                .child(div().w(px(176.)).flex_none().overflow_hidden().flex().items_center().gap(px(6.)).child(label(text.to_string(), &r.patch, 1., r.visibility == Visibility::Hide)).when(r.visibility != Visibility::Hide, |d| d.child(extras(&r.patch))))
+                .child(div().w(px(176.)).flex_none().overflow_hidden().flex().items_center().gap(px(6.)).child(label(text.to_string(), &r.patch, 1., r.visibility == Visibility::Hide)).when(r.visibility != Visibility::Hide, |d| d.child(extras(&r.patch, &self.p.filter))))
                 .child(says.flex_1().min_w_0().truncate().num(XS))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick(Some(id), cx)))
                 .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| this.menu(&own, e, cx)))

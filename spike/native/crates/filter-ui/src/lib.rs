@@ -17,6 +17,7 @@ pub mod item_facts;
 pub mod before;
 mod in_game;
 mod jump;
+pub mod leaving;
 pub mod find;
 pub mod follow;
 pub mod ground;
@@ -42,6 +43,7 @@ pub mod show_me;
 pub mod sound;
 pub mod score_card;
 pub mod store;
+pub mod takes;
 pub mod texts;
 pub mod tour;
 mod all_loot;
@@ -58,7 +60,7 @@ pub use model::{Filter, FilterEvent, HOTKEYS};
 pub use ladder::LEVEL_SHORT;
 pub use notes::{DockNote, DockReload};
 pub use store::{Disk, Market, app_version, keep_written};
-pub use window::{Editor, EditorEvent, SIZE};
+pub use window::{Editor, EditorEvent, SIZE, SMALL};
 pub use footer::woke_reload::Reload;
 pub use woke_loot::LEVEL_NAMES;
 
@@ -71,7 +73,7 @@ fn warning(text: String) -> Stateful<Div> {
     use gpui::px;
     gpui::div().placed("banner").flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).num(SM).text_color(FG)
         .bg(ca(0xe3b341, 0.1)).border_b_1().border_color(ca(0xe3b341, 0.3))
-        .child(gpui::div().flex_none().text_color(WARN).child(icon('\u{f06a}', SM))).child(gpui::div().flex_1().min_w_0().child(text))
+        .child(gpui::div().flex_none().text_color(WARN).child(icon('\u{f06a}', SM))).child(gpui::div().flex_1().min_w_0().children(woke_ui::places::word(|| format!("bar: {text}"))).child(text))
 }
 /// Its gold button.
 fn banner_button(id: impl Into<ElementId>) -> Stateful<Div> {

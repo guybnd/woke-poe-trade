@@ -148,7 +148,8 @@ impl Filter {
     /// The game has read it.
     pub(crate) fn remind_afresh(&mut self) { (self.follow.reminded, self.follow.reminded_prices) = (false, false) }
 
-    fn busy(&self) -> bool { self.saving || self.follow.switch.is_some() }
+    pub(crate) fn switches(&self) -> bool { self.follow.switch.is_some() }
+    fn busy(&self) -> bool { self.saving || self.switches() }
     fn pause(&mut self, paused: bool) {
         let mut auto = self.auto();
         auto.paused = paused;

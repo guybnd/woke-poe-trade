@@ -58,7 +58,7 @@ Everything is pushed. `native-spike` is the main one.
 
 - On GitHub: push to a `native-spike*` branch with `[run]` in the newest commit's message; without it nothing runs. `[long]` adds the long session: 300 checks, the dock, the filter and a browser window opened over and over, with memory after each step. A new push ends a long session still going. `.github/workflows/native-spike.yml` compiles, tests, draws pictures and presses real keys. A new branch with no new commit starts nothing.
 - On Windows: `source env.sh` in Git Bash, then `cargo build --release -p woke-app`. The paths in it are the laptop's: `C:\GitHub\woke\tools`. Rust 1.100.1 `x86_64-pc-windows-gnullvm` with llvm-mingw, no admin needed. One build at a time, and none while PoE is open.
-- Tests: `cargo test -p woke-core -p woke-price -p woke-net -p woke-panel -p woke-settings -p woke-tools -p woke-loot`. The goldens they read are written by the scripts in `goldens/`.
+- Tests: `cargo test -p woke-core -p woke-price -p woke-net -p woke-panel -p woke-settings -p woke-base -p woke-pages -p woke-loot`. The goldens they read are written by the scripts in `goldens/`.
 
 ## The comparison on a real PC
 
@@ -96,7 +96,7 @@ Ticket WOKEPOET-1148. The full list is `/home/guy/work/shrink-app-picks.md` on t
 - Tooltips and the small extras are all built, for both games: dragging one off to keep, compare or leave over the game, keyword cards kept with Alt + click, a PoE 2 gem's level by the wheel, "You have N", a unique's other versions, cards and conquerors, Viscera effects, keystones, the pulse of an open unticked group, "N waiting", and the small card saying what Watch did. None of it has run on Windows yet: the pinned tooltip over the game (clicks go through until Alt is held) is the part only a real game can prove.
 - Not in today's app any more, so not here: the build fit chip, Filters in the look menu, the Rows layout's fold headings.
 - PoE 2: a fake price jump that only your own saved prices show is not marked, as in today's app.
-- Your own checks from today's app: their file comes along when settings are taken over, but its old lines don't show in the chart, because a search is written down in another order here and so gets another name. New ones show.
+- Your own checks from today's app come along and show in the chart: a search is written down in the same order as today's, so it has the same name (`goldens/price/names-*`).
 - Left as they are, side by side in `pictures/price-check-final`: the item level tile stands at the top right, so a cluster jewel's title is cut at another place; "Add a mod" isn't slanted; the lit Pseudo tab is brighter; "By value" has a ≈; the table's headings stand a little to the side while it is empty.
 - PoE 2's "18%" chip shows no icon in offline pictures. Open: it may only be the missing picture.
 - Long names cut at a different width than today's.

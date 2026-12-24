@@ -7329,6 +7329,7 @@ dependencies = [
  "serde_json",
  "windows 0.62.2",
  "woke-background",
+ "woke-base",
  "woke-capture",
  "woke-choices",
  "woke-core",
@@ -7367,12 +7368,17 @@ dependencies = [
  "serde",
  "serde_json",
  "windows-sys 0.61.2",
+ "woke-base",
  "woke-core",
  "woke-home",
  "woke-made-up",
  "woke-net",
  "woke-prefs-lock",
 ]
+
+[[package]]
+name = "woke-base"
+version = "0.0.0"
 
 [[package]]
 name = "woke-capture"
@@ -7401,6 +7407,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "woke-base",
 ]
 
 [[package]]
@@ -7423,6 +7430,7 @@ dependencies = [
  "image",
  "serde",
  "serde_json",
+ "woke-base",
  "woke-net",
  "woke-settings",
  "woke-ui",
@@ -7443,6 +7451,7 @@ dependencies = [
  "rodio",
  "serde",
  "serde_json",
+ "woke-base",
  "woke-core",
  "woke-home",
  "woke-loot",
@@ -7469,6 +7478,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "windows 0.62.2",
+ "woke-base",
  "woke-home",
  "woke-made-up",
 ]
@@ -7480,6 +7490,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "woke-base",
  "woke-core",
  "woke-loot",
  "woke-net",
@@ -7520,6 +7531,7 @@ dependencies = [
  "ryu-js",
  "serde",
  "serde_json",
+ "woke-base",
  "woke-made-up",
  "woke-net",
 ]
@@ -7542,6 +7554,7 @@ dependencies = [
  "serde_json",
  "unicode-normalization",
  "windows-sys 0.61.2",
+ "woke-base",
  "woke-core",
 ]
 
@@ -7557,6 +7570,7 @@ dependencies = [
  "image",
  "serde",
  "serde_json",
+ "woke-base",
  "woke-net",
  "woke-screen",
  "woke-settings",
@@ -7573,6 +7587,7 @@ dependencies = [
  "url",
  "webview2-com",
  "windows 0.62.2",
+ "woke-base",
  "woke-made-up",
  "woke-net",
  "woke-price",
@@ -7593,6 +7608,8 @@ dependencies = [
  "libc",
  "serde",
  "serde_json",
+ "woke-background",
+ "woke-base",
  "woke-choices",
  "woke-core",
  "woke-net",
@@ -7610,6 +7627,7 @@ dependencies = [
  "serde",
  "serde_json",
  "windows-sys 0.61.2",
+ "woke-base",
  "woke-core",
  "woke-home",
  "woke-made-up",
@@ -7628,6 +7646,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "woke-base",
  "woke-core",
 ]
 
@@ -7640,6 +7659,7 @@ dependencies = [
  "cc",
  "image",
  "serde_json",
+ "woke-base",
 ]
 
 [[package]]
@@ -7655,14 +7675,15 @@ dependencies = [
 name = "woke-setup"
 version = "0.0.0"
 dependencies = [
- "libc",
  "serde",
  "serde_json",
  "windows 0.62.2",
+ "woke-base",
  "woke-choices",
  "woke-home",
  "woke-loot",
  "woke-made-up",
+ "woke-net",
  "woke-pages",
  "woke-prefs-lock",
  "woke-settings",
@@ -7678,6 +7699,7 @@ dependencies = [
  "woke-background",
  "woke-core",
  "woke-home",
+ "woke-made-up",
  "woke-net",
  "woke-pages",
  "woke-web",
@@ -7695,16 +7717,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "woke-tools"
-version = "0.0.0"
-dependencies = [
- "serde_json",
- "woke-net",
- "woke-settings",
- "woke-web",
-]
-
-[[package]]
 name = "woke-ui"
 version = "0.0.0"
 dependencies = [
@@ -7713,6 +7725,7 @@ dependencies = [
  "gpui_renderer_wgpu",
  "image",
  "serde_json",
+ "woke-base",
 ]
 
 [[package]]

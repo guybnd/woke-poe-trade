@@ -86,6 +86,7 @@ impl Frame {
     pub fn look(&self) -> Set { look::art(self.poe2) }
     pub(crate) fn is_poe2(&self) -> bool { self.poe2 }
     /// The app's own calls, for the trade allowance.
+    pub(crate) fn asks(&self) -> Option<super::allowance::Ask> { self.meter.asks() }
     pub fn ask_with(&mut self, ask: super::allowance::Ask) { self.meter.ask_with(ask) }
     /// The width left for what's in the window.
     pub fn inner(&self) -> f32 { self.width - SIDES }
@@ -169,7 +170,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
             }
         }).absolute().top_0().left_0().size_full())
         .children(update).children(banners)
-        .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).child(content))
+        .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere()).child(content))
         .children(foot.map(|f| div().relative().flex_none().child(f)))
         .children(allowance)
         .child(canvas(|_, _, _| (), move |b, _, w, _| {
@@ -180,7 +181,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
         }).absolute().top_0().left_0().size_full())
         .child(div().placed("bar").absolute().top_0().left_0().right_0().h(px(TITLE)).flex().items_center().justify_center()
             .on_mouse_down(MouseButton::Left, grab(Edge::Bar, cx))
-            .child(div().placed("league").px(px(6.)).h_full().flex().items_center().label(LG).text_color(c(0xf3e2bd)).when(has_leagues, |d| d.cursor_pointer()).child(shaded(name.into()))
+            .child(div().placed("league").px(px(6.)).h_full().flex().items_center().label(LG).text_color(c(0xf3e2bd)).when(has_leagues, |d| d.cursor_pointer()).relative().children(woke_ui::places::word(|| format!("league {name}"))).child(shaded(name.into()))
                 .when_some(hint, |d, h| d.tooltip(tip(h)))
                 .on_click(cx.listener(|this, _, _, cx| {
                     let f = this.frame();
@@ -279,7 +280,7 @@ fn league_menu<T: Framed>(f: &Frame, league: &str, cx: &mut Context<T>) -> Optio
     let rows: Vec<_> = f.leagues.iter().enumerate().map(|(i, id)| {
         let (on, pick) = (id == league, id.clone());
         div().placed(("league", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).cursor_pointer().when(on, |d| d.text_color(ACCENT)).hover(|s| s.bg(ACCENT_SOFT))
-            .child(div().w(px(12.)).flex_none().when(on, |d| d.child(icon('\u{f00c}', px(10.))))).child(id.clone())
+            .child(div().w(px(12.)).flex_none().when(on, |d| d.child(icon('\u{f00c}', px(10.))))).child(div().relative().children(woke_ui::places::word(|| format!("in the list {id}"))).child(id.clone()))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.frame().open = None;
                 if !on { cx.emit(PanelEvent::League(pick.clone())) }

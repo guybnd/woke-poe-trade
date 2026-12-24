@@ -158,7 +158,7 @@ impl Panel {
     pub(crate) fn never_searches(&self) -> bool {
         self.retired() || (self.item.info.ref_name == "Chaos Orb" && self.kit.player().ninja_first && self.parts.as_ref().is_some_and(|p| p.about.found().is_some()))
     }
-    fn map_exchange(&self) -> Option<MapExchange> {
+    pub(crate) fn map_exchange(&self) -> Option<MapExchange> {
         self.parts.as_ref()?;
         map_exchange(&self.item, self.data.is_poe2())
     }
@@ -214,7 +214,7 @@ impl Panel {
         let f = &self.preset().filters;
         Ask { tag, offline: f.trade.offline, online_in_league: f.trade.online_in_league, minimum: f.stack_size.as_ref().filter(|s| !s.disabled).map(|s| s.value) }
     }
-    fn open_bulk(&mut self, map: Option<MapExchange>, cx: &mut Context<Self>) {
+    pub(crate) fn open_bulk(&mut self, map: Option<MapExchange>, cx: &mut Context<Self>) {
         let exchange = map.is_some();
         let Some(tag) = map.map(|m| m.tag).or_else(|| self.item.info.trade_tag.as_ref().map(|t| t.to_string())) else { return };
         let ask = self.ask(tag);
@@ -310,10 +310,13 @@ impl Panel {
         let have = self.preset().filters.stack_size.as_ref()?.value;
         stack_value(&self.parts.as_ref()?.about, have)
     }
+    pub(crate) fn exchange_help(map: &MapExchange) -> String {
+        format!("Search the bulk exchange's {}: each seller once, with their stock, cheapest first. One exchange search. It can't filter by mods.", map.label)
+    }
     /// "Exchange", for a map the bulk exchange lists.
     pub(crate) fn exchange_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let map = self.map_exchange()?;
-        let help = format!("Search the bulk exchange's {}: each seller once, with their stock, cheapest first. One exchange search. It can't filter by mods.", map.label);
+        let help = Self::exchange_help(&map);
         Some(woke_ui::widgets::button("exchange").h(look::tall(26.)).child("Exchange").tooltip(tip(help))
             .on_click(cx.listener(move |this, _, _, cx| { let map = this.map_exchange(); this.open_bulk(map, cx) })).into_any_element())
     }

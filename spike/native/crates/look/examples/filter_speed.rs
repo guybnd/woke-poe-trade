@@ -3,7 +3,9 @@
 //! when the screen shows it, when all it changes is done, and the longest the
 //! window stood still. testing/perf/loot-filter-speed.spec.ts times today's app.
 use gpui::*;
+use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -42,6 +44,18 @@ fn prices(public: &Path, poe2: bool) -> Snapshot {
 struct Stage(Option<AnyView>);
 impl Render for Stage { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().children(self.0.clone()) } }
 
+/// What this thread has worked so far, in ms: waiting for the screen or another program isn't in it.
+fn worked() -> f64 { std::fs::read_to_string("/proc/thread-self/schedstat").ok().and_then(|s| s.split(' ').next()?.parse::<f64>().ok()).unwrap_or(0.) / 1e6 }
+/// What Rust holds now, in bytes: neither the graphics driver nor free pieces count.
+struct Counted;
+static HELD: AtomicUsize = AtomicUsize::new(0);
+unsafe impl GlobalAlloc for Counted {
+    unsafe fn alloc(&self, l: Layout) -> *mut u8 { HELD.fetch_add(l.size(), Relaxed); unsafe { System.alloc(l) } }
+    unsafe fn dealloc(&self, p: *mut u8, l: Layout) { HELD.fetch_sub(l.size(), Relaxed); unsafe { System.dealloc(p, l) } }
+}
+#[global_allocator]
+static HEAP: Counted = Counted;
+fn held() -> f64 { HELD.load(Relaxed) as f64 / 1048576. }
 fn ms(d: Duration) -> f64 { d.as_secs_f64() * 1000. }
 /// Two frames on: what changed before is on the screen.
 async fn drawn(win: AnyWindowHandle, cx: &mut AsyncApp) {
@@ -58,11 +72,11 @@ impl Run {
     async fn time(&self, cx: &mut AsyncApp, name: &str, go: impl FnOnce(&mut Window, &mut App), done: impl Fn(&App) -> bool) {
         cx.background_executor().timer(Duration::from_millis(120)).await;
         self.gap.set(0.);
-        let at = Instant::now();
+        let (at, from) = (Instant::now(), worked());
         self.win.update(cx, |_, w, cx| go(w, cx)).unwrap();
         let handled = ms(at.elapsed());
         drawn(self.win, cx).await;
-        let shown = ms(at.elapsed());
+        let (shown, work) = (ms(at.elapsed()), worked() - from);
         let mut right = shown;
         if !cx.update(|cx| done(cx)) {
             while !cx.update(|cx| done(cx)) { cx.background_executor().timer(Duration::from_millis(1)).await }
@@ -70,7 +84,7 @@ impl Run {
             right = ms(at.elapsed());
         }
         let draw = self.win.update(cx, |_, w, cx| { w.refresh(); let t = Instant::now(); w.draw(cx).clear(cx); ms(t.elapsed()) }).unwrap();
-        println!("{:<5} {name:<34} shown {shown:7.1}  done {right:7.1}  longest stop {:6.1}  handler {handled:6.1}  full draw {draw:5.1}", self.tag, self.gap.get());
+        println!("{:<5} {name:<34} shown {shown:7.1}  work {work:6.1}  done {right:7.1}  longest stop {:6.1}  handler {handled:6.1}  full draw {draw:5.1}", self.tag, self.gap.get());
     }
 }
 
@@ -114,6 +128,7 @@ fn main() {
                 let filter: Rc<std::cell::RefCell<Option<Entity<Filter>>>> = Rc::default();
                 let still = { let filter = filter.clone(); move |cx: &App| filter.borrow().as_ref().is_some_and(|f| { let f = f.read(cx); f.error.is_some() || f.built.is_some() && !f.building && !f.saving }) };
                 let show = |e: Entity<Editor>, cx: &mut App| { e.read(cx).tour().clone().update(cx, |t, cx| t.end(cx)); stage.update(cx, |s, cx| { s.0 = Some(e.into()); cx.notify() }) };
+                let before = held();
                 r.time(cx, "open, first time", |w, cx| {
                     let f = Filter::open(public, disk, game, data, market, cx);
                     let e = cx.new(|cx| Editor::new(f.clone(), None, w, cx));
@@ -123,6 +138,7 @@ fn main() {
                 let f = filter.borrow().clone().unwrap();
                 println!("{tag:<5} rows {}", cx.update(|cx| f.read(cx).built.as_ref().map_or(0, |b| b.rows.len())));
                 r.time(cx, "close", |_, cx| stage.update(cx, |s, cx| { s.0 = None; cx.notify() }), &still).await;
+                println!("{tag:<5} holds {:.1} MB opened once and closed, {before:.1} before", held());
                 r.time(cx, "open again", |w, cx| { let e = cx.new(|cx| Editor::new(f.clone(), None, w, cx)); *slot.borrow_mut() = Some(e.clone()); show(e, cx) }, &still).await;
                 let e = slot.borrow().clone().unwrap();
                 let go = |tab: Tab, page: Loot| { let e = e.clone(); move |_: &mut Window, cx: &mut App| e.read(cx).nav().clone().update(cx, |n, cx| if tab == Tab::Loot { n.pick(page, cx) } else { n.pick_tab(tab, cx) }) };
@@ -130,6 +146,8 @@ fn main() {
                 let level = |l: usize| { let f = f.clone(); move |_: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.set_level(l, cx)) };
                 let ruler = |d: Do| { let f = f.clone(); move |_: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.ruler_do(Scope::All, d, cx)) };
                 let cur = Loot::Priced(Kind::Currency);
+                // What each of these times has in it before anything is done: two frames of the same picture.
+                r.time(cx, "nothing", |_, _| (), &still).await;
                 // What Guy named first: strictness and looks.
                 r.time(cx, "strictness, Loot › Currency", level(3), &still).await;
                 r.time(cx, "strictness again", level(5), &still).await;
@@ -180,6 +198,22 @@ fn main() {
                 r.time(cx, "save", { let f = f.clone(); move |_, cx| f.update(cx, |f, cx| f.save(cx)) }, &still).await;
                 for x in std::fs::read_dir(&dir).into_iter().flatten().flatten().filter(|x| x.path().extension().is_some_and(|e| e == "filter")) { println!("{tag:<5} file {} bytes", x.metadata().unwrap().len()) }
                 if let Some(e) = cx.update(|cx| f.read(cx).error.clone()) { println!("{tag}: {e}") }
+                let rest = cx.background_executor().clone();
+                let settle = || rest.timer(Duration::from_millis(400));
+                let open = held();
+                r.time(cx, "close, all pages seen", |_, cx| stage.update(cx, |s, cx| { s.0 = None; cx.notify() }), &still).await;
+                settle().await;
+                let shut = held();
+                *slot.borrow_mut() = None;
+                drop(e);
+                cx.update(|_| ());
+                settle().await;
+                println!("{tag:<5} holds {open:.1} MB open, {shut:.1} closed, {:.1} with the window's pages gone", held());
+                *filter.borrow_mut() = None;
+                drop(f);
+                cx.update(|_| ());
+                settle().await;
+                println!("{tag:<5} holds {:.1} MB with the filter gone", held());
             }
             let _ = std::fs::remove_dir_all(&kept);
             cx.update(|cx| cx.quit());

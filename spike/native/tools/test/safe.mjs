@@ -5,10 +5,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-// `import` reads the settings today's app has on this PC, `filter-in-game` writes
-// to Path of Exile's own folder. Each stays shut until the app has variables that
-// put a made-up folder in place of the real one: name them here then.
-export const BLOCKED = { import: null, 'filter-in-game': null }
+// Runs that go where a player's own folders would be: `import` takes over what today's app
+// saved, `filter-in-game` writes to the game's folder, `desktop` starts the app as a player does.
+// They start only as `mayOpen` below says, all of it. `title`: with the title of a stand-in all the same.
+export const OPEN = { import: { title: false }, 'filter-in-game': { title: true }, desktop: { title: false } }
+/** Makes any start a test by itself (crates/home), in a program that has this text. */
+export const TEST = '--test', KNOWS_TEST = '[woke-home] --test makes this run a test by itself'
 const REAL_TITLES = ['path of exile', 'path of exile 2']
 
 const low = p => (process.platform === 'win32' ? p.toLowerCase() : p)
@@ -59,16 +61,11 @@ export function badMoment (tasks, own = -1) {
 
 /**
  * Throws unless the app may be started like this.
- * @param {{ run: string, args: string[], env: object, home: string, made: Set<string> }} s
- *   `run`: the name of the list's run; `home`: this run's own folder; `made`: kept folders the run put settings in.
+ * @param {{ run: string, args: string[], env: object, home: string, open?: object }} s
+ *   `run`: the name of the list's run; `home`: this run's own folder; `open`: see mayOpen.
  */
-export function mayStart ({ run, args, env, home, made }) {
+export function mayStart ({ run, args, env, home, open }) {
   const no = why => { throw new Error(`Refused to start the app: ${why}`) }
-  if (run in BLOCKED) {
-    const needs = BLOCKED[run]
-    if (!needs) no(`"${run}" would use the player's real folders. It stays shut until the app can be given made-up ones.`)
-    for (const name of needs) if (!env[name] || !inside(home, env[name])) no(`"${run}" needs ${name} to point inside ${home}.`)
-  }
   const kept = env.WOKE_NATIVE_KEPT
   if (!kept || !path.isAbsolute(kept) || !inside(home, kept) || real(kept) === real(home)) no(`its folder has to be one of this run's own, not ${kept || 'the usual one'}.`)
   // The app's own guard asks for the same: a made-up user's folder, which is there.
@@ -77,8 +74,38 @@ export function mayStart ({ run, args, env, home, made }) {
   const at = args.indexOf('--title'), title = at < 0 ? '' : (args[at + 1] ?? '')
   if (title && title.split('|').some(t => REAL_TITLES.includes(t.trim().toLowerCase()))) no("it would look for the real game's window.")
   if (title.includes('|') && title.split('|').some(t => !t.trim())) no('one of its titles is empty.')
-  // Without a title, and with nothing in its folder, it takes over the real settings by itself.
-  if ((!title || title.startsWith('--')) && !(made.has(real(kept)) && fs.existsSync(path.join(kept, 'apt-data')))) no('without --title it needs settings this run made.')
+  const titled = title && !title.startsWith('--')
+  if (Object.hasOwn(OPEN, run)) { mayOpen({ run, args, env, home, titled, open }, no); return }
+  // Without a title it looks for the real game, and with nothing in its folder it takes over the real settings.
+  if (!titled) no(`without --title only ${Object.keys(OPEN).filter(r => !OPEN[r].title).join(' and ')} may start.`)
+}
+/**
+ * Each of these has to hold for a run of OPEN. What it can't see for itself is in `open`:
+ * @param {{ passed: string | null, build: string, knows: boolean, made: Set<string>, put: Map<string, string> | undefined, now: string | null }} open
+ *   `passed`: the sum of the program that guard-stops passed with in this run, its `--test` starts too; `build`: the sum now;
+ *   `knows`: the program has KNOWS_TEST, looked up in the file; `made`: the folders this run made, where they really are;
+ *   `put`: what the part put in the made-up user's folder; `now`: what runs beside us, looked at a moment ago.
+ */
+function mayOpen ({ run, args, env, home, titled, open }, no) {
+  if (!open) no(`"${run}" needs the checks of a whole run.`)
+  if (!open.knows) no(`"${run}": this build lacks the text that says it knows --test.`)
+  if (!open.passed || open.passed !== open.build) no(`"${run}": guard-stops hasn't passed in this run with --test and this very program.`)
+  if (!args.includes(TEST)) no(`"${run}" needs ${TEST} in its arguments.`)
+  if (OPEN[run].title && !titled) no(`"${run}" needs --title.`)
+  const [user, kept] = [real(env.WOKE_TEST_HOME), real(env.WOKE_NATIVE_KEPT)]
+  for (const f of [user, kept]) if (!open.made.has(f) || !inside(home, f) || f === real(home)) no(`"${run}": ${f} isn't a folder this run made.`)
+  if (inside(user, kept) || inside(kept, user)) no(`"${run}": the made-up user's folder and the app's may not lie in each other.`)
+  // The internet too: only answers of this run or of the repo.
+  if (!args.includes('--offline') && !(env.WOKE_SAVED_WEB && fs.existsSync(path.join(env.WOKE_SAVED_WEB, 'http')))) no(`"${run}" needs saved answers in place of the internet.`)
+  if (!open.put) no(`"${run}": nothing says what was put in the made-up user's folder.`)
+  const more = changed(open.put, look({ user })), links = linked(user)
+  if (more.length) no(`"${run}": the made-up user's folder isn't as the part left it: ${more.slice(0, 5).join('; ')}`)
+  if (links.length) no(`"${run}": the made-up user's folder has links that lead elsewhere: ${links.slice(0, 5).join(', ')}`)
+  if (open.now) no(`"${run}": ${open.now}`)
+}
+/** The links in a folder, junctions too: where they lead is no folder of ours. */
+function linked (dir) {
+  return fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter(f => f.isSymbolicLink()).map(f => path.join(f.parentPath, f.name))
 }
 
 /** The line the app stops with rather than use a real folder in a test (crates/home), which ends it with 78. */
@@ -114,4 +141,18 @@ export function changed (before, after) {
   for (const [n, was] of before) if (!after.has(n)) out.push(`gone: ${n}`); else if (after.get(n) !== was) out.push(`changed: ${n}`)
   for (const n of after.keys()) if (!before.has(n)) out.push(`new: ${n}`)
   return out
+}
+
+/** The loot filters in the game's own folders, of what `look` saw. */
+const FILTER = /path of exile.*\.filter$/i
+export const filters = seen => new Map([...seen].filter(([n]) => FILTER.test(n)))
+/** `changed` without the names of a player's filters: how many, and in which folder. */
+export function unnamed (list) {
+  const n = new Map(), rest = []
+  for (const l of list) {
+    if (!FILTER.test(l)) { rest.push(l); continue }
+    const what = `${l.slice(0, l.indexOf(':'))}: a loot filter in ${l.slice(l.indexOf(':') + 2, l.indexOf('/'))}`
+    n.set(what, (n.get(what) ?? 0) + 1)
+  }
+  return [...[...n].map(([what, many]) => (many > 1 ? `${what} (${many} of them)` : what)), ...rest]
 }

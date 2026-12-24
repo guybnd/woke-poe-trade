@@ -7,6 +7,7 @@
 //! how bright the screen is under all the nodes, and the best nudged to the
 //! pixel.
 use std::borrow::Cow;
+use woke_base::num::half_up as round;
 
 /// The tree's nodes as the game draws them: place and frame size.
 #[derive(Clone, Default)]
@@ -50,8 +51,6 @@ pub enum Tone { Gold, Blue, Pale, Cream }
 pub struct Shot<'a> { pub px: &'a [u8], pub w: i32, pub h: i32 }
 
 struct Screen { w: f64, h: f64, dark: f64, bright: f64, map: Vec<f32>, mw: usize, mh: usize, mean: f64, spots: Vec<(f64, f64)>, hud: f64, head: (f64, f64, f64) }
-
-fn round(v: f64) -> f64 { (v + 0.5).floor() }
 
 /// `bare`: it may be cut from the screen, so no part is known to be the HUD.
 fn screen(s: Shot, bare: bool) -> Screen {
@@ -320,6 +319,8 @@ pub struct Picture { pub lit: Vec<bool>, pub extra: Vec<bool>, pub w: i32, pub h
 
 /// A pasted or picked screenshot, whole or a snip, or the website's tree.
 pub fn picture(shot: Shot, p: &Points, probes: &[Vec<f32>], extra: &[Vec<f32>]) -> Option<Picture> {
+    // Nothing is in it, and what follows divides by its size.
+    if shot.w < 2 || shot.h < 2 { return None }
     let (kind, snip) = (atlas(), atlas_snip());
     let mut tone = Tone::Blue;
     let mut px = Cow::Borrowed(shot.px);
@@ -327,7 +328,7 @@ pub fn picture(shot: Shot, p: &Points, probes: &[Vec<f32>], extra: &[Vec<f32>]) 
     let larger = REF / h as f64;
     // Nodes in a small picture are a few pixels across: larger first, but not
     // past 8K by 4K.
-    if h < 1100 && w >= 2 && h >= 2 && w as f64 * larger * REF <= 7680. * 4320. {
+    if h < 1100 && w as f64 * larger * REF <= 7680. * 4320. {
         let big = scaled(shot, larger);
         (px, w, h) = (Cow::Owned(big.0), big.1, big.2);
         // Its lines were shrunk with it: paler.

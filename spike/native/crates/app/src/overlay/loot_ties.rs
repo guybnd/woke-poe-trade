@@ -1,8 +1,8 @@
 //! What the loot filter hears from the rest of the app: its page in Settings,
 //! your Path of Building build, and the game starting and ending. And what the
-//! app does for it: the reload key, and Undo on a note.
+//! app does for it: the reload key.
 use super::Overlay;
-use gpui::{AnyElement, Context, Entity, SharedString, Window, prelude::*};
+use gpui::{Context, Entity, Window, prelude::*};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -10,7 +10,7 @@ use std::sync::Arc;
 use woke_core::Game;
 use woke_filter_ui::GameRun;
 use woke_filter_ui::my_build::{Live, Progress, Using, no_points};
-use woke_filter_ui::{Back, Filter};
+use woke_filter_ui::Filter;
 use woke_loot::build_rules::Switches;
 use woke_pob::Pob;
 
@@ -127,6 +127,8 @@ impl Overlay {
     /// The settings changed: the filter's page, or the build in use.
     pub(super) fn loot_settings(&mut self, cx: &mut Context<Self>) {
         self.offer_build();
+        // Before anything is saved there: a test ends if that's no folder of its own.
+        woke_ui::places::say(|| format!("filters where {}", self.disk().filters().display()));
         let Some(f) = self.filter.clone() else { return self.first_rules(cx) };
         let page = page_of(self.settings.borrow().widget("woke-loot-filter"), self.two());
         f.update(cx, |f, cx| f.page_settings(&page, cx));
@@ -185,19 +187,22 @@ impl Overlay {
                 cx.background_executor().timer(std::time::Duration::from_millis(50)).await;
             }
             let saved = filter.update(cx, |f, cx| { let saved = f.last_save().is_some(); if saved { f.reload_now(cx) } saved });
-            if !saved { let _ = this.update_in(cx, |this, w, cx| this.note("No saved loot filter to reload yet. Save it in the editor first.", w, cx)); }
+            if !saved { let _ = this.update(cx, |this, cx| this.note("No saved loot filter to reload yet. Save it in the editor first.", cx)); }
         }).detach();
     }
 
-    /// A note about a switch of the strictness. With the overlay open it can be undone there.
-    pub(super) fn note_back(&mut self, words: SharedString, back: Option<Back>, window: &mut Window, cx: &mut Context<Self>) {
-        self.note(words, window, cx);
-        self.undo = back;
-    }
-    pub(super) fn undo_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        // In the game the mouse is the game's.
-        self.undo.filter(|_| self.active)?;
-        Some(woke_ui::widgets::button("undo-switch").occlude().child("Undo").on_click(cx.listener(|this, _, _, cx| { this.press_undo(cx); })).into_any_element())
+    /// Ctrl + Space names items (PoE 2): what the filter does with each, once it's read. Never set up, it has no say.
+    pub(super) fn filter_takes(&mut self, items: Value, cx: &mut Context<Self>) {
+        if self.filter.is_none() && !self.disk().dir.join("settings.json").exists() { return }
+        let (filter, host) = (self.filter(cx), self.host.clone());
+        cx.spawn(async move |_, cx| {
+            for _ in 0..200 {
+                if filter.update(cx, |f, _| f.ready()) { break }
+                cx.background_executor().timer(std::time::Duration::from_millis(50)).await;
+            }
+            let Some((built, area, prices)) = filter.update(cx, |f, _| Some((f.built.clone()?, f.area_level(), f.currency().on))) else { return };
+            cx.background_spawn(async move { host.filter_takes(woke_filter_ui::takes::takes(&built, &items, area, prices)) }).await;
+        }).detach();
     }
 }
 

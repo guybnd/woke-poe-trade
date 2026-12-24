@@ -6,6 +6,7 @@ use crate::text::trim;
 use regex::Regex;
 use std::sync::{Arc, LazyLock, mpsc};
 use std::time::Duration;
+use woke_base::text::from_base64;
 use woke_net::http::{Request, Transport};
 
 /// The sites builds come from, for the app's list of sites it may ask.
@@ -78,7 +79,7 @@ pub fn decode(code: &str, poe2: bool) -> Result<String, String> {
         if !has_root(text, "Build") { return Err(NOT.into()) }
         text.to_string()
     } else {
-        inflate(&base64(text), MAX_XML).map(lossy).ok_or(NOT)?
+        inflate(&from_base64(text), MAX_XML).map(lossy).ok_or(NOT)?
     };
     if !xml.contains("<PathOfBuilding") { return Err(NOT.into()) }
     match (poe2, has_root(&xml, POE2.root)) {
@@ -89,18 +90,6 @@ pub fn decode(code: &str, poe2: bool) -> Result<String, String> {
 }
 /// Real builds are a few hundred kB; a made up code could unpack to anything.
 const MAX_XML: usize = 256 << 20;
-
-/// Both alphabets; whatever else is in it is skipped.
-fn base64(s: &str) -> Vec<u8> {
-    let (mut out, mut bits, mut have) = (Vec::with_capacity(s.len() * 3 / 4), 0u32, 0);
-    for b in s.bytes() {
-        let v = match b { b'A'..=b'Z' => b - b'A', b'a'..=b'z' => b - b'a' + 26, b'0'..=b'9' => b - b'0' + 52, b'+' | b'-' => 62, b'/' | b'_' => 63, _ => continue };
-        bits = bits << 6 | v as u32;
-        have += 6;
-        if have >= 8 { have -= 8; out.push((bits >> have) as u8) }
-    }
-    out
-}
 
 /// None: broken, cut short, or bigger than `max`.
 pub fn inflate(data: &[u8], max: usize) -> Option<Vec<u8>> {
