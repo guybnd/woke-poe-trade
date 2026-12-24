@@ -1,0 +1,89 @@
+// Settings saved while a tool had only its kind (the native app once wrote
+// them that way): each tool the dock can add fills itself in at the next start,
+// draws, and is saved whole.
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
+import { test, expect } from './harness'
+import type { FakeApp } from '../fake-host/app'
+import { poe2League, routePoe2 } from './poe2-world'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Config = any
+const DATA = fileURLToPath(new URL('../../spike/native/crates/settings/data', import.meta.url))
+// The dock's own list. The loot filter is the native app's own window.
+function offered (game: string): string[] {
+  const d = JSON.parse(fs.readFileSync(path.join(DATA, `${game}.json`), 'utf8'))
+  return d.tools.filter((t: Config) => t.offered && !d.removed.includes(t.type)).map((t: Config) => t.type)
+}
+
+async function flush (app: FakeApp): Promise<Config> {
+  app.clearReceived()
+  app.sendToOverlay({ name: 'MAIN->CLIENT::config-flush', payload: undefined })
+  await app.waitForReceived('CLIENT->MAIN::config-flushed')
+  return JSON.parse(app.lastSavedContents()!)
+}
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`every tool saved bare fills in at the next start (${game})`, async ({ overlay, fakeApp, page }) => {
+    test.setTimeout(90_000)
+    await page.addInitScript(() => { (window as { wokeNative?: string[] }).wokeNative = ['menu', 'price-check'] })
+    if (game === 'poe2') await routePoe2(overlay)
+    const ids = new Map<string, number>()
+    await overlay.boot({
+      overlayActive: true,
+      game,
+      patch: (c: Config) => {
+        if (game === 'poe2') poe2League(c)
+        const kinds = offered(game)
+        c.widgets = c.widgets.filter((w: Config) => !kinds.includes(w.wmType))
+        let id = Math.max(...c.widgets.map((w: Config) => w.wmId))
+        for (const wmType of kinds) {
+          ids.set(wmType, ++id)
+          c.widgets.push({ wmId: id, wmType, wmTitle: '', wmWants: 'show', wmZorder: null, wmFlags: ['uninitialized'] })
+        }
+      }
+    })
+    expect(ids.size).toBeGreaterThan(8)
+    // Some load in two steps; the campaign guide is an icon and its card, no window.
+    await expect.poll(async () => {
+      const saved = await flush(fakeApp)
+      const bad: string[] = []
+      for (const [type, id] of ids) {
+        const text = await page.locator(`#widget-${id}`).innerText({ timeout: 1000 }).catch(() => '')
+        const w = saved.widgets.find((w: Config) => w.wmId === id)
+        const why = [
+          ...text.trim().length < 10 && type !== 'woke-campaign' ? ['draws nothing'] : [],
+          ...w.wmFlags.includes('uninitialized') ? ['saved bare'] : [],
+          ...!w.anchor ? ['no place saved'] : [],
+          ...w.wmWants !== 'show' ? ['shut'] : []
+        ]
+        if (why.length) bad.push(`${type}: ${why.join(', ')}`)
+      }
+      return bad
+    }, { timeout: 20_000 }).toEqual([])
+  })
+
+  // The dock adds a tool with nothing but its kind; the page fills it in. A
+  // change sent before the app heard of that has the bare one again.
+  test(`a tool opened from the dock for the first time keeps drawing (${game})`, async ({ overlay, fakeApp, page }) => {
+    await page.addInitScript(() => { (window as { wokeNative?: string[] }).wokeNative = ['menu', 'price-check'] })
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot({ overlayActive: true, game, patch: (c: Config) => { if (game === 'poe2') poe2League(c) } })
+    const type = game === 'poe1' ? 'woke-atlas-strategies' : 'woke-pob-builds'
+    const c = await flush(fakeApp)
+    const wmId = Math.max(...c.widgets.map((w: Config) => w.wmId)) + 1
+    c.widgets.push({ wmId, wmType: type, wmTitle: '', wmWants: 'show', wmZorder: null, wmFlags: ['uninitialized'] })
+    const send = () => { fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: JSON.stringify(c) } }) }
+    send()
+    const panel = page.locator(`#widget-${wmId} [data-w-panel]`).first()
+    await expect(panel).toBeVisible()
+    c.fontSize = 17
+    send()
+    await page.waitForTimeout(600)
+    await expect(panel).toBeVisible()
+    const saved = (await flush(fakeApp)).widgets.find((w: Config) => w.wmId === wmId)
+    expect(saved).toMatchObject({ wmWants: 'show', wmFlags: ['invisible-on-blur'] })
+    expect(saved.anchor).toBeTruthy()
+  })
+}

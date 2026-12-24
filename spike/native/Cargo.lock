@@ -7323,6 +7323,7 @@ dependencies = [
  "woke-core",
  "woke-dock",
  "woke-filter-ui",
+ "woke-live",
  "woke-loot",
  "woke-net",
  "woke-over",
@@ -7412,6 +7413,20 @@ dependencies = [
  "woke-net",
  "woke-panel",
  "woke-ui",
+]
+
+[[package]]
+name = "woke-live"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "woke-core",
+ "woke-loot",
+ "woke-net",
+ "woke-pages",
+ "woke-price",
 ]
 
 [[package]]

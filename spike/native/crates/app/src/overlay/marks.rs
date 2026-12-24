@@ -63,7 +63,7 @@ impl Overlay {
     /// The marks lie under every window.
     pub(super) fn marks_drawn(&self) -> Option<Entity<Over>> { (!self.hidden).then(|| self.marks.over.clone()) }
     /// What is on screen with the game in front.
-    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up }
+    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up || self.notices.keys || self.rig_up() }
 
     /// The key that hides every panel, and brings them back. A price check isn't one.
     pub(super) fn hide_all(&mut self, on: bool, cx: &mut Context<Self>) {
@@ -89,5 +89,12 @@ impl Overlay {
     pub(super) fn mouse_back(&mut self, at: Point<Pixels>, screen: Size<Pixels>, cx: &mut Context<Self>) {
         if !self.hidden && self.loot_up.is_some() && self.active && self.loot_standing(screen).contains(&at) { return }
         if self.active { self.leave(cx) } else { self.close(cx); platform::send(Cmd::FocusGame) }
+    }
+    /// Back on the price check itself: it closes and the overlay stays. A pinned
+    /// one stays, and the game gets the keyboard.
+    pub(super) fn back_on_check(&mut self, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        if self.pinned { return platform::send(Cmd::FocusGame) }
+        if !self.shut_side_menu(cx) { self.close(cx) }
     }
 }
