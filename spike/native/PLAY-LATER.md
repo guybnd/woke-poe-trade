@@ -12,8 +12,7 @@
   a campaign step each reach the dock at once.
 - Known differences: a line's countdown moves twice a second, not smoothly; a
   tooltip can't be dragged off to keep it, and Alt + click doesn't hold a
-  keyword's; a name cut short on a shelf or in All tools doesn't show whole on
-  hover; a slanted fade is drawn straight; a picture half scrolled away in a
+  keyword's; a slanted fade is drawn straight; a picture half scrolled away in a
   pinned Craft window isn't drawn; the tooltip of a price in All tools has no
   price line; outline signs (clock, keyboard, copy) are drawn solid; small
   capitals have no letter-spacing.
@@ -73,6 +72,7 @@ With the game (or the stand-in game) in front and the overlay shut:
     is there at once, with the right level.
 22. Overlay open, rest on an icon, a grip, a line of the shelf and a button in a
     card: each says what it does, with the mouse signs under it.
+    A name that ends in "…" shows whole.
 23. Trades: with another program in front, click a reply. It says "Not sent", and
     a second click sends it once the game is in front.
 

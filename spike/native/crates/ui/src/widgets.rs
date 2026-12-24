@@ -1,6 +1,6 @@
 //! Buttons, chips and tooltips as today's controls.css draws them.
 use super::theme::*;
-use gpui::{AnyElement, AnyView, App, Context, Div, ElementId, Render, Rgba, SharedString, Stateful, Window, div, prelude::*, px, relative};
+use gpui::{AnyElement, AnyView, App, Context, Div, ElementId, Empty, Render, Rgba, SharedString, Stateful, StyledText, Window, div, prelude::*, px, relative};
 
 pub fn button(id: impl Into<ElementId>) -> Stateful<Div> {
     div().id(id).flex().flex_none().items_center().justify_center().gap(px(6.)).px(px(8.)).h(crate::look::tall(24.))
@@ -37,7 +37,7 @@ pub fn fault(_: &mut Window, _: &mut App) -> AnyElement {
 struct Tip(SharedString);
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        tip_frame().max_w(px(320.)).child(self.0.clone())
+        tip_frame().debug_selector(|| "tip".into()).max_w(px(320.)).child(self.0.clone())
     }
 }
 pub fn tip_frame() -> Div {
@@ -49,6 +49,15 @@ pub fn tip_frame() -> Div {
 pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
     let text = text.into();
     move |_, cx| cx.new(|_| Tip(text.clone())).into()
+}
+
+/// A line that ends in "…" where it doesn't fit, and then shows whole on hover (title-tip.ts).
+pub fn whole(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+    let text = text.into();
+    let line = StyledText::new(text.clone());
+    let drawn = line.layout().clone();
+    div().id(id).min_w_0().truncate().child(line)
+        .tooltip(move |_, cx| if drawn.text() == *text { cx.new(|_| Empty).into() } else { cx.new(|_| Tip(text.clone())).into() })
 }
 
 /// What the mouse does with a thing, said under its name: a small mouse with

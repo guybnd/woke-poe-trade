@@ -11,7 +11,7 @@ use gpui::{AnyElement, Div, div, prelude::*};
 use serde_json::{Value, json};
 use woke_settings::Settings;
 use woke_ui::theme::*;
-use woke_ui::widgets::tip;
+use woke_ui::widgets::{tip, whole};
 use crate::FAINT;
 
 /// A line shows for the release it came in and the next one.
@@ -164,7 +164,7 @@ impl Tool for WhatsNew {
                 .child(div().w(ink.px(10.)).flex_none().text_color(FAINT).child(ink.sign(if on { "fa-chevron-down" } else { "fa-chevron-right" }, 10.)))
                 .child(name(&g.lines[0].wm_type, &g.name, g.topic.as_deref()))
                 .child(div().flex_none().text_size(ink.px(10.5)).px(ink.px(6.)).rounded(ink.px(8.)).border_1().border_color(LINE).child(g.lines.len().to_string()))
-                .children((!on).then(|| div().flex_1().min_w_0().truncate().text_size(ink.px(11.5)).text_color(FAINT).child(sentence(&g.lines[0].note)))))
+                .children((!on).then(|| whole("note", sentence(&g.lines[0].note)).flex_1().text_size(ink.px(11.5)).text_color(FAINT))))
                 .child(cross(format!("group-{}", g.key), "group", &g.key).tooltip(tip(format!("Dismiss these {}", g.lines.len())))));
             let list = (!many || on).then(|| ink.col(6.).pl(ink.px(16.)).when(many, |d| d.pt(ink.px(4.))).children(g.lines.iter().map(|n| line(n, (!many).then(|| name(&n.wm_type, &n.name, None)), sentence(&n.note).into_any_element()))));
             div().children(head).children(list)
