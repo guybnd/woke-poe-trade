@@ -215,7 +215,7 @@ async function run (game, deskExe) {
     if ((await ask('inFront')) !== 'game') { await ask('press', 'Escape'); await until(() => inFront('game')) }
 
     await ask('open', 'other', 'Some other program', ...at(400, 200, 600, 400))
-    await expect('another program in front hides the overlay', async () => !(await overlay()))
+    await expect('another program in front hides the overlay', async () => { const o = await overlay(); return !o || { still: o } })
     await expect('and lets go of the hotkeys', () => hotkeys(false))
     await until(() => inFront('other'))
     await ask('got', 'other')
@@ -226,7 +226,7 @@ async function run (game, deskExe) {
     await expect('and so are the hotkeys', () => hotkeys(true))
 
     await ask('min', 'game')
-    await expect('minimising the game hides the overlay', async () => !(await overlay()))
+    await expect('minimising the game hides the overlay', async () => { const o = await overlay(); return !o || { still: o } })
     await expect('and lets go of the hotkeys', () => hotkeys(false))
     await ask('restore', 'game')
     await expect('restoring it brings the overlay back on it', onGame)

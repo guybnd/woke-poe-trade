@@ -5,35 +5,22 @@ on:
 permissions:
   contents: read
 jobs:
+  # The real app over a stand-in game, with and without the change.
   proof:
+    strategy: { fail-fast: false, matrix: { with: [before, after] } }
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults: { run: { shell: bash } }
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       with: { fetch-depth: 0 }
     - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with: { node-version: 22 }
-    - run: (cd main && npm ci && node node_modules/electron/install.js) && (cd renderer && npm ci)
-    - name: How long after the copy the item is noticed
-      run: |
-        /c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe -nologo -platform:x64 -r:System.Windows.Forms.dll -out:proof\\copy.exe proof\\Copy.cs
-        git worktree add ../before origin/master
-        cd main
-        for v in before after; do
-          src=$([ $v = before ] && echo ../../before/main || echo .)
-          mkdir -p dist/$v
-          npx esbuild $src/src/shortcuts/HostClipboard.ts --bundle --platform=node --external:electron --outfile=dist/$v/clip.js
-          cp -r native dist/$v/native
-          printf '{"main":"main.cjs"}' > dist/$v/package.json
-          cp ../proof/main.cjs dist/$v/
-        done
-        for round in 1 2; do for game in "PoE1 items/rare-ring.txt" "PoE2 poe2/RareFocus.txt"; do for v in before after; do
-          set -- $game
-          PROOF_NAME="$1 $v" PROOF_CODE="$(cygpath -w "$PWD/dist/$v/clip.js")" PROOF_COPY="$(cygpath -w "$PWD/../proof/copy.exe")" PROOF_ITEM="$(cygpath -w "$PWD/../testing/fixtures/$2")" timeout 120 node_modules/electron/dist/electron.exe dist/$v
-        done; done; done
-    - name: The real app over a stand-in game
-      run: |
+    - run: |
+        cp testing/electron/windows/game-test.mjs ../game-test.mjs
+        if [ ${{ matrix.with }} = before ]; then git checkout -q --detach origin/master; cp ../game-test.mjs testing/electron/windows/game-test.mjs; fi
+        git log --oneline -1
+        (cd main && npm ci && node node_modules/electron/install.js) && (cd renderer && npm ci)
         (cd main && node build/script.mjs --prod)
-        (cd renderer && npx vite build)
-        cd testing; bad=0; for n in 1 2 3 4 5 6; do echo "again $n"; node electron/windows/game-test.mjs || bad=1; done; exit $bad
+        (cd renderer && npx vite build > /dev/null)
+        cd testing; bad=0; for n in 1 2 3 4 5 6 7 8; do echo "again $n"; node electron/windows/game-test.mjs || bad=1; done; exit $bad
