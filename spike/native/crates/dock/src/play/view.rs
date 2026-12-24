@@ -1,0 +1,553 @@
+//! Draws the icons over the game. Nothing here decides: see `Core`.
+use super::look::{Choice, Group, Led, Look, Tone};
+use super::row::{self, For, Row};
+use super::shelf::{self, Side};
+use super::{Core, Id, PlayEvent, Spot};
+use crate::{DIM, PANEL, SLOT_LINE, Shared, caps, glyph, tool_icon};
+use gpui::*;
+use gpui::prelude::FluentBuilder as _;
+use serde_json::Value;
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use woke_net::prices::{PriceBook, Rates};
+use woke_settings::Game;
+use woke_ui::art::{self, Set};
+use woke_ui::theme::*;
+use woke_ui::widgets::{picture, tip};
+
+/// A part of the overlay the mouse matters in, in the screen's own pixels from the overlay's top left.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct HitArea { pub id: u32, pub rect: Bounds<DevicePixels>, /** Clicks on it are ours; else the game's, and we only hear of them. */ pub takes: bool }
+
+const SLOT: f32 = 32.;
+const GAP: f32 = 6.;
+const DRAG_FROM: f32 = 4.;
+/// Card and shelf stay this far from the screen's edge.
+const EDGE: f32 = 4.;
+
+fn clock() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_millis() as f64) }
+
+/// What a card is drawn with: a pinned one can be smaller.
+pub struct Ink { pub z: f32, pub id: Id, pub poe2: bool, pub rates: Rates, play: WeakEntity<Play> }
+impl Ink {
+    pub fn px(&self, v: f32) -> Pixels { px(v * self.z) }
+    pub fn row(&self, gap: f32) -> Div { div().flex().items_center().gap(self.px(gap)) }
+    pub fn col(&self, gap: f32) -> Div { div().flex().flex_col().gap(self.px(gap)) }
+    pub fn sign(&self, name: &str, size: f32) -> Div { icon(glyph(name), self.px(size)) }
+    /// What a card is about, on its first line.
+    pub fn name(&self, text: &str) -> Div { div().truncate().label(self.px(13.)).text_color(ACCENT).child(text.to_string()) }
+    pub fn chip(&self) -> Div {
+        self.row(4.).flex_none().label(self.px(13.)).line_height(self.px(16.)).px(self.px(7.)).py(self.px(1.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).text_color(DIM).whitespace_nowrap()
+    }
+    pub fn keys(&self, keys: &str) -> Div { caps(keys, self.z).flex_none() }
+    pub fn price(&self, chaos: Option<f64>) -> Div {
+        let d = self.row(3.).num(self.px(13.)).whitespace_nowrap();
+        let Some(chaos) = chaos else { return d.text_color(FAINT).child("—") };
+        let text = self.rates.price(chaos);
+        let (n, unit) = text.rsplit_once(' ').unwrap_or((&text, "c"));
+        let coin = match unit { "div" => "divine.png", "ex" => "exa.png", _ => "chaos.png" };
+        let own = format!("poe2/{coin}");
+        let coin = if self.poe2 && art::image(&own).is_some() { own } else { coin.into() };
+        d.child(woke_net::prices::units::group_amount(n)).child(picture(&coin, 16. * self.z))
+    }
+    pub fn button(&self, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
+        self.does(self.row(6.).flex_none().h(self.px(24.)).px(self.px(7.)).label(self.px(13.)).text_color(GOLD).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).shadow(bevel_shadow()), id, act, arg)
+            .hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI))
+    }
+    /// A click on it goes to the tool, under this name.
+    pub fn does(&self, d: Div, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
+        let (play, tool, act, arg) = (self.play.clone(), self.id, act.to_string(), arg.to_string());
+        d.id(id).cursor_pointer().on_click(move |_, _, cx| { let _ = play.update(cx, |p, cx| p.with(cx, |c| c.act(tool, &act, &arg))); })
+    }
+}
+
+enum Drag { Row { grab: Point<Pixels>, from: Point<Pixels>, moving: bool } }
+
+pub struct Play {
+    core: Core,
+    /// For pictures and tests: the time stands still.
+    pub still: Option<f64>,
+    row: Rc<Cell<Bounds<Pixels>>>,
+    /// The width the row is centred for.
+    middle: f32,
+    icons: Rc<RefCell<HashMap<Id, Bounds<Pixels>>>>,
+    cards: Rc<RefCell<HashMap<Id, Bounds<Pixels>>>>,
+    shelf: Rc<Cell<Bounds<Pixels>>>,
+    shift: f32,
+    areas: Rc<RefCell<Vec<HitArea>>>,
+    sent: Vec<HitArea>,
+    drag: Option<Drag>,
+    /// The press that opened the overlay is still down.
+    opened: bool,
+    grip_menu: Option<Point<Pixels>>,
+    timer: Option<(f64, Task<()>)>,
+    page: Value,
+    /// How often it was drawn, for measuring.
+    pub drawn: Rc<Cell<u64>>,
+}
+impl EventEmitter<PlayEvent> for Play {}
+
+impl Play {
+    /// `offset`: this PC's minutes from UTC.
+    pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
+        let mut p = Play {
+            core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
+            areas: Rc::default(), sent: vec![], drag: None, opened: false, grip_menu: None, timer: None, page: Value::Null, drawn: Rc::default(),
+        };
+        p.arm(cx);
+        p
+    }
+    pub fn core(&self) -> &Core { &self.core }
+
+    /// The one way to change anything: what comes of it goes to the app, and the clock is set again.
+    pub fn with<R>(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Core) -> R) -> R {
+        self.core.world.now = self.still.unwrap_or_else(clock);
+        let r = f(&mut self.core);
+        self.core.see();
+        for e in self.core.said() { cx.emit(e) }
+        // Nothing of ours is laid out while it isn't seen, so nothing would say the areas are gone.
+        if !self.core.wanted() && !self.sent.is_empty() { self.sent.clear(); cx.emit(PlayEvent::Areas(vec![])) }
+        self.arm(cx);
+        cx.notify();
+        r
+    }
+    fn arm(&mut self, cx: &mut Context<Self>) {
+        let next = self.core.next().filter(|_| self.still.is_none());
+        if self.timer.as_ref().map(|t| t.0) == next { return }
+        self.timer = next.map(|at| (at, cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis((at - clock()).max(1.).ceil() as u64)).await;
+            let _ = this.update(cx, |this, cx| { this.timer = None; this.with(cx, |c| { let now = c.world.now; c.tick(now) }) });
+        })));
+    }
+
+    // ---- for the app ----
+
+    /// The game's window is there; the overlay has the keyboard; something covers everything (the settings).
+    pub fn state(&mut self, found: bool, active: bool, blocked: bool, cx: &mut Context<Self>) {
+        if (self.core.found, self.core.active, self.core.blocked) == (found, active, blocked) { return }
+        if !active { (self.drag, self.grip_menu, self.opened) = (None, None, false) }
+        self.with(cx, |c| c.state(found, active, blocked));
+    }
+    /// New lines of the game's log. Those that name no zone cost nothing.
+    pub fn log(&mut self, lines: &[String], cx: &mut Context<Self>) {
+        if lines.iter().any(|l| super::zone::read(l, self.core.world.poe2()).is_some_and(|s| matches!(s, super::zone::Said::Area { .. } | super::zone::Said::Zone(_)))) { self.with(cx, |c| c.log(lines, true)) }
+    }
+    pub fn game(&mut self, game: Game, cx: &mut Context<Self>) { self.page = Value::Null; self.with(cx, |c| c.game(game)) }
+    /// The settings changed elsewhere.
+    pub fn settings(&mut self, cx: &mut Context<Self>) { self.with(cx, Core::look_again) }
+    pub fn prices(&mut self, book: Option<Arc<PriceBook>>, league: &str, cx: &mut Context<Self>) { self.with(cx, |c| { c.world.league = league.into(); c.set_prices(book) }) }
+    pub fn tell(&mut self, id: Id, what: &str, value: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.tell(id, what, value)) }
+    pub fn from_page(&mut self, icons: Value, cx: &mut Context<Self>) {
+        if icons == self.page { return }
+        self.with(cx, |c| c.from_page(&icons));
+        self.page = icons;
+    }
+    /// `MouseOver`: the areas the mouse is in while the game has the keyboard.
+    pub fn mouse_over(&mut self, ids: &[u32], cx: &mut Context<Self>) {
+        if self.core.active { return }
+        let over: HashSet<Spot> = ids.iter().filter_map(|n| Spot::of(*n)).collect();
+        if over != self.core.over { self.with(cx, |c| c.mouse(over)); }
+    }
+    /// `Pressed`: a press on an area that left it to the game.
+    pub fn pressed(&mut self, id: u32, right: bool, cx: &mut Context<Self>) {
+        if let Some(Spot::Icon(id)) = Spot::of(id) { self.with(cx, |c| if right { c.right(id) } else { c.press(id, false); }) }
+    }
+
+    // ---- the mouse on our own window ----
+
+    fn hover(&mut self, s: Spot, on: bool, cx: &mut Context<Self>) {
+        // While you play the game side says where the mouse is: a window that gave it back hears no leaving.
+        if self.core.active && self.core.is_over(s) != on { self.with(cx, |c| c.mouse_on(s, on)); }
+    }
+    fn down(&mut self, id: Id, cx: &mut Context<Self>) { if !self.core.active { self.opened = self.with(cx, |c| c.press(id, true)) } }
+    fn up(&mut self, id: Id, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.opened) || !self.core.active { return }
+        self.with(cx, |c| c.click(id));
+    }
+    fn drag_to(&mut self, at: Point<Pixels>, screen: Size<Pixels>, cx: &mut Context<Self>) {
+        let Some(Drag::Row { grab, from, moving }) = &mut self.drag else { return };
+        if !*moving && f32::from(at.x - from.x).hypot(f32::from(at.y - from.y)) < DRAG_FROM { return }
+        *moving = true;
+        let to = at - *grab;
+        row::set_place(&mut self.core.world.settings.borrow_mut(), f64::from(to.x / screen.width) * 100., f64::from(to.y / screen.height) * 100.);
+        cx.notify();
+    }
+    fn drop(&mut self, cx: &mut Context<Self>) {
+        if let Some(Drag::Row { moving: true, .. }) = self.drag.take() { self.with(cx, |c| c.world.say(PlayEvent::Changed)) }
+    }
+    fn ears(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        self.drag.as_ref()?;
+        let me = cx.entity();
+        Some(canvas(|_, _, _| (), move |_, _, w, _| {
+            let it = me.clone();
+            w.on_mouse_event(move |e: &MouseMoveEvent, phase, w, cx| if phase.capture() {
+                let held = e.pressed_button == Some(MouseButton::Left);
+                it.update(cx, |this, cx| if held { this.drag_to(e.position, w.viewport_size(), cx) } else { this.drop(cx) });
+            });
+            w.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| if phase.capture() { me.update(cx, |this, cx| this.drop(cx)) });
+        }).absolute().size_full().into_any_element())
+    }
+
+    /// Notes where a part was laid out, and that the mouse is wanted there.
+    fn area(&self, s: Spot, takes: bool, keep: impl Fn(Bounds<Pixels>) + 'static) -> impl IntoElement + use<> {
+        let areas = self.areas.clone();
+        canvas(move |b, w, _| {
+            keep(b);
+            let (z, screen) = (w.scale_factor(), w.viewport_size());
+            // A scrolled or half hidden part answers only where it's seen.
+            let b = b.intersect(&w.content_mask().bounds).intersect(&Bounds { origin: Point::default(), size: screen });
+            if b.size.width <= px(0.) || b.size.height <= px(0.) { return }
+            let real = |v: Pixels, up: bool| DevicePixels(if up { (f32::from(v) * z).ceil() } else { (f32::from(v) * z).floor() } as i32);
+            let (l, t, r, d) = (real(b.left(), false), real(b.top(), false), real(b.right(), true), real(b.bottom(), true));
+            areas.borrow_mut().push(HitArea { id: s.number(), rect: bounds(point(l, t), size(r - l, d - t)), takes });
+        }, |_, _, _, _| ()).absolute().inset_0()
+    }
+    /// After everything was laid out: areas that moved are told.
+    fn laid_out(&mut self, cx: &mut Context<Self>) {
+        let size = self.row.get().size;
+        let wide = f32::from(size.width);
+        let mut again = false;
+        if (!self.core.busy() || self.middle == 0.) && self.middle != wide { self.middle = wide; again = true }
+        let now = if self.core.wanted() { self.areas.borrow().clone() } else { vec![] };
+        if now != self.sent && !again { self.sent = now.clone(); cx.emit(PlayEvent::Areas(now)) }
+        if again { cx.notify() }
+    }
+
+    // ---- drawing ----
+
+    fn set(&self) -> Set { if self.core.world.poe2() { Set::Poe2 } else { Set::Poe1 } }
+    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { z, id, poe2: self.core.world.poe2(), rates: self.core.world.rates(), play: cx.entity().downgrade() } }
+
+    fn icon(&self, g: &Group, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {
+        let (id, l) = (g.host.id, &g.host.look);
+        let (hot, set) = (self.core.is_open(id) || self.core.menu() == Some(id), self.set());
+        let lit = hot || l.glow;
+        let beside = !l.readouts.is_empty();
+        let edge = |lit: bool| {
+            let mut e = vec![shadow(0., 0., 0., 1., ca(0, 0.7), false), shadow(0., 0., 0., 1., if lit { c(0xa8834c) } else { SLOT_LINE }, true)];
+            if lit { e.extend([shadow(0., 0., 12., 0., ca(0xd6a050, 0.45), true), shadow(0., 0., 8., 0., ca(0xd6a050, 0.35), false)]) }
+            e
+        };
+        let slot = div().relative().flex_none().size(px(SLOT)).flex().items_center().justify_center()
+            .map(|d| if !beside { d.bg(ca(0x18110a, 0.45)).shadow(edge(lit)) } else if lit { d.shadow(vec![shadow(0., 0., 0., 1., c(0xa8834c), true), shadow(0., 0., 12., 0., ca(0xd6a050, 0.45), true)]) } else { d.child(div().absolute().right_0().top_0().h_full().w(px(1.)).bg(SLOT_LINE)) })
+            .child(div().absolute().inset_0().opacity(if lit { 0.75 } else { 0.5 }).group_hover(SharedString::from(id), |s| s.opacity(0.75)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("slot") { art::whole(w, &img, b) }).size_full()))
+            .child(div().relative().text_color(ACCENT).child(tool_icon(l.art.as_deref(), sign(&l.icon), 22., 13.)));
+        let icons = self.icons.clone();
+        let badge = l.badge.as_ref().filter(|b| !b.is_empty());
+        let ground = |t: Tone| match t { Tone::Up => (UP, c(0x0d1f13)), Tone::Down => (DOWN, c(0xffffff)), Tone::Warn => (WARN, c(0x1a1408)), _ => (GOLD, c(0x1a1408)) };
+        let words = |t: Option<Tone>| match t { Some(Tone::Up) => UP, Some(Tone::Down) => DOWN, Some(Tone::Dim) => woke_ui::theme::DIM, _ => FG };
+        let active = self.core.active;
+        let body = div().id(SharedString::from(id)).group(SharedString::from(id)).relative().flex().items_center().h(px(SLOT)).cursor_default()
+            .when(beside, |d| d.gap(px(9.)).pr(px(10.)).bg(ca(0x18110a, 0.55)).shadow(edge(false)).opacity(if hot { 1. } else { 0.85 }).hover(|s| s.opacity(1.)))
+            .occlude()
+            .child(self.area(Spot::Icon(id), true, move |b| { icons.borrow_mut().insert(id, b); }))
+            .child(slot)
+            .children(l.progress.map(ring))
+            .children(l.readouts.iter().map(|r| div().num(px(12.)).text_color(words(r.tone)).whitespace_nowrap().max_w(px(288.)).truncate().min_w(px(r.min_ch * 7.2)).child(r.text.clone())))
+            .children(l.stack.as_ref().filter(|_| badge.is_none()).map(|s| {
+                let colour = match s.tone { Some(Tone::Up) => c(0x8fe39c), Some(Tone::Down) => c(0xff8a7d), _ => c(0xffffff) };
+                div().absolute().left(px(-15.)).bottom(px(-4.)).w(px(60.)).flex().justify_center().num(px(11.)).bold().line_height(px(11.)).text_color(colour).child(woke_ui::widgets::shaded(s.text.clone().into()))
+            }))
+            .children(badge.map(|b| {
+                let (bg, fg) = ground(l.tone);
+                div().absolute().top(px(-5.)).right(px(-5.)).min_w(px(16.)).h(px(16.)).px(px(4.)).flex().justify_center().rounded(px(8.)).bg(bg).border_1().border_color(c(0)).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, false)])
+                    .num(XS).bold().line_height(px(14.)).text_color(fg).whitespace_nowrap().child(b.clone())
+            }))
+            .children(l.led.map(|led| {
+                let (colour, glows) = match led { Led::On => (UP, true), Led::Warn => (WARN, false), Led::Error => (DOWN, true) };
+                div().absolute().bottom(px(-1.)).right(px(-1.)).size(px(8.)).rounded_full().bg(colour).border_1().border_color(PANEL).when(glows, |d| d.shadow(vec![shadow(0., 0., 5., 0., colour, false)]))
+            }))
+            .when(self.core.pins.has(id), |d| d.child(div().absolute().top(px(-5.)).left(px(-5.)).child(icon(glyph("fa-thumbtack"), XS).text_color(ACCENT))))
+            .on_hover(cx.listener(move |this, on: &bool, _, cx| this.hover(Spot::Icon(id), *on, cx)))
+            .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.down(id, cx) }))
+            .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.with(cx, |c| c.right(id)) }))
+            .on_click(cx.listener(move |this, _, _, cx| this.up(id, cx)))
+            // Its name, once the overlay is open: while you play the card says it.
+            .when(active && !hot, |d| d.tooltip(tip(l.title.clone())));
+        div().relative().flex_none().child(body).children(hot.then(|| self.popup(g, screen, cx))).into_any_element()
+    }
+
+    /// The icon's card, or its menu: on the side with room.
+    fn popup(&self, g: &Group, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {
+        let id = g.host.id;
+        let at = self.icons.borrow().get(&id).copied().unwrap_or_default();
+        let vertical = Row::of(&self.core.world.settings.borrow()).place().vertical;
+        let (low, far) = (at.top() > screen.height * 0.55, at.left() > screen.width * 0.6);
+        let place = div().absolute().map(|d| match (vertical, low, far) {
+            (false, true, _) => d.bottom(relative(1.)).pb(px(GAP)), (false, false, _) => d.top(relative(1.)).pt(px(GAP)),
+            (true, _, true) => d.right(relative(1.)).pr(px(GAP)), (true, _, false) => d.left(relative(1.)).pl(px(GAP)),
+        }).map(|d| match (vertical, low, far) { (false, _, true) => d.right_0(), (false, _, false) => d.left_0(), (true, true, _) => d.bottom_0(), (true, false, _) => d.top_0() });
+        let menu = self.core.menu() == Some(id);
+        let (spot, width) = if menu { (Spot::Menu(id), 274.) } else { (Spot::Card(id), g.host.look.card_width) };
+        let cards = self.cards.clone();
+        let inside = if menu { self.menu(g, cx) } else { self.card(g, cx) };
+        deferred(place.child(
+            sheet(1.).id(("card", spot.number() as usize)).w(px(width)).child(self.area(spot, true, move |b| { cards.borrow_mut().insert(id, b); }))
+                .child(div().id("inside").max_h(screen.height * 0.7).overflow_y_scroll().child(inside)).child(corners(1.))
+                .on_hover(cx.listener(move |this, on: &bool, _, cx| this.hover(spot, *on, cx)))
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        )).with_priority(2).into_any_element()
+    }
+    fn head(&self, l: &Look, acts: Vec<AnyElement>, z: f32) -> Div {
+        let room = match acts.len() { 0 => 12., 1 => 32., _ => 58. } * z;
+        div().relative().flex().items_center().justify_center().gap(px(6. * z)).px(px(room)).py(px(4. * z)).mb(px(1.)).bg(c(0x1d1812)).label(px(15. * z)).text_color(GOLD)
+            .child(tool_icon(l.art.as_deref(), sign(&l.icon), 20. * z, 15. * z))
+            .child(div().min_w_0().truncate().child(l.title.clone()))
+            .child(div().absolute().right(px(6. * z)).top_0().h_full().flex().items_center().gap(px(1.)).children(acts))
+            .child(div().absolute().left(px(12. * z)).right(px(12. * z)).bottom(px(-1.)).h(px(1.)).bg(GOLD_FADE))
+    }
+    fn head_button(id: &'static str, sign: &str, name: &str, z: f32) -> Stateful<Div> {
+        div().id(id).px(px(6. * z)).py(px(2. * z)).rounded(px(2.)).text_color(woke_ui::theme::DIM).cursor_pointer().hover(|s| s.text_color(FG).bg(ACCENT_SOFT)).child(icon(glyph(sign), px(11. * z))).tooltip(tip(name.to_string()))
+    }
+    /// A card's inside, and those of the icons folded into it.
+    fn inside(&self, id: Id, z: f32, cx: &Context<Self>) -> AnyElement {
+        match self.core.tool(id) { Some(t) => t.card(&self.core.world, &self.ink(id, z, cx)), None => div().into_any_element() }
+    }
+    fn card(&self, g: &Group, cx: &mut Context<Self>) -> AnyElement {
+        let (id, l) = (g.host.id, &g.host.look);
+        let mut acts: Vec<AnyElement> = vec![];
+        if let Some(h) = &l.head {
+            let (act, arg) = (h.act.clone(), h.arg.clone());
+            acts.push(Self::head_button("head", sign(&h.icon), &h.label, 1.).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.act(id, &act, &arg)))).into_any_element());
+        }
+        acts.push(Self::head_button("pin", "fa-thumbtack", "Pin on screen", 1.).on_click(cx.listener(move |this, _, w, cx| {
+            let (screen, at) = (w.viewport_size(), this.cards.borrow().get(&id).copied());
+            let at = at.map(|b| super::pins::Spot { x: f64::from(b.left() / screen.width) * 100., y: f64::from(b.top() / screen.height) * 100. });
+            this.with(cx, |c| c.pin(id, at));
+        })).into_any_element());
+        div().child(self.head(l, acts, 1.)).child(self.inside(id, 1., cx))
+            .children(g.extras.iter().map(|e| div()
+                .child(div().flex().items_center().gap(px(4.)).px(px(12.)).pt(px(4.)).pb(px(2.)).border_t_1().border_color(LINE).label(MD).text_color(FAINT).child(tool_icon(e.look.art.as_deref(), sign(&e.look.icon), 14., 13.)).child(e.look.title.clone()))
+                .child(self.inside(e.id, 1., cx))))
+            .when(l.wm_id.is_some(), |d| d.child(
+                div().id("open").flex().items_center().gap(px(4.)).px(px(12.)).py(px(4.)).border_t_1().border_color(LINE).label(MD).text_color(GOLD).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT).text_color(GOLD_HI))
+                    .child(format!("Open {}", self.core.name(id))).child(icon(glyph("fa-external-link-alt"), px(10.4)))
+                    .on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.open_window(id))))))
+            .into_any_element()
+    }
+    fn menu(&self, g: &Group, cx: &mut Context<Self>) -> AnyElement {
+        let (id, l) = (g.host.id, &g.host.look);
+        let line = || div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(LINE);
+        let mut rows: Vec<AnyElement> = vec![];
+        for (i, a) in l.menu.iter().enumerate() {
+            let (act, arg, off) = (a.act.clone(), a.arg.clone(), a.disabled);
+            rows.push(choice(("own", i), a).when(!off, |d| d.on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| { c.close(); c.act(id, &act, &arg) })))).into_any_element());
+        }
+        let pinned = self.core.pins.has(id);
+        rows.push(choice("pin-card", &Choice::new(if pinned { "Unpin card" } else { "Pin card on screen" }, "fas fa-thumbtack", "").checked(pinned)).on_click(cx.listener(move |this, _, w, cx| {
+            if pinned { return this.with(cx, |c| c.unpin(id)) }
+            let (screen, at) = (w.viewport_size(), this.icons.borrow().get(&id).copied().unwrap_or_default());
+            // Beside its icon; above one low on the screen, once its height is known (`pins`).
+            let y = if at.top() > screen.height * 0.55 { at.top() - screen.height * 0.4 } else { at.bottom() + px(GAP) };
+            let at = super::pins::Spot { x: f64::from(at.left() / screen.width) * 100., y: f64::from(y / screen.height) * 100. };
+            this.with(cx, |c| c.pin(id, Some(at)));
+        })).into_any_element());
+        if l.wm_id.is_some() { rows.push(choice("open-window", &Choice::new(format!("Open {}", self.core.name(id)), "fas fa-expand-alt", "")).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.open_window(id)))).into_any_element()) }
+        rows.push(line().into_any_element());
+        rows.push(div().px(px(8.)).pt(px(2.)).pb(px(4.)).text_size(SM).text_color(woke_ui::theme::DIM).child("Dismiss this icon").into_any_element());
+        // The toolkit speaks up only when something is wrong: never for good.
+        let ways = [(self.core.here(), For::Here), ("30 min".into(), For::HalfHour), ("Today".into(), For::Today), ("Always".into(), For::Always)];
+        rows.push(div().flex().flex_wrap().gap(px(4.)).px(px(4.)).pb(px(4.)).children(ways.into_iter().filter(|w| w.1 != For::Always || id != "toolkit").enumerate().map(|(i, (name, how))| {
+            div().id(("dismiss", i)).flex_1().flex().justify_center().items_center().h(px(25.)).px(px(7.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).label(MD).text_color(woke_ui::theme::DIM).whitespace_nowrap().cursor_pointer()
+                .hover(|s| s.text_color(GOLD_HI).border_color(FRAME_HI)).child(name).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.dismiss(id, how))))
+        })).into_any_element());
+        let peeks = row::PEEKS.contains(&id) && Row::of(&self.core.world.settings.borrow()).all_peeks();
+        let module = self.core.module(id);
+        if peeks || module.is_some() { rows.push(line().into_any_element()) }
+        if peeks {
+            let on = Row::of(&self.core.world.settings.borrow()).peeks(id);
+            rows.push(choice("peeks", &Choice::new("No pop-ups from this", "fas fa-bell-slash", "").checked(!on)).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| { c.close(); c.world.change(|s| row::set_peeks(s, id, !on)) }))).into_any_element());
+        }
+        if let Some((_, name)) = module {
+            rows.push(choice("off", &Choice::new(format!("Turn off {name}"), "fas fa-power-off", "")).text_color(DOWN).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.turn_off(id)))).into_any_element());
+        }
+        div().p(px(4.)).children(rows).into_any_element()
+    }
+
+    /// The messages beside the row.
+    fn shelf(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let now = self.core.world.now;
+        let steady: Vec<(Id, &super::look::Steady)> = self.core.groups().iter().flat_map(|g| std::iter::once(g.host).chain(g.extras.iter().copied()).filter_map(|s| Some((s.id, s.look.steady.as_ref()?)))).collect();
+        let (lines, more) = self.core.lines();
+        if steady.is_empty() && lines.is_empty() { return None }
+        let place = Row::of(&self.core.world.settings.borrow()).place();
+        let (side, end) = (shelf::side(place), shelf::align_end(place));
+        let mut buttons = 0;
+        let mut button = |d: Stateful<Div>| { buttons += 1; let s = Spot::Button(buttons); d.relative().child(self.area(s, true, |_| ())).occlude() };
+        let mut rows: Vec<Div> = vec![];
+        let base = || div().relative().flex().items_center().gap(px(6.)).pl(px(4.)).pr(px(4.)).pt(px(2.)).pb(px(3.)).min_h(px(26.)).min_w_0();
+        let face = |id: Id, n: usize, cx: &mut Context<Self>| {
+            let l = self.core.look(id);
+            div().id(("shelf-icon", n)).size(px(20.)).flex_none().flex().items_center().justify_center().text_color(ACCENT).cursor_pointer()
+                .children(l.map(|l| tool_icon(l.art.as_deref(), sign(&l.icon), 16., 11.))).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.hold(id))))
+        };
+        let cross = |n: usize| div().id(("shelf-close", n)).size(px(22.)).flex_none().flex().items_center().justify_center().rounded(px(2.)).text_color(woke_ui::theme::DIM).opacity(0.6).cursor_pointer().hover(|s| s.opacity(1.).bg(crate::PANEL_3).text_color(FG)).child(icon(glyph("fa-times"), px(11.5)));
+        let mut n = 0;
+        for (id, s) in steady {
+            n += 1;
+            let mut d = base().bg(ca(0xd4a64a, 0.07)).child(button(face(id, n, cx)))
+                .child(div().flex_1().min_w_0().flex().flex_col().child(div().truncate().text_color(ACCENT).child(s.text.clone())).children(s.sub.as_ref().map(|t| div().truncate().text_size(XS).text_color(woke_ui::theme::DIM).child(t.clone()))));
+            if self.core.asking == Some(id) {
+                d = d.child(div().text_color(woke_ui::theme::DIM).child("Hide"));
+                for (i, a) in s.menu.iter().enumerate() {
+                    let (act, arg) = (a.act.clone(), a.arg.clone());
+                    d = d.child(button(woke_ui::widgets::button(("hide", n * 10 + i)).px(px(6.)).child(a.label.clone()).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| { c.asking = None; c.act(id, &act, &arg) })))));
+                }
+                d = d.child(button(cross(n).on_click(cx.listener(|this, _, _, cx| this.with(cx, |c| c.asking = None)))));
+            } else if !s.menu.is_empty() { d = d.child(button(cross(n).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.asking = Some(id)))))) }
+            rows.push(d);
+        }
+        let all = lines.len();
+        for (id, m) in lines {
+            n += 1;
+            let key = m.key.clone();
+            // How much of its time is left.
+            let left = m.until.is_finite().then(|| ((m.until - now) / m.ms).clamp(0., 1.) as f32);
+            rows.push(base().child(button(face(id, n, cx))).child(div().flex_1().min_w_0().truncate().child(m.text.clone()))
+                .children(shelf::countdown(&m, now).map(|t| div().num(XS).text_color(FAINT).child(t)))
+                .child(button(cross(n).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.close_line(id, &key))))))
+                .children(left.map(|f| div().absolute().left_0().bottom_0().h(px(2.)).w(relative(f)).bg(ca(0xd4a64a, 0.6)))));
+        }
+        let fold = if more > 0 { Some(format!("+{more} more")) } else { (self.core.all_lines && all > shelf::SHOWN).then(|| "Show fewer".to_string()) };
+        if let Some(t) = fold {
+            let open = more > 0;
+            rows.push(div().flex().child(button(div().id("more").pl(px(4.)).pr(px(8.)).pt(px(2.)).pb(px(3.)).text_color(ACCENT).cursor_pointer().hover(|s| s.underline()).child(t).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.all_lines = open))))));
+        }
+        let rows = rows.into_iter().enumerate().map(|(i, d)| d.when(i > 0, |d| d.border_t_1().border_color(ca(0xd4a64a, 0.1))));
+        let (seen, me, was) = (self.shelf.clone(), cx.entity().downgrade(), self.shift);
+        let strip = div().relative().left(px(was)).min_w(px(256.)).max_w(px(512.)).flex().flex_col().text_size(px(12.)).text_color(FG).bg(ca(0x120d08, 0.82))
+            .shadow(vec![shadow(0., 0., 0., 1., ca(0, 0.7), false), shadow(0., 0., 0., 1., SLOT_LINE, true)]).children(rows)
+            // Slid back in where a long line runs off the screen.
+            .child(canvas(move |b, w, cx| {
+                seen.set(b);
+                let (l, r) = (f32::from(b.left()) - was, f32::from(b.right()) - was);
+                let mut s = (f32::from(screen.width) - EDGE - r).min(0.);
+                if l + s < EDGE { s = EDGE - l }
+                if (s - was).abs() > 0.5 { w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| { this.shift = s.round(); cx.notify() }); }) }
+            }, |_, _, _, _| ()).absolute().inset_0());
+        let place = div().absolute().flex().map(|d| match side { Side::Below => d.top(relative(1.)).pt(px(GAP)), Side::Above => d.bottom(relative(1.)).pb(px(GAP)), Side::Right => d.left(relative(1.)).pl(px(GAP)).top(px(22.)), Side::Left => d.right(relative(1.)).pr(px(GAP)).top(px(22.)) })
+            .map(|d| match (side, end) { (Side::Below | Side::Above, true) => d.right_0(), (Side::Below | Side::Above, false) => d.left(px(22.)), _ => d });
+        Some(deferred(place.child(strip)).with_priority(1).into_any_element())
+    }
+
+    fn row(&mut self, screen: Size<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let active = self.core.active;
+        let place = Row::of(&self.core.world.settings.borrow()).place();
+        let ids: Vec<Id> = self.core.groups().iter().map(|g| g.host.id).collect();
+        if ids.is_empty() && (!active || self.core.blocked) { self.row.set(Bounds::default()); return None }
+        self.icons.borrow_mut().retain(|id, _| ids.contains(id));
+        let size = self.row.get().size;
+        let (x, y) = row::spot(place, (size.width.into(), size.height.into()), self.middle, (screen.width.into(), screen.height.into()));
+        // Always takes its room, so the icons don't move when the overlay opens.
+        let grip = div().id("row-grip").flex_none().flex().items_center().justify_center().map(|d| if place.vertical { d.w(px(30.)).h(px(16.)) } else { d.w(px(16.)).h(px(30.)) }).when(active, |d| d
+            .rounded(px(2.)).text_color(FAINT).cursor_move().hover(|s| s.text_color(FG).bg(PANEL)).child(icon(if place.vertical { '\u{f58d}' } else { glyph("fa-grip-vertical") }, MD)).tooltip(tip("Icon row"))
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                this.drag = Some(Drag::Row { grab: e.position - this.row.get().origin, from: e.position, moving: false });
+                if e.click_count == 2 { this.drag = None; this.with(cx, |c| c.world.change(row::flip)) }
+                cx.notify();
+            }))
+            .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.grip_menu = Some(e.position); cx.notify() })));
+        let icons: Vec<AnyElement> = ids.into_iter().filter_map(|id| cx.part_if_any(self, window, |t, _, cx| { let groups = t.core.groups(); let g = groups.iter().find(|g| g.host.id == id)?; Some(t.icon(g, screen, cx)) })).collect();
+        let shelf = cx.part_if_any(self, window, |t, _, cx| t.shelf(screen, cx));
+        let seen = self.row.clone();
+        Some(div().absolute().left(px(x)).top(px(y)).flex().gap(px(GAP)).map(|d| if place.vertical { d.flex_col().items_center() } else { d.items_start() })
+            // Its place is known once it was laid out.
+            .when(size.width == px(0.), |d| d.opacity(0.))
+            .child(canvas(move |b, _, _| seen.set(b), |_, _, _, _| ()).absolute().inset_0())
+            .child(grip).children(icons).children(shelf).into_any_element())
+    }
+
+    /// The grip's menu: icons put away, to bring back.
+    fn grip_layer(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let at = self.grip_menu?;
+        let away = self.core.away();
+        let mut rows: Vec<AnyElement> = away.iter().map(|(id, left)| {
+            let id = *id;
+            let name = self.core.world.facts.icons.get(id).map_or(id, |i| &i.name);
+            choice(id, &Choice::new(format!("{name} · {left}"), "fas fa-eye", "")).on_click(cx.listener(move |this, _, _, cx| { this.grip_menu = None; this.with(cx, |c| c.bring_back(id)) })).into_any_element()
+        }).collect();
+        if !rows.is_empty() { rows.push(div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(LINE).into_any_element()) }
+        rows.push(choice("row-settings", &Choice::new("Icon row settings", "fas fa-cog", "")).on_click(cx.listener(|this, _, _, cx| { this.grip_menu = None; this.with(cx, |c| c.world.say(PlayEvent::Settings("Icon row".into()))) })).into_any_element());
+        let up = at.y > screen.height / 2.;
+        Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
+            .child(sheet(1.).left(at.x.min(screen.width - px(280.)).max(px(EDGE))).absolute().map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).p(px(4.)).min_w(px(200.)).children(rows))).with_priority(3).into_any_element())
+    }
+    /// What a menu just did, with its Undo, over the icon it was about.
+    fn toast(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let t = self.core.toast.as_ref()?;
+        let row = self.row.get();
+        let row = if row.size.width > px(0.) { row } else { Bounds::new(point(screen.width / 2., screen.height * 0.92), size(px(0.), px(0.))) };
+        let low = row.top() > screen.height / 2.;
+        Some(deferred(div().absolute().left(row.center().x - px(300.)).w(px(600.)).flex().justify_center().map(|d| if low { d.bottom(screen.height - row.top() + px(8.)) } else { d.top(row.bottom() + px(8.)) }).child(
+            div().relative().occlude().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).whitespace_nowrap().child(self.area(Spot::Button(90), true, |_| ())).child(t.text.clone())
+                .child(woke_ui::widgets::button("play-undo").child("Undo").on_click(cx.listener(|this, _, _, cx| this.with(cx, Core::undo)))))).with_priority(3).into_any_element())
+    }
+}
+
+/// "fas fa-route" is the sign "fa-route".
+fn sign(class: &str) -> &str { class.rsplit(' ').next().unwrap_or(class) }
+
+/// A pop-up's ground and frame.
+fn sheet(z: f32) -> Div {
+    div().relative().occlude().bg(PANEL).border_1().border_color(FRAME).rounded(px(2.)).text_size(px(13. * z)).text_color(FG)
+        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 0., 0., 1., ca(0xffe2a0, 0.06), true), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+}
+/// The bright marks in its four corners.
+fn corners(z: f32) -> impl IntoElement {
+    canvas(|_, _, _| (), move |b, _, w, _| {
+        let (long, thin) = (px(10. * z), px(2.));
+        for right in [false, true] { for low in [false, true] {
+            for (wide, tall) in [(long, thin), (thin, long)] {
+                let at = point(if right { b.right() - wide } else { b.left() }, if low { b.bottom() - tall } else { b.top() });
+                w.paint_quad(fill(Bounds::new(at, size(wide, tall)), FRAME_HI));
+            }
+        } }
+    }).absolute().inset_0()
+}
+/// A row of a menu.
+fn choice(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> {
+    div().id(id).flex().items_center().gap(px(8.)).h(px(28.)).px(px(8.)).rounded(px(2.)).body(MD).text_color(FG)
+        .map(|d| if a.disabled { d.opacity(0.45) } else { d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)) })
+        .child(div().w(px(16.)).flex_none().flex().justify_center().child(icon(glyph(sign(&a.icon)), SM).text_color(woke_ui::theme::DIM)))
+        .child(div().flex_1().min_w_0().truncate().child(a.label.clone()))
+        .when(a.checked, |d| d.child(icon(glyph("fa-check"), XS).text_color(ACCENT)))
+}
+/// How far something is, round its icon.
+fn ring(share: f32) -> AnyElement {
+    canvas(|_, _, _| (), move |b, _, w, _| {
+        let (mid, r) = (b.center(), px(16.));
+        let mut arc = |share: f32, colour: Rgba| {
+            if share <= 0. { return }
+            let steps = (share * 48.).ceil().max(1.) as usize;
+            let mut path = PathBuilder::stroke(px(2.5));
+            for i in 0..=steps {
+                let a = share * std::f32::consts::TAU * i as f32 / steps as f32 - std::f32::consts::FRAC_PI_2;
+                let p = point(mid.x + r * a.cos(), mid.y + r * a.sin());
+                if i == 0 { path.move_to(p) } else { path.line_to(p) }
+            }
+            if let Ok(p) = path.build() { w.paint_path(p, colour) }
+        };
+        arc(1., LINE);
+        arc(share.clamp(0., 1.), ACCENT);
+    }).absolute().left(px(-2.)).top(px(-2.)).size(px(36.)).into_any_element()
+}
+
+impl Render for Play {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let screen = window.viewport_size();
+        self.areas.borrow_mut().clear();
+        self.drawn.set(self.drawn.get() + 1);
+        let seen = self.core.active || self.core.found;
+        let row = seen.then(|| self.row(screen, window, cx)).flatten();
+        let toast = seen.then(|| self.toast(screen, cx)).flatten();
+        let menu = self.grip_layer(screen, cx);
+        let me = cx.entity().downgrade();
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(relative(1.45)).text_color(FG).children(row).children(toast).children(menu).children(self.ears(cx))
+            // Drawn after all of it was laid out.
+            .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(cx)); })).absolute().size_0())
+    }
+}

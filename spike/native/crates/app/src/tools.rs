@@ -277,7 +277,6 @@ impl Tools {
         if !on { w.browser.say(flush()) }
     }
     /// Something was clicked on a dock card that the page wrote.
-    #[expect(dead_code, reason = "the dock during play isn't merged yet")]
     pub fn to_dock(&self, what: &Value) {
         if let Some(w) = self.window.as_ref().filter(|w| w.ready) { w.browser.say(woke_pages::event("MAIN->OVERLAY::woke-dock", what.clone())) }
     }

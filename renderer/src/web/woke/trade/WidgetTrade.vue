@@ -116,7 +116,7 @@ import type { ItemTipRef } from '../ui'
 import { moduleIcon } from '../ui/game-icons'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
-import { closeTip, dockIconEl, hideWhilePlaying, openSettingsPage, saveDock, tipClosed } from '../dock/dock'
+import { closeTip, dockIconEl, hideWhilePlaying, openSettingsPage, saveDock, tickWhile, tipClosed } from '../dock/dock'
 import { usePriceIndex } from '../market/price-index'
 import { priceResolver } from '../boss-runs/calc'
 import { useLeagues } from '@/web/background/Leagues'
@@ -261,18 +261,10 @@ const now = shallowRef(Date.now())
 const cardOpen = shallowRef(false)
 const agesOnScreen = computed(() => historyOpen.value && older.value.length > 0 &&
   (cardOpen.value || (wm.active.value && props.config.wmWants === 'show')))
-let clock: ReturnType<typeof setInterval> | undefined
-watch(() => book.offers.length > 0 || agesOnScreen.value, (any) => {
-  clearInterval(clock)
-  clock = undefined
-  if (any) {
-    now.value = Date.now()
-    clock = setInterval(() => {
-      now.value = Date.now()
-      prune(book, now.value)
-    }, 1000)
-  }
-}, { immediate: true })
+const stopClock = tickWhile(() => book.offers.length > 0 || agesOnScreen.value, () => {
+  now.value = Date.now()
+  prune(book, now.value)
+}, 1000)
 
 // --- Client.txt ---
 const dockRef = shallowRef<InstanceType<typeof DockItem> | null>(null)
@@ -644,7 +636,7 @@ onUnmounted(() => {
   stopFollowing?.()
   stopPoe2Prices?.()
   hotkeys.abort()
-  clearInterval(clock)
+  stopClock()
   clearTimeout(lingerTimer)
 })
 

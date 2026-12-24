@@ -23,6 +23,7 @@ use woke_dock::{Dock, DockEvent, Shared};
 use woke_settings::{Settings, keys};
 mod leagues;
 mod place;
+mod play;
 mod ready;
 use futures::StreamExt;
 use futures::channel::mpsc;
@@ -227,6 +228,9 @@ pub struct Overlay {
     noted: Instant,
     dock: Entity<Dock>,
     _dock: [Subscription; 2],
+    /// The icons over the game while you play.
+    play: Entity<woke_dock::play::Play>,
+    _play: Subscription,
     rect: Rect,
     scale: f32,
     /// The player clicked into the overlay, so the game taking focus back closes it.
@@ -272,7 +276,7 @@ impl Overlay {
                 if overlay && window.focused(cx).is_none() { window.focus(&self.keys, cx) }
                 if overlay { self.used = true } else if game && std::mem::take(&mut self.used) && !self.pinned { self.close(cx) }
                 // Only the dock was up: with the game in front there's nothing to show.
-                if game && self.open.is_none() { platform::send(Cmd::Show(false)) }
+                if game && self.open.is_none() { platform::send(Cmd::Show(self.playing(cx))) }
                 if game { self.greet(window, cx) }
                 if game { self.web.read(cx).show_trade(false) } else if overlay && self.open.is_some() { self.web.read(cx).show_trade(true) }
                 self.see_tools(window.viewport_size(), cx);
@@ -306,6 +310,7 @@ impl Overlay {
                 self.host.setup.hotkeys_failed(keys);
             }
         }
+        self.playing(cx);
     }
     /// A key of a tool that has no native window yet.
     fn other(&mut self, target: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -340,6 +345,7 @@ impl Overlay {
         platform::send(Cmd::StashScroll(on("stashScroll")));
         platform::send(Cmd::Hotkeys(s.shortcuts()));
         drop(s);
+        self.play.update(cx, |p, cx| p.settings(cx));
         self.see_tray();
     }
     fn see_tray(&self) {
@@ -461,8 +467,8 @@ impl Overlay {
                 self.tools.read(cx).told();
             }
             Word::Prefs => self.apply_prefs(cx),
-            // For the dock's icons and the filter's strictness: neither is in here yet.
-            Word::Zones(_) => {}
+            // For the filter's strictness too, once it's in here.
+            Word::Zones(lines) => self.play.update(cx, |p, cx| p.log(&lines, cx)),
             Word::Log(line) => self.say(line),
         }
     }
@@ -490,10 +496,10 @@ impl Overlay {
             ToolsEvent::Link(url) => cx.open_url(url),
             ToolsEvent::Slow(Some(name)) => self.note(format!("Opening {name}…"), window, cx),
             ToolsEvent::Slow(None) => if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) },
-            // The dock takes it once its part for playing is in here.
-            ToolsEvent::Dock(_) => {}
+            ToolsEvent::Dock(icons) => self.play.update(cx, |p, cx| p.from_page(icons.clone(), cx)),
             ToolsEvent::Log(line) => self.say(line.clone()),
         }
+        self.playing(cx);
     }
     fn save_settings(&self) {
         if !self.trial { self.host.save(&self.settings.borrow().value) }
@@ -521,6 +527,7 @@ impl Overlay {
         }
         self.game = game;
         self.settings.borrow_mut().game = settings_game(game);
+        self.play.update(cx, |p, cx| p.game(settings_game(game), cx));
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
         let books = cx.background_spawn(async move { Books::read(game).map(Arc::new) });
@@ -578,6 +585,7 @@ impl Overlay {
                     Some(Shown::Loot(_) | Shown::Rule { .. } | Shown::Note(_) | Shown::Ready) | None => {}
                 }
                 this.loot_prices(cx);
+                this.price_play(cx);
             });
             if told.is_err() { break }
         }).detach();
@@ -1116,7 +1124,7 @@ impl Overlay {
         }
         platform::send(Cmd::StopTrack);
         // The dock stays while the overlay has the keyboard.
-        platform::send(Cmd::Show(self.active));
+        platform::send(Cmd::Show(self.playing(cx) || self.active));
         cx.notify();
     }
     /// Closed by the player: the game gets the keyboard back.
@@ -1128,7 +1136,7 @@ impl Overlay {
         self.web.update(cx, |w, _| w.close_trade());
         // Already on its way back: the dock doesn't flash up in between.
         self.active = false;
-        if self.open.is_some() { self.close(cx) } else { platform::send(Cmd::Show(false)) }
+        if self.open.is_some() { self.close(cx) } else { platform::send(Cmd::Show(self.playing(cx))) }
         cx.notify();
         platform::send(Cmd::FocusGame);
     }
@@ -1189,6 +1197,7 @@ impl Render for Overlay {
                     .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.leave(cx))))
             }))
             .children(self.dock_up().then(|| self.dock.clone()))
+            .child(self.play.clone())
             .children(self.open.as_ref().map(|o| {
                 mark("render");
                 let place = match &o.shown {
@@ -1326,6 +1335,7 @@ pub fn run(args: &[String]) {
                 // A box that had the keyboard is gone: Escape and the overlay's key still work.
                 cx.on_focus_lost(window, |this: &mut Overlay, w, cx| w.focus(&this.keys, cx)),
             ];
+            let (play, _play) = play::new(settings.clone(), window, cx);
             let web = cx.new(Web::new);
             let _web = cx.subscribe(&web, |this: &mut Overlay, _, e: &WebEvent, cx| match e {
                 WebEvent::SignIn(how) => this.signed_in(*how, cx),
@@ -1335,7 +1345,7 @@ pub fn run(args: &[String]) {
             let _tools = cx.subscribe_in(&tools, window, |this: &mut Overlay, _, e: &ToolsEvent, w, cx| this.tool_said(e, w, cx));
             Overlay {
                 host, found: false, titled, greeting: false, tools, _tools, web, _web, signing_in: None,
-                text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock,
+                text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock, play, _play,
                 span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, clusters: None, filter: None, rule: None, judged: None, pricing: None, count: 0, log,
             }
         }));

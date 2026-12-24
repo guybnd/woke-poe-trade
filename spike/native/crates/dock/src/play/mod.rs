@@ -1,0 +1,506 @@
+//! The icons over the game while you play: one row, a card for each on hover,
+//! its messages in a strip beside it, and cards pinned on screen. After
+//! dock/*.vue and pins/*.vue.
+//!
+//! Three layers: `Core` decides (no drawing in it), `view` draws it, `tools`
+//! are the icons drawn natively. What today's page keeps comes in with
+//! `Core::from_page`: its icons are drawn here too, their cards by the page.
+pub mod facts;
+pub mod look;
+pub mod pins;
+pub mod row;
+pub mod shelf;
+pub mod tools;
+mod view;
+pub mod zone;
+#[cfg(test)]
+mod tests;
+
+pub use view::{HitArea, Play};
+
+use facts::Facts;
+use look::{FromPage, Group, Look, Shown, known};
+use pins::{Pins, Where};
+use row::{Away, Click, For, Row, Undo};
+use serde_json::{Value, json};
+use shelf::Message;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use woke_net::prices::{PriceBook, PriceUnit, Rates};
+use woke_settings::{Game, Settings};
+use zone::{Said, Zone};
+
+use crate::Shared;
+
+/// An icon's name, one of `row::ORDER`.
+pub type Id = &'static str;
+
+pub enum PlayEvent {
+    /// The settings changed: save them, and set the hotkeys again.
+    Changed,
+    /// The pins, as today's app keeps them, to store under `pins::KEY`.
+    Pins(String),
+    /// Where the mouse matters now, for `set_hit_areas`.
+    Areas(Vec<HitArea>),
+    /// Something of ours is to be seen while you play, for `set_shown_without_focus`.
+    Shown(bool),
+    /// The overlay opens, with this window.
+    Open(i64),
+    /// The overlay opens, at this page of the settings.
+    Settings(String),
+    /// Typed into the stash's search.
+    Search(String),
+    Copy(String),
+    /// Show me: the news line's own place, by its id.
+    ShowNews(String),
+    /// For the page whose icon it is.
+    Page(Value),
+    /// The loot filter: "level" with its number, "auto", "reload" and so on.
+    Filter(String, String),
+}
+
+/// What every tool may look at.
+pub struct World {
+    pub settings: Shared,
+    pub facts: &'static Facts,
+    pub zone: Zone,
+    /// The overlay has the keyboard.
+    pub active: bool,
+    /// Milliseconds, as JavaScript counts them; and this PC's minutes from UTC.
+    pub now: f64,
+    pub offset: f64,
+    pub prices: Option<Arc<PriceBook>>,
+    pub league: String,
+    out: Vec<PlayEvent>,
+}
+impl World {
+    pub fn say(&mut self, e: PlayEvent) { self.out.push(e) }
+    pub fn poe2(&self) -> bool { self.facts.poe2 }
+    pub fn rates(&self) -> Rates {
+        let s = self.settings.borrow();
+        let pick = match s.value["woke"]["priceUnit"][if self.poe2() { "poe2" } else { "poe1" }].as_str() { Some("chaos") => PriceUnit::Chaos, Some("div") => PriceUnit::Divine, _ => PriceUnit::Exalt };
+        self.prices.as_ref().map_or(Rates { pick, ..Default::default() }, |b| b.rates(pick))
+    }
+    pub fn change(&mut self, f: impl FnOnce(&mut Settings)) {
+        f(&mut self.settings.borrow_mut());
+        self.say(PlayEvent::Changed);
+    }
+}
+
+/// An icon drawn natively.
+pub trait Tool {
+    fn id(&self) -> Id;
+    fn look(&self, w: &World) -> Look;
+    fn card(&self, w: &World, ink: &view::Ink) -> gpui::AnyElement;
+    /// A click on something of its own, by the name it gave it.
+    fn act(&mut self, _act: &str, _arg: &str, _w: &mut World) {}
+    /// Its card opened or shut.
+    fn opened(&mut self, _on: bool, _w: &mut World) {}
+    /// Something from the app, by its name.
+    fn told(&mut self, _what: &str, _value: &Value, _w: &mut World) {}
+}
+
+/// Rests on an icon this long before its card opens, and stays this long after the mouse left.
+const OPEN_AFTER: f64 = 120.;
+const CLOSE_AFTER: f64 = 250.;
+/// Reading the log at the start counts old things again.
+const WAKE_AFTER: f64 = 20_000.;
+const TOAST: f64 = 10_000.;
+/// How often a counting line is drawn again.
+const TICK: f64 = 500.;
+
+/// Parts of the screen the mouse can be on.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Spot { Icon(Id), Card(Id), Menu(Id), Pin(Id), /** A button of the shelf, or the note. */ Button(u32), Grip }
+impl Spot {
+    pub fn number(self) -> u32 {
+        let at = |id| row::order(id) as u32;
+        match self { Spot::Grip => 1, Spot::Icon(i) => 100 + at(i), Spot::Card(i) => 200 + at(i), Spot::Menu(i) => 300 + at(i), Spot::Pin(i) => 400 + at(i), Spot::Button(n) => 500 + n }
+    }
+    pub fn of(n: u32) -> Option<Spot> {
+        let id = row::ORDER.get(n as usize % 100).copied();
+        Some(match n / 100 { 0 if n == 1 => Spot::Grip, 1 => Spot::Icon(id?), 2 => Spot::Card(id?), 3 => Spot::Menu(id?), 4 => Spot::Pin(id?), n5 if n5 >= 5 => Spot::Button(n - 500), _ => return None })
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Held { /** Until the overlay shuts. */ Click, Key }
+#[derive(Default)]
+struct Lines { list: Vec<Message>, closed: Vec<(String, String)> }
+pub enum Back { Icons(Undo, Value), Module(String) }
+pub struct Toast { pub id: Id, pub text: String, until: f64, back: Back }
+
+pub struct Core {
+    pub world: World,
+    tools: Vec<Box<dyn Tool>>,
+    page: HashMap<Id, Look>,
+    shown: Vec<Shown>,
+    lines: HashMap<Id, Lines>,
+    away: Away,
+    pub pins: Pins,
+    pub pin_scale: f32,
+    over: HashSet<Spot>,
+    card: Option<Id>,
+    menu: Option<Id>,
+    held: HashMap<Id, Held>,
+    due: HashMap<Id, (f64, bool)>,
+    /// Cards their tool was told of.
+    open: Vec<Id>,
+    woke: HashMap<Id, u32>,
+    started: f64,
+    /// The rest of the shelf's lines are folded out.
+    pub all_lines: bool,
+    pub asking: Option<Id>,
+    pub toast: Option<Toast>,
+    /// The game's window is there; the overlay has the keyboard; a window that covers everything is open.
+    pub found: bool,
+    pub active: bool,
+    pub blocked: bool,
+    seen: bool,
+}
+
+impl Core {
+    pub fn new(settings: Shared, now: f64, offset: f64) -> Core {
+        let game = settings.borrow().game;
+        let mut c = Core {
+            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, prices: None, league: String::new(), out: vec![] },
+            tools: tools::all(game), page: HashMap::new(), shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100.,
+            over: HashSet::new(), card: None, menu: None, held: HashMap::new(), due: HashMap::new(), open: vec![], woke: HashMap::new(), started: now,
+            all_lines: false, asking: None, toast: None, found: false, active: false, blocked: false, seen: false,
+        };
+        c.look_again();
+        c
+    }
+    /// The other game started, or its settings were read again.
+    pub fn game(&mut self, game: Game) {
+        self.world.facts = Facts::of(game);
+        self.world.zone = Zone::default();
+        self.world.prices = None;
+        self.tools = tools::all(game);
+        self.page.clear();
+        self.lines.clear();
+        self.away = Away::default();
+        (self.card, self.menu, self.toast, self.asking) = (None, None, None, None);
+        self.held.clear();
+        self.due.clear();
+        self.open.clear();
+        self.woke.clear();
+        self.started = self.world.now;
+        self.look_again();
+    }
+    pub fn said(&mut self) -> Vec<PlayEvent> { std::mem::take(&mut self.world.out) }
+
+    // ---- what there is ----
+
+    /// Asks every tool what it shows. After anything that may have changed it.
+    pub fn look_again(&mut self) {
+        let mut looks: Vec<(Id, Look)> = self.tools.iter().map(|t| (t.id(), t.look(&self.world))).collect();
+        for (id, l) in &self.page { if !looks.iter().any(|(own, _)| own == id) { looks.push((id, l.clone())) } }
+        for (id, l) in &looks {
+            let was = self.woke.insert(id, l.wake).unwrap_or(0);
+            // A problem in the toolkit is told at once, the first minute too.
+            if l.wake > was && (*id == "toolkit" || self.world.now - self.started > WAKE_AFTER) && self.away.wake(&mut self.world.settings.borrow_mut(), id) { self.world.say(PlayEvent::Changed) }
+        }
+        {
+            let s = self.world.settings.borrow();
+            let row = Row::of(&s);
+            for (id, l) in &looks { if !l.show { self.lines.remove(id); } }
+            self.shown = looks.into_iter().filter(|(id, l)| l.show && !row.hidden(id) && !self.away.is(&s, id, self.world.now)).map(|(id, look)| Shown { id, look }).collect();
+        }
+        let here = |id: &Id| self.shown.iter().any(|s| s.id == *id);
+        self.held.retain(|id, _| here(id));
+        self.due.retain(|id, _| here(id));
+        self.card = self.card.filter(here);
+        self.menu = self.menu.filter(here);
+        self.asking = self.asking.filter(here);
+        self.tell_open();
+    }
+    pub fn shown(&self) -> &[Shown] { &self.shown }
+    pub fn look(&self, id: Id) -> Option<&Look> { self.shown.iter().find(|s| s.id == id).map(|s| &s.look) }
+    pub fn groups(&self) -> Vec<Group<'_>> { if self.blocked { vec![] } else { look::groups(&self.shown, |id| self.pins.has(id)) } }
+    /// Pins whose icon could show: a card is never up where its icon isn't.
+    pub fn pinned(&self) -> Vec<(usize, Id)> {
+        if self.blocked { return vec![] }
+        self.pins.0.iter().enumerate().filter_map(|(i, p)| Some((i, known(p.shows())?))).filter(|(_, id)| self.shown.iter().any(|s| s.id == *id)).collect()
+    }
+    pub fn native(&self, id: Id) -> bool { self.tools.iter().any(|t| t.id() == id) }
+    fn tool(&self, id: Id) -> Option<&dyn Tool> { self.tools.iter().find(|t| t.id() == id).map(|t| &**t) }
+    pub fn place(&self) -> Where { Where::of(self.world.zone.kind) }
+    /// Anything to be seen while the game has the keyboard.
+    pub fn wanted(&self) -> bool { self.found && !self.active && (!self.groups().is_empty() || !self.pinned().is_empty()) }
+    pub fn lines(&self) -> (Vec<(Id, Message)>, usize) {
+        let owners: Vec<(Id, &[Message])> = self.groups().iter().flat_map(|g| std::iter::once(&g.host).chain(&g.extras).filter_map(|s| Some((s.id, self.lines.get(s.id)?.list.as_slice())))).collect();
+        shelf::lines(&owners, self.world.now, self.all_lines)
+    }
+    pub fn away(&self) -> Vec<(Id, String)> { self.away.list(&self.world.settings.borrow(), self.world.now) }
+
+    // ---- what comes in ----
+
+    /// Lines of the game's log. `live`: written now, not read back.
+    pub fn log(&mut self, lines: &[String], live: bool) {
+        let mut moved = false;
+        for said in lines.iter().filter_map(|l| zone::read(l, self.world.poe2())) {
+            let w = &mut self.world;
+            if w.zone.hear(w.facts, &said, live) {
+                moved = true;
+                self.away.moved(&self.world.zone);
+            }
+            if said == Said::Opening { moved = true }
+        }
+        if moved { self.look_again() }
+    }
+    /// What the page keeps, whole every time: `{icons: [{id, title, show, …, lines}],
+    /// problems: [{key, text}]}`.
+    pub fn from_page(&mut self, all: &Value) {
+        if all["problems"].is_array() && let Some(t) = self.tools.iter_mut().find(|t| t.id() == "toolkit") { t.told("problems", &all["problems"], &mut self.world) }
+        let Some(list) = all["icons"].as_array() else { return self.look_again() };
+        self.page.clear();
+        for v in list {
+            let Ok(p) = serde_json::from_value::<FromPage>(v.clone()) else { continue };
+            let Some(id) = known(&p.id).filter(|id| !self.native(id)) else { continue };
+            let list = p.lines.into_iter().map(|l| Message { key: l.key, text: l.text, at: l.at, until: l.until.unwrap_or(f64::INFINITY), ms: l.ms.unwrap_or(f64::INFINITY) }).collect();
+            self.lines.entry(id).or_default().list = list;
+            self.page.insert(id, p.look);
+        }
+        let page = &self.page;
+        let tools = &self.tools;
+        self.lines.retain(|id, _| page.contains_key(id) || tools.iter().any(|t| t.id() == *id));
+        self.look_again();
+    }
+    /// The app tells a tool something: health lines, the filter's state.
+    pub fn tell(&mut self, id: Id, what: &str, value: &Value) {
+        if let Some(t) = self.tools.iter_mut().find(|t| t.id() == id) { t.told(what, value, &mut self.world) }
+        self.look_again();
+    }
+    pub fn set_prices(&mut self, book: Option<Arc<PriceBook>>) { self.world.prices = book; self.look_again() }
+    /// A line in the shelf, when its icon shows and its pop-ups are on. No time: the usual one.
+    pub fn peek(&mut self, id: Id, key: &str, text: &str, ms: Option<f64>) {
+        let usual = {
+            let s = self.world.settings.borrow();
+            if !Row::of(&s).peeks(id) || self.look(id).is_none() { return }
+            Row::of(&s).message_ms()
+        };
+        let l = self.lines.entry(id).or_default();
+        if !shelf::stays_closed(&l.closed, key, text) { shelf::put(&mut l.list, key, text, self.world.now, ms.unwrap_or(usual)) }
+    }
+    pub fn close_line(&mut self, id: Id, key: &str) {
+        if !self.native(id) { self.world.say(PlayEvent::Page(json!({ "id": id, "do": "close", "key": key }))) }
+        let l = self.lines.entry(id).or_default();
+        if let Some(i) = l.list.iter().position(|m| m.key == key) {
+            let m = l.list.remove(i);
+            l.closed.push((m.key, m.text));
+            if l.closed.len() > 20 { l.closed.remove(0); }
+        }
+        if self.lines().0.len() <= shelf::SHOWN { self.all_lines = false }
+    }
+    pub fn state(&mut self, found: bool, active: bool, blocked: bool) {
+        if self.active && !active { self.held.retain(|_, h| *h == Held::Key) }
+        if self.active != active { self.over.clear(); self.due.clear(); (self.card, self.menu) = (None, None) }
+        (self.found, self.active, self.blocked) = (found, active, blocked);
+        self.world.active = active;
+        self.look_again();
+    }
+
+    // ---- the mouse ----
+
+    fn on(&self, id: Id) -> bool { [Spot::Icon(id), Spot::Card(id), Spot::Menu(id)].iter().any(|s| self.over.contains(s)) }
+    pub fn is_over(&self, s: Spot) -> bool { self.over.contains(&s) }
+    /// The mouse is on these and nothing else of ours.
+    pub fn mouse(&mut self, over: HashSet<Spot>) -> bool {
+        if over == self.over { return false }
+        let ids: Vec<Id> = self.shown.iter().map(|s| s.id).collect();
+        let was: Vec<bool> = ids.iter().map(|id| self.on(id)).collect();
+        self.over = over;
+        for (id, was) in ids.into_iter().zip(was) {
+            let on = self.on(id);
+            if on != was { self.rested(id, on) }
+        }
+        self.tell_open();
+        true
+    }
+    pub fn mouse_on(&mut self, s: Spot, on: bool) -> bool {
+        let mut over = self.over.clone();
+        if on { over.insert(s); } else { over.remove(&s); }
+        self.mouse(over)
+    }
+    fn rested(&mut self, id: Id, on: bool) {
+        self.due.remove(id);
+        // Its card is up as a pin: nothing to open here, but its menu still shuts.
+        if self.menu == Some(id) { if !on { self.due.insert(id, (self.world.now + CLOSE_AFTER, false)); } return }
+        if self.pins.has(id) { if self.card == Some(id) { self.card = None } return }
+        if on == (self.card == Some(id)) || (on && !Row::of(&self.world.settings.borrow()).hover_opens()) { return }
+        self.due.insert(id, (self.world.now + if on { OPEN_AFTER } else { CLOSE_AFTER }, on));
+    }
+    fn show_card(&mut self, id: Id) { self.due.clear(); (self.card, self.menu) = (Some(id), None); self.tell_open() }
+    pub fn close(&mut self) { self.due.clear(); (self.card, self.menu) = (None, None); self.tell_open() }
+    pub fn is_open(&self, id: Id) -> bool { !self.pins.has(id) && self.menu != Some(id) && (self.card == Some(id) || self.held.contains_key(id)) }
+    pub fn menu(&self) -> Option<Id> { self.menu }
+    pub fn right(&mut self, id: Id) { self.due.clear(); (self.card, self.menu) = (None, Some(id)); self.tell_open() }
+    /// The row's middle stays put meanwhile.
+    pub fn busy(&self) -> bool { self.card.is_some() || self.menu.is_some() || self.over.iter().any(|s| matches!(s, Spot::Icon(_) | Spot::Card(_) | Spot::Menu(_))) }
+
+    /// The left button on an icon while the game has the keyboard. `taken`: the game didn't get it.
+    /// True: the overlay opens with it, so the button coming up isn't another click.
+    pub fn press(&mut self, id: Id, taken: bool) -> bool {
+        let Some(l) = self.look(id) else { return false };
+        let (own, window) = (l.game_click, l.wm_id);
+        let hover = Row::of(&self.world.settings.borrow()).hover_opens();
+        match row::click(own, window.is_some(), hover) {
+            Click::Card => { if !self.pins.has(id) { self.toggle_card(id) } false }
+            // The game got it too: you may be walking off, or using a skill.
+            _ if !taken => false,
+            Click::Game => { self.act(id, "game-click", ""); false }
+            Click::Window => { self.open_window(id); true }
+        }
+    }
+    fn toggle_card(&mut self, id: Id) {
+        if self.is_open(id) { self.held.remove(id); self.close() } else { self.show_card(id) }
+    }
+    /// A click on an icon with the overlay open.
+    pub fn click(&mut self, id: Id) {
+        let Some(l) = self.look(id) else { return };
+        let (hold, window) = (l.pinnable, l.wm_id);
+        if window.is_none() { self.show_card(id) } else { self.close() }
+        if hold && self.held.remove(id).is_none() { self.held.insert(id, Held::Click); }
+        self.activate(id, window);
+        self.tell_open();
+    }
+    fn activate(&mut self, id: Id, window: Option<i64>) {
+        self.act(id, "activate", "");
+        if let Some(w) = window { self.world.say(PlayEvent::Open(w)) }
+    }
+    pub fn open_window(&mut self, id: Id) {
+        let window = self.look(id).and_then(|l| l.wm_id);
+        self.held.remove(id);
+        self.close();
+        self.activate(id, window);
+    }
+    /// A key, or a shelf line's icon: its card stays until asked again.
+    pub fn hold(&mut self, id: Id) {
+        let id = self.look(id).and_then(|l| l.into.as_deref()).and_then(known).filter(|h| self.look(h).is_some()).unwrap_or(id);
+        if self.look(id).is_none() { return }
+        if self.held.remove(id).is_none() { self.held.insert(id, Held::Key); }
+        self.tell_open();
+    }
+    /// Something in a card, a menu or a head was clicked.
+    pub fn act(&mut self, id: Id, act: &str, arg: &str) {
+        match self.tools.iter_mut().find(|t| t.id() == id) {
+            Some(t) => t.act(act, arg, &mut self.world),
+            None => self.world.say(PlayEvent::Page(json!({ "id": id, "do": act, "arg": arg }))),
+        }
+        self.look_again();
+    }
+    fn tell_open(&mut self) {
+        let mut now: Vec<Id> = vec![];
+        for g in look::groups(&self.shown, |id| self.pins.has(id)) { if self.is_open(g.host.id) { now.push(g.host.id); now.extend(g.extras.iter().map(|e| e.id)) } }
+        now.extend(self.pinned().into_iter().map(|p| p.1));
+        if now == self.open { return }
+        let was = std::mem::replace(&mut self.open, now.clone());
+        for (id, on) in was.iter().filter(|i| !now.contains(i)).map(|i| (*i, false)).chain(now.iter().filter(|i| !was.contains(i)).map(|i| (*i, true))) {
+            match self.tools.iter_mut().find(|t| t.id() == id) {
+                Some(t) => t.opened(on, &mut self.world),
+                None => self.world.say(PlayEvent::Page(json!({ "id": id, "do": "open", "on": on }))),
+            }
+        }
+    }
+
+    // ---- the menu ----
+
+    pub fn here(&self) -> String {
+        let p = zone::Here::of(&self.world.zone).phrase;
+        p[..1].to_uppercase() + &p[1..]
+    }
+    /// The module a menu can turn off.
+    pub fn module(&self, id: Id) -> Option<(String, String)> {
+        let own = if id == "trade-live" { "trade-searches" } else { id };
+        let s = self.world.settings.borrow();
+        s.book().modules.iter().find(|m| m.id == own && self.world.facts.modules.contains(&m.id)).map(|m| (m.id.clone(), m.name.clone()))
+    }
+    pub fn name(&self, id: Id) -> String { self.world.facts.icons.get(id).filter(|_| id != "pob-builds").map(|i| i.name.clone()).or_else(|| self.look(id).map(|l| l.title.clone())).unwrap_or_default() }
+    pub fn dismiss(&mut self, id: Id, how: For) {
+        self.close();
+        let Some(title) = self.look(id).map(|l| l.title.clone()) else { return };
+        let mut ids = vec![id];
+        for g in self.groups() { if g.host.id == id { ids.extend(g.extras.iter().map(|e| e.id)) } }
+        // For good, also what folds into it but isn't there now, or it would turn up later as its own icon.
+        if how == For::Always { ids.extend(self.page.iter().filter(|(_, l)| l.into.as_deref() == Some(id)).map(|(i, _)| *i)) }
+        ids.sort_unstable();
+        ids.dedup();
+        let seen = self.world.settings.borrow().value["woke"]["seenNews"].clone();
+        if how == For::Always && id == "whats-new" { self.act(id, "all", "") }
+        let w = &mut self.world;
+        let (said, undo) = self.away.put(&mut w.settings.borrow_mut(), &ids, how, &w.zone, w.now, w.offset);
+        w.say(PlayEvent::Changed);
+        self.toast = Some(Toast { id, text: format!("{title} dismissed {said}"), until: self.world.now + TOAST, back: Back::Icons(undo, seen) });
+        self.look_again();
+    }
+    pub fn turn_off(&mut self, id: Id) {
+        self.close();
+        let Some((module, name)) = self.module(id) else { return };
+        self.world.change(|s| s.set_module(&module, false));
+        self.toast = Some(Toast { id, text: format!("{name} turned off"), until: self.world.now + TOAST, back: Back::Module(module) });
+        self.look_again();
+    }
+    pub fn undo(&mut self) {
+        match self.toast.take().map(|t| t.back) {
+            Some(Back::Icons(u, seen)) => {
+                self.away.undo(&mut self.world.settings.borrow_mut(), u);
+                if !seen.is_null() { self.world.settings.borrow_mut().value["woke"]["seenNews"] = seen }
+                self.world.say(PlayEvent::Changed);
+            }
+            Some(Back::Module(m)) => self.world.change(|s| s.set_module(&m, true)),
+            None => return,
+        }
+        self.look_again();
+    }
+    pub fn bring_back(&mut self, id: Id) {
+        self.away.back(&mut self.world.settings.borrow_mut(), id);
+        self.world.say(PlayEvent::Changed);
+        self.look_again();
+    }
+
+    // ---- pins ----
+
+    pub fn pin(&mut self, id: Id, at: Option<pins::Spot>) {
+        let Some(l) = self.look(id) else { return };
+        let (title, icon) = (l.title.clone(), l.icon.clone());
+        self.held.remove(id);
+        self.close();
+        self.pins.add(id, &title, &icon, at, self.place());
+        self.pins_changed();
+    }
+    pub fn unpin(&mut self, id: Id) { self.pins.remove(&Pins::id(id)); self.pins_changed() }
+    pub fn pins_changed(&mut self) { let t = self.pins.text(); self.world.say(PlayEvent::Pins(t)); self.tell_open() }
+
+    // ---- the clock ----
+
+    /// When something here changes by itself, if it does.
+    pub fn next(&self) -> Option<f64> {
+        let now = self.world.now;
+        let mut at: Vec<f64> = self.due.values().map(|d| d.0).collect();
+        at.extend(self.toast.as_ref().map(|t| t.until));
+        at.extend(self.away.next(&self.world.settings.borrow(), now).map(|t| t + 50.));
+        // Lines count down only where they're seen.
+        if (self.found || self.active) && self.lines().0.iter().any(|l| l.1.until.is_finite()) { at.push(now + TICK) }
+        at.into_iter().min_by(f64::total_cmp)
+    }
+    pub fn tick(&mut self, now: f64) {
+        self.world.now = now;
+        let due: Vec<(Id, bool)> = self.due.iter().filter(|(_, d)| d.0 <= now).map(|(id, d)| (*id, d.1)).collect();
+        for (id, on) in due {
+            self.due.remove(id);
+            if on { self.show_card(id) } else {
+                if self.card == Some(id) { self.card = None }
+                if self.menu == Some(id) { self.menu = None }
+            }
+        }
+        if self.toast.as_ref().is_some_and(|t| t.until <= now) { self.toast = None }
+        for l in self.lines.values_mut() { l.list.retain(|m| m.until > now) }
+        self.look_again();
+    }
+    /// What the app needs to know after any of this: whether we're to be seen.
+    pub fn see(&mut self) {
+        let on = self.wanted();
+        if on != std::mem::replace(&mut self.seen, on) { self.world.say(PlayEvent::Shown(on)) }
+    }
+}
