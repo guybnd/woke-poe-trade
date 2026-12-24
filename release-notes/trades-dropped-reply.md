@@ -1,0 +1,1 @@
+- **Trades:** a reply the game never got, because it wasn't in front, no longer counts as sent. Its step stays to do and the offer says so, so you can click it again.

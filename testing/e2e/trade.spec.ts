@@ -92,6 +92,63 @@ test('the trade card lists offers with the stash spot, and its buttons send repl
   await expect.poll(() => fakeApp.game.chat.at(-1)).toBe('@xXLeagueStartXx Sorry, 10 × Divine Orb is already sold.')
 })
 
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`a line the game didn't take leaves its step to do (${game})`, async ({ overlay, fakeApp }) => {
+    await overlay.boot({ game, widgets: [TRADE] })
+    const whisper = '2026/11/04 21:40:00 1 2 [INFO Client 1] @From Kaltenhalt: Hi, I would like to buy your Tabula Rasa Simple Robe listed for 5 chaos in Standard (stash tab "Sale"; position: left 1, top 1)'
+    await overlay.log([game === 'poe2' ? whisper.replace('Tabula Rasa Simple Robe listed for 5 chaos', 'Tabula Rasa Garment listed for 5 exalted') : whisper])
+    await overlay.hoverDockIcon('trade')
+    const row = overlay.dockIcon('trade').locator('[data-offer="Kaltenhalt"]')
+    const dropped = (text: string) => { fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { text } } } as never) }
+    await row.locator('[data-reply="invite"]').click()
+    await expect(row.locator('[data-reply="invite"]')).toHaveAttribute('data-step-state', 'done')
+    dropped('/invite Kaltenhalt')
+    await expect(row.locator('[data-reply="invite"]')).toHaveAttribute('data-step-state', 'now')
+    await expect(row.locator('[data-unsent]')).toBeVisible()
+    await overlay.snap(`trade card, a line that wasn't sent (${game})`)
+    // Somebody else's line is no news here. (Here the first one did go out: let it end.)
+    await overlay.page.waitForTimeout(700)
+    await row.locator('[data-reply="invite"]').click()
+    await expect(row.locator('[data-unsent]')).toHaveCount(0)
+    dropped('/itemfilter woke')
+    await overlay.page.waitForTimeout(700)
+    await expect(row.locator('[data-reply="invite"]')).toHaveAttribute('data-step-state', 'done')
+    // One that closed the offer: it's open again.
+    await row.locator('[data-reply="sold"]').click()
+    await expect.poll(() => fakeApp.game.chat.length).toBe(3)
+    dropped(fakeApp.game.chat.at(-1)!)
+    await expect(row.locator('[data-unsent]')).toBeVisible()
+    await expect(row.locator('[data-reply="trade"]')).toHaveAttribute('data-step-state', 'now')
+    const histories = () => ['woke-offer-history', 'woke-offer-history-poe2'].map(d => path.join(fakeApp.opts.userData, d))
+      .filter(d => fs.existsSync(d)).flatMap(d => fs.readdirSync(d).map(f => fs.readFileSync(path.join(d, f), 'utf8'))).join()
+    await expect.poll(histories).not.toContain('Kaltenhalt')
+    // The offer moved on by itself: nothing left to say.
+    await overlay.log(['2026/11/04 21:41:00 1 2 [INFO Client 1] : Kaltenhalt has joined the area.'])
+    await expect(row.locator('[data-unsent]')).toHaveCount(0)
+  })
+}
+
+test('two lines on their way when the game never comes: both steps are taken back, folded rows say so', async ({ overlay, fakeApp }) => {
+  await overlay.boot({ widgets: [TRADE] })
+  await overlay.log(upTo('#Spammer'))
+  await overlay.hoverDockIcon('trade')
+  const icon = overlay.dockIcon('trade')
+  const dropped = (text: string) => { fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { text } } } as never) }
+  const row = icon.locator('[data-offer="Kaltenhalt"]')
+  await row.locator('[data-reply="invite"]').click()
+  await overlay.page.waitForTimeout(510)
+  await row.locator('[data-reply="invite"]').click()
+  dropped('/invite Kaltenhalt')
+  dropped('/invite Kaltenhalt')
+  await expect(row.locator('[data-reply="invite"]')).toHaveAttribute('data-step-state', 'now')
+  await expect(row.locator('[data-status="unsent"]')).toBeVisible()
+  // Folded, the icon still says it.
+  await row.locator('button').first().click()
+  await expect(row.locator('[data-reply="invite"]')).toHaveCount(0)
+  await expect(row.locator('[data-status="unsent"]')).toHaveAttribute('title', 'not sent')
+  await overlay.snap('trade card, folded row that was not sent')
+})
+
 test('offers close on click, show the next step on hover, and a dismissed one can be reopened', async ({ overlay, fakeApp }) => {
   await overlay.boot({ widgets: [TRADE] })
   await overlay.log(upTo('#Spammer'))
