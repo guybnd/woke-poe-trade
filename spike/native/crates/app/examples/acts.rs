@@ -15,6 +15,7 @@
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
@@ -34,6 +35,8 @@ static DOWN: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
 /// The same of the other program's window.
 static OTHER: Mutex<Vec<String>> = Mutex::new(vec![]);
 static ITEM: Mutex<String> = Mutex::new(String::new());
+/// How long the stand-in takes to copy it, in ms.
+static LAG: AtomicU64 = AtomicU64::new(0);
 static SAID: Mutex<Vec<String>> = Mutex::new(vec![]);
 /// What the app last said keeps its window over the game.
 static HOLDS: Mutex<String> = Mutex::new(String::new());
@@ -84,7 +87,10 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             got(format!("{}{}", if again { "again " } else { "+" }, name(vk)));
             if unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0 && !again {
                 if vk == b'V' as u16 { got(format!("paste[{}]", text(h))) }
-                if vk == b'C' as u16 { let item = ITEM.lock().unwrap().clone(); if game && !item.is_empty() { put_text(h, &item) } }
+                if vk == b'C' as u16 { let item = ITEM.lock().unwrap().clone(); if game && !item.is_empty() {
+                    let (lag, to) = (LAG.load(Ordering::Relaxed), h.0 as isize);
+                    if lag == 0 { put_text(h, &item) } else { std::thread::spawn(move || { wait(lag); put_text(HWND(to as *mut _), &item) }); }
+                } }
             }
         }
         WM_KEYUP | WM_SYSKEYUP => { if game { DOWN.lock().unwrap().remove(&vk); } got(format!("-{}", name(vk))) }
@@ -691,6 +697,113 @@ fn items(t: &mut Try, files: &[std::path::PathBuf]) {
     t.say("no item under the mouse: the clipboard is as it was", now == "MINE" && s.iter().any(|l| l.contains("no item text")), format!("{now:?}, {s:?}"));
 }
 
+/// The overlay opens, and Windows leaves the front with the game.
+fn refused(t: &mut Try, other: HWND) {
+    fn opened(t: &mut Try) { t.fresh(); t.tell("refuse on"); t.tell("open"); wait(500); }
+    fn is_open(t: &mut Try) -> bool { said(); t.tell("state"); said().iter().any(|l| l.contains("did state: ") && l.contains("active=true")) }
+    t.tell("restore on");
+    opened(t);
+    let open = is_open(t);
+    t.say("refused the front, the overlay is open over the game, which keeps the keyboard", open && overlay_shows(t.pid) && t.playing(), format!("open: {open}, in front {}", who()));
+    combo(&[VK_F5]);
+    wait(1200);
+    let (g, open) = (got(), is_open(t));
+    t.say("F5 works there: its line reaches the game once, and the overlay shuts", pastes(&g) == 1 && has(&g, "paste[/hideout]") && !open && t.playing(), format!("open: {open}, game {g:?}"));
+    t.stuck("F5 with a refused overlay");
+    opened(t);
+    got();
+    t.tell("stash life");
+    wait(1200);
+    let (g, open) = (got(), is_open(t));
+    t.say("so does a page's stash search", pastes(&g) == 1 && has(&g, "paste[life]") && !open && t.playing(), format!("open: {open}, game {g:?}"));
+    opened(t);
+    t.tell("refuse off");
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(700);
+    let shut = !is_open(t) && t.playing();
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(700);
+    t.say("its key shuts it, and the next press gets the front", shut && t.ours(), format!("shut: {shut}, in front {}", who()));
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(700);
+    opened(t);
+    to_front(other);
+    wait(700);
+    got();
+    OTHER.lock().unwrap().clear();
+    combo(&[VK_F5]);
+    wait(700);
+    let (g, o, shows) = (got(), std::mem::take(&mut *OTHER.lock().unwrap()), overlay_shows(t.pid));
+    t.say("then to another program: the overlay is gone and the hotkeys are that program's", g.is_empty() && has(&o, "+F5") && !shows && front() == other, format!("shows: {shows}, game {g:?}, other {o:?}"));
+    t.tell("refuse off");
+    t.fresh();
+    t.stuck("a refused overlay");
+}
+
+/// Nothing of ours opens or stays over another program, and the game is the window the player went to.
+fn went_elsewhere(t: &mut Try, other: HWND, item: &std::path::Path) {
+    t.fresh();
+    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+    LAG.store(300, Ordering::Relaxed);
+    combo(&[VK_MENU, letter('I')]);
+    to_front(other);
+    wait(1000);
+    LAG.store(0, Ordering::Relaxed);
+    let s = said();
+    t.say("off to another program during a copy: nothing opens over it", front() == other && !overlay_shows(t.pid) && s.iter().any(|l| l.contains("is dropped: another program is in front")), format!("in front {}, app {s:?}", who()));
+    t.tell("open");
+    wait(500);
+    t.say("nor does the overlay, asked for late", front() == other && !overlay_shows(t.pid), format!("in front {}", who()));
+    t.tell("keys on");
+    said();
+    combo(&[letter('A')]);
+    wait(300);
+    let on = said();
+    t.tell("keys off");
+    said();
+    combo(&[letter('A')]);
+    wait(300);
+    let off = said();
+    let heard = |l: &[String]| l.iter().any(|x| x.contains("elsewhere key A down"));
+    t.say("\"Log keys\" hears another program's keys only while it's on", heard(&on) && !heard(&off), format!("on {on:?}, off {off:?}"));
+
+    t.fresh();
+    combo(&[VK_CONTROL, letter('D')]);
+    wait(1000);
+    let up = overlay_shows(t.pid);
+    to_front(other);
+    wait(500);
+    let gone = !overlay_shows(t.pid);
+    to_front(t.game);
+    wait(700);
+    t.say("a price check left open is gone after a trip to another program", up && gone && !overlay_shows(t.pid), format!("it was up: {up}, gone there: {gone}, {}", holds()));
+    t.stuck("a price check");
+    ITEM.lock().unwrap().clear();
+
+    // Started twice: a window of the same name.
+    t.fresh();
+    let mut title = [0u16; 128];
+    let n = unsafe { GetWindowTextW(t.game, &mut title) } as usize;
+    let twin = window(&String::from_utf16_lossy(&title[..n]), (100, 100, 900, 600), true);
+    to_front(twin);
+    wait(800);
+    got();
+    combo(&[VK_F5]);
+    wait(900);
+    let (g, there) = (got(), front() == twin);
+    t.say("a second window of the game: the hotkeys go with the player", there && pastes(&g) == 1, format!("game {g:?}, in front {}", who()));
+    unsafe { let _ = PostMessageW(Some(twin), WM_CLOSE, WPARAM(0), LPARAM(0)); }
+    wait(400);
+    to_front(t.game);
+    wait(2500);
+    got();
+    combo(&[VK_F5]);
+    wait(900);
+    let g = got();
+    t.say("and back to the first one once that is closed", t.playing() && pastes(&g) == 1, format!("game {g:?}, in front {}", who()));
+    t.stuck("two windows of the game");
+}
+
 fn back(t: &mut Try, item: &std::path::Path) {
     let side = || { mouse(MOUSEEVENTF_XDOWN, 0, 0, 1); wait(40); mouse(MOUSEEVENTF_XUP, 0, 0, 1); wait(400) };
     t.fresh();
@@ -849,7 +962,7 @@ fn toolkit(t: &mut Try) {
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 9] = [
+const PARTS: [(&str, Part); 11] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -857,6 +970,8 @@ const PARTS: [(&str, Part); 9] = [
     ("game-typing", |t, other, _| typing(t, other)),
     ("game-lines", |t, _, _| lines_close_together(t)),
     ("item-keys", |t, _, files| items(t, files)),
+    ("refused-front", |t, other, _| refused(t, other)),
+    ("other-program", |t, other, files| went_elsewhere(t, other, &files[0])),
     ("hide-and-back", |t, _, files| back(t, &files[0])),
     ("toolkit-no-files", |t, _, _| toolkit(t)),
 ];

@@ -52,7 +52,10 @@ pub enum Cmd {
     Hotkeys(Vec<Shortcut>),
     /// Something to draw: the overlay window is only on screen while true.
     Show(bool),
+    /// Not over another program: that one stays as it is.
     OpenOverlay,
+    /// The same from the menu by the clock, which any program can be behind.
+    OpenFromMenu,
     FocusGame,
     /// The overlay's key, while a site inside a tool has the keyboard: the browser
     /// tells nobody of a key that types something (Shift + Space).
@@ -112,9 +115,14 @@ pub enum Event {
     /// to the game, or why they didn't. The game says nothing about what it did with them.
     Line { number: u32, sent: Result<(), &'static str> },
     Log(String),
+    /// A key pressed outside the game and the overlay, while the player has "Log keys" on. For the
+    /// app's own log on screen only, never for a file or a report.
+    KeyElsewhere(String),
 }
 
 const WM_CMD: u32 = WM_APP + 1;
+/// From [`watcher`].
+const WM_FRONT: u32 = WM_APP + 2;
 const RESCUE_ID: i32 = 1;
 const SITE_ID: i32 = 2;
 const FIRST_ID: i32 = 10;
@@ -124,7 +132,6 @@ const TIMER_FIND: usize = 3;
 const TIMER_WATCH: usize = 4;
 const TIMER_PEEK: usize = 5;
 const TIMER_SNIP: usize = 6;
-const TIMER_FRONT: usize = 7;
 /// Alt held alone this long, in ms, hides the overlay until it's let go.
 const PEEK_AFTER: u32 = 275;
 /// How often the real mouse is looked at while an area of ours has it.
@@ -258,7 +265,6 @@ struct State {
     /// The game was asked to the front then.
     asked_front: Option<Instant>,
     unhook_timer: usize,
-    front_timer: usize,
     /// The stay-open check's key left Ctrl held at the press, so a second D isn't a
     /// plain D in the game. It's let go as the overlay opens, for plain clicks there.
     ctrl_kept: bool,
@@ -317,6 +323,7 @@ fn run(titles: Vec<String>) {
                         log(format!("hotkey {}", hk.shortcut));
                     }
                 }
+                WM_FRONT => look_front(),
                 // An item is here the moment the game wrote it; the timer ends a copy that never came.
                 WM_CLIPBOARDUPDATE => done(actions.tick(&mut pc)),
                 WM_TIMER if timer != 0 && msg.wParam.0 == timer => done(actions.tick(&mut pc)),
@@ -329,22 +336,23 @@ fn run(titles: Vec<String>) {
                 WM_INPUT => {
                     let key = on_input(HRAWINPUT(msg.lParam.0 as *mut _));
                     if let Some((vk, down, false, _)) = key { snip_key(vk, down) }
-                    if let Some((vk, down, ours, _)) = key.filter(|_| with(|s| s.log_keys)) { log(format!("key {} {}{}", name_of(vk as u32), if down { "down" } else { "up" }, if ours { ", sent by the app" } else { "" })) }
-                    // With the overlay open the rest isn't about the game.
-                    if let Some((vk, down, ours, right)) = key.filter(|_| !with(|s| s.open && !s.kept)) {
+                    if let Some((vk, down, ours, _)) = key.filter(|_| with(|s| s.log_keys)) {
+                        let line = format!("key {} {}{}", name_of(vk as u32), if down { "down" } else { "up" }, if ours { ", sent by the app" } else { "" });
+                        let fg = GetForegroundWindow().0 as isize;
+                        // Not the sign-in window either: what is typed there is nobody's.
+                        emit(if ours || with(|s| fg != 0 && (fg == s.game || fg == s.overlay)) { Event::Log(line) } else { Event::KeyElsewhere(line) });
+                    }
+                    // In the overlay or another program the rest isn't about the game.
+                    if let Some((vk, down, ours, right)) = key.filter(|_| with(|s| s.game_active || s.kept)) {
                         actions.key(vk, down, ours, pc.now());
                         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
-                        if !ours { peek_key(vk, down, right) }
+                        if !ours && !with(|s| s.open) { peek_key(vk, down, right) }
                     }
                     DispatchMessageW(&msg);
                 }
                 WM_TIMER if with(|s| s.snip_timer != 0 && s.snip_timer == msg.wParam.0) => snip_tick(),
                 WM_TIMER if msg.wParam.0 == find_timer => {
-                    if with(|s| s.game) == 0 { find_game() } else { look_front() }
-                }
-                WM_TIMER if with(|s| s.front_timer != 0 && s.front_timer == msg.wParam.0) => {
-                    let _ = KillTimer(None, with(|s| std::mem::take(&mut s.front_timer)));
-                    look_front();
+                    if with(|s| s.game) == 0 { find_game() }
                 }
                 _ => { let _ = TranslateMessage(&msg); DispatchMessageW(&msg); }
             }
@@ -369,6 +377,8 @@ fn run(titles: Vec<String>) {
 fn done(list: Vec<Out>) {
     for o in list {
         match o {
+            // The player went elsewhere during the copy: nothing of ours opens there.
+            Out::Item(a, _) | Out::NoItem(a) if elsewhere() => log(format!("the item for {} is dropped: another program is in front", a.target)),
             Out::Item(a, text) => {
                 stop_track();
                 emit(Event::ItemText { target: a.target, focus_overlay: a.focus_overlay, text, at: a.at, pressed: a.pressed });
@@ -408,6 +418,7 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         }
         Cmd::Show(on) => { with(|s| s.show = on); place(); }
         Cmd::OpenOverlay => open_overlay(),
+        Cmd::OpenFromMenu => open_now(),
         Cmd::FocusGame => focus_game(),
         // Late, with the game in front again: its own hotkeys are on.
         Cmd::SiteKey(key) => site_key(key.filter(|_| with(|s| s.open))),
@@ -433,8 +444,11 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
             watch_keys();
         }
         Cmd::GiveBackKeyboard => { with(|s| s.touch.done(clock())); watch_keys() }
-        Cmd::Line { what, idle, version, who } => done(actions.asked(what, idle, version.as_deref(), who, pc)),
-        Cmd::LogKeys(on) => with(|s| s.log_keys = on),
+        Cmd::Line { what, idle, version, who } => {
+            if !idle { shut_kept() }
+            done(actions.asked(what, idle, version.as_deref(), who, pc))
+        }
+        Cmd::LogKeys(on) => { with(|s| s.log_keys = on); hear_keys() }
         Cmd::StashScroll(on) => { with(|s| s.stash_scroll = on); listen() }
         Cmd::RestoreClipboard(on) => actions.restore = on,
     }
@@ -482,7 +496,7 @@ fn touched(acts: Vec<Act>) {
             Act::Take | Act::Give => {}
             Act::Over(ids) => emit(Event::MouseOver(ids)),
             Act::Pressed { id, right } => emit(Event::Pressed { id, right }),
-            Act::TakeKeys => { force_foreground(hwnd(with(|s| s.overlay))); }
+            Act::TakeKeys => if !elsewhere() { force_foreground(hwnd(with(|s| s.overlay))); },
             Act::GiveKeys => keys_to_game(),
             Act::KeysLost => emit(Event::KeyboardLost),
             Act::Alt(down) => emit(Event::Alt(down)),
@@ -513,6 +527,8 @@ fn watch_keys() {
 }
 /// An area has the mouse: does it still? And did the window hear that it hasn't?
 fn watch() {
+    // The mouse is on the dock: no update restarts the app now.
+    if catcher::ON.load(Ordering::SeqCst) { crate::updates::used() }
     let acts = { let at = mouse_at(); with(|s| s.touch.check(at, clock())) };
     if !acts.is_empty() {
         log("clicks go back to the game: the mouse is off every area and no hook said so");
@@ -698,18 +714,61 @@ fn title_of(w: HWND) -> String {
 fn find_game() {
     for t in with(|s| s.titles.clone()) {
         let wide: Vec<u16> = t.encode_utf16().chain([0]).collect();
-        if let Ok(h) = unsafe { FindWindowW(None, PCWSTR(wide.as_ptr())) } && !h.is_invalid() {
-            set_game(h);
-            on_foreground();
-            return;
+        // All of that title: a folder can have the game's name too.
+        let mut last = None;
+        while let Ok(h) = unsafe { FindWindowExW(None, last, None, PCWSTR(wide.as_ptr())) } && !h.is_invalid() {
+            if front::is_one(&named(h), unsafe { GetForegroundWindow() } == h) {
+                set_game(h);
+                on_foreground();
+                return;
+            }
+            last = Some(h);
         }
     }
+}
+/// A window's title, and whether one of the game's programs has it. Yes too when
+/// Windows doesn't say.
+fn named(w: HWND) -> front::Named { front::Named { title: title_of(w), real: program_of(w).is_none_or(|exe| woke_install::rules::is_game(&exe)) } }
+fn program_of(w: HWND) -> Option<String> {
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
+    let (mut path, mut n) = ([0u16; 1024], 1024);
+    unsafe {
+        let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_of(w)).ok()?;
+        let got = QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, windows::core::PWSTR(path.as_mut_ptr()), &mut n);
+        let _ = CloseHandle(p);
+        got.ok()?;
+    }
+    String::from_utf16_lossy(&path[..n as usize]).rsplit('\\').next().map(Into::into)
+}
+fn process_of(w: HWND) -> u32 {
+    let mut id = 0;
+    unsafe { GetWindowThreadProcessId(w, Some(&mut id)) };
+    id
+}
+/// The player went to this window: is it the game from now on? As when it was
+/// started twice, or a folder of its name was taken for it.
+fn follow(w: HWND) {
+    let game = hwnd(with(|s| s.game));
+    if w.0.is_null() || w == game || !with(|s| s.titles.contains(&title_of(w))) { return }
+    let old = (!game.0.is_null() && unsafe { IsWindow(Some(game)) }.as_bool()).then(|| named(game));
+    if front::follows(old.as_ref(), &named(w)) { set_game(w) }
+}
+/// Another program has the front: not the game, nobody, or any window of this app.
+fn elsewhere() -> bool {
+    let fg = unsafe { GetForegroundWindow() };
+    !fg.0.is_null() && !in_game_or_ours() && process_of(fg) != std::process::id()
+}
+fn in_game_or_ours() -> bool {
+    let fg = unsafe { GetForegroundWindow() }.0 as isize;
+    fg != 0 && with(|s| fg == s.game || fg == s.overlay || s.friends.contains(&fg))
 }
 
 fn set_game(w: HWND) {
     if with(|s| std::mem::replace(&mut s.game, w.0 as isize)) == w.0 as isize { return }
     emit(Event::GameFound { title: title_of(w) });
-    look_soon();
+    // One before it, if the player only went to another: its size isn't this one's.
+    with(|s| s.rect = Rect::default());
+    watcher::again();
     crate::admin::game(w.0 as isize);
     let mut pid = 0;
     unsafe {
@@ -726,7 +785,8 @@ unsafe extern "system" fn on_win_event(_h: HWINEVENTHOOK, ev: u32, w: HWND, obj:
     let game = with(|s| s.game);
     match ev {
         EVENT_SYSTEM_FOREGROUND | EVENT_SYSTEM_MINIMIZEEND => {
-            if (game == 0 || !unsafe { IsWindow(Some(hwnd(game))) }.as_bool()) && with(|s| s.titles.contains(&title_of(w))) { set_game(w) }
+            // The event's own window may not be in front yet, or no more.
+            if game == 0 || w == unsafe { GetForegroundWindow() } { follow(w) }
             on_foreground();
         }
         EVENT_OBJECT_LOCATIONCHANGE if w.0 as isize == game && obj == OBJID_WINDOW.0 => place(),
@@ -736,7 +796,10 @@ unsafe extern "system" fn on_win_event(_h: HWINEVENTHOOK, ev: u32, w: HWND, obj:
 }
 /// Puts right what no event told, see `front::missed`.
 fn look_front() {
+    if with(|s| s.game) == 0 { return }
     let fg = unsafe { GetForegroundWindow() }.0 as isize;
+    watcher::seen(fg);
+    if !with(|s| s.snip.watches()) { follow(hwnd(fg)) }
     let (who, seen, snips) = with(|s| (
         if fg == 0 { front::Front::Nobody } else if fg == s.game { front::Front::Game } else if fg == s.overlay || s.friends.contains(&fg) { front::Front::Ours } else { front::Front::Other },
         front::Seen { game: s.game_active, open: s.open, kept: s.kept, typing: s.typing },
@@ -746,14 +809,39 @@ fn look_front() {
     log(format!("no event told who is in front: {who:?}, the app had {seen:?}"));
     on_foreground();
 }
-/// Soon after the game is found: its window may not be in front yet.
-fn look_soon() {
-    let old = with(|s| std::mem::take(&mut s.front_timer));
-    if old != 0 { let _ = unsafe { KillTimer(None, old) }; }
-    let t = unsafe { SetTimer(None, TIMER_FRONT, 300, None) };
-    with(|s| s.front_timer = t);
+/// Looks who is in front, on a thread of its own and only while there is a game: one
+/// read of a number each time. The platform thread hears of it when it's someone else
+/// than that thread last saw, twice in a row, so one on its way is left alone. Today's
+/// app looks every 83 ms; here a change nobody told of is put right within 250.
+mod watcher {
+    use super::*;
+    const EVERY: Duration = Duration::from_millis(125);
+    static SEEN: AtomicIsize = AtomicIsize::new(-1);
+    static ON: AtomicBool = AtomicBool::new(false);
+    static THREAD: OnceLock<Option<std::thread::Thread>> = OnceLock::new();
+
+    pub fn seen(front: isize) { SEEN.store(front, Ordering::Relaxed) }
+    /// A game was found.
+    pub fn again() {
+        seen(-1);
+        ON.store(true, Ordering::Relaxed);
+        if let Some(t) = THREAD.get_or_init(|| std::thread::Builder::new().name("front".into()).stack_size(128 << 10).spawn(run).ok().map(|t| t.thread().clone())) { t.unpark() }
+    }
+    pub fn stop() { ON.store(false, Ordering::Relaxed) }
+    fn run() {
+        let mut last = -1;
+        loop {
+            while !ON.load(Ordering::Relaxed) { std::thread::park() }
+            std::thread::sleep(EVERY);
+            let fg = unsafe { GetForegroundWindow() }.0 as isize;
+            if fg == std::mem::replace(&mut last, fg) && fg != SEEN.load(Ordering::Relaxed) {
+                let _ = unsafe { PostThreadMessageW(super::THREAD.load(Ordering::SeqCst), WM_FRONT, WPARAM(0), LPARAM(0)) };
+            }
+        }
+    }
 }
 fn game_gone() {
+    watcher::stop();
     crate::admin::game(0);
     with(|s| s.snip.back());
     with(|s| { s.game = 0; s.game_active = false; s.open = false; s.kept = false; s.typing = false; s.rect = Rect::default() });
@@ -767,6 +855,7 @@ fn game_gone() {
 
 fn on_foreground() {
     let fg = unsafe { GetForegroundWindow() }.0 as isize;
+    watcher::seen(fg);
     let (game, overlay, was_game, was_open) = with(|s| (s.game, s.overlay, s.game_active, s.open));
     let is_game = game != 0 && fg == game;
     let friends = with(|s| {
@@ -899,7 +988,14 @@ fn force_foreground(target: HWND) -> bool {
     }
 }
 
+/// The player may have gone to another program since they asked for it.
 fn open_overlay() {
+    if elsewhere() { return log(format!("the overlay stays shut: {}", in_front())) }
+    open_now()
+}
+/// For examples/acts.rs: Windows refuses the overlay the front from now on, or no longer.
+pub static REFUSES: AtomicBool = AtomicBool::new(false);
+fn open_now() {
     let (ov, open) = with(|s| (s.overlay, s.open));
     if ov == 0 || open && !with(|s| s.kept) { return }
     if with(|s| std::mem::take(&mut s.ctrl_kept)) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0 { send_keys(&[key(0x11, false)]); }
@@ -909,17 +1005,30 @@ fn open_overlay() {
     unregister();
     listen();
     place();
-    force_foreground(hwnd(ov));
-    if with(|s| s.game) == unsafe { GetForegroundWindow() }.0 as isize {
+    let given = !REFUSES.load(Ordering::Relaxed) && force_foreground(hwnd(ov));
+    let (game, fg) = (with(|s| s.game), unsafe { GetForegroundWindow() }.0 as isize);
+    // Nobody in front: the game had it last, and the hotkeys are the way back to it.
+    if game != 0 && (fg == game || fg == 0 && !given) {
         with(|s| s.kept = true);
         register();
+    } else if !given && elsewhere() {
+        // It would lie over that program and take its clicks.
+        return on_foreground()
     }
+    // Looked at once more, should Windows have said yes and done nothing.
+    watcher::seen(-1);
     if !open { emit(Event::Focus { game: false, overlay: true }) }
 }
+
+/// A line is on its way to the game, and the overlay is open over it without the
+/// front: it shuts first, as it does with the front.
+fn shut_kept() { if with(|s| s.kept) { focus_game() } }
 
 fn focus_game() {
     let (game, open) = with(|s| (s.game, s.open));
     if !open || game == 0 { return }
+    // The player went to another program: it stays in front, the overlay just goes.
+    if elsewhere() { return on_foreground() }
     with(|s| s.asked_front = Some(Instant::now()));
     click_through(true);
     // It never left the front, so Windows has nothing to say.
@@ -935,7 +1044,7 @@ fn focus_game() {
 /// game that hangs holds us too. False: refused. With a window in front nothing is asked
 /// (a box of ours may be giving the keyboard back right now).
 fn game_from_nobody() -> bool {
-    let game = with(|s| if s.game_active { s.game } else { 0 });
+    let game = with(|s| if s.game_active || s.kept { s.game } else { 0 });
     if game == 0 || !unsafe { GetForegroundWindow() }.0.is_null() { return true }
     let given = unsafe { SetForegroundWindow(hwnd(game)) }.as_bool();
     if given { with(|s| s.asked_front = Some(Instant::now())) }
@@ -958,7 +1067,7 @@ impl Pc for Windows {
         // Still open: on_foreground has yet to hear of it, or the overlay is about to come.
         if game != 0 && fg == game { return if open && !with(|s| s.kept) { Front::Coming } else { Front::Game } }
         if fg != 0 && (fg == overlay || friend) { return Front::Overlay }
-        if fg == 0 && game != 0 && with(|s| s.game_active) && asked.is_none_or(|t| t.elapsed() >= COMING) { return Front::Nobody }
+        if fg == 0 && game != 0 && with(|s| s.game_active || s.kept) && asked.is_none_or(|t| t.elapsed() >= COMING) { return Front::Nobody }
         if game != 0 && (fg == 0 || asked.is_some_and(|t| t.elapsed() < COMING)) { Front::Coming } else { Front::Other }
     }
     fn game_to_front(&mut self) -> bool { if with(|s| s.open) { focus_game(); true } else { game_from_nobody() } }
@@ -1048,12 +1157,13 @@ fn snip_tick() {
     snip_later();
 }
 
+/// Print Screen counts with the overlay open too. "Log keys" is about every program, as today.
+fn hear_keys() { hear(6, with(|s| s.game_active || s.open || s.log_keys)) }
 /// Which keys are heard. Called as the game or the overlay gets the keyboard.
 fn listen() {
     peek_over();
     let on = with(|s| s.game_active);
-    // Print Screen counts with the overlay open too.
-    hear(6, on || with(|s| s.open));
+    hear_keys();
     hear_wheel(on && with(|s| s.stash_scroll) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0);
 }
 /// A key: which, whether it went down, whether this app sent it, and whether it's the right one of two.
@@ -1169,7 +1279,7 @@ fn key(vk: u16, down: bool) -> INPUT {
     let scan = unsafe { MapVirtualKeyW(vk as u32, MAPVK_VK_TO_VSC) } as u16;
     let mut flags = if down { KEYBD_EVENT_FLAGS::default() } else { KEYEVENTF_KEYUP };
     // Else they're the number pad's.
-    if matches!(VIRTUAL_KEY(vk), VK_UP | VK_DOWN | VK_LEFT | VK_RIGHT | VK_HOME | VK_END | VK_DELETE | VK_INSERT | VK_PRIOR | VK_NEXT | VK_RCONTROL | VK_RMENU) { flags |= KEYEVENTF_EXTENDEDKEY }
+    if matches!(VIRTUAL_KEY(vk), VK_UP | VK_DOWN | VK_LEFT | VK_RIGHT | VK_HOME | VK_END | VK_DELETE | VK_INSERT | VK_PRIOR | VK_NEXT | VK_DIVIDE | VK_RCONTROL | VK_RMENU) { flags |= KEYEVENTF_EXTENDEDKEY }
     INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT {
         wVk: VIRTUAL_KEY(vk), wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: OURS,
     } } }
@@ -1194,6 +1304,7 @@ fn pressed(hk: &Shortcut, actions: &mut GameActions, pc: &mut Windows) {
     let up: Vec<INPUT> = parts.iter().rev().filter(|k| !hk.keep_mod_keys || mod_vk(k).is_none())
         .filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).map(|v| key(v, false)).collect();
     send_keys(&up);
+    if matches!(hk.action, Action::PasteInChat { .. } | Action::StashSearch { .. }) { shut_kept() }
     match hk.action.clone() {
         Action::PasteInChat { text, send } => done(actions.pressed(What::Chat { text, send }, pc)),
         Action::StashSearch { text } => done(actions.pressed(What::Stash(text), pc)),
@@ -1350,7 +1461,7 @@ unsafe extern "system" fn on_mouse(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
                 } else if inside { if s.open { vec![] } else { vec![Cmd::OpenOverlay] } }
                 // Off the window again: the game gets the mouse back.
                 else if s.open { vec![Cmd::StopTrack, Cmd::FocusGame] } else { vec![] }
-            } else if matches!(m, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN) && inside {
+            } else if matches!(m, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN) && inside {
                 // A click in the window means it's in use: leaving it no longer closes it.
                 vec![Cmd::StopTrack, Cmd::OpenOverlay]
             } else { vec![] }
