@@ -20,7 +20,7 @@ export const library = c => {
 /** A tool with these settings, added where a new player has it nowhere yet. */
 export const wants = (c, type, more) => {
   let w = c.widgets.find(w => w.wmType === type)
-  if (!w) c.widgets.push(w = { wmId: Math.max(0, ...c.widgets.map(w => w.wmId)) + 1, wmType: type, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['uninitialized'] })
+  if (!w) c.widgets.push(w = { wmId: Math.max(0, ...c.widgets.map(w => w.wmId)) + 1, wmType: type, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 30, y: 15 } })
   return Object.assign(w, more)
 }
 const traded = c => { library(c); wants(c, 'woke-trade', { ping: true }) }

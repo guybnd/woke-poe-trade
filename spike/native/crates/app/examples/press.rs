@@ -51,9 +51,32 @@ static ASKED: AtomicU32 = AtomicU32::new(0);
 static SCREEN: Mutex<Option<(Vec<u8>, i32, i32)>> = Mutex::new(None);
 /// Keys the game was sent, with what a paste put in.
 static GOT: Mutex<Vec<String>> = Mutex::new(vec![]);
+/// Who has the clipboard open: the program's file name alone, for its folder may hold the player's name.
+fn clipboard_holder() -> String {
+    unsafe {
+        let Ok(h) = GetOpenClipboardWindow() else { return "a program that doesn't say".into() };
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return "a program Windows won't name".into() };
+        let (mut path, mut n) = ([0u16; 1024], 1024);
+        let got = QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, windows::core::PWSTR(path.as_mut_ptr()), &mut n);
+        let _ = CloseHandle(p);
+        if got.is_err() { return "a program Windows won't name".into() }
+        String::from_utf16_lossy(&path[..n as usize]).rsplit(['\\', '/']).next().unwrap_or_default().to_string()
+    }
+}
 fn clipboard() -> String {
     unsafe {
-        if OpenClipboard(None).is_err() { return "?".into() }
+        // A game that tries only once would have pasted nothing: the wait is told, and the runner puts it in the results.
+        let (from, mut by) = (Instant::now(), None);
+        let mut open = OpenClipboard(None).is_ok();
+        while !open && from.elapsed() < Duration::from_millis(100) {
+            by.get_or_insert_with(clipboard_holder);
+            std::thread::sleep(Duration::from_millis(1));
+            open = OpenClipboard(None).is_ok();
+        }
+        if let Some(by) = by { println!("the clipboard was busy {} ms, held by {by}{}", from.elapsed().as_millis(), if open { "" } else { ", and never came free" }) }
+        if !open { return "?".into() }
         let text = GetClipboardData(13).ok().map(|h| { let p = GlobalLock(HGLOBAL(h.0)) as *const u16; let t = PCWSTR(p).to_string().unwrap_or_default(); let _ = GlobalUnlock(HGLOBAL(h.0)); t });
         let _ = CloseClipboard();
         text.unwrap_or_default()

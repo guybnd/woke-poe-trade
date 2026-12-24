@@ -75,7 +75,7 @@ const LINE = `paste[/itemfilter ${NAME}]`
 /** The line that has the game read it, once, and nothing else in the chat. */
 const once = got => got.split('paste[').length === 2 && got.includes(LINE)
 /** A saved filter of this start, made if there's none yet, and the game told of it. */
-async function saved (p, ctx, s) {
+export async function saved (p, ctx, s) {
   const file = await home(p, ctx, s)
   if (whole(file) && Number.isInteger(settings(s.kept, ctx.game).savedLevel)) return file
   await open(p)
@@ -124,7 +124,7 @@ const area = (name, before, parts, more = {}) => ({
   open: start(({ game }) => ({ run: 'filter', title: `Woke filter ${game}`, page: false, saved: true, change: withFilter, before: kept => { fs.mkdirSync(gameFolder(kept, game), { recursive: true }); before?.(kept, game) }, ...more })),
   parts
 })
-const mine = (kept, game) => fs.writeFileSync(path.join(gameFolder(kept, game), `${NAME}.filter`), MINE)
+export const mine = (kept, game) => fs.writeFileSync(path.join(gameFolder(kept, game), `${NAME}.filter`), MINE)
 
 export default [
   area('filter-window', null, [

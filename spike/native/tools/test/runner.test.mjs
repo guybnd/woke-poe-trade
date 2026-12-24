@@ -113,11 +113,13 @@ test('a part that hangs has its time, and a script that dies is a failure', asyn
   const make = () => ({ log: [], close: async () => { log.push('closed') }, picture: async () => false })
   const parts = [
     { id: 'hangs', limit: 100, proves: {}, run: () => new Promise(() => {}) }, { id: 'nothing', proves: {}, run: async () => true },
-    { id: 'half', proves: {}, run: async (s, f) => { f.check('a', true); f.unproven('only a picture shows it'); return true } }, { id: 'fine', proves: {}, run: async (s, f) => { f.check('a', true); return true } }
+    { id: 'half', proves: {}, run: async (s, f) => { f.check('a', true); f.unproven('only a picture shows it'); return true } }, { id: 'fine', proves: {}, run: async (s, f) => { s.log.push('   1.00  the clipboard was busy 12 ms, held by svchost.exe'); f.check('a', true); return true } }
   ]
   const out = await run({ areas: [{ name: 'x', games: [1], open: async () => { log.push('open'); return make() }, parts }], games: [1], wanted: () => true, dir: path.join(root, 'r'), ctx: {}, say: () => {} })
   assert.deepEqual(out.results.map(r => r.result), ['FAIL', 'FAIL', 'UNPROVEN', 'PASS'])
   assert.match(out.results[0].why, /longer/)
+  assert.deepEqual(out.results.map(r => r.notes), [[], [], [], ['the clipboard was busy 12 ms, held by svchost.exe']], 'a wait for the clipboard is told, and fails nothing')
+  assert.match(fs.readFileSync(path.join(root, 'r/summary.md'), 'utf8'), /- fine, PoE 1: the clipboard was busy 12 ms/)
   assert.deepEqual(log, ['open', 'closed', 'open', 'closed', 'open', 'closed'])
 })
 test('a part ends the app and starts it again on its folder: one log, and what comes after its time is shut', async () => {

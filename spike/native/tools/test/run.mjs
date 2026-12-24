@@ -26,10 +26,11 @@ import toolbar from './parts/toolbar.mjs'
 import settings from './parts/settings.mjs'
 import lootFilter from './parts/loot-filter.mjs'
 import log from './parts/log.mjs'
+import screenshots from './parts/screenshots.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...log, ...reads]
+export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...log, ...reads, ...screenshots]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {

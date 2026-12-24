@@ -58,6 +58,7 @@ something there? Ask the thread "Finish the native game actions" and it's added 
 | `title` | the stand-in game's window: it has to end in 1 or 2, which tells the app the game |
 | `page: false` | for parts that never ask the tools' page: the price check, the toolbar, the filter. Starts sooner |
 | `change: c => {}` | the settings: a new player's of that game, to change in place |
+| a tool added in `change` | `wmFlags: ['invisible-on-blur']` with an `anchor`, as a player has had it for a while (`wants` of `parts/windows.mjs`). With `['uninitialized']` it opens its window at the start, over whatever is clicked |
 | `keys: ['price-check.hotkeyLocked=Ctrl + Alt + D']` | hotkeys for this start only. With one, **settings aren't saved**: to test saving, set them in `change` |
 | `takes: ['Ctrl+Alt+J']` | hotkeys another program has before the app starts |
 | `flags` | more of the app's own arguments |
@@ -105,6 +106,9 @@ compared after each, also after those the app makes itself, and one process of t
 | `p.item('items/rare-belt-catalysed.txt')` | what the game copies from now on |
 | `p.key('Alt+Shift+F')`, `p.act('type abc')` | keys are A to Z, 0 to 9, `[`, `]`, F1 to F12, and Up Down Left Right Home End PageUp PageDown Insert Delete Tab Space Enter Escape Back Plus Minus Shift Ctrl Alt; any other name is an error. `type` makes capitals and signs too |
 | `p.take('Ctrl+Alt+J')`, `p.give()` | another program has that hotkey, and lets go. It's `press.exe` itself, so it ends with the part, also when the script is killed |
+| `p.act('leave')`, `p.act('enter <title>')` | the game's window is shut, and one with that title opened: with a title the app doesn't wait for, it's another program's |
+| `p.act('other open')`, `'other got'`, `'other shut'` | another program's window in front while the game runs on, the keys that one was sent, and back to the game |
+| `p.act('over')` | whether the overlay is on the screen, by Windows' word |
 | `p.act('browser 9333 <folder>')` | Edge without a window, asked by that port, for what a player opens in a browser of his own: `up`, `none` without Edge, `refused` for a folder outside this run's. All it keeps goes in that folder, so make it with `ctx.folder(name)`, or under `s.kept`. It reaches only this PC, runs inside the app's guard, and ends with `p.act('browser')` or with the start |
 | `p.act('move 5 5')` | also `right x y`, `wheel -120`, `back`, `drag x y x y`, `down Alt`, `up Alt` |
 | `p.overlay(true)`, `p.front()` | the overlay opened or shut; whether the game is in front |

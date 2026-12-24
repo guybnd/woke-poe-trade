@@ -135,7 +135,7 @@ function checks (p, finds, ctx) {
   return c
 }
 /** A part with these helpers, that closes the check behind it. */
-const of = (id, seconds, shows, not, run, more) => part(id, seconds, shows, not, async (p, finds, ctx, s) => {
+export const of = (id, seconds, shows, not, run, more) => part(id, seconds, shows, not, async (p, finds, ctx, s) => {
   const c = checks(p, finds, ctx)
   let last = c
   await p.got()
@@ -152,7 +152,7 @@ const edit = (kept, f) => { const file = path.join(kept, 'apt-data/config.json')
 const put = (file, what) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(what)) }
 const leagueOf = (c, game, id) => { if (game === 2) c.woke.poe2 = { ...c.woke.poe2, leagueId: id }; else c.leagueId = id }
 const day = back => new Date(Date.now() - back * 86400e3).toISOString().slice(0, 10)
-const open = more => start(ctx => ({ run: 'check', title: `Woke check ${ctx.game}`, page: false, saved: true, change: settings, ...more?.(ctx) }))
+export const open = more => start(ctx => ({ run: 'check', title: `Woke check ${ctx.game}`, page: false, saved: true, change: settings, ...more?.(ctx) }))
 
 const window = {
   name: 'price-check', page: true, start: 60000, open: open(),
@@ -1149,7 +1149,22 @@ const tools = {
       finds.check('the game got Enter, the whisper, Enter', /^\s*(click )?Enter .*paste\[@SellerChar Hi, .*a made-up whisper\] Enter\s*$/.test(got), got)
       finds.check('it says so', await p.wait(() => p.said('Whispered') || c.word(/^Whispered /), 1500))
       await p.keep('whispered')
-      finds.unproven('With another program in front nothing may be typed: that half is by hand.')
+      // Again, and another program comes to the front right after the click.
+      await sleep(1500)
+      if (!p.place(O, 'bulk-each-0')) { await c.rest(); await c.window(c.of('divine')); await p.tap(O, 'search') }
+      const once = await p.wait(() => c.names(/^bulk-whisper-/)[0], 8000)
+      if (!finds.check('it has Whisper a second time', once)) return
+      await p.got()
+      p.mark()
+      await p.tap(O, once)
+      const over = await p.act('other open')
+      await sleep(2500)
+      const beside = await p.act('other got'), game = (await p.got()).replace('click', '').trim()
+      await p.act('other shut')
+      if (over !== 'true') throw new NotReached("the other program's window didn't come to the front")
+      finds.check('another program that came to the front gets no key', beside === '', beside)
+      if (game) finds.unproven(`the whisper was in the game before the other program came, so nothing was held back: ${game}`)
+      else finds.check('the whisper is dropped, and it says so', p.said('note: Not sent: your whisper to SellerChar'), p.session.log.slice(-5).join(' | '))
     }, { app: true }),
     of('filter-step-on-uniques', 60, "A unique's check shows the filter's step for it, and resting on it says why.", null, async (c, finds, ctx) => {
       const { p } = ctx

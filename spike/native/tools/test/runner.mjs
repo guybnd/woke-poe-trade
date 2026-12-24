@@ -23,7 +23,7 @@ function together (r) {
   const good = all.filter(t => t.result === 'PASS').length, first = all.findIndex(t => t.result === worst), each = f => all.flatMap((t, i) => f(t, i + 1))
   return Object.assign(r, {
     result: worst, why: `${good} of ${all.length} passed${worst === 'PASS' ? '' : `; try ${first + 1}: ${all[first].why}`}`, seconds: Math.round(all.reduce((n, t) => n + (t.seconds ?? 0), 0) * 10) / 10,
-    checks: each((t, i) => t.checks.map(c => ({ ...c, name: `try ${i}: ${c.name}` }))), pictures: each(t => t.pictures ?? []), noPicture: each(t => t.noPicture ?? []),
+    checks: each((t, i) => t.checks.map(c => ({ ...c, name: `try ${i}: ${c.name}` }))), pictures: each(t => t.pictures ?? []), noPicture: each(t => t.noPicture ?? []), notes: each((t, i) => (t.notes ?? []).map(n => `try ${i}: ${n}`)),
     lines: all.find(t => t.result === 'FAIL')?.lines, log: all.map(t => t.log).filter(Boolean).join(', ') || null
   })
 }
@@ -160,6 +160,8 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     r.pictures = finds.pictures
     // Whoever was to take one says why there's none.
     r.noPicture = (session?.log.slice(first) ?? []).flatMap(l => /no picture (.+)/.exec(l)?.[1] ?? [])
+    // It fails nothing, but a game that tries only once would have pasted nothing there.
+    r.notes = [...new Set((session?.log.slice(first) ?? []).flatMap(l => /the clipboard was busy \d+ ms, held by .+/.exec(l)?.[0] ?? []))]
     r.log = held ? `logs/${held}.txt` : null
     const wrong = finds.checks.filter(c => !c.ok)
     if (wrong.length) {
@@ -181,7 +183,7 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     r.seconds = Math.round((Date.now() - from) / 100) / 10
     r.fresh = rested === true || rested === 'rested' ? undefined : rested ?? undefined
     if (whole.tries) together(whole)
-    say(`${r.result.padEnd(11)} ${`${key(part.id, game)}${nth.replaceAll('-', ' ')}`.padEnd(28)} ${r.seconds.toFixed(1).padStart(6)} s  ${finds.checks.length - wrong.length} of ${finds.checks.length} checks${r.why ? `. ${r.why}` : ''}`)
+    say(`${r.result.padEnd(11)} ${`${key(part.id, game)}${nth.replaceAll('-', ' ')}`.padEnd(28)} ${r.seconds.toFixed(1).padStart(6)} s  ${finds.checks.length - wrong.length} of ${finds.checks.length} checks${r.why ? `. ${r.why}` : ''}${r.notes.length ? ` [${r.notes.join('; ')}]` : ''}`)
     if (r.result === 'FAIL' || !(rested === true || rested === 'rested') || fresh || r.result === 'NOT REACHED') await shut()
     write()
   }
@@ -227,6 +229,8 @@ export function summary (run, all) {
   }
   const missing = done.filter(r => !r.from && r.noPicture?.length)
   if (missing.length) out.push('## Pictures not taken', '', 'A picture holds only the stand-in game, so there is none while something else is in front or over it.', '', ...missing.flatMap(r => r.noPicture.map(p => `- ${r.id}, PoE ${r.game}: ${p}`)), '')
+  const noted = done.filter(r => !r.from && r.notes?.length)
+  if (noted.length) out.push('## Seen on the way', '', ...noted.flatMap(r => r.notes.map(n => `- ${r.id}, PoE ${r.game}: ${n}`)), '')
   const limits = done.filter((r, i) => r.proves?.not && done.findIndex(o => o.id === r.id) === i)
   if (limits.length) out.push("## What a PASS doesn't show", '', ...limits.map(r => `- ${r.id}: ${r.proves.not}`), '')
   const none = of('NOT WRITTEN').filter((r, i, l) => l.findIndex(o => o.id === r.id) === i)

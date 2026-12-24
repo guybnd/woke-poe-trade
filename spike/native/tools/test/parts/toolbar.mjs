@@ -8,7 +8,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part as played, start as starts } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
-import { gameFolder, withFilter } from './loot-filter.mjs'
+import { gameFolder, mine, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
 import { chartOnScreen, LAYOUT, leaveReads, POINT, readerOn, tellPage } from './net-worth.mjs'
 
 const show = v => JSON.stringify(v)
@@ -17,7 +17,7 @@ const AT = {
   1: { boss: ['MapWorldsShapersRealm', "The Shaper's Realm", 84], map: ['MapWorldsStrand', 'Strand', 83], home: ['HideoutLuxurious', 'Luxurious Hideout', 60], start: ['1_1_1', 'The Twilight Strand', 1], next: ['1_1_2', 'The Coast', 2] },
   2: { boss: ['Abyss_Pinnacle', 'The Well of Souls', 79], map: ['MapHiddenGrotto', 'Hidden Grotto', 79], home: ['HideoutFelled', 'Felled Hideout', 65], start: ['G1_1', 'The Riverbank', 1], next: ['G1_2', 'Clearfell', 2] }
 }
-const LONG = 'Headhunter Leather Belt of the very long name that no line of the shelf has room for'
+const LONG = 'Headhunter Leather Belt of the very long name that no line of the shelf has room for, however wide its letters are drawn on this screen'
 let seeds = 1000
 
 // ---- where things are ----
@@ -57,17 +57,19 @@ async function card (p, id) {
   await sleep(400)
   return b && p.place('dock', `card ${id}`)
 }
+/** What could stand over the icons, for the message. */
+const inTheWay = async p => (p.asked ? `Open: ${(await p.tools())?.join(', ') || 'no tool'}. ` : '') + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
 async function mustCard (p, id) {
   await needIcon(p, id)
   const b = await card(p, id)
-  if (!b) throw new NotReached(`the ${id} card didn't open`)
+  if (!b) throw new NotReached(`the ${id} card didn't open. ${await inTheWay(p)}`)
   return b
 }
 async function menu (p, id) {
   await needIcon(p, id)
   await p.act(`right ${middle(icon(p, id)).map(Math.round).join(' ')}`)
   const b = await p.wait(() => p.place('dock', `menu ${id}`), 3000)
-  if (!b) throw new NotReached(`a right click on the ${id} icon opened no menu`)
+  if (!b) throw new NotReached(`a right click on the ${id} icon opened no menu. ${await inTheWay(p)}`)
   await sleep(300)
   return p.place('dock', `menu ${id}`)
 }
@@ -79,7 +81,9 @@ const checkUp = p => !!at(p, 'filters') && !!at(p, 'name')
 
 // ---- a start ----
 
-const widget = (wmType, more = {}) => c => c.widgets.push({ wmId: Math.max(...c.widgets.map(w => w.wmId)) + 1, wmType, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['uninitialized'], ...more })
+const TITLES = { 'woke-trade': 'Trades', 'woke-boss-runs': 'Boss runs', 'woke-campaign': 'Campaign', 'woke-wickerman': 'Wickerman', 'woke-challenges': 'Challenges', 'woke-net-worth': 'Net worth' }
+/** A tool a player has had for a while. One marked "uninitialized" opens its window at the start, as a tool just added does, and stands over the icons. */
+const widget = (wmType, more = {}) => c => c.widgets.push({ wmId: Math.max(...c.widgets.map(w => w.wmId)) + 1, wmType, wmTitle: TITLES[wmType], wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 30, y: 15 }, ...more })
 const having = (...changes) => c => { for (const f of changes) f(c) }
 
 /** The settings, as they are saved now, or null in the middle of a write. */
@@ -132,7 +136,7 @@ const play = [
     const got = await p.got()
     finds.check('the game got neither click', !got && await p.front(), got)
   }),
-  part('pins', 150, "A pinned card lets a quick click through to the game, takes the mouse after a rest, does its button, moves by its head with a place for maps and one for hideouts, turns see-through and is unpinned.", '', async (p, finds, game, ctx, s) => {
+  part('pins', 150, "A pinned card lets a quick click through to the game, takes the mouse after a rest, does its button, moves by its head and keeps one place for maps and one for hideouts, turns see-through and is unpinned.", '', async (p, finds, game, ctx, s) => {
     game.enter('map')
     await press(p, 'pin-card', await menu(p, 'whats-new'))
     const pin = () => p.place('dock', 'pin whats-new')
@@ -178,12 +182,22 @@ const play = [
     await press(p, 'pin-fade', pin())
     await p.act('move 5 5')
 
-    // Towns and hideouts keep a place of their own.
+    // Towns and hideouts keep a place of their own, once it was put somewhere there. Until then it's the one place.
     await p.got()
     game.enter('home')
-    finds.check('in the hideout it stands where it was before', await p.wait(() => pin() && Math.abs(pin()[0] - there[0]) > 60, 6000), `${show(there)}, now ${show(pin())}`)
+    await sleep(2500)
+    finds.check('in the hideout it stands where it was put in the map', near(pin()?.slice(0, 2), there.slice(0, 2), 4), `${show(there)}, now ${show(pin())}`)
+    await rest()
+    const grab = at(p, 'pin-head', pin()), [gx, gy] = [grab[0] + 30, grab[1] + grab[3] / 2].map(Math.round), aside = pin()[0] > ctx.screen.w / 2 ? -200 : 200
+    await p.act(`drag ${gx} ${gy} ${gx + aside} ${gy}`)
+    await sleep(600)
+    const homes = pin()
+    finds.check('dragged there, it moves', homes && Math.abs(homes[0] - there[0] - aside) < 25, `${show(there)}, then ${show(homes)}`)
+    await p.act('move 5 5')
     game.enter('map')
-    finds.check('and in a map again where it was dragged', await p.wait(() => near(pin()?.slice(0, 2), there.slice(0, 2), 4), 6000), `${show(there)}, now ${show(pin())}`)
+    finds.check('in a map again it stands where the map has it', await p.wait(() => near(pin()?.slice(0, 2), there.slice(0, 2), 4), 6000), `${show(there)}, now ${show(pin())}`)
+    game.enter('home')
+    finds.check('and in the hideout at its place there', await p.wait(() => near(pin()?.slice(0, 2), homes?.slice(0, 2), 4), 6000), `${show(homes)}, now ${show(pin())}`)
     await rest()
     await press(p, 'pin-close', pin())
     finds.check('unpinned it goes', await p.wait(() => !pin(), 3000))
@@ -228,7 +242,7 @@ const play = [
       }
     }
   }),
-  part('filter-dock-icon', 90, "With the overlay open the Loot filter icon's card takes a level by a click and one more by the wheel, and it's saved.", 'Rebuild: it needs prices newer than the filter. That the icon is there at once after a start in a map is in dock-layout.', async (p, finds, game, ctx, s) => {
+  part('filter-dock-icon', 90, "With the overlay open the Loot filter icon's card takes a level by a click and one more by the wheel, and it's saved.", 'Rebuild is in filter-dock-icon/rebuild. That the icon is there at once after a start in a map is in dock-layout.', async (p, finds, game, ctx, s) => {
     game.enter('map')
     await p.overlay(true)
     const c = await mustCard(p, 'loot-filter')
@@ -266,7 +280,7 @@ const cards = [
     await sleep(600)
     finds.check('a click holds the Campaign card', await p.wait(() => p.place('dock', 'card campaign'), 3000))
     const has = what => p.js(`!!document.querySelector('[data-native-card="campaign"] ${what}')`)
-    finds.check('it has Step done', await p.wait(() => has('button[title="Step done"]'), 3000))
+    finds.check('it has Step done', await p.wait(() => has('button[aria-label="Step done"]'), 3000), await p.js(`document.querySelector('[data-native-card="campaign"]')?.textContent.trim().replace(/\\s+/g, ' ').slice(-200) ?? 'no card'`))
     await p.keep('campaign-whole')
     await p.key('Escape'); await p.overlay(false)
     await away(p)
@@ -466,7 +480,7 @@ const bar = [
     p.mark()
     await p.key('Ctrl+Space')
     finds.check('the hotkey arrives', await p.wait(() => p.said('hotkey Ctrl + Space'), 2000))
-    if (!await p.wait(() => p.shows('woke-search'), 5000)) throw new NotReached("Ctrl + Space didn't open the search")
+    if (!await p.wait(() => p.shows('woke-search'), 5000)) throw new NotReached(`Ctrl + Space didn't open the search. Open: ${(await p.tools())?.join(', ') || 'no tool'}. The game is ${await p.front() ? '' : 'not '}in front`)
     await sleep(400)
     await p.act('type keys')
     const text = () => p.js("document.querySelector('[data-wm-type=\"woke-search\"]')?.textContent.replace(/\\s+/g, ' ') ?? ''")
@@ -536,11 +550,19 @@ const bar = [
     await p.key('Escape')
     await p.keep('look-after')
     for (const [type, name] of [['woke-regex-library', 'regex library'], ['settings', 'settings']]) {
-      // All tools has moved with the size: not where p.open looks for it.
-      await launcher(p)
-      await p.act(`type ${name}`)
-      await sleep(350)
-      await p.key('Enter')
+      if (type === 'settings') {
+        // It has its own button, so All tools doesn't list it.
+        const own = config(s)?.widgets.find(w => w.wmType === type)?.wmId
+        await p.overlay(true)
+        await sleep(400)
+        await press(p, `tool-${own}`)
+      } else {
+        // All tools has moved with the size: not where p.open looks for it.
+        await launcher(p)
+        await p.act(`type ${name}`)
+        await sleep(350)
+        await p.key('Enter')
+      }
       finds.check(`${name} opens`, await p.wait(() => p.shows(type), 8000), (await p.tools())?.join(', '))
       await sleep(700)
       await p.keep(`look-after-${type}`)
@@ -610,6 +632,27 @@ const bar = [
       await press(q, 'Reset toolbar position and size')
     }
   }),
+  part('filter-dock-icon/rebuild', 150, "With the saved filter's prices of another league, the Loot filter icon's card says so, and its Rebuild writes the filter with this one's.", '', async (p, finds, game, ctx, s) => {
+    const file = await savedFilter(p, ctx, s), kept = path.join(s.kept, 'loot', `poe${ctx.game}`, 'settings.json')
+    const league = () => { try { return JSON.parse(fs.readFileSync(kept, 'utf8')).savedPricesLeague ?? '' } catch { return '' } }
+    const now = await p.wait(league, 5000, 200)
+    if (!now) throw new NotReached('the first save had no prices of a league')
+    // Changed by hand too, so the new prices wait for a click and don't go in by themselves.
+    const q = await ctx.again({ before: () => { fs.writeFileSync(kept, JSON.stringify({ ...JSON.parse(fs.readFileSync(kept, 'utf8')), savedPricesLeague: 'Another league' })); mine(s.kept, ctx.game) } })
+    game.enter('map')
+    await q.overlay(true)
+    await needIcon(q, 'loot-filter', 20000)
+    const c = await mustCard(q, 'loot-filter')
+    if (!finds.check('the card has Rebuild', await q.wait(() => at(q, 'rebuild', c), 15000), names(q))) return
+    await q.keep('rebuild')
+    await q.filters(gameFolder(s.kept, ctx.game))
+    finds.check('nothing is written before it', !whole(file) && league() === 'Another league', league())
+    await press(q, 'rebuild', c)
+    finds.check('it writes the filter', await q.wait(() => whole(file), 30000, 200))
+    finds.check("with this league's prices", await q.wait(() => league() === now, 5000, 200), `${now}, now ${league()}`)
+    await mustCard(q, 'loot-filter')
+    finds.check('and is no longer offered', await q.wait(() => !at(q, 'rebuild', q.place('dock', 'card loot-filter')), 5000))
+  }, { covers: [] }),
   part('dock-layout/typing-and-pasting', 120, 'Letters typed on the open overlay all reach the search; an item copied from the game, one of Path of Building\'s and one as a site writes it are each price checked by Ctrl + V; a note shows at the foot over the check, which stays.', '', async (p, finds, game, ctx, s) => {
     await p.overlay(true)
     await sleep(500)
@@ -691,8 +734,8 @@ const bar = [
     game.enter('home'); game.offer('Buyer_two', LONG)
     const line = await p.wait(() => all(p, /very long name/, null, 'words')[0], 10000)
     if (!line) throw new NotReached(`no line of the shelf with the offer: ${all(p, /./, null, 'words').map(a => a[0]).join(' | ')}`)
-    await over(p, line[1])
-    finds.check("the shelf's line shows whole on hover", await p.wait(() => at(p, /^tip .*very long name/), 2500), all(p, /^tip /).map(a => a[0]).join(' | '))
+    await over(p, all(p, /very long name/, null, 'words')[0]?.[1] ?? line[1])
+    finds.check("the shelf's line shows whole on hover", await p.wait(() => at(p, /^tip .*very long name/), 2500), `${all(p, /^tip /).map(a => a[0]).join(' | ') || 'no tooltip'}. ${await inTheWay(p)}`)
     await p.keep('name-on-shelf')
   })
 ]
@@ -772,15 +815,21 @@ const held = [
 
 // ---- what the app starts with ----
 
-const change = game => having(widget('woke-trade', { ping: false }), widget('woke-boss-runs'), widget('woke-campaign', { wmWants: 'show' }), c => { withFilter(c); c.widgets.at(-1).stricterHotkey = 'Ctrl + Alt + K' },
+const change = game => having(widget('woke-trade', { ping: false, trackBuying: true }), widget('woke-boss-runs'), widget('woke-campaign', { wmWants: 'show' }), c => { withFilter(c); c.widgets.at(-1).stricterHotkey = 'Ctrl + Alt + K' },
   c => { c.woke.seenNews = [] },
   ...(game === 1 ? [widget('woke-wickerman'), widget('woke-challenges', { dockIcon: true, summaryLeague: 'Standard', lastSynced: Date.now() - 4 * 60000, summary: { done: 3, total: 40, next: [{ n: 4, name: 'Complete these encounters', have: 5, need: 12, done: false }] } })] : []))
 const title = ({ game }) => `Woke toolbar ${game}`
-const folder = (kept, ctx) => fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true })
-const area = (name, parts, more = () => {}, { before = folder, ...o } = {}) => ({
+/** The made-up game's folder, and a filter this player has set up: before that it has no icon. */
+function folder (kept, ctx) {
+  fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true })
+  const own = path.join(kept, 'loot', `poe${ctx.game}`)
+  fs.mkdirSync(own, { recursive: true })
+  fs.writeFileSync(path.join(own, 'settings.json'), JSON.stringify({ ownBase: true, neversink: { on: true, level: 1 } }))
+}
+const area = (name, parts, more = () => {}, { before = folder, own = change, ...o } = {}) => ({
   name, page: true, start: 90000, parts,
   open: starts(ctx => ({
-    run: 'dock', title: title(ctx), saved: true, change: having(change(ctx.game), more),
+    run: 'dock', title: title(ctx), saved: true, change: having(own(ctx.game), more),
     before: kept => before(kept, ctx), ...o
   }))
 })
@@ -794,6 +843,7 @@ export default [
   }),
   // Alt + K is a quick check, which leaves the game in front.
   area('toolbar', bar, c => Object.assign(c.widgets.find(w => w.wmType === 'price-check'), { hotkey: 'K', hotkeyHold: 'Alt' })),
-  area('toolbar-first', first, c => { c.woke.welcome = { due: true, labelOpens: 3 } }),
+  // Only what a new player has.
+  area('toolbar-first', first, c => { c.woke.welcome = { due: true, labelOpens: 3 } }, { own: () => () => {}, before: () => {} }),
   area('toolbar-key-taken', held, c => { c.woke.hideAllHotkey = TAKEN }, { page: false, takes: [KEYS] })
 ]

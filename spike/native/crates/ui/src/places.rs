@@ -5,7 +5,7 @@
 use gpui::{Bounds, Canvas, ElementId, InteractiveElement, ParentElement, Pixels, Stateful, Styled, Window, canvas};
 use std::cell::{Cell, RefCell};
 
-type Place = (String, [i32; 4]);
+pub type Place = (String, [i32; 4]);
 thread_local! {
     static ON: Cell<bool> = const { Cell::new(false) };
     static NOW: RefCell<[Vec<Place>; 2]> = const { RefCell::new([vec![], vec![]]) };
@@ -59,6 +59,8 @@ impl<E: InteractiveElement + ParentElement> Placed for E {}
 pub fn told() -> Option<Canvas<()>> {
     ON.get().then(|| canvas(|_, _, _| (), |_, _, _, _| if let Some(line) = news() { println!("overlay where {line}") }).absolute().size_0())
 }
+/// Areas and words put since the last time: for a test in the same process.
+pub fn taken() -> [Vec<Place>; 2] { NOW.take() }
 fn news() -> Option<String> {
     let [areas, words] = NOW.take();
     let line = serde_json::json!({ "areas": areas, "words": words }).to_string();
