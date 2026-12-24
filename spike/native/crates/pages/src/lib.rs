@@ -33,6 +33,10 @@ use web::Fetch;
 use woke_net::client::{Asker, Trade};
 use woke_net::http::Request;
 
+/// The windows that open now: today's tests of each pass on this side.
+pub const READY: [&str; 13] = ["woke-regex-library", "woke-trade-searches", "woke-lab-gems", "woke-boss-runs", "woke-disenchant", "woke-soul-cores",
+    "woke-wickerman", "woke-scrying", "woke-challenges", "woke-map-mods", "woke-scarab-flip", "woke-watchers-eye", "woke-megalo"];
+
 /// A name no real site can have.
 pub const SITE: &str = "https://woke.invalid";
 const PROXIED: [&str; 3] = ["www.pathofexile.com", "poe.ninja", "api.poeplanner.com"];
