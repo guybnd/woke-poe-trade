@@ -67,7 +67,7 @@ fn main() {
     assert_eq!(next(), "here");
     for asleep in [true, false] {
         tools.rest(asleep);
-        tools.lean();
+        tools.lean(true);
         std::thread::sleep(Duration::from_secs(3));
         for news in ["signed in", "ended", "signed out"] { tools.mouth().say(news) }
         assert_eq!([next(), next(), next()], ["signed in", "ended", "signed out"]);
