@@ -118,7 +118,7 @@ const switches = part('price-check-switches', 150, "Off, one at a time: the sear
 })
 
 const file = part('settings-file', 170, 'A setting changed a second before the app is ended is there after, the file is whole each time, and a start while another program holds the file has the settings, resets nothing and saves again once it is let go.', 'A PC that loses its power.', async (p, finds, ctx, s) => {
-  const f = files(p, s), at = path.join(s.kept, 'apt-data/config.json')
+  const at = path.join(s.kept, 'apt-data/config.json')
   await page(p, 'Look & icon row')
   const was = await isOn(p, `${of('Put back what was on the clipboard')} .w-toggle`)
   if (was === null) throw new NotReached('the clipboard switch is not on the page')
@@ -145,9 +145,10 @@ const file = part('settings-file', 170, 'A setting changed a second before the a
     finds.check('what is changed now is not in the file yet, which is as it was', fs.readFileSync(at, 'utf8') === text, `${text.length} characters, then ${fs.statSync(at).size}`)
   } finally { held?.kill() }
   await sleep(1000)
+  finds.check('let go, it saves by itself what was changed meanwhile', await saved(files(r, s), c => c.restoreClipboard === was), show(config(s)?.restoreClipboard))
   const LATER = `${of('Say when the overlay is ready')} .w-toggle`, other = await isOn(r, LATER)
   await turn(r, LATER, !other)
-  finds.check('let go, the next change saves both', await saved(f, c => c.restoreClipboard === was && c.showAttachNotification === !other), show([config(s)?.restoreClipboard, config(s)?.showAttachNotification]))
+  finds.check('let go, the next change saves both', await saved(files(r, s), c => c.restoreClipboard === was && c.showAttachNotification === !other), show([config(s)?.restoreClipboard, config(s)?.showAttachNotification]))
   const broken = fs.readdirSync(path.dirname(at)).filter(n => n.includes('broken'))
   finds.check('and none was put aside as damaged', !broken.length, broken.join(', '))
   await sleep(1000)
