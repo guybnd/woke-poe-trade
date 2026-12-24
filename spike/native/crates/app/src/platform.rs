@@ -255,6 +255,8 @@ struct State {
     listener: isize,
     stash_scroll: bool,
     log_keys: bool,
+    /// What of them may be named: never what is typed.
+    keys_named: woke_desktop::typing::Typing,
     wheel_on: bool,
     /// The overlay stays on screen for a picture of it.
     snip: snip::Hold,
@@ -338,8 +340,8 @@ fn run(titles: Vec<String>) {
                 WM_INPUT => {
                     let key = on_input(HRAWINPUT(msg.lParam.0 as *mut _));
                     if let Some((vk, down, false, _)) = key { snip_key(vk, down) }
-                    if let Some((vk, down, ours, _)) = key.filter(|_| with(|s| s.log_keys)) {
-                        let line = format!("key {} {}{}", name_of(vk as u32), if down { "down" } else { "up" }, if ours { ", sent by the app" } else { "" });
+                    if let Some((vk, down, ours, right)) = key.filter(|_| with(|s| s.log_keys)) {
+                        let line = format!("{} {}{}", key_for_log(vk, down, right), if down { "down" } else { "up" }, if ours { ", sent by the app" } else { "" });
                         let fg = GetForegroundWindow().0 as isize;
                         // Not the sign-in window either: what is typed there is nobody's.
                         emit(if ours || with(|s| fg != 0 && (fg == s.game || fg == s.overlay)) { Event::Log(line) } else { Event::KeyElsewhere(line) });
@@ -450,7 +452,7 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
             if !idle { shut_kept() }
             done(actions.asked(what, idle, version.as_deref(), who, pc))
         }
-        Cmd::LogKeys(on) => { with(|s| s.log_keys = on); hear_keys() }
+        Cmd::LogKeys(on) => { with(|s| { s.log_keys = on; s.keys_named = Default::default() }); hear_keys() }
         Cmd::StashScroll(on) => { with(|s| s.stash_scroll = on); listen() }
         Cmd::RestoreClipboard(on) => actions.restore = on,
     }
@@ -1228,6 +1230,18 @@ fn vk_of(k: &str) -> Option<u32> {
             0x6F + n
         }
     })
+}
+
+/// "key F5", or "a key" for one that types: no line ever holds its name.
+fn key_for_log(vk: u16, down: bool, extended: bool) -> String {
+    use woke_desktop::typing::Mods;
+    let held = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } < 0;
+    let now = Mods { ctrl: held(VK_CONTROL), shift: held(VK_SHIFT), alt: held(VK_MENU) };
+    let named = with(|s| {
+        let hotkeys: Vec<(Mods, u16)> = s.hotkeys.iter().filter_map(|h| parse_keys(&h.shortcut)).map(|(m, vk)| (Mods { ctrl: m.contains(MOD_CONTROL), shift: m.contains(MOD_SHIFT), alt: m.contains(MOD_ALT) }, vk as u16)).collect();
+        s.keys_named.named(vk, down, extended, now, &hotkeys)
+    });
+    if named { format!("key {}", name_of(vk as u32)) } else { "a key".into() }
 }
 
 /// The other way round, for the log.

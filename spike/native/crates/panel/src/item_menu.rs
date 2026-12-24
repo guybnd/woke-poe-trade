@@ -1,5 +1,6 @@
 //! An item's right-click menu, in the listings and in the list beside the
 //! window: its name over a strip of buttons, and "Prices in" on a price.
+use woke_ui::places::Placed as _;
 use super::ninja::coin_file;
 use super::ties::{self, Undo};
 use gpui::{AnyElement, App, ClipboardItem, Context, Div, Pixels, Point, Rgba, SharedString, anchored, deferred, div, prelude::*, px};
@@ -88,7 +89,7 @@ pub(crate) fn unit_switch<V: 'static>(unit: PriceUnit, poe2: bool, pick: fn(&mut
     let line = ca(0x6b5636, 0.8);
     let switch = div().flex().mx(px(6.)).mt(px(2.)).mb(px(6.)).border_1().border_color(line).rounded(px(2.)).overflow_hidden()
         .children(units.into_iter().filter(|u| poe2 || u.0 != PriceUnit::Exalt).enumerate().map(|(i, (unit, word, coin))| {
-            div().id(word).flex_1().flex().items_center().justify_center().gap(px(5.)).py(px(3.)).px(px(8.)).cursor_pointer().text_color(DIM)
+            div().placed(word).flex_1().flex().items_center().justify_center().gap(px(5.)).py(px(3.)).px(px(8.)).cursor_pointer().text_color(DIM)
                 .when(i > 0, |d| d.border_l_1().border_color(line)).hover(|s| s.text_color(FG).bg(ACCENT_SOFT))
                 .when(now == unit, |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI).shadow(vec![shadow(0., -2., 0., 0., GOLD, true)]))
                 .tooltip(tip(SharedString::from(format!("Show prices in {}, in every window", word.to_lowercase()))))
@@ -103,7 +104,7 @@ pub(crate) fn unit_switch<V: 'static>(unit: PriceUnit, poe2: bool, pick: fn(&mut
 
 pub(crate) fn layer<V: MenuHost>(m: &ItemMenu, unit: PriceUnit, poe2: bool, cx: &mut Context<V>) -> AnyElement {
     let button = |act: Act, word: &'static str, help: SharedString, sign: AnyElement, on: bool, cx: &mut Context<V>| {
-        div().id(word).flex_1().min_w(px(44.)).flex().flex_col().items_center().gap(px(3.)).py(px(8.)).rounded(px(2.)).label(MD).tooltip(tip(help))
+        div().placed(word).flex_1().min_w(px(44.)).flex().flex_col().items_center().gap(px(3.)).py(px(8.)).rounded(px(2.)).label(MD).tooltip(tip(help))
             .child(sign).child(word)
             .map(|d| if on {
                 d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).on_click(cx.listener(move |this, _, _, cx| {
@@ -144,7 +145,7 @@ pub(crate) fn layer<V: MenuHost>(m: &ItemMenu, unit: PriceUnit, poe2: bool, cx: 
         .when(item.is_some(), |d| d.border_t_1().border_color(LINE)));
     let wide = item.is_some();
     deferred(anchored().position(m.at).snap_to_window_with_margin(px(8.)).child(
-        div().id("item-menu").occlude().min_w(px(if wide { 320. } else { 200. })).max_w(px(420.)).p(px(4.)).flex().flex_col()
+        div().placed("item-menu").occlude().min_w(px(if wide { 320. } else { 200. })).max_w(px(420.)).p(px(4.)).flex().flex_col()
             .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
             .body(MD).text_color(FG)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| { *this.item_menu() = None; cx.notify() }))

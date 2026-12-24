@@ -450,7 +450,7 @@ impl Overlay {
         }
     }
     fn lost_note(&mut self, cx: &mut Context<Self>) {
-        if let Some(n) = self.lost.note() { self.say(format!("note: {n}")) }
+        if let Some(n) = self.lost.note() { self.say_note(n) }
         self.on_screen();
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(lost_lines::SHOWN).await;
@@ -633,7 +633,8 @@ impl Overlay {
             Said::Alert { title, body } => { self.say(format!("price alert: {title}: {body}")); crate::tray::say(title, body) }
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
-            said => self.say(format!("not in the native app yet: {said:?}")),
+            // Only which: it may hold what the player typed or copied.
+            said => self.say(format!("not in the native app yet: {}", format!("{said:?}").split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default())),
         }
     }
     /// The app ends, or starts again. The pages' last changes are written first, 2.5 s at most.
@@ -781,6 +782,11 @@ impl Overlay {
     /// A click beside everything, or the overlay's own key: back to the game.
     fn leave(&mut self, cx: &mut Context<Self>) {
         if self.pinned { platform::send(Cmd::FocusGame) } else { self.shut(cx) }
+    }
+    /// A note may quote a chat line, a buyer or a name the player gave: its words go to a test only, never to the log.
+    fn say_note(&self, text: &str) {
+        crate::faults::note("a note was shown");
+        if self.log { println!("note: {text}") }
     }
     fn say(&self, line: String) {
         crate::faults::note(&line);

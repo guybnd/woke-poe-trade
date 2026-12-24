@@ -1,6 +1,7 @@
 //! Flasks, tinctures and charms (FlasksTab.vue): base rank, quality and item
 //! level give points, the line follows Strictness, and a chart draws each
 //! base's label in five cases. One page each, on Gear and (PoE 2) on Loot.
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use super::gear::change;
 use crate::look::*;
@@ -72,9 +73,9 @@ impl Flasks {
     }
     fn put(&self, cx: &mut App, f: impl FnOnce(&mut FlaskSettings)) { let set = self.set; change(&self.p, cx, |_, w| f(w.flasks.get_mut(set))) }
     fn card(&self, sign: char, title: &'static str, says: String, body: AnyElement) -> gpui::Stateful<gpui::Div> {
-        let head = div().id("head").flex().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(8.)).mb(px(2.)).border_b_1().border_color(LINE).bg(vertical(ca(0xffffff, 0.04), ca(0xffffff, 0.))).label(XS).text_color(GOLD_HI).child(icon(sign, XS).text_color(ACCENT)).child(title);
+        let head = div().placed("head").flex().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(8.)).mb(px(2.)).border_b_1().border_color(LINE).bg(vertical(ca(0xffffff, 0.04), ca(0xffffff, 0.))).label(XS).text_color(GOLD_HI).child(icon(sign, XS).text_color(ACCENT)).child(title);
         let head = if says.is_empty() { head.child(div().num(XS).text_color(FAINT).child("white or magic, in maps")) } else { head.tooltip(tip(says)) };
-        div().id(title).min_w_0().pb(px(2.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.22)).child(head).child(body)
+        div().placed(title).min_w_0().pb(px(2.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.22)).child(head).child(body)
     }
     fn top(&self, f: &FlaskSettings, is_on: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let ladder = crate::all_loot::strictness(&self.p, false, window, cx);
@@ -87,7 +88,7 @@ impl Flasks {
         div().flex().flex_none().items_center().gap(px(8.))
             .child(toggle("flasks-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Score endgame rares, flasks and tinctures" } else { "Off: the filter's plain rules decide" })))
             .child(info("info", &words)).child(ladder)
-            .child(div().id("bias").num(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
+            .child(div().placed("bias").num(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
                 .tooltip(tip(format!("The line is {} at {}: where Strictness puts it{}. Strictness still moves it.", points_text(pts(line_at(f.need, self.level))), LEVEL_NAMES[self.level], if bias != 0. { format!(", {} from dragging it", points_text(bias)) } else { String::new() }))))
             .when(bias != 0., |d| d.child(tool("line-back", "The line back to where Strictness puts it").on_click(cx.listener(|this, _, _, cx| this.put(cx, |f| f.need = 4.)))))
             .child(div().flex_1())
@@ -134,7 +135,7 @@ impl Flasks {
                 let n = n.unwrap_or_else(|| pts(if i > 0 { f.q[i - 1] } else { FlaskSettings::default().q[0] }).round());
                 set_quality(f, i, n)
             }));
-            Self::box_of(v).id(i).when(f.off.iter().any(|o| **o == *format!("q{}", 20 + i)), |d| d.opacity(0.5)).tooltip(tip(format!("Quality {}%{}", 20 + i, if i == 10 { "+" } else { "" }))).child(points(format!("flask-q{i}"), v, put, window, cx))
+            Self::box_of(v).placed(i).when(f.off.iter().any(|o| **o == *format!("q{}", 20 + i)), |d| d.opacity(0.5)).tooltip(tip(format!("Quality {}%{}", 20 + i, if i == 10 { "+" } else { "" }))).child(points(format!("flask-q{i}"), v, put, window, cx))
         }).collect();
         div().flex().flex_col().gap(px(3.)).px(px(8.)).pt(px(3.)).pb(px(4.)).num(XS)
             .child(line().children((0..f.q.len()).map(|i| div().flex().flex_1().justify_center().text_color(FAINT).child((20 + i).to_string())))).child(line().children(cells)).into_any_element()
@@ -157,14 +158,14 @@ impl Flasks {
         let rows: Vec<_> = self.rows.iter().map(|r| {
             let (p, base) = (self.p.clone(), r.name);
             let set = on(move |k: Wk, _, cx: &mut App| change(&p, cx, |_, w| { match w.ranks.iter_mut().find(|x| x.0 == *base) { Some(x) => x.1 = k, None => w.ranks.push((base.clone(), k)) } }));
-            line().child(first().id(r.name.as_str()).text_color(MAGIC).child(picture(x, r.name, 18.)).child(div().min_w_0().truncate().child(r.name.as_str())).tooltip(name_tip(&self.p.filter, r.name.as_str(), "magic", None)))
+            line().child(first().placed(r.name.as_str()).text_color(MAGIC).child(picture(x, r.name, 18.)).child(div().min_w_0().truncate().child(r.name.as_str())).tooltip(name_tip(&self.p.filter, r.name.as_str(), "magic", None)))
                 .child(div().flex().flex_none().w(px(120.)).child(state_chip_says(format!("rank-{}", r.name), format!("{} rank", r.name), Some(r.rank), &RANKS, says.clone(), false, &self.p.popups, set)))
-                .children(r.cells.iter().enumerate().map(|(i, (s, n))| div().id((r.name.as_str(), i)).flex().flex_1().min_w_0().items_center().justify_center().gap(px(4.)).overflow_hidden()
+                .children(r.cells.iter().enumerate().map(|(i, (s, n))| div().placed((r.name.as_str(), i)).flex().flex_1().min_w_0().items_center().justify_center().gap(px(4.)).overflow_hidden()
                     .child(label(r.name.as_str(), &self.looks[*s as usize], 0.7, *s == 0)).child(div().flex_none().text_color(if *s == 0 { FAINT } else { GOLD_HI }).child(points_text(*n)))
                     .tooltip(name_tip(&self.p.filter, r.name.as_str(), "magic", Some(format!("{}: {} points, {}", bands[i].1, points_text(*n), STEP_NAMES[*s as usize]))))))
         }).collect();
         div().flex().flex_col().gap(px(2.)).px(px(8.)).pt(px(3.)).pb(px(4.)).num(XS)
-            .child(line().child(first()).child(div().id("rank").flex().flex_none().w(px(120.)).justify_center().text_color(FAINT).child(icon('\u{f3ed}', XS)).tooltip(tip("Rank"))).children(bands.iter().map(|b| div().flex().flex_1().justify_center().text_color(FAINT).child(b.0.clone()))))
+            .child(line().child(first()).child(div().placed("rank").flex().flex_none().w(px(120.)).justify_center().text_color(FAINT).child(icon('\u{f3ed}', XS)).tooltip(tip("Rank"))).children(bands.iter().map(|b| div().flex().flex_1().justify_center().text_color(FAINT).child(b.0.clone()))))
             .children(rows).into_any_element()
     }
 }
@@ -177,7 +178,7 @@ impl Render for Flasks {
         let (ranks, quality, level) = (self.ranks(&f, window, cx), self.quality(&f, window, cx), self.level_card(&f, window, cx));
         let chart = self.chart(&f, cx);
         let vial = matches!(self.set, FlaskSet::Tinctures | FlaskSet::Charms);
-        div().id("flasks").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(10.)).pt(px(6.)).pb(px(8.)).child(top).child(ruler)
+        div().placed("flasks").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(10.)).pt(px(6.)).pb(px(8.)).child(top).child(ruler)
             .child(div().flex().flex_none().items_start().gap(px(6.))
                 .child(self.card('\u{f3ed}', "Base rank", "A base's rank: pick it on each row of the chart".into(), ranks).w(relative(0.29)))
                 .child(self.card('\u{f062}', "Quality", "Points for each % of quality from 20: in order, each at least the one before. Empty a box for the one before's value.".into(), quality).flex_1())

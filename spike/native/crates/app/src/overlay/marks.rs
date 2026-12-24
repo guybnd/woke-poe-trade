@@ -87,7 +87,7 @@ impl Overlay {
     pub(super) fn page_note(&mut self, note: &Value, window: &mut Window, cx: &mut Context<Self>) {
         self.play.icons.update(cx, |p, cx| p.note(if self.active { &Value::Null } else { note }, cx));
         let text = note["text"].as_str().unwrap_or_default();
-        if !text.is_empty() { self.say(format!("note: {text}")) }
+        if !text.is_empty() { self.say_note(text) }
         if !text.is_empty() && self.active {
             self.note_for(text.to_owned(), Duration::from_millis(note["ms"].as_u64().unwrap_or(5000)), window, cx);
             self.page_undo = note["n"].as_u64().filter(|_| note["undo"] == true);
@@ -98,7 +98,7 @@ impl Overlay {
     pub(super) fn page_undo_button(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         // In the game the mouse is the game's.
         self.page_undo.filter(|_| self.active)?;
-        Some(woke_ui::widgets::button("page-undo").occlude().child("Undo").children(woke_ui::places::spot("button undo")).on_click(cx.listener(|this, _, _, cx| { this.press_undo(cx); })))
+        Some(woke_ui::widgets::button("page-undo").occlude().child("Undo").children(woke_ui::places::spot(|| "button undo")).on_click(cx.listener(|this, _, _, cx| { this.press_undo(cx); })))
     }
     pub(super) fn marks_clear(&self, cx: &mut Context<Self>) {
         self.marks_know(cx);

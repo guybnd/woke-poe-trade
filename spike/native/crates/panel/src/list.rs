@@ -1,4 +1,5 @@
 //! The mods: their heading, the tiles over them and the rows in order.
+use woke_ui::places::Placed as _;
 use super::{Panel, by_name::priced_tip, details::sources};
 use gpui::{AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, Rgba, Window, div, prelude::*, px, relative};
 use woke_price::actions::rolls::{self, RollPreset};
@@ -90,22 +91,22 @@ impl Panel {
         let quiet = |d: gpui::Stateful<gpui::Div>| d.cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG));
         div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(4.)).min_h(px(32.)).pb(px(4.)).label(LG).border_b_1().border_color(LINE)
             .children(self.search_tabs(cx))
-            .when(!self.stats().is_empty(), |d| d.child(quiet(div().id("all").flex().items_center().gap(px(5.)).text_size(px(12.75)))
+            .when(!self.stats().is_empty(), |d| d.child(quiet(div().placed("all").flex().items_center().gap(px(5.)).text_size(px(12.75)))
                 .when(!none, |d| d.text_color(FG))
                 .child(glyph).child("All")
                 .tooltip(tip(if !none { "Untick every mod. Searches only when you press Search." } else { "Tick the mods back. Searches only when you press Search." }))
                 .on_click(cx.listener(|this, _, _, cx| { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) }))))
-            .child(div().id("fold").flex().items_center().gap(px(5.)).cursor_pointer().text_color(FG)
+            .child(div().placed("fold").flex().items_center().gap(px(5.)).cursor_pointer().text_color(FG)
                 .child(if l.counted > 0 && self.searches().len() > 1 { format!("{} of {}", l.ticked, l.counted) } else if l.counted > 0 { format!("Mods {} of {}", l.ticked, l.counted) } else { "No mods".into() })
                 .child(icon(if self.list_open { '\u{f077}' } else { '\u{f078}' }, px(10.)).text_color(DIM))
                 .on_click(cx.listener(|this, _, _, cx| { this.list_open = !this.list_open; cx.notify() })))
-            .when(self.list_open && !self.facts.sources.is_empty(), |d| d.child(quiet(div().id("details")).flex().items_center().gap(px(5.)).text_size(px(12.75))
+            .when(self.list_open && !self.facts.sources.is_empty(), |d| d.child(quiet(div().placed("details")).flex().items_center().gap(px(5.)).text_size(px(12.75))
                 .when(self.details, |d| d.text_color(GOLD_HI))
                 .child(icon(if self.details { '\u{f205}' } else { '\u{f204}' }, px(13.))).child("Mod details")
                 .tooltip(tip("Under each total, show the mods it adds up: prefix or suffix, name, tier and what each adds. Doesn't change the search."))
                 .on_click(cx.listener(|this, _, _, cx| { this.details = !this.details; cx.notify() }))))
             .children(self.roll_strip(cx))
-            .when(self.list_open && hidden > 0, |d| d.child(quiet(div().id("hidden").ml_auto().text_size(px(12.75)))
+            .when(self.list_open && hidden > 0, |d| d.child(quiet(div().placed("hidden").ml_auto().text_size(px(12.75)))
                 .child(if self.hidden_too { format!("Hide {hidden}") } else { format!("+{hidden} hidden") })
                 .tooltip(tip("The filters the price check keeps out of the way, such as rolls that can't vary. Click to show them faded in among the others. Doesn't change the search."))
                 .on_click(cx.listener(|this, _, _, cx| { this.hidden_too = !this.hidden_too; this.changed(cx) }))))
@@ -120,7 +121,7 @@ impl Panel {
             .children(empty.zip(slots).map(|(at, s)| {
                 let row = self.stats()[at].head();
                 let (id, on) = (row.id, !row.disabled);
-                div().id(("empty", id.0 as usize)).px(px(6.)).line_height(relative(1.35)).rounded(px(2.)).border_1().border_color(FRAME_HI).text_color(GOLD).cursor_pointer()
+                div().placed(("empty", id.0 as usize)).px(px(6.)).line_height(relative(1.35)).rounded(px(2.)).border_1().border_color(FRAME_HI).text_color(GOLD).cursor_pointer()
                     .when(!on, |d| d.border_dashed()).when(on, |d| d.bg(CHIP_ON).text_color(GOLD_HI))
                     .hover(|h| h.bg(CHIP_ON).text_color(GOLD_HI))
                     .tooltip(tip(self.empty_help(side, s.open)))
@@ -154,7 +155,7 @@ impl Panel {
         let on = row.is_some_and(|r| !r.disabled);
         let id = row.map(|r| r.id);
         let (from, to) = match cell.paint[..] { [] | [Paint::Plain] => (FRAME, GOLD_HI), [one] => (paint(one), paint(one)), [first, .., last] => (paint(first), paint(last)) };
-        div().id(cell.key).relative().flex().items_center().gap(px(5.)).min_h(px(28.)).px(px(7.)).pb(px(4.))
+        div().placed(cell.key).relative().flex().items_center().gap(px(5.)).min_h(px(28.)).px(px(7.)).pb(px(4.))
             .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.))
             .flex_grow(1.).when(joined, |d| d.ml(px(-1.)))
             .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT))
@@ -183,7 +184,7 @@ impl Panel {
         // What gives a left out line opens as a card, for the tooltips of its runes.
         let runes = not && self.extras.rune_names.contains_key(&id);
         let spot = std::rc::Rc::new(std::cell::Cell::new(gpui::Bounds::default()));
-        div().id(("chip", id.0 as usize)).relative().flex().items_center().gap(px(4.)).min_h(px(28.)).px(px(6.)).pb(px(4.)).num(MD)
+        div().placed(("chip", id.0 as usize)).relative().flex().items_center().gap(px(4.)).min_h(px(28.)).px(px(6.)).pb(px(4.)).num(MD)
             .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.)).cursor_pointer().text_color(if on { GOLD_HI } else { FG })
             .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT)).when(not, |d| d.border_color(BAD_LINE).text_color(BAD_FG))
             .map(|d| if let Some(gem) = gem { d.tooltip(priced_tip(&self.data, gem, self.shop())) } else if runes {
@@ -256,7 +257,7 @@ impl Panel {
 }
 
 fn segment(word: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
-    div().id(word).h(look::tall(22.)).flex().items_center().px(px(12.)).label(MD).cursor_pointer()
+    div().placed(word).h(look::tall(22.)).flex().items_center().px(px(12.)).label(MD).cursor_pointer()
         .map(|d| if on { d.bg(vertical(c(0xe8c470), c(0xa8792a))).text_color(c(0x1a1209)) } else { d.text_color(DIM).hover(|s| s.text_color(FG)) }).child(word)
 }
 /// Joined buttons, one lit.

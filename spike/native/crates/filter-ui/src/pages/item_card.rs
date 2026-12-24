@@ -1,6 +1,7 @@
 //! One item's card (CurrencyCard.vue): what a change covers, where the item
 //! lands and why, its price, the ruler with its needles, its switches and look,
 //! and what a unique base can be. Opens under a clicked row.
+use woke_ui::places::Placed as _;
 use super::{PageCx, can_be, card_ruler, priced, uniques};
 use crate::answer::{Drag, Layer, answer};
 use crate::edit::{self, Ruler, Scope, Show};
@@ -72,7 +73,7 @@ impl Render for Parts {
 
 /// An icon that is lit when it's set.
 fn flag(id: &'static str, sign: char, lit: bool, title: String) -> Stateful<gpui::Div> {
-    div().id(id).flex().flex_none().items_center().justify_center().gap(px(3.)).min_w(px(22.)).h(woke_ui::look::tall(20.)).px(px(4.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().tooltip(tip(title)).child(icon(sign, XS))
+    div().placed(id).flex().flex_none().items_center().justify_center().gap(px(3.)).min_w(px(22.)).h(woke_ui::look::tall(20.)).px(px(4.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().tooltip(tip(title)).child(icon(sign, XS))
         .map(|d| if lit { d.border_color(ACCENT).text_color(GOLD_HI).bg(ACCENT_SOFT) } else { d.border_color(LINE).text_color(FAINT).hover(|s| s.text_color(FG)) })
 }
 
@@ -120,9 +121,9 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let text = |v: f64| rates.text(v, Some(&name));
 
     // The rule path, a dot where a level is Custom.
-    let crumb = |id: &'static str, words: String, lit: bool, dot: bool| div().id(id).flex().items_center().max_w(px(256.)).px(px(7.)).py(px(1.)).rounded(px(2.)).border_1().border_color(if lit { ACCENT } else { NONE }).text_color(if lit { FG } else { GOLD }).when(lit, |d| d.bg(ACCENT_SOFT).semibold()).when(!lit, |d| d.cursor_pointer().hover(|s| s.border_color(ACCENT)))
+    let crumb = |id: &'static str, words: String, lit: bool, dot: bool| div().placed(id).flex().items_center().max_w(px(256.)).px(px(7.)).py(px(1.)).rounded(px(2.)).border_1().border_color(if lit { ACCENT } else { NONE }).text_color(if lit { FG } else { GOLD }).when(lit, |d| d.bg(ACCENT_SOFT).semibold()).when(!lit, |d| d.cursor_pointer().hover(|s| s.border_color(ACCENT)))
         .child(div().truncate().child(words)).when(dot, |d| d.child(div().flex_none().ml(px(5.)).size(px(6.)).rounded_full().bg(ACCENT)));
-    let still = |id: &'static str| div().id(id).flex().flex_none().items_center().gap(px(4.)).px(px(7.)).py(px(1.)).rounded(px(2.)).border_1().border_dashed().border_color(LINE).text_color(DIM);
+    let still = |id: &'static str| div().placed(id).flex().flex_none().items_center().gap(px(4.)).px(px(7.)).py(px(1.)).rounded(px(2.)).border_1().border_dashed().border_color(LINE).text_color(DIM);
     let to = |sec: bool| { let l = sec_level.clone(); move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| l.update(cx, |l, cx| { *l = sec; cx.notify() }) };
     let sep = || div().text_color(FAINT).child("›");
     let sec_custom = edit::is_custom(c_, Scope::Section(cat)) || mode != cat.mode() || c_.cats.contains_key(cat.as_str());
@@ -155,24 +156,24 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let all_help = (a.layer == Layer::All && step == 0 && a.verdict == "Hidden").then(|| info("all-help", &if pile_step != 0 { format!("Its worth lands on a step {off_who} turns off. Turn that step on in the Loot tab, or set this item to Always show.") } else { "Its worth is under Small. Raise its price or bias, lower the steps in the Loot tab, or set this item to Always show.".into() }));
     let answer = {
         let up = step > 0 || a.verdict == "Faint";
-        div().id("verdict").border_b_1().border_dashed().border_color(if up { UP } else { DOWN }).label(LG).text_color(if up { UP } else { DOWN }).child(a.verdict.clone())
+        div().placed("verdict").border_b_1().border_dashed().border_color(if up { UP } else { DOWN }).label(LG).text_color(if up { UP } else { DOWN }).child(a.verdict.clone())
             .tooltip(tip(format!("{}Set by {}.", if a.why.is_empty() { String::new() } else { format!("{}. ", a.why) }, a.decides)))
     };
-    let price = if fixed.is_some() { div().id("no-price").text_color(FAINT).child("no price").tooltip(tip(NO_PRICE)).into_any_element() } else {
+    let price = if fixed.is_some() { div().placed("no-price").text_color(FAINT).child("no price").tooltip(tip(NO_PRICE)).into_any_element() } else {
         let unit = rates.label(base, Some(&name));
         // Three figures to type over; left as they are they change nothing.
         let typed = js::precision(rates.to(base, unit), 3);
         let set = put.clone();
         let words = if r.none && e.price.is_none() { "no price".to_string() } else { format!("~{} {}", text(base), if r.pool.as_ref().is_some_and(|p| !p.uniques.is_empty()) { "avg" } else { "each" }) };
         let input = shown(format!("price-{name}"), words, typed, on(move |v: f64, _, cx: &mut App| if v > 0. && v != typed { let v = rates.from(v, unit).clamp(0.0001, 1e7); set(&|e| e.price = Some(v), cx) }), window, cx);
-        div().id("price").flex().items_center().gap(px(4.)).border_b_1().border_dashed().border_color(ACCENT).child(input).child(div().text_color(ACCENT).child(icon('\u{f304}', px(9.)))).tooltip(tip("Click to type your own price")).into_any_element()
+        div().placed("price").flex().items_center().gap(px(4.)).border_b_1().border_dashed().border_color(ACCENT).child(input).child(div().text_color(ACCENT).child(icon('\u{f304}', px(9.)))).tooltip(tip("Click to type your own price")).into_any_element()
     };
     let counted = r.pool.as_ref().map_or(0, |p| p.uniques.iter().filter(|u| u.counted).count());
     let from: String = if fixed.is_some() { String::new() } else if e.price.is_some() { "yours".into() } else if counted > 0 { format!("of {counted} unique{}", if counted == 1 { "" } else { "s" }) } else if r.none { "not on poe.ninja".into() }
         else if r.why.is_some() { "base price".into() } else { price_tag(r, false, &rates).filter(|t| t != "est.").unwrap_or_else(|| if r.est { "a guess".into() } else { "poe.ninja".into() }) };
-    let back = e.price.map(|_| { let put = put.clone(); div().id("price-back").num(XS).text_color(GOLD).cursor_pointer().hover(|s| s.underline()).child(if r.est { "↺ guess" } else { "↺ poe.ninja" }).on_click(move |_, _, cx| put(&|e| e.price = None, cx)) });
+    let back = e.price.map(|_| { let put = put.clone(); div().placed("price-back").num(XS).text_color(GOLD).cursor_pointer().hover(|s| s.underline()).child(if r.est { "↺ guess" } else { "↺ poe.ninja" }).on_click(move |_, _, cx| put(&|e| e.price = None, cx)) });
     let top = div().flex().flex_wrap().items_center().gap(px(10.)).child(coin).child(div().flex().items_center().gap(px(4.)).child(chip).child(info("mode", MODE_HELP)))
-        .child(div().id("label").child(label(name.to_string(), &look(step), 0.6, step == 0)).tooltip(move |_, cx| -> AnyView { let p = parts.clone(); cx.new(|_| p).into() }))
+        .child(div().placed("label").child(label(name.to_string(), &look(step), 0.6, step == 0)).tooltip(move |_, cx| -> AnyView { let p = parts.clone(); cx.new(|_| p).into() }))
         .child(div().flex().items_center().gap(px(5.)).child(answer).children(all_help)).child(div().flex_1())
         .child(div().flex().items_center().gap(px(5.)).num(SM).child(price).child(div().num(XS).text_color(FAINT).child(from)).children(back).child(info("price-help", PRICE_HELP)));
 
@@ -226,10 +227,10 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let bias_part = bias_on.then(|| {
         let moved = pct != 100.;
         let set = set_bias.clone();
-        div().flex().items_center().gap(px(6.)).child(div().id("bias").flex().flex_none().items_center().gap(px(4.)).px(px(6.)).border_1().border_color(if moved { ACCENT } else { LINE }).rounded(px(2.)).num(XS).text_color(if moved { GOLD } else { DIM }).whitespace_nowrap()
+        div().flex().items_center().gap(px(6.)).child(div().placed("bias").flex().flex_none().items_center().gap(px(4.)).px(px(6.)).border_1().border_color(if moved { ACCENT } else { LINE }).rounded(px(2.)).num(XS).text_color(if moved { GOLD } else { DIM }).whitespace_nowrap()
             .child("↔ Price bias").child(div().text_color(if moved { GOLD_HI } else { FG }).child(format!("{}%", js::num(pct))))
             .tooltip(tip(format!("Price bias: {} counts at {}% of its price{}. Drag the needle to change it", if by_sec { format!("every item in {sec}") } else { name.to_string() }, js::num(pct), is_custom(moved))))
-            .when(moved, |d| d.child(div().id("none").text_color(GOLD).cursor_pointer().child(icon('\u{f0e2}', px(9.))).tooltip(tip("Back to 100%")).on_click(move |_, w, cx| set(100., w, cx)))))
+            .when(moved, |d| d.child(div().placed("none").text_color(GOLD).cursor_pointer().child(icon('\u{f0e2}', px(9.))).tooltip(tip("Back to 100%")).on_click(move |_, w, cx| set(100., w, cx)))))
             .child(info("bias-help", BIAS_HELP))
     });
     let flags = div().flex().flex_wrap().items_center().gap(px(6.)).children(lv).children(floors).children(star).children(palette).child(info("flags-help", FLAGS_HELP)).child(div().flex_1()).child(reset).children(bias_part);
@@ -259,7 +260,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let look_part = look_part.map(|(e, set)| div().px(px(8.)).py(px(6.)).border_1().border_color(ACCENT).rounded(px(2.)).bg(PANEL_2).child(style_editor(e, &p.filter, &p.popups, set, on(|_, _, _| ()), window, cx)));
     let can_be_part = (!can_be_rows.is_empty()).then(|| can_be::list(p, can_be_rows, &rates, window, cx));
     let map_part = tiers.map(|(from, mine, dead)| div().flex().flex_col().gap(px(8.)).child(div().flex().items_center().gap(px(8.)).child(div().text_color(DIM).child("Normal maps")).child(priced::normal_maps("card-normal-maps", p, cx))).child(map_tiers(p, from, mine, dead)));
-    div().id(key("body")).flex().flex_col().gap(px(8.)).num(SM).text_color(FG).child(path).child(top).children(ruler_part).child(flags).children(look_part).children(can_be_part).children(map_part).into_any_element()
+    div().placed(key("body")).flex().flex_col().gap(px(8.)).num(SM).text_color(FG).child(path).child(top).children(ruler_part).child(flags).children(look_part).children(can_be_part).children(map_part).into_any_element()
 }
 
 /// The tier plain maps show from (MapTierSlider.vue). `mine`: the item's tier.
@@ -267,7 +268,7 @@ fn map_tiers(p: &PageCx, from: i64, mine: Option<i64>, dead: bool) -> AnyElement
     let cells = (1..=16i64).map(|t| {
         let filter = p.filter.clone();
         let title = if dead { "By price estimate: the price decides, not the tier".to_string() } else if t == from { format!("Normal maps show from tier {t}") } else { format!("Show normal maps from tier {t}") };
-        div().id(("tier", t as usize)).flex().flex_none().items_center().justify_center().min_w(px(20.)).h(woke_ui::look::tall(20.)).px(px(2.)).border_1().border_color(LINE).num(XS)
+        div().placed(("tier", t as usize)).flex().flex_none().items_center().justify_center().min_w(px(20.)).h(woke_ui::look::tall(20.)).px(px(2.)).border_1().border_color(LINE).num(XS)
             .map(|d| if t < from { d.bg(c(0x2a2620)).text_color(FAINT) } else { d.bg(c(0xe8e8e8)).text_color(c(0x111111)) })
             .when(mine == Some(t), |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false)])).tooltip(tip(title))
             .when(!dead, |d| d.cursor_pointer().on_click(move |_, _, cx| if t != from { filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.map_from = t)) }))

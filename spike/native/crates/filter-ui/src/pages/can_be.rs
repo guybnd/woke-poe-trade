@@ -1,6 +1,7 @@
 //! What a unique base can be (can-be.ts, CanBeList.vue): every unique on it with
 //! its chance, price and the step that price gets, and the average the filter
 //! prices the base by between them.
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::look::*;
 use crate::parts::bits::info;
@@ -60,7 +61,7 @@ pub fn list(p: &PageCx, rows: Vec<CanBe>, rates: &Rates, _: &mut Window, cx: &mu
     let head = line(None, None, div().flex().items_center().gap(px(4.)).num(XS).child("Can be").child(info("can-be-info", HELP)).into_any_element(), word("Chance"), word("Price"), word("Step")).text_color(FAINT);
     let lines: Vec<AnyElement> = rows.into_iter().enumerate().map(|(i, r)| {
         let Some(u) = r.of else {
-            return line(None, None, div().id("average").text_color(FG).child("Average").tooltip(tip("The average drop: what the filter prices the base by")).into_any_element(), word(""), word(&price(r.chaos)), word(STEP_NAMES[r.step as usize]))
+            return line(None, None, div().placed("average").text_color(FG).child("Average").tooltip(tip("The average drop: what the filter prices the base by")).into_any_element(), word(""), word(&price(r.chaos)), word(STEP_NAMES[r.step as usize]))
                 .border_t_1().border_b_1().border_dashed().border_color(LINE).into_any_element();
         };
         let boss = u.boss_in || (u.no_drop && u.boss);
@@ -79,17 +80,17 @@ pub fn list(p: &PageCx, rows: Vec<CanBe>, rates: &Rates, _: &mut Window, cx: &mu
             else if u.out { Some("Left out of the average") } else { Some("Counted in the average") };
         let skull = |words: &str| div().flex().items_center().gap(px(4.)).text_color(boss_red).child(icon('\u{f54c}', px(10.))).child(SharedString::from(words.to_string())).into_any_element();
         let chance = if u.no_drop && u.boss { skull("boss only") }
-            else if u.no_drop { div().id("cant").px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).text_color(FAINT).child("can't drop").tooltip(tip("Drops only from a special source, never at random, so it's not in the average")).into_any_element() }
+            else if u.no_drop { div().placed("cant").px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).text_color(FAINT).child("can't drop").tooltip(tip("Drops only from a special source, never at random, so it's not in the average")).into_any_element() }
             else { let w = if u.chase { "chase" } else if u.out { "left out" } else { r.chance.as_str() }; if u.boss_in { skull(w) } else { word(w) } };
         let struck = !u.no_drop && !u.counted;
-        let name = div().id("name").truncate().text_color(if u.no_drop { DIM } else if struck { FAINT } else { c(0xaf6025) }).when(struck, |d| d.line_through()).child(SharedString::from(u.name.to_string()))
+        let name = div().placed("name").truncate().text_color(if u.no_drop { DIM } else if struck { FAINT } else { c(0xaf6025) }).when(struck, |d| d.line_through()).child(SharedString::from(u.name.to_string()))
             .tooltip(name_tip(&p.filter, u.name.to_string(), "unique", None)).into_any_element();
         let has = !u.no_drop || r.chaos > 0.;
         let step = if has && (!u.no_drop || u.boss) { STEP_NAMES[r.step as usize] } else { "" };
         let el = line(ticked, Some(picture(p.filter.read(cx), &u.name, 28.)), name, chance, if has { word(&price(r.chaos)) } else { word("–") }, word(step));
-        div().id(i).child(el).when_some(says, |d, s| d.tooltip(tip(s))).into_any_element()
+        div().placed(i).child(el).when_some(says, |d, s| d.tooltip(tip(s))).into_any_element()
     }).collect();
-    div().id("can-be").flex().flex_col().gap(px(1.)).num(SM).child(head).children(lines).into_any_element()
+    div().placed("can-be").flex().flex_col().gap(px(1.)).num(SM).child(head).children(lines).into_any_element()
 }
 
 #[cfg(test)]
