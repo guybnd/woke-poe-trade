@@ -30,7 +30,7 @@ use windows::Win32::UI::Input::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::PCWSTR;
 pub use woke_settings::{Action, Shortcut};
-use woke_desktop::snip;
+use woke_desktop::{front, snip};
 use woke_pages::Said;
 use woke_settings::keys::RESCUE;
 
@@ -124,6 +124,7 @@ const TIMER_FIND: usize = 3;
 const TIMER_WATCH: usize = 4;
 const TIMER_PEEK: usize = 5;
 const TIMER_SNIP: usize = 6;
+const TIMER_FRONT: usize = 7;
 /// Alt held alone this long, in ms, hides the overlay until it's let go.
 const PEEK_AFTER: u32 = 275;
 /// How often the real mouse is looked at while an area of ours has it.
@@ -257,6 +258,7 @@ struct State {
     /// The game was asked to the front then.
     asked_front: Option<Instant>,
     unhook_timer: usize,
+    front_timer: usize,
     /// The stay-open check's key left Ctrl held at the press, so a second D isn't a
     /// plain D in the game. It's let go as the overlay opens, for plain clicks there.
     ctrl_kept: bool,
@@ -338,7 +340,11 @@ fn run(titles: Vec<String>) {
                 }
                 WM_TIMER if with(|s| s.snip_timer != 0 && s.snip_timer == msg.wParam.0) => snip_tick(),
                 WM_TIMER if msg.wParam.0 == find_timer => {
-                    if with(|s| s.game) == 0 { find_game() }
+                    if with(|s| s.game) == 0 { find_game() } else { look_front() }
+                }
+                WM_TIMER if with(|s| s.front_timer != 0 && s.front_timer == msg.wParam.0) => {
+                    let _ = KillTimer(None, with(|s| std::mem::take(&mut s.front_timer)));
+                    look_front();
                 }
                 _ => { let _ = TranslateMessage(&msg); DispatchMessageW(&msg); }
             }
@@ -703,6 +709,7 @@ fn find_game() {
 fn set_game(w: HWND) {
     if with(|s| std::mem::replace(&mut s.game, w.0 as isize)) == w.0 as isize { return }
     emit(Event::GameFound { title: title_of(w) });
+    look_soon();
     crate::admin::game(w.0 as isize);
     let mut pid = 0;
     unsafe {
@@ -726,6 +733,25 @@ unsafe extern "system" fn on_win_event(_h: HWINEVENTHOOK, ev: u32, w: HWND, obj:
         EVENT_OBJECT_DESTROY if w.0 as isize == game && obj == OBJID_WINDOW.0 => game_gone(),
         _ => {}
     }
+}
+/// Puts right what no event told, see `front::missed`.
+fn look_front() {
+    let fg = unsafe { GetForegroundWindow() }.0 as isize;
+    let (who, seen, snips) = with(|s| (
+        if fg == 0 { front::Front::Nobody } else if fg == s.game { front::Front::Game } else if fg == s.overlay || s.friends.contains(&fg) { front::Front::Ours } else { front::Front::Other },
+        front::Seen { game: s.game_active, open: s.open, kept: s.kept, typing: s.typing },
+        s.snip.watches(),
+    ));
+    if snips || !front::missed(who, seen) { return }
+    log(format!("no event told who is in front: {who:?}, the app had {seen:?}"));
+    on_foreground();
+}
+/// Soon after the game is found: its window may not be in front yet.
+fn look_soon() {
+    let old = with(|s| std::mem::take(&mut s.front_timer));
+    if old != 0 { let _ = unsafe { KillTimer(None, old) }; }
+    let t = unsafe { SetTimer(None, TIMER_FRONT, 300, None) };
+    with(|s| s.front_timer = t);
 }
 fn game_gone() {
     crate::admin::game(0);
@@ -883,7 +909,8 @@ fn open_overlay() {
     unregister();
     listen();
     place();
-    if !force_foreground(hwnd(ov)) && with(|s| s.game) == unsafe { GetForegroundWindow() }.0 as isize {
+    force_foreground(hwnd(ov));
+    if with(|s| s.game) == unsafe { GetForegroundWindow() }.0 as isize {
         with(|s| s.kept = true);
         register();
     }
