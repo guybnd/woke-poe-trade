@@ -14,7 +14,7 @@ app.whenReady().then(async () => {
   step('first copy')
   const took = []
   for (let i = 0; i < 200; i++) {
-    const read = host.readItemText().then(() => performance.timeOrigin + performance.now())
+    const read = host.readItemText().then(() => Number(process.hrtime.bigint()) / 1e6)
     kid.stdin.write('go\n')
     if (i % 50 === 0) step(`round ${i}`)
     const copied = Number((await lines.next()).value)
