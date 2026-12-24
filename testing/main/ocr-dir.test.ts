@@ -37,9 +37,14 @@ describe('ocr dir', () => {
     expect(missingOcrFiles(ocrDir())).toEqual([])
   })
 
+  it('a config folder from an older version, with OpenCV in it, still counts', () => {
+    fill(USER_OCR_DIR(), [...OCR_FILES, 'opencv.js', 'opencv_js.wasm'])
+    expect(ocrDir()).toBe(USER_OCR_DIR())
+  })
+
   it('lists what a partial folder lacks', () => {
-    fill(USER_OCR_DIR(), ['opencv.js'])
-    expect(missingOcrFiles(USER_OCR_DIR())).toEqual(OCR_FILES.filter(f => f !== 'opencv.js'))
+    fill(USER_OCR_DIR(), ['tesseract-core-simd.js'])
+    expect(missingOcrFiles(USER_OCR_DIR())).toEqual(OCR_FILES.filter(f => f !== 'tesseract-core-simd.js'))
   })
 
   it('the missing-files message points at our guide, not the original app', () => {
@@ -55,18 +60,34 @@ describe('packed OCR files', () => {
   it('every one unpacks to what the manifest says', () => {
     const out = path.join(root, 'out')
     const names = ocrManifest().map(f => f.name)
-    expect(unpackOcr(out)).toEqual(names)
+    expect(unpackOcr(out, { retired: true })).toEqual(names)
     expect(fs.readdirSync(out).sort()).toEqual([...names].sort())
     for (const f of ocrManifest()) expect(sha256(fs.readFileSync(path.join(out, f.name)))).toBe(f.sha256)
     expect(names).toEqual(expect.arrayContaining(OCR_FILES))
+  })
+
+  it('OpenCV is out of what ships and of what the app looks for, also in a build folder that had it', () => {
+    const out = path.join(root, 'out')
+    unpackOcr(out, { retired: true })
+    expect(fs.readdirSync(out)).toContain('opencv.js')
+    expect(unpackOcr(out)).toEqual([])
+    expect(fs.readdirSync(out).sort()).toEqual([...OCR_FILES, 'heist-lock.bmp'].sort())
+    expect(OCR_FILES.filter(f => f.includes('opencv'))).toEqual([])
+  })
+
+  it('OpenCV stays in the repo, packed, for the app versions that download it', () => {
+    for (const name of ['opencv.js', 'opencv_js.wasm']) {
+      expect(ocrManifest().find(f => f.name === name)).toMatchObject({ needed: false, retired: true })
+      expect(fs.existsSync(path.join(PACKED_DIR, `${name}.br`))).toBe(true)
+    }
   })
 
   it('unpacking again replaces only a file that changed', () => {
     const out = path.join(root, 'out')
     unpackOcr(out)
     expect(unpackOcr(out)).toEqual([])
-    fs.writeFileSync(path.join(out, 'opencv.js'), 'damaged')
-    expect(unpackOcr(out)).toEqual(['opencv.js'])
+    fs.writeFileSync(path.join(out, 'tesseract-core-simd.js'), 'damaged')
+    expect(unpackOcr(out)).toEqual(['tesseract-core-simd.js'])
   })
 })
 
@@ -102,7 +123,7 @@ describe('ocr download', () => {
   it("downloads the needed files from this version's tag into the config folder", async () => {
     const calls = serve([`v${app.getVersion()}`])
     // A player's own extra language stays, a damaged file is replaced.
-    fill(USER_OCR_DIR(), ['kor.traineddata', 'opencv.js'])
+    fill(USER_OCR_DIR(), ['kor.traineddata', 'tesseract-core-simd.js'])
 
     await ensureOcrFiles()
     expect(calls.sort()).toEqual(OCR_FILES.map(f => `${RAW}v${app.getVersion()}/main/ocr-files/${f}.br`).sort())
@@ -124,7 +145,7 @@ describe('ocr download', () => {
   it("takes what the installer's copy still has and downloads the rest", async () => {
     const resources = path.join(root, 'resources')
     unpackOcr(path.join(resources, 'cv-ocr'))
-    fs.rmSync(path.join(resources, 'cv-ocr', 'opencv_js.wasm'))
+    fs.rmSync(path.join(resources, 'cv-ocr', 'tesseract-core-simd.wasm'))
     const stub = app as unknown as { isPackaged: boolean }
     const proc = process as unknown as { resourcesPath?: string }
     const before = proc.resourcesPath
@@ -133,7 +154,7 @@ describe('ocr download', () => {
     try {
       const calls = serve(['master'])
       await ensureOcrFiles()
-      expect(calls.every(u => u.endsWith('/opencv_js.wasm.br'))).toBe(true)
+      expect(calls.every(u => u.endsWith('/tesseract-core-simd.wasm.br'))).toBe(true)
       expect(isWhole(USER_OCR_DIR())).toBe(true)
     } finally {
       stub.isPackaged = false
@@ -148,11 +169,11 @@ describe('ocr download', () => {
     it(`writes nothing at all over ${what}`, async () => {
       passRetryPause()
       serve(['master'], (name, b) => name === 'eng.traineddata' ? change(b) : b)
-      fill(USER_OCR_DIR(), ['opencv.js'])
+      fill(USER_OCR_DIR(), ['tesseract-core-simd.js'])
       await ensureOcrFiles()
       expect(lastOcrDownloadError()).toContain('eng.traineddata')
-      expect(fs.readdirSync(USER_OCR_DIR())).toEqual(['opencv.js'])
-      expect(fs.readFileSync(path.join(USER_OCR_DIR(), 'opencv.js'), 'utf8')).toBe('opencv.js')
+      expect(fs.readdirSync(USER_OCR_DIR())).toEqual(['tesseract-core-simd.js'])
+      expect(fs.readFileSync(path.join(USER_OCR_DIR(), 'tesseract-core-simd.js'), 'utf8')).toBe('tesseract-core-simd.js')
     })
   }
 

@@ -28,9 +28,9 @@ import crypto from 'crypto'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 export const FIXTURES = path.resolve(here, '../fixtures')
-// The app's OCR files (opencv + tesseract): `npm run get:ocr`.
+// The app's OCR files (tesseract): `npm run get:ocr`.
 export const OCR_DIR = process.env.WOKE_OCR_DIR ?? path.resolve(here, '../.cache/cv-ocr')
-export const haveOcr = fs.existsSync(path.join(OCR_DIR, 'opencv.js'))
+export const haveOcr = fs.existsSync(path.join(OCR_DIR, 'tesseract-core-simd.js'))
 const require = createRequire(import.meta.url)
 
 // Typed loosely: the bundle is built from TypeScript sources at test time.

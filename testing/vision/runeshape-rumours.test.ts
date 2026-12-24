@@ -13,7 +13,7 @@ import { matchRumourMap, rateRumourLines } from '../../renderer/src/web/woke/run
 const require = createRequire(import.meta.url)
 const FIX = path.resolve(__dirname, '../fixtures/runeshape')
 const OCR_DIR = process.env.WOKE_OCR_DIR ?? path.resolve(__dirname, '../.cache/cv-ocr')
-const haveOcr = fs.existsSync(path.join(OCR_DIR, 'opencv.js'))
+const haveOcr = fs.existsSync(path.join(OCR_DIR, 'tesseract-core-simd.js'))
 const SCAN_MODEL = path.resolve(__dirname, '../../renderer/public/data/ocr/poe.traineddata')
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -5,25 +5,28 @@
 //   npm run ocr-reads -- [--runs 15] [--first 8] [--only poe2] [--root <another checkout>] [--out answers.json]
 //
 // --root: times that checkout's code instead of this one's, for a before/after.
+// --ocr: a folder of plain OCR files, instead of the ones --root's checkout packs.
 // --out: what each screen read as, to compare two runs.
 // What it can't time: taking the screenshot (Windows only).
 import { spawnSync } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { fileURLToPath } from 'url'
+import { fileURLToPath, pathToFileURL } from 'url'
 import esbuild from 'esbuild'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? def : process.argv[i + 1] }
 const root = path.resolve(arg('root', path.join(here, '../..')))
 const repo = path.resolve(here, '../..')
-const ocr = path.resolve(arg('ocr', path.join(repo, 'testing/.cache/cv-ocr')))
+const ocr = arg('ocr')
 const electron = (await import('electron')).default
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-reads-'))
 try {
-  fs.cpSync(ocr, path.join(dir, 'user/apt-data/cv-ocr'), { recursive: true })
+  const ocrTo = path.join(dir, 'user/apt-data/cv-ocr')
+  if (ocr) fs.cpSync(path.resolve(ocr), ocrTo, { recursive: true })
+  else (await import(pathToFileURL(path.join(root, 'main/build/unpack-ocr.mjs')).href)).unpackOcr(ocrTo)
   fs.cpSync(path.join(root, 'renderer/public/data/ocr'), path.join(dir, 'data/ocr'), { recursive: true })
   const stub = (contents) => () => ({ contents, loader: 'js' })
   const common = {
