@@ -59,7 +59,7 @@ export const SURE_MARGIN = 0.05
 // Below this what's under the mouse isn't any candidate's art (ground label, chat
 // link). Measured with the real icons in both games: text in a chat link fits some
 // art up to 0.82, while art in a slot scores 0.93 in the middle and 0.83 or more
-// in 19 of 20. In real screenshots slot art scored 0.84 to 0.98.
+// in 19 of 20. Currency and gems in two real game screenshots scored 0.84 to 0.98.
 export const MIN_SCORE = 0.82
 
 // Box-filtered resize. Icons (RGBA, colour weighted by alpha) or screen (BGRA, opaque).

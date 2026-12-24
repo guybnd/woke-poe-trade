@@ -17,12 +17,12 @@
     <div :class="$style.note" data-testid="unid-guess-note" :aria-hidden="note ? undefined : 'true'">{{ note ?? '' }}</div>
     <!-- Empty tiles while the art is read: nothing to click until the order is final. -->
     <div v-if="!rows.length" class="grid grid-cols-2 gap-2 overflow-auto pb-4 px-4" data-testid="unid-picker-wait" aria-hidden="true">
-      <div v-for="n in tileCount" :key="n" :class="$style.tile" class="bg-gray-700 rounded p-2"><div class="w-12 h-12" /></div>
+      <div v-for="n in tileCount" :key="n" :class="$style.tile" class="bg-gray-700 rounded p-2"><div class="w-12" :style="iconBox" /></div>
     </div>
     <div v-else class="grid grid-cols-2 gap-2 overflow-auto pb-4 px-4">
       <div v-for="row in rows" :key="row.info.refName" class="flex">
         <button type="button" :class="[$style.tile, row.best && $style.best]" class="bg-gray-700 rounded flex gap-x-3 items-center p-2 w-full" @click="select(row.info, true)">
-          <img :src="row.info.icon" class="w-12" alt="" />
+          <img :src="row.info.icon" class="w-12" :style="iconBox" alt="" />
           <div class="leading-tight text-left min-w-0 flex-1">
             <div v-item-tip="{ name: row.info.refName }">{{ row.info.name }}</div>
             <div :class="$style.sub">
@@ -93,7 +93,7 @@ function artCells (list: BaseType[], poe2: boolean): { w: number, h: number } | 
 // they share the same art.
 type Guess = { state: 'reading' } | { state: 'none' } | { state: 'unsure' } | { state: 'best', names: string[] }
 
-// How long the tiles wait for the art. An answer after that marks its tile where it is.
+// How long the tiles wait for the art and the prices. An answer after that marks its tile where it is.
 const HOLD_MS = 1500
 
 export default defineComponent({
@@ -153,8 +153,6 @@ export default defineComponent({
     function select (info: BaseType, byYou: boolean) {
       if (!origin.value) return
       const item = makeIdentifiedUnique(info, origin.value)
-      // A guess still on its way mustn't replace the user's own pick.
-      if (byYou) ask++
       made.value = { item, byYou }
       listOpen.value = false
       ctx.emit('identify', item)
@@ -163,6 +161,7 @@ export default defineComponent({
     function start (item: ParsedItem, id: number) {
       origin.value = item
       const list = candidates.value
+      holdTimer = setTimeout(() => { if (id === ask) setOrder(true) }, HOLD_MS)
       if (list.length === 1) {
         setGuess({ state: 'none' })
         select(list[0], false)
@@ -175,19 +174,18 @@ export default defineComponent({
         return
       }
       setGuess({ state: 'reading' })
-      holdTimer = setTimeout(() => { if (id === ask) setOrder(true) }, HOLD_MS)
       hostRequest('unid-art-guess', { itemText: item.rawText, candidates: list.map(c => ({ name: c.refName, icon: artUrl(c.icon) })), size: cells }, 10_000)
         .then(res => {
-          if (id !== ask || origin.value !== item || props.item !== item) return
+          if (id !== ask || origin.value !== item) return
           if (!res.ranked) {
             setGuess({ state: 'none' })
             return
           }
           // A weak match is no match: a wrong "best match" misleads more than none.
           const best = res.sure ? list.find(c => c.refName === res.ranked[0].name) : undefined
-          setGuess(best
-            ? { state: 'best', names: list.filter(c => c.icon === best.icon).map(c => c.refName) }
-            : { state: 'unsure' })
+          const names = best ? list.filter(c => c.icon === best.icon).map(c => c.refName) : []
+          // All of them share one art: marking every tile says nothing.
+          setGuess(names.length && names.length < list.length ? { state: 'best', names } : { state: 'unsure' })
         })
         .catch(() => {
           if (id === ask && origin.value === item) setGuess({ state: 'none' })
@@ -291,6 +289,12 @@ export default defineComponent({
     return {
       t,
       rows,
+      // The icons' shape, held while they download.
+      iconBox: computed(() => {
+        const first = onBase.value[0]
+        const cells = first && (iconCells(first.icon) ?? (first.w && first.h ? { w: first.w, h: first.h } : null))
+        return { aspectRatio: cells ? `${cells.w} / ${cells.h}` : '1' }
+      }),
       tileCount: computed(() => onBase.value.length),
       pickerShown,
       strip,
@@ -325,7 +329,7 @@ export default defineComponent({
 .note { margin: 0 1rem 0.5rem; height: calc(1.25rem * var(--w-text-scale, 1)); line-height: calc(1.25rem * var(--w-text-scale, 1)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--w-dim); font-size: var(--w-fs-sm); }
 .tile { border: 1px solid transparent; }
 .best { border-color: var(--w-accent); }
-.sub { display: flex; gap: 6px; color: var(--w-dim); font-size: var(--w-fs-sm); font-variant-numeric: tabular-nums; }
+.sub { display: flex; min-height: 1.25em; line-height: 1.25; gap: 6px; color: var(--w-dim); font-size: var(--w-fs-sm); font-variant-numeric: tabular-nums; }
 .list { display: flex; flex-direction: column; max-height: 16rem; overflow-y: auto; border-bottom: 1px solid var(--w-line); }
 .row {
   display: flex;

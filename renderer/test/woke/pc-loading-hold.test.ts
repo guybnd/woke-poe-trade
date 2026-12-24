@@ -7,6 +7,7 @@ import { renderToString } from 'vue/server-renderer'
 // ── the game and the pieces each component reaches for ──
 const state = vi.hoisted(() => ({
   poe2: false,
+  pricesLoading: false,
   host: null as null | (() => Promise<unknown>),
   candidates: [] as Array<{ refName: string, name: string, icon: string }>
 }))
@@ -28,7 +29,7 @@ vi.mock('@/web/background/Prices', async () => {
     displayRounding: (v: number) => String(Math.round(v * 10) / 10),
     usePoeninja: () => ({
       findPriceByQuery: () => ({ chaos: 120, graph: [0, 2, 4, 3, 6, 8, 9], url: 'https://poe.ninja/x' }),
-      initialLoading: () => false,
+      initialLoading: () => state.pricesLoading,
       autoCurrency: (c: number) => ({ min: c, max: c, currency: 'chaos' }),
       exaltRate: ref(state.poe2 ? 0.03 : undefined)
     })
@@ -69,6 +70,7 @@ async function settle () {
 
 beforeEach(() => {
   state.poe2 = false
+  state.pricesLoading = false
 })
 
 // ── poe.ninja's card ──
@@ -164,6 +166,22 @@ describe('unid picker: the note keeps its line', () => {
         state.candidates[2].icon = state.candidates[1].icon
         expect(await settled(async () => ({ ranked: [{ name: 'Gamma' }, { name: 'Beta' }, { name: 'Alpha' }], sure: true })))
           .toMatchObject({ tiles: ['Beta*', 'Gamma*', 'Alpha'] })
+      })
+      it('one art shared by all of them marks none', async () => {
+        for (const c of state.candidates) c.icon = state.candidates[0].icon
+        expect(await settled(async () => ({ ranked: [{ name: 'Alpha' }, { name: 'Beta' }], sure: true })))
+          .toMatchObject({ tiles: ['Alpha', 'Beta', 'Gamma'] })
+      })
+      it('prices that never load hold the list 1.5 s, not longer, also for art it cannot read', async () => {
+        vi.useFakeTimers()
+        try {
+          state.pricesLoading = true
+          state.candidates = state.candidates.map(c => ({ ...c, icon: `https://example.invalid/${c.name}.png` }))
+          expect(await settled(pending)).toMatchObject({ tiles: [] })
+          expect(await settled(pending, async () => { await vi.advanceTimersByTimeAsync(1600) })).toMatchObject({ tiles: ['Alpha', 'Beta', 'Gamma'] })
+        } finally {
+          vi.useRealTimers()
+        }
       })
       it('a slow answer marks its tile where it is: no tile moves', async () => {
         vi.useFakeTimers()

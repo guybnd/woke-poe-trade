@@ -1,4 +1,4 @@
-// Guessing an unidentified unique from its art (main/src/woke/unid-art-match.ts).
+// Matching an unidentified unique's art (main/src/woke/unid-art-match.ts).
 import { describe, expect, it } from 'vitest'
 import { makeTemplate, prepareShot, cellPxFor, scoreCandidate, finishGuess, cropSquare, CELL, type Candidate, type Rgba, type Square } from '../../../main/src/woke/unid-art-match'
 
@@ -95,6 +95,12 @@ describe('unid art match', () => {
   it('is not sure on an empty slot (a ground label or a chat link)', () => {
     const { square: sq, cellPx } = square(null, 1080)
     expect(rankByArt(sq, cellPx, candidates(names)).sure).toBe(false)
+  })
+
+  it('ignores art in the next slot: the mouse is on an empty one', () => {
+    const { square: sq, cellPx } = square('ring', 1080, { at: [0.5, 0.5] })
+    expect(rankByArt({ ...sq, mx: sq.mx + cellPx }, cellPx, candidates(names)).sure).toBe(false)
+    expect(rankByArt(sq, cellPx, candidates(names)).sure).toBe(true)
   })
 
   it('names both twins that share art, and is still sure of the art', () => {
