@@ -6678,6 +6678,7 @@ version = "0.0.0"
 dependencies = [
  "flate2",
  "serde_json",
+ "woke-core",
  "woke-net",
  "woke-price",
 ]
@@ -6691,6 +6692,15 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "woke-desktop"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "serde_json",
+ "windows 0.62.2",
 ]
 
 [[package]]

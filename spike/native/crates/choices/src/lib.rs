@@ -3,7 +3,8 @@
 //! either game. See README.md for the lines that connect it.
 use serde_json::{Map, Value, json};
 use woke_net::trade::leagues::Saved;
-use woke_price::filters::{Collapse, Options, magic_base::MagicBase};
+use woke_price::filters::{Collapse, FilterOrGroup, Options, StatFilter, magic_base::MagicBase};
+use std::collections::BTreeMap;
 
 /// As JavaScript's `if (v)`.
 fn on(v: &Value) -> bool {
@@ -88,6 +89,42 @@ impl Choices {
             rare_auto_tick: self.rare_auto_tick,
             magic_base: self.magic_base.clone(),
             ..Options::new(league)
+        }
+    }
+}
+
+/// "Next price checks, tick this mod": Always (true) or Never, by a row's kind
+/// and stat. Both games share them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Ticks(BTreeMap<String, bool>);
+impl Ticks {
+    pub fn read(settings: &Value) -> Ticks {
+        let kept = settings["widgets"].as_array().into_iter().flatten().find(|w| w["wmType"] == "price-check").and_then(|w| w["wokeTickPrefs"].as_object());
+        Ticks(kept.into_iter().flatten().filter(|(_, v)| on(v)).map(|(k, v)| (k.clone(), v != "off")).collect())
+    }
+    fn key(tag: &str, row: &StatFilter) -> String { format!("{tag}|{}", row.stat_ref) }
+    /// This row was a pseudo total once: a choice saved then still counts.
+    fn moved(row: &StatFilter) -> bool { row.tag.as_str() == "explicit" && row.stat_ref == "#% increased Movement Speed" }
+    pub fn get(&self, row: &StatFilter) -> Option<bool> {
+        let old = || Self::moved(row).then(|| self.0.get(&Self::key("pseudo", row))).flatten();
+        self.0.get(&Self::key(row.tag.as_str(), row)).or_else(old).copied()
+    }
+    /// Remembers it in the settings, to be saved; None forgets.
+    pub fn set(&mut self, settings: &mut Value, row: &StatFilter, choice: Option<bool>) {
+        self.0.remove(&Self::key(row.tag.as_str(), row));
+        // Or forgetting would bring the old one back.
+        if Self::moved(row) { self.0.remove(&Self::key("pseudo", row)); }
+        if let Some(on) = choice { self.0.insert(Self::key(row.tag.as_str(), row), on); }
+        let widget = settings["widgets"].as_array_mut().into_iter().flatten().find(|w| w["wmType"] == "price-check");
+        if let Some(w) = widget { w["wokeTickPrefs"] = self.0.iter().map(|(k, on)| (k.clone(), json!(if *on { "on" } else { "off" }))).collect::<Map<_, _>>().into() }
+    }
+    /// Lays them over a new check, every search of it but the bulk one. Rows
+    /// kept off on purpose stay off.
+    pub fn apply(&self, stats: &mut [FilterOrGroup]) {
+        for s in stats {
+            let FilterOrGroup::Row(row) = s else { continue };
+            if row.not || row.in_total || row.hidden.is_some() || row.map_kind.is_some() || row.map_extra { continue }
+            if let Some(on) = self.get(row) { row.disabled = !on }
         }
     }
 }

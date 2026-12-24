@@ -9,7 +9,11 @@ fn lines(kind: &str) -> Vec<Value> {
     let mut text = String::new();
     let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../goldens/choices/choices.ndjson.gz");
     flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap()).read_to_string(&mut text).unwrap();
-    text.lines().map(|l| serde_json::from_str::<Value>(l).unwrap()).filter(|l| l["kind"] == kind).collect()
+    let all: Vec<&str> = text.lines().filter(|l| l.starts_with(&format!("{{\"kind\":\"{kind}\""))).collect();
+    let distinct = all.iter().collect::<std::collections::HashSet<_>>().len();
+    println!("{kind}: {} cases, {distinct} distinct", all.len());
+    assert_eq!(distinct, all.len());
+    all.into_iter().map(|l| serde_json::from_str(l).unwrap()).collect()
 }
 
 #[test]
@@ -55,7 +59,11 @@ fn leagues() {
         let mut state = Leagues::new(poe2, league(&settings, poe2));
         for (n, s) in l["steps"].as_array().unwrap().iter().enumerate() {
             match s["what"].as_str().unwrap() {
-                "list" => { state.loaded(Ok(if poe2 { poe2_listed(&s["answer"]) } else { poe1_listed(&s["answer"]) }), 0., 0.); }
+                "list" => {
+                    let list = if poe2 { poe2_listed(&s["answer"]) } else { poe1_listed(&s["answer"]) };
+                    // As `Client::leagues` hands it on.
+                    state.loaded(if list.is_empty() { Err("empty".into()) } else { Ok(list) }, 0., 0.);
+                }
                 "fail" => { state.loaded(Err("no".into()), 0., 0.); }
                 "pick" => state.saved.league_id = s["pick"].as_str().map(Into::into),
                 "take" => state.settle_offer(true),

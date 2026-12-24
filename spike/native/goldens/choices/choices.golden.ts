@@ -23,7 +23,13 @@ const js = (code: string) => ts.transpile(code, { target: ts.ScriptTarget.ES2022
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 
 let seed = 11
-const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+// The products stay whole numbers: rounded ones come round again after a few hundred.
+const rnd = () => {
+  seed = (seed + 0x6D2B79F5) | 0
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
 const one = <T>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)]
 
 const options = new Function('widget', 'leagues', 'prevItem', 'prevCurrency', 'item', 'isWarmItem', 'isPoe2Data', 'poe2DefaultCurrency', 'AppConfig',

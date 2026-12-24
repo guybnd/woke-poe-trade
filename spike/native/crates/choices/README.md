@@ -24,3 +24,9 @@ reads: 800 settings, and 60 played-through league lists (`goldens/choices`).
 5. `seller`: what a listing shows of who sells it.
 
 `use_en` stays as `Options::new` has it.
+
+6. "Next price checks, tick this mod" (`Ticks`): `panel/src/edits.rs` keeps these
+   in a file of its own, `tick-choices.json`, so choices brought over from
+   today's app don't count, and an old Movement Speed choice is missed. `Ticks`
+   has the same `get`, `set` and `apply`, and keeps them in the settings
+   (800 made-up settings compared, `tests/ticks.rs`).
