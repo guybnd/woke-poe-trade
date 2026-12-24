@@ -2,19 +2,23 @@
 // Windows refused to bring the overlay itself there. It may (Ctrl+D's item copy
 // gives the last key press to the game), and Electron then still calls the
 // overlay focused: it only knows which window is active inside our own program.
-// Traced on Windows, 24 Dec 2026. The real overlay code, over a small desktop.
+// Traced on Windows, 24 Dec 2026. The real overlay code, over a small desktop
+// that also hands over the addon's events late. The real thing on Windows is
+// checked by electron/windows/game-test.mjs.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { EventEmitter } from 'node:events'
 
 type Front = 'game' | 'overlay' | 'other'
 
-// What Windows, the addon and Electron do, as in the trace.
+// What Windows, the addon and Electron do, as far as this needs.
 class Desktop {
   front: Front = 'other'
   refuses = false
   gameFocused = false // what the addon last reported
   send: (e: object) => void = () => { throw new Error('not started') }
   window!: FakeWindow
+  // The addon's events come from a thread of its own: they can arrive late.
+  late?: object[]
 
   bring (who: Front) {
     if (who === this.front) return
@@ -22,18 +26,31 @@ class Desktop {
     this.front = who
     if (who === 'game') {
       this.gameFocused = true
-      this.send({ type: 2 })
+      this.report({ type: 2 })
     } else if (this.gameFocused) {
       this.gameFocused = false
-      this.send({ type: 3, toOverlay: who === 'overlay' })
+      this.report({ type: 3, toOverlay: who === 'overlay' })
     }
     if (was === 'overlay') this.window.setActive(false)
   }
 
+  private report (e: object) {
+    if (this.late) this.late.push(e)
+    else this.send(e)
+  }
+
+  arrive () {
+    const events = this.late ?? []
+    this.late = undefined
+    for (const e of events) this.send(e)
+  }
+
+  lagging = false // Windows still names the last window in front
+
   addon = {
     start: (_h: unknown, _title: string, cb: (e: object) => void) => { this.send = cb },
     focusTarget: () => { this.bring('game') },
-    overlayInFront: () => this.front === 'overlay'
+    overlayInFront: () => !this.lagging && this.front === 'overlay'
   }
 }
 
@@ -84,6 +101,8 @@ async function start (title: string) {
   }
   vi.doMock('electron', () => ({ ...electron, default: electron }))
   vi.doMock('../../main/native/addon', () => ({ loadAddon: () => desk.addon }))
+  // Never the real one, a PowerShell. It says nothing: a snip's hold settles by itself.
+  vi.doMock('../../main/src/windowing/foreground-watch', () => ({ startForegroundWatch: () => () => {} }))
   const { OverlayWindow } = await import('../../main/src/windowing/OverlayWindow')
   const { GameWindow } = await import('../../main/src/windowing/GameWindow')
   const game = new GameWindow()
@@ -110,6 +129,7 @@ afterEach(() => {
   process.argv = realArgs
   vi.doUnmock('electron')
   vi.doUnmock('../../main/native/addon')
+  vi.doUnmock('../../main/src/windowing/foreground-watch')
 })
 
 describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (title) => {
@@ -152,6 +172,36 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
     expect(window.visible).toBe(false)
     desk.bring('game')
     expect(window.visible).toBe(true)
+  })
+
+  it('hides when another program takes the front before the game\'s blur arrives', async () => {
+    const { overlay, window } = await start(title)
+    desk.late = []
+    overlay.assertOverlayActive()
+    expect(desk.front).toBe('overlay')
+    desk.bring('other')
+    desk.arrive()
+    expect(window.visible).toBe(false)
+  })
+
+  it('stays when it got the front before the blur to another program arrives', async () => {
+    const { overlay, window } = await start(title)
+    desk.late = []
+    desk.bring('other')
+    overlay.assertOverlayActive()
+    expect(desk.front).toBe('overlay')
+    desk.arrive()
+    expect(window.visible).toBe(true)
+  })
+
+  it('stays when Windows is a moment behind its own event, and still hides after that', async () => {
+    const { overlay, window } = await start(title)
+    desk.lagging = true
+    overlay.assertOverlayActive()
+    expect(window.visible).toBe(true)
+    desk.lagging = false
+    desk.bring('other')
+    expect(window.visible).toBe(false)
   })
 
   it('opens again for real after a refusal', async () => {
@@ -202,8 +252,6 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
 
   it('a screen snip after a refusal still ends in a hide', async () => {
     const { overlay, window } = await start(title)
-    // The watcher says nothing: the hold settles by itself.
-    vi.doMock('../../main/src/windowing/foreground-watch', () => ({ startForegroundWatch: () => () => {} }))
     desk.refuses = true
     overlay.assertOverlayActive()
     overlay.armSnipHold()

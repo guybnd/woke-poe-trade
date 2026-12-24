@@ -254,7 +254,7 @@ async function run (game, deskExe) {
       await ask('press', 'Escape')
       await expect('and Escape still closes it', () => inFront('game'))
     } else {
-      console.log('NOT CHECKED: Windows gave the overlay the front, so a refusal could not be tried')
+      check(false, 'Windows refuses the overlay the front', 'it gave it, so what follows a refusal was not checked')
       await ask('front', 'game')
     }
 
