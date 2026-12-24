@@ -385,12 +385,12 @@ impl Render for KeptTips {
                 div().id(("kept", id)).debug_selector(move || format!("kept-{id}")).absolute().left(k.at.x).top(k.at.y).when(open || alt, |d| d.occlude())
                     .when(!open && !alt, |d| d.opacity(0.9)).when(self.drag.is_some(), |d| d.cursor(CursorStyle::ClosedHand))
                     .on_any_mouse_down(cx.listener(move |this, _, _, cx| { this.raise(id); cx.notify(); cx.stop_propagation() }))
-                    .child(zoomed(k.zoom, k.view.clone())).child(measured(&k.size))
+                    .child(zoomed(k.zoom, k.view.clone())).child(measured(&k.size)).children(crate::places::spot(|| format!("kept-{id}")))
             }))
             .children(self.words.iter().enumerate().map(|(i, word)| {
                 let x = round("word-close", 4., div().body(MD).child("×").into_any_element(), "Close").on_click(cx.listener(move |this, _, _, cx| this.close_words(i, cx)));
                 div().id(("kept-word", i)).debug_selector(move || format!("kept-word-{i}")).absolute().left(word.at.x).top(word.at.y).occlude().on_any_mouse_down(|_, _, cx| cx.stop_propagation())
-                    .child(zoomed(word.zoom, div().relative().child(mark(true)).child((word.draw)()).child(mark(false)).child(x))).child(measured(&word.size))
+                    .child(zoomed(word.zoom, div().relative().child(mark(true)).child((word.draw)()).child(mark(false)).child(x))).child(measured(&word.size)).children(crate::places::spot(|| format!("kept-word-{i}")))
             }))
             .children(over.map(|l| zoomed(zoom, div().absolute().size_0().child(l(true))))).children(drag)
     }
