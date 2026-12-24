@@ -1,7 +1,10 @@
 //! The dock's pop-ups: a tool's right-click menu, and the dock's own layout.
 use super::*;
 
-const MENU: f32 = 240.;
+const MENU: f32 = 220.;
+const LAYOUT: f32 = 240.;
+/// How wide a pop-up's frame is.
+const EDGE: f32 = 6.;
 const LAUNCHER: f32 = 1360.;
 
 impl Dock {
@@ -9,7 +12,7 @@ impl Dock {
     pub(super) fn popup_layer(&mut self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (popup, at) = self.popup?;
         let (r, flat, size) = (self.rail.get(), self.settings.borrow().dock_flat(), self.popup_size.get());
-        let want = px(if popup == Popup::Launcher { LAUNCHER } else { MENU });
+        let want = px(match popup { Popup::Launcher => LAUNCHER, Popup::Layout => LAYOUT, Popup::Menu(_) => MENU });
         let mut width = want.min(screen.width - px(8.));
         // Its top going down, and its foot going up when there's more room there.
         let (x, y, above) = match popup {
@@ -29,7 +32,7 @@ impl Dock {
         let room = screen.height - y - px(4.);
         let up = size.height > room && above > room;
         let inside = match popup {
-            Popup::Launcher => self.launcher(width, cx),
+            Popup::Launcher => self.launcher(width - px(2. * EDGE), cx),
             Popup::Layout => self.layout_menu(cx),
             Popup::Menu(id) => self.tool_menu(id, cx)?,
         };
@@ -37,9 +40,10 @@ impl Dock {
         let inside = div().relative().w_full().flex().flex_col().child(inside).child(canvas(move |b, w, cx| if known.replace(b.size) != b.size {
             w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); });
         }, |_, _, _, _| ()).absolute().inset_0());
-        let sheet = div().id("popup").occlude().absolute().left(x).w(width).p(px(if popup == Popup::Launcher { 10. } else { 4. })).overflow_y_scroll()
-            .bg(if popup == Popup::Launcher { PANEL_SOLID } else { PANEL }).border_1().border_color(LINE_STRONG).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.55), false)])
-            .map(|d| if up { d.bottom(screen.height - above).max_h(above - px(4.)) } else { d.top(y).max_h(room) }).child(inside);
+        let sheet = div().id("popup").occlude().absolute().left(x).w(width).flex().flex_col().p(px(EDGE))
+            .map(|d| if up { d.bottom(screen.height - above).max_h(above - px(4.)) } else { d.top(y).max_h(room) })
+            .child(super::sheet(self.set(), EDGE, 1.))
+            .child(div().id("inside").relative().min_h_0().p(px(if popup == Popup::Launcher { 10. } else { 4. })).overflow_y_scroll().child(inside));
         let shut = |button| (button, cx.listener(|this: &mut Dock, _: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.close_popup(cx) }));
         let (l, r) = (shut(MouseButton::Left), shut(MouseButton::Right));
         Some(div().id("backdrop").absolute().inset_0().occlude().on_mouse_down(l.0, l.1).on_mouse_down(r.0, r.1)

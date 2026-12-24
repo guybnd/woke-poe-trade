@@ -82,9 +82,22 @@ fn glyph(name: &str) -> char {
     }
 }
 
-fn tool_icon(art: Option<&str>, sign: &str, size: f32) -> AnyElement {
+/// The dock's own frame is thinner than a pop-up's.
+const EDGE: f32 = 4.;
+/// Text on a pop-up is a shade lighter than elsewhere.
+pub(crate) const DIM: Rgba = c(0xbcae95);
+/// The pop-ups' ground and shadow; the frame is `edge` wide.
+fn sheet(set: Set, edge: f32, z: f32) -> Div {
+    div().absolute().inset_0()
+        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 8., 24., 0., ca(0, 0.7), false)])
+        .child(canvas(|_, _, _| (), move |b, _, w, _| art::sheet(w, set, b, edge, z)).absolute().inset_0())
+        .child(div().absolute().inset(px(edge)).shadow(vec![shadow(0., 0., 12. * z, 2. * z, ca(0, 0.45), true)]))
+}
+
+/// A plain sign keeps its text size beside bigger pictures.
+fn tool_icon(art: Option<&str>, sign: &str, size: f32, sign_size: f32) -> AnyElement {
     let code = glyph(sign);
-    let drawn = move || div().w(px(size)).flex().justify_center().child(icon(code, px(size * 0.75))).into_any_element();
+    let drawn = move || div().w(px(size)).flex().justify_center().child(icon(code, px(sign_size))).into_any_element();
     match art { Some(a) => picture_or(a, size, drawn), None => drawn() }
 }
 
@@ -97,7 +110,7 @@ fn caps(keys: &str, z: f32) -> Div {
 
 impl Dock {
     pub fn new(settings: Shared, window: &mut Window, cx: &mut Context<Self>) -> Dock {
-        let find = cx.new(|cx| Field::new("Find a tool, or paste an item (Ctrl V)", window, cx));
+        let find = cx.new(|cx| { let mut f = Field::new("Find a tool, or paste an item (Ctrl V)", window, cx); f.hint = DIM.into(); f });
         let name = cx.new(|cx| Field::new("Tool name", window, cx));
         let on_find = cx.subscribe_in(&find, window, |this: &mut Dock, _, e: &FieldEvent, _, cx| match e {
             FieldEvent::Changed => this.typed(cx),
@@ -299,21 +312,21 @@ impl Dock {
     }
     fn tab_slot(&self, t: &Tab, z: f32, cx: &mut Context<Self>) -> Stateful<Div> {
         let (tab, id) = (t.clone(), t.id);
-        let d = self.slot(("tool", id as u64), t.open, z).child(div().relative().child(tool_icon(t.art.as_deref(), &t.icon, 20. * z)))
+        let d = self.slot(("tool", id as u64), t.open, z).child(div().relative().child(tool_icon(t.art.as_deref(), &t.icon, 20. * z, 15. * z)))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle(&tab, cx)))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Menu(id), e.position, w, cx) }));
         self.named(d, t.name.clone(), t.open, t.hotkey.clone(), cx)
     }
 
     fn row(&mut self, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {
-        let (rail, flat, z, mark, at_edge, room) = {
+        let (rail, flat, z, mark, room) = {
             let s = self.settings.borrow();
             let mark = s.value["appIcon"].as_str().unwrap_or("eternal-orb").to_string();
             let a = &s.menu()["anchor"];
             let (pos, x, y) = (a["pos"].as_str().unwrap_or("tl"), a["x"].as_f64().unwrap_or(0.) as f32, a["y"].as_f64().unwrap_or(0.) as f32);
             let left = |start: bool, end: bool, v: f32| if start { 100. - v } else if end { v } else { 2. * v.min(100. - v) };
             let room = (left(pos.ends_with('l'), pos.ends_with('r'), x), left(pos.starts_with('t'), pos.starts_with('b'), y));
-            (s.rail(), s.dock_flat(), s.dock_zoom(), mark, pos.ends_with('l') && x <= 0., room)
+            (s.rail(), s.dock_flat(), s.dock_zoom(), mark, room)
         };
         let at = self.corner(screen);
         let sep = || div().flex_none().bg(c(0x3d3121)).shadow(vec![shadow(0., 1., 0., 0., c(0), false)])
@@ -322,10 +335,10 @@ impl Dock {
         // The mark gives way to the dock's own settings while the mouse is on it.
         let top = div().id("layout").relative().flex_none().w(px(34. * z)).h(px(24. * z)).flex().items_center().justify_center().cursor_pointer()
             .on_click(cx.listener(|this, _, w, cx| this.open_popup(Popup::Layout, Point::default(), w, cx)))
-            .map(|d| if self.over { d.child(icon('\u{f1de}', px(15. * z)).text_color(c(0xa38d6d))) } else { d.children(picture.map(|p| img(p).size(px(20. * z)))) });
+            .map(|d| if self.over { d.child(icon('\u{f1de}', px(13. * z)).text_color(c(0xa38d6d))) } else { d.children(picture.map(|p| img(p).size(px(20. * z)))) });
         let mut row: Vec<AnyElement> = vec![self.named(top, "Layout and size", false, None, cx).into_any_element(), sep().into_any_element()];
         let on = matches!(self.popup, Some((Popup::Launcher, _)));
-        let tools = self.slot("all-tools", on, z).when(!on, |d| d.text_color(c(0xe3c48d))).child(icon('\u{f00a}', px(15. * z)).relative())
+        let tools = self.slot("all-tools", on, z).when(!on, |d| d.text_color(c(0xe3c48d))).child(icon('\u{f00a}', px(13. * z)).relative())
             .on_click(cx.listener(|this, _, w, cx| this.open_popup(Popup::Launcher, Point::default(), w, cx)));
         row.push(self.named(tools, "All tools", false, None, cx).into_any_element());
         if !rail.fixed.is_empty() { row.push(sep().into_any_element()) }
@@ -354,7 +367,7 @@ impl Dock {
             let s = self.settings.borrow();
             let Some(tool) = s.book().tool(kind) else { continue };
             let k = kind.clone();
-            let d = self.slot(SharedString::from(kind.clone()), false, z).child(div().relative().child(tool_icon(tool.art.as_deref(), &tool.icon, 20. * z)))
+            let d = self.slot(SharedString::from(kind.clone()), false, z).child(div().relative().child(tool_icon(tool.art.as_deref(), &tool.icon, 20. * z, 15. * z)))
                 .on_click(cx.listener(move |this, _, _, cx| this.place(&k, cx)));
             row.push(self.named(d, tool.name.clone(), false, None, cx).into_any_element());
         }
@@ -369,10 +382,12 @@ impl Dock {
         let waiting = self.reshape.is_some();
         // It scrolls instead of running off the screen.
         let most = |percent: f32, len: Pixels| (len * (percent / 100.) - px(8.)).max(px(240. * z));
-        div().id("dock").absolute().left(at.x).top(at.y).flex().occlude().items_center().gap(px(3. * z)).bg(PANEL).border_1().border_color(LINE).rounded(px(2.)).cursor_default()
-            .shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.55), false)]).when(at_edge && !flat, |d| d.border_l_0())
-            .track_scroll(&self.scroll)
-            .map(|d| if flat { d.flex_row().py(px(3. * z)).px(px(1. * z)).max_w(most(room.0, screen.width)).overflow_x_scroll() } else { d.flex_col().py(px(3. * z)).px(px(1. * z)).max_h(most(room.1, screen.height)).overflow_y_scroll() })
+        let inner = div().id("tools").flex().items_center().gap(px(3. * z)).py(px(3. * z)).px(px(1. * z)).track_scroll(&self.scroll)
+            .map(|d| if flat { d.flex_row().min_w_0().overflow_x_scroll() } else { d.flex_col().min_h_0().overflow_y_scroll() })
+            .children(row);
+        div().id("dock").absolute().left(at.x).top(at.y).flex().flex_col().occlude().p(px(EDGE * z)).cursor_default()
+            .map(|d| if flat { d.max_w(most(room.0, screen.width)) } else { d.max_h(most(room.1, screen.height)) })
+            .child(sheet(self.set(), EDGE * z, z))
             .on_hover(cx.listener(|this, over: &bool, _, cx| { this.over = *over; cx.notify() }))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| {
                 this.dragged = false;
@@ -386,7 +401,7 @@ impl Dock {
                 let next = step_size(Some(this.settings.borrow().dock_size()), up);
                 this.set_size(next, w, cx);
             }))
-            .children(row)
+            .child(inner)
             .child(canvas(move |b, w, cx| {
                 // The row's own ground, not what it scrolled to.
                 if bounds.replace(b) == b && !waiting { return }
@@ -422,7 +437,7 @@ impl Dock {
         let (z, t) = (s.dock_zoom(), s.tabs().into_iter().find(|t| t.id == *id)?);
         let half = px(17. * z);
         Some(div().absolute().left(now.x - half).top(now.y - half).size(half * 2.).flex().items_center().justify_center().bg(PANEL).border_1().border_color(ACCENT)
-            .shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.55), false)]).text_color(FG).child(tool_icon(t.art.as_deref(), &t.icon, 20. * z)).into_any_element())
+            .shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.55), false)]).text_color(FG).child(tool_icon(t.art.as_deref(), &t.icon, 20. * z, 15. * z)).into_any_element())
     }
 
     fn take_off(&mut self, ids: &[i64], said: String, cx: &mut Context<Self>) {

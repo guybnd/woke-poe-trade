@@ -153,6 +153,23 @@ pub fn frame(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, 
     }
 }
 
+/// A pop-up's ground: the game's floor in its thin double bronze frame, `edge` wide.
+pub fn sheet(window: &mut Window, set: Set, b: Bounds<Pixels>, edge: f32, z: f32) {
+    window.paint_quad(gpui::fill(b, gpui::Rgba { r: 9. / 255., g: 8. / 255., b: 7. / 255., a: 0.97 }));
+    if let Some(stone) = set.get("stone") {
+        let (w, h) = natural(&stone);
+        tile(window, &stone, b, (w * z, h * z), (edge - 11. * z, edge - 7. * z));
+    }
+    let Some(img) = set.get("frame-thin") else { return };
+    let ((iw, ih), (w, h), s) = (natural(&img), (f32::from(b.size.width), f32::from(b.size.height)), 11.);
+    let (xs, ys) = ([(0., s, 0., edge), (s, iw - 2. * s, edge, w - 2. * edge), (iw - s, s, w - edge, edge)], [(0., s, 0., edge), (s, ih - 2. * s, edge, h - 2. * edge), (ih - s, s, h - edge, edge)]);
+    for (i, (sx, sw, x, w)) in xs.into_iter().enumerate() {
+        for (j, (sy, sh, y, h)) in ys.into_iter().enumerate() {
+            if (i, j) != (1, 1) { part(window, &img, (sx, sy, sw, sh), bounds(b.origin + point(px(x), px(y)), size(px(w), px(h)))) }
+        }
+    }
+}
+
 /// CSS `border-image: <img> 0 slice fill / 0 end stretch`: two ends and a stretched middle.
 pub fn plate(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, slice: f32, end: f32) {
     let (iw, ih) = natural(img);

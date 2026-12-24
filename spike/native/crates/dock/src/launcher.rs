@@ -64,7 +64,7 @@ impl Dock {
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on { this.lit = Some(over.clone()); cx.notify() }))
             .on_click(cx.listener(move |this, _, _, cx| this.activate(&clicked, cx)))
             .when_some(tab, |d, id| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Menu(id), e.position, w, cx) })))
-            .child(div().flex_none().text_color(DIM).when(off, |d| d.opacity(0.55)).child(tool_icon(e.art.as_deref(), &e.icon, 28.)))
+            .child(div().flex_none().text_color(DIM).when(off, |d| d.opacity(0.55)).child(tool_icon(e.art.as_deref(), &e.icon, 28., 15.)))
             .child(div().min_w_0().truncate().body(XL).text_color(if pinned { ACCENT } else { FG }).when(off, |d| d.opacity(0.55)).child(e.name.clone()))
             .when(open, |d| d.child(div().flex_none().size(px(6.)).rounded_full().bg(INFO)))
             .when(copies > 1, |d| d.child(div().flex_none().num(XS).px(px(3.)).border_1().border_color(ca(0xe0675a, 0.45)).rounded(px(2.)).text_color(DOWN).child(format!("×{copies}"))))
@@ -80,14 +80,14 @@ impl Dock {
         let (groups, set) = (self.found(cx), self.set());
         let none = groups.iter().all(|g| g.1.is_empty());
         // Five columns with 14 px between, inside the box's own edge.
-        let column = (width - px(22. + 4. * 14.)) / 5.;
+        let column = (width - px(20. + 4. * 14.)) / 5.;
         let columns: Vec<AnyElement> = groups.iter().map(|(label, items)| {
             let head = (!items.is_empty()).then(|| div().relative().h(px(32.)).mb(px(4.)).flex().items_center().justify_center()
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("category") { art::plate(w, &img, b, 24., 22.) }).absolute().inset_0())
                 .child(div().relative().label(XL).text_color(c(0xe3c48d)).whitespace_nowrap().child(label.clone())));
             div().w(column).flex_none().flex().flex_col().children(head).children(items.iter().map(|e| self.tool_row(e, cx))).into_any_element()
         }).collect();
-        let find = div().flex().flex_none().items_center().gap(px(9.)).h(px(40.)).px(px(10.)).mb(px(10.)).rounded(px(2.)).border_1().border_color(LINE_STRONG).bg(c(0x1d1a16)).text_color(DIM)
+        let find = div().flex().flex_none().items_center().gap(px(9.)).h(px(40.)).px(px(10.)).mb(px(10.)).rounded(px(2.)).border_1().border_color(LINE_STRONG).text_color(DIM)
             .child(icon('\u{f002}', LG)).child(div().flex_1().min_w_0().body(LG).child(self.find.clone()));
         let foot = if none {
             let q = self.find.read(cx).text().trim().to_string();
