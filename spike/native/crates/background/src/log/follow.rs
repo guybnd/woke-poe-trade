@@ -367,7 +367,11 @@ impl Run {
                 // A held file that is gone reads nothing for ever: let go of it,
                 // so that the game can make a new one.
                 Err(_) => at.file = None,
-                Ok(i) if i.deleted => at.file = None,
+                Ok(i) if i.deleted => {
+                    at.file = None;
+                    // The new one may get the same id (ext4 gives it out again at once), and its first line may be as long.
+                    if let Some((id, _)) = &mut at.read { *id = !*id }
+                }
                 Ok(i) => {
                     let (_, offset) = at.read.unwrap_or_default();
                     if i.size > offset {
