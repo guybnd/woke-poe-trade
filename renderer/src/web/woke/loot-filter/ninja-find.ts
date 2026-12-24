@@ -8,13 +8,13 @@ import { lastWokePrices } from '../market/hook'
 import { feedDays } from '../market/parse'
 import type { NinjaFind } from './price-review'
 
-export function lootNinjaFind (ninja: Pick<ReturnType<typeof usePoeninja>, 'findRowByName'>): NinjaFind {
+export function lootNinjaFind (ninja: Pick<ReturnType<typeof usePoeninja>, 'findRowByName' | 'findPriceByQuery'>): NinjaFind {
   // feedDays reads the Divine Orb's line: once per price load.
   let seen: unknown = {}
   let days: number | undefined
-  return (ns, name) => {
+  return (ns, name, variant) => {
     try {
-      const row = ninja.findRowByName(ns, name)
+      const row = variant ? ninja.findPriceByQuery({ ns, name, variant }) : ninja.findRowByName(ns, name)
       if (!row) return null
       const chunks = lastWokePrices()?.chunks ?? null
       if (chunks !== seen) {

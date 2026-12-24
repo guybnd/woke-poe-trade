@@ -29,12 +29,12 @@ import type { PobItem } from '@/web/woke/pob-builds/widget'
 /* eslint-enable import-x/first */
 
 const read = (f: string) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data', f), 'utf8'))
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 const FILES = { poe1: 'craft-mods.json', poe2: 'poe2/mod-tiers.json' }
 const pobItem = (rarity: PobItem['rarity'], base: string, mods: string[]): PobItem => ({ rarity, name: 'Test Item', base, sockets: '', implicits: [], mods })
 const load = (game: 'poe1' | 'poe2') => async () => {
   Data.useGameData(game)
-  await Data.init('en')
+  await Data.init()
   useGameReader(game === 'poe2' ? POE2_READER : null)
   usePoe2PriceRows(game === 'poe2' ? POE2_PRICE_ROWS : null)
   setWantedMods(read('wanted-mods.json'))

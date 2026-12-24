@@ -62,7 +62,7 @@ for (const [game, rare, unique] of [
 ] as const) {
   describe(`the Craft window's edits, ${game}`, () => {
     beforeAll(async () => {
-      Data.useGameData(game); await Data.init('en')
+      Data.useGameData(game); await Data.init()
       if (game === 'poe2') useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     })
 
@@ -122,7 +122,7 @@ for (const [game, rare, unique] of [
 
 describe('a copy that says "Fractured Item" with no mod marked', () => {
   it('stays fractured whatever mod is taken off, PoE 2', async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     const w = await open('poe2/FracturedItemNoModMarked.txt')
     expect(w.item.value.mods.some(m => m.fractured)).toBe(false)
@@ -133,7 +133,7 @@ describe('a copy that says "Fractured Item" with no mod marked', () => {
 
 describe('a corrupted copy, PoE 2', () => {
   it("the Architect's Orb list leaves out the enchantment the item has", async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     const w = await open('poe2/CorruptedHelmetVaalAdvanced.txt')
     expect(w.item.value.enchant).toBe('19(20-10)% reduced Attribute Requirements')

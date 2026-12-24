@@ -42,7 +42,7 @@ describe('radiusSplit', () => {
 })
 
 describe('PoE 2', () => {
-  beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en'); useGameReader(POE2_READER) })
+  beforeAll(async () => { Data.useGameData('poe2'); await Data.init(); useGameReader(POE2_READER) })
 
   it('a Time-Lost Sapphire: no caret, no tier, no odds column; most mods get a radius tag', () => {
     const { rows } = load('poe2', 'poe2/RareTimeLostSapphire.txt')
@@ -99,7 +99,7 @@ describe('PoE 2', () => {
 })
 
 describe('PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('a Cobalt Jewel: every row T1 so the tier column goes, but its real odds stay', () => {
     const { rows } = load('poe1', 'items/rare-jewel-cobalt.txt')

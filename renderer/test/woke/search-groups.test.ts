@@ -1,8 +1,10 @@
 // Search palette: which result groups show, how much of each, and the cog's settings.
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { GROUP_CAP, SEARCH_GROUPS, chipOf, groupMode, isLocked, shapeSections, withMode } from '@/web/woke/search/groups'
+import { POE2_GROUPS, POE2_MOD_GROUP } from '@/web/woke/search/poe2/groups'
+import { POE2_SEARCH_GROUPS } from '@/web/woke/search/poe2/group-list'
+import { GROUP_CAP, MOD_GROUP, SEARCH_GROUPS, chipOf, groupMode, isLocked, shapeSections, withMode } from '@/web/woke/search/groups'
 
 const rows = (...names: string[]) => names.map(name => ({ name }))
 const none = new Set<string>()
@@ -103,23 +105,52 @@ describe('chipOf', () => {
   })
 })
 
+const WOKE = path.resolve(__dirname, '../../src/web/woke')
+const read = (file: string) => readFileSync(path.join(WOKE, file), 'utf8')
+/** The groups a file's cards go under: written out, or by a constant's name. */
+function groupsIn (file: string): string[] {
+  const src = read(file)
+  const out = [...src.matchAll(/\bgroup: '([^']+)'/g)].map(m => m[1])
+  for (const m of src.matchAll(/\bgroup: ([A-Z][A-Z0-9_]*)\b(?!\[)/g)) {
+    const value = new RegExp(`\\b${m[1]} = (?:'([^']+)'|"([^"]+)")`).exec(src)?.slice(1).find(Boolean)
+    expect(value, `${file}: ${m[1]}`).toBeTruthy()
+    out.push(value!)
+  }
+  return out
+}
+const tsIn = (dir: string) => readdirSync(path.join(WOKE, dir)).filter(f => f.endsWith('.ts')).map(f => `${dir}/${f}`)
+const missing = (shown: Iterable<string>, listed: readonly { id: string }[]) =>
+  [...new Set(shown)].filter(g => !isLocked(g) && !listed.some(l => l.id === g))
+
+// A group missing from the list has no row in the cog or Settings > Search,
+// so it can't be folded or turned off.
 describe('SEARCH_GROUPS', () => {
-  // A group missing from the list has no row in the cog or Settings > Search,
-  // so it can't be folded or turned off.
   it('lists every group a lookup shows', () => {
-    const dir = path.resolve(__dirname, '../../src/web/woke/search/lookups')
-    const groups = new Set<string>()
-    for (const file of readdirSync(dir).filter(f => f.endsWith('.ts'))) {
-      const src = readFileSync(path.join(dir, file), 'utf8')
-      for (const m of src.matchAll(/\bgroup: '([^']+)'/g)) groups.add(m[1])
-      for (const m of src.matchAll(/\bgroup: ([A-Z_]+)\b/g)) {
-        const value = new RegExp(`\\b${m[1]} = (?:'([^']+)'|"([^"]+)")`).exec(src)?.slice(1).find(Boolean)
-        expect(value, `${file}: ${m[1]}`).toBeTruthy()
-        groups.add(value!)
-      }
-    }
-    expect(groups.size).toBeGreaterThan(10)
-    const listed = new Set(SEARCH_GROUPS.map(g => g.id))
-    expect([...groups].filter(g => !isLocked(g) && !listed.has(g))).toEqual([])
+    const groups = [...tsIn('search/lookups'), 'quest-items/quest-items.ts'].flatMap(f => groupsIn(f))
+    expect(new Set(groups).size).toBeGreaterThan(10)
+    expect(missing(groups, SEARCH_GROUPS)).toEqual([])
+  })
+})
+
+describe('POE2_SEARCH_GROUPS', () => {
+  const tools = readdirSync(WOKE).filter(d => existsSync(path.join(WOKE, d, 'poe2/search.ts')))
+  const own = [...tsIn('search/poe2'), ...tools.flatMap(d => tsIn(`${d}/poe2`)), 'poe2/campaign/zones.ts']
+    .filter(f => /Lookup(?:Card)?\b/.test(read(f)))
+    .flatMap(f => groupsIn(f))
+  // The shared lookups PoE 2's providers use, and the ones those are made of.
+  const SHARED = ['affix-names', 'both-games', 'dps-xp', 'gear-lists', 'keyword-search', 'megalo', 'passive-lists', 'price-compare', 'quality', 'regex-words', 'sales', 'saved', 'skill-lists', 'stat-sources', 'trade-words', 'tree', 'unique-lists']
+  const shared = [...SHARED.map(f => `search/lookups/${f}.ts`), 'quest-items/quest-items.ts'].flatMap(f => groupsIn(f))
+  const items = [...Object.values(POE2_GROUPS), POE2_MOD_GROUP, MOD_GROUP]
+  const all = [...own, ...shared, ...items, 'Tools', 'Do it now', 'Settings']
+
+  it('lists every group a PoE 2 search shows, once', () => {
+    expect(tools.length).toBeGreaterThan(5)
+    expect(missing(all, POE2_SEARCH_GROUPS)).toEqual([])
+    expect(new Set(POE2_SEARCH_GROUPS.map(g => g.id)).size).toBe(POE2_SEARCH_GROUPS.length)
+  })
+  it('lists none it never shows', () => {
+    expect(POE2_SEARCH_GROUPS.map(g => g.id).filter(id => !all.includes(id))).toEqual([])
+    const ids = new Set(POE2_SEARCH_GROUPS.map(g => g.id))
+    for (const id of ['Harvest crafts', 'Betrayal', 'Flips', 'Viscera', 'Pantheon', 'Valdo map', 'Vaal it?', 'Ring anoints']) expect(ids.has(id), id).toBe(false)
   })
 })

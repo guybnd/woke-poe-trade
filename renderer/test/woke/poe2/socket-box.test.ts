@@ -24,7 +24,7 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 // The trade request's parts these tests read.
 interface Req { query: { filters?: Record<string, { filters: Record<string, unknown> } | undefined> } }
@@ -40,7 +40,7 @@ function check (text: string) {
 describe('PoE 1 Links box', () => {
   beforeAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('reads links from the socket layout', () => {
@@ -82,7 +82,7 @@ describe('PoE 1 Links box', () => {
 describe('PoE 2 Sockets box', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     usePoe2PriceRows(POE2_PRICE_ROWS)
   })
@@ -90,7 +90,7 @@ describe('PoE 2 Sockets box', () => {
     usePoe2PriceRows(null)
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('a unique focus with no sockets gets the row at 0, off; set to 2 it searches 2 sockets, Corrupted untouched', () => {

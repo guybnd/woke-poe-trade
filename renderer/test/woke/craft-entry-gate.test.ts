@@ -9,7 +9,7 @@ import { craftsCopy, craftsEntry } from '@/web/woke/craft/copy-text'
 const info = (ns: 'ITEM' | 'UNIQUE', name: string) => Data.ITEM_BY_REF(ns, name)![0]
 
 describe('PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('price check: gear, jewels, abyss jewels and uniques yes; cluster jewels, flasks, charts and unidentified copies no', () => {
     expect(craftsCopy(fixture('items/rare-body-armour-tiers.txt'))).toBe(true)
@@ -38,7 +38,7 @@ describe('PoE 1', () => {
 })
 
 describe('PoE 2', () => {
-  beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe2'); await Data.init() })
 
   it('price check: gear, charms and uniques yes; tablets, ultimatums and unidentified copies no', () => {
     expect(craftsCopy(fixture('poe2/RareRingResLife.txt'))).toBe(true)

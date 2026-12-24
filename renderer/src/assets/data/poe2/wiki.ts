@@ -57,6 +57,9 @@ export interface Poe2Stackable {
   class: string
   // What it does (the item's description).
   text?: string
+  // The whole text where older apps can't read it (forReleasedApps in
+  // scripts/game-data/poe2-item-text.mjs): Poe2ItemText puts it in `text`.
+  now?: string
   // Stat lines some carry (tower tablets, sanctum relics).
   stats?: string[]
   // Runes, soul cores, abyssal eyes: what they add, by slot ("Armour: ...").
@@ -123,7 +126,10 @@ export class Poe2Uniques {
 }
 
 export class Poe2ItemText {
-  constructor (readonly file: Poe2ItemTextFile) {}
+  constructor (readonly file: Poe2ItemTextFile) {
+    for (const s of Object.values(file.stackables)) if (s.now) { s.text = s.now; delete s.now }
+  }
+
   gem (name: string) { return own(this.file.gems, name) }
   stackable (name: string) { return own(this.file.stackables, name) }
   flask (name: string) { return own(this.file.flasks ?? {}, name) }

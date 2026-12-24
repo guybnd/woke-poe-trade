@@ -50,7 +50,7 @@ describe('poe.ninja lookups, 3.30 names', () => {
     const check = (variant?: string) => {
       const ref = { name: 'Ancient Wombgift', variant }
       const info = ITEM_BY_REF('ITEM', ref.name)![0]
-      const input = priceCheckInput(ref, 'item', info, true) as { clipboard: string }
+      const input = priceCheckInput(ref, 'item', info) as { clipboard: string }
       return getDetailsId(parseItem(input.clipboard))
     }
     expect(check()).toEqual({ ns: 'ITEM', name: 'Ancient Wombgift', variant: '75' })

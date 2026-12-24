@@ -321,7 +321,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'wk-search-sums': { search: '2 div + 30c' },
   'wk-search-drops': { search: 'awakened enlighten' },
   'wk-search-map-cards': { search: 'dunes map' },
-  'wk-search-keys': { search: 'keys' }
+  'wk-search-keys': { search: 'keys' },
+  'boss-runs-sevira': { search: 'sevira' }
 }
 
 // Tools with no window of their own to open: a line about one needs a demo,
@@ -347,9 +348,8 @@ export const SHOW_ME_NEEDS: Record<string, ShowMeNeed> = {
 }
 
 // Whether Show me has somewhere real to go: a tab, a sample, the Settings
-// page the feature lives on, or the tool's own window. `byName`: the client
-// can price check by name (English), which a sample check needs. `reader`: signed
-// in for the stash reader; without it Net worth shows only its sign-in, which
+// page the feature lives on, or the tool's own window. `byName`: a
+// sample check can run. `reader`: signed in for the stash reader; without it Net worth shows only its sign-in, which
 // is what the net-worth-default line is about. The sample
 // checks are PoE 1 items (Tabula Rasa, The Doctor), so the dock passes
 // byName false in PoE 2 (this file stays free of app imports: e2e reads it).

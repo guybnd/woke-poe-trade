@@ -5,6 +5,7 @@ import type { TuningId } from './tuning'
 import { isPatch } from './edits'
 import { isPoe2Loot } from './loot-game'
 import { POE2_LOOT } from './loot-numbers2'
+import { splitGiftEdits } from './wombgift-rows'
 import type { StylePatch } from './edits'
 
 export const CURRENCY_TYPE = 'woke->currency'
@@ -277,7 +278,8 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     line: num(c?.line, LINE_MIN, LINE_MAX) ?? d.line,
     from,
     bias,
-    items,
+    // PoE 1: a Wombgift's one row became a row per item level.
+    items: isPoe2Loot() ? items : splitGiftEdits(items),
     steps: patches(c?.steps, /^[1-5]$/),
     cats: patches(c?.cats, SECTION_ID),
     mult: num(c?.mult, MULT_MIN, MULT_MAX) ?? null,

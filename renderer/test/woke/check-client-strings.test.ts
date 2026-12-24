@@ -26,7 +26,7 @@ const src = {
   UNSCALABLE_VALUE: { id: 'DescriptionLabelFixedValueStat' },
   MAP_ATLAS_DROPS: { id: 'ItemDisplayMapDropScalingBonus', label: true },
   HEIST_JOB_LOCKPICKING: { table: 'HeistJobs', row: 0, col: 'Name' },
-  ITEM_SYNTHESISED: { id: 'SynthesisedItem', re: true, known: { ko: 'test reason' } }
+  ITEM_SYNTHESISED: { id: 'SynthesisedItem', re: true }
 }
 
 describe('forms', () => {
@@ -47,14 +47,14 @@ describe('checkSheet', () => {
     MAP_ATLAS_DROPS: 'Atlas Drops: ',
     HEIST_JOB_LOCKPICKING: 'Lockpicking',
     ITEM_SYNTHESISED: /^(?:Синтезированный|Синтезированная|Синтезированное|Синтезированные) (.*)$/,
-    CHAT_SYSTEM: /^: (?<body>.+)$/
+    LOG_LEVEL_UP: /^(.+) is now level (.+)$/
   }
 
   it('passes a sheet that holds the game\'s wordings, keys without a source hand-kept', () => {
     const res = checkSheet(good, src, tables)
     expect(res.wrong).toEqual([])
     expect(res.ok).toHaveLength(8)
-    expect(res.handKept).toEqual(['CHAT_SYSTEM'])
+    expect(res.handKept).toEqual(['LOG_LEVEL_UP'])
   })
 
   it('fails a changed wording, and a regex that misses one gendered form', () => {
@@ -74,12 +74,11 @@ describe('checkSheet', () => {
     }
   })
 
-  it('lists a key the game has that the sheet lacks, and keeps a known difference apart', () => {
+  it('lists a key the game has that the sheet lacks', () => {
     const less: Record<string, unknown> = { ...good }
     delete less.MAP_ATLAS_DROPS
-    const res = checkSheet(less, src, tables, 'ko')
+    const res = checkSheet(less, src, tables)
     expect(res.missing).toEqual(['MAP_ATLAS_DROPS: game "Atlas Drops"'])
-    expect(res.known).toEqual(['ITEM_SYNTHESISED: test reason'])
   })
 })
 

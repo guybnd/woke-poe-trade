@@ -58,7 +58,7 @@ describe('The Taming: its mod rows build', () => {
 
   it('PoE 2: the Wind Skills stat gets a row with its rolled value', async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     const item = parseClipboard(TAMING)._unsafeUnwrap()
     const filters = initUiModFilters(item, { searchStatRange: 10 })
@@ -73,7 +73,7 @@ describe('The Taming: its mod rows build', () => {
   it('PoE 1: the same ring still builds its rows', async () => {
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     const item = parseClipboard(TAMING)._unsafeUnwrap()
     expect(item.info.refName).toBe('The Taming')
     expect(() => initUiModFilters(item, { searchStatRange: 10 })).not.toThrow()

@@ -1,6 +1,6 @@
 // @ts-check
 // Writes the lookup tables of the bundled item and stat data next to it, as
-// public/data/<lang>/*.index.bin. Vite does it when it starts, tests before
+// public/data/en/ and public/data/poe2/en/*.index.bin. Vite does it when it starts, tests before
 // they run; `node src/assets/make-index-files.mjs` does it by hand.
 import fs from 'fs'
 import path from 'path'
@@ -9,7 +9,7 @@ import { buildItemIndexes, buildStatIndexes } from './data/build-indexes.mjs'
 
 const DATA = fileURLToPath(new URL('../../public/data', import.meta.url))
 // poe2/en: PoE 2's data (scripts/refresh-poe2-data.mjs).
-const FOLDERS = ['en', 'ru', 'cmn-Hant', 'ko', 'poe2/en']
+const FOLDERS = ['en', 'poe2/en']
 
 export function makeIndexFiles () {
   for (const folder of FOLDERS) {

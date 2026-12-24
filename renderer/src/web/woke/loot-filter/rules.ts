@@ -175,7 +175,7 @@ export function gameNameCheck (own?: ReadonlyArray<readonly [string, ...unknown[
 
 // Every rebuild asks about each of our ~10,000 listed names, and a game data
 // lookup reads and parses its line: remember the answers until the data
-// itself is replaced (another language loads a new lookup).
+// itself is replaced (a data update loads a new lookup).
 let askedOf: unknown = null
 let asked = new Map<string, boolean>()
 function inGameData (value: string): boolean {

@@ -51,7 +51,7 @@ export function openTrade (ref: ItemMenuRef) {
   if (!league) { toast('Pick a league in the settings first'); return }
   const kind = kindOf(ref)
   const info = infoOf(ref, kind)
-  const q = tradeSearch(ref, kind, info, AppConfig().language === 'en')
+  const q = tradeSearch(ref, kind, info)
   window.open(tradeUrl(league, { ...q, status: priceCheckTradeStatus(info) }, getTradeEndpoint()))
 }
 
@@ -69,7 +69,7 @@ export function itemMenuHead (ref: ItemMenuRef, at: MouseEvent): MenuItemHead | 
   const divine = usePoeninja().xchgRate.value
   const price = market && !market.varies ? formatUnitPrice(market.chaos, divine) : undefined
 
-  const check = priceCheckInput(ref, kind, info, AppConfig().language === 'en')
+  const check = priceCheckInput(ref, kind, info)
   const actions: MenuItemAction[] = [
     {
       label: 'Price',

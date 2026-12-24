@@ -13,24 +13,7 @@
           <w-button size="sm" icon="fas fa-sync-alt" :disabled="leagues.isLoading.value" title="Load the league list again" @click="leagues.load()" />
         </template>
       </w-setting-row>
-      <!-- PoE 2: item data is English only, and its trade site is the international one. -->
-      <w-setting-row v-if="poe1" label="Game language" show-hint hint="Must match the game, or item text won't be read.">
-        <w-select :model-value="config.language" :options="LANGUAGES" @update:model-value="setLanguage($event as Config['language'])" />
-      </w-setting-row>
-      <p v-else class="w-dim" :class="$style.small" style="margin: 0;" data-qa="poe2-english">{{ profile.name }} is read in English: set the game client to English for price checks.</p>
-      <!-- woke: the log-reading tools only know the English game text. -->
-      <!-- One line; what the log tools miss is in its "?". -->
-      <p v-if="poe1 && config.language !== 'en'" class="text-xs" :class="$style.warnLine" data-qa="log-language-warning">
-        <i class="fas fa-exclamation-triangle" /> Log tools read English only
-        <w-info :text="LOG_LANGUAGE_HELP" />
-      </p>
-      <w-setting-row v-if="poe1 && config.language === 'cmn-Hant'" label="Realm">
-        <w-select :model-value="config.realm" :options="REALMS" @update:model-value="setRealm($event as Config['realm'])" />
-      </w-setting-row>
-      <w-setting-row v-if="poe1 && config.language !== 'en' && config.realm === 'pc-ggg'" label="Trade site" :show-hint="forcedIntl"
-        :hint="forcedIntl ? 'Always the international site for this language.' : 'Search on the international site instead of your language\'s.'">
-        <w-toggle v-model="config.useIntlSite" :disabled="forcedIntl">www.pathofexile.com</w-toggle>
-      </w-setting-row>
+      <p class="w-dim" :class="$style.small" style="margin: 0;" data-qa="game-english">{{ profile.name }} is read in English: set the game client to English for price checks and the tools that read its log.</p>
     </w-setting-section>
 
     <!-- woke: the unit every price reads in, this game's pick (ui/price-unit.ts). -->
@@ -89,10 +72,8 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, shallowRef } from 'vue'
 import type { Config } from '@/web/Config'
-import { AppConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
-import { WButton, WField, WPathField, WSegmented, WSelect, WSettingRow, WSettingSection, WToggle, agoPhrase } from '../ui'
-import WInfo from '../ui/WInfo.vue'
+import { WButton, WField, WPathField, WSegmented, WSettingRow, WSettingSection, agoPhrase } from '../ui'
 import LeagueChips from './LeagueChips.vue'
 import { resetTo } from '../ui/setting-reset'
 import { priceUnitFor, priceUnitOptions, setPriceUnitFor } from '../ui/price-unit'
@@ -124,14 +105,6 @@ const priceUnit = computed<string>({
 // The unit before any pick: chaos in PoE 1, exalts in PoE 2 (price-unit.ts).
 const unitReset = computed(() => resetTo(priceUnit.value, gameProfile().id === 'poe2' ? 'ex' : 'chaos', v => { priceUnit.value = v },
   v => unitOptions.find(o => o.value === v)?.label ?? v))
-
-const LANGUAGES = [
-  { value: 'en', label: 'English' },
-  { value: 'ru', label: 'Русский' },
-  { value: 'cmn-Hant', label: '正體中文' },
-  { value: 'ko', label: '한국어' }
-]
-const REALMS = [{ value: 'pc-ggg', label: 'International' }, { value: 'pc-garena', label: 'Garena (Taiwan)' }]
 
 // This start's game: PoE 2 keeps its own league (woke.poe2, as Leagues.ts).
 const profile = gameProfile()
@@ -167,22 +140,6 @@ const gameConfigPath = computed<string | null>({
 const leagues = useLeagues()
 if (!leagues.list.value.length && !leagues.isLoading.value) leagues.load()
 const listIds = computed(() => leagues.list.value.map(l => l.id))
-
-const LOG_LANGUAGE_HELP = `Tools that read the game's log know English game text only: campaign, run timer, trades, Sessions and league mechanics.
-- With the game in another language they still follow zone changes and map counts.
-- They miss zone names, level-ups, boss splits, whispers, deaths and the game's map mod list.`
-
-const forcedIntl = computed(() => props.config.realm === 'pc-ggg' && props.config.language === 'cmn-Hant')
-function setLanguage (value: Config['language']) {
-  props.config.language = value
-  AppConfig().language = value
-  if (value !== 'cmn-Hant') props.config.realm = 'pc-ggg'
-  props.config.useIntlSite = props.config.realm === 'pc-ggg' && value === 'cmn-Hant'
-}
-function setRealm (value: Config['realm']) {
-  props.config.realm = value
-  props.config.useIntlSite = value === 'pc-ggg' && props.config.language === 'cmn-Hant'
-}
 
 type W = { wmType: string } & Record<string, unknown>
 const widget = (type: string) => (props.config.widgets as unknown as W[]).find(w => w.wmType === type)
@@ -234,5 +191,4 @@ async function findLog () {
 }
 .pick:hover { border-color: var(--w-accent); }
 .small { font-size: var(--w-fs-sm); }
-.warnLine { display: flex; align-items: center; gap: var(--w-s2); margin: 0; color: var(--w-warn); }
 </style>

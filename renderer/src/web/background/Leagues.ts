@@ -8,10 +8,6 @@ import { fallbackLeague, leagueCheckDelay, leagueRetryDelay, newLeagueOffer, rem
 import { isPoe2Data } from '@/assets/data'
 import { POE2_FIRST_LEAGUE, POE2_FIRST_LEAGUE_AT, poe2Leagues, poe2FirstLeague } from '@/web/price-check/trade/poe2-trade'
 
-// Always there, in English and in Traditional Chinese.
-export const PERMANENT_SC = ['Standard', '標準模式']
-const PERMANENT_HC = ['Hardcore', '專家模式']
-
 interface League {
   id: string
   // Has a trade economy of its own, so prices.
@@ -67,7 +63,7 @@ export const useLeagues = createGlobalState(() => {
   const selected = computed(() => {
     const id = saved.league
     if (!id) return undefined
-    return { id, realm: AppConfig().realm, isPopular: !isPrivateLeague(id) && Boolean(find(id)?.isPopular) }
+    return { id, isPopular: !isPrivateLeague(id) && Boolean(find(id)?.isPopular) }
   })
   // When the picked league opened, for the item data checks.
   const startedAt = computed(() => find(selectedId.value)?.startAt ?? null)
@@ -111,12 +107,11 @@ export const useLeagues = createGlobalState(() => {
   }
   async function check () {
     const poe2 = isPoe2Data()
-    const { realm } = AppConfig()
     try {
       // A launch read that failed is being tried again already.
       if (isLoading.value || error.value) return
       const leagues = await readLeagues(poe2)
-      if (isLoading.value || poe2 !== isPoe2Data() || realm !== AppConfig().realm) return
+      if (isLoading.value || poe2 !== isPoe2Data()) return
       listed.value = leagues
       rememberList()
     } catch {
@@ -159,7 +154,7 @@ export const useLeagues = createGlobalState(() => {
 export async function readLeagues (poe2 = isPoe2Data()): Promise<League[]> {
   // PoE 2's leagues come from its trade site.
   const path = poe2 ? 'api/trade2/data/leagues' : 'api/leagues?type=main&realm=pc'
-  const response = await Host.proxy(`${poeWebApi(poe2)}/${path}`)
+  const response = await Host.proxy(`${poeWebApi()}/${path}`)
   // The headers say why (a rate limit, Cloudflare).
   if (!response.ok) throw new Error(JSON.stringify(Object.fromEntries(response.headers)))
   const answer = await response.json()
@@ -190,7 +185,7 @@ function poe1Listed (answer: Poe1League[]): League[] {
   return answer
     .filter(({ id, event, rules }) => {
       const has = (rule: string) => rules.some(r => r.id === rule)
-      return !PERMANENT_HC.includes(id) && !has('NoParties') && (event || !has('HardMode'))
+      return id !== 'Hardcore' && !has('NoParties') && (event || !has('HardMode'))
     })
     .map(({ id, startAt }) => {
       const opened = Date.parse(startAt ?? '')

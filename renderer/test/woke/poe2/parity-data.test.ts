@@ -107,7 +107,7 @@ describe('PoE 2 item list: last pass', () => {
 describe('PoE 2 price check reads a 1.0 unique the trade site doesn\'t list yet', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
 

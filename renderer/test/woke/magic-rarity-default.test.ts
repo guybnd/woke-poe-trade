@@ -20,7 +20,7 @@ import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 import { rarityStep } from '@/web/price-check/filters/rarity-chip'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 function rarityOf (path: string, exact = false) {
   const item = parseItem(fixture(path))
@@ -61,7 +61,7 @@ Fractured Item`
 describe('Magic items search magic (PoE 1)', () => {
   it('a magic ring opens on Magic; its Base item search stays Any', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     const { filters, option } = rarityOf('items/magic-ring.txt')
     expect(rarityStep(filters.rarity!)).toBe('magic')
     expect(option).toBe('magic')
@@ -82,7 +82,7 @@ describe('Magic items search magic (PoE 1)', () => {
 describe('Magic items search magic (PoE 2)', () => {
   it('the magic ring from Guy defaults to Magic and reaches trade2', async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     const { filters, req, option } = rarityOf('poe2/MagicRingLifeCast.txt')
     expect(rarityStep(filters.rarity!)).toBe('magic')

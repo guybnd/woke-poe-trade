@@ -1,6 +1,6 @@
 {
-  "source": "the game's WorldAreas and EndgameMaps tables (1.0.0.5.3)",
-  "built": "2026-12-23",
+  "source": "the game's WorldAreas and EndgameMaps tables (1.0.1.1.2)",
+  "built": "2026-12-24",
   "maps": [
     {"id":"MapAlpineRidge","name":"Alpine Ridge","bosses":["Ignatia, the Flame-Sworn","Gelida, the Frost-Tongue"],"flavour":"The path grows treacherous as the world falls away.","tower":true},
     {"id":"MapAmphitheatre","name":"Amphitheatre","bosses":["Incarnation of Death"],"flavour":"The spectacles of man oft end in bloodshed."},
@@ -71,7 +71,7 @@
     {"id":"MapLoftySummit","name":"Lofty Summit","bosses":["Oloton, the Remorseless"],"flavour":"The last vestiges of earth, lost beyond the sky.","alt":["MapDivineHeights"]},
     {"id":"MapLostTowers","name":"Lost Towers","bosses":["Chetza, the Feathered Plague"],"flavour":"The grandest of monuments, standing proudly before an audience of none.","tower":true},
     {"id":"MapMarrow","name":"Marrow","bosses":["Zar Wali, the Bone Tyrant"],"flavour":"Darkness enshrouds these endless chasms."},
-    {"id":"MapMausoleum","name":"Mausoleum","bosses":["Core of the Blight"],"flavour":"A foul plague spreads among noble bones."},
+    {"id":"MapMausoleum","name":"Mausoleum","bosses":["Ravaging Blightfiend"],"flavour":"A foul plague spreads among noble bones."},
     {"id":"MapUniqueMerchant01_Chimeral","name":"Merchant's Campsite","flavour":"A travelling merchant offers wares in perilous times.","unique":true,"alt":["MapUniqueMerchant01_Sandswept","MapUniqueMerchant02_Crimson","MapUniqueMerchant02_Farmland"]},
     {"id":"MapMesa","name":"Mesa","bosses":["Karash, The Dune Dweller"],"flavour":"Bleak heights overlook a devastated land.","tower":true},
     {"id":"MapMezzanine","name":"Mezzanine","bosses":["Acheron, Priest of the Damned"],"flavour":"They march to their death, urged ever onward."},

@@ -27,8 +27,16 @@ const TABLES: Record<string, unknown[]> = {
     { Id: 'Metadata/Items/Flasks/FourCharm4', Name: 'Dousing Charm', ItemClass: 7, Width: 1, Height: 1, DropLevel: 32, Implicit_Mods: [0] },
     { Id: 'Metadata/Items/Flasks/FourCharm7', Name: 'Ruby Charm', ItemClass: 7, Width: 1, Height: 1, DropLevel: 33, Implicit_Mods: [] },
     { Id: 'Metadata/Items/Flasks/FourFlaskLife9', Name: 'Ultimate Life Flask', ItemClass: 8, Width: 1, Height: 2, DropLevel: 60, Implicit_Mods: [] },
-    { Id: 'Metadata/Items/Currency/BreachFruit3', Name: 'Banded Wombgift', ItemClass: 9 }
+    { Id: 'Metadata/Items/Currency/BreachFruit3', Name: 'Banded Wombgift', ItemClass: 9 },
+    { Id: 'Metadata/Items/Currency/EssenceStrength', Name: 'Essence of Might', ItemClass: 2 }
   ]),
+  // An essence's outcomes: one row per kind of gear, a mod or its own words.
+  Essences: rows([{ BaseItemType: 15 }]),
+  EssenceMods: rows([
+    { Essence: 0, TargetItemCategory: 0, Mod: 1, DisplayMod: null, Text: '' },
+    { Essence: 0, TargetItemCategory: 1, Mod: 0, DisplayMod: null, Text: '[Mark] of the Abyssal Lord' }
+  ]),
+  EssenceTargetItemCategories: rows([{ Text: 'Quarterstaff or Ranged Weapon' }, { Text: 'Ring' }]),
   // A Wombgift's text: its reward type's (no CurrencyItems row), 1.0.0.5.3's.
   BrequelFruitTypes: rows([{ BaseItemType: 14, Reward: 0 }]),
   BrequelFruitRewardTypes: rows([{ Description: 'Can grow into a Belt on the Genesis Tree', PCPrompt: 'Place this item into the belt womb on the Genesis Tree. Right click to retrieve from the Genesis Tree.' }]),
@@ -49,7 +57,7 @@ const TABLES: Record<string, unknown[]> = {
     { Description: 'All Ignite has been removed from you.', Stats: [], GrantedFlags: [7] },
     { Description: 'You have additional Fire Resistance.', Stats: [8], GrantedFlags: [] }
   ]),
-  Mods: rows([{ Id: 'CharmImplicitUseOnIgnite1', Stat1: 6, Stat1Value: 1 }]),
+  Mods: rows([{ Id: 'CharmImplicitUseOnIgnite1', Stat1: 6, Stat1Value: 1 }, { Id: 'EssenceDex', Stat1: 0, Stat1Value: 12 }]),
   SkillGems: rows([
     { BaseItemType: 0, GemEffects: [0], GemType: 0, GemColour: 3, CraftingLevel: 1, MinLevelReq: 1 },
     { BaseItemType: 1, GemEffects: [1], GemType: 1, GemColour: 2, CraftingLevel: 0, MinLevelReq: 65 },
@@ -68,7 +76,8 @@ const TABLES: Record<string, unknown[]> = {
   ActiveSkills: rows([{ Description: 'Launch a spray of sparking\nProjectiles.' }, { Description: 'Releases a cloud of [Poison|Poisonous] gas when a [Trap] is Triggered.' }]),
   CurrencyItems: rows([
     { BaseItemType: 2, Description: 'Augments a [ItemRarity|Rare] item with a new random modifier', Directions: 'Right click this item then left click a rare item to apply it.' },
-    { BaseItemType: 3, Description: 'Place into an empty [Augment] Socket in any Equipment.', Directions: '' }
+    { BaseItemType: 3, Description: 'Place into an empty [Augment] Socket in any Equipment.', Directions: '' },
+    { BaseItemType: 15, Description: 'Upgrades a [ItemRarity|Magic] item', Directions: '' }
   ]),
   ItemInherentSkills: rows([{ BaseItemType: 8, SkillsGranted: [3] }]),
   // 1.0's tables (the values of a real run): Adept Rune on all gear with
@@ -149,9 +158,17 @@ describe('poe2ItemText', async () => {
     expect(stackables['Basket Trap']).toEqual({ class: 'TrapTool' })
   })
 
+  it('reads an essence\'s outcomes per kind of gear; released apps get them without Trap', () => {
+    expect(stackables['Essence of Might']).toEqual({
+      class: 'StackableCurrency',
+      text: 'Upgrades a Magic item Quarterstaff or Bow or Crossbow: +12 to Dexterity Ring: Mark of the Abyssal Lord',
+      now: 'Upgrades a Magic item Quarterstaff or Bow, Trap or Crossbow: +12 to Dexterity Ring: Mark of the Abyssal Lord'
+    })
+  })
+
   it('leaves out other classes and hidden names', () => {
     expect(Object.keys(gems)).toEqual(["Atziri's Communion", 'Release Toxins', 'Spark'])
-    expect(Object.keys(stackables)).toEqual(['Adept Rune', 'Banded Wombgift', 'Basket Trap', 'Exalted Orb', 'Legacy of Bluetongue', 'Urn Trap'])
+    expect(Object.keys(stackables)).toEqual(['Adept Rune', 'Banded Wombgift', 'Basket Trap', 'Essence of Might', 'Exalted Orb', 'Legacy of Bluetongue', 'Urn Trap'])
   })
 
   it('refuses PoE 1', async () => {
@@ -189,6 +206,15 @@ describe('mergeItemText', () => {
     expect(r.stackables.Essence.text).toBe('New wording')
     expect(r.reworded).toEqual(['stackables: Essence'])
     expect(out.reworded).toEqual([])
+  })
+
+  it('drops an outcome the game took off an essence or alloy, and calls neither reworded', () => {
+    const row = (text: string) => ({ class: 'StackableCurrency', text })
+    const names = ['Essence of Ice', 'Swift Alloy']
+    const all = (text: string) => ({ gems: {}, stackables: Object.fromEntries(names.map(n => [n, row(text)])) })
+    const r = mergeItemText({ ...all('Upgrades it Gloves: +5 to Strength'), outcomes: new Set(names) }, all('Upgrades it Gloves: +5 to Strength Ring: +9 to Dexterity'))
+    for (const n of names) expect(r.stackables[n].text).toBe('Upgrades it Gloves: +5 to Strength')
+    expect(r.reworded).toEqual([])
   })
 
   it('adds a new name only when the app knows the item, and keeps old names the game lacks', () => {

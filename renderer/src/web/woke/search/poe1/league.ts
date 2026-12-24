@@ -17,8 +17,6 @@ import type { SearchProvider } from '../provider'
 import { loadSession, sessionLookup } from '../session'
 import { knownItem } from './cards'
 
-const english = () => AppConfig().language === 'en'
-
 // With the slots you edited in League mechanics.
 export const betrayal: SearchProvider = {
   id: 'betrayal',
@@ -38,14 +36,14 @@ export const viscera: SearchProvider = {
   }
 }
 
-export const valdo: SearchProvider = { id: 'valdo', lookup: () => valdoLookup(name => english() && knownItem('UNIQUE', name)) }
+export const valdo: SearchProvider = { id: 'valdo', lookup: () => valdoLookup(name => knownItem('UNIQUE', name)) }
 
-// What each does and where it drops. English only: the names are English.
+// What each does and where it drops.
 export const questItems: SearchProvider = {
   id: 'quest-items',
-  lookup: () => questItemLookup(english() ? questTables.poe1.value : null),
+  lookup: () => questItemLookup(questTables.poe1.value),
   open: () => {
-    if (!questTables.poe1.value && !isPoe2Data() && english()) loadQuestItems('poe1').catch(() => {})
+    if (!questTables.poe1.value && !isPoe2Data()) loadQuestItems('poe1').catch(() => {})
   }
 }
 

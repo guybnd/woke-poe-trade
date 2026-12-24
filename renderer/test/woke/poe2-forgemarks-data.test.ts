@@ -54,13 +54,13 @@ describe('PoE 2 forgemarks.json from the game files', () => {
     expect(lost).toEqual([])
   })
 
-  it('keeps the shape the Craft tool reads: level 65, the four Bloodvials by gear', () => {
+  it('keeps the shape the Craft tool reads: level 65, the four Bloodvials by gear (Eldra on shields and foci since 1.0.1)', () => {
     expect(forge.level).toBe(65)
     expect(forge.source).toMatch(/^game files \d/)
     const byVial = (v: string) => [...new Set(rows.filter(r => r.vials.includes(v)).map(r => r.kind.replace(/_(str|dex|int)(_(dex|int))*$/, '')))].sort()
     expect(byVial('Rithva')).toEqual(['Amulets', 'Rings'])
     expect(byVial('Sevira')).toEqual(['Amulets', 'Belts'])
-    expect(byVial('Eldra')).toEqual(['Body_Armours', 'Boots', 'Gloves', 'Helmets'])
+    expect(byVial('Eldra')).toEqual(['Body_Armours', 'Boots', 'Bucklers', 'Foci', 'Gloves', 'Helmets', 'Shields'])
     expect(byVial('Komaki')).toContain('Cannons')
     expect(byVial('Komaki')).not.toContain('Rings')
   })

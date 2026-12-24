@@ -12,7 +12,7 @@ const RUNE_OF = /^(?:(Greater|Ancient) )?Rune of /
 // "Farrul's Rune of the Hunt", "Fenumus' Rune of Agony".
 const NAMED_RUNE = /^[A-Z][^']*'s? Rune of /
 const ESSENCE_TIER = /^(Lesser|Greater|Perfect) Essence of /
-const SPECIAL_ESSENCES = new Set(['Essence of Delirium', 'Essence of Horror', 'Essence of Hysteria', 'Essence of Insanity', 'Essence of the Abyss', 'Essence of the Breach'])
+const SPECIAL_ESSENCES = new Set(['Essence of Delirium', 'Essence of Horror', 'Essence of Hysteria', 'Essence of Insanity', 'Essence of the Abyss', 'Essence of the Breach', 'Essence of the Sanguar', 'Bloodbound Essence'])
 // Distilled emotions: "Liquid Envy", "Diluted Liquid Ire", "Ancient Potent Liquid Contempt"...
 const EMOTION = /^(Ancient )?(?:(?:Diluted|Concentrated|Potent) )?Liquid (?!Verisium$)\w+$/
 const BREACH = new Set(['Breach Splinter', 'Breachstone', 'Breachlord Sac'])
@@ -78,12 +78,13 @@ export const POE2_FAMILY_RULES: Rule[] = [
     label: () => 'Warding runes'
   },
   {
-    needle: ref => starting(`${ESSENCE_TIER.exec(ref)?.[1]?.concat(' ') ?? ''}Essence of `)(),
+    // The special ones by "Essence": Bloodbound Essence has no "of".
+    needle: ref => SPECIAL_ESSENCES.has(ref) ? 'Essence' : starting(`${ESSENCE_TIER.exec(ref)?.[1]?.concat(' ') ?? ''}Essence of `)(),
     key: ref => {
       const m = ESSENCE_TIER.exec(ref)
       if (m) return m[1]
-      if (!ref.startsWith('Essence of ')) return null
-      return SPECIAL_ESSENCES.has(ref) ? 'special' : 'plain'
+      if (SPECIAL_ESSENCES.has(ref)) return 'special'
+      return ref.startsWith('Essence of ') ? 'plain' : null
     },
     label: tier => tier === 'plain' ? 'Essences' : tier === 'special' ? 'Special essences' : `${tier} essences`
   },

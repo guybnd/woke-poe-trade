@@ -46,7 +46,7 @@ const { default: RelatedError } = await import('@/web/price-check/related-items/
 type Item = ReturnType<typeof parseItem>
 
 const MESSAGES = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/en/app_i18n.json'), 'utf8'))
-setMessages('en', MESSAGES)
+setMessages(MESSAGES)
 
 async function render (c: Component, props: Record<string, unknown> = {}) {
   const app = createSSRApp({ render: () => h(c, props) })
@@ -64,10 +64,10 @@ let poe1: Item
 let poe2: Item
 let poe2Exalt: Item
 beforeAll(async () => {
-  await Data.init('en')
+  await Data.init()
   poe1 = parseItem(fixture('items/currency-orb-of-intention.txt'))
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   useGameReader(POE2_READER)
   poe2 = parseItem(fixture('poe2/SanguarThread.txt'))
   poe2Exalt = parseItem('Item Class: Stackable Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 6/5000\n--------\nAugments a Magic item with a new random modifier\n--------\nRight click this item then left click a magic item to apply it.')

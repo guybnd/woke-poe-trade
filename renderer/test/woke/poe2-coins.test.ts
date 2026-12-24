@@ -36,7 +36,7 @@ describe('currency art per game', () => {
 
   it('marks Greater and Perfect orbs that share the plain orb\'s art', async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     expect(currencyTier('Chaos Orb')).toBeNull()
     expect(currencyTier('Greater Chaos Orb')).toBe(2)
     expect(currencyTier('Perfect Chaos Orb')).toBe(3)

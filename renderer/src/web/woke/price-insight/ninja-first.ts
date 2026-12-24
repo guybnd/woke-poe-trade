@@ -106,20 +106,20 @@ export function gemRowIsOwn (gemLevel: number | undefined, ninjaVariant: string 
   return m != null && Number(m[1]) === (gemLevel ?? 1)
 }
 
-/** An unidentified unique jewel the price check has a unique for (picked or guessed). */
+/** An unidentified unique jewel the price check has a unique for (picked, or the only one it can be). */
 export function isUnidUniqueJewel (item: { rarity?: string, isUnidentified: boolean, uniqueBase?: unknown, category?: string }): boolean {
   return item.rarity === 'Unique' && item.isUnidentified && item.uniqueBase != null &&
     (item.category === 'Jewel' || item.category === 'Abyss Jewel')
 }
 
-/** An unidentified unique on the variable list (picked or guessed): its price is the unid trade price, on a click. */
+/** An unidentified unique on the variable list (picked, or the only one it can be): its price is the unid trade price, on a click. */
 export function isUnidVariableUnique (item: { rarity?: string, isUnidentified: boolean, uniqueBase?: unknown, info: { refName: string } }): boolean {
   return item.rarity === 'Unique' && item.isUnidentified && item.uniqueBase != null && VARIABLE.has(item.info.refName)
 }
 
 /**
- * PoE 2: an unidentified unique the price check has a unique for (guessed from
- * its art or picked): poe.ninja's price for that unique is the verdict, and
+ * PoE 2: an unidentified unique the price check has a unique for (picked, or
+ * the only one it can be): poe.ninja's price for that unique is the verdict, and
  * live offers wait for a click.
  */
 export function isPoe2UnidUnique (item: { rarity?: string, isUnidentified: boolean, uniqueBase?: unknown }): boolean {

@@ -47,10 +47,10 @@ let poe2KindOf: KindOf
 let body1: Read, magic1: Read
 let bow: Read, ring2: Read, magic2: Read, dagger: Read, flail: Read
 beforeAll(async () => {
-  Data.useGameData('poe1'); await Data.init('en')
+  Data.useGameData('poe1'); await Data.init()
   body1 = read('poe1', 'items/rare-body-armour-tiers.txt')
   magic1 = { ...body1, item: { ...body1.item, rarity: 'magic', mods: body1.item.mods.slice(0, 1) } }
-  Data.useGameData('poe2'); await Data.init('en')
+  Data.useGameData('poe2'); await Data.init()
   useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
   poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   bow = read('poe2', 'poe2/RareItem.txt')

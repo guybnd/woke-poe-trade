@@ -25,7 +25,7 @@ import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { roundRoll } from '@/web/price-check/filters/util'
 /* eslint-enable import/first */
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 describe('price check filters', () => {
   beforeAll(loadGameData)

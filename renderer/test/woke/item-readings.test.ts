@@ -22,14 +22,14 @@ describe('item readings', () => {
   it('PoE 1', async () => {
     Data.useGameData('poe1')
     useGameReader(null)
-    await Data.init('en')
+    await Data.init()
     await expect(readings('items')).toMatchFileSnapshot(path.join(FIXTURES, 'item-readings/poe1.txt'))
   })
 
   it('PoE 2', async () => {
     Data.useGameData('poe2')
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
-    await Data.init('en')
+    await Data.init()
     await expect(readings('poe2')).toMatchFileSnapshot(path.join(FIXTURES, 'item-readings/poe2.txt'))
   })
 })

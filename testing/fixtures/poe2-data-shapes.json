@@ -117,6 +117,7 @@
     "stackables.*.augment: object",
     "stackables.*.class: string",
     "stackables.*.help: string",
+    "stackables.*.now: string",
     "stackables.*.stats: array",
     "stackables.*.stats[]: string",
     "stackables.*.text: string",

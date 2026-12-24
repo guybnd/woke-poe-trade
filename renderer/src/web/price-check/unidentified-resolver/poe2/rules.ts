@@ -1,4 +1,4 @@
-// PoE 2's stand-in for influence when guessing an unidentified unique
+// PoE 2's stand-in for influence when listing what an unidentified unique can be
 // (UnidentifiedResolver.vue). PoE 2 items carry no influence, but poe2wiki
 // says which uniques can't drop at all: removed from the game, or never a drop
 // (a recipe or quest reward comes identified). Those are ruled out, as PoE 1

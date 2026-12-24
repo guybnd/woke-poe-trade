@@ -214,7 +214,7 @@ describe("PoE 2's full gem tooltip", () => {
     expect(all).not.toContain('Overkill damage as unscalable Fire damage')
     expect(all.join('\n')).not.toMatch(/\+5% of;/)
     // Blade Vortex: "Blades: ... against" / "Normal and Magic monsters" is one line.
-    expect(gems['Blade Vortex'].static).toContain('Blades: Blades disintegrate 65% slower against Normal and Magic monsters')
+    expect(gems['Blade Vortex'].static).toContain('Blades: Blades disintegrate 85% slower against Normal and Magic monsters')
     // Viper Strike: "30%" / "less damage" is one line, and its Hidden set shows only what
     // differs from the stab, not a "Hidden:" copy of each line.
     const viper = gems['Viper Strike'].static!

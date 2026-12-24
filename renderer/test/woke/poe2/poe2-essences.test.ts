@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { essenceLookup, lineFor, parseEssence, readAsk, readEssences } from '@/web/woke/search/poe2/essences'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
+import { Poe2ItemText } from '@/assets/data/poe2/wiki'
+import type { Poe2Stackable } from '@/assets/data/poe2/wiki'
 
 const DATA = join(__dirname, '../../../public/data/poe2')
 const text = JSON.parse(readFileSync(join(DATA, 'item-text.json'), 'utf8')).stackables as Record<string, { text?: string }>
-const essences = readEssences(text)
+const essences = readEssences(new Poe2ItemText({ source: '', gems: {}, stackables: structuredClone(text) as Record<string, Poe2Stackable> }).file.stackables)
 const byName = (n: string) => essences.find(e => e.name === n)!
 
 const PRICES: Record<string, number> = { 'Lesser Essence of the Body': 1, 'Essence of the Body': 3, 'Greater Essence of the Body': 9, 'Greater Essence of Insulation': 5 }
@@ -20,13 +22,27 @@ describe('PoE 2 essence crafting', () => {
     expect(body.tier).toBe('Normal')
     expect(body.onRare).toBe(false)
     expect(body.lines).toEqual([
-      { slots: ['Belt', 'Body Armour', 'Helmet', 'Shield'], text: '+(85-99) to maximum Life' },
-      { slots: ['Amulet', 'Boots', 'Gloves', 'Ring'], text: '+(70-84) to maximum Life' }
+      { slots: ['Belt', 'Body Armour', 'Helmet', 'Shield'], text: '+(100-119) to maximum Life' },
+      { slots: ['Amulet', 'Boots', 'Gloves', 'Ring'], text: '+(80-99) to maximum Life' }
     ])
     expect(byName('Perfect Essence of the Body').onRare).toBe(true)
     // Every essence the item text has with a mod parses.
-    const named = Object.keys(text).filter(n => /Essence of /.test(n) && /guaranteed modifier/.test(text[n].text ?? ''))
+    const named = Object.keys(text).filter(n => /\bEssence\b/.test(n) && /guaranteed (?:Fractured Crafted )?modifier/.test(text[n].text ?? ''))
     expect(essences.map(e => e.name).sort()).toEqual(named.sort())
+  })
+  it('knows traps, and the essences patch 1.0.1 added', () => {
+    expect(lineFor(byName('Perfect Essence of Flames'), 'trap')?.text).toBe('Gain (25-33)% of Damage as Extra Fire Damage')
+    expect(lineFor(byName('Essence of Haste'), 'trap')?.text).toBe('(11-13)% increased Attack Speed')
+    expect(byName('Bloodbound Essence').lines).toEqual([{ slots: ['Martial Weapon'], text: 'Critical Hits with this weapon inflicts Corrupted Blood on Hit equal to (21-27)% of Damage Dealt' }])
+    expect(byName('Essence of the Sanguar').lines[0].slots).toEqual(['Staff', 'Wand'])
+    expect(look('bloodbound essence', ctx).map(c => c.name)).toEqual(['Bloodbound Essence'])
+    expect(look('essence trap', ctx).map(c => c.name)).toContain('Essence of Haste on Trap')
+  })
+  it('ships text apps up to 1.330.47 can read: no Trap outside `now`', () => {
+    const rows = Object.entries(text).filter(([, s]) => /guaranteed modifier/.test(s.text ?? ''))
+    expect(rows.length).toBeGreaterThan(80)
+    expect(rows.filter(([, s]) => /, Trap or /.test(s.text!)).map(([n]) => n)).toEqual([])
+    expect((text['Perfect Essence of Flames'] as { now?: string }).now).toContain('Two Handed Melee Weapon, Trap or Crossbow: ')
   })
   it('keeps a mod with commas whole', () => {
     const e = parseEssence('Essence of Enhancement', 'Upgrades a Magic item to a Rare item, adding a guaranteed modifier Armour: (56-67)% increased Armour, Evasion and Energy Shield')!
@@ -49,8 +65,8 @@ describe('PoE 2 essence crafting', () => {
     expect(body.group).toBe('Essences')
     expect(body.sections[0].rows!.map(r => [r.label, r.note, r.chaos])).toEqual([
       ['Lesser Essence of the Body', '+(30-39) to maximum Life', 1],
-      ['Essence of the Body', '+(70-84) to maximum Life', 3],
-      ['Greater Essence of the Body', '+(85-99) to maximum Life', 9]
+      ['Essence of the Body', '+(80-99) to maximum Life', 3],
+      ['Greater Essence of the Body', '+(100-119) to maximum Life', 9]
     ])
     // Every row is an item with its tooltip.
     expect(body.sections[0].rows!.every(r => r.item?.name === r.label)).toBe(true)

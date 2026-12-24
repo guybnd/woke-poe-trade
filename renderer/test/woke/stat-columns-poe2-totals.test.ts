@@ -23,7 +23,7 @@ import type { ListingItem } from '@/web/woke/price-insight/listing-tip'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 // Every total ticked, as a player searching them would have it.
 function columnsFor (text: string) {
@@ -51,12 +51,12 @@ const POE2_LISTING: ListingItem = {
 describe('PoE 2: total columns read the listing', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     useGameReader(null)
   })
 

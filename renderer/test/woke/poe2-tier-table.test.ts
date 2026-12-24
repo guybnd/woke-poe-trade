@@ -26,7 +26,7 @@ import { kindName, poe2ModTierLookup } from '@/web/woke/search/poe2/mod-tiers'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 const file = JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2/mod-tiers.json'), 'utf8')) as Poe2ModTierFile
 const tiers = new Poe2ModTiers(file)
 const data = poe2TierData(tiers)
@@ -48,7 +48,7 @@ const row = (stats: StatFilter[], text: string) => {
 describe('PoE 2 price check tiers', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
 
@@ -195,7 +195,7 @@ describe('Ctrl+Space mod tiers in PoE 2', () => {
 describe('PoE 2 tier label hover', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
 

@@ -1,0 +1,1 @@
+- Price check: an unidentified unique is no longer named for you from its art, which could be wrong (an Original Sin linked in chat opened as Blackflame). You always get the list of uniques it can be, with prices. When the art clearly matches one, it comes first, highlighted as best match; when it doesn't, nothing is highlighted. PoE 1 and PoE 2.

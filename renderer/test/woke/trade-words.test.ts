@@ -21,7 +21,7 @@ const read = (f: string) => JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8
 const id = (n: number) => `explicit.stat_${n}`
 const pools = read('poe2/explicit-pools.json') as ExplicitPoolsFile
 const ctx: LookupContext = { price: () => null, items: [], tools: new Set(), divine: 100, now: 0, league: { name: 'Standard', startedAt: null } }
-const load = (game: 'poe1' | 'poe2') => async () => { useGameData(game); await init('en'); forgetNames() }
+const load = (game: 'poe1' | 'poe2') => async () => { useGameData(game); await init(); forgetNames() }
 let poe2StatIds: typeof import('@/web/woke/search/poe2/trade-words')['poe2StatIds']
 beforeAll(async () => { ({ poe2StatIds } = await import('@/web/woke/search/poe2/trade-words')) })
 const ids = (w: ReturnType<typeof readTradeWords>[number]) => w.stats.map(s => s.ids)

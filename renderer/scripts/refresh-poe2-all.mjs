@@ -39,6 +39,7 @@
 //   waystone    waystone-mods.json from the game's mod tables
 //   maps        maps.json (endgame maps and their bosses) from the game's area and map tables
 //   corruption  corruption.json and base-drops.json from the game's mods and base items
+//   base-facts  loot-filter/poe2/base-facts2.json (gear bases' drop levels and sizes, ships with a release) from base-drops.json and items.ndjson
 //   gem-levels  gem-levels.json (gem numbers by level, recommended supports) from the game's gem tables
 //   keywords    keywords.json (the game's keyword tooltips and the phrases it links) from its keyword and stat tables
 //   filter-names  filter-names.json (every base and class name, for the loot filter's safety pass) and scripts/poe2-unique-names.json (unique names, for items.ndjson's gone marks) from the game's tables
@@ -207,6 +208,8 @@ const STEPS = [
   { id: 'waystone', files: [`${P2}/waystone-mods.json`], run: () => node('scripts/build-poe2-waystone-mods.mjs') },
   { id: 'maps', files: [`${P2}/maps.json`], run: () => node('scripts/build-poe2-maps.mjs') },
   { id: 'corruption', files: [`${P2}/corruption.json`, `${P2}/base-drops.json`], run: () => { node('scripts/build-poe2-corruption.mjs'); node('scripts/build-poe2-base-drops.mjs') } },
+  // Reads base-drops.json and items.ndjson, so after both.
+  { id: 'base-facts', files: ['renderer/src/web/woke/loot-filter/poe2/base-facts2.json'], run: () => node('scripts/build-poe2-base-facts.mjs') },
   { id: 'gem-levels', files: [`${P2}/gem-levels.json`], run: () => node('scripts/build-poe2-gem-levels.mjs') },
   { id: 'keywords', files: [`${P2}/keywords.json`], run: () => node('scripts/build-keywords.mjs', ['poe2']) },
   { id: 'filter-names', files: [`${P2}/filter-names.json`, 'renderer/scripts/poe2-base-ids.json', 'renderer/scripts/poe2-unique-names.json'], run: () => node('scripts/build-poe2-filter-names.mjs') },

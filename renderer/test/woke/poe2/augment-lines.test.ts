@@ -32,14 +32,14 @@ import { augmentClasses, augmentIdsOffItem, augmentTip, runeIcon, runeLines, run
 import { exclude, include } from '@/web/woke/price-insight/row-search'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 const AES = '#% increased Armour, Evasion and Energy Shield'
 const AES_RUNE = 'rune.stat_3523867985'
 
 describe('PoE 1: no Augment lines', () => {
   beforeAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
   it('no stat has a rune id and no item gives a rune line, so Add a mod offers no Augment', () => {
     const index = buildAddIndex(Data.STATS_ITERATOR(''))
@@ -55,7 +55,7 @@ describe('PoE 2: Augment lines', () => {
   let index: AddEntry[]
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     usePoe2PriceRows(POE2_PRICE_ROWS)
     index = buildAddIndex(Data.STATS_ITERATOR(''))
@@ -64,7 +64,7 @@ describe('PoE 2: Augment lines', () => {
     usePoe2PriceRows(null)
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('Add a mod lists the Augment copy of a line beside its Explicit one', () => {

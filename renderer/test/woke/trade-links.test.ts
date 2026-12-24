@@ -33,13 +33,13 @@ const q = (body: unknown) => encodeURIComponent(JSON.stringify(body))
 describe('trade links, PoE 1', () => {
   beforeAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('a named item (search, item menu, build gear)', () => {
     expect(tradeUrl(LEAGUE, { name: "Kaom's Heart", type: 'Glorious Plate' }))
       .toBe(`${SITE}/trade/search/${L}?q=${q({ query: { status: { option: 'online' }, name: "Kaom's Heart", type: 'Glorious Plate' }, sort: { price: 'asc' } })}`)
-    expect(tradeUrl(LEAGUE, { type: 'x' }, 'ru.pathofexile.com').startsWith(`https://ru.pathofexile.com/trade/search/${L}?q=`)).toBe(true)
+    expect(tradeUrl(LEAGUE, { type: 'x' }, 'www.pathofexile.com').startsWith(`https://www.pathofexile.com/trade/search/${L}?q=`)).toBe(true)
   })
 
   it('unidentified and identified copies of a rolled unique', () => {
@@ -52,8 +52,8 @@ describe('trade links, PoE 1', () => {
   })
 
   it('a unique to disenchant', () => {
-    expect(tradeLink(LEAGUE, { name: "Speaker's Wreath", base: 'Prophet Crown' }, 84, 'ru.pathofexile.com', true))
-      .toBe(`https://ru.pathofexile.com/trade/search/${L}?q=${q({ query: { status: { option: 'online' }, name: "Speaker's Wreath", type: 'Prophet Crown', filters: { misc_filters: { filters: { ilvl: { min: 84 } } } } }, sort: { price: 'asc' } })}`)
+    expect(tradeLink(LEAGUE, { name: "Speaker's Wreath", base: 'Prophet Crown' }, 84, 'www.pathofexile.com'))
+      .toBe(`https://www.pathofexile.com/trade/search/${L}?q=${q({ query: { status: { option: 'online' }, name: "Speaker's Wreath", type: 'Prophet Crown', filters: { misc_filters: { filters: { ilvl: { min: 84 } } } } }, sort: { price: 'asc' } })}`)
   })
 
   it("a map's Scrying Orb", () => {
@@ -70,7 +70,7 @@ describe('trade links, PoE 1', () => {
 describe('trade links, PoE 2', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
   })
   afterAll(() => { Data.useGameData('poe1') })
 
@@ -106,7 +106,7 @@ describe('the shared builder', () => {
     expect(tradeSearchUrl(LEAGUE, body, { poe2 })).toBe(`${page}?q=${q(body)}`)
   })
   it('follows the game on screen and the host given', () => {
-    expect(tradeSearchUrl('Standard', body, { host: 'ru.pathofexile.com' })).toBe(`https://ru.pathofexile.com/trade/search/Standard?q=${q(body)}`)
+    expect(tradeSearchUrl('Standard', body, { host: 'www.pathofexile.com' })).toBe(`https://www.pathofexile.com/trade/search/Standard?q=${q(body)}`)
     Data.useGameData('poe2')
     try {
       expect(tradeSearchUrl('Standard', body)).toBe(`${SITE}/trade2/search/poe2/Standard?q=${q(body)}`)

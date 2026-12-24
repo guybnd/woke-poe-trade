@@ -37,7 +37,7 @@ function hovered (game: CraftGame, file: CraftModFile, kindOf: KindOf, rel: stri
 }
 
 describe('PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('types in groups; bases with defences, level, weapon numbers and implicits', () => {
     const bases = basesOf('poe1', poe1File)
@@ -112,7 +112,7 @@ describe('PoE 1', () => {
 describe('PoE 2', () => {
   let poe2KindOf: KindOf
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })

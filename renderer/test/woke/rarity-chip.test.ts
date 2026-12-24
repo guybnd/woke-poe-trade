@@ -23,7 +23,7 @@ import { useGameReader } from '@/parser/Parser'
 import { usePoe2PriceRows } from '@/web/price-check/filters/poe2-hooks'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 const rarityOption = (filters: ReturnType<typeof createFilters>) =>
   createTradeRequest(filters, []).query.filters.type_filters?.filters.rarity?.option
 
@@ -166,7 +166,7 @@ describe('rarity chip icons (Guy, 21 Dec)', () => {
 describe('rarity chip in PoE 2', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     usePoe2PriceRows((await import('@/web/price-check/filters/poe2/rows')).POE2_PRICE_ROWS)
   })
@@ -174,7 +174,7 @@ describe('rarity chip in PoE 2', () => {
     usePoe2PriceRows(null)
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
   const active = (text: string) => {
     const item = parseItem(text)

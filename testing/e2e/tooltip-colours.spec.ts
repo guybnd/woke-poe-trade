@@ -45,9 +45,9 @@ test('PoE 2: the Perfect Essence of Flames shows a line per gear group with tags
   const tags = tip.locator('[data-tip-tags]')
   await expect(tags).toHaveCount(2)
   await expect(tags.nth(0)).toHaveText(/One Handed Melee Weapon\s*Bow/)
-  await expect(tags.nth(1)).toHaveText(/Two Handed Melee Weapon\s*Crossbow/)
+  await expect(tags.nth(1)).toHaveText(/Two Handed Melee Weapon\s*Trap\s*Crossbow/)
   // Each tag has its base's art.
-  await expect.poll(() => tags.locator('img').evaluateAll(imgs => imgs.filter(i => (i as HTMLImageElement).naturalWidth > 0).length)).toBe(4)
+  await expect.poll(() => tags.locator('img').evaluateAll(imgs => imgs.filter(i => (i as HTMLImageElement).naturalWidth > 0).length)).toBe(5)
   const fire = tip.locator('.w-ele[data-ele="fire"]').first()
   await expect(fire).toHaveText('Fire')
   expect(await colour(fire)).toBe('rgb(224, 90, 58)')

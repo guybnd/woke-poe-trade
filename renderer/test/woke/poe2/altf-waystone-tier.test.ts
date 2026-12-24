@@ -9,7 +9,7 @@ import { parseClipboard } from '@/parser'
 
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
 })
 
 const sections = (t: string) => t.split(/\r?\n/).map(l => l.trim()).filter(Boolean)

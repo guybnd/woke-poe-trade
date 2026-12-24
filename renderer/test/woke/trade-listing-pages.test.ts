@@ -37,7 +37,7 @@ describe.each([['poe1', 'items/rare-body-armour-es.txt'], ['poe2', 'poe2/NormalI
   beforeAll(async () => {
     stubPage()
     Data.useGameData(game)
-    await Data.init('en')
+    await Data.init()
     useGameReader(game === 'poe2' ? (await import('@/parser/poe2/steps')).POE2_READER : null)
     const C = await import('@/web/Config')
     await import('@/web/background/Prices')

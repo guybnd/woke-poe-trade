@@ -91,7 +91,12 @@ export function buildItems (src) {
 
   const out = []
   const seen = new Set()
-  for (const [group, name0, type, disc] of src.tradeItems) {
+  // An item can reach the exchange list before the search list (1.0.1's
+  // Essence of the Sanguar): its text is a base's name too.
+  const exchangeOnly = (src.tradeStatic ?? [])
+    .filter(([group, , text]) => text && !STATIC_SKIPPED.has(group))
+    .map(([, , text]) => ['exchange', undefined, text])
+  for (const [group, name0, type, disc] of [...src.tradeItems, ...exchangeOnly]) {
     if (disc && !name0) continue
     if (name0) {
       const name = UNIQUE_RENAMES[name0] ?? name0
@@ -115,7 +120,7 @@ export function buildItems (src) {
     }
     const namespace = group === 'gem' && !type.startsWith('Uncut') ? 'GEM' : 'ITEM'
     const key = `${namespace}|${type}`
-    if (seen.has(key)) continue
+    if (seen.has(key) || (group === 'exchange' && seen.has(`GEM|${type}`))) continue
     seen.add(key)
     for (const base of basesByName.get(type) ?? []) {
       const category = categoryOf(base.item_class)
