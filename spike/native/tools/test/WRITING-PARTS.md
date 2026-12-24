@@ -58,7 +58,7 @@ something there? Ask the thread "Finish the native game actions" and it's added 
 | `title` | the stand-in game's window: it has to end in 1 or 2, which tells the app the game |
 | `page: false` | for parts that never ask the tools' page: the price check, the toolbar, the filter. Starts sooner |
 | `change: c => {}` | the settings: a new player's of that game, to change in place |
-| a tool added in `change` | `wmFlags: ['invisible-on-blur']` with an `anchor`, as a player has had it for a while (`wants` of `parts/windows.mjs`). With `['uninitialized']` it opens its window at the start, over whatever is clicked |
+| a tool added in `change` | `wants(c, 'woke-map-mods', {...})` of `parts/windows.mjs`: as a player has had it for a while, shut and with the keys it gives itself when it's added. A new player has it nowhere, and then `Alt + M` checks a map all the same. An entry made by hand with `wmFlags: ['invisible-on-blur']` and no key has none: the page puts `null` there. `['uninitialized']` is what the toolbar writes as a tool is added: the tool then fills in its keys and place, and most open their window, over whatever is clicked. Only for a part about adding a tool |
 | `keys: ['price-check.hotkeyLocked=Ctrl + Alt + D']` | hotkeys for this start only. With one, **settings aren't saved**: to test saving, set them in `change` |
 | `takes: ['Ctrl+Alt+J']` | hotkeys another program has before the app starts |
 | `flags` | more of the app's own arguments |

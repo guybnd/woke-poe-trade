@@ -139,7 +139,46 @@ export const area = (name, before, parts, more = {}) => ({
 })
 export const mine = (kept, game) => fs.writeFileSync(path.join(gameFolder(kept, game), `${NAME}.filter`), MINE)
 
+/** The key that closed the overlay is let go in the game. After the mouse was on an icon there, its next press has to count. */
+const closing = part('closing-key-after-a-hover', 120, "The filter's window opened by its key and shut by its X, one press of Shift + Space goes back to the game, and so does one Escape: also when the mouse was on an icon of the dock before.", 'Shut from the other windows: the key is lost or not whatever was open.', async (p, finds, ctx, s) => {
+  const file = await home(p, ctx, s)
+  await open(p)
+  await p.tap('overlay', 'save')
+  if (!await p.wait(() => whole(file), 30000, 200)) throw new NotReached(`the first save made no whole filter: ${size(file)}`)
+  if (await p.at('overlay', 'later', 4000)) await p.tap('overlay', 'later')
+  const cross = async () => { await p.tap('overlay', 'close'); if (!await p.gone('overlay', 'loot-filter')) throw new NotReached("the window's X didn't shut it") }
+  await cross()
+  await p.got()
+  for (const [key, name] of [['Shift+Space', 'Shift + Space'], ['Escape', 'Escape']]) {
+    const once = async when => {
+      await p.key(key)
+      const shut = await p.wait(() => p.front(), 2000)
+      let more = ''
+      if (!shut) { await p.key(key); more = await p.wait(() => p.front(), 2000) ? 'the second press did it' : "a second press didn't either" }
+      finds.check(`${name} goes back to the game at its first press${when}`, shut, more)
+      if (!shut && !await p.front()) await p.overlay(false)
+      if (!await p.front()) throw new NotReached('the overlay stays open')
+    }
+    // Closed by that key: this is the press that is let go in the game.
+    if (!p.place('overlay', 'loot-filter')) { await open(p); await cross() }
+    await once('')
+    const icon = await p.at('dock', 'icon loot-filter', 5000)
+    if (!icon) throw new NotReached('no Loot filter icon over the game')
+    await p.act(`move ${middle(icon).map(Math.round).join(' ')}`)
+    if (!finds.check('the icon opens its card while you play', await p.at('dock', 'card loot-filter'))) return
+    await p.act('move 5 5')
+    await p.gone('dock', 'card loot-filter')
+    await sleep(300)
+    await open(p)
+    await cross()
+    await once(', also after the mouse was on an icon')
+  }
+  const got = await p.got()
+  finds.check('and the game got none of the keys', !got, got)
+}, { covers: [] })
+
 export default [
+  area('filter-closing-key', null, [closing]),
   area('filter-window', null, [
     // The sample of WRITING-PARTS.md: opened from a named place, seen in the log and in a picture, shut.
     part('filter-help-page', 40, "The ? of the filter's window opens the page on how it works, and Close brings the window back.", "What the page says isn't read, and its Show me buttons aren't pressed.", async (p, finds) => {

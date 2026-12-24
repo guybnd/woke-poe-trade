@@ -19,7 +19,8 @@ test.skip(!only, 'the Windows test plays these; WOKE_PARTS=1 tries them on the p
 const BREAKS: Record<string, string> = {
   // The settings never reach the file.
   'regex-and-search-tools': 'saves', 'save-from-poe-re': 'saves', market: 'saves', 'stacked-decks': 'saves', 'poe-1-tool-windows': 'saves',
-  'other-tool-windows': 'copy', 'other-tool-windows/campaign': 'empty', 'tool-data': 'empty', 'path-of-building-files': 'files', 'alert-live-search': 'mute'
+  'other-tool-windows': 'copy', 'other-tool-windows/campaign': 'empty', 'tool-data': 'empty', 'path-of-building-files': 'files', 'alert-live-search': 'mute',
+  'overlay-on-the-game': 'size'
 }
 
 async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | null) {
@@ -80,6 +81,9 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
   const inGame = () => app.game.focused
   const now = () => app.readConfig()
 
+  // Where the game is on the screen, and what is over it: the page is as big as the game.
+  let at = [0, 0], away: string | null = null
+
   class Page extends Player {
     asked = true
     around: Record<string, Array<[string, number[]]>> = { areas: [], words: [] }
@@ -107,8 +111,10 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
 
     places (of: string, kind = 'areas') { return of === 'dock' ? this.dock : this.around[kind] ?? [] }
     async js (code: string) { return await page.evaluate(code) }
-    async front () { return inGame() }
+    async front () { return inGame() && !away }
+    async tools () { return away ? [] : await super.tools() }
     async overlay (on: boolean) {
+      if (away) return false
       if (inGame() === !on) return true
       if (on) await overlay.pressHotkey(overlay.config.overlayKey)
       else {
@@ -135,13 +141,22 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
           app.game.resetInputLog()
           return all.join(' ')
         }
-        case 'shot': fs.writeFileSync(path.join(shots, `${said}.png`), await page.screenshot()); await test.info().attach(said, { path: path.join(shots, `${said}.png`), contentType: 'image/png' }); return '0 0'
+        case 'shot': fs.writeFileSync(path.join(shots, `${said}.png`), await page.screenshot()); await test.info().attach(said, { path: path.join(shots, `${said}.png`), contentType: 'image/png' }); return at.join(' ')
+        case 'place':
+          at = n.slice(0, 2)
+          // Off by some pixels: the overlay not on the game.
+          await page.setViewportSize({ width: n[2] - (broken === 'size' && n[0] ? 24 : 0), height: n[3] })
+          await page.waitForTimeout(300)
+          break
+        case 'minimise': case 'other': app.focusGame(true); await page.waitForTimeout(300); away = word; break
+        case 'restore': case 'game': away = null; break
         case 'sound': {
           // How loud isn't known here: only that a note was started.
           await page.waitForTimeout(n[0])
           return await page.evaluate(() => { const w = window as any, k = w.__notes ?? 0; w.__notes = 0; return k ? '500' : '0' })
         }
         case 'key': {
+          if (away) break
           if (said === 'Shift+Space') { await this.overlay(inGame()); break }
           // As the app does before the page hears of it.
           if (said === 'Escape' || said === 'Ctrl+W') { app.focusGame(true); await page.waitForTimeout(150); break }
@@ -226,13 +241,14 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
   return { p, s, ctx: { ...ctx, again }, shut: () => own.shut(), NotReached }
 }
 
-const AREAS = ['tool-windows', 'tool-windows-bare', 'tool-windows-poe1', 'tool-windows-decks', 'tool-windows-live']
+const AREAS = ['tool-windows', 'tool-windows-bare', 'tool-windows-poe1', 'tool-windows-decks', 'tool-windows-live', 'tool-windows-over']
 const PARTS: Record<string, string[]> = {
   'tool-windows': ['other-tool-windows', 'regex-and-search-tools', 'save-from-poe-re', 'path-of-building-files', 'market', 'tool-data'],
   'tool-windows-bare': ['other-tool-windows/campaign'],
   'tool-windows-poe1': ['poe-1-tool-windows'],
   'tool-windows-decks': ['stacked-decks'],
-  'tool-windows-live': ['alert-live-search']
+  'tool-windows-live': ['alert-live-search'],
+  'tool-windows-over': ['overlay-on-the-game']
 }
 for (const name of AREAS) {
   for (const id of PARTS[name]) {

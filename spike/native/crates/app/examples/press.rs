@@ -169,6 +169,19 @@ fn press(keys: &[(VIRTUAL_KEY, bool)]) {
     unsafe { SendInput(&list, size_of::<INPUT>() as i32) };
 }
 
+/// The program in front if it isn't the test's: a key pressed now would be typed into it. The game minimised
+/// gives the front to whatever lies under it.
+fn foreign() -> Option<String> {
+    static OURS: Mutex<Vec<u32>> = Mutex::new(vec![]);
+    let h = unsafe { GetForegroundWindow() };
+    if h.is_invalid() || [&GAME, &BESIDE].iter().any(|w| w.load(Ordering::SeqCst) == h.0 as isize) { return None }
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+    let mut ours = OURS.lock().unwrap();
+    if !ours.contains(&pid) { *ours = of_test() }
+    (!ours.contains(&pid)).then(front_name)
+}
+
 /// Moves the mouse as a hand would: a jump by SetCursorPos never reaches a mouse hook.
 fn nudge(dx: i32, dy: i32) {
     let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, dwFlags: MOUSEEVENTF_MOVE, ..Default::default() } } };
@@ -1097,6 +1110,7 @@ fn of_this_run(folder: &str) -> bool {
     at.is_absolute() && !folder.contains("..") && run().zip(real).is_some_and(|(run, real)| real != run && real.starts_with(&run))
 }
 
+/// Keys are pressed only while the game or a window of this test is in front, or none: else "false: <who> is in front".
 /// "key Shift+Space", "type map", "click 10 20", "move 10 20", "wheel -120", "drag 1 2 3 4",
 /// "shot name", "front", "got", "memory", "item <file>", "quit". "leave" shuts the game's
 /// window, "enter <title>" opens one, "sound 1500" is the loudest the app and its browsers were
@@ -1129,6 +1143,11 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
         let (what, rest) = line.split_once(' ').unwrap_or((&line, ""));
         let n: Vec<i32> = rest.split(' ').filter_map(|v| v.parse().ok()).collect();
         let mut told = String::new();
+        if matches!(what, "key" | "type" | "down") && let Some(who) = foreign() {
+            println!("NOTE {what} wasn't pressed: {who} is in front, which isn't the test's");
+            println!("did {what} false: {who} is in front");
+            continue
+        }
         match what {
             "key" => {
                 let Some(keys) = rest.split('+').map(named).collect::<Option<Vec<_>>>() else { println!("did key ?? {rest}"); continue };

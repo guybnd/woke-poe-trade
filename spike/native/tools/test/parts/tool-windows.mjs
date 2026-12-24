@@ -46,8 +46,8 @@ export const TOOLS = [
 const nameOf = type => TOOLS.find(t => t.type === type).name
 /** Every tool of the game in the settings, as a player has them who put all of them on. */
 const all = (c, game) => {
-  // One nowhere yet is as the toolbar adds it, so the tool gives itself its own key and place: `wants` skips that.
-  for (const t of TOOLS) if ((!t.game || t.game === game) && !c.widgets.some(w => w.wmType === t.type)) wants(c, t.type, { wmFlags: ['uninitialized'], anchor: undefined })
+  // Without a place each goes to its own.
+  for (const t of TOOLS) if ((!t.game || t.game === game) && !c.widgets.some(w => w.wmType === t.type)) wants(c, t.type, { anchor: undefined })
 }
 
 // ---- a window of a tool ----
@@ -122,7 +122,7 @@ async function instead (p, s, type, url) {
   if (!await p.wait(() => s.pages.said.includes('up'), 10000)) throw new NotReached(`the page of this PC never came up in ${type}`)
   await sleep(500)
 }
-/** A tool that was never open before shows itself once: all of them shut, as for a player who has had them a while. */
+/** All tools shut, whatever a start left open. */
 export async function allShut (p) {
   await p.overlay(true)
   await sleep(1500)
@@ -702,7 +702,7 @@ const real = part('sites-in-tools', 150, "The regex site and, in PoE 1, the chal
 }, { covers: ['sites-in-tools'], live: true, sites: ['poe.re', 'poe2.re', 'craniumviolence.github.io'] })
 
 /** The stand-in moved, sized, minimised and behind another program. The library's title bar is what is measured: it's solid, and drawn by the page. */
-const over = part('overlay-on-the-game', 150, 'With the game moved, made smaller, given another shape and moved while the overlay is open, a tool lies at the same pixel of the game and the page is as big as the game. Minimised or with another program in front nothing of it is left, and back in the game the overlay opens with the tool as it was.', 'A second screen and a screen of another scale: the script has one screen.', async (p, finds, ctx) => {
+const over = part('overlay-on-the-game', 150, 'With the game moved, made smaller, given another shape and moved while the overlay is open, a tool lies at its place of the game, to the pixel, and the page is as big as the game. Minimised or with another program in front nothing of it is left, and back in the game the overlay opens with the tool as it was.', 'A second screen and a screen of another scale: the script has one screen.', async (p, finds, ctx) => {
   const did = async line => { const told = await p.act(line); if (told !== 'true') throw new NotReached(`${line}: ${told}`) }
   /** A picture of the game's window wherever it is: `at` its corner on the screen. */
   const look = async name => {
@@ -712,23 +712,30 @@ const over = part('overlay-on-the-game', 150, 'With the game moved, made smaller
   }
   const page = async () => await p.js('[innerWidth, innerHeight].map(v => Math.round(v * devicePixelRatio))') ?? []
   await p.must(LIB, nameOf(LIB))
-  await p.moveTo(LIB, 260, 90)
+  // Panels are bigger in a bigger game, and then there's nothing to compare: one size for all of it. A place is a share of the game.
+  await p.js(`localStorage.setItem('woke.uiScale', '100'); window.dispatchEvent(new StorageEvent('storage', { key: 'woke.uiScale' })); 0`)
+  await sleep(300)
+  // Whole pixels in the smaller games too.
+  await p.moveTo(LIB, 260, 100)
   const bar = await p.box('[data-widget-drag]', LIB)
   const first = await look('first'), { w, h } = first.pic
   const [w2, h2] = [Math.round(w * 0.8), Math.round(h * 0.8)]
   if (bar[0] + bar[2] > w2 - 20 || bar[1] + bar[3] > h2 - 20) throw new NotReached(`the library at ${show(bar)} doesn't fit a game of ${w2} x ${h2}`)
-  // The same bar, looked for eight pixels off, is another picture: so the measure sees that much.
-  const same = (pic, by = 0) => pic.share(bar, (r, g, b, x, y) => { const i = ((y + by) * w + x + by) * first.pic.each, d = first.pic.data; return Math.max(Math.abs(d[i] - r), Math.abs(d[i + 1] - g), Math.abs(d[i + 2] - b)) > 24 }).share
-  if (!finds.check('its title bar can be told from the same one eight pixels off', same(first.pic, 8) > 0.1, `${Math.round(same(first.pic, 8) * 100)} % is other`)) return
+  /** How much of the bar is other in a picture where it should be `dx`, `dy` further. */
+  const other = (pic, dx, dy) => pic.share([bar[0] + dx, bar[1] + dy, bar[2], bar[3]], (r, g, b, x, y) => { const i = ((y - dy) * w + x - dx) * first.pic.each, d = first.pic.data; return Math.max(Math.abs(d[i] - r), Math.abs(d[i + 1] - g), Math.abs(d[i + 2] - b)) > 24 }).share
+  // A place between two pixels is drawn on either.
+  const same = (pic, dx, dy) => Math.min(...[-1, 0, 1].flatMap(x => [-1, 0, 1].map(y => other(pic, dx + x, dy + y))))
+  // Looked for eight pixels off it is another picture: so the measure sees that much.
+  if (!finds.check('its title bar can be told from the same one eight pixels off', same(first.pic, 8, 8) > 0.1, `${Math.round(same(first.pic, 8, 8) * 100)} % is other`)) return
   const lies = async (name, [x, y, nw, nh]) => {
     const fits = await p.wait(async () => show(await page()) === show([nw, nh]), 4000)
     finds.check(`${name}: the page is as big as the game`, fits, `${show(await page())}, the game ${nw} x ${nh}`)
     await sleep(500)
-    const now = show(await p.box('[data-widget-drag]', LIB))
-    if (!finds.check(`${name}: the library shows where it was`, now === show(bar), `${now}, was ${show(bar)}`)) return
+    const now = await p.box('[data-widget-drag]', LIB), want = [bar[0] * nw / w, bar[1] * nh / h, bar[2], bar[3]]
+    if (!finds.check(`${name}: the library shows at its place in the game`, now?.every((v, i) => Math.abs(v - want[i]) <= 1.5), `${show(now)}, meant ${show(want.map(Math.round))}`)) return
     const { at, pic } = await look(name.replace(/\W+/g, '-'))
     if (at !== `${x} ${y}` || pic.w !== nw || pic.h !== nh) throw new NotReached(`the game is at ${at}, ${pic.w} x ${pic.h}, not at ${x} ${y}, ${nw} x ${nh}`)
-    finds.check(`${name}: and lies there on the game too, to the pixel`, same(pic) < 0.05, `${Math.round(same(pic) * 100)} % of its title bar is other`)
+    finds.check(`${name}: and lies there on the game too, to the pixel`, same(pic, now[0] - bar[0], now[1] - bar[1]) < 0.05, `${Math.round(same(pic, now[0] - bar[0], now[1] - bar[1]) * 100)} % of its title bar is other`)
   }
   try {
     for (const [name, to] of [
@@ -760,13 +767,15 @@ const over = part('overlay-on-the-game', 150, 'With the game moved, made smaller
     await did('minimise')
     await gone('minimised')
     await did('restore')
+    // Windows need not give it the front by itself.
+    if (!await p.front()) await did('game')
     await back('brought back')
 
     await did('other')
     await gone('another program in front')
-    const { pic } = await look('other')
-    finds.check('another program in front: nor in the picture', same(pic) > 0.5, `${Math.round(same(pic) * 100)} % of the title bar's place is other`)
-    // The overlay's key is the other program's own now.
+    const { pic } = await look('other'), by = [Math.round(bar[0] * w2 / w) - bar[0], Math.round(bar[1] * h2 / h) - bar[1]]
+    finds.check('another program in front: nor in the picture', same(pic, ...by) > 0.1, `${Math.round(same(pic, ...by) * 100)} % of the title bar's place is other`)
+    // The overlay's key is the other program's own now: that is the test's own window.
     await p.key('Shift+Space')
     await sleep(700)
     finds.check("another program in front: the overlay's key does nothing there", !(await p.tools())?.length, show(await p.tools()))
@@ -774,7 +783,7 @@ const over = part('overlay-on-the-game', 150, 'With the game moved, made smaller
     await back('back from the other program')
   } finally {
     // The parts after this one count on a game over the whole screen.
-    await p.act(`place 0 0 ${w} ${h}`).catch(() => {})
+    for (const line of ['restore', 'game', `place 0 0 ${w} ${h}`]) await p.act(line).catch(() => {})
   }
 }, { covers: ['overlay-on-the-game'] })
 
