@@ -96,7 +96,7 @@ build() {
   [ ! -e "$out" ] || { echo "STOPPED: $out is there already. Name a new folder."; exit 2; }
   mkdir -p "$(dirname "$out")"; out=$(cd "$(dirname "$out")" && pwd)/$(basename "$out")
   no_game; check
-  work=$native/out/folder-$(date +%H%M%S); mkdir -p "$work"/{real,few}
+  work=$native/out/folder-$(date +%H%M%S); mkdir -p "$work"/{real,few,versions}
   export CARGO_TARGET_DIR; CARGO_TARGET_DIR=$(path "$native/target")
   t=$native/target; at=$t/$W
   cd "$native"
@@ -104,7 +104,7 @@ build() {
   rm -f "$at"/release/woke-{app,start}.exe "$at"/debug/woke-start.exe "$at"/debug/examples/{fake-app,try-all,test-installer}.exe
 
   stage "the page and its pictures"
-  (cd "$root/renderer" && node node_modules/vite/bin/vite.js build | tail -1)
+  (cd "$root/renderer" && node node_modules/vite/bin/vite.js build --logLevel error)
   node tools/assets/pack.mjs
   if [ $windows = yes ]; then
     stage "the shaders"
