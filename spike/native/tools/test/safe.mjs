@@ -142,3 +142,17 @@ export function changed (before, after) {
   for (const n of after.keys()) if (!before.has(n)) out.push(`new: ${n}`)
   return out
 }
+
+/** The loot filters in the game's own folders, of what `look` saw. */
+const FILTER = /path of exile.*\.filter$/i
+export const filters = seen => new Map([...seen].filter(([n]) => FILTER.test(n)))
+/** `changed` without the names of a player's filters: how many, and in which folder. */
+export function unnamed (list) {
+  const n = new Map(), rest = []
+  for (const l of list) {
+    if (!FILTER.test(l)) { rest.push(l); continue }
+    const what = `${l.slice(0, l.indexOf(':'))}: a loot filter in ${l.slice(l.indexOf(':') + 2, l.indexOf('/'))}`
+    n.set(what, (n.get(what) ?? 0) + 1)
+  }
+  return [...[...n].map(([what, many]) => (many > 1 ? `${what} (${many} of them)` : what)), ...rest]
+}

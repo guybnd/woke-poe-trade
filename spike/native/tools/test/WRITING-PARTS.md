@@ -105,6 +105,7 @@ compared after each, also after those the app makes itself, and one process of t
 | `p.item('items/rare-belt-catalysed.txt')` | what the game copies from now on |
 | `p.key('Alt+Shift+F')`, `p.act('type abc')` | keys are A to Z, 0 to 9, `[`, `]`, F1 to F12, and Up Down Left Right Home End PageUp PageDown Insert Delete Tab Space Enter Escape Back Plus Minus Shift Ctrl Alt; any other name is an error. `type` makes capitals and signs too |
 | `p.take('Ctrl+Alt+J')`, `p.give()` | another program has that hotkey, and lets go. It's `press.exe` itself, so it ends with the part, also when the script is killed |
+| `p.act('browser 9333 <folder>')` | Edge without a window, asked by that port, for what a player opens in a browser of his own: `up`, `none` without Edge, `refused` for a folder outside this run's. All it keeps goes in that folder, so make it with `ctx.folder(name)`, or under `s.kept`. It reaches only this PC, runs inside the app's guard, and ends with `p.act('browser')` or with the start |
 | `p.act('move 5 5')` | also `right x y`, `wheel -120`, `back`, `drag x y x y`, `down Alt`, `up Alt` |
 | `p.overlay(true)`, `p.front()` | the overlay opened or shut; whether the game is in front |
 | `p.got()` | what the game was sent since the last time: ask once before, to empty it |
@@ -158,6 +159,14 @@ There the guard, the game and the app are the small programs in `fake/`. For you
 for each thing that can go wrong, where the part has to FAIL. That is how a check that sees
 nothing is found. The made-up app has no tools' page: a part that asks it is first tried on
 Windows. That a part passes here says nothing about the real app.
+
+## Loot filters
+
+Before a part saves one it asks `await p.filters(folder)`: the folder the app says it saves to. Any
+other than the made-up user's of this start ends the whole run, and so does a start that says such
+a folder by itself. The real game folders' `.filter` files are compared before and after by name,
+size and time, and the results only give their number. A filter that isn't ours, for a test:
+`MINE` of `parts/loot-filter.mjs`; `whole(file)` reads one of ours only when all of it is there.
 
 ## Never
 
