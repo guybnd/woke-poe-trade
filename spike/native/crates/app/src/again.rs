@@ -5,6 +5,8 @@ use std::process::Command;
 /// The app as it was started, once this one has ended: two at a time would
 /// fight over the hotkeys.
 pub fn start() {
+    // The starter does it, on the version that is ready.
+    if woke_install::guard::restart_after_quit() { return }
     let Ok(exe) = std::env::current_exe() else { return };
     let args = crate::faults::plain(std::env::args().skip(1));
     let _ = Command::new(exe).args(args).args(["--after".into(), std::process::id().to_string()]).spawn();
@@ -28,8 +30,10 @@ pub fn wait_for_last(args: &[String]) {
 pub fn is_first() -> bool {
     use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
     use windows::Win32::System::Threading::CreateMutexW;
+    // A test build and the real app aren't copies of each other.
+    let name = std::env::var(woke_install::guard::APP_ID).ok().filter(|_| woke_install::guard::join().is_some()).map_or("woke-native-overlay".into(), |id| format!("woke-native-overlay-{id}"));
     // SAFETY: the handle is kept open on purpose until the process ends.
-    unsafe { CreateMutexW(None, false, windows::core::w!("woke-native-overlay")).is_err() || GetLastError() != ERROR_ALREADY_EXISTS }
+    unsafe { CreateMutexW(None, false, &windows::core::HSTRING::from(name)).is_err() || GetLastError() != ERROR_ALREADY_EXISTS }
 }
 
 /// Today's app runs: it wants the same hotkeys, and only one of two gets them.

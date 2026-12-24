@@ -79,7 +79,7 @@ impl Overlay {
         let update = n.update.as_ref().filter(|u| n.hidden_update.as_ref() != Some(&u.version)).map(|u| {
             let version = u.version.clone();
             pill("notice-update", '\u{f0aa}', ACCENT, format!("Update {version} ready, installs {}", u.when).into())
-                .child(button("restart-now").child("Restart now").on_click(cx.listener(|this, _, _, cx| this.end(true, cx))))
+                .child(button("restart-now").child("Restart now").on_click(cx.listener(|this, _, _, cx| if !crate::updates::install_now() { this.end(true, cx) })))
                 .child(div().id("hide-update").p(px(4.)).cursor_pointer().text_color(DIM).hover(|d| d.text_color(FG)).tooltip(tip("Hide")).child(icon('\u{f00d}', SM))
                     .on_click(cx.listener(move |this, _, _, cx| { this.notices.hidden_update = Some(version.clone()); cx.notify() })))
         });
