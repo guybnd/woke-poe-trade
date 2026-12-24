@@ -175,7 +175,8 @@ const SHOW_MODS: &str = "show_advanced_item_descriptions";
 
 #[derive(Clone, Debug, Default)]
 struct State {
-    wanted: Option<String>,
+    /// And for which game: an empty path finds another file for the other one.
+    wanted: Option<(String, Game)>,
     actual: Option<String>,
     show_mods: Option<String>,
     binds: Vec<Bind>,
@@ -260,10 +261,10 @@ impl GameConfig {
     fn read_now(&self, path: &str, at: &Places, game: Game) {
         {
             let mut s = self.state.lock().unwrap();
-            if s.wanted.as_deref() == Some(path) {
+            if s.wanted.as_ref().is_some_and(|(p, g)| p == path && *g == game) {
                 return;
             }
-            s.wanted = Some(path.into());
+            s.wanted = Some((path.into(), game));
             s.actual = None;
         }
         let file = if path.is_empty() { guess(&at.candidates(game)) } else { Some(path.into()) };
@@ -280,7 +281,7 @@ impl GameConfig {
         let s = self.state.lock().unwrap().clone();
         let Some(file) = s.actual else {
             // Not there at the start (the game's first run): look again.
-            let Some(wanted) = s.wanted else { return };
+            let Some((wanted, _)) = s.wanted else { return };
             self.state.lock().unwrap().wanted = None;
             return self.read_now(&wanted, at, game);
         };
