@@ -63,7 +63,7 @@ fn neither_undoes_the_other() {
         };
         let ours = move || {
             for i in 0..1500 {
-                a.change_prefs(&json!({ "autoUpdate": i % 2 == 0, "updateWhilePlaying": i % 3 == 0 }));
+                a.change_prefs(&json!({ "autoUpdate": i % 2 == 0, "updateWhilePlaying": i % 3 == 0 })).unwrap();
                 let p = now();
                 assert_eq!((&p["autoUpdate"], &p["updateWhilePlaying"]), (&json!(i % 2 == 0), &json!(i % 3 == 0)), "ours was undone");
             }
@@ -77,5 +77,77 @@ fn neither_undoes_the_other() {
         let p: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         assert_eq!((&p["poe2StashExclude"], &p["autoUpdate"], &p["stashSignedIn"]), (&json!(["1499"]), &json!(false), &json!(true)));
         let _ = std::fs::remove_dir_all(kept);
+    }
+}
+
+/// The stash reader's switches changed in the file since ours were read, and
+/// it can't be read as the player changes another one.
+#[test]
+fn a_file_that_cannot_be_read_is_never_written_from_a_guess() {
+    #[cfg(unix)]
+    fn hold(file: &Path) -> impl Drop + Send + use<> {
+        use std::os::unix::fs::PermissionsExt;
+        struct Held(std::path::PathBuf);
+        impl Drop for Held {
+            fn drop(&mut self) {
+                let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o600));
+            }
+        }
+        std::fs::set_permissions(file, std::fs::Permissions::from_mode(0)).unwrap();
+        Held(file.into())
+    }
+    // As a scanner or a backup has it: nobody else reads it, but it can be replaced.
+    #[cfg(windows)]
+    fn hold(file: &Path) -> impl Drop + Send + use<> {
+        use std::os::windows::fs::OpenOptionsExt;
+        struct Held(#[allow(dead_code)] std::fs::File);
+        impl Drop for Held {
+            fn drop(&mut self) {}
+        }
+        Held(std::fs::OpenOptions::new().read(true).share_mode(4).open(file).unwrap())
+    }
+    struct Half(std::path::PathBuf, String);
+    impl Half {
+        fn of(file: &Path) -> Half {
+            let whole = std::fs::read_to_string(file).unwrap();
+            std::fs::write(file, &whole[..whole.len() / 2]).unwrap();
+            Half(file.into(), whole)
+        }
+    }
+    impl Drop for Half {
+        fn drop(&mut self) {
+            // Not over what was saved meanwhile: that is what the test looks for.
+            if std::fs::read_to_string(&self.0).is_ok_and(|t| serde_json::from_str::<Value>(&t).is_err()) {
+                std::fs::write(&self.0, &self.1).unwrap();
+            }
+        }
+    }
+    for (name, half) in [("locked", false), ("half", true)] {
+        for frees in [false, true] {
+            let kept = std::env::temp_dir().join(format!("woke-unread-{name}-{frees}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&kept);
+            let file = kept.join("apt-data/woke-app.json");
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, json!({ "stashReader": false, "stashReaderChosen": true, "autoUpdate": true }).to_string()).unwrap();
+            let a = Setup::new(&kept, Arc::new(Quiet), Arc::new(|_: &str, _: Value| {}));
+            assert!(!a.prefs().stash_reader);
+            their_save(&file, "gems");
+            let held: Box<dyn std::any::Any + Send> = if half { Box::new(Half::of(&file)) } else { Box::new(hold(&file)) };
+            let later = frees.then_some(Duration::from_millis(50));
+            let (held, freed) = match later {
+                Some(ms) => (None, Some(std::thread::spawn(move || { std::thread::sleep(ms); drop(held) }))),
+                None => (Some(held), None),
+            };
+            let done = a.change_prefs(&json!({ "autoUpdate": false }));
+            drop(held);
+            if let Some(t) = freed { t.join().unwrap() }
+            let p: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+            assert_eq!((&p["stashReader"], &p["stashSignedIn"], &p["poe2StashSync"], &p["poe2StashExclude"]), (&json!(true), &json!(true), &json!(true), &json!(["gems"])), "{name}, frees {frees}: the reader's switches went back");
+            assert_eq!((done.is_ok(), &p["autoUpdate"]), (frees, &json!(!frees)), "{name}, frees {frees}");
+            // What wasn't saved isn't shown as if it was, and the next change works.
+            assert_eq!(a.prefs().auto_update, !frees);
+            assert!(!a.change_prefs(&json!({ "autoUpdate": false })).unwrap().auto_update);
+            let _ = std::fs::remove_dir_all(kept);
+        }
     }
 }
