@@ -10,6 +10,7 @@
 mod again;
 mod bench;
 mod draw;
+mod game_actions;
 mod faults;
 mod host;
 mod look;

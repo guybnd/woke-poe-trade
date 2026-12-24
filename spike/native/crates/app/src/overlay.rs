@@ -13,7 +13,7 @@
 //! - Between the key and `show` this thread works for about 1 ms. Nothing there
 //!   reads a file, waits for a lock someone holds long, or asks another thread.
 //! - `loot::IN_GAME` stays false until Guy says yes: no filter in PoE's own folder.
-use crate::{loot, paths};
+use crate::{game_actions, loot, paths};
 use crate::host::{Host, Word};
 use crate::tools::{READY, Tools, ToolsEvent};
 use crate::web::{Web, WebEvent};
@@ -189,7 +189,7 @@ pub struct Overlay {
     /// The instant card's range, as last left.
     span: Span,
     /// Where the last whisper came from, to say so if it never went out.
-    whisper: Option<WeakEntity<BulkTable>>,
+    whisper: Option<(WeakEntity<BulkTable>, String)>,
     keys: FocusHandle,
     /// The window stays open while you play, see-through with the mouse off it.
     pinned: bool,
@@ -284,28 +284,37 @@ impl Overlay {
                 self.see_tools(window.viewport_size(), cx);
                 cx.notify();
             }
-            Event::ItemText { target, focus_overlay, text, at, pressed } => match target.as_str() {
-                keys::PRICE_CHECK => self.check(&text, at, focus_overlay, pressed, window, cx),
-                keys::FILTER_RULE => self.open_rule(text, at, pressed, window, cx),
-                _ => self.other(&target, window, cx),
-            },
+            Event::ItemText { target, focus_overlay, text, at, pressed } => {
+                let corner = (self.rect.x, self.rect.y);
+                let copy = |text: &str| game_actions::item(&target, text, at, corner, focus_overlay, pressed);
+                match target.as_str() {
+                    keys::PRICE_CHECK => { self.check(&text, at, focus_overlay, pressed, window, cx); game_actions::hand(copy(&text)); }
+                    keys::FILTER_RULE => { game_actions::hand(copy(&text)); self.open_rule(text, at, pressed, window, cx) }
+                    // A price check in the way closes: the tools don't show under one.
+                    _ => if !game_actions::hand(copy(&text)) { self.other(&target, window, cx) } else if focus_overlay && !self.pinned { self.close(cx) },
+                }
+            }
             Event::ItemFailed { target, .. } => { self.say(format!("no item text for {target}")); match target.as_str() {
                 keys::PRICE_CHECK => self.reopen(window, cx),
-                _ => self.note("The game gave no item text for what is under the mouse.", window, cx),
+                keys::FILTER_RULE => self.note("The game gave no item text for what is under the mouse.", window, cx),
+                _ => self.note("No item under the mouse. Hover over an item and try again.", window, cx),
             } }
             Event::Trigger { target, .. } => match target.as_str() {
-                keys::HIDE_ALL => self.close(cx),
+                keys::HIDE_ALL => { self.close(cx); game_actions::hand(game_actions::action(&target)); }
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
                 t if t.starts_with("woke-loot-filter:") => self.filter_key(t.rsplit(':').next().unwrap_or_default(), window, cx),
                 t => match t.rsplit_once(':').and_then(|(kind, id)| Some((kind, id.parse().ok()?))).filter(|(kind, _)| READY.contains(kind)) {
                     Some((_, id)) => self.toggle_tool(id, cx),
-                    None => self.other(&target, window, cx),
+                    None => if !game_actions::hand(game_actions::action(&target)) { self.other(&target, window, cx) },
                 },
             },
             Event::HideExclusive => if !self.pinned { self.close(cx) },
             Event::InZone(on) => self.hover(on, cx),
-            Event::ChatFailed => if let Some(t) = self.whisper.take() { let _ = t.update(cx, |t, cx| t.not_sent(cx)); },
+            Event::ChatFailed { text } => {
+                game_actions::hand(game_actions::chat_dropped(&text));
+                if let Some((t, _)) = self.whisper.take_if(|w| w.1 == text) { let _ = t.update(cx, |t, cx| t.not_sent(cx)); }
+            }
             Event::Log(line) => self.say(line),
             Event::HotkeysFailed(keys) => {
                 self.say(format!("hotkeys taken: {}", keys.join(", ")));
@@ -404,6 +413,7 @@ impl Overlay {
     }
     /// What a page asks of the overlay.
     fn asked(&mut self, said: &Said, window: &mut Window, cx: &mut Context<Self>) {
+        if platform::page_asked(said) { return }
         match said {
             Said::OpenOverlay => platform::send(Cmd::OpenOverlay),
             Said::OpenNative(kind) if kind == "woke-loot-filter" => self.open_loot_at(None, window, cx),
@@ -873,7 +883,7 @@ impl Overlay {
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
             PanelEvent::Browse(url) => this.open_link(url, cx),
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
-            PanelEvent::Chat { text, from } => { this.whisper = Some(from.clone()); platform::send(Cmd::Chat { text: text.clone(), idle: false }) }
+            PanelEvent::Chat { text, from } => { this.whisper = Some((from.clone(), text.clone())); platform::send(Cmd::Chat { text: text.clone(), idle: false }) }
         })
     }
 
