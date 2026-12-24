@@ -12,7 +12,7 @@
 //!   activates it but on `Cmd::OpenOverlay`: the game must keep the keyboard.
 //! - Between the key and `show` this thread works for about 1 ms. Nothing there
 //!   reads a file, waits for a lock someone holds long, or asks another thread.
-//! - `loot::IN_GAME` stays false until Guy says yes: no filter in PoE's own folder.
+//! - The loot filter goes into PoE's own folder (Guy's yes, 24 Dec): only from `main`, past `loot::plays`.
 use crate::game_actions::{Lost, What, Who};
 use crate::lost_lines::{self, LostLines, Tell};
 use crate::{game_actions, loot, paths};
@@ -920,13 +920,14 @@ impl Overlay {
         let Some((market, sources)) = self.market.clone() else { return };
         let clusters = self.clusters.clone();
         let (league, game, filter, root) = (self.league.clone(), self.game, self.filter.clone(), self.root());
+        let folder = self.loot_folder();
         let (build, data) = (self.build_in_use(), self.books.as_ref().map(|b| b.kit.data.clone()));
         let wait = if filter.is_some() { Duration::from_millis(500) } else { SETTLE };
         self.pricing = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
             let saved = filter.is_none();
             let made = cx.background_spawn(async move {
-                let disk = loot::disk(game);
+                let disk = loot::disk(game, Some(&folder));
                 // Nothing saved: nothing to keep, and nothing read.
                 if saved && !disk.dir.join("settings.json").exists() { return Ok(None) }
                 let mut m = loot::market_of(&market.prices.book(), sources.chances.as_deref(), clusters.as_ref(), &league, sources.league_start);
@@ -948,11 +949,11 @@ impl Overlay {
         (self.loot, self.filter, self.rule, self.judged, self.pricing) = (None, None, None, None, None);
         self.areas.clear();
     }
-    pub(crate) fn disk(&self) -> Disk { loot::disk(self.game) }
+    pub(crate) fn disk(&self) -> Disk { loot::disk(self.game, Some(&self.loot_folder())) }
     /// The loot filter, read when something first asks for it.
     pub(crate) fn filter(&mut self, cx: &mut Context<Self>) -> Entity<Filter> {
         if let Some(f) = &self.filter { return f.clone() }
-        let f = loot::filter(self.root(), self.game, self.books.as_ref().map(|b| b.kit.data.clone()), cx);
+        let f = loot::filter(self.root(), self.disk(), self.game, self.books.as_ref().map(|b| b.kit.data.clone()), cx);
         if let Some(b) = &self.books { let unit = b.kit.unit(); f.update(cx, |f, cx| f.show_in(unit, cx)) }
         self.filter = Some(f.clone());
         self.watch_filter(&f, cx);
@@ -1072,7 +1073,7 @@ impl Overlay {
         let by = match what {
             "stricter" => 1,
             "looser" => -1,
-            _ if loot::IN_GAME => return self.reload_key(window, cx),
+            _ if loot::in_game() => return self.reload_key(window, cx),
             _ => return self.note("The native app's loot filters aren't in the game's folder yet.", window, cx),
         };
         let filter = self.filter(cx);

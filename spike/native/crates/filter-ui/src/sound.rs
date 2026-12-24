@@ -39,7 +39,8 @@ fn pack(public: &Path, id: &str) -> Option<Vec<u8>> {
 }
 /// The game plays pack sounds from the filter folder: puts one there.
 pub fn install(p: &Places, id: &str) -> std::io::Result<()> {
-    std::fs::create_dir_all(&p.folder)?;
+    // The game's own folder is never made here.
+    if p.home.is_none() { std::fs::create_dir_all(&p.folder)? }
     put(&p.public, &p.folder, id)
 }
 /// The pack sounds a filter plays, beside it. A file of that name stays: it may be yours.
@@ -49,9 +50,13 @@ pub fn install_all(public: &Path, folder: &Path, doc: &Doc) -> std::io::Result<(
 }
 fn put(public: &Path, folder: &Path, id: &str) -> std::io::Result<()> {
     let Some(file) = PACK.iter().find(|x| x.0.eq_ignore_ascii_case(id)).map(|x| x.0) else { return Ok(()) };
+    // Saves and picks run side by side: one copies, the rest find it there.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let to = folder.join(file);
     if to.exists() { return Ok(()) }
-    std::fs::write(to, pack(public, id).ok_or(std::io::ErrorKind::NotFound)?)
+    // Whole or not at all: half a sound would stay, as a file that's there is never written.
+    woke_loot::files::put(&to, &pack(public, id).ok_or(std::io::ErrorKind::NotFound)?)
 }
 
 /// Master times item filter volume, 0 to 1; 1 for what isn't there.
@@ -119,6 +124,24 @@ mod tests {
     #[test]
     fn names() {
         assert!(can_play("16") && can_play("shalchemy") && can_play("mine.WAV") && !can_play("17") && !can_play("0"));
+    }
+    /// Beside the filter, whole, and never over a file of yours; the game's folder isn't made for it.
+    #[test]
+    fn pack_sounds_go_beside_the_filter() {
+        let public = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
+        let dir = std::env::temp_dir().join(format!("woke-sounds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (PACK[0].0, PACK[1].0);
+        std::fs::write(dir.join(b), "mine").unwrap();
+        let doc = woke_loot::doc::parse(&format!("Show\n\tCustomAlertSound \"{a}\" 200\nShow\n\tCustomAlertSound \"{b}\" 200\nShow\n\tCustomAlertSound \"other.mp3\" 200\n"));
+        install_all(&public, &dir, &doc).unwrap();
+        assert_eq!(std::fs::read(dir.join(a)).unwrap(), pack(&public, a).unwrap());
+        assert_eq!(std::fs::read(dir.join(b)).unwrap(), b"mine");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+        let gone = dir.join("gone");
+        assert!(install(&Places { public, folder: gone.clone(), home: Some(dir.clone()), poe2: false }, a).is_err() && !gone.exists());
+        std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
     fn one_folder_down() {

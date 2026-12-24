@@ -23,6 +23,7 @@ impl Overlay {
         self.play.filter = Some(cx.observe(filter, move |this, f, cx| {
             let now = state(f.read(cx));
             if now != last { last = now; this.play.icons.update(cx, |p, cx| p.tell("loot-filter", "state", &last, cx)) }
+            this.loot_rules(&f, cx);
         }));
         let now = state(filter.read(cx));
         self.play.icons.update(cx, |p, cx| p.tell("loot-filter", "state", &now, cx));
