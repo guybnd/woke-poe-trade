@@ -27,7 +27,7 @@ export function useShippedWantedMods () {
   setWantedMods(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/wanted-mods.json'), 'utf8')))
 }
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 function tickAll (stats: FilterOrGroup[]): FilterOrGroup[] {
   return stats.map(f => 'group' in f && f.group

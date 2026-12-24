@@ -24,7 +24,7 @@ import { usePoe2PriceRows } from '@/web/price-check/filters/poe2-hooks'
 import { POE2_PRICE_ROWS } from '@/web/price-check/filters/poe2/rows'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 function check (text: string, poe2: boolean, turnOn: boolean) {
   const item = parseItem(text)
@@ -84,7 +84,7 @@ Deals fire damage.
 describe('Level requirement chip', () => {
   it('PoE 1 rare (Requirements section): chip off at 69; on, sends req lvl max 69', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     const off = check(POE1_RARE, false, false)
     expect(off.item.requiredLevel).toBe(69)
     expect(off.item.itemLevel).toBe(84)
@@ -96,7 +96,7 @@ describe('Level requirement chip', () => {
 
   it('PoE 1 rare copied on one line ("Requires: Level 69, 120 Dex") reads the same', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     expect(check(POE1_RARE_ONE_LINE, false, false).filter).toEqual({ value: 69, disabled: true })
   })
 
@@ -105,7 +105,7 @@ describe('Level requirement chip', () => {
   // items and the Base item search start on the base.
   it('PoE 1 plain rare searches its item class, not its base type', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     const out = createPresets(parseItem(POE1_RARE), OPTS)
     const active = out.presets.find(p => p.id === out.active)!
     expect(active.filters.searchRelaxed?.disabled).toBe(false)
@@ -116,7 +116,7 @@ describe('Level requirement chip', () => {
 
   it('PoE 1 unique and gem: no chip, gem level still read', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     expect(check(POE1_UNIQUE, false, false).filter).toBeUndefined()
     const gem = check(POE1_GEM, false, false)
     expect(gem.item.gemLevel).toBe(20)
@@ -126,7 +126,7 @@ describe('Level requirement chip', () => {
   describe('PoE 2', () => {
     beforeAll(async () => {
       Data.useGameData('poe2')
-      await Data.init('en')
+      await Data.init()
       useGameReader(POE2_READER)
       usePoe2PriceRows(POE2_PRICE_ROWS)
     })
@@ -134,7 +134,7 @@ describe('Level requirement chip', () => {
       usePoe2PriceRows(null)
       useGameReader(null)
       Data.useGameData('poe1')
-      await Data.init('en')
+      await Data.init()
     })
 
     it('PoE 2 rare boots: chip off at 65; on, trade2 gets req_filters lvl max 65', () => {

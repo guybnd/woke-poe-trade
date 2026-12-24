@@ -62,7 +62,7 @@ export const anoints: SearchProvider = { id: 'anoints', lookup: () => poe1Anoint
 export const forbiddenPairs: SearchProvider = { id: 'forbidden', lookup: () => forbiddenLookup(pairs.value) }
 export const watchersEye: SearchProvider = { id: 'watchers-eye', lookup: () => watchersEyeLookup(eyeMods.value) }
 
-// Blight ring anoints, from the stat data. Read again when the data's
-// language changes.
+// Blight ring anoints, from the stat data. Read again when the data
+// changes.
 const rings = madeOnce((stats: typeof STATS_ITERATOR) => ringAnoints(stats('"anointments"'), oilNames))
 export const ringAnointList: SearchProvider = { id: 'ring-anoints', lookup: () => (q, ctx) => ringAnointLookup(rings(STATS_ITERATOR))(q, ctx) }

@@ -23,7 +23,7 @@ import { createPresets } from '@/web/price-check/filters/create-presets'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 const ATTR_REQ = 'stat_3639275092'
 
 function statRows (text: string) {
@@ -36,13 +36,13 @@ function statRows (text: string) {
 describe('PoE 2: a Vaal outcome under "{ Corruption Enhancement }"', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(async () => {
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('reads as a corruption enchantment, not an unknown implicit', () => {

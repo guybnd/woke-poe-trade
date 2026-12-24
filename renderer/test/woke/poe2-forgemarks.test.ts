@@ -66,7 +66,7 @@ async function freshPrices (game: 'poe1' | 'poe2') {
 describe('PoE 2: Sanguar Thread (was Crimson Leather) gets the currency view', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(() => { useGameReader(null); Data.useGameData('poe1') })
@@ -96,7 +96,7 @@ describe('PoE 2: Sanguar Thread (was Crimson Leather) gets the currency view', (
 describe('PoE 1: a currency prices as before', () => {
   it('one dense overview, none of PoE 2\'s categories', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     const item = parseItem(fixture('items/currency-divine.txt'))
     const q = exactDetailsId(item)!
     asked.length = 0

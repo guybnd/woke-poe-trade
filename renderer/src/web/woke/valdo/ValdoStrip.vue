@@ -166,7 +166,7 @@ function pick (u: BaseType) {
   if (!f) return
   f.name = u.name
   // As create-item-filters.ts names it for the trade site.
-  f.nameTrade = AppConfig().useIntlSite ? u.refName : u.name
+  f.nameTrade = u.name
   f.disabled = undefined
   picking.value = false
 }

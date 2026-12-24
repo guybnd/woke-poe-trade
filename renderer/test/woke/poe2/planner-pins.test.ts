@@ -11,7 +11,7 @@ import type { WaystoneData, WaystoneFamily } from '@/web/woke/map-mods/poe2/ways
 
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
 }, 60_000)
 
 const mods = (JSON.parse(readFileSync(join(__dirname, '../../../public/data/poe2/waystone-mods.json'), 'utf8')) as WaystoneData).waystone

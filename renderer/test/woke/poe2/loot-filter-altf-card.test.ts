@@ -11,7 +11,7 @@ import { fixture } from '../../helpers/game-data'
 
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
 })
 
 describe('the rule and its conditions', () => {

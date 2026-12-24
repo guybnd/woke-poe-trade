@@ -261,15 +261,13 @@ export function uniqueItemText (name: string, base: string, category: string | u
   ].join('\n')
 }
 
-// `english`: the game text below is English, which the parser reads only with
-// the English item data.
-export function priceCheckInput (ref: ItemMenuRef, kind: TipKind, info: BaseType | undefined, english = true, mods?: UniqueModLines | null): PriceCheckInput | null {
+export function priceCheckInput (ref: ItemMenuRef, kind: TipKind, info: BaseType | undefined, mods?: UniqueModLines | null): PriceCheckInput | null {
   if (ref.text) return { clipboard: ref.text }
   if (!info) return null
   // The item data has no Foulborn uniques: it would price the plain one.
   if (isFoulborn(ref.name)) return null
   if (kind === 'unique') {
-    const item = virtualUnique(info, english ? mods : null)
+    const item = virtualUnique(info, mods)
     return { clipboard: item.rawText, item }
   }
   // A captured beast: searched by its name, as the game's copy of one is.
@@ -292,7 +290,6 @@ export function priceCheckInput (ref: ItemMenuRef, kind: TipKind, info: BaseType
   // Not a rare or magic item named with its base: a white copy isn't its price.
   const base = !ref.base && (!ref.rarity || ref.rarity === 'normal') ? basePriceItem(info) : null
   if (base) return { clipboard: base.rawText, item: base }
-  if (!english) return null
   if (kind === 'card') return { clipboard: stackText(info.refName, 'Divination Card', 'Divination Cards') }
   // Currency, scarabs, essences, fragments, tattoos: what trades in bulk.
   // Facetor's Lens trades one by one (no bulk tag): searched by name.
@@ -350,15 +347,15 @@ export { uniqueBaseOf }
 // The trade link's search: tradeQuery plus, for a unique, its Foulborn copies
 // only or none of them, as the price check searches a plain unique without
 // its Foulborn copies.
-export function tradeSearch (ref: ItemMenuRef, kind: TipKind, info: BaseType | undefined, english = true, foulborn = isFoulborn(ref.name)): { name?: TradeType, type?: TradeType, filters?: object } {
-  const q = tradeQuery(ref, kind, info, english)
+export function tradeSearch (ref: ItemMenuRef, kind: TipKind, info: BaseType | undefined, foulborn = isFoulborn(ref.name)): { name?: TradeType, type?: TradeType, filters?: object } {
+  const q = tradeQuery(ref, kind, info)
   return kind === 'unique' ? { ...q, filters: foulbornFilters(foulborn) } : q
 }
 export function foulbornFilters (foulborn: boolean) {
   return { misc_filters: { filters: { foulborn_item: { option: String(foulborn) } } } }
 }
 
-export function tradeQuery (ref: ItemMenuRef, kind: TipKind, info: BaseType | undefined, english = true): { name?: TradeType, type?: TradeType } {
+export function tradeQuery (ref: ItemMenuRef, kind: TipKind, info: BaseType | undefined): { name?: TradeType, type?: TradeType } {
   if (kind === 'unique') {
     const name = info?.name ?? plainName(ref.name)
     // A unique map (Cortex, Mao Kun) is on the plain Map base, which the
@@ -368,8 +365,7 @@ export function tradeQuery (ref: ItemMenuRef, kind: TipKind, info: BaseType | un
       const map = ITEM_BY_REF('ITEM', 'Map')?.[0]?.name ?? 'Map'
       return { name: { option: name, discriminator: 'map' }, type: { option: map, discriminator: 'map' } }
     }
-    // Other languages' trade sites take the name alone.
-    const base = english ? uniqueBaseOf(refName) : undefined
+    const base = uniqueBaseOf(refName)
     return base ? { name, type: base } : { name }
   }
   if (ref.base) return { type: info?.name ?? ref.base }

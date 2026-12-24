@@ -7,7 +7,7 @@ import { classLines } from '@/web/woke/ui/tooltip/poe2/tip'
 import * as Data from '@/assets/data'
 
 describe('PoE 2 tooltip look', () => {
-  beforeAll(() => { Data.useGameData('poe2'); return Data.init('poe2/en') })
+  beforeAll(() => { Data.useGameData('poe2'); return Data.init() })
 
   it("draws a listing's rune lines first, in the enchant blue (Kraken Roar's 18% increased Physical Damage)", () => {
     const item: ListingItem = {

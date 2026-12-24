@@ -18,7 +18,7 @@ const file = (f: string) => JSON.parse(readFileSync(join(__dirname, '../../publi
 const files = { poe1: file('craft-mods.json'), poe2: file('poe2/mod-tiers.json') }
 let poe2KindOf: KindOf
 async function poe2 () {
-  Data.useGameData('poe2'); await Data.init('en')
+  Data.useGameData('poe2'); await Data.init()
   useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
   poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
 }
@@ -45,7 +45,7 @@ for (const game of ['poe1', 'poe2'] as const) {
   describe(`${game}: the card and the lists name one tier`, () => {
     beforeAll(async () => {
       if (game === 'poe2') await poe2()
-      else await Data.init('en')
+      else await Data.init()
     })
 
     it.each(ITEMS[game])('%s', (rel) => {
@@ -68,7 +68,7 @@ for (const game of ['poe1', 'poe2'] as const) {
 
 describe('poe1: a current copy keeps the tier the game gives it', () => {
   it('a name whose range is the data\'s own', async () => {
-    Data.useGameData('poe1'); await Data.init('en')
+    Data.useGameData('poe1'); await Data.init()
     const { pool } = load('poe1', 'items/rare-body-armour-tiers.txt')
     for (const m of pool.mods.filter(x => !x.text.includes('\n') && x.name)) {
       // As the game prints it, its roll past the range too (an item older than the mod's last change).

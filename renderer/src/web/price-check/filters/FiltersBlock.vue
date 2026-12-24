@@ -1,9 +1,9 @@
 <template>
   <div>
     <div :class="hasStats ? [$style.statHead, { [$style.open]: !statsVisibility.disabled }] : 'hidden'">
-      <!-- woke: an Expedition Logbook's areas, I to III. An item's Base item and a map's Bulk aren't offered. -->
-      <w-segmented v-if="areaPresets.length > 1" data-trade-presets
-        :model-value="activePreset" :options="areaPresets"
+      <!-- woke: the item's other searches: Base item on gear to craft on, Bulk on a rare map, a Logbook's areas. -->
+      <w-segmented v-if="presetTabs.length > 1" data-trade-presets
+        :model-value="activePreset" :options="presetTabs"
         @update:model-value="selectPreset" />
       <!-- woke: one box for every row. Unticks all; again brings back the picks it cleared. Never searches. -->
       <button v-if="stats.some(s => !isHeaderBoxRow(s))" type="button" role="checkbox" :aria-checked="allState === 'mixed' ? 'mixed' : allState === 'all'"
@@ -145,6 +145,13 @@ import { tradeTag } from '../trade/common'
 import { runesGiving } from '@/web/woke/price-insight/augment-runes'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 
+// What each of an item's searches is for, on its button.
+const PRESET_TITLES: Record<string, string> = {
+  'filters.preset_pseudo': 'Search by its mods and totals',
+  'filters.preset_base_item': 'Search it as a base to craft on: this base and item level',
+  'filters.preset_bulk': 'Search it as one of many: its kind and tier, not its mods'
+}
+
 export default defineComponent({
   name: 'FiltersBlock',
   emits: ['submit', 'preset'],
@@ -266,9 +273,12 @@ export default defineComponent({
       !props.presets.some(p => p.active && p.id === 'filters.preset_bulk'))
 
     const { t } = useI18n()
-    // The areas' ids are numerals (create-presets.ts), every other preset's a text key.
-    const areaPresets = computed(() => props.presets
-      .filter(p => !p.id.startsWith('filters.')).map(p => ({ value: p.id, label: p.id })))
+    // A Logbook area's id is its numeral (create-presets.ts), every other preset's a text key.
+    const presetTabs = computed(() => props.presets.map(p => ({
+      value: p.id,
+      label: p.id.startsWith('filters.') ? t(p.id) : p.id,
+      title: PRESET_TITLES[p.id]
+    })))
     const actions = useStatActions()
     // woke: hold and sweep down the rows to tick or untick them all (paint-tick.ts).
     const paintRoot = ref<HTMLElement | null>(null)
@@ -497,7 +507,7 @@ export default defineComponent({
       countedRows: computed(() => (countedStats.value.length + lookups().length) || Number(props.filters.picker != null)),
       filteredStats,
       activePreset: computed(() => props.presets.find(preset => preset.active)?.id ?? ''),
-      areaPresets,
+      presetTabs,
       showUnknownMods,
       isKnownNoTrade,
       noTradeList,
@@ -508,7 +518,7 @@ export default defineComponent({
         props.stats.length ||
         (canAddMods.value && !props.onStrip) ||
         (showUnknownMods.value && props.item.rarity === ItemRarity.Unique) ||
-        areaPresets.value.length > 1),
+        presetTabs.value.length > 1),
       handleStatsSubmit () {
         ctx.emit('submit')
       },

@@ -46,22 +46,15 @@ export const BOOKMARKS_TARGET = 'item-lookup-bookmarks'
 // Read by the item info widget, which shows the panel.
 export const lookupRequest = shallowRef<LookupRequest | null>(null)
 
-const POEDB_LANGS: Record<string, string> = {
-  'en': 'us',
-  'ru': 'ru',
-  'cmn-Hant': 'tw',
-  'ko': 'kr'
-}
-
 export type UrlItem = Pick<ParsedItem, 'rawText'> & { info: Pick<ParsedItem['info'], 'refName'> }
-export type LookupUrlFn = (tab: LookupTab, item: UrlItem, language: string) => string
+export type LookupUrlFn = (tab: LookupTab, item: UrlItem) => string
 
 // The other game's sites (PoE 2: item-lookup/poe2/links.ts, set by game.ts).
 let gameLookupUrl: LookupUrlFn | null = null
 export function useGameLookupUrl (fn: LookupUrlFn | null) { gameLookupUrl = fn }
 
-export function lookupUrl (tab: LookupTab, item: UrlItem, language: string): string {
-  if (gameLookupUrl) return gameLookupUrl(tab, item, language)
+export function lookupUrl (tab: LookupTab, item: UrlItem): string {
+  if (gameLookupUrl) return gameLookupUrl(tab, item)
   const refName = item.info.refName
   switch (tab) {
     case 'wiki':
@@ -70,7 +63,7 @@ export function lookupUrl (tab: LookupTab, item: UrlItem, language: string): str
       return `https://www.poewiki.net/wiki/${encodeURIComponent(refName.replaceAll(' ', '_'))}`
     case 'poedb': {
       const slug = encodeURIComponent(refName.replaceAll("'", '').replaceAll(' ', '_'))
-      return `https://poedb.tw/${POEDB_LANGS[language] ?? 'us'}/${slug}`
+      return `https://poedb.tw/us/${slug}`
     }
     case 'coe':
       return `https://craftofexile.com/?game=poe1&eimport=${encodeURIComponent(item.rawText)}`

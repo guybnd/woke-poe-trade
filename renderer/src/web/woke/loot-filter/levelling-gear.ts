@@ -158,6 +158,9 @@ function gearBlock (step: CStep, conds: FilterCondition[], note: string, rgb: re
   } as FilterBlock
 }
 
+// Why a rule of these shows or hides an item, from its comment: "4-links".
+export const levellingNote = (comment: string) => / woke: levelling, [^:]+: (.+)$/.exec(comment)?.[1] ?? 'levelling gear'
+
 // ---- the rules ----
 
 // The last area level of each act (an act's own areas end there).
@@ -434,9 +437,10 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
 // Quest-like items: one green look everywhere, with the minimap's moon,
 // which no other class uses. Quest items themselves are the game's.
 export const QUESTLIKE_CLASSES = ['Heist Targets', 'Labyrinth Items', 'Labyrinth Trinkets', 'Incursion Items']
+export const QUESTLIKE_NOTE = 'quest-like items'
 const QUEST_RGB = [74, 230, 58]
 export function questlikeBlocks (): FilterBlock[] {
-  return [gearBlock(4, [cond('Class', '==', QUESTLIKE_CLASSES)], 'quest-like items', QUEST_RGB, [
+  return [gearBlock(4, [cond('Class', '==', QUESTLIKE_CLASSES)], QUESTLIKE_NOTE, QUEST_RGB, [
     a('SetFontSize', 45), a('SetTextColor', ...QUEST_RGB, 255), a('SetBorderColor', ...QUEST_RGB, 255), a('SetBackgroundColor', 20, 20, 0, 255),
     a('PlayAlertSound', 3, 300), a('PlayEffect', 'Green'), a('MinimapIcon', 0, 'Green', 'Moon')
   ])]

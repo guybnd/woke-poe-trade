@@ -33,14 +33,14 @@ describe('PoE 2: Add a mod orders explicit lines by the item\'s pool', () => {
   let index: AddEntry[]
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     index = buildAddIndex(Data.STATS_ITERATOR(''))
   })
   afterAll(async () => {
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('a rare body armour\'s pool has maximum Mana and Spirit, a weapon\'s local fire damage not', () => {
@@ -108,7 +108,7 @@ describe('PoE 2: Add a mod orders explicit lines by the item\'s pool', () => {
 describe('PoE 1: Add a mod keeps its order', () => {
   beforeAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
   it('without a pool no line is marked unusual', () => {
     const index = buildAddIndex(Data.STATS_ITERATOR(''))

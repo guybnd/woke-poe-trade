@@ -41,7 +41,7 @@ export async function setupRows (base: Base) {
   // After a PoE 2 base in the same file: its data again.
   if (isPoe2Data()) {
     useGameData('poe1')
-    await init('en')
+    await init()
   }
   lootGame.value = 'poe1'
   await Promise.all([loadOwnTables(), loadCardFacts(), loadBaseRanks()])

@@ -3,7 +3,6 @@ import { configForDisk } from './woke/shared/config-disk'
 import { hostConfigOf } from './config/host'
 import { applyConfig } from './woke/shared/apply-config'
 import { Host } from '@/web/background/IPC'
-import { isPoe2Data } from '@/assets/data'
 import type { HostConfig } from '@ipc/types'
 import type * as widget from './overlay/widgets'
 import { nextWidgetId } from './overlay/next-id'
@@ -216,18 +215,7 @@ export async function initConfig () {
 }
 
 /** The trade site and league list to ask, without the protocol. */
-const TRADE_SITE: Record<Config['language'], string> = {
-  'en': 'www.pathofexile.com',
-  'ru': 'ru.pathofexile.com',
-  'ko': 'poe.kakaogames.com',
-  'cmn-Hant': 'pathofexile.tw'
-}
-
-export function poeWebApi (poe2 = isPoe2Data()) {
-  const { language, useIntlSite } = AppConfig()
-  // PoE 2 is read from its English site only.
-  return TRADE_SITE[poe2 || useIntlSite ? 'en' : language]
-}
+export const poeWebApi = () => 'www.pathofexile.com'
 
 /** Everything the app saves. Main keeps it as text and reads only HostConfig. */
 export interface Config {
@@ -236,11 +224,13 @@ export interface Config {
   widgets: widget.Widget[]
   woke?: WokeModulesConfig
 
-  // The game: its language and servers, and where its files are when they
-  // aren't in the usual place.
-  language: 'en' | 'ru' | 'cmn-Hant' | 'ko'
-  realm: 'pc-ggg' | 'pc-garena'
-  useIntlSite: boolean
+  // Always these: the app reads the English game only. 1.330.47 and older had
+  // other languages and need them saved, so going back to one still works.
+  language: 'en'
+  realm: 'pc-ggg'
+  useIntlSite: false
+
+  // The game, and where its files are when they aren't in the usual place.
   leagueId?: string
   accountName: string
   windowTitle: string
@@ -350,6 +340,9 @@ function upgradeConfig (_config: Config): Config {
   if (config.configVersion < 18) throw new Error(`Settings version ${config.configVersion} is too old`)
 
   dropRemovedWidgets(config)
+
+  // woke: Russian, Korean and Chinese are gone, with their trade sites.
+  Object.assign(config, { language: 'en', realm: 'pc-ggg', useIntlSite: false } satisfies Partial<Config>)
 
   if (config.logKeys === undefined) {
     config.logKeys = false

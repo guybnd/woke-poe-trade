@@ -8,6 +8,7 @@ import { parseClipboard } from '@/parser'
 import { addEdit } from '@/web/woke/loot-filter/edits'
 import type { FilterEdit } from '@/web/woke/loot-filter/edits'
 import { canNameBase, composeFilter } from '@/web/woke/loot-filter/compose'
+import { LV_GEAR_TYPE } from '@/web/woke/loot-filter/levelling-gear'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { useItemCard } from '@/web/woke/loot-filter/item-card'
 import type { CardProps } from '@/web/woke/loot-filter/item-card'
@@ -92,6 +93,23 @@ describe.each(GAMES)('the Alt+F card, $base', ({ base, orb, rare, rareBase }) =>
     c.card.auto.value.run()
     expect(c.again().visibility).toBe('Show')
     expect(c.config.presets.currency.items).toEqual({})
+  })
+
+  // Gear a levelling rule decides said only "Shows" and the rule's tag.
+  it('levelling gear: its step, and which levelling rule shows or hides it', () => {
+    const at = (cls: string, rarity: string, item: string) => open(base, lines(`Item Class: ${cls}`, `Rarity: ${rarity}`, item, '--------', 'Item Level: 10'), { area: 10 })
+    const ring = at('Rings', 'Normal', 'Ruby Ring')
+    expect(ring.match().final!.block.type).toBe(LV_GEAR_TYPE)
+    expect(ring.card.verdict.value).toBe('Shows · Normal')
+    expect(ring.card.why.value).toBe('The levelling rules show it: jewellery until Act 2.')
+    expect(ring.card.steps.value.filter(s => s.on).map(s => s.label)).toEqual(['Normal'])
+    // A key gives it a rule of its own, as before.
+    press(ring, '4')
+    expect(ring.card.why.value).toBe('Your own rule for this item.')
+    const flask = at('Life Flasks', 'Normal', base === 'poe2' ? 'Lesser Life Flask' : 'Small Life Flask')
+    expect(flask.match().visibility).toBe('Hide')
+    expect(flask.card.verdict.value).toBe('Hidden')
+    expect(flask.card.why.value).toMatch(/^The levelling rules hide it: .+ once two newer sizes drop\.$/)
   })
 
   // Below maps the levelling rules can show it louder than its price does, or

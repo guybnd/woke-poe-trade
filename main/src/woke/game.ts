@@ -63,7 +63,7 @@ export function pathForActiveGame (p: string | null | undefined): string {
 }
 
 // The overlay's window title. The PoE 1 default becomes PoE 2's; a title the
-// player typed (a regional client) stays.
+// player typed stays.
 export function windowTitleFor (configured: string, game: Game = active): string {
   const t = configured.trim()
   if (!t || gameOfTitle(t)) return GAMES[game].title

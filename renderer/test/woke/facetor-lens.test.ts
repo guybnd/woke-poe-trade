@@ -15,7 +15,7 @@ vi.mock('@/web/Config', () => ({
   poeWebApi: () => 'www.pathofexile.com'
 }))
 
-const OPTS = { league: 'Covens', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Covens', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 const ALONE = `Item Class: Stackable Currency
 Rarity: Currency

@@ -19,7 +19,7 @@ import { applyMagicBase, magicBasePrefs } from '@/web/woke/price-insight/magic-b
 import { setGroupOnBase, setMagicBaseMode } from '@/web/woke/price-insight/magic-base-menu'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 // What the price check opens on: 'base' (this base type) or 'category'.
 function opens (text: string) {
@@ -59,7 +59,7 @@ beforeEach(() => { delete widget.wokeMagicBase })
 describe('magic gear start (PoE 1)', () => {
   it('starts on the category until a choice is saved', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     expect(opens(fixture('items/magic-ring.txt'))).toMatchObject({ start: 'category', group: 'rings' })
     expect(widget.wokeMagicBase).toBeUndefined()
   })
@@ -99,7 +99,7 @@ describe('magic gear start (PoE 1)', () => {
 describe('magic gear start (PoE 2)', () => {
   it('a PoE 2 magic ring and two-hand mace follow the same choice', async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     expect(opens(fixture('poe2/MagicRingLifeCast.txt'))).toMatchObject({ start: 'category', group: 'rings' })
     expect(opens(fixture('poe2/MagicItem.txt'))).toMatchObject({ start: 'category', group: 'weapons' })

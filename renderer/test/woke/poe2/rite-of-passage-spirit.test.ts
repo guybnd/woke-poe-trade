@@ -46,7 +46,7 @@ Azmeri must prove themselves before the Spirit.
 Used automatically when condition is met. Can only hold charges while in belt. Refill at Wells or by killing monsters.
 `
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 // The rows of the preset the price check opens on.
 function statRows (text: string) {
@@ -64,7 +64,7 @@ describe('Rite of Passage: the spirit line gets a mod row', () => {
     ['Bear', 'explicit.stat_3403424702']
   ])('PoE 2: Spirit Of The %s has its own trade stat', async (spirit, id) => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     const rows = statRows(rite(spirit))
     const row = rows.find(f => f.tradeId.includes(id))
@@ -77,7 +77,7 @@ describe('Rite of Passage: the spirit line gets a mod row', () => {
 
   it('PoE 2: a magic charm keeps its exact rows', async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     const out = createPresets(parseClipboard(fixture('poe2/CharmQuality.txt'))._unsafeUnwrap(), OPTS)
     expect(out.active).toBe('filters.preset_exact')
@@ -86,7 +86,7 @@ describe('Rite of Passage: the spirit line gets a mod row', () => {
   it('PoE 1: an unknown charm still parses without throwing', async () => {
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     const parsed = parseClipboard(rite('Ox'))
     if (parsed.isOk()) expect(() => createPresets(parsed.value, OPTS)).not.toThrow()
   })

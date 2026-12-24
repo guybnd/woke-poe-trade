@@ -118,7 +118,7 @@ describe('Widget title bar', () => {
         default: () => h(WPanel, { title: 'Panel' }, { default: () => 'BODY' })
       })
     })
-    setMessages('en', { widget: { hide: 'hide', edit: 'edit', move: 'move', delete: 'delete' } })
+    setMessages({ widget: { hide: 'hide', edit: 'edit', move: 'move', delete: 'delete' } })
     app.provide('wm', {})
     const html = await renderToString(app)
     for (const label of ['Edit', 'Minimize', 'Hide']) expect(html).toContain(`aria-label="${label}"`)

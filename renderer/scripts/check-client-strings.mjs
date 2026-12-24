@@ -1,10 +1,9 @@
-// Checks PoE 1's game wording sheets (public/data/<lang>/client_strings.js)
+// Checks PoE 1's game wording (public/data/en/client_strings.js)
 // against the game's own text (ClientStrings and a few other tables, read with
-// scripts/game-data). English by default; --all-languages adds ru, ko and
-// cmn-Hant (their sheets are left as upstream made them for now).
+// scripts/game-data).
 //
-// The sheets stay hand-kept: they are code as much as data (regexes that read
-// an item's name, lists of mod names, chat formats). What the game decides,
+// The sheet stays hand-kept: it is code as much as data (regexes that read
+// an item's name, lists of mod names). What the game decides,
 // the wording, is checked here, key by key, from scripts/data/client-strings-sources.json:
 //   { "id": "ItemDisplayStringRarity" }       a label: the sheet holds the game's
 //                                             text (its trailing ':' and space aside)
@@ -13,22 +12,20 @@
 //   { "table": "HeistJobs", "row": 0, "col": "Name" }   another table's text
 //   { "id": "ModDescriptionLineCrafted", "fill": ["PREFIX_MODIFIER"] }
 //                                             a text with another key's text in it
-//   "known": { "<lang>": "<why>" }             a difference kept on purpose
 //   "label": true                             the sheet holds the text + ": "
 //   "capture": false                          a regex that reads no value back
 //   "sample": "3", "lead": " — "              a regex's test value (a base name
 //                                             by default), text before its line
 //   "note": "..."                             why a source is what it is
 // A game patch that changes a wording, or a key read from the wrong text, fails
-// here. Keys with no source (chat formats, mod name lists) are listed as hand-kept.
+// here. Keys with no source (mod name lists) are listed as hand-kept.
 //
-//   node scripts/check-client-strings.mjs [--all-languages] [--steam <PoE 1 install>]
+//   node scripts/check-client-strings.mjs [--steam <PoE 1 install>]
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
-export const LANGUAGES = { 'en': undefined, 'ru': 'Russian', 'ko': 'Korean', 'cmn-Hant': 'Traditional Chinese' }
 
 /**
  * A game text as the item text shows it: every form it can take (Russian
@@ -74,21 +71,19 @@ export function gameText (src, tables, sources) {
 }
 
 /**
- * One language's sheet against the game.
+ * The sheet against the game.
  * @returns {{ ok: string[], wrong: string[], handKept: string[] }}
  */
-export function checkSheet (sheet, sources, tables, lang = 'en') {
-  const res = { ok: [], wrong: [], known: [], missing: [], handKept: [] }
+export function checkSheet (sheet, sources, tables) {
+  const res = { ok: [], wrong: [], missing: [], handKept: [] }
   // Keys the game has a text for that this sheet lacks: the parser reads
-  // nothing there in this language.
+  // nothing there.
   for (const [key, src] of Object.entries(sources)) {
     if (!(key in sheet)) res.missing.push(`${key}: game ${(gameText(src, tables, sources) ?? []).map(t => JSON.stringify(t)).join(' / ')}`)
   }
   for (const [key, value] of Object.entries(sheet)) {
     const src = sources[key]
     if (!src) { res.handKept.push(key); continue }
-    // A difference kept on purpose, with its reason (sources' "known").
-    if (src.known?.[lang]) { res.known.push(`${key}: ${src.known[lang]}`); continue }
     const texts = gameText(src, tables, sources)
     if (!texts) { res.wrong.push(`${key}: no game text for ${JSON.stringify(src)}`); continue }
     if (src.re) {
@@ -138,19 +133,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const game = await openGame('poe1', steam ? { steam } : {})
   const sources = JSON.parse(readFileSync(join(RENDERER, 'scripts/data/client-strings-sources.json'), 'utf8'))
   const extra = [...new Set(Object.values(sources).filter(s => s.table).map(s => s.table))]
-  let failed = 0
-  const langs = args.includes('--all-languages') ? Object.entries(LANGUAGES) : [['en', undefined]]
-  for (const [code, lang] of langs) {
-    const tables = { strings: new Map((await game.table('ClientStrings', ['Id', 'Text'], { lang })).map(r => [r.Id, r.Text])) }
-    for (const t of extra) tables[t] = await game.table(t, undefined, { lang })
-    const sheet = (await import(pathToFileURL(join(RENDERER, `public/data/${code}/client_strings.js`)).href)).default
-    const res = checkSheet(sheet, sources, tables, code)
-    failed += res.wrong.length
-    console.log(`${code}: ${res.ok.length} match the game, ${res.wrong.length} don't, ${res.known.length} known differences, ${res.missing.length} missing, ${res.handKept.length} hand-kept`)
-    for (const w of res.wrong) console.log('  wrong: ' + w)
-    for (const w of res.known) console.log('  known: ' + w)
-    for (const w of res.missing) console.log('  missing: ' + w)
-  }
+  const tables = { strings: new Map((await game.table('ClientStrings', ['Id', 'Text'])).map(r => [r.Id, r.Text])) }
+  for (const t of extra) tables[t] = await game.table(t)
+  const sheet = (await import(pathToFileURL(join(RENDERER, 'public/data/en/client_strings.js')).href)).default
+  const res = checkSheet(sheet, sources, tables)
+  console.log(`${res.ok.length} match the game, ${res.wrong.length} don't, ${res.missing.length} missing, ${res.handKept.length} hand-kept`)
+  for (const w of res.wrong) console.log('  wrong: ' + w)
+  for (const w of res.missing) console.log('  missing: ' + w)
   console.log(`patch ${game.version}`)
-  if (failed) process.exitCode = 1
+  if (res.wrong.length) process.exitCode = 1
 }

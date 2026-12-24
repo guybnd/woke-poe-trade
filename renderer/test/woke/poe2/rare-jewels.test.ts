@@ -21,7 +21,7 @@ const jewels = rareMods(file, POOLS.poe2.jewels)
 const timeLost = rareMods(file, POOLS.poe2.alt)
 const byWords = (list: typeof jewels, w: string) => list.find(m => wording(m.text) === w)
 
-beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en') })
+beforeAll(async () => { Data.useGameData('poe2'); await Data.init() })
 
 describe('Rare jewels tab, PoE 2', () => {
   it('reads Ruby, Emerald and Sapphire; Diamond rolls the three pools together', () => {

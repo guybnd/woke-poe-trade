@@ -57,8 +57,8 @@
 // real cheapest pair from trade.
 import { computed, inject, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
-import { ITEM_BY_REF, STATS_ITERATOR } from '@/assets/data'
-import { AppConfig, poeWebApi } from '@/web/Config'
+import { STATS_ITERATOR } from '@/assets/data'
+import { AppConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { elementPoint, openPriceCheck } from '../ui/tooltip/item-price-check'
@@ -83,7 +83,7 @@ import { loadoutOf } from '../pob-builds/build-model'
 import { onSharedDataChange } from '../app/live-data'
 import { POB_BUILDS_TYPE, pobApi } from '../pob-builds/widget'
 import type { PobBuildsWidget, PobDetails } from '../pob-builds/widget'
-import { CLASSES, FLAME, FLESH, FLAME_BASE, FLESH_BASE, ascendancyShown, cheapest, classOf, forbiddenNotables, groupsFor, jewelQuery, jewelText, pairEstimate, ONLY_HERE } from './notables'
+import { CLASSES, FLAME, FLESH, ascendancyShown, cheapest, classOf, forbiddenNotables, groupsFor, jewelQuery, jewelText, pairEstimate, ONLY_HERE } from './notables'
 import type { CheapestOf, ClassName, ForbiddenNotable } from './notables'
 import type { ForbiddenSource, ForbiddenWidget } from './widget'
 
@@ -246,15 +246,7 @@ function answer (n: ForbiddenNotable): Answer | undefined {
 }
 
 function body (n: ForbiddenNotable, jewel: 'flame' | 'flesh') {
-  const q = jewelQuery(n, jewel, priceCheckTradeStatus().option)
-  // The international site takes English names, a regional one its own.
-  if (poeWebApi() !== 'www.pathofexile.com') {
-    const name = jewel === 'flame' ? FLAME : FLESH
-    const base = jewel === 'flame' ? FLAME_BASE : FLESH_BASE
-    q.query.name = ITEM_BY_REF('UNIQUE', name)?.[0]?.name ?? name
-    q.query.type = ITEM_BY_REF('ITEM', base)?.[0]?.name ?? base
-  }
-  return q
+  return jewelQuery(n, jewel, priceCheckTradeStatus().option)
 }
 
 async function cheapestOf (n: ForbiddenNotable, jewel: 'flame' | 'flesh', league: string): Promise<CheapestOf> {

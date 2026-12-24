@@ -10,7 +10,7 @@ import { poe2StatIds } from '@/web/woke/search/poe2/trade-words'
 
 vi.mock('@/web/price-check/trade/common', () => ({ getTradeEndpoint: () => 'www.pathofexile.com' }))
 
-const load = (game: 'poe1' | 'poe2') => async () => { useGameData(game); await init('en'); forgetNames() }
+const load = (game: 'poe1' | 'poe2') => async () => { useGameData(game); await init(); forgetNames() }
 const pools = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/explicit-pools.json'), 'utf8'))
 afterAll(load('poe1'))
 

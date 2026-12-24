@@ -57,7 +57,7 @@ describe.each(['poe1', 'poe2'] as const)('build windows in %s', (game) => {
     gameMock.value = game
     const Data = await import('@/assets/data')
     Data.useGameData(game)
-    await Data.init('en')
+    await Data.init()
   }, 60_000)
 
   it("the next step's gear shows a relic in the unique colour, by its name", async () => {

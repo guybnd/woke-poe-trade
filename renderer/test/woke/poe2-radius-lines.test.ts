@@ -37,7 +37,7 @@ const jewel = (base: string, mods: string[]) => [
 describe('PoE 2 radius jewel lines', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(() => { useGameReader(null); Data.useGameData('poe1') })

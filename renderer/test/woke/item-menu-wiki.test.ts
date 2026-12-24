@@ -10,7 +10,7 @@ beforeAll(async () => {
   vi.stubGlobal('document', any)
   vi.stubGlobal('window', Object.assign(globalThis.window ?? {}, { addEventListener: () => {}, removeEventListener: () => {}, open: (u: string) => { opened.push(u) } }))
   Data.useGameData('poe1')
-  await Data.init('en')
+  await Data.init()
   const C = await import('@/web/Config')
   await import('@/web/background/Prices')
   C.updateConfig(C.defaultConfig())
@@ -23,7 +23,7 @@ describe('Wiki in the item menu', () => {
     ['poe2', 'https://www.poe2wiki.net/wiki/Crimson_Copper']
   ] as const)('%s', async (game, url) => {
     Data.useGameData(game)
-    await Data.init('en')
+    await Data.init()
     const { activeGame } = await import('@/web/woke/game')
     activeGame.value = game
     const { itemMenuHead } = await import('@/web/woke/ui/tooltip/item-menu')

@@ -6,9 +6,6 @@ import { parseTradeTag, TRADE_TAG_HEADER, tradeKind, tradeTraffic } from './woke
 
 const PROXY_HOSTS = [
   { host: 'www.pathofexile.com', official: true },
-  { host: 'ru.pathofexile.com', official: true },
-  { host: 'pathofexile.tw', official: true },
-  { host: 'poe.kakaogames.com', official: true },
   { host: 'poe.ninja', official: false },
   { host: 'api.poeplanner.com', official: false },
 ]

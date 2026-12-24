@@ -40,7 +40,7 @@
           <span class="w-num">Client.txt</span>. Price checks work without it.
         </p>
         <p v-if="prefs?.migration === 'apt-settings'" :class="$style.note">
-          <i class="fas fa-check w-up" /> Your Awakened PoE Trade settings (league, hotkeys, language) were brought over.
+          <i class="fas fa-check w-up" /> Your Awakened PoE Trade settings (league, hotkeys) were brought over.
         </p>
         <p v-else-if="prefs?.migration === 'toolkit'" :class="$style.note">
           <i class="fas fa-check w-up" /> Your settings and market history from the earlier build were brought over.
@@ -99,18 +99,7 @@
           <other-league :game="otherGame" :chip-class="$style.chip" :chip-on-class="$style.chipOn" :note-class="$style.note" data-qa="setup-other-league" @save="persist()" />
         </template>
 
-        <!-- PoE 2's item data is English only (assets/data langDir). -->
-        <template v-if="game === 'poe1' || bothGames">
-          <h2 :class="$style.h2">Game language</h2>
-          <div :class="$style.chips" role="radiogroup" aria-label="Game language">
-            <button v-for="l in LANGUAGES" :key="l.id" type="button" role="radio"
-              :aria-checked="config.language === l.id"
-              :class="[$style.chip, { [$style.chipOn]: config.language === l.id }]"
-              @click="setLanguage(l.id)">{{ l.label }}</button>
-          </div>
-          <p class="w-faint">Must match the game client's language, or price checks can't read items.</p>
-        </template>
-        <p v-if="game === 'poe2' || bothGames" class="w-faint" data-qa="setup-poe2-english">Path of Exile 2 is read in English: set the game client to English for price checks.</p>
+        <p class="w-faint" data-qa="setup-english">The game is read in English: set the game client to English for price checks and the tools that read its log.</p>
       </section>
 
       <!-- 3. Tools -->
@@ -256,13 +245,6 @@ const GAME_OPTIONS: Array<{ id: GameChoice, label: string }> = [
   { id: 'poe2', label: GAME_PROFILES.poe2.name }
 ]
 
-const LANGUAGES: Array<{ id: Config['language'], label: string }> = [
-  { id: 'en', label: 'English' },
-  { id: 'ru', label: 'Русский' },
-  { id: 'cmn-Hant', label: '正體中文' },
-  { id: 'ko', label: '한국어' }
-]
-
 // Always read through AppConfig(): another window's save comes back as
 // config-changed, and is written into it.
 const config = computed(() => AppConfig())
@@ -380,14 +362,6 @@ function ago (ms: number) {
 // ── League ─────────────────────────────────────────────
 const leagues = useLeagues()
 leagues.load()
-
-function setLanguage (id: Config['language']) {
-  if (AppConfig().language === id) return
-  AppConfig().language = id
-  persist()
-  // The league list comes from the language's own site.
-  leagues.load()
-}
 
 // ── Updates ────────────────────────────────────────────
 const prefs = shallowRef<Prefs | null>(null)

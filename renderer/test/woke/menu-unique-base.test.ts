@@ -17,7 +17,7 @@ import { priceCheckInput, virtualUnique } from '@/web/woke/ui/tooltip/item-menu-
 
 beforeAll(loadGameData)
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, useEn: true, exact: true }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, exact: true }
 
 describe('a unique priced without game text', () => {
   it.each([
