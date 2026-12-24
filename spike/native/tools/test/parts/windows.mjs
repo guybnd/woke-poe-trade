@@ -132,7 +132,7 @@ const parts = [
     finds.check('it is back', await p.wait(async () => await rows() === had, 3000), `${had}, now ${await rows()}`)
     finds.check('the note goes', await p.wait(() => !p.place('overlay', 'button undo'), 2000))
   }),
-  part('undo-in-play', 60, 'The same with the overlay shut: the note shows over the game, Undo works there, and the game gets no click.', '', async (p, finds) => {
+  part('notes-over-the-game', 60, 'The same with the overlay shut: the note shows over the game, Undo works there, and the game gets no click.', '', async (p, finds) => {
     await p.must(LIB, 'regex library')
     const rows = () => p.js(`document.querySelectorAll('[data-wm-type="${LIB}"] [data-qa="regex-remove"]').length`)
     const had = await rows(), old = new Set(p.places('dock').map(a => a[0]))
