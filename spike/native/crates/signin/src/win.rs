@@ -44,5 +44,7 @@ pub fn pc(kept: PathBuf, hear: impl Fn(Event) + Send + Sync + 'static) -> Result
     let disk = Disk::new(kept, CIPHER);
     let open = Page { site: format!("https://{}", crate::ask::HOST), data: disk.browser() }.opener();
     let crate::start::Web { main, probe, open } = crate::start::web(Saved::wanted(), || Ok(Arc::new(WinHttp::new(USER_AGENT)?)), open)?;
-    Ok(Signin::new(Parts { disk, open, main, probe, times: Times::default(), hear: Box::new(hear) }))
+    let me = Signin::new(Parts { disk, open, main, probe, times: Times::default(), hear: Box::new(hear) });
+    // `WOKE_SAVED_ACCOUNT=Name#0001`, heard only where every answer is a saved one.
+    Ok(match std::env::var("WOKE_SAVED_ACCOUNT") { Ok(name) if Saved::wanted().is_some() && !name.is_empty() => me.made_up(&name), _ => me })
 }
