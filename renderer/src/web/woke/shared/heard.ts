@@ -58,7 +58,7 @@ export function isNews (line: string, at: number): boolean {
 export function announcing (line: string) {
   announced.add(line)
 }
-// Nor on the next one: said once the sound plays, so a page that ends before
+// Nor on the next one: said a moment into the sound, so a page that ends before
 // that leaves it to the next.
 export function heard (lines: string[]) {
   const now = Date.now()

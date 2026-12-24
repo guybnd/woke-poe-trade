@@ -10,6 +10,7 @@ import { poe2League, routePoe2 } from './poe2-world'
 
 type Heard = { freqs: number[], peak: number, contexts: Array<{ state: string }> }
 type Tap = { tap: Heard, late: number }
+type Played = { freq: number, at: number, end?: number }
 
 // Every sound the page makes, with how loud it got. `late`: ms before each
 // one's clock starts, as with a sound device that was asleep.
@@ -18,6 +19,12 @@ async function listen (page: Page, late = 0) {
     const w = window as unknown as Tap
     w.tap = { freqs: [], peak: 0, contexts: [] }
     w.late = late
+    // Every note over every load of the page, and when the page ended under it.
+    // An empty page has no storage.
+    const store = location.protocol === 'about:' ? null : localStorage
+    const notes = () => JSON.parse(store?.getItem('test-notes') ?? '[]') as Played[]
+    const write = (all: Played[]) => { store?.setItem('test-notes', JSON.stringify(all)) }
+    window.addEventListener('pagehide', () => { write(notes().map(n => n.end ? n : { ...n, end: Date.now() })) })
     const Real = window.AudioContext
     window.AudioContext = class extends Real {
       ear: AnalyserNode
@@ -45,7 +52,7 @@ async function listen (page: Page, late = 0) {
         const start = o.start.bind(o)
         o.start = (at) => {
           w.tap.freqs.push(o.frequency.value)
-          ;(window as unknown as { wokeNote?: (freq: number) => void }).wokeNote?.(o.frequency.value)
+          write([...notes(), { freq: o.frequency.value, at: Date.now() }])
           start(at)
         }
         return o
@@ -136,10 +143,16 @@ const steps = (from: number, to: number) => {
   const all = Array.from({ length: (to - from) / 100 + 1 }, (_, i) => from + i * 100)
   return process.env.WOKE_EVERY_STEP ? all : all.filter((_, i) => i % 5 === 0)
 }
-type Ends = 'reload' | 'crash' | 'browser'
+type Ends = 'reload' | 'twice' | 'crash' | 'browser'
 async function acrossStarts (page: Page, app: FakeApp, ends: Ends, at: number[], freq: number, write: (i: number) => string, shown: (i: number) => Promise<void>) {
-  const notes: number[] = []
-  await page.exposeFunction('wokeNote', (f: number) => { if (f === freq) notes.push(f) })
+  // A page that ends 0.1 s into the sound leaves a click: the next one plays it
+  // again. Up to 0.25 s it can go either way.
+  const times = async () => {
+    // The page can be on its way.
+    const all = await page.evaluate(() => JSON.parse(localStorage.getItem('test-notes') ?? '[]') as Played[]).catch(() => [])
+    const long = all.filter(n => n.freq === freq).map(n => (n.end ?? Infinity) - n.at)
+    return { whole: long.filter(ms => ms > 250).length, cut: long.filter(ms => ms >= 100 && ms <= 250).length }
+  }
   let kept: string | undefined
   if (ends === 'browser') {
     // As the native app does when its browser ends: the page's own storage is
@@ -148,6 +161,8 @@ async function acrossStarts (page: Page, app: FakeApp, ends: Ends, at: number[],
   }
   const wrong: string[] = []
   const comesBack = () => page.addInitScript((text) => {
+    // The empty page between the two has no storage.
+    if (location.protocol === 'about:') return
     const w = window as unknown as { wokeHeard?: string, wokeKeeps: (what: object) => void }
     sessionStorage.clear()
     Object.defineProperty(w, 'wokeHeard', { get: () => text, set: () => {}, configurable: true })
@@ -163,7 +178,7 @@ async function acrossStarts (page: Page, app: FakeApp, ends: Ends, at: number[],
   }
   for (const [i, step] of at.entries()) {
     const end = Math.ceil(Date.now() / 1000) * 1000 + 2000 + (i * 370) % 1000
-    const before = notes.length
+    const before = await times()
     const line = (async () => {
       await new Promise(resolve => setTimeout(resolve, end + step - Date.now()))
       app.appendClientLog([write(i)])
@@ -179,27 +194,43 @@ async function acrossStarts (page: Page, app: FakeApp, ends: Ends, at: number[],
       await new Promise(resolve => setTimeout(resolve, 2000))
       page.goto(url, { waitUntil: 'commit' }).catch(() => {})
     }
-    // What it told until now: a line in its last moments may still be on its way.
-    if (ends === 'browser') await comesBack()
-    if (ends !== 'crash') await page.reload({ waitUntil: 'commit' })
+    if (ends === 'browser') {
+      // The old browser ends first, and the app hands the new one all it was told by then.
+      const url = page.url()
+      await page.goto('about:blank')
+      await comesBack()
+      page.goto(url, { waitUntil: 'commit' }).catch(() => {})
+    }
+    if (ends === 'reload' || ends === 'twice') await page.reload({ waitUntil: 'commit' })
+    if (ends === 'twice') {
+      // Once more soon after: before the page is up, while it reads the log,
+      // or as the sound starts.
+      await new Promise(resolve => setTimeout(resolve, 100 + (i * 230) % 1700))
+      await page.reload({ waitUntil: 'commit' })
+    }
     await line
-    await expect.poll(() => notes.length, { timeout: 15_000 }).toBeGreaterThan(before).catch(() => {})
-    await page.waitForTimeout(900)
-    if (notes.length !== before + 1) wrong.push(`written ${step} ms from the end, ${end % 1000} into the second: ${notes.length - before} times`)
-    else await shown(i)
+    await expect.poll(async () => (await times()).whole, { timeout: 15_000 }).toBeGreaterThan(before.whole).catch(() => {})
+    // Long enough for the page to say it a second time.
+    await page.waitForTimeout(2500)
+    const now = await times()
+    const whole = now.whole - before.whole, cut = now.cut - before.cut
+    if (whole !== 1 && !(whole === 0 && cut === 1)) wrong.push(`written ${step} ms from the end, ${end % 1000} into the second: ${whole} times, ${cut} cut off`)
+    else await shown(i).catch(() => { wrong.push(`written ${step} ms from the end, ${end % 1000} into the second: heard, but not shown on top`) })
   }
   expect(wrong).toEqual([])
 }
 for (const game of ['poe1', 'poe2'] as const) {
-  for (const [ends, name, at] of [
-    ['reload', 'loads again', steps(-1500, 2000)],
-    ['crash', 'crashed', steps(-1500, 3000)],
-    ['browser', 'comes back in a new browser', steps(-1500, 2000)]
-  ] as Array<[Ends, string, number[]]>) {
+  for (const [ends, name, at, late] of [
+    ['reload', 'loads again', steps(-1500, 2000), 0],
+    ['twice', 'loads again twice', steps(-1500, 2000), 0],
+    ['reload', 'loads again, with a sound that starts late,', steps(-1500, 2000), 1200],
+    ['browser', 'comes back in a new browser, as after a switch of games,', steps(-1500, 2000), 0],
+    ['crash', 'crashed', steps(-1500, 3000), 0]
+  ] as Array<[Ends, string, number[], number]>) {
     test(`${game}: a whisper around the moment the page ${name} is heard once`, async ({ overlay, page, fakeApp }) => {
       test.setTimeout(60_000 + at.length * 25_000)
       clear(fakeApp.opts.userData)
-      await listen(page)
+      await listen(page, late)
       await overlay.boot({ game, widgets: [{ wmType: 'woke-trade', ping: true }] })
       await expect.poll(() => fakeApp.logFollowed).toBe(true)
       await page.waitForTimeout(1500)
@@ -302,14 +333,16 @@ test('a big card drawn while the page loads is heard and shown, once', async ({ 
   expect((await heard(page)).freqs).toEqual([660, 880, 1320])
 })
 
-for (const [ends, name, at] of [
-  ['reload', 'loads again', steps(-1500, 2000)],
-  ['crash', 'crashed', steps(-1500, 3000)],
-  ['browser', 'comes back in a new browser', steps(-1500, 2000)]
-] as Array<[Ends, string, number[]]>) {
+for (const [ends, name, at, late] of [
+  ['reload', 'loads again', steps(-1500, 2000), 0],
+  ['twice', 'loads again twice', steps(-1500, 2000), 0],
+  ['reload', 'loads again, with a sound that starts late,', steps(-1500, 2000), 1200],
+  ['browser', 'comes back in a new browser, as after a switch of games,', steps(-1500, 2000), 0],
+  ['crash', 'crashed', steps(-1500, 3000), 0]
+] as Array<[Ends, string, number[], number]>) {
   test(`a big card around the moment the page ${name} is heard once`, async ({ overlay, page, fakeApp }) => {
     test.setTimeout(60_000 + at.length * 25_000)
-    await listen(page)
+    await listen(page, late)
     await overlay.boot({ patch: tracker })
     await expect.poll(() => fakeApp.logFollowed).toBe(true)
     await page.waitForTimeout(1500)
