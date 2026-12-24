@@ -18,6 +18,8 @@ const site = {
   sent: { search: [] as number[], fetch: [] as number[] },
   refused: 0,
   fetches: [] as Array<{ query: string, at: number }>,
+  // When each search came in, by its id. Ids go on counting, so no answer kept from another test fits.
+  searchedAt: new Map<string, { at: number, league: string }>(),
   // Sellers per page: 10 fills the table in two pages, 1 loads all ten.
   sellers: 10,
   currency: 'chaos'
@@ -27,7 +29,9 @@ async function askSite (url: string): Promise<Response> {
   const now = performance.now()
   const { ms, rows } = RULES[kind]
   const hits = site.sent[kind]
-  if (kind === 'fetch') site.fetches.push({ query: /query=(\w+)/.exec(url)![1], at: now })
+  const q = `q${site.searchedAt.size + 1}`
+  if (kind === 'search') site.searchedAt.set(q, { at: now, league: url.split('/').pop()! })
+  else site.fetches.push({ query: /query=(\w+)/.exec(url)![1], at: now })
   const used = rows.map(([, s]) => hits.filter(at => now - at < s * 1000).length)
   const over = rows.some(([max], i) => used[i] >= max)
   hits.push(now)
@@ -39,7 +43,6 @@ async function askSite (url: string): Promise<Response> {
   }
   if (over) { site.refused++; return new Response('{}', { status: 429, headers: { ...headers, 'retry-after': '60' } }) }
   if (kind === 'search') {
-    const q = `q${hits.length}`
     return new Response(JSON.stringify({ id: q, total: 500, result: Array.from({ length: 100 }, (_, i) => `${q}x${i}`) }), { headers })
   }
   const ids = url.split('/fetch/')[1].split('?')[0].split(',')
@@ -60,6 +63,7 @@ vi.mock('@/web/background/IPC', async (original) => {
 describe.each([['poe1', 'items/rare-body-armour-es.txt'], ['poe2', 'poe2/NormalItem.txt']] as const)('%s: many price checks in a row', (game, file) => {
   let TradeListing: any
   let props: Record<string, any>
+  let clearTradeCache: () => void
   let limits: typeof import('@/web/price-check/trade/rate-limits')
   let mounted: ReturnType<typeof mountSetup>
   let league = 0
@@ -67,11 +71,12 @@ describe.each([['poe1', 'items/rare-body-armour-es.txt'], ['poe2', 'poe2/NormalI
   beforeAll(async () => {
     stubPage()
     Data.useGameData(game)
-    await Data.init('en')
+    await Data.init()
     useGameReader(game === 'poe2' ? (await import('@/parser/poe2/steps')).POE2_READER : null)
     const C = await import('@/web/Config')
     await import('@/web/background/Prices')
     limits = await import('@/web/price-check/trade/rate-limits')
+    clearTradeCache = (await import('@/web/price-check/trade/pathofexile-trade')).clearTradeCache
     C.updateConfig(C.defaultConfig())
     TradeListing = (await import('@/web/price-check/trade/TradeListing.vue')).default
     const { createPresets } = await import('@/web/price-check/filters/create-presets')
@@ -85,15 +90,21 @@ describe.each([['poe1', 'items/rare-body-armour-es.txt'], ['poe2', 'poe2/NormalI
     vi.advanceTimersByTime(++days * 86_400_000)
     Object.assign(site, { sent: { search: [], fetch: [] }, refused: 0, fetches: [], sellers: 10, currency: game === 'poe2' ? 'exalted' : 'chaos' })
     for (const rules of Object.values(limits.RATE_LIMIT_RULES)) rules.clear()
+    clearTradeCache()
     mounted = mountSetup(TradeListing, props)
   })
-  afterEach(() => { mounted.unmount(); vi.useRealTimers() })
+  afterEach(async () => {
+    mounted.unmount()
+    // What is still on its way comes in, so that the next test starts with nothing under way.
+    await vi.advanceTimersByTimeAsync(20_000)
+    vi.useRealTimers()
+  })
 
   /** Checks a new item, then lets `seconds` pass. How long it showed neither listings nor a reason. */
-  async function check (seconds: number) {
+  async function check (seconds: number, inLeague?: string) {
     // Another league each time: another item, that no kept answer covers.
     mounted.props.item = { ...props.item }
-    mounted.props.filters = { ...props.filters, trade: { ...props.filters.trade, league: `L${++league}` } }
+    mounted.props.filters = { ...props.filters, trade: { ...props.filters.trade, league: inLeague ?? `L${++league}` } }
     await nextTick()
     mounted.state.execSearch()
     let blank = 0
@@ -114,17 +125,50 @@ describe.each([['poe1', 'items/rare-body-armour-es.txt'], ['poe2', 'poe2/NormalI
     expect(checks.some(c => c.wait)).toBe(true)
     expect(Math.max(...checks.map(c => c.blank))).toBeLessThanOrEqual(1500)
     expect(site.refused).toBe(0)
-    const sentAt = (q: string) => site.sent.search[Number(q.slice(1)) - 1]
-    const forOldItem = site.fetches.filter(f => site.sent.search.some(t => t > sentAt(f.query) && t < f.at))
+    const forOldItem = site.fetches.filter(f => site.sent.search.some(t => t > site.searchedAt.get(f.query)!.at && t < f.at))
     expect(forOldItem).toEqual([])
   })
 
   it('an app started again after a busy few minutes waits no longer than the site asks', async () => {
     const now = performance.now()
-    // 28 of the 30 searches in five minutes, the last of them four minutes ago.
+    // 28 of the 30 searches and 44 of the 50 pages in five minutes, the last of them minutes ago.
     site.sent.search = Array.from({ length: 28 }, (_, i) => now - 290_000 + i * 2000)
-    await check(60)
-    for (let i = 0; i < 10; i++) expect((await check(15)).wait, `check ${i}`).toBeNull()
+    site.sent.fetch = Array.from({ length: 44 }, (_, i) => now - 290_000 + i * 2000)
+    await check(40)
+    for (let i = 0; i < 12; i++) expect((await check(15)).wait, `check ${i}`).toBeNull()
+    expect(site.fetches.length).toBeGreaterThan(20)
+    expect(site.refused).toBe(0)
+  })
+
+  it('a first page that has to wait says so at once, and waits once', async () => {
+    await check(20)
+    // Left before its search was answered: the search is known on return, its pages aren't.
+    await check(0.3)
+    const known = `L${league}`
+    // Two items that load many pages fill the pages' allowance.
+    site.sellers = 1
+    await check(4)
+    await check(5)
+    site.sellers = 10
+    const shown = await check(1, known)
+    const told = Number(/\d+/.exec(shown.wait ?? '')?.[0])
+    expect(told).toBeGreaterThan(1)
+    expect(shown.blank).toBeLessThanOrEqual(300)
+    await vi.advanceTimersByTimeAsync((told + 2) * 1000)
+    expect(mounted.state.limitWait).toBeNull()
+    expect(mounted.state.rows.length).toBeGreaterThan(0)
+    expect(site.refused).toBe(0)
+  })
+
+  it('items checked past while their search waits its turn are never searched for', async () => {
+    for (let i = 0; i < 7; i++) await check(2.2)
+    const before = site.searchedAt.size
+    await check(0.3)
+    await check(0.3)
+    const last = await check(6)
+    const sent = [...site.searchedAt.values()].slice(before).map(s => decodeURIComponent(s.league))
+    expect(sent.filter(l => l !== `L${league}`).length).toBeLessThanOrEqual(1)
+    expect(last.wait ?? mounted.state.rows.length).toBeTruthy()
     expect(site.refused).toBe(0)
   })
 })

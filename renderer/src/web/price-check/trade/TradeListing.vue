@@ -472,8 +472,8 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     leftToLoad.value = src ? Math.max(0, Math.min(src.result.length, API_FETCH_LIMIT) - fetched) : 0
   }
 
-  function readPage (_searchId: number, { id }: SearchResult, ids: string[], mostWait: number) {
-    return requestResults(id, ids, { accountName: AppConfig().accountName, tag: tagOf(), mostWait, isCurrent: () => _searchId === searchId })
+  function readPage (_searchId: number, { id }: SearchResult, ids: string[], mostWait: number, isWanted = () => true) {
+    return requestResults(id, ids, { accountName: AppConfig().accountName, tag: tagOf(), mostWait, isCurrent: () => _searchId === searchId && isWanted() })
   }
 
   function fetchPage (_searchId: number, _searchResult: SearchResult, into: PricingResult[]) {
@@ -518,7 +518,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       pageLoading = false
 
       const request = createTradeRequest(filters, stats)
-      const _searchResult = await requestTradeResultList(request, filters.trade.league, false, false, tagOf())
+      const _searchResult = await requestTradeResultList(request, filters.trade.league, false, false, tagOf(), () => _searchId === searchId)
       if (_searchId !== searchId) {
         return
       }
@@ -532,12 +532,14 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
 
       // first two req are parallel, then sequential on demand
       {
+        // Refused, the first page's wait is told at once, and the second isn't sent.
+        let isRefused = false
         const r1 = (_searchResult.result.length > 0)
           ? readPage(_searchId, _searchResult, _searchResult.result.slice(0, 10), FIRST_PAGE_WAIT_MS)
               .then(results => { if (_searchId === searchId) _fetchResults.push(...results) })
           : Promise.resolve()
         const r2 = (_searchResult.result.length > 10)
-          ? readPage(_searchId, _searchResult, _searchResult.result.slice(10, 20), NEXT_PAGE_WAIT_MS)
+          ? readPage(_searchId, _searchResult, _searchResult.result.slice(10, 20), NEXT_PAGE_WAIT_MS, () => !isRefused)
               .then(results => r1
                 .then(() => { if (_searchId === searchId) _fetchResults.push(...results) }))
           : Promise.resolve()
@@ -545,9 +547,14 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         pageLoading = true
         // woke: a failed second page leaves the first on screen. Loading further pages
         // would leave a hole in the prices, so stop there; Load more asks for it again.
-        const settled = await Promise.allSettled([r1, r2])
+        let failed: { reason: unknown } | null = null
+        try {
+          // It can fail first: its turn to be looked at comes after the first page's.
+          r2.catch(() => {})
+          await r1.catch((err) => { isRefused = true; throw err })
+          await r2
+        } catch (reason) { failed = { reason } }
         if (_searchId === searchId) pageLoading = false
-        const failed = settled.find((page): page is PromiseRejectedResult => page.status === 'rejected')
         if (failed) {
           if (!_fetchResults.length) throw failed.reason
           if (_searchId === searchId) fetched = 10
@@ -657,7 +664,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         const price = (request.query.filters.trade_filters ??= { filters: {} }).filters
         // The price currency the search asked for stays: only the floor is new.
         price.price = { ...price.price, min } as typeof price.price
-        const found = await requestTradeResultList(request, filters.trade.league, false, false, tagOf())
+        const found = await requestTradeResultList(request, filters.trade.league, false, false, tagOf(), () => _searchId === searchId)
         if (_searchId !== searchId) return null
         const shown = new Set(into.map(r => r.id))
         const src: SearchResult = { ...found, result: found.result.filter(id => !shown.has(id)) }

@@ -41,7 +41,7 @@ export function throwIfRestricted (limits: Limits): void {
   if (ms > 0) throw retryAfter(Math.ceil(ms / 1000))
 }
 
-/** Call after `adjustRateLimits`: a 429 becomes the wait the site asked for. */
+/** Call after `noteAnswered`: a 429 becomes the wait the site asked for. */
 export function throwIfRateLimited (limits: Limits, response: Response): void {
   if (response.status !== 429) return
   if (!restrictedMs(limits)) shutOut(limits, UNKNOWN_PENALTY_SECONDS)
@@ -56,30 +56,32 @@ interface SiteRule { max: number, window: number, used: number, penalty: number 
 function siteRules (headers: Headers): SiteRule[] {
   const table = (header: string) => (headers.get(header) ?? '').split(',').map(row => row.split(':').map(Number))
   const names = (headers.get('x-rate-limit-rules') ?? '').split(',').map(name => name.trim()).filter(Boolean)
-  return names.flatMap(name => {
+  // The same rule under two names is one here, as used as the fuller of them.
+  const rules = new Map<string, SiteRule>()
+  for (const name of names) {
     const state = table(`x-rate-limit-${name}-state`)
-    return table(`x-rate-limit-${name}`).map(([max, window], i) => ({
-      max, window, used: state[i]?.[0] || 0, penalty: state[i]?.[2] || 0
-    }))
-  })
+    table(`x-rate-limit-${name}`).forEach(([max, window], i) => {
+      const [used = 0, , penalty = 0] = state[i] ?? []
+      const same = rules.get(`${max}:${window}`)
+      rules.set(`${max}:${window}`, { max, window, used: Math.max(used || 0, same?.used ?? 0), penalty: Math.max(penalty || 0, same?.penalty ?? 0) })
+    })
+  }
+  return [...rules.values()]
 }
 
-/**
- * Takes over the rules and the count an answer came with.
- * @param alone nothing else was asked between this question and its answer, so
- *   the site's count is the whole truth, also when it's lower than the app's
- */
-export function adjustRateLimits (limits: Limits, headers: Headers, alone = false): void {
+// The site starts a window when the request reaches it, later than the app does.
+const latencySeconds = () => AppConfig<PriceCheckWidget>('price-check')!.apiLatencySeconds
+
+/** Takes over the rules and the count an answer came with. */
+export function adjustRateLimits (limits: Limits, headers: Headers): void {
   const told = siteRules(headers)
 
   const penalty = Math.max(Number(headers.get('retry-after')) || 0, ...told.map(rule => rule.penalty))
   if (penalty > 0) shutOut(limits, penalty)
 
-  // The site starts a window when the request reaches it, later than the app does.
-  const latency = AppConfig<PriceCheckWidget>('price-check')!.apiLatencySeconds
   const rules = told
     .filter(rule => rule.max > 0 && rule.window > 0)
-    .map(rule => ({ ...rule, window: rule.window + latency }))
+    .map(rule => ({ ...rule, window: rule.window + latencySeconds() }))
   if (!rules.length) return
 
   const isSame = (a: { max: number, window: number }, b: { max: number, window: number }) =>
@@ -100,10 +102,44 @@ export function adjustRateLimits (limits: Limits, headers: Headers, alone = fals
     // Requests the app doesn't know of (the browser, another app on this
     // connection). The site can count past its own limit; the app stops at it.
     for (let missing = Math.min(rule.used, rule.max) - limit.stack.length; missing > 0; missing--) limit.take()
-    // Requests found out about late (above, or on the app's start) hold their
-    // place for a whole window from then, longer than the site counts them.
-    // The question itself is always counted: a 0 is a count that wasn't sent.
-    if (alone && rule.used > 0) limit.giveBack(limit.stack.length - rule.used)
+  }
+}
+
+// Requests found out about late (on the app's start, or made in the browser)
+// hold their place for a whole window from then, longer than the site counts
+// them. So once every question under way has its answer, the site's count is
+// taken over where it's lower. The highest of those answers: they can cross, and
+// the one the site took last counted all the others.
+interface Burst { open: number, highest: Map<string, number>, allTold: boolean }
+const bursts = new WeakMap<Limits, Burst>()
+const newBurst = (): Burst => ({ open: 0, highest: new Map(), allTold: true })
+
+/** Call as a question takes its turn; `noteAnswered` once its answer is in. */
+export function noteSent (limits: Limits): void {
+  const burst = bursts.get(limits) ?? newBurst()
+  burst.open += 1
+  bursts.set(limits, burst)
+}
+
+/** @param headers the answer's; null when none came */
+export function noteAnswered (limits: Limits, headers: Headers | null): void {
+  if (headers) adjustRateLimits(limits, headers)
+  const burst = bursts.get(limits)
+  if (!burst) return
+  const told = headers ? siteRules(headers) : []
+  // A question always counts itself: a 0 is a count that wasn't sent.
+  if (!told.length || told.some(rule => !rule.used)) burst.allTold = false
+  for (const rule of told) {
+    const key = `${rule.max}:${rule.window}`
+    burst.highest.set(key, Math.max(burst.highest.get(key) ?? 0, rule.used))
+  }
+  burst.open -= 1
+  if (burst.open > 0) return
+  bursts.delete(limits)
+  if (!burst.allTold) return
+  for (const limit of limits) {
+    const used = burst.highest.get(`${limit.max}:${limit.window - latencySeconds()}`)
+    if (used != null) limit.giveBack(limit.stack.length - used)
   }
 }
 

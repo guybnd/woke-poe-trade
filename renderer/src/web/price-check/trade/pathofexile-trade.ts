@@ -106,12 +106,18 @@ export function clearTradeCache () {
 let lastSearchAt = 0
 export function lastTradeSearchAt (): number { return lastSearchAt }
 
+/** Leaves a search or a page unsent when its turn comes after another item was checked. */
+function throwIfStale (isCurrent?: () => boolean): void {
+  if (isCurrent && !isCurrent()) throw new Error('Search replaced by a newer one')
+}
+
 /**
  * @param fresh asks again even when the answer is known (Net worth's Faustus read: your listings change)
  * @param asIs the body is already in this game's own layout (the Claude link's searches)
  * @param tag which tool asks, for the trade allowance card (woke/trade-allowance)
+ * @param isCurrent false once another item is checked: a search still waiting its turn isn't sent
  */
-export async function requestTradeResultList (body: TradeRequest, leagueId: string, fresh = false, asIs = false, tag?: TradeCallTag): Promise<SearchResult> {
+export async function requestTradeResultList (body: TradeRequest, leagueId: string, fresh = false, asIs = false, tag?: TradeCallTag, isCurrent?: () => boolean): Promise<SearchResult> {
   const question = [body, leagueId]
   const known = fresh ? undefined : answers.get<SearchResult>(question)
   if (known) return known
@@ -126,14 +132,12 @@ export async function requestTradeResultList (body: TradeRequest, leagueId: stri
     limits: RATE_LIMIT_RULES.SEARCH,
     // PoE 2's site has its own filter layout (poe2-trade.ts).
     body: asIs ? body : forActiveGame(body),
-    tag
+    tag,
+    beforeSending () { throwIfStale(isCurrent) }
   })
   answers.set(question, found, ANSWER_SECONDS)
   return found
 }
-
-/** Thrown, without sending, when a page's turn comes after another item was checked. */
-export const PAGE_STALE = 'Listings of a search replaced by a newer one'
 
 /**
  * @param opts.isCurrent false once nobody looks at this search any more: its pages aren't sent
@@ -153,9 +157,7 @@ export async function requestResults (
       {
         limits: RATE_LIMIT_RULES.FETCH,
         tag: opts.tag,
-        beforeSending () {
-          if (opts.isCurrent && !opts.isCurrent()) throw new Error(PAGE_STALE)
-        }
+        beforeSending () { throwIfStale(opts.isCurrent) }
       })
     // Null: sold or taken down since the search.
     listings = result.filter(listing => listing != null)

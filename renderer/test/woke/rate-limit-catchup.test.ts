@@ -10,6 +10,7 @@ vi.mock('@/web/Config', () => ({
 
 /* eslint-disable import-x/first */
 import { Host } from '@/web/background/IPC'
+import { askTradeSite } from '@/web/price-check/trade/ask-site'
 import { RATE_LIMIT_RULES, adjustRateLimits } from '@/web/price-check/trade/common'
 /* eslint-enable import-x/first */
 
@@ -34,33 +35,65 @@ describe('rate limit catch-up with the server count', () => {
 })
 
 describe('a server count lower than the app\'s', () => {
-  beforeEach(() => { RATE_LIMIT_RULES.SEARCH.clear() })
-
-  it('is taken over when nothing else was asked meanwhile', () => {
-    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(6))
-    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(2), true)
-    expect(left()).toBe(6)
-  })
-
-  it('is left alone when answers may have crossed, or when no count came', () => {
-    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(6))
-    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(2))
-    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(0), true)
-    expect(left()).toBe(2)
-  })
-
-  it('from two questions asked at once never frees a place, whichever answer comes first', async () => {
-    const { askTradeSite } = await import('@/web/price-check/trade/ask-site')
-    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(0))
-    const answers: Array<(r: Response) => void> = []
+  const answers: Array<(r: Response) => void> = []
+  beforeEach(() => {
+    RATE_LIMIT_RULES.SEARCH.clear()
+    answers.length = 0
     vi.spyOn(Host, 'proxy').mockImplementation(() => new Promise(resolve => { answers.push(resolve) }))
-    const answer = (used: number) => new Response('{}', { headers: reply(used) })
-    const both = [1, 2].map(() => askTradeSite('/x', { limits: RATE_LIMIT_RULES.SEARCH }))
-    await vi.waitFor(() => { expect(answers).toHaveLength(2) })
-    answers[1](answer(2))
-    await both[1]
-    answers[0](answer(1))
-    await both[0]
+  })
+  const answer = (used: number) => new Response('{}', { headers: reply(used) })
+  const ask = () => askTradeSite('/x', { limits: RATE_LIMIT_RULES.SEARCH })
+  const sent = (count: number) => vi.waitFor(() => { expect(answers).toHaveLength(count) })
+
+  it('is taken over once the question has its answer', async () => {
+    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(6))
+    const asked = ask()
+    await sent(1)
+    answers[0](answer(2))
+    await asked
     expect(left()).toBe(6)
+  })
+
+  it('is taken over from two questions at once, by the higher count, whichever answer comes first', async () => {
+    for (const order of [[0, 1], [1, 0]]) {
+      RATE_LIMIT_RULES.SEARCH.clear()
+      answers.length = 0
+      adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(6))
+      const both = [ask(), ask()]
+      await sent(2)
+      for (const i of order) {
+        answers[i](answer([2, 3][i]))
+        await both[i]
+        // Nothing is given back while the other is still under way.
+        if (i === order[0]) expect(left()).toBe(0)
+      }
+      expect(left()).toBe(5)
+    }
+  })
+
+  it('is left alone when an answer had no count', async () => {
+    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(5))
+    const both = [ask(), ask()]
+    await sent(2)
+    answers[0](new Response('{}'))
+    answers[1](answer(2))
+    await Promise.all(both)
+    expect(left()).toBe(1)
+  })
+
+  it('of a rule the site names twice is the fuller one', async () => {
+    const asked = ask()
+    await sent(1)
+    answers[0](new Response('{}', {
+      headers: {
+        'x-rate-limit-rules': 'Ip,Account',
+        'x-rate-limit-ip': '8:10:60',
+        'x-rate-limit-ip-state': '7:10:0',
+        'x-rate-limit-account': '8:10:60',
+        'x-rate-limit-account-state': '1:10:0'
+      }
+    }))
+    await asked
+    expect(left()).toBe(1)
   })
 })
