@@ -52,8 +52,7 @@ impl Reports {
     }
     fn write(&self, report: &Value) {
         let Some(id) = report["id"].as_str() else { return };
-        let _ = std::fs::create_dir_all(&self.folder);
-        let _ = std::fs::write(self.folder.join(format!("{id}.json")), serde_json::to_vec_pretty(report).unwrap_or_default());
+        let _ = woke_base::file::keep(&self.folder.join(format!("{id}.json")), &serde_json::to_vec_pretty(report).unwrap_or_default());
         for old in self.files().into_iter().skip(KEEP) { let _ = std::fs::remove_file(self.folder.join(old)); }
     }
 
@@ -71,17 +70,6 @@ impl Reports {
             "electron": "native", "os": self.desk.system(), "log": self.log.to_send(60), "rendererErrors": errors, "session": self.session, "seen": kind == "manual",
             "game": if (self.poe2)() { "poe2" } else { "poe1" }
         })
-    }
-    /// From here on a panic anywhere in the app leaves a report.
-    pub fn catch_panics(self: &Arc<Self>) {
-        let (this, usual) = (Arc::downgrade(self), std::panic::take_hook());
-        std::panic::set_hook(Box::new(move |info| {
-            if let Some(this) = this.upgrade() {
-                let said = info.payload().downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_default();
-                this.broke("main-error", &format!("Error in the app: {said}"), &format!("{info}\n{}", std::backtrace::Backtrace::force_capture()));
-            }
-            usual(info);
-        }));
     }
 
     fn unseen(&self) -> Vec<Value> {

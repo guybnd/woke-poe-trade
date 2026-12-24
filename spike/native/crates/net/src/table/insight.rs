@@ -10,13 +10,7 @@ use std::collections::{HashMap, HashSet};
 
 /// The middle value, the mean of the two middle ones for an even count; NaN for none.
 pub fn median(values: &[f64]) -> f64 {
-    if values.is_empty() {
-        return f64::NAN;
-    }
-    let mut s = values.to_vec();
-    s.sort_by(f64::total_cmp);
-    let mid = s.len() / 2;
-    if s.len() % 2 == 1 { s[mid] } else { (s[mid - 1] + s[mid]) / 2.0 }
+    woke_base::num::median(values).unwrap_or(f64::NAN)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]

@@ -148,17 +148,19 @@ impl Panel {
         let name: String = field.read(cx).text().trim().chars().take(24).collect();
         let kit = self.kit.clone();
         let name = if name.is_empty() { kit.maps.set().next_template_name() } else { name };
-        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+        let ms = woke_base::time::now_ms() as u64;
         kit.maps.change(|set| self.strip_edit(|s, at| s.save(at, set, &name, ms)));
         self.changed(cx);
     }
     fn drop_template(&mut self, id: &str, cx: &mut Context<Self>) {
         self.maps.deleted = self.kit.maps.change(|set| set.delete_template(id));
+        self.maps.deletes += 1;
+        let mine = self.maps.deletes;
         self.maps.picked_since = false;
         self.changed(cx);
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(8)).await;
-            let _ = this.update(cx, |this, cx| { this.maps.deleted = None; cx.notify() });
+            let _ = this.update(cx, |this, cx| if this.maps.deletes == mine { this.maps.deleted = None; cx.notify() });
         }).detach();
     }
     fn undo_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {

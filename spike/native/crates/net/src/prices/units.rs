@@ -54,18 +54,12 @@ impl Rates {
         some(self.exalt).filter(|_| self.pick != PriceUnit::Chaos)
     }
 
-    pub fn small_label(&self) -> &'static str {
-        if self.small_exalt().is_some() { "ex" } else { "c" }
-    }
     /// What follows a small-unit number written tight: "40c", "40 ex".
     pub fn small_suffix(&self) -> &'static str {
         if self.small_exalt().is_some() { " ex" } else { "c" }
     }
     pub fn to_small(&self, chaos: f64) -> f64 {
         self.small_exalt().map_or(chaos, |e| chaos / e)
-    }
-    pub fn from_small(&self, n: f64) -> f64 {
-        self.small_exalt().map_or(n, |e| n * e)
     }
 
     /// One price, or the two ends of a range, in the unit it reads best in.

@@ -1,6 +1,8 @@
 //! `new Date(y, m, d, h, min, s).getTime()`: a time on the PC's own clock.
 //! Game log lines carry no zone, so every line's time goes through here.
 use std::cell::Cell;
+use woke_base::time::{civil_from_days, days_from_civil};
+pub use woke_base::time::{iso, utc_date};
 
 const MIN: i64 = 60;
 const DAY: i64 = 86_400;
@@ -34,16 +36,6 @@ fn offset_at(utc: i64) -> i64 {
     }
 }
 
-fn days(y: i64, m: i64, d: i64) -> i64 {
-    // Months past 12 run into the next year, as in JavaScript.
-    let (y, m) = (y + (m - 1).div_euclid(12), (m - 1).rem_euclid(12) + 1);
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
-    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
-}
-
 /// The offset of a local time. When the clock goes back and a time comes twice,
 /// the first; when it jumps over one, the offset from before the jump.
 fn offset_of(local: i64) -> i64 {
@@ -58,7 +50,9 @@ pub fn local_ms(y: i64, m: i64, d: i64, h: i64, min: i64, s: i64) -> i64 {
     // inside one.
     thread_local!(static LAST: Cell<(i64, i64)> = const { Cell::new((i64::MIN, 0)) });
     let y = if y < 100 { y + 1900 } else { y };
-    let local = days(y, m, d) * DAY + h * 3600 + min * MIN + s;
+    // Months past 12 run into the next year, as in JavaScript.
+    let (y, m) = (y + (m - 1).div_euclid(12), (m - 1).rem_euclid(12) + 1);
+    let local = days_from_civil(y, m, d) * DAY + h * 3600 + min * MIN + s;
     let quarter = local.div_euclid(15 * MIN);
     let (last, offset) = LAST.get();
     let offset = if last == quarter { offset } else { offset_of(local) };
@@ -69,18 +63,5 @@ pub fn local_ms(y: i64, m: i64, d: i64, h: i64, min: i64, s: i64) -> i64 {
 /// Year, month and day on the PC's clock.
 pub fn local_date(ms: i64) -> (i64, i64, i64) {
     let s = ms.div_euclid(1000);
-    woke_net::js::civil_from_days((s + offset_at(s)).div_euclid(DAY))
-}
-
-/// "2026-11-17": the UTC day, as `toISOString` starts.
-pub fn utc_date(ms: f64) -> String {
-    let (y, m, d) = woke_net::js::civil_from_days((ms / 86_400_000.).floor() as i64);
-    format!("{y:04}-{m:02}-{d:02}")
-}
-
-/// `new Date(ms).toISOString()`.
-pub fn iso(ms: i64) -> String {
-    let t = ms.rem_euclid(DAY * 1000);
-    let (s, ms_) = (t / 1000, t % 1000);
-    format!("{}T{:02}:{:02}:{:02}.{ms_:03}Z", utc_date(ms as f64), s / 3600, s / 60 % 60, s % 60)
+    civil_from_days((s + offset_at(s)).div_euclid(DAY))
 }

@@ -13,7 +13,6 @@ use crate::store;
 use gpui::{AnyElement, AnyView, App, Context, Div, Task, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::sync::Arc;
 use woke_loot::edits::{Edit, Home, What, homes, rehome};
 use woke_loot::history::is_whole;
 use woke_loot::names::describe_edit;
@@ -48,7 +47,7 @@ impl History {
         if self.p.nav.read(cx).tab != Tab::History { return }
         let f = self.p.filter.read(cx);
         let Some(b) = f.built.clone() else { return };
-        let at = Arc::as_ptr(&b) as usize;
+        let at = f.stamp().1;
         if self.of == at { return }
         self.of = at;
         let edits = f.cfg.edits.clone();

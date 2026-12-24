@@ -7,10 +7,16 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use woke_net::cookies::{Jar, SESSION};
-use woke_net::http::{Headers, Request, Response, Transport};
+use woke_net::http::{Headers, Request, Response, SITE_LIMIT, Transport, Until, within};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Mood { Fine, Limited, Challenge, Blocked, Down, Maintenance }
+
+/// How an answer never comes to its end: not a byte, its headers only, or its
+/// headers and then a byte now and then.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Stall { Silent, Headers, Trickle }
+pub const STALLS: [Stall; 3] = [Stall::Silent, Stall::Headers, Stall::Trickle];
 
 #[derive(Clone, Debug)]
 pub struct Asked { pub host: String, pub path: String, pub cookie: Option<String> }
@@ -29,6 +35,8 @@ pub struct World {
     /// An answer to a path that has this in it waits.
     pub holds: Option<String>,
     pub held: usize,
+    /// An answer to a path that has this in it stalls, for as long as this is set.
+    pub stalls: Option<(String, Stall)>,
     pub asked: Vec<Asked>,
 }
 
@@ -37,7 +45,7 @@ pub struct Site(pub Arc<(Mutex<World>, Condvar)>, pub u16);
 
 impl Site {
     pub fn new() -> Site {
-        let world = World { mood: Mood::Fine, account_mood: None, sessions: HashMap::new(), private: false, busy_for: None, gives: None, holds: None, held: 0, asked: vec![] };
+        let world = World { mood: Mood::Fine, account_mood: None, sessions: HashMap::new(), private: false, busy_for: None, gives: None, holds: None, held: 0, stalls: None, asked: vec![] };
         let server = TcpListener::bind("127.0.0.1:0").unwrap();
         let site = Site(Arc::new((Mutex::new(world), Condvar::new())), server.local_addr().unwrap().port());
         let it = site.clone();
@@ -54,7 +62,9 @@ impl Site {
     pub fn session(&self, cookie: &str, account: Option<&str>) { self.set(|w| { w.sessions.insert(cookie.into(), account.map(Into::into)); }) }
     pub fn end(&self, cookie: &str) { self.set(|w| { w.sessions.remove(cookie); }) }
     pub fn asked(&self, part: &str) -> Vec<Asked> { self.0.0.lock().unwrap().asked.iter().filter(|a| a.path.contains(part)).cloned().collect() }
-    pub fn wire(&self) -> Arc<Wire> { Arc::new(Wire { port: self.1, jar: Jar::default() }) }
+    pub fn wire(&self) -> Arc<Wire> { self.wire_for(SITE_LIMIT) }
+    /// `limit`: what a call gets, in place of the app's own.
+    pub fn wire_for(&self, limit: Duration) -> Arc<Wire> { Arc::new(Wire { port: self.1, jar: Arc::default(), limit }) }
     pub fn until_held(&self) { until("a held call", || self.0.0.lock().unwrap().held > 0) }
 
     fn serve(&self, mut s: TcpStream) {
@@ -91,6 +101,18 @@ impl Site {
             w = self.0.1.wait_while(w, |w| w.holds.is_some()).unwrap();
             w.held -= 1;
         }
+        if let Some((_, how)) = w.stalls.clone().filter(|(part, _)| path.contains(part.as_str())) {
+            w.held += 1;
+            drop(w);
+            // More is promised than ever comes, and what did come reads as a refusal.
+            if how != Stall::Silent { let _ = write!(s, "HTTP/1.1 401 X\r\nContent-Length: 1000000\r\n\r\n"); }
+            while self.0.0.lock().unwrap().stalls.is_some() {
+                if how == Stall::Trickle && s.write_all(b" ").is_err() { break }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            self.0.0.lock().unwrap().held -= 1;
+            return;
+        }
         drop(w);
         let _ = write!(s, "HTTP/1.1 {status} X\r\n{}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", headers.join("\r\n"), body.len());
     }
@@ -118,7 +140,12 @@ fn answer(w: &World, method: &str, path: &str, cookie: Option<&str>, body: &str)
         },
         "/login" => page(200, "", "<title>Log in</title><a href=/signed>Sign in</a><script>setTimeout(()=>location='/signed',300)</script>"),
         // Only the real window comes here (examples/window.rs).
-        "/signed" => page(200, "Set-Cookie: POESESSID=made-up-login; Path=/; HttpOnly", "<title>Signed in</title>Signed in"),
+        "/signed" => page(200, "Set-Cookie: POESESSID=made-up-login; Path=/; HttpOnly; Max-Age=86400", "<title>Signed in</title>Signed in"),
+        "/visits" => page(200, "Set-Cookie: POESESSID=made-up-visitor; Path=/; HttpOnly; Max-Age=86400", "<title>A visit</title>A visit"),
+        // The trade site's own pages, for the real browser (examples/tool.rs).
+        _ if route.starts_with("/trade/") || route.starts_with("/trade2/") => page(200, "", &trade_page(path, account.as_deref())),
+        "/elsewhere" => page(200, "", "<title>elsewhere</title><script>fetch('/read?'+encodeURIComponent(document.cookie))</script>Another site"),
+        "/frames" => page(200, "", &format!("<title>frames</title><iframe src='{}'></iframe>", path.split_once("?of=").map_or("", |p| p.1))),
         _ if route.contains("/search/") => json(200, r#"{"id":"Q","total":1,"result":["i0"]}"#.into()),
         _ if route.contains("/fetch/") => {
             // The pass only comes to those signed in.
@@ -135,29 +162,53 @@ fn answer(w: &World, method: &str, path: &str, cookie: Option<&str>, body: &str)
     }
 }
 
-/// `WinHttp` in small: plain HTTP to the made-up site, whatever host is asked for.
-pub struct Wire { port: u16, jar: Jar }
+/// Says who is signed in, has two results, and does what its address says after
+/// `do=`: `to=` goes there, `pop=` opens a window on it.
+fn trade_page(path: &str, account: Option<&str>) -> String {
+    let who = account.map_or("visitor".into(), |a| format!("in as {a}"));
+    let does = if let Some((_, url)) = path.split_once("?to=") { format!("setTimeout(()=>location='{url}',500)") }
+        else if let Some((_, url)) = path.split_once("?pop=") { format!("window.open('{url}')") } else { String::new() };
+    format!("<title>{who}</title><body style='margin:0;background:#1e90b4'><div class=resultset><div class=row data-id=1>a</div><div class=row data-id=2>b</div></div><script>{does}</script>")
+}
+
+/// `WinHttp` in small: plain HTTP to the made-up site, whatever host is asked
+/// for, with the app's own limit on a call.
+pub struct Wire { port: u16, jar: Arc<Jar>, limit: Duration }
 impl Transport for Wire {
     fn jar(&self) -> Option<&Jar> { Some(&self.jar) }
     fn send(&self, req: &Request) -> Result<Response, String> {
-        let no = |e: std::io::Error| format!("Failed to fetch: {e}");
-        let (cookies, turn) = self.jar.header_now(&req.host, &req.path);
-        let mut s = TcpStream::connect(("127.0.0.1", self.port)).map_err(no)?;
-        let body = req.body.clone().unwrap_or_default();
-        let mut head = format!("{} {} HTTP/1.1\r\nHost: {}\r\nContent-Length: {}\r\n", if req.body.is_some() { "POST" } else { "GET" }, req.path, req.host, body.len());
-        if let Some(c) = cookies { head += &format!("Cookie: {c}\r\n") }
-        s.write_all(format!("{head}\r\n{body}").as_bytes()).map_err(no)?;
-        let mut all = vec![];
-        s.read_to_end(&mut all).map_err(no)?;
-        let at = all.windows(4).position(|w| w == b"\r\n\r\n").ok_or("Failed to fetch")?;
-        let head = String::from_utf8_lossy(&all[..at]).into_owned();
-        let mut lines = head.split("\r\n");
-        let status = lines.next().unwrap().split(' ').nth(1).unwrap().parse().unwrap();
-        let mut headers = Headers::new(lines.filter_map(|l| l.split_once(": ")));
-        for (_, set) in headers.0.iter().filter(|(k, _)| k == "set-cookie") { self.jar.take_for(&req.host, set, turn) }
-        headers.0.retain(|(k, _)| k != "set-cookie");
-        Ok(Response { status, headers, body: all[at + 4..].to_vec() })
+        let (port, jar, ask) = (self.port, self.jar.clone(), req.clone());
+        within(&req.host, Some(self.limit), move |until| call(port, &jar, &ask, until))
     }
+}
+fn call(port: u16, jar: &Jar, req: &Request, until: &Until) -> Result<Response, String> {
+    let no = |e: std::io::Error| format!("Failed to fetch: {e}");
+    let (cookies, turn) = jar.header_now(&req.host, &req.path);
+    let mut s = TcpStream::connect(("127.0.0.1", port)).map_err(no)?;
+    let body = req.body.clone().unwrap_or_default();
+    let mut head = format!("{} {} HTTP/1.1\r\nHost: {}\r\nContent-Length: {}\r\n", if req.body.is_some() { "POST" } else { "GET" }, req.path, req.host, body.len());
+    if let Some(c) = cookies { head += &format!("Cookie: {c}\r\n") }
+    s.write_all(format!("{head}\r\n{body}").as_bytes()).map_err(no)?;
+    let mut all = vec![];
+    s.set_read_timeout(Some(Duration::from_millis(20))).map_err(no)?;
+    let mut some = [0; 4096];
+    loop {
+        if until.over() { return Err("Failed to fetch".into()) }
+        match s.read(&mut some) {
+            Ok(0) => break,
+            Ok(n) => all.extend(&some[..n]),
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
+            Err(e) => return Err(no(e)),
+        }
+    }
+    let at = all.windows(4).position(|w| w == b"\r\n\r\n").ok_or("Failed to fetch")?;
+    let head = String::from_utf8_lossy(&all[..at]).into_owned();
+    let mut lines = head.split("\r\n");
+    let status = lines.next().unwrap().split(' ').nth(1).unwrap().parse().unwrap();
+    let mut headers = Headers::new(lines.filter_map(|l| l.split_once(": ")));
+    for (_, set) in headers.0.iter().filter(|(k, _)| k == "set-cookie") { jar.take_for(&req.host, set, turn) }
+    headers.0.retain(|(k, _)| k != "set-cookie");
+    Ok(Response { status, headers, body: all[at + 4..].to_vec() })
 }
 
 /// No site at all.

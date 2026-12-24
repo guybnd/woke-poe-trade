@@ -51,5 +51,5 @@ try {
   await sleep(75000); split('75 s after every window was opened and closed')
   if (rounds === '3') { await round(2); await round(3) } else throw new Error('one round only, done'); await sleep(75000); split('75 s after the third round')
 } catch (e) { console.log('FAILED', e.message) }
-for (const l of a.log) if (/memory|holds|panic|Nobody|exit|ended by itself/.test(l)) console.log('  ' + l.slice(0, 260))
+for (const l of a.log) if (/memory|holds|tools: drawn|panic|Nobody|exit|ended by itself/.test(l)) console.log('  ' + l.slice(0, 260))
 await a.end(); process.exit()

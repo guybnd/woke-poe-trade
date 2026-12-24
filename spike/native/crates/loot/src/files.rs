@@ -5,8 +5,8 @@ use crate::js;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::thread::sleep;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
+use woke_base::file::{How, LONG, beside, patient, whole};
 
 const ONLINE: &str = "OnlineFilters";
 const MAX_ONLINE: u64 = 8 * 1024 * 1024;
@@ -82,43 +82,12 @@ pub fn read(dir: &Path, name: &str, online: bool) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
 }
 
-/// Held open for a moment by the game or a virus scanner.
-fn held(e: &io::Error) -> bool {
-    e.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33)))
-}
-/// A file's bytes, waiting out a moment in which another program holds it.
-pub fn bytes(path: &Path) -> io::Result<Vec<u8>> {
-    for wait in [50, 150, 400] {
-        match fs::read(path) {
-            Err(e) if held(&e) => sleep(Duration::from_millis(wait)),
-            done => return done,
-        }
-    }
-    fs::read(path)
-}
-fn save(tmp: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut f = File::create(tmp)?;
-    f.write_all(bytes)?;
-    f.sync_all()?;
-    drop(f);
-    for wait in [50, 150, 400, 1000] {
-        match fs::rename(tmp, path) {
-            Err(e) if held(&e) => sleep(Duration::from_millis(wait)),
-            done => return done,
-        }
-    }
-    fs::rename(tmp, path)
-}
+/// A file's bytes, waiting out a moment in which the game or a virus scanner holds it.
+pub fn bytes(path: &Path) -> io::Result<Vec<u8>> { patient(&[50, 150, 400], || fs::read(path)) }
 /// Writes beside the file, then swaps it in: whoever reads it, and a crash at
 /// any moment, finds the old file or the new one, never half of one.
 pub fn put(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let done = save(Path::new(&tmp), path, bytes);
-    if done.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    done
+    whole(path, &How { beside: &beside(path, ".tmp"), waits: LONG, flush: true }, |f| f.write_all(bytes)).map_err(|e| e.1)
 }
 /// Writes a filter as `put` does. True when the file is new.
 pub fn write(dir: &Path, name: &str, text: &str) -> io::Result<bool> {

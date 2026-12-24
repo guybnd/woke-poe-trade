@@ -6,6 +6,7 @@ use crate::js;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::LazyLock;
+use woke_base::text::capital;
 use woke_core::GameData;
 use woke_core::data::{Decimals, StatOrGroup};
 use woke_core::parser::ParsedItem;
@@ -266,8 +267,7 @@ pub fn column_label(stat_ref: &str) -> String {
         .split(|c: char| !c.is_ascii_alphabetic())
         .find(|w| !w.is_empty() && !LABEL_FILLER.contains(&w.to_ascii_lowercase().as_str()))
         .unwrap_or(stat_ref);
-    let mut chars = word.chars().take(LABEL_MAX);
-    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+    capital(&word.chars().take(LABEL_MAX).collect::<String>())
 }
 
 /// An id without its search hint: "{empty}fractured.stat_1".
@@ -648,18 +648,7 @@ pub struct Tone {
 /// This far from yours, as a share of it, gets the full colour.
 const FULL_AT: f64 = 0.05;
 
-fn round_roll(value: f64, dp: bool, places: Option<u8>) -> f64 {
-    let places = match (places, value.abs()) {
-        (Some(n), _) => i32::from(n),
-        (None, a) if !dp || a >= 10.0 => 0,
-        (None, a) if a < 2.3 => 2,
-        _ => 1,
-    };
-    let rounding = 10f64.powi(places);
-    // 1.15 * 100 is 114.999...: a nudge away from zero keeps the float error out.
-    let scaled = value * rounding;
-    (scaled + js::sign(scaled) * 1e-9).trunc() / rounding
-}
+fn round_roll(value: f64, dp: bool, places: Option<u8>) -> f64 { places.map_or(Decimals::Flag(dp), Decimals::Places).round(value) }
 
 const STAT_WIDTH: f64 = 50.0;
 const MORE_WIDTH: f64 = 22.0;

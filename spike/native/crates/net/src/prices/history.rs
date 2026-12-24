@@ -326,14 +326,17 @@ struct State {
 pub struct History {
     client: Client,
     file: Arc<PathBuf>,
+    /// Never held while poe.ninja is asked: the window reads it.
     state: Arc<Mutex<State>>,
+    /// One item at a time, so a second ask finds the first one's answer.
+    turn: Arc<Mutex<()>>,
 }
 
 impl History {
     pub fn new(client: &Client, store_dir: &Path) -> Self {
         let file = store_dir.join("ninja-daily.json");
         let store = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        History { client: client.clone(), file: Arc::new(file), state: Arc::new(Mutex::new(State { store, ..Default::default() })) }
+        History { client: client.clone(), file: Arc::new(file), state: Arc::new(Mutex::new(State { store, ..Default::default() })), turn: Arc::default() }
     }
 
     /// Milliseconds until poe.ninja is asked again after a 429 (0: not paused).
@@ -345,7 +348,7 @@ impl History {
     pub fn league_prices(&self, item: NinjaItem) -> Job<Vec<Point>> {
         let me = self.clone();
         let ask = Ask { item, running: true, in_divines: false, no_days: false };
-        self.client.job(move |c, cancel| me.ask(c, &mut lock(&me.state), &ask, cancel))
+        self.client.job(move |c, cancel| { let _one = lock(&me.turn); me.ask(c, &ask, cancel) })
     }
 
     /// Last league's prices on this league's days. `item.league`: the league
@@ -362,7 +365,7 @@ impl History {
             }
             let Some(last) = last_league(&item.league, started_at, poe2).filter(|_| !item.id.is_empty()) else { return Ok(None) };
             let ask = Ask { item: NinjaItem { league: last.league.clone(), ..item }, running: false, in_divines: poe2, no_days: false };
-            let mut points = me.ask(c, &mut lock(&me.state), &ask, cancel)?;
+            let mut points = { let _one = lock(&me.turn); me.ask(c, &ask, cancel)? };
             if let Some(rate) = rate.filter(|_| poe2) {
                 points.iter_mut().for_each(|p| p.chaos = js::precision(p.chaos * rate, 6));
             }
@@ -370,12 +373,13 @@ impl History {
         })
     }
 
-    /// One at a time, so a second ask for an item finds the first one's answer.
-    fn ask(&self, c: &Inner, s: &mut State, x: &Ask, cancel: &Cancel) -> Result<Vec<Point>, String> {
+    /// With `turn` in hand.
+    fn ask(&self, c: &Inner, x: &Ask, cancel: &Cancel) -> Result<Vec<Point>, String> {
         let now = c.clock.wall();
         let day = utc_day(now);
         let i = &x.item;
         let key = format!("{}{}{}|{}|{}", if i.poe2 { "poe2|" } else { "" }, if x.in_divines { "div|" } else { "" }, i.league, i.kind, i.id);
+        let s = lock(&self.state);
         let kept = if x.running { &s.store.league } else { &s.store.last };
         if let Some((_, k)) = kept.iter().find(|(k, v)| *k == key && v.d == day) {
             return Ok(k.p.iter().map(|&(ts, chaos)| Point { ts, chaos }).collect());
@@ -386,6 +390,7 @@ impl History {
         if s.failed.get(&key) == Some(&day) {
             return Err("poe.ninja failed this item today".into());
         }
+        drop(s);
         let mut points = vec![];
         for path in details_paths(&i.league, &i.kind, &i.id, i.poe2) {
             if cancel.is_cancelled() {
@@ -396,25 +401,26 @@ impl History {
                 404 => continue,
                 429 => {
                     // 1 minute, doubling to an hour.
+                    let mut s = lock(&self.state);
                     s.busy = (s.busy.0 + 1, now + (60_000.0 * 2f64.powi(s.busy.0)).min(3_600_000.0));
                     return Err("poe.ninja answered 429".into());
                 }
                 status if status >= 500 => {
-                    s.failed.insert(key, day);
+                    lock(&self.state).failed.insert(key, day);
                     return Err(format!("poe.ninja answered {status}"));
                 }
                 status if !answer.ok() => return Err(format!("poe.ninja answered {status}")),
                 _ => {}
             }
-            s.busy = (0, 0.0);
+            lock(&self.state).busy = (0, 0.0);
             let body: Value = answer.json()?;
             let mut reading = Reading { poe2: i.poe2, now: x.running.then_some(now), in_divines: x.in_divines, pair_days: None };
-            let mut days_of = |id: &str| {
+            let days_of = |id: &str| {
                 if i.id == id {
                     return Days::new();
                 }
                 let item = NinjaItem { kind: "Currency".into(), id: id.into(), ..i.clone() };
-                let points = self.ask(c, s, &Ask { item, no_days: true, ..x.clone() }, cancel).unwrap_or_default();
+                let points = self.ask(c, &Ask { item, no_days: true, ..x.clone() }, cancel).unwrap_or_default();
                 points.into_iter().map(|p| (utc_day(p.ts), p.chaos)).collect()
             };
             match busiest_pair(&body, i.poe2) {
@@ -432,15 +438,16 @@ impl History {
             points = details_points(&body, &reading);
             break;
         }
-        let (list, max) = if x.running { (&mut s.store.league, 100) } else { (&mut s.store.last, 300) };
+        let mut s = lock(&self.state);
+        let store = &mut s.store;
+        let (list, max) = if x.running { (&mut store.league, 100) } else { (&mut store.last, 300) };
         list.retain(|(k, v)| v.d == day && *k != key);
         let extra = (list.len() + 1).saturating_sub(max);
         list.drain(..extra);
         list.push((key, Kept { d: day, p: points.iter().map(|p| (p.ts, p.chaos)).collect() }));
-        if let (Some(dir), Ok(json)) = (self.file.parent(), serde_json::to_vec(&s.store)) {
-            let _ = std::fs::create_dir_all(dir);
-            let _ = std::fs::write(&*self.file, json);
-        }
+        let json = serde_json::to_vec(&s.store);
+        drop(s);
+        if let Ok(json) = json { let _ = woke_base::file::cache(&self.file, &json); }
         Ok(points)
     }
 }
