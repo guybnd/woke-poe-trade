@@ -7340,6 +7340,7 @@ dependencies = [
  "woke-install",
  "woke-live",
  "woke-loot",
+ "woke-made-up",
  "woke-net",
  "woke-over",
  "woke-pages",
@@ -7370,6 +7371,7 @@ dependencies = [
  "woke-base",
  "woke-core",
  "woke-home",
+ "woke-made-up",
  "woke-net",
  "woke-prefs-lock",
 ]
@@ -7453,6 +7455,7 @@ dependencies = [
  "woke-core",
  "woke-home",
  "woke-loot",
+ "woke-made-up",
  "woke-net",
  "woke-panel",
  "woke-pob",
@@ -7462,6 +7465,9 @@ dependencies = [
 [[package]]
 name = "woke-home"
 version = "0.0.0"
+dependencies = [
+ "woke-made-up",
+]
 
 [[package]]
 name = "woke-install"
@@ -7474,6 +7480,7 @@ dependencies = [
  "windows 0.62.2",
  "woke-base",
  "woke-home",
+ "woke-made-up",
 ]
 
 [[package]]
@@ -7525,7 +7532,15 @@ dependencies = [
  "serde",
  "serde_json",
  "woke-base",
+ "woke-made-up",
  "woke-net",
+]
+
+[[package]]
+name = "woke-made-up"
+version = "0.0.0"
+dependencies = [
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7573,6 +7588,7 @@ dependencies = [
  "webview2-com",
  "windows 0.62.2",
  "woke-base",
+ "woke-made-up",
  "woke-net",
  "woke-price",
  "woke-settings",
@@ -7613,6 +7629,7 @@ dependencies = [
  "woke-base",
  "woke-core",
  "woke-home",
+ "woke-made-up",
  "woke-net",
 ]
 
@@ -7664,6 +7681,7 @@ dependencies = [
  "woke-choices",
  "woke-home",
  "woke-loot",
+ "woke-made-up",
  "woke-net",
  "woke-pages",
  "woke-prefs-lock",
@@ -7680,6 +7698,7 @@ dependencies = [
  "woke-background",
  "woke-core",
  "woke-home",
+ "woke-made-up",
  "woke-net",
  "woke-pages",
  "woke-web",
@@ -7714,6 +7733,7 @@ version = "0.0.0"
 dependencies = [
  "webview2-com",
  "windows 0.62.2",
+ "woke-made-up",
  "woke-net",
 ]
 

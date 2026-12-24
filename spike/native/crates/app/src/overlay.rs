@@ -29,7 +29,7 @@ mod item_ties;
 mod kept;
 mod leagues;
 mod looks;
-mod loot_ties;
+pub(crate) mod loot_ties;
 mod loot_window;
 mod marks;
 mod new_data;

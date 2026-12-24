@@ -20,6 +20,11 @@ one above it, the game's in My Games (OneDrive's too), what today's app, Awakene
 `WOKE_NATIVE_KEPT` alone makes no test: the starter and start.cmd set it for a
 player too.
 
+An app built to be tried out on a player's PC (`--features test-build`,
+`crates/made-up`) goes before all of this: its folders are built in, and
+neither these variables nor `--title` move them. `at` gives its made-up PC,
+`allow` takes only paths in its own folders.
+
 ## Every place that asks Windows
 
 | Where | Asks for | In a test |

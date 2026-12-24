@@ -8,6 +8,7 @@
 #[cfg(windows)]
 fn main() {
     use woke_install::{identity::Identity, layout::Root, win};
+    woke_made_up::no_links();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let own = std::env::current_exe().ok().and_then(|p| Some(Root(p.parent()?.to_path_buf())));
     let Some(root) = own else { std::process::exit(2) };
