@@ -124,10 +124,10 @@ describe.each([
     await nextTick()
   }
 
-  it('listings: loading stops after 20 s, nothing is asked again by itself, and Try again keeps the search', async () => {
+  it('listings: loading stops after 10 s, nothing is asked again by itself, and Try again keeps the search', async () => {
     site.silent = ({ kind }) => kind === 'fetch'
     await search()
-    await pass(20)
+    await pass(10)
     expect(mounted.state.tableLoading).toBe(true)
     await pass(1)
     expect(mounted.state).toMatchObject({ noAnswer: true, tableLoading: false, fetching: false, error: null, limitWait: null, unanswered: null })
@@ -142,7 +142,7 @@ describe.each([
     mounted.state.tryAgain()
     await pass(1)
     expect(mounted.state).toMatchObject({ noAnswer: false, tableLoading: true })
-    await pass(20)
+    await pass(10)
     expect(mounted.state.noAnswer).toBe(true)
     expect([count('search'), count('fetch')]).toEqual([1, 3])
     expect(held('FETCH')).toBe(3)
@@ -170,7 +170,7 @@ describe.each([
   it('the search itself: the same, and Try again sends it once', async () => {
     site.silent = ({ kind }) => kind === 'search'
     await search()
-    await pass(21)
+    await pass(11)
     expect(mounted.state).toMatchObject({ noAnswer: true, tableLoading: false })
     expect(held('SEARCH')).toBe(1)
     site.silent = () => false
@@ -189,7 +189,7 @@ describe.each([
   it('a later page: the listings stay, and Load more asks for that page again', async () => {
     site.silent = ({ kind }, nth) => kind === 'fetch' && nth === 2
     await search()
-    await pass(22)
+    await pass(12)
     expect(mounted.state).toMatchObject({ noAnswer: false, fetching: false, loadedCount: 10, moreRow: true, moreFailed: "Trade site didn't answer" })
     mounted.state.loadMoreRows()
     await pass(3)
@@ -231,7 +231,7 @@ describe.each([
     await pass(0.2)
     mounted.unmount()
     const sent = site.asked.length
-    await pass(20)
+    await pass(10)
     expect(site.asked.length).toBe(sent)
     mounted = mountSetup(TradeListing, inNewLeague(props))
   })
@@ -246,7 +246,7 @@ describe.each([
     mounted.props.filters = inNewLeague(props).filters
     await nextTick()
     mounted.state.execSearch(true)
-    await pass(21)
+    await pass(11)
     expect(mounted.state).toMatchObject({ noAnswer: true, limitOld: true })
     const full = new RateLimiter(1, 60)
     full.take()
@@ -262,7 +262,7 @@ describe.each([
   it('a page of the search before, given up on, leaves the new search and its Bulk alone', async () => {
     site.silent = ({ kind }, nth) => kind === 'fetch' && nth === 2
     await search()
-    await pass(19.3)
+    await pass(9.3)
     mounted.props.filters = inNewLeague(props).filters
     await nextTick()
     mounted.state.execSearch(true)
@@ -309,7 +309,7 @@ describe.each([
     mounted.props.filters = inNewLeague(props).filters
     await nextTick()
     mounted.state.execSearch()
-    await pass(21)
+    await pass(11)
     expect(mounted.state).toMatchObject({ noAnswer: true, limitOld: true, loadedCount: 20 })
     mounted.state.loadMoreRows()
     await pass(3)
@@ -323,7 +323,7 @@ describe.each([
     await pass(10)
     site.silent = () => true
     mounted.state.refresh()
-    await pass(21)
+    await pass(11)
     expect(mounted.state).toMatchObject({ noAnswer: true, bulk: true })
     site.silent = () => false
     mounted.state.tryAgain()
@@ -374,14 +374,14 @@ describe.each([
     await pass(3)
     site.silent = () => true
     mounted.state.refresh()
-    await pass(21)
+    await pass(11)
     expect(mounted.state).toMatchObject({ noAnswer: true, loadedCount: 20 })
   })
 
   it('an item checked meanwhile is left alone, by giving up and by a late answer', async () => {
     site.silent = ({ kind }, nth) => kind === 'search' && nth === 1
     await search()
-    await pass(10)
+    await pass(5)
     mounted.props.item = { ...props.item }
     mounted.props.filters = inNewLeague(props).filters
     await nextTick()
@@ -389,7 +389,7 @@ describe.each([
     await pass(3)
     const shown = mounted.state.list
     expect(mounted.state.loadedCount).toBe(20)
-    await pass(8)
+    await pass(4)
     expect(mounted.state.noAnswer).toBe(false)
     site.asked[0].answer()
     await pass(2)
@@ -406,7 +406,7 @@ describe.each([
     rule.take()
     let failed = ''
     askTradeSite('/api/trade/fetch/x', { limits: new Set([rule]) }).catch(err => { failed = err.message })
-    await pass(49)
+    await pass(39)
     expect([failed, site.asked.length]).toEqual(['', 1])
     await pass(2)
     expect(failed).toBe("Trade site didn't answer")
@@ -418,7 +418,7 @@ describe.each([
     mounted.state.execSearch()
     // The first look starts the short hold every result gets.
     expect(mounted.state.tableLoading).toBe(true)
-    await pass(21)
+    await pass(11)
     const { noAnswer, tableLoading, error, thinNote } = mounted.state
     expect({ noAnswer, tableLoading, error, thinNote }).toEqual({ noAnswer: true, tableLoading: false, error: null, thinNote: null })
     expect([count('exchange'), held('EXCHANGE')]).toEqual([1, 1])
@@ -442,7 +442,7 @@ describe.each([
     expect(first[had].listed.value.listed).toHaveLength(1)
     site.silent = () => true
     mounted.state.pickCurr('xchgStable')
-    await pass(21)
+    await pass(11)
     expect([mounted.state.selectedFailed, mounted.state.selectedUnanswered, mounted.state.error]).toEqual([true, true, null])
     expect(mounted.state.result).toBe(first)
     expect(first[had].listed.value.listed).toHaveLength(1)
@@ -451,5 +451,144 @@ describe.each([
     await pass(2)
     expect(mounted.state.selectedFailed).toBe(false)
     expect(count('exchange')).toBe(3)
+  })
+
+  describe('asked again while it is awaited', () => {
+    const again = () => mounted.state.again
+
+    it.each(['search', 'fetch'] as const)('%s: the button comes at 5 s; left alone, a late answer still shows', async (kind) => {
+      site.silent = (a, nth) => a.kind === kind && nth === 1
+      site.found = 10
+      await search()
+      const sent = kind === 'search' ? 0 : 0.5
+      await pass(4.9 + sent)
+      expect(again().isReady).toBe(false)
+      await pass(0.2)
+      expect(again().isReady).toBe(true)
+      await pass(3)
+      site.asked.find(a => a.kind === kind)!.answer()
+      await pass(2)
+      expect(mounted.state).toMatchObject({ noAnswer: false, fetching: false, loadedCount: 10 })
+      expect([count('search'), count('fetch')]).toEqual([1, 1])
+    })
+
+    it.each([['the first', 0], ['the second', 1]] as const)('search: one press, one request; the answer to %s shows, the other changes nothing', async (_which, wins) => {
+      site.silent = ({ kind }) => kind === 'search'
+      await search()
+      await pass(6)
+      expect(again().press()).toBeNull()
+      // Pressed over and over: still the one.
+      again().press()
+      again().press()
+      await pass(1)
+      expect([again().isReady, again().isAskedAgain]).toEqual([false, true])
+      expect([count('search'), held('SEARCH')]).toEqual([2, 2])
+      const [won, lost] = [site.asked[wins], site.asked[1 - wins]]
+      won.answer()
+      await pass(3)
+      expect(mounted.state).toMatchObject({ noAnswer: false, loadedCount: 20 })
+      expect(lost.signal.aborted).toBe(true)
+      const { list } = mounted.state
+      lost.answer()
+      await pass(15)
+      expect(mounted.state).toMatchObject({ noAnswer: false, loadedCount: 20, fetching: false })
+      expect(mounted.state.list).toBe(list)
+      expect([count('search'), count('fetch'), held('SEARCH')]).toEqual([2, 2, 2])
+    })
+
+    it('listings: only the first page is asked again, and no listing shows twice', async () => {
+      site.silent = ({ kind }) => kind === 'fetch'
+      await search()
+      await pass(6)
+      again().press()
+      await pass(1)
+      const pages = site.asked.filter(a => a.kind === 'fetch')
+      expect(pages.map(p => pages.findIndex(q => q.url === p.url))).toEqual([0, 1, 0])
+      for (const page of pages) page.answer()
+      await pass(3)
+      expect(mounted.state).toMatchObject({ loadedCount: 20, fetching: false })
+      expect([count('search'), count('fetch'), held('FETCH')]).toEqual([1, 3, 3])
+    })
+
+    it('gives up 10 s after the second request', async () => {
+      site.silent = ({ kind }) => kind === 'search'
+      await search()
+      await pass(8)
+      again().press()
+      await pass(9.8)
+      expect(mounted.state).toMatchObject({ noAnswer: false, tableLoading: true })
+      // The first is still open: its answer would count.
+      expect(site.asked[0].signal.aborted).toBe(false)
+      await pass(0.4)
+      expect(mounted.state).toMatchObject({ noAnswer: true, tableLoading: false })
+      expect(site.asked.every(a => a.signal.aborted)).toBe(true)
+      expect(held('SEARCH')).toBe(2)
+    })
+
+    it('a full rate limit: nothing is sent, the wait is told, and the first answer still counts', async () => {
+      const { RateLimiter } = await import('@/web/price-check/trade/RateLimiter')
+      site.silent = ({ kind }) => kind === 'search'
+      await search()
+      await pass(6)
+      const full = new RateLimiter(1, 60)
+      full.take()
+      limits.RATE_LIMIT_RULES.SEARCH.add(full)
+      expect(again().press()).toBe('Retry after 60 seconds')
+      await pass(1)
+      expect([count('search'), again().isReady]).toEqual([1, true])
+      site.asked[0].answer()
+      await pass(3)
+      expect(mounted.state.loadedCount).toBe(20)
+    })
+
+    it('another item checked: neither request changes it, and its button is its own', async () => {
+      site.silent = ({ kind }, nth) => kind === 'search' && nth <= 2
+      await search()
+      await pass(6)
+      const old = again()
+      old.press()
+      await pass(0.2)
+      mounted.props.item = { ...props.item }
+      mounted.props.filters = inNewLeague(props).filters
+      await nextTick()
+      mounted.state.execSearch()
+      await nextTick()
+      expect(again()).not.toBe(old)
+      await pass(3)
+      const { list } = mounted.state
+      site.asked[0].answer()
+      site.asked[1].answer()
+      await pass(12)
+      expect(mounted.state).toMatchObject({ noAnswer: false, loadedCount: 20 })
+      expect(mounted.state.list).toBe(list)
+      expect(count('search')).toBe(3)
+    })
+
+    it('bulk, and one more currency in it', async () => {
+      site.offers = 300
+      site.silent = () => true
+      mounted = mountSetup(TradeBulk, inNewLeague(bulkProps))
+      mounted.state.execSearch()
+      await pass(6)
+      expect(again().isReady).toBe(true)
+      site.silent = () => false
+      again().press()
+      again().press()
+      await pass(2)
+      expect(mounted.state).toMatchObject({ noAnswer: false, unanswered: null })
+      expect([count('exchange'), held('EXCHANGE')]).toEqual([2, 2])
+
+      site.silent = () => true
+      mounted.state.pickCurr('xchgStable')
+      await pass(6)
+      expect(mounted.state.unanswered).not.toBeNull()
+      expect(again().isReady).toBe(true)
+      site.silent = () => false
+      again().press()
+      await pass(2)
+      expect([mounted.state.selectedFailed, mounted.state.unanswered]).toEqual([false, null])
+      expect(mounted.state.result.xchgStable.listed.value).not.toBeNull()
+      expect([count('exchange'), held('EXCHANGE')]).toEqual([4, 4])
+    })
   })
 })
