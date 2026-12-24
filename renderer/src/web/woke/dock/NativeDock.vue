@@ -16,7 +16,8 @@ import { clockEvery, nativeActs, onClocks, runClocks } from './native'
 import { HOVER, hoverLooks, isTextBox, pictureOf } from './native-card'
 import { pinScale, pins } from '../pins/pins'
 import { setAppHover } from '../ui/app-hover'
-import { closeMenu, menuRefreshing, menuState, settleMenuOffer } from '../ui/layer'
+import { closeMenu, menuRefreshing, menuState, settleMenuOffer, undoToast } from '../ui/layer'
+import { useNotesOut } from './notes-out'
 import { closeUnheld, keywordStack } from '../ui/tooltip/keyword-stack'
 import { closeTip, tip as gameTip, tipPinned } from '../ui/tooltip/tooltip'
 import type { CardPicture } from './native-card'
@@ -27,6 +28,7 @@ import { searchRequest } from '../search/widget'
 
 ensureDockConfig()
 useZone()
+useNotesOut()
 onUnmounted(runDismissals())
 const hotkeys = useHotkeyHealth()
 
@@ -337,6 +339,7 @@ function heard ({ id, do: act, arg, on, key, n, at }: Heard) {
   if (act === 'tick') { runClocks(); return }
   // The app started its part again: everything once more.
   if (act === 'all') { send(); return }
+  if (act === 'note-undo') { undoToast(Number(arg)); return }
   if (act === 'menu-shut') { if (menuHost.value != null) closeMenu(); return }
   // Held over a tooltip, as in the game. The page off screen hears no keys.
   if (act === 'alt') { document.body.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { key: 'Alt', code: 'AltLeft', altKey: on, bubbles: true, cancelable: true })); return }

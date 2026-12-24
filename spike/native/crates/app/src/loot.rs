@@ -149,7 +149,7 @@ pub fn run(args: &[String]) {
             // Prices in the league a new player starts in, as over the game.
             let (tell, mut heard) = mpsc::unbounded();
             let told = tell.clone();
-            let Ok(market) = crate::overlay::market(game == Game::Poe2, move || { let _ = tell.unbounded_send(()); }) else { return };
+            let Ok(market) = crate::overlay::market(game == Game::Poe2, None, move || { let _ = tell.unbounded_send(()); }) else { return };
             let sources = crate::overlay::sources(&market, || ());
             let client = market.client.clone();
             let clusters = Clusters::new(&client, move || { let _ = told.unbounded_send(()); });

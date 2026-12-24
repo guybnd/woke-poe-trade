@@ -34,10 +34,6 @@ use web::Fetch;
 use woke_net::client::{Asker, Trade};
 use woke_net::http::Request;
 
-/// The windows that open now: today's tests of each pass on this side.
-pub const READY: [&str; 13] = ["woke-regex-library", "woke-trade-searches", "woke-lab-gems", "woke-boss-runs", "woke-disenchant", "woke-soul-cores",
-    "woke-wickerman", "woke-scrying", "woke-challenges", "woke-map-mods", "woke-scarab-flip", "woke-watchers-eye", "woke-megalo"];
-
 /// A name no real site can have.
 pub const SITE: &str = "https://woke.invalid";
 const PROXIED: [&str; 3] = ["www.pathofexile.com", "poe.ninja", "api.poeplanner.com"];
@@ -132,13 +128,17 @@ pub enum Said {
     Restart,
     /// The hotkeys and the few settings main acts on.
     HostConfig(Value),
-    /// Give these to `Hover::zones`.
-    Zones(Value),
     /// What the page keeps of its look, by name: as it starts, and on every change.
     Look(Value),
     Site(sites::Site),
     /// What the dock's icons show while you play, and their cards.
     Dock(Value),
+    /// A note of Windows' own, for a price alert: also with the game closed.
+    Alert { title: String, body: String },
+    /// A box of the page's own stands outside every tool (Report an issue, the scan's area), or the last one went.
+    Box(bool),
+    /// Keys the page wants also while a site inside a tool has the keyboard.
+    PanelKeys(Vec<String>),
 }
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -271,8 +271,10 @@ impl Pages {
             "CLIENT->MAIN::used-recently" => Said::Ready,
             "OVERLAY->MAIN::focus-game" => Said::ToGame,
             "OVERLAY->MAIN::woke-open-overlay" => Said::OpenOverlay,
-            "OVERLAY->MAIN::woke-hover-zones" => Said::Zones(p),
+            // Its places for the mouse during play: the dock has its own here.
+            "OVERLAY->MAIN::woke-hover-zones" => Said::Nothing,
             "OVERLAY->MAIN::woke-dock" => Said::Dock(p),
+            "OVERLAY->MAIN::woke-panel-keys" => Said::PanelKeys(p["keys"].as_array().into_iter().flatten().filter_map(|k| k.as_str().map(Into::into)).collect()),
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
             "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(|c| Some((serde_json::from_str(c).ok()?, c.to_string()))) {
@@ -309,6 +311,8 @@ impl Pages {
         if v["pickedFile"] == true { return Said::PickedFile }
         if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
+        if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
+        if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
         if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), spot: v["spot"].as_str().unwrap_or("").into() } }
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative(kind.into()) }

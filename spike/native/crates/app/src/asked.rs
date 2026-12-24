@@ -11,7 +11,12 @@ pub const OPENS: Duration = Duration::from_secs(2);
 const KEYS: Duration = Duration::from_secs(3);
 
 #[derive(Default)]
-pub struct Asked { opens: Option<Instant>, keys: Option<Instant> }
+pub struct Asked {
+    opens: Option<Instant>,
+    keys: Option<Instant>,
+    /// The player went on in a window of our own since they asked.
+    elsewhere: bool,
+}
 
 /// After the page handed over everything it holds.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -21,10 +26,15 @@ impl Asked {
     /// The page is to open a tool. `keys`: the player asked, so it gets the keyboard.
     pub fn ask(&mut self, keys: bool, now: Instant) {
         self.opens = Some(now);
-        if keys { self.keys = Some(now) }
+        if keys { self.want_keys(now) }
     }
-    /// The player opened a tool with the game still in front.
-    pub fn want_keys(&mut self, now: Instant) { self.keys = Some(now) }
+    /// The player opened a tool, maybe with the game still in front.
+    pub fn want_keys(&mut self, now: Instant) { (self.keys, self.elsewhere) = (Some(now), false) }
+    /// A click in a window of our own, or typing in a box there: the keyboard
+    /// stays, however late the page opens what was asked for.
+    pub fn went_elsewhere(&mut self) { (self.keys, self.elsewhere) = (None, true) }
+    /// The page may have the keyboard for a tool opened by hand.
+    pub fn may_take(&self) -> bool { !self.elsewhere }
     pub fn wants_keys(&self) -> bool { self.keys.is_some() }
     pub fn flushed(&mut self, resting: bool, any_open: bool, now: Instant) -> Next {
         if any_open { self.opens = None; return if resting { Next::Rise } else { Next::Stay } }

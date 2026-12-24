@@ -13,11 +13,14 @@ test.describe.configure({ mode: 'parallel' })
 
 const DATA = 'https://raw.githubusercontent.com/grindinggear/atlastree-export/master/data.json'
 
+// The copy the app ships, for a PC without a connection.
+const SPARE = path.join(FIXTURES, '../../renderer/public/spare-tree')
+
 // A link taking the start's neighbours and a few steps out: a real path.
 async function smallTreeLink (): Promise<string> {
-  const res = await fetch(DATA)
-  if (!res.ok) throw new Error(`Atlas data answered ${res.status}`)
-  const { nodes } = await res.json() as { nodes: Record<string, { out?: string[], in?: string[], isMastery?: boolean }> }
+  const res = await fetch(DATA).catch(() => null)
+  if (res && !res.ok) throw new Error(`Atlas data answered ${res.status}`)
+  const { nodes } = (res ? await res.json() : JSON.parse(fs.readFileSync(path.join(SPARE, 'data.json'), 'utf8'))) as { nodes: Record<string, { out?: string[], in?: string[], isMastery?: boolean }> }
   const start = nodes.root.out![0]
   const links = (id: string) => [...(nodes[id]?.out ?? []), ...(nodes[id]?.in ?? [])].filter(x => nodes[x] && !nodes[x].isMastery)
   const taken: string[] = []
@@ -49,6 +52,10 @@ async function serveExportFromCache (overlay: Overlay) {
         // The body comes decoded: drop the headers that describe the wire copy.
         const { 'content-encoding': _enc, 'content-length': _len, ...headers } = res.headers()
         return { status: res.status(), headers, body: await res.body() }
+      }).catch(err => {
+        const file = path.join(SPARE, new URL(url).pathname.split('/master/')[1])
+        if (!fs.existsSync(file)) throw err
+        return { status: 200, headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(file) }
       })
       exportCache.set(url, hit)
       hit.then(r => { if (r.status !== 200) exportCache.delete(url) }, () => exportCache.delete(url))
