@@ -40,13 +40,13 @@ It is a window of the `web` browser, put into the tool's frame when a tool shows
 the site: `tool.rs`, by the rules in `crates/pages/src/signed.rs`.
 
 - Only `https://www.pathofexile.com` and `https://pathofexile.com` go there. A link to any other site goes to the tools' own browser, which has no login, and a link back returns. Another site is only shown there on the way of a sign-in that began on the site's own login page: until it is back, the tool goes elsewhere, or 10 minutes are over.
-- The tool's page can run the three scripts today's tools run there, to the letter, and gets their answers. It never gets the login, nor an address from the way of a sign-in.
+- The tool's page can run the three scripts today's tools run there, to the letter, and gets their answers. The app itself runs two more, which touch no more than how far the page is scrolled (`scrolled` and `scroll_to` in `crates/pages/src/windows.rs`). The tool's page never gets the login, nor an address from the way of a sign-in.
 - A `Pass` lets a window onto the folder: it waits for a sign-out under way, and refuses while an unfinished one left something. The price check's trade site asks it too.
 - The browser can lose its own copy of the login: Edge writes a new cookie down up to half a minute late, so a crash or a power cut right after signing in loses it, while `login.bin` was saved before the sign-in was reported. A window of the `web` browser therefore looks before its first page, and gives the browser the app's login back when it has none, or when the site says that the one it has is a visitor's. Never after a sign-out, and only for pathofexile.com.
 - Signing in on the site itself signs the app in, once the account page has said whose login it is.
-- Where it stands is one switch, `STANDS` in `tool.rs`: in the tools' window, or in a window of its own that the tools' window owns. That one moves, hides and is cut as its place in the tool, and counts as the app's own when it has the keyboard.
-- A start with saved answers (`WOKE_SAVED_WEB`, for tests) makes no real connection: the account page is asked of the same saved answers, and no browser opens on pathofexile.com, to sign in or in a tool (`start.rs`). To test those, use the examples below or a normal start.
-- It costs memory while its tool is open, or while a live search in it is read. Out of sight for 5 seconds it sleeps.
+- A start with saved answers (`WOKE_SAVED_WEB`, for tests) makes no real connection: the account page is asked of the same saved answers, and no browser opens on pathofexile.com, to sign in or in a tool (`start.rs`). The other browser, the tools', reaches no site at all: no page, frame or picture (`loader.rs` in crates/web). Links for the PC's own browser are written in the log instead of opened, and nothing looks for updates. To test those, use the examples below or a normal start.
+- It costs memory while its tool is open, or while a live search in it is read. Out of sight for 5 seconds it is asked to sleep; the log has the question and the browser's answer, and a refusal is asked again after 30 seconds, then after ever longer waits. Out of sight for 5 minutes its browser closes and gives back all its memory, and the same address loads again when it is looked at, scrolled as it was. Only when the player can't have changed anything: a page that had the keyboard once since it loaded, as after any click on it, stays, and so does one with a live search. With its tool closed it closes at once, but for a live search that is read.
+- When the app ends it closes its browsers, waits up to 4 seconds and ends those that are left; a start ends one that an earlier run left on its folders. They know their own by who started them and by the folder, and touch no other program's (`ending.rs` in crates/web).
 
 ## What ends a login
 
@@ -92,11 +92,11 @@ No real login needed:
    - `tool-closes`: closed with its tool, a live search with the tool closed, closed mid-load.
    - `browser-breaks`: its browser ended by force, and a sign-out during a live search.
    - `put-back`: the browser lost the login, or has a visitor's: it gets the app's again, and not after a sign-out.
+   - `gives-back`: out of sight for long, untouched, its browser ends and the page comes back scrolled as it was; clicked on, it stays.
+   - `ends-at-once`: the app ends right after a sign-out, five times, and none of its browsers stay.
    - `memory`: the `MEMORY` lines are the measurement. "Tool closed" and "the live search over" should be about "before opening", with 1 browser. Whether the page fell asleep is a check; the line above it is what the browser answered.
    - `old-login`: a login an earlier build left in the `tools` folder is dropped at a start and at a sign-out, and another site's cookie stays.
    - `app-closes`, `app-crashes`: the app closed, and ended by force with a start and a sign-out right after.
-
-   Inside the tools' window is the choice (24 Dec). `Stands::Over`, a window of its own over the tool, goes once `one-window` passes.
 
 Both run each part by itself, in a new folder and with a time limit, and go on
 after one that fails. They end with what passed, failed and was skipped: "all
@@ -109,7 +109,7 @@ With the login that is there (`WOKE_NATIVE_KEPT` as usual), in this order:
 5. PoE 1, then PoE 2: a price check lists sellers, and Travel is offered.
 6. Both: Net worth says you are signed in without asking, and reads stash and sales; a build shows your character.
 7. Both: Trades opens and shows past trades.
-8. Both: Trade searches, open a saved search. The site inside it is signed in. Type something into its search box, go back to the game for two minutes, and return: it is as you left it. Close Trade searches and open it again: the same address. A live search: its dock icon stays with Trade searches closed, and goes when you close the search. With poe.re or the wiki open in a tool: as before. Nothing here signs out.
+8. Both: Trade searches, open a saved search. The site inside it is signed in. Type something into its search box, go back to the game for six minutes, and return: it is as you left it. Close Trade searches and open it again: the same address. A live search: its dock icon stays with Trade searches closed, and goes when you close the search. With poe.re or the wiki open in a tool: as before. Nothing here signs out.
 9. Start again: 4 to 7 as before. Is the trade site beside a price check signed in too?
 
 In a folder of its own, so that the real login stays: set `WOKE_NATIVE_KEPT` to a

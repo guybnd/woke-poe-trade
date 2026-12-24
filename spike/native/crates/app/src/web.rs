@@ -17,6 +17,14 @@ use woke_web::{Browser, Event, Extra, Options, Place};
 /// The sign-in window has it too, so the trade site is signed in as well.
 pub fn data_folder() -> PathBuf { paths::kept().join("web") }
 
+/// A browser an earlier run left behind would hold the login: it ends with this start.
+pub fn end_left() {
+    std::thread::spawn(|| for data in [paths::kept().join("tools"), data_folder()] {
+        let n = woke_web::end_left(&data);
+        if n > 0 { crate::faults::note(&format!("{n} browser processes of an earlier run had stayed behind, ended")) }
+    });
+}
+
 static NEWS: Mutex<Vec<UnboundedSender<woke_signin::Event>>> = Mutex::new(vec![]);
 /// The login, one for the whole run: every client and page gets its connection
 /// from here. Made when first asked for.

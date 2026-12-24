@@ -19,16 +19,20 @@ const NO_CARD: &str = "--disable-gpu --disable-software-rasterizer";
 /// another, and a site inside a tool is silent until it is clicked
 /// (crates/pages/src/windows.rs `listen`).
 const SOUND: &str = "--autoplay-policy=no-user-gesture-required";
+/// A start on saved answers (`WOKE_SAVED_WEB`, for tests) reaches no site at
+/// all, in no page, frame or picture: only this PC, where the tests' own are.
+const NOWHERE: &str = "--no-proxy-server --host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost\"";
 /// The player's "Graphics card drawing" as this run started.
 pub static CARD: AtomicBool = AtomicBool::new(false);
 /// `WOKE_WEB_FLAGS`: these in place of `NO_CARD`, to try some on a PC without a
 /// new build. A space alone: with the graphics card.
-fn flags(card: bool, own: bool, tried: Option<&str>) -> String {
-    let base = if own { format!("{FLAGS} {SOUND}") } else { FLAGS.into() };
+fn flags(card: bool, own: bool, saved: bool, tried: Option<&str>) -> String {
+    let mut base = if own { format!("{FLAGS} {SOUND}") } else { FLAGS.into() };
+    if saved { base = format!("{base} {NOWHERE}") }
     match tried.unwrap_or(if card { "" } else { NO_CARD }).trim() { "" => base, more => format!("{base} {more}") }
 }
 fn options(own: bool) -> ICoreWebView2EnvironmentOptions {
-    let flags = flags(CARD.load(Relaxed), own, std::env::var("WOKE_WEB_FLAGS").ok().as_deref());
+    let flags = flags(CARD.load(Relaxed), own, std::env::var_os("WOKE_SAVED_WEB").is_some(), std::env::var("WOKE_WEB_FLAGS").ok().as_deref());
     let o = CoreWebView2EnvironmentOptions::default();
     // SAFETY: nobody else has it yet.
     unsafe { o.set_additional_browser_arguments(flags) }
@@ -83,11 +87,20 @@ mod tests {
     #[test]
     fn the_card_is_used_only_when_asked() {
         use super::{FLAGS, NO_CARD, SOUND};
-        let flags = |card, tried| super::flags(card, false, tried);
-        assert_eq!(super::flags(false, true, None), format!("{FLAGS} {SOUND} {NO_CARD}"));
+        let flags = |card, tried| super::flags(card, false, false, tried);
+        assert_eq!(super::flags(false, true, false, None), format!("{FLAGS} {SOUND} {NO_CARD}"));
         assert_eq!(flags(false, None), format!("{FLAGS} {NO_CARD}"));
         assert_eq!(flags(true, None), FLAGS);
         assert_eq!(flags(false, Some(" ")), FLAGS);
         assert_eq!(flags(false, Some("--in-process-gpu")), format!("{FLAGS} --in-process-gpu"));
+    }
+    #[test]
+    fn a_start_on_saved_answers_reaches_no_site() {
+        use super::{NOWHERE, flags};
+        // The tools' browser and the one with the login, whatever flags are tried.
+        for (own, tried) in [(true, None), (false, None), (true, Some(" ")), (false, Some("--in-process-gpu"))] {
+            assert!(flags(false, own, true, tried).contains(NOWHERE));
+            assert!(!flags(false, own, false, tried).contains("resolver"));
+        }
     }
 }
