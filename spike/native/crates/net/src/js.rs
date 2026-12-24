@@ -203,8 +203,11 @@ pub fn date_parse(s: &str) -> Option<f64> {
         let mut c = clock.split(':');
         let h: f64 = c.next()?.parse().ok()?;
         let min: f64 = c.next()?.parse().ok()?;
-        let sec: f64 = c.next().map_or(Some(0.0), |p| p.parse().ok())?;
-        ms += h * 3_600_000.0 + min * 60_000.0 + (sec * 1000.0).trunc();
+        let (sec, part) = c.next().map_or(("0", ""), |s| s.split_once('.').unwrap_or((s, "")));
+        let sec: f64 = sec.parse().ok()?;
+        // Digits, not a fraction of a second: 1.001 * 1000 is a hair under 1001.
+        let part: f64 = format!("{part:0<3}").get(..3)?.parse().ok()?;
+        ms += h * 3_600_000.0 + min * 60_000.0 + sec * 1000.0 + part;
         if zone.len() > 1 {
             let digits: String = zone[1..].chars().filter(char::is_ascii_digit).collect();
             let hh: f64 = digits.get(..2)?.parse().ok()?;
@@ -287,6 +290,9 @@ mod tests {
         assert_eq!(date_parse("2026-12-11T19:00:00Z"), Some(date_utc(2026, 12, 11, 19)));
         assert_eq!(date_parse("2026-12-11T19:00:00+02:00"), Some(date_utc(2026, 12, 11, 17)));
         assert_eq!(date_parse("nope"), None);
+        let at = date_utc(2026, 12, 20, 6);
+        for n in 0..1000 { assert_eq!(date_parse(&format!("2026-12-20T06:00:01.{n:03}Z")), Some(at + 1000. + f64::from(n))) }
+        for (s, ms) in [("01.5Z", 1500.), ("01.05+00:00", 1050.), ("01.1239Z", 1123.), ("01", 1000.)] { assert_eq!(date_parse(&format!("2026-12-20T06:00:{s}")), Some(at + ms)) }
         let now = date_utc(2026, 3, 1, 0);
         assert_eq!(relative_date(now - 5.0 * 60_000.0, now), "5 min. ago");
         assert_eq!(relative_date(now - 86_400_000.0, now), "1 day ago");

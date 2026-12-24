@@ -422,3 +422,22 @@ fn a_refusal_reaches_the_page_as_the_site_sent_it() {
     assert_eq!((next.status, next.headers.get("retry-after").as_deref(), site.asked().len()), (429, Some("30"), 1));
     for not in ["/api/trade/data/leagues", "/api/trade/whisper", "/api/leagues", "/api/trade2x/search/a"] { assert_eq!(Trade::of(not), None, "{not}") }
 }
+
+#[test]
+fn a_game_started_again_still_owes_the_site_its_wait() {
+    for (before, after) in [(false, false), (true, true), (false, true), (true, false)] {
+        let (_, site, clock) = rig(before);
+        let owed = woke_net::Owed::default();
+        let client = |poe2| Client::owing(ClientOptions { poe2, ..Default::default() }, Box::new(site.clone()), Box::new(clock.clone()), owed.clone());
+        let ask = |c: &Client| c.search(Search { body: json!({ "query": {} }), league: "X".into(), ..Default::default() }).wait();
+        site.answers(|_| refused("30"));
+        assert!(ask(&client(before)).is_err());
+        site.answers(|_| ok(json!({ "id": "Q", "total": 0, "result": [] })));
+        let again = client(after);
+        clock.forward(10_000);
+        assert!(ask(&again).unwrap_err().starts_with("Retry after"));
+        assert_eq!(site.asked().len(), 1);
+        clock.forward(25_000);
+        assert!(ask(&again).is_ok());
+    }
+}

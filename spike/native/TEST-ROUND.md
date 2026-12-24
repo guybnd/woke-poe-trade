@@ -41,7 +41,9 @@ On the same laptop, nothing else running, both apps in the same state, animation
 | A tool's window, first and next opening | no slower |
 | Loot filter: open, change, save | no slower |
 | Start to ready | no slower |
-| Memory: after a minute, with every window opened once, after the long session | no more than today's app, and under its limit of 340 MB |
+| Memory a minute after launch, in each game | **less than today's app in the same state** (Guy, 24 December), price checks as fast as now |
+| Memory a minute after the last of all windows was opened and closed once, in each game | **less than today's app in the same state**, and under 340 MB |
+| Memory after the long session | less than today's app, and no more than after opening every window once |
 | The game's own frames with the overlay idle, and with a card up | no difference to today's app |
 
 Where memory stood on 24 December, private MB, one run each, browser windows without the graphics card:
@@ -53,7 +55,7 @@ Where memory stood on 24 December, private MB, one run each, browser windows wit
 | PoE 2, native | 256 | 402 | 406 |
 | PoE 2, today's app | 246 | 280 | not measured |
 
-So PoE 2 is the one to work on: about 120 MB over today's app after use, 209 of the 402 in the page itself. The third round of windows without the card isn't measured yet, in either game.
+By that bar only PoE 1 after every window passes. So PoE 2 is the one to work on: about 120 MB over today's app after use, 209 of the 402 in the page itself. The third round of windows without the card isn't measured yet, in either game.
 
 ## 3. With the real sites and Guy's login (reading only)
 
