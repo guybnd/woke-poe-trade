@@ -221,7 +221,11 @@ async function refit (fresh = false, hideOverlay = fresh): Promise<boolean> {
     await gone()
     const asked = path
     const extra = offSent ? undefined : offProbes
-    const res = await (hostRequest('tree-overlay-fit', { probes, extra, fresh }) as Promise<FitReply>)
+    const reply = hostRequest('tree-overlay-fit', { probes, extra, fresh }) as Promise<FitReply>
+    // Not the passive tree after all: the atlas is loading by then.
+    const atlas = fresh ? atlasDrawer() : null
+    if (atlas?.ready()) atlas.prepare()
+    const res = await reply
     if (hideAll) document.body.style.visibility = ''
     // A new start chose another tree meanwhile: this read was of the old one.
     if (!on.value || path !== asked) return true
