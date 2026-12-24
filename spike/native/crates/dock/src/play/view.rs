@@ -720,13 +720,16 @@ impl Play {
     }
     fn note_line(&self, n: &Note, cx: &mut Context<Self>) -> AnyElement {
         let id = n.n;
+        let spot = Spot::Button(90 + (id % 10) as u32);
         // Without an Undo to click it takes no clicks meant for the game.
         let takes = n.back.is_some() && (n.clicks || self.core.active);
         div().relative().flex().items_center().gap(px(8.)).max_w(px(360.)).pl(px(10.)).pr(px(6.)).py(px(5.)).bg(c(0x29241d)).border_1().border_color(LINE_STRONG).rounded(px(4.))
             .shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.5), false)]).body(SM).text_color(FG).child(div().min_w_0().child(n.text.clone()).children(word(|| n.text.clone())))
-            .when(takes, |d| d.occlude().child(self.area(Spot::Button(90 + (id % 10) as u32), true, |_| ())))
+            .when(takes, |d| d.occlude().child(self.area(spot, true, |_| ())))
             .when(n.back.is_some(), |d| d
                 .child(div().id(("note-undo", id)).relative().flex_none().px(px(4.)).text_color(ACCENT).font_weight(FontWeight::SEMIBOLD).cursor_pointer().hover(|s| s.underline()).child("Undo").children(woke_ui::places::spot(|| "button undo"))
+                    // Of a note over the game that isn't the icons' own, only the word itself takes a click.
+                    .when(!takes, |d| d.occlude().child(self.area(spot, true, |_| ())))
                     .on_click(cx.listener(move |this, _, _, cx| { this.with(cx, |c| c.undo(Some(id))); })))
                 .child(caps("Ctrl + Z", 1.).flex_none()))
             .into_any_element()
@@ -867,6 +870,91 @@ mod tests {
         let Part::Hit { acts, keys, .. } = p else { panic!() };
         assert_eq!((Act::read(&acts), keys.as_deref()), (vec![(Act::Click, "Fold".into()), (Act::Right, "Menu".into())], Some("Del")));
         assert!(Act::read("").is_empty());
+    }
+    /// A right click, its menu's Pin, and the half-moon by a click and the keys, as a hand does it.
+    #[gpui::test]
+    fn pinned_and_faded_by_hand(cx: &mut TestAppContext) {
+        for game in [Game::Poe1, Game::Poe2] {
+            let mut book = Book::of(game).default.clone();
+            book["woke"]["seenNews"] = json!([]);
+            book["woke"]["setupDone"] = json!(true);
+            let settings = Rc::new(RefCell::new(Settings::new(game, book)));
+            woke_ui::places::on();
+            let (play, cx) = cx.add_window_view(|_, cx| { let mut p = Play::new(settings, 0., cx); p.tell_where(); p });
+            let last = Rc::new(RefCell::new(Value::Null));
+            let kept = last.clone();
+            cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| if let PlayEvent::Where(v) = e { *kept.borrow_mut() = serde_json::from_str(v).unwrap() }).detach());
+            play.update(cx, |p, cx| p.state(true, true, false, cx));
+            // In the window's own pixels: the icons' and cards' by `dock where`, the rest by `overlay where`.
+            let find = |name: &str, cx: &mut gpui::VisualTestContext| {
+                for _ in 0..3 { woke_ui::places::taken(); cx.update(|w, _| w.refresh()); cx.run_until_parked() }
+                let z = cx.update(|w, _| w.scale_factor());
+                let mine: Vec<(String, [i32; 4])> = serde_json::from_value(last.borrow()["areas"].clone()).unwrap();
+                let all: Vec<_> = mine.into_iter().chain(woke_ui::places::taken().concat()).collect();
+                let b = all.iter().find(|a| a.0 == name).unwrap_or_else(|| panic!("{game:?}: no {name} in {all:?}")).1.map(|v| v as f32 / z);
+                point(px(b[0] + b[2] / 2.), px(b[1] + b[3] / 2.))
+            };
+            let press = |name: &str, button: MouseButton, cx: &mut gpui::VisualTestContext| {
+                let at = find(name, cx);
+                cx.simulate_mouse_move(at, None, Modifiers::none());
+                cx.simulate_mouse_down(at, button, Modifiers::none());
+                cx.simulate_mouse_up(at, button, Modifiers::none());
+                cx.executor().advance_clock(Duration::from_secs(1));
+                cx.run_until_parked();
+            };
+            press("icon whats-new", MouseButton::Right, cx);
+            press("pin-card", MouseButton::Left, cx);
+            press("pin-fade", MouseButton::Left, cx);
+            let level = |cx: &mut gpui::VisualTestContext| play.read_with(cx, |p, _| (p.core.slider, p.core.pin_level("whats-new")));
+            assert_eq!(level(cx).0, Some("whats-new"), "{game:?}: its slider");
+            find(&format!("{}%", level(cx).1), cx);
+        }
+    }
+    #[gpui::test]
+    fn a_long_line_of_the_shelf_shows_whole(cx: &mut TestAppContext) {
+        const LONG: &str = "Buyer_two wants Headhunter Leather Belt of the very long name that no line of the shelf has room for, 5 chaos";
+        for game in [Game::Poe1, Game::Poe2] {
+            let mut book = Book::of(game).default.clone();
+            book["woke"]["setupDone"] = json!(true);
+            book["woke"]["seenNews"] = json!([]);
+            let settings = Rc::new(RefCell::new(Settings::new(game, book)));
+            woke_ui::places::on();
+            let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
+            play.update(cx, |p, cx| { p.state(true, true, false, cx); p.with(cx, |c| c.peek("whats-new", "x", LONG, None)) });
+            for _ in 0..3 { woke_ui::places::taken(); cx.update(|w, _| w.refresh()); cx.run_until_parked() }
+            let z = cx.update(|w, _| w.scale_factor());
+            let [_, words] = woke_ui::places::taken();
+            let b = words.iter().find(|w| w.0 == LONG).unwrap_or_else(|| panic!("{game:?}: {words:?}")).1.map(|v| v as f32 / z);
+            cx.simulate_mouse_move(point(px(b[0] + b[2] / 2.), px(b[1] + b[3] / 2.)), None, Modifiers::none());
+            cx.executor().advance_clock(Duration::from_secs(2));
+            cx.run_until_parked();
+            assert!(cx.debug_bounds("tip").is_some(), "{game:?}: at {b:?}");
+        }
+    }
+    /// Over the game an Undo takes its click whoever's note it is; the rest of the note, and one without it, lets clicks through.
+    #[gpui::test]
+    fn an_undo_over_the_game_takes_its_click(cx: &mut TestAppContext) {
+        for game in [Game::Poe1, Game::Poe2] {
+            for (undo, ours) in [(true, false), (true, true), (false, false)] {
+                let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+                let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
+                play.update(cx, |p, cx| {
+                    p.state(true, false, false, cx);
+                    p.with(cx, |c| {
+                        if ours { c.icon_note("trade", "Trades turned off".into(), super::super::notes::Back::Module("x".into())) } else { c.say_note("Removed Maps, all of it".into(), 9000., Place::Foot, undo.then_some(super::super::notes::Own::Scan)) }
+                    });
+                });
+                for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() }
+                let takes: Vec<_> = play.read_with(cx, |p, _| p.areas.borrow().iter().filter(|a| a.takes).map(|a| a.rect.size.width.0).collect());
+                let z = cx.update(|w, _| w.scale_factor());
+                match (undo, ours) {
+                    (false, _) => assert!(takes.is_empty(), "{game:?}: {takes:?}"),
+                    // The whole note, as with every icon's own.
+                    (_, true) => assert!(takes.len() == 1 && takes[0] as f32 / z > 80., "{game:?}: {takes:?}"),
+                    _ => assert!(takes.len() == 1 && takes[0] as f32 / z < 60., "{game:?}: only the word, {takes:?}"),
+                }
+            }
+        }
     }
     /// The mouse in a card of the page's, with the overlay open: its right button, its wheel, Alt.
     /// What a test on a real screen clicks by.
