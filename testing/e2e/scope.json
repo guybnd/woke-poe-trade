@@ -416,6 +416,14 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/"
   ],
+  "browser-tab.spec.ts": [
+   "main/src/host-files/page-keys.ts",
+   "main/src/host-files/request-guard.ts",
+   "main/src/server.ts",
+   "renderer/src/util/socket.ts",
+   "renderer/src/web/background/IPC.ts",
+   "renderer/src/web/woke/game.ts"
+  ],
   "button-frame.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",
