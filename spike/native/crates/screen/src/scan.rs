@@ -111,6 +111,8 @@ impl Scans {
             let run = s.run;
             me.fresh(s);
             me.rest.never();
+            // Asked for by the player, so there's most likely something to read.
+            if !auto { me.ocr.soon() }
             me.claim(&mut all, kind);
             all.threads.retain(|t| !t.is_finished());
             let inner = me.clone();
@@ -223,6 +225,7 @@ impl Scans {
     /// The text of the tooltip by the mouse, read once.
     pub fn tooltip(&self) -> Result<Value, String> {
         self.0.check()?;
+        self.0.ocr.soon();
         let mouse = self.0.game.cursor();
         let (img, b) = self.0.screen()?;
         let lines = self.0.reading(|read| rumour::text_near(&img, (mouse.0 - b.x, mouse.1 - b.y), img.h, read));
@@ -255,12 +258,12 @@ impl Scans {
         self.done();
         ok
     }
-    /// The reader's memory goes back once nothing was read for 10 minutes.
+    /// The reader's memory goes back once nothing was read for a while.
     fn done(&self) {
         let all = self.0.all.lock().unwrap();
         if all.scans.iter().any(|s| s.running) { return }
         self.0.game.rest();
-        if self.0.ocr.loaded() { self.0.rest.after(10 * self.0.minute) }
+        self.0.rest.after(self.0.kept())
     }
 }
 impl Drop for Scans {
@@ -294,6 +297,9 @@ impl Inner {
         if let Some(m) = message { data["message"] = m.into() }
         self.send(s.kind, data);
     }
+    /// How long the reader stays after a read. It holds 20 to 30 MB, and a read
+    /// that starts it takes 10 to 20 ms longer (on Linux).
+    fn kept(&self) -> Duration { 2 * self.minute }
     /// A single look with nothing to show stops after 3 seconds, and 1.5 after what it showed is gone.
     fn nothing(&self) -> Duration { self.minute / 20 }
     fn over(&self, s: &mut One) { if s.once { s.ends = Some(Instant::now() + self.minute / 40) } }
@@ -338,7 +344,7 @@ impl Inner {
                     if s.running && s.paused { s.paused = false; self.fresh(s); self.state(s, None) }
                 }
             }
-            if all.scans.iter().all(|s| !s.running) { self.rest.after(10 * self.minute); self.game.rest() }
+            if all.scans.iter().all(|s| !s.running) { self.rest.after(self.kept()); self.game.rest() }
             self.state(&all.scans[kind as usize], reason.map(str::to_string));
         }
         self.listen(all);

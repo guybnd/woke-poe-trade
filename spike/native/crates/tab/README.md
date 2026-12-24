@@ -17,16 +17,6 @@ Answers can't be framed or used by another page, and a site's cookies never pass
 
 On this computer the page is at `woke.localhost`: a browser gives a cookie to every port of a name, so under 127.0.0.1 any other local server you visit would be handed the key.
 
-## Stricter than today's app
-
-| | Today (`main/src/server.ts`) | Here |
-| --- | --- | --- |
-| Port | open as long as the app runs | only while there is a tab |
-| Another program on the PC | reads the settings, calls the sites with the login | needs the key |
-| Another device, with `--listen` | the same, without asking | needs a link from the app |
-| A POST or a line without an Origin | let in | refused |
-| Host | any port | the port it came in on |
-
 ## What another device may do
 
 What the tools show and keep, searches and chat, all as the player. Not: read or name files, start programs, sign in or out, run setup, start the app again, change a file or program in the settings (`settings.rs`, a list of what is allowed), or turn "Log keys" on (`Setup::save_from`). Keys pressed in other programs go to no tab at all, on this computer either. A tab on this computer may do all the page in the app may.
