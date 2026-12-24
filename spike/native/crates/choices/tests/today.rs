@@ -34,17 +34,18 @@ fn choices() {
         assert_eq!(o.magic_base, magic, "{want}");
         assert_eq!(o.search_stat_range, want["searchStatRange"].as_f64().unwrap());
         assert_eq!(c.latency, want["latency"].as_f64().unwrap());
+        let picks: std::collections::BTreeMap<_, _> = ["ex", "chaos", "div"].map(|u| {
+            let (mut to, u2) = (l["config"].clone(), serde_json::from_value(json!(u)).unwrap());
+            let changed = keep_unit(&mut to, l["poe2"] == true, u2);
+            assert_eq!(changed, to != l["config"]);
+            (u, json!(unit(&to, l["poe2"] == true)))
+        }).into_iter().collect();
         let got = json!({
             "league": o.league, "merchantOnly": o.merchant_only, "currency": o.currency, "activateStockFilter": o.activate_stock_filter,
             "collapseListings": if o.collapse_listings == Collapse::Api { "api" } else { "app" }, "autoTick": o.rare_auto_tick,
             "auto": c.auto_search, "locked": c.auto_search_locked, "ninjaFirst": c.ninja_first, "card": c.ninja_card, "account": c.account,
             "unit": unit(&l["config"], l["poe2"] == true),
-            "picks": ["ex", "chaos", "div"].map(|u| {
-                let (mut to, u2) = (l["config"].clone(), serde_json::from_value(json!(u)).unwrap());
-                let changed = keep_unit(&mut to, l["poe2"] == true, u2);
-                assert_eq!(changed, to != l["config"]);
-                (u, json!(unit(&to, l["poe2"] == true)))
-            }).into_iter().collect::<std::collections::BTreeMap<_, _>>(),
+            "picks": picks,
             "seller": match c.seller { Seller::No => "no", Seller::Account => "account", Seller::Character => "character" },
         });
         for (k, v) in got.as_object().unwrap() { assert_eq!(*v, want[k], "{k} of {want}") }
