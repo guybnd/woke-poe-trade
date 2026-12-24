@@ -58,6 +58,29 @@ fn check(name: &str, game: Game) {
 #[test] fn poe2() { check("poe2", Game::Poe2) }
 
 #[test]
+fn undo_puts_a_removed_tool_back() {
+    let mut s = Settings::new(Game::Poe1, woke_settings::Book::of(Game::Poe1).default.clone());
+    s.migrate_dock();
+    let (a, b) = (s.place("woke-map-mods"), s.place("woke-trade"));
+    s.set_pinned(vec![2, a, 3, b]);
+    s.set_label(a, "Maps");
+    let before = s.value.clone();
+    let gone = s.remove(&[a, b]);
+    assert_eq!(s.pinned(), vec![2, 3]);
+    assert!(s.widget("woke-trade").is_null());
+    let mut same = Settings::new(Game::Poe1, s.value.clone());
+    same.put_back(gone.clone());
+    assert_eq!(same.pinned(), vec![2, a, 3, b]);
+    assert_eq!(same.menu()["labels"], before["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == "menu").unwrap()["labels"]);
+    // Another tool took the number: both stay.
+    let new = s.place("woke-boss-runs");
+    assert_eq!(new, a);
+    s.put_back(gone);
+    let ids: std::collections::HashSet<_> = s.widgets().iter().map(|w| w["wmId"].as_i64().unwrap()).collect();
+    assert_eq!(ids.len(), s.widgets().len());
+}
+
+#[test]
 fn a_file_that_cannot_be_read_is_kept() {
     let dir = std::env::temp_dir().join(format!("woke-settings-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

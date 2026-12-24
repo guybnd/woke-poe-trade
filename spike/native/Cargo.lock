@@ -6682,6 +6682,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-dock"
+version = "0.0.0"
+dependencies = [
+ "gpui",
+ "gpui_platform",
+ "image",
+ "woke-settings",
+ "woke-ui",
+]
+
+[[package]]
 name = "woke-filter-ui"
 version = "0.0.0"
 dependencies = [

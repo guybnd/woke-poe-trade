@@ -73,6 +73,10 @@ pub enum State { Placed, Available, Off, /** Lives on the icon row. */ Dock }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry { pub kind: String, pub name: String, pub icon: String, pub art: Option<String>, pub state: State, pub tab: Option<Tab> }
 
+/// A window taken off the overlay, with its place on the dock and its name, for Undo.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Gone { window: Value, pin: Option<usize>, label: String }
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Rail { pub fixed: Vec<Tab>, pub pins: Vec<Tab>, /** Open, but not pinned. */ pub open: Vec<Tab>, /** A new player's first tools, by kind. */ pub starters: Vec<String> }
 
@@ -220,10 +224,30 @@ impl Settings {
         id
     }
     pub fn set_open(&mut self, id: i64, open: bool) { if let Some(w) = self.widget_by_id(id) { w["wmWants"] = if open { "show" } else { "hide" }.into() } }
-    pub fn remove(&mut self, id: i64) {
-        if let Some(l) = self.value["widgets"].as_array_mut() { l.retain(|w| w["wmId"] != id) }
-        let pins = self.pinned().into_iter().filter(|x| *x != id).collect();
-        self.set_pinned(pins);
-        self.set_label(id, "");
+    pub fn remove(&mut self, ids: &[i64]) -> Vec<Gone> {
+        let pins = self.pinned();
+        let gone = self.widgets().iter().filter_map(|w| {
+            let id = w["wmId"].as_i64().filter(|id| ids.contains(id))?;
+            Some(Gone { window: w.clone(), pin: pins.iter().position(|x| *x == id), label: text(&self.menu()["labels"][id.to_string()]).into() })
+        }).collect();
+        if let Some(l) = self.value["widgets"].as_array_mut() { l.retain(|w| !w["wmId"].as_i64().is_some_and(|id| ids.contains(&id))) }
+        self.set_pinned(pins.into_iter().filter(|x| !ids.contains(x)).collect());
+        for id in ids { self.set_label(*id, "") }
+        gone
     }
+    /// Undo: puts back only these, and keeps whatever changed on the dock since.
+    pub fn put_back(&mut self, mut gone: Vec<Gone>) {
+        gone.sort_by_key(|g| g.pin);
+        for mut g in gone {
+            let taken = |id: i64, s: &Settings| s.widgets().iter().any(|w| w["wmId"] == id);
+            let mut id = g.window["wmId"].as_i64().unwrap_or(0);
+            // Its number went to a new window meanwhile.
+            if taken(id, self) { id = self.widgets().iter().filter_map(|w| w["wmId"].as_i64()).max().unwrap_or(0) + 1; g.window["wmId"] = id.into() }
+            if let Some(l) = self.value["widgets"].as_array_mut() { l.push(g.window) }
+            if let Some(at) = g.pin { let mut pins = self.pinned(); pins.insert(at.min(pins.len()), id); self.set_pinned(pins) }
+            if !g.label.is_empty() { self.set_label(id, &g.label) }
+        }
+    }
+    /// Back to where a window first opens.
+    pub fn reset_window(&mut self, id: i64) { if let Some(w) = self.widget_by_id(id) && w.get("anchor").is_some() { w["anchor"] = json!({ "pos": "tl", "x": 10, "y": 12 }) } }
 }
