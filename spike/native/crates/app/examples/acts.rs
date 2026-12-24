@@ -757,16 +757,19 @@ fn went_elsewhere(t: &mut Try, other: HWND, item: &std::path::Path) {
     t.say("nor does the overlay, asked for late", front() == other && !overlay_shows(t.pid), format!("in front {}", who()));
     t.tell("keys on");
     said();
+    combo(&[VK_F9]);
     combo(&[letter('A')]);
     wait(300);
     let on = said();
     t.tell("keys off");
     said();
+    combo(&[VK_F9]);
     combo(&[letter('A')]);
     wait(300);
     let off = said();
-    let heard = |l: &[String]| l.iter().any(|x| x.contains("elsewhere key A down"));
-    t.say("\"Log keys\" hears another program's keys only while it's on", heard(&on) && !heard(&off), format!("on {on:?}, off {off:?}"));
+    let heard = |l: &[String], what: &str| l.iter().any(|x| x.contains(what));
+    t.say("\"Log keys\" hears another program's keys only while it's on", heard(&on, "elsewhere key F9 down") && !heard(&off, "elsewhere"), format!("on {on:?}, off {off:?}"));
+    t.say("\"Log keys\" doesn't name a letter that was typed", heard(&on, "elsewhere a key down") && !heard(&on, "key A "), format!("{on:?}"));
 
     t.fresh();
     combo(&[VK_CONTROL, letter('D')]);
