@@ -423,7 +423,7 @@ export function setSpendMark (at: number, mark: SpendMark | null, amountChaos?: 
 function cleanPrefs (p: PricePrefs | null): PricePrefs {
   const prices: Record<string, number> = {}
   for (const [k, c] of Object.entries(p?.prices ?? {})) if (typeof c === 'number' && Number.isFinite(c) && c >= 0) prices[k] = c
-  return { prices, ignored: Array.isArray(p?.ignored) ? p.ignored.filter(k => typeof k === 'string') : [], ...(p?.unidKeys ? { unidKeys: true as const } : {}), ...(Array.isArray(p?.kindsLeft) ? { kindsLeft: p.kindsLeft.filter(k => typeof k === 'string') } : {}) }
+  return { prices, ignored: Array.isArray(p?.ignored) ? p.ignored.filter(k => typeof k === 'string') : [], ...(p?.unidKeys ? { unidKeys: true as const } : {}), ...(p?.giftKeys ? { giftKeys: true as const } : {}), ...(Array.isArray(p?.kindsLeft) ? { kindsLeft: p.kindsLeft.filter(k => typeof k === 'string') } : {}) }
 }
 
 // Prices and ignores typed on an unidentified unique's old key move to its

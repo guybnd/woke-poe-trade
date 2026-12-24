@@ -2,7 +2,7 @@
 // search their text (Prices.ts), kept apart from the price store so tests can
 // read them without a window.
 import { namespaceForType, overviewKind, slugForType } from '@/web/woke/market/types'
-import { isRunicBase } from '@/web/woke/shared/price-row'
+import { isMapDropRow, isRunicBase } from '@/web/woke/shared/price-row'
 
 // `lookupOnly`: loaded so price checks can find its rows, kept out of the Market.
 export type PriceDatabase = Array<{ ns: string, url: string, lines: string, lookupOnly?: boolean }>
@@ -105,8 +105,8 @@ export function findVariants (db: PriceDatabase, ns: string, name: string): Ninj
 }
 
 /** An item known only by name, as the loot filter's lists know it: its plain
- *  row (currency, cards, fragments, all of PoE 2's exchange), else its first
- *  variant, but not a PoE 2 unique's Runemastered or Runeforged copy while it
+ *  row (currency, cards, fragments, all of PoE 2's exchange), else a map
+ *  drop's row for one listed by level, else its first variant, but not a PoE 2 unique's Runemastered or Runeforged copy while it
  *  has a row on its own base. */
 export function findRowByName (db: PriceDatabase, ns: string, name: string): NinjaDenseInfo | null {
   // One search each for the many names that aren't priced.
@@ -115,5 +115,5 @@ export function findRowByName (db: PriceDatabase, ns: string, name: string): Nin
   const plain = findRow(db, { ns, name, variant: undefined })
   if (plain) return plain.info
   const variants = findVariants(db, ns, name)
-  return variants.find(row => !isRunicBase(row.variant)) ?? variants[0] ?? null
+  return variants.find(isMapDropRow) ?? variants.find(row => !isRunicBase(row.variant)) ?? variants[0] ?? null
 }

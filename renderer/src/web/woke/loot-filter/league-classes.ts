@@ -118,7 +118,7 @@ export const LEAGUE_ROWS: LeagueRow[] = [
 // Corpses (NeverSink retirement M4a): priced by name on poe.ninja's Corpse
 // page; the names from the game data's lists, else the filter's. A guess by
 // its grade while poe.ninja has no line. Wombgifts: priced by name on
-// poe.ninja's Wombgift page (its cheapest item level band), else a guess.
+// poe.ninja's Wombgift page (the item level a map drops), else a guess.
 // The game data's list wins over this one.
 export const WOMBGIFTS = ['Mysterious Wombgift', 'Lavish Wombgift', 'Provisioning Wombgift', 'Ancient Wombgift']
 export function wombgiftGuess (name: string): number {

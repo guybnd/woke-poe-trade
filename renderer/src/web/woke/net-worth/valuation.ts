@@ -6,7 +6,9 @@ import type { StashGain } from '../shared/stash-gain'
 import { HOLD_RATIO, HOLD_MIN_JUMP, HOLD_MS, ONE_DAY_MIN, priceStep } from '../shared/price-trust'
 import type { Category, HoldKind } from '../shared/price-trust'
 import { localDay } from '../shared/numbers'
-import { kindlessKey, uniqueModKind } from '../shared/unique-mod-variant'
+import { wombgiftLevel } from '../shared/price-row'
+import { isWombgiftKey, kindlessKey, uniqueModKind } from '../shared/unique-mod-variant'
+import { isPoe2Data } from '@/assets/data'
 
 // The item fields valuing needs. The personal reader's records fit it.
 export interface StashItemLike {
@@ -16,6 +18,7 @@ export interface StashItemLike {
   frame: number
   stack: number
   icon: string
+  ilvl?: number
   gemLevel?: number
   quality?: number
   mapTier?: number
@@ -48,7 +51,7 @@ export interface Priced {
   category: Category
   // poe.ninja's 7-day line (% change since its first day), when it has one.
   graph?: Array<number | null>
-  // The poe.ninja variant priced (gems), for the tooltip.
+  // The poe.ninja variant priced (gems, Wombgifts), for the tooltip.
   variant?: string
   // A thin market: poe.ninja had no price on 3+ of its last 7 days.
   thin?: boolean
@@ -134,6 +137,8 @@ export interface PricePrefs {
   // Keys of uniques priced by a mod, saved before each kind had its own, that
   // no kind has taken over yet (kindPrefs). Missing: not looked at yet.
   kindsLeft?: string[]
+  // Wombgifts' too (their levels got keys of their own later).
+  giftKeys?: true
 }
 export const emptyPrefs = (): PricePrefs => ({ prices: {}, ignored: [] })
 
@@ -325,9 +330,12 @@ const ROLLED_MAP_KEY = /^[MR]:[^|]*\bMap(\|T\d+)?$/
 const TIER_MAP_KEY = /^[MR]:.*\bMap \(Tier \d+\)(\|T\d+)?$/
 
 // A unique poe.ninja prices by one mod (Mageblood's flask count, a Forbidden
-// jewel's notable...): which kind it is. null for everything else.
+// jewel's notable...), or a PoE 1 Wombgift, priced by its level: which kind it
+// is. null for everything else.
 export function modKind (item: StashItemLike): string | null {
-  return isUniqueFrame(item.frame) && item.mods?.length ? uniqueModKind(item.name || item.typeLine, item.mods) : null
+  if (isUniqueFrame(item.frame)) return item.mods?.length ? uniqueModKind(item.name || item.typeLine, item.mods) : null
+  const level = item.ilvl && !isPoe2Data() ? wombgiftLevel(item.typeLine, item.ilvl) : null
+  return level && `Level ${level}+`
 }
 
 export function itemKey (item: StashItemLike): string {
@@ -391,7 +399,9 @@ export function unidPrefs (prefs: PricePrefs, items: readonly StashItemLike[], i
 // none held it waits for the first one. The old key stays: an unidentified
 // one still goes by it, and so do older reads.
 export function kindPrefs (prefs: PricePrefs, items: readonly StashItemLike[]): PricePrefs {
-  const waiting = prefs.kindsLeft ?? [...new Set([...Object.keys(prefs.prices), ...prefs.ignored])].filter(k => kindlessKey(k) === k)
+  const saved = [...new Set([...Object.keys(prefs.prices), ...prefs.ignored])].filter(k => kindlessKey(k) === k)
+  const gifts = prefs.giftKeys ? [] : saved.filter(isWombgiftKey)
+  const waiting = [...new Set([...(prefs.kindsLeft ?? saved), ...gifts])]
   const prices = { ...prefs.prices }
   const ignored = new Set(prefs.ignored)
   const taken = new Set<string>()
@@ -404,8 +414,8 @@ export function kindPrefs (prefs: PricePrefs, items: readonly StashItemLike[]): 
       if (ignored.has(from)) ignored.add(key)
     }
   }
-  if (prefs.kindsLeft && !taken.size) return prefs
-  return { ...prefs, prices, ignored: [...ignored], kindsLeft: waiting.filter(k => !taken.has(k)) }
+  if (prefs.kindsLeft && !gifts.length && !taken.size) return prefs
+  return { ...prefs, prices, ignored: [...ignored], kindsLeft: waiting.filter(k => !taken.has(k)), ...(gifts.length ? { giftKeys: true as const } : {}) }
 }
 
 // A last read from before each kind had its own key, for the holds on fake
@@ -476,7 +486,7 @@ export function valueStash (tabs: StashTabLike[], priceOf: PriceOf, prefs: Price
           tabIds: [],
           frame: item.frame,
           tipName: isUniqueFrame(item.frame) && item.name ? item.name : isRolledMap(item) ? mapBase(item) : item.typeLine,
-          variant: item.frame === 4 ? (price?.variant ?? gemVariant(item)) : undefined,
+          variant: item.frame === 4 ? (price?.variant ?? gemVariant(item)) : price?.variant,
           graph: price?.graph,
           mine: price?.mine || undefined,
           ninjaChaos: price?.ninja ?? null,

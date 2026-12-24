@@ -9,7 +9,7 @@ import { priceHistory } from './history'
 import { STACKED_DECK, cardCap, cardChance } from '../shared/card-cap'
 import { useUnidPrice } from '../shared/price'
 import { VARIABLE_ITEMS } from '../shared/unid-prices'
-import { cheapestRow, isRunicBase, itemChaos, withoutRunicBases } from '../shared/price-row'
+import { cheapestRow, isMapDropRow, isRunicBase, itemChaos, withoutRunicBases, wombgiftLevel } from '../shared/price-row'
 import { uniqueFromArt } from '../shared/unid-art'
 import { MOD_KEYED_UNIQUES, forbiddenQuery, modKeyedVariant, shrineBeltQuery } from '../shared/unique-mod-variant'
 import { isPoe2Data } from '@/assets/data'
@@ -36,7 +36,7 @@ const VALDO_VARIANT = 'T0'
 // PoE 1 uniques poe.ninja prices only by a mod (Mageblood's flask count,
 // Grand Spectrum's kind, a Forbidden jewel's notable, Screams of the
 // Desiccated's shrine buffs): that mod, for the
-// cache key. Empty for every other item.
+// cache key. A Wombgift's level too. Empty for every other item.
 function modKey (item: StashItemLike): string {
   return isPoe2Data() ? '' : modKind(item) ?? ''
 }
@@ -158,7 +158,12 @@ export function ninjaPriceOf (): PriceOf {
       const slug = exact.url.split('/')[6] ?? ''
       return { chaos: exact.chaos, category: categoryOfSlug(slug), graph: exact.graph, history: priceHistory('ITEM', item.typeLine) }
     }
-    const any = cheapestRow((ninja.findPricesByName('ITEM', item.typeLine) as Row[])
+    const rows = ninja.findPricesByName('ITEM', item.typeLine) as Row[]
+    // A Wombgift: its own level's row; that one missing, or its level unread, a map drop's.
+    const level = item.ilvl ? wombgiftLevel(item.typeLine, item.ilvl) : null
+    const gift = rows.find(r => level != null && r.variant === level) ?? rows.find(isMapDropRow)
+    if (gift) return { chaos: gift.chaos, category: 'other', graph: gift.graph, variant: gift.variant, history: priceHistory('ITEM', item.typeLine, gift.variant) }
+    const any = cheapestRow(rows
       .filter(r => r.variant !== VALDO_VARIANT && !(item.frame === 0 && !item.mapTier && BASE_TYPE_VARIANT.test(r.variant ?? ''))))
     return any ? { chaos: any.chaos, category: 'other', graph: any.graph, history: priceHistory('ITEM', item.typeLine, any.variant) } : null
   }
