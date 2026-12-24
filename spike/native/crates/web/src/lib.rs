@@ -67,7 +67,7 @@ pub enum Event {
     Closed { cleanly: bool },
 }
 
-enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Option<[i32; 4]>), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
+enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Option<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
 
 #[derive(Default)]
 struct Line { window: isize, waiting: Vec<Cmd>, answers: Vec<(u64, page::Answer)>, over: bool }
@@ -101,6 +101,8 @@ impl Browser {
     /// The app's own window at this place in it, if one is open: the one of the two
     /// that has the keyboard is in front.
     pub fn under(&self, front: Option<[i32; 4]>) { self.send(Cmd::Under(front)) }
+    /// Draws without a pixel on screen. `forget`: what it showed is over.
+    pub fn unseen(&self, on: bool, forget: bool) { self.send(Cmd::Unseen(on, forget)) }
     pub fn place(&self, x: i32, y: i32, w: i32, h: i32) { self.send(Cmd::Move([x, y, w, h])) }
     /// What the page shows, as a PNG file; for tests.
     pub fn picture(&self, file: PathBuf) { self.send(Cmd::Picture(file)) }
