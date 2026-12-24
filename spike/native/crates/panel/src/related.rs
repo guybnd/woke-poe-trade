@@ -66,6 +66,24 @@ pub enum SideEvent {
     Unit(PriceUnit),
     /// A short note for the window's foot.
     Say(String),
+    /// "Go to rule" on the loot filter's line: the rule as the app gave it.
+    GoToRule(Rc<dyn std::any::Any>),
+}
+/// What your loot filter does with the unique. The app works it out and hands
+/// it over, with the labels drawn: they're the filter's own.
+#[derive(Clone)]
+pub struct FilterTier {
+    /// "Decent", "Your rule", "Safety net": a small label, at this scale.
+    pub chip: Rc<dyn Fn(f32) -> AnyElement>,
+    /// The name as it lies on the ground.
+    pub label: Rc<dyn Fn(f32) -> AnyElement>,
+    /// "Loot › Uniques, Decent".
+    pub place: SharedString,
+    pub hidden: bool,
+    /// Your filter would hide it, the safety net shows it.
+    pub net: bool,
+    /// The rule to go to, the app's own.
+    pub rule: Option<Rc<dyn std::any::Any>>,
 }
 
 /// The groups the player keeps open or folded.
@@ -180,13 +198,14 @@ pub struct Side {
     own: Rc<Cell<Pixels>>,
     work: Option<Task<()>>,
     menu: Option<ItemMenu>,
+    filter: Option<FilterTier>,
 }
 impl EventEmitter<SideEvent> for Side {}
 
 impl Side {
     /// `card`: beside the instant card, whose own lines say what a full set gives.
     pub fn new(about: About, folds: Arc<Folds>, card: bool, cx: &mut Context<Self>) -> Side {
-        let mut side = Side { about, folds, card, reach: None, loaded: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None };
+        let mut side = Side { about, folds, card, reach: None, loaded: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None, filter: None };
         // Mostly read in a millisecond: then it stands in the window's first picture, not a frame or two after it.
         let (about, card) = (side.about.clone(), side.card);
         let read = cx.background_spawn(async move { Loaded::read(&about, card) });
@@ -215,9 +234,16 @@ impl Side {
     pub fn set_reach(&mut self, height: Pixels, cx: &mut Context<Self>) {
         if self.reach != Some(height) { self.reach = Some(height); cx.notify() }
     }
+    /// The loot filter's part of the Tier line, once it's known.
+    pub fn set_filter(&mut self, t: Option<FilterTier>, cx: &mut Context<Self>) {
+        if self.filter.is_none() && t.is_none() { return }
+        self.filter = t;
+        cx.emit(SideEvent::Laid);
+        cx.notify();
+    }
     /// Nothing to show, or not known yet.
     pub fn is_empty(&self) -> bool {
-        self.loaded.as_ref().is_none_or(Loaded::empty)
+        self.loaded.as_ref().is_none_or(|l| l.empty() && self.filter.is_none())
     }
     /// The whole list as text, for a check without a picture.
     pub fn dump(&self) -> String {
@@ -239,7 +265,7 @@ impl Side {
     /// Even with every line at its tallest the lists end above the screen's bottom: nothing to fold.
     fn surely_fits(&self, screen: f32) -> bool {
         let Some(l) = &self.loaded else { return false };
-        if !l.list.keystones.is_empty() || l.list.tier.is_some() || l.list.error.is_some() || !l.altar.rows.is_empty() || l.altar.keep.is_some() { return false }
+        if !l.list.keystones.is_empty() || l.list.tier.is_some() || self.filter.is_some() || l.list.error.is_some() || !l.altar.rows.is_empty() || l.altar.keep.is_some() { return false }
         l.list.sections.iter().map(|s| {
             // Its lines, and up to three under them: more, the sum, a note.
             let lines = s.shown_foul(false).len() + s.versions.len() + s.vest.iter().map(|v| v.len() + 1).sum::<usize>() + s.shown_rows(false).len();
@@ -496,23 +522,32 @@ impl Side {
         out
     }
 
-    /// How rare a drop the unique is. Today's line also has the loot filter's tier.
-    fn tier(&self, t: &DropTier, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// How rare a drop the unique is, and what your loot filter does with it.
+    fn tier(&self, t: Option<&DropTier>, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let open = self.folds.get(TIER_FOLD) == Some(true);
-        let pips = div().flex().gap(self.z(2.)).children((1..=6u8).map(|n| div().w(self.z(5.)).h(self.z(10.)).bg(if n <= 6 - t.tier.min(6) { c(0xe0a050) } else { LINE_STRONG })));
+        let mine = self.filter.as_ref();
+        if t.is_none() && mine.is_none() { return vec![] }
+        let pips = |t: &DropTier| div().flex().gap(self.z(2.)).children((1..=6u8).map(|n| div().w(self.z(5.)).h(self.z(10.)).bg(if n <= 6 - t.tier.min(6) { c(0xe0a050) } else { LINE_STRONG })));
         let head = self.fold("head/tier".into(), open, true, "Tier".into())
-            .child(div().id("drop-tier").ml_auto().flex().items_center().gap(self.z(5.)).num(SM * self.k()).text_color(DIM).child(pips).child(format!("T{}", t.tier)).tooltip(tip(format!("Drop rarity: {}", t.word))))
+            .child(div().ml_auto().flex().items_center().gap(self.z(8.)).min_w_0()
+                .children(t.map(|t| div().id("drop-tier").flex().flex_none().items_center().gap(self.z(5.)).num(SM * self.k()).text_color(DIM).child(pips(t)).child(format!("T{}", t.tier)).tooltip(tip(format!("Drop rarity: {}", t.word)))))
+                .children(mine.map(|m| div().id("filter-tier").flex().min_w_0().max_w(self.z(144.)).child((m.chip)(self.k())).tooltip(tip(format!("Loot filter: {}", m.place))))))
             .on_click(cx.listener(|this, _, _, cx| {
                 let open = this.folds.get(TIER_FOLD) == Some(true);
                 this.folds.set(TIER_FOLD, !open);
                 cx.emit(SideEvent::Laid);
                 cx.notify();
             }));
-        let mut help = "How rare it drops.\nDrop tier: a PoE Wiki estimate. T0 is the rarest, T5 the most common.".to_string();
-        if t.foulborn { help += "\nA Foulborn copy drops as rarely as the plain unique." }
-        let word = t.word[..1].to_uppercase() + &t.word[1..];
-        let line = open.then(|| self.small().id("drop-tier-note").flex().flex_wrap().gap(self.z(4.)).px(self.z(12.)).pt(self.z(6.)).pb(self.z(7.)).text_color(DIM)
-            .child(div().semibold().text_color(FG).child(word)).child("drop").children(t.on_base.clone().map(|b| format!("· {b}"))).tooltip(tip(help)).into_any_element());
+        let mut help = "How rare it drops, and how your loot filter shows it.".to_string();
+        if t.is_some() { help += "\nDrop tier: a PoE Wiki estimate. T0 is the rarest, T5 the most common." }
+        if t.is_some_and(|t| t.foulborn) { help += "\nA Foulborn copy drops as rarely as the plain unique." }
+        if mine.is_some_and(|m| m.net) { help += "\nSafety net: your filter would hide it, the safety net shows it." }
+        let row = || self.small().flex().flex_wrap().items_center().gap(self.z(5.)).text_color(DIM);
+        let line = open.then(|| div().id("drop-tier-note").flex().flex_col().gap(self.z(4.)).px(self.z(12.)).pt(self.z(6.)).pb(self.z(7.)).tooltip(tip(help))
+            .children(t.map(|t| row().child(div().semibold().text_color(FG).child(t.word[..1].to_uppercase() + &t.word[1..])).child("drop").children(t.on_base.clone().map(|b| format!("· {b}")))))
+            .children(mine.map(|m| row().child((m.label)(self.k())).child(if m.hidden { format!("{} · hidden", m.place) } else { m.place.to_string() })
+                .children(m.rule.clone().map(|r| div().id("filter-tier-rule").ml_auto().flex_none().cursor_pointer().hover(|s| s.text_color(ACCENT)).child("Go to rule ›").on_click(cx.listener(move |_, _, _, cx| { cx.stop_propagation(); cx.emit(SideEvent::GoToRule(r.clone())) }))))))
+            .into_any_element());
         [head.into_any_element()].into_iter().chain(line).collect()
     }
 
@@ -591,12 +626,12 @@ impl MenuHost for Side {
 impl Render for Side {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.fitted && self.surely_fits(window.viewport_size().height.into()) { (self.fitted, self.shown) = (true, true) }
-        let Some(l) = self.loaded.as_ref().filter(|l| !l.empty()) else { return div() };
+        let Some(l) = self.loaded.as_ref().filter(|l| !l.empty() || self.filter.is_some()) else { return div() };
         let mut boxes: Vec<Div> = vec![];
-        if !l.no_list() {
+        if !l.no_list() || self.filter.is_some() {
             let mut parts = vec![];
             if let Some(e) = &l.list.error { parts.push(self.failed(e, cx)) }
-            if let Some(t) = &l.list.tier { parts.extend(self.tier(t, cx)) }
+            parts.extend(self.tier(l.list.tier.as_ref(), cx));
             if !l.list.keystones.is_empty() { parts.extend(self.keystones(&l.list.keystones, cx)) }
             for s in &l.list.sections { let first = parts.is_empty(); parts.extend(self.section(l, s, first, window, cx)) }
             boxes.push(self.boxed().children(parts));

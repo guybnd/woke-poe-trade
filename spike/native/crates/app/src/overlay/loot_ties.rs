@@ -1,0 +1,143 @@
+//! What the loot filter hears from the rest of the app: its page in Settings,
+//! your Path of Building build, and the game starting and ending. And what the
+//! app does for it: the reload key, and Undo on a note.
+use super::Overlay;
+use gpui::{AnyElement, Context, Entity, SharedString, Window, prelude::*};
+use serde_json::{Value, json};
+use std::sync::Arc;
+use woke_core::Game;
+use woke_filter_ui::GameRun;
+use woke_filter_ui::my_build::{Progress, Using};
+use woke_filter_ui::{Back, Filter};
+use woke_pob::Pob;
+
+#[derive(Default)]
+pub(super) struct Ties {
+    run: GameRun,
+    /// The build last told: its file, your place in the campaign and the sets you picked.
+    build: Option<Value>,
+    pob: Option<(bool, Arc<Pob>)>,
+}
+
+/// The filter page's own fields of `poe2`'s filter: the other game's lie apart (swap-game-fields.ts).
+fn page_of(w: &Value, poe2: bool) -> Value {
+    let here = if poe2 { "poe2" } else { "poe1" };
+    let mine = if w["fieldsGame"].as_str().unwrap_or("poe1") == here { w } else { &w["byGame"][here] };
+    let mut out = json!({ "folder": mine["folder"].as_str().unwrap_or("") });
+    if mine["fallbackAreaLevel"].is_number() { out["fallbackAreaLevel"] = mine["fallbackAreaLevel"].clone() }
+    for k in ["reloadViaChat", "reloadWhenSafe"] { if w[k].is_boolean() { out[k] = w[k].clone() } }
+    out
+}
+/// The build in use as the settings have it (active.ts): where, and your progress.
+fn build_of(pob: &Value, campaign: &Value, poe2: bool) -> Option<(String, String, Progress)> {
+    let rel = pob["activeBuild"].as_str().filter(|r| !r.is_empty())?;
+    let (state, pick) = (if poe2 { &campaign["poe2"]["state"] } else { &campaign["state"] }, &pob["loadouts"][rel]);
+    let text = |v: &Value| v.as_str().map(str::to_owned);
+    // PoE 2's interludes come after act 4.
+    let act = state["act"].as_i64().map(|a| if poe2 && a > 20 { 4 } else { a });
+    let now = Progress { level: state["level"].as_i64(), act, skill_set: text(&pick["skillSet"]), item_set: text(&pick["itemSet"]), quest_points: state["questPoints"].as_i64().filter(|_| poe2) };
+    Some((pob["buildsDir"].as_str().unwrap_or("").into(), rel.into(), now))
+}
+
+impl Overlay {
+    fn two(&self) -> bool { self.game == Game::Poe2 }
+    pub(super) fn build_in_use(&mut self) -> Option<Using> {
+        let two = self.two();
+        let (dir, rel, now) = {
+            let s = self.settings.borrow();
+            if !s.widget_on("woke-pob-builds") { return None }
+            build_of(s.widget("woke-pob-builds"), s.widget("woke-campaign"), two)?
+        };
+        let pob = match &self.ties.pob {
+            Some((of, p)) if *of == two => p.clone(),
+            _ => { let p = Arc::new(Pob::new(two, Arc::new(woke_pob::launch::Windows), None)); self.ties.pob = Some((two, p.clone())); p }
+        };
+        let file = rel.clone();
+        // PoE 1's real passive points are read by the page alone: sets go by the campaign's own table here.
+        Some(Using { rel, xml: Arc::new(move || pob.xml(&dir, &file)), now, live: None })
+    }
+    /// The settings changed: the filter's page, or the build in use.
+    pub(super) fn loot_settings(&mut self, cx: &mut Context<Self>) {
+        let Some(f) = self.filter.clone() else { return };
+        let page = page_of(self.settings.borrow().widget("woke-loot-filter"), self.two());
+        f.update(cx, |f, cx| f.page_settings(&page, cx));
+        self.loot_build(false, cx);
+    }
+    /// `again`: its file may have changed too.
+    pub(super) fn loot_build(&mut self, again: bool, cx: &mut Context<Self>) {
+        let Some(f) = self.filter.clone() else { return };
+        let b = self.build_in_use();
+        let mark = b.as_ref().map_or(Value::Null, |b| json!([b.rel, format!("{:?}", b.now), self.settings.borrow().widget("woke-pob-builds")["buildsDir"]]));
+        if !again && self.ties.build.as_ref() == Some(&mark) { return }
+        self.ties.build = Some(mark);
+        f.update(cx, |f, cx| f.use_build(b, cx));
+    }
+    /// A filter was just opened.
+    pub(super) fn loot_opened(&mut self, f: &Entity<Filter>, cx: &mut Context<Self>) {
+        self.ties.build = None;
+        let run = self.ties.run;
+        f.update(cx, |f, cx| f.game_runs(run, cx));
+        self.loot_settings(cx);
+    }
+    /// The game's window came or went. When one that ran before the app started isn't known.
+    pub(super) fn game_run(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.ties.run = match (on, self.ties.run) {
+            (false, _) => GameRun::No,
+            (true, GameRun::No) => GameRun::Since(woke_filter_ui::store::now()),
+            (true, r) => r,
+        };
+        let run = self.ties.run;
+        if let Some(f) = &self.filter { f.update(cx, |f, cx| f.game_runs(run, cx)) }
+    }
+    /// "Reload it in game", by its key.
+    pub(super) fn reload_key(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let filter = self.filter(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            for _ in 0..200 {
+                if filter.update(cx, |f, _| f.ready()) { break }
+                cx.background_executor().timer(std::time::Duration::from_millis(50)).await;
+            }
+            let saved = filter.update(cx, |f, cx| { let saved = f.last_save().is_some(); if saved { f.reload_now(cx) } saved });
+            if !saved { let _ = this.update_in(cx, |this, w, cx| this.note("No saved loot filter to reload yet. Save it in the editor first.", w, cx)); }
+        }).detach();
+    }
+
+    /// A note about a switch of the strictness. With the overlay open it can be undone there.
+    pub(super) fn note_back(&mut self, words: SharedString, back: Option<Back>, window: &mut Window, cx: &mut Context<Self>) {
+        self.note(words, window, cx);
+        self.undo = back;
+    }
+    pub(super) fn undo_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        // In the game the mouse is the game's.
+        let back = self.undo.filter(|_| self.active)?;
+        Some(woke_ui::widgets::button("undo-switch").occlude().child("Undo").on_click(cx.listener(move |this, _, _, cx| {
+            this.undo = None;
+            if let Some(f) = &this.filter { f.update(cx, |f, cx| f.undo_switch(back, cx)) }
+            this.close(cx);
+        })).into_any_element())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn each_game_has_its_own_folder() {
+        let one = json!({ "folder": "C:\\One", "fallbackAreaLevel": 80, "reloadViaChat": false, "byGame": { "poe2": { "folder": "C:\\Two" } } });
+        assert_eq!(page_of(&one, false), json!({ "folder": "C:\\One", "fallbackAreaLevel": 80, "reloadViaChat": false }));
+        assert_eq!(page_of(&one, true), json!({ "folder": "C:\\Two", "reloadViaChat": false }));
+        let two = json!({ "folder": "C:\\Two", "fieldsGame": "poe2", "byGame": { "poe1": { "folder": "C:\\One" } } });
+        assert_eq!((page_of(&two, true), page_of(&two, false)), (json!({ "folder": "C:\\Two" }), json!({ "folder": "C:\\One" })));
+        // Never set, or never read by the page yet.
+        assert_eq!(page_of(&Value::Null, true), json!({ "folder": "" }));
+    }
+    #[test]
+    fn the_build_in_use() {
+        let pob = json!({ "activeBuild": "a/Mine.xml", "buildsDir": "", "loadouts": { "a/Mine.xml": { "itemSet": "Act 3" } } });
+        let campaign = json!({ "state": { "level": 31, "act": 4, "questPoints": 3 }, "poe2": { "state": { "level": 55, "act": 22, "questPoints": 12 } } });
+        let of = |two| build_of(&pob, &campaign, two).unwrap();
+        assert_eq!(of(false), (String::new(), "a/Mine.xml".into(), Progress { level: Some(31), act: Some(4), skill_set: None, item_set: Some("Act 3".into()), quest_points: None }));
+        assert_eq!(of(true).2, Progress { level: Some(55), act: Some(4), skill_set: None, item_set: Some("Act 3".into()), quest_points: Some(12) });
+        assert_eq!(build_of(&json!({ "activeBuild": null }), &campaign, false), None);
+    }
+}

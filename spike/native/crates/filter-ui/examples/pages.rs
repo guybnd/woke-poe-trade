@@ -318,7 +318,18 @@ fn main() {
     let assets = PathBuf::from(std::env::var_os("WOKE_NATIVE_ASSETS").expect("WOKE_NATIVE_ASSETS"));
     let kept = std::env::temp_dir().join(format!("woke-loot-pages-{}", std::process::id()));
     let icons = public.join("../../testing/fixtures/icons");
-    woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
+    // Pictures the fixtures lack: WOKE_NATIVE_ICONS holds more, and lists those it lacks too.
+    let more = std::env::var_os("WOKE_NATIVE_ICONS").map(PathBuf::from);
+    woke_ui::art::set_fetch(move |url| {
+        let at = url.split_once("poecdn.com/")?.1;
+        if let Ok(b) = std::fs::read(icons.join(at)) { return Some(b) }
+        let more = more.as_ref()?;
+        std::fs::read(more.join(at)).ok().or_else(|| {
+            let mut list = std::fs::OpenOptions::new().create(true).append(true).open(more.join("missing.txt")).ok()?;
+            let _ = std::io::Write::write_all(&mut list, format!("{url}\n").as_bytes());
+            None
+        })
+    });
     woke_panel::item_tip::set_data_root(public.clone());
     run(move |cx, done| {
         woke_ui::init(assets.as_ref(), cx);

@@ -458,6 +458,8 @@ impl Filter {
     /// and act. The file waits for Save, as with any change of yours.
     pub fn use_build(&mut self, build: Option<Using>, cx: &mut Context<Self>) {
         self.asked_build += 1;
+        // Without the item data nothing can be read of it: still unknown.
+        if build.is_some() && self.data.is_none() { return }
         let (n, data, two) = (self.asked_build, self.data.clone(), self.poe2());
         let job = cx.background_spawn(async move { build.and_then(|b| my_build::read(&b, data.as_deref()?, two)).map(Arc::new) });
         cx.spawn(async move |this, cx| {

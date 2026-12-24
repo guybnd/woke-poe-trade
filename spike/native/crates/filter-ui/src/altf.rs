@@ -70,6 +70,8 @@ pub struct Found {
     pub priced: bool,
 }
 
+/// "Decent" of a rule every Loot section shares.
+pub fn step_name(r: &Rule) -> Option<&'static str> { step_of(&r.kind, &r.tier).map(|s| STEP_NAMES[s]) }
 /// "s0" to "s5": the step rules every Loot section shares.
 fn step_of(kind: &str, tier: &str) -> Option<usize> {
     if kind != STEPS { return None }

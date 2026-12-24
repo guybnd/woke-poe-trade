@@ -65,6 +65,13 @@ impl Pob {
         dir
     }
 
+    /// A build's file as it is, for who reads it here. `dir`: the player's own folder, "" for PoB's.
+    pub fn xml(&self, dir: &str, rel: &str) -> Result<String, String> {
+        let root = disk::resolve(&Some(text::trim(dir)).filter(|d| !d.is_empty()).map_or_else(|| self.own_dir(false), PathBuf::from), "");
+        let full = folder::build(&root, Some(rel))?;
+        disk::text(&full).map_err(|e| disk::said(&e, "open", &full))
+    }
+
     /// None: not one of these.
     pub fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
         op.starts_with("pob-").then(|| self.run(op, args)).and_then(Result::transpose)
