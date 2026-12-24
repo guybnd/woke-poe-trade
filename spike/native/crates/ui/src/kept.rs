@@ -89,6 +89,12 @@ pub fn wrap(inner: impl Into<AnyView>, layer: Option<Layer>, menu: bool, cx: &mu
     cx.new(|_| Tip { inner, layer, menu, says: Rc::new(Cell::new(SAID.take())), kept: None, lines: Lines::default() }).into()
 }
 
+/// Tells whoever made `tip` with [`wrap`] once the player drags it off: it's theirs no more.
+pub fn once_kept<V: 'static>(tip: &AnyView, cx: &mut Context<V>, f: impl Fn(&mut V, &mut Context<V>) + 'static) -> Option<gpui::Subscription> {
+    let tip = tip.clone().downcast::<Tip>().ok()?;
+    Some(cx.observe(&tip, move |v, t, cx| if t.read(cx).kept.is_some() { f(v, cx) }))
+}
+
 /// The line under a tooltip. Read after the tooltip is laid out, so it knows what's in it.
 #[derive(IntoElement)]
 struct KeyLine { says: Rc<Cell<bool>>, kept: Option<(bool, bool)>, menu: bool }
