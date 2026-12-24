@@ -192,9 +192,14 @@ async function acrossStarts (page: Page, app: FakeApp, ends: Ends, at: number[],
       await new Promise(resolve => setTimeout(resolve, 2000))
       page.goto(url, { waitUntil: 'commit' }).catch(() => {})
     }
-    // What it told until now: a line in its last moments may still be on its way.
-    if (ends === 'browser') await comesBack()
-    if (ends !== 'crash') await page.reload({ waitUntil: 'commit' })
+    if (ends === 'browser') {
+      // The old browser ends first, and the app hands the new one all it was told by then.
+      const url = page.url()
+      await page.goto('about:blank')
+      await comesBack()
+      page.goto(url, { waitUntil: 'commit' }).catch(() => {})
+    }
+    if (ends === 'reload' || ends === 'twice') await page.reload({ waitUntil: 'commit' })
     if (ends === 'twice') {
       // Once more soon after: before the page is up, while it reads the log,
       // or as the sound starts.
