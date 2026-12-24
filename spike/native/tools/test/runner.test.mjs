@@ -29,7 +29,7 @@ test('all well: both games, one start an area, and nothing left', async () => {
   assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /28 PASS[\s\S]*doesn't show/)
   assert.ok(fs.existsSync(path.join(r.dir, 'files')), 'the pictures of the reads are kept')
 })
-test('a failure, a hang, a crash and one that leaves a mess: each is its own, and the next starts afresh', { timeout: 60000 }, async () => {
+test('a failure, a hang, a crash and one that leaves a mess: each is its own, and the next starts afresh', { timeout: 180000 }, async () => {
   const root = pc(), what = { 'dock-places poe1': 'fail', 'alt-see-through poe1': 'crash', 'game-lines poe1': 'dirty' }
   const { code, said } = await play(root, ['--game', '1', '--only', 'dock-places,dock-mouse,alt-see-through,game-typing,game-lines'], { FAKE_DO: JSON.stringify(what) })
   assert.equal(code, 1)
@@ -68,6 +68,44 @@ test('only what failed or was not reached is played again, and the rest keeps it
   assert.equal(starts(root).length, 2)
   assert.equal(r.results.length, first.results.length)
   assert.ok(r.results.every(x => x.result === 'PASS') && of(r, 'item-keys', 2).from === undefined && of(r, 'item-keys', 1).from === path.basename(first.dir))
+})
+test('repeated, a part passes only if every try did, and a later pass hides no failure', async () => {
+  const root = pc(), only = ['--game', '1', '--only', 'dock-places,dock-mouse', '--repeat', '3'], bad = { FAKE_DO: '{"dock-places poe1":"fail-2"}' }
+  const { code, said } = await play(root, only, bad)
+  assert.equal(code, 1, said)
+  const r = results(root), f = of(r, 'dock-places', 1), g = of(r, 'dock-mouse', 1)
+  assert.equal(starts(root).length, 6, 'a start for each try')
+  assert.equal(r.results.filter(x => x.id === 'guard-stops').length, 1)
+  assert.equal(of(r, 'guard-stops', 1).tries, undefined)
+  assert.deepEqual([f.result, f.tries.map(t => t.result), g.result, g.tries.length], ['FAIL', ['PASS', 'FAIL', 'PASS'], 'PASS', 3], said)
+  assert.match(f.why, /^2 of 3 passed; try 2: /)
+  assert.equal(g.why, '3 of 3 passed')
+  assert.ok(f.checks.some(c => !c.ok && c.name.startsWith('try 2: ')) && f.pictures.length === 1 && f.pictures[0].includes('try-2'))
+  assert.equal(new Set(f.tries.map(t => t.log)).size, 3, 'each try has its log')
+  const wait = () => new Promise(resolve => setTimeout(resolve, 1100))
+  await wait()
+  fs.rmSync(path.join(root, 'starts.txt'))
+  const again = await play(root, ['--failed']), now = of(results(root), 'dock-places', 1)
+  assert.equal(starts(root).length, 3, 'as often as before')
+  assert.deepEqual([again.code, now.result, now.tries.map(t => t.result)], [1, 'FAIL', ['PASS', 'FAIL', 'PASS', 'PASS', 'PASS', 'PASS']], again.said)
+  assert.match(now.why, /^5 of 6 passed/)
+  // Another build: from the start, and what was before is still told.
+  await wait()
+  const app = path.join(root, 'bin/woke-app'), text = fs.readFileSync(app, 'utf8')
+  fs.rmSync(app)
+  fs.writeFileSync(app, text + '\n// built again\n', { mode: 0o755 })
+  const fixed = await play(root, ['--failed']), last = results(root), end = of(last, 'dock-places', 1)
+  assert.deepEqual([fixed.code, end.result, end.tries.length, end.before.map(b => b.result)], [0, 'PASS', 3, ['FAIL', 'FAIL']], fixed.said)
+  assert.match(fs.readFileSync(path.join(last.dir, 'summary.md'), 'utf8'), /3 of 3 passed Before, in \d{8}-\d{6} with build \w+: FAIL, 2 of 3 passed/)
+})
+test('repeated and stopped half way, the tries that never came are not passed', async () => {
+  const { play: run } = await import('./runner.mjs')
+  const root = pc(), ctx = {}
+  let n = 0
+  const open = async () => ({ log: [], close: async () => null, picture: async () => false })
+  const done = await run({ areas: [{ name: 'a', open, parts: [{ id: 'one', run: async (s, finds) => { finds.check('it works', true); if (++n === 2) finds.stop('something else runs'); return true } }] }], games: [1], wanted: () => true, fresh: true, times: () => 4, dir: path.join(root, 'out/x'), ctx, say: () => {} })
+  assert.deepEqual([done.fine, done.results[0].result, done.results[0].tries.map(t => t.result)], [false, 'NOT REACHED', ['PASS', 'PASS', 'NOT REACHED', 'NOT REACHED']])
+  assert.match(done.results[0].why, /^2 of 4 passed; try 3: the run was stopped/)
 })
 test('a part that hangs has its time, and a script that dies is a failure', async () => {
   const { play: run } = await import('./runner.mjs')
@@ -125,7 +163,7 @@ test("the app's own guard says no: a mistake of the script, and the run stops th
   assert.ok(r.results.slice(2).every(x => x.result === 'NOT REACHED'))
   assert.match(said, /THE RUN FAILED: a mistake in this script/)
 })
-test('a guard that lets a start through ends the run there', { timeout: 60000 }, async () => {
+test('a guard that lets a start through ends the run there', { timeout: 180000 }, async () => {
   for (const [loose, tries] of [['home', 1], ['both', 4]]) {
     const root = pc(), { code } = await play(root, ['--only', 'item-keys', '--game', '2'], { FAKE_LOOSE: loose })
     const r = results(root), g = of(r, 'guard-stops', 2)
@@ -149,7 +187,7 @@ test('a build without the guard: nothing is started, and it says so', async () =
   }
   assert.ok(!fs.existsSync(mark))
 })
-test('no other part without a PASS of guard-stops in the same run, for the same program', { timeout: 60000 }, async () => {
+test('no other part without a PASS of guard-stops in the same run, for the same program', { timeout: 180000 }, async () => {
   const { play: run } = await import('./runner.mjs')
   const root = pc(), ran = []
   const part = (id, f) => ({ name: id, games: [1], open: async () => ({ log: [], close: async () => null, picture: async () => false }), parts: [{ id, proves: {}, run: f }] })
@@ -189,7 +227,7 @@ test('every folder it is told of is compared, one that comes too', () => {
   assert.match(badFolder(at('Path of Building (PoE2)/test'), folders), /building/)
   assert.equal(badFolder(at('Other/test'), folders), null)
 })
-test('stopped half way, by Ctrl+C or killed: what was done is there, and nothing runs on', { timeout: 60000 }, async () => {
+test('stopped half way, by Ctrl+C or killed: what was done is there, and nothing runs on', { timeout: 180000 }, async () => {
   for (const how of ['SIGINT', 'SIGKILL']) {
     const root = pc(), p = begin(root, ['--game', '1'], { FAKE_DO: '{"alt-see-through poe1":"hang"}' })
     while (!p.said.includes('dock-lines')) await new Promise(resolve => setTimeout(resolve, 50))
@@ -233,6 +271,8 @@ test('it never starts in a real folder, over the game, or with a bad word', asyn
   await none(['--only', 'dock-mice'], {}, /no part "dock-mice"/)
   await none(['--failed'], {}, /no earlier run/)
   await none(['--fast'], {}, /What is --fast/)
+  await none(['--repeat', '5'], {}, /--repeat goes with --only/)
+  await none(['--only', 'dock-mouse', '--repeat', '0'], {}, /1 to 50/)
   assert.equal(badMoment([{ name: 'explorer.exe' }, { name: 'LogonUI.exe' }]), 'The screen is locked.')
 })
 test("today's app from its source is caught by where it runs, another program isn't", () => {

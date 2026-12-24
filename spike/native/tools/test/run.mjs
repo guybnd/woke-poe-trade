@@ -2,6 +2,7 @@
 //   node tools/test/run.mjs                 everything
 //   node tools/test/run.mjs --failed        what failed or wasn't reached last time
 //   node tools/test/run.mjs --only a,b      these parts; --game 1 or 2 for one game
+//   --only a,b --repeat 5                   each of them 5 times, each with a fresh start; it passes only if all do
 //   node tools/test/run.mjs --list          which parts there are
 //   --windows-list <file>  another list of what is to be proven than windows-list.json
 //   --live also plays what asks the real internet (off by default)
@@ -93,17 +94,19 @@ function buildingElsewhere () {
 }
 
 function options (argv) {
-  const o = { games: [1, 2], only: null, failed: false, live: false, list: false, app: null, windowsList: null }
+  const o = { games: [1, 2], only: null, repeat: 1, failed: false, live: false, list: false, app: null, windowsList: null }
   for (let i = 0; i < argv.length; i++) {
     const next = () => { const v = argv[++i]; if (v === undefined) throw new Error(`${argv[i - 1]} needs something after it.`); return v }
     if (argv[i] === '--game') { o.games = next().split(',').map(Number); if (!o.games.every(g => g === 1 || g === 2)) throw new Error('--game is 1, 2 or 1,2.') } else if (argv[i] === '--only') o.only = next().split(',').map(s => s.trim()).filter(Boolean)
-    else if (argv[i] === '--failed') o.failed = true
+    else if (argv[i] === '--repeat') { o.repeat = Number(next()); if (!Number.isInteger(o.repeat) || o.repeat < 1 || o.repeat > 50) throw new Error('--repeat is how many times, 1 to 50.') } else if (argv[i] === '--failed') o.failed = true
     else if (argv[i] === '--live') o.live = true
     else if (argv[i] === '--list') o.list = true
     else if (argv[i] === '--windows-list') o.windowsList = path.resolve(next())
     else if (argv[i] === '--app') o.app = next()
     else throw new Error(`What is ${argv[i]}? See the top of run.mjs.`)
   }
+  if (o.repeat > 1 && !o.only) throw new Error('--repeat goes with --only: name the parts to repeat.')
+  if (o.repeat > 1 && o.failed) throw new Error('--failed plays each part as often as last time: leave --repeat out.')
   return o
 }
 
@@ -310,6 +313,9 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   const trouble = () => { const c = unnamed(changed(before, all())); return c.length ? `real folders changed during it. ${c.slice(0, 20).join('; ')}${c.length > 20 ? `; and ${c.length - 20} more` : ''}` : null }
   const redo = earlier && new Set(earlier.results.filter(r => ['FAIL', 'REFUSED', 'NOT REACHED'].includes(r.result)).map(r => `${r.id} poe${r.game}`))
   const live = p => o.live || !p.live
+  // With --failed a part is played as often as it was, and what went wrong then stays in its result.
+  const was = (p, g) => { const r = redo?.has(`${p.id} poe${g}`) && p.id !== 'guard-stops' && earlier.results.find(r => r.id === p.id && r.game === g); return r ? { ...r, build: earlier.build, same: earlier.build === build } : null }
+  const times = (p, g) => { if (p.id === 'guard-stops') return 1; const r = was(p, g); return r?.tries ? r.tries.length - (r.old ?? 0) : o.repeat }
   const now = new Date()
   const stamp = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`
   if (earlier && earlier.build !== build) say(`The app was built again since the run of ${last}: what passed then keeps its result, marked as from there.`)
@@ -318,7 +324,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   process.on('SIGINT', stop); process.on('SIGTERM', stop)
   try {
     const done = await play({
-      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, say,
+      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, say, times, past: was,
       wanted: (p, g) => p.id === 'guard-stops' || live(p) && (!o.only || o.only.includes(p.id)) && (!redo || redo.has(`${p.id} poe${g}`)),
       earlier: (earlier?.results ?? []).filter(r => r.id !== 'guard-stops'),
       unwritten: o.only ? [] : wantedList.flatMap(p => p.games.filter(g => !proved(p.id, g)).map(g => ({ id: p.id, game: g, why: waits(p) }))),

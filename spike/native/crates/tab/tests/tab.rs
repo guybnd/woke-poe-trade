@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use woke_tab::{Answer, App, Ask, Line, Listen, Options, Say, Server};
 
 #[derive(Default)]
-struct Seen { made: AtomicUsize, apps: AtomicUsize, lines: AtomicUsize, afar: AtomicBool, asks: Mutex<Vec<Ask>>, says: Mutex<Vec<Say>> }
+struct Seen { made: AtomicUsize, apps: AtomicUsize, lines: AtomicUsize, afar: AtomicBool, /** How long the app takes to let a line in, in ms. */ slow: AtomicUsize, asks: Mutex<Vec<Ask>>, says: Mutex<Vec<Say>> }
 struct Page(Arc<Seen>);
 struct Echo(Say, Arc<Seen>);
 impl App for Page {
@@ -19,6 +19,7 @@ impl App for Page {
         Answer { status: 200, headers: ["content-type: text/plain", "Access-Control-Allow-Origin: *", "X-Frame-Options: ALLOWALL", "clear-site-data: \"*\"", "bad: a\r\nset-cookie: x=1"].map(Into::into).to_vec(), body: b"settings".to_vec() }
     }
     fn line(&self, say: Say, afar: bool) -> Box<dyn Line> {
+        std::thread::sleep(Duration::from_millis(self.0.slow.load(SeqCst) as u64));
         self.0.lines.fetch_add(1, SeqCst);
         self.0.says.lock().unwrap().push(say.clone());
         self.0.afar.store(afar, SeqCst);
@@ -206,6 +207,15 @@ fn words_go_both_ways_at_every_length() {
     t.put(0x88, &1000u16.to_be_bytes());
     assert_eq!(t.read(), Some((8, 1000u16.to_be_bytes().to_vec())));
     until(|| seen.lines.load(SeqCst) == 0);
+}
+/// The page asks for the settings as soon as it's connected, and the app gives them to the line it knows.
+#[test]
+fn the_app_knows_a_line_before_its_page_does() {
+    let (s, seen) = start("knows", None, LONG);
+    seen.slow.store(150, SeqCst);
+    let mut t = Tab::open(s.port(), &enter(&s));
+    assert_eq!(seen.lines.load(SeqCst), 1);
+    assert_eq!(t.text(), "hello");
 }
 #[test]
 fn what_no_browser_sends_ends_the_line() {

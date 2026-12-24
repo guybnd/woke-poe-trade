@@ -245,6 +245,8 @@ const boxes = part('pop-ups-with-no-tool-open', 120, 'With no tool open, Report 
   await p.overlay(true)
   const open = await p.tools()
   if (open?.length) throw new NotReached(`a tool is open: ${open.join(', ')}`)
+  // From the game: the hotkeys are off while the overlay has the keyboard, in today's app too.
+  await p.overlay(false)
   await p.key('Ctrl+Space')
   if (!await p.wait(() => p.shows('woke-search'), 5000)) throw new NotReached("Ctrl + Space didn't open the search")
   await sleep(400)

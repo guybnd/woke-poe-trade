@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Stands in for examples/acts.rs. FAKE_DO: {"<part> poe<n>": "fail" | "hang" | "crash" | "dirty" | "touch"}, "start": "fail".
+// Stands in for examples/acts.rs. FAKE_DO: {"<part> poe<n>": "fail" | "hang" | "crash" | "dirty" | "touch" | "fail-2"}, "start": "fail".
+// "fail-2": only in the second start of the app.
 const { spawn } = require('node:child_process'), fs = require('node:fs')
 const a = process.argv.slice(2), cut = a.indexOf('--'), what = JSON.parse(process.env.FAKE_DO ?? '{}')
 const game = 'poe' + a[cut + 1 + a.slice(cut + 1).indexOf('--title') + 1].at(-1)
@@ -9,7 +10,7 @@ app.stdout.on('data', () => console.log('  app: ready\n## ready'))
 const lines = require('node:readline').createInterface({ input: process.stdin })
 lines.on('close', () => process.exit(0))
 lines.on('line', l => {
-  const id = l.slice(5), how = what[`${id} ${game}`]
+  const id = l.slice(5), set = what[`${id} ${game}`], how = set === 'fail-2' && fs.readFileSync(process.env.FAKE_STARTS, 'utf8').trim().split('\n').length === 2 ? 'fail' : set
   if (how === 'hang') return
   if (how === 'crash') process.exit(101)
   if (how === 'touch') fs.writeFileSync(process.env.FAKE_TOUCH, 'x')

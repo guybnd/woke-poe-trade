@@ -1,21 +1,30 @@
 //! The settings as the tabs have them. Which windows are open is each side's
 //! own: a tab isn't the overlay.
 use serde_json::Value;
+use std::time::{Duration, Instant};
 
+/// A page asks for the settings right after it connected.
+const SOON: Duration = Duration::from_secs(10);
+struct Tab { id: u64, came: Instant, /** The settings, in this run. */ loaded: bool }
 #[derive(Default)]
-pub struct Theirs { all: Option<Value>, /** The tabs, by number, the newest last, and whether each loaded these in this run. */ tabs: Vec<(u64, bool)> }
+pub struct Theirs { all: Option<Value>, /** The newest last. */ tabs: Vec<Tab> }
 impl Theirs {
     /// A tab loaded these, saved them, or was told of them.
     pub fn have(&mut self, all: Value) { self.all = Some(all) }
     /// A tab connected.
-    pub fn came(&mut self, tab: u64) { self.tabs.push((tab, false)) }
-    pub fn went(&mut self, tab: u64) { self.tabs.retain(|t| t.0 != tab) }
+    pub fn came(&mut self, tab: u64) { self.tabs.push(Tab { id: tab, came: Instant::now(), loaded: false }) }
+    pub fn went(&mut self, tab: u64) { self.tabs.retain(|t| t.id != tab) }
     /// A tab's page starts with these. It asks right after it connected, without saying which
-    /// it is: the newest, if that one didn't yet. Else nobody's, so an older one never counts by it.
-    pub fn load(&mut self, all: Value) { self.have(all); if let Some(t) = self.tabs.last_mut() { t.1 = true } }
+    /// it is: the newest that didn't yet, for two can open at once. One that came a while ago never
+    /// counts by it.
+    pub fn load(&mut self, all: Value) { self.load_at(all, Instant::now()) }
+    fn load_at(&mut self, all: Value, now: Instant) {
+        self.have(all);
+        if let Some(t) = self.tabs.iter_mut().rev().find(|t| !t.loaded && now.saturating_duration_since(t.came) < SOON) { t.loaded = true }
+    }
     /// It loaded them itself. One that didn't is from before the app started again: what it
     /// holds says nothing about now.
-    pub fn is_current(&self, tab: u64) -> bool { self.tabs.contains(&(tab, true)) }
+    pub fn is_current(&self, tab: u64) -> bool { self.tabs.iter().any(|t| t.id == tab && t.loaded) }
     /// No tab is left.
     pub fn forget(&mut self) { self.all = None }
     /// They changed in the app. What to tell the tabs; None when it's nothing
@@ -94,6 +103,7 @@ mod tests {
         let (mut t, now) = (Theirs::default(), || all("Mirage", "hide"));
         // The old one comes back by itself, then a new one opens.
         t.came(1);
+        t.tabs[0].came -= SOON;
         t.have(now());
         assert!(!t.is_current(1), "told or saving isn't loading");
         t.came(2);
@@ -113,6 +123,20 @@ mod tests {
         t.load(now());
         t.came(2);
         assert_eq!((t.is_current(1), t.is_current(2)), (true, false));
+    }
+    #[test]
+    fn two_tabs_that_open_at_once_both_count() {
+        let (mut t, now) = (Theirs::default(), || all("Mirage", "hide"));
+        t.came(1);
+        t.came(2);
+        t.load(now());
+        t.load(now());
+        assert_eq!((t.is_current(1), t.is_current(2)), (true, true));
+        // One that never asked in time was from before.
+        t.came(3);
+        let late = t.tabs[2].came + SOON;
+        t.load_at(now(), late);
+        assert!(!t.is_current(3));
     }
     #[test]
     fn another_device_names_no_file_or_program() {
