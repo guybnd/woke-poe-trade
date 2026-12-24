@@ -43,6 +43,8 @@ pub enum Cmd {
     Overlay(isize),
     /// A window of ours beside the overlay: in front, it counts as the overlay.
     Friend(isize),
+    /// The game windows to look for from now on.
+    Titles(Vec<String>),
     Hotkeys(Vec<Shortcut>),
     /// Something to draw: the overlay window is only on screen while true.
     Show(bool),
@@ -214,6 +216,7 @@ fn run(titles: Vec<String>) {
                     if id == RESCUE_ID { rescue() }
                     else if let Some(hk) = with(|s| s.hotkeys.get((id - FIRST_ID) as usize).cloned()) {
                         pressed(&hk, copy_timer, unhook_timer);
+                        log(format!("hotkey {}", hk.shortcut));
                     }
                 }
                 // The timer still ends a copy that never came.
@@ -248,6 +251,14 @@ fn command(c: Cmd) {
         Cmd::Friend(w) => {
             with(|s| s.friends.push(w));
             on_foreground();
+        }
+        Cmd::Titles(titles) => {
+            if with(|s| s.titles == titles) { return }
+            let title = title_of(hwnd(with(|s| s.game)));
+            let other = with(|s| s.game != 0) && !titles.contains(&title);
+            with(|s| s.titles = titles);
+            if other { game_gone() }
+            if with(|s| s.game) == 0 { find_game() }
         }
         Cmd::Hotkeys(list) => {
             unregister();
@@ -334,16 +345,17 @@ unsafe extern "system" fn on_win_event(_h: HWINEVENTHOOK, ev: u32, w: HWND, obj:
             on_foreground();
         }
         EVENT_OBJECT_LOCATIONCHANGE if w.0 as isize == game && obj == OBJID_WINDOW.0 => place(),
-        EVENT_OBJECT_DESTROY if w.0 as isize == game && obj == OBJID_WINDOW.0 => {
-            with(|s| { s.game = 0; s.game_active = false; s.open = false; s.rect = Rect::default() });
-            stop_track();
-            unregister();
-            listen();
-            place();
-            emit(Event::GameGone);
-        }
+        EVENT_OBJECT_DESTROY if w.0 as isize == game && obj == OBJID_WINDOW.0 => game_gone(),
         _ => {}
     }
+}
+fn game_gone() {
+    with(|s| { s.game = 0; s.game_active = false; s.open = false; s.rect = Rect::default() });
+    stop_track();
+    unregister();
+    listen();
+    place();
+    emit(Event::GameGone);
 }
 
 fn on_foreground() {

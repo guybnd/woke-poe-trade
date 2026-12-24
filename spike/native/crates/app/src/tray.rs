@@ -17,13 +17,16 @@ use windows::core::{HSTRING, PCWSTR, w};
 #[derive(Clone, Default, PartialEq)]
 pub struct Now { /** A game's window was found. */ pub found: bool, /** What opens the overlay, "Shift + Space". */ pub key: String, /** The picture the player picked. */ pub icon: String }
 #[derive(Default)]
-struct Shared { now: Now, window: isize }
-static SHARED: Mutex<Shared> = Mutex::new(Shared { now: Now { found: false, key: String::new(), icon: String::new() }, window: 0 });
+struct Shared { now: Now, window: isize, /** Notes to show, title and words. */ notes: Vec<(String, String)> }
+static SHARED: Mutex<Shared> = Mutex::new(Shared { now: Now { found: false, key: String::new(), icon: String::new() }, window: 0, notes: vec![] });
 fn shared() -> std::sync::MutexGuard<'static, Shared> { SHARED.lock().unwrap_or_else(|e| e.into_inner()) }
 
 const CLICKED: u32 = WM_APP + 1;
 const CHANGED: u32 = WM_APP + 2;
 const END: u32 = WM_APP + 3;
+const NOTES: u32 = WM_APP + 4;
+/// From a second copy, before it ends.
+const AGAIN: u32 = WM_APP + 5;
 /// The key every player starts with (settings' default).
 pub const FIRST_KEY: &str = "Shift + Space";
 
@@ -44,6 +47,7 @@ pub fn start(tell: UnboundedSender<Word>) {
             let Ok(window) = CreateWindowExW(Default::default(), w!("woke-tray"), w!("Woke PoE Trade"), WS_POPUP, 0, 0, 0, 0, None, None, Some(module.into()), None) else { return };
             shared().window = window.0 as isize;
             show(window, NIM_ADD);
+            notes(window);
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).0 > 0 { DispatchMessageW(&msg); }
         }
@@ -55,6 +59,20 @@ fn post(what: u32) {
 }
 pub fn set(now: Now) {
     if std::mem::replace(&mut shared().now, now.clone()) != now { post(CHANGED) }
+}
+/// A note of Windows' own, from the icon: for what the player has to know
+/// where the overlay can't say it. From any thread; one said early waits for the icon.
+pub fn say(title: &str, words: &str) {
+    shared().notes.push((title.into(), words.into()));
+    post(NOTES);
+}
+/// In a second copy: the first one says that it runs. It may still be starting.
+pub fn tell_first() {
+    for _ in 0..20 {
+        // SAFETY: a plain message to the window of the first copy.
+        unsafe { if let Ok(first) = FindWindowW(w!("woke-tray"), None) && PostMessageW(Some(first), AGAIN, WPARAM(0), LPARAM(0)).is_ok() { return } }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
 }
 /// Before the app ends: Windows keeps the picture until the mouse passes otherwise.
 pub fn end() { post(END) }
@@ -71,6 +89,15 @@ fn show(window: HWND, how: NOTIFY_ICON_MESSAGE) {
         // Explorer may not be there yet: it says so when it is.
         let _ = Shell_NotifyIconW(how, &d);
         if !d.hIcon.is_invalid() { let _ = DestroyIcon(d.hIcon); }
+    }
+}
+fn notes(window: HWND) {
+    let list = std::mem::take(&mut shared().notes);
+    for (title, words) in list {
+        let mut d = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: window, uID: 1, uFlags: NIF_INFO, dwInfoFlags: NIIF_INFO, ..Default::default() };
+        for (to, c) in d.szInfoTitle.iter_mut().take(63).zip(title.encode_utf16()) { *to = c }
+        for (to, c) in d.szInfo.iter_mut().take(255).zip(words.encode_utf16()) { *to = c }
+        unsafe { let _ = Shell_NotifyIconW(NIM_MODIFY, &d); }
     }
 }
 /// The id is from the settings file: only a plain name is one.
@@ -125,6 +152,11 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
     match msg {
         CLICKED => if matches!(lp.0 as u32, WM_RBUTTONUP | WM_LBUTTONUP) { unsafe { menu(window) } },
         CHANGED => show(window, NIM_MODIFY),
+        NOTES => notes(window),
+        AGAIN => {
+            let key = shared().now.key.clone();
+            say("Woke PoE Trade is already running", &format!("It's by the clock. Press {key} in game to open it."));
+        }
         END => unsafe {
             let _ = Shell_NotifyIconW(NIM_DELETE, &NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: window, uID: 1, ..Default::default() });
             let _ = DestroyWindow(window);

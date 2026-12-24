@@ -51,6 +51,8 @@ pub enum ToolsEvent {
     Saved,
     /// For the overlay or the game: a price check, a line of chat, a window of our own.
     Asked(Said),
+    /// The dock's icons and cards that a page keeps, also with no tool open.
+    Dock(Value),
     Link(String),
     /// The browser takes a while to start: what it is for. None once it's there.
     Slow(Option<String>),
@@ -274,6 +276,11 @@ impl Tools {
         // Some shut when the game is back; the last one takes the browser along.
         if !on { w.browser.say(flush()) }
     }
+    /// Something was clicked on a dock card that the page wrote.
+    #[expect(dead_code, reason = "the dock during play isn't merged yet")]
+    pub fn to_dock(&self, what: &Value) {
+        if let Some(w) = self.window.as_ref().filter(|w| w.ready) { w.browser.say(woke_pages::event("MAIN->OVERLAY::woke-dock", what.clone())) }
+    }
     fn any_open(&self) -> bool {
         self.settings.borrow().widgets().iter().any(|w| w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(|k| NATIVE.contains(&k)))
     }
@@ -329,6 +336,7 @@ impl Tools {
                 let Some(w) = self.window.as_mut() else { return };
                 if todo.iter().any(|t| t.1) && self.seen { w.browser.focus() }
             }
+            Heard::Said(Said::Dock(what)) => cx.emit(ToolsEvent::Dock(what)),
             Heard::Said(Said::ToGame) => cx.emit(ToolsEvent::ToGame),
             Heard::Said(Said::Showing { kinds, .. }) => if self.seen && w.ready && self.trying.is_none() && w.shown != kinds {
                 w.shown = kinds;
