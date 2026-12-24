@@ -68,6 +68,7 @@ pub(crate) struct InGame {
 impl Filter {
     /// How to have the game read a filter; the editor and the item card share it.
     pub fn reloads_with(&mut self, r: Option<Reload>) { if r.is_some() { self.game_side.reload = r } }
+    pub(crate) fn no_reload(&mut self) { self.game_side.reload = None }
     pub fn reload(&self) -> Option<Reload> { self.game_side.reload.clone().filter(|_| self.setting("reloadViaChat")) }
     /// On unless you turned it off.
     fn setting(&self, key: &str) -> bool { self.cfg.rest.get(key).and_then(|v| v.as_bool()).unwrap_or(true) }

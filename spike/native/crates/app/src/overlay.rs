@@ -49,6 +49,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use woke_core::parser::item::ItemRarity;
 use woke_core::{BaseType, Game, GameData, Namespace, ParsedItem};
+use woke_filter_ui::leaving::Leaving;
 use woke_filter_ui::{Back, CardEvent, Disk, Editor, EditorEvent, Filter, FilterEvent, ItemCard};
 use woke_net::art::Pictures;
 use woke_net::http::Transport;
@@ -324,6 +325,10 @@ pub struct Overlay {
     reprice: Option<(String, Instant)>,
     /// What's new's "Show me": the part of the sample to flash, and when it was asked.
     flash: Option<(&'static str, Instant)>,
+    /// Filters of before, while a save of theirs is still on its way.
+    leaving: Leaving,
+    /// How many times a game's data was asked for, or its game went: what comes in for an older one is dropped.
+    loads: usize,
     /// New prices on their way to the filter.
     pricing: Option<Task<()>>,
     notices: notices::Notices,
@@ -352,7 +357,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.forget_filter(); self.marks_clear(cx);
+            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
                 // Prices go on, as today, and into the saved loot filter: what its open window was still waiting for, too.
                 self.loot_prices(cx);
                 self.price_dock(cx);
@@ -662,12 +667,13 @@ impl Overlay {
     /// News from the settings' keeper.
     fn told(&mut self, word: Word, cx: &mut Context<Self>) {
         match word {
-            Word::Settings(new) => {
+            Word::Settings => {
                 {
                     let mut s = self.settings.borrow_mut();
                     // The setup window doesn't know which windows are open here.
                     let open: Vec<i64> = s.widgets().iter().filter(|w| w["wmWants"] == "show").filter_map(|w| w["wmId"].as_i64()).collect();
-                    s.value = (*new).clone();
+                    // As they are now: another save may have followed the one this is about.
+                    s.value = self.host.take_settings(&s.value);
                     let all: Vec<i64> = s.widgets().iter().filter_map(|w| w["wmId"].as_i64()).collect();
                     for id in all { s.set_open(id, open.contains(&id)) }
                 }
@@ -806,9 +812,11 @@ impl Overlay {
         let window = Window::window_handle(window);
         self.win = Some(window);
         if self.game != game {
-            self.forget_filter();
+            self.forget_filter(cx);
             self.marks_clear(cx);
             self.kept_clear(cx);
+            // Nothing of the other game's is used for this one until its own data is in.
+            (self.last, self.books, self.newer) = (None, None, None);
             // Its page is the other game's; a kept one starts again below.
             self.tools.update(cx, |t, cx| t.change_game(cx));
         }
@@ -819,9 +827,14 @@ impl Overlay {
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
         self.read_back(cx);
+        self.loads += 1;
+        let load = self.loads;
         let books = cx.background_spawn(async move { let start = Instant::now(); (new_data::read(game), ms(start.elapsed())) });
         cx.spawn(async move |this, cx| {
             let (books, took) = books.await;
+            // Its game closed meanwhile, or another one is loading.
+            let late = |this: &gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| this.update(cx, |this, _| this.loads != load).unwrap_or(true);
+            if late(&this, cx) { return }
             let warm = this.update(cx, |this, cx| match books {
                 Ok(b) => { this.say(format!("data: read in {took:.1} ms")); this.use_books(b, cx); this.price_dock(cx); this.warm(game, cx) }
                 Err(e) => { this.say(format!("data: {e}")); false }
@@ -831,6 +844,7 @@ impl Overlay {
                 return
             }
             let _ = window.update(cx, |_, w, cx| w.draw(cx).clear(cx));
+            if late(&this, cx) { return }
             let _ = this.update(cx, |this, cx| {
                 // A real check may have come first.
                 if this.open.as_ref().is_some_and(|o| o.fade.is_none()) { this.open = None }
@@ -884,7 +898,7 @@ impl Overlay {
         if self.market.is_some() && self.game == game { return }
         self.say(format!("no game yet: the tools start for {}", if game == Game::Poe2 { "PoE 2" } else { "PoE 1" }));
         if self.game != game {
-            self.forget_filter();
+            self.forget_filter(cx);
             self.tools.update(cx, |t, cx| t.change_game(cx));
         }
         self.game = game;
@@ -948,6 +962,8 @@ impl Overlay {
         self.pricing = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
             let saved = filter.is_none();
+            // One that is still being saved has the newest settings.
+            while saved && this.update(cx, |this, cx| this.leaving.has(loot::game_of(game), cx)).unwrap_or(false) { cx.background_executor().timer(Duration::from_millis(200)).await }
             let made = cx.background_spawn(async move {
                 let disk = loot::disk(game, Some(&folder));
                 // Nothing saved: nothing to keep, and nothing read.
@@ -966,25 +982,39 @@ impl Overlay {
             }
         }));
     }
-    fn forget_filter(&mut self) {
+    fn forget_filter(&mut self, cx: &mut Context<Self>) {
         if self.loot_up.take().is_some() { self.loot_open(false) }
-        (self.loot, self.filter, self.rule, self.judged, self.pricing) = (None, None, None, None, None);
+        // The dock hears of the next one.
+        self.play.filter = None;
+        // A save that isn't written yet still is.
+        if let Some(f) = self.filter.take() { self.leaving.let_go(f, cx) }
+        (self.loot, self.rule, self.judged, self.pricing) = (None, None, None, None);
         self.areas.clear();
     }
     pub(crate) fn disk(&self) -> Disk { loot::disk(self.game, Some(&self.loot_folder())) }
     /// The loot filter, read when something first asks for it.
     pub(crate) fn filter(&mut self, cx: &mut Context<Self>) -> Entity<Filter> {
         if let Some(f) = &self.filter { return f.clone() }
+        if let Some(f) = self.leaving.take(loot::game_of(self.game), cx) {
+            self.filter = Some(f.clone());
+            self.watch_filter(&f, cx);
+            self.loot_prices(cx);
+            self.loot_opened(&f, cx);
+            f.update(cx, |f, cx| for (id, level) in &self.areas { f.entered(id, *level, cx) });
+            return f
+        }
         let f = loot::filter(self.root(), self.disk(), self.game, self.books.as_ref().map(|b| b.kit.data.clone()), cx);
         if let Some(b) = &self.books { let unit = b.kit.unit(); f.update(cx, |f, cx| f.show_in(unit, cx)) }
         self.filter = Some(f.clone());
         self.watch_filter(&f, cx);
         self.loot_prices(cx);
         // With its window open they show in there, with their Undo.
-        cx.subscribe(&f, |this, _, e: &FilterEvent, cx| {
+        cx.subscribe(&f, |this, f, e: &FilterEvent, cx| {
             let (words, back) = match e { FilterEvent::Toast(w) => (w, None), FilterEvent::Switched(w, b) => (w, Some(*b)), _ => return };
             if this.loot_up.is_some() { return }
             this.say(words.to_string());
+            // One that is only still being saved can't be taken back from here.
+            let back = back.filter(|_| this.filter.as_ref() == Some(&f));
             this.note_back(words.clone(), back, cx);
         }).detach();
         self.loot_opened(&f, cx);
@@ -1832,7 +1862,7 @@ fn titles(settings: &serde_json::Value, prefs: &woke_setup::AppPrefs) -> Vec<Str
 fn settings_game(game: Game) -> woke_settings::Game { if game == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 } }
 /// One file for both games, as today's.
 fn open_settings(host: &Host, game: Game) -> Settings {
-    let mut s = Settings::new(settings_game(game), (*host.setup.settings()).clone());
+    let mut s = Settings::new(settings_game(game), host.start_settings());
     s.reader = host.reader();
     s.migrate_dock();
     // Windows start shut: which are open is this run's own.
@@ -1975,6 +2005,8 @@ pub fn run(args: &[String]) {
                 flash: None,
                 pricing: None,
                 newer: None,
+                leaving: Leaving::default(),
+                loads: 0,
                 notices: Default::default(),
                 count: 0,
                 log,

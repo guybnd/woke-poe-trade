@@ -1,12 +1,15 @@
 //! The settings as the tabs have them. Which windows are open is each side's
 //! own: a tab isn't the overlay.
 use serde_json::Value;
+use std::sync::Arc;
 
 #[derive(Default)]
-pub struct Theirs { all: Option<Value>, /** The tabs, by number, the newest last, and whether each loaded these in this run. */ tabs: Vec<(u64, bool)> }
+pub struct Theirs { all: Option<Arc<Value>>, /** The tabs, by number, the newest last, and whether each loaded these in this run. */ tabs: Vec<(u64, bool)> }
 impl Theirs {
     /// A tab loaded these, saved them, or was told of them.
-    pub fn have(&mut self, all: Value) { self.all = Some(all) }
+    pub fn have(&mut self, all: Value) { self.all = Some(Arc::new(all)) }
+    /// As they have them: what a save of theirs is told from.
+    pub fn all(&self) -> Option<Arc<Value>> { self.all.clone() }
     /// A tab connected.
     pub fn came(&mut self, tab: u64) { self.tabs.push((tab, false)) }
     pub fn went(&mut self, tab: u64) { self.tabs.retain(|t| t.0 != tab) }
@@ -16,12 +19,14 @@ impl Theirs {
     /// It loaded them itself. One that didn't is from before the app started again: what it
     /// holds says nothing about now.
     pub fn is_current(&self, tab: u64) -> bool { self.tabs.contains(&(tab, true)) }
+    /// It is told of them as they are now, whatever it held.
+    pub fn catch_up(&mut self, tab: u64, now: Value) { self.have(now); for t in self.tabs.iter_mut().filter(|t| t.0 == tab) { t.1 = true } }
     /// No tab is left.
     pub fn forget(&mut self) { self.all = None }
     /// They changed in the app. What to tell the tabs; None when it's nothing
     /// new to them: a page that is told drops what it holds, and shuts Settings.
     pub fn changed(&mut self, now: &Value) -> Option<String> {
-        let theirs = self.all.as_ref()?;
+        let theirs = self.all.as_deref()?;
         let mut next = now.clone();
         for w in next["widgets"].as_array_mut().into_iter().flatten() {
             let old = theirs["widgets"].as_array().into_iter().flatten().find(|o| o["wmId"] == w["wmId"]);
@@ -29,7 +34,7 @@ impl Theirs {
         }
         if next == *theirs { return None }
         let text = next.to_string();
-        self.all = Some(next);
+        self.have(next);
         Some(text)
     }
 }
@@ -113,6 +118,9 @@ mod tests {
         t.load(now());
         t.came(2);
         assert_eq!((t.is_current(1), t.is_current(2)), (true, false));
+        // It hears of the settings as they are.
+        t.catch_up(2, all("Standard", "hide"));
+        assert_eq!((t.is_current(1), t.is_current(2), t.all().as_deref()), (true, true, Some(&all("Standard", "hide"))));
     }
     #[test]
     fn another_device_names_no_file_or_program() {

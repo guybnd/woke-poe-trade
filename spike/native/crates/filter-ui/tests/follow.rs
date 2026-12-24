@@ -696,3 +696,76 @@ fn prices_never_save_your_changes(cx: &mut TestAppContext) {
         assert!(r.filter.read_with(&r.cx, |f, _| !f.dirty() && f.last_save().unwrap().prices_at == f.market.at));
     });
 }
+
+/// A copy that can't be put back leaves the file alone, so its profile goes on following
+/// prices, also when you switched to another one while it was tried.
+#[gpui::test]
+fn a_failed_put_back_forgets_nothing(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        for switch in [false, true] {
+            let mut r = Run::new(game, true, cx);
+            let (first, name) = r.filter.read_with(&r.cx, |f, _| (f.profiles.active(), f.file()));
+            std::fs::write(r.games.join(&name), "Show # mine\r\n").unwrap();
+            r.act(|f, cx| f.save(cx));
+            r.act(|f, cx| f.add_profile("Other", true, cx));
+            let other = r.filter.read_with(&r.cx, |f, _| f.profiles.active());
+            r.act(|f, cx| f.switch_profile(first, cx));
+            r.wait(1);
+            let (saved, b) = r.filter.read_with(&r.cx, |f, _| (f.last_save(), f.before.clone()));
+            assert!(saved.is_some());
+            // The copy is gone.
+            let copies = woke_filter_ui::before::dir(&Disk::for_game(&r.dir.join("kept"), game, r.games.clone()));
+            for f in std::fs::read_dir(&copies).unwrap() { let f = f.unwrap().path(); if f.extension().is_some_and(|e| e == "filter") { std::fs::remove_file(f).unwrap() } }
+            r.act(|f, cx| { f.put_file_back(&b[0], cx); if switch { assert!(f.switch_profile(other, cx)) } });
+            r.wait(1);
+            r.filter.update(&mut r.cx, |f, _| { assert!(f.error.as_ref().is_some_and(|e| e.starts_with("Not put back")), "{:?}", f.error); f.error = None });
+            let last = |f: &Filter| if switch { f.profiles.list().iter().find(|p| p["id"] == first).and_then(|p| woke_filter_ui::store::last_save(p["data"].as_object()?)) } else { f.last_save() };
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| last(f)), saved, "{game:?} switched {switch}");
+            // And after another start of the app.
+            let r = again(r, game, cx);
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| last(f)), saved, "{game:?} switched {switch}, started again");
+        }
+    }
+}
+
+/// Save, and at once the other game: it's written all the same, once, and nothing is typed into the other game.
+#[gpui::test]
+fn a_save_survives_a_change_of_games(cx: &mut TestAppContext) {
+    use woke_filter_ui::leaving::Leaving;
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, true, cx);
+        let leaving = Leaving::default();
+        r.filter.update(&mut r.cx, |f, cx| { f.set_level(5, cx); f.save(cx) });
+        let (filter, weak) = (r.filter.clone(), r.filter.downgrade());
+        r.cx.update(|cx| { leaving.let_go(filter, cx); assert!(leaving.has(game, cx)) });
+        // The overlay holds nothing of it from here on.
+        let (sent, dir, games, mut run, name) = (r.sent.clone(), r.dir.clone(), r.games.clone(), r.cx.clone(), r.filter.read_with(&r.cx, |f, _| f.file()));
+        r.dir = dir.with_extension("kept");
+        drop(r);
+        for _ in 0..20_000 {
+            run.run_until_parked();
+            if !run.update(|cx| leaving.has(game, cx)) { break }
+            run.executor().advance_clock(Duration::from_millis(100));
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        run.run_until_parked();
+        assert!(!run.update(|cx| leaving.has(game, cx)) && weak.upgrade().is_none(), "let go once it's written");
+        assert!(std::fs::read_to_string(games.join(&name)).unwrap().len() > 1000);
+        assert!(sent.borrow().is_empty(), "{:?}", sent.borrow());
+        let r = Run::open(dir, game, true, cx);
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| (f.cfg.level, f.last_save().map(|s| s.level), f.dirty())), (5, Some(5), false));
+
+        // The game comes back before that is done: the same filter goes on.
+        let mut r = r;
+        r.filter.update(&mut r.cx, |f, cx| { f.set_level(2, cx); f.save(cx) });
+        let filter = r.filter.clone();
+        let same = r.cx.update(|cx| { leaving.let_go(filter, cx); let other = if game == Game::Poe1 { Game::Poe2 } else { Game::Poe1 }; assert!(leaving.take(other, cx).is_none()); leaving.take(game, cx) });
+        assert!(same.as_ref() == Some(&r.filter) && !r.cx.update(|cx| leaving.has(game, cx)));
+        r.settle();
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().map(|s| s.level)), Some(2));
+        // One with nothing to write is let go at once.
+        r.wait(1);
+        let filter = r.filter.clone();
+        r.cx.update(|cx| { leaving.let_go(filter, cx); assert!(!leaving.has(game, cx)) });
+    }
+}
