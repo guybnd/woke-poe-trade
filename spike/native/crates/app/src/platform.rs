@@ -623,6 +623,19 @@ mod catcher {
             }
         }
     }
+    /// The overlay has just opened. While the game was played it heard nothing of the mouse, and the toolkit
+    /// takes a move to where it last saw it for none: what is there now would never know. So it hears that
+    /// the mouse was away, and where it is, if nothing lies over it there.
+    pub fn opened() {
+        hand(WM_MOUSELEAVE, 0, 0);
+        let mut at = POINT::default();
+        unsafe {
+            if !buttons_down().is_empty() || GetCursorPos(&mut at).is_err() || WindowFromPoint(at) != overlay() { return }
+            let mut on = [at];
+            MapWindowPoints(None, Some(overlay()), &mut on);
+            hand(WM_MOUSEMOVE, 0, (on[0].y as u16 as isize) << 16 | on[0].x as u16 as isize);
+        }
+    }
     unsafe fn make() -> windows::core::Result<HWND> {
         unsafe {
             let class = windows::core::w!("WokeCatcher");
@@ -924,6 +937,7 @@ fn on_foreground() {
     if is_game != was_game || open != was_open { listen() }
     if !is_game && !is_overlay { stop_track() }
     place();
+    if open && !was_open { catcher::opened() }
     // For the rest of the app the game was in front all along.
     if typing || was_typing && is_game { return }
     emit(Event::Focus { game: is_game, overlay: open });

@@ -49,3 +49,8 @@ proves it. What wants a frame:
 `gpui/src/wakes.rs` counts what woke the app (`WOKE_WAKES`, `crates/app/src/wakes.rs`).
 A frame that nobody asked for is found by the slow look and written to the log as a
 fault. Apply it last.
+
+`idle.patch` also holds a fix of the mouse on Windows (`handle_mouse_move_msg`): GPUI takes a
+move to where it last saw the mouse for one that Windows made up, and drops it. The overlay hears
+nothing of the mouse while the game is played, so a mouse that came back to the very same pixel
+was lost, and with it the hover. The first move after the mouse was away is heard now, wherever it is.
