@@ -6,8 +6,9 @@
 import { AppConfig } from '@/web/Config'
 import { isPoe2Data } from '@/assets/data'
 import { hostRequest } from '../../shared/host'
+import { wombgiftLevel } from '../../shared/price-row'
 
-export interface CachedTabs { tabs: Array<{ items: Array<{ name: string, typeLine: string, baseType?: string, frame: number, stack: number }> }> }
+export interface CachedTabs { tabs: Array<{ items: Array<{ name: string, typeLine: string, baseType?: string, frame: number, stack: number, ilvl?: number }> }> }
 
 const FRESH_MS = 30_000
 let cache: { league: string, at: number, counts: Promise<Map<string, number>> } | null = null
@@ -24,13 +25,16 @@ export function countHeld (read: CachedTabs | null): Map<string, number> {
         ? item.name
         : item.frame <= 2 && item.baseType ? blight + item.baseType : item.typeLine
       counts.set(key, (counts.get(key) ?? 0) + (item.stack || 1))
+      // A Wombgift by its level too: each has its own price.
+      const level = item.ilvl ? wombgiftLevel(item.typeLine, item.ilvl) : null
+      if (level) counts.set(`${key}|${level}`, (counts.get(`${key}|${level}`) ?? 0) + (item.stack || 1))
     }
   }
   return counts
 }
 
-/** The count held, or null with none or no read. */
-export async function heldCount (name: string): Promise<number | null> {
+/** The count held (a Wombgift's of one level, with `level`), or null with none or no read. */
+export async function heldCount (name: string, level?: string): Promise<number | null> {
   const poe2 = isPoe2Data()
   const league = poe2 ? AppConfig().woke?.poe2?.leagueId : AppConfig().leagueId
   if (!league) return null
@@ -47,7 +51,7 @@ export async function heldCount (name: string): Promise<number | null> {
     const mine = cache
     mine.counts.catch(() => { if (cache === mine) cache = null })
   }
-  return (await cache.counts).get(name) || null
+  return (await cache.counts).get(level ? `${name}|${level}` : name) || null
 }
 
 // The tooltip's line: "You have 34 · 1.2 div". PoE 2 counts only what stash

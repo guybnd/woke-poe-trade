@@ -3,6 +3,7 @@
 import type { PriceItem } from '../market/types'
 import { isThin } from '../market/types'
 import { isReplica } from '../shared/item-identity'
+import { isMapDropRow } from '../shared/price-row'
 
 export interface EconomyGroup {
   // NeverSink's $type tag.
@@ -105,6 +106,7 @@ export function memoLookup (lookup: PriceLookup): PriceLookup {
 // not what drops. A plain line is the price; when there are only variants
 // (passives on a cluster jewel, sockets, the base it rolled on), the drop could
 // be any of them, so it's judged by the best.
+// One listed by item level (Wombgifts) is a map drop's, but for 'safety'.
 //  - 'market': the best with a real market.
 //  - 'safety': the best of all, for never hiding what might be worth it.
 //  - 'drop': the cheapest with a real market, for what a drop is likely
@@ -133,6 +135,8 @@ function priceFinder (items: PriceItem[], rule: VariantRule = 'market', links = 
       if (!lines) continue
       const plain = all ? undefined : lines.find(i => !i.variant)
       if (plain) return plain
+      const drop = rule !== 'safety' && !all ? lines.find(isMapDropRow) : undefined
+      if (drop) return drop
       // A unique that comes on several bases is priced per base.
       const onBase = base ? lines.filter(i => i.variant.split(', ').includes(base)) : []
       const pool = onBase.length ? onBase : lines

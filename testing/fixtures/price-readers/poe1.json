@@ -1437,8 +1437,8 @@
 "ITEM Castle Ruins": 3,
 "ITEM Breach Thread": 0.544,
 "ITEM Ritual Thread": 0.322,
-"ITEM Mysterious Wombgift": {"tip":2,"lootFilter":599,"runKit":null,"bossSpread":"2 3 599","mechanics":599,"atlas":599},
-"ITEM Ancient Wombgift": {"tip":14,"lootFilter":174,"runKit":null,"bossSpread":"14 34.4 174","mechanics":174,"atlas":174},
-"ITEM Lavish Wombgift": {"tip":1,"lootFilter":2.6,"runKit":null,"bossSpread":"1 1.5 2.6","mechanics":2.6,"atlas":2.6},
-"ITEM Provisioning Wombgift": {"tip":0.78,"lootFilter":1,"runKit":null,"bossSpread":"0.78 1 1","mechanics":1,"atlas":1}
+"ITEM Mysterious Wombgift": {"tip":2,"netWorth":"2 75","runKit":null,"bossSpread":"2 3 599"},
+"ITEM Ancient Wombgift": {"tip":14,"netWorth":"14 75","runKit":null,"bossSpread":"14 34.4 174"},
+"ITEM Lavish Wombgift": {"tip":1,"netWorth":"1 75","runKit":null,"bossSpread":"1 1.5 2.6"},
+"ITEM Provisioning Wombgift": {"tip":0.78,"netWorth":"0.78 75","runKit":null,"bossSpread":"0.78 1 1"}
 }
