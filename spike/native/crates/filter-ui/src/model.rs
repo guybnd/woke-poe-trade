@@ -122,6 +122,9 @@ pub struct Filter {
     writes: u32,
     /// What our filters took the place of in the game's folder, newest first.
     pub before: Vec<Before>,
+    /// The game's folder has a filter in this one's file that stays until you save, and which look said so.
+    untouched: bool,
+    looks: u64,
     pub(crate) game_side: crate::in_game::InGame,
     pub(crate) follow: Follow,
     pub(crate) notes: Notes,
@@ -147,7 +150,7 @@ impl Filter {
             }).detach();
             Filter {
                 game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
-                saving: false, switching: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, page_rules: None, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, picked: false, once_saved: None, hotkeys: HashMap::new(), writes: 0, before: vec![], game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
+                saving: false, switching: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, page_rules: None, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, picked: false, once_saved: None, hotkeys: HashMap::new(), writes: 0, before: vec![], untouched: false, looks: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
             }
         })
     }
@@ -576,22 +579,29 @@ impl Filter {
         self.save_next.get_or_insert(false);
         self.rebuild(cx);
     }
+    /// Your filter in the game's folder isn't touched before you save here.
+    pub fn leaves_yours(&self) -> bool { self.untouched }
     /// Nothing goes into a file you put back, or that never had our filter, before you save.
     fn wait_for_save(&mut self, cx: &mut Context<Self>) {
+        self.look_before(cx);
         if !before::waits_for_save(&self.disk, &self.file()) { return }
         if self.save_next == Some(false) && !self.picked { self.save_next = None }
         if self.last_save().is_none() { return }
         store::put_last_save(&mut self.cfg.rest, None);
         self.keep(cx);
     }
-    fn kept_one(&self, cx: &mut Context<Self>) {
+    fn kept_one(&mut self, cx: &mut Context<Self>) {
         self.look_before(cx);
         cx.emit(FilterEvent::Toast("Kept a copy of the filter that was in the file before. The clock at the bottom of the filter window puts it back.".into()));
     }
-    pub(crate) fn look_before(&self, cx: &mut Context<Self>) {
-        let disk = self.disk.clone();
-        let job = cx.background_spawn(async move { before::list(&disk) });
-        cx.spawn(async move |this, cx| { let list = job.await; let _ = this.update(cx, |f, cx| { f.before = list; cx.notify() }); }).detach();
+    fn look_before(&mut self, cx: &mut Context<Self>) {
+        self.looks += 1;
+        let (disk, name, n) = (self.disk.clone(), self.file(), self.looks);
+        let job = cx.background_spawn(async move { (before::list(&disk), before::waits_for_save(&disk, &name) && disk.filters().join(&name).exists()) });
+        cx.spawn(async move |this, cx| {
+            let (list, untouched) = job.await;
+            let _ = this.update(cx, |f, cx| if f.looks == n { (f.before, f.untouched) = (list, untouched); cx.notify() });
+        }).detach();
     }
     /// A filter of before ours goes back into the game's folder, and into the game when it's this
     /// one's file. It stays there, as nothing of ours goes over it by itself, until you save.
@@ -867,7 +877,7 @@ impl Filter {
                 if asked { (f.saving, f.switching) = (false, false) }
                 if matches!(done, Ok((_, true))) { cx.emit(FilterEvent::Toast("Couldn't copy the sound files into your filter folder, so those rules will be silent.".into())) }
                 let done = done.map(|d| d.0);
-                if matches!(done, Ok(w) if w.kept) { f.kept_one(cx) }
+                match &done { Ok(w) if w.kept => f.kept_one(cx), Ok(_) if f.untouched => f.look_before(cx), _ => {} }
                 // Another file may be this one's by now: the folder changed.
                 let here = f.profiles.active() == profile && f.folder() == folder;
                 match done {

@@ -7,22 +7,22 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use woke_pages::log::Log;
+use woke_pages::log::{Goes, Log, entry};
 use woke_pages::reports::Reports;
 
 static LOG: OnceLock<Arc<Log>> = OnceLock::new();
-type Hears = Box<dyn Fn(String) + Send + Sync>;
+type Hears = Box<dyn Fn(String, Goes) + Send + Sync>;
 static HEARS: OnceLock<Hears> = OnceLock::new();
 
 /// The app's one log: its own lines and the pages'. Settings › Debug shows
 /// it, the last 60 lines go with a report, and `native-log.txt` keeps it.
-pub fn log() -> Arc<Log> { LOG.get_or_init(|| Arc::new(Log::new(Arc::new(|words| {
+pub fn log() -> Arc<Log> { LOG.get_or_init(|| Arc::new(Log::new(Arc::new(|line, goes| {
     // The starter has the last of it for a crash report.
-    if woke_install::guard::join().is_some() && let Ok(v) = serde_json::from_str::<serde_json::Value>(&words) && let Some(line) = v["payload"]["message"].as_str().filter(|l| !woke_pages::log::only_shown(l)) { woke_install::guard::log(line.trim_end()) }
-    if let Some(h) = HEARS.get() { h(words) }
+    if goes == Goes::Anywhere && woke_install::guard::join().is_some() { woke_install::guard::log(line.trim_end()) }
+    if let Some(h) = HEARS.get() { h(entry(line), goes) }
 })))).clone() }
 /// The open pages: each new line goes there too.
-pub fn heard_by(pages: impl Fn(String) + Send + Sync + 'static) { let _ = HEARS.set(Box::new(pages)); }
+pub fn heard_by(pages: impl Fn(String, Goes) + Send + Sync + 'static) { let _ = HEARS.set(Box::new(pages)); }
 pub fn note(line: &str) {
     // Something was put on the screen: the player is using it.
     if line.starts_with("shown ") { crate::updates::used() }

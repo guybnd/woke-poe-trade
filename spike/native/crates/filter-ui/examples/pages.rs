@@ -266,10 +266,15 @@ const CARD2: &[Shot] = &[("altf-rare", &[Copy(RARE2), Hover(5., 700.)]), ("altf-
 /// With the filters in the game's own folder: a new file, another filter picked
 /// in the game, and a game that still runs the last version.
 const IN_GAME: &[Shot] = &[
-    ("ingame-new", &[Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| f.save(cx)))]),
+    ("ingame-yours", &[YOURS]), ("ingame-new", &[Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| f.save(cx)))]),
     ("ingame-wrong", &[Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| { f.close_new_file(true, cx); game_has(f, Some("Someone else.filter"), cx) }))]),
     ("ingame-before", &[BEFORE]), ("ingame-before-list", &[Click(700., 829.)]),
 ];
+/// A filter that isn't ours in the file, and nothing saved here.
+const YOURS: Do = Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| {
+    std::fs::write(f.folder().join(f.file()), "Show\n").unwrap();
+    f.page_settings(&serde_json::json!({ "folder": f.folder().to_string_lossy() }), cx);
+}));
 /// Someone else's filter under our name, then a save over it, and the list to put it back from.
 const BEFORE: Do = Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| {
     std::fs::write(f.folder().join(f.file()), "Show\n").unwrap();
