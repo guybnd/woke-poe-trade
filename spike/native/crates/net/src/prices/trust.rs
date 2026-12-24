@@ -5,8 +5,9 @@ use super::history::DAY_MS;
 use super::poe2::utc_day;
 use super::units::Rates;
 use crate::js;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::OnceLock;
 use crate::table::insight::median;
 
 /// A step to this many times the usual price is suspect.
@@ -274,6 +275,15 @@ pub struct Held {
     pub kind: &'static str,
 }
 
+impl<'de> Deserialize<'de> for Held {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Held, D::Error> {
+        #[derive(Deserialize)]
+        struct Saved { ninja: f64, #[serde(default)] chaos: Option<f64>, kind: String }
+        let Saved { ninja, chaos, kind } = Saved::deserialize(d)?;
+        Ok(Held { ninja, chaos, kind: ["one-day", "drop-rate"].into_iter().find(|k| *k == kind).unwrap_or("spike") })
+    }
+}
+
 /// From the row's own 7-day line. A thin market alone is kept.
 pub fn held_price(row: &Row, days: usize, category: Category, poe2: bool) -> Option<Held> {
     let (chaos, kind) = match doubt(row, days, &[], category, poe2)? {
@@ -312,6 +322,11 @@ const DROP_RATE_CAP: f64 = 2.0;
 pub struct CardChances(HashMap<String, f64>);
 
 impl CardChances {
+    /// The app's own.
+    pub fn known() -> &'static CardChances {
+        static KNOWN: OnceLock<CardChances> = OnceLock::new();
+        KNOWN.get_or_init(|| CardChances::read(include_str!("../../../../../../renderer/src/web/woke/stacked-decks/pl-weights.json")).expect("the cards' weights"))
+    }
     /// The app's stacked-decks/pl-weights.json.
     pub fn read(json: &str) -> Result<Self, String> {
         #[derive(serde::Deserialize)]
