@@ -1,20 +1,23 @@
 //! Levelling and your build (LevellingTab.vue, BuildSection.vue). A build of
-//! yours never reaches the filter yet, so its own rules' rows aren't here.
+//! yours in use adds the rows of its own rules.
 use super::PageCx;
 use crate::build_art::{self, HANDS};
 use crate::look::*;
 use crate::parts::bits::{info, toggle};
+use crate::parts::label::{extras, label};
 use crate::parts::item::{name_tip, picture};
 use crate::parts::popup::{Entry, item, menu};
 use crate::parts::{On, bits::Spot, on};
 use gpui::{AnyElement, AnyView, App, Context, SharedString, Window, div, prelude::*, px, relative};
-use woke_loot::build_rules::weapon_classes;
+use woke_loot::build_rules::{self, BuildInput, Switches, weapon_classes};
+use woke_loot::doc::Visibility;
+use woke_loot::style;
 use woke_loot::currency::Currency;
 use woke_loot::levelling as lv;
 use woke_loot::levelling_gear::{Build, off_hands, template, toggle_off_hand};
 use woke_loot::presets::Archetype;
 use woke_loot::{Ctx, Str};
-use woke_ui::widgets::{item_picture, tip};
+use woke_ui::widgets::{chip, item_picture, tip};
 
 pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
     let p = p.clone();
@@ -118,7 +121,7 @@ impl Levelling {
         let f = self.p.filter.read(cx);
         let Some(c) = f.ctx() else { return div().into_any_element() };
         let (two, w) = (f.poe2(), &f.cfg.presets.weapons);
-        let t = template(&c, f.currency(), w, &Build::default());
+        let t = template(&c, f.currency(), w, &worn(f));
         let all = weapon_classes(&c);
         let art = |tag: &str| if tag.is_empty() { icon('\u{f1c9}', XS).into_any_element() } else { item_picture(&format!("/images/tag-icons/{}/{tag}.webp", if two { "poe2" } else { "poe1" }), 16.) };
         let now = TYPES.iter().find(|x| x.0 == w.archetype);
@@ -145,32 +148,72 @@ impl Levelling {
             let tiles: Vec<_> = build_art::group(two, all, hands).into_iter().map(|k| {
                 let (art, short, _) = build_art::weapon(two, k).unwrap_or(("", "", hands));
                 let p = self.p.clone();
-                self.tile(k, art, short, k.to_string().into(), t.weapons.as_ref().is_none_or(|w| w.contains(k)), on(move |(), _, cx: &mut App| weapons(&p, cx, |c, _, w| w.toggle(c, &[], k))), cx)
+                self.tile(k, art, short, k.to_string().into(), t.weapons.as_ref().is_none_or(|w| w.contains(k)), on(move |(), _, cx: &mut App| weapons(&p, cx, |c, _, w, b| w.toggle(c, b.weapons, k))), cx)
             }).collect();
             if !tiles.is_empty() { boxes.push(self.boxed(title, tiles, None)) }
         }
         let off = off_hands(&c).iter().map(|k| {
             let p = self.p.clone();
-            self.tile(&format!("off-{}", k.key), build_art::off_hand(two, &k.key), k.key.as_str(), k.key.to_string().into(), t.off_hands.contains(&k.key), on(move |(), _, cx: &mut App| weapons(&p, cx, |c, cur, w| toggle_off_hand(c, cur, w, &Build::default(), &k.key))), cx)
+            self.tile(&format!("off-{}", k.key), build_art::off_hand(two, &k.key), k.key.as_str(), k.key.to_string().into(), t.off_hands.contains(&k.key), on(move |(), _, cx: &mut App| weapons(&p, cx, |c, cur, w, b| toggle_off_hand(c, cur, w, b, &k.key))), cx)
         }).collect();
         let p = self.p.clone();
         let under = if t.picked {
-            div().id("follow").num(XS).text_color(ACCENT).underline().cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Picked by hand · follow my weapons").on_click(move |_, _, cx| weapons(&p, cx, |_, _, w| w.off_hands = None)).into_any_element()
+            div().id("follow").num(XS).text_color(ACCENT).underline().cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Picked by hand · follow my weapons").on_click(move |_, _, cx| weapons(&p, cx, |_, _, w, _| w.off_hands = None)).into_any_element()
         } else { div().num(XS).text_color(FAINT).child("Follows your weapons").into_any_element() };
         boxes.push(self.boxed("Off-hand", off, Some(under)));
         div().flex().flex_none().flex_col().gap(px(6.))
             .child(div().flex().items_center().gap(px(10.)).child(div().w(px(84.)).num(SM).text_color(DIM).child("Build type")).child(kind)
                 .child(info("build-info", "The gear that shows while levelling.\n- Other builds' white and blue gear hides; their rares show Small.\n- Auto (PoB) reads your active PoB build.\n- Off-hands follow your weapons (a shield with a one-hander, a quiver with a bow) until you click one.")))
             .child(div().flex().flex_wrap().gap(px(8.)).children(boxes))
-            .child(div().pt(px(8.)).num(XS).text_color(DIM).child("No PoB build in use. Press Use build in PoB builds to add rules for its gems, links and uniques.")).into_any_element()
+            .map(|d| match f.build() {
+                Some(b) => d.child(div().flex().items_center().gap(px(8.)).pt(px(8.)).num(SM).text_color(DIM).child(div().flex().child("Rules for\u{a0}").child(div().text_color(ACCENT).child(b.build_name.to_string())))
+                    .child(info("rules-info", "Rules for your active build's gems, link colours and uniques.\n- They go at the top of your saved copy, ahead of the filter's own.\n- They show louder than the levelling looks above."))).children(self.rules(b, all, cx)),
+                None => d.child(div().pt(px(8.)).num(XS).text_color(DIM).child("No PoB build in use. Press Use build in PoB builds to add rules for its gems, links and uniques.")),
+            }).into_any_element()
+    }
+    /// A switch for each kind of rule your build adds, and what it looks like.
+    fn rules(&self, b: &BuildInput, all: &[Str], cx: &App) -> Vec<AnyElement> {
+        let f = self.p.filter.read(cx);
+        let now = f.cfg.build_rules;
+        rule_rows(b, all, f.poe2()).into_iter().map(|r| {
+            let (lit, p, at) = ((r.at)(&mut now.clone()).to_owned(), self.p.clone(), r.at);
+            let block = f.built.as_ref().filter(|_| lit).and_then(|x| x.doc.blocks().find(|b| b.kind == build_rules::TYPE && b.tier == r.tier));
+            div().flex().items_center().gap(px(10.)).px(px(4.)).py(px(6.)).border_b_1().border_color(LINE)
+                .child(chip(r.tier, lit).flex_none().child(if lit { "On" } else { "Off" }).tooltip(tip(if lit { "Turn off" } else { "Turn on" })).on_click(move |_, _, cx| p.filter.update(cx, |f, cx| f.edit(cx, |c| { let s = at(&mut c.build_rules); *s = !*s }))))
+                .child(div().flex().flex_col().flex_1().min_w_0().child(div().num(MD).child(r.name)).child(div().id("detail").num(XS).text_color(DIM).truncate().child(r.detail.clone()).tooltip(tip(r.detail))))
+                .map(|d| match block {
+                    Some(x) => { let (look, hidden) = (style::read(&x.actions), x.visibility == Visibility::Hide); d.child(label(r.sample, &look, 1., hidden)).when(!hidden, |d| d.child(extras(&look))) }
+                    None if lit => d.child(div().num(XS).text_color(FAINT).child("nothing to add")),
+                    None => d,
+                }).into_any_element()
+        }).collect()
     }
 }
+struct RuleRow { tier: &'static str, name: &'static str, detail: String, sample: String, at: fn(&mut Switches) -> &mut bool }
+fn rule_rows(b: &BuildInput, all: &[Str], two: bool) -> Vec<RuleRow> {
+    let few = |l: &[Str]| if l.len() > 4 { format!("{} +{}", l[..4].join(", "), l.len() - 4) } else { l.join(", ") };
+    let first = |l: &[Str], or: &str| l.first().map_or(or, |s| s.as_str()).to_string();
+    let or = |l: &[Str], some: String, none: &str| if l.is_empty() { none.to_string() } else { some };
+    let colours: Vec<&str> = b.link_colours.iter().filter_map(|c| match c.as_str() { "r" => Some("red"), "g" => Some("green"), "b" => Some("blue"), _ => None }).collect();
+    let mut out = vec![];
+    // PoE 2's gems drop uncut and its sockets have no colours.
+    if !two {
+        out.push(RuleRow { tier: "gems", name: "Show my gems", detail: format!("{} gems, while levelling (area level below 68)", b.gems.len()), sample: first(&b.gems, "Gem"), at: |s| &mut s.gems });
+        out.push(RuleRow { tier: if colours.len() >= 4 { "links4" } else { "links3" }, name: "Linked items in my colours", detail: if colours.len() >= 2 { format!("{} main link, 3- and 4-links, while levelling", colours.join("-")) } else { "The main link needs 2+ coloured gems".into() }, sample: "Linked item".into(), at: |s| &mut s.links });
+    }
+    out.push(RuleRow { tier: "uniques", name: "My uniques", detail: or(&b.unique_bases, format!("Bases: {}", few(&b.unique_bases)), "No uniques in the build"), sample: first(&b.unique_bases, "Unique"), at: |s| &mut s.uniques });
+    out.push(RuleRow { tier: "bases", name: "My rare bases", detail: or(&b.rare_bases, few(&b.rare_bases), "No rare items in the item set for your level"), sample: first(&b.rare_bases, "Rare"), at: |s| &mut s.bases });
+    out.push(RuleRow { tier: "otherweapons", name: "Hide other weapon types while levelling", detail: or(&b.weapon_classes, format!("White and blue only; keeps {} ({} types hidden)", b.weapon_classes.join(", "), all.len().saturating_sub(b.weapon_classes.len())), "No weapon in the build"), sample: "Other weapon".into(), at: |s| &mut s.hide_weapons });
+    out
+}
+/// What the build in use wears; nothing without one.
+fn worn(f: &crate::Filter) -> Build<'_> { f.build().map_or_else(Build::default, |b| Build { weapons: &b.weapon_classes, rare_bases: &b.rare_bases }) }
 fn c_black() -> gpui::Rgba { c(0x120e0a) }
-fn weapons(p: &PageCx, cx: &mut App, f: impl FnOnce(&Ctx, &Currency, &mut woke_loot::presets::Weapons)) {
+fn weapons(p: &PageCx, cx: &mut App, f: impl FnOnce(&Ctx, &Currency, &mut woke_loot::presets::Weapons, &Build)) {
     p.filter.update(cx, |x, cx| {
         let mut w = x.cfg.presets.weapons.clone();
         let Some(c) = x.ctx() else { return };
-        f(&c, x.currency(), &mut w);
+        f(&c, x.currency(), &mut w, &worn(x));
         x.edit(cx, |c| c.presets.weapons = w);
     })
 }

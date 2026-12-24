@@ -11,7 +11,7 @@ const PLACES: [HitArea; 3] = [
     HitArea { id: 2, rect: Rect { x: 100, y: 350, w: 200, h: 100 }, takes: false },
     HitArea { id: 3, rect: Rect { x: 100, y: 500, w: 200, h: 100 }, takes: true },
 ];
-pub(super) struct Rig { up: bool, typing: bool }
+pub(super) struct Rig { up: bool, typing: bool, places: [HitArea; 3], /** Dragging the first one takes it along: from where, and it was where. */ drag: Option<((i32, i32), Rect)>, moves: bool, /** What a click on the first one types in the chat. */ says: Option<String> }
 
 fn tell(line: String) { println!("rig {line}"); }
 
@@ -32,7 +32,7 @@ impl Overlay {
         match (word, rest) {
             ("areas", on) => {
                 let up = on == "on";
-                if let Some(r) = &mut self.rig { r.up = up }
+                if let Some(r) = &mut self.rig { (r.up, r.places, r.moves, r.drag, r.says) = (up, PLACES, false, None, None) }
                 self.on_screen();
                 platform::set_hit_areas(if up { &PLACES } else { &[] });
             }
@@ -41,6 +41,10 @@ impl Overlay {
             ("restore", on) => platform::send(Cmd::RestoreClipboard(on == "on")),
             ("stash", text) => { platform::page_asked(&Said::StashSearch(text.into())); }
             ("chat", text) => { platform::page_asked(&Said::Chat { text: text.into(), at_once: true }); }
+            // The one only told of takes clicks from now on, as a pin does after a while.
+            ("takes", _) => if let Some(r) = &mut self.rig { r.places[1].takes = true; platform::set_hit_areas(&r.places) },
+            ("says", text) => if let Some(r) = &mut self.rig { r.says = Some(text.into()) },
+            ("moves", _) => if let Some(r) = &mut self.rig { r.moves = true },
             ("hide", _) => self.hide_all(!self.hidden, cx),
             _ => {}
         }
@@ -54,6 +58,7 @@ impl Overlay {
             Event::Pressed { id, right } => tell(format!("told {id} {}", if *right { "right" } else { "left" })),
             Event::KeyboardLost => { r.typing = false; tell("lost".into()) }
             Event::Alt(down) => tell(format!("alt {down}")),
+            Event::Line { number, sent } => tell(format!("line {number} {}", match sent { Ok(()) => "sent".to_string(), Err(why) => format!("dropped: {why}") })),
             Event::ChatFailed { text } => tell(format!("dropped {text}")),
             Event::Focus { game, overlay } => tell(format!("focus game={game} overlay={overlay}")),
             _ => {}
@@ -67,19 +72,47 @@ impl Overlay {
         true
     }
     pub(super) fn rig_drawn(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        if !self.rig_up() { return vec![] }
+        let Some(r) = self.rig.as_ref().filter(|r| r.up) else { return vec![] };
         let real = |v: i32| px(v as f32 / self.scale);
-        PLACES.iter().map(|a| {
+        let me = cx.entity().downgrade();
+        let mut out: Vec<_> = r.places.iter().map(|a| {
             let id = a.id;
-            div().absolute().left(real(a.rect.x)).top(real(a.rect.y)).w(real(a.rect.w)).h(real(a.rect.h)).bg(TIP_BG).border_1().border_color(ACCENT).text_color(FG).child(["takes", "told", "box"][id as usize - 1])
-                .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, w, cx| {
+            let at = |p: Point<Pixels>, w: &Window| { let (x, y) = real_at(p, w); format!("{x},{y}") };
+            div().id(("rig", id as usize)).cursor_pointer().absolute().left(real(a.rect.x)).top(real(a.rect.y)).w(real(a.rect.w)).h(real(a.rect.h)).bg(TIP_BG).border_1().border_color(ACCENT).text_color(FG).child(["takes", "told", "box"][id as usize - 1])
+                .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, w, cx| {
                     tell(format!("click {id}"));
+                    tell(format!("pressed {id} at {}", at(e.position, w)));
+                    if id == 1 && let Some(says) = this.rig.as_ref().and_then(|r| r.says.clone()) { tell(format!("line {} asked", platform::type_line(says))) }
+                    if id == 1 && let Some(r) = this.rig.as_mut().filter(|r| r.moves) { r.drag = Some((real_at(e.position, w), r.places[0].rect)) }
                     if id == 3 && let Some(r) = &mut this.rig { r.typing = true; w.focus(&this.keys, cx); platform::ask_keyboard(3) }
                     cx.stop_propagation();
                 }))
                 .on_mouse_up(MouseButton::Left, move |_, _, _| tell(format!("let go {id}")))
+                .on_mouse_up_out(MouseButton::Left, move |_, _, _| tell(format!("let go outside {id}")))
+                .on_mouse_down(MouseButton::Right, move |e, w, _| tell(format!("right {id} at {}", at(e.position, w))))
+                .on_scroll(move |e, w, _| tell(format!("wheel {id} {} at {}", if e.delta.pixel_delta(px(16.)).y > px(0.) { "up" } else { "down" }, at(e.position, w))))
+                .on_hover(move |on, _, _| tell(format!("hover {id} {on}")))
                 .into_any_element()
-        }).collect()
+        }).collect();
+        // Wherever the mouse is meanwhile, as the dock's own drags do it.
+        out.push(canvas(|_, _, _| (), move |_, _, w, _| {
+            let up = me.clone();
+            w.on_mouse_event(move |e: &MouseMoveEvent, phase, w, cx| if phase == DispatchPhase::Capture {
+                let at = real_at(e.position, w);
+                let _ = me.update(cx, |this, cx| if let Some(r) = &mut this.rig && let Some((from, was)) = r.drag {
+                    if e.pressed_button != Some(MouseButton::Left) { r.drag = None; return tell("drag lost".into()) }
+                    r.places[0].rect = Rect { x: was.x + at.0 - from.0, y: was.y + at.1 - from.1, ..was };
+                    platform::set_hit_areas(&r.places);
+                    cx.notify();
+                });
+            });
+            w.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| if phase == DispatchPhase::Capture && e.button == MouseButton::Left {
+                let _ = up.update(cx, |this, _| if let Some(r) = &mut this.rig && r.drag.take().is_some() { let p = r.places[0].rect; tell(format!("dragged to {},{}", p.x, p.y)) });
+            });
+        }).absolute().size_0().into_any_element());
+        out
     }
 }
-pub(super) fn new() -> Rig { Rig { up: false, typing: false } }
+/// In real pixels from the window's top left, as the places are.
+fn real_at(p: Point<Pixels>, w: &Window) -> (i32, i32) { let k = w.scale_factor(); ((f32::from(p.x) * k).round() as i32, (f32::from(p.y) * k).round() as i32) }
+pub(super) fn new() -> Rig { Rig { up: false, typing: false, places: PLACES, drag: None, moves: false, says: None } }

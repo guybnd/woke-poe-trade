@@ -8,9 +8,11 @@ publish = false
 woke-core = { path = "../core" }
 woke-loot = { path = "../loot" }
 woke-net = { path = "../net" }
+woke-pob = { path = "../pob" }
 woke-panel = { path = "../panel" }
 woke-ui = { path = "../ui" }
 indexmap = "2"
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 rodio = { version = "0.20", default-features = false, features = ["vorbis", "wav", "mp3"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

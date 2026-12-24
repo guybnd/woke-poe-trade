@@ -1,6 +1,7 @@
 // "Still cheapest?" checks (cheapest.ts), one small doc per league. A check
 // runs only on a click: one trade search and one fetch of ten.
 import { shallowRef } from 'vue'
+import { MainProcess } from '@/web/background/IPC'
 import { docStore } from '../shared/doc-store'
 import { cheapestKey, cheapestQuery, isCheapestDoc, summarize, withCheck, withTarget } from './cheapest'
 import type { TargetPrice } from './listed-target'
@@ -16,7 +17,14 @@ const FETCH = 10
 const store = docStore<CheapestDoc | null>({
   collection: netWorthDocs,
   parse: (d, key) => isCheapestDoc(d) && cheapestKey(d.league) === key ? d : null,
-  empty: () => null
+  empty: () => null,
+  // The native price check writes a listing's new price here too.
+  fresh: true
+})
+MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
+  const file = data as { collection: string, key: string }
+  // Read again: a change that changes nothing writes nothing.
+  if (topic === 'doc-changed' && file.collection === netWorthDocs() && cheapestDoc.value && file.key === cheapestKey(cheapestDoc.value.league)) store.update(d => d, file.key).catch(() => {})
 })
 export const cheapestDoc = store.value
 // Item ids being checked now, and the last failure of each.

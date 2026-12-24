@@ -58,7 +58,9 @@ fn put_text(h: HWND, t: &str) { put(h, TEXT, &t.encode_utf16().chain([0]).flat_m
 
 fn name(vk: u16) -> String {
     match VIRTUAL_KEY(vk) { VK_CONTROL => "Ctrl".into(), VK_SHIFT => "Shift".into(), VK_MENU => "Alt".into(), VK_RETURN => "Enter".into(), VK_ESCAPE => "Esc".into(), VK_UP => "Up".into(), VK_SPACE => "Space".into(),
-        _ => char::from_u32(vk as u32).filter(|c| c.is_ascii_alphanumeric()).map_or(format!("key{vk}"), |c| c.to_string()) }
+        // The letters' own numbers are the capitals'; the small ones' are other keys: F5 is 't'.
+        VIRTUAL_KEY(f @ 0x70..=0x87) => format!("F{}", f - 0x6F),
+        _ => char::from_u32(vk as u32).filter(|c| c.is_ascii_uppercase() || c.is_ascii_digit()).map_or(format!("key{vk}"), |c| c.to_string()) }
 }
 unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let game = unsafe { GetWindowLongPtrW(h, GWL_USERDATA) } == 1;
@@ -75,6 +77,8 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             }
         }
         WM_KEYUP | WM_SYSKEYUP => { if game { DOWN.lock().unwrap().remove(&vk); } got(format!("-{}", name(vk))) }
+        // The one that leaves the front to nobody, see `nobody`.
+        WM_MOUSEACTIVATE if unsafe { GetWindowLongPtrW(h, GWL_USERDATA) } == 2 => return LRESULT(MA_NOACTIVATE as isize),
         WM_LBUTTONDOWN => got("press".into()),
         WM_LBUTTONUP => got("let go".into()),
         _ => return unsafe { DefWindowProcW(h, m, wp, lp) },
@@ -124,6 +128,14 @@ fn button(down: bool) { mouse(if down { MOUSEEVENTF_LEFTDOWN } else { MOUSEEVENT
 fn click() { button(true); button(false); wait(100) }
 fn screen() -> (i32, i32) { unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) } }
 fn front() -> HWND { unsafe { GetForegroundWindow() } }
+/// Who has the front, for the log.
+fn who() -> String {
+    let h = front();
+    if h.is_invalid() { return "nobody".into() }
+    let mut b = [0u16; 128];
+    let n = unsafe { GetClassNameW(h, &mut b) }.max(0) as usize;
+    format!("{} {:#x} of process {}", String::from_utf16_lossy(&b[..n]), h.0 as isize, owner(h))
+}
 fn owner(h: HWND) -> u32 { let mut pid = 0; unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) }; pid }
 fn to_front(h: HWND) {
     unsafe {
@@ -205,13 +217,13 @@ fn places(t: &mut Try, other: HWND) {
     go(TAKES);
     click();
     let (g, s) = (got(), said());
-    t.say("OPEN QUESTION 1a: a click on a place reaches our window, and the game keeps the keyboard", has(&s, "rig click 1") && t.playing() && !has(&g, "press"), format!("app {s:?}, game {g:?}, game in front {}", t.playing()));
+    t.say("OPEN QUESTION 1a: a click on a place reaches our window, and the game keeps the keyboard", has(&s, "rig click 1") && t.playing() && !has(&g, "press"), format!("app {s:?}, game {g:?}, in front {}", who()));
     t.fresh();
     go(BOX);
     click();
     wait(500);
     let s = said();
-    t.say("OPEN QUESTION 1b: our window comes to the front after such a click", t.ours() && !has(&s, "rig lost"), format!("{s:?}, ours in front {}", t.ours()));
+    t.say("OPEN QUESTION 1b: our window comes to the front after such a click", t.ours() && !has(&s, "rig lost"), format!("{s:?}, in front {}", who()));
     for c in ['A', 'B'] { combo(&[letter(c)]); wait(40) }
     combo(&[VK_RETURN]);
     wait(400);
@@ -224,14 +236,13 @@ fn places(t: &mut Try, other: HWND) {
     go(TAKES);
     t.tell("hang 4000");
     go(OFF);
-    wait(1200);
-    let at = Instant::now();
-    button(true);
-    button(false);
-    wait(100);
-    let g = got();
-    t.say("OPEN QUESTION 2: with our window hung, a click off every place reaches the game", has(&g, "press"), format!("{g:?}, {} ms into the click", at.elapsed().as_millis()));
-    wait(4000);
+    click();
+    let early = got();
+    wait(1000);
+    click();
+    let late = got();
+    t.say("OPEN QUESTION 2: with our window hung, clicks off every place reach the game, at once and later", has(&early, "press") && has(&late, "press"), format!("at once {early:?}, a second later {late:?}, in front {}", who()));
+    wait(3500);
     t.fresh();
     go(TAKES);
     click();
@@ -242,23 +253,14 @@ fn places(t: &mut Try, other: HWND) {
     click();
     let g = got();
     t.say("a click beside the places is the game's", has(&g, "press") && has(&g, "let go") && t.playing(), format!("{g:?}"));
+    handed_on(t);
+    asked_by_a_click(t, other);
     if !all() { return t.tell("areas on") }
     go(TOLD);
     click();
     let (g, s) = (got(), said());
     t.say("a place that's only told of leaves the click to the game", has(&g, "press") && has(&s, "rig told 2 left"), format!("game {g:?}, app {s:?}"));
 
-    t.fresh();
-    go(TAKES);
-    button(true);
-    go(OFF);
-    button(false);
-    let g = got();
-    t.say("a press begun on a place and let go outside never reaches the game", !has(&g, "press") && !has(&g, "let go"), format!("{g:?}"));
-    wait(150);
-    click();
-    let g = got();
-    t.say("the next click there is the game's again", has(&g, "press"), format!("{g:?}"));
     t.fresh();
     button(true);
     go(TAKES);
@@ -317,7 +319,128 @@ fn places(t: &mut Try, other: HWND) {
     }
 }
 
-fn alt(t: &mut Try) {
+/// Our window gets no mouse of its own while you play: all of it is handed on.
+fn handed_on(t: &mut Try) {
+    // `rig <what> at x,y`, a pixel off at most.
+    let near = |l: &[String], what: &str, (x, y): (i32, i32)| l.iter().filter_map(|s| s.strip_prefix(what)?.strip_prefix(" at ")?.split_once(',')).any(|(a, b)| a.parse().is_ok_and(|a: i32| (a - x).abs() < 2) && b.parse().is_ok_and(|b: i32| (b - y).abs() < 2));
+    t.fresh();
+    go(TAKES);
+    go((TAKES.0 + 41, TAKES.1 + 23));
+    let hand = unsafe { let mut c = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() }; GetCursorInfo(&mut c).is_ok() && c.hCursor == LoadCursorW(None, IDC_HAND).unwrap() };
+    let s = said();
+    t.say("the mouse on a place is seen there, with the hand as its pointer", has(&s, "rig hover 1 true") && hand, format!("{s:?}, hand {hand}"));
+    click();
+    let s = said();
+    t.say("a click lands where the mouse is", near(&s, "rig pressed 1", (TAKES.0 + 41, TAKES.1 + 23)) && has(&s, "rig let go 1"), format!("{s:?}"));
+    mouse(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0);
+    wait(60);
+    mouse(MOUSEEVENTF_RIGHTUP, 0, 0, 0);
+    wait(100);
+    for by in [120i32, -120] { mouse(MOUSEEVENTF_WHEEL, 0, 0, by as u32); wait(100) }
+    let (g, s) = (got(), said());
+    let at = (TAKES.0 + 41, TAKES.1 + 23);
+    t.say("so do a right click and the wheel, up and down", near(&s, "rig right 1", at) && near(&s, "rig wheel 1 up", at) && near(&s, "rig wheel 1 down", at) && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+    go(OFF);
+    let s = said();
+    t.say("the mouse gone from the place is seen too", has(&s, "rig hover 1 false"), format!("{s:?}"));
+
+    t.fresh();
+    go(TAKES);
+    button(true);
+    go(OFF);
+    button(false);
+    wait(100);
+    let (g, s) = (got(), said());
+    t.say("a drag from a place ends outside it for us, and the game gets nothing of it", has(&s, "rig let go outside 1") && !has(&g, "press") && !has(&g, "let go") && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+    click();
+    let g = got();
+    t.say("the next click there is the game's again", has(&g, "press") && has(&g, "let go"), format!("{g:?}"));
+    t.fresh();
+    mouse(MOUSEEVENTF_WHEEL, 0, 0, 120);
+    wait(100);
+    let s = said();
+    t.say("the wheel beside the places isn't ours", !s.iter().any(|l| l.contains("wheel")), format!("{s:?}"));
+
+    t.tell("moves");
+    go(TAKES);
+    button(true);
+    // Well ahead of the place each time, as a quick hand is.
+    for at in [(500, 300), (800, 420), (1100, 600)] { go(at) }
+    button(false);
+    wait(150);
+    let (g, s) = (got(), said());
+    t.say("a place dragged across the screen goes along to the end", s.iter().any(|l| near(std::slice::from_ref(&l.replace("dragged to", "dragged at")), "rig dragged", (1000, 550))) && !has(&s, "rig drag lost") && g.is_empty() && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+    go((1110, 610));
+    click();
+    let (g, s) = (got(), said());
+    t.say("and takes clicks where it is now", has(&s, "rig click 1") && !has(&g, "press"), format!("app {s:?}, game {g:?}"));
+    t.tell("areas on");
+
+    t.fresh();
+    go(TOLD);
+    t.tell("takes on");
+    click();
+    let (g, s) = (got(), said());
+    t.say("a place that starts taking clicks under a still mouse has the next one", has(&s, "rig click 2") && !has(&g, "press") && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+    t.tell("areas on");
+
+    t.fresh();
+    go(TAKES);
+    button(true);
+    t.tell("areas off");
+    button(false);
+    wait(100);
+    go(OFF);
+    click();
+    let g = got();
+    t.say("the place gone in the middle of a press leaves nothing behind", g.ends_with(&["press".into(), "let go".into()]), format!("{g:?}"));
+    t.tell("areas on");
+}
+
+/// A line a click on the dock asks for, as Invite does, and getting the front back.
+fn asked_by_a_click(t: &mut Try, other: HWND) {
+    let line = |s: &[String], how: &str| s.iter().filter(|l| l.starts_with("rig line ") && l.contains(how)).count();
+    t.fresh();
+    t.tell("says /invite Someone");
+    go(TAKES);
+    click();
+    wait(900);
+    let (g, s) = (got(), said());
+    t.say("a click on a place that types a line: once, with the game in front all along", pastes(&g) == 1 && has(&g, "paste[/invite Someone]") && line(&s, "sent") == 1 && t.playing() && !s.iter().any(|l| l.contains("rig focus")), format!("app {s:?}, game {g:?}, in front {}", who()));
+    t.stuck("a line asked for by a click");
+    t.tell("areas on");
+
+    // A click on a window of another thread that doesn't want to be active, with no
+    // more said: nobody has the front then. A small one, off our places.
+    let odd = window("Nobody's", (600, 500, 200, 100), false);
+    unsafe { SetWindowLongPtrW(odd, GWL_USERDATA, 2); let _ = SetWindowPos(odd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
+    let nobody = |t: &mut Try| { t.fresh(); go((700, 550)); click(); go(OFF); got(); said(); front().is_invalid() };
+    if nobody(t) {
+        combo(&[VK_ESCAPE]);
+        wait(400);
+        let s = said();
+        t.say("nobody in front: Escape gives the game the keyboard back", t.playing(), format!("{s:?}, in front {}", who()));
+    } else { println!("NOTE nobody in front couldn't be brought about for Escape: in front {}", who()) }
+    if nobody(t) {
+        t.tell("chat hello");
+        wait(1200);
+        let (g, s) = (got(), said());
+        t.say("nobody in front: a page's line brings the game back and goes out once", pastes(&g) == 1 && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+        t.stuck("a line with nobody in front");
+    } else { println!("NOTE nobody in front couldn't be brought about for a line: in front {}", who()) }
+    unsafe { let _ = ShowWindow(odd, SW_HIDE); }
+    t.fresh();
+    to_front(other);
+    wait(400);
+    got();
+    combo(&[VK_ESCAPE]);
+    t.tell("chat hello");
+    wait(1000);
+    let (g, s) = (got(), said());
+    t.say("another program in front: neither Escape nor a line pulls the game over it", front() == other && g.is_empty(), format!("app {s:?}, game {g:?}, in front {}", who()));
+}
+
+fn alt(t: &mut Try, other: HWND) {
     t.fresh();
     keys(&[(VK_MENU, true)]);
     wait(150);
@@ -328,24 +451,32 @@ fn alt(t: &mut Try) {
     wait(250);
     let s = said();
     t.say("Alt held alone hides everything and lets it back", early && !held && overlay_shows(t.pid), format!("{s:?}"));
+    t.stuck("Alt held alone, the game in front all along");
     keys(&[(VK_CONTROL, true), (VK_MENU, true)]);
     wait(600);
     let shows = overlay_shows(t.pid);
     keys(&[(VK_MENU, false), (VK_CONTROL, false)]);
     t.say("Ctrl and Alt together hide nothing", shows, "");
+    wait(150);
+    t.stuck("Ctrl and Alt, the game in front all along");
+    // As Alt + Tab does it: this script takes the front from the game with Alt
+    // down, so Windows gives the key-up to the other window, with or without us.
     t.fresh();
     keys(&[(VK_MENU, true)]);
     wait(600);
-    let other = front();
-    to_front(HWND(unsafe { GetShellWindow() }.0));
+    to_front(other);
     wait(300);
     keys(&[(VK_MENU, false)]);
-    wait(100);
-    to_front(other);
+    wait(150);
+    let o = std::mem::take(&mut *OTHER.lock().unwrap());
+    to_front(t.game);
     wait(500);
-    let s = said();
+    let (g, s) = (got(), said());
     t.say("Alt let go in another program doesn't leave it hidden", overlay_shows(t.pid), format!("{s:?}"));
-    t.stuck("Alt");
+    t.say("and that program got the key-up, the game nothing more", has(&o, "-Alt") && !g.iter().any(|k| k != "+Alt" && k != "again Alt"), format!("other {o:?}, game {g:?}"));
+    combo(&[VK_MENU]);
+    wait(150);
+    t.stuck("Alt let go elsewhere and pressed once more in the game");
 }
 
 fn typing(t: &mut Try, other: HWND) {
@@ -403,8 +534,9 @@ fn typing(t: &mut Try, other: HWND) {
     t.tell("chat hello");
     wait(1000);
     let (g, o, s) = (got(), std::mem::take(&mut *OTHER.lock().unwrap()), said());
-    let typed = o.iter().filter(|k| !k.contains("key116")).count();
-    t.say("another program in front: nothing is typed anywhere, and the page is told", g.is_empty() && typed == 0 && front() == other && has(&s, "rig dropped hello"), format!("game {g:?}, other {o:?}, app {s:?}"));
+    // Its own F5, which also shows that this window hears what is typed. Nothing else.
+    let only_f5 = o == ["+F5", "-F5"];
+    t.say("another program in front: nothing is typed anywhere, and the page is told", g.is_empty() && only_f5 && front() == other && has(&s, "rig dropped hello"), format!("game {g:?}, other {o:?}, app {s:?}"));
 }
 
 fn timing(t: &mut Try, files: &[std::path::PathBuf]) {
@@ -459,12 +591,18 @@ fn back(t: &mut Try, item: &std::path::Path) {
     let side = || { mouse(MOUSEEVENTF_XDOWN, 0, 0, 1); wait(40); mouse(MOUSEEVENTF_XUP, 0, 0, 1); wait(400) };
     t.fresh();
     t.tell("areas off");
+    // The last check's "no item" note stays for 4 s, hidden panels or not.
+    let from = Instant::now();
+    while overlay_shows(t.pid) && from.elapsed() < Duration::from_secs(8) { wait(100) }
+    t.say("nothing of ours is on screen once the last note is gone", !overlay_shows(t.pid), format!("after {} ms", from.elapsed().as_millis()));
+    said();
     t.tell("hide");
     let s = said();
     t.say("hide all keeps its note on screen in the game", overlay_shows(t.pid) && t.playing() && s.iter().any(|l| l.contains("hidden=true")), format!("{s:?}"));
     t.tell("hide");
     wait(200);
-    t.say("and nothing once it's pressed again", !overlay_shows(t.pid), "");
+    let s = said();
+    t.say("and nothing once it's pressed again", !overlay_shows(t.pid), format!("{s:?}"));
     t.fresh();
     *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
     combo(&[VK_SHIFT, VK_SPACE]);
@@ -505,7 +643,7 @@ fn main() {
     t.fresh();
     if !t.playing() { println!("FAIL the stand-in doesn't come to the front: is somebody using the PC?"); t.fine = false } else {
         places(&mut t, other);
-        alt(&mut t);
+        alt(&mut t, other);
         typing(&mut t, other);
         items(&mut t, &files);
         back(&mut t, &files[0]);

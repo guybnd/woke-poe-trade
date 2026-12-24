@@ -40,11 +40,13 @@ pub fn when_closed(i: Closed) -> Verdict {
     }
 }
 #[derive(Clone, Copy, Debug)]
-pub struct Playing { pub auto: bool, pub while_playing: bool, pub in_use: bool, /** Since the app started. */ pub up: Duration, /** Since a key, the dock or a window was used; None: not yet. */ pub unused: Option<Duration> }
-/// Also with the game running: just after the start, or left alone for a while.
+pub struct Playing { /** None: Windows couldn't say. */ pub game: Option<bool>, pub auto: bool, pub while_playing: bool, pub in_use: bool, /** Since the app started. */ pub up: Duration, /** Since a key, the dock or a window was used; None: not yet. */ pub unused: Option<Duration> }
+/// Without the wait of `when_closed`: just after the start, or left alone for a while.
+/// Over a running game only for a player who turned that on. Today's app also
+/// does it just after the start; this one waits for the game to close.
 pub fn also_playing(i: Playing) -> Option<&'static str> {
     if !i.auto || i.in_use { return None }
-    if i.unused.is_none() && i.up < LAUNCH { return Some("the app just opened, overlay not used yet") }
+    if i.unused.is_none() && i.up < LAUNCH && (i.while_playing || i.game == Some(false)) { return Some("the app just opened, overlay not used yet") }
     (i.while_playing && i.unused.unwrap_or(i.up) >= IDLE).then_some("overlay unused for a while (restart while playing is on)")
 }
 
@@ -67,12 +69,16 @@ mod tests {
     }
     #[test]
     fn while_playing_only_when_asked() {
-        let base = Playing { auto: true, while_playing: false, in_use: false, up: S(10), unused: None };
+        let base = Playing { game: Some(false), auto: true, while_playing: false, in_use: false, up: S(10), unused: None };
         assert!(also_playing(base).is_some());
+        for game in [Some(true), None] {
+            assert!(also_playing(Playing { game, ..base }).is_none());
+            assert!(also_playing(Playing { game, while_playing: true, ..base }).is_some());
+        }
         assert!(also_playing(Playing { unused: Some(S(1)), ..base }).is_none());
         assert!(also_playing(Playing { up: S(200), ..base }).is_none());
         assert!(also_playing(Playing { in_use: true, ..base }).is_none());
-        let on = Playing { while_playing: true, up: S(900), unused: Some(S(181)), ..base };
+        let on = Playing { game: Some(true), while_playing: true, up: S(900), unused: Some(S(181)), ..base };
         assert!(also_playing(on).is_some() && also_playing(Playing { unused: Some(S(60)), ..on }).is_none() && also_playing(Playing { auto: false, ..on }).is_none());
     }
     #[test]

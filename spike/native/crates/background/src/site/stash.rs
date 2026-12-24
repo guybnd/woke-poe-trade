@@ -4,11 +4,12 @@ use super::items::{jn, query, s};
 use super::limit::{Limiter, MAP_TAB, STASH};
 use super::tabs::{Refused, api_id, chosen, is_remove_only, parse_api, parse_stash};
 use super::{Fail, Reader, Reply, SIGNED_OUT, SITE, is_signed_out};
-use crate::files::{league_name, read_file, read_strict, write};
-use crate::json::{num, parse, string, text, text_to, there, utf8};
+use crate::files::{league_name, read_file, read_strict, write_by};
+use crate::json::{num, parse, string, text, there, utf8};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Condvar, Mutex};
 use woke_net::http::Request;
@@ -260,7 +261,7 @@ impl Stash {
         Ok(reply)
     }
 
-    fn tab(&self, r: &Reader, league: &str, account: &str, index: f64, list: bool) -> Result<(Option<Vec<Value>>, String), End> {
+    fn tab(&self, r: &Reader, league: &str, account: &str, index: f64, list: bool) -> Result<(Option<Vec<Value>>, Vec<String>), End> {
         let q = query(&[("league", league), ("realm", "pc"), ("accountName", account), ("tabIndex", &woke_net::js::num(index)), ("tabs", if list { "1" } else { "0" })]);
         parse_stash(&self.get(r, format!("/character-window/get-stash-items?{q}"), false)?.body).map_err(|e| refused(r, e))
     }
@@ -304,7 +305,7 @@ impl Stash {
             Ok(())
         };
         let end = read();
-        tab.items = text(&sections.iter().flat_map(|c| c["items"].as_array().into_iter().flatten()).collect::<Vec<_>>());
+        tab.items = vec![text(&sections.iter().flat_map(|c| c["items"].as_array().into_iter().flatten()).collect::<Vec<_>>())];
         tab.sections = Some(sections);
         end
     }
@@ -462,7 +463,8 @@ struct Tab {
     /// As the site lists it.
     info: Map<String, Value>,
     read_at: Value,
-    items: String,
+    /// A JSON list, in pieces.
+    items: Vec<String>,
     /// A map tab's.
     sections: Option<Vec<Value>>,
 }
@@ -550,34 +552,20 @@ impl Run<'_> {
     fn save(&self) -> Result<(), String> {
         let Some(cache) = self.cache.as_ref().filter(|_| self.r.site.live()) else { return Ok(()) };
         let _one = self.stash.writing.lock().unwrap();
-        let mut out = Vec::with_capacity(cache.tabs.iter().map(|t| t.items.len() + 300).sum::<usize>() + 300);
-        let head = [("{\"version\":1,\"league\":", json!(self.league)), (",\"account\":", json!(cache.account)), (",\"listedAt\":", jn(self.listed_at))];
-        for (key, v) in head {
-            out.extend(key.as_bytes());
-            text_to(&mut out, &v);
-        }
-        out.extend(b",\"tabs\":[");
-        for (i, t) in cache.tabs.iter().enumerate() {
-            out.extend(if i > 0 { &b","[..] } else { b"" });
-            text_to(&mut out, &t.info);
-            // Behind what the site says of it.
-            out.pop();
-            out.extend(b",\"readAt\":");
-            text_to(&mut out, &t.read_at);
-            out.extend(b",\"items\":");
-            out.extend(t.items.as_bytes());
-            if let Some(sections) = &t.sections {
-                out.extend(b",\"sections\":");
-                text_to(&mut out, sections);
+        write_by(&self.stash.file(self.league), |f| {
+            write!(f, "{{\"version\":1,\"league\":{},\"account\":{},\"listedAt\":{},\"tabs\":[", text(&self.league), text(&cache.account), text(&jn(self.listed_at)))?;
+            for (i, t) in cache.tabs.iter().enumerate() {
+                // Behind what the site says of it.
+                let info = text(&t.info);
+                write!(f, "{}{},\"readAt\":{},\"items\":", if i > 0 { "," } else { "" }, &info[..info.len() - 1], text(&t.read_at))?;
+                t.items.iter().try_for_each(|p| f.write_all(p.as_bytes()))?;
+                if let Some(sections) = &t.sections {
+                    write!(f, ",\"sections\":{}", text(sections))?;
+                }
+                f.write_all(b"}")?;
             }
-            out.push(b'}');
-        }
-        for (key, v) in [("],\"skipped\":", cache.skipped), (",\"listed\":", cache.listed)] {
-            out.extend(key.as_bytes());
-            text_to(&mut out, &jn(v));
-        }
-        out.push(b'}');
-        write(&self.stash.file(self.league), &String::from_utf8(out).expect("JSON is UTF-8"))
+            write!(f, "],\"skipped\":{},\"listed\":{}}}", text(&jn(cache.skipped)), text(&jn(cache.listed)))
+        })
     }
 
     fn read(&mut self, quiet: bool) -> Result<(), End> {
@@ -592,12 +580,16 @@ impl Run<'_> {
         // can't be read right now stops it.
         let file = stash.file(league);
         let cant = |_| "Couldn't read your saved stash. Try again in a moment.".to_string();
-        let mut old = String::from_utf8(read_file(&file).map_err(cant)?.unwrap_or_default()).unwrap_or_default();
-        if serde_json::from_str::<Kept>(&old).is_err() {
+        let old = String::from_utf8(read_file(&file).map_err(cant)?.unwrap_or_default()).unwrap_or_default();
+        let careful;
+        let kept = match serde_json::from_str::<Kept>(&old) {
+            Ok(k) => Some(k),
             // Missing, damaged, or odd: with all care.
-            old = read_strict(&file).map_err(cant)?.map(|v| text(&v)).unwrap_or_default();
-        }
-        let kept = serde_json::from_str::<Kept>(&old).ok();
+            Err(_) => {
+                careful = read_strict(&file).map_err(cant)?.map(|v| text(&v)).unwrap_or_default();
+                serde_json::from_str(&careful).ok()
+            }
+        };
         let kept = kept.filter(|o| num(o.version) == Some(1.) && string(o.account).is_some_and(|a| a == *account));
         self.listed_at = r.site.now();
 
@@ -617,7 +609,7 @@ impl Run<'_> {
             Tab {
                 info: t.as_object().cloned().unwrap_or_default(),
                 read_at: was.and_then(|w| w.read_at).map(value).unwrap_or_default(),
-                items: was.and_then(|w| list(w.items)).unwrap_or_else(|| "[]".into()),
+                items: vec![was.and_then(|w| list(w.items)).unwrap_or_else(|| "[]".into())],
                 sections: was.and_then(|w| list(w.sections)).and_then(|l| parse(l.as_bytes()).ok()?.as_array().cloned()),
             }
         };

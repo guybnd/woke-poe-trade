@@ -132,7 +132,7 @@ impl woke_background::Events for Events {
     fn send(&self, name: &str, payload: Value) {
         if name == "MAIN->CLIENT::game-log" {
             // Which area is entered, for the dock and the loot filter.
-            let zones: Vec<String> = payload["lines"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|l| l.contains("Generating level ") || l.contains("] : You have entered ")).map(Into::into).collect();
+            let zones: Vec<String> = payload["lines"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|l| l.contains("Generating level ") || l.contains("] : You have entered ") || l.contains("[SCENE] Set Source [")).map(Into::into).collect();
             if !zones.is_empty() { let _ = self.tell.unbounded_send(Word::Zones(zones)); }
         }
         self.mouths.say(&woke_pages::event(name, payload))
@@ -177,6 +177,7 @@ impl Host {
         setup.on_prefs(move |p| { updates::set_auto(p.auto_update); updates::set_while_playing(p.update_while_playing); let _ = to.unbounded_send(Word::Prefs); });
         let open = mouths.clone();
         crate::faults::heard_by(move |words| open.say(&words));
+        crate::performance::watch();
         if bring_over { today(&setup, &tell) }
         let (prefs, open) = (setup.prefs(), mouths.clone());
         woke_web::use_card(prefs.gpu_drawing);
@@ -275,7 +276,7 @@ impl Host {
         };
         let pages = Pages::new(woke_pages::Options {
             page: paths::page(), kept: paths::kept(), poe2, version: updates::version(), http: client, desk: Arc::new(woke_pages::desk::Windows),
-            config: Arc::new(config), ask_about_crashes: Box::new(move || prefs.prefs().crash_prompt), log: Some(crate::faults::log()),
+            config: Arc::new(config), ask_about_crashes: Box::new(move || prefs.prefs().crash_prompt), log: Some(crate::faults::log()), perf: Some(crate::performance::all()),
         }, Arc::new(say));
         for p in parts { pages.join(p.clone()) }
         pages
@@ -284,8 +285,13 @@ impl Host {
     /// The tools' page: what it's served with, and who hears it. `key` opens and closes the overlay.
     pub fn serve(&self, settings: &Value, key: Option<&str>) -> (Arc<Pages>, Own) {
         let desk = self.desk();
+        crate::performance::mark("overlay page requested");
         *lock(&desk.contents) = settings.to_string();
         (desk.pages.clone(), self.own(&desk.pages, key))
+    }
+    /// A native window wrote a file the pages keep too.
+    pub fn doc_changed(&self, collection: &Value, key: &Value) {
+        self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "doc-changed", "data": { "collection": collection, "key": key } })));
     }
     pub fn speaks(&self, mouth: Mouth) { *lock(&self.mouths.tools) = Some(mouth) }
 

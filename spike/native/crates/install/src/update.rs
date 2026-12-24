@@ -369,7 +369,7 @@ impl Updater {
         };
         let (Some(what), true) = (what, own) else { return };
         let (auto, while_playing, seen) = { let n = self.now(); (n.auto, n.while_playing, n.game_seen) };
-        if !back && !(self.reopened && !while_playing) && let Some(why) = rules::also_playing(Playing { auto, while_playing, in_use: self.app.in_use(), up: self.started.elapsed(), unused: self.app.unused_for() }) {
+        if !back && !(self.reopened && !while_playing) && let Some(why) = rules::also_playing(Playing { game: self.app.game_runs(), auto, while_playing, in_use: self.app.in_use(), up: self.started.elapsed(), unused: self.app.unused_for() }) {
             self.app.notify(&format!("Updating to {what}"), "The overlay closes and starts again.");
             return self.restart(&format!("Installing {what}: {why}"));
         }

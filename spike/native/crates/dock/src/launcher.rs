@@ -1,19 +1,27 @@
 //! All tools: every tool by group, one box to find one or paste an item.
 use super::*;
+use woke_ui::look::tall;
+use play::facts::{Facts, News};
+use play::tools::whatsnew;
+use woke_net::prices::units::PriceUnit;
+
+/// More prices than this and it's no longer a glance.
+const PRICES: usize = 5;
 
 /// An item as the game copies it.
 fn is_item(text: &str) -> bool { text.starts_with("Item Class: ") || text.starts_with("Rarity: ") }
 
 impl Dock {
     fn query(&self, cx: &App) -> String { self.find.read(cx).text().split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase() }
-    fn found(&self, cx: &App) -> Vec<(String, Vec<Entry>)> {
+    pub(super) fn found(&self, cx: &App) -> Vec<(String, Vec<Entry>)> {
         let q = self.query(cx);
         let mut all = self.settings.borrow().launcher();
         for (_, items) in &mut all { items.retain(|e| e.name.to_lowercase().contains(&q)) }
         all
     }
     pub(super) fn typed(&mut self, cx: &mut Context<Self>) {
-        self.lit = None;
+        (self.lit, self.lit_news) = (None, None);
+        self.find_prices(cx);
         // The box keeps one line; the item itself is still on the clipboard.
         if is_item(self.find.read(cx).text()) && let Some(item) = cx.read_from_clipboard().and_then(|c| c.text()).filter(|t| is_item(t.trim_start())) {
             self.close_popup(cx);
@@ -23,13 +31,88 @@ impl Dock {
     }
     pub(super) fn open_first(&mut self, cx: &mut Context<Self>) {
         if self.query(cx).is_empty() { return }
-        let Some(first) = self.found(cx).into_iter().flat_map(|g| g.1).next() else { return };
+        // A tool that's placed beats a price. Typing "essence" to price one
+        // shouldn't switch on and place the Essence scan.
+        let price = self.priced.first().map(|p| p.name.clone());
+        let mut rows = self.found(cx).into_iter().flat_map(|g| g.1);
+        let Some(first) = rows.find(|e| price.is_none() || e.tab.is_some()) else {
+            if let Some(name) = price { self.search(&name, cx) }
+            return
+        };
         // Enter opens; it never shuts one that's open.
         match first.tab.clone().filter(|t| t.open) {
-            Some(t) => { self.close_popup(cx); cx.emit(DockEvent::Open { id: t.id, kind: t.kind }) }
-            None => self.activate(&first, cx),
+            Some(t) if t.kind != OLD_SEARCH => { self.close_popup(cx); cx.emit(DockEvent::Open { id: t.id, kind: t.kind }) }
+            _ => self.activate(&first, cx),
         }
     }
+
+    // ---- prices ----
+
+    pub(super) fn read_names(&mut self, cx: &mut Context<Self>) {
+        let Some(book) = self.book.clone().filter(|_| self.names.is_none() && self.settings.borrow().module_on("market")) else { return };
+        let read = cx.background_spawn(async move { Names::of(&book) });
+        self._names = Some(cx.spawn(async move |this, cx| {
+            let names = read.await;
+            let _ = this.update(cx, |this, cx| { this.names = Some(names); this.find_prices(cx); cx.notify() });
+        }));
+    }
+    fn find_prices(&mut self, cx: &App) {
+        self.priced = self.names.as_ref().map_or(vec![], |n| n.find(self.find.read(cx).text(), PRICES));
+    }
+    fn price_rows(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.priced.is_empty() { return None }
+        let (poe2, rates) = {
+            let s = self.settings.borrow();
+            let pick = match s.value["woke"]["priceUnit"][if s.poe2() { "poe2" } else { "poe1" }].as_str() { Some("chaos") => PriceUnit::Chaos, Some("div") => PriceUnit::Divine, _ => PriceUnit::Exalt };
+            (s.poe2(), self.book.as_ref().map_or(Rates { pick, ..Default::default() }, |b| b.rates(pick)))
+        };
+        let rows: Vec<AnyElement> = self.priced.iter().enumerate().map(|(i, g)| {
+            let (look, name) = (self.items.as_ref().and_then(|f| f(g)), g.name.clone());
+            // "How many a divine buys" only where both ends are that cheap.
+            let price = |v| price(&if g.high() < 1. { rates.unit_price(v) } else { rates.price(v) }, poe2, 1.);
+            let ink = match g.kind.as_str() { "DivinationCard" => DIVINATION, k if k.starts_with("Unique") => UNIQUE, k if k.contains("Gem") => GEM, _ => CURRENCY };
+            let sub = match &g.prices[..] { [(v, _)] => v.clone().unwrap_or_default(), all => format!("{} prices", all.len()) };
+            div().id(("price", i)).flex().flex_none().items_center().gap(px(9.)).min_h(tall(32.)).px(px(7.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
+                .child(look.as_ref().map_or_else(|| div().size(px(20.)).flex_none().into_any_element(), |l| woke_ui::widgets::item_picture(&l.icon, 20.)))
+                .child(div().min_w_0().truncate().text_color(ink).child(g.name.clone()))
+                .child(div().flex_none().text_size(SM).text_color(DIM).whitespace_nowrap().child(sub))
+                .child(div().flex_1())
+                .child(div().flex().flex_none().items_center().gap(px(4.)).when(g.low() != g.high(), |d| d.child(price(g.low())).child("to")).child(price(g.high())))
+                .when_some(look, |d, l| d.tooltip(move |w, cx| (l.tip)(w, cx)))
+                .on_click(cx.listener(move |this, _, _, cx| this.search(&name, cx))).into_any_element()
+        }).collect();
+        Some(div().flex().flex_col().flex_none().mb(px(8.)).pb(px(6.)).border_b_1().border_color(LINE)
+            .child(div().px(px(8.)).pt(px(5.)).pb(px(3.)).label(MD).text_color(DIM).child("Prices")).children(rows).into_any_element())
+    }
+
+    // ---- what's new ----
+
+    fn news(&self) -> Vec<&'static News> {
+        let s = self.settings.borrow();
+        whatsnew::unseen(&s, Facts::of(s.game))
+    }
+    /// Tools in the list with something new, a switched-off one too.
+    pub(super) fn news_count(&self) -> usize {
+        let news = self.news();
+        if news.is_empty() { return 0 }
+        let s = self.settings.borrow();
+        let tabs = s.tabs();
+        let mut kinds: Vec<&str> = news.iter().map(|n| n.wm_type.as_str())
+            .filter(|k| *k == "woke-net-worth" || s.book().tool(k).is_some_and(|t| t.offered) || tabs.iter().any(|t| t.kind == *k)).collect();
+        kinds.sort_unstable();
+        kinds.dedup();
+        kinds.len()
+    }
+    /// The tool under the mouse is explained at the foot. What's new in it shows there first, and then counts as read.
+    pub(super) fn point_at(&mut self, e: &Entry, cx: &mut Context<Self>) {
+        if self.lit.as_ref() == Some(e) { return }
+        self.lit = Some(e.clone());
+        let news = self.news().into_iter().find(|n| n.wm_type == e.kind);
+        self.lit_news = news.map(|n| n.note.as_str());
+        if let Some(n) = news { self.change(cx, |s| whatsnew::mark_seen(s, &n.id)) }
+        cx.notify();
+    }
+
     fn activate(&mut self, e: &Entry, cx: &mut Context<Self>) {
         self.dragged = false;
         if let Some(t) = &e.tab {
@@ -53,19 +136,20 @@ impl Dock {
         }
     }
 
-    fn tool_row(&self, e: &Entry, cx: &mut Context<Self>) -> AnyElement {
+    fn tool_row(&self, e: &Entry, new: bool, cx: &mut Context<Self>) -> AnyElement {
         let id: SharedString = e.tab.as_ref().map_or(e.kind.clone(), |t| format!("w{}", t.id)).into();
         let (open, pinned, copies) = e.tab.as_ref().map_or((false, false, 1), |t| (t.open, t.pinned, t.copies));
         let off = e.state == State::Off;
         let (clicked, over, tab) = (e.clone(), e.clone(), e.tab.as_ref().map(|t| t.id));
         let tag = |t: &'static str| div().flex_none().px(px(4.)).text_size(SM).text_color(DIM).child(t);
         let group = id.clone();
-        div().id(id.clone()).group(id).relative().flex().flex_none().items_center().gap(px(9.)).h(px(42.)).pl(px(7.)).pr(px(4.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
-            .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on { this.lit = Some(over.clone()); cx.notify() }))
+        div().id(id.clone()).group(id).relative().flex().flex_none().items_center().gap(px(9.)).h(tall(42.)).pl(px(7.)).pr(px(4.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
+            .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on { this.point_at(&over, cx) }))
             .on_click(cx.listener(move |this, _, _, cx| this.activate(&clicked, cx)))
             .when_some(tab, |d, id| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Menu(id), e.position, w, cx) })))
             .child(div().flex_none().text_color(DIM).when(off, |d| d.opacity(0.55)).child(tool_icon(e.art.as_deref(), &e.icon, 28., 15.)))
             .child(div().min_w_0().truncate().body(XL).text_color(if pinned { ACCENT } else { FG }).when(off, |d| d.opacity(0.55)).child(e.name.clone()))
+            .when(new, |d| d.child(div().flex_none().px(px(5.)).label(SM).text_color(GOLD_HI).bg(ca(0xe3b75f, 0.14)).border_1().border_color(FRAME_HI).rounded(px(2.)).child("New")))
             .when(open, |d| d.child(div().flex_none().size(px(6.)).rounded_full().bg(INFO)))
             .when(copies > 1, |d| d.child(div().flex_none().num(XS).px(px(3.)).border_1().border_color(ca(0xe0675a, 0.45)).rounded(px(2.)).text_color(DOWN).child(format!("×{copies}"))))
             .child(div().flex_1())
@@ -78,18 +162,23 @@ impl Dock {
 
     pub(super) fn launcher(&mut self, width: Pixels, cx: &mut Context<Self>) -> AnyElement {
         let (groups, set) = (self.found(cx), self.set());
-        let none = groups.iter().all(|g| g.1.is_empty());
+        let no_tools = groups.iter().all(|g| g.1.is_empty());
+        let news = self.news();
+        let fresh = |e: &Entry| news.iter().any(|n| n.wm_type == e.kind);
         // Five columns with 14 px between, inside the box's own edge.
         let column = (width - px(20. + 4. * 14.)) / 5.;
         let columns: Vec<AnyElement> = groups.iter().map(|(label, items)| {
-            let head = (!items.is_empty()).then(|| div().relative().h(px(32.)).mb(px(4.)).flex().items_center().justify_center()
+            let head = (!items.is_empty()).then(|| div().relative().h(tall(32.)).mb(px(4.)).flex().items_center().justify_center()
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("category") { art::plate(w, &img, b, 24., 22.) }).absolute().inset_0())
                 .child(div().relative().label(XL).text_color(c(0xe3c48d)).whitespace_nowrap().child(label.clone())));
-            div().w(column).flex_none().flex().flex_col().children(head).children(items.iter().map(|e| self.tool_row(e, cx))).into_any_element()
+            div().w(column).flex_none().flex().flex_col().children(head).children(items.iter().map(|e| self.tool_row(e, fresh(e), cx))).into_any_element()
         }).collect();
-        let find = div().flex().flex_none().items_center().gap(px(9.)).h(px(40.)).px(px(10.)).mb(px(10.)).rounded(px(2.)).border_1().border_color(LINE_STRONG).text_color(DIM)
+        let find = div().flex().flex_none().items_center().gap(px(9.)).h(tall(40.)).px(px(10.)).mb(px(10.)).rounded(px(2.)).border_1().border_color(LINE_STRONG).text_color(DIM)
             .child(icon('\u{f002}', LG)).child(div().flex_1().min_w_0().body(LG).child(self.find.clone()));
-        let foot = if none {
+        // With only prices found there is no tool to describe, so no line for one.
+        let foot = if no_tools && !self.priced.is_empty() {
+            div()
+        } else if no_tools {
             let q = self.find.read(cx).text().trim().to_string();
             div().flex().flex_col().items_center().gap(px(8.)).py(px(24.)).text_color(DIM).child(format!("Nothing matches \"{q}\""))
                 .child(woke_ui::widgets::button("clear").child("Clear search").on_click(cx.listener(|this, _, w, cx| {
@@ -101,7 +190,7 @@ impl Dock {
         } else {
             let said = self.lit.as_ref().map(|e| {
                 let s = self.settings.borrow();
-                let about = s.book().tool(&e.kind).map_or("", |t| t.about.as_str());
+                let about = self.lit_news.unwrap_or_else(|| s.book().tool(&e.kind).map_or("", |t| t.about.as_str()));
                 let hint = match e.state {
                     _ if e.kind == "woke-net-worth" => "Off. Click for its switch in Settings (it asks first)",
                     State::Off => "Switched off. Click to turn it on and open it.",
@@ -110,9 +199,9 @@ impl Dock {
                 };
                 (e.name.clone(), [about, hint].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(". "))
             });
-            div().flex().flex_none().items_baseline().gap(px(8.)).min_h(px(38.)).mt(px(8.)).px(px(8.)).pt(px(8.)).border_t_1().border_color(LINE)
+            div().flex().flex_none().items_baseline().gap(px(8.)).min_h(tall(38.)).mt(px(8.)).px(px(8.)).pt(px(8.)).border_t_1().border_color(LINE)
                 .when_some(said, |d, (name, about)| d.child(div().flex_none().label(XL).text_color(ACCENT).child(name)).child(div().min_w_0().truncate().body(LG).text_color(DIM).child(about)))
         };
-        div().flex().flex_col().child(find).child(div().flex().items_start().gap(px(14.)).children(columns)).child(foot).into_any_element()
+        div().flex().flex_col().child(find).children(self.price_rows(cx)).child(div().flex().items_start().gap(px(14.)).children(columns)).child(foot).into_any_element()
     }
 }

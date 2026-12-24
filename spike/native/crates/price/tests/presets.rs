@@ -43,7 +43,7 @@ fn bulk_body(t: &mut Tally, at: &str, data: &GameData, item: &woke_core::ParsedI
     t.check(at, found);
 }
 
-fn compare(game: Game, name: &str) {
+fn compare(game: Game, name: &str, leagues: &[&str], least: usize) {
     let native = native();
     let public = native.join("../../renderer/public");
     let data = GameData::load(&public, game).expect("game data");
@@ -56,7 +56,7 @@ fn compare(game: Game, name: &str) {
         if only.as_ref().is_some_and(|o| !id.contains(o.as_str())) { continue }
         let item = saved::read(&data, &g).expect("today's app reads this item");
         let mut item_wrong = Vec::new();
-        for (league, golden) in ["Standard", "Mirage"].into_iter().zip(g["leagues"].as_array().expect("leagues")) {
+        for (league, golden) in leagues.iter().copied().zip(g["leagues"].as_array().expect("leagues")) {
             let mine = create_presets(&data, &tables, &item, &Options::new(league));
             let (mine, today) = match (mine, golden["presets"].as_array()) {
                 (Ok(mine), Some(today_presets)) => (mine, (today_presets, &golden["active"])),
@@ -103,11 +103,14 @@ fn compare(game: Game, name: &str) {
     bulks.show(&format!("{name} exchange bodies"));
     let all = [&items, &presets, &bodies, &bent, &bulks];
     assert!(all.iter().all(|t| t.not == 0), "{name} differs from today's app");
-    assert!(only.is_some() || presets.equal > 500, "too few presets compared");
+    assert!(only.is_some() || presets.equal >= least, "too few presets compared");
 }
 
 #[test]
-fn poe1_presets_as_today() { compare(Game::Poe1, "price-poe1") }
+fn poe1_presets_as_today() { compare(Game::Poe1, "price-poe1", &["Standard", "Mirage"], 500) }
 #[test]
-fn poe2_presets_as_today() { compare(Game::Poe2, "price-poe2") }
-
+fn poe2_presets_as_today() { compare(Game::Poe2, "price-poe2", &["Standard", "Mirage"], 500) }
+/// The three items the live check on Windows searched, byte for byte
+/// (tests-items/live-24-dec): every tick, number and body.
+#[test]
+fn live_check_items_search_as_today() { compare(Game::Poe1, "live-poe1", &["Covens"], 3) }

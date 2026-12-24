@@ -115,6 +115,7 @@ impl Overlay {
 
     fn change_books(&mut self, books: Arc<Books>, cx: &mut Context<Self>) {
         self.use_books(books, cx);
+        self.price_dock(cx);
         // The last check, for the key with nothing under the mouse: by the new data too.
         if let Some(Checked { view: View::Check(_), right, at, .. }) = self.last.take() && let Some(books) = self.books.clone() {
             let made = match &self.item { Some(i) => books.check_item((**i).clone(), &self.league), None => books.check(&self.text, &self.league) };

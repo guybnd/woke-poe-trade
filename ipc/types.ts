@@ -192,6 +192,8 @@ type IpcItemText =
     focusOverlay: boolean
     // woke: asked for from inside the overlay, so it wants live listings.
     live?: boolean
+    // woke: the listing of yours it is for (Net worth's Reprice), for the native price check.
+    listing?: string
     // woke: how long after the key press this was sent; the window's fade-in ends in time for it.
     pressedMs?: number
   }>
@@ -314,6 +316,9 @@ type IpcWokeDock =
 
 type IpcWokeHoverZones =
   Event<'OVERLAY->MAIN::woke-open-overlay', undefined> |
+  // The native app's dock (spike/native): what the icons show, and what was clicked there.
+  Event<'OVERLAY->MAIN::woke-dock', unknown> |
+  Event<'MAIN->OVERLAY::woke-dock', { do: string, id?: string, arg?: string, on?: boolean, key?: string }> |
   Event<'OVERLAY->MAIN::woke-hover-zones', {
     // Replaces all zones owned by `owner`. Rects in CSS pixels, screen space.
     owner: string

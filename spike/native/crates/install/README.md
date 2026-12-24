@@ -38,9 +38,10 @@ page with the setup program. `build.sh` prints what it made.
   away and told.
 - **Switching** is one small file, swapped in one step. The version in use is
   never written to. The next start uses the new one; `rules.rs` (today's rules)
-  says when the app may start itself again. Over a running game only as today's
-  app does: just after the app was opened and before it is used, or with
-  "Restart to update while playing" on. Not when it was reopened after a crash.
+  says when the app may start itself again. Over a running game only with
+  "Restart to update while playing" on, or when the player presses Restart now.
+  Today's app also does it just after it was opened; this one then waits for the
+  game to close.
 - **Going back** uses the version before, kept on the disk; after a fresh
   install it is fetched. The version left is skipped until a newer one is out
   or the player undoes that.
@@ -111,7 +112,7 @@ Microsoft signed it, and runs it for this user. The app can ask again:
 
 - How much memory the starter keeps, measured on real Windows (`try-all` prints it).
 - A stack overflow's report on real Windows: Wine can't show it.
-- What signing changes for players, the options and their prices.
+- Signing: what it changes for players, the options and their prices are in SIGNING.md.
 - Moving players of today's app over: same name and app id or beside it, start
   with Windows, and going back from native to today's app.
 - Wider failure tests: a really full disk, antivirus holding files, no rights to

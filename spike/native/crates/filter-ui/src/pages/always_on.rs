@@ -41,13 +41,15 @@ struct Always {
 }
 impl Always {
     fn new(p: PageCx, window: &mut Window, cx: &mut Context<Self>) -> Always {
-        cx.observe(&p.filter, |this, _, cx| this.read(cx)).detach();
+        cx.observe(&p.filter, |this, _, cx| this.heard(cx)).detach();
+        cx.observe(&p.nav, |this, _, cx| this.heard(cx)).detach();
         let find = cx.new(|cx| Field::new("Search this list", window, cx));
         let heard = cx.subscribe(&find, |_, _, e: &FieldEvent, cx| if matches!(e, FieldEvent::Changed) { cx.notify() });
         let mut out = Always { p, stamp: None, lists: Arc::default(), hidden: false, only: false, find, open: None, _heard: heard };
         out.read(cx);
         out
     }
+    fn heard(&mut self, cx: &mut Context<Self>) { if self.p.nav.read(cx).on(crate::nav::Loot::AlwaysOn) { self.read(cx) } }
     fn read(&mut self, cx: &mut Context<Self>) {
         cx.notify();
         let f = self.p.filter.read(cx);

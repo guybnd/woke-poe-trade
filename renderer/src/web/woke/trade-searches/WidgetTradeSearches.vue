@@ -165,7 +165,7 @@ import { searchArt, searchItem } from './search-art'
 import { copyText } from '../ui/copy'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
-import { hideWhilePlaying, openSettingsPage, saveDock } from '../dock/dock'
+import { every, hideWhilePlaying, openSettingsPage, saveDock } from '../dock/dock'
 import { useLeagues } from '@/web/background/Leagues'
 import { FOLDER_ICONS, TRADE_SEARCHES_TYPE, ensureFolder, folderIcon, inView, isLiveSearch, isValidUrl, matchesFilter, parseHotkeyTarget, pinnedFirst, sortEntries } from './widget'
 import { gameLeagueOf, gameList, gameWithLeague } from './game-list'
@@ -279,11 +279,11 @@ async function pollLive () {
     total.value = n
   } catch {}
 }
-let livePoll: ReturnType<typeof setInterval> | undefined
+let livePoll: (() => void) | undefined
 function onCard (open: boolean) {
   if (!open) unseen.value = 0
 }
-onUnmounted(() => { clearInterval(livePoll) })
+onUnmounted(() => { livePoll?.() })
 
 function ping () {
   flashing.value = true
@@ -473,10 +473,10 @@ watch(() => props.config.enableHotkeys, () => { pushHostConfig() })
 
 const liveOpen = computed(() => !!openEntry.value && isLiveSearch(openEntry.value.url))
 watch(liveOpen, (open) => {
-  clearInterval(livePoll)
+  livePoll?.()
   livePoll = undefined
   lastCount = -1
-  if (open) livePoll = setInterval(pollLive, 1500)
+  if (open) livePoll = every(pollLive, 1500)
 }, { immediate: true })
 
 // The list and an open search both go away with the overlay and come back

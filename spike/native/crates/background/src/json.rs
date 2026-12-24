@@ -180,7 +180,7 @@ pub fn string<'a>(raw: Option<&'a RawValue>) -> Option<Cow<'a, str>> {
     if !inside.contains('\\') {
         return Some(Cow::Borrowed(inside));
     }
-    parse(s.as_bytes()).ok()?.as_str().map(|s| Cow::Owned(s.to_string()))
+    serde_json::from_str(s).ok().or_else(|| parse(s.as_bytes()).ok()?.as_str().map(str::to_string)).map(Cow::Owned)
 }
 
 pub fn num(raw: Option<&RawValue>) -> Option<f64> {

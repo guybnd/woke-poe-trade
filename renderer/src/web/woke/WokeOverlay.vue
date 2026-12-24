@@ -1,7 +1,11 @@
 <template>
   <HiddenNote />
-  <Dock />
-  <PinLayer />
+  <!-- The native app draws the icons, their cards and the pins itself. -->
+  <NativeDock v-if="nativeDock" />
+  <template v-else>
+    <Dock />
+    <PinLayer />
+  </template>
   <ToolkitHealth />
   <WhatsNew v-if="newsUnseen" />
   <TreeOverlay />
@@ -21,6 +25,7 @@
 <script setup lang="ts">
 import HiddenNote from './switchboard/HiddenNote.vue'
 import Dock from './dock/Dock.vue'
+import { nativeDock } from './dock/native'
 import PinLayer from './pins/PinLayer.vue'
 import ToolkitHealth from './dock/ToolkitHealth.vue'
 import OverlayLayer from './ui/OverlayLayer.vue'
@@ -77,6 +82,7 @@ watch([overlayOpen, () => zone.kind], ([open, kind]) => {
 // Loaded when first opened: kept out of the startup JS (perf budget).
 const ReportDialog = defineAsyncComponent(() => import('./app/ReportDialog.vue'))
 const NewFilePopup = defineAsyncComponent(() => import('./loot-filter/NewFilePopup.vue'))
+const NativeDock = defineAsyncComponent(() => import('./dock/NativeDock.vue'))
 const WickermanDock = defineAsyncComponent(() => import('./wickerman/WickermanDock.vue'))
 const wickermanOn = computed(() => isModuleOn(AppConfig(), 'wickerman'))
 

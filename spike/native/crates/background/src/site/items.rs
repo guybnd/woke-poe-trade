@@ -1,5 +1,9 @@
 //! An item as pathofexile.com sends it, as the records the windows know.
 //! Ported from main/src/woke/personal/{stash-parse,trade-history,worn-items}.ts.
+use crate::json::{parse, text, text_to};
+use crate::scan;
+use serde::Deserialize;
+use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 use std::borrow::Cow;
 use woke_core::js::trim;
@@ -83,8 +87,12 @@ fn more_than_one(v: &Value) -> Value {
 
 /// Sockets per linked group: the most of them.
 fn links(sockets: &Value, no_group: Option<f64>) -> usize {
+    largest(list(sockets).iter().filter_map(|s| s["group"].as_f64().or(no_group)))
+}
+
+fn largest(sockets: impl Iterator<Item = f64>) -> usize {
     let mut groups: Vec<(f64, usize)> = vec![];
-    for g in list(sockets).iter().filter_map(|s| s["group"].as_f64().or(no_group)) {
+    for g in sockets {
         match groups.iter_mut().find(|(k, _)| *k == g) {
             Some((_, n)) => *n += 1,
             None => groups.push((g, 1)),
@@ -97,12 +105,6 @@ fn links(sockets: &Value, no_group: Option<f64>) -> usize {
 fn mod_text(m: &Value) -> Option<&str> {
     m.as_str().or_else(|| m["description"].as_str())
 }
-
-/// What `stash_item` looks at.
-pub const STASH_FIELDS: [&str; 17] = [
-    "typeLine", "name", "baseType", "frameType", "stackSize", "icon", "ilvl", "properties", "sockets", "corrupted", "identified", "mutated",
-    "enchantMods", "implicitMods", "fracturedMods", "explicitMods", "craftedMods",
-];
 
 /// An item of a stash tab.
 pub fn stash_item(item: &Value) -> Option<Value> {
@@ -150,6 +152,176 @@ pub fn stash_item(item: &Value) -> Option<Value> {
         }
     }
     Some(Value::Object(out))
+}
+
+/// What `stash_item` looks at, as the text it is.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Raw<'a> {
+    #[serde(borrow, default)]
+    type_line: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    name: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    base_type: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    frame_type: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    stack_size: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    icon: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    ilvl: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    properties: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    sockets: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    corrupted: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    identified: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    mutated: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    enchant_mods: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    implicit_mods: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    fractured_mods: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    explicit_mods: Option<&'a RawValue>,
+    #[serde(borrow, default)]
+    crafted_mods: Option<&'a RawValue>,
+}
+
+/// `stash_item` from an item's text to its record's, with a comma behind it.
+/// Most of it goes across as it stands. None: the text is no JSON.
+pub fn stash_item_text(item: &str, out: &mut Vec<u8>) -> Option<()> {
+    let from = out.len();
+    if quick_item(item, out).is_none() {
+        out.truncate(from);
+        if let Some(i) = stash_item(&parse(item.as_bytes()).ok()?) {
+            text_to(out, &i);
+            out.push(b',');
+        }
+    }
+    Some(())
+}
+
+/// A JSON text as `text` would write it again, or cleaned first. "" when it is
+/// anything but a text. Nearly always it can stay the way it was sent.
+fn same_text(t: &str, cleaned: bool) -> Option<Cow<'_, str>> {
+    if !t.starts_with('"') {
+        return Some("\"\"".into());
+    }
+    let inside = &t.as_bytes()[1..t.len() - 1];
+    // No space at an end, and no tag.
+    let clear = || inside.first().is_none_or(u8::is_ascii_graphic) && inside.last().is_none_or(u8::is_ascii_graphic) && !inside.windows(2).any(|w| w == b"<<");
+    if memchr::memchr(b'\\', inside).is_none() && (!cleaned || clear()) {
+        return Some(t.into());
+    }
+    let said: String = serde_json::from_str(t).ok().or_else(|| Some(parse(t.as_bytes()).ok()?.as_str()?.to_string()))?;
+    Some(if cleaned { text(&clean(&said)) } else { text(&said) }.into())
+}
+
+/// A count, and as JavaScript writes it: only digits. None for other numbers.
+fn count(t: &str) -> Option<(u32, &str)> {
+    if !t.starts_with(|c: char| c == '-' || c.is_ascii_digit()) {
+        return Some((0, "0"));
+    }
+    t.bytes().all(|b| b.is_ascii_digit()).then(|| Some((t.parse().ok()?, t)))?
+}
+
+/// The most sockets in one group.
+fn most_linked(sockets: &str) -> Option<usize> {
+    #[derive(Deserialize)]
+    struct Socket {
+        #[serde(default)]
+        group: Option<f64>,
+    }
+    // A list in the list would pass for a socket.
+    if !sockets[1..].contains('[')
+        && let Ok(list) = serde_json::from_str::<Vec<Socket>>(sockets)
+    {
+        return Some(largest(list.iter().map(|s| s.group.unwrap_or(0.))));
+    }
+    Some(links(&parse(sockets.as_bytes()).ok()?, Some(0.)))
+}
+
+/// None for an item with anything unusual about it.
+fn quick_item(item: &str, out: &mut Vec<u8>) -> Option<()> {
+    let raw: Raw = serde_json::from_str(item).ok().filter(|_| item.starts_with('{'))?;
+    fn get<'a>(r: Option<&'a RawValue>) -> &'a str {
+        r.map_or("null", RawValue::get)
+    }
+    let mut put = |key: &str, v: &str| {
+        out.extend_from_slice(key.as_bytes());
+        out.extend_from_slice(v.as_bytes());
+    };
+    let type_line = same_text(get(raw.type_line), true)?;
+    if type_line == "\"\"" {
+        return Some(());
+    }
+    let base = same_text(get(raw.base_type), true)?;
+    let (frame, frame_text) = count(get(raw.frame_type))?;
+    let stack = count(get(raw.stack_size))?;
+    put("{\"name\":", &same_text(get(raw.name), true)?);
+    put(",\"typeLine\":", &type_line);
+    put(",\"baseType\":", if base == "\"\"" { &type_line } else { &base });
+    put(",\"frame\":", frame_text);
+    put(",\"stack\":", if stack.0 > 1 { stack.1 } else { "1" });
+    put(",\"icon\":", &same_text(get(raw.icon), false)?);
+    let ilvl = count(get(raw.ilvl))?;
+    if ilvl.0 != 0 {
+        put(",\"ilvl\":", ilvl.1);
+    }
+    // Taken apart only for a gem or a map. An escape could hide the word.
+    let properties = get(raw.properties);
+    if frame == 4 || properties.contains("Map Tier") || properties.contains('\\') {
+        let item = json!({ "properties": parse(properties.as_bytes()).ok()? });
+        if frame == 4 {
+            if let Some(n) = property(&item, "Level") {
+                put(",\"gemLevel\":", &text(&jn(n)));
+            }
+            put(",\"quality\":", &text(&jn(property(&item, "Quality").unwrap_or(0.))));
+        }
+        if let Some(n) = property(&item, "Map Tier").filter(|n| *n != 0.) {
+            put(",\"mapTier\":", &text(&jn(n)));
+        }
+    }
+    if let Some(sockets) = raw.sockets.map(RawValue::get).filter(|s| s.starts_with('[')) {
+        let n = most_linked(sockets)?;
+        // None at all when there are no sockets.
+        if n > 0 {
+            put(",\"links\":", &n.to_string());
+        }
+    }
+    for (key, flag, when) in [(",\"corrupted\":", raw.corrupted, "true"), (",\"unidentified\":", raw.identified, "false"), (",\"foulborn\":", raw.mutated, "true")] {
+        if get(flag) == when {
+            put(key, "true");
+        }
+    }
+    if matches!(frame, 1 | 2 | 3 | 9 | 10) {
+        let mut before = ",\"mods\":[";
+        for mods in [raw.enchant_mods, raw.implicit_mods, raw.fractured_mods, raw.explicit_mods, raw.crafted_mods] {
+            let mods = get(mods);
+            if !mods.starts_with('[') {
+                continue;
+            }
+            for m in scan::list(mods)? {
+                let line = if m.starts_with('{') { text(&mod_text(&parse(m.as_bytes()).ok()?).unwrap_or("")).into() } else { same_text(m, false)? };
+                if line != "\"\"" {
+                    put(before, &line);
+                    before = ",";
+                }
+            }
+        }
+        if before == "," {
+            put("]", "");
+        }
+    }
+    put("},", "");
+    Some(())
 }
 
 /// Gear's mods and properties for the item tooltip. None for what its name
@@ -400,5 +572,43 @@ mod tests {
         for (text, is) in [("Waystone (Tier 15)", Some(15.)), ("(Tier x) (Tier 3)", Some(3.)), ("(Tier ) (Tier 3", None), ("Tier 4", None)] {
             assert_eq!(tier(text), is, "{text}");
         }
+    }
+
+    /// The quick way and the careful way write the same.
+    #[test]
+    fn a_stash_item_either_way() {
+        let whole = r#"{"typeLine":"<<set:MS>>Head hunter ","name":"A\u00e9\/b","baseType":"","frameType":3,"stackSize":12,"icon":"https:\/\/x/y.png","ilvl":80,
+            "properties":[{"name":"Map Tier","values":[["16",0]]},{"name":"Level","values":[["20 (Max)",0]]},{"name":"Quality","values":[["+5%",1]]}],
+            "sockets":[{"group":0},{"group":1},{"group":1},{}],"corrupted":true,"identified":false,"mutated":true,
+            "enchantMods":["a","","b\"c"],"explicitMods":[{"description":"d","flags":{}},{"x":1},5,null," e "],"craftedMods":"no"}"#;
+        let whole: Value = serde_json::from_str(whole).unwrap();
+        let odd = [
+            json!(null), json!(0), json!(1), json!(-3), json!(2.5), json!(7.0), json!(1e30), json!(4), json!(9), json!(true), json!(false), json!(""), json!(" x "), json!("a<<b>>c"), json!("Map Tier"),
+            json!("\u{2028}\u{a0}q\u{a0}"), json!("\u{7f}é\n\\"), json!([]), json!({}), json!([[]]), json!([[1], { "group": 2 }, { "group": "2" }, null]), json!([{ "group": -1.5 }, { "group": -1.5 }]),
+            json!(["a", "<<b>>", 3, { "description": "" }, { "description": "z" }]), json!([{ "name": "Level", "values": [] }, { "name": "Map Tier", "values": [["0"]] }]),
+        ];
+        let mut items = vec![whole.clone(), json!([1]), json!("x"), json!(null), json!({}), json!({ "typeLine": "Only this" })];
+        for k in whole.as_object().unwrap().keys() {
+            for v in &odd {
+                for frame in [0, 3, 4] {
+                    let mut i = whole.clone();
+                    (i["frameType"], i[k]) = (json!(frame), v.clone());
+                    items.push(i.clone());
+                }
+            }
+            let mut i = whole.clone();
+            i.as_object_mut().unwrap().shift_remove(k);
+            items.push(i);
+        }
+        let texts = items.iter().map(|i| i.to_string()).chain([
+            r#"{"typeLine":"a","typeLine":"b"}"#, r#"{"typeLine":"half \ud83d","icon":"\ud83d\ude00"}"#, r#"{"type\u004cine":"key","frameType":1e1}"#, r#"{ "typeLine" : "Map" , "properties":[{"name":"Map\u0020Tier","values":[["5"]]}] }"#,
+        ].map(String::from));
+        for t in texts {
+            let careful = stash_item(&parse(t.as_bytes()).unwrap()).map_or(String::new(), |i| text(&i) + ",");
+            let mut quick = vec![];
+            stash_item_text(&t, &mut quick).unwrap();
+            assert_eq!(String::from_utf8(quick).unwrap(), careful, "{t}");
+        }
+        assert!(stash_item_text("{\"typeLine\":}", &mut vec![]).is_none());
     }
 }

@@ -23,7 +23,13 @@ const js = (code: string) => ts.transpile(code, { target: ts.ScriptTarget.ES2022
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 
 let seed = 11
-const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+// The products stay whole numbers: rounded ones come round again after a few hundred.
+const rnd = () => {
+  seed = (seed + 0x6D2B79F5) | 0
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
 const one = <T>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)]
 
 const options = new Function('widget', 'leagues', 'prevItem', 'prevCurrency', 'item', 'isWarmItem', 'isPoe2Data', 'poe2DefaultCurrency', 'AppConfig',
@@ -45,6 +51,7 @@ it('writes the choices goldens', async () => {
     const { activeGame } = await import('@/web/woke/game')
     activeGame.value = game
     const { magicBasePrefs } = await import('@/web/woke/price-insight/magic-base')
+    const { priceUnitFor, setPriceUnitFor } = await import('@/web/woke/ui/price-unit')
     const { poe2DefaultCurrency } = await import('@/web/price-check/trade/poe2-currency')
     const fresh = () => copy(ensureWokeConfig(defaultConfig())) as any
     const shake = (c: any) => {
@@ -60,7 +67,8 @@ it('writes the choices goldens', async () => {
       maybe('wokeRareAutoTick', ['wanted', 'off'])
       maybe('wokeMagicBase', [{ mode: 'never', groups: ['rings'] }, { mode: 'group', groups: ['rings', 'belts'] }, { mode: 'always', groups: [] }, {}, { groups: ['jewels'] }])
       c.accountName = one(['', 'Someone#1234', 'Åsa'])
-      if (rnd() < 0.8) c.woke.poe2 = one([{}, { defaultCurrency: null }, { defaultCurrency: 'exalted' }, { defaultCurrency: 'divine', leagueId: 'Standard' }])
+      if (rnd() < 0.8) c.woke.poe2 = one([{}, { defaultCurrency: null }, { defaultCurrency: 'exalted' }, { defaultCurrency: 'divine', leagueId: 'Standard' }, { smallUnit: 'chaos' }, { smallUnit: 'exalt' }])
+      if (rnd() < 0.7) c.woke.priceUnit = one([{}, { poe1: 'div' }, { poe1: 'chaos', poe2: 'div' }, { poe2: 'chaos' }, { poe2: 'ex' }, { poe1: 'ex', poe2: 'x' }])
       return c
     }
     for (let i = 0; i < 400; i++) {
@@ -78,7 +86,8 @@ it('writes the choices goldens', async () => {
           ...o, activateStockFilter: !!o.activateStockFilter, currency: o.currency || null, magic: magicBasePrefs(), autoTick: widget.value.wokeRareAutoTick !== 'off',
           auto: !stops({ advancedCheck: false }, widget), locked: !stops({ advancedCheck: true }, widget),
           ninjaFirst: noLive(widget), card: !noCard(widget.value), seller: seller(widget.value.showSeller, row),
-          latency: widget.value.apiLatencySeconds, account: Config.AppConfig().accountName
+          latency: widget.value.apiLatencySeconds, account: Config.AppConfig().accountName,
+          unit: priceUnitFor(copy(c), game), picks: Object.fromEntries((['ex', 'chaos', 'div'] as const).map(u => { const to = copy(c); setPriceUnitFor(to, game, u); return [u, priceUnitFor(to, game)] }))
         }
       })
     }

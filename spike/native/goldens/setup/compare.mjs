@@ -1,6 +1,7 @@
 // Today's app and crates/setup on the same made-up folders and messages:
 // answers, messages for the page, log lines, what was asked of the desktop and
 // every file left on disk. compare.mjs <today.js> <serve> <work folder>
+// compare.mjs --count only counts the cases, and how many are different ones.
 import { spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
@@ -9,7 +10,8 @@ import { createRequire } from 'module'
 import { gunzipSync } from 'zlib'
 import { isDeepStrictEqual } from 'util'
 
-const [js, serve, work] = process.argv.slice(2).map(p => path.resolve(p))
+const counting = process.argv[2] === '--count'
+const [js, serve, work] = counting ? [] : process.argv.slice(2).map(p => path.resolve(p))
 const here = path.dirname(new URL(import.meta.url).pathname)
 const electron = createRequire(new URL('../../../../main/package.json', import.meta.url))('electron')
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
@@ -96,11 +98,13 @@ class Side {
   async end () { this.over = true; this.proc.stdin.end(); await new Promise(resolve => this.proc.once('exit', resolve)) }
 }
 
-const today = new Side('today', electron, [path.join(here, 'host.cjs'), js], { ELECTRON_RUN_AS_NODE: '1' })
-const native = new Side('native', serve, [])
+const today = counting ? null : new Side('today', electron, [path.join(here, 'host.cjs'), js], { ELECTRON_RUN_AS_NODE: '1' })
+const native = counting ? null : new Side('native', serve, [])
 let cases = 0
 let bad = 0
 const by = {}
+// Each case as it is played, whatever its name.
+const met = {}
 const shown = {}
 
 // What the two may say in another order: the disk's own thread against the page's.
@@ -117,6 +121,8 @@ function clean (r, kept) {
 }
 
 async function same (area, what, steps) {
+  ;(met[area] ??= new Set()).add(JSON.stringify(steps, (_, v) => typeof v === 'function' ? String(v) : v))
+  if (counting) { cases++; by[area] = (by[area] ?? 0) + 1; return }
   const [a, b] = await Promise.all([today.run(steps), native.run(steps)])
   const [t, n] = [clean(a, today.kept), clean(b, native.kept)]
   cases++
@@ -142,8 +148,8 @@ async function same (area, what, steps) {
 const CONFIG = 'apt-data/config.json'
 const BACKUP = 'apt-data/config.backup.json'
 const PREFS = 'apt-data/woke-app.json'
-const locked = (name) => ({ do: (kept) => { fs.chmodSync(path.join(kept, name), 0) } })
-const unlocked = (name) => ({ do: (kept) => { fs.chmodSync(path.join(kept, name), 0o644) } })
+const locked = (name) => ({ name, do: (kept) => { fs.chmodSync(path.join(kept, name), 0) } })
+const unlocked = (name) => ({ name, do: (kept) => { fs.chmodSync(path.join(kept, name), 0o644) } })
 const save = (contents, more = {}) => ({ event: { name: 'CLIENT->MAIN::save-config', payload: { contents, isTemporary: false, ...more } } })
 const flushed = { flushed: true }
 const load = { config: true }
@@ -280,7 +286,13 @@ async function pages () {
   for (const a of [null, '<kept>/a/b.txt', '<kept>/none.txt', '<kept>/big.txt', '<kept>/most.txt', '<kept>/raw.txt', '<kept>/a']) await same('files', `open ${a}`, [{ files }, s, { answers: [a] }, ask('text-file-open', { title: 'Open', extensions: ['txt'] })])
 }
 
-const seeded = (seed) => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+// The products stay whole numbers: rounded ones come round again after a few hundred.
+const seeded = (seed) => () => {
+  seed = (seed + 0x6D2B79F5) | 0
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
 
 async function gameFile (game) {
   const folder = game === 'poe1' ? 'Path of Exile' : 'Path of Exile 2'
@@ -330,8 +342,8 @@ await store()
 await fresh()
 for (const game of ['poe1', 'poe2']) { await preferences(game); await setup(game); await gameFile(game); await real(game) }
 await pages()
-await today.end()
-await native.end()
-for (const [area, n] of Object.entries(by)) console.log(`  ${area}: ${n} cases`)
-console.log(`${cases} cases, ${bad} different`)
+await today?.end()
+await native?.end()
+for (const [area, n] of Object.entries(by)) console.log(`  ${area}: ${n} cases, ${met[area].size} distinct`)
+console.log(`${cases} cases, ${Object.values(met).reduce((n, s) => n + s.size, 0)} distinct${counting ? '' : `, ${bad} not as today`}`)
 process.exit(bad ? 1 : 0)
