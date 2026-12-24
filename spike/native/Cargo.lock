@@ -7388,6 +7388,7 @@ dependencies = [
  "flate2",
  "serde",
  "serde_json",
+ "woke-background",
  "woke-base",
  "woke-feature",
  "woke-settings",

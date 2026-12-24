@@ -1,0 +1,368 @@
+//! The guide and the run timer in a made-up app: what is kept, and when.
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader};
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use woke_campaign::acts::Campaign;
+use woke_campaign::feature::{Do, Found, GUIDE, Levelling, SharedFiles, Shown, TIMER};
+use woke_campaign::guide::Guide;
+use woke_campaign::place::Progress;
+use woke_campaign::runs::{Habits, Rules, Run, Store};
+use woke_campaign::timer::Timer;
+use woke_feature::log::Opened;
+use woke_feature::*;
+use woke_settings::{Game, is_on};
+
+type Lines = Vec<(String, i64)>;
+#[derive(Default)]
+struct Fake { settings: Mutex<Value>, docs: Mutex<HashMap<String, Value>>, logs: Mutex<HashMap<String, Lines>>, asked: Mutex<Vec<String>>, locked: AtomicBool, faults: Mutex<Vec<String>> }
+impl App for Fake {
+    fn settings(&self) -> Arc<Value> { Arc::new(self.settings.lock().unwrap().clone()) }
+    fn change(&self, f: &mut dyn FnMut(&mut Value)) { f(&mut self.settings.lock().unwrap()) }
+    fn ask(&self, game: Option<Game>, op: &str, args: &Value) -> Asked {
+        if self.locked.load(SeqCst) { return Err("held by another program".into()) }
+        let key = args["key"].as_str().unwrap_or("").to_string();
+        let mut docs = self.docs.lock().unwrap();
+        Ok(match op {
+            "doc-get-strict" => docs.get(&key).unwrap_or(&Value::Null).to_string(),
+            "doc-put" => { docs.insert(key, args["value"].clone()); "true".into() }
+            "doc-delete" => { docs.remove(&key); "true".into() }
+            "game-log-range" => {
+                self.asked.lock().unwrap().push(format!("{game:?}"));
+                let name = path(game.unwrap());
+                let (from, to) = (args["from"].as_i64().unwrap(), args["to"].as_i64().unwrap());
+                let lines: Vec<_> = self.logs.lock().unwrap()[name].iter().filter(|l| (from..=to).contains(&l.1)).map(|l| l.0.clone()).collect();
+                json!({ "path": name, "lines": lines }).to_string()
+            }
+            other => panic!("{other}"),
+        })
+    }
+    /// One place in the file for each line.
+    fn read_back(&self, path: &str, since: Option<i64>, from: u64, to: u64) -> Vec<(String, Option<i64>)> {
+        self.logs.lock().unwrap()[path][from as usize..to as usize].iter().filter(|l| since.is_none_or(|s| l.1 >= s.div_euclid(1000) * 1000)).map(|l| (l.0.clone(), Some(l.1))).collect()
+    }
+    fn chat(&self, _: &str) -> u32 { 0 }
+    fn search_stash(&self, _: &str) {}
+    fn sound(&self, _: Sound) {}
+    fn open(&self, _: &str, _: Value) {}
+    fn link(&self, _: &str) {}
+    fn alert(&self, _: &str, _: &str) {}
+    fn tell_page(&self, _: &str, _: Value) {}
+    fn log(&self, line: &str) { self.faults.lock().unwrap().push(line.into()) }
+}
+fn path(game: Game) -> &'static str { if game == Game::Poe2 { "two" } else { "one" } }
+fn name(game: Game) -> &'static str { if game == Game::Poe2 { "poe2" } else { "poe1" } }
+
+/// A made-up evening of the comparison with today's app: its lines.
+fn evening(game: Game, scene: i64) -> Lines {
+    let file = format!("{}/../../goldens/campaign/{}.ndjson.gz", env!("CARGO_MANIFEST_DIR"), name(game));
+    let all = BufReader::new(flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap())).lines().map(|l| serde_json::from_str::<Value>(&l.unwrap()).unwrap());
+    let play = all.into_iter().find(|l| l["kind"] == "play" && l["scene"] == scene).unwrap();
+    let mut out: Lines = vec![];
+    for s in play["steps"].as_array().unwrap() { for k in ["back", "live"] { for l in s[k].as_array().into_iter().flatten() {
+        // As the game writes them: to the second. That is what is read back.
+        let text = l[0].as_str().unwrap();
+        out.push((text.into(), woke_background::line_time(text.as_bytes()).unwrap()));
+    } } }
+    assert!(out.is_sorted_by_key(|l| l.1));
+    out
+}
+
+struct Desk { app: Arc<Fake>, all: Features, h: Handle<Levelling> }
+fn new_settings(since: i64) -> Value {
+    let part = json!({ "route": { "leagueStart": true, "library": true, "bandit": "kill" }, "state": { "updatedAt": since }, "lastLogAt": since });
+    let entry = |id: i64, kind: &str| { let mut e = part.clone(); e["wmId"] = id.into(); e["wmType"] = kind.into(); e["poe2"] = part.clone(); e };
+    json!({ "widgets": [entry(18, GUIDE), entry(19, TIMER)] })
+}
+impl Desk {
+    fn new(app: &Arc<Fake>, game: Game) -> Desk {
+        let files: SharedFiles = Arc::new(|_| None);
+        let all = Features::new(app.clone(), Played::new(game, "Mirage"));
+        let h = all.add(move || Levelling::new(files.clone()));
+        let d = Desk { app: app.clone(), all, h };
+        d.told(game);
+        d
+    }
+    /// The settings were changed.
+    fn told(&self, game: Game) { let s = self.app.settings(); self.all.settings(&|k| is_on(game, &s, k)) }
+    fn open(&self, game: Game, at: usize) { self.all.log_opened(Opened { path: path(game).into(), poe2: game == Game::Poe2, id: 1, at: at as u64 }) }
+    fn end(self) { assert!(self.all.stop(Duration::from_secs(20))); assert_eq!(*self.app.faults.lock().unwrap(), Vec::<String>::new()) }
+    fn until(&self, what: &str, f: impl Fn(&Shown) -> bool) -> Arc<Shown> {
+        let end = Instant::now() + Duration::from_secs(20);
+        loop {
+            if let Some(s) = self.h.state().filter(|s| f(s)) { return s }
+            assert!(Instant::now() < end, "{what}: {:?}", self.app.faults.lock().unwrap());
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+}
+fn entry(app: &Fake, kind: &str, game: Game) -> Value {
+    let s = app.settings.lock().unwrap();
+    let w = s["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == kind).unwrap();
+    if game == Game::Poe2 { w["poe2"].clone() } else { w.clone() }
+}
+fn store(app: &Fake, game: Game) -> Store { serde_json::from_value(entry(app, TIMER, game)).unwrap() }
+fn fake(game: Game, lines: &Lines) -> Arc<Fake> {
+    let app = Arc::new(Fake::default());
+    *app.settings.lock().unwrap() = new_settings(lines[0].1 - 2000);
+    app.logs.lock().unwrap().insert(path(game).into(), lines.clone());
+    app
+}
+/// What was kept, without what any start writes anew.
+fn kept(app: &Fake, game: Game) -> [Value; 4] {
+    let (g, t) = (entry(app, GUIDE, game), serde_json::to_value(store(app, game)).unwrap());
+    let mut chars = g["chars"].clone();
+    // The last batch of lines before another was followed: only says how the log came.
+    for c in chars.as_object_mut().into_iter().flat_map(|c| c.values_mut()) { c["state"]["updatedAt"].take(); }
+    [g["step"].clone(), g["state"].clone(), chars, t]
+}
+/// A place about there where no second is cut: the lines of the one last heard don't come again.
+fn cut(lines: &Lines, mut at: usize) -> usize { while at < lines.len() && lines[at].1 == lines[at - 1].1 { at += 1 } at }
+/// Where two differ.
+fn differ(a: &Value, b: &Value, at: &str, out: &mut Vec<String>) {
+    match (a, b) {
+        (Value::Object(x), Value::Object(y)) => for k in x.keys().chain(y.keys().filter(|k| !x.contains_key(*k))) { differ(&a[k], &b[k], &format!("{at}.{k}"), out) },
+        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => for i in 0..x.len() { differ(&x[i], &y[i], &format!("{at}[{i}]"), out) },
+        _ => if a != b { out.push(format!("{at}: {} / {}", a.to_string().chars().take(200).collect::<String>(), b.to_string().chars().take(200).collect::<String>())) }
+    }
+}
+/// A timeline without the guide's steps: those of a run that began and ended while
+/// the app was closed aren't in it, as today, so they depend on when it was closed.
+fn same(a: &Value, b: &Value, what: &str) { for (k, v) in a.as_object().unwrap() { if k != "steps" { assert_eq!(v, &b[k], "{what}: {k}") } } }
+fn campaign(poe2: bool) -> Campaign { if poe2 { Campaign::poe2(serde_json::from_str(include_str!("../../../../../renderer/public/data/poe2/campaign-route.json")).unwrap(), Some(&woke_campaign::acts::table2())) } else { Campaign::poe1() } }
+const EVENINGS: [(Game, i64); 4] = [(Game::Poe1, 8), (Game::Poe1, 13), (Game::Poe2, 4), (Game::Poe2, 9)];
+
+#[test]
+fn an_evening_is_kept_as_the_rules_have_it() {
+    for (game, scene) in EVENINGS {
+        let lines = evening(game, scene);
+        let app = fake(game, &lines);
+        let d = Desk::new(&app, game);
+        d.open(game, lines.len());
+        d.until("heard", |s| s.timer.as_ref().is_some_and(|t| t.st.last_log_at == lines.last().unwrap().1));
+        d.end();
+        let poe2 = game == Game::Poe2;
+        let begun = new_settings(lines[0].1 - 2000);
+        let part = |i: usize| if poe2 { &begun["widgets"][i]["poe2"] } else { &begun["widgets"][i] };
+        let mut g = Guide::new(campaign(poe2), Progress::read(part(0)), String::new());
+        let mut t = Timer::new(Rules::of(poe2), serde_json::from_value(part(1).clone()).unwrap(), Habits { auto_start: true, only: String::new(), bosses: true }, 0);
+        let lines: Vec<Line> = lines.iter().map(|l| Line::new(&l.0, l.1, Some(l.1), poe2)).collect();
+        if let Some(l) = lines.iter().filter(|l| g.hear(&l.text, l.said.as_ref(), l.at)).last() { g.heard(l.at) }
+        t.hear(&lines);
+        let saved = Value::Object(g.progress.save(poe2));
+        let [step, state, _, st] = kept(&app, game);
+        assert_eq!((&step, &state, &entry(&app, GUIDE, game)["chars"]), (&saved["step"], &saved["state"], &saved["chars"]), "{game:?} {scene}");
+        assert_eq!(st, serde_json::to_value(&t.st).unwrap(), "{game:?} {scene}");
+        assert!(step.as_i64().unwrap() > 5 && !t.st.history.is_empty());
+        // Every run that was played has its timeline.
+        for r in t.st.history.iter().chain(&t.st.run) { assert_eq!(app.docs.lock().unwrap()[&r.id.to_string()]["runId"], r.id) }
+    }
+}
+
+#[test]
+fn closed_and_started_again_it_goes_on() {
+    for (game, scene) in EVENINGS {
+        let lines = evening(game, scene);
+        let whole = fake(game, &lines);
+        // Twice: a start clears away the timelines of runs dropped before it.
+        for _ in 0..2 { let d = Desk::new(&whole, game); d.open(game, lines.len()); d.end(); }
+        let parts = fake(game, &lines);
+        let poe2 = game == Game::Poe2;
+        // The guide forgets who else levelled when it's closed, so it's held to its rules, started as often.
+        let begun = new_settings(lines[0].1 - 2000);
+        let mut guide = if poe2 { begun["widgets"][0]["poe2"].clone() } else { begun["widgets"][0].clone() };
+        for n in 1..=7 {
+            let at = cut(&lines, lines.len() * n / 7);
+            let mut g = Guide::new(campaign(poe2), Progress::read(&guide), String::new());
+            let since = g.progress.at.state.updated_at;
+            let last = lines[..at].iter().filter(|l| l.1 > since).map(|l| Line::new(&l.0, l.1, None, poe2)).filter(|l| g.hear(&l.text, l.said.as_ref(), l.at)).last();
+            if let Some(l) = last { g.heard(l.at) }
+            guide = Value::Object(g.progress.save(poe2));
+            let d = Desk::new(&parts, game);
+            d.open(game, at);
+            d.end();
+        }
+        Desk::new(&parts, game).end();
+        let [a, b] = [&whole, &parts].map(|app| kept(app, game));
+        let mut out = vec![];
+        let now = entry(&parts, GUIDE, game);
+        for k in ["step", "state", "chars"] { differ(&guide[k], &now[k], k, &mut out) }
+        differ(&a[3], &b[3], "timer", &mut out);
+        assert!(out.is_empty(), "{game:?} {scene}\n{}", out.join("\n"));
+        let [a, b] = [&whole, &parts].map(|app| app.docs.lock().unwrap().clone());
+        assert_eq!(a.len(), b.len());
+        for (id, tl) in &a { same(tl, &b[id], &format!("{game:?} {scene} {id}")) }
+    }
+}
+
+#[test]
+fn each_game_has_its_own() {
+    let (one, two) = (evening(Game::Poe1, 8), evening(Game::Poe2, 4));
+    let app = fake(Game::Poe1, &one);
+    app.settings.lock().unwrap()["widgets"].as_array_mut().unwrap().iter_mut().for_each(|w| { w["poe2"]["state"]["updatedAt"] = (two[0].1 - 2000).into(); w["poe2"]["lastLogAt"] = (two[0].1 - 2000).into() });
+    app.logs.lock().unwrap().insert("two".into(), two.clone());
+    let d = Desk::new(&app, Game::Poe1);
+    let half = cut(&one, one.len() / 2);
+    d.open(Game::Poe1, half);
+    d.until("the first game", |s| s.game == Game::Poe1 && s.timer.as_ref().is_some_and(|t| t.st.last_log_at == one[half - 1].1));
+    d.all.played(Played::new(Game::Poe2, "Fate"));
+    d.open(Game::Poe2, two.len());
+    let now = d.until("the second game", |s| s.game == Game::Poe2 && s.timer.as_ref().is_some_and(|t| t.st.last_log_at == two.last().unwrap().1));
+    assert!(now.guide.as_ref().unwrap().area.starts_with('G') || now.guide.as_ref().unwrap().asleep);
+    let first = kept(&app, Game::Poe1);
+    d.all.played(Played::new(Game::Poe1, "Mirage"));
+    d.open(Game::Poe1, one.len());
+    d.until("the first again", |s| s.game == Game::Poe1 && s.timer.as_ref().is_some_and(|t| t.st.last_log_at == one.last().unwrap().1));
+    d.end();
+    assert_ne!(first, kept(&app, Game::Poe1));
+    for (game, lines) in [(Game::Poe1, &one), (Game::Poe2, &two)] {
+        let alone = fake(game, lines);
+        let d = Desk::new(&alone, game);
+        d.open(game, lines.len());
+        d.end();
+        assert_eq!(kept(&alone, game), kept(&app, game));
+        for (id, tl) in &*alone.docs.lock().unwrap() { same(tl, &app.docs.lock().unwrap()[id], id) }
+    }
+}
+
+fn no_away(app: &Fake, game: Game) {
+    let mut s = app.settings.lock().unwrap();
+    let w = &mut s["widgets"][1];
+    let p = if game == Game::Poe2 { &mut w["poe2"] } else { w };
+    for r in p["history"].as_array_mut().unwrap() { for list in ["splits", "marks"] { for x in r[list].as_array_mut().unwrap() { for k in ["townMs", "afkMs", "bothMs"] { x.as_object_mut().unwrap().remove(k); } } } }
+}
+#[test]
+fn old_runs_get_what_they_lack() {
+    for (game, scene) in [(Game::Poe1, 8), (Game::Poe2, 4)] {
+        let lines = evening(game, scene);
+        let app = fake(game, &lines);
+        let d = Desk::new(&app, game);
+        d.open(game, lines.len());
+        d.end();
+        let had = store(&app, game);
+        let lacked = |st: &Store| -> Vec<i64> { st.history.iter().filter(|r| !r.has_away()).map(|r| r.id).collect() };
+        assert!(lacked(&had).is_empty());
+        no_away(&app, game);
+        let old = lacked(&store(&app, game));
+        assert!(!old.is_empty(), "{game:?}");
+        // From the timelines, with nothing said.
+        let d = Desk::new(&app, game);
+        d.until("filled", |s| s.timer.as_ref().is_some_and(|t| lacked(&t.st).is_empty()));
+        d.end();
+        assert!(app.asked.lock().unwrap().is_empty());
+        // Without them nothing is read until time is to be left out: then the log is.
+        no_away(&app, game);
+        app.docs.lock().unwrap().clear();
+        let d = Desk::new(&app, game);
+        d.until("there", |s| s.timer.is_some());
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(lacked(&d.h.state().unwrap().timer.as_ref().unwrap().st), old);
+        assert!(app.asked.lock().unwrap().is_empty());
+        d.h.act(Do::CountTown);
+        d.until("read from the log", |s| s.timer.as_ref().is_some_and(|t| t.st.skip_town && lacked(&t.st).is_empty()));
+        assert_eq!(app.asked.lock().unwrap().len(), old.len());
+        d.end();
+        for id in old { assert!(app.docs.lock().unwrap().contains_key(&id.to_string())) }
+    }
+}
+
+#[test]
+fn looked_at_removed_and_back() {
+    let game = Game::Poe1;
+    let lines = evening(game, 8);
+    let app = fake(game, &lines);
+    let d = Desk::new(&app, game);
+    d.open(game, lines.len());
+    let s = d.until("heard", |s| s.timer.as_ref().is_some_and(|t| t.st.history.len() > 3));
+    let runs: Vec<Run> = s.timer.as_ref().unwrap().st.history.clone();
+    let (a, b) = (runs[0].id, runs[1].id);
+    d.h.act(Do::Look(Some(a)));
+    d.until("its timeline", |s| s.timer.as_ref().unwrap().looking.as_ref().is_some_and(|l| l.run == a && matches!(&l.mine, Found::Here(tl) if tl.run_id == a)));
+    // One whose file is gone is made from the log again.
+    app.docs.lock().unwrap().remove(&b.to_string());
+    d.h.act(Do::Look(Some(b)));
+    d.until("made again", |s| s.timer.as_ref().unwrap().looking.as_ref().is_some_and(|l| l.run == b && matches!(&l.mine, Found::Here(tl) if tl.run_id == b && tl.rebuilt)));
+    d.h.act(Do::Remove(b));
+    let s = d.until("gone", |s| s.timer.as_ref().unwrap().removed == Some(b));
+    assert!(s.timer.as_ref().unwrap().looking.is_none() && s.timer.as_ref().unwrap().st.history.iter().all(|r| r.id != b));
+    d.h.act(Do::Undo);
+    let s = d.until("back", |s| s.timer.as_ref().unwrap().removed.is_none());
+    assert_eq!(s.timer.as_ref().unwrap().st.history.iter().map(|r| r.id).collect::<Vec<_>>(), runs.iter().map(|r| r.id).collect::<Vec<_>>());
+    d.h.act(Do::Remove(b));
+    d.end();
+    // Until the next start it could have come back.
+    assert!(app.docs.lock().unwrap().contains_key(&b.to_string()));
+    let d = Desk::new(&app, game);
+    d.until("started", |s| s.timer.is_some());
+    d.end();
+    assert!(!app.docs.lock().unwrap().contains_key(&b.to_string()) && app.docs.lock().unwrap().contains_key(&a.to_string()));
+    assert!(store(&app, game).timeline_trash.is_empty());
+}
+
+#[test]
+fn settings_changed_elsewhere_count() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let lines = evening(game, 5);
+        let app = fake(game, &lines);
+        let d = Desk::new(&app, game);
+        d.h.act(Do::Step(1));
+        d.until("a step on", |s| s.guide.as_ref().is_some_and(|g| g.progress.is_some_and(|p| p.0 == 1)));
+        // Settings of another PC.
+        { let mut s = app.settings.lock().unwrap(); let w = &mut s["widgets"][0]; let p = if game == Game::Poe2 { &mut w["poe2"] } else { &mut *w }; p["step"] = 9.into(); w["cardSteps"] = 2.into(); }
+        d.told(game);
+        let s = d.until("theirs", |s| s.guide.as_ref().is_some_and(|g| g.steps.len() == 2));
+        assert_eq!(s.guide.as_ref().unwrap().steps[0].index, 9);
+        // Another route: the place in it stays the same step.
+        { let mut s = app.settings.lock().unwrap(); let w = &mut s["widgets"][0]; let p = if game == Game::Poe2 { &mut w["poe2"] } else { w }; p["route"]["leagueStart"] = false.into(); }
+        d.told(game);
+        d.h.act(Do::HideStep { always: false });
+        d.h.act(Do::Step(1));
+        d.until("on", |s| s.guide.as_ref().is_some_and(|g| g.steps[0].index > 9));
+        assert_eq!(entry(&app, GUIDE, game)["route"]["leagueStart"], false);
+        // The guide off, the timer on.
+        app.change(&mut |s| s["woke"] = json!({ "off": woke_settings::Book::of(game).modules.iter().filter(|m| m.widgets.iter().any(|w| w == GUIDE) && !m.widgets.iter().any(|w| w == TIMER)).map(|m| &m.id).collect::<Vec<_>>() }));
+        d.told(game);
+        if app.settings()["woke"]["off"].as_array().unwrap().is_empty() { panic!("one switch for both") }
+        d.until("off", |s| s.guide.is_none() && s.timer.is_some());
+        d.end();
+    }
+}
+
+#[test]
+fn a_new_guide_gets_what_it_lacks() {
+    let app = Arc::new(Fake::default());
+    *app.settings.lock().unwrap() = json!({ "widgets": [{ "wmId": 4, "wmType": GUIDE, "wmWants": "hide" }, { "wmId": 9, "wmType": "other" }] });
+    let d = Desk::new(&app, Game::Poe2);
+    d.until("both", |s| s.guide.is_some() && s.timer.is_some());
+    d.end();
+    let s = app.settings();
+    let timers: Vec<&Value> = s["widgets"].as_array().unwrap().iter().filter(|w| w["wmType"] == TIMER).collect();
+    assert_eq!((timers.len(), &timers[0]["wmId"]), (1, &json!(10)));
+    assert_eq!((&s["widgets"][0]["poe2"]["route"]["leagueStart"], &s["widgets"][0]["cardSteps"]), (&json!(true), &json!(3)));
+    // Taken off the screen, it stays off.
+    app.change(&mut |s| s["widgets"].as_array_mut().unwrap().retain(|w| w["wmType"] != TIMER));
+    let d = Desk::new(&app, Game::Poe2);
+    d.until("the guide alone", |s| s.guide.is_some() && s.timer.is_none());
+    d.end();
+}
+
+#[test]
+fn a_locked_file_costs_no_timeline() {
+    let game = Game::Poe2;
+    let lines = evening(game, 4);
+    let whole = fake(game, &lines);
+    let d = Desk::new(&whole, game);
+    d.open(game, lines.len());
+    d.end();
+    let app = fake(game, &lines);
+    app.locked.store(true, SeqCst);
+    let d = Desk::new(&app, game);
+    d.open(game, lines.len());
+    d.until("heard", |s| s.timer.as_ref().is_some_and(|t| t.st.last_log_at == lines.last().unwrap().1));
+    assert!(app.docs.lock().unwrap().is_empty());
+    app.locked.store(false, SeqCst);
+    d.end();
+    assert_eq!(*whole.docs.lock().unwrap(), *app.docs.lock().unwrap());
+}

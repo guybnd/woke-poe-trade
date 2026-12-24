@@ -289,11 +289,11 @@ impl Levelling {
         let to = run.ended_at.unwrap_or(run.started_at + run.elapsed_ms.max(0) + 7 * 24 * 3_600_000);
         #[derive(Deserialize)]
         struct Lines { path: Option<String>, #[serde(default)] lines: Vec<String> }
-        cx.ask_later(Lane::Files, "game-log-range", json!({ "from": run.started_at - 1000, "to": to, "sessions": true }), move |said: Asked, f, cx| {
+        cx.ask_later_in(game, Lane::Files, "game-log-range", json!({ "from": run.started_at - 1000, "to": to, "sessions": true }), move |said: Asked, f, cx| {
             // Another game's log by now, or none to read: not an answer.
             let lines = said.ok().and_then(|t| serde_json::from_str::<Lines>(&t).ok()).filter(|l| l.path.is_some() && f.game == game);
             let Some(l) = lines else { f.asked.remove(&id); f.has(id, Found::None { gone: false }, cx); return };
-            let lines: Vec<(&str, i64)> = l.lines.iter().filter_map(|l| Some((l.as_str(), woke_base::time::log_time(l)?))).collect();
+            let lines: Vec<(&str, i64)> = l.lines.iter().filter_map(|l| Some((l.as_str(), woke_background::line_time(l.as_bytes())?))).collect();
             let tl = timeline::rebuild(&run, &lines, Rules::of(game == Game::Poe2));
             // An empty one is kept too, so it isn't looked for again.
             let doc = json!({ "collection": FOLDER, "key": id.to_string(), "value": tl });

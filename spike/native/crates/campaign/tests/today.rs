@@ -84,7 +84,7 @@ impl Play {
     }
     fn keep(&mut self) { for n in std::mem::take(&mut self.timer.notes) { self.files.entry(n.run).or_insert_with(|| Timeline::new(n.run)).put(&n); } }
     fn hear(&mut self, list: &Value) {
-        let list: Vec<Line> = list.as_array().unwrap().iter().map(|l| Line::new(l[0].as_str().unwrap(), l[1].as_i64().unwrap(), self.poe2)).collect();
+        let list: Vec<Line> = list.as_array().unwrap().iter().map(|l| Line::new(l[0].as_str().unwrap(), l[1].as_i64().unwrap(), None, self.poe2)).collect();
         let last = list.iter().filter(|l| self.guide.hear(&l.text, l.said.as_ref(), l.at)).last();
         if let Some(l) = last { self.guide.heard(l.at) }
         self.timer.hear(&list);

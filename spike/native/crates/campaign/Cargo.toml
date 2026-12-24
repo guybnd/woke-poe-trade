@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 woke-base = { path = "../base" }
+woke-background = { path = "../background" }
 woke-feature = { path = "../feature" }
 woke-settings = { path = "../settings" }
 serde = { workspace = true }
