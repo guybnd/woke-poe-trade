@@ -2,6 +2,7 @@
 
 use crate::doc::{Action, Block, Chunk, Cond, Doc, Muted, Visibility};
 use crate::names::rule_label;
+use crate::tuning::Game;
 use crate::numbers::{self, Bound};
 use crate::style::{self, Patch, SOUND_KEYS, num, slot};
 use crate::{Str, act, cond, js, l};
@@ -420,7 +421,7 @@ pub struct Home {
     pub label: String,
 }
 /// Where it could go, best guesses first (rehomeOptions).
-pub fn homes(doc: &Doc, edit: &Edit) -> Vec<Home> {
+pub fn homes(game: Game, doc: &Doc, edit: &Edit) -> Vec<Home> {
     fn put(out: &mut Vec<Str>, s: &Str) {
         if !s.is_empty() && !out.contains(s) {
             out.push(s.clone());
@@ -438,7 +439,7 @@ pub fn homes(doc: &Doc, edit: &Edit) -> Vec<Home> {
         put(&mut like, &b.kind);
     }
     if matches!(edit.what, What::Group { .. }) {
-        return like.into_iter().map(|kind| Home { label: rule_label(&kind, ""), kind, tier: Str::default() }).collect();
+        return like.into_iter().map(|kind| Home { label: rule_label(game, &kind, ""), kind, tier: Str::default() }).collect();
     }
     let mut kinds: Vec<Str> = vec![];
     if let What::Move { base, .. } | What::Item { base, .. } = &edit.what {
@@ -465,7 +466,7 @@ pub fn homes(doc: &Doc, edit: &Edit) -> Vec<Home> {
             if !fits {
                 continue;
             }
-            let mut label = rule_label(&kind, &tier);
+            let mut label = rule_label(game, &kind, &tier);
             // Rules with no tags all read the same, so say what each one is.
             if tier.starts_with('#') {
                 let first = of(doc, &kind).find(|b| b.tier == tier);

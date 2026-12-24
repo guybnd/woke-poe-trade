@@ -38,7 +38,8 @@ fn is_mechanic(r: &Row) -> bool {
 }
 
 impl Eff<'_> {
-    fn kind_min(&self, cat: Cat) -> f64 {
+    /// The least a card or a unique has to be worth to show, however few slots it takes.
+    pub fn kind_min(&self, cat: Cat) -> f64 {
         if matches!(cat, Cat::Uniqfoul | Cat::Uniqspec | Cat::Uniqrep | Cat::Uniqlinks) {
             return 0.0;
         }
@@ -92,7 +93,7 @@ impl Eff<'_> {
             _ => self.c.map_from,
         }
     }
-    fn map_on(&self, name: &str) -> bool {
+    pub fn map_on(&self, name: &str) -> bool {
         let e = self.edit(name);
         let step = e.and_then(|e| e.step);
         if step == Some(0) {

@@ -9,7 +9,7 @@ use woke_loot::weights::score::{Item, Scorer, copied, first_level, fit_points, i
 use woke_loot::weights::{BaseRow, base_rows, gear_classes, step_of};
 use woke_loot::{Ctx, Str};
 
-pub const SHORT: [&str; 5] = ["Hidden", "Small", "Normal", "Big", "Beam"];
+pub use woke_loot::rule_names::GEAR_STEPS as SHORT;
 pub const FLASK_RANKS: [Wk; 4] = [R1, R2, R3, Rj];
 
 /// Rows named by a bare number take their group's name along ("Item level 86").

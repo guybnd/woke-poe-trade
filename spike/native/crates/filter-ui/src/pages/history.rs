@@ -53,8 +53,8 @@ impl History {
         let work = cx.background_spawn(async move {
             let lost = |e: &&Edit| b.statuses.iter().any(|s| s.id == e.id && !s.ok && !s.unnamed);
             Read {
-                problems: validate::problems(&b.doc).iter().take(6).map(|p| p.to_string()).collect(),
-                homes: edits.iter().filter(lost).map(|e| { let mut l = homes(&b.doc, e); l.truncate(40); (key(e.id), l) }).collect(),
+                problems: validate::problems(b.game, &b.doc).iter().take(6).map(|p| p.to_string()).collect(),
+                homes: edits.iter().filter(lost).map(|e| { let mut l = homes(b.game, &b.doc, e); l.truncate(40); (key(e.id), l) }).collect(),
             }
         });
         self.job = Some(cx.spawn(async move |this, cx| { let done = work.await; let _ = this.update(cx, |this, cx| { this.read = done; cx.notify() }); }));
@@ -71,8 +71,8 @@ impl History {
             .child(step("redo", '\u{f01e}', "Redo", f.redo_label().is_some(), f.redo_label().map_or("Redo (Ctrl + Y)".into(), |l| format!("Redo: {l} (Ctrl + Y)")), false))
             .child(div().flex_1().min_w_0().truncate().num(SM).text_color(DIM).child(last))
     }
-    fn drop_button(&self, i: usize, e: &Edit) -> impl IntoElement + use<> {
-        let (filter, id, says) = (self.p.filter.clone(), e.id, describe_edit(e));
+    fn drop_button(&self, i: usize, e: &Edit, cx: &App) -> impl IntoElement + use<> {
+        let (filter, id, says) = (self.p.filter.clone(), e.id, describe_edit(self.p.filter.read(cx).game, e));
         ghost(("drop", i)).child(icon('\u{f0e2}', XS)).child("Drop").tooltip(tip("Drop this change (you can bring it back from the note)"))
             .on_click(move |_, _, cx| filter.update(cx, |f, cx| f.edit_saying(format!("Dropped: {says}"), cx, |c| c.edits.retain(|e| e.id != id))))
     }
@@ -97,14 +97,14 @@ impl History {
         let mut lost = vec![];
         let mut older = vec![];
         for (i, e) in f.cfg.edits.iter().enumerate() {
-            let says = div().truncate().child(describe_edit(e));
+            let says = div().truncate().child(describe_edit(f.game, e));
             match failed(e) {
                 Some(s) => lost.push(line().child(icon('\u{f071}', SM).text_color(DIM))
                     .child(div().flex_1().min_w_0().child(says).children(s.message.as_ref().map(|m| div().num(XS).text_color(WARN).child(m.to_string()))))
-                    .children(self.new_home(i, e).filter(|_| !s.unnamed)).child(self.drop_button(i, e)).into_any_element()),
+                    .children(self.new_home(i, e).filter(|_| !s.unnamed)).child(self.drop_button(i, e, cx)).into_any_element()),
                 // An item's own rule is the Alt + F card's.
                 None if matches!(e.what, What::Item { .. }) => {}
-                None => older.push(line().child(icon('\u{f304}', SM).text_color(DIM)).child(div().flex_1().min_w_0().child(says)).child(self.drop_button(i, e)).into_any_element()),
+                None => older.push(line().child(icon('\u{f304}', SM).text_color(DIM)).child(div().flex_1().min_w_0().child(says)).child(self.drop_button(i, e, cx)).into_any_element()),
             }
         }
         let mut out = vec![];

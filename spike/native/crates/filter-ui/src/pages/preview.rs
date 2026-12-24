@@ -17,6 +17,7 @@ use gpui::{AnyElement, AnyView, App, Context, MouseButton, SharedString, Window,
 use std::sync::Arc;
 use woke_loot::currency::STEP_NAMES;
 use woke_loot::doc::Doc;
+use woke_loot::tuning::Game;
 use woke_loot::matcher::Matcher;
 use woke_loot::names::rule_label;
 use woke_loot::style::Patch;
@@ -258,8 +259,8 @@ impl Preview {
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
                 cx.stop_propagation();
                 let Some(d) = this.sides.get(n).and_then(|s| s.list.get(at)).cloned() else { return };
-                let p = this.p.clone();
-                this.p.popups.update(cx, |pop, cx| pop.show("drop-menu", e.position, cx, move |_, _| menu(&p.popups, choices(&p, &d))));
+                let (p, poe2) = (this.p.clone(), this.p.filter.read(cx).poe2());
+                this.p.popups.update(cx, |pop, cx| pop.show("drop-menu", e.position, cx, move |_, _| menu(&p.popups, choices(&p, &d, poe2))));
             })).into_any_element()
     }
 }
@@ -271,12 +272,12 @@ fn frame(d: &Drop) -> &'static str {
         _ => "normal",
     }
 }
-fn rule_of(d: &Shown) -> String { if d.kind.is_empty() { "no rule (shows by default)".into() } else { rule_label(&d.kind, &d.tier) } }
+fn rule_of(d: &Shown, poe2: bool) -> String { if d.kind.is_empty() { "no rule (shows by default)".into() } else { rule_label(if poe2 { Game::Poe2 } else { Game::Poe1 }, &d.kind, &d.tier) } }
 /// Which rule shows it, and how.
 fn says(d: &Shown, poe2: bool) -> String {
     let f = &d.drop.facts;
     let how = if d.hidden() { "Hidden" } else { d.known().map_or("Shown", |s| STEP_NAMES[s as usize]) };
-    let mut out = vec![format!("{how} by {}", rule_of(d))];
+    let mut out = vec![format!("{how} by {}", rule_of(d, poe2))];
     let mut kind = format!("{} {}", f.rarity.as_deref().unwrap_or_default(), f.item_class.as_deref().unwrap_or_default());
     if let Some(t) = f.map_tier.filter(|t| *t > 0.) { kind += &format!(", tier {}", js::num(t)) }
     if let Some(g) = &f.socket_groups { kind += &format!(", sockets {}", g.iter().map(|s| s.to_string()).collect::<Vec<_>>().join("-")) }
@@ -287,11 +288,11 @@ fn says(d: &Shown, poe2: bool) -> String {
     if d.levelling { out.push(lv_note(poe2)) }
     out.join("\n")
 }
-fn choices(p: &PageCx, d: &Shown) -> Vec<Entry> {
+fn choices(p: &PageCx, d: &Shown, poe2: bool) -> Vec<Entry> {
     let mut out: Vec<Entry> = vec![];
     if !d.kind.is_empty() {
         let (p, d) = (p.clone(), d.clone());
-        out.push(item(format!("Open {}", rule_of(&d)), on(move |(), _: &mut Window, cx: &mut App| open_rule(&p, &d, cx))).sign('\u{f35d}').into());
+        out.push(item(format!("Open {}", rule_of(&d, poe2)), on(move |(), _: &mut Window, cx: &mut App| open_rule(&p, &d, cx))).sign('\u{f35d}').into());
     }
     if let Some(s) = d.look.sound.clone().flatten().filter(|s| can_play(&s.id)) {
         let filter = p.filter.clone();

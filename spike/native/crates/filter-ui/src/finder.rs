@@ -74,7 +74,7 @@ impl Finder {
             let acts: Vec<_> = got.actions().into_iter().cloned().collect();
             let mut look = woke_loot::style::read(&acts);
             if look.text.is_none() { look.text = Some(Colour::new(text_colour(facts), 255.)) }
-            let rule = got.rule.map_or("no rule, the game default".to_string(), |b| rule_label(&b.kind, &b.tier));
+            let rule = got.rule.map_or("no rule, the game default".to_string(), |r| rule_label(b.game, &r.kind, &r.tier));
             let hidden = if got.hidden() { "Hidden · " } else { "" };
             let unique = i.sort == find::Sort::Unique;
             let who = if pasted { format!("Pasted {}{} · ", facts.rarity.as_deref().unwrap_or("item"), facts.item_level.map(|n| format!(" · item level {}", woke_loot::js::num(n))).unwrap_or_default()) }

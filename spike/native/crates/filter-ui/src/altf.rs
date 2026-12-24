@@ -9,13 +9,13 @@ use woke_loot::doc::{Block, Cond, Visibility};
 use woke_loot::edits::{OWN, signature};
 use woke_loot::matcher::{Facts, Matcher, eval};
 use woke_loot::names::rule_label;
+use woke_loot::rule_names::{REST, key_word};
 use woke_loot::rows::Row;
 use woke_loot::safety::TYPE as NET;
 use woke_loot::style::{self, Patch};
 use woke_loot::tuning::Game;
 use woke_loot::{Str, js};
 
-pub const REST: &str = "woke->rest";
 pub const WEIGHTS: &str = "woke->weights";
 /// Without a zone seen, rules on the area level read this one.
 pub const AREA: f64 = 83.;
@@ -38,10 +38,10 @@ pub struct Rule {
     pub place: String,
 }
 impl Rule {
-    fn of(b: &Block, row: Option<&Row>) -> Rule {
+    fn of(game: Game, b: &Block, row: Option<&Row>) -> Rule {
         Rule {
             kind: b.kind.clone(), tier: b.tier.clone(), line: b.line, added: b.added, edit_id: b.edit_id, visibility: b.visibility, note: b.comment.clone(), conds: b.conditions.clone(),
-            look: style::read(b.unlooked.as_deref().unwrap_or(&b.actions)), signature: signature(b).as_str().into(), place: place(&b.kind, &b.tier, row),
+            look: style::read(b.unlooked.as_deref().unwrap_or(&b.actions)), signature: signature(b).as_str().into(), place: place(game, &b.kind, &b.tier, row),
         }
     }
     pub fn own(&self) -> bool { self.kind == OWN }
@@ -65,6 +65,8 @@ pub struct Found {
     /// Earlier rules that might catch it, and what the copy doesn't say of each.
     pub maybe: Vec<(Rule, Vec<Str>)>,
     pub maybe_shown: bool,
+    /// The filter keeps showing the newest flask sizes in maps.
+    pub newest_flasks: bool,
     /// Its row on the Loot tab.
     pub row: Option<Row>,
     /// The Loot tab's own card shows it.
@@ -89,12 +91,12 @@ pub fn section(row: &Row, poe2: bool) -> &'static str {
     names::sections(row.cat.kind(), poe2).and_then(|s| s.iter().find(|s| s.cat == row.cat)).map_or("Other", |s| s.name)
 }
 /// What a rule is called: a shared step rule by the item's own section.
-fn place(kind: &str, tier: &str, row: Option<&Row>) -> String {
+fn place(game: Game, kind: &str, tier: &str, row: Option<&Row>) -> String {
     let named = |r: &Row| section(r, r.cat.as_str().ends_with('2'));
     match row {
         Some(r) if step_of(kind, tier).is_some() => format!("Loot › {}, {}", named(r), STEP_NAMES[step_of(kind, tier).unwrap_or(0)]),
         Some(r) if map_band(kind, tier) => format!("Loot › {}, {}", named(r), r.name),
-        _ => rule_label(kind, tier),
+        _ => rule_label(game, kind, tier),
     }
 }
 
@@ -167,7 +169,7 @@ pub fn find(b: &Built, f: &Facts, prices: bool) -> Found {
     let plain_map = |r: &Block| prices && r.kind == REST && r.tier.strip_prefix("maps").is_some_and(digits);
     let priced = m.rule.is_some_and(|r| r.kind == STEPS || plain_map(r));
     let row = row_of(b.game, &b.rows, f, rule.map_or(&[], |r| &r.conditions));
-    let made = |r: &Block| Rule::of(r, row);
+    let made = |r: &Block| Rule::of(b.game, r, row);
     let hidden = m.hidden();
     let maybe: Vec<(Rule, Vec<Str>)> = m.uncertain.iter().map(|r| {
         let mut keys: Vec<Str> = vec![];
@@ -180,21 +182,26 @@ pub fn find(b: &Built, f: &Facts, prices: bool) -> Found {
         source: match m.rule { None => Source::None, Some(r) if r.kind == NET => Source::Net, Some(r) if r.kind == OWN => Source::Own, _ => Source::Woke },
         rule: rule.map(made), without: behind.map(|m| m.hidden()),
         maybe_shown: hidden && m.uncertain.iter().any(|r| !r.hidden()), maybe, row: row.cloned(),
+        newest_flasks: b.doc.blocks().any(|r| r.kind == REST && r.tier == "newestflasks"),
     }
 }
 impl Found {
     /// "If Vaal: 2 earlier rules".
     pub fn maybe_label(&self) -> String {
-        let mut words: Vec<&str> = vec![];
+        let mut words: Vec<String> = vec![];
         for k in self.maybe.iter().flat_map(|m| &m.1) {
-            let w = match k.as_str() { "HasVaalUniqueMod" | "IsVaalUnique" => "Vaal", "Corrupted" => "corrupted", "Mirrored" => "mirrored", "Identified" => "identified", "Scourged" => "scourged", "Foulborn" => "Foulborn", k => k };
+            let w = key_word(k);
             if !words.contains(&w) { words.push(w) }
         }
         let n = self.maybe.len();
         format!("If {}: {n} earlier rule{}", words.join(" / "), if n == 1 { "" } else { "s" })
     }
     pub fn maybe_tip(&self) -> String {
-        self.maybe.iter().map(|(r, keys)| format!("Might be caught earlier by {} (the copy doesn't say {})", r.place, keys.join(", "))).collect::<Vec<_>>().join("\n")
+        self.maybe.iter().map(|(r, keys)| {
+            let mut words: Vec<String> = vec![];
+            for w in keys.iter().map(|k| key_word(k)) { if !words.contains(&w) { words.push(w) } }
+            format!("Might be caught earlier by {} (the copy doesn't say: {})", r.place, words.join(", "))
+        }).collect::<Vec<_>>().join("\n")
     }
     /// Scored gear and flasks have a card of their own.
     pub fn scored(&self) -> bool { self.source == Source::Woke && self.rule.as_ref().is_some_and(|r| r.kind == WEIGHTS) }

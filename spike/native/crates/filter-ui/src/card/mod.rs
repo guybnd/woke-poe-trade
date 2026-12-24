@@ -400,7 +400,7 @@ pub fn land(filter: &Entity<Filter>, nav: &Entity<Nav>, rule: &Rule, row: Option
         Spot::Levelling => go(Tab::Loot, Some(Loot::Levelling), None, cx),
         Spot::Own => go(Tab::Loot, Some(Loot::OwnRules), None, cx),
         Spot::Style => go(Tab::Style, None, None, cx),
-        Spot::Nowhere => return Some(format!("{} has no page of its own", woke_loot::names::rule_label(&rule.kind, &rule.tier))),
+        Spot::Nowhere => return Some(format!("{} has no page of its own", woke_loot::names::rule_label(f.game, &rule.kind, &rule.tier))),
     }
     None
 }

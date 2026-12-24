@@ -477,7 +477,7 @@ impl Priced {
                 let acts: Vec<_> = hit.actions().into_iter().cloned().collect();
                 let mut look = woke_loot::style::read(&acts);
                 if look.text.is_none() { look.text = Some(Colour::new(ground::text_colour(&d.facts), 255.)) }
-                let by = match hit.rule { None => "no rule matched".into(), Some(b) => format!("decided by {}", rule_label(&b.kind, &b.tier)) };
+                let by = match hit.rule { None => "no rule matched".into(), Some(b) => format!("decided by {}", rule_label(f.game, &b.kind, &b.tier)) };
                 let row = d.row.filter(|n| self.rows.iter().any(|r| *r.name == **n)).map(Str::from);
                 Fallen { tip: d.tip.into(), words: d.label.into(), fit: 1., look, beam: !hit.hidden(), hidden: hit.hidden(), at: Rect { x: 0., y: 0., w: 0., h: 0. }, tag: d.kind.map(Into::into), by: Some(by.into()), row }
             }).collect(), 220.)

@@ -15,11 +15,14 @@ use woke_loot::currency::{Currency, ItemEdit, STEP_NAMES, TYPE as STEPS};
 use woke_loot::doc::Visibility;
 use woke_loot::edits::{Edit, What};
 use woke_loot::js;
+use woke_loot::levelling;
 use woke_loot::levelling_gear::{QUESTLIKE_NOTE, TYPE as LEVELLING, note_of};
 use woke_loot::look::full;
-use woke_loot::matcher::Facts;
+use woke_loot::matcher::{Facts, eval};
 use woke_loot::own_rules::known_base;
+use woke_loot::rule_names::{LootHere, Plain, REST, chancing_why, kept_unique_why, plain_flask_why, rest_why, rule_note};
 use woke_loot::style::Patch;
+use woke_loot::tuning::Game;
 use woke_loot::weight_settings::{BaseMode, Wk};
 
 /// What a key of the card does.
@@ -88,7 +91,7 @@ fn place_line(tier: &str, note: &str, f: &Facts, c: &Currency, poe2: bool) -> St
     }
     if tier.starts_with("lg") && let Some(s) = Cat::parse(tier).and_then(names::section) { return format!("League: {} is set to Always hide.", s.name) }
     if let Some(i) = note.find(": recipe: ") { return format!("Recipes: {} shows at this step in maps (Loot › Recipes).", &note[i + 10..]) }
-    if let Some(t) = tier.strip_prefix("u-") { return format!("Uniques: the {t} rule, kept above the priced uniques.") }
+    if tier.starts_with("u-") { return kept_unique_why(if poe2 { Game::Poe2 } else { Game::Poe1 }, tier) }
     if let Some((_, name, shows)) = gem_rule(note) {
         return if shows { format!("Shown: {name} is set to Always show, which also shows gems poe.ninja doesn't list.") } else { format!("Hidden: {name} is set to Always hide.") };
     }
@@ -172,6 +175,32 @@ pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Opti
 
     let why = rule.map_or("No rule matches, so it drops with the game's default look.".to_string(), |r| {
         let place = r.place.as_str();
+        // A rule that isn't the Loot or Gear settings' own answer: what it's for.
+        let rule_why = |r: &Rule| {
+            // Its look or limits aren't what the filter wrote.
+            if changed { return format!("An older change of yours is on this rule ({place}). See it in the editor, on History.") }
+            let note = rule_note(&r.note);
+            match r.kind.as_str() {
+                REST => {
+                    let runs = !c.on || !levelling::gate_conds(&cx, c).iter().any(|g| eval(f.game, g, facts) == Some(false));
+                    let loot = if !c.on { LootHere::Off } else if runs { LootHere::On } else { LootHere::Later };
+                    if let Some(why) = rest_why(f.game, &r.tier, &r.conds, Plain { visible, loot, gear: w.on, newest_flasks: x.newest_flasks, in_maps: facts.area_level.is_some_and(|a| a >= if poe2 { 65. } else { 68. }) }) { return why }
+                }
+                "woke->preset" if !note.is_empty() => return format!("Preset: {note}."),
+                "woke->build" if !note.is_empty() => return format!("Your build: {note}."),
+                "woke->rule" if !note.is_empty() => return format!("Your rule: {note}."),
+                STEPS if r.tier.starts_with("u-") => return kept_unique_why(f.game, &r.tier),
+                "woke->chancing" => return chancing_why(&r.note, facts.base_type.as_ref().is_some_and(|b| f.cfg.presets.chancing.extra.contains(b))),
+                WEIGHTS if [": always hide: these bases", ": never: these bases"].iter().any(|e| r.note.ends_with(e)) => return format!("{name}: Always hide."),
+                WEIGHTS => return plain_flask_why(&r.note).unwrap_or_else(|| {
+                    let who = if score.is_some() || visible { "A rule of Gear's" } else { "Gear has no score for it, so its rule for the rest" };
+                    let does = if !visible { "hides it".into() } else if step > 0 { format!("shows it at {}", SHORT[step.min(4) as usize]) } else { "shows it faint".to_string() };
+                    format!("{who} {does}.")
+                }),
+                _ => {}
+            }
+            format!("Rule: {place}.")
+        };
         // When the settings say something else or nothing.
         let other = || {
             let always = r.note.split_once("always: ").map(|a| a.1).filter(|a| visible && !a.is_empty()).zip(score);
@@ -180,7 +209,7 @@ pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Opti
             if r.note.contains(": levelling: ") { return format!("The levelling rules show it at {} below maps.", STEP_NAMES[step as usize]) }
             // The game knows a transfigured gem only by its base gem.
             if loot.is_some() && facts.transfigured == Some(true) { return format!("The filter can't tell the versions of {} apart, so the loudest one's step decides.", facts.base().map_or("a transfigured gem", |b| b.as_str())) }
-            if r.note.contains(": recipe: ") { place_line(&r.tier, &r.note, facts, c, poe2) } else { format!("Rule: {place}.") }
+            if r.note.contains(": recipe: ") { place_line(&r.tier, &r.note, facts, c, poe2) } else { rule_why(r) }
         };
         if net {
             let says = format!("Your price safety net shows it: worth {} or more.", net_price(f));
@@ -199,7 +228,7 @@ pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Opti
             return if note == QUESTLIKE_NOTE { format!("Always shows: {note}.") } else { format!("The levelling rules {} it: {note}.", if visible { "show" } else { "hide" }) }
         }
         if is_own { return if visible { "Your own rule for this item." } else { "Your own rule hides it." }.into() }
-        format!("Rule: {place}.")
+        rule_why(r)
     });
 
     // What it's worth: the price the filter uses. Gear has none: it's scored.

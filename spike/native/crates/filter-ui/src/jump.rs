@@ -53,7 +53,7 @@ pub fn open_rule(p: &PageCx, s: &Shown, cx: &mut App) {
         let to = f.built.as_ref().and_then(|b| row_of(&b.rows, &s.drop.facts, &s.conditions, f.game)).map(|r| (r.cat.kind(), r.name.clone()));
         return p.nav.update(cx, |n, cx| match to { Some((k, name)) => n.open(k, Focus::Item(name), cx), None => n.go(Tab::Loot, None, cx) });
     }
-    let text = format!("{} has no page of its own", rule_label(&kind, &tier));
+    let text = format!("{} has no page of its own", rule_label(f.game, &kind, &tier));
     p.filter.update(cx, |_, cx| cx.emit(crate::FilterEvent::Toast(text.into())));
 }
 

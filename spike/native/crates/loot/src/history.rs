@@ -343,7 +343,7 @@ pub fn describe_patch(patch: &Value, was: &Value) -> String {
     }
     out.join(", ")
 }
-fn edit_words(prev: Option<&Value>, next: &Value, look_of: LookOf) -> String {
+fn edit_words(game: Game, prev: Option<&Value>, next: &Value, look_of: LookOf) -> String {
     let Some(e) = Edit::read(next) else { return "Changed settings".to_string() };
     if let What::Style { tier, .. } = &e.what {
         let mut was = json!({ "fontSize": 32, "text": [200, 200, 200, 255], "background": [0, 0, 0, 240] });
@@ -354,10 +354,10 @@ fn edit_words(prev: Option<&Value>, next: &Value, look_of: LookOf) -> String {
         }
         let what = describe_patch(&next["patch"], &was);
         if !what.is_empty() {
-            return format!("{}: {what}", rule_label(&e.rule, tier));
+            return format!("{}: {what}", rule_label(game, &e.rule, tier));
         }
     }
-    describe_edit(&e)
+    describe_edit(game, &e)
 }
 fn list_of(items: &[String]) -> String {
     match items.len() {
@@ -387,8 +387,8 @@ pub fn describe(before: &Part, after: &Part, game: Game, look_of: LookOf) -> Str
     let mut parts: Vec<String> = vec![];
     if differ("edits") {
         let (b, a) = (list(before, "edits"), list(after, "edits"));
-        let changed: Vec<String> = a.iter().filter(|e| !same_or_none(twin(b, e), Some(*e))).map(|e| edit_words(twin(b, e), e, look_of)).collect();
-        let gone: Vec<String> = b.iter().filter(|e| twin(a, e).is_none()).filter_map(Edit::read).map(|e| describe_edit(&e)).collect();
+        let changed: Vec<String> = a.iter().filter(|e| !same_or_none(twin(b, e), Some(*e))).map(|e| edit_words(game, twin(b, e), e, look_of)).collect();
+        let gone: Vec<String> = b.iter().filter(|e| twin(a, e).is_none()).filter_map(Edit::read).map(|e| describe_edit(game, &e)).collect();
         parts.push(match (changed.len(), gone.len()) {
             (0, 1) => format!("Took back: {}", gone[0]),
             (0, _) => format!("Took back {}", list_of(&gone)),

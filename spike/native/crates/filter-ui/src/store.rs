@@ -68,7 +68,7 @@ pub fn make(t: &Tables, cfg: &Config, m: &Market, hold: Option<&StepHold>, start
 }
 /// The text to write, or why the game would reject it.
 pub fn checked(b: &Built) -> Result<String, String> {
-    match validate::problems(&b.doc).first() {
+    match validate::problems(b.game, &b.doc).first() {
         Some(p) => Err(p.to_string()),
         None => Ok(b.text()),
     }

@@ -66,8 +66,8 @@ fn names() {
     }
     assert_eq!(group_label("currency->deadmansulphur"), "Currency › Dead man's sulphur");
     assert_eq!(group_label("leveling->normalmagic->3l"), "Levelling › Normal and magic › 3l");
-    assert_eq!(rule_label("rareid", "weapon_phys"), "Identified rares › Weapons physical");
-    assert_eq!(rule_label("currency", "t1exalted"), "General currency › Tier 1");
+    assert_eq!(rule_label(Poe1, "rareid", "weapon_phys"), "Identified rares › Weapons physical");
+    assert_eq!(rule_label(Poe1, "currency", "t1exalted"), "General currency › Tier 1");
 }
 
 // ---- history ----
@@ -349,12 +349,12 @@ fn files_are_written_whole() {
 fn a_bad_line_is_found() {
     let act = |key: &str, args: &[&str]| Action { key: Str::from(key), args: args.iter().map(|a| Str::from(*a)).collect() };
     let mut doc = woke_loot::doc::parse("Show\n\tClass == \"Maps\"\n");
-    assert!(validate::problems(&doc).is_empty());
+    assert!(validate::problems(Poe1, &doc).is_empty());
     let good = vec![act("SetFontSize", &["45"]), act("PlayEffect", &["Red", "Temp"]), act("MinimapIcon", &["0", "Red", "Star"])];
     let bad = vec![act("SetFontSize", &["46"]), act("SetTextColor", &["1", "2"]), act("MinimapIcon", &["3", "Red", "Star"])];
     let block = |actions| Block::made(Visibility::Show, Str::new(), Str::from("currency"), Str::from("t1"), vec![], actions);
     doc.insert(0, vec![block(good), block(bad)]);
-    let said: Vec<String> = validate::problems(&doc).iter().map(|p| p.to_string()).collect();
+    let said: Vec<String> = validate::problems(Poe1, &doc).iter().map(|p| p.to_string()).collect();
     assert_eq!(
         said,
         [

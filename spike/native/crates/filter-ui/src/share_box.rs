@@ -14,6 +14,7 @@ use std::time::Duration;
 use woke_loot::Ctx;
 use woke_loot::compose::Config;
 use woke_loot::doc::{Doc, serialize};
+use woke_loot::tuning::Game;
 use woke_loot::presets::Presets;
 use woke_loot::profiles::{Profiles, clean_name};
 use woke_loot::share::{self, Page, Shared, page_of_key};
@@ -76,8 +77,8 @@ fn missing_line(m: &[String]) -> String {
     format!("{} item{} in your filter and do nothing: {}{}", m.len(), if m.len() == 1 { " isn't" } else { "s aren't" }, m.iter().take(5).cloned().collect::<Vec<_>>().join(", "), if m.len() > 5 { "…" } else { "" })
 }
 /// The finished filter for players without Woke; an error is ready to show.
-pub fn finished(doc: &Doc, name: &str, day: &str) -> Result<String, String> {
-    if let Some(p) = validate::problems(doc).first() { return Err(format!("Not saved, the game would reject it: {p}")) }
+pub fn finished(game: Game, doc: &Doc, name: &str, day: &str) -> Result<String, String> {
+    if let Some(p) = validate::problems(game, doc).first() { return Err(format!("Not saved, the game would reject it: {p}")) }
     let sounds: BTreeSet<&Str> = doc.blocks().filter(|b| !b.disabled).flat_map(|b| &b.actions).filter(|a| a.key.starts_with("CustomAlertSound")).filter_map(|a| a.args.first()).collect();
     let mut header: Vec<Str> = vec![format!("# \"{name}\", exported from the Woke loot filter on {day}.").into(), "# Prices and tiers are as they were that day; this file does not update itself.".into()];
     let n = sounds.len();
@@ -180,7 +181,7 @@ impl ShareBox {
         self.p.filter.update(cx, |f, cx| {
             let Some(b) = f.built.clone() else { return };
             let name = f.profile_name(f.profiles.active());
-            f.save_shared(format!("{}.filter", clean_name(&name)), move || finished(&b.doc, &name, &move_log::day_of(store::now())), ". It plays in game for anyone who puts it in their filter folder.", cx);
+            f.save_shared(format!("{}.filter", clean_name(&name)), move || finished(b.game, &b.doc, &name, &move_log::day_of(store::now())), ". It plays in game for anyone who puts it in their filter folder.", cx);
         });
     }
     fn bring(&mut self, new: bool, cx: &mut Context<Self>) {

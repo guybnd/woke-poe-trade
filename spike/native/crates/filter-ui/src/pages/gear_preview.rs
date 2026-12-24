@@ -57,7 +57,7 @@ impl Rares {
             let (own, all) = (Matcher::without(game, &b.doc, TYPE), Matcher::new(game, &b.doc));
             Decided {
                 looks: facts.iter().map(|(x, r)| { let m = own.find(x); m.rule.map(|_| (patch_of(&m.actions().into_iter().cloned().collect::<Vec<_>>(), *r), m.hidden())) }).collect(),
-                by: facts.iter().map(|(x, _)| all.find(x).rule.filter(|r| r.kind != TYPE).map(|r| format!("decided by {}", rule_label(&r.kind, &r.tier))).unwrap_or_default()).collect(),
+                by: facts.iter().map(|(x, _)| all.find(x).rule.filter(|r| r.kind != TYPE).map(|r| format!("decided by {}", rule_label(game, &r.kind, &r.tier))).unwrap_or_default()).collect(),
             }
         });
         let n = self.drops.len();

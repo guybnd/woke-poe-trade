@@ -89,12 +89,14 @@ pub fn answer(eff: &Eff, rates: &Rates, r: &Row, n: f64, drag: Drag) -> Answer {
     a.pile_step = if dragging { a.raw_step(a.worth) } else { (1..=5u8).rev().find(|s| a.stacks[*s as usize - 1].is_some_and(|k| n >= k)).unwrap_or(0) };
     let sec_hides = mode == Mode::Off && a.stacks.iter().all(Option::is_none);
     let (s, named) = (a.shown, STEP_NAMES[a.shown as usize]);
-    let text = |v: f64| rates.text(v, Some(&r.name));
+    let text = |v: f64| rates.text(v, None);
 
     a.verdict = if normal_map { if s > 0 { "Shows" } else { "Hidden" }.into() }
         else if says == Mode::Off || sec_hides { "Hidden".into() }
         else if s > 0 { format!("Shows · {named}") }
         else if a.pile_step == 0 && a.faint { "Faint".into() } else { "Hidden".into() };
+    // A normal map the Maps slider hides, not its own switch or price.
+    let under_slider = normal_map && e.step.is_none() && c.map_normal != Some(Mode::Auto) && !eff.map_on(&r.name);
     a.why = {
         let reached = a.raw_step(a.worth);
         let counts = format!("Counts {}{}", text(a.worth), if mult != 1. || sec_pct != 100. { " with bias" } else { "" });
@@ -105,9 +107,23 @@ pub fn answer(eff: &Eff, rates: &Rates, r: &Row, n: f64, drag: Drag) -> Answer {
         else if s > 0 && (reached == 0 || a.off.contains(&reached)) { format!("{}: at least {named}", if start { "League start" } else { "Always show" }) }
         else if s > 0 { format!("{counts} → {named}") }
         else if a.pile_step > 0 { format!("{counts} → {}, which {} turns off", STEP_NAMES[a.pile_step as usize], a.off_who) }
-        else { format!("{counts}, under Small ({}){}", text(starts[0]), if a.faint { ": faint" } else { "" }) }
+        else if under_slider {
+            let from = eff.map_from();
+            let what = if poe2 { "Waystones" } else { "Normal maps" };
+            if from > 16 { format!("{what} are all hidden") } else { format!("{what} show from tier {from}") }
+        }
+        else if eff.forced_hidden(r) { "Hidden unless you turn it on".into() }
+        else {
+            // Clears Small's price, but not what its size, or a card or unique, needs.
+            let least = eff.kind_min(cat);
+            let over = if reached == 0 { 0. } else { a.floor_at.max(least) };
+            let need = if over <= a.worth { format!("Small ({})", text(starts[0])) }
+                else if over == least { format!("the {} {} needs at this Strictness", text(least), if kind == Kind::Uniques { "a unique" } else { "a card" }) }
+                else { format!("Small for its size ({})", text(over)) };
+            format!("{counts}, under {need}{}", if a.faint { ": faint" } else { "" })
+        }
     };
-    a.decides = match a.layer {
+    a.decides = if under_slider { format!("the {} slider", if poe2 { "Waystones" } else { "Maps" }) } else { match a.layer {
         Layer::Item => {
             let bits: Vec<String> = [
                 (says == Mode::Always && e.supply == Some(1.)).then(|| "Always show".into()), e.price.map(|v| format!("your {} price", text(v))), e.mult.map(|_| format!("your {}% bias", js::num(item_pct))),
@@ -124,7 +140,7 @@ pub fn answer(eff: &Eff, rates: &Rates, r: &Row, n: f64, drag: Drag) -> Answer {
             format!("{section} ({})", if bits.is_empty() { "custom settings".into() } else { bits.join(", ") })
         }
         Layer::All => if s == 0 && !a.off.is_empty() { format!("{} ({} off)", a.off_who, step_names(&a.off)) } else { "All loot".into() },
-    };
+    } };
     a.edit = edit;
     a
 }

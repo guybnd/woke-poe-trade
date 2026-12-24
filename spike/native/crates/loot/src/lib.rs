@@ -36,6 +36,7 @@ pub mod loot;
 pub mod map_floor;
 pub mod matcher;
 pub mod names;
+pub mod rule_names;
 pub mod names2;
 mod names_gen;
 pub mod ninja;
