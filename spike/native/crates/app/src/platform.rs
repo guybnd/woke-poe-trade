@@ -109,6 +109,8 @@ pub enum Event {
     SiteKey,
     /// Alt went down or up in the game, which gets it too; only while there are hit areas.
     Alt(bool),
+    /// Alt held to see the game, with a tooltip of ours left over it: only that is to be drawn. Else the whole window goes.
+    Peek(bool),
     /// Hotkeys another program holds, or the game's own.
     HotkeysFailed(Vec<String>),
     /// The game never got this line, and won't: whose it was, and why.
@@ -544,7 +546,7 @@ fn touched(acts: Vec<Act>) {
 }
 /// Who is in front or what is shown may have changed.
 fn touch_state() {
-    let (front, shown) = with(|s| (if s.open { touch::Front::Open } else if s.typing { touch::Front::Typing } else if s.game_active { touch::Front::Game } else { touch::Front::Away }, s.overlay != 0 && (s.show || s.quiet) && !s.peek));
+    let (front, shown) = with(|s| (if s.open { touch::Front::Open } else if s.typing { touch::Front::Typing } else if s.game_active { touch::Front::Game } else { touch::Front::Away }, s.overlay != 0 && (s.show || s.quiet) && !gone(s)));
     let (at, down) = (mouse_at(), buttons_down());
     touched(with(|s| s.touch.state(front, shown, at, &down, clock())));
 }
@@ -959,7 +961,7 @@ static IS_OPEN: AtomicBool = AtomicBool::new(false);
 /// Over the game's picture, on screen only with something to show while the
 /// game or the overlay has focus.
 fn place() {
-    let (game, overlay, show, last) = with(|s| (s.game, s.overlay, (s.show || s.quiet) && !s.peek && (s.game_active || s.open || s.typing), s.rect));
+    let (game, overlay, show, last) = with(|s| (s.game, s.overlay, (s.show || s.quiet) && !gone(s) && (s.game_active || s.open || s.typing), s.rect));
     let ov = hwnd(overlay);
     IS_OPEN.store(with(|s| s.open), Ordering::SeqCst);
     touch_state();
@@ -1172,12 +1174,20 @@ fn peek_key(vk: u16, down: bool, right: bool) {
 /// Goes on while the game is seen: a let go that nobody told of ends it too.
 fn peek_tick() {
     if unsafe { GetAsyncKeyState(VK_MENU.0 as i32) } >= 0 { return peek_over() }
-    if !with(|s| std::mem::replace(&mut s.peek, true)) { place() }
+    if !with(|s| std::mem::replace(&mut s.peek, true)) { peeked(true) }
+}
+/// The whole window is away, not only what isn't left over the game.
+fn gone(s: &State) -> bool { s.peek && !s.touch.stays() }
+fn peeked(on: bool) {
+    let (at, down) = (mouse_at(), buttons_down());
+    touched(with(|s| s.touch.peek(on, at, &down, clock())));
+    if !on || with(|s| s.touch.stays()) { emit(Event::Peek(on)) }
+    place();
 }
 fn peek_over() {
     let (timer, was) = with(|s| (std::mem::take(&mut s.peek_timer), std::mem::take(&mut s.peek)));
     if timer != 0 { let _ = unsafe { KillTimer(None, timer) }; }
-    if was { place() }
+    if was { peeked(false) }
 }
 // ---- The overlay stays for a picture of the screen: crates/desktop, snip.rs ----
 

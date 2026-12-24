@@ -1140,7 +1140,7 @@ fn of_this_run(folder: &str) -> bool {
 /// "snip win" opens Windows' snipping bar by Win + Shift + S and shuts it with Escape, "snip print" by Print
 /// Screen: see `snip`. It answers in JSON; with `no`, nothing was pressed.
 /// "clip" is what is on the clipboard, "clip <words>" puts some there; "held" is the keys that are down, by number;
-/// "light CapsLock" and "light NumLock" are whether that light is on.
+/// "light CapsLock" and "light NumLock" are whether that light is on. "type" types the letters asked for, light or not.
 /// "second" starts the app once more, "crash" has it die as of a memory fault.
 fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process::ChildStdin, mut taken: i32) {
     let app = child.0.id();
@@ -1165,7 +1165,10 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
                 press(&keys.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
             }
             "type" => {
-                let Some(all) = rest.chars().map(typed).collect::<Option<Vec<_>>>() else { println!("did type ?? {rest}"); continue };
+                // With Caps Lock's light left on, Shift is the other way round for letters: typed is what was asked.
+                ask_window(LIGHTS);
+                let caps = LIT.lock().unwrap().contains(&VK_CAPITAL.0);
+                let Some(all) = rest.chars().map(|c| typed(if caps && c.is_ascii_alphabetic() { (c as u8 ^ 0x20) as char } else { c })).collect::<Option<Vec<_>>>() else { println!("did type ?? {rest}"); continue };
                 for keys in all { press(&keys.iter().map(|k| (*k, true)).chain(keys.iter().rev().map(|k| (*k, false))).collect::<Vec<_>>()); wait(30) }
             }
             "click" => { go(n[0], n[1]); mouse(MOUSEEVENTF_LEFTDOWN, 0); wait(40); mouse(MOUSEEVENTF_LEFTUP, 0) }
