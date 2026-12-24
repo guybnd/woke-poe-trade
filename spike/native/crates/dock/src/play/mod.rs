@@ -5,7 +5,8 @@
 //! Three layers: `Core` decides (no drawing in it), `view` draws it, `tools`
 //! are the icons drawn natively. What today's page keeps comes in with
 //! `Core::from_page`: its icons are drawn here too, their cards by the page.
-pub mod facts;
+// Without drawing, so a feature uses them too.
+pub use woke_feature::{facts, zone};
 pub mod look;
 pub mod notes;
 mod picture;
@@ -14,7 +15,6 @@ pub mod row;
 pub mod shelf;
 pub mod tools;
 mod view;
-pub mod zone;
 #[cfg(test)]
 mod tests;
 
