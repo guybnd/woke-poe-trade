@@ -15,6 +15,7 @@
   let overlayKey = key
   let panelKeys = new Set()
   const post = window.setTimeout
+  /*unsaved*/
 
   // ---- The line to the app ----
 
@@ -46,13 +47,25 @@
           if (event.payload?.px) event.payload.position = fromApp(event.payload.px)
           text = JSON.stringify(event)
         }
-        this.onmessage?.({ data: text })
+        if (text.startsWith('{"name":"MAIN->CLIENT::config-changed"')) this.kept.came(JSON.parse(text).payload.contents)
+        else this.onmessage?.({ data: text })
+      })
+      const hear = (name, payload) => { this.onmessage?.({ data: JSON.stringify({ name, payload }) }) }
+      this.kept = unsavedKept({
+        hear: contents => { hear('MAIN->CLIENT::config-changed', { contents }) },
+        tell: {
+          ask: () => { hear('MAIN->CLIENT::config-flush', null) },
+          save: contents => { say(JSON.stringify({ name: 'CLIENT->MAIN::save-config', payload: { contents, isTemporary: false, quiet: true } })) }
+        }
       })
       post(() => { this.readyState = 1; tellApp({ line: true }); this.onopen?.() })
     }
 
     send (text) {
       const name = /^\{"name":"([^"]+)"/.exec(text)?.[1]
+      if (name === 'CLIENT->MAIN::save-config' || name === 'CLIENT->MAIN::config-flushed') {
+        if (this.kept.said(name, JSON.parse(text).payload)) return
+      }
       const first = readAhead[name]
       if (first) {
         const event = JSON.parse(text)
