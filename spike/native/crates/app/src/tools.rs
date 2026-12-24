@@ -622,8 +622,8 @@ impl Tools {
             Heard::Said(Said::HostConfig(_)) => w.held.taken(),
             Heard::Said(Said::Dock(what)) => cx.emit(ToolsEvent::Dock(what)),
             Heard::Said(Said::ToGame) => cx.emit(ToolsEvent::ToGame),
-            Heard::Said(Said::Showing { kinds, .. }) => if self.seen && w.held.ready() && self.trying.is_none() && w.shown != kinds {
-                if kinds.len() > w.shown.len() && let Some(t) = self.opened.take() { cx.emit(ToolsEvent::Log(format!("tools: drawn {} ms after it was opened", t.elapsed().as_millis()))) }
+            Heard::Said(Said::Showing { kinds, took, .. }) => if self.seen && w.held.ready() && self.trying.is_none() && w.shown != kinds {
+                if kinds.len() > w.shown.len() && let Some(t) = self.opened.take() { cx.emit(ToolsEvent::Log(format!("tools: drawn {} ms after it was opened{}", t.elapsed().as_millis(), took.map(|t| format!(", {t}")).unwrap_or_default()))) }
                 w.shown = kinds;
                 self.ask();
             },
