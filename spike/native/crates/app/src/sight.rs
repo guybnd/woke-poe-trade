@@ -33,7 +33,8 @@ impl Game for Playing {
         let p = g.shot(woke_capture::Rect { x: part.x, y: part.y, w: part.w, h: part.h })?;
         Ok(Image { w: p.w, h: p.h, data: p.data.into() })
     }
-    fn rest(&self) { if let Some((_, g)) = &mut *self.grab.lock().unwrap_or_else(|e| e.into_inner()) { g.rest() } }
+    /// The mouse hook comes here: it never waits for a grab. The scan under way rests it when it ends.
+    fn rest(&self) { if let Ok(mut grab) = self.grab.try_lock() && let Some((_, g)) = &mut *grab { g.rest() } }
     fn cursor(&self) -> (i32, i32) { cursor() }
 }
 fn cursor() -> (i32, i32) {
@@ -114,6 +115,9 @@ unsafe extern "system" fn on_mouse(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
             WM_RBUTTONDOWN => tell(Input::Down { button: 2, x, y }),
             WM_LBUTTONUP => tell(Input::Up { button: 1, x, y }),
             WM_RBUTTONUP => tell(Input::Up { button: 2, x, y }),
+            // Any button puts a single read away.
+            WM_MBUTTONDOWN | WM_XBUTTONDOWN => tell(Input::Down { button: 3, x, y }),
+            WM_MBUTTONUP | WM_XBUTTONUP => tell(Input::Up { button: 3, x, y }),
             WM_MOUSEWHEEL => tell(Input::Wheel),
             _ => {}
         }

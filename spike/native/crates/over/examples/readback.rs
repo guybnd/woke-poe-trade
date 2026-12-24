@@ -37,7 +37,7 @@ fn repo(more: &str) -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../
 fn load(p: PathBuf) -> Image { picture::decode(&std::fs::read(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display())), u64::MAX).unwrap() }
 fn list(v: &Value) -> &[Value] { v.as_array().map_or(&[], |v| v) }
 
-struct Shot { name: String, card: bool, mouse: (i32, i32), clean: Arc<Image>, marked: Arc<Image>, places: Vec<Rect> }
+struct Shot { name: String, /** The scan that reads it. */ op: &'static str, card: bool, mouse: (i32, i32), clean: Arc<Image>, marked: Arc<Image>, places: Vec<Rect> }
 struct Run { game: Arc<Fake>, screen: Arc<Screen>, said: Arc<Mutex<Vec<Value>>>, marks: Option<Arc<Marks>> }
 impl Run {
     fn new(s: &Shot, raw: bool) -> Run {
@@ -69,9 +69,9 @@ impl Run {
     }
     fn ask(&self, op: &str) -> Value { self.screen.answer(op, &json!({})).unwrap().unwrap() }
     fn show(&self, up: bool) { self.game.show(up, self.marks.as_deref()) }
-    fn readings(&self) -> Vec<Value> { self.said.lock().unwrap().iter().filter(|d| d["type"] == "reading").map(|d| d["reading"]["lines"].clone()).collect() }
-    fn first(&self) -> Option<Value> {
-        self.ask("essence-scan-start");
+    fn readings(&self) -> Vec<Value> { self.said.lock().unwrap().iter().filter(|d| d["type"] == "reading").map(|d| if d["reading"]["data"].is_null() { d["reading"]["lines"].clone() } else { d["reading"]["data"].clone() }).collect() }
+    fn first(&self, op: &str) -> Option<Value> {
+        self.ask(&format!("{op}-start"));
         let from = Instant::now();
         while from.elapsed() < Duration::from_secs(4) { if let Some(r) = self.readings().pop() { return Some(r) } std::thread::sleep(Duration::from_millis(5)) }
         None
@@ -82,16 +82,24 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let (today, drawn, raw) = (PathBuf::from(&args[1]), PathBuf::from(&args[2]), args.get(3).is_some_and(|a| a == "raw"));
     let had: Value = serde_json::from_slice(&std::fs::read(today.join("essence.json")).unwrap()).unwrap();
-    let shots: Vec<Shot> = list(&had["shots"]).iter().map(|s| {
+    let rects = |file: String| -> Vec<Rect> {
+        let places: Value = serde_json::from_slice(&std::fs::read(drawn.join(file)).unwrap()).unwrap();
+        list(&places).iter().map(|r| { let n = |i: usize| r[i].as_i64().unwrap() as i32; Rect { x: n(0), y: n(1), w: n(2), h: n(3) } }).collect()
+    };
+    let screen = |name: &str| Arc::new(load(repo("testing/fixtures/screens").join(format!("{name}.png"))));
+    let mut shots: Vec<Shot> = list(&had["shots"]).iter().map(|s| {
         let (name, kind) = (s["name"].as_str().unwrap(), s["kind"].as_str().unwrap());
         let n = |k: &str| s["cursor"][k].as_f64().unwrap_or(5.) as i32;
-        let places: Value = serde_json::from_slice(&std::fs::read(drawn.join(format!("{name}-{kind}.json"))).unwrap()).unwrap();
-        let places = list(&places).iter().map(|r| { let n = |i: usize| r[i].as_i64().unwrap() as i32; Rect { x: n(0), y: n(1), w: n(2), h: n(3) } }).collect();
-        Shot { name: name.into(), card: kind == "card", mouse: (n("x"), n("y")), clean: Arc::new(load(repo("testing/fixtures/screens").join(format!("{name}.png")))), marked: Arc::new(load(drawn.join(format!("{name}-{kind}.png")))), places }
+        let places = rects(format!("{name}-{kind}.json"));
+        Shot { name: name.into(), op: "essence-scan", card: kind == "card", mouse: (n("x"), n("y")), clean: screen(name), marked: Arc::new(load(drawn.join(format!("{name}-{kind}.png")))), places }
     }).collect();
+    for (name, file, mouse) in [("combos-1080p", "runeshape-combos-1080p", (1400, 900)), ("combos-1440p", "runeshape-combos-1440p-orbs", (1900, 1200)), ("island", "runeshape-island-panel-1440p", (684, 961)), ("rumours", "runeshape-rumours", (1300, 800)), ("map", "runeshape-map-tooltip", (1010, 250))] {
+        shots.push(Shot { name: name.into(), op: "runeshape-scan", card: true, mouse, clean: screen(file), marked: Arc::new(load(drawn.join(format!("{name}-plain.png")))), places: rects(format!("{name}-plain.json")) });
+    }
     let mut wrong = [0; 4];
     for (i, s) in shots.iter().enumerate() {
         // The key again while the marks are up.
+        if s.op == "essence-scan" {
         let r = Run::new(s, raw);
         let was = r.ask("essence-scan-once")["labels"].clone();
         r.show(true);
@@ -99,22 +107,24 @@ fn main() {
         let once = was == is;
         wrong[0] += !once as i32;
         if !once { println!("{}: read once\n  was {was}\n  is  {is}", s.name) }
+        }
         if !s.card { continue }
         // The scan goes on with its card up, and nothing changes.
         let r = Run::new(s, raw);
-        let Some(first) = r.first() else { println!("{}: never read", s.name); continue };
+        let Some(first) = r.first(s.op) else { println!("{}: never read", s.name); continue };
         r.show(true);
-        std::thread::sleep(Duration::from_millis(1500));
+        std::thread::sleep(Duration::from_millis(if s.op == "essence-scan" { 1500 } else { 2500 }));
         let more = r.readings()[1..].to_vec();
         let hides = r.game.hides.load(Ordering::SeqCst);
         wrong[1] += !more.is_empty() as i32;
         wrong[2] += hides as i32;
         // Another label comes under the card.
-        let next = (1..shots.len()).map(|n| &shots[(i + n) % shots.len()]).find(|n| n.card && (n.clean.w, n.clean.h) == (s.clean.w, s.clean.h)).unwrap();
-        let clean = Run::new(next, raw).first();
+        let next = (1..shots.len()).map(|n| &shots[(i + n) % shots.len()]).find(|n| n.op == s.op && n.card && (n.clean.w, n.clean.h) == (s.clean.w, s.clean.h));
+        let Some(next) = next else { println!("{}: card up: {} read again, hidden {hides}x", s.name, more.len()); continue };
+        let clean = Run::new(next, raw).first(s.op);
         *r.game.clean.lock().unwrap() = next.clean.clone();
         *r.game.mouse.lock().unwrap() = next.mouse;
-        std::thread::sleep(Duration::from_millis(1800));
+        std::thread::sleep(Duration::from_millis(if s.op == "essence-scan" { 1800 } else { 3000 }));
         let then = r.readings().pop();
         let ok = then == clean;
         wrong[3] += !ok as i32;

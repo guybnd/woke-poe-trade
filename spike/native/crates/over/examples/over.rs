@@ -33,7 +33,7 @@ fn main() {
     let mut read = vec![];
     brotli_decompressor::Decompressor::new(std::fs::File::open(repo("spike/native/goldens/screen/today.json.br")).unwrap(), 1 << 16).read_to_end(&mut read).unwrap();
     let read: Value = serde_json::from_slice(&read).unwrap();
-    let scene = move |name: &str| read["scenes"].as_array().unwrap().iter().find(|s| s["name"] == name).cloned().unwrap_or_default();
+    let scene = |name: &str| read["scenes"].as_array().unwrap().iter().find(|s| s["name"] == name).cloned().unwrap_or_default();
     let page = |name: &str| std::fs::read(today.join(name)).ok().map(|b| serde_json::from_slice::<Value>(&b).unwrap());
     let had = page("essence.json").unwrap_or_else(|| json!({ "prices": null, "shots": [] }));
     let saved = Value::Array(vec![had["prices"].clone()]).to_string();
@@ -67,7 +67,35 @@ fn main() {
         let (img, w, h) = screen(&name);
         Shot { file: format!("{file}.png"), img, size: size(px(w as f32), px(h as f32)), feed: Box::new(move |o, cx| o.told(&what, cx)) }
     }));
-    draw(&assets, &out, sources, shots);
+    if !shots.is_empty() { draw(&assets, &out, sources, shots) }
+    // Expedition: the same screens, with the player's list and weights of each run.
+    let feed = |t: &str| serde_json::from_slice::<Value>(&std::fs::read(repo("testing/fixtures/poe2-ninja").join(format!("{t}.json"))).unwrap()).unwrap();
+    let blocks: Vec<String> = ["Currency", "Runes"].iter().map(|t| woke_net::prices::poe2::dense_block(t, &woke_net::prices::poe2::exchange_rows(t, &feed(t)).unwrap(), |_| vec![], false)).collect();
+    let text = format!("{{\"currencyOverviews\":[{}],\"itemOverviews\":[]}}", blocks.join(","));
+    let book = Arc::new(woke_net::prices::book::PriceBook::read(text, "Dawn of the Hunt", true, 1.).unwrap());
+    for set in ["plain", "carried"] {
+        let Ok(had) = std::fs::read(today.join(format!("expedition-{set}.json"))) else { continue };
+        let had: Value = serde_json::from_slice(&had).unwrap();
+        let mut value = Book::of(Game::Poe2).default.clone();
+        let mut w = json!({ "wmId": 99, "wmType": "woke-runeshape-scan", "weights": {}, "carried": [], "glyphs": [], "showPrices": true, "showRumours": true });
+        for (k, v) in had[0]["set"].as_object().unwrap() { w[k] = v.clone() }
+        value["widgets"].as_array_mut().unwrap().push(w);
+        let book = book.clone();
+        let from = move || { let book = book.clone(); Sources {
+            ask: Arc::new(|_, _| None), settings: Rc::new(RefCell::new(Settings::new(Game::Poe2, value.clone()))),
+            book: Rc::new(move || Some(book.clone())), unit: Rc::new(Default::default), icon: Rc::new(|_| None), marks: Arc::default(),
+            file: Arc::new(|f| std::fs::read_to_string(repo("renderer/public/data").join(f)).ok()),
+        } };
+        let shots: Vec<Shot> = had.as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {
+            let file = shot["file"].as_str().unwrap();
+            let (img, w, h) = screen(file);
+            let at = if file.contains("island") { format!("{file} 684,961").replace("-1440p", "") } else { file.to_owned() };
+            let data = scene(&at)["is"]["data"].clone();
+            assert!(!data.is_null(), "{at}");
+            Shot { file: format!("{}.png", shot["name"].as_str().unwrap()), img, size: size(px(w as f32), px(h as f32)), feed: Box::new(move |o, cx| for data in [json!({ "type": "state", "running": true }), json!({ "type": "reading", "reading": { "data": data } })] { o.heard(&json!({ "topic": "runeshape-scan", "data": data }), cx); }) }
+        }).collect();
+        if !shots.is_empty() { draw(&assets, &out, from, shots) }
+    }
 }
 
 struct Shot { file: String, img: Arc<RenderImage>, size: Size<Pixels>, feed: Box<dyn Fn(&mut Over, &mut Context<Over>)> }
