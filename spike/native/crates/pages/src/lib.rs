@@ -12,6 +12,7 @@ pub mod live_data;
 pub mod log;
 pub mod perf;
 pub mod reports;
+pub mod signed;
 pub mod sites;
 pub mod time;
 mod updates;
@@ -102,7 +103,8 @@ pub enum Said {
     Save { value: Value, text: String, temporary: bool, quiet: bool },
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
-    Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
+    /// `took`: words for the log, when one came up.
+    Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>>, took: Option<String> },
     /// The page opened a tool: by a key or an item it was handed, a link, a scan.
     /// Said at once, also by a hidden page; its settings follow.
     Opened { id: i64, kind: String },
@@ -330,6 +332,7 @@ impl Pages {
         Said::Showing {
             kinds: list(&v["shown"]).iter().filter_map(|k| k.as_str().map(Into::into)).collect(),
             spots: v["spots"].as_array().map(|s| s.iter().map(|r| std::array::from_fn(|i| r[i].as_i64().unwrap_or(0) as i32)).collect()),
+            took: v["took"].as_str().map(Into::into),
         }
     }
 

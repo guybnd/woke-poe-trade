@@ -9,6 +9,7 @@ import { middle, part as played, start as starts } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import { gameFolder, withFilter } from './loot-filter.mjs'
+import { chartOnScreen, LAYOUT, leaveReads, POINT, readerOn, tellPage } from './net-worth.mjs'
 
 const show = v => JSON.stringify(v)
 /** A boss's room, a map and a hideout of each game: `[area, name, level]`. */
@@ -307,23 +308,6 @@ const cards = [
     finds.check('it opens the form', await p.wait(async () => /Tick what this kill dropped/.test(await p.js("document.querySelector('[data-wm-type=\"woke-boss-runs\"]')?.textContent ?? ''")), 6000))
     await p.keep('log-a-kill')
   }),
-  part('dock-cards/hovers', 60, "Each tile of the Sessions card says what it is under the mouse.", "PoE 1's Net worth chart: it needs prices of a signed-in stash, which a test start doesn't have.", async (p, finds, game, ctx, s) => {
-    game.enter('home'); await sleep(700); game.enter('map')
-    await needIcon(p, 'session-analytics', 15000)
-    await p.overlay(true)
-    const c = await mustCard(p, 'session-analytics'), tip = () => at(p, /^row tooltip/)
-    let shown = 0, asked = 0
-    for (const [, b] of words(p, c)) {
-      if (asked >= 24) break
-      asked++
-      await p.act(`move ${middle(b).map(Math.round).join(' ')}`)
-      if (await p.wait(tip, 700)) { shown++; if (shown === 1) await p.keep('sessions-tile') }
-    }
-    finds.check('tiles say what they are', shown >= 3, `${shown} of ${asked} places on the card had a tooltip`)
-    await p.act('move 5 5')
-    finds.check('it goes with the mouse', await p.wait(() => !tip(), 2000))
-    if (ctx.game === 1) finds.unproven("the Sessions card passed; Net worth's chart needs a signed-in stash")
-  }),
   part('kept-tooltips/toolbar', 90, "An item's tooltip dragged off a card with Alt held stays, and a second one dropped on it stands beside it.", "The word's own card (Alt + click): it's tried, and in the pictures, only where the drop has a word that has one.", async (p, finds, game, ctx, s) => {
     game.enter('boss')
     await needIcon(p, 'boss-runs', 15000)
@@ -389,6 +373,66 @@ const cards = [
     finds.check('Up and Enter open Settings', await p.wait(() => p.shows('settings'), 5000), (await p.tools())?.join(', '))
     finds.check('on Icon row', await p.wait(async () => /Icon row/.test(await p.js("document.querySelector('[data-wm-type=\"settings\"]')?.textContent ?? ''")), 3000))
     await p.keep('settings-icon-row')
+  })
+]
+
+// ---- what a card says of the thing under the mouse ----
+
+const LEAGUE = 'Standard'
+/** What the stash reader would say of the reads left for this start. */
+let status = null
+/** The Net worth card's chart, over the reads that `leaveReads` put there before the start. */
+async function chart (p, finds, s) {
+  await p.js(tellPage(status))
+  await mustCard(p, 'net-worth')
+  const layout = await p.wait(() => p.js(LAYOUT), 8000, 200)
+  if (!layout) throw new NotReached(`the Net worth card has no chart. It says: ${await p.js("document.querySelector('[data-native-card=\"net-worth\"]')?.textContent.trim().slice(0, 200) ?? 'nothing'")}. League: ${config(s)?.leagueId}`)
+  await sleep(500)
+  const box = p.place('dock', 'card net-worth') ?? [0, 0, 0, 0], where = chartOnScreen(await p.js(LAYOUT), words(p, box))
+  if (!where?.beside) throw new NotReached(`where the chart is can't be told from the card's words: ${words(p, box).map(a => a[0]).join(' | ')}`)
+  const [x, y, w, h] = where.chart, to = share => p.act(`move ${Math.round(x + w * share)} ${Math.round(y + h / 2)}`)
+  /** What the card says of the read under the mouse, once the app has drawn it too. */
+  const point = async not => {
+    const said = await p.wait(async () => { const t = await p.js(POINT); return t !== not && t }, 3000)
+    // Its first words, the time and the value: the same as on the page.
+    const drawn = said && await p.wait(() => words(p, p.place('dock', 'card net-worth') ?? box).find(a => a[0].length > 6 && said.startsWith(a[0])), 2000)
+    return said && { said, drawn: !!drawn }
+  }
+  await to(0.05)
+  const first = await point(null)
+  finds.check('the chart names the read under the mouse', first?.drawn, first ? `the page says ${first.said}, the card ${words(p, box).map(a => a[0]).join(' | ')}` : 'nothing')
+  await p.keep('chart-first')
+  if (!first) return
+  await to(0.95)
+  const last = await point(first.said)
+  finds.check('and another one further along', last?.drawn, `${first.said}, then ${last?.said}`)
+  await p.click([x + w * 0.95, y + h / 2])
+  await over(p, where.beside)
+  await sleep(700)
+  const kept = await p.js(POINT)
+  finds.check('a click keeps it when the mouse goes on', last && kept?.slice(0, 11) === last.said.slice(0, 11), `${last?.said}, then ${kept}`)
+  await p.keep('chart-kept')
+  if (!kept) return
+  await p.click(middle(where.beside))
+  finds.check('a click beside the chart lets it go', await p.wait(async () => await p.js(POINT) === null, 2000), `${await p.js(POINT)}`)
+}
+const hovers = [
+  part('dock-cards/hovers', 100, "Each tile of the Sessions card says what it is under the mouse. PoE 1: the Net worth card's chart names the read under the mouse, a click keeps it, and a click beside lets it go.", "Reading a stash: nobody is signed in. The reads are files made for the test, and the page is told that they are an account's.", async (p, finds, game, ctx, s) => {
+    game.enter('home'); await sleep(700); game.enter('map')
+    await needIcon(p, 'session-analytics', 15000)
+    await p.overlay(true)
+    const c = await mustCard(p, 'session-analytics'), tip = () => at(p, /^row tooltip/)
+    let shown = 0, asked = 0
+    for (const [, b] of words(p, c)) {
+      if (asked >= 24) break
+      asked++
+      await p.act(`move ${middle(b).map(Math.round).join(' ')}`)
+      if (await p.wait(tip, 700)) { shown++; if (shown === 1) await p.keep('sessions-tile') }
+    }
+    finds.check('tiles say what they are', shown >= 3, `${shown} of ${asked} places on the card had a tooltip`)
+    await p.act('move 5 5')
+    finds.check('it goes with the mouse', await p.wait(() => !tip(), 2000))
+    if (ctx.game === 1) await chart(p, finds, s)
   })
 ]
 
@@ -720,17 +764,22 @@ const change = game => having(widget('woke-trade', { ping: false }), widget('wok
   c => { c.woke.seenNews = [] },
   ...(game === 1 ? [widget('woke-wickerman'), widget('woke-challenges', { dockIcon: true, summaryLeague: 'Standard', lastSynced: Date.now() - 4 * 60000, summary: { done: 3, total: 40, next: [{ n: 4, name: 'Complete these encounters', have: 5, need: 12, done: false }] } })] : []))
 const title = ({ game }) => `Woke toolbar ${game}`
-const area = (name, parts, more = () => {}, o = {}) => ({
+const folder = (kept, ctx) => fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true })
+const area = (name, parts, more = () => {}, { before = folder, ...o } = {}) => ({
   name, page: true, start: 90000, parts,
   open: starts(ctx => ({
     run: 'dock', title: title(ctx), saved: true, change: having(change(ctx.game), more),
-    before: kept => fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true }), ...o
+    before: kept => before(kept, ctx), ...o
   }))
 })
 
 export default [
   area('toolbar-play', play, undefined, { page: false }),
   area('toolbar-cards', cards),
+  area('toolbar-hovers', hovers, c => { c.leagueId = LEAGUE; widget('woke-net-worth', { dockIcon: true, hotkey: null })(c) }, {
+    // The reader is off in a new player's folder. PoE 2 has no stash value to draw.
+    before: (kept, ctx) => { folder(kept, ctx); if (ctx.game === 1) { readerOn(kept); status = leaveReads(kept, LEAGUE) } }
+  }),
   area('toolbar', bar),
   area('toolbar-first', first, c => { c.woke.welcome = { due: true, labelOpens: 3 } }),
   area('toolbar-key-taken', held, c => { c.woke.hideAllHotkey = TAKEN }, { page: false, takes: [KEYS] })

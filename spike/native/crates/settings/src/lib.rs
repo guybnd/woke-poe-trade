@@ -11,6 +11,7 @@ pub mod dock;
 pub mod help;
 pub mod keys;
 pub mod merge;
+pub mod opens;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Game { Poe1, Poe2 }

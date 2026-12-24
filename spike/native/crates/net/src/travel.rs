@@ -211,7 +211,7 @@ impl Inner {
                 let wait = a.headers.get("retry-after").and_then(|s| s.trim().parse::<f64>().ok()).filter(|s| s.is_finite() && *s > 0.0);
                 read_reply(a.status, serde_json::from_slice(&a.body).ok().as_ref(), wait, self.clock.wall())
             }
-            Err(e) if e.is_empty() => Trip::Failed("No answer from the trade site".into()),
+            Err(e) if e.is_empty() || e == crate::http::no_answer(opts.host()) => Trip::Failed("No answer from the trade site".into()),
             Err(e) => Trip::Failed(e),
         }
     }

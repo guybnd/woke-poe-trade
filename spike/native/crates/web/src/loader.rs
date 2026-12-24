@@ -1,6 +1,7 @@
 //! Starting the engine. Microsoft's loader comes as a static library for MSVC
 //! only; other toolchains carry WebView2Loader.dll in the program (build.rs)
-//! and put it into the browser's own folder with the first window.
+//! and put it into a folder beside the browser's own with the first window: once
+//! loaded it can't be deleted while the app runs, and a sign-out deletes the browser's.
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler as Done;
 use webview2_com::CoreWebView2EnvironmentOptions;
@@ -36,29 +37,44 @@ fn options(own: bool) -> ICoreWebView2EnvironmentOptions {
 
 #[cfg(target_env = "msvc")]
 pub fn start(folder: &HSTRING, own: bool, done: &Done) -> Result<()> {
+    use super::window::by;
     use webview2_com::Microsoft::Web::WebView2::Win32::CreateCoreWebView2EnvironmentWithOptions;
-    unsafe { CreateCoreWebView2EnvironmentWithOptions(PCWSTR::null(), folder, &options(own), done) }
+    by("CreateCoreWebView2EnvironmentWithOptions", unsafe { CreateCoreWebView2EnvironmentWithOptions(PCWSTR::null(), folder, &options(own), done) })
 }
 
 #[cfg(not(target_env = "msvc"))]
 pub fn start(folder: &HSTRING, own: bool, done: &Done) -> Result<()> {
+    use super::window::by;
     use std::ffi::c_void;
+    use std::sync::Mutex;
     use windows::Win32::Foundation::ERROR_MOD_NOT_FOUND;
     use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
     use windows::core::{Error, HRESULT, Interface, s};
     type Create = unsafe extern "system" fn(PCWSTR, PCWSTR, *mut c_void, *mut c_void) -> HRESULT;
     const LOADER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/WebView2Loader.dll"));
-    // By its full path: never one that happens to lie in the current folder,
-    // and never one that isn't Microsoft's as built in.
-    let file = std::path::PathBuf::from(folder.to_os_string()).join("WebView2Loader.dll");
-    if std::fs::read(&file).ok().as_deref() != Some(LOADER) { std::fs::write(&file, LOADER).map_err(|_| Error::from(ERROR_MOD_NOT_FOUND))? }
+    // Once for the whole run: it stays loaded.
+    static CREATE: Mutex<Option<Create>> = Mutex::new(None);
+    let mut create = CREATE.lock().unwrap_or_else(|e| e.into_inner());
+    if create.is_none() {
+        // By its full path: never one that happens to lie in the current folder,
+        // and never one that isn't Microsoft's as built in.
+        let data = std::path::PathBuf::from(folder.to_os_string());
+        let dir = data.parent().unwrap_or(&data).join("engine");
+        let file = dir.join("WebView2Loader.dll");
+        if std::fs::read(&file).ok().as_deref() != Some(LOADER) {
+            std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&file, LOADER)).or_else(|e| by(&format!("writing WebView2Loader.dll: {e}"), Err(ERROR_MOD_NOT_FOUND.into())))?
+        }
+        unsafe {
+            let library = by("LoadLibrary, WebView2Loader.dll", LoadLibraryExW(&HSTRING::from(file.as_os_str()), None, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32))?;
+            let found = GetProcAddress(library, s!("CreateCoreWebView2EnvironmentWithOptions")).ok_or_else(Error::from_thread)?;
+            *create = Some(std::mem::transmute::<unsafe extern "system" fn() -> isize, Create>(found));
+        }
+    }
+    let Some(create) = *create else { return Err(ERROR_MOD_NOT_FOUND.into()) };
     unsafe {
-        let library = LoadLibraryExW(&HSTRING::from(file.as_os_str()), None, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32)?;
-        let create = GetProcAddress(library, s!("CreateCoreWebView2EnvironmentWithOptions")).ok_or_else(Error::from_thread)?;
-        let create: Create = std::mem::transmute(create);
         // The engine takes its own hold of them.
         let options = options(own);
-        create(PCWSTR::null(), PCWSTR(folder.as_ptr()), options.as_raw(), done.as_raw()).ok()
+        by("CreateCoreWebView2EnvironmentWithOptions", create(PCWSTR::null(), PCWSTR(folder.as_ptr()), options.as_raw(), done.as_raw()).ok())
     }
 }
 
