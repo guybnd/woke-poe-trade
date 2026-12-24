@@ -105,7 +105,7 @@ pub enum Do {
 /// A line that waits for the files it's measured against.
 struct Held { text: Arc<str>, at: i64, live: bool }
 /// The desk of a game, and how far its files were read.
-struct Table { desk: Desk, ready: bool, tries: u8, held: Vec<Held>, league: Arc<Vec<Sale>>, /** What `league` was made of. */ made_of: (Arc<Vec<Sale>>, String) }
+struct Table { desk: Desk, ready: bool, tries: u8, held: Vec<Held>, /** The log was read back meanwhile. */ back: bool, league: Arc<Vec<Sale>>, /** What `league` was made of. */ made_of: (Arc<Vec<Sale>>, String) }
 
 pub struct Trades { around: Arc<Around>, now: Game, tables: [Option<Table>; 2], played: Played }
 
@@ -183,7 +183,7 @@ impl Trades {
     fn read(&mut self, cx: &mut Cx<Self>) {
         let game = self.now;
         let set = Set::of(&cx.tool(KIND));
-        let t = self.tables[game as usize].get_or_insert_with(|| Table { desk: Desk::new(game, set.clone()), ready: false, tries: 0, held: vec![], league: Arc::default(), made_of: (Arc::default(), String::new()) });
+        let t = self.tables[game as usize].get_or_insert_with(|| Table { desk: Desk::new(game, set.clone()), ready: false, tries: 0, held: vec![], back: false, league: Arc::default(), made_of: (Arc::default(), String::new()) });
         t.desk.set = set;
         if t.ready { return }
         let args = json!({ "game": name(game) });
@@ -200,7 +200,7 @@ impl Trades {
         t.ready = true;
         let held = std::mem::take(&mut t.held);
         let written = self.around.written;
-        t.desk.read_back(held.iter().filter(|l| !l.live).map(|l| (&*l.text, l.at)), &mut here);
+        if std::mem::take(&mut t.back) { t.desk.read_back(held.iter().filter(|l| !l.live).map(|l| (&*l.text, l.at)), &mut here) }
         for l in held.iter().filter(|l| l.live) { t.desk.live(&l.text, l.at, written(&l.text).unwrap_or(l.at), &mut here) }
     }
     fn read_sales(desk: &mut Desk, cx: &mut Cx<Self>) {
@@ -248,7 +248,7 @@ impl Feature for Trades {
     fn back_to(&self, cx: &Cx<Self>) -> Option<i64> { Some(cx.now() - crate::book::REPLAY) }
     fn log(&mut self, log: Log<'_>, cx: &mut Cx<Self>) {
         let written = self.around.written;
-        if let Some(t) = &mut self.tables[self.now as usize] && !t.ready { t.held.extend(log.lines().iter().map(|l| Held { text: l.text.clone(), at: l.at, live: log.live() })); return }
+        if let Some(t) = &mut self.tables[self.now as usize] && !t.ready { t.back |= !log.live(); t.held.extend(log.lines().iter().map(|l| Held { text: l.text.clone(), at: l.at, live: log.live() })); return }
         // Nearly every line is about nothing here: nothing is drawn anew for those.
         if log.live() && !log.lines().iter().any(|l| crate::read::line(&l.text, self.now).is_some()) { return }
         self.at_desk(cx, |d, h| match log {
