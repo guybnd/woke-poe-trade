@@ -75,7 +75,7 @@
     <no-answer v-else-if="noAnswer && !tableLoading" :old="limitOld" @again="tryAgain">
       <button type="button" class="w-pc-bulk" @click="openTradeLink">{{ t('Browser') }}</button>
     </no-answer>
-    <slow-answer v-else :asked="unanswered" />
+    <slow-answer v-else :asked="unanswered" :again="again" />
     <teleport v-if="verdictSlot" :to="verdictSlot">
       <!-- poe.ninja's mark (on the name line) and its chart; no price row. -->
       <price-verdict
@@ -363,6 +363,7 @@ import { beastKeepChance } from '@/web/woke/shared/beast-keep'
 import { artificialSlowdown } from './artificial-slowdown'
 import { isRateLimitError, useRetryCountdown, waitClock } from './retry-countdown'
 import { priceCheckTag, type TradeCallTag } from '@/web/woke/trade-allowance/type-label'
+import { AskAgain } from './ask-again'
 import { NO_ANSWER, isNoAnswer } from './ask-site'
 import NoAnswer from './NoAnswer.vue'
 import OnlineFilter from './OnlineFilter.vue'
@@ -457,6 +458,8 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   // What the listings on screen were searched for: a wait never brings back another item's.
   let shownItem: unknown = null
   let shownQuery = ''
+  // Each search has its own: a press never asks again for an item moved on from.
+  const again = shallowRef(new AskAgain())
   const fetching = shallowRef(false)
   const searchResult = shallowRef<SearchResult | null>(null)
   const fetchResults = shallowRef<PricingResult[]>([])
@@ -491,7 +494,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   }
 
   function readPage (_searchId: number, { id }: SearchResult, ids: string[], mostWait: number, isWanted = () => true) {
-    return requestResults(id, ids, { accountName: AppConfig().accountName, tag: tagOf(), mostWait, afterWaiting: mostWait === NEXT_PAGE_WAIT_MS, isCurrent: () => _searchId === searchId && isWanted() })
+    return requestResults(id, ids, { accountName: AppConfig().accountName, tag: tagOf(), again: again.value, mostWait, afterWaiting: mostWait === NEXT_PAGE_WAIT_MS, isCurrent: () => _searchId === searchId && isWanted() })
       .catch(err => { if (isNoAnswer(err) && _searchId === searchId) givenUp += 1; throw err })
   }
 
@@ -538,6 +541,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       limitWait.value = null
       noAnswer.value = false
       pageNoAnswer.value = false
+      again.value = new AskAgain()
       limitOld.value = false
       searchResult.value = null
       source = null
@@ -548,7 +552,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       pageLoading = false
 
       const request = createTradeRequest(filters, stats)
-      const _searchResult = await requestTradeResultList(request, filters.trade.league, false, false, tagOf(), () => _searchId === searchId)
+      const _searchResult = await requestTradeResultList(request, filters.trade.league, false, false, tagOf(), () => _searchId === searchId, again.value)
       if (_searchId !== searchId) {
         return
       }
@@ -706,8 +710,9 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         const price = (request.query.filters.trade_filters ??= { filters: {} }).filters
         // The price currency the search asked for stays: only the floor is new.
         price.price = { ...price.price, min } as typeof price.price
-        const found = await requestTradeResultList(request, filters.trade.league, false, false, tagOf(), () => _searchId === searchId)
+        const found = await requestTradeResultList(request, filters.trade.league, false, false, tagOf(), () => _searchId === searchId, again.value)
         if (_searchId !== searchId) return null
+        pageNoAnswer.value = false
         const shown = new Set(into.map(r => r.id))
         const src: SearchResult = { ...found, result: found.result.filter(id => !shown.has(id)) }
         source = src
@@ -741,7 +746,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   // Listings nobody looks at any more: pages still waiting their turn aren't sent.
   function cancel () { searchId += 1 }
 
-  return { error, limitWait, noAnswer, pageNoAnswer, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier, cancel }
+  return { error, limitWait, noAnswer, pageNoAnswer, again, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier, cancel }
 }
 
 export default defineComponent({
@@ -789,7 +794,7 @@ export default defineComponent({
     const statValue = (listing: PricingResult, col: StatColumn) =>
       listingStatValue(listing.listedItem, col, props.item.category)
 
-    const { error, limitWait, noAnswer, pageNoAnswer, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier, cancel } = useTradeApi((a, b) =>
+    const { error, limitWait, noAnswer, pageNoAnswer, again, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier, cancel } = useTradeApi((a, b) =>
       // A beast's keep and plain copies stay apart: Keep only and the keep tag read the row's lead.
       beastKeep(a) === beastKeep(b) &&
       allColumns.value.every(col => formatStatValue(statValue(a, col), col) === formatStatValue(statValue(b, col), col)),
@@ -1172,7 +1177,11 @@ export default defineComponent({
       const forSearch = searchResult.value
       try {
         const note = await loadMore(() => false, MORE_PAGES)
-        if (note && searchResult.value === forSearch) moreNote.value = note
+        if (note && searchResult.value === forSearch) {
+          moreNote.value = note
+          // Also under the strip of a newer search: the next page that arrives takes the note away.
+          if (note === NO_ANSWER) pageNoAnswer.value = true
+        }
       } finally {
         loadingMore.value = false
       }
@@ -1538,6 +1547,7 @@ export default defineComponent({
           : 'Only sellers with 2 or more copies at one price.'),
       tableLoading,
       unanswered,
+      again,
       listSettled,
       // bulk: Search bulk was clicked. (Retry passes its click event, which isn't true.)
       merchantOnly: computed(() => props.filters.trade.merchantOnly && !props.filters.trade.offline),

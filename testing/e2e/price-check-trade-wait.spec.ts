@@ -122,7 +122,8 @@ for (const game of ['poe1', 'poe2'] as const) {
     else await fakeTrade(page)
     let answer!: () => void
     const answered = new Promise<void>(resolve => { answer = resolve })
-    await page.route(`**/api/${game === 'poe2' ? 'trade2' : 'trade'}/search/**`, async (route) => { await answered; await route.fallback() })
+    let searches = 0
+    await page.route(`**/api/${game === 'poe2' ? 'trade2' : 'trade'}/search/**`, async (route) => { searches += 1; await answered; await route.fallback().catch(() => {}) })
     await overlay.boot(game === 'poe2' ? { game, patch: poe2League } : {})
     await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-body-armour-es.txt')
     const panel = overlay.widget('price-check')
@@ -132,7 +133,15 @@ for (const game of ['poe1', 'poe2'] as const) {
 
     const slow = panel.locator('[data-slow-answer]')
     await expect(slow).toContainText(/Trade site slow to answer\s*0:0[4-9]/, SLOW)
+    // From 5 seconds on it can be asked once more; the first request stays under way.
+    const again = slow.getByRole('button', { name: 'Try again' })
+    await expect(again).toBeVisible(SLOW)
     await overlay.snap(`${game} trade site slow to answer`)
+    expect(searches).toBe(1)
+    await again.click()
+    await expect(slow).toContainText('asked again')
+    await expect(again).toHaveCount(0)
+    expect(searches).toBe(2)
     answer()
     await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(game === 'poe2' ? 5 : 12, SLOW)
     await expect(slow).toHaveCount(0)
