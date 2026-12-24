@@ -124,6 +124,7 @@ import { saveDock } from '../dock/dock'
 import type { DockMenuAction } from '../dock/dock'
 import { useZone } from '../shared/zone'
 import { folderMenuEntries } from '../shared/folder-menu'
+import { fillTool } from '../shared/fill-defaults'
 import { isPoe2Data } from '@/assets/data'
 import { useGoto } from '../tab-bar/goto'
 import { gameList, poeReSite } from './game-list'
@@ -137,14 +138,13 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Regex library'
-  props.config.anchor = popupAnchor()
-  props.config.enableHotkeys = true
-  props.config.entries = starterEntries()
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Regex library'
+  w.anchor = popupAnchor()
+  w.enableHotkeys = true
+  w.entries = starterEntries()
+})) wm.show(props.config.wmId)
 
 // The list this game uses (game-list.ts): PoE 1's is the widget itself, PoE 2
 // has its own, so neither game sees the other's strings.

@@ -248,6 +248,13 @@ impl Scans {
         self.done();
         read
     }
+    /// A scan tool's window was opened: the reader loads now, so the first read
+    /// doesn't wait for it.
+    pub fn warm(&self) -> bool {
+        let ok = self.0.ocr.there() && (self.0.ocr.loaded() || self.0.ocr.warm().is_ok());
+        self.done();
+        ok
+    }
     /// The reader's memory goes back once nothing was read for 10 minutes.
     fn done(&self) {
         let all = self.0.all.lock().unwrap();
