@@ -17,7 +17,7 @@ use woke_background::{Background, PcClock, Signed};
 use woke_core::Game;
 use woke_net::Client;
 use woke_pages::log::Goes;
-use woke_pages::{Pages, Part, Said};
+use woke_pages::{Pages, Part, Said, Watched};
 use woke_pob::Pob;
 use woke_settings::merge::merge;
 use woke_setup::{Ask, Setup};
@@ -219,26 +219,6 @@ impl woke_setup::Desk for Ours {
 /// are (`config-fresh`) and puts what was picked there into those: so what it changed is told
 /// from that answer, whatever it heard meanwhile.
 struct SetupHas { fresh: Arc<Value>, told: Arc<Value> }
-/// Its calls.
-struct SetupPage(Weak<Host>);
-impl Part for SetupPage {
-    fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
-        let got = Present(self.0.clone()).answer(op, args);
-        if op == "config-fresh"
-            && let Some(Ok(Value::String(text))) = &got
-            && let Some(fresh) = woke_setup::files::parse(text)
-            && let Some(host) = self.0.upgrade()
-            && let Some(has) = lock(&host.setup_has).as_mut()
-        {
-            has.fresh = Arc::new(fresh);
-        }
-        got
-    }
-    fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> { if op == "config-fresh" { None } else { Present(self.0.clone()).answer_text(op, args) } }
-    fn event(&self, name: &str, payload: &Value) -> bool { Present(self.0.clone()).event(name, payload) }
-    fn flush(&self, within: Duration) -> bool { Present(self.0.clone()).flush(within) }
-}
-
 impl Host {
     /// For what else has news for the overlay.
     pub fn teller(&self) -> UnboundedSender<Word> { self.tell.clone() }
@@ -484,8 +464,14 @@ impl Host {
         let (poe2, client) = { let now = lock(&self.playing); (now.poe2, now.client.clone()) };
         // Its league list. The first setup is before any game, so there may be no client yet.
         let client = client.or_else(|| if self.offline { None } else { crate::overlay::client(poe2).inspect_err(|e| { let _ = self.tell.unbounded_send(Word::Log(format!("setup: {e}"))); }).ok() });
-        let parts: [Arc<dyn Part>; 1] = [Arc::new(SetupPage(Arc::downgrade(self)))];
         let own = Arc::downgrade(self);
+        let fresh = {
+            let own = own.clone();
+            move |v: &Value| if let Some(now) = v.as_str().and_then(woke_setup::files::parse)
+                && let Some(host) = own.upgrade()
+                && let Some(has) = lock(&host.setup_has).as_mut() { has.fresh = Arc::new(now) }
+        };
+        let parts: [Arc<dyn Part>; 1] = [Arc::new(Watched { part: Present(own.clone()), op: "config-fresh", look: fresh })];
         let contents = move || {
             let Some(host) = own.upgrade() else { return kept.settings().to_string() };
             let mut held = lock(&host.setup_has);
