@@ -4,6 +4,7 @@ pub mod look;
 pub mod text_input;
 pub mod ready;
 pub mod theme;
+pub mod tips;
 pub mod widgets;
 
 use gpui::App;

@@ -113,16 +113,17 @@ impl Reader<'_> {
         if !staged.iter().any(|x| std::ptr::eq(x.0, first)) { return Some(Picked { item: first, by_stage: false }) }
         Some(Picked { item: staged[0].0, by_stage: true })
     }
-    /// The set of gems and the one of gear in use.
-    fn loadout<'a>(&self, d: &'a Details) -> (Option<&'a SkillSet>, Option<&'a ItemSet>) {
+    /// The set of gems, the one of gear and the tree in use.
+    fn loadout<'a>(&self, d: &'a Details) -> (Option<&'a SkillSet>, Option<&'a ItemSet>, Option<&'a Tree>) {
         let skill = self.now.skill_set.as_deref();
         let staged = self.pick(&d.trees, skill);
         let by_hand = skill.is_some_and(|s| staged.as_ref().is_some_and(|t| t.item.title == uncoloured(s)));
         // The stage goes by passive points, not just titles: gems and gear move
         // with the tree to their sets of its name.
-        let ahead = staged.filter(|t| t.by_stage && !by_hand).and_then(|t| { let to = self.ahead(&d.trees, t.item); (!std::ptr::eq(to, t.item)).then_some(to.title.as_str()) });
+        let tree = staged.as_ref().map(|t| if t.by_stage && !by_hand { self.ahead(&d.trees, t.item) } else { t.item });
+        let ahead = tree.filter(|t| staged.as_ref().is_some_and(|s| !std::ptr::eq(*t, s.item))).map(|t| t.title.as_str());
         let gear = self.now.item_set.as_deref().or(skill).or(ahead);
-        (self.pick(&d.skill_sets, skill.or(ahead)).map(|p| p.item), self.pick(&d.item_sets, gear).map(|p| p.item))
+        (self.pick(&d.skill_sets, skill.or(ahead)).map(|p| p.item), self.pick(&d.item_sets, gear).map(|p| p.item), tree)
     }
     /// About as many passive points as you have, on the low side.
     fn points(&self) -> Option<i64> {
@@ -251,12 +252,26 @@ fn classes(category: &str, poe2: bool) -> &'static [&'static str] {
 }
 fn add(list: &mut Vec<Str>, s: &str) { if !list.iter().any(|x| x == s) { list.push(s.into()) } }
 
+/// The rares and magic items the build wears, as the game's text: each one's slot
+/// ("Jewel" for the tree's and the abyssal sockets'). Reads the build's file.
+pub fn worn(b: &Using, poe2: bool) -> Vec<(String, String)> {
+    re!(ABYSS, r"(?i)Abyssal");
+    let Ok(xml) = (b.xml)() else { return vec![] };
+    let d = details(&xml);
+    let r = Reader { poe2, now: &b.now, live: b.live.as_ref().filter(|_| !poe2) };
+    let (_, set, tree) = r.loadout(&d);
+    let gear = set.into_iter().flat_map(|s| &s.slots).filter(|s| gear(&s.slot) || ABYSS.is_match(&s.slot))
+        .map(|s| (if ABYSS.is_match(&s.slot) { "Jewel" } else { s.slot.as_str() }, &s.item));
+    let jewels = tree.into_iter().flat_map(|t| &t.jewels).map(|j| ("Jewel", j));
+    gear.chain(jewels).filter(|(_, i)| matches!(i.rarity.as_str(), "RARE" | "MAGIC")).map(|(slot, i)| (slot.into(), i.game_text())).collect()
+}
+
 /// `rel`: the build's file under PoB's builds folder. `gems`: PoE 1 only; PoE 2's
 /// drop uncut and its sockets have no colours.
 pub fn input(xml: &str, rel: &str, now: &Progress, live: Option<&Live>, gems: Option<&Gems>, data: &GameData, poe2: bool) -> BuildInput {
     let d = details(xml);
     let r = Reader { poe2, now, live: live.filter(|_| !poe2) };
-    let (skills, worn) = r.loadout(&d);
+    let (skills, worn, _) = r.loadout(&d);
     let name = rel.rsplit('/').next().unwrap_or_default();
     let name = match name.len().checked_sub(4) { Some(n) if name.is_char_boundary(n) && name[n..].eq_ignore_ascii_case(".xml") => &name[..n], _ => name };
     let main_skill = d.summary.main_skill.as_str();

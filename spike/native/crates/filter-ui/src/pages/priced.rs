@@ -18,6 +18,7 @@ use crate::parts::slider::bias;
 use crate::parts::state_chip::{Choice, MODES, state_chip};
 use crate::parts::tick::tick;
 use crate::parts::on;
+use crate::parts::reach::ByKey;
 use crate::pile::{self, Rect};
 use crate::parts::in_sight::in_sight;
 use gpui::{AnyElement, AnyView, App, Context, Entity, SharedString, Window, ScrollHandle, canvas, div, pattern_slash, point, prelude::*, px, relative};
@@ -153,7 +154,7 @@ impl Priced {
         match self.p.nav.update(cx, |n, _| n.focus.take()) {
             Some(Focus::Item(name)) => self.go_to(&name, cx),
             Some(Focus::Section(cat)) => { self.open.insert((cat, "")); (self.picked, self.brought, self.bring) = (None, Some(cat), true); cx.notify() }
-            Some(Focus::ExtraScore) | None => {}
+            Some(Focus::ExtraScore | Focus::Tile(_)) | None => {}
         }
     }
     /// Opens an item's row, with its card.
@@ -388,7 +389,7 @@ impl Priced {
             let set = on(move |m: Mode, _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| edit::set_items_mode(&mut c.items, &names, m))));
             let now = match g.whole { Whole::One(m) => Some(m), Whole::Mixed => None };
             div().flex().items_center().gap(px(8.)).px(px(2.)).py(px(3.)).mt(px(2.)).border_b_1().border_color(LINE)
-                .child(div().id(g.name).flex().flex_shrink(1.).min_w_0().items_center().gap(px(8.)).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.fold(at, cx)))
+                .child(div().id(g.name).reach().flex().flex_shrink(1.).min_w_0().items_center().gap(px(8.)).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.fold(at, cx)))
                     .child(div().w(px(10.)).text_color(DIM).child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)))).child({ let d = div().id("group-name").min_w(px(88.)).num(SM).text_color(c_(0xd8c89c)).child(g.name); if s.cat == Cat::Jewclus && g.name != "Any size" { d.tooltip(name_tip(&self.p.filter, g.name, "normal", None)) } else { d } })
                     .child(div().flex_none().num(XS).text_color(DIM).child(format!("{} of {} show", g.shown, g.all))).child(div().flex().w(px(128.)).min_w_0().flex_shrink(1.).child(bar(&g.steps))))
                 .child(div().flex_1()).child(div().flex_none().num(XS).text_color(DIM).child(if self.kind == Kind::Gems { "Whole band" } else if s.cat == Cat::Jewclus { "Whole size" } else { "Whole tier" }))
@@ -540,15 +541,16 @@ impl Priced {
         let (width, sizer) = measured("ground", SIDE - 18., window, cx);
         self.drop_pile(width, window, cx);
         let hint = falls(self.kind, self.p.filter.read(cx).poe2()).map_or("Click a label to open its item", |f| f.1);
-        let nav = self.p.nav.clone();
+        let (nav, kind) = (self.p.nav.clone(), self.kind);
         let hidden = self.pile.as_ref().map_or(0, |p| p.hidden);
         let ghosts = self.ghosts;
         let all = self.pile.as_ref().map_or(0, |p| p.drops.len()) + if ghosts { 0 } else { hidden };
         let chip = |id: &'static str, sign: char, n: usize| div().id(id).flex().flex_none().items_center().gap(px(4.)).h(woke_ui::look::tall(18.)).px(px(6.)).rounded(px(9.)).border_1().num(XS).border_color(LINE).text_color(DIM).child(icon(sign, XS)).child(n.to_string());
         let head = div().flex().flex_wrap().items_center().gap(px(4.)).pb(px(6.))
             .child(icon_button("fold", '\u{f054}', "Fold the drops preview to a strip").on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.fold("ground", cx)))))
-            .child(div().label(MD).text_color(ACCENT).whitespace_nowrap().child("Drops preview"))
-            .child(icon_button("legend", '\u{f518}', "Legend: every class from Small to Tink, with its map icon").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(crate::nav::Tab::Legend, None, cx))))
+            // Short, so both counts fit beside it.
+            .child(div().id("name").label(MD).text_color(ACCENT).whitespace_nowrap().child("Drops").tooltip(tip("Drops preview: how this page's loot drops as it is now")))
+            .child(icon_button("legend", '\u{f518}', "Legend: every class from Small to Tink, with its map icon").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.ask_legend(kind, cx))))
             .child(icon_button("dice", '\u{f522}', "Drop a new pile").on_click(cx.listener(|this, _, _, cx| { this.seed += 1; cx.notify() })))
             .child(chip("falls", '\u{f06e}', all - hidden).tooltip(tip(format!("{} of {all} drops show", all - hidden))))
             .child(chip("ghosts", '\u{f070}', hidden).cursor_pointer().when(ghosts, |d| d.border_color(ACCENT).text_color(GOLD_HI).bg(ACCENT_SOFT))

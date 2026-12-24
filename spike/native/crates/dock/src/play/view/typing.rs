@@ -49,8 +49,10 @@ impl Play {
         self.dropped = self.typing.take().map(|t| (t.id, t.u));
         cx.notify();
     }
-    /// Escape in a box is the box's. True when there was one.
+    /// Escape in a box is the box's, else a card's menu's or a held tooltip's. True when there was one.
     pub fn escape(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.typing.is_none() && self.with(cx, Core::shut_item_menu) { return true }
+        if self.typing.is_none() && self.core.tip_held() { self.let_go(cx); return true }
         if self.typing.is_none() { return false }
         self.tell_box("press", "Escape", cx);
         self.tell_box("blur", "", cx);

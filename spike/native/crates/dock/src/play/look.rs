@@ -63,6 +63,10 @@ pub struct Look {
     pub wheel: bool,
     /// Its card, as the page laid it out while it's open.
     pub card: Option<super::picture::Picture>,
+    /// The page holds its card open: "click" or "key".
+    pub held: Option<String>,
+    /// Its window is open.
+    pub up: bool,
     /// A count of new things: going up brings a dismissed icon back.
     pub wake: u32,
 }

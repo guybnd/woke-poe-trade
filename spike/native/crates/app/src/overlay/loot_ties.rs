@@ -25,6 +25,7 @@ fn page_of(w: &Value, poe2: bool) -> Value {
     let mine = if w["fieldsGame"].as_str().unwrap_or("poe1") == here { w } else { &w["byGame"][here] };
     let mut out = json!({ "folder": mine["folder"].as_str().unwrap_or("") });
     if mine["fallbackAreaLevel"].is_number() { out["fallbackAreaLevel"] = mine["fallbackAreaLevel"].clone() }
+    for k in woke_filter_ui::HOTKEYS { if w[k].is_string() { out[k] = w[k].clone() } }
     for k in ["reloadViaChat", "reloadWhenSafe"] { if w[k].is_boolean() { out[k] = w[k].clone() } }
     out
 }
@@ -58,6 +59,7 @@ impl Overlay {
     }
     /// The settings changed: the filter's page, or the build in use.
     pub(super) fn loot_settings(&mut self, cx: &mut Context<Self>) {
+        self.offer_build();
         let Some(f) = self.filter.clone() else { return };
         let page = page_of(self.settings.borrow().widget("woke-loot-filter"), self.two());
         f.update(cx, |f, cx| f.page_settings(&page, cx));
@@ -128,6 +130,9 @@ mod tests {
         assert_eq!(page_of(&one, true), json!({ "folder": "C:\\Two", "reloadViaChat": false }));
         let two = json!({ "folder": "C:\\Two", "fieldsGame": "poe2", "byGame": { "poe1": { "folder": "C:\\One" } } });
         assert_eq!((page_of(&two, true), page_of(&two, false)), (json!({ "folder": "C:\\Two" }), json!({ "folder": "C:\\One" })));
+        // Its keys are both games' alike.
+        let three = json!({ "folder": "", "sampleHotkey": "Alt + G", "reloadHotkey": null, "fieldsGame": "poe2" });
+        assert_eq!((page_of(&three, false), page_of(&three, true)), (json!({ "folder": "", "sampleHotkey": "Alt + G" }), json!({ "folder": "", "sampleHotkey": "Alt + G" })));
         // Never set, or never read by the page yet.
         assert_eq!(page_of(&Value::Null, true), json!({ "folder": "" }));
     }

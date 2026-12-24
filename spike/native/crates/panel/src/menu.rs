@@ -142,6 +142,7 @@ impl Panel {
             ("magic-menu", _) => self.open_magic_menu(gpui::point(px(60.), px(60.)), cx),
             ("tour", _) => { self.start_tour(); cx.notify() }
             ("next", _) => self.tour_next(cx),
+            ("flash", _) => if let Some(s) = super::flash::SPOTS.iter().find(|s| **s == text) { self.flash(s, cx) },
             ("details", _) => { self.details = !self.details; cx.notify() }
             ("hidden", _) => { self.hidden_too = !self.hidden_too; self.changed(cx) }
             ("base", _) => self.price_as_base(cx),

@@ -36,6 +36,11 @@ the front, so nothing polls.
 
 ## To try on Windows: Settings as a whole
 
+**Don't run steps 1 to 3 yet, nor any start without `--title` on an empty
+folder.** `WOKE_NATIVE_KEPT` moves only what this app keeps. Today's app's
+settings and the game's files are asked of Windows, so an empty folder reads the
+real user's.
+
 With a settings folder of its own (`WOKE_NATIVE_KEPT`), in both games. On Linux
 all of it was compared with today's app or played with today's page; these need
 Windows.

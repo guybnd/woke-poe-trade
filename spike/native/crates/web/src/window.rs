@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
     CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, GetCookiesCompletedHandler, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, ProcessFailedEventHandler, TrySuspendCompletedHandler, take_pwstr, CallDevToolsProtocolMethodCompletedHandler,
+    NavigationStartingEventHandler, NewWindowRequestedEventHandler, CallDevToolsProtocolMethodCompletedHandler, PermissionRequestedEventHandler, ProcessFailedEventHandler, TrySuspendCompletedHandler, take_pwstr,
 };
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::{DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND, DwmEnableBlurBehindWindow};

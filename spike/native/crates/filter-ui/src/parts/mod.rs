@@ -13,6 +13,7 @@ pub mod points_ruler;
 pub mod popup;
 pub mod rank_glyph;
 pub mod rank_pick;
+pub mod reach;
 pub mod ruler;
 pub mod score_row;
 pub mod search;

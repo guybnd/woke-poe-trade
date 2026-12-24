@@ -165,6 +165,18 @@ pub fn signed(p: f64) -> String { if p > 0. { format!("+{p}") } else { format!("
 pub struct Info { pub name: Str, pub cat: Str, pub class: Option<Str>, pub defence: Option<&'static str>, pub drop: u16, pub icon: Option<String>, pub family: Option<Family>, pub exotic: bool }
 /// Every gear base and its facts: the same for as long as the game is.
 pub struct Bases { pub list: Vec<Info>, at: HashMap<Str, usize>, ours: HashMap<Str, Wk> }
+/// How a weapon is held, by its category (gear-bases.ts).
+fn held(cat: &str, poe2: bool) -> Option<&'static str> {
+    Some(match cat {
+        "Rune Dagger" | "Sceptre" | "Wand" | "TrapTool" => "Caster",
+        "Staff" => if poe2 { "Caster" } else { "2H" },
+        "Bow" | "Crossbow" => "Bow",
+        "Warstaff" | "Talisman" => "2H",
+        c if c.starts_with("Two") => "2H",
+        c if weapons(poe2).contains(&c) => "1H",
+        _ => return None,
+    })
+}
 /// Bases that only exist as one unique, whose art stands in for theirs.
 pub fn only_as(name: &str) -> Option<&'static str> { match name { "Ring" => Some("Kalandra's Touch"), "Ruby Amulet" => Some("Star of Wraeclast"), _ => None } }
 fn word(d: Defence) -> &'static str { match d { Defence::Ar => "AR", Defence::Ev => "EV", Defence::Es => "ES", Defence::ArEv => "AR/EV", Defence::ArEs => "AR/ES", Defence::EvEs => "EV/ES", Defence::Ward => "Ward", Defence::All => "All" } }
@@ -235,6 +247,19 @@ impl Bases {
         out.extend(b.family.map(|f| f.1.to_string()));
         if b.exotic { out.push(format!("the Exotic bases rules show it first ({})", names::tier_label(if self.ours.get(&b.name) == Some(&Wk::X1) { "exotic_valuable" } else { "exotic" }))) }
         out.join(" · ")
+    }
+    /// Armour your build doesn't wear, by its defences, and weapons it doesn't
+    /// use, by how they're held: what it wears itself and Never stay out.
+    pub fn off_build(&self, lanes: &[Lane], own: &[Str], poe2: bool) -> Vec<usize> {
+        let mine: Vec<&Info> = own.iter().filter_map(|n| Some(&self.list[self.find(n)?])).collect();
+        let wears: HashSet<&str> = mine.iter().filter_map(|i| i.defence).collect();
+        let holds: HashSet<&str> = mine.iter().filter_map(|i| held(&i.cat, poe2)).collect();
+        if wears.is_empty() && holds.is_empty() { return vec![] }
+        (0..self.list.len()).filter(|i| {
+            let b = &self.list[*i];
+            if lanes[*i] == Lane::Never || own.contains(&b.name) { return false }
+            !wears.is_empty() && b.defence.is_some_and(|d| !wears.contains(d)) || !holds.is_empty() && held(&b.cat, poe2).is_some_and(|h| !holds.contains(h))
+        }).collect()
     }
     /// The picture of a list: its best ranked base with art.
     pub fn top_art(&self, list: &[usize], lanes: &[Lane]) -> Option<&str> {
@@ -326,6 +351,18 @@ mod tests {
         assert_eq!((b.lanes(&gear, &w), w.bases.len()), (vec![Lane::R3, Lane::Never], 1));
         reset(&mut gear, &mut w);
         assert_eq!((b.lanes(&gear, &w), moved_count(&gear, &w)), (vec![Lane::R2, Lane::Top], 0));
+    }
+    #[test]
+    fn what_the_build_does_not_use() {
+        let mut b = board(&[("Hat", 60, Wk::R2, false), ("Hood", 60, Wk::R2, false), ("Bow", 1, Wk::R3, false), ("Rod", 1, Wk::R3, false), ("Ring", 1, Wk::R3, false)]);
+        for (i, (cat, def)) in [("Helmet", Some("AR")), ("Helmet", Some("EV")), ("Bow", None), ("Staff", None), ("Ring", None)].into_iter().enumerate() { (b.list[i].cat, b.list[i].defence) = (cat.into(), def) }
+        let lanes = vec![Lane::R1; 5];
+        let own = |l: &[&str]| l.iter().map(|n| Str::from(*n)).collect::<Vec<_>>();
+        assert_eq!(b.off_build(&lanes, &own(&["Hat", "Rod"]), false), [1, 2]);
+        // Only armour known: every weapon stays. Nothing known: no button.
+        assert_eq!(b.off_build(&lanes, &own(&["Hood"]), true), [0]);
+        assert!(b.off_build(&lanes, &own(&["Ring"]), true).is_empty() && b.off_build(&[Lane::Never; 5], &own(&["Hat", "Rod"]), false).is_empty());
+        assert_eq!([held("Staff", true), held("Staff", false), held("Spear", true), held("Shield", true)], [Some("Caster"), Some("2H"), Some("1H"), None]);
     }
     #[test]
     fn extra_scores() {

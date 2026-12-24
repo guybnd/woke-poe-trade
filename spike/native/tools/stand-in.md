@@ -42,7 +42,8 @@ the Toolkit icon that has to show when PoE 2's files are missing. Read these fir
 If 1b fails, the later lines about the box fail with it. The rest still counts.
 
 What it covers: a click on a place, one beside it, typing in a box and Enter;
-Alt held alone; F5 once, held and twice; the clipboard put back, text and
+Alt held alone; F5 once, held and twice; different lines close together, a
+double click, and more searches than can go out in time; the clipboard put back, text and
 picture; a page's stash search with the game in front and with the overlay open,
 Shift held; nothing typed with another program in front; an item key with Alt
 held; no item under the mouse; hide all; Back beside everything. On the dock's

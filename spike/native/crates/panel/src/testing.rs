@@ -1047,3 +1047,136 @@ mod header {
         }
     }
 }
+
+/// The trade allowance with the app's own count: the PoE 2 stash sync's share, and its pause.
+mod allowance {
+    use super::*;
+    use crate::frame::Framed;
+    use serde_json::{Value, json};
+    use std::sync::Mutex;
+
+    #[gpui::test]
+    fn the_stash_sync_can_be_paused(cx: &mut TestAppContext) {
+        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
+            let paused = Arc::new(Mutex::new(false));
+            let p = paused.clone();
+            let ask: crate::allowance::Ask = Arc::new(move |op, args| Some(match op {
+                "trade-allowance" => json!({ "at": 1000, "search": { "readAt": 1000, "blockedUntil": 9000, "fullest": { "hits": 5, "max": 5, "period": 10 } },
+                    "usage": [{ "period": 10, "byTool": { "price-check": { "searches": 3, "fetches": 0 }, "stash-sync": { "searches": 2, "fetches": 0 } }, "byType": [] }] }),
+                "poe2-stash-sync-pause" => {
+                    if let Some(m) = args["minutes"].as_f64() { *p.lock().unwrap() = m > 0. }
+                    json!({ "pausedUntil": if *p.lock().unwrap() { json!(3_601_000) } else { Value::Null } })
+                }
+                _ => json!({}),
+            }));
+            let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            let settle = |o: &mut Open| { o.cx.executor().advance_clock(Duration::from_secs(6)); o.cx.run_until_parked() };
+            let mut o = o;
+            o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); cx.notify() });
+            settle(&mut o);
+            let line = |o: &Open| o.panel.read_with(o.cx, |p, _| p.frame.traffic().unwrap());
+            assert_eq!(line(&o).why().unwrap(), ("5 searches in 10 s (limit 5): 3 price checks, 2 stash sync.".into(), 2));
+            // Only PoE 2 has a stash sync.
+            assert_eq!(line(&o).sync.is_some(), game == Game::Poe2);
+            if game == Game::Poe1 { continue }
+            for (minutes, left) in [(60, 3_600_000.), (0, 0.)] {
+                o.panel.update(o.cx, |p, cx| p.ask_app("poe2-stash-sync-pause", json!({ "minutes": minutes }), cx));
+                o.cx.run_until_parked();
+                assert_eq!(line(&o).sync.unwrap().paused_for, left);
+            }
+            assert!(!*paused.lock().unwrap());
+        }
+    }
+
+    /// Size steps the window's text size and stops at the ends.
+    #[gpui::test]
+    fn the_look_menu_says_a_new_size(cx: &mut TestAppContext) {
+        assert_eq!([(16., 1.), (32., 1.), (10., -1.), (31.5, 1.)].map(|(at, by)| crate::frame::sized(at, by)), [17., 32., 10., 32.]);
+        let mut o = open(Game::Poe1, &item(Game::Poe1, "rare-ring"), empty(), |p, _| p, cx);
+        o.step("look");
+    }
+}
+
+mod shown {
+    use super::*;
+    use super::super::{flash, item_tip::inspect::{self, Say}};
+    use gpui::{Context, Modifiers, Render, Window, div, point, prelude::*, px, size};
+
+    struct Rows(Arc<GameData>);
+    impl Render for Rows {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let row = |id: &'static str| div().id(id).w(px(80.)).h(px(20.)).tooltip(super::super::by_name::name_tip(&self.0, "Headhunter"));
+            div().size_full().child(row("one")).child(div().h(px(560.))).child(row("two"))
+        }
+    }
+    fn shows(cx: &mut VisualTestContext) -> bool {
+        cx.run_until_parked();
+        cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) });
+        cx.debug_bounds("item-tip").is_some()
+    }
+    fn alt_keeps_a_tooltip(game: Game, keyword: bool, cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        super::super::item_tip::set_data_root(public());
+        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        super::super::related::read_tips(&data);
+        let (_, cx) = cx.add_window_view(|_, _| Rows(data));
+        cx.simulate_resize(size(px(1200.), px(800.)));
+        let (one, two, off, alt) = (point(px(20.), px(10.)), point(px(20.), px(590.)), point(px(900.), px(700.)), Modifiers::alt());
+        let hover = |cx: &mut VisualTestContext| {
+            cx.simulate_mouse_move(one, None, Modifiers::none());
+            cx.executor().advance_clock(Duration::from_millis(600));
+            assert!(shows(cx));
+        };
+        hover(cx);
+        cx.simulate_mouse_move(off, None, Modifiers::none());
+        assert!(!shows(cx), "it goes with the pointer");
+        hover(cx);
+        let at = cx.debug_bounds("item-tip").unwrap();
+        for p in [off, two] {
+            cx.simulate_mouse_move(p, None, alt);
+            cx.executor().advance_clock(Duration::from_millis(600));
+            assert!(shows(cx), "Alt keeps it");
+            assert_eq!(cx.debug_bounds("item-tip"), Some(at), "where it was, whatever row is under the pointer");
+        }
+        let mut said = vec![];
+        let (mut x, mut y) = (at.left(), at.top());
+        while y < at.bottom() {
+            while x < at.right() {
+                cx.simulate_mouse_move(point(x, y), None, alt);
+                shows(cx);
+                if let Some(s) = inspect::open() { if !said.contains(&s) { said.push(s) } }
+                x += px(25.);
+            }
+            (x, y) = (at.left(), y + px(12.));
+        }
+        assert_eq!(said.iter().any(|s| matches!(&**s, Say::Keyword { term, means } if !term.is_empty() && !means.is_empty() && !means.contains('['))), keyword, "{said:?}");
+        cx.simulate_mouse_move(off, None, Modifiers::none());
+        assert!(!shows(cx), "and it goes with Alt");
+        assert!(inspect::open().is_none());
+    }
+    #[gpui::test]
+    fn alt_keeps_a_tooltip_poe1(cx: &mut TestAppContext) { alt_keeps_a_tooltip(Game::Poe1, false, cx) }
+    #[gpui::test]
+    fn alt_keeps_a_tooltip_poe2(cx: &mut TestAppContext) { alt_keeps_a_tooltip(Game::Poe2, true, cx) }
+
+    /// A part below the window's edge is scrolled to, flashed, and left alone after.
+    fn show_me(game: Game, name: &str, cx: &mut TestAppContext) {
+        let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(500.), px(260.)));
+        o.cx.run_until_parked();
+        o.panel.update(o.cx, |p, cx| p.flash("add-mod", cx));
+        let (end, mut flashed) = (Instant::now() + Duration::from_secs(8), false);
+        while flash::now().is_some() {
+            assert!(Instant::now() < end, "never ends");
+            o.cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) });
+            flashed |= flash::now() == Some(true);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(flashed);
+        assert!(o.panel.read_with(o.cx, |p, _| p.scroll.offset().y) < px(0.), "scrolled to it");
+    }
+    #[gpui::test]
+    fn show_me_poe1(cx: &mut TestAppContext) { show_me(Game::Poe1, "rare-body-armour-tiers", cx) }
+    #[gpui::test]
+    fn show_me_poe2(cx: &mut TestAppContext) { show_me(Game::Poe2, "HighDamageRareItem", cx) }
+}

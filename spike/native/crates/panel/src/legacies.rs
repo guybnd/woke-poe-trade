@@ -41,7 +41,7 @@ impl Panel {
                 .on_click(cx.listener(|this, _, _, cx| this.change_legacies(cx, |f| f.disabled = !f.disabled))))
             .children(summary).child(div().flex_1())
             .child(small().flex_none().child(format!("{}/{LEGACY_SLOTS}", f.picks.len())));
-        let mut out = frame().child(head);
+        let mut out = frame().relative().child(head).children(super::flash::mark("mageblood-lookup"));
         if open {
             let mut tiles: Vec<AnyElement> = LEGACIES.iter().map(|&l| self.legacy_tile(&f, l, cx)).collect();
             tiles.push(self.copies_tile(&f, cx));

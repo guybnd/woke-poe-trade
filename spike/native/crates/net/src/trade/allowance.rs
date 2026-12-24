@@ -2,6 +2,7 @@
 //! and which checks used them. Times are milliseconds on the caller's clock.
 use crate::http::Headers;
 use crate::js;
+use serde_json::Value;
 use std::collections::VecDeque;
 use woke_core::ParsedItem;
 use woke_core::parser::item::ItemRarity;
@@ -88,33 +89,125 @@ impl Ledger {
         Allowance { search: at(&self.search), fetch: at(&self.fetch) }
     }
 
+    /// What this app's own price checks used, as the card reads it.
+    pub fn traffic(&self, now: f64) -> Traffic {
+        let uses = self.snapshot(now);
+        let usage = Kind::ALL.iter().filter_map(|k| uses.of(*k)?.fullest).map(|w| {
+            let mut u = Usage { period: w.period, ..Default::default() };
+            for c in self.calls.iter().filter(|c| now - c.at < w.period * 1000.) {
+                let n = usize::from(c.kind == Kind::Fetch);
+                u.by_tool[0][n] += 1;
+                if c.about.is_empty() { continue }
+                let i = u.by_type.iter().position(|t| t.1 == c.about).unwrap_or_else(|| { u.by_type.push((Tool::PriceCheck, c.about.clone(), [0, 0])); u.by_type.len() - 1 });
+                u.by_type[i].2[n] += 1;
+            }
+            u
+        }).collect();
+        Traffic { now, uses, usage, sync: None }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tool { PriceCheck, StashSync, Other }
+impl Tool {
+    pub const ALL: [Tool; 3] = [Tool::PriceCheck, Tool::StashSync, Tool::Other];
+    pub fn label(self) -> &'static str { ["Price check", "Stash sync", "Other tools"][self as usize] }
+}
+
+/// The calls of one window's length: searches and reads, by tool and by what they were for.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Usage { period: f64, by_tool: [[usize; 2]; 3], by_type: Vec<(Tool, String, [usize; 2])> }
+
+/// PoE 2's stash sync, while it is on.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sync { /** Milliseconds; 0: it runs. */ pub paused_for: f64, /** Kinds left out of it. */ pub excluded: Vec<String>, /** Every kind that can be, and its name. */ pub labels: Vec<(String, String)> }
+
+/// The allowance and who used it: the price check, the stash sync, the other tools.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Traffic { now: f64, pub uses: Allowance, usage: Vec<Usage>, pub sync: Option<Sync> }
+
+/// The app's answer to "trade-allowance", which counts every tool's calls.
+impl From<&Value> for Traffic {
+    fn from(v: &Value) -> Traffic {
+        let now = v["at"].as_f64().unwrap_or(0.);
+        let one = |k: &Value| k.is_object().then(|| {
+            let w = &k["fullest"];
+            let span = || Some(Span { hits: w["hits"].as_f64()?, max: w["max"].as_f64()?, period: w["period"].as_f64()? });
+            Use { fullest: span(), read_at: k["readAt"].as_f64().unwrap_or(now), blocked_for: k["blockedUntil"].as_f64().map_or(0., |b| (b - now).max(0.)) }
+        });
+        let count = |c: &Value| ["searches", "fetches"].map(|k| c[k].as_u64().unwrap_or(0) as usize);
+        let usage = v["usage"].as_array().into_iter().flatten().map(|u| Usage {
+            period: u["period"].as_f64().unwrap_or(0.),
+            by_tool: ["price-check", "stash-sync", "other"].map(|t| count(&u["byTool"][t])),
+            by_type: u["byType"].as_array().into_iter().flatten().filter_map(|t| {
+                let tool = if t["tool"] == "stash-sync" { Tool::StashSync } else { Tool::PriceCheck };
+                Some((tool, t["key"].as_str()?.to_string(), count(t)))
+            }).collect(),
+        }).collect();
+        Traffic { now, uses: Allowance { search: one(&v["search"]), fetch: one(&v["fetch"]) }, usage, sync: None }
+    }
+}
+
+impl Traffic {
+    fn used(&self, period: f64) -> Usage { self.usage.iter().find(|u| u.period == period).cloned().unwrap_or_default() }
+
+    /// When it was read, on its own clock.
+    pub fn now(&self) -> f64 { self.now }
     /// The hover card of one kind.
-    pub fn card(&self, kind: Kind, now: f64) -> Option<Card> {
-        let now_all = self.snapshot(now);
-        let k = now_all.of(kind)?;
+    pub fn card(&self, kind: Kind) -> Option<Card> {
+        let k = self.uses.of(kind)?;
         let window = k.fullest?;
-        let mut total = 0;
-        // (what, reads or searches, searches)
-        let mut types: Vec<(String, usize, usize)> = vec![];
-        for c in self.calls.iter().filter(|c| now - c.at < window.period * 1000.) {
-            let mine = usize::from(c.kind == kind);
-            total += mine;
-            if c.about.is_empty() { continue }
-            let i = types.iter().position(|t| t.0 == c.about).unwrap_or_else(|| { types.push((c.about.clone(), 0, 0)); types.len() - 1 });
-            types[i].1 += mine;
-            types[i].2 += usize::from(c.kind == Kind::Search);
-        }
-        types.retain(|t| t.1 > 0);
-        types.sort_by(|a, b| b.1.cmp(&a.1));
+        let used = self.used(window.period);
+        let of = kind as usize;
+        let on = self.sync.is_some();
+        let tools: Vec<_> = Tool::ALL.iter().map(|t| (*t, used.by_tool[*t as usize][of]))
+            .filter(|(t, n)| *n > 0 || *t == Tool::PriceCheck || (*t == Tool::StashSync && on)).collect();
+        let sync = self.sync.clone().unwrap_or_default();
+        let mut types: Vec<_> = used.by_type.iter().filter(|t| t.2[of] > 0).map(|(tool, key, n)| {
+            let mine = *tool == Tool::StashSync;
+            let named = sync.labels.iter().find(|l| mine && l.0 == *key).map(|l| l.1.clone());
+            let excluded = mine && sync.excluded.contains(key);
+            TypeRow { tool: *tool, key: key.clone(), can_exclude: named.is_some() && !excluded, label: named.unwrap_or_else(|| key.trim_start_matches('=').into()), n: n[of], searches: n[0], excluded }
+        }).collect();
+        types.sort_by_key(|t| std::cmp::Reverse(t.n));
         types.truncate(6);
         let level = if k.blocked_for > 0. { Level::Bad } else { level_of(window.share()) };
-        let advice = types.first().filter(|_| level != Level::Ok).map(|(about, n, searches)| {
-            let name = about.trim_start_matches('=');
-            let line = if kind == Kind::Fetch { format!("{name}: {n} {} from {searches} price {}.", kind.unit(*n), if *searches == 1 { "check" } else { "checks" }) }
-                else { format!("{name}: {n} {}.", kind.unit(*n)) };
-            (format!("{name} {n}"), line)
-        });
-        Some(Card { kind, window, level, clears_in: (k.read_at + window.period * 1000. - now).max(0.), blocked_for: k.blocked_for, total, types: types.into_iter().map(|t| (t.0, t.1)).collect(), advice })
+        let ours: usize = tools.iter().map(|t| t.1).sum();
+        let synced = used.by_tool[Tool::StashSync as usize][of];
+        let mut tips = vec![];
+        if level != Level::Ok {
+            if synced > 0 && synced * 3 >= ours {
+                let top = types.iter().find(|t| t.tool == Tool::StashSync);
+                let most = top.map_or(String::new(), |t| format!(", most on {} ({})", t.label.to_lowercase(), t.n));
+                tips.push(Tip {
+                    sync: true, exclude: top.filter(|t| t.can_exclude).map(|t| (t.key.clone(), t.label.to_lowercase())),
+                    line: format!("Stash sync used {synced} of these {}{most}. Exclude a type below, or pause the sync.", js::num(window.hits)),
+                    short: format!("sync {synced}{}", top.map_or(String::new(), |t| format!(" \u{b7} {} {}", t.label.to_lowercase(), t.n))),
+                });
+            }
+            if let Some(TypeRow { tool: Tool::PriceCheck, label, n, searches, .. }) = types.first() {
+                let line = if kind == Kind::Fetch { format!("{label}: {n} {} from {searches} price {}.", kind.unit(*n), if *searches == 1 { "check" } else { "checks" }) }
+                    else { format!("{label}: {n} {}.", kind.unit(*n)) };
+                tips.push(Tip { sync: false, exclude: None, line, short: format!("{label} {n}") });
+            }
+        }
+        Some(Card { kind, window, level, clears_in: (k.read_at + window.period * 1000. - self.now).max(0.), blocked_for: k.blocked_for, tools, types, tips })
+    }
+
+    /// Under the "Retry after" error: "16 searches in 60 s (limit 15): 11 price checks, 4 stash sync, 1 other.",
+    /// and how many of them the stash sync made.
+    pub fn why(&self) -> Option<(String, usize)> {
+        let kind = self.uses.worst()?;
+        let w = self.uses.of(kind)?.fullest?;
+        let used = self.used(w.period).by_tool.map(|t| t[kind as usize]);
+        let parts: Vec<_> = Tool::ALL.iter().map(|t| (*t, used[*t as usize])).filter(|t| t.1 > 0).map(|(t, n)| match (t, kind) {
+            (Tool::PriceCheck, Kind::Search) => format!("{n} price {}", if n == 1 { "check" } else { "checks" }),
+            (Tool::PriceCheck, Kind::Fetch) => format!("{n} by price check"),
+            (Tool::StashSync, _) => format!("{n} stash sync"),
+            (Tool::Other, _) => format!("{n} other"),
+        }).collect();
+        let head = format!("{} {} in {} (limit {})", js::num(w.hits), kind.unit(w.hits as usize), period_label(w.period), js::num(w.max));
+        Some((if parts.is_empty() { format!("{head}.") } else { format!("{head}: {}.", parts.join(", ")) }, used[1]))
     }
 }
 
@@ -164,12 +257,16 @@ pub struct Card {
     pub clears_in: f64,
     pub blocked_for: f64,
     /// Calls of this app in the window.
-    pub total: usize,
-    /// By item type; "=Name" is one item.
-    pub types: Vec<(String, usize)>,
-    /// The chip's words, and its hover.
-    pub advice: Option<(String, String)>,
+    pub tools: Vec<(Tool, usize)>,
+    pub types: Vec<TypeRow>,
+    pub tips: Vec<Tip>,
 }
+/// Calls for one kind of item.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TypeRow { pub tool: Tool, /** "=Name" is one item. */ pub key: String, pub label: String, pub n: usize, searches: usize, pub can_exclude: bool, pub excluded: bool }
+/// A chip's words and its hover. `exclude`: the stash sync's most used kind, and its name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tip { pub sync: bool, pub short: String, pub line: String, pub exclude: Option<(String, String)> }
 
 /// What an item's calls count under: "Rare belts", "Skill gems", "=Mageblood".
 pub fn type_label(item: &ParsedItem) -> String {
@@ -240,10 +337,32 @@ mod tests {
             l.about = about.into();
             for _ in 0..n { l.record(Kind::Search, 200, &headers("10:60:60", "8:60:0"), 0.) }
         }
-        let c = l.card(Kind::Search, 10_000.).unwrap();
-        assert_eq!((c.total, c.level, c.clears_in), (8, Level::Bad, 50_000.));
-        assert_eq!(c.types, [("=Mageblood".to_string(), 5), ("Rare belts".to_string(), 3)]);
-        assert_eq!(c.advice, Some(("Mageblood 5".into(), "Mageblood: 5 searches.".into())));
+        let c = l.traffic(10_000.).card(Kind::Search).unwrap();
+        assert_eq!((&c.tools[..], c.level, c.clears_in), (&[(Tool::PriceCheck, 8)][..], Level::Bad, 50_000.));
+        assert_eq!(c.types.iter().map(|t| (t.label.as_str(), t.n)).collect::<Vec<_>>(), [("Mageblood", 5), ("Rare belts", 3)]);
+        assert_eq!((c.tips[0].short.as_str(), c.tips[0].line.as_str()), ("Mageblood 5", "Mageblood: 5 searches."));
+        assert_eq!(l.traffic(10_000.).why(), Some(("8 searches in 1 min (limit 10): 8 price checks.".into(), 0)));
+    }
+    /// The app's count has every tool in it, the PoE 2 stash sync's kinds of item too.
+    #[test]
+    fn the_stash_sync_has_its_share() {
+        let count = |s: u32, f: u32| serde_json::json!({ "searches": s, "fetches": f });
+        let mut t = Traffic::from(&serde_json::json!({
+            "at": 100_000, "fetch": null,
+            "search": { "readAt": 90_000, "blockedUntil": 130_000, "fullest": { "hits": 16, "max": 15, "period": 60 } },
+            "usage": [{ "period": 60, "byTool": { "price-check": count(1, 4), "stash-sync": count(9, 9), "other": count(6, 0) },
+                "byType": [{ "tool": "stash-sync", "key": "gem", "searches": 7, "fetches": 9 }, { "tool": "price-check", "key": "Rare belts", "searches": 1, "fetches": 4 }] }],
+        }));
+        assert_eq!(t.why(), Some(("16 searches in 1 min (limit 15): 1 price check, 9 stash sync, 6 other.".into(), 9)));
+        t.sync = Some(Sync { labels: vec![("gem".into(), "Skill gems".into())], ..Default::default() });
+        let c = t.card(Kind::Search).unwrap();
+        assert_eq!((c.tools.len(), c.blocked_for, c.clears_in), (3, 30_000., 50_000.));
+        assert!(c.types[0].can_exclude && !c.types[1].can_exclude);
+        assert_eq!(c.tips.len(), 1);
+        assert_eq!((c.tips[0].short.as_str(), c.tips[0].exclude.clone()), ("sync 9 \u{b7} skill gems 7", Some(("gem".into(), "skill gems".into()))));
+        t.sync.as_mut().unwrap().excluded.push("gem".into());
+        let c = t.card(Kind::Search).unwrap();
+        assert!(c.types[0].excluded && c.tips[0].exclude.is_none());
     }
     #[test]
     fn words() {

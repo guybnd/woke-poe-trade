@@ -6,6 +6,7 @@ use super::Overlay;
 use gpui::prelude::FluentBuilder as _;
 use gpui::*;
 use serde_json::{Value, json};
+use woke_setup::takeover::{self, Problem};
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, tip};
 
@@ -20,12 +21,16 @@ pub(super) struct Notices {
     /// Every key pressed in the game goes to the log, whose end shows over it.
     pub keys: bool,
     pub left_open: LeftOpen,
+    /// Today's settings didn't all come over.
+    takeover: Option<Problem>,
 }
 /// Settings was opened and the game is in front since: how to get back to it.
 /// Once an opening, as today: the overlay opened again, it's known.
 #[derive(Default)]
 pub(super) struct LeftOpen { open: bool, active: bool, due: bool, pub on: bool }
 impl LeftOpen {
+    /// A page asks for a file: its window may well come up behind the game.
+    pub fn pick(&mut self) { self.due = true }
     /// True when it comes or goes.
     pub fn now(&mut self, open: bool, active: bool) -> bool {
         if std::mem::replace(&mut self.open, open) != open { self.due = open }
@@ -54,6 +59,8 @@ impl Overlay {
     pub(super) fn look_for_crash(&self, cx: &mut Context<Self>) {
         let host = self.host.clone();
         let asked = cx.background_spawn(async move { host.ask("crash-pending", &json!({})) });
+        let over = cx.background_spawn(async { takeover::problem(&crate::paths::kept()).filter(|p| !p.closed) });
+        cx.spawn(async move |this, cx| if let Some(p) = over.await { let _ = this.update(cx, |this, cx| { this.notices.takeover = Some(p); cx.notify() }); }).detach();
         cx.spawn(async move |this, cx| {
             let Some(Ok(text)) = asked.await else { return };
             let Ok(c) = serde_json::from_str::<Value>(&text) else { return };
@@ -105,8 +112,14 @@ impl Overlay {
                 .child(button("crash-report").child("Report…").tooltip(tip("Opens a pre-filled GitHub issue you can read and edit before sending")).on_click(cx.listener(|this, _, _, cx| this.crash_done(true, cx))))
                 .child(button("crash-dismiss").child("Dismiss").on_click(cx.listener(|this, _, _, cx| this.crash_done(false, cx))))
         });
-        if update.is_none() && config.is_none() && crash.is_none() { return None }
-        Some(div().absolute().top(px(36.)).left_0().right_0().flex().flex_col().items_center().gap(px(6.)).children(update).children(config).children(crash))
+        let takeover = n.takeover.as_ref().map(|p| {
+            let text = if p.partly { "Some of your old settings didn't come over" } else { "Your old settings didn't come over" };
+            pill("notice-takeover", '\u{f06a}', DOWN, text.into()).tooltip(tip(p.why.clone()))
+                .child(button("takeover-again").child("Try again").tooltip(tip("Restarts the app and copies them once more. What you set here since is kept in a folder beside it.")).on_click(cx.listener(|this, _, _, cx| { takeover::ask(&crate::paths::kept()); this.end(true, cx) })))
+                .child(button("takeover-dismiss").child("Dismiss").tooltip(tip("The menu of the icon by the clock still has it")).on_click(cx.listener(|this, _, _, cx| { takeover::close(&crate::paths::kept()); this.notices.takeover = None; cx.notify() })))
+        });
+        if update.is_none() && config.is_none() && crash.is_none() && takeover.is_none() { return None }
+        Some(div().absolute().top(px(36.)).left_0().right_0().flex().flex_col().items_center().gap(px(6.)).children(update).children(config).children(takeover).children(crash))
     }
 
     pub(super) fn reminder_drawn(&self) -> Option<impl IntoElement> {
@@ -146,5 +159,12 @@ mod tests {
         assert!(!on(true, true) && !on(false, true) && !on(true, true));
         assert!(on(true, false), "opened again");
         assert!(!on(false, false), "closed meanwhile");
+        // A file is asked for, and the game comes in front meanwhile.
+        assert!(!on(false, true));
+        l.pick();
+        l.now(false, false);
+        assert!(l.on);
+        l.now(false, true);
+        assert!(!l.on);
     }
 }

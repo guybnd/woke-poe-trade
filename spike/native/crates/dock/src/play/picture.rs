@@ -1,13 +1,13 @@
 //! A card laid out by today's page, drawn here: boxes, texts, signs and
 //! pictures with their places (dock/native-card.ts). A click goes back by its number.
-use super::view::Ink;
+use super::view::{Ink, Lies};
 use gpui::{AnyElement, Bounds, Image, ImageFormat, ImageSource, Rgba, SharedString, canvas, div, img, linear_color_stop, linear_gradient, point, prelude::*, px, relative, rgba};
 use serde::{Deserialize, Deserializer};
 use std::sync::Arc;
 use woke_ui::art;
 use woke_ui::theme::*;
 use crate::FAINT;
-use woke_ui::widgets::{picture_or, tip};
+use woke_ui::widgets::{Act, picture_or, tip_acts};
 
 type Place = (f32, f32, f32, f32);
 fn colour(s: &str) -> Option<Rgba> { u32::from_str_radix(s.strip_prefix('#')?, 16).ok().map(rgba) }
@@ -58,7 +58,10 @@ pub enum Part {
     /// Colours fading into each other, each with its place from 0 to 1.
     Fade { r: Place, #[serde(deserialize_with = "stops")] stops: Vec<(f32, Rgba)>, #[serde(default)] down: bool, #[serde(default)] round: f32 },
     /// `over`: the page is told when the mouse comes and goes. `still`: it's no button.
-    Hit { r: Place, n: u32, tip: Option<SharedString>, #[serde(default)] off: bool, #[serde(default)] over: bool, #[serde(default)] still: bool },
+    /// `acts`: what the mouse does with it, "click:Fold|right:Menu"; `keys`: its shortcut.
+    Hit { r: Place, n: u32, tip: Option<SharedString>, #[serde(default)] acts: String, keys: Option<SharedString>, #[serde(default)] off: bool, #[serde(default)] over: bool, #[serde(default)] still: bool },
+    /// The wheel here is the icon's own, while its card has nothing to scroll.
+    Wheel { r: Place },
 }
 #[derive(Clone, PartialEq, Debug, Default, Deserialize)]
 pub struct Picture { /** As wide as this in a pin; else as its card. */ #[serde(default)] pub w: Option<f32>, pub h: f32, pub parts: Vec<Part>, /** It has a box to type in: that needs its window. */ #[serde(default)] pub rich: bool }
@@ -70,7 +73,7 @@ impl Picture {
     pub fn draw(&self, ink: &Ink) -> AnyElement { gpui::with_text(1., self.drawn(ink)).into_any_element() }
     fn drawn(&self, ink: &Ink) -> AnyElement {
         let at = |r: &Place| div().absolute().left(ink.px(r.0)).top(ink.px(r.1)).w(ink.px(r.2)).h(ink.px(r.3));
-        div().relative().map(|d| match self.w { Some(w) => d.w(ink.px(w)), None => d.w_full() }).h(ink.px(self.h)).children(self.parts.iter().map(|p| match p {
+        div().relative().map(|d| match self.w { Some(w) => d.w(ink.px(w)), None => d.w_full() }).h(ink.px(self.h)).when(ink.lies == Lies::InCard, |d| d.child(ink.presses())).children(self.parts.iter().map(|p| match p {
             Part::Box { r, bg, line, round } => {
                 let mut d = at(r).rounded(ink.px(*round));
                 if let Some(bg) = bg { d = d.bg(*bg) }
@@ -133,14 +136,15 @@ impl Picture {
                 let words = if v.is_empty() { div().text_color(FAINT).child(ph.clone()) } else { div().child(v.clone()) };
                 ink.over(ink.does(d.block_mouse_except_scroll().child(words), ("box", *u), "click", &n.to_string()), None).cursor_text().into_any_element()
             }
-            Part::Hit { r, n, tip: words, off, over, still } => {
+            Part::Wheel { r } => ink.steps(at(r)).into_any_element(),
+            Part::Hit { r, n, tip: words, acts, keys, off, over, still } => {
                 let d = at(r).rounded(px(2.)).block_mouse_except_scroll();
                 let d = if *off { d.id(("hit", *n)) } else {
                     let d = ink.does(d, ("hit", *n), "click", &n.to_string());
                     if *still { d.cursor_default() } else { d.hover(|s| s.bg(ACCENT_SOFT)) }
                 };
                 let d = ink.over(d, over.then_some(*n));
-                match words { Some(w) => d.tooltip(tip(w.clone())), None => d }.into_any_element()
+                match words { Some(w) => d.tooltip(tip_acts(w.clone(), Act::read(acts), keys.clone())), None => d }.into_any_element()
             }
         })).into_any_element()
     }

@@ -19,7 +19,9 @@ use crate::parts::number::number;
 use crate::parts::on;
 use crate::parts::popup::Popups;
 use crate::score_card::{self, Score};
-use gpui::{AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, DispatchPhase, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Subscription, Task, Window, bounds, canvas, div, point, prelude::*, px, size};
+use gpui::{AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, DispatchPhase, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Subscription, Task, Window, bounds, canvas, div, point, prelude::*, px, size};
+use std::cell::Cell;
+use std::rc::Rc;
 use says::{Act, Key, Says, own_edit, says, stepped};
 use std::sync::Arc;
 use std::time::Duration;
@@ -36,8 +38,14 @@ use woke_loot::weight_settings::{BaseMode, Weights};
 use woke_ui::art;
 use woke_ui::widgets::{button, picture, shaded, tip};
 
-/// 27rem.
-pub const WIDTH: f32 = 432.;
+/// 27rem, and no smaller than its keys need.
+const WIDTH: f32 = 432.;
+const LEAST: (f32, f32) = (330., 220.);
+#[derive(Clone, Copy, PartialEq)]
+enum Edge { Title, Right, Bottom, Corner }
+/// A drag: what of, the mouse, where the card was moved to and how big it was then.
+#[derive(Clone, Copy)]
+struct Grab { edge: Edge, from: Point<Pixels>, moved: Point<Pixels>, size: (f32, f32) }
 
 pub enum CardEvent {
     Close,
@@ -53,7 +61,7 @@ const TOUR: [(&str, &str); 3] = [
     ("Its step", "Press 1 to 5 to set how loud it is, 0 to hide it. The first button gives it back to its price."),
     ("Ctrl+Z", "Ctrl + Z undoes the last change."),
 ];
-const SEEN: &str = "hint-loot-filter-altf";
+const SEEN: &str = "hint-loot-filter-altf-tour";
 
 pub struct ItemCard {
     p: PageCx,
@@ -77,7 +85,12 @@ pub struct ItemCard {
     toasts: usize,
     /// How far its title bar was dragged, and a drag now: the mouse, and where it was then.
     moved: Point<Pixels>,
-    grab: Option<(Point<Pixels>, Point<Pixels>)>,
+    grab: Option<Grab>,
+    /// The size you gave it: its width, and its height once you dragged that.
+    size: (f32, Option<f32>),
+    /// Where it was last drawn, and whether it stands at the right.
+    drawn: Rc<Cell<Bounds<Pixels>>>,
+    pub right: bool,
     _subs: Vec<Subscription>,
 }
 /// How far you moved the card from where it opens, kept with the settings.
@@ -85,6 +98,20 @@ const PLACE: &str = "cardMoved";
 fn placed(f: &Filter) -> Option<Point<Pixels>> {
     let at = f.cfg.rest.get(PLACE)?;
     Some(gpui::point(px(at[0].as_f64()? as f32), px(at[1].as_f64()? as f32)))
+}
+const SIZE: &str = "cardSize";
+fn sized(f: &Filter) -> (f32, Option<f32>) {
+    let at = f.cfg.rest.get(SIZE);
+    let n = |i: usize, least: f32| at.and_then(|v| v[i].as_f64()).map(|v| (v as f32).max(least));
+    (n(0, LEAST.0).unwrap_or(WIDTH), n(1, LEAST.1))
+}
+/// A card's new size and place as an edge is dragged by `by`: the other sides
+/// stay where they are. It hangs from its middle, and from the right when it stands there.
+fn pulled(g: &Grab, by: (f32, f32), tall: Option<f32>, right: bool, most: (f32, f32)) -> ((f32, Option<f32>), Point<Pixels>) {
+    let w = if g.edge == Edge::Bottom { g.size.0 } else { (g.size.0 + by.0).min(most.0).max(LEAST.0) };
+    let h = if g.edge == Edge::Right { None } else { Some((g.size.1 + by.1).min(most.1).max(LEAST.1)) };
+    let x = if right { w - g.size.0 } else { 0. };
+    ((w, h.or(tall)), g.moved + gpui::point(px(x), px(h.map_or(0., |h| (h - g.size.1) / 2.))))
 }
 impl EventEmitter<CardEvent> for ItemCard {}
 impl Focusable for ItemCard { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
@@ -97,17 +124,17 @@ impl ItemCard {
         let subs = vec![
             cx.observe(&filter, |this, f, cx| {
                 // Where you left it, once the settings are in.
-                if this.grab.is_none() && let Some(at) = placed(f.read(cx)) { this.moved = at }
+                if this.grab.is_none() { let f = f.read(cx); (this.moved, this.size) = (placed(f).unwrap_or(this.moved), sized(f)) }
                 this.work(cx);
                 cx.notify()
             }),
             cx.observe(&popups, |_, _, cx| cx.notify()),
             cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| if let FilterEvent::Toast(t) | FilterEvent::Switched(t, _) = e { this.say(t.clone(), cx) }),
         ];
-        let moved = placed(filter.read(cx)).unwrap_or_default();
+        let (moved, size) = (placed(filter.read(cx)).unwrap_or_default(), sized(filter.read(cx)));
         ItemCard {
             p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: None, found: None, of: None, older: None, finding: None, stamp: None, score: None, says: None,
-            trail: None, tour: 0, toast: None, toasts: 0, moved, grab: None, _subs: subs,
+            trail: None, tour: 0, toast: None, toasts: 0, moved, grab: None, size, drawn: Rc::default(), right: false, _subs: subs,
         }
     }
     /// Another item under the mouse.
@@ -135,6 +162,35 @@ impl ItemCard {
             let _ = this.update(cx, |this, cx| if this.toast.as_ref().is_some_and(|t| t.1 == n) { this.toast = None; cx.notify() });
         }).detach();
         cx.notify();
+    }
+
+    // ---- its size and place ----
+
+    fn hold(&mut self, edge: Edge, e: &MouseDownEvent, cx: &mut Context<Self>) {
+        // Twice on the title: back to its own size and place.
+        if edge == Edge::Title && e.click_count == 2 {
+            (self.grab, self.moved, self.size) = (None, Point::default(), (WIDTH, None));
+            self.keep(cx);
+            return cx.notify();
+        }
+        let b = self.drawn.get().size;
+        self.grab = Some(Grab { edge, from: e.position, moved: self.moved, size: (b.width.into(), b.height.into()) });
+        cx.notify();
+    }
+    fn pull(&mut self, g: &Grab, to: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
+        let by = to - g.from;
+        if g.edge == Edge::Title { self.moved = g.moved + by } else {
+            let screen = window.viewport_size();
+            (self.size, self.moved) = pulled(g, (by.x.into(), by.y.into()), self.size.1, self.right, (f32::from(screen.width) - 16., f32::from(screen.height) - 16.));
+        }
+        cx.notify();
+    }
+    fn keep(&self, cx: &mut Context<Self>) {
+        let (at, size) = ([f32::from(self.moved.x), f32::from(self.moved.y)], self.size);
+        self.p.filter.update(cx, |f, cx| if f.ready() {
+            f.keep_apart(PLACE, serde_json::json!(at), cx);
+            f.keep_apart(SIZE, serde_json::json!([size.0, size.1]), cx);
+        });
     }
 
     // ---- facts ----
@@ -227,7 +283,8 @@ impl ItemCard {
         self.p.filter.update(cx, |f, cx| f.restore(&to, cx));
     }
     fn go(&mut self, cx: &mut Context<Self>) {
-        let Some(rule) = self.found.as_ref().and_then(|f| f.rule.clone()).filter(Rule::goes) else { return };
+        let Some(mut rule) = self.found.as_ref().and_then(|f| f.rule.clone()).filter(Rule::goes) else { return };
+        rule.class = self.facts().and_then(|f| f.item_class.clone());
         let row = self.found.as_ref().and_then(|f| f.row.clone());
         cx.emit(CardEvent::Open(Some((rule, row))));
     }
@@ -246,7 +303,7 @@ impl ItemCard {
             return cx.stop_propagation();
         }
         // A box being typed in takes its own keys.
-        if m.modified() || e.is_held || !self.focus.is_focused(window) { return }
+        if m.modified() || e.is_held || !self.focus.contains_focused(window, cx) || crate::parts::reach::typing(window) { return }
         match k {
             "g" => self.go(cx),
             // The card's even when it can't act now.
@@ -384,33 +441,37 @@ impl Render for ItemCard {
         let toast = self.toast.as_ref().map(|t| div().absolute().bottom(px(56.)).left_0().right_0().flex().justify_center().child(
             div().max_w(px(400.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).child(t.0.clone())));
         let (footer, banner, steps) = (self.footer(cx), self.banner(cx), new_file::steps(&self.p.filter, cx));
-        let (me, held) = (cx.entity().downgrade(), self.grab);
-        let follow = canvas(|_, _, _| (), move |_, _, window, _| {
-            let Some((from, was)) = held else { return };
+        let (me, held, drawn) = (cx.entity().downgrade(), self.grab, self.drawn.clone());
+        let follow = canvas(move |b, _, _| drawn.set(b), move |_, _, window, _| {
+            let Some(g) = held else { return };
             let up = me.clone();
-            window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| if phase == DispatchPhase::Capture { let _ = me.update(cx, |this, cx| { this.moved = was + (e.position - from); cx.notify() }); });
+            window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| if phase == DispatchPhase::Capture { let _ = me.update(cx, |this, cx| { this.pull(&g, e.position, window, cx) }); });
             window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| if phase == DispatchPhase::Capture { let _ = up.update(cx, |this, cx| {
                 let was = this.grab.take();
-                if was.is_some_and(|g| g.1 != this.moved) {
-                    let at = [f32::from(this.moved.x), f32::from(this.moved.y)];
-                    this.p.filter.update(cx, |f, cx| if f.ready() { f.keep_apart(PLACE, serde_json::json!(at), cx) });
-                }
+                if was.is_some_and(|g| g.edge != Edge::Title || g.moved != this.moved) { this.keep(cx) }
                 cx.notify()
             }); });
-        }).absolute().size_0();
-        div().id("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y).w(px(WIDTH)).pt(px(40.)).px(px(11.)).pb(px(11.)).bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
+        }).absolute().top_0().left_0().size_full();
+        let edge = |id: &'static str, edge: Edge, cursor: gpui::CursorStyle| div().id(id).absolute().occlude().cursor(cursor).on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| { this.hold(edge, e, cx); cx.stop_propagation() }));
+        let edges = [
+            edge("card-right", Edge::Right, gpui::CursorStyle::ResizeLeftRight).right_0().top(px(40.)).bottom(px(14.)).w(px(6.)),
+            edge("card-bottom", Edge::Bottom, gpui::CursorStyle::ResizeUpDown).bottom_0().left_0().right(px(14.)).h(px(6.)),
+            edge("card-corner", Edge::Corner, gpui::CursorStyle::ResizeUpLeftDownRight).right_0().bottom_0().size(px(14.)),
+        ];
+        let (wide, tall) = self.size;
+        div().id("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y).w(px(wide)).when_some(tall, |d, h| d.h(px(h)).flex().flex_col()).pt(px(40.)).px(px(11.)).pb(px(11.)).bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
             .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
             .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().top_0().left_0().size_full())
-            .child(div().relative().flex().flex_col().bg(ca(0x0a0806, 0.55)).children(banner).child(div().id("card-body").flex().flex_col().max_h(most).overflow_y_scroll().child(body)).child(footer))
+            .child(div().relative().flex().flex_col().when(tall.is_some(), |d| d.flex_1().min_h_0()).bg(ca(0x0a0806, 0.55)).children(banner).child(div().id("card-body").flex().flex_col().map(|d| if tall.is_some() { d.flex_1().min_h_0() } else { d.max_h(most) }).overflow_y_scroll().child(body)).child(footer))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(40.)));
                 art::title_bar(w, set, bar);
                 art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
             }).absolute().top_0().left_0().size_full())
-            .child(follow).child(div().id("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor_move().on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| { this.grab = Some((e.position, this.moved)); cx.notify() })).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Filter rule for this item".into())))
+            .child(follow).child(div().id("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor_move().on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| this.hold(Edge::Title, e, cx))).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Filter rule for this item".into())))
             .child(div().id("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Close))))
-            .children(toast).children(steps.map(|s| div().absolute().top(px(44.)).left_0().right_0().flex().justify_center().child(s))).child(self.p.popups.clone())
+            .children(edges).children(toast).children(steps.map(|s| div().absolute().top(px(44.)).left_0().right_0().flex().justify_center().child(s))).child(self.p.popups.clone())
     }
 }
 
@@ -443,7 +504,11 @@ pub fn land(filter: &Entity<Filter>, nav: &Entity<Nav>, rule: &Rule, row: Option
             let page = match rule.tier.as_str() { t if t.starts_with("flasktinc") => Gear::Tinctures, t if t.starts_with("flaskcharm") => Gear::Charms, t if t.starts_with("flasklm") => Gear::LifeMana, t if t.starts_with("flask") => Gear::Flasks, _ => Gear::Rares };
             nav.update(cx, |n, cx| n.pick_gear(page, cx));
         }
-        Spot::Levelling => go(Tab::Loot, Some(Loot::Levelling), None, cx),
+        Spot::Levelling => {
+            let tile = rule.class.as_ref().filter(|_| rule.kind != woke_loot::build_rules::TYPE).and_then(|c| crate::pages::levelling::tile_of(filter.read(cx), c));
+            go(Tab::Loot, Some(Loot::Levelling), None, cx);
+            nav.update(cx, |n, cx| { n.focus = tile; cx.notify() })
+        }
         Spot::Own => go(Tab::Loot, Some(Loot::OwnRules), None, cx),
         Spot::Style => go(Tab::Style, None, None, cx),
         Spot::Nowhere => return Some(format!("{} has no page of its own", woke_loot::names::rule_label(f.game, &rule.kind, &rule.tier))),
@@ -454,6 +519,14 @@ pub fn land(filter: &Entity<Filter>, nav: &Entity<Nav>, rule: &Rule, row: Option
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_pulled_edge_moves_alone() {
+        let g = |edge| Grab { edge, from: Point::default(), moved: point(px(10.), px(10.)), size: (432., 400.) };
+        assert_eq!(pulled(&g(Edge::Right), (50., 99.), None, false, (900., 900.)), ((482., None), point(px(10.), px(10.))));
+        // At the right the card hangs from that side, and it's always centred down.
+        assert_eq!(pulled(&g(Edge::Corner), (50., 40.), None, true, (900., 900.)), ((482., Some(440.)), point(px(60.), px(30.))));
+        assert_eq!(pulled(&g(Edge::Bottom), (50., -900.), None, false, (900., 900.)).0, (432., Some(LEAST.1)));
+    }
     #[test]
     fn a_name_over_its_base() {
         let f = |name: &str, base: &str, rarity: &str| Facts { name: name.into(), base_type: Some(base.into()), rarity: Some(rarity.into()), ..Default::default() };

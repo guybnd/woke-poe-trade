@@ -43,6 +43,8 @@ async function load (since: number | null): Promise<LogTail> {
       if (tail.path) return tail
     } catch {}
     if (opened === before) await pause(2500)
+    // A log opening is a try of its own, not one of the four.
+    if (opened !== before) attempt--
   }
   return { path: null, lines: [] }
 }

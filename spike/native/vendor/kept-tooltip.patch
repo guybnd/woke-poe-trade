@@ -1,0 +1,34 @@
+diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
+index 59038cff4..989479692 100644
+--- a/spike/native/vendor/gpui/src/elements/div.rs
++++ b/spike/native/vendor/gpui/src/elements/div.rs
+@@ -3974,7 +3974,8 @@ fn handle_tooltip_mouse_move(
+     let action = match active_tooltip.borrow().as_ref() {
+         None => {
+             let is_hovered = check_is_hovered(window);
+-            if is_hovered && phase.bubble() {
++            // Nor does another row take the place of one kept with Alt.
++            if is_hovered && phase.bubble() && !(window.modifiers().alt && window.tooltip_bounds.is_some()) {
+                 Action::ScheduleShow
+             } else {
+                 Action::None
+@@ -3989,7 +3990,9 @@ fn handle_tooltip_mouse_move(
+             }
+         }
+         Some(ActiveTooltip::Visible { is_hoverable, .. }) => {
++            // Alt keeps it, as the game's inspect.
+             if phase.capture()
++                && !window.modifiers().alt
+                 && !check_is_hovered(window)
+                 && (!*is_hoverable
+                     || !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)))
+@@ -4119,7 +4122,8 @@ fn handle_tooltip_check_visible_and_update(
+         CancelHide(AnyTooltip),
+     }
+ 
+-    let is_hovered = check_is_hovered(window)
++    let is_hovered = window.modifiers().alt
++        || check_is_hovered(window)
+         || (tooltip_is_hoverable && tooltip_bounds.contains(&window.mouse_position()));
+     let action = match active_tooltip.borrow().as_ref() {
+         Some(ActiveTooltip::Visible { tooltip, .. }) => {

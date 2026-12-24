@@ -79,11 +79,16 @@ export function offerMenuEntries (e: MouseEvent, entries: () => MenuEntry[]) {
   priceOffer = { event: e, entries }
   // After every handler on the way up has had the click: no menu opened, so its
   // own, unless a handler took the right-click for itself (Craft lets go of an orb).
-  setTimeout(() => {
+  settle = () => {
     if (priceOffer?.event === e && lastMenuEvent !== e && !e.defaultPrevented) openMenu(e, [])
     if (priceOffer?.event === e) priceOffer = null
-  }, 0)
+  }
+  setTimeout(settle, 0)
 }
+let settle: (() => void) | null = null
+// At once, for a click the page made itself (dock/NativeDock.vue): every
+// handler has had that, and off screen a timer takes up to a second.
+export function settleMenuOffer () { settle?.() }
 // The price unit switch's lines, set at startup (price-unit-menu.ts), so a
 // price (WPrice) needn't load the config to offer it.
 let priceMenu: (() => MenuEntry[]) | null = null
