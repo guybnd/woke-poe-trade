@@ -440,7 +440,8 @@ fn a_profile_you_switch_to_is_saved(cx: &mut TestAppContext) {
             r.act(|f, cx| f.save(cx));
             r.act(|f, cx| f.close_new_file(true, cx));
             let (first, file) = (r.filter.read_with(&r.cx, |f, _| f.profiles.active()), r.filter.read_with(&r.cx, |f, _| f.file()));
-            r.act(|f, cx| f.add_profile("Second", false, cx));
+            r.act(|f, cx| { f.add_profile("Second", false, cx); assert!(f.switching) });
+            assert!(!r.filter.read_with(&r.cx, |f, _| f.switching));
             // Written, though nobody pressed Save, and beside the first one.
             assert!(r.file().len() > 1000 && r.filter.read_with(&r.cx, |f, _| f.file()) != file);
             assert!(!r.filter.read_with(&r.cx, |f, _| f.dirty()));

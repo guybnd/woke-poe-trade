@@ -156,7 +156,7 @@ struct Kept { r: (f32, f32, f32, f32), card: picture::Picture }
 #[derive(serde::Deserialize)]
 struct PageTip { id: String, n: u32, card: picture::Picture, #[serde(default)] held: bool, #[serde(default)] words: Vec<Word>, level: Option<(f32, f32, f32)> }
 #[derive(serde::Deserialize)]
-struct Word { r: (f32, f32, f32, f32), card: picture::Picture }
+struct Word { r: (f32, f32, f32, f32), card: picture::Picture, /** How high its line about Alt + click is: a kept one has none. */ #[serde(default)] foot: f32 }
 #[derive(serde::Deserialize)]
 struct ItemMenu { id: String, card: picture::Picture }
 

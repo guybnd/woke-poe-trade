@@ -69,6 +69,8 @@ pub(crate) enum Priced {
     Varies,
 }
 impl Priced {
+    /// Which of its kinds the price is of.
+    pub fn kind(&self) -> Option<&str> { match self { Priced::One(s) => s.row.variant.as_deref(), _ => None } }
     pub fn of(t: &Ties, ns: &'static str, name: &str, poe2: bool) -> Option<Priced> {
         let shop = Shop::now(t)?;
         if ns == "UNIQUE" && is_variable(name, poe2) {

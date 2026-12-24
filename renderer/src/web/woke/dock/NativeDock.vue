@@ -134,6 +134,8 @@ onUnmounted(() => { keptChanges.disconnect() })
 
 watch(wm.active, (active) => { document.body.toggleAttribute('data-app-playing', !active) }, { immediate: true })
 onUnmounted(() => { document.body.removeAttribute('data-app-playing') })
+watch(tipPinned, (held) => { document.body.toggleAttribute('data-app-held', held) }, { immediate: true, flush: 'sync' })
+onUnmounted(() => { document.body.removeAttribute('data-app-held') })
 
 // ---- What the mouse is on over there ----
 
@@ -145,9 +147,9 @@ interface TipOut {
   n: number
   card: CardPicture
   // Held with Alt: it stays where it is and takes the mouse. The keywords open in it, each with
-  // the place of its word there.
+  // the place of its word there and the height of its last line, which a kept one hasn't.
   held?: true
-  words?: Array<{ r: number[], card: CardPicture }>
+  words?: Array<{ r: number[], card: CardPicture, foot: number }>
   // A gem's level, moved by the wheel, and how far it goes.
   level?: number[]
 }
@@ -203,7 +205,7 @@ function lookAtTip () {
     if (opened.some(k => k.style.visibility === 'hidden')) return
     now.words = opened.flatMap((k, i) => {
       const from = keywordStack.value[i]?.from.getBoundingClientRect()
-      return from ? [{ r: [from.left - at.left, from.top - at.top, from.width, from.height].map(Math.round), card: looked(whole(k).card) }] : []
+      return from ? [{ r: [from.left - at.left, from.top - at.top, from.width, from.height].map(Math.round), card: looked(whole(k).card), foot: Math.round(k.querySelector('footer')?.getBoundingClientRect().height ?? 0) }] : []
     })
   }
   const shown = gameTip.value?.content
@@ -449,8 +451,8 @@ onUnmounted(() => { ear.abort() })
 .pin { display: flex; flex-direction: column; width: max-content; min-width: calc(12rem - 24px); max-width: calc(40rem - 24px); }
 /* flow-root: a first line's margin counts as the card's own height, as in its pop-up. */
 .card { display: flow-root; color: var(--w-fg); font-size: var(--w-fs-md); }
-/* Kept on screen, or held open, only in the page's own windows. */
-:global(body:has([data-app-hover]) [data-keyword-tip] footer) { display: none; }
+/* Under a held one the app writes the line, as under all its own. */
+:global(body[data-app-held]:has([data-app-hover]) :is([data-tip="pin-hint"], [data-tip="menu-hint"])) { display: none; }
 /* The game has the keyboard: no Alt gets here. */
 :global(body[data-app-playing]:has([data-app-hover]) [data-tip="pin-hint"]) { display: none; }
 /* Laid out at once and whole, for the app to draw. */

@@ -11,8 +11,8 @@
 - The page really hidden for over 5 minutes in play: a zone change, a whisper and
   a campaign step each reach the dock at once.
 - Known differences: a line's countdown moves twice a second, not smoothly; a
-  tooltip can't be dragged off to keep it, and Alt + click doesn't hold a
-  keyword's; a slanted fade is drawn straight; a picture half scrolled away in a
+  tooltip of a card that was dragged off is a picture, so words in it no longer
+  open their own; a slanted fade is drawn straight; a picture half scrolled away in a
   pinned Craft window isn't drawn; the tooltip of a price in All tools has no
   price line; outline signs (clock, keyboard, copy) are drawn solid; small
   capitals have no letter-spacing.
@@ -65,6 +65,10 @@ With the game (or the stand-in game) in front and the overlay shut:
     beside the mouse, and Copy name puts it on the clipboard. It goes when the
     mouse leaves it and the card, and on Escape. Hold Alt over the name: the mod
     ranges show, and go when you let go. Over a gem, the wheel turns its level.
+    With Alt still held, drag the tooltip by its name: it stays where you drop
+    it after Alt goes up, a second one dropped on it snaps beside it with its own
+    lines lit, and its pin leaves it over the game. Alt + click a word: its card
+    stays too.
 19. A card taller than its frame scrolls with the wheel. On a touchpad too, and
     the wheel over an icon with levels takes one step at a time.
 20. PoE 1: Log a kill on the Boss runs card opens the form in its window.
@@ -108,6 +112,7 @@ app, so their words aren't in it: those need a place read off a picture.
 | 16 | the first zone in the log, then the next | `icon campaign` or `icon run-timer`; the step's words change |
 | 17 | overlay open, `click` `icon campaign`; shut it and press the card's key twice | the word Step done is there; the card comes with the key and goes with the second press |
 | 18 | overlay open, card with an item: `right` on its name; `down` Alt, `up` Alt | `item menu` comes and goes on Escape; a picture shows the ranges |
+| 18b | `down` Alt over such a name, `drag` the tooltip's name 200 px, `up` Alt | a picture shows it where it was dropped; its X closes it |
 | 19 | a card taller than its frame: `wheel` | its words move up |
 | 20 | PoE 1: Boss runs, `click` Log a kill | the page has the form ("Tick what this kill dropped.") |
 | 21 | start with an area already in the log | `icon loot-filter` in the first `dock where` |

@@ -48,6 +48,8 @@ fn done(a: &mut Ask, filter: &Entity<Filter>, cx: &mut gpui::Context<Ask>) {
     a.stop(cx);
 }
 
+fn chip() -> gpui::Stateful<gpui::Div> { div().id("profile").flex().items_center().gap(px(6.)).max_w(px(224.)).px(px(9.)).py(px(1.)).rounded(px(2.)).border_1().border_color(ca(0xc8a565, 0.7)).bg(ca(0xc8a565, 0.18)).num(SM).text_color(c(0xf2d79e)) }
+
 pub fn switcher(p: &PageCx, ask: &Entity<Ask>, share: &Entity<ShareBox>, cx: &App) -> AnyElement {
     let f = p.filter.read(cx);
     let a = ask.read(cx);
@@ -62,6 +64,10 @@ pub fn switcher(p: &PageCx, ask: &Entity<Ask>, share: &Entity<ShareBox>, cx: &Ap
         return div().flex().items_center().gap(px(6.)).num(SM).children(a.problem.clone().map(|t| div().text_color(WARN).child(t)))
             .child(well(true).flex().items_center().w(px(176.)).h(woke_ui::look::tall(24.)).px(px(7.)).child(field.clone()))
             .child(go(if matches!(now, Asking::Rename(_)) { "Rename" } else { "Add" })).child(stop()).into_any_element();
+    }
+    if f.switching {
+        // Not to be picked again until it's in.
+        return chip().opacity(0.6).child(icon('\u{f110}', XS)).child(div().min_w_0().truncate().child(name)).into_any_element();
     }
     let spot = Spot::default();
     let says = format!("{name} · Our filter · {}\nSaves to {}\nIn use. Click for your other profiles, or to add, rename, share or remove one.", LEVEL_NAMES[f.level()], f.file());
@@ -89,7 +95,7 @@ pub fn switcher(p: &PageCx, ask: &Entity<Ask>, share: &Entity<ShareBox>, cx: &Ap
                 menu(&inner, out)
             }));
     });
-    div().id("profile").flex().items_center().gap(px(6.)).max_w(px(224.)).px(px(9.)).py(px(1.)).rounded(px(2.)).border_1().border_color(ca(0xc8a565, 0.7)).bg(ca(0xc8a565, 0.18)).num(SM).text_color(c(0xf2d79e)).cursor_pointer()
+    chip().cursor_pointer()
         .relative().child(crate::tour::mark("profiles")).child(spot.mark()).child(div().min_w_0().truncate().child(name)).child(icon('\u{f0d7}', XS)).when(!p.popups.read(cx).is_open("profiles"), |d| d.tooltip(tip(says)))
         .on_mouse_down(gpui::MouseButton::Right, { let open = open.clone(); move |_, _, cx| open(cx) }).on_click(move |_, _, cx| open(cx)).into_any_element()
 }

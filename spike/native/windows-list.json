@@ -12,6 +12,7 @@
   "dock": "Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_NATIVE_KEPT` (the app's own), both full paths, new for each run; the app stops with code 78 without them. One start a game with `drive.mjs`, overlay shut, stand-in in front; steps of `PLAY-LATER.md`. The icons are native: places to click come from the first picture.",
   "install": "`packaging/try.sh`, then `try-all.exe .`, without the two variables. It is the stand-in app under the test app's own id: its folder, shortcuts and registry entries have names of their own beside the real ones, and it takes them away at the end. Check first that `test.json`'s id isn't a real one.",
   "guy": "One short session of Guy's, signed in, with the real game: about 20 minutes a game.",
+  "win-tests": "`cargo test --release -p woke-app` on the laptop, no window. Section 1 of TEST-ROUND.md runs it for the other Windows crates too.",
   "guy-pob": "By hand on the laptop, a normal start with its own data.",
   "eyes": "By hand on the laptop over the stand-in game, after the scripts."
  },
@@ -167,7 +168,7 @@
    "run": "check",
    "steps": "Hover a unique in Related, `down Alt`, `drag` its tooltip by the name bar and drop it; the same with a second unique, dropped on the first; `up Alt`; Escape with the mouse on each.",
    "proof": "Pictures: each stays where it's dropped with Alt up; the two stand side by side, lines the other lacks are lit; Escape shuts the one under the mouse.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -181,7 +182,7 @@
    "run": "check",
    "steps": "Drag one off, click its pin, shut the overlay. `click` on it, then `down Alt`, `click` it, `drag` it, `up Alt`.",
    "proof": "Pictures: it stays over the game. `got`: the first click is the game's; with Alt held the game gets no click and the tooltip moves. `front` stays true.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -195,7 +196,7 @@
    "run": "check",
    "steps": "Hover a mod with a keyword, `down Alt`, click the keyword, `up Alt`.",
    "proof": "Pictures: the foot says \"Alt + click: keep open\"; the keyword's card stays after Alt is up.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -207,9 +208,9 @@
     2
    ],
    "run": "dock",
-   "steps": "Drag an item's tooltip off a toolbar card, the same way.",
-   "proof": "Picture: it stays as the price check's does.",
-   "needs": "not built (toolbar thread)",
+   "steps": "Drag an item's tooltip off a toolbar card, drop a second one on it; then Alt + click a word in one that isn't dragged off yet.",
+   "proof": "Pictures: both stay side by side, the word's card stays too. Known: in one already dragged off, words don't open their card.",
+   "needs": "",
    "group": "b"
   },
   {
@@ -236,7 +237,7 @@
    "run": "check",
    "steps": "Hover Foulborn Carcass Jack, a Glorious Vanity and a Viscera in Related (`unique-carcass-jack-foulborn.txt`, `unique-glorious-vanity-historic.txt`, `viscera-molten-core.txt`).",
    "proof": "Pictures: Foulborn shows its own line; the jewel its conquerors with their keystones; the Viscera a price for each effect; a unique the cards that give it.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -249,7 +250,7 @@
    "run": "check",
    "steps": "Hover a gem named in the panel, `wheel 120`, `wheel -120`.",
    "proof": "Pictures: the level in the tooltip goes up and down, and the list behind doesn't scroll.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -263,7 +264,7 @@
    "run": "check",
    "steps": "A made-up saved stash in the kept folder (PoE 1 `stash-cache`, PoE 2 `poe2-stash` of `crates/background`; no call to the site), hover a currency in it.",
    "proof": "Picture: \"You have N\" with that number.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -277,7 +278,7 @@
    "run": "check",
    "steps": "Open a group with nothing ticked: three shots 200 ms apart. Ten checks in a row, hover the allowance circle. Click Watch on a small card.",
    "proof": "Pictures: the group's tick box changes colour between shots; the circle's card says how many wait; the small card says \"Watching\" and the item's name.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -641,6 +642,34 @@
    "group": "b"
   },
   {
+   "id": "filter-editor-keys/undo-anywhere",
+   "row": "Filter editor keys",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "filter",
+   "steps": "Change a step in the editor, click the dock so the keyboard is outside the editor, Ctrl + Z, Ctrl + Y. Then with a note's Undo on screen, Ctrl + Z.",
+   "proof": "`settings.json` goes back and forward again; with the note up it is the note's Undo that happens.",
+   "needs": "",
+   "group": "b"
+  },
+  {
+   "id": "filter-editor-keys/undo-not-taken",
+   "row": "Filter editor keys",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "filter",
+   "steps": "Editor up and a step changed: Ctrl + Z in the editor's own search box; in a tool's text box after typing `abc`; and with the overlay shut and the stand-in in front.",
+   "proof": "`settings.json` stays the same all three times; the boxes undo their own typing (`js` for the tool); the game got its Ctrl + Z (`got`).",
+   "needs": "",
+   "group": "b"
+  },
+  {
    "id": "alt-f-card",
    "row": "Alt + F card",
    "who": "script",
@@ -679,8 +708,35 @@
    "run": "filter",
    "steps": "Give it the build folder `testing/fixtures/pob` (`pob-poe2`), pick a build, open Bases; press the button that puts other bases on Never, Undo.",
    "proof": "Pictures: your bases marked; `settings.json` changes and goes back.",
-   "needs": "PoE 1's live passive points aren't built",
-   "group": "b"
+   "needs": "",
+   "group": "d"
+  },
+  {
+   "id": "your-build-in-the-filter/tests",
+   "row": "Your build in the filter",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "win-tests",
+   "steps": "The two tests in app/src/overlay/loot_ties.rs: `each_game_has_its_own_folder`, `the_build_in_use`.",
+   "proof": "Both pass. They are in woke-app, whose tests don't run on the devbox.",
+   "needs": "",
+   "group": "d"
+  },
+  {
+   "id": "your-build-in-the-filter/real-points",
+   "row": "Your build in the filter",
+   "who": "guy",
+   "games": [
+    1
+   ],
+   "run": "guy",
+   "steps": "Signed in, stash reader on, a build picked and your character's name in Campaign: read the character, then open the filter's Bases.",
+   "proof": "The set in use is the one for the passive points you really have, not the campaign's guess. Without a sign-in the script can only see the guess.",
+   "needs": "",
+   "group": "d"
   },
   {
    "id": "small-filter-bits",
@@ -831,7 +887,7 @@
    "run": "settings",
    "steps": "Click the check key's field, press Ctrl + Alt + J; press the old key, then the new one; Escape in a waiting field.",
    "proof": "The field says Ctrl + Alt + J; only the new key gives `check:`; Escape leaves the field as it was and the window open.",
-   "needs": "native-spike-windows merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -996,7 +1052,7 @@
    "run": "tools",
    "steps": "Regex builder's poe.re, Labyrinth's picture (PoE 1), the wiki and trade site tabs: click in the site, then Escape, Ctrl + W and Shift + Space.",
    "proof": "The debug port lists each site as a page of its own; picture: our window over it; each key works while the site has the keyboard.",
-   "needs": "native-spike-windows merged (cfda34c1a). Opens real public sites, not signed in",
+   "needs": "Opens real public sites, not signed in",
    "group": "d"
   },
   {
@@ -1010,7 +1066,7 @@
    "run": "guy",
    "steps": "Signed in: open the trade site in a tool.",
    "proof": "It shows your account's name.",
-   "needs": "e0cc16d4e and native-spike-windows merged",
+   "needs": "native-spike-signin 7aa5a3e60 merged",
    "group": "d"
   },
   {
@@ -1038,7 +1094,7 @@
    "run": "log",
    "steps": "No tool open for 6 minutes, then an area line and a whisper line; then end the stand-in and start it again.",
    "proof": "The dock shows both at once; after the restart it goes on without opening a tool.",
-   "needs": "native-spike-windows merged",
+   "needs": "",
    "group": "c"
   },
   {
@@ -1052,7 +1108,7 @@
    "run": "eyes",
    "steps": "Fresh start, click nothing in a tool, let a whisper line come.",
    "proof": "Listen: the sound plays the first time.",
-   "needs": "native-spike-windows merged",
+   "needs": "",
    "group": "c"
   },
   {
@@ -1569,7 +1625,7 @@
    "run": "dock",
    "steps": "Delete a row in a tool, shut the overlay, press Undo on the note.",
    "proof": "Picture of the note over the game; `js`: the row is back; the game got no click.",
-   "needs": "native-spike-windows merged",
+   "needs": "",
    "group": "b"
   },
   {

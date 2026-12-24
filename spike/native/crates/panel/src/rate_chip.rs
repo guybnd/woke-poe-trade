@@ -1,6 +1,7 @@
 //! The title bar's divine rate, and the ladder of divine fractions under it.
 use super::Market;
-use super::ninja::{coin_file, key_cap, price_text};
+use super::ninja::{coin_file, price_text};
+use woke_ui::widgets::key_cap;
 use gpui::{Bounds, Context, EventEmitter, MouseButton, MouseDownEvent, Pixels, Point, Window, anchored, canvas, deferred, div, point, prelude::*, px};
 use std::cell::Cell;
 use std::rc::Rc;

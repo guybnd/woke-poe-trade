@@ -77,6 +77,8 @@ pub enum ToolsEvent {
     Link(String),
     /// The browser takes a while to start: what it is for. None once it's there.
     Slow(Option<String>),
+    /// No tool was open for a while: the page gave back what it could.
+    Quiet,
     Log(String),
 }
 /// With no tool open for this long, memory counts for more than how fast the next one opens.
@@ -252,9 +254,10 @@ impl Tools {
         let (nap, keep) = (self.rests, self.keep);
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(if keep == Keep::Minute { Duration::from_secs(60) } else { LEAN }).await;
-            let still = this.update(cx, |this, _| {
+            let still = this.update(cx, |this, cx| {
                 if !this.resting || this.rests != nap { return false }
                 if keep == Keep::Minute { this.shut() } else if let Some(w) = &this.window { w.browser.lean() }
+                cx.emit(ToolsEvent::Quiet);
                 true
             });
             if !still.unwrap_or(false) { return }
