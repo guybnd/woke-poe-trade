@@ -413,7 +413,7 @@ fn category2(cat: &str, n: &str) -> Option<Cat> {
                 Forge2
             } else if ends(&["Artifact"]) || n == "Exotic Coinage" {
                 Exped2
-            } else if has("Essence of ") {
+            } else if has("Essence of ") || n == "Bloodbound Essence" {
                 Essences2
             } else if ends(&["Catalyst"]) {
                 Catalysts2

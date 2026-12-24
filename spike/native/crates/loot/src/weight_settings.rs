@@ -396,7 +396,7 @@ pub const NEED_MIN: f64 = 1.0 / 16.0;
 pub const NEED_MAX: f64 = 1024.0;
 const SAVED_NEED_MIN: f64 = NEED_MIN / 16.0;
 const SAVED_NEED_MAX: f64 = NEED_MAX * 16.0;
-pub const VERSION: u32 = 12;
+pub const VERSION: u32 = 13;
 pub const REF_LEVEL: usize = 3;
 pub const STAGE_NEED: [f64; 7] = [0.25, 1.0, 2.0, 4.0, 8.0, 16.0, 48.0];
 const REF: Rung = (Some(38.0), 50.0, 62.0, 80.0);
@@ -547,7 +547,7 @@ impl Weights {
             need: need_default(),
             mult: default_mult(game),
             loud: loud_default(),
-            always: vec![Xsock],
+            always: vec![Xsock, X1, X2],
             look: Looks::default(),
             flask_line: 4.0,
             line_v: 1,
@@ -715,6 +715,10 @@ pub fn normalize(w: &Value, game: Game, restored: bool) -> Weights {
             }
             if once(10.0) {
                 add(Xsock);
+            }
+            if once(13.0) {
+                add(X1);
+                add(X2);
             }
             out
         }
