@@ -69,7 +69,9 @@ export class Tally {
   constructor () { this.rows = []; this.bad = 0 }
   // Both as JSON text: same values, same order.
   same (area, what, today, native) {
-    const [a, b] = [JSON.stringify(today), JSON.stringify(native)]
+    // Half an emoji (a text cut in two) is no character to Rust: it keeps "\ufffd",
+    // which looks the same on screen. See the README.
+    const [a, b] = [today, native].map(v => JSON.stringify(v)?.replace(/\\+u(d[89a-f][0-9a-f]{2}|fffd)/gi, '\ufffd'))
     this.rows.push(area)
     if (a === b) return
     this.bad++
