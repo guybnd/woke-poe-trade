@@ -322,6 +322,8 @@ impl Play {
     // ---- the mouse on our own window ----
 
     fn hover(&mut self, s: Spot, on: bool, cx: &mut Context<Self>) {
+        // Its window is about to be opened: what that needs can be made ready.
+        if on && matches!(s, Spot::Icon("loot-filter")) { cx.emit(PlayEvent::Filter("near".into(), String::new())) }
         // While you play the game side says where the mouse is: a window that gave it back hears no leaving.
         if self.core.active && self.core.is_over(s) != on { self.with(cx, |c| c.mouse_on(s, on)); }
     }

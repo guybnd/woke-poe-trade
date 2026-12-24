@@ -19,7 +19,7 @@ impl Open<'_> {
         let (dock, cx) = cx.add_window_view(|w, cx| Dock::new(shared, w, cx));
         let all = said.clone();
         cx.update(|_, cx| cx.subscribe(&dock, move |_, e: &DockEvent, _| all.borrow_mut().push(match e {
-            DockEvent::Changed => return,
+            DockEvent::Changed | DockEvent::Near(_) => return,
             DockEvent::Open { kind, .. } => format!("open {kind}"),
             DockEvent::Close { kind, .. } => format!("close {kind}"),
             DockEvent::Paste(item) => format!("paste {item}"),
