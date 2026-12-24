@@ -238,7 +238,8 @@ impl Panel {
                     NumberBox::Row(..) | NumberBox::Add(_) | NumberBox::Pick(_) => {}
                 }
             }
-            Some(Drag::Slide { row, end, track }) => {
+            Some(Drag::Slide { row, end, track, moved }) => {
+                *moved = true;
                 let k = f64::from((e.position.x - track.left()) / track.size.width).clamp(0., 1.);
                 let (row, end) = (*row, *end);
                 self.slide(row, end, k, cx);
@@ -256,8 +257,18 @@ impl Panel {
         self.changed(cx);
     }
     pub(crate) fn drop_drag(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let drag = self.drag.take();
+        // The roll bar leaves you in the box of the end it set, to type over it.
+        if let Some(Drag::Slide { row, end, moved: true, .. }) = drag {
+            let id = NumberBox::Row(row, if end == End::Min { End2::Min } else { End2::Max });
+            let v = self.number(id);
+            if let Some((field, _)) = self.boxes.get(&id) {
+                field.update(cx, |f, cx| { f.set_value(v, cx); f.select_all_text(cx) });
+                window.focus(&field.focus_handle(cx), cx);
+            }
+        }
         // A press on a number that didn't move types in it.
-        if let Some(Drag::Number { target, drag, .. }) = self.drag.take() && !drag.moved && let Some((field, _)) = self.boxes.get(&target) {
+        else if let Some(Drag::Number { target, drag, .. }) = drag && !drag.moved && let Some((field, _)) = self.boxes.get(&target) {
             let field = field.clone();
             if let NumberBox::Row(row, end) = target {
                 if let Some(r) = self.row_mut(row) { number::focus_row(r, end.into()) }
