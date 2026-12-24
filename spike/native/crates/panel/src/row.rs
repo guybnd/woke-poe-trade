@@ -258,9 +258,12 @@ fn not_tag() -> gpui::Div {
     div().flex_none().num(XS).px(px(4.)).border_1().border_color(BAD_LINE).rounded(px(2.)).text_color(BAD_FG).child("Not")
 }
 
-/// How far a cluster jewel's notable is.
-fn ring_spot(f: &StatFilter) -> Option<gpui::Div> {
-    let (points, side) = f.cluster_spot?;
-    let side = side.map_or("", |s| match s { Side::Front => " front", Side::Middle => " middle", Side::Back => " back" });
-    Some(div().flex_none().num(XS).text_color(FAINT).child(format!("{points} pts{side}")))
+/// How far a cluster jewel's notable is, and its place on the ring.
+fn ring_spot(f: &StatFilter) -> Option<AnyElement> {
+    let ((points, side), (index, slots)) = (f.cluster_spot?, f.cluster_ring?);
+    let place = side.map_or("", |s| match s {
+        Side::Front => "Front: the nearest notable. ", Side::Middle => "Middle: between the nearest and the farthest notable. ", Side::Back => "Back: the farthest notable. ",
+    });
+    Some(super::item_tip::spot_box(&woke_price::filters::pseudo::cluster::ClusterSpot { points, side, index, slots }).h(px(18.)).label(XS).child(format!("{points} pts"))
+        .id(("spot", f.id.0 as usize)).tooltip(tip(format!("{place}{points} passives to reach it in PoB, entry included. Grey dot: the entry."))).into_any_element())
 }

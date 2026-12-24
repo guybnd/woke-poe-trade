@@ -130,7 +130,8 @@ impl Panel {
             for f in actions::rows(p.stats) {
                 facts.rows.insert(f.id, Fact {
                     quality: quality.as_ref().and_then(|q| Some((scope::tag_quality(f, q)?, !q.disabled))),
-                    fractured: actions::fractured_only_ids(f, &item).map(|_| actions::is_fractured_only(f, &item)),
+                    // The chip sits on a fractured mod's row, and on one the row's menu made fractured only.
+                    fractured: { let on = actions::is_fractured_only(f, &item); (on || actions::fractured_copy(f).is_some()).then_some(on) },
                 });
             }
             facts
