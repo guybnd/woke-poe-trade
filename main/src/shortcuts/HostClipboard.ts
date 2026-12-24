@@ -73,7 +73,7 @@ export class HostClipboard {
       let timer: NodeJS.Timeout
       const found = () => {
         const textAfter = clipboard.readText()
-        if (!isPoeItem(textAfter)) return false
+        if (!isPoeItem(textAfter) || isHalfCopied(textAfter)) return false
         clearTimeout(timer)
         this.look = undefined
         if (this.shouldRestore) this.restoreSoon(restore)
@@ -147,6 +147,13 @@ function keepImage (): NativeImage | null {
   if (!clipboard.availableFormats().some(f => f.startsWith('image/'))) return null
   const image = clipboard.readImage()
   return image.isEmpty() ? null : image
+}
+
+// A program can copy its text as 8-bit letters first and in full a moment later.
+// Electron reads what's there, and gives each letter past ASCII as U+FF80 and up,
+// which no item has ("Modifier ﾗ Life" for "Modifier — Life").
+function isHalfCopied (text: string) {
+  return /[\uFF80-\uFFFF]/.test(text)
 }
 
 function isPoeItem (text: string) {

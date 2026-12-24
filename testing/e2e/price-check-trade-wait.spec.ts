@@ -113,3 +113,37 @@ test('PoE 2: a refused search keeps the listings under a wait strip that searche
   await waitThenSearchAgain(panel, rows, 5, () => trade.searches.length, refuse, () => overlay.snap('poe2 trade wait strip'))
   await overlay.snap('poe2 after the trade wait')
 })
+
+// A search the site takes its time over: the window says so, with a clock, until the listings come.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: a slow trade site is named while the listings are awaited`, async ({ overlay }) => {
+    const { page } = overlay
+    if (game === 'poe2') await routePoe2(overlay)
+    else await fakeTrade(page)
+    let answer!: () => void
+    const answered = new Promise<void>(resolve => { answer = resolve })
+    await page.route(`**/api/${game === 'poe2' ? 'trade2' : 'trade'}/search/**`, async (route) => { await answered; await route.fallback() })
+    await overlay.boot(game === 'poe2' ? { game, patch: poe2League } : {})
+    await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-body-armour-es.txt')
+    const panel = overlay.widget('price-check')
+    await expect(panel).toContainText(game === 'poe2' ? 'total maximum Life' : 'Energy Shield', SLOW)
+    const button = panel.getByRole('button', { name: 'Search', exact: true })
+    if (await button.isVisible()) await pressButton(button)
+
+    const slow = panel.locator('[data-slow-answer]')
+    await expect(slow).toContainText(/Trade site slow to answer\s*0:0[4-9]/, SLOW)
+    await overlay.snap(`${game} trade site slow to answer`)
+    answer()
+    await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(game === 'poe2' ? 5 : 12, SLOW)
+    await expect(slow).toHaveCount(0)
+  })
+}
+
+test('a slow bulk exchange is named too', async ({ overlay }) => {
+  await overlay.page.route('**/api/trade/exchange/**', () => {})
+  await overlay.boot()
+  await overlay.copyItem('items/currency-divine.txt')
+  await expect(overlay.page.getByTestId('instant-ninja-badge')).toBeVisible(SLOW)
+  await overlay.page.keyboard.press('Space')
+  await expect(overlay.widget('price-check').locator('[data-slow-answer]')).toContainText('Trade site slow to answer', SLOW)
+})

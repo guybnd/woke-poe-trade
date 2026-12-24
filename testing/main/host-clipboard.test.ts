@@ -112,3 +112,13 @@ it('nothing copied: gives up as before, and a late copy does nothing', async () 
   expect(game.clipboard).toBe(ITEMS['PoE 1'])
   expect(vi.getTimerCount()).toBe(0)
 })
+
+it.each(Object.entries(ITEMS))('%s: copied in two steps, the 8-bit text first: the whole text is read', async (_, text) => {
+  const whole = `${text}—`
+  const read = make().readItemText()
+  game.copied(whole.replace(/[\u0080-\uFFFF]/g, '\uFF97'))
+  await told()
+  game.clipboard = whole
+  await vi.advanceTimersByTimeAsync(24)
+  expect(await read).toBe(whole)
+})
