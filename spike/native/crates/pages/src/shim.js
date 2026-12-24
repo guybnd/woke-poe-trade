@@ -4,6 +4,8 @@
 // price check asked for from inside a tool.
 (() => {
   const { key, native } = /*setup*/{ key: null, native: [] }
+  // renderer/src/web/woke/shared/native.ts reads it.
+  window.wokeNative = native
   const own = 'wss://woke.invalid/events'
   const app = window.chrome.webview
   const say = text => { app.postMessage(text) }
@@ -279,6 +281,13 @@
   const grown = new ResizeObserver(soon)
   new MutationObserver(soon).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] })
   window.addEventListener('resize', soon)
+  // The app forgets what shows when it hides the browser, and hidden there are
+  // no frames to say it changed: said anew once it's back.
+  document.addEventListener('visibilitychange', () => {
+    if (due) { cancelAnimationFrame(due); due = 0 }
+    last = ''
+    if (!document.hidden) soon()
+  })
   document.addEventListener('scroll', () => { if (sites.size) soon() }, true)
   window.addEventListener('pointerdown', () => { held = true; tell() }, true)
   for (const end of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(end, () => { held = false; soon() }, true)

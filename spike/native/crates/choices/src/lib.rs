@@ -1,0 +1,140 @@
+//! What the player chose in Settings, as the price check needs it: the league,
+//! how a search starts, and what shows. Read from the settings as saved, for
+//! either game. See README.md for the lines that connect it.
+use serde_json::{Map, Value, json};
+use woke_net::trade::leagues::Saved;
+use woke_price::filters::{Collapse, Options, magic_base::MagicBase};
+
+/// As JavaScript's `if (v)`.
+fn on(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64() != Some(0.),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
+    }
+}
+fn text(v: &Value) -> Option<String> { v.as_str().filter(|s| !s.is_empty()).map(Into::into) }
+fn texts(v: &Value) -> Option<Vec<String>> { Some(v.as_array()?.iter().filter_map(|s| s.as_str().map(Into::into)).collect()) }
+
+/// Whose name a listing shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seller { No, Account, Character }
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choices {
+    pub merchant_only: bool,
+    /// What listings are priced in; none for any currency.
+    pub currency: Option<String>,
+    pub collapse: Collapse,
+    pub stock_filter: bool,
+    /// How far around a roll a search looks, in %.
+    pub stat_range: f64,
+    pub rare_auto_tick: bool,
+    pub magic_base: MagicBase,
+    /// A check searches by itself: with the quick key, and with the one that stays open.
+    pub auto_search: bool,
+    pub auto_search_locked: bool,
+    /// What poe.ninja prices is searched on a click only.
+    pub ninja_first: bool,
+    /// And its price comes on a small card in place of the window.
+    pub ninja_card: bool,
+    pub seller: Seller,
+    /// Seconds added to each of the trade site's own waits.
+    pub latency: f64,
+    /// Marks your own listings.
+    pub account: String,
+}
+
+impl Choices {
+    /// `settings`: all of them, as saved.
+    pub fn read(settings: &Value, poe2: bool) -> Choices {
+        let check = settings["widgets"].as_array().into_iter().flatten().find(|w| w["wmType"] == "price-check").unwrap_or(&Value::Null);
+        // Saved by a version that didn't have the key yet: as a new player's.
+        let or = |key: &str, new: bool| check.get(key).map_or(new, on);
+        let magic = &check["wokeMagicBase"];
+        Choices {
+            merchant_only: or("merchantOnly", true),
+            // Each game has its own.
+            currency: text(if poe2 { &settings["woke"]["poe2"]["defaultCurrency"] } else { &check["defaultCurrency"] }),
+            collapse: if check.get("collapseListings").is_none_or(|v| v == "api") { Collapse::Api } else { Collapse::App },
+            stock_filter: or("activateStockFilter", false),
+            stat_range: check["searchStatRange"].as_f64().unwrap_or(10.),
+            rare_auto_tick: check["wokeRareAutoTick"] != "off",
+            magic_base: match magic["mode"].as_str() {
+                Some("always") => MagicBase::Always,
+                Some("group") | None => MagicBase::Groups(texts(&magic["groups"]).unwrap_or_default()),
+                Some(_) => MagicBase::Never,
+            },
+            auto_search: or("smartInitialSearch", true),
+            auto_search_locked: or("lockedInitialSearch", true),
+            ninja_first: check["wokeNinjaFirst"] != false,
+            ninja_card: check["wokeNinjaFirst"] != false && check["wokeNinjaInstant"] != false,
+            seller: match &check["showSeller"] { v if !on(v) => Seller::No, v if v == "ign" => Seller::Character, _ => Seller::Account },
+            latency: check["apiLatencySeconds"].as_f64().unwrap_or(2.),
+            account: settings["accountName"].as_str().unwrap_or("").into(),
+        }
+    }
+    /// What a check starts with. `last`: the currency picked for the same
+    /// item just before, which it keeps, "any" too.
+    pub fn options(&self, league: &str, last: Option<Option<String>>) -> Options {
+        Options {
+            merchant_only: self.merchant_only,
+            currency: last.unwrap_or_else(|| self.currency.clone()),
+            collapse_listings: self.collapse,
+            activate_stock_filter: self.stock_filter,
+            search_stat_range: self.stat_range,
+            rare_auto_tick: self.rare_auto_tick,
+            magic_base: self.magic_base.clone(),
+            ..Options::new(league)
+        }
+    }
+}
+
+/// The league picked in this game, and those listed and seen before. Settings,
+/// the setup window and today's app all keep them here.
+pub fn league(settings: &Value, poe2: bool) -> Saved {
+    let woke = &settings["woke"];
+    let (id, lists) = if poe2 { (&woke["poe2"]["leagueId"], &woke["poe2"]["leagues"]) } else { (&settings["leagueId"], &woke["leagues"]) };
+    Saved { league_id: text(id), list: texts(&lists["list"]).unwrap_or_default(), known: texts(&lists["known"]) }
+}
+
+/// Puts them back, and says whether that changed anything to save. The other
+/// game's stay as they are.
+pub fn keep_league(settings: &mut Value, poe2: bool, saved: &Saved) -> bool {
+    if league(settings, poe2) == *saved { return false }
+    let Some(all) = settings.as_object_mut() else { return false };
+    let put = |to: &mut Map<String, Value>| match &saved.league_id {
+        Some(id) => { to.insert("leagueId".into(), json!(id)); }
+        None => { to.remove("leagueId"); }
+    };
+    if !poe2 { put(all) }
+    // A new player's settings have it: today's app adds it at its first start.
+    let Some(woke) = all.get_mut("woke").and_then(Value::as_object_mut) else { return !poe2 };
+    let at = if poe2 {
+        let own = woke.entry("poe2").or_insert_with(|| json!({}));
+        if !own.is_object() { *own = json!({}) }
+        let own = own.as_object_mut().expect("made just now");
+        put(own);
+        own
+    } else { woke };
+    // None before the first list was read.
+    if let Some(known) = &saved.known { at.insert("leagues".into(), json!({ "list": saved.list, "known": known })); }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn settings_that_are_not_there() {
+        let c = Choices::read(&Value::Null, false);
+        let (got, new) = (c.options("Standard", None), Options::new("Standard"));
+        assert_eq!(format!("{got:?}"), format!("{new:?}"));
+        assert!(c.auto_search && c.auto_search_locked && c.ninja_first && c.ninja_card);
+        assert_eq!((c.seller, c.latency, c.account.as_str()), (Seller::No, 2., ""));
+        assert_eq!(league(&json!([]), true), Saved::default());
+        assert!(!keep_league(&mut Value::Null, false, &Saved { league_id: Some("Standard".into()), ..Saved::default() }));
+    }
+}

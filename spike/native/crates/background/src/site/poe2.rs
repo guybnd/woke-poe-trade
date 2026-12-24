@@ -9,7 +9,7 @@ use super::limit::{FETCH, Limiter, SEARCH};
 use super::trade::{Tool, TradeKind};
 use super::{Fail, Reader, Reply, SIGNED_OUT, SITE, history};
 use crate::files::{league_name, read_strict, write};
-use crate::json::{checked, fields, num, parse, rows, string, text};
+use crate::json::{fields, num, parse, rows, string, text, utf8};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
@@ -372,6 +372,19 @@ struct File<'a> {
     read_at: Option<&'a RawValue>,
 }
 
+/// What is asked of a stash file, looked through once: megabytes.
+struct Parts {
+    read_at: Option<f64>,
+    items: Option<std::ops::Range<usize>>,
+}
+
+impl Parts {
+    fn of(text: &str, f: &File) -> Parts {
+        let at = |i: &RawValue| i.get().as_ptr() as usize - text.as_ptr() as usize;
+        Parts { read_at: num(f.read_at), items: f.items.map(|i| at(i)..at(i) + i.get().len()) }
+    }
+}
+
 #[derive(Deserialize)]
 struct Kind<'a> {
     #[serde(borrow)]
@@ -460,11 +473,12 @@ impl Poe2 {
     }
 
     /// The saved stash, unless it is another account's.
-    fn cache(&self, league: &str, account: Option<&str>) -> Option<String> {
-        let file = checked(std::fs::read(self.file(league)).ok()?)?;
+    fn cache(&self, league: &str, account: Option<&str>) -> Option<(String, Parts)> {
+        let file = utf8(std::fs::read(self.file(league)).ok()?);
         let f: File = serde_json::from_str(&file).ok()?;
         let mine = f.version?.get() == "1" && f.items?.get().starts_with('[') && account.is_none_or(|a| string(f.account).as_deref() == Some(a));
-        mine.then(|| file.clone())
+        let parts = mine.then(|| Parts::of(&file, &f))?;
+        Some((file, parts))
     }
 
     pub fn status(&self, league: &str) -> Status {
@@ -481,43 +495,44 @@ impl Poe2 {
             Some((status, opened)) => (status, Some(opened)),
             None => (self.status(league), None),
         };
-        let file = self.cache(league, account).unwrap_or_else(|| {
+        let (file, parts) = self.cache(league, account).unwrap_or_else(|| {
             // One that can't be read ends the sync at once, and Sync now is
             // free again: told in this answer, as today.
             if let Some(opened) = opened.filter(|_| self.file(league).exists()) {
                 let _ = opened.recv();
             }
-            text(&empty(league, account.unwrap_or("")))
+            (text(&empty(league, account.unwrap_or(""))), Parts { read_at: None, items: None })
         });
         let now = r.site.now();
         let error = status.error.as_ref().filter(|e| !(e.kind == "rate-limited" && e.retry_at.is_some_and(|at| at <= now)));
-        self.shown(r, &file, &status, error, now)
+        self.shown(r, file, parts, &status, error, now)
     }
 
     /// A stash file's text with the rest of the reply in it. Items of left-out
     /// categories never reach the windows.
-    fn shown(&self, r: &Reader, file: &str, status: &Status, error: Option<&Fail>, now: f64) -> String {
-        let f: Option<File> = serde_json::from_str(file).ok();
+    fn shown(&self, r: &Reader, mut file: String, parts: Parts, status: &Status, error: Option<&Fail>, now: f64) -> String {
         let excluded = r.excluded();
         let mut more = Map::new();
         status.put(&mut more, error);
-        more.insert("nextSyncAt".into(), self.next_sync_at(f.as_ref().and_then(|f| num(f.read_at)), now));
+        more.insert("nextSyncAt".into(), self.next_sync_at(parts.read_at, now));
         more.insert("excluded".into(), json!(excluded));
         let more = text(&more);
-        let mut file = file.trim_end().to_string();
-        if let Some(items) = f.and_then(|f| f.items).filter(|_| !excluded.is_empty()) {
+        if let Some(at) = parts.items.filter(|_| !excluded.is_empty()) {
             let kept = |raw: &&RawValue| {
                 let k: Option<Kind> = fields(raw);
                 !k.is_some_and(|k| left_out(&string(k.category).unwrap_or_default(), num(k.frame), &excluded))
             };
-            let list: Vec<&str> = rows(items.get()).unwrap_or_default().into_iter().filter(kept).map(RawValue::get).collect();
-            let (at, list) = (items.get(), array(&list));
-            // The items are a part of this very text.
-            if let Some(from) = file.find(at) {
-                file.replace_range(from..from + at.len(), &list);
-            }
+            let list: Vec<&str> = rows(&file[at.clone()]).unwrap_or_default().into_iter().filter(kept).map(RawValue::get).collect();
+            let list = array(&list);
+            file.replace_range(at, &list);
         }
-        format!("{},{}", file.strip_suffix('}').unwrap_or(&file), &more[1..])
+        file.truncate(file.trim_end().len());
+        if file.ends_with('}') {
+            file.pop();
+        }
+        file.push(',');
+        file.push_str(&more[1..]);
+        file
     }
 
     fn change(&self, league: &str, change: impl FnOnce(&mut Status)) {
@@ -561,7 +576,7 @@ impl Poe2 {
     }
 
     fn due(&self, r: &Reader, league: &str, account: &str, manual: bool) -> bool {
-        let read_at = self.cache(league, Some(account)).and_then(|f| num(serde_json::from_str::<File>(&f).ok()?.read_at));
+        let read_at = self.cache(league, Some(account)).and_then(|f| f.1.read_at);
         let (g, now) = (self.gate(), r.site.now());
         if !r.site.live() || now < g.retry_at || manual && now < self.next_sync(read_at, g, now) {
             return false;
@@ -669,7 +684,10 @@ impl Poe2 {
         });
         let status = self.state.lock().unwrap().status.clone();
         let file = text(&std::mem::take(&mut sync.cache));
-        self.shown(r, &file, &status, status.error.as_ref(), end)
+        {
+            let parts = serde_json::from_str::<File>(&file).map_or(Parts { read_at: None, items: None }, |f| Parts::of(&file, &f));
+            self.shown(r, file, parts, &status, status.error.as_ref(), end)
+        }
     }
 }
 
@@ -813,7 +831,7 @@ impl Sync<'_> {
         match reply.status {
             200 => Ok(reply),
             429 => Err(Fail::new("rate-limited", SLOW).until(blocked)),
-            401 | 300..=399 => Err(Fail::new("signed-out", SIGNED_OUT)),
+            401 | 300..=399 if !reply.only_this => Err(Fail::new("signed-out", SIGNED_OUT)),
             n => {
                 r.site.log(&format!("warn [poe2-stash] HTTP {n}"));
                 Err(Fail::new("failed", &format!("The trade site answered {n}.")))

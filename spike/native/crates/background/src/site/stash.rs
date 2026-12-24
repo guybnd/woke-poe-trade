@@ -5,7 +5,7 @@ use super::limit::{Limiter, MAP_TAB, STASH};
 use super::tabs::{Refused, api_id, chosen, is_remove_only, parse_api, parse_stash};
 use super::{Fail, Reader, Reply, SIGNED_OUT, SITE, is_signed_out};
 use crate::files::{league_name, read_file, read_strict, write};
-use crate::json::{checked, num, parse, string, text, text_to, there};
+use crate::json::{num, parse, string, text, text_to, there, utf8};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
@@ -42,9 +42,9 @@ fn stop(kind: &'static str, message: &str) -> End {
     End::Stop(Fail::new(kind, message))
 }
 
-fn refused(e: Refused) -> End {
+fn refused(r: &Reader, e: Refused) -> End {
     // 6: forbidden, so logged out, or another account's stash.
-    if e.code == Some(6.) { stop("signed-out", SIGNED_OUT) } else { stop("failed", &e.text) }
+    if e.code == Some(6.) && !r.login.is_good() { stop("signed-out", SIGNED_OUT) } else { stop("failed", &e.text) }
 }
 
 #[derive(Clone, Default)]
@@ -159,8 +159,10 @@ impl Stash {
 
     /// A league's last read, as the file has it.
     pub fn cache(&self, league: &str) -> Option<String> {
-        let file = checked(std::fs::read(self.file(league)).ok()?)?;
-        self.head(&file).map(|_| file.clone())
+        // Looked through once: megabytes.
+        let file = utf8(std::fs::read(self.file(league)).ok()?);
+        let ours = self.head(&file).is_some();
+        ours.then_some(file)
     }
 
     fn head<'a>(&self, file: &'a str) -> Option<Head<'a>> {
@@ -218,6 +220,15 @@ impl Stash {
         });
     }
 
+    /// A login is there, though not known whose: it may be read again.
+    pub fn may_be_in(&self, r: &Reader) {
+        if self.error().is_some_and(|e| e.kind == "signed-out") { self.set(r, |s| s.error = s.error.take().filter(|e| e.kind != "signed-out")) }
+    }
+    /// The login ended before we heard whose it was.
+    pub fn is_out(&self, r: &Reader) {
+        if self.error().is_none_or(|e| e.kind != "signed-out") { self.signed_out(r) }
+    }
+
     /// Waits for the limit, then asks. `map`: /api/stash, where a 403 refuses
     /// that tab and not the login.
     fn get(&self, r: &Reader, path: String, map: bool) -> Result<Reply, End> {
@@ -251,12 +262,12 @@ impl Stash {
 
     fn tab(&self, r: &Reader, league: &str, account: &str, index: f64, list: bool) -> Result<(Option<Vec<Value>>, String), End> {
         let q = query(&[("league", league), ("realm", "pc"), ("accountName", account), ("tabIndex", &woke_net::js::num(index)), ("tabs", if list { "1" } else { "0" })]);
-        parse_stash(&self.get(r, format!("/character-window/get-stash-items?{q}"), false)?.body).map_err(refused)
+        parse_stash(&self.get(r, format!("/character-window/get-stash-items?{q}"), false)?.body).map_err(|e| refused(r, e))
     }
 
     fn map(&self, r: &Reader, league: &str, id: &str, section: Option<&str>) -> Result<(Vec<Value>, Vec<Value>), End> {
         let parts: Vec<String> = [Some(league), Some(id), section].into_iter().flatten().map(encode_uri_component).collect();
-        parse_api(&self.get(r, format!("/api/stash/{}", parts.join("/")), true)?.body).map_err(refused)
+        parse_api(&self.get(r, format!("/api/stash/{}", parts.join("/")), true)?.body).map_err(|e| refused(r, e))
     }
 
     /// A map tab comes back empty the usual way, so: one call for its
@@ -310,6 +321,10 @@ impl Stash {
             if let Account::In(name) = read_account(reply.status, &reply.body) {
                 self.signed_in(r, &name);
                 account = Some(name);
+            } else if self.state.lock().unwrap().fallback.is_none() && r.login.is_good() {
+                // The site was busy, and never said it is over.
+                let blocked = self.limiter.lock().unwrap().blocked_until;
+                return Err(if reply.status == 429 { End::Stop(Fail::new("rate-limited", SLOW).until(blocked)) } else { stop("failed", super::NO_ANSWER) });
             }
         }
         account.or_else(|| self.state.lock().unwrap().fallback.clone()).ok_or_else(|| stop("signed-out", SIGNED_OUT))
@@ -336,6 +351,7 @@ impl Stash {
             Err(End::Stop(e)) => {
                 if e.kind == "signed-out" {
                     self.signed_out(r);
+                    r.login.tell_again();
                 }
                 Ok(Err(match e.retry_at.filter(|_| e.kind == "rate-limited") {
                     Some(at) => format!("pathofexile.com asked us to slow down. Try again in {} min.", ((at - r.site.now()) / 60_000.).ceil().max(1.)),
@@ -410,7 +426,13 @@ impl Stash {
             Err(End::Threw(e)) => Some(Fail::new("failed", &e)),
         };
         if error.as_ref().is_some_and(|e| e.kind == "signed-out") {
-            self.state.lock().unwrap().account = None;
+            let mut st = self.state.lock().unwrap();
+            if st.sign_outs == sign_outs {
+                st.account = None;
+            }
+            drop(st);
+            // Should they have signed in again while the file was written.
+            r.login.tell_again();
         }
         let account = self.account();
         let stale = run.stale();

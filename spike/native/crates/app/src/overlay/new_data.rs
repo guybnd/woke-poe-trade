@@ -48,6 +48,7 @@ impl Overlay {
         if let Some((market, _)) = &self.market { market.prices.read_from(books.root.join("data")) }
         if let Some(set) = &books.set { self.say(format!("data: version {}", set.version)) }
         self.books = Some(books);
+        self.apply_choices();
     }
 
     /// Asks now and then for as long as this game runs.
@@ -110,14 +111,14 @@ impl Overlay {
         }
     }
     /// Nothing is open, and the loot filter isn't being saved.
-    fn quiet(&self, cx: &gpui::App) -> bool { self.open.is_none() && self.books.is_some() && self.filter.as_ref().is_none_or(|f| f.read(cx).settled()) }
+    fn quiet(&self, cx: &gpui::App) -> bool { self.open.is_none() && self.loot_up.is_none() && self.books.is_some() && self.filter.as_ref().is_none_or(|f| f.read(cx).settled()) }
 
     fn change_books(&mut self, books: Arc<Books>, cx: &mut Context<Self>) {
         self.use_books(books);
         // The last check, for the key with nothing under the mouse: by the new data too.
         if let Some(Checked { view: View::Check(_), right, at, .. }) = self.last.take() && let Some(books) = self.books.clone() {
             let made = match &self.item { Some(i) => books.check_item((**i).clone(), &self.league), None => books.check(&self.text, &self.league) };
-            self.last = self.make(made, None, right, at, cx);
+            self.last = self.make(made, None, true, right, at, cx);
         }
         // Read again when next asked for; the saved file gets the new items now.
         self.forget_filter();

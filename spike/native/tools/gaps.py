@@ -1,0 +1,23 @@
+"""Counts the table in GAPS.md, by state and by area: python3 tools/gaps.py"""
+from collections import Counter
+from pathlib import Path
+
+STATES = ["done", "written, not connected", "being built", "missing", "unclear"]
+AREAS = ["price check", "price check extras", "settings", "sign-in", "screen reads", "loot filter", "auto strictness", "other windows", "stash and character",
+         "game log and sessions", "Trades and Net worth", "toolbar during play", "actions in the game", "new league items", "installer and updates", "everything else"]
+
+lines = (Path(__file__).parent.parent / "GAPS.md").read_text().splitlines()
+start = next(i for i, l in enumerate(lines) if l.startswith("| Feature |"))
+names = [c.strip() for c in lines[start].strip("|").split("|")]
+rows = [dict(zip(names, (c.strip() for c in l[1:-1].split("|")), strict=True)) for l in lines[start + 2:] if l.startswith("|")]
+assert len(rows) == 120, len(rows)
+assert all(r["State"] in STATES and r["Area"] in AREAS for r in rows)
+
+def line(some):
+    n = Counter(r["State"] for r in some)
+    return " / ".join(str(n[s]) for s in STATES) + f" = {len(some)}"
+
+print(" / ".join(STATES))
+print("all:", line(rows))
+for a in AREAS: print(f"{a}:", line([r for r in rows if r["Area"] == a]))
+print("done and proven on Windows:", sum(r["State"] == "done" and r["Proven on Windows"].startswith("yes") for r in rows))

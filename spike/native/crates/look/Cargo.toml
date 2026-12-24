@@ -1,0 +1,28 @@
+[package]
+name = "woke-look"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+# Code edits show in the running window (look.sh). Never on in the app.
+hot-reload = ["gpui/hot-reload"]
+
+[dependencies]
+woke-core = { path = "../core" }
+woke-price = { path = "../price" }
+woke-panel = { path = "../panel" }
+woke-settings = { path = "../settings" }
+woke-dock = { path = "../dock" }
+woke-loot = { path = "../loot" }
+woke-filter-ui = { path = "../filter-ui" }
+woke-ui = { path = "../ui" }
+env_logger = "0.11"
+log = "0.4"
+serde = { workspace = true }
+serde_json = { workspace = true }
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["x11", "font-kit"] }

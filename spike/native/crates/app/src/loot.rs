@@ -9,7 +9,7 @@ use crate::paths;
 use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::*;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -29,12 +29,12 @@ pub fn game_of(g: Game) -> LootGame { if g == Game::Poe2 { LootGame::Poe2 } else
 
 /// What a filter needs of the price book. Reads a table, so off the window's
 /// thread. Asks for PoE 1's cluster jewel prices when they're due: they come later.
-pub fn market_of(book: &PriceBook, chances: Option<&CardChances>, clusters: Option<&Clusters>, league: &str, started: Option<f64>, public: &Path) -> ui::Market {
+pub fn market_of(book: &PriceBook, chances: Option<&CardChances>, clusters: Option<&Clusters>, league: &str, started: Option<f64>) -> ui::Market {
     let mut out = ui::Market { league: league.into(), at: book.updated_at, ..Default::default() };
     if book.is_empty() { return out }
     let snap = if book.poe2 { woke_loot::ninja::snapshot2(book) } else {
         let none = CardChances::default();
-        woke_loot::ninja::snapshot(book, chances.unwrap_or(&none), priced(clusters, league), &day1(public))
+        woke_loot::ninja::snapshot(book, chances.unwrap_or(&none), priced(clusters, league), &day1())
     };
     let now = ui::store::now();
     let game = if book.poe2 { LootGame::Poe2 } else { LootGame::Poe1 };
@@ -48,11 +48,11 @@ fn priced(clusters: Option<&Clusters>, league: &str) -> Vec<ClusterPrice> {
     clusters.and_then(|c| c.page(league)).and_then(|page| woke_loot::ninja::cluster_page(&page).ok()).unwrap_or_default()
 }
 /// Last league's first days, for what has no price yet.
-fn day1(public: &Path) -> Vec<Price> {
+fn day1() -> Vec<Price> {
     #[derive(serde::Deserialize)]
     struct Table { items: Vec<(Str, Str, Str, f64)> }
-    let file = public.join("../src/web/woke/loot-filter/day1-prices.json");
-    woke_loot::ranks::json::<Table>(&file).map(|t| t.items.into_iter().map(|(kind, name, variant, chaos)| Price { kind, name, variant, chaos, ..Price::default() }).collect()).unwrap_or_default()
+    let table = include_str!("../../../../../renderer/src/web/woke/loot-filter/day1-prices.json");
+    serde_json::from_str::<Table>(table).map(|t| t.items.into_iter().map(|(kind, name, variant, chaos)| Price { kind, name, variant, chaos, ..Price::default() }).collect()).unwrap_or_default()
 }
 
 pub fn editor(filter: Entity<Filter>, window: &mut Window, cx: &mut App) -> Entity<Editor> {
@@ -107,7 +107,7 @@ pub fn run(args: &[String]) {
         }, move |w, cx| cx.new(|cx| {
             let filter = filter(paths::data(), game, books, cx);
             let editor = editor(filter, w, cx);
-            let events = cx.subscribe(&editor, |_, _, e, cx| match e { EditorEvent::Close => cx.quit() });
+            let events = cx.subscribe(&editor, |_, _, e, cx| if matches!(e, EditorEvent::Close) { cx.quit() });
             Alone { editor, _events: events }
         }));
         cx.spawn(async move |cx| {
@@ -141,7 +141,7 @@ pub fn run(args: &[String]) {
             while heard.next().await.is_some() {
                 while heard.try_recv().is_ok() {}
                 let (book, chances, clusters, league) = (market.prices.book(), sources.chances.clone(), clusters.clone(), league.clone());
-                let m = cx.background_spawn(async move { market_of(&book, chances.as_deref(), Some(&clusters), &league, started, &paths::data()) }).await;
+                let m = cx.background_spawn(async move { market_of(&book, chances.as_deref(), Some(&clusters), &league, started) }).await;
                 filter.update(cx, |f, cx| f.set_market(m, cx));
             }
         }).detach();

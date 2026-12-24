@@ -10,14 +10,23 @@ use woke_pages::log::Log;
 use woke_pages::reports::Reports;
 
 static LOG: OnceLock<Arc<Log>> = OnceLock::new();
+type Hears = Box<dyn Fn(String) + Send + Sync>;
+static HEARS: OnceLock<Hears> = OnceLock::new();
 
-/// A line for the reports: the last 60 go with each.
-pub fn note(line: &str) { if let Some(l) = LOG.get() { l.write(line) } }
+/// The app's one log: its own lines and the pages'. Settings › Debug shows
+/// it, the last 60 lines go with a report, and `native-log.txt` keeps it.
+pub fn log() -> Arc<Log> { LOG.get_or_init(|| Arc::new(Log::new(Arc::new(|words| if let Some(h) = HEARS.get() { h(words) })))).clone() }
+/// The open pages: each new line goes there too.
+pub fn heard_by(pages: impl Fn(String) + Send + Sync + 'static) { let _ = HEARS.set(Box::new(pages)); }
+pub fn note(line: &str) { log().write(&format!("info [app] {line}")) }
+/// Only for the one copy that runs: a second one would take its file away.
+pub fn keep_log() {
+    log().keep(paths::kept(), "native-log", format!("Woke PoE Trade (native) {}, started {}", env!("CARGO_PKG_VERSION"), woke_pages::time::iso(woke_pages::time::now_ms())));
+}
 
 /// From here on a fault anywhere leaves a report. `args`: the app's own.
 pub fn report(args: &[String]) {
-    let log = LOG.get_or_init(|| Arc::new(Log::new(Arc::new(|_| {})))).clone();
-    let reports = Reports::new(&paths::kept(), false, env!("CARGO_PKG_VERSION").into(), Arc::new(woke_pages::desk::Windows), log, Box::new(|| true));
+    let reports = Reports::new(&paths::kept(), false, env!("CARGO_PKG_VERSION").into(), Arc::new(woke_pages::desk::Windows), log(), Box::new(|| true));
     if let Some(code) = after(args, AFTER_CRASH) { reports.broke("process-gone", "The app stopped by itself and was started again", &format!("Its last process ended with {code}.")) }
     let (seen, usual) = (Mutex::new(HashSet::new()), std::panic::take_hook());
     std::panic::set_hook(Box::new(move |info| {
