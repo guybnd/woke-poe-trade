@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 woke-base = { path = "../base" }
 woke-settings = { path = "../settings" }
+woke-feature = { path = "../feature" }
 woke-ui = { path = "../ui" }
 woke-net = { path = "../net" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }

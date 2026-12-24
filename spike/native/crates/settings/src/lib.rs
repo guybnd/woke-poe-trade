@@ -12,8 +12,9 @@ pub mod help;
 pub mod keys;
 pub mod merge;
 pub mod opens;
+pub mod played;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Game { Poe1, Poe2 }
 
 pub const NET_WORTH: &str = "woke-net-worth";
