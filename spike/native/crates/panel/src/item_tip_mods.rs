@@ -149,18 +149,19 @@ fn altar(m: &EldritchMark) -> Div {
 }
 
 /// The ring of a cluster jewel's places with the notable's lit, and the points to reach it.
-fn spot(s: &ClusterSpot, text: &Rc<Rich>) -> Div {
+fn spot(s: &ClusterSpot, text: &Rc<Rich>) -> Div { spot_box(s).child(text.draw()) }
+pub(crate) fn spot_box(s: &ClusterSpot) -> Div {
     let (color, edge) = (side_colour(s.side), match s.side { Some(Side::Front | Side::Back) => Rgba { a: 0.4, ..side_colour(s.side) }, _ => LINE });
     let lit = if s.side == Some(Side::Middle) || s.side.is_none() { FG } else { color };
     let (index, slots) = (s.index, s.slots);
-    div().flex().flex_none().items_center().gap(px(3.)).ml(px(6.)).pl(px(3.)).pr(px(5.)).border_1().border_color(edge)
+    div().flex().flex_none().items_center().gap(px(3.)).ml(px(6.)).pl(px(3.)).pr(px(5.)).border_1().border_color(edge).text_color(color)
         .child(canvas(|_, _, _| (), move |b: Bounds<Pixels>, _, w, _| for i in 0..slots {
             // The entry at the bottom, then round clockwise.
             let a = std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::TAU / slots as f32;
             let (r, color) = if i == 0 { (1.6, DIM) } else if i == index { (1.9, lit) } else { (1., LINE_STRONG) };
             let (x, y) = (f32::from(b.origin.x) + 8. + 6. * a.cos(), f32::from(b.origin.y) + 8. + 6. * a.sin());
             w.paint_quad(fill(woke_ui::art::rect(x - r, y - r, 2. * r, 2. * r), color).corner_radii(px(r)));
-        }).flex_none().size(px(16.))).child(text.draw())
+        }).flex_none().size(px(16.)))
 }
 
 /// "P1", as a gold badge; lower tiers are plainer, and the lowest have none.
