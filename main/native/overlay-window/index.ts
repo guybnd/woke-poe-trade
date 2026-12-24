@@ -146,9 +146,7 @@ class OverlayFollower {
         break
       case BLUR:
         this.targetHasFocus = false
-        // What the addon saw, not what we asked for or what Electron believes:
-        // Windows can refuse the overlay the front (see overlayHasFocus).
-        if (!(e.toOverlay ?? (this.handingFocusTo === 'overlay' || this.window?.isFocused()))) this.window?.hide()
+        if (!this.wentToOverlay(e.toOverlay)) this.window?.hide()
         this.events.emit('blur')
         break
       case DETACH:
@@ -162,6 +160,17 @@ class OverlayFollower {
         this.events.emit('moveresize', e)
         break
     }
+  }
+
+  // The game lost the front: is it the overlay that has it?
+  private wentToOverlay (toOverlay: boolean | undefined) {
+    // Linux: what we asked for, or what Electron says.
+    if (toOverlay === undefined) return this.handingFocusTo === 'overlay' || !!this.window?.isFocused()
+    // The event may have waited while the front moved on, so ask Windows now.
+    // Windows can also be a moment behind its own event: then the event counts,
+    // if Electron agrees. Electron alone doesn't (see overlayHasFocus), and when
+    // the overlay loses the front after all, the window's own blur hides it.
+    return this.overlayHasFocus || (toOverlay && !!this.window?.isFocused())
   }
 
   // Without taking focus from the game, and above everything: 'screen-saver' is
