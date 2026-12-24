@@ -163,9 +163,9 @@ pub fn look(ocr: &Ocr, o: &Value, body: Vec<u8>) -> Result<Value, String> {
         "near" => scan::reading(ocr, |r| rumour::text_near(&img, look.cursor, ref_h, r)).map(|l| json!(l)),
         "labels" => {
             let found = tooltip::all(&img);
-            let mut texts = ocr.lines(&found.iter().flat_map(|(l, _)| l.iter().cloned()).collect::<Vec<_>>())?.into_iter();
-            Ok(json!(found.iter().filter_map(|(l, at)| {
-                let lines = long(texts.by_ref().take(l.len()).collect());
+            let mut texts = ocr.lines(&found.iter().flat_map(|t| t.lines.iter().cloned()).collect::<Vec<_>>())?.into_iter();
+            Ok(json!(found.iter().filter_map(|t| {
+                let (lines, at) = (long(texts.by_ref().take(t.lines.len()).collect()), t.at);
                 (!lines.is_empty()).then(|| json!({ "lines": lines, "at": at }))
             }).collect::<Vec<_>>()))
         }
