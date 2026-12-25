@@ -102,7 +102,7 @@ pub struct SettingsWindow {
     poe2: bool,
     /// Its rows stand in the setup window, for the game picked there.
     in_setup: bool,
-    /// "Report an issue", with what was typed in it; and whether it's in the page's place.
+    /// "Report an issue", with what was typed in it; and whether its pop-up is up.
     report: Option<report::Report>,
     reporting: bool,
 }
@@ -258,7 +258,6 @@ impl SettingsWindow {
         self.typed.update(cx, |f, cx| f.set("", cx));
         self.target = None;
         self.sure = None;
-        self.shut_report(cx);
         if let Some(p) = self.info(id) && self.page != p.id { self.page = p.id.clone(); self.paths.clear(); self.ask_page(); self.seek = Some(Spot::default()) }
         self.scroll.set_offset(point(px(0.), px(0.)));
         cx.notify();
@@ -471,7 +470,7 @@ impl Body for SettingsWindow {
         if is { self.undo.clear(); self.fresh = true; self.ask_page() } else { self.typed.update(cx, |f, cx| f.set("", cx)); self.sure = None; self.feature.act(Ask::Page(vec![])) }
     }
     fn back_out(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.sure.take().is_some() || self.reporting && self.shut_report(cx) { cx.notify(); return true }
+        if self.reporting && self.shut_report(cx) || self.sure.take().is_some() { cx.notify(); return true }
         if self.typed.read(cx).text().is_empty() { return false }
         self.typed.update(cx, |f, cx| f.set("", cx));
         cx.notify();
@@ -511,15 +510,16 @@ impl Render for SettingsWindow {
         self.bring_in(w, cx);
         let side = self.sidebar(&docs, w, cx);
         let mut main: Vec<AnyElement> = vec![];
-        if typed.is_empty() && self.reporting { main.push(self.draw_report(&docs.facts, cx)) } else if typed.is_empty() {
+        if typed.is_empty() {
             let id = self.page.clone();
             if let Some(p) = self.info(&id) { main.push(self.heading(p).into_any_element()) }
             for b in self.blocks(&id, &docs) { main.extend(self.draw(b, &docs, w, cx)) }
         } else { main.push(self.results(&typed, &docs, cx).into_any_element()) }
-        div().flex().flex_1().min_h_0().min_w_0().track_focus(&self.focus).child(side).child(
+        let report = self.reporting.then(|| self.draw_report(cx));
+        div().relative().flex().flex_1().min_h_0().min_w_0().track_focus(&self.focus).child(side).child(
             div().relative().flex().flex_col().flex_1().min_w_0().min_h_0().children(spot(|| "main"))
                 .child(div().id("main").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(16.)).pt(px(16.)).pb(px(32.)).pl(px(24.)).pr(px(24.)).children(main))
-                .child(div().absolute().top_0().bottom_0().right_0().w(px(8.)).child(scrollbar("main-bar", &self.scroll, w, cx))))
+                .child(div().absolute().top_0().bottom_0().right_0().w(px(8.)).child(scrollbar("main-bar", &self.scroll, w, cx)))).children(report)
     }
 }
 /// The "?" of a row, with its words.

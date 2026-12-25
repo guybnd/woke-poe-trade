@@ -240,6 +240,8 @@ impl Field {
         let word = rest.find(char::is_whitespace).unwrap_or(rest.len());
         at + word + (rest[word..].len() - rest[word..].trim_start().len())
     }
+    /// Where the cursor of a text of several lines was last drawn, and before which letter: for what scrolls round it.
+    pub fn caret(&self) -> Option<(usize, Bounds<Pixels>)> { self.bounds.filter(|_| self.tall).map(|b| (self.cursor(), Bounds::new(b.origin + self.spot_of(self.cursor()), size(px(1.), self.row_height)))) }
     /// Where the cursor is drawn at `at`, from the box's corner.
     fn spot_of(&self, at: usize) -> Point<Pixels> {
         let (mut from, mut top) = (0, px(0.));
