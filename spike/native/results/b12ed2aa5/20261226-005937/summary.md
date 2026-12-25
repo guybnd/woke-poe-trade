@@ -1,8 +1,8 @@
 # Test of the native app, 2026-12-25 13:59 UTC
 
-**It was still going, or stopped half way.**
+Build ba03f0483e38, screen 2560x1440 at 150 %. 7 PASS, 2 FAIL.
 
-Build ba03f0483e38, screen 2560x1440 at 150 %. 6 PASS, 2 FAIL, 1 NOT REACHED.
+Loot filters in the real game folders: 1, unchanged.
 
 | Part | Game | Result | Seconds | Checks | Why |
 |---|---|---|---|---|---|
@@ -14,7 +14,7 @@ Build ba03f0483e38, screen 2560x1440 at 150 %. 6 PASS, 2 FAIL, 1 NOT REACHED.
 | alt-see-through | PoE 2 | PASS | 14.3 | 7 of 7 |  |
 | item-keys | PoE 2 | PASS | 17.3 | 3 of 3 |  |
 | item-keys-late | PoE 2 | FAIL | 96.6 | 57 of 63 | Alt held and Q, whose check leaves the game the keyboard, and the game looks at the keys 0 ms after the C (and 5 more) |
-| menu-on-empty-screen | PoE 2 | NOT REACHED |  | 0 of 0 | the run was stopped before it |
+| menu-on-empty-screen | PoE 2 | PASS | 30.9 | 50 of 50 |  |
 
 ## item-keys-late, PoE 1
 
