@@ -99,7 +99,20 @@ pub enum Trust {
     Rough,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Ninja { pub chaos: f64, pub thin: bool }
+pub struct Ninja { pub chaos: f64, pub thin: bool, pub version: Version }
+/// Whose price poe.ninja's is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Version {
+    /// One of several by that name: an ask far over it is most likely another's.
+    #[default]
+    Any,
+    /// Of just this one, by its base: an ask far over it is only too much.
+    Own,
+    /// Of the plain one. Yours is on a base poe.ninja has no price for.
+    Plain,
+    /// Of one without extra sockets.
+    Sockets,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     /// Its place in the listings.
@@ -114,6 +127,7 @@ pub struct Row {
     pub versus: Option<f64>,
     pub trust: Option<Trust>,
     pub thin: bool,
+    pub version: Version,
 }
 impl Row {
     /// What it counts for: a price to be sure of, never over what it asks, else that.
@@ -129,6 +143,10 @@ pub fn trust(l: &Sale, n: Option<Ninja>) -> Option<Trust> {
     let n = n.filter(|n| n.chaos > 0.)?;
     Some(if unique(l) && (rolled(l) || l.corrupted) || n.thin { Trust::Rough } else { Trust::Sure })
 }
+/// How many it has, of gear whose mods were kept.
+pub fn sockets(l: &Sale) -> usize { l.tip.as_ref().and_then(|t| t["sockets"].as_array()).map_or(0, Vec::len) }
+/// `versus` with no top to it.
+fn over(chaos: Option<f64>, ninja: Option<f64>, stack: f64) -> Option<f64> { Some(chaos? / (ninja.filter(|n| *n > 0.)? * stack.max(1.)) - 1.).filter(|v| *v >= -0.8) }
 fn stale(age: i64, days: f64) -> bool { age as f64 >= days.max(1.) * DAY_MS as f64 }
 pub fn rows(doc: &Listed, sales: &[Sale], rates: &Rates, mut ninja: impl FnMut(&Sale) -> Option<Ninja>, now: i64, stale_days: f64) -> Vec<Row> {
     let sold = doc.sold(sales);
@@ -137,10 +155,15 @@ pub fn rows(doc: &Listed, sales: &[Sale], rates: &Rates, mut ninja: impl FnMut(&
         let age = (now - first).max(0);
         let chaos = rates.chaos(&l.price);
         let n = ninja(l).filter(|n| n.chaos > 0.);
-        let v = versus(chaos, n.map(|n| n.chaos), l.stack);
+        let (version, sure) = (n.map_or(Version::Any, |n| n.version), trust(l, n) == Some(Trust::Sure));
+        let v = match version {
+            Version::Plain | Version::Sockets => None,
+            Version::Own if sure => over(chaos, n.map(|n| n.chaos), l.stack),
+            _ => versus(chaos, n.map(|n| n.chaos), l.stack),
+        };
         // So far off that it is most likely another version's.
         let trust = if n.is_some() && v.is_none() && chaos.is_some() { Some(Trust::Rough) } else { trust(l, n) };
-        Row { at, first, age, stale: stale(age, stale_days), chaos, ninja: n.map(|n| n.chaos * l.stack.max(1.)), versus: v, trust, thin: n.is_some_and(|n| n.thin) }
+        Row { at, first, age, stale: stale(age, stale_days), chaos, ninja: n.map(|n| n.chaos * l.stack.max(1.)), versus: v, trust, thin: n.is_some_and(|n| n.thin), version }
     }).collect()
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -372,4 +395,20 @@ pub fn listing(r: &Listing) -> Option<Sale> {
         price: Price::new(r.price_amount, &r.price_currency), tab: r.stash.as_ref().map(|s| Place { name: s.name.clone(), x: s.x, y: s.y }),
         tip: (frame <= 3 && stack <= 1. && it.is_object()).then(|| Arc::clone(it)),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// A dump tab's 15 chaos on uniques poe.ninja has at 1.
+    #[test]
+    fn far_over_poe_ninja() {
+        let l = Sale { id: "a".into(), name: "Lochtonial Caress".into(), type_line: "Tempered Mitts".into(), base_type: "Tempered Mitts".into(), frame: 3, stack: 1., price: Price::new(15., "chaos"), ..Sale::default() };
+        let doc = |l: Sale| Listed::default().merge("L", Read { at: 1, listings: vec![l], more: false });
+        let rates = Rates { of: [("chaos".to_string(), 1.)].into(), days: vec![] };
+        let of = |l: &Sale, version| { let r = rows(&doc(l.clone()), &[], &rates, |_| Some(Ninja { chaos: 1., thin: false, version }), 2, 3.).remove(0); (r.versus, r.trust, r.worth()) };
+        assert_eq!(of(&l, Version::Own), (Some(14.), Some(Trust::Sure), 1.), "too much for it, and it counts for what it is worth");
+        for v in [Version::Any, Version::Plain, Version::Sockets] { assert_eq!(of(&l, v), (None, Some(Trust::Rough), 15.), "{v:?}: another one's price") }
+        assert_eq!(of(&Sale { corrupted: true, ..l }, Version::Own), (None, Some(Trust::Rough), 15.));
+    }
 }

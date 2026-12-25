@@ -117,10 +117,8 @@ import { copiedSockets, markLabel, transformLine, type SimItem } from './sim'
 import type { ItemMod } from './item'
 import { cleanLine } from './weapon'
 import { slotsOf } from './engine'
-import { rollsOf, noRange, stepRoll, setRoll, rollDragStart, rollDragBusy, type LineRoll } from './rolls'
+import { rollsOf, withRange, noRange, stepRoll, setRoll, rollDragStart, rollDragBusy, type LineRoll } from './rolls'
 import { headerArt, separatorArt } from '../ui/tooltip/tip-art'
-// The line as the card shows it: markers off, the roll's tier range kept (CraftText dims it).
-const withRange = (l: string) => l.replace(/ \((?:desecrated|fractured|crafted|rune|implicit|enchant|augmented)\)$/, '')
 import { DEFENCE_LABEL, type Defences, type DefenceKey } from './defence'
 
 export interface CardPreview { tag: string, text: string, colour: string }

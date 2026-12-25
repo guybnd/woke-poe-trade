@@ -52,6 +52,11 @@ fn icon_cells(url: &str) -> Option<Cells> {
     let opts: Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(packed).ok()?).ok()?;
     Some((opts[2]["w"].as_u64()? as u32, opts[2]["h"].as_u64()? as u32))
 }
+/// How high the picture of these stands for its width. The first one's: they share a base.
+pub(crate) fn tallness(list: &[Arc<BaseType>]) -> f32 {
+    let size = |b: &Arc<BaseType>| icon_cells(&b.icon).or(b.w.zip(b.h)).filter(|s| s.0 > 0 && s.1 > 0);
+    list.first().and_then(size).map_or(1., |(w, h)| h as f32 / w as f32)
+}
 /// The size the art is read at; none for the plain list. PoE 1 reads one-slot
 /// items only (sockets and links are drawn over bigger art); PoE 2 also reads
 /// belts, armour and weapons up to 2x4. The candidates share a base, so a size.

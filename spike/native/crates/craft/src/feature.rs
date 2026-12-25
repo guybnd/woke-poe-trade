@@ -441,8 +441,8 @@ impl Craft {
                 if p.action.op == Op::Forgemark && on.is_none() { return }
                 if self.use_it(on) && p.action.op == Op::Desecrate { self.held = false }
             }
-            Edit::Mod(at, how) => if i.mods.get(at).is_some_and(|m| !m.unrevealed) { self.push(mod_step(&i, at, &how, &mut dice)) },
-            Edit::TakeOff(at) => if i.mods.get(at).is_some_and(|m| !m.unrevealed) { self.push(remove_step(&i, at)) },
+            Edit::Mod(at, how) => if i.mods.get(at).is_some_and(|m| !m.unrevealed || matches!(how, ModEdit::Remove)) { self.push(mod_step(&i, at, &how, &mut dice)) },
+            Edit::TakeOff(at) => if at < i.mods.len() { self.push(remove_step(&i, at)) },
             Edit::Add(data, comes) => if !i.corrupted && rarity_for(&i, data.side, comes.rare_only()).is_some() { self.push(add_step(&i, &data, &mut dice, comes)) },
             Edit::Blood(text) => {
                 let comes = Comes { fractured: true, desecrated: false };

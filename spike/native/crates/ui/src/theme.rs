@@ -107,6 +107,9 @@ pub trait Type: Styled + Sized {
     fn num(self, size: Pixels) -> Self {
         self.font_family(NUM).font_features(TABULAR.clone()).text_size(size)
     }
+    /// Numbers in an item's tooltip and big prices on a card: the game's own font, as its tooltips have them.
+    /// What stands in columns or is typed in stays in `num`, whose digits line up.
+    fn game_num(self, size: Pixels) -> Self { self.label(size) }
     /// Every letter so much further from the next, in ems (the page's `letter-spacing`). Numbers and
     /// key caps in it (`num`) stand as they do.
     fn spaced(self, em: f32) -> Self {
@@ -117,7 +120,7 @@ pub trait Type: Styled + Sized {
     }
     /// Every letter as wide as the next: code, a search as the game takes it.
     fn mono(self, size: Pixels) -> Self {
-        self.font_family(if cfg!(windows) { "Consolas" } else { "DejaVu Sans Mono" }).font_weight(FontWeight::NORMAL).text_size(size)
+        self.font_family("JetBrains Mono").font_weight(FontWeight::NORMAL).text_size(size)
     }
     fn semibold(self) -> Self {
         self.font_weight(FontWeight::SEMIBOLD)

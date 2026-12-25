@@ -42,7 +42,8 @@ export function saved (ctx, kept) {
   const currency = JSON.parse(fs.readFileSync(path.join(fixtures, 'poe2-ninja/Currency.json'), 'utf8')), per = currency.core.rates.chaos
   put('poe.ninja/poe2/api/economy/exchange/current/overview.json', currency)
   put('poe.ninja/poe2/api/economy/stash/current/item/overview.json', { core: { ...currency.core, items: [] }, lines: RINGS.map(([name, chaos]) => ({ name, baseType: 'Amethyst Ring', primaryValue: chaos / per, listingCount: 40 })) })
-  put('www.pathofexile.com/api/trade2/data/leagues.json', { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] })
+  fs.mkdirSync(path.join(web, 'native'), { recursive: true })
+  fs.writeFileSync(path.join(web, 'native/leagues-poe2.json'), JSON.stringify({ result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] }))
   // The rings' real pictures, by the addresses the app's data has for them.
   const dir = path.join(fixtures, 'unid-art'), { icons } = JSON.parse(fs.readFileSync(path.join(dir, 'shots.json'), 'utf8')), art = {}
   for (const [game, folder] of [['poe1', ''], ['poe2', 'poe2/']]) {

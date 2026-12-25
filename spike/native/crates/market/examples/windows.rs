@@ -411,6 +411,31 @@ fn market(out: PathBuf, poe2: bool) {
     p.until("prices", |s| s.picks.tab == Tab::Prices);
     p.end();
 }
+/// PoE 2 with a record of only 3 days: the days before are empty, not filled with the first price.
+fn three_days(out: PathBuf) {
+    use woke_market::browse::Range;
+    use woke_market::feature::Do;
+    use woke_net::prices::poe2::{self, PriceDays};
+    let (now, day) = (woke_base::time::now_ms() as f64, 86_400_000.);
+    let page = |n: &str| -> Option<Value> { serde_json::from_str(&std::fs::read_to_string(fixtures().join(format!("poe2-ninja/{n}.json"))).ok()?).ok() };
+    let answers: Vec<_> = poe2::sources(LEAGUE, &[]).into_iter().map(|s| { let a = page(s.path.rsplit('=').next().unwrap()); (s, a) }).collect();
+    let mut days = PriceDays { days: [2., 1.].map(|d| poe2::utc_day(now - d * day)).to_vec(), ..PriceDays::default() };
+    let list = prices(true).list();
+    // One in five was first seen yesterday.
+    for i in &list.items { days.prices.insert(format!("{}|{}|{}", i.kind, i.name, i.variant), vec![(chance(&i.name) > 0.2).then_some(i.chaos * (0.8 + chance(&i.name) * 0.4)), Some(i.chaos * (0.85 + chance(&i.variant) * 0.3))]); }
+    let text = poe2::overviews(LEAGUE, &answers, &mut Default::default(), &mut days, None, now).unwrap();
+    let mut p = Play::new(out, true, "three-days", json!({}), Market::default, |at, h, w, cx| MarketWindow::new(at, h, SAVED.with(|s| s.borrow().clone().unwrap()), w, cx), saved(true));
+    p.all.prices(book(&text, LEAGUE, true, now - 60_000.));
+    p.h.act(Do::Category("UniqueWeapon".into()));
+    let s = p.until("three days", |s| s.shelf.as_ref().is_some_and(|x| *x.kind == *"UniqueWeapon" && x.rows.iter().any(|r| r.short == Some(2))));
+    let rows = &s.shelf.as_ref().unwrap().rows;
+    assert!(rows.iter().all(|r| r.line.len() <= 3 && !woke_market::browse::note(r, Range::D7).contains("every day")));
+    p.r.shot("week");
+    p.h.act(Do::Range(Range::H24));
+    p.until("a day", |s| s.picks.range == Range::H24 && s.shelf.as_ref().is_some_and(|x| !x.reading));
+    p.r.shot("day");
+    p.end();
+}
 pub fn main() {
     let mut args = std::env::args().skip(1);
     let out = PathBuf::from(args.next().expect("windows <out folder> [tool]"));
@@ -430,6 +455,7 @@ pub fn main() {
     if is("flips") { flips(out.clone()) }
     if is("market") { market(out.clone(), false) }
     if is("market2") { named(true); market(out.clone(), true) }
+    if is("three-days") { three_days(out.clone()) }
     std::process::exit(0);
 }
 }

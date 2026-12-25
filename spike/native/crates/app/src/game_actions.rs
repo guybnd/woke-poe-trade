@@ -177,6 +177,8 @@ struct Line { what: What, asks: Vec<Who>, since: Duration, step: Step, n: u64, /
 struct Last { key: String, at: Duration, n: u64 }
 /// `before`: goes back when it's over.
 struct Copying { asks: Vec<Ask>, since: Duration, /** The first Ctrl+C. */ from: Duration, changed: Option<Duration>, seq: u32, before: Option<Kept>, /** What's on the clipboard is our own line. */ ours: bool }
+/// A copy that has ended: who was told, and what.
+struct Ended { targets: Vec<String>, since: Duration, at: Duration, text: Option<String> }
 struct Owed { kept: Kept, seq: u32, due: Duration, until: Duration }
 
 #[derive(Default)]
@@ -189,6 +191,9 @@ pub struct GameActions {
     last: Option<Last>,
     count: u64,
     copying: Option<Copying>,
+    ended: Option<Ended>,
+    /// The clipboard changed last then, by Windows' own word.
+    written: Option<Duration>,
     owed: Option<Owed>,
     typed: Option<Duration>,
     last_key: Option<Duration>,
@@ -246,6 +251,18 @@ impl GameActions {
         true
     }
 
+    /// The clipboard changed at `at`, though this may hear of it later.
+    pub fn written(&mut self, at: Duration) { self.written = Some(at) }
+    /// A key handled `late`, pressed while the copy that has ended since was under way: it's answered with that one, as
+    /// it would have been in time. Windows' own times go in steps of 16 ms, so only one that's clearly late counts.
+    pub fn too_late(&mut self, ask: &Ask, late: Duration, now: Duration) -> Option<Vec<Out>> {
+        let pressed = now.saturating_sub(late);
+        let e = self.ended.as_mut().filter(|e| self.copying.is_none() && late > ms(32) && pressed + ms(16) < e.at && pressed >= e.since && pressed.saturating_sub(e.since) < ANSWERS)?;
+        if e.targets.contains(&ask.target) { return Some(vec![]) }
+        e.targets.push(ask.target.clone());
+        Some(vec![match &e.text { Some(t) => Out::Item(ask.clone(), t.clone()), None => Out::NoItem(ask.clone()) }])
+    }
+
     /// Does what is due. Call it on a press, when the clipboard changes and after [`GameActions::wait`].
     pub fn tick(&mut self, pc: &mut impl Pc) -> Vec<Out> {
         let mut out = vec![];
@@ -293,11 +310,15 @@ impl GameActions {
         let Some(c) = self.copying.take() else { return };
         // With no item the price check may bring its last one back.
         let opens = c.asks.iter().any(|a| if text.is_some() { a.focus_overlay } else { a.target == woke_settings::keys::PRICE_CHECK });
+        let now = pc.now();
+        // With an item the copy was over once the game had written it: the mouse may be on another one since.
+        let ended = self.written.take().filter(|w| text.is_some() && *w >= c.since && *w < now).unwrap_or(now);
         pc.copied(c.changed, text.is_some(), opens);
         if (changed || c.ours) && let Some(kept) = c.before {
             let now = pc.now();
             if !pc.write(&kept) { self.owed = Some(Owed { kept, seq: pc.seq(), due: now, until: now + RESTORE_LIMIT }) }
         }
+        self.ended = Some(Ended { targets: c.asks.iter().map(|a| a.target.clone()).collect(), since: c.since, at: ended, text: text.clone() });
         for ask in c.asks { out.push(match &text { Some(t) => Out::Item(ask, t.clone()), None => Out::NoItem(ask) }) }
     }
 
@@ -1024,6 +1045,35 @@ mod tests {
         a.copy(ask("woke-craft-item"), false, true, &mut pc);
         run(&mut a, &mut pc, 510);
         assert_eq!(pc.ends, [(None, false, false)]);
+    }
+    #[test]
+    fn a_press_during_a_copy_that_is_handled_after_it_belongs_to_that_copy() {
+        for item in [Some(items(Game::Poe1)[0].1.clone()), Some(items(Game::Poe2)[0].1.clone()), None] {
+            let (mut a, mut pc) = (with_restore(), Fake::new());
+            (pc.under_mouse, pc.lag) = (item.clone(), ms(140));
+            a.copy(ask("woke-craft-item"), false, false, &mut pc);
+            let end = if item.is_some() { 140 } else { 500 };
+            assert_eq!(run(&mut a, &mut pc, end + 20).len(), 1);
+            // 100 ms after the first, and only heard of now.
+            let late = ms(end + 20 - 100);
+            assert_eq!(a.too_late(&ask("woke-craft-item"), late, pc.now()), Some(vec![]), "answered already");
+            let other = a.too_late(&ask("woke-map-mods"), late, pc.now()).unwrap();
+            assert!(match &other[..] { [Out::Item(a, t)] => a.target == "woke-map-mods" && Some(t) == item.as_ref(), [Out::NoItem(a)] => a.target == "woke-map-mods" && item.is_none(), _ => false });
+            assert_eq!(a.too_late(&ask("woke-map-mods"), late, pc.now()), Some(vec![]), "once each");
+            // In time after it, before it began, or so long into it that the mouse may be elsewhere: a copy of its own.
+            for late in [0, 10, 30, end + 30] { assert_eq!(a.too_late(&ask("woke-craft-item"), ms(late), pc.now()), None, "{late}") }
+            if item.is_none() { assert_eq!(a.too_late(&ask("woke-craft-item"), ms(200), pc.now()), None) }
+        }
+    }
+    #[test]
+    fn a_press_after_the_game_wrote_the_item_copies_anew_however_late_all_is_handled() {
+        let (mut a, mut pc) = (with_restore(), Fake::new());
+        (pc.under_mouse, pc.lag) = (Some(items(Game::Poe1)[0].1.clone()), ms(100));
+        a.copy(ask("woke-craft-item"), false, false, &mut pc);
+        // Written 20 ms after the key, and handled at 100.
+        a.written(pc.now() + ms(20));
+        assert_eq!(run(&mut a, &mut pc, 110).len(), 1);
+        assert_eq!(a.too_late(&ask("woke-craft-item"), ms(50), pc.now()), None, "60 ms after the first");
     }
     #[test]
     fn an_item_and_a_line_at_once_never_swap_texts() {

@@ -31,7 +31,7 @@ pub struct Hold { pub chaos: f64, pub since: i64, pub why: Why }
 fn above(x: Option<f64>) -> Option<f64> { x.filter(|x| *x > 0.) }
 fn step(ninja: f64, p: &Priced) -> (Option<Step>, bool) {
     let (of, saved) = (p.category.trusted_as(), p.saved.as_deref().unwrap_or(&[]));
-    (price_step(ninja, p.graph.as_deref().unwrap_or(&[]), saved, of), enough_saved(saved, of))
+    (price_step(ninja, p.judged.as_deref().unwrap_or(&[]), saved, of), enough_saved(saved, of))
 }
 
 /// The hold on it, if any. Gear is left out of the one-day rule: much of it

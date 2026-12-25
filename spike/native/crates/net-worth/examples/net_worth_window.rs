@@ -237,6 +237,31 @@ impl Play {
     fn set(&mut self, key: &'static str, to: Value) { self.h.act(Do::Set(key, to.clone())); self.told(); self.until(key, |s| s.set[key] == to) }
     fn until(&mut self, what: &str, f: impl Fn(&State) -> bool) { let _ = until(what, &self.h, f); self.r.settle() }
 }
+/// PoE 2's tabs: picked before anything counts, one of them left out from Listed, and the list again.
+fn tabs(p: &mut Play) {
+    let mut said = p.app.sync.lock().unwrap().clone();
+    said["tabChoice"] = Value::Null;
+    *p.app.sync.lock().unwrap() = said.clone();
+    p.all.told("poe2-stash", &said);
+    p.until("it asks which", |s| s.needs_pick && s.left.is_some());
+    p.set("poe2View", "stash".into());
+    p.over_foot("tabs");
+    p.r.shot("tabs-first");
+    p.r.click("tab ~price");
+    p.r.shot("tabs-ticked");
+    p.r.click("count-tabs");
+    p.until("they count", |s| !s.needs_pick && s.two.is_some());
+    p.r.settle();
+    p.r.shot("tabs-counted");
+    p.set("poe2View", "listed".into());
+    p.r.shot("tabs-listed");
+    p.set("poe2View", "stash".into());
+    p.r.click("choose-tabs");
+    p.r.click("tabs-all");
+    p.r.click("count-tabs");
+    p.until("all of them", |s| s.sync.as_ref().is_some_and(|x| x.tabs.iter().all(|t| t.on)));
+    p.r.settle();
+}
 /// The trade allowance at the foot: its card, and in PoE 2 leaving a kind out, taking that back and the pause.
 fn meter(p: &mut Play, poe2: bool) {
     p.r.later(Duration::from_millis(400));
@@ -297,6 +322,8 @@ impl woke_ui::parts::item::Items for Items {
 }
 /// PoE 2's public tabs: name, type of poe.ninja, chaos each, tab and how many.
 const TWO: [(&str, &str, f64, &str, i64); 9] = [("Divine Orb", "Currency", 60., "Money", 14), ("Exalted Orb", "Currency", 0.5, "Money", 210), ("Chaos Orb", "Currency", 1., "Money", 95), ("Orb of Annulment", "Currency", 9., "Money", 12), ("Vaal Orb", "Currency", 0.7, "Money", 40), ("Regal Orb", "Currency", 0.2, "Dump", 80), ("Orb of Chance", "Currency", 3., "Dump", 6), ("Greater Exalted Orb", "Currency", 4., "Dump", 9), ("Artificer's Orb", "Currency", 0.3, "Dump", 33)];
+/// Uniques up in dump tabs: name, poe.ninja's base and chaos, their own base, tab, asked exalts, sockets.
+const LISTED: [(&str, &str, f64, &str, &str, f64, usize); 5] = [("Lochtonial Caress", "Tempered Mitts", 0.45, "Tempered Mitts", "~b/o 14 exalted", 14., 1), ("Lochtonial Caress", "Tempered Mitts", 0., "Tempered Mitts", "~b/o 14 exalted", 14., 3), ("Bristleboar", "Leather Vest", 0.46, "Runemastered Leather Vest", "~b/o 22 exalted", 22., 0), ("Bristleboar", "Leather Vest", 0., "Leather Vest", "~b/o 3 exalted", 3., 0), ("Blueflame Bracers", "Goldcast Cuffs", 6.5, "Goldcast Cuffs", "~b/o 15 exalted", 15., 0)];
 fn two(p: &mut Play) {
     let (now, d) = (now_ms(), data(true));
     p.app.now.store(now - 6 * DAY, SeqCst);
@@ -304,10 +331,13 @@ fn two(p: &mut Play) {
         let at = if k < 9 { now - (6 * DAY - k * 16 * HOUR) } else { now - (14 - k) * 55 * MIN };
         p.app.now.store(at, SeqCst);
         let lines: Vec<Value> = TWO.iter().map(|x| json!({ "name": x.0, "chaos": if x.0 == "Vaal Orb" { x.2 + k as f64 * 0.02 } else { x.2 }, "graph": [0., 1., 2., 1., 3., 4., if x.0 == "Orb of Annulment" { -18. } else { 6. }] })).collect();
-        p.all.prices(Arc::new(PriceBook::read(json!([{ "type": "Currency", "url": "", "lines": lines }]).to_string(), LEAGUE, true, at as f64).unwrap()));
+        p.all.prices(Arc::new(PriceBook::read(json!([{ "type": "Currency", "url": "", "lines": lines }, { "type": "UniqueArmour", "url": "", "lines": LISTED.iter().filter(|u| u.2 > 0.).map(|u| json!({ "name": u.0, "variant": u.1, "chaos": u.2, "graph": [0., 0., 1., 1., 0., 0., 0.] })).collect::<Vec<_>>() }]).to_string(), LEAGUE, true, at as f64).unwrap()));
         let mut items: Vec<Value> = TWO.iter().enumerate().map(|(i, x)| json!({ "id": format!("i{i}"), "name": "", "typeLine": x.0, "baseType": x.0, "frameType": 5, "category": "currency", "icon": art(&d, x.0), "stack": x.4 + k * (i as i64 % 3), "tab": x.3, "x": i, "y": 0, "ask": null, "indexed": at - HOUR, "readAt": at })).collect();
         for (i, (name, base, amount, days)) in [("Grim Loop", "Sapphire Ring", 3., 5), ("Storm Knot", "Ruby Ring", 1., 1)].into_iter().enumerate() {
             items.push(json!({ "id": format!("g{i}"), "name": name, "typeLine": base, "baseType": base, "frameType": 2, "category": "accessory.ring", "icon": art(&d, base), "stack": 1, "tab": "~price", "x": i, "y": 0, "ask": { "amount": amount, "currency": "divine" }, "indexed": now - days * DAY, "readAt": at, "tip": mods(name, base) }));
+        }
+        for (i, (name, base, _, own, tab, ask, sockets)) in LISTED.into_iter().enumerate() {
+            items.push(json!({ "id": format!("u{i}"), "name": name, "typeLine": own, "baseType": own, "frameType": 3, "category": "armour", "icon": art(&d, base), "stack": 1, "tab": tab, "x": i, "y": 0, "ask": { "amount": ask, "currency": "exalted" }, "indexed": now - 5 * DAY, "readAt": at, "tip": { "name": name, "typeLine": own, "baseType": own, "frameType": 3, "ilvl": 80, "explicitMods": ["+50 to maximum Life"], "sockets": (0..sockets).map(|g| json!({ "group": g, "type": "rune" })).collect::<Vec<_>>() } }));
         }
         let n = p.app.points.lock().unwrap().len();
         let said = json!({ "league": LEAGUE, "readAt": at, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": items });
@@ -329,7 +359,19 @@ fn icon(out: &std::path::Path, game: Game, p: &mut Play) {
     p.until("the card's numbers", |s| s.open);
     p.r.shot("card");
     let _ = out;
-    if poe2 { return }
+    if poe2 {
+        let was = p.app.sync.lock().unwrap().clone();
+        let mut said = was.clone();
+        said["tabChoice"] = Value::Null;
+        *p.app.sync.lock().unwrap() = said.clone();
+        p.all.told("poe2-stash", &said);
+        p.until("it asks which", |s| s.needs_pick);
+        p.r.shot("card-pick");
+        *p.app.sync.lock().unwrap() = was.clone();
+        p.all.told("poe2-stash", &was);
+        p.until("it counts again", |s| !s.needs_pick);
+        return
+    }
     p.mouse_on(&d, &[Spot::Card("net-worth")]);
     p.r.click("card-stop");
     p.r.shot("card-stop");
@@ -428,7 +470,8 @@ fn notes(out: &std::path::Path, game: Game, by: i64) {
         // Told in the window: its own, and by its Undo once.
         out_with(&mut p);
         assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "told in the window");
-        p.r.click("note-undo");
+        // Its end: the dock's icon stands over the rest of it here.
+        let u = p.r.at("note-undo"); p.r.left(gpui::point(u.right() - gpui::px(4.), u.center().y));
         p.until("back by the window's Undo", |s| s.out.sale.is_empty());
         out_with(&mut p);
         // It goes on at the foot of the screen, and its Undo with it.
@@ -816,6 +859,8 @@ pub fn main() {
         p.until("the rows", |s| s.two.is_some() && s.sync_on == Some(true));
         p.r.settle();
         for (tab, cue) in [("stash", "cue-tabs"), ("sales", "cue-sales"), ("listed", "cue-listed")] { p.set("poe2View", tab.into()); p.foot(cue); p.over_foot(tab); p.r.shot(tab) }
+        for by in ["sort-asking", "sort-suggest", "sort-item"] { p.r.click(by); p.told(); p.until(by, |s| s.set["listedSort"]["key"] == by[5..]); p.r.shot(by) }
+        tabs(&mut p);
         meter(&mut p, true);
         read_again(&mut p);
         icon(&out, Game::Poe2, &mut p);

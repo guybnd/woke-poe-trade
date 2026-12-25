@@ -181,6 +181,9 @@ fn play(out: PathBuf, poe2: bool) {
     p.r.click(&format!("mod-{n}"));
     p.r.settle();
     p.r.shot("led");
+    let on = mid(p.r.at("tier-on"));
+    p.r.hover(on);
+    p.r.shot("tier-remove");
     p.r.right(&format!("mod-{n}"));
     p.r.wait("Remove it");
     p.r.shot("menu");
@@ -192,6 +195,24 @@ fn play(out: PathBuf, poe2: bool) {
     assert_eq!(b.item.mods.len(), mods);
     p.h.act(Do::Go(0));
     p.until("at its start", |s| s.bench.as_ref().is_some_and(|b| b.at == 0));
+
+    // A fractured mod the lists don't know (a belt's "bonuses gained from right Equipped Ring") has the menu too.
+    let line = "18(15-20)% increased bonuses gained from right Equipped Ring (fractured)";
+    let mut seen = false;
+    let odd: Vec<&str> = rare.lines().map(|l| if !seen && l.contains('(') && !l.starts_with('{') && woke_craft::rolls::rolls(l).len() == 1 { seen = true; line } else { l }).chain(["--------", "Fractured Item"]).collect();
+    let b = p.copy(&odd.join("\n"));
+    let at = b.item.mods.iter().position(|m| m.fractured).expect("the fractured mod");
+    assert!(b.item.mods[at].data.is_none());
+    let n = woke_craft_card_order(&b).iter().position(|x| *x == at).unwrap();
+    p.r.right(&format!("mod-{n}"));
+    p.r.wait("Remove the fracture");
+    p.r.shot("menu-fractured");
+    let b2 = p.makes("remove the fracture", |r| r.click("Remove the fracture"));
+    assert!(!b2.item.fractured && b2.item.mods.len() == b.item.mods.len());
+    p.r.right(&format!("mod-{n}"));
+    let b2 = p.makes("remove", |r| r.click("Remove it"));
+    assert_eq!(b2.item.mods.len(), b.item.mods.len() - 1);
+    p.copy(&rare);
 
     // Its first number with a range, dragged and turned with the wheel.
     let b = p.b();

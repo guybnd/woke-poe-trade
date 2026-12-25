@@ -57,7 +57,7 @@ export function rarityFor (item: CraftItem, side: Gen, rare = false): Rarity | n
   if (at < 0) return null
   return up.slice(at).find((r) => {
     const { free, used, limits } = slotsOf(item, r)
-    // The other side's mods must fit it too (fractured ones stay on a Normal item).
+    // The other side's mods must fit it too.
     const other = side === 'prefix' ? 'suffix' : 'prefix'
     return free[side] > 0 && (r === item.rarity || used[other] <= limits[other]) && (!rare || r === 'rare')
   }) ?? null

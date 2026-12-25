@@ -20,11 +20,12 @@ use woke_core::{BaseType, GameData, Namespace, ParsedItem};
 use woke_net::prices::book::Query;
 use woke_net::prices::units::{CurrencyValue, PriceUnit};
 use woke_net::related::made::{ModLines, make, foul_mods, make_version, shown_mods, unique_mods};
+use woke_net::related::tips::GRANTS;
 use woke_net::related::unique::{Foul, Version};
 use woke_net::related::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Tips, beasts, foul_url, price_text, ratio_text};
 use woke_price::{FilterOrGroup, GroupKind};
 use woke_ui::parts::look::{PANEL_2, PANEL_3};
-use woke_ui::theme::{ACCENT, ACCENT_SOFT, DIM, DOWN, FAINT, FG, LINE, LINE_SOFT, LINE_STRONG, PANEL_SOLID, UP, GOLD_HI, TIP_BG, SM, XS, Type, c, ca, icon, shadow, LG, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
+use woke_ui::theme::{ACCENT, ACCENT_SOFT, DIM, DOWN, FAINT, FG, LINE, LINE_SOFT, LINE_STRONG, PANEL_SOLID, UP, SM, XS, Type, c, ca, icon, shadow, LG, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
 use woke_ui::widgets::{button, item_picture, picture, tip};
 
 // The warmer, stronger shades are `look::check`'s.
@@ -126,7 +127,10 @@ pub(crate) fn foul_json(name: &str, m: &ModLines, own: &[String], kind: Option<&
 }
 /// `kind`: which Foulborn one. A unique's tooltip by name says more than a listing's (`byName`).
 pub(crate) fn unique_json(name: &str, base: &str, m: &ModLines, kind: Option<&str>) -> Value {
-    json!({ "byName": true, "kind": kind, "frameType": 3, "name": name, "typeLine": base, "baseType": base, "implicitMods": m.implicits, "explicitMods": m.explicits })
+    // A skill has a place of its own, as a listing's has.
+    let (skills, implicits): (Vec<&String>, Vec<&String>) = m.implicits.iter().partition(|l| l.starts_with(GRANTS));
+    let skills: Vec<&str> = skills.iter().filter_map(|l| l.strip_prefix(GRANTS)).collect();
+    json!({ "byName": true, "kind": kind, "frameType": 3, "name": name, "typeLine": base, "baseType": base, "grantedSkills": skills, "implicitMods": implicits, "explicitMods": m.explicits })
 }
 fn unique_hover(name: &str, base: &str, m: &ModLines, kind: Option<&str>) -> Hover { Hover::Item(Arc::new(unique_json(name, base, m, kind))) }
 /// A unique with its mods; else by its name.
@@ -675,9 +679,8 @@ impl Side {
     }
     fn said_line(&self, cx: &mut Context<Self>) -> Option<Div> {
         let (words, undo) = self.said.as_ref()?;
-        Some(div().relative().children(woke_ui::places::word(|| format!("note {words}"))).debug_selector(|| "side-said".into()).flex().items_center().gap(px(12.)).px(px(12.)).py(px(7.)).bg(gpui::Rgba { a: 1., ..TIP_BG }).border_1().border_color(LINE_STRONG).body(MD).text_color(FG)
-            .child(div().flex_1().min_w_0().child(words.clone())).children(undo.as_ref().map(|_| div().placed("side-undo").flex_none().text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Undo")
-                .on_click(cx.listener(|this, _, _, cx| this.undo_said(cx))))))
+        let undo = undo.as_ref().map(|_| woke_ui::widgets::undo_word("side-undo").on_click(cx.listener(|this, _, _, cx| this.undo_said(cx))));
+        Some(woke_ui::widgets::note(words.clone(), undo).occlude().children(woke_ui::places::word(|| format!("note {words}"))).debug_selector(|| "side-said".into()))
     }
 }
 

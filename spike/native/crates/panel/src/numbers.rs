@@ -332,9 +332,9 @@ impl Panel {
             Num::AreaLevel => "Area Level:",
             Num::SentinelCharge => "Charge:",
             Num::Sockets => "",
-            Num::Uses => "Uses \u{2265}",
+            Num::Uses => "Uses",
             Num::ItemLevel => "iLvl",
-            Num::RequiredLevel => "Req \u{2264}",
+            Num::RequiredLevel => "Req",
             Num::Stock => "Stock:",
             Num::WhiteSockets => "White:",
             Num::GemLevel => "Level:",
@@ -375,7 +375,9 @@ impl Panel {
             .child(div().placed("word").when_some(letter, |d, ink| d.text_color(ink)).pr(px(2.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).tooltip(tip(help))
                 .on_click(cx.listener(move |this, _, _, cx| { this.edit_num(n, |f| f.disabled = !f.disabled); this.changed(cx) }))
                 .map(|d| if n == Num::Sockets { d.child(div().when(!on, |d| d.opacity(0.55)).child(self.orb("Artificer's Orb", 18.))) } else { d.child(word) })
-                .when(both && n == Num::ItemLevel, |d| d.flex().gap(px(3.)).child(div().font_family(NUM).child("\u{2265}"))))
+                // The labels' font has neither sign.
+                .when_some(match n { Num::Uses => Some("\u{2265}"), Num::ItemLevel if both => Some("\u{2265}"), Num::RequiredLevel => Some("\u{2264}"), _ => None },
+                    |d, sign| d.flex().gap(px(3.)).child(div().font_family(NUM).child(sign))))
             .when(both, |d| d.child(div().placed("swap").px(px(2.)).cursor_pointer().text_color(FAINT).hover(|s| s.text_color(GOLD_HI))
                 .tooltip(tip(if n == Num::RequiredLevel { "Swap to item level" } else { "Swap to level requirement" }))
                 .child(icon('\u{f362}', px(9.)))

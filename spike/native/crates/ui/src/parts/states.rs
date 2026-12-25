@@ -102,7 +102,7 @@ pub fn list_row(id: impl Into<ElementId>, lit: bool, line: impl IntoElement, und
     use super::reach::ByKey as _;
     div().placed(id).relative().flex().flex_none().items_center().gap(px(2.)).pr(px(6.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach_row().hover(|s| s.bg(ACCENT_SOFT))
         .when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT))).on_click(move |_, w, cx| pick(w, cx))
-        .child(div().flex().flex_col().flex_1().min_w_0().gap(px(1.)).py(px(6.)).pl(px(12.)).num(MD).text_color(FG).child(div().flex().items_center().gap(px(8.)).min_w_0().child(line)).children(under.map(|u| div().body(SM).text_color(DIM).min_w_0().truncate().child(u))))
+        .child(div().flex().flex_col().flex_1().min_w_0().gap(px(1.)).py(px(6.)).pl(px(12.)).body(MD).text_color(FG).child(div().flex().items_center().gap(px(8.)).min_w_0().child(line)).children(under.map(|u| div().body(SM).text_color(DIM).min_w_0().truncate().child(u))))
         .when(!buttons.is_empty(), |d| d.child(div().flex().flex_none().gap(px(2.)).children(buttons)))
 }
 #[cfg(test)]

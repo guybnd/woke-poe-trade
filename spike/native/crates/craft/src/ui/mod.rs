@@ -367,7 +367,10 @@ impl Render for CraftWindow {
         // The item's rows show none under what is held; what can be picked still does.
         if held { w.quiet_tooltips() }
         let picks = u.b.pick.is_some();
-        let page = self.page(&u, w, cx);
+        // A jewel's texts go by its base.
+        let class = if u.b.item.class.contains("Jewel") { u.b.item.base.as_str().into() } else { u.b.item.class.clone() };
+        // A material's tooltip has what it does for this item first.
+        let page = woke_ui::parts::item::on_gear(&class, || self.page(&u, w, cx));
         root.child(page)
             .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| { this.mouse = e.position; if held { cx.notify() } }))
             // Anywhere on the window it lets go. With empty hands the click is the window's own.

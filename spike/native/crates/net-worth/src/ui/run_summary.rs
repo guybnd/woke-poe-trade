@@ -28,9 +28,9 @@ const GAP: f32 = 8.;
 
 fn panel(id: &'static str, title: impl Into<SharedString>, more: Option<AnyElement>, right: Option<String>) -> Stateful<Div> {
     div().placed(id).flex().flex_col().gap(px(6.)).min_w_0().p(px(8.)).border_1().border_color(LINE)
-        .child(div().flex().items_center().gap(px(8.)).child(div().min_w_0().truncate().label(SM).text_color(GOLD).child(title.into())).children(more).child(div().flex_1()).children(right.map(|t| div().flex_none().num(XS).text_color(DIM).child(t))))
+        .child(div().flex().items_center().gap(px(8.)).child(div().min_w_0().truncate().label(SM).text_color(GOLD).child(title.into())).children(more).child(div().flex_1()).children(right.map(|t| div().flex_none().body(SM).text_color(DIM).child(t))))
 }
-fn small_words(text: impl Into<SharedString>) -> Div { div().num(XS).text_color(DIM).child(text.into()) }
+fn small_words(text: impl Into<SharedString>) -> Div { div().body(SM).text_color(DIM).child(text.into()) }
 fn key(ink: Rgba, text: impl Into<SharedString>) -> Div { div().flex().items_center().gap(px(4.)).child(div().flex_none().size(px(9.)).bg(ink)).child(text.into()) }
 fn legend() -> Div { div().flex().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(2.)).num(XS).text_color(DIM) }
 /// In a sentence or beside another amount: with its unit, "3.2 div" or "40c".
@@ -46,9 +46,9 @@ pub fn draw(v: &NetWorthWindow, ui: &Ui, o: &OpenRun, s: &Summary, w: &mut Windo
     let mut lines = vec![];
     while parts.len() > 0 { lines.push(div().flex().gap(px(GAP)).children(parts.by_ref().take(n))) }
     let mut look = panel("summary-tips", "Worth a look", None, None);
-    for t in &s.tips { look = look.child(div().num(SM).child(bold(&format!("**{}.** {}", t.lead, t.text)))) }
+    for t in &s.tips { look = look.child(div().body(SM).child(bold(&format!("**{}.** {}", t.lead, t.text)))) }
     if s.tips.is_empty() { look = look.child(small_words("Nothing stood out.")) }
-    let more = link("summary-details", ACCENT).num(XS).self_start().child("See every item in and out").on_click(ui.click(|v, _, _| v.runs.details()));
+    let more = link("summary-details", ACCENT).body(SM).self_start().child("See every item in and out").on_click(ui.click(|v, _, _| v.runs.details()));
     div().placed("run-summary").relative().flex().flex_col().gap(px(GAP)).child(mark).children(lines).child(look.child(more)).into_any_element()
 }
 
@@ -66,7 +66,7 @@ fn against(ui: &Ui, o: &OpenRun, s: &Summary) -> Stateful<Div> {
         let top = me.abs().max(usual.abs()).max(1e-9);
         let part = |n: f64| relative((n / top).max(0.) as f32);
         let says = format!("Your usual: {}. This run: {}", money(ui, usual), money(ui, me));
-        all.push(div().flex().items_center().gap(px(6.)).num(SM).child(div().flex_none().w(px(88.)).truncate().text_color(DIM).child(label))
+        all.push(div().flex().items_center().gap(px(6.)).body(SM).child(div().flex_none().w(px(88.)).truncate().text_color(DIM).child(label))
             .child(div().placed("vs-bar").relative().flex_1().min_w(px(48.)).h(px(8.)).bg(LINE).child(div().absolute().left_0().top_0().bottom_0().w(part(usual)).bg(LINE_STRONG)).child(div().absolute().left_0().top(px(2.)).bottom(px(2.)).w(part(me)).bg(dim(GOLD, 0.6))).tooltip(tip(says)))
             .child(div().flex_none().whitespace_nowrap().child(money(ui, me)))
             .child(div().flex_none().w(px(88.)).flex().justify_end().num(XS).whitespace_nowrap().text_color(match a.1 { None => DIM, Some(true) => UP, Some(false) => DOWN }).child(a.0)));
@@ -126,7 +126,7 @@ fn tile(v: &NetWorthWindow, ui: &Ui, run: &str, d: &Drop, wide: f32, w: &mut Win
     });
     p.row(id.clone(), of.named().clone(), &ui.popups, &act, w, cx).w(px(wide)).gap(px(6.)).px(px(4.)).py(px(3.)).border_1().border_color(LINE)
         .child(div().flex_none().when(d.out, |d| d.opacity(0.5)).child(art(&d.icon, 32.)))
-        .child(div().relative().flex().flex_col().flex_1().min_w_0().num(SM)
+        .child(div().relative().flex().flex_col().flex_1().min_w_0().body(SM)
             .child(of.tipped(div().placed("name").min_w_0().truncate().when(d.out, |d| d.line_through().text_color(DIM))).children(word(|| text.clone())).child(text))
             .child(div().flex().items_center().gap(px(4.)).num(XS).text_color(DIM).children((d.count > 1.).then(|| format!("{} ×", format_amount(d.count)))).child(price).children(p.tag()))
             .child(p.acts(id, of.named().clone(), &ui.popups, &act))).into_any_element()

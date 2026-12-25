@@ -64,14 +64,15 @@ impl<'a> Items<'a> {
     pub fn new(built: &'a Built, book: Option<&'a PriceBook>, rates: Rates) -> Items<'a> { Items { by: built.rows.iter().map(|r| (hold_key(r), r)).collect(), book, rates } }
     fn line(&self, m: PriceReview, at: f64) -> Line {
         let row = self.by.get(&m.key).copied();
-        let trust = self.book.map_or(MoveTrust { week: vec![], week_of: None, doubt: None, why: None }, |b| move_trust(&m, row, b));
+        let trust = self.book.map_or(MoveTrust { week: vec![], days: 0, week_of: None, doubt: None, why: None }, |b| move_trust(&m, row, b));
         Line { second: m.doubt || trust.why.is_some(), item: row.map_or_else(|| Item::named(&m.name), |r| Item::of(r, &self.rates)), m, at, trust }
     }
     /// A logged move's item and week; an item the Loot tab no longer has draws no line, not a guess.
-    pub fn logged(&self, m: &Logged) -> (Item, Vec<f64>) {
-        let Some(row) = self.by.get(&m.k).copied() else { return (Item::named(&m.n), vec![]) };
+    pub fn logged(&self, m: &Logged) -> (Item, Vec<f64>, usize) {
+        let Some(row) = self.by.get(&m.k).copied() else { return (Item::named(&m.n), vec![], 0) };
         let as_move = PriceReview { key: m.k.clone(), name: m.n.clone(), cat: row.cat, was: m.a, live: m.b, from: m.f, to: m.t, kept: false, kept_at: None, snoozed: None, doubt: false };
-        (Item::of(row, &self.rates), self.book.map_or(vec![], |b| move_trust(&as_move, Some(row), b).week))
+        let (week, days) = self.book.map_or((vec![], 0), |b| { let t = move_trust(&as_move, Some(row), b); (t.week, t.days) });
+        (Item::of(row, &self.rates), week, days)
     }
 }
 pub fn lists(built: &Built, items: &Items) -> Lists {
@@ -183,7 +184,7 @@ mod tests {
 
     fn line(name: &str, cat: Cat, from: u8, to: u8, live: f64, second: bool) -> Line {
         let m = PriceReview { key: name.into(), name: name.into(), cat, was: 1., live, from, to, kept: false, kept_at: None, snoozed: None, doubt: second };
-        Line { m, at: live, trust: MoveTrust { week: vec![], week_of: None, doubt: None, why: None }, second, item: Item::default() }
+        Line { m, at: live, trust: MoveTrust { week: vec![], days: 0, week_of: None, doubt: None, why: None }, second, item: Item::default() }
     }
     fn names(l: &[&Line]) -> Vec<String> { l.iter().map(|l| l.m.name.to_string()).collect() }
 

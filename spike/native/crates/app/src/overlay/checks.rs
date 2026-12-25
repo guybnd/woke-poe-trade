@@ -72,6 +72,12 @@ impl Overlay {
 
 /// Which stretch of prices the instant card's graph shows.
 pub(super) const SPAN: &str = "card-range.json";
+/// Which stretch the price line under a tooltip shows, kept as the player picks it.
+const TIP_SPAN: &str = "tip-range.json";
+pub(super) fn keep_tip_days() {
+    let first = super::place::load::<String>(TIP_SPAN).and_then(|w| Span::of(&w)).unwrap_or(Span::Week);
+    woke_panel::ninja::tip_days(first, |s| super::place::save(TIP_SPAN, &s.word()));
+}
 /// As last left; the first time, as today's app was.
 pub(super) fn first_span(brought: impl FnOnce() -> serde_json::Map<String, Value>) -> Span {
     if let Some(kept) = super::place::load::<String>(SPAN) { return Span::of(&kept).unwrap_or(Span::Day) }

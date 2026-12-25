@@ -6,7 +6,7 @@ use crate::item::Item;
 use crate::ledger::{Drawn, numbers, plain};
 use crate::price::{Category, Days};
 use crate::sale::{Place, Price, Sale, one};
-use crate::value::{Line, Off};
+use crate::value::{Line, Off, Worth};
 use indexmap::{IndexMap, IndexSet};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
@@ -122,25 +122,97 @@ pub struct Status {
     #[serde(deserialize_with = "given")]
     pub read_once: Option<Option<Vec<String>>>,
 }
+/// Which of your tabs count, by name: those you left out, and those there were to pick from.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Choice { #[serde(deserialize_with = "soft")] pub out: Vec<String>, #[serde(deserialize_with = "soft")] pub known: Vec<String> }
+impl Choice {
+    /// One that wasn't there yet goes by its name.
+    pub fn leaves_out(&self, tab: &str) -> bool { if self.known.iter().any(|k| k == tab) { self.out.iter().any(|o| o == tab) } else { prices_all(tab) } }
+    pub fn turned(&self, tab: &str, on: bool) -> Choice {
+        let mut c = self.clone();
+        c.out.retain(|o| o != tab);
+        if !on { c.out.push(tab.into()) }
+        if !c.known.iter().any(|k| k == tab) { c.known.push(tab.into()) }
+        c
+    }
+}
+/// A tab whose name puts one price on all in it: "~b/o 14 exalted".
+pub fn prices_all(tab: &str) -> bool {
+    let t = tab.trim_start().to_ascii_lowercase();
+    t.starts_with('$') || ["~price", "~b/o"].iter().any(|p| t.strip_prefix(p).is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')))
+}
+/// That price.
+pub fn tab_price(tab: &str) -> Option<Price> {
+    let t = tab.trim_start().to_ascii_lowercase();
+    let mut words = t.strip_prefix("~price").or_else(|| t.strip_prefix("~b/o"))?.split_whitespace();
+    let amount = words.next()?;
+    let amount = match amount.split_once('/') { Some((a, b)) => a.parse::<f64>().ok()? / b.parse::<f64>().ok().filter(|b| *b > 0.)?, None => amount.parse().ok()? };
+    Some(Price { amount, currency: words.next()?.into() })
+}
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Sync { pub league: String, pub items: Arc<Away<Held>>, pub status: Status }
+pub struct StashTab { pub name: String, pub items: usize, pub priced: usize, pub on: bool, /** Not there when you picked. */ pub new: bool }
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sync {
+    pub league: String,
+    /// Those that count.
+    pub items: Arc<Away<Held>>,
+    /// In tabs that don't, or all of them until you picked.
+    pub left: Arc<Away<Held>>,
+    pub status: Status,
+    /// The outer None: it can't be picked. The inner one: it wasn't yet.
+    pub choice: Option<Option<Choice>>,
+    /// In the order they were found.
+    pub tabs: Arc<Vec<StashTab>>,
+}
 impl Sync {
     pub fn read(v: Value) -> Option<Sync> {
         let status = Status::deserialize(&v).ok()?;
         let Value::Object(mut o) = v else { return None };
         let items = o.remove("items").filter(Value::is_array)?;
-        Some(Sync { league: o["league"].as_str()?.into(), items: Arc::new(rows(items).into()), status })
+        let choice = o.remove("tabChoice").map(|c| Choice::deserialize(c).ok());
+        Some(Sync { league: o["league"].as_str()?.into(), status, choice, ..Sync::default() }.with(rows(items)))
     }
     /// The same straight from the answer's text, its items never in a general form. None: `read` has to look at it.
     pub fn of(text: &str) -> Option<Sync> {
         #[derive(Deserialize)]
-        struct Reply { league: String, items: Vec<Held>, #[serde(flatten)] rest: serde_json::Map<String, Value> }
-        let Reply { league, items, rest } = serde_json::from_str(text).ok()?;
+        struct Reply { league: String, items: Vec<Held>, #[serde(default, rename = "tabChoice", deserialize_with = "given")] choice: Option<Option<Choice>>, #[serde(flatten)] rest: serde_json::Map<String, Value> }
+        let Reply { league, items, choice, rest } = serde_json::from_str(text).ok()?;
         if rest.get("off") == Some(&Value::Bool(true)) || rest.get("statusOnly") == Some(&Value::Bool(true)) { return None }
-        Some(Sync { league, items: Arc::new(items.into()), status: Status::deserialize(Value::Object(rest)).ok()? })
+        Some(Sync { league, status: Status::deserialize(Value::Object(rest)).ok()?, choice, ..Sync::default() }.with(items))
+    }
+    /// All it read, parted by what you picked.
+    fn with(mut self, items: Vec<Held>) -> Sync {
+        let mut tabs: IndexMap<String, StashTab> = IndexMap::new();
+        for h in &items {
+            // Most sit in the same tab as the one before.
+            if !tabs.contains_key(h.tab()) {
+                let picked = self.choice.as_ref().and_then(Option::as_ref);
+                tabs.insert(h.tab().into(), StashTab { name: h.tab().into(), on: picked.map_or(!prices_all(h.tab()) || self.choice.is_none(), |c| !c.leaves_out(h.tab())), new: picked.is_some_and(|c| !c.known.iter().any(|k| k == h.tab())), ..StashTab::default() });
+            }
+            let t = &mut tabs[h.tab()];
+            t.items += 1;
+            t.priced += h.asks() as usize;
+        }
+        let waits = matches!(self.choice, Some(None));
+        let (items, left): (Vec<Held>, Vec<Held>) = if waits { (vec![], items) } else { items.into_iter().partition(|h| tabs[h.tab()].on) };
+        (self.items, self.left, self.tabs) = (Arc::new(items.into()), Arc::new(left.into()), Arc::new(tabs.into_values().collect()));
+        self
+    }
+    /// Nothing counts before you said which tabs do.
+    pub fn needs_pick(&self) -> bool { matches!(self.choice, Some(None)) && !self.tabs.is_empty() }
+    pub fn can_pick(&self) -> bool { self.choice.is_some() && !self.tabs.is_empty() }
+    /// What its total covers: the status's, and the tabs left out.
+    pub fn scope(&self) -> Scope {
+        let mut out: Vec<&str> = self.tabs.iter().filter(|t| !t.on).map(|t| t.name.as_str()).collect();
+        match self.status.scope() {
+            Some(Some(kinds)) if !out.is_empty() => { out.sort_unstable(); Some(Some(format!("{kinds}|{}", out.join("|")))) }
+            s => s,
+        }
     }
     /// The items it had, where they are the same: what is made from them stays too.
     pub fn over(mut self, had: &Arc<Away<Held>>) -> Sync { if self.items == *had { self.items = had.clone() } self }
+    pub fn over_left(mut self, had: &Arc<Away<Held>>) -> Sync { if self.left == *had { self.left = had.clone() } self }
 }
 /// Missing, null, or there.
 fn given<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(d: D) -> Result<Option<Option<T>>, D::Error> { let v = Value::deserialize(d)?; Ok(if v.is_null() { Some(None) } else { serde_json::from_value(v).ok().map(Some) }) }
@@ -299,6 +371,18 @@ pub fn value(items: &[Held], mut price: impl FnMut(&Item) -> Option<(f64, Option
     out
 }
 impl Rows {
+    /// The same as PoE 1's stash is held, for the parts both games share.
+    pub fn worth(&self) -> Worth {
+        let mut w = Worth { chaos: self.chaos, unpriced: self.unpriced, tabs: self.tabs.iter().map(|t| t.chaos).collect(), ..Worth::default() };
+        let mut by: [Vec<Line>; 3] = Default::default();
+        for l in self.lines.iter() {
+            if l.off.is_none() { w.by_category[l.category as usize] += l.chaos }
+            by[match l.off { None => 0, Some(Off::Unpriced) => 1, Some(Off::Ignored) => 2 }].push(l.clone());
+        }
+        let [lines, unpriced, ignored] = by.map(|mut l| { l.sort_by(crate::value::dearest); l });
+        (w.lines, w.unpriced_lines, w.ignored_lines) = (lines.into(), unpriced.into(), ignored.into());
+        w
+    }
     /// Dearest first.
     pub fn tabs_by_worth(&self) -> Vec<usize> {
         let mut at: Vec<usize> = (0..self.tabs.len()).collect();
@@ -415,6 +499,14 @@ pub fn series(points: &[Point], divine: Option<f64>) -> Vec<Drawn> {
         let mut by = [0.; 5];
         for (k, c) in &p.by_kind { by[category(k) as usize] += c / rate }
         Some(Drawn { at: p.at, div: p.chaos / rate, by, net: gain_at(points, i).map(|g| g / rate), ..Drawn::default() })
+    }).collect()
+}
+/// As PoE 1's reads are kept, for the parts both games share.
+pub fn ledger(points: &[Point]) -> Vec<crate::ledger::Point> {
+    points.iter().enumerate().map(|(i, p)| {
+        let mut by = [0.; 5];
+        for (k, c) in &p.by_kind { by[category(k) as usize] += c }
+        crate::ledger::Point { at: p.at, chaos: p.chaos, divine: p.divine, by_category: crate::history::Cats(by), net_chaos: gain_at(points, i), ..Default::default() }
     }).collect()
 }
 pub fn reads(points: &[Point]) -> Vec<crate::rates::Read> { points.iter().enumerate().map(|(i, p)| (p.at, gain_at(points, i))).collect() }

@@ -55,6 +55,7 @@ impl Overlay {
                 platform::REFUSES.store(on == "on", std::sync::atomic::Ordering::Relaxed);
                 platform::REFUSES_PLAIN.store(on == "plain", std::sync::atomic::Ordering::Relaxed);
             }
+            ("hotkeys-only", on) => platform::HOTKEYS_ONLY.store(on == "on", std::sync::atomic::Ordering::Relaxed),
             ("own", _) => {
                 let of = |n: &std::sync::atomic::AtomicU32| n.load(std::sync::atomic::Ordering::SeqCst);
                 tell(format!("the own key counted {} {} times", of(&platform::OWN_COUNT), of(&platform::OWN_OPENS)))

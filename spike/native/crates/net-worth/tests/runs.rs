@@ -59,7 +59,7 @@ fn listings() {
             assert_eq!(read::<Listed>(&r["doc"]), doc, "{n}");
         }
         assert!(doc.known() && !doc.clone().of("X").known());
-        let ninja = |l: &Sale| { let p = &v["ninja"][&l.id]; Some(Ninja { chaos: f(&p["chaos"])?, thin: p["thin"] == true }) };
+        let ninja = |l: &Sale| { let p = &v["ninja"][&l.id]; Some(Ninja { chaos: f(&p["chaos"])?, thin: p["thin"] == true, ..Ninja::default() }) };
         let mut rows = listed::rows(&doc, &sales, &rates, ninja, now, f(&v["stale"]).unwrap());
         sold += doc.listings.len() - rows.len();
         alike(&at("rows"), rows.iter().map(|r| json!([doc.listings[r.at].id, r.first, r.age, r.stale, r.chaos, r.ninja, r.versus, r.trust.map(|t| if t == Trust::Sure { "sure" } else { "rough" }), r.thin, r.worth(), listed::age(r.age)])).collect(), &v["rows"]);

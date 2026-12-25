@@ -116,7 +116,7 @@ impl Panel {
             .map(|d| match naming {
                 Some(field) => {
                     let lit = field.read(cx).is_focused(window);
-                    d.child(div().w(look::tall(88.)).h(look::tall(18.)).px(px(4.)).body(XS).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).child(field))
+                    d.child(div().w(look::tall(88.)).h(look::tall(18.)).px(px(4.)).num(XS).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).child(field))
                 }
                 None => d.child(tool("save-template", false).tooltip(tip("Save what you picked (numbers and their mins, Kind, mods set to Not) as a Farming button for the next maps"))
                     .child(icon('\u{2b}', px(10.))).child("Save").on_click(cx.listener(|this, _: &ClickEvent, w, cx| this.start_naming(w, cx)))),
