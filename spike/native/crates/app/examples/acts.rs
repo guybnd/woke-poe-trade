@@ -18,7 +18,7 @@ mod shot;
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
@@ -142,7 +142,7 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                 if vk == b'V' as u16 { got(format!("paste[{}]", text(h))) }
                 if vk == b'C' as u16 { let item = ITEM.lock().unwrap().clone(); if game && !item.is_empty() {
                     let (lag, to) = (LAG.load(Ordering::Relaxed), h.0 as isize);
-                    if lag == 0 { put_text(h, &item) } else { std::thread::spawn(move || { wait(lag); put_text(HWND(to as *mut _), &item) }); }
+                    if lag == 0 { put_text(h, &item); COPIED.fetch_add(1, Ordering::SeqCst); } else { std::thread::spawn(move || { wait(lag); put_text(HWND(to as *mut _), &item) }); }
                 } }
             }
         }
@@ -2070,6 +2070,8 @@ fn held_as_it_opens(t: &mut Try, item: &std::path::Path) {
     works_again(t, "after all that");
     ITEM.lock().unwrap().clear();
 }
+/// The items the game has copied at once, without a lag.
+static COPIED: AtomicU32 = AtomicU32::new(0);
 /// A key whose item brings no window: the overlay was asked to the front for it, and its thread says "back to the game"
 /// before it is there. It has to stay shut, however Windows would have let it in, and a key right after is its own.
 /// 25 December: it came up empty and stayed, and the player's next keys were its.
@@ -2110,18 +2112,19 @@ fn nothing_to_show(t: &mut Try, item: &std::path::Path) {
             *ITEM.lock().unwrap() = UNREAD.into();
             LAG.store(0, Ordering::Relaxed);
             said();
+            let copied = COPIED.load(Ordering::SeqCst);
             // Without a wait before the keys go up, else the first one is long over.
             keys(&[(WIKI[0], true), (WIKI[1], true), (WIKI[1], false), (WIKI[0], false)]);
             // Once the first one is copied, from right then to a little later.
             let from = Instant::now();
-            while !has(&GOT.lock().unwrap(), "+C") && from.elapsed() < Duration::from_millis(500) { std::thread::yield_now() }
-            wait([0, 2, 5, 10, 20, 60][n % 6]);
+            while COPIED.load(Ordering::SeqCst) == copied && from.elapsed() < Duration::from_millis(500) { std::thread::yield_now() }
+            wait([1, 2, 5, 10, 20, 60][n % 6]);
             *ITEM.lock().unwrap() = real.clone();
             combo(&[VK_CONTROL, letter('D')]);
             wait(1200);
-            let s = said();
+            let (s, g) = (said(), got());
             let (open, shows) = (is_open(t), overlay_shows(t.pid));
-            if s.iter().any(|l| l.starts_with("no page for the item")) && s.iter().any(|l| l.starts_with("check: copied")) && open && shows { fine += 1 } else { saw.push(format!("open: {open}, on screen: {shows}, in front {}, the app {s:?}", who())) }
+            if s.iter().any(|l| l.starts_with("no page for the item")) && s.iter().any(|l| l.starts_with("check: copied")) && open && shows { fine += 1 } else { saw.push(format!("open: {open}, on screen: {shows}, in front {}, game {g:?}, the app {s:?}", who())) }
             combo(&[VK_ESCAPE]);
             back_in(t, 1500);
             wait(200);
