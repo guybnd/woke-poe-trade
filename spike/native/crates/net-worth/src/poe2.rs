@@ -121,6 +121,9 @@ pub struct Status {
     /// missing in files from before.
     #[serde(deserialize_with = "given")]
     pub read_once: Option<Option<Vec<String>>>,
+    /// What the site counted at the last sync that listed all.
+    #[serde(deserialize_with = "whole")]
+    pub listed: i64,
 }
 /// Which of your tabs count, by name: those you left out, and those there were to pick from.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -216,6 +219,9 @@ impl Sync {
     }
     /// All it read, parted by what you picked.
     fn with(mut self, items: Vec<Held>) -> Sync {
+        // How many it couldn't see is only known while the app runs; after a start it's what the site counted beside these.
+        let st = &mut self.status;
+        if !st.running && st.unseen == 0 && st.waiting == 0 && matches!(&st.read_once, Some(Some(k)) if *k == st.excluded) { st.unseen = (st.listed - items.len() as i64).max(0) }
         let mut tabs: IndexMap<String, StashTab> = IndexMap::new();
         for h in &items {
             // Most sit in the same tab as the one before.

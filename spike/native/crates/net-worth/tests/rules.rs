@@ -307,6 +307,11 @@ fn the_first_read_says_where_it_stands() {
     assert_eq!(none.start(Some(true)), Start::Nothing);
     let words = said(&none, Some(true));
     for has in ["public", "a while to be listed", "Rare and magic gear", "in 14 min"] { assert!(words.contains(has), "{has}: {words}") }
+    // Known only while the app runs: after a start the site's own count tells what is missing.
+    let item = json!({ "id": "1", "typeLine": "Divine Orb", "frameType": 5, "category": "currency", "stack": 1, "tab": "a" });
+    let some = at(json!({ "readAt": now, "listed": 31, "readOnce": [], "items": [item] }));
+    assert_eq!((some.status.unseen, some.status.rest(1)), (30, "30 items not seen (too many alike to list)".into()));
+    assert_eq!(at(json!({ "readAt": now, "listed": 31, "readOnce": [], "excluded": ["gem"], "items": [item] })).status.unseen, 0, "listed with other kinds than now");
     let slow = at(json!({ "error": { "kind": "rate-limited", "message": "slow", "retryAt": now + 9 * 60_000 } }));
     assert!(said(&slow, Some(true)).contains("in 9 min"));
     let broke = at(json!({ "error": { "kind": "failed", "message": "It didn't answer.", "retryAt": null } }));
