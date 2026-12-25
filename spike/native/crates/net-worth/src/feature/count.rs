@@ -133,7 +133,7 @@ impl NetWorth {
         // Your listings, each against poe.ninja's price for one.
         let listed = f.listed.get().0.clone();
         if listed.league != *league || !b.sales.known { return keep(&mut f.rows, vec![]) }
-        keep(&mut f.rows, listed::rows(&listed, &b.sales.list, &self.sale_rates, |s| market(&mut prices, &s.item()).map(|p| listed::Ninja { chaos: p.chaos, thin: p.thin }), now, stale));
+        keep(&mut f.rows, listed::rows(&listed, &b.sales.list, &self.sale_rates, |s| { let i = s.item(); market(&mut prices, &i).map(|p| listed::Ninja { chaos: p.chaos, thin: p.thin, version: prices.version(&i, listed::sockets(s)) }) }, now, stale));
         if poe2 { return }
         let items: Vec<(String, f64)> = f.rows.iter().map(|r| (listed.listings[r.at].id.clone(), (r.worth() * 100.).round() / 100.)).collect();
         if b.small.each.get().as_ref().is_none_or(|e| e.league != *league || e.items != items) { b.small.each.update(cx, move |e| *e = Some(listed::Counted { league: league.to_string(), at: now, items: items.clone() })); }

@@ -338,3 +338,9 @@ fn the_windows_test_names_pages_and_rows_there_are() {
     }
     assert!(pages > 20 && rows > 25, "{pages} pages, {rows} rows: read as they are written");
 }
+/// A row of kinds nobody asked for stays empty.
+#[test]
+fn a_page_with_the_sync_asks_what_it_can_leave_out() {
+    for page in ["net-worth", "modules"] { assert!(super::of_page(page, true).unwrap().asks.iter().any(|a| a.0 == super::general::SYNC_KINDS), "{page}") }
+    assert!(super::of_page("modules", false).unwrap().asks.is_empty());
+}

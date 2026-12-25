@@ -14,7 +14,7 @@ use woke_net_worth::value::{Stash, Tab, worth};
 struct Market { book: PriceBook, saved: Saved, unids: Value }
 fn market(v: &Value, poe2: bool) -> Market {
     let now = v["now"].as_f64().unwrap();
-    Market { book: PriceBook::read(v["text"].as_str().unwrap().into(), "L", poe2, now).unwrap(), saved: Saved::read(&v["days"], &woke_base::time::utc_date(now - FRESH_DAYS as f64 * 86_400_000.)), unids: v["unids"].clone() }
+    Market { book: PriceBook::read(if poe2 { one_base_each(v["text"].as_str().unwrap()) } else { v["text"].as_str().unwrap().into() }, "L", poe2, now).unwrap(), saved: Saved::read(&v["days"], &woke_base::time::utc_date(now - FRESH_DAYS as f64 * 86_400_000.)), unids: v["unids"].clone() }
 }
 
 #[test]

@@ -13,7 +13,7 @@ use crate::feature::{Against, Do, State};
 use crate::ledger::{self, Drawn, Filter, Selling};
 use crate::poe2::{self, Held, Point, Rows, Since};
 use crate::rates::{self, span};
-use crate::sale::{self, Sale};
+use crate::sale;
 use crate::value::{Line, Off};
 use crate::words::{self, Hide, Limit};
 use gpui::{AnyElement, App, Context, Div, Rgba, SharedString, Window, div, prelude::*, px};
@@ -25,6 +25,7 @@ use woke_net::prices::units::format_amount;
 use woke_ui::parts::chart::chart;
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::item;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::look::*;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::search::search;
@@ -173,7 +174,6 @@ fn halves(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorth
 
 // ---- what changed, sold and moved ----
 
-fn own_price(s: &Sale) -> String { format!("{} {}", format_amount(s.price.amount), sale::unit(&s.price.currency, true)) }
 fn columns(v: &NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>) -> Div {
     let (s, rows) = (&ui.s, &t.rows);
     let head = |name: &'static str, right: Option<AnyElement>| div().flex().items_center().justify_between().gap(px(8.)).mb(px(4.)).child(caps(name)).children(right);
@@ -191,7 +191,7 @@ fn columns(v: &NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>) -> Di
     let mut middle = vec![];
     if !s.sales.list.is_empty() {
         middle.push(head("Sold", Some(div().num(XS).text_color(DIM).child(s.sales.list.len().to_string()).into_any_element())).into_any_element());
-        middle.extend(s.sales.list.iter().take(4).map(|x| small_line(ui, format!("sold {}", x.id), Known::of(x, true), &x.icon, ink_of(x.frame), x.label(), div().text_color(GOLD).child(own_price(x)))));
+        middle.extend(s.sales.list.iter().take(4).map(|x| small_line(ui, format!("sold {}", x.id), Known::of(x, true), &x.icon, ink_of(x.frame), x.label(), div().text_color(GOLD).child(window_price(&super::up::set_text(&x.price, true), 12., true)))));
         middle.push(div().flex().mb(px(8.)).child(div().placed("all-sales").mt(px(2.)).pl(px(22.)).num(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(GOLD)).child("All sales ›").on_click(ui.tells(|| View::Sales.save(true)))).into_any_element());
     }
     middle.push(head("Where it is", None).into_any_element());
