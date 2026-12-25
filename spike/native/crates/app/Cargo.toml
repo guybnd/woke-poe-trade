@@ -17,6 +17,7 @@ woke-searches = { path = "../searches" }
 woke-market = { path = "../market" }
 woke-price = { path = "../price" }
 woke-map-mods = { path = "../map-mods" }
+woke-item-info = { path = "../item-info" }
 woke-choices = { path = "../choices" }
 woke-desktop = { path = "../desktop" }
 woke-mechanics = { path = "../mechanics" }

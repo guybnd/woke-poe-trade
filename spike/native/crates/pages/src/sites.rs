@@ -20,6 +20,8 @@ pub enum Ask {
     /// Runs a script on it; answer with `value` or `failed`.
     Run { call: u64, code: String },
     Shut,
+    /// Keys that are the window's it is in, besides the app's own. Only of the app's own windows.
+    Keys(Vec<String>),
 }
 
 /// Left, top, width and height in real pixels from the page's corner.

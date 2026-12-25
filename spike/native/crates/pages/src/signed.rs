@@ -365,7 +365,7 @@ impl Tab {
                 self.calls.push(call);
                 (self.ran, self.asleep) = (Some(now), false)
             }
-            Ask::Open(_) | Ask::Shut => {}
+            Ask::Open(_) | Ask::Shut | Ask::Keys(_) => {}
         }
     }
     /// Its page goes to its address.

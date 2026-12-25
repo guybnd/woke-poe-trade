@@ -459,6 +459,12 @@ impl Overlay {
                 match target.as_str() {
                     keys::PRICE_CHECK => { self.check(&text, at, focus_overlay, pressed, window, cx); game_actions::hand(copy(&text)); }
                     keys::FILTER_RULE => { game_actions::hand(copy(&text)); self.open_rule(text, at, pressed, window, cx) }
+                    t if woke_item_info::press::is_ours(t) => {
+                        game_actions::hand(copy(&text));
+                        let opens = self.item_info(t, &text, (at.0 - corner.0, at.1 - corner.1), cx);
+                        // The overlay came up for a window that isn't coming.
+                        if focus_overlay { if !opens { self.leave(cx) } else if !self.pinned { self.close(cx) } }
+                    }
                     // A price check in the way closes: the tools don't show under one.
                     t if game_actions::drawn_here(t) => { game_actions::hand(copy(&text)); if focus_overlay && !self.pinned { self.close(cx) } }
                     _ => if !game_actions::hand(copy(&text)) { self.other(&target, cx) } else if focus_overlay && !self.pinned { self.close(cx) },
@@ -473,6 +479,7 @@ impl Overlay {
             Event::Trigger { target, focus_overlay } => { woke_mechanics::ui::key_used(&target); match target.as_str() {
                 keys::HIDE_ALL => self.hide_all(!self.hidden, cx),
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
+                keys::BOOKMARKS => self.saved_pages(cx),
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
                 t if t.starts_with("woke-loot-filter:") => self.filter_key(t.rsplit(':').next().unwrap_or_default(), window, cx),
                 t => match keys::window_key(t, focus_overlay).filter(|(kind, _)| READY.contains(kind)) {
@@ -747,6 +754,7 @@ impl Overlay {
             Said::ToolKey(target) => if !self.host.features.key(target) { self.other(target, cx) },
             Said::FilterTakes(items) => self.filter_takes(items.clone(), cx),
             Said::ShowMe { kind, id, tab, spot, saved } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::json!({ "tab": tab, "spot": spot, "saved": saved }), window, cx),
+            Said::Lookup { site, item, right } => self.page_of(site, item, *right, cx),
             Said::OpenNative { kind, id } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::Value::Null, window, cx),
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
@@ -912,6 +920,7 @@ impl Overlay {
         if self.trial { return }
         let s = self.settings.borrow();
         // One that has the overlay to itself (Settings) doesn't open with the next start.
+        // What of ours is alone (Item info, the map check) isn't opened by the settings at all.
         let alone = |w: &serde_json::Value| w["wmZorder"] == "exclusive" && w["wmWants"] == "show";
         if !s.widgets().iter().any(alone) {
             self.host.save(&s.value);

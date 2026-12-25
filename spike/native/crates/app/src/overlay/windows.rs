@@ -87,12 +87,15 @@ impl Overlay {
             }
             Told::Shut { id, undo } => {
                 // One that goes with the overlay takes you back to the game, as today.
-                let back = !undo && self.active && self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| self.windows.read(cx).goes(w));
+                // So does one that had it to itself: there was nothing else to see.
+                let own = self.windows.read(cx).kind(id).is_some_and(|k| woke_settings::opens::alone().contains(&k));
+                let back = !undo && self.active && (own || self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| self.windows.read(cx).goes(w)));
                 self.settings.borrow_mut().set_open(id, false);
                 self.windows_changed(cx);
                 if let Some(kind) = self.windows.read(cx).kind(id).filter(|_| undo) { self.note_at("Window hidden. Open it again from its icon or All tools.", BACK_FOR, Place::Foot, Some(Own::Window(id, kind)), cx) }
                 if back { self.leave(cx) }
             }
+            Told::Away(id) => { self.settings.borrow_mut().set_open(id, false); self.windows_changed(cx) }
             Told::Settings(id) => self.settings_at(Some(format!("settings::widget={id}")), cx),
             Told::ToGame => self.leave(cx),
         }

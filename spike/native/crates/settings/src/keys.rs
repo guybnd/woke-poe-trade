@@ -16,6 +16,8 @@ pub const MAP_CHECK: &str = "woke-map-mods";
 pub const TREE: &str = "woke-pob-tree-overlay";
 pub const FILTER_RULE: &str = "woke-loot-filter";
 const ITEM_INFO: &[&str] = &["item-check", "open-wiki", "open-craft-of-exile", "open-poedb", "search-similar"];
+/// The tool that an item is copied for: "woke-craft-item" is the key of "woke-craft", and Item info has six.
+pub fn tool_of(target: &str) -> &str { if ITEM_INFO.contains(&target) || target == BOOKMARKS { "item-check" } else { target.strip_suffix("-item").unwrap_or(target) } }
 
 fn copy(target: &str, focus: Option<bool>) -> Action { Action::CopyItem { target: target.into(), focus_overlay: focus } }
 fn event(target: impl Into<String>, focus: Option<bool>) -> Action { Action::TriggerEvent { target: target.into(), focus_overlay: focus } }

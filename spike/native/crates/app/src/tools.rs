@@ -12,6 +12,7 @@ use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::{App, AppContext, Context, EventEmitter};
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{Sender, channel};
@@ -45,13 +46,15 @@ thread_local! {
     /// The site of a native window that has the keyboard.
     static HOLDS: Cell<Option<u64>> = const { Cell::new(None) };
 }
-/// The overlay's key, and those the page wants: they work on a site too.
-static SITE_KEYS: Mutex<(String, Vec<String>)> = Mutex::new((String::new(), vec![]));
-fn site_keys() -> std::sync::MutexGuard<'static, (String, Vec<String>)> { SITE_KEYS.lock().unwrap_or_else(|e| e.into_inner()) }
+/// The overlay's key, those the page wants, and those of each site of a native window: they work on a site too.
+type SiteKeys = (String, Vec<String>, BTreeMap<u64, Vec<String>>);
+static SITE_KEYS: Mutex<SiteKeys> = Mutex::new((String::new(), vec![], BTreeMap::new()));
+fn site_keys() -> std::sync::MutexGuard<'static, SiteKeys> { SITE_KEYS.lock().unwrap_or_else(|e| e.into_inner()) }
 fn is_ours(p: Pressed) -> Option<String> {
     use windows::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_CONTROL, MOD_SHIFT};
     let of = site_keys();
     ["Escape", "Ctrl + W", of.0.as_str()].into_iter().chain(of.1.iter().map(String::as_str))
+        .chain(HOLDS.get().and_then(|id| of.2.get(&id)).into_iter().flatten().map(String::as_str))
         .find(|k| platform::parse_keys(k).is_some_and(|(m, key)| key == p.key && (m.contains(MOD_CONTROL), m.contains(MOD_SHIFT), m.contains(MOD_ALT)) == (p.ctrl, p.shift, p.alt)))
         .map(Into::into)
 }
@@ -63,6 +66,11 @@ fn holds(id: u64, on: bool) {
 /// To the native windows, from the browser window's own thread.
 type Back = Arc<dyn Fn(u64, sites::Heard) + Send + Sync>;
 fn show_site(ask: Site, back: &Back) {
+    match &ask.ask {
+        sites::Ask::Keys(keys) => { site_keys().2.insert(ask.id, keys.clone()); return }
+        sites::Ask::Shut => { site_keys().2.remove(&ask.id); }
+        _ => {}
+    }
     if matches!(ask.ask, sites::Ask::Open(_) | sites::Ask::Shut | sites::Ask::Place(None)) { holds(ask.id, false) }
     // Made with nothing borrowed: Windows may call back meanwhile.
     let all = SITES.with(|s| s.borrow().clone()).or_else(|| {
@@ -536,7 +544,7 @@ impl Tools {
         let key = s.value["overlayKey"].as_str().filter(|k| !k.is_empty());
         let (desk, own) = self.host.serve(key);
         let pages = desk.pages.clone();
-        *site_keys() = (key.unwrap_or_default().into(), vec![]);
+        *site_keys() = (key.unwrap_or_default().into(), vec![], BTreeMap::new());
         (self.boxed, self.used) = (false, true);
         // One opened while the browser before this one was ending.
         self.visited = self.any_open();

@@ -23,6 +23,7 @@ use woke_regex_library::{feature::Regexes, ui::RegexWindow};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
+use woke_item_info::{feature::ItemInfo, ui::ItemInfoWindow};
 use woke_map_mods::{feature::MapMods, ui::{MapCheckWindow, MapModsWindow}};
 use woke_window::Windows;
 
@@ -48,6 +49,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
     to.add(Decks::default);
     to.add(Disenchant::default);
     to.add(Regexes::default);
+    to.add(ItemInfo::default);
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -67,6 +69,7 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Disenchant>() { to.add(move |at, w, cx| DustWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Regexes>() { to.add(move |at, w, cx| RegexWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
 }
 /// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 1] = [GUIDE];

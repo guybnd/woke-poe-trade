@@ -122,7 +122,10 @@ impl Body for TradesWindow {
   `poe2`; and nothing old is rewritten. Read the old form too, in `settings()`, which is
   called each time as well, and write the new one with the player's next change. Never
   fill or convert from a window's `new`: it runs once, and other settings may follow.
-- **`cx.emit(Say::..)`** closes it, makes it small, gives the game the keyboard,
+- **`closed`** says it was shut and not only out of sight: let go there of what only an open window
+  needs, a site above all. Never go by `wmWants` in the settings: that is the overlay's, and says
+  "hide" for one that is alone even while it's open.
+- **`cx.emit(Say::..)`** closes it (`Away`: for a page in the browser or another tool, so the overlay stays), makes it small, gives the game the keyboard,
   or puts a note at its foot; with an Undo that Ctrl + Z does too.
 - The frame is not yours: title, crest, buttons, double-click, right-click menu
   (a row with a menu of its own stops the event), moving, eight edges, the
@@ -149,7 +152,8 @@ impl Body for TradesWindow {
 - **`const ALONE: bool = true`** is for a card that is looked at and gone (the map check): while it's open
   no other tool is drawn, nor covers anything, neither the loot filter nor a pinned check nor a page's
   window, and opening any other tool shuts it. The others aren't shut; `shown` tells them.
-  It has no minimize button.
+  It has no minimize button. The settings never open it by themselves (a start, a change of game): only
+  `cx.open` and its key do.
 - **`const PIN: bool = true`** puts the pin in the title bar (Craft): pinned it stays on the screen while
   you play, clicks going through it to the game, and `shown` stays on; not pinned it shuts when the
   overlay goes. The window writes `pinned` and the `hide-on-blur` flag into your entry; you draw nothing.
@@ -213,6 +217,12 @@ again. You never give it a place. pathofexile.com is shown with the player's log
   the bar and the pane. The list keeps its width, the player's size for the page is kept
   apart (`wokeSizes.browser`, as today), and the window is moved when there's no room.
   `bar_as` is a bar with a title of your own.
+- Pages with no list or card beside them, in a window that also has a small card (Item info):
+  `Body::page` says how wide and high while they show, in shares of the game's window, and the
+  player's size for them is kept apart (`wokeSizes.item-lookup`, as today).
+- A key of your tool with the keyboard on the page: `site.keys(vec!["Alt + W".into()], cx)`,
+  and `SiteEvent::Key` says it was pressed. Escape is the app's by itself. `Tab::keys` shows a
+  tab's key on it.
 - `run` and `read` run scripts, seen or not. On pathofexile.com only those in
   `woke_pages::signed::SCRIPTS` run: a new one is added there, and reviewed.
 - The page is a real browser over what we draw. Menus, tooltips, the window's notes and

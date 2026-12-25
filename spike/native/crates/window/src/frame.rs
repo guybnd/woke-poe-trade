@@ -27,7 +27,7 @@ const NOTE: Duration = Duration::from_secs(5);
 const NEXT_TIME: Duration = Duration::from_secs(3);
 
 /// What a window tells whoever has them all.
-pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Settings, ToGame }
+pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Away, Settings, ToGame }
 /// The mouse is down on the title bar (None) or on edges.
 #[derive(Clone, Copy)]
 struct Drag { by: Option<Sides>, from: Point<Pixels>, start: Start, moving: bool }
@@ -42,6 +42,8 @@ pub struct Frame {
     beside: Option<(f64, f64)>,
     /// `Head::wider`, as last drawn.
     wider: f32,
+    /// The same of a page alone (`Body::page`).
+    page: Option<(f64, f64)>,
     poe2: bool,
     pub(crate) body: Rc<dyn Held>,
     popups: Entity<Popups>,
@@ -75,7 +77,7 @@ impl Frame {
     pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, w: &Window, cx: &mut Context<Self>) -> Frame {
         let [seen, said] = body.heard(cx);
         let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
-        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
+        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
     }
     /// How big it may be now: its width, its height if it has one, and the most.
     fn size(&self, s: Screen, z: f64) -> (f64, Option<f64>, f64) {
@@ -86,6 +88,10 @@ impl Frame {
             return (self.parts(b.0, s, z).iter().sum(), Some(h), s.h)
         }
         let (wide, high) = most(self.kept.anchor, s);
+        if let Some(p) = self.page {
+            let own = |kept: Option<f64>, share: f64, all: f64| kept.map_or(share * all, |v| v * z);
+            return (own(self.kept.page.0, p.0, s.w).min(wide), Some(own(self.kept.page.1, p.1, s.h).min(high)), high)
+        }
         let w = (self.kept.size.0.unwrap_or((self.spec.width + self.wider).into()) * z).min(wide);
         match (self.kept.size.1, self.spec.tall) {
             (Some(h), _) => (w, Some((h * z).min(high)), high),
@@ -127,6 +133,7 @@ impl Frame {
     pub(crate) fn said(&mut self, say: &Say, cx: &mut Context<Self>) {
         match say {
             Say::Shut => cx.emit(FrameEvent::Shut { undo: false }),
+            Say::Away => cx.emit(FrameEvent::Away),
             Say::Small(on) => self.small(*on, cx),
             Say::ToGame => cx.emit(FrameEvent::ToGame),
             Say::Note(text, undo) => self.note(text.clone(), undo.clone(), cx),
@@ -209,8 +216,10 @@ impl Frame {
         cx.emit(FrameEvent::Kept);
         cx.notify();
     }
+    /// What the player made it, of what it shows now.
+    fn own_kept(&mut self) -> &mut (Option<f64>, Option<f64>) { if self.beside.is_some() { &mut self.kept.beside } else if self.page.is_some() { &mut self.kept.page } else { &mut self.kept.size } }
     fn own_size(&mut self, cx: &mut Context<Self>) {
-        if self.beside.is_some() { self.kept.beside = (None, None) } else { self.kept.size = (None, None) }
+        *self.own_kept() = (None, None);
         cx.emit(FrameEvent::Kept);
         cx.notify();
     }
@@ -234,7 +243,7 @@ impl Frame {
             Some(by) => stretched(d.start, by, (dx, dy), least, s),
         };
         if let Some(by) = d.by {
-            let size = if own.is_some() { &mut self.kept.beside } else { &mut self.kept.size };
+            let size = if own.is_some() { &mut self.kept.beside } else if self.page.is_some() { &mut self.kept.page } else { &mut self.kept.size };
             if by.x != 0 { size.0 = Some(((to.width - own.unwrap_or(0.)) / z).round()) }
             if by.y != 0 { size.1 = Some((to.height / z).round()) }
         }
@@ -260,13 +269,14 @@ impl Frame {
         }).absolute().size_0())
     }
     fn menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let (me, small, sized, choosing) = (cx.entity(), self.kept.small.is_some(), (if self.beside.is_some() { self.kept.beside } else { self.kept.size }) != (None, None), self.choosing);
-        let (inner, gear, shrinks) = (self.popups.clone(), self.body.has_settings(), small || self.body.shrinks());
+        let (me, small, sized, choosing) = (cx.entity(), self.kept.small.is_some(), *self.own_kept() != (None, None), self.choosing);
+        let (inner, gear, shrinks, paged) = (self.popups.clone(), self.body.has_settings(), small || self.body.shrinks(), self.page.is_some());
         self.popups.update(cx, |p, cx| p.show("window-menu", at, cx, move |_, _| {
             let tell = |f: fn(&mut Frame, &mut Context<Frame>)| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut App| me.update(cx, |it, cx| f(it, cx))) };
             let mut all = vec![];
             if shrinks { all.push(if small { item("Restore window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into()) }
-            all.push(item("Hide window", tell(|_, cx| cx.emit(FrameEvent::Shut { undo: true }))).sign('\u{f00d}').into());
+            // A page alone is gone once it's shut, so there is nothing to have back.
+            if !paged { all.push(item("Hide window", tell(|_, cx| cx.emit(FrameEvent::Shut { undo: true }))).sign('\u{f00d}').into()) }
             if gear { all.push(item("Edit", tell(|_, cx| cx.emit(FrameEvent::Settings))).sign('\u{f013}').into()) }
             if !small { all.push(item(if choosing { "Done choosing anchor" } else { "Choose anchor corner" }, tell(|f, cx| { f.choosing = !f.choosing; cx.notify() })).sign('\u{f13d}').into()) }
             if sized && !small { all.push(item("Reset size", tell(|f, cx| f.own_size(cx))).sign('\u{f0e2}').into()) }
@@ -427,6 +437,7 @@ impl Render for Frame {
         let mut head = if self.kept.small.is_some() { Head::default() } else { self.body.clone().head(window, cx) };
         self.wider = head.wider;
         self.beside = beside.as_ref().map(|b| (b.width.into(), b.tall.into()));
+        self.page = self.body.page(cx).map(|(w, h)| (w.into(), h.into()));
         let (w, h, high) = self.size(s, z);
         let was = self.drawn.get().size.height;
         let known = h.unwrap_or(f64::from(f32::from(was)));

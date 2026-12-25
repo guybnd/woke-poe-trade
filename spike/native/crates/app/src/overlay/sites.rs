@@ -57,7 +57,8 @@ impl Overlay {
             }
             Heard::Key(key) => match key.as_str() {
                 "Escape" => if !self.window_back_out(w, cx) { self.escape(cx) },
-                "Ctrl + W" => if let Some(id) = owner() { self.shut_own(id, cx) },
+                // One that is alone is out of sight with the overlay, and back with it: the same as Escape.
+                "Ctrl + W" => match owner() { Some(id) if self.by_itself(cx) == Some(id) => self.escape(cx), Some(id) => self.shut_own(id, cx), None => {} },
                 key if self.settings.borrow().value["overlayKey"] == key => self.leave(cx),
                 _ => {}
             },
