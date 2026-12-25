@@ -308,7 +308,7 @@ export default [
 
       let was = held(s, g)
       await find(p, 'zzqxv')
-      finds.check('a search with no hit has no line', p.place(O, 'found') && !inside(p, 'found', '0'), names(p))
+      finds.check('a search with no hit has no line', await p.wait(() => p.place(O, 'found') && !inside(p, 'found', '0'), 3000), names(p))
       await p.keep('no-hit')
       await p.key('Enter')
       await sleep(400)
