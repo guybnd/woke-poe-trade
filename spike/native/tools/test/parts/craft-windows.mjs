@@ -233,7 +233,7 @@ const onCard = part('lab-gems-card', 75, "In the lab, with no tool opened since 
 
 /** Both as a player has had them a while. */
 const settings = (c, game) => {
-  wants(c, CRAFT, { wmTitle: 'Craft', wmFlags: ['hide-on-blur'], pinned: false, anchor: { pos: 'cc', x: 50, y: 50 }, moved: false, hotkey: 'Alt + C', action: null, omens: [], lastBase: null, lastLevel: null })
+  wants(c, CRAFT, { wmTitle: 'Craft', wmFlags: ['hide-on-blur'], pinned: false, anchor: { pos: 'cc', x: 50, y: 50 }, moved: true, hotkey: 'Alt + C', action: null, omens: [], lastBase: null, lastLevel: null })
   if (game === 1) { wants(c, GEMS, { wmTitle: 'Lab gems', view: 'color', gemState: '20/20', specificMode: 'random', topN: 5, minProfit: 0 }); wants(c, 'woke-lab', { wmTitle: 'Labyrinth' }) }
 }
 const open = start(ctx => ({ run: 'tools', title: `Woke craft ${ctx.game}`, saved: true, page: false, change: c => settings(c, ctx.game) }))

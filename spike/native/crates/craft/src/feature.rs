@@ -526,6 +526,8 @@ impl Feature for Craft {
     }
     fn settings(&mut self, cx: &mut Cx<Self>) {
         let w = cx.tool(KIND);
+        // Before windows kept where you put them it opened in the middle each time: one never moved starts there.
+        if w.is_object() && w["moved"] != true { cx.change_tool(KIND, |w| { w["anchor"] = json!({ "pos": "cc", "x": 50, "y": 50 }); w["moved"] = true.into() }) }
         self.set = Set {
             last: (w["lastBase"].as_str().map(String::from).or(self.set.last.0.take()), w["lastLevel"].as_i64().map(|l| l as i32).or(self.set.last.1)),
             left: w["leftW"].as_f64().map(|n| n as f32), hotkey: w["hotkey"].as_str().filter(|k| !k.is_empty()).map(String::from),

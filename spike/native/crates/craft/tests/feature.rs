@@ -311,3 +311,18 @@ fn room_after_a_base_change() {
     let b = d.item("a ring", Do::Base("Sapphire Ring".into()));
     assert_eq!((b.item.runes.len(), b.slots.suffix.limit), (0, 3));
 }
+
+/// An entry from before the window kept its place is put in the middle once; one you moved stays.
+#[test]
+fn starts_in_the_middle_once() {
+    let mut d = Desk::new(false, Duration::from_secs(70));
+    d.until("started", |_| true);
+    let entry = |d: &Desk| d.app.settings.lock().unwrap()["widgets"][0].clone();
+    assert_eq!((entry(&d)["anchor"].clone(), entry(&d)["moved"] == true), (json!({ "pos": "cc", "x": 50, "y": 50 }), true));
+    let own = json!({ "pos": "tl", "x": 3, "y": 4 });
+    d.app.change(&mut |s| s["widgets"][0]["anchor"] = own.clone());
+    d.all.settings(&|_| true);
+    d.h.act(Do::Shown(true));
+    d.until("bases", |s| s.bases.is_some());
+    assert_eq!(entry(&d)["anchor"], own);
+}

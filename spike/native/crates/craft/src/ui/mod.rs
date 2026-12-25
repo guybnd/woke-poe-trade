@@ -315,7 +315,7 @@ impl Body for CraftWindow {
     const PIN: bool = true;
     fn spec(_: bool) -> Spec { Spec { title: "Craft", picture: Some("/images/essence.png"), width: 1600., tall: Tall::Fits(0.92), least: (760., 420.) } }
     fn first(_: bool) -> Value {
-        json!({ "wmTitle": "Craft", "wmFlags": ["hide-on-blur"], "pinned": false, "anchor": { "pos": "cc", "x": 50, "y": 50 }, "moved": false, "hotkey": "Alt + C", "action": null, "omens": [], "lastBase": null, "lastLevel": null })
+        json!({ "wmTitle": "Craft", "wmFlags": ["hide-on-blur"], "pinned": false, "anchor": { "pos": "cc", "x": 50, "y": 50 }, "moved": true, "hotkey": "Alt + C", "action": null, "omens": [], "lastBase": null, "lastLevel": null })
     }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         Head { hotkey: self.state().and_then(|s| s.hotkey.clone()), keys: vec![("1 to 9", "Pick up a currency"), ("Space", "Use what is in hand"), ("Ctrl + Z", "Undo a step"), ("Ctrl + Y", "Redo it"), ("Escape", "Put the currency down")], ..Head::default() }
