@@ -10,7 +10,7 @@
 use crate::places::Placed as _;
 use crate::theme::*;
 use crate::widgets::{key_cap, tip};
-use gpui::{AnyElement, AnyView, App, AvailableSpace, Bounds, Context, CursorStyle, Div, Element, ElementId, Entity, Global, GlobalElementId, InspectorElementId, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Size, Style, Window, canvas, div, fill, point, prelude::*, px, zoomed};
+use gpui::{AnyElement, AnyView, App, AvailableSpace, Bounds, Context, CursorStyle, Div, Element, ElementId, Entity, EntityId, Global, GlobalElementId, InspectorElementId, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Size, Style, Window, canvas, div, fill, point, prelude::*, px, zoomed};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -34,6 +34,12 @@ thread_local! {
     static SAID: Cell<bool> = const { Cell::new(false) };
     /// A kept tooltip is being placed.
     static KEPT: Cell<bool> = const { Cell::new(false) };
+    /// The kept ones and the words' cards, as last drawn, each over the one before; and how many of them the one being placed
+    /// is over. Without one of them being placed that is where the tooltip at the pointer is.
+    static PLACES: RefCell<Vec<Bounds<Pixels>>> = const { RefCell::new(vec![]) };
+    static OVER: Cell<usize> = const { Cell::new(0) };
+    /// The tooltip at the pointer.
+    static LIVE: Cell<Option<EntityId>> = const { Cell::new(None) };
     /// Alt is held in the game, which has the keyboard.
     static IN_GAME: Cell<bool> = const { Cell::new(false) };
     /// The kept tooltip being drawn takes clicks.
@@ -43,6 +49,8 @@ thread_local! {
 pub fn says() { SAID.set(true) }
 /// The tooltip being placed is a kept one.
 pub fn is_kept() -> bool { KEPT.get() }
+/// The mouse is on a kept one or a word's card that lies over what is being placed.
+pub fn is_covered(w: &Window) -> bool { let at = w.mouse_position() * w.zoom(); PLACES.with_borrow(|c| c.iter().skip(OVER.get()).any(|c| c.contains(&at))) }
 /// Alt is held, in our window or in the game under it.
 pub fn alt(w: &Window) -> bool { w.modifiers().alt || IN_GAME.get() }
 
@@ -160,6 +168,7 @@ fn round(id: &'static str, right: f32, sign: AnyElement, help: &'static str) -> 
 impl Render for Tip {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let host = cx.try_global::<Host>().map(|h| h.0.clone());
+        if self.kept.is_none() { LIVE.set(Some(cx.entity_id())) }
         let kept = self.kept.and_then(|id| { let h = host.as_ref()?.read(cx); Some((h.at(id)?, h.open || h.alt)) }).map(|(k, near)| (k.over, k.pair, near));
         let pair = kept.and_then(|k| k.1).and_then(|p| Some(host.as_ref()?.read(cx).at(p)?.lines.clone()));
         let paired = pair.is_some();
@@ -227,6 +236,11 @@ pub struct KeptTips {
     list: Vec<Kept>,
     /// Keywords' own cards kept with Alt + click, each opened from the one before.
     words: Vec<WordCard>,
+    /// The kept one the first of them was opened from. They are over every other tooltip, but for the kept ones pressed since.
+    words_of: Option<usize>,
+    /// Or the one at the pointer, until it's kept as well.
+    words_live: Option<EntityId>,
+    pressed: Vec<usize>,
     next: usize,
     drag: Option<Drag>,
     /// The overlay has the mouse.
@@ -236,7 +250,7 @@ pub struct KeptTips {
 }
 impl KeptTips {
     pub fn host(cx: &mut App) -> Entity<KeptTips> {
-        let it = cx.new(|_| KeptTips { list: vec![], words: vec![], next: 1, drag: None, open: true, alt: false });
+        let it = cx.new(|_| KeptTips { list: vec![], words: vec![], words_of: None, words_live: None, pressed: vec![], next: 1, drag: None, open: true, alt: false });
         cx.set_global(Host(it.clone()));
         it
     }
@@ -249,7 +263,8 @@ impl KeptTips {
         if self.open == on { return }
         (self.open, self.alt, self.drag) = (on, false, None);
         IN_GAME.set(false);
-        if !on { self.words.clear() }
+        if !on { self.shut_words(0) }
+        self.settle();
         cx.notify();
     }
     /// Alt went down or up in the game.
@@ -261,8 +276,9 @@ impl KeptTips {
     /// The other game came up.
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         self.list.clear();
-        self.words.clear();
+        self.shut_words(0);
         self.drag = None;
+        self.settle();
         cx.notify();
     }
     /// Where the ones over the game stand, words' cards kept from them too, in the window's own pixels, and whether they take clicks now.
@@ -273,8 +289,9 @@ impl KeptTips {
     }
     /// Closes the one under the mouse. False: none is there.
     pub fn escape(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) -> bool {
-        if let Some(i) = self.words.iter().rposition(|c| c.has(at)) { self.close_words(i, cx); return true }
-        let Some(id) = self.list.iter().rev().find(|k| (self.open || k.over) && k.has(at)).map(|k| k.id) else { return false };
+        let top = self.front(at).map(|k| k.id);
+        if !top.is_some_and(|id| self.pressed.contains(&id)) && let Some(i) = self.words.iter().rposition(|c| c.has(at)) { self.close_words(i, cx); return true }
+        let Some(id) = top else { return false };
         self.close(id, cx);
         true
     }
@@ -290,18 +307,23 @@ impl KeptTips {
         self.list.retain(|k| k.id != id);
         self.alone(id);
         self.left();
+        self.settle();
         cx.notify();
     }
     /// The last one left the game: the cards of its words go too, with nothing to show them by.
-    fn left(&mut self) { if !self.open && !self.in_play() { self.words.clear() } }
+    fn left(&mut self) { if !self.open && !self.in_play() { self.shut_words(0) } }
     fn over(&mut self, id: usize, cx: &mut Context<Self>) {
         for k in &mut self.list { if k.id == id { k.over = !k.over } }
         self.left();
+        self.settle();
         cx.notify();
     }
     /// Nothing is compared with it any more.
     fn alone(&mut self, id: usize) { for k in &mut self.list { if k.id == id || k.pair == Some(id) { k.pair = None } } }
+    /// To the front, with the words' cards that were opened from it.
     fn raise(&mut self, id: usize) {
+        self.pressed.retain(|p| *p != id);
+        if self.words_of == Some(id) { self.pressed.clear() } else if !self.words.is_empty() { self.pressed.push(id) }
         if let Some(i) = self.list.iter().position(|k| k.id == id) { let k = self.list.remove(i); self.list.push(k) }
     }
 
@@ -320,6 +342,11 @@ impl KeptTips {
             if let Held::Live { view, zoom } = &d.what {
                 let id = self.next;
                 self.next += 1;
+                // It comes to the front, with the words' cards if they were opened from it.
+                if !self.words.is_empty() {
+                    if self.words_live == Some(view.entity_id()) { self.words_of = Some(id) }
+                    self.raise(id);
+                }
                 let lines = view.update(cx, |t, cx| { t.kept = Some(id); cx.notify(); t.lines.clone() });
                 self.list.push(Kept { id, view: view.clone(), at: to - d.grab, size: Rc::default(), zoom: *zoom, over: false, pair: None, lines });
                 while self.list.len() > MOST { let gone = self.list.remove(0).id; self.alone(gone) }
@@ -356,7 +383,18 @@ impl KeptTips {
             if k.id == other { (k.at.x, k.pair) = (theirs, Some(id)) }
         }
     }
-    fn close_words(&mut self, from: usize, cx: &mut Context<Self>) { self.words.truncate(from); cx.notify() }
+    fn close_words(&mut self, from: usize, cx: &mut Context<Self>) { self.shut_words(from); cx.notify() }
+    fn shut_words(&mut self, from: usize) {
+        self.words.truncate(from);
+        if self.words.is_empty() { (self.words_of, self.words_live) = (None, None); self.pressed.clear() }
+        self.settle();
+    }
+    /// Nothing is drawn any more, so nothing is covered.
+    fn settle(&self) { if !self.busy() { PLACES.take(); OVER.set(0) } }
+    /// The front one at a place, of those that show.
+    fn front(&self, at: Point<Pixels>) -> Option<&Kept> {
+        self.list.iter().rev().find(|k| (self.open || k.over) && k.has(at))
+    }
 }
 impl Kept { fn has(&self, p: Point<Pixels>) -> bool { Bounds::new(self.at, self.size.get()).contains(&p) } }
 
@@ -369,7 +407,13 @@ pub fn keep_word(card: WordCard, from_kept: bool, cx: &mut App) -> bool {
     let Some(h) = cx.try_global::<Host>().map(|h| h.0.clone()) else { return false };
     h.update(cx, |h, cx| {
         // One from another tooltip starts anew; one from a kept card's words stands over it.
-        if !from_kept || !h.words.iter().any(|w| w.has(card.word)) { h.words.clear() }
+        let tip = if from_kept { h.front(card.word).map(|k| k.id) } else { None };
+        let on_card = h.words.iter().any(|w| w.has(card.word)) && !tip.is_some_and(|id| h.pressed.contains(&id));
+        if !from_kept || !on_card {
+            h.shut_words(0);
+            (h.words_of, h.words_live) = (tip, if from_kept { None } else { LIVE.get() });
+        }
+        h.pressed.clear();
         h.words.push(card);
         cx.notify();
     });
@@ -390,26 +434,34 @@ impl Render for KeptTips {
             w.on_mouse_event(move |e: &MouseUpEvent, phase, w, cx| if phase.capture() && e.button == MouseButton::Left { it.update(cx, |k, cx| k.dropped(e.position, w, cx)) });
         }).absolute().size_0());
         let (open, alt) = (self.open, self.alt);
-        let mark = |on: bool| canvas(move |_, _, _| KEPT.set(on), |_, _, _, _| ()).absolute().size_0();
+        let mark = |on: bool, over: usize| canvas(move |_, _, _| { KEPT.set(on); OVER.set(over) }, |_, _, _, _| ()).absolute().size_0();
         let measured = |size: &Rc<Cell<Size<Pixels>>>| {
             let (size, me) = (size.clone(), cx.entity().downgrade());
             canvas(move |b: Bounds<Pixels>, w, cx| if size.replace(b.size) != b.size { let me = me.clone(); w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); }) }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()
         };
         let zoom = self.words.last().map(|w| w.zoom).or(self.list.last().map(|k| k.zoom)).unwrap_or(1.);
         let over = self.words.last().map(|w| w.layer.clone()).or(self.list.iter().rev().find_map(|k| k.view.read(cx).layer.clone()));
-        div().absolute().top_0().left_0().size_full()
-            .children(self.list.iter().filter(|k| open || k.over).map(|k| {
-                let id = k.id;
-                div().id(("kept", id)).debug_selector(move || format!("kept-{id}")).absolute().left(k.at.x).top(k.at.y).when(open || alt, |d| d.occlude())
-                    .when(!open && !alt, |d| d.opacity(0.9)).when(self.drag.is_some(), |d| d.cursor(CursorStyle::ClosedHand))
-                    .on_any_mouse_down(cx.listener(move |this, _, _, cx| { this.raise(id); cx.notify(); cx.stop_propagation() }))
-                    .child(zoomed(k.zoom, k.view.clone())).child(measured(&k.size)).children(crate::places::spot(|| format!("kept-{id}")))
-            }))
-            .children(self.words.iter().enumerate().map(|(i, word)| {
-                let x = round("word-close", 4., div().body(MD).child("×").into_any_element(), "Close").on_click(cx.listener(move |this, _, _, cx| this.close_words(i, cx)));
-                div().placed(("kept-word", i)).debug_selector(move || format!("kept-word-{i}")).absolute().left(word.at.x).top(word.at.y).occlude().on_any_mouse_down(|_, _, cx| cx.stop_propagation())
-                    .child(zoomed(word.zoom, div().relative().child(mark(true)).child((word.draw)()).child(mark(false)).child(x))).child(measured(&word.size))
-            }))
-            .children(over.map(|l| zoomed(zoom, div().absolute().size_0().child(l(true))))).children(drag)
+        let (front, behind): (Vec<_>, Vec<_>) = self.list.iter().filter(|k| open || k.over).partition(|k| self.pressed.contains(&k.id));
+        let place = |k: &&Kept| Bounds::new(k.at, k.size.get());
+        let live = behind.len();
+        PLACES.set(behind.iter().map(place).chain(self.words.iter().map(|w| Bounds::new(w.at, w.size.get()))).chain(front.iter().map(place)).collect());
+        OVER.set(live);
+        let lies = |over: usize| canvas(move |_, _, _| OVER.set(over), |_, _, _, _| ()).absolute().size_0();
+        let tips = |all: Vec<&Kept>, first: usize| all.into_iter().enumerate().map(|(i, k)| {
+            let id = k.id;
+            div().id(("kept", id)).debug_selector(move || format!("kept-{id}")).absolute().left(k.at.x).top(k.at.y).when(open || alt, |d| d.occlude())
+                .when(!open && !alt, |d| d.opacity(0.9)).when(self.drag.is_some(), |d| d.cursor(CursorStyle::ClosedHand))
+                .on_any_mouse_down(cx.listener(move |this, _, _, cx| { this.raise(id); cx.notify(); cx.stop_propagation() }))
+                .child(lies(first + i + 1)).child(zoomed(k.zoom, k.view.clone())).child(lies(live)).child(measured(&k.size)).children(crate::places::spot(|| format!("kept-{id}")))
+        }).collect::<Vec<_>>();
+        let (behind, front) = (tips(behind, 0), tips(front, live + self.words.len()));
+        let words = self.words.iter().enumerate().map(|(i, word)| {
+            let x = round("word-close", 4., div().body(MD).child("×").into_any_element(), "Close").on_click(cx.listener(move |this, _, _, cx| this.close_words(i, cx)));
+            div().placed(("kept-word", i)).debug_selector(move || format!("kept-word-{i}")).absolute().left(word.at.x).top(word.at.y).occlude().on_any_mouse_down(cx.listener(|this, _, _, cx| { this.pressed.clear(); cx.notify(); cx.stop_propagation() }))
+                .child(zoomed(word.zoom, div().relative().child(mark(true, live + i + 1)).child((word.draw)()).child(mark(false, live)).child(x))).child(measured(&word.size))
+        });
+        // Over the tooltip at the pointer: they may be opened from it.
+        let top = div().absolute().top_0().left_0().size_full().children(words).children(front).children(over.map(|l| zoomed(zoom, div().absolute().size_0().child(l(true)))));
+        div().absolute().top_0().left_0().size_full().children(behind).child(gpui::deferred(top).with_priority(gpui::OVER_ITEM_TOOLTIPS)).children(drag)
     }
 }

@@ -340,7 +340,14 @@ pub(crate) fn view(data: &GameData, mut s: Says, window: &mut Window, cx: &mut A
     let kw = keywords(poe2);
     let room = MAX - 2. - 28.;
     let line = |l: &Line| {
-        let spans: Vec<Span> = l.iter().flat_map(|(t, ink)| if (l.len() > 1 && *ink == look.value) || *ink == UNIQUE { vec![span(t.as_str(), LINE_FACE, *ink)] } else { kw.spans(t, LINE_FACE, *ink) }).collect();
+        // A base's line that gives a skill has the skill's own tooltip on its name.
+        let skill = super::granted(&l.iter().map(|p| p.0.as_str()).collect::<String>(), poe2);
+        let spans: Vec<Span> = l.iter().flat_map(|(t, ink)| match &skill {
+            Some(s) => kw.line(t, LINE_FACE, *ink, Some(s)),
+            // A name isn't read for words.
+            None if (l.len() > 1 && *ink == look.value) || *ink == UNIQUE => vec![span(t.as_str(), LINE_FACE, *ink)],
+            None => kw.spans(t, LINE_FACE, *ink),
+        }).collect();
         Rc::new(lay(&spans, LINE_FACE, room, false, window))
     };
     let on = std::cell::Cell::new(false);

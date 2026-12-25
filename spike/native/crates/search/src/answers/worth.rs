@@ -45,7 +45,8 @@ fn facts(w: &World) -> Facts {
     let all: Vec<(String, Fact)> = if w.poe2 {
         #[derive(Default, serde::Deserialize)]
         struct File { uniques: Ordered<Poe2Unique> }
-        w.json::<File>("poe2/uniques.json").uniques.0.into_iter().filter(|u| !u.1.removed).map(|(n, u)| (n, Fact { base: u.base, level: u.level, lines: shown(&u.implicit).chain(shown(&u.explicit)).collect() })).collect()
+        let skills = super::poe2::skills(w);
+        w.json::<File>("poe2/uniques.json").uniques.0.into_iter().filter(|u| !u.1.removed).map(|(n, mut u)| { skills.give(&n, &mut u); (n, u) }).map(|(n, u)| (n, Fact { base: u.base, level: u.level, lines: shown(&u.implicit).chain(shown(&u.explicit)).collect() })).collect()
     } else {
         w.json::<Ordered<UniqueTip>>("tips/uniques.json").0.into_iter().map(|(n, mut u)| {
             // The first version that lists any (Mageblood's "5 Flasks" lists none).

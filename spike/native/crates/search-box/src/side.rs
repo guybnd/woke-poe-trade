@@ -111,9 +111,9 @@ impl SearchBox {
     // ---- the game's own tooltip ----
 
     /// The version of a gem the side is about: the one picked in the table, else the usual one to buy.
-    fn gem_version(&self, d: &Detail) -> Option<String> {
+    fn gem_version(&self, d: &Detail, picked: Option<&str>) -> Option<String> {
         let has = |n: &str| d.lines.iter().find(|l| *l.item.variant == *n);
-        self.variant.as_deref().and_then(has).or_else(|| has("20/20")).or(d.lines.first()).map(|l| l.item.variant.to_string()).filter(|v| !v.is_empty())
+        picked.and_then(has).or_else(|| has("20/20")).or(d.lines.first()).map(|l| l.item.variant.to_string()).filter(|v| !v.is_empty())
     }
     /// The picked item's tooltip in its place, in the middle.
     pub(crate) fn own_tip(&mut self, e: &Entry, d: &Detail, room: f32, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -123,15 +123,15 @@ impl SearchBox {
         let wide = if matches!(whose, Whose::Gem(_)) { room } else { room.min(OWN) };
         let lit = e.mark.as_ref().map(|m| m.line.clone());
         let version = match whose {
-            Whose::Unique => d.unique.as_ref().and_then(|u| self.shown(u)).and_then(|v| v.name.clone()),
-            Whose::Gem(_) => self.gem_version(d),
+            Whose::Unique => d.unique.as_ref().and_then(|u| self.drawn(u)).and_then(|v| v.name.clone()),
+            Whose::Gem(_) => self.gem_version(d, self.over.as_deref().or(self.variant.as_deref())),
             Whose::Base(_) => None,
         };
         let key = (e.id.clone(), version.clone(), lit.clone(), wide as u32);
         if self.placed.as_ref().is_none_or(|p| p.key != key) {
             let view = match whose {
                 Whose::Unique => {
-                    let (u, v) = d.unique.as_ref().and_then(|u| Some((u, self.shown(u)?)))?;
+                    let (u, v) = d.unique.as_ref().and_then(|u| Some((u, self.drawn(u)?)))?;
                     // PoE 2's versions are its bases, whose own line alone differs: nothing to make stand out.
                     let faint = if !self.model.poe2 && u.variants.iter().any(|v| !v.own.is_empty()) { v.implicits.iter().chain(&v.explicits).filter(|l| !v.own.contains(l)).cloned().collect() } else { vec![] };
                     let mods = ModLines { base: v.base.clone(), implicits: v.implicits.clone(), explicits: v.explicits.clone() };
@@ -191,8 +191,8 @@ impl SearchBox {
             .children(range.map(|r| says("range", CHANGE, r.label.into(), r))).child(word("24h", CHANGE)).child(word("7d", CHANGE)).child(cell(BUTTONS)));
         let lines = self.lines();
         let versions = d.unique.as_ref().filter(|u| u.variants.len() > 1);
-        let shown = versions.and_then(|u| self.shown(u)).and_then(|v| v.name.clone()).or_else(|| self.gem_version(d).filter(|_| matches!(d.whose, Some(Whose::Gem(_))) && d.lines.len() > 1));
-        // A click on a row shows that version's tooltip.
+        let shown = versions.and_then(|u| self.shown(u)).and_then(|v| v.name.clone()).or_else(|| self.gem_version(d, self.variant.as_deref()).filter(|_| matches!(d.whose, Some(Whose::Gem(_))) && d.lines.len() > 1));
+        // The row under the pointer shows that version's tooltip, and a click keeps it.
         let shows = |sold: &str| match &d.whose {
             Some(Whose::Gem(_)) if d.lines.len() > 1 => Some(sold.to_string()),
             _ => versions?.variants.iter().filter_map(|v| v.name.clone()).find(|n| is_variant(sold, n)),
@@ -208,8 +208,11 @@ impl SearchBox {
                 div().placed(("watch", i)).flex().flex_none().items_center().justify_center().size(px(20.)).rounded(px(2.)).cursor_pointer().text_color(if on { ACCENT } else { DIM }).hover(|s| s.bg(PANEL_2).text_color(FG)).child(sign)
                     .tooltip(tip(if on { "Stop watching" } else { "Watch price" })).on_click(cx.listener(move |b, _, _, cx| { cx.stop_propagation(); b.watch(&watch, !on, cx) }))
             });
-            about(row().placed(("price", i)), &of, &self.popups).when(shown.as_ref().is_some_and(|n| is_variant(&it.variant, n)), |d| d.bg(PANEL_2))
-                .when_some(shows(&it.variant), |d, v| d.cursor_pointer().hover(|s| s.bg(PANEL_2)).on_click(cx.listener(move |b, _, _, cx| { b.variant = Some(v.clone()); cx.notify() })))
+            let line = row().placed(("price", i));
+            // Its tooltip is under the table already.
+            let line = if d.whose.is_some() { woke_ui::parts::item::with_menu(line, Named::new(of.name).kind(of.kind).variant(of.variant), &self.popups, Vec::new) } else { about(line, &of, &self.popups) };
+            line.when(shown.as_ref().is_some_and(|n| is_variant(&it.variant, n)), |d| d.bg(PANEL_2))
+                .when_some(shows(&it.variant), |d, v| d.cursor_pointer().hover(|s| s.bg(PANEL_2)).on_hover(self.points_at(v.clone(), cx)).on_click(cx.listener(move |b, _, _, cx| { b.variant = Some(v.clone()); cx.notify() })))
                 .child(wide().flex().items_center().gap(px(5.)).child(div().min_w_0().truncate().child(l.label.clone()))
                     .children(l.doubt.clone().map(|t| div().placed(("doubt", i)).flex_none().text_color(WARN).child(icon('\u{f071}', XS)).tooltip(tip(t)))))
                 .child(cell(CELL).child(money.price(Some(it.chaos), true)).children(l.thin.as_ref().map(|t| thin(format!("thin {i}"), t))))
@@ -255,6 +258,18 @@ impl SearchBox {
 
     /// The variant whose mods show: the picked one, or the first.
     fn shown<'a>(&self, u: &'a Unique) -> Option<&'a crate::detail::Variant> { u.variants.iter().find(|v| self.variant.is_some() && v.name == self.variant).or(u.variants.first()) }
+    /// The one its tooltip is of: the row under the pointer's, else the picked one.
+    fn drawn<'a>(&self, u: &'a Unique) -> Option<&'a crate::detail::Variant> { u.variants.iter().find(|v| self.over.is_some() && v.name == self.over).or_else(|| self.shown(u)) }
+    fn points_at(&self, name: String, cx: &Context<Self>) -> impl Fn(&bool, &mut Window, &mut gpui::App) + 'static + use<> {
+        let this = cx.weak_entity();
+        move |on, _, cx| {
+            let _ = this.update(cx, |b, cx| {
+                // The next row can say it's under the pointer before this one says it left.
+                if *on { b.over = Some(name.clone()) } else if b.over.as_ref() == Some(&name) { b.over = None } else { return }
+                cx.notify();
+            });
+        }
+    }
     /// What its tooltip doesn't say, under it and as wide.
     pub(crate) fn unique(&self, u: &Unique, d: &Detail, e: &Entry, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (money, poe2) = (self.money(), self.model.poe2);
@@ -266,7 +281,7 @@ impl SearchBox {
         let now = self.shown(u);
         let mods = (!rest.is_empty()).then(|| part().child(head(format!("{}{}", if self.model.poe2 { "Bases" } else { "Versions" }, if rest.len() == u.variants.len() { "" } else { " with no poe.ninja price" }))).child(div().flex().flex_wrap().gap(px(4.)).my(px(2.)).children(rest.into_iter().map(|(i, x)| {
             let name = x.name.clone();
-            chip_button(("variant", i), now.is_some_and(|v| std::ptr::eq(x, v))).child(x.name.clone().unwrap_or_default()).on_click(cx.listener(move |b, _, _, cx| { b.variant = name.clone(); cx.notify() }))
+            chip_button(("variant", i), now.is_some_and(|v| std::ptr::eq(x, v))).when_some(name.clone(), |d, n| d.on_hover(self.points_at(n, cx))).child(x.name.clone().unwrap_or_default()).on_click(cx.listener(move |b, _, _, cx| { b.variant = name.clone(); cx.notify() }))
         }))));
         let foul = (!u.foulborn.is_empty()).then(|| {
             // The names stand in one column, as wide as the longest.

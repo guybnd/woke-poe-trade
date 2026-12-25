@@ -13,7 +13,7 @@ pub(crate) mod named;
 #[path = "item_tip_here.rs"]
 pub(crate) mod here;
 pub use inspect::explained;
-pub use here::{Granted, Here, base_in_place, gem_in_place, granted, implicits_of, in_place, is_gear, is_prepared, prepare, skill_card};
+pub use here::{Granted, Here, base_in_place, gem_in_place, granted, implicits_of, in_place, is_gear, is_prepared, prepare};
 use here::Place;
 #[path = "item_tip_mods.rs"]
 mod mods;
@@ -34,6 +34,7 @@ use crate::tables::{self, Table};
 use text::*;
 use woke_core::GameData;
 use woke_net::table::detail::{self, ImplicitTable, LineKind, PropPart, Tone};
+use woke_net::related::tips::GRANTS;
 use woke_net::table::tip::{TipItem, tip_item};
 use woke_ui::{art, parts::{item_bar, passive}};
 use woke_ui::theme::*;
@@ -250,7 +251,10 @@ impl ItemTip {
             blocks.push(Block::Sockets { label: line(vec![span("Sockets:", LINE_FACE, look.label)]), count, full, groups });
         }
         if let Some(level) = tip.item_level.filter(|l| *l != 0.) { lines(vec![one("Item Level: ", &level.to_string())], &mut blocks) }
-        lines(tip.granted_skills.iter().map(|g| one("Grants Skill: ", g)).collect(), &mut blocks);
+        lines(tip.granted_skills.iter().map(|g| {
+            let color = place.shade(&format!("{GRANTS}{g}")).unwrap_or(look.value);
+            line([vec![span(GRANTS, LINE_FACE, look.label)], kw.line(g, LINE_FACE, color, here::granted_on(&format!("{GRANTS}{g}"), &worded, poe2).as_ref())].concat())
+        }).collect(), &mut blocks);
 
         let spots = clusters(item);
         let (enchants, own): (Vec<_>, Vec<_>) = detail.implicits.iter().partition(|l| l.kind == LineKind::Enchant);
@@ -390,7 +394,26 @@ pub fn item_tip(data: Arc<GameData>, item: Arc<Value>) -> impl Fn(&mut Window, &
     }
 }
 /// Without what stands around every tooltip: for one inside another.
-pub(crate) fn bare(data: &GameData, item: &Value, window: &mut Window, cx: &mut App) -> AnyView {
+pub(crate) fn bare(data: &Arc<GameData>, item: &Value, window: &mut Window, cx: &mut App) -> AnyView {
+    let view = bare_now(data, item, window, cx);
+    let poe2 = data.is_poe2();
+    if !here::waits(item, poe2) { return view }
+    // Drawn again once what its skill says is read.
+    let (data, item) = (data.clone(), item.clone());
+    cx.new(|cx| {
+        let done = cx.background_spawn(async move { named::read(poe2) });
+        cx.spawn(async move |this: gpui::WeakEntity<Late>, cx| { done.await; let _ = this.update(cx, |_, cx| cx.notify()); }).detach();
+        Late { view, of: Some((data, item)) }
+    }).into()
+}
+struct Late { view: AnyView, of: Option<(Arc<GameData>, Value)> }
+impl Render for Late {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some((data, item)) = self.of.take_if(|o| named::is_read(o.0.is_poe2())) { self.view = bare_now(&data, &item, w, cx) }
+        self.view.clone()
+    }
+}
+fn bare_now(data: &GameData, item: &Value, window: &mut Window, cx: &mut App) -> AnyView {
     if let Some(tip) = tip_item(item) {
         let view = here::read(data, item, tip, &Place::default(), window, cx);
         return cx.new(|_| view).into();
