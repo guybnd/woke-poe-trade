@@ -190,6 +190,19 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
   a click while you play (`Look::game_click`) as `"game-click"`, a part of the card under
   the name you gave it.
 
+### Prices, and rows in the Ctrl + Space search
+
+- Every price of the league is one list, `woke_net::prices::list::List`, from
+  `book.list()`: read once for whoever holds it, so keep the `Arc` in your feature's state.
+  `item.counted()` is the price to count with (one that looks fake at its usual price);
+  `item.chaos` is what poe.ninja says. Don't read the book's rows into a list of your own.
+- What the book lacks (how much is traded or listed, imbued gems, cluster jewels) is a page
+  of poe.ninja's: `cx.ask_later(Lane::Aside, "ninja-overview", ..)`, see
+  `crates/net/src/prices/overview.rs`. All share one request and one pause.
+- A feature with answers for the search implements `woke_search_rows::Offers`
+  (`crates/search-rows`): plain cards, no window code. The line that hands it in
+  (`searches` in `features.rs`) comes with the search itself (1171).
+
 ## 4. Controls (crates/ui)
 
 All shared looks come from `woke_ui::parts`, by what they are:
