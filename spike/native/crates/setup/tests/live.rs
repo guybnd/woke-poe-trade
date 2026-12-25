@@ -30,6 +30,15 @@ fn folder(name: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&d);
     d
 }
+/// Up to date settings with these in them.
+fn all(game: Game, with: Value) -> Value {
+    let mut v = woke_settings::Book::of(game).default.clone();
+    v.as_object_mut().unwrap().extend(with.as_object().unwrap().clone());
+    match woke_settings::upgrade::read(game, v, 0) {
+        woke_settings::upgrade::Found::Now { value, .. } => value,
+        other => panic!("{other:?}"),
+    }
+}
 fn app(kept: &PathBuf) -> (Arc<Setup>, Arc<Heard>) {
     let heard = Arc::new(Heard::default());
     (Setup::new(kept, Arc::new(Quiet), heard.clone()), heard)
@@ -89,7 +98,7 @@ fn a_change_of_games_reads_the_other_games_file() {
 fn a_save_from_an_older_copy_keeps_what_was_saved_since() {
     let kept = folder("over");
     let (a, _) = app(&kept);
-    let all = |league: &str, size: u32| json!({ "widgets": [], "leagueId": league, "fontSize": size });
+    let all = |league: &str, size: u32| all(Game::Poe1, json!({ "leagueId": league, "fontSize": size }));
     a.replace(&all("Standard", 16).to_string(), false, true);
     let had = a.settings();
     a.replace(&all("Mirage", 16).to_string(), false, true);
@@ -115,13 +124,14 @@ fn a_change_reaches_everyone_at_once() {
         assert_eq!(*me.upgrade().unwrap().settings(), **v);
         to.lock().unwrap().push(v["fontSize"].clone());
     });
+    let text = |size: u32| all(Game::Poe2, json!({ "fontSize": size })).to_string();
     // From a page, from a page that keeps quiet about it, and from a native window.
-    a.event("CLIENT->MAIN::save-config", &json!({ "contents": r#"{"widgets":[],"fontSize":20}"#, "isTemporary": false }));
-    a.event("CLIENT->MAIN::save-config", &json!({ "contents": r#"{"widgets":[],"fontSize":21}"#, "isTemporary": false, "quiet": true }));
+    a.event("CLIENT->MAIN::save-config", &json!({ "contents": text(20), "isTemporary": false }));
+    a.event("CLIENT->MAIN::save-config", &json!({ "contents": text(21), "isTemporary": false, "quiet": true }));
     a.change(|v| v["fontSize"] = 22.into());
     assert_eq!(*seen.lock().unwrap(), [20, 21, 22]);
     let told: Vec<_> = heard.0.lock().unwrap().iter().filter(|(n, _)| n == "MAIN->CLIENT::config-changed").map(|(_, p)| p["contents"].clone()).collect();
-    assert_eq!(told, [r#"{"widgets":[],"fontSize":20}"#, r#"{"widgets":[],"fontSize":22}"#]);
+    assert_eq!(told, [text(20), text(22)]);
     a.before_quit();
     let saved: Value = serde_json::from_str(&std::fs::read_to_string(kept.join("apt-data/config.json")).unwrap()).unwrap();
     assert_eq!(saved["fontSize"], 22);
@@ -203,22 +213,23 @@ fn log_keys_is_off_at_every_start() {
         let kept = folder(&format!("keys-{game:?}"));
         std::fs::create_dir_all(kept.join("apt-data")).unwrap();
         // As an older version, a backup or today's app left it.
-        let old = r#"{"widgets":[],"logKeys":true,"league":"Mirage"}"#;
+        let with = |on: bool, league: &str| all(game, json!({ "logKeys": on, "league": league }));
+        let old = &with(true, "Mirage").to_string();
         std::fs::write(kept.join("apt-data/config.json"), old).unwrap();
         let (a, heard) = app(&kept);
         a.start(&[game]);
-        assert_eq!(*a.settings(), json!({ "widgets": [], "logKeys": false, "league": "Mirage" }));
+        assert_eq!(*a.settings(), with(false, "Mirage"));
         let page = |a: &Setup| serde_json::from_str::<Value>(a.host_state(Value::Null)["contents"].as_str().unwrap()).unwrap();
         assert_eq!(page(&a)["logKeys"], false);
         // Turned on again it works, for every window of this run, and a page that loads anew has it.
         a.replace(old, false, false);
         assert_eq!(a.settings()["logKeys"], true);
         let told = heard.0.lock().unwrap().iter().rfind(|(n, _)| n == "MAIN->CLIENT::config-changed").unwrap().1["contents"].clone();
-        assert_eq!(told, old, "a page knows its own save by its text");
+        assert_eq!(told, **old, "a page knows its own save by its text");
         a.store_flushed();
-        assert_eq!(on_disk(&kept), json!({ "widgets": [], "logKeys": false, "league": "Mirage" }), "no start finds it on");
+        assert_eq!(on_disk(&kept), with(false, "Mirage"), "no start finds it on");
         assert_eq!(page(&a)["logKeys"], true);
-        a.replace(r#"{"widgets":[],"logKeys":true,"league":"Standard"}"#, false, false);
+        a.replace(&with(true, "Standard").to_string(), false, false);
         assert_eq!(a.settings()["logKeys"], true, "another setting leaves it on");
         a.store_flushed();
         drop(a);
@@ -236,11 +247,12 @@ fn another_device_or_an_old_tab_cannot_turn_log_keys_on() {
         let kept = folder(&format!("keys-afar-{game:?}"));
         let (a, heard) = app(&kept);
         a.start(&[game]);
-        let all = |on: bool, league: &str| json!({ "widgets": [], "logKeys": on, "league": league }).to_string();
+        let with = |on: bool, league: &str| all(game, json!({ "logKeys": on, "league": league }));
+        let all = |on: bool, league: &str| with(on, league).to_string();
         let said = || heard.0.lock().unwrap().iter().filter(|(n, l)| n == "log" && l.as_str().unwrap().contains("Log keys stays off: why")).count();
         for quiet in [false, true] {
             let saved = a.save_from(&all(true, "Mirage"), false, quiet, Keys::Stay("why")).unwrap();
-            assert_eq!((&*saved, &*a.settings()), (&json!({ "widgets": [], "logKeys": false, "league": "Mirage" }), &*saved), "the rest is saved");
+            assert_eq!((&*saved, &*a.settings()), (&with(false, "Mirage"), &*saved), "the rest is saved");
         }
         assert_eq!(said(), 2);
         // Anything else goes in as it was sent.

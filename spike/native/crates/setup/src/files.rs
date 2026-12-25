@@ -112,7 +112,25 @@ pub fn is_json(text: &str) -> bool {
 /// `JSON.parse`. JavaScript cuts text between the two halves of an emoji and
 /// writes the half as "\ud83d", which serde refuses: it reads as "\ufffd" here.
 pub fn parse(text: &str) -> Option<Value> {
-    serde_json::from_str(text).or_else(|_| serde_json::from_str(&halves_out(text))).ok()
+    serde_json::from_str(text).or_else(|_| serde_json::from_str(&halves_out(text))).or_else(|_| serde_json::from_str(&too_big_out(&halves_out(text)))).ok()
+}
+/// A number past a double is infinite in JavaScript, which then saves it as null.
+fn too_big_out(text: &str) -> String {
+    let (mut out, mut rest) = (String::with_capacity(text.len()), text);
+    while let Some(at) = rest.find(|c: char| c == '"' || c == '-' || c.is_ascii_digit()) {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let end = if rest.starts_with('"') {
+            let mut escaped = false;
+            rest.char_indices().skip(1).find(|(_, c)| { let shut = *c == '"' && !escaped; escaped = *c == '\\' && !escaped; shut }).map_or(rest.len(), |(i, _)| i + 1)
+        } else {
+            rest.find(|c: char| !matches!(c, '0'..='9' | '+' | '-' | '.' | 'e' | 'E')).unwrap_or(rest.len())
+        };
+        let (word, after) = rest.split_at(end);
+        out.push_str(if word.parse::<f64>().is_ok_and(f64::is_infinite) { "null" } else { word });
+        rest = after;
+    }
+    out + rest
 }
 
 #[cfg(test)]
@@ -122,6 +140,7 @@ mod tests {
     #[test]
     fn json_as_javascript_reads_it() {
         assert_eq!(parse(r#"{"a":"x\ud83d","b":"\ud83d\ude00\\ud83d"}"#).unwrap(), serde_json::json!({ "a": "x\u{fffd}", "b": "\u{1f600}\\ud83d" }));
+        assert_eq!(parse(r#"{"a":"1e999 \" 1e999\\","b":[-1e999,1e9,-2.5],"c":1e999,"d":"\ud83d"}"#).unwrap(), serde_json::json!({ "a": "1e999 \" 1e999\\", "b": [null, 1e9, -2.5], "c": null, "d": "\u{fffd}" }));
         assert!(is_json(r#"{"a":"\ud83d","n":1e999}"#) && !is_json("{half") && !is_json("") && !is_json("\u{feff}{}"));
     }
 }
