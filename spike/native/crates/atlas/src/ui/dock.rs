@@ -35,12 +35,12 @@ impl Tool for AtlasIcon {
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };
         let Some(of) = picked(&s) else { return div().into_any_element() };
-        let money = |c: f64| price(c, &s.rates).text_size(ink.px(12.));
+        let money = |c: f64| price(c, &s.rates, ink.px(13.));
         let row = |gap: f32| ink.row(gap).min_w_0();
         let threads = of.threads.iter().enumerate().map(|(i, t)| {
             let (cost, tip) = thread_tip(t, &s);
             let name = format!("{} Thread", t.kind);
-            tipped(row(8.).placed(("thread", i)).child(edged(&t.kind, 26.)).child(div().flex_none().num(ink.px(12.)).text_color(DIM).child(format!("{}×", t.count))).child(div().relative().flex_1().min_w_0().truncate().children(word(|| name.clone())).child(name.clone())).children(cost.map(money)), tip)
+            tipped(row(8.).placed(("thread", i)).child(edged(&t.kind, 26.)).child(div().flex_none().num(ink.px(13.)).text_color(DIM).child(format!("{}×", t.count))).child(div().relative().flex_1().min_w_0().truncate().children(word(|| name.clone())).child(name.clone())).children(cost.map(money)), tip)
         });
         let lines = cost_lines(&of.costs, &s).into_iter().enumerate().map(|(i, l)| {
             let name = if l.count > 1 { format!("{}× {}", l.count, l.name) } else { l.name.to_string() };
@@ -49,7 +49,7 @@ impl Tool for AtlasIcon {
         ink.col(2.).px(ink.px(12.)).pt(ink.px(4.)).pb(ink.px(6.)).text_size(ink.px(13.)).line_height(ink.px(20.)).children(threads).children(lines)
             .children(map_cost(of, &s).map(|c| row(8.).placed("per-map").justify_between().child(div().text_color(DIM).child("Per map")).child(money(c).text_color(ACCENT))))
             .children(Some(trim(&of.device)).filter(|d| !d.is_empty()).map(|d| div().placed("device").text_size(ink.px(11.5)).text_color(DIM).child(d.to_string())))
-            .children(searches(&s, of.id).enumerate().map(|(i, (name, text))| row(4.).text_size(ink.px(11.5)).child(div().flex_none().max_w(ink.px(96.)).truncate().text_color(DIM).child(name)).child(div().flex_1().min_w_0().truncate().mono(ink.px(11.)).child(text))
+            .children(searches(&s, of.id).enumerate().map(|(i, (name, text))| row(4.).text_size(ink.px(11.5)).child(div().flex_none().max_w(ink.px(96.)).truncate().text_color(DIM).child(name)).child(div().flex_1().min_w_0().truncate().num(ink.px(11.5)).child(text))
                 .child(ink.button(("copy", i), "copy", &i.to_string()).child(outline_icon('\u{f0c5}', px(11.))))))
             .into_any_element()
     }

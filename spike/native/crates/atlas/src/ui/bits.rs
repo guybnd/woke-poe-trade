@@ -2,7 +2,7 @@
 use crate::feature::{Atlas, Do, Shown};
 use crate::loadout::{Thread, costs, priced, thread_art, thread_item};
 use crate::model::Model;
-use gpui::{AnyElement, App, Div, IntoElement, RenderImage, SharedString, div, prelude::*, px};
+use gpui::{AnyElement, App, Div, IntoElement, Pixels, RenderImage, SharedString, div, prelude::*, px};
 use std::collections::HashMap;
 use std::sync::Arc;
 use woke_builds::passives::{Kind, Node};
@@ -26,7 +26,8 @@ pub fn unit(maps: u64, fights: u64) -> &'static str { match (maps, fights) { (_,
 /// Without the "The" most mechanics start with.
 pub fn short(mechanic: &str) -> &str { mechanic.strip_prefix("The ").unwrap_or(mechanic) }
 
-pub fn price(chaos: f64, r: &Rates) -> Div { window_price(&r.price(chaos), f32::from(SM), false).num(SM) }
+/// As big as the words it is among.
+pub fn price(chaos: f64, r: &Rates, size: Pixels) -> Div { window_price(&r.price(chaos), f32::from(size), false).num(size) }
 
 /// A type's picture alone, or in its mechanic's colour (`edged`).
 pub fn thread_picture(kind: &str, size: f32) -> AnyElement {
