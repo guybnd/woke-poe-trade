@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 use woke_core::data::GameData;
-use woke_net::prices::book::{PriceBook, Query, is_runic_base};
+use woke_net::prices::book::{PriceBook, Row, is_runic_base, namespace_for_type};
 use woke_net::prices::list::{Item, List};
 use woke_net::prices::lookup::{ASSUMED_LEVEL, wombgift_level};
 use woke_net::prices::units::Rates;
@@ -38,13 +38,15 @@ impl Cx<'_> {
 }
 
 /// A league's prices, by name.
-pub struct Prices { pub book: Arc<PriceBook>, pub list: Arc<List>, by_name: HashMap<Arc<str>, Vec<u32>> }
+pub struct Prices { pub book: Arc<PriceBook>, pub list: Arc<List>, by_name: HashMap<Arc<str>, Vec<u32>>, /** A new league's stand-ins, which aren't in the list. */ guesses: HashMap<String, Vec<(&'static str, Row)>> }
 impl Prices {
     pub fn new(book: Arc<PriceBook>) -> Prices {
         let list = book.list();
         let mut by_name: HashMap<Arc<str>, Vec<u32>> = HashMap::with_capacity(list.items.len());
         for (i, item) in list.items.iter().enumerate() { by_name.entry(item.name.clone()).or_default().push(i as u32) }
-        Prices { book, list, by_name }
+        let mut guesses: HashMap<String, Vec<(&'static str, Row)>> = HashMap::new();
+        for b in book.stand_ins() { for r in book.rows(b) { guesses.entry(r.name.clone()).or_default().push((b.ns, Row { graph: vec![], ..r })) } }
+        Prices { book, list, by_name, guesses }
     }
     /// Every price of that name, in poe.ninja's order.
     pub fn rows(&self, name: &str) -> impl Iterator<Item = &Item> { self.by_name.get(name).into_iter().flatten().map(|i| &self.list.items[*i as usize]) }
@@ -54,9 +56,20 @@ impl Prices {
         if name == "Chaos Orb" { return Some(1.) }
         match self.row(name) {
             Some(r) => Some(r.chaos),
-            // A new league's stand-ins aren't in the list.
-            None => self.book.poe2.then(|| self.book.find(&Query::item(name)).map(|f| f.row.chaos)).flatten(),
+            None => self.guess("ITEM", name),
         }
+    }
+    fn guess(&self, ns: &str, name: &str) -> Option<f64> { self.guesses.get(name)?.iter().find(|g| g.0 == ns && g.1.variant.is_none()).map(|g| g.1.chaos) }
+    /// Of one namespace, for a name that is two things (PoE 2's Briarpatch): its
+    /// plain price; a unique's cheapest on its own base; what isn't an item
+    /// goes by an item's.
+    pub fn of_ns(&self, ns: &str, name: &str) -> Option<f64> {
+        if name == "Chaos Orb" { return Some(1.) }
+        let rows = || self.rows(name).filter(|r| namespace_for_type(&r.kind) == ns).map(|r| (&*r.variant, r.chaos))
+            .chain(self.guesses.get(name).into_iter().flatten().filter(|g| g.0 == ns).map(|g| (g.1.variant.as_deref().unwrap_or(""), g.1.chaos)));
+        let least = |runic: bool| rows().filter(|r| !r.0.is_empty() && r.1 > 0. && is_runic_base(r.0) == runic).map(|r| r.1).min_by(f64::total_cmp);
+        let by_base = (ns == "UNIQUE").then(|| least(false).or_else(|| least(true))).flatten();
+        by_base.or_else(|| rows().find(|r| r.0.is_empty()).map(|r| r.1)).or_else(|| if ns == "ITEM" { None } else { self.of_ns("ITEM", name) })
     }
     pub fn row(&self, name: &str) -> Option<&Item> {
         let mut plain: Option<&Item> = None;

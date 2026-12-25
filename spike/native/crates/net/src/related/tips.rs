@@ -68,6 +68,7 @@ pub struct Poe2Unique {
     pub level: Option<f64>,
     pub implicit: Vec<String>,
     pub explicit: Vec<String>,
+    pub flavour: Vec<String>,
     pub variants: Vec<Poe2Unique>,
     /// Never a random drop, and where it comes from.
     pub restricted: bool,

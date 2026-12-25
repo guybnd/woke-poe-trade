@@ -39,6 +39,8 @@ pub struct Mod<'a> {
     pub tiers: i64,
     /// What unlocks it, for a rune's: "Soul".
     pub pool: Option<&'a str>,
+    /// Its weight is the next tier's: nobody knows its own.
+    pub guessed: bool,
 }
 /// What an essence or an alloy adds.
 #[derive(Clone, Debug)]
@@ -50,14 +52,16 @@ impl Mods {
     fn text(&self, i: Option<&i64>) -> &str { i.and_then(|i| self.texts.get(*i as usize)).map_or("", |s| s) }
     fn list<'a>(&'a self, rows: &'a [Raw], read: impl Fn(&Raw, &mut Mod<'a>) + 'a) -> impl Iterator<Item = Mod<'a>> {
         rows.iter().map(move |r| {
-            let mut m = Mod { name: self.word(r.get(4)), side: Side::of(r[0]), family: self.word(r.get(1)), level: r[2], text: self.text(r.get(3)), weight: 0, tier: 0, tiers: 0, pool: None };
+            let mut m = Mod { name: self.word(r.get(4)), side: Side::of(r[0]), family: self.word(r.get(1)), level: r[2], text: self.text(r.get(3)), weight: 0, tier: 0, tiers: 0, pool: None, guessed: false };
             read(r, &mut m);
             m
         })
     }
     pub fn kinds(&self) -> impl Iterator<Item = &str> { self.classes.iter().map(|c| &*c.0) }
+    /// The item class a kind of gear is of.
+    pub fn class(&self, kind: &str) -> &str { self.kind(kind).map_or("", |k| &k.cls) }
     fn kind(&self, kind: &str) -> Option<&Kind> { self.classes.get(kind) }
-    pub fn rolls<'a>(&'a self, kind: &str) -> Vec<Mod<'a>> { self.kind(kind).map(|k| self.list(&k.mods, |r, m| (m.weight, m.tier, m.tiers) = (r[5], r[6], r[7])).collect()).unwrap_or_default() }
+    pub fn rolls<'a>(&'a self, kind: &str) -> Vec<Mod<'a>> { self.kind(kind).map(|k| self.list(&k.mods, |r, m| { (m.weight, m.tier, m.tiers) = (r[5], r[6], r[7]); m.guessed = r.get(8) == Some(&1) }).collect()).unwrap_or_default() }
     pub fn desecrated<'a>(&'a self, kind: &str) -> Vec<Mod<'a>> { self.kind(kind).map(|k| self.list(&k.desecrated, |r, m| (m.tier, m.tiers) = (r[5], r[6])).collect()).unwrap_or_default() }
     /// What a rune unlocks.
     pub fn unlocked<'a>(&'a self, kind: &str) -> Vec<Mod<'a>> {
@@ -141,6 +145,11 @@ struct Facts1 { ph: Option<(f64, f64)>, at: Option<f64>, cr: Option<f64>, l: Opt
 #[serde(default)]
 struct Extra1 { im: Vec<String> }
 struct Weapons(HashMap<String, Weapon>);
+/// PoE 2's of every base: the item level it drops from, and its implicits.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub struct Facts { pub drops: HashMap<String, f64>, pub implicits: HashMap<String, Vec<String>> }
+impl Facts { pub fn of(w: &World) -> std::sync::Arc<Facts> { w.kept(|w| w.json("poe2/base-drops.json")) } }
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Facts2 { drops: HashMap<String, f64>, reqs: HashMap<String, Vec<f64>>, implicits: HashMap<String, Vec<String>>, #[serde(deserialize_with = "weapons")] weapons: Weapons }

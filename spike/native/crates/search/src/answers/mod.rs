@@ -14,6 +14,7 @@ mod jewels;
 mod keywords;
 mod league;
 mod passives;
+mod poe2;
 mod pool;
 mod quality;
 mod quest;
@@ -48,7 +49,8 @@ const POE1: &[Kind] = &[
 /// After every tool's (100, unless it says otherwise).
 const LAST: i32 = 1000;
 const POE2: &[Kind] = &[
-    k(-20, "calc", sums::calc), k(-10, "currency", sums::currency), k(30, "web", small::web), k(40, "answers", times::poe2),
+    k(-20, "calc", sums::calc), k(-10, "currency", sums::currency),
+    k(10, "items", |w, typed, ask| items(w, typed, &ask.cx)), k(30, "uncut-gems", poe2::uncut::look_up), k(30, "web", small::web), k(40, "answers", times::poe2),
     k(55, "unique-lists", uniques::look_up), k(56, "gear-lists", gear::look_up), k(57, "skill-lists", skills::look_up),
     k(58, "trade-words", trade::words), k(59, "affix-names", trade::affixes),
     k(61, "quality", quality::look_up), k(62, "regex-words", stash::look_up), k(63, "price-1", sums::others), k(63, "price-2", worth::history), k(63, "price-3", worth::compare),
@@ -65,7 +67,7 @@ pub fn all(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     list.iter().flat_map(|l| match &l.2 { One::Own(k) => (k.look)(w, typed, ask), One::Tool(o) => o.look_up(typed, &ask.cx) }).collect()
 }
 /// PoE 2's item cards for a name.
-pub fn items(_w: &World, _typed: &str, _cx: &Cx) -> Vec<Card> { vec![] }
+pub fn items(w: &World, typed: &str, cx: &Cx) -> Vec<Card> { poe2::items::look_up(w, typed, cx) }
 /// Things to try, in the empty box.
 pub fn examples(w: &World, ask: &Ask) -> Vec<Card> { small::examples(w, ask) }
 pub use small::placeholder;
