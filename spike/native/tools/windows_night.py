@@ -11,9 +11,9 @@ tests = "\n".join(f.read_text() for f in (here / "test/parts").glob("*.mjs"))
 written = lambda i: re.search(rf"""['"`]{re.escape(i)}['"`]""", tests)
 # Only some of a row's parts are left, or they go by other ids than the row's: these, and nothing else of it.
 ONLY = {
-    "League choice": "league-choice/settings", "Dock cards": "dock-cards/hovers", "Overlay on the game": "overlay-on-the-game hung-alone hung-play hung-open hung-game", "Sites in tools": "sites-in-two-windows",
-    "Filter in Ctrl + Space": "filter-in-ctrl-space/item-step", "Other tool windows": "forbidden-pairs", "Regex and search tools": "jewel-searcher timeless-seeds", "PoE 1 tool windows": "poe-1-tool-windows",
-    "Tips and tours": "tips-and-tours/map", "Uniques by name": "uniques-by-name/search", "Essence scan": "essence-scan/settings-words", "Net worth": "worth-tabs worth-run-at-the-icon",
+    "League choice": "league-choice/settings", "Dock cards": "dock-cards/hovers", "Overlay on the game": "hung-play", "Sites in tools": "sites-in-two-windows",
+    "Filter in Ctrl + Space": "filter-in-ctrl-space", "Other tool windows": "forbidden-pairs", "Regex and search tools": "jewel-searcher timeless-seeds", "PoE 1 tool windows": "poe-1-tool-windows",
+    "Tips and tours": "tips-and-tours/map", "Uniques by name": "uniques-by-name/search", "Essence scan": "essence-scan/settings-words", "Net worth": "",
     "Taken key warning": "campaign-wrong-log", "Notes over the game": "small-toolbar-bits/undo-and-arrows", "Look settings": "", "Dock while playing": "", "Expedition Solver": "", "Price alerts in Windows": "", "Travel and whispers": "",
     "Taking over your settings": "", "Path of Building files": "", "Filter warnings": "filter-warnings/older", "Chat lines": "trades", "Tool data": "pop-ups-with-no-tool-open", "Price check window": "price-check-window/circle",
 }

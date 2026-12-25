@@ -4,15 +4,15 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 
 | Group | Rows |
 |---|---|
-| a: needs no Windows test | 1 |
-| b: can be scripted | 59 |
+| a: needs no Windows test | 4 |
+| b: can be scripted | 57 |
 | c: needs a person at the laptop | 7 |
 | d: needs the real game or Guy's sign-in | 11 |
-| proven, still run | 65 |
+| proven, still run | 64 |
 
-**a** (1): Not needed in native.
+**a** (4): First-day prices, PoE 2 filter names, Not needed in native, What's new at each release.
 
-**b** (59): Price check window, League choice, Price check settings, Price check switches, Tooltips by name, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Filter warnings, Reload filter, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info, Undo after Exclude, Tools after a crash.
+**b** (57): Price check window, League choice, Price check settings, Price check switches, Tooltips by name, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Filter warnings, Reload filter, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info.
 
 **c** (7): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon.
 
@@ -24,10 +24,10 @@ On the devbox, no Windows.
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| `first-day-prices` | First-day prices | proven | PoE 1 | test | none | `crates/loot/tests/compose.rs` (its `day1` cases) builds the whole filter from the built-in first-day list and compares it with today's. The list is compiled into the program, so no Windows file is read. |  | nothing |
-| `poe-2-filter-names` | PoE 2 filter names | proven | PoE 2 | test | none | `crates/loot/tests/compose.rs` (PoE 2) compares the whole written filter, names left out included, with today's. Only text is made; no window, key or Windows file. |  | nothing |
+| `first-day-prices` | First-day prices | a | PoE 1 | test | none | `crates/loot/tests/compose.rs` (its `day1` cases) builds the whole filter from the built-in first-day list and compares it with today's. The list is compiled into the program, so no Windows file is read. |  | nothing |
+| `poe-2-filter-names` | PoE 2 filter names | a | PoE 2 | test | none | `crates/loot/tests/compose.rs` (PoE 2) compares the whole written filter, names left out included, with today's. Only text is made; no window, key or Windows file. |  | nothing |
 | `not-needed-in-native` | Not needed in native | a | both | test | none | Nothing is built for this row: it lists parts of today's app that exist only because of Electron. There is nothing to run. |  | nothing |
-| `what-s-new-at-each-release` | What's new at each release | proven | both | test | none | A test or the packaging compares crates/dock/data with the app's own list of news. |  | nothing |
+| `what-s-new-at-each-release` | What's new at each release | a | both | test | none | A test or the packaging compares crates/dock/data with the app's own list of news. |  | nothing |
 
 ## Run `check`
 
@@ -83,7 +83,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `your-prices-as-a-check` | Your prices as a check | proven | PoE 1 | script | A kept day of prices far from poe.ninja's made-up one; check the item. | Picture: the price is marked as doubtful, as today. |  | nothing |
 | `item-menu-on-every-name` | Item menu on every name | proven | both | script | Right-click an item's name in a strip, a card and the unidentified list. | The same menu each time. |  | nothing |
 | `prices-in-on-poe-ninja-prices` | Prices in on poe.ninja prices | proven | both | script | Right-click the poe.ninja price, pick another currency. | Every price in the check follows. |  | nothing |
-| `undo-after-exclude` | Undo after Exclude | b | PoE 2 | script | Trade allowance card: Exclude a tab, press Undo. | The tab is back in the list and in `config.json`. |  | nothing |
+| `undo-after-exclude` | Undo after Exclude | proven | PoE 2 | script | Trade allowance card: Exclude a tab, press Undo. | The tab is back in the list and in `config.json`. |  | nothing |
 
 ## Run `check-bad`
 
@@ -236,7 +236,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `save-from-poe-re` | Save from poe.re | proven | both | script | The page of this PC in poe.re's place copies a text and says so; press Save to library. | The text is in the Regex library. |  | nothing |
 | `regex-window` | Stash search | proven | both | script | Add a search to the Regex library, click it with the game's stash open. | `got`: the search is typed once; its copy button puts it on the clipboard. |  | nothing |
 | `map-mods-window` | Stash search | proven | both | script | In Map mods click a mod so it goes into the search, then send it to the game. | `got`: the search is typed once and is the one shown. |  | nothing |
-| `site-keeps-crashing` | Tools after a crash | b | both | script | End a site's page beside a list by `Page.crash`, three times in a row; then its button. | It loads again by itself twice; the third time its place says so and has a button, which brings it back; the list stays. |  | nothing |
+| `site-keeps-crashing` | Tools after a crash | proven | both | script | End a site's page beside a list by `Page.crash`, three times in a row; then its button. | It loads again by itself twice; the third time its place says so and has a button, which brings it back; the list stays. |  | nothing |
 
 ## Run `dock`
 
