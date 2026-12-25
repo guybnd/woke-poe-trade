@@ -4,6 +4,8 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { LIB, mustLibrary } from './library-window.mjs'
+import { withFilter } from './loot-filter.mjs'
+import { folder } from './toolbar.mjs'
 import { spot, tapIn, windowOf } from './trades-read.mjs'
 
 /** The gold of the line round what the mouse is on, over whatever lies under it. */
@@ -11,7 +13,7 @@ const GOLD = (r, g, b) => r > 120 && r > b + 30 && g > b + 15 && r >= g
 
 export default [{
   name: 'pointers', page: true, start: 60000,
-  open: start(ctx => ({ run: 'tools', title: `Woke pointers ${ctx.game}`, saved: true, page: false })),
+  open: start(ctx => ({ run: 'tools', title: `Woke pointers ${ctx.game}`, saved: true, page: false, change: withFilter, before: kept => folder(kept, ctx) })),
   parts: [
     part('mouse-pointers', 90, "Windows shows the game's own mouse pointers, as big as this display has them: dark, gold over what can be clicked, two ways on a window's sides, a hand on the toolbar's handle. In a field it's Windows' text one. What the mouse is on has a gold line round it.",
       'How they look: a picture of the screen has no pointer in it.', async (p, finds, ctx) => {
