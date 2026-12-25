@@ -356,7 +356,7 @@ impl Frame {
         let right = if set == art::Set::Poe2 { 14. } else { 10. };
         let letters = |up: f32, ink: Rgba| div().absolute().top(px(up)).left_0().right_0().h(px(OPTIONS_BAR - 2.)).flex().items_center().justify_center().whitespace_nowrap().label(XL * 1.2).spaced(0.06).text_color(ink).child(words.clone());
         let ends = div().absolute().top(px((OPTIONS_BAR - 22.) / 2.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(54. - right)).children(std::mem::take(&mut head.buttons))
-            .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|f, _, _, cx| f.shut(false, cx))));
+            .child(div().placed("close").cursor_pointer().child(woke_ui::parts::bits::close_coin(set)).tooltip(tip("Close")).on_click(cx.listener(|f, _, _, cx| f.shut(false, cx))));
         div().placed("title").absolute().top_0().left_0().right_0().h(px(OPTIONS_BAR))
             .child(canvas(|_, _, _| (), move |b, _, w, _| { art::title_bar(w, set, b); art::options_crest(w, set, point(b.center().x, b.center().y - px(1.))) }).absolute().size_full())
             .child(letters(1., ca(0xffecbe, 0.35))).child(letters(0., c(0x2a1a0b)))
