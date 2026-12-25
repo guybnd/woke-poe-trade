@@ -119,8 +119,9 @@ struct Base { #[serde(default)] base: String }
 fn of_group(id: &str) -> String { type_for_slug(&slug_for_type(id, true), id, true).into() }
 
 impl Known {
-    /// `root`: PoE 2's data folder.
+    /// `root`: the folder that holds `data` (`Cx::data_root`).
     pub fn load(root: &Path) -> Known {
+        let root = root.join("data");
         #[derive(Deserialize)]
         struct File { groups: Vec<Exchange> }
         let groups = std::fs::read(root.join("poe2/exchange-groups.json")).ok().and_then(|b| serde_json::from_slice::<File>(&b).ok()).map(|f| f.groups).unwrap_or_default();

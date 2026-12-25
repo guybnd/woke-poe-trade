@@ -1,10 +1,9 @@
 //! poe.ninja's cluster jewel page, for the loot filter (cluster-ninja.ts): one
 //! request, asked for when the filter needs it and at most hourly. The price
 //! book has no cluster jewels.
+use super::overview::Of;
 use crate::client::Client;
-use crate::http::Request;
 use crate::job::{Job, lock};
-use crate::js::encode_uri_component;
 use std::sync::{Arc, Mutex};
 
 const FRESH_MS: f64 = 60. * 60. * 1000.;
@@ -25,10 +24,6 @@ pub struct Clusters {
     client: Client,
     state: Arc<Mutex<State>>,
     changed: Arc<dyn Fn() + Send + Sync>,
-}
-
-pub fn path(league: &str) -> String {
-    format!("/poe1/api/economy/stash/current/item/overview?league={}&type=ClusterJewel", encode_uri_component(league))
 }
 
 impl Clusters {
@@ -55,7 +50,7 @@ impl Clusters {
         let (me, asked) = (self.clone(), league.clone());
         let _ = Job::<String>::start(
             move |_| {
-                let answer = me.client.0.transport.send(&Request::get("poe.ninja", path(&asked)))?;
+                let answer = me.client.0.overview(Of::Stash, &asked, "ClusterJewel")?;
                 if !answer.ok() {
                     return Err(format!("poe.ninja answered {}", answer.status));
                 }
@@ -75,6 +70,8 @@ impl Clusters {
                         s.loading = false;
                         match got {
                             Ok(text) => (s.page, s.failed) = (Some((text.into(), now)), None),
+                            // In a pause nothing was asked: the next try waits only for that.
+                            Err(_) if me.client.0.ninja_left() > 0. => {}
                             Err(_) => s.failed = Some(now),
                         }
                     }

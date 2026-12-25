@@ -454,3 +454,39 @@ fn unid_listings_in_every_orb() {
     assert_eq!(quote(Worth { divine: Some(200.0), exalt: None }, 2), Some(145.0));
     assert_eq!(quote(Worth::default(), 2), None);
 }
+
+#[test]
+fn every_reader_of_poe_ninja_shares_its_pages_and_its_pause() {
+    let (client, site, clock) = rig(false);
+    let dir = Folder::new("overview");
+    let ask = |of: &str, kind: &str| client.overview_text(&json!({ "of": of, "league": "Hardcore Covens", "type": kind })).map(|t| serde_json::from_str::<Value>(&t).unwrap());
+    site.answers(|_| ok(json!({ "lines": [{ "id": 1 }] })));
+    assert_eq!(ask("exchange", "Currency"), Ok(json!({ "page": { "lines": [{ "id": 1 }] } })));
+    assert_eq!(site.asked(), ["poe.ninja/poe1/api/economy/exchange/current/overview?league=Hardcore%20Covens&type=Currency"]);
+    ask("exchange", "Currency").unwrap();
+    assert_eq!(site.asked().len(), 1, "the next tool has the same page");
+    site.answers(|_| Response { status: 404, ..Default::default() });
+    assert_eq!(ask("stash", "Scarab"), Ok(json!({ "none": true })));
+    site.answers(|_| Response { status: 500, ..Default::default() });
+    assert_eq!(ask("stash", "Scarab"), Err("poe.ninja answered 500".into()));
+
+    site.answers(|_| refused("1"));
+    assert_eq!(ask("stash", "UniqueArmour"), Ok(json!({ "wait": 60_000.0 })));
+    // Nobody asks now, whatever it is about; what is kept is still there.
+    let n = site.asked().len();
+    let h = History::new(&client, &dir.0);
+    assert_eq!(h.paused_for(), 60_000.0);
+    let item = NinjaItem { league: "Covens".into(), kind: "UniqueArmour".into(), id: "a".into(), poe2: false };
+    assert!(h.league_prices(item.clone()).wait().is_err() && ask("stash", "UniqueFlask").unwrap()["wait"].is_number());
+    assert!(ask("exchange", "Currency").unwrap()["page"].is_object());
+    assert_eq!(site.asked().len(), n);
+    // Said again: twice as long. An answer ends it.
+    clock.forward(61_000);
+    assert_eq!(h.league_prices(item).wait(), Err("poe.ninja answered 429".into()));
+    assert_eq!(h.paused_for(), 120_000.0);
+    clock.forward(121_000);
+    site.answers(|_| ok(json!({ "lines": [] })));
+    ask("stash", "UniqueFlask").unwrap();
+    site.answers(|_| refused("1"));
+    assert_eq!(ask("stash", "UniqueMap"), Ok(json!({ "wait": 60_000.0 })));
+}
