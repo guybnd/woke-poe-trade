@@ -1713,8 +1713,7 @@ impl Overlay {
 
     /// One that was shut heard of no prices since: those of a league just picked come later.
     fn back_again(&mut self, checked: &Checked, window: &mut Window, cx: &mut Context<Self>) {
-        // With listings they'd be weighed again and count as a new check of yours.
-        if !matches!(&checked.view, View::Check(p) if p.read(cx).has_listings()) { checked.view.prices_changed(cx) }
+        match &checked.view { View::Check(p) => p.update(cx, |p, cx| p.back_again(cx)), odd => odd.prices_changed(cx) }
         if let Some(s) = &checked.side { s.update(cx, |s, cx| s.refresh(cx)) }
         self.judge_checked(checked, window, cx);
     }

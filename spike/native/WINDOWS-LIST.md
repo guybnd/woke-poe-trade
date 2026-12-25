@@ -5,18 +5,18 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 | Group | Rows |
 |---|---|
 | a: needs no Windows test | 4 |
-| b: can be scripted | 63 |
+| b: can be scripted | 62 |
 | c: needs a person at the laptop | 7 |
-| d: needs the real game or Guy's sign-in | 12 |
-| proven, still run | 56 |
+| d: needs the real game or Guy's sign-in | 11 |
+| proven, still run | 58 |
 
 **a** (4): First-day prices, PoE 2 filter names, Not needed in native, What's new at each release.
 
-**b** (63): Price check window, League choice, Price check settings, Price check switches, Kept tooltips, Tooltips by name, Small price check bits, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Reload filter, Filter warnings, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Sessions, Trades, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Filter dock icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info, Undo after Exclude.
+**b** (62): Price check window, League choice, Price check settings, Price check switches, Kept tooltips, Tooltips by name, Small price check bits, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Reload filter, Filter warnings, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Filter dock icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info, Undo after Exclude.
 
 **c** (7): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon.
 
-**d** (12): Travel and whispers, Your build in the filter, Sites in tools, Net worth, PoE 2 stash sync, Character sync, Sign-in, Hotkeys, Overlay on the game, Dock while playing, Essence scan, Expedition Solver.
+**d** (11): Travel and whispers, Your build in the filter, Sites in tools, Net worth, PoE 2 stash sync, Character sync, Sign-in, Overlay on the game, Dock while playing, Essence scan, Expedition Solver.
 
 ## Run `test`
 
@@ -174,7 +174,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `area-level` | Area level | proven | both | script | In the same run: a line with area level 68, then 83, Alt + F on the same rare after each. | Pictures: the card names the level and the rule for it. |  | nothing |
 | `work-with-no-tool-open` | Work with no tool open | c | both | script | No tool open for 6 minutes, then an area line and a whisper line; then end the stand-in and start it again. | The dock shows both at once; after the restart it goes on without opening a tool. |  | nothing |
 | `game-log` | Game log | b | both | script | Add lines: area, level, whisper, trade accepted. Then make the file shorter, then add again. | Sessions and the dock show each within a second; nothing is counted twice after the file shrank. |  | nothing |
-| `sessions` | Sessions | b | both | script | Lines of `mapping-session.txt` / `poe2-real-nights.txt` with today's times, one after another. | `js`: the map count and times equal what `crates/background` says for that file; still there after a restart. |  | nothing |
+| `sessions` | Sessions | proven | both | script | Lines of `mapping-session.txt` / `poe2-real-nights.txt` with today's times, one after another. | `js`: the map count and times equal what `crates/background` says for that file; still there after a restart. |  | nothing |
 | `trades` | Trades | b | both | script | A whisper that asks to buy, then `has joined the area`, `Trade accepted.`; press Invite, Trade, Thanks in between. | `js` and the dock card: the offer moves on by itself; `got`: each line once; it is in the history after. |  | nothing |
 | `trade-keys` | Trade keys | b | both | script | A buy whisper, then the Trades keys: invite, trade, thanks, next. | `got`: the right line once a press, with the buyer's name; nothing with no offer open. |  | nothing |
 
@@ -184,7 +184,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| `hotkeys` | Hotkeys | d | both | script | `press.exe … keys` on the laptop, then every key of `Settings::shortcuts` once with `front` and `got` after each. | Each does its action once; no key stays held. |  | nothing |
+| `hotkeys` | Hotkeys | proven | both | script | `press.exe … keys` on the laptop, then every key of `Settings::shortcuts` once with `front` and `got` after each. | Each does its action once; no key stays held. |  | nothing |
 | `hovered-item-keys` | Hovered item keys | proven | both | script | Bind and press the wiki, poedb, Craft of Exile, bookmark and similar-item keys over one copied item. | `got`: one copy each, clipboard back as it was; the page that opens names the item; similar-item pastes a search once. |  | nothing |
 | `chat-lines` | Chat lines | b | both | script | Stand-in in front, `chat text` from a tool's page; ten lines close together; one with another program in front. | `got`: all ten, whole and in order, once; the last one isn't typed and the page is told. |  | nothing |
 | `tool-hotkeys` | Tool hotkeys | b | both | script | Each tool's own key opens and shuts it; Campaign and Lab (PoE 1) keys in play. | Log `tools: … opens`; pictures: the card stays open until the same key. |  | nothing |
@@ -300,7 +300,7 @@ One short session of Guy's, signed in, with the real game: about 20 minutes a ga
 | `poe-2-stash-sync` | PoE 2 stash sync | d | PoE 2 | guy | Signed in, reader on: press Sync once. | Your tabs and their items are there; the count of calls stays under the limit. |  | nothing |
 | `character-sync` | Character sync | d | both | guy | Signed in: open Builds, pick your character. | Its level, gear and tree are the real ones. |  | nothing |
 | `sign-in` | Sign-in | d | both | guy | In a folder of its own: sign in, restart, sign out, sign in again (steps in crates/signin/README.md). | The name shows, stays after the restart, and is gone after signing out. |  | nothing |
-| `hotkeys/real-game` | Hotkeys | d | both | guy | In the real game: check key, overlay key, F5, stricter key. | Each works at the first press and the character doesn't act on it. |  | nothing |
+| `hotkeys/real-game` | Hotkeys | proven | both | guy | In the real game: check key, overlay key, F5, stricter key. | Each works at the first press and the character doesn't act on it. |  | nothing |
 | `overlay-on-the-game/real-game` | Overlay on the game | d | both | guy | In the real game: open the overlay, open a tool, Alt + Tab, change area. | It lies over the game, no flicker, nothing left on the desktop. |  | nothing |
 | `dock-while-playing/real-game` | Dock while playing | d | both | guy | In the real game: walk while hovering icons, click a card's button. | The character keeps walking and doesn't move to the click. |  | nothing |
 | `essence-scan/real-game` | Essence scan | d | PoE 1 | guy | In a map: scan one imprisoned essence. | The mark is on it, with its price. |  | nothing |

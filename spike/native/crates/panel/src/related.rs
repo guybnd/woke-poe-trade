@@ -239,6 +239,11 @@ impl Side {
             let _ = this.update(cx, |this, cx| this.take(loaded, cx));
         }));
     }
+    /// The list goes with the league picked in the app, whichever the check searches in.
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, cx: &mut Context<Self>) {
+        (self.about.league, self.about.league_start) = (league.into(), start);
+        self.refresh(cx);
+    }
     pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
         if self.about.unit == unit { return }
         self.about.unit = unit;
