@@ -1,0 +1,1 @@
+- **All tools:** The search box now finds a tool by every name it has. "Challenge guide" finds Challenges and "lab layouts" finds Labyrinth, the names Settings and the hotkeys use.

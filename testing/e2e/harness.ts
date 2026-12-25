@@ -585,6 +585,7 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
       if (!file) return await route.fulfill({ status: 404 })
       await route.fulfill({ path: file, contentType: 'image/png' })
     })
+    if (process.env.WOKE_OFFLINE) await page.route('https://web.poecdn.com/**', async (route) => { await route.fulfill({ path: path.join(FIXTURES, '../../renderer/public/icon.png'), contentType: 'image/png' }) })
     // The fake app lives for the whole worker: poe.ninja prices an earlier test
     // routed would be this one's until its own are in (the essence outlines
     // flake). Here, not in boot(): a test may write its own prices before it.

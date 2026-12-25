@@ -2,6 +2,7 @@
 // row of pins, and item paste from anywhere in the overlay.
 import { test, expect, fixtureText } from './harness'
 import type { Overlay } from './harness'
+import { poe2League, routePoe2 } from './poe2-world'
 
 // Each test boots its own overlay: the file's tests can spread over workers
 // and shards (one file alone otherwise sets how short a shard can be).
@@ -123,6 +124,25 @@ test('the launcher lists every tool, finds them, opens them and pins them', asyn
   await expect(page.getByText('Nothing matches')).toBeVisible()
   expect(overlay.errors).toEqual([])
 })
+
+// Each is named one thing here and another in Settings and on the Hotkeys page.
+for (const [game, typed, shown] of [
+  ['poe1', 'challenge guide', 'Challenges'], ['poe1', 'lab layouts', 'Labyrinth'], ['poe2', 'loot filter editor', 'Loot filter']
+] as const) {
+  test(`${game}: the launcher finds ${shown} as "${typed}", and Enter opens it`, async ({ overlay }) => {
+    const { page } = overlay
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot({ game, overlayActive: true, ...(game === 'poe2' ? { patch: poe2League } : {}) })
+    await icon(overlay, 'All tools').click()
+    await page.getByRole('textbox', { name: 'Find a tool or an item, or paste an item' }).fill(typed)
+    const list = page.locator('[class*="launcher"]')
+    await expect(list.getByRole('button', { name: shown, exact: true })).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(list).toHaveCount(0)
+    await expect(icon(overlay, shown)).toHaveClass(/open/)
+    expect(overlay.errors).toEqual([])
+  })
+}
 
 test('the launcher opens toward the screen when the rail is on the right', async ({ overlay }) => {
   const rail = await boot(overlay, (menu) => {
