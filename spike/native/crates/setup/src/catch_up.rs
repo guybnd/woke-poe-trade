@@ -119,7 +119,7 @@ pub fn older(kept: &Path) {
     }
     let aside = kept.join(format!("before-import-{}", now_ms()));
     let ours = read_text(&kept.join(OLDER)).ok().and_then(|t| parse(&t));
-    let theirs = read_text(&kept.join(CONFIG)).ok().and_then(|t| parse(&t));
+    let theirs = read_text(&kept.join(CONFIG)).ok().and_then(|t| Some(import::check(t).ok()?.config));
     if let (Some(ours), Some(theirs)) = (ours, theirs)
         && let Err(why) = with_settings(kept, &aside, Some(ours), &theirs)
     {

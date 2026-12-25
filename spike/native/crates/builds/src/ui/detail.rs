@@ -98,14 +98,14 @@ impl BuildsWindow {
             .children((!used).then(|| div().placed("preview").flex_none().label(XS).text_color(FAINT).child("preview").tooltip(tip(hint.clone()))))
             .child(div().ml_auto().child(icon_button("detail-close", '\u{f00d}', "Close").on_click(act(Do::Pick(None)))));
         let open = if let Look::Is(o) = look { Some(o.clone()) } else { None };
-        let use_it = button("use-build").placed("use-build").h(woke_ui::look::tall(22.)).gap(px(5.)).tooltip(tip(hint))
+        let use_it = button("use-build").placed("use-build").gap(px(5.)).tooltip(tip(hint))
             .map(|d| if used { d.opacity(0.6).child(icon('\u{f058}', XS)).child("In use") } else { d.bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10., 0., Rgba { a: 0.55, ..ACCENT }, false)]).child("Use build").on_click(act(Do::Use(rel.clone()))) });
         let out = || icon('\u{f35d}', XS);
         let tree = open.as_ref().and_then(|o| { let l = o.loadout(); l.tree.or(o.trees().first().copied()).map(|t| t.title.clone()) });
         let entries = self.more_menu(s, &rel, cx);
         let row = div().flex().flex_none().items_center().gap(px(6.)).px(px(PAD)).pt(px(8.)).pb(px(6.)).child(use_it)
-            .child(button("open-pob").placed("open-pob").h(woke_ui::look::tall(22.)).gap(px(5.)).child(out()).child("Open in PoB").on_click(act(Do::OpenInPob(rel.clone()))))
-            .children(tree.map(|t| button("open-tree").placed("open-tree").h(woke_ui::look::tall(22.)).child(icon('\u{f542}', XS)).tooltip(tip("This loadout's passive tree")).on_click(cx.listener(move |this, _, w, cx| this.open_tree(&t, false, w, cx)))))
+            .child(button("open-pob").placed("open-pob").gap(px(5.)).child(out()).child("Open in PoB").on_click(act(Do::OpenInPob(rel.clone()))))
+            .children(tree.map(|t| button("open-tree").placed("open-tree").child(icon('\u{f542}', XS)).tooltip(tip("This loadout's passive tree")).on_click(cx.listener(move |this, _, w, cx| this.open_tree(&t, false, w, cx)))))
             .child(ghost("more").relative().child(self.more.mark()).child(icon('\u{f141}', XS)).tooltip(tip("More")).on_click(opener(&self.more, &self.at.popups, "more".into(), move |p| menu(p, entries.clone()))));
 
         let mut all = vec![tab(Tab::Levelling, "Leveling"), tab(Tab::Gear, "Gear")];

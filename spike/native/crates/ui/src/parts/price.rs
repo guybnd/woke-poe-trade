@@ -119,9 +119,10 @@ pub fn price_text(text: &str, size: f32, poe2: bool) -> Div {
         div().flex().flex_none().items_center().child(SharedString::from(t)).children(unit.map(|u| coin(u, size, poe2)))
     });
     div().flex().flex_none().items_center().whitespace_nowrap().text_size(px(size)).children(parts)
-        // The menu itself is the row's to open, or the window's.
-        .when(units().is_some(), |d| d.on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, _, _| ASKED.set(Some(e.position))))
+        .map(is_price)
 }
+/// For a price drawn another way: a right-click on it offers "Prices in". The menu itself is the row's to open, or the window's.
+pub fn is_price(d: Div) -> Div { d.when(units().is_some(), |d| d.on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, _, _| ASKED.set(Some(e.position)))) }
 
 /// The same for a sentence, which may wrap between words.
 pub fn price_lines(text: &str, size: f32, poe2: bool) -> Div {

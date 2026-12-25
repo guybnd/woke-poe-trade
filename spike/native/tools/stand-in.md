@@ -41,6 +41,9 @@ the Toolkit icon that has to show when PoE 2's files are missing. Read these fir
   game, and our window may still come to the front for a text box after it.
 - `OPEN QUESTION 2`: with our window hung, clicks still reach the game. Only the
   place under the mouse at that moment stays dead until the mouse has left it.
+- `hung-open`, `hung-check`, `hung-alone`, `hung-item`, `hung-play`: with the overlay stuck the clicks and keys are the
+  game's. If only the clicks fail, `front.exe` says what takes a hung window's clicks away (its cases E, F
+  and G), and `front.exe clipboard` what a copy waits for while the program that copied last hangs.
 
 If 1b fails, the later lines about the box fail with it. The rest still counts.
 

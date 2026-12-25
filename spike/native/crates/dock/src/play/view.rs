@@ -161,9 +161,13 @@ impl Ink {
     pub fn box_of(&self, name: &str) -> Option<Entity<Field>> { self.box_of.as_ref().filter(|b| *b.0 == *name).map(|b| b.1.clone()) }
     /// Opens it with `now` in it, also while the game has the keyboard. Enter, or a press
     /// elsewhere, comes to the tool as `act(name, what was typed)`, Escape as nothing.
-    pub fn types(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> {
+    pub fn types(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> { self.opens(name, now, false) }
+    /// The same for words. Every letter comes to the tool as `act(name, the text)`, then
+    /// Enter as `act("name:enter", "")` or Escape as `act("name:escape", "")`; a press elsewhere only shuts it.
+    pub fn types_words(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> { self.opens(name, now, true) }
+    fn opens(&self, name: &str, now: &str, words: bool) -> impl Fn(&mut Window, &mut App) + use<> {
         let (play, tool, name, now) = (self.play.clone(), self.id, SharedString::from(name.to_string()), now.to_string());
-        move |w, cx| { let _ = play.update(cx, |p, cx| p.open_box(tool, name.clone(), &now, w, cx)); }
+        move |w, cx| { let _ = play.update(cx, |p, cx| p.open_box(tool, name.clone(), &now, words, w, cx)); }
     }
     /// The same for a part that has its own click.
     pub fn tells(&self, act: &str, arg: &str) -> impl Fn(&mut App) + use<> {
@@ -385,7 +389,9 @@ impl Play {
     /// The page's notes: see `Core::page_notes`.
     pub fn page_notes(&mut self, v: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.page_notes(v)) }
     /// One of the app's own, for this long.
+    pub fn say_left(&mut self, text: String, stays: Duration, since: std::time::Instant, own: Option<Own>, cx: &mut Context<Self>) -> bool { self.with(cx, |c| c.say_left(text, stays.as_secs_f64() * 1000., since, own)) }
     pub fn say_note(&mut self, text: String, stays: Duration, place: Place, own: Option<Own>, cx: &mut Context<Self>) { self.with(cx, |c| c.say_note(text, stays.as_secs_f64() * 1000., place, own)) }
+    pub fn end_foot(&mut self, cx: &mut Context<Self>) { self.with(cx, Core::end_foot) }
     pub fn end_beside(&mut self, cx: &mut Context<Self>) { self.with(cx, Core::end_beside) }
     /// `MouseOver`: the areas the mouse is in while the game has the keyboard.
     pub fn mouse_over(&mut self, ids: &[u32], cx: &mut Context<Self>) {
@@ -727,7 +733,9 @@ impl Play {
             }, |_, _, _, _| ()).absolute().inset_0());
         let place = div().absolute().flex().map(|d| match side { Side::Below => d.top(relative(1.)).pt(px(GAP)), Side::Above => d.bottom(relative(1.)).pb(px(GAP)), Side::Right => d.left(relative(1.)).pl(px(GAP)).top(px(22.)), Side::Left => d.right(relative(1.)).pr(px(GAP)).top(px(22.)) })
             .map(|d| match (side, end) { (Side::Below | Side::Above, true) => d.right_0(), (Side::Below | Side::Above, false) => d.left(px(22.)), _ => d });
-        Some(deferred(place.child(own(strip))).with_priority(1).into_any_element())
+        let place = place.child(own(strip));
+        // With the overlay open the windows cover it, as they do the row; over the game, or with an icon's card open, it's on top.
+        Some(if self.core.active && !self.core.busy() { place.into_any_element() } else { deferred(place).with_priority(1).into_any_element() })
     }
 
     fn row(&mut self, screen: Size<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -1023,6 +1031,40 @@ mod tests {
             cx.executor().advance_clock(Duration::from_secs(2));
             cx.run_until_parked();
             assert!(cx.debug_bounds("tip").is_some(), "{game:?}: at {b:?}, zoom {zoom}");
+        }
+    }
+    /// A window drawn after the dock covers its lines while the overlay is open; over the game, and with an icon's card open, they are on top.
+    #[gpui::test]
+    fn a_window_covers_the_lines(cx: &mut TestAppContext) {
+        struct Under(Entity<Play>, Rc<Cell<u32>>);
+        impl Render for Under {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let hit = self.1.clone();
+                div().size_full().child(self.0.clone()).child(div().id("window").absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, move |_, _, _| hit.set(hit.get() + 1)))
+            }
+        }
+        for game in [Game::Poe1, Game::Poe2] {
+            // The overlay open, an icon's card open, who gets the click.
+            for (active, card, window) in [(true, false, true), (true, true, false), (false, false, false)] {
+                let mut book = Book::of(game).default.clone();
+                book["woke"]["setupDone"] = json!(true);
+                book["woke"]["seenNews"] = json!([]);
+                let settings = Rc::new(RefCell::new(Settings::new(game, book)));
+                let hit = Rc::new(Cell::new(0));
+                let seen = hit.clone();
+                let (at, cx) = cx.add_window_view(|_, cx| Under(cx.new(|cx| Play::new(settings, 0., cx)), seen));
+                let play = at.read_with(cx, |u, _| u.0.clone());
+                play.update(cx, |p, cx| {
+                    p.state(true, active, false, cx);
+                    p.with(cx, |c| { c.peek("whats-new", "x", "Buyer wants a Divine Orb", None); if card { c.show_card("whats-new") } });
+                });
+                for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() }
+                // The line's own button, at its right end.
+                let b = play.read_with(cx, |p, _| { assert_eq!(p.core.busy(), card); p.shelf.get() });
+                assert!(b.size.width > px(0.), "{game:?}: the line is there");
+                cx.simulate_mouse_down(point(b.right() - px(14.), b.bottom() - px(13.)), MouseButton::Left, Modifiers::none());
+                assert_eq!(hit.get() == 1, window, "{game:?}: overlay open {active}, card open {card}");
+            }
         }
     }
     /// Over the game an Undo takes its click whoever's note it is; the rest of the note, and one without it, lets clicks through.

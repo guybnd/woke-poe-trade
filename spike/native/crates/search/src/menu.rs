@@ -22,8 +22,8 @@ fn named(rows: Vec<Entry>, typed: &Typed) -> Vec<Entry> {
 }
 fn text(v: &Value) -> &str { v.as_str().unwrap_or("") }
 
-/// Old names of tools: they find the tool there is now.
-const OLD: [(&str, &[&str]); 3] = [("woke-map-mods", &["Map check", "Map planner"]), ("woke-session-analytics", &["Session analytics", "Session story", "Death recap"]), ("woke-loot-filter", &["Loot filter editor"])];
+/// Old names of tools that the dock's list (`Tool.names`) hasn't: they find the tool there is now.
+const OLD: [(&str, &[&str]); 2] = [("woke-map-mods", &["Map check", "Map planner"]), ("woke-session-analytics", &["Session analytics", "Session story", "Death recap"])];
 
 /// Every window of a tool that's switched on.
 pub fn tools(s: &Settings, typed: &Typed) -> Vec<Entry> {
@@ -39,7 +39,7 @@ pub fn tools(s: &Settings, typed: &Typed) -> Vec<Entry> {
         let known = tool.map_or(kind, |t| &t.name);
         // A name the player gave it on the dock finds it too.
         let label = Some(text(&labels[id.to_string()])).filter(|l| !l.is_empty());
-        let aliases = OLD.iter().filter(|o| o.0 == kind).flat_map(|o| o.1).copied().chain(label).map(String::from).collect();
+        let aliases = OLD.iter().filter(|o| o.0 == kind).flat_map(|o| o.1).copied().chain(tool.iter().flat_map(|t| &t.names).map(String::as_str)).chain(label).map(String::from).collect();
         row(format!("t:{id}"), if title.is_empty() { known } else { title }, "Tool", Do {
             icon: format!("fas {}", tool.map_or("fa-window-maximize", |t| &t.icon)), about: tool.map_or("", |t| &t.about).into(), verb: "Open", keys: None, aliases, act: Act::Tool(id),
         })
@@ -62,7 +62,7 @@ const KEYS: [(&str, &str, &str, &str); 9] = [
 fn keys(s: &Settings) -> Vec<Command> {
     let not_here = if s.poe2() { "woke-essence-scan" } else { "woke-runeshape-scan" };
     s.widgets().iter().filter(|w| w["wmType"] != not_here && s.widget_on(text(&w["wmType"]))).flat_map(|w| {
-        KEYS.iter().filter(|k| w["wmType"] == k.0 && (k.1 != "reloadHotkey" || w["reloadViaChat"] == true)).map(|k| Command {
+        KEYS.iter().filter(|k| w["wmType"] == k.0 && (k.1 != "reloadHotkey" || w["reloadViaChat"] != false)).map(|k| Command {
             name: k.2.into(), keys: Some(text(&w[k.1]).to_string()).filter(|k| !k.is_empty()), target: k.3.replace("{}", &w["wmId"].to_string()),
         })
     }).collect()

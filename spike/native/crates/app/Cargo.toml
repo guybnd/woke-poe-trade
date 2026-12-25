@@ -19,6 +19,7 @@ woke-search-rows = { path = "../search-rows" }
 woke-searches = { path = "../searches" }
 woke-market = { path = "../market" }
 woke-price = { path = "../price" }
+woke-play = { path = "../play" }
 woke-map-mods = { path = "../map-mods" }
 woke-item-info = { path = "../item-info" }
 woke-choices = { path = "../choices" }
@@ -29,6 +30,8 @@ woke-scrying = { path = "../scrying" }
 woke-regex-library = { path = "../regex-library" }
 woke-net = { path = "../net" }
 woke-boss-runs = { path = "../boss-runs" }
+woke-sessions = { path = "../sessions" }
+woke-net-worth = { path = "../net-worth" }
 woke-settings-window = { path = "../settings-window" }
 woke-atlas = { path = "../atlas" }
 woke-builds = { path = "../builds" }

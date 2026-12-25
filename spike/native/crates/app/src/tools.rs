@@ -572,6 +572,8 @@ impl Tools {
                 Event::Said(words) if words == r#"!{"line":true}"# => { drop_sites(); pages.hear(&words); return }
                 Event::Said(words) => match pages.hear(&words) {
                     Said::Nothing => return,
+                    // At once: what a page asked for before the overlay hung is too late once it answers.
+                    Said::OpenOverlay => return crate::platform::open_overlay_now(),
                     Said::Site(ask) => return show_site(ask, &back),
                     Said::PanelKeys(keys) => { site_keys().1 = keys; return }
                     said => {

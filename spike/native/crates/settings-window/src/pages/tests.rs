@@ -148,7 +148,7 @@ fn all_here(poe2: bool, alone: &[&str]) {
 /// Only for one who signed in; only with runs saved; one mechanic is open at a time.
 const NOT_YET: [&str; 6] = ["woke-pob-builds marks", "woke-pob-builds read", "woke-pob-builds live", "woke-campaign again", "woke-run-timer clear", "woke-mechanics "];
 #[test]
-fn every_control_of_todays_tools_is_here_in_poe1() { all_here(false, &[&NOT_YET[..], &["woke-scarab-flip ", "woke-map-mods profile", "woke-map-mods profiles", "woke-stacked-decks weights"]].concat()) }
+fn every_control_of_todays_tools_is_here_in_poe1() { all_here(false, &[&NOT_YET[..], &["woke-scarab-flip ", "woke-map-mods profile", "woke-map-mods profiles", "woke-map-mods gone", "woke-stacked-decks weights"]].concat()) }
 #[test]
 fn every_control_of_todays_tools_is_here_in_poe2() { all_here(true, &[&NOT_YET[..], &["woke-runeshape-scan glyphs"]].concat()) }
 
@@ -166,6 +166,42 @@ fn a_new_tool_shows_no_row_as_changed() {
         }
         assert!(wrong.is_empty(), "PoE {}:\n{}", 1 + u8::from(poe2), wrong.join("\n"));
     }
+}
+/// What a tool of the app's own starts with is what its rows call their first value, and what today's app gives it.
+#[test]
+fn a_tool_placed_here_starts_as_its_page_says() {
+    fn of<B: woke_window::Body>() -> (&'static str, fn(bool) -> Value) { (B::KIND, B::first) }
+    let all = [
+        of::<woke_boss_runs::ui::BossRunsWindow>(), of::<woke_campaign::ui::timer::TimerWindow>(), of::<woke_campaign::ui::lab::LabWindow>(),
+        of::<woke_map_mods::ui::MapModsWindow>(), of::<woke_market::ui::MarketWindow>(), of::<woke_market::ui::FlipsWindow>(),
+        of::<woke_market::ui::DecksWindow>(), of::<woke_market::ui::DustWindow>(), of::<woke_mechanics::ui::MechanicsWindow>(),
+        of::<woke_searches::ui::SearchesWindow>(), of::<woke_trades::ui::TradesWindow>(), of::<woke_regex_library::ui::RegexWindow>(), of::<woke_builds::ui::BuildsWindow>(),
+        of::<woke_craft::ui::CraftWindow>(), of::<woke_craft::ui::LabGemsWindow>(), of::<woke_reads::ui::EssenceWindow>(), of::<woke_reads::ui::SolverWindow>(), of::<woke_reads::ui::SoulCoresWindow>(),
+        of::<woke_reads::ui::WickermanWindow>(), of::<woke_scrying::ui::ScryingWindow>(), of::<woke_item_info::ui::ItemInfoWindow>(), of::<woke_challenges::ui::ChallengesWindow>(), ("woke-loot-filter", |_| woke_filter_ui::ties::first()),
+    ];
+    let mut wrong = vec![];
+    for poe2 in [false, true] {
+        let base = golden(poe2).base;
+        for (kind, first) in all {
+            let Some(theirs) = base["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == kind) else { continue };
+            let Some(page) = of_tool(kind, poe2) else { continue };
+            let id = theirs["wmId"].as_i64();
+            let mut entry = json!({ "wmId": id, "wmType": kind, "wmTitle": "", "wmWants": "hide", "wmZorder": null, "wmFlags": ["uninitialized"] });
+            woke_settings::fresh::fill(&mut entry, first(poe2).as_object().unwrap());
+            let mut placed = base.clone();
+            *placed["widgets"].as_array_mut().unwrap().iter_mut().find(|w| w["wmId"] == theirs["wmId"]).unwrap() = entry;
+            let mut theirs = base.clone();
+            if let Some(opens) = &page.opens { for all in [&mut placed, &mut theirs] { opens(all, id.unwrap(), poe2) } }
+            let (docs, today) = (Docs { settings: Arc::new(placed), ..Docs::default() }, Docs { settings: Arc::new(theirs), ..Docs::default() });
+            let (ours, today) = (See { docs: &docs, tool: id, poe2 }, See { docs: &today, tool: id, poe2 });
+            for r in page.rows() {
+                let Some(at) = r.at() else { continue };
+                if !alike(&ours.get(at), &today.get(at)) { wrong.push(format!("PoE {} {kind} {}: {} here, {} today", 1 + u8::from(poe2), r.id, ours.get(at), today.get(at))) }
+                if let Some(f) = r.changed(&ours) { wrong.push(format!("PoE {} {kind} {}: first {f}, starts as {}", 1 + u8::from(poe2), r.id, ours.get(at))) }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 #[test]
 fn rows_have_their_own_names() {

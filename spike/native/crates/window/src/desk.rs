@@ -1,7 +1,7 @@
 //! Every tool's window: which are open, and which bodies are kept for a while.
 //! Whoever draws them says in which order. They go by the number of their
 //! entry in the settings, since a player can have a tool twice.
-use crate::frame::{Frame, FrameEvent};
+use crate::frame::{Frame, FrameEvent, NoteLeft};
 use crate::place::Kept;
 use crate::{At, Body, Held, Shelf, Spec};
 use gpui::{App, Bounds, Context, Entity, EntityId, EventEmitter, FocusHandle, Pixels, SharedString, Subscription, Task, Window, prelude::*};
@@ -28,13 +28,15 @@ pub enum Told {
     /** The same, and the player goes on to something else: not to the game. */ Away(i64),
     /** Its gear. */ Settings(i64),
     ToGame,
+    /** Notes of windows that went: `Windows::notes_left` has them. */ Notes,
+    /** One has a new note: it takes the place of what stands at the foot of the screen, as the only one there. */ Noted,
 }
 
-pub struct Windows { kinds: Vec<Kind>, all: Vec<One>, poe2: bool, /** They can be seen: the overlay is up. */ seen: bool, /** You play, and nothing hides those that are pinned. */ playing: bool, count: usize, data: Shelf }
+pub struct Windows { kinds: Vec<Kind>, all: Vec<One>, poe2: bool, /** They can be seen: the overlay is up. */ seen: bool, /** You play, and nothing hides those that are pinned. */ playing: bool, count: usize, data: Shelf, left: Vec<NoteLeft> }
 impl EventEmitter<Told> for Windows {}
 
 impl Windows {
-    pub fn new(poe2: bool) -> Windows { Windows { kinds: vec![], all: vec![], poe2, seen: false, playing: false, count: 0, data: Shelf::default() } }
+    pub fn new(poe2: bool) -> Windows { Windows { kinds: vec![], all: vec![], poe2, seen: false, playing: false, count: 0, data: Shelf::default(), left: vec![] } }
     /// One line per tool, in crates/app/src/features.rs.
     pub fn add<B: Body>(&mut self, make: impl Fn(At, &mut Window, &mut Context<B>) -> B + 'static) {
         let make = Rc::new(make);
@@ -96,6 +98,8 @@ impl Windows {
                 FrameEvent::Settings => cx.emit(Told::Settings(id)),
                 FrameEvent::Shut { undo } => { this.shut(id, cx); cx.emit(Told::Shut { id, undo: *undo }) }
                 FrameEvent::Away => { this.shut(id, cx); cx.emit(Told::Away(id)) }
+                FrameEvent::Noted => cx.emit(Told::Noted),
+                FrameEvent::Left(n) => { this.left.push(n.clone()); cx.emit(Told::Notes) }
             });
             self.all.push(One { id, kind: name, frame, open: false, first: None, rest: None, _heard });
         } else if let Some(o) = self.all.iter().find(|o| o.id == id && !o.open) {
@@ -184,6 +188,8 @@ impl Windows {
     pub fn of_frame(&self, frame: EntityId) -> Option<i64> { self.all.iter().find(|o| o.open && o.frame.entity_id() == frame).map(|o| o.id) }
     /// Something beside the overlay was clicked: no menu stays open.
     pub fn close_menus(&self, cx: &mut App) { for o in self.all.iter().filter(|o| o.open) { o.frame.update(cx, |f, cx| f.close_menu(cx)) } }
+    /// To show on, the oldest first. Each is given once.
+    pub fn notes_left(&mut self) -> Vec<NoteLeft> { let mut all = std::mem::take(&mut self.left); all.sort_by_key(|n| n.since); all }
     /// The newest note with an Undo.
     pub fn undo_since(&self, cx: &App) -> Option<(Instant, Entity<Frame>)> { self.drawn().filter_map(|o| Some((o.frame.read(cx).undo_since()?, o.frame.clone()))).max_by_key(|a| a.0) }
 }

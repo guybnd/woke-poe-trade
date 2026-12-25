@@ -138,13 +138,7 @@ pub(crate) fn sheet(set: Set, edge: f32, z: f32) -> Div {
 
 /// The game's own button: carved ends, a stretched middle, lit under the mouse.
 pub(crate) fn plate(set: Set, id: impl Into<ElementId>, words: impl Into<SharedString>) -> Stateful<Div> {
-    let (slice, end, ink) = if set == Set::Poe2 { (30., 20., c(0xe3cf9e)) } else { (21., 16., c(0xf1c48c)) };
-    div().placed(id).relative().flex().flex_none().items_center().h(woke_ui::look::row_height()).px(px(end + 4.)).label(MD).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6)))
-        .child(canvas(|_, _, _| (), move |b, _, w, _| {
-            let lit = b.contains(&w.mouse_position());
-            if let Some(img) = set.get(if lit { "button-hover" } else { "button" }) { art::plate(w, &img, b, slice, end) }
-        }).absolute().inset_0())
-        .child(div().relative().child(words.into()))
+    woke_ui::widgets::button_in(set, id).child(words.into())
 }
 
 /// A plain sign keeps its text size beside bigger pictures.
@@ -592,7 +586,7 @@ impl Dock {
         let (said, ..) = self.undo.as_ref()?;
         Some(div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(
             div().placed("undo").occlude().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(said.clone())
-                .child(woke_ui::widgets::button("undo-button").child("Undo").on_click(cx.listener(|this, _, _, cx| { this.undo_note(cx); })))).into_any_element())
+                .child(woke_ui::widgets::bevel("undo-button").child("Undo").on_click(cx.listener(|this, _, _, cx| { this.undo_note(cx); })))).into_any_element())
     }
 }
 

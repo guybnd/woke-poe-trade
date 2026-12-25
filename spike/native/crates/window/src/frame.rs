@@ -27,11 +27,14 @@ const NOTE: Duration = Duration::from_secs(5);
 const NEXT_TIME: Duration = Duration::from_secs(3);
 
 /// What a window tells whoever has them all.
-pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Away, Settings, ToGame }
+pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Away, Settings, ToGame, /** It went out of sight with a note still up. */ Left(NoteLeft), /** It has a new note. */ Noted }
 /// The mouse is down on the title bar (None) or on edges.
 #[derive(Clone, Copy)]
 struct Drag { by: Option<Sides>, from: Point<Pixels>, start: Start, moving: bool }
 struct Note { text: SharedString, undo: Option<On<()>>, since: Instant, _ends: Task<()> }
+/// A note whose window went before its time was up: whoever draws the windows shows it on, since its Undo is wanted most then.
+#[derive(Clone)]
+pub struct NoteLeft { pub text: SharedString, pub undo: Option<On<()>>, /** When it came up. */ pub since: Instant, /** What it has still to go. */ pub stays: Duration }
 
 /// A page beside a tool gets no narrower.
 const PAGE: f64 = 320.;
@@ -166,6 +169,14 @@ impl Frame {
         // The overlay went in the middle of it.
         if !on && self.drag.take().is_some_and(|d| d.moving) { cx.emit(FrameEvent::Kept) }
         self.body.shown(on, cx);
+        self.leave_note(cx);
+    }
+    /// Nobody can see it here, so it goes on elsewhere.
+    fn leave_note(&mut self, cx: &mut Context<Self>) {
+        if self.in_sight { return }
+        let Some(n) = self.note.take() else { return };
+        let stays = NOTE.saturating_sub(n.since.elapsed());
+        if !stays.is_zero() { cx.emit(FrameEvent::Left(NoteLeft { text: n.text, undo: n.undo, since: n.since, stays })) }
     }
     pub(crate) fn shown_again(&self, cx: &mut Context<Self>) { if self.in_sight { self.body.shown(true, cx) } }
     fn note(&mut self, text: SharedString, undo: Option<On<()>>, cx: &mut Context<Self>) {
@@ -175,6 +186,8 @@ impl Frame {
             let _ = this.update(cx, |f, cx| { f.note = None; cx.notify() });
         });
         self.note = Some(Note { text, undo, since, _ends });
+        if self.in_sight { cx.emit(FrameEvent::Noted) }
+        self.leave_note(cx);
         cx.notify();
     }
     /// When its note with an Undo came up: Ctrl + Z is for the newest on the screen.
@@ -341,9 +354,10 @@ impl Frame {
         if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. } - if self.body.pins() { 26. } else { 0. }) }
         let own = (!small).then(|| self.head(head));
         let ends = div().absolute().top(px(7.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
-        // The crest stands in the middle where it has the room, beside the buttons and the carved ends.
+        // The crest stands in the middle where it has the room beside the carved ends, 80 and 76 wide, and the
+        // buttons before the close coin, which has a socket of its own (title-fit.ts).
         let cap = if set == art::Set::Poe1 { 33. } else { 85. };
-        let crest = !small && (wide + 12.) / 2. + cap <= bar / 2. - (clear + right).max(62.) - 8.;
+        let crest = !small && (wide + 12.) / 2. + cap <= bar / 2. - (76. + clear - 22.).max(80.) - 8.;
         let title = if crest {
             // The picture stands in the crest's dome.
             let up = if set == art::Set::Poe1 { 20. } else { 25. };
@@ -439,6 +453,7 @@ pub fn edges(grab: impl Fn(&(Sides, MouseDownEvent), &mut Window, &mut App) + 's
 
 impl Render for Frame {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        woke_ui::look::draws(self.poe2);
         let s = screen_of(window);
         self.screen = s;
         let z = zoom_of(s);

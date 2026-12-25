@@ -109,6 +109,8 @@ impl Overlay {
             Told::Away(id) => { self.settings.borrow_mut().set_open(id, false); self.windows_changed(cx) }
             Told::Settings(id) => self.settings_at(serde_json::json!({ "widget": id }), cx),
             Told::ToGame => self.leave(cx),
+            Told::Noted => self.play.icons.update(cx, |p, cx| p.end_foot(cx)),
+            Told::Notes => for n in self.windows.update(cx, |w, _| w.notes_left()) { self.note_left(n, cx) },
         }
     }
     /// Their entries in the settings are others.
@@ -170,7 +172,7 @@ impl Overlay {
         }
         if !self.active { self.settings.borrow_mut().key_known(kind); }
         self.open_own(id, &Value::Null, window, cx);
-        platform::send(Cmd::OpenOverlay);
+        platform::open_overlay_now();
     }
     /// One never used yet gets its entry.
     pub(super) fn new_own(&mut self, kind: &str, cx: &mut Context<Self>) -> i64 {
@@ -205,7 +207,7 @@ impl Overlay {
         let Some(win) = self.win else { return self.say(format!("not opened, no game yet: {kind}")) };
         let kind = kind.to_string();
         let me = cx.weak_entity();
-        cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| { this.open_tool(id, &kind, &to, w, cx); if !this.active { platform::send(Cmd::OpenOverlay) } })); });
+        cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| { this.open_tool(id, &kind, &to, w, cx); if !this.active { platform::open_overlay_now() } })); });
     }
     /// A feature has something to say in its window: that is there with the overlay, and the game stays
     /// in front till then. One that's switched off stays off.
@@ -245,7 +247,8 @@ impl Overlay {
         let was = self.scans_on.replace((self.game, on)).filter(|w| w.0 == self.game).map(|w| w.1);
         let mut changed = s.add_scans(was, |kind| windows.first(kind, poe2));
         for w in s.value["widgets"].as_array_mut().into_iter().flatten() {
-            let Some(first) = w["wmType"].as_str().and_then(|k| windows.first(k, poe2)) else { continue };
+            // The filter's window is one of its own, and none of these.
+            let Some(first) = w["wmType"].as_str().and_then(|k| if k == "woke-loot-filter" { Some(woke_filter_ui::ties::first()) } else { windows.first(k, poe2) }) else { continue };
             if let Some(first) = first.as_object() { changed |= woke_settings::fresh::fill(w, first) }
         }
         changed

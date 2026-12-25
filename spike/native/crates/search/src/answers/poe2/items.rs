@@ -7,6 +7,7 @@ use crate::answers::pool::{Mod, Mods, Side, kind_of_base, template};
 use crate::answers::worth::shown;
 use crate::groups::{MODS, RUNE_MODS};
 use crate::text::{Typed, norm};
+use woke_base::text::finished;
 use woke_core::data::{ArmourInfo, BaseType, Augment as Socketed};
 use woke_net::js::num;
 use woke_search_rows::{CardItem, Does, Rung, Table, TableRow, Tip};
@@ -264,7 +265,8 @@ fn unique_facts(u: &Poe2Unique) -> Vec<Section> {
     let mut out = vec![];
     if !own.is_empty() { out.push(Section::text(own).label("Implicit")) }
     if !mods.is_empty() { out.push(Section::text(mods).label("Mods")) }
-    if !u.flavour.is_empty() { out.push(Section::line(u.flavour.join(" "))) }
+    let flavour: Vec<&str> = u.flavour.iter().filter_map(|l| finished(l)).collect();
+    if !flavour.is_empty() { out.push(Section::line(flavour.join(" "))) }
     out.extend(u.variants.iter().map(|v| Section::text(lines(v)).label(format!("On {}", v.base.as_deref().unwrap_or("")))));
     let from = u.drop.as_deref().filter(|d| !d.is_empty());
     let drops = if u.removed { Some("Not in the game now.") } else if u.no_drop { Some(from.unwrap_or("Doesn't drop.")) } else { from.filter(|_| u.restricted) };

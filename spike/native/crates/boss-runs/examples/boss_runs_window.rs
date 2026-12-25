@@ -275,6 +275,14 @@ fn steps(p: &mut Play) {
     p.r.right_at(point(row.left() + px(60.), row.center().y));
     assert!(p.r.find("Leave out").is_some() && p.r.find("Divines").is_none(), "only on the price");
     assert!(p.r.back(3));
+    // A drop without a price: its dash has them too, as in today's app.
+    let none = { let s = p.h.state().unwrap(); s.bosses[s.open].worth.drops.iter().position(|d| d.price.chaos.is_none()) }.expect("a drop without a price");
+    let (row, line) = (p.r.at(&format!("price-{none}")), p.r.at("loot"));
+    assert!(row.center().y > line.center().y);
+    p.r.right_at(row.center());
+    assert!(p.r.find("Leave out").is_some() && p.r.find("Divines").is_some(), "a price that isn't there");
+    p.r.shot("units-no-price");
+    assert!(p.r.back(3));
     let loose = p.r.at("loot");
     p.r.right_at(loose.center());
     assert!(p.r.find("Hide window").is_none());

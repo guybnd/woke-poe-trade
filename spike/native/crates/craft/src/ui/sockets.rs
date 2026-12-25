@@ -64,7 +64,7 @@ pub fn sockets(u: &U, scroll: Option<&ScrollHandle>, w: &mut Window, cx: &mut Ap
             div().placed(SharedString::from(format!("rune-{}", r.name))).flex().flex_1().min_w_0().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).body(MD).hover(|s| s.bg(ROW_LIT)).on_hover(u.over(|o| &mut o.rune, hover))
                 .child(div().flex_none().child(pic(&r.name, 20., '\u{f3a5}'))).child(name_of("name", &r.name).flex_none().w(wide(144.)))
                 .child(div().flex().flex_col().flex_1().min_w_0().children(r.lines.iter().map(|l| line(l))).children(note(r).map(|t| div().body(SM).text_color(ACCENT).child(t))))
-                .child(button("put").reach().h(woke_ui::look::tall(22.)).child("Socket it").off(!puts).when(puts, |d| d.on_click(u.click(move || Do::Rune(name.clone())))))
+                .child(button("put").reach().child("Socket it").off(!puts).when(puts, |d| d.on_click(u.click(move || Do::Rune(name.clone())))))
         };
         let part = |fold: Fold, title: &'static str, sub: &'static str, list: Vec<&Rune>| (!list.is_empty()).then(|| {
             let open = u.s.folds.open(&fold);

@@ -5,6 +5,14 @@ use woke_loot::build_rules::Switches;
 
 pub use woke_pob::in_use::build_of;
 
+/// What the tool's entry starts with, of what its page in Settings sets (initLootFilterWidget). The rest is in the filter's own file.
+pub fn first() -> Value {
+    json!({
+        "wmTitle": "Loot filter", "wmFlags": ["invisible-on-blur"], "anchor": { "pos": "tl", "x": 10, "y": 12 },
+        "sampleHotkey": "Alt + F", "editorHotkey": "Alt + Shift + F", "reloadHotkey": "Ctrl + Alt + F", "stricterHotkey": "Alt + BracketRight", "looserHotkey": "Alt + BracketLeft",
+        "folder": "", "reloadViaChat": true, "reloadWhenSafe": true, "fallbackAreaLevel": 83,
+    })
+}
 /// The filter page's own fields of `poe2`'s filter: the other game's lie apart (swap-game-fields.ts).
 pub fn page_of(w: &Value, poe2: bool) -> Value {
     let here = if poe2 { "poe2" } else { "poe1" };

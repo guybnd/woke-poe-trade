@@ -10,6 +10,7 @@ use woke_settings::Game;
 /// The app, with everything in memory.
 pub struct Fake { pub settings: Mutex<Arc<Value>>, pub app: Mutex<Value>, pub looks: Mutex<Value>, pub asked: Mutex<Vec<(String, Value)>>, pub opened: Mutex<Vec<String>>, pub unknown: Mutex<Vec<String>>, /** What some of it answers in this test. */ pub answers: Mutex<HashMap<String, Value>> }
 impl App for Fake {
+    fn data_root(&self, _: Game) -> std::path::PathBuf { concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../renderer/public").into() }
     fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
     fn ask(&self, _: Option<Game>, op: &str, args: &Value) -> Asked {

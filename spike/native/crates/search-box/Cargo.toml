@@ -8,6 +8,7 @@ publish = false
 woke-base = { path = "../base" }
 woke-clock = { path = "../clock" }
 woke-core = { path = "../core" }
+woke-craft = { path = "../craft" }
 woke-net = { path = "../net" }
 woke-panel = { path = "../panel" }
 woke-pob = { path = "../pob" }
@@ -27,6 +28,7 @@ gpui_platform = { version = "=0.3.0", default-features = false, features = ["tes
 image = "0.25"
 woke-mechanics = { path = "../mechanics" }
 woke-price = { path = "../price" }
+woke-regex-library = { path = "../regex-library" }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 gpui_renderer_wgpu = { version = "=0.3.0", default-features = false, features = ["test-support"] }

@@ -30,8 +30,8 @@ let places = {}, got = []
 const say = line => console.log(`  app: ${line}`)
 const tell = {
   game: title.endsWith('2') ? 2 : 1, how: process.env.FAKE_HOW ?? '', say,
-  /** The places now: areas, and words with their own. */
-  where: (areas, words = {}, of = 'overlay') => { places = areas; say(`${of} where ${JSON.stringify({ areas: Object.entries(areas), words: Object.entries(words) })}`) },
+  /** The places now: areas, and words with their own (`[[words, place]]` where the same are said twice). */
+  where: (areas, words = {}, of = 'overlay') => { places = areas; say(`${of} where ${JSON.stringify({ areas: Object.entries(areas), words: Array.isArray(words) ? words : Object.entries(words) })}`) },
   /** What reaches the game. */
   gets: key => got.push(key)
 }
