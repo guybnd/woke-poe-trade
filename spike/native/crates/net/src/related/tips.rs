@@ -10,6 +10,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use woke_core::GameData;
 
+/// Where the campaign gives each gem, packed with the app (gem-sources.json).
+pub static GEM_SOURCES: &str = include_str!("../../../../../../renderer/src/web/woke/pob-builds/gem-sources.json");
+
 /// A unique's versions: name, implicits, explicits, and a Foulborn copy's own mods.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
@@ -65,6 +68,7 @@ pub struct Poe2Unique {
     pub level: Option<f64>,
     pub implicit: Vec<String>,
     pub explicit: Vec<String>,
+    pub flavour: Vec<String>,
     pub variants: Vec<Poe2Unique>,
     /// Never a random drop, and where it comes from.
     pub restricted: bool,

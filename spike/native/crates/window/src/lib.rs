@@ -10,7 +10,7 @@ pub mod site;
 
 pub use desk::{Told, Windows};
 pub use shelf::Shelf;
-pub use frame::Frame;
+pub use frame::{Frame, edges};
 
 use futures::StreamExt;
 use gpui::{AnyElement, AnyView, App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, Render, Rgba, SharedString, Subscription, Window};

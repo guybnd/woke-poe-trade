@@ -52,6 +52,9 @@ pub struct Tip {
     /// poe.ninja's word for what it is, for a name that is two things: "UniqueArmour", "SkillGem".
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
+    /// Which version, as poe.ninja has it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
     /// A tooltip of the card's own, for what the game's data has none for (a map's cards).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub own: Option<OwnTip>,
@@ -61,7 +64,16 @@ impl Tip {
     pub fn kind(self, kind: impl Into<String>) -> Tip { Tip { kind: Some(kind.into()), ..self } }
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
-pub struct OwnTip { pub base: Option<String>, pub sections: Vec<Vec<String>> }
+pub struct OwnTip {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
+    /// A quest item, in the game's frame for them: its flavour text, and its picture.
+    #[serde(skip_serializing_if = "no")]
+    pub quest: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub art: Option<String>,
+    pub sections: Vec<Vec<String>>,
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -98,9 +110,13 @@ pub struct Section {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sort: Option<Sort>,
 }
+impl SortBy { pub fn new(label: impl Into<String>, search: impl Into<String>, active: bool) -> SortBy { SortBy { label: label.into(), search: search.into(), active } } }
 impl Section {
+    pub fn sort(self, options: Vec<SortBy>) -> Section { Section { sort: Some(Sort { options }), ..self } }
     pub fn rows(rows: Vec<Row>) -> Section { Section { rows, ..Section::default() } }
     pub fn text(text: Vec<String>) -> Section { Section { text, ..Section::default() } }
+    pub fn tip(tip: Tip) -> Section { Section { tip: Some(tip), ..Section::default() } }
+    pub fn field(field: Field) -> Section { Section { fields: vec![field], ..Section::default() } }
     pub fn line(text: impl Into<String>) -> Section { Section::text(vec![text.into()]) }
     pub fn table(table: Table) -> Section { Section { table: Some(table), ..Section::default() } }
     pub fn label(self, label: impl Into<String>) -> Section { Section { label: Some(label.into()), ..self } }
@@ -196,6 +212,13 @@ pub enum Cell {
 }
 impl From<&str> for Cell { fn from(s: &str) -> Cell { Cell::Text(s.into()) } }
 impl From<String> for Cell { fn from(s: String) -> Cell { Cell::Text(s) } }
+impl Cell {
+    pub fn items(items: Vec<CellItem>) -> Cell { Cell::Full { text: String::new(), sub: None, items, hi: false } }
+    pub fn item(name: &str) -> Cell { Cell::items(vec![CellItem { name: name.into(), label: name.into() }]) }
+    pub fn sub(text: impl Into<String>, sub: Option<String>) -> Cell { Cell::Full { text: text.into(), sub, items: vec![], hi: false } }
+}
+impl TableRow { pub fn new(cells: Vec<Cell>) -> TableRow { TableRow { cells, ..TableRow::default() } } }
+impl Table { pub fn new(head: &[&str], rows: Vec<TableRow>) -> Table { Table { head: head.iter().map(|h| (*h).into()).collect(), rows, ..Table::default() } } }
 /// An item named short in a cell: "Clear" for Clear Oil.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct CellItem { pub name: String, pub label: String }

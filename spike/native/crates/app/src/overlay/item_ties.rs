@@ -148,6 +148,7 @@ impl Overlay {
         let at = (at.0 - self.rect.x, at.1 - self.rect.y);
         if !self.item_info("open-wiki", plate, at, cx) { return }
         if self.open.is_some() && !self.pinned { self.close(cx) }
+        self.shut_search(cx);
         platform::send(Cmd::OpenOverlay);
     }
     /// A page of an item by its name, with the check in the way closed.
@@ -156,6 +157,7 @@ impl Overlay {
         let press = press::of(site.target(), plate, self.books.as_ref().map(|b| &*b.kit.data), self.game == woke_core::Game::Poe2, false);
         if let Press::No(why) = press { return self.note(why, cx) }
         self.press_info(press, None);
+        self.shut_search(cx);
         if self.open.is_some() && !self.pinned { self.close(cx) }
         platform::send(Cmd::OpenOverlay);
     }

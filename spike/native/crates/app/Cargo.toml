@@ -13,6 +13,9 @@ woke-dock = { path = "../dock" }
 woke-window = { path = "../window" }
 woke-feature = { path = "../feature" }
 woke-trades = { path = "../trades" }
+woke-search = { path = "../search" }
+woke-search-box = { path = "../search-box" }
+woke-search-rows = { path = "../search-rows" }
 woke-searches = { path = "../searches" }
 woke-market = { path = "../market" }
 woke-price = { path = "../price" }

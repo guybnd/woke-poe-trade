@@ -6,12 +6,20 @@ use std::collections::BTreeMap;
 
 /// Cards other ports bring, by the start of their id.
 fn others(poe2: bool) -> &'static [&'static str] {
-    if poe2 { &["poe2-market", "answer:sales", "sales", "poe2-zone", "poe2-boss", "poe2-drop"] }
-    else { &["boss:", "nightmare", "answer:listed", "listed", "answer:sales", "sales", "zone:", "drop:", "answer:session", "net-worth", "worth-selling", "runs"] }
+    if poe2 { &["saved:trade:", "poe2-market", "answer:map-history", "answer:session-story", "answer:sales", "sales", "poe2-zone", "poe2-boss", "poe2-drop"] }
+    else { &["saved:trade:", "boss:", "nightmare", "answer:listed", "listed", "answer:sales", "sales", "zone:", "drop:", "answer:session", "answer:map-history", "answer:net-worth", "answer:strategy-run", "net-worth", "worth-selling", "runs"] }
 }
 /// Today's card in our words: what says nothing goes, "with" functions are texts.
 fn today(v: &Value) -> Value {
     match v {
+        // A quest item's own tooltip.
+        Value::Object(o) if v["content"]["model"]["frame"] == "quest" => today(&o["content"]["model"]),
+        Value::Object(o) if v["frame"] == "quest" => {
+            let lines: Vec<Vec<Value>> = o["sections"].as_array().unwrap().iter().map(|s| s.as_array().unwrap().iter().map(|l| l[0]["text"].clone()).collect()).collect();
+            today(&serde_json::json!({ "name": o["name"], "own": { "quest": true, "art": o.get("art"), "sections": lines } }))
+        }
+        // A gem's tooltip is drawn from its name.
+        Value::Object(o) if v["frame"].as_str().is_some_and(|f| f.starts_with("gem-")) => serde_json::json!({ "name": o["name"], "type": "SkillGem" }),
         Value::Object(o) => o.iter().filter(|(k, v)| !v.is_null() && **v != false && *k != "tipAt" && *k != "content" && !(v.as_array().is_some_and(Vec::is_empty) && *k != "sections" && *k != "actions" && *k != "cells")).map(|(k, v)| (k.clone(), today(v))).collect(),
         Value::Array(l) => l.iter().map(today).collect(),
         // Today's in the PC's own style; here the same words everywhere.
@@ -55,7 +63,8 @@ fn cards_as_today(game: &str) {
                 if let Some(o) = one.pop() { let k = wrong.entry(kind(id)).or_default(); k.0 += 1; k.1.push(o) }
             }
         }
-        for id in got.keys().filter(|id| id.starts_with(&only)) { let k = wrong.entry(kind(id)).or_default(); k.0 += 1; k.1.push(format!("{q:?} {id} isn't there today")) }
+        // "movers" is the Market's own answer, today's card for the item stood aside for it.
+        for id in got.keys().filter(|id| id.starts_with(&only) && q != "movers") { let k = wrong.entry(kind(id)).or_default(); k.0 += 1; k.1.push(format!("{q:?} {id} isn't there today")) }
         for (label, ids) in order { if let Some(w) = want_order.get(&label) && *w != ids && { let (mut a, mut b) = (w.clone(), ids.clone()); a.sort(); b.sort(); a == b } { let k = wrong.entry("order".into()).or_default(); k.0 += 1; k.1.push(format!("{q:?} {label}: {ids:?} for {w:?}")) } }
     }
     let list: Vec<String> = wrong.iter().map(|(k, w)| format!("{k}: {} differ\n    {}", w.0, w.1.iter().take(if only.is_empty() { 1 } else { 6 }).cloned().collect::<Vec<_>>().join("\n    "))).collect();

@@ -355,7 +355,7 @@ pub const FLAME: &str = "Forbidden Flame";
 pub const FLESH: &str = "Forbidden Flesh";
 const CLASSES: [&str; 7] = ["Duelist", "Marauder", "Ranger", "Scion", "Shadow", "Templar", "Witch"];
 /// The group of the notables no ascendancy has.
-const ONLY_HERE: &str = "Only on Forbidden jewels";
+pub const ONLY_HERE: &str = "Only on Forbidden jewels";
 
 fn class_of(ascendancy: &str) -> Option<&'static str> {
     Some(match ascendancy {
@@ -391,7 +391,11 @@ fn split_id(id: &str) -> Option<(&str, u32)> {
     (stat.strip_prefix("explicit.stat_").is_some_and(digits) && digits(node)).then_some((stat, node.parse().ok()?))
 }
 
-fn forbidden(item: &ParsedItem, data: &GameData, read: ReadFile) -> Result<PickList, String> {
+/// A notable both Forbidden jewels can name.
+pub struct Pair { pub node: u32, pub name: String, /** Its ascendancy as shown, or `ONLY_HERE`. */ pub group: String, pub class: &'static str, pub lines: Vec<String>, flame: String, flesh: String }
+
+/// Every notable a pair can give, by ascendancy. One the tree no longer has is left out.
+pub fn pairs(data: &GameData, read: ReadFile) -> Result<Vec<Pair>, String> {
     let tree = Tree::read(data, read).ok_or("the passive tree isn't there")?;
     // Each notable's stat on both jewels: a pair is only that with both.
     struct Half { name: String, flame: Option<String>, flesh: Option<String> }
@@ -404,18 +408,23 @@ fn forbidden(item: &ParsedItem, data: &GameData, read: ReadFile) -> Result<PickL
         let at = halves.iter().position(|(n, _)| *n == node).unwrap_or_else(|| { halves.push((node, Half { name, flame: None, flesh: None })); halves.len() - 1 });
         *(if on_flame { &mut halves[at].1.flame } else { &mut halves[at].1.flesh }) = Some(stat.to_owned());
     }
-    let flame = item.info.ref_name == FLAME;
-    let mut options: Vec<PickOption> = halves.into_iter().filter_map(|(node, h)| {
-        let (on_flame, on_flesh) = (h.flame?, h.flesh?);
+    let mut out: Vec<Pair> = halves.into_iter().filter_map(|(node, h)| {
+        let (flame, flesh) = (h.flame?, h.flesh?);
         let n = tree.nodes.get(&node)?;
         let class = match &n.ascendancy { Some(a) => class_of(a)?, None => only_here(&h.name)? };
-        let group = match n.ascendancy.as_deref() { Some("Raider") => "Warden", Some(a) => a, None => ONLY_HERE };
-        Some(PickOption {
-            key: format!("{}|{node}", if flame { on_flame } else { on_flesh }),
-            group: Some(group.to_owned()), lines: n.stats.iter().flat_map(|s| stat_lines(s)).collect(), class: Some(class), label: h.name, ..Default::default()
-        })
+        let group = match n.ascendancy.as_deref() { Some("Raider") => "Warden", Some(a) => a, None => ONLY_HERE }.to_owned();
+        Some(Pair { node, group, class, lines: n.stats.iter().flat_map(|s| stat_lines(s)).collect(), name: h.name, flame, flesh })
     }).collect();
-    options.sort_by(|a, b| locale_cmp(a.group.as_deref().unwrap_or(""), b.group.as_deref().unwrap_or("")).then_with(|| locale_cmp(&a.label, &b.label)));
+    out.sort_by(|a, b| locale_cmp(&a.group, &b.group).then_with(|| locale_cmp(&a.name, &b.name)));
+    Ok(out)
+}
+
+fn forbidden(item: &ParsedItem, data: &GameData, read: ReadFile) -> Result<PickList, String> {
+    let flame = item.info.ref_name == FLAME;
+    let options: Vec<PickOption> = pairs(data, read)?.into_iter().map(|p| PickOption {
+        key: format!("{}|{}", if flame { p.flame } else { p.flesh }, p.node),
+        group: Some(p.group), lines: p.lines, class: Some(p.class), label: p.name, ..Default::default()
+    }).collect();
     let own = item.new_mods.iter().flat_map(|m| &m.stats).find_map(|s| stat_id(PickerKind::Forbidden, &s.stat));
     let class = options.iter().find(|o| Some(o.key.as_str()) == own).and_then(|o| o.class);
     Ok(PickList { options, classes: &CLASSES, class, unknown: 0 })

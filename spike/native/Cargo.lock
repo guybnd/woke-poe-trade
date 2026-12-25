@@ -7363,6 +7363,9 @@ dependencies = [
  "woke-regex-library",
  "woke-screen",
  "woke-scrying",
+ "woke-search",
+ "woke-search-box",
+ "woke-search-rows",
  "woke-searches",
  "woke-settings",
  "woke-settings-window",
@@ -7639,6 +7642,7 @@ dependencies = [
  "woke-net",
  "woke-panel",
  "woke-pob",
+ "woke-search-rows",
  "woke-ui",
 ]
 
@@ -7814,6 +7818,7 @@ dependencies = [
  "woke-feature",
  "woke-net",
  "woke-panel",
+ "woke-search-rows",
  "woke-settings",
  "woke-ui",
  "woke-window",
@@ -8057,15 +8062,45 @@ dependencies = [
  "woke-base",
  "woke-clock",
  "woke-core",
+ "woke-mechanics",
  "woke-net",
+ "woke-pob",
+ "woke-price",
  "woke-search-rows",
  "woke-settings",
+]
+
+[[package]]
+name = "woke-search-box"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-clock",
+ "woke-core",
+ "woke-mechanics",
+ "woke-net",
+ "woke-panel",
+ "woke-pob",
+ "woke-price",
+ "woke-search",
+ "woke-search-rows",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
 ]
 
 [[package]]
 name = "woke-search-rows"
 version = "0.0.0"
 dependencies = [
+ "regex",
  "serde",
  "serde_json",
  "unicode-normalization",

@@ -27,6 +27,8 @@ use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
 use woke_regex_library::{feature::Regexes, ui::RegexWindow};
 use woke_scrying::{feature::Scrying, ui::ScryingWindow};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
+use woke_search::kept::Strategies;
+use woke_search_rows::{Offers, saved::{Keeps, SavedItems}};
 use woke_settings::Game;
 use woke_settings_window::{feature::Options, ui::SettingsWindow};
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
@@ -103,8 +105,24 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Challenges>() { to.add(move |at, w, cx| ChallengesWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Scrying>() { to.add(move |at, w, cx| ScryingWindow::new(h.clone(), at, w, cx)) }
 }
-/// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
-pub const NO_WINDOW: [&str; 1] = [GUIDE];
+/// Tools with no window among the others, all of whose work is done here: the page leaves them out as well.
+pub const NO_WINDOW: [&str; 2] = [GUIDE, woke_settings::opens::SEARCH];
+/// What the tools' own work lists in the Ctrl + Space search, a line each.
+pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
+    let mut saved: Vec<Arc<dyn Keeps>> = vec![];
+    if let Some(h) = of.get::<Regexes>() { saved.push(Arc::new(woke_regex_library::search_box::InSearch(h))) }
+    saved.push(Arc::new(Strategies));
+    if let Some(h) = of.get::<Builds>() { saved.push(Arc::new(woke_builds::search_box::InSearch::new(h))) }
+    if let Some(h) = of.get::<Searches>() { saved.push(Arc::new(woke_searches::search_box::InSearch(h))) }
+    let mut all: Vec<Arc<dyn Offers>> = vec![Arc::new(SavedItems(saved))];
+    if let Some(h) = of.get::<Builds>() {
+        all.push(Arc::new(woke_builds::search_box::InUse(h.clone())));
+        all.push(Arc::new(woke_builds::search_box::Yours(h)));
+    }
+    all.extend(woke_campaign::offers::all());
+    all.extend(woke_mechanics::offers::all());
+    all
+}
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature
 /// wants it, with the window shut too.
 pub fn sites(of: &Features, cx: &mut gpui::App) {

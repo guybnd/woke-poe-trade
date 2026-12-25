@@ -16,6 +16,7 @@ import { ITEMS, config, page as settingsPage } from './settings-page.mjs'
 import tradeWindows from './trade-windows.mjs'
 import { SEARCHES, TRADES, mustWindow, says, shutWindow, tapIn, spot, windowOf, wordsIn } from './trades-read.mjs'
 import { undoOnPage, wants } from './windows.mjs'
+import { searchRow, searchSays, searchUp } from './ctrl-space.mjs'
 
 const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
@@ -167,17 +168,17 @@ const SITE = game => `https://www.pathofexile.com/${game === 2 ? 'trade2/search/
 const itsName = (ctx, file) => fs.readFileSync(path.join(ctx.repo, 'testing/fixtures', file), 'utf8').split(/\r?\n/).filter(Boolean)[2]
 
 const others = part('other-tool-windows', 60, "The search finds a unique and opens it, and comes back after it was shut.", 'What the numbers in them say.', async (p, finds, ctx) => {
-  const search = async () => { await p.key('Ctrl+Space'); return p.wait(() => p.shows('woke-search'), 6000) }
+  const search = async () => { await p.key('Ctrl+Space'); return p.wait(() => searchUp(p), 6000) }
   if (finds.check('Ctrl + Space opens the search', await search())) {
     await p.act('type headhunter')
-    finds.check('it finds Headhunter', await p.wait(async () => (await text(p, 'woke-search')).includes('Headhunter'), 6000), (await text(p, 'woke-search')).slice(0, 200))
+    finds.check('it finds Headhunter', await p.wait(() => searchRow(p, 'Headhunter'), 6000), searchSays(p).slice(0, 200))
     await sleep(600)
-    finds.check('with its base', await p.wait(async () => /(Leather|Heavy) Belt/.test(await text(p, 'woke-search')), 3000), (await text(p, 'woke-search')).slice(0, 300))
+    finds.check('with its base', await p.wait(() => /(Leather|Heavy) Belt/.test(searchSays(p)), 3000), searchSays(p).slice(0, 300))
     await p.key('Enter')
     const checked = () => p.places('overlay', 'words').some(w => w[0].includes('Headhunter'))
-    finds.check('Enter opens its price check in place of the search', await p.wait(async () => checked() && !await p.shows('woke-search'), 6000), show(p.places('overlay', 'words').map(w => w[0]).slice(0, 12)))
+    finds.check('Enter opens its price check in place of the search', await p.wait(() => checked() && !searchUp(p), 6000), show(p.places('overlay', 'words').map(w => w[0]).slice(0, 12)))
     for (let i = 0; i < 4 && !await p.front(); i++) { await p.key('Escape'); await sleep(400) }
-    finds.check('Escape goes back to the game', await p.front() && !await p.shows('woke-search'))
+    finds.check('Escape goes back to the game', await p.front() && !searchUp(p))
     finds.check('and it opens again', await search())
     for (let i = 0; i < 4 && !await p.front(); i++) { await p.key('Escape'); await sleep(400) }
   }

@@ -1,0 +1,98 @@
+//! What the app hands the box: everything a search is answered from. A new one
+//! comes whenever any of it changes, and the last one stays in use till then.
+use std::sync::{Arc, OnceLock};
+use woke_base::time::now_ms;
+use woke_core::GameData;
+use woke_net::Client;
+use woke_net::prices::book::PriceBook;
+use woke_net::prices::exchange::Exchange;
+use woke_net::prices::units::{PriceUnit, Rates, ago_phrase};
+use woke_search::found::Section;
+use woke_search::items::{Corrupted, LOADING, NOT_YET, Stock};
+use woke_search::{Ask, Reading, Search};
+use woke_search_rows::{Cx, Offers, Prices, Ran};
+use woke_settings::Settings;
+
+/// What trade had for an unidentified one of a name.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Unid { #[default] Unknown, Asked, Sells { chaos: f64, listings: usize, at: f64 } }
+
+/// A league's prices, sorted by name the first time they're searched.
+pub struct Shelf { pub book: Arc<PriceBook>, by_name: OnceLock<Prices> }
+impl Shelf {
+    pub fn new(book: Arc<PriceBook>) -> Arc<Shelf> { Arc::new(Shelf { book, by_name: OnceLock::new() }) }
+    pub fn prices(&self) -> &Prices { self.by_name.get_or_init(|| Prices::new(self.book.clone())) }
+}
+
+pub struct Given {
+    pub search: Arc<Search>,
+    pub settings: Arc<Settings>,
+    /// Kept as long as the prices are the same.
+    pub shelf: Arc<Shelf>,
+    /// New prices are on their way.
+    pub loading: bool,
+    pub unit: PriceUnit,
+    pub league: String,
+    pub league_start: Option<f64>,
+    /// The other tools' rows.
+    pub offers: Vec<Arc<dyn Offers>>,
+    pub unid: Arc<dyn Fn(&str) -> Unid + Send + Sync>,
+    pub ran: Option<Arc<Vec<Ran>>>,
+    pub exchange: Reading<Exchange>,
+    pub client: Client,
+    /// Trade searches list everybody, not instant buyouts alone.
+    pub everyone: bool,
+    /// Craft's own key, "" for none. None: Craft is off.
+    pub craft: Option<String>,
+    /// Market has a window to show an item in.
+    pub market: bool,
+    /// In percent.
+    pub ui_size: u32,
+    pub version: Arc<str>,
+}
+
+/// How the prices are: the dot at the foot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Price { Loading, Fresh, Aging, Stale, /** A new league's estimates alone. */ Guesses, None }
+
+impl Given {
+    pub fn poe2(&self) -> bool { self.search.world.poe2 }
+    pub fn data(&self) -> &Arc<GameData> { &self.search.world.data }
+    pub fn book(&self) -> &PriceBook { &self.shelf.book }
+    pub fn rates(&self) -> Rates { self.book().rates(self.unit) }
+    pub fn entry(&self) -> &serde_json::Value { self.settings.widget(crate::KIND) }
+    pub fn stock(&self) -> Arc<Stock> { self.search.stock(&self.shelf.prices().list) }
+
+    pub fn ask<T>(&self, corrupted: Corrupted, run: impl FnOnce(&Ask) -> T) -> T {
+        let on = |k: &str| self.settings.widget_on(k);
+        let tool = |k: &str| Some(self.settings.widget(k)).filter(|w| !w.is_null() && self.settings.widget_on(k)).cloned();
+        let unid = |n: &str| match (self.unid)(n) { Unid::Sells { chaos, .. } => Some(chaos), _ => None };
+        let world = &self.search.world;
+        let cx = Cx {
+            poe2: world.poe2, league: &self.league, league_start: self.league_start, now: now_ms() as f64, prices: self.shelf.prices(), rates: self.rates(), data: &world.data, root: &world.root,
+            on: &on, unid: &unid, tool: &tool, ran: self.ran.as_ref().map(|r| &r[..]),
+        };
+        run(&Ask { cx, settings: &self.settings, offers: &self.offers, corrupted, exchange: self.exchange.clone(), version: &self.version, ui_size: self.ui_size })
+    }
+    pub fn find(&self, typed: &str, corrupted: Corrupted) -> Vec<Section> { self.ask(corrupted, |a| self.search.find(typed, a)) }
+
+    /// How the prices are, what the foot says of them, and its hover.
+    pub fn prices_say(&self) -> (Price, String, String) {
+        const MINUTE: f64 = 60_000.;
+        let (book, now) = (self.book(), now_ms() as f64);
+        let none = |say: &str| (Price::None, say.to_string(), say.to_string());
+        if book.is_empty() { return if self.loading || self.poe2() { (Price::Loading, LOADING.into(), "Loading poe.ninja prices".into()) } else { none("No saved prices yet") } }
+        if book.not_live { return (Price::Guesses, NOT_YET.into(), NOT_YET.into()) }
+        let Some(at) = book.updated_at else { return none("No saved prices yet") };
+        let old = now - at;
+        let state = if old < 15. * MINUTE { Price::Fresh } else if old < 120. * MINUTE { Price::Aging } else { Price::Stale };
+        let stale = if state == Price::Stale { ". Over 2 hours old." } else { "" };
+        (state, format!("poe.ninja · {} · {}", book.league, ago_phrase(Some(at), now)), format!("poe.ninja prices for {}, from {}{stale}", book.league, date_time(at as i64)))
+    }
+}
+
+/// "2026-12-25 14:05", on the PC's clock.
+fn date_time(ms: i64) -> String {
+    let (h, m) = woke_clock::time_of_day(ms);
+    format!("{} {h:02}:{m:02}", woke_clock::day_key(ms))
+}
