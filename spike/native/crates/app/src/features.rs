@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use woke_boss_runs::feature::BossRuns;
 use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
+use std::time::Duration;
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_settings::Game;
@@ -100,6 +101,11 @@ impl App for Ours {
     fn alert(&self, title: &str, body: &str) { crate::tray::say(title, body) }
     fn tell_page(&self, topic: &str, data: Value) { if let Some(h) = self.host() { h.tell_pages("MAIN->CLIENT::woke-event", json!({ "topic": topic, "data": data })) } }
     fn data_root(&self, game: Game) -> PathBuf { root(game) }
+    fn prices_again(&self) -> Duration {
+        let wait = self.ask(None, woke_net::prices::overview::PAUSED, &Value::Null).ok().and_then(|ms| ms.parse().ok()).map(Duration::from_millis).unwrap_or_default();
+        if wait.is_zero() { self.say(Word::PricesAgain) }
+        wait
+    }
     fn overlay_up(&self) -> bool { UP.load(Relaxed) }
     fn log(&self, line: &str) { self.say(Word::Log(line.into())) }
 }

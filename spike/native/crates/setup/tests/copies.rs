@@ -6,7 +6,6 @@
 mod page;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 use woke_setup::held::{Held, Copied};
 use woke_setup::{Desk, Game, Places, Setup};
 
@@ -46,7 +45,7 @@ fn what_each_changes_at_once_survives() {
         // The dock moves a window, unsaved, when the page saves its own older settings whole.
         native["widgets"][0]["moved"] = 5.into();
         let theirs = with(&first, |v| { v["fontSize"] = 21.into(); v["widgets"][0]["note"] = "x".into() });
-        native = page.saved(&native, theirs, Instant::now()).0;
+        native = page.saved(&native, theirs, 0).0;
         own.save(&a, &native);
 
         let whole = |v: &Value, who: &str| {
@@ -58,7 +57,7 @@ fn what_each_changes_at_once_survives() {
         // Then each hears of it, and has it all.
         native = own.take(&a, &native);
         whole(&native, "the native windows");
-        let told = page.pass(&native, Instant::now()).expect("news for the page");
+        let told = page.pass(&native).expect("news for the page").contents;
         whole(&serde_json::from_str(&told).unwrap(), "the page");
         let told = setup.news(&a.settings()).expect("news for the setup window");
         whole(&serde_json::from_str(&told).unwrap(), "the setup window");
@@ -80,4 +79,21 @@ fn what_each_changes_at_once_survives() {
         assert_eq!(file, *a.settings());
         let _ = std::fs::remove_dir_all(kept);
     }
+}
+
+/// A tool of ours that breaks in the middle of a change takes only that change with it.
+#[test]
+fn a_change_that_breaks_holds_up_no_other() {
+    let kept = std::env::temp_dir().join(format!("woke-setup-breaks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&kept);
+    let a = Setup::new(&kept, Arc::new(Quiet), Arc::new(|_: &str, _: Value| {}));
+    a.start(&[Game::Poe1]);
+    let was = a.settings();
+    let broke = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| a.edit(|v| { v["fontSize"] = 99.into(); panic!("a tool broke") })));
+    assert!(broke.is_err() && a.settings() == was);
+    assert!(a.edit(|v| v["fontSize"] = 21.into()));
+    a.save_with(|now| with(now, |v| v["woke"]["kept"] = 1.into()));
+    assert_eq!((&a.settings()["fontSize"], &a.settings()["woke"]["kept"]), (&json!(21), &json!(1)));
+    a.store_flushed();
+    let _ = std::fs::remove_dir_all(kept);
 }

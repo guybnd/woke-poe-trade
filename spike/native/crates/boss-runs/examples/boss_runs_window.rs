@@ -92,6 +92,8 @@ impl Play {
     fn new(out: PathBuf, poe2: bool, screen: (f32, f32), more: Value, prices: bool) -> Play {
         let app = Arc::new(Fake::default());
         let mut entry = <BossRunsWindow as woke_window::Body>::first(poe2);
+        // As an older build left it: only what it had then.
+        if !more["old"].is_null() { entry = json!({ "wmTitle": "Boss runs", "wmFlags": ["invisible-on-blur"], "anchor": entry["anchor"] }) }
         for (k, v) in json!({ "wmId": 3, "wmType": KIND, "wmWants": "show" }).as_object().unwrap().iter().chain(more.as_object().unwrap()) { entry[k] = v.clone() }
         *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [entry] }));
         let all = Arc::new(Features::new(app.clone(), Played::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, "Mirage")));
@@ -138,6 +140,14 @@ pub fn main() {
         std::mem::forget(p);
         let mut p = Play::new(out.clone(), poe2, (1280., 800.), json!({}), true);
         steps(&mut p);
+        std::mem::forget(p);
+        let old = json!({ "old": true, "selected": "uber-exarch", "sort": "hour", "kills": { "uber-exarch": [{ "drops": [{ "name": "Dawnbreaker" }] }] }, "rates": { "uber-exarch": { "Dawnbreaker": 0.5 } }, "poe2": if poe2 { json!({ "selected": "poe2-xesht", "kills": { "poe2-xesht": [{ "ts": 5, "drops": [{ "name": "Hand of Wisdom and Action" }] }] } }) } else { Value::Null } });
+        let mut p = Play::new(out.join("old"), poe2, (1280., 800.), old, true);
+        steps(&mut p);
+        let (s, boss) = (p.app.settings()["widgets"][0].clone(), if poe2 { "poe2-xesht" } else { "uber-exarch" });
+        let kept = if poe2 { &s["poe2"] } else { &s };
+        assert_eq!(kept["kills"][boss].as_array().unwrap().len(), 1, "an old kill stays");
+        assert!(poe2 || kept["rates"][boss]["Dawnbreaker"] == 0.5);
         std::mem::forget(p);
         let kill = json!({ "ts": now_ms(), "drops": [{ "name": if poe2 { "Hand of Wisdom and Action" } else { "Dawnbreaker" }, "qty": 1 }] });
         let mine = if poe2 { json!({ "poe2": { "kills": { "poe2-xesht": [kill] } }, "closed": true }) } else { json!({ "kills": { "uber-exarch": [kill] }, "tier": "pinnacle", "closed": true }) };

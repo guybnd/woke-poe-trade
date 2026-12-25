@@ -152,12 +152,15 @@ impl Setup {
         self.on_settings.lock().unwrap().push(Arc::new(f));
     }
 
+    /// One change at a time. One that broke halfway saved nothing: the next goes on from what is there.
+    fn one(&self) -> std::sync::MutexGuard<'_, ()> { self.changing.lock().unwrap_or_else(|e| e.into_inner()) }
+
     /// These settings instead of what is there: an import, a restored backup, a page that said
     /// it couldn't bring its own up to date. Never waits for the disk. `quiet`: the pages
     /// aren't told. Whoever holds a copy changes things with `held::Copied` or `save_since`, and
     /// whoever holds none with `edit`: this would take back what others changed.
     pub fn replace(&self, contents: &str, temporary: bool, quiet: bool) {
-        let one = self.changing.lock().unwrap();
+        let one = self.one();
         self.store.save(contents, temporary);
         drop(one);
         self.saved_now(contents, quiet);
@@ -166,7 +169,7 @@ impl Setup {
     /// change: `f` gets them as they are now and says what they become. One at a time with
     /// every other, so none is lost. No page is told, `on_settings` is.
     pub fn save_with(&self, f: impl FnOnce(&Arc<Value>) -> Value) -> Arc<Value> {
-        let one = self.changing.lock().unwrap();
+        let one = self.one();
         let now = Arc::new(f(&self.settings()));
         self.store.save_value(now.clone());
         drop(one);
@@ -212,7 +215,7 @@ impl Setup {
     /// that". One at a time with every other. False: it changed nothing, so nothing is saved
     /// and nobody hears. No page is told, `on_settings` is.
     pub fn edit(&self, f: impl FnOnce(&mut Value)) -> bool {
-        let one = self.changing.lock().unwrap();
+        let one = self.one();
         let had = self.settings();
         let mut v = (*had).clone();
         f(&mut v);

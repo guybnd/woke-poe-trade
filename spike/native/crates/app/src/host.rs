@@ -72,6 +72,8 @@ pub enum Word {
     MapMods(Box<(woke_price::maps::settings::MapMods, woke_price::maps::settings::MapMods)>),
     /// A feature wants that tool's window opened, there.
     Open(String, Value),
+    /// The player wants the prices tried again, after a download that failed.
+    PricesAgain,
     Log(String),
 }
 
@@ -133,7 +135,10 @@ impl Part for Settings {
 struct Ninja(Client);
 impl Part for Ninja {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.answer_text(op, args).map(|r| r.and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))) }
-    fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> { (op == woke_net::prices::overview::OP).then(|| self.0.overview_text(args)) }
+    fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> {
+        use woke_net::prices::overview::{OP, PAUSED};
+        match op { OP => Some(self.0.overview_text(args)), PAUSED => Some(Ok(self.0.pause_text())), _ => None }
+    }
 }
 struct Builds(Pob);
 impl Part for Builds {

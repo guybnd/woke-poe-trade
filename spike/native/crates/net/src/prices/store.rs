@@ -247,6 +247,18 @@ impl Prices {
         start(&self.0, false);
     }
 
+    /// The player asks for another try after one that failed: now, not at its next turn. Prices
+    /// that are fresh stay, a running download is joined, and a pause of poe.ninja's is kept.
+    pub fn again(&self) {
+        if self.0.client.ninja_left() > 0. { return }
+        {
+            let mut s = lock(&self.0.state);
+            s.schedule.want(self.0.client.clock.now());
+            s.schedule.failed = f64::NEG_INFINITY;
+        }
+        start(&self.0, false);
+    }
+
     /// The prices now; empty before the first load.
     pub fn book(&self) -> Arc<PriceBook> {
         lock(&self.0.state).book.clone()

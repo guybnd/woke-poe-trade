@@ -12,8 +12,7 @@ impl Overlay {
     pub(super) fn join_sites(tools: &Entity<Tools>, cx: &mut App) {
         let tools = tools.downgrade();
         site::connect(move |id, ask, cx| {
-            let reads = site::any_read(cx);
-            tools.update(cx, |t, cx| t.site(id, ask, reads, cx)).unwrap_or(false)
+            tools.update(cx, |t, cx| t.site(id, ask, cx)).unwrap_or(false)
         }, cx);
     }
     /// Painted last: once the frame is done, they go where it has them.
@@ -46,7 +45,7 @@ impl Overlay {
         if self.sites_at != now { self.sites_at = now; self.see_tools(screen, cx) }
     }
     pub(super) fn site_said(&mut self, id: u64, heard: &Heard, w: &mut Window, cx: &mut Context<Self>) {
-        let owner = || site::kind_of(id, cx).and_then(|kind| site::pane_of(id).and_then(|at| self.windows.read(cx).holder(kind, at, cx)));
+        let owner = || site::window_of(id, self.windows.read(cx));
         match heard {
             Heard::Held(true) => {
                 // As a click anywhere else in its window: in front, and no menu stays open.

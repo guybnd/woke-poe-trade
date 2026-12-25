@@ -113,6 +113,14 @@ impl Body for TradesWindow {
   until they are read.
 - **`first` replaces what the page did when a tool was first shown** (`fillTool`):
   a new entry gets all of it, an older one what it lacks. A key taken off stays off.
+  That is done each time settings come in, from a page, an import or another window, not
+  only at the start (`fill_entries`), so a window never meets an entry without them.
+  Three things it doesn't do, and your feature does as it reads its settings: a switch
+  an older entry lacks isn't written (`tool["x"] != false` if it is on unless turned
+  off); only the entry's own keys are filled, not what is inside a list, a profile or
+  `poe2`; and nothing old is rewritten. Read the old form too, in `settings()`, which is
+  called each time as well, and write the new one with the player's next change. Never
+  fill or convert from a window's `new`: it runs once, and other settings may follow.
 - **`cx.emit(Say::..)`** closes it, makes it small, gives the game the keyboard,
   or puts a note at its foot; with an Undo that Ctrl + Z does too.
 - The frame is not yours: title, crest, buttons, double-click, right-click menu
@@ -222,6 +230,9 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
 - What the book lacks (how much is traded or listed, imbued gems, cluster jewels) is a page
   of poe.ninja's: `cx.ask_later(Lane::Aside, "ninja-overview", ..)`, see
   `crates/net/src/prices/overview.rs`. All share one request and one pause.
+- "Try again" is `cx.prices_again()`: it asks for the price list now. In the pause after "too
+  many requests" it asks nothing and says how long is left. A category's page that failed
+  isn't kept, so asking for it again is all it takes; `{"wait":ms}` is the same pause.
 - A feature with answers for the search implements `woke_search_rows::Offers`
   (`crates/search-rows`): plain cards, no window code. The line that hands it in
   (`searches` in `features.rs`) comes with the search itself (1171).

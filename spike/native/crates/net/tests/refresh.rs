@@ -31,6 +31,7 @@ impl Clock for FakeClock {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Says {
+    TooMany,
     Prices(u32),
     Error,
     /// The first half of the list.
@@ -68,7 +69,7 @@ impl Transport for Ninja {
         if says == Says::CutShort {
             body.truncate(body.len() / 2);
         }
-        Ok(Response { status: if says == Says::Error { 503 } else { 200 }, headers: Headers::default(), body: body.into_bytes() })
+        Ok(Response { status: match says { Says::Error => 503, Says::TooMany => 429, _ => 200 }, headers: Headers::default(), body: body.into_bytes() })
     }
 }
 
@@ -217,6 +218,42 @@ fn a_bad_refresh_keeps_the_last_good_prices() {
             r.play(8);
             assert_eq!(r.price(), Some(220), "{bad:?}: back within two looks");
         }
+    });
+}
+
+/// "Try again" doesn't wait for the next turn, but for poe.ninja's pause it does.
+#[test]
+fn another_try_is_made_at_once() {
+    both(|poe2| {
+        let r = Rig::new("again", poe2);
+        r.says(Says::Error);
+        r.league("Covens");
+        assert_eq!((r.asked(), r.price()), (1, None));
+        r.prices.want();
+        r.settle();
+        assert_eq!(r.asked(), 1, "not its turn yet");
+        r.says(Says::Prices(200));
+        r.prices.again();
+        r.settle();
+        assert_eq!((r.asked(), r.price()), (2, Some(200)));
+        r.prices.again();
+        r.settle();
+        assert_eq!(r.asked(), 2, "fresh ones stay");
+
+        let r = Rig::new("paused", poe2);
+        r.says(Says::TooMany);
+        r.league("Covens");
+        let asked = r.total();
+        assert_eq!(r.client.pause_text(), "60000");
+        r.says(Says::Prices(200));
+        r.prices.again();
+        r.settle();
+        assert_eq!((r.total(), r.price()), (asked, None));
+        r.clock.0.fetch_add(MINUTE, Ordering::SeqCst);
+        assert_eq!(r.client.pause_text(), "0");
+        r.prices.again();
+        r.settle();
+        assert_eq!(r.price(), Some(200));
     });
 }
 

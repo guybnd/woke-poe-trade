@@ -4,7 +4,7 @@
 use crate::frame::{Frame, FrameEvent};
 use crate::place::Kept;
 use crate::{At, Body, Held, Shelf, Spec};
-use gpui::{App, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, SharedString, Subscription, Task, Window, prelude::*};
+use gpui::{App, Bounds, Context, Entity, EntityId, EventEmitter, FocusHandle, Pixels, SharedString, Subscription, Task, Window, prelude::*};
 use serde_json::Value;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -147,8 +147,8 @@ impl Windows {
     pub fn kind(&self, id: i64) -> Option<&'static str> { self.all.iter().find(|o| o.id == id).map(|o| o.kind) }
     /// What they cover, their menus too, on the screen.
     pub fn cover(&self, cx: &App) -> Vec<Bounds<Pixels>> { self.all.iter().filter(|o| o.open).flat_map(|o| { let (at, menu) = o.frame.read(cx).place(cx); std::iter::once(at).chain(menu) }).filter(|b| b.size.width > Pixels::ZERO).collect() }
-    /// The one a part of the screen is in, of those of a kind: a player can have a tool twice.
-    pub fn holder(&self, kind: &str, at: Bounds<Pixels>, cx: &App) -> Option<i64> { self.all.iter().find(|o| o.open && o.kind == kind && o.frame.read(cx).place(cx).0.contains(&at.center())).map(|o| o.id) }
+    /// The open one that this frame is of.
+    pub fn of_frame(&self, frame: EntityId) -> Option<i64> { self.all.iter().find(|o| o.open && o.frame.entity_id() == frame).map(|o| o.id) }
     /// Something beside the overlay was clicked: no menu stays open.
     pub fn close_menus(&self, cx: &mut App) { for o in self.all.iter().filter(|o| o.open) { o.frame.update(cx, |f, cx| f.close_menu(cx)) } }
     /// The newest note with an Undo.

@@ -41,13 +41,18 @@
     'CLIENT->MAIN::update-host-config': p => { overlayKey = p.overlayKey }
   }
 
+  // The last of the app's settings that came here, by its number (app/src/held.rs). The
+  // payload ends the text, and a save is too long to be written anew for this.
+  let seen = 0
+  const withSeen = text => seen && text.endsWith('}}') ? `${text.slice(0, -2)},"seen":${seen}}}` : text
+
   const Real = window.WebSocket
   class Line {
     readyState = 0
     constructor () {
       app.addEventListener('message', e => {
         if (typeof e.data !== 'string') return
-        if (e.data[0] === '!') { heard(JSON.parse(e.data.slice(1))); return }
+        if (e.data[0] === '!') { const said = JSON.parse(e.data.slice(1)); if (said.has) this.kept.has(said.has); else heard(said); return }
         if (/^\{"name":"MAIN->(CLIENT::config-changed|OVERLAY::woke-dock)"/.test(e.data)) { told = performance.now(); files.length = 0 }
         let text = e.data
         if (text.includes('"px":')) {
@@ -55,7 +60,7 @@
           if (event.payload?.px) event.payload.position = fromApp(event.payload.px)
           text = JSON.stringify(event)
         }
-        if (text.startsWith('{"name":"MAIN->CLIENT::config-changed"')) this.kept.came(JSON.parse(text).payload.contents)
+        if (text.startsWith('{"name":"MAIN->CLIENT::config-changed"')) { const { contents, ...of } = JSON.parse(text).payload; seen = of.nth ?? seen; this.kept.came(contents, of) }
         else this.onmessage?.({ data: text })
       })
       const hear = (name, payload) => { this.onmessage?.({ data: JSON.stringify({ name, payload }) }) }
@@ -64,7 +69,7 @@
         tell: {
           theirs: contents => { for (const kind of opensNatively(contents)) asked.add(kind) },
           ask: () => { hear('MAIN->CLIENT::config-flush', null) },
-          save: contents => { say(JSON.stringify({ name: 'CLIENT->MAIN::save-config', payload: { contents, isTemporary: false, quiet: true } })) }
+          save: contents => { say(withSeen(JSON.stringify({ name: 'CLIENT->MAIN::save-config', payload: { contents, isTemporary: false, quiet: true } }))) }
         }
       })
       post(() => { this.readyState = 1; tellApp({ line: true }); this.onopen?.() })
@@ -80,6 +85,7 @@
         const event = JSON.parse(text)
         if (first(event.payload)) text = JSON.stringify(event)
       }
+      if (name === 'CLIENT->MAIN::save-config' || name === 'CLIENT->MAIN::update-host-config') text = withSeen(text)
       say(text)
     }
 
