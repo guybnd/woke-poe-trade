@@ -3,6 +3,7 @@ pub mod admin;
 pub mod again;
 pub mod answers;
 pub mod front;
+pub mod quick;
 pub mod shot;
 pub mod snip;
 pub mod turns;
