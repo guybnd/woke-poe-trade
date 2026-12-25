@@ -7351,10 +7351,12 @@ dependencies = [
  "woke-pob",
  "woke-price",
  "woke-screen",
+ "woke-searches",
  "woke-settings",
  "woke-setup",
  "woke-signin",
  "woke-tab",
+ "woke-trades",
  "woke-ui",
  "woke-web",
  "woke-window",
@@ -7598,6 +7600,7 @@ dependencies = [
  "windows-sys 0.61.2",
  "woke-base",
  "woke-core",
+ "woke-settings",
 ]
 
 [[package]]
@@ -7658,6 +7661,7 @@ dependencies = [
  "woke-core",
  "woke-net",
  "woke-price",
+ "woke-settings",
  "woke-ui",
 ]
 
@@ -7718,23 +7722,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "woke-search"
-version = "0.0.0"
-dependencies = [
- "flate2",
- "regex",
- "serde",
- "serde_json",
- "woke-base",
- "woke-clock",
- "woke-core",
- "woke-net",
- "woke-price",
- "woke-search-rows",
- "woke-settings",
-]
-
-[[package]]
 name = "woke-search-rows"
 version = "0.0.0"
 dependencies = [
@@ -7744,6 +7731,32 @@ dependencies = [
  "woke-base",
  "woke-core",
  "woke-net",
+]
+
+[[package]]
+name = "woke-searches"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "regex",
+ "serde_json",
+ "url",
+ "woke-base",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
+ "woke-net",
+ "woke-panel",
+ "woke-price",
+ "woke-settings",
+ "woke-tree",
+ "woke-ui",
+ "woke-window",
 ]
 
 [[package]]
@@ -7819,6 +7832,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-trades"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-choices",
+ "woke-clock",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
+ "woke-net",
+ "woke-panel",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
+]
+
+[[package]]
+name = "woke-tree"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "serde_json",
+ "woke-base",
+]
+
+[[package]]
 name = "woke-ui"
 version = "0.0.0"
 dependencies = [
@@ -7828,6 +7876,7 @@ dependencies = [
  "image",
  "serde_json",
  "woke-base",
+ "woke-tree",
 ]
 
 [[package]]
@@ -7854,6 +7903,8 @@ dependencies = [
  "woke-base",
  "woke-core",
  "woke-feature",
+ "woke-pages",
+ "woke-settings",
  "woke-ui",
 ]
 

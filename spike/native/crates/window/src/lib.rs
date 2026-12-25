@@ -6,6 +6,7 @@ mod desk;
 mod frame;
 pub mod place;
 mod shelf;
+pub mod site;
 
 pub use desk::{Told, Windows};
 pub use shelf::Shelf;

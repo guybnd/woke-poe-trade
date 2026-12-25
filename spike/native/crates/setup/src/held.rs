@@ -1,9 +1,40 @@
-//! What the setup window holds of the settings. It works on a copy: before each
+//! Copies of the settings, held for as long as a window is open. `Setup` owns them; a copy
+//! remembers which settings it was made from, so its save is only what was changed in it.
+//! `Copied` is the native windows' one, `Held` the setup window's.
+//!
+//! The setup window works on a copy too: before each
 //! save it asks for the settings as they are (`config-fresh`) and puts what was
 //! picked there into those. So what it changed is told from that answer.
 use crate::{Setup, files};
 use serde_json::Value;
 use std::sync::Arc;
+use woke_settings::merge::merge;
+
+/// The settings that a copy was made from, or last put together with. The copy itself is its
+/// holder's, to change as it likes.
+#[derive(Default)]
+pub struct Copied { had: Arc<Value> }
+impl Copied {
+    /// A copy, from here on.
+    pub fn start(&mut self, setup: &Setup) -> Value {
+        self.had = setup.settings();
+        (*self.had).clone()
+    }
+    /// Saves what was changed in `mine`. What others changed meanwhile stays, and is still news
+    /// to this copy: `take` has it.
+    pub fn save(&mut self, setup: &Setup, mine: &Value) {
+        let now = setup.save_since(&self.had, mine);
+        self.had = if *now == *mine { now } else { Arc::new(mine.clone()) };
+    }
+    /// What the copy should be now: the settings as they are, with what was changed in `mine` and
+    /// not saved yet.
+    pub fn take(&mut self, setup: &Setup, mine: &Value) -> Value {
+        let now = setup.settings();
+        let all = merge(&self.had, mine, &now);
+        self.had = now;
+        all
+    }
+}
 
 pub struct Held { fresh: Arc<Value>, told: Arc<Value>, saving: bool }
 impl Held {

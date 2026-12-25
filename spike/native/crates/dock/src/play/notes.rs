@@ -29,7 +29,7 @@ impl Place {
 /// Whose Undo it is, when the app has it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Own { Scan, Strictness, /** A window of ours that was closed: its number in the settings, and its tool. */ Window(i64, &'static str) }
-pub enum Back { Icons(Undo, Option<Value>), Module(String), /** The page's own, by its number. */ Page(u64), App(Own) }
+pub enum Back { Icons(Undo, Option<Value>), Module(String), /** The page's own, by its number. */ Page(u64), /** A tool's: what it hears of, as of a click. */ Tool(Id, String, String), App(Own) }
 
 pub struct Note {
     pub n: u64,
@@ -70,6 +70,7 @@ impl Core {
     pub(super) fn icon_note(&mut self, id: Id, text: String, back: Back) {
         self.put_note(text, STAYS, Place::Icon(id), Some(back), true);
     }
+    pub(super) fn tool_note(&mut self, id: Id, text: String, back: Option<Back>) { self.put_note(text, STAYS, Place::Icon(id), back, true) }
     /// One of the app's own.
     pub fn say_note(&mut self, text: String, ms: f64, place: Place, own: Option<Own>) {
         self.put_note(text, ms, place, own.map(Back::App), matches!(place, Place::Icon(_)));
@@ -118,6 +119,7 @@ impl Core {
             }
             Some(Back::Module(m)) => self.world.change(|s| s.set_module(&m, true)),
             Some(Back::Page(n)) => self.world.say(PlayEvent::Page(json!({ "do": "note-undo", "arg": n.to_string() }))),
+            Some(Back::Tool(id, act, arg)) => self.act(id, &act, &arg),
             Some(Back::App(own)) => self.world.say(PlayEvent::Undo(own)),
             None => return false,
         }

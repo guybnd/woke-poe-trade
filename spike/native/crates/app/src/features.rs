@@ -9,21 +9,28 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::time::Duration;
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_settings::Game;
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
+///
+/// Trades (woke_trades) and Trade searches (woke_searches) join with their windows:
+/// as long as today's pages do the same work, each line would be heard twice.
 fn all(_to: &Features) {}
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(_of: &Features, _to: &mut Windows) {}
+/// Every page of another site that a feature leads, a line each: it stays as long as the feature
+/// wants it, with the window shut too. `if let Some(h) = of.get::<Searches>() { woke_window::site::led_by(KIND, &h, wish, tell, cx) }`.
+pub fn sites(_of: &Features, _cx: &mut gpui::App) {}
 /// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
 pub fn icons(_of: &Features, _to: &mut Play, _cx: &mut gpui::Context<Play>) {}
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();
-    let features = Arc::new(Features::new(Arc::new(Ours { host, tell, chats: chats.clone(), changing: Mutex::default() }), Played::new(Game::Poe1, "")));
+    let features = Arc::new(Features::new(Arc::new(Ours { host, tell, chats: chats.clone() }), Played::new(Game::Poe1, "")));
     all(&features);
     (features, chats)
 }
@@ -51,7 +58,7 @@ pub fn data_is(game: Game, root: &std::path::Path) -> bool {
     true
 }
 
-struct Ours { host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>, chats: Arc<Chats>, changing: Mutex<()> }
+struct Ours { host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>, chats: Arc<Chats> }
 impl Ours {
     /// None as the app ends, and before it has begun.
     fn host(&self) -> Option<Arc<Host>> { self.host.get()?.upgrade() }
@@ -61,12 +68,7 @@ impl App for Ours {
     fn settings(&self) -> Arc<Value> { self.host().map(|h| h.setup.settings()).unwrap_or_default() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) {
         let Some(host) = self.host() else { return };
-        let _one = lock(&self.changing);
-        let had = host.setup.settings();
-        let mut mine = (*had).clone();
-        f(&mut mine);
-        // Nothing to save, and nothing to tell everybody of.
-        if mine != *had { host.save_from_elsewhere(&had, &mine) }
+        host.change(f);
     }
     fn ask(&self, game: Option<Game>, op: &str, args: &Value) -> Asked { self.host().ok_or("The app is closing")?.ask_in(game, op, args) }
     fn read_back(&self, path: &str, since: Option<i64>, from: u64, to: u64) -> Vec<(String, Option<i64>)> { woke_background::read_between(path, since, from, to) }
@@ -87,6 +89,11 @@ impl App for Ours {
     }
     fn alert(&self, title: &str, body: &str) { crate::tray::say(title, body) }
     fn tell_page(&self, topic: &str, data: Value) { if let Some(h) = self.host() { h.tell_pages("MAIN->CLIENT::woke-event", json!({ "topic": topic, "data": data })) } }
+    fn prices_again(&self) -> Duration {
+        let wait = self.ask(None, woke_net::prices::overview::PAUSED, &Value::Null).ok().and_then(|ms| ms.parse().ok()).map(Duration::from_millis).unwrap_or_default();
+        if wait.is_zero() { self.say(Word::PricesAgain) }
+        wait
+    }
     fn data_root(&self, game: Game) -> PathBuf { lock(&ROOTS)[usize::from(game == Game::Poe2)].clone().unwrap_or_else(crate::paths::data) }
     fn overlay_up(&self) -> bool { UP.load(Relaxed) }
     fn log(&self, line: &str) { self.say(Word::Log(line.into())) }

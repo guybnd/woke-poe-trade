@@ -110,6 +110,8 @@ impl signed::View for View {
         self.browser.go(url)
     }
     fn reload(&self) { self.browser.page(|_, v| { wake(v); let _ = unsafe { v.Reload() }; }) }
+    fn back(&self) { self.browser.page(|_, v| { wake(v); let _ = unsafe { v.GoBack() }; }) }
+    fn forward(&self) { self.browser.page(|_, v| { wake(v); let _ = unsafe { v.GoForward() }; }) }
     fn place(&self, size: Option<(i32, i32)>) {
         if let Some((w, h)) = size { self.browser.size(w, h) }
         let log = self.log.clone();

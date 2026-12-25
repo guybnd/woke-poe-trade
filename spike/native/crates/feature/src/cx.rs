@@ -44,6 +44,11 @@ impl<F: Feature> Cx<F> {
     /// dock use; empty until they're there. Its `rates` turn chaos into what is shown.
     pub fn prices(&self) -> &Arc<PriceBook> { &self.prices }
 
+    /// "Try again" beside prices that didn't load: poe.ninja is asked now, not at the next turn.
+    /// New ones come to `prices` as ever. After "too many requests" every reader of
+    /// poe.ninja waits: then nothing is asked, and this is how long is left, to show.
+    pub fn prices_again(&self) -> Duration { self.app.prices_again() }
+
     /// The folder with the newest items, mods and tables of the game played now, as
     /// `GameData::load` takes it. When it becomes another, `told` hears `topics::DATA`.
     pub fn data_root(&self) -> PathBuf { self.app.data_root(self.played.game) }

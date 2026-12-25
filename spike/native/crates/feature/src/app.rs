@@ -3,6 +3,7 @@ use crate::sound::Sound;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 use woke_settings::Game;
 
 /// The answer to `App::ask`, as JSON text.
@@ -38,6 +39,8 @@ pub trait App: Send + Sync + 'static {
     fn tell_page(&self, topic: &str, data: Value);
     /// The folder with the newest data of that game: what `GameData::load` and its like take.
     fn data_root(&self, _game: Game) -> PathBuf { PathBuf::new() }
+    /// Asks for poe.ninja's prices at once. How long it can't be asked yet: then nothing was done.
+    fn prices_again(&self) -> Duration { Duration::ZERO }
     /// The overlay is open over the game, with the keyboard.
     fn overlay_up(&self) -> bool { false }
     /// For the app's log. Never what a player typed, copied or was sent.

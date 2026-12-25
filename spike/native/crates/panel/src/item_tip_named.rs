@@ -92,7 +92,7 @@ impl Priced {
         let shop = Shop::now(t)?;
         if variant.is_none() && ns == "UNIQUE" && is_variable(name, poe2) {
             let rates = shop.market.prices.book().rates(shop.unit);
-            let unid = t.sources.as_ref().and_then(|s| s.unid.get(&shop.league, name)).and_then(|q| q.chaos);
+            let unid = t.sources.as_ref().and_then(|s| s.unid.get(&shop.league, s.league_start, name)).and_then(|q| q.chaos);
             return Some(unid.map_or(Priced::Varies, |c| Priced::Unid(rates.unit_price(c), poe2)));
         }
         let book = shop.market.prices.book();

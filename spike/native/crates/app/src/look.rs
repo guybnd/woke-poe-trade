@@ -21,7 +21,7 @@ pub fn run(args: &[String]) {
             let ids: Vec<String> = leagues.into_iter().map(|l| l.id).collect();
             let league = woke_net::trade::leagues::fallback(&ids, None).expect("a league");
             println!("league {league} of {ids:?}");
-            market.prices.set_league(Some(&league), poe2);
+            market.prices.play(&woke_settings::played::Played::new(if poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 }, &league));
             market.prices.want();
             for _ in 0..100 {
                 if !market.prices.is_loading() { break }

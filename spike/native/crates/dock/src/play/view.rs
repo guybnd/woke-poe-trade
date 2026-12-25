@@ -150,8 +150,13 @@ impl Ink {
     }
     /// A click on it goes to the tool, under this name.
     pub fn does(&self, d: Div, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
+        let tell = self.tells(act, arg);
+        d.placed(id).cursor_pointer().on_click(move |_, _, cx| tell(cx))
+    }
+    /// The same for a part that has its own click.
+    pub fn tells(&self, act: &str, arg: &str) -> impl Fn(&mut App) + use<> {
         let (play, tool, act, arg) = (self.play.clone(), self.id, act.to_string(), arg.to_string());
-        d.placed(id).cursor_pointer().on_click(move |_, _, cx| { let _ = play.update(cx, |p, cx| p.with(cx, |c| c.act(tool, &act, &arg))); })
+        move |cx| { let _ = play.update(cx, |p, cx| p.with(cx, |c| c.act(tool, &act, &arg))); }
     }
 }
 
