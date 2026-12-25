@@ -94,7 +94,7 @@ impl Tool for LootFilter {
         Look {
             badge: Some(s.notes.len()).filter(|n| *n > 0).map(|n| n.to_string()), tone: if s.notes.iter().any(|n| n.warn) { Tone::Warn } else { Tone::Accent },
             readouts: s.reload.iter().map(|_| Readout { text: "Reload".into(), tone: Some(Tone::Up), min_ch: 0. }).collect(),
-            wm_id: super::window(w, KIND), card_width: 384., menu, ..Look::of(w.facts, "loot-filter", "Loot filter", show)
+            wm_id: Some(super::window(w, KIND)), card_width: 384., menu, ..Look::of(w.facts, "loot-filter", "Loot filter", show)
         }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {

@@ -72,18 +72,22 @@ pub(super) fn flask(rows: &mut [StatFilter]) {
 
 /// The open-affix search row for a side: searches 1, the item having `open`.
 pub fn empty_affix_row(env: &Env, suffix: bool, open: usize) -> StatFilter {
+    empty_affix(env.data.is_poe2(), env.new_id(), suffix, open)
+}
+/// The same for a side with no room, for a player who asks for it.
+pub fn empty_affix(poe2: bool, id: RowId, suffix: bool, open: usize) -> StatFilter {
     let side = if suffix { "Suffix" } else { "Prefix" };
-    let text = if env.data.is_poe2() { format!("1 Empty {side}") } else { format!("1 Empty or Crafted {side}") };
-    let id = vec!["item.has_empty_modifier".to_owned()];
-    let mut row = StatFilter::new(id, text.as_str(), text.as_str(), FilterTag::Type(ModifierType::Pseudo));
-    row.id = env.new_id();
+    let text = if poe2 { format!("1 Empty {side}") } else { format!("1 Empty or Crafted {side}") };
+    let trade_id = vec!["item.has_empty_modifier".to_owned()];
+    let mut row = StatFilter::new(trade_id, text.as_str(), text.as_str(), FilterTag::Type(ModifierType::Pseudo));
+    row.id = id;
     row.disabled = true;
     row.option = Some(if suffix { 2.0 } else { 1.0 });
     row.roll = Some(RowRoll {
-        value: 1.0,
+        value: open.min(1) as f64,
         min: Some(1.0),
         max: None,
-        default: Range { min: 1.0, max: open as f64 },
+        default: Range { min: 1.0, max: open.max(1) as f64 },
         bounds: None,
         plain: None,
         trade_invert: false,

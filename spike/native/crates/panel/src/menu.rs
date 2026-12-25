@@ -1,4 +1,4 @@
-//! A row's right-click menu, over everything else in the window.
+//! The right-click menu of a row or an added mod, over everything else in the window.
 use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::Panel;
@@ -10,17 +10,23 @@ use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
+/// What it is of: a row, or the added mod at this place.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Of { Row(RowId), Added(usize) }
+
 pub(crate) struct Menu {
-    pub row: RowId,
+    pub of: Of,
     pub at: Point<Pixels>,
     items: Vec<MenuItem>,
     /// The line the arrow keys or the mouse are on.
     lit: Option<usize>,
 }
 impl Menu {
-    pub fn new(row: RowId, at: Point<Pixels>, items: Vec<MenuItem>) -> Menu {
-        Menu { row, at, items, lit: None }
+    pub fn new(of: Of, at: Point<Pixels>, items: Vec<MenuItem>) -> Menu {
+        Menu { of, at, items, lit: None }
     }
+    #[cfg(test)]
+    pub fn items(&self) -> &[MenuItem] { &self.items }
     fn step(&mut self, by: isize) {
         let n = self.items.len() as isize;
         let from = self.lit.map_or(if by > 0 { -1 } else { n }, |l| l as isize);
@@ -29,7 +35,9 @@ impl Menu {
 }
 
 /// A line's picture.
-fn glyph(a: Action) -> char { match a { Action::SearchOnly => '\u{f002}', Action::Exclude => '\u{f05e}' } }
+fn glyph(a: Action) -> char {
+    match a { Action::SearchOnly => '\u{f002}', Action::Exclude => '\u{f05e}', Action::MoveTo(_) => '\u{f061}', Action::NewGroup => '\u{2b}', Action::Remove => '\u{f00d}' }
+}
 
 impl Panel {
     pub(crate) fn menu_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -38,7 +46,7 @@ impl Panel {
             MenuItem::Heading(words) => div().flex().items_center().gap(px(7.)).px(px(8.)).pt(px(7.)).pb(px(3.)).label(MD).text_color(GOLD)
                 .when(i > 0, |d| d.mt(px(3.)).border_t_1().border_color(LINE))
                 .child(icon('\u{f2f9}', px(10.)).text_color(FRAME_HI)).child(*words).into_any_element(),
-            MenuItem::TickPref => self.tick_switch(m.row, cx),
+            MenuItem::TickPref => match m.of { Of::Row(id) => self.tick_switch(id, cx), Of::Added(_) => div().into_any_element() },
             MenuItem::Entry(e) => self.menu_line(m, i, e, cx),
         }).collect();
         let item = self.item_menu.as_ref().and_then(|i| i.item.as_ref()).map(|e| super::item_menu::strip(e, self.data.is_poe2(), cx).flex_none().border_b_1().border_color(LINE));
@@ -50,7 +58,7 @@ impl Panel {
     }
 
     fn menu_line(&self, m: &Menu, i: usize, e: &Entry, cx: &mut Context<Self>) -> AnyElement {
-        let (id, action, lit) = (m.row, e.action, m.lit == Some(i));
+        let (of, action, lit) = (m.of, e.action, m.lit == Some(i));
         let after_line = i > 0 && matches!(m.items[i - 1], MenuItem::Entry(_));
         let square = div().flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).border_1()
             .bg(if e.checked { ACCENT_SOFT } else { c(0x120e09) })
@@ -62,9 +70,9 @@ impl Panel {
             .when(after_line && !lit, |d| d.border_t_1().border_color(LINE_SOFT))
             .when(lit, |d| d.bg(ACCENT_SOFT).border_color(ca(0xd9c08a, 0.6)))
             .on_hover(cx.listener(move |this, over, _, cx| if let (true, Some(m)) = (*over, &mut this.menu) { m.lit = Some(i); cx.notify() }))
-            .on_click(cx.listener(move |this, _, _, cx| this.pick(id, action, cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.pick(of, action, cx)))
             .child(square.child(mark))
-            .child(div().flex_1().min_w_0().whitespace_nowrap().truncate().child(e.label))
+            .child(div().flex_1().min_w_0().whitespace_nowrap().truncate().child(e.label.clone()))
             .when(!e.keys.is_empty(), |d| d.child(div().flex_none().ml(px(12.)).num(XS).px(px(5.)).line_height(px(16.)).rounded(px(2.)).border_1().border_color(LINE).text_color(DIM).child(e.keys)))
             .into_any_element()
     }
@@ -97,8 +105,8 @@ impl Panel {
             "escape" => { self.shut_menu(); return self.menu_done(cx) },
             "enter" | "space" => {
                 let picked = m.lit.and_then(|i| match &m.items[i] { MenuItem::Entry(e) => Some(e.action), _ => None });
-                let row = m.row;
-                if let Some(a) = picked { self.pick(row, a, cx) }
+                let of = m.of;
+                if let Some(a) = picked { self.pick(of, a, cx) }
             }
             _ => return,
         }
@@ -120,6 +128,8 @@ impl Panel {
             ("fold", Some(id)) => self.edit(cx, |p| p.fold_group(id)),
             ("unfold", Some(id)) => self.toggle_unfold(id, cx),
             ("menu", Some(id)) => self.open_menu(id, gpui::point(px(150.), px(230.)), cx),
+            ("added-menu", _) => self.open_added_menu(text.parse().unwrap_or(0), gpui::point(px(150.), px(230.)), cx),
+            ("empty", _) => self.edit(cx, |p| p.toggle_empty(if text == "prefix" { woke_price::look::order::AffixSide::Prefix } else { woke_price::look::order::AffixSide::Suffix })),
             ("area", _) => if let Some(id) = self.searches().into_iter().find(|id| *id == text) { self.switch_preset(id, cx) },
             ("type", _) => self.type_added(text, false, window, cx),
             ("add", _) => self.type_added(text, true, window, cx),

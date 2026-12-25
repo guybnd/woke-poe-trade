@@ -54,7 +54,7 @@ impl Tool for BuildIcon {
         let name = s.in_use.as_ref().map(|o| leaf(&o.rel)).filter(|n| !n.is_empty()).unwrap_or("PoB builds");
         // PoE 2's tree isn't read off the screen yet.
         let menu = if s.poe2 { vec![] } else { vec![Choice::new(format!("Draw on the game's tree{}", key(&s).map(|k| format!(" ({k})")).unwrap_or_default()), "fas fa-diagram-project", "tree").checked(self.drawn())] };
-        Look { wm_id: w.window(KIND), game_click: s.tool["treeOnIconClick"] != false, card_width: 384., menu, ..Look::of(w.facts, ID, name, true) }
+        Look { wm_id: Some(w.window(KIND)), game_click: s.tool["treeOnIconClick"] != false, card_width: 384., menu, ..Look::of(w.facts, ID, name, true) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };

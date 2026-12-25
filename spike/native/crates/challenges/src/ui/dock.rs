@@ -26,7 +26,7 @@ impl Tool for ChallengesIcon {
         let s = w.settings.borrow();
         let own = s.widget(KIND);
         Look {
-            badge: own["summary"]["done"].as_i64().filter(|_| self.fresh(w)).map(|n| n.to_string()), wm_id: own["wmId"].as_i64(),
+            badge: own["summary"]["done"].as_i64().filter(|_| self.fresh(w)).map(|n| n.to_string()), wm_id: Some(w.window(KIND)),
             menu: vec![Choice::new("Sync from your profile", "fas fa-sync-alt", "sync"), Choice::new("Open in your browser", "fas fa-external-link-alt", "browser")],
             ..Look::of(w.facts, "challenges", "Challenges", own["dockIcon"] == true && s.widget_on(KIND))
         }

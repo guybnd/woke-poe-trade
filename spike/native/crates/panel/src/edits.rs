@@ -2,7 +2,7 @@
 //! row can do.
 use super::Panel;
 use super::chips::Folds;
-use super::menu::Menu;
+use super::menu::{Menu, Of};
 use gpui::{Context, Pixels, Point, SharedString};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -186,13 +186,19 @@ impl Panel {
         let item = self.row(id).and_then(super::row::named_item);
         self.item_menu = None;
         if let Some(n) = item { self.open_name_menu(&super::item_menu::Named::Item(n), at, cx) }
-        if !items.is_empty() { self.retire_tip(); self.menu = Some(Menu::new(id, at, items)); cx.notify() }
+        if !items.is_empty() { self.retire_tip(); self.menu = Some(Menu::new(Of::Row(id), at, items)); cx.notify() }
+    }
+    /// The same of an added mod.
+    pub(crate) fn open_added_menu(&mut self, mod_at: usize, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let items = self.act(|p| p.added_menu(mod_at));
+        (self.item_menu, self.adding.menu) = (None, None);
+        if !items.is_empty() { self.menu = Some(Menu::new(Of::Added(mod_at), at, items)); cx.notify() }
     }
     pub(crate) fn shut_menu(&mut self) { (self.menu, self.item_menu) = (None, None) }
     /// Does a menu line's work and closes the menu.
-    pub(crate) fn pick(&mut self, id: RowId, action: Action, cx: &mut Context<Self>) {
+    pub(crate) fn pick(&mut self, of: Of, action: Action, cx: &mut Context<Self>) {
         self.shut_menu();
-        self.edit(cx, |p| p.run_from_menu(id, action));
+        match of { Of::Row(id) => self.edit(cx, |p| p.run_from_menu(id, action)), Of::Added(at) => self.run_added(at, action, cx) }
     }
     pub(crate) fn choose_tick(&mut self, id: RowId, choice: Option<bool>, cx: &mut Context<Self>) {
         let Some(row) = self.row(id).cloned() else { return };

@@ -21,7 +21,7 @@ mod tests;
 pub use view::{HitArea, Ink, Play};
 
 use facts::Facts;
-use look::{FromPage, Group, Look, Shown, known};
+use look::{FromPage, Group, Look, Shown, Window, known};
 use notes::{Back, Notes, Own};
 use pins::{Pins, Where};
 use row::{Away, Click, For, Row};
@@ -50,7 +50,7 @@ pub enum PlayEvent {
     /// Something of ours is to be seen while you play, for `set_shown_without_focus`.
     Shown(bool),
     /// The overlay opens, with this window.
-    Open(i64),
+    Open(Window),
     /// The overlay opens, with nothing new on it.
     Overlay,
     /// The overlay opens, at this page of the settings.
@@ -107,11 +107,11 @@ impl World {
     /// Its card or menu goes, and one about to open stays shut: what is under it is looked at.
     pub fn shut(&mut self, id: Id) { self.asks.push((id, Ask::Shut)) }
     /// That window is about to open.
-    pub fn opens(&self, window: i64) -> bool { self.out.iter().any(|e| matches!(e, PlayEvent::Open(id) if *id == window)) }
+    pub fn opens(&self, window: Window) -> bool { self.out.iter().any(|e| matches!(e, PlayEvent::Open(id) if *id == window)) }
     /// A few words by its icon for `notes::STAYS`, in place of the one there. `undo`: with that button, which comes to `act` under this name.
     pub fn note(&mut self, id: Id, text: &str, undo: Option<(&str, &str)>) { self.asks.push((id, Ask::Note { text: text.into(), undo: undo.map(|(act, arg)| (act.into(), arg.into())) })) }
     /// A tool's window, by its kind: for `Look::wm_id`.
-    pub fn window(&self, kind: &str) -> Option<i64> { self.settings.borrow().widget(kind)["wmId"].as_i64() }
+    pub fn window(&self, kind: &'static str) -> Window { self.settings.borrow().widget(kind)["wmId"].as_i64().map_or(Window::New(kind), Window::Own) }
     pub fn poe2(&self) -> bool { self.facts.poe2 }
     pub fn change(&mut self, f: impl FnOnce(&mut Settings)) {
         f(&mut self.settings.borrow_mut());
@@ -153,6 +153,8 @@ pub trait Tool {
 /// Rests on an icon this long before its card opens, and stays this long after the mouse left.
 const OPEN_AFTER: f64 = 120.;
 const CLOSE_AFTER: f64 = 250.;
+/// The overlay is up this long after a click on an icon that opens it.
+const UP_BY: f64 = 1_000.;
 /// Reading the log at the start counts old things again.
 const WAKE_AFTER: f64 = 20_000.;
 /// The mouse rests on a pin this long before it takes it: sweeping past one still walks your character.
@@ -238,6 +240,9 @@ pub struct Core {
     own_pins: bool,
     over: HashSet<Spot>,
     card: Option<Id>,
+    /// Its window was just opened with the mouse on this icon: no card until the mouse was elsewhere.
+    /// Before the time given, one said to be gone while you play is only the overlay opening.
+    quiet: Option<(Id, f64)>,
     menu: Option<Id>,
     held: HashMap<Id, Held>,
     /// Those the page was last told of, or said itself: its own keys hold cards too. The number and
@@ -275,7 +280,7 @@ impl Core {
         let mut c = Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), seen: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
             tools: tools::all(), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, typing: None, item_menu: None, item_menu_due: None, menu_undone: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
-            over: HashSet::new(), card: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
+            over: HashSet::new(), card: None, quiet: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, notes: Notes::default(), found: false, active: false, blocked: false, seen: false,
         };
         c.look_again();
@@ -565,6 +570,7 @@ impl Core {
         let ids: Vec<Id> = self.shown.iter().map(|s| s.id).collect();
         let was: Vec<bool> = ids.iter().map(|id| self.on(id)).collect();
         self.over = over;
+        if self.quiet.is_some_and(|(id, by)| !self.over.contains(&Spot::Icon(id)) && (self.active || self.world.now >= by)) { self.quiet = None }
         let menu = self.on_item_menu();
         let pin = self.over.iter().chain(&menu).find_map(|s| if let Spot::Pin(id) = s { Some(*id) } else { None });
         self.item_menu_due = self.item_menu_of().filter(|s| menu.is_none() && !self.over.contains(s)).map(|_| self.item_menu_due.unwrap_or(self.world.now + CLOSE_AFTER));
@@ -589,9 +595,15 @@ impl Core {
         // Its card is up as a pin: nothing to open here, but its menu still shuts.
         if self.menu == Some(id) { if !on { self.due.insert(id, (self.world.now + CLOSE_AFTER, false)); } return }
         if self.pins.has(id) { if self.card == Some(id) { self.card = None } return }
+        if on && self.is_quiet(id) { return }
         if on == (self.card == Some(id)) || (on && !Row::of(&self.world.settings.borrow()).hover_opens()) { return }
         self.due.insert(id, (self.world.now + if on { OPEN_AFTER } else { CLOSE_AFTER }, on));
     }
+    /// Its card makes way for the window its icon opened.
+    pub fn is_quiet(&self, id: Id) -> bool { self.quiet.is_some_and(|q| q.0 == id) }
+    /// The icon that is, for who sees the mouse elsewhere before `mouse` hears of it.
+    pub fn quiet(&self) -> Option<Id> { self.quiet.map(|q| q.0) }
+    pub fn mouse_left(&mut self) { self.quiet = None }
     pub fn show_card(&mut self, id: Id) { self.due.clear(); (self.card, self.menu) = (Some(id), None); self.tell_open() }
     pub fn close(&mut self) { self.due.clear(); (self.card, self.menu) = (None, None); self.tell_open() }
     pub fn is_open(&self, id: Id) -> bool { !self.pins.has(id) && self.menu != Some(id) && (self.card == Some(id) || self.held.contains_key(id)) }
@@ -621,16 +633,21 @@ impl Core {
     pub fn click(&mut self, id: Id) {
         let Some(l) = self.look(id) else { return };
         let (hold, window) = (l.pinnable, l.wm_id);
-        if window.is_none() { self.show_card(id) } else { self.close() }
+        if window.is_some() { self.over.insert(Spot::Icon(id)); return self.open_window(id) }
+        self.show_card(id);
         if hold && self.held.remove(id).is_none() { self.held.insert(id, Held::Click); }
         self.activate(id, window);
         self.tell_open();
     }
-    fn activate(&mut self, id: Id, window: Option<i64>) {
+    fn activate(&mut self, id: Id, window: Option<Window>) {
         self.act(id, "activate", "");
         if let Some(w) = window { self.world.say(PlayEvent::Open(w)) }
     }
+    /// From its icon, or its card's or menu's line: they get out of the way.
     pub fn open_window(&mut self, id: Id) {
+        // What goes now says no more that the mouse left it.
+        self.over.retain(|s| !matches!(s, Spot::Card(i) | Spot::Menu(i) if *i == id));
+        if !self.active || self.over.contains(&Spot::Icon(id)) { self.quiet = Some((id, self.world.now + UP_BY)) }
         let window = self.look(id).and_then(|l| l.wm_id);
         self.held.remove(id);
         self.close();
