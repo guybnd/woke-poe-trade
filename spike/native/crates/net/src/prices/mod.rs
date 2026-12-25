@@ -4,6 +4,7 @@ pub mod book;
 pub mod card;
 pub mod cards;
 pub mod clusters;
+pub mod exchange;
 mod flip_weights;
 pub mod flips;
 pub mod gems;

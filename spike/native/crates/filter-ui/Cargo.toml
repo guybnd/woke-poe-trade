@@ -13,6 +13,7 @@ woke-net = { path = "../net" }
 woke-pob = { path = "../pob" }
 woke-home = { path = "../home" }
 woke-panel = { path = "../panel" }
+woke-search-rows = { path = "../search-rows" }
 woke-ui = { path = "../ui" }
 indexmap = "2"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }

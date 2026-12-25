@@ -14,7 +14,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use woke_base::text::trim;
 use woke_core::data::Namespace;
 use woke_net::js::encode_uri_component;
-use woke_pob::in_use::{From, Gems};
+use woke_pob::gems::{From, Gems};
 use woke_search_rows::text::{Typed, letters_of as letters, norm, small};
 use woke_search_rows::{Action, Card, Cx, Offers, Row, Section, Table, TableRow, Tip};
 

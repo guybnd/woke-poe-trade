@@ -23,7 +23,7 @@ impl Search {
     fn ask(&self, id: &str, typed: &str, now: f64, timer: &Value) -> Vec<Card> {
         let root = Search::root();
         let tool = |k: &str| (k == TIMER && !timer.is_null()).then(|| json!({ "poe2": timer }));
-        let cx = Cx { poe2: self.poe2, league: "", league_start: None, now, prices: &self.prices, rates: self.prices.book.rates(Default::default()), data: &self.data, root: &root, on: &|_| true, unid: &|_| None, tool: &tool };
+        let cx = Cx { poe2: self.poe2, league: "", league_start: None, now, prices: &self.prices, rates: self.prices.book.rates(Default::default()), data: &self.data, root: &root, on: &|_| true, unid: &|_| None, tool: &tool, ran: None };
         self.all.iter().find(|o| o.id() == id).unwrap().look_up(typed, &cx)
     }
 }

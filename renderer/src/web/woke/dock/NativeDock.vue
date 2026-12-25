@@ -27,6 +27,7 @@ import { uiArt, WOKE_LOOKS } from '../ui/ui-art'
 import { clampUiSize, uiSize } from '../ui/ui-size'
 import { peekKey } from '../shared/key-peek'
 import { searchRequest } from '../search/widget'
+import { savedOpenRequest } from '../shared/saved-open'
 
 ensureDockConfig()
 useZone()
@@ -446,7 +447,9 @@ const RAIL_ACTS: Record<string, (arg: string) => void> = {
   'art': (id) => { uiArt.value = WOKE_LOOKS.find(l => l.id === id)?.id ?? uiArt.value },
   // Its key is the app's: a build or strategy on the game's tree stops here too.
   'panels-hidden': (on) => { panelsHidden.value = on === '1' },
-  'ui-size': (size) => { uiSize.value = clampUiSize(Number(size)) }
+  'ui-size': (size) => { uiSize.value = clampUiSize(Number(size)) },
+  // What the app's Ctrl+Space asks of a tool that is still the page's.
+  'open-saved': (arg) => { savedOpenRequest.value = { ...JSON.parse(arg) as { tool: string, id: string }, at: Date.now() } }
 }
 for (const [act, run] of Object.entries(RAIL_ACTS)) nativeActs.set(`rail:${act}`, run)
 onUnmounted(() => { for (const act of Object.keys(RAIL_ACTS)) nativeActs.delete(`rail:${act}`) })

@@ -9,6 +9,7 @@ import { PINK } from '../site.mjs'
 import { sleep } from '../session.mjs'
 import { LIB, PAGED, filter, inRow, moveWindow, mustLibrary, rows, saved, siteIn, withSite } from './library-window.mjs'
 import { mustWindow, openWindow, says, shutWindow, spot, tapIn, windowOf, wordsIn } from './trades-read.mjs'
+import { searchUp } from './ctrl-space.mjs'
 
 const TRADES = 'woke-trade'
 const show = v => JSON.stringify(v)
@@ -238,7 +239,7 @@ const parts = [
         await p.key('Ctrl+Space')
         finds.check('Ctrl+Space goes to the site', await p.wait(() => page.said.includes('key Ctrl+Space'), 2000), show(page.said))
         await sleep(700)
-        finds.check('and opens nothing: no search, no All tools, and the overlay stays', !await p.shows('woke-search') && !p.place('overlay', 'popup') && windowOf(p, LIB) && !await p.front())
+        finds.check('and opens nothing: no search, no All tools, and the overlay stays', !searchUp(p) && !p.place('overlay', 'popup') && windowOf(p, LIB) && !await p.front())
       }
     } finally { page.shut() }
     await p.overlay(true)

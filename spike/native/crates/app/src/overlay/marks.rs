@@ -103,6 +103,7 @@ impl Overlay {
         self.hidden = on;
         self.say(format!("panels {}", if on { "hidden" } else { "shown again" }));
         // A build or an atlas strategy drawn on the game's tree stops with them.
+        self.host.features.told(woke_feature::topics::HIDDEN, &on.into());
         self.to_page(&serde_json::json!({ "id": "rail", "do": "panels-hidden", "arg": if on { "1" } else { "" } }), cx);
         self.on_screen();
         self.playing(cx);

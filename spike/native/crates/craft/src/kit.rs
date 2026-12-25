@@ -8,10 +8,12 @@ use crate::item::{CraftItem, game_class};
 use crate::pool::{ModFile, ModPool};
 use crate::read::{Base, read_copy};
 use crate::runes::{Rune, runes_for, socketables};
-use crate::setup::{CraftBase, CraftType, craft_bases, craft_types};
+use crate::copy_text::{entry_text, unique_text};
+use crate::setup::{CraftBase, CraftType, craft_bases, craft_types, item_class};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
-use woke_core::{BaseType, Game, GameData, parse};
+use woke_core::{BaseType, Game, GameData, Namespace, parse};
+use woke_net::related::{made::{ModLines, unique_mods}, tips::Tips};
 
 pub struct Kit {
     pub game: Game,
@@ -50,6 +52,14 @@ impl Kit {
         let parsed = parse(&self.data, text).map_err(|_| "Couldn't read that item.")?;
         if parsed.is_unidentified { return Err("Identify it first: Craft needs its modifiers.".into()) }
         read_copy(text, &parsed, &self.file).map_err(|class| format!("No mod list for {} yet.", if class.is_empty() { "that item" } else { &class }))
+    }
+    /// What the Ctrl + Space search opens Craft on: a Normal base at item level 82, or a unique with its mods at typical rolls.
+    pub fn entry(&self, info: &BaseType) -> Option<String> {
+        if info.namespace != Namespace::Unique { return entry_text(info, &self.file, &self.extras.stats) }
+        let base = self.data.items_by_ref(Namespace::Item, &info.unique.as_ref()?.base)?.first()?.clone();
+        let tips = Tips::load(&self.root, &self.data);
+        let mods = unique_mods(&self.data, &tips, info, None).unwrap_or(ModLines { base: String::new(), implicits: vec![], explicits: vec![] });
+        Some(unique_text(&info.ref_name, &base.ref_name, &item_class(self.game, base.craftable.as_ref()?.category.as_str()), &mods.implicits, &mods.explicits))
     }
     pub fn base(&self, name: &str) -> Option<&CraftBase> { self.bases.iter().find(|b| b.name == name) }
     /// The base of a unique's white item. A PoE 2 unique can be on a Runeforged or Runemastered

@@ -97,4 +97,8 @@ pub mod topics {
     /// for one read of the whole screen: `"reading": true`, then its `"labels"`, or `"failed": why`.
     pub const ESSENCE: &str = "essence-scan";
     pub const RUNESHAPE: &str = "runeshape-scan";
+    /// The overlay opened over the game, with the keyboard, or went: true or false.
+    pub const OVERLAY: &str = "overlay";
+    /// Every panel was hidden by its key, or they're back: true or false.
+    pub const HIDDEN: &str = "panels-hidden";
 }
