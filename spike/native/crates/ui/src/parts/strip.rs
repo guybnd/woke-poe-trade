@@ -58,8 +58,11 @@ fn moment(parts: &[(f64, f32)], places: &[(f32, f32)], at: f64) -> f32 {
 }
 
 /// As wide as its parent. `picked` has a light frame; `pick` hears which part was clicked.
-pub fn strip(id: impl Into<ElementId>, parts: Vec<Part>, marks: Vec<Mark>, picked: Option<usize>, pick: Option<On<usize>>) -> AnyElement {
-    div().placed(id).relative().w_full().h(px(TALL)).min_h(px(TALL)).child(fit(move |wide, _, _, _| {
+pub fn strip(id: impl Into<ElementId>, parts: Vec<Part>, marks: Vec<Mark>, picked: Option<usize>, pick: Option<On<usize>>) -> AnyElement { draw(id, TALL, parts, marks, picked, pick) }
+/// The same in little, for a row of a list.
+pub fn thin(id: impl Into<ElementId>, parts: Vec<Part>) -> AnyElement { draw(id, 6., parts, vec![], None, None) }
+fn draw(id: impl Into<ElementId>, tall: f32, parts: Vec<Part>, marks: Vec<Mark>, picked: Option<usize>, pick: Option<On<usize>>) -> AnyElement {
+    div().placed(id).relative().w_full().h(px(tall)).min_h(px(tall)).child(fit(move |wide, _, _, _| {
         let sizes: Vec<(f64, f32)> = parts.iter().map(|p| (p.long, p.fill.least())).collect();
         let at = places(&sizes, wide);
         let frame = picked.and_then(|i| at.get(i)).map(|(x, w)| div().absolute().left(px(x - 3.)).w(px(w + 6.)).top(px(-3.)).bottom(px(-3.)).border_2().border_color(FG));

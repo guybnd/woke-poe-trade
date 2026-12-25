@@ -25,12 +25,13 @@ pub struct Loot {
     #[serde(deserialize_with = "soft", skip_serializing_if = "no")]
     pub out: bool,
     /// With your own price in `chaos`: the one it had. `Some(None)`: it had none.
-    #[serde(deserialize_with = "was", skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "was", serialize_with = "was_num", skip_serializing_if = "Option::is_none")]
     pub read: Option<Option<f64>>,
     #[serde(flatten)]
     pub more: More,
 }
 fn was<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<f64>>, D::Error> { Ok(Some(Value::deserialize(d)?.as_f64())) }
+fn was_num<S: serde::Serializer>(v: &Option<Option<f64>>, s: S) -> Result<S::Ok, S::Error> { num_or(&v.flatten(), s) }
 impl Loot {
     /// Yours for one; none: back to what it had.
     pub fn set_price(&mut self, chaos: Option<f64>) {

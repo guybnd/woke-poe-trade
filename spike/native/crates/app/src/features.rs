@@ -1,7 +1,7 @@
 //! What works with no window open (crates/feature), and what the app does for
 //! it. A new one gets its line in `all`; its window and card take its handle
 //! from `host.features.get()`.
-use crate::boss_runs::Asks;
+use crate::{boss_runs, sessions};
 use crate::host::{Host, Word, lock};
 use crate::platform;
 use futures::channel::mpsc::UnboundedSender;
@@ -29,6 +29,7 @@ use woke_scrying::{feature::Scrying, ui::ScryingWindow};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_search::kept::Strategies;
 use woke_search_rows::{Offers, saved::{Keeps, SavedItems}};
+use woke_sessions::{feature::Sessions, ui::{SessionsIcon, SessionsWindow}};
 use woke_settings::Game;
 use woke_settings_window::{feature::Options, ui::SettingsWindow};
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
@@ -47,11 +48,12 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     to.add(Options::new);
     to.add(Levelling::default);
     to.add(Labs::default);
+    to.add(|| BossRuns::new(Arc::new(boss_runs::Asks { root })));
+    to.add(|| Sessions::new(Arc::new(sessions::Asks { root })));
     to.add(move || {
         let host = kept.clone();
         MapMods::after(Box::new(move |name| host.get()?.upgrade()?.setup.page_storage().get(name)?.as_str().map(Into::into)))
     });
-    to.add(|| BossRuns::new(Arc::new(Asks { root })));
     to.add(Mechanics::default);
     to.add(Essences::default);
     to.add(Solver::default);
@@ -59,7 +61,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     to.add(Wickerman::default);
     to.add(Craft::new);
     to.add(LabGems::default);
-    let builds = to.add(|| Builds::new(Arc::new(Asks { root })));
+    let builds = to.add(|| Builds::new(Arc::new(boss_runs::Asks { root })));
     let from = Sources { build: Some(woke_builds::drawn::source(builds)), atlas: None };
     to.add(move || OnTree::new(drawn.clone(), from.clone()));
     to.add(Recorder::default);
@@ -70,7 +72,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     to.add(Regexes::default);
     to.add(ItemInfo::default);
     to.add(Challenges::default);
-    to.add(|| Scrying::new(Arc::new(crate::scrying::Trade(Asks { root }))));
+    to.add(|| Scrying::new(Arc::new(crate::scrying::Trade(boss_runs::Asks { root }))));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -80,6 +82,7 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Sessions>() { to.add(move |at, w, cx| SessionsWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Mechanics>() { to.add(move |at, w, cx| MechanicsWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<MapMods>() {
         let card = h.clone();
@@ -139,6 +142,7 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     }
     if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx); }
     if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx); }
+    if let Some(h) = of.get::<Sessions>() { to.add(&h, |h, _| Some(Box::new(SessionsIcon::new(h))), cx); }
     if let Some(h) = of.get::<Mechanics>() { to.add(&h, |h, _| Some(Box::new(MechanicsIcon::new(h))), cx); }
     if let Some(h) = of.get::<Essences>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(EssenceIcon::new(h)) as _), cx); }
     if let Some(h) = of.get::<Solver>() { to.add(&h, |h, game| (game == Game::Poe2).then(|| Box::new(SolverIcon::new(h)) as _), cx); }
