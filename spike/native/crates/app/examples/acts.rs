@@ -47,6 +47,20 @@ static HOLDS: Mutex<String> = Mutex::new(String::new());
 static DOCK: Mutex<String> = Mutex::new(String::new());
 fn holds() -> String { format!("{}; {}", HOLDS.lock().unwrap(), DOCK.lock().unwrap()) }
 
+/// Who had the clipboard open when the stand-in couldn't copy.
+static HELD: Mutex<Vec<String>> = Mutex::new(vec![]);
+/// Who has the clipboard open: the program's file name alone, for its folder may hold the player's name.
+fn clipboard_holder() -> String {
+    unsafe {
+        let Ok(h) = GetOpenClipboardWindow() else { return "a program that doesn't say".into() };
+        let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, owner(h)) else { return "a program Windows won't name".into() };
+        let (mut path, mut n) = ([0u16; 1024], 1024);
+        let got = QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, windows::core::PWSTR(path.as_mut_ptr()), &mut n);
+        let _ = CloseHandle(p);
+        if got.is_err() { return "a program Windows won't name".into() }
+        String::from_utf16_lossy(&path[..n as usize]).rsplit(['\\', '/']).next().unwrap_or_default().to_string()
+    }
+}
 fn open(h: HWND) -> bool { (0..100).any(|_| { let ok = unsafe { OpenClipboard(Some(h)) }.is_ok(); if !ok { wait(1) } ok }) }
 fn read(h: HWND, format: u32) -> Option<Vec<u8>> {
     if !open(h) { return None }
@@ -61,7 +75,11 @@ fn text(h: HWND) -> String {
     String::from_utf16_lossy(&w)
 }
 fn put(h: HWND, format: u32, bytes: &[u8]) {
-    if !open(h) { return println!("NOTE the clipboard was busy") }
+    if !open(h) {
+        let by = clipboard_holder();
+        println!("NOTE the clipboard was busy: {by} has it open");
+        return HELD.lock().unwrap().push(by)
+    }
     unsafe {
         let _ = EmptyClipboard();
         let g = GlobalAlloc(GMEM_MOVEABLE, bytes.len()).unwrap();
@@ -166,13 +184,20 @@ fn to_front(h: HWND) {
         if on { let _ = AttachThreadInput(me, fg, false); }
     }
 }
+/// Windows leaves it off the screen though it is shown: so the app takes a window that hangs out of the way.
+fn cloaked(h: HWND) -> bool {
+    use windows::Win32::Graphics::Dwm::*;
+    let mut on = 0u32;
+    let _ = unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut on as *mut _ as *mut _, 4) };
+    on != 0
+}
 /// A window of the app's as big as the screen, on it now.
 fn overlay_shows(pid: u32) -> bool {
     struct Look { pid: u32, found: bool }
     unsafe extern "system" fn one(h: HWND, l: LPARAM) -> BOOL {
         let look = unsafe { &mut *(l.0 as *mut Look) };
         let mut r = RECT::default();
-        unsafe { if owner(h) == look.pid && IsWindowVisible(h).as_bool() && GetWindowRect(h, &mut r).is_ok() && r.right - r.left >= screen().0 { look.found = true } }
+        unsafe { if owner(h) == look.pid && IsWindowVisible(h).as_bool() && !cloaked(h) && GetWindowRect(h, &mut r).is_ok() && r.right - r.left >= screen().0 { look.found = true } }
         true.into()
     }
     let mut look = Look { pid, found: false };
@@ -724,38 +749,237 @@ fn items(t: &mut Try, files: &[std::path::PathBuf]) {
     t.say("no item under the mouse: the clipboard is as it was", now == "MINE" && s.iter().any(|l| l.contains("no item text")), format!("{now:?}, {s:?}"));
 }
 
-/// The overlay open and its thread stopped: the keys are another thread's, and go on.
-fn hung_open(t: &mut Try, item: &std::path::Path) {
-    let rescue = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_SPACE];
-    let back = |t: &Try, ms: u64| { let from = Instant::now(); while !t.playing() && from.elapsed() < Duration::from_millis(ms) { wait(10) } t.playing().then(|| from.elapsed().as_millis()) };
-    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
-    for (what, hung) in [("it is open", true), ("the key goes down", false)] {
+const RESCUE: [VIRTUAL_KEY; 4] = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_SPACE];
+/// Until the game has the front: after how many ms.
+fn back_in(t: &Try, ms: u64) -> Option<u128> {
+    let from = Instant::now();
+    while !t.playing() && from.elapsed() < Duration::from_millis(ms) { wait(10) }
+    t.playing().then(|| from.elapsed().as_millis())
+}
+/// As a player does, by its own key: only then does Windows let it have the front.
+fn by_its_key(t: &mut Try, what: &str) -> bool {
+    t.fresh();
+    combo(&[VK_SHIFT, VK_SPACE]);
+    let from = Instant::now();
+    while !t.ours() && from.elapsed() < Duration::from_millis(2000) { wait(10) }
+    wait(300);
+    let (ours, open, shows) = (t.ours(), is_open(t), overlay_shows(t.pid));
+    t.say(&format!("{what}: its own key opens the overlay, in front"), ours && open && shows, format!("open: {open}, on screen: {shows}, in front {}", who()));
+    ours && open
+}
+/// A click and a chat key, while the overlay's thread is still stopped.
+fn game_has_all(t: &mut Try, what: &str) {
+    go(OFF);
+    got();
+    click();
+    let g = got();
+    t.say(&format!("{what}: a click is the game's"), has(&g, "press") && has(&g, "let go") && t.playing(), format!("{g:?}, in front {}", who()));
+    combo(&[VK_F5]);
+    wait(500);
+    let g = got();
+    t.say(&format!("{what}: a chat key types in the game, once"), pastes(&g) == 1 && has(&g, "paste[/hideout]"), format!("{g:?}"));
+}
+/// Waits until it answers again, for at most so long: nothing of the time before comes up over the game, and its key works as ever.
+fn quiet_again(t: &mut Try, what: &str, ms: u64) {
+    let mut rose = BTreeSet::new();
+    let (from, mut there) = (Instant::now(), None);
+    said();
+    t.tell_now("state");
+    // Every look, not only the last: a window that opens and shuts again is one too many.
+    while there.is_none_or(|at: Instant| at.elapsed() < Duration::from_millis(1500)) && from.elapsed() < Duration::from_millis(ms) {
+        if !t.playing() { rose.insert(who()); }
+        if there.is_none() && said().iter().any(|l| l.contains("did state: ")) { there = Some(Instant::now()) }
+        wait(5);
+    }
+    said();
+    t.tell("state");
+    let state = said().into_iter().find(|l| l.contains("did state: ")).unwrap_or("no word from the app".into());
+    t.say(&format!("{what}: once it answers nothing opens, and the game keeps the front"), there.is_some() && state.contains("open=false active=false") && rose.is_empty(), format!("{state}, in front meanwhile {rose:?}"));
+    t.stuck(what);
+    // A window that came back and still takes the clicks.
+    game_has_all(t, &format!("{what}, once it answers"));
+    let up = by_its_key(t, &format!("{what}, afterwards"));
+    combo(&[VK_SHIFT, VK_SPACE]);
+    let took = back_in(t, 1500);
+    t.say(&format!("{what}, afterwards: the same key shuts it"), up && took.is_some(), format!("{took:?} ms, in front {}", who()));
+}
+/// The check key opens the check in front, and it's on screen.
+fn checks(t: &mut Try, what: &str) {
+    let from = Instant::now();
+    let mut s = vec![];
+    while from.elapsed() < Duration::from_millis(1500) && !(t.ours() && s.iter().any(|l: &String| l.starts_with("check: copied"))) { s.extend(said()); wait(10) }
+    let (ours, shows) = (t.ours(), overlay_shows(t.pid));
+    t.say(what, ours && shows && s.iter().any(|l| l.starts_with("check: copied")), format!("{s:?}, on screen: {shows}, in front {}", who()));
+}
+/// The overlay open and its thread stopped, then the rescue key. No key for an item: that is `hung_check`.
+fn hung_open(t: &mut Try) {
+    for (what, hung) in [("the overlay hangs while it is open", true), ("the overlay hangs as the rescue key goes down", false)] {
         t.fresh();
-        t.tell("open");
-        wait(500);
-        let open = is_open(t) && t.ours();
+        t.tell("restore on");
+        put_text(t.game, "MINE");
+        if !by_its_key(t, what) { continue }
         if hung { t.tell("hang 5000") } else { t.tell_now("hang 5000"); wait(30) }
-        combo(&rescue);
-        let took = back(t, 1500);
-        t.say(&format!("the overlay hangs while {what}: the rescue key gives the game its front back"), open && took.is_some(), format!("open before: {open}, after {took:?} ms, in front {}", who()));
+        let ours = t.ours();
+        combo(&RESCUE);
+        let took = back_in(t, 1500);
+        t.say(&format!("{what}: the rescue key gives the game its front back"), ours && took.is_some(), format!("ours before: {ours}, after {took:?} ms, in front {}", who()));
+        game_has_all(t, what);
+        wait(1000);
+        game_has_all(t, &format!("{what}, a second later"));
+        quiet_again(t, what, 8000);
+        let now = text(t.game);
+        t.say(&format!("{what}: the clipboard is put back"), now == "MINE", now);
+    }
+}
+/// The same with the check key pressed twice in the hang: it copies, and may not bring the stuck overlay up.
+fn hung_check(t: &mut Try, item: &std::path::Path) {
+    let what = "the overlay hangs, and the check key after the rescue key";
+    t.fresh();
+    t.tell("restore on");
+    put_text(t.game, "MINE");
+    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+    if !by_its_key(t, what) { return }
+    t.tell("hang 6000");
+    combo(&RESCUE);
+    let took = back_in(t, 1500);
+    t.say(&format!("{what}: the game has the front"), took.is_some(), format!("{took:?} ms, in front {}", who()));
+    for n in ["first", "second"] {
         got();
         combo(&[VK_CONTROL, letter('D')]);
         wait(600);
         let g = got();
-        t.say("and the check key still copies from the game", g.iter().filter(|k| *k == "+C").count() == 1, format!("{g:?}"));
-        combo(&[VK_F5]);
-        wait(500);
-        let g = got();
-        t.say("and a chat key still types in it", pastes(&g) == 1, format!("{g:?}"));
-        go(OFF);
-        click();
-        let g = got();
-        t.say("and a click is the game's", has(&g, "press") && t.playing(), format!("{g:?}, in front {}", who()));
-        wait(4500);
-        t.stuck("a hung overlay");
-        let open = is_open(t);
-        t.say("once it answers it isn't open over the game", !open && t.playing(), format!("open: {open}, in front {}", who()));
+        t.say(&format!("{what}: the {n} one copies once, and the game keeps the front"), g.iter().filter(|k| *k == "+C").count() == 1 && t.playing(), format!("{g:?}, in front {}", who()));
+        game_has_all(t, &format!("{what}, the {n} one"));
     }
+    quiet_again(t, what, 9000);
+    let now = text(t.game);
+    t.say(&format!("{what}: the clipboard is put back"), now == "MINE", now);
+    works_again(t, what);
+}
+/// The next check opens as ever.
+fn works_again(t: &mut Try, what: &str) {
+    t.fresh();
+    combo(&[VK_CONTROL, letter('D')]);
+    checks(t, &format!("{what}: the next check key opens the check"));
+    combo(&RESCUE);
+    let took = back_in(t, 1500);
+    t.say(&format!("{what}: and the rescue key shuts it"), took.is_some(), format!("{took:?} ms, in front {}", who()));
+    wait(300);
+}
+/// Nobody presses anything: the app itself sees that its overlay is stuck, and gives the game all back.
+fn hung_alone(t: &mut Try) {
+    let what = "the overlay hangs and nobody presses the rescue key";
+    t.fresh();
+    t.tell("restore on");
+    put_text(t.game, "MINE");
+    // As long as the longest step that was measured, with some to spare: that is no hang.
+    if !by_its_key(t, "a long step") { return }
+    t.tell("hang 700");
+    wait(1300);
+    let (ours, open) = (t.ours(), is_open(t));
+    t.say("a step of 0.7 s is no hang: the overlay stays open and in front", ours && open, format!("open: {open}, in front {}", who()));
+    combo(&[VK_SHIFT, VK_SPACE]);
+    back_in(t, 1500);
+    if !by_its_key(t, what) { return }
+    t.tell_now("hang 6000");
+    let took = back_in(t, 3000);
+    t.say(&format!("{what}: the game has the front within 2 s"), took.is_some_and(|ms| ms <= 2000), format!("{took:?} ms, in front {}", who()));
+    game_has_all(t, what);
+    quiet_again(t, what, 9000);
+    // During play, with the mouse on a place of the dock: that comes back by itself, with no key.
+    let what = "the overlay hangs with the mouse on the dock";
+    t.fresh();
+    t.tell("areas on");
+    go(TAKES);
+    t.tell_now("hang 5000");
+    wait(2000);
+    got();
+    click();
+    let g = got();
+    t.say(&format!("{what}: after two seconds a click there is the game's"), has(&g, "press") && t.playing(), format!("{g:?}, in front {}", who()));
+    go(OFF);
+    go(TAKES);
+    click();
+    let g = got();
+    t.say(&format!("{what}: also when the mouse comes back"), has(&g, "press") && t.playing(), format!("{g:?}"));
+    go(OFF);
+    wait(4500);
+    said();
+    go(TAKES);
+    wait(300);
+    click();
+    let (g, s) = (got(), said());
+    t.say(&format!("{what}: once it answers the place is on screen and works again"), has(&s, "rig click 1") && !has(&g, "press") && overlay_shows(t.pid) && t.playing(), format!("app {s:?}, game {g:?}, on screen: {}", overlay_shows(t.pid)));
+    t.tell("areas off");
+    t.fresh();
+    t.stuck(what);
+}
+/// It answers the check key, and hangs on the item itself, with the overlay open or about to.
+fn hung_item(t: &mut Try, item: &std::path::Path) {
+    for (what, rescue) in [("the item itself hangs the overlay", false), ("the item itself hangs the overlay, and the rescue key", true)] {
+        t.fresh();
+        t.tell("restore on");
+        put_text(t.game, "MINE");
+        *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+        t.tell("slow 6000");
+        combo(&[VK_CONTROL, letter('D')]);
+        // Either is right: it hangs on the item before it has said that it's there, or just after.
+        let (from, mut opened) = (Instant::now(), false);
+        while from.elapsed() < Duration::from_millis(if rescue { 400 } else { 2000 }) { opened |= t.ours(); wait(5) }
+        if rescue { combo(&RESCUE); wait(300) }
+        t.say(&format!("{what}: the game has the front"), t.playing(), format!("in front {}; the overlay had opened before: {opened}", who()));
+        game_has_all(t, what);
+        // Else the item never came, and nothing hung.
+        said();
+        t.tell("state");
+        let hangs = !said().iter().any(|l| l.contains("did state: "));
+        t.say(&format!("{what}: it hung all the while"), hangs, "");
+        quiet_again(t, what, 9000);
+        let now = text(t.game);
+        t.say(&format!("{what}: the clipboard is put back"), now == "MINE", now);
+        works_again(t, what);
+    }
+}
+/// The overlay's thread stops while the game is played. Keys for an item, and the overlay's own.
+fn hung_play(t: &mut Try, other: HWND, item: &std::path::Path) {
+    let what = "the app hangs during play";
+    t.fresh();
+    t.tell("restore on");
+    put_text(t.game, "MINE");
+    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+    // A short one: the answer still comes in time.
+    t.tell_now("hang 300");
+    wait(30);
+    combo(&[VK_CONTROL, letter('D')]);
+    checks(t, "the app is busy for 0.3 s: the check key opens the check all the same");
+    combo(&RESCUE);
+    back_in(t, 1500);
+    wait(300);
+    t.fresh();
+    t.tell("hang 5500");
+    for (key, name) in [(&[VK_CONTROL, letter('D')][..], "the check key"), (&[VK_SHIFT, VK_SPACE][..], "the overlay's key"), (&[VK_CONTROL, letter('D')][..], "the check key again")] {
+        combo(key);
+        wait(300);
+        t.say(&format!("{what}: {name} leaves the game its front"), t.playing(), format!("in front {}", who()));
+        game_has_all(t, &format!("{what}, after {name}"));
+    }
+    quiet_again(t, what, 9000);
+    let now = text(t.game);
+    t.say(&format!("{what}: the clipboard is put back"), now == "MINE", now);
+    works_again(t, what);
+
+    let what = "the app hangs, and the player goes to another program after the check key";
+    t.fresh();
+    t.tell("hang 1500");
+    combo(&[VK_CONTROL, letter('D')]);
+    wait(100);
+    to_front(other);
+    let (from, mut left) = (Instant::now(), String::new());
+    while from.elapsed() < Duration::from_millis(3000) { if front() != other { left = who() } wait(10) }
+    let open = is_open(t);
+    t.say(&format!("{what}: it keeps the front, and nothing of ours is over it"), left.is_empty() && !open && !overlay_shows(t.pid), format!("open: {open}, in front meanwhile {left:?}"));
+    t.fresh();
+    t.stuck(what);
 }
 /// The game hangs, or a program that copied something: the app's keys are heard all the same.
 fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
@@ -778,21 +1002,51 @@ fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
     wait(4000);
     t.stuck("a hung game");
 
+    // Without a key of ours: what Windows itself, or another program, makes of a promise nobody keeps.
+    t.fresh();
+    promise(other);
+    hang(other, 3500);
+    let (opened, emptied, by) = copy_beside_a_promise(t.game);
+    let what = "a program that promised a text hangs, and no key of ours: another program than this app holds the clipboard, or nobody";
+    let saw = format!("a copy of the stand-in's own got it after {opened:?} ms, held till then by {by:?}, and had it empty after {emptied:?} ms more");
+    // This app opens it without saying who, as others may.
+    if by.contains("a program that doesn't say") { println!("UNPROVEN {what}: {saw}. `front.exe clipboard` does the same without the app") } else { t.say(what, !by.iter().any(|b| b.starts_with("woke")), saw) }
+    wait(3500);
+
     // It only promises a text, and Windows waits for it as somebody reads it.
     t.tell("restore on");
     t.fresh();
-    if open(other) { unsafe { let _ = EmptyClipboard(); let _ = SetClipboardData(TEXT, None); let _ = CloseClipboard(); } }
+    promise(other);
     hang(other, 4500);
+    HELD.lock().unwrap().clear();
     combo(&[VK_CONTROL, letter('D')]);
     wait(900);
     let (g, s) = (got(), said());
-    t.say("a program that promised a text hangs: the check key copies from the game, and the item arrives", g.iter().filter(|k| *k == "+C").count() == 1 && s.iter().any(|l| l.contains("can't be kept")) && s.iter().any(|l| l.starts_with("check: copied")), format!("{s:?}, {g:?}"));
+    let copied = g.iter().filter(|k| *k == "+C").count() == 1;
+    let kept = s.iter().any(|l| l.contains("can't be kept"));
+    let what = "a program that promised a text hangs: the check key copies from the game, and the item arrives";
+    if !not_ours(&s, what) { t.say(what, copied && kept && s.iter().any(|l| l.starts_with("check: copied")), format!("{s:?}, {g:?}")) } else { t.say("a program that promised a text hangs: the check key copies from the game", copied && kept, format!("{s:?}, {g:?}")) }
+    // The check may be open now, and a chat key is the game's.
+    combo(&RESCUE);
+    back_in(t, 1500);
     wait(4000);
     t.stuck("a hung program");
+    // The game's own copy took the place of the promise: a new one, and only the chat key.
+    t.fresh();
+    promise(other);
+    hang(other, 3500);
+    HELD.lock().unwrap().clear();
+    combo(&[VK_F5]);
+    wait(1200);
+    let (g, s) = (got(), said());
+    let what = "a program that promised a text hangs: a chat key types in the game, once";
+    if !not_ours(&s, what) { t.say(what, pastes(&g) == 1 && has(&g, "paste[/hideout]") && s.iter().any(|l| l.contains("can't be kept")), format!("{g:?}, {s:?}")) }
+    wait(3000);
+    t.stuck("a hung program and a chat key");
 
     // And one after the other.
     t.fresh();
-    if open(other) { unsafe { let _ = EmptyClipboard(); let _ = SetClipboardData(TEXT, None); let _ = CloseClipboard(); } }
+    promise(other);
     hang(other, 4000);
     combo(&[VK_CONTROL, letter('D')]);
     let first = hears("Ctrl + D");
@@ -801,6 +1055,8 @@ fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
     let next = hears("F5");
     t.say("a program that promised a text hangs: the keys after one another are heard at once", first < AT_ONCE && next < AT_ONCE, format!("the check key {first} ms, F5 {next} ms"));
     wait(4500);
+    combo(&RESCUE);
+    back_in(t, 1500);
     put_text(t.game, "");
     t.fresh();
     combo(&[VK_F5]);
@@ -808,6 +1064,42 @@ fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
     let g = got();
     t.say("once it answers a chat key types again", pastes(&g) == 1, format!("{g:?}"));
     t.stuck("a promised text");
+}
+/// A text that is only made when somebody asks for it.
+fn promise(by: HWND) {
+    if !open(by) { return println!("NOTE nothing was promised: {} has the clipboard open", clipboard_holder()) }
+    unsafe { let _ = EmptyClipboard(); let _ = SetClipboardData(TEXT, None); let _ = CloseClipboard(); }
+}
+/// As the game copies, with nobody's help: ms until the clipboard is open, ms until it is empty, and who had it till then.
+fn copy_beside_a_promise(game: HWND) -> (Option<u128>, Option<u128>, BTreeSet<String>) {
+    let (h, (tx, rx)) = (game.0 as isize, mpsc::channel());
+    // On a thread of its own: if Windows waits for the hung program, this test doesn't.
+    std::thread::spawn(move || unsafe {
+        let from = Instant::now();
+        while OpenClipboard(Some(HWND(h as *mut _))).is_err() {
+            let _ = tx.send(Err(clipboard_holder()));
+            if from.elapsed() > Duration::from_secs(6) { return }
+            wait(2);
+        }
+        let _ = tx.send(Ok(from.elapsed().as_millis()));
+        let from = Instant::now();
+        let _ = EmptyClipboard();
+        let _ = CloseClipboard();
+        let _ = tx.send(Ok(from.elapsed().as_millis()));
+    });
+    let (mut took, mut by) = (vec![], BTreeSet::new());
+    while took.len() < 2 && let Ok(m) = rx.recv_timeout(Duration::from_secs(7)) { match m { Ok(ms) => took.push(ms), Err(who) => { by.insert(who); } } }
+    (took.first().copied(), took.get(1).copied(), by)
+}
+/// The stand-in couldn't copy, or the app couldn't write its line, for another program had the clipboard: that is said, and no fault of the app's.
+fn not_ours(s: &[String], what: &str) -> bool {
+    let mut by = std::mem::take(&mut *HELD.lock().unwrap());
+    by.extend(s.iter().filter_map(|l| l.split_once("the clipboard is held open by ").map(|l| l.1.to_string())));
+    // This app opens it without saying who: only a name of another program clears it.
+    let named = by.iter().any(|b| b != "a program that doesn't say" && !b.starts_with("woke") && !b.starts_with("acts"));
+    let ours = s.iter().any(|l| l.contains("the clipboard is open in this app"));
+    if named && !ours { println!("UNPROVEN {what}: another program had the clipboard open, {by:?}") }
+    named && !ours
 }
 fn is_open(t: &mut Try) -> bool { said(); t.tell("state"); said().iter().any(|l| l.contains("did state: ") && l.contains("active=true")) }
 /// The overlay opens, and Windows leaves the front with the game.
@@ -1023,7 +1315,7 @@ fn lies_over(pid: u32, at: (i32, i32, i32, i32)) -> bool {
     unsafe extern "system" fn one(h: HWND, l: LPARAM) -> BOOL {
         let look = unsafe { &mut *(l.0 as *mut Look) };
         let mut r = RECT::default();
-        unsafe { if owner(h) == look.pid && IsWindowVisible(h).as_bool() && GetWindowRect(h, &mut r).is_ok() && (r.left, r.top, r.right - r.left, r.bottom - r.top) == look.at { look.found = true } }
+        unsafe { if owner(h) == look.pid && IsWindowVisible(h).as_bool() && !cloaked(h) && GetWindowRect(h, &mut r).is_ok() && (r.left, r.top, r.right - r.left, r.bottom - r.top) == look.at { look.found = true } }
         true.into()
     }
     let mut look = Look { pid, at, found: false };
@@ -1240,7 +1532,7 @@ fn toolkit(t: &mut Try) {
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 15] = [
+const PARTS: [(&str, Part); 19] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -1250,7 +1542,11 @@ const PARTS: [(&str, Part); 15] = [
     ("item-keys", |t, _, files| items(t, files)),
     ("refused-front", |t, other, _| refused(t, other)),
     ("refused-by-windows", |t, other, files| refused_by_windows(t, other, &files[0])),
-    ("hung-open", |t, _, files| hung_open(t, &files[0])),
+    ("hung-open", |t, _, _| hung_open(t)),
+    ("hung-check", |t, _, files| hung_check(t, &files[0])),
+    ("hung-alone", |t, _, _| hung_alone(t)),
+    ("hung-item", |t, _, files| hung_item(t, &files[0])),
+    ("hung-play", |t, other, files| hung_play(t, other, &files[0])),
     ("hung-game", |t, other, files| hung_others(t, other, &files[0])),
     ("same-name", |t, _, _| same_name(t)),
     ("other-program", |t, other, files| went_elsewhere(t, other, &files[0])),

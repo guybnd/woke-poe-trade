@@ -17,6 +17,7 @@ import { Session, within } from './session.mjs'
 import { KNOWS_TEST, OPEN, STOPS, TEST, badFolder, badMoment, changed, filters, inside, look, mayStart, real, unnamed } from './safe.mjs'
 import game from './parts/game.mjs'
 import keys from './parts/keys.mjs'
+import hungPage from './parts/hung-page.mjs'
 import reads from './parts/reads.mjs'
 import stops from './parts/stops.mjs'
 import others from './parts/windows.mjs'
@@ -42,7 +43,7 @@ import builds from './parts/builds.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...mapMods, ...itemInfo, ...scanResults, ...smallTools, ...builds, ...ctrlSpace]
+export const AREAS = [...stops, ...game, ...keys, ...hungPage, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...mapMods, ...itemInfo, ...scanResults, ...smallTools, ...builds, ...ctrlSpace]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {
