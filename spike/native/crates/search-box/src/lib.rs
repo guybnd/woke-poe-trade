@@ -104,6 +104,8 @@ pub struct SearchBox {
     asking: Option<Task<()>>,
     /// Which of a unique's variants, and which of its Foulborn kinds.
     variant: Option<String>,
+    /// The version whose row is under the pointer: its tooltip shows until it leaves.
+    over: Option<String>,
     foul: Option<Option<String>>,
     /// A card's table rows opened to their tiers, and its tables unfolded.
     ladders: HashSet<(usize, usize)>,
@@ -148,7 +150,7 @@ impl SearchBox {
         ];
         SearchBox {
             given: None, model: Model::default(), field, popups, up: false, by: By::Click, own: String::new(), corrupted: Corrupted::Any, cog: false, finding: None, again: false, queue: vec![], _tick: None,
-            detail: None, reading: None, then: HashMap::new(), asking: None, variant: None, foul: None, ladders: HashSet::new(), unfolded: HashSet::new(), tip: None, placed: None, root: cx.focus_handle(), list: ScrollHandle::new(), cog_list: ScrollHandle::new(), side: ScrollHandle::new(), moved: false, refocus: false,
+            detail: None, reading: None, then: HashMap::new(), asking: None, variant: None, over: None, foul: None, ladders: HashSet::new(), unfolded: HashSet::new(), tip: None, placed: None, root: cx.focus_handle(), list: ScrollHandle::new(), cog_list: ScrollHandle::new(), side: ScrollHandle::new(), moved: false, refocus: false,
             held: None, tail: Tail::Gone, opens: woke_base::time::now_ms() as usize % 8, checking: None, ran_again: None, kept: view::kept(&Value::Null), screen: size(px(0.), px(0.)), drawn: Rc::default(), drag: None, _heard,
         }
     }
@@ -317,7 +319,7 @@ impl SearchBox {
         let e = self.model.entry().cloned();
         let same = self.detail.as_ref().map(|d| &d.id) == e.as_ref().map(|e| &e.id);
         if !same {
-            (self.detail, self.reading, self.variant, self.foul) = (None, None, None, None);
+            (self.detail, self.reading, self.variant, self.over, self.foul) = (None, None, None, None, None);
             self.ladders.clear();
             self.unfolded.clear();
             self.side.set_offset(Default::default());

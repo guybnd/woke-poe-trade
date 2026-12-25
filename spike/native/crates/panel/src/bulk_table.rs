@@ -23,6 +23,7 @@ use woke_net::trade::ratelimit::wait_named;
 use woke_price::actions::number;
 use woke_ui::text_input::{Field, FieldEvent, wheel};
 use woke_ui::look;
+use woke_ui::parts::look::PANEL_2;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
@@ -423,12 +424,12 @@ impl BulkTable {
         let cell = || div().flex_none().px(px(8.));
         // A line of its own would move the rows under the mouse.
         let seller = div().placed("bulk-seller").flex_1().min_w_0().px(px(8.)).truncate().map(|d| match &self.note {
-            Some(n) => d.text_color(FG).tooltip(tip(n.clone())).children(woke_ui::places::word(|| n.clone())).child(n.clone()),
-            None => d.child("Seller"),
+            Some(n) => d.num(SM).text_color(FG).tooltip(tip(n.clone())).children(woke_ui::places::word(|| n.clone())).child(n.clone()),
+            None => d.child("SELLER"),
         });
-        div().flex().w_full().items_center().h(look::tall(21.)).border_b_1().border_color(LINE_STRONG).num(MD).text_color(DIM)
-            .child(cell().w(look::wide(EACH)).child("Each")).child(cell().w(look::wide(STOCK)).flex().justify_end().child("Stock")).child(seller)
-            .child(cell().w(look::wide(LISTED)).flex().justify_end().child(div().placed("listed").child("Listed")
+        div().flex().w_full().items_center().h(look::tall(21.)).bg(PANEL_2).border_b_1().border_color(LINE_STRONG).num(XS).spaced(0.06).font_weight(gpui::FontWeight::MEDIUM).text_color(FAINT)
+            .child(cell().w(look::wide(EACH)).child("EACH")).child(cell().w(look::wide(STOCK)).flex().justify_end().child("STOCK")).child(seller)
+            .child(cell().w(look::wide(LISTED)).flex().justify_end().child(div().placed("listed").child("LISTED")
                 .tooltip(tip("When the offer was listed. Green: under an hour. Yellow: over a day. Red: over a week."))))
     }
 

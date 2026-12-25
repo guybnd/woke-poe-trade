@@ -1,12 +1,37 @@
 //! PoE 2: your public tabs as the background syncs them, a point of the chart a
 //! sync, and what has a price in them as your listings. Ported from
 //! net-worth/poe2-stash-store.ts and poe2-ledger-store.ts.
-use super::files::Against;
+use super::files::{Against, Shown2};
+use crate::baseline::{Baseline, Diff, diff};
+use crate::ledger::{add_gain, gain_of};
 use super::*;
 use crate::poe2::Sync;
 use woke_net::prices::units::PriceUnit;
 
 const AGAIN: i64 = 2000;
+
+impl Full {
+    fn show_two(&mut self) { if let Some(s) = Shown2::of(self, self.two.shown.as_deref()) { self.two.shown = Some(s) } }
+    /// What came and went with a sync, against the one before: kept, as PoE 1's reads are, so that older ones can be looked at too.
+    fn came_two(&mut self, p: &poe2::Point, before: Option<i64>, cx: &mut Cx<NetWorth>) {
+        // One that can't be read now is never written over.
+        if !(self.ledger.load(cx) & self.gains.load(cx) & self.base.load(cx) & self.tabs.load(cx)) { return }
+        let (Some(rows), Some(of)) = (&self.two.rows, &self.two.of) else { return };
+        let worth = rows.worth();
+        let known = before.filter(|b| self.tabs.get().as_deref() == Some(&*b.to_string()));
+        if let (Some(since), Some(base), Some(net)) = (known, self.base.get(), p.gain.flatten()) {
+            let prefs = crate::prefs::Prefs { prices: of.mine.clone(), ignored: of.out.clone(), ..Default::default() };
+            // The line's own number, which counts what each was worth at the same prices.
+            let d = Diff { net_chaos: net, ..diff(base, &worth, &prefs, p.at) };
+            let gain = gain_of(&d, Some(since), p.divine, p.divine);
+            self.gains.update(cx, move |g| add_gain(&mut g.edit().0, gain.clone()));
+            self.ledger.update(cx, move |l| l.edit().add_diff(&d));
+        }
+        let (base, at) = (Baseline::of(&worth), p.at.to_string());
+        self.base.update(cx, move |b| *b = Some(base.clone()));
+        self.tabs.update(cx, move |t| *t = Some(at.clone()));
+    }
+}
 
 impl NetWorth {
     /// Goes on with what a finished sync or a window needs.
@@ -21,9 +46,10 @@ impl NetWorth {
             f.two.asked_points = true;
             self.points_of_two(key, Value::Null, cx);
         } else if let (Some(at), Some(points), Some(rows), None, true) = (done, &f.two.points, &f.two.rows, f.two.adding, priced) && !points.iter().any(|p| p.at == at) {
-            let scope = f.two.sync.as_ref().and_then(|s| s.status.scope());
+            let scope = f.two.sync.as_ref().and_then(|s| s.scope());
             let p = poe2::Point::of(at, rows, divine, scope, exalt).since(points);
             f.two.adding = Some(at);
+            f.came_two(&p, points.iter().rfind(|b| b.at < at).map(|b| b.at), cx);
             self.points_of_two(key, serde_json::to_value(p).unwrap_or_default(), cx);
         } else { self.light(cx) }
         self.show(cx);
@@ -31,11 +57,14 @@ impl NetWorth {
     /// Before a window draws it.
     pub(super) fn set_against(&mut self, now: i64) {
         let looked = self.looked_at();
-        let Some(two) = self.full().map(|f| &mut f.two) else { return };
-        let (true, Some(rows), Some(points)) = (looked, &two.rows, &two.points) else { two.against = None; return };
-        let (day, st) = (woke_clock::day_start(now), two.sync.as_ref().map(|s| &s.status));
-        let (scope, read_at) = (st.and_then(|s| s.scope()), st.and_then(|s| s.read_at));
+        let Some(f) = self.full() else { return };
+        let two = &mut f.two;
+        if !looked || two.points.is_none() { (two.against, two.shown) = (None, None); return }
+        let (Some(rows), Some(points)) = (&two.rows, &two.points) else { two.against = None; return f.show_two() };
+        let (day, sync) = (woke_clock::day_start(now), two.sync.as_ref());
+        let (scope, read_at) = (sync.and_then(|s| s.scope()), sync.and_then(|s| s.status.read_at));
         if !two.against.as_ref().is_some_and(|a| a.is_of(rows, points, &scope, read_at, day)) { two.against = Some(Arc::new(Against::of(rows, points, scope, read_at, day))) }
+        f.show_two();
     }
     /// What moving prices did to what you held, over the hours' windows: a move
     /// counts for the part of its stretch whose time does.
@@ -112,9 +141,10 @@ impl NetWorth {
         if sync.league != *league { return }
         self.two_off = false;
         let Some(f) = self.open(cx) else { return };
-        let sync = match &f.two.sync { Some(was) => sync.over(&was.items), None => sync };
+        let sync = match &f.two.sync { Some(was) => sync.over(&was.items).over_left(&was.left), None => sync };
         if !f.two.of.as_ref().is_some_and(|o| Arc::ptr_eq(&o.items, &sync.items)) { (f.two.rows, f.two.of) = (None, None) }
-        let read = poe2::listed(&sync);
+        // What you have up stays as it was until you picked: some of it may not count.
+        let read = poe2::listed(&sync).filter(|_| !sync.needs_pick());
         if let Some(f) = self.full() { (f.two.heard, f.two.again) = (true, None); (f.two.on, f.two.sync, f.two.adding, f.two.asked_points) = (Some(true), Some(sync), None, f.two.points.is_some()) }
         // What has a price is up for sale, first seen by the first sync that had it.
         if let Some((at, listings)) = read { self.merge(&league, listed::Read { at, listings, more: false }, cx) }
@@ -125,6 +155,25 @@ impl NetWorth {
             Ok(_) if on => { me.ask_two(false, cx); me.kinds_of_two(None, cx) }
             Ok(_) => me.heard_two(json!({ "off": true }), cx),
             Err(e) => me.tell(&format!("Couldn't change that: {e}"), None, cx),
+        });
+    }
+    /// Which tabs count from now on, in the sums and in Listed. `says`: a note, which can take it back.
+    pub(super) fn pick_two(&mut self, to: poe2::Choice, says: Option<String>, cx: &mut Cx<Self>) {
+        let key = self.whose(cx);
+        let Some(sync) = self.full().and_then(|f| f.two.sync.as_mut()).filter(|s| s.can_pick()) else { return };
+        // At once, so that another click goes on from this one.
+        let was = sync.choice.replace(Some(to.clone())).flatten();
+        // What counts is on its way.
+        if was.is_none() && let Some(f) = self.full() { f.two.heard = false }
+        let args = json!({ "league": *key.1, "out": to.out, "known": to.known });
+        cx.ask_later(Lane::Files, "poe2-stash-tabs", args, move |said, me, cx| {
+            if me.whose(cx) != key { return }
+            match said {
+                Ok(_) => if let Some(t) = says { me.tell(&t, was.map(|w| Do::CountTabs(w, None)), cx) },
+                Err(e) => { if let Some(s) = me.full().and_then(|f| f.two.sync.as_mut()) { s.choice = Some(was) } me.tell(&format!("Couldn't change that: {e}"), None, cx) }
+            }
+            me.ask_two(false, cx);
+            me.show(cx);
         });
     }
     /// The kinds a sync leaves out. `set`: from now on, and out of what is shown at once.
@@ -144,6 +193,6 @@ impl NetWorth {
     /// With nothing looking, only how the sync goes is kept.
     fn light(&mut self, _cx: &mut Cx<Self>) {
         if self.looked_at() { return }
-        if let Some(f) = self.full() && f.two.adding.is_none() && !f.two.owes_point() { (f.two.rows, f.two.of, f.two.heard) = (None, None, false); if let Some(s) = &mut f.two.sync { s.items = Arc::default() } }
+        if let Some(f) = self.full() && f.two.adding.is_none() && !f.two.owes_point() { (f.two.rows, f.two.of, f.two.heard) = (None, None, false); f.two.left = None; if let Some(s) = &mut f.two.sync { (s.items, s.left) = (Arc::default(), Arc::default()) } }
     }
 }

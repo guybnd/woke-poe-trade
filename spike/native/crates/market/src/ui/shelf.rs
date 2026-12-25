@@ -10,6 +10,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use woke_net::js;
 use woke_net::prices::list::List;
+use woke_net::prices::past::days_text;
 use woke_net::prices::trust::{skip_thin_title, thin_mark};
 use woke_net::prices::units::{Show, bulk_per_divine};
 use woke_panel::chart::patches;
@@ -33,12 +34,14 @@ pub(super) struct Asked { rows: Same<Vec<Price>>, kind: Arc<str>, typed: String,
 pub(super) struct Else { list: Same<List>, groups: Same<Vec<Group>>, extras: Same<Extras>, typed: String, kind: Arc<str> }
 
 const NO_LINE: &str = "No saved price from the start of this range: the app wasn't running then, or the item is new.";
+const NO_SAVED: &str = "This app has a price of it for today only. It saves one each day you play.";
 const NO_DAYS: &str = "poe.ninja has too few prices for this item.";
 /// The range's words, as its button and the column's head say them.
-fn range_title(r: Range) -> String { format!("{}: {}", r.long(), if r.saved() { "from the prices this app saved" } else { "from poe.ninja's daily prices" }) }
-fn head_title(r: Range) -> String {
+/// `poe2`: poe.ninja has no days of prices there that can be used, so the app writes down one a day.
+fn range_title(r: Range, poe2: bool) -> String { format!("{}: {}", r.long(), if r.saved() || poe2 { "from the prices this app saved" } else { "from poe.ninja's daily prices" }) }
+fn head_title(r: Range, poe2: bool) -> String {
     let long = r.long().to_lowercase();
-    if r.saved() { format!("Price line and change over the {long}, from the prices this app saves about every 30 minutes.") } else { format!("poe.ninja's price line and change over the {long}.") }
+    if r.saved() { format!("Price line and change over the {long}, from the prices this app saves about every 30 minutes.") } else if poe2 { format!("Price line and change over the {long}, from the prices this app saves each day you play. Days without one are left out.") } else { format!("poe.ninja's price line and change over the {long}.") }
 }
 /// Its game art, or its first item's that has any.
 fn category_art(c: &Category, size: f32) -> AnyElement { item::first_art(c.art.iter().flat_map(|n| [named_of(&c.kind, n, ""), Named::new(n.to_string())]), size, THING) }
@@ -93,7 +96,7 @@ impl MarketWindow {
         let (me, sure) = (cx.weak_entity(), p.sure);
         div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).p(px(8.))
             .child(div().placed("filter").flex_1().min_w(px(160.)).child(search(&self.filter, 0., w, cx)))
-            .child(div().placed("range-is").flex_none().child(segmented("range", p.range, &Range::ALL.map(|r| (r, r.id(), None, ACCENT)), does(Do::Range)).min_h(woke_ui::look::row_height())).tooltip(tip(range_title(p.range))))
+            .child(div().placed("range-is").flex_none().child(segmented("range", p.range, &Range::ALL.map(|r| (r, r.id(), None, ACCENT)), does(Do::Range)).min_h(woke_ui::look::row_height())).tooltip(tip(range_title(p.range, s.poe2))))
             .children(gems)
             .child(chip_button("skip-thin", sure).min_h(woke_ui::look::row_height()).child("Skip low confidence").tooltip(tip(skip_thin_title(s.poe2))).on_click(move |_, _, cx| { let _ = me.update(cx, |this, _| this.shelf_does(Do::Sure(!sure))); }))
             .into_any_element()
@@ -136,7 +139,7 @@ impl MarketWindow {
     }
     fn shelf_rows(&mut self, s: &Arc<Shown>, x: &Shelf, label: &str, found: Rc<Vec<usize>>, typed: &str, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let p = &s.picks;
-        let cols = [Col::new("name", "Name").up_first(), Col::new("value", "Value").wide(104.).right(), Col::new("change", p.range.long()).wide(136.).right().title(head_title(p.range))];
+        let cols = [Col::new("name", "Name").up_first(), Col::new("value", "Value").wide(104.).right(), Col::new("change", p.range.long()).wide(136.).right().title(head_title(p.range, s.poe2))];
         let sort = { let me = cx.weak_entity(); on(move |to: Sort, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, _| this.shelf_does(Do::Sort(By::of(to.by)))); }) };
         let head = self.shelf.heads(&cols, Sort { by: p.sort.id(), down: p.desc }, sort).into_any_element();
         if found.is_empty() {
@@ -155,7 +158,7 @@ impl MarketWindow {
             let Some(x) = &draw.shelf else { return div().into_any_element() };
             let Some(r) = x.rows.get(all[l.i]) else { return div().into_any_element() };
             let more = { let (s, at) = (draw.clone(), all[l.i]); move || links(&s, at) };
-            names(l.cells([name(&x.kind, r, draw.poe2), value(r, &draw), trend(r, &draw, x.reading)]), about(&x.kind, r, draw.picks.range), &popups, more).into_any_element()
+            names(l.cells([name(&x.kind, r, draw.poe2), value(r, &draw), trend(r, &draw, x.reading)]), about(&x.kind, r), &popups, more).into_any_element()
         }).tall(tall).key(move |i| x_keys.rows.get(keys[i]).map_or_else(Default::default, |r| format!("{}|{}|{}", x_keys.kind, r.name, r.variant).into()));
         vec![head, self.shelf.rows("prices", &cols, rows, w, cx).flex_1().min_h_0().into_any_element()]
     }
@@ -169,7 +172,7 @@ impl MarketWindow {
             let found = self.found_rows(s, x, &typed);
             let (Some(at), Some(place)) = (found.get(i).copied(), self.shelf.place(i)) else { return true };
             let Some(r) = x.rows.get(at) else { return true };
-            item::menu(&about(&x.kind, r, s.picks.range), links(s, at), gpui::point(place.left() + px(24.), place.bottom()), &self.at.popups, w, cx);
+            item::menu(&about(&x.kind, r), links(s, at), gpui::point(place.left() + px(24.), place.bottom()), &self.at.popups, w, cx);
             return true;
         }
         self.shelf.key(e, w, cx)
@@ -182,7 +185,11 @@ fn links(s: &Shown, at: usize) -> Vec<Entry> {
     let off = page.is_none();
     vec![entry("Open on poe.ninja", on(move |(), _: &mut Window, cx: &mut App| if let Some(p) = &page { woke_ui::open_link(p, cx) })).sign('\u{f35d}').off(off).into()]
 }
-fn about(kind: &str, r: &Price, range: Range) -> Named { named_of(kind, &r.name, &r.variant).note(browse::note(r, range)) }
+/// Its tooltip says how its price moved; one with no price says that.
+fn about(kind: &str, r: &Price) -> Named {
+    let of = named_of(kind, &r.name, &r.variant);
+    if r.est || r.chaos.is_none() { of.note(browse::NO_PRICE) } else { of }
+}
 fn name(kind: &str, r: &Price, poe2: bool) -> AnyElement {
     let words = if browse::two_lines(kind, &r.variant, poe2) {
         named(line(r.name.to_string(), rarity(kind)), Some(div().truncate().text_color(DIM).child(r.variant.to_string()).into_any_element()))
@@ -202,11 +209,14 @@ fn trend(r: &Price, s: &Shown, reading: bool) -> AnyElement {
     if r.est { return small("est.").tooltip(tip(ESTIMATE)).into_any_element() }
     if r.chaos.is_none() { return div().into_any_element() }
     let Some(change) = r.change else {
-        return if reading { small("…").into_any_element() } else { small("Not enough data").tooltip(tip(if s.picks.range.saved() { NO_LINE } else { NO_DAYS })).into_any_element() };
+        return if reading { small("…").into_any_element() } else { small("Not enough data").tooltip(tip(if s.picks.range.saved() { NO_LINE } else if s.poe2 { NO_SAVED } else { NO_DAYS })).into_any_element() };
     };
     let moments = match r.times[..] { [from, .., to] => patches(s.poe2, from, to).into_iter().map(|m| Moment { at: m.at, tip: m.title, seen: false }).collect(), _ => vec![] };
-    let line = (r.line.len() > 1).then(|| div().flex_none().w(woke_ui::look::wide(64.)).h(px(20.)).child(marked("line", Spark { values: r.line.clone(), times: r.times.clone(), moments, levels: vec![] })));
-    div().flex().items_center().justify_end().gap(px(8.)).children(line).child(delta(Some(change / 100.)).min_w(woke_ui::look::wide(51.)).flex().justify_end()).into_any_element()
+    // As wide as the part of the time it covers: what came before isn't known, and stays empty.
+    let part = match (r.short, s.picks.range.days()) { (Some(n), Some(of)) => n as f32 / of as f32, _ => 1. };
+    let line = (r.line.len() > 1).then(|| div().flex_none().w(woke_ui::look::wide(64.)).h(px(20.)).flex().justify_end().child(div().h_full().w(relative(part)).child(marked("line", Spark { values: r.line.clone(), times: r.times.clone(), moments, levels: vec![] }))));
+    let short = r.short.map(|n| div().placed("short").flex_none().num(XS).text_color(FAINT).child(format!("{n}d")).tooltip(tip(format!("Over {}: there is no older price of it for this time", days_text(n)))));
+    div().flex().items_center().justify_end().gap(px(8.)).children(line).children(short).child(delta(Some(change / 100.)).min_w(woke_ui::look::wide(51.)).flex().justify_end()).into_any_element()
 }
 fn foot(s: &Shown, x: &Shelf, shown: usize, age: impl IntoElement) -> AnyElement {
     let (all, est) = (x.rows.len(), x.rows.iter().filter(|r| r.est).count());

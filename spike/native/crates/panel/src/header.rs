@@ -43,7 +43,8 @@ pub fn rarity_colour(r: Option<ItemRarity>) -> Rgba {
         Some(ItemRarity::Magic) => MAGIC,
         Some(ItemRarity::Rare) => RARE,
         Some(ItemRarity::Unique) => c(0xd98a4a),
-        _ => NORMAL,
+        Some(ItemRarity::Normal) => NORMAL,
+        _ => FG,
     }
 }
 

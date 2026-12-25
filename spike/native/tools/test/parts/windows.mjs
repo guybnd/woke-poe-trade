@@ -9,7 +9,8 @@ import { PINK } from '../site.mjs'
 import { sleep } from '../session.mjs'
 import { searchUp } from './ctrl-space.mjs'
 import { LIB, filter, inRow, moveWindow, mustLibrary, rows, saved, siteIn, withSite } from './library-window.mjs'
-import { mustWindow, openWindow, says, shutWindow, spot, tapIn, windowOf, wordsIn } from './trades-read.mjs'
+import { withFilter } from './loot-filter.mjs'
+import { SEARCHES, mustWindow, names, openWindow, says, shutWindow, spot, tapIn, windowOf, wordsIn } from './trades-read.mjs'
 
 const TRADES = 'woke-trade'
 const show = v => JSON.stringify(v)
@@ -361,10 +362,62 @@ const goes = [
   })
 ]
 
+// ---- what was left open ----
+
+const LOOT = 'loot-filter', SETS = 'settings'
+/** Those of `types` on the overlay, the lowest first. */
+const lying = (p, types) => p.places('overlay').map(a => a[0]).filter(n => types.includes(n))
+const leftOpen = [
+  part('windows-left-open', 150, 'Windows left open are there again after a restart, where they were and one over the other as they lay: with the overlay, never with a price check. One that was shut stays shut, and so does Settings.', '', async (p, finds, ctx) => {
+    const left = [LIB, TRADES, LOOT], where = p => left.map(t => p.place('overlay', t)?.map(Math.round))
+    await mustWindow(p, SEARCHES, 'trade searches')
+    await shutWindow(p, SEARCHES)
+    await mustWindow(p, TRADES, 'trades')
+    // Clear of the loot filter's, which comes in the middle, and below the toolbar.
+    await moveWindow(p, TRADES, 4, ctx.screen.h * 0.65)
+    await mustWindow(p, LIB, 'regex library')
+    await openWindow(p, 'woke-loot-filter', 'loot filter')
+    if (!await p.at('overlay', LOOT, 8000)) throw new NotReached("the loot filter's window didn't open")
+    // Pressed last, it lies over the loot filter's.
+    await moveWindow(p, LIB, 340, 260)
+    const at = where(p), order = lying(p, left)
+    if (order.at(-1) !== LIB || order.length < 3) throw new NotReached(`they lie as ${order.join(', ')}`)
+    await p.keep('before')
+    await openWindow(p, SETS, 'settings')
+    const alone = p.tools().includes(SETS)
+
+    const q = await ctx.again()
+    await sleep(3000)
+    await q.item(ctx.game === 1 ? 'items/rare-ring.txt' : 'poe2/RareRingResLife.txt')
+    await q.act('move 600 500')
+    await q.key('Ctrl+D')
+    finds.check('a price check comes first', await q.at('overlay', 'bar', 10000), names(q))
+    await sleep(1000)
+    finds.check('without them', !lying(q, [...left, SEARCHES, SETS]).length, lying(q, [...left, SEARCHES, SETS]).join(', '))
+    await q.keep('check')
+    await q.act('move 5 5')
+    for (let i = 0; i < 4 && !await q.front(); i++) { await q.key('Escape'); await sleep(400) }
+    if (!await q.overlay(true)) throw new NotReached("the overlay doesn't open")
+    finds.check('with the overlay they are there again', await q.wait(() => lying(q, left).length === 3, 5000), names(q))
+    await sleep(600)
+    finds.check('where they were', show(where(q)) === show(at), `${show(where(q))} for ${show(at)}`)
+    finds.check('one over the other as they lay', show(lying(q, left)) === show(order), `${lying(q, left).join(', ')} for ${order.join(', ')}`)
+    finds.check('what was shut is shut', !q.place('overlay', SEARCHES))
+    if (alone) finds.check('and Settings', !q.tools().includes(SETS), q.tools().join(', '))
+    await q.keep('after')
+    finds.check('one press on its cross shuts the one in front', await shutWindow(q, LIB))
+    finds.check('and the one that lies lowest', await shutWindow(q, TRADES))
+    const again = await ctx.again()
+    await again.overlay(true)
+    finds.check('shut, they stay shut, and the filter is there by itself', await again.at('overlay', LOOT, 5000) && !lying(again, [LIB, TRADES]).length, again.tools().join(', '))
+  }, { covers: [] })
+]
+
 /** The alarms ask the page of today's app: what would sound from it. */
 export default [
   { name: 'windows', page: true, start: 90000, open: open(() => ({})), parts },
   { name: 'sounds', page: true, start: 90000, open: open(() => ({ change: traded })), parts: sounds },
   { name: 'alarms', page: true, start: 90000, open: open(() => ({ page: true, change: traded })), parts: alarms },
+  { name: 'left-open', page: true, start: 90000, open: open(() => ({ change: c => { traded(c); withFilter(c) } })), parts: leftOpen },
   { name: 'game-goes', page: true, start: 90000, open: open(ctx => ({ also: [`Woke windows ${3 - ctx.game}`] })), parts: goes }
 ]

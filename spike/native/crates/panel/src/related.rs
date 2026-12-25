@@ -20,6 +20,7 @@ use woke_core::{BaseType, GameData, Namespace, ParsedItem};
 use woke_net::prices::book::Query;
 use woke_net::prices::units::{CurrencyValue, PriceUnit};
 use woke_net::related::made::{ModLines, make, foul_mods, make_version, shown_mods, unique_mods};
+use woke_net::related::tips::GRANTS;
 use woke_net::related::unique::{Foul, Version};
 use woke_net::related::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Tips, beasts, foul_url, price_text, ratio_text};
 use woke_price::{FilterOrGroup, GroupKind};
@@ -126,7 +127,10 @@ pub(crate) fn foul_json(name: &str, m: &ModLines, own: &[String], kind: Option<&
 }
 /// `kind`: which Foulborn one. A unique's tooltip by name says more than a listing's (`byName`).
 pub(crate) fn unique_json(name: &str, base: &str, m: &ModLines, kind: Option<&str>) -> Value {
-    json!({ "byName": true, "kind": kind, "frameType": 3, "name": name, "typeLine": base, "baseType": base, "implicitMods": m.implicits, "explicitMods": m.explicits })
+    // A skill has a place of its own, as a listing's has.
+    let (skills, implicits): (Vec<&String>, Vec<&String>) = m.implicits.iter().partition(|l| l.starts_with(GRANTS));
+    let skills: Vec<&str> = skills.iter().filter_map(|l| l.strip_prefix(GRANTS)).collect();
+    json!({ "byName": true, "kind": kind, "frameType": 3, "name": name, "typeLine": base, "baseType": base, "grantedSkills": skills, "implicitMods": implicits, "explicitMods": m.explicits })
 }
 fn unique_hover(name: &str, base: &str, m: &ModLines, kind: Option<&str>) -> Hover { Hover::Item(Arc::new(unique_json(name, base, m, kind))) }
 /// A unique with its mods; else by its name.

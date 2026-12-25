@@ -1765,6 +1765,103 @@ mod allowance {
     }
 }
 
+/// What today's price check does that this one did not.
+mod as_today {
+    use super::*;
+    use gpui::{Modifiers, VisualTestContext, px, size};
+    use serde_json::json;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    fn draw(cx: &mut VisualTestContext) { for _ in 0..2 { cx.run_until_parked(); cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) } }
+
+    /// Until one is picked there is only the question: nothing is searched, by itself or when asked.
+    fn an_unread_unique_waits_for_the_pick(game: Game, text: &str, cx: &mut TestAppContext) {
+        let asked = Arc::new(AtomicU32::new(0));
+        let count = asked.clone();
+        let mut o = open(game, text, Arc::new(move |r| { count.fetch_add(r.path.contains("/search/") as u32, Ordering::SeqCst); json(200, json!({ "id": "Q", "total": 0, "result": [] })) }), |p, cx| p.with_unid(cx), cx);
+        assert!(o.panel.read_with(o.cx, |p, _| p.asks_which()));
+        o.panel.update(o.cx, |p, cx| { p.begin_for(true, cx); p.search(false, false, cx); p.search(true, true, cx) });
+        o.step("list");
+        draw(o.cx);
+        assert!(o.panel.read_with(o.cx, |p, _| p.listings.is_none()), "nothing on its way");
+        assert!(o.cx.debug_bounds("filters").is_none(), "the bare base's filters");
+        o.step("take");
+        assert!(!o.panel.read_with(o.cx, |p, _| p.asks_which()));
+        o.panel.update(o.cx, |p, cx| p.search(false, false, cx));
+        o.until("the pick's search", |p, _| p.listings.is_some());
+        draw(o.cx);
+        assert!(o.cx.debug_bounds("filters").is_some());
+        let end = Instant::now() + Duration::from_secs(20);
+        while asked.load(Ordering::SeqCst) == 0 { assert!(Instant::now() < end, "never searched"); std::thread::sleep(Duration::from_millis(3)) }
+    }
+    #[gpui::test]
+    fn an_unread_unique_waits_for_the_pick_poe1(cx: &mut TestAppContext) { an_unread_unique_waits_for_the_pick(Game::Poe1, "Item Class: Rings\r\nRarity: Unique\r\nTwo-Stone Ring\r\n--------\r\nItem Level: 85\r\n--------\r\nUnidentified\r\n", cx) }
+    #[gpui::test]
+    fn an_unread_unique_waits_for_the_pick_poe2(cx: &mut TestAppContext) { an_unread_unique_waits_for_the_pick(Game::Poe2, &item(Game::Poe2, "UnidentifiedUnique"), cx) }
+
+    const THREE: [&str; 3] = ["a0", "a1", "a2"];
+    fn three() -> Trade {
+        Arc::new(|req| {
+            if req.path.contains("/search/") { return json(200, json!({ "id": "Q", "total": 3, "result": THREE })) }
+            let Some(ids) = req.path.split("/fetch/").nth(1) else { return json(200, json!({})) };
+            json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
+                let online = match id { "a0" => json!({ "league": "Standard" }), "a1" => json!({ "league": "Standard", "status": "afk" }), _ => json!(null) };
+                json!({ "id": id, "item": { "name": "", "typeLine": "Vaal Regalia", "baseType": "Vaal Regalia", "ilvl": 84, "identified": true },
+                    "listing": { "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": 1, "currency": "divine" }, "account": { "name": format!("Longsellername{id}#1234"), "lastCharacterName": id, "online": online }, "whisper": "@x hi" } })
+            }).collect::<Vec<_>>() }))
+        })
+    }
+    /// With no mod ticked the list says so, on as many lines as it takes.
+    fn the_warning_wraps(game: Game, name: &str, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), three(), |p, _| p, cx);
+        while o.panel.read_with(o.cx, |p, _| p.stats().iter().any(|s| !s.head().disabled)) { o.panel.update(o.cx, |p, cx| p.edit(cx, |a| a.toggle_all())) }
+        o.cx.simulate_resize(size(px(crate::WIDTH), px(2400.)));
+        o.step("search");
+        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() == 3));
+        draw(o.cx);
+        let (row, says) = (o.cx.debug_bounds("listing-0").unwrap(), o.cx.debug_bounds("warning").expect("said under the list"));
+        assert!(says.right() <= row.right() && says.size.height > px(30.), "{game:?}: {says:?} in {row:?}");
+    }
+    #[gpui::test]
+    fn the_warning_wraps_poe1(cx: &mut TestAppContext) { the_warning_wraps(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn the_warning_wraps_poe2(cx: &mut TestAppContext) { the_warning_wraps(Game::Poe2, "RareRingResLife", cx) }
+
+    /// With every mod a column of its own: a dot only on those away, and a long name to read.
+    fn who_sells_on_a_crowded_table(game: Game, name: &str, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), three(), |p, _| p, cx);
+        o.panel.update(o.cx, |p, cx| p.edit(cx, |a| a.toggle_all()));
+        o.cx.simulate_resize(size(px(crate::WIDTH), px(2400.)));
+        o.step("search");
+        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() == 3));
+        draw(o.cx);
+        assert_eq!([0, 1, 2].map(|i| o.cx.debug_bounds(["away-0", "away-1", "away-2"][i]).is_some()), [false, true, true]);
+        for i in 0..3 {
+            let at = o.cx.debug_bounds(["listing-0", "listing-1", "listing-2"][i]).unwrap();
+            o.cx.simulate_mouse_move(at.center(), None, Modifiers::none());
+            draw(o.cx);
+            let seller = o.cx.debug_bounds(["seller-0", "seller-1", "seller-2"][i]).unwrap();
+            assert!(seller.size.width >= px(44.), "{game:?}: {:?}", seller.size.width);
+            assert!(seller.right() <= at.right(), "{game:?}: cut at the end");
+        }
+    }
+    #[gpui::test]
+    fn who_sells_on_a_crowded_table_poe1(cx: &mut TestAppContext) { who_sells_on_a_crowded_table(Game::Poe1, "rare-body-armour-es", cx) }
+    #[gpui::test]
+    fn who_sells_on_a_crowded_table_poe2(cx: &mut TestAppContext) { who_sells_on_a_crowded_table(Game::Poe2, "HighDamageRareItem", cx) }
+
+    /// Sockets are a number of the gem's own: with them there is something to search.
+    #[gpui::test]
+    fn a_gem_with_sockets_says_nothing_is_missing(cx: &mut TestAppContext) {
+        for (name, says) in [("SkillGemSockets", false), ("Logbook", true)] {
+            let o = open(Game::Poe2, &item(Game::Poe2, name), empty(), |p, _| p, cx);
+            o.cx.simulate_resize(size(px(crate::WIDTH), px(1600.)));
+            draw(o.cx);
+            assert_eq!(o.cx.debug_bounds("no-stats").is_some(), says, "{name}");
+        }
+    }
+}
+
 /// Pointing at a listing: its item's tooltip, and whose it is at its time.
 mod pointed {
     use super::*;
@@ -2005,6 +2102,66 @@ mod shown {
         assert!(!shows(cx), "and it goes with Alt");
         assert!(inspect::open().is_none());
     }
+    /// A listing's tooltip over its row, with the skill it gives.
+    struct Listed { data: Arc<GameData>, item: Arc<serde_json::Value> }
+    impl Render for Listed {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(div().id("row").mt(px(300.)).w(px(80.)).h(px(20.)).tooltip(crate::item_tip::item_tip(self.data.clone(), self.item.clone())))
+        }
+    }
+    /// The skill's own tooltip opens over a listing's with Alt held, and stays while the pointer goes to it.
+    fn a_listings_skill_opens(game: Game, item: serde_json::Value, skill: &str, of: &str, level: u32, cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        crate::item_tip::set_data_root(public());
+        woke_ui::places::on();
+        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let (_, cx) = cx.add_window_view(|_, _| Listed { data, item: Arc::new(item) });
+        cx.simulate_resize(size(px(1200.), px(800.)));
+        cx.simulate_mouse_move(point(px(20.), px(310.)), None, Modifiers::none());
+        cx.executor().advance_clock(Duration::from_millis(600));
+        assert!(shows(cx));
+        let scale = cx.update(|w, _| w.scale_factor());
+        let place = |cx: &mut VisualTestContext, name: &str| {
+            let _ = woke_ui::places::taken();
+            shows(cx);
+            woke_ui::places::taken().into_iter().flatten().find(|(n, _)| n == name).map(|(_, b)| b.map(|v| v as f32 / scale))
+        };
+        // Its text is read once it's asked for.
+        let from = Instant::now();
+        let name = format!("skill {skill}");
+        let [x, y, w, h] = loop {
+            if let Some(b) = place(cx, &name) { break b }
+            assert!(from.elapsed() < Duration::from_secs(20), "{name}");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        let middle = point(px(x + w / 2.), px(y + h / 2.));
+        cx.simulate_mouse_move(middle, None, Modifiers::alt());
+        shows(cx);
+        assert!(matches!(inspect::open().as_deref(), Some(Say::Skill(s)) if s.name == skill && s.of == of && s.level == Some((level, level))), "{:?}", inspect::open());
+        let [x, y, w, h] = place(cx, "word-card").expect("its card");
+        assert!(w > 200. && h > 80., "{w} by {h}");
+        assert!(!gpui::Bounds::new(point(px(x), px(y)), size(px(w), px(h))).contains(&middle), "not over the word");
+        cx.simulate_mouse_move(middle, None, Modifiers::none());
+        assert!(!shows(cx), "it all goes with Alt");
+    }
+    #[gpui::test]
+    fn a_listings_skill_opens_poe1(cx: &mut TestAppContext) {
+        let boots = serde_json::json!({ "frameType": 3, "name": "Bubonic Trail", "typeLine": "Murder Boots", "baseType": "Murder Boots", "ilvl": 84, "explicitMods": ["Triggers Level 20 Death Walk when Equipped", "10% increased maximum Life"] });
+        a_listings_skill_opens(Game::Poe1, boots, "Death Walk", "Death Walk", 20, cx)
+    }
+    #[gpui::test]
+    fn a_listings_skill_opens_poe2(cx: &mut TestAppContext) {
+        let crown = serde_json::json!({ "frameType": 3, "name": "The Hallowed Monarch", "typeLine": "Lavish Crown", "baseType": "Lavish Crown", "ilvl": 80, "grantedSkills": [{ "name": "Grants Skill", "values": [["Level 17 Holyflame Link", 0]] }], "explicitMods": ["50% increased Light Radius"] });
+        a_listings_skill_opens(Game::Poe2, crown, "Holyflame Link", "Holyflame Link", 17, cx)
+    }
+    /// Byrnabas gives one of two skills called Storm Caster: each belt opens its own.
+    #[gpui::test]
+    fn byrnabas_opens_its_own_storm_poe2(cx: &mut TestAppContext) {
+        for (mods, of) in [(["34% increased Flask Charges gained", "Cannot be Chilled"], "Storm Caster"), (["+34% to Lightning Resistance", "Cannot be Shocked"], "Storm Caster (Lightning)")] {
+            let belt = serde_json::json!({ "frameType": 3, "name": "Byrnabas", "typeLine": "Wide Belt", "baseType": "Wide Belt", "ilvl": 80, "grantedSkills": [{ "name": "Grants Skill", "values": [["Level 12 Storm Caster", 0]] }], "explicitMods": mods });
+            a_listings_skill_opens(Game::Poe2, belt, "Storm Caster", of, 12, cx);
+        }
+    }
     #[gpui::test]
     fn alt_keeps_a_tooltip_poe1(cx: &mut TestAppContext) { alt_keeps_a_tooltip(Game::Poe1, false, cx) }
     #[gpui::test]
@@ -2035,7 +2192,7 @@ mod shown {
         let _ = woke_ui::places::taken();
         assert!(!shows(cx));
         let scale = cx.update(|w, _| w.scale_factor());
-        let all: Vec<_> = woke_ui::places::taken().into_iter().flatten().filter_map(|(n, b)| Some((n.strip_prefix("keyword ")?.to_string(), b.map(|v| px(v as f32 / scale))))).collect();
+        let all: Vec<_> = woke_ui::places::taken().into_iter().flatten().filter_map(|(n, b)| Some((n.strip_prefix("keyword ").or(n.strip_prefix("skill "))?.to_string(), b.map(|v| px(v as f32 / scale))))).collect();
         for t in terms { assert!(all.iter().any(|a| a.0 == *t), "{t}: {all:?}") }
         for (term, [x, y, w, h]) in all {
             cx.simulate_mouse_move(point(x + w / 2., y + h / 2.), None, Modifiers::none());
@@ -2047,6 +2204,8 @@ mod shown {
     }
     #[gpui::test]
     fn words_open_in_place_poe1(cx: &mut TestAppContext) { words_open_in_place(Game::Poe1, "Cloak of Tawm'r Isley", "You have Onslaught while on Low Life", &["Blind", "Onslaught"], cx) }
+    #[gpui::test]
+    fn skills_open_in_place_poe2(cx: &mut TestAppContext) { words_open_in_place(Game::Poe2, "The Hallowed Monarch", "Grants Skill: Level (1-20) Spark", &["Holyflame Link", "Spark"], cx) }
     #[gpui::test]
     fn words_open_in_place_poe2(cx: &mut TestAppContext) { words_open_in_place(Game::Poe2, "Greentusk", "Bow: 16% increased Projectile Speed", &["Parried", "Hit Damage", "Projectile"], cx) }
 

@@ -216,7 +216,10 @@ impl Special {
 }
 
 /// The game's markup as coloured pieces, a line each.
-pub(crate) fn markup(text: &str) -> Vec<Vec<(String, Rgba)>> {
+pub(crate) fn markup(text: &str) -> Vec<Vec<(String, Rgba)>> { markup_in(text, NORMAL) }
+/// The same where words with no tag are in `ink`.
+pub(crate) fn markup_in(text: &str, ink: Rgba) -> Vec<Vec<(String, Rgba)>> {
+    let first = ink;
     let tone = |tag: &str| Some(match tag {
         "default" => FAINT,
         "normal" | "whiteitem" | "fractured" => NORMAL,
@@ -231,14 +234,14 @@ pub(crate) fn markup(text: &str) -> Vec<Vec<(String, Rgba)>> {
         _ => return None,
     });
     let mut lines: Vec<Vec<(String, Rgba)>> = vec![vec![]];
-    let mut inks = vec![NORMAL];
+    let mut inks = vec![first];
     let mut rest = text;
     let push = |lines: &mut Vec<Vec<(String, Rgba)>>, ch: char, ink: Rgba| {
         let Some(line) = lines.last_mut() else { return };
         match line.last_mut() { Some((t, i)) if *i == ink => t.push(ch), _ => line.push((ch.into(), ink)) }
     };
     while let Some(ch) = rest.chars().next() {
-        let ink = *inks.last().unwrap_or(&NORMAL);
+        let ink = *inks.last().unwrap_or(&first);
         if ch == '<' && let Some((tag, after)) = rest[1..].split_once(">{") && !tag.is_empty() && tag.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
             inks.push(tone(tag).unwrap_or(ink));
             rest = after;

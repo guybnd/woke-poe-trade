@@ -41,7 +41,10 @@ impl App {
         offers.extend(woke_mechanics::offers::all());
         // Other tools' answers: here in name, so that all is suggested as today.
         offers.extend(["sales", "boss-drops", "death-recap"].map(|id| Arc::new(Silent(id)) as Arc<dyn Offers>));
-        App { poe2, searches: lines.collect(), now: first["now"].as_f64().unwrap(), start: first["start"].as_f64(), settings, prices: Prices::new(Arc::new(book)), search: Search::new(World::new(data, &root)), offers }
+        let world = World::new(data, &root);
+        // Today's app doesn't know them.
+        world.kept(|_| woke_net::related::tips::GrantedSkills::default());
+        App { poe2, searches: lines.collect(), now: first["now"].as_f64().unwrap(), start: first["start"].as_f64(), settings, prices: Prices::new(Arc::new(book)), search: Search::new(world), offers }
     }
     pub fn ask<T>(&self, run: impl FnOnce(&Ask) -> T) -> T {
         // The stash reader was on when they were written down, and its page of the settings wasn't in yet.

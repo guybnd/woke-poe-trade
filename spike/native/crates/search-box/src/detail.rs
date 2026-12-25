@@ -13,7 +13,7 @@ use woke_net::prices::units::Rates;
 use woke_net::prices::variable::is_variable;
 use woke_net::related::beasts::Recipe;
 use woke_net::related::made::can_make;
-use woke_net::related::tips::{Poe2Unique, Tips};
+use woke_net::related::tips::{GRANTS, Poe2Unique, Tips};
 use woke_net::related::unique::{Foul, MOST_EXPLICITS, MOST_IMPLICITS, foulborn, vestigial_of};
 use woke_net::related::{locale_cmp, uniques_on};
 use woke_panel::item_tip::implicits_of;
@@ -178,11 +178,12 @@ fn unique_of(g: &Given, tips: &Tips, name: &str, e: &Entry, corrupted: Corrupted
         // Only one poe.ninja prices by variant can be missing the one shown.
         priced: rows.len() < 2 || sold.is_none_or(|s| r.n.as_ref().is_none_or(|n| s.iter().any(|v| is_variant(&v.variant, n)))),
     }).collect();
-    // Mageblood's "5 Flasks": named, with no lines in the data. It can still be picked, after those that have them.
+    // Mageblood's "5 Flasks": named, with no lines in the data. It can still be picked, in the data's own order.
     let blank: Vec<_> = tip.map_or(&[][..], |t| &t.v).iter().filter(|r| r.n.is_some() && r.i.is_empty() && r.e.is_empty()).collect();
     if !variants.is_empty() && !blank.is_empty() {
         let m = info.as_ref().and_then(|i| woke_net::related::made::shown_mods(g.data(), tips, i)).unwrap_or_default();
         variants.extend(blank.into_iter().map(|r| Variant { name: r.n.clone(), implicits: m.implicits.clone(), explicits: m.explicits.clone(), base: base.unwrap_or_default().into(), level: r.l, priced: true, shared: true, ..Variant::default() }));
+        variants.sort_by_key(|v| tip.and_then(|t| t.v.iter().position(|r| r.n == v.name)));
     }
     // A pool, or one the data has no lines for: its base's numbers, and what every version has.
     if variants.is_empty() && let Some(b) = base {
@@ -235,8 +236,11 @@ fn unique2_of(g: &Given, tips: &Tips, name: &str) -> Option<Unique> {
         if i > 0 && on.len() == 1 { covered.push(b.clone()) }
         let lines = |pick: fn(&Poe2Unique) -> &Vec<String>| of.map(|v| shown(pick(v)).collect::<Vec<String>>()).unwrap_or_default();
         let mut implicits: Vec<String> = lines(|v| &v.implicit).iter().map(|l| varies(l)).collect();
-        // On a base with no version of its own it has that base's own lines, if it had its first base's.
-        if i > 0 && on.is_empty() && first.as_ref().is_some_and(|f| *f == implicits) { implicits = implicits_of(&b) }
+        // On a base with no version of its own it has that base's own lines, if it had its first base's. A skill it grants itself stays.
+        if i > 0 && on.is_empty() && let Some(first) = &first {
+            let own: Vec<String> = implicits.iter().filter(|l| l.starts_with(GRANTS) && !first.contains(l)).cloned().collect();
+            if implicits.iter().filter(|l| !own.contains(l)).eq(first) { implicits = own.into_iter().chain(implicits_of(&b)).collect() }
+        }
         Variant { name: many.then(|| b.clone()), implicits, explicits: lines(|v| &v.explicit), base: b, priced: true, ..Variant::default() }
     }).collect();
     let all: Vec<Vec<String>> = variants.iter().map(|v| [&v.implicits[..], &v.explicits[..]].concat()).collect();

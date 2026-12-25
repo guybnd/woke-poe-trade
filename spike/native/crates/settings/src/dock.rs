@@ -260,6 +260,28 @@ impl Settings {
         id
     }
     pub fn set_open(&mut self, id: i64, open: bool) { if let Some(w) = self.widget_by_id(id) { w["wmWants"] = if open { "show" } else { "hide" }.into() } }
+    /// As the app starts: which windows are open outlives a restart, as in today's app (`window-manager.ts`).
+    /// `comes`: that one can come back by itself. What has the overlay to itself never does, and the bar is always there.
+    pub fn start_open(&mut self, comes: impl Fn(&Value) -> bool) {
+        let bar = self.menu()["wmId"].clone();
+        for w in self.value["widgets"].as_array_mut().into_iter().flatten() {
+            if w["wmId"] == bar { w["wmWants"] = "show".into() }
+            // The bar counts as a window in there. Saved as shut, today's app would show none.
+            else if w["wmWants"] == "show" && (w["wmZorder"] == "exclusive" || !comes(w)) { w["wmWants"] = "hide".into() }
+        }
+    }
+    /// The windows of `ids`, the lowest first, lie so again after a restart. They share out the numbers they have, so
+    /// none grows past what today's app allows (`zorder.ts`).
+    pub fn lie_so(&mut self, ids: &[i64]) {
+        let of = |s: &mut Settings, id: &i64| s.widget_by_id(*id).filter(|w| !w["wmZorder"].is_string()).map(|w| w["wmZorder"].as_i64().unwrap_or(0));
+        let mut all: Vec<(i64, i64)> = ids.iter().filter_map(|id| Some((*id, of(self, id)?))).collect();
+        if all.is_sorted_by(|a, b| a.1 < b.1) { return }
+        let mut free: Vec<i64> = all.iter().map(|a| a.1).collect();
+        free.sort_unstable();
+        for n in 1..free.len() { free[n] = free[n].max(free[n - 1] + 1) }
+        for (a, z) in all.iter_mut().zip(free) { a.1 = z }
+        for (id, z) in all { if let Some(w) = self.widget_by_id(id) { w["wmZorder"] = z.into() } }
+    }
     pub fn remove(&mut self, ids: &[i64]) -> Vec<Gone> {
         let pins = self.pinned();
         let gone = self.widgets().iter().filter_map(|w| {
@@ -286,4 +308,33 @@ impl Settings {
     }
     /// Back to where a window first opens.
     pub fn reset_window(&mut self, id: i64) { if let Some(w) = self.widget_by_id(id) && w.get("anchor").is_some() { w["anchor"] = json!({ "pos": "tl", "x": 10, "y": 12 }) } }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Game, Settings};
+    use serde_json::{Value, json};
+
+    fn wants(s: &Settings) -> Vec<&str> { s.widgets().iter().map(|w| w["wmWants"].as_str().unwrap()).collect() }
+
+    #[test]
+    fn what_was_left_open_is_open_again_but_not_what_was_alone() {
+        let w = |id: i64, kind: &str, wants: &str, z: Value| json!({ "wmId": id, "wmType": kind, "wmWants": wants, "wmZorder": z });
+        let mut s = Settings::new(Game::Poe1, json!({ "widgets": [
+            w(1, "menu", "hide", json!(1)), w(2, "woke-regex-library", "show", json!(5)), w(3, "woke-market-tracker", "hide", json!(6)),
+            w(4, "settings", "show", json!("exclusive")), w(5, "price-check", "show", json!(9)), w(6, "woke-craft", "show", Value::Null)
+        ] }));
+        s.start_open(|w| w["wmType"] != "price-check");
+        assert_eq!(wants(&s), ["show", "show", "hide", "hide", "hide", "show"]);
+    }
+    #[test]
+    fn they_lie_as_they_were_and_the_numbers_dont_grow() {
+        let w = |id: i64, z: Value| json!({ "wmId": id, "wmZorder": z });
+        let z = |s: &Settings| s.widgets().iter().map(|w| w["wmZorder"].clone()).collect::<Vec<_>>();
+        let mut s = Settings::new(Game::Poe2, json!({ "widgets": [w(1, json!(799)), w(2, json!(4)), w(3, Value::Null), w(4, json!("exclusive")), w(5, json!(7))] }));
+        s.lie_so(&[1, 4, 3, 2]);
+        assert_eq!(z(&s), [json!(0), json!(799), json!(4), json!("exclusive"), json!(7)]);
+        s.lie_so(&[1, 3, 2]);
+        assert_eq!(z(&s), [json!(0), json!(799), json!(4), json!("exclusive"), json!(7)]);
+    }
 }

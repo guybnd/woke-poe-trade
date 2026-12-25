@@ -137,7 +137,7 @@ impl Panel {
             div().placed(("viscera", i)).flex().items_baseline().gap(px(8.)).px(px(4.)).py(px(1.)).mx(px(-4.)).rounded(px(2.)).when(on, |d| d.bg(ACCENT_SOFT))
                 .when(can, |d| d.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(CHIP_GROUND)).tooltip(tip(title)).on_click(cx.listener(move |this, _, _, cx| this.price_version(i, cx))))
                 .child(div().flex_none().min_w(px(40.)).label(SM).text_color(GOLD).child(t.label.clone()))
-                .child(div().min_w_0().text_color(if on { MAGIC } else { DIM }).children(t.text.split('\n').map(|l| div().child(l.to_string()))))
+                .child(div().min_w_0().text_color(MAGIC).children(t.text.split('\n').map(|l| div().child(l.to_string()))))
                 .map(|d| if Some(i) == v.held { d.child(tag("yours").bg(ACCENT).text_color(c(0x1a1206))) } else if on { d.child(tag("searched").text_color(ACCENT)) } else { d })
         }).collect::<Vec<_>>();
         let act = v.all.act.iter().map(|a| (format!("Act {}", a.n), std::iter::once(a.boss.as_str()).chain(a.zone.as_deref()).collect::<Vec<_>>().join(", "), a.unsure));

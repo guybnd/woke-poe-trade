@@ -147,6 +147,10 @@ describe('poe2Granted', () => {
     expect(ambiguous).toEqual(['Spark: took UniqueTriggeredSpark, not Gem2'])
     expect(unknown).toEqual(['Trigger Crater on Hit'])
   })
+  it('finds a gem by its skill\'s name', () => {
+    const { gems } = poe2Granted({ ...t, activeSkills: names.map((n, i) => ({ DisplayedName: i === 2 ? 'Load Spark' : n })) }, ['Grants Skill: Level (1-20) Load Spark'])
+    expect(gems.get('Load Spark')).toBe(2)
+  })
 })
 
 const built = (file: string) => JSON.parse(readFileSync(join(__dirname, '../../public/data', file), 'utf8'))
@@ -186,11 +190,11 @@ describe('tips/item-skills.json from the game (PoE 1)', () => {
 describe('poe2/item-skills.json from the game (PoE 2)', () => {
   const { gems, levels } = built('poe2/item-skills.json')
 
-  it('holds only what the two PoE 2 files lack', () => {
+  it('holds only what the two PoE 2 files lack, or have of a support of that name', () => {
     const text = built('poe2/item-text.json').gems
     const old = built('poe2/gem-levels.json').gems
-    expect(Object.keys(gems).filter(n => text[n])).toEqual([])
-    expect(Object.keys(levels).filter(n => old[n])).toEqual([])
+    expect(Object.keys(gems).filter(n => text[n] && text[n].class !== 'support')).toEqual([])
+    expect(Object.keys(levels).filter(n => old[n] && text[n]?.class !== 'support')).toEqual([])
     inOrder(gems)
     inOrder(levels)
   })

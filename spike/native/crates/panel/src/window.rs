@@ -57,6 +57,8 @@ impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.tour_turn();
         woke_ui::look::draws(self.data.is_poe2());
+        // Until one of several uniques is picked there is no item to show or price: only the pick.
+        let asking = self.asks_which();
         // Each on its own: a fault in one leaves the others.
         let head = cx.part(self, window, |t, w, cx| t.header(w, cx));
         let mods = cx.part(self, window, |t, w, cx| t.mods(w, cx));
@@ -76,7 +78,7 @@ impl Render for Panel {
         let strips = strips.into_iter().filter_map(|s| some(self, s)).collect::<Vec<_>>();
         let (verdict, chart) = (some(self, |t, cx| t.price_verdict(cx)), some(self, |t, cx| t.chart(cx)));
         let (unid, tour) = (some(self, |t, cx| t.unid_part(cx)), some(self, |t, cx| t.tour_card(cx)));
-        let listed = cx.part_if_any(self, window, |t, w, cx| t.listed_bar(w, cx));
+        let listed = cx.part_if_any(self, window, |t, w, cx| t.listed_bar(w, cx)).filter(|_| !asking);
         let bulk = cx.part_if_any(self, window, |t, _, _| t.bulk());
         let plaque = self.frame.at.get().origin.x + px(plaque_left(&self.frame, &self.title, window));
         self.fit_rate(plaque, cx);
@@ -84,12 +86,12 @@ impl Render for Panel {
         let right = [self.craft_button(cx), self.mark()].into_iter().flatten().collect::<Vec<_>>();
         let mods_spot = self.mark_spot(Stop::Mods).filter(|_| self.list_open && !self.stats().is_empty());
         let content = div().flex().flex_col().children(unid)
-            .child(div().p(px(16.)).pt(px(5.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
-                .child(div().placed("filters").on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
+            .when(!asking, |d| d.child(div().p(px(16.)).pt(px(5.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
+                .child(div().placed("filters").debug_selector(|| "filters".into()).on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
                     .child(head).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
                     .child(div().relative().child(mods).children(mods_spot)))
-                .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
+                .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line())));
         // The bar for a new price stays in view under a long list.
         shell(self, &scroll, rate, right, content, listed, note, window, cx)
             .on_action(cx.listener(|this, _: &Escape, w, cx| if this.back_out(w, cx) {}

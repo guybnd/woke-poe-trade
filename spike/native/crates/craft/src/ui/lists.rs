@@ -67,7 +67,7 @@ fn pill(p: Option<f64>) -> Div { match p.filter(|p| *p > 0.) { Some(p) => div().
 fn on_item(u: &U, r: &Row, id: SharedString, note: Div) -> Stateful<Div> {
     let at = r.of.on.unwrap_or_default();
     let d = div().placed(id).relative().flex().flex_none().justify_end().num(XS);
-    if !r.removable { return d.child(note).when(u.b.item.mods.get(at).is_some_and(|m| m.fractured), |d| d.tooltip(tip("Fractured: it stays on the item"))) }
+    if !r.removable { return d.child(note) }
     d.min_w(px(56.)).cursor(woke_ui::cursors::ROW).child(note.group_hover("row", |s| s.opacity(0.)))
         .child(div().absolute().inset_0().flex().items_center().justify_end().gap(px(3.)).text_color(DOWN).whitespace_nowrap().opacity(0.).group_hover("row", |s| s.opacity(1.)).child(icon('\u{f00d}', XS)).child("remove"))
         .tooltip(tip("Click to remove it from the item")).on_click(u.edit(move || Edit::TakeOff(at)))
@@ -87,7 +87,7 @@ fn tiers(u: &U, r: &Row, by_rune: bool) -> AnyElement {
     div().flex().flex_col().ml(px(26.)).mr(px(8.)).mb(px(8.)).px(px(8.)).py(px(4.)).bg(ca(0, 0.35)).border_1().border_color(LINE).rounded(px(2.)).children(r.of.tiers.iter().enumerate().map(|(n, t)| {
         let adds = room && !t.too_high && !t.on_item;
         let m = t.data.clone();
-        let end = if t.on_item { on_item(u, r, "tier-on".into(), div().text_color(if by_rune { GOLD } else { UP }).child("on item")).into_any_element() }
+        let end = if t.on_item { tag(if by_rune { GOLD } else { UP }).child(on_item(u, r, "tier-on".into(), div().child("on item"))).into_any_element() }
             else if t.too_high { tag(DIM).child("too high").into_any_element() } else if t.below_grade { tag(DIM).child("below").into_any_element() }
             else { odds(t.chance.map(pct).unwrap_or_default()).into_any_element() };
         let bar = t.chance.filter(|p| !by_rune && *p > 0.).map(|p| div().h(px(6.)).w_full().bg(WELL).rounded(px(3.)).overflow_hidden().child(div().h_full().w(relative(part_of(p, most, 0.))).bg(ACCENT)));
@@ -95,7 +95,7 @@ fn tiers(u: &U, r: &Row, by_rune: bool) -> AnyElement {
             .when(t.on_item, |d| d.bg(CHIP_ON)).when(t.too_high || t.below_grade, |d| d.opacity(0.6))
             .when(adds, |d| d.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(dim(UP, 0.12))).on_click(u.edit(move || Edit::Add(m.clone(), Comes::default()))))
             .child(div().flex_none().w(wide(26.)).num(SM).child(format!("T{}", t.data.tier))).child(div().flex_none().w(wide(40.)).num(SM).text_color(DIM).child(format!("lvl {}", t.data.level)))
-            .child(div().flex_1().min_w_0().child(line(&one_line(&t.data.text)))).child(div().flex_none().w(px(48.)).children(bar)).child(div().flex().flex_none().justify_end().w(wide(64.)).child(end))
+            .child(div().flex_1().min_w_0().child(line(&one_line(&t.data.text)))).child(div().flex_none().w(px(48.)).children(bar)).child(div().flex().flex_none().justify_end().w(wide(70.)).child(end))
     })).into_any_element()
 }
 /// The row a click on the item led to: it lights up, and once comes into sight.

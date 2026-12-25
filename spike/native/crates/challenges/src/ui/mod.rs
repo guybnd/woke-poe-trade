@@ -139,7 +139,7 @@ impl ChallengesWindow {
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.go_to(anchor.clone(), cx)))
             .children(next.then(|| div().placed("next").absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
             .child(tick).child(whole(SharedString::from(format!("name-{n}")), format!("{n} {}", r.name)).flex_1())
-            .children(r.have.zip(r.need).filter(|_| !r.done).map(|(have, need)| div().flex_none().num(XS).text_color(if part.is_some() { FG } else { DIM }).child(format!("{have}/{need}"))))
+            .children(r.have.zip(r.need).filter(|_| !r.done).map(|(have, need)| div().flex_none().num(SM).text_color(if part.is_some() { FG } else { DIM }).child(format!("{have}/{need}"))))
             .children(part.map(|p| div().absolute().left(px(6.)).right(px(8.)).bottom(px(1.)).h(px(3.)).child(div().h_full().w(relative(p as f32)).rounded(px(2.)).bg(ACCENT))))
             .into_any_element()
     }
@@ -173,7 +173,7 @@ fn diamond(size: Pixels) -> Div {
 /// How many are done, with a mark at each reward.
 fn bar(done: usize, total: usize) -> AnyElement {
     let at = |n: usize| relative(n as f32 / total as f32);
-    div().placed("progress").flex().flex_none().items_center().gap(px(6.)).num(XS).text_color(FG).whitespace_nowrap().child(done.to_string())
+    div().placed("progress").flex().flex_none().items_center().gap(px(6.)).num(SM).text_color(FG).whitespace_nowrap().child(done.to_string())
         .child(div().relative().w(px(96.)).h(px(4.)).child(div().id("done").absolute().top(px(-4.)).left_0().w_full().h(px(12.)).tooltip(tip(format!("{done} of {total} done"))))
             .child(div().absolute().size_full().rounded(px(2.)).bg(PANEL_3)).child(div().absolute().left_0().top_0().bottom_0().w(at(done)).rounded(px(2.)).bg(ACCENT))
             .children(rewards(total).into_iter().map(|n| div().placed(SharedString::from(format!("reward-{n}"))).absolute().left(at(n)).top(px(-4.)).ml(px(-3.)).w(px(7.)).h(px(12.)).flex().justify_center().items_center()
@@ -222,6 +222,6 @@ impl Render for ChallengesWindow {
                 .child(chip_button("hide-done", s.hide_done).child(icon('\u{f00c}', XS)).child(format!("Done {done}")).tooltip(tip(if s.hide_done { "Show finished" } else { "Hide finished" })).on_click({ let (of, on) = (self.of.clone(), !s.hide_done); move |_, _, _| of.act(Do::HideDone(on)) })))
             .child(div().relative().flex().flex_col().flex_1().min_h_0()
                 .child(div().placed("list").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(rows)))
-            .child(div().flex_none().px(px(8.)).py(px(4.)).body(XS).text_color(DIM).child("Guide by CraniumCarnage"))
+            .child(div().flex_none().px(px(8.)).py(px(4.)).body(SM).text_color(DIM).child("Guide by CraniumCarnage"))
     }
 }

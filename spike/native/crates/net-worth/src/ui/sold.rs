@@ -18,6 +18,7 @@ use woke_ui::parts::choose::segmented;
 use woke_ui::parts::item::{self, Named, Whole};
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Entry, item as line};
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::profit::{Ask, Profit};
 use woke_ui::parts::reach::{ByKey as _, hold};
 use woke_ui::parts::search::search;
@@ -73,11 +74,11 @@ pub fn text_of(s: &Sale) -> String {
 }
 /// What it sold for: in the unit shown, or as it was sold where poe.ninja has no price for that.
 pub fn price_text(ui: &Ui, s: &Sale) -> (String, Option<f64>) {
-    match ui.s.rates.chaos(&s.price) { Some(c) => (ui.money.text(c), Some(c)), None => (format!("{} {}", format_amount(s.price.amount), sale::unit(&s.price.currency, ui.poe2)), None) }
+    match ui.s.rates.chaos(&s.price) { Some(c) => (ui.money.text(c), Some(c)), None => (super::up::set_text(&s.price, ui.poe2), None) }
 }
 pub fn price(ui: &Ui, s: &Sale, size: f32) -> gpui::Div {
     let (text, chaos) = price_text(ui, s);
-    if chaos.is_some() { ui.with_coin(text, size) } else { div().flex_none().whitespace_nowrap().child(text) }
+    if chaos.is_some() { ui.with_coin(text, size) } else { window_price(&text, 12., ui.poe2) }
 }
 /// Against poe.ninja's price now. `i`: its place in the sales.
 pub fn versus(ui: &Ui, i: usize, s: &Sale) -> Option<f64> { sale::versus(ui.s.rates.chaos(&s.price), ui.s.asks.get(i).copied().flatten(), s.stack) }
@@ -105,7 +106,7 @@ pub fn sale_line(ui: &Ui, l: SaleLine, w: &mut Window, cx: &mut App) -> AnyEleme
     let more = { let (act, f) = (act.clone(), ui.feature.clone()); move || { let (mut all, f) = (p.menu(&act), f.clone()); all.push(line("Open in Sales", on(move |(), _: &mut Window, _: &mut App| f.act(super::View::Sales.save(false)))).sign('\u{f543}').into()); all } };
     let (right, u, keys, k) = (more, ui.clone(), act.clone(), known.clone());
     let name = known.tipped(div().placed("name").min_w_0().truncate().when(out, |d| d.line_through().text_color(DIM))).children(word(|| text.clone())).child(text);
-    div().placed(l.id.clone()).group(l.id.clone()).relative().flex().flex_none().items_center().gap(px(6.)).min_h(px(20.)).num(SM).hover(|s| s.bg(ACCENT_SOFT)).reach().track_focus(&held)
+    div().placed(l.id.clone()).group(l.id.clone()).relative().flex().flex_none().items_center().gap(px(6.)).min_h(px(20.)).body(SM).hover(|s| s.bg(ACCENT_SOFT)).reach().track_focus(&held)
         .on_key_down(move |e: &KeyDownEvent, w, cx| if held.is_focused(w) && !e.keystroke.modifiers.modified() && let Some(a) = p.key(&e.keystroke.key) { cx.stop_propagation(); keys(a, w, cx) })
         .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| { cx.stop_propagation(); menu_at(&k, right(), e.position, &u, w, cx) })
         .child(div().when(out, |d| d.opacity(0.5)).child(art(&s.icon, 16.)))
@@ -194,20 +195,20 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     if cut.sum.unpriced > 0 { said += &format!(" · {} in a currency without a price", cut.sum.unpriced) }
     if cut.out > 0 { said += &format!(" · {} left out", cut.out) }
     let mut all = vec![div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE)
-        .child(div().placed("sales-total").num(px(20.)).text_color(GOLD).child(ui.sum(cut.sum.chaos, 18.)).tooltip(tip(ui.money.raw(cut.sum.chaos)))).child(div().num(XS).text_color(DIM).child(said)).child(div().flex_1())
+        .child(div().placed("sales-total").num(px(20.)).text_color(GOLD).child(ui.sum(cut.sum.chaos, 18.)).tooltip(tip(ui.money.raw(cut.sum.chaos)))).child(div().body(SM).text_color(DIM).child(said)).child(div().flex_1())
         .child(div().id("range").tooltip(tip("Which sales to count")).child(segmented("sales-range", range, &names, on(move |r: Range, _: &mut Window, _: &mut App| { top.top(); f.set("salesRange", r.id()) }))))
         .children(unit_switch(ui, "Show sales in divines or exalts")).into_any_element()];
 
     let pick = |k: Option<Kind>| ui.click(move |v, _, _| { v.sold.kind = k; v.sold.table.top() });
-    all.push(if cut.kinds.is_empty() { div().flex_none().px(px(PAD)).py(px(8.)).border_b_1().border_color(LINE).num(XS).text_color(DIM).child("No sales in this range.").into_any_element() } else {
+    all.push(if cut.kinds.is_empty() { div().flex_none().px(px(PAD)).py(px(8.)).border_b_1().border_color(LINE).body(SM).text_color(DIM).child("No sales in this range.").into_any_element() } else {
         div().flex().flex_none().flex_col().px(px(PAD)).py(px(4.)).border_b_1().border_color(LINE).children(cut.kinds.iter().map(|(k, icon, says)| {
             let lit = v.sold.kind == Some(k.kind);
-            div().placed(SharedString::from(format!("kind {}", k.kind.id()))).relative().flex().items_center().gap(px(8.)).px(px(4.)).py(px(2.)).num(SM).text_color(FG).rounded(px(2.)).cursor_pointer().reach().hover(|s| s.bg(PANEL_2))
+            div().placed(SharedString::from(format!("kind {}", k.kind.id()))).relative().flex().items_center().gap(px(8.)).px(px(4.)).py(px(2.)).body(SM).text_color(FG).rounded(px(2.)).cursor_pointer().reach().hover(|s| s.bg(PANEL_2))
                 .when(lit, |d| d.bg(PANEL_3).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(GOLD)))
                 .child(div().flex().flex_none().items_center().gap(px(4.)).w(px(136.)).min_w_0().child(art(icon, 16.)).child(div().min_w_0().truncate().child(k.kind.label())))
                 .child(div().flex_1().min_w_0().child(div().h(px(8.)).min_w(px(2.)).w(relative((k.share as f32).max(0.02))).bg(gpui::linear_gradient(90., gpui::linear_color_stop(Rgba { a: 0.5, ..GOLD }, 0.), gpui::linear_color_stop(GOLD, 1.)))))
                 .child(div().flex().flex_none().justify_end().w(px(74.)).text_color(GOLD).child(ui.sum(k.sum.chaos, 13.)))
-                .child(div().flex().flex_none().justify_end().w(px(30.)).text_color(DIM).child(k.sum.count.to_string()))
+                .child(div().flex().flex_none().justify_end().w(px(30.)).digits().text_color(DIM).child(k.sum.count.to_string()))
                 .tooltip(tip(says.clone())).on_click(pick(if lit { None } else { Some(k.kind) }))
         })).into_any_element()
     });
@@ -226,7 +227,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     all.push(v.sold.table.heads(&cols, now, on(move |to: Sort, _: &mut Window, _: &mut App| if let Some(by) = Column::ALL.into_iter().find(|c| c.id() == to.by) { top.top(); f.set("salesSort", sale::Sort { by, up: !to.down }.saved()) })).into_any_element());
     if cut.rows.is_empty() {
         let find = v.sold.find.clone();
-        all.push(if query.trim().is_empty() { div().px(px(PAD)).py(px(8.)).num(SM).text_color(DIM).child("No sales of this type here.") } else { no_match(&query, None, on(move |(), _: &mut Window, cx: &mut App| find.update(cx, |f, cx| f.set("", cx)))) }.into_any_element());
+        all.push(if query.trim().is_empty() { div().px(px(PAD)).py(px(8.)).body(SM).text_color(DIM).child("No sales of this type here.") } else { no_match(&query, None, on(move |(), _: &mut Window, cx: &mut App| find.update(cx, |f, cx| f.set("", cx)))) }.into_any_element());
     } else {
         let (ui, c) = (ui.clone(), cut.clone());
         let make = move |line: &Line, _: &mut Window, _: &mut App| { let i = c.rows[line.i]; row(&ui, line, i, &ui.s.sales.list[i]) };
@@ -240,14 +241,14 @@ fn row(ui: &Ui, line: &Line, i: usize, s: &Sale) -> AnyElement {
     let (out, known, id) = (is_out(ui, s), Known::of(s, ui.poe2), SharedString::from(format!("sale {}", s.id)));
     let (p, act, v) = (profit(out), act(ui, s), versus(ui, i, s));
     let text = SharedString::from(s.label());
-    let name = known.tipped(div().id("name").flex().flex_1().min_w_0().h_full().items_center().gap(px(6.)).child(div().when(out, |d| d.opacity(0.5)).child(art(&s.icon, 18.))).child(div().min_w_0().truncate().text_color(if out { DIM } else { ink_of(s.frame) }).when(out, |d| d.line_through()).children(word(|| text.clone())).child(text)));
+    let name = known.tipped(div().id("name").flex().flex_1().min_w_0().body(SM).h_full().items_center().gap(px(6.)).child(div().when(out, |d| d.opacity(0.5)).child(art(&s.icon, 18.))).child(div().min_w_0().truncate().text_color(if out { DIM } else { ink_of(s.frame) }).when(out, |d| d.line_through()).children(word(|| text.clone())).child(text)));
     let worth = ui.s.rates.chaos(&s.price).map_or("—".into(), |c| ui.money.text(c));
     let against = sale::versus_words(v);
     let (u, k) = (ui.clone(), known.clone());
     let menu = { let act = act.clone(); move || p.menu(&act) };
     line.cells([
         div().flex().items_center().gap(px(6.)).size_full().min_w_0().child(name).children(p.tag()).into_any_element(),
-        div().truncate().text_color(DIM).child(format!("{} {}", format_amount(s.price.amount), sale::unit(&s.price.currency, ui.poe2))).into_any_element(),
+        div().truncate().text_color(DIM).child(window_price(&super::up::set_text(&s.price, ui.poe2), 12., ui.poe2)).into_any_element(),
         div().text_color(if out { DIM } else { GOLD }).when(out, |d| d.line_through()).child(worth).into_any_element(),
         div().text_color(versus_ink(v)).whitespace_nowrap().child(if against.is_empty() { "—".into() } else { against }).into_any_element(),
         div().id("when").relative().flex().items_center().justify_end().size_full().text_color(DIM).whitespace_nowrap().child(line_marks::day_or_time(s.at, ui.now)).tooltip(tip(full_time(s.at))).child(p.acts(id.clone(), known.named().clone(), &ui.popups, &act)).into_any_element(),

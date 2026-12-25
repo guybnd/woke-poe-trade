@@ -4,7 +4,7 @@ use woke_ui::beside::Beside as _;
 use woke_base::lock;
 use woke_ui::places::Placed as _;
 use super::Panel;
-use gpui::{AnyElement, AnyView, ClickEvent, Context, Entity, FontWeight, MouseButton, MouseDownEvent, Pixels, Point, Render, Rgba, SharedString, Stateful, Subscription, Window, anchored, deferred, div, prelude::*, px};
+use gpui::{AnyElement, AnyView, ClickEvent, Context, Entity, MouseButton, MouseDownEvent, Pixels, Point, Render, Rgba, SharedString, Stateful, Subscription, Window, anchored, deferred, div, prelude::*, px};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -288,7 +288,7 @@ impl Panel {
         let colour = rating_colour(now);
         let title = format!("{}. Click for the next: Bad, Care, Want, none; right-click to pick{}.", now.title(), profile.map_or(String::new(), |p| format!(". Saved to {p}")));
         let (next, menu) = (of.clone(), of);
-        rating_box(div().placed(id), now).w(px(37.4)).flex().justify_center().cursor_pointer()
+        rating_box(div().placed(id), now).map(|d| if self.data.is_poe2() { d.label(XS) } else { d.num(XS) }).w(px(37.4)).flex().justify_center().cursor_pointer()
             .hover(move |s| match colour { Some(_) => s, None => s.border_color(LINE_STRONG).text_color(FG) })
             .tooltip(tip(title)).child(now.word())
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.rate(&next, now.next(), cx) }))
@@ -385,7 +385,7 @@ pub(crate) fn segment() -> gpui::Div {
     div().flex().flex_none().items_center().border_1().border_color(LINE_STRONG).rounded(px(2.)).overflow_hidden().line_height(px(16.))
 }
 pub(crate) fn zone() -> gpui::Div {
-    div().flex().flex_col().gap(px(4.)).px(px(8.)).py(px(6.)).border_1().border_color(LINE_STRONG).rounded(px(4.)).bg(ZONE).text_color(FG).body(MD)
+    div().flex().flex_col().gap(px(4.)).px(px(8.)).py(px(6.)).border_1().border_color(LINE_STRONG).rounded(px(4.)).bg(ZONE).text_color(FG).num(MD)
 }
 /// Today's small framed button, lit while `on`.
 pub(crate) fn tool(id: &'static str, on: bool) -> Stateful<gpui::Div> {
@@ -396,9 +396,7 @@ pub(crate) fn chevron(open: bool) -> gpui::Div { icon(if open { '\u{f077}' } els
 
 /// The "?" with a long explanation.
 pub(crate) fn help(id: &'static str, text: &'static str) -> AnyElement {
-    div().placed(id).flex().flex_none().items_center().justify_center().size(px(15.)).rounded_full().border_1().border_color(LINE_STRONG).text_color(DIM).text_size(XS)
-        .font_weight(FontWeight::SEMIBOLD).line_height(px(13.)).hover(|s| s.text_color(ACCENT).border_color(ACCENT).bg(ACCENT_SOFT)).cursor(woke_ui::cursors::HELP).tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(text))
-        .on_click(|_, _, cx| cx.stop_propagation()).child("?").into_any_element()
+    woke_ui::parts::bits::info(id, text).on_click(|_, _, cx| cx.stop_propagation()).into_any_element()
 }
 
 /// A mod's hover card: its whole text, and a dim line or two under it.

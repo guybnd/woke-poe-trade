@@ -51,15 +51,17 @@ pub struct Known {
     by_name: HashMap<Arc<str>, (u8, u32)>,
 }
 impl Known {
-    pub fn of(worth: &Arc<Worth>, divine: Option<f64>) -> Known {
+    pub fn of(worth: &Arc<Worth>, divine: Option<f64>, poe2: bool) -> Known {
         let l = &worth.lines;
-        let day = |l: &Line| if l.mine || l.held.is_some() { None } else { ledger::change_1d(l.graph.as_deref().unwrap_or(&[])) };
+        let day = |l: &Line| if l.mine || l.held.is_some() || poe2 && divine.is_some() && &*l.name == "Divine Orb" { None } else if poe2 { super::two::past_of(l, 1) } else { ledger::change_1d(l.graph.as_deref().unwrap_or(&[])) };
+        // PoE 2's prices are smaller.
+        let least = if poe2 { 0.01 } else { 0.1 };
         let lists = [&worth.lines, &worth.unpriced_lines, &worth.ignored_lines];
         let mut by_name = HashMap::new();
         for (n, all) in lists.iter().enumerate() { for (i, l) in all.iter().enumerate() { by_name.entry(l.name.clone()).or_insert((n as u8, i as u32)); } }
         Known {
             icons: Category::ALL.map(|c| l.iter().find(|l| l.category == c).map(|l| l.icon.clone()).unwrap_or_default()),
-            moves: ledger::moves(l, day).into_iter().filter(|m| (m.chaos / divine.unwrap_or(1.)).abs() >= 0.1).collect(),
+            moves: ledger::moves(l, day).into_iter().filter(|m| (m.chaos / divine.unwrap_or(1.)).abs() >= least).collect(),
             selling: ledger::worth_selling(l, ledger::sell_from(divine)),
             by_key: lists.iter().enumerate().flat_map(|(n, l)| l.iter().enumerate().map(move |(i, l)| (l.key.clone(), (n as u8, i as u32)))).collect(),
             by_name,
@@ -76,7 +78,7 @@ impl Known {
 }
 pub type KnownKept = Memo<(Same<Worth>, Option<u64>), Known>;
 /// Of the stash as it is now, once there is one.
-pub fn known_of(kept: &KnownKept, s: &State) -> Option<Rc<Known>> { s.worth.as_ref().map(|w| kept.get((Same(w.clone()), s.divine.map(f64::to_bits)), || Known::of(w, s.divine))) }
+pub fn known_of(kept: &KnownKept, s: &State) -> Option<Rc<Known>> { s.worth.as_ref().map(|w| kept.get((Same(w.clone()), s.divine.map(f64::to_bits)), || Known::of(w, s.divine, s.poe2))) }
 type RowKey = (Same<Worth>, Picks, Vec<u32>, String, u64, Vec<String>, Sort);
 /// The rows, and how many the chips hide.
 pub struct Cut { pub rows: Rc<Away<Row>>, pub hidden: usize, pub changed: usize }
@@ -185,12 +187,12 @@ pub fn rate_tip(ui: &Ui, i: usize) -> String {
     let mut l = all.split('\n').map(String::from);
     list(l.next().unwrap_or_default(), l.chain(on_inflation(&ui.s)))
 }
-fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Div {
+pub fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, priced: Option<AnyElement>, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Div {
     let (s, on_section) = (&ui.s, |id| words::section_on(&ui.s.set, id));
     let d = |c: f64| ui.amount(c);
     let (stash, liquid, all) = (n.worth.chaos, n.worth.by_category[0], n.worth.chaos + n.counted);
     let total = list(format!("**{}** · {}", d(all), ui.money.raw(all)), [
-        format!("**Stash** {}", d(stash)), format!("**Liquid** {}", d(liquid)),
+        format!("**{}** {}", if ui.poe2 { "Public tabs" } else { "Stash" }, d(stash)), format!("**Liquid** {}", d(liquid)),
         if n.counted != 0. { format!("**At Faustus** {} ({} unsold)", d(n.counted), n.listed.count) } else { String::new() },
         if n.counted != 0. { "A sold listing drops out at the next sales read; its currency counts once you collect it (twice if you collect before that read)".into() } else { String::new() },
     ]);
@@ -205,9 +207,9 @@ fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Contex
     };
     let i = n.window;
     let rate = s.hours.each[i].per_hour.filter(|_| !(n.details && on_section("perHour"))).map(|p| div().placed("rate").flex().items_center().gap(px(4.)).text_color(tone(Some(p))).child(ui.change(p, 13.)).child(format!("/h {}", rates::WINDOWS[i])).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(rate_tip(ui, i))));
-    let sold = (n.sold[0].count > 0).then(|| link("sold-today", GOLD).child(div().child("Sold")).child(ui.sum(n.sold[0].chaos, 13.)).child(div().child("today")).tooltip(tip(format!("{} today. Click for the Sales view", words::many(n.sold[0].count, "sale", "sales")))).on_click(ui.tells(|| View::Sales.save(false))));
+    let sold = (n.sold[0].count > 0).then(|| link("sold-today", GOLD).num(SM).child(div().child("Sold")).child(ui.sum(n.sold[0].chaos, 13.)).child(div().child("today")).tooltip(tip(format!("{} today. Click for the Sales view", words::many(n.sold[0].count, "sale", "sales")))).on_click(ui.tells({ let poe2 = ui.poe2; move || View::Sales.save(poe2) })));
     let counts = s.set["countListed"] != false;
-    let faustus = (n.listed.count > 0).then(|| {
+    let faustus = (n.listed.count > 0 && !ui.poe2).then(|| {
         let l = n.listed;
         let says = list(format!("**{} not sold yet**, worth about {}", words::many(l.count, "listing", "listings"), d(l.worth)), [
             format!("Asking {}", d(l.asks)), if counts { "Counted in your total; the chart shows it as a band on top of your stash" } else { "Left out of your total (tick the box to count it)" }.into(),
@@ -215,9 +217,9 @@ fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Contex
         ]);
         let f = ui.clone();
         div().placed("faustus-box").flex().flex_none().items_center().gap(px(5.)).child(tick("count-listed", counts, Some(on(move |to: bool, _: &mut Window, _: &mut gpui::App| f.set("countListed", to)))).tooltip(tip(if counts { "Counted in your total. Click to leave it out" } else { "Left out of your total. Click to count it" })))
-            .child(link("at-faustus", GOLD).child(div().flex().items_center().gap(px(4.)).when(!counts, |d| d.text_color(DIM).line_through()).child("At Faustus").child(ui.sum(l.worth, 13.))).children((l.stale > 0).then(|| div().text_color(WARN).child(format!("· {} stale", l.stale)))).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(says)).on_click(ui.tells(|| View::Listed.save(false))))
+            .child(link("at-faustus", GOLD).num(SM).child(div().flex().items_center().gap(px(4.)).when(!counts, |d| d.text_color(DIM).line_through()).child("At Faustus").child(ui.sum(l.worth, 13.))).children((l.stale > 0).then(|| div().text_color(WARN).child(format!("· {} stale", l.stale)))).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(says)).on_click(ui.tells(|| View::Listed.save(false))))
     });
-    let run = s.run.as_ref().filter(|_| s.runs.live.is_some()).map(|g| link("run-chip", tone(Some(g.profit_chaos))).child(div().child("Run")).child(ui.change(g.profit_chaos, 13.)).tooltip(tip(format!("Run {}: {}. Click for the Runs view", g.name, runs::count_label(g.maps, g.fights)))).on_click(ui.tells(|| View::Runs.save(false))));
+    let run = s.run.as_ref().filter(|_| s.runs.live.is_some()).map(|g| link("run-chip", tone(Some(g.profit_chaos))).num(SM).child(div().child("Run")).child(ui.change(g.profit_chaos, 13.)).tooltip(tip(format!("Run {}: {}. Click for the Runs view", g.name, runs::count_label(g.maps, g.fights)))).on_click(ui.tells(|| View::Runs.save(false))));
     let week = v.hold.last_week(s, ui.now);
     let line = (week.len() > 1 && !(n.details && on_section("chart"))).then(|| { let all: Vec<f64> = week.iter().map(|p| p.div).collect(); div().w(px(90.)).h(px(18.)).flex_none().child(spark(&all, trend(&all))) });
     let named_sum = |t: &'static str, c: f64| div().id(t).flex().flex_none().items_center().gap(px(4.)).child(caps(t)).child(ui.sum(c, 12.)).tooltip(tip(ui.money.raw(c)));
@@ -226,23 +228,25 @@ fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Contex
         .children(details::session(v, ui).map(|x| div().flex().flex_none().items_center().gap(px(4.)).text_color(tone(Some(x.chaos))).child(caps("Session")).child(ui.change(x.chaos, 12.)))));
     let any = ["chart", "perHour", "numbers", "moves", "changes", "where"].into_iter().any(on_section) || on_section("sold") && !s.sales.list.is_empty();
     let (open, f) = (n.details, ui.clone());
-    let toggle = any.then(|| fold("details", open, Some(div().num(SM).child("Details").into_any_element()), None, on(move |(), _: &mut Window, _: &mut gpui::App| f.set("detailsOpen", !open))));
+    let toggle = any.then(|| fold("details", open, Some(div().body(SM).child("Details").into_any_element()), None, on(move |(), _: &mut Window, _: &mut gpui::App| f.set("detailsOpen", !open))));
     let (u, figure) = (ui.clone(), (ui.money.text(all), ui.money.coin()));
     let figure = roll("total-roll", figure, 24., move |(t, coin)| u.with_coin_of(t.clone(), coin, 18.).into_any_element(), w, cx);
     div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).num(SM)
         .child(div().placed("total").num(px(20.)).text_color(FG).child(figure).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(total)))
         .child(div().placed("today").child(today).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(list(since, more))))
-        .children(rate).children(sold).children(faustus).children(run).children((line.is_some() || numbers.is_some()).then(|| div().flex_1())).children(line).children(numbers).children(toggle)
+        .children(rate).children(sold).children(priced).children(faustus).children(run).children((line.is_some() || numbers.is_some()).then(|| div().flex_1())).children(line).children(numbers).children(toggle)
+        .when(ui.poe2, |d| d.child(div().flex_1()))
+        .children(super::sold::unit_switch(ui, "Show values in divines or exalts"))
 }
 
-struct Label { id: String, name: String, count: String, ink: Option<gpui::Rgba>, says: String }
+struct Label { id: String, name: String, /** None: its items can't be read. */ chaos: Option<f64>, ink: Option<gpui::Rgba>, says: String }
 fn labels(ui: &Ui, worth: &Worth) -> Vec<Label> {
     let s = &ui.s;
     s.stash.iter().flat_map(|x| x.tabs.iter().zip(&worth.tabs)).map(|(t, chaos)| {
-        let of = |count: String, says: String| Label { id: t.id.clone(), name: t.name.clone(), count, ink: t.colour.as_deref().and_then(colour), says };
-        if tabs::unreadable(&t.kind) { return of("not readable".into(), "pathofexile.com sends none of this tab's items".into()) }
+        let of = |chaos: Option<f64>, says: String| Label { id: t.id.clone(), name: t.name.clone(), chaos, ink: t.colour.as_deref().and_then(colour), says };
+        if tabs::unreadable(&t.kind) { return of(None, "pathofexile.com sends none of this tab's items".into()) }
         let by = s.ledger.tab_chaos.prev.get(&t.id).map(|p| chaos - p).filter(|c| ui.money.of(*c).abs() >= 0.05);
-        of(ui.amount(*chaos), format!("{}: {} ({}){}", t.name, ui.amount(*chaos), ui.money.raw(*chaos), by.map_or(String::new(), |c| format!(" · {} since the read before", ui.said(c)))))
+        of(Some(*chaos), format!("{}: {} ({}){}", t.name, ui.amount(*chaos), ui.money.raw(*chaos), by.map_or(String::new(), |c| format!(" · {} since the read before", ui.said(c)))))
     }).collect()
 }
 /// One line with your tabs in it. When they don't fit it fades out, and opens to all of them.
@@ -251,7 +255,7 @@ fn tab_line(v: &NetWorthWindow, ui: &Ui, worth: &Worth, w: &mut Window, cx: &mut
     let count = all.len();
     let one = |l: &Label| {
         let (id, lit) = (l.id.clone(), picked.contains(&l.id));
-        tab_label(SharedString::from(format!("tab {}", l.id)), l.name.clone(), l.count.clone(), l.ink, lit, false).tooltip(tip(l.says.clone())).on_click(ui.click(move |v, _, _| {
+        tab_label(SharedString::from(format!("tab {}", l.id)), l.name.clone(), l.chaos.map_or_else(|| div().child("not readable"), |c| ui.sum(c, 11.)), l.ink, lit, false).tooltip(tip(l.says.clone())).on_click(ui.click(move |v, _, _| {
             let t = &mut v.hold.picks.tabs;
             if t.contains(&id) { t.retain(|x| *x != id) } else { t.push(id.clone()) }
             v.hold.list.table.top();
@@ -262,7 +266,7 @@ fn tab_line(v: &NetWorthWindow, ui: &Ui, worth: &Worth, w: &mut Window, cx: &mut
     let over = wide > room + 1.;
     let open = over && ui.s.set["tabsOpen"] == true;
     let f = ui.clone();
-    let lead = if over { fold("tabs-open", open, Some(div().num(SM).child("Tabs").into_any_element()), None, on(move |(), _: &mut Window, _: &mut gpui::App| f.set("tabsOpen", !open))).into_any_element() } else { caps("Tabs").into_any_element() };
+    let lead = if over { fold("tabs-open", open, Some(div().body(SM).child("Tabs").into_any_element()), None, on(move |(), _: &mut Window, _: &mut gpui::App| f.set("tabsOpen", !open))).into_any_element() } else { caps("Tabs").into_any_element() };
     // The picked ones first when they don't all fit.
     let mut row: Vec<&Label> = all.iter().collect();
     if over { row.sort_by_key(|l| !picked.contains(&l.id)) }
@@ -273,25 +277,32 @@ fn tab_line(v: &NetWorthWindow, ui: &Ui, worth: &Worth, w: &mut Window, cx: &mut
             d.child(div().placed("tabs-more").absolute().top_0().bottom_0().right_0().w(px(56.)).cursor_pointer().bg(gpui::linear_gradient(90., gpui::linear_color_stop(gpui::Rgba { a: 0., ..ground }, 0.), gpui::linear_color_stop(ground, 1.))).tooltip(tip("Show every tab")).on_click(ui.tells(|| crate::feature::Do::Set("tabsOpen", true.into()))))
         });
     let sum: f64 = ui.s.stash.iter().flat_map(|x| x.tabs.iter().zip(&worth.tabs)).filter(|(t, _)| picked.contains(&t.id)).map(|(_, c)| c).sum();
-    let line = div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).border_b_1().border_color(LINE).num(SM).child(lead)
+    let line = div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).border_b_1().border_color(LINE).body(SM).child(lead)
         .child(tab_label("tab-all", "All tabs", "", None, picked.is_empty(), false).tooltip(tip("Every tab")).on_click(ui.click(|v, _, _| { v.hold.picks.tabs.clear(); v.hold.list.table.top() })))
         .child(strip).children((!picked.is_empty()).then(|| div().id("tabs-picked").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(GOLD).child(format!("{} picked ·", picked.len())).child(ui.sum(sum, 12.)).tooltip(tip(ui.money.raw(sum)))))
-        .child(div().flex_none().num(XS).text_color(DIM).child(format!("{count} synced")));
+        .child(div().flex_none().body(SM).text_color(DIM).child(format!("{count} synced")));
     let mut out = vec![line.into_any_element()];
     if open { out.push(div().id("all-tabs").flex().flex_none().flex_wrap().gap(px(3.)).max_h(px(160.)).overflow_y_scroll().px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).children(all.iter().map(|l| one(l).id(SharedString::from(format!("all {}", l.id))))).into_any_element()) }
     out
 }
 
-pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Vec<AnyElement> {
-    let s = ui.s.clone();
-    let Some(worth) = s.worth.clone() else { return vec![] };
-    let Some(known) = known_of(&v.hold.known, &s) else { return vec![] };
+/// What there is now. None until the stash is counted.
+pub fn now(v: &NetWorthWindow, ui: &Ui) -> Option<Now> {
+    let s = &ui.s;
+    let (worth, known) = (s.worth.clone()?, known_of(&v.hold.known, s)?);
     let out: HashSet<&str> = s.out.listed.iter().map(String::as_str).collect();
     let up = listed::Totals::of(s.rows.iter().filter(|r| s.listed.listings.get(r.at).is_none_or(|l| !out.contains(l.id.as_str()))));
     let left: HashSet<&str> = s.out.sale.iter().map(String::as_str).collect();
     let sold = [sale::Range::Today, sale::Range::Week].map(|r| sale::Totals::of(s.sales.list.iter().filter(|x| !left.contains(x.id.as_str()) && r.keeps(x.at, ui.now)), &s.rates));
-    let n = Now { counted: if s.set["countListed"] == false { 0. } else { up.worth }, listed: up, sold, window: rate_window(&s), details: s.set["detailsOpen"] == true, known: known.clone(), worth: worth.clone() };
+    Some(Now { counted: if ui.poe2 || s.set["countListed"] == false { 0. } else { up.worth }, listed: up, sold, window: rate_window(s), details: details_open(ui), known, worth })
+}
+/// PoE 2's stand open until you shut them.
+fn details_open(ui: &Ui) -> bool { let open = &ui.s.set["detailsOpen"]; if ui.poe2 { *open != false } else { *open == true } }
 
+pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Vec<AnyElement> {
+    let s = ui.s.clone();
+    let Some(n) = now(v, ui) else { return vec![] };
+    let (worth, known) = (n.worth.clone(), n.known.clone());
     let query = v.hold.find.read(cx).text().to_string();
     // A chip with nothing left in it is off.
     if known.selling.is_empty() { v.hold.picks.falling = false }
@@ -301,7 +312,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     if cut.changed == 0 && v.hold.picks.changed { v.hold.picks.changed = false; cut = v.hold.cut(&s, &worth, &known, &query) }
     v.hold.rows = Some(cut.rows.clone());
 
-    let mut all = vec![summary(v, ui, &n, w, cx).into_any_element()];
+    let mut all = vec![summary(v, ui, &n, None, w, cx).into_any_element()];
     if s.reader.running { all.push(progress(s.reader.progress.as_ref().map_or("Reading".into(), |p| format!("Reading {}/{}", p.done, p.total)), s.reader.progress.as_ref().map(|p| (p.done, p.total)), None, true).into_any_element()) }
     if n.details { all.extend(details::draw(v, ui, &n, w, cx)) }
     if words::section_on(&s.set, "tabs") { all.extend(tab_line(v, ui, &worth, w, cx)) }
@@ -331,7 +342,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     all
 }
 /// Teaches the row's clicks until one is used.
-pub fn hint() -> Div { div().flex_none().px(px(PAD)).py(px(4.)).flex().items_center().gap(px(4.)).num(XS).text_color(DIM).child(keys("Click")).child("a dashed number: your own price · hover a row: ⊘ leave it out ·").child(keys("Right-click")).child("more") }
+pub fn hint() -> Div { div().flex_none().px(px(PAD)).py(px(4.)).flex().items_center().gap(px(4.)).body(XS).text_color(DIM).child(keys("Click")).child("a dashed number: your own price · hover a row: ⊘ leave it out ·").child(keys("Right-click")).child("more") }
 /// Shows those rows, or not.
 fn flips(ui: &Ui, f: fn(&mut Hold)) -> On<()> { ui.does(move |v, (), _, _| f(&mut v.hold)) }
 fn cues(ui: &Ui, worth: &Worth, cut: &Cut, p: &Picks) -> Div {
@@ -358,7 +369,7 @@ mod tests {
     #[test]
     fn a_name_finds_the_dearest_you_hold() {
         let w = Arc::new(Worth { lines: vec![line("a", "Ring", 9.), line("b", "Ring", 2.)].into(), unpriced_lines: vec![line("c", "Ring", 0.), line("d", "Belt", 0.)].into(), ignored_lines: vec![line("e", "Orb", 5.)].into(), ..Worth::default() });
-        let k = Known::of(&w, None);
+        let k = Known::of(&w, None, false);
         let key = |l: Option<&Line>| l.map(|l| l.key.to_string());
         assert_eq!(["Ring", "Belt", "Orb", "Gone"].map(|n| key(k.called(n))), [Some("a".into()), Some("d".into()), Some("e".into()), None]);
         assert_eq!(["b", "Ring"].map(|n| key(k.line(n))), [Some("b".into()), None], "a key is only a key");

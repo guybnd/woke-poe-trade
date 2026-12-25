@@ -84,7 +84,7 @@ impl Panel {
         let link = div().placed("nightmare-grid").mt(px(4.)).flex().items_center().gap(px(4.)).text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG))
             .child(if grid { "Back to the profit bars" } else if f.estimated { "~ estimates \u{b7} Show the fragment \u{d7} map grid" } else { "Show the fragment \u{d7} map grid" }).child(icon(if grid { '\u{f080}' } else { '\u{f0ce}' }, px(11.)))
             .on_click(cx.listener(move |this, _, _, cx| { this.kit.maps.fold(GRID, !grid); cx.notify() }));
-        Some(div().flex().flex_col().px(px(8.)).pt(px(4.)).pb(px(6.)).border_1().border_color(LINE_STRONG).rounded(px(4.)).bg(ZONE).text_color(FG).body(XS)
+        Some(div().flex().flex_col().px(px(8.)).pt(px(4.)).pb(px(6.)).border_1().border_color(LINE_STRONG).rounded(px(4.)).bg(ZONE).text_color(FG).num(XS)
             .child(div().placed("nightmare-fold").flex().items_center().gap(px(8.)).text_size(SM).cursor_pointer()
                 .child(div().label(SM).text_color(GOLD).child("Worth running")).child(div().flex_1())
                 .child(div().relative().children(woke_ui::places::word(|| format!("worth running {} {}", best.name, best.worth().round()))).flex().gap(px(3.)).text_color(DIM).child(format!("as {}", best.name)).child(worth(&rates, best).text_size(SM)))
@@ -144,7 +144,7 @@ impl Panel {
                     Some(_) => worth(rates, m).into_any_element(),
                     None => div().placed(("no-price", i)).text_color(DIM).tooltip(tip("No poe.ninja price yet for the Nightmare Map")).child("\u{2014}").into_any_element(),
                 }).collect(), false))
-            .child(div().mt(px(4.)).pt(px(4.)).border_t_1().border_color(LINE).text_color(FAINT).body(XS)
+            .child(div().mt(px(4.)).pt(px(4.)).border_t_1().border_color(LINE).text_color(FAINT).num(XS)
                 .when(f.estimated, |d| d.child(SharedString::from(format!("~ is an estimate: no drop rates are published. {} fragments a kill, % = copies a kill; the unique's 5% is a 3.29 guide's figure.", js::num(f.per_kill)))))
                 .child("Fragments a kill and your kill log live in Boss runs \u{203a} Nightmare."))
             .into_any_element()

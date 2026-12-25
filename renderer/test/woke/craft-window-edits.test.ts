@@ -18,6 +18,7 @@ import type { ModPool } from '@/web/woke/craft/pool'
 vi.mock('@/web/overlay/widget-registry', () => ({ registry: { widgets: [] } }))
 // The theme files set page styles as they load; there is no page here.
 vi.stubGlobal('document', { documentElement: { style: { setProperty () {} }, dataset: {}, setAttribute () {} }, addEventListener () {}, removeEventListener () {} })
+vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '1', fontSize: '16px', zoom: '1' }))
 vi.stubGlobal('window', { addEventListener () {}, removeEventListener () {}, innerWidth: 1920, innerHeight: 1080, matchMedia: () => ({ matches: false, addEventListener () {} }) })
 const { default: CraftWindow } = await import('@/web/woke/craft/CraftWindow.vue')
 const { default: CraftItemCard } = await import('@/web/woke/craft/CraftItemCard.vue')
@@ -29,8 +30,10 @@ interface Win {
   pos: { value: number }
   menu: { value: unknown }
   read: (p: { clipboard: string }) => Promise<void>
-  editMod: (how: 'remove' | 'fracture') => void
+  openMenu: (m: ItemMod, e: MouseEvent) => void
+  editMod: (how: 'remove' | 'fracture' | 'reroll' | 'max') => void
   setRoll: (m: ItemMod, line: number, k: number, value: number) => void
+  toWhite: () => void
   go: (n: number) => void
   bases: { value: CraftBase[] }
   setBase: (b: CraftBase) => void
@@ -82,6 +85,38 @@ for (const [game, rare, unique] of [
       edit(w, w.item.value.mods[0], 'fracture')
       edit(w, w.item.value.mods[0], 'remove')
       expect(w.item.value.fractured).toBe(false)
+    })
+
+    it('a fractured mod the lists don\'t know has the menu too, and white takes it off', async () => {
+      const w = await open(rare)
+      const at = w.item.value.mods.length - 1
+      const line = '18(15-20)% increased bonuses gained from right Equipped Ring'
+      const mods = w.item.value.mods.map((m, i) => i === at ? { ...m, mod: null, fractured: true, lines: [line] } : m)
+      w.steps.value = [{ ...w.steps.value[0], item: { ...w.item.value, fractured: true, mods } }]
+      await nextTick()
+      const menu = () => w.openMenu(w.item.value.mods[at], { preventDefault () {}, clientX: 0, clientY: 0 } as unknown as MouseEvent)
+      menu()
+      expect(w.menu.value).toMatchObject({ tiers: [], locks: true, turns: true, title: '18% increased bonuses gained from right Equipped Ring' })
+      w.editMod('max')
+      expect(w.item.value.mods[at].lines[0]).toMatch(/^20/)
+      menu(); w.editMod('fracture')
+      expect([w.item.value.fractured, w.item.value.mods[at].fractured, w.item.value.mods.length]).toEqual([false, false, at + 1])
+      w.go(0)
+      menu(); w.editMod('remove')
+      expect([w.item.value.fractured, w.item.value.mods.length]).toEqual([false, at])
+      w.go(0)
+      w.toWhite()
+      expect(w.item.value).toMatchObject({ rarity: 'normal', mods: [], fractured: false })
+      w.go(0)
+      expect(w.item.value.mods).toHaveLength(at + 1)
+      // One not revealed yet can only come off.
+      w.steps.value = [{ ...w.steps.value[0], item: { ...w.item.value, mods: mods.map((m, i) => i === at ? { ...m, fractured: false, desecrated: true, unrevealed: true, lines: [] } : m) } }]
+      await nextTick()
+      menu()
+      expect(w.menu.value).toMatchObject({ tiers: [], locks: false, turns: false, title: `Unrevealed Desecrated ${w.item.value.mods[at].gen === 'prefix' ? 'Prefix' : 'Suffix'}` })
+      const gen = w.item.value.mods[at].gen
+      w.editMod('remove')
+      expect([w.item.value.mods.length, w.steps.value.at(-1)!.note]).toEqual([at, `Removed the unrevealed ${gen}`])
     })
 
     it('a base the fractured mod can\'t roll on leaves the item not fractured', async () => {

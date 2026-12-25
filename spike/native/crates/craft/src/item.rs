@@ -162,7 +162,7 @@ pub fn enchant_lines(text: &str) -> Vec<String> {
 
 /// Whether the item is still a fractured one with these mods: one of them is, or its copy
 /// says "Fractured Item" without marking which.
-pub fn still_fractured(item: &CraftItem, mods: &[ItemMod]) -> bool { mods.iter().any(|m| m.fractured) || (item.fractured && !item.mods.iter().any(|m| m.fractured)) }
+pub fn still_fractured(item: &CraftItem, mods: &[ItemMod]) -> bool { mods.iter().any(|m| m.fractured) || (item.fractured && !mods.is_empty() && !item.mods.iter().any(|m| m.fractured)) }
 
 /// PoE 1's jewels: a mod list per base.
 pub fn jewel_kind(base: &str) -> Option<&'static str> {
@@ -232,12 +232,25 @@ impl CraftItem {
     }
     /// The item with other mods.
     pub fn with(&self, mods: Vec<ItemMod>) -> CraftItem { CraftItem { mods, ..self.clone() } }
+    /// With other mods, changed by hand: the room one gave goes with it, and it's a fractured item only while one of them is.
+    pub fn changed(&self, mods: Vec<ItemMod>) -> CraftItem {
+        let room = |l: &[ItemMod]| room_in(l.iter().flat_map(|m| &m.lines)).unwrap_or_default();
+        let (was, now) = (room(&self.mods), room(&mods));
+        let extra = less(self.extra, Some(Sides { prefix: was.prefix - now.prefix, suffix: was.suffix - now.suffix }).filter(|x| *x != Sides::default()));
+        CraftItem { fractured: still_fractured(self, &mods), extra, ..self.with(mods) }
+    }
     /// Without the mod at this place.
     pub fn without(&self, at: usize) -> CraftItem { let mut i = self.clone(); i.mods.remove(at); i }
     /// The mods of these places, or the others.
     pub fn pick(&self, on: impl Fn(usize) -> bool) -> Vec<ItemMod> { self.mods.iter().enumerate().filter(|(i, _)| on(*i)).map(|(_, m)| m.clone()).collect() }
 }
 
+/// Room taken back.
+pub fn less(has: Option<Sides<i32>>, x: Option<Sides<i32>>) -> Option<Sides<i32>> {
+    let Some(x) = x else { return has };
+    let was = has.unwrap_or_default();
+    Some(Sides { prefix: was.prefix - x.prefix, suffix: was.suffix - x.suffix }).filter(|l| *l != Sides::default())
+}
 /// The room these lines give or take: a rune's "1 Suffix Modifier allowed", a crafted Liquid
 /// Emotion's "+1 Prefix Modifier allowed", a base's "-3 Suffix Modifiers allowed".
 pub fn room_in<'a>(lines: impl IntoIterator<Item = &'a String>) -> Option<Sides<i32>> {
