@@ -11,7 +11,8 @@ use woke_feature::Handle;
 use woke_net::js;
 use woke_ui::look::{art, tall, wide};
 use woke_ui::parts::bits::{ghost, info};
-use woke_ui::parts::choose::{choose, segmented};
+use woke_ui::parts::choose::{choose, drop_chip, segmented};
+use woke_ui::parts::popup::{Entry, item as row};
 use woke_ui::parts::item::{self, Named, names};
 use woke_ui::parts::look::*;
 use woke_ui::parts::price::window_price;
@@ -91,9 +92,14 @@ impl ScryingWindow {
         let s = &self.now;
         let (sort, per_map) = (self.of.clone(), self.of.clone());
         let busy = !s.asked.is_empty();
+        let now = s.per_map;
+        let cards = drop_chip("cards", None, cards_label(now), &self.at.popups, move || std::iter::once(Entry::Head("Cards per map".into())).chain(steps(now).into_iter().map(|n| {
+            let (set, lit) = (per_map.clone(), n == now);
+            row(cards_label(n), on(move |(), _, _| if !lit { set.act(Do::PerMap(n)) })).checked(lit).into()
+        })).collect()).min_h(woke_ui::look::row_height()).tooltip(tip("Cards per map"));
         div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).p(px(8.))
             .child(segmented("sort", s.sort, &[(Sort::Gain, "Gain / map", None, GOLD_HI), (Sort::Payback, "Pays back", None, GOLD_HI)], on(move |v, _, _| sort.act(Do::Sort(v)))).min_h(woke_ui::look::row_height()))
-            .child(choose("cards", &s.per_map, steps(s.per_map).into_iter().map(|n| (n, cards_label(n).into())).collect(), &self.at.popups, on(move |n, _, _| per_map.act(Do::PerMap(n)))).tooltip(tip("Cards per map")))
+            .child(cards)
             .child(chip_button("price-orbs", busy).min_h(woke_ui::look::row_height()).child(icon(if busy { '\u{f110}' } else { '\u{f002}' }, XS)).child("Price orbs")
                 .tooltip(tip("Look up the Scrying Orb of the top maps poe.ninja has no price for on trade. One search every 10 seconds, kept for an hour."))
                 .on_click(cx.listener(|this, _, _, cx| if this.now.trades && this.now.ready {
