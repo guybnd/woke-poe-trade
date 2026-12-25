@@ -202,6 +202,10 @@ const alone = part('site-without-the-page', 150, "With nothing that needs the to
   // From no browser at all to a site that runs: its start and the site, nothing of ours in between.
   finds.check('soon after the click', Date.now() - clicked < 5000, `${Date.now() - clicked} ms`)
   finds.check("without today's page", p.said("tools: a window for sites opens, without today's page"), p.since().filter(l => l.includes('tools: ')).join(' | '))
+  let all
+  const inBrowser = async () => all = await p.pages().then(all => all.filter(t => t.type === 'page').map(t => t.url), () => [])
+  const byItself = async () => (await inBrowser()).length === 1 && all[0].startsWith(s.site.url)
+  finds.check('and with no empty page beside it', await byItself(), show(all))
   // After the browser's own first rest, which is when it once went out of sight.
   await sleep(3000)
   await p.keep('beside')
@@ -226,12 +230,53 @@ const alone = part('site-without-the-page', 150, "With nothing that needs the to
   let times = 0
   while (times < 3 && await back() && await inPage()) { times++; if (!await p.overlay(false)) throw new NotReached("the overlay doesn't shut") }
   if (!finds.check('and so it is three times more', times === 3, `${times} times, then the page heard ${show(said)}`)) return
-  if (!await back() || !await inPage()) throw new NotReached('the page is not there for Ctrl + W')
+  if (!await back()) throw new NotReached('the page is not there to be closed')
+  await tapIn(p, SEARCHES, 'site-close')
+  // The next one doesn't wait for a browser: what a player closes to look at another.
+  await p.wait(async () => show(await inBrowser()) === show(['about:blank']), 10000, 300)
+  await sleep(2000)
+  finds.check('its page closed, an empty one keeps the browser', show(await inBrowser()) === show(['about:blank']), show(all))
+  said.length = 0
+  p.mark()
+  await tapIn(p, SEARCHES, 'saved-1')
+  finds.check('and asked for again it comes back', await p.wait(() => said.includes('up'), 20000) && await spot(p, SEARCHES, 'beside', 2000) && await inPage(), show(said))
+  finds.check('in the same browser, and by itself again', !p.said('its browser is up') && await p.wait(byItself, 5000, 300), `${show(all)}; ${p.since().filter(l => l.includes('its browser is up')).join(' / ')}`)
+  if (!await inPage()) throw new NotReached('the page is not there for Ctrl + W')
   p.mark()
   await p.key('Ctrl+W')
   finds.check('Ctrl + W in it shuts its window', await p.gone(O, SEARCHES))
   await p.overlay(false)
   finds.check('some time after, the browser ends', await p.wait(async () => p.said('tools: nothing needs the page any more, it ends') && !await there(), (ENDS + 20) * 1000, 300), p.since().filter(l => l.includes('tools: ')).slice(-4).join(' / '))
+}, { covers: [] })
+const crashes = part('site-keeps-crashing', 120, "A site's page beside a list that crashes loads again by itself, twice. After a third time in a row it isn't asked for any more: its place says that the page didn't load, and Try again brings it back.", 'A crash by the page itself: here the browser is told to end it.', async (p, finds, ctx, s) => {
+  const said = s.site.said, up = () => p.wait(() => said.includes('up'), 15000), lines = () => p.since().filter(l => l.includes('ended by itself')).join(' / ')
+  const click = async () => { const at = await spot(p, SEARCHES, 'beside', 3000); if (!at) return false; said.length = 0; await p.click([at[0] + at[2] / 2, at[1] + at[3] * 0.6]); return !!await p.wait(() => said.includes('click'), 3000) }
+  const crash = async () => {
+    const t = (await p.pages().catch(() => [])).find(t => t.type === 'page' && t.url.startsWith(s.site.url))
+    if (!t) throw new NotReached('the browser has no page of the site')
+    said.length = 0
+    const ws = new WebSocket(t.webSocketDebuggerUrl)
+    await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new NotReached("the site's page can't be told to crash")) })
+    ws.send(JSON.stringify({ id: 1, method: 'Page.crash' }))
+    await sleep(500)
+    ws.close()
+  }
+  await mustWindow(p, SEARCHES, 'trade searches')
+  await tapIn(p, SEARCHES, 'saved-1')
+  if (!await spot(p, SEARCHES, 'beside', 6000) || !await up() || !await click()) throw new NotReached(`the page never came up beside the list: ${show(said)}`)
+  p.mark()
+  for (const nth of ['once', 'twice']) {
+    await crash()
+    if (!finds.check(`crashed ${nth}, it loads again by itself, and takes clicks`, await up() && await click(), `${show(said)}; ${lines() || 'the app said nothing of it'}`)) return
+  }
+  await crash()
+  await sleep(4000)
+  finds.check('the third time it is not asked for again', !said.length && p.said('again and again: it is closed'), `${show(said)}; ${lines()}`)
+  const again = await spot(p, SEARCHES, 'site-again', 3000)
+  await p.keep('crashed')
+  if (!finds.check("its place says so, with a button", again, names(p, windowOf(p, SEARCHES)))) return
+  await tapIn(p, SEARCHES, 'site-again')
+  finds.check('which brings it back, and it takes clicks', await up() && await click(), show(said))
 }, { covers: [] })
 const under = part('site-ends-overlay-up', 180, "The tools' browser ends though the overlay is left open: some time after a saved search's page was closed, and opening or shutting the overlay in between doesn't make it later. A page that is open holds it. Asked for again right then, the page comes back. When its window was shut from inside the page, the overlay keeps the keyboard as the browser goes.", 'That a sign-in, a live search or a page with unsaved work holds it. For a player it is 5 minutes: here 20 s.', async (p, finds, ctx, s) => {
   const said = s.site.said, ENDED = 'tools: nothing needs the page any more, it ends', ended = () => p.said(ENDED)
@@ -428,6 +473,7 @@ export default [
   { name: 'trade-windows', page: true, start: 60000, open: open(), parts: [offers, menu] },
   { name: 'trade-searches', page: true, start: 60000, open: open(site, three), parts: [typing] },
   { name: 'site-without-the-page', page: true, start: 60000, open: open(site, three, { WOKE_PAGE_DONE: 'all', WOKE_PAGE_ENDS: String(ENDS) }), parts: [alone, under] },
+  { name: 'site-keeps-crashing', page: true, start: 60000, open: open(site, three, { WOKE_PAGE_DONE: 'all' }), parts: [crashes] },
   { name: 'trade-site-alone', page: true, start: 60000, open: open(site, three, { WOKE_PAGE_DONE: 'all' }, w => ({ WOKE_TRADE_SITE: w.url.slice(0, -1) })), parts: [signed] },
   { name: 'sites-in-two-windows', page: true, start: 60000, open: open(site, three, { WOKE_PAGE_DONE: 'all' }, undefined, c => wants(c, LIB, { anchor: undefined, wmTitle: 'Regex library' })), parts: [two] },
   { name: 'trade-live', page: true, start: 60000, open: open(livePage, (w, game) => [saved(9, 'Live one', w.url('live', '', '/live')), saved(10, 'At the trade site', `https://www.pathofexile.com/${game === 2 ? 'trade2/search/poe2' : 'trade/search'}/Standard/a/live`)]), parts: [live] }
