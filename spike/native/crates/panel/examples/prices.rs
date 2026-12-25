@@ -480,11 +480,13 @@ fn main() {
     let two = Arc::new(Shop::new(&public, &fixtures, &kept, true));
     let rolling = [one.clone(), two.clone()];
     let shots = shots(one, two, kept);
-    let full = size(px(1620.), px(900.));
+    let full = size(px(1620.), px(1800.));
     let icons = fixtures.join("icons");
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
     run(move |cx, done| {
         woke_ui::init(assets.as_ref(), cx);
+        // `LOOK_SET="woke.textScale=140"` draws them in another look.
+        woke_ui::look::set(woke_ui::look::Look::from_env(), cx);
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), full))),
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, ..Default::default()
@@ -493,7 +495,8 @@ fn main() {
             let win: AnyWindowHandle = opening.await.unwrap().into();
             if only == "roll" { rolls(&rolling, win, &out, cx).await; cx.update(done); return }
             for shot in shots.iter().filter(|s| s.name.contains(&only)) {
-                let s = size(px(shot.size.0), px(shot.size.1));
+                // Bigger text needs a higher window to have the listings in.
+                let s = size(px(shot.size.0), px(shot.size.1 * gpui::text_scale().max(1.).powf(1.6)));
                 win.update(cx, |view, w, cx| {
                     w.resize(s);
                     let (parts, inside) = (shot.make)(w, cx);
@@ -689,6 +692,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("map-poe2-logbook", true, poe2("Logbook"), Site::Offers, &[]), ("map-poe2-saga", true, poe2("SagaOlroth"), Site::Offers, &[]),
         ("window-doors", false, armour.clone(), Site::Doors, &["search"] as &'static [&'static str]), ("window-doors-over", false, armour.clone(), Site::Doors, &["search", "over=3"]),
         ("window-doors-again", false, armour.clone(), Site::Doors, &["search", "over=0"]), ("window-sign-in", false, armour.clone(), Site::SignedOut, &["search"]),
+        ("window-ring", false, one.item("rare-ring"), Site::Listed, &["search"]), ("window-poe2-ring", true, poe2("RareRingResLife"), Site::Listed, &["search"]),
         ("window-poe2-doors", true, staff.clone(), Site::Doors, &["search"]), ("window-poe2-doors-over", true, staff.clone(), Site::Doors, &["search", "over=3"]), ("window-poe2-sign-in", true, staff, Site::SignedOut, &["search", "over=1"]),
     ]).collect();
     // The header's chips and strips, with the dust line switched on for one.
@@ -886,11 +890,11 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         About { item: Arc::new(item), ..about }
     };
     // Whole windows with their list, as the overlay lays them: the list towards the screen's middle.
-    let windows: [(&'static str, bool, &'static str, bool); 12] = [
+    let windows: [(&'static str, bool, &'static str, bool); 14] = [
         ("side-menu", false, "unique-kaoms-heart", true), ("side-menu-poe2", true, "ITEM::Exalted Orb", true),
         ("side-unique", false, "unique-kaoms-heart", false), ("side-said", false, "unique-kaoms-heart", false), ("side-foulborn", false, "unique-kaoms-heart-foulborn", true), ("side-beast", false, "beast-craicic-vassal", false),
         ("side-beast-keep", false, "beast-wild-hellion-alpha-keep", false), ("side-timeless", false, "unique-brutal-restraint-330", false), ("side-version", false, "unique-impresence-fire", false),
-        ("side-base", false, "normal-glorious-plate", false), ("side-jewel", false, "rare-jewel-cobalt", false), ("side-poe2-exalted", true, "ITEM::Exalted Orb", false),
+        ("side-base", false, "normal-glorious-plate", false), ("side-uniques", false, "rare-ring", false), ("side-uniques-poe2", true, "../poe2/RareRingResLife", false), ("side-jewel", false, "rare-jewel-cobalt", false), ("side-poe2-exalted", true, "ITEM::Exalted Orb", false),
     ];
     for (name, poe2, item, right) in windows {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
