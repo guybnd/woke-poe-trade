@@ -68,6 +68,10 @@ describe('the overlay windows', () => {
       o.wm.show(3)
       expect(o.shown()).toEqual(['menu', 'timer', 'price-check', 'tool'])
       expect(o.wm.widgets.value.find(w => w.wmId === 5)!.wmWants).toBe('hide')
+      // Those it shuts itself when the overlay goes.
+      state.config.widgets.push(widget(7, 'tool', 5, 'show', 'hide-on-blur'))
+      o.setActive(false)
+      expect(o.wm.widgets.value.filter(w => [3, 7].includes(w.wmId)).map(w => w.wmWants)).toEqual(['hide', 'show'])
     } finally { vi.unstubAllGlobals() }
   })
 

@@ -36,13 +36,14 @@ pub struct Small { pub anchor: Anchor, pub pinned: Anchor }
 const BESIDE: &str = "browser";
 /// What a tool's entry in the settings says of its window.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Kept { pub anchor: Anchor, /** What the player made it, in the window's own pixels. */ pub size: (Option<f64>, Option<f64>), /** The same of what stands beside the tool. */ pub beside: (Option<f64>, Option<f64>), pub small: Option<Small> }
+pub struct Kept { pub anchor: Anchor, /** Its title bar's pin, for a tool with one. */ pub pinned: bool, /** What the player made it, in the window's own pixels. */ pub size: (Option<f64>, Option<f64>), /** The same of what stands beside the tool. */ pub beside: (Option<f64>, Option<f64>), pub small: Option<Small> }
 impl Kept {
     pub fn read(entry: &Value) -> Kept {
         let long = |of: &str, k: &str| entry["wokeSizes"][of][k].as_f64().filter(|n| *n > 0.);
         let small = &entry["wokeMinimized"];
         Kept {
             anchor: Anchor::read(&entry["anchor"]).unwrap_or(FIRST),
+            pinned: entry["pinned"] == true,
             size: (long("main", "w"), long("main", "h")),
             beside: (long(BESIDE, "w"), long(BESIDE, "h")),
             small: Anchor::read(&small["anchor"]).zip(Anchor::read(&small["pinned"])).map(|(anchor, pinned)| Small { anchor, pinned }),
@@ -68,6 +69,17 @@ impl Kept {
         }
     }
 }
+/// `Body::PIN`: whether it stays while you play. Today's app goes by the flag.
+pub fn write_pin(entry: &mut Value, on: bool) {
+    let Some(e) = entry.as_object_mut() else { return };
+    e.insert("pinned".into(), on.into());
+    let mut flags = e.get("wmFlags").and_then(Value::as_array).cloned().unwrap_or_default();
+    flags.retain(|f| f != GOES);
+    if !on { flags.push(GOES.into()) }
+    e.insert("wmFlags".into(), flags.into());
+}
+/// Shut when the overlay goes, not only out of sight.
+pub const GOES: &str = "hide-on-blur";
 
 /// Near a screen edge it keeps a size one can use, and is moved instead.
 const ROOM: f64 = 240.;
@@ -123,7 +135,7 @@ mod tests {
         Kept { size: (None, None), beside: (None, None), small: None, ..kept }.write(&mut to);
         assert_eq!((&to["wokeSizes"], to.get("wokeMinimized")), (&json!({ "side": { "w": 200 } }), None));
         // Nothing kept, or nonsense: where a tool opens the first time.
-        for v in [json!({}), json!({ "anchor": { "pos": "xx", "x": 1, "y": 1 } }), Value::Null] { assert_eq!(Kept::read(&v), Kept { anchor: FIRST, size: (None, None), beside: (None, None), small: None }) }
+        for v in [json!({}), json!({ "anchor": { "pos": "xx", "x": 1, "y": 1 } }), Value::Null] { assert_eq!(Kept::read(&v), Kept { anchor: FIRST, pinned: false, size: (None, None), beside: (None, None), small: None }) }
         for h in HOLDS { assert_eq!(Hold::read(h).unwrap().name(), h) }
     }
     #[test]
