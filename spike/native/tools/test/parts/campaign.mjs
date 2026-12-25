@@ -319,7 +319,7 @@ const lab = [
     const w = () => p.place('overlay', LAB)
     finds.check('the window lists all four', ['normal', 'cruel', 'merciless', 'uber'].every(l => within(p, w(), l).length), names(p))
     await press(p, 'cruel', () => w())
-    finds.check('a click asks for its layout, and it says that none came', await p.wait(() => within(p, w(), 'again').length, 8000), names(p))
+    finds.check('a click asks for its layout, and neither the picture nor poelab\'s page comes, and it says so', await p.wait(() => within(p, w(), 'again').length, 30000), names(p))
     await p.act('move 5 5'); await sleep(300)
     await p.keep('window-no-layout')
     p.mark()
@@ -329,13 +329,27 @@ const lab = [
     await p.overlay(false)
   }, { games: [1] })
 ]
+/** poelab, and where the check of the browser that stands before its pages comes from. */
+const POELAB = ['www.poelab.com', 'challenges.cloudflare.com']
 const labLive = [
   mine('lab-picture', 120, "poelab's picture of the day: in the window, big after a click, and on the card in the plaza.", 'That it is the right one for today: the pictures. Early in the day poelab may still have the one of yesterday, and the app says so.', async (p, finds, game) => {
     await must(p, LAB, 'labyrinth')
     const w = () => p.place('overlay', LAB)
     await press(p, 'uber', () => w())
-    const came = await p.wait(() => (within(p, w(), 'picture').length ? 'here' : within(p, w(), 'again').length ? 'failed' : null), 40000, 200)
-    if (!finds.check('the picture comes', came === 'here', came === 'failed' ? `poelab gave none: ${spoken(p, w()).join(' | ')}` : names(p))) return
+    // poelab may answer the app with a check of the browser: its page is in the window then, and the picture comes from there if it can.
+    const state = () => within(p, w(), 'picture').length ? 'here' : within(p, w(), 'poelab').length ? 'page' : within(p, w(), 'again').length ? 'failed' : null
+    let came = await p.wait(state, 40000, 200)
+    if (came === 'page') came = await p.wait(() => state() !== 'page' && state(), 25000, 200) || state()
+    if (!finds.check("the picture comes, or poelab's own page", came === 'here' || came === 'page', came === 'failed' ? `poelab gave neither: ${spoken(p, w()).join(' | ')}` : names(p))) return
+    if (came === 'page') {
+      await p.act('move 5 5'); await sleep(800)
+      await p.keep('window-page')
+      finds.check('with a button for the browser beside it', within(p, w(), 'site-out').length === 1, names(p))
+      await shutOwn(p, LAB)
+      await p.overlay(false)
+      finds.unproven("the layout itself: the window had poelab's page and no picture from it. Look at the picture for whether that is its check of the browser, or the layout")
+      return
+    }
     await p.act('move 5 5'); await sleep(800)
     await p.keep('window')
     const small = await p.shot('small')
@@ -359,7 +373,7 @@ const labLive = [
     game.enter(HOME)
     finds.check('back home the icon goes', await p.gone('dock', 'icon lab', 8000), names(p))
     finds.unproven("whether it is today's layout: look at the pictures")
-  }, { games: [1], live: true, sites: ['www.poelab.com'] })
+  }, { games: [1], live: true, sites: POELAB })
 ]
 
 // ---- through the tools' page ----
@@ -467,7 +481,7 @@ export default [
   area('campaign-timer', timer, { page: false }),
   area('campaign-lab', lab, { page: false }, [1]),
   // The app itself asks poelab, not the tools' page: it needs its own word that it may.
-  area('campaign-lab-live', labLive, ctx => ({ page: false, env: ctx.live ? { WOKE_SAVED_REAL: 'www.poelab.com' } : {} }), [1]),
+  area('campaign-lab-live', labLive, ctx => ({ page: false, env: ctx.live ? { WOKE_SAVED_REAL: POELAB.join() } : {} }), [1]),
   area('campaign-page', throughPage),
   area('campaign-new', added, { change: () => c => { c.woke.hints = without } }),
   area('campaign-no-log', lost, {
