@@ -45,7 +45,7 @@ pub fn named(i: &Item) -> Named { Named::new(i.name.to_string()).kind(Some(i.kin
 /// What a Thread costs, for as many as it takes, and what its tooltip shows.
 pub fn thread_tip(t: &Thread, s: &Shown) -> (Option<f64>, Named) {
     match thread_item(&t.kind, items(s)) {
-        Some(i) => { let all = i.chaos * f64::from(t.count); (Some(all), named(i).note(format!("{} × {} = {}", t.count, s.rates.price(i.chaos), s.rates.price(all)))) }
+        Some(i) => { let all = i.chaos * f64::from(t.count); (Some(all), named(i).count(f64::from(t.count)).note(format!("{} × {} = {}", t.count, s.rates.price(i.chaos), s.rates.price(all)))) }
         None => (None, Named::new(format!("{} Thread", t.kind)).note(format!("{} per map · no poe.ninja price yet", t.count))),
     }
 }
@@ -55,7 +55,7 @@ pub fn cost_lines(text: &str, s: &Shown) -> Vec<Line> {
     let all = costs(text);
     let found = priced(&all, items(s));
     all.iter().zip(found).map(|(c, i)| Line {
-        count: c.count, name: i.map_or(c.name.clone(), |i| i.name.to_string()).into(), chaos: i.map(|i| i.chaos * f64::from(c.count)), named: i.map_or_else(|| Named::new(c.name.clone()), named), known: i.is_some(),
+        count: c.count, name: i.map_or(c.name.clone(), |i| i.name.to_string()).into(), chaos: i.map(|i| i.chaos * f64::from(c.count)), named: i.map_or_else(|| Named::new(c.name.clone()), named).count(f64::from(c.count)), known: i.is_some(),
     }).collect()
 }
 pub fn map_cost(st: &crate::strategies::Strategy, s: &Shown) -> Option<f64> { crate::loadout::map_cost(&st.costs, &st.threads, items(s)) }

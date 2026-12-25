@@ -110,7 +110,7 @@ fn sample(ui: &Ui, o: &OpenRun) -> Option<String> {
 }
 fn tile(v: &NetWorthWindow, ui: &Ui, run: &str, d: &Drop, wide: f32, w: &mut Window, cx: &mut App) -> AnyElement {
     let id = SharedString::from(format!("drop {}", d.manual.as_ref().unwrap_or(&d.key)));
-    let of = known(v, ui, (!d.key.starts_with("manual:")).then_some(&*d.key), &d.name);
+    let of = known(v, ui, (!d.key.starts_with("manual:")).then_some(&*d.key), &d.name).count(d.count);
     let what = d.manual.clone().map_or_else(|| What::Item(d.key.clone()), What::Manual);
     let p = Profit { leaves: d.manual.is_none(), removes: d.manual.is_some(), words: (if d.edited { "Change my price…" } else { "Set my price…" }, "Back to as read"), ..Profit::read(d.out, d.edited) };
     let one = d.chaos / d.count.max(1.);

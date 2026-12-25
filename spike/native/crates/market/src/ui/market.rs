@@ -85,12 +85,12 @@ impl EventEmitter<Say> for MarketWindow {}
 impl Focusable for MarketWindow { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
 
 /// One line of Movers, of the search or of the Watchlist.
-enum Entry_ { /** An item with several variants. */ Group(Arc<str>, Arc<str>), Price { item: Item, then: Option<f64>, change: Option<f64>, /** Under its group's line. */ sub: bool }, Watched(Row, /** As high as it is. */ f32), Editor }
+enum Entry_ { /** An item with several variants. */ Group(Arc<str>, Arc<str>, /** What its variants sell for. */ Vec<f64>), Price { item: Item, then: Option<f64>, change: Option<f64>, /** Under its group's line. */ sub: bool }, Watched(Row, /** As high as it is. */ f32), Editor }
 impl Entry_ {
     /// What it is, on whichever line.
     fn key(&self) -> SharedString {
         let of = |mark: &str, kind: &str, name: &str, variant: &str| format!("{mark}|{kind}|{name}|{variant}").into();
-        match self { Entry_::Group(k, n) => of("group", k, n, ""), Entry_::Price { item: i, .. } => of("", &i.kind, &i.name, &i.variant), Entry_::Watched(r, _) => { let k = r.watched.key(); of("", k.0, k.1, k.2) } Entry_::Editor => "editor".into() }
+        match self { Entry_::Group(k, n, _) => of("group", k, n, ""), Entry_::Price { item: i, .. } => of("", &i.kind, &i.name, &i.variant), Entry_::Watched(r, _) => { let k = r.watched.key(); of("", k.0, k.1, k.2) } Entry_::Editor => "editor".into() }
     }
 }
 
@@ -223,7 +223,7 @@ impl MarketWindow {
             let measure = then.map(|t| Measure::new(&s.rates, t));
             return self.hits(s, cx).iter().flat_map(|f| {
                 let sub = f.variants.len() > 1;
-                sub.then(|| Entry_::Group(f.kind.clone(), f.name.clone())).into_iter().chain(f.variants.iter().map(|i| {
+                sub.then(|| Entry_::Group(f.kind.clone(), f.name.clone(), f.variants.iter().map(|i| i.chaos).collect())).into_iter().chain(f.variants.iter().map(|i| {
                     let was = then.and_then(|t| t.price(i.key())).filter(|c| *c > 0.);
                     Entry_::Price { change: was.zip(measure.as_ref()).map(|(was, m)| m.change_of(&i.kind, &i.name, i.chaos, was)), then: was, item: i.clone(), sub }
                 })).collect::<Vec<_>>()
@@ -276,7 +276,7 @@ impl MarketWindow {
             };
             let menu = |i: usize| { let m = more[i].clone(); move || m.as_ref().map_or(vec![], |m| m()) };
             match &all[l.i] {
-                Entry_::Group(kind, name) => names(l.cells([div().into_any_element(), with_art(kind, name, "").into_any_element()]), named_of(kind, name, ""), &popups, Vec::new).into_any_element(),
+                Entry_::Group(kind, name, prices) => names(l.cells([div().into_any_element(), with_art(kind, name, "").into_any_element()]), named_of(kind, name, "").prices(prices.iter().copied()), &popups, Vec::new).into_any_element(),
                 Entry_::Price { item: i, then, change, sub } => {
                     let of = id_of(i);
                     let lit = is_watched(&s, &of);

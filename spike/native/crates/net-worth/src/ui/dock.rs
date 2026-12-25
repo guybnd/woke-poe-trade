@@ -243,7 +243,7 @@ impl NetWorthIcon {
         ]);
         let came = s.runs.live.as_ref().filter(|l| l.start_at == r.start_at).map(|l| l.rows().came).unwrap_or_default();
         let most = (!came.is_empty()).then(|| caps("Most income"));
-        let rows = came.iter().take(3).map(|(k, t)| row(ui, format!("came-{k}").into(), &t.icon, if t.net() > 1. { format!("{} × ", format_amount(t.net())) } else { String::new() }, &t.name, self.named(ui, k, &t.name), t.chaos())).collect::<Vec<_>>();
+        let rows = came.iter().take(3).map(|(k, t)| row(ui, format!("came-{k}").into(), &t.icon, if t.net() > 1. { format!("{} × ", format_amount(t.net())) } else { String::new() }, &t.name, self.named(ui, k, &t.name).count(t.net()), t.chaos())).collect::<Vec<_>>();
         let over = ink.tells("tab", "worth");
         let fold = div().placed("card-fold").flex().items_baseline().gap(px(8.)).pt(px(4.)).border_t_1().border_color(LINE).cursor_pointer().group("fold").child(div().text_color(DIM).child("Net worth")).children(Self::total(ui).map(|(c, says)| div().id("fold-total").child(ui.sum(c, 13.)).when_some(says, |d, t| d.tooltip(tip(t)))))
             .children(s.today.div.map(|d| { let (label, says) = glance::since(s.since_day.as_deref(), ui.now); div().id("fold-today").num(XS).text_color(tone(Some(d))).child(format!("{} {} {label}", if d >= 0. { "▲" } else { "▼" }, words::signed_shown(d))).tooltip(tip(says)) }))
@@ -287,7 +287,7 @@ impl NetWorthIcon {
             let none = changes.is_empty().then(|| dim("No changes since last read"));
             let rows = changes.into_iter().map(|(c, sign)| {
                 let count = if sign < 0. { format!("−{} × ", format_amount(c.count)) } else if c.count > 1. { format!("{} × ", format_amount(c.count)) } else { String::new() };
-                row(ui, format!("change-{}", c.key).into(), &c.icon, count, &c.name, self.named(ui, &c.key, &c.name), c.chaos * sign)
+                row(ui, format!("change-{}", c.key).into(), &c.icon, count, &c.name, self.named(ui, &c.key, &c.name).count(c.count), c.chaos * sign)
             }).collect::<Vec<_>>();
             all.child(strip(cells)).child(div().flex().child(pick)).children(self.spark(ui, ink, i)).children(since).children(rows).children(none)
         } else { all.child(dim("Waiting for poe.ninja prices…")) };

@@ -18,6 +18,8 @@ use here::Place;
 #[path = "item_tip_mods.rs"]
 mod mods;
 pub(crate) use mods::spot_box;
+#[path = "item_tip_list.rs"]
+pub(crate) mod list;
 #[path = "item_tip_stack.rs"]
 pub(crate) mod stack;
 #[path = "item_tip_text.rs"]
@@ -98,7 +100,7 @@ impl Look {
         };
         Look { frame, name, edge, ..look }
     }
-    fn flavour(&self) -> Rgba { UNIQUE }
+    fn flavour(&self) -> Rgba { if self.poe2 { c(0x9b6b42) } else { UNIQUE } }
     /// Whose pictures its bars are.
     fn kind(&self) -> &'static str { if self.relic { "relic" } else { self.frame } }
     /// The tooltip's box: its ground, edge and shadow.
@@ -125,6 +127,8 @@ enum Block {
     Slots(stack::Rows),
     /// Goes on from the one above it: no line between them.
     On(Box<Block>),
+    /// Names with their prices, on a ground of their own.
+    List(list::Lines),
     /// A mod's tiers in three columns: which, its values, the item level it needs.
     Ladder(Vec<[Rc<Rich>; 3]>),
 }
@@ -324,6 +328,7 @@ impl Block {
             Block::Lines(l) => l.iter().map(|l| l.w).fold(0., f32::max) + 28.,
             Block::Ladder(rows) => (0..3).map(|i| rows.iter().map(|r| r[i].w).fold(0., f32::max)).sum::<f32>() + 24. + 28.,
             Block::Slots(r) => r.width(),
+            Block::List(l) => l.width(),
             Block::On(b) => b.width(window),
             Block::Mods(g) => g.iter().map(Group::width).fold(0., f32::max),
             Block::Sockets { label, count, groups, .. } => {
@@ -343,6 +348,7 @@ impl Block {
                 body.child(div().w_full().flex().gap(px(12.)).child(column(0)).child(column(1).flex_1()).child(column(2)))
             }
             Block::Slots(r) => body.child(r.draw()),
+            Block::List(l) => return l.draw(),
             Block::On(b) => return b.draw(live).pt(px(0.)),
             Block::Mods(g) => body.px(px(6.)).items_stretch().children(g.iter().map(|g| g.draw(live))),
             Block::Sockets { label, count, full, groups } => {
@@ -373,7 +379,7 @@ impl Render for ItemTip {
         let look = self.look;
         let live = self.live.then_some(look.poe2);
         look.shell(self.w).child(self.head.draw(&look))
-            .children(self.blocks.iter().enumerate().map(|(i, b)| b.draw(live).when(i > 0 && !matches!(b, Block::On(_)), |d| d.child(look.separator()))))
+            .children(self.blocks.iter().enumerate().map(|(i, b)| b.draw(live).when(i > 0 && !matches!(b, Block::On(_) | Block::List(_)), |d| d.child(look.separator()))))
             .children(self.foot.as_ref().map(|f| f.draw(&look)))
             .children(self.strip.as_ref().map(|s| s.draw(look.edge, w)))
     }
@@ -425,12 +431,17 @@ fn bare_now(data: &GameData, item: &Value, window: &mut Window, cx: &mut App) ->
     }
 }
 
-/// An item's tooltip with its row's own lines and its price in the same box. False: it is one that can't take them.
-pub(crate) fn finish(view: &AnyView, note: Option<&str>, price: Option<Rc<named::Priced>>, window: &Window, cx: &mut App) -> bool {
+/// What a row adds to its item's tooltip: groups of lines, its own words, a list, a price.
+#[derive(Default)]
+pub(crate) struct Added<'a> { pub more: &'a [Vec<Vec<(String, Rgba)>>], pub note: Option<&'a str>, pub list: Option<&'a list::List>, pub price: Option<Rc<named::Priced>> }
+/// An item's tooltip with those in the same box. False: it is one that can't take them.
+pub(crate) fn finish(view: &AnyView, with: Added, window: &Window, cx: &mut App) -> bool {
     let Ok(tip) = view.clone().downcast::<ItemTip>() else { return false };
     tip.update(cx, |t, _| {
-        if let Some(n) = note { t.add(vec![n.lines().map(|l| vec![(l.to_string(), DIM)]).collect()], window) }
-        t.sell(price);
+        t.add(with.more.to_vec(), window);
+        if let Some(n) = with.note { t.add(vec![n.lines().map(|l| vec![(l.to_string(), DIM)]).collect()], window) }
+        if let Some(l) = with.list { t.push(Block::List(list::Lines::read(l, &t.look, t.max, window)), window) }
+        t.sell(with.price);
     });
     true
 }

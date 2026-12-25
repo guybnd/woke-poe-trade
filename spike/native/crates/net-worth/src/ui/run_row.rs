@@ -56,7 +56,7 @@ impl Row {
     pub fn new(id: String, icon: &str, name: &str, of: Known, sign: Sign) -> Row {
         Row { id: id.into(), icon: icon.into(), name: name.into(), of, count: None, chaos: None, each: None, sign, sub: None, beside: vec![], bought: None, p: Profit { edits: false, leaves: false, removes: false, ..Profit::read(false, false) }, what: None, more: 0., struck: false, faint: false }
     }
-    pub fn is(self, count: f64, chaos: Option<f64>) -> Row { Row { count: Some(count), chaos, ..self } }
+    pub fn is(self, count: f64, chaos: Option<f64>) -> Row { Row { of: self.of.count(count), count: Some(count), chaos, ..self } }
     pub fn sub(self, text: impl Into<String>) -> Row { Row { sub: Some(text.into()), ..self } }
     /// Can be changed: how many, the price, and left out.
     pub fn edits(self, what: What, out: bool, mine: bool) -> Row { Row { what: Some(what), p: Profit { removes: false, ..Profit::read(out, mine) }, ..self } }

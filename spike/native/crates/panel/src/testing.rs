@@ -1568,7 +1568,7 @@ mod header {
             let (named, shop) = o.panel.read_with(o.cx, |p, _| (p.stats().iter().filter_map(|s| s.head().mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| s.head().text.clone()).or(s.head().item_tip.clone())).collect::<Vec<_>>(), p.shop()));
             assert_eq!(named, gems);
             for gem in gems {
-                o.cx.update(|w, cx| assert!(gem_by_name(gem, game == Game::Poe2, None, shop.as_ref(), w, cx).is_some(), "{gem}"));
+                o.cx.update(|w, cx| assert!(gem_by_name(gem, game == Game::Poe2, None, shop.as_ref(), (0., None), w, cx).is_some(), "{gem}"));
             }
         }
     }

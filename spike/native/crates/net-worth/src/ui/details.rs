@@ -356,7 +356,7 @@ pub fn change_line(ui: &Ui, known: &Known, group: &str, c: &Change, edit: Option
     let out = ui.s.prefs.ignored.contains(&c.key);
     let text = if count > 1. { format!("{} × {}", format_amount(count), c.name) } else { c.name.clone() };
     let value = ui.with_coin(format!("{}{}", if up { '+' } else { '−' }, ui.money.text(chaos)), 13.).when(!out, |d| d.text_color(if up { UP } else { DOWN }));
-    hold_line(ui, Held { id: format!("{group} {}{}", if up { '+' } else { '-' }, c.key).into(), key: &c.key, icon: &c.icon, name: &c.name, text, held: known.line(&c.key), like: known.called(&c.name), prefs: &ui.s.prefs, title: ui.money.raw(chaos) }, value, edit, w, cx)
+    hold_line(ui, Held { id: format!("{group} {}{}", if up { '+' } else { '-' }, c.key).into(), key: &c.key, icon: &c.icon, name: &c.name, count, text, held: known.line(&c.key), like: known.called(&c.name), prefs: &ui.s.prefs, title: ui.money.raw(chaos) }, value, edit, w, cx)
 }
 struct SpendRow { at: i64, text: String, spent: bool, label: &'static str, mark: Option<&'static str> }
 /// The reads of a group that are purchases, cancel one or lost currency, each
@@ -412,7 +412,7 @@ fn side_col(v: &NetWorthWindow, ui: &Ui, n: &Now, [sold, place, moves]: [bool; 3
 }
 pub fn move_line(ui: &Ui, m: &ledger::Move, l: &crate::value::Line, edit: Option<&OpenBox>, w: &mut Window, cx: &mut App) -> AnyElement {
     let value = div().flex().items_center().text_color(tone(Some(m.change))).child(format!("{} (", words::percent(Some(m.change)))).child(ui.change(m.chaos, 13.)).child(")");
-    hold_line(ui, Held { id: format!("move {}", l.key).into(), key: &l.key, icon: &l.icon, name: &l.name, text: l.name.to_string(), held: Some(l), like: None, prefs: &ui.s.prefs, title: ui.money.raw(m.chaos) }, value, edit, w, cx)
+    hold_line(ui, Held { id: format!("move {}", l.key).into(), key: &l.key, icon: &l.icon, name: &l.name, count: 0., text: l.name.to_string(), held: Some(l), like: None, prefs: &ui.s.prefs, title: ui.money.raw(m.chaos) }, value, edit, w, cx)
 }
 /// One kind and what it holds, as a bar: a click shows only that.
 pub fn kind_row(ui: &Ui, id: &'static str, picture: &str, name: impl Into<SharedString>, chaos: f64, share: f64, lit: bool) -> Stateful<Div> {

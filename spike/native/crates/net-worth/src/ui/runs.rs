@@ -240,7 +240,7 @@ fn start(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthW
         let p = Profit { edits: false, removes: false, ..Profit::read(out, false) };
         let (cid, cname) = (c.id.clone(), c.name.clone());
         let act = ui.does(move |v, a: Ask, _, cx| if let Ask::Out(on) = a { v.leave_kit(cid.clone(), &cname, on, cx) });
-        let (id, of) = (SharedString::from(format!("kit {}", c.id)), known(v, ui, c.key.as_deref(), &c.name));
+        let (id, of) = (SharedString::from(format!("kit {}", c.id)), known(v, ui, c.key.as_deref(), &c.name).count(c.qty));
         let text = SharedString::from(if c.qty == 1. { c.name.clone() } else { format!("{} × {}", js::num(c.qty), c.name) });
         let tag = if out { div().id("tag").num(XS).text_color(DIM).px(px(4.)).border_1().border_dashed().border_color(LINE_STRONG).child("not this run") }
             else { chip(c.live).id("tag").child(if c.live { "live" } else { "typed" }).tooltip(tip(if c.live { "Follows the price while the run goes" } else { "Your price, kept as typed" })) };

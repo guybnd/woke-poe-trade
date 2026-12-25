@@ -190,7 +190,7 @@ fn columns(v: &NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>) -> Di
     for c in changes.iter().take(8) {
         let l = &rows.lines[c.line];
         let value = div().text_color(tone(Some(c.chaos))).child(if c.chaos == 0. { "—".into() } else { signed(ui, c.chaos) });
-        came.push(small_line(ui, format!("change {}", l.key), known(items, rows, c.line), &l.icon, ink_of(l.frame), format!("{}{} {}", if c.count > 0. { '+' } else { '−' }, format_amount(c.count.abs()), l.name), value));
+        came.push(small_line(ui, format!("change {}", l.key), known(items, rows, c.line).count(c.count), &l.icon, ink_of(l.frame), format!("{}{} {}", if c.count > 0. { '+' } else { '−' }, format_amount(c.count.abs()), l.name), value));
     }
     if changes.is_empty() { came.push(dim(if t.since.is_some() { "Nothing changed." } else if s.points.len() > 1 { "Shows once two syncs in a row cover the same items." } else { "Shows from the second sync on." })) }
 

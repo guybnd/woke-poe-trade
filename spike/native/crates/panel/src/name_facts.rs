@@ -4,6 +4,7 @@
 //! base-tip-extras.ts, card-tip-extras.ts, essence-tip.ts and poe2/tip.ts.
 //! It reads files: off the window's thread.
 use super::files::{CARDS, DROPS, Lazy};
+use super::item_tip::list::{List, Row as Listed};
 use super::item_tip::stack::{Side, Slot};
 use super::ties::{Stash, Ties};
 use gpui::Rgba;
@@ -24,11 +25,12 @@ use woke_net::related::tips::{GRANTS, GrantedSkills};
 use woke_net::related::tables::{ABYSS, TIMELESS};
 use woke_net::related::unique::{foulborn, vestigial_of};
 use woke_net::related::{Tips, uniques_on};
+use woke_ui::parts::item::OnBase;
 use woke_ui::theme::*;
 
 pub(crate) type Line = Vec<(String, Rgba)>;
-pub(crate) const ON_BASE: &str = "Uniques that drop on this base";
-type Group = Vec<Line>;
+const ON_BASE: &str = "Uniques that drop on this base";
+pub(crate) type Group = Vec<Line>;
 
 /// The app's prices as they are when the tooltip opens.
 pub(crate) struct Asked { pub book: Arc<PriceBook>, pub rates: Rates, pub chances: Option<Arc<CardChances>>, pub kit: Option<Arc<super::edits::Kit>>, pub stash: Option<Arc<Stash>> }
@@ -287,36 +289,32 @@ fn top_tiers(mods: &[(&str, f64)], poe2: bool) -> Group {
     })).collect()
 }
 
-/// How many of a base's uniques are listed, and of a gem's levels.
+/// How many of a base's uniques are listed, and of a Viscera's effects.
 const UNIQUES: usize = 12;
-const MOST: usize = 8;
-fn on_base(data: &GameData, tips: &Tips, name: &str, asked: Option<&Asked>) -> Group {
+fn on_base(data: &GameData, tips: &Tips, name: &str, asked: Option<&Asked>) -> Option<List> {
     const RARITY: [&str; 6] = ["chase", "very rare", "very rare", "rare", "uncommon", "common"];
-    struct One { name: String, chaos: Option<f64>, word: &'static str, off: Option<String> }
     let poe2 = data.is_poe2();
-    let mut all: Vec<One> = uniques_on(data, name).into_iter().map(|u| {
-        let off = if poe2 {
-            tips.poe2.get(&u).filter(|x| x.removed || x.no_drop || x.restricted).map(|x| if x.restricted && !x.removed && !x.no_drop { "Restricted" } else { "No drop" }.to_string())
-        } else {
-            tips.drop_of(&u).filter(|d| d.d.is_some() || d.r.is_some()).map(|d| d.s.clone().unwrap_or_else(|| if d.d.is_some() { "No drop" } else { "Restricted" }.into()))
-        };
-        let chaos = asked.filter(|_| !is_variable(&u, poe2)).and_then(|a| a.book.by_name("UNIQUE", &u)).map(|r| r.chaos);
-        One { chaos, off, word: tips.tiers.get(&u).and_then(|t| RARITY.get(*t as usize)).copied().unwrap_or(""), name: u }
-    }).collect();
-    if all.is_empty() { return vec![] }
-    all.sort_by(|a, b| a.off.is_some().cmp(&b.off.is_some()).then(b.chaos.unwrap_or(-1.).total_cmp(&a.chaos.unwrap_or(-1.))));
-    let mut out = vec![words(ON_BASE, FAINT)];
-    let marked = all.iter().take(UNIQUES).any(|u| u.off.is_some());
-    for u in all.iter().take(UNIQUES) {
-        let mut line = words(&u.name, UNIQUE);
-        if let Some(off) = &u.off { line.push((format!("  {off}"), WARN)) }
-        if let (Some(a), Some(c)) = (asked, u.chaos) { line.push((format!("  {}", a.rates.price(c)), FG)) }
-        if !u.word.is_empty() { line.push((format!("  {}", u.word), if u.word == "chase" { GOLD_HI } else { DIM })) }
-        out.push(line);
-    }
-    if all.len() > UNIQUES { out.push(words(format!("and {} more", all.len() - UNIQUES), FAINT)) }
-    if marked { out.push(words("Marked ones never drop at random, so a Chance Orb can't make them.", FAINT)) }
-    out
+    list_on(data, tips, asked, uniques_on(data, name).into_iter().map(|u| {
+        let word = tips.tiers.get(&u).and_then(|t| RARITY.get(*t as usize)).copied().unwrap_or("");
+        OnBase { chaos: asked.filter(|_| !is_variable(&u, poe2)).and_then(|a| a.book.by_name("UNIQUE", &u)).map(|r| r.chaos), word, ink: if word == "chase" { GOLD_HI } else { FAINT }, name: u.into() }
+    }).collect())
+}
+/// Those uniques, the dearest first, and last the ones that never drop at random.
+pub(crate) fn list_on(data: &GameData, tips: &Tips, asked: Option<&Asked>, mut all: Vec<OnBase>) -> Option<List> {
+    let off = |u: &str| if data.is_poe2() {
+        tips.poe2.get(u).filter(|x| x.removed || x.no_drop || x.restricted).map(|x| if x.restricted && !x.removed && !x.no_drop { "Restricted" } else { "No drop" }.to_string())
+    } else {
+        tips.drop_of(u).filter(|d| d.d.is_some() || d.r.is_some()).map(|d| d.s.clone().unwrap_or_else(|| if d.d.is_some() { "No drop" } else { "Restricted" }.into()))
+    };
+    if all.is_empty() { return None }
+    all.sort_by(|a, b| b.chaos.unwrap_or(-1.).total_cmp(&a.chaos.unwrap_or(-1.)));
+    let mut rows: Vec<Listed> = all.into_iter().map(|u| Listed { mark: off(&u.name), price: asked.zip(u.chaos).map(|(a, c)| a.rates.unit_price(c)), name: u.name.to_string(), ink: UNIQUE, word: (u.word, u.ink) }).collect();
+    rows.sort_by_key(|r| r.mark.is_some());
+    let more = rows.len().saturating_sub(UNIQUES);
+    rows.truncate(UNIQUES);
+    let marked = rows.iter().any(|r| r.mark.is_some());
+    let notes = [(more > 0).then(|| format!("and {more} more")), marked.then(|| "Marked ones never drop at random, so a Chance Orb can't make them.".into())].into_iter().flatten().collect();
+    Some(List { head: ON_BASE, rows, notes })
 }
 
 /// "Weapons"; "Two-hand weapons" and "Quiver": an essence's item classes in few words.
@@ -394,14 +392,14 @@ fn corpse(name: &str) -> Vec<Group> {
 }
 
 /// What each effect of a Viscera sells for, the dearest first: one price for the name would only be one effect's.
-fn effects(mut rows: Vec<Row>, rates: &Rates) -> Group {
+/// `mine`: the effect of the row it's on, which is lit.
+fn effects(mut rows: Vec<Row>, mine: Option<&str>, rates: &Rates) -> Option<List> {
     rows.retain(|r| r.variant.is_some());
     rows.sort_by(|a, b| b.chaos.total_cmp(&a.chaos));
-    if rows.is_empty() { return vec![] }
-    let n = rows.len();
-    let mut out: Group = rows.into_iter().take(MOST).map(|r| vec![(r.variant.unwrap_or_default(), MAGIC), (format!("  {}", rates.price(r.chaos)), FG)]).collect();
-    if n > MOST { out.push(words(format!("and {} more", n - MOST), FAINT)) }
-    out
+    if rows.is_empty() { return None }
+    let more = rows.len().saturating_sub(UNIQUES);
+    let rows = rows.into_iter().take(UNIQUES).map(|r| Listed { ink: if r.variant.as_deref() == mine { GOLD_HI } else { MAGIC }, price: Some(rates.unit_price(r.chaos)), name: r.variant.unwrap_or_default(), ..Listed::default() }).collect();
+    Some(List { rows, notes: (more > 0).then(|| format!("and {more} more")).into_iter().collect(), ..List::default() })
 }
 
 /// "You have 34 · 1.2 div", from the last read of the stash. PoE 2's sees only public tabs.
@@ -475,9 +473,10 @@ pub(crate) fn under(name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Ask
     match asked.map_or(0, |a| a.book.variants("ITEM", name).iter().filter(|r| r.variant.is_some()).count()) { 0 => "Viscera".into(), 1 => "Viscera \u{b7} 1 effect".into(), n => format!("Viscera \u{b7} {n} effects") }
 }
 pub(crate) fn is_viscera(info: &BaseType) -> bool { info.craftable.as_ref().is_some_and(|c| c.category.as_str() == "Viscera") }
-/// Everything of it, group by group. `info`: none for a name the data doesn't have.
-pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> Vec<Group> {
-    let Some(info) = info else { return vec![] };
+/// Everything of it, group by group, and what is listed under those. `info`: none for a name the data doesn't have. `variant`: poe.ninja's word for which one.
+pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, variant: Option<&str>, asked: Option<&Asked>) -> (Vec<Group>, Option<List>) {
+    let Some(info) = info else { return (vec![], None) };
+    let mut list = None;
     let poe2 = data.is_poe2();
     let mut out = match info.namespace {
         Namespace::DivinationCard if !poe2 => card(name, asked),
@@ -493,7 +492,7 @@ pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, aske
             }
             if gear && !name.ends_with(" Map") {
                 if let Some(t) = asked.and_then(|a| a.kit.as_ref()?.tiers.get()) && let Some(item) = make(data, info, true, None) { out.push(top_tiers(&t.top_levels(&item), poe2)) }
-                if let Some(tips) = super::related::read_tips(data) { out.push(on_base(data, &tips, name, asked)) }
+                if let Some(tips) = super::related::read_tips(data) { list = on_base(data, &tips, name, asked) }
             }
             out
         }
@@ -504,11 +503,11 @@ pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, aske
         BASES.read().is_some_and(|b| b.contains_key(name)) && !CORPSES.read().is_some_and(|c| c.contains_key(name))
     };
     if let Some(a) = asked.filter(|_| !base) && matches!(info.namespace, Namespace::Item | Namespace::DivinationCard) {
-        if is_viscera(info) { out.push(effects(a.book.variants("ITEM", name), &a.rates)) }
+        if is_viscera(info) { list = effects(a.book.variants("ITEM", name), variant, &a.rates) }
         out.push(held(name, info.namespace.as_str(), a, poe2).into_iter().collect());
     }
     out.retain(|g| !g.is_empty());
-    out
+    (out, list)
 }
 
 #[cfg(test)]
@@ -522,7 +521,8 @@ mod tests {
         let data = GameData::load(&public(), game).unwrap();
         let info = [Namespace::DivinationCard, Namespace::CapturedBeast, Namespace::Item].into_iter().find_map(|ns| data.items_by_ref(ns, name)?.first().cloned());
         assert!(info.is_some(), "{name}");
-        of(&data, name, info.as_ref(), None).into_iter().flatten().map(|l| l.into_iter().map(|p| p.0).collect()).collect()
+        let (groups, list) = of(&data, name, info.as_ref(), None, None);
+        groups.into_iter().flatten().map(|l| l.into_iter().map(|p| p.0).collect()).chain(list.into_iter().flat_map(|l| [vec![l.head.to_string()], l.rows.into_iter().map(|r| r.name).collect(), l.notes].concat())).collect()
     }
 
     #[test]
@@ -588,8 +588,15 @@ mod tests {
         let two = asked(serde_json::json!([{ "type": "Runes", "lines": [{ "name": "Other Rune", "chaos": 2 }] }]), true);
         assert_eq!(said(vec![held("Iron Rune", "ITEM", &two, true).into_iter().collect()]), ["You have 3 in public tabs"]);
         let row = |v: &str, chaos| Row { variant: Some(v.into()), chaos, ..Default::default() };
-        let all = said(vec![effects(vec![row("Low", 1.), row("High", 9.)], &one.rates)]);
-        assert!(all[0].starts_with("High  ") && all[1].starts_with("Low  "), "{all:?}");
+        let all = effects(vec![row("Low", 1.), row("High", 9.)], Some("Low"), &one.rates).unwrap();
+        assert_eq!(all.rows.iter().map(|r| (r.name.as_str(), r.ink, r.price.is_some())).collect::<Vec<_>>(), [("High", MAGIC, true), ("Low", GOLD_HI, true)]);
+        // A base's uniques, with what each sells for; one that never drops at random is last, whatever it's worth.
+        crate::item_tip::set_data_root(public());
+        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let tips = crate::related::read_tips(&data).unwrap();
+        let on = |name: &str, chaos| OnBase { name: name.to_string().into(), chaos, word: "", ink: FG };
+        let l = list_on(&data, &tips, Some(&one), vec![on("Goldrim", Some(1.)), on("Headhunter", Some(500.)), on("The Pandemonius", Some(9000.))]).unwrap();
+        assert_eq!((l.rows[0].name.as_str(), l.rows[1].name.as_str(), l.rows[2].mark.is_some(), l.notes.len()), ("Headhunter", "Goldrim", true, 1), "{l:?}");
     }
     #[test]
     fn a_foulborn_ones_own_lines() {

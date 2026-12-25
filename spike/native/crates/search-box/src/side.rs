@@ -17,7 +17,6 @@ use woke_search::items::kind_label;
 use woke_search_rows::Tip;
 use woke_ui::look::{tall, wide as wider};
 use woke_ui::parts::bits::{icon_button, keys, text_width};
-use woke_ui::parts::item::Named;
 use woke_ui::parts::look::*;
 use woke_ui::parts::states::{chip, chip_button, delta};
 use woke_ui::places::Placed as _;
@@ -210,7 +209,7 @@ impl SearchBox {
             });
             let line = row().placed(("price", i));
             // Its tooltip is under the table already.
-            let line = if d.whose.is_some() { woke_ui::parts::item::with_menu(line, Named::new(of.name).kind(of.kind).variant(of.variant), &self.popups, Vec::new) } else { about(line, &of, &self.popups) };
+            let line = if d.whose.is_some() { woke_ui::parts::item::with_menu(line, item_of(&of), &self.popups, Vec::new) } else { about(line, &of, &self.popups) };
             line.when(shown.as_ref().is_some_and(|n| is_variant(&it.variant, n)), |d| d.bg(PANEL_2))
                 .when_some(shows(&it.variant), |d, v| d.cursor_pointer().hover(|s| s.bg(PANEL_2)).on_hover(self.points_at(v.clone(), cx)).on_click(cx.listener(move |b, _, _, cx| { b.variant = Some(v.clone()); cx.notify() })))
                 .child(wide().flex().items_center().gap(px(5.)).child(div().min_w_0().truncate().child(l.label.clone()))
@@ -313,7 +312,7 @@ impl SearchBox {
         let names = all.iter().map(|u| text_width(&u.name, BODY, f32::from(MD) * gpui::text_scale(), w)).fold(140., f32::max);
         div().max_w(px(names + SMALL + 160.)).flex().flex_col().flex_none().mt(px(12.)).child(head("Uniques on this base").justify_between().child(caps("Price"))).children(all.iter().enumerate().map(|(i, u)| {
             let of = u.row.as_ref().and_then(named_of).unwrap_or_else(|| Tip::of(&u.name));
-            let named = Named::new(of.name.clone()).kind(of.kind.clone()).variant(of.variant.clone());
+            let named = item_of(&of);
             let price = match u.row.as_ref().map(|r| &r.what) { Some(What::Price(p)) => money.range(p.low(), p.high(), true), _ => money.price(None, false) };
             let pick = u.row.clone();
             about(row().placed(SharedString::from(format!("on-base {i}"))), &of, &self.popups).child(woke_ui::parts::item::art(&named, SMALL, '\u{f128}')).child(wide().truncate().text_color(UNIQUE).child(u.name.clone())).child(price)

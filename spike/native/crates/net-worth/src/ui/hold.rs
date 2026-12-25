@@ -222,7 +222,7 @@ fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Contex
     let line = (week.len() > 1 && !(n.details && on_section("chart"))).then(|| { let all: Vec<f64> = week.iter().map(|p| p.div).collect(); div().w(px(90.)).h(px(18.)).flex_none().child(spark(&all, trend(&all))) });
     let named_sum = |t: &'static str, c: f64| div().id(t).flex().flex_none().items_center().gap(px(4.)).child(caps(t)).child(ui.sum(c, 12.)).tooltip(tip(ui.money.raw(c)));
     let numbers = (n.details && on_section("numbers")).then(|| div().flex().min_w_0().items_center().gap(px(12.)).num(XS).child(named_sum("Liquid", liquid))
-        .children(n.worth.lines.first().map(|l| div().flex().min_w_0().items_center().gap(px(4.)).child(caps("Best")).child(item::names(div().placed("best").min_w_0().truncate().child(SharedString::from(l.name.clone())), named(&l.tip, l.frame, l.variant.as_ref()), &ui.popups, Vec::new)).child(ui.sum(l.chaos, 12.).id("best-sum").tooltip(tip(ui.money.raw(l.chaos))))))
+        .children(n.worth.lines.first().map(|l| div().flex().min_w_0().items_center().gap(px(4.)).child(caps("Best")).child(item::names(div().placed("best").min_w_0().truncate().child(SharedString::from(l.name.clone())), named(&l.tip, l.frame, l.variant.as_ref()).count(l.count), &ui.popups, Vec::new)).child(ui.sum(l.chaos, 12.).id("best-sum").tooltip(tip(ui.money.raw(l.chaos))))))
         .children(details::session(v, ui).map(|x| div().flex().flex_none().items_center().gap(px(4.)).text_color(tone(Some(x.chaos))).child(caps("Session")).child(ui.change(x.chaos, 12.)))));
     let any = ["chart", "perHour", "numbers", "moves", "changes", "where"].into_iter().any(on_section) || on_section("sold") && !s.sales.list.is_empty();
     let (open, f) = (n.details, ui.clone());
