@@ -279,7 +279,7 @@ fn a_write_that_broke_off_is_not_the_last() {
     std::thread::spawn(move || {
         same.store_flushed();
         same.host_state(Value::Null);
-        same.playing(woke_setup::Game::Poe2);
+        same.playing(woke_setup::Game::Poe1);
         let _ = done.send(same.settings()["n"].clone());
     });
     assert_eq!(ended.recv_timeout(Duration::from_secs(10)), Ok(3.into()));
