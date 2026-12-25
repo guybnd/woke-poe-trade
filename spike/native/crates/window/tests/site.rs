@@ -343,3 +343,18 @@ fn it_goes_by_a_feature(cx: &mut TestAppContext) {
     assert!(asked.borrow().len() == 4 && asked.borrow()[3].1 == Ask::Shut, "shut once, as it was gone: {:?}", asked.borrow());
     all.stop(Duration::from_secs(1));
 }
+
+/// A test on the PC reads what a note says by where its words are.
+#[gpui::test]
+fn a_note_tells_its_words(cx: &mut TestAppContext) {
+    woke_ui::places::on();
+    for poe2 in [false, true] {
+        let r = start(cx, true, poe2);
+        let _ = woke_ui::places::taken();
+        r.cx.update(|_, cx| r.tool.update(cx, |_, cx| cx.emit(Say::Note("The live search stopped".into(), None))));
+        r.cx.run_until_parked();
+        let [areas, words] = woke_ui::places::taken();
+        let [note, says] = [(&areas, "note"), (&words, "The live search stopped")].map(|(all, name)| all.iter().find(|p| p.0 == name).unwrap_or_else(|| panic!("no {name}: {all:?}")).1);
+        assert!(says[0] >= note[0] && says[1] >= note[1] && says[0] + says[2] <= note[0] + note[2] && says[1] + says[3] <= note[1] + note[3], "{says:?} in {note:?}");
+    }
+}
