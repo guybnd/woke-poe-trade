@@ -1819,7 +1819,7 @@ impl Overlay {
     }
     /// The trade site beside the window, if the player wants that, else in their browser.
     fn open_link(&mut self, url: &str, cx: &mut Context<Self>) {
-        if !matches!(&self.open, Some(Open { shown: Shown::Window(_), .. })) || !self.web.read(cx).for_panel().builtin { return woke_ui::open_link(url, cx) }
+        if !matches!(&self.open, Some(Open { shown: Shown::Window(_), .. })) || self.by_itself(cx).is_some() || !self.web.read(cx).for_panel().builtin { return woke_ui::open_link(url, cx) }
         let at = self.beside(cx);
         self.web.update(cx, |w, _| w.browse(url, at));
         // From a pinned check while you play: the site is there with the overlay only.

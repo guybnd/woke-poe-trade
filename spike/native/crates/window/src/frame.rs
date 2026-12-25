@@ -275,7 +275,7 @@ impl Frame {
         }
         // Enter and Space are the button's that has the keyboard: gpui clicks it when the key comes up.
         let on_button = !focus.is_focused(w) && focus.contains_focused(w, cx);
-        if on_button && plain && matches!(k.key.as_str(), "enter" | "space") { return }
+        if on_button && plain && !k.modifiers.shift && matches!(k.key.as_str(), "enter" | "space") { return cx.stop_propagation() }
         if self.body.clone().key(e, w, cx) {
             // From the header just clicked into the rows: Enter is the row's from here.
             if on_button && matches!(k.key.as_str(), "up" | "down") { w.focus(&focus, cx) }
@@ -341,7 +341,7 @@ impl Frame {
             .children(std::mem::take(&mut head.lights).into_iter().enumerate().map(|(i, (ink, says))| div().placed(("light", i)).flex_none().size(px(8.)).rounded_full().bg(ink).tooltip(tip(says))))
             .children(age)
             .children(head.hotkey.take().filter(|k| !k.is_empty()).map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}")))))
-            .child(help("window-keys", "Keys and mouse in this window", std::mem::take(&mut head.keys).into_iter().chain([("Double-click", "The title: minimize")]).collect()))
+            .child(help("window-keys", "Keys and mouse in this window", std::mem::take(&mut head.keys).into_iter().chain(self.body.shrinks().then_some(("Double-click", "The title: minimize"))).collect()))
             .children(std::mem::take(&mut head.buttons))
     }
     fn edges(&self, cx: &mut Context<Self>) -> [Stateful<Div>; 8] {
