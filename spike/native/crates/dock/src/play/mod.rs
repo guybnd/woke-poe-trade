@@ -21,7 +21,7 @@ mod tests;
 pub use view::{HitArea, Ink, Play};
 
 use facts::Facts;
-use look::{FromPage, Group, Look, Shown, known};
+use look::{FromPage, Group, Look, Shown, Window, known};
 use notes::{Back, Notes, Own};
 use pins::{Pins, Where};
 use row::{Away, Click, For, Row};
@@ -50,7 +50,7 @@ pub enum PlayEvent {
     /// Something of ours is to be seen while you play, for `set_shown_without_focus`.
     Shown(bool),
     /// The overlay opens, with this window.
-    Open(i64),
+    Open(Window),
     /// The overlay opens, with nothing new on it.
     Overlay,
     /// The overlay opens, at this page of the settings.
@@ -107,11 +107,11 @@ impl World {
     /// Its card or menu goes, and one about to open stays shut: what is under it is looked at.
     pub fn shut(&mut self, id: Id) { self.asks.push((id, Ask::Shut)) }
     /// That window is about to open.
-    pub fn opens(&self, window: i64) -> bool { self.out.iter().any(|e| matches!(e, PlayEvent::Open(id) if *id == window)) }
+    pub fn opens(&self, window: Window) -> bool { self.out.iter().any(|e| matches!(e, PlayEvent::Open(id) if *id == window)) }
     /// A few words by its icon for `notes::STAYS`, in place of the one there. `undo`: with that button, which comes to `act` under this name.
     pub fn note(&mut self, id: Id, text: &str, undo: Option<(&str, &str)>) { self.asks.push((id, Ask::Note { text: text.into(), undo: undo.map(|(act, arg)| (act.into(), arg.into())) })) }
     /// A tool's window, by its kind: for `Look::wm_id`.
-    pub fn window(&self, kind: &str) -> Option<i64> { self.settings.borrow().widget(kind)["wmId"].as_i64() }
+    pub fn window(&self, kind: &'static str) -> Window { self.settings.borrow().widget(kind)["wmId"].as_i64().map_or(Window::New(kind), Window::Own) }
     pub fn poe2(&self) -> bool { self.facts.poe2 }
     pub fn change(&mut self, f: impl FnOnce(&mut Settings)) {
         f(&mut self.settings.borrow_mut());
@@ -626,7 +626,7 @@ impl Core {
         self.activate(id, window);
         self.tell_open();
     }
-    fn activate(&mut self, id: Id, window: Option<i64>) {
+    fn activate(&mut self, id: Id, window: Option<Window>) {
         self.act(id, "activate", "");
         if let Some(w) = window { self.world.say(PlayEvent::Open(w)) }
     }

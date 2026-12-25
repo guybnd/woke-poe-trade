@@ -4,7 +4,7 @@ use super::Overlay;
 use crate::platform::{self, HitArea, Rect};
 use gpui::{ClipboardItem, Context, Entity, Subscription, Window, prelude::*};
 use serde_json::Value;
-use woke_dock::play::{Play, PlayEvent};
+use woke_dock::play::{Play, PlayEvent, look};
 
 /// All the overlay keeps for them.
 pub(super) struct Playing {
@@ -56,7 +56,7 @@ impl Overlay {
                 self.say(format!("dock over the game: {}", if *on { self.play.icons.read(cx).names() } else { "put away".into() }));
                 self.see_play(*on);
             }
-            PlayEvent::Open(id) => self.open_from_play(*id, window, cx),
+            PlayEvent::Open(what) => self.open_from_play(*what, window, cx),
             PlayEvent::Overlay => platform::open_overlay_now(),
             PlayEvent::Settings(page) => self.open_page(page, cx),
             PlayEvent::Search(text) => platform::search_stash(text),
@@ -83,12 +83,17 @@ impl Overlay {
         // These change nothing here, and the page's clock comes by all the time.
         if !matches!(e, PlayEvent::Page(_) | PlayEvent::Areas(_) | PlayEvent::Where(_) | PlayEvent::Pins(_) | PlayEvent::Keyboard(_)) { cx.notify() }
     }
-    fn open_from_play(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
-        let kind = self.settings.borrow_mut().widget_by_id(id).and_then(|w| w["wmType"].as_str().map(str::to_owned));
+    fn open_from_play(&mut self, what: look::Window, window: &mut Window, cx: &mut Context<Self>) {
+        // One that was never opened gets its entry as it opens.
+        let (id, kind) = match what {
+            look::Window::Own(id) => (Some(id), self.settings.borrow_mut().widget_by_id(id).and_then(|w| w["wmType"].as_str().map(str::to_owned))),
+            look::Window::New(kind) => (None, Some(kind.to_owned())),
+        };
+        self.say(format!("opened from its icon: {}{}", kind.as_deref().unwrap_or("nothing, its window is gone"), if id.is_none() { ", for the first time" } else { "" }));
         match kind.as_deref() {
             // It brings the overlay up itself.
             Some("woke-loot-filter") => return self.open_loot_at(None, window, cx),
-            Some(kind) => self.open_tool(Some(id), kind, &serde_json::Value::Null, window, cx),
+            Some(kind) => self.open_tool(id, kind, &serde_json::Value::Null, window, cx),
             None => return,
         }
         if !self.active { platform::open_overlay_now() }

@@ -508,7 +508,7 @@ impl Tool for MarketIcon {
         let s = self.state(w);
         let unseen = s.as_ref().map_or(0, |s| s.unseen);
         let menu = vec![Choice { disabled: unseen == 0, ..Choice::new("Mark alerts as seen", "fas fa-check-double", "seen") }];
-        Look { wm_id: w.window(KIND), badge: (unseen > 0).then(|| unseen.to_string()), tone: IconTone::Down, wake: unseen as u32, card_width: 320., menu, ..Look::of(w.facts, self.id(), "Market", s.is_some_and(|s| s.home && s.past().next().is_some())) }
+        Look { wm_id: Some(w.window(KIND)), badge: (unseen > 0).then(|| unseen.to_string()), tone: IconTone::Down, wake: unseen as u32, card_width: 320., menu, ..Look::of(w.facts, self.id(), "Market", s.is_some_and(|s| s.home && s.past().next().is_some())) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };
