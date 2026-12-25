@@ -1,20 +1,17 @@
 //! A chat line or stash search the game never got: who says so, and the words.
-//! A page's lines go back to that page, which writes the note (lost-lines.ts) or
-//! shows it on the trade or filter it named. A hotkey's, and those of windows
-//! the app draws itself, never go there: the note here says them, in the same
-//! words. So each lost line is noted once.
+//! A line a page gave a name goes back to that page, which shows it on the trade
+//! or filter it's about. Every other one, a page's too, is said by the note here,
+//! in the words of lost-lines.ts, and no page hears of it: it would note it again.
 use crate::game_actions::Who;
 use std::time::{Duration, Instant};
 
 /// Who shows that a line is lost.
 #[derive(Debug, PartialEq)]
-pub enum Tell { /** The page, once for each of its names for the line; one without a name if it gave none. */ Page(Vec<Option<String>>), Note }
+pub enum Tell { /** The page, once for each of its names for the line. */ Page(Vec<String>), Note }
 /// `page`: it's up and hears what it's told. A page that ended since it asked can't say anything.
 pub fn who_tells(asks: &[Who], page: bool) -> Tell {
-    let mut ids: Vec<Option<String>> = asks.iter().filter_map(|w| if let Who::Page(id) = w { Some(id.clone()) } else { None }).collect();
-    if ids.is_empty() || !page { return Tell::Note }
-    if ids.iter().any(Option::is_some) { ids.retain(Option::is_some) } else { ids.truncate(1) }
-    Tell::Page(ids)
+    let ids: Vec<String> = asks.iter().filter_map(|w| if let Who::Page(id) = w { id.clone() } else { None }).collect();
+    if ids.is_empty() || !page { Tell::Note } else { Tell::Page(ids) }
 }
 
 pub const SHOWN: Duration = Duration::from_millis(8000);
@@ -94,13 +91,12 @@ mod tests {
     #[test]
     fn each_lost_line_is_told_in_one_place() {
         let page = |id: &str| Who::Page(Some(id.into()));
-        // Whoever else asked for the same line: with a page among them, the page alone says it.
-        for (asks, ids) in [(vec![Who::Page(None)], vec![None]), (vec![Who::Page(None), Who::Page(None)], vec![None]), (vec![page("a"), page("b")], vec![Some("a".into()), Some("b".into())]),
-            (vec![Who::Page(None), page("a")], vec![Some("a".into())]), (vec![Who::Key, Who::Page(None)], vec![None]), (vec![Who::Page(None), Who::App(None)], vec![None])] {
-            assert_eq!(who_tells(&asks, true), Tell::Page(ids), "{asks:?}");
+        // Whoever else asked for the same line: with a name among them, the page alone says it.
+        for (asks, ids) in [(vec![page("a"), page("b")], vec!["a", "b"]), (vec![Who::Page(None), page("a")], vec!["a"]), (vec![Who::Key, page("a")], vec!["a"])] {
+            assert_eq!(who_tells(&asks, true), Tell::Page(ids.into_iter().map(Into::into).collect()), "{asks:?}");
             assert_eq!(who_tells(&asks, false), Tell::Note, "nobody there to hear it: {asks:?}");
         }
         // The page notes every line without a name it's told of, so it never hears of these.
-        for asks in [vec![Who::Key], vec![Who::App(None)], vec![Who::Key, Who::App(Some(1))]] { for up in [true, false] { assert_eq!(who_tells(&asks, up), Tell::Note) } }
+        for asks in [vec![Who::Key], vec![Who::App(None)], vec![Who::Key, Who::App(Some(1))], vec![Who::Page(None)], vec![Who::Page(None), Who::Page(None)], vec![Who::Page(None), Who::Key]] { for up in [true, false] { assert_eq!(who_tells(&asks, up), Tell::Note) } }
     }
 }

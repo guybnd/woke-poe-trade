@@ -107,7 +107,7 @@ fn main() {
                 Said::Save { text, temporary, quiet, .. } => setup.replace(&text, temporary, quiet),
                 Said::Flushed => { setup.event("CLIENT->MAIN::config-flushed", &Value::Null); }
                 Said::Ready => out(json!({ "desk": "page ready" })),
-                Said::Look(all) => looks = all,
+                Said::Look(all, _) => looks = all,
                 Said::Restart => out(json!({ "desk": "restart" })),
                 _ => {}
             }

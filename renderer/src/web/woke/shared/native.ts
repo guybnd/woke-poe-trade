@@ -51,9 +51,9 @@ export function lookupNatively (site: string, item: { name: string, refName: str
   if (ours) (window as { wokeTell?: (what: object) => void }).wokeTell?.({ lookup: site, item, right })
   return ours
 }
-/** The page opens a window that is all the app's. */
-export function openNatively (id: number, wmType: string): void {
-  (window as { wokeTell?: (what: object) => void }).wokeTell?.({ open: wmType, id })
+/** The page opens a window that is all the app's. `to`: at a place in it. */
+export function openNatively (id: number, wmType: string, to?: object): void {
+  (window as { wokeTell?: (what: object) => void }).wokeTell?.({ open: wmType, id, to })
 }
 // What's new's Show me on a window the native app draws: the app opens it on
 // the spot. False: the page's own window does.
@@ -68,6 +68,13 @@ export function openSavedNatively (wmType: string, saved: string, id?: number): 
   if (!windowIsNative(wmType)) return false
   const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
   app?.postMessage('!' + JSON.stringify({ showMe: wmType, saved, id }))
+  return app != null
+}
+/** Opens Ctrl+Space on these words, where the app draws it. False: the page's own does. */
+export function searchNatively (wmType: string, query: string, typed: boolean): boolean {
+  if (!windowIsNative(wmType)) return false
+  const app = (window as { wokeTell?: (what: object) => void }).wokeTell
+  app?.({ search: query, typed })
   return app != null
 }
 // Ctrl+Space's loot filter commands: the native app steps the filter it draws.

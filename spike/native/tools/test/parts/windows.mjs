@@ -7,6 +7,7 @@ import { middle, part, player } from '../player.mjs'
 import { cross, grown } from '../png.mjs'
 import { PINK, site } from '../site.mjs'
 import { sleep } from '../session.mjs'
+import { searchUp } from './ctrl-space.mjs'
 
 const LIB = 'woke-regex-library', RE = 'woke-poe-re'
 const show = v => JSON.stringify(v)
@@ -236,7 +237,7 @@ const parts = [
       await p.key('Ctrl+Space')
       finds.check('Ctrl+Space goes to the site', await p.wait(() => s.site.said.includes('key Ctrl+Space'), 2000), show(s.site.said))
       await sleep(700)
-      finds.check('and opens nothing: no search, no All tools, and the overlay stays', !await p.shows('woke-search') && !p.place('overlay', 'popup') && await p.shows(RE) && !await p.front())
+      finds.check('and opens nothing: no search, no All tools, and the overlay stays', !searchUp(p) && !p.place('overlay', 'popup') && await p.shows(RE) && !await p.front())
       await p.key('Escape')
       await sleep(400)
     }
@@ -388,7 +389,9 @@ const goes = [
     await sleep(3000)
     await p.look()
     await sleep(2500)
-    finds.check(`${name}, only in PoE ${to}, opens`, await p.open(type, name))
+    // The app itself draws the solver: the page knows nothing of it.
+    if (to === 2) { await p.overlay(true); await p.allTools(); await p.act(`type ${name}`); await sleep(350); await p.key('Enter') }
+    finds.check(`${name}, only in PoE ${to}, opens`, to === 2 ? await p.at('overlay', type, 10000) : await p.open(type, name))
     await p.keep('other-game')
   })
 ]

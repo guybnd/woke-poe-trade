@@ -73,6 +73,20 @@ pub enum State { Placed, Available, Off, /** Lives on the icon row. */ Dock }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry { pub kind: String, pub name: String, pub icon: String, pub art: Option<String>, pub state: State, pub tab: Option<Tab> }
 
+/// Tools by group.
+pub type Groups = Vec<(String, Vec<Entry>)>;
+#[derive(Clone, Debug)]
+pub struct Found { pub shown: Groups, pub other: Groups, /** Something has it in the name shown. */ by_name: bool }
+impl Found {
+    /// As All tools lists them: in each group, those found by the name shown come first.
+    pub fn listed(self) -> Groups { self.shown.into_iter().zip(self.other).map(|((g, mut items), (_, more))| { items.extend(more); (g, items) }).collect() }
+    /// What Enter goes by: another name only counts when nothing has it in the name shown, a price included.
+    pub fn first(self, priced: bool) -> Option<Entry> {
+        let from = if self.by_name || priced { self.shown } else { self.other };
+        from.into_iter().flat_map(|g| g.1).find(|e| !priced || e.tab.is_some())
+    }
+}
+
 /// A window taken off the overlay, with its place on the dock and its name, for Undo.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Gone { window: Value, pin: Option<usize>, label: String }
@@ -151,7 +165,7 @@ impl Settings {
     }
 
     /// All tools, a group a column: what's placed, what isn't yet, and what's off.
-    pub fn launcher(&self) -> Vec<(String, Vec<Entry>)> {
+    pub fn launcher(&self) -> Groups {
         let (book, tabs) = (self.book(), self.tabs());
         let placed = |t: &Tab| Entry { kind: t.kind.clone(), name: t.name.clone(), icon: t.icon.clone(), art: t.art.clone(), state: State::Placed, tab: Some(t.clone()) };
         let mut all: Vec<Entry> = vec![];
@@ -175,6 +189,21 @@ impl Settings {
         all.retain(|e| !e.tab.as_ref().is_some_and(|t| t.icon_only && t.pinned));
         let group_of = |k: &str| book.tool(k).map_or("Overlay", |t| &t.group);
         book.groups.iter().map(|g| (g.clone(), all.iter().filter(|e| group_of(&e.kind) == g).cloned().collect())).collect()
+    }
+
+    /// What `q`, in lower case, finds in All tools: by the name shown, and by another name the app or the player
+    /// gives it. A shared Settings page's name only counts when nothing else does, so "market" doesn't list Soul cores.
+    pub fn find_tools(&self, q: &str) -> Found {
+        let has = |name: &str| name.to_lowercase().contains(q);
+        let keep = |all: &Groups, f: &dyn Fn(&Entry) -> bool| -> Groups { all.iter().map(|(g, items)| (g.clone(), items.iter().filter(|e| f(e)).cloned().collect())).collect() };
+        let none = |g: &Groups| g.iter().all(|g| g.1.is_empty());
+        let all = self.launcher();
+        let shown = keep(&all, &|e| has(&e.name));
+        let title = |e: &Entry| e.tab.as_ref().and_then(|t| self.widgets().iter().find(|w| w["wmId"] == t.id)).map_or("", |w| parse_title(text(&w["wmTitle"])).1);
+        let book = self.book();
+        let mut other = keep(&all, &|e| !has(&e.name) && (has(title(e)) || book.tool(&e.kind).is_some_and(|t| has(&t.name) || t.names.iter().any(|n| has(n)))));
+        if none(&shown) && none(&other) { other = keep(&all, &|e| book.tool(&e.kind).and_then(|t| t.page.as_deref()).is_some_and(has)) }
+        Found { by_name: !none(&shown), shown, other }
     }
 
     pub fn set_pinned(&mut self, ids: Vec<i64>) { if let Some(m) = self.menu_mut() { m["pinned"] = ids.into() } }

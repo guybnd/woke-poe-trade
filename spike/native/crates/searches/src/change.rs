@@ -72,11 +72,15 @@ pub fn opened(list: &mut Value, id: i64, now: i64) {
 }
 pub fn pin(list: &mut Value, id: i64) { if let Some(e) = entry(list, id) { e["pinned"] = (e["pinned"] != true).into() } }
 pub fn view(list: &mut Value, view: View) { list["view"] = view.key().into() }
-/// None: a plain folder. Uncategorized is never kept: it's there as long as it holds searches.
-pub fn set_icon(list: &mut Value, folder: &str, icon: Option<&str>) {
+/// One more at the end, unless it's there.
+pub fn add_folder(list: &mut Value, folder: &str) {
     let mut names: Vec<String> = folder_names(list).into_iter().filter(|n| n != UNCATEGORIZED).collect();
     if !names.iter().any(|n| n == folder) { names.push(folder.into()) }
     set_folders(list, names);
+}
+/// None: a plain folder. Uncategorized is never kept: it's there as long as it holds searches.
+pub fn set_icon(list: &mut Value, folder: &str, icon: Option<&str>) {
+    add_folder(list, folder);
     if let Some(f) = list["folders"].as_array_mut().into_iter().flatten().find(|f| f["name"] == folder) { put(f, "icon", icon.map(Into::into)) }
 }
 

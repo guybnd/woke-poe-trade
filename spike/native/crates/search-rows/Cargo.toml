@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 woke-base = { path = "../base" }
 woke-core = { path = "../core" }
 woke-net = { path = "../net" }

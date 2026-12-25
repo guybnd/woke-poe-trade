@@ -8,8 +8,9 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
-import { config, isOn, of as setting, page, press as pressIn, text as pageText, turn, widget, without } from './settings-page.mjs'
+import { button, config, isOn, of as setting, page, text as pageText, turn, widget, without } from './settings-page.mjs'
 import { wants } from './windows.mjs'
+import { openSearch, searchRow, searchSays } from './ctrl-space.mjs'
 
 const show = v => JSON.stringify(v)
 export const GUIDE = 'woke-campaign', TIMER = 'woke-run-timer', LAB = 'woke-lab'
@@ -359,21 +360,15 @@ const labLive = [
 
 // ---- through the tools' page ----
 
-const SEARCH = 'woke-search'
 const throughPage = [
   mine('run-timer-pause/search', 120, 'Ctrl + Space, "pause", Enter pauses the run and gives the game back; the same again sets it going.', '', async (p, finds, game) => {
     await begin(p, game)
     const paused = async () => { await mustRest(p, 'campaign'); const n = within(p, card(p, 'campaign'), 'paused').length > 0; await away(p); return n }
     if (await paused()) throw new NotReached('the run is paused already')
-    const said = () => p.js(`document.querySelector('[data-wm-type="${SEARCH}"]')?.textContent.replace(/\\s+/g, ' ') ?? ''`)
     for (const want of [true, false]) {
       const word = want ? 'pauses it' : 'sets it going again'
-      if (!await p.overlay(false)) throw new NotReached('the game is not in front')
-      await p.key('Ctrl+Space')
-      if (!await p.wait(() => p.shows(SEARCH), 6000)) throw new NotReached("Ctrl + Space didn't open the search")
-      await sleep(300)
-      await p.act('type pause or resume')
-      if (!finds.check(`the search has it (${word})`, await p.wait(async () => (await said()).includes('Pause or resume the run timer'), 5000), (await said()).slice(0, 200))) return
+      await openSearch(p, 'pause or resume')
+      if (!finds.check(`the search has it (${word})`, await p.wait(() => searchRow(p, /^Pause or resume the run timer/), 5000), searchSays(p).slice(0, 200))) return
       await sleep(400)
       if (want) await p.keep('search')
       await p.key('Enter')
@@ -386,8 +381,8 @@ const throughPage = [
     await begin(p, game)
     await need(p, 'campaign')
     await page(p, PAGE)
-    const toggle = `${setting('Campaign')} [role="switch"]`
-    if (await isOn(p, toggle) !== true) throw new NotReached(`its switch isn't on: ${(await pageText(p)).slice(0, 200)}`)
+    const toggle = setting('Campaign')
+    if (await isOn(p, toggle) !== true) throw new NotReached(`its switch isn't on: ${pageText(p).slice(0, 200)}`)
     finds.check('its switch goes off', await turn(p, toggle, false))
     finds.check('the icon goes', await p.gone('dock', 'icon campaign', 8000), names(p))
     await p.keep('switched-off')
@@ -416,7 +411,7 @@ const added = [
     finds.check('there is no icon yet', !p.place('dock', 'icon campaign'), names(p))
     await page(p, PAGE)
     await p.keep('settings')
-    await pressIn(p, 'main button', 'Add Campaign')
+    await button(p, 'Add Campaign')
     finds.check('it is in the settings', await p.wait(() => !!widget(config(s), GUIDE), 8000, 200), show(config(s)?.widgets.map(w => w.wmType)))
     await sleep(1000)
     await p.keep('settings-added')

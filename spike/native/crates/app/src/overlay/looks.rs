@@ -1,41 +1,28 @@
-//! Settings › Look on the native windows. Today's page keeps those settings and
-//! tells them; the last ones wait in a file for the next start.
-use super::{Overlay, place};
+//! Settings › Look on the native windows, as the app keeps them (`woke_setup::looks`).
+use super::Overlay;
 use gpui::{App, Context};
-use serde_json::{Map, Value, json};
-use std::collections::BTreeMap;
+use serde_json::json;
 use woke_core::Game;
+use woke_setup::looks::Looks;
 use woke_ui::art::Set;
 use woke_ui::look::{self, Look};
 
-const FILE: &str = "looks.json";
-type Kept = BTreeMap<String, String>;
-
-fn only_ours(all: &Map<String, Value>) -> Kept {
-    all.iter().filter(|(k, _)| look::KEYS.contains(&k.as_str())).filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()
-}
-fn wear(kept: &Kept, cx: &mut App) { look::set(Look::read(|k| kept.get(k).map(String::as_str)), cx) }
-
-/// Before the first window. `brought`: what came over from today's app, until the page has told its own.
-pub(super) fn first(brought: impl FnOnce() -> Map<String, Value>, cx: &mut App) {
-    let kept = place::load::<Kept>(FILE).unwrap_or_else(|| only_ours(&brought()));
-    wear(&kept, cx);
-}
+/// Before the first window.
+pub(super) fn first(looks: &Looks, cx: &mut App) { look::set(Look::read(|k| looks.get(k)), cx) }
 
 impl Overlay {
-    /// The page's words on how things look.
-    pub(super) fn looks(&mut self, all: &Value, cx: &mut Context<Self>) {
-        let Some(kept) = all.as_object().map(only_ours) else { return };
-        if place::load::<Kept>(FILE).as_ref() != Some(&kept) { place::save(FILE, &kept) }
-        self.wear(|cx| wear(&kept, cx), cx);
+    /// They changed: here, on the page, or in the settings.
+    pub(super) fn looks_changed(&mut self, cx: &mut Context<Self>) {
+        let look = self.host.with_looks(|l| Look::read(|k| l.get(k)));
+        self.wear(|cx| look::set(look, cx), cx);
     }
-    /// Picked in the price check's window. The page keeps it, and tells it at its next start.
+    /// Picked in the price check's window.
     pub(super) fn keep_art(&mut self, art: Set, cx: &mut Context<Self>) {
-        let art = if art == Set::Poe2 { "poe2" } else { "poe1" };
-        let mut kept = place::load::<Kept>(FILE).unwrap_or_default();
-        kept.insert(look::ART[usize::from(self.game == Game::Poe2)].into(), art.into());
-        place::save(FILE, &kept);
-        self.to_page(&json!({ "id": "rail", "do": "art", "arg": art }), cx);
+        self.keep_look(look::ART[usize::from(self.game == Game::Poe2)], if art == Set::Poe2 { "poe2" } else { "poe1" }, cx);
+    }
+    pub(super) fn keep_look(&mut self, key: &str, to: &str, cx: &mut Context<Self>) {
+        self.host.change_looks(&json!({ key: to }));
+        self.looks_changed(cx);
     }
     /// What is open takes its new size where it stands.
     fn wear(&mut self, set: impl FnOnce(&mut App), cx: &mut Context<Self>) {

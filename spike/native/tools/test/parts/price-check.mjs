@@ -9,10 +9,12 @@ import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
 import { shutOwn } from './campaign.mjs'
 import { INFO, WIKI, pageOf } from './item-info.mjs'
+import { must } from './market-windows.mjs'
 import { gameFolder, withFilter } from './loot-filter.mjs'
 import { leaveReads } from './net-worth.mjs'
 import { SEARCHES, mustWindow, says, shutWindow, windowOf, wordsIn } from './trades-read.mjs'
 import { wants } from './windows.mjs'
+import { openSearch, pressIn, searchNames, searchRow, searchSays } from './ctrl-space.mjs'
 
 const O = 'overlay'
 /** An item of each game, by its file under testing/fixtures. */
@@ -29,7 +31,7 @@ const ITEMS = {
 }
 const UNIQUES = [["Berek's Grip", "Berek's Pass"], ['Andvarius', 'Perandus Seal']]
 const LEAGUE = ['Testleague', 'Forbidden Rites']
-const CRAFT = 'woke-craft', WORTH = 'woke-net-worth', SEARCH = 'woke-search', MARKET = 'woke-market-tracker'
+const CRAFT = 'woke-craft', WORTH = 'woke-net-worth', MARKET = 'woke-market-tracker'
 const inBox = ([x, y, w, h], [a, b]) => a >= x && a < x + w && b >= y && b < y + h
 
 /** The price check as a player has it: its words, boxes, tooltips and what it asked the trade site. */
@@ -1079,9 +1081,9 @@ const tools = {
       await c.window(c.of('ring'))
       if (!finds.check('the button is there', p.place(O, 'craft'), c.names(/./).join(' '))) return
       await p.tap(O, 'craft')
-      if (!finds.check('Craft opens', await p.wait(() => p.shows(CRAFT), 10000))) return
-      finds.check('with the item in it', await p.wait(async () => base.test(await p.js(inTool(CRAFT))), 8000, 200), (await p.js(inTool(CRAFT)))?.slice(0, 200))
-      finds.check('the browser window is shown', p.said('opens the browser window, shown') || p.said('the browser window comes back'))
+      if (!finds.check('Craft opens', await p.at(O, CRAFT, 10000))) return
+      const its = () => { const w = p.place(O, CRAFT), card = w && p.inside(O, w, 'card'); return card ? wordsIn(p, card).join(' | ') : '' }
+      finds.check('with the item in it', await p.wait(() => base.test(its()), 8000, 200), its() || c.names(/./).join(' '))
       await p.keep('craft')
     }, { app: true }),
     of('save-search', 90, 'The bookmark saves the search under a name, and Trade searches has it.', null, async (c, finds, ctx, s) => {
@@ -1154,29 +1156,24 @@ const tools = {
         await none("the filter's window")
       }
       await mustWindow(p, SEARCHES, 'trade searches')
-      await p.must(CRAFT, 'craft')
+      await must(p, CRAFT, 'craft')
       await p.got()
       await p.key('Ctrl+W')
       finds.check('from a tool it goes back to the game', await p.wait(() => p.front(), 3000))
-      finds.check('with no tool left over it', await p.wait(async () => !(await p.tools())?.length && !windowOf(p, SEARCHES), 3000), [...await p.tools() ?? [], ...(windowOf(p, SEARCHES) ? ['Trade searches'] : [])].join(', '))
+      finds.check('with no tool left over it', await p.wait(async () => !p.place(O, CRAFT) && !(await p.tools())?.length && !windowOf(p, SEARCHES), 3000), [...await p.tools() ?? [], ...[SEARCHES, CRAFT].filter(t => p.place(O, t))].join(', '))
       await none('a tool')
       await p.overlay(true)
-      finds.check('and both are there again with the overlay', await p.wait(async () => await p.shows(CRAFT) && windowOf(p, SEARCHES), 3000), [...await p.tools() ?? [], windowOf(p, SEARCHES) ? 'Trade searches' : 'no Trade searches'].join(', '))
+      finds.check('with the overlay Trade searches is there again, and Craft, not pinned, stays shut', await p.wait(() => windowOf(p, SEARCHES), 3000) && !p.place(O, CRAFT), [...await p.tools() ?? [], ...[SEARCHES, CRAFT].filter(t => p.place(O, t))].join(', '))
       await shutWindow(p, SEARCHES)
       await p.overlay(false)
     }, { app: true }),
     of('uniques-by-name/search', 60, "A unique picked in Ctrl + Space is checked, without an item copied.", null, async (c, finds, ctx) => {
       const { p } = ctx, name = ctx.game === 1 ? 'Headhunter' : 'Andvarius'
-      await p.key('Ctrl+Space')
-      if (!finds.check('Ctrl + Space opens the search', await p.wait(() => p.shows(SEARCH), 8000))) return
-      await p.act(`type ${name.toLowerCase()}`)
-      if (!finds.check('it finds the unique', await p.wait(() => p.js(`!!document.querySelector('[data-item-actions]') && ${inTool(SEARCH)}.includes(${JSON.stringify(name)})`), 8000, 200))) return
+      await openSearch(p, name.toLowerCase())
+      if (!finds.check('it finds the unique', await p.wait(() => searchRow(p, name) && searchNames(p).includes('check'), 8000), searchSays(p).slice(0, 300))) return
       await p.keep('search')
       c.mark()
-      // A long card has its buttons below the fold: a player scrolls to them.
-      await p.js(`document.querySelector('[data-item-actions]').scrollIntoView({ block: 'center' }); 0`)
-      await sleep(300)
-      const on = await p.press('[data-item-actions] button', SEARCH, 'Price check')
+      const on = await pressIn(p, 'check')
       if (!finds.check('Price check opens the check', await p.at(O, 'close', 8000), `pressed at ${on}: ${p.session.log.slice(c.from).filter(l => !/overlay where/.test(l)).slice(-6).join(' | ') || 'nothing in the log'}`)) return
       const q = await c.search()
       finds.check('of that unique', q?.query?.name === name, JSON.stringify(q?.query ?? null)?.slice(0, 200))

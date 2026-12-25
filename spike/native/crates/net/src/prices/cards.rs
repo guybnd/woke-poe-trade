@@ -8,7 +8,7 @@ use super::units::Rates;
 use super::variable::is_variable;
 use crate::js;
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 // ---- a card's price, as the lists count it ----
 
@@ -30,12 +30,14 @@ struct Drop {
     m: Vec<String>,
     #[serde(default)]
     s: Vec<String>,
+    /// The lowest area level.
+    l: Option<u32>,
     w: Option<f64>,
     x: Option<u8>,
 }
 /// public/data/card-drops.json, from the community Divcord sheet.
 #[derive(Debug, Clone, Default, Deserialize)]
-pub struct CardDrops { maps: HashMap<String, u32>, cards: HashMap<String, Drop> }
+pub struct CardDrops { maps: HashMap<String, u32>, /** By name, as in the file: sums come out alike to the last bit. */ cards: BTreeMap<String, Drop> }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DropMap {
@@ -55,17 +57,20 @@ pub struct DropFacts {
     pub other: Vec<String>,
     /// One in this many Stacked Decks.
     pub one_in: Option<f64>,
+    pub level: Option<u32>,
     pub disabled: bool,
 }
 
 impl CardDrops {
     /// A map's cards with a drop weight, and the weights' total.
-    fn pool(&self, map: &str) -> (HashMap<&str, f64>, f64) {
-        let cards: HashMap<&str, f64> = self.cards.iter().filter(|(_, e)| e.x.is_none() && e.m.iter().any(|m| m == map))
+    pub fn pool(&self, map: &str) -> (BTreeMap<&str, f64>, f64) {
+        let cards: BTreeMap<&str, f64> = self.cards.iter().filter(|(_, e)| e.x.is_none() && e.m.iter().any(|m| m == map))
             .filter_map(|(n, e)| Some((n.as_str(), 1. / e.w.filter(|w| *w > 0.)?))).collect();
         let total = cards.values().sum();
         (cards, total)
     }
+    /// Every map with its tier; 0 is a unique one.
+    pub fn maps(&self) -> impl Iterator<Item = (&str, u32)> { self.maps.iter().map(|(n, t)| (n.as_str(), *t)) }
     fn tier(&self, map: &str) -> Option<u32> { self.maps.get(map).copied().filter(|t| *t > 0) }
 
     pub fn facts(&self, card: &str) -> Option<DropFacts> {
@@ -75,22 +80,29 @@ impl CardDrops {
             DropMap { name: m.clone(), tier: self.tier(m), one_in: cards.get(card).map(|w| js::round(total / w).max(1.)) }
         }).collect();
         maps.sort_by(|a, b| a.one_in.unwrap_or(f64::INFINITY).total_cmp(&b.one_in.unwrap_or(f64::INFINITY)));
-        Some(DropFacts { maps, other: e.s.clone(), one_in: e.w.filter(|w| *w > 0.), disabled: e.x.is_some() })
+        Some(DropFacts { maps, other: e.s.clone(), one_in: e.w.filter(|w| *w > 0.), level: e.l.filter(|l| *l > 0), disabled: e.x.is_some() })
     }
 
-    /// The map's tooltip: its tier, its cards priciest first, and what one is worth on average.
-    pub fn map_tip(&self, map: &str, price: impl Fn(&str) -> Option<f64>, format: impl Fn(f64) -> String) -> MapTip {
+    /// Every map with cards of its own.
+    pub fn with_cards(&self) -> impl Iterator<Item = &str> { self.maps.keys().map(|m| &**m).filter(|m| self.on(m).next().is_some()) }
+    fn on(&self, map: &str) -> impl Iterator<Item = &str> { self.cards.iter().filter(move |(_, e)| e.x.is_none() && e.m.iter().any(|m| m == map)).map(|(n, _)| &**n) }
+    pub fn of_map(&self, map: &str, price: impl Fn(&str) -> Option<f64>) -> MapCards {
         let (pool, total) = self.pool(map);
-        let mut cards: Vec<(&str, Option<f64>)> = self.cards.iter().filter(|(_, e)| e.x.is_none() && e.m.iter().any(|m| m == map)).map(|(n, _)| (n.as_str(), price(n))).collect();
-        cards.sort_by(|a, b| b.1.unwrap_or(-1.).total_cmp(&a.1.unwrap_or(-1.)).then(a.0.cmp(b.0)));
-        let priced: Vec<f64> = cards.iter().filter_map(|(n, p)| Some((*p)? * pool.get(n)?)).collect();
-        MapTip {
-            name: map.into(), tier: self.tier(map), average: (!priced.is_empty()).then(|| format(priced.iter().sum::<f64>() / total)),
-            cards: cards.into_iter().map(|(n, p)| MapCard { name: n.into(), price: p.map(&format), one_in: pool.get(n).map(|w| one_in_text(js::round(total / w).max(1.))) }).collect(),
-        }
+        let mut cards: Vec<(String, Option<f64>, Option<f64>)> = self.on(map).map(|n| (n.into(), price(n), pool.get(n).map(|w| js::round(total / w).max(1.)))).collect();
+        cards.sort_by(|a, b| b.1.unwrap_or(-1.).total_cmp(&a.1.unwrap_or(-1.)).then_with(|| a.0.cmp(&b.0)));
+        let priced: Vec<f64> = cards.iter().filter_map(|(n, p, _)| Some((*p)? * pool.get(&**n)?)).collect();
+        MapCards { tier: self.tier(map), average: (!priced.is_empty()).then(|| priced.iter().sum::<f64>() / total), cards }
+    }
+    /// The map's tooltip.
+    pub fn map_tip(&self, map: &str, price: impl Fn(&str) -> Option<f64>, format: impl Fn(f64) -> String) -> MapTip {
+        let m = self.of_map(map, price);
+        MapTip { name: map.into(), tier: m.tier, average: m.average.map(&format), cards: m.cards.into_iter().map(|(name, p, n)| MapCard { name, price: p.map(&format), one_in: n.map(one_in_text) }).collect() }
     }
 }
 
+/// A map's cards, priciest first (price, and about one in how many of its own), and what one is worth on average.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapCards { pub tier: Option<u32>, pub cards: Vec<(String, Option<f64>, Option<f64>)>, pub average: Option<f64> }
 #[derive(Debug, Clone, PartialEq)]
 pub struct MapCard { pub name: String, pub price: Option<String>, pub one_in: Option<String> }
 #[derive(Debug, Clone, PartialEq)]

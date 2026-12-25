@@ -276,7 +276,7 @@ fn steps(p: &mut Play) {
     assert!(p.r.find("Leave out").is_some() && p.r.find("Divines").is_none(), "only on the price");
     assert!(p.r.back(3));
     // A drop without a price: its dash has them too, as in today's app.
-    let none = { let s = p.h.state().unwrap(); s.bosses[s.open].worth.boss.drops.iter().position(|d| d.price.chaos.is_none()) }.expect("a drop without a price");
+    let none = { let s = p.h.state().unwrap(); s.bosses[s.open].worth.drops.iter().position(|d| d.price.chaos.is_none()) }.expect("a drop without a price");
     let (row, line) = (p.r.at(&format!("price-{none}")), p.r.at("loot"));
     assert!(row.center().y > line.center().y);
     p.r.right_at(row.center());

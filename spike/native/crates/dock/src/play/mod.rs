@@ -91,7 +91,7 @@ pub struct World {
     asks: Vec<(Id, Ask)>,
 }
 /// What a tool asks of its icon.
-enum Ask { Line { key: String, text: String, ms: Option<f64> }, NoLine(Option<String>), Hold, Note { text: String, undo: Option<(String, String)> } }
+enum Ask { Line { key: String, text: String, ms: Option<f64> }, NoLine(Option<String>), Hold, Shut, Note { text: String, undo: Option<(String, String)> } }
 impl World {
     pub fn say(&mut self, e: PlayEvent) { self.out.push(e) }
     /// A line in the shelf for a few seconds.
@@ -102,6 +102,8 @@ impl World {
     pub fn unpeek(&mut self, id: Id, key: Option<&str>) { self.asks.push((id, Ask::NoLine(key.map(Into::into)))) }
     /// Its card stays open while you play, or goes if it did: what a key does.
     pub fn hold(&mut self, id: Id) { self.asks.push((id, Ask::Hold)) }
+    /// Its card or menu goes, and one about to open stays shut: what is under it is looked at.
+    pub fn shut(&mut self, id: Id) { self.asks.push((id, Ask::Shut)) }
     /// That window is about to open.
     pub fn opens(&self, window: i64) -> bool { self.out.iter().any(|e| matches!(e, PlayEvent::Open(id) if *id == window)) }
     /// A few words by its icon for `notes::STAYS`, in place of the one there. `undo`: with that button, which comes to `act` under this name.
@@ -268,7 +270,7 @@ impl Core {
         let game = settings.borrow().game;
         let mut c = Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), seen: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
-            tools: tools::all(game), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, typing: None, item_menu: None, item_menu_due: None, menu_undone: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
+            tools: tools::all(), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, typing: None, item_menu: None, item_menu_due: None, menu_undone: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, notes: Notes::default(), found: false, active: false, blocked: false, seen: false,
         };
@@ -279,7 +281,7 @@ impl Core {
     pub fn game(&mut self, game: Game) {
         self.world.facts = Facts::of(game);
         self.world.zone = Zone::default();
-        self.tools = tools::all(game);
+        self.tools = tools::all();
         (self.told_held, self.told_lines) = (HashMap::new(), HashMap::new());
         for i in 0..self.given.len() { self.make(i) }
         self.page.clear();
@@ -381,6 +383,7 @@ impl Core {
                 Ask::Line { key, text, ms } => self.peek(id, &key, &text, ms),
                 Ask::NoLine(key) => if let Some(l) = self.lines.get_mut(id) { l.list.retain(|m| key.as_ref().is_some_and(|k| *k != m.key)) },
                 Ask::Hold => self.hold(id),
+                Ask::Shut => self.close(),
                 Ask::Note { text, undo } => self.tool_note(id, text, undo.map(|(act, arg)| Back::Tool(id, act, arg))),
             }
         }

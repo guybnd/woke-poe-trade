@@ -13,6 +13,9 @@ woke-dock = { path = "../dock" }
 woke-window = { path = "../window" }
 woke-feature = { path = "../feature" }
 woke-trades = { path = "../trades" }
+woke-search = { path = "../search" }
+woke-search-box = { path = "../search-box" }
+woke-search-rows = { path = "../search-rows" }
 woke-searches = { path = "../searches" }
 woke-market = { path = "../market" }
 woke-price = { path = "../price" }
@@ -22,12 +25,18 @@ woke-item-info = { path = "../item-info" }
 woke-choices = { path = "../choices" }
 woke-desktop = { path = "../desktop" }
 woke-mechanics = { path = "../mechanics" }
+woke-challenges = { path = "../challenges" }
+woke-scrying = { path = "../scrying" }
 woke-regex-library = { path = "../regex-library" }
 woke-net = { path = "../net" }
 woke-boss-runs = { path = "../boss-runs" }
 woke-sessions = { path = "../sessions" }
 woke-net-worth = { path = "../net-worth" }
+woke-settings-window = { path = "../settings-window" }
+woke-builds = { path = "../builds" }
+woke-on-tree = { path = "../on-tree" }
 woke-campaign = { path = "../campaign" }
+woke-craft = { path = "../craft" }
 woke-ui = { path = "../ui" }
 woke-panel = { path = "../panel" }
 woke-web = { path = "../web" }
@@ -36,6 +45,7 @@ woke-tab = { path = "../tab" }
 woke-pages = { path = "../pages" }
 woke-setup = { path = "../setup" }
 woke-install = { path = "../install" }
+woke-reads = { path = "../reads" }
 woke-screen = { path = "../screen" }
 woke-capture = { path = "../capture" }
 woke-background = { path = "../background" }

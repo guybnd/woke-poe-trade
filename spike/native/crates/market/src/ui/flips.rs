@@ -57,7 +57,7 @@ impl FlipsWindow {
     fn state(&self) -> Option<Arc<Shown>> { self.feature.state().filter(|s| !s.poe2 && !self.at.poe2) }
     /// Asks for another list, from its top.
     fn turn<T: 'static>(&self, make: impl Fn(T) -> Do + 'static) -> woke_ui::parts::On<T> { let (f, table) = (self.feature.clone(), self.table.clone()); on(move |v, _: &mut Window, _: &mut App| { table.top(); f.act(make(v)) }) }
-    fn settings(&self, id: &'static str, sign: char, words: &'static str, page: &'static str) -> AnyElement { let f = self.feature.clone(); button(id).child(icon(sign, XS)).child(words).on_click(move |_, _, _| f.act(Do::Settings(page))).into_any_element() }
+    fn settings(&self, id: &'static str, sign: char, words: &'static str, at: (&'static str, &'static str)) -> AnyElement { let f = self.feature.clone(); button(id).child(icon(sign, XS)).child(words).on_click(move |_, _, _| f.act(Do::Settings(at.0, at.1))).into_any_element() }
     fn note(&self, i: usize, n: &Note, kind: &'static str) -> AnyElement {
         let art = n.item.map(|name| names(div().placed("opener").flex_none(), Named::new(name).kind(Some(kind)), &self.at.popups, Vec::new).child(item::art(&Named::new(name).kind(Some(kind)), 16., '\u{f49e}')));
         chip(false).placed(("note", i)).num(SM).when(n.warn, |d| d.text_color(WARN).border_color(Rgba { a: 0.45, ..WARN }).child(icon('\u{f071}', XS))).children(art).child(price_text(&n.label, f32::from(SM), false)).tooltip(tip(n.title.clone())).into_any_element()
@@ -203,12 +203,12 @@ impl FlipsWindow {
     }
     fn page(&self, s: &Arc<Shown>, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let noun = s.family.noun;
-        if s.league.is_empty() { return vec![self.nothing(s, "no-league", "No league picked".into(), String::new(), Some(self.settings("pick-league", '\u{f013}', "Pick a league", "Game & league")))] }
+        if s.league.is_empty() { return vec![self.nothing(s, "no-league", "No league picked".into(), String::new(), Some(self.settings("pick-league", '\u{f013}', "Pick a league", ("Game & league", "League"))))] }
         if s.at.is_none() { return vec![skeleton("load", 8).into_any_element()] }
         let Some(t) = &s.table else { return vec![self.nothing(s, "no-prices", format!("No {noun} prices yet"), format!("poe.ninja has no {noun} prices yet."), None)] };
         match &t.flip {
             Flip::NoPool => vec![self.nothing(s, "no-pool", format!("No usable {noun} prices yet"), format!("poe.ninja has {noun} prices, but none this method can use yet."), None)],
-            Flip::NoCost => { let colour = if let How::Harvest(c) = s.method.how { c } else { "" }; vec![self.nothing(s, "no-cost", format!("No {colour} lifeforce price yet"), format!("No {colour} Crystallised Lifeforce price yet, so the cost of a reroll is unknown."), Some(self.settings("lifeforce", '\u{f013}', "Lifeforce per item", "market")))] }
+            Flip::NoCost => { let colour = if let How::Harvest(c) = s.method.how { c } else { "" }; vec![self.nothing(s, "no-cost", format!("No {colour} lifeforce price yet"), format!("No {colour} Crystallised Lifeforce price yet, so the cost of a reroll is unknown."), Some(self.settings("lifeforce", '\u{f013}', "Lifeforce per item", ("market", "Lifeforce per item for Harvest rerolls"))))] }
             Flip::Range(l) if l.is_empty() => vec![self.nothing(s, "no-range", "Too few prices for a range".into(), format!("Too few priced {noun}s to show a range."), None)],
             Flip::Tribes(l) if l.is_empty() => vec![self.nothing(s, "no-tribes", "No Tattoo prices yet".into(), "poe.ninja has no tribe Tattoo prices yet.".into(), None)],
             Flip::Range(_) | Flip::Tribes(_) => self.table(s, t, w, cx).into(),
@@ -243,12 +243,13 @@ impl Render for FlipsWindow {
         let (method, view) = (self.turn(Do::Method), self.turn(Do::View));
         let views = div().flex().gap(px(6.)).children((views.len() > 1).then_some(views).into_iter().flatten().enumerate().map(|(i, v)| { let view = view.clone(); chip_button(("view", i), v == s.view).child(s.view_name(v)).on_click(move |_, w, cx| view(v, w, cx)) }));
         let tools = div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(px(PAD)).py(px(8.)).border_b_1().border_color(LINE_SOFT).when(methods.len() > 1, |d| d.child(segmented("method", s.method.how, &methods, method))).child(views);
+        let to_weights = self.feature.clone();
         let weights = matches!(s.table.as_deref().map(|t| &t.flip), Some(Flip::Pool(_) | Flip::Range(_) | Flip::Tribes(_)));
         root.child(div().flex_none().px(px(8.)).pt(px(8.)).child(tabs("families", &s.family.id, families, woke_ui::look::art(false), pick, w, cx)))
             .when(methods.len() > 1 || s.views().len() > 1, |d| d.child(tools)).children(self.verdict(&s)).children(self.page(&s, w, cx))
             .child(div().flex().flex_none().items_center().gap(px(8.)).min_h(woke_ui::look::tall(30.)).border_t_1().border_color(LINE_SOFT).px(px(PAD)).py(px(4.))
                 .child(chip(false).placed("source").flex_shrink(1.).min_w_0().num(SM).child(icon('\u{f24e}', XS)).child(div().min_w_0().truncate().child(s.source())).tooltip(tip(s.source_title())))
-                .when(weights, |d| d.child(self.settings("weights", '\u{f1de}', "Weights", "market"))))
+                .when(weights, |d| d.child(button("weights").child(icon('\u{f1de}', XS)).child("Weights").on_click(move |_, _, _| to_weights.act(Do::Weights)))))
     }
 }
 

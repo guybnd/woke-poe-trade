@@ -107,7 +107,23 @@ fn tagged(line: &str) -> (Vec<&str>, String) {
     (tags, out + rest)
 }
 
+/// What a mod can be, as PoB marks it or the site's read says it.
+const KINDS: [&str; 6] = ["crafted", "fractured", "rune", "enchant", "vestigial", ""];
 impl Item {
+    /// Back from its JSON: worn gear as the reader of your character says it.
+    pub fn of(v: &serde_json::Value) -> Item {
+        let text = |k: &str| v[k].as_str().unwrap_or("").to_string();
+        let texts = |k: &str| v[k].as_array().into_iter().flatten().filter_map(|l| l.as_str().map(Into::into)).collect::<Vec<String>>();
+        let kinds = |k: &str| v[k].as_array().map(|a| a.iter().map(|x| KINDS.into_iter().find(|k| Some(*k) == x.as_str()).unwrap_or("")).collect::<Vec<_>>());
+        let is = |k: &str| v[k] == true;
+        Item {
+            rarity: text("rarity"), name: text("name"), base: text("base"), sockets: text("sockets"),
+            radius: v["radius"].as_str().map(Into::into), cluster_skill: v["clusterSkill"].as_str().map(Into::into), cluster_node_count: v["clusterNodeCount"].as_f64(),
+            implicits: texts("implicits"), mods: texts("mods"), mod_kinds: kinds("modKinds"), implicit_kinds: kinds("implicitKinds"),
+            numbers: Numbers(NUMBERS.map(|(_, key)| v[key].as_f64())), influences: texts("influences"),
+            corrupted: is("corrupted"), twice_corrupted: is("twiceCorrupted"), sanctified: is("sanctified"), mirrored: is("mirrored"),
+        }
+    }
     /// As the game's own advanced copy, for the price check to read (item-text.ts).
     pub fn game_text(&self) -> String {
         re!(COLOUR, r"\^x[0-9a-fA-F]{6}|\^[0-9]");

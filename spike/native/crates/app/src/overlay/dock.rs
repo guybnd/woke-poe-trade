@@ -10,10 +10,10 @@ use woke_core::Namespace;
 use woke_dock::{DockEvent, ItemLook, Items, ReadsItem};
 use woke_net::prices::search::Group;
 use woke_panel::by_name::name_tip;
-use woke_settings::opens::{Opens, opens};
+use woke_search_box::By;
+use woke_settings::opens::{Opens, SEARCH, opens};
 use woke_ui::theme::*;
 
-const SEARCH: &str = "woke-search";
 /// How long "Next time" stays under the window's title.
 const NEXT_TIME: Duration = Duration::from_secs(3);
 
@@ -38,11 +38,12 @@ impl Overlay {
         });
         self.dock.update(cx, |d, cx| { d.reads(reads); d.prices(book, items, cx) });
     }
-    /// What the page has up that a letter or a paste here would replace.
+    /// What is up that a letter or a paste here would replace.
     fn page_up(&self) -> Up {
+        if self.search.up { return Up::Search }
         let s = self.settings.borrow();
         let mut open = s.widgets().iter().filter(|w| w["wmWants"] == "show" && (w["wmType"] == "settings" || w["wmZorder"] == "exclusive"));
-        open.next().map_or(Up::Free, |w| if w["wmType"] == SEARCH { Up::Search } else { Up::Other })
+        if open.next().is_some() { Up::Other } else { Up::Free }
     }
     pub(super) fn see_typed(&mut self) { let up = self.page_up(); self.typed.see(up) }
     /// A key that nothing under the keyboard used: a letter or digit opens search
@@ -66,7 +67,7 @@ impl Overlay {
             if !s.widget_on(SEARCH) || !s.widgets().iter().any(|w| w["wmType"] == SEARCH) { return false }
         }
         let Some(text) = self.typed.key(k.key_char.as_deref().unwrap_or_default(), self.page_up(), Instant::now()).map(str::to_owned) else { return false };
-        self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "rail", "do": "search-typed", "arg": text }), true, cx));
+        self.open_search(&text, By::Letters, window, cx);
         true
     }
     /// Ctrl + Z for the newest note with an Undo, and the keys of the icon row's own menu and pins.
@@ -82,7 +83,7 @@ impl Overlay {
     }
     fn settings_up(&self) -> bool { self.settings.borrow().widgets().iter().any(|w| w["wmType"] == "settings" && w["wmWants"] == "show") }
     pub(super) fn search_for(&mut self, text: &str, cx: &mut Context<Self>) {
-        self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "rail", "do": "search", "arg": text }), true, cx));
+        self.search_later(text.into(), By::Click, cx);
     }
     pub(super) fn to_page(&mut self, what: &Value, cx: &mut Context<Self>) { self.tools.update(cx, |t, cx| t.ask_page(what, false, cx)) }
     /// "Next time: Alt + G from the game": the page says it for its own windows.

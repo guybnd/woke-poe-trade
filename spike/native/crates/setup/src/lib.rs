@@ -10,6 +10,7 @@ pub mod filter_again;
 pub mod held;
 pub mod import;
 pub mod join;
+pub mod looks;
 mod pages;
 pub mod poe_re;
 pub mod prefs;

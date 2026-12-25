@@ -1,11 +1,12 @@
 //! What a Soul Core does to a level 20 skill gem in PoE 1: the supports it can
 //! imbue, each one's chance and price (soul-cores/imbue.ts, useImbue.ts).
 
-use super::book::{PriceBook, Query};
-use super::gems::GemVersion;
+use super::book::{PriceBook, Query, Row};
+use super::gems::{self, GemVersion};
 use super::overview::Of;
 use crate::client::Client;
 use crate::job::{Job, lock};
+use crate::related::locale_cmp;
 use serde::Deserialize;
 use serde_json::Value;
 use std::cmp::Ordering;
@@ -15,16 +16,18 @@ use std::sync::{Arc, Mutex};
 #[derive(Debug, Clone, Deserialize)]
 struct Support { name: String, colour: char, #[serde(default)] bad: bool }
 #[derive(Debug, Clone, Deserialize)]
-struct Skill { s: Vec<usize> }
+struct Skill { c: char, s: Vec<usize> }
 /// Which supports fit each skill: public/data/soul-cores.json.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SoulData { supports: Vec<Support>, skills: HashMap<String, Skill> }
 impl SoulData {
     pub fn knows(&self, skill: &str) -> bool { self.skills.contains_key(skill) }
 }
+/// Which core, in the order of `CORES`.
+pub type Core = usize;
 
 /// Each core's short name and the colour of support it gives; none for any.
-const CORES: [(&str, Option<char>); 4] = [("Instability", None), ("Might", Some('r')), ("Finesse", Some('g')), ("Intellect", Some('b'))];
+pub const CORES: [(&str, Option<char>); 4] = [("Instability", None), ("Might", Some('r')), ("Finesse", Some('g')), ("Intellect", Some('b'))];
 /// Fewer listings than this may be a joke ask: the row counts as 0.
 pub const MIN_LISTINGS: f64 = 3.;
 
@@ -41,7 +44,7 @@ pub struct Roll { pub support: String, pub colour: char, pub bad: bool, /** `Non
 pub struct CoreResult {
     pub core: &'static str,
     pub cost: Option<f64>,
-    /// Most valuable first, bad ones last. All are equally likely.
+    /// Most valuable first, bad ones last. All are equally likely. None in a `Ranked`.
     pub rolls: Vec<Roll>,
     pub good: usize,
     pub bad: usize,
@@ -53,38 +56,71 @@ pub struct CoreResult {
     pub unpriced: f64,
 }
 impl CoreResult {
-    pub fn chance(&self) -> f64 { 1. / self.rolls.len() as f64 }
-    pub fn bad_chance(&self) -> f64 { self.bad as f64 / self.rolls.len() as f64 }
+    pub fn chance(&self) -> f64 { 1. / (self.good + self.bad) as f64 }
+    pub fn bad_chance(&self) -> f64 { self.bad as f64 / (self.good + self.bad) as f64 }
 }
+
+/// What each core costs now.
+pub fn costs(book: &PriceBook) -> [Option<f64>; CORES.len()] { CORES.map(|(core, _)| book.find(&Query::item(&format!("Soul Core of {core}"))).map(|f| f.row.chaos)) }
+
+/// What one core makes of a skill; none where no support of its colour fits.
+pub fn result(data: &SoulData, prices: &ImbuedPrices, core: Core, cost: Option<f64>, skill: &str, clean: Option<f64>) -> Option<CoreResult> {
+    let (core, colour) = CORES[core];
+    let mut rolls: Vec<Roll> = data.skills.get(skill)?.s.iter().filter_map(|i| data.supports.get(*i)).filter(|s| s.bad || colour.is_none_or(|c| c == s.colour))
+        .map(|s| Roll { support: plain(&s.name).into(), colour: s.colour, bad: s.bad, chaos: prices.get(&price_key(skill, &s.name)).copied() }).collect();
+    let bad = rolls.iter().filter(|r| r.bad).count();
+    let good = rolls.len() - bad;
+    if good == 0 { return None }
+    let worth = |r: &Roll| r.chaos.unwrap_or(-1.);
+    rolls.sort_by(|a, b| a.bad.cmp(&b.bad).then(worth(b).total_cmp(&worth(a))).then_with(|| a.support.to_lowercase().cmp(&b.support.to_lowercase())));
+    let chance = 1. / rolls.len() as f64;
+    let average = rolls.iter().fold(0., |sum, r| sum + chance * r.chaos.unwrap_or(0.));
+    let spend = cost.zip(clean).map(|(core, gem)| core + gem);
+    let share = |f: &dyn Fn(&Roll) -> bool| rolls.iter().filter(|r| f(r)).count() as f64 * chance;
+    Some(CoreResult {
+        core, cost, good, bad, average, profit: spend.map(|s| average - s), profit_chance: spend.map(|s| share(&|r| r.chaos.is_some_and(|c| c > s))),
+        unpriced: share(&|r| r.chaos.is_none()), rolls,
+    })
+}
+
+/// None goes last, and is as good as another none.
+fn dearest(a: Option<f64>, b: Option<f64>) -> Ordering { b.unwrap_or(f64::NEG_INFINITY).total_cmp(&a.unwrap_or(f64::NEG_INFINITY)) }
 
 /// Every core for a skill, best profit first.
 pub fn results(data: &SoulData, prices: &ImbuedPrices, book: &PriceBook, skill: &str, clean: Option<f64>) -> Vec<CoreResult> {
-    let Some(entry) = data.skills.get(skill) else { return vec![] };
-    let mut out: Vec<CoreResult> = CORES.iter().filter_map(|&(core, colour)| {
-        let mut rolls: Vec<Roll> = entry.s.iter().filter_map(|i| data.supports.get(*i)).filter(|s| s.bad || colour.is_none_or(|c| c == s.colour))
-            .map(|s| Roll { support: plain(&s.name).into(), colour: s.colour, bad: s.bad, chaos: prices.get(&price_key(skill, &s.name)).copied() }).collect();
-        let bad = rolls.iter().filter(|r| r.bad).count();
-        let good = rolls.len() - bad;
-        if good == 0 { return None }
-        let worth = |r: &Roll| r.chaos.unwrap_or(-1.);
-        rolls.sort_by(|a, b| a.bad.cmp(&b.bad).then(worth(b).total_cmp(&worth(a))).then_with(|| a.support.to_lowercase().cmp(&b.support.to_lowercase())));
-        let chance = 1. / rolls.len() as f64;
-        let average = rolls.iter().fold(0., |sum, r| sum + chance * r.chaos.unwrap_or(0.));
-        let cost = book.find(&Query::item(&format!("Soul Core of {core}"))).map(|f| f.row.chaos);
-        let spend = cost.zip(clean).map(|(core, gem)| core + gem);
-        let share = |f: &dyn Fn(&Roll) -> bool| rolls.iter().filter(|r| f(r)).count() as f64 * chance;
-        Some(CoreResult {
-            core, cost, good, bad, average, profit: spend.map(|s| average - s), profit_chance: spend.map(|s| share(&|r| r.chaos.is_some_and(|c| c > s))),
-            unpriced: share(&|r| r.chaos.is_none()), rolls,
-        })
-    }).collect();
-    let profit = |r: &CoreResult| r.profit.unwrap_or(f64::NEG_INFINITY);
-    out.sort_by(|a, b| profit(b).partial_cmp(&profit(a)).unwrap_or(Ordering::Equal));
+    if !data.knows(skill) { return vec![] }
+    let mut out: Vec<CoreResult> = costs(book).into_iter().enumerate().filter_map(|(core, cost)| result(data, prices, core, cost, skill, clean)).collect();
+    out.sort_by(|a, b| dearest(a.profit, b.profit));
     out
 }
 
-/// poe.ninja's ImbuedGem lines. Two rows for one gem: the one with more listings.
-fn read_lines(body: &Value) -> ImbuedPrices {
+/// One skill of a core's list. `result` is without its rolls: those of 500 skills are megabytes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ranked { pub skill: String, pub colour: char, /** A clean level 20/20 copy's price. */ pub clean: Option<f64>, pub result: CoreResult }
+
+/// What a clean level 20/20 copy of every skill sells for, read in one go.
+pub fn clean_prices(data: &SoulData, book: &PriceBook) -> HashMap<String, f64> {
+    let mut rows: HashMap<String, Vec<Row>> = HashMap::new();
+    for r in book.blocks.iter().filter(|b| b.ns == "GEM").flat_map(|b| book.rows(b)) {
+        if r.variant.is_some() && data.knows(&r.name) { rows.entry(r.name.to_string()).or_default().push(r) }
+    }
+    let own = gems::Kind { vaal: false, level: 20, quality: 20, corrupted: false };
+    rows.into_iter().filter_map(|(name, rows)| Some((name, clean_level_20(&gems::list(&rows, &[], own), 20.)?))).collect()
+}
+
+/// Every skill a core can imbue, the best average profit first; those without one last, by average.
+pub fn rank(data: &SoulData, prices: &ImbuedPrices, core: Core, cost: Option<f64>, clean: &HashMap<String, f64>) -> Vec<Ranked> {
+    let mut out: Vec<Ranked> = data.skills.iter().filter_map(|(skill, s)| {
+        let clean = clean.get(skill).copied();
+        let result = CoreResult { rolls: vec![], ..result(data, prices, core, cost, skill, clean)? };
+        Some(Ranked { skill: skill.clone(), colour: s.c, clean, result })
+    }).collect();
+    out.sort_by(|a, b| dearest(a.result.profit, b.result.profit).then(b.result.average.total_cmp(&a.result.average)).then_with(|| locale_cmp(&a.skill, &b.skill)));
+    out
+}
+
+/// poe.ninja's ImbuedGem page. Two rows for one gem: the one with more listings.
+pub fn read_lines(body: &Value) -> ImbuedPrices {
     let mut best: HashMap<String, (f64, f64)> = HashMap::new();
     for l in body["lines"].as_array().into_iter().flatten() {
         let (Some(name), Some(variant), Some(chaos)) = (l["name"].as_str(), l["variant"].as_str(), l["chaosValue"].as_f64()) else { continue };

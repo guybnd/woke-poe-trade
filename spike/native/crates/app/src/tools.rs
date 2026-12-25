@@ -30,9 +30,9 @@ use woke_web::{Browser, Event, Options, page};
 
 pub use woke_settings::opens::PAGES as READY;
 /// Nothing of it is ever on the browser window: drawn here, or an icon over the game only.
-fn no_window(kind: &str) -> bool { NATIVE.contains(&kind) || matches!(opens(kind), Opens::Native | Opens::Settings) }
-/// A kept browser draws one of these unseen after launch: the first that is still the page's.
-const TRIED: [&str; 3] = ["woke-megalo", "woke-craft", "woke-map-mods"];
+fn no_window(kind: &str) -> bool { NATIVE.contains(&kind) || matches!(opens(kind), Opens::Native | Opens::Search | Opens::Settings) }
+/// The one a kept browser draws unseen after launch.
+const TRIED: &str = "woke-megalo";
 /// An item can be for a look only, with the game still in front.
 fn with_overlay(words: &str) -> bool { !words.contains("\"focusOverlay\":false") }
 /// `near`: the game or the overlay is in front, not another program.
@@ -202,6 +202,8 @@ pub struct Tools {
     trying: Option<i64>,
     /// The loot filter's window, in real pixels from the game's corner.
     front: Vec<[i32; 4]>,
+    /// What lies in front whoever has the keyboard.
+    over: Vec<[i32; 4]>,
     /// Sites in native windows: where they are, and whether the page's own tools are away.
     own: (Vec<Placed>, bool),
     /// One of them is read (a live search), and goes with this page.
@@ -233,7 +235,7 @@ impl Tools {
         }).detach();
         let hands = tell.clone();
         game_actions::on_hand(move |h| { let _ = hands.unbounded_send((0, Heard::Hand(h))); });
-        Tools { settings, live: false, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, litter: false, waits: 0, used: true, visited: false, weighed: true, cleared: false, at_start: None, opened: None, trying: None, front: vec![], own: (vec![], false), ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default(), renew: Renew::default(), silent: Cell::new(None), askings: Cell::new(0), clock: cx.background_executor().clone() }
+        Tools { settings, live: false, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, litter: false, waits: 0, used: true, visited: false, weighed: true, cleared: false, at_start: None, opened: None, trying: None, front: vec![], over: vec![], own: (vec![], false), ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default(), renew: Renew::default(), silent: Cell::new(None), askings: Cell::new(0), clock: cx.background_executor().clone() }
     }
 
     /// Opens or shuts a tool's window.
@@ -520,7 +522,7 @@ impl Tools {
         let with_tool = {
             let mut s = self.settings.borrow_mut();
             let was = s.value.clone();
-            TRIED.iter().filter(|k| !no_window(k)).find_map(|k| s.widget(k)["wmId"].as_i64()).map(|id| { s.set_open(id, true); (id, std::mem::replace(&mut s.value, was)) })
+            s.widget(TRIED)["wmId"].as_i64().filter(|_| !no_window(TRIED)).map(|id| { s.set_open(id, true); (id, std::mem::replace(&mut s.value, was)) })
         };
         let (Some((id, value)), Some(w)) = (with_tool, self.window.as_mut()) else { return self.rest(cx) };
         (self.resting, self.used, self.trying) = (true, true, Some(id));
@@ -585,6 +587,7 @@ impl Tools {
             Ok(browser) => {
                 forget_login(&browser);
                 browser.under(self.front.clone());
+                browser.under_always(self.over.clone());
                 self.stand_own(&browser);
                 self.host.speaks(browser.mouth());
                 self.window = Some(Window { id, browser, desk, held: Held::new(s.value.clone()), shown: vec![] })
@@ -634,6 +637,12 @@ impl Tools {
         if self.front == front { return }
         if let Some(w) = &self.window { w.browser.under(front.clone()) }
         self.front = front;
+    }
+    /// What lies in front of them with the keyboard on the page too.
+    pub fn under_always(&mut self, over: Vec<[i32; 4]>) {
+        if self.over == over { return }
+        if let Some(w) = &self.window { w.browser.under_always(over.clone()) }
+        self.over = over;
     }
     /// The sites of native windows, where those are drawn: this window shows there too.
     /// `away`: the page's own tools aren't on screen, a price check is up.
@@ -958,7 +967,7 @@ impl Tools {
                 if self.resting { self.rise(cx) } else { self.give_keys() }
             }
             // The unseen try reads the same storage, and an alert says itself once.
-            Heard::Said(said @ (Said::Look(_) | Said::Alert { .. })) => cx.emit(ToolsEvent::Asked(said)),
+            Heard::Said(said @ (Said::Look(..) | Said::Alert { .. })) => cx.emit(ToolsEvent::Asked(said)),
             Heard::Said(said) => if self.trying.is_none() { cx.emit(ToolsEvent::Asked(said)) }
         }
     }

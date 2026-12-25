@@ -25,11 +25,22 @@ pub fn market_is(client: &Client, unid: &Arc<UnidPrices>, prices: &Arc<Prices>) 
 /// A price was looked up, by whoever asked for it.
 pub fn looked_up(all: &Features) { if let Some(h) = all.get::<BossRuns>() { h.act(Do::Quoted) } }
 
+/// What orbs are worth now, for prices of the trade site.
+pub fn worth() -> Option<Worth> {
+    let prices = lock(&OPEN).as_ref()?.prices.upgrade()?;
+    let book = prices.book();
+    Some(Worth::from_book(&book, PriceUnit::default(), &book.league))
+}
+
 /// `root`: where that game's data is.
 pub struct Asks { pub root: fn(Game) -> PathBuf }
 impl Asks {
     fn unid(&self, poe2: bool) -> Option<Arc<UnidPrices>> { lock(&OPEN).as_ref().filter(|o| o.poe2 == poe2)?.unid.upgrade() }
-    fn data(&self, game: Game) -> Option<Arc<GameData>> { items::of(game, self.root) }
+    pub fn data(&self, game: Game) -> Option<Arc<GameData>> { items::of(game, self.root) }
+}
+impl woke_builds::feature::Outside for Asks {
+    fn data(&self, game: Game) -> Option<Arc<GameData>> { self.data(game) }
+    fn pictures(&self) -> std::path::PathBuf { crate::paths::data() }
 }
 impl Outside for Asks {
     fn uniques(&self) -> Option<Vec<u8>> { std::fs::read((self.root)(Game::Poe2).join("data/poe2/uniques.json")).ok() }
@@ -40,9 +51,7 @@ impl Outside for Asks {
     fn is_asked(&self, name: &str) -> bool { let unid = lock(&OPEN).as_ref().and_then(|o| o.unid.upgrade()); unid.is_some_and(|u| u.is_pending(name)) }
     fn look_up(&self, played: &Played, names: &[String]) {
         let (Some(unid), Some(data)) = (self.unid(played.poe2()), self.data(played.game)) else { return };
-        let Some(prices) = lock(&OPEN).as_ref().and_then(|o| o.prices.upgrade()) else { return };
-        let book = prices.book();
-        let worth = Worth::from_book(&book, PriceUnit::default(), &book.league);
+        let Some(worth) = worth() else { return };
         unid.request(&Shop { data, league: played.league.to_string(), worth }, &names.iter().map(String::as_str).collect::<Vec<_>>());
     }
     fn stop(&self) { let unid = lock(&OPEN).as_ref().and_then(|o| o.unid.upgrade()); if let Some(u) = unid { u.stop() } }

@@ -13,29 +13,39 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 use woke_boss_runs::feature::BossRuns;
 use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
+use woke_builds::{feature::Builds, ui::{BuildIcon, BuildsWindow}};
 use woke_campaign::{feature::{GUIDE, Levelling}, labs::Labs, ui::{dock::{GuideIcon, LabIcon, TimerIcon}, lab::LabWindow, timer::TimerWindow}};
+use woke_challenges::{feature::Challenges, ui::{ChallengesIcon, ChallengesWindow}};
+use woke_craft::{feature::Craft, lab_gems::LabGems, ui::{CraftWindow, LabGemsIcon, LabGemsWindow}};
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
+use woke_mechanics::{feature::Mechanics, ui::{MechanicsIcon, MechanicsWindow}};
+use woke_reads::{essence::Essences, solver::Solver, soul_cores::SoulCores, ui::{EssenceIcon, EssenceWindow, SolverIcon, SolverWindow, SoulCoresWindow, WickermanIcon, WickermanWindow}, wickerman::Wickerman};
+use woke_on_tree::feature::{OnTree, Sources};
 use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsIcon, FlipsWindow, MarketIcon, MarketWindow};
 use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
-use woke_mechanics::{feature::Mechanics, ui::{MechanicsIcon, MechanicsWindow}};
 use woke_regex_library::{feature::Regexes, ui::RegexWindow};
+use woke_scrying::{feature::Scrying, ui::ScryingWindow};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
+use woke_search::kept::Strategies;
+use woke_search_rows::{Offers, saved::{Keeps, SavedItems}};
 use woke_sessions::{feature::Sessions, ui::{SessionsIcon, SessionsWindow}};
 use woke_settings::Game;
+use woke_settings_window::{feature::Options, ui::SettingsWindow};
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
 use woke_item_info::{feature::ItemInfo, ui::ItemInfoWindow};
 use woke_map_mods::{feature::MapMods, ui::{MapCheckWindow, MapModsWindow}};
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
-fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
+fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     let kept = host.clone();
     // Outlives the feature: one made anew after a fault doesn't announce the same offers.
     let host = host.clone();
     let around = Around::after(woke_base::time::now_ms(), move || host.get().and_then(Weak::upgrade).is_some_and(|h| h.setup.page_storage().get(woke_trades::feature::FOLD).is_some_and(|v| v == "1")));
     to.add(move || Trades::new(around.clone()));
     to.add(Searches::new);
+    to.add(Options::new);
     to.add(Levelling::default);
     to.add(Labs::default);
     to.add(|| BossRuns::new(Arc::new(boss_runs::Asks { root })));
@@ -44,64 +54,115 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
         let host = kept.clone();
         MapMods::after(Box::new(move |name| host.get()?.upgrade()?.setup.page_storage().get(name)?.as_str().map(Into::into)))
     });
+    to.add(Mechanics::default);
+    to.add(Essences::default);
+    to.add(Solver::default);
+    to.add(SoulCores::default);
+    to.add(Wickerman::default);
+    to.add(Craft::new);
+    to.add(LabGems::default);
+    let builds = to.add(|| Builds::new(Arc::new(boss_runs::Asks { root })));
+    let from = Sources { build: Some(woke_builds::drawn::source(builds)), atlas: None };
+    to.add(move || OnTree::new(drawn.clone(), from.clone()));
     to.add(Recorder::default);
     to.add(Market::default);
     to.add(Flips::default);
     to.add(Decks::default);
     to.add(Disenchant::default);
-    to.add(ItemInfo::default);
-    to.add(Mechanics::default);
     to.add(Regexes::default);
+    to.add(ItemInfo::default);
+    to.add(Challenges::default);
+    to.add(|| Scrying::new(Arc::new(crate::scrying::Trade(boss_runs::Asks { root }))));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Trades>() { to.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| { let mine = h.of(at.id); SearchesWindow::new(at, mine, w, cx) }) }
+    if let Some(h) = of.get::<Options>() { to.add(move |at, w, cx| SettingsWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Sessions>() { to.add(move |at, w, cx| SessionsWindow::new(h.clone(), at, w, cx)) }
-    if let Some((h, saved)) = of.get::<Market>().zip(of.get::<Recorder>()) { to.add(move |at, w, cx| { let mine = h.of(at.id); MarketWindow::new(at, mine, saved.clone(), w, cx) }) }
-    if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| { let mine = h.of(at.id); FlipsWindow::new(at, mine, w, cx) }) }
-    if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
-    if let Some(h) = of.get::<Disenchant>() { to.add(move |at, w, cx| { let mine = h.of(at.id); DustWindow::new(at, mine, w, cx) }) }
+    if let Some(h) = of.get::<Mechanics>() { to.add(move |at, w, cx| MechanicsWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<MapMods>() {
         let card = h.clone();
         to.add(move |at, w, cx| MapModsWindow::new(at, h.clone(), w, cx));
         to.add(move |at, w, cx| MapCheckWindow::new(at, card.clone(), w, cx));
     }
-    if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
-    if let Some(h) = of.get::<Mechanics>() { to.add(move |at, w, cx| MechanicsWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Essences>() { to.add(move |at, w, cx| EssenceWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Solver>() { to.add(move |at, w, cx| SolverWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<SoulCores>() { to.add(move |at, w, cx| SoulCoresWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Wickerman>() { to.add(move |at, w, cx| WickermanWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Craft>() { to.add(move |at, w, cx| CraftWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<LabGems>() { to.add(move |at, w, cx| LabGemsWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Builds>() {
+        let searches = of.get::<Searches>();
+        to.add(move |at, w, cx| BuildsWindow::new(at, h.clone(), searches.clone(), w, cx))
+    }
+    if let Some((h, saved)) = of.get::<Market>().zip(of.get::<Recorder>()) { to.add(move |at, w, cx| { let mine = h.of(at.id); MarketWindow::new(at, mine, saved.clone(), w, cx) }) }
+    if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| { let mine = h.of(at.id); FlipsWindow::new(at, mine, w, cx) }) }
+    if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Disenchant>() { to.add(move |at, w, cx| { let mine = h.of(at.id); DustWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Regexes>() { to.add(move |at, w, cx| { let mine = h.of(at.id); RegexWindow::new(at, mine, w, cx) }) }
+    if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Challenges>() { to.add(move |at, w, cx| ChallengesWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Scrying>() { to.add(move |at, w, cx| ScryingWindow::new(h.clone(), at, w, cx)) }
 }
-/// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
-pub const NO_WINDOW: [&str; 1] = [GUIDE];
+/// Tools with no window among the others, all of whose work is done here: the page leaves them out as well.
+pub const NO_WINDOW: [&str; 2] = [GUIDE, woke_settings::opens::SEARCH];
+/// What the tools' own work lists in the Ctrl + Space search, a line each.
+pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
+    let mut saved: Vec<Arc<dyn Keeps>> = vec![];
+    if let Some(h) = of.get::<Regexes>() { saved.push(Arc::new(woke_regex_library::search_box::InSearch(h))) }
+    saved.push(Arc::new(Strategies));
+    if let Some(h) = of.get::<Builds>() { saved.push(Arc::new(woke_builds::search_box::InSearch::new(h))) }
+    if let Some(h) = of.get::<Searches>() { saved.push(Arc::new(woke_searches::search_box::InSearch(h))) }
+    let mut all: Vec<Arc<dyn Offers>> = vec![Arc::new(SavedItems(saved))];
+    if let Some(h) = of.get::<Builds>() {
+        all.push(Arc::new(woke_builds::search_box::InUse(h.clone())));
+        all.push(Arc::new(woke_builds::search_box::Yours(h)));
+    }
+    all.extend(woke_campaign::offers::all());
+    all.extend(woke_mechanics::offers::all());
+    all
+}
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature
 /// wants it, with the window shut too.
 pub fn sites(of: &Features, cx: &mut gpui::App) {
     if let Some(h) = of.get::<Searches>() { woke_searches::ui::led(&h, cx) }
+    if let Some(h) = of.get::<Challenges>() { woke_challenges::ui::led(&h, cx) }
 }
 /// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
 pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
-    if let Some(h) = of.get::<Trades>() { to.add(&h, |h, _| Some(Box::new(TradesIcon::new(h))), cx) }
-    if let Some(h) = of.get::<Searches>() { to.add(&h, |h, _| Some(Box::new(LiveIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Trades>() { to.add(&h, |h, _| Some(Box::new(TradesIcon::new(h))), cx); }
+    if let Some(h) = of.get::<Searches>() { to.add(&h, |h, _| Some(Box::new(LiveIcon::new(h))), cx); }
     if let Some(h) = of.get::<Levelling>() {
-        to.add(&h, |h, _| Some(Box::new(GuideIcon::new(h))), cx);
+        if let Some(t) = of.get::<OnTree>() { to.add(&h, move |h, _| Some(Box::new(GuideIcon::new(h, t.clone()))), cx); }
         to.add(&h, |h, _| Some(Box::new(TimerIcon::new(h))), cx);
     }
-    if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx) }
-    if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx) }
-    if let Some(h) = of.get::<Sessions>() { to.add(&h, |h, _| Some(Box::new(SessionsIcon::new(h))), cx) }
-    if let Some(h) = of.get::<Market>() { to.add(&h, |h, _| Some(Box::new(MarketIcon(h))), cx) }
-    if let Some(h) = of.get::<Flips>() { to.add(&h, |h, _| Some(Box::new(FlipsIcon(h))), cx) }
-    if let Some(h) = of.get::<Decks>() { to.add(&h, |h, _| Some(Box::new(DecksIcon(h))), cx) }
-    if let Some(h) = of.get::<Mechanics>() { to.add(&h, |h, _| Some(Box::new(MechanicsIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx); }
+    if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx); }
+    if let Some(h) = of.get::<Sessions>() { to.add(&h, |h, _| Some(Box::new(SessionsIcon::new(h))), cx); }
+    if let Some(h) = of.get::<Mechanics>() { to.add(&h, |h, _| Some(Box::new(MechanicsIcon::new(h))), cx); }
+    if let Some(h) = of.get::<Essences>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(EssenceIcon::new(h)) as _), cx); }
+    if let Some(h) = of.get::<Solver>() { to.add(&h, |h, game| (game == Game::Poe2).then(|| Box::new(SolverIcon::new(h)) as _), cx); }
+    if let Some(h) = of.get::<Wickerman>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(WickermanIcon::new(h)) as _), cx); }
+    if let (Some(h), Some(t)) = (of.get::<Builds>(), of.get::<OnTree>()) {
+        let drawn = t.clone();
+        let icon = to.add(&h, move |h, _| Some(Box::new(BuildIcon::new(h, t.clone()))), cx);
+        to.also(icon, &drawn, cx);
+    }
+    if let Some(h) = of.get::<LabGems>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabGemsIcon::new(h)) as _), cx); }
+    if let Some(h) = of.get::<Market>() { to.add(&h, |h, _| Some(Box::new(MarketIcon(h))), cx); }
+    if let Some(h) = of.get::<Flips>() { to.add(&h, |h, _| Some(Box::new(FlipsIcon(h))), cx); }
+    if let Some(h) = of.get::<Decks>() { to.add(&h, |h, _| Some(Box::new(DecksIcon(h))), cx); }
+    if let Some(h) = of.get::<Challenges>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(ChallengesIcon::new(h)) as _), cx); }
 }
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();
-    let features = Arc::new(Features::new(Arc::new(Ours { host: host.clone(), tell, chats: chats.clone() }), Played::new(Game::Poe1, "")));
-    all(&features, &host);
+    let features = Arc::new(Features::new(Arc::new(Ours { host: host.clone(), tell: tell.clone(), chats: chats.clone() }), Played::new(Game::Poe1, "")));
+    all(&features, &host, Arc::new(Drawn(tell)));
     (features, chats)
 }
 
@@ -130,6 +191,13 @@ pub fn data_is(game: Game, root: &std::path::Path) -> bool {
 
 fn root(game: Game) -> PathBuf { lock(&ROOTS)[usize::from(game == Game::Poe2)].clone().unwrap_or_else(crate::paths::data) }
 
+/// What is put over the game's own tree.
+struct Drawn(UnboundedSender<Word>);
+impl woke_on_tree::feature::Outside for Drawn {
+    fn draw(&self, what: Value) { let _ = self.0.unbounded_send(Word::Over(what)); }
+    fn say(&self, text: &str, stays: Duration) { let _ = self.0.unbounded_send(Word::Note(text.into(), stays)); }
+}
+
 struct Ours { host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>, chats: Arc<Chats> }
 impl Ours {
     /// None as the app ends, and before it has begun.
@@ -155,6 +223,8 @@ impl App for Ours {
     fn sound(&self, sound: Sound) { play(sound) }
     fn open(&self, kind: &str, to: Value) { self.say(Word::Open(kind.into(), None, to)) }
     fn open_copy(&self, kind: &str, id: i64, to: Value) { self.say(Word::Open(kind.into(), Some(id), to)) }
+    fn show(&self, kind: &str) { self.say(Word::Show(kind.into())) }
+    fn marks(&self, target: &str) { self.say(Word::Marks(target.into())) }
     fn over(&self, what: Value) { self.say(Word::Over(what)) }
     fn link(&self, url: &str) {
         use woke_pages::desk::Desk as _;

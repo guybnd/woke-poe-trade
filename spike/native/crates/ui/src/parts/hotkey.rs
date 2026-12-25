@@ -9,10 +9,12 @@ use crate::widgets::tip;
 use gpui::{App, Div, ElementId, FocusHandle, Keystroke, SharedString, Stateful, Subscription, Window, div, prelude::*, px};
 use std::sync::OnceLock;
 
-static READ: OnceLock<fn() -> Option<String>> = OnceLock::new();
+type Read = fn() -> Option<(String, bool)>;
+static READ: OnceLock<Read> = OnceLock::new();
 /// How the app itself names the key that is down now, modifiers aside: "Numpad4". A
-/// keystroke only has what it types, which is the 4 over the letters too.
-pub fn set_reader(read: fn() -> Option<String>) { let _ = READ.set(read); }
+/// keystroke only has what it types, which is the 4 over the letters too. And whether Shift is
+/// down: of a sign a keystroke doesn't say.
+pub fn set_reader(read: Read) { let _ = READ.set(read); }
 
 /// A key as the settings have it, without what is held beside it; true: Shift is part of what it types.
 fn plain(key: &str) -> Option<(String, bool)> {
@@ -34,8 +36,11 @@ fn plain(key: &str) -> Option<(String, bool)> {
 }
 /// "Ctrl + Shift + Alt + D". None: no key the app can take.
 pub fn name(k: &Keystroke) -> Option<String> {
-    let (key, shifted) = plain(&k.key)?;
-    let key = READ.get().and_then(|read| read()).unwrap_or(key);
+    named(k, READ.get().and_then(|read| read()))
+}
+/// `real`: the key itself. What it types is only a guess at it, right on an English keyboard alone.
+fn named(k: &Keystroke, real: Option<(String, bool)>) -> Option<String> {
+    let (key, shifted) = real.or_else(|| plain(&k.key))?;
     // Windows keeps it for debuggers.
     if key == "F12" { return None }
     let m = k.modifiers;
@@ -86,7 +91,7 @@ pub fn hotkey(id: impl Into<ElementId>, now: Option<&str>, rules: Rules, set: On
         .border_color(if listens { ACCENT } else { edge }).hover(|s| s.border_color(LINE_STRONG)).reach().track_focus(&track).on_click(start)
         .tooltip(tip(if !listens { "Click, then press a key" } else if rules.required { "Press the new key. Esc cancels." } else { "Press the new key. Esc cancels, Backspace clears." }))
         .map(|d| match now.filter(|k| !k.is_empty()) {
-            _ if listens => d.text_color(ACCENT).child("Press a key…"),
+            _ if listens => d.relative().text_color(ACCENT).children(crate::places::word(|| "Press a key…")).child("Press a key…"),
             Some(k) => d.child(keys(k)),
             None => d.text_color(FAINT).child(SharedString::from(if rules.required { "Required" } else { "No key" })),
         })
@@ -100,6 +105,9 @@ mod tests {
     fn keys_are_named_as_the_settings_have_them() {
         for (typed, name_) in [("alt-m", "Alt + M"), ("ctrl-shift-alt-space", "Ctrl + Shift + Alt + Space"), ("f5", "F5"), ("shift-1", "Shift + 1"), ("!", "Shift + 1"), ("{", "Shift + BracketLeft"), ("ctrl-[", "Ctrl + BracketLeft"), ("up", "ArrowUp"), ("alt-`", "Alt + Backquote")] {
             assert_eq!(name(&key(typed)).as_deref(), Some(name_), "{typed}");
+        }
+        for (typed, key_, shift, name_) in [("+", "NumpadAdd", false, "NumpadAdd"), ("ctrl-*", "NumpadMultiply", false, "Ctrl + NumpadMultiply"), ("ö", "Semicolon", false, "Semicolon"), ("!", "1", true, "Shift + 1")] {
+            assert_eq!(named(&key(typed), Some((key_.into(), shift))).as_deref(), Some(name_), "{typed}");
         }
         assert_eq!((name(&key("f12")), name(&key("alt-f12")), name(&key("ctrl-é"))), (None, None, None));
     }

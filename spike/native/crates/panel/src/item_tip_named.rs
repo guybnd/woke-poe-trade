@@ -12,6 +12,7 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::OnceLock;
+use woke_base::text::finished;
 use woke_core::data::Records;
 use woke_net::prices::book::{Query, Row};
 use woke_net::prices::trust::{category_of_ns, held_price};
@@ -61,7 +62,7 @@ pub(crate) fn read(poe2: bool) {
     if poe2 { gem::texts(); return }
     TEXTS.get_or_init(|| Texts {
         gems: data_records("tips/gems.json", None),
-        sources: serde_json::from_str(include_str!("../../../../../renderer/src/web/woke/pob-builds/gem-sources.json")).unwrap_or_default(),
+        sources: serde_json::from_str(woke_net::related::tips::GEM_SOURCES).unwrap_or_default(),
     });
 }
 pub(crate) fn is_read(poe2: bool) -> bool { if poe2 { gem::is_read() } else { TEXTS.get().is_some() } }
@@ -216,8 +217,8 @@ fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Price
         if g.t.is_empty() { vec![] } else { vec![words(&g.t.join(", "), NORMAL)] },
         figures,
         if needs.is_empty() { vec![] } else { vec![[words("Requires ", look.label), vec![span(needs.join(", "), LINE_FACE, look.value)]].concat()] },
-        g.d.iter().map(|d| words(d, GEM)).collect(),
-        g.st.iter().chain(&row.x).cloned().chain(g.q.iter().filter(|_| quality > 0).map(|q| q.at(quality))).map(|l| words(&l, MAGIC)).collect(),
+        g.d.iter().filter_map(|d| finished(d)).map(|d| words(d, GEM)).collect(),
+        g.st.iter().chain(&row.x).cloned().chain(g.q.iter().filter(|_| quality > 0).map(|q| q.at(quality))).filter_map(|l| Some(words(finished(&l)?, MAGIC))).collect(),
         if corrupted { vec![words("Corrupted", MOD_CORRUPTED)] } else { vec![] },
     ];
     if let Some(p) = prices {
@@ -339,6 +340,19 @@ mod tests {
         // An aura has no cost, but attributes to meet.
         let aura = text("Determination", None);
         assert!(aura.contains(&"Requires Level 24, 58 Str".into()), "{aura:?}");
+    }
+
+    /// The game's mark for unfinished text isn't for players; the effect is real.
+    #[test]
+    fn no_line_is_marked_unfinished() {
+        let wall = text("Frost Wall of Encroachment", None);
+        assert!(wall.contains(&"Deals 10% more Damage per active wall".into()), "{wall:?}");
+        assert!(!wall.iter().any(|l| l.contains("DNT")), "{wall:?}");
+        for two in [false, true] {
+            let kw = keywords(two);
+            assert!(!kw.means().any(|m| m.contains("DNT")));
+        }
+        assert!(keywords(true).means().any(|m| m.starts_with("Hits with Parry Heavily Stun")));
     }
 
     #[test]

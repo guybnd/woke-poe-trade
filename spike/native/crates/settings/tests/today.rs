@@ -29,6 +29,22 @@ fn check(name: &str, game: Game) {
     }
     for s in all[0]["steps"].as_array().unwrap() { assert_eq!(json!(dock::step_size(s["size"].as_str(), s["dir"] == 1)), s["to"], "{s}") }
 
+    let key = |e: &dock::Entry, reader: bool| if e.kind == "woke-net-worth" && !reader { "net-worth-off".into() } else { e.tab.as_ref().map_or(format!("t{}", e.kind), |t| format!("w{}", t.id)) };
+    let mut searched = 0;
+    for (i, search) in all[0]["searches"].as_array().unwrap().iter().enumerate() {
+        let mut s = Settings::new(game, search["config"].clone());
+        s.migrate_dock();
+        for f in search["finds"].as_array().unwrap() {
+            let q = f["q"].as_str().unwrap();
+            let listed: Vec<String> = s.find_tools(q).listed().iter().flat_map(|g| &g.1).map(|e| key(e, false)).collect();
+            assert_eq!(json!(listed), f["listed"], "{name} {i}: \"{q}\"");
+            assert_eq!(json!(s.find_tools(q).first(false).map(|e| key(&e, false))), f["first"], "{name} {i}: Enter on \"{q}\"");
+            searched += 1;
+        }
+    }
+    assert!(searched > 500, "{searched}");
+    println!("{name}: {searched} searches in All tools");
+
     let mut keys_seen = 0;
     for (i, line) in all.iter().enumerate().skip(1) {
         let mut s = Settings::new(game, line["config"].clone());
@@ -54,7 +70,7 @@ fn check(name: &str, game: Game) {
         assert_eq!(Value::from_iter(rail.open.iter().map(tab)), dock["open"], "{name} {i}: open tools");
         assert_eq!(json!(rail.starters), dock["starters"], "{name} {i}: first tools");
         let launcher: Vec<Value> = s.launcher().iter().map(|(label, items)| json!({ "label": label, "items": items.iter().map(|e| json!({
-            "key": if e.kind == "woke-net-worth" && !s.reader { "net-worth-off".into() } else { e.tab.as_ref().map_or(format!("t{}", e.kind), |t| format!("w{}", t.id)) },
+            "key": key(e, s.reader),
             "name": e.name, "state": match e.state { State::Placed => "placed", State::Available => "available", State::Off => "off", State::Dock => "dock" },
         })).collect::<Vec<_>>() })).collect();
         assert_eq!(json!(launcher), dock["launcher"], "{name} {i}: All tools");

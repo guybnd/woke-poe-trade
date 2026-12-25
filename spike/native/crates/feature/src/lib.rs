@@ -61,7 +61,8 @@ pub trait Feature: Sized + Send + 'static {
     fn prices(&mut self, _cx: &mut Cx<Self>) {}
     /// The settings were changed, here or anywhere: `cx.tool(kind)`.
     fn settings(&mut self, _cx: &mut Cx<Self>) {}
-    /// One of its hotkeys: "woke-trade:3:step" is `("woke-trade", 3, "step")`.
+    /// One of its hotkeys: "woke-trade:3:step" is `("woke-trade", 3, "step")`. A name of two parts is
+    /// the key's own: "woke-essence-scan:7" is `("woke-essence-scan", 7, "woke-essence-scan")`.
     /// `cx.overlay_up()` is as it was at the press.
     fn key(&mut self, _kind: &str, _id: i64, _what: &str, _cx: &mut Cx<Self>) {}
     /// What became of a line `cx.chat` sent.
@@ -91,4 +92,13 @@ pub mod topics {
     pub const DOC: &str = "doc-changed";
     /// Newer items, mods and tables are in use for the game played now: `cx.data_root()` is another.
     pub const DATA: &str = "new-data";
+    /// What the reader of the screen saw or did, for both games' scans: `{ "type": "state" | "clear" |
+    /// "reading", .. }` (crates/screen/README.md). The marks over the game add `{ "type": "once", .. }`
+    /// for one read of the whole screen: `"reading": true`, then its `"labels"`, or `"failed": why`.
+    pub const ESSENCE: &str = "essence-scan";
+    pub const RUNESHAPE: &str = "runeshape-scan";
+    /// The overlay opened over the game, with the keyboard, or went: true or false.
+    pub const OVERLAY: &str = "overlay";
+    /// Every panel was hidden by its key, or they're back: true or false.
+    pub const HIDDEN: &str = "panels-hidden";
 }

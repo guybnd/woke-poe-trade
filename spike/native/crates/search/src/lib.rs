@@ -12,6 +12,7 @@ pub mod answers;
 pub mod found;
 pub mod groups;
 pub mod items;
+pub mod kept;
 pub mod lines;
 pub mod menu;
 pub mod mods;
@@ -30,6 +31,11 @@ use woke_search_rows::{Card, Cx, Offers};
 use woke_settings::Settings;
 use world::World;
 
+/// Something read from a site once it's asked for: whoever draws the search
+/// starts it when it sees a card that waits for it (`answers::EXCHANGE`).
+#[derive(Clone, Default)]
+pub enum Reading<T> { #[default] Waiting, Failed, Read(Arc<T>) }
+
 /// Everything a search is answered from, beside the game's data.
 pub struct Ask<'a> {
     pub cx: Cx<'a>,
@@ -37,6 +43,8 @@ pub struct Ask<'a> {
     /// The other tools' rows.
     pub offers: &'a [Arc<dyn Offers>],
     pub corrupted: Corrupted,
+    /// PoE 2's Currency Exchange.
+    pub exchange: Reading<woke_net::prices::exchange::Exchange>,
     pub version: &'a str,
     /// In percent.
     pub ui_size: u32,

@@ -75,7 +75,7 @@ export async function sent (p, ms = 3500) {
 }
 const LINE = `paste[/itemfilter ${NAME}]`
 /** The line that has the game read it, once, and nothing else in the chat. */
-const once = got => got.split('paste[').length === 2 && got.includes(LINE)
+export const once = got => got.split('paste[').length === 2 && got.includes(LINE)
 /** A saved filter of this start, made if there's none yet, and the game told of it. */
 export async function saved (p, ctx, s) {
   const file = await home(p, ctx, s)

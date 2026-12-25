@@ -10,6 +10,7 @@ import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import { gameFolder, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
 import { chartOnScreen, LAYOUT, leaveReads, POINT, readerOn, tellPage } from './net-worth.mjs'
+import { searchSays, searchTyped, searchUp } from './ctrl-space.mjs'
 
 const show = v => JSON.stringify(v)
 /** A boss's room, a map and a hideout of each game: `[area, name, level]`. */
@@ -518,9 +519,8 @@ const bar = [
     await p.keep('all-tools-prices')
     if (!finds.check('the item is there with its price', row, names(p))) return
     await press(p, 'price-0')
-    finds.check('the search opens', await p.wait(() => p.shows('woke-search'), 5000), (await p.tools())?.join(', '))
-    const asked = () => p.js("document.querySelector('[data-wm-type=\"woke-search\"] input')?.value ?? ''")
-    finds.check('on that item', await p.wait(async () => /divine/i.test(await asked()), 3000), await asked())
+    finds.check('the search opens', await p.wait(() => searchUp(p), 5000), names(p))
+    finds.check('on that item', await p.wait(() => /divine/i.test(searchTyped(p) ?? ''), 3000), searchTyped(p))
     await sleep(600)
     await p.keep('search-on-item')
   }),
@@ -530,11 +530,10 @@ const bar = [
     p.mark()
     await p.key('Ctrl+Space')
     finds.check('the hotkey arrives', await p.wait(() => p.said('hotkey Ctrl + Space'), 2000))
-    if (!await p.wait(() => p.shows('woke-search'), 5000)) throw new NotReached(`Ctrl + Space didn't open the search. Open: ${(await p.tools())?.join(', ') || 'no tool'}. The game is ${await p.front() ? '' : 'not '}in front`)
+    if (!await p.wait(() => searchUp(p), 5000)) throw new NotReached(`Ctrl + Space didn't open the search. Open: ${(await p.tools())?.join(', ') || 'no tool'}. The game is ${await p.front() ? '' : 'not '}in front`)
     await sleep(400)
     await p.act('type keys')
-    const text = () => p.js("document.querySelector('[data-wm-type=\"woke-search\"]')?.textContent.replace(/\\s+/g, ' ') ?? ''")
-    finds.check('"keys" is answered with your hotkeys', await p.wait(async () => /Shift/.test(await text()), 5000), (await text()).slice(0, 300))
+    finds.check('"keys" is answered with your hotkeys', await p.wait(() => /Shift/.test(searchSays(p)), 5000), searchSays(p).slice(0, 300))
     await p.keep('search-answer')
   }, { games: [1] }),
   part('what-s-new', 300, "Every line's Show me opens something, and Dismiss all empties the icon.", 'That each one lands on its own spot: a picture of each is kept.', async (p, finds, game, ctx, s) => {
@@ -718,8 +717,7 @@ const bar = [
     await p.overlay(true)
     await sleep(500)
     await p.act('type head')
-    const box = () => p.js("document.querySelector('[data-wm-type=\"woke-search\"] input')?.value ?? ''")
-    finds.check('the search has all four letters', await p.wait(async () => /^head$/i.test(await box()), 4000), await box())
+    finds.check('the search has all four letters', await p.wait(() => /^head$/i.test(searchTyped(p) ?? ''), 4000), searchTyped(p))
     await p.tidy()
 
     const dir = path.join(ctx.repo, 'testing/fixtures', ctx.game === 2 ? 'poe2' : 'items')
@@ -808,7 +806,7 @@ const first = [
     await p.keep('welcome')
     if (!card()) return
     await press(p, 'welcome-try')
-    finds.check('Try it opens the search', await p.wait(() => p.shows('woke-search'), 5000), (await p.tools())?.join(', '))
+    finds.check('Try it opens the search', await p.wait(() => searchUp(p), 5000), names(p))
     finds.check('and the card is gone', !card())
     await p.tidy()
     let seen = 0

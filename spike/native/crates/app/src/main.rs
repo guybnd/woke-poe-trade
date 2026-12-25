@@ -27,6 +27,7 @@ mod look;
 mod map_mods;
 mod loot;
 mod lost_lines;
+mod missed;
 mod made_up;
 mod memory;
 mod overlay;
@@ -35,6 +36,7 @@ mod performance;
 #[allow(dead_code)]
 mod platform;
 mod renew;
+mod scrying;
 mod sight;
 mod sign_in;
 mod tab;

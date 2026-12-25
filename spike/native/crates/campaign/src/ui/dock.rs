@@ -10,14 +10,14 @@ use crate::marks::{Racing, Tone as Mark, readouts};
 use crate::route::{Kind, Part, Step, text};
 use crate::runs::{RowState, Run};
 use crate::timer::Look as Numbers;
-use crate::viscera::Viscera;
 use crate::words::{craft_names, craft_title, duration, kind_icon};
 use gpui::{AnyElement, FontWeight, StrikethroughStyle, StyledText, InteractiveText, TextRun, font, relative};
-use serde_json::json;
 use std::sync::Arc;
 use woke_dock::play::look::{Choice, Look, Readout, Steady, Tone};
 use woke_dock::play::{Held, Id, Ink, PlayEvent, Tool, World};
 use woke_feature::Handle;
+use woke_net::prices::special::Viscera;
+use woke_on_tree::feature::{Do as Draw, Else, OnTree, Which};
 use woke_settings::Game;
 use woke_ui::art;
 use woke_ui::parts::item::{Named, tipped, tooltip};
@@ -46,9 +46,9 @@ fn next_second(r: &Run, now: f64) -> f64 { now + 1005. - r.elapsed(now as i64).r
 // ---- the guide ----
 
 /// The campaign guide's.
-pub struct GuideIcon { of: Handle<Levelling>, open: bool, /** The step and the key it last answered to. */ heard: Option<(Option<u32>, u32)>, next: Option<f64> }
+pub struct GuideIcon { of: Handle<Levelling>, /** Draws the build on the game's tree. */ tree: Handle<OnTree>, open: bool, /** The step and the key it last answered to. */ heard: Option<(Option<u32>, u32)>, next: Option<f64> }
 impl GuideIcon {
-    pub fn new(of: Handle<Levelling>) -> GuideIcon { GuideIcon { of, open: false, heard: None, next: None } }
+    pub fn new(of: Handle<Levelling>, tree: Handle<OnTree>) -> GuideIcon { GuideIcon { of, tree, open: false, heard: None, next: None } }
     fn beat(&mut self, w: &World) {
         let s = mine(&self.of, w.poe2());
         let run = s.as_ref().and_then(|s| {
@@ -105,8 +105,7 @@ impl Tool for GuideIcon {
             "settings" => w.say(PlayEvent::Settings(PAGE.into())),
             // The window opens where the card may be.
             "runs" => { self.of.act(Do::Runs(if arg == "history" { "history" } else { "splits" })); if w.held.get(GUIDE_ICON) == Some(&Held::Click) { w.hold(GUIDE_ICON) } }
-            // The builds icon draws it, and only that one knows whether it's drawn now.
-            "tree" => w.say(PlayEvent::Page(json!({ "id": "pob-builds", "do": "menu", "arg": "0" }))),
+            "tree" => { w.shut(GUIDE_ICON); self.tree.act(Draw::Toggle(Which::Build, Else::Say)) }
             _ => {}
         }
     }
@@ -300,7 +299,7 @@ impl Drawn<'_> {
     }
 
     fn gem(&self, id: impl Into<ElementId>, name: &str, shown: &str) -> gpui::Stateful<Div> {
-        let full = woke_pob::in_use::Gems::load().find(name).map_or_else(|| name.to_string(), |g| g.name);
+        let full = woke_pob::gems::Gems::load().find(name).map_or_else(|| name.to_string(), |g| g.name);
         tipped(div().placed(id).text_color(GEM).child(shown.to_string()).children({ let n = shown.to_string(); word(move || n) }), Named::new(full).kind(Some("SkillGem")))
     }
     /// The button that says one was bought or taken.

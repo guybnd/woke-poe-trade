@@ -34,3 +34,27 @@ impl World {
     pub fn text(&self, name: &str) -> String { std::fs::read_to_string(self.root.join("data").join(name)).unwrap_or_default() }
     pub fn records(&self, name: &str, inside: Option<&str>) -> Option<Records> { Records::open(&self.root.join("data").join(name), inside).ok() }
 }
+
+/// An object of a file as a list, in the file's order.
+#[derive(Clone, Debug)]
+pub struct Ordered<T>(pub Vec<(String, T)>);
+impl<T> Default for Ordered<T> { fn default() -> Self { Ordered(vec![]) } }
+impl<T> Ordered<T> {
+    pub fn get(&self, key: &str) -> Option<&T> { self.0.iter().find(|e| e.0 == key).map(|e| &e.1) }
+    pub fn iter(&self) -> impl Iterator<Item = &(String, T)> { self.0.iter() }
+}
+impl<'de, T: serde::Deserialize<'de>> serde::Deserialize<'de> for Ordered<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct V<T>(std::marker::PhantomData<T>);
+        impl<'de, T: serde::Deserialize<'de>> serde::de::Visitor<'de> for V<T> {
+            type Value = Ordered<T>;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { f.write_str("an object") }
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut m: A) -> Result<Ordered<T>, A::Error> {
+                let mut out = vec![];
+                while let Some(e) = m.next_entry()? { out.push(e) }
+                Ok(Ordered(out))
+            }
+        }
+        d.deserialize_map(V(std::marker::PhantomData))
+    }
+}

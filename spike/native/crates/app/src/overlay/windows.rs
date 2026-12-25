@@ -33,15 +33,18 @@ impl Layers {
 }
 
 /// One of the page that has the overlay to itself while it's open, as Settings has.
-fn alone(w: &Value) -> bool { w["wmZorder"] == "exclusive" && w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(|k| opens(k) == Opens::Native) }
+fn alone(w: &Value) -> bool { w["wmZorder"] == "exclusive" && w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(|k| matches!(opens(k), Opens::Native | Opens::Search)) }
 
 impl Overlay {
     pub(super) fn raise(&mut self, l: Layer, cx: &mut Context<Self>) { if self.layers.raise(l) { cx.notify() } }
     /// They are drawn: not under Settings, nor under anything else of the page that has the overlay to itself.
-    pub(super) fn windows_seen(&self) -> bool { self.active && !self.hidden && !self.settings.borrow().widgets().iter().any(alone) }
+    pub(super) fn windows_seen(&self) -> bool { self.active && !self.hidden && !self.search.up && !self.settings.borrow().widgets().iter().any(alone) }
 
-    /// The window that has the overlay to itself now (`Body::ALONE`): all else is out of sight.
-    pub(super) fn by_itself(&self, cx: &App) -> Option<i64> { self.windows.read(cx).alone().filter(|_| self.windows_seen()) }
+    /// The window that has the overlay to itself now (`Body::ALONE`), or the search: all else is out of sight.
+    pub(super) fn by_itself(&self, cx: &App) -> Option<i64> {
+        if self.search_seen() { return Some(search::ALONE) }
+        self.windows.read(cx).alone().filter(|_| self.windows_seen())
+    }
     /// A check out of sight feels no mouse, and the trade site beside it goes with it.
     fn cover_check(&mut self, cx: &mut Context<Self>) {
         let alone = self.by_itself(cx);
@@ -50,7 +53,7 @@ impl Overlay {
         if std::mem::replace(&mut self.covered, covered) == covered || self.open.is_none() { return }
         if covered { self.hovered = false; self.rest.mouse(false); }
         self.feel();
-        if self.active { self.web.read(cx).show_trade(!covered) }
+        if self.active { self.show_trade(self.trade_seen(cx), cx) }
     }
     /// The pinned ones (`Body::PIN`) are drawn while you play, but not under a price check that goes with the mouse, as today.
     pub(super) fn stays_seen(&self) -> bool { self.stays && self.in_game && !self.active && !self.hidden && (self.pinned || !self.open.as_ref().is_some_and(|o| o.fade.is_some())) }
@@ -70,8 +73,16 @@ impl Overlay {
         self.layers.from_below().filter(|l| alone.is_none_or(|id| *l == Layer::Tool(id))).collect()
     }
     pub(super) fn loot_seen(&self, cx: &App) -> bool { self.loot_up.is_some() && !self.hidden && self.by_itself(cx).is_none() }
-    /// Something else is opened: one that is alone goes for it. `but`: that one is asked for itself.
-    pub(super) fn shut_alone(&mut self, but: Option<i64>, cx: &mut Context<Self>) { while let Some(id) = self.windows.read(cx).alone().filter(|id| Some(*id) != but) { self.shut_own(id, cx) } }
+    /// Something else is opened: one that is alone goes for it, and the search. `but`: that one is asked for itself.
+    pub(super) fn shut_alone(&mut self, but: Option<i64>, cx: &mut Context<Self>) {
+        self.shut_search(cx);
+        while let Some(id) = self.windows.read(cx).alone().filter(|id| Some(*id) != but) { self.shut_own(id, cx) }
+    }
+    /// The page's windows that have the overlay to themselves shut.
+    pub(super) fn pages_give_way(&mut self, cx: &mut Context<Self>) {
+        let shut: Vec<i64> = self.settings.borrow().widgets().iter().filter(|w| alone(w)).filter_map(|w| w["wmId"].as_i64()).collect();
+        for id in shut { self.tools.update(cx, |t, cx| t.set(id, false, cx)) }
+    }
     /// A tool's window on the page, asked for.
     pub(super) fn open_page_tool(&mut self, id: i64, cx: &mut Context<Self>) {
         self.shut_alone(None, cx);
@@ -96,7 +107,7 @@ impl Overlay {
                 if back { self.leave(cx) }
             }
             Told::Away(id) => { self.settings.borrow_mut().set_open(id, false); self.windows_changed(cx) }
-            Told::Settings(id) => self.settings_at(Some(format!("settings::widget={id}")), cx),
+            Told::Settings(id) => self.settings_at(serde_json::json!({ "widget": id }), cx),
             Told::ToGame => self.leave(cx),
         }
     }
@@ -113,9 +124,8 @@ impl Overlay {
         // A check on screen to stay is kept beside it; one that goes with the mouse isn't.
         let stays = (self.active || self.pinned) && matches!(&self.open, Some(Open { shown: Shown::Window(_), .. }));
         if !stays { self.close(cx) }
-        let shut: Vec<i64> = self.settings.borrow().widgets().iter().filter(|w| alone(w)).filter_map(|w| w["wmId"].as_i64()).collect();
         self.shut_alone(Some(id), cx);
-        for id in shut { self.tools.update(cx, |t, cx| t.set(id, false, cx)) }
+        self.pages_give_way(cx);
         let entry = {
             let mut s = self.settings.borrow_mut();
             s.set_open(id, true);
@@ -124,6 +134,8 @@ impl Overlay {
             let Some(w) = s.widget_by_id(id) else { return };
             w.clone()
         };
+        // Switched on just now, its feature must be there to hear that its window opens.
+        self.features_settings();
         let to = Some(to).filter(|t| !t.is_null());
         self.windows.update(cx, |w, cx| w.open(&entry, to, fade_now(), window, cx));
         // Whole again, if it was its bar alone: before anyone reads the old place.
@@ -143,7 +155,12 @@ impl Overlay {
     }
     /// Its own key: over the game it opens, and shuts again.
     pub(super) fn toggle_own(&mut self, id: i64, kind: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.active && self.windows.read(cx).is_drawn(id) { return self.shut_own(id, cx) }
+        if self.active && self.windows.read(cx).is_drawn(id) {
+            self.shut_own(id, cx);
+            // The guide is looked up in the middle of a fight: its key takes you back too.
+            if kind == woke_challenges::KIND { self.leave(cx) }
+            return
+        }
         if !self.active { self.settings.borrow_mut().key_known(kind); }
         self.open_own(id, &Value::Null, window, cx);
         platform::send(Cmd::OpenOverlay);
@@ -183,6 +200,15 @@ impl Overlay {
         let me = cx.weak_entity();
         cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| { this.open_tool(id, &kind, &to, w, cx); if !this.active { platform::send(Cmd::OpenOverlay) } })); });
     }
+    /// A feature has something to say in its window: that is there with the overlay, and the game stays
+    /// in front till then. One that's switched off stays off.
+    pub(super) fn show_later(&mut self, kind: &str, cx: &mut Context<Self>) {
+        let id = { let s = self.settings.borrow(); s.widgets().iter().find(|w| w["wmType"] == kind).and_then(|w| w["wmId"].as_i64()).filter(|_| s.widget_on(kind)) };
+        let Some(id) = id else { return };
+        self.settings.borrow_mut().set_open(id, true);
+        self.follow_windows(cx);
+        self.windows_changed(cx);
+    }
     /// The settings changed: windows open, shut and move as they say. New entries get what they start with.
     pub(super) fn follow_windows(&mut self, cx: &mut Context<Self>) {
         let Some(win) = self.win else { return };
@@ -208,7 +234,9 @@ impl Overlay {
         let poe2 = self.game == Game::Poe2;
         let mut s = self.settings.borrow_mut();
         let windows = self.windows.read(cx);
-        let mut changed = false;
+        let on = s.scans_on();
+        let was = self.scans_on.replace((self.game, on)).filter(|w| w.0 == self.game).map(|w| w.1);
+        let mut changed = s.add_scans(was, |kind| windows.first(kind, poe2));
         for w in s.value["widgets"].as_array_mut().into_iter().flatten() {
             let Some(first) = w["wmType"].as_str().and_then(|k| windows.first(k, poe2)) else { continue };
             if let Some(first) = first.as_object() { changed |= woke_settings::fresh::fill(w, first) }
@@ -222,7 +250,10 @@ impl Overlay {
         match front { Some(Layer::Tool(id)) => Some(id), _ => None }
     }
     /// What had the keyboard is gone: whose it is now.
-    pub(super) fn front_focus(&self, cx: &App) -> Option<FocusHandle> { self.windows.read(cx).focus(self.front_window(cx)?, cx) }
+    pub(super) fn front_focus(&self, cx: &App) -> Option<FocusHandle> {
+        if self.search_seen() { return Some(self.search_handle(cx)) }
+        self.windows.read(cx).focus(self.front_window(cx)?, cx)
+    }
     /// Escape, for the window in front. False: it had nothing open, or it's another's turn.
     pub(super) fn window_back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.dock.read(cx).has_popup() { return false }

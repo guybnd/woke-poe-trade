@@ -4,12 +4,13 @@
 //! nothing is measured or kept, unless `on` was called.
 use gpui::{Bounds, Canvas, ElementId, InteractiveElement, ParentElement, Pixels, Stateful, Styled, Window, canvas};
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 
 pub type Place = (String, [i32; 4]);
 thread_local! {
     static ON: Cell<bool> = const { Cell::new(false) };
     static NOW: RefCell<[Vec<Place>; 2]> = const { RefCell::new([vec![], vec![]]) };
-    static TOLD: RefCell<String> = const { RefCell::new(String::new()) };
+    static TOLD: RefCell<HashMap<&'static str, String>> = RefCell::new(HashMap::new());
 }
 pub fn on() { ON.set(true) }
 pub fn is_on() -> bool { ON.get() }
@@ -57,14 +58,19 @@ pub trait Placed: InteractiveElement + ParentElement {
 impl<E: InteractiveElement + ParentElement> Placed for E {}
 /// The last child of a window's root: says what the others put.
 pub fn told() -> Option<Canvas<()>> {
-    ON.get().then(|| canvas(|_, _, _| (), |_, _, _, _| if let Some(line) = news() { println!("overlay where {line}") }).absolute().size_0())
+    ON.get().then(|| canvas(|_, _, _| (), |_, _, _, _| if let Some(line) = news("overlay", (0, 0)) { println!("overlay where {line}") }).absolute().size_0())
+}
+/// The same in a window of its own on the desktop, as `<who> where`. `corner`: where its inside begins on the screen.
+pub fn told_as(who: &'static str, corner: impl Fn(&Window) -> (i32, i32) + 'static) -> Option<Canvas<()>> {
+    ON.get().then(|| canvas(|_, _, _| (), move |_, _, w, _| { let at = corner(w); if let Some(line) = news(who, at) { println!("{who} where {line}") } }).absolute().size_0())
 }
 /// Areas and words put since the last time: for a test in the same process.
 pub fn taken() -> [Vec<Place>; 2] { NOW.take() }
-fn news() -> Option<String> {
-    let [areas, words] = NOW.take();
+fn news(who: &'static str, corner: (i32, i32)) -> Option<String> {
+    let [mut areas, mut words] = NOW.take();
+    for p in areas.iter_mut().chain(&mut words) { p.1[0] += corner.0; p.1[1] += corner.1 }
     let line = serde_json::json!({ "areas": areas, "words": words }).to_string();
-    TOLD.with_borrow_mut(|t| (*t != line).then(|| { *t = line.clone(); line }))
+    TOLD.with_borrow_mut(|t| (t.get(who) != Some(&line)).then(|| { t.insert(who, line.clone()); line }))
 }
 
 #[cfg(test)]
@@ -80,9 +86,11 @@ mod tests {
         on();
         assert!(spot(|| "a").is_some() && word(|| "a").is_some());
         put("button undo", b, 1.5);
-        assert_eq!(news().unwrap(), r#"{"areas":[["button undo",[15,30,45,18]]],"words":[]}"#);
+        assert_eq!(news("overlay", (0, 0)).unwrap(), r#"{"areas":[["button undo",[15,30,45,18]]],"words":[]}"#);
         put("button undo", b, 1.5);
-        assert_eq!(news(), None);
-        assert_eq!(news().unwrap(), r#"{"areas":[],"words":[]}"#);
+        assert_eq!(news("overlay", (0, 0)), None);
+        put("button undo", b, 1.);
+        assert_eq!(news("setup", (100, 200)).unwrap(), r#"{"areas":[["button undo",[110,220,30,12]]],"words":[]}"#, "another window says it for itself");
+        assert_eq!(news("overlay", (0, 0)).unwrap(), r#"{"areas":[],"words":[]}"#);
     }
 }
