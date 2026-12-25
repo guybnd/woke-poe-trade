@@ -5,14 +5,14 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 | Group | Rows |
 |---|---|
 | a: needs no Windows test | 4 |
-| b: can be scripted | 46 |
+| b: can be scripted | 44 |
 | c: needs a person at the laptop | 7 |
 | d: needs the real game or Guy's sign-in | 12 |
-| proven, still run | 72 |
+| proven, still run | 74 |
 
 **a** (4): First-day prices, PoE 2 filter names, Not needed in native, What's new at each release.
 
-**b** (46): Price check window, Price check switches, Kept tooltips, Tooltips by name, Small price check bits, Map and item strips, Save search, Alt + F card, Filter in Ctrl + Space, Reload filter, Filter warnings, Taking over your settings, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Stacked decks, Tool data, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Mouse Back, Notes over the game, Filter dock icon, Build on the tree, Undo after Exclude, Save from poe.re.
+**b** (44): Price check window, Price check switches, Kept tooltips, Tooltips by name, Small price check bits, Map and item strips, Alt + F card, Filter in Ctrl + Space, Reload filter, Filter warnings, Taking over your settings, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Stacked decks, Tool data, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Notes over the game, Filter dock icon, Build on the tree, Undo after Exclude, Save from poe.re.
 
 **c** (7): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon.
 
@@ -68,7 +68,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `cluster-jewels` | Cluster jewels | proven | PoE 1 | script | `rare-cluster-large.txt`: hover the header, use its buttons. | Pictures: title, passives and notables as `goldens/price/cluster-poe1`. |  | nothing |
 | `mageblood` | Mageblood | proven | PoE 2 | script | `UniqueMageblood.txt`: open a legacy's list, pick another. | Pictures: the list and the changed row. |  | nothing |
 | `mod-tiers` | Mod tiers | proven | both | script | `rare-body-armour-tiers.txt` / `ItemAllTheModifierTypes.txt`: hover three mods. | Pictures: the table with the item's own tier marked. |  | nothing |
-| `save-search` | Save search | b | both | script | Check a rare, click the bookmark, type a name, Enter; open Trade searches. | Picture: the bookmark sign on the button; `js`: the search is in Trade searches; `config.json` has it. |  | nothing |
+| `save-search` | Save search | proven | both | script | Check a rare, click the bookmark, type a name, Enter; open Trade searches. | Picture: the bookmark sign on the button; `js`: the search is in Trade searches; `config.json` has it. |  | nothing |
 | `travel-and-whispers/whisper` | Travel and whispers | d | both | script | Click Whisper on a listing with the game in front, and once with another window in front. | `got`: one Enter, paste, Enter; log `Whispered …`; the second time nothing is typed and it says it wasn't sent. |  | nothing |
 | `shared-trade-limit` | Shared trade limit | b | both | script | Eight price checks in a row, then open Trade searches and refresh. | `js`: the page's count includes the price check's calls; nothing is sent past the limit of the made-up answers. |  | nothing |
 | `screenshots` | Screenshots | b | both | script | Price check pinned; send Win + Shift + S, wait, Escape; then Print Screen; then bring another window to the front. | Log `a screen snip: the overlay stays`, `the screen snip is over`; the picture on the clipboard has the panel in it; behind another program it's hidden. |  | nothing |
@@ -197,7 +197,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `overlay-on-the-game/same-name` | Overlay on the game | d | both | script | Two stand-ins of the game's name, one of them a folder window called `Path of Exile`; go from one to the other. | The overlay and hotkeys follow the game's own window, never the folder. |  | nothing |
 | `app-log/other-program` | App log | b | both | script | Log keys on: press keys in the game and in another program; look at the log file and make a report; turn it off and press again. | On screen the other program's keys start with `outside the game:`; the log file and the report have none of them; nothing is heard once it's off. |  | nothing |
 | `overlay-on-the-game/refused` | Overlay on the game | d | both | script | Make Windows refuse the front (`LockSetForegroundWindow` from the stand-in), open the overlay from the app, not by a hotkey; press the check key, then the overlay key; do it again and bring another program to the front. | Log `Windows refused to change who is in front`, then `hotkey …` for each press; the overlay key shuts the overlay; no hotkey works in the other program. |  | nothing |
-| `mouse-back` | Mouse Back | b | both | script | `back` over a price check, the filter editor and a tool with a second page. | The window goes one step back or shuts; the game gets no Back. |  | nothing |
+| `mouse-back` | Mouse Back | proven | both | script | `back` over a price check, the filter editor and a tool with a second page. | The window goes one step back or shuts; the game gets no Back. |  | nothing |
 | `overlay-on-the-game` | Overlay on the game | d | both | script | Move and resize the stand-in, put it on a second screen size, minimise and bring it back, Alt + Tab. | Pictures: the overlay lies exactly over it each time and is gone when another program is in front. |  | nothing |
 
 ## Run `tools`
