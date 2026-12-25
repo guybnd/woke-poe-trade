@@ -1,14 +1,18 @@
-//! "Report an issue", in place of the page: it never sends anything itself. "Open on
-//! GitHub" opens a pre-filled issue in the browser, and Preview shows the same one.
+//! "Report an issue", a small pop-up over the page, which can still be used and turned: it
+//! never sends anything itself. "Open on GitHub" opens a pre-filled issue in the browser,
+//! and Preview shows the same one.
 use super::{SettingsWindow, small, told};
 use crate::feature::Do;
-use gpui::{AnyElement, AppContext as _, Context, Entity, Focusable as _, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, AppContext as _, Bounds, Context, Div, Entity, Focusable as _, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Window, canvas, div, prelude::*, px};
 use serde_json::{Value, json};
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 use woke_ui::parts::bits::{icon_button, toggle};
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::look::*;
 use woke_ui::places::Placed as _;
+use woke_ui::theme::shadow;
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_window::Say;
 
@@ -25,7 +29,14 @@ pub(super) struct Report {
     /// Counts what was asked: only the last one's answer is shown.
     nth: u32,
     sent: Option<u32>,
+    /// How much of the room left over is left of it, and above it: it's never outside the window.
+    spot: (f32, f32),
+    drag: Option<(Point<Pixels>, (f32, f32))>,
+    /// Where the window's ground and it were drawn.
+    drawn: Rc<Cell<(Bounds<Pixels>, Bounds<Pixels>)>>,
 }
+/// The room left over beside and above something, in these shares.
+fn gap(share: f32) -> Div { let mut d = div().min_w_0().min_h_0(); d.style().flex_grow = Some(share); d }
 impl Report {
     fn form(&self, cx: &gpui::App) -> Value {
         json!({ "kind": if self.idea { "idea" } else { "bug" }, "title": self.title.read(cx).text(), "text": self.text.read(cx).text(), "includeInfo": self.info, "includeLog": self.log })
@@ -39,16 +50,15 @@ impl SettingsWindow {
         let r = self.report.get_or_insert_with(|| {
             let (title, text) = (cx.new(|cx| Field::new("", w, cx)), cx.new(|cx| Field::lines("", w, cx)));
             for f in [&title, &text] { cx.subscribe(f, |this, _, e, cx| if matches!(e, FieldEvent::Changed) { this.preview_soon(cx); cx.notify() }).detach() }
-            Report { title, text, idea: false, info: true, log: false, preview: false, nth: 0, sent: None }
+            Report { title, text, idea: false, info: true, log: false, preview: false, nth: 0, sent: None, spot: (0.5, 0.25), drag: None, drawn: Rc::default() }
         });
         let f = r.title.read(cx).focus_handle(cx);
         self.reporting = true;
-        self.scroll.set_offset(Default::default());
         w.focus(&f, cx);
         cx.notify();
     }
     pub(super) fn shut_report(&mut self, cx: &mut Context<Self>) -> bool {
-        if let Some(r) = &mut self.report { (r.preview, r.sent) = (false, None); r.nth += 1 }
+        if let Some(r) = &mut self.report { (r.preview, r.sent, r.drag) = (false, None, None); r.nth += 1 }
         cx.notify();
         std::mem::take(&mut self.reporting)
     }
@@ -82,6 +92,13 @@ impl SettingsWindow {
         cx.emit(Say::Note(if of["issue"]["clipboard"].is_string() { "Opened GitHub in your browser. The log is on your clipboard: paste it into the issue." } else { "Opened GitHub in your browser." }.into(), None));
     }
 
+    fn drag_report(&mut self, to: Point<Pixels>, cx: &mut Context<Self>) {
+        let Some(r) = &mut self.report else { return };
+        let (Some((from, spot)), (room, card)) = (r.drag, r.drawn.get()) else { return };
+        let share = |was: f32, by: Pixels, free: Pixels| if free > px(1.) { (was + by / free).clamp(0., 1.) } else { was };
+        r.spot = (share(spot.0, to.x - from.x, room.size.width - card.size.width), share(spot.1, to.y - from.y, room.size.height - card.size.height));
+        cx.notify();
+    }
     pub(super) fn draw_report(&mut self, facts: &Value, cx: &mut Context<Self>) -> AnyElement {
         let Some(r) = &self.report else { return div().into_any_element() };
         let (like, like_text) = r.says();
@@ -90,7 +107,7 @@ impl SettingsWindow {
         let boxed = |f: &Entity<Field>, name: &'static str, like: &'static str, tall: bool, cx: &mut Context<Self>| {
             f.update(cx, |f, _| f.set_placeholder(like));
             let to = f.focus_handle(cx);
-            div().placed(name).cursor_text().on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| if !to.is_focused(w) { w.focus(&to, cx) }).flex().flex_none().w_full().px(px(8.)).py(px(4.)).when(tall, |d| d.min_h(px(120.))).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).body(MD).child(f.clone())
+            div().placed(name).cursor_text().on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| if !to.is_focused(w) { w.focus(&to, cx) }).flex().flex_none().w_full().px(px(8.)).py(px(4.)).when(tall, |d| d.min_h(px(80.))).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).body(MD).child(f.clone())
         };
         let (title, text) = (r.title.clone(), r.text.clone());
         let kind = segmented("report-kind", r.idea, &[(false, "Bug", None, GOLD_HI), (true, "Idea", None, GOLD_HI)], told(cx, |this, idea, _, cx| { if let Some(r) = &mut this.report { r.idea = idea } this.preview_soon(cx); cx.notify() }));
@@ -105,7 +122,7 @@ impl SettingsWindow {
             if !issue.is_object() { return room.text_color(DIM).child("…") }
             room.child(div().text_color(DIM).child(format!("Title: {} · Label: {}", t("title"), t("labels"))))
                 .when(issue["clipboard"].is_string(), |d| d.child(div().text_color(GOLD).child(format!("The log is too long for a link: the issue gets its last {} of {} lines, and the whole log goes to your clipboard to paste.", issue["logLinesShown"], issue["logLines"]))))
-                .child(div().id("report-body").max_h(px(260.)).overflow_y_scroll().p(px(8.)).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).num(SM).text_color(DIM).child(t("body")))
+                .child(div().id("report-body").max_h(px(220.)).overflow_y_scroll().p(px(8.)).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).num(SM).text_color(DIM).child(t("body")))
         });
         let (previews, preview_words) = (r.preview, if r.preview { "Hide preview" } else { "Preview" });
         let foot = div().flex().flex_none().items_center().gap(px(8.))
@@ -113,10 +130,33 @@ impl SettingsWindow {
             .child(div().flex_1())
             .child(small("report-cancel", "Cancel", false).on_click(cx.listener(|this, _, _, cx| { this.shut_report(cx); })))
             .child(small("report-send", "Open on GitHub", true).when(off, |b| b.opacity(0.45)).when(!off, |b| b.on_click(cx.listener(|this, _, _, cx| this.send_report(cx)))));
-        div().flex().flex_none().flex_col().gap(px(12.)).max_w(px(640.))
-            .child(div().flex().flex_none().items_center().gap(px(10.)).pb(px(10.)).border_b_1().border_color(LINE).child(icon('\u{f188}', px(18.)).text_color(GOLD)).child(div().flex_1().label(px(20.)).text_color(c(0xe3c48d)).child("Report an issue"))
-                .child(icon_button("report-shut", '\u{f00d}', "Close").on_click(cx.listener(|this, _, _, cx| { this.shut_report(cx); }))))
-            .child(div().flex().child(kind)).child(boxed(&title, "report-title", like, false, cx)).child(boxed(&text, "report-text", like_text, true, cx)).child(switches).children(preview)
-            .child(div().body(MD).text_color(DIM).child(SharedString::from("Opens a pre-filled issue on GitHub in your browser. You can edit it there before sending. Needs a GitHub account."))).child(foot).into_any_element()
+        let head = div().placed("report-head").flex().flex_none().items_center().gap(px(8.)).pl(px(12.)).pr(px(8.)).py(px(8.)).cursor_grab().border_b_1().border_color(LINE)
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| if let Some(r) = &mut this.report { r.drag = Some((e.position, r.spot)); cx.notify() }))
+            .child(icon('\u{f188}', px(14.)).text_color(GOLD)).child(div().flex_1().label(LG).text_color(GOLD_HI).child("Report an issue"))
+            .child(div().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(icon_button("report-shut", '\u{f00d}', "Close").on_click(cx.listener(|this, _, _, cx| { this.shut_report(cx); }))));
+        let form = div().id("report-form").flex().flex_col().min_h_0().overflow_y_scroll().gap(px(10.)).p(px(12.))
+            .child(div().flex().flex_none().child(kind)).child(boxed(&title, "report-title", like, false, cx)).child(boxed(&text, "report-text", like_text, true, cx)).child(switches.flex_none()).children(preview)
+            .child(div().flex_none().body(MD).text_color(DIM).child(SharedString::from("Opens a pre-filled issue on GitHub in your browser. You can edit it there before sending. Needs a GitHub account.")));
+        let (rooms, cards) = (r.drawn.clone(), r.drawn.clone());
+        let card = div().placed("report").relative().occlude().flex().flex_none().flex_col().w(px(440.)).max_w_full().max_h_full().bg(PANEL_SOLID).border_1().border_color(FRAME).rounded(px(3.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.7), false)])
+            .child(canvas(move |b, _, _| cards.set((cards.get().0, b)), |_, _, _, _| {}).absolute().size_full())
+            .child(head).child(form).child(foot.px(px(12.)).pb(px(12.)));
+        // Dragged, it hears the mouse everywhere.
+        let ears = r.drag.map(|_| {
+            let me = cx.entity();
+            canvas(|_, _, _| (), move |_, _, w, _| {
+                let it = me.clone();
+                let stop = |this: &mut Self, cx: &mut Context<Self>| { if let Some(r) = &mut this.report { r.drag = None } cx.notify() };
+                w.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| if phase.capture() {
+                    let held = e.pressed_button == Some(MouseButton::Left);
+                    it.update(cx, |this, cx| if held { this.drag_report(e.position, cx) } else { stop(this, cx) });
+                });
+                w.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| if phase.capture() { me.update(cx, stop) });
+            }).absolute().size_0()
+        });
+        let (x, y) = r.spot;
+        div().absolute().top_0().left_0().size_full().p(px(12.)).flex()
+            .child(canvas(move |b, _, _| rooms.set((b, rooms.get().1)), |_, _, _, _| {}).absolute().top(px(12.)).left(px(12.)).right(px(12.)).bottom(px(12.)))
+            .child(gap(x)).child(div().flex().flex_col().flex_none().h_full().max_w_full().child(gap(y)).child(card).child(gap(1. - y))).child(gap(1. - x)).children(ears).into_any_element()
     }
 }

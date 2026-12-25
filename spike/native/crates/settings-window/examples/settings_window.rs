@@ -316,7 +316,15 @@ fn work(p: &mut Play, poe2: bool) {
     p.typed("It broke");
     p.r.click("report-text");
     p.typed("After a check");
+    // It stays while the page beside it is turned, goes where it's dragged but never out of the window, and what was typed outlives it.
     p.go(json!({ "page": "chat" }));
+    let was = p.r.at("report");
+    let head = p.r.at("report-head").center();
+    p.r.drag(head, gpui::point(gpui::px(5000.), gpui::px(5000.)));
+    let is = p.r.at("report");
+    assert!(is.left() > was.left() && is.top() > was.top() && is.size == was.size, "{was:?} {is:?}");
+    p.r.shot("report-moved");
+    p.r.key("escape");
     p.r.gone("report-title");
     p.go(json!({ "report": true }));
     p.r.click("report-preview");
