@@ -269,7 +269,7 @@ fn half_of_the_icon_rows_settings_is_never_saved() {
         }
     }
 }
-/// A new player's pages show nothing as changed, and every row has a name of its own.
+
 /// Let go of before it is set: the window grows under the mouse, and a click ended at another size.
 #[test]
 fn a_slider_that_sizes_this_window_waits_for_the_mouse() {
@@ -280,6 +280,7 @@ fn a_slider_that_sizes_this_window_waits_for_the_mouse() {
     }
 }
 
+/// A new player's pages show nothing as changed, and every row has a name of its own.
 #[test]
 fn general_pages_start_unchanged() {
     for poe2 in [false, true] {
