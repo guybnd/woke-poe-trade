@@ -73,7 +73,7 @@ impl Panel {
             .on_click(cx.listener(move |this, _, _, cx| this.pick(of, action, cx)))
             .child(square.child(mark))
             .child(div().flex_1().min_w_0().whitespace_nowrap().truncate().child(e.label.clone()))
-            .when(!e.keys.is_empty(), |d| d.child(div().flex_none().ml(px(12.)).num(XS).px(px(5.)).line_height(px(16.)).rounded(px(2.)).border_1().border_color(LINE).text_color(DIM).child(e.keys)))
+            .when(!e.keys.is_empty(), |d| d.child(woke_ui::parts::bits::keys(e.keys).ml(px(12.))))
             .into_any_element()
     }
 
