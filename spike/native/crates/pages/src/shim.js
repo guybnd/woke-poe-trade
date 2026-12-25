@@ -13,8 +13,6 @@
   const app = window.chrome.webview
   const say = text => { app.postMessage(text) }
   const tellApp = what => { say('!' + JSON.stringify(what)) }
-  // renderer/src/web/woke/shared/native.ts says it when a tool opens.
-  window.wokeTell = tellApp
   // A price alert (market/WidgetMarketTracker.vue) comes from the icon by the
   // clock: the browser itself may show none, whoever asks.
   window.Notification = class {
@@ -409,29 +407,111 @@
     for (const kind of now) if (!asked.has(kind)) tellApp({ open: kind })
     asked = now
   }
-  // For the log: a window that came up with something to read in it, or still has nothing
-  // after a while. One of that says what went wrong meanwhile.
+  // ---- A window that comes up empty ----
+
+  // One with nothing in it after a while is put right here as far as it goes: the
+  // mildest step first, and each only once until something was drawn in it. The app does
+  // what only it can (crates/app/src/tools.rs): show the browser window again, and as the
+  // last step a new page. All of it goes to the log.
   const EMPTY_AFTER = 2000
   const filled = new Set()
-  const empty = new Map()
+  const waits = new Map()
+  const steps = new Map()
+  // Nothing more to try, or rightly empty: left alone until it's opened again.
+  const left = new Set()
+  // Its steps are under way.
+  const trying = new Set()
   const wrong = []
-  window.addEventListener('error', e => { if (empty.size) wrong.push(e.message || e.target?.src || e.target?.href) }, true)
-  window.addEventListener('unhandledrejection', e => { if (empty.size) wrong.push(e.reason) })
-  function contents (kinds) {
-    for (const kind of filled) if (!kinds.includes(kind)) filled.delete(kind)
-    for (const [kind, wait] of empty) if (!kinds.includes(kind)) { clearTimeout(wait); empty.delete(kind) }
-    for (const kind of kinds) {
-      if (filled.has(kind) || native.includes(kind)) continue
-      const says = () => document.querySelector(`#overlay-window > [data-wm-type="${kind}"]`)?.textContent.trim()
-      if (says()) {
-        clearTimeout(empty.get(kind))
-        empty.delete(kind)
-        filled.add(kind)
-        tellApp({ came: kind, took: took() })
-      } else if (!empty.has(kind)) {
-        empty.set(kind, post(() => { if (!says()) tellApp({ empty: kind, took: [took(), ...wrong.splice(0).map(String)].join('; ') }) }, EMPTY_AFTER))
-      }
+  const note = what => { wrong.push({ what: String(what?.stack ?? what).split('\n').slice(0, 3).map(l => l.trim()).join(' '), at: performance.now() }); if (wrong.length > 4) wrong.shift() }
+  window.addEventListener('error', e => { note(e.error ?? (e.message || `not loaded: ${e.target?.src || e.target?.href}`)) }, true)
+  window.addEventListener('unhandledrejection', e => { note(e.reason) })
+  // Something to read or to look at. Stops at the first there is.
+  const SEEN = /^(svg|img|canvas|video|webview|input|select|textarea)$/i
+  function drawn (kind) {
+    for (const el of document.querySelectorAll(`#overlay-window > [data-wm-type="${kind}"]`)) {
+      const all = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+      for (let n = all.nextNode(); n; n = all.nextNode()) if (n.nodeType === 3 ? n.data.trim() : SEEN.test(n.tagName)) return true
     }
+    return false
+  }
+  // Told by the page as one opens, so also with no frame drawn, or no window made.
+  window.wokeTell = what => {
+    if (what.opened) { over(what.opened.kind); shut(what.opened.kind); awaits(what.opened.kind) }
+    tellApp(what)
+  }
+  function shut (kind) { left.delete(kind); steps.delete(kind) }
+  function awaits (kind) {
+    if (waits.has(kind) || trying.has(kind) || left.has(kind) || native.includes(kind)) return
+    waits.set(kind, post(() => {
+      trying.add(kind)
+      void rescue(kind).finally(() => {
+        trying.delete(kind)
+        // Shut and opened again meanwhile.
+        if (!document.hidden && look(kind)?.wanted && !drawn(kind)) awaits(kind)
+      })
+    }, EMPTY_AFTER))
+  }
+  function over (kind) { clearTimeout(waits.get(kind)); waits.delete(kind) }
+  function came (kind) {
+    over(kind)
+    shut(kind)
+    if (filled.has(kind)) return
+    filled.add(kind)
+    tellApp({ came: kind, took: took() })
+  }
+  function contents (kinds) {
+    for (const kind of [...filled]) if (!kinds.includes(kind)) filled.delete(kind)
+    for (const kind of [...left]) if (!look(kind)?.wanted) shut(kind)
+    for (const kind of [...waits.keys()]) if (!trying.has(kind) && !look(kind)?.wanted) over(kind)
+    for (const kind of kinds) if (!native.includes(kind)) if (drawn(kind)) came(kind); else { filled.delete(kind); awaits(kind) }
+  }
+  const pause = ms => new Promise(resolve => { post(resolve, ms) })
+  const frame = () => Promise.race([new Promise(resolve => { requestAnimationFrame(() => { resolve(true) }) }), pause(400).then(() => false)])
+  async function filledIn (kind, ms) {
+    for (const end = performance.now() + ms; performance.now() < end;) { await pause(100); if (drawn(kind) && await frame()) return true }
+    return false
+  }
+  const look = kind => window.wokeWindows?.look(kind)
+  async function rescue (kind) {
+    let is = look(kind)
+    // Shut again, or on a page without the page's own part of this.
+    if (!is?.wanted || filled.has(kind)) return over(kind)
+    const frames = await frame()
+    // It's all there and none of it was ever drawn, so the browser has it to put right.
+    const unseen = () => drawn(kind) && (document.hidden || !frames)
+    if (drawn(kind) && !unseen()) return came(kind)
+    const since = took()
+    const tell = (more) => {
+      const ago = wrong.map(w => `${w.what} (${Math.round((performance.now() - w.at) / 100) / 10} s ago)`)
+      const why = [document.hidden ? 'the page is hidden' : 'the page is visible', frames ? 'frames come' : 'no frames', `its code is ${is.code}`, `its contents: ${is.contents}`,
+        `its settings have ${is.has.join(' ')}`, ...[...is.errors, ...ago].map(e => `error: ${e}`)].join('; ')
+      tellApp({ empty: kind, took: since, why, ...more })
+    }
+    const try_ = async (step, ms, act) => {
+      const had = steps.get(kind) ?? new Set()
+      if (had.has(step)) return false
+      steps.set(kind, had.add(step))
+      act()
+      if (!await filledIn(kind, ms)) return false
+      tellApp({ helped: kind, step })
+      came(kind)
+      return true
+    }
+    // An icon with no window open, or a card that waits for its item.
+    if (!is.sure) { left.add(kind); return over(kind) }
+    tell({})
+    if (is.code === 'on its way' && await try_('waiting for its code', 6000, () => {})) return
+    if ((document.hidden || !frames) && await try_('the browser window shown again', 1500, () => { tellApp({ showAgain: kind }) })) return
+    // Not on screen, so nobody sees it: again once it is.
+    if (document.hidden) return over(kind)
+    if (unseen()) { over(kind); left.add(kind); return tell({ after: [...steps.get(kind)].join(', ') }) }
+    if (await try_('the window mounted again', 3000, () => { window.wokeWindows.again(kind) })) return
+    is = look(kind)
+    over(kind)
+    if (!is.wanted || drawn(kind)) return
+    left.add(kind)
+    tell({ after: [...steps.get(kind) ?? []].join(', ') })
+    tellApp({ stuck: kind, holds: holds() })
   }
   let last = ''
   let held = false
@@ -459,7 +539,7 @@
   document.addEventListener('visibilitychange', () => {
     if (due) { cancelAnimationFrame(due); due = 0 }
     last = ''
-    if (!document.hidden) soon()
+    if (!document.hidden) { soon(); for (const kind of window.wokeWindows?.open() ?? []) if (!drawn(kind)) awaits(kind) }
   })
   document.addEventListener('scroll', () => { if (sites.size) soon() }, true)
   // Only a real press: one the page makes up for a click in a card the app draws (dock/NativeDock.vue)

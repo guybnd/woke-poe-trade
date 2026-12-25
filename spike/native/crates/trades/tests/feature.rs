@@ -13,7 +13,7 @@ use woke_trades::feature::{Around, Do, KIND, Shown, Trades};
 
 type Lines = Vec<(String, Option<i64>)>;
 #[derive(Default)]
-struct Fake { settings: Mutex<Arc<Value>>, asked: Mutex<Vec<(String, Value)>>, offers: Mutex<[Vec<Value>; 2]>, trades: Mutex<[Vec<Value>; 2]>, locked: AtomicBool, logs: Mutex<[Lines; 2]>, chat: Mutex<Vec<String>>, sounds: AtomicU32, faults: AtomicU32, /** The next sound is a fault. */ breaks: AtomicBool, slow: AtomicBool }
+struct Fake { settings: Mutex<Arc<Value>>, asked: Mutex<Vec<(String, Value)>>, offers: Mutex<[Vec<Value>; 2]>, trades: Mutex<[Vec<Value>; 2]>, locked: AtomicBool, logs: Mutex<[Lines; 2]>, chat: Mutex<Vec<String>>, sounds: AtomicU32, faults: AtomicU32, /** The next sound is a fault. */ breaks: AtomicBool, slow: AtomicBool, /** What today's pages were told. */ told: Mutex<Vec<String>> }
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
@@ -43,7 +43,7 @@ impl App for Fake {
     fn open(&self, _: &str, _: Value) {}
     fn link(&self, _: &str) {}
     fn alert(&self, _: &str, _: &str) {}
-    fn tell_page(&self, _: &str, _: Value) {}
+    fn tell_page(&self, topic: &str, _: Value) { self.told.lock().unwrap().push(topic.into()) }
     fn log(&self, line: &str) { if line.contains("a fault") { self.faults.fetch_add(1, SeqCst); } }
 }
 fn book(g: Game) -> Arc<PriceBook> {
@@ -123,7 +123,10 @@ fn a_whisper_is_kept_answered_and_logged_with_no_window() {
         r.write(": Trade accepted.");
         let s = r.until("sold", |s| s.sales.len() == 1);
         assert_eq!((s.sales[0].league.as_str(), s.sales[0].who.as_str()), ("Mirage", "Kaltenhalt"));
+        let end = Instant::now() + Duration::from_secs(8);
+        while r.app.told.lock().unwrap().is_empty() { assert!(Instant::now() < end, "Sessions hears of it"); std::thread::sleep(Duration::from_millis(1)) }
         let app = r.stop();
+        assert_eq!(*app.told.lock().unwrap(), ["trades-changed"], "once it's in the file, and only for the trade");
         assert_eq!(app.trades.lock().unwrap()[two(g)].len(), 1);
         assert!(app.trades.lock().unwrap()[1 - two(g)].is_empty());
     }

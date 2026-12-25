@@ -32,7 +32,7 @@ import { useWidgetVisible } from '../shared/visible-clock'
 import { regexesIn } from '../regex-library/folders'
 import { ATLAS_TYPE, migrateAtlasWidget, regexFolderOf } from './widget'
 import { onSavedOpen, unfold } from '../shared/saved-open'
-import { fillTool } from '../shared/fill-defaults'
+import { fillTool, keepFilled } from '../shared/fill-defaults'
 
 const AtlasWindow = defineAsyncComponent(() => import('./AtlasWindow.vue'))
 const AtlasCard = defineAsyncComponent(() => import('./AtlasCard.vue'))
@@ -51,7 +51,7 @@ if (fillTool(props.config, w => {
   w.selectedId = null
   w.strategies = []
 })) wm.show(props.config.wmId)
-migrateAtlasWidget(props.config)
+keepFilled(() => { migrateAtlasWidget(props.config) })
 
 // Picked in the search palette: select it, unfold its folder, show the window.
 onSavedOpen(ATLAS_TYPE, (id) => {

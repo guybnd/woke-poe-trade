@@ -735,7 +735,7 @@ impl Overlay {
             Said::FilterKey(what) => self.filter_key(what, window, cx),
             Said::ToolKey(target) => if !self.host.features.key(target) { self.other(target, cx) },
             Said::FilterTakes(items) => self.filter_takes(items.clone(), cx),
-            Said::ShowMe { kind, id, tab, spot } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::json!({ "tab": tab, "spot": spot }), window, cx),
+            Said::ShowMe { kind, id, tab, spot, saved } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::json!({ "tab": tab, "spot": spot, "saved": saved }), window, cx),
             Said::OpenNative { kind, id, to } => self.open_tool(self.own_id(*id, kind), kind, to, window, cx),
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
@@ -927,6 +927,7 @@ impl Overlay {
         let start = Instant::now();
         // What shows while you play keeps its pictures.
         if !self.drawn_in_play() { woke_ui::art::let_go(cx) }
+        gpui::spare::let_go(cx);
         crate::memory::let_go();
         self.say(format!("memory: spare parts given back in {:.1} ms", ms(start.elapsed())));
     }
@@ -2309,7 +2310,7 @@ pub fn run(args: &[String]) {
             if rigged {
                 let mut lines = rig::listen();
                 cx.spawn(async move |cx| while let Some(l) = lines.next().await {
-                    if told.update(cx, |this, _, cx| this.rig_told(&l, cx)).is_err() { break }
+                    if told.update(cx, |this, w, cx| this.rig_told(&l, w, cx)).is_err() { break }
                 }).detach();
             }
             while let Some(e) = heard.next().await {

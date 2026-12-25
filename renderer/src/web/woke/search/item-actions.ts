@@ -13,6 +13,7 @@ import { craftKey, craftOn, craftsEntry, entryText, openCraft } from '../craft/o
 import { lookupRequest } from '../item-lookup/lookup'
 import type { LookupTab } from '../item-lookup/lookup'
 import { isFoulborn } from '../shared/item-identity'
+import { openSavedNatively } from '../shared/native'
 import { savedOpenRequest } from '../shared/saved-open'
 import { priceCheckTradeStatus } from '../shared/trade-status'
 import { moduleSettingsPage } from '../tab-bar/tools'
@@ -178,11 +179,12 @@ export function useItemActions ({ wm, prices, selected, foulPicked, remember, se
     } else if ('open' in action) {
       // The tool shows it; the palette steps aside. No window of that tool yet
       // (never placed): say so and stay open.
-      if (!wm.widgets.value.some(w => w.wmType === action.open.tool)) {
+      const w = wm.widgets.value.find(w => w.wmType === action.open.tool)
+      if (!w) {
         toast('Place that window from the dock first.', { ms: 2500 })
         return
       }
-      savedOpenRequest.value = { ...action.open, at: Date.now() }
+      if (!openSavedNatively(w.wmType, action.open.id, w.wmId)) savedOpenRequest.value = { ...action.open, at: Date.now() }
       hide()
     } else if ('priceCheck' in action) {
       // As if the item was pasted; the palette steps aside for the check.

@@ -17,6 +17,14 @@ export function fillDefaults<W extends Widget> (config: W, init: (wmId: number) 
   }
 }
 
+// The same for a tool with a `fill` of its own, in its setup: now, and again
+// with every config taken in. One sent by a page that never had this window up
+// lacks what was filled in here, and the window would draw from nothing.
+export function keepFilled (fill: () => void): void {
+  fill()
+  watch(configTaken, fill, { flush: 'sync' })
+}
+
 const BASICS = new Set(['wmId', 'wmType', 'wmTitle', 'wmWants', 'wmZorder', 'wmFlags', 'anchor'])
 
 // `config` lacks some of what `init` sets: fill that in, and touch nothing that
@@ -37,8 +45,7 @@ export function fillHalfSaved<W extends Widget> (config: W, init: (w: W) => void
 export function fillTool<W extends Widget> (config: W, init: (w: W) => void): boolean {
   const isNew = config.wmFlags.includes('uninitialized')
   if (isNew) init(config)
-  else fillHalfSaved(config, init)
-  watch(configTaken, () => { fillHalfSaved(config, init) }, { flush: 'sync' })
+  keepFilled(() => { fillHalfSaved(config, init) })
   return isNew
 }
 

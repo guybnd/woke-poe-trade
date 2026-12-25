@@ -142,13 +142,15 @@ export class Player {
   second () { return this.act('second') }
   /** Lines of the app since `mark()`. */
   mark () { this.#from = this.session.log.length; return this }
+  /** The same lines, without the time in front of each. */
+  since () { return this.session.log.slice(this.#from).map(l => l.replace(/^ *\d+\.\d\d  /, '')) }
   /**
    * Whether the app logged this since then, anywhere in a line: many begin with who says it (`tools: `).
    * A single word is the line's beginning, so `ready` isn't found in the middle of another.
    */
   said (part) {
     const word = !/\W/.test(part)
-    return this.session.log.slice(this.#from).some(l => { const i = l.indexOf('app: '), said = l.slice(i + 5); return i >= 0 && (word ? said.startsWith(part) : said.includes(part)) })
+    return this.since().some(l => { const i = l.indexOf('app: '), said = l.slice(i + 5); return i >= 0 && (word ? said.startsWith(part) : said.includes(part)) })
   }
   async shot (name) {
     const file = `${this.ctx.name}-${name}`.replace(/[^\w-]/g, '_')
@@ -207,7 +209,8 @@ export class Player {
 
   // ---- the overlay ----
   async overlay (on) {
-    if (await this.front() === !on) return true
+    // Looked at twice: a click that shuts the overlay takes a moment to bring the game back.
+    if (await this.front() === !on) { await sleep(120); if (await this.front() === !on) return true }
     await this.key('Shift+Space')
     return this.wait(async () => await this.front() === !on, 3000)
   }

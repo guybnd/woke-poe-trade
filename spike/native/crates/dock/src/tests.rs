@@ -342,3 +342,42 @@ fn every_name_finds_its_tool(game: Game, cx: &mut TestAppContext) {
 fn every_name_poe1(cx: &mut TestAppContext) { every_name_finds_its_tool(Game::Poe1, cx) }
 #[gpui::test]
 fn every_name_poe2(cx: &mut TestAppContext) { every_name_finds_its_tool(Game::Poe2, cx) }
+/// The Windows test opens a tool by its name in All tools: `name` of EVERY in its script. Each finds its own tool
+/// first, with the titles the page gives them (testing/e2e/native-tool-names.spec.ts keeps those) and prices there.
+fn the_windows_test_finds_its_tools(game: Game, cx: &mut TestAppContext) {
+    let own = if game == Game::Poe2 { "2" } else { "1" };
+    let titles: Value = serde_json::from_str(include_str!("../../../tools/test/titles.json")).unwrap();
+    let titles = titles[format!("poe{own}")].as_object().unwrap();
+    let script = include_str!("../../../tools/test/parts/tool-windows.mjs");
+    let tools: Vec<(&'static str, &'static str)> = script.lines().filter_map(|l| {
+        let (kind, rest) = l.strip_prefix("  ['woke-").and(l.strip_prefix("  ['"))?.split_once("', ")?;
+        let quote = rest.chars().next().filter(|q| "'\"".contains(*q))?;
+        let name = rest[1..].split_once(quote)?.0;
+        let only = rest.trim_end_matches(',').strip_suffix(']')?.rsplit_once(", ")?.1;
+        (!["1", "2"].contains(&only) || only == own).then_some((kind, name))
+    }).collect();
+    assert_eq!(tools.len(), titles.len(), "{tools:?}");
+    let mut o = Open::new(game, cx, |s| for (kind, title) in titles {
+        let id = s.widget(kind)["wmId"].as_i64().unwrap_or_else(|| s.place(kind));
+        s.widget_by_id(id).unwrap()["wmTitle"] = title.clone();
+        s.set_open(id, false);
+    });
+    priced(&mut o);
+    for (kind, name) in tools {
+        o.find(name);
+        o.act(|d, _, cx| d.open_first(cx));
+        assert_eq!(o.said(), [format!("open {kind}")], "{name}");
+    }
+    // Its two others: Campaign is found and opens its page of Settings; Settings has a button of its own and isn't.
+    o.find("campaign");
+    o.act(|d, _, cx| d.open_first(cx));
+    assert_eq!(o.said(), ["open woke-campaign"]);
+    assert_eq!(woke_settings::opens::opens("woke-campaign"), woke_settings::opens::Opens::Settings);
+    o.find("settings");
+    o.act(|d, _, cx| d.open_first(cx));
+    assert_eq!(o.said(), [""; 0]);
+}
+#[gpui::test]
+fn the_windows_test_poe1(cx: &mut TestAppContext) { the_windows_test_finds_its_tools(Game::Poe1, cx) }
+#[gpui::test]
+fn the_windows_test_poe2(cx: &mut TestAppContext) { the_windows_test_finds_its_tools(Game::Poe2, cx) }

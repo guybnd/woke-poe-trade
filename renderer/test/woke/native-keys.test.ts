@@ -1,5 +1,5 @@
-// Ctrl+Space's row for the run timer, and the game log warning, where the
-// native app draws the campaign tools itself.
+// Where the native app draws a tool itself: Ctrl+Space's row for the run timer and
+// what you saved in a tool, the game log warning, and trades it writes down.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig, updateConfig } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
@@ -35,6 +35,48 @@ describe('the run timer from Ctrl+Space', () => {
     page.chrome = { webview: { postMessage: post } }
     expect(pause()).not.toHaveBeenCalled()
     expect(post).toHaveBeenCalledWith('!{"toolKey":"woke-run-timer:7:pause"}')
+  })
+})
+
+describe('a saved search picked in Ctrl+Space', () => {
+  const post = vi.fn()
+  afterEach(() => { post.mockClear() })
+  it('is left to the page that draws the tool', async () => {
+    const { openSavedNatively } = await import('@/web/woke/shared/native')
+    g.wokeNative = ['menu']
+    page.chrome = { webview: { postMessage: post } }
+    expect(openSavedNatively('woke-trade-searches', '4', 9)).toBe(false)
+    expect(post).not.toHaveBeenCalled()
+  })
+  it('is opened by the native app that draws the tool', async () => {
+    const { openSavedNatively } = await import('@/web/woke/shared/native')
+    g.wokeNative = ['woke-trade-searches']
+    page.chrome = { webview: { postMessage: post } }
+    expect(openSavedNatively('woke-trade-searches', '4', 9)).toBe(true)
+    expect(post).toHaveBeenCalledWith('!{"showMe":"woke-trade-searches","saved":"4","id":9}')
+  })
+})
+
+describe('the trades that Sessions sums up', () => {
+  it('are read again when the native app wrote one down', async () => {
+    const host = await import('@/web/woke/shared/host')
+    let files = [{ id: 'a', at: 1 }]
+    const ask = vi.spyOn(host, 'hostRequest').mockImplementation(async () => files as never)
+    const told: Array<(e: { topic: string, data: unknown }) => void> = []
+    vi.spyOn(Host, 'onEvent').mockImplementation(((name: string, cb: never) => {
+      if (name === 'MAIN->CLIENT::woke-event') told.push(cb)
+      return new AbortController()
+    }) as never)
+    g.wokeNative = ['woke-trade']
+    const { useTradeLog } = await import('@/web/woke/trade/log-store')
+    const log = useTradeLog()
+    // Nobody has looked yet.
+    for (const cb of told) cb({ topic: 'trades-changed', data: null })
+    expect(ask).not.toHaveBeenCalled()
+    await log.load()
+    files = [{ id: 'a', at: 1 }, { id: 'b', at: 2 }]
+    for (const cb of told) cb({ topic: 'trades-changed', data: null })
+    await vi.waitFor(() => { expect(log.trades.value.map(t => t.id)).toEqual(['b', 'a']) })
   })
 })
 
