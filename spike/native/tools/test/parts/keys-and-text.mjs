@@ -107,6 +107,19 @@ export async function words (p, { check, keep }) {
   const one = await copied()
   check('a double click takes the word', one === 'Price', one)
 }
+/** The one page whose name has no room beside its switch. */
+export async function cutOff (p, { check }) {
+  await page(p, 'Price check')
+  const LONG = 'Campaign & run timer', at = p.place('overlay', LONG, 'words')
+  if (!at) throw new NotReached(`${LONG} isn't in the list`)
+  await p.act(`move ${Math.round(at[0] + 20)} ${Math.round(at[1] + at[3] / 2)}`)
+  check('a name that is cut off shows whole under the mouse', await p.at('overlay', `tip ${LONG}`, 3000))
+  const whole = p.place('overlay', 'All modules', 'words')
+  await p.act(`move ${Math.round(whole[0] + 20)} ${Math.round(whole[1] + whole[3] / 2)}`)
+  await p.gone('overlay', `tip ${LONG}`, 2000)
+  await sleep(1200)
+  check('one that has room shows nothing', !p.place('overlay', 'tip All modules'))
+}
 export async function typed (p, { check, has }) {
   const TITLE = of('Game window title')
   await page(p, 'Look & icon row')
@@ -135,5 +148,6 @@ export default [area('keys-and-text', [
   one('keys-and-text/numbers', 90, 'The wheel and Up and Down step a number box, and what they come to is saved.', "The boxes of the other windows: they are the same box, and each one's steps are tried without Windows.", [numbers]),
   one('keys-and-text/menus', 90, 'A dropdown goes by the arrows, End, Enter, Escape and its first letters.', 'The look of the lines: that is in the picture.', [menus]),
   one('keys-and-text/scrolls', 60, 'Page Up, Page Down, Home and End scroll the page.', 'Lists of the other windows.', [scrolls]),
-  one('keys-and-text/words', 90, 'Words of a window are selected with the mouse and copied with Ctrl + C, and a double click takes one word, there and in a text box.', 'Selecting over the edge of what is in view.', [words, typed])
+  one('keys-and-text/words', 90, 'Words of a window are selected with the mouse and copied with Ctrl + C, and a double click takes one word, there and in a text box.', 'Selecting over the edge of what is in view.', [words, typed]),
+  one('keys-and-text/cut-off', 60, 'A name that ends in dots shows whole on hover, one that fits shows nothing.', 'The other windows.', [cutOff])
 ])]

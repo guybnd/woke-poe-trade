@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { Session } from '../session.mjs'
 import { Player } from '../player.mjs'
 import { config } from '../parts/settings-page.mjs'
-import { menus, numbers, scrolls, typed, words } from '../parts/keys-and-text.mjs'
+import { cutOff, menus, numbers, scrolls, typed, words } from '../parts/keys-and-text.mjs'
 
 const native = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const flag = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1] }
@@ -29,7 +29,7 @@ async function game (no) {
     config: () => config(s),
     keep: name => p.act(`shot ${name}`)
   }
-  for (const step of [numbers, menus, scrolls, words, typed]) await step(p, t).catch(e => { bad++; console.log(`PoE ${no}  BAD   ${e.stack}`) })
+  for (const step of [numbers, menus, scrolls, words, typed, cutOff]) await step(p, t).catch(e => { bad++; console.log(`PoE ${no}  BAD   ${e.stack}`) })
   if (bad) { s.save(path.join(kept, 'log.txt')); console.log(`PoE ${no}: the log is ${path.join(kept, 'log.txt')}`) }
   await p.act('end').catch(() => {})
   await s.close()
