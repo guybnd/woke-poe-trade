@@ -222,7 +222,7 @@ impl Bench {
                 lock: lock_text(&r, full).zip(lock_mark(&r, full)),
                 essence: (r.state == State::Special).then(|| essences_for(&r.key, p).first().map(|e| e.essence.clone())).flatten(),
                 addable: fits && hand(r.side, part_is_bone(&part)) && (r.data.is_some() || r.tiers.iter().filter(|t| !t.too_high).count() == 1),
-                removable: r.state == State::On && own.is_some_and(|m| !m.fractured),
+                removable: r.state == State::On && own.is_some(),
                 faded: whole && faded(&part),
                 clashes, part, of: r,
             }
