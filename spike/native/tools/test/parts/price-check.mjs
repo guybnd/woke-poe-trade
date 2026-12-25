@@ -303,8 +303,10 @@ const window = {
       const at = middle(first.at(-1)[1]), under = () => lines().filter(([, b]) => inBox([b[0], b[1] - 3, b[2], b[3] + 6], at))
       const before = first.at(-1)[0]
       await p.act('wheel -120')
+      const others = () => under().filter(l => l[0] !== before)
+      await p.wait(() => others().length, 3000)
       await c.quiet()
-      const now = under().filter(l => l[0] !== before)
+      const now = others()
       if (!now.length) throw new NotReached(`the wheel brought no other line: ${lines().length} fit`)
       const by = now.map(l => `Sold by ${seller(l[1])?.split('#')[0]}`)
       finds.check(`line ${now[0][0]}, brought there by the wheel, has its own`, await p.wait(() => by.some(w => tip()?.includes(w)), 3000), `wanted ${by.join(' or ')}, there is ${tip()}`)
