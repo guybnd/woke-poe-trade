@@ -53,7 +53,7 @@ impl Tail {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn k(s: &str) -> Keystroke { Keystroke::parse(s).unwrap() }
+    fn k(s: &'static str) -> Keystroke { Keystroke::parse(s).unwrap() }
     #[test]
     fn a_hotkey_is_read_as_written() {
         assert!(is(&k("ctrl-space"), "Ctrl + Space") && is(&k("alt-shift-f"), "Shift + Alt + F") && is(&k("f5"), "F5") && is(&k("alt-["), "Alt + BracketLeft"));

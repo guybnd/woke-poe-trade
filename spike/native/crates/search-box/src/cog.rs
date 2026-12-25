@@ -28,7 +28,7 @@ impl SearchBox {
             let (id, me) = (*id, me.clone());
             let set = on(move |m: Mode, _: &mut Window, cx: &mut gpui::App| me.update(cx, |b, cx| b.keep_groups(move |g| with_mode(g, id, m), cx)));
             div().flex().flex_none().items_center().justify_between().gap(px(8.)).min_h(tall(30.)).border_b_1().border_color(LINE_SOFT)
-                .child(div().flex().flex_1().min_w_0().items_baseline().gap(px(8.)).child(div().flex_none().child(id)).when(!says.is_empty(), |d| d.child(div().min_w_0().truncate().body(SM).text_color(FAINT).child(*says))))
+                .child(div().flex().flex_1().min_w_0().items_baseline().gap(px(8.)).child(div().min_w_0().truncate().child(id)).when(!says.is_empty(), |d| d.child(div().min_w_0().truncate().body(SM).text_color(FAINT).child(*says))))
                 .child(segmented_signs(id, self.model.mode(id), &MODES, set))
         });
         let top = div().flex().flex_none().items_center().gap(px(8.)).child(caps("What search shows").flex_1().text_color(ACCENT))

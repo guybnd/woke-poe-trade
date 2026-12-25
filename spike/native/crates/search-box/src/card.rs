@@ -65,9 +65,11 @@ impl SearchBox {
         let level = c.sections.iter().find_map(|s| s.tip.as_ref()).filter(|t| t.own.is_none()).and_then(|t| self.gem(&t.name, room, w, cx)).and_then(|v| v.read(cx).level());
         for (i, s) in c.sections.iter().enumerate() {
             let mut part = div().flex().flex_col().flex_none().when(i > 0 || priced, |d| d.mt(px(8.))).children(s.label.as_ref().map(|l| caps(l.clone()).flex_none().pb(px(2.)).border_b_1().border_color(LINE)));
+            // Margins that meet count once.
+            let more = !s.rows.is_empty() || s.table.is_some();
             if !s.fields.is_empty() { part = part.child(self.fields(e, s, w, cx)) }
             part = part.children(s.tip.as_ref().and_then(|t| self.tip_in_place(t, room, w, cx)));
-            part = part.children(s.text.iter().map(|t| { let t: SharedString = t.clone().into(); div().relative().my(px(4.)).text_color(DIM).children(word(|| t.clone())).child(t.clone()) }));
+            part = part.children(s.text.iter().enumerate().map(|(n, t)| { let t: SharedString = t.clone().into(); div().relative().mt(px(4.)).when(n + 1 == s.text.len() && more, |d| d.mb(px(4.))).text_color(DIM).children(word(|| t.clone())).child(t.clone()) }));
             let pictures = s.rows.iter().any(|r| r.item.is_some());
             for (j, r) in s.rows.iter().enumerate().filter(|r| says_something(r.1)) { part = part.child(self.line(i, j, r, pictures, cx)) }
             if let Some(t) = &s.table { part = part.child(self.table(i, t, level, room, w, cx)) }
@@ -100,9 +102,9 @@ impl SearchBox {
 
     /// An item's tooltip in its place among the rest.
     fn tip_in_place(&mut self, t: &Tip, room: f32, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if let Some(own) = &t.own { return Some(div().flex().justify_center().my(px(8.)).child(own_words(&t.name, own)).into_any_element()) }
+        if let Some(own) = &t.own { return Some(div().flex().justify_center().child(own_words(&t.name, own)).into_any_element()) }
         let g = self.gem(&t.name, room, w, cx)?;
-        Some(div().flex_none().my(px(8.)).child(g).into_any_element())
+        Some(div().flex_none().child(g).into_any_element())
     }
 
     fn line(&self, i: usize, j: usize, r: &Row, pictures: bool, cx: &mut Context<Self>) -> AnyElement {
