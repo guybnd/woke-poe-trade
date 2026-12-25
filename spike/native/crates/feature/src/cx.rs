@@ -4,6 +4,7 @@ use crate::sound::Sound;
 use crate::run::Msg;
 use crate::{Feature, Played};
 use serde_json::Value;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
@@ -22,12 +23,14 @@ pub struct Cx<F: Feature> {
     pub(crate) prices: Arc<PriceBook>,
     pub(crate) changed: bool,
     pub(crate) tick: Option<Instant>,
+    /// While it hears a key: whether the overlay was open at the press.
+    pub(crate) at_press: Option<bool>,
     pub(crate) me: Sender<Msg<F>>,
     files: Option<(Sender<Job>, std::thread::JoinHandle<()>)>,
 }
 
 impl<F: Feature> Cx<F> {
-    pub(crate) fn new(app: Arc<dyn App>, played: Played, me: Sender<Msg<F>>) -> Cx<F> { let prices = no_prices(&played); Cx { app, played, prices, changed: true, tick: None, me, files: None } }
+    pub(crate) fn new(app: Arc<dyn App>, played: Played, me: Sender<Msg<F>>) -> Cx<F> { let prices = no_prices(&played); Cx { app, played, prices, changed: true, tick: None, at_press: None, me, files: None } }
     pub(crate) fn no_prices(&mut self) { self.prices = no_prices(&self.played) }
 
     /// Its windows and card are drawn anew, from `state`.
@@ -40,6 +43,10 @@ impl<F: Feature> Cx<F> {
     /// poe.ninja's for the league played now, the same the price check and the
     /// dock use; empty until they're there. Its `rates` turn chaos into what is shown.
     pub fn prices(&self) -> &Arc<PriceBook> { &self.prices }
+
+    /// The folder with the newest items, mods and tables of the game played now, as
+    /// `GameData::load` takes it. When it becomes another, `told` hears `topics::DATA`.
+    pub fn data_root(&self) -> PathBuf { self.app.data_root(self.played.game) }
 
     // ---- time ----
 
@@ -103,6 +110,9 @@ impl<F: Feature> Cx<F> {
     }
 
     // ---- the game and the player ----
+
+    /// The overlay is open over the game. False: you play, or are in another program.
+    pub fn overlay_up(&self) -> bool { self.at_press.unwrap_or_else(|| self.app.overlay_up()) }
 
     /// Types it into the game's chat; `sent` hears what became of it, by this number.
     /// The feature tells the player when it was lost: nobody else does.

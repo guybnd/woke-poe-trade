@@ -48,7 +48,7 @@ pub struct Frame {
     /// The points it can be held by are shown.
     choosing: bool,
     note: Option<Note>,
-    next_time: Option<(SharedString, Task<()>)>,
+    next_time: Option<(SharedString, &'static str, Task<()>)>,
     /// Body and frame both know: not told twice.
     in_sight: bool,
     pub(crate) fade: (usize, Duration),
@@ -127,8 +127,8 @@ impl Frame {
         w.defer(cx, move |w, cx| undo((), w, cx));
         true
     }
-    pub(crate) fn next_time(&mut self, keys: SharedString, cx: &mut Context<Self>) {
-        self.next_time = Some((keys, cx.spawn(async move |this, cx| {
+    pub(crate) fn next_time(&mut self, keys: SharedString, what: &'static str, cx: &mut Context<Self>) {
+        self.next_time = Some((keys, what, cx.spawn(async move |this, cx| {
             cx.background_executor().timer(NEXT_TIME).await;
             let _ = this.update(cx, |f, cx| { f.next_time = None; cx.notify() });
         })));
@@ -247,10 +247,11 @@ impl Frame {
             .child(div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx))))
             .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Shut { undo: false }))));
         let (clear, measure) = measured("ends", 60., w, cx);
+        let wide = text_width(&words, LABEL, f32::from(LG) * gpui::text_scale(), w);
+        if !small { spare(head, bar - 52. - wide - right - 60.) }
         let own = (!small).then(|| self.head(head));
         let ends = div().absolute().top(px(7.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
         // The crest stands in the middle where it has the room, beside the buttons and the carved ends.
-        let wide = text_width(&words, LABEL, f32::from(LG) * gpui::text_scale(), w);
         let cap = if set == art::Set::Poe1 { 33. } else { 85. };
         let crest = !small && (wide + 12.) / 2. + cap <= bar / 2. - (clear + right).max(62.) - 8.;
         let title = if crest {
@@ -320,6 +321,13 @@ impl Frame {
             div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().child(div().min_w_0().child(n.text.clone())).children(undo)))
     }
 }
+/// In a bar too narrow for all of it the title stays readable: the key goes first, then the age.
+fn spare(head: &mut Head, room: f32) {
+    let needs = |h: &Head| 26. + 14. * h.lights.len() as f32 + 26. * h.buttons.len() as f32
+        + if h.updated.is_some() || h.busy { 62. } else { 0. } + h.hotkey.as_ref().filter(|k| !k.is_empty()).map_or(0., |k| 9. * k.len() as f32 + 6.);
+    if needs(head) > room { head.hotkey = None }
+    if needs(head) > room { head.updated = None }
+}
 fn ago(mins: i64) -> String { match mins { 0 => "a moment".into(), m if m < 60 => format!("{m}m"), m if m < 1440 => format!("{}h", m / 60), m => format!("{}d", m / 1440) } }
 
 /// What sizes a window: thin strips along its sides, the corners over them. For any that stands like these.
@@ -367,7 +375,7 @@ impl Render for Frame {
                 .child(div().flex().flex_col().flex_1().min_h_0().mt(px(BAR)).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(ca(0x0a0806, 0.55)).child(self.body.view()))
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }).absolute().size_full())
                 .child(title)
-                .children(self.next_time.as_ref().map(|n| div().absolute().top(px(BAR + 4.)).right(px(6.)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).whitespace_nowrap().child("Next time:").child(keys(&n.0)).child("from the game")))
+                .children(self.next_time.as_ref().map(|n| div().absolute().top(px(BAR + 4.)).right(px(6.)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).whitespace_nowrap().child("Next time:").child(keys(&n.0)).child(n.1)))
                 .children(self.note_drawn(cx)).child(self.popups.clone())
         };
         let (cell, me) = (self.drawn.clone(), cx.entity().downgrade());
@@ -379,7 +387,12 @@ impl Render for Frame {
         let window = div().absolute().left(px(at.left as f32)).map(|d| if foot { d.bottom(px((s.h * (1. - a.y / 100.)).max(0.) as f32)) } else { d.top(px(at.top as f32)) }).occlude()
             // Its height isn't known before it was drawn once, and with that its place.
             .when(h.is_none() && was == px(0.) && a.hold.y != 0., |d| d.opacity(0.))
-            .capture_any_mouse_down(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Raised)))
+            .capture_any_mouse_down(cx.listener(|f, _, w, cx| {
+                cx.emit(FrameEvent::Raised);
+                // What was pressed may take the keyboard after this.
+                let focus = f.body.focus(cx);
+                if !focus.contains_focused(w, cx) { w.focus(&focus, cx) }
+            }))
             .child(woke_ui::look::window(z as f32, inside)).child(measure)
             .when(!small, |d| d.children(self.edges(cx))).children(self.holds(cx)).children(self.ears(cx));
         let (n, fade) = self.fade;

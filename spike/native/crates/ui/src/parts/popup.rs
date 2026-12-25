@@ -100,7 +100,7 @@ pub fn menu_under(top: Option<AnyElement>, popups: &Entity<Popups>, entries: Vec
             .child(div().flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).border_1()
                 .bg(if e.checked { ACCENT_SOFT } else { c(0x120e09) }).border_color(if e.checked { FRAME_HI } else { ca(0x6b5636, 0.55) }).text_color(if e.checked { GOLD_HI } else { GOLD })
                 .children(sign.map(|s| icon(s, px(11.)))))
-            .child(div().min_w_0().truncate().when_some(e.ink, |d, ink| d.text_color(ink)).child(e.label))
+            .child(div().relative().min_w_0().truncate().when_some(e.ink, |d, ink| d.text_color(ink)).children(crate::places::word(|| e.label.clone())).child(e.label))
             .when_some(e.title, |d, t| d.tooltip(tip(t)))
             .when_some(act, |d, act| d.on_click(move |_, w, cx| { popups.update(cx, |p, cx| p.close(cx)); act((), w, cx) }))
             .into_any_element()

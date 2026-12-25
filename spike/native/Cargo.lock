@@ -7357,6 +7357,7 @@ dependencies = [
  "woke-tab",
  "woke-ui",
  "woke-web",
+ "woke-window",
 ]
 
 [[package]]
@@ -7821,6 +7822,7 @@ dependencies = [
  "image",
  "serde_json",
  "woke-base",
+ "woke-core",
  "woke-feature",
  "woke-ui",
 ]

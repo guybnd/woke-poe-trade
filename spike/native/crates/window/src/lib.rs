@@ -5,8 +5,10 @@
 mod desk;
 mod frame;
 pub mod place;
+mod shelf;
 
 pub use desk::{Told, Windows};
+pub use shelf::Shelf;
 pub use frame::Frame;
 
 use futures::StreamExt;
@@ -76,6 +78,8 @@ pub enum Say {
 pub struct At {
     /** The number of its entry in the settings: a player can have a tool twice. */ pub id: i64,
     pub poe2: bool,
+    /// The game's items and mods. Ask for it on every draw: it's read a moment after the start, and can get newer.
+    pub data: Shelf,
     /** Menus and lists open in here, over everything in the window. */ pub popups: Entity<Popups>,
 }
 
@@ -89,6 +93,9 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     /// Its wmType.
     const KIND: &'static str;
     fn spec(poe2: bool) -> Spec;
+    /// What its entry in the settings starts with, its keys, `anchor` and `wmTitle` too
+    /// (its `widget.ts`): an object. An entry that lacks some of it is given that.
+    fn first(_poe2: bool) -> Value { Value::Null }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head { Head::default() }
     /// Opened at a place: `{ "tab", "spot", .. }`, with the names of tab-bar/goto-targets.ts.
     fn go(&mut self, _to: &Value, _: &mut Window, _: &mut Context<Self>) {}

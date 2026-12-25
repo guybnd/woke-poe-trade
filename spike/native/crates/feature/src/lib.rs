@@ -38,6 +38,8 @@ pub trait Feature: Sized + Send + 'static {
     /// What its window and card draw from. Keep long lists in an `Arc` in it:
     /// it's made again after everything that called `cx.changed()`.
     type State: Send + Sync + 'static;
+    /// It only listens beside another of the same tools, and never gets their hotkeys.
+    const ONLY_LISTENS: bool = false;
     /// What its window, card or menu can ask for.
     type Do: Send + 'static;
 
@@ -56,6 +58,7 @@ pub trait Feature: Sized + Send + 'static {
     /// The settings were changed, here or anywhere: `cx.tool(kind)`.
     fn settings(&mut self, _cx: &mut Cx<Self>) {}
     /// One of its hotkeys: "woke-trade:3:step" is `("woke-trade", 3, "step")`.
+    /// `cx.overlay_up()` is as it was at the press.
     fn key(&mut self, _kind: &str, _id: i64, _what: &str, _cx: &mut Cx<Self>) {}
     /// What became of a line `cx.chat` sent.
     fn sent(&mut self, _id: u32, _how: Result<(), Unsent>, _cx: &mut Cx<Self>) {}
@@ -72,11 +75,14 @@ pub trait Feature: Sized + Send + 'static {
 
 /// What `told` can bring. The same names as today's page hears them by.
 pub mod topics {
-    /// An item was copied in the game: `{ "text" }`.
+    /// An item was copied in the game: `{ "text", "position": { "x", "y" } }`, where the mouse was, in
+    /// real pixels from the corner of the game's window.
     pub const ITEM: &str = "item-copied";
     /// How the last read of your character went. Whatever else the stash and
     /// sales readers tell comes as well, by their names (background/src/site).
     pub const CHARACTER: &str = "character-sync";
     /// One of the app's own windows wrote a kept file, no feature: `{ "collection", "key" }`.
     pub const DOC: &str = "doc-changed";
+    /// Newer items, mods and tables are in use for the game played now: `cx.data_root()` is another.
+    pub const DATA: &str = "new-data";
 }

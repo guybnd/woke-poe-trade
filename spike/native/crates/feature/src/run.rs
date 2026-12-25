@@ -21,7 +21,8 @@ pub(crate) enum Msg<F: Feature> {
     Played(Played),
     Prices(Arc<PriceBook>),
     Settings,
-    Key(String, i64, String),
+    /// The last: whether the overlay was open.
+    Key(String, i64, String, bool),
     Sent(u32, Result<(), Unsent>),
     Told(Arc<str>, Arc<Value>),
     Stop,
@@ -123,6 +124,7 @@ fn run<F: Feature>(handle: &Handle<F>, make: &dyn Fn() -> F, app: Arc<dyn App>, 
 }
 
 fn hear<F: Feature>(f: &mut F, m: Msg<F>, logs: &mut Logs, cx: &mut Cx<F>) {
+    cx.at_press = None;
     match m {
         Msg::Do(what) => f.act(what, cx),
         Msg::Done(then) => then(f, cx),
@@ -135,7 +137,7 @@ fn hear<F: Feature>(f: &mut F, m: Msg<F>, logs: &mut Logs, cx: &mut Cx<F>) {
         }
         Msg::Prices(book) => { cx.prices = book; f.prices(cx) }
         Msg::Settings => f.settings(cx),
-        Msg::Key(kind, id, what) => f.key(&kind, id, &what, cx),
+        Msg::Key(kind, id, what, up) => { cx.at_press = Some(up); f.key(&kind, id, &what, cx) }
         Msg::Sent(id, how) => f.sent(id, how, cx),
         Msg::Told(topic, data) => f.told(&topic, &data, cx),
         Msg::Stop => {}
