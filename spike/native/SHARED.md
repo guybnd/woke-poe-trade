@@ -163,8 +163,10 @@ impl Body for TradesWindow {
 - **`const ALONE: bool = true`** is for a card that is looked at and gone (the map check): while it's open
   no other tool is drawn, nor covers anything, neither the loot filter nor a pinned check nor a page's
   window, and opening any other tool shuts it. The others aren't shut; `shown` tells them.
-  It has no minimize button. The settings never open it by themselves (a start, a change of game): only
+  It has no minimize button, unless it says `const FOLDS: bool = true` (the map card). The settings never open it by themselves (a start, a change of game): only
   `cx.open` and its key do.
+- **Buttons under the frame**, on no ground (the map card's "Map mods" and "Close"): `Body::row_under`. Their
+  height counts as the window's, and they go while it's minimized.
 - **`const PIN: bool = true`** puts the pin in the title bar (Craft): pinned it stays on the screen while
   you play, clicks going through it to the game, and `shown` stays on; not pinned it shuts when the
   overlay goes. The window writes `pinned` and the `hide-on-blur` flag into your entry; you draw nothing.

@@ -187,10 +187,10 @@ impl AtlasWindow {
         let threads = crate::loadout::thread_counts(&x.threads);
         let none = threads.is_empty().then(|| if s.library.tree_of(x).is_empty() { "Empty" } else { "No Threads" });
         let tags = x.tags.join(" · ");
-        div().flex().w_full().items_center().gap(px(7.)).min_w_0().num(XS).text_color(DIM)
+        div().flex().w_full().items_center().gap(px(7.)).min_w_0().body(SM).text_color(DIM)
             .children(threads.into_iter().enumerate().map(|(i, t)| div().id(("thread", i)).flex().flex_none().items_center().gap(px(3.)).child(thread_picture(&t.kind, 16.)).child(t.count.to_string()).tooltip(tip(format!("{} {} Thread{}", t.count, t.kind, if t.count == 1 { "" } else { "s" })))))
             .children(none).children((!tags.is_empty()).then(|| div().min_w_0().truncate().child(tags)))
-            .children(bits::map_cost(x, s).map(|c| div().id("per-map").ml_auto().flex().flex_none().items_center().child(price(c, &s.rates)).child(div().text_color(FAINT).child("\u{a0}/ map")).tooltip(tip("What a map costs: its Threads and currency")))).into_any_element()
+            .children(bits::map_cost(x, s).map(|c| div().id("per-map").ml_auto().flex().flex_none().items_center().child(price(c, &s.rates, SM)).child(div().text_color(FAINT).child("\u{a0}/ map")).tooltip(tip("What a map costs: its Threads and currency")))).into_any_element()
     }
 }
 
@@ -220,7 +220,7 @@ impl Host for AtlasWindow {
         if s.library.is_dirty(x) { inside.push(div().placed("dirty").flex_none().size(px(7.)).rounded_full().bg(ACCENT).tooltip(tip("Unsaved tree changes: open the tree to save or discard")).into_any_element()) }
         inside.push(div().placed("name").relative().min_w_0().truncate().children(word(|| name.clone())).child(name.clone()).tooltip(tip(name)).into_any_element());
         if let Some((e, c)) = s.earned.get(&x.name).and_then(|e| Some((e, e.per_hour?))) {
-            inside.push(div().placed("earned").ml_auto().flex().flex_none().items_center().text_color(if c >= 0. { UP } else { DOWN }).child(price(c, &s.rates)).child(div().num(XS).text_color(FAINT).child("/h")).tooltip(tip(format!("Net worth: {} of this name", plural(e.runs as usize, "run")))).into_any_element())
+            inside.push(div().placed("earned").ml_auto().flex().flex_none().items_center().text_color(if c >= 0. { UP } else { DOWN }).child(price(c, &s.rates, SM)).child(div().body(SM).text_color(FAINT).child("/h")).tooltip(tip(format!("Net worth: {} of this name", plural(e.runs as usize, "run")))).into_any_element())
         }
         let small = |id: &'static str, c: char, says: &'static str, key: &'static str| bare_icon(id, c).tooltip(tip_acts(says, vec![], Some(key.into())));
         Line {

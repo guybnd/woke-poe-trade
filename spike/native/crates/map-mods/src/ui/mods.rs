@@ -44,7 +44,7 @@ fn is_danger(m: &str) -> bool {
 fn found(s: &Search, key: &str) -> Found { match s.token(key) { Some(t) => Found::By(t.to_owned().into()), None if s.dropped.iter().any(|d| d == key) => Found::Trimmed, None => Found::Not } }
 /// Over the numbers: the mod, what it adds, and what the search types for it.
 fn heads(columns: Vec<AnyElement>) -> Div {
-    div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(3.)).num(XS).text_color(FAINT).bg(PANEL_2).border_b_1().border_color(LINE)
+    div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(3.)).body(XS).text_color(FAINT).bg(PANEL_2).border_b_1().border_color(LINE)
         .child(div().flex_none().w(px(CHIP))).child(div().flex_1().child("Mod")).child(div().flex().flex_none().gap(px(8.)).children(columns))
         .child(div().id("search-column").flex_none().w(px(FOUND)).child("Search").tooltip(tip("What the stash search types for the mod")))
 }
@@ -159,11 +159,11 @@ impl MapModsWindow {
         let all: Vec<(&Preset, Rating)> = all.iter().filter(|p| Some(p.id) != leave).map(|p| (p, shared_rating(ratings, p.mods))).collect();
         let shown: Vec<_> = all.iter().filter(|p| open || p.1 != Rating::Ok).collect();
         let hidden = all.len() - shown.len();
-        let look = |id: String, r: Rating| div().placed(SharedString::from(id)).flex_none().px(px(8.)).py(px(1.)).num(SM).rounded(px(2.)).border_1().whitespace_nowrap().cursor_pointer().reach()
+        let look = |id: String, r: Rating| div().placed(SharedString::from(id)).flex_none().px(px(8.)).py(px(1.)).body(SM).rounded(px(2.)).border_1().whitespace_nowrap().cursor_pointer().reach()
             .map(|d| if r == Rating::Ok { d.text_color(DIM).border_color(LINE).bg(PANEL_2).hover(|s| s.text_color(FG)) } else { d.text_color(ink(r)).border_color(Rgba { a: 0.45, ..ink(r) }).bg(Rgba { a: 0.13, ..ink(r) }) });
         let (fold, unfold) = (n.tell.clone(), n.tell.clone());
         wrap().min_w_0()
-            .child(div().placed("presets").flex().flex_none().items_center().gap(px(5.)).mr(px(2.)).num(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).child("Presets").child(icon(if open { '\u{f077}' } else { '\u{f078}' }, px(9.)))
+            .child(div().placed("presets").flex().flex_none().items_center().gap(px(5.)).mr(px(2.)).body(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).child("Presets").child(icon(if open { '\u{f077}' } else { '\u{f078}' }, px(9.)))
                 .tooltip(tip("Groups of mods rated together")).on_click(move |_, _, _| fold(Do::Fold(!open))))
             .children(shown.into_iter().map(|&(p, r)| {
                 let words = if p.why.is_empty() { "Click: Care → Bad → off".to_owned() } else { format!("{}. Click: Care → Bad → off", p.why) };
@@ -236,7 +236,7 @@ impl MapModsWindow {
         let me = cx.weak_entity();
         let all = std::iter::once((None, "Rated first".into())).chain(SORTS.iter().map(|b| (Some(*b), b.label().into()))).collect();
         let sort = choose("sort", &self.sort, all, &self.at.popups, on(move |to: Option<Bonus>, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.sort = to; cx.notify() }); }));
-        let row = div().flex().w_full().items_center().gap(px(8.)).num(XS).text_color(DIM).child("Sort").child(sort.tooltip(tip("Order the list by what each mod adds to a map")));
+        let row = div().flex().w_full().items_center().gap(px(8.)).body(SM).text_color(DIM).child("Sort").child(sort.tooltip(tip("Order the list by what each mod adds to a map")));
         let row = row.when(b.bonuses.is_none(), |d| {
             let tell = n.tell.clone();
             d.child(pill("no-rewards", Some(WARN)).child(warn()).child("No reward numbers").tooltip(tip("The file with what each mod adds to a map didn't load"))).child(small("read-again", Some('\u{f01e}'), "Try again", false).on_click(move |_, _, _| tell(Do::Again)))
@@ -318,11 +318,11 @@ impl MapModsWindow {
     }
     /// What a Logbook and the Sagas do, and the mods an island can have.
     pub(super) fn expedition_side(&self, n: &Now) -> AnyElement {
-        let name = |s: &'static str| tipped(div().placed(s).num(SM).text_color(CURRENCY).children(word(|| s)).child(s), Named::new(s));
-        let small = || div().num(XS).line_height(px(15.5));
+        let name = |s: &'static str| tipped(div().placed(s).body(SM).text_color(CURRENCY).children(word(|| s)).child(s), Named::new(s));
+        let small = || div().body(SM).line_height(px(15.5));
         let logbooks = part(true).child(group("Logbooks")).child(div().flex().child(name(expedition::LOGBOOK)))
             .child(small().child("Reveals an Ocean Biome on the Atlas, with at least one Grand Expedition. It has no mods to check: the danger is the remnants you meet there."))
-            .child(div().flex().flex_wrap().items_center().gap(px(4.)).num(XS).text_color(DIM).child("Bad and Care remnant mods show on its price check").children(key_of(&n.own.raw["hotkey"]).map(|k| div().flex().items_center().gap(px(4.)).child("and the").child(k).child("card"))));
+            .child(div().flex().flex_wrap().items_center().gap(px(4.)).body(SM).text_color(DIM).child("Bad and Care remnant mods show on its price check").children(key_of(&n.own.raw["hotkey"]).map(|k| div().flex().items_center().gap(px(4.)).child("and the").child(k).child("card"))));
         let sagas = part(false).child(group("Sagas")).child(hint("Active in your inventory, a Saga changes your next Logbook reveal."))
             .children(expedition::SAGAS.map(|s| div().flex().flex_col().child(div().flex().child(name(s))).child(small().text_color(DIM).child(woke_price::maps::poe2::saga(s).unwrap_or_default()))));
         let island = n.s.book.as_ref().and_then(|b| b.two()).and_then(|b| b.remnants.as_ref()).map(|r| {
