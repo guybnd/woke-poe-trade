@@ -15,7 +15,7 @@ use woke_loot::tuning::Game::{self, Poe1, Poe2};
 use woke_loot::tuning::TuningId;
 use woke_loot::{GameTables, Str, cats::Cat, files, ninja, price_review as review, validate};
 use woke_net::prices::book::PriceBook;
-use woke_net::prices::trust::{CardChances, Doubt};
+use woke_net::prices::trust::Doubt;
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../..")
@@ -371,7 +371,7 @@ fn a_bad_line_is_found() {
 fn prices_from_a_poe1_download() {
     let text = std::fs::read_to_string(root().join("testing/fixtures/http/poe.ninja/poe1/api/economy/current/dense/overviews.json")).unwrap();
     let book = PriceBook::read(text, "Mirage", false, 0.0).unwrap();
-    let s = ninja::snapshot(&book, &CardChances::default(), vec![], &[]);
+    let s = ninja::snapshot(&book, vec![], &[]);
     assert_eq!((s.league.as_deref(), s.divine), (Some("Mirage"), Some(180.0)));
     let divine = s.items.iter().find(|p| p.name == "Divine Orb").unwrap();
     assert_eq!((divine.kind.as_str(), divine.gaps, divine.day1), ("Currency", Some(0.0), false));

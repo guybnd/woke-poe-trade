@@ -7740,6 +7740,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-search-rows"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "woke-core",
+ "woke-net",
+]
+
+[[package]]
 name = "woke-sessions"
 version = "0.0.0"
 dependencies = [
