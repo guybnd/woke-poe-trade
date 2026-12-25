@@ -51,7 +51,7 @@ impl Dock {
         let sheet = div().id("popup").occlude().absolute().left(x).w(width).flex().flex_col().p(px(EDGE))
             .map(|d| if up { d.bottom(screen.height - above).max_h(above - px(4.)) } else { d.top(y).max_h(room) })
             .child(super::sheet(self.set(), EDGE, 1.)).child(spot)
-            .child(div().id("inside").relative().min_h_0().p(px(if popup == Popup::Launcher { 10. } else { 4. })).overflow_y_scroll().child(inside));
+            .child(woke_ui::look::dented(div().id("inside").relative().min_h_0().p(px(if popup == Popup::Launcher { 10. } else { 4. })).overflow_y_scroll().child(inside)));
         let shut = |button| (button, cx.listener(|this: &mut Dock, _: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.close_popup(cx) }));
         let (l, r) = (shut(MouseButton::Left), shut(MouseButton::Right));
         Some(div().id("backdrop").absolute().inset_0().occlude().on_mouse_down(l.0, l.1).on_mouse_down(r.0, r.1)

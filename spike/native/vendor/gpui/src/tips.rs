@@ -1,8 +1,8 @@
 //! When a tooltip shows, when it doesn't, and where it stands: the rules of the web app's tooltips
 //! (title-tip.ts, item-tip.ts, GameTooltip.vue and help-tip.ts there), for every window.
 //!
-//! Three kinds, told apart by what the tooltip's maker says with [`tooltip_is`] while it is built:
-//! words (a button's hint), an item's own, and the card of a help mark.
+//! Four kinds, told apart by what the tooltip's maker says with [`tooltip_is`] while it is built:
+//! words (a button's hint), an item's own, the card of a help mark, and one that hangs under its thing.
 use crate::{App, Bounds, Pixels, Point, Size, Window, point, px};
 use gpui_scheduler::Instant;
 use std::cell::Cell;
@@ -22,6 +22,8 @@ pub enum TipKind {
     },
     /// A help mark's card: at once, on the mark's right.
     Help,
+    /// A card of what it hangs under, as long as the pointer is on that: at once, from its left edge.
+    Under,
 }
 
 /// Before an item's tooltip shows, and before anything is asked what it is.
@@ -155,6 +157,11 @@ pub(crate) fn place(kind: TipKind, at: Point<Pixels>, of: Bounds<Pixels>, size: 
             let right = of.right() + EDGE;
             let x = if right + size.width <= all.width - EDGE { right } else { (of.left() - EDGE - size.width).max(EDGE) };
             point(x, within(of.top() - px(4.), size.height, all.height))
+        }
+        TipKind::Under => {
+            let below = of.bottom() + px(6.);
+            let y = if below + size.height <= all.height - EDGE { below } else { (of.top() - px(6.) - size.height).max(EDGE) };
+            point(within(of.left(), size.width, all.width), y)
         }
     }
 }

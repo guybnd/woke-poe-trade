@@ -73,7 +73,7 @@ pub fn sheet(set: Set, edge: f32, z: f32) -> Div {
 }
 /// `menu` in the game's frame for what opens over a window, as today's `data-w-popup`.
 pub fn on_sheet(menu: impl IntoElement) -> Div {
-    div().relative().occlude().p(px(6.)).child(sheet(crate::look::worn(), 6., 1.)).child(menu)
+    div().relative().occlude().p(px(6.)).child(sheet(crate::look::worn(), 6., 1.)).child(crate::look::dented(menu))
 }
 
 struct Tip(SharedString);

@@ -115,7 +115,7 @@ price check has stronger words and lines than the rest of the app, and its toolt
 
 The seventeenth is `tips.patch`: when a tooltip shows, when it doesn't and where it stands, as in today's app
 (`title-tip.ts`, `item-tip.ts`, `help-tip.ts` and `GameTooltip.vue` there). `gpui/src/tips.rs` has the rules and
-the three kinds: words, an item's and a help mark's card. Who makes one says its kind with `tooltip_is`
+the four kinds: words, an item's, a help mark's card and one that hangs under its thing. Who makes one says its kind with `tooltip_is`
 (`kept::wrap` and `widgets::help_tip` do), and may say `tooltip_waits` and `tooltip_while_quiet`; what is held on
 the mouse calls `Window::quiet_tooltips`. The wheel over an item's tooltip is no longer held for it
 (`keep_tooltip_on_wheel` of `kept-tooltip.patch` is gone): a list scrolls unless the tooltip takes the wheel
