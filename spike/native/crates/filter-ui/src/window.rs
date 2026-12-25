@@ -323,7 +323,7 @@ impl Render for Editor {
             .child(div().absolute().top_0().right(px(102.)).h(px(40.)).flex().items_center().gap(px(8.)).children(opens.map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}"))))).child(info("window-keys", KEYS)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
             .child(self.ends(poe2, cx))
             .child(tour::mark("window")).child(self.tour.clone())
-            .child(div().absolute().top(px(40.)).right(px(64.)).child(self.share.clone()))
+            .child(div().absolute().top(px(40.)).right(px(102.)).child(self.share.clone()))
             .children(self.toast.clone().map(|(t, undo)| div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(
                 woke_ui::widgets::note(t, undo.map(|undo| woke_ui::widgets::undo_word("toast-undo").on_click(cx.listener(move |this, _, _, cx| { this.take_back(&undo, cx); })))).occlude())))
             .child(self.p.popups.clone())

@@ -450,7 +450,7 @@ impl Render for ItemCard {
             _ => self.body(window, cx),
         };
         let toast = self.toast.as_ref().map(|t| div().absolute().bottom(px(56.)).left_0().right_0().flex().justify_center().child(
-            woke_ui::widgets::note(t.0.clone(), None)));
+            woke_ui::widgets::note(t.0.clone(), None).occlude()));
         let (footer, banner) = (self.footer(cx), self.banner(cx));
         let (me, held, drawn) = (cx.entity().downgrade(), self.grab, self.drawn.clone());
         let follow = canvas(move |b, _, _| drawn.set(b), move |_, _, window, _| {

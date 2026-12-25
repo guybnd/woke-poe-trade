@@ -868,11 +868,13 @@ impl Play {
             // At the foot of the screen it stands clear of a row that is there.
             let foot = || row.filter(|r| r.bottom() > screen.height - far(140.)).map(|r| Bounds::new(point(screen.width / 2., r.top()), size(px(0.), r.size.height)));
             let beside = icon.or_else(|| if matches!(n.place, Place::At(..)) { None } else { foot() });
+            // About as high as it will be: lines of 38 letters beside an Undo, else 57.
+            let tall = px(24. + 20. * gpui::text_scale() * n.text.chars().count().div_ceil(if n.back.is_some() { 38 } else { 57 }) as f32);
             // Above what it is about if there's room, else below.
             let (x, y, up) = match (beside, n.place) {
-                (Some(b), _) if b.top() > far(60.) => (b.center().x, b.top() - far(6.), true),
+                (Some(b), _) if b.top() > far(10.) + tall => (b.center().x, b.top() - far(6.), true),
                 (Some(b), _) => (b.center().x, b.bottom() + far(6.), false),
-                (None, Place::At(x, y)) => (screen.width * x as f32, (screen.height * y as f32).min(screen.height - far(48.)), false),
+                (None, Place::At(x, y)) => (screen.width * x as f32, screen.height * y as f32, false),
                 (None, _) => (screen.width / 2., screen.height - far(40.), true),
             };
             let line = self.note_line(n, cx);
@@ -882,7 +884,11 @@ impl Play {
             if !up { lines.reverse() }
             // The whole of it stays on screen beside an icon near the edge.
             let left = (x - px(186.)).min(screen.width - px(376.)).max(px(4.));
-            deferred(div().absolute().left(left).w(px(372.)).flex().flex_col().items_center().gap(px(4.)).map(|d| if up { d.bottom(screen.height - y) } else { d.top(y) }).children(lines)).with_priority(3).into_any_element()
+            // They push the room between them and the screen's edge together before they leave the screen.
+            let room = |high: Pixels| div().h(high.max(px(0.))).flex_shrink(1.).min_h_0();
+            let lines = lines.into_iter().map(|l| div().flex_none().max_w_full().child(l));
+            deferred(div().absolute().left(left).w(px(372.)).top(px(4.)).bottom(px(4.)).flex().flex_col().items_center().map(|d| if up { d.justify_end() } else { d.child(room(y - px(4.))) })
+                .child(div().flex_none().w_full().flex().flex_col().items_center().gap(px(4.)).children(lines)).when(up, |d| d.child(room(screen.height - y - px(4.))))).with_priority(3).into_any_element()
         }).collect()
     }
     fn note_line(&self, n: &Note, cx: &mut Context<Self>) -> AnyElement {

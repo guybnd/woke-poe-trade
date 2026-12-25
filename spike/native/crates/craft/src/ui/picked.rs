@@ -12,7 +12,7 @@ use crate::text::s;
 use gpui::{Animation, AnimationExt as _, AnyElement, App, ScrollHandle, ScrollEvent, SharedString, Window, div, prelude::*, px, relative};
 use std::time::Duration;
 use woke_ui::look::{tall, wide};
-use woke_ui::parts::bits::{icon_button, info, words};
+use woke_ui::parts::bits::{icon_button, info};
 use woke_ui::parts::look::*;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::places::{Placed as _, spot};
@@ -170,7 +170,7 @@ pub fn bench(u: &U) -> Option<AnyElement> {
     let m = &u.b.marks;
     if m.is_empty() { return None }
     Some(div().placed("bench").flex().flex_none().items_center().gap(px(8.)).p(px(8.)).border_1().border_color(MARK).rounded(px(3.)).bg(vertical(dim(MARK, 0.1), ca(0, 0.25)))
-        .child(div().flex_none().label(MD).text_color(MARK).child("Reforging Bench")).child(small(format!("{} mark{}: {}", m.len(), s(m.len()), m.join(", "))).flex_1().min_w_0()).child(info("bench-help", &words(BENCH)))
+        .child(div().flex_none().label(MD).text_color(MARK).child("Reforging Bench")).child(small(format!("{} mark{}: {}", m.len(), s(m.len()), m.join(", "))).flex_1().min_w_0()).child(info("bench-help", BENCH))
         .child(primary("reforge").child("Reforge").on_click(u.click(|| Do::Reforge))).into_any_element())
 }
 

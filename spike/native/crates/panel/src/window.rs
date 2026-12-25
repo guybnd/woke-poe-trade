@@ -49,8 +49,8 @@ impl Panel {
 impl Panel {
     fn note_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let words = self.note.clone()?;
-        let undo = self.undo.as_ref().map(|_| woke_ui::widgets::undo_word("note-undo").occlude().on_click(cx.listener(|this, _, _, cx| this.undo_note(cx))));
-        Some(woke_ui::widgets::note(words.clone(), undo).children(woke_ui::places::word(|| format!("note {words}"))).into_any_element())
+        let undo = self.undo.as_ref().map(|_| woke_ui::widgets::undo_word("note-undo").on_click(cx.listener(|this, _, _, cx| this.undo_note(cx))));
+        Some(woke_ui::widgets::note(words.clone(), undo).occlude().children(woke_ui::places::word(|| format!("note {words}"))).into_any_element())
     }
 }
 impl Render for Panel {
