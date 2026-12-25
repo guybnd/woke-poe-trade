@@ -50,7 +50,7 @@ impl App for Fake {
     fn chat(&self, _: &str) -> u32 { 0 }
     fn search_stash(&self, _: &str) {}
     fn sound(&self, sound: Sound) { self.sounds.lock().unwrap().push(sound) }
-    fn open(&self, _: &str, _: Value) {}
+    fn open(&self, kind: &str, to: Value) { self.shown.lock().unwrap().push(json!(["open", kind, to])) }
     fn link(&self, _: &str) {}
     fn alert(&self, title: &str, body: &str) { self.told.lock().unwrap().push((title.into(), body.into())) }
     fn over(&self, what: Value) { self.shown.lock().unwrap().push(what) }
