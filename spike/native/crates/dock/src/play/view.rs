@@ -184,6 +184,7 @@ mod marks;
 #[cfg(all(test, target_os = "linux"))]
 mod marks_test;
 mod pinned;
+mod popped;
 mod typing;
 
 enum Drag { Row { grab: Point<Pixels>, from: Point<Pixels>, moving: bool }, Pin { id: Id, grab: Point<Pixels>, live: Option<super::pins::Spot> }, Fade(Id) }
@@ -975,6 +976,7 @@ impl Render for Play {
         let (row, popups) = seen.then(|| self.row(screen, window, cx)).flatten().unzip();
         let notes = self.notes(screen, window, cx);
         let menu = self.grip_layer(screen, cx);
+        let summary = self.summary(seen, window, cx);
         let pins = if seen { self.pins_drawn(screen, window, cx) } else { vec![] };
         // Only to look at: the mouse there is the game's.
         let kept = self.core.kept().filter(|_| seen).map(|k| {
@@ -983,7 +985,7 @@ impl Render for Play {
             div().absolute().left(ink.px(k.r.0)).top(ink.px(k.r.1)).w(ink.px(k.r.2)).h(ink.px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
         });
         let me = cx.entity().downgrade();
-        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(popups.into_iter().flatten()).children(notes).children(menu).child(self.popups.clone()).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx)).children(self.press_elsewhere(cx)).children(self.left_yet(cx))
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(popups.into_iter().flatten()).child(summary).children(notes).children(menu).child(self.popups.clone()).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx)).children(self.press_elsewhere(cx)).children(self.left_yet(cx))
             // Drawn after all of it was laid out.
             .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }

@@ -280,6 +280,9 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
 - A number typed on the card: `ink.box_of(name)` is the box when it's open, else draw the number with
   `ink.types(name, now)` as its click. What was typed comes once, as `act(name, text)`; the card stays meanwhile.
 - `overlay(on)` hears the overlay open and shut. `PlayEvent::Overlay` opens it with nothing new.
+- A summary that comes by itself while you play: `w.pop(id, ms)` puts it up, `Tool::pop` draws it (`Popped`:
+  title, a small word beside it, the body), `w.unpop(id)` takes it away. One at a time, in the upper middle of the
+  screen. It goes after `ms`, stays while the mouse rests on it, and never takes the keyboard. A click on it is `act("pop", "")`.
 - `w.note(id, text, undo)` says something by the icon, with Undo when `undo` names what
   `act` gets for it.
 

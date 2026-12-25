@@ -147,8 +147,8 @@ fn all_here(poe2: bool, alone: &[&str]) {
     let more: Vec<_> = ours.into_iter().filter(|o| !alone.iter().any(|a| o.starts_with(a))).collect();
     assert!(more.is_empty(), "{more:?}");
 }
-/// Only for one who signed in; only with runs saved; one mechanic is open at a time.
-const NOT_YET: [&str; 6] = ["woke-pob-builds marks", "woke-pob-builds read", "woke-pob-builds live", "woke-campaign again", "woke-run-timer clear", "woke-mechanics "];
+/// Only for one who signed in; only with runs saved; one mechanic is open at a time; the summary after a map came back here only.
+const NOT_YET: [&str; 7] = ["woke-session-analytics after", "woke-pob-builds marks", "woke-pob-builds read", "woke-pob-builds live", "woke-campaign again", "woke-run-timer clear", "woke-mechanics "];
 #[test]
 fn every_control_of_todays_tools_is_here_in_poe1() { all_here(false, &[&NOT_YET[..], &["woke-scarab-flip ", "woke-map-mods profile", "woke-map-mods profiles", "woke-map-mods gone", "woke-stacked-decks weights"]].concat()) }
 #[test]

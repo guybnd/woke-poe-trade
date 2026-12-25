@@ -6,17 +6,19 @@ use serde_json::json;
 use std::sync::Arc;
 use woke_base::time::now_ms;
 use woke_dock::play::look::{Choice, Look};
-use woke_dock::play::{Id, Ink, Tool, World};
+use woke_dock::play::{Id, Ink, Popped, Tool, World};
 use woke_feature::Handle;
 use woke_ui::parts::on;
 use woke_ui::parts::price::units_menu;
 
 const ID: Id = "session-analytics";
+/// The summary of a map stays this long.
+const STAYS: f64 = 8_000.;
 
-pub struct SessionsIcon(Handle<Sessions>);
+pub struct SessionsIcon { of: Handle<Sessions>, /** The map its summary was put up for, by when you left it. */ said: Option<i64>, /** The run of it that the mouse is on. */ bar: Option<usize> }
 impl SessionsIcon {
-    pub fn new(of: Handle<Sessions>) -> SessionsIcon { SessionsIcon(of) }
-    fn state(&self, w: &World) -> Option<Arc<State>> { self.0.state().filter(|s| s.poe2 == w.poe2()) }
+    pub fn new(of: Handle<Sessions>) -> SessionsIcon { SessionsIcon { of, said: None, bar: None } }
+    fn state(&self, w: &World) -> Option<Arc<State>> { self.of.state().filter(|s| s.poe2 == w.poe2()) }
 }
 impl Tool for SessionsIcon {
     fn id(&self) -> Id { ID }
@@ -29,12 +31,34 @@ impl Tool for SessionsIcon {
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };
-        let (popups, menus, of) = (ink.popups(), ink.popups().clone(), self.0.clone());
+        let (popups, menus, of) = (ink.popups(), ink.popups().clone(), self.of.clone());
         let card = on_top(&s, None, now_ms()).map(|(n, live)| night_card(&s, n, live, None, None, on(move |t, _, _| of.act(Do::Per(t))), popups));
         gpui::zoomed(ink.z, div().children(card).on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, _, cx| if units_menu(e.position, &menus, cx) { cx.stop_propagation() })).into_any_element()
     }
-    fn act(&mut self, act: &str, _: &str, _: &mut World) {
-        let tab = match act { "activate" | "history" => "history", "nights" => "nights", _ => return };
-        self.0.act(Do::Show(json!({ "tab": tab })));
+    fn pop(&self, w: &World, ink: &Ink) -> Option<Popped> {
+        let s = self.state(w)?;
+        Some(super::after::after(s.after.as_ref()?, &s.desk.rules, self.bar, ink))
+    }
+    fn changed(&mut self, w: &mut World) {
+        let left = self.state(w).and_then(|s| Some(s.after.as_ref()?.at));
+        if left == std::mem::replace(&mut self.said, left) { return }
+        self.bar = None;
+        match left {
+            // Made anew for a game, this hears of one that was up before.
+            Some(at) if w.now - (at as f64) < STAYS => w.pop(ID, STAYS),
+            _ => w.unpop(ID),
+        }
+    }
+    fn act(&mut self, act: &str, arg: &str, w: &mut World) {
+        let tab = match act {
+            "activate" | "history" => "history".into(),
+            "nights" => "nights".into(),
+            "pop" => match self.state(w).and_then(|s| Some(s.after.as_ref()?.run.entered_at)) { Some(at) => format!("map:{at}"), None => return },
+            "bar" => { self.bar = arg.parse().ok(); return }
+            // The next one may have it already.
+            "bar-left" => { if self.bar == arg.parse().ok() { self.bar = None } return }
+            _ => return,
+        };
+        self.of.act(Do::Show(json!({ "tab": tab })));
     }
 }

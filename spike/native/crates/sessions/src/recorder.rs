@@ -10,7 +10,7 @@ use woke_play::areas::Rules;
 use woke_clock::line_time;
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum Out { /** A play session is over. */ Night(Draft), /** A map is over. */ Map(MapRun), Death(Death), Entered(Entry) }
+pub enum Out { /** A play session is over. */ Night(Draft), /** A map is over. */ Map(MapRun), /** You came out of a map, just now. It may go on. */ Left(MapRun), Death(Death), Entered(Entry) }
 
 /// How far the log was read before: lines from until then count for nothing again.
 #[derive(Clone, Copy, Debug, Default)]
@@ -43,6 +43,7 @@ impl Recorder {
             self.death(r, l, at, out);
             self.night(r, l, at, out);
             self.map(r, l, at, out);
+            out.extend(self.maps.just_left().cloned().map(Out::Left));
         }
     }
     /// Ends a session that has been quiet long enough.

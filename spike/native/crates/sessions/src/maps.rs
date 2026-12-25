@@ -90,12 +90,14 @@ pub struct MapLog {
     pub current: Option<MapRun>,
     pub char: Option<Character>,
     in_map: bool,
+    /// The last line took you out of it, to somewhere that is no part of a map.
+    out: bool,
     /// The next "You have entered" names the map just generated.
     naming: bool,
     log: PlayLog,
     who: Me,
 }
-impl Default for MapLog { fn default() -> MapLog { MapLog { current: None, char: None, in_map: false, naming: false, log: PlayLog::new(Counts::Story), who: Me::default() } } }
+impl Default for MapLog { fn default() -> MapLog { MapLog { current: None, char: None, in_map: false, out: false, naming: false, log: PlayLog::new(Counts::Story), who: Me::default() } } }
 impl MapLog {
     /// Time of the last line read.
     pub fn last_at(&self) -> i64 { self.log.last_at.unwrap_or(0) }
@@ -103,6 +105,7 @@ impl MapLog {
     /// One line. The maps that ended with it (one after a long gap, one as the next began).
     pub fn feed(&mut self, r: &Rules, text: &str, at: i64, said: Option<&Said>) -> Vec<MapRun> {
         let mut done = vec![];
+        self.out = false;
         let last = self.last_at();
         // It ended with the last line, not whenever the next one comes.
         if last != 0 && at - last >= GAP { done.extend(self.finish(last)) }
@@ -132,7 +135,7 @@ impl MapLog {
                         }
                         self.in_map = true;
                     }
-                    _ => self.leave(at),
+                    _ => { self.out = self.in_map; self.leave(at) }
                 }
             }
             Some(Said::Zone(name)) => {
@@ -167,6 +170,10 @@ impl MapLog {
         }
         done
     }
+    /// The map you came out of: it can still be gone back into, so it isn't saved yet.
+    pub fn left(&self) -> Option<&MapRun> { self.current.as_ref().filter(|_| !self.in_map) }
+    /// The same, when the last line was the one that took you out.
+    pub fn just_left(&self) -> Option<&MapRun> { self.left().filter(|_| self.out) }
     fn is_me(&mut self, name: &str) -> bool {
         self.who.name = self.char.as_ref().map(|c| c.name.clone());
         self.who.seen(name)
@@ -186,19 +193,23 @@ impl MapLog {
 }
 fn run_on(c: &mut MapRun, name: &str, class: Option<String>, level: Option<i64>) { (c.char, c.class_name, c.char_level) = (Some(name.into()), class, level) }
 
-/// Newest first, one copy per instance: going back into a saved one after a
-/// long break adds to it. A visit inside the time saved for it was saved
-/// before (the log read again after a restart), and adds nothing.
-pub fn keep(mut list: Vec<MapRun>, run: MapRun) -> Vec<MapRun> {
-    let merged = match list.iter().find(|m| m.key == run.key) {
-        Some(old) if run.entered_at > old.entered_at && run.left_at <= old.left_at => return list,
+/// The whole of a map: this visit, and those saved of it before. None: that has this one in it.
+pub fn with_before(list: &[MapRun], run: MapRun) -> Option<MapRun> {
+    Some(match list.iter().find(|m| m.key == run.key) {
+        Some(old) if run.entered_at > old.entered_at && run.left_at <= old.left_at => return None,
         Some(old) if old.entered_at != run.entered_at => {
             let mut npcs = old.npcs.clone();
             for n in run.npcs { if !npcs.contains(&n) { npcs.push(n) } }
             MapRun { left_at: old.left_at.max(run.left_at), map_ms: old.map_ms + run.map_ms, deaths: old.deaths + run.deaths, npcs, levels_gained: old.levels_gained + run.levels_gained, ..old.clone() }
         }
         _ => run,
-    };
+    })
+}
+/// Newest first, one copy per instance: going back into a saved one after a
+/// long break adds to it. A visit inside the time saved for it was saved
+/// before (the log read again after a restart), and adds nothing.
+pub fn keep(mut list: Vec<MapRun>, run: MapRun) -> Vec<MapRun> {
+    let Some(merged) = with_before(&list, run) else { return list };
     list.retain(|m| m.key != merged.key);
     list.insert(0, merged);
     list.sort_by_key(|m| std::cmp::Reverse(m.entered_at));

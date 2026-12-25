@@ -189,7 +189,8 @@ impl woke_net::client::Clock for Clock { fn now(&self) -> f64 { self.0.elapsed()
 
 struct Play { r: Run, app: Arc<Fake>, all: Arc<Features>, h: Handle<Sessions>, poe2: bool }
 impl Play {
-    fn new(out: PathBuf, poe2: bool, lines: Vec<String>, old: Vec<Value>, more: Value) -> Play {
+    fn new(out: PathBuf, poe2: bool, lines: Vec<String>, old: Vec<Value>, more: Value) -> Play { Play::on((1280., 900.), out, poe2, lines, old, more) }
+    fn on(screen: (f32, f32), out: PathBuf, poe2: bool, lines: Vec<String>, old: Vec<Value>, more: Value) -> Play {
         let app = Arc::new(Fake::default());
         let mut entry = <SessionsWindow as woke_window::Body>::first(poe2);
         for (k, v) in json!({ "wmId": 3, "wmType": KIND, "wmWants": "show", "unit": "div" }).as_object().unwrap().iter().chain(more.as_object().unwrap()) { entry[k] = v.clone() }
@@ -219,7 +220,7 @@ impl Play {
         all.log_opened(Opened { path: "a".into(), poe2, id: 1, at: live });
         let mine = h.clone();
         woke_ui::parts::price::set_units(Some(std::rc::Rc::new(Unit { app: app.clone(), poe2 })));
-        let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, (1280., 900.), vec![entry], move |a| a.add(move |at, w, cx| SessionsWindow::new(h.clone(), decks.clone(), at, w, cx)));
+        let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, screen, vec![entry], move |a| a.add(move |at, w, cx| SessionsWindow::new(h.clone(), decks.clone(), at, w, cx)));
         let client = woke_net::Client::with(woke_net::client::ClientOptions { poe2, ..Default::default() }, Box::new(Off), Box::new(Clock(Instant::now())));
         let prices = Arc::new(woke_net::prices::store::Prices::new(&client, std::env::temp_dir().join("woke-sessions-window"), public().join("data"), || {}));
         if !poe2 {
@@ -261,6 +262,9 @@ pub fn main() {
         let mut p = Play::new(out.clone(), poe2, lines, farming(poe2), json!({}));
         steps(&mut p);
         icon(&mut p);
+        std::mem::forget(p);
+        let mut p = Play::on((1920., 1080.), out.clone(), poe2, vec![], vec![], json!({}));
+        after(&mut p);
         println!("{}: all steps", p.r.tag);
         std::mem::forget(p);
     }
@@ -470,6 +474,77 @@ fn say(t: i64) -> String {
     let (y, m, d) = local_date(t);
     let day = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][woke_base::time::days_from_civil(y, m, d).rem_euclid(7) as usize];
     format!("{day} {d} {}", ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(m - 1) as usize])
+}
+
+/// The game behind the icons: a real picture of it where there is one (PoE 1).
+struct Behind { game: Option<Arc<gpui::RenderImage>>, dock: gpui::Entity<Dock> }
+impl gpui::Render for Behind {
+    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+        use gpui::prelude::*;
+        gpui::div().absolute().inset_0().bg(gpui::rgb(0x20242a)).children(self.game.clone().map(|g| gpui::img(g).absolute().top_0().left_0().size_full())).child(self.dock.clone())
+    }
+}
+/// The summary of a map, as you come out of it: drawn, clear of what you play by, and a click on it.
+fn after(p: &mut Play) {
+    use gpui::AppContext as _;
+    let (id, name, other) = if p.poe2 { ("MapRiverhold", "Riverhold", ("MapSump", "Sump")) } else { ("MapWorldsStrand", "Strand", ("MapWorldsDunes", "Dunes")) };
+    let level = if p.poe2 { 79 } else { 83 };
+    let entered = |n: &str| if p.poe2 { format!("[SCENE] Set Source [{n}]") } else { format!(": You have entered {n}.") };
+    let from = now_ms() / 1000 * 1000 - 40 * MIN;
+    let (mut lines, mut t) = (vec![], from);
+    for (i, secs) in [231, 198, 305, 187, 244].into_iter().enumerate() {
+        let (id, name) = if i == 4 { other } else { (id, name) };
+        lines.extend([at(t, &area(id, level, 40 + i as i64)), at(t + 1000, &entered(name)), at(t + secs * 1000, &area("HideoutFelled", 60, 1))]);
+        t += secs * 1000 + 60_000;
+    }
+    let last = t;
+    let more = if p.poe2 { vec!["Alva: We're not alone."] } else { vec!["Einhar, Beastmaster: Ha! You are captured, stupid beast.", "Sister Cassia: Watch out!"] };
+    lines.extend([at(t, &area(id, level, 60)), at(t + 1000, &entered(name))]);
+    lines.extend(more.iter().map(|m| at(t + 20_000, m)));
+    lines.extend([at(t + 60_000, ": Zed (Slayer) is now level 90"), at(t + 90_000, ": Zed has been slain.")]);
+    p.all.log_lines("a", &lines, |l| line_time(l), 5);
+    p.until("in the map", |s, _| s.maps.len() == 5 && s.after.is_none());
+
+    let h = p.h.clone();
+    let game = (!p.poe2).then(|| {
+        let mut g = image::open(repo().join("testing/fixtures/screens/frames/hideout.jpg")).unwrap().into_rgba8();
+        for p in g.chunks_exact_mut(4) { p.swap(0, 2) }
+        Arc::new(gpui::RenderImage::new(vec![image::Frame::new(g)]))
+    });
+    let set = Settings::new(if p.poe2 { Game::Poe2 } else { Game::Poe1 }, json!({ "widgets": [{ "wmId": 3, "wmType": KIND }] }));
+    let d = p.r.with(|s, _, cx| {
+        s.order.clear();
+        let d = cx.new(|cx| { let mut d = Dock::new(std::rc::Rc::new(std::cell::RefCell::new(set)), 0., cx); d.add(&h, |h, _| Some(Box::new(SessionsIcon::new(h))), cx); d.state(true, false, false, cx); d });
+        s.over = Some(cx.new(|_| Behind { game, dock: d.clone() }).into());
+        d
+    });
+    p.r.settle();
+    assert!(p.r.find("summary").is_none());
+    p.all.log_lines("a", &[at(t + 172_000, &area("HideoutFelled", 60, 1))], |l| line_time(l), 1);
+    p.until("left", |s, _| s.after.is_some());
+    let a = p.h.state().unwrap().after.clone().unwrap();
+    assert_eq!((a.runs.len(), a.run.map_ms, a.run.deaths, a.run.levels_gained, a.last.as_ref().unwrap().0.as_str()), (5, 172_000, 1, 1, other.1));
+    let b = p.r.wait("summary");
+    p.r.shot("after");
+    // In the middle, and nowhere near what is at the foot of the screen or at its edges.
+    assert!((f32::from(b.center().x) - 960.).abs() < 1. && b.top() > px(200.) && b.bottom() < px(1080. * 0.72) && b.size.width == px(400.), "{b:?}");
+    let on = |p: &mut Play, over: bool| { let d = d.clone(); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.mouse_over(&over.then_some(Spot::Pop.number()).into_iter().collect::<Vec<_>>(), cx))); p.r.settle() };
+    // The mouse came a while after it, and rests: a bar says which run it was.
+    std::thread::sleep(Duration::from_millis(450));
+    on(p, true);
+    std::thread::sleep(Duration::from_millis(300));
+    p.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| { let now = c.world.now; c.tick(now) })));
+    for i in [1, 2] { let b = p.r.at(&format!("after-bar-{i}")).center(); p.r.hover(b); p.r.settle() }
+    p.r.shot("after-bar");
+    p.r.click("summary");
+    p.until("Sessions, at that map", |_, a| *a.opened.lock().unwrap() == [(KIND.to_string(), json!({ "tab": format!("map:{last}") }))]);
+    p.r.gone("summary");
+    // Its row is there before the next map begins.
+    p.r.with(|s, _, _| s.over = None);
+    p.r.open(0, Some(json!({ "tab": format!("map:{last}") })));
+    p.r.wait(&format!("map-{last}"));
+    p.r.wait("fate");
+    p.r.shot("after-opened");
 }
 
 /// Over the game: the icon while a session goes on, and its card.
