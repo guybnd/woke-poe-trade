@@ -136,9 +136,11 @@ pub(crate) fn plaque_left(f: &Frame, league: &str, window: &Window) -> f32 {
     f.width / 2. - (text_width(&title(league).0, LG, window) + 12.).max(least) / 2. - 30.
 }
 
-pub(crate) fn bar_button(id: &'static str, sign: char, on: bool) -> gpui::Stateful<Div> {
+pub(crate) fn bar_button(id: &'static str, sign: char, on: bool) -> gpui::Stateful<Div> { bar_sign(id, sign, on, 1.) }
+/// The same, `strong` while the mouse isn't on it.
+fn bar_sign(id: &'static str, sign: char, on: bool, strong: f32) -> gpui::Stateful<Div> {
     div().placed(id).size(px(24.)).flex().flex_none().items_center().justify_center().cursor_pointer().text_color(if on { c(0xf0dcb2) } else { c(0xb39a73) })
-        .hover(|s| s.text_color(c(0xf0dcb2))).child(icon(sign, px(12.)))
+        .opacity(strong).hover(|s| s.opacity(1.).text_color(c(0xf0dcb2))).child(icon(sign, px(12.)))
 }
 
 /// The window round `content`. `left` follows the pin in the title bar, `right` stands before the look menu,
@@ -184,7 +186,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
                     cx.notify();
                 }))))
         .child(div().absolute().top(px(6.)).left(px(58.)).flex().items_center().gap(px(4.)).occlude()
-            .child(bar_button("pin", '\u{f08d}', pinned)
+            .child(bar_sign("pin", '\u{f08d}', false, if pinned { 1. } else { 0.6 })
                 .tooltip(tip(pin_help))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Pin))))
             .when(moved, |d| d.child(bar_button("dock", '\u{f0db}', false).tooltip(tip("Back to the side of the screen")).on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Dock)))))

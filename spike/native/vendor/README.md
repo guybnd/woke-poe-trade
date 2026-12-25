@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus fourteen changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus fifteen changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -100,4 +100,7 @@ Apply it after `bars.patch`, whose `floats` it holds as well.
 The fourteenth is `keep-scrolled.patch`: `Window::keep_scrolled` names views whose lists stay scrolled while they
 aren't drawn. GPUI forgets a list's offset after one frame without it, unless the view keeps a handle. The tools' windows
 go out of sight under a price check and with the overlay, and come back as they were left; `crates/window/tests/scrolled.rs`
-proves it. Apply it last.
+proves it.
+
+The fifteenth is `tooltip-colors.patch`: `Palette::not_in_tooltips` keeps a part's colours out of its tooltips. The
+price check has stronger words and lines than the rest of the app, and its tooltips are the app's. Apply it last.

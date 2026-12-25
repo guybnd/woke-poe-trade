@@ -25,6 +25,7 @@ use woke_panel::related::{CARD_GAP, Folds, Side as SideList};
 
 use woke_price::filters::{Check, Options, create_presets};
 use woke_price::tables::Tables;
+use woke_ui::look;
 use woke_ui::theme::*;
 
 const DAY: f64 = 86_400_000.;
@@ -333,20 +334,21 @@ impl Shop {
 
 /// The window's inside, or bare ground for what floats beside it.
 struct Stage { parts: Vec<Part>, inside: bool }
-enum Part { Row(f32, Vec<AnyView>), View(AnyView), Window(AnyView), Wide(AnyView, f32), Stack(About, f64), Text(String) }
+enum Part { Row(f32, Vec<AnyView>), /** Checks and their lists, in the price check's colours. */ Checks(f32, Vec<AnyView>), View(AnyView), Window(AnyView), Wide(AnyView, f32), Stack(About, f64), Text(String) }
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let parts: Vec<AnyElement> = self.parts.iter().map(|p| match p {
             Part::View(v) => v.clone().into_any_element(),
             Part::Row(gap, of) => div().flex().items_start().h_full().gap(px(*gap)).children(of.iter().cloned()).into_any_element(),
-            Part::Window(v) => div().w(px(woke_panel::WIDTH)).h_full().child(v.clone()).into_any_element(),
-            Part::Wide(v, width) => div().w(px(*width)).h_full().child(v.clone()).into_any_element(),
+            Part::Checks(gap, of) => look::check(1., div().flex().items_start().h_full().gap(px(*gap)).children(of.iter().cloned())).into_any_element(),
+            Part::Window(v) => div().w(px(woke_panel::WIDTH)).h_full().child(look::check(1., v.clone())).into_any_element(),
+            Part::Wide(v, width) => div().w(px(*width)).h_full().child(look::check(1., v.clone())).into_any_element(),
             Part::Stack(a, n) => stack_value(a, *n).unwrap_or_else(|| div().child("no stack line").into_any_element()),
             Part::Text(t) => div().num(XS).text_color(FAINT).my(px(6.)).children(t.lines().map(|l| div().child(l.to_string()))).into_any_element(),
         }).collect();
         let ground = div().size_full().bg(rgb(0x30363c)).text_color(FG).font_family("Inter");
         if self.inside {
-            ground.child(div().w(px(woke_panel::WIDTH)).h_full().overflow_hidden().bg(PANEL_SOLID).px(px(28.)).py(px(12.)).children(parts))
+            ground.child(look::check(1., div().w(px(woke_panel::WIDTH)).h_full().overflow_hidden().bg(PANEL_SOLID).px(px(28.)).py(px(12.)).children(parts)))
         } else {
             ground.p(px(20.)).flex().flex_wrap().items_start().content_start().gap(px(24.)).children(parts)
         }
@@ -932,7 +934,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             }
             if name == "side-said" { list.update(cx, |l, cx| l.say("Watching Kaom's Heart".into(), Some(std::rc::Rc::new(|_| {})), cx)) }
             let list: AnyView = list.into();
-            (vec![Part::Row(0., if right { vec![list, window] } else { vec![window, list] })], false)
+            (vec![Part::Checks(0., if right { vec![list, window] } else { vec![window, list] })], false)
         }));
     }
     // The instant card with its lists.
@@ -959,7 +961,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
         add(name, (960., height), 2500, Box::new(move |_, cx| {
             let lists = items.iter().map(|i| side(made(&shop, i), &kept, false, cx).into()).collect();
-            (vec![Part::Row(20., lists)], false)
+            (vec![Part::Checks(20., lists)], false)
         }));
     }
 
