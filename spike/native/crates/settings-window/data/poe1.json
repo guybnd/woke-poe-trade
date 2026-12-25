@@ -3038,6 +3038,1252 @@
   }
  ],
  "runes": [],
+ "flips": [
+  {
+   "id": "threads",
+   "name": "Threads",
+   "noun": "thread",
+   "source": "None measured",
+   "items": [
+    {
+     "name": "Abyss Thread",
+     "short": "Abyss",
+     "group": "",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Bestiary Thread",
+     "short": "Bestiary",
+     "group": "",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Betrayal Thread",
+     "short": "Betrayal",
+     "group": "",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Blight Thread",
+     "short": "Blight",
+     "group": "",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Breach Thread",
+     "short": "Breach",
+     "group": "",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Expedition Thread",
+     "short": "Expedition",
+     "group": "",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Incursion Thread",
+     "short": "Incursion",
+     "group": "",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Legion Thread",
+     "short": "Legion",
+     "group": "",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Ritual Thread",
+     "short": "Ritual",
+     "group": "",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Ultimatum Thread",
+     "short": "Ultimatum",
+     "group": "",
+     "weight": 1,
+     "estimate": true
+    }
+   ]
+  },
+  {
+   "id": "catalysts",
+   "name": "Catalysts",
+   "noun": "catalyst",
+   "source": "PoeData 3.25",
+   "items": [
+    {
+     "name": "Abrasive Catalyst",
+     "short": "Abrasive",
+     "group": "",
+     "weight": 0.14403,
+     "estimate": false
+    },
+    {
+     "name": "Accelerating Catalyst",
+     "short": "Accelerating",
+     "group": "",
+     "weight": 0.014914,
+     "estimate": false
+    },
+    {
+     "name": "Fertile Catalyst",
+     "short": "Fertile",
+     "group": "",
+     "weight": 0.035128,
+     "estimate": false
+    },
+    {
+     "name": "Imbued Catalyst",
+     "short": "Imbued",
+     "group": "",
+     "weight": 0.14209,
+     "estimate": false
+    },
+    {
+     "name": "Intrinsic Catalyst",
+     "short": "Intrinsic",
+     "group": "",
+     "weight": 0.28835,
+     "estimate": false
+    },
+    {
+     "name": "Noxious Catalyst",
+     "short": "Noxious",
+     "group": "",
+     "weight": 0.14305,
+     "estimate": false
+    },
+    {
+     "name": "Prismatic Catalyst",
+     "short": "Prismatic",
+     "group": "",
+     "weight": 0.034007,
+     "estimate": false
+    },
+    {
+     "name": "Tempering Catalyst",
+     "short": "Tempering",
+     "group": "",
+     "weight": 0.032997,
+     "estimate": false
+    },
+    {
+     "name": "Turbulent Catalyst",
+     "short": "Turbulent",
+     "group": "",
+     "weight": 0.15105,
+     "estimate": false
+    },
+    {
+     "name": "Unstable Catalyst",
+     "short": "Unstable",
+     "group": "",
+     "weight": 0.0144,
+     "estimate": false
+    }
+   ]
+  },
+  {
+   "id": "delirium",
+   "name": "Delirium",
+   "noun": "orb",
+   "source": "PoeData 3.22",
+   "items": [
+    {
+     "name": "Armoursmith's Delirium Orb",
+     "short": "Armoursmith's",
+     "group": "",
+     "weight": 0.12239,
+     "estimate": false
+    },
+    {
+     "name": "Blacksmith's Delirium Orb",
+     "short": "Blacksmith's",
+     "group": "",
+     "weight": 0.11569,
+     "estimate": false
+    },
+    {
+     "name": "Blighted Delirium Orb",
+     "short": "Blighted",
+     "group": "",
+     "weight": 0.032788,
+     "estimate": false
+    },
+    {
+     "name": "Cartographer's Delirium Orb",
+     "short": "Cartographer's",
+     "group": "",
+     "weight": 0.029854,
+     "estimate": false
+    },
+    {
+     "name": "Diviner's Delirium Orb",
+     "short": "Diviner's",
+     "group": "",
+     "weight": 0.058411,
+     "estimate": false
+    },
+    {
+     "name": "Fine Delirium Orb",
+     "short": "Fine",
+     "group": "",
+     "weight": 0.12635,
+     "estimate": false
+    },
+    {
+     "name": "Jeweller's Delirium Orb",
+     "short": "Jeweller's",
+     "group": "",
+     "weight": 0.10164,
+     "estimate": false
+    },
+    {
+     "name": "Singular Delirium Orb",
+     "short": "Singular",
+     "group": "",
+     "weight": 0.024527,
+     "estimate": false
+    },
+    {
+     "name": "Thaumaturge's Delirium Orb",
+     "short": "Thaumaturge's",
+     "group": "",
+     "weight": 0.028411,
+     "estimate": false
+    },
+    {
+     "name": "Threaded Delirium Orb",
+     "short": "Threaded",
+     "group": "",
+     "weight": 0.035405,
+     "estimate": false
+    },
+    {
+     "name": "Whispering Delirium Orb",
+     "short": "Whispering",
+     "group": "",
+     "weight": 0.050956,
+     "estimate": false
+    }
+   ]
+  },
+  {
+   "id": "fossils",
+   "name": "Fossils",
+   "noun": "fossil",
+   "source": "PoeData 3.19",
+   "items": [
+    {
+     "name": "Aberrant Fossil",
+     "short": "Aberrant",
+     "group": "",
+     "weight": 0.10568,
+     "estimate": false
+    },
+    {
+     "name": "Aetheric Fossil",
+     "short": "Aetheric",
+     "group": "",
+     "weight": 0.02466,
+     "estimate": false
+    },
+    {
+     "name": "Bloodstained Fossil",
+     "short": "Bloodstained",
+     "group": "",
+     "weight": 0.00083993,
+     "estimate": false
+    },
+    {
+     "name": "Bound Fossil",
+     "short": "Bound",
+     "group": "",
+     "weight": 0.020665,
+     "estimate": false
+    },
+    {
+     "name": "Corroded Fossil",
+     "short": "Corroded",
+     "group": "",
+     "weight": 0.022182,
+     "estimate": false
+    },
+    {
+     "name": "Deft Fossil",
+     "short": "Deft",
+     "group": "",
+     "weight": 0.022545,
+     "estimate": false
+    },
+    {
+     "name": "Dense Fossil",
+     "short": "Dense",
+     "group": "",
+     "weight": 0.10766,
+     "estimate": false
+    },
+    {
+     "name": "Faceted Fossil",
+     "short": "Faceted",
+     "group": "",
+     "weight": 0.00087601,
+     "estimate": false
+    },
+    {
+     "name": "Fractured Fossil",
+     "short": "Fractured",
+     "group": "",
+     "weight": 0.0013165,
+     "estimate": false
+    },
+    {
+     "name": "Frigid Fossil",
+     "short": "Frigid",
+     "group": "",
+     "weight": 0.10189,
+     "estimate": false
+    },
+    {
+     "name": "Fundamental Fossil",
+     "short": "Fundamental",
+     "group": "",
+     "weight": 0.021471,
+     "estimate": false
+    },
+    {
+     "name": "Gilded Fossil",
+     "short": "Gilded",
+     "group": "",
+     "weight": 0.0025905,
+     "estimate": false
+    },
+    {
+     "name": "Glyphic Fossil",
+     "short": "Glyphic",
+     "group": "",
+     "weight": 0.0010975,
+     "estimate": false
+    },
+    {
+     "name": "Hollow Fossil",
+     "short": "Hollow",
+     "group": "",
+     "weight": 0.0016703,
+     "estimate": false
+    },
+    {
+     "name": "Jagged Fossil",
+     "short": "Jagged",
+     "group": "",
+     "weight": 0.11438,
+     "estimate": false
+    },
+    {
+     "name": "Lucent Fossil",
+     "short": "Lucent",
+     "group": "",
+     "weight": 0.021891,
+     "estimate": false
+    },
+    {
+     "name": "Metallic Fossil",
+     "short": "Metallic",
+     "group": "",
+     "weight": 0.11374,
+     "estimate": false
+    },
+    {
+     "name": "Opulent Fossil",
+     "short": "Opulent",
+     "group": "",
+     "weight": 0.0034039,
+     "estimate": false
+    },
+    {
+     "name": "Prismatic Fossil",
+     "short": "Prismatic",
+     "group": "",
+     "weight": 0.020641,
+     "estimate": false
+    },
+    {
+     "name": "Pristine Fossil",
+     "short": "Pristine",
+     "group": "",
+     "weight": 0.11752,
+     "estimate": false
+    },
+    {
+     "name": "Sanctified Fossil",
+     "short": "Sanctified",
+     "group": "",
+     "weight": 0.00067183,
+     "estimate": false
+    },
+    {
+     "name": "Scorched Fossil",
+     "short": "Scorched",
+     "group": "",
+     "weight": 0.10242,
+     "estimate": false
+    },
+    {
+     "name": "Serrated Fossil",
+     "short": "Serrated",
+     "group": "",
+     "weight": 0.023604,
+     "estimate": false
+    },
+    {
+     "name": "Shuddering Fossil",
+     "short": "Shuddering",
+     "group": "",
+     "weight": 0.02646,
+     "estimate": false
+    },
+    {
+     "name": "Tangled Fossil",
+     "short": "Tangled",
+     "group": "",
+     "weight": 0.0021763,
+     "estimate": false
+    }
+   ]
+  },
+  {
+   "id": "essences",
+   "name": "Essences",
+   "noun": "essence",
+   "source": "PoeData 3.20",
+   "items": [
+    {
+     "name": "Deafening Essence of Anger",
+     "short": "Deafening Anger",
+     "group": "",
+     "weight": 0.049908,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Anguish",
+     "short": "Deafening Anguish",
+     "group": "",
+     "weight": 0.058716,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Contempt",
+     "short": "Deafening Contempt",
+     "group": "",
+     "weight": 0.048767,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Doubt",
+     "short": "Deafening Doubt",
+     "group": "",
+     "weight": 0.05263152631578947,
+     "estimate": true
+    },
+    {
+     "name": "Deafening Essence of Dread",
+     "short": "Deafening Dread",
+     "group": "",
+     "weight": 0.046211,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Envy",
+     "short": "Deafening Envy",
+     "group": "",
+     "weight": 0.049584,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Fear",
+     "short": "Deafening Fear",
+     "group": "",
+     "weight": 0.057418,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Greed",
+     "short": "Deafening Greed",
+     "group": "",
+     "weight": 0.050335,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Hatred",
+     "short": "Deafening Hatred",
+     "group": "",
+     "weight": 0.059749,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Loathing",
+     "short": "Deafening Loathing",
+     "group": "",
+     "weight": 0.056913,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Misery",
+     "short": "Deafening Misery",
+     "group": "",
+     "weight": 0.051006,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Rage",
+     "short": "Deafening Rage",
+     "group": "",
+     "weight": 0.055791,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Scorn",
+     "short": "Deafening Scorn",
+     "group": "",
+     "weight": 0.052403,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Sorrow",
+     "short": "Deafening Sorrow",
+     "group": "",
+     "weight": 0.048253,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Spite",
+     "short": "Deafening Spite",
+     "group": "",
+     "weight": 0.048866,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Suffering",
+     "short": "Deafening Suffering",
+     "group": "",
+     "weight": 0.051522,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Torment",
+     "short": "Deafening Torment",
+     "group": "",
+     "weight": 0.054748,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Woe",
+     "short": "Deafening Woe",
+     "group": "",
+     "weight": 0.064672,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Wrath",
+     "short": "Deafening Wrath",
+     "group": "",
+     "weight": 0.045023,
+     "estimate": false
+    },
+    {
+     "name": "Deafening Essence of Zeal",
+     "short": "Deafening Zeal",
+     "group": "",
+     "weight": 0.050114,
+     "estimate": false
+    }
+   ]
+  },
+  {
+   "id": "runegrafts",
+   "name": "Runegrafts",
+   "noun": "runegraft",
+   "source": "PoeData 3.27",
+   "items": [
+    {
+     "name": "Runegraft of Bellows",
+     "short": "Bellows",
+     "group": "",
+     "weight": 0.08058,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of Blasphemy",
+     "short": "Blasphemy",
+     "group": "",
+     "weight": 0.079075,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of Connection",
+     "short": "Connection",
+     "group": "",
+     "weight": 0.04761897619047619,
+     "estimate": true
+    },
+    {
+     "name": "Runegraft of Consecration",
+     "short": "Consecration",
+     "group": "",
+     "weight": 0.04761897619047619,
+     "estimate": true
+    },
+    {
+     "name": "Runegraft of Fury",
+     "short": "Fury",
+     "group": "",
+     "weight": 0.04761897619047619,
+     "estimate": true
+    },
+    {
+     "name": "Runegraft of Gemcraft",
+     "short": "Gemcraft",
+     "group": "",
+     "weight": 0.0053892,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of Loyalty",
+     "short": "Loyalty",
+     "group": "",
+     "weight": 0.028324,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of Quaffing",
+     "short": "Quaffing",
+     "group": "",
+     "weight": 0.076199,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of Rallying",
+     "short": "Rallying",
+     "group": "",
+     "weight": 0.04761897619047619,
+     "estimate": true
+    },
+    {
+     "name": "Runegraft of Refraction",
+     "short": "Refraction",
+     "group": "",
+     "weight": 0.054237,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of Restitching",
+     "short": "Restitching",
+     "group": "",
+     "weight": 0.07491,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of Resurgence",
+     "short": "Resurgence",
+     "group": "",
+     "weight": 0.04761897619047619,
+     "estimate": true
+    },
+    {
+     "name": "Runegraft of Rotblood",
+     "short": "Rotblood",
+     "group": "",
+     "weight": 0.04761897619047619,
+     "estimate": true
+    },
+    {
+     "name": "Runegraft of Stability",
+     "short": "Stability",
+     "group": "",
+     "weight": 0.0024055,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of Suffering",
+     "short": "Suffering",
+     "group": "",
+     "weight": 0.04761897619047619,
+     "estimate": true
+    },
+    {
+     "name": "Runegraft of the Agile",
+     "short": "Agile",
+     "group": "",
+     "weight": 0.04761897619047619,
+     "estimate": true
+    },
+    {
+     "name": "Runegraft of the Angler",
+     "short": "Angler",
+     "group": "",
+     "weight": 0,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of the Bound",
+     "short": "Bound",
+     "group": "",
+     "weight": 0.059394,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of the Combatant",
+     "short": "Combatant",
+     "group": "",
+     "weight": 0.074241,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of the Fortress",
+     "short": "Fortress",
+     "group": "",
+     "weight": 0.05402,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of the Imbued",
+     "short": "Imbued",
+     "group": "",
+     "weight": 0.04761897619047619,
+     "estimate": true
+    },
+    {
+     "name": "Runegraft of the Jeweller",
+     "short": "Jeweller",
+     "group": "",
+     "weight": 0.08276,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of the Novamark",
+     "short": "Novamark",
+     "group": "",
+     "weight": 0.049366,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of the River",
+     "short": "River",
+     "group": "",
+     "weight": 0.078234,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of the Sinistral",
+     "short": "Sinistral",
+     "group": "",
+     "weight": 0.083391,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of the Soulwick",
+     "short": "Soulwick",
+     "group": "",
+     "weight": 0.0083963,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of the Spellbound",
+     "short": "Spellbound",
+     "group": "",
+     "weight": 0.04761897619047619,
+     "estimate": true
+    },
+    {
+     "name": "Runegraft of the Warp",
+     "short": "Warp",
+     "group": "",
+     "weight": 0.027064,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of the Witchmark",
+     "short": "Witchmark",
+     "group": "",
+     "weight": 0.0042755,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of Time",
+     "short": "Time",
+     "group": "",
+     "weight": 0.024126,
+     "estimate": false
+    },
+    {
+     "name": "Runegraft of Treachery",
+     "short": "Treachery",
+     "group": "",
+     "weight": 0.053611,
+     "estimate": false
+    }
+   ]
+  },
+  {
+   "id": "tattoos",
+   "name": "Tattoos",
+   "noun": "tattoo",
+   "source": "None measured",
+   "items": [
+    {
+     "name": "Tattoo of the Arohongui Makanga",
+     "short": "Arohongui Makanga",
+     "group": "Arohongui",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Arohongui Moonwarden",
+     "short": "Arohongui Moonwarden",
+     "group": "Arohongui",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Arohongui Scout",
+     "short": "Arohongui Scout",
+     "group": "Arohongui",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Arohongui Shaman",
+     "short": "Arohongui Shaman",
+     "group": "Arohongui",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Arohongui Warmonger",
+     "short": "Arohongui Warmonger",
+     "group": "Arohongui",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Arohongui Warrior",
+     "short": "Arohongui Warrior",
+     "group": "Arohongui",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Hinekora Deathwarden",
+     "short": "Hinekora Deathwarden",
+     "group": "Hinekora",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Hinekora Makanga",
+     "short": "Hinekora Makanga",
+     "group": "Hinekora",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Hinekora Shaman",
+     "short": "Hinekora Shaman",
+     "group": "Hinekora",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Hinekora Storyteller",
+     "short": "Hinekora Storyteller",
+     "group": "Hinekora",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Hinekora Warmonger",
+     "short": "Hinekora Warmonger",
+     "group": "Hinekora",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Hinekora Warrior",
+     "short": "Hinekora Warrior",
+     "group": "Hinekora",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Kitava Blood Drinker",
+     "short": "Kitava Blood Drinker",
+     "group": "Kitava",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Kitava Heart Eater",
+     "short": "Kitava Heart Eater",
+     "group": "Kitava",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Kitava Makanga",
+     "short": "Kitava Makanga",
+     "group": "Kitava",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Kitava Rebel",
+     "short": "Kitava Rebel",
+     "group": "Kitava",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Kitava Shaman",
+     "short": "Kitava Shaman",
+     "group": "Kitava",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Kitava Warrior",
+     "short": "Kitava Warrior",
+     "group": "Kitava",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Ngamahu Firewalker",
+     "short": "Ngamahu Firewalker",
+     "group": "Ngamahu",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Ngamahu Makanga",
+     "short": "Ngamahu Makanga",
+     "group": "Ngamahu",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Ngamahu Shaman",
+     "short": "Ngamahu Shaman",
+     "group": "Ngamahu",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Ngamahu Warmonger",
+     "short": "Ngamahu Warmonger",
+     "group": "Ngamahu",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Ngamahu Warrior",
+     "short": "Ngamahu Warrior",
+     "group": "Ngamahu",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Ngamahu Woodcarver",
+     "short": "Ngamahu Woodcarver",
+     "group": "Ngamahu",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Ramako Archer",
+     "short": "Ramako Archer",
+     "group": "Ramako",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Ramako Fleetfoot",
+     "short": "Ramako Fleetfoot",
+     "group": "Ramako",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Ramako Makanga",
+     "short": "Ramako Makanga",
+     "group": "Ramako",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Ramako Scout",
+     "short": "Ramako Scout",
+     "group": "Ramako",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Ramako Shaman",
+     "short": "Ramako Shaman",
+     "group": "Ramako",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Ramako Sniper",
+     "short": "Ramako Sniper",
+     "group": "Ramako",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Rongokurai Brute",
+     "short": "Rongokurai Brute",
+     "group": "Rongokurai",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Rongokurai Goliath",
+     "short": "Rongokurai Goliath",
+     "group": "Rongokurai",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Rongokurai Guard",
+     "short": "Rongokurai Guard",
+     "group": "Rongokurai",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Rongokurai Makanga",
+     "short": "Rongokurai Makanga",
+     "group": "Rongokurai",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Rongokurai Turtle",
+     "short": "Rongokurai Turtle",
+     "group": "Rongokurai",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Rongokurai Warrior",
+     "short": "Rongokurai Warrior",
+     "group": "Rongokurai",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tasalio Bladedancer",
+     "short": "Tasalio Bladedancer",
+     "group": "Tasalio",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tasalio Makanga",
+     "short": "Tasalio Makanga",
+     "group": "Tasalio",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tasalio Scout",
+     "short": "Tasalio Scout",
+     "group": "Tasalio",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tasalio Shaman",
+     "short": "Tasalio Shaman",
+     "group": "Tasalio",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tasalio Tideshifter",
+     "short": "Tasalio Tideshifter",
+     "group": "Tasalio",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tasalio Warrior",
+     "short": "Tasalio Warrior",
+     "group": "Tasalio",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tawhoa Herbalist",
+     "short": "Tawhoa Herbalist",
+     "group": "Tawhoa",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tawhoa Makanga",
+     "short": "Tawhoa Makanga",
+     "group": "Tawhoa",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tawhoa Naturalist",
+     "short": "Tawhoa Naturalist",
+     "group": "Tawhoa",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tawhoa Scout",
+     "short": "Tawhoa Scout",
+     "group": "Tawhoa",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tawhoa Shaman",
+     "short": "Tawhoa Shaman",
+     "group": "Tawhoa",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tawhoa Warrior",
+     "short": "Tawhoa Warrior",
+     "group": "Tawhoa",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tukohama Brawler",
+     "short": "Tukohama Brawler",
+     "group": "Tukohama",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tukohama Makanga",
+     "short": "Tukohama Makanga",
+     "group": "Tukohama",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tukohama Shaman",
+     "short": "Tukohama Shaman",
+     "group": "Tukohama",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tukohama Warcaller",
+     "short": "Tukohama Warcaller",
+     "group": "Tukohama",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tukohama Warmonger",
+     "short": "Tukohama Warmonger",
+     "group": "Tukohama",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Tukohama Warrior",
+     "short": "Tukohama Warrior",
+     "group": "Tukohama",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Valako Makanga",
+     "short": "Valako Makanga",
+     "group": "Valako",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Valako Scout",
+     "short": "Valako Scout",
+     "group": "Valako",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Valako Shaman",
+     "short": "Valako Shaman",
+     "group": "Valako",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Valako Shieldbearer",
+     "short": "Valako Shieldbearer",
+     "group": "Valako",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Valako Stormrider",
+     "short": "Valako Stormrider",
+     "group": "Valako",
+     "weight": 1,
+     "estimate": true
+    },
+    {
+     "name": "Tattoo of the Valako Warrior",
+     "short": "Valako Warrior",
+     "group": "Valako",
+     "weight": 1,
+     "estimate": true
+    }
+   ]
+  }
+ ],
+ "steps": {
+  "true true kill": 443,
+  "true true oak": 441,
+  "true true kraityn": 442,
+  "true true alira": 442,
+  "true false kill": 435,
+  "true false oak": 433,
+  "true false kraityn": 434,
+  "true false alira": 434,
+  "false true kill": 411,
+  "false true oak": 409,
+  "false true kraityn": 410,
+  "false true alira": 410,
+  "false false kill": 403,
+  "false false oak": 401,
+  "false false kraityn": 402,
+  "false false alira": 402
+ },
+ "regexes": [],
  "essences": {
   "types": [
    "Greed",
@@ -3059,11 +4305,7 @@
    "Scorn",
    "Envy",
    "Misery",
-   "Dread",
-   "Insanity",
-   "Horror",
-   "Delirium",
-   "Hysteria"
+   "Dread"
   ],
   "meds": [
    "Misery",

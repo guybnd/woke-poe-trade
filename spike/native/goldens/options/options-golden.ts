@@ -27,7 +27,7 @@ import { gameGuide, useGameMechanics } from '@/web/woke/mechanics/poe2-set'
 import { npcMechanics } from '@/web/woke/mechanics/zone'
 import { DIVISIONS, MEMBERS, REWARDS, slotKey } from '@/web/woke/mechanics/betrayal'
 import { RUNES } from '@/web/woke/runeshape/runes'
-import { CORRUPTION_ONLY, ESSENCE_TYPES, MEDS } from '@/web/woke/essence-scan/essences'
+import { ESSENCE_TYPES, MEDS } from '@/web/woke/essence-scan/essences'
 import { APP_PATRONS, ITEM_BY_TRANSLATED } from '@/assets/data'
 import { wokeSettingsFor } from '@/web/woke/editors'
 import { MiniNode, mountMini } from '../../../../renderer/test/helpers/mini-dom'
@@ -47,6 +47,11 @@ import { initStackedDecks } from '@/web/woke/stacked-decks/deck'
 import { initAnalyticsWidget } from '@/web/woke/analytics/widget'
 import { enableNetWorth } from '@/web/woke/net-worth/enable'
 import { personalOn } from '@/web/woke/personal'
+import { averageWeight } from '@/web/woke/scarab-flip/calc'
+import { FAMILIES, flipRecipe, shortName } from '@/web/woke/scarab-flip/families'
+import { ITEMS_ITERATOR } from '@/assets/data'
+import { loadCampaignGame } from '@/web/woke/campaign/campaign-game'
+import { POE2_STARTERS } from '@/web/woke/regex-library/poe2/starters'
 import { settle } from '../../../../renderer/test/helpers/mount-setup'
 
 const here = __dirname
@@ -100,6 +105,32 @@ function diff (a: any, b: any, at = '', out: Record<string, [any, any]> = {}) {
   if (o(a) && o(b) && Array.isArray(a) === Array.isArray(b) && (!Array.isArray(a) || a.length === b.length)) {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) diff(a[k], b[k], at ? `${at}.${k}` : k, out)
   } else out[at] = [a ?? null, b ?? null]
+  return out
+}
+
+/** What the flips can give, with the weights they come with. */
+function flips () {
+  const names = [...ITEMS_ITERATOR('"namespace":"ITEM"')].map(i => i.name)
+  return FAMILIES.filter(f => f.methods.some(m => m.id !== 'upgrade')).map(f => ({
+    id: f.id, name: f.label, noun: f.noun, source: f.sourceShort ?? 'Listed',
+    items: weighed(f, names)
+  }))
+}
+/** As families.ts familyWeights, with none of the player's own. */
+function weighed (f: typeof FAMILIES[number], names: string[]) {
+  const recipe = flipRecipe(f, f.methods[0], 0)
+  const live = names.filter(n => f.match(n) && (!f.pool || f.pool(n))).sort((a, b) => a.localeCompare(b, 'en'))
+  const rated = live.filter(n => recipe.weightOf(n))
+  const average = f.estimateMissing && rated.length ? averageWeight(rated, recipe) : null
+  return live.map(name => {
+    const found = recipe.weightOf(name)
+    return { name, short: shortName(name), group: f.group?.(name) ?? '', weight: found?.weight ?? average, estimate: found ? found.source === 'estimate' : average != null }
+  })
+}
+async function steps (game: 'poe1' | 'poe2') {
+  const g = await loadCampaignGame(game)
+  const out: Record<string, number> = {}
+  for (const leagueStart of [true, false]) for (const library of [true, false]) for (const bandit of ['kill', 'oak', 'kraityn', 'alira'] as const) out[`${leagueStart} ${library} ${bandit}`] = g.route({ leagueStart, library, bandit }).steps.length
   return out
 }
 
@@ -163,7 +194,12 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
     divisions: game === 'poe1' ? DIVISIONS : [],
     betrayal: game === 'poe1' ? MEMBERS.map(m => ({ name: m, keys: DIVISIONS.map((_, i) => slotKey(m, i)), rewards: REWARDS[m] })) : [],
     runes: game === 'poe2' ? RUNES.map(r => ({ id: r.id, name: r.name, effect: r.effect, weight: r.weight, icon: !!r.icon })) : [],
-    essences: game === 'poe1' ? { types: [...ESSENCE_TYPES, ...CORRUPTION_ONLY], meds: MEDS } : { types: [], meds: [] }
+    flips: game === 'poe1' ? flips() : [],
+    // Steps of the campaign's route, by "leagueStart library bandit".
+    steps: await steps(game),
+    // PoE 2's first saved searches: the list of its own starts with them.
+    regexes: game === 'poe2' ? POE2_STARTERS : [],
+    essences: game === 'poe1' ? { types: ESSENCE_TYPES, meds: MEDS } : { types: [], meds: [] }
   }
 
   fs.mkdirSync(path.resolve(here, '../../crates/settings-window/data'), { recursive: true })
@@ -220,9 +256,11 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
         const kept = new Map(stored)
         const type = String(n.props.type ?? '')
         const said = { label: t.at(n), tag: n.tag, type, words: (n.textContent.trim() || n.props.title || n.props['aria-label'] || n.props.placeholder || '').toString().slice(0, 80), was: n.tag === 'button' ? undefined : type === 'checkbox' || type === 'radio' ? n.props.checked : n.value, min: n.props.min, max: n.props.max, step: n.props.step }
-        const typed = type === 'color' ? '#123456' : type === 'number' || type === 'range' ? String(Number(n.props.min ?? 0) + (Number(n.props.step) || 1) * 2) : '37'
+        const other = n.tag === 'select' ? n.all(o => o.tag === 'option').map(o => String(o.props.value)).filter(v => v !== String(n.value)).pop() : undefined
+        const number = Number(n.props.min ?? 0) + (Number(n.props.step) || 1) * 2
+        const typed = other != null ? other : type === 'color' ? '#123456' : type === 'number' || type === 'range' ? String(number === Number(n.value) ? number + (Number(n.props.step) || 1) : number) : '37'
         if (n.tag === 'button') n.fire('click')
-        else if (type === 'checkbox' || type === 'radio') { (n as any).checked = type === 'radio' || !n.props.checked; n.fire('change'); n.fire('input') } else { n.value = typed; n.fire('input'); n.fire('change'); n.fire('blur') }
+        else if (type === 'checkbox' || type === 'radio') { (n as any).checked = type === 'radio' || !n.props.checked; n.fire('change'); n.fire('input') } else { n.value = typed; (n as any).valueAsNumber = Number(typed); n.fire('input'); n.fire('change'); for (let p = n.parent; p; p = p.parent) if (p.props.onChange) p.props.onChange({ target: n }); n.fire('blur') }
         await settle(3)
         const changed = diff(before, copy(t.config))
         for (const [k, v] of stored) if (kept.get(k) !== v) changed[`look:${k}`] = [kept.get(k) ?? null, v]
