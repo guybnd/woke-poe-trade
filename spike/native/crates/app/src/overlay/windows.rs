@@ -50,7 +50,7 @@ impl Overlay {
         if std::mem::replace(&mut self.covered, covered) == covered || self.open.is_none() { return }
         if covered { self.hovered = false; self.rest.mouse(false); }
         self.feel();
-        if self.active { self.web.read(cx).show_trade(self.trade_seen(cx)) }
+        if self.active { self.show_trade(self.trade_seen(cx), cx) }
     }
     /// The pinned ones (`Body::PIN`) are drawn while you play, but not under a price check that goes with the mouse, as today.
     pub(super) fn stays_seen(&self) -> bool { self.stays && self.in_game && !self.active && !self.hidden && (self.pinned || !self.open.as_ref().is_some_and(|o| o.fade.is_some())) }

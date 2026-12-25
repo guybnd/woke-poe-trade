@@ -448,7 +448,7 @@ impl Overlay {
                 self.playing(cx);
                 if game { self.on_screen() }
                 if game { self.greet(window, cx) }
-                if game { self.web.read(cx).show_trade(false) } else if overlay && self.open.is_some() { self.web.read(cx).show_trade(self.trade_seen(cx)) }
+                if game { self.show_trade(false, cx) } else if overlay && self.open.is_some() { self.show_trade(self.trade_seen(cx), cx) }
                 self.see_tools(window.viewport_size(), cx);
                 cx.notify();
             }
@@ -1843,7 +1843,9 @@ impl Overlay {
     fn open_link(&mut self, url: &str, cx: &mut Context<Self>) {
         if !matches!(&self.open, Some(Open { shown: Shown::Window(_), .. })) || self.by_itself(cx).is_some() || !self.web.read(cx).for_panel().builtin { return woke_ui::open_link(url, cx) }
         let at = self.beside(cx);
-        self.web.update(cx, |w, _| w.browse(url, at));
+        let seen = self.trade_seen(cx);
+        self.web.update(cx, |w, _| w.browse(url, at, seen));
+        if !seen { self.note("The trade site opens once you close the steps for your new filter.", cx) }
         // From a pinned check while you play: the site is there with the overlay only.
         if !self.active { platform::send(Cmd::OpenOverlay) }
     }
@@ -1882,7 +1884,7 @@ impl Overlay {
 
     fn close(&mut self, cx: &mut Context<Self>) {
         let Some(was) = self.open.take() else { return };
-        self.web.read(cx).show_trade(false);
+        self.show_trade(false, cx);
         if let Shown::Card { card, .. } = &was.shown { let span = card.read(cx).span(); self.keep_span(span) }
         if let Shown::Rule { card, .. } = &was.shown { card.update(cx, |c, _| c.put_away()) }
         (self.used, self.drag) = (false, None);
