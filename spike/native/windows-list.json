@@ -795,7 +795,7 @@
    "proof": "Pictures: the card names the item's rule; Go to rule opens the editor at that tile; with no item it says to click into the game first.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2228,7 +2228,7 @@
    "proof": "Log `tools: … opens`; pictures: the card stays open until the same key.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2259,7 +2259,7 @@
    "proof": "`front` stays true; no log line `tools: … opens`; the page's `essence-scan-status` says running, then not.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2274,7 +2274,7 @@
    "proof": "`front` stays true; no window opens; `runeshape-scan-status` says running, then not.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2290,7 +2290,7 @@
    "proof": "Log `hotkey …` for each press, no `hotkeys taken:`; Caps Lock's light does the same as with today's app.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2370,7 +2370,7 @@
    "proof": "Pictures: its card, strip or button is gone, then back.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3155,7 +3155,7 @@
    "proof": "The text is in the Regex library.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
