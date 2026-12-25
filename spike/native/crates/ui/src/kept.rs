@@ -23,6 +23,8 @@ const HANDLE: f32 = 44.;
 const DRAG: f32 = 4.;
 const EDGE: f32 = 8.;
 const MOST: usize = 6;
+/// The areas of words' cards count from here, those of tooltips from 1.
+const WORDS: usize = 0x100_0000;
 const LIT: u32 = 0x6fa8ff;
 
 type Lines = Rc<RefCell<Rc<HashSet<String>>>>;
@@ -253,10 +255,11 @@ impl KeptTips {
         self.drag = None;
         cx.notify();
     }
-    /// Where the ones over the game stand, in the window's own pixels, and whether they take clicks now.
+    /// Where the ones over the game stand, words' cards kept from them too, in the window's own pixels, and whether they take clicks now.
     pub fn areas(&self) -> (Vec<(usize, Bounds<Pixels>)>, bool) {
         if self.open { return (vec![], false) }
-        (self.list.iter().filter(|k| k.over).map(|k| (k.id, Bounds::new(k.at, k.size.get()))).collect(), self.alt)
+        let words = self.words.iter().enumerate().filter(|_| self.in_play()).map(|(i, c)| (WORDS + i, Bounds::new(c.at, c.size.get())));
+        (self.list.iter().filter(|k| k.over).map(|k| (k.id, Bounds::new(k.at, k.size.get()))).chain(words).collect(), self.alt)
     }
     /// Closes the one under the mouse. False: none is there.
     pub fn escape(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) -> bool {
@@ -276,10 +279,14 @@ impl KeptTips {
     fn close(&mut self, id: usize, cx: &mut Context<Self>) {
         self.list.retain(|k| k.id != id);
         self.alone(id);
+        self.left();
         cx.notify();
     }
+    /// The last one left the game: the cards of its words go too, with nothing to show them by.
+    fn left(&mut self) { if !self.open && !self.in_play() { self.words.clear() } }
     fn over(&mut self, id: usize, cx: &mut Context<Self>) {
         for k in &mut self.list { if k.id == id { k.over = !k.over } }
+        self.left();
         cx.notify();
     }
     /// Nothing is compared with it any more.

@@ -135,7 +135,8 @@ pub enum Said {
     ToGame,
     /// A card's button needs the whole overlay.
     OpenOverlay,
-    Save { value: Value, text: String, temporary: bool, quiet: bool },
+    /// `seen`: the last of the app's settings that it had by then, by number (`tell::changed_after`); 0 for none.
+    Save { value: Value, text: String, temporary: bool, quiet: bool, seen: u32 },
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
     Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
@@ -324,7 +325,7 @@ impl Pages {
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
             "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(whole).filter(|w| settings_shaped(&w.0)) {
-                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true },
+                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true, seen: p["seen"].as_u64().unwrap_or(0) as u32 },
                 None => Said::Nothing,
             },
             "CLIENT->MAIN::user-action" => {
@@ -526,6 +527,18 @@ pub mod tell {
     use serde_json::{Value, json};
     pub fn focus(overlay: bool, game: bool, by_key: bool) -> String { event("MAIN->OVERLAY::focus-change", json!({ "game": game, "overlay": overlay, "usingHotkey": by_key })) }
     pub fn changed(contents: &str) -> String { event("MAIN->CLIENT::config-changed", json!({ "contents": contents })) }
+    /// Those of the app that the page works with beside it (app/src/held.rs). `had`: how many of
+    /// the page's saves are in them; it puts back what the app hadn't heard. `nth`: it says when it
+    /// has them. `from`: what it loaded with, for the first ones it gets.
+    pub fn changed_after(contents: &str, had: u32, nth: u32, from: Option<&str>) -> String {
+        let mut p = json!({ "contents": contents, "had": had, "nth": nth });
+        if let Some(from) = from { p["from"] = from.into() }
+        event("MAIN->CLIENT::config-changed", p)
+    }
+    /// Its own save, back to it.
+    pub fn echo(contents: &str, had: u32) -> String { event("MAIN->CLIENT::config-changed", json!({ "contents": contents, "had": had })) }
+    /// The app has this many of its saves.
+    pub fn has(saves: u32) -> String { format!("!{{\"has\":{saves}}}") }
     /// May a new page take this one's place? `Said::Fresh` answers.
     pub fn fresh() -> String { r#"!{"fresh":true}"#.into() }
     /// Asks for the settings as the page has them; `Said::Flushed` follows the save.
@@ -671,6 +684,8 @@ mod tests {
         // The page cuts a name between the two halves of an emoji.
         assert!(matches!(pages.hear(r#"{"name":"CLIENT->MAIN::user-action","payload":{"action":"stash-search","text":"a\ud83d"}}"#), Said::StashSearch(t) if t == "a\u{fffd}"));
         let Said::Save { value, text, .. } = pages.hear(r#"{"name":"CLIENT->MAIN::save-config","payload":{"contents":"{\"a\":\"b\\ud83d\"}"}}"#) else { panic!("not saved") };
+        let seen = |more: &str| match pages.hear(&format!(r#"{{"name":"CLIENT->MAIN::save-config","payload":{{"contents":"{{}}"{more}}}}}"#)) { Said::Save { seen, .. } => seen, _ => panic!("not saved") };
+        assert_eq!((seen(""), seen(r#","quiet":true,"seen":3"#)), (0, 3));
         assert_eq!((value, text.as_str()), (json!({ "a": "b\u{fffd}" }), r#"{"a":"b\ufffd"}"#));
     }
     /// A page's words, whatever they are: nothing done, and nothing breaks.

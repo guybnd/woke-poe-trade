@@ -6,9 +6,9 @@
 //! but for menus, tooltips, notes and windows in front, which get a hole.
 use futures::channel::oneshot;
 use crate::Windows;
-use gpui::{AnyElement, App, AppContext as _, Bounds, Context, Div, Entity, EventEmitter, Global, Pixels, SharedString, Subscription, Task, WeakEntity, Window, canvas, div, prelude::*, px};
+use gpui::{AnyElement, App, AppContext as _, Bounds, Context, Div, Entity, EntityId, EventEmitter, Global, Pixels, SharedString, Subscription, Task, WeakEntity, Window, canvas, div, prelude::*, px};
 use serde_json::Value;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 use std::time::Duration;
@@ -26,12 +26,19 @@ struct Hub { tell: Option<Tell>, count: u64, calls: u64, all: BTreeMap<u64, (&'s
 impl Global for Hub {}
 
 /// A pane as it was drawn, on the screen.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Drawn { pub id: u64, /** The tool it is in. */ pub kind: &'static str, pub at: Bounds<Pixels> }
+#[derive(Clone, Debug)]
+struct Drawn { id: u64, /** The window it is in. */ frame: Option<EntityId>, at: Bounds<Pixels> }
+/// Something of ours over a pane: of the window it is in, or of the part of the overlay with that name.
+#[derive(Clone, Debug)]
+struct Mark { name: &'static str, frame: Option<EntityId>, at: Bounds<Pixels> }
 thread_local! {
-    /// In the frame that is being drawn: panes, and what of a window lies over them.
-    static FRAME: RefCell<(Vec<Drawn>, Vec<(&'static str, Bounds<Pixels>)>)> = RefCell::default();
+    /// In the frame that is being drawn: panes, and what lies over them.
+    static FRAME: RefCell<(Vec<Drawn>, Vec<Mark>)> = RefCell::default();
+    /// The window that is being laid out.
+    static INSIDE: Cell<Option<EntityId>> = const { Cell::new(None) };
 }
+/// Around what a window draws: panes and marks between the two are of that one, whatever lies in the same place.
+pub(crate) fn inside(frame: Option<EntityId>) -> impl IntoElement { canvas(move |_, _, _| INSIDE.set(frame), |_, _, _, _| ()).absolute().size_0() }
 
 /// What a tool hears of its site; `cx.subscribe(&site, ..)`. A new address, title
 /// or load only draws it anew (`cx.observe`).
@@ -51,7 +58,6 @@ pub enum SiteEvent {
 struct Reads { code: SharedString, every: Duration, /** Asked, and not answered so many turns since. */ call: Option<(u64, u8)>, _clock: Task<()> }
 pub struct Site {
     id: u64,
-    kind: &'static str,
     /// Where the tool sent it, and where it is since.
     asked: String,
     at: String,
@@ -75,8 +81,8 @@ impl Site {
         hub.count += 1;
         let id = OURS + hub.count;
         let it = cx.new(|cx| {
-            cx.on_release(|s: &mut Site, cx| { s.ask(Ask::Shut, cx); let hub = cx.default_global::<Hub>(); hub.all.remove(&s.id); hub.read.remove(&s.id); }).detach();
-            Site { id, kind, asked: String::new(), at: String::new(), title: SharedString::default(), loads: false, failed: false, back: false, forward: false, there: false, placed: None, calls: HashMap::new(), reads: None }
+            cx.on_release(|s: &mut Site, cx| { let hub = cx.default_global::<Hub>(); hub.all.remove(&s.id); hub.read.remove(&s.id); s.ask(Ask::Shut, cx); }).detach();
+            Site { id, asked: String::new(), at: String::new(), title: SharedString::default(), loads: false, failed: false, back: false, forward: false, there: false, placed: None, calls: HashMap::new(), reads: None }
         });
         cx.default_global::<Hub>().all.insert(id, (kind, it.downgrade()));
         it
@@ -174,6 +180,7 @@ impl Site {
         if to != self.placed { self.ask(Ask::Place(to.clone()), cx); self.placed = to }
     }
     fn over(&mut self, cx: &mut Context<Self>) { if self.reads.is_some() { self.read(None, cx); cx.emit(SiteEvent::Over) } }
+    fn went(&mut self, cx: &mut Context<Self>) { self.left(); self.over(cx); cx.notify() }
     fn heard(&mut self, what: Heard, cx: &mut Context<Self>) {
         // Shut meanwhile, or gone: old news.
         if !self.there { return }
@@ -196,7 +203,11 @@ impl Site {
                 return
             }
             Heard::Over => self.over(cx),
-            Heard::Gone => { self.left(); self.over(cx) }
+            Heard::Gone => {
+                // What it leaves in the browser window goes too: its place, and the page that broke.
+                self.ask(Ask::Shut, cx);
+                self.went(cx)
+            }
             Heard::Held(on) => { if on { cx.emit(SiteEvent::Used) } return }
             Heard::Key(_) => return,
         }
@@ -209,7 +220,7 @@ impl Site {
 /// The page's place: it fills what it is put in, `div().flex_1().min_h_0().child(pane(&site, cx))`.
 pub fn pane(site: &Entity<Site>, cx: &App) -> Div {
     let s = site.read(cx);
-    let (id, kind) = (s.id, s.kind);
+    let id = s.id;
     // Seen only while there is no page over it.
     let under = if s.failed && !s.there {
         let again = site.clone();
@@ -219,7 +230,7 @@ pub fn pane(site: &Entity<Site>, cx: &App) -> Div {
     div().relative().size_full().overflow_hidden().flex().items_center().justify_center().children(under)
         .child(canvas(move |b, w, _| {
             let seen = b.intersect(&w.content_mask().bounds);
-            if !gives_way && seen.size.width > px(1.) && seen.size.height > px(1.) { let at = seen.map(|v| v * w.zoom()); FRAME.with(|f| f.borrow_mut().0.push(Drawn { id, kind, at })) }
+            if !gives_way && seen.size.width > px(1.) && seen.size.height > px(1.) { let at = seen.map(|v| v * w.zoom()); FRAME.with(|f| f.borrow_mut().0.push(Drawn { id, frame: INSIDE.get(), at })) }
         }, |_, _, _, _| ()).absolute().top_0().left_0().size_full())
 }
 /// A child of something of ours that lies over a pane, in the same window and no menu or tooltip
@@ -227,7 +238,7 @@ pub fn pane(site: &Entity<Site>, cx: &App) -> Div {
 pub fn over() -> impl IntoElement { over_as("") }
 /// The same for a part of the overlay that no tool's window has: `placed` is told by this name when it lies in front.
 pub fn over_as(name: &'static str) -> impl IntoElement {
-    canvas(move |b, w, _| { let at = b.map(|v| v * w.zoom()); FRAME.with(|f| f.borrow_mut().1.push((name, at))) }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()
+    canvas(move |b, w, _| { let at = b.map(|v| v * w.zoom()); FRAME.with(|f| f.borrow_mut().1.push(Mark { name, frame: INSIDE.get(), at })) }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()
 }
 /// The line over a pane: back, forward, load again, the page's title, and what the
 /// tool adds at its end. A gold line runs under it while the page loads.
@@ -299,7 +310,7 @@ pub fn of(kind: &str, cx: &App) -> Option<Entity<Site>> { cx.try_global::<Hub>()
 /// Joins them to the browser.
 pub fn connect(tell: impl Fn(u64, Ask, &mut App) -> bool + 'static, cx: &mut App) { cx.default_global::<Hub>().tell = Some(Rc::new(tell)) }
 /// A frame begins: nothing of it is drawn yet.
-pub fn begin() { FRAME.with(|f| *f.borrow_mut() = Default::default()) }
+pub fn begin() { INSIDE.set(None); FRAME.with(|f| *f.borrow_mut() = Default::default()) }
 /// Whether the last frame had any.
 pub fn any_drawn() -> bool { FRAME.with(|f| !f.borrow().0.is_empty()) }
 /// Where a page would show through.
@@ -315,10 +326,10 @@ pub fn placed(windows: &Windows, front: impl Fn(Option<i64>) -> Front, scale: f3
         [x, y, edge(b.right()) - x, edge(b.bottom()) - y]
     };
     panes.into_iter().map(|p| {
-        let owner = windows.holder(p.kind, p.at, cx);
-        let (mut over, own) = (front(owner), owner.and_then(|id| windows.frame(id)).map(|f| f.read(cx).place(cx)));
-        over.at.extend(marks.iter().filter(|(name, at)| if name.is_empty() { own.is_none_or(|o| o.0.contains(&at.center())) } else { over.named.contains(name) }).map(|m| m.1));
-        over.at.extend(own.and_then(|o| o.1));
+        let owner = p.frame.and_then(|f| windows.of_frame(f));
+        let mut over = front(owner);
+        over.at.extend(marks.iter().filter(|m| if m.name.is_empty() { m.frame == p.frame } else { over.named.contains(&m.name) }).map(|m| m.at));
+        over.at.extend(owner.and_then(|id| windows.frame(id)?.read(cx).place(cx).1));
         (p.id, Placed { at: real(p.at), cuts: over.at.into_iter().filter(|o| o.intersects(&p.at)).map(real).collect() })
     }).collect()
 }
@@ -331,14 +342,18 @@ pub fn heard(id: u64, what: Heard, cx: &mut App) {
     let site = cx.try_global::<Hub>().and_then(|h| h.all.get(&id)?.1.upgrade());
     if let Some(s) = site { s.update(cx, |s, cx| s.heard(what, cx)) }
 }
+/// The browser ended, or goes now: every page went with it. What it still says of them is
+/// nobody's news, so this is told by who lets go of it.
+pub fn gone_all(cx: &mut App) { for s in all(cx) { s.update(cx, |s, cx| if s.there { s.went(cx) }) } }
+/// There is no browser for them, and none comes by itself: each offers another try.
+pub fn fail_all(cx: &mut App) { for s in all(cx) { s.update(cx, |s, cx| if !s.there && !s.asked.is_empty() { s.failed = true; cx.notify() }) } }
 /// The browser is there: those that wait for it open.
 pub fn ready(cx: &mut App) {
     for s in all(cx) { s.update(cx, |s, cx| { if s.reads.is_some() { s.open(cx); } cx.notify() }) }
 }
 /// One of them is read: the browser may not end or sleep.
 pub fn any_read(cx: &App) -> bool { cx.try_global::<Hub>().is_some_and(|h| !h.read.is_empty()) }
-pub fn kind_of(id: u64, cx: &App) -> Option<&'static str> { cx.try_global::<Hub>()?.all.get(&id).map(|s| s.0) }
-/// Where it was last drawn, on the screen.
-pub fn pane_of(id: u64) -> Option<Bounds<Pixels>> { FRAME.with(|f| f.borrow().0.iter().find(|d| d.id == id).map(|d| d.at)) }
+/// The window it was last drawn in.
+pub fn window_of(id: u64, windows: &Windows) -> Option<i64> { FRAME.with(|f| f.borrow().0.iter().find(|d| d.id == id)?.frame).and_then(|f| windows.of_frame(f)) }
 /// Each with its tool.
 pub fn kinds(cx: &App) -> Vec<(u64, &'static str)> { cx.try_global::<Hub>().map(|h| h.all.iter().map(|(id, s)| (*id, s.0)).collect()).unwrap_or_default() }

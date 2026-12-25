@@ -299,7 +299,8 @@ const window = {
       const name = c.names(/^kept-tip-/)[0]
       if (!finds.check('it stays over the game', name && await p.front(), String(name))) return
       await p.keep('over-game')
-      const box = p.place(O, name), on = [box[0] + box[2] / 2, box[1] + box[3] * 0.7].map(Math.round)
+      // Its foot, which has no underlined word: Alt + click on one keeps the word's own card, over the name here.
+      const box = p.place(O, name), on = [box[0] + box[2] / 2, box[1] + box[3] - 10 * c.one].map(Math.round)
       await p.got()
       await p.act(`click ${on.join(' ')}`)
       await sleep(300)

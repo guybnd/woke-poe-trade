@@ -721,6 +721,39 @@ fn items(t: &mut Try, files: &[std::path::PathBuf]) {
     t.say("no item under the mouse: the clipboard is as it was", now == "MINE" && s.iter().any(|l| l.contains("no item text")), format!("{now:?}, {s:?}"));
 }
 
+/// The overlay open and its thread stopped: the keys are another thread's, and go on.
+fn hung_open(t: &mut Try, item: &std::path::Path) {
+    let rescue = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_SPACE];
+    let back = |t: &Try, ms: u64| { let from = Instant::now(); while !t.playing() && from.elapsed() < Duration::from_millis(ms) { wait(10) } t.playing().then(|| from.elapsed().as_millis()) };
+    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+    for (what, hung) in [("it is open", true), ("the key goes down", false)] {
+        t.fresh();
+        t.tell("open");
+        wait(500);
+        let open = is_open(t) && t.ours();
+        if hung { t.tell("hang 5000") } else { t.tell_now("hang 5000"); wait(30) }
+        combo(&rescue);
+        let took = back(t, 1500);
+        t.say(&format!("the overlay hangs while {what}: the rescue key gives the game its front back"), open && took.is_some(), format!("open before: {open}, after {took:?} ms, in front {}", who()));
+        got();
+        combo(&[VK_CONTROL, letter('D')]);
+        wait(600);
+        let g = got();
+        t.say("and the check key still copies from the game", g.iter().filter(|k| *k == "+C").count() == 1, format!("{g:?}"));
+        combo(&[VK_F5]);
+        wait(500);
+        let g = got();
+        t.say("and a chat key still types in it", pastes(&g) == 1, format!("{g:?}"));
+        go(OFF);
+        click();
+        let g = got();
+        t.say("and a click is the game's", has(&g, "press") && t.playing(), format!("{g:?}, in front {}", who()));
+        wait(4500);
+        t.stuck("a hung overlay");
+        let open = is_open(t);
+        t.say("once it answers it isn't open over the game", !open && t.playing(), format!("open: {open}, in front {}", who()));
+    }
+}
 fn is_open(t: &mut Try) -> bool { said(); t.tell("state"); said().iter().any(|l| l.contains("did state: ") && l.contains("active=true")) }
 /// The overlay opens, and Windows leaves the front with the game.
 fn refused(t: &mut Try, other: HWND) {
@@ -1152,7 +1185,7 @@ fn toolkit(t: &mut Try) {
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 13] = [
+const PARTS: [(&str, Part); 14] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -1162,6 +1195,7 @@ const PARTS: [(&str, Part); 13] = [
     ("item-keys", |t, _, files| items(t, files)),
     ("refused-front", |t, other, _| refused(t, other)),
     ("refused-by-windows", |t, other, files| refused_by_windows(t, other, &files[0])),
+    ("hung-open", |t, _, files| hung_open(t, &files[0])),
     ("same-name", |t, _, _| same_name(t)),
     ("other-program", |t, other, files| went_elsewhere(t, other, &files[0])),
     ("hide-and-back", |t, _, files| back(t, &files[0])),

@@ -313,7 +313,7 @@ impl Shop {
         let options = ClientOptions { poe2: self.data.is_poe2(), ..Default::default() };
         let client = Client::with(options, Box::new(Saved { fixtures: self.fixtures.clone(), site, now: self.now }), Box::new(clock));
         let prices = Prices::new(&client, self.kept.clone(), self.public.join("data"), || {});
-        prices.set_league(Some(self.league), self.data.is_poe2());
+        prices.play(&woke_settings::played::Played::new(if self.data.is_poe2() { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 }, self.league));
         for _ in 0..200 {
             if !prices.book().is_empty() { break }
             std::thread::sleep(Duration::from_millis(20));
@@ -494,7 +494,6 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
                 std::fs::write(store.join("unid-prices.json"), quote.to_string()).unwrap();
             }
             let unid = Arc::new(UnidPrices::new(&about.market.client, store, || {}));
-            unid.set_league(shop.data.clone(), shop.league, None, woke_net::prices::unid::Worth { divine: Some(180.), exalt: None });
             parts.push(Part::View(cx.new(|_| NinjaVerdict::new(about, Some(unid), 1., false)).into()));
         }
         (parts, true)
