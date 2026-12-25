@@ -25,6 +25,7 @@ mod look;
 mod map_mods;
 mod loot;
 mod lost_lines;
+mod missed;
 mod made_up;
 mod memory;
 mod overlay;

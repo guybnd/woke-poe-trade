@@ -137,7 +137,7 @@ pub(super) fn parse_name_plate(data: &GameData, section: &[String]) -> Result<Pa
 /// Takes out the game's markup: `<<set:..>>` goes, `<if:..>{text}` leaves its
 /// text, `<elif:..>{..}` and `<else>{..}` go.
 /// https://gist.github.com/SnosMe/151549b532df8ea08025a76ae2920ca4
-fn without_markup(text: &str) -> String {
+pub(super) fn without_markup(text: &str) -> String {
     if !text.contains('<') {
         return text.to_owned();
     }

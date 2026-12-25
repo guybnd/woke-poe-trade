@@ -570,12 +570,10 @@ pub mod tell {
     pub fn item(target: &str, clipboard: &str, at: [f64; 2], focus: bool, pressed_ms: f64) -> String {
         event("MAIN->CLIENT::item-text", json!({ "target": target, "clipboard": clipboard, "px": { "x": at[0], "y": at[1] }, "focusOverlay": focus, "pressedMs": pressed_ms }))
     }
-    /// Nothing was under the mouse.
-    pub fn no_item(target: &str, at: [f64; 2]) -> String { event("MAIN->CLIENT::item-text-failed", json!({ "target": target, "px": { "x": at[0], "y": at[1] } })) }
     /// A line of the page's own that the game never got. `what`: "stash search" or
     /// "chat command". `busy`: the game was in front, but too many were waiting.
-    /// One without an id gets a note there, whoever sent it: say only the page's own.
-    pub fn chat_dropped(what: &str, text: &str, id: Option<&str>, busy: bool) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "what": what, "text": text, "id": id, "busy": busy } })) }
+    /// `id`: the page's own name for it. One without gets a note there too, so the app never tells of it.
+    pub fn chat_dropped(what: &str, text: &str, id: &str, busy: bool) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "what": what, "text": text, "id": id, "busy": busy } })) }
     pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
 }
 

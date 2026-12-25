@@ -7,12 +7,14 @@ pub mod meta;
 pub mod modifiers;
 pub mod mods;
 mod patterns;
+mod plate;
 mod poe2;
 pub mod q20;
 pub mod stats;
 mod steps;
 
 pub use item::ParsedItem;
+pub use plate::plate_name;
 pub use steps::make_identified_unique;
 
 use crate::data::{Game, GameData};
