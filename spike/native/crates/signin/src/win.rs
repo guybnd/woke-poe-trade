@@ -31,7 +31,7 @@ impl Page {
                 woke_web::Event::Account => Seen::Account,
                 woke_web::Event::Failed(why) => Seen::Failed(why),
                 woke_web::Event::Closed { .. } => Seen::Closed,
-                woke_web::Event::Started { .. } | woke_web::Event::Uneasy(_) | woke_web::Event::Lean | woke_web::Event::Ending | woke_web::Event::Said(_) | woke_web::Event::Link(_) => return,
+                woke_web::Event::Started { .. } | woke_web::Event::Uneasy(_) | woke_web::Event::Escape | woke_web::Event::Lean | woke_web::Event::Ending | woke_web::Event::Said(_) | woke_web::Event::Link(_) => return,
             }))?;
             Ok(Box::new(browser) as Box<dyn Window>)
         })

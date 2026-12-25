@@ -48,6 +48,8 @@ impl Overlay {
     }
     pub(super) fn site_said(&mut self, id: u64, heard: &Heard, w: &mut Window, cx: &mut Context<Self>) {
         let owner = || site::window_of(id, self.windows.read(cx));
+        // With both, a key that was nobody's shows where the keyboard was.
+        if let Heard::Held(on) = heard { self.say(format!("a site {} the keyboard: {}", if *on { "has" } else { "lost" }, id & 0xffff)) }
         match heard {
             Heard::Held(true) => {
                 // As a click anywhere else in its window: in front, and no menu stays open.

@@ -382,11 +382,13 @@ impl Tools {
         }).detach();
     }
 
+    /// The overlay's key, for while the window for sites is in front.
+    fn sites_key(&self) { platform::send(Cmd::Sites(self.hwnd, site_keys().0.clone())) }
     /// The settings as they are now, to the page.
     fn pass(&mut self) {
         let Some(w) = self.window.as_mut() else { return };
         // All it needs of them: the key that a site hands back.
-        if w.for_sites { site_keys().0 = self.settings.borrow().value["overlayKey"].as_str().unwrap_or_default().into(); return }
+        if w.for_sites { site_keys().0 = self.settings.borrow().value["overlayKey"].as_str().unwrap_or_default().into(); return self.sites_key() }
         if let Some(t) = w.held.pass(&self.settings.borrow().value) { w.browser.say(tell::changed_after(&t.contents, t.had, t.nth, t.from.as_deref())) }
     }
     /// The app is up: a browser that is kept starts now, unseen.
@@ -1019,10 +1021,13 @@ impl Tools {
             Heard::Site(id, heard) => cx.emit(ToolsEvent::Site(id, heard)),
             Heard::Web(Event::Opened { window }) => {
                 self.hwnd = window;
+                if self.window.as_ref().is_some_and(|w| w.for_sites) { self.sites_key() }
                 platform::send(Cmd::Friend(window));
                 // One for sites was asked up before it was there.
                 if self.seen { self.on_top(false) }
             }
+            // Its own window has the keyboard, no site in it.
+            Heard::Web(Event::Escape) => cx.emit(ToolsEvent::ToGame),
             Heard::Web(Event::Link(url)) => cx.emit(ToolsEvent::Link(url)),
             Heard::Web(Event::Failed(e)) => {
                 if e.ends_with(woke_web::BY_ITSELF) { crate::faults::tools_ended(&e) }

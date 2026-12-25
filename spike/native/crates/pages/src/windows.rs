@@ -9,7 +9,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU64, Ordering::{Relaxed, SeqCst}};
 use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::*;
@@ -531,16 +531,21 @@ unsafe fn listen(id: u64, c: &ICoreWebView2Controller, v: &ICoreWebView2, keys: 
         })), &mut token)?;
         let loud = v.cast::<ICoreWebView2_8>().ok();
         if let Some(l) = &loud { l.SetIsMuted(true)? }
+        // The one that lost it may say so after the next has it.
+        static HAS: AtomicU64 = AtomicU64::new(0);
+        static COUNT: AtomicU64 = AtomicU64::new(0);
+        let me = COUNT.fetch_add(1, SeqCst) + 1;
         let (held, tell) = (keys.held.clone(), say.clone());
         c.add_GotFocus(&FocusChangedEventHandler::create(Box::new(move |_, _| {
             if let Some(l) = &loud { l.SetIsMuted(false)? }
+            HAS.store(me, SeqCst);
             held(true);
             if let Some(words) = sites::held(id, true) { tell(words) }
             Ok(())
         })), &mut token)?;
         let held = keys.held.clone();
         c.add_LostFocus(&FocusChangedEventHandler::create(Box::new(move |_, _| {
-            held(false);
+            if HAS.compare_exchange(me, 0, SeqCst, SeqCst).is_ok() { held(false) }
             if let Some(words) = sites::held(id, false) { say(words) }
             Ok(())
         })), &mut token)

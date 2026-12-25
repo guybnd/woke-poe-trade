@@ -274,6 +274,8 @@ pub(crate) unsafe fn make_window(o: &Options) -> Result<HWND> {
     }
 }
 
+fn is_place() -> bool { with(|s| s.is_alone()) == Some(true) }
+
 extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_WAKE => {
@@ -289,8 +291,11 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             page::moved();
         }
         WM_SETFOCUS => {
+            // One for other pages keeps it: a page of its own would hear nothing, and take it from the one just clicked.
+            if is_place() { return LRESULT(0) }
             if let Some(Some(c)) = with(|s| s.controller.clone()) { unsafe { let _ = c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC); } }
         }
+        WM_KEYDOWN if wp.0 == 0x1B && lp.0 >> 30 & 1 == 0 && is_place() => tell(Event::Escape),
         WM_DPICHANGED => unsafe {
             let r = *(lp.0 as *const RECT);
             let _ = SetWindowPos(window, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
