@@ -251,6 +251,8 @@ impl Panel {
     /// Checked with the key that keeps it open, or only while it is held.
     pub fn stays_open(&mut self, on: bool) { self.stays = on }
     /// What its search prices in, for the next check of the same item.
+    /// Its search was made, so it had its prices then.
+    pub fn has_listings(&self) -> bool { self.listings.is_some() }
     pub fn currency(&self) -> Option<String> { self.preset().filters.trade.currency.clone() }
     pub fn set_pinned(&mut self, on: bool, cx: &mut Context<Self>) {
         self.pinned = on;

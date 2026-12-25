@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { Session } from '../session.mjs'
 import { Player } from '../player.mjs'
 import { button, config, isOn, looks, of, onPage, page, press, seen, shutSettings, slide, text, turn, up, valueOf, widget, write } from '../parts/settings-page.mjs'
+import { LEAGUES, leagueIn, pick, typeLeague } from '../parts/league.mjs'
 
 const native = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const flag = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1] }
@@ -62,6 +63,12 @@ async function steps (p, { no, check, has, of: tool, look }) {
   await page(p, 'Game & league')
   await press(p, of('Prices in'), no === 1 ? 'Divines' : 'Chaos')
   check('the unit of prices is saved', await has(c => c.woke.priceUnit?.[`poe${no}`] === (no === 1 ? 'div' : 'chaos')))
+  // league-choice/settings
+  for (const id of [LEAGUES[no][1], LEAGUES[no][2]]) { await pick(p, id); check(`the league ${id} is picked`, await has(c => leagueIn(c, no) === id)) }
+  await typeLeague(p, 'Woke one (PL11111)')
+  check('a private league is typed', await has(c => leagueIn(c, no) === 'Woke one (PL11111)'))
+  await typeLeague(p, 'Woke two (PL22222)', 'Woke one (PL11111)')
+  check('and another one', await has(c => leagueIn(c, no) === 'Woke two (PL22222)'))
   // picking-a-new-hotkey
   await page(p, 'Hotkeys')
   const KEY = of('Price check'), waits = () => p.places('overlay', 'words').some(w => w[0].startsWith('Press a key')), old = await valueOf(p, KEY)
@@ -97,7 +104,7 @@ async function steps (p, { no, check, has, of: tool, look }) {
   // game-choice, filter-settings-page
   await page(p, 'Install & updates')
   await press(p, of('Game'), `PoE ${3 - no}`)
-  check('the other game is picked', /PoE/.test(await valueOf(p, of('Game')) ?? ''), await valueOf(p, of('Game')))
+  check('the other game is picked', await p.wait(async () => /PoE/.test(await valueOf(p, of('Game')) ?? ''), 3000), await valueOf(p, of('Game')))
   await page(p, 'Loot filter editor')
   await write(p, of('Filter folder'), 'C:/Filters of mine')
   check('the folder is saved', await has(c => JSON.stringify(widget(c, 'woke-loot-filter')).includes('Filters of mine')))

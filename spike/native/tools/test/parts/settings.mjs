@@ -11,6 +11,7 @@ import { MAP, MOD, find, rate, ratingOf, rowOf } from './map-mods.mjs'
 import desktop from './desktop.mjs'
 import filterFolder from './filter-folder.mjs'
 import takeOver from './import.mjs'
+import league from './league.mjs'
 import oldSettings from './old-settings.mjs'
 import { wants } from './windows.mjs'
 import { ITEMS, area, button, check, config, files, hold, isOn, listed, looks, mustCheck, names, of, page, pct, press, row, rows, said, saved, search, seen, show, shut, shutSettings, slide, text, tickAlways, turn, up, valueOf, widget, windowUp, within, without, write } from './settings-page.mjs'
@@ -370,7 +371,9 @@ const appLog = part('app-log', 60, 'With the key switch on, F8, Home and End pre
   await p.overlay(false)
   await p.got()
   for (const k of KEYS) { await p.key(k); await sleep(150) }
-  finds.check('the game still gets those keys', /Home|End|F8/.test(await p.got()))
+  const got = await p.got()
+  // It says a key by its number's letter: F8 is w, Home $, End #.
+  finds.check('the game still gets those keys', /\bw \$ #/.test(got), got)
   await sleep(500)
   await page(p, 'Troubleshooting')
   const later = await inPage()
@@ -640,6 +643,7 @@ export default [
   area('settings-tips-map', [inMap], { change: c => Object.assign(widget(c, 'price-check'), { hotkey: 'K', hotkeyHold: 'Alt' }) }),
   area('settings-file', [file]),
   area('settings-hurry', [hurry], { change: c => { c.woke.hints = without; for (const [type, wmTitle] of MOVED) wants(c, type, { wmTitle, anchor: undefined }) } }),
+  ...league,
   ...takeOver,
   ...oldSettings,
   ...desktop,

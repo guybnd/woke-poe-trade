@@ -80,6 +80,9 @@ fn drive(p: &mut Play, out: &std::path::Path) {
     std::fs::create_dir_all(out.join("apt-data")).unwrap();
     // For the game picked by hand, which only shows then.
     p.app.app.lock().unwrap()["experimental"] = true.into();
+    for (game, ids) in [("poe1", ["Standard", "Testleague", "Hardcore Testleague"]), ("poe2", ["Standard", "Forbidden Rites", "HC Forbidden Rites"])] {
+        p.app.answers.lock().unwrap().insert(format!("leagues-of {game}"), ids.map(|id| json!({ "id": id })).to_vec().into());
+    }
     let (mut at, mut said, mut kept) = (gpui::point(gpui::px(5.), gpui::px(5.)), String::new(), [Value::Null, Value::Null]);
     println!("  app: ready");
     loop {

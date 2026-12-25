@@ -1710,6 +1710,14 @@ impl Overlay {
         if let View::Check(p) = &checked.view { let item = p.read(cx).item().clone(); self.judge(item, Some(p), checked.side.as_ref(), window, cx) }
     }
 
+    /// One that was shut heard of no prices since: those of a league just picked come later.
+    fn back_again(&mut self, checked: &Checked, window: &mut Window, cx: &mut Context<Self>) {
+        // With listings they'd be weighed again and count as a new check of yours.
+        if !matches!(&checked.view, View::Check(p) if p.read(cx).has_listings()) { checked.view.prices_changed(cx) }
+        if let Some(s) = &checked.side { s.update(cx, |s, cx| s.refresh(cx)) }
+        self.judge_checked(checked, window, cx);
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn open_window(&mut self, mut made: Result<Check, String>, at: (i32, i32), focus: bool, live: Ask, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
         // The same item as last time, closed since or not: the currency picked for it stays.
@@ -1860,7 +1868,7 @@ impl Overlay {
             }
             None => {
                 let Some(checked) = self.last.clone().filter(|_| self.last_seen()) else { return };
-                self.judge_checked(&checked, window, cx);
+                self.back_again(&checked, window, cx);
                 let events = self.hear(&checked, window, cx);
                 self.show(Shown::Window(checked), events, Instant::now(), Duration::ZERO, window, cx);
                 self.stand(cx);
@@ -1910,7 +1918,7 @@ impl Overlay {
         if self.carded.is_some() { return self.uncard(true, window, cx) }
         let Some(checked) = self.last.clone() else { return };
         window.focus(&self.keys, cx);
-        self.judge_checked(&checked, window, cx);
+        self.back_again(&checked, window, cx);
         let events = self.hear(&checked, window, cx);
         self.show(Shown::Window(checked), events, Instant::now(), Duration::ZERO, window, cx);
         self.stand(cx);
