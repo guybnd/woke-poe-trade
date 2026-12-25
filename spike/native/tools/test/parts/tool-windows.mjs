@@ -15,10 +15,9 @@ import { undoRemoved, wants } from './windows.mjs'
 const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
 
-/** The tools of each game that the tools' page draws (Boss runs is in boss-runs.mjs), with the name All tools has them under and something that is only there with its contents drawn. */
+/** The tools of each game that the tools' page draws (Boss runs is in boss-runs.mjs, Sessions in sessions.mjs), with the name All tools has them under and something that is only there with its contents drawn. */
 export const TOOLS = [
   ['woke-market-tracker', 'market', '.w-row'],
-  ['woke-session-analytics', 'sessions', '[role="tab"]'],
   ['woke-map-mods', 'map mods', '[data-map-rate]'],
   ['woke-mechanics', 'league mechanics', '[data-mech]'],
   ['woke-run-timer', 'run timer', '[title="Start a run now"]'],

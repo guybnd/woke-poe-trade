@@ -1,7 +1,7 @@
 //! What works with no window open (crates/feature), and what the app does for
 //! it. A new one gets its line in `all`; its window and card take its handle
 //! from `host.features.get()`.
-use crate::boss_runs::Asks;
+use crate::{boss_runs, sessions};
 use crate::host::{Host, Word, lock};
 use crate::platform;
 use futures::channel::mpsc::UnboundedSender;
@@ -17,6 +17,7 @@ use woke_campaign::{feature::{GUIDE, Levelling}, labs::Labs, ui::{dock::{GuideIc
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
+use woke_sessions::{feature::Sessions, ui::{SessionsIcon, SessionsWindow}};
 use woke_settings::Game;
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
 use woke_window::Windows;
@@ -29,7 +30,8 @@ fn all(to: &Features) {
     to.add(Searches::new);
     to.add(Levelling::default);
     to.add(Labs::default);
-    to.add(|| BossRuns::new(Arc::new(Asks { root })));
+    to.add(|| BossRuns::new(Arc::new(boss_runs::Asks { root })));
+    to.add(|| Sessions::new(Arc::new(sessions::Asks { root })));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -38,6 +40,7 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Sessions>() { to.add(move |at, w, cx| SessionsWindow::new(h.clone(), at, w, cx)) }
 }
 /// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 1] = [GUIDE];
@@ -56,6 +59,7 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     }
     if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx) }
     if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Sessions>() { to.add(&h, |h, _| Some(Box::new(SessionsIcon::new(h))), cx) }
 }
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {

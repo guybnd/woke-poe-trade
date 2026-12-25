@@ -33,6 +33,8 @@ pub struct Shown {
     /// Its window's name, if the player gave it one, and its key.
     pub title: Option<String>,
     pub hotkey: Option<String>,
+    /// The window said it is open. Made anew after a fault, this doesn't know of it.
+    pub open: bool,
     /// While the window is open.
     pub gains: Arc<Vec<Gain>>,
     /// PoE 2: in place of stash reads. None in PoE 1.
@@ -53,14 +55,16 @@ pub struct Shown {
 impl Default for Shown {
     fn default() -> Shown {
         Shown {
-            league: String::new(), rules: Arc::new(Rules::poe1()), rates: Rates::default(), time: RateTime::default(), range: Range::League, vaults: false, title: None, hotkey: None, gains: Arc::default(), sold: None,
+            league: String::new(), rules: Arc::new(Rules::poe1()), rates: Rates::default(), time: RateTime::default(), range: Range::League, vaults: false, title: None, hotkey: None, open: false, gains: Arc::default(), sold: None,
             farmed: Arc::default(), farming: None, farming_error: String::new(), exported: String::new(), mods: None, mods_key: None,
         }
     }
 }
 #[derive(Default)]
-pub(crate) struct Desk { pub shown: Shown, open: bool, /** The map's instance whose mods are wanted. */ of: Option<String>, waystones: Option<Arc<WaystoneMods>> }
+pub(crate) struct Desk { pub shown: Shown, /** The map's instance whose mods are wanted. */ of: Option<String>, waystones: Option<Arc<WaystoneMods>> }
 
+/// What is done to one of Farming's old sessions.
+pub type Change = Box<dyn FnOnce(&mut Session) + Send>;
 fn word(v: &Value) -> Option<String> { v.as_str().filter(|t| !t.is_empty()).map(Into::into) }
 
 impl Sessions {
@@ -89,7 +93,7 @@ impl Sessions {
         self.read_gains(cx);
     }
     pub(crate) fn open(&mut self, on: bool, cx: &mut Cx<Self>) {
-        self.desk.open = on;
+        self.desk.shown.open = on;
         if on {
             self.read_farming(cx);
             self.read_sold(cx);
@@ -115,7 +119,7 @@ impl Sessions {
                     let mut all: Vec<Session> = rows(serde_json::from_str(&t).unwrap_or_default());
                     all.sort_by_key(|s| std::cmp::Reverse(s.ended_at));
                     s.farmed = Arc::new(all.iter().map(|s| (s.started_at, s.totals().profit)).collect());
-                    s.farming = me.desk.open.then(|| Arc::new(all));
+                    s.farming = s.open.then(|| Arc::new(all));
                     s.farming_error = String::new();
                 }
                 Err(e) => s.farming_error = e,
@@ -125,11 +129,11 @@ impl Sessions {
     }
     pub(crate) fn read_gains(&mut self, cx: &mut Cx<Self>) {
         let league = cx.played().league.to_string();
-        if !self.desk.open || league.is_empty() { return }
+        if !self.desk.shown.open || league.is_empty() { return }
         let here = Self::when_here(cx);
         cx.ask_later(Lane::Files, "doc-get", json!({ "collection": gains_of(self.poe2), "key": format!("{league}-gains") }), move |said, me, cx| {
             let Ok(t) = said else { return };
-            if !here(cx) || !me.desk.open { return }
+            if !here(cx) || !me.desk.shown.open { return }
             me.desk.shown.gains = Arc::new(rows(serde_json::from_str(&t).unwrap_or_default()));
             cx.changed();
         });
@@ -159,6 +163,12 @@ impl Sessions {
         change(all);
         all.sort_by_key(|s| std::cmp::Reverse(s.ended_at));
         s.farmed = Arc::new(all.iter().map(|s| (s.started_at, s.totals().profit)).collect());
+    }
+    /// As it is by now: an earlier change may not have been drawn yet.
+    pub(crate) fn change(&mut self, id: &str, how: Change, cx: &mut Cx<Self>) {
+        let Some(mut one) = self.desk.shown.farming.as_ref().and_then(|all| all.iter().find(|s| s.id == id)).cloned() else { return };
+        how(&mut one);
+        self.save(one, cx)
     }
     pub(crate) fn save(&mut self, one: Session, cx: &mut Cx<Self>) {
         let args = json!({ "session": one });
@@ -198,9 +208,8 @@ impl Sessions {
         if poe2 && self.desk.waystones.is_none() { self.desk.waystones = out.waystones() }
         let waystones = self.desk.waystones.clone();
         let b = self.book();
-        if b.data.is_none() { b.data = out.data(if poe2 { Game::Poe2 } else { Game::Poe1 }) }
         let tool = cx.tool(map_mods::KIND);
-        let mods = death_mods::of_run(b.deaths.run(&of), poe2, map_mods::read(&tool).as_ref(), b.data.as_deref(), waystones.as_deref());
+        let mods = death_mods::of_run(b.deaths.run(&of), poe2, map_mods::read(&tool).as_ref(), out.data(if poe2 { Game::Poe2 } else { Game::Poe1 }).as_deref(), waystones.as_deref());
         let s = &mut self.desk.shown;
         s.mods = Some(Arc::new(mods));
         s.mods_key = if poe2 { Settings::new(Game::Poe2, (*all).clone()).price_key() } else { word(&tool["hotkey"]).or_else(|| Some("Alt + M".into())) };

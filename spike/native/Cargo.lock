@@ -7353,6 +7353,7 @@ dependencies = [
  "woke-price",
  "woke-screen",
  "woke-searches",
+ "woke-sessions",
  "woke-settings",
  "woke-setup",
  "woke-signin",
@@ -7829,6 +7830,10 @@ name = "woke-sessions"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
  "regex",
  "serde",
  "serde_json",
@@ -7836,11 +7841,15 @@ dependencies = [
  "woke-choices",
  "woke-clock",
  "woke-core",
+ "woke-dock",
  "woke-feature",
  "woke-net",
+ "woke-panel",
  "woke-play",
  "woke-price",
  "woke-settings",
+ "woke-ui",
+ "woke-window",
 ]
 
 [[package]]

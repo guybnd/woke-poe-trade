@@ -1,7 +1,7 @@
 //! Sessions as a part of the app: it follows the log, keeps play sessions, maps
 //! and deaths in today's files, and says what its window and dock card draw.
 use crate::deaths::{Deaths, Match};
-use crate::desk::{Desk, Shown};
+use crate::desk::{Change, Desk, Shown};
 use crate::maps::{self, Character, MapRun};
 use crate::modlist::{self, ModList};
 use crate::night::{self, Came, Draft, GAP, Night};
@@ -40,7 +40,7 @@ const LOOKS: [u32; 2] = [3000, 5000];
 
 /// What it needs of the rest of the app, asked on its own thread.
 pub trait Outside: Send + Sync + 'static {
-    /// The game's items and mods, to read a copied map with.
+    /// The game's items and mods, to read a copied map with. Not kept here: they're big.
     fn data(&self, game: Game) -> Option<Arc<GameData>>;
     /// PoE 2's table of areas (data/poe2/areas.json).
     fn areas(&self) -> Option<Table>;
@@ -82,6 +82,8 @@ pub struct State {
 pub enum Do {
     /// "Try again" on an error.
     Retry,
+    /// Its window, at this place: from its card over the game.
+    Show(Value),
     /// Map history is open, or was closed.
     History(bool),
     /// The window came up, or was put away.
@@ -90,7 +92,9 @@ pub enum Do {
     ListVaults(bool),
     /// For every tool.
     Per(RateTime),
-    /// One of Farming's old sessions, changed or put back.
+    /// One of Farming's old sessions, by its id.
+    Change(String, Change),
+    /// One put back.
     Save(Box<Session>),
     Remove(String),
     /// These, into a file.
@@ -132,7 +136,6 @@ pub(crate) struct Book {
     look: u64,
     /// This PC can't read the screen: the maps you check still count.
     blind: bool,
-    pub(crate) data: Option<Arc<GameData>>,
     mods: Option<ModList>,
     all: Option<Arc<Vec<MapRun>>>,
     all_error: String,
@@ -147,7 +150,7 @@ impl Book {
             nights: Doc::new(&story, "nights"), recent: Doc::new(&story, "recent-maps"), draft: Doc::new(&story, "tonight"), days: vec![],
             begin: Some((0, 0)), held: vec![], quiet: None, draft_sig: String::new(), live: None, live_sig: None,
             deaths: Arc::default(), deaths_read: false, deaths_error: String::new(), deaths_at: Some(0), deaths_dirty: false,
-            look: 0, blind: false, data: None, mods: None, all: None, all_error: String::new(),
+            look: 0, blind: false, mods: None, all: None, all_error: String::new(),
         }
     }
     /// When [`Book::wake`] has something to do.
@@ -385,8 +388,7 @@ fn read_mods(cx: &mut Cx<Sessions>, poe2: bool, n: u64, map: crate::deaths::Entr
         if read["ocrMissing"] == true { b.blind = true; return }
         if let Some(lines) = read["lines"].as_array() {
             let lines: Vec<String> = lines.iter().filter_map(|l| l.as_str().map(Into::into)).collect();
-            if b.data.is_none() { b.data = me.out.data(if poe2 { Game::Poe2 } else { Game::Poe1 }) }
-            if b.mods.is_none() { b.mods = b.data.as_deref().map(|d| ModList::new(modlist::wordings(d))) }
+            if b.mods.is_none() { b.mods = me.out.data(if poe2 { Game::Poe2 } else { Game::Poe1 }).map(|d| ModList::new(modlist::wordings(&d))) }
             let (mods, weak) = b.mods.as_mut().map(|m| m.parse(&lines)).unwrap_or_default();
             if !(mods.is_empty() && weak.is_empty()) && Arc::make_mut(&mut b.deaths).on_screen(&map, mods, weak) {
                 me.hear(cx, |b, x| b.save_deaths(x));
@@ -431,8 +433,10 @@ impl Feature for Sessions {
             Do::Open(on) => self.open(on, cx),
             // The settings come back changed.
             Do::Range(r) => cx.change_tool(KIND, |w| w["range"] = r.id().into()),
+            Do::Show(to) => cx.open(KIND, to),
             Do::ListVaults(on) => cx.change_tool(KIND, |w| w["historySkipped"] = on.into()),
             Do::Per(t) => cx.change(|s| { if !s["woke"].is_object() { s["woke"] = json!({}) } s["woke"]["rateTime"] = t.id().into() }),
+            Do::Change(id, how) => self.change(&id, how, cx),
             Do::Save(s) => self.save(*s, cx),
             Do::Remove(id) => self.remove(&id, cx),
             Do::Export(ids) => self.export(&ids, cx),
@@ -493,8 +497,7 @@ impl Feature for Sessions {
         let (now, out) = (cx.now(), self.out.clone());
         self.poe2 = poe2;
         let b = self.book();
-        if b.data.is_none() { b.data = out.data(if poe2 { Game::Poe2 } else { Game::Poe1 }) }
-        let Some(mut c) = b.data.as_deref().and_then(|d| modlist::of_item(d, text, now, position)) else { return };
+        let Some(mut c) = out.data(if poe2 { Game::Poe2 } else { Game::Poe1 }).as_deref().and_then(|d| modlist::of_item(d, text, now, position)) else { return };
         if poe2 { for u in &mut c.unknown { *u = crate::deaths::clean(u) } }
         Arc::make_mut(&mut b.deaths).check(c);
     }
