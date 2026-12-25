@@ -82,7 +82,7 @@ impl ChallengesWindow {
             SiteEvent::Read(v) => self.read(v, cx),
             // Its browser ended: it comes back by itself, the reading doesn't.
             SiteEvent::Over => self.reads(cx),
-            SiteEvent::Failed | SiteEvent::Used => {}
+            SiteEvent::Failed | SiteEvent::Used | SiteEvent::Key(_) => {}
         }
     }
     fn reads(&self, cx: &mut Context<Self>) { let on = self.seen; self.guide.update(cx, |s, cx| s.read(on.then_some((READ_GUIDE, LOOKS)), cx)) }
