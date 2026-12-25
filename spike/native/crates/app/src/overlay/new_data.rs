@@ -53,6 +53,7 @@ impl Overlay {
         self.books = Some(books);
         self.apply_choices(cx);
         self.offer_build();
+        self.search_anew(cx);
     }
 
     /// Asks now and then for as long as this game runs.

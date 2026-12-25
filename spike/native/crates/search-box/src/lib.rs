@@ -200,6 +200,8 @@ impl SearchBox {
         self.find(cx);
         cx.notify();
     }
+    /// The box you type in.
+    pub fn typing(&self, cx: &App) -> FocusHandle { self.field.read(cx).focus_handle(cx) }
     /// The overlay got the keyboard while it was up.
     pub fn focus(&self, w: &mut Window, cx: &mut Context<Self>) { w.focus(&self.field.read(cx).focus_handle(cx), cx) }
     /// Letters that came while the box was still taking the keyboard.

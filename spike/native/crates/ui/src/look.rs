@@ -13,8 +13,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 use woke_base::num::half_up;
 
+/// Everything, in percent.
+pub const UI_SIZE: &str = "woke.uiSize";
 /// The page's names for what is read here.
-pub const KEYS: [&str; 9] = ["woke.uiSize", "woke.uiScale", "woke.textScale", "woke.panelOpacity", "woke.panelSolidOnHover", "woke.density", "woke.appColors", ART[0], ART[1]];
+pub const KEYS: [&str; 9] = [UI_SIZE, "woke.uiScale", "woke.textScale", "woke.panelOpacity", "woke.panelSolidOnHover", "woke.density", "woke.appColors", ART[0], ART[1]];
 /// The window art of each game, picked apart.
 pub const ART: [&str; 2] = ["woke.uiArt", "woke.uiArt.poe2"];
 

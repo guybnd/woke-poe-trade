@@ -159,6 +159,8 @@ pub enum Said {
     PickedFile,
     /// A window the app draws itself, asked for on the page.
     OpenNative { kind: String, id: Option<i64> },
+    /// The Ctrl + Space search on these words. `typed`: the player began to type them.
+    Search { text: String, typed: bool },
     /// What's new's Show me on such a window: the tab and the spot to show, if the line has them.
     ShowMe { kind: String, id: Option<i64>, tab: String, spot: String, /** One of the things saved in it, picked in Ctrl + Space. */ saved: Option<String> },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
@@ -374,6 +376,7 @@ impl Pages {
         if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
         if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
         if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), id: v["id"].as_i64(), tab: v["tab"].as_str().unwrap_or("").into(), spot: v["spot"].as_str().unwrap_or("").into(), saved: v["saved"].as_str().map(Into::into) } }
+        if let Some(text) = v["search"].as_str() { return Said::Search { text: text.into(), typed: v["typed"] == true } }
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
         if let Some(target) = v["toolKey"].as_str() { return Said::ToolKey(target.into()) }
         if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
@@ -671,6 +674,8 @@ mod tests {
         assert_eq!(said(json!({ "helped": k(), "step": "s" })), Said::Helped { kind: k(), step: "s".into() });
         assert_eq!(said(json!({ "showAgain": k() })), Said::ShowAgain { kind: k() });
         assert_eq!(said(json!({ "stuck": k(), "holds": null })), Said::Stuck { kind: k(), holds: None });
+        assert_eq!(said(json!({ "search": "mirror", "typed": true })), Said::Search { text: "mirror".into(), typed: true });
+        assert_eq!(said(json!({ "search": "" })), Said::Search { text: String::new(), typed: false });
         assert_eq!(said(json!({ "stuck": k(), "holds": "a site" })), Said::Stuck { kind: k(), holds: Some("a site".into()) });
     }
     #[test]

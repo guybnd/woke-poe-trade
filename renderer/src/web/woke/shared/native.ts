@@ -64,6 +64,13 @@ export function openSavedNatively (wmType: string, saved: string, id?: number): 
   app?.postMessage('!' + JSON.stringify({ showMe: wmType, saved, id }))
   return app != null
 }
+/** Opens Ctrl+Space on these words, where the app draws it. False: the page's own does. */
+export function searchNatively (wmType: string, query: string, typed: boolean): boolean {
+  if (!windowIsNative(wmType)) return false
+  const app = (window as { wokeTell?: (what: object) => void }).wokeTell
+  app?.({ search: query, typed })
+  return app != null
+}
 // Ctrl+Space's loot filter commands: the native app steps the filter it draws.
 export function filterKeyNatively (what: 'stricter' | 'looser' | 'reload'): boolean {
   if (!drawnNatively('woke-loot-filter')) return false

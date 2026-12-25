@@ -17,7 +17,9 @@ use woke_campaign::{feature::{GUIDE, Levelling}, labs::Labs, ui::{dock::{GuideIc
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_mechanics::{feature::Mechanics, ui::{MechanicsIcon, MechanicsWindow}};
-use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
+use woke_searches::{feature::Searches, search_box::InSearch, ui::{LiveIcon, SearchesWindow}};
+use woke_search::kept::{Regexes, Strategies};
+use woke_search_rows::{Offers, saved::{Keeps, SavedItems}};
 use woke_settings::Game;
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
 use woke_window::Windows;
@@ -43,8 +45,16 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Mechanics>() { to.add(move |at, w, cx| MechanicsWindow::new(h.clone(), at, w, cx)) }
 }
-/// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
-pub const NO_WINDOW: [&str; 1] = [GUIDE];
+/// Tools with no window among the others, all of whose work is done here: the page leaves them out as well.
+pub const NO_WINDOW: [&str; 2] = [GUIDE, woke_settings::opens::SEARCH];
+/// What the tools' own work lists in the Ctrl + Space search, a line each.
+pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
+    let mut saved: Vec<Arc<dyn Keeps>> = vec![Arc::new(Regexes), Arc::new(Strategies)];
+    if let Some(h) = of.get::<Searches>() { saved.push(Arc::new(InSearch(h))) }
+    let mut all: Vec<Arc<dyn Offers>> = vec![Arc::new(SavedItems(saved))];
+    all.extend(woke_campaign::offers::all());
+    all
+}
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature
 /// wants it, with the window shut too.
 pub fn sites(of: &Features, cx: &mut gpui::App) {

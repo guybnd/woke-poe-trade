@@ -31,11 +31,15 @@ impl Overlay {
     }
     /// Picked in the price check's window. The page keeps it, and tells it at its next start.
     pub(super) fn keep_art(&mut self, art: Set, cx: &mut Context<Self>) {
-        let art = if art == Set::Poe2 { "poe2" } else { "poe1" };
+        self.keep_look(look::ART[usize::from(self.game == Game::Poe2)], if art == Set::Poe2 { "poe2" } else { "poe1" }, "art", cx);
+    }
+    /// `act`: what the page calls it.
+    pub(super) fn keep_look(&mut self, key: &str, to: &str, act: &str, cx: &mut Context<Self>) {
         let mut kept = place::load::<Kept>(FILE).unwrap_or_default();
-        kept.insert(look::ART[usize::from(self.game == Game::Poe2)].into(), art.into());
+        kept.insert(key.into(), to.into());
         place::save(FILE, &kept);
-        self.to_page(&json!({ "id": "rail", "do": "art", "arg": art }), cx);
+        self.wear(|cx| wear(&kept, cx), cx);
+        self.to_page(&json!({ "id": "rail", "do": act, "arg": to }), cx);
     }
     /// What is open takes its new size where it stands.
     fn wear(&mut self, set: impl FnOnce(&mut App), cx: &mut Context<Self>) {

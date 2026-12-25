@@ -212,7 +212,7 @@ impl GemView {
         })
     }
     /// With what it sells for under it.
-    pub fn sell(&mut self, strip: Option<Strip>) {
+    pub(crate) fn sell(&mut self, strip: Option<Strip>) {
         if strip.is_some() { self.w = self.w.max(STRIP) }
         self.strip = strip;
     }

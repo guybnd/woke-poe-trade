@@ -7353,6 +7353,9 @@ dependencies = [
  "woke-pob",
  "woke-price",
  "woke-screen",
+ "woke-search",
+ "woke-search-box",
+ "woke-search-rows",
  "woke-searches",
  "woke-settings",
  "woke-setup",
@@ -7542,6 +7545,7 @@ dependencies = [
  "woke-net",
  "woke-panel",
  "woke-pob",
+ "woke-search-rows",
  "woke-ui",
 ]
 
