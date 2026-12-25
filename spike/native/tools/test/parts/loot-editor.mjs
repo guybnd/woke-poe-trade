@@ -412,7 +412,7 @@ export default [
       }
       await shut(p)
     }),
-    part('filter-in-ctrl-space/item-step', 150, "What Ctrl + Space says of a currency and of a base is what the filter's own search says; at the strictest it's another answer, and with the filter off none.", '', async (p, finds, ctx, s) => {
+    part('filter-in-ctrl-space/item-step', 200, "What Ctrl + Space says of a currency and of a base is what the filter's own search says; at the strictest it's another answer, and with the filter off none.", '', async (p, finds, ctx, s) => {
       const g = ctx.game, to = await saved(p, ctx, s), ITEMS = ['Exalted Orb', 'Orb of Transmutation', 'Sapphire Ring']
       const ask = async q => {
         const out = {}
@@ -437,8 +437,12 @@ export default [
       const soft = await ask(p)
       await p.keep('answer')
       agree(soft, await own(), 'at first')
-      while (level(s, g) < 6) { const n = level(s, g); await p.key(STRICTER); if (!await p.wait(() => level(s, g) === n + 1, 20000)) break }
-      await p.wait(() => strict(whole(to)) === 6, 25000)
+      for (let n = level(s, g) + 1; n <= 6; n++) {
+        await p.key(STRICTER)
+        // On to the next once the file has this one: the level is kept sooner than any hand presses again.
+        if (!await p.wait(() => level(s, g) === n && strict(whole(to)) === n, 25000)) throw new NotReached(`stricter stopped before ${LEVELS[n]}: kept ${LEVELS[level(s, g)]}, the file ${LEVELS[strict(whole(to))]}`)
+        await sleep(300)
+      }
       await sent(p)
       const hard = await ask(p)
       agree(hard, await own(), 'at the strictest')

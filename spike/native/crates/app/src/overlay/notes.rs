@@ -46,7 +46,7 @@ impl Overlay {
         match own {
             Own::Scan => self.marks.over.update(cx, |o, cx| o.undo(cx)),
             Own::Strictness => if let (Some(back), Some(f)) = (self.undo.take(), &self.filter) { f.update(cx, |f, cx| f.undo_switch(back, cx)) },
-            Own::Window(id) => self.open_later(Some(id), "", serde_json::Value::Null, cx),
+            Own::Window(id, kind) => self.show_again(id, kind, cx),
         }
     }
     /// Ctrl + Z: the newest note with an Undo, in whichever window it stands. False: there is none.

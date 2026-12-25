@@ -257,6 +257,8 @@ pub struct Overlay {
     pinned: bool,
     /// Unpinned by a click while you play: it goes once the mouse leaves it.
     leaves: bool,
+    /// The overlay was asked to open for a box on the pinned window.
+    boxed: bool,
     /// The mouse is on the pinned window.
     hovered: bool,
     /// Whether it has rested there long enough for its clicks to be ours.
@@ -396,20 +398,28 @@ impl Overlay {
                 self.active = overlay;
                 crate::features::overlay_is(overlay);
                 // Once it's drawn, and once more when the icons that only an open overlay has have moved the rest.
-                self.mouse_again = overlay.then(|| cx.spawn(async move |_, cx| for wait in [40, 260] {
-                    cx.background_executor().timer(Duration::from_millis(wait)).await;
-                    platform::mouse_again();
+                if overlay { platform::knows_open() }
+                self.mouse_again = overlay.then(|| cx.spawn(async move |this, cx| {
+                    let mut was = None;
+                    for wait in [40, 260] {
+                        cx.background_executor().timer(Duration::from_millis(wait)).await;
+                        let Ok(now) = this.update(cx, |this, cx| this.play.icons.read(cx).names()) else { return };
+                        platform::mouse_again(was.as_ref().is_some_and(|was| *was != now));
+                        was = Some(now);
+                    }
                 }));
                 self.kept_opened(overlay, cx);
                 crate::performance::in_game(game);
                 self.marks_front(game || overlay, overlay, cx);
                 self.tools.update(cx, |t, _| t.near(game || overlay));
                 if self.lost.front(game || overlay, Instant::now()) { self.lost_note(cx) }
-                if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
+                if !overlay { self.shut_with_overlay(cx); self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
                 // Nothing on it was clicked yet: Escape and the overlay's key work all the same.
                 if overlay && window.focused(cx).is_none() { window.focus(&self.keys, cx) }
                 // A box on a pinned check lets go: only a click there asks for the keyboard again.
                 if game && self.pinned { window.focus(&self.keys, cx) }
+                // The mouse left the window while the overlay was on its way: nothing else would give the keyboard back.
+                if std::mem::take(&mut self.boxed) && overlay && self.pinned && !self.hovered { platform::send(Cmd::FocusGame) }
                 // Opened by hand, one just unpinned stays as any other check does.
                 if overlay && std::mem::take(&mut self.leaves) { self.feel() }
                 // PoB may have saved it since.
@@ -671,6 +681,7 @@ impl Overlay {
         let id = id.or_else(|| self.settings.borrow().widget(kind)["wmId"].as_i64());
         match (opens(kind), id) {
             (Opens::Native, Some(id)) => return self.open_own(id, to, window, cx),
+            (Opens::Native, None) => { let id = self.new_own(kind, cx); return self.open_own(id, to, window, cx) }
             (Opens::Page, Some(id)) => return self.tools.update(cx, |t, cx| t.set(id, true, cx)),
             (Opens::Filter, _) => return self.open_loot_at(None, window, cx),
             _ => {}
@@ -709,8 +720,8 @@ impl Overlay {
             }
             Said::FilterKey(what) => self.filter_key(what, window, cx),
             Said::FilterTakes(items) => self.filter_takes(items.clone(), cx),
-            Said::ShowMe { kind, tab, spot } => self.open_tool(None, kind, &serde_json::json!({ "tab": tab, "spot": spot }), window, cx),
-            Said::OpenNative(kind) => self.open_tool(None, kind, &serde_json::Value::Null, window, cx),
+            Said::ShowMe { kind, id, tab, spot } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::json!({ "tab": tab, "spot": spot }), window, cx),
+            Said::OpenNative { kind, id } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::Value::Null, window, cx),
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
                 let at = (self.rect.x + at[0] as i32, self.rect.y + at[1] as i32);
@@ -1008,6 +1019,7 @@ impl Overlay {
         self.hosted = Some(game);
         self.see_played();
         self.see_features(cx);
+        if self.fill_entries(cx) { self.save_settings(); self.tools.read(cx).told(); self.apply_settings(cx) } else { self.follow_windows(cx) }
     }
     /// No game runs yet: the page and the prices start all the same, for the
     /// game today's app would pick, the one set in Settings or else the last
@@ -1728,7 +1740,7 @@ impl Overlay {
         if self.active || !self.rest.takes() || !self.pinned { return }
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(50)).await;
-            let _ = this.update_in(cx, |this, w, _| if !this.active && this.pinned && this.rest.takes() && w.context_stack().iter().any(|c| c.contains("Field")) { platform::send(Cmd::OpenOverlay) });
+            let _ = this.update_in(cx, |this, w, _| if !this.active && this.pinned && this.rest.takes() && w.context_stack().iter().any(|c| c.contains("Field")) { this.boxed = true; platform::send(Cmd::OpenOverlay) });
         }).detach();
     }
     /// The key with no item under the mouse: the last check comes back as it was left, to be used.
@@ -1950,6 +1962,7 @@ impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
         self.see_tools(screen, cx);
+        self.windows_in_sight(window, cx);
         self.tips_here(cx);
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         if self.peek && !self.active {
@@ -2177,6 +2190,7 @@ pub fn run(args: &[String]) {
                 pinned: false,
                 peek: false,
                 leaves: false,
+                boxed: false,
                 hovered: false,
                 rest: Default::default(),
                 active: false,

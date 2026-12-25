@@ -257,6 +257,16 @@ export default [
       finds.check('and once for looser', once(got), got)
       await press(LOOSER, was, 'looser again')
     }, { covers: [] }),
+    part('filter-level-keys/quickly', 90, 'Stricter pressed three times in a second goes three steps, and the file ends on the last.', '', async (p, finds, ctx, s) => {
+      const file = await saved(p, ctx, s), level = () => settings(s.kept, ctx.game).neversink?.level, was = level()
+      if (!Number.isInteger(was) || was > 3) throw new NotReached(`no three steps left from ${LEVELS[was]}`)
+      enter(ctx, s, 'map', 75)
+      await sleep(1000)
+      for (let i = 0; i < 3; i++) { await p.key(STRICTER); await sleep(260) }
+      finds.check('three steps are taken', await p.wait(() => level() === was + 3, 5000), `${LEVELS[was]}, then ${LEVELS[level()]}`)
+      finds.check('the file has the last one', await p.wait(() => strict(whole(file)) === was + 3, 25000), LEVELS[strict(whole(file))])
+      await sent(p)
+    }, { covers: [] }),
     part('alt-f-card', 180, "The card names the item and what the filter does with it; its number keys and tiles change that, its Undo takes it back, and Save has it in the file. It's as wide as you drag it, Go to rule opens the window, and pressed on the card itself it says to go to the game first.", '', async (p, finds, ctx, s) => {
       const file = await saved(p, ctx, s), item = CURRENCY[ctx.game], says = () => word(p, 'card keys: ')
       enter(ctx, s, 'town', 1)
