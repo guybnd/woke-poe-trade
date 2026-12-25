@@ -143,8 +143,17 @@ moments and levels), `strip` (a stretch of time as blocks with marks), `tiles` (
 numbers: a grid of boxes, or a row of `cells`), `bars` (share, pace, whisker), `fit` (draws
 once it knows its width), `help` (the "?"), `in_sight` (rows
 made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
-switch, key caps). `parts::look` has the colours. A new one is a file beside them. A picture of the
+switch, key caps), `price` (`price_text("6.9 div", 13., poe2)`, with the coins). `parts::look` has the colours. A new one is a file beside them. A picture of the
 number ones: `cargo run -p woke-ui --example charts -- out/assets out.png`.
+
+**Items by name** (`parts::item`), of the played game, swapped with it by the app:
+`item::names(div().id(..), Named::new(name).kind(type).variant(v), &at.popups, || vec![..the row's own lines..])`
+gives a row the game tooltip and the item's right-click menu; `item::art` is its
+picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
+("UniqueArmour"), for where a list knows it. `item::is(Is::Unique, name)` and
+`item::bases(unique)` answer what a name is. What a menu did ("Watching X", with
+Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
+a name is plain and its menu has the row's own lines only.
 
 ## 3. The dock
 

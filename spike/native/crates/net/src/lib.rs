@@ -8,7 +8,6 @@ pub mod cookies;
 pub mod http;
 pub mod job;
 pub mod js;
-pub mod nightmare;
 pub mod prices;
 pub mod related;
 pub mod saved;
