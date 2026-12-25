@@ -135,8 +135,8 @@ fn act(o: &mut Open, step: &[Value], again: bool) -> Result<Value, String> {
         "menu" => {
             let id = o.id(at());
             let lines = entries(o.panel().menu(id));
-            let labels = || lines.iter().map(|e| e.label).collect::<Vec<_>>().join(" | ");
-            let line = lines.iter().find(|e| step[2] == e.label).ok_or_else(|| format!("no such line in {}", labels()))?;
+            let labels = || lines.iter().map(|e| &*e.label).collect::<Vec<_>>().join(" | ");
+            let line = lines.iter().find(|e| step[2] == *e.label).ok_or_else(|| format!("no such line in {}", labels()))?;
             o.panel().run(id, line.action);
         }
         "fractured" => {

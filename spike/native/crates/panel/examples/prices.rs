@@ -56,6 +56,14 @@ impl Clock for StillClock {
 #[derive(Clone, Copy, PartialEq)]
 enum Site { Offers, Empty, Busy, Slow, SideFails, Saved, Valdo, /** Trade searches find listings. */ Listed, /** The same, most corrupted, one twice, with two rune sockets. */ Runes, /** The same, with half the allowance used. */ Half, /** Then refused. */ Locked, /** Shop listings, most with a travel pass. */ Doors, /** The same for one not signed in: none has a pass. */ SignedOut, /** Beasts, a few with the Blood Altar's keep mod. */ Beasts }
 
+/// Three prefixes and three suffixes.
+fn full_ring() -> String {
+    let mods = ["Prefix Modifier \"Hale\"|+15(10-19) to maximum Life", "Prefix Modifier \"Beryl\"|+22(20-24) to maximum Mana", "Prefix Modifier \"Glinting\"|Adds 1 to 3 Physical Damage to Attacks",
+        "Suffix Modifier \"of the Newt\"|+8(6-10)% to Fire Resistance", "Suffix Modifier \"of the Inuit\"|+8(6-10)% to Cold Resistance", "Suffix Modifier \"of the Lynx\"|+18(16-20) to Dexterity"];
+    let mods: Vec<String> = mods.iter().map(|m| { let (side, line) = m.split_once('|').unwrap(); format!("{{ {side} (Tier: 8) }}\r\n{line}") }).collect();
+    format!("Item Class: Rings\r\nRarity: Rare\r\nDoom Loop\r\nRuby Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n{}", mods.join("\r\n"))
+}
+
 fn iso(ts: f64) -> String {
     let s = (ts / 1000.) as i64;
     let (y, m, d) = woke_net::js::civil_from_days(s.div_euclid(86_400));
@@ -186,7 +194,7 @@ impl Saved {
             let rows = [(1.5, "divine", 0.2), (310., "chaos", 3.), (2., "divine", 30.), (355.5, "chaos", 200.), (2.25, "divine", 5.), (7., "exalted", 1.), (3., "divine", 60.), (3., "divine", 400.)];
             let runes = self.site == Site::Runes;
             let made = |(i, (amount, coin, hours)): (usize, &(f64, &str, f64))| json!({ "id": format!("row{i}"), "listing": {
-                "method": "psapi", "indexed": iso(self.now - hours * 3_600_000.), "whisper": format!("@Seller{i} Hi"), "account": { "name": format!("seller{i}#1234"), "lastCharacterName": format!("Seller{i}"), "online": {} },
+                "method": "psapi", "indexed": iso(self.now - hours * 3_600_000.), "whisper": format!("@Seller{i} Hi"), "account": { "name": if i % 4 == 1 { "Coolzero036#1234".into() } else { format!("seller{i}#1234") }, "lastCharacterName": format!("Seller{i}"), "online": {} },
                 "price": { "type": "~price", "amount": amount, "currency": coin },
             }, "item": { "name": "Doom Shell", "typeLine": "Astral Plate", "baseType": "Astral Plate", "frameType": 2, "ilvl": 80 + i, "identified": true, "explicitMods": [format!("+{} to maximum Life", 90 + i)],
                 "corrupted": runes && i != 3, "doubleCorrupted": runes && i == 5, "sockets": if runes { json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }]) } else { json!([]) },
@@ -832,6 +840,12 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("sweep-tick", false, one.item("rare-body-armour-tiers"), Site::Listed, "Covens", &["sweep=1 3"]), ("sweep-tick-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &["sweep=2 0"]),
         ("unfold-closed", false, one.item("rare-ring"), Site::Listed, "Covens", &[]), ("unfold-open", false, one.item("rare-ring"), Site::Listed, "Covens", &["unfold=total Elemental"]),
         ("unfold-closed-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &[]), ("unfold-open-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &["unfold=total Elemental"]), ("unfold-ticked-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &["unfold=total Elemental", "click=Fire", "click=Cold"]),
+        // A line of the listings pointed at, a side with no room asked for an empty one, and an added mod with its menu.
+        ("seller", false, armour.clone(), Site::Listed, "Covens", &["search", "over=1"]), ("seller-poe2", true, poe2_rare.clone(), Site::Runes, "Forbidden Rites", &["search", "over=1"]),
+        ("seller-wide", false, armour.clone(), Site::Listed, "Covens", &["wide", "search", "over=2"]), ("seller-ring-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &["search", "over=1"]),
+        ("full", false, full_ring(), Site::Listed, "Covens", &["empty=suffix"]), ("full-poe2", true, full_ring(), Site::Listed, "Forbidden Rites", &["empty=suffix"]),
+        ("full-types-poe2", true, full_ring(), Site::Listed, "Forbidden Rites", &["type=empty"]),
+        ("added", false, full_ring(), Site::Listed, "Covens", &["add=to Dexterity", "add=to Strength", "later:added-menu=0"]), ("added-poe2", true, full_ring(), Site::Listed, "Forbidden Rites", &["add=to Dexterity", "group=Count", "later:added-menu=0"]),
         ("sweep-ticked", false, one.item("rare-body-armour-tiers"), Site::Listed, "Covens", &["sweep=1 3", "sweep-drop"]),
         ("waiting-rows", false, armour.clone(), Site::Slow, "Covens", &["search"]), ("waiting-rows-poe2", true, poe2_rare.clone(), Site::Slow, "Forbidden Rites", &["search"]),
         ("waiting-old-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["search", "later:click=Attack Speed"]),

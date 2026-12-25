@@ -82,6 +82,8 @@ pub(crate) struct Tips {
     pub pressed: Option<Point<Pixels>>,
     /// Something is held on the mouse: only the items' that say so show.
     pub quiet: bool,
+    /// Looks what is under the pointer once a scroll has settled.
+    looks: Option<crate::Task<()>>,
 }
 /// How things stood when a tooltip was asked for: when they no longer do, it goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -105,6 +107,15 @@ impl Window {
     pub(crate) fn tips_scrolled(&mut self, cx: &App) {
         self.tips.scrolls = self.tips.scrolls.wrapping_add(1);
         self.tips.scrolled = Some(cx.background_executor().now());
+        // No move of the mouse need follow, and none would say that another thing is under it.
+        self.tips.looks = Some(self.spawn(cx, async move |cx| {
+            cx.background_executor().timer(SETTLE).await;
+            let _ = cx.update(|window, cx| {
+                if window.pointer_away() || window.tips.held() || window.last_input_was_keyboard() { return }
+                let (position, modifiers) = (window.mouse_position(), window.modifiers());
+                window.dispatch_event(crate::PlatformInput::MouseMove(crate::MouseMoveEvent { position, pressed_button: None, modifiers }), cx);
+            });
+        }));
     }
     /// Every tooltip goes, also one on its way, and none is back until the pointer has left its thing.
     pub(crate) fn shut_tips(&mut self) {

@@ -80,7 +80,9 @@ impl Panel {
 
     /// A row's tag; on a rare without one, its room, so the boxes don't move when it comes.
     pub(crate) fn worth_tag(&self, f: &StatFilter) -> Option<AnyElement> {
-        if !self.has_worth() { return None }
+        // What it has none of is worth nothing to it.
+        let lacks = |f: &StatFilter| woke_price::look::order::is_empty_row(f) && f.roll.as_ref().is_some_and(|r| r.value == 0.);
+        if !self.has_worth() || lacks(f) { return None }
         let Some(t) = self.worth.tags.get(&f.stat_ref) else { return Some(div().flex_none().w(px(40.)).into_any_element()) };
         Some(div().placed(("worth", f.id.0 as usize)).flex_none().min_w(px(40.)).px(px(5.)).rounded(px(2.)).num(XS).line_height(px(16.)).text_center().whitespace_nowrap()
             .map(|d| match t.band {

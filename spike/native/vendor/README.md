@@ -120,7 +120,8 @@ the three kinds: words, an item's and a help mark's card. Who makes one says its
 the mouse calls `Window::quiet_tooltips`. The wheel over an item's tooltip is no longer held for it
 (`keep_tooltip_on_wheel` of `kept-tooltip.patch` is gone): a list scrolls unless the tooltip takes the wheel
 itself. `crates/ui/tests/tips.rs` has a test for each rule, `crates/filter-ui/tests/tips.rs` one for the price
-handles. GPUI's own tests in `div.rs` say the new rules too, but don't run here. Apply it after `tooltip-colors.patch`.
+handles. GPUI's own tests in `div.rs` say the new rules too, but don't run here. Apply it after `tooltip-colors.patch`. Once a scroll has settled,
+the window looks again at what is under a mouse at rest, so that has its tooltip without a move.
 
 The eighteenth is `page.patch`: what a web page does by itself and today's app counts on. Page Up, Page Down,
 Home and End scroll the part that is meant (`scroll_keys.rs`), a text that ends in "…" is shown whole under the

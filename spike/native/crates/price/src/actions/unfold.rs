@@ -20,8 +20,11 @@ pub(super) struct Unfolded {
     given: u32,
 }
 
-/// A total of several mods.
-pub fn is_total(f: &StatFilter) -> bool { f.is_kind(ModifierType::Pseudo) && f.sources.len() > 1 }
+/// A line the site searches as a pseudo stat, made of one or more of the item's mods.
+pub fn is_total(f: &StatFilter) -> bool {
+    f.is_kind(ModifierType::Pseudo) && !f.sources.is_empty() && f.sources.iter().all(|s| s.modifier.info.kind != ModifierType::Pseudo)
+        && (f.sources.len() > 1 || f.trade_id.iter().any(|id| id.starts_with("pseudo.")))
+}
 
 fn is_same_mod(a: &StatSource, b: &StatSource) -> bool {
     Arc::ptr_eq(&a.modifier, &b.modifier) && a.stat.translation.string == b.stat.translation.string
