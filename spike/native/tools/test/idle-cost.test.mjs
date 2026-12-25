@@ -1,7 +1,7 @@
 // How the app's line about a minute at rest is read and judged (parts/idle-cost.mjs). The line is the one crates/app/src/wakes.rs tests.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { judge, mean, read, shares } from './parts/idle-cost.mjs'
+import { grown, judge, mean, read, shares } from './parts/idle-cost.mjs'
 
 const line = (ms, more = '') => `  app: wakes in 60 s: ${ms} ms, by cycles 28.0 (app 30/25.0, page 4/3.0; threads: looks 16/20.0, main 0/5.0); front look 480, log look 600${more}`
 const wrong = l => judge('x', read(l), 78).filter(c => !c[1]).map(c => c[0]).join('; ')
@@ -24,4 +24,9 @@ test('several minutes are told as one, thread by thread', () => {
   assert.deepEqual([m.ms, m.cycles, m.split], [17, 28, 'app 30/25, thread looks 16/20, thread main 0/5, page 4/3'])
   assert.deepEqual(m.counts, { 'front look': 480, 'log look': 600, 'frame drawn: Woke overlay': 0.5 })
   assert.match(judge('x', m, 78).filter(c => !c[1]).map(c => c[0]).join(), /no frame is drawn/)
+})
+test('what each opening leaves behind is found', () => {
+  const r = counts => ({ counts })
+  assert.equal(grown(r({ 'log look': 272.5, 'timer a.rs:1': 0.4 }), r({ 'log look': 273, 'timer a.rs:1': 0.6 }))[1], true)
+  assert.match(grown(r({ 'log look': 273, 'timer a.rs:1': 60 }), r({ 'log look': 273, 'timer a.rs:1': 240, 'timer b.rs:2': 30 }))[2], /a.rs:1: 60 and then 240, timer b.rs:2: 0 and then 30/)
 })

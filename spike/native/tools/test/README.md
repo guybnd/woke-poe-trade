@@ -113,8 +113,8 @@ apps of `reads.test.mjs` read.
 
 `--only idle-cost` reads one minute at rest after the start and one after a tool and a price check, six
 minutes a game, and holds Windows' own figure against today's app. That clock counts in steps of 15.6 ms, so
-a thread that wakes for a moment gets 16 or nothing by luck. `--only idle-cost-long` reads ten minutes each
-time, 28 a game, and tells them as one. Both write `idle-cost.md`: for each process and thread the ms by the
+a thread that wakes for a moment gets 16 or nothing by luck. `--only idle-cost-long` reads ten minutes after
+the start, after every tool was used once, and after four rounds of them, some 50 minutes a game. Both write `idle-cost.md`: for each process and thread the ms by the
 clock and by the processor's cycles (`main 0/5.0`), and what woke the app how often.
 
 `cost` reads any program from outside, so today's app is measured by the same yardstick:

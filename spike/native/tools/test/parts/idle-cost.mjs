@@ -6,6 +6,9 @@ import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
+import { round as everyTool } from './memory-rounds.mjs'
+import { withFilter } from './loot-filter.mjs'
+import { SETTINGS, allShut } from './tool-windows.mjs'
 
 /**
  * Today's app, measured on the laptop: ms of processor time in such a minute, all its processes together.
@@ -56,6 +59,7 @@ export function judge (when, r, most) {
   ]
 }
 
+const tell = (when, r) => `${when}: ${r.ms} ms, by cycles ${r.cycles} (${r.split}). ${Object.entries(r.counts).map(([what, k]) => `${what} ${k}`).join(', ')}.`
 const lines = s => s.log.filter(l => l.includes('app: wakes in ')).length
 /** The `n`th minute's line from now on. The one under way has what was done before in it, so 2 is the first whole one. */
 async function minute (p, s, n) {
@@ -65,17 +69,14 @@ async function minute (p, s, n) {
 }
 
 const open = start(({ game }) => ({ run: 'check', title: `Woke idle ${game}`, saved: true, env: { WOKE_WAKES: '1' } }))
-/** `minutes`: how many are read each time, after those that still have what was done before in them. */
-const rest = minutes => async (p, finds, ctx, s) => {
+const rest = async (p, finds, ctx, s) => {
   const said = []
   const rests = async (when, n, most) => {
     await p.act('move 5 5')
     if (!await p.front()) throw new NotReached("the game isn't in front")
-    const each = [await minute(p, s, n)]
-    while (each.length < minutes) each.push(await minute(p, s, 1))
-    const r = minutes > 1 ? mean(each) : each[0], what = minutes > 1 ? `${when}, a minute of ${minutes}` : when
-    said.push(`PoE ${ctx.game}, ${what}: ${r.ms} ms, by cycles ${r.cycles} (${r.split}). ${Object.entries(r.counts).map(([what, k]) => `${what} ${k}`).join(', ')}`)
-    for (const c of judge(what, r, most)) finds.check(...c)
+    const r = await minute(p, s, n)
+    said.push(tell(`PoE ${ctx.game}, ${when}`, r))
+    for (const c of judge(when, r, most)) finds.check(...c)
   }
   await rests('after the start', 2, TODAY[ctx.game].start)
 
@@ -97,16 +98,48 @@ const rest = minutes => async (p, finds, ctx, s) => {
   fs.appendFileSync(path.join(ctx.results, 'idle-cost.md'), `${said.join('\n\n')}\n\n`)
 }
 
+const ROUNDS = [1, 4]
+/** What wakes the app more often after more rounds: something each opening leaves behind. `[name, ok, what was seen]`. */
+export function grown (few, many) {
+  const more = Object.keys(many.counts).filter(k => many.counts[k] > (few.counts[k] ?? 0) * 1.1 + 1)
+  return [`nothing wakes the app more often after ${ROUNDS[1]} rounds than after ${ROUNDS[0]}`, !more.length, more.map(k => `${k}: ${few.counts[k] ?? 0} and then ${many.counts[k]}`).join(', ')]
+}
+const long = async (p, finds, ctx, s) => {
+  const said = [], seen = {}
+  const rests = async (when, n, most) => {
+    await p.act('move 5 5')
+    if (!await p.front()) throw new NotReached("the game isn't in front")
+    const each = [await minute(p, s, n)]
+    while (each.length < LONG) each.push(await minute(p, s, 1))
+    const r = mean(each)
+    // Each minute's own sum too: what still ends in the first of them isn't rest.
+    said.push(tell(`PoE ${ctx.game}, ${when}, a minute of ${LONG}`, r) + ` The app's own, minute by minute, by cycles: ${each.map(m => shares(m.split).app?.[1] ?? 0).join(', ')}`)
+    for (const c of judge(when, r, most)) finds.check(...c)
+    return r
+  }
+  await allShut(p)
+  await rests('after the start', 2, TODAY[ctx.game].start)
+  await p.item(ITEM[ctx.game])
+  for (let n = 1; n <= ROUNDS.at(-1); n++) {
+    await everyTool(p, finds, ctx.game, n)
+    // After the last tool closes the page gives back its memory, is weighed, and a new one takes its place.
+    if (ROUNDS.includes(n)) seen[n] = await rests(`after ${n} rounds of every tool`, 4, TODAY[ctx.game].tools)
+  }
+  finds.check(...grown(seen[ROUNDS[0]], seen[ROUNDS[1]]))
+  fs.appendFileSync(path.join(ctx.results, 'idle-cost.md'), `${said.join('\n\n')}\n\n`)
+}
+
 export default [{
   name: 'idle-cost', page: true, start: 60000, open,
   parts: [
     part('idle-cost', 720, "With nothing open and the game in front, all processes of the app use no more processor time in a minute than today's app, and draw nothing: after the start, and after a tool and a price check were used and closed.",
-      "The game itself was a stand-in, without a log being written. The first process, that starts the app again after a crash, isn't there in a test: it only waits.", rest(1), { covers: [] })
+      "The game itself was a stand-in, without a log being written. The first process, that starts the app again after a crash, isn't there in a test: it only waits.", rest, { covers: [] })
   ]
 }, {
-  name: 'idle-cost-long', page: true, start: 60000, open,
+  name: 'idle-cost-long', page: true, start: 90000,
+  open: start(({ game }) => ({ run: 'tools', title: `Woke idle ${game}`, saved: true, env: { WOKE_WAKES: '1' }, change: c => { SETTINGS.tools(c, game); withFilter(c) } })),
   parts: [
-    part('idle-cost-long', 60 * (2 * LONG + 8), `The same over ${LONG} minutes at rest each time, told for one minute: with so many the luck of Windows' clock evens out, and every thread's share is seen.`,
-      'As idle-cost. Played only when asked for by name.', rest(LONG), { covers: [], named: true })
+    part('idle-cost-long', 60 * (3 * LONG + 30), `Over ${LONG} minutes at rest the app costs no more than today's, after the start and after every tool was opened and closed ${ROUNDS[0]} and ${ROUNDS[1]} times, and nothing wakes it more often for it.`,
+      'As idle-cost. Played only when asked for by name.', long, { covers: [], named: true })
   ]
 }]

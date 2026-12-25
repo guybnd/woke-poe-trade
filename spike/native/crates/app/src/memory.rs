@@ -237,8 +237,20 @@ pub fn busy() -> std::collections::BTreeMap<u32, (&'static str, f64, u64)> {
     }).collect()
 }
 
-/// What the largest page holds, in MB: the tools' own, unless a site in a tool holds more.
-pub fn page() -> f64 { processes().into_iter().filter(|p| p.0 == "page").map(|p| p.1).fold(0., f64::max) }
+/// All of it for the log, and what the largest page holds, in MB: the tools' own, unless a site in a
+/// tool holds more. While you play: one look at the processes. What this one holds of what
+/// (`own`) goes through all its memory and takes several times as long, so only a run that measures has it.
+pub fn weigh() -> (String, f64) {
+    gpui::wakes::count("memory weighed");
+    if std::env::var_os("WOKE_MEMORY").is_some() || cfg!(feature = "heap") { return (line(), largest(&processes())) }
+    let mut found = processes();
+    found.sort_by(|a, b| b.1.total_cmp(&a.1));
+    (short(&found), largest(&found))
+}
+fn largest(all: &[(&'static str, f64)]) -> f64 { all.iter().filter(|p| p.0 == "page").map(|p| p.1).fold(0., f64::max) }
+fn short(all: &[(&'static str, f64)]) -> String {
+    format!("{:.0} MB ({})", all.iter().map(|f| f.1).sum::<f64>(), all.iter().map(|(n, mb)| format!("{n} {mb:.0}")).collect::<Vec<_>>().join(", "))
+}
 
 /// Each process of ours by what it is, and its MB. Takes some 10 ms.
 fn processes() -> Vec<(&'static str, f64)> {

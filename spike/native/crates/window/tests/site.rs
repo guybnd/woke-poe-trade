@@ -197,6 +197,34 @@ fn all_go_with_their_browser(cx: &mut TestAppContext) {
     assert!(matches!(&r.took()[..], [Ask::Open(u), Ask::Place(Some(_))] if u == WIKI));
 }
 
+/// Opened and closed again and again: a minute later nothing of any of them is left to run.
+#[gpui::test]
+fn a_closed_window_leaves_nothing_running(cx: &mut TestAppContext) { for poe2 in [false, true] { leaves_nothing(cx, poe2) } }
+fn leaves_nothing(cx: &mut TestAppContext, poe2: bool) {
+    let every = Duration::from_millis(1500);
+    let r = start(cx, true, poe2);
+    let all = r.root.read_with(r.cx, |root, _| root.all.clone());
+    let mut gone = vec![];
+    for id in 2..12 {
+        r.cx.update(|w, cx| all.update(cx, |all, cx| all.open(&json!({ "wmId": id, "wmType": KIND, "wmWants": "show" }), None, Duration::ZERO, w, cx)));
+        r.cx.run_until_parked();
+        let (site, tool) = r.made.borrow_mut().take().unwrap();
+        r.cx.update(|_, cx| site.update(cx, |s, cx| { s.go(WIKI, cx); s.read(Some(("count", every)), cx) }));
+        gone.push((site.downgrade(), tool.downgrade()));
+        r.cx.update(|_, cx| all.update(cx, |all, cx| all.shut(id, cx)));
+        r.cx.run_until_parked();
+    }
+    r.cx.executor().advance_clock(Duration::from_secs(61));
+    r.cx.run_until_parked();
+    r.cx.update(|w, _| w.refresh());
+    r.cx.run_until_parked();
+    assert!(gone.iter().all(|(s, t)| s.upgrade().is_none() && t.upgrade().is_none()));
+    r.took();
+    r.cx.executor().advance_clock(every * 3);
+    r.cx.run_until_parked();
+    assert!(r.took().is_empty() && !r.cx.update(|_, cx| site::any_read(cx)));
+}
+
 #[gpui::test]
 fn it_is_read_out_of_sight(cx: &mut TestAppContext) {
     let every = Duration::from_millis(1500);
