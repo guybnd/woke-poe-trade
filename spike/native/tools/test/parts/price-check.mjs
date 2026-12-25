@@ -12,7 +12,7 @@ import { INFO, WIKI, pageOf } from './item-info.mjs'
 import { must } from './market-windows.mjs'
 import { gameFolder, withFilter } from './loot-filter.mjs'
 import { leaveReads } from './net-worth.mjs'
-import { SEARCHES, mustWindow, says, shutWindow, tapIn, windowOf, wordsIn } from './trades-read.mjs'
+import { SEARCHES, mustWindow, says, shutWindow, spot, tapIn, windowOf, wordsIn } from './trades-read.mjs'
 import { wants } from './windows.mjs'
 import { openSearch, pressIn, searchNames, searchRow, searchSays } from './ctrl-space.mjs'
 
@@ -1027,7 +1027,8 @@ const sync = {
       const { p } = ctx, kept = () => JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/woke-app.json'), 'utf8')).poe2StashExclude ?? []
       const synced = () => p.session.log.filter(l => /app: asked: .*\/search\/.*"account":/.test(l)).length
       await mustWindow(p, WORTH, 'net worth')
-      await tapIn(p, WORTH, 'sync-tabs')
+      // Another button once it has read something.
+      await tapIn(p, WORTH, await spot(p, WORTH, 'sync-tabs', 1500) ? 'sync-tabs' : 'refresh')
       // A third of the limit is the sync's: there it waits.
       if (!finds.check('the stash sync searches', await p.wait(() => synced() >= 4, 40000, 300), `${synced()} searches: ${wordsIn(p, windowOf(p, WORTH)).join(' ').slice(0, 200)}`)) return
       await p.overlay(false)

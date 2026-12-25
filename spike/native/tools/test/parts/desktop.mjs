@@ -15,7 +15,7 @@ export const GAME = { 1: 'Path of Exile', 2: 'Path of Exile 2' }
 /** `change` gets the settings and the game. */
 const area = (name, parts, more = {}) => ({
   name: `desktop-${name}`, page: true, start: 60000, parts, ...(more.games ? { games: more.games } : {}),
-  open: start(ctx => ({ run: 'desktop', saved: true, change: c => { c.woke.hints = without; more.change?.(c, ctx.game) }, page: more.page, prefs: more.prefs ?? {}, before: (kept, user) => more.before?.(kept, user, ctx) }))
+  open: start(ctx => ({ run: 'desktop', saved: true, change: c => { c.woke.hints = without; more.change?.(c, ctx.game) }, env: more.env, prefs: more.prefs ?? {}, before: (kept, user) => more.before?.(kept, user, ctx) }))
 })
 /** The log of this start: a session begun again has that of the ones before it too. */
 const run = s => s.log.slice(s.log.lastIndexOf('## the app is started again') + 1)
@@ -329,7 +329,8 @@ export default [
   area('title', [ownTitle], { prefs: { game: 'auto' } }),
   area('start', [readyNote, second]),
   area('fullscreen', [fullscreen], { before: (kept, user, ctx) => ini(user, ctx.game, false) }),
-  area('crash', [crash], { page: true }),
+  // The page of today's app is one of those that break.
+  area('crash', [crash], { env: { WOKE_BROWSER: 'loaded' } }),
   area('notices', [notices], { before: kept => fs.writeFileSync(path.join(kept, 'takeover.json'), JSON.stringify({ why: WHY, partly: false })) }),
   area('page', [reminders, boxes], { change: (c, game) => { if (game === 2) scan(c) } }),
   area('items', [items], { before: (kept, user, ctx) => newer(PUBLIC(ctx), kept, ctx.game, true) })
