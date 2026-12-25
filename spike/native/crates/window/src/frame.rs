@@ -40,6 +40,8 @@ pub struct Frame {
     spec: Spec,
     /// What stands beside the tool wants so much of the game's window, as last drawn.
     beside: Option<(f64, f64)>,
+    /// `Head::wider`, as last drawn.
+    wider: f32,
     poe2: bool,
     pub(crate) body: Rc<dyn Held>,
     popups: Entity<Popups>,
@@ -73,7 +75,7 @@ impl Frame {
     pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, w: &Window, cx: &mut Context<Self>) -> Frame {
         let [seen, said] = body.heard(cx);
         let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
-        Frame { screen: screen_of(w), kind, spec, beside: None, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
+        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
     }
     /// How big it may be now: its width, its height if it has one, and the most.
     fn size(&self, s: Screen, z: f64) -> (f64, Option<f64>, f64) {
@@ -84,7 +86,7 @@ impl Frame {
             return (self.parts(b.0, s, z).iter().sum(), Some(h), s.h)
         }
         let (wide, high) = most(self.kept.anchor, s);
-        let w = (self.kept.size.0.unwrap_or(self.spec.width.into()) * z).min(wide);
+        let w = (self.kept.size.0.unwrap_or((self.spec.width + self.wider).into()) * z).min(wide);
         match (self.kept.size.1, self.spec.tall) {
             (Some(h), _) => (w, Some((h * z).min(high)), high),
             (None, Tall::Px(h)) => (w, Some((f64::from(h) * z).min(high)), high),
@@ -95,13 +97,21 @@ impl Frame {
     /// How wide the tool and what stands beside it are. With too little room for both the page gives way first, then the list.
     fn parts(&self, share: f64, s: Screen, z: f64) -> [f64; 2] {
         let all = s.w - 8.;
-        let own = self.kept.size.0.unwrap_or(self.spec.width.into()) * z;
+        let own = self.kept.size.0.unwrap_or((self.spec.width + self.wider).into()) * z;
         let own = own.min((all - PAGE * z).max(f64::from(self.spec.least.0) * z));
         [own, self.kept.beside.0.map_or(share * s.w, |w| w * z).min(all - own).max(0.)]
     }
     /// Where it is drawn now, and where its open menu is.
     pub fn place(&self, cx: &App) -> (Bounds<Pixels>, Option<Bounds<Pixels>>) { (self.drawn.get(), self.popups.read(cx).place()) }
     pub(crate) fn close_menu(&self, cx: &mut Context<Self>) { self.popups.update(cx, |p, cx| if p.any() { p.close(cx) }) }
+    /// Seen while you play.
+    pub fn stays(&self) -> bool { self.body.pins() && self.kept.pinned }
+    /// What the settings keep of it.
+    pub(crate) fn write(&self, entry: &mut serde_json::Value) {
+        self.kept.write(entry);
+        if self.body.pins() { crate::place::write_pin(entry, self.kept.pinned) }
+    }
+    fn pin(&mut self, cx: &mut Context<Self>) { self.kept.pinned = !self.kept.pinned; cx.emit(FrameEvent::Kept); cx.notify() }
     pub fn is_small(&self) -> bool { self.kept.small.is_some() }
 
     // ---- told by others ----
@@ -127,6 +137,13 @@ impl Frame {
         // Back again, it doesn't come with an old menu open.
         if !up { self.popups.update(cx, |p, cx| if p.any() { p.close(cx) }) }
         self.see(cx);
+    }
+    /// The overlay went, and it may still be seen: nothing on it can be clicked now.
+    pub(crate) fn left(&mut self, cx: &mut Context<Self>) {
+        self.close_menu(cx);
+        self.choosing = false;
+        if self.drag.take().is_some_and(|d| d.moving) { cx.emit(FrameEvent::Kept) }
+        cx.notify();
     }
     fn see(&mut self, cx: &mut Context<Self>) {
         let on = self.up && self.kept.small.is_none();
@@ -293,11 +310,16 @@ impl Frame {
         let gear = !small && self.body.has_settings();
         let ends = div().flex().flex_none().items_center().gap(px(6.))
             .children(gear.then(|| div().placed("settings").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f013}', XS)).tooltip(tip("Edit")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Settings)))))
+            .children((!small && self.body.pins()).then(|| {
+                let on = self.kept.pinned;
+                div().placed("pin").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(if on { ACCENT } else { GOLD }).hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f08d}', XS))
+                    .tooltip(tip(if on { "Pinned: stays open while you play. Click to unpin" } else { "Pin: stay open when you go back to the game" })).on_click(cx.listener(|f, _, _, cx| f.pin(cx)))
+            }))
             .children((small || self.body.shrinks()).then(|| div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx)))))
             .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Shut { undo: false }))));
         let (clear, measure) = measured("ends", 60., w, cx);
         let wide = text_width(&words, LABEL, f32::from(LG) * gpui::text_scale(), w);
-        if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. }) }
+        if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. } - if self.body.pins() { 26. } else { 0. }) }
         let own = (!small).then(|| self.head(head));
         let ends = div().absolute().top(px(7.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
         // The crest stands in the middle where it has the room, beside the buttons and the carved ends.
@@ -402,6 +424,8 @@ impl Render for Frame {
         self.screen = s;
         let z = zoom_of(s);
         let beside = if self.kept.small.is_some() { None } else { self.body.clone().beside(window, cx) };
+        let mut head = if self.kept.small.is_some() { Head::default() } else { self.body.clone().head(window, cx) };
+        self.wider = head.wider;
         self.beside = beside.as_ref().map(|b| (b.width.into(), b.tall.into()));
         let (w, h, high) = self.size(s, z);
         let was = self.drawn.get().size.height;
@@ -410,7 +434,6 @@ impl Render for Frame {
         let at = standing(a, (w, known), s);
         let (small, own) = (self.kept.small.is_some(), |v: f64| px((v / z) as f32));
         let set = woke_ui::look::art(self.poe2);
-        let mut head = if small { Head::default() } else { self.body.clone().head(window, cx) };
         let busy = head.busy;
         let title = self.title(&mut head, (w / z) as f32, window, cx);
         let focus = self.body.focus(cx);

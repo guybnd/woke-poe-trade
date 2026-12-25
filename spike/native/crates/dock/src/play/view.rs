@@ -579,7 +579,13 @@ impl Play {
     /// A card's inside, and those of the icons folded into it. `area`: what it scrolls in.
     fn inside(&self, id: Id, area: Spot, z: f32, cx: &Context<Self>) -> AnyElement {
         let ink = Ink { scroll: Some(self.scroll(area)), ..self.ink(id, z, cx) };
-        match self.core.tool(id) { Some(t) => div().id(("inside", super::row::order(id))).capture_any_mouse_down(cx.listener(move |this, e: &MouseDownEvent, _, _| (this.press_at, this.pressed, this.menu_of) = (e.position, Some((id, e.button == MouseButton::Right)), Some(id)))).child(t.card(&self.core.world, &ink)).into_any_element(), None => match self.core.page_card(id) { Some(p) => p.draw(&ink), None => div().h(px(24. * z)).into_any_element() } }
+        match self.core.tool(id) {
+            // Which card was pressed, and where: a menu of one of its items opens there.
+            Some(t) => div().id(("inside", super::row::order(id)))
+                .capture_any_mouse_down(cx.listener(move |this, e: &MouseDownEvent, _, _| (this.press_at, this.pressed, this.menu_of) = (e.position, Some((id, e.button == MouseButton::Right)), Some(id))))
+                .child(t.card(&self.core.world, &ink)).into_any_element(),
+            None => match self.core.page_card(id) { Some(p) => p.draw(&ink), None => div().h(px(24. * z)).into_any_element() },
+        }
     }
     fn card(&self, g: &Group, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);

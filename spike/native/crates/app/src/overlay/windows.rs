@@ -52,6 +52,18 @@ impl Overlay {
         self.feel();
         if self.active { self.web.read(cx).show_trade(!covered) }
     }
+    /// The pinned ones (`Body::PIN`) are drawn while you play, but not under a price check that goes with the mouse, as today.
+    pub(super) fn stays_seen(&self) -> bool { self.stays && self.in_game && !self.active && !self.hidden && (self.pinned || !self.open.as_ref().is_some_and(|o| o.fade.is_some())) }
+    /// Those, under all else: a click in play goes to what has a place to click, or to the game.
+    pub(super) fn stays_drawn(&self, cx: &App) -> Vec<AnyElement> {
+        if !self.stays_seen() { return vec![] }
+        self.layers.from_below().filter_map(|l| match l { Layer::Tool(id) => self.windows.read(cx).frame(id).filter(|f| f.read(cx).stays()).map(|f| f.clone().into_any_element()), _ => None }).collect()
+    }
+    /// A pinned one opened or shut, or another is pinned: it keeps the overlay's window up.
+    pub(super) fn see_stays(&mut self, cx: &mut Context<Self>) {
+        let now = self.windows.read(cx).any_stays(cx);
+        if std::mem::replace(&mut self.stays, now) != now { self.on_screen(); cx.notify() }
+    }
     /// The lowest first, without what is out of sight for a window that is alone (`Body::ALONE`).
     pub(super) fn layers_drawn(&self, cx: &App) -> Vec<Layer> {
         let alone = self.by_itself(cx);
@@ -74,9 +86,12 @@ impl Overlay {
                 self.windows_changed(cx);
             }
             Told::Shut { id, undo } => {
+                // One that goes with the overlay takes you back to the game, as today.
+                let back = !undo && self.active && self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| self.windows.read(cx).goes(w));
                 self.settings.borrow_mut().set_open(id, false);
                 self.windows_changed(cx);
                 if let Some(kind) = self.windows.read(cx).kind(id).filter(|_| undo) { self.note_at("Window hidden. Open it again from its icon or All tools.", BACK_FOR, Place::Foot, Some(Own::Window(id, kind)), cx) }
+                if back { self.leave(cx) }
             }
             Told::Settings(id) => self.settings_at(Some(format!("settings::widget={id}")), cx),
             Told::ToGame => self.leave(cx),
@@ -84,6 +99,7 @@ impl Overlay {
     }
     /// Their entries in the settings are others.
     fn windows_changed(&mut self, cx: &mut Context<Self>) {
+        self.see_stays(cx);
         self.save_settings();
         self.tools.read(cx).told();
         self.dock.update(cx, |_, cx| cx.notify());
@@ -145,7 +161,7 @@ impl Overlay {
     }
     /// The overlay went: some go with it, and aren't there the next time.
     pub(super) fn shut_with_overlay(&mut self, cx: &mut Context<Self>) {
-        let go: Vec<i64> = self.settings.borrow().widgets().iter().filter(|w| w["wmWants"] == "show" && w["wmFlags"].as_array().is_some_and(|f| f.iter().any(|f| f == "hide-on-blur")) && w["wmType"].as_str().is_some_and(|k| opens(k) == Opens::Native)).filter_map(|w| w["wmId"].as_i64()).collect();
+        let go: Vec<i64> = self.settings.borrow().widgets().iter().filter(|w| w["wmWants"] == "show" && self.windows.read(cx).goes(w) && w["wmType"].as_str().is_some_and(|k| opens(k) == Opens::Native)).filter_map(|w| w["wmId"].as_i64()).collect();
         for id in go { self.shut_own(id, cx) }
     }
     /// They came into sight: the one in front has the keyboard, unless something else took it.
@@ -173,6 +189,7 @@ impl Overlay {
             let poe2 = this.game == Game::Poe2;
             this.windows.update(cx, |all, cx| all.follow(s.widgets(), poe2, |kind| s.widget_on(kind), fade_now(), w, cx));
             drop(s);
+            this.see_stays(cx);
             // As they lay when today's app last had them.
             let mut open: Vec<(i64, f64)> = this.windows.read(cx).open_ones().map(|id| (id, 0.)).collect();
             for o in &mut open { o.1 = this.settings.borrow_mut().widget_by_id(o.0).and_then(|w| w["wmZorder"].as_f64()).unwrap_or(0.) }

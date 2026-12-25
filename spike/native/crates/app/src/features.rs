@@ -16,20 +16,23 @@ use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
 use woke_campaign::{feature::{GUIDE, Levelling}, labs::Labs, ui::{dock::{GuideIcon, LabIcon, TimerIcon}, lab::LabWindow, timer::TimerWindow}};
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
+use woke_mechanics::{feature::Mechanics, ui::{MechanicsIcon, MechanicsWindow}};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
-fn all(to: &Features) {
+fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
     // Outlives the feature: one made anew after a fault doesn't announce the same offers.
-    let around = Around::new(woke_base::time::now_ms());
+    let host = host.clone();
+    let around = Around::after(woke_base::time::now_ms(), move || host.get().and_then(Weak::upgrade).is_some_and(|h| h.setup.page_storage().get(woke_trades::feature::FOLD).is_some_and(|v| v == "1")));
     to.add(move || Trades::new(around.clone()));
     to.add(Searches::new);
     to.add(Levelling::default);
     to.add(Labs::default);
     to.add(|| BossRuns::new(Arc::new(Asks { root })));
+    to.add(Mechanics::default);
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -38,6 +41,7 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Mechanics>() { to.add(move |at, w, cx| MechanicsWindow::new(h.clone(), at, w, cx)) }
 }
 /// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 1] = [GUIDE];
@@ -56,12 +60,13 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     }
     if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx) }
     if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Mechanics>() { to.add(&h, |h, _| Some(Box::new(MechanicsIcon::new(h))), cx) }
 }
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();
-    let features = Arc::new(Features::new(Arc::new(Ours { host, tell, chats: chats.clone() }), Played::new(Game::Poe1, "")));
-    all(&features);
+    let features = Arc::new(Features::new(Arc::new(Ours { host: host.clone(), tell, chats: chats.clone() }), Played::new(Game::Poe1, "")));
+    all(&features, &host);
     (features, chats)
 }
 

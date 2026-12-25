@@ -260,6 +260,10 @@ pub struct Overlay {
     pinned: bool,
     /// Unpinned by a click while you play: it goes once the mouse leaves it.
     leaves: bool,
+    /// A tool's window is pinned to stay while you play.
+    stays: bool,
+    /// The game is in front.
+    in_game: bool,
     /// A window that has the overlay to itself is up, so the check is out of sight.
     covered: bool,
     /// The overlay was asked to open for a box on the pinned window.
@@ -394,7 +398,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); crate::features::overlay_is(false); self.see_played(); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.windows.update(cx, |w, cx| w.use_data(None, cx)); self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
+            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.in_game, self.greeting) = (false, false, false, false); self.see_tools(window.viewport_size(), cx); crate::features::overlay_is(false); self.see_played(); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.windows.update(cx, |w, cx| w.use_data(None, cx)); self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
                 // Prices go on, as today, and into the saved loot filter: what its open window was still waiting for, too.
                 self.loot_prices(cx);
                 self.price_dock(cx);
@@ -402,7 +406,7 @@ impl Overlay {
             }
             Event::Focus { game, overlay } => {
                 if overlay { self.host.tabs().overlay_used() }
-                self.active = overlay;
+                (self.active, self.in_game) = (overlay, game);
                 crate::features::overlay_is(overlay);
                 // Once it's drawn, and once more when the icons that only an open overlay has have moved the rest.
                 if overlay { platform::knows_open() }
@@ -462,7 +466,7 @@ impl Overlay {
                 keys::FILTER_RULE => self.note("The game gave no item text for what is under the mouse.", cx),
                 _ => self.note("No item under the mouse. Hover over an item and try again.", cx),
             } }
-            Event::Trigger { target, focus_overlay } => match target.as_str() {
+            Event::Trigger { target, focus_overlay } => { woke_mechanics::ui::key_used(&target); match target.as_str() {
                 keys::HIDE_ALL => self.hide_all(!self.hidden, cx),
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
@@ -473,7 +477,7 @@ impl Overlay {
                     None if self.marks_key(t, cx) || self.host.features.key(t) => {}
                     None => if !game_actions::hand(game_actions::action(&target, focus_overlay || self.active)) { self.other(&target, cx) },
                 },
-            },
+            } }
             Event::HideExclusive => if !self.pinned { self.close(cx) },
             Event::InZone(on) => self.hover(on, cx),
             // The dock's, once it asks for them (platform::set_hit_areas).
@@ -738,7 +742,7 @@ impl Overlay {
             Said::FilterKey(what) => self.filter_key(what, window, cx),
             Said::ToolKey(target) => if !self.host.features.key(target) { self.other(target, cx) },
             Said::FilterTakes(items) => self.filter_takes(items.clone(), cx),
-            Said::ShowMe { kind, id, tab, spot } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::json!({ "tab": tab, "spot": spot }), window, cx),
+            Said::ShowMe { kind, id, tab, spot, saved } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::json!({ "tab": tab, "spot": spot, "saved": saved }), window, cx),
             Said::OpenNative { kind, id } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::Value::Null, window, cx),
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
@@ -866,7 +870,8 @@ impl Overlay {
         let loot = self.loot_up.as_ref().filter(|_| self.loot_seen(cx)).map(|_| self.loot_standing(screen));
         let menu = self.loot_up.as_ref().filter(|_| self.loot_seen(cx)).and_then(|w| w.editor.read(cx).popup_at(cx));
         let seen = self.windows_seen();
-        let own = self.windows.update(cx, |w, cx| { w.see(seen, cx); if seen { w.cover(cx) } else { vec![] } });
+        let play = self.stays_seen();
+        let own = self.windows.update(cx, |w, cx| { w.see_or_play(seen, play, cx); if seen { w.cover(cx) } else { vec![] } });
         let front = loot.into_iter().chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden))
             .map(|b| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)).collect();
         // Out of sight nothing draws that would say so.
@@ -927,6 +932,7 @@ impl Overlay {
         let start = Instant::now();
         // What shows while you play keeps its pictures.
         if !self.drawn_in_play() { woke_ui::art::let_go(cx) }
+        gpui::spare::let_go(cx);
         crate::memory::let_go();
         self.say(format!("memory: spare parts given back in {:.1} ms", ms(start.elapsed())));
     }
@@ -2052,6 +2058,7 @@ impl Render for Overlay {
             }))
             .children(self.dock_up().then(|| div().absolute().top_0().left_0().size_full().child(look::frame(1., self.dock.clone()))))
             // With everything hidden it still has the notes.
+            .children(self.stays_drawn(cx))
             .child(div().absolute().top_0().left_0().size_full().child(look::window(self.panel_zoom(), self.play.icons.clone())))
             .children(self.layers_drawn(cx).into_iter().filter_map(|l| match l {
                 Layer::Check => self.check_drawn(solid, screen, cx),
@@ -2221,7 +2228,7 @@ pub fn run(args: &[String]) {
                 keys: cx.focus_handle(),
                 pinned: false,
                 peek: false,
-                leaves: false, covered: false,
+                leaves: false, covered: false, stays: false, in_game: false,
                 boxed: false,
                 hovered: false,
                 rest: Default::default(),
@@ -2307,7 +2314,7 @@ pub fn run(args: &[String]) {
             if rigged {
                 let mut lines = rig::listen();
                 cx.spawn(async move |cx| while let Some(l) = lines.next().await {
-                    if told.update(cx, |this, _, cx| this.rig_told(&l, cx)).is_err() { break }
+                    if told.update(cx, |this, w, cx| this.rig_told(&l, w, cx)).is_err() { break }
                 }).detach();
             }
             while let Some(e) = heard.next().await {

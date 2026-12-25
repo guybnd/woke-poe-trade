@@ -17,10 +17,17 @@ export const library = c => {
   Object.assign(w, { poe2Starters: true, poe2StartersMoved: true })
 }
 
-/** A tool with these settings, added where a new player has it nowhere yet. */
+/** The keys a tool gives itself as it's added. One in the settings without them has none, and Alt + M, which checks a map without the tool, does nothing then. */
+export const KEYS = {
+  'woke-map-mods': { hotkey: 'Alt + M' },
+  'woke-essence-scan': { hotkey: 'Alt + V' },
+  'woke-runeshape-scan': { scanHotkey: 'Alt + Q', carryHotkey: 'Alt + U', resetHotkey: 'Ctrl + Alt + G' },
+  'woke-loot-filter': { sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', reloadHotkey: 'Ctrl + Alt + F', stricterHotkey: 'Alt + BracketRight', looserHotkey: 'Alt + BracketLeft' }
+}
+/** A tool with these settings. Where a new player has it nowhere yet it's added as one who has had it for a while: with its own keys, and shut. */
 export const wants = (c, type, more) => {
   let w = c.widgets.find(w => w.wmType === type)
-  if (!w) c.widgets.push(w = { wmId: Math.max(0, ...c.widgets.map(w => w.wmId)) + 1, wmType: type, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 30, y: 15 } })
+  if (!w) c.widgets.push(w = { wmId: Math.max(0, ...c.widgets.map(w => w.wmId)) + 1, wmType: type, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 30, y: 15 }, ...KEYS[type] })
   return Object.assign(w, more)
 }
 const traded = c => { library(c); wants(c, 'woke-trade', { ping: true }) }
@@ -271,6 +278,15 @@ const buyer = () => `Woke_test_${String.fromCharCode(65 + buyers++ % 26)}${buyer
 const whisper = who => `@From ${who}: Hi, I would like to buy your Headhunter Leather Belt listed for 5 divine in Standard (stash tab "Sale"; position: left 3, top 5)`
 /** The page's own words are in the app's file, not among the lines `said` looks through. */
 const unplayed = s => fs.readdirSync(s.kept).filter(n => n.startsWith('native-log')).reduce((n, f) => n + fs.readFileSync(path.join(s.kept, f), 'utf8').split('alert sound not played').length - 1, 0)
+/** An offer's alert, which the app plays by itself: heard, and then no more. */
+async function whispered (p, finds, s, name) {
+  if ((await hears(p, 600)).first !== null) throw new NotReached('something of the app is playing already')
+  s.lines(whisper(buyer()))
+  const got = await hears(p)
+  finds.check(`${name}: heard`, got.first !== null, got.first === null ? 'nothing in 5 s' : `after ${got.first} ms, ${got.top} of 1000`)
+  const more = await hears(p, 4000)
+  finds.check(`${name}: and no second time`, got.first !== null && more.first === null, `${more.first} ms, ${more.top} of 1000`)
+}
 /** The tool's own alert, by a line of the game's log. Late and lost are told apart by the page's own word. */
 async function alerts (p, finds, s, name, line) {
   await p.js(EAR)
@@ -288,10 +304,9 @@ async function alerts (p, finds, s, name, line) {
 const sounds = [
   part('tool-sounds', 60, 'A site is silent until it is clicked, and heard after.', "Measured as what the app's processes give to Windows, not at the speakers. The site is a page of this PC. The tools' own sounds: alert-sounds.", async (p, finds, ctx, s) => {
     if (await p.act('sound 300') === 'none') throw new NotReached('this PC has nothing to play sound on')
-    await p.js(EAR)
     s.lines(whisper(buyer()))
     const own = await hears(p)
-    finds.check("a tool's sound is heard, with nothing clicked yet", own.first !== null, `${own.first} ms, ${own.top} of 1000; the page: ${show(await heardBy(p))}`)
+    finds.check("a tool's sound is heard, with nothing clicked yet", own.first !== null, `${own.first} ms, ${own.top} of 1000`)
     const at = await withSite(p, s, '#sound')
     await alone(p)
     finds.check('the site plays', await p.wait(() => s.site.said.includes('sound running'), 4000), show(s.site.said.slice(-3)))
@@ -306,12 +321,12 @@ const sounds = [
 ]
 /** Each with the page in another state. A run that hears nothing fails. */
 const alarms = [
-  part('alert-sounds', 150, "The real alert of a whisper is heard within 5 s, once: on a fresh start, again after a pause, and with the tools' page at rest.", 'What the app gives to Windows, not the speakers. A live search needs the real site, so its sound is on no script; it is played by the same code.', async (p, finds, ctx, s) => {
+  part('alert-sounds', 150, "The real alert of a whisper is heard within 5 s, once: on a fresh start, again after a pause, and with the tools' page at rest.", 'What the app gives to Windows, not the speakers. The sound of a live search: alert-live-search.', async (p, finds, ctx, s) => {
     if (await p.act('sound 300') === 'none') throw new NotReached('this PC has nothing to play sound on')
-    await alerts(p, finds, s, 'the first after the start', whisper(buyer()))
+    await whispered(p, finds, s, 'the first after the start')
     // Windows lets go of a sound device after a while with nothing on it.
     await sleep(12000)
-    await alerts(p, finds, s, 'after a pause', whisper(buyer()))
+    await whispered(p, finds, s, 'after a pause')
     await p.must(LIB, 'regex library')
     p.mark()
     await alone(p)
@@ -319,7 +334,7 @@ const alarms = [
     if (!await p.wait(() => p.said('tools: none open, the browser window rests'), 8000)) throw new NotReached("the tools' page never went to rest")
     // After 30 s it gives back what memory it can.
     await sleep(33000)
-    await alerts(p, finds, s, "with the tools' page at rest", whisper(buyer()))
+    await whispered(p, finds, s, "with the tools' page at rest")
   }, { covers: [] }),
   part('alert-while-loading', 100, "A whisper written while the tools' page loads anew is heard once it is up, once, and the toolbar shows it: right after the page went, and a second later.", '', async (p, finds, ctx, s) => {
     if (await p.act('sound 300') === 'none') throw new NotReached('this PC has nothing to play sound on')

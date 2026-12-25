@@ -10,10 +10,11 @@ use woke_settings::{Game, Settings};
 use woke_trades::book::{Reply, Step, StepState};
 use woke_net::prices::book::PriceBook;
 use woke_trades::feature::{Around, Do, KIND, Shown, Trades};
+use woke_trades::sales::Totals;
 
 type Lines = Vec<(String, Option<i64>)>;
 #[derive(Default)]
-struct Fake { settings: Mutex<Arc<Value>>, asked: Mutex<Vec<(String, Value)>>, offers: Mutex<[Vec<Value>; 2]>, trades: Mutex<[Vec<Value>; 2]>, locked: AtomicBool, logs: Mutex<[Lines; 2]>, chat: Mutex<Vec<String>>, sounds: AtomicU32, faults: AtomicU32, /** The next sound is a fault. */ breaks: AtomicBool, slow: AtomicBool }
+struct Fake { settings: Mutex<Arc<Value>>, asked: Mutex<Vec<(String, Value)>>, offers: Mutex<[Vec<Value>; 2]>, trades: Mutex<[Vec<Value>; 2]>, locked: AtomicBool, logs: Mutex<[Lines; 2]>, chat: Mutex<Vec<String>>, sounds: AtomicU32, faults: AtomicU32, /** The next sound is a fault. */ breaks: AtomicBool, slow: AtomicBool, /** What today's pages were told. */ told: Mutex<Vec<String>> }
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
@@ -43,7 +44,7 @@ impl App for Fake {
     fn open(&self, _: &str, _: Value) {}
     fn link(&self, _: &str) {}
     fn alert(&self, _: &str, _: &str) {}
-    fn tell_page(&self, _: &str, _: Value) {}
+    fn tell_page(&self, topic: &str, _: Value) { self.told.lock().unwrap().push(topic.into()) }
     fn log(&self, line: &str) { if line.contains("a fault") { self.faults.fetch_add(1, SeqCst); } }
 }
 fn book(g: Game) -> Arc<PriceBook> {
@@ -123,9 +124,43 @@ fn a_whisper_is_kept_answered_and_logged_with_no_window() {
         r.write(": Trade accepted.");
         let s = r.until("sold", |s| s.sales.len() == 1);
         assert_eq!((s.sales[0].league.as_str(), s.sales[0].who.as_str()), ("Mirage", "Kaltenhalt"));
+        let end = Instant::now() + Duration::from_secs(8);
+        while r.app.told.lock().unwrap().is_empty() { assert!(Instant::now() < end, "Sessions hears of it"); std::thread::sleep(Duration::from_millis(1)) }
+        assert_eq!(*r.app.told.lock().unwrap(), ["trades-changed"], "once it's in the file, and only for the trade");
+        assert_eq!((s.totals, s.totals.sales), (Totals::of(s.sales.iter()), 1), "the sums go with the list");
+        r.h.act(Do::RemoveSale(s.sales[0].id.clone()));
+        assert_eq!(r.until("removed", |s| s.sales.is_empty()).totals, Totals::default());
+        r.h.act(Do::Undo(r.until("undo", |s| s.note.is_some()).note.as_ref().unwrap().n));
+        assert_eq!(r.until("back", |s| s.sales.len() == 1).totals.sales, 1);
         let app = r.stop();
+        assert!(app.told.lock().unwrap().iter().all(|t| t == "trades-changed"));
         assert_eq!(app.trades.lock().unwrap()[two(g)].len(), 1);
         assert!(app.trades.lock().unwrap()[1 - two(g)].is_empty());
+    }
+}
+
+#[test]
+fn history_stays_folded_or_open_as_in_the_app_before() {
+    for (g, before) in [(Game::Poe1, true), (Game::Poe2, true), (Game::Poe1, false)] {
+        let app: Arc<Fake> = Arc::default();
+        let tool = |more: Value| { let mut w = json!({ "wmId": 3, "wmType": KIND }); w.as_object_mut().unwrap().extend(more.as_object().unwrap().clone()); Arc::new(json!({ "widgets": [w] })) };
+        let start = |now: Value| {
+            *app.settings.lock().unwrap() = tool(now);
+            let all = Features::new(app.clone(), Played::new(g, "Mirage"));
+            let around = Around::after(self::now(), move || before);
+            let h = all.add(move || Trades::new(around.clone()));
+            all.settings(&|_| true);
+            let r = Run { app: app.clone(), all, h, at: [0; 2], game: g };
+            let open = r.until("up", |s| s.sales_read).history_open;
+            r.h.act(Do::HistoryOpen(!open));
+            r.all.settings(&|_| true);
+            r.until("the other way", |s| s.history_open != open);
+            r.stop();
+            open
+        };
+        assert_eq!(start(json!({})), before);
+        // Once it was folded or opened here, that counts.
+        assert_eq!(start(json!({ "historyOpen": !before })), !before);
     }
 }
 

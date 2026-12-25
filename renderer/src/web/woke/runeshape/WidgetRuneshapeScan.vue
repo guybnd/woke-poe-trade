@@ -183,6 +183,7 @@ import { isPoe2Data } from '@/assets/data'
 import type { ScannedRow, ScoredKey, ScoredRow } from './runes'
 import { initRuneshapeScanWidget, normalizeRuneshapeScanWidget, parseRuneshapeHotkeyTarget } from './widget'
 import type { RuneshapeScanWidget } from './widget'
+import { keepFilled } from '../shared/fill-defaults'
 
 const props = defineProps<{ config: RuneshapeScanWidget }>()
 const wm = inject<WidgetManager>('wm')!
@@ -191,7 +192,7 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   initRuneshapeScanWidget(props.config)
   wm.show(props.config.wmId)
 }
-normalizeRuneshapeScanWidget(props.config)
+keepFilled(() => { normalizeRuneshapeScanWidget(props.config) })
 hideWhilePlaying(props.config)
 
 type Frac = { x: number, y: number, width: number, height: number }
