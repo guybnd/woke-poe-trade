@@ -701,20 +701,28 @@ fn cost() -> (f64, f64) {
     let stat = std::fs::read_to_string("/proc/self/schedstat").unwrap();
     let all: f64 = std::fs::read_dir("/proc/self/task").unwrap().flatten().filter_map(|t| std::fs::read_to_string(t.path().join("schedstat")).ok()).filter_map(|s| s.split(' ').next()?.parse::<f64>().ok()).sum::<f64>().max(stat.split(' ').next().unwrap().parse().unwrap());
     let kept = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap();
-    (all / 1e6, kept.lines().find_map(|l| l.strip_prefix("Pss_Anon:")).unwrap().trim().trim_end_matches(" kB").parse::<f64>().unwrap() / 1024.)
+    // What the system put on the disk meanwhile is still held.
+    (all / 1e6, ["Pss_Anon:", "SwapPss:"].iter().filter_map(|w| kept.lines().find_map(|l| l.strip_prefix(w))).map(|n| n.trim().trim_end_matches(" kB").parse::<f64>().unwrap()).sum::<f64>() / 1024.)
 }
 /// Closed, and nothing happens: what it still takes, before and after the bigger files are let go of.
 fn idle(p: &mut Play) {
+    let (worth, list) = { let s = p.h.state().unwrap(); (Arc::downgrade(s.worth.as_ref().unwrap()), Arc::downgrade(&s.sales.list)) };
     p.r.with(|s, _, cx| s.all.clone().update(cx, |a, cx| a.shut(3, cx)));
     p.r.settle();
+    held_mb();
     let open = cost();
     let at = now_ms();
     p.app.now.store(at + 2 * MIN, SeqCst);
     std::thread::sleep(Duration::from_secs(63));
+    // The window goes by its own clock.
+    p.r.later(Duration::from_secs(61));
+    std::thread::sleep(Duration::from_secs(1));
+    held_mb();
+    let gone = worth.upgrade().is_none() && p.h.state().is_some_and(|s| s.worth.is_none());
     let (a, begun) = (cost(), Instant::now());
     std::thread::sleep(Duration::from_secs(60));
     let b = cost();
-    println!("closed for {:.0} s with nothing going on: {:.2} ms of processor time; memory {:.0} MB just closed, {:.0} MB after a minute", begun.elapsed().as_secs_f64(), b.0 - a.0, open.1, b.1);
+    println!("closed for {:.0} s with nothing going on: {:.2} ms of processor time; memory {:.0} MB just closed, {:.0} MB after a minute; all let go: {gone}, sales: {}", begun.elapsed().as_secs_f64(), b.0 - a.0, open.1, b.1, list.upgrade().is_none());
 }
 pub fn main() {
     let out = PathBuf::from(std::env::args().nth(1).expect("net_worth_window <out folder>"));
