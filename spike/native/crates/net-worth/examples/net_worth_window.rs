@@ -405,15 +405,20 @@ pub fn main() {
     let names = |poe2: bool| woke_ui::parts::item::set(Some(std::rc::Rc::new(Items(woke_panel::Names { data: Arc::new(data(poe2)), league: LEAGUE.into() }))));
     if only != "poe2" {
         names(false);
+        // Before anything was read.
+        let mut p = Play::new(&out, Game::Poe1, "new-poe1", json!({ "listedAuto": false, "view": "listed" }), by);
+        p.all.told("stash-reader", &json!({ "running": false, "progress": null, "league": LEAGUE, "account": "me#1", "lastReadAt": null, "waiting": 0, "error": null }));
+        p.r.open(0, None);
+        p.r.wait("read-now");
+        p.foot("cue-listed");
+        p.r.shot("listed-unread");
+        std::mem::forget(p);
         let mut p = Play::new(&out, Game::Poe1, "poe1", json!({ "detailsOpen": true }), by);
         p.play();
         p.r.open(0, None);
         p.until("the rows", |s| s.worth.is_some());
         p.r.wait("title");
         std::thread::sleep(Duration::from_millis(60));
-        p.set("view", "listed".into());
-        p.foot("cue-listed");
-        p.r.shot("listed-unread");
         p.h.act(Do::ReadListed);
         p.until("the listings", |s| s.rows.len() == 4);
         p.set("view", "holdings".into());
@@ -443,7 +448,8 @@ pub fn main() {
         let mut p = Play::new(&out, Game::Poe2, "poe2", json!({ "poe2": { "detailsOpen": true } }), by);
         p.r.open(0, None);
         p.r.shot("no-sync");
-        for tab in ["sales", "listed"] { p.set("poe2View", tab.into()); p.foot(&format!("cue-{tab}")); p.r.shot(&format!("no-sync-{tab}")) }
+        // Without the sync there are only sales, whichever page was open last.
+        for tab in ["sales", "listed"] { p.set("poe2View", tab.into()); p.foot("cue-sales") }
         p.set("poe2View", "stash".into());
         two(&mut p);
         p.until("the rows", |s| s.two.is_some() && s.sync_on == Some(true));
