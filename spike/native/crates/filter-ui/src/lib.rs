@@ -79,5 +79,5 @@ fn warning(text: String) -> Stateful<Div> {
 /// Its gold button.
 fn banner_button(id: impl Into<ElementId>) -> Stateful<Div> {
     use look::*;
-    woke_ui::widgets::button(id).h(gpui::px(22.)).px(gpui::px(7.)).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI)
+    woke_ui::widgets::button(id)
 }

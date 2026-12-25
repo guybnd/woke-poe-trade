@@ -164,7 +164,7 @@ fn type_colour(t: &TypeRow) -> Rgba {
     }
 }
 
-fn small_button(id: SharedString, words: String) -> Stateful<Div> { button(id).h(look::tall(20.)).px(px(6.)).text_size(XS).whitespace_nowrap().child(words) }
+fn small_button(id: SharedString, words: String) -> Stateful<Div> { button(id).child(words) }
 /// A small button that asks the app something.
 fn act<T: Framed>(id: impl Into<SharedString>, words: String, op: &'static str, args: Value, cx: &mut Context<T>) -> Stateful<Div> {
     small_button(id.into(), words)

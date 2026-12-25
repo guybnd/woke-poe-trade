@@ -83,15 +83,15 @@ pub fn warn() -> Div { icon('\u{f071}', XS) }
 /// How full something is, of 1.
 pub fn meter(part: f32, high: f32, tone: Rgba) -> Div { div().flex_1().h(px(high)).rounded(px(2.)).bg(PANEL_3).overflow_hidden().child(div().h_full().rounded(px(2.)).bg(tone).w(relative(part.clamp(0., 1.)))) }
 /// A small button of the app's own look.
-pub fn small(id: impl Into<ElementId>, sign: Option<char>, words: impl Into<SharedString>, lit: bool, off: bool) -> Stateful<Div> {
-    button(id).h(woke_ui::look::tall(22.)).gap(px(5.)).label(SM).when(lit, |d| d.bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI)).children(sign.map(|s| icon(s, XS))).child(words.into())
+pub fn small(id: impl Into<ElementId>, sign: Option<char>, words: impl Into<SharedString>, off: bool) -> Stateful<Div> {
+    button(id).children(sign.map(|s| icon(s, XS))).child(words.into())
         .map(|d| if off { d.opacity(0.45).cursor_default() } else { d.reach() })
 }
 /// A list while its file is read, or when that failed.
 pub fn waiting(failed: bool, what: &str, tell: &Tell) -> Div {
     if !failed { return skeleton("map-mods-loading", 8) }
     let tell = tell.clone();
-    empty_with(Some(sign('\u{f071}')), format!("Couldn't load {what}."), vec![small("try-again", Some('\u{f01e}'), "Try again", false, false).on_click(move |_, _, _| tell(Do::Again)).into_any_element()])
+    empty_with(Some(sign('\u{f071}')), format!("Couldn't load {what}."), vec![small("try-again", Some('\u{f01e}'), "Try again", false).on_click(move |_, _, _| tell(Do::Again)).into_any_element()])
 }
 /// The right-hand side of a tab: parts under each other, a line between them.
 pub fn part(first: bool) -> Div { div().flex().flex_col().flex_none().gap(px(7.)).px(px(PAD)).py(px(10.)).when(!first, |d| d.border_t_1().border_color(LINE)) }

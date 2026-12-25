@@ -16,19 +16,24 @@ pub struct Worth {
 }
 
 impl Worth {
-    /// The rates of `book`, when the prices are from its league.
+    /// What the price check goes by: the rates of `book`, when the prices are
+    /// from its league. With no price for a divine only chaos counts, so a
+    /// verdict never rests on the few listings in other orbs.
     pub fn from_book(book: &PriceBook, pick: PriceUnit, league: &str) -> Worth {
+        let mut worth = Worth::of_sales(book, pick, league);
+        if book.divine.is_none() { worth.other.clear() }
+        worth
+    }
+    /// What sales and your own listings go by: every orb with a price counts,
+    /// also while a divine has none.
+    pub fn of_sales(book: &PriceBook, pick: PriceUnit, league: &str) -> Worth {
         if book.league != league {
             // The unit itself stays: exalts are still PoE 2's small unit.
             return Worth { rates: Rates { divine: None, ..book.rates(pick) }, other: HashMap::new() };
         }
-        // With no divine the others would be all there is to go by, so none count.
-        let mut other = HashMap::new();
-        if book.divine.is_some() {
-            other.clone_from(book.orbs.get_or_init(|| orbs(book)));
-            // The last rate stays when its row is missing.
-            if let Some(e) = book.exalt { other.entry("exalted".into()).or_insert(e); }
-        }
+        let mut other = book.orbs.get_or_init(|| orbs(book)).clone();
+        // The last rate stays when its row is missing.
+        if let Some(e) = book.exalt { other.entry("exalted".into()).or_insert(e); }
         Worth { rates: book.rates(pick), other }
     }
 
@@ -98,6 +103,17 @@ mod tests {
             for w in [Worth::from_book(&full, PriceUnit::Chaos, "Before"), Worth::from_book(&bare, PriceUnit::Chaos, "Now")] {
                 assert_eq!(["chaos", "divine", "exalted"].map(|t| w.chaos(3.0, t)), [Some(3.0), None, None]);
             }
+        }
+    }
+    /// As in today's app: sales, and asks for your own listing.
+    #[test]
+    fn sales_count_every_orb_without_a_divine() {
+        for (poe2, orb, tag) in [(false, "Orb of Alteration", "alt"), (true, "Greater Exalted Orb", "greater-exalted-orb")] {
+            let bare = book(poe2, &[("Exalted Orb", 8.0), (orb, 0.5)]);
+            let w = Worth::of_sales(&bare, PriceUnit::Chaos, "Now");
+            assert_eq!(["chaos", "divine", "exalted", tag].map(|t| w.chaos(2.0, t)), [Some(2.0), None, Some(16.0), Some(1.0)]);
+            let other = Worth::of_sales(&bare, PriceUnit::Chaos, "Before");
+            assert_eq!(["chaos", "divine", "exalted", tag].map(|t| other.chaos(2.0, t)), [Some(2.0), None, None, None]);
         }
     }
     /// A suggested price goes by every ask, whatever orb it's in.

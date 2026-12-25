@@ -265,6 +265,7 @@ impl Editor {
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         tour::frame(cx);
+        woke_ui::look::draws(self.p.filter.read(cx).poe2());
         self.had = self.focus.contains_focused(window, cx);
         let (tab, loot, behind) = { let n = self.p.nav.read(cx); (n.tab, n.loot, n.behind().1) };
         let f = self.p.filter.read(cx);

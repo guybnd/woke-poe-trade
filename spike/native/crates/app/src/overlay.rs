@@ -2014,6 +2014,7 @@ impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
         woke_window::site::begin();
+        woke_ui::look::draws(self.settings.borrow().poe2());
         self.see_tools(screen, cx);
         self.windows_in_sight(window, cx);
         self.tips_here(cx);

@@ -642,7 +642,7 @@ impl NinjaVerdict {
     }
 
     fn button(id: &'static str, text: &'static str) -> gpui::Stateful<Div> {
-        woke_ui::widgets::button(id).child(text)
+        woke_ui::widgets::bevel(id).child(text)
     }
 
     fn hidden_roll(&self, f: Option<&Found>, unid: &Arc<UnidPrices>, cx: &mut Context<Self>) -> Div {

@@ -117,7 +117,7 @@ impl SearchesWindow {
     }
     /// What is said where the list would be.
     fn nothing(&self, s: &Shown, typed: &str, cx: &mut Context<Self>) -> Div {
-        let small = |id: &'static str| button(id).reach().h(woke_ui::look::tall(22.)).gap(px(5.)).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI);
+        let small = |id: &'static str| button(id).reach();
         let room = div().flex().flex_col().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(24.)).body(MD).text_color(DIM).text_center();
         if !typed.is_empty() {
             return room.child(format!("Nothing matches \"{typed}\"")).child(small("clear-filter").child(icon('\u{f00d}', XS)).child("Clear").on_click(cx.listener(|this, _, _, cx| { this.filter.update(cx, |f, cx| f.set("", cx)); this.saved.filtered(); cx.notify() })))

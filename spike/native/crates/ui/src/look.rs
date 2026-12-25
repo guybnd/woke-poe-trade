@@ -101,6 +101,11 @@ thread_local! { static NOW: RefCell<(Look, Option<Rc<Palette>>, Option<Rc<Palett
 pub fn now() -> Look { NOW.with_borrow(|n| n.0.clone()) }
 /// The art this game's windows wear.
 pub fn art(poe2: bool) -> Set { NOW.with_borrow(|n| n.0.art[usize::from(poe2)]) }
+thread_local! { static POE2: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+/// The game that is drawn for from here on. Who draws a whole window or the overlay says it first.
+pub fn draws(poe2: bool) { POE2.set(poe2) }
+/// The art of what is being drawn now, for a part that isn't told its game.
+pub fn worn() -> Set { art(POE2.get()) }
 /// A new pick of it, shown at once.
 pub fn set_art(poe2: bool, art: Set, cx: &mut App) {
     let mut look = now();

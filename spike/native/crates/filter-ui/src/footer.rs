@@ -89,7 +89,7 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     let offered = f.copied.is_none();
     let save = {
         let filter = p.filter.clone();
-        button("save").border_color(ACCENT).text_color(GOLD_HI).when(f.saving || !f.ready(), |d| d.opacity(0.5)).child(f.save_name()).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl S"))
+        button("save").when(f.saving || !f.ready(), |d| d.opacity(0.5)).child(f.save_name()).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl S"))
             .tooltip(tip("Ctrl + S")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.save(cx)))
     };
     div().flex().flex_none().items_center().gap(px(8.)).min_h(px(38.)).px(px(12.)).py(px(5.)).border_t_1().border_color(LINE).num(SM).when(dirty, |d| d.bg(ca(0xc8a565, 0.12))).relative().child(crate::tour::mark("footer"))

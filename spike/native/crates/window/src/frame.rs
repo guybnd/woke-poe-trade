@@ -431,6 +431,7 @@ pub fn edges(grab: impl Fn(&(Sides, MouseDownEvent), &mut Window, &mut App) + 's
 
 impl Render for Frame {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        woke_ui::look::draws(self.poe2);
         let s = screen_of(window);
         self.screen = s;
         let z = zoom_of(s);
