@@ -1,0 +1,3120 @@
+{
+ "pages": [
+  {
+   "id": "game",
+   "name": "Game & league",
+   "about": "Set once here. Every module reads these.",
+   "group": "general",
+   "sub": null,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-flag"
+   },
+   "modules": [],
+   "kinds": [],
+   "find": [
+    "League",
+    "Private league",
+    "Game language",
+    "Client.txt",
+    "Game log",
+    "production_Config.ini",
+    "Loot filter folder",
+    "Character",
+    "Account name",
+    "Prices in",
+    "Price unit",
+    "Exalted",
+    "Chaos",
+    "Divines",
+    "Currency",
+    "Per hour",
+    "Time counted",
+    "Hideout time",
+    "AFK",
+    "Game closed",
+    "Leave out hideout",
+    "Count hideout"
+   ],
+   "aliases": [
+    "settings.general"
+   ],
+   "opt": false
+  },
+  {
+   "id": "hotkeys",
+   "name": "Hotkeys",
+   "about": "Every key the app listens for. Click a key, then press the new one.",
+   "group": "general",
+   "sub": null,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-keyboard"
+   },
+   "modules": [],
+   "kinds": [],
+   "find": [
+    "Overlay key",
+    "Hotkey clashes",
+    "Stash scroll",
+    "Ctrl + mouse wheel",
+    "Give clicks back to the game"
+   ],
+   "aliases": [
+    "Hotkey list",
+    "settings.hotkeys"
+   ],
+   "opt": false
+  },
+  {
+   "id": "search",
+   "name": "Search",
+   "about": "What the search box (Ctrl Space) shows of each kind: every row, the top 3 with \"+N more\", or none. Also under its cog.",
+   "group": "general",
+   "sub": null,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-search"
+   },
+   "modules": [],
+   "kinds": [
+    "woke-search"
+   ],
+   "find": [
+    "Search",
+    "Ctrl Space",
+    "Ctrl + Space",
+    "Search results",
+    "Result groups",
+    "What search shows",
+    "Folded",
+    "Search the web"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "look",
+   "name": "Look & icon row",
+   "about": "UI size, theme, app colours, text size, panel opacity, the overlay backdrop and the row of icons you see while playing.",
+   "group": "general",
+   "sub": null,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-paint-brush"
+   },
+   "modules": [],
+   "kinds": [],
+   "find": [
+    "Theme",
+    "PoE 1",
+    "PoE 2",
+    "Window art",
+    "App colours",
+    "Colours",
+    "Colors",
+    "Accent",
+    "App icon",
+    "Tray icon",
+    "UI size",
+    "Bigger",
+    "Smaller",
+    "Zoom",
+    "Scale",
+    "Panel size",
+    "Pinned size",
+    "Font size",
+    "Text size",
+    "Price check window size",
+    "Window size",
+    "Overlay background",
+    "Panel opacity",
+    "Transparency",
+    "See-through",
+    "Darken the game",
+    "Animations",
+    "Fade",
+    "Restore clipboard",
+    "Window title",
+    "Overlay ready notice",
+    "Icon row",
+    "Peek",
+    "Dock",
+    "Tips",
+    "Hints",
+    "Show tips again"
+   ],
+   "aliases": [
+    "Appearance",
+    "Icon row"
+   ],
+   "opt": false
+  },
+  {
+   "id": "screen",
+   "name": "Screen reading",
+   "about": "Text recognition (OCR) for the scans that read the game screen.",
+   "group": "general",
+   "sub": null,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-eye"
+   },
+   "modules": [],
+   "kinds": [],
+   "find": [
+    "OCR",
+    "Text recognition",
+    "Essence scan"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "builds",
+   "name": "Builds (PoB)",
+   "about": "Your Path of Building folder. The build helpers and the campaign guide use the active build.",
+   "group": "general",
+   "sub": null,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-diagram-project"
+   },
+   "modules": [
+    "pob-builds"
+   ],
+   "kinds": [
+    "woke-pob-builds"
+   ],
+   "find": [
+    "Path of Building",
+    "PoB folder",
+    "Builds folder",
+    "PoB.exe"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "modules",
+   "name": "All modules",
+   "about": "Switch modules on and off, pick a preset, and see what runs in the background.",
+   "group": "modules",
+   "sub": null,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-th-large"
+   },
+   "modules": [],
+   "kinds": [],
+   "find": [
+    "Modules",
+    "Presets",
+    "Shared services",
+    "Run setup again",
+    "Hide all toolkit panels",
+    "Net worth (stash reader)",
+    "PoE 2 stash sync (experimental)"
+   ],
+   "aliases": [
+    "Modules"
+   ],
+   "opt": false
+  },
+  {
+   "id": "price-check",
+   "name": "Price check",
+   "about": "Prices for the item under your cursor.",
+   "group": "modules",
+   "sub": "Trade & prices",
+   "icon": {
+    "art": "/images/chaos.png",
+    "fa": "fas fa-coins"
+   },
+   "modules": [
+    "apt-price-check"
+   ],
+   "kinds": [],
+   "find": [
+    "Disenchant or sell",
+    "Dust per chaos",
+    "Show seller",
+    "Fill rolls",
+    "Stock filter",
+    "Built-in browser",
+    "Auto search",
+    "poe.ninja price first",
+    "Instant price card",
+    "Collapse listings"
+   ],
+   "aliases": [
+    "price_check.name"
+   ],
+   "opt": false
+  },
+  {
+   "id": "item-info",
+   "name": "Item info",
+   "about": "Item details, and wiki and poedb links.",
+   "group": "modules",
+   "sub": "Trade & prices",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lJZGVudGlmaWNhdGlvbiIsInNjYWxlIjoxfV0/c2d03ed3fd/CurrencyIdentification.png",
+    "fa": "fas fa-info-circle"
+   },
+   "modules": [
+    "apt-item-info"
+   ],
+   "kinds": [],
+   "find": [
+    "Item info",
+    "Wiki",
+    "poedb",
+    "Craft of Exile"
+   ],
+   "aliases": [
+    "item.info"
+   ],
+   "opt": false
+  },
+  {
+   "id": "trade-searches",
+   "name": "Trade searches",
+   "about": "Saved trade site searches and live search alerts.",
+   "group": "modules",
+   "sub": "Trade & prices",
+   "icon": {
+    "art": "/images/exa.png",
+    "fa": "fas fa-search-dollar"
+   },
+   "modules": [
+    "trade-searches"
+   ],
+   "kinds": [
+    "woke-trade-searches"
+   ],
+   "find": [
+    "Saved searches",
+    "Live search alert",
+    "Open old searches in the current league"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "trade",
+   "name": "Trades",
+   "about": "Trade whispers in the icon row, one-key replies and a sales log.",
+   "group": "modules",
+   "sub": "Trade & prices",
+   "icon": {
+    "art": "/images/art/bust-of-emperor-caspiro.png",
+    "fa": "fas fa-handshake"
+   },
+   "modules": [
+    "trade"
+   ],
+   "kinds": [
+    "woke-trade"
+   ],
+   "find": [
+    "Trade whispers",
+    "Next step",
+    "Busy reply",
+    "Invite",
+    "Kick",
+    "Sales log",
+    "Replies",
+    "Ping"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "market",
+   "name": "Market & flips",
+   "about": "Movers, watchlist, flips and dust from poe.ninja.",
+   "group": "modules",
+   "sub": "Trade & prices",
+   "icon": {
+    "art": "/images/divine.png",
+    "fa": "fas fa-chart-line"
+   },
+   "modules": [
+    "market",
+    "scarab-flip",
+    "disenchant",
+    "soul-cores"
+   ],
+   "kinds": [
+    "woke-market-tracker",
+    "woke-scarab-flip",
+    "woke-disenchant",
+    "woke-soul-cores"
+   ],
+   "find": [
+    "Market",
+    "Watchlist",
+    "Flips",
+    "Scarab flip",
+    "Scarab vendor recipe",
+    "Harvest reroll",
+    "Lifeforce",
+    "Catalyst",
+    "Delirium orb",
+    "Disenchant",
+    "Thaumaturgic Dust",
+    "Kingsmarch",
+    "Gold fee",
+    "Net worth",
+    "Soul cores",
+    "Imbue"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "net-worth",
+   "name": "Net worth",
+   "about": "Stash value from your own tabs, once you sign in.",
+   "group": "modules",
+   "sub": "Trade & prices",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MX1d/8d7fea29d1/CurrencyDuplicate.png",
+    "fa": "fas fa-scale-balanced"
+   },
+   "modules": [
+    "net-worth"
+   ],
+   "kinds": [
+    "woke-net-worth"
+   ],
+   "find": [
+    "Net worth",
+    "Stash reader",
+    "Stash value",
+    "PoE 2 stash sync",
+    "Public tabs"
+   ],
+   "aliases": [],
+   "opt": true
+  },
+  {
+   "id": "campaign",
+   "name": "Campaign & run timer",
+   "about": "Next steps for your act, and act splits with personal bests.",
+   "group": "modules",
+   "sub": "Campaign & lab",
+   "icon": {
+    "art": "/images/art/admiral-darnaws-papers.png",
+    "fa": "fas fa-route"
+   },
+   "modules": [
+    "campaign",
+    "run-timer"
+   ],
+   "kinds": [
+    "woke-campaign",
+    "woke-run-timer"
+   ],
+   "find": [
+    "League start stops",
+    "Library gem",
+    "Guide card",
+    "Act notes",
+    "Zone notes",
+    "Auto start",
+    "Sub-splits",
+    "Splits"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "lab",
+   "name": "Lab & lab gems",
+   "about": "Today's lab layout, and Divine Font gem values.",
+   "group": "modules",
+   "sub": "Campaign & lab",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9MYWJ5cmludGgiLCJzY2FsZSI6MX1d/24fe6dc261/Labyrinth.png",
+    "fa": "fas fa-dungeon"
+   },
+   "modules": [
+    "lab",
+    "lab-gems"
+   ],
+   "kinds": [
+    "woke-lab",
+    "woke-lab-gems"
+   ],
+   "find": [
+    "Lab layout",
+    "poelab",
+    "Aspirants' Plaza",
+    "Lab notes",
+    "Lab gems"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "challenges",
+   "name": "Challenge guide",
+   "about": "The league challenge guide on a hotkey, ticked from your profile.",
+   "group": "modules",
+   "sub": "Campaign & lab",
+   "icon": {
+    "art": "/images/art/ez-myrae-tome.png",
+    "fa": "fas fa-trophy"
+   },
+   "modules": [
+    "challenges"
+   ],
+   "kinds": [
+    "woke-challenges"
+   ],
+   "find": [
+    "Challenges",
+    "Challenge guide",
+    "Account name",
+    "Sync"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "map-mods",
+   "name": "Map mods",
+   "about": "Danger strip for map mods, profiles and weights.",
+   "group": "modules",
+   "sub": "Maps & atlas",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9BdGxhczJNYXBzL05ldy9OaWdodG1hcmVNYXBTeW1ib2wiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwibW4iOjI0LCJtdCI6MCwibW5tIjp0cnVlfV0/1dbcda3237/NightmareMapSymbol.png",
+    "fa": "fas fa-map"
+   },
+   "modules": [
+    "map-mods"
+   ],
+   "kinds": [
+    "woke-map-mods"
+   ],
+   "find": [
+    "Map mod weights",
+    "Profiles",
+    "Danger strip",
+    "Map regex",
+    "Map check",
+    "Heist",
+    "Charts",
+    "T17",
+    "Nightmare"
+   ],
+   "aliases": [
+    "map_check.name"
+   ],
+   "opt": false
+  },
+  {
+   "id": "essence-scan",
+   "name": "Essence scan",
+   "about": "Reads essence monoliths and flags Misery, Envy, Dread and Scorn.",
+   "group": "modules",
+   "sub": "Maps & atlas",
+   "icon": {
+    "art": "/images/essence.png",
+    "fa": "fas fa-flask"
+   },
+   "modules": [
+    "essence-scan"
+   ],
+   "kinds": [
+    "woke-essence-scan"
+   ],
+   "find": [
+    "MEDS",
+    "Value alert",
+    "Essence"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "atlas",
+   "name": "Atlas strategies",
+   "about": "Tree, scarabs, device and regex for each strategy.",
+   "group": "modules",
+   "sub": "Maps & atlas",
+   "icon": {
+    "art": "/images/art/atlas-maps-wheel.png",
+    "fa": "fas fa-globe"
+   },
+   "modules": [
+    "atlas"
+   ],
+   "kinds": [
+    "woke-atlas-strategies"
+   ],
+   "find": [
+    "Strategies",
+    "Atlas tree",
+    "Scarabs",
+    "Atlas data"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "boss-runs",
+   "name": "Boss runs",
+   "about": "Profit per boss kill.",
+   "group": "modules",
+   "sub": "Maps & atlas",
+   "icon": {
+    "art": "/images/maven-witness.png",
+    "fa": "fas fa-skull"
+   },
+   "modules": [
+    "boss-runs"
+   ],
+   "kinds": [
+    "woke-boss-runs"
+   ],
+   "find": [
+    "Boss runs",
+    "Boss kill"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "farming",
+   "name": "Sessions",
+   "about": "Your play sessions and every map you ran: profit, time, deaths and what killed you.",
+   "group": "modules",
+   "sub": "Maps & atlas",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9UZW1wbGVNYXAiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/9be10cc6b3/TempleMap.png",
+    "fa": "fas fa-chart-bar"
+   },
+   "modules": [
+    "session-analytics"
+   ],
+   "kinds": [
+    "woke-session-analytics"
+   ],
+   "find": [
+    "Session analytics",
+    "Session story",
+    "Death recap",
+    "Map history",
+    "Not counted as maps"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "stacked-decks",
+   "name": "Stacked decks",
+   "about": "Cards from the Stacked Decks you open: profit, big hits, luck, and whether to open or sell them.",
+   "group": "modules",
+   "sub": "Maps & atlas",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvRGl2aW5hdGlvbi9EZWNrIiwic2NhbGUiOjF9XQ/8e83aea79a/Deck.png",
+    "fa": "fas fa-layer-group"
+   },
+   "modules": [
+    "stacked-decks"
+   ],
+   "kinds": [
+    "woke-stacked-decks"
+   ],
+   "find": [
+    "Stacked Deck",
+    "Divination card",
+    "Big hit",
+    "Open or sell",
+    "Prohibited Library"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "mechanics",
+   "name": "League mechanics",
+   "about": "What the overlay shows for each league mechanic, when it shows it, and what you can change.",
+   "group": "modules",
+   "sub": "Maps & atlas",
+   "icon": {
+    "art": "/images/incursion.png",
+    "fa": "fas fa-puzzle-piece"
+   },
+   "modules": [
+    "mechanics"
+   ],
+   "kinds": [
+    "woke-mechanics"
+   ],
+   "find": [
+    "Panel follows my zone",
+    "Show or hide a mechanic",
+    "Betrayal rewards",
+    "Syndicate",
+    "Delve",
+    "Expedition",
+    "Harvest",
+    "Blight",
+    "Essence",
+    "Breach",
+    "Legion",
+    "Delirium",
+    "Ritual",
+    "Ultimatum",
+    "Sanctum",
+    "Heist",
+    "Bestiary",
+    "Incursion"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "loot-filter",
+   "name": "Loot filter editor",
+   "about": "Your own filter, and the rule for an item you hover.",
+   "group": "modules",
+   "sub": "Maps & atlas",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
+    "fa": "fas fa-filter"
+   },
+   "modules": [
+    "loot-filter"
+   ],
+   "kinds": [
+    "woke-loot-filter"
+   ],
+   "find": [
+    "Reload filter via chat",
+    "Area level"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "regex-library",
+   "name": "Regex library",
+   "about": "Saved stash search strings, with hotkeys.",
+   "group": "modules",
+   "sub": "Tools",
+   "icon": {
+    "art": "/images/stash.png",
+    "fa": "fas fa-search"
+   },
+   "modules": [
+    "regex-library"
+   ],
+   "kinds": [
+    "woke-regex-library"
+   ],
+   "find": [
+    "Regex",
+    "Stash search strings",
+    "Import",
+    "Export"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "chat",
+   "name": "Chat commands",
+   "about": "Text pasted into chat with one key, like /hideout.",
+   "group": "modules",
+   "sub": "Tools",
+   "icon": {
+    "art": null,
+    "fa": "fas fa-comment-dots"
+   },
+   "modules": [],
+   "kinds": [],
+   "find": [
+    "/hideout",
+    "/exit",
+    "Chat command"
+   ],
+   "aliases": [
+    "settings.chat"
+   ],
+   "opt": false
+  },
+  {
+   "id": "install",
+   "name": "Install & updates",
+   "about": "Updates, starting with Windows, crash reports, reporting an issue, the Discord and the setup window.",
+   "group": "app",
+   "sub": null,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-download"
+   },
+   "modules": [],
+   "kinds": [],
+   "find": [
+    "Auto update",
+    "Check for updates",
+    "Restart to update while playing",
+    "Start with Windows",
+    "Crash reports",
+    "Report an issue",
+    "Discord",
+    "Setup window",
+    "Version"
+   ],
+   "aliases": [],
+   "opt": false
+  },
+  {
+   "id": "performance",
+   "name": "Performance",
+   "about": "Startup time, CPU and memory, with a report you can copy.",
+   "group": "app",
+   "sub": null,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-tachometer-alt"
+   },
+   "modules": [],
+   "kinds": [],
+   "find": [
+    "Performance",
+    "CPU",
+    "Memory",
+    "Copy report"
+   ],
+   "aliases": [
+    "Performance"
+   ],
+   "opt": false
+  },
+  {
+   "id": "debug",
+   "name": "Troubleshooting",
+   "about": "The app's log, and key logging for hotkey problems.",
+   "group": "app",
+   "sub": null,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-bug"
+   },
+   "modules": [],
+   "kinds": [],
+   "find": [
+    "Debug",
+    "Log",
+    "Log keys"
+   ],
+   "aliases": [
+    "settings.debug"
+   ],
+   "opt": false
+  },
+  {
+   "id": "about",
+   "name": "About",
+   "about": "Version, links and the people who support Awakened PoE Trade.",
+   "group": "app",
+   "sub": null,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-info-circle"
+   },
+   "modules": [],
+   "kinds": [],
+   "find": [
+    "About",
+    "Patreon"
+   ],
+   "aliases": [
+    "settings.about"
+   ],
+   "opt": false
+  },
+  {
+   "id": "credits",
+   "name": "Credits",
+   "about": "The projects this toolkit is built on, uses data from or took ideas from.",
+   "group": "app",
+   "sub": null,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-heart"
+   },
+   "modules": [],
+   "kinds": [],
+   "find": [
+    "Credits",
+    "License",
+    "Licence",
+    "Licence texts",
+    "Awakened PoE Trade",
+    "Exile-UI",
+    "Exiled Exchange 2",
+    "exile-leveling",
+    "GemCheck",
+    "NeverSink filter",
+    "poe-disenchant-tool",
+    "Path of Building Community",
+    "dat-schema",
+    "RePoE",
+    "Sidekick",
+    "Atlas tree export",
+    "PoE 2 passive tree export",
+    "Path of Exile Wiki data",
+    "Path of Exile 2 Wiki data",
+    "poedb and poe2db data",
+    "divicards",
+    "Prohibited Library",
+    "Path of Exile website",
+    "poe.ninja",
+    "PoELab",
+    "CraniumCarnage's challenge guide",
+    "poe.how",
+    "poe.re",
+    "poe2.re",
+    "pobb.in",
+    "Pastebin",
+    "poedb",
+    "Craft of Exile",
+    "Path of Exile Wiki",
+    "Wealthy Exile",
+    "Electron",
+    "electron-overlay-window",
+    "uiohook-napi",
+    "libuiohook",
+    "OpenCV",
+    "Vue",
+    "Tesseract",
+    "Font Awesome Free",
+    "Inter",
+    "Hero Patterns",
+    "Path of Exile art and sounds",
+    "Fontin",
+    "Exo 2",
+    "JetBrains Mono"
+   ],
+   "aliases": [],
+   "opt": false
+  }
+ ],
+ "modules": [
+  {
+   "id": "market",
+   "name": "Market",
+   "about": "Every poe.ninja price by category, plus movers and a watchlist",
+   "group": "economy",
+   "opt": false,
+   "needs": [
+    "poll"
+   ],
+   "kinds": [
+    "woke-market-tracker"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "/images/divine.png",
+    "fa": "fas fa-chart-line"
+   }
+  },
+  {
+   "id": "scarab-flip",
+   "name": "Flips",
+   "about": "Vendor recipes and Harvest rerolls worth doing: threads, catalysts, delirium orbs and more",
+   "group": "economy",
+   "opt": false,
+   "needs": [
+    "poll",
+    "network"
+   ],
+   "kinds": [
+    "woke-scarab-flip"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU2NhcmFicy9MZXNzZXJTY2FyYWJIYXJ2ZXN0Iiwic2NhbGUiOjF9XQ/976dcf6526/LesserScarabHarvest.png",
+    "fa": "fas fa-recycle"
+   }
+  },
+  {
+   "id": "disenchant",
+   "name": "Disenchant",
+   "about": "Uniques with the most Thaumaturgic Dust per chaos, to buy and disenchant",
+   "group": "economy",
+   "opt": false,
+   "needs": [
+    "prices"
+   ],
+   "kinds": [
+    "woke-disenchant"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "/images/dust.png",
+    "fa": "fas fa-hammer"
+   }
+  },
+  {
+   "id": "net-worth",
+   "name": "Net worth",
+   "about": "Your stash value from your own tabs",
+   "group": "economy",
+   "opt": true,
+   "needs": [
+    "log",
+    "prices",
+    "hotkeys",
+    "network"
+   ],
+   "kinds": [
+    "woke-net-worth"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MX1d/8d7fea29d1/CurrencyDuplicate.png",
+    "fa": "fas fa-scale-balanced"
+   }
+  },
+  {
+   "id": "soul-cores",
+   "name": "Soul cores",
+   "about": "Which skill gems pay most with each Soul Core",
+   "group": "economy",
+   "opt": false,
+   "needs": [
+    "prices",
+    "network"
+   ],
+   "kinds": [
+    "woke-soul-cores"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bGNvcmVzL1NvdWxDb3JlR2VuZXJpYyIsInNjYWxlIjoxfV0/df392887b5/SoulCoreGeneric.png",
+    "fa": "fas fa-gem"
+   }
+  },
+  {
+   "id": "stacked-decks",
+   "name": "Stacked decks",
+   "about": "Cards from the Stacked Decks you open: profit, big hits and luck",
+   "group": "economy",
+   "opt": false,
+   "needs": [
+    "log",
+    "prices"
+   ],
+   "kinds": [
+    "woke-stacked-decks"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvRGl2aW5hdGlvbi9EZWNrIiwic2NhbGUiOjF9XQ/8e83aea79a/Deck.png",
+    "fa": "fas fa-layer-group"
+   }
+  },
+  {
+   "id": "session-analytics",
+   "name": "Sessions",
+   "about": "Your play sessions and every map you ran: profit, time, deaths and what killed you",
+   "group": "economy",
+   "opt": false,
+   "needs": [
+    "log",
+    "prices"
+   ],
+   "kinds": [
+    "woke-session-analytics"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9UZW1wbGVNYXAiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/9be10cc6b3/TempleMap.png",
+    "fa": "fas fa-chart-bar"
+   }
+  },
+  {
+   "id": "wickerman",
+   "name": "Wickerman (3.30)",
+   "about": "Viscera versions and drop sources: price check, Ctrl+Space, and a dock icon where a boss drops one",
+   "group": "economy",
+   "opt": false,
+   "needs": [
+    "log"
+   ],
+   "kinds": [
+    "woke-wickerman"
+   ],
+   "bare": true,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-bone"
+   }
+  },
+  {
+   "id": "scrying",
+   "name": "Scrying",
+   "about": "Which map to scry: the divination cards a Scrying Orb adds per map, against what the orb costs",
+   "group": "economy",
+   "opt": false,
+   "needs": [
+    "prices"
+   ],
+   "kinds": [
+    "woke-scrying"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU2NyeWluZ09yYiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/045d452175/ScryingOrb.png",
+    "fa": "fas fa-eye"
+   }
+  },
+  {
+   "id": "boss-runs",
+   "name": "Boss runs",
+   "about": "Profit per boss kill",
+   "group": "economy",
+   "opt": false,
+   "needs": [
+    "log",
+    "prices"
+   ],
+   "kinds": [
+    "woke-boss-runs"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "/images/maven-witness.png",
+    "fa": "fas fa-skull"
+   }
+  },
+  {
+   "id": "map-mods",
+   "name": "Map mods",
+   "about": "Danger strip on price check, and map regex",
+   "group": "mapping",
+   "opt": false,
+   "needs": [
+    "hotkeys"
+   ],
+   "kinds": [
+    "woke-map-mods"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9BdGxhczJNYXBzL05ldy9OaWdodG1hcmVNYXBTeW1ib2wiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwibW4iOjI0LCJtdCI6MCwibW5tIjp0cnVlfV0/1dbcda3237/NightmareMapSymbol.png",
+    "fa": "fas fa-map"
+   }
+  },
+  {
+   "id": "essence-scan",
+   "name": "Essence scan",
+   "about": "Reads essence monoliths and flags MEDS",
+   "group": "mapping",
+   "opt": false,
+   "needs": [
+    "ocr",
+    "hotkeys",
+    "prices",
+    "log"
+   ],
+   "kinds": [
+    "woke-essence-scan"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "/images/essence.png",
+    "fa": "fas fa-flask"
+   }
+  },
+  {
+   "id": "loot-filter",
+   "name": "Loot filter editor",
+   "about": "Your own filter priced daily; Alt+F on a drop opens its rule",
+   "group": "mapping",
+   "opt": false,
+   "needs": [
+    "log",
+    "hotkeys"
+   ],
+   "kinds": [
+    "woke-loot-filter"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
+    "fa": "fas fa-filter"
+   }
+  },
+  {
+   "id": "atlas",
+   "name": "Atlas strategies",
+   "about": "Atlas tree, Threads and regex per strategy",
+   "group": "mapping",
+   "opt": false,
+   "needs": [
+    "network",
+    "prices"
+   ],
+   "kinds": [
+    "woke-atlas-strategies"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "/images/art/atlas-maps-wheel.png",
+    "fa": "fas fa-globe"
+   }
+  },
+  {
+   "id": "mechanics",
+   "name": "League mechanics",
+   "about": "Prices and picks for each league mechanic",
+   "group": "mapping",
+   "opt": false,
+   "needs": [
+    "log",
+    "prices"
+   ],
+   "kinds": [
+    "woke-mechanics"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "/images/incursion.png",
+    "fa": "fas fa-puzzle-piece"
+   }
+  },
+  {
+   "id": "campaign",
+   "name": "Campaign",
+   "about": "Next steps for the act you are in",
+   "group": "campaign",
+   "opt": false,
+   "needs": [
+    "log"
+   ],
+   "kinds": [
+    "woke-campaign"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "/images/art/admiral-darnaws-papers.png",
+    "fa": "fas fa-route"
+   }
+  },
+  {
+   "id": "run-timer",
+   "name": "Run timer",
+   "about": "Act splits and personal bests",
+   "group": "campaign",
+   "opt": false,
+   "needs": [
+    "log"
+   ],
+   "kinds": [
+    "woke-run-timer"
+   ],
+   "bare": false,
+   "icon": {
+    "art": null,
+    "fa": "fas fa-stopwatch"
+   }
+  },
+  {
+   "id": "lab",
+   "name": "Lab layouts",
+   "about": "Today's poelab layout and reset countdown",
+   "group": "campaign",
+   "opt": false,
+   "needs": [
+    "hotkeys"
+   ],
+   "kinds": [
+    "woke-lab"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9MYWJ5cmludGgiLCJzY2FsZSI6MX1d/24fe6dc261/Labyrinth.png",
+    "fa": "fas fa-dungeon"
+   }
+  },
+  {
+   "id": "lab-gems",
+   "name": "Lab gems",
+   "about": "Divine Font gem values by colour",
+   "group": "campaign",
+   "opt": false,
+   "needs": [
+    "poll"
+   ],
+   "kinds": [
+    "woke-lab-gems"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lHZW1RdWFsaXR5Iiwic2NhbGUiOjF9XQ/dbe9678a28/CurrencyGemQuality.png",
+    "fa": "fas fa-gem"
+   }
+  },
+  {
+   "id": "challenges",
+   "name": "Challenge guide",
+   "about": "League challenge guide with your progress",
+   "group": "campaign",
+   "opt": false,
+   "needs": [
+    "hotkeys",
+    "network",
+    "account"
+   ],
+   "kinds": [
+    "woke-challenges"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "/images/art/ez-myrae-tome.png",
+    "fa": "fas fa-trophy"
+   }
+  },
+  {
+   "id": "pob-builds",
+   "name": "PoB builds",
+   "about": "Your Path of Building folder",
+   "group": "builds",
+   "opt": false,
+   "needs": [],
+   "kinds": [
+    "woke-pob-builds"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9TdXBwb3J0L0VubGlnaHRlbiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/05a949e270/Enlighten.png",
+    "fa": "fas fa-diagram-project"
+   }
+  },
+  {
+   "id": "trade-searches",
+   "name": "Trade searches",
+   "about": "Saved trade site searches",
+   "group": "builds",
+   "opt": false,
+   "needs": [
+    "hotkeys"
+   ],
+   "kinds": [
+    "woke-trade-searches"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "/images/exa.png",
+    "fa": "fas fa-search-dollar"
+   }
+  },
+  {
+   "id": "trade",
+   "name": "Trades",
+   "about": "Trade whispers, quick replies and a sales log",
+   "group": "builds",
+   "opt": false,
+   "needs": [
+    "log",
+    "hotkeys",
+    "prices"
+   ],
+   "kinds": [
+    "woke-trade"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "/images/art/bust-of-emperor-caspiro.png",
+    "fa": "fas fa-handshake"
+   }
+  },
+  {
+   "id": "megalo",
+   "name": "Jewel searcher",
+   "about": "Trade searches for jewels that roll notables or Affinities: Megalomaniac, Forbidden Flame and Flesh, Pale Sovereign's Demand",
+   "group": "builds",
+   "opt": false,
+   "needs": [],
+   "kinds": [
+    "woke-megalo"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL05ld0dlbUJhc2UyIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/78f6bf8356/NewGemBase2.png",
+    "fa": "fas fa-circle-nodes"
+   }
+  },
+  {
+   "id": "craft",
+   "name": "Craft",
+   "about": "Hover an item and press Alt + C: its tiers, free slots, and what each currency, essence and omen can add, with chances",
+   "group": "builds",
+   "opt": false,
+   "needs": [
+    "hotkeys"
+   ],
+   "kinds": [
+    "woke-craft"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MX1d/33f2656aea/CurrencyAddModToRare.png",
+    "fa": "fas fa-hammer"
+   }
+  },
+  {
+   "id": "watchers-eye",
+   "name": "Watcher's Eye finder",
+   "about": "Every Watcher's Eye mod for the auras you run, picked and priced in one search",
+   "group": "builds",
+   "opt": false,
+   "needs": [],
+   "kinds": [
+    "woke-watchers-eye"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL0VsZGVySmV3ZWwiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/278c673716/ElderJewel.png",
+    "fa": "fas fa-eye"
+   }
+  },
+  {
+   "id": "regex-library",
+   "name": "Regex library",
+   "about": "Saved stash search strings",
+   "group": "builds",
+   "opt": false,
+   "needs": [
+    "hotkeys"
+   ],
+   "kinds": [
+    "woke-regex-library"
+   ],
+   "bare": false,
+   "icon": {
+    "art": "/images/stash.png",
+    "fa": "fas fa-search"
+   }
+  },
+  {
+   "id": "apt-price-check",
+   "name": "Price check hotkeys",
+   "about": "Check an item under the cursor",
+   "group": "apt",
+   "opt": false,
+   "needs": [
+    "hotkeys"
+   ],
+   "kinds": [],
+   "bare": false,
+   "icon": {
+    "art": "/images/chaos.png",
+    "fa": "fas fa-coins"
+   }
+  },
+  {
+   "id": "apt-item-info",
+   "name": "Item info hotkeys",
+   "about": "Item info, wiki, poedb, Craft of Exile, similar items",
+   "group": "apt",
+   "opt": false,
+   "needs": [
+    "hotkeys"
+   ],
+   "kinds": [],
+   "bare": false,
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lJZGVudGlmaWNhdGlvbiIsInNjYWxlIjoxfV0/c2d03ed3fd/CurrencyIdentification.png",
+    "fa": "fas fa-info-circle"
+   }
+  }
+ ],
+ "module_groups": [
+  {
+   "id": "economy",
+   "label": "Economy"
+  },
+  {
+   "id": "mapping",
+   "label": "Mapping"
+  },
+  {
+   "id": "campaign",
+   "label": "Campaign & lab"
+  },
+  {
+   "id": "builds",
+   "label": "Builds & trade"
+  },
+  {
+   "id": "apt",
+   "label": "Price check (Awakened PoE Trade)"
+  }
+ ],
+ "presets": [
+  {
+   "id": "everything",
+   "name": "Everything",
+   "all": true,
+   "on": []
+  },
+  {
+   "id": "mapper",
+   "name": "Mapper",
+   "all": false,
+   "on": [
+    "market",
+    "stacked-decks",
+    "session-analytics",
+    "boss-runs",
+    "map-mods",
+    "essence-scan",
+    "loot-filter",
+    "atlas",
+    "mechanics",
+    "wickerman",
+    "trade-searches",
+    "trade",
+    "regex-library",
+    "megalo",
+    "watchers-eye",
+    "scrying"
+   ]
+  },
+  {
+   "id": "leveling",
+   "name": "Leveling",
+   "all": false,
+   "on": [
+    "campaign",
+    "run-timer",
+    "lab",
+    "challenges",
+    "pob-builds",
+    "regex-library",
+    "wickerman",
+    "megalo"
+   ]
+  },
+  {
+   "id": "trader",
+   "name": "Trader",
+   "all": false,
+   "on": [
+    "market",
+    "lab-gems",
+    "scarab-flip",
+    "disenchant",
+    "soul-cores",
+    "stacked-decks",
+    "trade-searches",
+    "trade",
+    "regex-library",
+    "megalo",
+    "watchers-eye"
+   ]
+  },
+  {
+   "id": "price-check-only",
+   "name": "Price check only",
+   "all": false,
+   "on": []
+  }
+ ],
+ "credits": [
+  {
+   "id": "built-on",
+   "title": "Built on",
+   "credits": [
+    {
+     "name": "Awakened PoE Trade",
+     "url": "https://github.com/SnosMe/awakened-poe-trade",
+     "use": "The app this toolkit forks: overlay, price check, item parsing and screen reading.",
+     "license": "MIT"
+    }
+   ]
+  },
+  {
+   "id": "code-data",
+   "title": "Code and data we use",
+   "credits": [
+    {
+     "name": "Exile-UI",
+     "url": "https://github.com/Lailloken/Exile-UI",
+     "use": "Source for ported features: betrayal rewards, plus town and map tracker rules.",
+     "license": "MIT"
+    },
+    {
+     "name": "Exiled Exchange 2",
+     "url": "https://github.com/Kvan7/Exiled-Exchange-2",
+     "use": "How our Path of Exile 2 item and stat data is built (ported from its data parser), and the first copy of that data.",
+     "license": "MIT"
+    },
+    {
+     "name": "exile-leveling",
+     "url": "https://github.com/HeartofPhos/exile-leveling",
+     "use": "The campaign route, area data and gem sources.",
+     "license": "MIT"
+    },
+    {
+     "name": "GemCheck",
+     "url": "https://github.com/Lebedevsd/GemCheck",
+     "use": "The Divine Font maths.",
+     "license": "MIT"
+    },
+    {
+     "name": "NeverSink filter",
+     "url": "https://github.com/NeverSinkDev/NeverSink-Filter",
+     "use": "The loot filter base in both games, and its alert sounds.",
+     "license": "MIT"
+    },
+    {
+     "name": "poe-disenchant-tool",
+     "url": "https://github.com/deronek/poe-disenchant-tool",
+     "use": "The logic of the Disenchant panel: dust per chaos, catalysed jewellery, gold fees and the uniques that take no quality.",
+     "license": "MIT"
+    },
+    {
+     "name": "Path of Building Community",
+     "url": "https://github.com/PathOfBuildingCommunity/PathOfBuilding",
+     "use": "The build files and codes the PoB builds panel reads, and unique and base item data for tooltips.",
+     "license": "MIT"
+    },
+    {
+     "name": "dat-schema",
+     "url": "https://github.com/poe-tool-dev/dat-schema",
+     "use": "The names of the columns in the game's own data files, which our data builds read.",
+     "license": "MIT"
+    },
+    {
+     "name": "RePoE",
+     "url": "https://github.com/repoe-fork/repoe",
+     "use": "The shape of our own game data builds, the first copies of the data they now make, and the loot filter's item lists.",
+     "license": "MIT"
+    },
+    {
+     "name": "Sidekick",
+     "url": "https://github.com/Sidekick-Poe/Sidekick",
+     "use": "The copy of the game's item header and divider art in tooltips.",
+     "license": "MIT"
+    },
+    {
+     "name": "Atlas tree export",
+     "url": "https://github.com/grindinggear/atlastree-export",
+     "use": "The Atlas passive tree data, published by Grinding Gear Games."
+    },
+    {
+     "name": "PoE 2 passive tree export",
+     "url": "https://github.com/grindinggear/poe2-skilltree-export",
+     "use": "The PoE 2 passive tree and ascendancies, published by Grinding Gear Games."
+    }
+   ]
+  },
+  {
+   "id": "data",
+   "title": "Data we ship",
+   "credits": [
+    {
+     "name": "Path of Exile Wiki data",
+     "url": "https://www.poewiki.net/",
+     "use": "Where items drop and the vault rewards, made from the wiki by its editors. Those files are shared under the same licence.",
+     "license": "CC BY-NC-SA 3.0"
+    },
+    {
+     "name": "Path of Exile 2 Wiki data",
+     "url": "https://www.poe2wiki.net/",
+     "use": "PoE 2 uniques, bosses, and gem and stackable item text, made from the wiki by its editors. Those files are shared under the same licence.",
+     "license": "CC BY-NC-SA 3.0"
+    },
+    {
+     "name": "poedb and poe2db data",
+     "url": "https://poedb.tw/",
+     "use": "Delve and Temple mod tiers, map mod bonuses, beast recipes and the pantheon, plus how often PoE 2 mods roll, its special corruptions and rune combinations."
+    },
+    {
+     "name": "divicards",
+     "url": "https://github.com/shonya3/divicards-site",
+     "use": "Where each divination card drops."
+    },
+    {
+     "name": "Prohibited Library",
+     "url": "https://docs.google.com/spreadsheets/d/1PmGES_e1on6K7O5ghHuoorEjruAVb7dQ5m7PGrW7t80",
+     "use": "Stacked Deck card weights, from their community research."
+    }
+   ]
+  },
+  {
+   "id": "websites",
+   "title": "Websites we use",
+   "credits": [
+    {
+     "name": "Path of Exile website",
+     "url": "https://www.pathofexile.com/trade",
+     "use": "Listings for price checks, saved and live searches, and the Atlas tree page."
+    },
+    {
+     "name": "poe.ninja",
+     "url": "https://poe.ninja/",
+     "use": "Prices, market trackers, league investment history and unique listing counts."
+    },
+    {
+     "name": "PoELab",
+     "url": "https://www.poelab.com/",
+     "use": "The daily Labyrinth layouts in the Lab panel, for your lab runs."
+    },
+    {
+     "name": "CraniumCarnage's challenge guide",
+     "url": "https://craniumviolence.github.io/",
+     "use": "The guide for the achievements window we are building."
+    },
+    {
+     "name": "poe.how",
+     "url": "https://poe.how/economy/bosses/",
+     "use": "Boss drop lists and community drop rates."
+    },
+    {
+     "name": "poe.re",
+     "url": "https://poe.re/",
+     "use": "Stash search strings to save in the Regex library, and the idea for our map search strings."
+    },
+    {
+     "name": "poe2.re",
+     "url": "https://poe2.re/",
+     "use": "Path of Exile 2 stash search strings (waystones, tablets, relics, vendor) to save in the Regex library."
+    },
+    {
+     "name": "pobb.in",
+     "url": "https://pobb.in/",
+     "use": "Shared build links you can import."
+    },
+    {
+     "name": "Pastebin",
+     "url": "https://pastebin.com/",
+     "use": "Shared build links you can import."
+    },
+    {
+     "name": "poedb",
+     "url": "https://poedb.tw/",
+     "use": "Item lookups from the item info hotkeys."
+    },
+    {
+     "name": "Craft of Exile",
+     "url": "https://www.craftofexile.com/",
+     "use": "Crafting lookups from the item info hotkeys."
+    },
+    {
+     "name": "Path of Exile Wiki",
+     "url": "https://www.poewiki.net/",
+     "use": "Item lookups from the item info hotkeys."
+    }
+   ]
+  },
+  {
+   "id": "inspiration",
+   "title": "Inspiration",
+   "credits": [
+    {
+     "name": "Wealthy Exile",
+     "url": "https://wealthyexile.com/",
+     "use": "The idea behind the farming session tracker."
+    }
+   ]
+  },
+  {
+   "id": "libraries",
+   "title": "Libraries",
+   "credits": [
+    {
+     "name": "GPUI",
+     "url": "https://www.gpui.rs/",
+     "use": "Draws the price check, the loot filter and the toolbar.",
+     "license": "Apache-2.0"
+    },
+    {
+     "name": "Rust",
+     "url": "https://www.rust-lang.org/",
+     "use": "The language the app is written in, and its libraries.",
+     "license": "MIT, Apache-2.0"
+    },
+    {
+     "name": "WebView2",
+     "url": "https://developer.microsoft.com/microsoft-edge/webview2/",
+     "use": "Microsoft's browser inside Windows: draws the other tools."
+    },
+    {
+     "name": "Leptonica",
+     "url": "http://www.leptonica.org/",
+     "use": "Prepares pictures of the screen for reading.",
+     "license": "BSD-2-Clause"
+    },
+    {
+     "name": "Vue",
+     "url": "https://vuejs.org/",
+     "use": "Draws the interface.",
+     "license": "MIT"
+    },
+    {
+     "name": "Tesseract",
+     "url": "https://github.com/tesseract-ocr/tesseract",
+     "use": "Reads text on screen for scans.",
+     "license": "Apache-2.0"
+    },
+    {
+     "name": "Font Awesome Free",
+     "url": "https://fontawesome.com/",
+     "use": "Interface icons.",
+     "license": "CC BY 4.0, OFL-1.1, MIT"
+    },
+    {
+     "name": "Inter",
+     "url": "https://rsms.me/inter/",
+     "use": "The interface font.",
+     "license": "OFL-1.1"
+    },
+    {
+     "name": "Hero Patterns",
+     "url": "https://heropatterns.com/",
+     "use": "The background textures of the game look (Temple, Texture), by Steve Schoger.",
+     "license": "CC BY 4.0"
+    },
+    {
+     "name": "Path of Exile art and sounds",
+     "url": "https://www.pathofexile.com/",
+     "use": "Window frames, title bars, checkboxes, info coins, slider handles and buttons of the game look, item frames, the item art in app icons, and the game's alert and drop sounds, from the game files.",
+     "license": "(c) Grinding Gear Games"
+    },
+    {
+     "name": "Fontin",
+     "url": "https://www.exljbris.com/fontin.html",
+     "use": "The game's font, by Jos Buivenga.",
+     "license": "exljbris Free Font License"
+    },
+    {
+     "name": "Exo 2",
+     "url": "https://github.com/googlefonts/Exo-2.0",
+     "use": "The rolled numbers in mod lines.",
+     "license": "OFL-1.1"
+    },
+    {
+     "name": "JetBrains Mono",
+     "url": "https://www.jetbrains.com/lp/mono/",
+     "use": "The font for regex and code.",
+     "license": "OFL-1.1"
+    }
+   ]
+  }
+ ],
+ "patrons": [
+  "Ellendar",
+  "Coolulder",
+  "ThatGuyWasTaken",
+  "Baang",
+  "Sanii",
+  "Quezion",
+  "N. Baldwin",
+  "S. Barton",
+  "Calyx",
+  "T. Trav",
+  "K. Hardy",
+  "Zach H",
+  "J. Stratmann",
+  "W. Milas",
+  "M. Kimble",
+  "Grotok",
+  "D. Paulino",
+  "Dante M.",
+  "L. Chien",
+  "Traceur",
+  "Lendoria",
+  "haliun",
+  "Holonaut",
+  "L. MacNeil",
+  "C.M. Tolman",
+  "Rutschi",
+  "Zigra",
+  "smifli",
+  "Ryndaar",
+  "hyronimus84",
+  "sergeantglasc",
+  "K. Hafenscher",
+  "L. Kasser",
+  "Wiggles",
+  "MrBoo",
+  "Aaelle",
+  "deeray",
+  "rw",
+  "digininja",
+  "J. Porter",
+  "M. Aldous",
+  "StrangerKill",
+  "A. West",
+  "J. Müller",
+  "P. Roeper",
+  "applejacked",
+  "khay",
+  "A. Logos",
+  "Budget Boudica",
+  "B. Maszlag",
+  "R. Chow",
+  "S. Goozey",
+  "Solaarian",
+  "S. Bejan",
+  "ninni",
+  "EllieJelly",
+  "frsm",
+  "L. Kelly",
+  "A. Nakarada",
+  "kmalex4",
+  "Dadaless",
+  "sn0cr4sh",
+  "TheDriveHome",
+  "lecruz01",
+  "Ludion R",
+  "Cis_Whiteman",
+  "R. Klippert",
+  "dOmEsPLiTa",
+  "S. Jones",
+  "T. Szuszai",
+  "Anathema",
+  "D. Ivanov",
+  "J. Powell",
+  "jerbear_pnw",
+  "N. Juretic",
+  "R. Fidel",
+  "J. Määttä",
+  "N. Yoda",
+  "vii",
+  "AlexCritic",
+  "B. Zagler",
+  "J. Simonsson",
+  "martin1*5",
+  "Baneful Path",
+  "Vexvolt",
+  "E. Troyak",
+  "J. Madill",
+  "lord_lengl",
+  "symphony",
+  "GRIMGeek",
+  "Sy",
+  "Heikki",
+  "Washclof",
+  "Harometras",
+  "Vandi",
+  "Cod Smack",
+  "livejamie",
+  "J. Rapp",
+  "m. kim",
+  "HOOSIER",
+  "C. Szilagy",
+  "mmastrocinque",
+  "D. Protzek",
+  "Arte Lope",
+  "Max10969",
+  "T. Pluta",
+  "J. Reed",
+  "D. Ward",
+  "J. Krzeminski",
+  "Vulinux",
+  "andrew.j",
+  "stark4machines",
+  "E. Manhattan",
+  "N. Ivanovich",
+  "Pieman807",
+  "C. Niemeier",
+  "J. Harmer",
+  "J. Wiegand",
+  "M. Lopez",
+  "T. Boone",
+  "C. Casey",
+  "gamingrobot",
+  "dreamweaverkara",
+  "JP Bagdonas",
+  "P. Pandian",
+  "Vindexus",
+  "A. Robinson",
+  "fmartensson",
+  "Namwen",
+  "Nomad",
+  "V. Sels",
+  "vovin",
+  "L. Dimwit",
+  "M. Gonzalez",
+  "Mike",
+  "Secret Wizard",
+  "T. Jidevik",
+  "B. Stone",
+  "Jr Honorio",
+  "facemask12",
+  "FARIS2",
+  "Gdubz",
+  "R. Palubeckas",
+  "RedMizt",
+  "turmalin",
+  "vivi",
+  "Teguri",
+  "aNitMotD",
+  "MiksLynx",
+  "sycofly",
+  "A. Miller",
+  "R. Seewaldt",
+  "TH",
+  "Mr. Ozarka",
+  "HardcoreXcat",
+  "Horstusius",
+  "K. Kaptur",
+  "zlajo",
+  "JoyFired",
+  "Splat",
+  "AbedNego",
+  "angrymouse",
+  "DTauro",
+  "Kloozy",
+  "louislo",
+  "Red",
+  "S. Kreutle",
+  "Steve O.",
+  "A. Zastre",
+  "J. Hutcheson",
+  "Justin R",
+  "KhaozNZ",
+  "S. Epstein",
+  "Sven T",
+  "bashcoder",
+  "Bjoern B.",
+  "imaapty",
+  "J. Pollard",
+  "roxzin",
+  "A. Førde",
+  "aikodz",
+  "Alan",
+  "AZ",
+  "Brotango",
+  "clopnaz",
+  "D. Booth",
+  "Dvoth",
+  "M. Yavuz",
+  "N. Pawlawski",
+  "nipser",
+  "Rafnak",
+  "snape3619",
+  "T. Rayne",
+  "T. Waggoner",
+  "achgehzu0815",
+  "camenre",
+  "Chee",
+  "cuinhellcat",
+  "D. Bryan",
+  "E. Giegerich",
+  "Geon",
+  "iqdrive",
+  "L. Sampaio Dias",
+  "Mindfire",
+  "Nakoma",
+  "Praestrom",
+  "R. Jomaa",
+  "smartmusic",
+  "Tactical96",
+  "V. Chernenko",
+  "Денис МДМ",
+  "A. Koenig",
+  "Andrew S",
+  "Askanor",
+  "Ayron",
+  "B3ginner",
+  "BearsInTheSky",
+  "Cry0nicS",
+  "CysDg",
+  "Darkscion",
+  "delasteve",
+  "gurthymyco",
+  "human45845",
+  "I. Vyoral",
+  "Jordan",
+  "K_fudge",
+  "K. Mohin",
+  "kruderf",
+  "Lordius",
+  "Melu",
+  "N. Sabin",
+  "P. Rodgers",
+  "R. Blanchard",
+  "R. Meliksetyan",
+  "R. Myers",
+  "SasQ",
+  "Seppi",
+  "tony",
+  "vervalsen",
+  "В. Пестич",
+  "J. K. Stava",
+  "JMC",
+  "L Green",
+  "Nguyen",
+  "Raf C",
+  "Rogers",
+  "清隆 劉"
+ ],
+ "search_groups": [
+  {
+   "name": "Uniques with this mod",
+   "note": "type part of a mod, Foulborn and Vestigial too"
+  },
+  {
+   "name": "Other items",
+   "note": "items with no price"
+  },
+  {
+   "name": "Keywords",
+   "note": "a tooltip keyword, and what mentions it"
+  },
+  {
+   "name": "Tools",
+   "note": ""
+  },
+  {
+   "name": "Bosses",
+   "note": ""
+  },
+  {
+   "name": "Where it drops",
+   "note": ""
+  },
+  {
+   "name": "Countdowns",
+   "note": ""
+  },
+  {
+   "name": "Div card sets",
+   "note": ""
+  },
+  {
+   "name": "Div cards by map",
+   "note": ""
+  },
+  {
+   "name": "Vendor recipes",
+   "note": ""
+  },
+  {
+   "name": "Flips",
+   "note": ""
+  },
+  {
+   "name": "Atlas",
+   "note": ""
+  },
+  {
+   "name": "Valdo map",
+   "note": "price check by reward"
+  },
+  {
+   "name": "Where to get gems",
+   "note": ""
+  },
+  {
+   "name": "Vaal it?",
+   "note": ""
+  },
+  {
+   "name": "Passive tree",
+   "note": ""
+  },
+  {
+   "name": "Amulet anoints",
+   "note": "oil cost, cheapest first"
+  },
+  {
+   "name": "Ring anoints",
+   "note": ""
+  },
+  {
+   "name": "Megalomaniac",
+   "note": ""
+  },
+  {
+   "name": "Forbidden pairs",
+   "note": ""
+  },
+  {
+   "name": "Watcher's Eye mods",
+   "note": ""
+  },
+  {
+   "name": "Pantheon",
+   "note": ""
+  },
+  {
+   "name": "Zones",
+   "note": ""
+  },
+  {
+   "name": "Quest items",
+   "note": ""
+  },
+  {
+   "name": "Your saved items",
+   "note": ""
+  },
+  {
+   "name": "Your sales",
+   "note": ""
+  },
+  {
+   "name": "Crafting bench",
+   "note": ""
+  },
+  {
+   "name": "Harvest crafts",
+   "note": ""
+  },
+  {
+   "name": "Blood Altar",
+   "note": ""
+  },
+  {
+   "name": "Betrayal",
+   "note": ""
+  },
+  {
+   "name": "Viscera",
+   "note": "Wickerman"
+  },
+  {
+   "name": "Uniques",
+   "note": ""
+  },
+  {
+   "name": "Bases",
+   "note": ""
+  },
+  {
+   "name": "Mods",
+   "note": ""
+  },
+  {
+   "name": "Gems",
+   "note": ""
+  },
+  {
+   "name": "Passives",
+   "note": ""
+  },
+  {
+   "name": "Trade",
+   "note": ""
+  },
+  {
+   "name": "Do it now",
+   "note": ""
+  },
+  {
+   "name": "Settings",
+   "note": ""
+  },
+  {
+   "name": "Search the web",
+   "note": "poewiki and poedb"
+  }
+ ],
+ "dock": [
+  {
+   "id": "toolkit",
+   "name": "Toolkit health",
+   "peeks": false
+  },
+  {
+   "id": "whats-new",
+   "name": "What's new",
+   "peeks": false
+  },
+  {
+   "id": "trade",
+   "name": "Trades",
+   "peeks": true
+  },
+  {
+   "id": "campaign",
+   "name": "Campaign",
+   "peeks": true
+  },
+  {
+   "id": "run-timer",
+   "name": "Run timer",
+   "peeks": false
+  },
+  {
+   "id": "lab",
+   "name": "Labyrinth",
+   "peeks": true
+  },
+  {
+   "id": "lab-gems",
+   "name": "Lab gems",
+   "peeks": false
+  },
+  {
+   "id": "challenges",
+   "name": "Challenge guide",
+   "peeks": false
+  },
+  {
+   "id": "mechanics",
+   "name": "League mechanics",
+   "peeks": false
+  },
+  {
+   "id": "stacked-decks",
+   "name": "Stacked decks",
+   "peeks": false
+  },
+  {
+   "id": "boss-runs",
+   "name": "Boss runs",
+   "peeks": false
+  },
+  {
+   "id": "session-analytics",
+   "name": "Sessions",
+   "peeks": false
+  },
+  {
+   "id": "essence-scan",
+   "name": "Essence scan",
+   "peeks": false
+  },
+  {
+   "id": "runeshape-scan",
+   "name": "Expedition Solver",
+   "peeks": false
+  },
+  {
+   "id": "trade-live",
+   "name": "Live search",
+   "peeks": true
+  },
+  {
+   "id": "atlas",
+   "name": "Atlas strategy",
+   "peeks": false
+  },
+  {
+   "id": "regex-library",
+   "name": "Regex library",
+   "peeks": false
+  },
+  {
+   "id": "market",
+   "name": "Market movers",
+   "peeks": false
+  },
+  {
+   "id": "scarab-flip",
+   "name": "Flips",
+   "peeks": false
+  },
+  {
+   "id": "loot-filter",
+   "name": "Loot filter",
+   "peeks": true
+  },
+  {
+   "id": "wickerman",
+   "name": "Wickerman",
+   "peeks": false
+  },
+  {
+   "id": "pob-builds",
+   "name": "PoB builds",
+   "peeks": false
+  },
+  {
+   "id": "net-worth",
+   "name": "Net worth",
+   "peeks": false
+  }
+ ],
+ "icons": [
+  {
+   "id": "eternal-orb",
+   "name": "Eternal Orb"
+  },
+  {
+   "id": "orb-of-conflict",
+   "name": "Orb of Conflict"
+  },
+  {
+   "id": "divine-orb",
+   "name": "Divine Orb"
+  },
+  {
+   "id": "maven-witness",
+   "name": "Maven Witness"
+  },
+  {
+   "id": "runic-astrolabe",
+   "name": "Runic Astrolabe"
+  },
+  {
+   "id": "fracturing-orb",
+   "name": "Fracturing Orb"
+  },
+  {
+   "id": "shapers-exalted",
+   "name": "Shaper's Exalted Orb"
+  },
+  {
+   "id": "offering-to-the-goddess",
+   "name": "Offering to the Goddess"
+  },
+  {
+   "id": "goldrim",
+   "name": "Goldrim"
+  },
+  {
+   "id": "forged-w",
+   "name": "Forged W"
+  },
+  {
+   "id": "waking-eye",
+   "name": "Waking Eye"
+  },
+  {
+   "id": "daybreak",
+   "name": "Daybreak"
+  },
+  {
+   "id": "lantern",
+   "name": "Lantern"
+  },
+  {
+   "id": "risen",
+   "name": "Risen"
+  }
+ ],
+ "looks": [
+  {
+   "id": "poe1",
+   "label": "PoE 1",
+   "hint": "The default UI theme of Path of Exile 1"
+  },
+  {
+   "id": "poe2",
+   "label": "PoE 2",
+   "hint": "The default UI theme of Path of Exile 2"
+  }
+ ],
+ "colours": [
+  {
+   "name": "Gold",
+   "accent": "#d4a64a",
+   "panel": "#13110f",
+   "fg": "#e8e2d6"
+  },
+  {
+   "name": "Ember",
+   "accent": "#e2703a",
+   "panel": "#160f0c",
+   "fg": "#efe3d8"
+  },
+  {
+   "name": "Blood",
+   "accent": "#d04848",
+   "panel": "#140c0c",
+   "fg": "#eee0dd"
+  },
+  {
+   "name": "Azure",
+   "accent": "#4aa8f0",
+   "panel": "#0e131a",
+   "fg": "#e3eaf2"
+  },
+  {
+   "name": "Verdant",
+   "accent": "#6cbf6f",
+   "panel": "#0e140f",
+   "fg": "#e2ebe1"
+  },
+  {
+   "name": "Amethyst",
+   "accent": "#ac82e8",
+   "panel": "#130f19",
+   "fg": "#ebe4f4"
+  },
+  {
+   "name": "Steel",
+   "accent": "#a3b0bd",
+   "panel": "#111315",
+   "fg": "#e5e8eb"
+  }
+ ],
+ "mechanics": [
+  {
+   "id": "delve",
+   "name": "Delve",
+   "group": "Comes up on its own",
+   "icon": {
+    "art": "/images/delve.png",
+    "fa": "fas fa-gem"
+   },
+   "badge": "Comes up on its own",
+   "gets": "Fossils and resonators ranked by price, so you only detour for nodes worth it. A few rules of thumb in the full panel.",
+   "when": [
+    "You enter the Azurite Mine",
+    "Niko speaks in a map"
+   ],
+   "gap": "",
+   "tool": null,
+   "speaks": true
+  },
+  {
+   "id": "expedition",
+   "name": "Expedition",
+   "group": "Comes up on its own",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvRXhwZWRpdGlvbi9CYXJ0ZXJSZWZyZXNoQ3VycmVuY3kiLCJzY2FsZSI6MX1d/0542d74d3c/BarterRefreshCurrency.png",
+    "fa": "fas fa-bomb"
+   },
+   "badge": "Comes up on its own",
+   "gets": "What each vendor's refresh currency is worth, with the vendor in this encounter on top. The Expedition Thread and tips in the full panel.",
+   "when": [
+    "You enter a logbook area",
+    "Dannig, Tujen, Rog or Gwennen speaks in a map"
+   ],
+   "gap": "",
+   "tool": null,
+   "speaks": true
+  },
+  {
+   "id": "harvest",
+   "name": "Harvest",
+   "group": "Comes up on its own",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSGFydmVzdC9XaWxkTGlmZWZvcmNlIiwic2NhbGUiOjF9XQ/e3d0b372b0/WildLifeforce.png",
+    "fa": "fas fa-seedling"
+   },
+   "badge": "Comes up on its own",
+   "gets": "Lifeforce colours priced per 100, to pick between paired plots, plus Sacred lifeforce.",
+   "when": [
+    "You enter the Sacred Grove",
+    "Oshabi speaks"
+   ],
+   "gap": "",
+   "tool": null,
+   "speaks": true
+  },
+  {
+   "id": "breach",
+   "name": "Breach",
+   "group": "Comes up on its own",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvQnJlYWNoUmluZyIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/c21b912df7/BreachRing.png",
+    "fa": "fas fa-hand-paper"
+   },
+   "badge": "Boss areas only",
+   "gets": "A tip on Breach Rings, and the Breach Thread in the full panel. Nothing else to price: breaches drop corrupted rings, which poe.ninja doesn't list.",
+   "when": [
+    "You enter a Breachlord's domain"
+   ],
+   "gap": "Breaches inside a map don't show in the game log, so the icon won't come up for them.",
+   "tool": null,
+   "speaks": false
+  },
+  {
+   "id": "legion",
+   "name": "Legion",
+   "group": "Comes up on its own",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9LYXJ1aVNoYXJkIiwic2NhbGUiOjF9XQ/dd21055148/KaruiShard.png",
+    "fa": "fas fa-shield-alt"
+   },
+   "badge": "Boss areas only",
+   "gets": "Timeless splinters and emblems by price. The Legion Thread in the full panel.",
+   "when": [
+    "You enter the Domain of Timeless Conflict"
+   ],
+   "gap": "Legion encounters inside a map don't show in the game log, so the icon won't come up for them.",
+   "tool": null,
+   "speaks": false
+  },
+  {
+   "id": "delirium",
+   "name": "Delirium",
+   "group": "Comes up on its own",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9EZWxpcml1bVNwbGludGVyIiwic2NhbGUiOjF9XQ/b36d2fcff6/DeliriumSplinter.png",
+    "fa": "fas fa-cloud"
+   },
+   "badge": "Comes up on its own",
+   "gets": "Delirium orbs by price, and Simulacrum with its splinter.",
+   "when": [
+    "You enter a Simulacrum",
+    "The Strange Voice speaks in a delirious map"
+   ],
+   "gap": "",
+   "tool": null,
+   "speaks": true
+  },
+  {
+   "id": "sanctum",
+   "name": "Sanctum",
+   "group": "Comes up on its own",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU2FuY3R1bS9TYW5jdHVtS2V5IiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/d0326cac9a/SanctumKey.png",
+    "fa": "fas fa-place-of-worship"
+   },
+   "badge": "Comes up on its own",
+   "gets": "Unique relics by price and a couple of tips on resolve.",
+   "when": [
+    "You enter the Forbidden Sanctum"
+   ],
+   "gap": "",
+   "tool": null,
+   "speaks": false
+  },
+  {
+   "id": "heist",
+   "name": "Heist",
+   "group": "Comes up on its own",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvSGVpc3QvSGVpc3RDb2luQ3VycmVuY3kiLCJzY2FsZSI6MX1d/335e66630d/HeistCoinCurrency.png",
+    "fa": "fas fa-user-secret"
+   },
+   "badge": "Comes up on its own",
+   "gets": "Replica uniques by price, to check before you choose a reward room.",
+   "when": [
+    "You enter the Rogue Harbour, a contract or a blueprint"
+   ],
+   "gap": "",
+   "tool": null,
+   "speaks": false
+  },
+  {
+   "id": "settlers",
+   "name": "Settlers",
+   "group": "Comes up on its own",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU2NhcmFicy9MZXNzZXJTY2FyYWJTZXR0bGVycyIsInNjYWxlIjoxfV0/591426ae68/LesserScarabSettlers.png",
+    "fa": "fas fa-ship"
+   },
+   "badge": "Comes up on its own",
+   "gets": "Tattoos by price with a chip per tribe, and Runegrafts, to pick which ports to ship to. Flips, Tattoos tab, says which tribe is worth vendoring 3 for 1.",
+   "when": [
+    "You enter Kingsmarch"
+   ],
+   "gap": "",
+   "tool": null,
+   "speaks": false
+  },
+  {
+   "id": "incursion",
+   "name": "Incursion",
+   "group": "Comes up on its own",
+   "icon": {
+    "art": "/images/incursion.png",
+    "fa": "fas fa-archway"
+   },
+   "badge": "Comes up on its own",
+   "gets": "The Royal Visage's price, which Atziri can drop in level 81+ Temples. The Incursion Thread in the full panel.",
+   "when": [
+    "You enter the Temple of Atzoatl",
+    "Alva speaks in a map"
+   ],
+   "gap": "",
+   "tool": null,
+   "speaks": true
+  },
+  {
+   "id": "betrayal",
+   "name": "Betrayal",
+   "group": "Comes up on its own",
+   "icon": {
+    "art": "/images/veiled.png",
+    "fa": "fas fa-balance-scale"
+   },
+   "badge": "Comes up on its own",
+   "gets": "Every Syndicate slot with a live price, by division. Star the ones you want and the card turns into a goal list; the full panel says what to do when you meet a member, and opens the full board.",
+   "when": [
+    "You enter a safehouse or the Mastermind's Lair",
+    "Jun speaks in a map"
+   ],
+   "gap": "",
+   "tool": null,
+   "speaks": true
+  },
+  {
+   "id": "blight",
+   "name": "Blight",
+   "group": "When an NPC speaks",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvT2lscy9DbGVhck9pbCIsInNjYWxlIjoxfV0/0a7f30cc3b/ClearOil.png",
+    "fa": "fas fa-biohazard"
+   },
+   "badge": "When an NPC speaks",
+   "gets": "Oils by price, to compare against Cassia's 3-to-1 upgrade, plus blighted maps. The Blight Thread in the full panel.",
+   "when": [
+    "Sister Cassia speaks in a map"
+   ],
+   "gap": "",
+   "tool": null,
+   "speaks": true
+  },
+  {
+   "id": "ultimatum",
+   "name": "Ultimatum",
+   "group": "When an NPC speaks",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU2NhcmFicy9MZXNzZXJTY2FyYWJVbHRpbWF0dW0iLCJzY2FsZSI6MX1d/b1b423625d/LesserScarabUltimatum.png",
+    "fa": "fas fa-dungeon"
+   },
+   "badge": "When an NPC speaks",
+   "gets": "Catalysts by price, since they are what you are usually playing for. The Ultimatum Thread in the full panel.",
+   "when": [
+    "The Trialmaster speaks in a map"
+   ],
+   "gap": "",
+   "tool": null,
+   "speaks": true
+  },
+  {
+   "id": "bestiary",
+   "name": "Bestiary",
+   "group": "When an NPC speaks",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU2NhcmFicy9MZXNzZXJTY2FyYWJCZWFzdHMiLCJzY2FsZSI6MX1d/a13711c8ed/LesserScarabBeasts.png",
+    "fa": "fas fa-paw"
+   },
+   "badge": "When an NPC speaks",
+   "gets": "Captured beasts by price, with each one's group and family, so you know which to itemise and sell. The Bestiary Thread in the full panel.",
+   "when": [
+    "Einhar speaks in a map or the Menagerie"
+   ],
+   "gap": "",
+   "tool": null,
+   "speaks": true
+  },
+  {
+   "id": "essence",
+   "name": "Essence",
+   "group": "Open it yourself",
+   "icon": {
+    "art": "/images/essence.png",
+    "fa": "fas fa-flask"
+   },
+   "badge": "Not detected",
+   "gets": "Essences by price. For the monoliths themselves, use Essence scan.",
+   "when": [
+    "Only when you open it"
+   ],
+   "gap": "The game log shows nothing for this one, so the icon can't come up by itself. Open League mechanics from All tools and pick it in its list.",
+   "tool": {
+    "text": "Essence scan: reads monoliths and flags the ones you choose, MEDS by default",
+    "go": "Essence scan",
+    "page": "essence-scan"
+   },
+   "speaks": false
+  },
+  {
+   "id": "ritual",
+   "name": "Ritual",
+   "group": "Open it yourself",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvUml0dWFsL1JpdHVhbFNwbGludGVyIiwic2NhbGUiOjF9XQ/702c7441d8/RitualSplinter.png",
+    "fa": "fas fa-skull"
+   },
+   "badge": "Not detected",
+   "gets": "Omens and corpses by price, to decide what is worth deferring. The Ritual Thread in the full panel.",
+   "when": [
+    "Only when you open it"
+   ],
+   "gap": "The game log shows nothing for this one, so the icon can't come up by itself. Open League mechanics from All tools and pick it in its list.",
+   "tool": null,
+   "speaks": false
+  },
+  {
+   "id": "allflame",
+   "name": "Allflame",
+   "group": "Open it yourself",
+   "icon": {
+    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvTmVjcm9wb2xpcy9BbGxmbGFtZU1lYXRzYWNrIiwic2NhbGUiOjF9XQ/bf3177e0f2/AllflameMeatsack.png",
+    "fa": "fas fa-fire"
+   },
+   "badge": "Not detected",
+   "gets": "Allflame Embers by price.",
+   "when": [
+    "Only when you open it"
+   ],
+   "gap": "The game log shows nothing for this one, so the icon can't come up by itself. Open League mechanics from All tools and pick it in its list.",
+   "tool": null,
+   "speaks": false
+  },
+  {
+   "id": "covens",
+   "name": "Covens",
+   "group": "Open it yourself",
+   "icon": {
+    "art": null,
+    "fa": "fas fa-skull"
+   },
+   "badge": "Not detected",
+   "gets": "Wickerman Viscera by price, grouped by the slot they fill: head, torso, upper limb, lower limb.",
+   "when": [
+    "Only when you open it"
+   ],
+   "gap": "The game log shows nothing for this one, so the icon can't come up by itself. Open League mechanics from All tools and pick it in its list.",
+   "tool": null,
+   "speaks": false
+  }
+ ],
+ "divisions": [
+  "Transportation",
+  "Fortification",
+  "Research",
+  "Intervention"
+ ],
+ "betrayal": [
+  {
+   "name": "Aisling",
+   "keys": [
+    "Aisling|0",
+    "Aisling|1",
+    "Aisling|2",
+    "Aisling|3"
+   ],
+   "rewards": [
+    "Double-veiled items",
+    "Crafting bench: veiled exalt",
+    "Crafting bench: veiled chaos",
+    "Trapped chest: unique gloves"
+   ]
+  },
+  {
+   "name": "Cameria",
+   "keys": [
+    "Cameria|0",
+    "Cameria|1",
+    "Cameria|2",
+    "Cameria|3"
+   ],
+   "rewards": [
+    "Embers of Toads",
+    "Trapped chest: jewels",
+    "Crafting bench: jewel",
+    "Trapped chest: unique axes"
+   ]
+  },
+  {
+   "name": "Elreon",
+   "keys": [
+    "Elreon|0",
+    "Elreon|1",
+    "Elreon|2",
+    "Elreon|3"
+   ],
+   "rewards": [
+    "Embers of the Divine",
+    "Trapped chest: Vaal gear",
+    "Crafting bench: tainted orbs",
+    "Trapped chest: unique staves"
+   ]
+  },
+  {
+   "name": "Gravicius",
+   "keys": [
+    "Gravicius|0",
+    "Gravicius|1",
+    "Gravicius|2",
+    "Gravicius|3"
+   ],
+   "rewards": [
+    "Stack of divination cards",
+    "Trapped chest: divination cards",
+    "Swap a divination card for a random one",
+    "Trapped chest: unique sceptres and wands"
+   ]
+  },
+  {
+   "name": "Guff",
+   "keys": [
+    "Guff|0",
+    "Guff|1",
+    "Guff|2",
+    "Guff|3"
+   ],
+   "rewards": [
+    "Miscellaneous currency",
+    "Trapped chest: rare gear",
+    "Crafting bench: reflecting mist",
+    "Trapped chest: unique shields"
+   ]
+  },
+  {
+   "name": "Haku",
+   "keys": [
+    "Haku|0",
+    "Haku|1",
+    "Haku|2",
+    "Haku|3"
+   ],
+   "rewards": [
+    "Unique strongbox",
+    "Embers of Flesh",
+    "Crafting bench: influence",
+    "Trapped chest: unique maces"
+   ]
+  },
+  {
+   "name": "Hillock",
+   "keys": [
+    "Hillock|0",
+    "Hillock|1",
+    "Hillock|2",
+    "Hillock|3"
+   ],
+   "rewards": [
+    "Trapped chest: influenced gear",
+    "Crafting bench: influenced gear",
+    "Crafting bench: eldritch implicit",
+    "Trapped chest: unique body armours"
+   ]
+  },
+  {
+   "name": "It That Fled",
+   "keys": [
+    "It That Fled|0",
+    "It That Fled|1",
+    "It That Fled|2",
+    "It That Fled|3"
+   ],
+   "rewards": [
+    "Trapped chest: Foulborn uniques",
+    "Crafting bench: Breach ring",
+    "Crafting bench: tainted sockets",
+    "Trapped chest: unique amulets"
+   ]
+  },
+  {
+   "name": "Janus",
+   "keys": [
+    "Janus|0",
+    "Janus|1",
+    "Janus|2",
+    "Janus|3"
+   ],
+   "rewards": [
+    "Gold piles",
+    "Embers of the Gilded",
+    "Unique vendor (gold prices)",
+    "Trapped chest: unique rings"
+   ]
+  },
+  {
+   "name": "Jorgin",
+   "keys": [
+    "Jorgin|0",
+    "Jorgin|1",
+    "Jorgin|2",
+    "Jorgin|3"
+   ],
+   "rewards": [
+    "Embers of Resplendence",
+    "Trapped chest: Delve gear",
+    "Crafting bench: talisman",
+    "Trapped chest: unique belts"
+   ]
+  },
+  {
+   "name": "Korell",
+   "keys": [
+    "Korell|0",
+    "Korell|1",
+    "Korell|2",
+    "Korell|3"
+   ],
+   "rewards": [
+    "Embers of the Cloister",
+    "Crafting bench: essence gear",
+    "Crafting bench: essences",
+    "Trapped chest: unique boots"
+   ]
+  },
+  {
+   "name": "Leo",
+   "keys": [
+    "Leo|0",
+    "Leo|1",
+    "Leo|2",
+    "Leo|3"
+   ],
+   "rewards": [
+    "Embers of the Multitude",
+    "Trapped chest: Vaal unique",
+    "Crafting bench: Djinn Vaal Orb",
+    "Trapped chest: unique helmets"
+   ]
+  },
+  {
+   "name": "Riker",
+   "keys": [
+    "Riker|0",
+    "Riker|1",
+    "Riker|2",
+    "Riker|3"
+   ],
+   "rewards": [
+    "Unique items",
+    "Ancient Orbs",
+    "Crafting bench: Ancient Orb",
+    "Trapped chest: unique items"
+   ]
+  },
+  {
+   "name": "Rin",
+   "keys": [
+    "Rin|0",
+    "Rin|1",
+    "Rin|2",
+    "Rin|3"
+   ],
+   "rewards": [
+    "Originator maps",
+    "Threads",
+    "Trapped chest: Threads",
+    "Trapped chest: unique maps"
+   ]
+  },
+  {
+   "name": "Tora",
+   "keys": [
+    "Tora|0",
+    "Tora|1",
+    "Tora|2",
+    "Tora|3"
+   ],
+   "rewards": [
+    "Quality gems or experience lens",
+    "Trapped chest: gem",
+    "Crafting bench: gem",
+    "Trapped chest: unique bows"
+   ]
+  },
+  {
+   "name": "Vagan",
+   "keys": [
+    "Vagan|0",
+    "Vagan|1",
+    "Vagan|2",
+    "Vagan|3"
+   ],
+   "rewards": [
+    "Embers of the Wildwood",
+    "Trapped chest: Enshrouded uniques",
+    "Crafting bench: Chaos Orb and fracture",
+    "Trapped chest: unique swords"
+   ]
+  },
+  {
+   "name": "Vorici",
+   "keys": [
+    "Vorici|0",
+    "Vorici|1",
+    "Vorici|2",
+    "Vorici|3"
+   ],
+   "rewards": [
+    "Currency stack",
+    "Crafting bench: jeweller's, chromatic or fusing",
+    "Trapped chest: Soul Core quality gems",
+    "Trapped chest: unique daggers and claws"
+   ]
+  }
+ ],
+ "runes": [],
+ "essences": {
+  "types": [
+   "Greed",
+   "Contempt",
+   "Hatred",
+   "Woe",
+   "Fear",
+   "Anger",
+   "Torment",
+   "Sorrow",
+   "Rage",
+   "Suffering",
+   "Wrath",
+   "Doubt",
+   "Loathing",
+   "Zeal",
+   "Anguish",
+   "Spite",
+   "Scorn",
+   "Envy",
+   "Misery",
+   "Dread",
+   "Insanity",
+   "Horror",
+   "Delirium",
+   "Hysteria"
+  ],
+  "meds": [
+   "Misery",
+   "Envy",
+   "Dread",
+   "Scorn"
+  ]
+ },
+ "help": {
+  "overlay": "Opens the overlay over the game, with the rail and your panels. Press it again to go back to the game.",
+  "hide-all": "Hides every toolkit panel at once. Press it again to bring them back.",
+  "pc-locked": "Prices the item under your mouse. The window stays open until you press [[Esc]] or click the game.",
+  "pc": "Prices the item under your mouse. The window closes when you move the mouse away from it.\n- Hold the first key (Ctrl or Alt) to keep it open while you move onto it.",
+  "pc-pin": "Keeps the price check window open while you play, or lets it close again.\n- With no price check open, it brings the last one back, pinned.",
+  "ic-hotkey": "Opens the item info window for the item under your mouse.",
+  "ic-wikiKey": "Opens the wiki page of the item under your mouse.",
+  "ic-poedbKey": "Opens the poedb page of the item under your mouse.",
+  "ic-craftOfExileKey": "Opens the item under your mouse on Craft of Exile.",
+  "ic-stashSearchKey": "Types a search into your open stash that lights up items like the one under your mouse.",
+  "ic-bookmarksKey": "Opens the web pages you bookmarked.",
+  "chat": "Types this line in the game chat, and sends it if its Enter switch is on. Change it under Chat commands.",
+  "map-check-default": "Shows the mods of the map under your mouse, with the ones you rated bad or good marked.",
+  "woke-regex-library.": "Types this saved search into your open stash.",
+  "woke-search.hotkey": "Opens the search box over the game. Type an item, a tool, a setting or a question.",
+  "woke-craft.hotkey": "Opens Craft with the item under your mouse: its tiers, free slots, and what each currency can add, with chances.",
+  "woke-pob-builds.treeHotkey": "Draws your build on the game's passive tree, or your strategy on the atlas tree. Open the tree first.",
+  "woke-campaign.hotkeyCard": "Keeps the campaign card open while you play. Press it again to let it close.",
+  "woke-campaign.hotkeyNext": "Ticks off the current campaign step and shows the next one.",
+  "woke-campaign.hotkeyPrev": "Goes back one campaign step.",
+  "woke-run-timer.hotkeyPause": "Pauses the run timer. Press it again to carry on.",
+  "woke-run-timer.hotkeySplits": "Shows or hides the time of each act under the run timer.",
+  "woke-lab.hotkeyOverlay": "Shows today's lab layout over the game.",
+  "woke-lab.hotkeyExternal": "Opens today's lab layout in your web browser.",
+  "woke-challenges.hotkey": "Shows or hides the challenge guide. You can scroll and tick right away.",
+  "woke-map-mods.hotkey": "Shows the mods of the map under your mouse, with the ones you rated bad or good marked.",
+  "woke-map-mods.regexHotkey": "Types your map search into the open stash, so the maps it matches light up.",
+  "woke-essence-scan.hotkey": "Starts or stops essence scan, which keeps reading the essence monoliths on screen.",
+  "woke-essence-scan.onceHotkey": "Reads the essences on screen once.",
+  "woke-runeshape-scan.hotkey": "Starts or stops Expedition mode, which keeps watching the screen for rune charts and islands.",
+  "woke-runeshape-scan.scanHotkey": "Reads the rune chart or island on screen once and marks it. Any click puts the marks away.",
+  "woke-runeshape-scan.carryHotkey": "Adds the rune under your mouse to your \"Taking to the next Remnant\" list. Press it again to take it off.",
+  "woke-runeshape-scan.resetHotkey": "Clears your \"Taking to the next Remnant\" list, for a new run.",
+  "woke-loot-filter.sampleHotkey": "Opens the filter rule that shows or hides the item under your mouse, so you can change it.\n- Works in your inventory, your stash and on ground labels.",
+  "woke-loot-filter.editorHotkey": "Opens the full loot filter editor.",
+  "woke-loot-filter.reloadHotkey": "Makes the game load the filter you last saved, by typing its chat command for you.",
+  "woke-loot-filter.stricterHotkey": "Makes your filter one step stricter, so it hides more.",
+  "woke-loot-filter.looserHotkey": "Makes your filter one step looser, so it shows more.",
+  "woke-trade.stepHotkey": "Does the next step for the top offer. Each press sends one chat line.\n- **Selling**: Invite, then Trade, then Thanks, then Kick.\n- **Buying**: go to the seller's hideout, then Thanks.",
+  "woke-trade.busyHotkey": "Tells the top buyer you'll invite them soon.",
+  "woke-trade.skipHotkey": "Moves the top offer behind the others.",
+  "woke-trade-searches.-o": "Opens this saved trade search over the game.",
+  "woke-trade-searches.-x": "Opens this saved trade search in your web browser."
+ }
+}
