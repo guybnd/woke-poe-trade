@@ -1436,7 +1436,7 @@ impl WindowsPlatformInner {
                 }
                 let mut main_receiver = self.main_receiver.clone();
                 match main_receiver.try_pop() {
-                    Ok(Some(runnable)) => WindowsDispatcher::execute_runnable(runnable),
+                    Ok(Some(runnable)) => WindowsDispatcher::execute_on_main(runnable),
                     _ => break 'timeout_loop,
                 }
             }
@@ -1449,7 +1449,7 @@ impl WindowsPlatformInner {
                 Ok(Some(runnable)) => {
                     self.dispatcher.wake_posted.store(true, Ordering::Release);
 
-                    WindowsDispatcher::execute_runnable(runnable);
+                    WindowsDispatcher::execute_on_main(runnable);
                 }
                 _ => break 'tasks,
             }

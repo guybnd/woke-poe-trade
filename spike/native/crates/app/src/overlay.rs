@@ -100,6 +100,8 @@ const FADE: Duration = Duration::from_millis(50);
 const SEEN: f32 = 0.35;
 /// A minute after everything is closed the app is small again.
 const UNUSED: Duration = Duration::from_secs(50);
+/// And no hotkey for this long.
+const CALM: Duration = Duration::from_secs(10);
 /// `WOKE_FADE` sets another length in ms, 0 for none, to measure with.
 /// What the browsers get to end by themselves when the app does. With 3 s for what is
 /// written first and a second each for three that have to be ended, it stays within what setup and the starter wait.
@@ -1149,6 +1151,7 @@ impl Overlay {
                 }).detach();
                 cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(Duration::from_secs(40)).await;
+                    while let Some(left) = CALM.checked_sub(platform::since_key()).filter(|t| !t.is_zero()) { cx.background_executor().timer(left).await }
                     // What reading the item data and starting up left behind.
                     let _ = this.update(cx, |this, cx| this.give_back(cx));
                     cx.background_executor().timer(Duration::from_secs(20)).await;
@@ -2074,6 +2077,8 @@ impl Overlay {
         self.windows_used.set(false);
         self.unused = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(UNUSED).await;
+            // It can take a third of a second, in which no thread of ours gets on: never between two keys of the player's.
+            while let Some(left) = CALM.checked_sub(platform::since_key()).filter(|t| !t.is_zero()) { cx.background_executor().timer(left).await }
             let _ = this.update(cx, |this, cx| this.give_back(cx));
         }));
     }
@@ -2499,6 +2504,7 @@ pub fn run(args: &[String]) {
                 _ => 0,
             }).unwrap_or(0);
             let titles = stand_in.map_or_else(|| { let prefs = first.setup.prefs(); woke_setup::game::titles(&looked_for, prefs.game, prefs.last_game) }, |t| t.split('|').map(str::to_owned).collect());
+            gpui::slow::tell(|line| platform::log(line));
             platform::start(titles, move |e| {
                 // The item's picture is kept before anything is drawn over it.
                 match (&e, sight.sight()) {

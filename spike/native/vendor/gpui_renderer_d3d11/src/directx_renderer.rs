@@ -310,13 +310,8 @@ impl D3D11Renderer {
 
     #[inline]
     fn present(&mut self) -> Result<()> {
-        let result = unsafe {
-            self.resources
-                .as_ref()
-                .expect("resources missing")
-                .swap_chain
-                .Present(0, DXGI_PRESENT(0))
-        };
+        let swap_chain = &self.resources.as_ref().expect("resources missing").swap_chain;
+        let result = gpui::slow::timed(|| "putting a picture on screen".into(), || unsafe { swap_chain.Present(0, DXGI_PRESENT(0)) });
         result.ok().context("Presenting swap chain failed")
     }
 

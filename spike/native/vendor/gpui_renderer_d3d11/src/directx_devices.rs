@@ -82,7 +82,7 @@ pub fn trim() {
     if let Some(device) = LATEST.lock().as_ref()
         && let Ok(device) = device.cast::<IDXGIDevice3>()
     {
-        unsafe { device.Trim() };
+        gpui::slow::timed(|| "giving the graphics memory back".into(), || unsafe { device.Trim() });
     }
 }
 

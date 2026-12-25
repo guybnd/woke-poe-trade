@@ -249,6 +249,8 @@ pub fn log(s: impl Into<String>) {
 static SAID: Mutex<VecDeque<Instant>> = Mutex::new(VecDeque::new());
 /// For that thread: how long ago the line it has now was said.
 pub fn said_ago() -> Duration { SAID.lock().unwrap_or_else(|e| e.into_inner()).pop_front().map_or(Duration::ZERO, |t| t.elapsed()) }
+/// How long ago the player pressed one of the hotkeys.
+pub fn since_key() -> Duration { since_start().saturating_sub(with(|s| s.hotkey.0)) }
 /// Longer than this for one step is said in the log: a key waits meanwhile.
 pub const SLOW: Duration = Duration::from_millis(60);
 /// Its time, if it was long.

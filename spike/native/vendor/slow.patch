@@ -1,0 +1,129 @@
+diff --git a/gpui/src/gpui.rs b/gpui/src/gpui.rs
+index cc80d0f1f..e835c241d 100644
+--- a/gpui/src/gpui.rs
++++ b/gpui/src/gpui.rs
+@@ -23,6 +23,7 @@ pub mod colors;
+ pub mod prelude;
+ pub mod profiler;
+ pub mod spare;
++pub mod slow;
+ pub mod wakes;
+ 
+ #[macro_use]
+diff --git a/gpui/src/slow.rs b/gpui/src/slow.rs
+new file mode 100644
+index 000000000..19131114c
+--- /dev/null
++++ b/gpui/src/slow.rs
+@@ -0,0 +1,26 @@
++//! What held a thread for long, for the app's log: a key of the player's waits meanwhile. (Ours: see `vendor/slow.patch`.)
++use std::sync::OnceLock;
++use std::time::{Duration, Instant};
++
++/// Shorter ones aren't felt.
++pub const LONG: Duration = Duration::from_millis(60);
++static TELL: OnceLock<Box<dyn Fn(String) + Send + Sync>> = OnceLock::new();
++
++/// Who hears of it. Called on the thread that was held.
++pub fn tell(f: impl Fn(String) + Send + Sync + 'static) {
++    let _ = TELL.set(Box::new(f));
++}
++
++/// Told if it took long.
++#[inline]
++pub fn timed<R>(what: impl FnOnce() -> String, f: impl FnOnce() -> R) -> R {
++    let from = Instant::now();
++    let r = f();
++    let took = from.elapsed();
++    if took >= LONG
++        && let Some(tell) = TELL.get()
++    {
++        tell(format!("slow: {} took {} ms", what(), took.as_millis()));
++    }
++    r
++}
+diff --git a/gpui_platform_windows/src/dispatcher.rs b/gpui_platform_windows/src/dispatcher.rs
+index b6574f56f..6c202bfa0 100644
+--- a/gpui_platform_windows/src/dispatcher.rs
++++ b/gpui_platform_windows/src/dispatcher.rs
+@@ -97,6 +97,12 @@ impl WindowsDispatcher {
+         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| runnable.run()));
+         gpui::profiler::save_task_timing();
+     }
++    /// On the windows' thread, where a long one holds everything.
++    pub(crate) fn execute_on_main(runnable: RunnableVariant) {
++        let location = runnable.metadata().location;
++        let file = || location.file().rsplit(['/', '\\']).next().unwrap_or("");
++        gpui::slow::timed(|| format!("a task of {}:{}", file(), location.line()), || Self::execute_runnable(runnable));
++    }
+ }
+ 
+ impl PlatformDispatcher for WindowsDispatcher {
+diff --git a/gpui_platform_windows/src/events.rs b/gpui_platform_windows/src/events.rs
+index 3158c2f09..f3df905ef 100644
+--- a/gpui_platform_windows/src/events.rs
++++ b/gpui_platform_windows/src/events.rs
+@@ -306,7 +306,7 @@ impl WindowsWindowInner {
+         if wparam.0 == SIZE_MOVE_LOOP_TIMER_ID {
+             let mut runnables = self.main_receiver.clone().try_iter();
+             while let Some(Ok(runnable)) = runnables.next() {
+-                WindowsDispatcher::execute_runnable(runnable);
++                WindowsDispatcher::execute_on_main(runnable);
+             }
+             self.handle_paint_msg(handle)
+         } else {
+diff --git a/gpui_platform_windows/src/platform.rs b/gpui_platform_windows/src/platform.rs
+index 9cbf953f9..b9c17f888 100644
+--- a/gpui_platform_windows/src/platform.rs
++++ b/gpui_platform_windows/src/platform.rs
+@@ -1436,7 +1436,7 @@ impl WindowsPlatformInner {
+                 }
+                 let mut main_receiver = self.main_receiver.clone();
+                 match main_receiver.try_pop() {
+-                    Ok(Some(runnable)) => WindowsDispatcher::execute_runnable(runnable),
++                    Ok(Some(runnable)) => WindowsDispatcher::execute_on_main(runnable),
+                     _ => break 'timeout_loop,
+                 }
+             }
+@@ -1449,7 +1449,7 @@ impl WindowsPlatformInner {
+                 Ok(Some(runnable)) => {
+                     self.dispatcher.wake_posted.store(true, Ordering::Release);
+ 
+-                    WindowsDispatcher::execute_runnable(runnable);
++                    WindowsDispatcher::execute_on_main(runnable);
+                 }
+                 _ => break 'tasks,
+             }
+diff --git a/gpui_renderer_d3d11/src/directx_devices.rs b/gpui_renderer_d3d11/src/directx_devices.rs
+index f45d0705d..e2ecee017 100644
+--- a/gpui_renderer_d3d11/src/directx_devices.rs
++++ b/gpui_renderer_d3d11/src/directx_devices.rs
+@@ -82,7 +82,7 @@ pub fn trim() {
+     if let Some(device) = LATEST.lock().as_ref()
+         && let Ok(device) = device.cast::<IDXGIDevice3>()
+     {
+-        unsafe { device.Trim() };
++        gpui::slow::timed(|| "giving the graphics memory back".into(), || unsafe { device.Trim() });
+     }
+ }
+ 
+diff --git a/gpui_renderer_d3d11/src/directx_renderer.rs b/gpui_renderer_d3d11/src/directx_renderer.rs
+index 56c05c8bd..107452d7a 100644
+--- a/gpui_renderer_d3d11/src/directx_renderer.rs
++++ b/gpui_renderer_d3d11/src/directx_renderer.rs
+@@ -310,13 +310,8 @@ impl D3D11Renderer {
+ 
+     #[inline]
+     fn present(&mut self) -> Result<()> {
+-        let result = unsafe {
+-            self.resources
+-                .as_ref()
+-                .expect("resources missing")
+-                .swap_chain
+-                .Present(0, DXGI_PRESENT(0))
+-        };
++        let swap_chain = &self.resources.as_ref().expect("resources missing").swap_chain;
++        let result = gpui::slow::timed(|| "putting a picture on screen".into(), || unsafe { swap_chain.Present(0, DXGI_PRESENT(0)) });
+         result.ok().context("Presenting swap chain failed")
+     }
+ 

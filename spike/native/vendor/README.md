@@ -133,3 +133,6 @@ The nineteenth is `front.patch`: what is deferred with `OVER_ITEM_TOOLTIPS` is d
 the mouse before it, while hints in words stay over both. A word's card that was pinned in a tooltip lay behind that
 tooltip, since GPUI draws the tooltip after everything. `crates/ui/tests/front.rs` proves the order. Apply it after
 `page.patch`.
+
+And `slow.patch`: `gpui::slow` tells the app's log what held the windows' thread for 60 ms or more: a task (by the place
+it was started), putting a picture on screen, giving memory back. Apply it last.

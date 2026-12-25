@@ -23,6 +23,7 @@ pub mod colors;
 pub mod prelude;
 pub mod profiler;
 pub mod spare;
+pub mod slow;
 pub mod wakes;
 
 #[macro_use]
