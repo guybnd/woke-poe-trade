@@ -108,8 +108,20 @@ impl Panel {
         coloured(&parts, ranges.is_some_and(|r| r.top))
     }
 
-    /// The tier at the row's left; a total without one says how many mods it adds up.
-    pub(crate) fn tier_mark(&self, f: &StatFilter) -> AnyElement {
+    /// At a total's left: what it is, and the way to its mods.
+    fn pseudo_mark(&self, f: &StatFilter, open: Option<bool>, cx: &mut Context<Self>) -> AnyElement {
+        let (id, n) = (f.id, f.sources.len());
+        let d = div().placed(("unfold", id.0 as usize)).debug_selector(|| format!("unfold-{}", id.0)).flex_none().whitespace_nowrap().num(XS).semibold().text_color(kind_colour(kind::Kind::Pseudo));
+        let Some(open) = open else { return d.tooltip(tip(format!("A pseudo total: {n} mods added up"))).child("Pseudo").into_any_element() };
+        d.cursor_pointer().underline().hover(|s| s.text_color(GOLD_HI))
+            .tooltip(tip(if open { "Click to fold its mods back into this total".to_owned() } else { format!("A pseudo total: {n} mods added up. Click to show them") }))
+            .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); if !this.sweeping() { this.toggle_unfold(id, cx) } }))
+            .child("Pseudo").into_any_element()
+    }
+
+    /// The tier at the row's left; a total of several mods says it is one, and opens into them.
+    pub(crate) fn tier_mark(&self, f: &StatFilter, fact: &Fact, cx: &mut Context<Self>) -> AnyElement {
+        if woke_price::actions::is_total(f) { return self.pseudo_mark(f, fact.unfolded, cx) }
         let d = self.tiers_on_hover(div().placed(("tier", f.id.0 as usize)), f).flex_none().min_w(px(20.)).whitespace_nowrap().num(XS).semibold().text_color(FAINT);
         let t = kind::tier(f);
         let d = d.relative().when(!t.is_empty(), |d| d.children(super::flash::mark("mod-tiers")));
@@ -217,11 +229,11 @@ impl Panel {
             .when(f.not, |d| d.child(not_tag()))
             .child(div().min_w_0().child(self.mod_text(f)).children(places::word(|| text::row_text(f))))
             .children(ring_spot(f));
-        let tier = kind::eldritch_mark(f).is_some() || !kind::tier(f).is_empty() || !kind::mod_count(f).is_empty();
+        let tier = woke_price::actions::is_total(f) || kind::eldritch_mark(f).is_some() || !kind::tier(f).is_empty() || !kind::mod_count(f).is_empty();
         row.flex().items_center().mx(px(6.)).py(px(3.)).px(px(2.)).rounded(px(2.)).cursor_pointer()
             .hover(|s| s.bg(ACCENT_SOFT).opacity(1.))
             .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
-            .child(div().flex_1().flex().when(tier, |d| d.pl(px(4.)).pr(px(6.)).child(self.tier_mark(f))))
+            .child(div().flex_1().flex().when(tier, |d| d.pl(px(4.)).pr(px(6.)).child(self.tier_mark(f, fact, cx))))
             .child(div().flex().min_w_0().items_center().gap(px(6.)).child(words).children(self.quality_tag(f, fact, cx)))
             .child(div().flex_1())
             .into_any_element()
@@ -250,7 +262,7 @@ impl Panel {
         row.mx(px(6.)).my(px(2.)).pl(px(4.)).pr(px(8.)).py(px(6.)).flex().flex_col().border_1().border_color(FRAME).rounded(px(2.))
             .bg(vertical(ca(0xd4a64a, 0.10), ca(0xd4a64a, 0.04))).shadow(bevel_shadow())
             .child(div().flex().items_start()
-                .child(div().flex_1().flex().pt(px(3.)).child(self.tier_mark(f)))
+                .child(div().flex_1().flex().pt(px(3.)).child(self.tier_mark(f, fact, cx)))
                 .child(div().placed("text").flex().min_w_0().justify_center().items_start().gap(px(5.)).px(px(4.)).label(LG).line_height(relative(1.3)).text_center()
                     .text_color(kind_colour(look.kind)).cursor_pointer().map(|d| self.words_on_hover(d, f, Some(look.label.clone().into())))
                     .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))

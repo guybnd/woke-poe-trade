@@ -34,10 +34,11 @@
 //!   was there comes back. Only with "Restore clipboard" on, as today: it's off
 //!   unless the player turns it on.
 //! - **Item**: Ctrl+C, always (3.29 and later copy the full text with it). A
-//!   held Ctrl isn't pressed again; a held left Alt is let go for the copy and
-//!   pressed after. An item text left from before is cleared first, so it can't
+//!   held Ctrl isn't pressed again; a held left Alt is let go until the copy has
+//!   ended and pressed after ([`Pc::copied`]). An item text left from before is cleared first, so it can't
 //!   pass for the new one. 500 ms without an item text: nothing was under the
-//!   mouse. A press meanwhile starts the 500 ms again, and both are answered.
+//!   mouse. A press meanwhile is answered with the first one's item. After 150 ms
+//!   without one it copies once more and starts the 500 ms again.
 //! - **No item**: the price check opens its last check; every other key says so
 //!   in words. No page is told: the app has the words itself.
 //!
@@ -82,6 +83,8 @@ const RESTORE_LIMIT: Duration = ms(2000);
 const PAUSE: Duration = ms(1500);
 const PAUSE_LIMIT: Duration = ms(30_000);
 const COPY_LIMIT: Duration = ms(500);
+/// Until then the game may still be at the copy: a second one would write its text after the first has been put back.
+const ANSWERS: Duration = ms(150);
 /// A repeat of a held key comes sooner than any second press by hand...
 const SAME_HOLD: Duration = ms(80);
 /// ...but the first one only after up to a second.
@@ -120,6 +123,9 @@ pub trait Pc {
     fn send(&mut self, keys: &[Key]) -> bool;
     /// Ctrl+C, with these held by the player.
     fn copy(&mut self, ctrl_held: bool, alt_held: bool);
+    /// That copy has ended: the player's keys are put right. `changed`: the clipboard did, so long after the press.
+    /// `item`: with an item. `opens`: the overlay opens now, or may.
+    fn copied(&mut self, changed: Option<Duration>, item: bool, opens: bool);
     /// None: another program holds the clipboard. `whole`: a picture or files too, not only text.
     fn read(&mut self, whole: bool) -> Option<Kept>;
     /// False: the clipboard may hold anything now.
@@ -170,7 +176,7 @@ enum Step { Start, Wait { had: Option<Duration> } }
 struct Line { what: What, asks: Vec<Who>, since: Duration, step: Step, n: u64, /** Another program holds the clipboard. */ locked: bool }
 struct Last { key: String, at: Duration, n: u64 }
 /// `before`: goes back when it's over.
-struct Copying { asks: Vec<Ask>, since: Duration, seq: u32, before: Option<Kept>, /** What's on the clipboard is our own line. */ ours: bool }
+struct Copying { asks: Vec<Ask>, since: Duration, /** The first Ctrl+C. */ from: Duration, changed: Option<Duration>, seq: u32, before: Option<Kept>, /** What's on the clipboard is our own line. */ ours: bool }
 struct Owed { kept: Kept, seq: u32, due: Duration, until: Duration }
 
 #[derive(Default)]
@@ -222,6 +228,7 @@ impl GameActions {
         if let Some(c) = &mut self.copying {
             c.asks.retain(|a| a.target != ask.target);
             c.asks.push(ask);
+            if now.saturating_sub(c.since) < ANSWERS { return true }
             c.since = now;
         } else {
             // A line just typed is still there: what it took the place of goes back after this.
@@ -233,7 +240,7 @@ impl GameActions {
                 if item { pc.write(&Kept::Text(String::new())); }
                 there.filter(|_| self.restore).map(|k| if item { Kept::Nothing } else { k })
             };
-            self.copying = Some(Copying { asks: vec![ask], since: now, seq: pc.seq(), before, ours });
+            self.copying = Some(Copying { asks: vec![ask], since: now, from: now, changed: None, seq: pc.seq(), before, ours });
         }
         pc.copy(ctrl_held, alt_held);
         true
@@ -276,13 +283,17 @@ impl GameActions {
     }
 
     fn look_for_item(&mut self, pc: &mut impl Pc, out: &mut Vec<Out>) {
-        let Some(c) = &self.copying else { return };
+        let Some(c) = &mut self.copying else { return };
         let seq = pc.seq();
         let changed = seq != c.seq;
+        if changed { c.changed.get_or_insert(pc.now().saturating_sub(c.from)); }
         let text = if changed { pc.read(false) } else { None };
         let text = text.and_then(|k| if let Kept::Text(t) = k { Some(t).filter(|t| is_item(t)) } else { None });
         if text.is_none() && pc.now().saturating_sub(c.since) < COPY_LIMIT { return }
         let Some(c) = self.copying.take() else { return };
+        // With no item the price check may bring its last one back.
+        let opens = c.asks.iter().any(|a| if text.is_some() { a.focus_overlay } else { a.target == woke_settings::keys::PRICE_CHECK });
+        pc.copied(c.changed, text.is_some(), opens);
         if (changed || c.ours) && let Some(kept) = c.before {
             let now = pc.now();
             if !pc.write(&kept) { self.owed = Some(Owed { kept, seq: pc.seq(), due: now, until: now + RESTORE_LIMIT }) }
@@ -508,13 +519,13 @@ mod tests {
         t: Duration, front: Front, /** When the game gets the keyboard after it's asked. */ comes_in: Option<Duration>, /** Windows says no when it is asked. */ refused: bool, coming: Option<Duration>,
         clip: Kept, seq: u32, /** Held by another program. */ locked: bool, held: Vec<u16>,
         under_mouse: Option<String>, lag: Duration, later: Vec<(Duration, u16)>,
-        sent: Vec<Key>, copies: Vec<(bool, bool)>, pasted: Vec<Kept>, no_keys: bool,
+        sent: Vec<Key>, copies: Vec<(bool, bool)>, ends: Vec<(Option<Duration>, bool, bool)>, pasted: Vec<Kept>, no_keys: bool,
         /** Another window comes to the front as the line lands on the clipboard. */ lost_on_write: bool,
     }
     impl Fake {
         fn new() -> Fake {
             Fake { t: ms(60_000), front: Front::Game, comes_in: Some(ms(30)), refused: false, coming: None, clip: Kept::Text("mine".into()), seq: 1, locked: false, held: vec![],
-                under_mouse: None, lag: ms(10), later: vec![], sent: vec![], copies: vec![], pasted: vec![], no_keys: false, lost_on_write: false }
+                under_mouse: None, lag: ms(10), later: vec![], sent: vec![], copies: vec![], ends: vec![], pasted: vec![], no_keys: false, lost_on_write: false }
         }
         fn put(&mut self, k: Kept) { self.clip = k; self.seq += 1 }
         fn step(&mut self, by: Duration) {
@@ -553,6 +564,7 @@ mod tests {
             self.copies.push((ctrl_held, alt_held));
             self.later.push((self.t + self.lag, b'C' as u16));
         }
+        fn copied(&mut self, changed: Option<Duration>, item: bool, opens: bool) { self.ends.push((changed, item, opens)) }
         fn read(&mut self, whole: bool) -> Option<Kept> {
             if self.locked { return None }
             Some(match &self.clip { Kept::Data(..) if !whole => Kept::Nothing, k => k.clone() })
@@ -1005,7 +1017,13 @@ mod tests {
         a.copy(ask("woke-craft-item"), true, false, &mut pc);
         let out = run(&mut a, &mut pc, 300);
         let who: Vec<&str> = out.iter().map(|o| if let Out::Item(a, _) = o { a.target.as_str() } else { "?" }).collect();
-        assert_eq!((who, pc.clip), (vec!["woke-map-mods", "woke-craft-item"], mine()));
+        assert_eq!((who, pc.clip.clone()), (vec!["woke-map-mods", "woke-craft-item"], mine()));
+        assert_eq!((pc.copies.len(), &pc.ends[..]), (2, &[(Some(ms(600)), true, true)][..]), "the last press was at the same item, and the keys are put right once");
+        // Nothing under the mouse: they are too.
+        (pc.under_mouse, pc.ends) = (None, vec![]);
+        a.copy(ask("woke-craft-item"), false, true, &mut pc);
+        run(&mut a, &mut pc, 510);
+        assert_eq!(pc.ends, [(None, false, false)]);
     }
     #[test]
     fn an_item_and_a_line_at_once_never_swap_texts() {

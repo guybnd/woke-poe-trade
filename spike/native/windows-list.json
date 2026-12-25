@@ -1283,8 +1283,8 @@
     2
    ],
    "run": "tools",
-   "steps": "Edit a saved search in the Regex library, click its hotkey field, press Alt + J; click it again, press Escape.",
-   "proof": "The field says Alt + J; Escape leaves it so, with the window open and the overlay in front.",
+   "steps": "Edit a saved search in the Regex library, click its hotkey field, press Alt + O; click it again, press Escape.",
+   "proof": "The field says Alt + O; Escape leaves it so, with the window open and the overlay in front.",
    "needs": "",
    "leaves": "Another field than those in Settings; nothing is saved, and the new key isn't pressed in the game.",
    "proven": false,

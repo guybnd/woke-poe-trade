@@ -1,12 +1,14 @@
 //! What the reads show: a window for each, and an icon with a card for three. They
 //! draw a feature's `State` and ask it for changes; of their own they have what is
 //! typed and what is open.
+mod bar;
 mod dock;
 mod essence;
 mod solver;
 mod soul_cores;
 mod wickerman;
 
+pub use bar::{Bar, BarEvent, BarPlace};
 pub use dock::{EssenceIcon, SolverIcon, WickermanIcon};
 pub use essence::EssenceWindow;
 pub use solver::SolverWindow;

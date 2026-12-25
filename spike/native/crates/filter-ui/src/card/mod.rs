@@ -37,7 +37,7 @@ use woke_loot::matcher::Facts;
 use woke_loot::rows::Row;
 use woke_loot::weight_settings::{BaseMode, Weights};
 use woke_ui::art;
-use woke_ui::widgets::{button, picture, shaded, tip};
+use woke_ui::widgets::{button, shaded, tip};
 
 /// 27rem, and no smaller than its keys need.
 const WIDTH: f32 = 432.;
@@ -487,7 +487,7 @@ impl Render for ItemCard {
             }).absolute().top_0().left_0().size_full())
             .child(follow).child(div().placed("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor(woke_ui::cursors::MOVE).on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| this.hold(Edge::Title, e, cx))).flex().items_center().label(LG).text_color(c(0xf3e2bd))
                 .map(|d| if crest { d.justify_center().child(shaded(TITLE.into())) } else { d.pl(px(52.)).pr(px(44.)).child(div().min_w_0().truncate().child(TITLE)) }))
-            .child(div().placed("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Close))))
+            .child(div().placed("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(woke_ui::parts::bits::close_coin(woke_ui::look::art(poe2))).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Close))))
             .children(edges).children(toast).child(self.p.popups.clone())
     }
 }

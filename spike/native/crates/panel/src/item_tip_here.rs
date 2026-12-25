@@ -41,27 +41,28 @@ impl Place {
 
 /// A skill a line of an item grants, triggers or supports with.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Granted { /** As the line says it. */ pub name: String, /** Its gem or skill in the data. */ pub of: String, /** The least and most level it comes at. */ pub level: Option<(u32, u32)>, pub poe2: bool }
+pub struct Granted { /** As the line says it. */ pub name: String, /** Its gem or skill in the data. */ pub of: String, /** The least and most level it comes at. */ pub level: Option<(u32, u32)>, /** It isn't cast. */ pub triggered: bool, pub poe2: bool }
 impl Granted {
     pub(crate) fn span(&self, color: Rgba) -> Span { Span { under: Some(Hsla::from(Rgba { a: 0.7, ..color })), skill: Some(Rc::new(self.clone())), ..span(self.name.as_str(), LINE_FACE, color) } }
 }
 /// The skill of a line, where there is something to say of it. Nothing until the gems' files are read.
 pub fn granted(line: &str, poe2: bool) -> Option<Granted> {
     let Gives { level, rest, supports } = gives(line)?;
+    let triggered = line.contains("rigger");
     let words: Vec<&str> = rest.split(' ').collect();
     // The longest that is a name: "Summon Raging Spirit on Kill".
     (1..=words.len()).rev().find_map(|n| {
         let name = words[..n].join(" ").trim_end_matches([',', '.']).to_string();
         let support = format!("{name} Support");
-        let of = supports.then_some(support).into_iter().chain([name.clone()]).find(|t| named::knows(t, poe2))?;
-        Some(Granted { name, of, level, poe2 })
+        let of = supports.then_some(support).into_iter().chain([name.clone()]).find(|t| named::knows(t, supports, poe2))?;
+        Some(Granted { name, of, level, triggered, poe2 })
     })
 }
 /// The whole tooltip of a skill an item gives: at the level it gives it, and what quality adds.
 pub fn skill_card(g: &Granted, window: &mut Window, cx: &mut App) -> Option<AnyView> {
     let view = if g.poe2 {
         let level = g.level.map(|l| json!([{ "name": "Level", "values": [[l.1.to_string(), 0]] }]));
-        cx.new_opt(gem::GemView::read(&json!({ "frameType": 4, "typeLine": g.of, "properties": level, "given": true }), window))?
+        cx.new_opt(gem::GemView::read(&json!({ "frameType": 4, "typeLine": g.of, "properties": level, "given": true, "triggered": g.triggered }), window))?
     } else { named::skill_by_name(g, window, cx)? };
     Some(wrap(view, g.poe2, cx))
 }
@@ -223,6 +224,10 @@ mod tests {
         assert_eq!(granted("25% chance to Trigger Level 10 Summon Raging Spirit on Kill", false).unwrap().of, "Summon Raging Spirit");
         assert_eq!(granted("Trigger Decompose every 1.2 metres travelled", true).unwrap().of, "Decompose");
         assert_eq!(granted("Skills Socketed in your Boots are Supported by level 20 Trap", false).unwrap().of, "Trap Support");
-        assert!(granted("Grants 44 Life per Enemy Hit", false).is_none() && granted("Trigger Curtain Call when your Marks Activate", true).is_none());
+        // Skills that no gem has, and one whose name only a support has.
+        assert_eq!(granted("Triggers Level 20 Death Walk when Equipped", false).map(|g| (g.of, g.triggered)), Some(("Death Walk".into(), true)));
+        assert_eq!(granted("Grants Summon Harbinger of Time Skill", false).map(|g| (g.of, g.level)), Some(("Summon Harbinger of Time".into(), None)));
+        assert_eq!(granted("Trigger Curtain Call when your Marks Activate", true).unwrap().of, "Curtain Call");
+        assert!(granted("Grants 44 Life per Enemy Hit", false).is_none() && granted("Triggers Crater on Slam", true).is_none());
     }
 }

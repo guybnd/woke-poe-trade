@@ -27,9 +27,9 @@ pub fn image(path: &str) -> Option<Arc<RenderImage>> {
 }
 
 /// What every window of a tool is drawn with.
-const WINDOW: [&str; 23] = [
+const WINDOW: [&str; 25] = [
     "stone", "frame-thin", "titlebar-left", "titlebar-middle", "titlebar-right", "crest-centre", "crest-left", "crest-right", "crest-fill-l", "crest-fill-r", "close", "info",
-    "button", "button-hover", "button-pressed", "category", "checkbox-on", "checkbox-off", "scroll-track", "scroll-thumb-top", "scroll-thumb-mid", "scroll-thumb-bot", "slot",
+    "button", "button-hover", "button-pressed", "category", "checkbox-on", "checkbox-off", "scroll-track", "scroll-thumb-top", "scroll-thumb-mid", "scroll-thumb-bot", "slot", "close-hover", "slider-thumb",
 ];
 /// Reads those, about 0.6 MB, so that the first window has them when it opens. Not on a window's thread.
 pub fn read_ahead(set: Set) { for name in WINDOW { set.get(name); } }
@@ -110,7 +110,7 @@ pub fn rect(x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> {
     bounds(point(px(x), px(y)), size(px(w), px(h)))
 }
 
-fn natural(img: &RenderImage) -> (f32, f32) {
+pub fn natural(img: &RenderImage) -> (f32, f32) {
     let s = img.size(0);
     (s.width.0 as f32, s.height.0 as f32)
 }

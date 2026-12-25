@@ -18,7 +18,7 @@ use woke_net::trade::leagues::short_name;
 use woke_ui::art::{self, Set};
 use woke_ui::look;
 use woke_ui::theme::*;
-use woke_ui::widgets::{button, picture, shaded, tip};
+use woke_ui::widgets::{button, shaded, tip};
 
 /// 28.75rem, and the 11 the art's frame keeps clear inside each side.
 pub const WIDTH: f32 = 482.;
@@ -204,7 +204,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
                 cx.notify();
             }))))
         .child(div().placed("close").absolute().top(px(7.)).right(px(close)).size(px(22.)).cursor_pointer().occlude().tooltip(tip("Close"))
-            .child(picture(if set == Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.))
+            .child(woke_ui::parts::bits::close_coin(set))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close))))
         .children(note)
         .child(div().placed("edge-right").absolute().top(px(8.)).bottom(px(8.)).right_0().w(px(5.)).occlude().cursor(CursorStyle::ResizeLeftRight).on_mouse_down(MouseButton::Left, grab(Edge::Right, cx)))

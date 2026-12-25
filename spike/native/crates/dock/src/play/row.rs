@@ -63,10 +63,12 @@ pub fn set_place(s: &mut Settings, x: f64, y: f64) {
 }
 pub fn flip(s: &mut Settings) { let v = Row::of(s).place().vertical; own(s)["vertical"] = (!v).into() }
 pub fn set_peeks(s: &mut Settings, id: &str, on: bool) { list(s, "noPeek", id, !on) }
-pub fn close_tip(s: &mut Settings, id: &str) {
+pub fn close_tip(s: &mut Settings, id: &str) { set_tip(s, id, false) }
+/// A hint in a card, from now on shown or put away.
+pub fn set_tip(s: &mut Settings, id: &str, shown: bool) {
     let d = own(s);
     if !d["closedTips"].is_array() { d["closedTips"] = json!([]) }
-    d["closedTips"].as_array_mut().unwrap().push(id.into());
+    list(s, "closedTips", id, !shown);
 }
 
 /// Where a row this big goes, whole on the screen. `middle`: the width it's

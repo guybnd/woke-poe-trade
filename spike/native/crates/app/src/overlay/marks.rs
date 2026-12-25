@@ -57,7 +57,7 @@ pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Win
 impl Overlay {
     pub(super) fn marks_heard(&self, event: &Value, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| { o.heard(event, cx); }) }
     /// A scan's key that the marks answer. False: the page's.
-    pub(super) fn marks_key(&self, target: &str, cx: &mut Context<Self>) -> bool { self.marks.over.update(cx, |o, cx| o.key(target, cx)) }
+    pub(super) fn marks_key(&self, target: &str, cx: &mut Context<Self>) -> bool { self.carried_key(target, cx) || self.marks.over.update(cx, |o, cx| o.key(target, cx)) }
     pub(super) fn marks_front(&self, on: bool, open: bool, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| { o.open(open, cx); o.front(on, cx) }) }
     /// What a page found and leaves to be drawn here.
     pub(super) fn marks_told(&self, what: &Value, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| o.told(what, cx)) }
@@ -79,7 +79,8 @@ impl Overlay {
     /// The box that sets where a scan looks: over every window, for as long as the overlay is open.
     pub(super) fn area_drawn(&self, cx: &App) -> Option<Entity<woke_over::AreaBox>> { self.marks.over.read(cx).area().filter(|_| self.active && !self.hidden).cloned() }
     /// What is on screen with the game in front.
-    pub(super) fn drawn_in_play(&self) -> bool { self.fades.is_some() || self.hidden || self.marks.up || self.notices.keys || self.notices.left_open.on || self.rig_up() || self.play.seen || self.kept.seen || self.stays && self.found }
+    pub(super) fn drawn_in_play(&self) -> bool { self.fades.is_some() || self.hidden || self.marks.up || self.notices.keys || self.notices.left_open.on || self.rig_up() || self.play.seen || self.runes_seen() || self.kept.seen || self.stays && self.found }
+    fn runes_seen(&self) -> bool { self.carried.as_ref().is_some_and(|c| c.seen) }
     /// To the log, when it changes: everything that keeps the window over the game,
     /// by name. What the dock shows there is a line of its own ("dock over the game").
     pub(super) fn say_holding(&self) {
@@ -90,7 +91,7 @@ impl Overlay {
             Open { shown: Shown::Rule { .. }, .. } => "a filter card",
             Open { shown: Shown::Ready, .. } => "the ready note",
         });
-        let rest = [(self.active, "the open overlay"), (self.hidden, "hide all"), (self.marks.up, "marks"), (self.kept.seen, "a kept tooltip"), (self.stays && self.found, "a pinned window"), (self.notices.keys, "log keys"), (self.notices.left_open.on, "settings left open"), (self.rig_up(), "rig"), (self.play.seen, "dock")];
+        let rest = [(self.active, "the open overlay"), (self.hidden, "hide all"), (self.marks.up, "marks"), (self.runes_seen(), "carried runes"), (self.kept.seen, "a kept tooltip"), (self.stays && self.found, "a pinned window"), (self.notices.keys, "log keys"), (self.notices.left_open.on, "settings left open"), (self.rig_up(), "rig"), (self.play.seen, "dock")];
         let all: Vec<&str> = open.into_iter().chain(rest.into_iter().filter(|r| r.0).map(|r| r.1)).collect();
         let now = if all.is_empty() { "nothing".into() } else { all.join(", ") };
         if *self.holding.borrow() == now { return }

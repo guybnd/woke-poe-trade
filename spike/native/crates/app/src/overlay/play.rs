@@ -40,6 +40,7 @@ impl Overlay {
         let (found, active) = (self.found, self.active);
         let seen = self.play.icons.update(cx, |p, cx| { p.state(found, active, covered, cx); p.core().wanted() });
         self.see_play(seen, cx);
+        self.carried_state(covered, cx);
     }
     fn see_play(&mut self, on: bool, cx: &mut Context<Self>) {
         if std::mem::replace(&mut self.play.seen, on) == on { return }

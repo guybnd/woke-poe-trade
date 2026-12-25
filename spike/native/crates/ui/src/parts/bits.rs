@@ -36,6 +36,14 @@ pub(crate) fn coin_of(art: &'static str, size: f32) -> Div {
         w.on_mouse_event(move |_: &MouseMoveEvent, phase, w, _| if phase.capture() && hit.is_hovered(w) != over { w.refresh() });
     }).size_full())
 }
+/// The game's coin with an X that closes a window, lit under the mouse.
+pub fn close_coin(set: crate::art::Set) -> Div {
+    div().flex_none().size(px(22.)).child(canvas(|b, w, _| w.insert_hitbox(b, HitboxBehavior::Normal), move |b, hit, w, _| {
+        let over = hit.is_hovered(w);
+        if let Some(img) = set.get(if over { "close-hover" } else { "close" }) { crate::art::whole(w, &img, b) }
+        w.on_mouse_event(move |_: &MouseMoveEvent, phase, w, _| if phase.capture() && hit.is_hovered(w) != over { w.refresh() });
+    }).size_full())
+}
 /// The round "i" with its words on hover.
 pub fn info(id: impl Into<ElementId>, text: &str) -> Stateful<Div> {
     coin_of("info", 24.).placed(id).cursor(crate::cursors::HELP).tooltip_show_delay(std::time::Duration::ZERO).tooltip(crate::widgets::help_tip(words(text)))

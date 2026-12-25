@@ -177,11 +177,11 @@ fn frame_colors(own: Colors, fade: f32) -> Vec<(Rgba, Rgba)> {
 /// A window of the app at its size, letting the game through as picked.
 pub fn window(zoom: f32, child: impl IntoElement) -> Surface { Surface { zoom, frame: false, panel: false, check: false, child: None, make: Some(child.into_any_element()), parts: 0..0 } }
 /// A tool's window: quiet words are lighter on its stone floor than elsewhere, and what scrolls in it has the game's bar (poe-content.css).
-pub fn panel(zoom: f32, child: impl IntoElement) -> Surface { Surface { panel: true, ..window(zoom, gpui::with_scroll_bars(Rc::new(GameBars), child)) } }
+pub fn panel(zoom: f32, child: impl IntoElement) -> Surface { Surface { panel: true, ..window(zoom, barred(child)) } }
 /// The same for the app's own window, Settings: the player's own colours are its too.
 pub fn own_panel(zoom: f32, child: impl IntoElement) -> Surface { Surface { frame: true, ..panel(zoom, child) } }
 /// The price check and the lists beside it: stronger words and lines than elsewhere, as it's read in a hurry over the game (theme.css, "Warm stone").
-pub fn check(zoom: f32, child: impl IntoElement) -> Surface { Surface { check: true, ..window(zoom, child) } }
+pub fn check(zoom: f32, child: impl IntoElement) -> Surface { Surface { check: true, ..window(zoom, barred(child)) } }
 /// The same for the dock, which also wears the player's own colours.
 pub fn frame(zoom: f32, child: impl IntoElement) -> Surface { Surface { frame: true, ..window(zoom, child) } }
 
@@ -210,6 +210,10 @@ fn check_colors(fade: f32) -> Vec<(Rgba, Rgba)> {
 thread_local! { static CHECK: RefCell<Option<(f32, Rc<Palette>)>> = const { RefCell::new(None) }; }
 thread_local! { /** A window's colours, by how much of the game they let through. */ static PANEL: RefCell<Option<(f32, Rc<Palette>)>> = const { RefCell::new(None) }; }
 
+/// `child` with the game's bar on what scrolls in it, for what is a window but not drawn with [`panel`]: the price check, the search.
+pub fn barred(child: impl IntoElement) -> gpui::Barred { gpui::with_scroll_bars(Rc::new(GameBars), child) }
+/// The same with today's bar of a menu over a window, a dent with the thumb pressed in.
+pub fn dented(child: impl IntoElement) -> gpui::Barred { gpui::with_scroll_bars(Rc::new(Dents), child) }
 /// How wide a scroll bar is in a window, for what stands over a list and lines up with it.
 pub const BAR: Pixels = gpui::px(14.);
 /// The game's scroll bar: a worn track, and a thumb that lights up under the mouse.
@@ -221,6 +225,14 @@ impl gpui::ScrollBars for GameBars {
         if let Some(img) = set.get("scroll-track") { crate::art::column(w, &img, bar) }
         let piece = |name: &str| set.get(&format!("scroll-thumb-{name}{}", if lit { "-lit" } else { "" }));
         if let (Some(top), Some(mid), Some(foot)) = (piece("top"), piece("mid"), piece("bot")) { crate::art::thumb(w, [&top, &mid, &foot], thumb) }
+    }
+}
+/// The bar of what isn't in a window (App.vue).
+struct Dents;
+impl gpui::ScrollBars for Dents {
+    fn width(&self) -> Pixels { BAR }
+    fn paint(&self, bar: Bounds<Pixels>, thumb: Bounds<Pixels>, _: bool, w: &mut Window) {
+        for (b, dark) in [(bar, 0.3), (thumb, 0.5)] { w.paint_inset_shadows(b, gpui::Corners::default(), &[shadow(0., 0., 6., 0., ca(0, dark), true)]) }
     }
 }
 impl Surface {

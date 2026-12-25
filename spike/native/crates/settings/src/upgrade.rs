@@ -60,7 +60,11 @@ struct Start {
 fn start(game: Game) -> &'static Start {
     static ALL: [OnceLock<Start>; 2] = [OnceLock::new(), OnceLock::new()];
     let (i, text) = match game { Game::Poe1 => (0, include_str!("../data/start-poe1.json")), Game::Poe2 => (1, include_str!("../data/start-poe2.json")) };
-    ALL[i].get_or_init(|| serde_json::from_str(text).expect("the windows of a new player"))
+    ALL[i].get_or_init(|| {
+        let mut all: Start = serde_json::from_str(text).expect("the windows of a new player");
+        for (k, v) in [("hotkey", json!(WATCH_KEY)), ("carryHotkey", json!(CARRY_KEY)), (KEYS_JX, json!(true))] { all.runeshape[k] = v }
+        all
+    })
 }
 
 /// Off for whoever has the tool it goes with off: the window, its module, that tool.
@@ -79,6 +83,14 @@ const REWORDED: &[(&str, &[&str])] = &[
     ("Monsters reflect #% of Physical Damage", &["Rare Monsters have Physical Thorns reflecting # Physical Damage", "#% of Melee Physical Damage taken reflected to Attacker"]),
     ("Monsters reflect #% of Elemental Damage", &["Rare Monsters have Elemental Thorns reflecting # Elemental Damage"]),
 ];
+const SOLVER: &str = "woke-runeshape-scan";
+/// Expedition Solver's own keys: Watch, and a rune to the next Remnant.
+pub const WATCH_KEY: &str = "Alt + J";
+pub const CARRY_KEY: &str = "Alt + X";
+/// As today's app has it. Its Watch has none.
+pub(crate) const OLD_CARRY_KEY: &str = "Alt + U";
+/// On a window that had its chance at those two: a key changed or cleared since stays so.
+pub const KEYS_JX: &str = "keysJX";
 const CRAFT_KEY: &str = "Alt + C";
 const OLD_CRAFT_KEY: &str = "Alt + V";
 /// Windows in front of each other count up from the base; past the cap they'd cover the tooltips.
@@ -232,6 +244,7 @@ fn steps(game: Game, config: &mut Value, now: i64) -> Done {
         add(config, w);
     }
     once_only(game, config);
+    solver_keys(config);
     craft_key(config)?;
     reworded(config)?;
     searches_to_library(game, config)?;
@@ -402,7 +415,10 @@ fn once_only(game: Game, config: &mut Value) {
         if !has(config, window["wmType"].as_str().expect("a window's type")) {
             let mut w = window.clone();
             // The two scans share a key: they are never in the same game.
-            free(&mut w, keys, &taken(config, |w| SCANS.iter().any(|t| is(w, t))));
+            let used = taken(config, |w| SCANS.iter().any(|t| is(w, t)));
+            free(&mut w, keys, &used);
+            // The old one does as well as none.
+            if is(&w, SOLVER) && missing(&w, "carryHotkey") { w["carryHotkey"] = OLD_CARRY_KEY.into(); free(&mut w, &["carryHotkey"], &used) }
             add(config, w);
         }
         woke(config)[mark] = true.into();
@@ -417,6 +433,25 @@ fn loot_on(holder: &mut Value) {
         if tab.is_array() { continue }
         if !tab.is_object() { *tab = json!({}) }
         tab["on"] = true.into();
+    }
+}
+
+/// Expedition Solver's Watch gets a key, and carrying one that's easier to reach, where they are
+/// free and the old ones weren't changed. Once.
+fn solver_keys(config: &mut Value) {
+    for i in 0..windows(config).len() {
+        let w = &windows(config)[i];
+        if !is(w, SOLVER) || truthy(&w[KEYS_JX]) { continue }
+        // Bare, from All tools: it gets everything at once (fresh.rs).
+        if !["hotkey", "scanHotkey", "carryHotkey"].iter().any(|k| w.get(*k).is_some()) { continue }
+        // The two scans are never in the same game.
+        let used = taken(config, |w| is(w, "woke-essence-scan"));
+        let free = |key: &str| !used.iter().any(|k| sorted(k) == sorted(key));
+        let (watch, carry) = (missing(w, "hotkey") && free(WATCH_KEY), w["carryHotkey"].as_str().is_some_and(|k| sorted(k) == sorted(OLD_CARRY_KEY)) && free(CARRY_KEY));
+        let w = &mut windows_mut(config)[i];
+        if watch { w["hotkey"] = WATCH_KEY.into() }
+        if carry { w["carryHotkey"] = CARRY_KEY.into() }
+        w[KEYS_JX] = true.into();
     }
 }
 
