@@ -7,8 +7,6 @@ use crate::economy::{Price, Prices2, with_day1};
 use serde::Deserialize;
 use std::collections::HashMap;
 use woke_net::prices::book::PriceBook;
-use woke_net::prices::market::counted;
-use woke_net::prices::trust::CardChances;
 
 /// poe.ninja's cluster jewel page.
 pub fn cluster_page(json: &str) -> serde_json::Result<Vec<ClusterPrice>> {
@@ -21,24 +19,10 @@ pub fn cluster_page(json: &str) -> serde_json::Result<Vec<ClusterPrice>> {
 }
 
 /// PoE 1. `day1`: last league's first prices, for what has none yet (empty: leave them out).
-pub fn snapshot(book: &PriceBook, cards: &CardChances, clusters: Vec<ClusterPrice>, day1: &[Price]) -> Snapshot {
-    let mut items = vec![];
-    for c in counted(book, Some(cards)) {
-        let r = c.row;
-        // What part of last week's price it was: today, and a day ago.
-        let part = |i: usize| r.graph.get(i).copied().flatten().map(|v| 1.0 + v / 100.0).filter(|p| *p > 0.0 && r.graph.len() == 7);
-        let today = part(6);
-        items.push(Price {
-            kind: Str::from(&*c.kind),
-            name: Str::from(r.name.as_str()),
-            variant: r.variant.as_deref().map(Str::from).unwrap_or_default(),
-            chaos: c.chaos,
-            d1: today.zip(part(5)).map(|(t, y)| r.chaos * y / t),
-            d7: today.map(|t| r.chaos / t),
-            gaps: Some(c.gaps as f64),
-            day1: false,
-        });
-    }
+pub fn snapshot(book: &PriceBook, clusters: Vec<ClusterPrice>, day1: &[Price]) -> Snapshot {
+    let mut items: Vec<Price> = book.list().counted().map(|(i, chaos)| Price {
+        kind: Str::from(&*i.kind), name: Str::from(&*i.name), variant: Str::from(&*i.variant), chaos, d1: i.d1, d7: i.d7, gaps: Some(i.gaps as f64), day1: false,
+    }).collect();
     let divine = items.iter().find(|i| i.kind == "Currency" && i.name == "Divine Orb" && i.variant.is_empty()).map(|i| i.chaos).filter(|c| *c >= 1.0);
     if !day1.is_empty() {
         items = with_day1(&items, day1);

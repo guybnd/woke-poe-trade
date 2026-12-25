@@ -68,6 +68,9 @@ pub struct Line<'a> {
     pub graph: Option<Vec<Option<f64>>>,
     #[serde(default)]
     pub vol: Option<f64>,
+    /// PoE 2 uniques: how many are listed.
+    #[serde(default)]
+    pub list: Option<f64>,
 }
 
 /// Rows of a block hold no objects, so the first "}" ends one.
