@@ -7,7 +7,7 @@ use serde_json::Value;
 use woke_net::prices::book::PriceBook;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -32,7 +32,7 @@ pub(crate) enum Msg<F: Feature> {
 pub type Watch = wake::Receiver<()>;
 
 pub(crate) struct Shared<F: Feature> { state: Mutex<Option<Arc<F::State>>>, /** With which of its runs this is. */ to: Mutex<(u64, Option<Sender<Msg<F>>>)>, watches: Mutex<Vec<wake::Sender<()>>> }
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
+use woke_base::lock;
 
 /// For a window, a card or a menu: good as long as the app runs, whether the
 /// feature is on or not. Nothing here waits.

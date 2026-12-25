@@ -170,7 +170,9 @@ it, a hover you write; `woke_panel::chart::patches` gives it the game's patches)
 item), `price` (numbers with their coins), `zoomable` (a picture that fits or shows at its
 real size), `draw` (the strokes under all lines), `fit` (draws once it knows its width), `help` (the "?"), `in_sight` (rows
 made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
-switch, key caps), `price` (`price_text("6.9 div", 13., poe2)`, with the coins). `parts::look` has the colours. A new one is a file beside them. A picture of the
+switch, key caps), `carved` (`group(words, set)`, the bar over a group of rows, and `slot(size, lit, set)`,
+the bag slot an icon sits in; what else is on them is a child), `price` (`price_text("6.9 div", 13., poe2)`, with the coins; a right-click on it adds "Prices in" to the menu
+that opens, or opens it alone: nothing for you to do). `parts::look` has the colours. A new one is a file beside them. A picture of the
 number ones: `cargo run -p woke-ui --example charts -- out/assets out.png`; of the chart,
 blocks and picture, with the mouse on them: `--example controls -- out/assets <folder>`.
 

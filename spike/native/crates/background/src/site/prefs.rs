@@ -9,6 +9,7 @@ use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
+use woke_base::sync::Anyway;
 
 #[derive(Clone, Debug)]
 pub struct Values {
@@ -65,11 +66,11 @@ impl Prefs {
 
     /// Whose log hears of a file that can't be saved.
     pub fn log_to(&self, events: &Arc<dyn Events>) {
-        *self.log.lock().unwrap() = Some(Arc::downgrade(events));
+        *self.log.lock().anyway() = Some(Arc::downgrade(events));
     }
 
     pub fn get(&self) -> Values {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         self.loaded(&mut s);
         if s.tried.is_none_or(|at| at.elapsed() >= AGAIN) {
             self.catch_up(&mut s);
@@ -79,7 +80,7 @@ impl Prefs {
 
     /// Before quitting: what couldn't be saved is tried once more.
     pub fn finish(&self) {
-        self.catch_up(&mut self.state.lock().unwrap());
+        self.catch_up(&mut self.state.lock().anyway());
     }
 
     /// What was held back or not saved, now that the file may be free.
@@ -117,7 +118,7 @@ impl Prefs {
 
     pub fn set(&self, change: impl Fn(&mut Values) + Send + 'static) {
         let _turn = self.turns.wait();
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         change(self.loaded(&mut s));
         match &mut s.held {
             Some(held) => held.push(Box::new(change)),
@@ -127,7 +128,7 @@ impl Prefs {
     }
 
     fn say(&self, line: &str) {
-        if let Some(e) = self.log.lock().unwrap().as_ref().and_then(Weak::upgrade) {
+        if let Some(e) = self.log.lock().anyway().as_ref().and_then(Weak::upgrade) {
             e.log(&format!("warn [app-prefs] {line}"));
         }
     }
