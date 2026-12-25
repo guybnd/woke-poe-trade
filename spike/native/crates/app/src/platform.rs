@@ -826,7 +826,12 @@ fn on_foreground() {
     if was_open != open {
         click_through(!open);
         // Windows may have told of the next one while that waited: the rest was done for it.
-        if with(|s| (s.game_active, s.open)) != (is_game, open) { return }
+        if with(|s| (s.game_active, s.open)) != (is_game, open) {
+            // But for the hotkeys: it took them for those of the one before.
+            let (wants, has) = with(|s| (s.game_active || s.kept, s.registered > 0));
+            if wants != has { if wants { register() } else { unregister() } }
+            return
+        }
     }
     // Asked by us, there is a line of who did it before this one.
     if was_open && !open && !with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING) { log(format!("the overlay lost the front unasked, to {}", if is_game { "the game" } else if fg == 0 { "nobody" } else { "another program" })) }

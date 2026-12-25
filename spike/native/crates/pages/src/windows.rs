@@ -127,8 +127,7 @@ impl Sites {
             self.ticks();
             if let Some(Held { state: State::Making(later), .. }) = &gone { self.no_answer(id, later) }
             if let Some(Held { state: State::Shown(c, _), .. }) = &gone { let _ = unsafe { c.Close() }; }
-            // One that goes with the keyboard on it says nothing of that.
-            (self.keys.held)(false);
+            if gone.is_some() { self.no_keys(id) }
             return
         }
         // Between the two browsers, whichever way the page sends it.
@@ -208,10 +207,14 @@ impl Sites {
         }) else { return };
         let page = t.page();
         f(&mut t);
-        // A page that went with the keyboard on it says nothing of that.
-        if page.is_some() && t.page() != page { (self.keys.held)(false) }
+        if page.is_some() && t.page() != page { self.no_keys(id) }
         let mut left = Some(t);
         if let Some(h) = self.all.borrow_mut().get_mut(&id) { h.state = State::Signed(left.take().expect("just put there")) }
+    }
+    /// A page that goes with the keyboard on it says nothing of that.
+    fn no_keys(&self, id: u64) {
+        (self.keys.held)(false);
+        if let Some(words) = sites::held(id, false) { (self.say)(words) }
     }
     fn is_busy(&self, id: u64) -> bool { self.all.borrow().get(&id).is_some_and(|h| matches!(h.state, State::Busy)) }
     /// Scripts for a site that is gone.
@@ -244,7 +247,7 @@ impl Sites {
         });
         if let Some(State::Shown(c, _)) = &was { let _ = unsafe { c.Close() }; }
         if let Some(State::Making(asks)) = &was { self.no_answer(id, asks) }
-        if matches!(was, Some(State::Shown(..) | State::Signed(_))) { (self.keys.held)(false) }
+        if matches!(was, Some(State::Shown(..) | State::Signed(_))) { self.no_keys(id) }
         drop(was);
         unsafe { empty(window) }
         if signed {

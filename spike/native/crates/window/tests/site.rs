@@ -138,11 +138,11 @@ fn it_waits_for_the_browser_and_comes_back(cx: &mut TestAppContext) {
     assert_eq!(r.took(), [Ask::Back]);
     // The browser ended and is up again: the page it was on.
     r.hears(Heard::Gone);
-    assert!(matches!(&r.took()[..], [Ask::Open(u), Ask::Place(Some(_))] if *u == format!("{WIKI}wiki/Mageblood")));
+    assert!(matches!(&r.took()[..], [Ask::Shut, Ask::Open(u), Ask::Place(Some(_))] if *u == format!("{WIKI}wiki/Mageblood")));
     // No page came: it isn't tried for ever.
     r.hears(Heard::Failed);
     r.hears(Heard::Gone);
-    assert!(r.took().is_empty());
+    assert_eq!(r.took(), [Ask::Shut], "nothing of it stays in the browser window");
     r.act(|s, cx| s.go(WIKI, cx));
     assert!(matches!(&r.took()[..], [Ask::Open(u), Ask::Place(Some(_))] if u == WIKI));
     r.act(|s, cx| s.shut(cx));
@@ -183,9 +183,17 @@ fn all_go_with_their_browser(cx: &mut TestAppContext) {
     r.cx.run_until_parked();
     assert_eq!(heard.borrow_mut().split_off(0), [SiteEvent::Over]);
     assert!(!r.cx.update(|_, cx| site::any_read(cx)) && r.took().is_empty());
+    // None comes by itself: it waits for the player.
+    r.act(|s, cx| s.read(Some(("count", every)), cx));
+    r.cx.update(|_, cx| site::fail_all(cx));
+    r.cx.run_until_parked();
+    assert_eq!(heard.borrow_mut().split_off(0), [SiteEvent::Over], "one that is read says so");
+    assert!(!r.cx.update(|_, cx| site::any_read(cx)));
     r.up.set(true);
     r.cx.update(|_, cx| site::ready(cx));
     r.cx.run_until_parked();
+    assert!(r.took().is_empty() && r.act(|s, _| s.failed()));
+    r.act(|s, cx| s.go(WIKI, cx));
     assert!(matches!(&r.took()[..], [Ask::Open(u), Ask::Place(Some(_))] if u == WIKI));
 }
 
@@ -214,6 +222,7 @@ fn it_is_read_out_of_sight(cx: &mut TestAppContext) {
     let answer = r.act(|s, cx| s.run("x", cx));
     r.took();
     r.hears(Heard::Gone);
+    assert_eq!(r.took(), [Ask::Shut]);
     assert_eq!(heard.borrow_mut().split_off(0), [SiteEvent::Over]);
     r.cx.run_until_parked();
     assert_eq!(answer.now_or_never().unwrap(), Err("The page is closed".into()));
@@ -284,6 +293,6 @@ fn it_goes_by_a_feature(cx: &mut TestAppContext) {
     until("its end", &|cx| { cx.update(|cx| site::heard(id, Heard::Gone, cx)); handle.state().is_some_and(|s| s.1.last().is_some_and(|l| l == "2 over")) });
     handle.act(Do::Want(None));
     until("no page", &|cx| cx.update(|cx| site::of(KIND, cx).unwrap().read(cx).url().is_empty()));
-    assert_eq!(asked.borrow().len(), 3, "nothing to shut");
+    assert!(asked.borrow().len() == 4 && asked.borrow()[3].1 == Ask::Shut, "shut once, as it was gone: {:?}", asked.borrow());
     all.stop(Duration::from_secs(1));
 }
