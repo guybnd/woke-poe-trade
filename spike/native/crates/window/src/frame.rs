@@ -12,7 +12,7 @@ use woke_ui::parts::help::help;
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Did, Popups, item, menu};
 use woke_ui::parts::reach::{typing, walk};
-use woke_ui::parts::{On, on};
+use woke_ui::parts::{On, on, price};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::{item_picture, picture, shaded, tip};
@@ -450,7 +450,8 @@ impl Render for Frame {
             // Rows that are on their way don't make it jump.
             None => d.max_h(own(high)).when(busy, |d| d.min_h(own(f64::from(f32::from(was)).min(high)))),
         }).bg(PANEL_SOLID).text_color(FG).num(MD)
-            .on_mouse_down(MouseButton::Right, cx.listener(|f, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); if !typing(w) { f.menu(e.position, cx) } }));
+            .on_mouse_down(MouseButton::Right, cx.listener(|f, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); if !price::units_menu(e.position, &f.popups, cx) && !typing(w) { f.menu(e.position, cx) } }))
+            .capture_any_mouse_down(|_, _, _| price::forget());
         let inside = if small { inside.child(title).child(self.popups.clone()) } else {
             inside.border_1().border_color(c(0)).child(crate::site::inside(Some(cx.entity_id())))
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().size_full())

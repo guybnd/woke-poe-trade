@@ -12,7 +12,7 @@ import { sleep } from '../session.mjs'
 import { ITEMS, config, page as settingsPage } from './settings-page.mjs'
 import tradeWindows from './trade-windows.mjs'
 import { SEARCHES, TRADES, mustWindow, says, shutWindow, tapIn, spot, windowOf, wordsIn } from './trades-read.mjs'
-import { undoRemoved, wants } from './windows.mjs'
+import { undoOnPage, wants } from './windows.mjs'
 
 const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
@@ -126,6 +126,10 @@ export async function pages () {
 async function instead (p, s, type, url) {
   if (!await p.wait(() => p.js(`!!${top(type)}?.querySelector('webview')`), 5000)) throw new NotReached(`no site in ${type}`)
   await sleep(700)
+  // The tool shuts its site when the app says that one is gone for good. Why is in the app's log.
+  if (!await p.js(`!!${top(type)}?.querySelector('webview')`)) {
+    throw new Error(`the app took the site away from ${type}: ${p.session.log.filter(l => /site in a tool|browser window/.test(l)).slice(-3).join('; ') || 'its log says nothing of it'}`)
+  }
   s.pages.said.length = 0
   await p.js(`${top(type)}.querySelector('webview').src = ${show(url)}; 0`)
   if (!await p.wait(() => s.pages.said.includes('up'), 10000)) throw new NotReached(`the page of this PC never came up in ${type}`)
@@ -243,8 +247,8 @@ const regex = part('regex-and-search-tools', 170, 'A search added to the Regex l
   await p.press('[data-row^="s:"] [data-qa="regex-remove"]', LIB)
   await p.act('move 5 5')
   finds.check('its bin takes it out', await p.wait(async () => !await has('Woke test rings'), 3000))
-  const undo = await p.wait(() => undoRemoved(p), 3000)
-  if (finds.check('a note with Undo comes', undo, show(p.places('overlay', 'words').map(w => w[0]).slice(0, 12)))) {
+  const undo = await p.wait(() => undoOnPage(p), 3000)
+  if (finds.check('a note with Undo comes', undo, show(await p.js(`[...document.querySelectorAll('[role="status"]')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())`)))) {
     await p.click(middle(undo))
     finds.check('Undo brings it back', await p.wait(() => has('Woke test rings'), 3000))
   }
@@ -361,11 +365,11 @@ const market = part('market', 130, "The Market has the saved answers' prices, so
   await tap(p2, MARKET, '.w-row [data-alert-chips]')
   finds.check('and its alert can be set there', await p2.wait(async () => await count(p2, MARKET, '[data-alert-editor] input') === 2, 2000))
 }, { covers: ['market'] })
-/** The names in the saved answers the Market's first list is made of. */
+/** The names in the saved answers the Market's first list is made of: the file crates/net/src/saved.rs answers with. */
 function answers (ctx) {
   const at = path.join(ctx.repo, 'testing/fixtures'), out = new Map()
   if (ctx.game === 1) {
-    const d = JSON.parse(fs.readFileSync(path.join(at, 'http/poe.ninja/poe1/api/economy/current/dense/overviews.json'), 'utf8'))
+    const d = JSON.parse(fs.readFileSync(path.join(at, 'native/overviews.json'), 'utf8'))
     for (const o of [...d.currencyOverviews, ...d.itemOverviews]) for (const l of o.lines) out.set(l.name, l.chaos)
   } else for (const f of fs.readdirSync(path.join(at, 'poe2-ninja'))) {
     const d = JSON.parse(fs.readFileSync(path.join(at, 'poe2-ninja', f), 'utf8'))

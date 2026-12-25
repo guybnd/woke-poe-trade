@@ -7881,6 +7881,7 @@ dependencies = [
  "serde",
  "serde_json",
  "woke-base",
+ "woke-choices",
  "woke-clock",
  "woke-core",
  "woke-feature",
@@ -7942,6 +7943,7 @@ dependencies = [
  "serde_json",
  "sha1 0.11.0",
  "woke-pages",
+ "woke-settings",
 ]
 
 [[package]]

@@ -100,6 +100,7 @@ impl Run {
     pub fn left(&mut self, p: Point<Pixels>) { self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn click(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn right(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Right, p, 1, Modifiers::default()) }
+    pub fn right_at(&mut self, p: Point<Pixels>) { self.press(MouseButton::Right, p, 1, Modifiers::default()) }
     pub fn drag(&mut self, from: Point<Pixels>, to: Point<Pixels>) { self.hold(from, to); self.release(to) }
     /// Pressed there and moved here, still held.
     pub fn hold(&mut self, from: Point<Pixels>, to: Point<Pixels>) {
