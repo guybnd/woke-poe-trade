@@ -86,6 +86,13 @@ pub fn trim() {
     }
 }
 
+/// The graphics card that draws.
+pub fn card() -> Option<String> {
+    let device = LATEST.lock().as_ref()?.cast::<IDXGIDevice3>().ok()?;
+    let desc = unsafe { device.GetAdapter().ok()?.GetDesc().ok()? };
+    Some(String::from_utf16_lossy(&desc.Description).trim_matches(char::from(0)).to_string())
+}
+
 #[inline]
 fn check_debug_layer_available() -> bool {
     #[cfg(debug_assertions)]

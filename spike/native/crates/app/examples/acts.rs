@@ -1829,19 +1829,22 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
         said();
         let from = Instant::now();
         keys(&[(VK_CONTROL, true), (d, true)]);
+        while from.elapsed() < Duration::from_millis(escape / 2) { std::hint::spin_loop() }
+        // With Ctrl it would be Windows' own Start menu.
+        keys(&[(d, false), (VK_CONTROL, false)]);
         while from.elapsed() < Duration::from_millis(escape) { std::hint::spin_loop() }
         combo(&[VK_ESCAPE]);
-        keys(&[(d, false), (VK_CONTROL, false)]);
         wait(900);
         let (g, s, now, clip) = (got(), said(), state(t), text(t.game));
         let (shut_, escapes) = (t.playing() && all_shut(&now) && !overlay_shows(t.pid), g.iter().filter(|k| k.starts_with("+Esc")).count());
+        let heard = s.iter().any(|l| l.contains("nothing opens for it") || l.contains("before the overlay was in front: it"));
         LAG.store(15, Ordering::Relaxed);
         combo(&[VK_CONTROL, d]);
         let mut s2 = vec![];
         opened(t, &mut s2);
         let next = s2.iter().any(|l| l.starts_with("check: copied"));
         shut(t);
-        t.say(&format!("Escape {escape} ms after the check's key, in a game that copies after {lag} ms: no check comes, the game hears one Escape at most, the clipboard is put back, and the next press checks"), shut_ && escapes <= 1 && clip == "MINE" && next && t.free(&BTreeSet::from([VK_ESCAPE.0])).is_ok(), format!("shut: {shut_}, {now}, clipboard {:?}, the next one: {next}, game {g:?}, {:?}", clip.lines().next().unwrap_or(""), s.iter().filter(|l| l.contains("Escape")).collect::<Vec<_>>()));
+        t.say(&format!("Escape {escape} ms after the check's key, in a game that copies after {lag} ms: no check comes, the game hears one Escape at most, the clipboard is put back, and the next press checks"), shut_ && escapes == 1 && g.iter().filter(|k| *k == "+C").count() == 1 && heard && clip == "MINE" && next && t.free(&BTreeSet::from([VK_ESCAPE.0])).is_ok(), format!("shut: {shut_}, {now}, clipboard {:?}, the next one: {next}, game {g:?}, {:?}", clip.lines().next().unwrap_or(""), s.iter().filter(|l| l.contains("Escape")).collect::<Vec<_>>()));
     }
     // One item after the other with Ctrl held all along, the check of the first shut by Escape.
     t.fresh();

@@ -546,8 +546,8 @@ impl Overlay {
             Event::Line { number, sent: Ok(()) } => if self.host.chats.take(number) { self.host.features.sent(number, Ok(())) },
             Event::Line { .. } => {}
             Event::Lost(l) => self.line_lost(l, cx),
-            Event::Log(line) => {
-                let ago = platform::said_ago();
+            Event::Log(line, at) => {
+                let ago = at.elapsed();
                 self.say(if ago >= platform::SLOW { format!("{line} (said {} ms ago)", ago.as_millis()) } else { line }); if self.notices.keys { cx.notify() } }
             Event::Key(line) => {
                 crate::faults::log().key(&format!("info [app] {line}"));
@@ -2505,6 +2505,7 @@ pub fn run(args: &[String]) {
             }).unwrap_or(0);
             let titles = stand_in.map_or_else(|| { let prefs = first.setup.prefs(); woke_setup::game::titles(&looked_for, prefs.game, prefs.last_game) }, |t| t.split('|').map(str::to_owned).collect());
             gpui::slow::tell(|line| platform::log(line));
+            if let Some(card) = gpui_renderer_d3d11::card() { crate::faults::note(&format!("drawn by {card}")) }
             platform::start(titles, move |e| {
                 // The item's picture is kept before anything is drawn over it.
                 match (&e, sight.sight()) {
