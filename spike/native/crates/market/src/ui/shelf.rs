@@ -5,7 +5,7 @@ use super::*;
 use crate::browse::{self, Category, ESTIMATE, Extras, Group, Main, Only, Price, Range, Sort as By};
 use crate::feature::{Do, Shelf, Shown};
 use crate::moves::Corrupted;
-use gpui::{Context, KeyDownEvent, Window, canvas, relative};
+use gpui::{Context, KeyDownEvent, Window, relative};
 use std::rc::Rc;
 use std::sync::Arc;
 use woke_net::js;
@@ -35,9 +35,6 @@ pub(super) struct Else { list: Same<List>, groups: Same<Vec<Group>>, extras: Sam
 
 const NO_LINE: &str = "No saved price from the start of this range: the app wasn't running then, or the item is new.";
 const NO_DAYS: &str = "poe.ninja has too few prices for this item.";
-/// A category's words as its group writes them.
-const HEAD: Rgba = c(0xe3c48d);
-
 /// The range's words, as its button and the column's head say them.
 fn range_title(r: Range) -> String { format!("{}: {}", r.long(), if r.saved() { "from the prices this app saved" } else { "from poe.ninja's daily prices" }) }
 fn head_title(r: Range) -> String {
@@ -124,9 +121,7 @@ impl MarketWindow {
         let wide = (longest.ceil() + 20. + 28. + 4. * 8. + 10.).clamp(176., 288.);
         let mut list = div().placed("categories").flex().flex_col().gap(px(1.)).p(px(4.)).size_full().overflow_y_scroll().track_scroll(&self.side);
         for g in groups.iter() {
-            list = list.child(div().relative().flex().flex_none().items_center().min_h(woke_ui::look::tall(26.)).mt(px(6.)).mb(px(4.))
-                .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("category") { woke_ui::art::plate(w, &img, b, 24., 20.) }).absolute().inset_0())
-                .child(div().relative().px(px(32.)).label(MD).text_color(HEAD).whitespace_nowrap().child(g.label)));
+            list = list.child(woke_ui::parts::group(g.label, set));
             for c in &g.all {
                 let lit = s.shelf.as_ref().is_some_and(|x| x.kind == c.kind);
                 let (me, to) = (cx.weak_entity(), c.kind.to_string());
