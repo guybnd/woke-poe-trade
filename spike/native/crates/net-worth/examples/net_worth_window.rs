@@ -215,7 +215,6 @@ impl Play {
     fn set(&mut self, key: &'static str, to: Value) { self.h.act(Do::Set(key, to.clone())); self.told(); self.until(key, |s| s.set[key] == to) }
     fn until(&mut self, what: &str, f: impl Fn(&State) -> bool) { let _ = until(what, &self.h, f); self.r.settle() }
 }
-/// The app's own, but for the menu: what is in it needs the app's prices.
 /// The trade allowance at the foot: its card, and in PoE 2 leaving a kind out, taking that back and the pause.
 fn meter(p: &mut Play, poe2: bool) {
     p.r.later(Duration::from_millis(400));
@@ -243,6 +242,25 @@ fn meter(p: &mut Play, poe2: bool) {
     assert_eq!(asked(p, "poe2-stash-sync-pause"), [json!({ "minutes": 60 })]);
     p.r.hover(gpui::point(gpui::px(2.), gpui::px(2.)));
 }
+/// PoE 2's window opened again while its tabs are still being read: the meter stands at the foot then too.
+fn read_again(p: &mut Play) {
+    p.set("poe2View", "stash".into());
+    let last = p.app.sync.lock().unwrap().clone();
+    p.r.with(|s, _, cx| s.all.clone().update(cx, |a, cx| a.shut(3, cx)));
+    p.r.settle();
+    p.all.told("poe2-stash", &last);
+    p.until("the items are let go", |s| s.two_waits);
+    p.app.slow.store(3000, SeqCst);
+    p.r.open(0, None);
+    p.r.wait("trade-allowance");
+    assert!(p.h.state().unwrap().two_waits, "read before it was drawn");
+    let (meter, foot) = (p.r.at("trade-allowance"), p.r.at("cue-tabs"));
+    p.r.shot("read-again");
+    assert!(foot.top() >= meter.bottom(), "the meter stands above the foot");
+    p.app.slow.store(0, SeqCst);
+    p.until("the rows are back", |s| !s.two_waits && s.two.is_some());
+}
+/// The app's own, but for the menu: what is in it needs the app's prices.
 struct Items(woke_panel::Names);
 impl woke_ui::parts::item::Items for Items {
     fn picture(&self, of: &Named) -> Option<String> { self.0.picture(of) }
@@ -270,7 +288,9 @@ fn two(p: &mut Play) {
             items.push(json!({ "id": format!("g{i}"), "name": name, "typeLine": base, "baseType": base, "frameType": 2, "category": "accessory.ring", "icon": art(&d, base), "stack": 1, "tab": "~price", "x": i, "y": 0, "ask": { "amount": amount, "currency": "divine" }, "indexed": now - days * DAY, "readAt": at, "tip": mods(name, base) }));
         }
         let n = p.app.points.lock().unwrap().len();
-        p.all.told("poe2-stash", &json!({ "league": LEAGUE, "readAt": at, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": items }));
+        let said = json!({ "league": LEAGUE, "readAt": at, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": items });
+        *p.app.sync.lock().unwrap() = said.clone();
+        p.all.told("poe2-stash", &said);
         let end = Instant::now() + Duration::from_secs(8);
         while p.app.points.lock().unwrap().len() == n { assert!(Instant::now() < end, "sync {k}"); std::thread::sleep(Duration::from_millis(2)) }
     }
@@ -454,6 +474,7 @@ pub fn main() {
         p.r.settle();
         for tab in ["stash", "sales", "listed"] { p.set("poe2View", tab.into()); p.r.shot(tab) }
         meter(&mut p, true);
+        read_again(&mut p);
         icon(&out, Game::Poe2, &mut p);
         std::mem::forget(p);
     }

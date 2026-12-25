@@ -47,7 +47,8 @@ pub struct Two { told: Memo<ToldKey, Told>, line: Memo<(Same<Vec<Point>>, Option
 fn told(ui: &Ui, rows: &Arc<Rows>, items: &Arc<Vec<Held>>, read_at: Option<i64>) -> Told {
     let s = &ui.s;
     let scope = s.sync.as_ref().and_then(|x| x.status.scope());
-    let now = Point::of(ui.now, rows, None, scope, None);
+    // Not counted yet: as of the last sync, or all of it would count as lost today.
+    let now = match s.points.last().filter(|_| s.two.is_none()) { Some(p) => Point { at: ui.now, ..p.clone() }, None => Point::of(ui.now, rows, None, scope, None) };
     let at: HashMap<&str, usize> = rows.lines.iter().enumerate().map(|(i, l)| (&*l.key, i)).collect();
     let mut priced = (0, 0.);
     for h in items.iter().filter(|h| h.asks()) {
@@ -90,6 +91,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     if s.two.is_none() && (s.two_waits || !items.is_empty()) {
         v.hold.rows = None;
         if !st.running { all.push(empty_with(Some(sign('\u{f252}')), if s.two_fails { "Couldn't read what your tabs had. Trying again…" } else if s.two_waits { "Reading what your tabs had…" } else { "Waiting for poe.ninja prices…" }, vec![]).into_any_element()) }
+        all.push(cues(v, ui, &t, items.len()).into_any_element());
         return all
     }
     if items.is_empty() {
