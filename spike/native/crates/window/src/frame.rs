@@ -39,7 +39,7 @@ pub struct Frame {
     kind: &'static str,
     spec: Spec,
     /// What stands beside the tool wants so much of the game's window, as last drawn.
-    beside: Option<(f64, f64)>,
+    beside: Option<(f64, f64, usize)>,
     poe2: bool,
     pub(crate) body: Rc<dyn Held>,
     popups: Entity<Popups>,
@@ -80,8 +80,8 @@ impl Frame {
         if self.kept.small.is_some() { return (f64::from(SMALL.0) * z, Some(f64::from(SMALL.1) * z), s.h) }
         if let Some(b) = self.beside {
             // It gets its room, and is moved for it: near an edge a page would be of no use.
-            let h = self.kept.beside.1.map_or(b.1 * s.h, |h| h * z).min(s.h - 8.);
-            return (self.parts(b.0, s, z).iter().sum(), Some(h), s.h)
+            let h = self.kept.beside[b.2].1.map_or(b.1 * s.h, |h| h * z).min(s.h - 8.);
+            return (self.parts((b.0, b.2), s, z).iter().sum(), Some(h), s.h)
         }
         let (wide, high) = most(self.kept.anchor, s);
         let w = (self.kept.size.0.unwrap_or(self.spec.width.into()) * z).min(wide);
@@ -93,11 +93,11 @@ impl Frame {
         }
     }
     /// How wide the tool and what stands beside it are. With too little room for both the page gives way first, then the list.
-    fn parts(&self, share: f64, s: Screen, z: f64) -> [f64; 2] {
+    fn parts(&self, (share, room): (f64, usize), s: Screen, z: f64) -> [f64; 2] {
         let all = s.w - 8.;
         let own = self.kept.size.0.unwrap_or(self.spec.width.into()) * z;
         let own = own.min((all - PAGE * z).max(f64::from(self.spec.least.0) * z));
-        [own, self.kept.beside.0.map_or(share * s.w, |w| w * z).min(all - own).max(0.)]
+        [own, self.kept.beside[room].0.map_or(share * s.w, |w| w * z).min(all - own).max(0.)]
     }
     /// Where it is drawn now, and where its open menu is.
     pub fn place(&self, cx: &App) -> (Bounds<Pixels>, Option<Bounds<Pixels>>) { (self.drawn.get(), self.popups.read(cx).place()) }
@@ -207,8 +207,10 @@ impl Frame {
         cx.emit(FrameEvent::Kept);
         cx.notify();
     }
+    /// The player's size of what the window shows now.
+    fn sized(&mut self) -> &mut crate::place::Size { match self.beside { Some(b) => &mut self.kept.beside[b.2], None => &mut self.kept.size } }
     fn own_size(&mut self, cx: &mut Context<Self>) {
-        if self.beside.is_some() { self.kept.beside = (None, None) } else { self.kept.size = (None, None) }
+        *self.sized() = (None, None);
         cx.emit(FrameEvent::Kept);
         cx.notify();
     }
@@ -221,7 +223,7 @@ impl Frame {
         let s = self.screen;
         let z = zoom_of(s);
         // With a page beside it, an edge is the page's: the list stays as wide as it is.
-        let own = self.beside.map(|b| self.parts(b.0, s, z)[0]);
+        let own = self.beside.map(|b| self.parts((b.0, b.2), s, z)[0]);
         let least = (own.map_or(f64::from(self.spec.least.0) * z, |w| w + PAGE * z), f64::from(self.spec.least.1) * z);
         let Some(d) = &mut self.drag else { return };
         let (dx, dy) = (f64::from(f32::from(at.x - d.from.x)), f64::from(f32::from(at.y - d.from.y)));
@@ -232,7 +234,7 @@ impl Frame {
             Some(by) => stretched(d.start, by, (dx, dy), least, s),
         };
         if let Some(by) = d.by {
-            let size = if own.is_some() { &mut self.kept.beside } else { &mut self.kept.size };
+            let size = self.sized();
             if by.x != 0 { size.0 = Some(((to.width - own.unwrap_or(0.)) / z).round()) }
             if by.y != 0 { size.1 = Some((to.height / z).round()) }
         }
@@ -258,7 +260,7 @@ impl Frame {
         }).absolute().size_0())
     }
     fn menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let (me, small, sized, choosing) = (cx.entity(), self.kept.small.is_some(), (if self.beside.is_some() { self.kept.beside } else { self.kept.size }) != (None, None), self.choosing);
+        let (me, small, sized, choosing) = (cx.entity(), self.kept.small.is_some(), self.beside.map_or(self.kept.size, |b| self.kept.beside[b.2]) != (None, None), self.choosing);
         let (inner, gear, shrinks) = (self.popups.clone(), self.body.has_settings(), small || self.body.shrinks());
         self.popups.update(cx, |p, cx| p.show("window-menu", at, cx, move |_, _| {
             let tell = |f: fn(&mut Frame, &mut Context<Frame>)| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut App| me.update(cx, |it, cx| f(it, cx))) };
@@ -422,7 +424,7 @@ impl Render for Frame {
         self.screen = s;
         let z = zoom_of(s);
         let beside = if self.kept.small.is_some() { None } else { self.body.clone().beside(window, cx) };
-        self.beside = beside.as_ref().map(|b| (b.width.into(), b.tall.into()));
+        self.beside = beside.as_ref().map(|(b, room)| (b.width.into(), b.tall.into(), *room as usize));
         let (w, h, high) = self.size(s, z);
         let was = self.drawn.get().size.height;
         let known = h.unwrap_or(f64::from(f32::from(was)));
@@ -445,8 +447,8 @@ impl Render for Frame {
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().size_full())
                 .child(div().flex().flex_col().flex_1().min_h_0().mt(px(BAR)).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(ca(0x0a0806, 0.55)).map(|d| match beside {
                     None => d.child(self.body.view()),
-                    Some(b) => {
-                        let list = self.parts(b.width.into(), s, z)[0];
+                    Some((b, room)) => {
+                        let list = self.parts((b.width.into(), room as usize), s, z)[0];
                         d.flex_row().child(div().flex().flex_col().flex_none().min_h_0().w(own(list) - px(2. * INSET + 2.)).child(self.body.view()))
                             .child(div().placed("beside").flex().flex_col().flex_1().min_w_0().min_h_0().border_l_1().border_color(LINE_STRONG).child(b.view))
                     }

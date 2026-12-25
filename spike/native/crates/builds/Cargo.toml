@@ -7,10 +7,12 @@ publish = false
 [dependencies]
 woke-base = { path = "../base" }
 woke-core = { path = "../core" }
+woke-choices = { path = "../choices" }
 woke-dock = { path = "../dock" }
 woke-feature = { path = "../feature" }
 woke-net = { path = "../net" }
 woke-pob = { path = "../pob" }
+woke-searches = { path = "../searches" }
 woke-settings = { path = "../settings" }
 woke-price = { path = "../price" }
 woke-tree = { path = "../tree" }

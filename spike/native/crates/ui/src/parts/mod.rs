@@ -7,6 +7,7 @@ pub mod chart;
 pub mod choose;
 pub mod drag;
 pub mod draw;
+pub mod entry;
 pub mod fit;
 pub mod help;
 pub mod in_sight;

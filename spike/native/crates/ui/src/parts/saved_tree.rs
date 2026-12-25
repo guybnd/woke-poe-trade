@@ -24,6 +24,10 @@ const HELD: Duration = Duration::from_millis(500);
 
 /// A tool's window that has such a list. It keeps one `SavedTree` and draws `rows` where the list goes.
 pub trait Host: Sized + 'static {
+    /// How high an item's row is: more than one line takes more (`under`).
+    const ROW: f32 = 32.;
+    /// Whether Backspace removes an item. Not where that throws a file away.
+    const BACKSPACE: bool = true;
     fn saved(&mut self) -> &mut SavedTree;
     /// All of it, as it is now.
     fn list(&self, cx: &App) -> List<'static>;
@@ -31,6 +35,8 @@ pub trait Host: Sized + 'static {
     fn done(&mut self, all: Vec<Change>, w: &mut Window, cx: &mut Context<Self>);
     /// What stands in an item's row.
     fn line(&mut self, id: i64, w: &mut Window, cx: &mut Context<Self>) -> Line;
+    /// A second line in its row, under the first.
+    fn under(&mut self, _id: i64, _: &mut Window, _: &mut Context<Self>) -> Option<AnyElement> { None }
     /// A right-click on an item. `group`: it, or all that are picked with it.
     fn item_menu(&mut self, id: i64, group: Vec<i64>, cx: &mut Context<Self>) -> Vec<Entry>;
     /// A right-click on a folder: `folder_menu` has what every tool's has.
@@ -49,6 +55,8 @@ pub struct Line { pub inside: Vec<AnyElement>, pub on_hover: Vec<AnyElement>, pu
 /// What of the list isn't saved.
 pub struct SavedTree {
     tree: Tree,
+    /// `Host::ROW`.
+    row: f32,
     popups: Entity<Popups>,
     /// In place of the row that is renamed or moved.
     field: Entity<Field>,
@@ -71,7 +79,7 @@ impl SavedTree {
             FieldEvent::Submit | FieldEvent::Blur => { let said = field.read(cx).text().to_string(); finish(h, said, w, cx) }
             FieldEvent::Focus | FieldEvent::Step(_) => {}
         });
-        SavedTree { tree: Tree::default(), popups: popups.clone(), field, under: Spot::default(), rows: HashMap::new(), held: None, drawn: Rc::new(List::new(vec![], Default::default())), empty: true, _heard: heard }
+        SavedTree { tree: Tree::default(), row: H::ROW, popups: popups.clone(), field, under: Spot::default(), rows: HashMap::new(), held: None, drawn: Rc::new(List::new(vec![], Default::default())), empty: true, _heard: heard }
     }
     /// Escape: the field goes with nothing changed, or what is held is let go. False: there was neither.
     pub fn back_out(&mut self, cx: &mut App) -> bool {
@@ -90,13 +98,13 @@ impl SavedTree {
     /// How far down that row is, to scroll to it.
     pub fn top_of(&self, list: &List, at: &At) -> Option<Pixels> {
         let mut y = px(0.);
-        for r in self.tree.rows(list) { if r.at == *at { return Some(y) } y += height(&r.at) }
+        for r in self.tree.rows(list) { if r.at == *at { return Some(y) } y += height(&r.at, self.row) }
         None
     }
 }
 
 const FOLDERS: &str = "saved-folders";
-fn height(at: &At) -> Pixels { crate::look::tall(match at { At::Item(_) => 32., _ => 28. }) }
+fn height(at: &At, row: f32) -> Pixels { crate::look::tall(match at { At::Item(_) => row, _ => 28. }) }
 /// The name the script and the ids know a row by.
 fn key_of(at: &At) -> SharedString { match at { At::Item(id) => format!("saved-{id}"), At::Folder(p) => format!("folder-{p}"), At::New(p) => format!("new-in-{p}") }.into() }
 
@@ -190,7 +198,7 @@ pub fn rows<H: Host>(h: &mut H, w: &mut Window, cx: &mut Context<H>) -> Stateful
         match &r.at {
             At::Item(id) => {
                 let (me, id, depth) = (cx.weak_entity(), *id, r.depth);
-                out.push(in_sight(f32::from(height(&r.at)), move |w, cx| me.update(cx, |h, cx| item_row(h, id, depth, w, cx)).unwrap_or_else(|_| div().into_any_element())).into_any_element());
+                out.push(in_sight(f32::from(height(&r.at, H::ROW)), move |w, cx| me.update(cx, |h, cx| item_row(h, id, depth, w, cx)).unwrap_or_else(|_| div().into_any_element())).into_any_element());
             }
             At::Folder(p) => {
                 out.push(folder_row(h, &r, p, cx));
@@ -217,7 +225,7 @@ fn row<H: Host>(h: &mut H, at: &At, depth: usize, words: SharedString, cx: &mut 
     let focus = h.saved().rows.entry(at.clone()).or_insert_with(|| cx.focus_handle().tab_index(0).tab_stop(true)).clone();
     let (over, held, keyed, right) = (at.clone(), at.clone(), at.clone(), at.clone());
     let me = cx.weak_entity();
-    div().placed(key_of(at)).group(key_of(at)).relative().flex().flex_none().items_center().h(height(at)).w_full().pl(px(PAD + depth as f32 * STEP)).cursor_pointer()
+    div().placed(key_of(at)).group(key_of(at)).relative().flex().flex_none().items_center().h(height(at, H::ROW)).w_full().pl(px(PAD + depth as f32 * STEP)).cursor_pointer()
         .track_focus(&focus).focus_visible(|s| s.shadow(vec![shadow(0., 0., 0., 1., ACCENT, true)]))
         // A faint line down the side of a folder's contents.
         .when(depth > 0, |d| d.child(div().absolute().top_0().bottom_0().left(px(PAD + (depth - 1) as f32 * STEP + 4.)).w(px(1.)).bg(LINE)))
@@ -256,7 +264,7 @@ fn row<H: Host>(h: &mut H, at: &At, depth: usize, words: SharedString, cx: &mut 
         .on_key_down(cx.listener(move |h: &mut H, e: &KeyDownEvent, w, cx| {
             // A button in the row has its own.
             if !h.saved().rows.get(&keyed).is_some_and(|f| f.is_focused(w)) { return }
-            let took = match (key(e), &keyed) { (Some(k), at) => try_act(h, w, cx, |t, l| t.key(l, at, k)), (None, At::Item(id)) => h.item_key(*id, e, w, cx), _ => false };
+            let took = match (key(e).filter(|k| H::BACKSPACE || *k != Key::Backspace), &keyed) { (Some(k), at) => try_act(h, w, cx, |t, l| t.key(l, at, k)), (None, At::Item(id)) => h.item_key(*id, e, w, cx), _ => false };
             if took { cx.stop_propagation() }
         }))
 }
@@ -279,14 +287,14 @@ fn item_row<H: Host>(h: &mut H, id: i64, depth: usize, w: &mut Window, cx: &mut 
     let (at, list) = (At::Item(id), h.saved().drawn.clone());
     let picked = h.saved().tree.is_picked(id);
     let words = match h.saved().tree.group(&list, id).len() { 1 => list.items.iter().find(|i| i.id == id).map(|i| i.name.clone()).unwrap_or_default(), n => format!("{n} picked") };
-    let l = h.line(id, w, cx);
+    let (l, under) = (h.line(id, w, cx), h.under(id, w, cx));
     let name = key_of(&at);
     let on_hover = (!l.on_hover.is_empty()).then(|| div().absolute().top_0().bottom_0().right(relative(1.)).flex().items_center().gap(px(2.)).px(px(2.)).bg(PANEL_SOLID).rounded(px(2.)).border_1().border_color(LINE)
         .shadow(vec![shadow(-10., 0., 8., 2., PANEL_SOLID, false)]).invisible().group_hover(name, |s| s.visible()).children(l.on_hover));
     let lit = l.active || picked;
     row(h, &at, depth, words.into(), cx).gap(px(2.)).pr(px(6.)).border_b_1().border_color(LINE_SOFT).hover(|s| s.bg(ACCENT_SOFT))
         .when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().top_0().bottom_0().left_0().w(px(2.)).bg(ACCENT)))
-        .child(div().flex().flex_1().min_w_0().items_center().gap(px(8.)).children(l.inside))
+        .child(div().flex().flex_col().flex_1().min_w_0().child(div().flex().min_w_0().items_center().gap(px(8.)).children(l.inside)).children(under))
         .child(div().relative().flex().flex_none().items_center().gap(px(2.)).children(on_hover).children(l.always))
         .on_click(cx.listener(move |h: &mut H, e: &ClickEvent, w, cx| {
             let m = e.modifiers();
@@ -306,7 +314,7 @@ fn field_row<H: Host>(h: &mut H, r: &Row, w: &mut Window, cx: &mut Context<H>) -
     let s = h.saved();
     let moves = s.tree.editing.as_ref().is_some_and(|e| e.kind == Kind::Move);
     let lit = s.field.read(cx).is_focused(w);
-    div().flex().flex_none().items_center().gap(px(6.)).h(height(&r.at)).pl(px(PAD + r.depth as f32 * STEP)).pr(px(PAD)).child(div().flex_none().text_size(XS).text_color(FAINT).child(if moves { "Folder" } else { "Name" }))
+    div().flex().flex_none().items_center().gap(px(6.)).h(height(&r.at, H::ROW)).pl(px(PAD + r.depth as f32 * STEP)).pr(px(PAD)).child(div().flex_none().text_size(XS).text_color(FAINT).child(if moves { "Folder" } else { "Name" }))
         .child(well(lit).relative().flex().flex_1().min_w_0().items_center().h(crate::look::tall(22.)).px(px(6.)).children(spot(|| "saved-field")).child(s.under.mark()).child(div().flex_1().min_w_0().child(s.field.clone())))
         .into_any_element()
 }

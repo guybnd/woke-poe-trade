@@ -7,6 +7,7 @@ use crate::costs::{self, Stage};
 use crate::defences::{self, Needs};
 use crate::live;
 use crate::open::{Open, With};
+use crate::others::{self, Others};
 use crate::passives::{Kind, Passives};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -14,6 +15,7 @@ use std::sync::Arc;
 use woke_base::names::by_name;
 use woke_core::GameData;
 use woke_feature::{Asked, Cx, Feature, Lane, Played, topics};
+use woke_net::prices::units::{PriceUnit, Rates};
 use woke_pob::Entry;
 use woke_pob::gems::Gems2;
 use woke_pob::in_use::{Live, Progress, state_of};
@@ -92,6 +94,9 @@ pub struct Shown {
     pub gems2: Option<Arc<Gems2>>,
     /// Of the one that's looked at, while its gear is on screen.
     pub costs: Option<Arc<Vec<Stage>>>,
+    pub rates: Rates,
+    /// What other tools keep of a build.
+    pub others: Others,
     pub importing: bool,
     /// How the last import went: how many there were, where it was saved or what was wrong.
     pub imported: (u32, Option<Result<String, String>>),
@@ -161,6 +166,15 @@ pub enum Do {
     Notes(String, String),
     /// Its folder of trade searches.
     Trades(String, Option<String>),
+    /// One of the loot filter's rules for the build in use.
+    Rule(&'static str, bool),
+    /// Its name and text, for the build's folder in the Regex library.
+    AddRegex(String, String, String),
+    RemoveRegex(String, i64),
+    /// Typed into the game's stash search.
+    SearchStash(String),
+    /// The Jewel searcher on this build's: Forbidden Flame and Flesh, or Megalomaniac.
+    JewelSearch(String, bool),
     /// One of the window's own settings, in both games.
     Set(&'static str, Value),
     /// What is on screen of the build that's looked at: what it costs, and your character against it.
@@ -180,6 +194,7 @@ enum Undo {
     /// First gone first.
     Remove(Vec<(String, String, Named)>),
     Follow(Followed),
+    Regex(others::Gone),
 }
 /// A build's file moved, and the folder it was in.
 #[derive(Clone)]
@@ -232,6 +247,9 @@ pub struct Builds {
     imported: (u32, Option<Result<String, String>>),
     rename: Option<(u32, i64)>,
     trouble: Option<String>,
+    others: Others,
+    unit: PriceUnit,
+    rates: Rates,
     notes: u32,
     note: Option<Said>,
 }
@@ -244,7 +262,7 @@ impl Builds {
         Builds {
             outside, poe2: false, tool: Arc::default(), campaign: Value::Null, me: Me::default(), dir: String::new(), entries: vec![], builds: Arc::default(), ids: HashMap::new(), last_id: 0, read: false, loading: false, error: None,
             picked: None, kept: vec![], unread: HashMap::new(), look: None, in_use: None, opening: false, waits: false, passives: None, no_passives: None, reading_passives: false, free: Arc::default(), gems2: None, needs: None,
-            character: Character::default(), live_saved: 0., hint: None, want: (false, false, false), costs: None, asked: 0, importing: false, imported: (0, None), rename: None, trouble: None, notes: 0, note: None,
+            character: Character::default(), live_saved: 0., hint: None, want: (false, false, false), costs: None, asked: 0, importing: false, imported: (0, None), rename: None, trouble: None, others: Others::default(), unit: PriceUnit::default(), rates: Rates::default(), notes: 0, note: None,
         }
     }
     fn mine(&self) -> &Value { mine(&self.tool, self.poe2) }
@@ -269,6 +287,7 @@ impl Builds {
         out
     }
     fn look_at_settings(&mut self, cx: &mut Cx<Self>) {
+        self.look_at_others(cx);
         let (tool, campaign) = (cx.tool(KIND), cx.tool(CAMPAIGN));
         if tool == *self.tool && campaign == self.campaign { return }
         let (dir, active) = (self.mine()["buildsDir"].clone(), self.active());
@@ -289,6 +308,13 @@ impl Builds {
         }
         self.ask_character(false, cx);
         cx.changed();
+    }
+
+    fn look_at_others(&mut self, cx: &mut Cx<Self>) {
+        let (settings, game) = (cx.settings(), cx.played().game);
+        let unit = woke_choices::unit(&settings, self.poe2);
+        if unit != self.unit { (self.unit, self.rates) = (unit, cx.prices().rates(unit)); cx.changed() }
+        if let Some(o) = self.others.read(&settings, game) { self.others = o; cx.changed() }
     }
 
     // ---- the folder ----
@@ -657,6 +683,7 @@ impl Builds {
             }, cx),
             // Last first: each put its place down after the ones before it had gone.
             Undo::Remove(gone) => self.each("pob-restore", gone.into_iter().rev().map(|(rel, xml, was)| (json!({ "relPath": rel, "xml": xml }), was)).collect(), true, vec![], |f, was: &Named, _, cx| { f.save(cx, |w| was.put_back(w)); }, |f, _, cx| f.refresh(cx), cx),
+            Undo::Regex(g) => { let poe2 = self.poe2; cx.change(|s| others::put_back(s, poe2, g)); self.look_at_settings(cx) }
             Undo::Follow(f) => { self.save(cx, |w| change::unuse(w, f)); }
         }
     }
@@ -722,7 +749,7 @@ impl Feature for Builds {
         Shown {
             poe2: self.poe2, tool: self.tool.clone(), dir: self.dir.clone(), builds: self.builds.clone(), error: self.error.clone(), loading: self.loading, picked: self.look.clone(), in_use: self.in_use.clone(), me: self.me.clone(),
             got: got.is_object().then(|| Arc::new(words(&got["gemsGot"]).into_iter().collect())), character: self.character.clone(), passives: self.passives.clone(), no_passives: self.no_passives.clone(), gems2: self.gems2.clone(),
-            costs: self.costs.clone(), importing: self.importing, imported: self.imported.clone(), rename: self.rename, trouble: self.trouble.clone(),
+            costs: self.costs.clone(), rates: self.rates, others: self.others.clone(), importing: self.importing, imported: self.imported.clone(), rename: self.rename, trouble: self.trouble.clone(),
             note: self.note.as_ref().map(|s| Note { n: s.n, text: s.text.clone(), undo: s.undo.is_some(), over_game: s.over_game }),
         }
     }
@@ -734,7 +761,7 @@ impl Feature for Builds {
         *self = Builds { notes, imported: (imported, None), want: self.want, last_id: self.last_id, ..Builds::new(outside) };
         self.start_game(cx);
     }
-    fn prices(&mut self, cx: &mut Cx<Self>) { self.price(cx); self.compare(cx); cx.changed() }
+    fn prices(&mut self, cx: &mut Cx<Self>) { self.rates = cx.prices().rates(self.unit); self.price(cx); self.compare(cx); cx.changed() }
     fn told(&mut self, topic: &str, data: &Value, cx: &mut Cx<Self>) {
         match topic {
             topics::ITEM => self.again(cx),
@@ -802,6 +829,26 @@ impl Feature for Builds {
                 if was.0 != costs { self.price(cx) }
                 if was.1 != character { self.compare(cx) }
                 cx.changed();
+            }
+            Do::Rule(key, on) => { let poe2 = self.poe2; cx.change_tool(others::FILTER, |w| others::set_rule(w, poe2, key, on)); self.look_at_settings(cx) }
+            Do::AddRegex(rel, name, text) => {
+                let (poe2, mut said) = (self.poe2, Ok(()));
+                cx.change(|s| said = others::add_regex(s, poe2, &rel, &name, &text));
+                if let Err(e) = said { self.say(e, None, cx) }
+                self.look_at_settings(cx)
+            }
+            Do::RemoveRegex(rel, id) => {
+                let (poe2, mut gone) = (self.poe2, None);
+                let name = self.others.regexes(&rel).into_iter().find(|r| r.id == id).map(|r| r.shown().to_string()).unwrap_or_default();
+                cx.change(|s| gone = others::remove_regex(s, poe2, &rel, id));
+                if let Some(g) = gone { self.say(format!("Removed \"{name}\" from the Regex library"), Some(Undo::Regex(g)), cx) }
+                self.look_at_settings(cx)
+            }
+            Do::SearchStash(text) => cx.search_stash(&text),
+            Do::JewelSearch(rel, forbidden) => {
+                let mut kind = "";
+                cx.change(|s| kind = others::jewel_search(s, &rel, forbidden));
+                cx.open(kind, Value::Null)
             }
             Do::ReadCharacter => if self.poe2 { self.character.pending = true; self.refresh(cx) } else { self.ask_character(true, cx) },
             Do::IsMe(rel) => { cx.change_tool(KIND, |w| w["poe2CharacterBuild"] = rel.into()); self.look_at_settings(cx); self.look_for_import(cx) }

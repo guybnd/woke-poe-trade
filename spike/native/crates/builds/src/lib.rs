@@ -11,5 +11,6 @@ pub mod feature;
 pub mod jewels;
 pub mod live;
 pub mod open;
+pub mod others;
 pub mod passives;
 pub mod totals;
