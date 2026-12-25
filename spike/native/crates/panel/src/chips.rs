@@ -217,7 +217,7 @@ pub(crate) struct Folds { file: PathBuf, shut: Mutex<BTreeSet<String>> }
 impl Folds {
     pub fn open(kept: &Path) -> Folds {
         let file = kept.join("folded.json");
-        let shut = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let shut = woke_base::file::load(&file, |b| serde_json::from_slice(b).ok()).unwrap_or_default();
         Folds { file, shut: Mutex::new(shut) }
     }
     pub fn is_open(&self, id: &str) -> bool { self.shut.lock().is_ok_and(|s| !s.contains(id)) }

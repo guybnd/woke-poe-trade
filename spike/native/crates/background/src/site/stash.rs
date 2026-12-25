@@ -16,6 +16,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use woke_net::http::Request;
 use woke_net::js::encode_uri_component;
 use woke_net::session::{Account, read_account};
+use woke_base::sync::{Anyway, on_panic};
 
 /// A section whose count stayed the same is read again after this anyway: one
 /// map swapped for another keeps the count.
@@ -129,26 +130,26 @@ impl Stash {
     }
 
     pub fn league(&self) -> Option<String> {
-        self.state.lock().unwrap().league.clone()
+        self.state.lock().anyway().league.clone()
     }
     /// Who the site says is signed in.
     pub fn account(&self) -> Option<String> {
-        self.state.lock().unwrap().account.clone()
+        self.state.lock().anyway().account.clone()
     }
     pub fn any_account(&self) -> Option<String> {
-        let st = self.state.lock().unwrap();
+        let st = self.state.lock().anyway();
         st.account.clone().or_else(|| st.fallback.clone())
     }
     pub fn set_fallback(&self, name: Option<String>) {
-        self.state.lock().unwrap().fallback = name;
+        self.state.lock().anyway().fallback = name;
     }
     pub fn status(&self) -> Value {
-        self.state.lock().unwrap().status.json()
+        self.state.lock().anyway().status.json()
     }
 
     fn set(&self, r: &Reader, change: impl FnOnce(&mut Status)) {
         let shown = {
-            let mut st = self.state.lock().unwrap();
+            let mut st = self.state.lock().anyway();
             change(&mut st.status);
             st.status.json()
         };
@@ -173,7 +174,7 @@ impl Stash {
 
     pub fn set_league(&self, r: &Reader, league: Option<String>) {
         {
-            let mut st = self.state.lock().unwrap();
+            let mut st = self.state.lock().anyway();
             if st.league == league {
                 return;
             }
@@ -193,7 +194,7 @@ impl Stash {
     /// The saved account, before the site has said.
     pub fn restore(&self, r: &Reader, account: String) {
         {
-            let mut st = self.state.lock().unwrap();
+            let mut st = self.state.lock().anyway();
             if st.account.is_some() {
                 return;
             }
@@ -204,7 +205,7 @@ impl Stash {
 
     pub fn signed_out(&self, r: &Reader) {
         {
-            let mut st = self.state.lock().unwrap();
+            let mut st = self.state.lock().anyway();
             st.account = None;
             st.sign_outs += 1;
         }
@@ -213,14 +214,14 @@ impl Stash {
 
     /// Who it is, before anybody hears of it: `signed_in` tells.
     pub fn name(&self, account: &str) {
-        self.state.lock().unwrap().account = Some(account.into());
+        self.state.lock().anyway().account = Some(account.into());
     }
 
     pub fn signed_in(&self, r: &Reader, account: &str) {
         if !r.site.live() {
             return;
         }
-        self.state.lock().unwrap().account = Some(account.into());
+        self.state.lock().anyway().account = Some(account.into());
         self.set(r, |s| {
             s.account = Some(account.into());
             s.error = s.error.take().filter(|e| e.kind != "signed-out");
@@ -242,16 +243,16 @@ impl Stash {
         let limiter = if map { &self.map_limiter } else { &self.limiter };
         let on = || if r.site.live() { Ok(()) } else { Err(stop("failed", OFF)) };
         on()?;
-        let wait = limiter.lock().unwrap().delay(r.site.now());
+        let wait = limiter.lock().anyway().delay(r.site.now());
         if wait > MAX_WAIT_MS {
             return Err(End::Stop(Fail::new("rate-limited", SLOW).until(r.site.now() + wait)));
         }
         r.site.sleep(wait);
         on()?;
-        limiter.lock().unwrap().record(r.site.now());
+        limiter.lock().anyway().record(r.site.now());
         let reply = r.site.send(Request::get(SITE, path))?;
         let blocked = {
-            let mut l = limiter.lock().unwrap();
+            let mut l = limiter.lock().anyway();
             l.update(reply.status, &reply.headers, r.site.now());
             l.blocked_until
         };
@@ -321,10 +322,10 @@ impl Stash {
         let mut account = self.account();
         if account.is_none() {
             let reply = r.site.ask_account()?;
-            self.limiter.lock().unwrap().update(reply.status, &reply.headers, r.site.now());
+            self.limiter.lock().anyway().update(reply.status, &reply.headers, r.site.now());
             let said = read_account(reply.status, &reply.body);
             {
-                let mut st = self.state.lock().unwrap();
+                let mut st = self.state.lock().anyway();
                 if st.sign_outs != sign_outs {
                     return Err(stop("signed-out", SIGNED_OUT));
                 }
@@ -339,19 +340,19 @@ impl Stash {
                     s.error = s.error.take().filter(|e| e.kind != "signed-out");
                 });
                 account = Some(name);
-            } else if self.state.lock().unwrap().fallback.is_none() && r.login.is_good() {
+            } else if self.state.lock().anyway().fallback.is_none() && r.login.is_good() {
                 // The site was busy, and never said it is over.
-                let blocked = self.limiter.lock().unwrap().blocked_until;
+                let blocked = self.limiter.lock().anyway().blocked_until;
                 return Err(if reply.status == 429 { End::Stop(Fail::new("rate-limited", SLOW).until(blocked)) } else { stop("failed", super::NO_ANSWER) });
             }
         }
-        account.or_else(|| self.state.lock().unwrap().fallback.clone()).ok_or_else(|| stop("signed-out", SIGNED_OUT))
+        account.or_else(|| self.state.lock().anyway().fallback.clone()).ok_or_else(|| stop("signed-out", SIGNED_OUT))
     }
 
     /// The league's tabs, remove-only ones aside, in one call. Inside: why not.
     pub fn list_tabs(&self, r: &Reader) -> Result<Result<(String, Vec<Value>), String>, String> {
         let (league, sign_outs) = {
-            let st = self.state.lock().unwrap();
+            let st = self.state.lock().anyway();
             (st.league.clone(), st.sign_outs)
         };
         let Some(league) = league else { return Ok(Err("No league set.".into())) };
@@ -381,12 +382,12 @@ impl Stash {
 
     /// Entering the hideout: a quiet read when one is due.
     pub fn quiet_due(&self, now: f64) -> bool {
-        let st = self.state.lock().unwrap();
+        let st = self.state.lock().anyway();
         let error = st.status.error.as_ref();
         if st.league.is_none() || st.running || error.is_some_and(|e| e.kind == "signed-out" || e.retry_at.is_some_and(|at| at > now)) {
             return false;
         }
-        let mut last = self.last_quiet.lock().unwrap();
+        let mut last = self.last_quiet.lock().anyway();
         if now - st.status.last_read.unwrap_or(0.).max(*last) < AUTO_EVERY_MS {
             return false;
         }
@@ -398,19 +399,27 @@ impl Stash {
     /// way answers for this one too.
     pub fn read(&self, r: &Reader, quiet: bool) -> Value {
         {
-            let mut st = self.state.lock().unwrap();
+            let mut st = self.state.lock().anyway();
             if !r.site.live() {
                 return st.status.json();
             }
             if st.running {
-                st = self.done.wait_while(st, |st| st.running).unwrap();
+                st = self.done.wait_while(st, |st| st.running).anyway();
                 return st.answer.clone();
             }
             st.running = true;
         }
+        let ended = on_panic(|| {
+            let mut st = self.state.lock().anyway();
+            (st.status.running, st.status.progress, st.status.error) = (false, None, Some(Fail::new("failed", super::BROKE)));
+            (st.answer, st.running) = (st.status.json(), false);
+            drop(st);
+            self.done.notify_all();
+        });
         self.run(r, quiet);
+        drop(ended);
         let answer = {
-            let mut st = self.state.lock().unwrap();
+            let mut st = self.state.lock().anyway();
             st.answer = st.status.json();
             st.running = false;
             st.answer.clone()
@@ -421,12 +430,12 @@ impl Stash {
 
     /// The last read's error, for the log.
     pub fn error(&self) -> Option<Fail> {
-        self.state.lock().unwrap().status.error.clone()
+        self.state.lock().anyway().status.error.clone()
     }
 
     fn run(&self, r: &Reader, quiet: bool) {
         let (league, sign_outs) = {
-            let st = self.state.lock().unwrap();
+            let st = self.state.lock().anyway();
             (st.league.clone(), st.sign_outs)
         };
         let Some(league) = league else {
@@ -445,7 +454,7 @@ impl Stash {
             Err(End::Threw(e)) => Some(Fail::new("failed", &e)),
         };
         if error.as_ref().is_some_and(|e| e.kind == "signed-out") {
-            let mut st = self.state.lock().unwrap();
+            let mut st = self.state.lock().anyway();
             if st.sign_outs == sign_outs {
                 st.account = None;
             }
@@ -555,7 +564,7 @@ struct Run<'a> {
 
 impl Run<'_> {
     fn stale(&self) -> bool {
-        let st = self.stash.state.lock().unwrap();
+        let st = self.stash.state.lock().anyway();
         st.league.as_deref() != Some(self.league) || st.sign_outs != self.sign_outs
     }
 

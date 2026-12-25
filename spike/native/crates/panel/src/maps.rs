@@ -55,7 +55,7 @@ impl Store {
     pub fn open(kept: &Path, data: &Path) -> Store {
         Store {
             set: Mutex::default(), tell: OnceLock::new(),
-            folds: Mutex::new(serde_json::from_slice(&bytes(kept.join("folds.json"))).unwrap_or_default()),
+            folds: Mutex::new(woke_base::file::load(&kept.join("folds.json"), |b| serde_json::from_slice(b).ok()).unwrap_or_default()),
             kept: kept.into(), data: data.into(), waystone: OnceLock::new(), remnants: OnceLock::new(), vaults: OnceLock::new(),
         }
     }

@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{Receiver, Sender};
 use woke_net::http::{Headers, Request};
 use woke_net::js::encode_uri_component;
+use woke_base::sync::{Anyway, on_panic};
 
 /// Quiet syncs, between maps.
 const AUTO_EVERY_MS: f64 = 60. * 60_000.;
@@ -418,28 +419,28 @@ impl Poe2 {
 
     /// The switch: off ends a sync at its next call, on again before that lets it go on.
     pub fn cancel(&self, off: bool) {
-        self.state.lock().unwrap().cancelled = off;
+        self.state.lock().anyway().cancelled = off;
     }
     /// Ends a sync under way at its next call, with what it read kept, and
     /// starts no other.
     pub fn leave(&self) {
-        self.state.lock().unwrap().over = true;
+        self.state.lock().anyway().over = true;
     }
     pub fn signed_out(&self) {
-        self.state.lock().unwrap().logged_out = true;
+        self.state.lock().anyway().logged_out = true;
     }
     pub fn pause(&self, until: f64) {
-        self.times.lock().unwrap().pause_end = until;
+        self.times.lock().anyway().pause_end = until;
     }
     pub fn paused_until(&self, now: f64) -> Option<f64> {
-        Some(self.times.lock().unwrap().pause_end).filter(|end| *end > now)
+        Some(self.times.lock().anyway().pause_end).filter(|end| *end > now)
     }
 
     /// The player's own trade calls say what the site counts.
     pub fn on_trade(&self, kind: TradeKind, status: u16, headers: &Headers, now: f64) {
         match kind {
-            TradeKind::Search => self.search.lock().unwrap().update(status, headers, now),
-            TradeKind::Fetch => self.fetch.lock().unwrap().update(status, headers, now),
+            TradeKind::Search => self.search.lock().anyway().update(status, headers, now),
+            TradeKind::Fetch => self.fetch.lock().anyway().update(status, headers, now),
             TradeKind::Other => {}
         }
     }
@@ -449,7 +450,7 @@ impl Poe2 {
     }
 
     fn gate(&self) -> Gate {
-        let mut st = self.state.lock().unwrap();
+        let mut st = self.state.lock().anyway();
         *st.gate.get_or_insert_with(|| {
             let g = std::fs::read(self.dir.join("_last-sync.json")).ok().and_then(|b| parse(&b).ok()).unwrap_or_default();
             Gate { at: g["at"].as_f64().unwrap_or(0.), retry_at: g["retryAt"].as_f64().unwrap_or(0.) }
@@ -459,7 +460,7 @@ impl Poe2 {
     fn set_gate(&self, at: f64, retry_at: Option<f64>) {
         let old = self.gate();
         let g = Gate { at, retry_at: retry_at.unwrap_or(old.retry_at) };
-        self.state.lock().unwrap().gate = Some(g);
+        self.state.lock().anyway().gate = Some(g);
         let _one = self.writing.wait();
         let _ = write(&self.dir.join("_last-sync.json"), &text(&json!({ "at": jn(g.at), "retryAt": jn(g.retry_at) })));
     }
@@ -468,7 +469,7 @@ impl Poe2 {
     /// site's "slow down" ends. A time still to come was saved by a clock
     /// that was ahead.
     fn next_sync(&self, read_at: Option<f64>, g: Gate, now: f64) -> f64 {
-        let last = if self.state.lock().unwrap().status.running { now } else { [g.at, read_at.unwrap_or(0.)].into_iter().filter(|t| *t <= now).fold(0., f64::max) };
+        let last = if self.state.lock().anyway().status.running { now } else { [g.at, read_at.unwrap_or(0.)].into_iter().filter(|t| *t <= now).fold(0., f64::max) };
         (last + MANUAL_GAP_MS).max(g.retry_at)
     }
     fn next_sync_at(&self, read_at: Option<f64>, now: f64) -> Value {
@@ -496,7 +497,7 @@ impl Poe2 {
     }
 
     pub fn status(&self, league: &str) -> Status {
-        let st = self.state.lock().unwrap();
+        let st = self.state.lock().anyway();
         if st.status_league.as_deref() == Some(league) { st.status.clone() } else { Status::default() }
     }
 
@@ -550,7 +551,7 @@ impl Poe2 {
     }
 
     fn change(&self, league: &str, change: impl FnOnce(&mut Status)) {
-        let mut st = self.state.lock().unwrap();
+        let mut st = self.state.lock().anyway();
         if st.status_league.as_deref() != Some(league) {
             st.status = Status::default();
             st.status_league = Some(league.into());
@@ -564,7 +565,7 @@ impl Poe2 {
         let mut out = Map::new();
         out.insert("league".into(), league.into());
         out.insert("statusOnly".into(), true.into());
-        let status = self.state.lock().unwrap().status.clone();
+        let status = self.state.lock().anyway().status.clone();
         status.put(&mut out, status.error.as_ref());
         out.insert("nextSyncAt".into(), self.next_sync_at(None, r.site.now()));
         r.site.event("poe2-stash", out.into());
@@ -573,21 +574,31 @@ impl Poe2 {
     /// Whether a sync is due, and if so says it has begun. `run` does it.
     pub fn begin(&self, r: &Reader, league: &str, account: &str, manual: bool) -> bool {
         {
-            let mut st = self.state.lock().unwrap();
+            let mut st = self.state.lock().anyway();
             let now = r.site.now();
-            let t = self.times.lock().unwrap();
+            let t = self.times.lock().anyway();
             if !r.site.live() || st.over || st.running.is_some() || st.starting || t.pause_end > now || !manual && now - t.last_auto < AUTO_EVERY_MS {
                 return false;
             }
             st.starting = true;
         }
+        let ended = on_panic(|| self.broke());
         let due = self.due(r, league, account, manual);
         if due {
             self.set_gate(r.site.now(), None);
             self.progress(r, league, |_| {});
         }
-        self.state.lock().unwrap().starting = false;
+        drop(ended);
+        self.state.lock().anyway().starting = false;
         due
+    }
+
+    /// A sync that ended in a panic isn't under way.
+    fn broke(&self) {
+        let mut st = self.state.lock().anyway();
+        (st.starting, st.running) = (false, None);
+        (st.status.running, st.status.phase, st.status.progress) = (false, None, None);
+        st.status.error = Some(Fail::new("failed", super::BROKE));
     }
 
     fn due(&self, r: &Reader, league: &str, account: &str, manual: bool) -> bool {
@@ -596,8 +607,8 @@ impl Poe2 {
         if !r.site.live() || now < g.retry_at || manual && now < self.next_sync(read_at, g, now) {
             return false;
         }
-        let mut st = self.state.lock().unwrap();
-        let mut t = self.times.lock().unwrap();
+        let mut st = self.state.lock().anyway();
+        let mut t = self.times.lock().anyway();
         // After a restart the hour runs from the last sync the file knows.
         if !manual && t.last_auto == 0. && g.at <= now && now - g.at < AUTO_EVERY_MS {
             return false;
@@ -613,8 +624,10 @@ impl Poe2 {
     /// The sync `begin` said is due. Takes minutes.
     /// `opened` hears when the saved stash was read, or couldn't be.
     pub fn run(&self, r: &Reader, league: &str, account: &str, opened: Sender<()>) {
+        let ended = on_panic(|| self.broke());
         let done = self.sync(r, league, account, opened);
-        self.state.lock().unwrap().running = None;
+        drop(ended);
+        self.state.lock().anyway().running = None;
         if let Ok(v) = parse(done.as_bytes()) {
             r.site.event("poe2-stash", v);
         }
@@ -631,7 +644,7 @@ impl Poe2 {
                     st.error = Some(Fail::new("failed", "Couldn't read the stash file. Try again in a moment."));
                 });
                 // Nothing was asked of the site: this one doesn't count.
-                let before = self.state.lock().unwrap().gate_before;
+                let before = self.state.lock().anyway().gate_before;
                 self.set_gate(before, None);
                 drop(opened);
                 return self.reply(r, league, Some(account), None);
@@ -685,7 +698,7 @@ impl Poe2 {
             r.site.log(&format!("warn [poe2-stash] couldn't save: Error: {e}"));
             error.get_or_insert_with(|| Fail::new("failed", "Couldn't save the stash file. Try again in a moment."));
         }
-        if self.state.lock().unwrap().over {
+        if self.state.lock().anyway().over {
             // Nobody switched it off, and nothing went wrong.
             error = None;
         }
@@ -702,7 +715,7 @@ impl Poe2 {
         self.change(league, |st| {
             (st.running, st.phase, st.progress, st.waiting, st.unseen, st.error, st.resume_at) = (false, None, None, waiting, unseen, error, Some(None));
         });
-        let status = self.state.lock().unwrap().status.clone();
+        let status = self.state.lock().anyway().status.clone();
         let file = text(&std::mem::take(&mut sync.cache));
         {
             let parts = serde_json::from_str::<File>(&file).map_or(Parts { read_at: None, items: None }, |f| Parts::of(&file, &f));
@@ -780,7 +793,7 @@ impl Sync<'_> {
     }
 
     fn tell_resume(&mut self, at: Option<f64>) {
-        if self.p.state.lock().unwrap().status.resume_at.flatten() == at {
+        if self.p.state.lock().anyway().status.resume_at.flatten() == at {
             return;
         }
         self.p.progress(self.r, self.league, |st| st.resume_at = Some(at));
@@ -798,8 +811,8 @@ impl Sync<'_> {
         loop {
             let now = r.site.now();
             {
-                let st = p.state.lock().unwrap();
-                if self.p.times.lock().unwrap().pause_end > now {
+                let st = p.state.lock().anyway();
+                if self.p.times.lock().anyway().pause_end > now {
                     return Err(Fail::new("busy", PAUSED));
                 }
                 if !r.site.live() || st.cancelled || st.over {
@@ -810,7 +823,7 @@ impl Sync<'_> {
                 }
             }
             let (limit, blocked) = {
-                let l = limiter.lock().unwrap();
+                let l = limiter.lock().anyway();
                 (l.delay(now), l.blocked_until)
             };
             if limit > 0. {
@@ -837,10 +850,10 @@ impl Sync<'_> {
             r.site.sleep(wait.min(5000.));
         }
         self.tell_resume(None);
-        limiter.lock().unwrap().record(r.site.now());
+        limiter.lock().anyway().record(r.site.now());
         let reply = r.site.send(req).map_err(|e| Fail::new("failed", &e))?;
         let blocked = {
-            let mut l = limiter.lock().unwrap();
+            let mut l = limiter.lock().anyway();
             l.update(reply.status, &reply.headers, r.site.now());
             l.blocked_until
         };

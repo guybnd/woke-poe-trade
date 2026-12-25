@@ -49,3 +49,13 @@ test("only one thread asks for what waits for the overlay's window", () => {
   const odd = files.flatMap(f => fs.readFileSync(f, 'utf8').split('\n').map(l => l.replace(/\/\/.*/, '')).filter(l => waits.test(l) && !(f.endsWith('catcher.rs') && /hwnd\(window\)|Attributes\(w,/.test(l))))
   assert.deepEqual(odd, [])
 })
+
+// A panic costs the part it was in. With `unwrap` every later user of the same lock would fall over it too
+// (WOKEPOET-1184): `woke_base::lock(&m)`, or `.anyway()` on what a lock or a wait gives.
+test('no lock stays broken after a panic', () => {
+  const odd = code('crates').filter(f => /[\\/]src[\\/]/.test(f) && !/[\\/](?:made-up|testing\.rs)/.test(f)).flatMap(f => {
+    const text = fs.readFileSync(f, 'utf8').split(/^\s*#\[cfg\(test\)\]\s*\n\s*(?:pub(?:\([a-z]+\))? )?mod /m)[0].replace(/\/\/.*/g, '')
+    return [...text.matchAll(/\.lock\(\)\s*\.(?:unwrap|expect)\(/g)].map(() => path.relative(NATIVE, f))
+  })
+  assert.deepEqual(odd, [])
+})

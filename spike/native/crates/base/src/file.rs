@@ -3,6 +3,7 @@
 use std::fs::File;
 use std::io::{self, BufWriter, ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::Duration;
 
 /// Where somebody waits for the answer, and where nobody does. In ms.
@@ -55,7 +56,11 @@ pub fn whole(file: &Path, how: &How, each: impl FnOnce(&mut BufWriter<File>) -> 
     put().inspect_err(|_| { let _ = std::fs::remove_file(how.beside); })
 }
 
+/// Files that were there and couldn't be read: `keep` and `cache` leave them alone until `read` works again.
+static UNREAD: Mutex<Vec<PathBuf>> = Mutex::new(vec![]);
+
 fn put(file: &Path, bytes: &[u8], flush: bool) -> io::Result<()> {
+    if crate::lock(&UNREAD).iter().any(|f| f == file) { return Err(io::Error::other("not written over: what is in it couldn't be read")) }
     if let Some(dir) = file.parent() { std::fs::create_dir_all(dir)? }
     whole(file, &How { beside: &beside(file, ".tmp"), waits: SHORT, flush }, |f| f.write_all(bytes)).map_err(|e| e.1)
 }
@@ -67,8 +72,22 @@ pub fn cache(file: &Path, bytes: &[u8]) -> io::Result<()> { put(file, bytes, fal
 /// None only when there is no such file: whoever writes over one that couldn't
 /// be read loses what is in it.
 pub fn read(file: &Path) -> io::Result<Option<Vec<u8>>> {
-    match patient(SHORT, || std::fs::read(file)) { Err(e) if e.kind() == ErrorKind::NotFound => Ok(None), r => r.map(Some) }
+    let read = match patient(SHORT, || std::fs::read(file)) { Err(e) if e.kind() == ErrorKind::NotFound => Ok(None), r => r.map(Some) };
+    let mut unread = crate::lock(&UNREAD);
+    unread.retain(|f| f != file);
+    if read.is_err() { unread.push(file.into()) }
+    read
 }
+/// The same, and what is in it. A damaged one, of which `parse` makes nothing, is put aside for the player: None.
+pub fn strict<T>(file: &Path, parse: impl FnOnce(&[u8]) -> Option<T>) -> io::Result<Option<T>> {
+    let Some(bytes) = read(file)? else { return Ok(None) };
+    let what = parse(&bytes);
+    if what.is_none() { std::fs::rename(file, broken(file)).inspect_err(|_| crate::lock(&UNREAD).push(file.into()))? }
+    Ok(what)
+}
+/// What a store starts with: `file::load(&file, |b| serde_json::from_slice(b).ok())`. None: nothing kept
+/// yet, or not to be read now. Then `keep` and `cache` don't write over it, so a store needs no care of its own.
+pub fn load<T>(file: &Path, parse: impl FnOnce(&[u8]) -> Option<T>) -> Option<T> { strict(file, parse).ok().flatten() }
 
 #[cfg(test)]
 mod tests {
@@ -111,6 +130,29 @@ mod tests {
         assert_eq!(whole(&f, &How { beside: &d.join("none/half"), ..how }, |w| w.write_all(b"x")).unwrap_err().0, Call::Open);
         assert!(read(&d.join("folder")).is_err());
         assert_eq!(names(&d), ["a.json", "folder"]);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn one_that_cannot_be_read_is_left_alone() {
+        let d = dir("unread");
+        let f = d.join("a.json");
+        let text = |b: &[u8]| std::str::from_utf8(b).ok().filter(|t| t.starts_with('{')).map(String::from);
+        assert_eq!(load(&f, text), None);
+        keep(&f, b"{1}").unwrap();
+        // A folder there can't be read, as a file that another program holds.
+        let away = d.join("away");
+        std::fs::rename(&f, &away).unwrap();
+        std::fs::create_dir(&f).unwrap();
+        assert_eq!(load(&f, text), None);
+        std::fs::remove_dir(&f).unwrap();
+        std::fs::rename(&away, &f).unwrap();
+        assert!(keep(&f, b"{}").is_err() && cache(&f, b"{}").is_err());
+        assert_eq!(load(&f, text).as_deref(), Some("{1}"));
+        keep(&f, b"half").unwrap();
+        assert_eq!((load(&f, text), f.exists()), (None, false));
+        keep(&f, b"{2}").unwrap();
+        let all = names(&d);
+        assert!(all.len() == 2 && all[1].starts_with("a.json.broken-") && std::fs::read(d.join(&all[1])).unwrap() == b"half", "{all:?}");
         std::fs::remove_dir_all(d).unwrap();
     }
     #[test]

@@ -95,7 +95,7 @@ impl Folds {
     /// `kept`: the app's own folder.
     pub fn open(kept: &Path) -> Folds {
         let file = kept.join("side-folds.json");
-        let kept = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let kept = woke_base::file::load(&file, |b| serde_json::from_slice(b).ok()).unwrap_or_default();
         Folds { file, kept: Mutex::new(kept) }
     }
     fn get(&self, key: &str) -> Option<bool> { self.kept.lock().ok()?.get(key).copied() }

@@ -8,6 +8,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use woke_base::sync::Anyway;
 
 /// ipc/KeyToCode.ts, as the game numbers its keys.
 const KEYS: &[(u16, &str)] = &[
@@ -198,19 +199,19 @@ impl GameConfig {
 
     /// The file in use. None: not found, or it couldn't be read.
     pub fn path(&self) -> Option<String> {
-        self.state.lock().unwrap().actual.clone()
+        self.state.lock().anyway().actual.clone()
     }
     pub fn binds(&self) -> Vec<Bind> {
-        self.state.lock().unwrap().binds.clone()
+        self.state.lock().anyway().binds.clone()
     }
     /// The key that shows an item's advanced descriptions, None when unknown
     /// (then it is the game's own default, Alt).
     pub fn show_mods_key(&self) -> Option<String> {
-        self.state.lock().unwrap().show_mods.clone()
+        self.state.lock().anyway().show_mods.clone()
     }
     /// True fullscreen, where no window can draw over the game.
     pub fn is_exclusive_fullscreen(&self) -> bool {
-        self.state.lock().unwrap().fullscreen
+        self.state.lock().anyway().fullscreen
     }
 
     fn log(&self, text: &str) {
@@ -240,10 +241,10 @@ impl GameConfig {
 
     fn take(&self, parsed: &Map<String, Value>) -> Result<(), ()> {
         let binds = binds(parsed).ok_or(())?;
-        self.state.lock().unwrap().binds = binds.clone();
+        self.state.lock().anyway().binds = binds.clone();
         let show_mods = self.hotkey_of(parsed.get("ACTION_KEYS").and_then(|k| k.get(SHOW_MODS)))?;
         let on = |key: &str| parsed.get("DISPLAY").is_some_and(|d| d[key] == true);
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         s.show_mods = show_mods;
         s.fullscreen = on("fullscreen") && !on("borderless_windowed_fullscreen");
         drop(s);
@@ -255,13 +256,13 @@ impl GameConfig {
     /// Reads the file saved in settings; an empty path finds it. The same path
     /// again does nothing.
     pub fn read(&self, path: &str, at: &Places, game: Game) {
-        let _one = self.reading.lock().unwrap();
+        let _one = self.reading.lock().anyway();
         self.read_now(path, at, game);
     }
 
     fn read_now(&self, path: &str, at: &Places, game: Game) {
         {
-            let mut s = self.state.lock().unwrap();
+            let mut s = self.state.lock().anyway();
             if s.game == Some(game) && s.wanted.as_deref() == Some(path) {
                 return;
             }
@@ -274,21 +275,21 @@ impl GameConfig {
         let file = if path.is_empty() { guess(&at.candidates(game)) } else { Some(path.into()) };
         let Some(file) = file else { return self.log("Failed to find game configuration file in the default location.") };
         match read_text(&file).map_err(|_| ()).and_then(|t| self.take(&parse(trim_start(&t)))) {
-            Ok(()) => self.state.lock().unwrap().actual = Some(file.to_string_lossy().into_owned()),
+            Ok(()) => self.state.lock().anyway().actual = Some(file.to_string_lossy().into_owned()),
             Err(()) => self.log("Failed to read game configuration file."),
         }
     }
 
     /// The game rewrites its file while it runs: call when it starts.
     pub fn refresh(&self, at: &Places, game: Game) {
-        let _one = self.reading.lock().unwrap();
-        let s = self.state.lock().unwrap().clone();
+        let _one = self.reading.lock().anyway();
+        let s = self.state.lock().anyway().clone();
         // The other game's: its own is read by `read`, which knows the path.
         if s.game.is_some_and(|g| g != game) { return }
         let Some(file) = s.actual else {
             // Not there at the start (the game's first run): look again.
             let Some(wanted) = s.wanted else { return };
-            self.state.lock().unwrap().wanted = None;
+            self.state.lock().anyway().wanted = None;
             return self.read_now(&wanted, at, game);
         };
         let done = read_text(Path::new(&file)).map_err(|_| ()).and_then(|t| {
@@ -298,7 +299,7 @@ impl GameConfig {
             let Some(keys) = parsed.get("ACTION_KEYS") else { return Ok(()) };
             self.take(&parsed)?;
             if keys[SHOW_MODS].is_null() {
-                self.state.lock().unwrap().show_mods = s.show_mods;
+                self.state.lock().anyway().show_mods = s.show_mods;
             }
             Ok(())
         });
