@@ -5,6 +5,7 @@
 pub mod art;
 pub mod client;
 pub mod cookies;
+pub mod dust;
 pub mod http;
 pub mod job;
 pub mod js;

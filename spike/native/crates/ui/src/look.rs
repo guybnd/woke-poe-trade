@@ -140,7 +140,7 @@ fn see_through(c: Rgba, a: f32) -> Rgba { Rgba { a: c.a * a, ..c } }
 fn surfaces(fade: f32) -> Vec<(Rgba, Rgba)> { SURFACES.iter().map(|c| (*c, see_through(*c, fade))).collect() }
 
 /// CSS's color-mix in sRGB, of two colours one can't see through.
-fn mix(a: Rgba, pct: f32, b: Rgba) -> Rgba {
+pub fn mix(a: Rgba, pct: f32, b: Rgba) -> Rgba {
     let f = |a: f32, b: f32| a * pct / 100. + b * (1. - pct / 100.);
     Rgba { r: f(a.r, b.r), g: f(a.g, b.g), b: f(a.b, b.b), a: 1. }
 }
