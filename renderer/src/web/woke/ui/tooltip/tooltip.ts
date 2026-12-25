@@ -172,7 +172,7 @@ export function hideTipOnScroll () {
 // its line's days (the last point is the % change over the whole line), and
 // how many the caller holds.
 export function marketFromRow (
-  info: { chaos: number, variant?: string, graph?: Array<number | null>, recorded?: number[] },
+  info: { chaos: number, variant?: string, graph?: Array<number | null>, judged?: number[] },
   ref: { variant?: string, count?: number }
 ): TipMarket {
   const graph = (info.graph ?? []).filter((v): v is number => v != null)

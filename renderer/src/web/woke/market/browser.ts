@@ -190,8 +190,8 @@ export interface MarketRow {
   vol?: number
   // poe.ninja's 7 daily values, for the shorter ranges (ranges.ts).
   graph?: unknown
-  // PoE 2: the days that line is of (past.ts).
-  recorded?: unknown
+  // PoE 2: the days to judge the price by (past.ts).
+  judged?: unknown
   // When each `trend` value was (ranges.ts rowRangeTimes), for patch marks.
   times?: number[] | null
   // PoE 2 (poe2/catalogue.ts): a day-one estimate, not poe.ninja's price.
@@ -237,7 +237,7 @@ function readRows (type: string, chunk: DenseChunk, days: number): MarketRow[] {
     const end = lines.indexOf('}', pos)
     if (end === -1) break
     try {
-      const info = JSON.parse(lines.slice(pos, end + 1)) as { name?: unknown, variant?: unknown, chaos?: unknown, graph?: unknown, recorded?: unknown, vol?: unknown }
+      const info = JSON.parse(lines.slice(pos, end + 1)) as { name?: unknown, variant?: unknown, chaos?: unknown, graph?: unknown, judged?: unknown, vol?: unknown }
       if (typeof info.name === 'string' && typeof info.chaos === 'number' && Number.isFinite(info.chaos)) {
         const variant = typeof info.variant === 'string' ? info.variant : ''
         const key = `${info.name}\u0000${variant}`
@@ -256,7 +256,7 @@ function readRows (type: string, chunk: DenseChunk, days: number): MarketRow[] {
             dayChange: dayChange(info.graph),
             gaps: 0,
             graph: info.graph,
-            ...(info.recorded != null ? { recorded: info.recorded } : {}),
+            ...(info.judged != null ? { judged: info.judged } : {}),
             ...(typeof info.vol === 'number' && Number.isFinite(info.vol) ? { vol: info.vol } : {})
           })
           graphs.push(judgedGraph(info))

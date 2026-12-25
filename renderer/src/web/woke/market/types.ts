@@ -137,6 +137,9 @@ export interface PriceItem {
   // Price a day and a week ago, from poe.ninja's trend. Only on snapshots.
   d1?: number
   d7?: number
+  // PoE 2, without a price from yesterday: the price on the last day the app
+  // ran before today, to tell a sudden step by (never shown as a day's change).
+  before?: number
   // Days out of poe.ninja's last 7 with no price (null or missing graph
   // points). The dense feed has no listing counts, so this is the best
   // available sign of a thin, easily price-fixed market. Missing on

@@ -6,10 +6,9 @@
 //
 // The line is in poe.ninja's units (% change from the first priced day, today
 // last), one value for each of the last 7 calendar days. A day without a price
-// is empty, also one the app didn't run on: nothing is made up for it. Which
-// days were recorded goes with each row (recordedAgo), so a price is still
-// judged only by the days the app loaded prices (market/past.ts judgedGraph):
-// a day nobody played isn't a gap for every item.
+// is empty, also one the app didn't run on: nothing is made up for it. A price
+// isn't judged by that line but by the days the app loaded prices, which go
+// with each row (judgedDays, read by market/past.ts judgedGraph).
 
 export const DAYS_KEPT = 7
 
@@ -67,11 +66,17 @@ export function recordDay (saved: unknown, now: number, today: Map<string, numbe
 const DAY_MS = 24 * 60 * 60 * 1000
 const dayNumber = (date: string) => Math.floor(Date.parse(date) / DAY_MS)
 
-// How many days ago each recorded day of the last week was, oldest first,
-// today (always there: its price is the one shown) last.
-export function recordedAgo (d: PriceDays, now = Date.now()): number[] {
-  const today = Math.floor(now / DAY_MS)
-  return [...d.days.map(x => today - dayNumber(x)).filter(ago => ago >= 1 && ago < DAYS_KEPT), 0]
+// Which of the last 7 recorded days the row was priced on (1 or 0), oldest
+// first, today last: what a price is judged by (thin, priced only today).
+// Recorded days stand side by side however long ago they were, so a day nobody
+// played isn't a gap. Days before the record started count as its first day
+// did: nothing says the row wasn't priced then.
+export function judgedDays (d: PriceDays, key: string, now = Date.now()): number[] {
+  const row = (d.prices[key] ?? new Array<null>(d.days.length).fill(null)).map(v => v != null && v > 0 ? 1 : 0)
+  if (row.length && d.days[d.days.length - 1] === utcDay(now)) row[row.length - 1] = 1
+  else row.push(1)
+  const kept = row.slice(-DAYS_KEPT)
+  return [...new Array<number>(DAYS_KEPT - kept.length).fill(kept[0]), ...kept]
 }
 
 // A row's line in poe.ninja's units, by the calendar, today last at `chaos`

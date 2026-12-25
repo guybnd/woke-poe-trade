@@ -199,7 +199,7 @@
           </template>
           <template v-if="lookup.market.count"><span class="w-faint">·</span><WPrice :chaos="lookup.market.chaos * lookup.market.count" :divine="xchgRate ?? null" /><span class="w-dim">for {{ lookup.market.count }}</span></template>
           <span v-if="lookup.market.variant" class="w-dim">{{ lookup.market.variant }}</span>
-          <span :class="$style.span" :title="`poe.ninja's price over the last ${daysText(lookup.market.covers ?? WEEK)}`"><WDelta :value="lookup.market.change" :title="`Change over ${daysText(lookup.market.covers ?? WEEK)}`" /> <span class="w-dim">{{ daysShort(lookup.market.covers ?? WEEK) }}</span></span>
+          <span v-if="lookup.market.change != null" :class="$style.span" :title="`poe.ninja's price over the last ${daysText(lookup.market.covers ?? WEEK)}`"><WDelta :value="lookup.market.change" :title="`Change over ${daysText(lookup.market.covers ?? WEEK)}`" /> <span class="w-dim">{{ daysShort(lookup.market.covers ?? WEEK) }}</span></span>
           <WSpark :values="lookup.market.graph" :width="72" :height="20" />
         </footer>
         <footer v-if="lookup.market?.doubt" :class="$style.strip" data-tip="doubt" style="color: var(--w-warn);">

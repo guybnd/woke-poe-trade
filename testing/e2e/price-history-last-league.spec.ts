@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './harness'
-import { poe2Item, poe2League, routePoe2 } from './poe2-world'
+import { POE2_LEAGUE, poe2Item, poe2League, routePoe2 } from './poe2-world'
 import { siteDir } from './site-snap'
 
 const DAY = 24 * 3600e3
@@ -237,11 +237,16 @@ test('PoE 2: an exchange item searched as listings gets Forbidden Rites as last 
 test('PoE 2 unique: no last-league line and nothing asked of poe.ninja for it', async ({ overlay }) => {
   await routePoe2(overlay)
   const asked = await routeDetails(overlay.page)
+  // The app's own record has yesterday's price: a line to draw.
+  await overlay.page.addInitScript((league) => {
+    const days = [new Date(Date.now() - 86400_000).toISOString().slice(0, 10)]
+    try { localStorage.setItem('woke.poe2.priceDays.' + league, JSON.stringify({ days, prices: { 'UniqueAccessory|Mageblood|Utility Belt': [3000] } })) } catch {}
+  }, POE2_LEAGUE)
   await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(poe2Item('UniqueMageblood'))
   const panel = overlay.widget('price-check')
   await expect(panel).toContainText('Mageblood', { timeout: 20_000 })
-  // Its chart is drawn (poe.ninja's week for a PoE 2 unique): hovering it shows
+  // Its chart is drawn (the app's saved days for a PoE 2 unique): hovering it shows
   // no last-league card, only the point's own card, its price in exalts too.
   await panel.getByTestId('price-ninja-chip').click({ timeout: 10_000 })
   const chart = panel.locator('svg[aria-label^="Price history"]')

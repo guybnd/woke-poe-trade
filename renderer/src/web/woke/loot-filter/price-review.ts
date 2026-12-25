@@ -13,8 +13,8 @@ import type { Category, NinjaDoubt } from '../shared/price-trust'
 export interface NinjaRow {
   chaos: number
   graph?: Array<number | null>
-  // PoE 2: the days that line is of (market/past.ts).
-  recorded?: number[]
+  // PoE 2: the days to judge the price by (market/past.ts).
+  judged?: number[]
   vol?: number
   // PoE 2: the listings poe.ninja's price rests on.
   list?: number

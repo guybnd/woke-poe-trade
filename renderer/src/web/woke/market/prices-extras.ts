@@ -68,12 +68,15 @@ export function rowTipNote (r: MarketRow, range: { id: string, long: string }, p
   const said = (v: number | null) => v == null ? 'not enough data' : pct(v)
   const nums = [`1 day: ${said(r.dayChange)}`]
   if (week.change == null || week.covers > 1) nums.push(`${week.change == null ? '7 days' : daysText(week.covers)}: ${said(week.change)}`)
-  if (range.id !== '7d' && !r.short) nums.push(`${range.long}: ${said(r.change)}`)
+  if (range.id !== '7d') {
+    if (!r.short) nums.push(`${range.long}: ${said(r.change)}`)
+    else if (r.short > 1 && r.short !== week.covers) nums.push(`${daysText(r.short)}: ${said(r.change)}`)
+  }
   const numbers = nums.join(' · ')
   // No line at all says nothing of its days.
   if (!Array.isArray(r.graph) || !r.graph.length) return numbers
   const priced = week.days.length
   const days = priced === GRAPH_DAYS ? 'Priced every day'
-    : r.recorded != null ? `Saved prices of ${priced} of the last 7 days` : `No price on ${GRAPH_DAYS - priced} of the last 7 days`
+    : r.judged != null ? `Saved prices of ${priced} of the last 7 days` : `No price on ${GRAPH_DAYS - priced} of the last 7 days`
   return `${numbers}\n${pricedDots(week.days.map(d => d.ago))}  ${days}`
 }

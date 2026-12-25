@@ -124,7 +124,7 @@ const DIVINE_QUERY = { ns: 'ITEM', name: 'Divine Orb', variant: undefined }
 const divineRow = computed(() => props.item.info.refName === 'Chaos Orb' && xchgRate.value ? findPriceByQuery(DIVINE_QUERY) : null)
 const info = computed(() => {
   const q = exactDetailsId(props.item)
-  const row = chaosOrbRow(props.item, xchgRate.value, divineRow.value?.graph, divineRow.value?.recorded) ?? (q && findPriceByQuery(q))
+  const row = chaosOrbRow(props.item, xchgRate.value, divineRow.value?.graph, divineRow.value?.judged) ?? (q && findPriceByQuery(q))
   return row && row.chaos > 0 ? row : null
 })
 

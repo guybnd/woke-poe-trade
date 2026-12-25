@@ -58,7 +58,8 @@ export function savedRange (chaos: number, line: Array<number | null> | undefine
   return { trend, change: (chaos / line[0] - 1) * 100 }
 }
 
-// A row's line and change for the range. `saved` is the category's saved
+// A row's line and change for the range, `short` always set: the caller lays
+// them over the row, whose own is its week's. `saved` is the category's saved
 // prices over the range (null while loading or when there are none).
 export function rowRange (
   row: MarketRow & { graph?: unknown },
@@ -69,10 +70,10 @@ export function rowRange (
   const info = rangeInfo(range)
   if (info.local) {
     const own = savedRange(row.chaos, saved?.[row.key])
-    if (own) return own
+    if (own) return { ...own, short: undefined }
   }
   const days = NINJA_DAYS[range]
-  return days ? ninjaRange(row.chaos, row, days) : { trend: [], change: null }
+  return { short: undefined, ...(days ? ninjaRange(row.chaos, row, days) : { trend: [], change: null }) }
 }
 
 const DAY = 24 * HOUR

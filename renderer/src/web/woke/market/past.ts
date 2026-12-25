@@ -3,12 +3,12 @@
 // Pure and tiny, so startup windows (the tooltip) can use it.
 
 // A price's line, % change since its first priced day, one value a day, today
-// last. `recorded`: PoE 2 only, where the line is the app's own daily record
-// (background/poe2/price-days.ts): how many days ago each recorded day was,
-// oldest first.
+// last. `judged`: PoE 2 only, where the line is the app's own daily record:
+// which of the last 7 recorded days it was priced on (background/poe2/
+// price-days.ts judgedDays).
 export interface PriceLine {
   graph?: unknown
-  recorded?: unknown
+  judged?: unknown
 }
 
 export interface Past {
@@ -27,7 +27,7 @@ export const WEEK = GRAPH_DAYS - 1
 
 const part = (v: unknown): number | null => typeof v === 'number' && Number.isFinite(v) && 1 + v / 100 > 0 ? 1 + v / 100 : null
 
-const recordedDays = (r: unknown): number[] | null => Array.isArray(r) && r.length > 0 && r.length <= GRAPH_DAYS ? r as number[] : null
+const ownDays = (r: unknown): number[] | null => Array.isArray(r) && r.length === GRAPH_DAYS ? r as number[] : null
 
 // The last `span` days of a price's line, today at `chaos`.
 export function pastOf (chaos: number, line: PriceLine, span = WEEK): Past {
@@ -41,7 +41,7 @@ export function pastOf (chaos: number, line: PriceLine, span = WEEK): Past {
     return p == null ? [] : [{ ago: last - i, chaos: chaos * p / today }]
   })
   const covers = days[0].ago
-  const own = recordedDays(line.recorded) != null
+  const own = ownDays(line.judged) != null
   // poe.ninja's all zeros is its "Not enough data"; in the app's own record
   // zeros are a price that held.
   const told = own || graph.some(v => typeof v === 'number' && v !== 0)
@@ -63,14 +63,11 @@ export function daysShort (covers: number): string {
   return covers >= WEEK ? '7d' : `${covers}d`
 }
 
-// The line to judge a price by (thin, priced only today), not to show. The
-// app's PoE 2 record only has the days it ran on: those stand side by side,
-// and a row priced on the first of them counts as priced before it too. Else
-// every price would look new in the record's first week, or after a break.
+// The line to judge a price by (thin, priced only today), not to show: in the
+// app's PoE 2 record the days it ran on stand side by side. Else every price
+// would look new in the record's first week, or after a break. Only which days
+// have a price counts there; PoE 2's prices aren't judged by their steps.
 export function judgedGraph (line: PriceLine): unknown {
-  const { graph } = line
-  const recorded = recordedDays(line.recorded)
-  if (!recorded || !Array.isArray(graph) || graph.length !== GRAPH_DAYS) return graph
-  const own: unknown[] = recorded.map(ago => graph[WEEK - ago] ?? null)
-  return [...new Array<unknown>(GRAPH_DAYS - own.length).fill(own[0]), ...own]
+  const days = ownDays(line.judged)
+  return days ? days.map(had => had ? 0 : null) : line.graph
 }

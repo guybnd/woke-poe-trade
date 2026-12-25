@@ -8,7 +8,7 @@ import {
   denseBlock, exchangeBlock, exchangeUrl, itemRows, itemUrl, loadPoe2Overviews, POE2_EXCHANGE_TYPES, POE2_ITEM_TYPES,
   type DaysStore
 } from '@/web/background/poe2/ninja'
-import { graphOf, recordDay, recordedAgo, emptyDays, DAYS_KEPT, type PriceDays } from '@/web/background/poe2/price-days'
+import { graphOf, judgedDays, recordDay, emptyDays, DAYS_KEPT, type PriceDays } from '@/web/background/poe2/price-days'
 import { feedDays, graphGaps, pricedOnlyToday } from '@/web/woke/market/parse'
 import { judgedGraph } from '@/web/woke/market/past'
 import { graphChaos } from '@/web/woke/shared/price-trust'
@@ -17,7 +17,7 @@ import { namespaceForType, slugForType } from '@/web/woke/market/types'
 const reply = (name: string) => JSON.parse(fixture(`poe2-ninja/${name}.json`))
 const row = (block: string, name: string, variant?: string) => {
   const at = block.indexOf(JSON.stringify({ name, variant, chaos: 0 }).replace(':0}', ':'))
-  return at === -1 ? null : JSON.parse(block.slice(at, block.indexOf('}', at) + 1)) as { chaos: number, variant?: string, graph: Array<number | null>, recorded: number[] }
+  return at === -1 ? null : JSON.parse(block.slice(at, block.indexOf('}', at) + 1)) as { chaos: number, variant?: string, graph: Array<number | null>, judged: number[] }
 }
 const DAY = 24 * 60 * 60 * 1000
 const T0 = Date.UTC(2026, 11, 1, 12)
@@ -170,7 +170,7 @@ describe('PoE 2 price lines from our own record', () => {
     expect(feedDays(chunks)).toBe(7)
     // Shown: one price, today's. Judged: as if it had always been there.
     const r = row(blob, 'Mageblood', 'Utility Belt')!
-    expect([r.graph, r.recorded]).toEqual([[null, null, null, null, null, null, 0], [0]])
+    expect([r.graph, r.judged]).toEqual([[null, null, null, null, null, null, 0], [1, 1, 1, 1, 1, 1, 1]])
     const g = judgedGraph(r)
     expect(g).toEqual([0, 0, 0, 0, 0, 0, 0])
     expect(graphGaps(g)).toBe(0)
@@ -183,7 +183,7 @@ describe('PoE 2 price lines from our own record', () => {
     d = recordDay(d, T0 + DAY, new Map([['old', 5], ['new', 50]]))
     const g = graphOf(d, 'new', 50, T0 + DAY)
     expect(g).toEqual([null, null, null, null, null, null, 0])
-    expect(judgedGraph({ graph: g, recorded: recordedAgo(d, T0 + DAY) })).toEqual(g)
+    expect(judgedGraph({ graph: g, judged: judgedDays(d, 'new', T0 + DAY) })).toEqual(g)
     expect(pricedOnlyToday(g)).toBe(true)
     expect(graphGaps(g)).toBe(6)
   })
@@ -208,9 +208,22 @@ describe('PoE 2 price lines from our own record', () => {
     await loadPoe2Overviews('Off', server(all), store, T0)
     const blob = await loadPoe2Overviews('Off', server(all), store, T0 + 3 * DAY)
     const r = row(blob, 'Mageblood', 'Utility Belt')!
-    expect([r.graph, r.recorded]).toEqual([[null, null, null, 0, null, null, 0], [3, 0]])
+    expect(r.graph).toEqual([null, null, null, 0, null, null, 0])
     expect(judgedGraph(r)).toEqual([0, 0, 0, 0, 0, 0, 0])
     expect(store.saved.get('Off')!.days).toEqual(['2026-12-01', '2026-12-04'])
+  })
+
+  it('is judged by the last 7 days the app ran, however long ago', () => {
+    const run = (agos: number[], priced: number[]) => {
+      let d = emptyDays()
+      for (const ago of agos) d = recordDay(d, T0 - ago * DAY, new Map([['other', 1], ...(priced.includes(ago) ? [['k', 5] as [string, number]] : [])]))
+      return graphGaps(judgedGraph({ judged: judgedDays(d, 'k', T0) }))
+    }
+    // One day missed after a week off isn't thin, nor one every other day.
+    expect(run([8, 1, 0], [8, 0])).toBe(1)
+    expect(run([12, 10, 8, 6, 4, 2, 0], [12, 10, 8, 4, 2, 0])).toBe(1)
+    expect(run([12, 10, 8, 6, 4, 2, 0], [6, 2, 0])).toBe(4)
+    expect(run([9, 8, 0], [0])).toBe(6)
   })
 
   it('the line is % change from the first day, as poe.ninja\'s is', () => {

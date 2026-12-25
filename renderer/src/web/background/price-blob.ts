@@ -10,8 +10,8 @@ export type PriceDatabase = Array<{ ns: string, url: string, lines: string, look
 export interface NinjaDenseInfo {
   chaos: number
   graph: Array<number | null>
-  // woke: PoE 2, whose line is the app's own daily record: the days it is of (market/past.ts).
-  recorded?: number[]
+  // woke: PoE 2, whose line is the app's own daily record: the days to judge the price by (market/past.ts).
+  judged?: number[]
   name: string
   variant?: string
   // woke: PoE 2 exchange rows only, divines traded (poe2/ninja.ts).

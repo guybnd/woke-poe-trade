@@ -28,6 +28,8 @@ export function dayMovers (items: readonly PriceItem[], limit = 5): Array<{ item
   const exNow = findExaltPrice(items)
   const exItem = items.find(i => i.type === 'Currency' && i.name === 'Exalted Orb' && !i.variant)
   const exThen = exItem?.d1
+  // The exalt has no price from yesterday: moves in exalts can't be told.
+  if (exNow && !exThen) return []
   const ratio = exNow && exThen ? exThen / exNow : 1
   // No exalt price: no floor, rather than reading 5 ex as 5 chaos.
   const min = exNow ? 5 * exNow : 0

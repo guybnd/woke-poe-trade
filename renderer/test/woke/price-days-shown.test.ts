@@ -3,7 +3,7 @@
 // were drawn as a flat week with a jump, and called 7 days.
 import { describe, expect, it } from 'vitest'
 import { denseBlock } from '@/web/background/poe2/ninja'
-import { graphOf, recordedAgo, type PriceDays } from '@/web/background/poe2/price-days'
+import { graphOf, judgedDays, type PriceDays } from '@/web/background/poe2/price-days'
 import { findRow, splitJsonBlob } from '@/web/background/price-blob'
 import { parseCategory } from '@/web/woke/market/browser'
 import type { MarketRow } from '@/web/woke/market/browser'
@@ -15,6 +15,7 @@ import { changeSinceYesterday } from '@/web/woke/net-worth/ledger'
 import { moveTrust } from '@/web/woke/loot-filter/price-review'
 import type { PriceReview } from '@/web/woke/loot-filter/step-hold'
 import { chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
+import { savedStep } from '@/web/woke/price-insight/ninja-trust'
 import { marketFromRow } from '@/web/woke/ui/tooltip/tooltip'
 
 const NOW = Date.UTC(2026, 11, 25, 9)
@@ -24,7 +25,7 @@ const WEEK_RANGE = { id: '7d', long: 'Last 7 days' }
 // PoE 2's Greater Exalted Orb at `chaos` today, from a record of `days`.
 function poe2 (days: Record<string, number | null>, chaos: number) {
   const d: PriceDays = { days: Object.keys(days), prices: { 'Currency|Greater Exalted Orb|': Object.values(days), 'Currency|Divine Orb|': Object.keys(days).map(() => 50) } }
-  const text = denseBlock('Currency', [{ name: 'Greater Exalted Orb', chaos }, { name: 'Divine Orb', chaos: 50 }], r => graphOf(d, `Currency|${r.name}|`, r.chaos, NOW), false, recordedAgo(d, NOW))
+  const text = denseBlock('Currency', [{ name: 'Greater Exalted Orb', chaos }, { name: 'Divine Orb', chaos: 50 }], r => graphOf(d, `Currency|${r.name}|`, r.chaos, NOW), false, r => judgedDays(d, `Currency|${r.name}|`, NOW))
   return read(`{"overviews":[${text}]}`, 'Greater Exalted Orb')
 }
 
@@ -51,6 +52,8 @@ describe('PoE 2: only the days in the app\'s record', () => {
     // Yesterday has no price: not a day's change, and not "7 days".
     expect(rowTipNote(two.market, WEEK_RANGE, pct, '')).toBe('1 day: not enough data · 2 days: +20%\n○○○○●○●  Saved prices of 2 of the last 7 days')
     expect(rowRange(two.market, '24h', null)).toEqual({ trend: [], change: null })
+    // Saved half-hourly prices cover their own range: the week's "2d" isn't theirs.
+    expect({ ...two.market, ...rowRange(two.market, '3h', { [two.market.key]: [11, 12] }) }.short).toBeUndefined()
     expect(rowRange(two.market, '3d', null)).toMatchObject({ change: expect.closeTo(20), short: 2 })
   })
 
@@ -70,6 +73,13 @@ describe('PoE 2: only the days in the app\'s record', () => {
     expect(agos(poe2({ '2026-12-10': 1, '2026-12-20': 5, '2026-12-23': null }, 6).market)).toEqual([5, 0])
   })
 
+  it('a steady rise with yesterday missing is no sudden step', () => {
+    const { item } = poe2({ '2026-12-19': 1, '2026-12-23': 6, '2026-12-25': 7 }, 7)
+    expect([item.d1, item.before, item.d7]).toEqual([undefined, expect.closeTo(6), expect.closeTo(1)])
+    expect(savedStep(item.chaos, item.d1 ?? item.before, item.d7)).toBeUndefined()
+    expect(poe1([0, 1, 2, 3, 4, null, 5]).item).not.toHaveProperty('before')
+  })
+
   it('is not thin for days the app didn\'t run', () => {
     expect([two.market.gaps, two.item.gaps]).toEqual([0, 0])
     // Not priced on the record's first day: as thin as before.
@@ -78,7 +88,7 @@ describe('PoE 2: only the days in the app\'s record', () => {
 
   it('tooltip, Chaos Orb, Net worth and the loot filter say the same', () => {
     expect(marketFromRow(two.info, {})).toMatchObject({ change: expect.closeTo(0.2), covers: 2 })
-    const chaos = chaosOrbRow({ info: { refName: 'Chaos Orb', namespace: 'ITEM' } }, 12, two.info.graph, two.info.recorded)!
+    const chaos = chaosOrbRow({ info: { refName: 'Chaos Orb', namespace: 'ITEM' } }, 12, two.info.graph, two.info.judged)!
     expect(pastOf(chaos.chaos, chaos)).toMatchObject({ covers: 2, change: expect.closeTo(-16.67, 1) })
     expect(changeSinceYesterday(two.info.graph)).toBeNull()
     expect(moveTrust({ name: 'Greater Exalted Orb', live: 12 } as PriceReview, () => two.info).over).toBe('2 days')

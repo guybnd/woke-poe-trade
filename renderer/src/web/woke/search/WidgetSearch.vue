@@ -290,16 +290,16 @@ const rows = [
 
 // A step of 5x or more over a day or a week ago: maybe a few fake listings.
 // A price other windows hold (market/parse.ts held) gets the mark too.
-type Stepped = { chaos: number, d1?: number, d7?: number, held?: HeldPrice }
+type Stepped = { chaos: number, d1?: number, d7?: number, before?: number, held?: HeldPrice }
 // "12.5c", in PoE 2 "380 ex", in your unit (small-unit.ts).
 function stepPrice (c: number): string {
   return formatPrice(c)
 }
-const stepOf = (v: Stepped) => v.held ? (v.held.chaos ?? 0) : savedStep(v.chaos, v.d1, v.d7)
+const stepOf = (v: Stepped) => v.held ? (v.held.chaos ?? 0) : savedStep(v.chaos, v.d1 ?? v.before, v.d7)
 function stepTitle (v: Stepped) {
   if (v.held) return heldText(v.held, stepPrice) + ' Check live offers before you trust it.'
   const usual = stepOf(v)
-  return usual == null ? '' : `Was ${stepPrice(usual)} a day or a week ago. A sudden step like this is often a few fake listings: check live offers before you trust it.`
+  return usual == null ? '' : `Was ${stepPrice(usual)} ${v.d1 == null && v.before != null ? 'when you last played' : 'a day or a week ago'}. A sudden step like this is often a few fake listings: check live offers before you trust it.`
 }
 
 // Pins follow the latest prices, and go if the item isn't in them (a new league).
