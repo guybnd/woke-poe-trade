@@ -64,7 +64,7 @@ mod tests {
     }
     #[gpui::test]
     fn its_menu_shuts_alone(cx: &mut TestAppContext) {
-        let (screen, cx) = cx.add_window_view(|_, cx| Screen { chip: cx.new(|_| FilterChip { verdict: Some(Verdict { mark: Mark::Shown, title: "Shown".into(), rule: true }), open: true, was: false }), leaves: 0 });
+        let (screen, cx) = cx.add_window_view(|_, cx| Screen { chip: cx.new(|_| FilterChip { verdict: Some(Verdict { mark: Mark::Shown, title: "Shown".into(), rule: true }), short: false, open: true, was: false }), leaves: 0 });
         cx.run_until_parked();
         let at = point(px(900.), px(600.));
         for leaves in [0, 1] {

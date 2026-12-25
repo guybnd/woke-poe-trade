@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus seventeen changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus eighteen changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -111,7 +111,7 @@ And `outline_what_is_clicked` (`gpui/src/outline.rs`): a line round what has the
 is on it. Apply it after `keep-scrolled.patch`.
 
 The sixteenth is `tooltip-colors.patch`: `Palette::not_in_tooltips` keeps a part's colours out of its tooltips. The
-price check has stronger words and lines than the rest of the app, and its tooltips are the app's.
+price check has stronger words and lines than the rest of the app, and its tooltips are the app's. Apply it after `cursors.patch`.
 
 The seventeenth is `tips.patch`: when a tooltip shows, when it doesn't and where it stands, as in today's app
 (`title-tip.ts`, `item-tip.ts`, `help-tip.ts` and `GameTooltip.vue` there). `gpui/src/tips.rs` has the rules and
@@ -120,4 +120,10 @@ the three kinds: words, an item's and a help mark's card. Who makes one says its
 the mouse calls `Window::quiet_tooltips`. The wheel over an item's tooltip is no longer held for it
 (`keep_tooltip_on_wheel` of `kept-tooltip.patch` is gone): a list scrolls unless the tooltip takes the wheel
 itself. `crates/ui/tests/tips.rs` has a test for each rule, `crates/filter-ui/tests/tips.rs` one for the price
-handles. GPUI's own tests in `div.rs` say the new rules too, but don't run here. Apply it last.
+handles. GPUI's own tests in `div.rs` say the new rules too, but don't run here. Apply it after `tooltip-colors.patch`.
+
+The eighteenth is `page.patch`: what a web page does by itself and today's app counts on. Page Up, Page Down,
+Home and End scroll the part that is meant (`scroll_keys.rs`), a text that ends in "…" is shown whole under the
+mouse unless something round it has a tooltip (`cut_off.rs`), and inside `gpui::selectable` words can be
+selected and copied (`select.rs`). A key does the first and the last only when nothing else took it.
+`crates/ui/tests/keys.rs` proves all three. Apply it last.

@@ -4333,6 +4333,7 @@ impl Window {
                 self.glyph_cache.clear();
             }
             self.draw_roots(cx);
+            crate::select::end(self);
             #[cfg(feature = "profiler")]
             {
                 let viewport_size = self.viewport_size;
@@ -4551,6 +4552,9 @@ impl Window {
         self.invalidator.set_phase(DrawPhase::Prepaint);
         self.tooltip_bounds.take();
         self.tips.quiet = false;
+        crate::cut_off::begin();
+        crate::scroll_keys::begin(self);
+        crate::select::begin(self);
 
         self.a11y.sync_active_flag();
         if self.a11y.is_active() {
@@ -7168,6 +7172,10 @@ impl Window {
             return;
         }
 
+        if let Some(press) = event.downcast_ref::<crate::MouseDownEvent>() {
+            crate::scroll_keys::press(press);
+            crate::select::press(press, cx);
+        }
         let mut mouse_listeners = mem::take(&mut self.rendered_frame.mouse_listeners);
 
         // Capture phase, events bubble from back to front. Handlers for this phase are used for
@@ -7468,6 +7476,13 @@ impl Window {
     ) {
         self.dispatch_key_down_up_event(event, &dispatch_path, cx);
         if !cx.propagate_event {
+            return;
+        }
+
+        if let Some(event) = event.downcast_ref::<KeyDownEvent>()
+            && (crate::select::key(event, self, cx) || crate::scroll_keys::key(event, &dispatch_path, self))
+        {
+            cx.propagate_event = false;
             return;
         }
 

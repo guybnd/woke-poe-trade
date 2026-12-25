@@ -78,12 +78,12 @@ impl NetWorthWindow {
         let div = divine.is_some_and(|d| o.each >= d);
         let was = (js::num(o.count), four(if div { o.each / divine.unwrap_or(1.) } else { o.each }), o.bought.flatten().map_or(String::new(), js::num));
         let mut heard = vec![];
-        let mut field = |text: &str, cx: &mut Context<Self>| {
-            let f = cx.new(|cx| { let mut f = Field::number("", w, cx); f.set(text.to_string(), cx); f });
+        let mut field = |text: &str, steps: woke_ui::steps::Steps, cx: &mut Context<Self>| {
+            let f = cx.new(|cx| { let mut f = Field::number("", w, cx).steps(steps); f.set(text.to_string(), cx); f });
             heard.push(cx.subscribe(&f, |v, _, e: &FieldEvent, cx| if matches!(e, FieldEvent::Submit) { v.save_run_row(cx) }));
             f
         };
-        let (count, each, bought) = (field(&was.0, cx), field(&was.1, cx), o.bought.is_some().then(|| field(&was.2, cx)));
+        let (count, each, bought) = (field(&was.0, woke_ui::steps::Steps::price(), cx), field(&was.1, woke_ui::steps::Steps::price(), cx), o.bought.is_some().then(|| field(&was.2, woke_ui::steps::Steps::from(0.), cx)));
         let first = if price { &each } else { &count };
         first.update(cx, |f, cx| f.select_all_text(cx));
         w.focus(&first.focus_handle(cx), cx);
@@ -172,7 +172,7 @@ pub fn row(ui: &Ui, open: Option<&Editor>, run: &str, r: Row, w: &mut Window, cx
 pub struct Typed { pub id: SharedString, pub field: Entity<Field>, was: String, done: Rc<dyn Fn(&NetWorthWindow, &str)>, _heard: Subscription }
 impl NetWorthWindow {
     pub(super) fn type_over(&mut self, id: impl Into<SharedString>, was: String, number: bool, done: impl Fn(&NetWorthWindow, &str) + 'static, w: &mut Window, cx: &mut Context<Self>) {
-        let field = cx.new(|cx| { let mut f = if number { Field::number("", w, cx) } else { Field::new("", w, cx) }; f.set(was.clone(), cx); f.select_all_text(cx); f });
+        let field = cx.new(|cx| { let mut f = if number { Field::number("", w, cx).steps(woke_ui::steps::Steps::price()) } else { Field::new("", w, cx) }; f.set(was.clone(), cx); f.select_all_text(cx); f });
         w.focus(&field.focus_handle(cx), cx);
         let heard = cx.subscribe(&field, |v, f, e: &FieldEvent, cx| if matches!(e, FieldEvent::Submit | FieldEvent::Blur) && v.runs.typed.as_ref().is_some_and(|t| t.field == f) { v.typed_over(cx) });
         self.typed_over(cx);

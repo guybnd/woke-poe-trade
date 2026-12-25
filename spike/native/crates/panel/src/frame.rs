@@ -169,7 +169,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
         .child(canvas(move |b, w, cx| if { let was = at.replace(b); was.origin != b.origin || was.size.width != b.size.width } { w.defer(cx, |w, _| w.refresh()) }, |_, _, _, _| ()).absolute().top_0().left_0().size_full())
         .child(art::floor(set))
         .children(update).children(banners)
-        .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere()).child(content))
+        .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere()).child(gpui::selectable("words", content)))
         .children(foot.map(|f| div().relative().flex_none().child(f)))
         .children(allowance)
         .child(canvas(|_, _, _| (), move |b, _, w, _| {

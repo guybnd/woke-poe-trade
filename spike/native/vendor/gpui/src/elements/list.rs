@@ -51,6 +51,13 @@ impl List {
 /// The list state that views must hold on behalf of the list element.
 #[derive(Clone)]
 pub struct ListState(Rc<RefCell<StateInner>>);
+/// Not in the published crate: for `scroll_keys`, which outlives a list.
+#[derive(Clone)]
+pub(crate) struct WeakListState(std::rc::Weak<RefCell<StateInner>>);
+impl WeakListState {
+    pub(crate) fn upgrade(&self) -> Option<ListState> { self.0.upgrade().map(ListState) }
+    pub(crate) fn same(&self, other: &Self) -> bool { self.0.ptr_eq(&other.0) }
+}
 
 impl std::fmt::Debug for ListState {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -752,6 +759,8 @@ impl ListState {
     pub fn is_scrollbar_dragging(&self) -> bool {
         self.0.borrow().scrollbar_drag_start_height.is_some()
     }
+
+    pub(crate) fn downgrade(&self) -> WeakListState { WeakListState(Rc::downgrade(&self.0)) }
 
     /// Set the offset from the scrollbar
     pub fn set_offset_from_scrollbar(&self, point: Point<Pixels>) {
@@ -1630,11 +1639,13 @@ impl Element for List {
         let height = bounds.size.height;
         let scroll_top = prepaint.layout.scroll_top;
         let hitbox_id = prepaint.hitbox.id;
+        crate::scroll_keys::drawn_list(&self.state, &prepaint.hitbox, bounds, window);
         let mut accumulated_scroll_delta = ScrollDelta::default();
         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
             if phase == DispatchPhase::Bubble && hitbox_id.should_handle_scroll(window) {
                 accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
                 let pixel_delta = accumulated_scroll_delta.pixel_delta(px(20.));
+                crate::scroll_keys::moved();
                 list_state.0.borrow_mut().scroll(
                     &scroll_top,
                     height,

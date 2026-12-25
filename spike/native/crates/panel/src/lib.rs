@@ -315,6 +315,7 @@ impl Panel {
             }
             FieldEvent::Submit => this.search(false, false, cx),
             FieldEvent::Step(up) => this.step(id, *up, cx),
+            FieldEvent::Rest => {}
             // However it was reached: typing in it turns it on.
             FieldEvent::Focus => this.enter_box(id, cx),
             FieldEvent::Blur => this.left_box(id, cx),

@@ -2536,6 +2536,7 @@ impl Interactivity {
                                 window.tips_scrolled(cx);
                             }
                             let result = window.with_element_opacity(style.opacity, |window| {
+                                let _told = crate::cut_off::told(self.tooltip_builder.is_some());
                                 f(&style, scroll_offset, hitbox, window, cx)
                             });
                             if let Some(element_state) = element_state.as_mut()
@@ -2714,6 +2715,8 @@ impl Interactivity {
                         );
                 }
 
+                let clicked = !self.click_listeners.is_empty() || self.drag_listener.is_some();
+                let _used = crate::select::used(clicked, style.mouse_cursor, bounds, window);
                 self.paint_hover_group_handler(window, cx);
 
                 if style.visibility == Visibility::Hidden {
@@ -2770,6 +2773,12 @@ impl Interactivity {
                                                 );
                                             }
 
+                                            if let Some(offset) = &self.scroll_offset
+                                                && style.overflow.y == Overflow::Scroll
+                                            {
+                                                let most = self.scroll_most(bounds, &style, window).y;
+                                                crate::scroll_keys::drawn(offset, hitbox, most, bounds, window);
+                                            }
                                             self.paint_mouse_listeners(
                                                 hitbox,
                                                 element_state.as_mut(),
@@ -3586,6 +3595,7 @@ impl Interactivity {
                     scroll_offset.y += delta_y;
                     scroll_offset.x += delta_x;
                     if *scroll_offset != old_scroll_offset {
+                        crate::scroll_keys::moved();
                         cx.notify(current_view);
                     }
                 }

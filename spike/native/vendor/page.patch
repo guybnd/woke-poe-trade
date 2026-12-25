@@ -1,0 +1,734 @@
+diff --git a/spike/native/vendor/gpui/src/cut_off.rs b/spike/native/vendor/gpui/src/cut_off.rs
+new file mode 100644
+index 000000000..6ce905709
+--- /dev/null
++++ b/spike/native/vendor/gpui/src/cut_off.rs
+@@ -0,0 +1,50 @@
++//! Not in the published crate: a text that ends in "…" because it doesn't fit is shown whole under the mouse
++//! (title-tip.ts), unless something around it has a tooltip of its own. The app says how the tooltip looks.
++use crate::elements::{ActiveTooltip, register_tooltip_mouse_handlers, set_tooltip_on_window};
++use crate::{AnyView, App, Bounds, ElementId, Hitbox, HitboxBehavior, Pixels, SharedString, TooltipId, Window};
++use std::cell::{Cell, RefCell};
++use std::collections::HashMap;
++use std::rc::Rc;
++
++type Tip = fn(SharedString, &mut Window, &mut App) -> AnyView;
++thread_local! {
++    static TIP: Cell<Option<Tip>> = const { Cell::new(None) };
++    /// How many parts with a tooltip we're in.
++    static TOLD: Cell<usize> = const { Cell::new(0) };
++    /// How often each cut-off text was in this frame so far: the same name in two rows is two.
++    static SEEN: RefCell<HashMap<SharedString, usize>> = RefCell::default();
++}
++/// What shows a text that was cut off.
++pub fn set_cut_off_tip(tip: Tip) { TIP.set(Some(tip)) }
++pub(crate) fn begin() { SEEN.with_borrow_mut(HashMap::clear) }
++
++/// While this lives, what is laid out has a tooltip around it (or not: `yes`).
++pub(crate) struct Told(bool);
++pub(crate) fn told(yes: bool) -> Told { if yes { TOLD.set(TOLD.get() + 1) } Told(yes) }
++impl Drop for Told { fn drop(&mut self) { if self.0 { TOLD.set(TOLD.get() - 1) } } }
++
++#[derive(Default)]
++struct State { active: Rc<RefCell<Option<ActiveTooltip>>>, at: Rc<Cell<Bounds<Pixels>>>, long: Rc<Cell<bool>> }
++/// A text of this frame that was cut off.
++pub(crate) struct CutOff { text: SharedString, hitbox: Hitbox, id: Option<TooltipId>, active: Rc<RefCell<Option<ActiveTooltip>>>, at: Rc<Cell<Bounds<Pixels>>>, long: Rc<Cell<bool>> }
++
++/// While it is laid out.
++pub(crate) fn place(text: &str, bounds: Bounds<Pixels>, window: &mut Window) -> Option<CutOff> {
++    TIP.get()?;
++    if TOLD.get() > 0 { return None }
++    let text = SharedString::from(text.split_whitespace().collect::<Vec<_>>().join(" "));
++    let n = SEEN.with_borrow_mut(|s| { let n = s.entry(text.clone()).or_default(); *n += 1; *n });
++    let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
++    window.with_global_id(ElementId::NamedInteger(text.clone(), n as u64), |id, window| window.with_element_state(id, |state: Option<State>, window| {
++        let state = state.unwrap_or_default();
++        state.at.set(bounds.intersect(&hitbox.content_mask.bounds));
++        let cut = CutOff { text, id: set_tooltip_on_window(&state.active, window), hitbox, active: state.active.clone(), at: state.at.clone(), long: state.long.clone() };
++        (Some(cut), state)
++    }))
++}
++/// While it is painted.
++pub(crate) fn listen(cut: CutOff, window: &mut Window) {
++    let Some(tip) = TIP.get() else { return };
++    let CutOff { text, hitbox, id, active, at, long } = cut;
++    register_tooltip_mouse_handlers(&active, id, Rc::new(move |w, cx| Some((tip(text.clone(), w, cx), false))), Rc::new(move |w| hitbox.is_hovered(w)), Rc::new(move |w| at.get().contains(&w.mouse_position())), long, None, window);
++}
+diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
+index a7a41e3a6..76d8d24f6 100644
+--- a/spike/native/vendor/gpui/src/elements/div.rs
++++ b/spike/native/vendor/gpui/src/elements/div.rs
+@@ -2536,6 +2536,7 @@ impl Interactivity {
+                                 window.tips_scrolled(cx);
+                             }
+                             let result = window.with_element_opacity(style.opacity, |window| {
++                                let _told = crate::cut_off::told(self.tooltip_builder.is_some());
+                                 f(&style, scroll_offset, hitbox, window, cx)
+                             });
+                             if let Some(element_state) = element_state.as_mut()
+@@ -2714,6 +2715,8 @@ impl Interactivity {
+                         );
+                 }
+ 
++                let clicked = !self.click_listeners.is_empty() || self.drag_listener.is_some();
++                let _used = crate::select::used(clicked, style.mouse_cursor, bounds, window);
+                 self.paint_hover_group_handler(window, cx);
+ 
+                 if style.visibility == Visibility::Hidden {
+@@ -2770,6 +2773,12 @@ impl Interactivity {
+                                                 );
+                                             }
+ 
++                                            if let Some(offset) = &self.scroll_offset
++                                                && style.overflow.y == Overflow::Scroll
++                                            {
++                                                let most = self.scroll_most(bounds, &style, window).y;
++                                                crate::scroll_keys::drawn(offset, hitbox, most, bounds, window);
++                                            }
+                                             self.paint_mouse_listeners(
+                                                 hitbox,
+                                                 element_state.as_mut(),
+@@ -3586,6 +3595,7 @@ impl Interactivity {
+                     scroll_offset.y += delta_y;
+                     scroll_offset.x += delta_x;
+                     if *scroll_offset != old_scroll_offset {
++                        crate::scroll_keys::moved();
+                         cx.notify(current_view);
+                     }
+                 }
+diff --git a/spike/native/vendor/gpui/src/elements/list.rs b/spike/native/vendor/gpui/src/elements/list.rs
+index 74a15dec9..208edcbd2 100644
+--- a/spike/native/vendor/gpui/src/elements/list.rs
++++ b/spike/native/vendor/gpui/src/elements/list.rs
+@@ -51,6 +51,13 @@ impl List {
+ /// The list state that views must hold on behalf of the list element.
+ #[derive(Clone)]
+ pub struct ListState(Rc<RefCell<StateInner>>);
++/// Not in the published crate: for `scroll_keys`, which outlives a list.
++#[derive(Clone)]
++pub(crate) struct WeakListState(std::rc::Weak<RefCell<StateInner>>);
++impl WeakListState {
++    pub(crate) fn upgrade(&self) -> Option<ListState> { self.0.upgrade().map(ListState) }
++    pub(crate) fn same(&self, other: &Self) -> bool { self.0.ptr_eq(&other.0) }
++}
+ 
+ impl std::fmt::Debug for ListState {
+     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+@@ -753,6 +760,8 @@ impl ListState {
+         self.0.borrow().scrollbar_drag_start_height.is_some()
+     }
+ 
++    pub(crate) fn downgrade(&self) -> WeakListState { WeakListState(Rc::downgrade(&self.0)) }
++
+     /// Set the offset from the scrollbar
+     pub fn set_offset_from_scrollbar(&self, point: Point<Pixels>) {
+         self.0.borrow_mut().set_offset_from_scrollbar(point);
+@@ -1630,11 +1639,13 @@ impl Element for List {
+         let height = bounds.size.height;
+         let scroll_top = prepaint.layout.scroll_top;
+         let hitbox_id = prepaint.hitbox.id;
++        crate::scroll_keys::drawn_list(&self.state, &prepaint.hitbox, bounds, window);
+         let mut accumulated_scroll_delta = ScrollDelta::default();
+         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+             if phase == DispatchPhase::Bubble && hitbox_id.should_handle_scroll(window) {
+                 accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
+                 let pixel_delta = accumulated_scroll_delta.pixel_delta(px(20.));
++                crate::scroll_keys::moved();
+                 list_state.0.borrow_mut().scroll(
+                     &scroll_top,
+                     height,
+diff --git a/spike/native/vendor/gpui/src/elements/text.rs b/spike/native/vendor/gpui/src/elements/text.rs
+index f9f345cae..b3bdfcf42 100644
+--- a/spike/native/vendor/gpui/src/elements/text.rs
++++ b/spike/native/vendor/gpui/src/elements/text.rs
+@@ -273,10 +273,10 @@ impl Element for &'static str {
+         _inspector_id: Option<&InspectorElementId>,
+         bounds: Bounds<Pixels>,
+         text_layout: &mut Self::RequestLayoutState,
+-        _window: &mut Window,
++        window: &mut Window,
+         _cx: &mut App,
+     ) {
+-        text_layout.prepaint(bounds, self)
++        text_layout.prepaint(bounds, self, window)
+     }
+ 
+     fn paint(
+@@ -339,10 +339,10 @@ impl Element for SharedString {
+         _inspector_id: Option<&InspectorElementId>,
+         bounds: Bounds<Pixels>,
+         text_layout: &mut Self::RequestLayoutState,
+-        _window: &mut Window,
++        window: &mut Window,
+         _cx: &mut App,
+     ) {
+-        text_layout.prepaint(bounds, self.as_ref())
++        text_layout.prepaint(bounds, self.as_ref(), window)
+     }
+ 
+     fn paint(
+@@ -557,10 +557,10 @@ impl Element for StyledText {
+         _inspector_id: Option<&InspectorElementId>,
+         bounds: Bounds<Pixels>,
+         _: &mut Self::RequestLayoutState,
+-        _window: &mut Window,
++        window: &mut Window,
+         _cx: &mut App,
+     ) {
+-        self.layout.prepaint(bounds, &self.text)
++        self.layout.prepaint(bounds, &self.text, window)
+     }
+ 
+     fn paint(
+@@ -596,6 +596,8 @@ struct TextLayoutInner {
+     truncate_width: Option<Pixels>,
+     size: Option<Size<Pixels>>,
+     bounds: Option<Bounds<Pixels>>,
++    /// It ends in "…" and nothing around it has a tooltip.
++    cut: Option<crate::cut_off::CutOff>,
+ }
+ 
+ /// What a text element's size depends on, and where its measurement is stored for
+@@ -780,6 +782,7 @@ impl TextMeasure {
+                 truncate_width,
+                 size: Some(size),
+                 bounds: None,
++                cut: None,
+             });
+         }
+         size
+@@ -804,6 +807,7 @@ impl TextLayoutInner {
+             truncate_width: self.truncate_width,
+             size: self.size,
+             bounds: None,
++            cut: None,
+         }
+     }
+ }
+@@ -858,16 +862,35 @@ impl TextLayout {
+         }
+     }
+ 
+-    fn prepaint(&self, bounds: Bounds<Pixels>, text: &str) {
++    fn prepaint(&self, bounds: Bounds<Pixels>, text: &str, window: &mut Window) {
+         let mut element_state = self.0.borrow_mut();
+         let element_state = element_state
+             .as_mut()
+             .with_context(|| format!("measurement has not been performed on {text}"))
+             .unwrap();
+         element_state.bounds = Some(bounds);
++        // In a line that wasn't cut the letters are the same, so few are compared.
++        let cut = element_state.truncate_width.is_some()
++            && (element_state.len != text.len()
++                || element_state.lines.first().is_some_and(|l| !text.starts_with(l.text.as_ref())));
++        element_state.cut = if cut { crate::cut_off::place(text, bounds, window) } else { None };
++    }
++
++    /// What was measured: the lines, how high one is, and where they were put.
++    pub(crate) fn measured<R>(&self, f: impl FnOnce(&[WrappedLine], Pixels, Bounds<Pixels>) -> R) -> R {
++        let state = self.0.borrow();
++        let state = state.as_ref().expect("measurement has not been performed");
++        f(&state.lines, state.line_height, state.bounds.unwrap_or_default())
+     }
+ 
+     fn paint(&self, text: &str, window: &mut Window, cx: &mut App) {
++        let cut = self.0.borrow_mut().as_mut().and_then(|state| state.cut.take());
++        if let Some(cut) = cut {
++            crate::cut_off::listen(cut, window);
++        }
++        if let Some(bounds) = self.0.borrow().as_ref().and_then(|state| state.bounds) {
++            crate::select::paint(text, self, bounds, window);
++        }
+         self.paint_lines(TextPaintPass::All, window, cx)
+             .with_context(|| format!("failed to paint {text}"))
+             .unwrap();
+diff --git a/spike/native/vendor/gpui/src/gpui.rs b/spike/native/vendor/gpui/src/gpui.rs
+index 21cd969cb..cc80d0f1f 100644
+--- a/spike/native/vendor/gpui/src/gpui.rs
++++ b/spike/native/vendor/gpui/src/gpui.rs
+@@ -63,6 +63,9 @@ mod util;
+ mod view;
+ mod window;
+ mod bars;
++mod cut_off;
++pub mod scroll_keys;
++pub mod select;
+ mod outline;
+ mod tips;
+ mod zoom;
+@@ -155,6 +158,8 @@ pub use text_system::*;
+ pub use util::{FutureExt, Timeout};
+ pub use view::*;
+ pub use window::*;
++pub use cut_off::set_cut_off_tip;
++pub use select::{Selectable, clear_selection, has_selection, selectable, selected_text, set_selection_colour};
+ pub use outline::outline_what_is_clicked;
+ pub use tips::{TipKind, tooltip_is, tooltip_waits, tooltip_while_quiet};
+ pub use bars::{Barred, ScrollBars, with_scroll_bars};
+diff --git a/spike/native/vendor/gpui/src/scroll_keys.rs b/spike/native/vendor/gpui/src/scroll_keys.rs
+new file mode 100644
+index 000000000..3d0186840
+--- /dev/null
++++ b/spike/native/vendor/gpui/src/scroll_keys.rs
+@@ -0,0 +1,86 @@
++//! Not in the published crate: Page Up, Page Down, Home and End scroll, as in the web, when nothing else took
++//! the key. What scrolls is the part with the keyboard in it, else the one that was pressed in last, else the one
++//! under the mouse; at its end the one around it.
++use crate::key_dispatch::DispatchNodeId;
++use crate::{ListState, WeakListState};
++use crate::{Bounds, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Window, WindowId, point, px};
++use std::cell::{Cell, RefCell};
++use std::rc::{Rc, Weak};
++use std::time::Instant;
++
++pub(crate) type Offset = Rc<RefCell<Point<Pixels>>>;
++/// What holds how far a part is: a scrolling box, or a `list`, which counts in its rows.
++#[derive(Clone)]
++enum Of { Box(Weak<RefCell<Point<Pixels>>>), List(WeakListState) }
++impl Of {
++    fn same(&self, other: &Of) -> bool {
++        match (self, other) { (Of::Box(a), Of::Box(b)) => a.ptr_eq(b), (Of::List(a), Of::List(b)) => a.same(b), _ => false }
++    }
++    fn is_there(&self) -> bool { match self { Of::Box(o) => o.strong_count() > 0, Of::List(l) => l.upgrade().is_some() } }
++    fn now(&self) -> Option<Pixels> {
++        Some(match self { Of::Box(o) => -o.upgrade()?.borrow().y, Of::List(l) => -l.upgrade()?.scroll_px_offset_for_scrollbar().y })
++    }
++    fn go(&self, to: Pixels) {
++        match self {
++            Of::Box(o) => if let Some(o) = o.upgrade() { o.borrow_mut().y = -to },
++            Of::List(l) => if let Some(l) = l.upgrade() { l.set_offset_from_scrollbar(point(px(0.), -to)) },
++        }
++    }
++}
++/// Something that scrolls down, as it was last drawn.
++struct Part { window: WindowId, /** Its place among what may have the keyboard. */ node: Option<DispatchNodeId>, of: Of, hitbox: Hitbox, most: Pixels, high: Pixels }
++thread_local! {
++    /// Those of this frame, an outer one before what is in it.
++    static PARTS: RefCell<Vec<Part>> = const { RefCell::new(vec![]) };
++    /// What was pressed in, an outer one first.
++    static PRESSED: RefCell<Vec<Of>> = const { RefCell::new(vec![]) };
++    static SCROLLED: Cell<Option<Instant>> = const { Cell::new(None) };
++}
++
++/// When the wheel last moved a list, in any window: a number box that comes under the mouse then isn't stepped.
++pub fn scrolled() -> Option<Instant> { SCROLLED.get() }
++pub(crate) fn moved() { SCROLLED.set(Some(Instant::now())) }
++
++/// A new frame of this window.
++pub(crate) fn begin(window: &Window) {
++    let id = window.handle.window_id();
++    PARTS.with_borrow_mut(|p| p.retain(|p| p.window != id && p.of.is_there()));
++}
++/// While it's painted, before what is in it.
++pub(crate) fn drawn(offset: &Offset, hitbox: &Hitbox, most: Pixels, bounds: Bounds<Pixels>, window: &mut Window) { add(Of::Box(Rc::downgrade(offset)), hitbox, most, bounds, window) }
++/// The same for a `list`.
++pub(crate) fn drawn_list(state: &ListState, hitbox: &Hitbox, bounds: Bounds<Pixels>, window: &mut Window) { add(Of::List(state.downgrade()), hitbox, state.max_offset_for_scrollbar().y, bounds, window) }
++fn add(of: Of, hitbox: &Hitbox, most: Pixels, bounds: Bounds<Pixels>, window: &mut Window) {
++    let id = window.handle.window_id();
++    PARTS.with_borrow_mut(|p| p.push(Part { window: id, node: window.next_frame.dispatch_tree.active_node_id(), of: of.clone(), hitbox: hitbox.clone(), most, high: bounds.size.height }));
++    let hitbox = hitbox.clone();
++    window.on_mouse_event(move |e: &MouseDownEvent, phase, window, _| if phase.capture() && e.button == MouseButton::Left && hitbox.is_hovered(window) { PRESSED.with_borrow_mut(|p| p.push(of.clone())) });
++}
++/// Before the parts hear of a press.
++pub(crate) fn press(e: &MouseDownEvent) { if e.button == MouseButton::Left { PRESSED.with_borrow_mut(Vec::clear) } }
++
++/// The key moves it: false when it isn't one of these, or it's at its end.
++fn scroll(of: &Of, e: &KeyDownEvent) -> bool {
++    let m = e.keystroke.modifiers;
++    if m.control || m.alt || m.platform || m.shift || m.function { return false }
++    let Some((most, high)) = PARTS.with_borrow(|p| p.iter().rev().find(|p| p.of.same(of)).map(|p| (p.most, p.high))) else { return false };
++    let Some(now) = of.now() else { return false };
++    // A screenful but for a strip of what was there, as Chromium.
++    let page = (high * 0.875).max(high - px(40.)).max(px(1.));
++    let to = match e.keystroke.key.as_str() { "pagedown" => now + page, "pageup" => now - page, "home" => px(0.), "end" => most, _ => return false }.clamp(px(0.), most);
++    if to == now { return false }
++    of.go(to);
++    true
++}
++/// A key that nothing took, and what the keyboard is in, the outermost first. True when it scrolled something.
++pub(crate) fn key(e: &KeyDownEvent, path: &[DispatchNodeId], window: &mut Window) -> bool {
++    let id = window.handle.window_id();
++    let inside: Vec<_> = PARTS.with_borrow(|p| p.iter().rev().filter(|p| p.window == id && p.node.is_some_and(|n| path.contains(&n))).map(|p| p.of.clone()).collect());
++    let pressed: Vec<_> = PRESSED.with_borrow(|w| PARTS.with_borrow(|p| w.iter().rev().filter(|w| p.iter().any(|p| p.window == id && p.of.same(w))).cloned().collect()));
++    let parts = if !inside.is_empty() { inside } else if !pressed.is_empty() { pressed } else {
++        PARTS.with_borrow(|p| p.iter().rev().filter(|p| p.window == id && p.hitbox.should_handle_scroll(window)).map(|p| p.of.clone()).collect())
++    };
++    let took = parts.iter().any(|p| scroll(p, e));
++    if took { window.refresh() }
++    took
++}
+diff --git a/spike/native/vendor/gpui/src/select.rs b/spike/native/vendor/gpui/src/select.rs
+new file mode 100644
+index 000000000..b019a7682
+--- /dev/null
++++ b/spike/native/vendor/gpui/src/select.rs
+@@ -0,0 +1,322 @@
++//! Not in the published crate: the text of a part drawn by [`selectable`] can be selected with the mouse and
++//! copied with Ctrl + C, as a page's. A press on a text starts it, a second takes the word, a third the whole
++//! text; Shift moves the end. It runs over all texts of the part, in the order they are drawn. What is clicked,
++//! dragged or typed in isn't selected, as with a page's buttons.
++use crate::elements::TextLayout;
++use crate::fault::and_then_always;
++use crate::{
++    AnyElement, AnyWindowHandle, App, Bounds, ClipboardItem, CursorStyle, Element, ElementId, GlobalElementId, Hitbox, HitboxBehavior,
++    Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
++    MouseUpEvent, Pixels, Point, SharedString, TextAlign, Window, WindowId, fill, point, px,
++};
++use std::cell::{Cell, RefCell};
++use std::ops::Range;
++use std::rc::Rc;
++use unicode_segmentation::UnicodeSegmentation;
++
++/// The word at this byte of a text, or what stands there instead: spaces, or one sign.
++pub fn word_at(text: &str, at: usize) -> Range<usize> {
++    let mut last = 0..0;
++    for (i, w) in text.split_word_bound_indices() {
++        let blank = w.starts_with(char::is_whitespace);
++        // Spaces in a row are one.
++        last = if blank && last.end == i && text[last.clone()].ends_with(char::is_whitespace) { last.start..i + w.len() } else { i..i + w.len() };
++        if at < last.end && !(blank && text[last.end..].starts_with(char::is_whitespace)) { break }
++    }
++    last
++}
++/// With the spaces after it, as a double click on Windows takes it.
++pub fn word_and_space(text: &str, at: usize) -> Range<usize> {
++    let word = word_at(text, at);
++    let rest = &text[word.end..];
++    word.start..word.end + rest.len() - rest.trim_start_matches(|c: char| c.is_whitespace() && c != '\n').len()
++}
++
++/// One text of a part, where it was drawn.
++struct Text { whole: SharedString, layout: TextLayout, align: TextAlign, seen: Bounds<Pixels>, zoom: f32 }
++/// A letter's place: in which text, and what that said, for when the texts before it are more or fewer.
++#[derive(Clone, PartialEq)]
++struct Place { nth: usize, of: SharedString, at: Range<usize> }
++#[derive(Clone, Copy, PartialEq)]
++enum Unit { Letter, Word, Text }
++struct Selected { window: WindowId, handle: AnyWindowHandle, /** Its part is in the frame that is being drawn. */ seen: bool, part: GlobalElementId, from: Place, to: Place, unit: Unit, /** The mouse is still down. */ held: bool, texts: Rc<Vec<Text>> }
++struct Part { id: GlobalElementId, texts: Vec<Text>, /** Where things to click, drag or type in are, each in its own zoom. */ used: Vec<(Bounds<Pixels>, f32)>, /** What is selected of it: from the first to before the second. */ lit: Option<((usize, usize), (usize, usize))> }
++/// A part as it was drawn, for what listens to the mouse in it.
++#[derive(Default)]
++struct Drawn { texts: Rc<Vec<Text>>, used: Vec<(Bounds<Pixels>, f32)> }
++thread_local! {
++    static NOW: RefCell<Option<Part>> = const { RefCell::new(None) };
++    /// How many things that are clicked or dragged we're in.
++    static USED: Cell<usize> = const { Cell::new(0) };
++    static SELECTED: RefCell<Option<Selected>> = const { RefCell::new(None) };
++    static INK: Cell<Option<Hsla>> = const { Cell::new(None) };
++}
++/// The colour behind what is selected.
++pub fn set_selection_colour(ink: impl Into<Hsla>) { INK.set(Some(ink.into())) }
++
++impl Selected {
++    /// In the order of the texts, whole words or texts where it was started so.
++    fn ends(&self) -> ((usize, usize), (usize, usize)) {
++        let start = |p: &Place| (p.nth, p.at.start);
++        let end = |p: &Place| (p.nth, p.at.end);
++        (start(&self.from).min(start(&self.to)), end(&self.from).max(end(&self.to)))
++    }
++}
++/// What is selected of a text of so many bytes, the `nth` of its part.
++fn of_text((from, to): ((usize, usize), (usize, usize)), nth: usize, len: usize) -> Option<Range<usize>> {
++    if nth < from.0 || nth > to.0 { return None }
++    let r = if nth == from.0 { from.1.min(len) } else { 0 }..if nth == to.0 { to.1.min(len) } else { len };
++    (r.start < r.end).then_some(r)
++}
++/// Between two letters: a text that was cut off since has others at those bytes.
++fn on_letters(text: &str, r: Range<usize>) -> Range<usize> { text.floor_char_boundary(r.start)..text.floor_char_boundary(r.end) }
++/// An icon is drawn as a letter of its own font, and is no text.
++fn is_icon(text: &str) -> bool { text.chars().all(|c| c.is_whitespace() || ('\u{e000}'..='\u{f8ff}').contains(&c)) }
++/// What Ctrl + C would copy, if anything is selected.
++pub fn selected_text() -> Option<String> {
++    SELECTED.with_borrow(|s| {
++        let s = s.as_ref()?;
++        let ends = s.ends();
++        let mut out = String::new();
++        let mut last: Option<Bounds<Pixels>> = None;
++        for (nth, t) in s.texts.iter().enumerate() {
++            let shown = t.layout.text();
++            let Some(r) = of_text(ends, nth, shown.len()).map(|r| on_letters(&shown, r)) else { continue };
++            // A name that was cut off is copied whole.
++            let words = if shown == *t.whole { &shown[r] } else if r == (0..shown.len()) { &t.whole[..] } else { shown[r].trim_end_matches('…') };
++            let here = t.layout.bounds();
++            if let Some(b) = last {
++                // The next line, the next cell of a row, or the same words in another colour.
++                if here.top() >= b.bottom() - (b.size.height * 0.4) || here.bottom() <= b.top() { out.push('\n') }
++                else if here.left() - b.right() > px(1.) && !out.ends_with(char::is_whitespace) && !words.starts_with(char::is_whitespace) { out.push(' ') }
++            }
++            out.push_str(words);
++            last = Some(here);
++        }
++        Some(out).filter(|t| !t.trim().is_empty())
++    })
++}
++/// Whether something is selected in this window.
++pub fn has_selection(window: &Window) -> bool { SELECTED.with_borrow(|s| s.as_ref().is_some_and(|s| s.window == window.handle.window_id())) && selected_text().is_some() }
++/// Nothing is selected any more, in whichever window it was.
++pub fn clear_selection(cx: &mut App) {
++    let Some(was) = SELECTED.take() else { return };
++    cx.defer(move |cx| { let _ = was.handle.update(cx, |_, window, _| window.refresh()); });
++}
++/// A new frame of this window.
++pub(crate) fn begin(window: &Window) { SELECTED.with_borrow_mut(|s| if let Some(s) = s.as_mut().filter(|s| s.window == window.handle.window_id()) { s.seen = false }) }
++/// It is drawn: what was selected goes with a part that is no longer there.
++pub(crate) fn end(window: &Window) { SELECTED.with_borrow_mut(|s| if s.as_ref().is_some_and(|s| s.window == window.handle.window_id() && !s.seen) { *s = None }) }
++/// Before the parts hear of a press: it ends what was selected, but not a right-click, nor Shift.
++pub(crate) fn press(e: &MouseDownEvent, cx: &mut App) {
++    if e.button == MouseButton::Left && !e.modifiers.shift { clear_selection(cx) }
++}
++/// A key that nothing took. True when it copied.
++pub(crate) fn key(e: &KeyDownEvent, window: &Window, cx: &mut App) -> bool {
++    let m = e.keystroke.modifiers;
++    if !m.control || m.alt || m.shift || m.platform || !matches!(e.keystroke.key.as_str(), "c" | "insert") { return false }
++    if SELECTED.with_borrow(|s| s.as_ref().is_none_or(|s| s.window != window.handle.window_id())) { return false }
++    let Some(text) = selected_text() else { return false };
++    cx.write_to_clipboard(ClipboardItem::new_string(text));
++    true
++}
++
++/// While this lives, what is painted is something to click, drag or type in.
++pub(crate) struct Used(bool);
++pub(crate) fn used(clicked: bool, cursor: Option<CursorStyle>, bounds: Bounds<Pixels>, window: &Window) -> Used {
++    let yes = clicked || cursor.is_some_and(|c| c != CursorStyle::Arrow);
++    if yes {
++        USED.set(USED.get() + 1);
++        NOW.with_borrow_mut(|n| if let Some(part) = n { part.used.push((bounds.intersect(&window.content_mask().bounds), window.zoom())) });
++    }
++    Used(yes)
++}
++impl Drop for Used { fn drop(&mut self) { if self.0 { USED.set(USED.get() - 1) } } }
++
++/// A line as it stands: its letters, and where it starts from the text's corner.
++struct Row { letters: Range<usize>, line: usize, x: Pixels, skipped: Pixels, y: Pixels }
++fn rows(layout: &TextLayout, align: TextAlign) -> (Vec<Row>, Pixels) {
++    layout.measured(|lines, high, bounds| {
++        let (mut all, mut from, mut y) = (vec![], 0, px(0.));
++        for (n, l) in lines.iter().enumerate() {
++            let whole = &l.unwrapped_layout;
++            let mut starts = vec![(0, px(0.))];
++            starts.extend(l.wrap_boundaries().iter().map(|b| { let g = &whole.runs[b.run_ix].glyphs[b.glyph_ix]; (g.index, g.position.x) }));
++            for (i, (start, x)) in starts.iter().enumerate() {
++                let (end, right) = starts.get(i + 1).copied().unwrap_or((whole.len, whole.width));
++                let room = bounds.size.width - (right - *x);
++                let shift = match align { TextAlign::Left => px(0.), TextAlign::Center => room / 2., TextAlign::Right => room };
++                all.push(Row { letters: from + start..from + end, line: n, x: shift, skipped: *x, y });
++                y += high;
++            }
++            from += l.len() + 1;
++        }
++        (all, high)
++    })
++}
++impl Row {
++    fn x_of(&self, at: usize, layout: &TextLayout) -> Pixels {
++        layout.measured(|lines, _, _| { let start: usize = lines[..self.line].iter().map(|l| l.len() + 1).sum(); lines[self.line].unwrapped_layout.x_for_index(at - start) }) - self.skipped + self.x
++    }
++}
++/// The gap between two letters nearest to `spot`, from the text's corner, or the letter `under` it.
++fn letter_at(layout: &TextLayout, align: TextAlign, spot: Point<Pixels>, under: bool) -> usize {
++    let (rows, high) = rows(layout, align);
++    let Some(row) = rows.iter().find(|r| spot.y < r.y + high).or(rows.last()) else { return 0 };
++    layout.measured(|lines, _, _| {
++        let start: usize = lines[..row.line].iter().map(|l| l.len() + 1).sum();
++        let (line, x) = (&lines[row.line].unwrapped_layout, spot.x - row.x + row.skipped);
++        (start + if under { line.index_for_x(x).unwrap_or(line.len) } else { line.closest_index_for_x(x) }).clamp(row.letters.start, row.letters.end)
++    })
++}
++/// A text is about to be painted: it's noted, and what is selected of it lit.
++pub(crate) fn paint(whole: &str, layout: &TextLayout, bounds: Bounds<Pixels>, window: &mut Window) {
++    if USED.get() > 0 || is_icon(whole) { return }
++    let align = window.text_style().text_align;
++    let lit = NOW.with_borrow_mut(|now| {
++        let part = now.as_mut()?;
++        let len = layout.len();
++        if len == 0 { return None }
++        let nth = part.texts.len();
++        part.texts.push(Text { whole: SharedString::from(whole.to_owned()), layout: layout.clone(), align, seen: bounds.intersect(&window.content_mask().bounds), zoom: window.zoom() });
++        of_text(part.lit?, nth, len)
++    });
++    let (Some(lit), Some(ink)) = (lit, INK.get()) else { return };
++    let (rows, high) = rows(layout, align);
++    for r in rows {
++        let (a, b) = (lit.start.max(r.letters.start), lit.end.min(r.letters.end));
++        if a >= b { continue }
++        let y = bounds.top() + r.y;
++        window.paint_quad(fill(Bounds::from_corners(point(bounds.left() + r.x_of(a, layout), y), point(bounds.left() + r.x_of(b, layout), y + high)), ink));
++    }
++}
++
++/// Draws `child` with its texts to select. One part at a time holds a selection; what is put off till later (menus) isn't in it.
++pub fn selectable(id: impl Into<ElementId>, child: impl IntoElement) -> Selectable { Selectable { id: id.into(), child: child.into_any_element() } }
++/// See [`selectable`].
++pub struct Selectable { id: ElementId, child: AnyElement }
++impl Element for Selectable {
++    type RequestLayoutState = ();
++    type PrepaintState = Hitbox;
++    fn id(&self) -> Option<ElementId> { Some(self.id.clone()) }
++    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> { None }
++    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, cx: &mut App) -> (LayoutId, ()) { (self.child.request_layout(window, cx), ()) }
++    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, bounds: Bounds<Pixels>, _: &mut (), window: &mut Window, cx: &mut App) -> Hitbox {
++        let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
++        self.child.prepaint(window, cx);
++        hitbox
++    }
++    fn paint(&mut self, id: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), hitbox: &mut Hitbox, window: &mut Window, cx: &mut App) {
++        let Some(id) = id.cloned() else { return self.child.paint(window, cx) };
++        let win = window.handle.window_id();
++        let lit = SELECTED.with_borrow(|s| s.as_ref().filter(|s| s.window == win && s.part == id).map(Selected::ends));
++        if lit.is_some() { SELECTED.with_borrow_mut(|s| if let Some(s) = s { s.seen = true }) }
++        // Before what is in it: of those that hear a press the last goes first, so a thing in it can keep it.
++        let drawn = Rc::new(RefCell::new(Drawn::default()));
++        listen(id.clone(), hitbox.clone(), drawn.clone(), window);
++        let mut was = NOW.replace(Some(Part { id: id.clone(), texts: vec![], used: vec![], lit }));
++        let used = USED.replace(0);
++        let (mut texts, mut taken) = (vec![], vec![]);
++        and_then_always(&mut was, |_| { self.child.paint(window, cx); if let Some(p) = NOW.take() { debug_assert!(p.id == id); (texts, taken) = (p.texts, p.used) } }, |was| { NOW.set(was.take()); USED.set(used) });
++        let texts = Rc::new(texts);
++        if lit.is_some() && follow(&texts) { window.defer(cx, |window, _| window.refresh()) }
++        *drawn.borrow_mut() = Drawn { texts, used: taken };
++    }
++}
++/// The texts as they are now. True when what is selected stands elsewhere among them, or is gone.
++fn follow(texts: &Rc<Vec<Text>>) -> bool {
++    SELECTED.with_borrow_mut(|s| {
++        let Some(sel) = s else { return false };
++        let find = |p: &Place| {
++            if texts.get(p.nth).is_some_and(|t| t.whole == p.of) { return Some(p.nth) }
++            // Of several that say the same nobody knows which it was.
++            let mut same = texts.iter().enumerate().filter(|(_, t)| t.whole == p.of).map(|(n, _)| n);
++            same.next().filter(|_| same.next().is_none())
++        };
++        let (Some(from), Some(to)) = (find(&sel.from), find(&sel.to)) else { *s = None; return true };
++        let moved = (from, to) != (sel.from.nth, sel.to.nth);
++        (sel.from.nth, sel.to.nth, sel.texts) = (from, to, texts.clone());
++        moved
++    })
++}
++fn place(texts: &[Text], nth: usize, at: Point<Pixels>, zoom: f32, unit: Unit) -> Place {
++    let t = &texts[nth];
++    let shown = t.layout.text();
++    let i = letter_at(&t.layout, t.align, at * (zoom / t.zoom) - t.layout.bounds().origin, unit == Unit::Word);
++    Place { nth, of: t.whole.clone(), at: match unit { Unit::Letter => i..i, Unit::Word => word_and_space(&shown, i), Unit::Text => 0..shown.len() } }
++}
++fn listen(id: GlobalElementId, hitbox: Hitbox, drawn: Rc<RefCell<Drawn>>, window: &mut Window) {
++    let (win, handle) = (window.handle.window_id(), window.handle);
++    let ours = { let id = id.clone(); move |s: &Selected| s.window == win && s.part == id };
++    window.on_mouse_event({
++        let (drawn, ours) = (drawn.clone(), ours.clone());
++        move |e: &MouseDownEvent, phase, window, _| {
++            if !phase.bubble() || e.button != MouseButton::Left || !hitbox.is_hovered(window) { return }
++            let zoom = window.zoom();
++            let drawn = drawn.borrow();
++            let texts = &drawn.texts;
++            if drawn.used.iter().any(|(b, z)| b.contains(&(e.position * (zoom / z)))) { return }
++            if e.modifiers.shift {
++                let Some(nth) = nearest(texts, e.position, zoom) else { return };
++                let turned = SELECTED.with_borrow_mut(|s| s.as_mut().filter(|s| ours(s)).map(|s| { (s.to, s.held) = (place(texts, nth, e.position, zoom, s.unit), true) }).is_some());
++                if turned { window.refresh() }
++                return
++            }
++            // A little beside its first letter counts too.
++            let Some(nth) = texts.iter().rposition(|t| { let s = t.seen; s.size.width > px(0.) && s.size.height > px(0.) && s.dilate(px(4.)).contains(&(e.position * (zoom / t.zoom))) }) else { return };
++            let unit = match e.click_count { 0 | 1 => Unit::Letter, 2 => Unit::Word, _ => Unit::Text };
++            let at = place(texts, nth, e.position, zoom, unit);
++            SELECTED.set(Some(Selected { window: win, handle, seen: true, part: id.clone(), from: at.clone(), to: at, unit, held: true, texts: texts.clone() }));
++            window.refresh();
++        }
++    });
++    window.on_mouse_event({
++        let ours = ours.clone();
++        move |e: &MouseMoveEvent, phase, window, cx| {
++            if !phase.capture() { return }
++            let zoom = window.zoom();
++            let drawn = drawn.borrow();
++            let texts = &drawn.texts;
++            // Let go outside the window, or it became a drag of something else.
++            let through = e.pressed_button != Some(MouseButton::Left) || cx.has_active_drag();
++            let turned = SELECTED.with_borrow_mut(|s| {
++                let Some(s) = s.as_mut().filter(|s| s.held && ours(s)) else { return false };
++                if through { s.held = false; return false }
++                let Some(nth) = nearest(texts, e.position, zoom) else { return false };
++                let to = place(texts, nth, e.position, zoom, s.unit);
++                std::mem::replace(&mut s.to, to.clone()) != to
++            });
++            if turned { window.refresh() }
++        }
++    });
++    window.on_mouse_event(move |e: &MouseUpEvent, phase, _, _| if phase.capture() && e.button == MouseButton::Left {
++        SELECTED.with_borrow_mut(|s| if let Some(sel) = s.as_mut().filter(|s| ours(s)) {
++            sel.held = false;
++            let (a, b) = sel.ends();
++            if a == b { *s = None }
++        })
++    });
++}
++/// The text a place belongs to: one on its line first, else the nearest line.
++fn nearest(texts: &[Text], at: Point<Pixels>, zoom: f32) -> Option<usize> {
++    let off = |v: Pixels, a: Pixels, b: Pixels| if v < a { f32::from(a - v) } else if v > b { f32::from(v - b) } else { 0. };
++    texts.iter().enumerate().filter(|(_, t)| t.seen.size.height > px(0.) && t.seen.size.width > px(0.)).map(|(n, t)| {
++        let (at, k) = (at * (zoom / t.zoom), t.zoom);
++        (n, (off(at.y, t.seen.top(), t.seen.bottom()) * k, off(at.x, t.seen.left(), t.seen.right()) * k))
++    }).min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal)).map(|(n, _)| n)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn words() {
++        let t = "+45% to  Fire-Resistance, 1.5 it's";
++        let word = |at| &t[word_at(t, at)];
++        assert_eq!([word(1), word(2), word(3), word(5), word(7), word(8), word(9), word(13), word(14), word(26), word(31), word(99)], ["45", "45", "%", "to", "  ", "  ", "Fire", "-", "Resistance", "1.5", "it's", "it's"]);
++        assert_eq!([&t[word_and_space(t, 5)], &t[word_and_space(t, 9)], &t[word_and_space(t, 26)]], ["to  ", "Fire", "1.5 "]);
++        assert_eq!([on_letters("Hea…", 0..5), on_letters("철퇴", 1..3), on_letters("abc", 1..3)], [0..3, 0..3, 1..3]);
++        assert_eq!([is_icon("\u{f00c}"), is_icon("1c"), is_icon("\u{f00c} Sold")], [true, false, false]);
++        assert_eq!((word_at("", 0), of_text(((1, 2), (3, 4)), 2, 9), of_text(((1, 2), (3, 4)), 3, 9), of_text(((1, 2), (1, 2)), 1, 9)), (0..0, Some(0..9), Some(0..4), None));
++    }
++}
+diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
+index 334b77f94..28ae9825b 100644
+--- a/spike/native/vendor/gpui/src/window.rs
++++ b/spike/native/vendor/gpui/src/window.rs
+@@ -4333,6 +4333,7 @@ impl Window {
+                 self.glyph_cache.clear();
+             }
+             self.draw_roots(cx);
++            crate::select::end(self);
+             #[cfg(feature = "profiler")]
+             {
+                 let viewport_size = self.viewport_size;
+@@ -4551,6 +4552,9 @@ impl Window {
+         self.invalidator.set_phase(DrawPhase::Prepaint);
+         self.tooltip_bounds.take();
+         self.tips.quiet = false;
++        crate::cut_off::begin();
++        crate::scroll_keys::begin(self);
++        crate::select::begin(self);
+ 
+         self.a11y.sync_active_flag();
+         if self.a11y.is_active() {
+@@ -7168,6 +7172,10 @@ impl Window {
+             return;
+         }
+ 
++        if let Some(press) = event.downcast_ref::<crate::MouseDownEvent>() {
++            crate::scroll_keys::press(press);
++            crate::select::press(press, cx);
++        }
+         let mut mouse_listeners = mem::take(&mut self.rendered_frame.mouse_listeners);
+ 
+         // Capture phase, events bubble from back to front. Handlers for this phase are used for
+@@ -7471,6 +7479,13 @@ impl Window {
+             return;
+         }
+ 
++        if let Some(event) = event.downcast_ref::<KeyDownEvent>()
++            && (crate::select::key(event, self, cx) || crate::scroll_keys::key(event, &dispatch_path, self))
++        {
++            cx.propagate_event = false;
++            return;
++        }
++
+         self.dispatch_modifiers_changed_event(event, &dispatch_path, cx);
+         if !cx.propagate_event {
+             return;
