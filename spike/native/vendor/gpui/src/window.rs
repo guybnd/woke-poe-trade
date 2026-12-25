@@ -4643,6 +4643,10 @@ impl Window {
         self.tooltip_let_go = true;
         self.refresh();
     }
+    /// Where the tooltip on screen was last drawn: other programs' windows (a browser in one of ours) make room for it.
+    pub fn tooltip_at(&self) -> Option<Bounds<Pixels>> {
+        self.tooltip_bounds.as_ref().map(|t| t.bounds)
+    }
     /// From a tooltip while it is painted: the wheel is its own this frame.
     pub fn keep_tooltip_on_wheel(&mut self) {
         self.tooltip_takes_wheel = true;

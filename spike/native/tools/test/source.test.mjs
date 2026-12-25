@@ -43,7 +43,8 @@ test('the player has all that the parts ask of it', () => {
 // (a title asked of a window of ours, for one): with the state borrowed around such a call the app ended, about
 // every other time the overlay opened under a moving mouse.
 test("nothing is asked of Windows, and nothing sent, while the platform's state is borrowed", () => {
-  const text = fs.readFileSync(path.join(NATIVE, 'crates/app/src/platform.rs'), 'utf8').replace(/\/\/.*/g, '').replace('S.with(|s| f(&mut s.borrow_mut()))', '')
+  const files = [path.join(NATIVE, 'crates/app/src/platform.rs'), ...code('crates/app/src/platform')]
+  const text = files.map(f => fs.readFileSync(f, 'utf8')).join('\n').replace(/\/\/.*/g, '').replace('S.with(|s| f(&mut s.borrow_mut()))', '')
   const pure = ['clock', 'gone', 'ticks', 'parse_keys', 'if', 'match', 'while', 'move'], odd = []
   let seen = 0
   for (let at = 0; (at = text.indexOf('with(|s| ', at)) >= 0; at++) {
@@ -56,5 +57,15 @@ test("nothing is asked of Windows, and nothing sent, while the platform's state 
     if (calls.length || /\bunsafe\b/.test(body)) odd.push(`${calls.join(', ')} in: ${body.replace(/\s+/g, ' ').slice(0, 120)}`)
   }
   assert.ok(seen > 100, `only ${seen} read`)
+  assert.deepEqual(odd, [])
+})
+
+// Windows does these on the window's own thread, and the asker waits for it. With the overlay hung, the input
+// thread would hold every hotkey with it, also the one that gives the game back (WOKEPOET-1181).
+test("only one thread asks for what waits for the overlay's window", () => {
+  const waits = /\b(?:SetWindowLongPtrW|SetLayeredWindowAttributes|BringWindowToTop|ShowWindow|SendMessageW)\s*\(|\bSetWindowPos\((?!.*SWP_ASYNCWINDOWPOS)/
+  const files = [path.join(NATIVE, 'crates/app/src/platform.rs'), ...code('crates/app/src/platform')].filter(f => !f.endsWith('overlay_window.rs'))
+  // The catcher's window belongs to the input thread itself.
+  const odd = files.flatMap(f => fs.readFileSync(f, 'utf8').split('\n').map(l => l.replace(/\/\/.*/, '')).filter(l => waits.test(l) && !(f.endsWith('catcher.rs') && /hwnd\(window\)|Attributes\(w,/.test(l))))
   assert.deepEqual(odd, [])
 })

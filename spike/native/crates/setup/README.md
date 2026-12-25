@@ -20,7 +20,8 @@ if setup.wants_setup(forced) { setup.open_setup() }
 | `woke-request { op, args }` | `answer(op, args)`: None is not one of ours. Never on the UI thread: it may wait for the disk, a dialog or a page |
 | `save-config`, `config-flushed`, `update-host-config` | `event(name, payload)`. False: the app has its own work to do with it too |
 | `/config` | `host_state(updater)` |
-| a native window changes a setting | `change(\|v\| ...)`: saves, and tells the pages |
+| something without a copy changes a setting | `edit(\|v\| ...)`; `change` tells the pages too |
+| a window that holds a copy saves | `held::Copied` (`start`, `save`, `take`): only what it changed. Never `replace`, which is for an import or a backup |
 | any native part wants the settings | `settings()`: from memory, no copy |
 | the game's window appeared | `game_started()`, off the UI thread |
 | hotkeys that didn't register | `hotkeys_failed(list)` |
@@ -38,7 +39,7 @@ ready for it. They compile, but nobody has run them.
 
 To do in the app when connecting:
 
-- The settings have one owner: `settings()`, `on_settings` and `change`. An
+- The settings have one owner: `settings()`, `on_settings`, `edit` and `held::Copied`. An
   older `settings.json` is not read here.
 - `crates/background` writes the stash reader's switches in `woke-app.json` too.
   Both must hold `woke_prefs_lock::hold()` (`crates/prefs-lock`) from reading

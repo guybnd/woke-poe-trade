@@ -18,7 +18,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
-pub use view::{HitArea, Play};
+pub use view::{HitArea, Ink, Play};
 
 use facts::Facts;
 use look::{FromPage, Group, Look, Shown, known};
@@ -79,13 +79,27 @@ pub struct World {
     pub league: String,
     /// Icons whose card you pinned or keep open.
     pub kept: HashSet<Id>,
+    /// Cards held open: by a click until the overlay shuts, or by a key until it comes again.
+    pub held: HashMap<Id, Held>,
     out: Vec<PlayEvent>,
-    peeks: Vec<(Id, String)>,
+    asks: Vec<(Id, Ask)>,
 }
+/// What a tool asks of its icon.
+enum Ask { Line { key: String, text: String, ms: Option<f64> }, NoLine(Option<String>), Hold, Note { text: String, undo: Option<(String, String)> } }
 impl World {
     pub fn say(&mut self, e: PlayEvent) { self.out.push(e) }
     /// A line in the shelf for a few seconds.
-    pub fn peek(&mut self, id: Id, text: &str) { self.peeks.push((id, text.into())) }
+    pub fn peek(&mut self, id: Id, text: &str) { self.peek_as(id, shelf::MAIN, text, None) }
+    /// One of several lines, by its key. `ms`: how long it stays, as long as the player set unless said; infinity: until `unpeek`.
+    pub fn peek_as(&mut self, id: Id, key: &str, text: &str, ms: Option<f64>) { self.asks.push((id, Ask::Line { key: key.into(), text: text.into(), ms })) }
+    /// Takes that line down, or all of the icon's.
+    pub fn unpeek(&mut self, id: Id, key: Option<&str>) { self.asks.push((id, Ask::NoLine(key.map(Into::into)))) }
+    /// Its card stays open while you play, or goes if it did: what a key does.
+    pub fn hold(&mut self, id: Id) { self.asks.push((id, Ask::Hold)) }
+    /// A few words by its icon for `notes::STAYS`, in place of the one there. `undo`: with that button, which comes to `act` under this name.
+    pub fn note(&mut self, id: Id, text: &str, undo: Option<(&str, &str)>) { self.asks.push((id, Ask::Note { text: text.into(), undo: undo.map(|(act, arg)| (act.into(), arg.into())) })) }
+    /// A tool's window, by its kind: for `Look::wm_id`.
+    pub fn window(&self, kind: &str) -> Option<i64> { self.settings.borrow().widget(kind)["wmId"].as_i64() }
     pub fn poe2(&self) -> bool { self.facts.poe2 }
     pub fn change(&mut self, f: impl FnOnce(&mut Settings)) {
         f(&mut self.settings.borrow_mut());
@@ -98,10 +112,19 @@ pub trait Tool {
     fn id(&self) -> Id;
     fn look(&self, w: &World) -> Look;
     fn card(&self, w: &World, ink: &view::Ink) -> gpui::AnyElement;
-    /// A click on something of its own, by the name it gave it.
+    /// A click on something of its own, by the name it gave it. The wheel over its icon (`Look::wheel`)
+    /// or its card (`Ink::steps`) is "wheel" with "1" or "-1"; a click while you play, with
+    /// `Look::game_click`, is "game-click"; one with the overlay open is "activate".
     fn act(&mut self, _act: &str, _arg: &str, _w: &mut World) {}
     /// Its card opened or shut.
     fn opened(&mut self, _on: bool, _w: &mut World) {}
+    /// Its card is held open now (`World::held`), or let go: by its key, a click, its window, or its icon gone.
+    fn held(&mut self, _by: Option<Held>, _w: &mut World) {}
+    /// Its lines in the shelf are others: these are up. One closed by the player, or whose time is over, is gone.
+    fn lines(&mut self, _up: &[String], _w: &mut World) {}
+    /// Its feature has something new to show, or the tool was just made: a line to put up, a card
+    /// to hold. `look` and `card` are asked again after it.
+    fn changed(&mut self, _w: &mut World) {}
     /// Something from the app, by its name.
     fn told(&mut self, _what: &str, _value: &Value, _w: &mut World) {}
     /// When it has something to do by itself, and that time come.
@@ -159,9 +182,17 @@ struct Word { r: (f32, f32, f32, f32), card: picture::Picture, /** How high its 
 #[derive(serde::Deserialize)]
 struct ItemMenu { id: String, card: picture::Picture }
 
+/// Makes a tool of another crate for the game played; none: that game has no such icon.
+pub type Make = Box<dyn Fn(Game) -> Option<Box<dyn Tool>>>;
+
 pub struct Core {
     pub world: World,
     tools: Vec<Box<dyn Tool>>,
+    /// The makers of those from outside, and what each made last.
+    given: Vec<(Make, Option<Id>)>,
+    /// What the tools were last told of their held cards and their lines.
+    told_held: HashMap<Id, Held>,
+    told_lines: HashMap<Id, Vec<String>>,
     page: HashMap<Id, Look>,
     /// The page's cards as last seen, to show at once while it lays out the new one.
     cards: HashMap<Id, picture::Picture>,
@@ -219,8 +250,8 @@ impl Core {
     pub fn new(settings: Shared, now: f64, offset: f64) -> Core {
         let game = settings.borrow().game;
         let mut c = Core {
-            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), out: vec![], peeks: vec![] },
-            tools: tools::all(game), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, item_menu: None, item_menu_due: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
+            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
+            tools: tools::all(game), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, item_menu: None, item_menu_due: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, notes: Notes::default(), found: false, active: false, blocked: false, seen: false,
         };
@@ -232,6 +263,8 @@ impl Core {
         self.world.facts = Facts::of(game);
         self.world.zone = Zone::default();
         self.tools = tools::all(game);
+        (self.told_held, self.told_lines) = (HashMap::new(), HashMap::new());
+        for i in 0..self.given.len() { self.make(i) }
         self.page.clear();
         self.cards.clear();
         (self.kept, self.page_tip, self.item_menu, self.item_menu_due) = (None, None, None, None);
@@ -248,6 +281,52 @@ impl Core {
         self.woke.clear();
         self.started = self.world.now;
         self.look_again();
+    }
+    /// An icon of another crate. From now on the page's own of that name counts for nothing.
+    pub fn add(&mut self, make: Make) -> usize {
+        self.given.push((make, None));
+        self.make(self.given.len() - 1);
+        self.look_again();
+        self.given.len() - 1
+    }
+    fn make(&mut self, i: usize) {
+        let game = if self.world.poe2() { Game::Poe2 } else { Game::Poe1 };
+        let made = (self.given[i].0)(game);
+        self.given[i].1 = made.as_ref().map(|t| t.id());
+        let Some(mut t) = made else { return };
+        let id = t.id();
+        self.tools.retain(|o| o.id() != id);
+        self.page.remove(id);
+        self.lines.remove(id);
+        t.changed(&mut self.world);
+        self.tools.push(t);
+    }
+    /// The feature behind that one has something new.
+    pub fn changed(&mut self, i: usize) {
+        let Some(id) = self.given.get(i).and_then(|g| g.1) else { return };
+        if let Some(t) = self.tools.iter_mut().find(|t| t.id() == id) { t.changed(&mut self.world) }
+        self.look_again();
+    }
+    /// Tells the tools what became of their cards and lines. True: something may be another now.
+    fn tell_own(&mut self) -> bool {
+        let mut told = std::mem::replace(&mut self.world.held, self.held.clone()) != self.held;
+        for t in &mut self.tools {
+            let id = t.id();
+            let held = self.held.get(id).copied();
+            if held != self.told_held.get(id).copied() {
+                match held { Some(h) => { self.told_held.insert(id, h); } None => { self.told_held.remove(id); } }
+                t.held(held, &mut self.world);
+                told = true;
+            }
+            let up: Vec<String> = self.lines.get(id).map(|l| l.list.iter().map(|m| m.key.clone()).collect()).unwrap_or_default();
+            if self.told_lines.get(id).map_or(!up.is_empty(), |was| *was != up) {
+                t.lines(&up, &mut self.world);
+                self.told_lines.insert(id, up);
+                told = true;
+            }
+        }
+        if told { self.look_again() }
+        told
     }
     pub fn said(&mut self) -> Vec<PlayEvent> { std::mem::take(&mut self.world.out) }
 
@@ -276,7 +355,14 @@ impl Core {
         self.menu = self.menu.filter(here);
         self.asking = self.asking.filter(here);
         self.tell_open();
-        for (id, text) in std::mem::take(&mut self.world.peeks) { self.peek(id, "main", &text, None) }
+        for (id, ask) in std::mem::take(&mut self.world.asks) {
+            match ask {
+                Ask::Line { key, text, ms } => self.peek(id, &key, &text, ms),
+                Ask::NoLine(key) => if let Some(l) = self.lines.get_mut(id) { l.list.retain(|m| key.as_ref().is_some_and(|k| *k != m.key)) },
+                Ask::Hold => self.hold(id),
+                Ask::Note { text, undo } => self.tool_note(id, text, undo.map(|(act, arg)| Back::Tool(id, act, arg))),
+            }
+        }
     }
     pub fn shown(&self) -> &[Shown] { &self.shown }
     pub fn look(&self, id: Id) -> Option<&Look> { self.shown.iter().find(|s| s.id == id).map(|s| &s.look) }
@@ -665,6 +751,8 @@ impl Core {
     }
     /// What the app needs to know after any of this: whether we're to be seen.
     pub fn see(&mut self) {
+        // What one does on hearing it may be news to it again.
+        for _ in 0..4 { if !self.tell_own() { break } }
         self.tell_held();
         let on = self.wanted();
         if on != std::mem::replace(&mut self.seen, on) { self.world.say(PlayEvent::Shown(on)) }

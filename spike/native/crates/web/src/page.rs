@@ -13,7 +13,7 @@ use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use woke_base::wakes;
 use webview2_com::{CapturePreviewCompletedHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler};
 use windows::Win32::Foundation::HWND;
-use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_DIFF, RGN_OR, SetWindowRgn};
+use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, HRGN, RGN_DIFF, RGN_OR, SetWindowRgn};
 use windows::Win32::System::Com::{ISequentialStream, IStream, STREAM_SEEK_SET};
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::core::{HSTRING, Interface, Result};
@@ -155,7 +155,15 @@ pub fn say(words: &str) {
     if let Some(v) = view_of() { unsafe { let _ = v.PostWebMessageAsString(&HSTRING::from(words)); } }
 }
 #[derive(Clone, Default)]
-struct Region { spots: Option<Vec<[i32; 4]>>, under: Vec<[i32; 4]>, active: bool, unseen: bool }
+struct Region {
+    spots: Option<Vec<[i32; 4]>>, under: Vec<[i32; 4]>, active: bool, unseen: bool,
+    /// The page's own tools aren't to be seen, only what stands in `own`.
+    away: bool,
+    /// Sites in windows drawn elsewhere, each less what lies over it.
+    own: Vec<([i32; 4], Vec<[i32; 4]>)>,
+    /// One of those has the keyboard: the page's tools stay under the windows as before.
+    own_keys: bool,
+}
 thread_local! {
     static REGION: RefCell<Region> = RefCell::default();
     static FOLLOW: RefCell<Option<std::rc::Rc<dyn Fn()>>> = const { RefCell::new(None) };
@@ -179,6 +187,15 @@ pub fn active(on: bool) {
     // Only with something to lie under does it change anything.
     if REGION.with(|r| !r.borrow().under.is_empty()) { cut() }
 }
+/// Sites in windows of the overlay's own: there this window shows too, whatever
+/// the page says. `away`: and nowhere else.
+pub fn own(list: Vec<([i32; 4], Vec<[i32; 4]>)>, away: bool) {
+    REGION.with(|r| { let mut r = r.borrow_mut(); (r.own, r.away) = (list, away) });
+    cut();
+}
+pub fn own_keys(on: bool) {
+    if REGION.with(|r| std::mem::replace(&mut r.borrow_mut().own_keys, on)) != on { cut() }
+}
 /// Unseen, the page draws as ever and nothing of it is on screen.
 pub fn unseen(on: bool, forget: bool) {
     REGION.with(|r| {
@@ -190,19 +207,27 @@ pub fn unseen(on: bool, forget: bool) {
 }
 fn cut() {
     let Some(window) = window_of() else { return };
-    let Region { spots, under, active, unseen } = REGION.with(|r| r.borrow().clone());
-    let spots = if unseen { Some(vec![]) } else { spots };
+    let Region { spots, under, active, unseen, away, own, own_keys } = REGION.with(|r| r.borrow().clone());
+    let spots = if unseen || away { Some(vec![]) } else { spots };
     unsafe {
         // Held: the whole of it, while something on it is dragged.
         let Some(list) = spots else { SetWindowRgn(window, None, false); return };
         let all = CreateRectRgn(0, 0, 0, 0);
-        let mix = |[x, y, w, h]: [i32; 4], how| {
+        let onto = |to: HRGN, [x, y, w, h]: [i32; 4], how| {
             let one = CreateRectRgn(x, y, x + w, y + h);
-            CombineRgn(Some(all), Some(all), Some(one), how);
+            CombineRgn(Some(to), Some(to), Some(one), how);
             let _ = DeleteObject(one.into());
         };
+        let mix = |spot, how| onto(all, spot, how);
         for spot in list { mix(spot, RGN_OR) }
-        if !active { for front in under { mix(front, RGN_DIFF) } }
+        if !active || own_keys { for front in under { mix(front, RGN_DIFF) } }
+        for (at, over) in own {
+            let one = CreateRectRgn(0, 0, 0, 0);
+            onto(one, at, RGN_OR);
+            for o in over { onto(one, o, RGN_DIFF) }
+            CombineRgn(Some(all), Some(all), Some(one), RGN_OR);
+            let _ = DeleteObject(one.into());
+        }
         // The window owns it from here.
         if SetWindowRgn(window, Some(all), false) == 0 { let _ = DeleteObject(all.into()); }
     }

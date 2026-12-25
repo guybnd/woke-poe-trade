@@ -127,8 +127,7 @@ impl Sites {
             self.ticks();
             if let Some(Held { state: State::Making(later), .. }) = &gone { self.no_answer(id, later) }
             if let Some(Held { state: State::Shown(c, _), .. }) = &gone { let _ = unsafe { c.Close() }; }
-            // One that goes with the keyboard on it says nothing of that.
-            (self.keys.held)(false);
+            if gone.is_some() { self.no_keys(id) }
             return
         }
         // Between the two browsers, whichever way the page sends it.
@@ -154,7 +153,8 @@ impl Sites {
                 self.hear(Site { id, ask: Ask::Place(Some(p)), tool })
             }
             (Err(_), Ask::Go(url)) => self.put(id, url),
-            (Err(url), Ask::Reload) => self.put(id, url),
+            // Where it was before that went with the page.
+            (Err(url), Ask::Reload | Ask::Back | Ask::Forward) => self.put(id, url),
             // What a tool does to a page it does again when that is there anew.
             (Err(_), ask) => self.no_answer(id, &[ask]),
         }
@@ -163,7 +163,10 @@ impl Sites {
     pub fn clear(&self) {
         let all = self.all.take();
         self.ticks();
-        for (_, h) in all { if let State::Shown(c, _) = &h.state { let _ = unsafe { c.Close() }; } }
+        for (id, h) in all {
+            if let State::Shown(c, _) = &h.state { let _ = unsafe { c.Close() }; }
+            if let Some(words) = sites::gone(id) { (self.say)(words) }
+        }
         (self.keys.held)(false);
     }
     /// No tool is open: those out of sight sleep until the page wants something of them.
@@ -204,10 +207,14 @@ impl Sites {
         }) else { return };
         let page = t.page();
         f(&mut t);
-        // A page that went with the keyboard on it says nothing of that.
-        if page.is_some() && t.page() != page { (self.keys.held)(false) }
+        if page.is_some() && t.page() != page { self.no_keys(id) }
         let mut left = Some(t);
         if let Some(h) = self.all.borrow_mut().get_mut(&id) { h.state = State::Signed(left.take().expect("just put there")) }
+    }
+    /// A page that goes with the keyboard on it says nothing of that.
+    fn no_keys(&self, id: u64) {
+        (self.keys.held)(false);
+        if let Some(words) = sites::held(id, false) { (self.say)(words) }
     }
     fn is_busy(&self, id: u64) -> bool { self.all.borrow().get(&id).is_some_and(|h| matches!(h.state, State::Busy)) }
     /// Scripts for a site that is gone.
@@ -240,7 +247,7 @@ impl Sites {
         });
         if let Some(State::Shown(c, _)) = &was { let _ = unsafe { c.Close() }; }
         if let Some(State::Making(asks)) = &was { self.no_answer(id, asks) }
-        if matches!(was, Some(State::Shown(..) | State::Signed(_))) { (self.keys.held)(false) }
+        if matches!(was, Some(State::Shown(..) | State::Signed(_))) { self.no_keys(id) }
         drop(was);
         unsafe { empty(window) }
         if signed {
@@ -304,6 +311,7 @@ impl Sites {
         drop(gone);
         (self.say)(sites::event(id, "did-fail-load", "", "", json!({ "errorCode": -2, "isMainFrame": true })));
         (self.say)(sites::event(id, "did-stop-loading", "", "", json!({})));
+        if let Some(words) = sites::gone(id) { (self.say)(words) }
     }
     fn make(self: &Rc<Self>, id: u64, frame: HWND) -> Result<()> {
         crate::desk::changed();
@@ -366,6 +374,8 @@ impl Sites {
             match ask {
                 Ask::Go(url) => v.Navigate(&HSTRING::from(if url.is_empty() { "about:blank" } else { url.as_str() })),
                 Ask::Reload => v.Reload(),
+                Ask::Back => v.GoBack(),
+                Ask::Forward => v.GoForward(),
                 Ask::Place(None) => { self.stand(id, None); c.SetIsVisible(false) }
                 Ask::Place(Some(p)) => {
                     let [_, _, w, h] = p.at;
@@ -394,12 +404,17 @@ impl Sites {
                 None => { let _ = ShowWindow(window, SW_HIDE); }
                 Some(p) => {
                     let [x, y, w, h] = p.at;
+                    let place = || { let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE); };
+                    // Not on screen: first its place, then its shape. Windows doesn't take a shape along then,
+                    // and the page was cut off by as much as it moved. One that shows moves with its new
+                    // holes, so that it never covers one.
+                    if !IsWindowVisible(window).as_bool() { place() }
                     if p.cuts.is_empty() { SetWindowRgn(window, None, true); } else {
                         let shape = Area::of(Some(p), (x, y));
                         // The window owns it from here.
                         if SetWindowRgn(window, Some(shape.0), true) != 0 { std::mem::forget(shape) }
                     }
-                    let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    if was.is_none() { let _ = ShowWindow(window, SW_SHOWNA); } else { place() }
                 }
             }
             // A browser paints its ground (white) into the page's window, which
@@ -433,18 +448,18 @@ pub struct Ways {
 pub fn dress(c: &ICoreWebView2Controller, v: &ICoreWebView2, keys: &Keys, ways: Ways) -> Result<()> {
     unsafe {
         lock(v)?;
-        let say = ways.say.clone();
+        let (id, say) = (ways.id, ways.say.clone());
         watch(v, ways)?;
-        listen(c, v, keys, say)
+        listen(id, c, v, keys, say)
     }
 }
 /// Escape, Ctrl + W, the overlay's key and the page's own work with the
 /// keyboard on a site too, as today. And a site plays no sound before the
 /// player clicked into it: the browser is told to let pages, for our own.
-unsafe fn listen(c: &ICoreWebView2Controller, v: &ICoreWebView2, keys: &Keys, say: Say) -> Result<()> {
+unsafe fn listen(id: u64, c: &ICoreWebView2Controller, v: &ICoreWebView2, keys: &Keys, say: Say) -> Result<()> {
     let mut token = 0;
     unsafe {
-        let ours = keys.ours.clone();
+        let (ours, heard) = (keys.ours.clone(), say.clone());
         c.add_AcceleratorKeyPressed(&AcceleratorKeyPressedEventHandler::create(Box::new(move |_, a| {
             let Some(a) = a else { return Ok(()) };
             let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
@@ -457,20 +472,22 @@ unsafe fn listen(c: &ICoreWebView2Controller, v: &ICoreWebView2, keys: &Keys, sa
             a.SetHandled(true)?;
             let mut state = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
             a.PhysicalKeyStatus(&mut state)?;
-            if !state.WasKeyDown.as_bool() { say(sites::key(&name)) }
+            if !state.WasKeyDown.as_bool() { heard(sites::key(id, &name)) }
             Ok(())
         })), &mut token)?;
         let loud = v.cast::<ICoreWebView2_8>().ok();
         if let Some(l) = &loud { l.SetIsMuted(true)? }
-        let held = keys.held.clone();
+        let (held, tell) = (keys.held.clone(), say.clone());
         c.add_GotFocus(&FocusChangedEventHandler::create(Box::new(move |_, _| {
             if let Some(l) = &loud { l.SetIsMuted(false)? }
             held(true);
+            if let Some(words) = sites::held(id, true) { tell(words) }
             Ok(())
         })), &mut token)?;
         let held = keys.held.clone();
         c.add_LostFocus(&FocusChangedEventHandler::create(Box::new(move |_, _| {
             held(false);
+            if let Some(words) = sites::held(id, false) { say(words) }
             Ok(())
         })), &mut token)
     }
@@ -638,6 +655,7 @@ unsafe fn lock(v: &ICoreWebView2) -> Result<()> {
 unsafe fn watch(v: &ICoreWebView2, ways: Ways) -> Result<()> {
     let mut token = 0;
     let Ways { id, say: tell, goes, arrived, ready, told } = ways;
+    let ways_say = tell.clone();
     let say = move |v: Option<ICoreWebView2>, name: &str, detail: serde_json::Value| {
         let Some(v) = v else { return Ok(()) };
         let (url, title) = unsafe { (text(|p| v.Source(p))?, text(|p| v.DocumentTitle(p))?) };
@@ -684,6 +702,17 @@ unsafe fn watch(v: &ICoreWebView2, ways: Ways) -> Result<()> {
             }
             s(v, "did-stop-loading", json!({}))
         })), &mut token)?;
+        if id >= sites::OURS {
+            let tell = ways_say;
+            v.add_HistoryChanged(&HistoryChangedEventHandler::create(Box::new(move |v, _| {
+                let Some(v) = v else { return Ok(()) };
+                let (mut back, mut forward) = (BOOL(0), BOOL(0));
+                v.CanGoBack(&mut back)?;
+                v.CanGoForward(&mut forward)?;
+                if let Some(words) = sites::history(id, back.as_bool(), forward.as_bool()) { tell(words) }
+                Ok(())
+            })), &mut token)?;
+        }
         v.add_DocumentTitleChanged(&DocumentTitleChangedEventHandler::create(Box::new(move |v, _| s_title(&say, v))), &mut token)
     }
 }

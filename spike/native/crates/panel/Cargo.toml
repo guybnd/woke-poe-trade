@@ -9,6 +9,7 @@ woke-base = { path = "../base" }
 woke-core = { path = "../core" }
 woke-price = { path = "../price" }
 woke-net = { path = "../net" }
+woke-boss-runs = { path = "../boss-runs" }
 woke-choices = { path = "../choices" }
 futures = "0.3"
 serde = { workspace = true }
@@ -21,6 +22,7 @@ gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
 libc = "0.2"
 
 [dev-dependencies]
+woke-settings = { path = "../settings" }
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
 flate2 = "1"

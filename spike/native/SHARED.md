@@ -113,6 +113,14 @@ impl Body for TradesWindow {
   until they are read.
 - **`first` replaces what the page did when a tool was first shown** (`fillTool`):
   a new entry gets all of it, an older one what it lacks. A key taken off stays off.
+  That is done each time settings come in, from a page, an import or another window, not
+  only at the start (`fill_entries`), so a window never meets an entry without them.
+  Three things it doesn't do, and your feature does as it reads its settings: a switch
+  an older entry lacks isn't written (`tool["x"] != false` if it is on unless turned
+  off); only the entry's own keys are filled, not what is inside a list, a profile or
+  `poe2`; and nothing old is rewritten. Read the old form too, in `settings()`, which is
+  called each time as well, and write the new one with the player's next change. Never
+  fill or convert from a window's `new`: it runs once, and other settings may follow.
 - **`cx.emit(Say::..)`** closes it, makes it small, gives the game the keyboard,
   or puts a note at its foot; with an Undo that Ctrl + Z does too.
 - The frame is not yours: title, crest, buttons, double-click, right-click menu
@@ -152,30 +160,146 @@ it, a hover you write; `woke_panel::chart::patches` gives it the game's patches)
 item), `price` (numbers with their coins), `zoomable` (a picture that fits or shows at its
 real size), `draw` (the strokes under all lines), `fit` (draws once it knows its width), `help` (the "?"), `in_sight` (rows
 made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
-switch, key caps). `parts::look` has the colours. A new one is a file beside them. A picture of the
+switch, key caps), `price` (`price_text("6.9 div", 13., poe2)`, with the coins). `parts::look` has the colours. A new one is a file beside them. A picture of the
 number ones: `cargo run -p woke-ui --example charts -- out/assets out.png`; of the chart,
 blocks and picture, with the mouse on them: `--example controls -- out/assets <folder>`.
 
-## 3. The dock
+**Items by name** (`parts::item`), of the played game, swapped with it by the app:
+`item::names(div().id(..), Named::new(name).kind(type).variant(v), &at.popups, || vec![..the row's own lines..])`
+gives a row the game tooltip and the item's right-click menu; `item::art` is its
+picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
+("UniqueArmour"), for where a list knows it, and
+`.note(text)` puts your row's own lines under the tooltip's. `item::is(Is::Unique, name)` and
+`item::bases(unique)` answer what a name is. What a menu did ("Watching X", with
+Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
+a name is plain and its menu has the row's own lines only.
 
-`dock::play::Tool` stays the shape of an icon with its card. It gets methods
-with a default body, none changes: a wheel notch, a message closed by the
-player, a card held open by a key. What is new is that a tool is handed in from
-outside (`Play::add`). A `Tool` only reads the feature's state and asks it.
+### Another site in the window
+
+`woke_window::site`. A page of another site (trade, a wiki) stands where you draw its
+pane, moves and hides with it, and comes back by itself if its browser had to start
+again. You never give it a place. pathofexile.com is shown with the player's login.
+
+- `Site::new(KIND, cx)`, kept by the body; `site.update(cx, |s, cx| s.go(url, cx))`.
+  Draw `bar(&site, buttons, cx)` (back, forward, load again, title, open in the browser)
+  and under it `div().flex_1().min_h_0().child(pane(&site, cx))`. `cx.observe(&site, ..)`
+  for a new title or load, `cx.subscribe` for `SiteEvent`.
+- Tabs with a site each: one `Site` per tab, and only the picked one's pane is drawn.
+  The others keep their pages a while, then load again where they were.
+- A page that works with the window shut (a live search) goes by the feature's state:
+  one line in `sites` of crates/app/src/features.rs,
+  `site::led_by(KIND, &handle, wish, tell, cx)`. `wish` makes a `Wish { url, visit, reads }`
+  of the state, `tell` makes what the feature does with an answer or the page's end. The
+  window draws `site::of(KIND, cx)`.
+- `run` and `read` run scripts, seen or not. On pathofexile.com only those in
+  `woke_pages::signed::SCRIPTS` run: a new one is added there, and reviewed.
+- The page is a real browser over what we draw. Menus, tooltips, the window's notes and
+  windows in front get a hole by themselves. Something of your own over a pane needs
+  `.child(site::over())` in it.
+
+## 3. The dock (ready)
+
+An icon over the game with its card is a `woke_dock::play::Tool`. A tool of your crate
+is handed in by one line in `crates/app/src/features.rs`, `icons`:
+
+```rust
+if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesIcon(h))), cx) }
+```
+
+- `id` is one of `row::ORDER`. From then on the page's icon of that name counts for
+  nothing, in both games. `make` runs again when the game changes, so nothing is kept in a
+  tool that must last: a `Tool` only reads the feature's state (`h.state()`: none while it
+  is off, so `Look::show` is false) and asks it (`h.act(..)`).
+- `look` says what the icon shows, `card` draws under its title with `Ink` (`ink.px`,
+  `row`, `button`, `chip`, `keys`, `wheel`, `help`: sized for a pinned card too).
+- `changed` runs when the feature's state is another, and once when it's made: put up lines
+  (`w.peek_as(id, key, text, ms)`, `w.unpeek`), or hold the card for a key (`w.hold(id)`,
+  the same key lets go). Compare with what you had, so an old line doesn't come back.
+- `held` hears that its card is held open, by a click or a key, or let go, whoever did it;
+  `World::held` has it for `look` and `card`. `lines` hears which of its lines are still
+  up: one the player closed, or whose time is over, is gone.
+- The wheel over the icon (`Look::wheel`) or a card (`ink.steps`) comes as `act("wheel", "1")`,
+  a click while you play (`Look::game_click`) as `"game-click"`, a part of the card under
+  the name you gave it.
+
+### Prices, and rows in the Ctrl + Space search
+
+- Every price of the league is one list, `woke_net::prices::list::List`, from
+  `book.list()`: read once for whoever holds it, so keep the `Arc` in your feature's state.
+  `item.counted()` is the price to count with (one that looks fake at its usual price);
+  `item.chaos` is what poe.ninja says. Don't read the book's rows into a list of your own.
+- What the book lacks (how much is traded or listed, imbued gems, cluster jewels) is a page
+  of poe.ninja's: `cx.ask_later(Lane::Aside, "ninja-overview", ..)`, see
+  `crates/net/src/prices/overview.rs`. All share one request and one pause.
+- "Try again" is `cx.prices_again()`: it asks for the price list now. In the pause after "too
+  many requests" it asks nothing and says how long is left. A category's page that failed
+  isn't kept, so asking for it again is all it takes; `{"wait":ms}` is the same pause.
+- A feature with answers for the search implements `woke_search_rows::Offers`
+  (`crates/search-rows`): plain cards, no window code. The line that hands it in
+  (`searches` in `features.rs`) comes with the search itself (1171).
 
 ## 4. Controls (crates/ui)
 
-All shared looks come from `woke_ui`: today's names without the W. Coming, in
-this order: tabs, segmented, select, menu, popup, toast with Undo, empty, no
-match, skeleton, banner; `rows` (a list that draws what is in sight, with day
-heads that stay, folds and rows of any height) and `table`; fields, item picker;
-badge, stat tiles, strips, bars, sparkline, chart; the folder tree. Several move
-over from `filter-ui/src/parts`: use them from there until they have.
+All shared looks come from `woke_ui::parts`, by what they are:
+
+| You need | It is |
+|---|---|
+| A table: heads that sort, thousands of rows, rows of two heights, the arrow keys | `table`: `Table`, `Sort`, `Col`, `heads`, `Rows`, `key_line`, `time_key` with `stepped` |
+| Nothing yet, nothing found, loading, what went wrong | `states`: `empty_with`, `no_match`, `skeleton`, `banner` |
+| A chip, a change in %, a row with a second line | `states`: `chip`, `chip_button`, `delta`, `list_row` |
+| A box that finds an item, with prices | `picker` |
+| A filter box; a bar for what scrolls | `search`; `scrollbar` |
+| An item by name; a price with its coin | `item`; `price` |
+| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented`; `bits::toggle` |
+| A menu or a popover | `popup` |
+| A note with Undo | `Say::Note` of your window, `Did` of a menu |
+| Stat tiles, a strip, bars, a small line, a chart, blocks, a picture to zoom | `tiles`, `strip`, `bars`, `spark`, `chart`, `blocks`, `zoomable` |
+
+A table in a window, whole: `crates/window/examples/table.rs`. In short:
+
+- Keep one `Table` and one `Sort` in your window. Filter and sort when the rows,
+  the words or the sort change, never in `render`; then `table.top()`.
+- `Body::key` gives its key to `table.key(..)`; `Body::search_box` names the
+  filter box. Then `/`, the arrows, Enter, Down out of the box and Escape in it
+  work as in every table.
+- `Rows::open` is a click on a row and Enter on the picked one. A button inside a
+  row stops its own click.
+- Put the item's tooltip and menu on what `line.cells(..)` gives (`item::names`).
 
 - A row that names an item has the item's tooltip and right-click menu.
 - Sizes by `look::tall`, `look::row_height`; never a font or colour of your own
   (`crates/ui/LOOK.md`).
 - Every id is `placed(..)`, so the Windows script can find it.
+
+### A tool's settings (crates/options)
+
+A tool's page in Settings comes from its own crate: `options.rs` with
+`pub fn page(poe2: bool) -> Page`, and one line beside its window's in
+`crates/app/src/features.rs`. It says which settings there are, it draws nothing:
+
+```rust
+use woke_options::*;
+pub fn page(_poe2: bool) -> Page {
+    Page::new(crate::KIND).part("Offers", vec![
+        Row::switch("ping", "Ping on a new offer", tool("ping"), true).hint("A short sound when a buyer whispers you."),
+        Row::pick("bubble", "Keep the offer bubble", tool("bubbleSeconds"), 60, numbers(&[(30, "30 seconds"), (60, "1 minute")])).drop(),
+        Row::text("busy", "Busy reply", tool("replies.busy"), "One moment"),
+    ])
+}
+```
+
+- The Settings window draws every page alike and gives each row its search, Undo,
+  "changed, click to reset", and saving. A change is one edit of that one field.
+- **Its keys are there already**: they come from the settings' list of tools
+  (`ToolKey`). `Row::key` is for one that isn't in it.
+- **An old form, or one value a game**: `by(doc, get, put)`, with the same reading as
+  your `settings()`, and a `put` that writes only that field.
+- **The default stands in the row and in your `settings()`**: a test goes over every
+  row in both games and fails where they differ.
+- What no row fits draws itself: `Row::own`. It changes things through `Hands`, never
+  by itself, so Undo knows of it.
+- `when`: not there otherwise. `off`: there, but greyed. Facts that aren't settings
+  (signed in, the league list) are in `see.facts()`.
 
 ## 5. What a port changes elsewhere
 
@@ -189,7 +313,12 @@ over from `filter-ui/src/parts`: use them from there until they have.
 
 ## Which design tickets come first
 
-None has to be done before a port starts. 1179 (settings), 1180 (`Played`) and
-1181 (keys) change what is behind `Cx`, not what a port calls. 1184 (files) is
+All three that ports lean on are done. 1179 (settings) is done: `Setup` owns
+them, a copy is a `held::Copied`, everything else changes them with `edit`, which is
+what `cx.change_tool` does. 1180 is done: the overlay makes one `Played` (game,
+league, the league poe.ninja prices, its start) and hands it to the features and
+the price store (`Prices::play`); a question for an unidentified price says its
+league itself (`unid::Shop`). 1181 is done: the keys' thread waits for no window
+(`platform/overlay_window.rs`). 1184 (files) is
 `Doc`. 1185 (one poe.ninja reader) comes with Market (1170). 1182, 1183 and 1186
 don't touch ports.
