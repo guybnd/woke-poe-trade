@@ -161,7 +161,7 @@ const campaign = part('other-tool-windows/campaign', 120, "Campaign opens its pa
   const MECHANICS = 'woke-mechanics', listed = p => inBox(p, windowOf(p, MECHANICS)).filter(a => a[0].startsWith('mechanic-')).length
   const both = async (p, how) => {
     for (let n = 1; n <= 2; n++) {
-      finds.check(`${how}: Campaign opens its page, time ${n}`, await openWindow(p, IN, 'campaign') && await p.wait(() => p.place('overlay', 'page Campaign', 'words'), 4000), settingsText(p).slice(0, 200))
+      finds.check(`${how}: Campaign opens its page, time ${n}`, await openWindow(p, IN, 'campaign') && await p.wait(() => p.place('overlay', 'page Campaign & run timer', 'words'), 4000), settingsText(p).slice(0, 200))
       const rows = () => inBox(p, p.place('overlay', 'main')).filter(a => a[0].startsWith('row ')).map(a => a[0])
       finds.check(`${how}: the page has its switches, time ${n}`, await p.wait(() => rows().length > 2, 3000), rows().join(', ') || settingsText(p).slice(0, 200))
       if (p.place('overlay', IN)) await shutSettings(p)

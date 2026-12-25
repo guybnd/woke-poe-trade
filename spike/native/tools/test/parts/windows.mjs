@@ -72,15 +72,15 @@ const parts = [
     const clean = await p.shot('site-none'), { w, h } = ctx.screen
     const page = await withSite(p, ctx.game)
     try {
-      // Its first place well inside, so that a drag has room.
-      await moveWindow(p, LIB, w * 0.05, h * 0.03)
+      // It goes down, not across: beside its list it's too wide to leave its place.
+      await moveWindow(p, LIB, w * 0.05, h * 0.01)
       await p.act('move 5 5'); await sleep(300)
       const first = await p.shot('site-there'), at = siteIn(first)
       if (!finds.check('the site shows in its window', at && at[2] > w * 0.15 && first.share(grown(at, -8), PINK).share > 0.8, `at ${show(at)}`)) return
-      await moveWindow(p, LIB, w * 0.17, h * 0.11)
+      await moveWindow(p, LIB, w * 0.05, h * 0.17)
       await p.act('move 5 5'); await sleep(300)
       const moved = await p.shot('site-moved'), now = siteIn(moved)
-      if (!finds.check('it moved, with its window', now && now[0] > at[0] + 50 && moved.share(grown(now, -8), PINK).share > 0.8, `${show(at)} to ${show(now)}`)) return
+      if (!finds.check('it moved, with its window', now && now[1] > at[1] + 50 && moved.share(grown(now, -8), PINK).share > 0.8, `${show(at)} to ${show(now)}`)) return
       const left = moved.changed(clean, at, [grown(windowOf(p, LIB), 60)])
       finds.check('nothing is left where it was', left.all > 5000 && left.share < 0.002, `${left.yes} of ${left.all} pixels are other than before it was there`)
 
@@ -110,6 +110,7 @@ const parts = [
       if (finds.check('a tooltip comes over the site', tip)) over('the tooltip', tip, await p.shot('site-tooltip'))
       await p.act('move 5 5')
     } finally { page.shut() }
+    await tapIn(p, LIB, 'site-close')
     await shutWindow(p, LIB)
   }),
   part('all-tools-over-tools', 60, 'All tools opened by its icon lies over a site in a tool that had the keyboard, takes typing, and opens what was typed.', '', async (p, finds, ctx) => {
@@ -130,10 +131,11 @@ const parts = [
       await p.act('type trades')
       await sleep(400)
       await p.key('Enter')
-      finds.check('what was typed opens', await p.at('overlay', TRADES, 5000), p.places('overlay').map(a => a[0]).slice(0, 40).join(', '))
+      finds.check('what was typed opens', await spot(p, TRADES, 'close', 5000), p.places('overlay').map(a => a[0]).slice(0, 40).join(', '))
       finds.check('none of it went to the site', !page.said.some(l => l.startsWith('key')), show(page.said))
     } finally { page.shut() }
-    if (windowOf(p, TRADES)) await shutWindow(p, TRADES)
+    if (await spot(p, TRADES, 'close', 500)) await shutWindow(p, TRADES)
+    await tapIn(p, LIB, 'site-close')
     await shutWindow(p, LIB)
   }),
   part('undo-with-nothing-open', 60, 'A saved search is removed and its window, the last one, shut: Undo on the note brings it back, with the overlay open.', '', async (p, finds, ctx, s) => {
@@ -196,7 +198,7 @@ const parts = [
     await sleep(500)
     finds.check('Ctrl + wheel does nothing', state() === before, `${before}, now ${state()}`)
     const bar = (await p.shot('after-keys')).changed(was, corner, [grown(windowOf(p, LIB), 30)])
-    finds.check('and no bar of a browser is there', bar.share < 0.01, `${bar.yes} pixels changed`)
+    finds.check('and no bar of a browser is there', bar.all > 5000 && bar.share < 0.01, `${bar.yes} of ${bar.all} pixels changed`)
     if (await p.act('clip something else') !== 'true') throw new NotReached("the clipboard can't be set")
     await tapIn(p, LIB, 'filter')
     await p.key('Ctrl+A'); await p.key('Ctrl+C')

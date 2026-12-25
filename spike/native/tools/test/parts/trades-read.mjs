@@ -26,7 +26,8 @@ export async function openWindow (p, type, name) {
     await sleep(350)
     await p.key('Enter')
   }
-  const up = await p.at(O, type, 10000)
+  // All tools' own row of a tool that was never there goes by the same name, and has no cross.
+  const up = await spot(p, type, 'close', 10000)
   await sleep(400)
   return !!up
 }
