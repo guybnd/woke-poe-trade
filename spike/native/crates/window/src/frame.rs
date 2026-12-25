@@ -347,9 +347,10 @@ impl Frame {
         if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. } - if self.body.pins() { 26. } else { 0. }) }
         let own = (!small).then(|| self.head(head));
         let ends = div().absolute().top(px(7.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
-        // The crest stands in the middle where it has the room, beside the buttons and the carved ends.
+        // The crest stands in the middle where it has the room beside the carved ends, 80 and 76 wide, and the
+        // buttons before the close coin, which has a socket of its own (title-fit.ts).
         let cap = if set == art::Set::Poe1 { 33. } else { 85. };
-        let crest = !small && (wide + 12.) / 2. + cap <= bar / 2. - (clear + right).max(62.) - 8.;
+        let crest = !small && (wide + 12.) / 2. + cap <= bar / 2. - (76. + clear - 22.).max(80.) - 8.;
         let title = if crest {
             // The picture stands in the crest's dome.
             let up = if set == art::Set::Poe1 { 20. } else { 25. };
