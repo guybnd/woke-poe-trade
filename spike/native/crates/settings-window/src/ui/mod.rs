@@ -407,6 +407,7 @@ impl SettingsWindow {
 impl Body for SettingsWindow {
     const KIND: &'static str = KIND;
     const SETTINGS: bool = false;
+    const ALONE: bool = true;
     fn spec(_: bool) -> Spec { Spec { title: "Settings", picture: None, width: 960., tall: Tall::Px(672.), least: (640., 448.) } }
     fn first(_: bool) -> Value { json!({ "wmTitle": "Settings", "anchor": { "pos": "cc", "x": 50, "y": 50 } }) }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {

@@ -85,5 +85,6 @@ impl Data {
         let text = if poe2 { include_str!("../data/poe2.json") } else { include_str!("../data/poe1.json") };
         BOTH[usize::from(poe2)].get_or_init(|| serde_json::from_str(text).expect("the pages of Settings"))
     }
-    pub fn page(&self, id: &str) -> Option<&PageInfo> { self.pages.iter().find(|p| p.id == id || p.aliases.iter().any(|a| a == id)) }
+    /// By its id, its name, or one it had.
+    pub fn page(&self, id: &str) -> Option<&PageInfo> { self.pages.iter().find(|p| p.id == id || p.name == id || p.aliases.iter().any(|a| a == id)) }
 }

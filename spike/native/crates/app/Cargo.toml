@@ -19,6 +19,7 @@ woke-choices = { path = "../choices" }
 woke-desktop = { path = "../desktop" }
 woke-net = { path = "../net" }
 woke-boss-runs = { path = "../boss-runs" }
+woke-settings-window = { path = "../settings-window" }
 woke-campaign = { path = "../campaign" }
 woke-ui = { path = "../ui" }
 woke-panel = { path = "../panel" }

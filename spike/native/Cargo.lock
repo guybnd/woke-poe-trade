@@ -7354,6 +7354,7 @@ dependencies = [
  "woke-screen",
  "woke-searches",
  "woke-settings",
+ "woke-settings-window",
  "woke-setup",
  "woke-signin",
  "woke-tab",

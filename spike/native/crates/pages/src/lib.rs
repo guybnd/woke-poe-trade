@@ -150,7 +150,7 @@ pub enum Said {
     /// A box to pick a file opens.
     PickedFile,
     /// A window the app draws itself, asked for on the page.
-    OpenNative { kind: String, id: Option<i64> },
+    OpenNative { kind: String, id: Option<i64>, /** At a place in it. */ to: Value },
     /// What's new's Show me on such a window: the tab and the spot to show, if the line has them.
     ShowMe { kind: String, id: Option<i64>, tab: String, spot: String },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
@@ -369,7 +369,7 @@ impl Pages {
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
         if let Some(target) = v["toolKey"].as_str() { return Said::ToolKey(target.into()) }
         if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
-        if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64() } }
+        if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64(), to: v["to"].clone() } }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
             return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true, listing: p["listing"].as_str().map(Into::into) };

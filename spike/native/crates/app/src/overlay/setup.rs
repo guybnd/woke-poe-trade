@@ -1,0 +1,33 @@
+//! First setup's window: one like any program's, on the desktop.
+use crate::host::{Host, Word};
+use gpui::{AnyWindowHandle, App, AppContext as _, Context, Global, TitlebarOptions, WindowBounds, WindowKind, WindowOptions, px, size};
+use std::sync::Arc;
+use woke_settings_window::feature::Options;
+use woke_settings_window::ui::setup::{LEAST, SIZE, SetupWindow, TITLE};
+
+struct Up(Option<AnyWindowHandle>);
+impl Global for Up {}
+
+/// Opened, or in front if it's there.
+pub(super) fn open(host: &Arc<Host>, cx: &mut Context<super::Overlay>) {
+    if let Some(w) = cx.try_global::<Up>().and_then(|u| u.0) && w.update(cx, |_, w, _| w.activate_window()).is_ok() { return }
+    let Some(feature) = host.features.get::<Options>() else { return host.setup_shut() };
+    let full = size(px(SIZE.0), px(SIZE.1));
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::centered(None, full, cx)), window_min_size: Some(size(px(LEAST.0), px(LEAST.1))),
+        titlebar: Some(TitlebarOptions { title: Some(TITLE.into()), ..Default::default() }), focus: true, show: true, kind: WindowKind::Normal, ..Default::default()
+    };
+    let gone = Arc::downgrade(host);
+    let opening = cx.open_window(options, move |w, cx| {
+        let body = cx.new(|cx| SetupWindow::new(feature, w, cx));
+        // However it goes: its X, Finish, or Windows.
+        cx.observe_release(&body, move |_, cx| { cx.set_global(Up(None)); if let Some(h) = gone.upgrade() { std::thread::spawn(move || h.setup_shut()); } }).detach();
+        body
+    });
+    let host = host.clone();
+    cx.spawn(async move |_, cx| match opening.await {
+        Ok(w) => cx.update(|cx| { cx.set_global(Up(Some(w.into()))); cx.activate(true) }),
+        Err(e) => { host.tell(Word::Log(format!("setup: {e}"))); host.setup_shut() }
+    }).detach();
+}
+pub(super) fn shut(cx: &mut App) { if let Some(w) = cx.try_global::<Up>().and_then(|u| u.0) { let _ = w.update(cx, |_, w, _| w.remove_window()); } }

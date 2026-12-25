@@ -18,6 +18,7 @@ use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
+use woke_settings_window::{feature::Options, ui::SettingsWindow};
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
 use woke_window::Windows;
 
@@ -29,6 +30,7 @@ fn all(to: &Features) {
     to.add(Searches::new);
     to.add(Levelling::default);
     to.add(Labs::default);
+    to.add(Options::new);
     to.add(|| BossRuns::new(Arc::new(Asks { root })));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
@@ -37,6 +39,7 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| SearchesWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Options>() { to.add(move |at, w, cx| SettingsWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
 }
 /// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.

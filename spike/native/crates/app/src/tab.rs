@@ -170,7 +170,6 @@ impl Line for Tab {
                 // And what the app changed meanwhile.
                 host.tabs().tell(&mut theirs, &host.setup.settings());
                 drop(theirs);
-                host.tell_setup();
             }
             said @ (Said::StashSearch(_) | Said::Chat { .. } | Said::Quit | Said::Restart) => host.tell(Word::Page(said)),
             _ => {}

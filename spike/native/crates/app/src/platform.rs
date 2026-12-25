@@ -1216,6 +1216,13 @@ fn name_of(vk: u32) -> String {
     }
 }
 
+/// The key that is down as this thread's messages go, what is held beside it aside: a box for a
+/// hotkey can't tell the keys of the number pad by what they type.
+pub fn key_now() -> Option<String> {
+    let down = |vk: &u32| unsafe { GetKeyState(*vk as i32) } < 0;
+    (0x08..=0xDEu32).filter(|vk| !(0x10..=0x13).contains(vk) && !(0xA0..=0xA5).contains(vk)).filter(down).map(name_of).find(|n| !n.starts_with("0x"))
+}
+
 /// "Ctrl + Alt + D" to what Windows takes. None: a key it can't use.
 pub fn parse_keys(s: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
     let (mut m, mut vk) = (MOD_NOREPEAT, None);

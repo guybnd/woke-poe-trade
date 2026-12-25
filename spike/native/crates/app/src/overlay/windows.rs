@@ -93,7 +93,7 @@ impl Overlay {
                 if let Some(kind) = self.windows.read(cx).kind(id).filter(|_| undo) { self.note_at("Window hidden. Open it again from its icon or All tools.", BACK_FOR, Place::Foot, Some(Own::Window(id, kind)), cx) }
                 if back { self.leave(cx) }
             }
-            Told::Settings(id) => self.settings_at(Some(format!("settings::widget={id}")), cx),
+            Told::Settings(id) => self.settings_at(serde_json::json!({ "widget": id }), cx),
             Told::ToGame => self.leave(cx),
         }
     }
