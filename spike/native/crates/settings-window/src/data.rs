@@ -41,12 +41,6 @@ pub struct LookOf { pub id: String, pub label: String, pub hint: String }
 #[derive(Deserialize)]
 pub struct Colours { pub name: String, pub accent: String, pub panel: String, pub fg: String }
 #[derive(Deserialize)]
-pub struct Goes { pub page: String, pub text: String, pub go: String }
-#[derive(Deserialize)]
-pub struct Mechanic { pub id: String, pub name: String, pub group: String, pub icon: Art, pub gets: String, pub when: Vec<String>, pub gap: String, pub tool: Option<Goes>, pub speaks: bool }
-#[derive(Deserialize)]
-pub struct Member { pub name: String, pub keys: Vec<String>, pub rewards: Vec<String> }
-#[derive(Deserialize)]
 pub struct Rune { pub id: String, pub name: String, pub effect: String, pub weight: f64 }
 #[derive(Deserialize)]
 pub struct FlipItem { pub name: String, pub short: String, /** Shares are taken within it. */ pub group: String, pub weight: Option<f64>, pub estimate: bool }
@@ -68,9 +62,6 @@ pub struct Data {
     pub icons: Vec<Named>,
     pub looks: Vec<LookOf>,
     pub colours: Vec<Colours>,
-    pub mechanics: Vec<Mechanic>,
-    pub divisions: Vec<String>,
-    pub betrayal: Vec<Member>,
     pub runes: Vec<Rune>,
     pub flips: Vec<Flip>,
     pub steps: std::collections::HashMap<String, i64>,

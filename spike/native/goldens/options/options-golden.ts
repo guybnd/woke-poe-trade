@@ -20,12 +20,8 @@ import { DOCK_ORDER, DOCK_PEEKS, dockListName } from '@/web/woke/dock/dock'
 import { APP_ICONS } from '@/web/woke/ui/app-icon'
 import { APP_COLOR_PRESETS } from '@/web/woke/ui/frame-colors'
 import { WOKE_LOOKS } from '@/web/woke/ui/ui-art'
-import { mechanicIcon, moduleIcon } from '@/web/woke/ui/game-icons'
-import { gameMechanics } from '@/web/woke/mechanics/data'
-import { GUIDE_GROUPS, KIND_LABEL } from '@/web/woke/mechanics/guide'
-import { gameGuide, useGameMechanics } from '@/web/woke/mechanics/poe2-set'
-import { npcMechanics } from '@/web/woke/mechanics/zone'
-import { DIVISIONS, MEMBERS, REWARDS, slotKey } from '@/web/woke/mechanics/betrayal'
+import { moduleIcon } from '@/web/woke/ui/game-icons'
+import { useGameMechanics } from '@/web/woke/mechanics/poe2-set'
 import { RUNES } from '@/web/woke/runeshape/runes'
 import { ESSENCE_TYPES, MEDS } from '@/web/woke/essence-scan/essences'
 import { APP_PATRONS, ITEM_BY_TRANSLATED } from '@/assets/data'
@@ -173,8 +169,6 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
     id: p.id, name: nameOf(p, game), about: descriptionOf(p, game), group: p.group, sub: p.sub ?? null, icon: icon(p.icon),
     modules: p.modules ?? [], kinds: (p.widgets ?? []).filter(t => !isHiddenByGame(t)), find: labelsOf(p, game), aliases: p.aliases ?? [], opt: p.id === 'net-worth'
   }))
-  const guide = gameGuide.value
-  const speaks = Object.values(npcMechanics())
   const data = {
     pages,
     modules: MODULES.map(m => ({ id: m.id, name: m.name, about: m.description, group: m.group, opt: !!m.optIn, needs: m.needs, kinds: m.widgetTypes, bare: !!m.runsWithoutWidget, icon: moduleIcon(m.id) })),
@@ -187,12 +181,6 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
     icons: APP_ICONS.map(i => ({ id: i.id, name: i.label })),
     looks: WOKE_LOOKS,
     colours: APP_COLOR_PRESETS.map(p => ({ name: p.label, ...p.colors })),
-    mechanics: GUIDE_GROUPS.flatMap(g => gameMechanics.value.filter(m => g.kinds.includes(guide[m.id]?.kind ?? 'none')).map(m => ({
-      id: m.id, name: m.label, group: g.label, icon: icon({ art: mechanicIcon(m.id).src, fa: m.icon }), badge: KIND_LABEL[guide[m.id]?.kind ?? 'none'],
-      gets: guide[m.id]?.gets ?? '', when: guide[m.id]?.when ?? [], gap: guide[m.id]?.gap ?? '', tool: guide[m.id]?.tool ?? null, speaks: speaks.includes(m.id)
-    }))),
-    divisions: game === 'poe1' ? DIVISIONS : [],
-    betrayal: game === 'poe1' ? MEMBERS.map(m => ({ name: m, keys: DIVISIONS.map((_, i) => slotKey(m, i)), rewards: REWARDS[m] })) : [],
     runes: game === 'poe2' ? RUNES.map(r => ({ id: r.id, name: r.name, effect: r.effect, weight: r.weight, icon: !!r.icon })) : [],
     flips: game === 'poe1' ? flips() : [],
     // Steps of the campaign's route, by "leagueStart library bandit".

@@ -9,6 +9,7 @@ woke-base = { path = "../base" }
 woke-choices = { path = "../choices" }
 woke-core = { path = "../core" }
 woke-feature = { path = "../feature" }
+woke-mechanics = { path = "../mechanics" }
 woke-net = { path = "../net" }
 woke-options = { path = "../options" }
 woke-searches = { path = "../searches" }

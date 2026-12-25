@@ -371,34 +371,38 @@ pub fn net_worth(poe2: bool) -> Page {
 }
 
 pub fn mechanics(poe2: bool) -> Page {
-    let d = Data::of(poe2);
+    let d = woke_mechanics::table::table(poe2);
     let name = if poe2 { "poe2Hidden" } else { "hidden" };
     let mut page = Page::new("woke-mechanics").part("", vec![Row::switch("follow", "Panel follows my zone", tool("autoSwitch"), true).hint("With the panel open, entering a mechanic's zone switches it to that mechanic.")])
         .hint("In a zone with a mechanic, an icon appears in the dock.\n- Rest the mouse on it for that mechanic's top prices.\n- Click it with the overlay open for the full panel.\n- All tools opens the panel any time.");
-    let mut heads: Vec<&str> = vec![];
-    for m in &d.mechanics { if !heads.contains(&m.group.as_str()) { heads.push(&m.group) } }
-    for g in heads {
-        let rows = d.mechanics.iter().filter(|m| m.group == g).map(|m| {
+    for g in &d.page.groups {
+        let rows = d.mechanics.iter().filter(|m| g.kinds.contains(&m.guide.kind)).map(|m| {
             let at = by(Doc::Tool, move |v, _| (!each(&v[name]).any(|h| h == m.id.as_str())).into(), move |v, on, _| {
                 let mut gone: Vec<Value> = each(&v[name]).filter(|h| *h != m.id.as_str()).cloned().collect();
                 if on == false { gone.push(m.id.as_str().into()) }
                 v[name] = gone.into();
             });
             let mut hint = String::from("When it comes up:");
-            for w in &m.when { hint += &format!("\n- {w}") }
-            if m.speaks { hint += "\nIf two NPCs speak in one map, the last one decides the card." }
-            if !m.gap.is_empty() { hint += &format!("\n{}", m.gap) }
-            Row::switch(format!("on-{}", m.id), m.name.clone(), at, true).shown(|_| m.gets.clone()).hint(hint)
+            for w in &m.guide.when { hint += &format!("\n- {w}") }
+            if d.speakers.values().any(|s| *s == m.id) { hint += "\nIf two NPCs speak in one map, the last one decides the card." }
+            if let Some(gap) = &m.guide.gap { hint += &format!("\n{gap}") }
+            let row = Row::switch(format!("on-{}", m.id), &*m.label, at, true).shown(|_| m.guide.gets.clone()).hint(hint);
+            match &m.guide.tool { Some(t) => row.beside(button(&*t.go, Do::Page(&t.page))), None => row }
         });
-        page = page.part(g.to_string(), rows.collect());
+        page = page.part(&*g.label, rows.collect());
     }
     if poe2 { return page }
-    let rows = d.betrayal.iter().flat_map(|m| m.keys.iter().zip(&m.rewards).zip(&d.divisions).map(move |((k, first), div)| {
-        let own = tool("betrayalOverrides").at(k.as_str());
-        let write = own.clone();
+    let rows = d.members.iter().flat_map(|(member, rewards)| rewards.iter().zip(&d.divisions).enumerate().map(move |(i, (first, (div, _)))| {
+        let key = woke_mechanics::betrayal::slot_key(member, i);
+        let id = format!("reward-{key}");
+        let read = key.clone();
         // Kept as typed; one of only spaces is none.
-        let at = by(Doc::Tool, move |v, x| own.read(v, x), move |v, n, x| write.write(v, if text(&n).trim().is_empty() { Value::Null } else { n }, x));
-        Row::text(format!("reward-{k}"), format!("{}: {div}", m.name), at, first.clone())
+        let at = by(Doc::Tool, move |v, _| v["betrayalOverrides"][&read].clone(), move |v, n, _| {
+            if !v["betrayalOverrides"].is_object() { v["betrayalOverrides"] = json!({}) }
+            let own = v["betrayalOverrides"].as_object_mut().unwrap();
+            if text(&n).trim().is_empty() { own.remove(&key); } else { own.insert(key.clone(), n); }
+        });
+        Row::text(id, format!("{member}: {div}"), at, first.clone())
     }));
     page.part("Betrayal rewards", rows.collect()).columns(2).folded().hint("Only if a patch changes one. Empty keeps the listed one.")
 }

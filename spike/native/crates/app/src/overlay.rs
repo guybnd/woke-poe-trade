@@ -467,7 +467,7 @@ impl Overlay {
                 keys::FILTER_RULE => self.note("The game gave no item text for what is under the mouse.", cx),
                 _ => self.note("No item under the mouse. Hover over an item and try again.", cx),
             } }
-            Event::Trigger { target, focus_overlay } => match target.as_str() {
+            Event::Trigger { target, focus_overlay } => { woke_mechanics::ui::key_used(&target); match target.as_str() {
                 keys::HIDE_ALL => self.hide_all(!self.hidden, cx),
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
@@ -478,7 +478,7 @@ impl Overlay {
                     None if self.marks_key(t, cx) || self.host.features.key(t) => {}
                     None => if !game_actions::hand(game_actions::action(&target, focus_overlay || self.active)) { self.other(&target, cx) },
                 },
-            },
+            } }
             Event::HideExclusive => if !self.pinned { self.close(cx) },
             Event::InZone(on) => self.hover(on, cx),
             // The dock's, once it asks for them (platform::set_hit_areas).
