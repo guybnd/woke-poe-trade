@@ -270,7 +270,7 @@ impl Shown {
     fn odds(&self) -> Option<&Odds> { self.table.as_ref()?.odds.as_ref() }
     fn price(&self, chaos: f64) -> String { self.rates.price(chaos) }
     /// "+12 c", "−3 c".
-    pub fn signed(&self, chaos: f64) -> String { if chaos == 0. { self.price(0.) } else { format!("{}{}", if chaos > 0. { '+' } else { '−' }, self.price(chaos.abs())) } }
+    pub fn signed(&self, chaos: f64) -> String { crate::decks::signed(chaos, |c| self.price(c)) }
     /// "0.3–4 c", "0.4–2 div": both in the top one's unit.
     pub fn span(&self, low: f64, high: f64) -> String {
         let unit = if self.rates.divine.is_some_and(|d| self.rates.pick == PriceUnit::Divine || worth_a_divine(high.abs(), d)) { Show::Divine } else { Show::Chaos };

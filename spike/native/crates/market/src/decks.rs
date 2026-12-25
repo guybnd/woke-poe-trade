@@ -10,6 +10,7 @@ use std::sync::{Arc, LazyLock};
 use woke_net::js;
 use woke_net::prices::book::{PriceBook, Query};
 use woke_net::prices::cards::{DeckCard, DeckSession, STACKED_DECK, own_average};
+use woke_net::prices::units::{Rates, Show, format_amount};
 use woke_net::prices::trust::{Category, Held, held_price, with_drop_rate};
 use woke_net::related::locale_cmp;
 
@@ -188,6 +189,7 @@ impl Prices {
     pub fn new(book: &Arc<PriceBook>) -> Prices { Prices { days: book.feed_days(), deck: book.find(&Query::item(STACKED_DECK)).map(|f| f.row.chaos), divine: book.divine, book: Some(book.clone()), known: RefCell::default() } }
     /// poe.ninja's are here.
     pub fn ready(&self) -> bool { self.book.is_some() }
+    pub fn at(&self) -> Option<f64> { self.book.as_ref()?.updated_at }
     pub fn is(&self, book: &Arc<PriceBook>) -> bool { self.book.as_ref().is_some_and(|b| Arc::ptr_eq(b, book)) }
     fn of(&self, name: &str) -> (Option<f64>, Option<Held>) {
         let Some(book) = &self.book else { return (None, None) };
@@ -310,9 +312,9 @@ pub fn running(draws: &[String], worth: &dyn Worth, deck: Option<f64>, filter: F
 pub struct Own { pub decks: f64, pub each: f64, /** Without the luckiest 1%. */ pub trimmed: f64 }
 /// Under so many one card can swing it.
 pub const FEW: f64 = 100.;
-pub fn own<'a>(records: impl Iterator<Item = &'a Record>, prices: &Prices) -> Option<Own> {
+pub fn own<'a>(records: impl Iterator<Item = &'a Record>, price: impl Fn(&str) -> Option<f64>) -> Option<Own> {
     let l: Vec<DeckSession> = records.map(|r| DeckSession { decks: r.decks as f64, cards: r.cards.iter().map(|c| DeckCard { name: c.name.clone(), qty: c.qty as f64 }).collect() }).collect();
-    own_average(&l, |n| prices.price(n)).map(|(decks, each, trimmed)| Own { decks, each, trimmed })
+    own_average(&l, price).map(|(decks, each, trimmed)| Own { decks, each, trimmed })
 }
 
 /// Of so many own decks on, the weights are scaled to them: as they are they expect too little.
@@ -431,4 +433,45 @@ pub fn summary(draws: &[String], worth: &dyn Worth, deck: Option<f64>, filter: F
         unlisted: (unlisted > 0).then(|| (unlisted, format!("{gone} and count as 0."))),
         held: (held > 0).then(|| (held, format!("{fake} (paused): counted at the usual price, or 0. Hover the price for poe.ninja's."))),
     }
+}
+
+/// A gain or a loss: "+12 c", "−3 c", and no sign for none.
+pub fn signed(n: f64, size: impl Fn(f64) -> String) -> String { if n == 0. { size(0.) } else if n.is_finite() { format!("{}{}", if n > 0. { '+' } else { '−' }, size(n.abs())) } else { size(n) } }
+
+impl Filter {
+    /// The line the cheap ones fold into.
+    pub fn line(&self, t: &Totals, rates: &Rates) -> String { format!("{} {} under {}{}", js::locale(t.cheap_count as f64), if t.cheap_count == 1 { "card" } else { "cards" }, rates.format(self.under, Show::Chaos, false), if self.count { "" } else { " · not counted" }) }
+    pub fn title(&self) -> &'static str { if self.count { "Still counted in Got and Result. Change it in the Stacked decks settings." } else { "Left out of Got, Result and the chart. Change it in the Stacked decks settings." } }
+}
+impl Own {
+    pub fn how(&self) -> String { format!("From all {} decks you've opened, at today's poe.ninja prices.{}", js::locale(self.decks), if self.decks < FEW { format!(" Still a small sample: under {FEW} decks one card can swing it.") } else { String::new() }) }
+}
+
+// ---- Past sessions ----
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PastRow { pub id: Arc<str>, pub started_at: i64, pub decks: i64, pub best: Option<Arc<str>>, /** In the unit of the list. */ pub result: Option<f64>, pub text: String, /** Percent of the biggest one's length. */ pub bar: f64 }
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Past { pub rows: Vec<PastRow>, pub decks: i64, pub result: Option<f64>, pub text: String }
+/// Each at its own prices and its own divine. `div`: in divines, else as the player picked.
+pub fn past<'a>(records: impl Iterator<Item = &'a Record>, now: &Prices, filter: Filter, rates: &Rates, div: bool) -> Past {
+    let l: Vec<(&Record, Totals)> = records.map(|r| (r, totals(&r.draws, &Then::new(r, now), r.deck_chaos, Some(filter), &|_| false, &r.edits))).collect();
+    let most = l.iter().filter_map(|x| x.1.result).fold(1., |m: f64, r| m.max(r.abs()));
+    let size = |n: f64| if div { format!("{} div", format_amount(n)) } else { rates.format(n, Show::Chaos, false) };
+    let text = |r: Option<f64>| r.map_or("—".into(), |r| signed(r, size));
+    let rows: Vec<PastRow> = l.into_iter().map(|(r, t)| {
+        let result = t.result.map(|c| if div { c / r.divine.or(now.divine).unwrap_or(f64::NAN) } else { c }).filter(|c| c.is_finite());
+        PastRow { id: r.id.as_str().into(), started_at: r.started_at, decks: r.decks, best: t.top.map(|t| t.name), text: text(result), result, bar: t.result.map_or(0., |c| js::round(c.abs() / most * 100.).max(4.)) }
+    }).collect();
+    let result = rows.iter().try_fold(0., |n, r| Some(n + r.result?));
+    Past { decks: rows.iter().map(|r| r.decks).sum(), text: text(result), result, rows }
+}
+/// A saved session as it was, what it should have given by today's prices.
+pub fn opened(r: &Record, all: &[Record], now: &Prices, filter: Filter, money: Money) -> Summary {
+    let then = Then::new(r, now);
+    let got = totals(&r.draws, &then, None, None, &|_| false, &r.edits).got;
+    // Its own prices tell of the cards it drew only.
+    let price = |n: &str| then.price(n).or_else(|| now.price(n));
+    let luck = luck(r.draws.len(), got, &r.id, price, own(all.iter().filter(|o| o.id != r.id), price));
+    summary(&r.draws, &then, r.deck_chaos, filter, &r.edits, luck, money)
 }

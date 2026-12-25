@@ -34,10 +34,10 @@ pub fn same(what: &str, got: Value, want: &Value) {
 
 type Files = dyn Fn(Option<Game>, &str, &Value) -> Asked + Send + Sync;
 /// The app's files are `files`; everything it was asked to do is kept.
-pub struct Fake { pub settings: Mutex<Arc<Value>>, pub files: Box<Files>, pub asked: Mutex<Vec<(Game, String, Value)>>, pub told: Mutex<Vec<(String, String)>>, pub logged: Mutex<Vec<String>>, pub saves: Mutex<u32> }
+pub struct Fake { pub settings: Mutex<Arc<Value>>, pub files: Box<Files>, pub asked: Mutex<Vec<(Game, String, Value)>>, pub told: Mutex<Vec<(String, String)>>, pub logged: Mutex<Vec<String>>, pub saves: Mutex<u32>, /** The game's log from before. */ pub old: Mutex<Vec<(String, Option<i64>)>>, pub sounds: Mutex<Vec<Sound>> }
 impl Fake {
     pub fn new(tool: Value, woke: Value, files: impl Fn(Option<Game>, &str, &Value) -> Asked + Send + Sync + 'static) -> Arc<Fake> {
-        Arc::new(Fake { settings: Mutex::new(Arc::new(json!({ "widgets": [tool], "woke": woke }))), files: Box::new(files), asked: Mutex::default(), told: Mutex::default(), logged: Mutex::default(), saves: Mutex::default() })
+        Arc::new(Fake { settings: Mutex::new(Arc::new(json!({ "widgets": [tool], "woke": woke }))), files: Box::new(files), asked: Mutex::default(), told: Mutex::default(), logged: Mutex::default(), saves: Mutex::default(), old: Mutex::default(), sounds: Mutex::default() })
     }
     pub fn tool(&self) -> Value { self.settings.lock().unwrap()["widgets"][0].clone() }
     pub fn ops(&self) -> Vec<String> { self.asked.lock().unwrap().iter().map(|a| a.1.clone()).collect() }
@@ -46,10 +46,10 @@ impl App for Fake {
     fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); if v != **s { *self.saves.lock().unwrap() += 1; *s = Arc::new(v) } }
     fn ask(&self, game: Option<Game>, op: &str, args: &Value) -> Asked { self.asked.lock().unwrap().push((game.expect("a game's files"), op.into(), args.clone())); (self.files)(game, op, args) }
-    fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { vec![] }
+    fn read_back(&self, _: &str, since: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { self.old.lock().unwrap().iter().filter(|l| since.is_some_and(|s| l.1.is_some_and(|t| t >= s))).cloned().collect() }
     fn chat(&self, _: &str) -> u32 { 0 }
     fn search_stash(&self, _: &str) {}
-    fn sound(&self, _: Sound) {}
+    fn sound(&self, sound: Sound) { self.sounds.lock().unwrap().push(sound) }
     fn open(&self, _: &str, _: Value) {}
     fn link(&self, _: &str) {}
     fn alert(&self, title: &str, body: &str) { self.told.lock().unwrap().push((title.into(), body.into())) }
