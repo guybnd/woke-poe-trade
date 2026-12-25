@@ -204,9 +204,16 @@ for (const g of ['poe1', 'poe2'] as const) {
     await app.open(page)
     await expect.poll(() => app.desk, SAVED).toContain('page ready')
     // As tools.rs opens it: the settings it has, with Settings open.
-    app.say('MAIN->CLIENT::config-flush', null)
-    await expect.poll(async () => (await app.reads()).value.widgets?.some((w: Json) => w.wmType === 'settings'), SAVED).toBe(true)
-    const value = (await app.reads()).value
+    // Once the page has saved all it filled in: the app joins a save on its way
+    // with its own change, but this one is only told to the page.
+    let value: Json = null
+    await expect.poll(async () => {
+      const was = JSON.stringify(value)
+      app.say('MAIN->CLIENT::config-flush', null)
+      await page.waitForTimeout(700)
+      value = (await app.reads()).value
+      return value.widgets?.some((w: Json) => w.wmType === 'settings') && JSON.stringify(value) === was
+    }, SAVED).toBe(true)
     value.widgets.find((w: Json) => w.wmType === 'settings').wmWants = 'show'
     app.say('MAIN->CLIENT::config-changed', { contents: JSON.stringify(value) })
     app.say('MAIN->OVERLAY::focus-change', { game: false, overlay: true, usingHotkey: false })

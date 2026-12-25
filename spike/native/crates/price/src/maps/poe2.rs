@@ -49,7 +49,7 @@ impl WaystoneMods {
     }
     /// Every waystone mod with this line, as the data writes it: a line can be in a
     /// mod of its own and in one of several lines.
-    pub fn with_line<'a>(&'a self, line: &'a str) -> impl Iterator<Item = &'a Family> { self.waystone.mods.iter().filter(move |f| f.lines.iter().any(|l| l == line)) }
+    pub fn with_line<'a, 'b>(&'a self, line: &'b str) -> impl Iterator<Item = &'a Family> + use<'a, 'b> { self.waystone.mods.iter().filter(move |f| f.lines.iter().any(|l| l == line)) }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -8,12 +8,14 @@ publish = false
 woke-base = { path = "../base" }
 woke-core = { path = "../core" }
 woke-feature = { path = "../feature" }
+woke-pages = { path = "../pages" }
 woke-ui = { path = "../ui" }
 futures = { version = "0.3", default-features = false }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+woke-settings = { path = "../settings" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 image = "0.25"

@@ -1,6 +1,7 @@
 //! Prices kept fresh while the player only plays, against a stand-in
 //! poe.ninja and a clock the tests move.
 
+use woke_settings::played::Played;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -92,6 +93,7 @@ impl Drop for Rig {
         let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
+fn played(league: &str, poe2: bool) -> Played { Played::new(if poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 }, league) }
 impl Rig {
     fn new(name: &str, poe2: bool) -> Rig {
         let dir = std::env::temp_dir().join(format!("woke-refresh-{name}-{poe2}-{}", std::process::id()));
@@ -103,7 +105,7 @@ impl Rig {
         Rig { client, ninja, clock, prices, dir, poe2 }
     }
     fn league(&self, league: &str) {
-        self.prices.set_league(Some(league), self.poe2);
+        self.prices.play(&played(league, self.poe2));
         self.settle();
     }
     fn settle(&self) {
@@ -191,7 +193,7 @@ fn windows_opening_and_closing_ask_for_nothing_more() {
                 r.prices.want();
             }
             r.prices.keep(true);
-            r.prices.set_league(Some("Covens"), poe2);
+            r.prices.play(&played("Covens", poe2));
             r.play(1);
         }
         assert_eq!(r.asked(), 3, "at 0, 31 and 62 minutes");
@@ -226,7 +228,7 @@ fn going_back_to_a_league_asks_for_nothing_new() {
         r.league("Covens");
         r.play(10);
         r.says(Says::Prices(90));
-        r.prices.set_league(Some("Standard"), poe2);
+        r.prices.play(&played("Standard", poe2));
         assert_ne!(r.price(), Some(180), "another league's prices go at once");
         r.settle();
         assert_eq!((r.asked(), r.price()), (2, Some(90)));
@@ -237,7 +239,7 @@ fn going_back_to_a_league_asks_for_nothing_new() {
         r.play(5);
         assert_eq!((r.asked(), r.price()), (3, Some(90)), "they count from when they were loaded");
         // A private or Ruthless league has none.
-        r.prices.set_league(None, poe2);
+        r.prices.play(&Played { priced: None, ..played("Standard", poe2) });
         r.play(120);
         assert_eq!(r.asked(), 3);
         assert_eq!(r.price(), None);
@@ -264,7 +266,7 @@ fn a_game_started_again_goes_on_with_its_prices() {
             let p = Prices::new(&client, r.dir.clone(), r.dir.clone(), || {});
             p.go_on(last);
             p.keep(true);
-            p.set_league(Some("Covens"), poe2);
+            p.play(&played("Covens", poe2));
             until("loaded", || !p.is_loading());
             p
         };
@@ -275,9 +277,15 @@ fn a_game_started_again_goes_on_with_its_prices() {
         assert_eq!(r.asked(), 2, "5 minutes old: still good");
         assert!(p.book().divine.is_some());
         // The other game never gets them.
-        p.set_league(Some("Covens"), !poe2);
+        p.play(&played("Covens", !poe2));
         assert!(p.book().find(&Query::item("Divine Orb")).is_none());
         until("the other game's", || !p.is_loading());
+        assert_eq!(p.book().poe2, !poe2);
+        // And back: this game's own again, never the other's of the same league.
+        p.play(&played("Covens", poe2));
+        assert_eq!(p.book().poe2, poe2);
+        until("this game's", || !p.is_loading());
+        assert_eq!((p.book().poe2, p.book().divine.is_some()), (poe2, true));
     });
 }
 

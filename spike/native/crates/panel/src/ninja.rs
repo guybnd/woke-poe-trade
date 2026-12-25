@@ -18,7 +18,7 @@ use woke_net::prices::card::{data_age, ninja_price, ninja_rates, ninja_total};
 use woke_net::prices::history::{ChartRange, History, Point as Reading, series_change};
 use woke_net::prices::lookup::{is_instant_kind, is_unid_variable_unique};
 use woke_net::prices::trust::{CardChances, Doubt, card_cap, category_of_type, doubt};
-use woke_net::prices::unid::{UnidPrices, Worth, identified_spread, range_text, trade_url, unid_read};
+use woke_net::prices::unid::{Shop, UnidPrices, Worth, identified_spread, range_text, trade_url, unid_read};
 use woke_net::prices::units::{PriceUnit, Rates, Show, ago_phrase, display_rounding};
 use woke_ui::art;
 use woke_ui::look;
@@ -629,8 +629,6 @@ pub(crate) fn verdict_box() -> Div {
 
 impl NinjaVerdict {
     pub fn new(about: About, unid: Option<Arc<UnidPrices>>, need: f64, bulk: bool) -> Self {
-        // The league's start says how long a saved quote counts.
-        if let Some(u) = &unid { u.set_league(about.data.clone(), &about.league, about.league_start, Worth::of(&about.rates())) }
         NinjaVerdict { about, unid, need, bulk }
     }
     pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
@@ -650,7 +648,7 @@ impl NinjaVerdict {
         let a = &self.about;
         let (name, poe2, rates) = (a.name().to_string(), a.poe2(), a.own_rates());
         let now = a.market.client.now();
-        let quote = unid.get(&a.league, &name).and_then(|q| Some((q.chaos?, q.listings, q.ts)));
+        let quote = unid.get(&a.league, a.league_start, &name).and_then(|q| Some((q.chaos?, q.listings, q.ts)));
         let old = quote.is_some_and(|q| now - q.2 > 3_600_000.);
         let own = f.and_then(|f| f.row.variant.clone()).unwrap_or_default();
         let versions: Vec<f64> = a.market.prices.book().variants("UNIQUE", &name).iter()
@@ -658,9 +656,8 @@ impl NinjaVerdict {
         let spread = identified_spread(&versions);
         let dot = || div().flex_none().child("\u{a0}· ");
         let worth = Worth::of(&a.rates());
-        let ask = { let (unid, name, data, league, start) = (unid.clone(), name.clone(), a.data.clone(), a.league.clone(), a.league_start); move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
-            unid.set_league(data.clone(), &league, start, worth);
-            unid.ask(&name); cx.refresh_windows() } };
+        let ask = { let (unid, name, shop) = (unid.clone(), name.clone(), Shop { data: a.data.clone(), league: a.league.clone(), worth }); move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
+            unid.ask(&shop, &name); cx.refresh_windows() } };
         div().flex().flex_col().gap(px(2.)).num(SM)
             .child(match &quote {
                 Some((chaos, listed, at)) => div().flex().flex_wrap().items_baseline().gap(px(8.)).child(headline(&ninja_total(*chaos, &rates), poe2))

@@ -33,6 +33,18 @@ pub struct Card {
     pub item: Option<CardItem>,
 }
 
+impl Card {
+    pub fn new(id: impl Into<String>, group: impl Into<String>, name: impl Into<String>, sub: impl Into<String>, icon: impl Into<String>) -> Card {
+        Card { id: id.into(), group: group.into(), name: name.into(), sub: sub.into(), icon: icon.into(), ..Card::default() }
+    }
+    pub fn title(self, title: impl Into<String>) -> Card { Card { title: Some(title.into()), ..self } }
+    pub fn tip(self, tip: Tip) -> Card { Card { tip: Some(tip), ..self } }
+    pub fn section(mut self, s: Section) -> Card { self.sections.push(s); self }
+    pub fn sections(mut self, s: impl IntoIterator<Item = Section>) -> Card { self.sections.extend(s); self }
+    pub fn action(mut self, a: Action) -> Card { self.actions.push(a); self }
+    pub fn actions(mut self, a: impl IntoIterator<Item = Action>) -> Card { self.actions.extend(a); self }
+}
+
 /// An item by name, for its tooltip and picture.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Tip {
@@ -89,6 +101,7 @@ pub struct Section {
 impl Section {
     pub fn rows(rows: Vec<Row>) -> Section { Section { rows, ..Section::default() } }
     pub fn text(text: Vec<String>) -> Section { Section { text, ..Section::default() } }
+    pub fn line(text: impl Into<String>) -> Section { Section::text(vec![text.into()]) }
     pub fn table(table: Table) -> Section { Section { table: Some(table), ..Section::default() } }
     pub fn label(self, label: impl Into<String>) -> Section { Section { label: Some(label.into()), ..self } }
 }
@@ -238,5 +251,6 @@ impl Action {
     pub fn copy(label: impl Into<String>, text: impl Into<String>) -> Action { Action::new(label, Does::Copy(text.into())) }
     pub fn search(label: impl Into<String>, text: impl Into<String>) -> Action { Action::new(label, Does::Search(text.into())) }
     pub fn tool(label: impl Into<String>, kind: impl Into<String>) -> Action { Action::new(label, Does::Tool(kind.into())) }
+    pub fn open(label: impl Into<String>, tool: impl Into<String>, id: impl Into<String>) -> Action { Action::new(label, Does::Open { tool: tool.into(), id: id.into() }) }
     pub fn stash(label: impl Into<String>, text: impl Into<String>) -> Action { Action::new(label, Does::Stash(text.into())) }
 }

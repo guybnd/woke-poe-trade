@@ -192,7 +192,8 @@ mod tests {
     fn a_range_and_its_league() {
         let rules = Rules::poe1();
         let maps = [map("a:1", "Strand", 1, Some("Mirage")), map("b:1", "Dunes", 2, None), map("c:1", "Mesa", 3, Some("Old")), map("d:1", "Mesa", 24 * 9, Some("Mirage"))];
-        let deaths = Deaths { deaths: vec![died("x:1", 1), died("a:1", 1), died("y:1", 4)], ..Deaths::default() };
+        let mut deaths = Deaths::default();
+        deaths.deaths = vec![died("x:1", 1), died("a:1", 1), died("y:1", 4)];
         let k = Kept { rules: &rules, league: "Mirage", maps: &maps, deaths: &deaths, gains: &[], sold: None };
         let mut p = Pick { flipped: [day_start(maps[3].entered_at)].into(), ..Pick::default() };
         let l = list(k, &p, NOW);

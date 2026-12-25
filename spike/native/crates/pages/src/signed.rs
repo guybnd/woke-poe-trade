@@ -110,10 +110,15 @@ impl Flow {
     pub fn sent(&mut self) { (self.at_login, self.since, self.was) = (false, None, false) }
 }
 
+/// How many results a live search lists, and the newest three, in one go: Trade
+/// searches' own window asks this.
+pub const LIVE_ROWS: &str = "(() => { const all = document.querySelectorAll('.resultset > .row[data-id]'); const words = (r, at) => ((r.querySelector(at) || {}).innerText || '').replace(/\\s+/g, ' ').trim(); \
+    return { count: all.length, latest: Array.from(all).slice(0, 3).map(r => ({ name: words(r, '.itemName'), price: words(r, '[data-field=\"price\"]') })) } })()";
 /// The scripts today's tools run on pathofexile.com, to the letter: how many
-/// results a live search has and its newest, and a profile's challenges. No
-/// other script runs on a page with the login. `they_are_todays` keeps them the same.
-pub const SCRIPTS: [&str; 3] = [
+/// results a live search has and its newest, and a profile's challenges;
+/// `they_are_todays` keeps them the same. And those of our own windows. No
+/// other script runs on a page with the login.
+pub const SCRIPTS: [&str; 4] = [
     "document.querySelectorAll('.resultset > .row[data-id]').length",
     r#"JSON.stringify(Array.from(document.querySelectorAll('.resultset > .row[data-id]')).slice(0, 3).map(r => ({
   name: (r.querySelector('.itemName') || {}).innerText || '',
@@ -132,6 +137,7 @@ pub const SCRIPTS: [&str; 3] = [
   }),
   notFound: /Resource Not Found/.test(document.body.innerText)
 })"#,
+    LIVE_ROWS,
 ];
 pub fn may_run(code: &str) -> bool { SCRIPTS.contains(&code) }
 
@@ -139,6 +145,8 @@ pub fn may_run(code: &str) -> bool { SCRIPTS.contains(&code) }
 pub trait View {
     fn go(&self, url: &str);
     fn reload(&self);
+    fn back(&self) {}
+    fn forward(&self) {}
     /// Its size in the frame; none hides it.
     fn place(&self, size: Option<(i32, i32)>);
     fn run(&self, call: u64, code: &str);
@@ -329,6 +337,14 @@ impl Tab {
                     v.reload();
                     (self.asleep, self.loads) = (false, Some(now))
                 }
+                None => self.start(o, now),
+            },
+            Ask::Back | Ask::Forward => match &self.view {
+                Some(v) => {
+                    if ask == Ask::Back { v.back() } else { v.forward() }
+                    self.asleep = false
+                }
+                // Where it was before went with the page.
                 None => self.start(o, now),
             },
             Ask::Place(p) => {
