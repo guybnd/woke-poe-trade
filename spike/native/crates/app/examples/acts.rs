@@ -58,6 +58,8 @@ static LOOKS: AtomicI64 = AtomicI64::new(-1);
 /// It reads one message in so many ms, as a game does that looks once a picture. And how long it takes over no longer being in front.
 static READS: AtomicU64 = AtomicU64::new(0);
 static LEAVES: AtomicU64 = AtomicU64::new(0);
+/// It says that it's there, and stops for so long right after, once.
+static STOPS: AtomicU64 = AtomicU64::new(0);
 static SAID: Mutex<Vec<String>> = Mutex::new(vec![]);
 /// What the app last said keeps its window over the game.
 static HOLDS: Mutex<String> = Mutex::new(String::new());
@@ -121,6 +123,8 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
     let vk = wp.0 as u16;
     match m {
         HANG => wait(wp.0 as u64),
+        // Whoever asked has its answer before it stops.
+        WM_NULL if game => { let ms = STOPS.swap(0, Ordering::SeqCst); if ms > 0 { LEAVES.store(0, Ordering::Relaxed); let _ = unsafe { ReplyMessage(LRESULT(0)) }; wait(ms) } }
         WM_KEYDOWN | WM_SYSKEYDOWN => {
             if game {
                 DOWN.lock().unwrap().insert(vk);
@@ -2092,6 +2096,80 @@ fn held_as_it_opens(t: &mut Try, item: &std::path::Path) {
     works_again(t, "after all that");
     ITEM.lock().unwrap().clear();
 }
+/// The game stops right after it said that it's there, or right as it hears that it's no longer in front. The thread with
+/// the hotkeys and the hooks mustn't stop with it: the overlay is open in time, and the next key is heard at once.
+fn game_stops(t: &mut Try, item: &std::path::Path) {
+    const FOR: u64 = 1200;
+    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+    // Nothing stops: how long the front takes, from the key on.
+    for (what, key) in [("the overlay's key", &[VK_SHIFT, VK_SPACE][..]), ("the check key", &[VK_CONTROL, letter('D')][..])] {
+        for reads in [0, 16] {
+            let mut took = vec![];
+            for _ in 0..12 {
+                t.fresh();
+                READS.store(reads, Ordering::Relaxed);
+                let from = Instant::now();
+                keys(&key.iter().map(|k| (*k, true)).collect::<Vec<_>>());
+                while !t.ours() && from.elapsed() < Duration::from_millis(1500) { wait(1) }
+                took.push(from.elapsed().as_millis());
+                keys(&key.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
+                READS.store(0, Ordering::Relaxed);
+                wait(150);
+                combo(&[VK_SHIFT, VK_SPACE]);
+                if back_in(t, 1500).is_none() { combo(&RESCUE); back_in(t, 1500); }
+                wait(150);
+            }
+            took.sort();
+            t.say(&format!("from {what} to the front, in a game that reads a message in {reads} ms"), took[11] < 1000, format!("median {} ms, all {took:?}", took[6]));
+        }
+    }
+    for (way, how) in [("refuse off", "asked the ordinary way"), ("refuse plain", "asked joined to both")] {
+        for (stops, when) in [(FOR, "right after it answered"), (0, "as it loses the front")] {
+            let what = format!("the game stops {when}, {how}");
+            let (mut fine, mut saw) = (0, vec![]);
+            const ROUNDS: usize = 4;
+            for n in 0..ROUNDS {
+                t.fresh();
+                t.tell(way);
+                said();
+                STOPS.store(stops, Ordering::SeqCst);
+                LEAVES.store(FOR, Ordering::Relaxed);
+                let (from, mut s) = (Instant::now(), vec![]);
+                // Every other time the overlay's own key, with no copy before it.
+                combo(&if n % 2 == 0 { [VK_CONTROL, letter('D')] } else { [VK_SHIFT, VK_SPACE] });
+                while from.elapsed() < Duration::from_millis(3000) && !s.iter().any(|l: &String| l.contains("rig focus game=false overlay=true")) { s.extend(said()); wait(5) }
+                let opened = from.elapsed().as_millis();
+                // Let in, it has the front while the game still stands. Refused, it stays with the game, see `refused-front`.
+                let refused = s.iter().any(|l| l.contains("Windows refused to change")) || way != "refuse off";
+                while !refused && !t.ours() && from.elapsed() < Duration::from_millis(3000) { wait(5) }
+                let there = from.elapsed().as_millis();
+                let now = Instant::now();
+                keys(&RESCUE.iter().map(|k| (*k, true)).collect::<Vec<_>>());
+                while now.elapsed() < Duration::from_millis(3000) && !s.iter().any(|l| l.contains("rescue hotkey: clicks go back")) { s.extend(said()); wait(5) }
+                let heard = now.elapsed().as_millis();
+                keys(&RESCUE.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
+                // Asked the ordinary way nobody waits for its answer: then it stops as it loses the front.
+                let (answered, left) = (STOPS.swap(0, Ordering::SeqCst) != stops, LEAVES.swap(0, Ordering::Relaxed) != FOR);
+                let stood = answered || left && (stops == 0 || way == "refuse off");
+                wait(FOR + 200);
+                let (now, back) = (state(t), back_in(t, 1500).is_some());
+                got();
+                combo(&[letter('W')]);
+                wait(100);
+                let g = got();
+                t.tell("refuse off");
+                let right = stood && opened < 700 && there < 700 && heard < 200 && all_shut(&now) && back && !overlay_shows(t.pid) && has(&g, "+W") && has(&g, "-W");
+                fine += right as usize;
+                saw.push(format!("open after {opened} ms, {}{}the next key heard after {heard} ms{}{}", if refused { "without the front, ".into() } else { format!("in front after {there} ms, ") }, if answered { "stopped after its answer, " } else if left { "stopped as it lost the front, " } else { "" }, if stood { "" } else { ", the game never stopped" }, if right { String::new() } else { format!(", then {now}, in front {}, game {g:?}, {:?}", who(), s.iter().filter(|l| l.contains("asked joined") || l.contains("refused") || l.contains("slow")).collect::<Vec<_>>()) }));
+            }
+            t.say(&format!("{what}: the overlay opens in time, and the next key is heard at once"), fine == ROUNDS, format!("{fine} of {ROUNDS}: {}", saw.join("; ")));
+        }
+    }
+    t.fresh();
+    t.stuck("a game that stopped");
+    works_again(t, "after all that");
+    ITEM.lock().unwrap().clear();
+}
 /// The items the game has copied at once, without a lag.
 static COPIED: AtomicU32 = AtomicU32::new(0);
 /// A key whose item brings no window: the overlay was asked to the front for it, and its thread says "back to the game"
@@ -2676,7 +2754,7 @@ fn usual() -> &'static str { if std::env::var_os("WOKE_RAW_DOWNS").is_some() { "
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 25] = [
+const PARTS: [(&str, Part); 26] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -2693,6 +2771,7 @@ const PARTS: [(&str, Part); 25] = [
     ("hung-item", |t, _, files| hung_item(t, &files[0])),
     ("hung-play", |t, other, files| hung_play(t, other, &files[0])),
     ("hung-game", |t, other, files| hung_others(t, other, &files[0])),
+    ("game-stops", |t, _, files| game_stops(t, &files[0])),
     ("nothing-to-show", |t, _, files| nothing_to_show(t, &files[0])),
     ("quick-tap", |t, other, files| quick_tap(t, other, &files[0])),
     ("check-key-twice", |t, _, files| check_key_twice(t, files)),
