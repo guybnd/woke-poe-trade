@@ -3,6 +3,7 @@
 // English client lines only, like the other log readers.
 import { afkIn } from '../campaign/log-parse'
 import { lineTime } from '../campaign/log-tail'
+import { dataUniqueName } from '../shared/item-identity'
 
 export interface TradePrice {
   amount: number
@@ -204,9 +205,10 @@ export function priceLabel (p: TradePrice | null): string {
 
 // Names to look a single item's art up by, longest first: whispers name a
 // unique with its base ("Doedre's Damning, Paua Ring") and a gem with its level.
+// A comma of the name's own stays ("Jack, the Axe").
 export function artNames (item: string): string[] {
-  const words = item.replace(/^level \d+ \d+% /, '').replace(/,/g, '').split(' ')
+  const words = dataUniqueName(item.replace(/^level \d+ \d+% /, '')).split(' ')
   const out: string[] = []
-  for (let n = words.length; n >= 1 && n >= words.length - 3; n--) out.push(words.slice(0, n).join(' '))
+  for (let n = words.length; n >= 1 && n >= words.length - 3; n--) out.push(words.slice(0, n).join(' ').replace(/,$/, ''))
   return out
 }

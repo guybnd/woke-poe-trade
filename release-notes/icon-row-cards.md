@@ -1,0 +1,1 @@
+- Icon row: its cards have the game's stone behind them like other pop-ups, the Trades, Challenge guide and Atlas strategies icons are lighter, and magic items in Trades have a picture.

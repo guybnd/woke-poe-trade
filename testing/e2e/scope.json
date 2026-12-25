@@ -227,6 +227,10 @@
    "renderer/src/web/woke/campaign/",
    "renderer/src/web/woke/dock/"
   ],
+  "dock-card-ground.spec.ts": [
+   "renderer/src/web/woke/dock/",
+   "renderer/src/web/woke/trade/"
+  ],
   "dock-menu.spec.ts": [
    "main/src/woke/trade-log.ts",
    "renderer/src/web/woke/dock/",

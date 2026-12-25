@@ -31,6 +31,7 @@
  "sessions-deaths.spec.ts": 30,
  "disenchant.spec.ts": 9,
  "dock-badges.spec.ts": 7,
+ "dock-card-ground.spec.ts": 6,
  "dock-menu.spec.ts": 49,
  "dock-shelf.spec.ts": 22,
  "draw-mode.spec.ts": 26,
