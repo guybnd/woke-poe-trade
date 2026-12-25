@@ -12,6 +12,13 @@ pub fn button_in(set: Set, id: impl Into<ElementId>) -> Stateful<Div> {
     div().placed(id).relative().flex().flex_none().items_center().justify_center().gap(px(6.)).px(px(end + 4.)).h(crate::look::row_height()).whitespace_nowrap()
         .label(MD).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, end))
 }
+/// The compact plate that stands in a title bar.
+pub fn bar_button(id: impl Into<ElementId>) -> Stateful<Div> {
+    let set = crate::look::worn();
+    let ink = if set == Set::Poe2 { c(0xe3cf9e) } else { c(0xf1c48c) };
+    div().placed(id).relative().flex().flex_none().items_center().justify_center().gap(px(4.)).px(px(11.)).h(crate::look::tall(24.)).whitespace_nowrap()
+        .label(SM).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, 10.))
+}
 thread_local! { /** The plate that is held down. */ static HELD: std::cell::Cell<Option<Bounds<Pixels>>> = const { std::cell::Cell::new(None) }; }
 fn plate(set: Set, end: f32) -> impl IntoElement {
     canvas(|b, w, _| w.insert_hitbox(b, HitboxBehavior::Normal), move |b, hit, w, _| {

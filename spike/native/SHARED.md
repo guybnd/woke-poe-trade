@@ -300,7 +300,7 @@ All shared looks come from `woke_ui::parts`, by what they are:
 |---|---|
 | A table: heads that sort, thousands of rows, rows of two heights, the arrow keys | `table`: `Table`, `Sort`, `Col`, `heads`, `Rows`, `key_line`, `time_key` with `stepped` |
 | Nothing yet, nothing found, loading, what went wrong | `states`: `empty_with`, `no_match`, `skeleton`, `banner` |
-| A button | `widgets::button`: today's metal plate of the game being played, with its own height, padding and colours (give it none). `bits::ghost` is the quiet one. `widgets::bevel` is only for the price check and an offer's steps. A window of its own calls `look::draws(poe2)` before it draws; the shared window does it for you |
+| A button | `widgets::button`: today's metal plate of the game being played, with its own height, padding and colours (give it none). `widgets::bar_button` is the compact one for a title bar (`Head::buttons`), `bits::ghost` the quiet one. `widgets::bevel` is only for the price check and an offer's steps. A window of its own calls `look::draws(poe2)` before it draws; the shared window does it for you |
 | What a price is in chaos | `Worth::from_book` for listings of a price check (no orb counts while a divine has no price), `Worth::of_sales` for sales and your own listings (every orb with a price counts) |
 | A chip, a change in %, a row with a second line | `states`: `chip`, `chip_button`, `delta`, `list_row` |
 | A box that finds an item, with prices | `picker` |

@@ -14,7 +14,7 @@ use woke_ui::parts::on;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::places::Placed as _;
 use woke_ui::parts::states::empty_with;
-use woke_ui::widgets::{button, picture, tip};
+use woke_ui::widgets::{bar_button, picture, tip};
 use woke_window::{Age, At, Body, Head, Say, Spec, follow};
 
 /// So many of the last ones.
@@ -41,11 +41,14 @@ impl Body for EssenceWindow {
         let act = |what: fn() -> Do| { let of = self.of.clone(); move |_: &gpui::ClickEvent, _: &mut Window, _: &mut gpui::App| of.act(what()) };
         let (runs, ink) = (s.now != Now::Off, light_of(s.now));
         let caps = |k: &Option<String>| k.as_ref().map(|k| keys(k));
+        // Its title keeps its room whatever its keys are; the width it starts with is for two caps.
+        let caps_in = [&s.hotkey, &s.once_hotkey].into_iter().flatten().map(|k| k.split(" + ").count()).sum::<usize>();
         Head {
+            wider: 37.4 * (caps_in as f32 - 2.),
             title: s.title.clone().map(Into::into), updated: s.prices_at.map(|at| (at as i64, Age { fresh: 40, old: 180 })),
             buttons: vec![
-                button("read-once").reach().child("Read once").children(caps(&s.once_hotkey)).tooltip(tip("Read every essence on screen once")).on_click(act(|| Do::Once)).into_any_element(),
-                button("toggle").reach().child(light(ink, s.now == Now::Scanning)).child(if runs { "Stop" } else { "Start" }).children(caps(&s.hotkey))
+                bar_button("read-once").reach().child("Read once").children(caps(&s.once_hotkey)).tooltip(tip("Read every essence on screen once")).on_click(act(|| Do::Once)).into_any_element(),
+                bar_button("toggle").reach().child(light(ink, s.now == Now::Scanning)).child(if runs { "Stop" } else { "Start" }).children(caps(&s.hotkey))
                     .on_click(act(|| Do::Toggle)).into_any_element(),
             ],
             ..Head::default()
