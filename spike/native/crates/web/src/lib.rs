@@ -44,7 +44,7 @@ pub enum Place {
 
 /// A page of the app's own.
 #[derive(Clone)]
-pub struct Own { pub desk: page::Desk, /** Runs before the page's own scripts. */ pub script: String, /** The window alone: no browser starts until a page in it wants one ([`page::browser`]). */ pub waits: bool }
+pub struct Own { pub desk: page::Desk, /** Runs before the page's own scripts. */ pub script: String, /** The window alone, for other pages: it has none of its own, and a browser runs only while one of those is there ([`page::browser`]). */ pub alone: bool }
 
 /// Whether a window may open on its folder: not while a sign-out has to empty it first.
 pub trait Gate: Send + Sync {
@@ -92,8 +92,8 @@ impl Options {
     pub fn tools(kept: &Path, [x, y, w, h]: [i32; 4], own: Own) -> Options {
         Options { title: "Tools".into(), url: format!("{}/index.html", page::SITE), place: Place::Over { x, y, w, h }, data: kept.join("tools"), new_windows_here: false, login: None, own: Some(own) }
     }
-    /// A place for other pages, with none of its own: see [`Own::waits`].
-    pub fn alone(self) -> Options { Options { url: "about:blank".into(), own: self.own.map(|own| Own { script: String::new(), waits: true, ..own }), ..self } }
+    /// A place for other pages, with none of its own: see [`Own::alone`].
+    pub fn alone(self) -> Options { Options { url: String::new(), own: self.own.map(|own| Own { script: String::new(), alone: true, ..own }), ..self } }
 }
 
 /// `Event::Failed` with this: only its page, which loads again unless it keeps ending.

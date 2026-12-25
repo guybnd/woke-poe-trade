@@ -202,6 +202,8 @@ const alone = part('site-without-the-page', 150, "With nothing that needs the to
   // From no browser at all to a site that runs: its start and the site, nothing of ours in between.
   finds.check('soon after the click', Date.now() - clicked < 5000, `${Date.now() - clicked} ms`)
   finds.check("without today's page", p.said("tools: a window for sites opens, without today's page"), p.since().filter(l => l.includes('tools: ')).join(' | '))
+  const all = await p.pages().then(all => all.filter(t => t.type === 'page').map(t => t.url), () => [])
+  finds.check('and with no empty page beside it', all.length === 1 && all[0].startsWith(s.site.url), show(all))
   // After the browser's own first rest, which is when it once went out of sight.
   await sleep(3000)
   await p.keep('beside')
@@ -226,7 +228,13 @@ const alone = part('site-without-the-page', 150, "With nothing that needs the to
   let times = 0
   while (times < 3 && await back() && await inPage()) { times++; if (!await p.overlay(false)) throw new NotReached("the overlay doesn't shut") }
   if (!finds.check('and so it is three times more', times === 3, `${times} times, then the page heard ${show(said)}`)) return
-  if (!await back() || !await inPage()) throw new NotReached('the page is not there for Ctrl + W')
+  if (!await back()) throw new NotReached('the page is not there to be closed')
+  await tapIn(p, SEARCHES, 'site-close')
+  finds.check('its page closed, the browser goes with it', await p.wait(async () => !await there(), 10000, 300))
+  said.length = 0
+  await tapIn(p, SEARCHES, 'saved-1')
+  finds.check('and asked for again it comes back', await p.wait(() => said.includes('up'), 20000) && await spot(p, SEARCHES, 'beside', 2000) && await inPage(), show(said))
+  if (!await inPage()) throw new NotReached('the page is not there for Ctrl + W')
   p.mark()
   await p.key('Ctrl+W')
   finds.check('Ctrl + W in it shuts its window', await p.gone(O, SEARCHES))

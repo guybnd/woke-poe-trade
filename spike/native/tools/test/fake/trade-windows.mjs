@@ -23,8 +23,8 @@ export default ({ game, how, say, where, gets }) => {
   let browser = false, used = 0, ups = 0
   const ENDS = (+process.env.WOKE_PAGE_ENDS || 300) * 1000
   setInterval(() => {
-    if (!browser || site && how !== 'ends-under-it' || how === 'overlay-holds' && !front || how === 'browser-stays' || Date.now() - used < ENDS * (how === 'too-soon' ? 0.6 : 1)) return
-    browser = false; site = null
+    if (!browser || site && how !== 'ends-under-it' || how === 'overlay-holds' && !front || how === 'never-ends' || Date.now() - used < ENDS * (how === 'too-soon' ? 0.6 : 1)) return
+    browser = false; site = null; noPages()
     if (how === 'to-the-game') app.front = true
     say('tools: nothing needs the page any more, it ends')
     if (how === 'not-again') origin = 'gone'
@@ -104,7 +104,12 @@ export default ({ game, how, say, where, gets }) => {
   }
 
   /** What the browser's debug port lists. */
-  const debug = urls => new Promise(resolve => http.createServer((q, a) => a.end(JSON.stringify(urls.map(url => ({ type: 'page', url }))))).listen(+/port=(\d+)/.exec(process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS)[1], '127.0.0.1', resolve).unref())
+  let port = null, pages = []
+  const debug = urls => {
+    pages = urls
+    return port ?? new Promise(resolve => { port = http.createServer((q, a) => a.end(JSON.stringify(pages.map(url => ({ type: 'page', url }))))).listen(+/port=(\d+)/.exec(process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS)[1], '127.0.0.1', resolve).unref() })
+  }
+  const noPages = () => { port?.close(); port?.closeAllConnections(); port = null }
   async function visit (e) {
     const url = new URL(e.url)
     // No browser for it in a start with saved answers.
@@ -117,14 +122,14 @@ export default ({ game, how, say, where, gets }) => {
     const alone = process.env.WOKE_TRADE_SITE === url.origin && how !== 'no-login'
     if (!site && alone) say('the trade site in a tool: its browser is up after 300 ms, 60 of them for the engine')
     if (!site && (!alone || how === 'two-browsers')) say('tools: its browser is up after 300 ms, 60 of them for the engine')
-    if (process.env.WOKE_TRADE_SITE) await debug([e.url, ...(how === 'two-browsers' ? ['about:blank'] : [])])
+    await debug([e.url, ...(how === 'two-browsers' || how === 'empty-page' ? ['about:blank'] : [])])
     site = { live: /\/live(\?|$)/.test(e.url) }
     total = null
     const page = await fetch(url).then(a => a.text())
     await ask(page.includes('Woke test site') ? '/said?up' : '/said?what=up')
     if (site.live) { site.asks = setInterval(async () => { const n = await (await ask('/new'))?.json?.() ?? []; if (!site && how !== 'goes-on') return; if (n.length) { fresh += n.length; latest = n[0].name; if (how !== 'silent') loud = Date.now() + 500; tell() } }, 300) }
   }
-  const leave = () => { if (how !== 'goes-on') clearInterval(site?.asks); if (site) used = Date.now(); site = null; field = null }
+  const leave = () => { if (how === 'browser-stays') pages = ['about:blank']; else noPages(); if (how !== 'goes-on') clearInterval(site?.asks); if (site) used = Date.now(); site = null; field = null }
   function send (o, i) {
     const line = [`/invite ${o.who}`, `/tradewith ${o.who}`, `@${o.who} Thanks, have fun!`][i]
     for (let n = how === 'twice' ? 2 : 1; n--;) gets(`paste[${line}]`)

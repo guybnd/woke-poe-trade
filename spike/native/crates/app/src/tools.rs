@@ -107,11 +107,13 @@ fn tool_of(site: u64) -> i64 { -(site as i64) }
 fn sites_seen(w: &Browser, on: bool) { w.mouth().later(move || { SEEN.set(on); if let Some(all) = SITES.with(|s| s.borrow().clone()) { all.seen(on) } }) }
 /// A login made in a tool by an earlier build is in this browser: the site is
 /// shown by the other one now, so nothing of it belongs here.
-fn forget_login(w: &Browser) {
-    w.page(|_, v| {
+fn forget_login(w: &Browser, for_sites: bool) {
+    let forget = |v: &_| {
         let told = |n| if n > 0 { crate::faults::note(&format!("tools: {n} old cookies of the trade site dropped")) };
         if let Err(e) = woke_pages::windows::forget(v, signed::Home::poe(), told) { crate::faults::note(&format!("tools: the trade site's old cookies: {}", e.message())) }
-    })
+    };
+    // No page of its own: a site's does it.
+    if for_sites { w.mouth().later(move || woke_pages::windows::once_there(forget)) } else { w.page(move |_, v| forget(v)) }
 }
 fn rest_sites() { if let Some(all) = SITES.with(|s| s.borrow().clone()) { all.rest() } }
 fn drop_sites() { if HOLDS.take().is_some() { page::own_keys(false) } if let Some(all) = SITES.with(|s| s.borrow_mut().take()) { all.clear() } }
@@ -713,7 +715,7 @@ impl Tools {
         });
         match browser {
             Ok(browser) => {
-                forget_login(&browser);
+                forget_login(&browser, for_sites);
                 browser.under(self.front.clone());
                 browser.under_always(self.over.clone());
                 self.stand_own(&browser);
@@ -733,7 +735,7 @@ impl Tools {
         self.rest(cx)
     }
     /// Without a browser now, the next one does it as it starts.
-    pub fn signed_out(&self) { if let Some(w) = &self.window { forget_login(&w.browser) } }
+    pub fn signed_out(&self) { if let Some(w) = &self.window { forget_login(&w.browser, w.for_sites) } }
     pub fn shut(&mut self, cx: &mut Context<Self>) {
         if let Some(w) = self.window.take() { self.host.rest(&w.desk); site::gone_all(cx) }
         self.silent.set(None);

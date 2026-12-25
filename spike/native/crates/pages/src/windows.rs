@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::*;
 use windows::Win32::Foundation::{E_POINTER, ERROR_INVALID_STATE, HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -67,7 +67,17 @@ static TURNS: AtomicU64 = AtomicU64::new(0);
 thread_local! {
     /// Those of this thread's window, for what comes from another one.
     static HERE: RefCell<Weak<Sites>> = const { RefCell::new(Weak::new()) };
+    static ONCE: RefCell<Option<Once>> = const { RefCell::new(None) };
 }
+type Once = Box<dyn FnOnce(&ICoreWebView2)>;
+/// Something for this window's browser and not for a page: the next page that is made in it is asked, or one that is there now.
+pub fn once_there(what: impl FnOnce(&ICoreWebView2) + 'static) {
+    let now = HERE.with(|h| h.borrow().upgrade()).and_then(|s| s.shown().into_iter().next());
+    match now { Some((_, v)) => what(&v), None => ONCE.with(|o| *o.borrow_mut() = Some(Box::new(what))) }
+}
+/// How often a page is asked for again, and how long after: the browser of the app's last run had other flags (Settings'
+/// graphics card switch), and still holds the folder for a moment.
+const AGAIN: (u8, Duration) = (40, Duration::from_millis(250));
 fn here(f: impl FnOnce(&Rc<Sites>)) { if let Some(s) = HERE.with(|h| h.borrow().upgrade()) { f(&s) } }
 /// News of a page in the browser with the login, on the tools' thread.
 pub fn heard(id: u64, turn: u64, news: News) { here(|s| s.news(id, turn, news)) }
@@ -223,7 +233,6 @@ impl Sites {
         (self.keys.held)(false);
         if let Some(words) = sites::held(id, false) { (self.say)(words) }
     }
-    fn is_making(&self, id: u64) -> bool { self.all.borrow().get(&id).is_some_and(|h| matches!(h.state, State::Making(_))) }
     fn is_busy(&self, id: u64) -> bool { self.all.borrow().get(&id).is_some_and(|h| matches!(h.state, State::Busy)) }
     /// Scripts for a site that is gone.
     fn no_answer(&self, id: u64, asks: &[Ask]) {
@@ -264,7 +273,7 @@ impl Sites {
             let mut t = Tab::new(&*self.signed, at_it, &url, self.say.clone(), Instant::now());
             if at.is_some() { t.ask(&*self.signed, Ask::Place(at), Instant::now()) }
             if let Some(h) = self.all.borrow_mut().get_mut(&id) { h.state = State::Signed(t) }
-        } else if self.make(id, window, false).is_err() { self.lost(id) }
+        } else if self.make(id, window, 0).is_err() { self.lost(id) }
         self.ticks();
     }
     /// The clock runs only while something needs it.
@@ -321,16 +330,17 @@ impl Sites {
         (self.say)(sites::event(id, "did-stop-loading", "", "", json!({})));
         if let Some(words) = sites::gone(id) { (self.say)(words) }
     }
-    /// `waited`: until the window's own page was there.
-    fn make(self: &Rc<Self>, id: u64, frame: HWND, waited: bool) -> Result<()> {
+    /// `turn`: so often the folder was still another run's.
+    fn make(self: &Rc<Self>, id: u64, frame: HWND, turn: u8) -> Result<()> {
         crate::desk::changed();
         let this = Rc::downgrade(self);
         let done = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |made, controller| {
             let Some(this) = this.upgrade() else { return Ok(()) };
-            // Asked for together with the window's own page, while the browser of an earlier run still ends.
-            if !waited && made.as_ref().is_err_and(|e| e.code() == ERROR_INVALID_STATE.to_hresult()) {
-                let again = Rc::downgrade(&this);
-                woke_web::page::once_up(move || if let Some(this) = again.upgrade() && this.is_making(id) && this.make(id, frame, true).is_err() { this.lost(id) });
+            if turn < AGAIN.0 && made.as_ref().is_err_and(|e| e.code() == ERROR_INVALID_STATE.to_hresult()) && let Some(window) = woke_web::page::mouth() {
+                woke_base::spawn("a site again", move || {
+                    std::thread::sleep(AGAIN.1);
+                    window.later(move || here(|s| s.make_again(id, turn + 1)))
+                });
                 return Ok(())
             }
             let filled = made.and_then(|()| controller.ok_or_else(|| E_POINTER.into())).and_then(|c| this.fill(id, c));
@@ -341,8 +351,14 @@ impl Sites {
         }));
         (self.make)(frame, &done)
     }
+    fn make_again(self: &Rc<Self>, id: u64, turn: u8) {
+        let frame = self.all.borrow().get(&id).filter(|h| matches!(h.state, State::Making(_))).map(|h| h.frame.window);
+        if let Some(frame) = frame && self.make(id, frame, turn).is_err() { self.lost(id) }
+    }
     fn fill(self: &Rc<Self>, id: u64, c: ICoreWebView2Controller) -> Result<()> {
         let v = unsafe { c.CoreWebView2()? };
+        woke_web::page::joined(&v)?;
+        if let Some(once) = ONCE.with(|o| o.borrow_mut().take()) { once(&v) }
         let later = match self.all.borrow_mut().get_mut(&id).map(|h| &mut h.state) {
             Some(state @ State::Making(_)) => match std::mem::replace(state, State::Shown(c.clone(), v.clone())) { State::Making(later) => Some(later), _ => None },
             _ => None,
