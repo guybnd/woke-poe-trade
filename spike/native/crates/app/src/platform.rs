@@ -40,7 +40,7 @@ use windows::Win32::UI::Input::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::PCWSTR;
 pub use woke_settings::{Action, Shortcut};
-use woke_desktop::{answers::{self, Beat, Look, Opening}, front, lifted::{End, Lifted}, quick, snip, turns::Turns};
+use woke_desktop::{answers::{self, Beat, Look, Opening}, front, lifted::{End, Lifted}, quick, snip, through::Through, turns::Turns};
 use woke_pages::Said;
 use woke_web::above;
 use woke_settings::keys::RESCUE;
@@ -354,6 +354,7 @@ struct State {
     peek: bool,
     /// Runs from the press until Alt is let go.
     peek_timer: usize,
+    through: Through,
     track: Option<Track>,
     zone: Option<Rect>,
     in_zone: bool,
@@ -495,12 +496,12 @@ fn run(titles: Vec<String>) {
                     else if id == BARE_ID {
                         catch_up(msg.time, &mut actions, &mut pc);
                         // With Ctrl let go since, it was no press of the check's.
-                        if with(|s| s.kept && s.again.wants().0) && let Some(hk) = with(|s| s.check.clone()) { pressed(&hk, &mut actions, &mut pc) }
+                        if with(|s| s.kept && s.again.wants().0) && let Some(hk) = with(|s| s.check.clone()) { pressed(&hk, msg.time, &mut actions, &mut pc) }
                     }
                     // Its Alt is held, and up for a copy. With the overlay about to open it does nothing, and isn't the game's.
                     else if id >= ALT_ID {
                         if let Some(hk) = with(|s| s.hotkeys.get((id % ALT_ID) as usize).filter(|_| s.game_active || s.kept).cloned()) {
-                            pressed(&hk, &mut actions, &mut pc);
+                            pressed(&hk, msg.time, &mut actions, &mut pc);
                             log(format!("hotkey {}, its Alt up for a copy", hk.shortcut));
                         }
                     }
@@ -517,7 +518,7 @@ fn run(titles: Vec<String>) {
                     }
                     else if let Some(hk) = with(|s| s.hotkeys.get((id - FIRST_ID) as usize).cloned()) {
                         let hk = with_its_alt(hk);
-                        pressed(&hk, &mut actions, &mut pc);
+                        pressed(&hk, msg.time, &mut actions, &mut pc);
                         log(format!("hotkey {}", hk.shortcut));
                     }
                 }
@@ -528,7 +529,11 @@ fn run(titles: Vec<String>) {
                 WM_THERE => touch_state(),
                 WM_TIMER if with(|s| s.opens_timer != 0 && s.opens_timer == msg.wParam.0) => too_late(),
                 // An item is here the moment the game wrote it; the timer ends a copy that never came.
-                WM_CLIPBOARDUPDATE => done(actions.tick(&mut pc)),
+                WM_CLIPBOARDUPDATE => {
+                    let late = Duration::from_millis((ticks() as u32).wrapping_sub(msg.time).min(60_000) as u64);
+                    actions.written(pc.now().saturating_sub(late));
+                    done(actions.tick(&mut pc))
+                }
                 WM_TIMER if timer != 0 && msg.wParam.0 == timer => {
                     done(actions.tick(&mut pc));
                     let now = since_start();
@@ -743,9 +748,11 @@ fn heard(msg: &MSG, actions: &mut GameActions, pc: &mut Windows) {
     }
     // In the overlay or another program the rest isn't about the game.
     if let Some((vk, down, ours, right)) = key.filter(|_| with(|s| s.game_active || s.kept)) {
+        // For the tests: as if Windows told of a hotkey's press only as a hotkey.
+        if HOTKEYS_ONLY.load(Ordering::Relaxed) && down && !ours && with(|s| s.hotkeys.iter().any(|h| parse_keys(&h.shortcut).is_some_and(|k| k.1 == vk as u32))) { return }
         actions.key(vk, down, ours, pc.now());
         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
-        if !ours && !with(|s| s.open) { peek_key(vk, down, right) }
+        if !ours && !with(|s| s.open) { peek_key(vk, down, right, msg.time) }
     }
 }
 /// What the keyboard told until `at` and nobody took yet: Windows hands out a hotkey and a word of ours before it.
@@ -1452,6 +1459,8 @@ fn not_opened(late: bool) {
 pub static REFUSES: AtomicBool = AtomicBool::new(false);
 /// Or only the ordinary way.
 pub static REFUSES_PLAIN: AtomicBool = AtomicBool::new(false);
+/// See `heard`.
+pub static HOTKEYS_ONLY: AtomicBool = AtomicBool::new(false);
 fn open_now() {
     let (ov, open) = with(|s| (s.overlay, s.open));
     if ov == 0 || open && !with(|s| s.kept) { return }
@@ -1693,11 +1702,17 @@ fn hear_wheel(on: bool) {
 /// A key of the player's while the game has the keyboard. Any other key ends the
 /// wait: Alt + D is a hotkey, not a look at the game. So does the right Alt, which
 /// types letters on many keyboards.
-fn peek_key(vk: u16, down: bool, right: bool) {
+fn peek_key(vk: u16, down: bool, right: bool, at: u32) {
     let held = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } < 0;
     if vk == VK_MENU.0 && down && !right && !held(VK_SHIFT) && !held(VK_CONTROL) {
-        if with(|s| s.peek_timer == 0 && (s.show || s.quiet)) { let t = unsafe { SetTimer(None, TIMER_PEEK, PEEK_AFTER, None) }; with(|s| s.peek_timer = t) }
-    } else if down || vk == VK_MENU.0 { peek_over() }
+        if with(|s| s.through.alt(at) && s.peek_timer == 0 && (s.show || s.quiet)) { let t = unsafe { SetTimer(None, TIMER_PEEK, PEEK_AFTER, None) }; with(|s| s.peek_timer = t) }
+    } else if down { peek_over() }
+    else if vk == VK_MENU.0 { peek_over() }
+}
+/// A hotkey: of its press Windows may tell nothing else.
+fn hotkey_ends_look(at: u32) {
+    with(|s| s.through.hotkey(at));
+    peek_over();
 }
 /// Goes on while the game is seen: a let go that nobody told of ends it too.
 fn peek_tick() {
@@ -1967,14 +1982,15 @@ fn send_keys(list: &[INPUT]) -> bool {
 }
 fn mod_vk(k: &str) -> Option<u16> { match k { "Ctrl" => Some(0x11), "Shift" => Some(0x10), "Alt" => Some(0x12), _ => None } }
 
-fn pressed(hk: &Shortcut, actions: &mut GameActions, pc: &mut Windows) {
+/// `at`: the hotkey's own time.
+fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) {
     crate::updates::used();
     let at_press = Instant::now();
     let parts: Vec<&str> = hk.shortcut.split(" + ").collect();
     let main = parts.iter().find(|k| mod_vk(k).is_none()).and_then(|k| vk_of(k)).unwrap_or(0) as u16;
     let own = matches!(hk.action, Action::ToggleOverlay);
-    let at = unsafe { GetMessageTime() } as u32;
     if own { catch_up(at, actions, pc) }
+    hotkey_ends_look(at);
     let repeats = actions.repeats(&hk.shortcut, main, pc.now());
     if if own { !own_acts(repeats, at) } else { repeats } { return }
     let keys: Vec<u16> = parts.iter().filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).collect();
@@ -2012,6 +2028,12 @@ fn pressed(hk: &Shortcut, actions: &mut GameActions, pc: &mut Windows) {
             let ask = Ask { target, focus_overlay, at: (pt.x, pt.y), pressed: at_press };
             // It goes into the log at the copy's end, so that it's said there for each of its keys.
             let right = unsafe { GetAsyncKeyState(VK_RMENU.0 as i32) } < 0;
+            // Handled late, it may have been pressed while the copy before was under way.
+            let late = Duration::from_millis((ticks() as u32).wrapping_sub(at).min(60_000) as u64);
+            if let Some(told) = actions.too_late(&ask, late, pc.now()) {
+                log(format!("hotkey {} belongs to the copy that just ended: handled {} ms late", hk.shortcut, late.as_millis()));
+                return done(told)
+            }
             let before = with(|s| s.copy.take());
             if before.is_none() { with(|s| s.lifted.begins()) }
             with(|s| s.copy = Some(match before.clone() { Some((keys, from, was)) => (format!("{keys}, {}", hk.shortcut), from, was || right), None => (hk.shortcut.clone(), at_press, right) }));
