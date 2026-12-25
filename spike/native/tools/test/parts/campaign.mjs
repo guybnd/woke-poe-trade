@@ -146,7 +146,8 @@ const guide = [
     await away(p)
     finds.check('it names the zone', await zoneIs(p, game.name(1), pin), spoken(p, pin()).join(' | '))
     game.zone(2)
-    finds.check('in the next zone it names that one', await zoneIs(p, game.name(2), pin), spoken(p, pin()).join(' | '))
+    // What the app said of the log it follows: a card that stands still may have lost it.
+    finds.check('in the next zone it names that one', await zoneIs(p, game.name(2), pin), [...spoken(p, pin()), ...p.session.log.filter(l => l.includes('[game log]'))].join(' | '))
     finds.check('the game stays in front', await p.front())
     await p.keep('pinned')
     await p.overlay(true)
@@ -168,6 +169,8 @@ const guide = [
     await p.got()
     await p.act('wheel -120')
     finds.check('the wheel down moves it on', await p.wait(() => step(p) === was + 1, 3000), `${was}, then ${step(p)}`)
+    // Two notches within 120 ms count as one step.
+    await sleep(250)
     await p.act('wheel 120')
     finds.check('the wheel up moves it back', await p.wait(() => step(p) === was, 3000), `${was + 1}, then ${step(p)}`)
     const got = await p.got()
@@ -181,7 +184,8 @@ const guide = [
 const ACTS = { 1: 10, 2: 6 }, PACE = 1_700_000
 /** Runs a player has: a best one, a slower one, and one quit in act 2. */
 const PAST = game => {
-  const at = Date.now() - 20 * 86_400_000
+  // PoE 2's runs of Early Access never count as the best: these begin after it (EARLY_RAN in crates/campaign/src/runs.rs).
+  const at = Math.max(Date.now() - 10 * 86_400_000, 1_797_015_600_000 - 86_400_000 + 3_600_000)
   const run = (n, name, acts, pace) => ({
     id: at + n * 86_400_000, startedAt: at + n * 86_400_000, elapsedMs: acts * pace, runningSince: null, act: Math.min(acts, ACTS[game]), zone: '', zoneSinceMs: 0, charName: name, className: game === 1 ? 'Witch' : 'Sorceress', level: acts * 6,
     splits: Array.from({ length: acts }, (_, i) => ({ act: i + 1, totalMs: (i + 1) * pace, level: (i + 1) * 6, townMs: (i + 1) * 60_000, afkMs: 0, bothMs: 0 })), marks: [], finished: acts === ACTS[game], endedAt: at + n * 86_400_000 + acts * pace, townMs: acts * 60_000, afkMs: 0, bothMs: 0
@@ -310,7 +314,7 @@ const lab = [
     game.enter(HOME)
     finds.check('back home the icon goes', await p.gone('dock', 'icon lab', 8000), names(p))
 
-    await must(p, LAB, 'lab layouts')
+    await must(p, LAB, 'labyrinth')
     const w = () => p.place('overlay', LAB)
     finds.check('the window lists all four', ['normal', 'cruel', 'merciless', 'uber'].every(l => within(p, w(), l).length), names(p))
     await press(p, 'cruel', () => w())
@@ -326,7 +330,7 @@ const lab = [
 ]
 const labLive = [
   mine('lab-picture', 120, "poelab's picture of the day: in the window, big after a click, and on the card in the plaza.", 'That it is the right one for today: the pictures. Early in the day poelab may still have the one of yesterday, and the app says so.', async (p, finds, game) => {
-    await must(p, LAB, 'lab layouts')
+    await must(p, LAB, 'labyrinth')
     const w = () => p.place('overlay', LAB)
     await press(p, 'uber', () => w())
     const came = await p.wait(() => (within(p, w(), 'picture').length ? 'here' : within(p, w(), 'again').length ? 'failed' : null), 40000, 200)

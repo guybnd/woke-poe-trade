@@ -12,7 +12,7 @@ export default ({ game, how, say, where, gets }) => {
   const config = JSON.parse(fs.readFileSync(file, 'utf8')), tool = type => config.widgets.find(w => w.wmType === type)
   const timer = game === 2 ? tool('woke-run-timer').poe2 : tool('woke-run-timer')
   const save = () => { if (how !== 'not-saved') fs.writeFileSync(file, JSON.stringify(config)) }
-  let read = fs.statSync(client).size, zone = '', area = '', level = null, front = true, mouse = [5, 5], hover = null, held = null, menu = null, pin = null, step = 4
+  let read = fs.statSync(client).size, zone = '', area = '', level = null, front = true, mouse = [5, 5], hover = null, held = null, menu = null, pin = null, step = 4, turned = 0
   let run = null, window = null, tab = 'Splits', past = null, quits = false, removed = null, rows = null, typed = '', asked = false, been = false, places = {}
   const on = name => inside(mouse, places[name])
   const elapsed = () => (run.since ? run.ms + Date.now() - run.since : run.ms)
@@ -59,7 +59,7 @@ export default ({ game, how, say, where, gets }) => {
         if (tab === 'Past runs' && past) seen.back = [x + 10, y + 570, 50, 20]
         else if (tab === 'Past runs') {
           const done = timer.history.filter(r => r.finished), early = timer.history.filter(r => !r.finished)
-          done.forEach((r, i) => { seen[`run-${r.id}`] = line(i); if (r.charName === (how === 'wrong-best' ? 'SlowerRun' : 'BestRun')) seen.best = [x + 200, y + 115 + i * 30, 16, 16] })
+          done.forEach((r, i) => { seen[`run-${r.id}`] = line(i); if ((game === 1 || r.startedAt >= 1_797_015_600_000) && r.charName === (how === 'wrong-best' ? 'SlowerRun' : 'BestRun')) seen.best = [x + 200, y + 115 + i * 30, 16, 16] })
           seen.quits = line(done.length)
           if (quits) early.forEach((r, i) => { seen[`run-${r.id}`] = line(done.length + 1 + i) })
         }
@@ -88,7 +88,7 @@ export default ({ game, how, say, where, gets }) => {
     else if (held && on('back')) step--
     else { const id = icons().find(i => inside(mouse, icon(i))); if (id) held = held === id ? null : id; else if (front) gets('click') }
   }
-  const NAMES = { 'run timer': 'woke-run-timer', 'lab layouts': 'woke-lab' }
+  const NAMES = { 'run timer': 'woke-run-timer', labyrinth: 'woke-lab' }
   const app = {
     get front () { return front },
     set front (v) { front = v; if (how === 'timer-sleeps' && run) run = v ? { ms: elapsed(), since: null } : { ms: run.ms, since: run.since ?? Date.now() }; setImmediate(draw) },
@@ -101,7 +101,8 @@ export default ({ game, how, say, where, gets }) => {
       }
       if (what === 'click') click()
       if (what === 'right') { if (hover) menu = hover; else rows = +(Object.entries(places).find(([k, b]) => /^run-\d+$/.test(k) && inside(mouse, b))?.[0].slice(4) ?? 0) || null }
-      if (what === 'wheel' && hover === 'campaign') { step += n[0] < 0 ? 1 : -1; if (how === 'wheel-leaks') gets('wheel') }
+      // One step in 120 ms, as the real one.
+      if (what === 'wheel' && hover === 'campaign' && Date.now() - turned >= 120) { turned = Date.now(); step += n[0] < 0 ? 1 : -1; if (how === 'wheel-leaks') gets('wheel') }
       if (what === 'type') typed = rest
       if (what === 'key' && rest === 'Enter' && NAMES[typed]) { window = NAMES[typed]; typed = '' }
       if (what === 'key' && front && /^Ctrl\+Alt\+[OIUZ]$/.test(rest)) {
