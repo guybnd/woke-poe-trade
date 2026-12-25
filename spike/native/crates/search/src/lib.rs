@@ -15,7 +15,7 @@ pub mod items;
 pub mod lines;
 pub mod menu;
 pub mod mods;
-pub mod text;
+pub use woke_search_rows::text;
 pub mod world;
 
 use found::{Entry, Section, grouped};

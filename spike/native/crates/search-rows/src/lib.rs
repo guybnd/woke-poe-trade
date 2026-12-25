@@ -16,6 +16,8 @@
 //! Registered beside its window in `crates/app/src/features.rs` (`searches`).
 mod card;
 mod cx;
+/// How typed words match a name: rank your own rows by it (`rank`, `norm`, `Typed`).
+pub mod text;
 
 pub use card::*;
 pub use cx::*;

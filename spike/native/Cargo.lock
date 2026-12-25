@@ -7725,7 +7725,6 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
- "unicode-normalization",
  "woke-base",
  "woke-clock",
  "woke-core",
@@ -7740,6 +7739,8 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",
+ "unicode-normalization",
+ "woke-base",
  "woke-core",
  "woke-net",
 ]
