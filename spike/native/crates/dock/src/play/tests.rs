@@ -5,7 +5,7 @@ use super::notes::Place;
 use super::pins::Pins;
 use super::zone::{self, Said};
 use super::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::io::Read;
 use std::rc::Rc;
 use woke_settings::Book;
@@ -885,4 +885,87 @@ fn a_hint_goes_for_good_and_comes_back() {
     assert_eq!((row::Row::of(&again).tip_closed("steps"), &again.value["woke"]["dock"]["closedTips"]), (true, &json!(["other", "steps"])));
     row::set_tip(&mut again, "steps", true);
     assert!(!row::Row::of(&again).tip_closed("steps") && row::Row::of(&again).tip_closed("other"));
+}
+
+/// A tool that puts up a summary, and hears of clicks on it.
+struct Sums(Rc<RefCell<Vec<String>>>, Rc<Cell<bool>>);
+impl Tool for Sums {
+    fn id(&self) -> Id { "session-analytics" }
+    // Its icon isn't there: a summary needs none.
+    fn look(&self, w: &World) -> Look { Look::of(w.facts, "session-analytics", "Sessions", false) }
+    fn card(&self, _: &World, _: &Ink) -> gpui::AnyElement { unreachable!() }
+    fn changed(&mut self, w: &mut World) { if self.1.get() { w.pop("session-analytics", 8_000.) } else { w.unpop("session-analytics") } }
+    fn act(&mut self, act: &str, _: &str, _: &mut World) { self.0.borrow_mut().push(act.into()) }
+}
+#[test]
+fn a_summary_comes_and_goes_by_itself() {
+    for g in BOTH {
+        let mut c = core(g);
+        let (heard, up): (Rc<RefCell<Vec<String>>>, Rc<Cell<bool>>) = Default::default();
+        let (h, u) = (heard.clone(), up.clone());
+        let i = c.add(Box::new(move |_| Some(Box::new(Sums(h.clone(), u.clone())))));
+        let on = |c: &mut Core, on: bool| { c.mouse(if on { HashSet::from([Spot::Pop]) } else { HashSet::new() }); };
+        let put = |c: &mut Core, on: bool| { up.set(on); c.changed(i) };
+        assert!(c.summary().is_none() && !c.wanted());
+        put(&mut c, true);
+        assert!(c.summary().is_some() && c.wanted(), "{g:?}");
+        assert_eq!((c.next(), Spot::of(Spot::Pop.number())), (Some(T0 + 8_000.), Some(Spot::Pop)));
+        at(&mut c, 7_999.);
+        assert!(c.summary().is_some());
+        at(&mut c, 8_000.);
+        assert!(c.summary().is_none() && !c.wanted(), "{g:?}: gone by itself");
+
+        // Swept over, it leaves the mouse to the game. Rested on, it takes it, and stays until that left.
+        put(&mut c, true);
+        at(&mut c, 9_000.);
+        on(&mut c, true);
+        assert!(!c.pop.as_ref().unwrap().takes);
+        at(&mut c, 9_100.);
+        on(&mut c, false);
+        at(&mut c, 9_500.);
+        assert!(!c.pop.as_ref().unwrap().takes, "{g:?}: only passed by");
+        on(&mut c, true);
+        at(&mut c, 9_750.);
+        assert!(c.pop.as_ref().unwrap().takes);
+        at(&mut c, 30_000.);
+        assert!(c.summary().is_some(), "{g:?}: the mouse is on it");
+        on(&mut c, false);
+        assert!(!c.pop.as_ref().unwrap().takes);
+        at(&mut c, 32_499.);
+        assert!(c.summary().is_some());
+        at(&mut c, 32_500.);
+        assert!(c.summary().is_none());
+
+        // It came up under the mouse: that is meant for what lies there.
+        put(&mut c, true);
+        at(&mut c, 32_600.);
+        on(&mut c, true);
+        at(&mut c, 34_000.);
+        assert!(!c.pop.as_ref().unwrap().takes);
+        // The next in its place, with the mouse still there.
+        put(&mut c, true);
+        at(&mut c, 36_000.);
+        assert!(!c.pop.as_ref().unwrap().takes);
+        on(&mut c, false);
+        on(&mut c, true);
+        at(&mut c, 36_250.);
+        assert!(c.pop.as_ref().unwrap().takes, "{g:?}: gone and back");
+        assert!(heard.borrow().is_empty());
+        c.press_pop();
+        assert!(c.summary().is_none() && heard.take() == ["pop"]);
+
+        // Taken down by its tool, and under a window that covers everything.
+        put(&mut c, true);
+        c.state(true, false, true);
+        assert!(c.summary().is_none());
+        c.state(true, false, false);
+        assert!(c.summary().is_some());
+        put(&mut c, false);
+        assert!(c.summary().is_none());
+        // The other game's is no use.
+        put(&mut c, true);
+        up.set(false);
+        c.game(if g == Game::Poe1 { Game::Poe2 } else { Game::Poe1 });
+        assert!(c.summary().is_none());
+    }
 }

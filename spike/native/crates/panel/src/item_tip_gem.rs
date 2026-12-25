@@ -10,6 +10,7 @@ use std::rc::Rc;
 use crate::tables::Table;
 use std::sync::Arc;
 use woke_core::data::Records;
+use woke_net::related::tips::GrantedSkills;
 use woke_net::table::tip::gem_tip;
 use woke_ui::art;
 use woke_ui::look;
@@ -18,6 +19,14 @@ use woke_ui::widgets::picture;
 
 /// Narrower than a listing with tiers.
 const MAX: f32 = 432.;
+/// The bar's height and its picture's size, as the game has them beside text of this size.
+const BAR: f32 = 52.;
+const PICTURE: f32 = 40.;
+const PICTURE_LEFT: f32 = 17.;
+const GAP: f32 = 7.;
+const SOCKET: f32 = 26.;
+const NAME: Rgba = c(0x73c9be);
+const KIND: Rgba = c(0x6e9a97);
 const LABEL_C: Rgba = c(0x7a9a95);
 const OTHER: Rgba = c(0xa3a3a3);
 const VALUE: Rgba = c(0xdedcd8);
@@ -27,7 +36,7 @@ const DIMMED: Rgba = c(0x848484);
 
 /// `requires`: the level a gem's own level asks for, where it has no list of its own.
 /// The `item_` ones: the skills only an item gives.
-pub(super) struct Texts { gems: Records, item_gems: Option<Records>, levels: Option<Records>, item_levels: Option<Records>, requires: Value }
+pub(super) struct Texts { gems: Records, item_gems: Option<Records>, levels: Option<Records>, item_levels: Option<Records>, requires: Value, granted: GrantedSkills }
 impl Texts {
     /// `given`: the skill an item gives, whose name a support can have too ("Unleash").
     fn gem(&self, name: &str, given: bool) -> Option<Value> {
@@ -51,7 +60,7 @@ pub(super) fn texts() -> Option<Arc<Texts>> {
         let (gems, levels) = (data_records(root, "poe2/item-text.json", Some("gems"))?, data_records(root, levels, Some("gems")));
         let whole = shared.is_some() && levels.is_some();
         let of_items = |part| data_records(root, "poe2/item-skills.json", Some(part));
-        Some((Texts { gems, levels, item_gems: of_items("gems"), item_levels: of_items("levels"), requires: shared.unwrap_or_default().requires }, whole))
+        Some((Texts { gems, levels, item_gems: of_items("gems"), item_levels: of_items("levels"), requires: shared.unwrap_or_default().requires, granted: data_file(root, GrantedSkills::FILE).and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default() }, whole))
     })
 }
 
@@ -76,20 +85,21 @@ fn roman(mut n: i64) -> String {
 }
 
 /// Where it comes from: the words, and the lowest uncut gem that cuts it.
-fn source(g: &Value) -> (String, Option<i64>) {
+/// No words where nothing known gives it.
+fn source(name: &str, g: &Value, given: &GrantedSkills) -> (Option<String>, Option<i64>) {
     let tags: Vec<&str> = list(&g["tags"]).collect();
-    if tags.contains(&"Lineage") { return ("Lineage support: no uncut gem makes it. It drops from bosses, or trade for it".into(), None) }
-    let Some(tier) = g["tier"].as_i64() else { return ("No uncut gem makes it in 1.0: an item, your ascendancy or a passive grants it, or it left the gem list".into(), None) };
+    if tags.contains(&"Lineage") { return (Some("Lineage support: no uncut gem makes it. It drops from bosses, or trade for it".into()), None) }
+    let Some(tier) = g["tier"].as_i64() else { return (given.giver(name).filter(|_| g["class"] != "support"), None) };
     let kind = if g["class"] == "support" { "Support" } else if tags.contains(&"Persistent") && tags.contains(&"Buff") { "Spirit" } else { "Skill" };
-    (format!("Cut from an Uncut {kind} Gem of level {tier} or higher"), Some(tier))
+    (Some(format!("Cut from an Uncut {kind} Gem of level {tier} or higher")), Some(tier))
 }
 
 /// The uncut gem that makes a PoE 2 gem, its level in the game's numerals, and that in words.
 pub fn cut_from(name: &str) -> Option<(String, String, String)> {
     if !is_read() { return None }
-    let g: Value = texts()?.gems.get(name)?;
-    let (says, level) = source(&g);
-    let level = level?;
+    let texts = texts()?;
+    let (says, level) = source(name, &texts.gems.get(name)?, &texts.granted);
+    let (says, level) = (says?, level?);
     let kind = says.strip_prefix("Cut from an ")?.split(" of level").next()?;
     Some((format!("{kind} (Level {level})"), roman(level), says.clone()))
 }
@@ -169,7 +179,7 @@ impl GemView {
         let room = most - 2. - 28.;
         let mut rows: Vec<Vec<Span>> = vec![];
         let tags: Vec<&str> = list(&g["tags"]).collect();
-        if tags.len() > 1 { rows.push(text(&tags[1..].join(", "), OTHER)) }
+        if tags.len() > 1 { rows.push(kw.spans(&tags[1..].join(", "), KIND_FACE, OTHER).into_iter().map(|s| Span { color: OTHER.into(), under: s.under.map(|_| gpui::Hsla::from(Rgba { a: 0.7, ..OTHER })), ..s }).collect()) }
         let attack = tags.contains(&"Attack");
         let mut pair = |label: &str, value: String, color: Rgba| rows.push([text(&format!("{label}: "), LABEL_C), vec![span(value, LINE_FACE, color)]].concat());
         if let Some(n) = level.filter(|_| !support) { pair("Level", n.to_string(), VALUE) }
@@ -219,9 +229,9 @@ impl GemView {
             let head = if quality_line.is_some() { "Gemling (Advanced Thaumaturgy):" } else { "Gemling (Advanced Thaumaturgy), 20% Quality:" };
             sections.push((vec![], vec![mid(text(head, DIMMED)), mid(text(q, MOD))]));
         }
-        let (words, tier) = source(&g);
+        let (words, tier) = source(&tip.name, &g, &texts.granted);
         // Where to get the gem isn't what an item that gives the skill is asked.
-        if !given { sections.push((vec![], vec![mid(text(&words, DIMMED))])) }
+        if let Some(words) = words.filter(|_| !given) { sections.push((vec![], vec![mid(text(&words, DIMMED))])) }
 
         // The app's pictures are named after the gem.
         let called = item["shown"].as_str().unwrap_or(&tip.name);
@@ -229,15 +239,16 @@ impl GemView {
         let picture = |dir: &str| Some(format!("{dir}/{slug}.webp")).filter(|p| art::image(p).is_some());
         let left: Vec<Rc<Rich>> = left;
         let icon = picture("poe2-skill-icons");
-        let name = Rc::new(lay(&[span(called, NAME_FACE, c(0x84c5bf))], NAME_FACE, most, true, window));
-        let head = name.w + 42. + if icon.is_some() { 68. } else { 0. };
+        let name = Rc::new(lay(&[span(called, NAME_FACE, NAME)], NAME_FACE, most, true, window));
+        let sockets = tip.sockets.unwrap_or(0);
+        let head = name.w + PICTURE_LEFT + 14. + if icon.is_some() { PICTURE + GAP } else { GAP } + if sockets > 0 { sockets as f32 * (SOCKET + 5.) + 16. } else { 0. };
         let inner = left.iter().chain(sections.iter().flat_map(|s| &s.1)).map(|r| r.w + 28.).fold(head, f32::max);
         Some(GemView {
             item: item.clone(), tab: tab_at, turned: (0., 0), level: level.zip(least).map(|(at, least)| (at, least, have[have.len() - 1])),
             in_place, level_row: usize::from(tags.len() > 1),
             w: in_place.unwrap_or((inner + 2.).ceil().clamp(MIN, MAX)), name, icon, scene: picture("poe2-gem-art"), left, sections,
-            kind: tags.first().map(|t| Rc::new(lay(&text(t, GEM), LINE_FACE, most, true, window))),
-            sockets: tip.sockets.unwrap_or(0), tier: tier.map(roman), strip: None,
+            kind: tags.first().map(|t| Rc::new(lay(&kw.spans(t, KIND_FACE, KIND), KIND_FACE, most, true, window))),
+            sockets, tier: tier.map(roman), strip: None,
         })
     }
     /// With what it sells for under it.
@@ -268,19 +279,17 @@ impl GemView {
     }
 
     fn head(&self) -> Div {
-        div().relative().flex().items_center().gap(px(10.)).min_h(px(76.)).pt(px(9.)).pb(px(9.)).pl(px(26.)).pr(px(14.))
+        div().relative().flex().items_center().gap(px(GAP)).min_h(px(BAR)).pl(px(if self.icon.is_some() { PICTURE_LEFT } else { PICTURE_LEFT + GAP })).pr(px(14.))
             .child(canvas(|_, _, _| (), |b: Bounds<Pixels>, _, w, _| if let Some(img) = art::image("item-frame/poe2/skill-title.png") {
                 // Cut at the tooltip's edge.
-                let wide = f32::from(b.size.width).min(755. * 76. / 118.);
+                let wide = f32::from(b.size.width).min(755. * BAR / 118.);
                 let (x, y) = (f32::from(b.origin.x), f32::from(b.origin.y));
-                art::part(w, &img, (0., 0., wide * 118. / 76., 118.), art::rect(x, y, wide, 76.));
+                art::part(w, &img, (0., 0., wide * 118. / BAR, 118.), art::rect(x, y, wide, BAR));
             }).absolute().top_0().left_0().size_full())
-            .children(self.icon.iter().map(|i| div().relative().flex_none().size(px(58.)).bg(c(0))
-                .child(div().absolute().top_0().left_0().child(picture("item-frame/poe2/skill-icon-frame.png", 58.)))
-                .child(div().absolute().top(px(5.)).left(px(5.)).child(picture(i, 48.)))))
-            .child(div().relative().flex().flex_col().child(self.name.draw_plain()).children(self.kind.iter().map(|k| if self.in_place.is_some() { k.draw_live(true).into_any_element() } else { k.draw_plain().into_any_element() })))
-            .child(div().absolute().top(px(8.)).right(px(if self.tier.is_some() { 46. } else { 10. })).flex().gap(px(2.)).children((0..self.sockets).map(|_| picture("item-frame/poe2/support-socket.png", 24.))))
-            .children(self.tier.iter().map(|t| div().absolute().top(px(8.)).right(px(18.)).size(px(24.)).flex().items_center().justify_center()
+            .children(self.icon.iter().map(|i| div().relative().flex_none().size(px(PICTURE)).border_1().border_color(c(0x5b4e2c)).bg(c(0)).child(picture(i, PICTURE - 2.))))
+            .child(div().relative().flex().flex_col().child(self.name.draw_plain()).children(self.kind.iter().map(|k| div().mt(px(-2.)).child(if self.in_place.is_some() { k.draw_live(true).into_any_element() } else { k.draw_plain().into_any_element() }))))
+            .child(div().absolute().top(px((BAR - SOCKET) / 2.)).right(px(if self.tier.is_some() { 46. } else { 10. })).flex().gap(px(5.)).children((0..self.sockets).map(|_| picture("item-frame/poe2/support-socket.png", SOCKET))))
+            .children(self.tier.iter().map(|t| div().absolute().top(px((BAR - 24.) / 2.)).right(px(18.)).size(px(24.)).flex().items_center().justify_center()
                 .child(icon('\u{f3a5}', px(12.)).text_color(DIM))
                 .child(div().absolute().right(px(-2.)).bottom(px(-3.)).label(MD).line_height(px(13.)).text_color(c(0xffffff)).child(woke_ui::widgets::shaded(t.clone().into())))))
     }
@@ -349,7 +358,11 @@ impl Render for GemView {
         super::Look::new(true, "").shell(self.w).children(wheel).children(scene).child(self.head())
             .child(block().children(self.left.iter().enumerate().map(|(i, l)| {
                 let bar = self.level.filter(|_| self.in_place.is_some() && i == self.level_row).map(|at| level_box(at, cx));
-                div().flex().items_center().gap(px(8.)).child(line(l)).children(bar)
+                let row = div().flex().items_center().gap(px(8.)).child(line(l)).children(bar);
+                // The game's thin line under the kinds.
+                if i > 0 || self.level_row == 0 { return row }
+                let fades = gpui::linear_gradient(90., gpui::linear_color_stop(c(0x2f5a55), 0.), gpui::linear_color_stop(ca(0x2f5a55, 0.), 1.));
+                row.relative().pb(px(3.)).mb(px(3.)).child(div().absolute().left_0().bottom_0().w(px(260.)).h(px(1.)).bg(fades))
             })))
             .children(self.sections.iter().map(|(tabs, lines)| block().items_center().child(divider())
                 .when(!tabs.is_empty(), |d| d.child(tab_row(tabs, self.tab, cx))).children(lines.iter().map(line))))

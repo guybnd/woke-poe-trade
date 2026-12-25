@@ -177,6 +177,61 @@ fn an_evening_with_the_app_closed_and_then_a_map() {
         assert!(all.stop(Duration::from_secs(5)));
     }
 }
+/// The summary of a map: as you come out of it, until you're in one again, and only of what happens now.
+#[test]
+fn a_map_you_just_left() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let two = game == Game::Poe2;
+        let app = Arc::new(Fake::default());
+        *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [{ "wmId": 1, "wmType": "woke-session-analytics" }] }));
+        *app.file.lock().unwrap() = evening(two);
+        let (all, h) = start(&app, game);
+        all.log_opened(log(&app, "a", two));
+        h.act(Do::History(true));
+        until("the evening", &h, |s| s.maps.len() == 2 && s.all.is_some());
+        assert!(h.state().unwrap().after.is_none(), "read back: left long ago");
+        let (id, name) = if two { ("MapRiverhold", "Riverhold") } else { ("MapWorldsStrand", "Strand") };
+        let home = |s: i64| ago(s, &area("HideoutFelled", 60, 1));
+        let say = |l: &[String]| all.log_lines("a", l, line_time, 9);
+        say(&[ago(900, &area(id, 80, 50)), ago(899, &if two { format!("[SCENE] Set Source [{name}]") } else { format!(": You have entered {name}.") }), ago(850, ": Zed has been slain.")]);
+        until("in it", &h, |s| s.live.is_some());
+        assert!(h.state().unwrap().after.is_none());
+        say(&[home(780)]);
+        let s = until("left", &h, |s| s.after.is_some());
+        let a = s.after.as_ref().unwrap();
+        assert_eq!((a.run.name.as_str(), a.run.map_ms, a.run.deaths, a.usual, a.last.as_ref().map(|l| l.1)), (name, 120_000, 1, None, Some(6 * MIN * 1000)));
+        // It isn't saved before the next one, and listed all the same.
+        assert_eq!((s.maps.len(), s.all.as_ref().unwrap().len(), s.all.as_ref().unwrap()[0].entered_at, s.all.as_ref().unwrap()[0].league.as_deref()), (2, 3, a.run.entered_at, Some("Mirage")));
+        // Back in through its portal, and out again: the whole of it.
+        say(&[ago(700, &area(id, 80, 50))]);
+        until("back in", &h, |s| s.after.is_none());
+        say(&[home(640)]);
+        assert_eq!(until("out again", &h, |s| s.after.is_some()).after.as_ref().unwrap().run.map_ms, 180_000);
+        // From one straight into the next there is nothing to say; that one counts by now.
+        say(&[ago(600, &area(id, 80, 51))]);
+        until("the next", &h, |s| s.after.is_none() && s.maps.len() == 3);
+        say(&[home(500)]);
+        let s = until("its own", &h, |s| s.after.is_some());
+        assert_eq!((s.after.as_ref().unwrap().runs.clone(), s.all.as_ref().unwrap().len()), (vec![180_000, 100_000], 4));
+        // The game shut in a map is no leaving.
+        say(&[ago(400, &area(id, 80, 52)), ago(300, "").replace("[INFO Client 1] ", "***** LOG FILE OPENING *****")]);
+        until("shut", &h, |s| s.after.is_none() && s.maps.len() == 4);
+        // Turned off.
+        say(&[ago(200, &area(id, 80, 53)), home(100)]);
+        until("once more", &h, |s| s.after.is_some());
+        app.change(&mut |v| v["widgets"][0]["afterMap"] = false.into());
+        all.settings(&|_| true);
+        until("off", &h, |s| s.after.is_none());
+        app.change(&mut |v| v["widgets"][0]["skipAreas"] = json!([name]));
+        app.change(&mut |v| v["widgets"][0]["afterMap"] = true.into());
+        all.settings(&|_| true);
+        // A vault, or what you don't count as a map.
+        say(&[ago(60, &area(id, 80, 54)), home(30)]);
+        until("not counted", &h, |s| s.all.as_ref().unwrap().len() == 7);
+        assert!(h.state().unwrap().after.is_none(), "{game:?}");
+        assert!(all.stop(Duration::from_secs(5)));
+    }
+}
 /// A copied map of this game that its mods can be read of, and its tier.
 fn checked_item(poe2: bool) -> (String, u32) {
     let mut text = String::new();

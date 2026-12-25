@@ -24,6 +24,8 @@ const fn face(family: &'static str, size: f32, weight: FontWeight) -> Face {
 }
 pub const LINE_FACE: Face = face(LABEL, 15., FontWeight::NORMAL);
 pub const NAME_FACE: Face = face(LABEL, 18., FontWeight::NORMAL);
+/// A skill's kinds, which the game writes in plain letters.
+pub const KIND_FACE: Face = face(BODY, 15., FontWeight::NORMAL);
 pub const HEADING_FACE: Face = face(LABEL, 13., FontWeight::NORMAL);
 pub const FOOT_FACE: Face = face(BODY, 11.5, FontWeight::NORMAL);
 /// Numbers stand in the game's own font, as its tooltips have them.

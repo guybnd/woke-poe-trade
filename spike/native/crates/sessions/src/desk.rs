@@ -32,6 +32,8 @@ pub struct Shown {
     pub range: Range,
     /// Map history lists vaults too.
     pub vaults: bool,
+    /// A summary over the game after each map.
+    pub after: bool,
     /// Its window's name, if the player gave it one, and its key.
     pub title: Option<String>,
     pub hotkey: Option<String>,
@@ -57,7 +59,7 @@ pub struct Shown {
 impl Default for Shown {
     fn default() -> Shown {
         Shown {
-            league: String::new(), rules: Arc::new(Rules::poe1()), rates: Rates::default(), time: RateTime::default(), range: Range::League, vaults: false, title: None, hotkey: None, open: false, gains: Arc::default(), sold: None,
+            league: String::new(), rules: Arc::new(Rules::poe1()), rates: Rates::default(), time: RateTime::default(), range: Range::League, vaults: false, after: true, title: None, hotkey: None, open: false, gains: Arc::default(), sold: None,
             farmed: Arc::default(), farming: None, farming_error: String::new(), exported: String::new(), mods: None, mods_key: None,
         }
     }
@@ -90,6 +92,7 @@ impl Sessions {
         s.rates = cx.prices().rates(woke_choices::unit(&all, poe2));
         s.time = RateTime::of(&all);
         (s.range, s.vaults) = (Range::of(&tool["range"]), tool["historySkipped"] == true);
+        s.after = tool["afterMap"] != false;
         (s.title, s.hotkey) = (word(&tool["wmTitle"]), word(&tool["hotkey"]));
     }
     /// Another game or league: what was read is the other one's.

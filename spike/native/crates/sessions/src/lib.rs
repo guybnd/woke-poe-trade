@@ -2,6 +2,7 @@
 //! old sessions. What is recorded, how it is saved and what the window counts
 //! from it; `ui` draws it. The saved files are today's, unchanged: see
 //! README.md.
+pub mod after;
 pub mod death_mods;
 pub mod deaths;
 mod desk;

@@ -2,6 +2,7 @@
 //! killed you in it, your play sessions, and Farming's old ones. It draws the
 //! feature's `State` and asks it for changes; of its own it has what is picked,
 //! unfolded or half typed.
+mod after;
 mod deaths;
 mod dock;
 mod farming;

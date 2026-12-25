@@ -2,7 +2,7 @@
 //! that ranks among other sellers', and how long it has been up.
 use super::NetWorthWindow;
 use super::bits::*;
-use super::parts::{cue, foot, progress, read_age, whole};
+use super::parts::{Foot, Tells, cue, progress, read_age, whole};
 use super::tabs_two::leave_out;
 use super::sold::{Known, menu_at, profit, text_of};
 use crate::feature::Do;
@@ -23,7 +23,7 @@ use woke_ui::parts::price::window_price;
 use woke_ui::parts::profit::Ask;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{chip_button, empty_with, no_match, sign};
-use woke_ui::parts::table::{Col, Line, Rows, Sort, Table, key_line};
+use woke_ui::parts::table::{Col, Line, Rows, Sort, Table};
 use woke_ui::parts::{On, on};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent};
@@ -163,7 +163,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     // In PoE 2 they come with the sync of your public tabs.
     let (cue, what) = if poe2 { (cue("cue-listed", '\u{f0ac}', "Public tabs", "Read from the trade site: only public tabs, synced hourly", None), "Public tabs") }
         else { (cue("cue-listed", '\u{f05a}', "As of your last read", "Listings show as of your last read; sold items drop off by themselves", None), "Listings") };
-    let foot = foot(vec![cue.into_any_element()], read_age(ui, what, read, s.reading_listed || running)).into_any_element();
+    let mut foot = Foot::new(vec![cue], read_age(ui, what, read, s.reading_listed || running));
     if !known {
         all.push(if s.reading_listed || running { progress(if poe2 { "Reading your public tabs" } else { "Reading your Faustus listings" }, None, None, false) } else {
             let cools = poe2 && s.sync.as_ref().and_then(|x| x.status.next_sync_at).is_some_and(|n| n > ui.now);
@@ -171,7 +171,8 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             let b = button(id).gap(px(5.)).child(icon('\u{f2f1}', XS)).child(label).tooltip(tip(says)).when(cools, |d| d.opacity(0.5).cursor_default()).when(!cools, |d| d.on_click(ui.tells(move || if poe2 { Do::ReadStash } else { Do::ReadListed })));
             empty_with(Some(sign('\u{f54e}')), if poe2 { "Your priced items show here after a sync" } else { "Your Faustus listings show here after a read" }, vec![b.into_any_element()])
         }.into_any_element());
-        all.extend([div().flex_1().into_any_element(), foot]);
+        all.push(div().flex_1().into_any_element());
+        v.foot = Some(foot);
         return all;
     }
 
@@ -251,10 +252,10 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             let make = move |line: &Line, _: &mut Window, _: &mut App| row(&ui, line, &shown[line.i]);
             all.push(div().flex().flex_col().flex_auto().flex_shrink(1000.).min_h(px(120.)).child(v.up.table.rows("listed", &cols, Rows::new(n, make), w, cx)).into_any_element());
         }
-        all.push(div().flex_none().child(key_line(false)).into_any_element());
+        foot.tells = Some(Tells::Keys(false));
         if s.listed.more { all.push(div().flex_none().px(px(PAD)).py(px(4.)).body(SM).text_color(DIM).child("Shows your newest 100 listings.").into_any_element()) }
     }
-    all.push(foot);
+    v.foot = Some(foot);
     all
 }
 

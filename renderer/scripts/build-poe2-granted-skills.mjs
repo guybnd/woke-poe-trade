@@ -11,6 +11,8 @@
 //             them (the unique itself, then its `variants`); one list where all
 //             of them grant the same.
 //   bases     by name, its lines.
+//   passives  by skill, the passive that grants it and its ascendancy, from
+//             passive-tree.json.
 //
 // Run it after the wiki's data and before build-item-skills.mjs, which finds
 // the text of the skills named here.
@@ -91,6 +93,23 @@ export function granted (found, uniques) {
   return out
 }
 
+/**
+ * @param {{ classes: Array<{ ascendancies: Array<{ id: string, name: string | null }> }>, nodes: Array<{ name: string, asc?: string, skill?: string, choiceOf?: number }> }} tree
+ * @returns {Record<string, string[]>}
+ */
+export function passivesOf (tree) {
+  const names = new Map(tree.classes.flatMap(c => c.ascendancies).map(a => [a.id, a.name]))
+  /** @type {Record<string, string[]>} */
+  const out = {}
+  // A choice's kinds grant the skill of the passive they belong to: that one names it.
+  for (const n of [...tree.nodes].sort((a, b) => Number(a.choiceOf !== undefined) - Number(b.choiceOf !== undefined))) {
+    if (!n.skill || out[n.skill]) continue
+    const asc = names.get(n.asc ?? '')
+    out[n.skill] = asc ? [n.name, asc] : [n.name]
+  }
+  return out
+}
+
 /** @param {string} file */
 async function source (file) {
   const dir = process.argv[2]
@@ -109,10 +128,10 @@ async function main () {
   for (const slot of SLOTS) for (const [name, lines] of basesIn(await source(`Bases/${slot}.lua`))) bases.set(name, lines)
   /** @param {Record<string, unknown>} o */
   const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1))
-  const out = { uniques: sorted(granted(found, uniques)), bases: sorted(Object.fromEntries(bases)) }
+  const out = { uniques: sorted(granted(found, uniques)), bases: sorted(Object.fromEntries(bases)), passives: sorted(passivesOf(JSON.parse(fs.readFileSync(path.join(DATA, 'passive-tree.json'), 'utf8')))) }
   if (Object.keys(out.uniques).length < 100 || bases.size < 50) throw new Error('too few skills read: has Path of Building changed its files?')
   fs.writeFileSync(path.join(DATA, 'granted-skills.json'), JSON.stringify(out))
-  console.log(`granted-skills.json: ${Object.keys(out.uniques).length} uniques, ${bases.size} bases`)
+  console.log(`granted-skills.json: ${Object.keys(out.uniques).length} uniques, ${bases.size} bases, ${Object.keys(out.passives).length} skills of passives`)
   const missing = found.filter(u => !uniques[u.name] && u.kinds.some(k => k.some(l => l.startsWith(GRANTS)))).map(u => u.name)
   if (missing.length) console.log(`Not in uniques.json: ${missing.join(', ')}`)
 }

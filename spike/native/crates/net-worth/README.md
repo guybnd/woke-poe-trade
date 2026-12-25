@@ -34,6 +34,10 @@ at Faustus and your runs, for PoE 1 and PoE 2. Ported from
   say why nothing came (`poe2::Start`). You pick the tabs before any counts.
   The bars of the trade site's limit come with the first tab that was read, or
   when a read waits for them; today they are there as soon as you have a league.
+- **One line at the foot.** What the list is made of, the keys, the trade site's
+  limit and how old it is share one line; today they are four. With less room
+  the bars get shorter, then the keys go, then the bars, then words that stand
+  under the mouse too (`parts::Foot::ways`).
 - **PoE 2's runs.** Today it has none. One goes from a sync to a sync. What is
   priced is in the tabs and counted there, so nothing is asked about listings,
   and a sale counts as of the last sync: until then its item still does. Stop

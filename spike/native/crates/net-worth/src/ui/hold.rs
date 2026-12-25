@@ -3,7 +3,7 @@
 //! worked out again when that changed.
 use super::bits::*;
 use super::items::{self, List, Row, Show};
-use super::parts::{colour, cue, foot, hide_chip, progress, read_age, tab_label};
+use super::parts::{Foot, Tells, colour, cue, hide_chip, progress, read_age, tab_label};
 use super::{Kept, NetWorthWindow, View, details};
 use crate::away::Away;
 use crate::feature::State;
@@ -17,14 +17,13 @@ use gpui::{AnyElement, Context, Div, Entity, SharedString, Window, div, prelude:
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
-use woke_ui::parts::bits::keys;
 use woke_ui::parts::item;
 use woke_ui::parts::look::*;
 use woke_ui::parts::roll::roll;
 use woke_ui::parts::search::search;
 use woke_ui::parts::spark::{spark, trend};
 use woke_ui::parts::states::chip_button;
-use woke_ui::parts::table::{Sort, key_line};
+use woke_ui::parts::table::Sort;
 use woke_ui::parts::tick::tick;
 use woke_ui::parts::{On, on};
 use woke_ui::places::Placed as _;
@@ -332,20 +331,18 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let show = Show { list: &v.hold.list, rows: cut.rows.clone(), tabs: Rc::new(names(&s)), whole: worth.chaos, week: p.falling, edit: v.open_box(), filtered };
     // The list gives way first, and keeps a few rows whatever is open above it.
     all.push(div().flex().flex_col().flex_auto().flex_shrink(1000.).min_h(px(170.)).children(items::table(ui, show, w, cx)).into_any_element());
+    let mut foot = Foot { meter: true, ..cues(ui, &worth, &cut, &p) };
     if some {
-        if woke_ui::tips::line(HINT.0, HINT.1) { all.push(hint().into_any_element()) }
-        let time = n.details && words::section_on(&s.set, "chart") && !words::folded(&s.set, "chart");
-        all.push(div().placed("table-keys").flex_none().child(key_line(time)).into_any_element());
+        foot.tells = Some(tells(n.details && words::section_on(&s.set, "chart") && !words::folded(&s.set, "chart")));
     }
-    all.push(super::allowance::draw(v, w, cx));
-    all.push(cues(ui, &worth, &cut, &p).into_any_element());
+    v.foot = Some(foot);
     all
 }
-/// Teaches the row's clicks until one is used.
-pub fn hint() -> Div { div().flex_none().px(px(PAD)).py(px(4.)).flex().items_center().gap(px(4.)).body(XS).text_color(DIM).child(keys("Click")).child("a dashed number: your own price · hover a row: ⊘ leave it out ·").child(keys("Right-click")).child("more") }
+/// The row's clicks until one is used, then the keys. `time`: there is a time window they turn.
+pub fn tells(time: bool) -> Tells { if woke_ui::tips::line(HINT.0, HINT.1) { Tells::Clicks } else { Tells::Keys(time) } }
 /// Shows those rows, or not.
 fn flips(ui: &Ui, f: fn(&mut Hold)) -> On<()> { ui.does(move |v, (), _, _| f(&mut v.hold)) }
-fn cues(ui: &Ui, worth: &Worth, cut: &Cut, p: &Picks) -> Div {
+fn cues(ui: &Ui, worth: &Worth, cut: &Cut, p: &Picks) -> Foot {
     let (s, r) = (&ui.s, &ui.s.reader);
     let mut all = vec![match r.listed.filter(|l| *l > 0) {
         Some(l) => { let c = r.chosen.unwrap_or(0); cue("cue-tabs", '\u{f5fd}', format!("{c}/{l} tabs"), format!("{c} of your {l} tabs are read. The layers button picks them"), None) }
@@ -358,7 +355,7 @@ fn cues(ui: &Ui, worth: &Worth, cut: &Cut, p: &Picks) -> Div {
         all.push(cue("cue-hidden", '\u{f0b0}', format!("{} hidden", cut.hidden), "Hidden by the Hide < limits. Click to switch them off", Some((false, on(move |(), _: &mut Window, _: &mut gpui::App| for k in ["hideDivOn", "hideChaosOn"] { f.set(k, false) })))));
     }
     if !worth.ignored_lines.is_empty() { all.push(cue("cue-out", '\u{f05e}', format!("{} left out", worth.ignored_lines.len()), format!("Left out of your total by you. Click to {}", if p.ignored { "hide them" } else { "list them, to count one again" }), Some((p.ignored, flips(ui, |h| { h.picks.ignored = !h.picks.ignored; h.just_out.clear() }))))) }
-    foot(all.into_iter().map(IntoElement::into_any_element).collect(), read_age(ui, "Stash", s.reader.last_read_at, s.reader.running))
+    Foot::new(all, read_age(ui, "Stash", s.reader.last_read_at, s.reader.running))
 }
 
 #[cfg(test)]

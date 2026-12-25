@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error a build script, without types
-import { basesIn, blocksIn, granted, kindsOf } from '../../scripts/build-poe2-granted-skills.mjs'
+import { basesIn, blocksIn, granted, kindsOf, passivesOf } from '../../scripts/build-poe2-granted-skills.mjs'
 
 const LUA = `return {
 [[
@@ -41,6 +41,11 @@ describe('the skills PoE 2 uniques grant, from Path of Building', () => {
       'The Hallowed Monarch': [['Grants Skill: Level (1-20) Holyflame Link']],
       'Guiding Palm': [['Grants Skill: Level (1-20) Purity of Ice'], ['Grants Skill: Level (1-20) Purity of Fire']]
     })
+  })
+  it('names the passive and ascendancy of a skill, a choice by the passive it belongs to', () => {
+    const classes = [{ ascendancies: [{ id: 'Shadow1', name: 'Assassin' }, { id: 'Ranger2', name: null }] }]
+    const nodes = [{ name: 'Elusive Shade', asc: 'Shadow1', choiceOf: 1, skill: 'Into The Shadows' }, { name: 'Into the Shadows', asc: 'Shadow1', skill: 'Into The Shadows' }, { name: 'A', asc: 'Ranger2', skill: 'B' }, { name: 'C' }]
+    expect(passivesOf({ classes, nodes })).toEqual({ 'Into The Shadows': ['Into the Shadows', 'Assassin'], B: ['A'] })
   })
   it('leaves out a unique the app has no data of', () => { expect(granted(found, {})).toEqual({}) })
   it('reads the bases, without the other lines they have', () => {

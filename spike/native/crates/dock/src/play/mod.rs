@@ -11,6 +11,7 @@ pub mod look;
 pub mod notes;
 mod picture;
 pub mod pins;
+mod pops;
 pub mod row;
 pub mod shelf;
 pub mod tools;
@@ -18,6 +19,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
+pub use pops::Popped;
 pub use view::{HitArea, Ink, Play};
 
 use facts::Facts;
@@ -93,7 +95,7 @@ pub struct World {
     asks: Vec<(Id, Ask)>,
 }
 /// What a tool asks of its icon.
-enum Ask { Line { key: String, text: String, ms: Option<f64> }, NoLine(Option<String>), Hold, Shut, Note { text: String, undo: Option<(String, String)> } }
+enum Ask { Line { key: String, text: String, ms: Option<f64> }, NoLine(Option<String>), Hold, Shut, Pop(f64), NoPop, Note { text: String, undo: Option<(String, String)> } }
 impl World {
     pub fn say(&mut self, e: PlayEvent) { self.out.push(e) }
     /// A line in the shelf for a few seconds.
@@ -106,6 +108,10 @@ impl World {
     pub fn hold(&mut self, id: Id) { self.asks.push((id, Ask::Hold)) }
     /// Its card or menu goes, and one about to open stays shut: what is under it is looked at.
     pub fn shut(&mut self, id: Id) { self.asks.push((id, Ask::Shut)) }
+    /// Its summary comes up over the middle of the game for this long (`Tool::pop`), in place of any other.
+    pub fn pop(&mut self, id: Id, ms: f64) { self.asks.push((id, Ask::Pop(ms))) }
+    /// That is over.
+    pub fn unpop(&mut self, id: Id) { self.asks.push((id, Ask::NoPop)) }
     /// That window is about to open.
     pub fn opens(&self, window: Window) -> bool { self.out.iter().any(|e| matches!(e, PlayEvent::Open(id) if *id == window)) }
     /// A few words by its icon for `notes::STAYS`, in place of the one there. `undo`: with that button, which comes to `act` under this name.
@@ -124,6 +130,8 @@ pub trait Tool {
     fn id(&self) -> Id;
     fn look(&self, w: &World) -> Look;
     fn card(&self, w: &World, ink: &view::Ink) -> gpui::AnyElement;
+    /// What its summary says, while one is up (`World::pop`). A click on it is `act("pop", "")`.
+    fn pop(&self, _w: &World, _ink: &view::Ink) -> Option<Popped> { None }
     /// A click on something of its own, by the name it gave it. The wheel over its icon (`Look::wheel`)
     /// or its card (`Ink::steps`) is "wheel" with "1" or "-1"; a click while you play, with
     /// `Look::game_click`, is "game-click"; one with the overlay open is "activate".
@@ -168,18 +176,18 @@ const TICK: f64 = 500.;
 
 /// Parts of the screen the mouse can be on.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Spot { Icon(Id), Card(Id), Menu(Id), Pin(Id), /** A button of the shelf, or a note. */ Button(u32), Grip, /** The menu a right-click in a card opened. */ Popup }
+pub enum Spot { Icon(Id), Card(Id), Menu(Id), Pin(Id), /** A button of the shelf, or a note. */ Button(u32), Grip, /** The menu a right-click in a card opened. */ Popup, /** A tool's summary. */ Pop }
 impl Spot {
     pub fn number(self) -> u32 {
         let at = |id| row::order(id) as u32;
-        match self { Spot::Grip => 1, Spot::Popup => 2, Spot::Icon(i) => 100 + at(i), Spot::Card(i) => 200 + at(i), Spot::Menu(i) => 300 + at(i), Spot::Pin(i) => 400 + at(i), Spot::Button(n) => 500 + n }
+        match self { Spot::Grip => 1, Spot::Popup => 2, Spot::Pop => 3, Spot::Icon(i) => 100 + at(i), Spot::Card(i) => 200 + at(i), Spot::Menu(i) => 300 + at(i), Spot::Pin(i) => 400 + at(i), Spot::Button(n) => 500 + n }
     }
     pub fn name(self) -> String {
-        match self { Spot::Grip => "grip".into(), Spot::Popup => "item menu".into(), Spot::Icon(i) => format!("icon {i}"), Spot::Card(i) => format!("card {i}"), Spot::Menu(i) => format!("menu {i}"), Spot::Pin(i) => format!("pin {i}"), Spot::Button(n) => format!("button {n}") }
+        match self { Spot::Grip => "grip".into(), Spot::Popup => "item menu".into(), Spot::Pop => "summary".into(), Spot::Icon(i) => format!("icon {i}"), Spot::Card(i) => format!("card {i}"), Spot::Menu(i) => format!("menu {i}"), Spot::Pin(i) => format!("pin {i}"), Spot::Button(n) => format!("button {n}") }
     }
     pub fn of(n: u32) -> Option<Spot> {
         let id = row::ORDER.get(n as usize % 100).copied();
-        Some(match n / 100 { 0 if n == 1 => Spot::Grip, 0 if n == 2 => Spot::Popup, 1 => Spot::Icon(id?), 2 => Spot::Card(id?), 3 => Spot::Menu(id?), 4 => Spot::Pin(id?), n5 if n5 >= 5 => Spot::Button(n - 500), _ => return None })
+        Some(match n / 100 { 0 if n == 1 => Spot::Grip, 0 if n == 2 => Spot::Popup, 0 if n == 3 => Spot::Pop, 1 => Spot::Icon(id?), 2 => Spot::Card(id?), 3 => Spot::Menu(id?), 4 => Spot::Pin(id?), n5 if n5 >= 5 => Spot::Button(n - 500), _ => return None })
     }
 }
 
@@ -267,6 +275,9 @@ pub struct Core {
     pub all_lines: bool,
     pub asking: Option<Id>,
     pub notes: Notes,
+    /// The summary that is up, and how many there were.
+    pop: Option<pops::Pop>,
+    pops: u64,
     /// The game's window is there; the overlay has the keyboard; a window that covers everything is open.
     pub found: bool,
     pub active: bool,
@@ -281,7 +292,7 @@ impl Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), seen: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
             tools: tools::all(), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, typing: None, item_menu: None, item_menu_due: None, menu_undone: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, quiet: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
-            all_lines: false, asking: None, notes: Notes::default(), found: false, active: false, blocked: false, seen: false,
+            all_lines: false, asking: None, notes: Notes::default(), pop: None, pops: 0, found: false, active: false, blocked: false, seen: false,
         };
         c.look_again();
         c
@@ -301,6 +312,7 @@ impl Core {
         self.away = Away::default();
         (self.card, self.menu, self.asking) = (None, None, None);
         self.notes.clear();
+        self.shut_pop();
         self.leave_pins();
         self.held.clear();
         self.page_held.clear();
@@ -393,6 +405,8 @@ impl Core {
                 Ask::NoLine(key) => if let Some(l) = self.lines.get_mut(id) { l.list.retain(|m| key.as_ref().is_some_and(|k| *k != m.key)) },
                 Ask::Hold => self.hold(id),
                 Ask::Shut => self.close(),
+                Ask::Pop(ms) => self.put_pop(id, ms),
+                Ask::NoPop => self.end_pop(id),
                 Ask::Note { text, undo } => self.tool_note(id, text, undo.map(|(act, arg)| Back::Tool(id, act, arg))),
             }
         }
@@ -419,13 +433,14 @@ impl Core {
     fn tool(&self, id: Id) -> Option<&dyn Tool> { self.tools.iter().find(|t| t.id() == id).map(|t| &**t) }
     pub fn place(&self) -> Where { Where::of(self.world.zone.kind) }
     /// Anything to be seen while the game has the keyboard.
-    pub fn wanted(&self) -> bool { self.found && !self.active && (!self.groups().is_empty() || !self.pinned().is_empty() || self.kept().is_some() || self.notes.shown().next().is_some()) }
+    pub fn wanted(&self) -> bool { self.found && !self.active && (!self.groups().is_empty() || !self.pinned().is_empty() || self.kept().is_some() || self.notes.shown().next().is_some() || self.popped().is_some()) }
     /// What that is, for the log.
     pub fn names(&self) -> String {
         let mut all: Vec<String> = self.groups().iter().map(|g| g.host.id.to_string()).collect();
         all.extend(self.pinned().iter().map(|p| format!("{} pinned", p.1)));
         if self.kept().is_some() { all.push("craft pinned".into()) }
         if self.notes.shown().next().is_some() { all.push("a note".into()) }
+        if let Some(p) = self.popped() { all.push(format!("{}'s summary", p.id)) }
         if all.is_empty() { "nothing".into() } else { all.join(", ") }
     }
     /// With the overlay open the window itself is there.
@@ -533,6 +548,7 @@ impl Core {
         if self.active && !active { self.held.retain(|_, h| *h == Held::Key) }
         if self.active != active { self.shut_item_menu(); self.leave_pins(); self.over.clear(); self.due.clear(); (self.card, self.menu) = (None, None) }
         (self.found, self.active, self.blocked) = (found, active, blocked);
+        self.pop_mouse();
         if std::mem::replace(&mut self.world.active, active) != active {
             for t in &mut self.tools { t.overlay(active, &mut self.world) }
         }
@@ -570,6 +586,7 @@ impl Core {
         let ids: Vec<Id> = self.shown.iter().map(|s| s.id).collect();
         let was: Vec<bool> = ids.iter().map(|id| self.on(id)).collect();
         self.over = over;
+        self.pop_mouse();
         if self.quiet.is_some_and(|(id, by)| !self.over.contains(&Spot::Icon(id)) && (self.active || self.world.now >= by)) { self.quiet = None }
         let menu = self.on_item_menu();
         let pin = self.over.iter().chain(&menu).find_map(|s| if let Spot::Pin(id) = s { Some(*id) } else { None });
@@ -777,6 +794,7 @@ impl Core {
         let now = self.world.now;
         let mut at: Vec<f64> = self.due.values().map(|d| d.0).collect();
         at.extend(self.notes.next());
+        at.extend(self.pop_next());
         at.extend(self.rest.map(|r| r.1));
         at.extend(self.tools.iter().filter_map(|t| t.next()));
         at.extend(self.just_set.map(|j| j.1));
@@ -802,6 +820,7 @@ impl Core {
         if self.item_menu_due.is_some_and(|at| at <= now) { self.shut_item_menu(); }
         if self.just_set.is_some_and(|j| j.1 <= now) { self.just_set = None }
         self.notes.tick(now);
+        self.pop_tick();
         for l in self.lines.values_mut() { l.list.retain(|m| m.until > now) }
         self.look_again();
     }

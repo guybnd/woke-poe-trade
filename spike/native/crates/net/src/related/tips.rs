@@ -91,6 +91,8 @@ pub struct GrantedSkills {
     /// Each version's lines, as `Poe2Unique` and its `variants` go; one list where all grant the same.
     uniques: HashMap<String, Vec<Vec<String>>>,
     bases: HashMap<String, Vec<String>>,
+    /// By skill: the passive that grants it, and its ascendancy.
+    passives: HashMap<String, Vec<String>>,
 }
 /// How such a line starts.
 pub const GRANTS: &str = "Grants Skill: ";
@@ -98,6 +100,26 @@ impl GrantedSkills {
     pub const FILE: &str = "poe2/granted-skills.json";
     pub fn of_base(&self, name: &str) -> &[String] {
         self.bases.get(name).map_or(&[], |l| l)
+    }
+    /// What grants a skill, in words: a passive, else the bases or uniques that have it. None when nothing here does.
+    pub fn giver(&self, skill: &str) -> Option<String> {
+        if let Some(p) = self.passives.get(skill) {
+            let of = p.get(1).map(|a| format!(" ({a})")).unwrap_or_default();
+            return Some(format!("Granted by the passive {}{of}", p.first()?));
+        }
+        let is = |l: &String| l.strip_prefix(GRANTS).is_some_and(|l| l == skill || l.strip_prefix("Level ").and_then(|l| l.split_once(' ')).is_some_and(|l| l.1 == skill));
+        let mut on: Vec<&str> = self.bases.iter().filter(|b| b.1.iter().any(is)).map(|b| b.0.as_str()).collect();
+        if on.is_empty() {
+            on = self.uniques.iter().filter(|u| u.1.iter().flatten().any(is)).map(|u| u.0.as_str()).collect();
+        }
+        on.sort_unstable();
+        Some(match on[..] {
+            [] => return None,
+            [a] => format!("Granted by {a}"),
+            [a, b] => format!("Granted by {a} and {b}"),
+            [a, b, c] => format!("Granted by {a}, {b} and {c}"),
+            [a, b, ..] => format!("Granted by {a}, {b} and {} more items", on.len() - 2),
+        })
     }
     /// Puts a unique's before the lines of its base.
     pub fn give(&self, name: &str, u: &mut Poe2Unique) {
@@ -175,5 +197,20 @@ impl Tips {
     pub fn drop_of(&self, name: &str) -> Option<&Drop> {
         let drops = self.drops.as_ref()?;
         drops.get(name).or_else(|| drops.get(name.strip_prefix("Foulborn ")?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_skill_names_what_grants_it() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public/data").join(GrantedSkills::FILE);
+        let all: GrantedSkills = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+        assert_eq!(all.giver("Time Snap").as_deref(), Some("Granted by the passive Unbound Encore (Chronomancer)"));
+        assert_eq!(all.giver("Enduring Legacy").as_deref(), Some("Granted by The Fallen Formation"));
+        assert!(all.giver("Raise Shield").is_some_and(|w| w.starts_with("Granted by Aged Tower Shield, ") && w.ends_with(" more items")));
+        assert_eq!(all.giver("Skyfall"), None);
     }
 }
