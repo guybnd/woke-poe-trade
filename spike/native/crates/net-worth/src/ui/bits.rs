@@ -2,13 +2,14 @@
 //! folding heads, the edges you drag, and the box for a price of your own.
 use super::NetWorthWindow;
 use crate::feature::{Do, NetWorth, State};
-use crate::words::Money;
+use crate::words::{self, Money};
 use gpui::{AnyElement, AnyView, App, Context, CursorStyle, Focusable as _, Div, DispatchPhase, ElementId, Entity, FontWeight, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Render, Rgba, SharedString, Stateful, StyledText, Subscription, WeakEntity, Window, canvas, div, prelude::*, px};
 use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 use woke_feature::Handle;
+use woke_net::prices::units::format_amount;
 use woke_ui::parts::item::Named;
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::Popups;
@@ -62,10 +63,15 @@ impl Ui {
     }
     /// "12.4" and its coin.
     pub fn sum(&self, chaos: f64, size: f32) -> Div { self.with_coin(self.money.text(chaos), size) }
+    /// "+1.2"; PoE 2's are smaller: under one of the unit it takes a digit more there.
+    pub fn signed(&self, chaos: f64) -> String {
+        if !self.poe2 { return self.money.signed(chaos) }
+        words::signed_by(self.money.of(chaos), |x| if x >= 100. { format_amount(x) } else { woke_net::js::to_fixed(x, if x >= 1. { 1 } else { 2 }) })
+    }
     /// "+1.2" and its coin.
-    pub fn change(&self, chaos: f64, size: f32) -> Div { self.with_coin(self.money.signed(chaos), size) }
+    pub fn change(&self, chaos: f64, size: f32) -> Div { self.with_coin(self.signed(chaos), size) }
     /// "+1.2 d", for a sentence.
-    pub fn said(&self, chaos: f64) -> String { format!("{} {}", self.money.signed(chaos), self.money.unit()) }
+    pub fn said(&self, chaos: f64) -> String { format!("{} {}", self.signed(chaos), self.money.unit()) }
     pub fn amount(&self, chaos: f64) -> String { format!("{} {}", self.money.text(chaos), self.money.unit()) }
 }
 /// Up in green, down in red; nothing to speak of: as the text is.
