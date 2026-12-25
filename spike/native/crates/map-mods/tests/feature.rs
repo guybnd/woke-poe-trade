@@ -134,6 +134,30 @@ fn rated_on_the_card_in_the_window_and_in_the_price_check() {
         assert_eq!(*p.app.saves.lock().unwrap(), saves);
     }
 }
+/// Settings from when a tool could be added twice: each window has its own ratings, the card is the first's.
+#[test]
+fn a_second_one_has_its_own_ratings() {
+    for (game, text, list) in [(Game::Poe1, MAP, List::Maps), (Game::Poe2, WAYSTONE, List::Waystones)] {
+        let entry = |id: i64| json!({ "wmId": id, "wmType": KIND, "wmFlags": [], "wmWants": "hide" });
+        let mut p = Play::new(game, json!([entry(3), entry(9)]), "Mirage");
+        let mine = p.h.of(9);
+        assert_eq!(p.h.of(3).state().is_some(), p.h.state().is_some());
+        p.h.act(Do::Window(true));
+        mine.act(Do::Window(true));
+        let s = p.until("the first's plan", |s| s.plan.is_some() && s.search(list).is_some());
+        let before = s.search(list).unwrap().text.clone();
+        p.copy(text, 100.);
+        let s = p.until("the card", |s| s.card.is_some());
+        let key = match s.card.as_deref().unwrap() { Card::Map(c) => c.check.mods[0].matcher.clone(), Card::Waystone(c) => c.lines[0].family.as_ref().unwrap().key().to_owned(), c => panic!("{c:?}") };
+        assert_eq!(p.app.did.lock().unwrap().iter().filter(|d| d.contains(CARD)).count(), 1, "one card");
+        let first = p.app.entry(KIND);
+        mine.act(Do::Rate(list, vec![key], Rating::Deadly));
+        let once = std::mem::replace(&mut p.h, mine);
+        p.until("the second's search", |s| s.search(list).is_some_and(|x| x.text != before));
+        assert_eq!(p.app.entry(KIND), first, "the first is as it was");
+        assert_eq!(once.state().unwrap().search(list).unwrap().text, before);
+    }
+}
 #[test]
 fn an_older_entry_is_filled_in_once_and_keeps_what_it_has() {
     for game in [Game::Poe1, Game::Poe2] {

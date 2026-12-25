@@ -27,18 +27,16 @@ fn sales_count_as_today() {
             op => panic!("{op}"),
         }.to_string())).unwrap();
         let want = v["list"].as_array().unwrap();
-        // With no price for a divine no orb has one (`Worth`), where today's app still has.
-        let whole = book.divine.is_some() || v["text"].is_null();
-        if !whole { odd[game] += 1 }
+        // With no price for a divine every other orb still counts.
+        let bare = book.divine.is_none() && v["text"].is_string();
         assert_eq!(got.len(), want.len(), "{league}");
         for (g, w) in got.iter().zip(want) {
             assert_eq!(g.at, w[0].as_i64().unwrap(), "{league}");
-            if !whole && w[2] != "chaos" { assert_eq!(g.chaos, None, "{league}"); continue }
+            if bare && w[2] != "chaos" && g.chaos.is_some() { odd[game] += 1 }
             near(g.chaos, &w[1], league);
             if g.chaos.is_some() { priced[game] += 1 } else { without[game] += 1 }
         }
         left[game] += v["sales"].as_array().unwrap().len() - got.len();
-        if !whole { continue }
         let p = profit(&got, (v["from"].as_i64().unwrap(), v["now"].as_i64().unwrap()));
         assert_eq!(p.map_or(Value::Null, |p| json!([p.chaos, p.sales, p.unpriced, p.words()])).to_string().replace(".0,", ","), v["profit"].to_string().replace(".0,", ","), "{league}");
         // With the days a divine was saved, as Net worth's own tab counts in PoE 1.

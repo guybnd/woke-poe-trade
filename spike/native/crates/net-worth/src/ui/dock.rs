@@ -16,7 +16,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use woke_base::time::now_ms;
 use woke_dock::play::look::{Choice, Look, Readout, Tone};
-use woke_dock::play::{Id, Ink, Tool, World};
+use woke_dock::play::{Id, Ink, Tool, World, notes};
 use woke_feature::Handle;
 use woke_net::prices::units::format_amount;
 use woke_sessions::rates::{MIN_RUN, RateTime, per_hour};
@@ -50,6 +50,9 @@ pub struct NetWorthIcon {
     /// With a run going on: its card, or what the stash is worth.
     worth: bool,
     naming: Option<String>,
+    /// The last note, and when it's over.
+    note: u32,
+    note_over: Option<f64>,
     /// Where the mouse is on the line, and how wide that is.
     part: Rc<Cell<Option<f32>>>,
     room: Rc<Cell<f32>>,
@@ -57,7 +60,7 @@ pub struct NetWorthIcon {
     known: Memo<(Same<crate::value::Worth>, Option<u64>), hold::Known>,
 }
 impl NetWorthIcon {
-    pub fn new(feature: Handle<NetWorth>) -> NetWorthIcon { NetWorthIcon { feature, open: false, clock: 0., sure: None, worth: false, naming: None, part: Rc::default(), room: Rc::new(Cell::new(376.)), line: Memo::default(), known: Memo::default() } }
+    pub fn new(feature: Handle<NetWorth>) -> NetWorthIcon { NetWorthIcon { feature, open: false, clock: 0., sure: None, worth: false, naming: None, note: 0, note_over: None, part: Rc::default(), room: Rc::new(Cell::new(376.)), line: Memo::default(), known: Memo::default() } }
     fn state(&self, w: &World) -> Option<Arc<State>> { self.feature.state().filter(|s| s.poe2 == w.poe2()) }
     fn ui(&self, s: &Arc<State>, ink: &Ink) -> Ui { Ui { money: money_of(s), poe2: s.poe2, now: now_ms(), popups: ink.popups().clone(), me: WeakEntity::new_invalid(), feature: self.feature.clone(), s: s.clone() } }
 }
@@ -101,6 +104,7 @@ impl Tool for NetWorthIcon {
                 self.feature.act(Do::Set("glanceShows", next.id().into()));
                 w.peek_as(ID, "main", &format!("{}{}", g.label(next, now), if g.words(next, now).is_some() { "" } else { ": not yet" }), Some(PEEK));
             }
+            "undo" => if let Ok(n) = arg.parse() { self.note_over = None; self.feature.act(Do::Undo(n)) },
             "tab" => self.worth = arg == "worth",
             "stop" => if self.sure.take().is_some_and(|at| at > w.now) { self.feature.act(Do::Stop) } else { self.sure = Some(w.now + SURE) },
             "naming" => self.naming = Some(arg.into()),
@@ -116,10 +120,21 @@ impl Tool for NetWorthIcon {
         if !on { (self.worth, self.sure, self.naming) = (false, None, None); self.part.set(None) }
         self.feature.act(Do::Card(on));
     }
-    fn changed(&mut self, w: &mut World) { if self.state(w).is_some_and(|s| s.run.is_some()) { self.naming = None } }
-    fn next(&self) -> Option<f64> { [self.open.then_some(self.clock), self.sure].into_iter().flatten().min_by(f64::total_cmp) }
+    fn changed(&mut self, w: &mut World) {
+        let Some(s) = self.state(w) else { return };
+        if s.run.is_some() { self.naming = None }
+        // What Start and Stop say, while there is no window to say it.
+        let Some(n) = s.note.as_ref().filter(|n| n.n != self.note) else { return };
+        self.note = n.n;
+        if s.window { return }
+        let number = n.n.to_string();
+        w.note(ID, &n.text, n.undo.then_some(("undo", number.as_str())));
+        self.note_over = Some(w.now + notes::STAYS);
+    }
+    fn next(&self) -> Option<f64> { [self.open.then_some(self.clock), self.sure, self.note_over].into_iter().flatten().min_by(f64::total_cmp) }
     fn tick(&mut self, w: &mut World) {
         if self.sure.is_some_and(|at| at <= w.now) { self.sure = None }
+        if self.note_over.is_some_and(|at| at <= w.now) { self.note_over = None; self.feature.act(Do::NoteOver(self.note)) }
         if self.clock <= w.now { self.clock = w.now + CLOCK }
     }
 }

@@ -8,7 +8,8 @@ mod farming;
 mod history;
 mod night_card;
 mod nights;
-mod words;
+pub(crate) mod words;
+pub use words::date;
 
 pub use dock::SessionsIcon;
 pub use night_card::per_hour_of;
@@ -35,7 +36,7 @@ use woke_window::{At, Body, Head, Say, Spec, Tall, follow};
 use words::Money;
 
 /// Its picture: a Chronicle of Atzoatl.
-const ART: &str = "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9UZW1wbGVNYXAiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/9be10cc6b3/TempleMap.png";
+pub(crate) const ART: &str = "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9UZW1wbGVNYXAiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/9be10cc6b3/TempleMap.png";
 const OLD: &str = "From Farming's old history";
 const RANGES: [Range; 3] = [Range::Week, Range::League, Range::All];
 
@@ -103,9 +104,9 @@ impl Body for SessionsWindow {
             ..Head::default()
         }
     }
-    /// "history", "nights", or "map:" with when you entered it.
+    /// "history", "nights", or "map:" with when you entered it: a tab, or what a search has under "saved".
     fn go(&mut self, to: &Value, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(name) = to["tab"].as_str() else { return };
+        let Some(name) = to["tab"].as_str().or(to["saved"].as_str()) else { return };
         if let Some(at) = name.strip_prefix("map:").and_then(|n| n.parse().ok()) { self.night = None; return self.pick_map(at, cx) }
         let tab = match name { "history" => Tab::History, "nights" => Tab::Nights, "sessions" => Tab::Sessions, "maps" => Tab::Maps, _ => return };
         self.night = None;
@@ -113,6 +114,8 @@ impl Body for SessionsWindow {
     }
     fn shown(&mut self, on: bool, cx: &mut Context<Self>) {
         self.in_sight = on;
+        // A price half typed counts, as when you click beside it: the list goes with the window.
+        if !on { self.keep(cx) }
         self.of.act(Do::Open(on));
         if !on && self.asked.take().is_some() { self.of.act(Do::History(false)) }
         cx.notify();

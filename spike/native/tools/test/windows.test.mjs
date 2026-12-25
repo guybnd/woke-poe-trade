@@ -31,3 +31,18 @@ test('the keys `wants` gives a tool are those it gives itself as it is added', a
   assert.deepEqual([wants(c, 'woke-map-mods').hotkey, wants(c, 'woke-map-mods').wmFlags, c.widgets.length], ['Alt + M', ['invisible-on-blur'], 2])
   assert.equal(wants(c, 'woke-essence-scan', { hotkey: 'Ctrl + Alt + V' }).hotkey, 'Ctrl + Alt + V')
 })
+
+test('a window drawn beside its place is seen, by each of three edges', async () => {
+  const { edgesOff, movedTo } = await import('./parts/tool-windows.mjs'), { Picture } = await import('./png.mjs')
+  const drawn = ([x, y, w, h]) => {
+    const pic = new Picture(400, 300, Buffer.alloc(400 * 300 * 3, 60))
+    for (let j = y; j < y + h; j++) pic.data.fill(12, (j * 400 + x) * 3, (j * 400 + x + w) * 3)
+    return Object.assign(pic, { each: 3 })
+  }
+  const box = [100, 60, 200, 150]
+  assert.deepEqual(edgesOff(drawn(box), box), { left: 0, right: 0, below: 0 })
+  assert.deepEqual(edgesOff(drawn([108, 65, 200, 150]), box), { left: -8, right: 8, below: 5 })
+  assert.deepEqual(edgesOff(drawn([0, 0, 1, 1]), box), { left: null, right: null, below: null })
+  // Today's panels are 135 % as big on a page 1440 high, and 105 % on one of 1152 (ui/scale.ts).
+  assert.deepEqual(movedTo([400, 200, 300, 40], [2560, 1440], [2048, 1152], 1), [320, 160, 233, 31])
+})

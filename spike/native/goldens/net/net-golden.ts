@@ -3,7 +3,7 @@
 import fs from 'fs'
 import path from 'path'
 import { gunzipSync, gzipSync } from 'zlib'
-import { nextTick } from 'vue'
+import { nextTick, shallowRef } from 'vue'
 import { parseClipboard, type ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 import { requestResults, createTradeRequest, type PricingResult } from '@/web/price-check/trade/pathofexile-trade'
@@ -24,6 +24,9 @@ import { listingDetail } from '@/web/woke/price-insight/listing-tip-detail'
 import { eldritchMark, isCorruption, loadImplicitTable } from '@/web/woke/price-insight/eldritch-listing'
 import { formatStatValue, listingStatValue, pickAddedColumns, pickStatColumns, statTone, statColumnsThatFit } from '@/web/woke/price-insight/stat-columns'
 import { buildInsight, oneUnvaluedCurrency, yourUnitText } from '@/web/woke/price-insight/insight'
+import { useInsight } from '@/web/woke/price-insight/useInsight'
+import { CURRENCY_TAGS } from '@/web/woke/trade/whispers'
+import { POE2_CURRENCY_TAGS } from '@/web/woke/trade/poe2/trade-lines'
 import { groupListings, rowTitle, sortByValue } from '@/web/woke/price-insight/listing-rows'
 import { bulkAmount, bulkSides, cheapestFirst, cheapestSide, dropJunkAsks, ninjaRatio } from '@/web/woke/price-insight/bulk-sides'
 import { foldSellerListings, sellerRuns } from '@/web/woke/price-insight/fold-seller'
@@ -612,7 +615,43 @@ async function prices (game: Game) {
     const [name, variant] = n.startsWith('[') ? JSON.parse(n) : [n]
     return ['ITEM', 'UNIQUE', 'GEM', 'DIVINATION_CARD'].map(ns => ({ q: { ns, name, ...(variant != null ? { variant } : {}) }, row: ninja.findPriceByQuery({ ns, name, variant: variant ?? undefined }), byName: ninja.findRowByName(ns, name), all: ninja.findPricesByName(ns, name).length }))
   }).filter((x, i) => x.row || i % 40 === 0)
-  save('book', { league, text: blob, now: NOW }, { divine: ninja.xchgRate.value, exalt: ninja.exaltRateRaw.value, found })
+  const asked = askedIn(poe2, league)
+  save('book', { league, text: blob, now: NOW, asks: asked.map(a => a.i) }, { divine: ninja.xchgRate.value, exalt: ninja.exaltRateRaw.value, found, asks: asked.map(a => a.o) })
+}
+
+/** Listings asking in every orb of both games, by the app's own rates: which of them count towards
+ * the estimate, a suggested price and an unidentified unique's price. */
+function askedIn (poe2: boolean, league: string) {
+  // The cases after this one keep their numbers.
+  const was = seed
+  seed = 7
+  setSmallUnitPick(poe2 ? 'ex' : 'chaos')
+  const ninja = usePoeninja()
+  const tags = [...new Set([...Object.keys(CURRENCY_TAGS), ...Object.keys(POE2_CURRENCY_TAGS), 'mystery'])]
+  const orb = (n: number, tag: string, amount: number) => ({ ...listing(n, 1, {}, poe2), isMine: false, priceCurrency: tag, priceAmount: amount })
+  const lists = tags.map(tag => [orb(0, tag, 1), orb(1, 'chaos', 3), orb(2, tag, 7)])
+  for (let k = 0; k < 300; k++) lists.push(Array.from({ length: int(1, 24) }, (_, i) => orb(i, one(tags), rnd() < 0.5 ? int(1, 5) : price())))
+  const out = lists.map((list, k) => {
+    // The last ones are of a league whose prices the app doesn't have.
+    const at = k < lists.length - 20 ? league : 'Before'
+    const { insight, divine, options } = useInsight(shallowRef(list), shallowRef(at))
+    const { ceiling, floor, buyout, ...rest } = insight.value
+    const asks = asksOf(list, divine.value ?? null, null, null, false, list.length, insight.value.dropped)
+    return {
+      i: { league: at, listings: list },
+      o: {
+        insight: { ...rest, ceiling, floor, buyout, dropped: fromMap(insight.value.dropped), prices: fromMap(insight.value.prices) },
+        // In another league today's app still turns chaos into divines, by the rate of the league played
+        // (format.ts reads it itself). Native has no divine there.
+        units: at === league ? list.map(l => yourUnitText(l.priceAmount, l.priceCurrency, options.value)) : null,
+        asks: { chaos: asks.chaos, mine: asks.mine, loaded: asks.loaded, cheapest: asks.cheapest },
+        // As unid-prices.ts asks for it, of the league played.
+        quotes: [1, 3].map(min => quoteFromListings(list, ninja.xchgRate.value ?? 0, min, ninja.exaltRateRaw.value))
+      }
+    }
+  })
+  seed = was
+  return out
 }
 
 function collectRows (v: any, out: any[], type = '') {

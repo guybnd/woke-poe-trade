@@ -72,11 +72,13 @@ impl Render for Popups {
 #[derive(Clone)]
 pub enum Entry { Item(Item), Line, Head(SharedString), /** "Prices in", see `price::set_units`. */ Units }
 #[derive(Clone)]
-pub struct Item { label: SharedString, sign: Option<char>, ink: Option<Rgba>, title: Option<SharedString>, keys: Option<SharedString>, checked: bool, off: bool, act: Option<On<()>> }
+pub struct Item { label: SharedString, sign: Option<char>, art: Option<Rc<dyn Fn() -> AnyElement>>, ink: Option<Rgba>, title: Option<SharedString>, keys: Option<SharedString>, checked: bool, off: bool, act: Option<On<()>> }
 /// A menu's line. `sign` is a Font Awesome icon; a ticked line shows its tick instead.
-pub fn item(label: impl Into<SharedString>, act: On<()>) -> Item { Item { label: label.into(), sign: None, ink: None, title: None, keys: None, checked: false, off: false, act: Some(act) } }
+pub fn item(label: impl Into<SharedString>, act: On<()>) -> Item { Item { label: label.into(), sign: None, art: None, ink: None, title: None, keys: None, checked: false, off: false, act: Some(act) } }
 impl Item {
     pub fn sign(mut self, sign: char) -> Item { self.sign = Some(sign); self }
+    /// A picture in the sign's place, 18 wide.
+    pub fn art(mut self, draw: impl Fn() -> AnyElement + 'static) -> Item { self.art = Some(Rc::new(draw)); self }
     pub fn ink(mut self, ink: Rgba) -> Item { self.ink = Some(ink); self }
     pub fn title(mut self, t: impl Into<SharedString>) -> Item { self.title = Some(t.into()); self }
     /// The key that does the same.
@@ -105,7 +107,7 @@ pub fn menu_under(top: Option<AnyElement>, popups: &Entity<Popups>, entries: Vec
             .when(e.off, |d| d.opacity(0.5)).when(!e.off, |d| d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT).border_color(ca(0xd9c08a, 0.6))))
             .child(div().flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).border_1()
                 .bg(if e.checked { ACCENT_SOFT } else { c(0x120e09) }).border_color(if e.checked { FRAME_HI } else { ca(0x6b5636, 0.55) }).text_color(if e.checked { GOLD_HI } else { GOLD })
-                .children(sign.map(|s| icon(s, px(11.)))))
+                .map(|d| match (&e.art, sign) { (Some(art), _) => d.child(art()), (_, s) => d.children(s.map(|s| icon(s, px(11.)))) }))
             .child(div().relative().min_w_0().truncate().when_some(e.ink, |d, ink| d.text_color(ink)).children(crate::places::word(|| e.label.clone())).child(e.label))
             .children(e.keys.map(|k| div().flex_none().ml_auto().pl(px(12.)).child(keys(&k))))
             .when_some(e.title, |d, t| d.tooltip(tip(t)))

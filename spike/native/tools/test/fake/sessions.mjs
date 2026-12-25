@@ -47,7 +47,7 @@ export default ({ game, how, say, where, gets }) => {
       lines?.forEach((l, i) => says(l, [x + 100, y + 400 + i * 30, 150, 24]))
     }
     places = { ...dock, ...seen, ...Object.fromEntries(words) }
-    where(dock, words.filter(w => w[1][0] >= 900), 'dock'); where(seen, words.filter(w => w[1][0] < 900))
+    where(dock, [], 'dock'); where(seen, words)
   }
   const save = () => { if (farm) fs.writeFileSync(f.old, JSON.stringify(farm)); else fs.rmSync(f.old, { force: true }) }
   const drop = () => farm.runs[0].loot[0], run = () => farm.runs[0]

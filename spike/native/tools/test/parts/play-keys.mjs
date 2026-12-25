@@ -244,10 +244,10 @@ const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window fr
   for (const [name, key, types, copied] of list.filter(l => !had.includes(l[1]))) {
     if (copied) await item(p, copied)
     // Those the app draws itself are places of its own.
-    const open = async () => (types.includes('woke-search') ? searchUp(p) && 'woke-search' : types.find(t => p.place(O, t)) ?? (await p.tools() ?? []).find(t => types.includes(t)))
+    const open = async () => (types.includes('woke-search') ? searchUp(p) && 'woke-search' : types.find(t => p.place(O, t)) ?? p.tools().find(t => types.includes(t)))
     await pressed(p, key, 300)
     const type = await p.wait(open, 8000)
-    if (!finds.check(`${name}'s key opens it`, type && !await p.front(), `open: ${show(await p.tools())}, in front ${await p.front() ? 'the game' : 'the overlay'}`)) { await p.tidy(); continue }
+    if (!finds.check(`${name}'s key opens it`, type && !await p.front(), `open: ${show(p.tools())}, in front ${await p.front() ? 'the game' : 'the overlay'}`)) { await p.tidy(); continue }
     await p.keep(name.toLowerCase().replace(/\W+/g, '-'))
     await sleep(700)
     // The search takes its key itself, and shuts.
@@ -255,13 +255,13 @@ const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window fr
       p.mark()
       await p.key(chord(key))
       await sleep(500)
-      finds.check(`with ${name} in front its key is not the app's`, !heard(p, key) && !!await open(), `heard ${heard(p, key)} times, open: ${show(await p.tools())}`)
+      finds.check(`with ${name} in front its key is not the app's`, !heard(p, key) && !!await open(), `heard ${heard(p, key)} times, open: ${show(p.tools())}`)
     }
     await p.key('Escape')
     if (!await p.wait(() => p.front(), 3000) && !await p.overlay(false)) throw new NotReached(`${name} keeps the overlay in front`)
     await sleep(400)
     const once = await pressed(p, key, 300), up = await p.wait(open, 5000)
-    finds.check(`back in the game its key opens ${name} again`, once.heard === 1 && up && !await p.front(), `heard ${once.heard} times, open: ${show(await p.tools())}`)
+    finds.check(`back in the game its key opens ${name} again`, once.heard === 1 && up && !await p.front(), `heard ${once.heard} times, open: ${show(p.tools())}`)
     // Craft and Map mods are about the hovered item; the others ask the game for nothing.
     finds.check(`${name}'s key ${copied ? 'copies the item once' : 'copies nothing'}`, copies(once.got) === (copied ? 1 : 0) && !lines(once.got).length, `the game got "${once.got}"`)
     await p.tidy()
@@ -324,7 +324,7 @@ const scanning = (id, key, op, name, games) => part(id, 60, `${name}'s key turns
     let now
     const ok = await p.wait(async () => { now = await state(); return now?.running === on }, 4000, 150)
     finds.check(`the ${on ? 'first' : 'second'} press turns it ${on ? 'on' : 'off'}`, ok && r.heard === 1, `heard ${r.heard} times, ${show(now)}`)
-    finds.check(`and the game stays in front, with no window opened (${on ? 'on' : 'off'})`, r.front && await p.front() && !told.length && !(await p.tools())?.length && !r.got, `the game got "${r.got}", ${told.join('; ')}`)
+    finds.check(`and the game stays in front, with no window opened (${on ? 'on' : 'off'})`, r.front && await p.front() && !told.length && !p.tools().length && !r.got, `the game got "${r.got}", ${told.join('; ')}`)
     // Two presses close together would count as one held key.
     await sleep(800)
   }
@@ -495,10 +495,19 @@ export default [
         else set(c, 'woke-runeshape-scan', { hotkey: 'Ctrl + Alt + V' })
       }
     })),
-    parts: [items, back,
+    parts: [items, back, trades, tools]
+  },
+  {
+    // Asked on or off as the page of today's app asks it.
+    name: 'play-scan-keys', page: true, start: 90000,
+    open: start(ctx => ({
+      run: 'keys', title: `Woke scan keys ${ctx.game}`, saved: true, page: true,
+      change: c => { if (ctx.game === 1) set(c, 'woke-essence-scan', { hotkey: 'Alt + V' }); else set(c, 'woke-runeshape-scan', { hotkey: 'Ctrl + Alt + V' }) }
+    })),
+    parts: [
       scanning('tool-hotkeys/scan-key', 'Alt + V', 'essence-scan-status', 'Essence scan', [1]),
-      scanning('tool-hotkeys/expedition-key', 'Ctrl + Alt + V', 'runeshape-scan-status', 'Expedition mode', [2]),
-      trades, tools]
+      scanning('tool-hotkeys/expedition-key', 'Ctrl + Alt + V', 'runeshape-scan-status', 'Expedition mode', [2])
+    ]
   },
   {
     name: 'play-odd', page: true, start: 60000,

@@ -47,6 +47,10 @@ impl Default for Spec {
 pub struct Head {
     /// In place of the spec's.
     pub title: Option<SharedString>,
+    /// In place of the spec's, for a tool whose tabs want another: how wide it is until the player sizes it,
+    /// and what is in the crest ("/images/…" or an item's picture).
+    pub width: Option<f32>,
+    pub picture: Option<SharedString>,
     /// Lights with their words: live, connected, a problem.
     pub lights: Vec<(Rgba, SharedString)>,
     /// When its data was had, in ms. Said once it's older than `Age::fresh`.

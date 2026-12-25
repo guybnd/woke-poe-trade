@@ -80,11 +80,18 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let sync = s.sync.clone().unwrap_or_default();
     let (st, rows, items) = (&sync.status, s.two.clone().unwrap_or_default(), sync.items.clone());
     let t = v.two.told.get((Same(rows.clone()), Same(s.points.clone()), woke_clock::day_start(ui.now), st.read_at, ui.money.divine.map(f64::to_bits)), || told(ui, &rows, &items, st.read_at));
-    let mut all = vec![summary(ui, &t).into_any_element()];
+    let total = if s.two.is_some() { Some(rows.chaos) } else { s.points.last().map(|p| p.chaos).or((!s.two_waits).then_some(0.)) };
+    let mut all = vec![summary(ui, &t, total).into_any_element()];
     // While it waits for its share of the site's limit, it counts down.
     let waits = st.resumes(ui.now);
     v.second = waits.is_some().then(|| cx.spawn(async move |this, cx| { cx.background_executor().timer(Duration::from_secs(1)).await; let _ = this.update(cx, |_, cx| cx.notify()); }));
     if st.running { let words = st.words(); all.push(progress(if words.is_empty() { "Reading your public tabs".into() } else { words }, st.progress.map(|p| (p.done, p.total)), waits, !items.is_empty()).into_any_element()) }
+    // Not counted yet: what it was worth last stands meanwhile, above.
+    if s.two.is_none() && (s.two_waits || !items.is_empty()) {
+        v.hold.rows = None;
+        if !st.running { all.push(empty_with(Some(sign('\u{f252}')), if s.two_fails { "Couldn't read what your tabs had. Trying again…" } else if s.two_waits { "Reading what your tabs had…" } else { "Waiting for poe.ninja prices…" }, vec![]).into_any_element()) }
+        return all
+    }
     if items.is_empty() {
         v.hold.rows = None;
         if !st.running {
@@ -102,13 +109,13 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     all
 }
 
-fn summary(ui: &Ui, t: &Told) -> Div {
+fn summary(ui: &Ui, t: &Told, total: Option<f64>) -> Div {
     let s = &ui.s;
     let i = rate_window(s);
     let sold = sold_today(ui);
     let globe = || icon('\u{f0ac}', px(10.)).text_color(UP);
     div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).num(SM)
-        .child(div().placed("total").num(px(20.)).child(ui.sum(t.rows.chaos, 18.)).tooltip(tip(ui.money.raw(t.rows.chaos))))
+        .child(div().placed("total").num(px(20.)).map(|d| match total { Some(c) => d.child(ui.sum(c, 18.)).tooltip(tip(ui.money.raw(c))), None => d.child("—") }))
         .children(t.today.map(|c| div().placed("today").flex().items_center().gap(px(4.)).text_color(tone(Some(c))).child(change(ui, c, 13.)).child("today").tooltip(tip("Items gained and lost since the last sync before today"))))
         .children(s.hours.each[i].per_hour.map(|p| div().placed("rate").flex().items_center().child(change(ui, p, 13.)).child(div().text_color(tone(Some(p))).child("/h\u{a0}")).child(div().text_color(DIM).child(rates::WINDOWS[i]))))
         .children((sold.count > 0).then(|| link("sold-today", GOLD).child("Sold").child(ui.sum(sold.chaos, 13.)).child("today").tooltip(tip(format!("{} today. Click for the Sales view", count(sold.count, "sale", "sales")))).on_click(ui.tells(|| View::Sales.save(true)))))

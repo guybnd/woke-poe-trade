@@ -1,5 +1,5 @@
 diff --git a/spike/native/vendor/gpui_platform_windows/src/events.rs b/spike/native/vendor/gpui_platform_windows/src/events.rs
-index 1867570dd..3f4fbb19b 100644
+index 0e297ccd9..c8ea8db18 100644
 --- a/spike/native/vendor/gpui_platform_windows/src/events.rs
 +++ b/spike/native/vendor/gpui_platform_windows/src/events.rs
 @@ -424,6 +424,7 @@ impl WindowsWindowInner {
@@ -10,15 +10,15 @@ index 1867570dd..3f4fbb19b 100644
          let input = handle_key_event(wparam, lparam, &self.state, |keystroke, _| {
              PlatformInput::KeyUp(KeyUpEvent { keystroke })
          })?;
-@@ -439,6 +440,7 @@ impl WindowsWindowInner {
-     // It's a known bug that you can't trigger `ctrl-shift-0`. See:
-     // https://superuser.com/questions/1455762/ctrl-shift-number-key-combination-has-stopped-working-for-a-few-numbers
-     pub(crate) fn handle_keydown_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
+@@ -450,6 +451,7 @@ impl WindowsWindowInner {
+             }));
+             self.state.callbacks.input.set(Some(func));
+         }
 +        let _key = KeyTold::now(wparam);
          let Some(input) = handle_key_event(
              wparam,
              lparam,
-@@ -466,6 +468,7 @@ impl WindowsWindowInner {
+@@ -477,6 +479,7 @@ impl WindowsWindowInner {
      }
  
      fn handle_keyup_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
@@ -26,7 +26,7 @@ index 1867570dd..3f4fbb19b 100644
          let Some(input) = handle_key_event(wparam, lparam, &self.state, |keystroke, _| {
              PlatformInput::KeyUp(KeyUpEvent { keystroke })
          }) else {
-@@ -1851,6 +1854,26 @@ fn should_use_ime_cursor_position(ctx: HIMC, cursor_pos: usize) -> bool {
+@@ -1863,6 +1866,26 @@ fn should_use_ime_cursor_position(ctx: HIMC, cursor_pos: usize) -> bool {
      at_cursor_is_input || before_cursor_is_input
  }
  
@@ -54,15 +54,15 @@ index 1867570dd..3f4fbb19b 100644
  
  /// While `f` runs, Shift and its like are taken from the keyboard itself. (Ours: see `vendor/idle.patch`.)
 diff --git a/spike/native/vendor/gpui_platform_windows/src/gpui_platform_windows.rs b/spike/native/vendor/gpui_platform_windows/src/gpui_platform_windows.rs
-index 288c68a25..cdbfd8b42 100644
+index e2ef3ad1f..59a357fef 100644
 --- a/spike/native/vendor/gpui_platform_windows/src/gpui_platform_windows.rs
 +++ b/spike/native/vendor/gpui_platform_windows/src/gpui_platform_windows.rs
-@@ -34,7 +34,7 @@ pub(crate) use vsync::*;
+@@ -35,7 +35,7 @@ pub(crate) use vsync::*;
  pub(crate) use window::*;
  pub(crate) use wrapper::*;
  
--pub use events::with_keys_as_held;
-+pub use events::{key_told, with_keys_as_held};
+-pub use events::{keys_let_go, with_keys_as_held};
++pub use events::{key_told, keys_let_go, with_keys_as_held};
  pub use platform::WindowsPlatform;
  
  pub(crate) use windows::Win32::Foundation::HWND;

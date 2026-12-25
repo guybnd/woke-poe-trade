@@ -1,6 +1,5 @@
 //! The trade sites' tags for the orbs a price can be in, and uniques a name
 //! alone doesn't price.
-use std::sync::LazyLock;
 
 /// PoE 1's trade tags, by orb. The first for a name is the site's own, the others are what people type.
 pub const POE1_TAGS: [(&str, &str); 32] = [
@@ -37,8 +36,17 @@ pub const POE1_TAGS: [(&str, &str); 32] = [
     ("stacked-deck", "Stacked Deck"),
     ("veiled-chaos-orb", "Veiled Chaos Orb"),
 ];
-/// Those of them that poe.ninja prices, beside chaos and divine.
-pub static NINJA_CURRENCY: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| ["exalted", "alch", "fusing", "chrome", "gcp", "vaal", "regal", "annul", "mirror"].into_iter().filter_map(|t| Some((t, orb(&POE1_TAGS, t)?))).collect());
+/// The orbs, beside chaos and divine, that a listing's estimate counts (useInsight.ts). Asks in any
+/// other are left out of it, though those have a price too.
+const LISTED: [&str; 9] = ["exalted", "alch", "fusing", "chrome", "gcp", "vaal", "regal", "annul", "mirror"];
+/// The ones PoE 2 has more of.
+const POE2_LISTED: [&str; 16] = [
+    "transmute", "greater-orb-of-transmutation", "perfect-orb-of-transmutation", "aug", "greater-orb-of-augmentation", "perfect-orb-of-augmentation",
+    "chance", "greater-chaos-orb", "perfect-chaos-orb", "greater-regal-orb", "perfect-regal-orb", "greater-exalted-orb", "perfect-exalted-orb",
+    "artificers", "bauble", "fracturing-orb",
+];
+/// Whether a listing's estimate counts asks in it.
+pub fn is_listed(tag: &str, poe2: bool) -> bool { LISTED.contains(&tag) || poe2 && POE2_LISTED.contains(&tag) }
 /// The orb a tag of these is for.
 pub fn orb(tags: &[(&'static str, &'static str)], tag: &str) -> Option<&'static str> { tags.iter().find(|t| t.0 == tag).map(|t| t.1) }
 /// PoE 2's trade tags, by orb.

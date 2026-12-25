@@ -83,8 +83,8 @@ pub fn lines_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedS
     let focused = field.read(cx).is_focused(window);
     let to = field.clone();
     well(focused).w_full().min_h(crate::look::tall(64.)).cursor_text().line_height(crate::look::tall(18.)).px(px(8.)).py(px(5.))
-        // Under the last line too, the whole box is to click in.
-        .on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| { let f = gpui::Focusable::focus_handle(to.read(cx), cx); if !f.is_focused(w) { w.focus(&f, cx) } })
+        // Under the last line too, the whole box is to click in; the window round it would take the keyboard back.
+        .on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| { w.prevent_default(); let f = gpui::Focusable::focus_handle(to.read(cx), cx); if !f.is_focused(w) { w.focus(&f, cx) } })
         .child(field).into_any_element()
 }
 /// What is at a path, in a word.

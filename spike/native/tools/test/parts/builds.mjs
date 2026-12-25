@@ -20,7 +20,16 @@ export const BUILDS = {
 }
 const NOTE = 'buy boots with speed'
 const folder = (user, game) => path.join(user, 'Documents', BUILDS[game].docs, 'Builds')
-const put = (user, game, repo) => { const to = folder(user, game); fs.mkdirSync(to, { recursive: true }); fs.cpSync(path.join(repo, 'testing/fixtures', BUILDS[game].from), to, { recursive: true }) }
+// Out from the Witch's start: Showcase's own file has no passives, and an empty tree shows nothing to look for.
+const PASSIVES = '57226,57264,21678,59650,33296,37569,32210,9650,19374,1957,36774,36542,8948,25222,6949,739,17579,4397,27659,27929,38176,40637,55643,18866,21934,7938,11420,31875,127,37671,51517,2292,7503,11659,32024,38900,11551,15452,29171,49651,1031,14021,33779,34157'
+const put = (user, game, repo) => {
+  const to = folder(user, game)
+  fs.mkdirSync(to, { recursive: true })
+  fs.cpSync(path.join(repo, 'testing/fixtures', BUILDS[game].from), to, { recursive: true })
+  if (game !== 1) return
+  const file = path.join(to, `${BUILDS[1].name}.xml`)
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('<Spec title="Endgame">', `<Spec title="Endgame" nodes="${PASSIVES}">`))
+}
 
 // ---- where things are ----
 
@@ -184,6 +193,6 @@ export default [{
   name: 'builds', page: true, start: 60000, parts,
   open: start(ctx => ({
     run: 'tools', title: `Woke builds ${ctx.game}`, saved: true, page: false, before: kept => put(path.join(kept, 'user'), ctx.game, ctx.repo),
-    change: c => { c.woke.hints = without; wants(c, POB, { wmTitle: 'PoB builds' }) }
+    change: c => { c.woke.hints = without; wants(c, POB, { wmTitle: 'PoB builds' }); wants(c, 'woke-trade-searches') }
   }))
 }]

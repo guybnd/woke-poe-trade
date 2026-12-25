@@ -47,6 +47,8 @@ fn number(line: &str, before: &str, after: &[&str]) -> Option<i64> {
     after.iter().any(|a| &rest[n..] == *a).then(|| rest[..n].parse().ok()).flatten()
 }
 impl Clusters {
+    /// The notables a cluster jewel can have, with their lines.
+    pub fn notables(&self) -> impl Iterator<Item = (&str, &[String])> { self.named.iter().filter(|(n, _)| !self.keystones.contains(n)).map(|(n, of)| (&**n, &*of.stats)) }
     fn read<'a>(&'a self, item: &Item) -> Option<Read<'a>> {
         let name = if item.base.is_empty() { &item.name } else { &item.base };
         // The first of the three in its name.

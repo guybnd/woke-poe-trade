@@ -49,7 +49,7 @@ mod prices;
 pub mod rate_chip;
 pub mod related;
 mod picker;
-mod save_box;
+pub mod save_box;
 mod saved_day;
 mod legacies;
 mod row;
@@ -194,7 +194,7 @@ pub struct Panel {
     leagues: Arc<[String]>,
     adding: add::Adding,
     picking: picker::Picking,
-    saving: save_box::Saving,
+    saving: Option<gpui::Entity<save_box::Saving>>,
     /// PoE 2's Mageblood lookup is unfolded.
     legacies_open: bool,
     web: Web,

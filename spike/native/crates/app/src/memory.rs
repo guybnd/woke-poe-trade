@@ -284,6 +284,8 @@ pub fn weigh() -> (String, f64) {
     found.sort_by(|a, b| b.1.total_cmp(&a.1));
     (short(&found), largest(&found))
 }
+/// The second of these alone.
+pub fn page() -> f64 { largest(&processes()) }
 fn largest(all: &[(&'static str, f64)]) -> f64 { all.iter().filter(|p| p.0 == "page").map(|p| p.1).fold(0., f64::max) }
 fn short(all: &[(&'static str, f64)]) -> String {
     format!("{:.0} MB ({})", all.iter().map(|f| f.1).sum::<f64>(), all.iter().map(|(n, mb)| format!("{n} {mb:.0}")).collect::<Vec<_>>().join(", "))

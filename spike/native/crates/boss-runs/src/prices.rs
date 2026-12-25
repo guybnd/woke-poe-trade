@@ -35,6 +35,32 @@ impl Prices for NoPrices {
     fn quote(&self, _: &str) -> Option<Quote> { None }
 }
 
+/// The variant asked for, else the plain row, else the one a map drop has,
+/// else the cheapest: what it's worth is never made more of than it is.
+fn pick<'a, I: Iterator<Item = &'a Item>>(rows: impl Fn() -> I, name: &str, variant: Option<&str>) -> Option<&'a Item> {
+    if let Some(v) = variant.filter(|v| !v.is_empty()) && let Some(r) = rows().find(|r| *r.variant == *v) { return Some(r) }
+    let plain = || rows().filter(|r| r.variant.is_empty());
+    plain().find(|r| &*r.kind == "Currency").or_else(|| plain().next())
+        .or_else(|| wombgift_level(name, ASSUMED_LEVEL).and_then(|v| rows().find(|r| *r.variant == *v)))
+        .or_else(|| cheapest(rows()))
+}
+fn spread<'a>(rows: impl Iterator<Item = &'a Item>, skip_thin: bool) -> Option<Spread> {
+    let mut all: Vec<f64> = rows.filter(|r| !skip_thin || !is_thin(r)).map(|r| r.chaos).collect();
+    all.sort_by(f64::total_cmp);
+    let mid = all.len() / 2;
+    let median = if all.len() % 2 == 1 { all[mid] } else { (all.get(mid.checked_sub(1)?)? + all[mid]) / 2. };
+    Some(Spread { min: all[0], median, max: *all.last()?, count: all.len() })
+}
+/// PoE 1's rows as the Ctrl + Space search has them: nothing is kept twice for its answers.
+pub(crate) struct Searched<'a>(pub &'a woke_search_rows::Prices);
+impl Prices for Searched<'_> {
+    fn price(&self, name: &str, variant: Option<&str>) -> Option<f64> { pick(|| self.0.rows(name), name, variant).map(|r| r.chaos) }
+    fn thin(&self, name: &str, variant: Option<&str>) -> Option<u32> { pick(|| self.0.rows(name), name, variant).filter(|r| is_thin(r)).map(|r| r.gaps) }
+    fn variants(&self, name: &str, skip_thin: bool) -> Option<Spread> { spread(self.0.rows(name), skip_thin) }
+    fn all_thin(&self, name: &str) -> bool { self.0.rows(name).next().is_some() && self.0.rows(name).all(is_thin) }
+    fn quote(&self, _: &str) -> Option<Quote> { None }
+}
+
 fn cheapest<'a>(rows: impl Iterator<Item = &'a Item>) -> Option<&'a Item> { rows.reduce(|m, r| if r.chaos < m.chaos { r } else { m }) }
 
 type Quotes = Box<dyn Fn(&str) -> Option<Quote> + Send + Sync>;
@@ -52,15 +78,7 @@ impl Poe1 {
     /// The trade site's prices, by name.
     pub fn quoted(mut self, quotes: impl Fn(&str) -> Option<Quote> + Send + Sync + 'static) -> Poe1 { self.quotes = Box::new(quotes); self }
     fn named(&self, name: &str) -> impl Iterator<Item = &Item> { self.by_name.get(name).into_iter().flatten().map(|i| &self.rows[*i as usize]) }
-    /// The variant asked for, else the plain row, else the one a map drop has,
-    /// else the cheapest: what it's worth is never made more of than it is.
-    pub fn row(&self, name: &str, variant: Option<&str>) -> Option<&Item> {
-        if let Some(v) = variant.filter(|v| !v.is_empty()) && let Some(r) = self.named(name).find(|r| *r.variant == *v) { return Some(r) }
-        let plain = || self.named(name).filter(|r| r.variant.is_empty());
-        plain().find(|r| &*r.kind == "Currency").or_else(|| plain().next())
-            .or_else(|| wombgift_level(name, ASSUMED_LEVEL).and_then(|v| self.named(name).find(|r| *r.variant == *v)))
-            .or_else(|| cheapest(self.named(name)))
-    }
+    pub fn row(&self, name: &str, variant: Option<&str>) -> Option<&Item> { pick(|| self.named(name), name, variant) }
     /// For a search box: names that begin with it first.
     pub fn search(&self, text: &str, most: usize) -> Vec<&Item> {
         let q = woke_base::text::trim(text).to_lowercase();
@@ -80,13 +98,7 @@ fn is_thin(r: &Item) -> bool { r.gaps >= THIN_GAPS }
 impl Prices for Poe1 {
     fn price(&self, name: &str, variant: Option<&str>) -> Option<f64> { self.row(name, variant).map(|r| r.chaos) }
     fn thin(&self, name: &str, variant: Option<&str>) -> Option<u32> { self.row(name, variant).filter(|r| is_thin(r)).map(|r| r.gaps) }
-    fn variants(&self, name: &str, skip_thin: bool) -> Option<Spread> {
-        let mut all: Vec<f64> = self.named(name).filter(|r| !skip_thin || !is_thin(r)).map(|r| r.chaos).collect();
-        all.sort_by(f64::total_cmp);
-        let mid = all.len() / 2;
-        let median = if all.len() % 2 == 1 { all[mid] } else { (all.get(mid.checked_sub(1)?)? + all[mid]) / 2. };
-        Some(Spread { min: all[0], median, max: *all.last()?, count: all.len() })
-    }
+    fn variants(&self, name: &str, skip_thin: bool) -> Option<Spread> { spread(self.named(name), skip_thin) }
     fn all_thin(&self, name: &str) -> bool { self.named(name).next().is_some() && self.named(name).all(is_thin) }
     fn quote(&self, name: &str) -> Option<Quote> { (self.quotes)(name) }
 }
