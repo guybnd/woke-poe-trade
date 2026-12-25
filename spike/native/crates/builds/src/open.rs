@@ -57,6 +57,12 @@ impl Open {
     fn reader(&self) -> Reader<'_> { Reader { poe2: self.poe2, now: &self.now, live: self.live.as_ref() } }
     /// The sets in use, the same for every window.
     pub fn loadout(&self) -> Loadout<'_> { self.reader().loadout(&self.d) }
+    /// The tree in use, then those after it, one once the last is all taken. With sets picked by hand, only that one.
+    pub fn ahead(&self) -> Vec<&Tree> {
+        let mut all: Vec<&Tree> = self.loadout().tree.into_iter().collect();
+        while self.now.skill_set.is_none() && let Some(t) = all.last().and_then(|t| self.reader().after(&self.d.trees, t, &all)) { all.push(t) }
+        all
+    }
     pub fn trees(&self) -> Vec<&Tree> { real(&self.d.trees) }
     /// Whose passives they are: PoE 2's read by class.
     pub fn owner(&self, t: Option<&Tree>) -> Owner { Owner { class: Some(self.d.summary.class_name.clone()), ascendancy: t.and_then(|t| t.ascendancy.clone()) } }

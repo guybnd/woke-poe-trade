@@ -11,6 +11,7 @@ woke-clock = { path = "../clock" }
 woke-core = { path = "../core" }
 woke-dock = { path = "../dock" }
 woke-net = { path = "../net" }
+woke-on-tree = { path = "../on-tree" }
 woke-pob = { path = "../pob" }
 woke-search-rows = { path = "../search-rows" }
 woke-feature = { path = "../feature" }

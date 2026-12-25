@@ -77,6 +77,7 @@ pub struct Plan {
 struct Bend { x: f64, y: f64, r: f64, from: f64, to: f64 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Line { a: u64, b: u64, arc: Option<Bend> }
+impl Line { fn ends(&self) -> (u64, u64) { (self.a.min(self.b), self.a.max(self.b)) } }
 
 /// Two on one ring of a group are joined along it.
 fn arc(n: &Dot, m: &Dot, groups: &dyn Fn(usize) -> Option<(f64, f64)>) -> Option<Bend> {
@@ -122,6 +123,7 @@ pub struct Course {
 /// What a look at the screen says of it.
 #[derive(Debug, PartialEq)]
 pub struct Found { taken: HashSet<u64>, refund: HashSet<u64>, refund_lines: Vec<Line>, pub left: usize, pub left_asc: usize }
+impl Found { pub fn to_refund(&self) -> Vec<u64> { let mut all: Vec<u64> = self.refund.iter().copied().collect(); all.sort_unstable(); all } }
 
 impl Course {
     pub fn new(plan: &Arc<Plan>, stage: usize) -> Course {
@@ -159,6 +161,9 @@ impl Course {
     pub fn probes(&self) -> Vec<Vec<f64>> { self.along(&self.lines, &MIDDLE) }
     pub fn off_probes(&self) -> Vec<Vec<f64>> { self.along(&self.off, &MOST) }
     pub fn off(&self) -> usize { self.off.len() }
+    /// The passives each of `probes` and `off_probes` lies between, the lower number first.
+    pub fn lines(&self) -> Vec<(u64, u64)> { self.lines.iter().map(Line::ends).collect() }
+    pub fn off_lines(&self) -> Vec<(u64, u64)> { self.off.iter().map(Line::ends).collect() }
 
     /// `lit`: of `probes`; `off`: of `off_probes`. Fewer count as dark.
     pub fn found(&self, lit: &[bool], off: &[bool]) -> Found {

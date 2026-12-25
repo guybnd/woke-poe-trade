@@ -8,7 +8,7 @@
   </template>
   <ToolkitHealth />
   <WhatsNew v-if="newsUnseen" />
-  <TreeOverlay />
+  <TreeOverlay v-if="!windowIsNative(POB_BUILDS_TYPE)" />
   <AtlasOverlay />
   <OverlayLayer />
   <GameTooltip />
@@ -30,12 +30,13 @@ import PinLayer from './pins/PinLayer.vue'
 import ToolkitHealth from './dock/ToolkitHealth.vue'
 import OverlayLayer from './ui/OverlayLayer.vue'
 import TreeOverlay from './pob-builds/TreeOverlay.vue'
+import { POB_BUILDS_TYPE } from './pob-builds/widget'
 import AtlasOverlay from './atlas/AtlasOverlay.vue'
 import GameTooltip from './ui/tooltip/GameTooltip.vue'
 import { parkedTips } from './ui/tooltip/tooltip'
 import HelpCard from './ui/HelpCard.vue'
 import AppNotices from './app/AppNotices.vue'
-import { drawnNatively, inNativeApp, tellBox } from './shared/native'
+import { drawnNatively, inNativeApp, tellBox, windowIsNative } from './shared/native'
 import { reportDialogOpen } from './app/report'
 import { MainProcess } from '@/web/background/IPC'
 import { AppConfig, pushHostConfig, saveConfigQuietly } from '@/web/Config'

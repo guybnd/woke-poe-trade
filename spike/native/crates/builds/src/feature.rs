@@ -264,7 +264,7 @@ pub struct Builds {
 }
 
 fn answer(a: Asked) -> Result<Value, String> { a.and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())) }
-fn leaf(rel: &str) -> &str { change::without_xml(paths::leaf(rel)) }
+pub(crate) fn leaf(rel: &str) -> &str { change::without_xml(paths::leaf(rel)) }
 
 impl Builds {
     pub fn new(outside: Arc<dyn Outside>) -> Builds {

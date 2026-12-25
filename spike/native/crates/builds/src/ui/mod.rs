@@ -4,6 +4,7 @@
 mod bits;
 mod character;
 mod detail;
+mod dock;
 mod gear;
 mod gems;
 mod levelling;
@@ -34,6 +35,8 @@ use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent, Paste, well};
 use woke_ui::widgets::{button, tip, tip_acts};
 use woke_window::{At, Beside, Body, Head, Room, Say, Spec, Tall};
+
+pub use dock::BuildIcon;
 
 pub(super) const PAD: f32 = 12.;
 const NOTE: Duration = Duration::from_millis(5200);

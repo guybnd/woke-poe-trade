@@ -12,8 +12,10 @@ woke-core = { path = "../core" }
 woke-choices = { path = "../choices" }
 woke-dock = { path = "../dock" }
 woke-feature = { path = "../feature" }
+woke-on-tree = { path = "../on-tree" }
 woke-net = { path = "../net" }
 woke-pob = { path = "../pob" }
+woke-search-rows = { path = "../search-rows" }
 woke-searches = { path = "../searches" }
 woke-settings = { path = "../settings" }
 woke-price = { path = "../price" }
@@ -34,6 +36,7 @@ gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 image = "0.25"
 woke-panel = { path = "../panel" }
+woke-screen = { path = "../screen" }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 gpui_renderer_wgpu = { version = "=0.3.0", default-features = false, features = ["test-support"] }

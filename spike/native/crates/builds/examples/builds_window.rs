@@ -15,17 +15,22 @@ fn main() { linux::main() }
 mod linux {
 use super::made::{self, public, two};
 use super::stage;
-use gpui::{point, px};
+use gpui::{AppContext as _, point, px};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 use woke_builds::feature::{Do, KIND, Look, Shown};
-use woke_builds::ui::BuildsWindow;
+use woke_builds::ui::{BuildIcon, BuildsWindow};
+use woke_dock::play::{Play as Dock, Spot};
+use woke_on_tree::feature::{OnTree, Outside, Sources};
 use woke_net::prices::book::PriceBook;
-use woke_settings::Game;
+use woke_settings::{Game, Settings};
 
+#[derive(Default)]
+struct Over(std::sync::Mutex<Vec<Value>>);
+impl Outside for Over { fn draw(&self, what: Value) { self.0.lock().unwrap().push(what) } fn say(&self, _: &str, _: Duration) {} }
 struct Off;
 impl woke_net::http::Transport for Off { fn send(&self, _: &woke_net::http::Request) -> Result<woke_net::http::Response, String> { Err("off".into()) } }
 struct Clock(std::time::Instant);
@@ -66,6 +71,80 @@ impl Play {
         self.r.shot(&format!("{name}-end"));
         self.r.wheel(b.center(), 60.);
     }
+    /// Over the game: the build's icon with its card and menu, and what they do.
+    fn icon(&mut self) {
+        let poe2 = two(self.m.game);
+        self.r.with(|s, _, cx| { s.order = vec![]; cx.notify() });
+        let mut set = Settings::new(self.m.game, json!({ "widgets": [{ "wmId": 5, "wmType": KIND }] }));
+        let id = set.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == KIND)).unwrap().id.clone();
+        set.set_module(&id, true);
+        let seen = Arc::new(Over::default());
+        let from = Sources { build: Some(woke_builds::drawn::source(self.m.h.clone())), atlas: None };
+        let out = seen.clone();
+        let tree = self.m.all.add(move || OnTree::new(out.clone(), from.clone()));
+        self.m.set(|_| {});
+        let (h, t) = (self.m.h.clone(), tree.clone());
+        let d = self.r.with(|s, _, cx| {
+            let d = cx.new(|cx| {
+                let mut d = Dock::new(Rc::new(std::cell::RefCell::new(set)), 0., cx);
+                let also = t.clone();
+                let n = d.add(&h, move |h, _| Some(Box::new(BuildIcon::new(h, t.clone()))), cx);
+                d.also(n, &also, cx);
+                d.state(true, false, false, cx);
+                d
+            });
+            s.over = Some(d.clone().into());
+            d
+        });
+        let look = |p: &mut Play| { let d = d.clone(); p.r.with(|_, _, cx| d.read(cx).core().look("pob-builds").map(|l| (l.title.clone(), l.menu.iter().map(|c| (c.label.clone(), c.checked)).collect::<Vec<_>>()))) };
+        let on = |p: &mut Play, all: &[Spot]| { let (d, all) = (d.clone(), all.iter().map(|s| s.number()).collect::<Vec<_>>()); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.mouse_over(&all, cx))); p.r.settle() };
+        self.r.settle();
+        let row = |on| if poe2 { vec![] } else { vec![("Draw on the game's tree (Alt + T)".to_string(), on)] };
+        assert_eq!(look(self), Some(("a".into(), row(false))));
+        on(self, &[Spot::Icon("pob-builds")]);
+        self.r.wait("who");
+        on(self, &[Spot::Card("pob-builds")]);
+        self.r.shot("icon-card");
+        assert_eq!(self.r.find("draw").is_none(), poe2);
+        if poe2 {
+            // A click opens the window: its tree isn't read off the screen.
+            self.act(&d, "game-click");
+            self.opened();
+            return
+        }
+        // The tree is open in the game.
+        *self.m.app.screen.lock().unwrap() = Some(made::screen("passive-tree-real-zoomed-out.png"));
+        self.r.click("draw");
+        self.r.gone("who");
+        self.wait_for("drawn", || tree.state().is_some_and(|s| s.on.is_some()));
+        assert_eq!(look(self).unwrap().1, row(true));
+        assert!(seen.0.lock().unwrap().last().unwrap()["marks"].is_object());
+        on(self, &[]);
+        on(self, &[Spot::Icon("pob-builds")]);
+        self.r.wait("who");
+        on(self, &[Spot::Card("pob-builds")]);
+        self.r.shot("icon-card-drawn");
+        assert!(self.r.find("new").is_none());
+        self.act(&d, "tree");
+        self.wait_for("away", || tree.state().is_some_and(|s| s.on.is_none()));
+        assert_eq!(look(self).unwrap().1, row(false));
+        // No tree there: a click on the icon opens the window.
+        *self.m.app.screen.lock().unwrap() = Some(made::screen("area-mods-real-1.png"));
+        self.act(&d, "game-click");
+        self.opened();
+        // Another character brings its build: said over the game, with its way back.
+        self.m.set(|s| s["widgets"][0]["followChars"] = json!({ "Bram": "Boss killer.xml" }));
+        self.m.set(|s| s["widgets"][1]["state"]["charName"] = json!("Bram"));
+        self.until("followed", |s| s.active() == Some("Boss killer.xml"));
+        self.r.settle();
+        self.r.shot("icon-followed");
+        assert_eq!(look(self).unwrap().0, "Boss killer");
+        assert!(self.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| c.undo(None)))));
+        self.until("taken back", |s| s.active() == Some("a.xml"));
+    }
+    fn act(&mut self, d: &gpui::Entity<Dock>, act: &str) { self.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| c.act("pob-builds", act, "")))); self.r.settle() }
+    fn wait_for(&mut self, what: &str, f: impl Fn() -> bool) { let from = std::time::Instant::now(); while !f() { assert!(from.elapsed() < Duration::from_secs(10), "{what}"); std::thread::sleep(Duration::from_millis(5)) } self.r.settle() }
+    fn opened(&mut self) { let app = self.m.app.clone(); self.wait_for("opened", || app.opened.lock().unwrap().iter().any(|o| o.0 == KIND)); app.opened.lock().unwrap().clear() }
     /// Until the tree is drawn as it's asked for now.
     fn drawn(&mut self) { for _ in 0..6 { std::thread::sleep(Duration::from_millis(60)); self.r.settle() } }
     /// Its tree, beside the build: moved, stretched, searched and compared.
@@ -135,6 +214,7 @@ pub fn main() {
         p.tab("Leveling");
         p.tree();
         let _ = (Do::ReadCharacter, point(px(0.), px(0.)), PathBuf::new(), matches!(s.picked.as_ref().unwrap().1, Look::Is(_)));
+        p.icon();
         std::mem::forget(p);
         println!("{tag}: all steps");
     }

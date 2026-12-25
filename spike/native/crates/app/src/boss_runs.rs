@@ -41,6 +41,7 @@ impl Asks {
         })
     }
 }
+impl woke_builds::feature::Outside for Asks { fn data(&self, game: Game) -> Option<Arc<GameData>> { self.data(game) } }
 impl Outside for Asks {
     fn uniques(&self) -> Option<Vec<u8>> { std::fs::read((self.root)(Game::Poe2).join("data/poe2/uniques.json")).ok() }
     fn quote(&self, played: &Played, name: &str) -> Option<Quote> {

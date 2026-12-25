@@ -13,16 +13,18 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 use woke_boss_runs::feature::BossRuns;
 use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
+use woke_builds::{feature::Builds, ui::{BuildIcon, BuildsWindow}};
 use woke_campaign::{feature::{GUIDE, Levelling}, labs::Labs, ui::{dock::{GuideIcon, LabIcon, TimerIcon}, lab::LabWindow, timer::TimerWindow}};
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
+use woke_on_tree::feature::{OnTree, Sources};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
-fn all(to: &Features) {
+fn all(to: &Features, drawn: Arc<Drawn>) {
     // Outlives the feature: one made anew after a fault doesn't announce the same offers.
     let around = Around::new(woke_base::time::now_ms());
     to.add(move || Trades::new(around.clone()));
@@ -30,6 +32,9 @@ fn all(to: &Features) {
     to.add(Levelling::default);
     to.add(Labs::default);
     to.add(|| BossRuns::new(Arc::new(Asks { root })));
+    let builds = to.add(|| Builds::new(Arc::new(Asks { root })));
+    let from = Sources { build: Some(woke_builds::drawn::source(builds)), atlas: None };
+    to.add(move || OnTree::new(drawn.clone(), from.clone()));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -38,6 +43,10 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Builds>() {
+        let searches = of.get::<Searches>();
+        to.add(move |at, w, cx| BuildsWindow::new(at, h.clone(), searches.clone(), w, cx))
+    }
 }
 /// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 1] = [GUIDE];
@@ -48,20 +57,25 @@ pub fn sites(of: &Features, cx: &mut gpui::App) {
 }
 /// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
 pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
-    if let Some(h) = of.get::<Trades>() { to.add(&h, |h, _| Some(Box::new(TradesIcon::new(h))), cx) }
-    if let Some(h) = of.get::<Searches>() { to.add(&h, |h, _| Some(Box::new(LiveIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Trades>() { to.add(&h, |h, _| Some(Box::new(TradesIcon::new(h))), cx); }
+    if let Some(h) = of.get::<Searches>() { to.add(&h, |h, _| Some(Box::new(LiveIcon::new(h))), cx); }
     if let Some(h) = of.get::<Levelling>() {
-        to.add(&h, |h, _| Some(Box::new(GuideIcon::new(h))), cx);
+        if let Some(t) = of.get::<OnTree>() { to.add(&h, move |h, _| Some(Box::new(GuideIcon::new(h, t.clone()))), cx); }
         to.add(&h, |h, _| Some(Box::new(TimerIcon::new(h))), cx);
     }
-    if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx) }
-    if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx); }
+    if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx); }
+    if let (Some(h), Some(t)) = (of.get::<Builds>(), of.get::<OnTree>()) {
+        let drawn = t.clone();
+        let icon = to.add(&h, move |h, _| Some(Box::new(BuildIcon::new(h, t.clone()))), cx);
+        to.also(icon, &drawn, cx);
+    }
 }
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();
-    let features = Arc::new(Features::new(Arc::new(Ours { host, tell, chats: chats.clone() }), Played::new(Game::Poe1, "")));
-    all(&features);
+    let features = Arc::new(Features::new(Arc::new(Ours { host, tell: tell.clone(), chats: chats.clone() }), Played::new(Game::Poe1, "")));
+    all(&features, Arc::new(Drawn(tell)));
     (features, chats)
 }
 
@@ -89,6 +103,13 @@ pub fn data_is(game: Game, root: &std::path::Path) -> bool {
 }
 
 fn root(game: Game) -> PathBuf { lock(&ROOTS)[usize::from(game == Game::Poe2)].clone().unwrap_or_else(crate::paths::data) }
+
+/// What is put over the game's own tree.
+struct Drawn(UnboundedSender<Word>);
+impl woke_on_tree::feature::Outside for Drawn {
+    fn draw(&self, what: Value) { let _ = self.0.unbounded_send(Word::Draw(what)); }
+    fn say(&self, text: &str, stays: Duration) { let _ = self.0.unbounded_send(Word::Note(text.into(), stays)); }
+}
 
 struct Ours { host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>, chats: Arc<Chats> }
 impl Ours {

@@ -36,11 +36,12 @@ impl Desk for Desktop {
     fn trash(&self, file: &Path) -> Result<(), String> { self.bin.lock().unwrap().push(file.into()); std::fs::remove_file(file).map_err(|e| e.to_string()) }
     fn start(&self, _: &Path) -> Result<(), String> { Err("not in a test".into()) }
 }
-pub struct Fake { settings: Mutex<Arc<Value>>, pub dir: PathBuf, pobs: [Pob; 2], pub desk: Arc<Desktop>, pub asked: Mutex<Vec<(String, Value)>>, /** What the character reader says. */ pub character: Mutex<Value>, pub signed: Mutex<bool>, pub faults: Mutex<Vec<String>>, pub opened: Mutex<Vec<(String, Value)>> }
+pub struct Fake { settings: Mutex<Arc<Value>>, pub dir: PathBuf, pobs: [Pob; 2], pub desk: Arc<Desktop>, pub asked: Mutex<Vec<(String, Value)>>, /** What the character reader says. */ pub character: Mutex<Value>, pub signed: Mutex<bool>, pub faults: Mutex<Vec<String>>, pub opened: Mutex<Vec<(String, Value)>>, /** What is on the game's screen, for what is read off it. */ pub screen: Mutex<Option<Arc<woke_screen::Screen>>> }
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
     fn ask(&self, game: Option<Game>, op: &str, args: &Value) -> Asked {
+        if op.starts_with("tree-overlay") { return self.screen.lock().unwrap().clone().ok_or("no game")?.answer(op, args).unwrap().map(|v| v.to_string()) }
         if op != "pob-xml" { self.asked.lock().unwrap().push((op.into(), args.clone())) }
         Ok(match op {
             "personal-flag" => json!({ "on": true, "signedIn": *self.signed.lock().unwrap() }).to_string(),
@@ -55,7 +56,7 @@ impl App for Fake {
     fn open(&self, kind: &str, to: Value) { self.opened.lock().unwrap().push((kind.into(), to)) }
     fn link(&self, url: &str) { self.opened.lock().unwrap().push(("link".into(), url.into())) }
     fn alert(&self, _: &str, _: &str) {}
-    fn tell_page(&self, _: &str, _: Value) {}
+    fn tell_page(&self, topic: &str, data: Value) { self.opened.lock().unwrap().push((topic.into(), data)) }
     fn data_root(&self, _: Game) -> PathBuf { public() }
     fn log(&self, line: &str) { self.faults.lock().unwrap().push(line.into()) }
 }
@@ -88,7 +89,7 @@ pub fn run(tag: &str, game: Game, files: &[(&str, usize)], mine: Value, me: Valu
     if two(game) { searches["poe2"] = list } else { for (k, v) in list.as_object().unwrap() { searches[k] = v.clone() } }
     let settings = json!({ "woke": {}, "widgets": [w, campaign, regexes, filter, searches] });
     let desk = Arc::new(Desktop { dir: dir.clone(), bin: Mutex::default(), shown: Mutex::default() });
-    let app = Arc::new(Fake { settings: Mutex::new(Arc::new(settings)), pobs: [false, true].map(|two| Pob::new(two, desk.clone(), None)), dir, desk, asked: Mutex::default(), character: Mutex::new(json!({})), signed: Mutex::new(false), faults: Mutex::default(), opened: Mutex::default() });
+    let app = Arc::new(Fake { settings: Mutex::new(Arc::new(settings)), pobs: [false, true].map(|two| Pob::new(two, desk.clone(), None)), dir, desk, asked: Mutex::default(), character: Mutex::new(json!({})), signed: Mutex::new(false), faults: Mutex::default(), opened: Mutex::default(), screen: Mutex::default() });
     let all = Features::new(app.clone(), Played::new(game, "Mirage"));
     let h = all.add(|| Builds::new(Arc::new(Data)));
     all.settings(&|k| k == KIND);
@@ -122,3 +123,20 @@ impl Run {
     }
 }
 impl Drop for Run { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.app.dir); } }
+
+/// The game's window: one picture, that can be another one next.
+pub struct Still(pub Mutex<Arc<woke_screen::Image>>);
+impl woke_screen::Game for Still {
+    fn bounds(&self) -> Option<woke_screen::image::Rect> { let i = self.0.lock().unwrap(); Some(woke_screen::image::Rect { x: 0, y: 0, w: i.w, h: i.h }) }
+    fn active(&self) -> bool { true }
+    fn focused(&self) -> bool { true }
+    fn shot(&self, part: woke_screen::image::Rect) -> Result<woke_screen::Image, String> { Ok(self.0.lock().unwrap().crop(part)) }
+    fn cursor(&self) -> (i32, i32) { (5, 5) }
+}
+pub fn shot(name: &str) -> Arc<woke_screen::Image> {
+    let mut i = image::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../testing/fixtures/screens").join(name)).unwrap().into_rgba8();
+    for p in i.chunks_exact_mut(4) { p.swap(0, 2) }
+    Arc::new(woke_screen::Image { w: i.width() as i32, h: i.height() as i32, data: i.into_raw().into() })
+}
+/// What the app reads of it.
+pub fn screen(name: &str) -> Arc<woke_screen::Screen> { Arc::new(woke_screen::Screen::new(Arc::new(Still(Mutex::new(shot(name)))), Arc::new(|_: &str, _: Value| {}), woke_screen::Ocr::with(PathBuf::from("none"), 1), None)) }
