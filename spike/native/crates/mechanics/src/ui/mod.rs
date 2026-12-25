@@ -12,8 +12,8 @@ pub use dock::{MechanicsIcon, key_used};
 use crate::feature::{BETRAYAL, Do, KIND, Mechanics, State, View};
 use crate::prefs::Edit;
 use crate::table::{Mechanic, table};
-use bits::{Money, PAD, art_of, count, group, named, picture, price, row, sign_of};
-use gpui::{AnyElement, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, ScrollHandle, SharedString, Stateful, Subscription, Window, canvas, div, prelude::*, px};
+use bits::{Money, PAD, art_of, count, named, picture, price, row, sign_of};
+use gpui::{AnyElement, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, ScrollHandle, SharedString, Stateful, Subscription, Window, div, prelude::*, px};
 use prices::Prices;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -22,7 +22,7 @@ use woke_net::prices::trust::skip_thin_title;
 use woke_ui::look::{art, wide};
 use woke_ui::parts::item::names;
 use woke_ui::parts::look::*;
-use woke_ui::parts::on;
+use woke_ui::parts::{group, on, slot};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{chip, chip_button};
@@ -122,8 +122,7 @@ impl MechanicsWindow {
         let seen = match art_of(m) { Some(p) => picture_or(&p, 26., sign), None => sign() };
         div().placed(SharedString::from(format!("mechanic-{}", m.id))).relative().flex().flex_none().items_center().gap(px(8.)).px(px(3.)).min_h(px(40.)).label(MD).cursor_pointer().reach()
             .text_color(if lit { c(0xe3c48d) } else { c(0xab774c) }).hover(|s| s.text_color(c(0xe7d3a8)))
-            .child(div().relative().flex().flex_none().items_center().justify_center().size(px(36.)).border_1().border_color(if lit { c(0xc9a464) } else { LINE }).bg(ca(0, if lit { 0.55 } else { 0.35 }))
-                .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("slot") { woke_ui::art::whole(w, &img, b) }).absolute().inset_0().opacity(if lit { 0.75 } else { 0.5 }))
+            .child(slot(px(36.), lit, set)
                 .child(div().relative().child(seen))
                 .when(here, |d| d.child(div().placed("here").absolute().top(px(1.)).right(px(1.)).size(px(7.)).rounded_full().bg(UP))))
             .when(names, |d| d.child(div().min_w_0().truncate().child(m.label.clone())))

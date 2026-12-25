@@ -14,21 +14,12 @@ pub struct Regexes;
 
 struct Entry { name: String, text: String, key: Option<String> }
 
-/// What goes into the stash's search box. One term can be turned round.
-pub fn effective(text: &str, negate: bool) -> String {
-    let t = text.trim();
-    let quoted = t.len() >= 2 && t.starts_with('"') && t.ends_with('"') && !t[1..t.len() - 1].contains('"');
-    let one = quoted || (!t.is_empty() && !t.contains(|c: char| c.is_whitespace() || c == '"'));
-    if !negate || !one { return text.into() }
-    let inner = if quoted { &t[1..t.len() - 1] } else { t };
-    if inner.starts_with('!') { format!("\"{inner}\"") } else { format!("\"!{inner}\"") }
-}
 fn entries(w: &World) -> Vec<Entry> {
     let s = w.settings.borrow();
     let own = s.widget(KIND);
     let list = if w.poe2() { &own["poe2"]["entries"] } else { &own["entries"] };
     list.as_array().into_iter().flatten().map(|e| {
-        let text = effective(e["text"].as_str().unwrap_or(""), e["negate"] == true);
+        let text = woke_settings::keys::regex_text(e);
         let name = e["name"].as_str().filter(|n| !n.is_empty()).map_or(text.clone(), Into::into);
         Entry { name, text, key: e["hotkey"].as_str().map(Into::into) }
     }).collect()

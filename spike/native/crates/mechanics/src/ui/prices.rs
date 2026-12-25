@@ -1,10 +1,10 @@
 //! What a mechanic drops, by price: the window's middle column, and the first
 //! few of it on the icon's card.
-use super::bits::{Money, faint, group, kind_picture, named, picture, price, row};
+use super::bits::{Money, faint, kind_picture, named, picture, price, row};
 use crate::rows::{Rank, Shown};
 use gpui::{AnyElement, App, Entity, SharedString, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use woke_ui::art::Set;
-use woke_ui::parts::On;
+use woke_ui::parts::{On, group};
 use woke_ui::parts::item::names;
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::Popups;

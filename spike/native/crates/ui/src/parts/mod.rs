@@ -10,6 +10,7 @@ pub mod drag;
 pub mod draw;
 pub mod fit;
 pub mod help;
+pub mod hotkey;
 pub mod in_sight;
 pub mod item;
 pub mod item_text;
