@@ -2,11 +2,15 @@
 use super::tools::of_first;
 use crate::data::Data;
 use crate::{icons, modules, says};
-use gpui::{IntoElement, ParentElement, Styled, div, px};
+use gpui::{AnyElement, IntoElement, div, prelude::*, px, relative};
 use serde_json::{Value, json};
 use std::rc::Rc;
 use woke_ui::parts::ink;
-use woke_options::{Button, Do, Doc, List, Page, Part, Picks, Place, Row, See, When, all, app, button, by, fact, look, num, picks, show_id};
+use woke_ui::parts::look::*;
+use woke_ui::parts::reach::ByKey;
+use woke_ui::places::{Placed as _, word};
+use woke_ui::widgets::{bevel, picture};
+use woke_options::{Button, Do, Doc, Dress, Hands, List, Page, Part, Picks, Place, Row, See, When, all, app, button, by, fact, look, num, picks, show_id};
 
 fn text(v: &Value) -> &str { v.as_str().unwrap_or("") }
 fn each(v: &Value) -> impl Iterator<Item = &Value> { v.as_array().into_iter().flatten() }
@@ -31,19 +35,20 @@ pub fn setup_league(poe2: bool) -> Page {
     let mut row = game(poe2).parts.remove(0).rows.remove(0);
     (row.status, row.hint, row.label) = (None, "".into(), "".into());
     row.beside.clear();
+    row.wide = true;
     Page::new("").part("", vec![row.no_reset()])
 }
 /// The tools' switches, each with what it costs to run.
 pub fn setup_tools(poe2: bool) -> Page {
     let d = Data::of(poe2);
-    let mut p = Page::new("").part("", vec![modules_page(poe2).parts.remove(0).rows.remove(0)]);
+    let mut p = Page::new("").part("Start from", vec![start(poe2)]).dress(Dress::Tools);
     for g in d.module_groups.iter().filter(|g| g.id != "apt") {
         let rows = d.modules.iter().filter(|m| m.group == g.id && !m.opt).map(|m| {
             let costs: Vec<&str> = m.needs.iter().filter_map(|n| Some(match n.as_str() { "poll" => "poe.ninja", "prices" => "prices", "log" => "Client.txt", "ocr" => "OCR", "hotkeys" => "hotkeys", "account" => "account name", _ => return None })).collect();
             let costs = costs.join(" · ");
             module(m, poe2).shown(move |_| m.about.clone()).no_reset().status(move |_| costs.clone())
         }).collect();
-        p = p.part(g.label.clone(), rows);
+        p = p.part(g.label.clone(), rows).dress(Dress::Tools);
     }
     p
 }
@@ -82,7 +87,7 @@ pub fn game(poe2: bool) -> Page {
         .part("League", vec![Row::chips("league", "League", of_game("leagueId", "woke.poe2.leagueId"), leagues).typed("Private", "My League (PL12345)", "A private league: type its full name, like My League (PL12345)")
             .hint(if poe2 { "Price check, market, trade searches and your sales all use this one." } else { "Price check, market, lab gems, trade searches and sessions all use this one." }).words("private league")
             .status(|see| if see.facts()["leaguesLoading"] == true { "Loading leagues…" } else if each(&see.facts()["leagues"]).next().is_none() { "Couldn't load the league list" } else { "" }.into())
-            .beside(button("Load again", Do::Ask("leagues", json!({ "again": true }))).off(|see| see.facts()["leaguesLoading"] == true)).beside_words(),
+            .beside(button("", Do::Ask("leagues", json!({ "again": true }))).sign('\u{f2f1}').says("Load the league list again").off(|see| see.facts()["leaguesLoading"] == true)).beside_words(),
             Row::note("english", "").shown(move |_| format!("{name} is read in English: set the game client to English for price checks and the tools that read its log."))])
         .part("Prices", vec![Row::pick("unit", "Prices in", unit, units[0].0, picks(if poe2 { &[("ex", "Exalted"), ("chaos", "Chaos"), ("div", "Divines")] } else { &[("chaos", "Chaos"), ("div", "Divines")] }))
             .hint(if poe2 { "Under a divine in exalts or chaos, or every price in divines. Also on a right-click on any price." } else { "Under a divine in chaos, or every price in divines. Also on a right-click on any price." })])
@@ -200,7 +205,7 @@ pub fn look_page(poe2: bool) -> Page {
             Row::switch("clipboard", "Put back what was on the clipboard", all("restoreClipboard"), false),
             Row::text("title", "Game window title", all("windowTitle"), "Path of Exile").whole().shown(|_| "Only change this for a renamed game window.".into()).restart(),
         ])
-        .part("Icon row", icon_row()).hint("Small icons show while you play.\n- Rest the mouse on one for its card.\n- [[Right-click]] for its menu.\n- [[Click]] one for its full window.\n- With the overlay open, drag the row by its grip.");
+        .part("Icon row", icon_row());
     let rows = d.dock.iter().map(|i| {
         let shown = if i.id == "whats-new" {
             let at = unlisted(hidden.clone(), i.id.clone());
@@ -213,7 +218,7 @@ pub fn look_page(poe2: bool) -> Page {
         let row = Row::switches(format!("dock-{}", i.id), i.name.clone(), vec![(shown, None), (unlisted(dock("noPeek").or(json!([])), i.id.clone()), quiet)]);
         if i.id == "net-worth" { row.when(|see| see.on(&app("stashReader"))) } else { row }
     }).collect();
-    p.parts.push(Part { title: "Icons".into(), rows, heads: &["Show", "Messages"], ..Part::default() });
+    p.parts.push(Part { title: "Icon".into(), rows, heads: &["Show", "Messages"], dress: Dress::Close, ..Part::default() });
     p
 }
 /// All that is new counts as seen.
@@ -238,6 +243,7 @@ fn icon_row() -> Vec<Row> {
         for k in ["x", "y", "centred", "vertical"] { dock(k).write(v, first_dock()[k].clone(), x) }
     }));
     vec![
+        Row::note("how", "How the icons work").hint("Small icons show while you play.\n- Rest the mouse on one for its card.\n- [[Right-click]] for its menu.\n- [[Click]] one for its full window.\n- With the overlay open, drag the row by its grip."),
         Row::switch("hover", "Open cards on hover", dock("hoverOpens"), true).hint("Off: clicking an icon opens its card, and the card's Open row opens the full window."),
         Row::switch("messages", "Messages", peeks.clone(), true).hint("A trade offer, new zone or live search hit shows a line in one strip by the icon row. The icons never move.\n- The strip sits above the row when the row is low on the screen.\n- Click a line's icon for its card, or its x to close it."),
         Row::pick("stay", "Messages stay", dock("messageSeconds"), 30, woke_options::numbers(&[(10, "10 seconds"), (30, "30 seconds"), (60, "1 minute"), (300, "5 minutes")])).drop().off(move |see| see.get(&peeks) == false).hint("Each line counts down, then goes. Trade offers follow Trades' own setting."),
@@ -254,8 +260,9 @@ pub fn screen(poe2: bool) -> Page {
     let scans = Data::of(poe2).modules.iter().filter(|m| m.needs.iter().any(|n| n == "ocr"));
     Page::new("").ask("ocr-check", Value::Null)
         .part("Text recognition", vec![Row::note("ocr", "OCR engine")
-            .shown(move |see| { let o = see.get(&ocr()); if o.is_null() { "Checking…".into() } else if o["ok"] == true { "Loads on first use and closes again when idle.".into() } else { o["message"].as_str().unwrap_or("Not available").into() } })
-            .status(move |see| match &see.get(&ocr())["ok"] { Value::Bool(true) => "Ready", Value::Bool(false) => "Problem", _ => "" }.into())])
+            .shown(move |see| { let o = see.get(&ocr()); if o.is_null() { "Checking…".into() } else if o["ok"] == true { String::new() } else { o["message"].as_str().unwrap_or("Not available").into() } })
+            .tells(move |see| if see.get(&ocr())["ok"] == true { "Loads on first use and closes again when idle.".into() } else { String::new() })
+            .status(move |see| match &see.get(&ocr())["ok"] { Value::Bool(true) => "Ready", Value::Bool(false) => "Problem", _ => "" }.into()).tag(move |see| if see.get(&ocr())["ok"] == true { UP } else { DOWN })])
         .part("What reads the screen", scans.map(|m| module(m, poe2)).collect())
 }
 /// A tool's switch.
@@ -264,13 +271,18 @@ pub fn module(m: &'static crate::data::Module, poe2: bool) -> Row {
     Row::switch(format!("on-{id}"), m.name.clone(), by(Doc::All, move |v, _| modules::on(v, poe2, id).into(), move |v, on, _| modules::set(v, id, on == true)), true).tells(move |_| m.about.clone())
 }
 
-pub fn modules_page(poe2: bool) -> Page {
+/// The ready-made sets of them.
+fn start(poe2: bool) -> Row {
     let d = Data::of(poe2);
     let sets: Picks = Rc::new(move |_| d.presets.iter().map(|p| (p.id.as_str().into(), p.name.clone().into())).collect());
     let start = by(Doc::All, move |v, _| json!(modules::active(v, poe2).map(|p| &p.id)), move |v, n, _| if let Some(p) = d.presets.iter().find(|p| n == *p.id) { modules::apply(v, poe2, p) });
+    Row::chips("start", "Start from", start, sets)
+}
+pub fn modules_page(poe2: bool) -> Page {
+    let d = Data::of(poe2);
     let mut p = Page::new("")
-        .part("", vec![Row::chips("start", "Start from", start, sets), Row::buttons("setup", "Setup", vec![ask("Run setup again", "setup-open")])])
-        .hint("A switched-off module keeps its widgets and settings but doesn't load, registers no hotkeys and stops anything it was polling.");
+        .part("", vec![Row::note("setup", "Modules").words("setup").beside(ask("Run setup again", "setup-open")).hint("A switched-off module keeps its widgets and settings but doesn't load, registers no hotkeys and stops anything it was polling.")]).dress(Dress::Line)
+        .part("Start from", vec![start(poe2)]).dress(Dress::Tools);
     for g in &d.module_groups {
         let mut rows: Vec<Row> = d.modules.iter().filter(|m| m.group == g.id && !m.opt).map(|m| module(m, poe2).shown(move |see| {
             let n = modules::placed(see.all(), m);
@@ -278,7 +290,7 @@ pub fn modules_page(poe2: bool) -> Page {
             format!("{} · {}", m.about, match n { 0 => "no widget placed".into(), 1 => "1 widget".into(), n => format!("{n} widgets") })
         }).status(move |see| if !modules::on(see.all(), poe2, &m.id) { "Off" } else if g.id == "apt" { "On" } else if modules::runs(see.all(), poe2, m) { "Running" } else { "Not placed" }.into())).collect();
         if g.id == "economy" { rows.extend(stash(poe2)) }
-        p = p.part(g.label.clone(), rows);
+        p = p.part(g.label.clone(), rows).dress(Dress::Tools);
     }
     let needs = |label: &'static str, need: &'static [&'static str], used: &'static str, none: &'static str| {
         let who = move |see: &See| need.iter().flat_map(|n| modules::needing(see.all(), see.poe2, n)).map(|m| m.name.as_str()).collect::<Vec<_>>();
@@ -290,7 +302,7 @@ pub fn modules_page(poe2: bool) -> Page {
         needs("poe.ninja refresh every 10 min", &["poll"], "Needed by", "Off; prices still load when you price check"),
         needs("Saved price snapshots", &["poll", "prices"], "Used by", "Nothing is written to price history"),
         needs("OCR worker", &["ocr"], "Loads on first use by", "Never loaded"),
-    ]).part("Panels", vec![Row::key("hide-all", "Hide all toolkit panels", all("woke.hideAllHotkey")).hint("Press once to hide every panel, again to bring them back.\n- For clearing the screen: panels never take clicks while the game has focus.")])
+    ]).dress(Dress::Tools).part("", vec![Row::key("hide-all", "Hide all toolkit panels", all("woke.hideAllHotkey")).hint("Press once to hide every panel, again to bring them back.\n- For clearing the screen: panels never take clicks while the game has focus.")]).dress(Dress::Line)
 }
 /// Net worth: it reads the stash, so it's asked first.
 pub fn stash(poe2: bool) -> Vec<Row> {
@@ -299,7 +311,7 @@ pub fn stash(poe2: bool) -> Vec<Row> {
     let mut rows = vec![
         Row::switch("stash", "Net worth", app("stashReader"), true).no_reset().words("stash reader").sure("Turn on the stash reader?", TERMS).off(forced)
             .shown(move |see| if forced(see) { "Reads your stash tabs. Kept on by personal.flag." } else if reads(see) { "Reads your stash tabs (PoE 1) and sales once you sign in. Unofficial." } else { "Reads your stash tabs. Unofficial, see the note when you turn it on." }.into()),
-        sign_in().when(reads),
+        sign_in().when(reads).over("Stash reader"),
     ];
     if poe2 { rows.extend(sync()) }
     rows.push(Row::buttons("experimental", "Experimental settings", vec![button("Hide", Do::Change(Doc::App, Rc::new(|v, _| v["experimental"] = false.into())))]).when(move |see| see.on(&app("experimental")) && !forced(see)));
@@ -313,9 +325,10 @@ pub fn sync() -> Vec<Row> {
     let syncs = move |see: &See| reads(see) && see.on(&app("poe2StashSync"));
     let kinds: Picks = Rc::new(|see| each(&see.get(&asked(SYNC_KINDS))["options"]).map(|o| (o["key"].clone(), text(&o["label"]).to_string().into())).collect());
     vec![
-        Row::switch("sync", "PoE 2 stash sync", app("poe2StashSync"), false).when(reads).words("experimental public tabs").status(|_| "experimental".into())
+        Row::switch("sync", "PoE 2 stash sync", app("poe2StashSync"), false).when(reads).words("experimental public tabs").status(|_| "experimental".into()).tag(|_| WARN)
             .sure("Turn on PoE 2 stash sync?", "- It reads your **public** PoE 2 stash tabs through the trade site. Only public tabs are read: private ones are never counted.\n- Items in public tabs are visible to buyers and sell at the tab's price note.\n- It uses part of the same trade site allowance as price checks (at most a third, and it waits while a price check runs).\n- It is experimental: totals may be incomplete for a big stash.")
             .shown(move |see| if syncs(see) { "Net worth reads your public PoE 2 tabs from the trade site, between maps at most once an hour." } else { "Net worth in PoE 2 can count your public tabs, read from the trade site." }.into()),
+        Row::buttons("sync-now", "Read my stash", vec![button("Read my stash now", Do::At("woke-net-worth", "holdings", "first-read"))]).when(syncs).hint("Opens Net worth, which shows how far it is. Then you pick which tabs count."),
         Row::many("sync-out", "Leave out of the sync", app("poe2StashExclude"), kinds).when(syncs).hint("Left out: not searched, read or counted. It saves trade requests."),
     ]
 }
@@ -392,7 +405,9 @@ pub fn install(_: bool) -> Page {
     let restart = move |waits: fn(&See) -> bool| ask("Restart now", "app-restart").when(move |see| waits(see) && restarts(see));
     Page::new("").ask("setup-prefs", Value::Null).ask("rollback-state", Value::Null)
         .part("Updates", vec![
-            Row::note("version", "Version").words("check for updates").status(|see| match text(&see.facts()["update"]["text"]) { "" => text(&see.docs.app["version"]).into(), u => format!("{} · {u}", text(&see.docs.app["version"])) })
+            Row::note("version", "Version").words("check for updates").status(|see| text(&see.facts()["update"]["text"]).trim_end_matches('.').into())
+                .tag(|see| { let u = &see.facts()["update"]; if text(&u["text"]).starts_with("Up to date") { UP } else if u["checking"] == true || text(&u["text"]).starts_with("Checking") || text(&u["text"]).starts_with("Downloading") { DIM } else if text(&u["text"]).starts_with("Couldn't") { WARN } else { ACCENT } })
+                .before(|see| text(&see.docs.app["version"]).into())
                 .beside(ask("Install now", "update-install").main().when(|see| see.facts()["update"]["install"] == true))
                 .beside(button("Release page", Do::Ask("update-page", Value::Null)).when(|see| !text(&see.facts()["update"]["url"]).is_empty()))
                 .beside(ask("Check now", "update-check").off(|see| see.facts()["update"]["checking"] == true)),
@@ -402,19 +417,21 @@ pub fn install(_: bool) -> Page {
                 .beside(ask("Try again", "rollback-start").when(move |see| phase(see) == "failed"))
                 .beside(ask("Go back", "rollback-start").when(move |see| phase(see) == "idle")),
             Row::note("skip", "Skipping a version").when(move |see| !text(&back(see)["skip"]).is_empty() && ["idle", "failed"].contains(&phase(see).as_str())).shown(move |see| format!("{}. Updates resume from the next version", text(&back(see)["skip"]))).beside(ask("Undo", "rollback-undo-skip")),
-            Row::switch("auto", "Update automatically", app("autoUpdate"), true).off(move |see| !updates(see)).shown(move |see| if updates(see) { "Downloads in the background. Installs when you open the app, when Path of Exile is closed, or when you quit." } else { "This copy updates by hand (portable or development build)." }.into()),
+            Row::switch("auto", "Update automatically", app("autoUpdate"), true).off(move |see| !updates(see)).shown(move |see| if updates(see) || see.docs.app["canAutoUpdate"].is_null() { "" } else { "This copy updates by hand (portable or development build)." }.into())
+                .tells(move |see| if updates(see) { "Downloads in the background. Installs when you open the app, when Path of Exile is closed, or when you quit.".into() } else { String::new() }),
             Row::switch("playing", "Restart to update while playing", app("updateWhilePlaying"), false).when(updates).off(move |see| !prefs("autoUpdate")(see)).hint("Installs a ready update after 3 minutes without using the overlay. The game keeps running; timers and pinned panels start again."),
         ])
         .part("Game", vec![Row::pick("game", "Game", app("game"), "auto", picks(&[("auto", "Auto"), ("poe1", "PoE 1"), ("poe2", "PoE 2")])).no_reset().beside(restart(game_waits))
             .shown(move |see| if game_waits(see) { "Takes effect after a restart." } else { "Auto follows the game you start. PoE 2 support is early: most tools are hidden there." }.into())]).when(prefs("experimental"))
         .part("Windows", vec![Row::switch("login", "Start with Windows", app("openAtLogin"), false).off(move |see| !prefs("canOpenAtLogin")(see))])
         .part("Drawing", vec![Row::switch("card", "Use the graphics card", app("gpuDrawing"), false).beside(restart(card_waits))
-            .shown(move |see| if card_waits(see) { if restarts(see) { "Takes effect after a restart." } else { "Takes effect when the development build restarts." } } else { "For the tools that aren't native yet: everything else always uses it. Off by default, as the game needs the card. Turn it on if your processor is slow." }.into())])
+            .shown(move |see| if card_waits(see) { if restarts(see) { "Takes effect after a restart." } else { "Takes effect when the development build restarts." } } else { "" }.into())
+            .tells(move |see| if card_waits(see) { String::new() } else { "For the tools that aren't native yet: everything else always uses it. Off by default, as the game needs the card. Turn it on if your processor is slow.".into() })])
         .part("When something breaks", vec![
             Row::switch("crash", "Offer to report a crash", app("crashPrompt"), true).hint("After a crash, the next start asks whether to open a ready-made report. Nothing is sent by itself."),
             Row::buttons("crashes", "Crash reports folder", vec![ask("Open folder", "crash-folder")]),
-            Row::buttons("report", "Report an issue", vec![ask("Report an issue…", "report")]).hint("A bug or an idea. Opens a pre-filled GitHub issue in your browser; nothing is sent by itself."),
-            Row::buttons("discord", "Discord", vec![link("Join the Discord", DISCORD)]).hint("Ask questions and share ideas with other players. Opens in your browser."),
+            Row::buttons("report", "Report an issue", vec![ask("Report an issue…", "report").sign('\u{f188}')]).hint("A bug or an idea. Opens a pre-filled GitHub issue in your browser; nothing is sent by itself."),
+            Row::buttons("discord", "Discord", vec![link("Join the Discord", DISCORD).sign('\u{f086}')]).hint("Ask questions and share ideas with other players. Opens in your browser."),
         ])
         .part("Setup", vec![Row::buttons("setup", "Setup window", vec![ask("Open setup again", "setup-open")]).hint("The first-run guide: finds the game log and picks modules. Opens as its own window.")])
 }
@@ -422,8 +439,8 @@ pub fn performance(_: bool) -> Page {
     let more = look_switch("woke.perfAdvanced", false);
     let m = more.clone();
     Page::new("").ask("perf-stats", Value::Null).part("", vec![
-        Row::note("health", "Health").shown(|see| says::health(&see.get(&asked("perf-stats")))),
-        Row::switch("more", "Advanced", more, false).no_reset().shown(|_| "Startup, timings, processor use and memory of this session".into()),
+        Row::switch("more", "Advanced", more, false).no_reset().shown(|see| says::health(&see.get(&asked("perf-stats")))).tag(|see| says::light(&see.get(&asked("perf-stats")))),
+    ]).dress(Dress::Light).part("", vec![
         Row::block("report", "This session", |see| says::report(&see.get(&asked("perf-stats")))).when(move |see| see.on(&m)).hint("Updates every few seconds while this page is open. \"p95\" is the slowest of the usual cases (95th percentile of the last 50). To share the numbers, copy them."),
     ])
 }
@@ -436,23 +453,45 @@ pub fn debug(_: bool) -> Page {
 pub fn about(poe2: bool) -> Page {
     let names = Data::of(poe2).patrons.join(" · ");
     Page::new("").ask("setup-prefs", Value::Null)
-        .part("Woke PoE Trade", vec![
-            Row::note("version", "Version").status(|see| text(&see.docs.app["version"]).into()).beside(button("Updates", Do::Page("install"))).shown(|_| "Built on Awakened PoE Trade by SnosMe. Unofficial fan project, not affiliated with or endorsed by Grinding Gear Games.".into()),
-            Row::buttons("links", "Links", vec![link("Release notes", "https://github.com/guybnd/woke-poe-trade/releases"), ask("Report an issue", "report"), link("Join the Discord", DISCORD), ask("Crash reports folder", "crash-folder"), link("Awakened PoE Trade", "https://github.com/SnosMe/awakened-poe-trade")]),
-            Row::buttons("contact", "Contact @whec", vec![link("r/pathofexile Discord", "https://discord.gg/pathofexile")]),
-        ])
-        .part("Awakened PoE Trade supporters", vec![
-            Row::buttons("patreon", "This toolkit is built on Awakened PoE Trade. These people keep it going on Patreon:", vec![link("Patreon", "https://patreon.com/awakened_poe_trade")]),
-            Row::note("names", names),
-        ])
+        .part("", vec![Row::own("app", "", |see, hands, _, _| about_block(see, hands))])
+        .part("Awakened PoE Trade supporters", vec![Row::own("names", "", move |_, hands, _, _| {
+            div().flex().flex_col().gap(px(8.)).w_full().body(SM).child(div().flex().items_center().gap(px(12.)).child(picture("peepoLove2x.webp", 32.))
+                .child(div().flex().flex_wrap().text_color(DIM).child("This toolkit is built on Awakened PoE Trade. These people keep it going on\u{a0}").child(says_link("patreon", "Patreon", Do::Link("https://patreon.com/awakened_poe_trade".into()), hands).text_color(ACCENT)).child(":")))
+                .child(div().line_height(relative(1.6)).text_color(FG).child(names.clone())).into_any_element()
+        })])
+}
+/// Words that do something, underlined under the mouse.
+fn says_link(id: &'static str, words: &'static str, act: Do, hands: &Hands) -> gpui::Stateful<gpui::Div> {
+    let act_on = hands.act.clone();
+    div().placed(id).relative().flex_none().cursor_pointer().reach().children(word(|| words)).child(words).hover(|s| s.underline()).on_click(move |_, w, cx| act_on(act.clone(), words, w, cx))
+}
+/// The app's picture, name and version, and where to find out more.
+fn about_block(see: &See, hands: &Hands) -> AnyElement {
+    let lined = |id, words, act: Do| says_link(id, words, act, hands).border_b_1().border_color(FG);
+    let icon_id = see.all()["appIcon"].as_str().filter(|i| !i.is_empty()).unwrap_or("eternal-orb").to_string();
+    let act = hands.act.clone();
+    let version = text(&see.docs.app["version"]).to_string();
+    div().flex().flex_col().items_center().w_full().pt(px(8.)).pb(px(24.)).body(MD).text_color(FG)
+        .child(picture(&format!("app-icons/{icon_id}.png"), 48.)).child(div().text_size(LG).child("Woke PoE Trade")).child(div().relative().children(word(|| version.clone())).child(format!("Version {version}")))
+        .child(div().flex().text_color(DIM).child("Built on\u{a0}").child(says_link("apt", "Awakened PoE Trade", Do::Link("https://github.com/SnosMe/awakened-poe-trade".into()), hands).border_b_1().border_color(DIM)).child("\u{a0}by SnosMe"))
+        .child(div().text_color(DIM).text_center().child("Unofficial fan project, not affiliated with or endorsed by Grinding Gear Games"))
+        .child(div().flex().flex_wrap().justify_center().gap(px(8.)).pt(px(2.)).child(lined("notes", "Release notes", Do::Link("https://github.com/guybnd/woke-poe-trade/releases".into()))).child(lined("report", "Report a bug on GitHub", Do::Ask("report", Value::Null)))
+            .child(lined("discord", "Join the Discord", Do::Link(DISCORD.into()))).child(lined("crashes", "Crash reports folder", Do::Ask("crash-folder", Value::Null))))
+        .child(bevel("updates").mt(px(24.)).reach().children(word(|| "Updates")).child("Updates").child(icon('\u{f061}', XS)).on_click(move |_, w, cx| act(Do::Page("install"), "Updates", w, cx)))
+        .child(div().pt(px(32.)).child("Contact me on the r/pathofexile Discord,")).child(div().num(MD).text_color(DIM).child("@whec"))
+        .child(div().flex().items_center().gap(px(6.)).pt(px(4.)).child(picture("dc_reddit.png", 32.)).child(lined("reddit", "r/pathofexile", Do::Link("https://discord.gg/pathofexile".into())))).into_any_element()
+}
+fn thanks(words: &'static str) -> AnyElement {
+    div().flex().items_center().gap(px(12.)).w_full().p(px(12.)).bg(ACCENT_SOFT).border_1().border_color(LINE).rounded(px(3.)).child(picture("peepoLove2x.webp", 40.))
+        .child(div().flex_1().min_w_0().body(MD).line_height(relative(1.5)).text_color(FG).child(div().label(LG).text_color(ACCENT).child("Thank you, exiles")).child(words)).into_any_element()
 }
 pub fn credits(poe2: bool) -> Page {
-    let mut p = Page::new("").part("Thank you, exiles", vec![Row::note("thanks", "Path of Exile has one of the most generous communities in gaming. The people below build tools, run sites, dig through game data and write guides on their own time, mostly for free, and this toolkit stands on their work. If one of these projects helps you, go tell them, star the repo or support them. Stay sane, exile.")]);
+    let mut p = Page::new("").part("", vec![Row::own("thanks", "", |_, _, _, _| thanks("Path of Exile has one of the most generous communities in gaming. The people below build tools, run sites, dig through game data and write guides on their own time, mostly for free, and this toolkit stands on their work. If one of these projects helps you, go tell them, star the repo or support them. Stay sane, exile."))]);
     for g in each(&Data::of(poe2).credits) {
         p = p.part(text(&g["title"]).to_string(), each(&g["credits"]).map(|c| {
             let (use_, licence) = (text(&c["use"]).to_string(), text(&c["license"]).to_string());
             Row::buttons(format!("credit-{}", text(&c["name"])), text(&c["name"]).to_string(), vec![button("Open", Do::Link(text(&c["url"]).to_string().into()))]).shown(move |_| use_.clone()).status(move |_| licence.clone())
-        }).collect());
+        }).collect()).dress(Dress::Links);
     }
     let notices = || asked("licences");
     p.part("Licence texts", vec![

@@ -2,7 +2,7 @@
 use crate::feature::{Atlas, Do, Shown};
 use crate::loadout::{Thread, costs, priced, thread_art, thread_item};
 use crate::model::Model;
-use gpui::{AnyElement, App, Div, IntoElement, RenderImage, SharedString, div, prelude::*, px};
+use gpui::{AnyElement, App, Div, IntoElement, Pixels, RenderImage, SharedString, div, prelude::*, px};
 use std::collections::HashMap;
 use std::sync::Arc;
 use woke_builds::passives::{Kind, Node};
@@ -26,7 +26,8 @@ pub fn unit(maps: u64, fights: u64) -> &'static str { match (maps, fights) { (_,
 /// Without the "The" most mechanics start with.
 pub fn short(mechanic: &str) -> &str { mechanic.strip_prefix("The ").unwrap_or(mechanic) }
 
-pub fn price(chaos: f64, r: &Rates) -> Div { window_price(&r.price(chaos), f32::from(SM), false).num(SM) }
+/// As big as the words it is among.
+pub fn price(chaos: f64, r: &Rates, size: Pixels) -> Div { window_price(&r.price(chaos), f32::from(size), false).num(size) }
 
 /// A type's picture alone, or in its mechanic's colour (`edged`).
 pub fn thread_picture(kind: &str, size: f32) -> AnyElement {
@@ -45,7 +46,7 @@ pub fn named(i: &Item) -> Named { Named::new(i.name.to_string()).kind(Some(i.kin
 /// What a Thread costs, for as many as it takes, and what its tooltip shows.
 pub fn thread_tip(t: &Thread, s: &Shown) -> (Option<f64>, Named) {
     match thread_item(&t.kind, items(s)) {
-        Some(i) => { let all = i.chaos * f64::from(t.count); (Some(all), named(i).note(format!("{} × {} = {}", t.count, s.rates.price(i.chaos), s.rates.price(all)))) }
+        Some(i) => { let all = i.chaos * f64::from(t.count); (Some(all), named(i).count(f64::from(t.count)).note(format!("{} × {} = {}", t.count, s.rates.price(i.chaos), s.rates.price(all)))) }
         None => (None, Named::new(format!("{} Thread", t.kind)).note(format!("{} per map · no poe.ninja price yet", t.count))),
     }
 }
@@ -55,7 +56,7 @@ pub fn cost_lines(text: &str, s: &Shown) -> Vec<Line> {
     let all = costs(text);
     let found = priced(&all, items(s));
     all.iter().zip(found).map(|(c, i)| Line {
-        count: c.count, name: i.map_or(c.name.clone(), |i| i.name.to_string()).into(), chaos: i.map(|i| i.chaos * f64::from(c.count)), named: i.map_or_else(|| Named::new(c.name.clone()), named), known: i.is_some(),
+        count: c.count, name: i.map_or(c.name.clone(), |i| i.name.to_string()).into(), chaos: i.map(|i| i.chaos * f64::from(c.count)), named: i.map_or_else(|| Named::new(c.name.clone()), named).count(f64::from(c.count)), known: i.is_some(),
     }).collect()
 }
 pub fn map_cost(st: &crate::strategies::Strategy, s: &Shown) -> Option<f64> { crate::loadout::map_cost(&st.costs, &st.threads, items(s)) }

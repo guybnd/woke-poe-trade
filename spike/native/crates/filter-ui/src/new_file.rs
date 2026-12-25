@@ -20,7 +20,7 @@ pub fn new_file(name: SharedString, poe2: bool, on_dock: bool, act: On<bool>) ->
     let (later, done) = (act.clone(), act);
     let press = |act: On<bool>, v: bool| move |_: &gpui::ClickEvent, w: &mut Window, cx: &mut App| act(v, w, cx);
     let cell = |lit: bool, sign: char| div().flex().flex_none().items_center().justify_center().size(px(26.)).border_1().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { ACCENT } else { DIM }).when(lit, |d| d.shadow(vec![shadow(0., 0., 0., 2., ca(0xc8a565, 0.25), false)])).child(icon(sign, SM));
-    div().placed("new-file").occlude().w(px(400.)).flex().flex_col().bg(woke_ui::theme::POPUP).border_1().border_color(ACCENT).rounded(px(4.)).num(MD).text_color(FG).shadow(vec![shadow(0., 8., 30., 0., ca(0, 0.8), false)])
+    div().placed("new-file").occlude().w(px(400.)).flex().flex_col().bg(woke_ui::theme::POPUP).border_1().border_color(ACCENT).rounded(px(4.)).body(MD).text_color(FG).shadow(vec![shadow(0., 8., 30., 0., ca(0, 0.8), false)])
         .child(div().px(px(12.)).py(px(8.)).label(LG).text_color(ACCENT).child("Finish this in game"))
         .child(div().flex().flex_col().gap(px(12.)).p(px(12.))
             .child(format!("Your filter is saved, but {game} can't see a new filter until you reload its list. You do this once for each new filter."))

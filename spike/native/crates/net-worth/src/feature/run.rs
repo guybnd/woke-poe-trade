@@ -14,10 +14,12 @@ use woke_sessions::saved::rows;
 pub(super) const LOOKBACK: i64 = 6 * 3_600_000;
 /// Stop waits this long for its last read of the stash.
 const READ_WAIT: i64 = 90_000;
+/// PoE 2's sync takes minutes: price checks go first.
+const SYNC_WAIT: i64 = 5 * 60_000;
 const MOST_DAYS: usize = 60;
 
 /// Stop, step by step: your stash is read once more, then what you have at Faustus.
-pub(super) struct Stop { pub id: String, pub key: Key, pub at: i64, pub phase: Phase, until: i64 }
+pub(super) struct Stop { pub id: String, pub key: Key, pub at: i64, pub phase: Phase, until: i64, /** PoE 2: the background said whether a sync is under way. */ pub asked: bool }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase { Stash, Listings }
 /// What the log says of a stretch.
@@ -32,6 +34,12 @@ fn spent_in(w: &Where, from: i64, to: i64) -> Spent {
     let n = |l: &[i64]| l.iter().filter(|at| **at >= from && **at <= to).count() as f64;
     Spent { time: crate::marks::time_in(&w.until(to), from, to), maps: n(&w.maps), fights: n(&w.fights) }
 }
+/// PoE 2: what sold since the last sync is still in what that counted.
+pub fn counted_sales(all: &[Sale], poe2: bool, last: Option<i64>) -> std::borrow::Cow<'_, [Sale]> {
+    let last = last.unwrap_or(0);
+    if !poe2 || all.iter().all(|s| s.at <= last) { all.into() } else { all.iter().filter(|s| s.at <= last).cloned().collect::<Vec<_>>().into() }
+}
+fn sales_of(b: &super::files::Book) -> std::borrow::Cow<'_, [Sale]> { counted_sales(&b.sales.list, b.poe2, b.full.as_ref().and_then(|f| f.two.points.as_ref()?.last()).map(|p| p.at)) }
 /// Any item is asked for by its name alone.
 fn by_name(book: &PriceBook, name: &str) -> Option<f64> { book.worth(name).or_else(|| ["DIVINATION_CARD", "GEM", "UNIQUE", "CAPTURED_BEAST"].iter().find_map(|ns| book.by_name(ns, name)).map(|r| r.chaos)).filter(|c| *c > 0.) }
 
@@ -45,16 +53,18 @@ pub fn kit_price(worth: Option<&Worth>, book: &PriceBook, key: Option<&str>, nam
 impl NetWorth {
     fn id(&mut self, now: i64) -> String { self.ids += 1; format!("{}{}", base36(now), base36(self.ids)) }
     pub(super) fn runs(&self) -> Option<&Runs> { self.books.first()?.full.as_ref().filter(|f| f.runs.ready()).map(|f| &**f.runs.get()) }
-    fn points(&self) -> Vec<ledger::Point> { self.books.first().and_then(|b| b.full.as_ref()).map_or(vec![], |f| f.ledger.get().points.clone()) }
+    fn points(&self) -> Vec<ledger::Point> { self.books.first().and_then(|b| Some(b.full.as_ref()?.line(b.poe2).into_owned())).unwrap_or_default() }
+    fn poe2(&self) -> bool { self.books.first().is_some_and(|b| b.poe2) }
 
-    pub(super) fn has_points(&self) -> bool { self.books.first().and_then(|b| b.full.as_ref()).is_some_and(|f| !f.ledger.get().points.is_empty()) }
+    pub(super) fn has_points(&self) -> bool { self.books.first().is_some_and(|b| b.full.as_ref().is_some_and(|f| if b.poe2 { f.two.points.as_ref().is_some_and(|p| !p.is_empty()) } else { !f.ledger.get().points.is_empty() })) }
 
     /// The log between two times. None: there is none.
     fn spent(&self, from: i64, to: i64, cx: &Cx<Self>) -> Option<Spent> {
-        let seen = &self.seen[0];
+        let poe2 = self.poe2();
+        let seen = &self.seen[poe2 as usize];
         if seen.read && seen.from <= from - LOOKBACK { return Some(spent_in(&seen.at, from, to)) }
         let mut w = Where::new(from - LOOKBACK);
-        for l in read_log(&cx.ask("game-log-range", &json!({ "from": from - LOOKBACK, "to": to, "sessions": true })).ok()?, false)? { w.hear(&self.rules[0], &l) }
+        for l in read_log(&cx.ask("game-log-range", &json!({ "from": from - LOOKBACK, "to": to, "sessions": true })).ok()?, poe2)? { w.hear(&self.rules[poe2 as usize], &l) }
         Some(spent_in(&w, from, to))
     }
     /// The maps Sessions kept from its first day to its last, oldest first. The
@@ -73,16 +83,18 @@ impl NetWorth {
         let last = woke_clock::day_key(end);
         if days.len() <= MOST_DAYS && !days.contains(&last) { days.push(last) }
         let read = |c: &str, k: &str| cx.ask("doc-get", &json!({ "collection": c, "key": k })).ok().and_then(|t| serde_json::from_str(&t).ok()).map_or(vec![], rows::<MapRun>);
+        // Sessions' files, by game.
+        let game = if self.poe2() { "-poe2" } else { "" };
         let mut by: IndexMap<String, MapRun> = IndexMap::new();
-        for m in days.iter().flat_map(|k| read("map-history", k)).chain(read("session-story", "recent-maps")) {
+        for m in days.iter().flat_map(|k| read(&format!("map-history{game}"), k)).chain(read(&format!("session-story{game}"), "recent-maps")) {
             if by.get(&m.key).is_none_or(|was| m.left_at >= was.left_at) { by.insert(m.key.clone(), m); }
         }
-        let r = &self.rules[0];
+        let r = &self.rules[self.poe2() as usize];
         let mut out: Vec<MapRun> = by.into_values().filter(|m| !r.is_skipped(&m.name) && !r.is_logbook_run(&m.key) && m.left_at > run.start_at && m.entered_at <= end).collect();
         out.sort_by_key(|m| m.entered_at);
         out
     }
-    pub(super) fn outside(&self, run: &Run) -> outside::Sums { self.books.first().map_or(Default::default(), |b| outside::of(run, &b.sales.list, &self.sale_rates).sums()) }
+    pub(super) fn outside(&self, run: &Run) -> outside::Sums { self.books.first().map_or(Default::default(), |b| outside::of(run, &sales_of(b), &self.sale_rates).sums()) }
 
     /// What a run that is over keeps. The log and Sessions' files may be gone since: it never loses what it had.
     fn finish(&self, run: Run, cx: &Cx<Self>) -> Run {
@@ -120,7 +132,7 @@ impl NetWorth {
     /// The dock's number and the search's answer for the run going on.
     pub(super) fn run_glance(&mut self, cx: &mut Cx<Self>) {
         let now = self.now();
-        let Some(b) = self.books.first().filter(|b| !b.poe2) else { return };
+        let Some(b) = self.books.first() else { return };
         let (league, run) = (b.league.to_string(), self.runs().and_then(|r| r.live.clone()));
         let g = run.map(|run| {
             let points = self.points();
@@ -136,7 +148,7 @@ impl NetWorth {
     }
 
     fn relive(&self, run: &mut Run, cx: &Cx<Self>) -> bool {
-        let w = self.books.first().and_then(|b| b.full.as_ref()?.worth.clone());
+        let w = self.books.first().and_then(|b| b.full.as_ref()).and_then(|f| f.two.shown.as_ref().and_then(|x| x.worth.clone()).or(f.worth.clone()));
         run.relive(&|key, name| kit_price(w.as_deref(), cx.prices(), key, name))
     }
 
@@ -159,10 +171,13 @@ impl NetWorth {
     // ---- start ----
 
     pub(super) fn begin(&mut self, name: String, at: Option<i64>, kit: Option<Vec<Cost>>, craft: bool, cx: &mut Cx<Self>) {
-        if self.starting || self.stop.is_some() || cx.played().poe2() { return }
+        if self.starting || self.stop.is_some() { return }
+        let poe2 = self.poe2();
         let Some(f) = self.open(cx) else { return };
         if !f.runs.ready() { return self.tell("Couldn't read your saved runs. Try again", None, cx) }
-        let Some(at) = at.or_else(|| f.ledger.get().points.last().map(|p| p.at)) else { return self.tell("Read your stash first: a run starts from a read", None, cx) };
+        let Some(at) = at.or_else(|| f.line(poe2).last().map(|p| p.at)) else { return self.tell(if poe2 { "Sync your tabs first: a run starts from a sync" } else { "Read your stash first: a run starts from a read" }, None, cx) };
+        // What is priced in PoE 2 is in the tabs, and counted there: nothing is up beside them.
+        if poe2 { self.started(name, at, kit, craft, None, cx); return self.show(cx) }
         self.starting = true;
         let key = self.whose(cx);
         let read = self.asks(cx).map(|(c, account)| (c, account, key.1.clone()));
@@ -171,12 +186,12 @@ impl NetWorth {
         cx.later(Lane::Aside, move || read.and_then(|(c, a, l)| site::own(&c, &a, &l, 0, now, false)), move |read, me, cx| {
             me.starting = false;
             if me.whose(cx) != key { return me.show(cx) }
-            me.started(name, at, kit, craft, read, cx);
+            me.started(name, at, kit, craft, Some(read), cx);
             me.show(cx);
         });
         self.show(cx);
     }
-    fn started(&mut self, name: String, at: i64, kit: Option<Vec<Cost>>, craft: bool, read: Result<listed::Read, String>, cx: &mut Cx<Self>) {
+    fn started(&mut self, name: String, at: i64, kit: Option<Vec<Cost>>, craft: bool, read: Option<Result<listed::Read, String>>, cx: &mut Cx<Self>) {
         let now = self.now();
         let Some(f) = self.open(cx) else { return };
         let (doc, diffs, league) = ((**f.runs.get()).clone(), f.ledger.get().diffs.clone(), self.books[0].league.clone());
@@ -190,17 +205,18 @@ impl NetWorth {
         run.costs = costs.into_iter().map(|c| Cost { id: self.id(now), ..c }).collect();
         // What the last one left outside the stash isn't this one's.
         if let Some(last) = doc.live.as_ref().or(doc.done.first()) && !doc.all().any(|r| r.carried_from.as_deref() == Some(&last.id)) {
-            let (held, sales) = outside::left_over(&last.with_gap(&diffs, at), &self.books[0].sales.list, &self.sale_rates);
+            let (held, sales) = outside::left_over(&last.with_gap(&diffs, at), &sales_of(&self.books[0]), &self.sale_rates);
             (run.carried, run.carried_sales, run.carried_from) = (held, sales, Some(last.id.clone()));
         }
         match read {
-            Ok(read) => {
+            None => {}
+            Some(Ok(read)) => {
                 run.start_listings = outside::at_start(&read.listings, &known, at);
                 let after: Vec<Sale> = read.listings.iter().filter(|l| l.at > at).cloned().collect();
                 if !after.is_empty() { run.faustus = Some(listed::Read { at: read.at, listings: after, more: false }) }
                 self.merge(&league, read, cx);
             }
-            Err(e) => {
+            Some(Err(e)) => {
                 run.start_listings = outside::at_start(&[], &known, at);
                 self.tell(&format!("Started without your Faustus listings: {e}"), None, cx);
             }
@@ -219,7 +235,8 @@ impl NetWorth {
         let Some(run) = self.runs().and_then(|r| r.live.as_ref()) else { return };
         let now = self.now();
         let (id, key) = (run.id.clone(), self.whose(cx));
-        self.stop = Some(Stop { id: id.clone(), key, at: now, phase: Phase::Stash, until: now + READ_WAIT });
+        self.stop = Some(Stop { id: id.clone(), key, at: now, phase: Phase::Stash, until: now + if self.poe2() { SYNC_WAIT } else { READ_WAIT }, asked: false });
+        if self.poe2() { self.ask_two(true, cx); return self.show(cx) }
         cx.ask_later(Lane::Aside, "stash-reader-read", Value::Null, move |said, me, cx| {
             if !me.stop.as_ref().is_some_and(|s| s.id == id && s.phase == Phase::Stash) { return }
             let last = |why: &str| format!("Stopped on the last stash read: {why}");
@@ -246,8 +263,43 @@ impl NetWorth {
     /// The last read of the stash took too long.
     pub(super) fn end_waited(&mut self, now: i64, cx: &mut Cx<Self>) {
         if !self.stop.as_ref().is_some_and(|s| s.phase == Phase::Stash && s.until <= now) { return }
+        if self.poe2() { return self.end_on_last("the sync took too long", cx) }
         self.tell("Stopped on the last stash read: the read took too long", None, cx);
         self.listings_of_end(None, cx);
+    }
+    /// PoE 2: the last sync is in, or there is none to wait for.
+    pub(super) fn end_two(&mut self, cx: &mut Cx<Self>) {
+        let Some((at, true)) = self.stop.as_ref().filter(|s| s.phase == Phase::Stash).map(|s| (s.at, s.asked)) else { return };
+        let Some(f) = self.books.first().filter(|b| b.poe2).and_then(|b| b.full.as_ref()) else { return };
+        let Some(st) = f.two.sync.as_ref().map(|s| s.status.clone()) else { return self.end_on_last("the tabs couldn't be read", cx) };
+        if st.running || f.two.adding.is_some() { return }
+        if let Some(read) = f.two.points.as_ref().and_then(|p| p.last()).map(|p| p.at).filter(|r| *r >= at) { return self.end_at(read, cx) }
+        // Read, and not counted yet.
+        if st.read_at.is_some_and(|r| r >= at) && f.two.owes_point() && st.error.is_none() { return }
+        let why = match (&st.error, st.next_sync_at.filter(|n| *n > self.now())) {
+            (Some(e), _) => e.message.trim_end_matches('.').to_string(),
+            (None, Some(n)) => format!("the next one can start in {} min", (n - self.now() + 59_999) / 60_000),
+            _ => "no new one came".into(),
+        };
+        self.end_on_last(&why, cx)
+    }
+    /// The run ends with the last sync it has. With none since its start there is nothing to end on: it goes on.
+    fn end_on_last(&mut self, why: &str, cx: &mut Cx<Self>) {
+        let Some(start) = self.runs().and_then(|r| r.live.as_ref()).map(|r| r.start_at) else { self.stop = None; return self.show(cx) };
+        let Some(last) = self.points().last().map(|p| p.at).filter(|at| *at > start) else {
+            self.stop = None;
+            self.tell(&format!("The run goes on: nothing was synced since it began, and {why}"), None, cx);
+            return self.show(cx)
+        };
+        self.end_at(last, cx);
+        self.tell(&format!("Stopped as of the sync at {}: {why}", ledger::clock(last)), None, cx);
+    }
+    fn end_at(&mut self, at: i64, cx: &mut Cx<Self>) {
+        let Some(s) = &mut self.stop else { return };
+        (s.at, s.phase) = (at, Phase::Listings);
+        let id = s.id.clone();
+        self.ended(&id, None, cx);
+        self.show(cx)
     }
     pub(super) fn end_due(&self) -> Option<i64> { self.stop.as_ref().filter(|s| s.phase == Phase::Stash).map(|s| s.until) }
     /// `read`: the last one, when the run has it: the run ends with it, else at the press.
@@ -258,15 +310,15 @@ impl NetWorth {
         s.phase = Phase::Listings;
         s.at = read.unwrap_or(s.at).max(start);
         let (id, league, now) = (s.id.clone(), s.key.1.clone(), self.now());
-        cx.later(Lane::Aside, move || asks.and_then(|(c, a)| site::own(&c, &a, &league, start, now, false)), move |read, me, cx| { me.ended(&id, read, cx); me.show(cx) });
+        cx.later(Lane::Aside, move || asks.and_then(|(c, a)| site::own(&c, &a, &league, start, now, false)), move |read, me, cx| { me.ended(&id, Some(read), cx); me.show(cx) });
         self.show(cx);
     }
-    fn ended(&mut self, id: &str, read: Result<listed::Read, String>, cx: &mut Cx<Self>) {
+    fn ended(&mut self, id: &str, read: Option<Result<listed::Read, String>>, cx: &mut Cx<Self>) {
         let Some(s) = self.stop.take_if(|s| s.id == id) else { return };
         if self.whose(cx) != s.key { return self.tell("League changed: the run was not stopped", None, cx) }
         let Some(mut r) = self.runs().cloned() else { return };
         let Some(mut run) = r.live.take_if(|l| l.id == id) else { return };
-        match read { Ok(l) => run.faustus = Some(l), Err(e) => self.tell(&format!("Stopped without your Faustus listings: {e}"), None, cx) }
+        match read { None => {} Some(Ok(l)) => run.faustus = Some(l), Some(Err(e)) => self.tell(&format!("Stopped without your Faustus listings: {e}"), None, cx) }
         run.stopped_at = Some(s.at);
         let run = self.finish(run, cx);
         r.done.insert(0, run);
@@ -275,7 +327,8 @@ impl NetWorth {
         self.run_glance(cx);
         // Its summary opens by itself, unless you're in a map again by now.
         self.summary = Some((id.into(), self.now()));
-        self.change(cx, |w| w["view"] = "runs".into());
+        let view = if self.poe2() { "poe2View" } else { "view" };
+        self.change(cx, |w| w[view] = "runs".into());
         if self.in_field() { self.tell("Run stopped. Its summary is in Net worth › Runs", None, cx) } else if !self.shown { cx.open(KIND, json!({ "tab": "runs" })) }
     }
 

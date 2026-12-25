@@ -117,7 +117,7 @@ fn profit_title(ui: &Ui, o: &OpenRun) -> String {
     let mut all = vec![format!("Stash change {}", exact(ui, t.stash))];
     for (n, text) in [(t.cost, format!("typed costs {}", less(t.cost))), (t.once, format!("once-off {}", less(t.once))), (t.taken_over, format!("typed items' stash change {}", exact(ui, -t.taken_over))), (t.before, format!("sold from before the run {}", less(t.before))),
         (t.edits, format!("your edits {}", exact(ui, t.edits))), (t.manual, format!("added by hand {}", exact(ui, t.manual))), (o.outside.left_out_collected, format!("left-out sales collected {}", less(o.outside.left_out_collected)))] { if n != 0. { all.push(text) } }
-    format!("{}. Profit counts from each stash read.", all.join(", "))
+    format!("{}. Profit counts from each {}.", all.join(", "), if ui.poe2 { "sync of your public tabs" } else { "stash read" })
 }
 /// Up or down; next to nothing is neither.
 fn ink(n: Option<f64>) -> Rgba { tone(n.filter(|n| n.abs() >= 0.05)) }
@@ -129,6 +129,8 @@ pub fn known(v: &NetWorthWindow, ui: &Ui, key: Option<&str>, name: &str) -> Know
 pub fn name_of(held: Option<&super::hold::Known>, key: Option<&str>, name: &str) -> woke_ui::parts::item::Named {
     match key.and_then(|k| held?.line(k)).or_else(|| held?.called(name)) { Some(l) => named(&l.tip, l.frame, l.variant.as_ref()), None => named(words::plain_name(name), -1, None) }
 }
+
+pub fn stop_says(poe2: bool) -> &'static str { if poe2 { "Syncs your public tabs one last time, then shows the summary. When the trade site can't be asked yet, the run ends with the last sync" } else { "Reads your stash one last time and your Faustus listings, then shows the summary" } }
 
 // ---- what you do ----
 
@@ -218,13 +220,13 @@ fn start(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthW
     let line = div().flex().items_center().gap(px(8.))
         .child(well(v.runs.name.read(cx).is_focused(w)).id("run-name").flex().flex_1().min_w_0().items_center().h(woke_ui::look::tall(24.)).px(px(7.)).child(div().flex_1().min_w_0().child(v.runs.name.clone())))
         .child(chip_button("run-craft", craft).child("Crafting").tooltip(tip("A crafting or trading session: no maps; shows what you made, the orbs used and what sold")).on_click(ui.click(|v, _, _| v.runs.craft = !v.runs.craft)))
-        .child(button("run-start").child(if s.starting { "Starting…" } else { "Start" }).tooltip(tip("Reads your Faustus listings (one trade search): what is listed now is from before the run")).when(off, |d| d.opacity(0.5).cursor_default()).when(!off, |d| d.on_click(ui.click(|v, _, cx| v.start_run(cx)))));
+        .child(button("run-start").child(if s.starting { "Starting…" } else { "Start" }).tooltip(tip(if ui.poe2 { "Counts what your public tabs gain from that sync on" } else { "Reads your Faustus listings (one trade search): what is listed now is from before the run" })).when(off, |d| d.opacity(0.5).cursor_default()).when(!off, |d| d.on_click(ui.click(|v, _, cx| v.start_run(cx)))));
     let mut names: Vec<&str> = vec![];
     for r in &s.runs.done { if r.name != "Run" && !names.contains(&&*r.name) && names.len() < 6 { names.push(&r.name) } }
     let from = match at {
-        None => div().child("Refresh your stash once first"),
-        Some(at) if v.hold.more.run_from.is_some() => div().flex().gap(px(4.)).child(format!("From {} ·", when(at, ui.now))).child(link("run-last-read", ACCENT).body(SM).child("use the last read").on_click(ui.click(|v, _, _| v.hold.more.run_from = None))),
-        Some(at) => div().flex().items_center().gap(px(5.)).child(format!("From {}", when(at, ui.now))).child(info("run-from", "The last stash read. To start earlier, click a point on the chart.")),
+        None => div().child(if ui.poe2 { "Sync your tabs once first" } else { "Refresh your stash once first" }),
+        Some(at) if v.hold.more.run_from.is_some() => div().flex().gap(px(4.)).child(format!("From {} ·", when(at, ui.now))).child(link("run-last-read", ACCENT).body(SM).child(if ui.poe2 { "use the last sync" } else { "use the last read" }).on_click(ui.click(|v, _, _| v.hold.more.run_from = None))),
+        Some(at) => div().flex().items_center().gap(px(5.)).child(format!("From {}", when(at, ui.now))).child(info("run-from", if ui.poe2 { "The last sync. To start earlier, click a point on the chart." } else { "The last stash read. To start earlier, click a point on the chart." })),
     };
     let chips = div().flex().flex_wrap().items_center().gap(px(4.)).children(names.iter().map(|n| {
         let to = n.to_string();
@@ -240,7 +242,7 @@ fn start(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthW
         let p = Profit { edits: false, removes: false, ..Profit::read(out, false) };
         let (cid, cname) = (c.id.clone(), c.name.clone());
         let act = ui.does(move |v, a: Ask, _, cx| if let Ask::Out(on) = a { v.leave_kit(cid.clone(), &cname, on, cx) });
-        let (id, of) = (SharedString::from(format!("kit {}", c.id)), known(v, ui, c.key.as_deref(), &c.name));
+        let (id, of) = (SharedString::from(format!("kit {}", c.id)), known(v, ui, c.key.as_deref(), &c.name).count(c.qty));
         let text = SharedString::from(if c.qty == 1. { c.name.clone() } else { format!("{} × {}", js::num(c.qty), c.name) });
         let tag = if out { div().id("tag").body(XS).text_color(DIM).px(px(4.)).border_1().border_dashed().border_color(LINE_STRONG).child("not this run") }
             else { chip(c.live).id("tag").child(if c.live { "live" } else { "typed" }).tooltip(tip(if c.live { "Follows the price while the run goes" } else { "Your price, kept as typed" })) };
@@ -259,7 +261,7 @@ fn card(v: &mut NetWorthWindow, ui: &Ui, r: &Run, w: &mut Window, cx: &mut Conte
     let same = |w: &Option<Arc<Worth>>| w.clone().map(Same);
     let key = (Same(s.runs.clone()), Same(s.ledger.clone()), Same(s.sales.list.clone()), Same(s.rates.clone()), same(&s.worth), s.looked.clone().map(Same), s.hours.time, s.unit, r.id.clone(), ui.now / 60_000);
     let opened = v.runs.open.get(key, || {
-        let open = OpenRun::of(r.clone(), From { points: &s.ledger.points, sales: &s.sales.list, rates: &s.rates, worth: s.worth.as_deref(), shown: s.looked.clone(), time: s.hours.time, now: ui.now });
+        let open = OpenRun::of(r.clone(), From { points: &s.ledger.points, sales: &crate::feature::counted_sales(&s.sales.list, ui.poe2, s.points.last().map(|p| p.at)), rates: &s.rates, worth: s.worth.as_deref(), shown: s.looked.clone(), time: s.hours.time, now: ui.now });
         Opened { flow: Flow::of(&open, s.divine), open, summary: OnceCell::new() }
     });
     let (o, live) = (&opened.open, r.stopped_at.is_none());
@@ -274,7 +276,7 @@ fn card(v: &mut NetWorthWindow, ui: &Ui, r: &Run, w: &mut Window, cx: &mut Conte
     let said = format!("{} → {} · {} · {}", clock(r.start_at), r.stopped_at.map_or("now".into(), clock), span(t.ms), if craft { "Crafting".into() } else { count_label(t.maps, t.fights) });
     let end = if live {
         let off = s.stopping.is_some() || s.reading_listed;
-        button("run-stop").child(match s.stopping { Some(Phase::Stash) => "Reading stash…", Some(Phase::Listings) => "Stopping…", None => "Stop" }).tooltip(tip("Reads your stash one last time and your Faustus listings, then shows the summary")).when(off, |d| d.opacity(0.5).cursor_default()).when(!off, |d| d.on_click(ui.tells(|| Do::Stop))).into_any_element()
+        button("run-stop").child(match s.stopping { Some(Phase::Stash) => if ui.poe2 { "Syncing…" } else { "Reading stash…" }, Some(Phase::Listings) => "Stopping…", None => "Stop" }).tooltip(tip(stop_says(ui.poe2))).when(off, |d| d.opacity(0.5).cursor_default()).when(!off, |d| d.on_click(ui.tells(|| Do::Stop))).into_any_element()
     } else if craft { div().into_any_element() } else { segmented("run-shows", summary, &[(true, "Summary", None, FG), (false, "Details", None, FG)], ui.does(|v, on: bool, _, _| { v.runs.summary = on; v.runs.edit = None })).into_any_element() };
     let back = (!live).then(|| link("runs-back", DIM).child(icon('\u{f053}', px(9.))).child("Runs").on_click(ui.click(|v, _, _| v.runs.open(None, false))));
     let head = div().flex().items_center().gap(px(8.)).children(back).child(name).child(div().min_w_0().truncate().num(XS).text_color(DIM).child(said)).child(div().flex_1()).child(end);
@@ -291,7 +293,7 @@ fn card(v: &mut NetWorthWindow, ui: &Ui, r: &Run, w: &mut Window, cx: &mut Conte
     let time = if craft && s.hours.time == RateTime::Play { RateTime::Hub } else { s.hours.time };
     let spent = o.shown.as_ref().and_then(|x| x.spent);
     hero.push(big("run-hour", per("Per hour"), o.per_hour, Some(if spent.is_some() { format!("Per hour, {}. {EVERYWHERE}", time.left_out()) } else { "Per hour of the whole run: Client.txt not read".into() })));
-    if t.faustus != 0. { hero.push(big("run-total", per("With Faustus"), Some(t.total()), Some("Profit plus what's at Faustus or held outside the stash".into()))) }
+    if t.faustus != 0. { hero.push(big("run-total", per(if ui.poe2 { "With sales" } else { "With Faustus" }), Some(t.total()), Some(if ui.poe2 { "Profit plus what sold, whose currency isn't in your public tabs" } else { "Profit plus what's at Faustus or held outside the stash" }.into()))) }
     if t.left_out != 0. { hero.push(div().id("run-left-out").flex().flex_col().child(caps("Left out")).child(div().num(px(15.)).text_color(DIM).child(ui.money.text(t.left_out))).tooltip(tip("Long shots you left out. None of it counts"))) }
 
     let mut all = vec![head.into_any_element(), div().flex().flex_wrap().items_end().gap_x(px(24.)).gap_y(px(8.)).children(hero).into_any_element()];
@@ -408,7 +410,7 @@ impl Cols<'_> {
         let run = self.run.id.clone();
         let marks = chip_button("before", before).child("before").tooltip(tip(if before { "From before the run: not its profit. Click: it is the run's" } else { "The run's. Click if the item was from before the run" }))
             .on_click(self.ui.tells(move || { let id = id.clone(); Do::Edit { id: run.clone(), keep: false, with: Box::new(move |r| r.sale_marks.entry(id.clone()).or_default().before = Some(!before)) } }));
-        let says = div().id("sold").flex_none().body(XS).text_color(DIM).child(if r.collected { "collected" } else { "sold" }).tooltip(tip(if r.collected { "A stash read saw its currency come in" } else { "Its currency isn't in your stash yet" }));
+        let says = div().id("sold").flex_none().body(XS).text_color(DIM).child(if r.collected { "collected" } else { "sold" }).tooltip(tip(if r.collected { "A stash read saw its currency come in" } else if self.ui.poe2 { "Its currency wasn't seen in your public tabs" } else { "Its currency isn't in your stash yet" }));
         // From before: off the profit once collected. The run's: at Faustus until then.
         let sign = match (r.before, r.collected) { (true, true) => Sign::Out, (false, false) => Sign::In, _ => Sign::None };
         let of = Row::new(format!("sold {}", r.item.id), &r.item.icon, &r.item.one(), Known::of(&r.item, false), sign).is(r.item.stack, r.chaos).edits(What::Sale(r.item.id.clone()), r.out, r.edited);
@@ -416,8 +418,8 @@ impl Cols<'_> {
     }
     fn faustus(&self, o: &OpenRun, w: &mut Window, cx: &mut App) -> Vec<AnyElement> {
         let (ui, run, x) = (self.ui, self.run, &o.outside);
-        let says = info("faustus-info", "Listed at Faustus during the run (your price), and sold but not collected. A sale counts in Profit once its currency is in your stash.").into_any_element();
-        let mut out = vec![self.head(if run.craft() { "Sold" } else { "Faustus" }, Some(says), exact(ui, o.totals.faustus), if o.totals.faustus != 0. { UP } else { DIM })];
+        let says = info("faustus-info", if ui.poe2 { "What sold during the run, as of the last sync. A sale counts in Profit once a sync finds its currency in your public tabs." } else { "Listed at Faustus during the run (your price), and sold but not collected. A sale counts in Profit once its currency is in your stash." }).into_any_element();
+        let mut out = vec![self.head(if run.craft() || ui.poe2 { "Sold" } else { "Faustus" }, Some(says), exact(ui, o.totals.faustus), if o.totals.faustus != 0. { UP } else { DIM })];
         let listed: Vec<&outside::Row> = x.listed.iter().filter(|r| self.keeps(r.out, r.edited)).collect();
         for r in listed.iter().take(self.most(List::Listed)) {
             let old = (ui.now - r.item.at > DAY).then(|| {
@@ -447,10 +449,10 @@ impl Cols<'_> {
         }
         out.extend(self.more(List::Listed, listed.len(), " listed"));
         out.extend(self.more(List::Sold, sold.len(), " sold"));
-        if listed.is_empty() && held.is_empty() && if self.only { sold.is_empty() } else { x.sold.is_empty() } { out.push(self.empty("Nothing listed")) }
+        if listed.is_empty() && held.is_empty() && if self.only { sold.is_empty() } else { x.sold.is_empty() } { out.push(self.empty(if ui.poe2 { "Nothing sold" } else { "Nothing listed" })) }
         let read = run.faustus.as_ref().map(|f| format!("Read {}{}", clock(f.at), if f.more { " · newest 100" } else { "" }));
         let (id, busy) = (run.id.clone(), ui.s.reading_listed || ui.s.stopping.is_some());
-        let again = run.stopped_at.is_none().then(|| link("run-listings", ACCENT).body(SM).child(if busy { "Reading…" } else { "Read now" }).tooltip(tip("One trade search on your account, plus a fetch per 10 listings")).when(!busy, |d| d.on_click(ui.tells(move || Do::ReadRun(id.clone())))));
+        let again = (run.stopped_at.is_none() && !ui.poe2).then(|| link("run-listings", ACCENT).body(SM).child(if busy { "Reading…" } else { "Read now" }).tooltip(tip("One trade search on your account, plus a fetch per 10 listings")).when(!busy, |d| d.on_click(ui.tells(move || Do::ReadRun(id.clone())))));
         out.push(div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(2.)).mt(px(4.)).body(SM).text_color(DIM).children(read).children((x.unpriced > 0).then(|| format!("{} unpriced", x.unpriced))).children(again).into_any_element());
         out
     }

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use woke_base::time::now_ms;
 use woke_feature::{Features, Handle, Played, Sound, log::Opened};
-use woke_market::deck_tool::{Decks, Do, Files, KIND, Shown};
+use woke_market::deck_tool::{Decks, Do, Files, KIND, Place, Shown, View};
 use woke_market::decks::{self, Filter, Prices, Record, Summary, signed};
 use woke_net::prices::units::Rates;
 
@@ -59,7 +59,7 @@ fn as_today() {
         let prices = book.as_ref().map(Prices::new).unwrap_or_default();
         is("past in divines", past(&decks::past(l.iter(), &prices, s.filter, &s.rates, true)), &c["past"]["div"]);
         for (r, want) in l.iter().zip(c["past"]["open"].as_array().unwrap()) {
-            h.act(Do::Open(Some(r.id.as_str().into())));
+            h.act(Do::Open(Place::Window, Some(r.id.as_str().into())));
             let s = seen(&|s| s.open.as_ref().is_some_and(|o| *o.id == *r.id));
             let o = s.open.as_ref().unwrap();
             is(&r.id, summed(&o.summary, &o.rates, &s.rates, s.filter), want);
@@ -246,7 +246,7 @@ fn changed_removed_and_back() {
     h.act(Do::Price(id, "The Doctor".into(), None));
     at(&h, "as it was", |s| got(s) == Some(1200.));
     h.act(Do::Past(true));
-    h.act(Do::Open(Some("old".into())));
+    h.act(Do::Open(Place::Window, Some("old".into())));
     h.act(Do::Price("old".into(), "The Doctor".into(), Some(1.)));
     at(&h, "a saved one", |s| s.open.as_ref().is_some_and(|o| o.summary.totals.got == 2.));
     // The files are written after it shows.
@@ -260,6 +260,36 @@ fn changed_removed_and_back() {
     h.act(Do::Count(false));
     at(&h, "not counted", |s| !s.filter.count);
     assert_eq!(app.tool()["countCheap"], false);
+    end(&all, &app);
+}
+/// Sessions' tab lists by its own range and unit, and opens one of its own, whatever the window shows.
+#[test]
+fn listed_in_sessions() {
+    let t = now_ms();
+    let one = |id: &str, league: &str, days: i64| json!({ "id": id, "league": league, "startedAt": t - days * 1440 * MIN - 1, "endedAt": t - days * 1440 * MIN, "decks": 1, "deckChaos": 100, "divine": 200, "cards": [{ "name": "The Doctor", "qty": 1, "chaos": 900 }], "draws": ["The Doctor"] });
+    let all_of = json!([one("new", "L", 1), one("older", "L", 9), one("other", "M", 2)]).to_string();
+    let (app, all, h) = made(tool(json!({})), "L", move |op, a| Ok(if op == "deck-sessions-list" { all_of.clone() } else { a.to_string() }));
+    all.settings(&on(KIND));
+    all.prices(priced());
+    let ids = |s: &Shown| s.tab.past.as_ref().map(|p| p.rows.iter().map(|r| r.id.to_string()).collect::<Vec<_>>()).unwrap_or_default();
+    let view = |league: Option<&str>, days, div| Do::Tab(Some(View { league: league.map(Into::into), days, div }));
+    h.act(view(Some("L"), Some(7), true));
+    let s = at(&h, "this week", |s| ids(s) == ["new"]);
+    assert_eq!((s.tab.past.as_ref().unwrap().text.as_str(), &s.past, s.own.is_some()), ("+4 div", &None, true));
+    h.act(view(Some("L"), None, false));
+    let s = at(&h, "the league", |s| ids(s) == ["new", "older"]);
+    assert_eq!(s.tab.past.as_ref().unwrap().result, Some(1600.));
+    h.act(view(None, None, false));
+    at(&h, "all", |s| ids(s) == ["new", "other", "older"]);
+    // One is open there, and the window has its list.
+    h.act(Do::Open(Place::Sessions, Some("other".into())));
+    h.act(Do::Look(true));
+    h.act(Do::Past(true));
+    at(&h, "each its own", |s| s.tab.open.as_ref().is_some_and(|o| &*o.id == "other") && s.tab.past.is_none() && s.open.is_none() && s.past.as_ref().is_some_and(|p| p.rows.len() == 3));
+    h.act(Do::Remove("other".into()));
+    at(&h, "removed in both", |s| s.tab.open.is_none() && ids(s) == ["new", "older"] && s.past.as_ref().is_some_and(|p| p.rows.len() == 2));
+    h.act(Do::Tab(None));
+    at(&h, "nothing out of sight", |s| s.view.is_none() && s.tab == Default::default() && s.past.is_some());
     end(&all, &app);
 }
 #[test]

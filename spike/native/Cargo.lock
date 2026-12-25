@@ -8279,6 +8279,7 @@ dependencies = [
  "woke-core",
  "woke-dock",
  "woke-feature",
+ "woke-market",
  "woke-mechanics",
  "woke-net",
  "woke-panel",

@@ -54,6 +54,8 @@ type Held = Vec<(u32, Vec<u8>)>;
 struct Before { clip: Option<Held>, seq: u32, down: Vec<u16>, lit: Lit, job: isize }
 static BEFORE: OnceLock<Before> = OnceLock::new();
 static OVER: Mutex<bool> = Mutex::new(false);
+/// The number of the program this one started.
+static OWN: OnceLock<u32> = OnceLock::new();
 
 fn open() -> bool { (0..200).any(|_| { let ok = unsafe { OpenClipboard(None) }.is_ok(); if !ok { std::thread::sleep(Duration::from_millis(5)) } ok }) }
 fn clipboard() -> Option<Held> {
@@ -228,7 +230,7 @@ fn picture(file: &str) -> Result<(), String> {
 }
 
 const APP: &str = "woke-app.exe";
-/// A process: the name of its program, and its command line. None: it's gone already.
+/// A process: the name of its program, and its command line, empty if Windows doesn't say. None: it's gone already.
 fn about(pid: u32) -> Option<(String, String)> {
     unsafe {
         let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
@@ -252,11 +254,20 @@ fn stop(why: &str) -> ! {
 /// `test`: each process of the app has to say `--test`. Its text reader is the same program and
 /// opens nothing but its model.
 fn seen(pid: u32, test: bool) {
-    let Some((name, line)) = about(pid) else { return println!("## came and went {pid}") };
+    let Some((name, mut line)) = about(pid) else { return println!("## came and went {pid}") };
     if name != APP { return }
+    // Windows has no line yet, or none any more, for one that is just starting or ending.
+    for _ in 0..20 {
+        if !line.trim().is_empty() { break }
+        std::thread::sleep(Duration::from_millis(5));
+        match about(pid) { Some((_, l)) => line = l, None => break }
+    }
     let has = |w: &str| line.split_whitespace().any(|x| x.trim_matches('"') == w);
     if has("--woke-reader") { return }
     println!("## app {pid} {}", line.replace(['\r', '\n'], " "));
+    // The one started here got its `--test` from here, and keeps its number while this holds on to it.
+    if test && line.trim().is_empty() && OWN.get() == Some(&pid) { return println!("## {pid} was started here with --test; its start line couldn't be read") }
+    if test && line.trim().is_empty() { stop(&format!("the start line of a process of the app ({pid}) couldn't be read, so nobody knows whether it has --test")) }
     if test && !has("--test") { stop(&format!("a process of the app was started without --test: {line}")) }
 }
 /// Windows says of each process that comes into the job, also of one a process of ours starts.
@@ -335,6 +346,7 @@ fn main() {
         SetThreadExecutionState(0x8000_0003);
     }
     let mut child = match Command::new(program).args(&a[1..]).stdin(Stdio::piped()).creation_flags(CREATE_SUSPENDED.0).spawn() { Ok(c) => c, Err(e) => { println!("## failed {program}: {e}"); std::process::exit(3) } };
+    let _ = OWN.set(child.id());
     if unsafe { AssignProcessToJobObject(job, HANDLE(child.as_raw_handle())) }.is_err() || !go(child.id()) { let _ = child.kill(); println!("## failed {program}: it couldn't be held on to"); std::process::exit(3) }
     std::thread::spawn(move || follow(port, test));
     let held = job.0 as isize;

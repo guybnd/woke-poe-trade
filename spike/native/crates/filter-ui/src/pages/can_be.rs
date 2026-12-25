@@ -55,10 +55,10 @@ pub fn list(p: &PageCx, rows: Vec<CanBe>, rates: &Rates, _: &mut Window, cx: &mu
     let line = |ticked: Option<AnyElement>, art: Option<AnyElement>, name: AnyElement, chance: AnyElement, price: AnyElement, step: AnyElement| -> Div {
         div().flex().items_center().gap(px(6.)).py(px(1.)).child(div().flex().flex_none().w(px(16.)).children(ticked)).child(div().flex().flex_none().w(px(28.)).children(art))
             .child(div().flex_1().min_w_0().child(name)).child(div().flex().flex_none().justify_end().min_w(px(64.)).num(XS).text_color(DIM).child(chance))
-            .child(div().flex().flex_none().justify_end().w(px(44.)).num(XS).text_color(DIM).child(price)).child(div().flex_none().w(px(44.)).num(XS).text_color(FG).child(step))
+            .child(div().flex().flex_none().justify_end().w(px(44.)).num(XS).text_color(DIM).child(price)).child(div().flex_none().w(px(44.)).body(XS).text_color(FG).child(step))
     };
     let word = |s: &str| div().child(SharedString::from(s.to_string())).into_any_element();
-    let head = line(None, None, div().flex().items_center().gap(px(4.)).num(XS).child("Can be").child(info("can-be-info", HELP)).into_any_element(), word("Chance"), word("Price"), word("Step")).text_color(FAINT);
+    let head = line(None, None, div().flex().items_center().gap(px(4.)).body(XS).child("Can be").child(info("can-be-info", HELP)).into_any_element(), word("Chance"), word("Price"), word("Step")).text_color(FAINT);
     let lines: Vec<AnyElement> = rows.into_iter().enumerate().map(|(i, r)| {
         let Some(u) = r.of else {
             return line(None, None, div().placed("average").text_color(FG).child("Average").tooltip(tip("The average drop: what the filter prices the base by")).into_any_element(), word(""), word(&price(r.chaos)), word(STEP_NAMES[r.step as usize]))
@@ -90,7 +90,7 @@ pub fn list(p: &PageCx, rows: Vec<CanBe>, rates: &Rates, _: &mut Window, cx: &mu
         let el = line(ticked, Some(picture(p.filter.read(cx), &u.name, 28.)), name, chance, if has { word(&price(r.chaos)) } else { word("–") }, word(step));
         div().placed(i).child(el).when_some(says, |d, s| d.tooltip(tip(s))).into_any_element()
     }).collect();
-    div().placed("can-be").flex().flex_col().gap(px(1.)).num(SM).child(head).children(lines).into_any_element()
+    div().placed("can-be").flex().flex_col().gap(px(1.)).body(SM).child(head).children(lines).into_any_element()
 }
 
 #[cfg(test)]

@@ -220,6 +220,18 @@ fn wickerman(out: &Path, g: &Value) {
     p.r.hover(at.center());
     p.r.later(Duration::from_millis(700));
     p.r.shot("versions");
+    p.r.click("slot");
+    p.r.wait("Torso");
+    p.r.shot("slots");
+    p.r.click("Torso");
+    p.r.gone("viscera-Adherent's Crown");
+    p.r.shot("torso");
+    // A click so soon after the pick would count as the one that shut the list.
+    std::thread::sleep(Duration::from_millis(400));
+    p.r.click("slot");
+    p.r.wait("All slots");
+    p.r.click("All slots");
+    p.r.wait("viscera-Adherent's Crown");
     p.r.left(point(at.right(), at.bottom() + px(18.)));
     for c in "life".chars() { p.r.key(Box::leak(c.to_string().into_boxed_str())) }
     p.r.settle();

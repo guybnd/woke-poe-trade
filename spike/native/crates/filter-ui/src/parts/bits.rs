@@ -12,6 +12,19 @@ pub fn toggle(id: impl Into<gpui::ElementId>, is_on: bool, words: impl Into<gpui
         .on_click(move |_, w, cx| set(!is_on, w, cx)).child(slide("switch", is_on)).child(words.into())
 }
 
+/// A square chip in small capitals (WChip): lit when it's on.
+pub fn square_chip(id: impl Into<gpui::ElementId>, lit: bool) -> gpui::Stateful<gpui::Div> {
+    use gpui::prelude::*;
+    use woke_ui::parts::reach::ByKey as _;
+    still_chip(id).cursor_pointer().reach().when(lit, |d| d.border_color(FRAME_HI).text_color(GOLD_HI).bg(CHIP_ON)).hover(|s| s.text_color(GOLD_HI).border_color(FRAME_HI))
+}
+/// The same chip that only says something: no click, so nothing under the mouse.
+pub fn still_chip(id: impl Into<gpui::ElementId>) -> gpui::Stateful<gpui::Div> {
+    use gpui::prelude::*;
+    use woke_ui::places::Placed as _;
+    gpui::div().placed(id).flex().flex_none().items_center().gap(gpui::px(4.)).h(woke_ui::look::tall(20.)).px(gpui::px(7.)).rounded(gpui::px(2.)).border_1().label(MD).spaced(0.03).whitespace_nowrap()
+        .border_color(CHIP_LINE).text_color(DIM).bg(CHIP_GROUND)
+}
 /// Each step's bar colour (LOOT_STEP_CSS).
 pub const STEP_CSS: [Rgba; 6] = [c(0x3b372f), c(0x6d6250), c(0xa08d5e), c(0xcdb27a), c(0xffe196), c(0xff4040)];
 

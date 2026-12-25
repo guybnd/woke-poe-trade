@@ -11,9 +11,10 @@ use woke_ui::theme::*;
 struct Sold { item: AnyView, by: SharedString }
 impl Render for Sold {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().flex().flex_col().child(self.item.clone())
-            .child(div().debug_selector(|| "tip-seller".into()).flex().justify_center().px(px(8.)).py(px(3.)).bg(TIP_BG).border_1().border_t_0().border_color(LINE).body(SM).text_color(LOWER)
-                .relative().children(woke_ui::places::word(|| self.by.to_string())).child(self.by.clone()))
+        // The lines under the item wrap in its width: longer ones would leave its bar short of the edge.
+        div().flex().flex_col().child(div().debug_selector(|| "tip-item".into()).flex_none().self_start().child(self.item.clone()))
+            .child(div().debug_selector(|| "tip-seller".into()).w_0().min_w_full().flex().justify_center().px(px(8.)).py(px(3.)).bg(TIP_BG).border_1().border_t_0().border_color(LINE).body(SM).text_color(LOWER)
+                .child(div().min_w_0().text_center().relative().children(woke_ui::places::word(|| self.by.to_string())).child(self.by.clone())))
     }
 }
 

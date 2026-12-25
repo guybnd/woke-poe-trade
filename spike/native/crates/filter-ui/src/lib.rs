@@ -72,7 +72,7 @@ use gpui::{Div, ElementId, Stateful, prelude::*};
 fn warning(text: String) -> Stateful<Div> {
     use look::*;
     use gpui::px;
-    gpui::div().placed("banner").flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).num(SM).text_color(FG)
+    gpui::div().placed("banner").flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).body(SM).text_color(FG)
         .bg(ca(0xe3b341, 0.1)).border_b_1().border_color(ca(0xe3b341, 0.3))
         .child(gpui::div().flex_none().text_color(WARN).child(icon('\u{f06a}', SM))).child(gpui::div().flex_1().min_w_0().children(woke_ui::places::word(|| format!("bar: {text}"))).child(text))
 }

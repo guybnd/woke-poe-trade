@@ -138,8 +138,8 @@ impl Dock {
     fn looks_now(&self) -> Looks { Looks { poe2: look::art(self.settings.borrow().poe2()) == Set::Poe2, size: look::now().ui_size as i64 } }
     fn layout_menu(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let (flat, size) = { let s = self.settings.borrow(); (s.dock_flat(), s.dock_size()) };
-        let head = |t: &'static str| div().flex().items_center().gap(px(6.)).px(px(8.)).pt(px(5.)).pb(px(3.)).text_size(SM).text_color(DIM).child(t);
-        let chip = |t: String, on: bool| div().placed(SharedString::from(t.clone())).flex_1().h(look::tall(26.)).flex().items_center().justify_center().label(MD).border_1().rounded(px(2.)).cursor_pointer()
+        let head = |t: &'static str| div().flex().items_center().gap(px(6.)).px(px(8.)).pt(px(5.)).pb(px(3.)).text_size(SM).line_height(px(14.)).text_color(DIM).child(t);
+        let chip = |t: String, on: bool| div().placed(SharedString::from(t.clone())).flex_1().h(look::tall(26.)).flex().items_center().justify_center().label(MD).spaced(0.03).border_1().rounded(px(2.)).cursor_pointer()
             .map(|d| if on { d.bg(CHIP_ON).border_color(FRAME_HI).text_color(GOLD_HI) } else { d.bg(CHIP_GROUND).border_color(CHIP_LINE).text_color(DIM) })
             .hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI)).child(t);
         let row = || div().flex().flex_none().gap(px(4.)).px(px(6.)).pb(px(5.));
@@ -153,13 +153,13 @@ impl Dock {
                 .when(on, |d| d.cursor_pointer().hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI)).on_click(move |_, _, cx| me.update(cx, |this, cx| this.set_looks(Looks { size: to, ..looks }, cx))))
         };
         div().flex().flex_col().line_height(px(20.))
-            .child(div().px(px(8.)).pt(px(6.)).body(MD).bold().child("Toolbar layout and size"))
+            .child(div().px(px(8.)).pt(px(6.)).body(MD).line_height(px(17.)).bold().child("Toolbar layout and size"))
             .child(head("Layout"))
             .child(row().children([("Vertical", false), ("Horizontal", true)].map(|(t, on)| chip(t.into(), flat == on).on_click(cx.listener(move |this, _, w, cx| if flat != on { this.set_flat(on, w, cx) })))))
-            .child(head("Size").child(div().id("size-keys").tooltip(tip("Over the toolbar")).child(caps("Ctrl + Wheel", 1.))))
+            .child(head("Size").child(div().id("size-keys").pl(px(2.)).tooltip(tip("Over the toolbar")).child(caps("Ctrl + Wheel", 1.))))
             .child(row().children(SIZES.map(|s| chip(s.to_uppercase(), s == size).on_click(cx.listener(move |this, _, w, cx| this.set_size(s, w, cx))))))
             .child(rule())
-            .child(div().px(px(8.)).pt(px(6.)).body(MD).bold().child("Tools look and size"))
+            .child(div().px(px(8.)).pt(px(6.)).body(MD).line_height(px(17.)).bold().child("Tools look and size"))
             .child(head("Theme"))
             .child(row().children([("PoE 1", false), ("PoE 2", true)].map(|(t, on)| chip(t.into(), looks.poe2 == on)
                 .tooltip(tip(format!("{t}: The default UI theme of Path of Exile {}", if on { 2 } else { 1 })))

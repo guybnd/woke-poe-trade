@@ -69,6 +69,8 @@ impl App for Fake {
             "death-recap-write" => { docs.insert(at, json!({ "deaths": args["deaths"], "runs": args["runs"] })); "true".into() }
             "area-mods-read" => json!({ "lines": [] }).to_string(),
             "sessions-list" => json!(*old).to_string(),
+            "deck-sessions-list" => json!(decks()).to_string(),
+            "deck-sessions-save" | "deck-sessions-delete" => "true".into(),
             "sessions-save" => { let s = &args["session"]; old.retain(|o| o["id"] != s["id"]); old.push(s.clone()); "true".into() }
             "sessions-delete" => { old.retain(|o| o["id"] != args["id"]); "true".into() }
             "sessions-export" => json!(format!("C:\\x\\sessions-{}.csv", args["rows"].as_array().unwrap().len())).to_string(),
@@ -167,6 +169,24 @@ fn checked(poe2: bool) -> (String, u32) {
         .map(|l| (l["text"].as_str().unwrap().to_string(), l["check"]["tier"].as_u64().unwrap() as u32)).unwrap()
 }
 
+/// Stacked Deck sessions as their files have them: a lucky one, an unlucky one and one of an older league.
+fn decks() -> Vec<Value> {
+    let one = |id: &str, league: &str, days: i64, draws: &[(&str, usize, f64)]| {
+        let all: Vec<&str> = draws.iter().flat_map(|d| std::iter::repeat_n(d.0, d.1)).collect();
+        json!({ "id": id, "league": league, "startedAt": now_ms() - days * DAY, "endedAt": now_ms() - days * DAY + 40 * MIN, "decks": all.len(), "deckChaos": 3, "divine": 180, "cards": draws.iter().map(|d| json!({ "name": d.0, "qty": d.1, "chaos": d.2 })).collect::<Vec<_>>(), "draws": all })
+    };
+    vec![one("deck-1", "Mirage", 1, &[("The Apothecary", 1, 1800.), ("Rain of Chaos", 40, 0.5), ("The Hoarder", 6, 8.)]), one("deck-2", "Mirage", 3, &[("Rain of Chaos", 90, 0.5), ("Emperor's Luck", 22, 1.)]), one("deck-3", "Older", 80, &[("The Nurse", 1, 300.), ("Rain of Chaos", 20, 0.5)])]
+}
+struct Off;
+impl woke_net::http::Transport for Off { fn send(&self, req: &woke_net::http::Request) -> Result<woke_net::http::Response, String> {
+    // PoE 1's saved price list, for the tooltips.
+    if !req.path.contains("/dense/overviews") { return Err("off".into()) }
+    let body = std::fs::read(repo().join("testing/fixtures/http/poe.ninja/poe1/api/economy/current/dense/overviews.json")).unwrap();
+    Ok(woke_net::http::Response { status: 200, body, ..Default::default() })
+} }
+struct Clock(Instant);
+impl woke_net::client::Clock for Clock { fn now(&self) -> f64 { self.0.elapsed().as_secs_f64() * 1000. } fn wall(&self) -> f64 { now_ms() as f64 } fn sleep(&self, ms: f64) { std::thread::sleep(Duration::from_secs_f64(ms / 1000.)) } }
+
 struct Play { r: Run, app: Arc<Fake>, all: Arc<Features>, h: Handle<Sessions>, poe2: bool }
 impl Play {
     fn new(out: PathBuf, poe2: bool, lines: Vec<String>, old: Vec<Value>, more: Value) -> Play {
@@ -193,12 +213,20 @@ impl Play {
         let all = Arc::new(Features::new(app.clone(), Played::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, "Mirage")));
         app.all.set(Arc::downgrade(&all)).unwrap();
         let h = all.add(|| Sessions::new(Arc::new(Files)));
+        let decks = all.add(woke_market::deck_tool::Decks::default);
         all.settings(&|_| true);
         all.prices(book(poe2));
         all.log_opened(Opened { path: "a".into(), poe2, id: 1, at: live });
         let mine = h.clone();
         woke_ui::parts::price::set_units(Some(std::rc::Rc::new(Unit { app: app.clone(), poe2 })));
-        let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, (1280., 900.), vec![entry], move |a| a.add(move |at, w, cx| SessionsWindow::new(h.clone(), at, w, cx)));
+        let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, (1280., 900.), vec![entry], move |a| a.add(move |at, w, cx| SessionsWindow::new(h.clone(), decks.clone(), at, w, cx)));
+        let client = woke_net::Client::with(woke_net::client::ClientOptions { poe2, ..Default::default() }, Box::new(Off), Box::new(Clock(Instant::now())));
+        let prices = Arc::new(woke_net::prices::store::Prices::new(&client, std::env::temp_dir().join("woke-sessions-window"), public().join("data"), || {}));
+        if !poe2 {
+            prices.play(&woke_settings::played::Played::new(woke_settings::Game::Poe1, "Mirage"));
+            while prices.book().is_empty() { std::thread::sleep(Duration::from_millis(10)) }
+        }
+        r.with(|_, _, cx| cx.set_global(woke_panel::ties::Ties { market: Some(woke_panel::Market { client, prices }), ..Default::default() }));
         r.open(0, None);
         Play { r, app, all, h: mine, poe2 }
     }
@@ -307,6 +335,35 @@ fn steps(p: &mut Play) {
     p.r.key("up");
     p.r.key("enter");
     p.r.settle();
+
+    // The Stacked decks tool's, PoE 1 only: by the window's range, and one opened.
+    assert_eq!(p.r.find("tab-Stacked decks").is_none(), p.poe2);
+    if !p.poe2 {
+        p.r.click("tab-Stacked decks");
+        p.r.wait("best");
+        assert_eq!(p.r.all("best").len(), 2, "this league's");
+        p.r.shot("decks");
+        let (range, all) = (p.r.at("range"), p.r.all("All"));
+        p.r.left(all.iter().map(|b| b.center()).find(|c| range.contains(c)).unwrap());
+        p.until("all of them", |s, _| s.desk.range == woke_sessions::totals::Range::All);
+        let end = Instant::now() + Duration::from_secs(5);
+        while p.r.all("best").len() != 3 { p.r.settle(); assert!(Instant::now() < end, "the older league's too") }
+        p.r.key("shift-left");
+        p.until("the league again", |s, _| s.desk.range == woke_sessions::totals::Range::League);
+        p.r.key("down");
+        p.r.key("enter");
+        p.r.wait("back");
+        p.r.shot("decks-open");
+        assert!(p.r.back(3), "Escape goes back to the list");
+        p.r.wait("best");
+        p.r.key("down");
+        p.r.key("delete");
+        p.r.wait("note-undo");
+        assert_eq!(p.r.all("best").len(), 1);
+        p.r.click("note-undo");
+        let end = Instant::now() + Duration::from_secs(5);
+        while p.r.all("best").len() != 2 { p.r.settle(); assert!(Instant::now() < end, "back") }
+    }
 
     // Farming's.
     p.r.click("tab-Sessions");

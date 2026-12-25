@@ -4,7 +4,7 @@ use woke_ui::places::Placed as _;
 use super::bits::{NONE, Spot, css, measured, text_width};
 use super::drag::{Held, follow, held};
 use super::label::SIZE;
-use super::number::shown;
+use super::number::lined;
 use super::popup::Popups;
 use super::step_pop::step_pop;
 use super::reach::{ByKey, hold};
@@ -125,7 +125,7 @@ pub fn ruler(id: impl Into<SharedString>, filter: &Entity<Filter>, popups: &Enti
         div().placed(("tag", i)).absolute().top(px(2.)).left(px(left)).flex().items_center().gap(px(3.)).px(px(6.)).py(px(1.)).border_1().whitespace_nowrap().line_height(relative(1.2))
             .text_color(look.text.as_ref().map_or(NORMAL, css)).bg(look.background.as_ref().map_or(c(0), css)).border_color(look.border.as_ref().and_then(|b| b.as_ref()).map_or(NONE, css))
             .when(off, |d| d.opacity(0.55)).when(open, |d| d.shadow(vec![shadow(0., 0., 0., 1., FG, false)]))
-            .child(spot.mark()).child(words).children(eye)
+            .child(spot.mark()).children(eye).child(words)
     }).collect::<Vec<_>>();
 
     // The track, its handles and the prices under them.
@@ -166,7 +166,7 @@ pub fn ruler(id: impl Into<SharedString>, filter: &Entity<Filter>, popups: &Enti
         let w = text_width(&unit.text(v), NUM, 11., window);
         let left = ((x / 100.) as f32 * width - w / 2.).clamp(-2., (width - w + 2.).max(0.));
         div().absolute().top_0().left(px(left)).whitespace_nowrap().text_color(if off { DIM } else { GOLD_HI })
-            .child(shown(format!("{id}-price-{i}"), unit.text(v), n, on(move |n: f64, w, cx| act(Do::Start(i, if unit.gold { n } else { unit.rates.from(n, label) }), w, cx)), window, cx))
+            .child(lined(format!("{id}-price-{i}"), unit.text(v), n, on(move |n: f64, w, cx| act(Do::Start(i, if unit.gold { n } else { unit.rates.from(n, label) }), w, cx)), window, cx))
     }).collect::<Vec<_>>();
     div().placed(id).flex().flex_col().flex_1().min_w(px(200.)).px(px(10.)).pb(px(2.)).child(
         div().relative().flex().flex_col().label(XS).child(sizer)

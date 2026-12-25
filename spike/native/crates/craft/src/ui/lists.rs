@@ -131,7 +131,7 @@ fn mod_row(u: &U, list: &List, most: f64, n: usize, r: &Row, scroll: &ScrollHand
     let tier = cols.tier.then(|| div().flex().flex_none().w(wide(67.)).min_w_0().child(match (&r.essence, o.state) {
         (Some(e), State::Special) => named(div().placed("essence"), e).flex().items_center().justify_center().size(px(20.)).border_1().border_color(dim(ESSENCE, 0.55)).bg(dim(ESSENCE, 0.12)).rounded(px(3.)).child(pic(e, 16., '\u{f0c3}')).into_any_element(),
         (_, State::On) => tag(UP).child(tier_label(o).to_owned()).into_any_element(),
-        _ => div().min_w_0().truncate().num(XS).semibold().text_color(FAINT).child(tier_label(o).to_owned()).into_any_element(),
+        _ => div().min_w_0().truncate().body(XS).semibold().text_color(FAINT).child(tier_label(o).to_owned()).into_any_element(),
     }));
     let excludes = (!r.clashes.is_empty()).then(|| { let k = r.clashes.len();
         div().placed("clashes").flex().flex_none().items_center().gap(px(3.)).px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).num(XS).text_color(DIM).hover(|s| s.text_color(c(0xff9a8a)).border_color(c(0xa04a40))).child(icon('\u{f0c1}', px(9.))).child(k.to_string())

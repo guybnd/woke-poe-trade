@@ -2,7 +2,7 @@
 //! history, and what every tool counts with. Read once for whoever asks while
 //! somebody still holds it; the book keeps none.
 use super::book::{Block, GRAPH_DAYS, PriceBook, Row, graph_history};
-use super::trust::{CardChances, Category, Held, category_gaps, category_of_type, held_price, with_drop_rate};
+use super::trust::{graph_chaos, CardChances, Category, Held, category_gaps, category_of_type, held_price, with_drop_rate};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -27,6 +27,9 @@ pub struct Item {
     pub d7: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub d1: Option<f64>,
+    /// PoE 2, with no price of yesterday: what it was worth when the app last ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub before: Option<f64>,
     /// PoE 2: what was traded, in divines.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vol: Option<f64>,
@@ -67,10 +70,17 @@ pub struct Line<'a> {
     #[serde(default)]
     pub graph: Option<Vec<Option<f64>>>,
     #[serde(default)]
+    pub judged: Option<Vec<Option<f64>>>,
+    #[serde(default)]
     pub vol: Option<f64>,
     /// PoE 2 uniques: how many are listed.
     #[serde(default)]
     pub list: Option<f64>,
+}
+
+impl Line<'_> {
+    /// The line to judge the price by (`Row::judged`); None for a row with no line at all.
+    pub fn judged(&self) -> Option<&[Option<f64>]> { self.judged.as_deref().or(self.graph.as_deref()) }
 }
 
 /// Rows of a block hold no objects, so the first "}" ends one.
@@ -110,7 +120,7 @@ impl PriceBook {
 
     fn read_list(&self) -> List {
         let blocks: Vec<(Arc<str>, Vec<Line>)> = self.listed().map(|b| (b.kind.as_str().into(), lines(self.lines(b)).collect())).collect();
-        let had = |rows: &[Line]| rows.iter().map(|r| r.graph.as_deref().map_or(0, |g| graph_history(&self.settled(g)))).max().unwrap_or(0);
+        let had = |rows: &[Line]| rows.iter().map(|r| r.judged().map_or(0, graph_history)).max().unwrap_or(0);
         // Gaps count inside the days the league has prices for, or everything is thin in its first week.
         let days = blocks.iter().map(|b| had(&b.1)).max().unwrap_or(0);
         let deck = blocks.iter().flat_map(|b| &b.1).find(|r| r.name == "Stacked Deck" && r.chaos > 0.).map(|r| r.chaos);
@@ -120,18 +130,40 @@ impl PriceBook {
             let own = had(&rows).min(days);
             let category = category_of_type(&kind);
             for r in rows {
-                let gaps = r.graph.as_deref().map_or(0, |g| category_gaps(&self.settled(g), own, days));
+                let gaps = r.judged().map_or(0, |g| category_gaps(g, own, days));
+                // The day the app last ran before today, when that wasn't yesterday.
+                let ran = self.recorded && r.judged().is_some_and(|g| g.len() == GRAPH_DAYS && g[GRAPH_DAYS - 2].is_some());
                 let graph = r.graph.unwrap_or_default();
-                let (d7, d1) = before(r.chaos, &graph, self.recorded.is_some());
+                let (d7, d1) = before(r.chaos, &graph, self.recorded);
+                let last = if d1.is_none() && ran { graph_chaos(r.chaos, &graph).into_iter().rev().skip(1).flatten().next() } else { None };
                 let mut held = None;
                 if category != Category::Gear {
                     held = held_price(&Row { chaos: r.chaos, graph, ..Row::default() }, own, category, self.poe2);
                     if category == Category::Cards { held = with_drop_rate(r.chaos, held, cards.chance(&r.name), deck) }
                 }
                 let variant = r.variant.filter(|v| !v.is_empty()).map_or_else(|| none.clone(), |v| (&*v).into());
-                items.push(Item { kind: kind.clone(), name: (&*r.name).into(), variant, chaos: r.chaos, gaps, d7, d1, vol: r.vol, held });
+                items.push(Item { kind: kind.clone(), name: (&*r.name).into(), variant, chaos: r.chaos, gaps, d7, d1, before: last, vol: r.vol, held });
             }
         }
         List::new(items, self.poe2)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A steady rise over days not played isn't a step from a week ago.
+    #[test]
+    fn the_last_price_stands_in_for_yesterdays() {
+        let read = |rows: &str, end: &str| PriceBook::read(format!(r#"{{"overviews":[{{"type":"Currency","lines":[{rows}]}}]{end}"#), "x", true, 0.).unwrap().list();
+        let own = read(concat!(
+            r#"{"name":"Rises","chaos":600,"graph":[0,100,200,300,null,null,500],"judged":[0,0,0,100,200,300,500]},"#,
+            r#"{"name":"Gone last time","chaos":600,"graph":[0,null,null,null,null,null,500],"judged":[0,0,0,0,0,null,500]}"#), super::super::poe2::RECORDED);
+        let of = |i: usize| { let i = &own.items[i]; (i.d7.map(f64::round), i.d1, i.before.map(f64::round)) };
+        assert_eq!((of(0), of(1)), ((Some(100.), None, Some(400.)), (Some(100.), None, None)));
+        assert_eq!(super::super::trust::saved_step(600., own.items[0].d1.or(own.items[0].before), own.items[0].d7), None);
+        // poe.ninja's own line says itself which days it lacks.
+        assert_eq!(read(r#"{"name":"Rises","chaos":600,"graph":[0,100,200,300,null,null,500]}"#, "}").items[0].before, None);
     }
 }

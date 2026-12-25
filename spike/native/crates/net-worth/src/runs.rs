@@ -228,8 +228,8 @@ pub fn is_special_map(name: &str) -> bool {
     let bare = base.strip_suffix(')').and_then(|n| n.rsplit_once(" (Tier ")).filter(|x| digits(x.1)).map_or(base, |x| x.0);
     !PLAIN.contains(&bare)
 }
-/// Maps, scarabs and fragments.
-pub fn is_map_cost(name: &str, category: Option<Category>) -> bool { category == Some(Category::Fragments) || is_map(name) }
+/// Maps, scarabs and fragments; in PoE 2 waystones and tablets.
+pub fn is_map_cost(name: &str, category: Option<Category>) -> bool { category == Some(Category::Fragments) || is_map(name) || has_word(name, "Waystone") }
 /// Rows from before they knew their category.
 fn named_currency(name: &str) -> bool { ["Orb", "Shard", "Scroll", "Splinter", "Fossil", "Resonator", "Catalyst", "Oil", "Essence", "Scarab", "Prism", "Bauble", "Whetstone", "Chisel", "Sextant"].iter().any(|w| has_word(name, w)) }
 

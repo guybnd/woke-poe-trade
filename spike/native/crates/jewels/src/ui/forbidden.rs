@@ -103,7 +103,7 @@ fn row(n: &Notable, has: bool, marked: bool, u: &U) -> AnyElement {
         [tipped(div().placed(id(&format!("art-{}", j.name()))).flex_none(), Named::new(j.name())).child(art(&Named::new(j.name()), 16., '\u{f3a5}')).into_any_element(),
             div().placed(id(&format!("of-{}", j.name()))).flex_none().text_color(DIM).child(window_price(&text, 12., false)).tooltip(tip(title)).into_any_element()]
     };
-    let price = div().placed(id("price")).flex().flex_none().items_center().justify_end().gap(px(4.)).w(wide(216.)).num(SM).whitespace_nowrap().overflow_hidden().map(|d| match now {
+    let price = div().placed(id("price")).flex().flex_none().items_center().justify_end().gap(px(4.)).w(wide(216.)).body(SM).whitespace_nowrap().overflow_hidden().map(|d| match now {
         Some(Pair::Is { flame, flesh, .. }) => d.children(one(Jewel::Flame, flame)).children(one(Jewel::Flesh, flesh)).children(now.and_then(Pair::total).map(|t| div().placed(id("total")).flex_none().ml(px(4.)).text_color(GOLD_HI).child(window_price(&money(t), 12., false)))),
         Some(Pair::Busy) => d.child(div().placed(id("busy")).w(px(130.)).child(skeleton(id("asking"), 1))),
         Some(Pair::Failed(e)) => d.text_color(BAD_FG).child(div().placed(id("failed")).flex().items_center().gap(px(4.)).child(icon('\u{f06a}', XS)).child("failed").tooltip(tip(e.clone()))).child(ghost(id("retry")).child(icon('\u{f01e}', XS)).tooltip(tip("Try again")).on_click(ask.clone())),

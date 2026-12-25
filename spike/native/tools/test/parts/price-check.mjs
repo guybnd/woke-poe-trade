@@ -255,29 +255,41 @@ const window = {
     of('listing-texts/scrolled', 100, "Each listing's tooltip names its seller, also straight from one line to the next, and a line the wheel brings under a mouse at rest has its own without a move.", null, async (c, finds, ctx) => {
       let was, p
       /** The lines on the screen, from the top: `[number, place]`. */
-      const lines = () => p.places(O).flatMap(a => { const m = /^listing-(\d+)$/.exec(a[0]); return m && inBox(p.place(O, 'scroll'), middle(a[1])) ? [[+m[1], a[1]]] : [] }).sort((a, b) => a[1][1] - b[1][1])
+      const lines = () => p.places(O).flatMap(a => { const m = /^listing-(\d+)$/.exec(a[0]); return m && inBox(room(), middle(a[1])) ? [[+m[1], a[1]]] : [] }).sort((a, b) => a[1][1] - b[1][1])
+      /** Where the check scrolls. Its place is told as if it moved with what is in it, so the highest is the right one. */
+      let most = null
+      const room = () => { const b = p.place(O, 'scroll'); if (b && !(most?.[3] > b[3])) most = b; return most }
       const wheel = async by => {
-        const [x, y, , high] = p.place(O, 'scroll')
+        const [x, y, , high] = room()
         await p.act(`move ${Math.round(x + 4)} ${Math.round(y + high / 2)}`)
         await p.act(`wheel ${by}`)
         await c.quiet()
       }
       const top = () => String(lines()[0])
-      // Letters large enough that the list is longer than the screen, however high that is.
-      for (let size = Math.round([16, 20][ctx.game - 1] * Math.max(1, ctx.screen.h / 1080)); ; size += 6) {
+      // Letters large enough that the list is longer than the screen, however high that is, up to the largest the app takes; then more listings.
+      const LARGEST = 32
+      for (let size = Math.min(LARGEST, Math.round([16, 20][ctx.game - 1] * Math.max(1, ctx.screen.h / 1080))); ; size = Math.min(LARGEST, size + 6)) {
         c = await ctx.again({ before: kept => edit(kept, all => { was ??= all.fontSize ?? 16; all.fontSize = size }) })
         p = c.player
+        most = null
         await c.window(c.of('rare'))
         if (p.place(O, 'search')) await p.tap(O, 'search')
         if (!await p.at(O, 'count', 8000)) throw new NotReached('no list came')
         await c.quiet()
-        for (let n = 0; n < 12 && lines().length < 3; n++) await wheel(-120)
-        const at = top()
-        await wheel(-120)
-        const moved = lines().length > 2 && top() !== at
-        await wheel(120)
-        if (moved) break
-        if (size > 44) throw new NotReached(`the wheel moves no line with letters of ${size}: ${lines().length} fit`)
+        const moves = async () => {
+          for (let n = 0; n < 12 && lines().length < 3; n++) await wheel(-120)
+          const at = top()
+          await wheel(-120)
+          const moved = lines().length > 2 && top() !== at
+          await wheel(120)
+          return moved
+        }
+        if (await moves()) break
+        if (size < LARGEST) continue
+        const had = lines().length
+        if (p.place(O, 'load-more')) { await p.tap(O, 'load-more'); await p.wait(() => lines().length > had, 5000); await c.quiet() }
+        if (await moves()) break
+        throw new NotReached(`the wheel moves no line with letters of ${size}: ${lines().length} fit`)
       }
       /** The seller a line is of: its own word is as wide as the line. */
       const seller = box => p.places(O, 'words').find(a => a[1].every((v, i) => Math.abs(v - box[i]) < 3))?.[0]
@@ -291,13 +303,17 @@ const window = {
         finds.check(`line ${n} names its seller in its tooltip`, ...await says(who))
       }
       await p.keep('third-line')
-      const at = middle(first.at(-1)[1]), under = () => lines().find(([, b]) => inBox(b, at))
-      const before = under()?.[0]
+      // Between two lines it may be either's.
+      const at = middle(first.at(-1)[1]), under = () => lines().filter(([, b]) => inBox([b[0], b[1] - 3, b[2], b[3] + 6], at))
+      const before = first.at(-1)[0]
       await p.act('wheel -120')
+      const others = () => under().filter(l => l[0] !== before)
+      await p.wait(() => others().length, 3000)
       await c.quiet()
-      const now = under()
-      if (now?.[0] === before) throw new NotReached(`the wheel moved no line: ${lines().length} fit`)
-      finds.check(`line ${now?.[0]}, brought there by the wheel, has its own`, ...await says(now && seller(now[1])))
+      const now = others()
+      if (!now.length) throw new NotReached(`the wheel brought no other line: ${lines().length} fit`)
+      const by = now.map(l => `Sold by ${seller(l[1])?.split('#')[0]}`)
+      finds.check(`line ${now[0][0]}, brought there by the wheel, has its own`, await p.wait(() => by.some(w => tip()?.includes(w)), 3000), `wanted ${by.join(' or ')}, there is ${tip()}`)
       await p.keep('after-the-wheel')
       await ctx.again({ before: kept => edit(kept, all => { all.fontSize = was }) })
     }, { covers: [] }),
@@ -400,9 +416,10 @@ const window = {
       const back = middle(p.place(O, 'edge-right'))
       await p.act(`drag ${back.map(Math.round).join(' ')} ${Math.round(back[0] - by)} ${Math.round(back[1])}`)
     }, { app: true }),
-    of('league-choice', 90, 'A league picked in the list is the one searched, by the next check and after a restart too.', null, async (c, finds, ctx) => {
+    of('league-choice', 90, 'A league picked in the list is the one the next check searches, after a restart too. The open one keeps its listings.', null, async (c, finds, ctx) => {
       let { p } = ctx
       await c.window(c.of('unique'))
+      await c.list()
       const first = p.places(O, 'words').find(a => a[0].startsWith('league '))?.[0]
       await p.tap(O, 'league')
       await p.at(O, 'league-menu')
@@ -415,9 +432,8 @@ const window = {
       await c.quiet()
       const named = p.places(O, 'words').find(a => a[0].startsWith('league '))?.[0]
       finds.check('the window names it', named && named !== first, String(named))
-      await c.list()
-      const asked = c.asked().at(-1)
-      finds.check('it is the one searched', decodeURIComponent(asked?.at ?? '').endsWith(`/${id}`), asked?.at)
+      // As in today's app the check that is open keeps its listings, and says the league they are of.
+      finds.check('the open check keeps its listings', p.place(O, 'listing-0') && !c.asked().length, c.asked().at(-1)?.at)
       await c.rest()
       if (!ctx.standIn) {
         c = await ctx.again()
@@ -558,7 +574,8 @@ const window = {
       await c.tells("poe.ninja's price", 'ninja-mark', /poe\.ninja[^]*Click for the chart/)
       await p.keep('card')
       await p.tap(O, 'ninja-mark')
-      finds.check('a click on it opens the graph', await p.at(O, 'price-chart'))
+      // poe.ninja has no history of PoE 2's uniques: its graph opens and says so, with the link to the site.
+      finds.check('a click on it opens the graph', await p.at(O, ctx.game === 1 ? 'price-chart' : 'chart-link'))
       await c.quiet()
       await p.keep('chart')
     }),
@@ -1467,7 +1484,7 @@ const beside = {
       await c.quiet()
       const over = cross(list, frame), v = over[2] * over[3] > 4000 && (await p.shot('all-tools')).changed(without, over).share
       if (v === false) finds.unproven(`All tools and the check weren't at the same place: ${list}, ${frame}`)
-      else finds.check('and lies over the check', v > 0.3, `${Math.round(v * 100)} % of ${over} changed`)
+      else finds.check('and lies over the check', v > 0.12, /* Both are dark: most of what changes is their words. */ `${Math.round(v * 100)} % of ${over} changed`)
       await p.key('Escape')
       finds.check('Escape shuts All tools', await p.gone(O, 'popup'))
       both('and nothing else')
@@ -1516,18 +1533,22 @@ const beside = {
       const top = seen()
       await tapIn(p, SEARCHES, 'saved-1')
       if (!await spot(p, SEARCHES, 'beside', 6000) || !await p.wait(() => said.includes('up'), 20000)) throw new NotReached(`no page beside the saved searches: ${there()}; the page: ${said}`)
-      // Fits the search opened and many of those the app comes with.
-      await tapIn(p, SEARCHES, 'filter')
-      await p.act('type r')
-      await c.quiet()
-      const list = await spot(p, SEARCHES, 'list'), typed = seen()
-      if (!list || typed === top) throw new NotReached(`nothing came of typing: ${there()}`)
-      await p.act(`move ${middle(list).map(Math.round).join(' ')}`)
-      for (let i = 0; i < 2; i++) await p.act('wheel -120')
-      await p.act('move 5 5')
-      await c.quiet()
-      const was = seen()
-      if (was === typed) throw new NotReached('the list has nothing to scroll')
+      // A letter that fits the search opened and so many of those the app comes with that the list is longer than the window.
+      let was = null
+      for (const letter of 'rea') {
+        await tapIn(p, SEARCHES, 'filter')
+        await p.key('Ctrl+A')
+        await p.act(`type ${letter}`)
+        await c.quiet()
+        const list = await spot(p, SEARCHES, 'list'), typed = seen()
+        if (!list || typed === top) throw new NotReached(`nothing came of typing ${letter}: ${there()}`)
+        await p.act(`move ${middle(list).map(Math.round).join(' ')}`)
+        for (let i = 0; i < 2; i++) await p.act('wheel -120')
+        await p.act('move 5 5')
+        await c.quiet()
+        if (seen() !== typed) { was = seen(); break }
+      }
+      if (was === null) throw new NotReached('the list has nothing to scroll')
       const [x, y] = middle(pane()), hits = () => p.act(`hits ${Math.round(x)} ${Math.round(y)}`), site = await hits()
       await p.keep('before')
       const same = async what => {

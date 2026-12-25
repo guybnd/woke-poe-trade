@@ -18,13 +18,13 @@ use woke_base::time::now_ms;
 use woke_net::prices::units::Show;
 use woke_panel::mod_tip;
 use woke_ui::look::{tall, wide};
-use woke_ui::parts::bits::{Spot, ghost, icon_button};
-use woke_ui::parts::choose::segmented_told;
+use woke_ui::parts::bits::{ghost, icon_button};
+use woke_ui::parts::choose::{drop_chip, segmented_told};
 use woke_ui::parts::in_sight::in_sight;
 use woke_ui::parts::item::{Named, art, tipped};
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
-use woke_ui::parts::popup::{Entry, Item, item, menu, opener};
+use woke_ui::parts::popup::{Entry, Item, item};
 use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::search::search;
@@ -47,7 +47,6 @@ pub struct Timeless {
     shown: usize,
     /// The seed last under the mouse.
     hovered: Option<u32>,
-    chips: [Spot; 3],
     ring: Entity<Ring>,
     setup: Option<(Arc<Rings>, Value, Taken, Rc<Setup>, Rc<Vec<u64>>)>,
     ranked: Option<(Arc<(feature::Ask, Scan)>, Rc<Setup>, Rc<Ranked>)>,
@@ -68,7 +67,7 @@ impl Timeless {
         }).detach();
         let ring = cx.new(Ring::new);
         cx.subscribe(&ring, |_, _, _: &Drawn, cx| cx.notify()).detach();
-        Timeless { find, near: cx.focus_handle(), adding: false, shown: ROWS, hovered: None, chips: Default::default(), ring, setup: None, ranked: None, scrolls: Default::default() }
+        Timeless { find, near: cx.focus_handle(), adding: false, shown: ROWS, hovered: None, ring, setup: None, ranked: None, scrolls: Default::default() }
     }
     /// The window is away: what it holds of the lists goes.
     pub fn forget(&mut self) { (self.setup, self.ranked) = (None, None) }
@@ -108,12 +107,6 @@ fn dots(n: usize, colour: Rgba, tight: bool) -> Div {
     if n == 0 { return d.text_color(DIM).child("0") }
     if tight { return d.child(dot(Some(colour))).child(n.to_string()) }
     d.children((0..n.min(5)).map(|_| dot(Some(colour)))).when(n > 5, |d| d.child(div().bold().child(n.to_string())))
-}
-/// A long row of choices: the picked one's picture and name, and the list under it on a click.
-fn chip(id: &'static str, spot: &Spot, sign: AnyElement, shown: String, u: &U, entries: impl Fn() -> Vec<Entry> + 'static) -> Stateful<Div> {
-    let opens = opener(spot, &u.popups, format!("{id}-list"), move |p| menu(p, entries()));
-    div().placed(id).relative().flex().flex_initial().min_w_0().max_w(wide(240.)).items_center().gap(px(6.)).h(tall(23.)).px(px(9.)).border_1().border_color(c(0x6a5030)).rounded(px(2.)).bg(gpui::linear_gradient(180., gpui::linear_color_stop(c(0x211a12), 0.), gpui::linear_color_stop(c(0x16110c), 1.)))
-        .label(MD).text_color(c(0xe6c98a)).cursor_pointer().reach().hover(|s| s.text_color(c(0xf2d38c)).border_color(c(0xa07a44))).child(spot.mark()).child(sign).child(div().relative().min_w_0().truncate().children(word(|| shown.clone())).child(shown)).child(icon('\u{f0d7}', px(9.))).on_click(opens)
 }
 fn choice(u: &U, label: String, now: bool, set: impl Fn(&mut Value) + Clone + Send + 'static) -> Item {
     let f = u.feature.clone();
@@ -223,7 +216,7 @@ impl JewelWindow {
     fn picks(&self, s: &Rc<Setup>, r: &Arc<Rings>, u: &U) -> AnyElement {
         let named = |j: Jewel| Named::new(j.rule().item);
         let (now, u1) = (s.jewel, u.clone());
-        let jewel = tipped(chip("jewel", &self.timeless.chips[0], art(&named(now), 17., '\u{f3a5}'), now.rule().item.into(), u, move || {
+        let jewel = tipped(drop_chip("jewel", Some(art(&named(now), 17., '\u{f3a5}')), now.rule().item, &u.popups, move || {
             std::iter::once(Entry::Head("Timeless jewel".into())).chain(jewels().map(|j| choice(&u1, j.rule().item.into(), j == now, move |v| v["jewel"] = j.rule().id.into()).art(move || art(&named(j), 18., '\u{f3a5}')).into())).collect()
         }), named(now));
         let lord_art = |r: &Rings, k: Option<&str>| art_at(r, k.and_then(|k| r.t.keystones.get(k)).copied());
@@ -232,7 +225,7 @@ impl JewelWindow {
             let picked = s.conqueror.map(|c| c.keystone.map_or(c.name, |k| k.0));
             let sign = match s.conqueror { None => icon('\u{f0c0}', px(11.)).into_any_element(), Some(c) => stat_icon(lord_art(r, c.keystone.map(|k| k.0)), None, 15.).into_any_element() };
             let (head, text, notes) = card(s.lord_card());
-            chip("conqueror", &self.timeless.chips[1], sign, picked.unwrap_or("Any conqueror").into(), u, move || {
+            drop_chip("conqueror", Some(sign), picked.unwrap_or("Any conqueror"), &u.popups, move || {
                 let any = choice(&u1, "Any conqueror".into(), s1.conqueror.is_none(), |v| v["conqueror"] = "any".into()).sign('\u{f0c0}');
                 [Entry::Head("Conqueror's keystone".into()), any.into()].into_iter().chain(s1.lords.iter().map(|l| {
                     let (name, id, art) = (l.keystone.map_or(l.name.into(), |k| format!("{} ({})", k.0, l.name)), l.id, lord_art(&r1, l.keystone.map(|k| k.0)));
@@ -244,7 +237,7 @@ impl JewelWindow {
         let of = |r: &Rings, id: u32| art_at(r, r.places.socket(id).and_then(|s| s.by));
         let (s1, r1, u1) = (s.clone(), r.clone(), u.clone());
         let shown = s.sockets.iter().find(|x| x.0 == s.socket).map_or(String::new(), |x| label(r, *x));
-        let socket = chip("socket", &self.timeless.chips[2], stat_icon(of(r, s.socket), None, 15.).into_any_element(), shown, u, move || {
+        let socket = drop_chip("socket", Some(stat_icon(of(r, s.socket), None, 15.).into_any_element()), shown, &u.popups, move || {
             std::iter::once(Entry::Head("Jewel socket, named after what's in its ring".into())).chain(s1.sockets.iter().map(|x| {
                 let (id, art) = (x.0, of(&r1, x.0));
                 choice(&u1, label(&r1, *x), id == s1.socket, move |v| v["socket"] = id.into()).art(move || stat_icon(art.clone(), None, 15.).into_any_element()).into()

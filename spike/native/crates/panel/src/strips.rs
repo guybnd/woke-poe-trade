@@ -134,7 +134,7 @@ impl Panel {
         let tiers = v.all.tiers.iter().enumerate().map(|(i, t)| {
             let (on, can) = (Some(i) == v.shown, Self::can_price(v, i));
             let title = if Some(i) == v.held { "Back to your version".to_string() } else { format!("Price the {} version", t.label) };
-            div().placed(("viscera", i)).flex().items_baseline().gap(px(8.)).px(px(4.)).py(px(1.)).mx(px(-4.)).rounded(px(2.)).when(on, |d| d.bg(ACCENT_SOFT))
+            div().placed(("viscera", i)).flex().items_start().gap(px(8.)).px(px(4.)).py(px(1.)).mx(px(-4.)).rounded(px(2.)).when(on, |d| d.bg(ACCENT_SOFT))
                 .when(can, |d| d.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(CHIP_GROUND)).tooltip(tip(title)).on_click(cx.listener(move |this, _, _, cx| this.price_version(i, cx))))
                 .child(div().flex_none().min_w(px(40.)).label(SM).text_color(GOLD).child(t.label.clone()))
                 .child(div().min_w_0().text_color(MAGIC).children(t.text.split('\n').map(|l| div().child(l.to_string()))))

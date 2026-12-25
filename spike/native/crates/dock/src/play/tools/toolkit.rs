@@ -31,7 +31,7 @@ impl Tool for Toolkit {
         ink.col(4.).px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(8.)).children(self.lines.iter().enumerate().map(|(i, (key, text))| {
             let line = ink.row(6.).items_start().text_color(DOWN).child(ink.sign("fa-exclamation-triangle", 11.).mt(ink.px(3.))).child(gpui::div().flex_1().min_w_0().child(text.clone()).children(woke_ui::places::word(|| text.clone())));
             match page(key) { Some(p) => ink.does(line, ("problem", i), "go", p).hover(|s| s.underline()).into_any_element(), None => line.into_any_element() }
-        })).child(ink.does(ink.row(0.).num(ink.px(11.5)).text_color(FAINT).child("Hotkey problems: ").child(gpui::div().underline().child("Settings › Hotkeys")), "keys", "go", "Hotkeys").hover(|s| s.text_color(FG))).into_any_element()
+        })).child(ink.does(ink.row(0.).body(ink.px(11.5)).text_color(FAINT).child("Hotkey problems: ").child(gpui::div().underline().child("Settings › Hotkeys")), "keys", "go", "Hotkeys").hover(|s| s.text_color(FG))).into_any_element()
     }
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {
         match act {

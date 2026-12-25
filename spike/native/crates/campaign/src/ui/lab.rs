@@ -80,7 +80,7 @@ impl LabWindow {
     }
     fn layout(&mut self, l: &Layout, w: &mut Window, cx: &mut Context<Self>) -> Div {
         let side = div().flex().flex_col().flex_1().min_w_0().min_h_0();
-        let waits = || div().flex_1().m(px(8.)).rounded(px(2.)).bg(PANEL_2).flex().items_center().justify_center().num(SM).text_color(FAINT).child("Loading today's layout");
+        let waits = || div().flex_1().m(px(8.)).rounded(px(2.)).bg(PANEL_2).flex().items_center().justify_center().body(SM).text_color(FAINT).child("Loading today's layout");
         let url = match &l.picture { Picture::Loading => { self.page = None; return side.child(waits()) } Picture::Failed(why) => return side.child(self.page(l.lab, why, cx)), Picture::Here(url) => url };
         let old = l.stale(woke_base::time::now_ms()).map(|d| banner(WARN, format!("Today's layout isn't posted yet. This one is from {d}.")));
         let side = side.children(old);

@@ -59,8 +59,8 @@ impl Tool for BuildIcon {
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };
         let Some(o) = &s.in_use else { return div().into_any_element() };
-        let small = || div().num(ink.px(11.5)).text_color(DIM);
-        let head = |t: String| div().pt(ink.px(7.)).label(ink.px(11.5)).text_color(FAINT).child(t);
+        let small = || div().body(ink.px(11.5)).text_color(DIM);
+        let head = |t: String| div().pt(ink.px(7.)).label(ink.px(13.)).spaced(0.08).text_color(FAINT).child(t);
         let l = o.loadout();
         let set = l.skills.as_ref().map(|p| p.item);
         let class = [&o.d.summary.ascend_class_name, &o.d.summary.class_name].into_iter().find(|c| !c.is_empty()).cloned().unwrap_or_default();

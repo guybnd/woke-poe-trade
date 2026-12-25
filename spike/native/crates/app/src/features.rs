@@ -92,7 +92,7 @@ pub fn windows(host: &Arc<Host>, to: &mut Windows) {
     if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
-    if let Some(h) = of.get::<Sessions>() { to.add(move |at, w, cx| SessionsWindow::new(h.clone(), at, w, cx)) }
+    if let Some((h, decks)) = of.get::<Sessions>().zip(of.get::<Decks>()) { to.add(move |at, w, cx| SessionsWindow::new(h.clone(), decks.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Mechanics>() { to.add(move |at, w, cx| MechanicsWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<MapMods>() {
         let card = h.clone();

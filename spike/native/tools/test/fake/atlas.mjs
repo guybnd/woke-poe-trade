@@ -29,10 +29,10 @@ export default ({ game, how, say, gets }) => {
     const words = []
     if (home && how !== 'no-icon') put('icon atlas', ICON, dock)
     if (home && card) {
-      put('card atlas', CARD, dock); put('thread-0', [905, 905, 300, 26], dock); put('cost-0', [905, 940, 300, 22], dock); put('copy-0', [1250, 1000, 20, 20], dock)
-      if (how !== 'no-device') put('device', [905, 970, 300, 20], dock)
+      put('card atlas', CARD, dock); put('thread-0', [905, 905, 300, 26]); put('cost-0', [905, 940, 300, 22]); put('copy-0', [1250, 1000, 20, 20])
+      if (how !== 'no-device') put('device', [905, 970, 300, 20])
     }
-    if (home && menu) { put('menu atlas', MENU, dock); put('own-0', [905, 1105, 250, 24], dock) }
+    if (home && menu) { put('menu atlas', MENU, dock); put('own-0', [905, 1105, 250, 24]) }
     if (!front) { put('all-tools', [10, 200, 40, 40]); if (tools) put('popup', [60, 200, 400, 600]) }
     if (open) {
       put(ATLAS, W); put('close', [1570, 105, 20, 20]); put('import', [380, 105, 20, 20]); put('loadout', SIDE); put('tree-toggle', [1500, 135, 20, 20])

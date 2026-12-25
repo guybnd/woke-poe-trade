@@ -94,7 +94,7 @@ async function onPassive (p, ids) {
 }
 /** One taken out of the plan by a click on it: a late one, so that not all of it goes along. */
 async function refund (p, s) {
-  const was = idsOf(get(s).treeUrl), node = await onPassive(p, new Set(was.slice(was.length / 2)))
+  const was = idsOf(draft(s) || get(s).treeUrl), node = await onPassive(p, new Set(was.slice(was.length / 2)))
   await p.click(node.at)
   return { ...node, was }
 }
@@ -168,9 +168,14 @@ const ask = mine('atlas-unsaved', 180, "With a change that isn't saved, the wind
   await must(p)
   finds.check('opened again it has the change', await spot(p, ATLAS, 'unsaved', 8000), seen(p))
 
+  // Answered "without saving", it is only asked about again once it changes.
+  await map(p); await sleep(300)
+  await refund(p, s)
+  if (!await kept(p, () => draft(s) !== change)) throw new NotReached(`no second change was made: ${seen(p)}`)
+  const more = draft(s)
   await tapIn(p, ATLAS, 'tree-close')
   finds.check("the tree's cross asks", await question(p), seen(p))
-  finds.check('Save and hide saves it', await answer(p, 'ask-save') && await kept(p, () => get(s).treeUrl === change && !draft(s)), show(get(s)))
+  finds.check('Save and hide saves it', await answer(p, 'ask-save') && await kept(p, () => get(s).treeUrl === more && !draft(s)), show(get(s)))
   finds.check('and only the tree goes', await p.gone(O, 'tree-map') && windowOf(p, ATLAS), seen(p))
   await tapIn(p, ATLAS, 'tree-toggle')
   finds.check('it comes back', await map(p), seen(p))
@@ -252,7 +257,7 @@ const loadout = mine('atlas-loadout', 120, "What a strategy's maps take: another
 
 let seeds = 88000
 const icon = mine('atlas-icon', 120, "In a hideout the picked strategy has its icon. Its card has the Threads, the currency and the device; its search is copied from there, or typed into the game's box from the icon's menu. A click opens the window, and in a map the icon goes.", '', async (p, finds, ctx, s) => {
-  const dock = name => p.place('dock', name), there = () => [...new Set(p.places('dock').map(a => a[0]))].join(', ') || 'nothing'
+  const dock = name => p.place('dock', name), there = () => [...new Set([...p.places('dock'), ...p.places(O)].map(a => a[0]))].join(', ') || 'nothing'
   const enter = (id, name, level) => ctx.logged(s.kept, ctx.game, [`Generating level ${level} area "${id}" with seed ${++seeds}`, `: You have entered ${name}.`])
   await p.overlay(false)
   enter('HideoutLuxurious', 'Luxurious Hideout', 60)
@@ -263,7 +268,8 @@ const icon = mine('atlas-icon', 120, "In a hideout the picked strategy has its i
   await over()
   if (!finds.check('its card opens under the mouse', await p.at('dock', 'card atlas', 3000), there())) return
   await sleep(400)
-  const has = name => p.inside('dock', dock('card atlas'), name)
+  // What stands in a card or a menu is told with the overlay's places.
+  const has = name => p.inside(O, dock('card atlas'), name)
   finds.check('with its Threads, currency and device', has('thread-0') && has('cost-0') && has('device'), there())
   await p.keep('card')
   await p.act('clip nothing yet')
@@ -275,7 +281,7 @@ const icon = mine('atlas-icon', 120, "In a hideout the picked strategy has its i
   await p.act('move 5 5')
   finds.check('the card shuts after', await p.gone('dock', 'card atlas'), there())
   await p.act(`right ${middle(dock('icon atlas')).map(Math.round).join(' ')}`)
-  const menu = await p.at('dock', 'menu atlas', 3000), line = menu && await p.wait(() => p.inside('dock', p.place('dock', 'menu atlas'), 'own-0'), 3000)
+  const menu = await p.at('dock', 'menu atlas', 3000), line = menu && await p.wait(() => p.inside(O, p.place('dock', 'menu atlas'), 'own-0'), 3000)
   if (finds.check('its menu has the search', line, there())) {
     await p.got()
     await p.click(middle(line))

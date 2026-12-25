@@ -27,6 +27,11 @@ pub fn health(p: &Value) -> String {
     let cpu = playing(p).unwrap_or_else(|| n(&last["cpuPercent"]));
     format!("Overlay using {cpu}% CPU {}, {} MB.{}", if playing(p).is_some() { "while you play" } else { "right now" }, n(&last["memoryMb"]), if cpu < 5. { " All good." } else { "" })
 }
+/// The light before it: green, yellow or red by how much of the processor it takes.
+pub fn light(p: &Value) -> Rgba {
+    let Some(last) = each(&p["processes"]).last() else { return gpui::rgb(0x718096) };
+    match playing(p).unwrap_or_else(|| n(&last["cpuPercent"])) { c if c >= 15. => gpui::rgb(0xf56565), c if c >= 5. => gpui::rgb(0xecc94b), _ => gpui::rgb(0x48bb78) }
+}
 pub fn report(p: &Value) -> String {
     let mut out = vec!["Poetools performance report".to_string(), String::new(), "Startup (ms after launch)".into()];
     out.extend(each(&p["marks"]).iter().map(|m| format!("  {}: {}", m["name"].as_str().unwrap_or(""), ms(&m["ms"]))));

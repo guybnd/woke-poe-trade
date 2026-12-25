@@ -9,7 +9,7 @@ import { middle, part as played, start as starts } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import { gameFolder, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
-import { leaveReads, readerOn } from './net-worth.mjs'
+import { leaveReads, NAME, readerOn } from './net-worth.mjs'
 import { searchSays, searchTyped, searchUp } from './ctrl-space.mjs'
 import { shutWindow } from './trades-read.mjs'
 import { looks } from './settings-page.mjs'
@@ -317,7 +317,12 @@ const play = [
     finds.check('and it is saved', await p.wait(() => saved() !== before && saved(), 8000, 200), `${before.length} characters, then ${saved().length}`)
     await p.keep('filter-level')
     const now = level()
-    await over(p, at(p, 'level-2', c))
+    // Saved, the card gets a note more and grows: its levels are looked for once they stand still.
+    const second = () => at(p, 'level-2', p.place('dock', 'card loot-filter') ?? c)
+    let wheeled = null, since = Date.now()
+    await p.wait(() => { const b = second(); if (String(b) !== String(wheeled)) { wheeled = b; since = Date.now() } return Date.now() - since > 800 }, 6000)
+    if (!wheeled) throw new NotReached(`the card has no levels after the save: ${names(p)}`)
+    await over(p, wheeled)
     await p.act('wheel -120')
     finds.check('the wheel over them steps on', await p.wait(() => level() !== now && level(), 5000), `${now}, then ${level()}`)
     await sleep(1500)
@@ -454,7 +459,7 @@ const LEAGUE = 'Standard'
 /** The Net worth card's chart, over the reads that `leaveReads` put there before the start. */
 async function chart (p, finds) {
   await mustCard(p, 'net-worth')
-  const spark = () => p.place('dock', 'card-spark')
+  const spark = () => p.place('overlay', 'card-spark')
   if (!await p.wait(spark, 8000)) throw new NotReached(`the Net worth card has no chart. It has: ${names(p)}`)
   await sleep(500)
   const [x, y, w, h] = spark(), to = share => p.act(`move ${Math.round(x + w * share)} ${Math.round(y + h / 2)}`)
@@ -470,7 +475,7 @@ async function chart (p, finds) {
   const last = await point(first)
   finds.check('and another one further along', !!last, `${first}, then ${last}`)
   await p.click([x + w * 0.95, y + h / 2])
-  const kept = () => p.place('dock', 'top-0')
+  const kept = () => p.place('overlay', 'top-0')
   finds.check('a click opens what changed in it', await p.wait(kept, 2000), names(p))
   await p.act('move 5 5')
   await sleep(700)
@@ -876,16 +881,17 @@ const held = [
     await q.keep('key-free')
   }),
   part('taken-key-warning/goes', 90, 'Once the other program lets the key go, the warning goes when the game is left and come back to, without a restart.', 'The game is left by its window closing and opening, not by Alt + Tab.', async (p, finds, game, ctx) => {
-    const back = async () => {
+    const back = async (meanwhile = () => {}) => {
       if (await p.act('leave') !== 'true') throw new NotReached("the stand-in's window didn't shut")
       await sleep(1500)
+      await meanwhile()
       p.mark()
       await p.act(`enter ${title(ctx)}`)
       if (!await p.wait(() => p.said(`game: ${title(ctx)}`), 8000)) throw new NotReached("the app didn't find the stand-in again")
       return p.wait(() => p.front(), 3000)
     }
-    // It has it already where this is the area's first part. What was free is taken while we're away.
-    if (!icon(p, 'toolkit')) { await p.take(KEYS); await back() }
+    // It has it already where this is the area's first part. What was free is taken while we're away: with the game in front the app has it.
+    if (!icon(p, 'toolkit')) await back(() => p.take(KEYS))
     if (!await warned(p, finds, 'warned')) return
     await p.give()
     await back()
@@ -948,7 +954,8 @@ export default [
   area('toolbar-play', play, undefined, { page: false }),
   area('toolbar-cards', cards),
   area('toolbar-hovers', hovers, c => { c.leagueId = LEAGUE; widget('woke-net-worth', { dockIcon: true, hotkey: null })(c) }, {
-    // The reader is off in a new player's folder. PoE 2 has no stash value to draw.
+    // The reader is off in a new player's folder. PoE 2 has no stash value to draw. A login that isn't there would sign the reader out.
+    env: { WOKE_SAVED_ACCOUNT: NAME },
     before: (kept, ctx) => { folder(kept, ctx); if (ctx.game === 1) { readerOn(kept); leaveReads(kept, LEAGUE) } }
   }),
   // Alt + K is a quick check, which leaves the game in front.

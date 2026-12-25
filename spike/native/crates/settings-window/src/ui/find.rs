@@ -7,9 +7,7 @@ use gpui::{Context, Div, SharedString, div, prelude::*, px};
 use woke_options::{Docs, See};
 use woke_ui::parts::bits::keys as caps;
 use woke_ui::parts::look::*;
-use woke_ui::parts::on;
 use woke_ui::parts::reach::ByKey;
-use woke_ui::parts::states::no_match;
 use woke_ui::places::{Placed as _, word};
 
 const MOST: usize = 40;
@@ -51,7 +49,7 @@ impl SettingsWindow {
                     for r in &part.rows {
                         // One without words of its own goes by its heading's.
                         let label = if r.label.is_empty() { &part.title } else { &r.label };
-                        if !(has(label) || !r.words.is_empty() && has(r.words)) || label.chars().count() > 90 || !r.here(&see) || seen.contains(&label.to_lowercase()) { continue }
+                        if label.is_empty() || !(has(label) || !r.words.is_empty() && has(r.words)) || label.chars().count() > 90 || !r.here(&see) || seen.contains(&label.to_lowercase()) { continue }
                         seen.push(label.to_lowercase());
                         let value = r.at().map_or(String::new(), |at| r.says(&see.get(at), &see));
                         out.push(Hit { page, label: label.to_string(), value, key: None, row: true });
@@ -77,11 +75,11 @@ impl SettingsWindow {
     pub(super) fn results(&mut self, typed: &str, docs: &Docs, cx: &mut Context<Self>) -> Div {
         let small = typed.to_lowercase();
         let hits = self.search(&small, docs);
-        let field = self.typed.clone();
-        if hits.is_empty() { return no_match(typed, Some("Try a shorter word"), on(move |(), _, cx| field.update(cx, |f, cx| { f.set("", cx); cx.notify() }))) }
+        let head = |under: Div| div().flex().flex_col().flex_none().pb(px(8.)).child(div().relative().label(px(20.7)).line_height(px(25.)).text_color(super::rows::TITLE).children(word(|| "page Search")).child("Search")).child(under);
+        if hits.is_empty() { return head(div().body(SM).text_color(DIM).child("Nothing matches. Try a shorter word.")) }
         self.lit = self.lit.min(hits.len() - 1);
-        let mut out = div().flex().flex_col().flex_none().child(div().flex().flex_none().items_center().gap(px(5.)).pb(px(4.)).body(MD).text_color(DIM)
-            .child(format!("{} match{} ·", hits.len(), if hits.len() > 1 { "es" } else { "" })).child(caps("Up")).child(caps("Down")).child("move ·").child(caps("Enter")).child("open"));
+        let mut out = div().flex().flex_col().flex_none().child(head(div().flex().flex_none().items_center().gap(px(5.)).body(SM).text_color(DIM)
+            .child(format!("{} match{} ·", hits.len(), if hits.len() > 1 { "es" } else { "" })).child(caps("Up")).child(caps("Down")).child("move ·").child(caps("Enter")).child("open")));
         let mut last = "";
         for (i, h) in hits.into_iter().enumerate() {
             if h.page.id != last {

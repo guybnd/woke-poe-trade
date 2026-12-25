@@ -18,11 +18,14 @@ use crate::feature::{Do, KIND, Sessions, State};
 use crate::listing::{Away, Listing, Pick};
 use crate::totals::Range;
 use farming::Typing;
-use gpui::{AnyElement, App, Context, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, ScrollHandle, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, ScrollHandle, SharedString, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use woke_base::time::now_ms;
 use woke_feature::Handle;
+use woke_market::deck_tool::{self, Decks};
+use woke_market::ui::DecksWindow;
+use woke_net::prices::units::PriceUnit;
 use woke_ui::look::art;
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::look::*;
@@ -41,7 +44,7 @@ const OLD: &str = "From Farming's old history";
 const RANGES: [Range; 3] = [Range::Week, Range::League, Range::All];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Tab { #[default] History, Nights, /** Farming's old ones, and the maps in them. */ Sessions, Maps }
+enum Tab { #[default] History, Nights, /** The Stacked decks tool's past ones, PoE 1 only. */ Decks, /** Farming's old ones, and the maps in them. */ Sessions, Maps }
 
 /// Map history as last worked out, and what of.
 struct Listed { of: Arc<State>, pick: Pick, minute: i64, is: Arc<Listing> }
@@ -51,6 +54,9 @@ struct Unfolded { row: String, run: Option<String> }
 
 pub struct SessionsWindow {
     of: Handle<Sessions>,
+    /// Its state is there while the tool is on.
+    decks: Handle<Decks>,
+    decks_tab: Entity<DecksWindow>,
     at: At,
     focus: FocusHandle,
     /// As last drawn.
@@ -108,20 +114,24 @@ impl Body for SessionsWindow {
     fn go(&mut self, to: &Value, _: &mut Window, cx: &mut Context<Self>) {
         let Some(name) = to["tab"].as_str().or(to["saved"].as_str()) else { return };
         if let Some(at) = name.strip_prefix("map:").and_then(|n| n.parse().ok()) { self.night = None; return self.pick_map(at, cx) }
-        let tab = match name { "history" => Tab::History, "nights" => Tab::Nights, "sessions" => Tab::Sessions, "maps" => Tab::Maps, _ => return };
+        let tab = match name { "history" => Tab::History, "nights" => Tab::Nights, "decks" => Tab::Decks, "sessions" => Tab::Sessions, "maps" => Tab::Maps, _ => return };
         self.night = None;
         self.turn_to(tab, cx);
     }
     fn shown(&mut self, on: bool, cx: &mut Context<Self>) {
         self.in_sight = on;
         // A price half typed counts, as when you click beside it: the list goes with the window.
-        if !on { self.keep(cx) }
+        if !on {
+            self.keep(cx);
+            self.decks.act(deck_tool::Do::Tab(None));
+        }
         self.of.act(Do::Open(on));
         if !on && self.asked.take().is_some() { self.of.act(Do::History(false)) }
         cx.notify();
     }
-    fn back_out(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
+    fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         cx.notify();
+        if self.tab == Tab::Decks && self.decks_tab.update(cx, |d, cx| d.back_out(w, cx)) { return true }
         // What was typed is dropped.
         self.typing.take().is_some() || self.moving.take().is_some() || (self.tab == Tab::Sessions && self.open.take().is_some())
     }
@@ -133,6 +143,7 @@ impl Body for SessionsWindow {
         match self.tab {
             Tab::History => false,
             Tab::Nights => self.nights.key(e, w, cx),
+            Tab::Decks => self.decks_tab.update(cx, |d, cx| d.key(e, w, cx)),
             Tab::Sessions if self.open.is_some() => false,
             Tab::Sessions => self.session_key(e, cx) || self.sessions.key(e, w, cx),
             Tab::Maps => self.tiles.key(e, w, cx),
@@ -141,10 +152,14 @@ impl Body for SessionsWindow {
 }
 
 impl SessionsWindow {
-    pub fn new(of: Handle<Sessions>, at: At, _: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(of: Handle<Sessions>, decks: Handle<Decks>, at: At, _: &mut Window, cx: &mut Context<Self>) -> Self {
         follow(&of, cx);
+        follow(&decks, cx);
+        let focus = cx.focus_handle();
+        let decks_tab = cx.new(|cx| DecksWindow::in_sessions(at.clone(), decks.clone(), focus.clone(), cx));
+        cx.subscribe(&decks_tab, |_, _, say: &Say, cx| cx.emit(say.clone())).detach();
         SessionsWindow {
-            of, at, focus: cx.focus_handle(), now: Arc::default(), in_sight: false, asked: None, tab: Tab::default(), night: None,
+            of, decks, decks_tab, at, focus, now: Arc::default(), in_sight: false, asked: None, tab: Tab::default(), night: None,
             pick: Pick::default(), listed: None, map: None, bring: None, away: None, to_picked: false, unfolded: None,
             strategy: None, open: None, moving: None, typing: None,
             nights: Table::new(), sessions: Table::new(), tiles: Table::new(), scroll: Default::default(),
@@ -160,9 +175,17 @@ impl SessionsWindow {
     /// Farming's old sessions have their tabs while there are any, or while that isn't known yet.
     fn has_old(&self) -> bool { self.now.desk.farming.as_ref().is_none_or(|f| !f.is_empty()) }
 
+    fn has_decks(&self) -> bool { self.decks.state().is_some_and(|s| !s.poe2) && !self.now.poe2 }
+    /// Which deck sessions its tab lists, while it's in sight.
+    fn decks_view(&self) -> Option<deck_tool::View> {
+        let d = &self.now.desk;
+        (self.in_sight && self.tab == Tab::Decks).then(|| deck_tool::View { league: (d.range != Range::All).then(|| d.league.clone()), days: (d.range == Range::Week).then_some(7), div: d.rates.pick == PriceUnit::Divine })
+    }
+
     fn tabs(&self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let me = cx.entity().downgrade();
         let mut all = vec![tab(Tab::History, "Map history"), tab(Tab::Nights, "Play sessions")];
+        if self.has_decks() { all.push(tab(Tab::Decks, "Stacked decks")) }
         if self.has_old() { all.extend([tab(Tab::Sessions, "Sessions").title(OLD).quiet(), tab(Tab::Maps, "Maps").title(OLD).quiet()]) }
         tabs("sessions-tabs", &self.tab, all, art(self.now.poe2), on(move |t, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.turn_to(t, cx)); }), w, cx)
     }
@@ -201,6 +224,9 @@ impl Render for SessionsWindow {
         if new && now.poe2 != self.now.poe2 { (self.night, self.map, self.bring, self.unfolded, self.open, self.moving, self.typing) = (None, None, None, None, None, None, None) }
         self.now = now;
         if !self.has_old() && matches!(self.tab, Tab::Sessions | Tab::Maps) { self.tab = Tab::History }
+        if self.tab == Tab::Decks && !self.has_decks() { self.tab = Tab::History }
+        let view = self.decks_view();
+        self.decks_tab.update(cx, |d, cx| d.lists(view, w, cx));
         if self.tab == Tab::History && self.in_sight && self.asked != Some(self.now.poe2) {
             self.asked = Some(self.now.poe2);
             self.of.act(Do::History(true));
@@ -211,7 +237,7 @@ impl Render for SessionsWindow {
             let pick = on(move |at: i64, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.pick_map(at, cx)); });
             night_card::night_card(&s, n, live, self.map, Some(pick), on(move |t, _, _| of.act(Do::Per(t))), &self.at.popups).border_b_1().border_color(LINE)
         });
-        let page = match self.tab { Tab::History => self.history(w, cx), Tab::Nights => self.play_sessions(w, cx), Tab::Sessions => self.old_sessions(w, cx), Tab::Maps => self.old_maps(w, cx) };
+        let page = match self.tab { Tab::History => self.history(w, cx), Tab::Nights => self.play_sessions(w, cx), Tab::Decks => self.decks_tab.clone().into_any_element(), Tab::Sessions => self.old_sessions(w, cx), Tab::Maps => self.old_maps(w, cx) };
         body.children(top).child(self.tabs(w, cx)).child(self.tools()).children(self.faults())
             .child(div().flex().flex_col().flex_basis(px(380.)).flex_grow(1.).flex_shrink(1.).min_h_0().border_t_1().border_color(LINE).child(page))
     }

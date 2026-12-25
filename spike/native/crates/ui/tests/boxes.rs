@@ -27,7 +27,7 @@ impl Render for Page {
             .child(row("may", number_or_none("may", n["may"].as_f64(), "none", "", 60., may, w, cx)))
             .child(row("one", text_box("one", &text("one"), "", 200., false, one, w, cx).into_any_element()))
             .child(row("whole", whole_box("whole", &text("whole"), "", 200., whole, w, cx).into_any_element()))
-            .child(row("lines", lines_box("lines", &text("lines"), "", lines, w, cx)))
+            .child(row("lines", lines_box("lines", &text("lines"), "", lines, w, cx).into_any_element()))
             .child(row("key", hotkey("key", n["key"].as_str(), Rules::default(), key, w, cx).into_any_element()))
     }
 }

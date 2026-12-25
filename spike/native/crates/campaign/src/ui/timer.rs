@@ -150,7 +150,7 @@ impl TimerWindow {
             if !t.bosses { continue }
             out.extend(r.marks.iter().enumerate().map(|(k, m)| {
                 row(("boss", i * 100 + k)).min_h(tall(22.)).num(SM).text_color(if m.total.is_none() { FAINT } else { DIM })
-                    .child(first().pl(px(14.)).child(m.label)).child(cell(SPLIT)).child(number(TOTAL, m.total.or(m.cmp_total).map_or(String::new(), clock)).num(SM)).child(gap(GAP, m.delta, "").num(SM)).into_any_element()
+                    .child(first().pl(px(14.)).body(SM).child(m.label)).child(cell(SPLIT)).child(number(TOTAL, m.total.or(m.cmp_total).map_or(String::new(), clock)).num(SM)).child(gap(GAP, m.delta, "").num(SM)).into_any_element()
             }));
         }
         out
@@ -216,7 +216,7 @@ impl TimerWindow {
         open_menu("run-menu", all, at, &self.at.popups, cx);
     }
     fn foot(&self, t: &Times, l: &Look, cx: &mut Context<Self>) -> Option<Div> {
-        let foot = div().flex().flex_none().items_center().gap(px(12.)).min_h(tall(28.)).px(px(PAD)).border_t_1().border_color(WELL_LINE).body(SM).text_color(DIM).whitespace_nowrap();
+        let foot = div().flex().flex_none().items_center().gap(px(12.)).min_h(tall(28.)).px(px(PAD)).border_t_1().border_color(WELL_LINE).num(SM).text_color(DIM).whitespace_nowrap();
         if let Some(r) = self.looked_back(t) {
             let id = r.id;
             let back = link("back", "").num(SM).flex().items_center().gap(px(4.)).child(icon('\u{f053}', px(9.))).child("Runs").on_click(cx.listener(|s, _, _, cx| { s.past = None; s.look(cx); cx.notify() }));

@@ -184,16 +184,25 @@ fn orbs_from_rates(kept: &[Category], cores: &[&Value]) -> Option<Category> {
 /// A category as PoE 1's text: lookups search for `{"name":…,"variant":…,"chaos":`,
 /// so the order of the keys matters. `est` marks a block of stand-ins.
 pub fn dense_block(kind: &str, rows: &[Row], graph: impl Fn(&Row) -> Vec<Option<f64>>, est: bool) -> String {
+    block(kind, rows, |r| (graph(r), None), est)
+}
+
+/// `line`: a row's line, and the one to judge it by when that isn't the same.
+fn block(kind: &str, rows: &[Row], line: impl Fn(&Row) -> (Vec<Option<f64>>, Option<Vec<Option<f64>>>), est: bool) -> String {
     let quote = |s: &str| Value::from(s).to_string();
     let lines: Vec<String> = rows
         .iter()
         .map(|r| {
-            let graph: Vec<String> = graph(r).iter().map(|v| v.map_or("null".into(), js::num)).collect();
+            let days = |g: &[Option<f64>]| g.iter().map(|v| v.map_or("null".into(), js::num)).collect::<Vec<_>>().join(",");
+            let (graph, judged) = line(r);
             let mut s = format!("{{\"name\":{}", quote(&r.name));
             if let Some(v) = &r.variant {
                 s += &format!(",\"variant\":{}", quote(v));
             }
-            s += &format!(",\"chaos\":{},\"graph\":[{}]", js::num(r.chaos), graph.join(","));
+            s += &format!(",\"chaos\":{},\"graph\":[{}]", js::num(r.chaos), days(&graph));
+            if let Some(g) = &judged {
+                s += &format!(",\"judged\":[{}]", days(g));
+            }
             if let Some(v) = r.vol {
                 s += &format!(",\"vol\":{}", js::num(v));
             }
@@ -245,14 +254,12 @@ pub fn overviews(
         }
     }
     days.record(now, &today);
-    let mut blocks: Vec<String> = kept.iter().map(|c| dense_block(&c.kind, &c.rows, |r| days.graph(&row_key(&c.kind, r), r.chaos, now), false)).collect();
+    let mut blocks: Vec<String> = kept.iter().map(|c| block(&c.kind, &c.rows, |r| days.lines(&row_key(&c.kind, r), r.chaos, now), false)).collect();
     if let Some(t) = day1 {
         blocks.extend(stand_ins(t, &kept));
     }
     let live = if kept.iter().any(|c| c.fresh) { "" } else { "\"live\":false," };
-    // Which days there are prices of (`PriceBook::settled`), after the last block.
-    let ago: Vec<String> = days.ago(now).iter().map(usize::to_string).collect();
-    Ok(format!("{{{live}\"overviews\":[{}]{RECORDED}{}]}}", blocks.join(","), ago.join(",")))
+    Ok(format!("{{{live}\"overviews\":[{}]{RECORDED}", blocks.join(",")))
 }
 
 /// What each item was worth over the last league's first days, or the
@@ -322,8 +329,8 @@ pub fn row_key(kind: &str, r: &Row) -> String {
 }
 
 const DAYS_KEPT: usize = 7;
-/// Before the days a download's lines are of.
-pub(super) const RECORDED: &str = ",\"recorded\":[";
+/// How a download ends whose lines are the app's own record.
+pub(super) const RECORDED: &str = ",\"recorded\":true}";
 
 /// Our own record: one price per item per day the app loaded prices. A day
 /// nobody played isn't a gap.
@@ -337,6 +344,12 @@ pub struct PriceDays {
 pub fn utc_day(at: f64) -> String {
     let (y, m, d) = js::civil_from_days((at / DAY_MS).floor() as i64);
     format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// Prices as % change from the first of them.
+fn in_percent(prices: Vec<Option<f64>>) -> Vec<Option<f64>> {
+    let Some(base) = prices.iter().flatten().copied().next() else { return prices };
+    prices.iter().map(|v| v.map(|v| js::round((v / base - 1.0) * 10000.0) / 100.0)).collect()
 }
 
 impl PriceDays {
@@ -372,15 +385,6 @@ impl PriceDays {
         self.prices.retain(|_, p| p.iter().any(Option::is_some));
     }
 
-    /// How many days ago each kept day was, oldest first, today last. Only the
-    /// last week's: a line is by the calendar, whatever days the app ran on.
-    fn ago(&self, now: f64) -> Vec<usize> {
-        let today = (now / DAY_MS).floor();
-        let mut ago: Vec<usize> = self.days.iter().filter_map(|d| Some(today - (js::date_parse(d)? / DAY_MS).floor())).filter(|a| *a >= 1.0 && *a < DAYS_KEPT as f64).map(|a| a as usize).collect();
-        ago.push(0);
-        ago
-    }
-
     /// A row's line in poe.ninja's units (% change from its first priced day),
     /// a week long, today last at `chaos`. A day without a price is empty,
     /// also one the app didn't run on.
@@ -394,8 +398,27 @@ impl PriceDays {
             }
         }
         week[DAYS_KEPT - 1] = Some(chaos).filter(|v| *v > 0.0);
-        let Some(base) = week.iter().flatten().copied().next() else { return week };
-        week.iter().map(|v| v.map(|v| js::round((v / base - 1.0) * 10000.0) / 100.0)).collect()
+        in_percent(week)
+    }
+
+    /// The line a price is judged by (thin, priced only today): the last 7 days
+    /// written down side by side, however long ago they were, so a day nobody
+    /// played isn't a gap. Days before the record count as its first one did,
+    /// or every price would look new in the record's first week.
+    pub fn judged(&self, key: &str, chaos: f64, now: f64) -> Vec<Option<f64>> {
+        let real = |v: f64| Some(v).filter(|v| *v > 0.0);
+        let mut row: Vec<_> = self.prices.get(key).map_or_else(|| vec![None; self.days.len()], |p| p.iter().map(|v| v.and_then(real)).collect());
+        if self.days.last().is_some_and(|d| *d == utc_day(now)) { row.pop(); }
+        row.push(real(chaos));
+        let row = &row[row.len().saturating_sub(DAYS_KEPT)..];
+        in_percent(std::iter::repeat_n(row[0], DAYS_KEPT - row.len()).chain(row.iter().copied()).collect())
+    }
+
+    /// `graph`, and `judged` when it isn't the same.
+    fn lines(&self, key: &str, chaos: f64, now: f64) -> (Vec<Option<f64>>, Option<Vec<Option<f64>>>) {
+        let (graph, judged) = (self.graph(key, chaos, now), self.judged(key, chaos, now));
+        let other = judged != graph;
+        (graph, other.then_some(judged))
     }
 
     /// Both records' days, for one that was kept in two places. What `self` has of a day stays.
@@ -536,10 +559,19 @@ mod tests {
         let days = |d: &[&str], p: &[Option<f64>]| PriceDays { days: d.iter().map(|d| d.to_string()).collect(), prices: [("a".to_string(), p.to_vec())].into() };
         let two = days(&["2025-12-24", "2025-12-25"], &[Some(100.0), Some(105.0)]);
         assert_eq!(two.graph("a", 110.0, now), [None, None, None, None, None, Some(0.0), Some(10.0)]);
-        assert_eq!((two.ago(now), two.graph("new", 5.0, now)), (vec![1, 0], vec![None, None, None, None, None, None, Some(0.0)]));
+        assert_eq!(two.graph("new", 5.0, now), [None, None, None, None, None, None, Some(0.0)]);
+        // Judged as if it had been priced before the record too; one that is new is new.
+        assert_eq!(two.judged("a", 110.0, now), [Some(0.0), Some(0.0), Some(0.0), Some(0.0), Some(0.0), Some(0.0), Some(10.0)]);
+        assert_eq!(two.judged("new", 5.0, now), two.graph("new", 5.0, now));
         // Not run for days, and one over a week ago.
         let far = days(&["2025-12-10", "2025-12-20", "2025-12-23"], &[Some(1.0), Some(50.0), None]);
-        assert_eq!((far.graph("a", 100.0, now), far.ago(now)), (vec![None, Some(0.0), None, None, None, None, Some(100.0)], vec![5, 2, 0]));
+        assert_eq!(far.graph("a", 100.0, now), [None, Some(0.0), None, None, None, None, Some(100.0)]);
+        // All its days count to judge by, also the one over a week ago.
+        assert_eq!(far.judged("a", 100.0, now), [Some(0.0), Some(0.0), Some(0.0), Some(0.0), Some(4900.0), None, Some(9900.0)]);
+        // A whole week needs no second line.
+        let week: Vec<String> = (18..25).map(|d| format!("2025-12-{d}")).collect();
+        let week = days(&week.iter().map(String::as_str).collect::<Vec<_>>(), &[Some(1.0), None, Some(2.0), Some(2.0), Some(2.0), Some(2.0), Some(2.0)]);
+        assert_eq!(week.lines("a", 2.0, now).1, None);
     }
     /// Guy's record of 25 December: one record had taken the other's place, and Market's own files still had the day.
     #[test]

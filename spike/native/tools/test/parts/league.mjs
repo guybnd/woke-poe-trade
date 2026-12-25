@@ -74,7 +74,10 @@ const league = part('league-choice/settings', 480, "A league picked in Settings 
   }
   /** Ticks the first mod that isn't, and types its least number. */
   const edit = async q => {
-    const r = rows(q).find(r => !r.on)
+    const free = () => rows(q).find(r => !r.on)
+    // The check may have ticked them all by itself.
+    if (!free() && rows(q).length) { await q.tap(O, `words-${rows(q).at(-1).id}`); await q.wait(free, 2000) }
+    const r = free()
     if (!r) throw new NotReached(`no mod to tick: ${names(q)}`)
     await q.tap(O, `words-${r.id}`)
     const box = await q.wait(() => q.place(O, `min-${r.id}`), 3000)

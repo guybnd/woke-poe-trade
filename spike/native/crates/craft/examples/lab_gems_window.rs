@@ -178,5 +178,7 @@ fn icon(p: &mut Play) {
     p.r.wait("lab-ev-Red");
     on(p, Spot::Card("lab-gems"));
     p.r.shot("lab-gems-card");
+    let [a, b] = ["Red", "Green"].map(|c| p.r.at(&format!("lab-ev-{c}")).center().y);
+    println!("a card row is {} high", (a - b).abs());
 }
 }

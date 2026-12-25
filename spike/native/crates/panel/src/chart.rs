@@ -337,7 +337,7 @@ impl Chart {
             ..Default::default()
         };
         let hover = Hover { part: self.mouse, point_at: on(move |part, _, cx| me.update(cx, |c, cx| c.point_at(part, cx))), press: None, read: Rc::new(move |t, cx| me2.read(cx).pointed(t, range)) };
-        Some(drawn::chart("price-chart", c, Some(hover)).into_any_element())
+        Some(div().placed("price-chart").relative().w_full().flex_none().child(drawn::chart("price-line", c, Some(hover))).into_any_element())
     }
 
     fn empty_text(&self, range: ChartRange) -> &'static str {

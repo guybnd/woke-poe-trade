@@ -133,6 +133,16 @@ pub const LEAGUE: [Section; 12] = [
 ];
 pub const LEAGUE2: [Section; 2] = [s(Cat::Relics2, "Sanctum relics", "Urn Relic"), s(Cat::Logbook2, "Expedition logbooks", "Expedition Logbook")];
 
+/// What stands for a section until its picture is in (section-icons.ts).
+pub fn stand_in(cat: Cat) -> char {
+    match cat {
+        Cat::Orbs2 => '\u{f51e}', Cat::Essences2 => '\u{f0c3}', Cat::Omens2 => '\u{f06e}', Cat::Exped2 => '\u{f13d}', Cat::Jewels2 => '\u{f111}', Cat::Relics2 | Cat::Logbook2 => '\u{f02d}',
+        Cat::Runes2 | Cat::Cores2 | Cat::Idols2 | Cat::Augments2 | Cat::Legacy2 | Cat::Verisium2 | Cat::Gemskill2 | Cat::Gemspirit2 | Cat::Gemsup2 | Cat::Gemlineage2 => '\u{f3a5}',
+        Cat::Forge2 | Cat::Alloys2 | Cat::Uniqcraft2 => '\u{f6e3}', Cat::Catalysts2 => '\u{f492}', Cat::Emotions2 => '\u{f043}', Cat::Splinters2 | Cat::Frag2 => '\u{f12e}',
+        Cat::Abyss2 => '\u{f5d7}', Cat::Wombgifts2 => '\u{f7fb}', Cat::Currother2 => '\u{f52d}', Cat::Tablets2 | Cat::Uniqtablet2 => '\u{f3fa}', Cat::Keys2 => '\u{f084}',
+        _ => '\u{f466}',
+    }
+}
 /// A priced page's sections, in their order. None: its page isn't built yet.
 pub fn sections(kind: Kind, poe2: bool) -> Option<&'static [Section]> {
     Some(match (kind, poe2) {
