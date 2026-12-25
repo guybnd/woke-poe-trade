@@ -92,7 +92,7 @@ pub fn windows(host: &Arc<Host>, to: &mut Windows) {
     if let Some(h) = of.get::<Mechanics>() { to.add(move |at, w, cx| MechanicsWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<MapMods>() {
         let card = h.clone();
-        to.add(move |at, w, cx| MapModsWindow::new(at, h.clone(), w, cx));
+        to.add(move |at, w, cx| { let mine = h.of(at.id); MapModsWindow::new(at, mine, w, cx) });
         to.add(move |at, w, cx| MapCheckWindow::new(at, card.clone(), w, cx));
     }
     if let Some(h) = of.get::<Essences>() { to.add(move |at, w, cx| EssenceWindow::new(h.clone(), at, w, cx)) }
