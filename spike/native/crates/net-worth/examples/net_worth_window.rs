@@ -208,13 +208,17 @@ impl Play {
     fn chart(&mut self) {
         self.h.act(Do::LeaveOut { listed: false, id: "s0".into(), name: "Divine Orb".into(), out: true });
         self.until("it's out", |s| s.out.sale.iter().any(|i| i == "s0"));
+        // The last three hours: a week has all of tonight's sales on one tick.
+        for _ in 0..2 { self.r.key("shift-left") }
+        self.r.settle();
         let line = self.r.at("line-room");
-        let sold = (1..60).map(|i| gpui::point(line.right() - line.size.width * (i as f32 / 60.), line.center().y)).find(|p| { self.r.hover(*p); self.r.names().iter().any(|n| n.starts_with("reading ") && n.contains(" · left out")) }).expect("a read with a sale that is left out");
+        let sold = (1..200).map(|i| gpui::point(line.right() - line.size.width * (i as f32 / 200.), line.center().y)).find(|p| { self.r.hover(*p); self.r.names().iter().any(|n| n.starts_with("reading ") && n.contains(" · left out")) }).expect("a read with a sale that is left out");
         self.r.shot("chart-hover");
         self.r.left(sold);
         self.r.settle();
         self.r.shot("chart-card");
         self.r.key("escape");
+        for _ in 0..2 { self.r.key("shift-right") }
         self.h.act(Do::LeaveOut { listed: false, id: "s0".into(), name: "Divine Orb".into(), out: false });
         self.until("it's back", |s| !s.out.sale.iter().any(|i| i == "s0"));
     }

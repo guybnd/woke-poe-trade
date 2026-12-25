@@ -219,7 +219,7 @@ impl EyeWindow {
         let main = primary("search").min_w(px(70.)).children(word(|| label)).child(label).when(some.is_some(), |d| d.child(icon('\u{f35d}', px(9.)))).tooltip(tip(says)).map(|d| {
             if n == 0 { return d.opacity(0.5) }
             let (text, u, ask) = (eye::text(&picks), u.clone(), ask.clone());
-            d.on_click(move |e, w, cx| if some.is_some() { u.search(&ask, cx) } else { check(&text, e.position(), w, cx); })
+            d.on_click(move |e, w, cx| if some.is_some() { u.search(&ask, cx) } else { check(&text, None, e.position(), w, cx); })
         });
         bar_of(left).children((n > 0).then(|| rule_chip((0, format!("{} of {n}", v.need())), v.rule()))).child(grow()).child(clear_button(n > 0, clear)).children(save_mark(u, n > 0, &ask, Rc::new(move || title.clone()), cx)).child(site).child(main).into_any_element()
     }
