@@ -809,8 +809,8 @@ fn process_of(w: HWND) -> u32 {
 /// started twice, or a folder of its name was taken for it.
 fn follow(w: HWND) {
     let game = hwnd(with(|s| s.game));
-    if w.0.is_null() || w == game { return }
-    // Asked first: a window of our own answers from its own thread, and a mouse that moves meanwhile comes to our hook.
+    // Our own aren't asked: they answer from their own thread, which this one would wait for as the overlay opens.
+    if w.0.is_null() || w == game || process_of(w) == std::process::id() { return }
     let title = title_of(w);
     if !with(|s| s.titles.contains(&title)) { return }
     let old = (!game.0.is_null() && unsafe { IsWindow(Some(game)) }.as_bool()).then(|| named(game));
