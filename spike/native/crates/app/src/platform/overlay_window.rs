@@ -10,7 +10,7 @@
 //! none (see `catcher`). It gets them only right after its thread has answered (`Want::opens`).
 //! One that hangs with them keeps them, as nobody can change how it takes clicks but its own
 //! thread. So it's taken off the screen in a way that doesn't need it ([`out_of_the_way`]).
-use super::{Rect, hwnd, log};
+use super::{Rect, hwnd, log, timed};
 use std::sync::atomic::{AtomicIsize, AtomicU64, Ordering::SeqCst};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -115,18 +115,18 @@ fn stands(w: HWND, at: Rect) -> bool {
     let mut r = RECT::default();
     unsafe { GetWindowRect(w, &mut r) }.is_ok() && (r.left, r.top, r.right - r.left, r.bottom - r.top) == (at.x, at.y, at.w, at.h)
 }
-/// `has`: the window it was last done for.
+/// `has`: the window it was last done for. Each call is timed by itself: any may wait for the window's thread, or for Windows.
 fn make(want: &Want, has: &mut isize) {
     let w = hwnd(want.window);
     unsafe {
         if want.window != *has { bare(w); *has = want.window }
-        uncloak(w, !want.through);
+        timed("DwmSetWindowAttribute (cloak) for the overlay", || uncloak(w, !want.through));
         // Clickable and in its place before it's on screen.
         through(w, want.through);
-        if let Some(r) = want.at.filter(|r| !stands(w, *r)) { let _ = SetWindowPos(w, None, r.x, r.y, r.w, r.h, SWP_NOACTIVATE | SWP_NOZORDER); }
+        if let Some(r) = want.at.filter(|r| !stands(w, *r)) { let _ = timed("SetWindowPos (NOACTIVATE NOZORDER, its place) for the overlay", || SetWindowPos(w, None, r.x, r.y, r.w, r.h, SWP_NOACTIVATE | SWP_NOZORDER)); }
         let shown = IsWindowVisible(w).as_bool();
-        if want.shown && !shown { let _ = SetWindowPos(w, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW); }
-        else if !want.shown && shown { let _ = ShowWindow(w, SW_HIDE); }
+        if want.shown && !shown { let _ = timed("SetWindowPos (TOPMOST NOMOVE NOSIZE NOACTIVATE SHOWWINDOW) for the overlay", || SetWindowPos(w, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)); }
+        else if !want.shown && shown { let _ = timed("ShowWindow (HIDE) for the overlay", || ShowWindow(w, SW_HIDE)); }
     }
 }
 unsafe fn through(w: HWND, on: bool) {
@@ -137,7 +137,10 @@ unsafe fn through(w: HWND, on: bool) {
         // it back from a tool's browser window with a click.
         let (t, l) = ((WS_EX_TRANSPARENT | WS_EX_NOACTIVATE).0 as isize, WS_EX_LAYERED.0 as isize);
         let next = if on { ex | l | t } else { (ex | l) & !t };
-        if next != ex { SetWindowLongPtrW(w, GWL_EXSTYLE, next); let _ = SetLayeredWindowAttributes(w, COLORREF(0), 255, LWA_ALPHA); }
+        if next != ex {
+            timed(if on { "SetWindowLongPtr (EXSTYLE, clicks go through) for the overlay" } else { "SetWindowLongPtr (EXSTYLE, clicks are its own) for the overlay" }, || SetWindowLongPtrW(w, GWL_EXSTYLE, next));
+            let _ = timed("SetLayeredWindowAttributes for the overlay", || SetLayeredWindowAttributes(w, COLORREF(0), 255, LWA_ALPHA));
+        }
     }
 }
 /// The window comes with a caption's frame: a white line along the game's top

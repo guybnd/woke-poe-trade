@@ -592,11 +592,14 @@ fn asked_by_a_click(t: &mut Try, other: HWND) {
     t.tell("areas on");
     if nobody(t, "a line with no input") {
         t.tell("chat hello");
-        let s = said();
         let still = front().is_invalid();
+        // The app asks for the front first, and tells once that is refused.
+        let (from, mut s) = (Instant::now(), said());
+        while !has(&s, "rig dropped hello") && from.elapsed() < Duration::from_millis(1000) { wait(10); s.extend(said()) }
+        let mut g = got();
         into_the_game();
         wait(1000);
-        let g = got();
+        g.extend(got());
         t.say("nobody in front: a line with no key or click behind it is dropped and told, and not typed later", has(&s, "rig dropped hello") && still && has(&g, "press") && pastes(&g) == 0 && !g.iter().any(|k| k.starts_with('+')) && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
     }
     // The refusal costs the hotkeys nothing.
