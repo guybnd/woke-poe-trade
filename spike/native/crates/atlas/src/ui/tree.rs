@@ -185,7 +185,7 @@ impl TreeView {
         } else if self.plan.has(n.id) { Some(if typed { format!("Type: {}. Click to change or refund", picked.unwrap_or("none picked")) } else { "Taken. Click to refund".into() }) }
         else { match m.way(&self.plan.now.order, n.id).len() { 0 => Some("Out of reach".into()), far => Some(format!("Click to {}: {}", if typed { "pick a type" } else { "take" }, points(far))) } };
         let note = [m.mechanic.get(&n.id).map(|m| m.to_string()), says.filter(|_| self.plan.unreadable.is_none())].into_iter().flatten().collect::<Vec<_>>().join(" · ");
-        d.cursor(woke_ui::cursors::ROW).tooltip(passive::tip(false, node_tip(n, picked, note))).into_any_element()
+        d.cursor(woke_ui::cursors::ROW).tooltip_show_delay(std::time::Duration::ZERO).tooltip(passive::tip(false, node_tip(n, picked, note))).into_any_element()
     }
     /// The tree as it is after `at` points, with the way to the passive under the mouse.
     fn draw(&mut self, at: usize, cx: &mut Context<Self>) {

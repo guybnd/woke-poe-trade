@@ -69,7 +69,7 @@ fn row(b: &CraftBase, n: usize, now: bool, pick: &Picked) -> Stateful<Div> {
     let range = |lo: f64, hi: f64| format!("{}–{}", num(lo), num(hi));
     let faint = |t: String| div().text_color(DIM).child(t);
     let implicit = b.implicits.join(" · ");
-    named(div().placed(("base", n)), &b.name).flex().w_full().h(row_height()).items_center().gap(px(8.)).px(px(8.)).body(MD).border_b_1().border_color(LINE_SOFT).cursor_pointer().hover(|s| s.bg(ROW_LIT)).when(now, |d| d.bg(CHIP_ON).text_color(GOLD))
+    to_pick(div().placed(("base", n)), &b.name, 400).flex().w_full().h(row_height()).items_center().gap(px(8.)).px(px(8.)).body(MD).border_b_1().border_color(LINE_SOFT).cursor_pointer().hover(|s| s.bg(ROW_LIT)).when(now, |d| d.bg(CHIP_ON).text_color(GOLD))
         .on_click(move |_, w, cx| pick(&name, w, cx))
         .child(div().flex().flex_none().w(px(28.)).justify_center().child(pic(&b.name, 24., '\u{f1b2}'))).child(div().relative().flex_none().w(wide(190.)).truncate().children(word(|| b.name.clone())).child(b.name.clone()))
         .child(div().flex().flex_none().w(wide(46.)).justify_end().num(SM).text_color(DIM).child(if b.level > 0 { format!("lvl {}", b.level) } else { String::new() }))

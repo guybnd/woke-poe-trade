@@ -451,7 +451,7 @@ impl Priced {
                     let hid = s.step == 0 || s.off;
                     let can = pin && s.step == 0;
                     let words = format!("{}{}", facts::seg_text(s, r.under, &r.why), if can { format!(". Click to always show {} (at least Small)", r.name) } else { String::new() });
-                    let d = div().placed(k).relative().h_full().w(relative((*w / 100.) as f32)).flex().items_center().justify_center().overflow_hidden().tooltip(tip(words));
+                    let d = div().placed(k).relative().h_full().w(relative((*w / 100.) as f32)).flex().items_center().justify_center().overflow_hidden().tooltip_show_delay(std::time::Duration::ZERO).tooltip(tip(words));
                     if hid {
                         d.child(div().absolute().size_full().bg(pattern_slash(c_(0x3a352b), 3., 4.))).when(can, |d| d.cursor_pointer().on_click(cx.listener({
                             let name = name.clone();

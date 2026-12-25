@@ -54,7 +54,6 @@ use std::{
     any::{Any, TypeId},
     borrow::Cow,
     cell::{Cell, RefCell},
-    cmp,
     fmt::{Debug, Display},
     hash::{Hash, Hasher},
     marker::PhantomData,
@@ -821,6 +820,9 @@ impl HitboxId {
     }
 
     fn hit_test(self, window: &Window) -> bool {
+        if window.pointer_away {
+            return false;
+        }
         let hit_test = &window.mouse_hit_test;
         for id in hit_test.ids.iter().take(hit_test.hover_hitbox_count) {
             if self == *id {
@@ -1570,8 +1572,9 @@ pub struct Window {
     pub(crate) tooltip_bounds: Option<TooltipBounds>,
     /// The tooltip on screen goes, whatever is under the pointer.
     pub(crate) tooltip_let_go: bool,
-    /// The tooltip on screen takes the mouse wheel: it stays while that turns.
-    pub(crate) tooltip_takes_wheel: bool,
+    pub(crate) tips: crate::tips::Tips,
+    /// The mouse left the window while this had the keyboard: nothing in it is under the mouse.
+    pointer_away: bool,
     pub(crate) next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>>,
     pub(crate) dirty_views: FxHashSet<EntityId>,
     focus_listeners: SingleSubscriberSet<AnyWindowFocusListener>,
@@ -2557,6 +2560,10 @@ impl Window {
                 handle
                     .update(&mut cx, |_, window, cx| {
                         window.active.set(active);
+                        if !active {
+                            window.shut_tips();
+                            window.pointer_away = false;
+                        }
                         if active && let Some(tabs) = window.platform_window.tabbed_windows() {
                             SystemWindowTabController::sync_tab_group(cx, tabs);
                         }
@@ -2603,6 +2610,8 @@ impl Window {
                 handle
                     .update(&mut cx, |_, window, _| {
                         window.hovered.set(active);
+                        // One without the keyboard is told so each time another window hands it the mouse.
+                        window.pointer_away = !active && window.active.get();
                         window.refresh();
                     })
                     .with_context(|| {
@@ -2796,7 +2805,8 @@ impl Window {
             next_tooltip_id: TooltipId::default(),
             tooltip_bounds: None,
             tooltip_let_go: false,
-            tooltip_takes_wheel: false,
+            tips: Default::default(),
+            pointer_away: false,
             dirty_views: FxHashSet::default(),
             focus_listeners: SingleSubscriberSet::new(),
             focus_lost_listeners: SingleSubscriberSet::new(),
@@ -4504,7 +4514,7 @@ impl Window {
     fn draw_roots(&mut self, cx: &mut App) {
         self.invalidator.set_phase(DrawPhase::Prepaint);
         self.tooltip_bounds.take();
-        self.tooltip_takes_wheel = false;
+        self.tips.quiet = false;
 
         self.a11y.sync_active_flag();
         if self.a11y.is_active() {
@@ -4573,7 +4583,12 @@ impl Window {
             element.prepaint_as_root(offset, AvailableSpace::min_size(), self, cx);
             active_drag_element = Some(element);
             cx.active_drag = Some(active_drag);
+            // None shows over what it may be dropped on, nor comes back once it is.
+            self.shut_tips();
+            self.tips.item_up = false;
         } else {
+            // What lies over a thing by now counts for its tooltip.
+            self.mouse_hit_test = self.next_frame.hit_test(self.mouse_position);
             tooltip_element = self.prepaint_tooltip(cx);
             self.tooltip_let_go = false;
         }
@@ -4647,33 +4662,49 @@ impl Window {
     pub fn tooltip_at(&self) -> Option<Bounds<Pixels>> {
         self.tooltip_bounds.as_ref().map(|t| t.bounds)
     }
-    /// From a tooltip while it is painted: the wheel is its own this frame.
-    pub fn keep_tooltip_on_wheel(&mut self) {
-        self.tooltip_takes_wheel = true;
-    }
 
     fn prepaint_tooltip(&mut self, cx: &mut App) -> Option<(AnyElement, crate::zoom::Drawn)> {
-        // Use indexing instead of iteration to avoid borrowing self for the duration of the loop.
-        for tooltip_request_index in (0..self.next_frame.tooltip_requests.len()).rev() {
-            let Some(Some(tooltip_request)) = self
-                .next_frame
-                .tooltip_requests
-                .get(tooltip_request_index)
-                .cloned()
-            else {
-                log::error!("Unexpectedly absent TooltipRequest");
-                continue;
-            };
-            let mut element = tooltip_request.tooltip.view.clone().into_any_element();
-            let drawn = tooltip_request.drawn.clone();
+        self.tips.item_up = false;
+        let mut requests: Vec<TooltipRequest> =
+            self.next_frame.tooltip_requests.iter().rev().flatten().cloned().collect();
+        // The innermost of each sort; an item's before words, unless those need no wait.
+        requests.sort_by_key(|r| match r.tooltip.kind {
+            _ if r.tooltip.at_once => 0,
+            crate::TipKind::Item { .. } => 1,
+            _ => 2,
+        });
+        for request in requests {
+            let mut element = request.tooltip.view.clone().into_any_element();
+            let mut drawn = request.drawn.clone();
+            let mut size = self.as_drawn(&drawn, |window| {
+                element.layout_as_root(AvailableSpace::min_size(), window, cx)
+            });
+            let is_item = matches!(request.tooltip.kind, crate::TipKind::Item { .. });
+            // Text can wrap otherwise at another size, so it may take a second look.
+            for _ in 0..2 {
+                let smaller = crate::tips::fit(size.map(|s| s * drawn.zoom), drawn.zoom, self.viewport_size);
+                if !is_item || smaller > 0.999 {
+                    break;
+                }
+                drawn.zoom *= smaller;
+                element = request.tooltip.view.clone().into_any_element();
+                size = self.as_drawn(&drawn, |window| {
+                    element.layout_as_root(AvailableSpace::min_size(), window, cx)
+                });
+            }
             let shown = self.as_drawn(&drawn, |window| {
-                window.prepaint_tooltip_element(&mut element, &tooltip_request, cx)
+                window.prepaint_tooltip_element(&mut element, size, &request, cx)
             });
             let Some(tooltip_bounds) = shown else {
                 continue;
             };
+            match request.tooltip.kind {
+                crate::TipKind::Item { .. } => self.tips.item_up = true,
+                crate::TipKind::Words => self.words_seen(cx),
+                crate::TipKind::Help => {}
+            }
             self.tooltip_bounds = Some(TooltipBounds {
-                id: tooltip_request.id,
+                id: request.id,
                 bounds: crate::zoom::zoom_bounds(tooltip_bounds, drawn.zoom),
             });
             return Some((element, drawn));
@@ -4685,49 +4716,37 @@ impl Window {
     fn prepaint_tooltip_element(
         &mut self,
         element: &mut AnyElement,
-        tooltip_request: &TooltipRequest,
+        size: Size<Pixels>,
+        request: &TooltipRequest,
         cx: &mut App,
     ) -> Option<Bounds<Pixels>> {
-        let mouse_position = tooltip_request.tooltip.mouse_position / self.zoom;
-        let tooltip_size = element.layout_as_root(AvailableSpace::min_size(), self, cx);
-
-        let mut tooltip_bounds =
-            Bounds::new(mouse_position + point(px(1.), px(1.)), tooltip_size);
-        let window_bounds = Bounds {
-            origin: Point::default(),
-            size: self.viewport_size(),
+        let tooltip = &request.tooltip;
+        // All of this in the window's own pixels: the gaps are the same whatever the zoom.
+        let around = match tooltip.kind {
+            crate::TipKind::Item { around } => {
+                if !self.modifiers().alt {
+                    tooltip.mouse_position.set(self.mouse_position);
+                }
+                around * self.zoom
+            }
+            _ => Pixels::ZERO,
         };
-
-        if tooltip_bounds.right() > window_bounds.right() {
-            let new_x = mouse_position.x - tooltip_bounds.size.width - px(1.);
-            if new_x >= Pixels::ZERO {
-                tooltip_bounds.origin.x = new_x;
-            } else {
-                tooltip_bounds.origin.x = cmp::max(
-                    Pixels::ZERO,
-                    tooltip_bounds.origin.x - tooltip_bounds.right() - window_bounds.right(),
-                );
-            }
-        }
-
-        if tooltip_bounds.bottom() > window_bounds.bottom() {
-            let new_y = mouse_position.y - tooltip_bounds.size.height - px(1.);
-            if new_y >= Pixels::ZERO {
-                tooltip_bounds.origin.y = new_y;
-            } else {
-                tooltip_bounds.origin.y = cmp::max(
-                    Pixels::ZERO,
-                    tooltip_bounds.origin.y - tooltip_bounds.bottom() - window_bounds.bottom(),
-                );
-            }
-        }
+        let at = tooltip.mouse_position.get();
+        let source = tooltip.source.as_ref().map_or(Bounds::new(at, Size::default()), |s| {
+            crate::zoom::zoom_bounds(s.get().bounds, request.drawn.zoom)
+        });
+        let own = size.map(|s| s * self.zoom - around * 2.);
+        let origin = crate::tips::place(tooltip.kind, at, source, own, self.viewport_size) - point(around, around);
+        let tooltip_bounds = Bounds::new(origin / self.zoom, size);
 
         // It's possible for an element to have an active tooltip while not being painted (e.g.
         // via the `visible_on_hover` method). Since mouse listeners are not active in this
         // case, instead update the tooltip's visibility here.
-        let is_visible =
-            (tooltip_request.tooltip.check_visible_and_update)(tooltip_bounds, self, cx);
-        if !is_visible {
+        if !(tooltip.check_visible_and_update)(tooltip_bounds, self, cx) {
+            return None;
+        }
+        // One with nothing to say leaves the place to what is around it.
+        if size.width.is_zero() || size.height.is_zero() {
             return None;
         }
 
@@ -6752,16 +6771,22 @@ impl Window {
             // Track the mouse position with our own state, since accessing the platform
             // API for the mouse position can only occur on the main thread.
             PlatformInput::MouseMove(mouse_move) => {
+                self.pointer_away = false;
+                self.tips.pressed = mouse_move.pressed_button.map(|_| self.tips.pressed.unwrap_or(mouse_move.position));
                 self.mouse_position = mouse_move.position;
                 self.modifiers = mouse_move.modifiers;
                 PlatformInput::MouseMove(mouse_move)
             }
             PlatformInput::MouseDown(mouse_down) => {
+                self.pointer_away = false;
+                self.tips.pressed = Some(mouse_down.position);
                 self.mouse_position = mouse_down.position;
                 self.modifiers = mouse_down.modifiers;
                 PlatformInput::MouseDown(mouse_down)
             }
             PlatformInput::MouseUp(mouse_up) => {
+                self.pointer_away = false;
+                self.tips.pressed = None;
                 self.mouse_position = mouse_up.position;
                 self.modifiers = mouse_up.modifiers;
                 PlatformInput::MouseUp(mouse_up)

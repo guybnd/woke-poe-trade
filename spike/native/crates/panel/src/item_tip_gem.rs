@@ -308,11 +308,10 @@ impl Render for GemView {
         });
         let me = cx.entity().downgrade();
         let wheel = self.level.filter(|_| self.in_place.is_none()).map(|_| canvas(|_, _, _| woke_ui::kept::is_kept(), move |b: Bounds<Pixels>, kept, w, _| {
-            if !kept { w.keep_tooltip_on_wheel() }
             w.on_mouse_event(move |e: &gpui::ScrollEvent, phase, w, cx| {
                 if !phase.capture() || kept && !b.contains(&e.position) { return }
                 let up = f32::from(e.delta.pixel_delta(px(40.)).y);
-                if me.update(cx, |g, cx| g.wheel(up, w, cx)).unwrap_or(false) { cx.stop_propagation() } else if !kept { w.hide_tooltip() }
+                if me.update(cx, |g, cx| g.wheel(up, w, cx)).unwrap_or(false) { cx.stop_propagation() }
             });
         }).absolute().top_0().left_0().size_full());
         super::Look::new(true, "").shell(self.w).children(wheel).children(scene).child(self.head())

@@ -120,7 +120,7 @@ impl SearchBox {
         let say = |d: Div, t: &str| { let t: SharedString = t.to_string().into(); d.relative().children(word(|| t.clone())).child(t.clone()) };
         let note = r.note.as_ref().map(|n| {
             let d = div().body(SM).num(SM).text_color(DIM);
-            if wordy { say(d.flex_1().min_w_0().truncate().text_right(), n).id(("note", i * 1000 + j)).tooltip(tip(n.clone())).into_any_element() } else { say(d.flex_none().ml_auto(), n).into_any_element() }
+            if wordy { say(d.flex_1().min_w_0().truncate().text_right(), n).id(("note", i * 1000 + j)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(tip(n.clone())).into_any_element() } else { say(d.flex_none().ml_auto(), n).into_any_element() }
         });
         let value = match (r.chaos, &r.value) {
             (Some(low), _) => Some(match r.high.filter(|h| *h != low) { Some(high) => money.range(low, high, false), None => money.price(Some(low), r.bulk) }.into_any_element()),

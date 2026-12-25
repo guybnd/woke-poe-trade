@@ -898,7 +898,7 @@ fn sign(class: &str) -> &str { class.rsplit(' ').next().unwrap_or(class) }
 
 /// The game's info coin, with a long explanation on hover.
 fn help(id: &'static str, text: &str, set: Set, z: f32) -> Stateful<Div> {
-    div().placed(id).flex_none().size(tall(24. * z)).cursor(woke_ui::cursors::HELP).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip(tip(text.to_string()))
+    div().placed(id).flex_none().size(tall(24. * z)).cursor(woke_ui::cursors::HELP).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(text.to_string()))
 }
 /// How wide a card's frame is.
 const THIN: f32 = 6.;

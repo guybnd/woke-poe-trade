@@ -29,7 +29,7 @@ pub fn rail(u: &U) -> AnyElement {
     for (i, o) in b.rail.iter().enumerate() {
         if i > 0 && o.now.group != b.rail[i - 1].now.group { out.push(gap().into_any_element()) }
         let (graded, id, wheeled, tell) = (o.grades.len() > 1, o.now.id.clone(), o.id.clone(), u.tell.clone());
-        out.push(named(orb(format!("orb-{}", o.now.family()).into(), o.on), &o.now.name).when(!o.usable, |d| d.opacity(0.35)).child(pic(&o.now.name, 34., '\u{f51e}'))
+        out.push(to_pick(orb(format!("orb-{}", o.now.family()).into(), o.on), &o.now.name, 500).when(!o.usable, |d| d.opacity(0.35)).child(pic(&o.now.name, 34., '\u{f51e}'))
             .when(graded, |d| d.child(div().absolute().right(px(1.)).bottom(px(1.)).min_w(px(13.)).px(px(2.)).text_center().label(XS).line_height(px(12.)).text_color(GOLD_HI).bg(ca(0x0a0805, 0.88)).border_1().border_color(FRAME).rounded(px(2.)).child(o.mark.clone())))
             .when(i < 9, |d| d.child(div().absolute().left(px(2.)).top(px(1.)).num(XS).line_height(px(11.)).text_color(FAINT).child((i + 1).to_string())))
             .on_click(u.click(move || Do::PickUp(id.clone())))
@@ -99,7 +99,7 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
     };
     let a = &p.action;
     let top = div().flex().flex_none().items_center().gap(px(8.)).h(tall(34.)).min_w_0().child(div().flex_none().child(pic(&a.name, 34., '\u{f51e}')))
-        .child(name_of("picked-name", &a.name).body(MD).semibold().text_color(FG))
+        .child(to_pick(name_alone("picked-name", &a.name), &a.name, 60).body(MD).semibold().text_color(FG))
         .when(!o.notes.is_empty(), |d| d.child(help("notes", o.notes.join("\n")))).child(grow())
         .child(u.money("picked-price", u.worth(&a.name), &a.name))
         .when(a.op != Op::Forgemark, |d| { let over = { let on = u.own(|o| o.on_use = true); let out = u.own(|o| o.on_use = false); move |is: &bool, _: &mut Window, cx: &mut App| if *is { on(cx) } else { out(cx) } };
@@ -115,7 +115,7 @@ pub fn picked(u: &U, _: &mut Window, _: &mut App) -> AnyElement {
         }))))
         .children(a.min_level.filter(|l| *l > 0).map(|l| tag(ACCENT).child(format!("lvl {l}+"))))
         .children(b.omens.iter().map(|(o, on)| { let (name, on) = (o.name, *on);
-            named(div().placed(SharedString::from(format!("omen-{name}"))).flex().flex_none().items_center().justify_center().size(px(28.)).border_1().rounded(px(2.)).cursor_pointer().reach(), name)
+            to_pick(div().placed(SharedString::from(format!("omen-{name}"))).flex().flex_none().items_center().justify_center().size(px(28.)).border_1().rounded(px(2.)).cursor_pointer().reach(), name, 60)
                 .map(|d| if on { d.border_color(FRAME_LIT).bg(CHIP_ON).shadow(vec![shadow(0., 0., 8., 0., ca(0xe3b75f, 0.45), false)]) } else { d.border_color(CHIP_LINE).opacity(0.6).hover(|s| s.opacity(1.)) })
                 .child(pic(name, 24., '\u{f06e}')).on_click(u.click(move || Do::Omen(name)))
         })));

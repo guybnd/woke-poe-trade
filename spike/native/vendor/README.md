@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus fourteen changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus fifteen changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -103,4 +103,13 @@ drawings of the cursors, made at the scale of the display the window under the m
 Windows' own, with its move and help cursors under two words GPUI had for nothing. A new cursor shows at
 once: Windows asks for one before it tells of a move, so what the mouse came to rest on kept the last thing's.
 And `outline_what_is_clicked` (`gpui/src/outline.rs`): a line round what has the pointing hand, while the mouse
-is on it. Apply it last.
+is on it.
+
+The fifteenth is `tips.patch`: when a tooltip shows, when it doesn't and where it stands, as in today's app
+(`title-tip.ts`, `item-tip.ts`, `help-tip.ts` and `GameTooltip.vue` there). `gpui/src/tips.rs` has the rules and
+the three kinds: words, an item's and a help mark's card. Who makes one says its kind with `tooltip_is`
+(`kept::wrap` and `widgets::help_tip` do), and may say `tooltip_waits` and `tooltip_while_quiet`; what is held on
+the mouse calls `Window::quiet_tooltips`. The wheel over an item's tooltip is no longer held for it
+(`keep_tooltip_on_wheel` of `kept-tooltip.patch` is gone): a list scrolls unless the tooltip takes the wheel
+itself. `crates/ui/tests/tips.rs` has a test for each rule, `crates/filter-ui/tests/tips.rs` one for the price
+handles. GPUI's own tests in `div.rs` say the new rules too, but don't run here. Apply it last.
