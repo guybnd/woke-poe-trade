@@ -14,7 +14,7 @@ use woke_ui::parts::choose::segmented;
 use woke_ui::parts::item::{self, Named, names, tipped};
 use woke_ui::parts::on;
 use woke_ui::parts::states::{chip_button, empty_with, skeleton};
-use woke_ui::parts::table::{Col, Rows, Sort, Table, heads, key_line, one_line};
+use woke_ui::parts::table::{Col, Rows, Sort, Table, heads, one_line};
 use woke_ui::parts::tabs::{tab, tabs};
 use woke_ui::parts::tiles::{Tile, cells};
 use woke_ui::widgets::button;
@@ -248,7 +248,7 @@ impl Render for FlipsWindow {
             .when(methods.len() > 1 || s.views().len() > 1, |d| d.child(tools)).children(self.verdict(&s)).children(self.page(&s, w, cx))
             .child(div().flex().flex_none().items_center().gap(px(8.)).min_h(woke_ui::look::tall(30.)).border_t_1().border_color(LINE_SOFT).px(px(PAD)).py(px(4.))
                 .child(chip(false).placed("source").flex_shrink(1.).min_w_0().num(SM).child(icon('\u{f24e}', XS)).child(div().min_w_0().truncate().child(s.source())).tooltip(tip(s.source_title())))
-                .when(weights, |d| d.child(self.settings("weights", '\u{f1de}', "Weights", "market"))).child(div().ml_auto().child(key_line(false))))
+                .when(weights, |d| d.child(self.settings("weights", '\u{f1de}', "Weights", "market"))))
     }
 }
 
@@ -270,7 +270,7 @@ impl Tool for FlipsIcon {
         d.child(tipped(div().placed("best"), Named::new(b.row.item.to_string()).kind(Some(b.family.kind))).child(format!("Best supply: {}", short(&b.row.name)))).child(woke_ui::parts::price::price_lines(&says, 13. * ink.z, false).text_color(DIM)).into_any_element()
     }
     fn act(&mut self, act: &str, _: &str, w: &mut World) {
-        if act == "copy" && let Some(b) = self.state(w).and_then(|s| s.best.clone()) { w.note("scarab-flip", &format!("Copied \"{}\"", b.row.item), None); w.say(PlayEvent::Copy(b.row.item.to_string())) }
+        if act == "copy" && let Some(b) = self.state(w).and_then(|s| s.best.clone()) { w.note("scarab-flip", &format!("Copied {}", b.row.item), None); w.say(PlayEvent::Copy(b.row.item.to_string())) }
     }
     fn opened(&mut self, on: bool, _: &mut World) { self.0.act(Do::Card(on)) }
 }

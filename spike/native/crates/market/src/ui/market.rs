@@ -94,7 +94,7 @@ pub(super) fn rarity(kind: &str) -> Rgba { if kind.starts_with("Unique") { UNIQU
 pub(super) fn full_name(kind: &str, name: &str, variant: &str) -> Div {
     let text = if variant.is_empty() { name.to_string() } else { format!("{name} {variant}") };
     let dim = (name.len()..text.len(), HighlightStyle { color: Some(DIM.into()), ..Default::default() });
-    div().min_w_0().truncate().body(MD).text_color(rarity(kind)).child(StyledText::new(text).with_highlights((!variant.is_empty()).then_some(dim)))
+    div().min_w_0().truncate().body(MD).text_color(rarity(kind)).children(word(|| text.clone())).child(StyledText::new(text).with_highlights((!variant.is_empty()).then_some(dim)))
 }
 fn with_art(kind: &str, name: &str, variant: &str) -> Div { div().flex().min_w_0().items_center().gap(px(6.)).child(item::art(&named_of(kind, name, variant), 16., THING)).child(full_name(kind, name, variant)) }
 /// Both prices of a row in the unit of what it's worth now: divines from one up. A Divine Orb's stay in the small unit.
@@ -383,7 +383,7 @@ fn alert_chips(r: &Row, s: &Shown) -> gpui::Stateful<Div> {
     let one = |(side, text): (Side, String)| {
         let hit = r.watched.past == Some(side);
         let ink = if !hit { GOLD } else if side == Side::Above { UP } else { DOWN };
-        chip(false).gap(px(2.)).px(px(5.)).text_color(ink).border_color(Rgba { a: if hit { 0.55 } else { 0.4 }, ..ink }).child(side.sign()).child(div().num(MD).child(text)).child(picture(coin, 14.))
+        chip(false).gap(px(2.)).px(px(5.)).text_color(ink).border_color(Rgba { a: if hit { 0.55 } else { 0.4 }, ..ink }).children(word(|| format!("{} {text}", side.sign()))).child(side.sign()).child(div().num(MD).child(text)).child(picture(coin, 14.))
     };
     div().placed("alerts").flex().flex_wrap().items_center().gap(px(2.)).w_full().min_h(px(18.)).cursor_pointer().reach()
         .when(set.is_empty(), |d| d.child(icon('\u{f0f3}', XS).px(px(4.)).text_color(FAINT))).children(set.into_iter().map(one)).tooltip(tip(r.watched.title(&s.rates)))

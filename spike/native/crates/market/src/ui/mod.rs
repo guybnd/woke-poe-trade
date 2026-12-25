@@ -17,7 +17,7 @@ use woke_net::prices::units::Rates;
 use woke_ui::parts::look::*;
 use woke_ui::parts::price::price_text;
 use woke_ui::parts::states::chip;
-use woke_ui::places::Placed as _;
+use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::{picture, tip};
 
 /// The room at a row's ends.
@@ -32,8 +32,8 @@ fn price(id: impl Into<gpui::ElementId>, chaos: Option<f64>, thin: bool, rates: 
 /// The same, written already. `thin`: what the "!" says.
 fn price_as(id: impl Into<gpui::ElementId>, text: Option<String>, thin: Option<String>, poe2: bool) -> Stateful<Div> {
     let d = div().placed(id).flex().flex_none().items_center();
-    let Some(t) = text else { return d.text_color(FAINT).child("—").tooltip(tip(NO_PRICE)) };
-    d.child(price_text(&grouped(&t), f32::from(MD), poe2)).when_some(thin, |d, says| d.child(div().ml(px(2.)).num(SM).bold().text_color(WARN).child("!")).tooltip(tip(says)))
+    let Some(t) = text else { return d.text_color(FAINT).children(word(|| "—")).child("—").tooltip(tip(NO_PRICE)) };
+    d.children(word(|| t.clone())).child(price_text(&grouped(&t), f32::from(MD), poe2)).when_some(thin, |d, says| d.child(div().ml(px(2.)).num(SM).bold().text_color(WARN).child("!")).tooltip(tip(says)))
 }
 /// "12,500 c": its thousands apart, as every price reads.
 fn grouped(price: &str) -> String { price.split_once(' ').filter(|p| !p.1.contains(' ')).map_or_else(|| price.into(), |(n, unit)| format!("{} {unit}", woke_net::prices::units::group_amount(n))) }
@@ -46,5 +46,5 @@ fn named(name: impl IntoElement, under: Option<AnyElement>) -> Div {
     div().flex().flex_col().min_w_0().line_height(gpui::relative(1.25)).child(name).children(under.map(|u| div().body(XS).text_color(FAINT).truncate().child(u)))
 }
 /// Its name in one line, cut where there's no more room.
-fn line(text: impl Into<SharedString>, ink: Rgba) -> Div { div().truncate().body(MD).text_color(ink).child(text.into()) }
+fn line(text: impl Into<SharedString>, ink: Rgba) -> Div { let text = text.into(); div().truncate().body(MD).text_color(ink).children(word(|| text.clone())).child(text) }
 fn gain(n: f64) -> Rgba { if n > 0. { UP } else { DOWN } }

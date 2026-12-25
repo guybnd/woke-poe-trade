@@ -37,7 +37,7 @@ const IN_CARD: usize = 8;
 fn card(name: &str) -> Named { Named::new(name.to_string()).kind(Some("DivinationCard")) }
 fn deck_art() -> AnyElement { item::art(&Named::new("Stacked Deck"), 28., CARD) }
 fn tone(n: Option<f64>) -> Rgba { match n { None => FG, Some(n) if n >= 0. => UP, _ => DOWN } }
-fn text(t: &str, size: gpui::Pixels) -> Div { price_text(t, f32::from(size), false) }
+fn text(t: &str, size: gpui::Pixels) -> Div { price_text(t, f32::from(size), false).children(word(|| t.to_string())) }
 fn result(n: Option<f64>, rates: &Rates) -> String { n.map_or("—".into(), |n| signed(n, |c| rates.price(c))) }
 /// "Thu 25 Dec 14:05".
 fn when(at: i64) -> String {
@@ -105,11 +105,11 @@ fn cells_of(d: Stateful<Div>, r: &Row, cheap: bool, acts: Div, end: AnyElement) 
     let of = card(&r.name);
     let faded = |d: Div| d.when(r.out, |d| d.opacity(0.5));
     d.min_h(woke_ui::look::tall(22.)).gap(px(6.)).num(MD).text_color(if cheap { FAINT } else { FG }).child(faded(div().flex_none()).child(item::art(&of, 16., CARD)))
-        .child(div().relative().flex().flex_1().min_w_0().h_full().items_center().gap(px(6.)).child(faded(div().min_w_0()).child(tipped(div().id("name").min_w_0().truncate(), of).child(r.name.to_string()))).children(Profit::priced(r.out, r.mine).tag()).child(acts))
+        .child(div().relative().flex().flex_1().min_w_0().h_full().items_center().gap(px(6.)).child(faded(div().min_w_0()).child(tipped(div().id("name").min_w_0().truncate(), of).children(word(|| r.name.to_string())).child(r.name.to_string()))).children(Profit::priced(r.out, r.mine).tag()).child(acts))
         .child(div().flex_none().when(!cheap, |d| d.text_color(DIM)).child(format!("×{}", r.qty)))
         .child(div().flex().flex_none().items_center().justify_end().gap(px(3.)).w(woke_ui::look::wide(72.)).child(end))
 }
-fn worth(r: &Row, rates: &Rates) -> Div { if r.each.is_some() { text(&rates.price(r.total), MD) } else { div().child("—") } }
+fn worth(r: &Row, rates: &Rates) -> Div { if r.each.is_some() { text(&rates.price(r.total), MD) } else { div().children(word(|| "—")).child("—") } }
 fn paused(s: &Summary, r: &Row) -> Option<Div> { s.hints.get(&r.name).is_some_and(|h| h.1).then(|| icon('\u{f28b}', px(10.)).text_color(DIM)) }
 fn hint(d: Stateful<Div>, s: &Summary, r: &Row) -> Stateful<Div> { match s.hints.get(&r.name) { Some((says, _)) => d.tooltip(tip(says.to_string())), None => d } }
 
