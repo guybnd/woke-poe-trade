@@ -179,6 +179,29 @@ const regex = part('regex-window', 130, 'A search is added to the Regex library 
   await q.overlay(false)
 }, { covers: [] })
 
+const arrows = part('regex-window/arrows', 60, 'In the Regex library Down goes from the filter to the first row and on over the next ones, Up goes back, and Enter sends the search it is on to the game, once.', 'The other windows whose rows go the same way: they are walked without Windows in crates/window/tests/arrows.rs.', async (p, finds, ctx, s) => {
+  await must(p, LIB)
+  const at = n => { const w = windowOf(p, LIB); return (w && p.inside(O, w, n)?.[1]) ?? Infinity }
+  const order = () => there(p, LIB, /^(saved-\d+|folder-.+)$/).sort((a, b) => at(a) - at(b))
+  if (!await p.wait(() => rows(p).length > 1, 6000)) throw new NotReached(`fewer than two searches in sight: ${names(p, LIB).join(', ')}`)
+  const all = order(), to = all.findIndex((n, i) => i > 0 && i < all.length - 1 && /^saved-/.test(n))
+  if (to < 0) throw new NotReached(`no search between two rows: ${all.join(', ')}`)
+  const text = listOf(s, ctx.game).find(e => `saved-${e.id}` === all[to])?.text
+  await tapIn(p, LIB, 'filter')
+  // One further than it, then back.
+  for (let i = 0; i < to + 2; i++) { await p.key('Down'); await sleep(80) }
+  await p.key('Up')
+  await sleep(300)
+  await p.keep('arrows')
+  await p.got()
+  await p.key('Enter')
+  await p.wait(() => p.front(), 3000)
+  await sleep(1300)
+  const got = await p.got()
+  finds.check(`${to + 2} times Down, Up and Enter: the game gets that row's search, once`, !!text && got === `Ctrl+F paste[${text}] Enter`, `${got || 'nothing'}, wanted ${text} of ${all[to]} in ${all.join(', ')}`)
+  await p.overlay(false)
+}, { covers: [] })
+
 const HOST = { 1: 'poe.re', 2: 'poe2.re' }
 /** As the site has its result: the box, and the heading that gives the name. */
 const BUILT = said => `<!doctype html><title>Woke test page</title><body><h1 class="page-header">Vendor Regex</h1><div class="rrb-result-text">${said}</div>`
@@ -365,7 +388,7 @@ const area = (name, parts, more = {}) => ({ name, page: true, start: 60000, part
 const first = (name, ticks, part) => area(name, [part], { games: [1], open: start(ctx => ({ run: 'import', saved: true, page: false, before: (kept, user) => { today(ctx, user, newer(ctx)); if (ticks) onSite(user, GUIDE, { ticks }); was.set(kept, sums(old(user))) } })) })
 export default [
   area('mechanics-window', [mechanics]), area('mechanics-betrayal', [betrayal], { games: [1] }),
-  area('regex-window', [regex]), area('regex-site', [site]),
+  area('regex-window', [regex, arrows]), area('regex-site', [site]),
   area('challenges-window', [challenges], { games: [1] }), first('challenge-ticks', '[1,3]', broughtOver), first('challenge-ticks-real', null, real),
   area('scrying-window', [scrying], { games: [1] })
 ]
