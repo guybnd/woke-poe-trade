@@ -1,6 +1,6 @@
 import { defineAsyncComponent } from 'vue'
 import type { Component } from 'vue'
-import { pushHostConfig, saveFilledIn } from '@/web/Config'
+import { pushHostConfig, configFilledIn } from '@/web/Config'
 import type { WidgetSpec } from '@/web/overlay/interfaces'
 
 export type WidgetComponent = Component & { widget: WidgetSpec }
@@ -16,13 +16,13 @@ export function lazyWidget (spec: WidgetSpec, load: () => Promise<{ default: Com
 // The overlay sends main its hotkeys once at start, before a lazy widget is
 // in; so send them again just after one mounts. Several at once send once.
 let hostConfigQueued = false
-// The settings with the defaults are saved once, when the tools of the start are in.
+// Once, when the tools of the start are in.
 let settled: ReturnType<typeof setTimeout> | null = null
 let hasSettled = false
 function hostConfigAfterMount () {
   if (!hasSettled) {
     if (settled) clearTimeout(settled)
-    settled = setTimeout(() => { hasSettled = true; saveFilledIn() }, 1000)
+    settled = setTimeout(() => { hasSettled = true; configFilledIn() }, 1000)
   }
   if (hostConfigQueued) return
   hostConfigQueued = true

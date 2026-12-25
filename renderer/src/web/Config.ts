@@ -82,18 +82,19 @@ export function setConfigHad (contents: string | null, from: string | null = nul
   _had = contents
   _from = from
 }
+let _touched = false
 /** The page has just started: nothing in its settings is a change yet. */
 export function configStarted () {
-  if (_had == null) return
+  for (const e of ['pointerdown', 'keydown']) window.addEventListener(e, () => { _touched = true }, { capture: true, once: true })
+  configFilledIn()
+}
+/** The start's tools have filled in what the file didn't have (an update, a
+ *  game's first start). No change of this page's either, unless someone was quicker. */
+export function configFilledIn () {
+  if (_had == null || _touched) return
   const text = JSON.stringify(toRaw(_config.value))
   _from = text === _had ? null : text
   _toldFrom = _from
-}
-/** The tools have filled in what the file didn't have (an update, a game's first
- *  start): saved, so that a browser tab doesn't take it for a change of its own. */
-export function saveFilledIn () {
-  if (!Host.isElectron || window.location.hash === '#setup' || _had == null) return
-  if (JSON.stringify(toRaw(_config.value)) !== _had) saveConfig()
 }
 /** Settings text of another page the way this one holds it, with this start's game on top. */
 export function configHeard (): Config {
