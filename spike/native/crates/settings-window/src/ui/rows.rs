@@ -143,8 +143,10 @@ impl SettingsWindow {
         let right = div().flex().items_center().gap(px(8.)).children(status).children(control).children(beside);
         // Its words in the left two fifths, the control beside them.
         let empty = r.label.is_empty() || matches!(r.control, Control::Note) && r.beside.is_empty() && r.status.is_none();
+        // Beside each other in columns a number box keeps its size, words to type in give way.
+        let slim = self.slim && !matches!(r.control, Control::Text { .. });
         let line = if options && !r.wide && !bare {
-            div().flex().items_center().gap(px(12.)).w_full().when(!r.label.is_empty() || r.shown.is_some(), |d| d.child(if empty { left } else if self.slim { left.min_w_0() } else { left.flex_none().w(relative(0.4)) })).when(!empty || !matches!(r.control, Control::Note), |d| d.child(if self.slim { right.flex_none() } else { right.flex_1().min_w_0().flex_wrap() }))
+            div().flex().items_center().gap(px(12.)).w_full().when(!r.label.is_empty() || r.shown.is_some(), |d| d.child(if empty { left } else if slim { left.min_w_0() } else { left.flex_none().w(relative(0.4)) })).when(!empty || !matches!(r.control, Control::Note), |d| d.child(if slim { right.flex_none() } else { right.flex_1().min_w_0().flex_wrap() }))
         } else if r.wide || bare { div().flex().flex_col().gap(px(8.)).w_full().when(!bare || !options, |d| d.child(left)).child(right.w_full().flex_wrap()) } else { div().flex().items_center().gap(px(16.)).w_full().child(left).child(right.flex_none().max_w(relative(0.62)).flex_wrap().justify_end()) };
         // For a test: what it is set to.
         let set_to = word(|| r.at().map_or(String::new(), |at| format!("= {}", r.says(&see.get(at), &see))));
@@ -222,8 +224,9 @@ impl SettingsWindow {
                             .on_click(move |_, w, cx| if !lit { set(v.clone(), w, cx) })
                     }).collect();
                     // As many beside each other as fit: a name keeps room beside its picture.
+                    // A hair less than their part: three thirds can add up to more than the whole, and the last would wrap.
                     let (n, least) = (f32::from(*columns), woke_ui::look::wide(150.));
-                    let all = all.into_iter().map(|one| div().flex().w(relative(1. / n)).min_w(least).pr(px(8.)).pb(px(8.)).child(one.flex_1()));
+                    let all = all.into_iter().map(|one| div().flex().w(relative(1. / n - 0.001)).min_w(least).pr(px(8.)).pb(px(8.)).child(one.flex_1()));
                     return Some(div().flex().w_full().child(div().flex().flex_1().min_w_0().flex_wrap().mr(px(-8.)).children(all)).into_any_element())
                 }
                 if options {

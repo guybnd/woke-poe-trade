@@ -137,7 +137,11 @@ fn who_key(poe2: bool) -> &'static str { if poe2 { "charNamePoe2" } else { "char
 
 /// In the run timer's own settings.
 const QUITS: &str = "quitsOpen";
+/// Where today's page keeps the same, in what was brought over from it: "1" or "0".
+pub const FOLD: &str = "woke.fold.run-timer-quits";
 pub struct Levelling {
+    /// Whether they stood open in the app you had: it counts until you fold or open them here.
+    before: Box<dyn Fn() -> bool + Send>,
     quits: bool,
     game: Game,
     guide: Option<Guide>,
@@ -172,10 +176,12 @@ pub struct Levelling {
 }
 impl Default for Levelling {
     fn default() -> Levelling {
-        Levelling { quits: false, game: Game::Poe1, guide: None, timer: None, kept: Default::default(), tl: None, of: 0, asked: HashSet::new(), without: HashSet::new(), looking: None, found: HashMap::new(), removed: None, cleared: [false; 2], look: Value::Null, peek: None, session: 0, hold: 0, plan: None, planned: Value::Null, tree_key: None, read: 0, character: Value::Null, free: None, viscera: None }
+        Levelling { before: Box::new(|| false), quits: false, game: Game::Poe1, guide: None, timer: None, kept: Default::default(), tl: None, of: 0, asked: HashSet::new(), without: HashSet::new(), looking: None, found: HashMap::new(), removed: None, cleared: [false; 2], look: Value::Null, peek: None, session: 0, hold: 0, plan: None, planned: Value::Null, tree_key: None, read: 0, character: Value::Null, free: None, viscera: None }
     }
 }
 impl Levelling {
+    pub fn as_before(before: impl Fn() -> bool + Send + 'static) -> Levelling { Levelling { before: Box::new(before), ..Levelling::default() } }
+    fn quits_open(&self, cx: &Cx<Self>) -> bool { cx.tool(TIMER)[QUITS].as_bool().unwrap_or_else(|| (self.before)()) }
     fn poe2(&self) -> bool { self.game == Game::Poe2 }
     fn campaign(&self, cx: &Cx<Self>) -> Campaign { Campaign::load(&cx.data_root(), self.poe2()) }
 
@@ -512,7 +518,7 @@ impl Feature for Levelling {
     }
     fn start(&mut self, cx: &mut Cx<Self>) {
         self.session = cx.now();
-        self.quits = cx.tool(TIMER)[QUITS] == true;
+        self.quits = self.quits_open(cx);
         self.read(cx);
         self.ask_character(cx);
     }
@@ -551,7 +557,7 @@ impl Feature for Levelling {
         if self.look != cx.tool(GUIDE) { Levelling::fill(cx, self.game) }
         let had = [self.guide.is_some(), self.timer.is_some()];
         self.look = cx.tool(GUIDE);
-        self.quits = cx.tool(TIMER)[QUITS] == true;
+        self.quits = self.quits_open(cx);
         let [guide, timer] = [GUIDE, TIMER].map(|k| Levelling::wants(cx, self.game, k));
         if self.guide.is_some() == guide.is_null() || self.guide.is_some() && self.kept[0].is_other(part(&guide, poe2)) { self.read_guide(&guide, cx) }
         if self.timer.is_some() == timer.is_null() || self.timer.is_some() && self.kept[1].is_other(part(&timer, poe2)) { self.read_timer(&timer, cx) }
