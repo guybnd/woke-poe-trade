@@ -112,7 +112,7 @@ impl Panel {
     }
     /// The window got wider or narrower.
     pub fn width_changed(&mut self, cx: &mut Context<Self>) {
-        let width = self.frame.width;
+        let width = self.frame.inner();
         if let Some(p) = &self.parts {
             p.mark.read(cx).chart().update(cx, |c, cx| c.set_width(width, cx));
         }

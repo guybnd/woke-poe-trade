@@ -143,6 +143,7 @@ pub(crate) struct Table {
     any_yours: bool,
     /// No quality on any of them, and no room for an empty column.
     no_quality: bool,
+    no_sockets: bool,
     /// Set when the table is short of room.
     snug: Option<Snug>,
     counts: bool,
@@ -503,7 +504,7 @@ impl Panel {
             any_yours: lines.iter().any(|l| l.yours.is_some()), counts: lines.iter().any(|l| l.row.count > 1),
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
             columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, marks, ways, keeps, in_coin, bulk_sellers,
-            all_shops: false, blank, snug: None, no_quality: false, terse: Terse::No, tags_need: 0.,
+            all_shops: false, blank, snug: None, no_quality: false, no_sockets: false, terse: Terse::No, tags_need: 0.,
         };
         table.all_shops = table.lines.iter().all(|l| table.listings[l.row.members[0]].listing.has_fee);
         // With no mods to show there is room for how much is for sale at each price.
@@ -542,6 +543,8 @@ impl Panel {
         }
         // Big text on a weapon with sockets: the item's tooltip has its runes, nothing else says how old it is.
         if table.runes > 0 && wide(&table) { table.runes = 0 }
+        // The same for its quality and its links, in a window made very narrow.
+        if wide(&table) { (table.no_quality, table.no_sockets) = (true, true) }
         // A long tag may reach into the empty start of the number after it.
         let names = if self.seller == Seller::No { 0. } else { SELLER - SELLER_LEAST };
         let over = self.used(&table) - Self::gives(&table) - names - self.room();
@@ -898,7 +901,7 @@ impl Panel {
     /// The width of every column, the time's at its least.
     fn used(&self, t: &Table) -> f32 { self.used_least(t) + if self.says_quality(t) { QUALITY - NUMBER } else { 0. } }
     fn used_least(&self, t: &Table) -> f32 {
-        let numbers = [self.item.stack_size.is_some(), self.shows_level(), self.is_gem(), self.shows_quality() && !t.no_quality, self.six_sockets()].into_iter().filter(|on| *on).count();
+        let numbers = [self.item.stack_size.is_some(), self.shows_level(), self.is_gem(), self.shows_quality() && !t.no_quality, self.six_sockets() && !t.no_sockets].into_iter().filter(|on| *on).count();
         Self::price_width(t) + Self::count_width(t) + NUMBER * numbers as f32 + Self::runes_width(t) + t.columns[..t.fit].iter().map(stat_width).sum::<f32>()
             + if t.columns.len() > t.fit { MORE } else { 0. } + 56. + if self.seller == Seller::No { 0. } else { SELLER }
     }
@@ -935,7 +938,7 @@ impl Panel {
         let give = |w: f32, less: f32, e: AnyElement| slot(w, e).flex_shrink(177. / w).min_w(look::wide(w - less));
         let mut d = div().flex().items_center().w_full().h(look::tall(24.))
             .child(give(price, Self::price_gives(t), first)).child(give(count, Self::count_gives(t), second));
-        for (on, what) in [(self.item.stack_size.is_some(), "stack"), (self.shows_level(), "level"), (self.is_gem(), "gem"), (self.shows_quality() && !t.no_quality, "quality"), (self.six_sockets(), "sockets")] {
+        for (on, what) in [(self.item.stack_size.is_some(), "stack"), (self.shows_level(), "level"), (self.is_gem(), "gem"), (self.shows_quality() && !t.no_quality, "quality"), (self.six_sockets() && !t.no_sockets, "sockets")] {
             if on { d = d.child(give(if what == "quality" && self.says_quality(t) { QUALITY } else { NUMBER }, if self.seller == Seller::No || what == "sockets" { 0. } else { 10. }, number(what))) }
         }
         if t.runes > 0 { d = d.child(slot(Self::runes_width(t), number("runes"))) }

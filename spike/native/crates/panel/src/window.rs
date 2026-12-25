@@ -57,6 +57,9 @@ impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.tour_turn();
         woke_ui::look::draws(self.data.is_poe2());
+        // The scroll bar came or went: the table and the chart have that much less room, or have it back.
+        let bar = f32::from(self.scroll.bar_room());
+        if std::mem::replace(&mut self.frame.bar, bar) != bar { self.width_changed(cx) }
         // Until one of several uniques is picked there is no item to show or price: only the pick.
         let asking = self.asks_which();
         // Each on its own: a fault in one leaves the others.
