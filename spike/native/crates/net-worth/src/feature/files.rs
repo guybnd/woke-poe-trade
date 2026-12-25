@@ -90,6 +90,8 @@ pub struct Two {
     pub sync: Option<poe2::Sync>,
     pub points: Option<Arc<Vec<poe2::Point>>>,
     pub rows: Option<Arc<poe2::Rows>>,
+    /// What the tabs that don't count hold, by poe.ninja; and what that was summed from.
+    pub left: Option<LeftOut>,
     /// What those were summed from.
     pub of: Option<Summed>,
     pub against: Option<Arc<Against>>,
@@ -103,6 +105,7 @@ pub struct Two {
     /// What it leaves out, and the names of what it can: `{ excluded, options }`.
     pub kinds: Arc<serde_json::Value>,
 }
+pub struct LeftOut { pub items: Arc<Away<poe2::Held>>, pub book: Arc<PriceBook>, pub tabs: Arc<Vec<poe2::TabSum>> }
 /// Everything PoE 2's rows are made from: while all of it stays, so do they.
 pub struct Summed {
     pub items: Arc<Away<poe2::Held>>, pub book: Arc<PriceBook>, pub uniques: Arc<Uniques>, pub mine: IndexMap<String, f64>, pub out: IndexSet<String>,

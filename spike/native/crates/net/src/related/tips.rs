@@ -84,6 +84,36 @@ pub struct Poe2Unique {
     pub drop: Option<String>,
 }
 
+/// The skills PoE 2's items grant (data/poe2/granted-skills.json), which the wiki's lists of their mods leave out.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct GrantedSkills {
+    /// Each version's lines, as `Poe2Unique` and its `variants` go; one list where all grant the same.
+    uniques: HashMap<String, Vec<Vec<String>>>,
+    bases: HashMap<String, Vec<String>>,
+}
+/// How such a line starts.
+pub const GRANTS: &str = "Grants Skill: ";
+impl GrantedSkills {
+    pub const FILE: &str = "poe2/granted-skills.json";
+    pub fn of_base(&self, name: &str) -> &[String] {
+        self.bases.get(name).map_or(&[], |l| l)
+    }
+    /// Puts a unique's before the lines of its base.
+    pub fn give(&self, name: &str, u: &mut Poe2Unique) {
+        let Some(each) = self.uniques.get(name) else { return };
+        for (i, v) in std::iter::once(&mut u.implicit).chain(u.variants.iter_mut().map(|v| &mut v.implicit)).enumerate() {
+            v.splice(0..0, each.get(i).or(each.first()).into_iter().flatten().cloned());
+        }
+    }
+    /// The same for every base's lines by its name.
+    pub fn give_bases(&self, all: &mut HashMap<String, Vec<String>>) {
+        for (name, lines) in &self.bases {
+            all.entry(name.clone()).or_default().splice(0..0, lines.iter().cloned());
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Tips {
     pub uniques: HashMap<String, UniqueTip>,
@@ -115,7 +145,11 @@ impl Tips {
             struct File {
                 uniques: HashMap<String, Poe2Unique>,
             }
-            let poe2 = read::<File>(public, whole, "poe2/uniques.json").unwrap_or_default().uniques;
+            let mut poe2 = read::<File>(public, whole, "poe2/uniques.json").unwrap_or_default().uniques;
+            let skills = read::<GrantedSkills>(public, whole, GrantedSkills::FILE).unwrap_or_default();
+            for (name, u) in &mut poe2 {
+                skills.give(name, u);
+            }
             return Tips { recipes, poe2, whole: *whole, ..Tips::default() };
         }
         #[derive(Default, Deserialize)]

@@ -2083,6 +2083,66 @@ mod shown {
         assert!(!shows(cx), "and it goes with Alt");
         assert!(inspect::open().is_none());
     }
+    /// A listing's tooltip over its row, with the skill it gives.
+    struct Listed { data: Arc<GameData>, item: Arc<serde_json::Value> }
+    impl Render for Listed {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(div().id("row").mt(px(300.)).w(px(80.)).h(px(20.)).tooltip(crate::item_tip::item_tip(self.data.clone(), self.item.clone())))
+        }
+    }
+    /// The skill's own tooltip opens over a listing's with Alt held, and stays while the pointer goes to it.
+    fn a_listings_skill_opens(game: Game, item: serde_json::Value, skill: &str, of: &str, level: u32, cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        crate::item_tip::set_data_root(public());
+        woke_ui::places::on();
+        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let (_, cx) = cx.add_window_view(|_, _| Listed { data, item: Arc::new(item) });
+        cx.simulate_resize(size(px(1200.), px(800.)));
+        cx.simulate_mouse_move(point(px(20.), px(310.)), None, Modifiers::none());
+        cx.executor().advance_clock(Duration::from_millis(600));
+        assert!(shows(cx));
+        let scale = cx.update(|w, _| w.scale_factor());
+        let place = |cx: &mut VisualTestContext, name: &str| {
+            let _ = woke_ui::places::taken();
+            shows(cx);
+            woke_ui::places::taken().into_iter().flatten().find(|(n, _)| n == name).map(|(_, b)| b.map(|v| v as f32 / scale))
+        };
+        // Its text is read once it's asked for.
+        let from = Instant::now();
+        let name = format!("skill {skill}");
+        let [x, y, w, h] = loop {
+            if let Some(b) = place(cx, &name) { break b }
+            assert!(from.elapsed() < Duration::from_secs(20), "{name}");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        let middle = point(px(x + w / 2.), px(y + h / 2.));
+        cx.simulate_mouse_move(middle, None, Modifiers::alt());
+        shows(cx);
+        assert!(matches!(inspect::open().as_deref(), Some(Say::Skill(s)) if s.name == skill && s.of == of && s.level == Some((level, level))), "{:?}", inspect::open());
+        let [x, y, w, h] = place(cx, "word-card").expect("its card");
+        assert!(w > 200. && h > 80., "{w} by {h}");
+        assert!(!gpui::Bounds::new(point(px(x), px(y)), size(px(w), px(h))).contains(&middle), "not over the word");
+        cx.simulate_mouse_move(middle, None, Modifiers::none());
+        assert!(!shows(cx), "it all goes with Alt");
+    }
+    #[gpui::test]
+    fn a_listings_skill_opens_poe1(cx: &mut TestAppContext) {
+        let boots = serde_json::json!({ "frameType": 3, "name": "Bubonic Trail", "typeLine": "Murder Boots", "baseType": "Murder Boots", "ilvl": 84, "explicitMods": ["Triggers Level 20 Death Walk when Equipped", "10% increased maximum Life"] });
+        a_listings_skill_opens(Game::Poe1, boots, "Death Walk", "Death Walk", 20, cx)
+    }
+    #[gpui::test]
+    fn a_listings_skill_opens_poe2(cx: &mut TestAppContext) {
+        let crown = serde_json::json!({ "frameType": 3, "name": "The Hallowed Monarch", "typeLine": "Lavish Crown", "baseType": "Lavish Crown", "ilvl": 80, "grantedSkills": [{ "name": "Grants Skill", "values": [["Level 17 Holyflame Link", 0]] }], "explicitMods": ["50% increased Light Radius"] });
+        a_listings_skill_opens(Game::Poe2, crown, "Holyflame Link", "Holyflame Link", 17, cx)
+    }
+    /// Byrnabas gives one of two skills called Storm Caster: each belt opens its own.
+    #[gpui::test]
+    fn byrnabas_opens_its_own_storm_poe2(cx: &mut TestAppContext) {
+        for (mods, of) in [(["34% increased Flask Charges gained", "Cannot be Chilled"], "Storm Caster"), (["+34% to Lightning Resistance", "Cannot be Shocked"], "Storm Caster (Lightning)")] {
+            let belt = serde_json::json!({ "frameType": 3, "name": "Byrnabas", "typeLine": "Wide Belt", "baseType": "Wide Belt", "ilvl": 80, "grantedSkills": [{ "name": "Grants Skill", "values": [["Level 12 Storm Caster", 0]] }], "explicitMods": mods });
+            a_listings_skill_opens(Game::Poe2, belt, "Storm Caster", of, 12, cx);
+        }
+    }
     #[gpui::test]
     fn alt_keeps_a_tooltip_poe1(cx: &mut TestAppContext) { alt_keeps_a_tooltip(Game::Poe1, false, cx) }
     #[gpui::test]
@@ -2113,7 +2173,7 @@ mod shown {
         let _ = woke_ui::places::taken();
         assert!(!shows(cx));
         let scale = cx.update(|w, _| w.scale_factor());
-        let all: Vec<_> = woke_ui::places::taken().into_iter().flatten().filter_map(|(n, b)| Some((n.strip_prefix("keyword ")?.to_string(), b.map(|v| px(v as f32 / scale))))).collect();
+        let all: Vec<_> = woke_ui::places::taken().into_iter().flatten().filter_map(|(n, b)| Some((n.strip_prefix("keyword ").or(n.strip_prefix("skill "))?.to_string(), b.map(|v| px(v as f32 / scale))))).collect();
         for t in terms { assert!(all.iter().any(|a| a.0 == *t), "{t}: {all:?}") }
         for (term, [x, y, w, h]) in all {
             cx.simulate_mouse_move(point(x + w / 2., y + h / 2.), None, Modifiers::none());
@@ -2125,6 +2185,8 @@ mod shown {
     }
     #[gpui::test]
     fn words_open_in_place_poe1(cx: &mut TestAppContext) { words_open_in_place(Game::Poe1, "Cloak of Tawm'r Isley", "You have Onslaught while on Low Life", &["Blind", "Onslaught"], cx) }
+    #[gpui::test]
+    fn skills_open_in_place_poe2(cx: &mut TestAppContext) { words_open_in_place(Game::Poe2, "The Hallowed Monarch", "Grants Skill: Level (1-20) Spark", &["Holyflame Link", "Spark"], cx) }
     #[gpui::test]
     fn words_open_in_place_poe2(cx: &mut TestAppContext) { words_open_in_place(Game::Poe2, "Greentusk", "Bow: 16% increased Projectile Speed", &["Parried", "Hit Damage", "Projectile"], cx) }
 

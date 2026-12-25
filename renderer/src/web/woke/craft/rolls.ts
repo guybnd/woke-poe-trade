@@ -6,6 +6,9 @@ export interface LineRoll { now: number, lo: number, hi: number, step: number }
 
 const NUM_RANGE = /(-?\d+(?:\.\d+)?)\((-?[\d.]+)-(-?[\d.]+)\)/g
 
+/** A line without the word the copy puts behind it. */
+export const withRange = (l: string) => l.replace(/ \((?:desecrated|fractured|crafted|rune|implicit|enchant|augmented)\)$/, '')
+
 /** Each number on the line that has a range, in order. A range of one value is left out. */
 export function rollsOf (line: string): LineRoll[] {
   return [...line.matchAll(NUM_RANGE)].map(x => {
