@@ -3,7 +3,7 @@
 #[path = "../../app/src/life.rs"]
 #[allow(dead_code)]
 mod life;
-use life::{ENDS, Holds, Keep, Resting, ends_in, resting, worth_a_new_one};
+use life::{ENDS, Holds, Keep, Resting, Then, ends_in, resting, then, worth_a_new_one};
 use std::time::Duration;
 
 const S: Duration = Duration::from_secs(1);
@@ -49,4 +49,15 @@ fn it_ends_some_time_after_the_last_tool() {
     assert_eq!(ends_in(ENDS, S * 3600), S * 5);
     // For a test, that can't wait as long.
     assert_eq!((ends_in(S * 2, S * 0), ends_in(S * 2, S * 9)), (S * 2, S * 2));
+}
+/// Its time counts from the last use, however often the wait began or a site was moved meanwhile.
+#[test]
+fn a_use_in_between_starts_its_time_again() {
+    assert_eq!(then(ENDS, S * 0), Then::Wait(ENDS));
+    assert_eq!(then(ENDS, S * 299), Then::Wait(S));
+    // Overlay open or shut in between: nobody used the page, so nothing is added.
+    assert_eq!((then(ENDS, ENDS), then(ENDS, S * 3600)), (Then::Ask(S * 120), Then::Ask(S * 120)));
+    assert_eq!(then(ENDS, ENDS - Duration::from_millis(20)), Then::Ask(S * 120));
+    // In a test, what holds it is asked for again as soon.
+    assert_eq!(then(S * 20, S * 20), Then::Ask(S * 20));
 }

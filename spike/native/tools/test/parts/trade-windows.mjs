@@ -221,6 +221,50 @@ const alone = part('site-without-the-page', 120, "With nothing that needs the to
   await p.overlay(false)
   finds.check('some time after, the browser ends', await p.wait(async () => p.said('tools: nothing needs the page any more, it ends') && !await there(), (ENDS + 20) * 1000, 300), p.since().filter(l => l.includes('tools: ')).slice(-4).join(' / '))
 }, { covers: [] })
+const under = part('site-ends-overlay-up', 180, "The tools' browser ends though the overlay is left open: some time after a saved search's page was closed, and opening or shutting the overlay in between doesn't make it later. A page that is open holds it. Asked for again right then, the page comes back. When its window was shut from inside the page, the overlay keeps the keyboard as the browser goes.", 'That a sign-in, a live search or a page with unsaved work holds it. For a player it is 5 minutes: here 20 s.', async (p, finds, ctx, s) => {
+  const said = s.site.said, ENDED = 'tools: nothing needs the page any more, it ends', ended = () => p.said(ENDED)
+  const there = async () => { try { return (await p.pages()).length > 0 } catch { return false } }
+  const last = () => p.since().filter(l => l.includes('tools: ')).slice(-4).join(' / ') || 'the app said nothing of it'
+  if (!s.log.some(l => l.includes('tools: nothing needs the page with no tool open'))) throw new NotReached('something needs the page with no tool open')
+  const click = async () => { const w = windowOf(p, SEARCHES), at = w && p.inside(O, w, 'beside'); if (!at) return false; said.length = 0; await p.click([at[0] + at[2] / 2, at[1] + at[3] * 0.6]); return !!await p.wait(() => said.includes('click'), 2000) }
+  const opens = async () => { said.length = 0; await tapIn(p, SEARCHES, 'saved-1'); return !!await spot(p, SEARCHES, 'beside', 6000) && !!await p.wait(() => said.includes('up'), 20000) }
+  await mustWindow(p, SEARCHES, 'trade searches')
+  if (!await opens()) throw new NotReached(`the page never came up beside the list: ${show(said)}`)
+
+  p.mark()
+  await sleep((ENDS + 8) * 1000)
+  if (!finds.check('while its page is open, the browser stays', !ended() && await click(), last())) return
+
+  // Shut and opened half way: were that a use, it would end 10 s later than it may.
+  p.mark()
+  await tapIn(p, SEARCHES, 'site-close')
+  const from = Date.now(), took = () => (Date.now() - from) / 1000
+  await sleep(ENDS * 400)
+  if (!await p.overlay(false)) throw new NotReached("the overlay doesn't shut")
+  await sleep(1000)
+  if (!await openWindow(p, SEARCHES, 'trade searches')) throw new NotReached("the list doesn't open again")
+  const on = await p.wait(ended, (ENDS + 6) * 1000 - (Date.now() - from), 100), after = took()
+  finds.check('the page closed and the overlay left open, the browser ends in time', on && after > ENDS - 1, on ? `after ${after.toFixed(1)} s` : `not in ${after.toFixed(1)} s; ${last()}`)
+  if (!on) return
+  finds.check('the overlay is still open', !await p.front() && !!windowOf(p, SEARCHES), names(p))
+  finds.check('asked for right then, the page comes back', await opens() && await click(), `${names(p, windowOf(p, SEARCHES))}; the page: ${show(said)}`)
+
+  // Its window shut from inside: the keyboard was on the browser.
+  const [x, y, w, h] = p.inside(O, windowOf(p, SEARCHES), 'beside')
+  p.mark()
+  await p.key('Ctrl+W')
+  if (!await p.gone(O, SEARCHES)) throw new NotReached("Ctrl + W in the page doesn't shut its window")
+  if (!finds.check('its window shut from inside the page, it ends too', await p.wait(async () => ended() && !await there(), (ENDS + 8) * 1000, 300), last())) return
+  await sleep(1000)
+  finds.check('the overlay still has the keyboard', !await p.front())
+  await p.got()
+  await p.key('Escape')
+  finds.check('Escape goes back to the game, once', await p.wait(() => p.front(), 3000) && !/Escape/.test(await p.got()))
+  await p.click([x + w / 2, y + h * 0.6])
+  await sleep(300)
+  const got = await p.got()
+  finds.check('and a click is the game\'s', /click/.test(got), got || 'it got nothing')
+}, { covers: [] })
 
 /** The loudest the app was in that time. */
 const heard = async (p, ms) => { let top = 0; for (const end = Date.now() + ms; Date.now() < end;) top = Math.max(top, +await p.act('sound 200') || 0); return top }
@@ -294,6 +338,6 @@ const three = w => [saved(1, 'Ring', w.url), saved(2, 'Belt', `${w.url}#belt`), 
 export default [
   { name: 'trade-windows', page: true, start: 60000, open: open(), parts: [offers, menu] },
   { name: 'trade-searches', page: true, start: 60000, open: open(site, three), parts: [typing] },
-  { name: 'site-without-the-page', page: true, start: 60000, open: open(site, three, { WOKE_PAGE_DONE: 'all', WOKE_PAGE_ENDS: String(ENDS) }), parts: [alone] },
+  { name: 'site-without-the-page', page: true, start: 60000, open: open(site, three, { WOKE_PAGE_DONE: 'all', WOKE_PAGE_ENDS: String(ENDS) }), parts: [alone, under] },
   { name: 'trade-live', page: true, start: 60000, open: open(livePage, (w, game) => [saved(9, 'Live one', w.url('live', '', '/live')), saved(10, 'At the trade site', `https://www.pathofexile.com/${game === 2 ? 'trade2/search/poe2' : 'trade/search'}/Standard/a/live`)]), parts: [live] }
 ]
