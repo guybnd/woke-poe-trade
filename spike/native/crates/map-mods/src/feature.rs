@@ -440,6 +440,7 @@ pub fn read(text: &str, book: &Book, own: &Entry) -> Card {
 
 impl Feature for MapMods {
     const KINDS: &'static [&'static str] = &[KIND, CARD];
+    const OWN_COPY: bool = true;
     type State = Shown;
     type Do = Do;
     fn state(&self) -> Shown {
@@ -473,7 +474,7 @@ impl Feature for MapMods {
     }
     fn told(&mut self, topic: &str, data: &Value, cx: &mut Cx<Self>) {
         match topic {
-            topics::ITEM if data["target"] == KIND => self.press(data, cx),
+            topics::ITEM if data["target"] == KIND && !cx.is_copy() => self.press(data, cx),
             topics::DATA => { self.forget(); self.stale = true; if self.needed() { self.again(cx) } else { cx.tick_in(FIRST) } }
             _ => {}
         }

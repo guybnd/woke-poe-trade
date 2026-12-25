@@ -63,7 +63,10 @@ impl Default for Shown {
     }
 }
 #[derive(Default)]
-pub(crate) struct Desk { pub shown: Shown, /** The map's instance whose mods are wanted. */ of: Option<String>, waystones: Option<Arc<WaystoneMods>>, /** Changes to old sessions that aren't in their files yet: on their way, or failed and waiting for Try again. */ unsaved: Vec<(&'static str, Value)>, /** Sales are read now; asked for again meanwhile; and a wait before the next look goes on. */ selling: bool, sold_again: bool, sold_waits: bool, sold_wait: Duration }
+pub(crate) struct Desk { pub shown: Shown, /** The map's instance whose mods are wanted. */ of: Option<String>, waystones: Option<Arc<WaystoneMods>>, /** Changes to old sessions that aren't in their files yet. */ unsaved: Vec<Unsaved>, /** How many changes there were. */ changes: u64, /** Why they couldn't be read. */ unread: Option<String>, /** Sales are read now; asked for again meanwhile; and a wait before the next look goes on. */ selling: bool, sold_again: bool, sold_waits: bool, sold_wait: Duration }
+
+/// On its way to a game's files, or failed and waiting for Try again.
+struct Unsaved { n: u64, poe2: bool, op: &'static str, args: Value, /** Why it couldn't be saved. */ why: Option<String> }
 
 /// The first wait before sales that couldn't be read are looked for again, and the longest.
 const SOLD_WAIT: Duration = Duration::from_secs(3);
@@ -93,10 +96,10 @@ impl Sessions {
     pub(crate) fn turned(&mut self, cx: &mut Cx<Self>) {
         let s = &mut self.desk.shown;
         (s.gains, s.sold, s.farmed, s.farming, s.mods) = (Arc::default(), None, Arc::default(), None, None);
-        (s.farming_error, s.exported) = (String::new(), String::new());
-        self.desk.of = None;
-        self.desk.unsaved.clear();
+        s.exported = String::new();
+        (self.desk.of, self.desk.unread) = (None, None);
         self.look(cx);
+        self.say_unsaved();
         self.read_farming(cx);
         self.read_sold(cx);
         self.read_gains(cx);
@@ -127,16 +130,17 @@ impl Sessions {
                 Ok(t) => {
                     let mut all: Vec<Session> = rows(serde_json::from_str(&t).unwrap_or_default());
                     // The files may be from before a change made meanwhile.
-                    for (_, a) in &me.desk.unsaved {
+                    for a in me.desk.unsaved.iter().filter(|u| u.poe2 == me.poe2).map(|u| &u.args) {
                         all.retain(|s| Some(&*s.id) != id_of(a));
                         all.extend(Session::deserialize(&a["session"]).ok());
                     }
                     all.sort_by_key(|s| std::cmp::Reverse(s.ended_at));
                     s.farmed = Arc::new(all.iter().map(|s| (s.started_at, s.totals().profit)).collect());
                     s.farming = s.open.then(|| Arc::new(all));
-                    if me.desk.unsaved.is_empty() { s.farming_error = String::new() }
+                    me.desk.unread = None;
+                    me.say_unsaved();
                 }
-                Err(e) => s.farming_error = e,
+                Err(e) => { me.desk.unread = Some(e); me.say_unsaved() }
             }
             cx.changed();
         });
@@ -188,6 +192,8 @@ impl Sessions {
 
     // ---- Farming's old sessions ----
 
+    /// What is unfolded follows the deaths.
+    pub(crate) fn mods_follow(&mut self, cx: &mut Cx<Self>) { if self.desk.of.is_some() { self.work_mods(cx) } }
     fn put(&mut self, change: impl FnOnce(&mut Vec<Session>)) {
         let s = &mut self.desk.shown;
         let Some(all) = &mut s.farming else { return };
@@ -212,26 +218,42 @@ impl Sessions {
         self.told_of("sessions-delete", json!({ "id": id }), cx);
     }
     fn told_of(&mut self, op: &'static str, args: Value, cx: &mut Cx<Self>) {
-        cx.changed();
-        let here = Self::when_here(cx);
+        let poe2 = self.poe2;
         // A later one of the same session has all of an earlier one.
-        self.desk.unsaved.retain(|(_, a)| id_of(a) != id_of(&args));
-        self.desk.unsaved.push((op, args.clone()));
-        cx.ask_later(Lane::Files, op, args.clone(), move |said, me, cx| {
-            if !here(cx) { return }
-            let left = me.desk.unsaved.len();
-            match said {
-                Ok(_) => { me.desk.unsaved.retain(|(_, a)| *a != args); if left > 0 && me.desk.unsaved.is_empty() { me.desk.shown.farming_error = String::new() } }
-                Err(e) => if me.desk.unsaved.iter().any(|(_, a)| *a == args) { me.desk.shown.farming_error = e },
-            }
+        self.desk.unsaved.retain(|u| u.poe2 != poe2 || id_of(&u.args) != id_of(&args));
+        self.put_away(poe2, op, args, cx);
+    }
+    /// Into the files of the game it is of, whichever is played when the answer comes.
+    fn put_away(&mut self, poe2: bool, op: &'static str, args: Value, cx: &mut Cx<Self>) {
+        self.desk.changes += 1;
+        let n = self.desk.changes;
+        self.desk.unsaved.push(Unsaved { n, poe2, op, args: args.clone(), why: None });
+        cx.changed();
+        cx.ask_later_in(game(poe2), Lane::Files, op, args, move |said, me, cx| {
+            // Not there: a later change of the same session took its place.
+            let Some(i) = me.desk.unsaved.iter().position(|u| u.n == n) else { return };
+            match said { Ok(_) => { me.desk.unsaved.remove(i); } Err(e) => me.desk.unsaved[i].why = Some(e) }
+            if me.poe2 == poe2 { me.say_unsaved() }
             cx.changed();
         });
     }
+    /// Why the last change of this game isn't saved, or why they couldn't be read.
+    fn say_unsaved(&mut self) {
+        let poe2 = self.poe2;
+        self.desk.shown.farming_error = self.desk.unsaved.iter().rev().filter(|u| u.poe2 == poe2).find_map(|u| u.why.clone()).or_else(|| self.desk.unread.clone()).unwrap_or_default();
+    }
+    /// The app ends: what failed is tried once more.
+    pub(crate) fn last_try(&mut self, cx: &mut Cx<Self>) {
+        for u in std::mem::take(&mut self.desk.unsaved).into_iter().filter(|u| u.why.is_some()) { cx.ask_later_in(game(u.poe2), Lane::Files, u.op, u.args, |_, _, _| {}) }
+    }
     pub(crate) fn farming_again(&mut self, cx: &mut Cx<Self>) {
         self.desk.shown.farming_error = String::new();
-        let left = std::mem::take(&mut self.desk.unsaved);
-        if left.is_empty() { return self.read_farming(cx) }
-        for (op, args) in left { self.told_of(op, args, cx) }
+        let poe2 = self.poe2;
+        let (left, others) = std::mem::take(&mut self.desk.unsaved).into_iter().partition(|u| u.poe2 == poe2 && u.why.is_some());
+        self.desk.unsaved = others;
+        for Unsaved { op, args, .. } in left { self.put_away(poe2, op, args, cx) }
+        // They may never have been read either.
+        if self.desk.shown.farming.is_none() || !self.desk.unsaved.iter().any(|u| u.poe2 == poe2) { self.read_farming(cx) }
     }
     pub(crate) fn export(&mut self, ids: &[String], cx: &mut Cx<Self>) {
         let Some(all) = &self.desk.shown.farming else { return };
@@ -275,4 +297,5 @@ impl Sessions {
         });
     }
 }
+fn game(poe2: bool) -> Game { if poe2 { Game::Poe2 } else { Game::Poe1 } }
 fn gains_of(poe2: bool) -> String { format!("net-worth{}", suffix(poe2)) }

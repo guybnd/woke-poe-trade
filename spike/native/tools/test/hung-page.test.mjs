@@ -10,15 +10,16 @@ async function play (wrong) {
   const p = {
     errors: [], asked: true, tidy: async () => 'rested',
     wait: async (what, ms) => { const end = Date.now() + Math.min(ms, 60); for (;;) { const v = await what(); if (v || Date.now() > end) return v; await new Promise(resolve => setTimeout(resolve, 5)) } },
-    must: async () => { front = false; open = true }, box: async () => [300, 200, 400, 300], press: async () => {},
-    front: async () => front, shows: async () => open && !front,
+    place: (of, name) => (open && !front && name === 'woke-regex-library' ? [200, 100, 600, 500] : null),
+    front: async () => front,
     got: async () => { const g = got.join(' '); got = []; return g },
-    js: () => new Promise(resolve => { done = () => resolve('done'); late = setTimeout(() => { if (wrong === 'opens') front = false; done() }, 1400) }),
     key: async k => { if (k === 'Ctrl+Shift+Alt+Space' && wrong !== 'keeps') front = true; if (k === 'F5' && front && wrong !== 'keys') got.push('paste[/hideout]', 'Enter') },
     click: async () => { if (front && wrong !== 'clicks') got.push('click') },
     overlay: async on => { front = !on; return true }
   }
-  try { await areas[0].parts[0].run({ player: p }, finds, {}) } finally { clearTimeout(late) }
+  const page = { shut () {}, js: () => new Promise(resolve => { done = () => resolve('done'); late = setTimeout(() => { if (wrong === 'opens') front = false; done() }, 1400) }) }
+  const onSite = async () => { front = false; open = true; return { page, at: [300, 200, 400, 300] } }
+  try { await areas[0].parts[0].run({ player: p }, finds, { onSite }) } finally { clearTimeout(late) }
   return bad
 }
 test('an app that gives the game back while its page is stuck passes', async () => assert.deepEqual(await play(), []))

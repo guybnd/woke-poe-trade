@@ -2,6 +2,7 @@
 //! with a short bar under it that glides to the next.
 use super::On;
 use super::bits::keys;
+use super::item::{Named, tipped};
 use super::look::*;
 use super::reach::ByKey;
 use crate::art::Set;
@@ -14,14 +15,16 @@ use std::time::{Duration, Instant};
 
 const GLIDE: Duration = Duration::from_millis(120);
 
-pub struct Tab<T> { pub value: T, words: SharedString, sign: Option<char>, count: Option<SharedString>, title: Option<SharedString>, keys: Option<SharedString>, quiet: bool }
-pub fn tab<T>(value: T, words: impl Into<SharedString>) -> Tab<T> { Tab { value, words: words.into(), sign: None, count: None, title: None, keys: None, quiet: false } }
+pub struct Tab<T> { pub value: T, words: SharedString, sign: Option<char>, count: Option<SharedString>, title: Option<SharedString>, keys: Option<SharedString>, quiet: bool, item: Option<Named> }
+pub fn tab<T>(value: T, words: impl Into<SharedString>) -> Tab<T> { Tab { value, words: words.into(), sign: None, count: None, title: None, keys: None, quiet: false, item: None } }
 impl<T> Tab<T> {
     pub fn sign(mut self, sign: char) -> Self { self.sign = Some(sign); self }
     /// A figure after its words.
     pub fn count(mut self, n: impl ToString) -> Self { self.count = Some(n.to_string().into()); self }
     /// The key that opens it, as key caps after its words.
     pub fn keys(mut self, k: Option<impl Into<SharedString>>) -> Self { self.keys = k.map(Into::into); self }
+    /// It's about this one item: its tooltip.
+    pub fn item(mut self, of: Named) -> Self { self.item = Some(of); self }
     pub fn title(mut self, t: impl Into<SharedString>) -> Self { self.title = Some(t.into()); self }
     /// One that is only kept for what is old: dimmed until it's picked, behind a line. Put them last.
     pub fn quiet(mut self) -> Self { self.quiet = true; self }
@@ -103,7 +106,7 @@ pub fn tabs<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: &T
                 .children(t.sign.map(|s| icon(s, XS).mr(px(6.)).opacity(0.8))).children(word(|| t.words.clone())).child(t.words)
                 .children(t.count.map(|n| div().ml(px(5.)).text_size(XS).opacity(0.75).child(n)))
                 .children(t.keys.map(|k| div().ml(px(7.)).child(keys(&k))))
-                .when_some(t.title, |d, t| d.tooltip(tip(t)))
+                .when_some(t.title, |d, t| d.tooltip(tip(t))).when_some(t.item, tipped)
                 .on_click(move |_, w, cx| if !lit { pick(value.clone(), w, cx) })
         }))
         .child(bar)

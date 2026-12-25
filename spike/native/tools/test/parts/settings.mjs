@@ -545,14 +545,13 @@ const inMap = part('tips-and-tours/map', 120, "In a map three price checks show 
 // ---- many changes at once ----
 
 const LINES = ['Put back what was on the clipboard', 'Say when the overlay is ready'].map(l => of(l))
-// The app draws most of them itself, the page the others: both are moved and shut the same.
 const MOVED = [['woke-regex-library', 'Regex library'], ['woke-pob-builds', 'PoB builds'], ['woke-boss-runs', 'Boss runs'], ['woke-market-tracker', 'Market']]
-const BAR = '[data-widget-drag]', NEAR = 40
+const NEAR = 40
 const hurry = part('settings-in-a-hurry', 280, "Four tools opened, moved and shut one right after the other, three times over, with two switches of Settings between: every last place and switch is in the file, on the screen when each is opened again, and after a restart. So is a change made right before the app quits, and a tool stays shut that was shut.", "A window that this build draws itself: these are the page's. Two changes at the very same moment: that is tried in every order by crates/pages/tests and renderer/test/woke/native-unsaved.test.ts.", async (p, finds, ctx, s) => {
   const tools = MOVED.map(([type, name]) => ({ type, name }))
-  /** Its title's bar and its cross, whoever draws it. */
+  /** Its title's bar and its cross. */
   const own = (q, t, name) => { const w = q.place('overlay', t.type); return w && q.inside('overlay', w, name) }
-  const bar = async (q, t) => own(q, t, 'title') ?? await q.box(BAR, t.type)
+  const bar = (q, t) => own(q, t, 'title')
   // No waiting but for what a hand needs: the window, and that it moved.
   const open = async (q, t) => {
     await q.overlay(true)
@@ -560,20 +559,20 @@ const hurry = part('settings-in-a-hurry', 280, "Four tools opened, moved and shu
     await q.act(`type ${t.name.toLowerCase()}`)
     await sleep(150)
     await q.key('Enter')
-    if (!await q.wait(() => bar(q, t), 10000, 30)) throw new NotReached(`${t.name} didn't open: ${await q.tools()}, ${names(q)}`)
+    if (!await q.wait(() => bar(q, t), 10000, 30)) throw new NotReached(`${t.name} didn't open: ${q.tools()}, ${names(q)}`)
   }
   const shutIt = async (q, t) => {
-    const b = own(q, t, 'close') ?? await q.box(`${BAR} button[aria-label="Hide"]`, t.type) ?? await q.box('button[aria-label="Hide"]', t.type) ?? await q.box('button[title="Close"]', t.type)
+    const b = own(q, t, 'close')
     if (!b) throw new NotReached(`${t.name} has no button to shut it`)
     await q.click(middle(b))
   }
   const spot = (i, n) => [140 + i * 60 + (n % 2) * 260, 70 + i * 40 + n * 60]
   const move = async (q, t, [x, y]) => {
-    const was = await bar(q, t), hold = [was[0] + 90, was[1] + Math.round(was[3] / 2)]
+    const was = bar(q, t), hold = [was[0] + 90, was[1] + Math.round(was[3] / 2)]
     // It may stand about there already.
     if (Math.hypot(x - was[0], y - was[1]) < NEAR * 3) x += NEAR * 5
     await q.act(`drag ${hold.join(' ')} ${x + 90} ${Math.round(y + was[3] / 2)}`)
-    const now = await q.wait(async () => { const b = await bar(q, t); return b && Math.hypot(b[0] - was[0], b[1] - was[1]) > NEAR ? b : null }, 1500, 30)
+    const now = await q.wait(() => { const b = bar(q, t); return b && Math.hypot(b[0] - was[0], b[1] - was[1]) > NEAR ? b : null }, 1500, 30)
     if (!now) throw new NotReached(`${t.name} didn't move from ${was}`)
     t.before = was
     t.at = now
@@ -601,12 +600,12 @@ const hurry = part('settings-in-a-hurry', 280, "Four tools opened, moved and shu
     finds.check(`${when}: the tools are shut in the file`, c && tools.every(t => widget(c, t.type)?.wmWants === 'hide'), show(tools.map(t => [t.name, widget(c, t.type)?.wmWants])))
     await q.overlay(true)
     await sleep(700)
-    const up = [...await q.tools() ?? [], ...tools.map(t => t.type).filter(t => q.place('overlay', t))]
-    finds.check(`${when}: and on the screen`, !tools.some(t => up.includes(t.type)), show(up))
+    const up = tools.map(t => t.type).filter(t => q.place('overlay', t))
+    finds.check(`${when}: and on the screen`, !up.length, show(up))
     for (const t of tools) {
       await open(q, t)
       await sleep(400)
-      const b = await bar(q, t)
+      const b = bar(q, t)
       finds.check(`${when}: ${t.name} is where it was put last`, b && Math.hypot(b[0] - t.at[0], b[1] - t.at[1]) < NEAR, `${b}, put at ${t.at}, before that at ${t.before}`)
       await shutIt(q, t)
     }

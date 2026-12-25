@@ -90,7 +90,7 @@ C("Chat command keys", "app/src/platform.rs", "hotkeys")
 C("See through with Alt", "app/src/platform.rs", "alt-see-through")
 # Failing ones, so the list says that the failure is of the code before too.
 C("Market", "MarketWindow", "market")
-C("Regex and search tools", "RegexWindow SearchesWindow BossRunsWindow MapModsWindow", "regex-and-search-tools boss-runs-price-unit")
+C("Regex and search tools", "RegexWindow SearchesWindow BossRunsWindow MapModsWindow JewelWindow", "regex-and-search-tools boss-runs-price-unit jewel-searcher")
 C("Filter in Ctrl + Space", "app/src/overlay/search.rs", "filter-in-ctrl-space filter-in-ctrl-space/item-step")
 C("Hovered item keys", "ItemInfoWindow CraftWindow", "hovered-item-keys")
 C("Hotkeys", "app/src/overlay/search.rs", "hotkeys")

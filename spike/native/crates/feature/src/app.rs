@@ -20,6 +20,7 @@ pub trait App: Send + Sync + 'static {
     /// Changes the settings as they are at that moment, saves them, and tells every window.
     fn change(&self, f: &mut dyn FnMut(&mut Value));
     /// What today's page can ask of its main process: "doc-put", "sessions-list", "trades-add". Waits for the answer.
+    /// A file written with "doc-put" is told to every feature, as `topics::DOC`.
     /// `game`: whose files it's about, which needn't be the one played now; none for what is the same in both.
     fn ask(&self, game: Option<Game>, op: &str, args: &Value) -> Asked;
     /// Whole lines of a log between two places in it, from the first written at

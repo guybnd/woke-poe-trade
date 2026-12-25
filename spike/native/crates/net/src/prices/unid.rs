@@ -60,7 +60,7 @@ pub fn trade_url(client: &Client, data: &GameData, league: &str, name: &str, ide
 /// The middle of the cheapest few in chaos, so a bait listing doesn't set the
 /// price. None with fewer than `min` priced.
 pub fn quote(listings: &[Listing], worth: &Worth, min: usize) -> Option<f64> {
-    let prices: Vec<f64> = listings.iter().filter_map(|l| worth.listing(l)).collect();
+    let prices: Vec<f64> = listings.iter().filter_map(|l| worth.plain(l)).collect();
     (prices.len() >= min.max(1)).then(|| median(&prices))
 }
 
@@ -98,7 +98,10 @@ fn look_up(client: &Client, wares: Wares, data: Arc<GameData>, league: String, n
         let (chaos, listings) = if ids.is_empty() {
             (None, 0.0)
         } else {
-            (quote(&c.fetch(&found.id, ids, false, cancel, || {})?, &worth, min), found.total)
+            let listings = c.fetch(&found.id, ids, false, cancel, || {})?;
+            // Tried again later, rather than kept without the asks in exalts.
+            if data.is_poe2() && worth.rates.exalt.is_none() && listings.iter().any(|l| l.price_currency == "exalted") { return Err("No exalt rate yet".into()) }
+            (quote(&listings, &worth, min), found.total)
         };
         Ok(Quote { chaos, listings, ts: c.clock.wall() })
     })

@@ -249,6 +249,10 @@ fn a_run_from_start_to_stop() {
     let s = until("its summary", &h, |s| s.summary.is_some());
     assert_eq!(s.summary.as_deref(), done["id"].as_str());
     assert_eq!(*app.opened.lock().unwrap(), [json!({ "tab": "runs" })]);
+    // Atlas, which counts what each strategy earned, is told that they're written.
+    let by = Instant::now() + Duration::from_secs(8);
+    while !app.heard.lock().unwrap().contains(&("doc-changed".into(), json!({ "collection": "net-worth", "key": "L-run-board" }))) { assert!(Instant::now() < by, "Atlas wasn't told"); std::thread::sleep(Duration::from_millis(2)) }
+    assert!(!app.doc("net-worth/L-run-board").is_null());
     // Its summary, looked at, is what the search says of your last run.
     h.act(Do::Look(s.summary.clone()));
     let last = file(&app, "net-worth/L-run-last", |l| !l.is_null());
@@ -359,7 +363,11 @@ fn poe2_syncs_are_kept_with_no_window() {
     assert_eq!(up["listings"][0]["id"], json!("2"));
     assert!(app.files().as_object().unwrap().is_empty(), "nothing of PoE 1's: {}", app.files());
     // The same sync told again is no other point.
-    all.told("poe2-stash", &sync(later, json!([item("1", "Divine Orb", 3, Value::Null)])));
+    let last = sync(later, json!([item("1", "Divine Orb", 3, Value::Null)]));
+    *app.sync.lock().unwrap() = last.clone();
+    all.told("poe2-stash", &last);
+    // By now its items are let go: the window asks for them again.
+    std::thread::sleep(Duration::from_millis(30));
     h.act(Do::Shown(true));
     until("the points", &h, |s| s.points.len() == 2 && s.two.as_ref().is_some_and(|t| t.lines.len() == 1));
     std::thread::sleep(Duration::from_millis(30));
@@ -450,4 +458,139 @@ fn what_prices_did_is_told() {
     until("both", &h, |s| s.inflation && s.loot.is_some() && s.hours.time == RateTime::All);
     h.act(Do::Inflation(false));
     while app.settings.lock().unwrap()["woke"] != json!({ "rateTime": "all" }) { assert!(Instant::now() < end); std::thread::sleep(Duration::from_millis(2)) }
+}
+
+// ---- what is owed, late or never comes ----
+/// How often it looked at the clock in that time: about four times whenever it wakes.
+fn clocks(app: &Fake, ms: u64) -> i64 { let a = app.clocks.load(SeqCst); std::thread::sleep(Duration::from_millis(ms)); app.clocks.load(SeqCst) - a }
+#[test]
+fn rests_while_a_read_waits_for_prices() {
+    zone();
+    let app = Arc::new(Fake::default());
+    *app.settings.lock().unwrap() = json!({ "widgets": [{ "wmType": KIND, "wmId": 1 }] });
+    (*app.sales.lock().unwrap(), *app.days.lock().unwrap()) = (json!([]), json!({ "dates": [], "rows": {} }));
+    app.now.store(T0, SeqCst);
+    let (all, h) = begin(&app, Game::Poe1, "L");
+    until("it starts", &h, |s| s.sales.known);
+    std::thread::sleep(Duration::from_millis(100));
+    let before = clocks(&app, 1000);
+    stash_read(&app, &all, T0 + 30_000, 1., 1.);
+    std::thread::sleep(Duration::from_millis(100));
+    let early = clocks(&app, 1000);
+    app.now.store(T0 + HOUR, SeqCst);
+    all.told("stash-reader", &status(T0 + HOUR));
+    std::thread::sleep(Duration::from_millis(100));
+    let late = clocks(&app, 1000);
+    assert!(late < 50, "clock asked in a second: idle {before}, waiting early {early}, waiting after an hour {late}");
+}
+#[test]
+fn rests_while_a_file_is_held() {
+    let (app, all, h) = made(false);
+    stash_read(&app, &all, T0, 1., 0.);
+    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(200));
+    *app.held.lock().unwrap() = "L-gains".into();
+    stash_read(&app, &all, T0 + HOUR, 2., 0.);
+    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(400));
+    std::thread::sleep(Duration::from_millis(100));
+    let n = clocks(&app, 1000);
+    drop(h);
+    assert!(n < 50);
+}
+#[test]
+fn there_and_back() {
+    let (app, all, h) = made(false);
+    stash_read(&app, &all, T0, 1., 0.);
+    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(200));
+    h.act(Do::Shown(true));
+    until("open", &h, |s| s.worth.is_some());
+    app.slow.store(150, SeqCst);
+    all.played(woke_feature::Played::new(Game::Poe1, "M"));
+    std::thread::sleep(Duration::from_millis(30));
+    all.played(woke_feature::Played::new(Game::Poe1, "L"));
+    all.prices(book(false, "L", T0));
+    std::thread::sleep(Duration::from_millis(20));
+    all.played(woke_feature::Played::new(Game::Poe1, "M"));
+    std::thread::sleep(Duration::from_millis(20));
+    all.played(woke_feature::Played::new(Game::Poe1, "L"));
+    all.prices(book(false, "L", T0));
+    std::thread::sleep(Duration::from_millis(1500));
+    app.slow.store(0, SeqCst);
+    stash_read(&app, &all, T0 + HOUR, 2., 0.);
+    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(400));
+}
+#[test]
+fn poe2_sync_before_prices() {
+    zone();
+    let app = Arc::new(Fake::default());
+    *app.settings.lock().unwrap() = json!({ "widgets": [{ "wmType": KIND, "wmId": 1 }] });
+    *app.sales.lock().unwrap() = json!([]);
+    app.now.store(T0, SeqCst);
+    let (all, h) = begin(&app, Game::Poe2, "L");
+    until("it starts", &h, |s| s.sales.known);
+    all.told("poe2-stash", &json!({ "league": "L", "readAt": T0, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": [{ "id": "1", "name": "", "typeLine": "Divine Orb", "baseType": "Divine Orb", "frameType": 5, "category": "currency", "icon": "", "stack": 2, "tab": "Sell", "x": 0, "y": 0, "ask": null, "indexed": T0, "readAt": T0 }] }));
+    std::thread::sleep(Duration::from_millis(200));
+    // Prices may never come: it rests meanwhile, long after its files would go.
+    app.now.store(T0 + HOUR, SeqCst);
+    h.act(Do::Card(true));
+    h.act(Do::Card(false));
+    std::thread::sleep(Duration::from_millis(100));
+    let n = clocks(&app, 1000);
+    assert!(n < 50, "{n}");
+    assert!(app.points.lock().unwrap().is_empty());
+    all.prices(book(true, "L", T0));
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(app.points.lock().unwrap().len(), 1, "the sync's point");
+}
+/// The items go once a sync is counted. A window that opens then says that it reads them again, not that there are none.
+#[test]
+fn poe2_tabs_are_asked_for_again() {
+    let (app, all, h) = made(true);
+    let last = json!({ "league": "L", "readAt": T0, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": [{ "id": "1", "name": "", "typeLine": "Divine Orb", "baseType": "Divine Orb", "frameType": 5, "category": "currency", "icon": "", "stack": 2, "tab": "Sell", "x": 0, "y": 0 }] });
+    all.told("poe2-stash", &last);
+    until("its items are let go", &h, |s| s.points.len() == 1 && s.two_waits);
+    // The answer is late.
+    *app.sync.lock().unwrap() = last.clone();
+    app.slow.store(200, SeqCst);
+    h.act(Do::Shown(true));
+    let t = Instant::now();
+    while t.elapsed() < Duration::from_millis(100) {
+        let s = h.state().unwrap();
+        assert!(s.two.is_none() && s.two_waits, "{:?}", s.two.as_ref().map(|t| t.chaos));
+        assert_eq!(s.points.last().map(|p| p.chaos), Some(400.), "what it was worth last");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    until("they are back", &h, |s| !s.two_waits && s.two.as_ref().is_some_and(|t| t.chaos == 400.));
+    h.act(Do::Shown(false));
+    // They stay until the next read comes with nothing looking.
+    all.told("poe2-stash", &last);
+    until("and go again", &h, |s| s.two_waits);
+    // It fails: that is said, and it's tried again.
+    app.slow.store(0, SeqCst);
+    app.fails.store(true, SeqCst);
+    h.act(Do::Shown(true));
+    until("it says so", &h, |s| s.two.is_none() && s.two_waits && s.two_fails);
+    let n = clocks(&app, 500);
+    assert!(n < 50, "{n}");
+    app.fails.store(false, SeqCst);
+    app.now.fetch_add(2000, SeqCst);
+    until("it came after all", &h, |s| !s.two_fails && s.two.as_ref().is_some_and(|t| t.chaos == 400.));
+}
+/// The app ended after a read was counted, before the dock's number was written: it's there after the next start.
+#[test]
+fn a_cut_count_gets_its_number() {
+    let (app, all, _) = made(false);
+    stash_read(&app, &all, T0, 1., 0.);
+    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(200));
+    let was = app.doc("net-worth/L-glance");
+    stash_read(&app, &all, T0 + HOUR, 2., 0.);
+    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(400));
+    assert!(all.stop(Duration::from_secs(2)));
+    let points = app.doc("net-worth/L-ledger")["points"].as_array().unwrap().len();
+    app.docs.lock().unwrap().insert("net-worth/L-glance".into(), was);
+    let (all, _h) = begin(&app, Game::Poe1, "L");
+    all.prices(book(false, "L", T0 + HOUR));
+    all.told("stash-reader", &status(T0 + HOUR));
+    let g = file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(400));
+    assert_eq!((g["at"].as_i64(), g["netChaos"].as_f64()), (Some(T0 + HOUR), Some(200.)));
+    assert_eq!(app.doc("net-worth/L-ledger")["points"].as_array().unwrap().len(), points, "counted once");
 }

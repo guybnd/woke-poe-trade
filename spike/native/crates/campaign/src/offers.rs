@@ -9,30 +9,17 @@ use crate::words::{clock, delta};
 use indexmap::IndexMap;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock};
 use woke_base::text::trim;
 use woke_core::data::Namespace;
 use woke_net::js::encode_uri_component;
 use woke_pob::gems::{From, Gems};
 use woke_search_rows::text::{Typed, letters_of as letters, norm, small};
-use woke_search_rows::{Action, Card, Cx, Offers, Row, Section, Table, TableRow, Tip};
+use woke_search_rows::{Action, Card, Cx, Offers, Read, Row, Section, Table, TableRow, Tip};
 
 /// All of them, for the app's list.
 pub fn all() -> Vec<Arc<dyn Offers>> { vec![Arc::new(GemSources::default()), Arc::new(Zones::default()), Arc::new(Zones2::default()), Arc::new(RunCard)] }
 
-/// Read from the game's files once, and again when newer ones are in use.
-struct Read<T>(Mutex<Option<(PathBuf, Arc<T>)>>);
-impl<T> Default for Read<T> { fn default() -> Read<T> { Read(Mutex::new(None)) } }
-impl<T> Read<T> {
-    fn get(&self, cx: &Cx, make: impl FnOnce(&Cx) -> T) -> Arc<T> {
-        let mut had = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((from, t)) = &*had && from == cx.root { return t.clone() }
-        let new = Arc::new(make(cx));
-        *had = Some((cx.root.into(), new.clone()));
-        new
-    }
-}
 fn page(name: &str) -> String { encode_uri_component(&name.replace(' ', "_")) }
 
 // ---- PoE 1's zones ----

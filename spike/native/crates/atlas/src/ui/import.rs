@@ -140,7 +140,7 @@ impl Render for ImportBox {
         let to = self.text.clone();
         let (text, name) = (self.text.read(cx).is_focused(w), self.name.read(cx).is_focused(w));
         out.capture_action(cx.listener(|this, _: &Paste, w, cx| if this.text.read(cx).is_focused(w) { this.paste(cx) })).on_drop(cx.listener(|this, p: &ExternalPaths, _, cx| { this.files(p.paths(), cx); }))
-            .child(well(text).placed("import-text").w_full().h(tall(84.)).overflow_y_scroll().cursor_text().px(px(8.)).py(px(5.)).line_height(tall(18.)).on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| { let f = gpui::Focusable::focus_handle(to.read(cx), cx); if !f.is_focused(w) { w.focus(&f, cx) } }).child(self.text.clone()))
+            .child(well(text).placed("import-text").w_full().h(tall(84.)).overflow_y_scroll().cursor_text().px(px(8.)).py(px(5.)).line_height(tall(18.)).on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| { w.prevent_default(); let f = gpui::Focusable::focus_handle(to.read(cx), cx); if !f.is_focused(w) { w.focus(&f, cx) } }).child(self.text.clone()))
             .children((!pictures.is_empty()).then(|| div().flex().flex_wrap().gap(px(4.)).children(pictures)))
             .child(div().flex().flex_wrap().items_center().gap(px(6.)).child(button("screenshots").reach().h(tall(22.)).gap(px(5.)).child(icon('\u{f03e}', XS)).child("Screenshots…").on_click(cx.listener(|this, _, _, cx| this.pick(cx)))).children(over).children(said))
             .child(well(name).placed("import-name").flex().items_center().h(tall(24.)).px(px(8.)).child(div().flex_1().min_w_0().child(self.name.clone())))

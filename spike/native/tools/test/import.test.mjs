@@ -19,7 +19,13 @@ const WRONG = [
   [LATER, 'silent', /what was added/], [LATER, 'loses-check', /as it was, and theirs/], [LATER, 'keeps-half', /after a start ended half way/], [LATER, 'touches', /today's folder is as it was/],
   [OLD, 'silent', /says why/], [OLD, 'takes-old', /nothing came over/]
 ]
+/** Built from older code than what is here: it would fail for what it can't do yet. */
+const stale = () => {
+  const from = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../crates/setup'), at = fs.statSync(STEP).mtimeMs
+  return ['src', 'examples'].flatMap(d => fs.readdirSync(path.join(from, d), { recursive: true }).map(f => path.join(from, d, f))).find(f => f.endsWith('.rs') && fs.statSync(f).mtimeMs > at)
+}
 describe('taking over the settings', { concurrency: 4, skip: !fs.existsSync(STEP) && 'first_start is not built' }, () => {
+  test('first_start is built from the code that is here', () => assert.equal(stale(), undefined, 'build it again: cargo build -p woke-setup --example first_start'))
   for (const [id, want] of [[BOTH, 'PASS'], [FILTER, 'PASS'], [FIRST, 'PASS'], [CHECKS, 'UNPROVEN'], [LATER, 'PASS'], [OLD, 'PASS']]) for (const game of [1, 2]) test(`${id} with an app that is right, PoE ${game}`, async () => {
     const r = await playPart(id, game, app)
     assert.equal(r.result, want, r.said)

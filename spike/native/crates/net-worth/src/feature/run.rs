@@ -113,6 +113,7 @@ impl NetWorth {
         if self.board == board { return }
         let args = json!({ "collection": "net-worth", "key": format!("{}-run-board", b.league), "value": board });
         self.board = board;
+        // Atlas, which shows what each strategy earned, hears of it from the host.
         cx.ask_later(Lane::Files, "doc-put", args, |said, me, _| if said.is_err() { me.board = Value::Null });
     }
 

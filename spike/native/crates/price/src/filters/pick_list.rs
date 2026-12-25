@@ -353,11 +353,11 @@ pub fn stat_lines(stat: &str) -> Vec<String> {
 
 pub const FLAME: &str = "Forbidden Flame";
 pub const FLESH: &str = "Forbidden Flesh";
-const CLASSES: [&str; 7] = ["Duelist", "Marauder", "Ranger", "Scion", "Shadow", "Templar", "Witch"];
+pub const CLASSES: [&str; 7] = ["Duelist", "Marauder", "Ranger", "Scion", "Shadow", "Templar", "Witch"];
 /// The group of the notables no ascendancy has.
 pub const ONLY_HERE: &str = "Only on Forbidden jewels";
 
-fn class_of(ascendancy: &str) -> Option<&'static str> {
+pub fn class_of(ascendancy: &str) -> Option<&'static str> {
     Some(match ascendancy {
         "Slayer" | "Gladiator" | "Champion" => "Duelist",
         "Juggernaut" | "Berserker" | "Chieftain" => "Marauder",
@@ -371,7 +371,7 @@ fn class_of(ascendancy: &str) -> Option<&'static str> {
     })
 }
 /// The one notable per class that only these jewels give.
-fn only_here(name: &str) -> Option<&'static str> {
+pub fn only_here(name: &str) -> Option<&'static str> {
     Some(match name {
         "Nine Lives" => "Witch",
         "Searing Purity" => "Templar",

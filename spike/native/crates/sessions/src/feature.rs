@@ -20,6 +20,7 @@ use woke_core::GameData;
 use woke_feature::{Asked, Cx, Doc, Feature, Kept, Lane, Line, Log, Played, topics};
 use woke_net::prices::book::PriceBook;
 use woke_play::areas::{Rules, Table};
+use woke_search_rows::Ran;
 use woke_price::maps::poe2::WaystoneMods;
 use woke_price::maps::settings::Rating;
 use woke_clock::day_key;
@@ -27,6 +28,9 @@ use woke_settings::Game;
 
 pub const KIND: &str = "woke-session-analytics";
 const HOUR: i64 = 3_600_000;
+/// So far back the log is read: with nothing saved yet, and at most.
+const FIRST_BACK: i64 = 24 * HOUR;
+const MOST_BACK: i64 = 14 * 24 * HOUR;
 /// Until the saved sessions are read nothing is counted: the log's old lines
 /// would make a second copy of them. Not for ever: then what comes goes on top later.
 const START_TRIES: usize = 20;
@@ -72,6 +76,8 @@ pub struct State {
     pub maps: Arc<Vec<MapRun>>,
     /// Every saved map, newest first, while Map history asks for them.
     pub all: Option<Arc<Vec<MapRun>>>,
+    /// The same for the search, once `Do::Ran` asked for them.
+    pub ran: Option<Arc<Vec<Ran>>>,
     pub deaths: Arc<Deaths>,
     /// Why the files can't be read or written; empty when they can.
     pub nights_error: String,
@@ -87,6 +93,8 @@ pub enum Do {
     Show(Value),
     /// Map history is open, or was closed.
     History(bool),
+    /// A search is open that goes by the maps you ran, or it was closed.
+    Ran(bool),
     /// The window came up, or was put away.
     Open(bool),
     Range(Range),
@@ -138,20 +146,33 @@ pub(crate) struct Book {
     /// This PC can't read the screen: the maps you check still count.
     blind: bool,
     mods: Option<ModList>,
+    /// Every saved map, while Map history or a search wants them.
     all: Option<Arc<Vec<MapRun>>>,
     all_error: String,
+    all_for: [bool; 2],
+    /// Their files are being read, so often; and the maps saved meanwhile, which those may not have.
+    asking: usize,
+    meanwhile: Vec<MapRun>,
+    ran: Option<Arc<Vec<Ran>>>,
+    /// PoE 2's table of areas couldn't be read: when to try again.
+    no_areas: Option<i64>,
 }
+/// Who wants every saved map.
+const HISTORY: usize = 0;
+const SEARCH: usize = 1;
+const AREAS_RETRY: i64 = 60_000;
 pub(crate) fn suffix(poe2: bool) -> &'static str { if poe2 { "-poe2" } else { "" } }
 
 impl Book {
     fn new(poe2: bool, areas: Option<Table>) -> Book {
+        let no_areas = (poe2 && areas.is_none()).then_some(0);
         let story = format!("session-story{}", suffix(poe2));
         Book {
             poe2, league: String::new(), divine: None, undated: vec![], rules: Arc::new(if poe2 { Rules::poe2(areas) } else { Rules::poe1() }), rec: Recorder::default(),
             nights: Doc::new(&story, "nights"), recent: Doc::new(&story, "recent-maps"), draft: Doc::new(&story, "tonight"), days: vec![],
             begin: Some((0, 0)), held: vec![], quiet: None, draft_sig: String::new(), live: None, live_sig: None,
             deaths: Arc::default(), deaths_read: false, deaths_error: String::new(), deaths_at: Some(0), deaths_dirty: false,
-            look: 0, blind: false, mods: None, all: None, all_error: String::new(),
+            look: 0, blind: false, mods: None, all: None, all_error: String::new(), all_for: [false; 2], asking: 0, meanwhile: vec![], ran: None, no_areas,
         }
     }
     /// When [`Book::wake`] has something to do.
@@ -179,7 +200,12 @@ impl Book {
         if let Some(m) = self.recent.get().0.first() && let (Some(name), Some(class), Some(level)) = (&m.char, &m.class_name, m.char_level) && !name.is_empty() && !class.is_empty() {
             self.rec.maps.char = Some(Character { name: name.clone(), class: Some(class.clone()), level: Some(level + m.levels_gained) });
         }
-        for (lines, live) in std::mem::take(&mut self.held) { self.lines(&lines, live, x) }
+        let seen = self.seen();
+        let from = if (seen.night, seen.maps) == (0, 0) { x.now - FIRST_BACK } else { 0 };
+        for (mut lines, live) in std::mem::take(&mut self.held) {
+            if !live { lines.retain(|l| l.at >= from) }
+            self.lines(&lines, live, x)
+        }
     }
     fn seen(&self) -> Seen {
         // The last one left, not the first listed: one gone back into is listed by its first visit.
@@ -261,13 +287,42 @@ impl Book {
         self.days[at].1.update(x.cx, move |l| l.put(|l| maps::keep(l, one.clone())));
         // As saved: with an earlier visit to the same map.
         let whole = self.days[at].1.get().0.iter().find(|r| r.key == m.key).cloned().unwrap_or(m);
-        if let Some(all) = &mut self.all {
-            let all = Arc::make_mut(all);
-            all.retain(|r| r.key != whole.key);
-            all.insert(all.partition_point(|r| r.entered_at > whole.entered_at), whole);
-        }
+        if self.asking > 0 { self.meanwhile.push(whole.clone()) }
+        self.join_all(whole);
+        self.show_ran();
         // Written: the file is read again for the next one, as others may write it.
         self.days.retain(|d| d.1.error().is_some());
+    }
+
+    fn join_all(&mut self, whole: MapRun) {
+        let Some(all) = &mut self.all else { return };
+        let all = Arc::make_mut(all);
+        all.retain(|r| r.key != whole.key);
+        all.insert(all.partition_point(|r| r.entered_at > whole.entered_at), whole);
+    }
+    fn all_answer(&mut self, said: Asked) {
+        self.asking -= 1;
+        let meanwhile = if self.asking == 0 { std::mem::take(&mut self.meanwhile) } else { self.meanwhile.clone() };
+        // Nobody wants them any more.
+        if self.all_for == [false; 2] { return }
+        match said {
+            Ok(t) => {
+                (self.all, self.all_error) = (Some(Arc::new(all_maps(serde_json::from_str(&t).unwrap_or_default()))), String::new());
+                for m in meanwhile { self.join_all(m) }
+            }
+            Err(e) => self.all_error = e,
+        }
+        self.show_ran();
+    }
+    fn show_ran(&mut self) {
+        // The key is the area and its seed: "MapRiverhold:12".
+        let ran = |m: &MapRun| Ran { area: m.key.split(':').next().unwrap_or("").into(), name: m.name.clone(), level: m.area_level, at: m.entered_at as f64, league: m.league.clone() };
+        self.ran = self.all.as_ref().filter(|_| self.all_for[SEARCH]).map(|all| Arc::new(all.iter().map(ran).collect()));
+    }
+    fn let_all_go(&mut self, whose: usize) {
+        self.all_for[whose] = false;
+        if self.all_for == [false; 2] { (self.all, self.all_error) = (None, String::new()) }
+        self.show_ran();
     }
 
     /// The draft to its file, and the live one for the window.
@@ -328,6 +383,7 @@ fn ask_deaths(cx: &mut Cx<Sessions>, poe2: bool, asks: Vec<(&'static str, Value)
     for (op, args) in asks {
         cx.ask_later_in(if poe2 { Game::Poe2 } else { Game::Poe1 }, Lane::Files, op, args, move |said, me, cx| {
             if let Some(b) = &mut me.books[usize::from(poe2)] { b.deaths_answer(op, said, cx.now()) }
+            if op == "death-recap-read" && me.poe2 == poe2 { me.mods_follow(cx) }
             me.arm(cx);
             cx.changed();
         });
@@ -345,25 +401,53 @@ impl Sessions {
             b
         })
     }
+    /// PoE 2's areas couldn't be read: until they are, its areas go by their ids.
+    fn areas_again(&mut self, now: i64) {
+        if self.book().no_areas.is_none_or(|at| at > now) { return }
+        let (areas, skip) = (self.out.areas(), self.skip.clone());
+        let b = self.book();
+        b.no_areas = areas.is_none().then_some(now + AREAS_RETRY);
+        if areas.is_none() { return }
+        let mut rules = Rules::poe2(areas);
+        rules.skip(skip.as_deref());
+        (b.rules, b.live_sig) = (Arc::new(rules), None);
+    }
     /// Lets this game's book hear something, then sees to the clock and the screen.
     fn hear(&mut self, cx: &mut Cx<Self>, f: impl FnOnce(&mut Book, &mut At<'_>)) {
         self.poe2 = cx.played().poe2();
         let poe2 = self.poe2;
         let mut x = At::new(cx);
+        self.areas_again(x.now);
         let b = self.book();
         let league = &*x.cx.played().league;
         if *b.league != *league { (b.league, b.divine, b.undated) = (league.into(), None, vec![]) }
         b.divine = x.cx.prices().worth("Divine Orb").or(b.divine);
-        let was = Arc::as_ptr(&b.deaths);
+        // Held, so that any change makes another.
+        let was = b.deaths.clone();
         f(b, &mut x);
-        let died = was != Arc::as_ptr(&b.deaths);
+        let died = !Arc::ptr_eq(&was, &b.deaths);
         let At { look, deaths, .. } = x;
         ask_deaths(cx, poe2, deaths);
         if let Some((n, map)) = look { read_mods(cx, self.poe2, n, map, 0) }
         self.arm(cx);
         cx.changed();
         // The mods of the map you're in may just have been read.
-        if died && self.desk.shown.mods.is_some() { self.work_mods(cx) }
+        if died { self.mods_follow(cx) }
+    }
+    /// Of this game; let go, also of the one you changed from.
+    fn want_all(&mut self, whose: usize, on: bool, cx: &mut Cx<Self>) {
+        cx.changed();
+        if !on { for b in self.books.iter_mut().flatten() { b.let_all_go(whose) } return }
+        self.book().all_for[whose] = true;
+        self.read_all(cx);
+    }
+    fn read_all(&mut self, cx: &mut Cx<Self>) {
+        let poe2 = self.poe2;
+        self.book().asking += 1;
+        cx.ask_later(Lane::Files, "doc-list", json!({ "collection": history(poe2) }), move |said, me, cx| {
+            if let Some(b) = &mut me.books[usize::from(poe2)] { b.all_answer(said) }
+            cx.changed();
+        });
     }
     fn arm(&self, cx: &mut Cx<Self>) {
         match self.books.iter().flatten().filter_map(Book::next).min() {
@@ -391,9 +475,7 @@ fn read_mods(cx: &mut Cx<Sessions>, poe2: bool, n: u64, map: crate::deaths::Entr
             let lines: Vec<String> = lines.iter().filter_map(|l| l.as_str().map(Into::into)).collect();
             if b.mods.is_none() { b.mods = me.out.data(if poe2 { Game::Poe2 } else { Game::Poe1 }).map(|d| ModList::new(modlist::wordings(&d))) }
             let (mods, weak) = b.mods.as_mut().map(|m| m.parse(&lines)).unwrap_or_default();
-            if !(mods.is_empty() && weak.is_empty()) && Arc::make_mut(&mut b.deaths).on_screen(&map, mods, weak) {
-                me.hear(cx, |b, x| b.save_deaths(x));
-            }
+            if !(mods.is_empty() && weak.is_empty()) { me.hear(cx, |b, x| if Arc::make_mut(&mut b.deaths).on_screen(&map, mods, weak) { b.save_deaths(x) }) }
         }
         if i + 1 < LOOKS.len() { read_mods(cx, poe2, n, map, i + 1) }
     });
@@ -408,7 +490,7 @@ impl Feature for Sessions {
         let Some(b) = &self.books[usize::from(self.poe2)] else { return State { poe2: self.poe2, desk: self.desk.shown.clone(), ..State::default() } };
         let day = b.days.iter().find_map(|d| d.1.error());
         State {
-            poe2: b.poe2, live: b.live.clone(), nights: b.nights.get().0.clone(), maps: b.recent.get().0.clone(), all: b.all.clone(), deaths: b.deaths.clone(),
+            poe2: b.poe2, live: b.live.clone(), nights: b.nights.get().0.clone(), maps: b.recent.get().0.clone(), all: b.all.clone(), ran: b.ran.clone(), deaths: b.deaths.clone(),
             nights_error: b.nights.error().unwrap_or_default().into(),
             maps_error: b.recent.error().or(day).unwrap_or(&b.all_error).into(),
             deaths_error: b.deaths_error.clone(), desk: self.desk.shown.clone(),
@@ -428,7 +510,7 @@ impl Feature for Sessions {
                     for d in &mut b.days { d.1.update(x.cx, |_| {}); }
                     if !b.deaths_error.is_empty() { b.sync_deaths(x) }
                 });
-                if self.book().all.is_none() && !self.book().all_error.is_empty() { self.act(Do::History(true), cx) }
+                if !self.book().all_error.is_empty() { self.read_all(cx) }
                 if !self.desk.shown.farming_error.is_empty() { self.farming_again(cx) }
             }
             Do::Open(on) => self.open(on, cx),
@@ -443,25 +525,17 @@ impl Feature for Sessions {
             Do::Export(ids) => self.export(&ids, cx),
             Do::Unfold(of) => self.unfold(of, cx),
             Do::Rate { key, rating } => self.rate(&key, rating, cx),
-            Do::History(false) => { let b = self.book(); (b.all, b.all_error) = (None, String::new()) }
-            Do::History(true) => {
-                let poe2 = self.poe2;
-                cx.ask_later(Lane::Files, "doc-list", json!({ "collection": history(poe2) }), move |said, me, cx| {
-                    let Some(b) = &mut me.books[usize::from(poe2)] else { return };
-                    match said {
-                        Ok(t) => (b.all, b.all_error) = (Some(Arc::new(all_maps(serde_json::from_str(&t).unwrap_or_default()))), String::new()),
-                        Err(e) => b.all_error = e,
-                    }
-                    cx.changed();
-                });
-            }
+            Do::History(on) => self.want_all(HISTORY, on, cx),
+            Do::Ran(on) => self.want_all(SEARCH, on, cx),
         }
     }
     fn back_to(&self, cx: &Cx<Self>) -> Option<i64> {
         let seen = self.books[usize::from(cx.played().poe2())].as_ref().map(Book::seen).unwrap_or_default();
+        // The saved ones can't be read yet, so how far back isn't known: their lines wait, and `begin` drops what is too old.
+        if self.books[usize::from(cx.played().poe2())].as_ref().is_some_and(|b| b.begin.is_some()) { return Some(cx.now() - MOST_BACK) }
         let first = [seen.night, seen.maps].into_iter().filter(|t| *t > 0).min();
         // An hour more says where you were then. Played long ago, or never seen: a few days, or one.
-        Some(first.map_or(cx.now() - 24 * HOUR, |t| (t - HOUR).max(cx.now() - 14 * 24 * HOUR)))
+        Some(first.map_or(cx.now() - FIRST_BACK, |t| (t - HOUR).max(cx.now() - MOST_BACK)))
     }
     fn log(&mut self, log: Log<'_>, cx: &mut Cx<Self>) { self.hear(cx, |b, x| b.lines(log.lines(), log.live(), x)) }
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {
@@ -520,6 +594,7 @@ impl Feature for Sessions {
     }
     /// The map you're in isn't ended here: its lines are read again next time.
     fn stop(&mut self, cx: &mut Cx<Self>) {
+        self.last_try(cx);
         for i in 0..self.books.len() {
             let mut x = At::new(cx);
             if let Some(b) = &mut self.books[i] {
