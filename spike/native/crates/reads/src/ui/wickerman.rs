@@ -9,11 +9,11 @@ use woke_feature::Handle;
 use woke_net::prices::special::{Act, Tier, Viscera, level_label};
 use woke_ui::look::{tall, wide};
 use woke_ui::parts::bits::{info, measured};
-use woke_ui::parts::choose::choose;
+use woke_ui::parts::choose::drop_chip;
 use woke_ui::parts::item::{Named, names};
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
-use woke_ui::parts::popup::Popups;
+use woke_ui::parts::popup::{Entry, Popups, item};
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{chip, empty_with, no_match, sign};
 use woke_ui::parts::table::{Rows, Table};
@@ -25,6 +25,8 @@ use woke_window::{Age, At, Body, Head, Say, Spec, Tall, follow};
 /// Al-Hezmin's Head (public/data/league/ninja-icons.json).
 const HEAD: &str = "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvVmlzY2VyYS9QaW5uYWNsZUFuZE1hcEJvc3Nlcy9WaXNjZXJhQWxIZXptaW5zSGVhZCIsInciOjIsImgiOjIsInNjYWxlIjoxfV0/5e908f0e64/VisceraAlHezminsHead.png";
 const BONE: char = '\u{f5d7}';
+/// The sign of all slots.
+const CHILD: char = '\u{f1ae}';
 const SLOTS: [(&str, &str); 5] = [("", "All slots"), ("Head", "Head"), ("Torso", "Torso"), ("Upper Limb", "Upper"), ("Lower Limb", "Lower")];
 const TIERS: &str = "Rows show the version for the area level of your last zone; which version drops where isn't published.\n- **Lesser** in the acts\n- **Plain** in maps up to area level 77\n- **Greater** from area level 78\n- Hover a row for every version; left-click it for prices and sources";
 /// Fewer letters find nothing.
@@ -133,8 +135,13 @@ impl Render for WickermanWindow {
         let typed = self.typed.read(cx).text().trim().to_string();
         let found = self.found(&s, &typed);
         let count = found.len();
-        let of = self.of.clone();
-        let slots = choose("slot", &s.slot.clone().unwrap_or_default(), SLOTS.map(|(v, l)| (v.to_string(), l.into())).to_vec(), &self.popups, on(move |v: String, _, _| of.act(Do::Slot(Some(v).filter(|v| !v.is_empty())))));
+        let (of, now) = (self.of.clone(), s.slot.clone().unwrap_or_default());
+        let (sign_of, shown) = (now.is_empty().then(|| icon(CHILD, px(12.)).into_any_element()), SLOTS.iter().find(|x| x.0 == now).map_or("", |x| x.1));
+        let slots = drop_chip("slot", sign_of, shown, &self.popups, move || std::iter::once(Entry::Head("Slot".into())).chain(SLOTS.map(|(v, name)| {
+            let (of, lit) = (of.clone(), v == now);
+            let row = item(name, on(move |(), _, _| if !lit { of.act(Do::Slot(Some(v.to_string()).filter(|v| !v.is_empty()))) })).checked(lit);
+            if v.is_empty() { row.sign(CHILD) } else { row }.into()
+        })).collect()).tooltip(tip("Slot"));
         let version = match level_label(s.level) { "Low" => "Lesser", "High" => "Greater", _ => "Plain" };
         let clear = self.typed.clone();
         let inside = if s.no_table { empty_with(Some(sign(BONE)), "The Viscera list couldn't be read. A restart of the app reads it again.", vec![]).into_any_element() }
