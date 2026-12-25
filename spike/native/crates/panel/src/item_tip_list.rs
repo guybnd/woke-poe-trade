@@ -13,7 +13,7 @@ pub(crate) struct Row { pub name: String, pub ink: Rgba, pub mark: Option<String
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct List { pub head: &'static str, pub rows: Vec<Row>, pub notes: Vec<String> }
 
-const FACE: Face = Face { size: 13., ..LINE_FACE };
+const FACE: Face = FOOT_FACE;
 const GAP: f32 = 10.;
 /// A coin beside a price.
 const COIN: f32 = 18.;
@@ -26,7 +26,7 @@ impl Lines {
         let wide = |t: &str| lay(&[span(t, FACE, FG)], FACE, max, true, w).w.ceil();
         let price = l.rows.iter().filter_map(|r| r.price.as_deref()).map(|p| wide(p) + COIN).fold(0., f32::max);
         let word = l.rows.iter().map(|r| wide(r.word.0)).fold(0., f32::max);
-        let mark = |r: &Row| r.mark.as_deref().map(|m| one(m, WARN, max));
+        let mark = |r: &Row| r.mark.as_deref().map(|m| one(m, DOWN, max));
         let left = max - 26. - [price, word].into_iter().filter(|w| *w > 0.).map(|w| w + GAP).sum::<f32>();
         let rows: Vec<Drawn> = l.rows.iter().map(|r| {
             let mark = mark(r);
@@ -43,10 +43,10 @@ impl Lines {
     pub fn draw(&self) -> Div {
         div().w_full().flex().flex_col().gap(px(2.)).px(px(12.)).py(px(6.)).bg(ca(0xffffff, 0.03)).border_t_1().border_color(ca(self.edge, 0.4))
             .children(self.head.as_ref().map(|h| h.draw()))
-            .children(self.rows.iter().map(|r| div().flex().items_center().gap(px(GAP)).min_h(px(18.)).when(r.mark.is_some(), |d| d.opacity(0.6))
+            .children(self.rows.iter().map(|r| div().flex().items_center().gap(px(GAP)).min_h(px(if self.head.is_some() { 20. } else { 17. })).when(r.mark.is_some(), |d| d.opacity(0.6))
                 .child(div().flex_1().min_w(px(self.name)).flex().items_center().gap(px(8.)).child(r.name.draw()).children(r.mark.as_ref().map(|m| m.draw())))
-                .when(self.price > 0., |d| d.child(div().flex().flex_none().w(px(self.price)).when(self.word == 0., |d| d.justify_end()).game_num(px(13.)).map(|d| match &r.price {
-                    Some(p) => d.child(price_text(p, 13., self.poe2).text_color(FG)),
+                .when(self.price > 0., |d| d.child(div().flex().flex_none().w(px(self.price)).when(self.word == 0., |d| d.justify_end()).game_num(px(FACE.size)).map(|d| match &r.price {
+                    Some(p) => d.child(price_text(p, FACE.size, self.poe2).text_color(FG)),
                     None => d.text_color(FAINT).child("\u{2014}"),
                 })))
                 .when(self.word > 0., |d| d.child(div().flex_none().w(px(self.word)).child(r.word.draw())))))

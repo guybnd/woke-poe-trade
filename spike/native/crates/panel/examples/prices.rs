@@ -1073,7 +1073,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         add("rows-1", (1620., 700.), 2500, Box::new(move |w, cx| {
             lend(&shop, &kept, cx);
             woke_ui::parts::item::set(Some(std::rc::Rc::new(woke_panel::Names { data: shop.data.clone(), league: "Standard".into() })));
-            let rows = [("Bastion of Hope", "ForbiddenJewel", "Forbidden Flesh, Guardian"), ("Axe Attacks deal 12% increased Damage with Hits and Ailments", "ClusterJewel", "8 passives, 84"), ("Map (Tier 16)", "Map", "T16, Gen-24")];
+            let rows = [("Bastion of Hope", "ForbiddenJewel", "Forbidden Flesh, Guardian"), ("Axe Attacks deal 12% increased Damage with Hits and Ailments", "ClusterJewel", "8 passives, 84"), ("Strand Map", "Map", "Tier 16")];
             let tips = rows.iter().filter_map(|(n, k, v)| woke_ui::parts::item::tooltip(&woke_ui::parts::item::Named::new(*n).kind(Some(*k)).variant(Some(*v)), w, cx)).collect();
             (vec![Part::Row(14., tips)], false)
         }));

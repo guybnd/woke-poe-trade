@@ -20,6 +20,7 @@ pub(super) const MARGIN: f32 = 52. + 8.;
 const RANGE: Rgba = c(0xd9c48f);
 
 struct Line {
+    tight: bool,
     text: Rc<Rich>,
     quality: Option<(f32, Rc<Rich>)>,
     corrupt: bool,
@@ -98,14 +99,14 @@ impl Line {
             (*s, Rc::new(lay(&[span(format!("{} pts", s.points), f, side_colour(s.side))], f, 100., true, window)))
         });
         Line {
-            text: Rc::new(lay(&spans, LINE_FACE, place.middle(), false, window)), quality, spot,
+            tight: place.tight, text: Rc::new(lay(&spans, LINE_FACE, place.middle(), false, window)), quality, spot,
             corrupt: line.corruption.as_ref().is_some_and(|k| implicits().is_corruption(k)),
             icon: line.source.as_ref().filter(|_| !named).map(|s| file(&s.icon)),
         }
     }
 
     fn draw(&self, live: Option<bool>) -> Div {
-        let under = if self.quality.is_some() { 4. } else { 2. };
+        let under = if self.tight { 0. } else if self.quality.is_some() { 4. } else { 2. };
         let hang = |d: Div| d.absolute().left(relative(1.));
         div().flex().justify_center().child(div().relative().flex_none().w(px(self.text.w)).pb(px(under)).map(|d| match live { Some(poe2) => d.child(self.text.draw_live(poe2)), None => d.child(self.text.draw()) })
             .when(self.corrupt, |d| d.child(diamond().absolute().left(px(-16.)).top(px(4.75))))
