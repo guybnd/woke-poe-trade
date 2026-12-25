@@ -3,7 +3,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-const MIN = 60000, NAME = 'Tester#1234'
+const MIN = 60000
+/** Whose stash it is. */
+export const NAME = 'Tester#1234'
 /** Seven reads, ten minutes apart, each worth more than the one before. */
 export function reads (now = Date.now()) {
   return Array.from({ length: 7 }, (_, i) => ({

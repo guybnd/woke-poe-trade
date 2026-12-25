@@ -9,7 +9,7 @@ import { middle, part as played, start as starts } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import { gameFolder, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
-import { leaveReads, readerOn } from './net-worth.mjs'
+import { leaveReads, NAME, readerOn } from './net-worth.mjs'
 import { searchSays, searchTyped, searchUp } from './ctrl-space.mjs'
 import { shutWindow } from './trades-read.mjs'
 
@@ -937,7 +937,8 @@ export default [
   area('toolbar-play', play, undefined, { page: false }),
   area('toolbar-cards', cards),
   area('toolbar-hovers', hovers, c => { c.leagueId = LEAGUE; widget('woke-net-worth', { dockIcon: true, hotkey: null })(c) }, {
-    // The reader is off in a new player's folder. PoE 2 has no stash value to draw.
+    // The reader is off in a new player's folder. PoE 2 has no stash value to draw. A login that isn't there would sign the reader out.
+    env: { WOKE_SAVED_ACCOUNT: NAME },
     before: (kept, ctx) => { folder(kept, ctx); if (ctx.game === 1) { readerOn(kept); leaveReads(kept, LEAGUE) } }
   }),
   // Alt + K is a quick check, which leaves the game in front.
