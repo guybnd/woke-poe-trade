@@ -5,7 +5,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, player } from '../player.mjs'
 import { site } from '../site.mjs'
 import { sleep } from '../session.mjs'
-import { O, SEARCHES, SOLD, TRADES, cardOf, chat, inBox, menuLine, mustWindow, nextOf, offerOf, offersIn, openCard, openWindow, pressStep, says, shutWindow, spot, tapIn, whisper, windowOf, wordsIn } from './trades-read.mjs'
+import { O, SEARCHES, SOLD, TRADES, cardOf, chat, inBox, menuLine, mustWindow, nextOf, noted, offerOf, offersIn, openCard, openWindow, pressStep, says, shutWindow, spot, tapIn, whisper, windowOf, wordsIn } from './trades-read.mjs'
 import { LIB, moveWindow, withSite } from './library-window.mjs'
 import { wants } from './windows.mjs'
 
@@ -484,7 +484,7 @@ const live = part('alert-live-search', 120, 'A new result of a live search is co
   finds.check('no live search runs by itself', !icon() && !s.pages.said.length, show(s.pages.said))
   // A start with saved answers has no browser for the trade site (crates/signin), as on a PC where that can't start.
   await tapIn(p, SEARCHES, 'saved-10')
-  finds.check("one at the trade site, whose browser can't start: it says that it stopped", await p.wait(() => says(p, SEARCHES, 'The live search stopped'), 6000) && !icon(), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
+  finds.check("one at the trade site, whose browser can't start: it says that it stopped", await p.wait(() => noted(p).some(t => t.includes('The live search stopped')), 6000) && !icon(), `its note: ${noted(p).join(', ') || 'none'}; the window: ${wordsIn(p, windowOf(p, SEARCHES)).join(', ')}`)
   finds.check('and it is still in the list, to be opened again', await spot(p, SEARCHES, 'saved-10'), names(p, windowOf(p, SEARCHES)))
   await tapIn(p, SEARCHES, 'saved-9')
   if (!await p.wait(() => s.pages.said.includes('up'), 12000)) throw new NotReached("the page of this PC never came up beside the list")
