@@ -36,10 +36,13 @@ const PINS = JSON.stringify([{ id: 'dock:trade', kind: 'dock', title: 'Trades', 
 const start = async (overlay: Overlay, s: typeof SCENES[number]) => {
   if (s.big) await overlay.page.addInitScript(pins => { try { for (const [k, v] of [['uiSize', '130'], ['textScale', '130'], ['pins', pins]]) localStorage.setItem(`woke.${k}`, v) } catch {} }, PINS)
   await overlay.boot({ game: s.game, widgets: [...TOOLS.map(t => ({ wmType: `woke-${t}`, dockIcon: true, ping: false })), ...s.widgets ?? []], whatsNew: s.news === true })
-  await overlay.page.addStyleTag({ content: 'html, body { background: #30363c !important }' })
+  await overlay.page.addStyleTag({ content: `html, body { background: #${process.env.WOKE_DOCK_GROUND ?? '30363c'} !important }` })
   await overlay.log(s.lines)
   await overlay.page.waitForTimeout(700)
 }
+
+// WOKE_DOCK_SCALE=2: as big as examples/play.rs draws them on Linux.
+if (process.env.WOKE_DOCK_SCALE) test.use({ deviceScaleFactor: Number(process.env.WOKE_DOCK_SCALE) })
 
 for (const s of SCENES) {
   const name = `${s.game}-${s.name}`

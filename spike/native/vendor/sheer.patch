@@ -1,14 +1,69 @@
+diff --git a/spike/native/vendor/gpui/src/color.rs b/spike/native/vendor/gpui/src/color.rs
+index 3bd893f..6d73830 100644
+--- a/spike/native/vendor/gpui/src/color.rs
++++ b/spike/native/vendor/gpui/src/color.rs
+@@ -936,6 +936,14 @@ impl Background {
+         background
+     }
+ 
++    /// Not in the published crate: whether anything behind it shows through.
++    pub(crate) fn see_through(&self) -> bool {
++        match self.tag {
++            BackgroundTag::LinearGradient => self.colors.iter().any(|c| c.color.a < 1.),
++            _ => self.solid.a < 1.,
++        }
++    }
++
+     /// Returns whether the background color is transparent.
+     pub fn is_transparent(&self) -> bool {
+         match self.tag {
+diff --git a/spike/native/vendor/gpui/src/style.rs b/spike/native/vendor/gpui/src/style.rs
+index 1c8fa8b..a7363e6 100644
+--- a/spike/native/vendor/gpui/src/style.rs
++++ b/spike/native/vendor/gpui/src/style.rs
+@@ -708,9 +708,10 @@ impl Style {
+             .to_pixels(rem_size)
+             .clamp_radii_for_quad_size(bounds.size);
+ 
+-        window.paint_drop_shadows(bounds, corner_radii, &self.box_shadow);
+-
+         let background_color = self.background.as_ref().and_then(Fill::color);
++        let clear = background_color.is_none_or(|b| b.see_through());
++        window.paint_drop_shadows_on(bounds, corner_radii, &self.box_shadow, clear);
++
+         if background_color.is_some_and(|color| !color.is_transparent()) {
+             let mut border_color = match background_color {
+                 Some(color) => match color.tag {
 diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
-index af7b68a77..f41f943c2 100644
+index af7b68a..da6c5ad 100644
 --- a/spike/native/vendor/gpui/src/window.rs
 +++ b/spike/native/vendor/gpui/src/window.rs
-@@ -5463,6 +5463,13 @@ impl Window {
+@@ -5457,12 +5457,32 @@ impl Window {
+         bounds: Bounds<Pixels>,
+         corner_radii: Corners<Pixels>,
+         shadows: &[BoxShadow],
++    ) {
++        self.paint_drop_shadows_on(bounds, corner_radii, shadows, false)
++    }
++    /// The same around a box whose own ground is `clear`: one can see through it, or it has none.
++    pub(crate) fn paint_drop_shadows_on(
++        &mut self,
++        bounds: Bounds<Pixels>,
++        corner_radii: Corners<Pixels>,
++        shadows: &[BoxShadow],
++        clear: bool,
+     ) {
+         self.invalidator.debug_assert_paint();
++        if shadows.is_empty() {
++            return;
++        }
+ 
          let scale_factor = self.scale_factor();
          let content_mask = self.snapped_content_mask();
          let opacity = self.element_opacity();
 +        // Not in the published crate: a ground one can see through would show its own
 +        // shadow, so there it stays outside the box, as CSS has it.
-+        let masks = if self.sheer() && corner_radii.max() <= px(4.) {
++        let masks = if (clear || self.sheer()) && corner_radii.max() <= px(4.) {
 +            crate::zoom::around(self.cover_bounds(bounds), content_mask.bounds).map(|bounds| ContentMask { bounds }).to_vec()
 +        } else {
 +            vec![content_mask]
@@ -16,7 +71,7 @@ index af7b68a77..f41f943c2 100644
          for shadow in shadows {
              if shadow.inset {
                  continue;
-@@ -5473,19 +5480,21 @@ impl Window {
+@@ -5473,19 +5493,21 @@ impl Window {
                  continue;
              }
              let blur_radius = shadow.blur_radius.scale(scale_factor);
@@ -51,7 +106,7 @@ index af7b68a77..f41f943c2 100644
          }
      }
  
-@@ -6373,6 +6382,11 @@ impl Window {
+@@ -6373,6 +6395,11 @@ impl Window {
          bounds
      }
  
@@ -64,7 +119,7 @@ index af7b68a77..f41f943c2 100644
      /// the returned [Hitbox] during `paint` or in an event handler
      /// to determine whether the inserted hitbox was the topmost.
 diff --git a/spike/native/vendor/gpui/src/zoom.rs b/spike/native/vendor/gpui/src/zoom.rs
-index 42615ecca..f26aafbe9 100644
+index 42615ec..f26aafb 100644
 --- a/spike/native/vendor/gpui/src/zoom.rs
 +++ b/spike/native/vendor/gpui/src/zoom.rs
 @@ -9,7 +9,7 @@

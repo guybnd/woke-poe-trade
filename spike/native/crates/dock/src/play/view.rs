@@ -912,10 +912,7 @@ const THIN: f32 = 6.;
 fn window(set: Set) -> Div { div().relative().occlude().p(px(THIN)).text_size(px(13.)).text_color(FG).child(crate::sheet(set, THIN, 1.)) }
 /// An icon's card or menu: the same frame on plain black, as today's.
 fn card_window(set: Set) -> Div {
-    div().relative().occlude().p(px(THIN)).text_size(px(13.)).text_color(FG).child(div().absolute().inset_0()
-        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 8., 24., 0., ca(0, 0.7), false)])
-        .child(canvas(|_, _, _| (), move |b, _, w, _| { w.paint_quad(fill(b, ca(0x090807, 0.97))); art::thin_frame(w, set, b, THIN) }).absolute().inset_0())
-        .child(div().absolute().inset(px(THIN)).shadow(vec![shadow(0., 0., 12., 2., ca(0, 0.45), true)])))
+    div().relative().occlude().p(px(THIN)).text_size(px(13.)).text_color(FG).child(woke_ui::widgets::sheet(set, THIN, 1.))
 }
 /// A row of a menu.
 fn choice(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> { choice_line(id, a).when(!a.disabled, |d| d.hover(|s| s.bg(ACCENT_SOFT))) }
