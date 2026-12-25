@@ -3,7 +3,7 @@ use crate::{
     HighlightStyle, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Size, TextOverflow,
     TextRun, TextStyle, TooltipId, TruncateFrom, WhiteSpace, Window, WrappedLine,
-    WrappedLineLayout, register_tooltip_mouse_handlers, set_tooltip_on_window,
+    WrappedLineLayout, TipSource, end_tooltip, register_tooltip_mouse_handlers, set_tooltip_on_window,
 };
 use anyhow::Context as _;
 use gpui_util::ResultExt;
@@ -273,10 +273,10 @@ impl Element for &'static str {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         text_layout: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        text_layout.prepaint(bounds, self)
+        text_layout.prepaint(bounds, self, window)
     }
 
     fn paint(
@@ -339,10 +339,10 @@ impl Element for SharedString {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         text_layout: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        text_layout.prepaint(bounds, self.as_ref())
+        text_layout.prepaint(bounds, self.as_ref(), window)
     }
 
     fn paint(
@@ -557,10 +557,10 @@ impl Element for StyledText {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         _: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        self.layout.prepaint(bounds, &self.text)
+        self.layout.prepaint(bounds, &self.text, window)
     }
 
     fn paint(
@@ -596,6 +596,8 @@ struct TextLayoutInner {
     truncate_width: Option<Pixels>,
     size: Option<Size<Pixels>>,
     bounds: Option<Bounds<Pixels>>,
+    /// It ends in "…" and nothing around it has a tooltip.
+    cut: Option<crate::cut_off::CutOff>,
 }
 
 /// What a text element's size depends on, and where its measurement is stored for
@@ -780,6 +782,7 @@ impl TextMeasure {
                 truncate_width,
                 size: Some(size),
                 bounds: None,
+                cut: None,
             });
         }
         size
@@ -804,6 +807,7 @@ impl TextLayoutInner {
             truncate_width: self.truncate_width,
             size: self.size,
             bounds: None,
+            cut: None,
         }
     }
 }
@@ -858,16 +862,35 @@ impl TextLayout {
         }
     }
 
-    fn prepaint(&self, bounds: Bounds<Pixels>, text: &str) {
+    fn prepaint(&self, bounds: Bounds<Pixels>, text: &str, window: &mut Window) {
         let mut element_state = self.0.borrow_mut();
         let element_state = element_state
             .as_mut()
             .with_context(|| format!("measurement has not been performed on {text}"))
             .unwrap();
         element_state.bounds = Some(bounds);
+        // In a line that wasn't cut the letters are the same, so few are compared.
+        let cut = element_state.truncate_width.is_some()
+            && (element_state.len != text.len()
+                || element_state.lines.first().is_some_and(|l| !text.starts_with(l.text.as_ref())));
+        element_state.cut = if cut { crate::cut_off::place(text, bounds, window) } else { None };
+    }
+
+    /// What was measured: the lines, how high one is, and where they were put.
+    pub(crate) fn measured<R>(&self, f: impl FnOnce(&[WrappedLine], Pixels, Bounds<Pixels>) -> R) -> R {
+        let state = self.0.borrow();
+        let state = state.as_ref().expect("measurement has not been performed");
+        f(&state.lines, state.line_height, state.bounds.unwrap_or_default())
     }
 
     fn paint(&self, text: &str, window: &mut Window, cx: &mut App) {
+        let cut = self.0.borrow_mut().as_mut().and_then(|state| state.cut.take());
+        if let Some(cut) = cut {
+            crate::cut_off::listen(cut, window);
+        }
+        if let Some(bounds) = self.0.borrow().as_ref().and_then(|state| state.bounds) {
+            crate::select::paint(text, self, bounds, window);
+        }
         self.paint_lines(TextPaintPass::All, window, cx)
             .with_context(|| format!("failed to paint {text}"))
             .unwrap();
@@ -1089,6 +1112,7 @@ pub struct InteractiveText {
         Option<Box<dyn Fn(&[Range<usize>], InteractiveTextClickEvent, &mut Window, &mut App)>>,
     hover_listener: Option<Box<dyn Fn(Option<usize>, MouseMoveEvent, &mut Window, &mut App)>>,
     tooltip_builder: Option<Rc<dyn Fn(usize, &mut Window, &mut App) -> Option<AnyView>>>,
+    tooltip_ranges: Vec<Range<usize>>,
     tooltip_id: Option<TooltipId>,
     clickable_ranges: Vec<Range<usize>>,
 }
@@ -1105,6 +1129,9 @@ pub struct InteractiveTextState {
     hovered_index: Rc<Cell<Option<usize>>>,
     active_tooltip: Rc<RefCell<Option<ActiveTooltip>>>,
     long_press_tooltip_active: Rc<Cell<bool>>,
+    tooltip_source: Rc<Cell<TipSource>>,
+    /// Which of the ranges the tooltip was made for.
+    tooltip_range: Rc<Cell<Option<usize>>>,
 }
 
 /// InteractiveTest is a wrapper around StyledText that adds mouse interactions.
@@ -1117,6 +1144,7 @@ impl InteractiveText {
             click_listener: None,
             hover_listener: None,
             tooltip_builder: None,
+            tooltip_ranges: Vec::new(),
             tooltip_id: None,
             clickable_ranges: Vec::new(),
         }
@@ -1157,6 +1185,12 @@ impl InteractiveText {
         builder: impl Fn(usize, &mut Window, &mut App) -> Option<AnyView> + 'static,
     ) -> Self {
         self.tooltip_builder = Some(Rc::new(builder));
+        self
+    }
+
+    /// The parts of the text that have a tooltip of their own: from one to the next another shows.
+    pub fn tooltip_ranges(mut self, ranges: Vec<Range<usize>>) -> Self {
+        self.tooltip_ranges = ranges;
         self
     }
 }
@@ -1220,6 +1254,11 @@ impl Element for InteractiveText {
                 self.text
                     .prepaint(None, inspector_id, bounds, state, window, cx);
                 let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
+                if let Some(interactive_state) = interactive_state.as_ref() {
+                    interactive_state
+                        .tooltip_source
+                        .set(TipSource { bounds: hitbox.bounds, hitbox: Some(hitbox.id) });
+                }
                 (hitbox, interactive_state)
             },
         )
@@ -1316,10 +1355,33 @@ impl Element for InteractiveText {
 
                 if let Some(tooltip_builder) = self.tooltip_builder.clone() {
                     let active_tooltip = interactive_state.active_tooltip.clone();
+                    let range_at = Rc::new({
+                        let (ranges, text_layout) = (self.tooltip_ranges.clone(), text_layout.clone());
+                        move |window: &Window| {
+                            let at = text_layout.index_for_position(window.mouse_position()).ok()?;
+                            ranges.iter().position(|r| r.contains(&at))
+                        }
+                    });
+                    window.on_mouse_event({
+                        let (active_tooltip, range_at) = (active_tooltip.clone(), range_at.clone());
+                        let made_for = interactive_state.tooltip_range.clone();
+                        move |_: &MouseMoveEvent, phase, window, cx| {
+                            // The one for the next range comes as if the mouse was new here.
+                            if phase.capture()
+                                && !window.modifiers().alt
+                                && matches!(*active_tooltip.borrow(), Some(ActiveTooltip::Visible { .. }))
+                                && range_at(window) != made_for.get()
+                            {
+                                end_tooltip(&active_tooltip, None, window, cx);
+                            }
+                        }
+                    });
                     let build_tooltip = Rc::new({
                         let tooltip_is_hoverable = false;
                         let text_layout = text_layout.clone();
+                        let (range_at, made_for) = (range_at.clone(), interactive_state.tooltip_range.clone());
                         move |window: &mut Window, cx: &mut App| {
+                            made_for.set(range_at(window));
                             text_layout
                                 .index_for_position(window.mouse_position())
                                 .ok()
@@ -1328,16 +1390,15 @@ impl Element for InteractiveText {
                         }
                     });
 
-                    // Use bounds instead of testing hitbox since this is called during prepaint.
                     let check_is_hovered_during_prepaint = Rc::new({
-                        let source_bounds = hitbox.bounds;
+                        let source = interactive_state.tooltip_source.clone();
                         let text_layout = text_layout.clone();
                         let pending_mouse_down = interactive_state.mouse_down_index.clone();
                         move |window: &Window| {
                             text_layout
                                 .index_for_position(window.mouse_position())
                                 .is_ok()
-                                && source_bounds.contains(&window.mouse_position())
+                                && source.get().hitbox.is_some_and(|h| h.is_hovered(window))
                                 && pending_mouse_down.get().is_none()
                         }
                     });
@@ -1363,6 +1424,7 @@ impl Element for InteractiveText {
                         check_is_hovered_during_prepaint,
                         interactive_state.long_press_tooltip_active.clone(),
                         None,
+                        Some(interactive_state.tooltip_source.clone()),
                         window,
                     );
                 }

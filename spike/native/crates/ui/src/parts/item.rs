@@ -89,6 +89,16 @@ pub fn tipped(d: Stateful<Div>, of: Named) -> Stateful<Div> {
     if items().is_none() { return d }
     d.tooltip(move |w, cx| tooltip(&of, w, cx).unwrap_or_else(|| cx.new(|_| gpui::Empty).into()))
 }
+/// The same after `wait`, and also while something is held on the mouse, when the others stay away.
+pub fn tipped_in_hand(d: Stateful<Div>, of: Named, wait: std::time::Duration) -> Stateful<Div> {
+    if items().is_none() { return d }
+    d.tooltip(move |w, cx| {
+        let tip = tooltip(&of, w, cx).unwrap_or_else(|| cx.new(|_| gpui::Empty).into());
+        gpui::tooltip_waits(wait);
+        gpui::tooltip_while_quiet();
+        tip
+    })
+}
 /// Its menu, for a button that opens it.
 pub fn menu(of: &Named, more: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, w: &mut Window, cx: &mut App) {
     match items() {

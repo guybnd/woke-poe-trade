@@ -3876,8 +3876,15 @@ pub struct AnyTooltip {
     /// The view used to display the tooltip
     pub view: AnyView,
 
-    /// The absolute position of the mouse when the tooltip was deployed.
-    pub mouse_position: Point<Pixels>,
+    /// The mouse in the window's own pixels: where it was when the tooltip came, or for one that goes along with it, where it is.
+    pub mouse_position: Rc<Cell<Point<Pixels>>>,
+
+    /// Which rules it follows (`tips.rs`).
+    pub(crate) kind: crate::TipKind,
+    /// Words that need no wait: they stand before an item's tooltip.
+    pub(crate) at_once: bool,
+    /// What it is of, as that part of the window has it.
+    pub(crate) source: Option<Rc<Cell<crate::elements::TipSource>>>,
 
     /// Given the bounds of the tooltip, checks whether the tooltip should still be visible and
     /// updates its state accordingly. This is needed atop the hovered element's mouse move handler

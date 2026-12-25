@@ -67,7 +67,7 @@ pub fn about(d: Stateful<Div>, t: &Tip, popups: &Entity<Popups>) -> Stateful<Div
         return if it.text.is_empty() { woke_ui::parts::item::whole_tip(d, of) } else { woke_ui::parts::item::whole(d, of, popups, Vec::new) }
     }
     match &t.own {
-        Some(own) => { let (name, own) = (t.name.clone(), own.clone()); d.tooltip(move |_, cx| cx.new(|_| Words { name: name.clone(), own: own.clone() }).into()) }
+        Some(own) => { let (name, own) = (t.name.clone(), own.clone()); d.tooltip(move |_, cx| { woke_ui::widgets::beside_the_mouse(60); cx.new(|_| Words { name: name.clone(), own: own.clone() }).into() }) }
         None => names(d, Named::new(t.name.clone()).kind(t.kind.clone()).variant(t.variant.clone()), popups, Vec::new),
     }
 }

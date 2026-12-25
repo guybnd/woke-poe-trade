@@ -91,7 +91,7 @@ impl JewelWindow {
         let mode = segmented("mode", usize::from(v.weighted), &plain(&[(0, "Count"), (1, "Weight")]), u.sets(|m: usize, t: &mut Value| t["mode"] = ["count", "weight"][m].into()));
         let how = if v.weighted {
             let least = u.s.tool["minWeight"].as_f64();
-            number("least", icon('\u{f5cd}', px(11.)).text_color(DIM).into_any_element(), least, megalo::num(v.suggested).to_string(), "The lowest total weight of the ticked notables a jewel has", u.sets(|n: Option<f64>, t: &mut Value| t["minWeight"] = n.map_or(Value::Null, |n| megalo::num(whole(n)))), w, cx).into_any_element()
+            number("least", icon('\u{f5cd}', px(11.)).text_color(DIM).into_any_element(), woke_ui::steps::Steps::from(0.).by(10.).at(least), megalo::num(v.suggested).to_string(), "The lowest total weight of the ticked notables a jewel has", u.sets(|n: Option<f64>, t: &mut Value| t["minWeight"] = n.map_or(Value::Null, |n| megalo::num(whole(n)))), w, cx).into_any_element()
         } else {
             div().placed("need-box").child(segmented("need", v.need, &plain(&[(1, "1"), (2, "2"), (3, "3")]), u.sets(|n: usize, t: &mut Value| t["need"] = json!(n)))).tooltip(tip("How many of the ticked notables a jewel needs")).into_any_element()
         };
@@ -143,6 +143,6 @@ fn row(at: usize, v: &Rc<View>, u: &U, w: &mut Window, cx: &mut App) -> AnyEleme
         .child(tick(match r.tick { Tick::Off => Box::Off, Tick::Want => Box::On, Tick::Must => Box::Must }))
         .child(div().placed(id("name")).relative().flex_1().min_w_0().truncate().font_weight(FontWeight::NORMAL).children(word(|| name.clone())).child(name.clone()).tooltip(mod_tip(name.clone(), &n.stats.join("\n"), v.notes(r))))
         .children(r.s.matched.iter().take(2).map(|t| tag_icon(t, 12., u.s.poe2)))
-        .child(bare_number(id("weight"), r.weight, 38., ink, set, w, cx))
+        .child(bare_number(id("weight"), woke_ui::steps::Steps::within(0., 100.).by(5.).at(r.weight), 38., ink, set, w, cx))
         .child(div().flex().flex_none().justify_center().w(px(13.)).bg(NONE).children(back)).into_any_element()
 }

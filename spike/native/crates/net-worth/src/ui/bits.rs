@@ -106,10 +106,10 @@ pub fn bold(text: &str) -> StyledText {
     }
     StyledText::new(out).with_highlights(marks)
 }
-/// For `.tooltip(..)`: a lead line, then lines that start with "- ", with `**bold**` words.
+/// For `.tooltip(..)` with no wait, a help mark's card: a lead line, then lines that start with "- ", with `**bold**` words.
 pub fn help(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
     let text = text.into();
-    move |_, cx| cx.new(|_| Help(text.clone())).into()
+    move |_, cx| { gpui::tooltip_is(gpui::TipKind::Help); cx.new(|_| Help(text.clone())).into() }
 }
 /// A lead line and what there is to say under it.
 pub fn list(lead: String, more: impl IntoIterator<Item = String>) -> String { more.into_iter().filter(|l| !l.is_empty()).fold(lead, |all, l| format!("{all}\n- {l}")) }
@@ -182,7 +182,7 @@ pub struct Priced { pub id: SharedString, pub key: String, pub chaos: Option<f64
 impl NetWorthWindow {
     pub(super) fn edit(&mut self, p: Priced, w: &mut Window, cx: &mut Context<Self>) {
         let was = self.typed(p.chaos, p.div);
-        let field = cx.new(|cx| { let mut f = Field::number("", w, cx); f.set(was.clone(), cx); f.select_all_text(cx); f });
+        let field = cx.new(|cx| { let mut f = Field::number("", w, cx).steps(woke_ui::steps::Steps::price()); f.set(was.clone(), cx); f.select_all_text(cx); f });
         w.focus(&field.focus_handle(cx), cx);
         let heard = cx.subscribe_in(&field, w, |v, f, e: &FieldEvent, _, cx| match e {
             FieldEvent::Submit => v.edited(true, cx),

@@ -20,6 +20,8 @@ impl Metered for Panel {
 }
 
 impl Panel {
+    #[cfg(test)]
+    pub(crate) fn frame_shut(&self) -> bool { self.frame.is_shut() }
     /// Escape shuts what lies over the check first: a menu, a list, the box for a saved
     /// search, or the line being added. False: there was nothing. The window that holds
     /// the check asks too: a click on a menu's button leaves the keyboard outside of it.
@@ -83,11 +85,11 @@ impl Render for Panel {
         let right = [self.craft_button(cx), self.mark()].into_iter().flatten().collect::<Vec<_>>();
         let mods_spot = self.mark_spot(Stop::Mods).filter(|_| self.list_open && !self.stats().is_empty());
         let content = div().flex().flex_col().children(unid)
-            .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
+            .child(div().p(px(16.)).pt(px(5.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
                 .child(div().placed("filters").on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
                     .child(head).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
-                    .child(div().relative().pt(px(4.)).child(mods).children(mods_spot)))
+                    .child(div().relative().child(mods).children(mods_spot)))
                 .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
         // The bar for a new price stays in view under a long list.
         shell(self, &scroll, rate, right, content, listed, note, window, cx)

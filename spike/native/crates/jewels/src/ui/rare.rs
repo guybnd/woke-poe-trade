@@ -136,7 +136,7 @@ impl JewelWindow {
         let mode = segmented("mode", usize::from(v.weighted), &plain(&[(0, "Count"), (1, "Weight")]), u.sets(move |m: usize, t: &mut Value| view::own(t, poe2)["mode"] = ["count", "weight"][m].into()));
         let how = if v.weighted {
             let set = { let (v, u) = (v.clone(), u.clone()); on(move |n, _: &mut Window, _: &mut App| u.does(Some(v.set_least(n)))) };
-            number("least", icon('\u{f5cd}', px(11.)).text_color(DIM).into_any_element(), v.least, megalo::num(v.suggested).to_string(), "The lowest weighted total a jewel has", set, w, cx).into_any_element()
+            number("least", icon('\u{f5cd}', px(11.)).text_color(DIM).into_any_element(), woke_ui::steps::Steps::from(0.).at(v.least), megalo::num(v.suggested).to_string(), "The lowest weighted total a jewel has", set, w, cx).into_any_element()
         } else {
             div().placed("need-box").child(segmented("need", v.need, &plain(&[(1, "1"), (2, "2"), (3, "3"), (4, "4")]), u.sets(move |n: usize, t: &mut Value| view::own(t, poe2)["need"] = json!(n)))).tooltip(tip("How many of the ticked mods a jewel needs")).into_any_element()
         };
@@ -208,7 +208,7 @@ fn row(i: usize, high: f32, icons: f32, v: &Rc<View>, u: &U, w: &mut Window, cx:
             .children(m.text.split('\n').enumerate().map(|(n, l)| div().flex().items_end().gap(px(5.)).child(div().min_w_0().child(l.to_string())).children(sign.filter(|_| n + 1 == lines).map(|s| icon(s, px(9.)).text_color(words))))))
         .children(v.kinds.cols.iter().enumerate().map(|(n, c)| div().placed(id(c.short)).flex().flex_none().justify_center().w(wide(COL)).when(m.is_on(n), |d| d.child(div().num(MD).text_color(woke_ui::theme::c(c.colour)).child("◆")).tooltip(tip(format!("Rolls on {}", c.base))))))
         .child(div().flex_none().ml(px(6.)).child(boxed_number(id("min"), r.min, m.span.map_or(String::new(), |s| megalo::num(s.0).to_string()), NUM, min, w, cx)))
-        .child(div().flex_none().ml(px(6.)).child(boxed_number(id("weight"), Some(r.weight), "", NUM, weight, w, cx))).into_any_element()
+        .child(div().flex_none().ml(px(6.)).child(boxed_number(id("weight"), woke_ui::steps::Steps::from(0.).by(0.5).at(r.weight), "", NUM, weight, w, cx))).into_any_element()
 }
 impl Sets for JewelWindow {
     fn saved_box(&self) -> &SavedBox { &self.rare.saved }

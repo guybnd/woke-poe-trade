@@ -23,3 +23,5 @@ Loot filter labels are the game's: `as_in_game` keeps "Text size" off them.
 - A menu's row: `look::row_height()`.
 - The game's stone and frames: `look::art(poe2)`, never the game's own by hand.
 - To see it: `LOOK_SET="woke.textScale=150 woke.uiSize=160 woke.density=compact" ./look.sh pic out.png price poe2`.
+- The mouse: `crate::cursors` names today's cursors. What is clicked has `cursor_pointer()` and gets the gold line by itself, so what can't be clicked now has `cursor_default()`.
+- A tooltip: `tip(..)` is a hint in words, `help_tip(..)` (with `tooltip_show_delay(Duration::ZERO)`) a help mark's card. One of a thing in the game goes through `kept::wrap`, or says `beside_the_mouse(ms)` as it is made. When it shows and where is never the window's own to say: `vendor/gpui/src/tips.rs`.

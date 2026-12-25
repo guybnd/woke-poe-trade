@@ -40,6 +40,8 @@ impl PerQuality {
         if n < 0. { text.replacen(" increased ", " reduced ", 1).replacen(" more ", " less ", 1) } else { text }
     }
 }
+/// The note of a skill that an item gives: it asks for nothing of its own, and the item is where it's from.
+const GIVEN: &str = "given";
 /// A copy of a gem as poe.ninja lists it ("20/20c"), and what a click on it does.
 #[derive(Clone)]
 pub(crate) struct Version { pub key: String, pub note: &'static str }
@@ -52,7 +54,23 @@ struct Gem { c: String, t: Vec<String>, d: Option<String>, cm: Option<f64>, ct: 
 #[derive(Deserialize)]
 struct Source { s: Vec<(u32, String, Option<String>, String, serde_json::Value)> }
 
-struct Texts { gems: Records, sources: HashMap<String, Source> }
+/// `items`: the skills only an item gives, as the gems are. `quality`: the lines each gem gains at 20 and 23 quality.
+/// `more`: the levels above a gem's own that only an item gives it at.
+struct Texts { gems: Records, items: Option<Records>, quality: Option<Records>, more: Option<Records>, sources: HashMap<String, Source> }
+impl Texts {
+    fn gem(&self, name: &str) -> Option<Gem> { self.gems.get(name).or_else(|| self.items.as_ref()?.get(name)) }
+    /// The same with every level that an item can give it.
+    fn given(&self, name: &str) -> Option<Gem> {
+        let mut g = self.gem(name)?;
+        g.lv.extend(self.more.as_ref().and_then(|m| m.get::<BTreeMap<u32, Level>>(name)).unwrap_or_default());
+        Some(g)
+    }
+    /// What quality adds. At one the file doesn't have, the lines that grow evenly.
+    fn at(&self, name: &str, g: &Gem, quality: u32) -> Vec<String> {
+        let all = self.quality.as_ref().and_then(|q| q.get::<HashMap<u32, Vec<String>>>(name)).and_then(|mut q| q.remove(&quality));
+        all.unwrap_or_else(|| g.q.iter().filter(|_| quality > 0).map(|q| q.at(quality)).collect())
+    }
+}
 static TEXTS: Table<Texts> = Table::new();
 
 /// Reads the gems' files, off the window's thread.
@@ -60,6 +78,9 @@ pub(crate) fn read(poe2: bool) {
     if poe2 { gem::texts(); return }
     TEXTS.get_or_read(|root| Some(Texts {
         gems: data_records(root, "tips/gems.json", None)?,
+        items: data_records(root, "tips/item-skills.json", Some("skills")),
+        quality: data_records(root, "tips/item-skills.json", Some("quality")),
+        more: data_records(root, "tips/item-skills.json", Some("more")),
         sources: serde_json::from_str(woke_net::related::tips::GEM_SOURCES).unwrap_or_default(),
     }));
 }
@@ -157,10 +178,11 @@ impl Strip {
     }
 }
 
+const NO_LEVEL: u32 = 999;
 /// "20/20c": level, quality, corrupted.
 fn version(variant: &str) -> (u32, u32, bool) {
     let mut n = variant.trim_end_matches('c').split('/').map(|n| n.parse().ok());
-    match n.next().flatten() { Some(level) => (level, n.next().flatten().unwrap_or(0), variant.ends_with('c')), None => (999, 0, false) }
+    match n.next().flatten() { Some(level) => (level, n.next().flatten().unwrap_or(0), variant.ends_with('c')), None => (NO_LEVEL, 0, false) }
 }
 
 /// The versions by level, quality and corruption, each with its price, two to a line.
@@ -196,17 +218,21 @@ fn source(name: &str, table: &HashMap<String, Source>) -> Option<String> {
 /// A PoE 1 gem at level 1, or as `of` is, as the game's tooltip groups it, then its versions and where to get it.
 fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Prices>) -> Option<Vec<Vec<Vec<Span>>>> {
     let texts = TEXTS.get()?;
-    let g: Gem = texts.gems.get(name)?;
+    let given = of.is_some_and(|v| v.note == GIVEN);
+    let g = if given { texts.given(name) } else { texts.gem(name) }?;
     let (level, quality, corrupted) = of.map_or((1, 0, false), |v| version(&v.key));
     // Above what the data holds (a corrupted 23): the highest it has.
-    let row = g.lv.range(..=level).next_back().or(g.lv.iter().next())?.1;
+    let (at, row) = g.lv.range(..=level).next_back().or(g.lv.iter().next())?;
+    // The item doesn't say at which level it gives it.
+    let unsure = level == NO_LEVEL && g.lv.len() > 1;
+    let level = if level == NO_LEVEL { *at } else { level };
     let kw = keywords(false);
     let words = |t: &str, color: Rgba| kw.spans(t, LINE_FACE, color);
     let pair = |label: &str, value: String| [words(&format!("{label}: "), look.label), vec![span(value, LINE_FACE, look.value)]].concat();
 
-    let mut figures = vec![pair("Level", level.to_string())];
+    let mut figures = if unsure { vec![] } else { vec![pair("Level", level.to_string())] };
     if let Some(m) = g.cm { figures.push(pair("Cost & Reservation Multiplier", format!("{m}%"))) }
-    if let Some(c) = &row.c { figures.push(pair("Cost", c.clone())) }
+    if let Some(c) = row.c.as_ref().filter(|_| !unsure) { figures.push(pair("Cost", c.clone())) }
     if let Some(ms) = g.ct.filter(|_| !g.t.iter().any(|t| t == "Attack")) { figures.push(pair("Cast Time", format!("{:.2} sec", ms / 1000.))) }
     if quality > 0 { figures.push(pair("Quality", format!("+{quality}%"))) }
     let needs: Vec<String> = row.r.filter(|r| *r > 0.).map(|r| format!("Level {r}")).into_iter()
@@ -214,16 +240,17 @@ fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Price
     let mut sections: Vec<Vec<Vec<Span>>> = vec![
         if g.t.is_empty() { vec![] } else { vec![words(&g.t.join(", "), NORMAL)] },
         figures,
-        if needs.is_empty() { vec![] } else { vec![[words("Requires ", look.label), vec![span(needs.join(", "), LINE_FACE, look.value)]].concat()] },
+        if given || needs.is_empty() { vec![] } else { vec![[words("Requires ", look.label), vec![span(needs.join(", "), LINE_FACE, look.value)]].concat()] },
         g.d.iter().filter_map(|d| finished(d)).map(|d| words(d, GEM)).collect(),
-        g.st.iter().chain(&row.x).cloned().chain(g.q.iter().filter(|_| quality > 0).map(|q| q.at(quality))).filter_map(|l| Some(words(finished(&l)?, MAGIC))).collect(),
+        g.st.iter().chain(row.x.iter().filter(|_| !unsure)).cloned().chain(texts.at(name, &g, quality)).filter_map(|l| Some(words(finished(&l)?, MAGIC))).collect(),
+        if *at != level { vec![words(&format!("Numbers at level {at}: the game data stops there"), DIM)] } else { vec![] },
         if corrupted { vec![words("Corrupted", MOD_CORRUPTED)] } else { vec![] },
     ];
     if let Some(p) = prices {
         sections.push(versions(p).into_iter().map(|l| l.into_iter().map(|(t, price)| span(t, LINE_FACE, if price { look.value } else { look.label })).collect()).collect());
     }
-    sections.extend(source(name, &texts.sources).map(|t| vec![words(&t, DIM)]));
-    sections.extend(of.filter(|v| !v.note.is_empty()).map(|v| vec![words(v.note, DIM)]));
+    if !given { sections.extend(source(name, &texts.sources).map(|t| vec![words(&t, DIM)])) }
+    sections.extend(of.filter(|v| !given && !v.note.is_empty()).map(|v| vec![words(v.note, DIM)]));
     sections.retain(|s| !s.is_empty());
     Some(sections)
 }
@@ -238,15 +265,57 @@ pub(crate) fn gem_by_name(name: &str, poe2: bool, of: Option<&Version>, shop: Op
         view.sell(prices.and_then(|p| Strip::of(p, true)));
         return Some(cx.new(|_| view).into());
     }
-    let edge = match TEXTS.get()?.gems.get::<Gem>(name)?.c.as_str() { "r" => 0xea6f5f, "g" => 0x72cf64, "b" => 0x7fa8f2, _ => 0xe6e2d8 };
-    let look = Look { frame: "gem", name: c(edge), edge, ..Look::new(false, "NORMAL") };
-    let sections = sections(name, &look, of, prices.as_ref())?;
-    let blocks: Vec<Block> = sections.iter()
-        .map(|s| Block::Lines(s.iter().map(|l| Rc::new(lay(l, LINE_FACE, MAX - 2. - 28., false, window))).collect())).collect();
-    let head = Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, &look, window);
+    let look = look_of(name)?;
+    let (head, blocks) = laid(name, &look, sections(name, &look, of, prices.as_ref())?, MAX, window);
     let strip = prices.and_then(|p| Strip::of(p, false));
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), if strip.is_some() { STRIP } else { 0. }]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip, max: MAX };
+    Some(cx.new(|_| view).into())
+}
+
+fn look_of(name: &str) -> Option<Look> {
+    let edge = match TEXTS.get()?.gem(name)?.c.as_str() { "r" => 0xea6f5f, "g" => 0x72cf64, "b" => 0x7fa8f2, _ => 0xe6e2d8 };
+    Some(Look { frame: "gem", name: c(edge), edge, ..Look::new(false, "NORMAL") })
+}
+fn laid(name: &str, look: &Look, sections: Vec<Vec<Vec<Span>>>, max: f32, window: &Window) -> (Head, Vec<Block>) {
+    let blocks = sections.iter().map(|s| Block::Lines(s.iter().map(|l| Rc::new(lay(l, LINE_FACE, max - 2. - 28., false, window))).collect())).collect();
+    (Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, look, max, window), blocks)
+}
+
+/// Whether there is a text for a skill of this name.
+pub(super) fn knows(name: &str, poe2: bool) -> bool {
+    if poe2 { return gem::is_read() && gem::texts().is_some_and(|t| t.knows(name)) }
+    TEXTS.get().and_then(|t| t.gem(name)).is_some_and(|g| g.d.is_some() || !g.st.is_empty() || !g.lv.is_empty())
+}
+/// What quality adds, as PoE 2's tooltip says it.
+fn at_twenty(name: &str, look: &Look) -> Option<Vec<Vec<Span>>> {
+    let texts = TEXTS.get()?;
+    let kw = keywords(false);
+    let lines: Vec<_> = texts.at(name, &texts.gem(name)?, 20).iter().filter_map(|l| Some(kw.spans(finished(l)?, LINE_FACE, MAGIC))).collect();
+    (!lines.is_empty()).then(|| [vec![kw.spans("Additional Effects From 20% Quality:", LINE_FACE, look.label)], lines].concat())
+}
+/// A PoE 1 skill an item gives, at the level it gives it.
+pub(super) fn skill_by_name(g: &super::Granted, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+    let look = look_of(&g.of)?;
+    let of = Version { key: g.level.map(|l| l.1.to_string()).unwrap_or_default(), note: GIVEN };
+    let mut all = sections(&g.of, &look, Some(&of), None)?;
+    all.extend(at_twenty(&g.of, &look));
+    let (head, blocks) = laid(&g.of, &look, all, MAX, window);
+    let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX };
+    Some(cx.new(|_| view).into())
+}
+/// A PoE 1 gem's in its place among other things. `version`: poe.ninja's word for it.
+pub(super) fn gem_here(name: &str, version: Option<&str>, wide: f32, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+    let look = look_of(name)?;
+    // With no price to go by: 20/20, or as high as it goes.
+    let most = || TEXTS.get()?.gem(name)?.lv.keys().next_back().copied();
+    let of = Version { key: version.map_or_else(|| format!("{}/20", most().unwrap_or(20).min(20)), String::from), note: "" };
+    let quality = self::version(&of.key).1;
+    let mut all = sections(name, &look, Some(&of), None)?;
+    if quality == 0 && let Some(more) = at_twenty(name, &look) { all.push(more) }
+    let (head, blocks) = laid(name, &look, all, wide, window);
+    let view = ItemTip { w: wide, look, head, blocks, foot: None, strip: None, max: wide };
     Some(cx.new(|_| view).into())
 }
 

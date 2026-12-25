@@ -247,7 +247,7 @@ impl Prices {
         };
         let why = (g == Fold::Second).then(|| {
             let says = format!("{} on poe.ninja\n\nWas {} in your filter.", doubt_why(m, &l.trust), self.price(m.was, cx));
-            div().placed(id("why")).flex().flex_none().items_center().justify_center().size(px(16.)).rounded_full().border_1().border_color(WARN).text_color(WARN).num(XS).child("!").tooltip(tip(says))
+            div().placed(id("why")).flex().flex_none().items_center().justify_center().size(px(16.)).rounded_full().border_1().border_color(WARN).text_color(WARN).num(XS).child("!").tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(says))
         });
         let week = if l.trust.week.is_empty() { div().placed(id("week")).child(div().num(XS).text_color(FAINT).child("no week")).tooltip(tip("poe.ninja has no 7-day line for it yet: a doubt sign of its own")) } else {
             let w = &l.trust.week;
@@ -314,7 +314,7 @@ impl Prices {
             .child(div().flex().gap(px(4.)).child(strong(if waiting > 0 { waiting.to_string() } else { "Nothing".into() })).child("waiting for you").when(ticked > 0, |d| d.child("·").child(strong(ticked.to_string())).child("ticked")))
             .when(n > 0, |d| d
                 .child(div().placed("select").flex().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).num(XS).text_color(ACCENT).cursor_pointer().hover(|s| s.border_color(ACCENT)).child("Select").child(icon('\u{f0d7}', XS)).tooltip(tip("Tick a whole list at once")).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.select(e, cx))))
-                .child(div().placed("tick-help").flex_none().text_color(DIM).hover(|s| s.text_color(ACCENT)).child(icon('\u{f059}', MD)).tooltip(tip(words(TICK_HELP)))))
+                .child(div().placed("tick-help").flex_none().text_color(DIM).hover(|s| s.text_color(ACCENT)).child(icon('\u{f059}', MD)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(words(TICK_HELP)))))
             .child(div().flex_1())
             .when(undo, |d| d.child(ghost("undo-answer").child(icon('\u{f0e2}', XS)).child("Undo").tooltip(tip("Undo your last answer (Ctrl + Z)")).on_click(cx.listener(|this, _, _, cx| this.undo(cx)))))
             .when(n > 0, |d| {

@@ -275,6 +275,8 @@ pub struct Overlay {
     covered: bool,
     /// The overlay was asked to open for a box on the pinned window.
     boxed: bool,
+    /// The overlay has the keyboard for that box alone: the mouse leaving the check gives it back. Opened by hand it stays, as today.
+    lent: bool,
     /// The mouse is on the pinned window.
     hovered: bool,
     /// Whether it has rested there long enough for its clicks to be ours.
@@ -461,7 +463,8 @@ impl Overlay {
                 // A box on a pinned check lets go: only a click there asks for the keyboard again.
                 if game && self.pinned { window.focus(&self.keys, cx) }
                 // The mouse left the window while the overlay was on its way: nothing else would give the keyboard back.
-                if std::mem::take(&mut self.boxed) && overlay && self.pinned && !self.hovered { platform::send(Cmd::FocusGame) }
+                self.lent = std::mem::take(&mut self.boxed) && overlay || self.lent && overlay;
+                if self.lent && self.pinned && !self.hovered { platform::send(Cmd::FocusGame) }
                 // Opened by hand, one just unpinned stays as any other check does.
                 if overlay && std::mem::take(&mut self.leaves) { self.feel() }
                 // PoB may have saved it since.
@@ -1447,6 +1450,7 @@ impl Overlay {
     }
     /// The loot filter's window: as it was left, or on a rule's own page.
     pub(crate) fn open_loot_at(&mut self, to: Option<(woke_filter_ui::altf::Rule, Option<woke_loot::rows::Row>)>, window: &mut Window, cx: &mut Context<Self>) {
+        self.lent = false;
         // A pinned check stays beside it. One that isn't has the overlay to itself, so it goes, as today.
         if !self.pinned { self.close(cx) }
         let editor = match self.loot.clone() {
@@ -1907,6 +1911,7 @@ impl Overlay {
     fn set_pinned(&mut self, on: bool, cx: &mut Context<Self>) {
         let Some(Open { shown: Shown::Window(Checked { view, .. }), .. }) = &self.open else { return };
         let view = view.clone();
+        self.lent &= on;
         (self.pinned, self.leaves) = (on, !on && !self.active);
         view.set_pinned(on, cx);
         // The dock goes with it, and an open menu of it would still take the next Escape.
@@ -1918,12 +1923,12 @@ impl Overlay {
         cx.notify();
     }
     /// Resting the mouse on a pinned window hands it the mouse, as today; leaving gives it
-    /// back. The keyboard stays the game's until a box to type in is clicked (`typed_in`).
+    /// back, unless you opened the overlay yourself. The keyboard stays the game's until a box to type in is clicked (`typed_in`).
     fn hover(&mut self, on: bool, cx: &mut Context<Self>) {
         self.hovered = on;
         cx.notify();
         let Some(asked) = self.rest.mouse(on) else {
-            if self.active { self.say_who("left"); platform::send(Cmd::FocusGame) } else if self.leaves { return self.close(cx) }
+            if self.active && self.lent { self.say_who("left"); platform::send(Cmd::FocusGame) } else if self.leaves { return self.close(cx) }
             return self.feel()
         };
         cx.spawn(async move |this, cx| {
@@ -2228,6 +2233,7 @@ impl Render for Overlay {
                 w.refresh();
                 this.play.icons.update(cx, |p, cx| p.alt(m.alt, !(m.control || m.shift || m.platform), cx));
             })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, w, cx| if !this.kept_escape(w, cx) && !this.search_back_out(cx) && !this.window_back_out(w, cx) && !this.check_back_out(w, cx) { this.escape(cx) }))
+            .child(woke_ui::beside::starts())
             // Asked last of all: whatever lies above may take the button first.
             .child(canvas(|_, _, _| (), { let me = cx.entity().downgrade(); move |_, _, w, _| w.on_mouse_event(move |e: &MouseUpEvent, phase, w, cx| {
                 if phase == DispatchPhase::Capture && e.button == MouseButton::Left { let _ = me.update(cx, |this, cx| this.typed_in(w, cx)); }
@@ -2241,7 +2247,7 @@ impl Render for Overlay {
                 let shade = (!matches!(&self.open, Some(Open { shown: Shown::Card { .. }, .. }))).then(|| look::backdrop(look::darkness(s.value["overlayBackground"].as_str().unwrap_or("")))).flatten();
                 let closes = s.value["overlayBackgroundClose"] != false;
                 div().id("ground").absolute().top_0().left_0().size_full().children(shade)
-                    .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.leave(cx))))
+                    .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| if !woke_ui::beside::shut_one(cx) { this.leave(cx) })))
             }))
             .children(self.dock_drawn(false, cx))
             // With everything hidden it still has the notes.
@@ -2427,6 +2433,7 @@ pub fn run(args: &[String]) {
                 peek: false,
                 leaves: false, covered: false, stays: false, in_game: false,
                 boxed: false,
+                lent: false,
                 hovered: false,
                 rest: Default::default(),
                 active: false,
