@@ -5,7 +5,7 @@ use super::details::{kind_row, number, press, split};
 use super::hold::{hint, rate_window};
 use super::items::{self, Row, Show};
 use super::line::{self, Piece};
-use super::parts::{cue, hide_chip, progress, tab_label};
+use super::parts::{cue, foot, hide_chip, progress, read_age, tab_label};
 use super::sold::{Known, unit_switch};
 use super::{NetWorthWindow, View};
 use crate::feature::{Do, State};
@@ -275,7 +275,7 @@ fn cues(v: &NetWorthWindow, ui: &Ui, t: &Told, items: usize) -> Div {
     let label = |k: &str| ui.s.kinds["options"].as_array().and_then(|l| l.iter().find(|o| o["key"] == k)).and_then(|o| o["label"].as_str()).unwrap_or(k).to_string();
     let left = st.left_out(label);
     if !left.is_empty() { all.push(cue("cue-kinds", '\u{f0b0}', left.clone(), left, None)) }
-    div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).border_t_1().border_color(LINE).children(all)
+    foot(all.into_iter().map(IntoElement::into_any_element).collect(), read_age(ui, "Public tabs", st.read_at, st.running))
 }
 /// Under your sales while the sync is off.
 pub fn turn_on(ui: &Ui, s: &State) -> Option<AnyElement> {

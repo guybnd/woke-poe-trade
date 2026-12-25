@@ -9,7 +9,7 @@ use super::look::*;
 use super::mark_labels::{self, LETTER};
 use crate::look::widened;
 use crate::places::Placed as _;
-use crate::widgets::{tip, tip_frame};
+use crate::widgets::{item_picture, tip, tip_frame};
 use gpui::{AnyElement, App, Bounds, ElementId, IntoElement, MouseMoveEvent, Pixels, Point, Rgba, SharedString, Window, anchored, canvas, deferred, div, point, prelude::*, px};
 use std::rc::Rc;
 
@@ -129,9 +129,21 @@ pub struct Reading {
     pub at: f64,
     /// Where, how big (3 is usual) and in what colour.
     pub dots: Vec<(At, f32, Rgba)>,
-    /// Lines of words; true: bold.
-    pub says: Vec<Vec<(SharedString, bool)>>,
+    pub says: Vec<Said>,
 }
+/// One line of it. True: bold.
+#[derive(Clone, Default)]
+pub struct Said {
+    pub words: Vec<(SharedString, bool)>,
+    /// The picture of what it's about, before them.
+    pub art: Option<SharedString>,
+    /// It doesn't count: dimmed.
+    pub faded: bool,
+    /// Dim words at its end.
+    pub after: Option<SharedString>,
+}
+impl From<Vec<(SharedString, bool)>> for Said { fn from(words: Vec<(SharedString, bool)>) -> Said { Said { words, ..Said::default() } } }
+impl Said { fn text(&self) -> String { self.words.iter().map(|t| &*t.0).chain(self.after.as_deref()).collect() } }
 /// The mouse over the chart.
 #[derive(Clone)]
 pub struct Hover {
@@ -146,7 +158,7 @@ pub struct Hover {
 impl Hover {
     /// Reads the point nearest to the mouse.
     pub fn points(part: Option<f32>, point_at: On<Option<f32>>, points: Vec<At>, say: impl Fn(At) -> Vec<Vec<(SharedString, bool)>> + 'static) -> Hover {
-        Hover { part, point_at, press: None, read: Rc::new(move |t, _| nearest(&points, t).map(|p| Reading { at: p.0, dots: vec![(p, 3., ACCENT)], says: say(p) })) }
+        Hover { part, point_at, press: None, read: Rc::new(move |t, _| nearest(&points, t).map(|p| Reading { at: p.0, dots: vec![(p, 3., ACCENT)], says: say(p).into_iter().map(Into::into).collect() })) }
     }
 }
 pub fn nearest(points: &[At], t: f64) -> Option<At> { points.iter().copied().min_by(|a, b| (a.0 - t).abs().total_cmp(&(b.0 - t).abs())) }
@@ -312,8 +324,9 @@ fn drawing(c: Chart, hover: Option<Hover>, b: Bounds<Pixels>, cx: &App) -> Optio
         .on_mouse_move(move |e: &MouseMoveEvent, w, cx| (h.point_at)(Some((e.position.x - b.origin.x) / b.size.width), w, cx))
         .on_hover(move |on, w, cx| if !on { gone(None, w, cx) })
         .children(reading.filter(|r| !r.says.is_empty()).map(|r| deferred(anchored().position(point(b.right() + px(8.), b.top() - px(4.))).snap_to_window_with_margin(px(8.))
-            .child(tip_frame().relative().children(crate::places::word(|| format!("reading {}", r.says.iter().map(|l| l.iter().map(|t| &*t.0).collect::<String>()).collect::<Vec<_>>().join(" | ")))).max_w(px(300.)).num(SM).flex().flex_col().gap(px(3.)).children(r.says.into_iter().map(|l| {
-                div().flex().flex_wrap().children(l.into_iter().map(|(t, strong)| div().when(strong, |d| d.semibold()).child(t)))
+            .child(tip_frame().relative().children(crate::places::word(|| format!("reading {}", r.says.iter().map(Said::text).collect::<Vec<_>>().join(" | ")))).max_w(px(300.)).num(SM).flex().flex_col().gap(px(3.)).children(r.says.into_iter().map(|l| {
+                div().flex().flex_wrap().items_center().when(l.faded, |d| d.opacity(0.55)).children(l.art.filter(|a| !a.is_empty()).map(|a| div().flex_none().mr(px(5.)).child(item_picture(&a, 14.))))
+                    .children(l.words.into_iter().map(|(t, strong)| div().when(strong, |d| d.semibold()).child(t))).children(l.after.map(|t| div().text_color(crate::theme::DIM).child(t)))
             })))).with_priority(2)))
         .into_any_element())
 }

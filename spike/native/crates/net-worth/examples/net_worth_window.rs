@@ -202,6 +202,22 @@ impl Play {
         })
     }
     fn mouse_on(&mut self, d: &gpui::Entity<Dock>, on: &[Spot]) { let all: Vec<u32> = on.iter().map(|s| s.number()).collect(); let d = d.clone(); self.r.with(|_, _, cx| d.update(cx, |d, cx| d.mouse_over(&all, cx))); std::thread::sleep(Duration::from_millis(200)); self.r.later(Duration::from_millis(600)) }
+    /// Every view ends with what it's made of and how old that is.
+    fn foot(&mut self, cue: &str) { let (a, b) = (self.r.at(cue), self.r.at("read-age")); assert!((a.center().y - b.center().y).abs() < gpui::px(12.), "{cue}: one line") }
+    /// The chart where things sold, one of them left out: under the mouse, and clicked.
+    fn chart(&mut self) {
+        self.h.act(Do::LeaveOut { listed: false, id: "s0".into(), name: "Divine Orb".into(), out: true });
+        self.until("it's out", |s| s.out.sale.iter().any(|i| i == "s0"));
+        let line = self.r.at("line-room");
+        let sold = (1..60).map(|i| gpui::point(line.right() - line.size.width * (i as f32 / 60.), line.center().y)).find(|p| { self.r.hover(*p); self.r.names().iter().any(|n| n.starts_with("reading ") && n.contains(" · left out")) }).expect("a read with a sale that is left out");
+        self.r.shot("chart-hover");
+        self.r.left(sold);
+        self.r.settle();
+        self.r.shot("chart-card");
+        self.r.key("escape");
+        self.h.act(Do::LeaveOut { listed: false, id: "s0".into(), name: "Divine Orb".into(), out: false });
+        self.until("it's back", |s| !s.out.sale.iter().any(|i| i == "s0"));
+    }
     /// The settings changed: everybody hears of it, as in the app.
     fn told(&mut self) { for _ in 0..3 { self.r.settle(); std::thread::sleep(Duration::from_millis(20)); self.all.settings(&|_| true) } self.r.settle() }
     fn set(&mut self, key: &'static str, to: Value) { self.h.act(Do::Set(key, to.clone())); self.told(); self.until(key, |s| s.set[key] == to) }
@@ -391,13 +407,23 @@ pub fn main() {
         p.until("the rows", |s| s.worth.is_some());
         p.r.wait("title");
         std::thread::sleep(Duration::from_millis(60));
+        p.set("view", "listed".into());
+        p.foot("cue-listed");
+        p.r.shot("listed-unread");
         p.h.act(Do::ReadListed);
         p.until("the listings", |s| s.rows.len() == 4);
         p.set("view", "holdings".into());
         p.r.shot("holdings");
+        p.chart();
+        // The 7d column goes with its chip, and so does the order by it.
+        p.r.click("worth-selling");
+        p.r.click("sort-week");
+        p.r.shot("falling");
+        p.r.click("worth-selling");
+        p.r.shot("not-falling");
         p.set("detailsOpen", false.into());
         p.r.shot("folded");
-        for tab in ["sales", "listed", "runs"] { p.set("view", tab.into()); p.r.shot(tab) }
+        for tab in ["sales", "listed", "runs"] { p.set("view", tab.into()); p.r.shot(tab); if tab != "runs" { p.foot(&format!("cue-{tab}")) } }
         let last = p.r.all("past-open")[0].center();
         p.r.left(last);
         p.r.settle();
@@ -413,10 +439,12 @@ pub fn main() {
         let mut p = Play::new(&out, Game::Poe2, "poe2", json!({ "poe2": { "detailsOpen": true } }), by);
         p.r.open(0, None);
         p.r.shot("no-sync");
+        for tab in ["sales", "listed"] { p.set("poe2View", tab.into()); p.foot(&format!("cue-{tab}")); p.r.shot(&format!("no-sync-{tab}")) }
+        p.set("poe2View", "stash".into());
         two(&mut p);
         p.until("the rows", |s| s.two.is_some() && s.sync_on == Some(true));
         p.r.settle();
-        for tab in ["stash", "sales", "listed"] { p.set("poe2View", tab.into()); p.r.shot(tab) }
+        for (tab, cue) in [("stash", "cue-tabs"), ("sales", "cue-sales"), ("listed", "cue-listed")] { p.set("poe2View", tab.into()); p.foot(cue); p.r.shot(tab) }
         icon(&out, Game::Poe2, &mut p);
         std::mem::forget(p);
     }

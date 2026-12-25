@@ -19,6 +19,7 @@ use std::sync::Arc;
 use woke_ui::parts::bits::keys;
 use woke_ui::parts::item;
 use woke_ui::parts::look::*;
+use woke_ui::parts::roll::roll;
 use woke_ui::parts::search::search;
 use woke_ui::parts::spark::{spark, trend};
 use woke_ui::parts::states::chip_button;
@@ -46,26 +47,35 @@ pub struct Known {
     pub moves: Vec<Move>,
     pub selling: Vec<Selling>,
     by_key: HashMap<Arc<str>, (u8, u32)>,
+    by_name: HashMap<Arc<str>, (u8, u32)>,
 }
 impl Known {
     pub fn of(worth: &Arc<Worth>, divine: Option<f64>) -> Known {
         let l = &worth.lines;
         let day = |l: &Line| if l.mine || l.held.is_some() { None } else { ledger::change_1d(l.graph.as_deref().unwrap_or(&[])) };
         let lists = [&worth.lines, &worth.unpriced_lines, &worth.ignored_lines];
+        let mut by_name = HashMap::new();
+        for (n, all) in lists.iter().enumerate() { for (i, l) in all.iter().enumerate() { by_name.entry(l.name.clone()).or_insert((n as u8, i as u32)); } }
         Known {
             icons: Category::ALL.map(|c| l.iter().find(|l| l.category == c).map(|l| l.icon.clone()).unwrap_or_default()),
             moves: ledger::moves(l, day).into_iter().filter(|m| (m.chaos / divine.unwrap_or(1.)).abs() >= 0.1).collect(),
             selling: ledger::worth_selling(l, ledger::sell_from(divine)),
             by_key: lists.iter().enumerate().flat_map(|(n, l)| l.iter().enumerate().map(move |(i, l)| (l.key.clone(), (n as u8, i as u32)))).collect(),
+            by_name,
             worth: worth.clone(),
         }
     }
     /// The line of an item that is held.
-    pub fn line(&self, key: &str) -> Option<&Line> {
-        let (n, i) = *self.by_key.get(key)?;
+    pub fn line(&self, key: &str) -> Option<&Line> { self.at(*self.by_key.get(key)?) }
+    /// The dearest one of that name, for what only its name is known of.
+    pub fn called(&self, name: &str) -> Option<&Line> { self.at(*self.by_name.get(name)?) }
+    fn at(&self, (n, i): (u8, u32)) -> Option<&Line> {
         [&self.worth.lines, &self.worth.unpriced_lines, &self.worth.ignored_lines][n as usize].get(i as usize)
     }
 }
+pub type KnownKept = Memo<(Same<Worth>, Option<u64>), Known>;
+/// Of the stash as it is now, once there is one.
+pub fn known_of(kept: &KnownKept, s: &State) -> Option<Rc<Known>> { s.worth.as_ref().map(|w| kept.get((Same(w.clone()), s.divine.map(f64::to_bits)), || Known::of(w, s.divine))) }
 type RowKey = (Same<Worth>, Picks, Vec<u32>, String, u64, Vec<String>, Sort);
 /// The rows, and how many the chips hide.
 pub struct Cut { pub rows: Rc<Vec<Row>>, pub hidden: usize, pub changed: usize }
@@ -82,7 +92,7 @@ pub struct Hold {
     pub picks: Picks,
     revealed: i64,
     read: (Arc<str>, Option<i64>),
-    pub known: Memo<(Same<Worth>, Option<u64>), Known>,
+    pub known: KnownKept,
     cut: Memo<RowKey, Cut>,
     week: Memo<LineKey, Vec<Drawn>>,
     pub line: Memo<LineKey, Vec<Drawn>>,
@@ -110,6 +120,8 @@ impl Hold {
         let on = words::section_on(&s.set, "tabs");
         if let Some(stash) = &s.stash { self.picks.tabs.retain(|t| on && stash.tabs.iter().any(|x| x.id == *t)) }
     }
+    /// The 7d column shows with the Falling chip only: with it gone, the list isn't sorted by it.
+    pub fn settle(&mut self) { if !self.picks.falling && self.list.sort.by == "week" { self.list.sort = List::default().sort } }
     pub fn clear(&mut self, cx: &mut Context<NetWorthWindow>) {
         self.picks = Picks { unpriced: self.picks.unpriced, ignored: self.picks.ignored, ..Picks::default() };
         self.find.update(cx, |f, cx| f.set("", cx));
@@ -209,14 +221,15 @@ fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Contex
     let line = (week.len() > 1 && !(n.details && on_section("chart"))).then(|| { let all: Vec<f64> = week.iter().map(|p| p.div).collect(); div().w(px(90.)).h(px(18.)).flex_none().child(spark(&all, trend(&all))) });
     let named_sum = |t: &'static str, c: f64| div().id(t).flex().flex_none().items_center().gap(px(4.)).child(caps(t)).child(ui.sum(c, 12.)).tooltip(tip(ui.money.raw(c)));
     let numbers = (n.details && on_section("numbers")).then(|| div().flex().min_w_0().items_center().gap(px(12.)).num(XS).child(named_sum("Liquid", liquid))
-        .children(n.worth.lines.first().map(|l| div().flex().min_w_0().items_center().gap(px(4.)).child(caps("Best")).child(item::names(div().placed("best").min_w_0().truncate().child(SharedString::from(l.name.clone())), named(&l.tip, l.frame, l.variant.as_ref()), &ui.popups, Vec::new)).child(ui.sum(l.chaos, 12.))))
+        .children(n.worth.lines.first().map(|l| div().flex().min_w_0().items_center().gap(px(4.)).child(caps("Best")).child(item::names(div().placed("best").min_w_0().truncate().child(SharedString::from(l.name.clone())), named(&l.tip, l.frame, l.variant.as_ref()), &ui.popups, Vec::new)).child(ui.sum(l.chaos, 12.).id("best-sum").tooltip(tip(ui.money.raw(l.chaos))))))
         .children(details::session(v, ui).map(|x| div().flex().flex_none().items_center().gap(px(4.)).text_color(tone(Some(x.chaos))).child(caps("Session")).child(ui.change(x.chaos, 12.)))));
     let any = ["chart", "perHour", "numbers", "moves", "changes", "where"].into_iter().any(on_section) || on_section("sold") && !s.sales.list.is_empty();
     let (open, f) = (n.details, ui.clone());
     let toggle = any.then(|| fold("details", open, Some(div().num(SM).child("Details").into_any_element()), None, on(move |(), _: &mut Window, _: &mut gpui::App| f.set("detailsOpen", !open))));
-    let _ = (w, cx);
+    let (u, figure) = (ui.clone(), (ui.money.text(all), ui.money.coin()));
+    let figure = roll("total-roll", figure, 24., move |(t, coin)| u.with_coin_of(t.clone(), coin, 18.).into_any_element(), w, cx);
     div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).num(SM)
-        .child(div().placed("total").num(px(20.)).text_color(FG).child(ui.sum(all, 18.)).tooltip(help(total)))
+        .child(div().placed("total").num(px(20.)).text_color(FG).child(figure).tooltip(help(total)))
         .child(div().placed("today").child(today).tooltip(help(list(since, more))))
         .children(rate).children(sold).children(faustus).children(run).children((line.is_some() || numbers.is_some()).then(|| div().flex_1())).children(line).children(numbers).children(toggle)
 }
@@ -271,7 +284,7 @@ fn tab_line(v: &NetWorthWindow, ui: &Ui, worth: &Worth, w: &mut Window, cx: &mut
 pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Vec<AnyElement> {
     let s = ui.s.clone();
     let Some(worth) = s.worth.clone() else { return vec![] };
-    let known = v.hold.known.get((Same(worth.clone()), s.divine.map(f64::to_bits)), || Known::of(&worth, s.divine));
+    let Some(known) = known_of(&v.hold.known, &s) else { return vec![] };
     let out: HashSet<&str> = s.out.listed.iter().map(String::as_str).collect();
     let up = listed::Totals::of(s.rows.iter().filter(|r| s.listed.listings.get(r.at).is_none_or(|l| !out.contains(l.id.as_str()))));
     let left: HashSet<&str> = s.out.sale.iter().map(String::as_str).collect();
@@ -281,6 +294,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let query = v.hold.find.read(cx).text().to_string();
     // A chip with nothing left in it is off.
     if known.selling.is_empty() { v.hold.picks.falling = false }
+    v.hold.settle();
     if worth.ignored_lines.is_empty() { v.hold.picks.ignored = false }
     let mut cut = v.hold.cut(&s, &worth, &known, &query);
     if cut.changed == 0 && v.hold.picks.changed { v.hold.picks.changed = false; cut = v.hold.cut(&s, &worth, &known, &query) }
@@ -332,4 +346,19 @@ fn cues(ui: &Ui, worth: &Worth, cut: &Cut, p: &Picks) -> Div {
     }
     if !worth.ignored_lines.is_empty() { all.push(cue("cue-out", '\u{f05e}', format!("{} left out", worth.ignored_lines.len()), format!("Left out of your total by you. Click to {}", if p.ignored { "hide them" } else { "list them, to count one again" }), Some((p.ignored, flips(ui, |h| { h.picks.ignored = !h.picks.ignored; h.just_out.clear() }))))) }
     foot(all.into_iter().map(IntoElement::into_any_element).collect(), read_age(ui, "Stash", s.reader.last_read_at, s.reader.running))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::prelude::v1::test;
+    fn line(key: &str, name: &str, chaos: f64) -> Line { Line { key: key.into(), name: name.into(), icon: "".into(), category: Category::ALL[0], count: 1., unit: chaos, chaos, tabs: vec![], frame: 0, tip: name.into(), variant: None, graph: None, mine: false, ninja: None, off: None, held: None, solid: None, released: None } }
+    #[test]
+    fn a_name_finds_the_dearest_you_hold() {
+        let w = Arc::new(Worth { lines: vec![line("a", "Ring", 9.), line("b", "Ring", 2.)], unpriced_lines: vec![line("c", "Ring", 0.), line("d", "Belt", 0.)], ignored_lines: vec![line("e", "Orb", 5.)], ..Worth::default() });
+        let k = Known::of(&w, None);
+        let key = |l: Option<&Line>| l.map(|l| l.key.to_string());
+        assert_eq!(["Ring", "Belt", "Orb", "Gone"].map(|n| key(k.called(n))), [Some("a".into()), Some("d".into()), Some("e".into()), None]);
+        assert_eq!(["b", "Ring"].map(|n| key(k.line(n))), [Some("b".into()), None], "a key is only a key");
+    }
 }

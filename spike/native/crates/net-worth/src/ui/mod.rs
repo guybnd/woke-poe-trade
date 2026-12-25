@@ -323,7 +323,7 @@ impl NetWorthWindow {
             View::Listed if asks => one(parts::sign_in(ui, "Sign in to pathofexile.com to see your Faustus listings.")),
             View::Sales => sold::draw(self, ui, w, cx),
             View::Listed => up::draw(self, ui, w, cx),
-            _ if s.poe2 => two::draw(self, ui, w, cx),
+            _ if s.poe2 => { self.hold.settle(); two::draw(self, ui, w, cx) }
             View::Runs if s.worth.is_some() => runs::draw(self, ui, w, cx),
             _ if picking(s) => picks::draw(self, ui, w, cx),
             _ if s.worth.is_none() && s.reader.running => one(parts::progress("Reading your tabs", s.reader.progress.as_ref().map(|p| (p.done, p.total)), None, false)),
