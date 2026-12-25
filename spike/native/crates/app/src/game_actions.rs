@@ -66,6 +66,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+use woke_settings::opens::{Opens, opens};
 
 const fn ms(n: u64) -> Duration { Duration::from_millis(n) }
 /// The game has the keyboard this long before it's typed into, if it had to come back.
@@ -428,12 +429,16 @@ pub fn hand(h: Hand) -> bool {
     taker.is_some()
 }
 
+/// The tool that key copies an item for has its window drawn here: its feature hears of the item
+/// (`topics::ITEM`) and opens it. "woke-craft-item" is the key of the tool "woke-craft".
+pub fn drawn_here(target: &str) -> bool { opens(target.strip_suffix("-item").unwrap_or(target)) == Opens::Native }
+
 /// The item under the mouse for a tool. `corner`: the game's, in the same pixels as `at`.
 pub fn item(target: &str, text: &str, at: (i32, i32), corner: (i32, i32), focus: bool, pressed: Instant) -> Hand {
     let at = [(at.0 - corner.0) as f64, (at.1 - corner.1) as f64];
     // The page passes its own price check on to the app: this one was the app's
-    // already. Sessions still counts the map in it, and Builds looks again.
-    let own = matches!(target, "price-check" | "woke-loot-filter");
+    // already, and so is what a window drawn here is for. Sessions still counts the map in it, and Builds looks again.
+    let own = matches!(target, "price-check" | "woke-loot-filter") || drawn_here(target);
     let words = woke_pages::tell::item(if own { "seen" } else { target }, text, at, focus && !own, pressed.elapsed().as_secs_f64() * 1000.);
     Hand { words, wake: !own }
 }

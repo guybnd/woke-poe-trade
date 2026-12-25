@@ -2,7 +2,7 @@
 // drag a roll, click a line), each as the step it adds. Pure, both games.
 import { rarityFor } from './engine'
 import { implicitBlocks } from './metamods'
-import { stillFractured, type ItemMod, type Rarity } from './item'
+import { roomIn, stillFractured, type ItemMod, type Rarity } from './item'
 import type { Rune } from './poe2/runes'
 import type { CraftMod, ModPool } from './pool'
 import { setRoll } from './rolls'
@@ -23,11 +23,18 @@ export function baseStep (i: SimItem, white: SimItem, pool: ModPool, implicits?:
   const { keep, gone } = carryMods(i.mods, pool, white.cannotRoll)
   const sameClass = white.itemClass === i.itemClass
   const base = white.base
-  const one = gone.length === 1
+  // Another kind of gear: its runes stay behind, with the room they gave.
+  const off = sameClass ? {} : { runes: [], runeLines: [], runeSockets: undefined, sockets: 0, anoints: undefined, extraSlots: copiedExtraSlots(keep, []) }
+  const moved: SimItem = { ...i, base, name: i.name === i.base ? base : i.name, itemClass: white.itemClass, kind: white.kind, cannotRoll: white.cannotRoll, baseRoom: white.baseRoom, mods: keep, fractured: stillFractured(i, keep), ...off, ...(i.corrupted ? {} : { implicits }), ...(i.before ? { before: baseStep(i.before, white, pool, implicits).item } : {}) }
+  // Its base can have less room than the last one's.
+  const { item, gone: past } = fitRoom(moved)
+  const all = [...gone, ...past]
+  const one = all.length === 1
+  const why = [gone.length ? `it can't roll ${textsOf(gone)}` : '', past.length ? `it has no room for ${textsOf(past)}` : ''].filter(Boolean).join(' and ')
   return {
-    item: { ...i, base, name: i.name === i.base ? base : i.name, itemClass: white.itemClass, kind: white.kind, cannotRoll: white.cannotRoll, mods: keep, fractured: stillFractured(i, keep), ...(sameClass ? {} : { runes: [], runeLines: [], runeSockets: undefined, sockets: 0, anoints: undefined }), ...(i.corrupted ? {} : { implicits }), ...(i.before ? { before: baseStep(i.before, white, pool, implicits).item } : {}) },
+    item,
     label: 'Base',
-    note: gone.length ? `${base}: it can't roll ${textsOf(gone)}, so ${one ? 'that came' : 'those came'} off (Undo brings ${one ? 'it' : 'them'} back)` : `${base}: every mod fits, all kept`,
+    note: all.length ? `${base}: ${why}, so ${one ? 'that came' : 'those came'} off (Undo brings ${one ? 'it' : 'them'} back)` : `${base}: every mod fits, all kept`,
     odds: YOURS
   }
 }
@@ -102,7 +109,8 @@ export function addStep (i: SimItem, mod: CraftMod, rnd: Random, extra: Partial<
 export function uncorrupted (i: SimItem, implicits?: string[]): SimItem {
   if (i.before) return i.before
   const cannotRoll = implicits ? implicitBlocks(i.game, implicits) : i.cannotRoll
-  return { ...i, corrupted: false, destroyed: undefined, enchant: null, enchant2: null, implicits, cannotRoll: cannotRoll?.length ? cannotRoll : undefined }
+  const baseRoom = implicits ? roomIn(implicits) : i.baseRoom
+  return { ...i, corrupted: false, destroyed: undefined, enchant: null, enchant2: null, implicits, cannotRoll: cannotRoll?.length ? cannotRoll : undefined, baseRoom }
 }
 export function uncorruptStep (i: SimItem, implicits?: string[]): Step {
   const gone = [i.enchant, i.enchant2].filter(Boolean).join(', ')
@@ -118,10 +126,10 @@ export function resetStep (was: SimItem, clean: SimItem, r: Rarity): Step {
 // Sockets by hand (PoE 2). Most gear has one or two, and a Vaal Orb can add one more.
 export const MAX_SOCKETS = 3
 // A rune that gave room is out: the mods past it go too, last first.
-function fitRoom (i: SimItem): { item: SimItem, note: string } {
-  if (i.rarity === 'unique') return { item: i, note: '' }
+function fitRoom (i: SimItem): { item: SimItem, gone: ItemMod[], note: string } {
+  if (i.rarity === 'unique') return { item: i, gone: [], note: '' }
   const { item, gone } = withRarity(i, i.rarity)
-  return gone.length ? { item: { ...item, name: i.name, fractured: stillFractured(i, item.mods) }, note: `; no room for ${textsOf(gone)}` } : { item: i, note: '' }
+  return gone.length ? { item: { ...item, name: i.name, fractured: stillFractured(i, item.mods) }, gone, note: `; no room for ${textsOf(gone)}` } : { item: i, gone, note: '' }
 }
 const lessRoom = (i: SimItem, x: Partial<Record<'prefix' | 'suffix', number>> | undefined) => {
   if (!x) return i.extraSlots

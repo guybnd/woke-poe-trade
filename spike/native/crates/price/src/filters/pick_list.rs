@@ -334,7 +334,7 @@ fn split(stats: &[String]) -> Vec<String> {
 }
 
 /// A passive's lines, where the game broke a long sentence (shared/stat-lines.ts).
-fn stat_lines(stat: &str) -> Vec<String> {
+pub fn stat_lines(stat: &str) -> Vec<String> {
     static CARRIES_ON: LazyLock<Regex> = LazyLock::new(|| Regex::new(
         r"(?-u:\b)(?:an?|the|per|from|past|than|against|and|or|of|to|for|on|in|with|by|if|equal|grants|Cast|[0-9]+% (?:more|less|increased|reduced))$").expect("a fixed pattern"));
     static RECENTLY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^Recently(?-u:\b)").expect("a fixed pattern"));

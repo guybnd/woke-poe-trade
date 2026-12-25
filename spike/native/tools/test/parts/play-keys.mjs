@@ -199,7 +199,8 @@ const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window fr
   const list = [['Craft', at.craft, ['woke-craft'], RARE[ctx.game][0]], ['Map mods', at.map, ['woke-map-mods', 'woke-map-check'], MAP[ctx.game]], ['Net worth', at.worth, ['woke-net-worth']], ['the search', at.find, ['woke-search']], ...(ctx.game === 1 ? [['Challenges', at.guide, ['woke-challenges']]] : [])]
   for (const [name, key, types, copied] of list) {
     if (copied) await item(p, copied)
-    const open = async () => (await p.tools() ?? []).find(t => types.includes(t))
+    // Those the app draws itself are places of its own.
+    const open = async () => types.find(t => p.place(O, t)) ?? (await p.tools() ?? []).find(t => types.includes(t))
     await pressed(p, key, 300)
     const type = await p.wait(open, 8000)
     if (!finds.check(`${name}'s key opens it`, type && !await p.front(), `open: ${show(await p.tools())}, in front ${await p.front() ? 'the game' : 'the overlay'}`)) { await p.tidy(); continue }

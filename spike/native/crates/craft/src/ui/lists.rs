@@ -1,0 +1,245 @@
+//! Every mod the item can have, a box for each side: the item's own in green, a lock where one can't
+//! roll now, those only an essence gives in purple; then what bones, runes and vials add.
+use super::sources::plural;
+use super::{U, scrolls};
+use super::bits::*;
+use crate::bench::{List, Row, Unlocked, View};
+use crate::edits::Comes;
+use crate::feature::{Do, Edit, Fold};
+use crate::focus::Part;
+use crate::pool::Gen;
+use crate::rail::short_name;
+use crate::rows::{Lock, State, tier_label};
+use crate::text::{pct, s};
+use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, Entity, Rgba, ScrollHandle, SharedString, Stateful, Window, canvas, div, point, prelude::*, px, relative};
+use woke_ui::look::wide;
+use woke_ui::parts::bits::{icon_button, measured};
+use woke_ui::parts::look::*;
+use woke_ui::parts::on;
+use woke_ui::parts::reach::ByKey as _;
+use woke_ui::parts::states::chip_button;
+use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::places::Placed as _;
+use woke_ui::text_input::{Field, FieldEvent};
+use woke_ui::widgets::tip;
+
+const FILTERS: [(Option<State>, &str); 5] = [(None, "All"), (Some(State::On), "On item"), (Some(State::Can), "Can roll"), (Some(State::Blocked), "Locked"), (Some(State::Special), "Essence only")];
+
+/// Modifiers or Rolls, the search with its filters, and where the mods come from.
+pub fn tabs_row(u: &U, search: &Entity<Field>, w: &mut Window, cx: &mut App) -> Option<AnyElement> {
+    let b = &u.b;
+    let source = (!u.s.source.is_empty()).then(|| div().flex_none().self_center().child(help_i(&u.s.source)));
+    let row = div().flex().flex_none().flex_wrap().items_end().gap(px(8.));
+    if b.stacked() { return source.map(|s| row.child(grow()).child(s).into_any_element()) }
+    let tell = u.tell.clone();
+    let mut all = vec![tab(View::Mods, "Modifiers")];
+    if !b.rolls.is_empty() { all.push(tab(View::Rolls, "Rolls").count(b.rolls.len())) }
+    let f = search.read(cx);
+    let (focused, any, clear) = (f.is_focused(w), !f.text().is_empty(), search.clone());
+    let finds = woke_ui::text_input::well(focused).placed("mod-search").flex().flex_1().flex_wrap().items_center().gap(px(3.)).min_w(px(288.)).min_h(woke_ui::look::tall(26.)).py(px(2.)).pl(px(8.)).pr(px(4.))
+        .child(icon('\u{f002}', XS).text_color(FAINT)).child(div().flex_1().min_w(px(110.)).px(px(4.)).child(search.clone()))
+        .when(any, |d| d.child(icon_button("clear", '\u{f00d}', "Clear").on_click(move |_, _, cx| clear.update(cx, |f, cx| { f.set("", cx); cx.emit(FieldEvent::Changed) }))))
+        .children(FILTERS.map(|(state, label)| {
+            let (set, tell) = (u.own_click(move |o| o.filter = state), u.tell.clone());
+            // The filters are the mods': used on Rolls, they go there.
+            chip_button(SharedString::from(format!("filter-{label}")), u.own.filter == state).label(SM).px(px(5.)).child(label).on_click(move |e, w, cx| { tell(Do::View(View::Mods)); set(e, w, cx) })
+        }));
+    Some(row.child(tabs("craft-tabs", &b.view, all, woke_ui::look::art(u.poe2), on(move |v, _: &mut Window, _: &mut App| tell(Do::View(v))), w, cx)).child(finds).children(source).into_any_element())
+}
+fn help_i(source: &str) -> AnyElement { woke_ui::parts::bits::info("mod-source", &format!("Data: {source}")).into_any_element() }
+
+/// The base's own lines and its corruption, one strip that stays.
+pub fn implicits(u: &U) -> AnyElement {
+    let i = &u.b.item;
+    let all: Vec<&String> = u.b.implicits.iter().chain(&i.enchant).chain(&i.enchant2).collect();
+    boxed().placed("implicits").flex_row().flex_none().items_center().gap(px(12.)).px(px(12.)).py(px(4.)).body(MD).when(Part::Implicits.is_in(&u.b.lit), lit_up)
+        .child(div().flex_none().label(LG).text_color(GOLD).child("Implicits"))
+        .map(|d| if all.is_empty() { d.child(div().text_color(FAINT).child("none")) } else { d.child(div().flex().flex_wrap().flex_1().min_w_0().gap_x(px(16.)).text_color(MAGIC).children(all.into_iter().map(|l| line(l)))) }).into_any_element()
+}
+fn lit_up<T: Styled>(d: T) -> T { d.border_color(dim(ACCENT, 0.8)).shadow(vec![shadow(0., 0., 12., 0., dim(ACCENT, 0.25), false)]) }
+/// Those the currency in hand can't touch: pale, clearer under the mouse.
+fn pale<T: Styled + InteractiveElement>(d: T, faded: bool) -> T { if faded { d.opacity(0.32).hover(|s| s.opacity(0.75)) } else { d } }
+
+/// A chance at the end of a row, in the same place on each.
+fn odds(text: impl Into<SharedString>) -> Div { div().flex().flex_none().items_center().justify_end().gap(px(4.)).min_w(wide(42.)).num(SM).text_color(DIM).whitespace_nowrap().child(text.into()) }
+fn pill(p: Option<f64>) -> Div { match p.filter(|p| *p > 0.) { Some(p) => div().flex().flex_none().justify_end().min_w(wide(42.)).child(tag(UP).child(pct(p))), None => odds("") } }
+/// "on item", and "remove" in its place under the mouse where it can go.
+fn on_item(u: &U, r: &Row, id: SharedString, note: Div) -> Stateful<Div> {
+    let at = r.of.on.unwrap_or_default();
+    let d = div().placed(id).relative().flex().flex_none().justify_end().num(XS);
+    if !r.removable { return d.child(note).when(u.b.item.mods.get(at).is_some_and(|m| m.fractured), |d| d.tooltip(tip("Fractured: it stays on the item"))) }
+    d.min_w(px(56.)).cursor_pointer().child(note.group_hover("row", |s| s.opacity(0.)))
+        .child(div().absolute().inset_0().flex().items_center().justify_end().gap(px(3.)).text_color(DOWN).whitespace_nowrap().opacity(0.).group_hover("row", |s| s.opacity(1.)).child(icon('\u{f00d}', XS)).child("remove"))
+        .tooltip(tip("Click to remove it from the item")).on_click(u.edit(move || Edit::TakeOff(at)))
+}
+/// A row's click: the essence that gives it, its tiers, or on the item with it.
+fn row_click(u: &U, d: Stateful<Div>, r: &Row) -> Stateful<Div> {
+    let key = r.of.key.clone();
+    if r.of.state == State::Special { return d.cursor_pointer().on_click(u.click(move || Do::EssenceOf(key.clone()))) }
+    if r.of.tiers.len() > 1 { return d.cursor_pointer().on_click(u.own_click(move |o| if !o.open.remove(&key) { o.open.insert(key.clone()); })) }
+    let Some(m) = r.of.data.clone().or_else(|| r.of.tiers.iter().find(|t| !t.too_high).map(|t| t.data.clone())).filter(|_| r.addable) else { return d };
+    d.cursor_pointer().on_click(u.edit(move || Edit::Add(m.clone(), Comes::default())))
+}
+fn tiers(u: &U, r: &Row, by_rune: bool) -> AnyElement {
+    let most = r.of.tiers.iter().filter_map(|t| t.chance).fold(0., f64::max);
+    let room = matches!(r.of.state, State::Can) || (r.of.state == State::Blocked && r.of.lock == Some(Lock::Full));
+    let room = room && u.b.room(r.of.side, false);
+    div().flex().flex_col().ml(px(26.)).mr(px(8.)).mb(px(8.)).px(px(8.)).py(px(4.)).bg(ca(0, 0.35)).border_1().border_color(LINE).rounded(px(2.)).children(r.of.tiers.iter().enumerate().map(|(n, t)| {
+        let adds = room && !t.too_high && !t.on_item;
+        let m = t.data.clone();
+        let end = if t.on_item { on_item(u, r, "tier-on".into(), div().text_color(if by_rune { GOLD } else { UP }).child("on item")).into_any_element() }
+            else if t.too_high { tag(DIM).child("too high").into_any_element() } else if t.below_grade { tag(DIM).child("below").into_any_element() }
+            else { odds(t.chance.map(pct).unwrap_or_default()).into_any_element() };
+        let bar = t.chance.filter(|p| !by_rune && *p > 0.).map(|p| div().h(px(6.)).w_full().bg(WELL).rounded(px(3.)).overflow_hidden().child(div().h_full().w(relative(part_of(p, most, 0.))).bg(ACCENT)));
+        div().placed(SharedString::from(format!("tier-{}-{}", r.of.key, t.data.tier))).group("row").flex().items_center().gap(px(8.)).py(px(2.)).when(n > 0, |d| d.border_t_1().border_color(ROW_LIT)).body(SM)
+            .when(t.on_item, |d| d.bg(CHIP_ON)).when(t.too_high || t.below_grade, |d| d.opacity(0.6))
+            .when(adds, |d| d.cursor_pointer().hover(|s| s.bg(dim(UP, 0.12))).on_click(u.edit(move || Edit::Add(m.clone(), Comes::default()))))
+            .child(div().flex_none().w(wide(26.)).num(SM).child(format!("T{}", t.data.tier))).child(div().flex_none().w(wide(40.)).num(SM).text_color(DIM).child(format!("lvl {}", t.data.level)))
+            .child(div().flex_1().min_w_0().child(line(&one_line(&t.data.text)))).child(div().flex_none().w(px(48.)).children(bar)).child(div().flex().flex_none().justify_end().w(wide(64.)).child(end))
+    })).into_any_element()
+}
+/// The row a click on the item led to: it lights up, and once comes into sight.
+fn flash(u: &U, key: &str, scroll: &ScrollHandle) -> Option<AnyElement> {
+    let (_, turn) = u.own.flash.as_ref().filter(|f| f.0 == key)?;
+    let (turn, reached, scroll) = (*turn, u.own.reached.clone(), scroll.clone());
+    let reach = canvas(move |b, w, _| if reached.replace(turn) != turn {
+        let (view, at) = (scroll.bounds(), scroll.offset());
+        if view.size.height > px(0.) && (b.top() < view.top() || b.bottom() > view.bottom()) {
+            let to = (at.y - (b.center().y - view.center().y)).min(px(0.)).max(-scroll.max_offset().y);
+            scroll.set_offset(point(at.x, to));
+            w.request_animation_frame();
+        }
+    }, |_, _, _, _| ()).absolute().inset_0();
+    Some(div().absolute().inset_0().rounded(px(2.)).child(reach).with_animation(("flash", turn), Animation::new(super::FLASH), |d, t| d.bg(ca(0xffd278, 0.4 * (1. - t)))).into_any_element())
+}
+
+fn mod_row(u: &U, list: &List, most: f64, n: usize, r: &Row, scroll: &ScrollHandle) -> AnyElement {
+    let (o, cols) = (&r.of, list.columns);
+    let clash = u.own.clashes.as_ref().is_some_and(|c| c.contains(&o.key));
+    let (open, many) = (u.own.open.contains(&o.key), o.tiers.len() > 1);
+    let locked = r.lock.is_some();
+    let share = |p: Option<f64>| odds(match p.filter(|p| *p > 0.) { Some(p) => pct(p), None if o.unknown && cols.odds => "–".into(), None => String::new() });
+    let bar = |d: Div, p: Option<f64>| match p.filter(|p| *p > 0.) { Some(p) => { let text = pct(p); div().flex().flex_none().items_center().justify_end().gap(px(4.)).min_w(wide(42.)).num(SM).text_color(DIM).child(div().h(px(4.)).w(px(22. * part_of(p, most, 0.04))).rounded(px(1.)).bg(GOLD_FADE)).child(text) } None => d };
+    let end = match (&r.lock, o.state) {
+        (_, State::On) => on_item(u, r, "on".into(), div().text_color(UP).child("on item")).into_any_element(),
+        (Some((why, Lock::Full)), _) => bar(share(o.open), o.open).placed("full").opacity(0.45).tooltip(tip(format!("{why}{}", o.open.filter(|p| *p > 0.).map_or(String::new(), |p| format!("\nOnce one is removed: {} of the pool", pct(p)))))).into_any_element(),
+        (Some((why, mark)), _) => div().placed("lock").flex().flex_none().justify_end().min_w(wide(42.)).px(px(4.)).num(XS).text_color(LOCK).tooltip(tip(why.clone())).map(|d| match mark {
+            Lock::Group => d.child(icon('\u{f0c1}', XS)), Lock::Level => d.child(format!("ilvl {}", o.need_level.unwrap_or_default())), Lock::Grade if !u.b.grade.is_empty() => d.child(u.b.grade.clone()), _ => d.child(icon('\u{f023}', XS)),
+        }).into_any_element(),
+        _ => bar(share(o.chance), o.chance).placed("odds").when(o.unknown, |d| d.tooltip(tip("Odds unknown: no weights for this kind of item"))).into_any_element(),
+    };
+    let tier = cols.tier.then(|| div().flex().flex_none().w(wide(67.)).min_w_0().child(match (&r.essence, o.state) {
+        (Some(e), State::Special) => named(div().placed("essence"), e).flex().items_center().justify_center().size(px(20.)).border_1().border_color(dim(ESSENCE, 0.55)).bg(dim(ESSENCE, 0.12)).rounded(px(3.)).child(pic(e, 16., '\u{f0c3}')).into_any_element(),
+        (_, State::On) => tag(UP).child(tier_label(o).to_owned()).into_any_element(),
+        _ => div().min_w_0().truncate().num(XS).semibold().text_color(FAINT).child(tier_label(o).to_owned()).into_any_element(),
+    }));
+    let excludes = (!r.clashes.is_empty()).then(|| { let k = r.clashes.len();
+        div().placed("clashes").flex().flex_none().items_center().gap(px(3.)).px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).num(XS).text_color(DIM).hover(|s| s.text_color(c(0xff9a8a)).border_color(c(0xa04a40))).child(icon('\u{f0c1}', px(9.))).child(k.to_string())
+            .tooltip(tip(format!("Excludes {k} other mod{} (one mod group): hover to see them", s(k)))).on_click(|_, _, cx| cx.stop_propagation()).on_hover(u.over(|o| &mut o.clashes, r.clashes.clone())) });
+    let row = div().placed("row").group("row").flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3))
+        .when(o.state == State::On, |d| d.border_l_3().border_color(UP).bg(gpui::linear_gradient(90., gpui::linear_color_stop(dim(UP, 0.16), 0.), gpui::linear_color_stop(dim(UP, 0.04), 1.))))
+        .hover({ let picks = o.state == State::Special || r.addable; move |s| s.bg(if picks { dim(ESSENCE, 0.12) } else { ROW_LIT }) })
+        .when(cols.caret, |d| d.child(if many { caret(open) } else { div().flex_none().w(px(13.)) })).children(tier)
+        .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).text_color(if clash { c(0xffb4a8) } else if locked { DIM } else { FG }).child(mod_lines(&o.text)).children(excludes)).child(end)
+        .when(o.state == State::Special, |d| d.tooltip(tip(format!("Click to pick the {} that adds it", if o.badge == "Alloy" { "alloy" } else { "essence" })))).when(r.addable && !many, |d| d.tooltip(tip("Click to add it to the item")))
+        .when(o.state == State::Can, |d| d.on_hover(u.over(|o| &mut o.row, (o.side, o.text.clone()))));
+    pale(div().id(SharedString::from(o.key.clone())), r.faded).relative().flex().flex_col().when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(clash, |d| d.bg(ca(0xc0504a, 0.16)).shadow(vec![shadow(0., 0., 0., 1., c(0xc0504a), true)]))
+        .child(row_click(u, row, r)).when(open && many, |d| d.child(tiers(u, r, false))).children(flash(u, &o.key, scroll)).into_any_element()
+}
+
+/// The desecrated mods a bone can add.
+fn bones(u: &U, g: Gen, rows: &[&Row]) -> AnyElement {
+    let part = Part::Bones(g);
+    let open = u.s.folds.part(&part);
+    let head = group_head(u, Fold::Part(part.clone()), "head", MOD_DESECRATED, "Desecrated", rows.len()).child(grow()).child(small("chance to be shown")).child(help("help", "The Well shows three of these, and the item's own mods (Normal) unless an omen names a lord. Keep one. Odds unpublished: each as likely."));
+    pale(group(part.is_in(&u.b.lit)).id(SharedString::from(format!("bones-{}", g.word()))), u.b.faded(&part)).child(head).when(open, |d| d.children(rows.iter().enumerate().map(|(n, r)| {
+        let m = r.of.data.clone().filter(|_| r.addable);
+        div().placed(("bone", n)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(r.of.state == State::Blocked, |d| d.opacity(0.6))
+            .hover(|s| s.bg(ROW_LIT)).when_some(m, |d, m| d.cursor_pointer().tooltip(tip("Click to add it to the item")).on_click(u.edit(move || Edit::Add(m.clone(), Comes { desecrated: true, fractured: false }))))
+            .child(div().flex().flex_none().w(wide(70.)).child(tag(if r.of.badge == "Normal" { DIM } else { lord_ink(r.of.lord) }).child(r.of.badge.clone())))
+            .child(mod_lines(&r.of.text).flex_1().when(!r.of.why.is_empty(), |d| d.child(small(r.of.why.clone())))).child(pill(r.of.chance))
+    }))).into_any_element()
+}
+/// The mods a rune unlocks, or the Genesis Tree.
+fn unlocked(u: &U, x: &Unlocked, rows: &[&Row], scroll: &ScrollHandle) -> AnyElement {
+    let hovered = u.own.rune.as_ref().and_then(|n| u.b.runes.iter().find(|r| r.name == *n)).is_some_and(|r| r.effect.unlocks.as_deref() == Some(&*x.name));
+    let carets = x.rows.iter().any(|r| r.of.tiers.len() > 1);
+    let head = group_head(u, Fold::Part(x.part.clone()), "head", RUNE, x.name.to_string(), rows.len()).child(grow()).child(small(x.note.clone()).truncate()).child(help("help", x.help.clone()));
+    pale(group(hovered || x.part.is_in(&u.b.lit)).id(SharedString::from(format!("pool-{:?}", x.part))), u.b.faded(&x.part)).child(head).when(u.s.folds.part(&x.part), |d| d.children(rows.iter().enumerate().map(|(n, r)| {
+        let (o, many) = (&r.of, r.of.tiers.len() > 1);
+        let open = u.own.open.contains(&o.key);
+        let row = div().placed("row").group("row").flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(o.state == State::Blocked, |d| d.opacity(0.6)).hover(|s| s.bg(ROW_LIT))
+            .when(carets, |d| d.child(if many { caret(open) } else { div().flex_none().w(px(13.)) })).child(div().flex().flex_none().w(wide(70.)).child(tag(RUNE).child(o.badge.clone())))
+            .child(mod_lines(&o.text).flex_1().when(!o.why.is_empty(), |d| d.child(small(o.why.clone()))).children(x.rune.as_ref().map(|n| div().flex().mt(px(2.)).child(named(tag(RUNE).placed("rune"), n).child(pic(n, 16., '\u{f3a5}')).child(format!("Needs {n}"))))))
+            .child(pill(o.chance)).when(r.addable && !many, |d| d.tooltip(tip("Click to add it to the item"))).when(o.state == State::Can, |d| d.on_hover(u.over(|o| &mut o.row, (o.side, o.text.clone()))));
+        div().id(SharedString::from(o.key.clone())).relative().flex().flex_col().when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).child(row_click(u, row, r)).when(open && many, |d| d.child(tiers(u, r, true))).children(flash(u, &o.key, scroll))
+    }))).into_any_element()
+}
+/// The Bloodforged suffixes a Bloodmark becomes.
+fn blood(u: &U) -> AnyElement {
+    let b = &u.b;
+    let from = |x: &crate::sim::Blood| b.vial.is_some_and(|v| x.vials.iter().any(|w| w == v));
+    let many = b.blood.iter().filter(|x| from(x)).count().max(1);
+    let room = b.room(Gen::Suffix, true);
+    let head = group_head(u, Fold::Part(Part::Blood), "head", BLOOD, "Bloodforged", b.blood.len()).child(grow()).child(small(b.vial.map_or("from a Bloodmark at the Reforging Bench".into(), |v| format!("from {v}, each as likely"))).truncate());
+    pale(group(Part::Blood.is_in(&b.lit)).id("blood"), b.faded(&Part::Blood)).child(head).when(u.s.folds.part(&Part::Blood), |d| d.children(b.blood.iter().enumerate().map(|(n, x)| {
+        let text = x.text.clone();
+        div().placed(("blood", n)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(b.vial.is_some() && !from(x), |d| d.opacity(0.6)).hover(|s| s.bg(ROW_LIT))
+            .when(room, |d| d.cursor_pointer().tooltip(tip("Click to add it to the item (fractured, as the bench makes it)")).on_click(u.edit(move || Edit::Blood(text.clone()))))
+            .child(div().flex().flex_wrap().flex_none().gap(px(2.)).w(wide(70.)).children(x.vials.iter().enumerate().map(|(k, v)| named(div().placed(("vial", k)), v).child(pic(v, 18., '\u{f043}')))))
+            .child(lines(&x.text).flex_1()).child(pill(from(x).then(|| 1. / many as f64)))
+    }))).into_any_element()
+}
+
+fn side(u: &U, g: Gen, scroll: &ScrollHandle, w: &mut Window, cx: &mut App) -> AnyElement {
+    let (b, list, slots) = (&u.b, &u.b.lists[g], u.b.slots[g]);
+    let fold = Fold::Part(Part::Side(g));
+    let open = u.s.folds.open(&fold);
+    let rows: Vec<&Row> = list.rows.iter().filter(|r| u.own.filter.is_none_or(|f| r.of.state == f) && u.matches(&r.of.text)).collect();
+    let per = b.outcome.as_ref().filter(|o| o.has_chances()).and(b.action()).map(short_name);
+    let ink = |full: bool, k: Rgba| if full { dim(k, 0.6) } else { k };
+    let note = (!rows.is_empty()).then(|| div().flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(DIM).map(|d| match &per {
+        Some(name) => d.child(format!("chance per {name}")),
+        None if b.odds_unknown => d.child(tag(DIM).placed("odds-unknown").child("odds unknown").tooltip(tip("No spawn weights are known for this kind of item, so Craft can't say how likely each mod is. Every mod that fits can still roll."))),
+        None => d.child("share of the pool").child(help("share-help", "Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room.")),
+    }));
+    let head = head_bar(div().placed(SharedString::from(format!("side-{}", g.word()))), LG).bg(HEAD_GROUND).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).reach().on_click(u.click(move || Do::Fold(fold.clone())))
+        .child(caret(open)).child(div().text_color(ink(slots.full(), GOLD)).child(plural(g))).child(grow()).children(note)
+        .children(list.chance.map(|p| div().flex_none().num(SM).text_color(FG).child(pct(p))))
+        .child(div().placed("slots").flex().flex_none().items_center().gap(px(5.)).when(slots.full(), |d| d.child(icon('\u{f023}', px(9.)).text_color(FULL))).child(pips(slots)).tooltip(tip(format!("{} {}/{}", plural(g), slots.used, slots.limit))));
+    let mut inside: Vec<AnyElement> = vec![];
+    if open {
+        let most = rows.iter().filter_map(|r| r.of.chance.or(r.of.open)).fold(0., f64::max);
+        let main = (!rows.is_empty()).then(|| group(Part::List(g).is_in(&b.lit)).children(rows.iter().enumerate().map(|(n, r)| mod_row(u, list, most, n, r, scroll))).into_any_element());
+        let mut more: Vec<AnyElement> = vec![];
+        let mut first = false;
+        if u.own.filter.is_none() {
+            let found: Vec<&Row> = b.bones[g].iter().filter(|r| u.matches(&r.of.text)).collect();
+            if !found.is_empty() && b.in_focus(&Part::Bones(g)) { more.push(bones(u, g, &found)) }
+            // A bone's own mods come first while it's in hand.
+            first = !more.is_empty() && b.held && b.action().is_some_and(|a| a.op == crate::actions::Op::Desecrate);
+            for x in b.unlocked[g].iter().filter(|x| b.in_focus(&x.part)) {
+                let found: Vec<&Row> = x.rows.iter().filter(|r| u.matches(&r.of.text)).collect();
+                if !found.is_empty() { more.push(unlocked(u, x, &found, scroll)) }
+            }
+            if g == Gen::Suffix && !b.blood.is_empty() && b.in_focus(&Part::Blood) { more.push(blood(u)) }
+        }
+        if main.is_none() && more.is_empty() {
+            let name = b.action().map(short_name).filter(|_| b.narrow && u.own.filter.is_none() && u.own.words.is_empty());
+            inside.push(small(name.map_or("Nothing here with this filter.".into(), |n| format!("{n} adds no {} here.", plural(g).to_lowercase()))).into_any_element());
+        }
+        if first { inside.push(more.remove(0)) }
+        inside.extend(main);
+        inside.extend(more);
+    }
+    scrolls(if g == Gen::Prefix { "prefixes" } else { "suffixes" }, head.into_any_element(), scroll, inside, w, cx).into_any_element()
+}
+/// Two boxes that never move: beside each other where there's room.
+pub fn pair(id: &'static str, w: &mut Window, cx: &mut App, make: impl FnOnce(&mut Window, &mut App) -> [AnyElement; 2]) -> AnyElement {
+    let (width, mark) = measured(id, 900., w, cx);
+    let two = make(w, cx);
+    div().relative().flex().when(width < 576., |d| d.flex_col()).flex_1().min_h_0().gap(px(8.)).child(mark).children(two).into_any_element()
+}
+pub fn sides(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) -> AnyElement {
+    pair("craft-sides", w, cx, |w, cx| [side(u, Gen::Prefix, &scroll[0], w, cx), side(u, Gen::Suffix, &scroll[1], w, cx)])
+}
