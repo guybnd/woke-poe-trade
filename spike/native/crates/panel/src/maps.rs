@@ -366,7 +366,7 @@ fn rating_colour(r: Rating) -> Option<Rgba> {
     match r { Rating::Deadly => Some(DOWN), Rating::Warn => Some(WARN), Rating::Good => Some(UP), Rating::Ok => None }
 }
 /// A rating's colours: on the chips, and on a Valdo listing's mods.
-pub(crate) fn rating_box<T: Styled>(d: T, r: Rating) -> T {
+pub fn rating_box<T: Styled>(d: T, r: Rating) -> T {
     let d = d.flex_none().px(px(2.)).border_1().rounded(px(2.)).body(XS).line_height(px(16.5)).whitespace_nowrap();
     match rating_colour(r) {
         Some(tone) => d.text_color(tone).border_color(faint(tone, 0.55)).bg(faint(tone, 0.14)),
@@ -406,9 +406,11 @@ impl Render for ModTip {
             .children(self.notes.iter().map(|l| div().text_center().text_color(DIM).child(l.clone())))
     }
 }
-pub(crate) fn mod_tip(head: &'static str, text: &str, notes: Vec<&'static str>) -> impl Fn(&mut Window, &mut gpui::App) -> AnyView + 'static {
+/// `notes`: what is said under it.
+pub fn mod_tip<N: Into<SharedString>>(head: impl Into<SharedString>, text: &str, notes: Vec<N>) -> impl Fn(&mut Window, &mut gpui::App) -> AnyView + 'static {
     let lines: Vec<SharedString> = text.split('\n').map(str::trim).filter(|l| !l.is_empty()).map(|l| l.to_owned().into()).collect();
-    move |_, cx| cx.new(|_| ModTip { head: head.into(), lines: lines.clone(), notes: notes.iter().map(|n| (*n).into()).collect() }).into()
+    let (head, notes): (SharedString, Vec<SharedString>) = (head.into(), notes.into_iter().map(Into::into).collect());
+    move |_, cx| cx.new(|_| ModTip { head: head.clone(), lines: lines.clone(), notes: notes.clone() }).into()
 }
 /// A unique's own picture.
 pub(crate) fn unique_picture(data: &woke_core::GameData, name: &str, size: f32) -> Option<AnyElement> {
