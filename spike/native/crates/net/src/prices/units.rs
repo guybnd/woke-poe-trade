@@ -16,6 +16,11 @@ pub enum PriceUnit {
     #[serde(rename = "div")]
     Divine,
 }
+impl PriceUnit {
+    /// Its short word. PoE 1 has no price in exalts.
+    pub fn coin(self, poe2: bool) -> &'static str { match self { PriceUnit::Divine => "div", PriceUnit::Exalt if poe2 => "ex", _ => "c" } }
+    pub fn of_coin(word: &str) -> PriceUnit { match word { "div" => PriceUnit::Divine, "ex" => PriceUnit::Exalt, _ => PriceUnit::Chaos } }
+}
 
 /// The rates every shown price goes through. Unset until prices load.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

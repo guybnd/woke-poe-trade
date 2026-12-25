@@ -5,13 +5,15 @@ use super::words;
 use crate::calc::{Weighed, dearest};
 use crate::feature::{BossRuns, Do, KIND, State};
 use crate::prefs::Mode;
-use gpui::{AnyElement, IntoElement, SharedString, div, prelude::*, px};
+use gpui::{AnyElement, Entity, IntoElement, MouseButton, MouseDownEvent, SharedString, div, prelude::*, px};
 use std::sync::Arc;
 use woke_dock::play::look::{Choice, Look};
 use woke_dock::play::{Id, Ink, Tool, World};
 use woke_feature::Handle;
-use woke_ui::parts::item::{Named, tipped};
+use woke_ui::parts::item::{Named, names};
 use woke_ui::parts::look::*;
+use woke_ui::parts::popup::Popups;
+use woke_ui::parts::price::units_menu;
 use woke_ui::places::Placed as _;
 use woke_ui::widgets::tip;
 
@@ -36,14 +38,17 @@ impl Tool for BossRunsIcon {
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };
+        let (popups, menus) = (ink.popups(), ink.popups().clone());
         // A pinned card can be smaller.
-        gpui::zoomed(ink.z, div().flex().flex_col().gap(px(8.)).px(PAD).pt(px(4.)).pb(px(6.)).body(MD).children(s.here.iter().map(|b| boss(&s, b)))).into_any_element()
+        gpui::zoomed(ink.z, div().flex().flex_col().gap(px(8.)).px(PAD).pt(px(4.)).pb(px(6.)).body(MD).children(s.here.iter().map(|b| boss(&s, b, popups)))
+            // On a price: an item's name took its own.
+            .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, _, cx| if units_menu(e.position, &menus, cx) { cx.stop_propagation() })).into_any_element()
     }
     fn act(&mut self, act: &str, _: &str, _: &mut World) {
         match act { "activate" => self.0.act(Do::OpenHere), "log" => self.0.act(Do::LogHere), _ => {} }
     }
 }
-fn boss(s: &State, b: &Weighed) -> impl IntoElement + use<> {
+fn boss(s: &State, b: &Weighed, popups: &Entity<Popups>) -> impl IntoElement + use<> {
     let (w, money) = (&b.worth, Money { rates: s.rates, poe2: s.poe2 });
     let id = |what: &str| SharedString::from(format!("{what}-{}", w.boss.id));
     let faint = |words: String| div().text_size(XS).text_color(FAINT).child(words);
@@ -52,7 +57,7 @@ fn boss(s: &State, b: &Weighed) -> impl IntoElement + use<> {
         let named = Named::new(SharedString::from(d.name.clone())).kind(s.shop.as_ref().and_then(|p| p.kind(&d.name)).map(|k| k.to_string())).variant(d.variant.clone());
         let hidden = (d.price.mode == Some(Mode::Unid)).then(|| d.price.listings.map_or("Depends on the hidden roll. Open Boss runs to check unidentified copies on trade.".into(), |n| format!("Unidentified: middle of the cheapest 10 of {} instant buyouts on trade.", woke_net::js::num(n))));
         div().flex().items_center().gap(px(6.))
-            .child(tipped(div().placed(SharedString::from(format!("here-{}", d.name))), named).flex_1().min_w_0().truncate().child(d.name.clone()))
+            .child(names(div().placed(SharedString::from(format!("here-{}", d.name))), named, popups, Vec::new).flex_1().min_w_0().truncate().child(d.name.clone()))
             .child(div().flex_none().w(px(46.)).text_right().num(MD).text_color(if d.chance.is_none() { FAINT } else { DIM }).child(d.chance.map_or("?".into(), words::percent)))
             .child(div().placed(SharedString::from(format!("price-{}", d.name))).flex().flex_none().justify_end().w(px(58.)).child(money.show("cost", d.price.chaos, MD)).when_some(hidden, |x, says| x.tooltip(tip(says))))
     }).collect::<Vec<_>>();
