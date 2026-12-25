@@ -1,0 +1,71 @@
+RESULT late: up, 5 ms, joined: GOT the front | asked after 5 ms with ["Ctrl"] down and the game in front | returned true, error 0, joined
+RESULT late: up, 50 ms, joined: GOT the front | asked after 51 ms with [] down and the game in front | returned true, error 0, joined
+RESULT late: up, 100 ms, joined: GOT the front | asked after 100 ms with [] down and the game in front | returned true, error 0, joined
+RESULT late: up, 270 ms, joined: GOT the front | asked after 271 ms with [] down and the game in front | returned true, error 0, joined
+RESULT late: up, 600 ms, joined: GOT the front | asked after 600 ms with [] down and the game in front | returned true, error 0, joined
+RESULT late: up, 5 ms, alone: GOT the front | asked after 6 ms with ["Ctrl"] down and the game in front | returned true, error 0, not joined
+RESULT late: up, 50 ms, alone: GOT the front | asked after 51 ms with [] down and the game in front | returned true, error 0, not joined
+RESULT late: up, 100 ms, alone: GOT the front | asked after 101 ms with [] down and the game in front | returned true, error 0, not joined
+RESULT late: up, 270 ms, alone: GOT the front | asked after 271 ms with [] down and the game in front | returned true, error 0, not joined
+RESULT late: up, 600 ms, alone: GOT the front | asked after 600 ms with [] down and the game in front | returned true, error 0, not joined
+RESULT late: up, 5 ms, window: GOT the front | asked after 6 ms with ["Ctrl"] down and the game in front | 
+RESULT late: up, 50 ms, window: GOT the front | asked after 51 ms with [] down and the game in front | 
+RESULT late: up, 100 ms, window: GOT the front | asked after 100 ms with [] down and the game in front | 
+RESULT late: up, 270 ms, window: GOT the front | asked after 270 ms with [] down and the game in front | 
+RESULT late: up, 600 ms, window: GOT the front | asked after 600 ms with [] down and the game in front | 
+RESULT late: up, 5 ms, again: GOT the front | asked after 5 ms with ["Ctrl"] down and the game in front | returned true, error 0, joined
+RESULT late: up, 50 ms, again: GOT the front | asked after 50 ms with [] down and the game in front | returned true, error 0, joined
+RESULT late: up, 100 ms, again: GOT the front | asked after 101 ms with [] down and the game in front | returned true, error 0, joined
+RESULT late: up, 270 ms, again: GOT the front | asked after 271 ms with [] down and the game in front | returned true, error 0, joined
+RESULT late: up, 600 ms, again: GOT the front | asked after 600 ms with [] down and the game in front | returned true, error 0, joined
+RESULT late: up, 5 ms, allow: GOT the front | asked after 6 ms with ["Ctrl"] down and the game in front | returned true, error 0, not joined
+RESULT late: up, 50 ms, allow: GOT the front | asked after 50 ms with [] down and the game in front | returned true, error 0, not joined
+RESULT late: up, 100 ms, allow: GOT the front | asked after 101 ms with [] down and the game in front | returned true, error 0, not joined
+RESULT late: up, 270 ms, allow: GOT the front | asked after 270 ms with [] down and the game in front | returned true, error 0, not joined
+RESULT late: up, 600 ms, allow: GOT the front | asked after 600 ms with [] down and the game in front | returned true, error 0, not joined
+RESULT late: copy, 5 ms, joined: GOT the front | asked after 6 ms with ["Ctrl"] down and the game in front | returned true, error 0, joined
+RESULT late: copy, 50 ms, joined: REFUSED | asked after 51 ms with [] down and the game in front | returned false, error 0, joined
+RESULT late: copy, 100 ms, joined: REFUSED | asked after 102 ms with [] down and the game in front | returned false, error 0, joined
+RESULT late: copy, 270 ms, joined: REFUSED | asked after 270 ms with [] down and the game in front | returned false, error 0, joined
+RESULT late: copy, 600 ms, joined: REFUSED | asked after 600 ms with [] down and the game in front | returned false, error 0, joined
+RESULT late: copy, 5 ms, alone: GOT the front | asked after 6 ms with ["Ctrl"] down and the game in front | returned true, error 0, not joined
+RESULT late: copy, 50 ms, alone: REFUSED | asked after 51 ms with [] down and the game in front | returned false, error 0, not joined
+RESULT late: copy, 100 ms, alone: REFUSED | asked after 100 ms with [] down and the game in front | returned false, error 0, not joined
+RESULT late: copy, 270 ms, alone: REFUSED | asked after 271 ms with [] down and the game in front | returned false, error 0, not joined
+RESULT late: copy, 600 ms, alone: REFUSED | asked after 601 ms with [] down and the game in front | returned false, error 0, not joined
+RESULT late: copy, 5 ms, window: GOT the front | asked after 6 ms with ["Ctrl"] down and the game in front | 
+RESULT late: copy, 50 ms, window: REFUSED | asked after 51 ms with [] down and the game in front | 
+RESULT late: copy, 100 ms, window: REFUSED | asked after 101 ms with [] down and the game in front | 
+RESULT late: copy, 270 ms, window: REFUSED | asked after 270 ms with [] down and the game in front | 
+RESULT late: copy, 600 ms, window: REFUSED | asked after 601 ms with [] down and the game in front | 
+RESULT late: copy, 5 ms, again: GOT the front | asked after 6 ms with ["Ctrl"] down and the game in front | returned true, error 0, joined
+RESULT late: copy, 50 ms, again: REFUSED | asked after 50 ms with [] down and the game in front | returned false, error 0, joined; returned false, error 0, joined; returned false, error 0, joined; returned false, error 0, joined; returned false, error 0, joined
+RESULT late: copy, 100 ms, again: REFUSED | asked after 101 ms with [] down and the game in front | returned false, error 0, joined; returned false, error 0, joined; returned false, error 0, joined; returned false, error 0, joined; returned false, error 0, joined
+RESULT late: copy, 270 ms, again: REFUSED | asked after 270 ms with [] down and the game in front | returned false, error 0, joined; returned false, error 0, joined; returned false, error 0, joined; returned false, error 0, joined; returned false, error 0, joined
+RESULT late: copy, 600 ms, again: REFUSED | asked after 602 ms with [] down and the game in front | returned false, error 0, joined; returned false, error 0, joined; returned false, error 0, joined; returned false, error 0, joined; returned false, error 0, joined
+RESULT late: copy, 5 ms, allow: GOT the front | asked after 6 ms with ["Ctrl"] down and the game in front | returned true, error 0, not joined
+RESULT late: copy, 50 ms, allow: REFUSED | asked after 52 ms with [] down and the game in front | returned false, error 0, not joined
+RESULT late: copy, 100 ms, allow: REFUSED | asked after 102 ms with [] down and the game in front | returned false, error 0, not joined
+RESULT late: copy, 270 ms, allow: REFUSED | asked after 270 ms with [] down and the game in front | returned false, error 0, not joined
+RESULT late: copy, 600 ms, allow: REFUSED | asked after 600 ms with [] down and the game in front | returned false, error 0, not joined
+RESULT late: up, 270 ms, joined: GOT the front | asked after 272 ms with ["Ctrl"] down and the game in front | returned true, error 0, joined
+RESULT late: up, 270 ms, alone: GOT the front | asked after 270 ms with ["Ctrl"] down and the game in front | returned true, error 0, not joined
+RESULT late: copy, 270 ms, joined: GOT the front | asked after 272 ms with ["Ctrl"] down and the game in front | returned true, error 0, joined
+RESULT late: copy, 270 ms, alone: GOT the front | asked after 272 ms with ["Ctrl"] down and the game in front | returned true, error 0, not joined
+RESULT late: nothing, 270 ms, joined: GOT the front | asked after 271 ms with [] down and the game in front | returned true, error 0, joined
+RESULT late: nothing, 270 ms, alone: GOT the front | asked after 271 ms with [] down and the game in front | returned true, error 0, not joined
+RESULT table: up, joined: got, got, got, got, got
+RESULT table: up, alone: got, got, got, got, got
+RESULT table: up, window: got, got, got, got, got
+RESULT table: up, again: got, got, got, got, got
+RESULT table: up, allow: got, got, got, got, got
+RESULT table: copy, joined: got, refused, refused, refused, refused
+RESULT table: copy, alone: got, refused, refused, refused, refused
+RESULT table: copy, window: got, refused, refused, refused, refused
+RESULT table: copy, again: got, refused, refused, refused, refused
+RESULT table: copy, allow: got, refused, refused, refused, refused
+game: process 24264, app: process 5424, screen 2560x1440, 144 dpi
+the foreground lock timeout: 2147483647 ms
+  did game 111804620
+  app: hotkey Ctrl + F9 Ok(())
+  app: raw input Ok(()), hotkey F9 Ok(())
