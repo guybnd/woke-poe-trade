@@ -163,7 +163,7 @@ impl MarketWindow {
     // ---- shared by the tabs ----
 
     pub(super) fn orb_art(&self) -> AnyElement { item_picture(if self.at.poe2 { "/images/poe2/divine.png" } else { "/images/divine.png" }, 28.) }
-    pub(super) fn no_league(&self) -> AnyElement { div().placed("no-league").flex_none().child(empty_with(Some(self.orb_art()), "No league picked", vec![self.button("pick-league", '\u{f013}', "Pick a league", Do::Settings("Game & league")).into_any_element()])).into_any_element() }
+    pub(super) fn no_league(&self) -> AnyElement { div().placed("no-league").flex_none().child(empty_with(Some(self.orb_art()), "No league picked", vec![self.button("pick-league", '\u{f013}', "Pick a league", Do::Settings("Game & league", "League")).into_any_element()])).into_any_element() }
     pub(super) fn no_prices(&self, words: &'static str, again: &'static str) -> AnyElement { div().placed("no-prices").flex_none().child(empty_with(Some(self.orb_art()), words, vec![self.button("again", '\u{f01e}', again, Do::Again).into_any_element()])).into_any_element() }
     /// While there are no prices: they're on their way, or they aren't.
     fn waiting(&self, s: &Shown, rows: usize) -> AnyElement { if s.late { self.no_prices("No poe.ninja prices yet", "Try again") } else { skeleton("load", rows).into_any_element() } }
@@ -325,7 +325,7 @@ impl MarketWindow {
                 .tooltip(tip(format!("Not enough history yet for {period}. Keep the app running and check back later."))).into_any_element()],
             Some(Why::Filters) => {
                 let clear = s.picks.filtered().then(|| self.button("clear-filters", '\u{f00d}', "Clear filters", Do::ClearFilters).into_any_element());
-                let least = (s.picks.least > LEAST).then(|| self.button("least", '\u{f013}', "Min price", Do::Settings("market")).tooltip(tip("The lowest price Movers shows is set in Settings")).into_any_element());
+                let least = (s.picks.least > LEAST).then(|| self.button("least", '\u{f013}', "Min price", Do::Settings("market", "Lowest price in Movers")).tooltip(tip("The lowest price Movers shows is set in Settings")).into_any_element());
                 vec![div().placed("no-movers").flex_none().child(empty_with(Some(big_sign('\u{f0b0}')), "No items match these filters", clear.into_iter().chain(least).collect())).into_any_element()]
             }
             None => { let all = self.entries(s, w, cx); self.table(s, all, w, cx) }

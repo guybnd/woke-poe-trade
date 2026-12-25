@@ -202,8 +202,8 @@ pub enum Do {
     Seen,
     /// poe.ninja's prices, now.
     Again,
-    /// Opens Settings on this page.
-    Settings(&'static str),
+    /// Opens Settings on this page, at this setting.
+    Settings(&'static str, &'static str),
 }
 
 /// Read from the files, and what for. What is there stays until the new is read.
@@ -591,7 +591,7 @@ impl Feature for Market {
                 self.wait_for(cx, pause);
                 cx.changed();
             }
-            Do::Settings(page) => cx.open("settings", json!({ "page": page })),
+            Do::Settings(page, find) => cx.open("settings", json!({ "page": page, "find": find })),
         }
     }
 }
