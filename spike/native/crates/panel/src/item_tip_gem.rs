@@ -31,7 +31,7 @@ pub(super) struct Texts { gems: Records, item_gems: Option<Records>, levels: Opt
 impl Texts {
     fn gem(&self, name: &str) -> Option<Value> { self.gems.get(name).or_else(|| self.item_gems.as_ref()?.get(name)) }
     fn level(&self, name: &str) -> Option<Value> { self.levels.as_ref().and_then(|l| l.get(name)).or_else(|| self.item_levels.as_ref()?.get(name)) }
-    pub fn knows(&self, name: &str) -> bool { self.gem(name).is_some() }
+    pub fn knows(&self, name: &str, support: bool) -> bool { self.gem(name).is_some_and(|g| support || g["class"] != "support") }
 }
 static READ: Table<Texts> = Table::new();
 pub(super) fn is_read() -> bool { READ.is_settled() }
@@ -139,7 +139,16 @@ impl GemView {
         let level = if to.is_some() { to } else if variant.is_some() { Some(least.map_or(asked, |m| m.max(asked))) } else { least };
         let at = have.iter().rev().find(|h| **h <= level.unwrap_or(1)).or(have.first()).copied();
         let none = Value::Null;
-        let row = at.map_or(&none, |a| &l["levels"][a.to_string()]);
+        // An item that doesn't say at which level it gives it: only what every level has.
+        let unsure = item["given"] == true && variant.is_none() && have.len() > 1;
+        let of_level = |n: i64| &l["levels"][n.to_string()];
+        let same = have.first().zip(have.last()).filter(|_| unsure).map(|(a, z)| {
+            let mut row = of_level(*a).clone();
+            if let Some(r) = row.as_object_mut() { r.retain(|k, v| of_level(*z)[k.as_str()] == *v) }
+            row
+        });
+        let (level, at) = if unsure { (None, None) } else { (level, at) };
+        let row = same.as_ref().unwrap_or_else(|| at.map_or(&none, of_level));
         let table = if l["requires"].is_array() { &l["requires"] } else { &texts.requires };
         let needs = match (level, table.as_array()) {
             (Some(n), Some(t)) if !support && !t.is_empty() && !l.is_null() => t[(n.max(0) as usize).min(t.len() - 1)].as_f64().unwrap_or(0.),
@@ -166,7 +175,7 @@ impl GemView {
         if attack {
             if let Some(v) = shown(&row["speed"]) { pair("Attack Speed", format!("{v}% of base"), VALUE) }
             if let Some(v) = shown(&row["damage"]).map(|v| damage.unwrap_or(v)) { pair("Attack Damage", format!("{v}%"), VALUE) }
-        } else if let Some(v) = shown(&l["cast"]).filter(|_| !support) { pair("Cast Time", format!("{v} sec"), VALUE) }
+        } else if let Some(v) = shown(&l["cast"]).filter(|_| !support && item["triggered"] != true) { pair("Cast Time", format!("{v} sec"), VALUE) }
         if let Some(v) = shown(&row["cooldown"]) { pair("Cooldown Time", format!("{v} sec"), VALUE) }
         if let Some(v) = shown(&l["crit"]) { pair("Critical Hit Chance", format!("{}%", shown(&tab["crit"]).unwrap_or(v)), VALUE) }
         let value = |s: String| span(s, LINE_FACE, VALUE);
