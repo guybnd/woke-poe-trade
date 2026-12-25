@@ -143,6 +143,8 @@ pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
     all.extend(woke_market::offers::all());
     all.extend(woke_mechanics::offers::all());
     if let Some(h) = of.get::<NetWorth>() { all.extend(woke_net_worth::offers::all(&h)) }
+    all.extend(woke_boss_runs::offers::all());
+    if let Some(h) = of.get::<Sessions>() { all.extend(woke_sessions::offers::all(h)) }
     all
 }
 /// Where a window's bookmark keeps a search: the Trade searches tool's settings, while it's on.
