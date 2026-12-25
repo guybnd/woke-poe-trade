@@ -18,9 +18,10 @@ use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
-fn all(to: &Features) {
+fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
     // Outlives the feature: one made anew after a fault doesn't announce the same offers.
-    let around = Around::new(woke_base::time::now_ms());
+    let host = host.clone();
+    let around = Around::after(woke_base::time::now_ms(), move || host.get().and_then(Weak::upgrade).is_some_and(|h| h.setup.page_storage().get(woke_trades::feature::FOLD).is_some_and(|v| v == "1")));
     to.add(move || Trades::new(around.clone()));
     to.add(Searches::new);
 }
@@ -42,8 +43,8 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();
-    let features = Arc::new(Features::new(Arc::new(Ours { host, tell, chats: chats.clone() }), Played::new(Game::Poe1, "")));
-    all(&features);
+    let features = Arc::new(Features::new(Arc::new(Ours { host: host.clone(), tell, chats: chats.clone() }), Played::new(Game::Poe1, "")));
+    all(&features, &host);
     (features, chats)
 }
 

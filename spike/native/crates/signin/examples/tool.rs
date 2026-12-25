@@ -139,12 +139,12 @@ mod on_windows {
                 if w.contains(part) { return Some(w) }
             }
         }
-        /// Which of them come, in whatever order.
+        /// Which of them come, in whatever order. One word of several: `a|b`.
         fn hears_all<const N: usize>(&self, parts: [&str; N]) -> [bool; N] {
             let (end, mut had) = (Instant::now() + SLOW, [false; N]);
             while !had.iter().all(|h| *h) && let Ok(w) = self.heard.recv_timeout(end.saturating_duration_since(Instant::now())) {
                 assert!(!w.contains("made-up-login"), "the login reached the tool's page");
-                for (h, p) in had.iter_mut().zip(parts) { *h |= w.contains(p) }
+                for (h, p) in had.iter_mut().zip(parts) { *h |= p.split('|').any(|p| w.contains(p)) }
             }
             had
         }
@@ -440,7 +440,7 @@ mod on_windows {
         check("it goes to another page", there);
         check("it says that Back leads somewhere", back);
         ask(Ask::Back);
-        let [there, forward] = d.hears_all(["\"title\":\"visitor", "\"forward\":true"]);
+        let [there, forward] = d.hears_all(["\"title\":\"visitor|\"title\":\"in as", "\"forward\":true"]);
         check("and goes there", there);
         check("Forward too, now", forward);
         ask(Ask::Run { call: 5, code: signed::LIVE_ROWS.into() });

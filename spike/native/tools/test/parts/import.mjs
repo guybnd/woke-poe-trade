@@ -8,6 +8,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { TOP, ask, check, config, hold, mustCheck, names, page, search, show, shut, widget } from './settings-page.mjs'
+import { SEARCHES, mustWindow, says, shutWindow, windowOf, wordsIn } from './trades-read.mjs'
 
 const TOOK = 'Took over the settings of the app you had.', ADDED = 'Added from the app you had:'
 const roaming = user => path.join(user, 'AppData/Roaming')
@@ -332,10 +333,11 @@ const both = part('taking-over-your-settings/settings-on-both-sides', 200, "Nati
 })
 const shown = part('taking-over-your-settings/both-sides-shown', 120, "After such a start the tools show it: Trade searches has native's own and today's newer one, Settings the note of a zone, and PoB builds the build that was pinned in today's app.", 'It opens no search.', async (p, finds, ctx) => {
   const is = NAMES[ctx.game], inTool = (type, word) => p.wait(() => p.js(`(document.querySelector('#overlay-window > [data-wm-type="${type}"]')?.innerText ?? '').includes(${show(word)})`), 8000, 200)
-  await p.must('woke-trade-searches', 'trade searches')
-  finds.check(`Trade searches has ${is.search}`, await inTool('woke-trade-searches', is.search))
-  finds.check(`and ${is.own}`, await inTool('woke-trade-searches', is.own))
+  await mustWindow(p, SEARCHES, 'trade searches')
+  finds.check(`Trade searches has ${is.search}`, await p.wait(() => says(p, SEARCHES, is.search), 8000), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
+  finds.check(`and ${is.own}`, await p.wait(() => says(p, SEARCHES, is.own), 3000), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
   await p.keep('searches')
+  await shutWindow(p, SEARCHES)
   await p.tidy()
   await p.must('woke-pob-builds', 'pob builds')
   finds.check(`PoB builds has ${is.build}`, await inTool('woke-pob-builds', is.build))

@@ -32,7 +32,7 @@ export default ({ game, how, say, where, gets }) => {
     for (const i of icons()) dock[`icon ${i}`] = place(i)
     if (open) {
       const [x, y] = dock[`card ${open}`] = card(open)
-      if (open === 'trade') words['Invite'] = [x + 10, y + 60, 60, 20]
+      if (open === 'trade') seen.Invite = [x + 10, y + 60, 60, 20]
       if (open === 'wickerman') words['Primate Foot'] = [x + 10, y + 60, 90, 20]
       if (open === 'toolkit') said[how === 'no-key' ? 'A hotkey is taken' : `${KEY} is used by another program`] = [x + 10, y + 40, 300, 20]
       if (open === 'challenges') seen.synced = [x + 300, y + 4, 60, 20]
