@@ -12,9 +12,9 @@ use windows::Win32::System::Threading::*;
 use windows::Win32::UI::Shell::FOLDERID_RoamingAppData;
 use windows::core::{HSTRING, PWSTR};
 
-/// None in a test build: it has no app before it, and isn't told where a player's is.
+/// A test build has the made-up PC's, and isn't told where a player's is.
 pub fn app_data() -> Option<PathBuf> {
-    if woke_made_up::TEST { return None }
+    if let Some(pc) = woke_made_up::pc() { return Some(pc.roaming.clone()) }
     super::known(&FOLDERID_RoamingAppData)
 }
 

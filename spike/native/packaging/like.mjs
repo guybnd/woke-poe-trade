@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url'
 
 const MARK = 'Woke test build: made-up folders only, lock 3'
 const ID = 'io.github.guybnd.woke-poe-trade.native-test'
-const VERSIONS = { small: ['1.0.0', '1.0.1', '1.0.2', '1.0.3'], real: ['1.0.10', '1.0.11'] }
-const BEFORE = { '1.0.1': '1.0.0', '1.0.2': '1.0.1', '1.0.3': '1.0.2', '1.0.10': '1.0.9', '1.0.11': '1.0.10' }
+const VERSIONS = { small: ['1.0.0', '1.0.1', '1.0.2', '1.0.3'], real: ['1.0.10', '1.0.11'], move: ['1.340.0', '1.341.0', '1.342.0'] }
+const BEFORE = { '1.0.1': '1.0.0', '1.0.2': '1.0.1', '1.0.3': '1.0.2', '1.0.10': '1.0.9', '1.0.11': '1.0.10', '1.341.0': '1.340.0', '1.342.0': '1.341.0' }
 /** Compiled or bundled on the PC that builds: the bytes may differ, the files are still counted. */
 const BUILT = /^(woke-app\.exe|woke-start\.exe|THIRD_PARTY_NOTICES\.txt|page\/(THIRD_PARTY_NOTICES\.txt|index\.html|assets))$/
 
@@ -26,12 +26,13 @@ const read = (f) => { try { return fs.readFileSync(path.join(dir, f)) } catch (e
 const seen = { files: fs.readdirSync(dir, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => !f.startsWith('out/') && fs.statSync(path.join(dir, f)).isFile()).sort(), versions: {} }
 
 // The programs that lie there open.
-for (const f of ['test-installer.exe', 'small/try-all.exe']) if (!read(f).includes(MARK)) wrong.push(`${f} isn't built for the locked test build`)
-for (const f of ['test.json', 'small/test.json']) {
+for (const f of ['test-installer.exe', 'small/try-all.exe', 'move/fake-today.exe']) if (!read(f).includes(MARK)) wrong.push(`${f} isn't built for the locked test build`)
+for (const f of ['test.json', 'small/test.json', 'move/move.json']) {
   let who = {}
   try { who = JSON.parse(read(f)) } catch { wrong.push(`${f} can't be read`) }
   if (who.id !== ID || who.data !== 'woke-native-test' || who.folder !== 'woke-native-test') wrong.push(`${f} is for another app than the test one`)
-  for (const u of [who.latest, who.releases]) if (!String(u).startsWith('http://127.0.0.1:8765/')) wrong.push(`${f} names another feed than this PC's: ${u}`)
+  if (who.over && (who.over.entry !== 'woke-native-test-today' || who.over.cache !== 'woke-native-test-updater')) wrong.push(`${f} takes the place of another app than the made-up one`)
+  for (const u of [who.latest, who.releases, who.over?.feed, who.over?.releases].filter(u => u !== undefined)) if (!String(u).startsWith('http://127.0.0.1:8765/')) wrong.push(`${f} names another feed than this PC's: ${u}`)
 }
 
 for (const [set, versions] of Object.entries(VERSIONS)) {
@@ -41,7 +42,7 @@ for (const [set, versions] of Object.entries(VERSIONS)) {
     try { list = JSON.parse(read(`${at}/native.json`)) } catch { wrong.push(`${at}/native.json can't be read`); continue }
     if (list.version !== v || (list.before ?? undefined) !== BEFORE[v]) wrong.push(`${at} says it is ${list.version}, after ${list.before}`)
     const pack = read(`${at}/${list.pack.name}`)
-    const setup = read(`${at}/Woke-Native-Test-${v}-setup.exe`)
+    const setup = read(set === 'move' ? `${at}/Woke-Native-Test-Setup-${v}.exe` : `${at}/Woke-Native-Test-${v}-setup.exe`)
     if (!pack.length || !setup.includes(pack)) wrong.push(`${at}: its setup carries another pack`)
     const parts = {}
     const programs = new Set()
@@ -80,6 +81,7 @@ for (const [at, want] of Object.entries(like.versions)) {
     else wrong.push(words)
   }
 }
+for (const at of Object.keys(seen.versions)) if (!like.versions[at]) wrong.push(`${at} isn't in like.json`)
 for (const w of wrong) console.info(`WRONG: ${w}`)
 console.info(wrong.length ? 'NOT GOOD: don\'t start anything in it.' : `GOOD: whole, and every program in it is locked (${MARK}).`)
 process.exit(wrong.length ? 1 : 0)

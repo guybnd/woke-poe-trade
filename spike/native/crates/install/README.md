@@ -66,7 +66,7 @@ rules, `win/before.rs` does it). Today's app needs no change for it.
 ```text
 Programs\woke-poe-trade              the app, first today's, then this one
 Programs\woke-poe-trade-before       today's app, whole, for 14 days; after that its setup is fetched again
-Programs\woke-poe-trade-new, -left, -moving.json, -mend.exe    only while files move
+Programs\woke-poe-trade-new, -left, -moving.json, -mend.exe    only while files move (after a repair at sign-in, the last goes to the temp folder: it can't delete itself)
 %APPDATA%\woke-poe-trade             today's data: only read
 %LOCALAPPDATA%\woke-poe-trade        this app's data
 ```
@@ -165,11 +165,21 @@ Microsoft signed it, and runs it for this user. The app can ask again:
   test app's id and folders; it says PASS or FAIL for each step.
 - `packaging/one.sh` puts that round and two versions of the real test build into one
   folder with `test-installer.exe`: one command on Windows for the installer, updates,
-  previous version and start with Windows, both games. It looks first whether every
+  previous version, start with Windows and moving over from today's app, both games. It looks first whether every
   build in it is the locked test build, runs `check.ps1` before and after, takes
   everything away again (a second copy of it does when it is stopped), and writes
   `out/test/<when>/summary.md` and `results.json`. What it couldn't do is "not run".
   With `WOKE_NO_WINDOW=1` the test build runs without what it draws, for Wine.
+  Moving over (`moving.rs`; alone with `--only-move`) goes from a made-up "today's app",
+  `examples/fake-today.rs`, that has its own names in `packaging/move.json`: data on the made-up PC, the
+  updater's folder `woke-native-test-updater`, the entry `woke-native-test-today`. The lock takes no other.
+  It shows what this app does on real Windows; what today's own updater does is tried in Wine, above.
+  In Wine a whole run can end a program just as its box opens (`X Error ... X_UnmapWindow` in the output): that is
+  Wine's display, and the step fails. Run the part alone then.
+- `packaging/check.ps1` only reads and needs none of these programs: `names` lists every name, folder and
+  entry of the test and says STOP when one is there or is a real one; `before` and `after` write down today's
+  app (its folder as Windows' list has it), its data, updater, entries, shortcuts and pins, the sign-in and
+  both games' filters, and say SAME or name each difference, and what couldn't be read.
 - `packaging/folder.sh build <out>` makes that whole folder from a checkout, on Windows
   in Git Bash or on Linux: only the locked test build, and it stops at any program that
   isn't. `check` says what is missing first, `look <folder>` compares a finished one with

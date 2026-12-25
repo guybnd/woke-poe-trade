@@ -44,6 +44,10 @@ pub const STOPPED: i32 = 78;
 pub const ID: &str = "io.github.guybnd.woke-poe-trade.native-test";
 /// Its program's folder and its own files' (packaging/test.json).
 pub const NAME: &str = "woke-native-test";
+/// The made-up "today's app" this one takes the place of (packaging/move.json): its key in Windows'
+/// list, and its updater's folder. Its program is in `NAME`'s place, its data on the made-up PC.
+pub const TODAY: &str = "woke-native-test-today";
+pub const UPDATER: &str = "woke-native-test-updater";
 /// The made-up PC, beside those: what "Documents", "AppData" and the game's folder are to it.
 #[cfg_attr(not(feature = "on"), allow(dead_code))]
 const PC: &str = "woke-native-test-pc";
@@ -55,6 +59,12 @@ pub struct Pc {
     pub program: PathBuf,
     /// Everything below is in here.
     pub root: PathBuf,
+    /// The updater's folder of the made-up "today's app".
+    pub updater: PathBuf,
+    /// Beside the program while one app takes the other's place (crates/install, before.rs)...
+    pub beside: [PathBuf; 3],
+    /// ...and the two files there.
+    pub moving: [PathBuf; 2],
     /// `%APPDATA%`, with the settings of a made-up "app you had" in it.
     pub roaming: PathBuf,
     pub documents: PathBuf,
@@ -68,10 +78,13 @@ impl Pc {
     fn below(local: &Path) -> Pc {
         let root = local.join(PC);
         Pc {
+            updater: local.join(UPDATER), beside: ["-before", "-new", "-left"].map(|e| local.join("Programs").join(format!("{NAME}{e}"))), moving: ["-moving.json", "-mend.exe"].map(|e| local.join("Programs").join(format!("{NAME}{e}"))),
             data: local.join(NAME), program: local.join("Programs").join(NAME),
             roaming: root.join("AppData").join("Roaming"), documents: root.join("Documents"), home: root.clone(), programs: root.join("Programs"), root,
         }
     }
+    /// Every folder a test build may have, its installer too.
+    pub fn folders(&self) -> Vec<&Path> { [&self.program, &self.data, &self.root, &self.updater].into_iter().chain(&self.beside).map(PathBuf::as_path).collect() }
     /// Below one of its folders, by name: nothing is asked of the disk, so
     /// asking about a real folder doesn't touch it either.
     pub fn has(&self, p: &Path) -> bool {
@@ -221,12 +234,12 @@ fn unlinked(pc: &Pc) -> Result<PathBuf, String> {
     let real = |p: &Path| std::fs::canonicalize(p).map_err(|e| said(p, e));
     let local = pc.root.parent().ok_or("it has no folder")?;
     let top = real(local)?;
-    for own in [&pc.data, &pc.program, &pc.root] {
+    for own in pc.folders() {
         if std::fs::symlink_metadata(own).is_err() { continue }
         if real(own)? != top.join(own.strip_prefix(local).map_err(|e| e.to_string())?) { return Err(format!("{} leads to another folder", own.display())) }
     }
     // Nor inside: a filter folder or the sign-in's could be one.
-    for own in [&pc.data, &pc.program, &pc.root] { if let Some(link) = link_in(own) { return Err(format!("{} leads to another folder", link.display())) } }
+    for own in pc.folders() { if let Some(link) = link_in(own) { return Err(format!("{} leads to another folder", link.display())) } }
     Ok(top)
 }
 #[cfg(feature = "on")]

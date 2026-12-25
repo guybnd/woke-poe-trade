@@ -1,0 +1,21 @@
+{
+  "id": "io.github.guybnd.woke-poe-trade.native-test",
+  "name": "Woke Native Test",
+  "publisher": "woke-poe-trade",
+  "folder": "woke-native-test",
+  "data": "woke-native-test",
+  "was": [],
+  "latest": "http://127.0.0.1:8765/move/native.json",
+  "releases": "http://127.0.0.1:8765/move/{version}/",
+  "over": {
+    "entry": "woke-native-test-today",
+    "data": "woke-poe-trade",
+    "cache": "woke-native-test-updater",
+    "feed": "http://127.0.0.1:8765/move/latest.yml",
+    "releases": "http://127.0.0.1:8765/move/v{version}/",
+    "setup": "Woke-Native-Test-Setup-{version}.exe",
+    "oldest": "1.330.10",
+    "newest": "1.330.47",
+    "skip": "1.999.999"
+  }
+}

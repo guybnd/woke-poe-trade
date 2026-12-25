@@ -62,7 +62,8 @@ fn ours(id: u32) -> bool {
     in_job(id) || path_of(id).is_some_and(|p| {
         let here = here();
         // Not all that lies beside it: the folder may be one with other programs in it.
-        below(&p, &woke_made_up::pc().unwrap().program) || ["small", "real", r"out\test"].iter().any(|d| below(&p, &here.join(d))) || low(&p) == low(&here.join(STAND_IN))
+        let pc = woke_made_up::pc().unwrap();
+        [&pc.program, &pc.updater].into_iter().chain(&pc.beside).any(|d| below(&p, d)) || low(&p) == low(&pc.moving[1]) || ["small", "real", "move", r"out\test"].iter().any(|d| below(&p, &here.join(d))) || low(&p) == low(&here.join(STAND_IN))
     })
 }
 fn end(id: u32) {
@@ -216,15 +217,24 @@ fn who() -> Identity {
         latest: String::new(), releases: String::new(), over: None,
     }
 }
-/// What of the test app is on this PC: its three folders, shortcuts and entries.
+const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
+/// What of the test app is on this PC: its folders, shortcuts and entries, and those of its made-up "today's app".
 pub fn left() -> Vec<String> {
-    use windows::Win32::System::Registry::HKEY_CURRENT_USER;
+    use windows::Win32::System::Registry::*;
     let (pc, who) = (woke_made_up::pc().unwrap(), who());
-    let mut all: Vec<String> = [&pc.program, &pc.data, &pc.root].into_iter().filter(|d| std::fs::symlink_metadata(d).is_ok()).map(|d| d.display().to_string()).collect();
+    let mut all: Vec<String> = pc.folders().into_iter().chain(pc.moving.iter().map(PathBuf::as_path)).filter(|d| std::fs::symlink_metadata(d).is_ok()).map(|d| d.display().to_string()).collect();
     all.extend(temps().iter().map(|t| t.display().to_string()));
     all.extend(win::place::links(&who).into_iter().filter(|l| l.exists()).map(|l| l.display().to_string()));
-    for (key, name) in [(r"Software\Microsoft\Windows\CurrentVersion\Run".to_string(), who.id.as_str()), (format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{}", who.id), "DisplayName")] {
-        if win::place::text(HKEY_CURRENT_USER, &key, name).is_some() { all.push(format!(r"HKEY_CURRENT_USER\{key}, {name}")) }
+    // Of any kind, and also a key that is empty.
+    for key in [r"Run", r"RunOnce", r"Explorer\StartupApproved\Run"] {
+        let key = format!(r"Software\Microsoft\Windows\CurrentVersion\{key}");
+        // SAFETY: only asks whether it is there.
+        if unsafe { RegGetValueW(HKEY_CURRENT_USER, &HSTRING::from(&key), &HSTRING::from(&who.id), RRF_RT_ANY, None, None, None) }.is_ok() { all.push(format!(r"HKEY_CURRENT_USER\{key}, {}", who.id)) }
+    }
+    for key in [format!(r"{UNINSTALL}\{}", who.id), format!(r"{UNINSTALL}\{}", woke_made_up::TODAY), format!(r"Software\{}", woke_made_up::TODAY)] {
+        let mut h = HKEY::default();
+        // SAFETY: closed again at once.
+        if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, &HSTRING::from(&key), None, KEY_READ, &mut h).is_ok() && { let _ = RegCloseKey(h); true } } { all.push(format!(r"HKEY_CURRENT_USER\{key}")) }
     }
     all
 }
@@ -239,8 +249,14 @@ pub fn clean() -> Vec<String> {
             end(id);
         }
         win::place::leave(&who, &pc.program);
+        let _ = win::place::next_sign_in(&who, None);
+        for key in [format!(r"{UNINSTALL}\{}", woke_made_up::TODAY), format!(r"Software\{}", woke_made_up::TODAY)] {
+            // SAFETY: only these two keys, which are the test's own by name.
+            let _ = unsafe { windows::Win32::System::Registry::RegDeleteTreeW(windows::Win32::System::Registry::HKEY_CURRENT_USER, &HSTRING::from(key)) };
+        }
+        for f in &pc.moving { let _ = std::fs::remove_file(f); }
         // A link in there is removed itself, and never what it leads to.
-        for d in [&pc.program, &pc.data, &pc.root] { if std::fs::symlink_metadata(d).is_ok() && std::fs::remove_dir_all(d).is_err() { let _ = std::fs::remove_dir(d); } }
+        for d in pc.folders() { if std::fs::symlink_metadata(d).is_ok() && std::fs::remove_dir_all(d).is_err() { let _ = std::fs::remove_dir(d); } }
         let _ = std::fs::remove_file(here().join(STAND_IN));
         for t in temps() { let _ = std::fs::remove_dir_all(t); }
         // Twice: a program that was just ending may have written once more.
@@ -265,6 +281,7 @@ fn keep(logs: &Path) {
     }
     copy(&pc.data, &logs.join("app"), true);
     copy(&pc.program, &logs.join("program"), false);
+    copy(&pc.root, &logs.join("made-up"), false);
     let _ = std::fs::copy(pc.data.join("test-build.txt"), logs.join("test-build.txt"));
 }
 pub fn keep_logs() { keep(&report::dir().join("logs")) }
@@ -300,6 +317,59 @@ impl App {
         until(secs, || { got = self.lines().into_iter().find(|l| l["n"] == n && l.get("up").is_none()).map(|l| l["answer"].clone()); got.is_some() });
         got
     }
+}
+
+// ---------- Boxes ----------
+
+/// A box with a button that one of this run's programs shows: its window and its words.
+pub fn box_with(words: &str) -> Option<(isize, String)> {
+    struct Look<'a> { words: &'a str, own: u32, got: Option<(isize, String)> }
+    unsafe extern "system" fn each(h: HWND, to: LPARAM) -> BOOL {
+        // SAFETY: `to` is the Look below, for as long as EnumWindows runs.
+        unsafe {
+            let look = &mut *(to.0 as *mut Look);
+            let (mut id, mut c) = (0, [0u16; 16]);
+            GetWindowThreadProcessId(h, Some(&mut id));
+            let n = GetClassNameW(h, &mut c) as usize;
+            if id == look.own || String::from_utf16_lossy(&c[..n]) != "#32770" || !IsWindowVisible(h).as_bool() || !ours(id) { return true.into() }
+            let text = parts(h).into_iter().filter(|p| p.1 == "Static").map(|p| p.2).collect::<Vec<_>>().join(" ");
+            if text.contains(look.words) { look.got = Some((h.0 as isize, text)); return false.into() }
+            true.into()
+        }
+    }
+    let mut look = Look { words, own: std::process::id(), got: None };
+    // SAFETY: see above.
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut look as isize)) };
+    look.got
+}
+/// Everything in a box: its window, kind and text.
+fn parts(h: HWND) -> Vec<(HWND, String, String)> {
+    unsafe extern "system" fn each(h: HWND, to: LPARAM) -> BOOL {
+        // SAFETY: `to` is the list below, for as long as EnumChildWindows runs.
+        unsafe {
+            let (mut c, mut t) = ([0u16; 32], [0u16; 1500]);
+            let (a, b) = (GetClassNameW(h, &mut c) as usize, GetWindowTextW(h, &mut t) as usize);
+            (*(to.0 as *mut Vec<(HWND, String, String)>)).push((h, String::from_utf16_lossy(&c[..a]), String::from_utf16_lossy(&t[..b])));
+        }
+        true.into()
+    }
+    let mut all: Vec<(HWND, String, String)> = vec![];
+    // SAFETY: see above.
+    let _ = unsafe { EnumChildWindows(Some(h), Some(each), LPARAM(&raw mut all as isize)) };
+    all
+}
+/// Presses the button of that name in a box of this run's.
+pub fn press(window: isize, button: &str) -> bool {
+    let h = HWND(window as _);
+    let Some((b, ..)) = parts(h).into_iter().find(|p| p.1 == "Button" && p.2.replace('&', "") == button) else { return false };
+    // SAFETY: what a click on it sends. A box that is gone takes nothing.
+    unsafe { PostMessageW(Some(h), WM_COMMAND, WPARAM(GetDlgCtrlID(b) as usize), LPARAM(b.0 as isize)).is_ok() }
+}
+/// Ends every program this run has started, as a PC that goes off does.
+pub fn end_started() -> usize {
+    let mut n = 0;
+    for (id, name) in win::running().unwrap_or_default() { if id != std::process::id() && !name.eq_ignore_ascii_case("test-installer.exe") && ours(id) { end(id); n += 1 } }
+    n
 }
 
 // ---------- The stand-in for the game ----------
