@@ -400,8 +400,13 @@ const needed = part('page-only-when-needed', 300, "With every tool switched on, 
   p.mark()
   await mustWindow(p, CHALLENGES, nameOf(CHALLENGES))
   finds.check('Challenges, whose guide is a site, starts the browser', await p.wait(there, 20000, 300), last())
-  const all = (await p.pages()).filter(t => t.type === 'page').map(t => t.url)
-  finds.check('for the guide alone', all.length === 1 && p.said("tools: a window for sites opens, without today's page"), `${show(all)}; ${last()}`)
+  // The window for sites has an empty page of its own beside them, and a site starts as one too.
+  let all = []
+  const others = async () => { all = (await p.pages()).filter(t => t.type === 'page' && t.url !== 'about:blank').map(t => t.url); return all.length }
+  await p.wait(others, 10000, 300)
+  await sleep(1500)
+  await others()
+  finds.check('for the guide alone', all.length === 1 && !all[0].includes('woke.invalid') && p.said("tools: a window for sites opens, without today's page"), `${show(all)}; ${last()}`)
   // Escape in a page is told to the app by the page: one that lies under the overlay hears neither the click nor the key.
   const lies = async () => {
     const at = await spot(p, CHALLENGES, 'beside', 4000)

@@ -151,6 +151,8 @@ const FRESH: bool = true;
 fn may_swap() -> bool { std::env::var("WOKE_FRESH").map_or(FRESH, |v| v == "1") }
 /// Asked whether a new page may take its place, it had this long to answer.
 const ANSWERS: Duration = Duration::from_secs(10);
+/// So long the platform's thread has to give the overlay the keyboard back.
+const GIVES_BACK: Duration = Duration::from_millis(150);
 /// It holds something a new one couldn't know: asked again after this long.
 const ASK_AGAIN: Duration = Duration::from_secs(120);
 /// `life::ENDS`; `WOKE_PAGE_ENDS` in seconds, for one run.
@@ -191,6 +193,8 @@ pub struct Tools {
     ends_nth: u64,
     /// The browser's window, for Windows.
     hwnd: isize,
+    /// The overlay was to take the keyboard back from it then.
+    gives_back: Option<Instant>,
     /// And how often the page held something when it was to go.
     asks: u64,
     /// A tool closed whose garbage is still there, and how often the wait for it began.
@@ -244,7 +248,7 @@ impl Tools {
         }).detach();
         let hands = tell.clone();
         game_actions::on_hand(move |h| { let _ = hands.unbounded_send((0, Heard::Hand(h))); });
-        Tools { settings, live: false, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: keep(true), up: false, said: String::new(), shut_at: Instant::now(), resting: false, rests: 0, ends_nth: 0, hwnd: 0, asks: 0, litter: false, waits: 0, used: true, visited: false, weighed: true, cleared: false, at_start: None, opened: None, trying: None, front: vec![], over: vec![], own: (vec![], false), ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default(), renew: Renew::default(), silent: Cell::new(None), askings: Cell::new(0), clock: cx.background_executor().clone() }
+        Tools { settings, live: false, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: keep(true), up: false, said: String::new(), shut_at: Instant::now(), resting: false, rests: 0, ends_nth: 0, hwnd: 0, gives_back: None, asks: 0, litter: false, waits: 0, used: true, visited: false, weighed: true, cleared: false, at_start: None, opened: None, trying: None, front: vec![], over: vec![], own: (vec![], false), ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default(), renew: Renew::default(), silent: Cell::new(None), askings: Cell::new(0), clock: cx.background_executor().clone() }
     }
 
     /// Opens or shuts a tool's window.
@@ -607,8 +611,8 @@ impl Tools {
             return self.change_game(cx)
         };
         cx.emit(ToolsEvent::Log(format!("tools: {}, this one holds {why}", if ends { "the page doesn't end yet" } else { "no new page yet" })));
-        // `end_soon` asks again.
-        if ends { return }
+        // `end_soon` asks again. What holds it uses it: its time counts from there.
+        if ends { self.shut_at = Instant::now(); return }
         self.asks += 1;
         let (nap, nth) = (self.rests, self.asks);
         cx.spawn(async move |this, cx| {
@@ -792,8 +796,13 @@ impl Tools {
         let now = (at, away);
         if self.own == now { return }
         let first = self.own.0.is_empty() && !now.0.is_empty();
+        // Until now one was looked at.
+        if !self.own.0.is_empty() { self.shut_at = Instant::now() }
         // The last site went with the keyboard on it: nothing in that window hears Escape any more.
-        if self.seen && self.resting && !self.own.0.is_empty() && now.0.is_empty() { platform::send(Cmd::FrontFrom(self.hwnd)) }
+        if self.seen && self.resting && !self.own.0.is_empty() && now.0.is_empty() {
+            platform::send(Cmd::FrontFrom(self.hwnd));
+            self.gives_back = Some(Instant::now())
+        }
         self.own = now;
         let Some(w) = &self.window else { return };
         self.stand_own(&w.browser);
@@ -822,8 +831,8 @@ impl Tools {
     pub fn site(&mut self, id: u64, ask: sites::Ask, cx: &mut Context<Self>) -> bool {
         // Only one that opens needs a page: what else is asked goes with the one that ended.
         let opens = matches!(ask, sites::Ask::Open(_));
-        // A site that comes, goes, moves or is shut was in use until now.
-        if !matches!(ask, sites::Ask::Run { .. } | sites::Ask::Keys(_)) { self.shut_at = Instant::now() }
+        // Used just now. Not by its end: a shut window lets go of its site a minute later, and one that was in sight is counted by `own`.
+        if !matches!(ask, sites::Ask::Run { .. } | sites::Ask::Keys(_) | sites::Ask::Shut) { self.shut_at = Instant::now() }
         if self.leaving.is_some() { self.starts |= opens; return false }
         if self.window.is_none() {
             if !opens { return false }
@@ -874,9 +883,17 @@ impl Tools {
     /// with nothing on it, so that a tool you open only has itself to draw.
     fn stand_by(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.trying.is_some() || !self.keep.waits() { return }
-        if !on { return self.put_away(cx) }
         self.rests += 1;
         let nap = self.rests;
+        if !on {
+            // Hidden before the overlay has the keyboard back, the window would leave it to whom Windows picks: the game.
+            let Some(left) = self.gives_back.take().filter(|_| platform::now().open).and_then(|t| GIVES_BACK.checked_sub(t.elapsed())) else { return self.put_away(cx) };
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(left).await;
+                let _ = this.update(cx, |this, cx| if this.resting && !this.seen && this.rests == nap { this.put_away(cx) });
+            }).detach();
+            return
+        }
         cx.spawn(async move |this, cx| {
             // After the overlay's own first picture.
             cx.background_executor().timer(Duration::from_millis(100)).await;
