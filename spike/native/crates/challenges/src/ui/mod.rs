@@ -134,7 +134,7 @@ impl ChallengesWindow {
         let tick = div().placed(SharedString::from(format!("tick-{n}"))).flex().flex_none().items_center().justify_center().w(px(20.)).h(px(20.)).rounded(px(2.)).cursor_pointer().reach().hover(|s| s.bg(PANEL_2)).child(sign)
             .tooltip(tip(if r.done { "Mark as not done" } else { "Mark as done" }))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.runs(toggle(n), |_, _| {}, cx) }));
-        div().placed(SharedString::from(format!("challenge-{n}"))).relative().flex().flex_none().items_center().gap(px(6.)).pl(px(6.)).pr(px(12.)).pt(px(2.)).pb(px(if part.is_some() { 6. } else { 2. })).num(MD).cursor_pointer().reach()
+        div().placed(SharedString::from(format!("challenge-{n}"))).relative().flex().flex_none().items_center().gap(px(6.)).pl(px(6.)).pr(px(12.)).pt(px(2.)).pb(px(if part.is_some() { 6. } else { 2. })).num(MD).cursor(woke_ui::cursors::ROW).reach()
             .text_color(if r.done { DIM } else { FG }).when(here || next, |d| d.bg(ACCENT_SOFT)).when(!here && !next, |d| d.hover(|s| s.bg(PANEL_3)))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.go_to(anchor.clone(), cx)))
             .children(next.then(|| div().placed("next").absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
@@ -192,7 +192,7 @@ impl Body for ChallengesWindow {
         let rows = &s.merged.rows;
         let mut buttons = vec![];
         if !rows.is_empty() { buttons.push(bar(rows.iter().filter(|r| r.done).count(), rows.len())) }
-        buttons.push(icon_button("sync", '\u{f2f1}', says).when(s.reads.is_some(), |d| d.opacity(0.35)).on_click(move |_, _, _| sync.act(Do::Sync)).into_any_element());
+        buttons.push(icon_button("sync", '\u{f2f1}', says).when(s.reads.is_some(), |d| d.opacity(0.35).cursor_default()).on_click(move |_, _, _| sync.act(Do::Sync)).into_any_element());
         buttons.push(icon_button("browser", '\u{f35d}', "Open in your browser").on_click(move |_, _, _| out.act(Do::Browser)).into_any_element());
         Head { title: s.title.clone().map(Into::into), busy: s.reads.is_some(), hotkey: s.hotkey.clone(), keys: vec![("/", "Filter")], buttons, ..Head::default() }
     }

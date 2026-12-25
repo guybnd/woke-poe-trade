@@ -21,6 +21,7 @@ import hungPage from './parts/hung-page.mjs'
 import reads from './parts/reads.mjs'
 import stops from './parts/stops.mjs'
 import others from './parts/windows.mjs'
+import pointers from './parts/pointers.mjs'
 import priceCheck from './parts/price-check.mjs'
 import toolWindows from './parts/tool-windows.mjs'
 import toolbar from './parts/toolbar.mjs'
@@ -46,7 +47,7 @@ import builds from './parts/builds.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...hungPage, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...mapMods, ...itemInfo, ...scanResults, ...sessions, ...smallTools, ...builds, ...atlas, ...ctrlSpace, ...keysAndText]
+export const AREAS = [...stops, ...game, ...keys, ...hungPage, ...others, ...pointers, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...mapMods, ...itemInfo, ...scanResults, ...sessions, ...smallTools, ...builds, ...atlas, ...ctrlSpace, ...keysAndText]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {

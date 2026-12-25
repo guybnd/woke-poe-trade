@@ -41,7 +41,7 @@ pub fn sockets(u: &U, scroll: Option<&ScrollHandle>, w: &mut Window, cx: &mut Ap
     let open = u.s.folds.open(&fold);
     let (free, max) = (free_sockets(i), b.steps[0].item.sockets.max(MAX_SOCKETS));
     let (less, more) = (!i.corrupted && free > 0, !i.corrupted && i.sockets < max);
-    let head = head_bar(div().placed("sockets-head"), LG).when(!open, |d| d.border_color(NONE)).cursor_pointer().reach().hover(|s| s.text_color(GOLD_HI)).on_click(u.click(move || Do::Fold(fold.clone()))).child(caret(open)).child("Socketed").child(grow())
+    let head = head_bar(div().placed("sockets-head"), LG).when(!open, |d| d.border_color(NONE)).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.text_color(GOLD_HI)).on_click(u.click(move || Do::Fold(fold.clone()))).child(caret(open)).child("Socketed").child(grow())
         .child(icon_button("socket-less", '\u{f068}', "Take a free socket off").off(!less).when(less, |d| d.on_click(u.click(|| Do::Sockets(-1)))))
         .child(div().placed("socket-count").px(px(8.)).border_1().border_color(LINE).bg(ca(0, 0.3)).num(SM).text_color(FG).child(format!("{}/{}", i.sockets - free, i.sockets)).tooltip(tip("Sockets in use, of all")))
         .child(icon_button("socket-more", '\u{f067}', format!("Add a socket (up to {max}; most gear has 1 or 2, a Vaal Orb can add one)")).off(!more).when(more, |d| d.on_click(u.click(|| Do::Sockets(1)))));

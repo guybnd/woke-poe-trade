@@ -55,7 +55,7 @@ index 000000000..6ce905709
 +    register_tooltip_mouse_handlers(&active, id, Rc::new(move |w, cx| Some((tip(text.clone(), w, cx), false))), Rc::new(move |w| hitbox.is_hovered(w)), Rc::new(move |w| at.get().contains(&w.mouse_position())), long, None, window);
 +}
 diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
-index e597ea9a8..4b2052436 100644
+index 4c7b7cccd..8853257e9 100644
 --- a/spike/native/vendor/gpui/src/elements/div.rs
 +++ b/spike/native/vendor/gpui/src/elements/div.rs
 @@ -2521,6 +2521,7 @@ impl Interactivity {
@@ -71,7 +71,7 @@ index e597ea9a8..4b2052436 100644
                  }
  
 +                let clicked = !self.click_listeners.is_empty() || self.drag_listener.is_some();
-+                let _used = crate::select::used(clicked, style.mouse_cursor);
++                let _used = crate::select::used(clicked, style.mouse_cursor, bounds, window);
                  self.paint_hover_group_handler(window, cx);
  
                  if style.visibility == Visibility::Hidden {
@@ -88,7 +88,7 @@ index e597ea9a8..4b2052436 100644
                                              self.paint_mouse_listeners(
                                                  hitbox,
                                                  element_state.as_mut(),
-@@ -3565,6 +3574,7 @@ impl Interactivity {
+@@ -3578,6 +3587,7 @@ impl Interactivity {
                      scroll_offset.y += delta_y;
                      scroll_offset.x += delta_x;
                      if *scroll_offset != old_scroll_offset {
@@ -96,6 +96,47 @@ index e597ea9a8..4b2052436 100644
                          cx.notify(current_view);
                      }
                  }
+diff --git a/spike/native/vendor/gpui/src/elements/list.rs b/spike/native/vendor/gpui/src/elements/list.rs
+index 136e31606..701f00b84 100644
+--- a/spike/native/vendor/gpui/src/elements/list.rs
++++ b/spike/native/vendor/gpui/src/elements/list.rs
+@@ -51,6 +51,13 @@ impl List {
+ /// The list state that views must hold on behalf of the list element.
+ #[derive(Clone)]
+ pub struct ListState(Rc<RefCell<StateInner>>);
++/// Not in the published crate: for `scroll_keys`, which outlives a list.
++#[derive(Clone)]
++pub(crate) struct WeakListState(std::rc::Weak<RefCell<StateInner>>);
++impl WeakListState {
++    pub(crate) fn upgrade(&self) -> Option<ListState> { self.0.upgrade().map(ListState) }
++    pub(crate) fn same(&self, other: &Self) -> bool { self.0.ptr_eq(&other.0) }
++}
+ 
+ impl std::fmt::Debug for ListState {
+     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+@@ -753,6 +760,8 @@ impl ListState {
+         self.0.borrow().scrollbar_drag_start_height.is_some()
+     }
+ 
++    pub(crate) fn downgrade(&self) -> WeakListState { WeakListState(Rc::downgrade(&self.0)) }
++
+     /// Set the offset from the scrollbar
+     pub fn set_offset_from_scrollbar(&self, point: Point<Pixels>) {
+         self.0.borrow_mut().set_offset_from_scrollbar(point);
+@@ -1629,11 +1638,13 @@ impl Element for List {
+         let height = bounds.size.height;
+         let scroll_top = prepaint.layout.scroll_top;
+         let hitbox_id = prepaint.hitbox.id;
++        crate::scroll_keys::drawn_list(&self.state, &prepaint.hitbox, bounds, window);
+         let mut accumulated_scroll_delta = ScrollDelta::default();
+         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+             if phase == DispatchPhase::Bubble && hitbox_id.should_handle_scroll(window) {
+                 accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
+                 let pixel_delta = accumulated_scroll_delta.pixel_delta(px(20.));
++                crate::scroll_keys::moved();
+                 list_state.0.borrow_mut().scroll(
+                     &scroll_top,
+                     height,
 diff --git a/spike/native/vendor/gpui/src/elements/text.rs b/spike/native/vendor/gpui/src/elements/text.rs
 index 256119bfd..83ecda1a0 100644
 --- a/spike/native/vendor/gpui/src/elements/text.rs
@@ -202,7 +243,7 @@ index 256119bfd..83ecda1a0 100644
              .with_context(|| format!("failed to paint {text}"))
              .unwrap();
 diff --git a/spike/native/vendor/gpui/src/gpui.rs b/spike/native/vendor/gpui/src/gpui.rs
-index e4f7a9eba..d1a57b4a1 100644
+index 9fbe2397f..65d2b3285 100644
 --- a/spike/native/vendor/gpui/src/gpui.rs
 +++ b/spike/native/vendor/gpui/src/gpui.rs
 @@ -63,6 +63,9 @@ mod util;
@@ -212,41 +253,60 @@ index e4f7a9eba..d1a57b4a1 100644
 +mod cut_off;
 +pub mod scroll_keys;
 +pub mod select;
+ mod outline;
  mod zoom;
  
- #[cfg(feature = "profiler")]
-@@ -153,6 +156,8 @@ pub use text_system::*;
+@@ -154,6 +157,8 @@ pub use text_system::*;
  pub use util::{FutureExt, Timeout};
  pub use view::*;
  pub use window::*;
 +pub use cut_off::set_cut_off_tip;
-+pub use select::{Selectable, clear_selection, selectable, selected_text, set_selection_colour};
++pub use select::{Selectable, clear_selection, has_selection, selectable, selected_text, set_selection_colour};
+ pub use outline::outline_what_is_clicked;
  pub use bars::{Barred, ScrollBars, with_scroll_bars};
  pub use zoom::{Palette, Zoomed, recolored, set_text_scale, text_scale, with_text, zoomed};
- 
 diff --git a/spike/native/vendor/gpui/src/scroll_keys.rs b/spike/native/vendor/gpui/src/scroll_keys.rs
 new file mode 100644
-index 000000000..7842dbcb1
+index 000000000..3d0186840
 --- /dev/null
 +++ b/spike/native/vendor/gpui/src/scroll_keys.rs
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,86 @@
 +//! Not in the published crate: Page Up, Page Down, Home and End scroll, as in the web, when nothing else took
 +//! the key. What scrolls is the part with the keyboard in it, else the one that was pressed in last, else the one
 +//! under the mouse; at its end the one around it.
 +use crate::key_dispatch::DispatchNodeId;
-+use crate::{Bounds, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Window, WindowId, px};
++use crate::{ListState, WeakListState};
++use crate::{Bounds, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Window, WindowId, point, px};
 +use std::cell::{Cell, RefCell};
 +use std::rc::{Rc, Weak};
 +use std::time::Instant;
 +
 +pub(crate) type Offset = Rc<RefCell<Point<Pixels>>>;
++/// What holds how far a part is: a scrolling box, or a `list`, which counts in its rows.
++#[derive(Clone)]
++enum Of { Box(Weak<RefCell<Point<Pixels>>>), List(WeakListState) }
++impl Of {
++    fn same(&self, other: &Of) -> bool {
++        match (self, other) { (Of::Box(a), Of::Box(b)) => a.ptr_eq(b), (Of::List(a), Of::List(b)) => a.same(b), _ => false }
++    }
++    fn is_there(&self) -> bool { match self { Of::Box(o) => o.strong_count() > 0, Of::List(l) => l.upgrade().is_some() } }
++    fn now(&self) -> Option<Pixels> {
++        Some(match self { Of::Box(o) => -o.upgrade()?.borrow().y, Of::List(l) => -l.upgrade()?.scroll_px_offset_for_scrollbar().y })
++    }
++    fn go(&self, to: Pixels) {
++        match self {
++            Of::Box(o) => if let Some(o) = o.upgrade() { o.borrow_mut().y = -to },
++            Of::List(l) => if let Some(l) = l.upgrade() { l.set_offset_from_scrollbar(point(px(0.), -to)) },
++        }
++    }
++}
 +/// Something that scrolls down, as it was last drawn.
-+struct Part { window: WindowId, /** Its place among what may have the keyboard. */ node: Option<DispatchNodeId>, offset: Weak<RefCell<Point<Pixels>>>, hitbox: Hitbox, most: Pixels, high: Pixels }
++struct Part { window: WindowId, /** Its place among what may have the keyboard. */ node: Option<DispatchNodeId>, of: Of, hitbox: Hitbox, most: Pixels, high: Pixels }
 +thread_local! {
 +    /// Those of this frame, an outer one before what is in it.
 +    static PARTS: RefCell<Vec<Part>> = const { RefCell::new(vec![]) };
 +    /// What was pressed in, an outer one first.
-+    static PRESSED: RefCell<Vec<Weak<RefCell<Point<Pixels>>>>> = const { RefCell::new(vec![]) };
++    static PRESSED: RefCell<Vec<Of>> = const { RefCell::new(vec![]) };
 +    static SCROLLED: Cell<Option<Instant>> = const { Cell::new(None) };
 +}
 +
@@ -257,39 +317,41 @@ index 000000000..7842dbcb1
 +/// A new frame of this window.
 +pub(crate) fn begin(window: &Window) {
 +    let id = window.handle.window_id();
-+    PARTS.with_borrow_mut(|p| p.retain(|p| p.window != id && p.offset.strong_count() > 0));
++    PARTS.with_borrow_mut(|p| p.retain(|p| p.window != id && p.of.is_there()));
 +}
 +/// While it's painted, before what is in it.
-+pub(crate) fn drawn(offset: &Offset, hitbox: &Hitbox, most: Pixels, bounds: Bounds<Pixels>, window: &mut Window) {
++pub(crate) fn drawn(offset: &Offset, hitbox: &Hitbox, most: Pixels, bounds: Bounds<Pixels>, window: &mut Window) { add(Of::Box(Rc::downgrade(offset)), hitbox, most, bounds, window) }
++/// The same for a `list`.
++pub(crate) fn drawn_list(state: &ListState, hitbox: &Hitbox, bounds: Bounds<Pixels>, window: &mut Window) { add(Of::List(state.downgrade()), hitbox, state.max_offset_for_scrollbar().y, bounds, window) }
++fn add(of: Of, hitbox: &Hitbox, most: Pixels, bounds: Bounds<Pixels>, window: &mut Window) {
 +    let id = window.handle.window_id();
-+    PARTS.with_borrow_mut(|p| p.push(Part { window: id, node: window.next_frame.dispatch_tree.active_node_id(), offset: Rc::downgrade(offset), hitbox: hitbox.clone(), most, high: bounds.size.height }));
-+    let (of, hitbox) = (Rc::downgrade(offset), hitbox.clone());
++    PARTS.with_borrow_mut(|p| p.push(Part { window: id, node: window.next_frame.dispatch_tree.active_node_id(), of: of.clone(), hitbox: hitbox.clone(), most, high: bounds.size.height }));
++    let hitbox = hitbox.clone();
 +    window.on_mouse_event(move |e: &MouseDownEvent, phase, window, _| if phase.capture() && e.button == MouseButton::Left && hitbox.is_hovered(window) { PRESSED.with_borrow_mut(|p| p.push(of.clone())) });
 +}
 +/// Before the parts hear of a press.
 +pub(crate) fn press(e: &MouseDownEvent) { if e.button == MouseButton::Left { PRESSED.with_borrow_mut(Vec::clear) } }
 +
 +/// The key moves it: false when it isn't one of these, or it's at its end.
-+fn scroll(of: &Weak<RefCell<Point<Pixels>>>, e: &KeyDownEvent) -> bool {
++fn scroll(of: &Of, e: &KeyDownEvent) -> bool {
 +    let m = e.keystroke.modifiers;
 +    if m.control || m.alt || m.platform || m.shift || m.function { return false }
-+    let Some(offset) = of.upgrade() else { return false };
-+    let Some((most, high)) = PARTS.with_borrow(|p| p.iter().rev().find(|p| p.offset.ptr_eq(of)).map(|p| (p.most, p.high))) else { return false };
-+    let now = -offset.borrow().y;
++    let Some((most, high)) = PARTS.with_borrow(|p| p.iter().rev().find(|p| p.of.same(of)).map(|p| (p.most, p.high))) else { return false };
++    let Some(now) = of.now() else { return false };
 +    // A screenful but for a strip of what was there, as Chromium.
 +    let page = (high * 0.875).max(high - px(40.)).max(px(1.));
 +    let to = match e.keystroke.key.as_str() { "pagedown" => now + page, "pageup" => now - page, "home" => px(0.), "end" => most, _ => return false }.clamp(px(0.), most);
 +    if to == now { return false }
-+    offset.borrow_mut().y = -to;
++    of.go(to);
 +    true
 +}
 +/// A key that nothing took, and what the keyboard is in, the outermost first. True when it scrolled something.
 +pub(crate) fn key(e: &KeyDownEvent, path: &[DispatchNodeId], window: &mut Window) -> bool {
 +    let id = window.handle.window_id();
-+    let inside: Vec<_> = PARTS.with_borrow(|p| p.iter().rev().filter(|p| p.window == id && p.node.is_some_and(|n| path.contains(&n))).map(|p| p.offset.clone()).collect());
-+    let pressed: Vec<_> = PRESSED.with_borrow(|w| PARTS.with_borrow(|p| w.iter().rev().filter(|w| p.iter().any(|p| p.window == id && p.offset.ptr_eq(w))).cloned().collect()));
++    let inside: Vec<_> = PARTS.with_borrow(|p| p.iter().rev().filter(|p| p.window == id && p.node.is_some_and(|n| path.contains(&n))).map(|p| p.of.clone()).collect());
++    let pressed: Vec<_> = PRESSED.with_borrow(|w| PARTS.with_borrow(|p| w.iter().rev().filter(|w| p.iter().any(|p| p.window == id && p.of.same(w))).cloned().collect()));
 +    let parts = if !inside.is_empty() { inside } else if !pressed.is_empty() { pressed } else {
-+        PARTS.with_borrow(|p| p.iter().rev().filter(|p| p.window == id && p.hitbox.should_handle_scroll(window)).map(|p| p.offset.clone()).collect())
++        PARTS.with_borrow(|p| p.iter().rev().filter(|p| p.window == id && p.hitbox.should_handle_scroll(window)).map(|p| p.of.clone()).collect())
 +    };
 +    let took = parts.iter().any(|p| scroll(p, e));
 +    if took { window.refresh() }
@@ -297,10 +359,10 @@ index 000000000..7842dbcb1
 +}
 diff --git a/spike/native/vendor/gpui/src/select.rs b/spike/native/vendor/gpui/src/select.rs
 new file mode 100644
-index 000000000..8be2bb75c
+index 000000000..b019a7682
 --- /dev/null
 +++ b/spike/native/vendor/gpui/src/select.rs
-@@ -0,0 +1,291 @@
+@@ -0,0 +1,322 @@
 +//! Not in the published crate: the text of a part drawn by [`selectable`] can be selected with the mouse and
 +//! copied with Ctrl + C, as a page's. A press on a text starts it, a second takes the word, a third the whole
 +//! text; Shift moves the end. It runs over all texts of the part, in the order they are drawn. What is clicked,
@@ -308,7 +370,7 @@ index 000000000..8be2bb75c
 +use crate::elements::TextLayout;
 +use crate::fault::and_then_always;
 +use crate::{
-+    AnyElement, App, Bounds, ClipboardItem, CursorStyle, Element, ElementId, GlobalElementId, Hitbox, HitboxBehavior,
++    AnyElement, AnyWindowHandle, App, Bounds, ClipboardItem, CursorStyle, Element, ElementId, GlobalElementId, Hitbox, HitboxBehavior,
 +    Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
 +    MouseUpEvent, Pixels, Point, SharedString, TextAlign, Window, WindowId, fill, point, px,
 +};
@@ -342,8 +404,11 @@ index 000000000..8be2bb75c
 +struct Place { nth: usize, of: SharedString, at: Range<usize> }
 +#[derive(Clone, Copy, PartialEq)]
 +enum Unit { Letter, Word, Text }
-+struct Selected { window: WindowId, part: GlobalElementId, from: Place, to: Place, unit: Unit, /** The mouse is still down. */ held: bool, texts: Rc<Vec<Text>> }
-+struct Part { id: GlobalElementId, texts: Vec<Text>, /** What is selected of it: from the first to before the second. */ lit: Option<((usize, usize), (usize, usize))> }
++struct Selected { window: WindowId, handle: AnyWindowHandle, /** Its part is in the frame that is being drawn. */ seen: bool, part: GlobalElementId, from: Place, to: Place, unit: Unit, /** The mouse is still down. */ held: bool, texts: Rc<Vec<Text>> }
++struct Part { id: GlobalElementId, texts: Vec<Text>, /** Where things to click, drag or type in are, each in its own zoom. */ used: Vec<(Bounds<Pixels>, f32)>, /** What is selected of it: from the first to before the second. */ lit: Option<((usize, usize), (usize, usize))> }
++/// A part as it was drawn, for what listens to the mouse in it.
++#[derive(Default)]
++struct Drawn { texts: Rc<Vec<Text>>, used: Vec<(Bounds<Pixels>, f32)> }
 +thread_local! {
 +    static NOW: RefCell<Option<Part>> = const { RefCell::new(None) };
 +    /// How many things that are clicked or dragged we're in.
@@ -368,6 +433,10 @@ index 000000000..8be2bb75c
 +    let r = if nth == from.0 { from.1.min(len) } else { 0 }..if nth == to.0 { to.1.min(len) } else { len };
 +    (r.start < r.end).then_some(r)
 +}
++/// Between two letters: a text that was cut off since has others at those bytes.
++fn on_letters(text: &str, r: Range<usize>) -> Range<usize> { text.floor_char_boundary(r.start)..text.floor_char_boundary(r.end) }
++/// An icon is drawn as a letter of its own font, and is no text.
++fn is_icon(text: &str) -> bool { text.chars().all(|c| c.is_whitespace() || ('\u{e000}'..='\u{f8ff}').contains(&c)) }
 +/// What Ctrl + C would copy, if anything is selected.
 +pub fn selected_text() -> Option<String> {
 +    SELECTED.with_borrow(|s| {
@@ -377,7 +446,7 @@ index 000000000..8be2bb75c
 +        let mut last: Option<Bounds<Pixels>> = None;
 +        for (nth, t) in s.texts.iter().enumerate() {
 +            let shown = t.layout.text();
-+            let Some(r) = of_text(ends, nth, shown.len()) else { continue };
++            let Some(r) = of_text(ends, nth, shown.len()).map(|r| on_letters(&shown, r)) else { continue };
 +            // A name that was cut off is copied whole.
 +            let words = if shown == *t.whole { &shown[r] } else if r == (0..shown.len()) { &t.whole[..] } else { shown[r].trim_end_matches('…') };
 +            let here = t.layout.bounds();
@@ -392,11 +461,20 @@ index 000000000..8be2bb75c
 +        Some(out).filter(|t| !t.trim().is_empty())
 +    })
 +}
-+/// Nothing is selected any more.
-+pub fn clear_selection(window: &mut Window) { if SELECTED.take().is_some() { window.refresh() } }
++/// Whether something is selected in this window.
++pub fn has_selection(window: &Window) -> bool { SELECTED.with_borrow(|s| s.as_ref().is_some_and(|s| s.window == window.handle.window_id())) && selected_text().is_some() }
++/// Nothing is selected any more, in whichever window it was.
++pub fn clear_selection(cx: &mut App) {
++    let Some(was) = SELECTED.take() else { return };
++    cx.defer(move |cx| { let _ = was.handle.update(cx, |_, window, _| window.refresh()); });
++}
++/// A new frame of this window.
++pub(crate) fn begin(window: &Window) { SELECTED.with_borrow_mut(|s| if let Some(s) = s.as_mut().filter(|s| s.window == window.handle.window_id()) { s.seen = false }) }
++/// It is drawn: what was selected goes with a part that is no longer there.
++pub(crate) fn end(window: &Window) { SELECTED.with_borrow_mut(|s| if s.as_ref().is_some_and(|s| s.window == window.handle.window_id() && !s.seen) { *s = None }) }
 +/// Before the parts hear of a press: it ends what was selected, but not a right-click, nor Shift.
-+pub(crate) fn press(e: &MouseDownEvent, window: &mut Window) {
-+    if e.button == MouseButton::Left && !e.modifiers.shift { clear_selection(window) }
++pub(crate) fn press(e: &MouseDownEvent, cx: &mut App) {
++    if e.button == MouseButton::Left && !e.modifiers.shift { clear_selection(cx) }
 +}
 +/// A key that nothing took. True when it copied.
 +pub(crate) fn key(e: &KeyDownEvent, window: &Window, cx: &mut App) -> bool {
@@ -410,9 +488,12 @@ index 000000000..8be2bb75c
 +
 +/// While this lives, what is painted is something to click, drag or type in.
 +pub(crate) struct Used(bool);
-+pub(crate) fn used(clicked: bool, cursor: Option<CursorStyle>) -> Used {
++pub(crate) fn used(clicked: bool, cursor: Option<CursorStyle>, bounds: Bounds<Pixels>, window: &Window) -> Used {
 +    let yes = clicked || cursor.is_some_and(|c| c != CursorStyle::Arrow);
-+    if yes { USED.set(USED.get() + 1) }
++    if yes {
++        USED.set(USED.get() + 1);
++        NOW.with_borrow_mut(|n| if let Some(part) = n { part.used.push((bounds.intersect(&window.content_mask().bounds), window.zoom())) });
++    }
 +    Used(yes)
 +}
 +impl Drop for Used { fn drop(&mut self) { if self.0 { USED.set(USED.get() - 1) } } }
@@ -455,7 +536,7 @@ index 000000000..8be2bb75c
 +}
 +/// A text is about to be painted: it's noted, and what is selected of it lit.
 +pub(crate) fn paint(whole: &str, layout: &TextLayout, bounds: Bounds<Pixels>, window: &mut Window) {
-+    if USED.get() > 0 { return }
++    if USED.get() > 0 || is_icon(whole) { return }
 +    let align = window.text_style().text_align;
 +    let lit = NOW.with_borrow_mut(|now| {
 +        let part = now.as_mut()?;
@@ -494,13 +575,17 @@ index 000000000..8be2bb75c
 +        let Some(id) = id.cloned() else { return self.child.paint(window, cx) };
 +        let win = window.handle.window_id();
 +        let lit = SELECTED.with_borrow(|s| s.as_ref().filter(|s| s.window == win && s.part == id).map(Selected::ends));
-+        let mut was = NOW.replace(Some(Part { id: id.clone(), texts: vec![], lit }));
++        if lit.is_some() { SELECTED.with_borrow_mut(|s| if let Some(s) = s { s.seen = true }) }
++        // Before what is in it: of those that hear a press the last goes first, so a thing in it can keep it.
++        let drawn = Rc::new(RefCell::new(Drawn::default()));
++        listen(id.clone(), hitbox.clone(), drawn.clone(), window);
++        let mut was = NOW.replace(Some(Part { id: id.clone(), texts: vec![], used: vec![], lit }));
 +        let used = USED.replace(0);
-+        let mut texts = vec![];
-+        and_then_always(&mut was, |_| { self.child.paint(window, cx); texts = NOW.take().map_or(vec![], |p| { debug_assert!(p.id == id); p.texts }) }, |was| { NOW.set(was.take()); USED.set(used) });
++        let (mut texts, mut taken) = (vec![], vec![]);
++        and_then_always(&mut was, |_| { self.child.paint(window, cx); if let Some(p) = NOW.take() { debug_assert!(p.id == id); (texts, taken) = (p.texts, p.used) } }, |was| { NOW.set(was.take()); USED.set(used) });
 +        let texts = Rc::new(texts);
 +        if lit.is_some() && follow(&texts) { window.defer(cx, |window, _| window.refresh()) }
-+        listen(id, hitbox.clone(), texts, window);
++        *drawn.borrow_mut() = Drawn { texts, used: taken };
 +    }
 +}
 +/// The texts as they are now. True when what is selected stands elsewhere among them, or is gone.
@@ -509,7 +594,9 @@ index 000000000..8be2bb75c
 +        let Some(sel) = s else { return false };
 +        let find = |p: &Place| {
 +            if texts.get(p.nth).is_some_and(|t| t.whole == p.of) { return Some(p.nth) }
-+            texts.iter().enumerate().filter(|(_, t)| t.whole == p.of).map(|(n, _)| n).min_by_key(|n| n.abs_diff(p.nth))
++            // Of several that say the same nobody knows which it was.
++            let mut same = texts.iter().enumerate().filter(|(_, t)| t.whole == p.of).map(|(n, _)| n);
++            same.next().filter(|_| same.next().is_none())
 +        };
 +        let (Some(from), Some(to)) = (find(&sel.from), find(&sel.to)) else { *s = None; return true };
 +        let moved = (from, to) != (sel.from.nth, sel.to.nth);
@@ -523,26 +610,28 @@ index 000000000..8be2bb75c
 +    let i = letter_at(&t.layout, t.align, at * (zoom / t.zoom) - t.layout.bounds().origin, unit == Unit::Word);
 +    Place { nth, of: t.whole.clone(), at: match unit { Unit::Letter => i..i, Unit::Word => word_and_space(&shown, i), Unit::Text => 0..shown.len() } }
 +}
-+fn listen(id: GlobalElementId, hitbox: Hitbox, texts: Rc<Vec<Text>>, window: &mut Window) {
-+    let win = window.handle.window_id();
++fn listen(id: GlobalElementId, hitbox: Hitbox, drawn: Rc<RefCell<Drawn>>, window: &mut Window) {
++    let (win, handle) = (window.handle.window_id(), window.handle);
 +    let ours = { let id = id.clone(); move |s: &Selected| s.window == win && s.part == id };
 +    window.on_mouse_event({
-+        let (texts, ours) = (texts.clone(), ours.clone());
-+        // Last of all: a thing in it that takes the press has it.
++        let (drawn, ours) = (drawn.clone(), ours.clone());
 +        move |e: &MouseDownEvent, phase, window, _| {
 +            if !phase.bubble() || e.button != MouseButton::Left || !hitbox.is_hovered(window) { return }
 +            let zoom = window.zoom();
++            let drawn = drawn.borrow();
++            let texts = &drawn.texts;
++            if drawn.used.iter().any(|(b, z)| b.contains(&(e.position * (zoom / z)))) { return }
 +            if e.modifiers.shift {
-+                let Some(nth) = nearest(&texts, e.position, zoom) else { return };
-+                let turned = SELECTED.with_borrow_mut(|s| s.as_mut().filter(|s| ours(s)).map(|s| { (s.to, s.held) = (place(&texts, nth, e.position, zoom, s.unit), true) }).is_some());
++                let Some(nth) = nearest(texts, e.position, zoom) else { return };
++                let turned = SELECTED.with_borrow_mut(|s| s.as_mut().filter(|s| ours(s)).map(|s| { (s.to, s.held) = (place(texts, nth, e.position, zoom, s.unit), true) }).is_some());
 +                if turned { window.refresh() }
 +                return
 +            }
 +            // A little beside its first letter counts too.
 +            let Some(nth) = texts.iter().rposition(|t| { let s = t.seen; s.size.width > px(0.) && s.size.height > px(0.) && s.dilate(px(4.)).contains(&(e.position * (zoom / t.zoom))) }) else { return };
 +            let unit = match e.click_count { 0 | 1 => Unit::Letter, 2 => Unit::Word, _ => Unit::Text };
-+            let at = place(&texts, nth, e.position, zoom, unit);
-+            SELECTED.set(Some(Selected { window: win, part: id.clone(), from: at.clone(), to: at, unit, held: true, texts: texts.clone() }));
++            let at = place(texts, nth, e.position, zoom, unit);
++            SELECTED.set(Some(Selected { window: win, handle, seen: true, part: id.clone(), from: at.clone(), to: at, unit, held: true, texts: texts.clone() }));
 +            window.refresh();
 +        }
 +    });
@@ -551,13 +640,15 @@ index 000000000..8be2bb75c
 +        move |e: &MouseMoveEvent, phase, window, cx| {
 +            if !phase.capture() { return }
 +            let zoom = window.zoom();
++            let drawn = drawn.borrow();
++            let texts = &drawn.texts;
 +            // Let go outside the window, or it became a drag of something else.
 +            let through = e.pressed_button != Some(MouseButton::Left) || cx.has_active_drag();
 +            let turned = SELECTED.with_borrow_mut(|s| {
 +                let Some(s) = s.as_mut().filter(|s| s.held && ours(s)) else { return false };
 +                if through { s.held = false; return false }
-+                let Some(nth) = nearest(&texts, e.position, zoom) else { return false };
-+                let to = place(&texts, nth, e.position, zoom, s.unit);
++                let Some(nth) = nearest(texts, e.position, zoom) else { return false };
++                let to = place(texts, nth, e.position, zoom, s.unit);
 +                std::mem::replace(&mut s.to, to.clone()) != to
 +            });
 +            if turned { window.refresh() }
@@ -589,34 +680,45 @@ index 000000000..8be2bb75c
 +        let word = |at| &t[word_at(t, at)];
 +        assert_eq!([word(1), word(2), word(3), word(5), word(7), word(8), word(9), word(13), word(14), word(26), word(31), word(99)], ["45", "45", "%", "to", "  ", "  ", "Fire", "-", "Resistance", "1.5", "it's", "it's"]);
 +        assert_eq!([&t[word_and_space(t, 5)], &t[word_and_space(t, 9)], &t[word_and_space(t, 26)]], ["to  ", "Fire", "1.5 "]);
++        assert_eq!([on_letters("Hea…", 0..5), on_letters("철퇴", 1..3), on_letters("abc", 1..3)], [0..3, 0..3, 1..3]);
++        assert_eq!([is_icon("\u{f00c}"), is_icon("1c"), is_icon("\u{f00c} Sold")], [true, false, false]);
 +        assert_eq!((word_at("", 0), of_text(((1, 2), (3, 4)), 2, 9), of_text(((1, 2), (3, 4)), 3, 9), of_text(((1, 2), (1, 2)), 1, 9)), (0..0, Some(0..9), Some(0..4), None));
 +    }
 +}
 diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
-index a7096ebe9..bbe080042 100644
+index 832bf91a6..ac0f8969a 100644
 --- a/spike/native/vendor/gpui/src/window.rs
 +++ b/spike/native/vendor/gpui/src/window.rs
-@@ -4533,6 +4533,8 @@ impl Window {
+@@ -4315,6 +4315,7 @@ impl Window {
+                 self.glyph_cache.clear();
+             }
+             self.draw_roots(cx);
++            crate::select::end(self);
+             #[cfg(feature = "profiler")]
+             {
+                 let viewport_size = self.viewport_size;
+@@ -4533,6 +4534,9 @@ impl Window {
          self.invalidator.set_phase(DrawPhase::Prepaint);
          self.tooltip_bounds.take();
          self.tooltip_takes_wheel = false;
 +        crate::cut_off::begin();
 +        crate::scroll_keys::begin(self);
++        crate::select::begin(self);
  
          self.a11y.sync_active_flag();
          if self.a11y.is_active() {
-@@ -7117,6 +7119,10 @@ impl Window {
+@@ -7117,6 +7121,10 @@ impl Window {
              return;
          }
  
 +        if let Some(press) = event.downcast_ref::<crate::MouseDownEvent>() {
 +            crate::scroll_keys::press(press);
-+            crate::select::press(press, self);
++            crate::select::press(press, cx);
 +        }
          let mut mouse_listeners = mem::take(&mut self.rendered_frame.mouse_listeners);
  
          // Capture phase, events bubble from back to front. Handlers for this phase are used for
-@@ -7420,6 +7426,13 @@ impl Window {
+@@ -7420,6 +7428,13 @@ impl Window {
              return;
          }
  

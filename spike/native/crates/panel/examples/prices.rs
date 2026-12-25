@@ -25,6 +25,7 @@ use woke_panel::related::{CARD_GAP, Folds, Side as SideList};
 
 use woke_price::filters::{Check, Options, create_presets};
 use woke_price::tables::Tables;
+use woke_ui::look;
 use woke_ui::theme::*;
 
 const DAY: f64 = 86_400_000.;
@@ -33,6 +34,8 @@ const POE1_NOW: f64 = 1_796_320_800_000.; // 2026-12-03 18:00 UTC
 const POE2_NOW: f64 = 1_796_666_400_000.; // 2026-12-07 18:00 UTC
 
 /// As testing/e2e/merc-warrant.spec.ts writes one: the parser's format, not a copy from the game.
+/// A belt as Guy checked one, with a Mage's Legacy of its own.
+const BELT: &str = "Item Class: Belts\r\nRarity: Rare\r\nDoom Hold\r\nOrnate Belt\r\n--------\r\nItem Level: 79\r\n--------\r\n{ Prefix Modifier \"Rotund\" (Tier: 2) \u{2014} Life }\r\n+150(150-174) to maximum Life\r\n{ Fractured Suffix Modifier \"of Blood\" (Tier: 1) }\r\n18(15-20)% increased bonuses gained from right Equipped Ring (fractured)\r\n{ Suffix Modifier \"of Blood\" (Tier: 1) }\r\nLegacy of Topaz(Amethyst-Topaz)\r\n--------\r\nFractured Item\r\n";
 const WARRANT: &str = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\n--------\nDetermination\n--------\nDash";
 
 /// Long lines and one of two rows. Written by hand in the game's format, not a copy from it.
@@ -333,20 +336,21 @@ impl Shop {
 
 /// The window's inside, or bare ground for what floats beside it.
 struct Stage { parts: Vec<Part>, inside: bool }
-enum Part { Row(f32, Vec<AnyView>), View(AnyView), Window(AnyView), Wide(AnyView, f32), Stack(About, f64), Text(String) }
+enum Part { Row(f32, Vec<AnyView>), /** Checks and their lists, in the price check's colours. */ Checks(f32, Vec<AnyView>), View(AnyView), Window(AnyView), Wide(AnyView, f32), Stack(About, f64), Text(String) }
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let parts: Vec<AnyElement> = self.parts.iter().map(|p| match p {
             Part::View(v) => v.clone().into_any_element(),
             Part::Row(gap, of) => div().flex().items_start().h_full().gap(px(*gap)).children(of.iter().cloned()).into_any_element(),
-            Part::Window(v) => div().w(px(woke_panel::WIDTH)).h_full().child(v.clone()).into_any_element(),
-            Part::Wide(v, width) => div().w(px(*width)).h_full().child(v.clone()).into_any_element(),
+            Part::Checks(gap, of) => look::check(1., div().flex().items_start().h_full().gap(px(*gap)).children(of.iter().cloned())).into_any_element(),
+            Part::Window(v) => div().w(px(woke_panel::WIDTH)).h_full().child(look::check(1., v.clone())).into_any_element(),
+            Part::Wide(v, width) => div().w(px(*width)).h_full().child(look::check(1., v.clone())).into_any_element(),
             Part::Stack(a, n) => stack_value(a, *n).unwrap_or_else(|| div().child("no stack line").into_any_element()),
             Part::Text(t) => div().num(XS).text_color(FAINT).my(px(6.)).children(t.lines().map(|l| div().child(l.to_string()))).into_any_element(),
         }).collect();
         let ground = div().size_full().bg(rgb(0x30363c)).text_color(FG).font_family("Inter");
         if self.inside {
-            ground.child(div().w(px(woke_panel::WIDTH)).h_full().overflow_hidden().bg(PANEL_SOLID).px(px(28.)).py(px(12.)).children(parts))
+            ground.child(look::check(1., div().w(px(woke_panel::WIDTH)).h_full().overflow_hidden().bg(PANEL_SOLID).px(px(28.)).py(px(12.)).children(parts)))
         } else {
             ground.p(px(20.)).flex().flex_wrap().items_start().content_start().gap(px(24.)).children(parts)
         }
@@ -801,6 +805,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("frame-tour-mods", false, armour.clone(), Site::Listed, "Covens", &["search", "tour"]), ("frame-tour-listings", false, armour.clone(), Site::Listed, "Covens", &["search", "tour", "later:next"]),
         ("frame-tour-ninja", true, own("Orb of Annulment", "10/20"), Site::Offers, "Forbidden Rites", &["tour"]),
         ("add-build", false, armour.clone(), Site::Listed, "Covens", &["later:type="]), ("add-build-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["later:type="]),
+        ("add-legacy-poe2", true, BELT.into(), Site::Listed, "Forbidden Rites", &["later:type=lega"]), ("add-legacy-in-poe2", true, BELT.into(), Site::Listed, "Forbidden Rites", &["later:add=legacy ruby"]),
         ("ties-menu", false, armour.clone(), Site::Listed, "Covens", &["search", "later:item-menu=0"]), ("flash-add", false, armour.clone(), Site::Listed, "Covens", &["later:flash=add-mod"]),
         ("odd-quest", false, read("quest-items/baleful-gem"), Site::Empty, "Covens", &[]), ("odd-quest-poe2", true, read("quest-items/poe2-sacrificial-heart"), Site::Empty, "Forbidden Rites", &[]),
         ("odd-quest-none", false, "Item Class: Quest Items\r\nRarity: Quest\r\nBrand New Relic\r\n--------\r\n".into(), Site::Empty, "Covens", &[]),
@@ -932,7 +937,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             }
             if name == "side-said" { list.update(cx, |l, cx| l.say("Watching Kaom's Heart".into(), Some(std::rc::Rc::new(|_| {})), cx)) }
             let list: AnyView = list.into();
-            (vec![Part::Row(0., if right { vec![list, window] } else { vec![window, list] })], false)
+            (vec![Part::Checks(0., if right { vec![list, window] } else { vec![window, list] })], false)
         }));
     }
     // The instant card with its lists.
@@ -959,7 +964,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
         add(name, (960., height), 2500, Box::new(move |_, cx| {
             let lists = items.iter().map(|i| side(made(&shop, i), &kept, false, cx).into()).collect();
-            (vec![Part::Row(20., lists)], false)
+            (vec![Part::Checks(20., lists)], false)
         }));
     }
 

@@ -42,7 +42,8 @@ impl NetWorth {
         let mut list: Vec<Sale> = woke_sessions::saved::rows(v["sales"].take());
         // Only a tooltip needs the whole item.
         if !looked { for s in &mut list { s.tip = None } }
-        b.sales = Sales { list: Arc::new(list), read_at: v["readAt"].as_f64().map(|n| n as i64), known: true, reading: b.sales.reading, error: serde_json::from_value(v["error"].take()).ok().flatten() };
+        let old = &b.sales.list;
+        b.sales = Sales { list: if ***old == list { old.clone() } else { Arc::new(list.into()) }, read_at: v["readAt"].as_f64().map(|n| n as i64), known: true, reading: b.sales.reading, error: serde_json::from_value(v["error"].take()).ok().flatten() };
         if b.full.is_some() { self.value(cx) }
         if self.runs().is_some_and(|r| r.live.is_some()) && self.has_points() { self.run_glance(cx) }
         self.show(cx);
@@ -82,7 +83,8 @@ impl NetWorth {
         // Not read yet: it goes on top of what the file has.
         f.listed.update(cx, move |l| *l = if l.0.read_at > new.0.read_at && l.0.league == new.0.league { l.clone() } else { Shared(Arc::new(l.0.merge(&new.0.league, listed::Read { at: new.0.read_at, listings: new.0.listings.clone(), more: new.0.more }))) });
         if let Some(b) = self.books.first_mut().filter(|b| !b.poe2) { b.small.up.update(cx, move |x| *x = Some(glance.clone())); }
-        self.value(cx);
+        // PoE 2's come with a sync, and are summed with it.
+        if !self.books.first().is_some_and(|b| b.poe2) { self.value(cx) }
     }
     /// `quiet`: by itself, so it makes way for a price check.
     pub(super) fn ask_listed(&mut self, quiet: bool, cx: &mut Cx<Self>) {

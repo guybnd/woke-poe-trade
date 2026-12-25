@@ -22,6 +22,7 @@
 //! the on-screen reads: see `reads` below and tools/reads/run.mjs.
 //! It takes the keyboard and mouse: only for a machine nobody is using.
 mod eye;
+mod pointer;
 use eye::Eye;
 #[allow(dead_code)]
 mod shot;
@@ -136,7 +137,7 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                 let held = |k: VIRTUAL_KEY| GetKeyState(k.0 as i32) < 0;
                 let name = match vk {
                     VK_CONTROL | VK_MENU | VK_SHIFT => return LRESULT(0),
-                    VK_RETURN => "Enter".into(), VK_UP => "Up".into(), VK_ESCAPE => "Esc".into(), VK_LEFT => "Left".into(), VK_RIGHT => "Right".into(),
+                    VK_RETURN => "Enter".into(), VK_UP => "Up".into(), VK_ESCAPE => "Esc".into(), VK_LEFT => "Left".into(), VK_RIGHT => "Right".into(), VK_HOME => "Home".into(), VK_END => "End".into(),
                     _ => char::from_u32(vk.0 as u32).map_or("?".into(), |c| c.to_string()),
                 };
                 let mut line = format!("{}{name}", if held(VK_CONTROL) { "Ctrl+" } else { "" });
@@ -1240,6 +1241,7 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
             }
             "wheel" => mouse(MOUSEEVENTF_WHEEL, n[0]),
             "under" => told = under(),
+            "pointer" => told = pointer::now(),
             "drag" => {
                 go(n[0], n[1]);
                 mouse(MOUSEEVENTF_LEFTDOWN, 0);

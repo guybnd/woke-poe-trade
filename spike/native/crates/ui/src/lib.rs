@@ -1,5 +1,6 @@
 //! The parts every screen is built from: look, art, fields, buttons.
 pub mod art;
+pub mod cursors;
 pub mod kept;
 pub mod look;
 pub mod parts;
@@ -31,4 +32,6 @@ pub fn init(assets: &Path, cx: &mut App) {
     gpui::set_fault_view(widgets::fault);
     gpui::set_cut_off_tip(widgets::whole_tip);
     gpui::set_selection_colour(theme::ca(0xd4a64a, 0.35));
+    // Today's: `outline: 1px solid color-mix(--w-gold 75%)`.
+    gpui::outline_what_is_clicked(Some(gpui::Rgba { a: 0.75, ..theme::GOLD }.into()));
 }

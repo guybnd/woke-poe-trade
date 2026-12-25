@@ -276,7 +276,7 @@ impl Body for BuildsWindow {
             buttons: vec![
                 icon_button("import", '\u{f56f}', "Import a build link (pobb.in, poe.ninja, maxroll…) or PoB code").when(self.importing, |d| d.text_color(ACCENT)).on_click(cx.listener(|this, _, w, cx| this.import_box(!this.importing, w, cx))).into_any_element(),
                 sorts.into_any_element(),
-                icon_button("reload", '\u{f2f1}', "Reload builds folder").when(loading, |d| d.opacity(0.45)).on_click(move |_, _, _| feature.act(Do::Refresh { anew: false })).into_any_element(),
+                icon_button("reload", '\u{f2f1}', "Reload builds folder").when(loading, |d| d.opacity(0.45).cursor_default()).on_click(move |_, _, _| feature.act(Do::Refresh { anew: false })).into_any_element(),
             ], ..Head::default()
         }
     }
@@ -365,7 +365,7 @@ impl BuildsWindow {
         let (off, focused) = (s.importing || self.link.read(cx).text().trim().is_empty(), self.link.read(cx).is_focused(w));
         div().placed("import-box").flex().items_center().gap(px(4.)).capture_action(cx.listener(|this, _: &Paste, _, cx| this.paste(cx)))
             .child(well(focused).flex().flex_1().min_w_0().items_center().gap(px(6.)).h(woke_ui::look::tall(26.)).px(px(8.)).child(icon('\u{f0c1}', XS).text_color(FAINT)).child(div().flex_1().min_w_0().child(self.link.clone())))
-            .child(button("import-go").when(off, |d| d.opacity(0.5)).child(if s.importing { "…" } else { "Import" }).on_click(cx.listener(|this, _, _, cx| this.import(cx))))
+            .child(button("import-go").when(off, |d| d.opacity(0.5).cursor_default()).child(if s.importing { "…" } else { "Import" }).on_click(cx.listener(|this, _, _, cx| this.import(cx))))
             .into_any_element()
     }
 }

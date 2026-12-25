@@ -55,6 +55,7 @@ mod legacies;
 mod row;
 mod row_parts;
 pub mod ties;
+mod tables;
 mod tier_tip;
 mod slider;
 mod valdo_strip;

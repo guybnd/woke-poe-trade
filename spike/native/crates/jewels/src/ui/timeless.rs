@@ -357,11 +357,11 @@ fn timeless_foot(s: &Rc<Setup>, table: Option<&Table>, rows: &[Seed], u: &U, w: 
     let clear = on(move |(), _: &mut Window, _: &mut App| me.feature.act(Do::Change(of.put(Vec::clear))));
     let title = s.clone();
     let save = save_mark(u, !batch.is_empty(), &ask, Rc::new(move || title.title()), cx);
-    let trade = icon_button("trade-site", '\u{f35d}', format!("Open the trade site with the top {} seeds", batch.len())).text_color(GOLD).map(|d| if batch.is_empty() { d.opacity(0.4) } else { let u = u.clone(); d.on_click(move |_, _, cx| u.search(&ask, cx)) });
+    let trade = icon_button("trade-site", '\u{f35d}', format!("Open the trade site with the top {} seeds", batch.len())).text_color(GOLD).map(|d| if batch.is_empty() { d.opacity(0.4).cursor_default() } else { let u = u.clone(); d.on_click(move |_, _, cx| u.search(&ask, cx)) });
     let told = format!("One trade search for the cheapest listing of each{}", if scope.conquerors.len() > 1 { ". Pick a conqueror to look up 30 at once" } else { "" });
     let can = !a.busy && !a.seeds.is_empty();
     let (label, me, seeds) = (SharedString::from(a.label), u.clone(), a.seeds);
-    let price = primary("price").min_w(px(70.)).tooltip(tip(told)).map(|d| if !can { d.opacity(0.5) } else { d.on_click(move |_, _, cx| if me.s.league.is_none() { me.note("Pick a league in the settings first", cx) } else { me.feature.act(Do::Seeds(scope.clone(), seeds.clone())) }) }).children(word(|| label.clone())).child(label.clone());
+    let price = primary("price").min_w(px(70.)).tooltip(tip(told)).map(|d| if !can { d.opacity(0.5).cursor_default() } else { d.on_click(move |_, _, cx| if me.s.league.is_none() { me.note("Pick a league in the settings first", cx) } else { me.feature.act(Do::Seeds(scope.clone(), seeds.clone())) }) }).children(word(|| label.clone())).child(label.clone());
     let max = max_box("max-div", s.max_div, super::set_max(u, Some("timeless")), u, w, cx);
     div().flex().flex_none().flex_col().gap(px(4.)).child(bar_of(vec![]).child(max).child(grow()).child(clear_button(!s.wants.is_empty(), clear)).children(save).child(trade).child(price))
         .children(a.failed.map(|t| div().placed("foot-warn").flex().items_center().gap(px(5.)).body(SM).text_color(BAD_FG).child(icon('\u{f06a}', SM)).child(t))).into_any_element()

@@ -5,6 +5,7 @@
 //! app hands every value over as it is there; what can't be read counts as the
 //! default, as on the page.
 use crate::art::Set;
+use crate::parts::look::{PANEL_2, PANEL_3};
 use crate::theme::*;
 use gpui::{App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement, LayoutId, MouseMoveEvent, Palette, Pixels, RenderImage, Rgba, Styled as _, Window, Zoomed, recolored, zoomed};
 use serde_json::Value;
@@ -174,15 +175,37 @@ fn frame_colors(own: Colors, fade: f32) -> Vec<(Rgba, Rgba)> {
 }
 
 /// A window of the app at its size, letting the game through as picked.
-pub fn window(zoom: f32, child: impl IntoElement) -> Surface { Surface { zoom, frame: false, panel: false, child: None, make: Some(child.into_any_element()), parts: 0..0 } }
+pub fn window(zoom: f32, child: impl IntoElement) -> Surface { Surface { zoom, frame: false, panel: false, check: false, child: None, make: Some(child.into_any_element()), parts: 0..0 } }
 /// A tool's window: quiet words are lighter on its stone floor than elsewhere, and what scrolls in it has the game's bar (poe-content.css).
 pub fn panel(zoom: f32, child: impl IntoElement) -> Surface { Surface { panel: true, ..window(zoom, gpui::with_scroll_bars(Rc::new(GameBars), child)) } }
+/// The price check and the lists beside it: stronger words and lines than elsewhere, as it's read in a hurry over the game (theme.css, "Warm stone").
+pub fn check(zoom: f32, child: impl IntoElement) -> Surface { Surface { check: true, ..window(zoom, child) } }
 /// The same for the dock, which also wears the player's own colours.
 pub fn frame(zoom: f32, child: impl IntoElement) -> Surface { Surface { frame: true, ..window(zoom, child) } }
 
-pub struct Surface { zoom: f32, frame: bool, panel: bool, make: Option<gpui::AnyElement>, child: Option<Zoomed>, parts: std::ops::Range<usize> }
+pub struct Surface { zoom: f32, frame: bool, panel: bool, check: bool, make: Option<gpui::AnyElement>, child: Option<Zoomed>, parts: std::ops::Range<usize> }
 /// Dim and faint words in a window.
 const QUIET: [(Rgba, Rgba); 2] = [(DIM, c(0xbcae95)), (FAINT, c(0x8d7e67))];
+/// The price check's words, for a colour that is mixed with them.
+pub const CHECK_FG: Rgba = c(0xf2ebde);
+/// How strong the accent and the two trend colours are drawn as a ground, a line or a glow.
+const TINTS: [f32; 11] = [0.04, 0.1, 0.12, 0.14, 0.3, 0.35, 0.45, 0.55, 0.6, 0.7, 0.75];
+/// The colours the price check has of its own, by the ones it is written in.
+fn check_colors(fade: f32) -> Vec<(Rgba, Rgba)> {
+    let faded = |of: Rgba, a: f32| Rgba { a, ..of };
+    let strong = [(ACCENT, c(0xe3b75f)), (FG, CHECK_FG), (DIM, c(0xbdb3a3)), (FAINT, c(0x958a7a)), (UP, c(0x7fcf90)), (DOWN, c(0xef8474))];
+    let mut all = vec![
+        (ACCENT_SOFT, ca(0xe3b75f, 0.14)), (LINE, c(0x40372a)), (LINE_SOFT, c(0x2b251c)), (LINE_STRONG, c(0x5a4c39)),
+        (PANEL_SOLID, see_through(c(0x0f0d0a), fade)), (PANEL_2, see_through(c(0x1a1713), fade)), (PANEL_3, c(0x27221b)), (c(0x7fb2e5), c(0x93c1e4)),
+        // What the parts shared with the tools' windows call dim and faint.
+        (crate::parts::look::DIM, c(0xbdb3a3)), (crate::parts::look::FAINT, c(0x958a7a)),
+    ];
+    all.extend(strong);
+    all.extend(strong.into_iter().flat_map(|(of, to)| TINTS.map(|a| (faded(of, a), faded(to, a)))).filter(|(of, _)| *of != ACCENT_SOFT));
+    if fade < 1. { all.extend(surfaces(fade).into_iter().filter(|(of, _)| ![PANEL_SOLID, PANEL_2].contains(of))) }
+    all
+}
+thread_local! { static CHECK: RefCell<Option<(f32, Rc<Palette>)>> = const { RefCell::new(None) }; }
 thread_local! { /** A window's colours, by how much of the game they let through. */ static PANEL: RefCell<Option<(f32, Rc<Palette>)>> = const { RefCell::new(None) }; }
 
 /// How wide a scroll bar is in a window, for what stands over a list and lines up with it.
@@ -200,6 +223,12 @@ impl gpui::ScrollBars for GameBars {
 }
 impl Surface {
     fn palette(&self, solid: bool) -> Option<Rc<Palette>> {
+        if self.check { return Some(CHECK.with_borrow_mut(|had| {
+            let fade = if solid { 1. } else { now().opacity / 100. };
+            // Tooltips belong to no window: they keep the usual colours.
+            if had.as_ref().is_none_or(|h| h.0 != fade) { *had = Some((fade, Rc::new(Palette::new(check_colors(fade)).not_in_tooltips()))) }
+            had.as_ref().expect("made").1.clone()
+        })) }
         if self.panel { return Some(PANEL.with_borrow_mut(|had| {
             let fade = if solid { 1. } else { now().opacity / 100. };
             if had.as_ref().is_none_or(|h| h.0 != fade) { *had = Some((fade, Rc::new(Palette::new(QUIET.into_iter().chain(if fade < 1. { surfaces(fade) } else { vec![] }))))) }
@@ -333,6 +362,18 @@ mod tests {
         let dim = of(DIM);
         assert_eq!([dim.r, dim.g, dim.b].map(|v| (v * 255.).round()), [152., 159., 166.]);
         assert_eq!(read(&[("woke.appColors", r##"{"accent":"red","panel":"#0e131a","fg":"#e3eaf2"}"##)]).colors, None);
+    }
+    #[test]
+    fn the_price_check_has_its_own_colours() {
+        for fade in [1., 0.5] {
+            let all = check_colors(fade);
+            let of = |from: Rgba| all.iter().find(|a| a.0 == from).unwrap().1;
+            assert_eq!([ACCENT, FG, DIM, LINE, PANEL_3].map(of), [0xe3b75f, 0xf2ebde, 0xbdb3a3, 0x40372a, 0x27221b].map(c));
+            assert_eq!((of(ACCENT_SOFT), of(PANEL_SOLID)), (ca(0xe3b75f, 0.14), ca(0x0f0d0a, fade)));
+            // One colour can't become two, whichever is met first.
+            for (from, to) in &all { assert_eq!(of(*from), *to, "{from:?}") }
+            assert!(all.iter().all(|a| a.0 != POPUP && a.0 != TIP_BG));
+        }
     }
     #[test]
     fn the_backdrop_is_todays() {

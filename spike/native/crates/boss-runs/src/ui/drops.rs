@@ -57,7 +57,7 @@ impl BossRunsWindow {
             .children(tag).child(line.acts(id.clone(), named.clone(), &self.at.popups, &act));
         let ink = match d.rate_from { RateFrom::Typed | RateFrom::Mine => GOLD, RateFrom::Counted => DIM, RateFrom::Estimate => WARN, RateFrom::Nowhere => FAINT };
         let mark = match words::sign(d.rate_from.sign()) { Ok(s) => Some(icon(s, px(9.))), Err(l) => d.chance.is_some().then(|| div().child(l)) };
-        let chance = col(COLS[0]).placed("chance").gap(px(3.)).num(MD).text_color(ink).cursor_pointer().children(mark).child(d.chance.map_or("?".into(), words::percent))
+        let chance = col(COLS[0]).placed("chance").gap(px(3.)).num(MD).text_color(ink).cursor(woke_ui::cursors::ROW).children(mark).child(d.chance.map_or("?".into(), words::percent))
             .tooltip(tip_acts(d.rate_from.words(), vec![(Act::Click, "Change it in Rates & sources".into())], None))
             .on_click(cx.listener(|this, _, _, cx| { this.tab = Tab::Rates; cx.notify() }));
         let share = if loot > 0. { d.value / loot } else { 0. };

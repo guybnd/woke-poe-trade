@@ -139,7 +139,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
         all.push(if s.reading_listed || running { progress(if poe2 { "Reading your public tabs" } else { "Reading your Faustus listings" }, None, None, false) } else {
             let cools = poe2 && s.sync.as_ref().and_then(|x| x.status.next_sync_at).is_some_and(|n| n > ui.now);
             let (id, label, says) = if poe2 { ("sync-tabs", "Sync tabs", "Items with a price note in your public tabs show here") } else { ("read-now", "Read now", "One trade search on your account") };
-            let b = button(id).gap(px(5.)).child(icon('\u{f2f1}', XS)).child(label).tooltip(tip(says)).when(cools, |d| d.opacity(0.5)).when(!cools, |d| d.on_click(ui.tells(move || if poe2 { Do::ReadStash } else { Do::ReadListed })));
+            let b = button(id).gap(px(5.)).child(icon('\u{f2f1}', XS)).child(label).tooltip(tip(says)).when(cools, |d| d.opacity(0.5).cursor_default()).when(!cools, |d| d.on_click(ui.tells(move || if poe2 { Do::ReadStash } else { Do::ReadListed })));
             empty_with(Some(sign('\u{f54e}')), if poe2 { "Your priced items show here after a sync" } else { "Your Faustus listings show here after a read" }, vec![b.into_any_element()])
         }.into_any_element());
         all.extend([div().flex_1().into_any_element(), foot]);

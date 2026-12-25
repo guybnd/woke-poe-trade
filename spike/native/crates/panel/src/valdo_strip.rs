@@ -73,7 +73,7 @@ impl Panel {
                 if *on { this.maps.over = Some(i) } else if this.maps.over == Some(i) { this.maps.over = None }
                 cx.notify();
             }))
-            .when(r.can_cycle, |d| d.cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).on_click(cx.listener(move |this, _, _, cx| this.set_valdo(&next, state.next(), cx))))
+            .when(r.can_cycle, |d| d.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(CHIP_GROUND)).on_click(cx.listener(move |this, _, _, cx| this.set_valdo(&next, state.next(), cx))))
             .child(if r.is_void || !self.kit.maps.set().on { div().flex_none().w(px(37.4)).into_any_element() } else { self.rate_chip_for(("valdo-rate", i), Rated::Valdo(r.text.clone()), r.rating, Some(profile), cx) })
             .child(div().placed(("valdo-text", i)).flex_1().min_w_0().truncate().text_color(colour).when(state == State::Not, |d| d.line_through()).tooltip(mod_tip("Valdo map mod", &r.text, notes))
                 .child(r.text.split('\n').next().unwrap_or("").to_owned()))

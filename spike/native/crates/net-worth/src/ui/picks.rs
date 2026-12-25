@@ -35,7 +35,7 @@ impl NetWorthWindow {
     }
 }
 
-fn big(id: &'static str, off: bool, lit: bool) -> gpui::Stateful<gpui::Div> { button(id).when(lit, |d| d.bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI)).when(off, |d| d.opacity(0.5)) }
+fn big(id: &'static str, off: bool, lit: bool) -> gpui::Stateful<gpui::Div> { button(id).when(lit, |d| d.bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI)).when(off, |d| d.opacity(0.5).cursor_default()) }
 
 pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Vec<AnyElement> {
     // It opens by itself: the list is on its way.

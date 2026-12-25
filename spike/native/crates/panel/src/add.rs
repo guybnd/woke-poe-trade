@@ -7,7 +7,7 @@ use super::Panel;
 use gpui::{AnyElement, Context, Entity, Focusable, KeyDownEvent, Rgba, SharedString, Subscription, Window, div, prelude::*, px};
 use std::sync::Arc;
 use woke_price::actions::runes;
-use woke_price::add::{self, GROUP_TYPES, Gear, Hit, KINDS, SHOWN};
+use woke_price::add::{self, GROUP_TYPES, Gear, Hit, KINDS};
 use woke_price::look::kind::Kind;
 use woke_price::suggest::{self, From, Known};
 use woke_price::*;
@@ -268,14 +268,17 @@ impl Panel {
                         .tooltip(tip("Mods this kind of item doesn't roll as a prefix or suffix, by the game's data. Still searchable: a unique, a corruption or an older item can have them."))
                         .child("Not usually on this item").into_any_element());
                 }
-                let mut line = div().placed(("hit", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).cursor_pointer().body(LG).text_color(colour(h.kind))
+                let mut line = div().placed(("hit", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).cursor(woke_ui::cursors::ROW).body(LG).text_color(colour(h.kind))
                     .when(Some(i) == sel, |d| d.bg(ground()))
                     .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on && let Some(l) = this.search_line(group) { l.sel = Some(i); cx.notify() }))
                     .on_click(cx.listener(move |this, _, w, cx| this.pick_added(group, i, w, cx)));
                 let text = div().flex_1().min_w_0().when(h.unusual, |d| d.opacity(0.7));
                 line = match &h.rune {
                     Some(r) => line.child(item_picture(&r.icon, 22.)).child(text.flex().flex_wrap().gap_x(px(5.)).child(self.names_item(div().placed(("rune", i)), r.rune.clone()).text_color(GOLD_HI).child(r.rune.clone())).child(format!("\u{b7} {}", r.line))),
-                    None => line.child(text.child(index.entry(h).stat_ref.clone())),
+                    None => { let e = index.entry(h); line.child(match e.grants() {
+                        Some(g) => text.flex().items_center().gap(px(8.)).child(div().flex_none().w(look::tall(146.)).child(e.stat_ref.clone())).child(div().flex_1().min_w_0().body(px(12.)).line_height(look::tall(14.)).text_color(DIM).child(g)),
+                        None => text.child(e.stat_ref.clone()),
+                    }) }
                 };
                 let mine = h.rune.is_none() && !h.unusual && build.contains(&index.entry(h).stat_ref);
                 lines.push(line.when(mine, |d| d.child(div().placed(("mine", i)).flex_none().tooltip(tip("In your build")).child(icon('\u{f4fc}', px(11.)).text_color(GOLD))))
@@ -285,7 +288,6 @@ impl Panel {
                 let word = kind.map_or(String::new(), |k| format!("{} ", add::label(k).to_lowercase()));
                 lines.push(div().px(px(8.)).py(px(3.)).body(MD).text_color(DIM).child(format!("No {word}mod matches")).into_any_element());
             }
-            debug_assert!(hits.len() <= SHOWN);
             out = out.child(div().mx(px(2.)).mb(px(2.)).pb(px(2.)).flex().flex_col().border_1().border_color(GOLD_FADE).bg(PANEL_SOLID)
                 .when(typed, |d| d.child(div().flex().flex_wrap().gap(px(4.)).px(px(8.)).pt(px(4.)).pb(px(5.)).border_b_1().border_color(LINE).children(chips))).children(lines)
                 .child(div().flex().gap(px(12.)).px(px(8.)).pt(px(3.)).border_t_1().border_color(LINE).num(XS).text_color(DIM).when(typed, |d| d.child("Tab kind")).child("\u{2191}\u{2193} pick").child("Enter add")));
@@ -338,7 +340,7 @@ impl Panel {
     fn look_up(&mut self, group: u32, cx: &mut Context<Self>) {
         let map = self.on_map();
         let gear = self.adding.gear.get_or_insert_with(|| {
-            Arc::new(if self.data.is_poe2() && !map { Gear::new(&self.data, &self.item, self.kit.pools()) } else { Gear::default() })
+            Arc::new(if map { Gear::default() } else { self.kit.gear(&self.item) })
         }).clone();
         let kit = self.kit.clone();
         let build = self.adding.known.as_ref().map_or(vec![], |k| k.build.clone());

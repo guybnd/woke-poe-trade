@@ -7,7 +7,8 @@ use super::{MIN, data_file, data_records, keywords};
 use gpui::{Bounds, Context, Div, Pixels, Rgba, Window, canvas, div, prelude::*, px};
 use serde_json::Value;
 use std::rc::Rc;
-use std::sync::OnceLock;
+use crate::tables::Table;
+use std::sync::Arc;
 use woke_core::data::Records;
 use woke_net::table::tip::gem_tip;
 use woke_ui::art;
@@ -25,16 +26,18 @@ const DESC: Rgba = c(0xb9af9c);
 const DIMMED: Rgba = c(0x848484);
 
 /// `requires`: the level a gem's own level asks for, where it has no list of its own.
-pub(super) struct Texts { gems: Option<Records>, levels: Option<Records>, requires: Value }
-static READ: OnceLock<Texts> = OnceLock::new();
-pub(super) fn is_read() -> bool { READ.get().is_some() }
-pub(super) fn texts() -> &'static Texts {
-    READ.get_or_init(|| {
+pub(super) struct Texts { gems: Records, levels: Option<Records>, requires: Value }
+static READ: Table<Texts> = Table::new();
+pub(super) fn is_read() -> bool { READ.is_settled() }
+pub(super) fn texts() -> Option<Arc<Texts>> {
+    READ.get_or_read_all(|root| {
         #[derive(Default, serde::Deserialize)]
         struct Shared { requires: Value }
         let levels = "poe2/gem-levels.json";
-        let shared = data_file(levels).and_then(|j| serde_json::from_str::<Shared>(&j).ok()).unwrap_or_default();
-        Texts { gems: data_records("poe2/item-text.json", Some("gems")), levels: data_records(levels, Some("gems")), requires: shared.requires }
+        let shared = data_file(root, levels).and_then(|j| serde_json::from_str::<Shared>(&j).ok());
+        let (gems, levels) = (data_records(root, "poe2/item-text.json", Some("gems"))?, data_records(root, levels, Some("gems")));
+        let whole = shared.is_some() && levels.is_some();
+        Some((Texts { gems, levels, requires: shared.unwrap_or_default().requires }, whole))
     })
 }
 
@@ -70,7 +73,7 @@ fn source(g: &Value) -> (String, Option<i64>) {
 /// The uncut gem that makes a PoE 2 gem, its level in the game's numerals, and that in words.
 pub fn cut_from(name: &str) -> Option<(String, String, String)> {
     if !is_read() { return None }
-    let g: Value = texts().gems.as_ref()?.get(name)?;
+    let g: Value = texts()?.gems.get(name)?;
     let (says, level) = source(&g);
     let level = level?;
     let kind = says.strip_prefix("Cut from an ")?.split(" of level").next()?;
@@ -113,8 +116,8 @@ impl GemView {
         let first = |name: &str, kind: u64| item["properties"].as_array()?.iter().find(|p| p["name"] == name || p["type"] == kind)?.pointer("/values/0/0")?.as_str();
         // By name for the level: its type isn't the same on every gem.
         let tip = gem_tip(item, first("Level", u64::MAX), first("Quality", 6))?;
-        let texts = texts();
-        let g: Value = texts.gems.as_ref()?.get(&tip.name)?;
+        let texts = texts()?;
+        let g: Value = texts.gems.get(&tip.name)?;
         let l: Value = texts.levels.as_ref().and_then(|l| l.get(&tip.name)).unwrap_or_default();
         let support = g["class"] == "support";
         let variant = tip.variant.as_ref().map(|v| {

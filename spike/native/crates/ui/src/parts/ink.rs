@@ -103,12 +103,12 @@ impl Render for Picker {
         let ring = |size: f32| div().absolute().size(px(size)).rounded_full().border_2().border_color(c(0xffffff)).shadow(vec![shadow(0., 0., 0., 1., c(0), false)]);
         let focused = self.field.read(cx).is_focused(window);
         div().w(px(SIZE.0 + 18.)).p(px(8.)).flex().flex_col().gap(px(8.)).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).shadow(vec![shadow(0., 8., 22., 0., ca(0, 0.7), false)])
-            .child(div().placed("shade").relative().w(px(SIZE.0)).h(px(SIZE.1)).cursor_pointer().bg(full).child(shade.mark())
+            .child(div().placed("shade").relative().w(px(SIZE.0)).h(px(SIZE.1)).cursor(crate::cursors::ROW).bg(full).child(shade.mark())
                 .child(div().absolute().size_full().bg(linear_gradient(90., linear_color_stop(c(0xffffff), 0.), linear_color_stop(ca(0xffffff, 0.), 1.))))
                 .child(div().absolute().size_full().bg(linear_gradient(180., linear_color_stop(ca(0, 0.), 0.), linear_color_stop(c(0), 1.))))
                 .child(ring(12.).left(relative(s as f32)).top(relative(1. - v as f32)).ml(px(-6.)).mt(px(-6.)))
                 .on_mouse_down(MouseButton::Left, press(Grip::Shade, shade)).child(Self::follow(Grip::Shade, cx)))
-            .child(div().placed("hue").relative().w(px(SIZE.0)).h(px(12.)).cursor_pointer().child(hue.mark())
+            .child(div().placed("hue").relative().w(px(SIZE.0)).h(px(12.)).cursor(crate::cursors::ROW).child(hue.mark())
                 .child(div().absolute().size_full().flex().children((0..6).map(|i| { let at = |n: i32| ink(rgb([f64::from(n) / 6., 1., 1.])); div().flex_1().h_full().bg(linear_gradient(90., linear_color_stop(at(i), 0.), linear_color_stop(at(i + 1), 1.))) })))
                 .child(ring(14.).left(relative(h as f32)).top(px(-1.)).ml(px(-7.)))
                 .on_mouse_down(MouseButton::Left, press(Grip::Hue, hue)).child(Self::follow(Grip::Hue, cx)))

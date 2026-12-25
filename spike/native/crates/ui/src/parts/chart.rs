@@ -317,7 +317,7 @@ fn drawing(c: Chart, hover: Option<Hover>, b: Bounds<Pixels>, cx: &App) -> Optio
     let gone = h.point_at.clone();
     let press = h.press.clone();
     Some(all
-        .when_some(press, |d, press| d.cursor_pointer().on_click(move |e, w, cx| {
+        .when_some(press, |d, press| d.cursor(crate::cursors::ROW).on_click(move |e, w, cx| {
             let at = e.position();
             press((spot.time(f32::from(at.x - b.origin.x) / k), at), w, cx)
         }))

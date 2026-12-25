@@ -204,7 +204,7 @@ impl SetupWindow {
         out.push(div().flex().gap(px(8.)).child(small("browse", "Browse…").on_click(cx.listener(|this, _, _, cx| {
             let rows = this.rows[usize::from(this.poe2)].clone();
             rows.update(cx, |s, _| s.browse(&Cell { key: "log".into(), tool: None }, &pages::game_log(), &"Game log".into(), Some(&["txt"]), "", "setup-browse-log"));
-        }))).child(small("again", "Search again").when(searching, |b| b.opacity(0.45)).when(!searching, |b| b.on_click(cx.listener(|this, _, _, _| this.find_logs())))).into_any_element());
+        }))).child(small("again", "Search again").when(searching, |b| b.opacity(0.45).cursor_default()).when(!searching, |b| b.on_click(cx.listener(|this, _, _, _| this.find_logs())))).into_any_element());
         out
     }
     fn pick_log(&mut self, path: &str, cx: &mut Context<Self>) {
@@ -270,7 +270,7 @@ impl Render for SetupWindow {
         let foot = div().flex().flex_none().items_center().gap(px(8.)).px(px(16.)).py(px(10.)).border_t_1().border_color(LINE)
             .child(match &self.note { Some(n) => div().flex_1().min_w_0().text_color(DOWN).child(n.clone()), None => div().flex_1().min_w_0().text_color(FAINT).child("You can change all of this later in Settings.") })
             .when(self.step > 0, |d| d.child(small("back", "Back").on_click(cx.listener(|this, _, _, cx| this.go(this.step - 1, cx)))))
-            .child(small("next", if last { "Finish" } else { "Next" }).when(self.finishing, |b| b.opacity(0.45)).on_click(cx.listener(move |this, _, _, cx| if last { this.finish(cx) } else { this.go(this.step + 1, cx) })));
+            .child(small("next", if last { "Finish" } else { "Next" }).when(self.finishing, |b| b.opacity(0.45).cursor_default()).on_click(cx.listener(move |this, _, _, cx| if last { this.finish(cx) } else { this.go(this.step + 1, cx) })));
         div().size_full().flex().bg(PANEL_SOLID).text_color(FG).body(MD).track_focus(&self.focus).on_key_down(cx.listener(Self::key)).child(self.rail(&now, cx)).child(gpui::selectable("words",
             div().flex().flex_col().flex_1().min_w_0().child(div().relative().flex().flex_col().flex_1().min_h_0()
                 .child(div().id("step").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(12.)).px(px(26.)).py(px(22.)).children(body))).child(foot)))

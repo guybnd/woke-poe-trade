@@ -44,9 +44,20 @@ pub fn segmented_signs<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, 
 pub fn segmented_some<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: impl IntoIterator<Item = (T, SharedString, SharedString, bool)>, set: On<T>) -> Stateful<Div> {
     parts_of(id, now, all.into_iter().map(|(v, label, says, can)| (v, label, None, GOLD_HI, says, can)), set)
 }
+/// The frame of a switch whose parts its caller makes, each with `switch_part`.
+pub fn switch_frame() -> gpui::Div {
+    div().flex().flex_none().p(px(1.)).rounded(px(2.)).bg(sheen(0x8a6a3a, 0x4a3418)).shadow(vec![shadow(0., 0., 0., 1., c(0), false)])
+}
+fn sheen(a: u32, z: u32) -> gpui::Background { linear_gradient(180., linear_color_stop(c(a), 0.), linear_color_stop(c(z), 1.)) }
+/// One part of a switch, the first or not, lit or not (controls.css, `.w-seg > button`).
+pub fn switch_part<D: Styled + ParentElement + InteractiveElement + FluentBuilder>(d: D, first: bool, lit: bool) -> D {
+    d.relative().flex().items_center().justify_center().px(px(9.)).min_h(crate::look::tall(22.)).label(MD).spaced(0.03).whitespace_nowrap().cursor_pointer()
+        .when(!first, |d| d.border_l_1().border_color(c(0)))
+        .map(|d| if lit { d.bg(sheen(0x3a2a16, 0x241a0e)).text_color(super::tabs::lit_ink()).child(super::tabs::lit_foot()) }
+            else { d.bg(sheen(0x211a12, 0x16110c)).text_color(c(0xa89878)).hover(|s| s.text_color(c(0xe6d2a8))) })
+}
 fn parts_of<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: impl Iterator<Item = (T, SharedString, Option<char>, Rgba, SharedString, bool)>, set: On<T>) -> Stateful<Div> {
-    let sheen = |a, z| linear_gradient(180., linear_color_stop(c(a), 0.), linear_color_stop(c(z), 1.));
-    div().placed(id).flex().flex_none().p(px(1.)).rounded(px(2.)).bg(sheen(0x8a6a3a, 0x4a3418)).shadow(vec![shadow(0., 0., 0., 1., c(0), false)]).children(all.enumerate().map(|(i, (v, label, sign, ink, says, can))| {
+    switch_frame().placed(id).children(all.enumerate().map(|(i, (v, label, sign, ink, says, can))| {
         let (lit, set) = (v == now, set.clone());
         // Good and bad keep their own colour; any other lights up as the open tab does.
         let tone = ink == UP || ink == DOWN;
