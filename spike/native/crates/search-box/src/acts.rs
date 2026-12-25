@@ -155,7 +155,7 @@ impl SearchBox {
         self.checking = Some(cx.spawn(async move |this, cx| {
             let item = item.await;
             let _ = this.update(cx, |b, cx| match (item, ties(cx)) {
-                (Some(i), Some(t)) => { t.check(i, at, cx); b.shut(false, cx) }
+                (Some(i), Some(t)) => { t.check(i, None, at, cx); b.shut(false, cx) }
                 _ => b.say(NO_CHECK, cx),
             });
         }));

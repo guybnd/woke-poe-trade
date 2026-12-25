@@ -119,6 +119,6 @@ impl BuildsWindow {
     }
     pub(super) fn check(&mut self, i: &Arc<Item>, cx: &mut Context<Self>) -> impl Fn(&ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static {
         let (k, i) = (self.known(i), i.clone());
-        cx.listener(move |this, e: &ClickEvent, w, cx| if !item::check(&k.whole.text, e.position(), w, cx) && i.unique() { this.feature.act(Do::TradeSite(i.name.clone(), i.base.clone())) })
+        cx.listener(move |this, e: &ClickEvent, w, cx| if !item::check(&k.whole.text, None, e.position(), w, cx) && i.unique() { this.feature.act(Do::TradeSite(i.name.clone(), i.base.clone())) })
     }
 }

@@ -2,7 +2,7 @@
 //! drops, each map's time, what it spent and kept, and what is worth a look.
 use super::NetWorthWindow;
 use super::bits::*;
-use super::run_row::{exact, typed_box};
+use super::run_row::typed_box;
 use super::runs::{drop_change, known};
 use crate::ledger;
 use crate::open_run::OpenRun;
@@ -33,6 +33,8 @@ fn panel(id: &'static str, title: impl Into<SharedString>, more: Option<AnyEleme
 fn small_words(text: impl Into<SharedString>) -> Div { div().num(XS).text_color(DIM).child(text.into()) }
 fn key(ink: Rgba, text: impl Into<SharedString>) -> Div { div().flex().items_center().gap(px(4.)).child(div().flex_none().size(px(9.)).bg(ink)).child(text.into()) }
 fn legend() -> Div { div().flex().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(2.)).num(XS).text_color(DIM) }
+/// In a sentence or beside another amount: with its unit, "3.2 div" or "40c".
+fn money(ui: &Ui, chaos: f64) -> String { ui.s.unit.price(chaos) }
 fn dim(c: Rgba, a: f32) -> Rgba { Rgba { a, ..c } }
 
 pub fn draw(v: &NetWorthWindow, ui: &Ui, o: &OpenRun, s: &Summary, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> AnyElement {
@@ -60,13 +62,13 @@ fn against(ui: &Ui, o: &OpenRun, s: &Summary) -> Stateful<Div> {
     let mut all = vec![];
     for (label, me, usual, lower) in rows {
         let (Some(me), Some(usual)) = (me, usual) else { continue };
-        let a = against_text(me, usual, lower, |c| ui.money.text(c));
+        let a = against_text(me, usual, lower, |c| money(ui, c));
         let top = me.abs().max(usual.abs()).max(1e-9);
         let part = |n: f64| relative((n / top).max(0.) as f32);
-        let says = format!("Your usual: {}. This run: {}", ui.money.text(usual), ui.money.text(me));
+        let says = format!("Your usual: {}. This run: {}", money(ui, usual), money(ui, me));
         all.push(div().flex().items_center().gap(px(6.)).num(SM).child(div().flex_none().w(px(88.)).truncate().text_color(DIM).child(label))
             .child(div().placed("vs-bar").relative().flex_1().min_w(px(48.)).h(px(8.)).bg(LINE).child(div().absolute().left_0().top_0().bottom_0().w(part(usual)).bg(LINE_STRONG)).child(div().absolute().left_0().top(px(2.)).bottom(px(2.)).w(part(me)).bg(dim(GOLD, 0.6))).tooltip(tip(says)))
-            .child(div().flex_none().whitespace_nowrap().child(ui.money.text(me)))
+            .child(div().flex_none().whitespace_nowrap().child(money(ui, me)))
             .child(div().flex_none().w(px(88.)).flex().justify_end().num(XS).whitespace_nowrap().text_color(match a.1 { None => DIM, Some(true) => UP, Some(false) => DOWN }).child(a.0)));
     }
     let foot = if all.is_empty() { small_words("No maps to compare per map or per hour yet.") } else { legend().child(key(LINE_STRONG, "Usual")).child(key(dim(GOLD, 0.6), "This run")) };
@@ -99,7 +101,7 @@ fn sample(ui: &Ui, o: &OpenRun) -> Option<String> {
     if n <= 0. || t.profit <= 0. { return None }
     let few = small(n, t.profit, Some(&top));
     let share = js::num(js::round((top.chaos / t.profit).min(1.) * 100.));
-    let (without, u) = (exact(ui, (t.profit - top.chaos) / n), unit_of(t.maps, t.fights));
+    let (without, u) = (words::signed_by((t.profit - top.chaos) / n, |c| money(ui, c)), unit_of(t.maps, t.fights));
     Some(match few {
         Some(f) if f.share.is_some() => format!("{} is {share}% of the profit. Without it: {without} a {u}.", top.name),
         Some(f) if f.few => format!("Only {} {}, so per {u} can swing a lot.{}", js::num(n), if u == "run" { "maps and fights".into() } else { format!("{u}s") }, if worth_without(Some(&top), t.profit) { format!(" Without {}: {without} a {u}.", top.name) } else { String::new() }),
@@ -120,7 +122,7 @@ fn tile(v: &NetWorthWindow, ui: &Ui, run: &str, d: &Drop, wide: f32, w: &mut Win
     let text = SharedString::from(d.name.clone());
     let price = typed_box(v.runs.typed.as_ref(), &id, 70.).unwrap_or_else(|| {
         let n = p.number("drop-price", ui.sum(one, 11.), &act);
-        if d.count > 1. { n.tooltip(tip(format!("{} for {}", ui.money.text(d.chaos), format_amount(d.count)))) } else { n }.into_any_element()
+        if d.count > 1. { n.tooltip(tip(format!("{} for {}", money(ui, d.chaos), format_amount(d.count)))) } else { n }.into_any_element()
     });
     p.row(id.clone(), of.named().clone(), &ui.popups, &act, w, cx).w(px(wide)).gap(px(6.)).px(px(4.)).py(px(3.)).border_1().border_color(LINE)
         .child(div().flex_none().when(d.out, |d| d.opacity(0.5)).child(art(&d.icon, 32.)))
@@ -189,7 +191,7 @@ fn spent(ui: &Ui, o: &OpenRun, s: &Summary) -> Stateful<Div> {
     let whole = s.spent + profit.max(0.);
     let bar = div().flex().h(px(12.)).border_1().border_color(LINE_STRONG).child(div().h_full().w(relative((s.spent / whole) as f32)).bg(red)).children((profit > 0.).then(|| div().h_full().flex_1().bg(green)));
     let on = if s.spent_on.is_empty() { String::new() } else { format!(" ({})", s.spent_on.join(", ")) };
-    p.child(bar).child(legend().child(key(red, format!("Spent {}{on}", ui.money.text(s.spent)))).child(key(green, format!("Kept {}", ui.money.text(profit)))))
+    p.child(bar).child(legend().child(key(red, format!("Spent {}{on}", money(ui, s.spent)))).child(key(green, format!("Kept {}", money(ui, profit)))))
         .children(match s.returned { Some(r) => Some(format!("It brought back {}× what it spent.", js::to_fixed(r, 1))), None if profit <= 0. => Some("The run didn't make back what it spent.".into()), None => None }.map(small_words))
 }
 

@@ -377,7 +377,7 @@ fn lend(shop: &Shop, kept: &Path, cx: &mut App) {
         fn menu_known(&self, _: &mut App) {}
         fn wiki(&self, _: &str, _: &mut App) {}
         fn lookup(&self, _: &'static str, _: &str, _: &mut App) {}
-        fn check(&self, _: woke_core::ParsedItem, _: gpui::Point<gpui::Pixels>, _: &mut App) {}
+        fn check(&self, _: woke_core::ParsedItem, _: Option<String>, _: gpui::Point<gpui::Pixels>, _: &mut App) {}
         fn trade(&self, _: &str, _: &mut App) {}
         fn watch(&self, _: &str, _: &str, _: &str, _: bool, _: &mut App) -> woke_panel::ties::Undo { std::rc::Rc::new(|_| {}) }
     }

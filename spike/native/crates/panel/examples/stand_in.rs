@@ -54,8 +54,9 @@ mod linux {
             WATCHED.with_borrow_mut(|w| { w.retain(|n| n != name); if on { w.push(name.into()) } });
             Rc::new(move |_| WATCHED.set(was.clone()))
         }
-        fn check(&self, _: woke_core::ParsedItem, _: gpui::Point<gpui::Pixels>, _: &mut App) {}
+        fn check(&self, _: woke_core::ParsedItem, _: Option<String>, _: gpui::Point<gpui::Pixels>, _: &mut App) {}
         fn trade(&self, _: &str, _: &mut App) {}
+        fn lookup(&self, what: &'static str, name: &str, _: &mut App) { println!("  app: {what}: {name}") }
     }
     type Ask = Arc<dyn Fn(&str, &serde_json::Value) -> Option<serde_json::Value> + Send + Sync>;
     /// What the app's other parts keep in its folder, from their own files, without the site.
