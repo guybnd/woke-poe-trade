@@ -7739,6 +7739,8 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "serde_json",
+ "unicode-normalization",
+ "woke-base",
  "woke-core",
  "woke-net",
 ]
@@ -7763,6 +7765,7 @@ dependencies = [
  "woke-net",
  "woke-panel",
  "woke-price",
+ "woke-search-rows",
  "woke-settings",
  "woke-tree",
  "woke-ui",

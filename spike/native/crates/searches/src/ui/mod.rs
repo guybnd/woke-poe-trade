@@ -229,6 +229,8 @@ impl Body for SearchesWindow {
         }
     }
     fn go(&mut self, to: &Value, w: &mut Window, cx: &mut Context<Self>) {
+        // Picked in the Ctrl + Space search.
+        if let Some(id) = to["saved"].as_str().and_then(|i| i.parse().ok()) { self.feature.act(Do::Open(id, Where::Here)) }
         if to["tab"] == "list" || to["spot"] == "levelling" { self.view(View::All, cx) }
         if to["spot"] == "levelling" {
             saved_tree::act(self, w, cx, |t, l| t.open(l, "Levelling"));
