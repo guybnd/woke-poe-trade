@@ -729,7 +729,7 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
                 // Nothing to show for an item or a key: the overlay is on its way for it, and may lie over the game
                 // already without the keyboard.
                 let off = lock(&OPENING).called_off(BACK_FROM.load(Ordering::SeqCst));
-                if off { not_opened(false); log("nothing to show for that key: the overlay stays shut") }
+                if off { nothing_opens(); log("nothing to show for that key: the overlay stays shut") }
                 // Or Escape, right after the overlay's key.
                 if !own_opening_ends() { focus_game_now() }
             }
@@ -1527,11 +1527,17 @@ fn too_late() {
     not_opened(true);
     stop_track();
 }
-/// An opening is over without one: nothing of it stays, nor comes later.
-fn not_opened(late: bool) {
+/// The same where the overlay's thread said so itself: it knows, and may be at the next key's item by now. True: the
+/// overlay takes no clicks from here on.
+fn nothing_opens() -> bool {
     end_opens_timer();
     let through = !with(|s| s.open);
     overlay_window::ask(false, |o| { o.through = through; o.opens = 0 });
+    through
+}
+/// An opening is over without one: nothing of it stays, nor comes later.
+fn not_opened(late: bool) {
+    let through = nothing_opens();
     if late { overlay_window::nobody_waits() }
     // It answered, was given the mouse, and hung right then.
     if through && overlay_window::takes_clicks() { overlay_window::out_of_the_way(with(|s| s.friends.clone()), overlay_window::SOON) }

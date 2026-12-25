@@ -2079,7 +2079,7 @@ fn nothing_to_show(t: &mut Try, item: &std::path::Path) {
     let real = std::fs::read_to_string(item).unwrap();
     const WIKI: &[VIRTUAL_KEY] = &[VK_MENU, VIRTUAL_KEY(b'W' as u16)];
     for (way, how) in [("refuse off", "the ordinary way"), ("refuse plain", "joined to the game"), ("refuse on", "refused the front")] {
-        let (mut fine, mut saw) = (0, vec![]);
+        let (mut fine, mut saw, mut before) = (0, vec![], 0);
         const ROUNDS: usize = 6;
         for n in 0..ROUNDS {
             t.fresh();
@@ -2096,11 +2096,13 @@ fn nothing_to_show(t: &mut Try, item: &std::path::Path) {
             wait(100);
             let k = got();
             let asked = s.iter().any(|l| l.starts_with("no page for the item"));
+            before += s.iter().any(|l| l.starts_with("nothing to show for that key")) as usize;
             if asked && all_shut(&now) && there && line(&k) == "K" && g.iter().filter(|k| *k == "+C").count() == 1 { fine += 1 }
-            else { saw.push(format!("no page said: {asked}, {now}, on screen: {shows}, in front {}, game {g:?} then {k:?}, the app {s:?}", who())) }
+            else { saw.push(format!("no page said: {asked}, {now}, on screen, as for a note: {shows}, in front {}, game {g:?} then {k:?}, the app {s:?}", who())) }
             if !there { combo(&RESCUE); back_in(t, 1500); }
         }
-        t.say(&format!("an item that can't be read, {how}: the overlay stays shut, and the next key is the game's"), fine == ROUNDS, format!("{fine} of {ROUNDS}; {}", saw.join("; ")));
+        t.say(&format!("an item that can't be read, {how}: the overlay stays shut, and the next key is the game's"), fine == ROUNDS, format!("{fine} of {ROUNDS}, {before} of them told before the overlay was there; {}", saw.join("; ")));
+        if before == 0 { println!("UNPROVEN an item that can't be read, {how}: the overlay was there first each time, and shut the ordinary way") }
         // The check's key right after: what was said about the first item doesn't shut the second one's window.
         let (mut fine, mut saw) = (0, vec![]);
         for n in 0..ROUNDS {
@@ -2108,17 +2110,18 @@ fn nothing_to_show(t: &mut Try, item: &std::path::Path) {
             *ITEM.lock().unwrap() = UNREAD.into();
             LAG.store(0, Ordering::Relaxed);
             said();
-            combo(WIKI);
+            // Without a wait before the keys go up, else the first one is long over.
+            keys(&[(WIKI[0], true), (WIKI[1], true), (WIKI[1], false), (WIKI[0], false)]);
             // Once the first one is copied, from right then to a little later.
             let from = Instant::now();
-            while !has(&GOT.lock().unwrap(), "+C") && from.elapsed() < Duration::from_millis(500) { wait(1) }
-            wait([1, 5, 10, 20, 40, 80][n % 6]);
+            while !has(&GOT.lock().unwrap(), "+C") && from.elapsed() < Duration::from_millis(500) { std::thread::yield_now() }
+            wait([0, 2, 5, 10, 20, 60][n % 6]);
             *ITEM.lock().unwrap() = real.clone();
             combo(&[VK_CONTROL, letter('D')]);
             wait(1200);
             let s = said();
             let (open, shows) = (is_open(t), overlay_shows(t.pid));
-            if s.iter().any(|l| l.starts_with("check: copied")) && open && shows { fine += 1 } else { saw.push(format!("open: {open}, on screen: {shows}, in front {}, the app {s:?}", who())) }
+            if s.iter().any(|l| l.starts_with("no page for the item")) && s.iter().any(|l| l.starts_with("check: copied")) && open && shows { fine += 1 } else { saw.push(format!("open: {open}, on screen: {shows}, in front {}, the app {s:?}", who())) }
             combo(&[VK_ESCAPE]);
             back_in(t, 1500);
             wait(200);
