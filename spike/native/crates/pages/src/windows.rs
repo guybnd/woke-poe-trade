@@ -165,15 +165,19 @@ impl Sites {
     }
     /// No tool is open: those out of sight sleep until the page wants something of them.
     pub fn rest(&self) {
-        for s in self.all.borrow().values() {
-            let State::Shown(c, v) = &s.state else { continue };
+        for (c, v) in self.shown() {
             let mut seen = BOOL(0);
-            if unsafe { c.IsVisible(&mut seen) }.is_ok() && !seen.as_bool() { sleep(v, |_| ()) }
+            if unsafe { c.IsVisible(&mut seen) }.is_ok() && !seen.as_bool() { sleep(&v, |_| ()) }
         }
     }
     /// The page's window moved: menus of the sites follow.
     pub fn moved(&self) {
-        for h in self.all.borrow().values() { match &h.state { State::Shown(c, _) => { let _ = unsafe { c.NotifyParentWindowPositionChanged() }; } State::Signed(t) => t.moved(), _ => {} } }
+        for (c, _) in self.shown() { let _ = unsafe { c.NotifyParentWindowPositionChanged() }; }
+        self.tabs(|t, _| t.moved());
+    }
+    /// Copies, so nothing is held while the browser is asked something: it may call back.
+    fn shown(&self) -> Vec<(ICoreWebView2Controller, ICoreWebView2)> {
+        self.all.borrow().values().filter_map(|h| if let State::Shown(c, v) = &h.state { Some((c.clone(), v.clone())) } else { None }).collect()
     }
 
     /// The tools are on screen, or away.
