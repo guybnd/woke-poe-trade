@@ -13,10 +13,11 @@ const AGAIN: i64 = 2000;
 impl Full {
     fn show_two(&mut self) { if let Some(s) = Shown2::of(self, self.two.shown.as_deref()) { self.two.shown = Some(s) } }
     /// What came and went with a sync, against the one before: kept, as PoE 1's reads are, so that older ones can be looked at too.
-    fn came_two(&mut self, p: &poe2::Point, before: Option<i64>, cx: &mut Cx<NetWorth>) {
+    fn came_two(&mut self, p: &poe2::Point, before: Option<i64>, cx: &mut Cx<NetWorth>) -> Option<Diff> {
         // One that can't be read now is never written over.
-        if !(self.ledger.load(cx) & self.gains.load(cx) & self.base.load(cx) & self.tabs.load(cx)) { return }
-        let (Some(rows), Some(of)) = (&self.two.rows, &self.two.of) else { return };
+        if !(self.ledger.load(cx) & self.gains.load(cx) & self.base.load(cx) & self.tabs.load(cx)) { return None }
+        let (Some(rows), Some(of)) = (&self.two.rows, &self.two.of) else { return None };
+        let mut came = None;
         let worth = rows.worth();
         let known = before.filter(|b| self.tabs.get().as_deref() == Some(&*b.to_string()));
         if let (Some(since), Some(base), Some(net)) = (known, self.base.get(), p.gain.flatten()) {
@@ -25,11 +26,13 @@ impl Full {
             let d = Diff { net_chaos: net, ..diff(base, &worth, &prefs, p.at) };
             let gain = gain_of(&d, Some(since), p.divine, p.divine);
             self.gains.update(cx, move |g| add_gain(&mut g.edit().0, gain.clone()));
+            came = Some(d.clone());
             self.ledger.update(cx, move |l| l.edit().add_diff(&d));
         }
         let (base, at) = (Baseline::of(&worth), p.at.to_string());
         self.base.update(cx, move |b| *b = Some(base.clone()));
         self.tabs.update(cx, move |t| *t = Some(at.clone()));
+        came
     }
 }
 
@@ -49,7 +52,8 @@ impl NetWorth {
             let scope = f.two.sync.as_ref().and_then(|s| s.scope());
             let p = poe2::Point::of(at, rows, divine, scope, exalt).since(points);
             f.two.adding = Some(at);
-            f.came_two(&p, points.iter().rfind(|b| b.at < at).map(|b| b.at), cx);
+            let came = f.came_two(&p, points.iter().rfind(|b| b.at < at).map(|b| b.at), cx);
+            self.run_read(came.as_ref(), cx);
             self.points_of_two(key, serde_json::to_value(p).unwrap_or_default(), cx);
         } else { self.light(cx) }
         self.show(cx);
@@ -111,7 +115,8 @@ impl NetWorth {
             if let Some(p) = points { f.two.points = Some(Arc::new(p)) }
             // Not saved now: tried again with the next prices or sync, or when a window opens.
             if adds { f.two.adding = None }
-            if read { me.glance_two(cx); me.feed(cx) } else { me.show(cx) }
+            if read { me.glance_two(cx); me.run_glance(cx); me.feed(cx) } else { me.show(cx) }
+            me.end_two(cx);
         });
     }
     /// What couldn't be read is asked for again while you look.
@@ -131,6 +136,8 @@ impl NetWorth {
             if me.whose(cx) != key { return }
             let answers = said.is_some();
             match said { Some(Ok(s)) => me.synced(s, cx), Some(Err(v)) => me.heard_two(v, cx), None => {} }
+            if manual && let Some(s) = &mut me.stop { s.asked = true }
+            me.end_two(cx);
             let now = me.now();
             let Some(f) = me.full().filter(|f| !f.two.heard) else { return };
             // It has nothing at all yet, or couldn't say.
@@ -153,7 +160,7 @@ impl NetWorth {
             if let Ok(s) = serde_json::from_value::<poe2::Status>(v) { sync.status = s; sync.status.next_sync_at = sync.status.next_sync_at.or(next) }
             return self.show(cx)
         }
-        if let Some(sync) = Sync::read(v) { self.synced(sync, cx) }
+        if let Some(sync) = Sync::read(v) { self.synced(sync, cx); self.end_two(cx) }
     }
     /// All of a sync, as it's kept. Its items may be those there already: then their rows stay, until `value` says otherwise.
     fn synced(&mut self, sync: Sync, cx: &mut Cx<Self>) {

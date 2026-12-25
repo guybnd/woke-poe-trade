@@ -11,7 +11,7 @@ mod up;
 
 pub use files::{Against, Gains, Sales, Shared, Trouble, Two};
 pub use pick::{PickDo, Picker};
-pub use run::{Phase, Shown, Spent, kit_price};
+pub use run::{Phase, Shown, Spent, counted_sales, kit_price};
 
 use crate::baseline::Baseline;
 use crate::basket::Basket;
@@ -456,7 +456,7 @@ impl NetWorth {
             (seen.at, seen.from, seen.read) = (w, from, true);
             if cx.played().poe2() != poe2 { return }
             // The dock's Per hour was counted without it.
-            if me.books.first().is_some_and(|b| b.full.as_ref().is_some_and(|f| if poe2 { f.two.points.is_some() } else { f.ledger.ready() })) { me.glance_again(Again::Hours, cx); if !poe2 && me.has_points() { me.run_glance(cx) } }
+            if me.books.first().is_some_and(|b| b.full.as_ref().is_some_and(|f| if poe2 { f.two.points.is_some() } else { f.ledger.ready() })) { me.glance_again(Again::Hours, cx); if me.has_points() { me.run_glance(cx) } }
             me.show(cx);
         });
     }

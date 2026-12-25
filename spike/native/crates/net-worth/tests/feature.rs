@@ -435,6 +435,78 @@ fn poe2_syncs_say_what_came_and_went() {
     assert_eq!(file(&app, "net-worth-poe2/L-baseline-tabs", |_| true), json!((T0 + 2 * HOUR).to_string()));
 }
 
+/// PoE 2: a run goes from a sync to a sync, and asks nothing about Faustus.
+#[test]
+fn poe2_runs_go_from_sync_to_sync() {
+    let (app, all, h) = made(true);
+    let item = |id: &str, name: &str, n: i64| json!({ "id": id, "name": "", "typeLine": name, "baseType": name, "frameType": 5, "category": "currency", "icon": "", "stack": n, "tab": "Sell", "x": 0, "y": 0, "ask": null, "indexed": T0 - HOUR, "readAt": T0 });
+    let sync = |at: i64, running: bool, items: Value| json!({ "league": "L", "readAt": at, "running": running, "phase": if running { json!("listing") } else { Value::Null }, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": items });
+    let put = |at: i64, items: Value| {
+        let v = sync(at, false, items);
+        *app.sync.lock().unwrap() = v.clone();
+        app.now.store(at, SeqCst);
+        all.told("poe2-stash", &v);
+    };
+    let start = |name: &str| h.act(Do::Start { name: name.into(), at: None, kit: None, craft: false });
+    // Sessions keeps PoE 2's maps in files of their own.
+    let map = |k: &str, at: i64| json!({ "key": k, "name": "Augury", "enteredAt": at, "leftAt": at + 600_000, "mapMs": 600_000, "areaLevel": 79 });
+    app.docs.lock().unwrap().insert("session-story-poe2/recent-maps".into(), json!([map("m1", T0 + 60_000), map("m2", T0 + 20 * 60_000)]));
+    app.docs.lock().unwrap().insert("session-story/recent-maps".into(), json!([map("other", T0 + 60_000)]));
+    h.act(Do::Shown(true));
+    put(T0, json!([item("1", "Divine Orb", 25), item("2", "Exalted Orb", 4)]));
+    until("the first", &h, |s| s.points.len() == 1 && s.worth.is_some());
+    start("Waystones");
+    let s = until("it starts", &h, |s| s.runs.live.is_some());
+    assert_eq!((s.runs.live.as_ref().unwrap().start_at, s.runs.live.as_ref().unwrap().faustus.is_some()), (T0, false));
+    // Nothing synced since: there is nothing to end on, and the run isn't lost.
+    app.now.store(T0 + 60_000, SeqCst);
+    h.act(Do::Stop);
+    let s = until("it goes on", &h, |s| s.stopping.is_none() && s.note.as_ref().is_some_and(|n| n.text.contains("goes on")));
+    assert!(s.runs.live.is_some() && s.runs.done.is_empty());
+    put(T0 + HOUR, json!([item("1", "Divine Orb", 26)]));
+    let s = until("the number", &h, |s| s.run.as_ref().is_some_and(|r| r.profit_chaos == 160.));
+    let tally = &s.runs.live.as_ref().unwrap().tally;
+    assert_eq!(tally.values().map(|t| (t.name.as_str(), t.net())).collect::<Vec<_>>(), [("Divine Orb", 1.), ("Exalted Orb", -4.)]);
+    // The site can't be asked again yet: it ends with the sync it has.
+    app.now.store(T0 + HOUR + 5 * 60_000, SeqCst);
+    h.act(Do::Stop);
+    let s = until("it stops", &h, |s| s.runs.live.is_none() && s.runs.done.len() == 1);
+    let done = &s.runs.done[0];
+    let sums = done.done.as_ref().unwrap();
+    assert_eq!((done.stopped_at, sums.profit_chaos, sums.maps, sums.per_map_chaos), (Some(T0 + HOUR), 160., 2., Some(80.)));
+    let end = Instant::now() + Duration::from_secs(8);
+    while app.settings.lock().unwrap()["widgets"][0]["poe2View"] != "runs" { assert!(Instant::now() < end, "{}", app.settings.lock().unwrap()); std::thread::sleep(Duration::from_millis(2)) }
+    assert!(app.settings.lock().unwrap()["widgets"][0]["view"].is_null());
+    // One under way at Stop is waited for.
+    start("Again");
+    until("the second", &h, |s| s.runs.live.is_some());
+    let last = T0 + 2 * HOUR;
+    app.now.store(last - 60_000, SeqCst);
+    *app.sync.lock().unwrap() = sync(T0 + HOUR, true, json!([item("1", "Divine Orb", 26)]));
+    h.act(Do::Stop);
+    until("it waits", &h, |s| s.stopping.is_some() && s.sync.as_ref().is_some_and(|x| x.status.running));
+    std::thread::sleep(Duration::from_millis(30));
+    assert!(h.state().unwrap().runs.live.is_some());
+    put(last, json!([item("1", "Divine Orb", 28)]));
+    let s = until("it stops too", &h, |s| s.runs.done.len() == 2);
+    assert_eq!((s.runs.done[0].stopped_at, s.runs.done[0].done.as_ref().unwrap().profit_chaos), (Some(last), 400.));
+    assert_eq!(file(&app, "net-worth-poe2/L-runs", |r| r["done"].as_array().is_some_and(|d| d.len() == 2))["live"], Value::Null);
+    assert!(app.files().as_object().unwrap().is_empty(), "nothing of PoE 1's: {}", app.files());
+}
+/// What sold after the last sync is still in what that counted; what sold before it is the run's until its currency came in.
+#[test]
+fn poe2_sales_count_as_of_the_last_sync() {
+    use woke_net_worth::{baseline::{Change, Diff}, feature::counted_sales, outside, runs::Run, sale::{Rates, Sale}};
+    let sale = |id: &str, at: i64| Sale { id: id.into(), at, stack: 1., price: woke_net_worth::sale::Price { amount: 2., currency: "divine".into(), ..Default::default() }, ..Default::default() };
+    let all = [sale("a", 20), sale("b", 40)];
+    assert_eq!((counted_sales(&all, true, Some(30)).len(), counted_sales(&all, true, None).len(), counted_sales(&all, false, Some(30)).len()), (1, 0, 2));
+    let mut run = Run::new("r".into(), "L", "x", 10);
+    let rates = Rates { of: [("divine".to_string(), 200.)].into(), days: vec![] };
+    assert_eq!(outside::of(&run, &all[..1], &rates).waiting_chaos, 400.);
+    run.take(&Diff { at: 30, added: vec![Change { key: "5||Divine Orb".into(), name: "Divine Orb".into(), count: 2., chaos: 400., ..Default::default() }], ..Default::default() });
+    assert_eq!(outside::of(&run, &all[..1], &rates).waiting_chaos, 0.);
+}
+
 /// PoE 2: every finished sync is a point, and what has a price is a listing; with no window.
 #[test]
 fn poe2_syncs_are_kept_with_no_window() {

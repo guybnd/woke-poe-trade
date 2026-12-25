@@ -18,7 +18,7 @@ impl NetWorth {
         let b = self.books.first_mut()?;
         if b.league.is_empty() { return None }
         let f = b.full.get_or_insert_with(|| Full::new(&b.league, b.poe2));
-        if b.poe2 { let _ = f.listed.load(cx) & f.ledger.load(cx) & f.gains.load(cx); return Some(f) }
+        if b.poe2 { let _ = f.listed.load(cx) & f.ledger.load(cx) & f.gains.load(cx) & f.runs.load(cx); return Some(f) }
         let _ = f.history.load(cx) & f.ledger.load(cx) & f.gains.load(cx) & f.prefs.load(cx) & f.base.load(cx) & f.listed.load(cx) & f.cheapest.load(cx) & f.runs.load(cx);
         Some(f)
     }
@@ -238,11 +238,10 @@ impl NetWorth {
         let time = RateTime::of(&cx.settings());
         let seen = &self.seen[cx.played().poe2() as usize];
         let Some(f) = self.books.first().and_then(|b| b.full.as_ref()) else { return Rates::default() };
-        let two = cx.played().poe2().then(|| { let mut l = Ledger { points: f.two.points.as_ref().map_or(vec![], |p| poe2::ledger(p)), ..Ledger::default() }; l.with_spends(&f.gains.get().0.0); l.points });
-        let points = two.as_ref().unwrap_or(&f.ledger.get().points);
+        let points = f.line(cx.played().poe2());
         let at = now.max(points.last().map_or(0, |p| p.at));
         let marks = seen.at.until(at);
-        let moves = inflation.then(|| { let times: Vec<i64> = points.iter().map(|p| p.at).collect(); inflation::shared(&inflation::by_read(points), &times, |a, b| rates::share(&marks, seen.read, time, a, b)) });
+        let moves = inflation.then(|| { let times: Vec<i64> = points.iter().map(|p| p.at).collect(); inflation::shared(&inflation::by_read(&points), &times, |a, b| rates::share(&marks, seen.read, time, a, b)) });
         let reads: Vec<rates::Read> = points.iter().map(|p| (p.at, match (p.gain(), &moves) { (Some(g), Some(m)) => Some(g + m.get(&p.at).unwrap_or(&0.)), (g, _) => g })).collect();
         Rates::of(&reads, &marks, at, seen.read, time, &seen.at.maps)
     }

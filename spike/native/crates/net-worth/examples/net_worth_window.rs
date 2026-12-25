@@ -345,6 +345,9 @@ fn two(p: &mut Play) {
         p.all.told("poe2-stash", &said);
         let end = Instant::now() + Duration::from_secs(8);
         while p.app.points.lock().unwrap().len() == n { assert!(Instant::now() < end, "sync {k}"); std::thread::sleep(Duration::from_millis(2)) }
+        // Two runs that are over, and one that goes.
+        if let 9 | 11 = k { p.h.act(Do::Stop); p.until("a run stops", |s| s.stopping.is_none() && s.runs.live.is_none()) }
+        if let 7 | 9 | 11 = k { p.h.act(Do::Start { name: ["Breach", "Waystones", "Waystones"][(k as usize - 7) / 2].into(), at: None, kit: None, craft: false }); p.until("a run starts", |s| s.runs.live.is_some()) }
     }
     p.app.now.store(now_ms(), SeqCst);
 }
@@ -889,6 +892,13 @@ pub fn main() {
         p.until("the rows", |s| s.two.is_some() && s.sync_on == Some(true));
         p.r.settle();
         for (tab, cue) in [("stash", "cue-tabs"), ("sales", "cue-sales"), ("listed", "cue-listed")] { p.set("poe2View", tab.into()); p.foot(cue); p.over_foot(tab); p.r.shot(tab) }
+        p.set("poe2View", "runs".into());
+        p.r.shot("runs");
+        let last = p.r.all("past-open")[0].center();
+        p.r.left(last);
+        p.r.settle();
+        p.r.shot("details");
+        p.set("poe2View", "listed".into());
         for by in ["sort-asking", "sort-suggest", "sort-item"] { p.r.click(by); p.told(); p.until(by, |s| s.set["listedSort"]["key"] == by[5..]); p.r.shot(by) }
         tabs(&mut p);
         meter(&mut p, true);

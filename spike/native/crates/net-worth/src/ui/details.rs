@@ -179,7 +179,7 @@ fn chart_part(v: &NetWorthWindow, ui: &Ui, n: &Now, l: &Layout, beside: bool, to
 
     let (part, wide) = (d.part, d.wide[1].clone());
     let point_at = ui.does(|v, p: Option<f32>, _, _| v.hold.more.part = p);
-    let can_start = live.is_none() && !ui.poe2;
+    let can_start = live.is_none();
     // The line is in divines whatever PoE 2's switch says.
     let in_div = if ui.poe2 { Ui { money: words::Money { divine: s.divine, ..ui.money }, ..ui.clone() } } else { ui.clone() };
     let press = press(&in_div, &p, can_start);
@@ -208,7 +208,7 @@ pub fn press(ui: &Ui, p: &Piece, can_start: bool) -> On<(usize, gpui::Point<gpui
         let field = cx.new(|cx| { let mut f = Field::number("", w, cx).steps(woke_ui::steps::Steps::from(0.).by(0.1)); f.set(line::dropped(&p.series[i]), cx); f });
         v.hold.more.spent = Some(field.clone());
         let (from, p, was, known) = (p.series[i].at, p.clone(), ui2.clone(), super::hold::known_of(&v.hold.known, &ui2.s));
-        let start: Option<On<i64>> = can_start.then(|| was.does(|v, at: i64, _, _| { v.hold.more.run_from = Some(at); v.feature.act(View::Runs.save(false)) }));
+        let start: Option<On<i64>> = can_start.then(|| was.does(|v, at: i64, _, _| { v.hold.more.run_from = Some(at); v.feature.act(View::Runs.save(v.at.poe2)) }));
         ui2.popups.update(cx, |pop, cx| pop.toggle(SharedString::from(format!("read {from}")), at, cx, move |w, cx| {
             // As things are now: a mark you just set shows.
             let Some(s) = was.feature.state() else { return div().into_any_element() };

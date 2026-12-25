@@ -56,7 +56,7 @@ impl View {
     /// Which it is, as it's saved for each game. PoE 2 has only sales until your tabs are synced.
     fn of(s: &State) -> View {
         if s.poe2 && s.sync_on != Some(true) { return View::Sales }
-        match s.set[if s.poe2 { "poe2View" } else { "view" }].as_str() { Some("sales") => View::Sales, Some("listed") => View::Listed, Some("runs") if !s.poe2 => View::Runs, _ => View::Holdings }
+        match s.set[if s.poe2 { "poe2View" } else { "view" }].as_str() { Some("sales") => View::Sales, Some("listed") => View::Listed, Some("runs") => View::Runs, _ => View::Holdings }
     }
     fn save(self, poe2: bool) -> Do {
         let id = match self { View::Holdings if poe2 => "stash", View::Holdings => "holdings", View::Sales => "sales", View::Listed => "listed", View::Runs => "runs" };
@@ -253,7 +253,7 @@ impl Body for NetWorthWindow {
     fn go(&mut self, to: &Value, _: &mut Window, cx: &mut Context<Self>) {
         let poe2 = self.at.poe2;
         let see = |this: &Self, v: View| this.feature.act(v.save(poe2));
-        match to["tab"].as_str() { Some("holdings") => see(self, View::Holdings), Some("sales") => see(self, View::Sales), Some("listed") => see(self, View::Listed), Some("runs") if !poe2 => see(self, View::Runs), _ => {} }
+        match to["tab"].as_str() { Some("holdings") => see(self, View::Holdings), Some("sales") => see(self, View::Sales), Some("listed") => see(self, View::Listed), Some("runs") => see(self, View::Runs), _ => {} }
         if to["spot"] == "stale" { self.up.stale(); cx.notify() }
         let Some(s) = self.state() else { return };
         match to["spot"].as_str() {
@@ -317,8 +317,7 @@ impl NetWorthWindow {
     }
     fn tabs(&self, ui: &Ui, v: View, w: &mut Window, cx: &mut App) -> Option<AnyElement> {
         if ui.poe2 && ui.s.sync_on != Some(true) { return None }
-        let mut all = vec![tab(View::Holdings, "Holdings"), tab(View::Sales, "Sales"), tab(View::Listed, "Listed")];
-        if !ui.poe2 { all.push(tab(View::Runs, "Runs")) }
+        let all = vec![tab(View::Holdings, "Holdings"), tab(View::Sales, "Sales"), tab(View::Listed, "Listed"), tab(View::Runs, "Runs")];
         let (f, poe2) = (ui.feature.clone(), ui.poe2);
         let pick: On<View> = on(move |to: View, _: &mut Window, _: &mut App| f.act(to.save(poe2)));
         Some(div().flex_none().px(px(8.)).pt(px(8.)).bg(ca(0, 0.18)).child(tabs("net-worth-tabs", &v, all, woke_ui::look::art(ui.poe2), pick, w, cx)).into_any_element())
@@ -334,8 +333,8 @@ impl NetWorthWindow {
             View::Sales => sold::draw(self, ui, w, cx),
             _ if s.poe2 && self.two.tabs.shown(s) => tabs_two::draw(self, ui, w, cx),
             View::Listed => up::draw(self, ui, w, cx),
+            View::Runs if s.worth.is_some() || s.poe2 && !s.points.is_empty() => runs::draw(self, ui, w, cx),
             _ if s.poe2 => { self.hold.settle(); two::draw(self, ui, w, cx) }
-            View::Runs if s.worth.is_some() => runs::draw(self, ui, w, cx),
             _ if picking(s) => picks::draw(self, ui, w, cx),
             _ if s.worth.is_none() && s.reader.running => one(parts::progress("Reading your tabs", s.reader.progress.as_ref().map(|p| (p.done, p.total)), None, false)),
             _ if asks => one(parts::sign_in(ui, "Sign in to pathofexile.com to see what your stash is worth.")),
