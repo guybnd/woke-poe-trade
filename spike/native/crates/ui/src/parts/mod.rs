@@ -8,6 +8,7 @@ pub mod fit;
 pub mod help;
 pub mod in_sight;
 pub mod item;
+pub mod item_text;
 pub mod look;
 pub mod number;
 pub mod popup;

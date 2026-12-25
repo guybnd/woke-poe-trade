@@ -10,7 +10,7 @@ use woke_base::time::{civil_from_days, days_from_civil, now_ms};
 use woke_ui::parts::in_sight::in_sight;
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
-use woke_ui::parts::popup::{Popups, item, menu};
+use woke_ui::parts::popup::{Popups, item, open_menu};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::tip;
 
@@ -38,7 +38,7 @@ fn net(s: &Shown, chaos: f64) -> String { if chaos == 0. { sum(s, 0.) } else { f
 
 /// A figure with its name over it.
 fn cell(label: &'static str, big: bool, ink: Rgba, value: String, count: Option<usize>, title: Option<String>) -> AnyElement {
-    div().placed(label).flex().flex_col().flex_basis(px(0.)).min_w_0().map(|d| { let mut d = d; d.style().flex_grow = Some(if big { 1.6 } else { 1. }); d }).gap(px(1.)).px(px(8.)).py(px(4.)).bg(PANEL_2)
+    div().placed(label).flex().flex_col().flex_basis(px(0.)).min_w_0().map(|d| { let mut d = d; d.style().flex_grow = Some(if big { 1.4 } else { 1. }); d }).gap(px(1.)).px(px(6.)).py(px(4.)).bg(PANEL_2)
         .child(div().text_size(XS).text_color(FAINT).truncate().child(label))
         .child(div().flex().flex_1().items_center().gap(px(4.)).num(if big { LG } else { MD }).text_color(ink).whitespace_nowrap().children(word(|| value.clone())).child(value).children(count.map(|n| div().text_size(XS).text_color(FAINT).child(n.to_string()))))
         .when_some(title, |d, t| d.tooltip(tip(t))).into_any_element()
@@ -62,15 +62,11 @@ fn sale(s: &Shown, x: &Sale, popups: &Entity<Popups>, tell: &Tell) -> AnyElement
     in_sight(tall, move |_, _| {
         let sold = x.dir == Dir::Sell;
         let who = if sold { x.who.clone() } else { format!("from {}", x.who) };
-        let id = x.id.clone();
+        let lines = { let (tell, id) = (tell.clone(), x.id.clone()); move || { let (tell, id) = (tell.clone(), id.clone()); vec![item("Remove from the log", on(move |(), _, _| tell(Do::RemoveSale(id.clone())))).sign('\u{f1f8}').ink(DOWN).into()] } };
         div().placed(SharedString::from(format!("sale-{}", x.id))).flex().flex_none().items_center().gap(px(6.)).h(px(tall)).px(px(PAD)).border_b_1().border_color(LINE_SOFT).hover(|s| s.bg(ACCENT_SOFT))
-            .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, _, cx| {
-                cx.stop_propagation();
-                let (inner, tell, id) = (popups.clone(), tell.clone(), id.clone());
-                popups.update(cx, |p, cx| p.show("sale-menu", e.position, cx, move |_, _| { let (tell, id) = (tell.clone(), id.clone()); menu(&inner, vec![item("Remove from the log", on(move |(), _, _| tell(Do::RemoveSale(id.clone())))).sign('\u{f1f8}').ink(DOWN).into()]) }));
-            })
+            .on_mouse_down(MouseButton::Right, { let (popups, lines) = (popups.clone(), lines.clone()); move |e: &MouseDownEvent, _, cx| { cx.stop_propagation(); open_menu("sale-menu", lines(), e.position, &popups, cx) } })
             .child(div().flex_none().w(woke_ui::look::wide(51.)).num(MD).text_color(FAINT).child(clock(x.at)))
-            .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(picture(&x.item, x.qty != 1.)).child(name(&x.item, x.qty, x.qty != 1.)))
+            .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(picture(&x.item, x.qty != 1.)).child(name(&x.item, x.qty, x.qty != 1., Some((&popups, Box::new(lines.clone()))))))
             .child(div().min_w_0().max_w(woke_ui::look::wide(112.)).truncate().text_size(XS).text_color(DIM).child(who))
             .child(div().flex_none().num(MD).whitespace_nowrap().text_color(signed(sold)).child(format!("{}{}", if sold { "+" } else { "−" }, price_label(x.price.as_ref(), game))))
             .into_any_element()

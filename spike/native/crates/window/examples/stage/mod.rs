@@ -56,7 +56,7 @@ impl Run {
     pub fn settle(&mut self) { for _ in 0..3 { std::thread::sleep(Duration::from_millis(30)); self.cx.advance_clock(Duration::from_millis(20)); self.cx.run_until_parked(); self.raw(|w, _| w.refresh()) } }
     /// So much later, for what runs by the clock.
     pub fn later(&mut self, by: Duration) { self.cx.advance_clock(by); self.settle() }
-    fn named(&mut self, name: &str) -> Vec<Bounds<Pixels>> {
+    pub fn all(&mut self, name: &str) -> Vec<Bounds<Pixels>> {
         let scale = self.with(|_, w, _| w.scale_factor());
         // Measured pictures of a window need a second look.
         for _ in 0..3 { self.raw(|w, cx| { w.refresh(); let _ = places::taken(); w.draw(cx).clear(cx); }); }
@@ -64,7 +64,7 @@ impl Run {
         areas.iter().chain(&words).filter(|a| a.0 == name).map(|(_, b)| { let at = |i: usize| px(b[i] as f32 / scale); Bounds::new(point(at(0), at(1)), size(at(2), at(3))) }).collect()
     }
     /// What is called that, as last drawn: the last of those is the one on top.
-    pub fn find(&mut self, name: &str) -> Option<Bounds<Pixels>> { self.named(name).pop() }
+    pub fn find(&mut self, name: &str) -> Option<Bounds<Pixels>> { self.all(name).pop() }
     pub fn at(&mut self, name: &str) -> Bounds<Pixels> { self.find(name).unwrap_or_else(|| panic!("{}: no \"{name}\"", self.tag)) }
     /// Waits for it, 5 s at most.
     pub fn wait(&mut self, name: &str) -> Bounds<Pixels> {
@@ -84,6 +84,7 @@ impl Run {
             w.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button, position: p, modifiers, click_count }), cx);
         });
     }
+    pub fn left(&mut self, p: Point<Pixels>) { self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn click(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn right(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Right, p, 1, Modifiers::default()) }
     pub fn drag(&mut self, from: Point<Pixels>, to: Point<Pixels>) {
@@ -104,6 +105,12 @@ impl Run {
     pub fn place(&mut self, id: i64) -> Bounds<Pixels> { let _ = self.find("title"); self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).place(cx).0) }
     pub fn shot(&mut self, name: &str) {
         self.settle();
-        self.cx.capture_screenshot(self.win.into()).unwrap().save(self.out.join(format!("{name}-{}.png", self.tag))).unwrap();
+        let all = self.cx.capture_screenshot(self.win.into()).unwrap();
+        // The windows and what lies over them, not the empty game round them.
+        let ground = *all.get_pixel(0, 0);
+        let (mut x, mut y) = ((all.width(), 0), (all.height(), 0));
+        for (px, py, p) in all.enumerate_pixels() { if *p != ground { x = (x.0.min(px), x.1.max(px + 1)); y = (y.0.min(py), y.1.max(py + 1)) } }
+        let all = if x.0 < x.1 { image::imageops::crop_imm(&all, x.0, y.0, x.1 - x.0, y.1 - y.0).to_image() } else { all };
+        all.save(self.out.join(format!("{name}-{}.png", self.tag))).unwrap();
     }
 }

@@ -51,11 +51,19 @@ impl App for Fake {
     fn tell_page(&self, _: &str, _: Value) {}
     fn log(&self, line: &str) { println!("log: {line}") }
 }
-struct Play { r: Run, app: Arc<Fake>, all: Features, at: u64 }
+struct Play { r: Run, app: Arc<Fake>, all: Features, at: u64, on: Settings }
 impl Play {
-    fn new(out: PathBuf, game: Game, tag: &str, more: Value, trades: Vec<Value>, locked: bool) -> Play {
+    /// Everybody hears of a change in the settings, as in the app.
+    fn told(&mut self) { self.r.settle(); let on = &self.on; self.all.settings(&|k| on.widget_on(k)); self.r.settle() }
+    /// The feature works on a thread of its own: waits for what it did, 5 s at most.
+    fn until(&mut self, what: &str, f: impl Fn(&Fake) -> bool) {
+        let end = std::time::Instant::now() + Duration::from_secs(5);
+        while !f(&self.app) { assert!(std::time::Instant::now() < end, "{}: {what}: {:?}", self.r.tag, self.app.chat.lock().unwrap()); self.r.settle() }
+    }
+    fn tab(&mut self, name: &str) { self.r.click(name); self.told(); }
+    fn new(out: PathBuf, game: Game, tag: &str, more: Value, trades: Vec<Value>, offers: Vec<Value>) -> Play {
         let poe2 = game == Game::Poe2;
-        let app = Arc::new(Fake { trades: Mutex::new(trades), locked: Mutex::new(locked), ..Fake::default() });
+        let app = Arc::new(Fake { trades: Mutex::new(trades), offers: Mutex::new(offers), locked: Mutex::new(more["locked"] == true), ..Fake::default() });
         let mut entry = <TradesWindow as woke_window::Body>::first(poe2);
         for (k, v) in json!({ "wmId": 3, "wmType": KIND, "wmWants": "show" }).as_object().unwrap().iter().chain(more.as_object().unwrap()) { entry[k] = v.clone() }
         *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [entry] }));
@@ -67,11 +75,11 @@ impl Play {
         s.set_module(&id, true);
         all.settings(&|k| s.widget_on(k));
         let text = json!([{ "type": "Currency", "lines": [{ "name": "Divine Orb", "chaos": if poe2 { 300 } else { 200 } }, { "name": "Exalted Orb", "chaos": 10 }] }]).to_string();
-        all.prices(Arc::new(PriceBook::read(text, "Mirage", poe2, 1.).unwrap()));
+        all.prices(Arc::new(PriceBook::read(text, "Mirage", poe2, now_ms() as f64).unwrap()));
         all.log_opened(Opened { path: "log".into(), poe2, id: 1, at: 0 });
-        let mut r = Run::new(out, tag, poe2, (480., 640.), vec![entry], move |a| a.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)));
+        let mut r = Run::new(out, tag, poe2, (1280., 1080.), vec![entry], move |a| a.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)));
         r.open(0, None);
-        Play { r, app, all, at: 0 }
+        Play { r, app, all, at: 0, on: s }
     }
     fn write(&mut self, text: &str) {
         self.at += 10;
@@ -84,39 +92,43 @@ fn offers(poe2: bool) -> [(&'static str, &'static str); 4] {
     else { [("Kaltenhalt", "Headhunter Leather Belt listed for 120 divine"), ("xXLeagueStartXx", "Awakened Multistrike Support listed for 14 divine"), ("Ozzy_Seller", "Doedre's Damning Paua Ring listed for 10 chaos"), ("MirrorTierMaraWithAName", "Kalandra's Touch Ring listed for 30 chaos")] }
 }
 fn sale(id: u32, dir: &str, item: &str, amount: f64, chaos: Option<f64>, ago_h: i64) -> Value {
-    json!({ "id": format!("s{id}"), "dir": dir, "who": "Ignithor", "item": item, "qty": 1, "price": { "amount": amount, "currency": "divine" }, "chaos": chaos, "divine": 200, "league": "Mirage", "at": now_ms() - ago_h * 3_600_000 })
+    json!({ "id": format!("s{id}"), "dir": dir, "who": "Ignithor", "item": item, "qty": 1, "price": { "amount": amount, "currency": "div" }, "chaos": chaos, "divine": 200, "league": "Mirage", "at": now_ms() - ago_h * 3_600_000 })
 }
 pub fn main() {
     let out = PathBuf::from(std::env::args().nth(1).expect("trades_window <out folder>"));
+    let public = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
+    let icons = public.join("../../testing/fixtures/icons");
+    woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
+    woke_panel::item_tip::set_data_root(public.clone());
     for game in [Game::Poe1, Game::Poe2] {
         let poe2 = game == Game::Poe2;
+        let data = Arc::new(woke_core::data::GameData::load(&public, if poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap());
+        woke_ui::parts::item::set(Some(std::rc::Rc::new(woke_panel::Names { data, league: "Mirage".into() })));
         let tag = if poe2 { "poe2" } else { "poe1" };
         let four = offers(poe2);
 
         // Nothing yet, and no key set.
-        let mut p = Play::new(out.clone(), game, tag, json!({}), vec![], false);
+        let mut p = Play::new(out.clone(), game, tag, json!({}), vec![], vec![]);
         p.r.wait("no-offers");
         p.r.shot("empty");
         p.r.click("set-next-step");
-        p.r.settle();
-        assert_eq!(p.app.opened.lock().unwrap().len(), 1);
-        p.r.click("Log");
-        p.r.settle();
+        p.until("settings", |a| a.opened.lock().unwrap().len() == 1);
+        p.tab("Log");
         p.r.shot("empty-log");
         std::mem::forget(p);
 
         let log = vec![sale(1, "sell", four[0].1.split(" listed").next().unwrap(), 120., Some(24_000.), 1), sale(2, "buy", four[2].1.split(" listed").next().unwrap(), 2., Some(400.), 2), sale(3, "sell", four[1].1.split(" listed").next().unwrap(), 14., Some(2_800.), 30), sale(4, "sell", four[3].1.split(" listed").next().unwrap(), 1., None, 31)];
-        let mut p = Play::new(out.clone(), game, tag, json!({ "stepHotkey": "F3" }), log, false);
-        for (who, what) in four { p.wants(who, what) }
+        let mut p = Play::new(out.clone(), game, tag, json!({ "stepHotkey": "F3" }), log, vec![]);
+        for (who, what) in four { p.wants(who, what); std::thread::sleep(Duration::from_millis(3)) }
         for (who, _) in four { p.r.wait(who); }
         p.r.shot("offers");
         // Pick A: what a click does comes up under the mouse, and it does it.
         let row = p.r.at(four[1].0);
         p.r.hover(row.center());
         p.r.shot("offers-hover");
-        p.r.click("next");
-        p.r.settle();
-        assert_eq!(*p.app.chat.lock().unwrap(), [format!("/invite {}", four[1].0)]);
+        let next = p.r.all("next").into_iter().find(|b| (b.center().y - row.center().y).abs() < gpui::px(12.)).expect("its button");
+        p.r.left(next.center());
+        p.until("invited", |a| *a.chat.lock().unwrap() == [format!("/invite {}", four[1].0)]);
         // All of a row, and its answers.
         p.r.click(four[1].0);
         p.r.wait("Busy");
@@ -124,9 +136,10 @@ pub fn main() {
         p.write(&format!("@From {}: hey, still up?", four[1].0));
         p.r.settle();
         p.r.shot("steps");
+        // Two lines right after each other are one click too many.
+        std::thread::sleep(Duration::from_millis(500));
         p.r.click("Busy");
-        p.r.settle();
-        assert!(p.app.chat.lock().unwrap().last().unwrap().contains("Busy right now"));
+        p.until("busy", |a| a.chat.lock().unwrap().last().unwrap().contains("Busy right now"));
         // Dismissed, with an Undo at the foot.
         p.r.click("dismiss");
         p.r.wait("note-undo");
@@ -137,19 +150,45 @@ pub fn main() {
         p.r.wait("dismiss");
         p.r.click("dismiss");
         p.r.settle();
-        p.r.click("Log");
-        p.r.settle();
+        p.tab("Log");
+        p.r.wait("Today");
         p.r.shot("log");
+        let first = p.r.all("item")[0].center();
+        p.r.hover(first);
+        p.r.later(Duration::from_millis(900));
+        p.r.shot("log-tooltip");
+        p.r.press(gpui::MouseButton::Right, first, 1, gpui::Modifiers::default());
+        p.r.shot("log-menu");
+        p.r.click("Remove from the log");
+        p.r.wait("note-undo");
+        p.until("removed", |a| a.trades.lock().unwrap().len() == 3);
+        p.r.click("note-undo");
+        p.until("back", |a| a.trades.lock().unwrap().len() == 4);
+        // The next start has what closed in its history, folded away.
+        let old = p.app.offers.lock().unwrap().clone();
+        assert!(!old.is_empty());
+        std::mem::forget(p);
+        let mut p = Play::new(out.clone(), game, tag, json!({ "stepHotkey": "F3" }), vec![], old);
+        p.r.wait("history");
+        p.r.click("history");
+        p.told();
+        p.r.wait("reopen");
+        let row = p.r.at(four[2].0).center();
+        p.r.hover(row);
+        p.r.shot("history");
+        p.r.click("reopen");
+        p.r.wait("dismiss");
+        p.r.shot("reopened");
         std::mem::forget(p);
 
         for (style, name) in [("button", "offers-button"), ("full", "offers-full")] {
-            let mut p = Play::new(out.clone(), game, tag, json!({ "rowStyle": style, "stepHotkey": "F3" }), vec![], false);
+            let mut p = Play::new(out.clone(), game, tag, json!({ "rowStyle": style, "stepHotkey": "F3" }), vec![], vec![]);
             for (who, what) in four { p.wants(who, what) }
             p.r.wait(four[3].0);
             p.r.shot(name);
             std::mem::forget(p);
         }
-        let mut p = Play::new(out.clone(), game, tag, json!({}), vec![], true);
+        let mut p = Play::new(out.clone(), game, tag, json!({ "locked": true }), vec![], vec![]);
         p.r.wait("retry");
         p.r.shot("log-unread");
         *p.app.locked.lock().unwrap() = false;

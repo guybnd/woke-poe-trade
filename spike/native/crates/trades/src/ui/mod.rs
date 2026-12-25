@@ -8,7 +8,7 @@ mod offer;
 
 use crate::feature::{Do, KIND, Shown, Trades};
 use futures::StreamExt;
-use gpui::{AnyElement, App, Context, Div, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Rgba, SharedString, Stateful, Task, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Rgba, SharedString, Stateful, Task, Window, div, prelude::*, px};
 use crate::replies;
 use serde_json::{Value, json};
 use std::rc::Rc;
@@ -20,6 +20,7 @@ use woke_feature::Handle;
 use woke_ui::parts::bits::{ghost, keys};
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
+use woke_ui::parts::popup::Popups;
 use woke_ui::parts::reach::ByKey;
 use woke_ui::parts::tabs::{tab, tabs};
 use woke_ui::places::Placed as _;
@@ -159,17 +160,17 @@ impl Render for TradesWindow {
                 let set = s.step_key.is_none().then(|| { let tell = tell.clone(); small("set-next-step", true).child(icon('\u{f11c}', XS)).child("Set next-step key").on_click(move |_, _, _| tell(Do::Settings)) });
                 nothing("no-offers", "/images/divine.png", "No open offers", "Trade whispers you get (and send) show up here and in the trade icon while you play.").children(set)
             });
-            page.children(none).children(offers(&s, &tell)).children(history::history(&s, self.older, more, &tell))
+            page.children(none).children(offers(&s, Some(&self.at.popups), &tell)).children(history::history(&s, self.older, more, Some(&self.at.popups), &tell))
         };
         root.children(problem).child(head).child(page).child(self.foot(&s, &tell))
     }
 }
 
 /// Every offer in the queue and those that just closed: in the window and in the dock's card.
-fn offers(s: &Shown, tell: &Tell) -> Vec<AnyElement> {
+fn offers(s: &Shown, popups: Option<&Entity<Popups>>, tell: &Tell) -> Vec<AnyElement> {
     let now = now_ms();
     s.offers.iter().enumerate().map(|(i, r)| {
-        let look = offer::Look { now, game: s.game, rows: s.rows, first: i == 0, open: s.expanded.as_ref() == Some(&r.offer.id), key: s.step_key.as_deref().filter(|_| s.front.as_ref() == Some(&r.offer.id)) };
+        let look = offer::Look { now, game: s.game, rows: s.rows, first: i == 0, open: s.expanded.as_ref() == Some(&r.offer.id), key: s.step_key.as_deref().filter(|_| s.front.as_ref() == Some(&r.offer.id)), popups };
         offer::offer(&r.offer, Some(r), look, tell)
     }).collect()
 }

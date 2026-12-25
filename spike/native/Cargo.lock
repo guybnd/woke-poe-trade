@@ -7826,6 +7826,7 @@ dependencies = [
  "woke-core",
  "woke-feature",
  "woke-net",
+ "woke-panel",
  "woke-settings",
  "woke-ui",
  "woke-window",
