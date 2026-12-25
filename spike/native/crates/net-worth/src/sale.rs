@@ -152,7 +152,7 @@ impl Rates {
     /// `book`: None while poe.ninja hasn't been read. `days`: of the same league.
     pub fn new(book: Option<&PriceBook>, days: impl Iterator<Item = (i64, Option<f64>)>) -> Rates {
         let Some(book) = book else { return Rates { of: HashMap::from([("chaos".into(), 1.)]), days: vec![] } };
-        let mut all = Worth::from_book(book, PriceUnit::default(), &book.league).other;
+        let mut all = Worth::of_sales(book, PriceUnit::default(), &book.league).other;
         // PoE 1 sums up those it always did; a sale in another orb says so.
         if !book.poe2 { all.retain(|tag, _| NINJA_CURRENCY.iter().any(|t| t.0 == tag)) }
         all.insert("chaos".into(), 1.);
