@@ -12,6 +12,7 @@ import { gameFolder, saved as savedFilter, whole, withFilter } from './loot-filt
 import { leaveReads, NAME, readerOn } from './net-worth.mjs'
 import { searchSays, searchTyped, searchUp } from './ctrl-space.mjs'
 import { shutWindow } from './trades-read.mjs'
+import { looks } from './settings-page.mjs'
 
 const show = v => JSON.stringify(v)
 /** A boss's room, a map and a hideout of each game: `[area, name, level]`. */
@@ -591,12 +592,20 @@ const bar = [
     await p.overlay(true)
     await sleep(400)
     const other = ctx.game === 1 ? 'PoE 2' : 'PoE 1', size = q => at(q, 'all-tools')?.[2] ?? 0
-    const zoom = q => q.js("getComputedStyle(document.documentElement).zoom + ' ' + getComputedStyle(document.documentElement).getPropertyValue('--w-ui-size') + ' ' + document.documentElement.className + ' ' + JSON.stringify(document.documentElement.dataset)")
+    const kept = () => { const l = looks(s); return show([l['woke.uiSize'], l[ctx.game === 2 ? 'woke.uiArt.poe2' : 'woke.uiArt']]) }
+    /** The toolbar from its layout button to its grip, with the mouse off it. */
+    const bar = async (q, name) => {
+      await q.act('move 5 5')
+      await sleep(500)
+      const a = at(q, 'layout'), b = at(q, 'grip')
+      if (!a || !b) throw new NotReached(`no toolbar to look at: ${names(q)}`)
+      return { box: [a[0], a[1], a[2], b[1] + b[3] - a[1]].map(Math.round), pic: await q.shot(name) }
+    }
     await p.keep('look-before')
     await press(p, 'layout')
     if (!await p.wait(() => at(p, 'Everything bigger'), 2500)) throw new NotReached(`the layout button opened nothing: ${names(p)}`)
     await p.keep('layout-open')
-    const was = size(p), look = await zoom(p)
+    const was = size(p), look = kept()
     const sizes = all(p, /^(S|M|L|XL|XXL)$/).map(a => a[0])
     const current = config(s)?.widgets.find(w => w.wmType === 'menu')?.railSize?.toUpperCase() ?? 'XL'
     const pick = sizes[sizes.indexOf(current) + 1] ?? sizes.at(-2)
@@ -604,9 +613,17 @@ const bar = [
     await press(p, pick)
     finds.check(`size ${pick} changes the toolbar`, await p.wait(() => Math.abs(size(p) - was) >= 2, 2500), `${was}, then ${size(p)}`)
     if (!at(p, other)) await press(p, 'layout')
+    // Only its look is another: the same picture twice is the measure for what moves by itself.
+    const one = await bar(p, 'theme-one'), still = (await bar(p, 'theme-still')).pic.changed(one.pic, one.box).share
+    if (!at(p, other)) await press(p, 'layout')
     await press(p, other)
+    const themed = (await bar(p, 'theme-other')).pic.changed(one.pic, one.box).share
+    finds.check(`the toolbar takes the look of ${other}`, themed > 0.02 && themed > still * 3, `${(themed * 100).toFixed(1)} % of it changed, ${(still * 100).toFixed(1)} % by itself`)
+    if (!at(p, other)) await press(p, 'layout')
+    const chip = () => at(p, other)?.[2] ?? 0, small = chip()
     await press(p, 'Everything bigger')
-    finds.check("the page's look follows", await p.wait(async () => await zoom(p) !== look, 4000), `${look}, then ${await zoom(p)}`)
+    finds.check('Everything bigger makes its menu bigger', small > 0 && await p.wait(() => chip() > small + 1, 2500), `${small}, then ${chip()}`)
+    finds.check('both are saved', await p.wait(() => { const [a, b] = JSON.parse(kept()), [c, d] = JSON.parse(look); return a && b && a !== c && b !== d }, 4000), `${look}, then ${kept()}`)
     await p.key('Escape')
     await p.keep('look-after')
     for (const [type, name] of [['woke-regex-library', 'regex library'], ['settings', 'settings']]) {
@@ -631,13 +648,13 @@ const bar = [
     }
     await p.overlay(true)
     await sleep(500)
-    const now = [size(p), await zoom(p)]
+    const now = [size(p), kept()], before = await bar(p, 'theme-before-restart')
     await sleep(4000)
     const q = await ctx.again()
     await q.overlay(true)
     await sleep(1500)
-    const then = [size(q), await zoom(q)]
-    finds.check('both are the same after a restart', Math.abs(then[0] - now[0]) <= 1 && then[1] === now[1], `${show(now)}, then ${show(then)}`)
+    const then = [size(q), kept()], moved = (await bar(q, 'theme-restarted')).pic.changed(before.pic, before.box).share
+    finds.check('both are the same after a restart', Math.abs(then[0] - now[0]) <= 1 && then[1] === now[1] && moved < Math.max(0.02, still * 3), `${show(now)}, then ${show(then)}; ${(moved * 100).toFixed(1)} % of the toolbar changed`)
     await q.keep('look-restarted')
     // As it was, for the parts after this one.
     await press(q, 'layout')

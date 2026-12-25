@@ -349,7 +349,7 @@ pub struct Overlay {
     windows: Entity<woke_window::Windows>,
     layers: windows::Layers,
     /// The sites in those windows, as last drawn.
-    sites_at: Vec<woke_pages::sites::Placed>,
+    sites_at: std::cell::RefCell<Vec<woke_pages::sites::Placed>>,
     /// The loot filter's window, from its first opening until the game ends.
     loot: Option<Entity<Editor>>,
     /// While it's open, which it stays beside a check and with the game in front (then unseen).
@@ -969,9 +969,9 @@ impl Overlay {
         let front = loot.into_iter().chain(area).chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden));
         let real = |b: Bounds<Pixels>| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32);
         let (front, over) = (front.map(real).collect(), self.steps_at(cx).into_iter().chain(self.play.icons.read(cx).front().iter().copied()).map(real).collect());
-        // Out of sight nothing draws that would say so.
-        if !seen { woke_window::site::place(&[], cx) }
-        let sites = if seen { self.sites_at.clone() } else { vec![] };
+        // Out of sight nothing draws that would say so. Opened again they are where they get drawn, not before.
+        if !seen { woke_window::site::place(&[], cx); self.sites_at.borrow_mut().clear() }
+        let sites = if seen { self.sites_at.borrow().clone() } else { vec![] };
         self.tools.update(cx, |t, cx| { t.under(front); t.under_always(over); let any = !sites.is_empty(); t.own(sites, !on); t.show(on || any, cx) });
     }
     fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -2479,7 +2479,7 @@ pub fn run(args: &[String]) {
                 open: None,
                 game: Game::Poe1,
                 windows,
-                layers: Default::default(), sites_at: vec![],
+                layers: Default::default(), sites_at: Default::default(),
                 loot: None,
                 undo: None,
                 left: (0, None),

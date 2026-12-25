@@ -26,6 +26,7 @@ const mods = p => { const c = within(p, 'card'); return c ? inBox(p, c).filter(a
 const steps = p => (win(p) ? inBox(p, win(p)).filter(a => /^step-\d+$/.test(a[0])).length : 0)
 const now = p => (win(p) ? inBox(p, win(p)).find(a => /^step-\d+$/.test(a[0]) && p.inside(O, a[1], 'step-now'))?.[0] ?? null : null)
 const count = (p, word) => p.places(O, 'words').filter(a => a[0] === word).length
+const inHand = q => { const b = within(q, 'picked'); return !!b && wordsIn(q, b).includes('Chaos Orb') }
 const holds = (p, name) => p.wait(() => says(p).includes(name), 8000)
 /** A click on the item itself, at its name: with a currency in hand it uses it. */
 const use = async p => { const at = await spot(p, () => within(p, 'card'), 'item-name'); if (!at) throw new NotReached(`no item in Craft: ${names(p, win(p))}`); await p.click(middle(at)); await sleep(400) }
@@ -48,7 +49,6 @@ const item = part('craft-item', 180, "Craft opens from the price check with that
   await to(p, orb)
   finds.check("the Chaos Orb's tooltip has its name", await p.wait(() => count(p, 'Chaos Orb') > had, 3000), `${had}, then ${count(p, 'Chaos Orb')}`)
   await p.click(middle(orb))
-  const inHand = q => { const b = within(q, 'picked'); return !!b && wordsIn(q, b).includes('Chaos Orb') }
   if (!finds.check('a click puts it in your hand', await p.wait(() => inHand(p), 3000), names(p, within(p, 'picked')))) return
   finds.check('which is kept', await kept(p, s, CRAFT, w => w.action === 'chaos'), show(keptOf(s, CRAFT)?.action))
   await use(p)
@@ -130,7 +130,8 @@ const pin = part('craft-pin', 120, 'Pinned, Craft stays on the screen when you g
   await p.key('Alt+C')
   if (!await p.at(O, CRAFT, 8000) || !await holds(p, name)) throw new NotReached(`Craft didn't open with ${name}: ${names(p)}`)
   // In your hand: used once.
-  await press(p, CRAFT, 'orb-chaos')
+  // It can be there still from the part before: a click on the orb then puts it down, as in today's app.
+  if (!await p.wait(() => inHand(p), 1000)) await press(p, CRAFT, 'orb-chaos')
   await use(p)
   if (!await p.wait(() => now(p) === 'step-1', 4000)) throw new NotReached(`the Chaos Orb was not used: at ${now(p)}`)
   await press(p, CRAFT, 'pin')
