@@ -14,6 +14,7 @@ use woke_feature::zone::{Kind, Zone};
 use woke_feature::{Cx, Feature, Log, Played};
 use woke_net::prices::book::PriceBook;
 use woke_net::prices::trust::CardChances;
+use woke_net::prices::units::{PriceUnit, Rates};
 use woke_play::areas::arena_bosses;
 
 pub const KIND: &str = "woke-boss-runs";
@@ -34,12 +35,20 @@ pub trait Outside: Send + Sync + 'static {
     fn look_up(&self, played: &Played, names: &[String]);
     /// Its window was put away: nothing more is looked up for it.
     fn stop(&self);
+    /// The trade site's page of its unidentified copies.
+    fn unid_page(&self, played: &Played, name: &str) -> Option<String>;
 }
 
 /// PoE 1's or PoE 2's prices, for its picker too.
 #[derive(Clone)]
 pub enum Shop { One(Arc<Poe1>), Two(Arc<Poe2>) }
-impl Shop { fn px(&self) -> &dyn Prices { match self { Shop::One(p) => &**p, Shop::Two(p) => &**p } } }
+impl Shop {
+    fn px(&self) -> &dyn Prices { match self { Shop::One(p) => &**p, Shop::Two(p) => &**p } }
+    /// poe.ninja's word for what a name is. PoE 2's names need none.
+    pub fn kind(&self, name: &str) -> Option<Arc<str>> { match self { Shop::One(p) => p.row(name, None).map(|r| r.kind.clone()), Shop::Two(_) => None } }
+    /// The versions of one item.
+    pub fn spread(&self, name: &str) -> Option<Spread> { self.px().variants(name, false) }
+}
 
 /// For its window and card: cheap to make.
 #[derive(Clone, Default)]
@@ -64,6 +73,11 @@ pub struct State {
     pub shop: Option<Shop>,
     /// The bosses of PoE 2 couldn't be read.
     pub no_table: bool,
+    /// Turn chaos into what the player reads prices in.
+    pub rates: Rates,
+    /// Its window's key, and its name if the player gave it one.
+    pub hotkey: Option<String>,
+    pub title: Option<String>,
 }
 pub enum Do {
     /// Its window came up, or was put away.
@@ -77,6 +91,8 @@ pub enum Do {
     LookUp { all: bool },
     /// The trade site's prices changed.
     Quoted,
+    /// The trade site's page of unidentified copies, in the browser.
+    UnidPage(String),
 }
 
 pub struct BossRuns {
@@ -84,13 +100,14 @@ pub struct BossRuns {
     zone: Zone,
     /// Of the settings, to tell whether it's this tool that changed.
     tool: Value,
+    unit: PriceUnit,
     open: bool,
     book: Option<(Arc<PriceBook>, Shop)>,
     two: Option<Vec<Arc<Boss>>>,
     now: State,
 }
 impl BossRuns {
-    pub fn new(out: Arc<dyn Outside>) -> BossRuns { BossRuns { out, zone: Zone::default(), tool: Value::Null, open: false, book: None, two: None, now: State::default() } }
+    pub fn new(out: Arc<dyn Outside>) -> BossRuns { BossRuns { out, zone: Zone::default(), tool: Value::Null, unit: PriceUnit::default(), open: false, book: None, two: None, now: State::default() } }
 
     /// Every boss of this game.
     fn table(&mut self, prefs: &Prefs, poe2: bool) -> Vec<Arc<Boss>> {
@@ -118,12 +135,14 @@ impl BossRuns {
         Some(shop)
     }
 
+    fn word(&self, key: &str) -> Option<String> { self.tool[key].as_str().filter(|t| !t.is_empty()).map(Into::into) }
+
     /// Works out what is looked at; nothing when nobody does.
     fn work(&mut self, cx: &mut Cx<Self>) {
         cx.changed();
         let poe2 = cx.played().poe2();
         let prefs = Arc::new(Prefs::read(&self.tool, poe2));
-        self.now = State { poe2, prices_at: cx.prices().updated_at, prefs: prefs.clone(), sort: prefs::sort(&self.tool), shown: prefs::shown(&self.tool), ..State::default() };
+        self.now = State { poe2, prices_at: cx.prices().updated_at, prefs: prefs.clone(), sort: prefs::sort(&self.tool), shown: prefs::shown(&self.tool), rates: cx.prices().rates(self.unit), hotkey: self.word("hotkey"), title: self.word("wmTitle"), ..State::default() };
         let in_arena = self.zone.kind == Some(Kind::Boss) || (poe2 && !table::poe2_here(&self.zone.area, self.zone.level).is_empty());
         if !self.open && !in_arena { self.book = None; return }
         let table = self.table(&prefs, poe2);
@@ -147,6 +166,13 @@ impl BossRuns {
         }
         self.now.shop = shop;
     }
+    /// The settings as they are now. True: something of its own is other than before.
+    fn look(&mut self, cx: &Cx<Self>) -> bool {
+        let now = (cx.tool(KIND), woke_choices::unit(&cx.settings(), cx.played().poe2()));
+        let other = now.0 != self.tool || now.1 != self.unit;
+        (self.tool, self.unit) = now;
+        other
+    }
     fn edit(&self, e: Edit, cx: &Cx<Self>) {
         let poe2 = cx.played().poe2();
         cx.change_tool(KIND, |w| prefs::change(w, poe2, e));
@@ -160,7 +186,7 @@ impl Feature for BossRuns {
 
     fn state(&self) -> State { self.now.clone() }
     fn start(&mut self, cx: &mut Cx<Self>) {
-        self.tool = cx.tool(KIND);
+        self.look(cx);
         self.work(cx);
     }
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {
@@ -193,6 +219,7 @@ impl Feature for BossRuns {
                 self.out.look_up(cx.played(), &names);
                 self.work(cx);
             }
+            Do::UnidPage(name) => if let Some(url) = self.out.unid_page(cx.played(), &name) { cx.link(&url) },
             Do::Quoted => if self.open || !self.now.here.is_empty() { self.work(cx) },
         }
     }
@@ -205,13 +232,11 @@ impl Feature for BossRuns {
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {
         if was.same_place(cx.played()) { return }
         if was.game != cx.played().game { self.zone = Zone::default() }
+        self.look(cx);
         self.work(cx);
     }
     fn prices(&mut self, cx: &mut Cx<Self>) { self.work(cx) }
     fn settings(&mut self, cx: &mut Cx<Self>) {
-        let tool = cx.tool(KIND);
-        if tool != self.tool { self.tool = tool; self.work(cx) }
+        if self.look(cx) { self.work(cx) }
     }
 }
-/// The middle of what poe.ninja has of an item, for a menu's "poe.ninja's price".
-pub fn spread(shop: &Shop, name: &str) -> Option<Spread> { shop.px().variants(name, false) }

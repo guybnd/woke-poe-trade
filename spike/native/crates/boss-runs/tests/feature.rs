@@ -22,6 +22,7 @@ impl Outside for Trade {
     fn quote(&self, _: &Played, name: &str) -> Option<Quote> { self.found.lock().unwrap().contains(name).then_some(Quote { chaos: 700., listings: 12. }) }
     fn is_asked(&self, name: &str) -> bool { self.asked.lock().unwrap().contains(name) }
     fn look_up(&self, _: &Played, names: &[String]) { *self.asked.lock().unwrap() = names.iter().cloned().collect() }
+    fn unid_page(&self, _: &Played, name: &str) -> Option<String> { Some(format!("https://example.test/{name}")) }
     fn stop(&self) { *self.stopped.lock().unwrap() += 1 }
 }
 struct Fake { settings: Mutex<Arc<Value>>, all: OnceLock<Weak<Features>>, file: Vec<String> }
