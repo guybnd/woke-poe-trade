@@ -1,6 +1,8 @@
 //! The builds window off screen with real builds in a folder of its own, in both
 //! games: `builds_window <out folder> [poe1|poe2]`. On Linux. It's worked as a
-//! player does, and a step that does nothing fails it.
+//! player does, and a step that does nothing fails it. `SAME=<folder of builds>`
+//! only takes pictures of each tab with those, to hold against today's app with
+//! the same: testing/fixtures/pob for PoE 1, testing/fixtures/pob-poe2 for PoE 2.
 #[cfg(not(target_os = "linux"))]
 fn main() {}
 #[cfg(target_os = "linux")]
@@ -214,6 +216,19 @@ pub fn main() {
         std::mem::forget(p);
 
         let mut p = Play::new(&out, game, "weapon", &[("w.xml", 0)], json!({}), me.clone(), &data);
+        if let Ok(from) = std::env::var("SAME") {
+            for f in std::fs::read_dir(from).unwrap() { let f = f.unwrap(); std::fs::copy(f.path(), p.m.app.dir.join("builds").join(f.file_name())).unwrap(); }
+            std::fs::remove_file(p.m.app.dir.join("builds/w.xml")).unwrap();
+            let one = if poe2 { "Flameblast Gemling.xml" } else { "Showcase.xml" };
+            if poe2 { p.m.set(|s| s["widgets"][1]["poe2"]["state"]["charName"] = json!("")) }
+            p.m.h.act(Do::Refresh { anew: false }); p.until("there", |s| s.builds.len() > 1);
+            p.m.h.act(Do::Use(one.into())); p.pick(one); p.until("numbers", |s| s.passives.is_some());
+            p.shots("same-levelling");
+            for t in ["Gear", "Filter", "Notes", "Trades"] { p.tab(t); p.shots(&format!("same-{}", t.to_lowercase())) }
+            if poe2 { p.tab("Character"); p.until("yours", |s| s.character.against.is_some()); p.shots("same-character"); }
+            p.r.click("open-tree"); p.r.wait("tree-map"); p.drawn(); p.r.click("totals"); p.drawn(); p.r.shot("same-tree");
+            continue
+        }
         p.weapon(poe2);
         std::mem::forget(p);
 

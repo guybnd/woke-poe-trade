@@ -290,7 +290,7 @@ impl SettingsWindow {
             }
             Control::Lines { at, placeholder } => {
                 let (now, set) = (see.get(at), self.sets(cell, at, name, true, cx));
-                lines_box(key, text(&now), placeholder.clone(), on(move |t: String, w, cx| set(t.into(), w, cx)), w, cx)
+                lines_box(key, text(&now), placeholder.clone(), on(move |t: String, w, cx| set(t.into(), w, cx)), w, cx).into_any_element()
             }
             Control::Path { at, file, placeholder, empty } => {
                 let now = see.get(at);

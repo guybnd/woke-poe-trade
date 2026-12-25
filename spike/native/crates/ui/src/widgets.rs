@@ -20,7 +20,8 @@ pub fn bar_button(id: impl Into<ElementId>) -> Stateful<Div> {
         .label(SM).spaced(0.04).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, 10.))
 }
 thread_local! { /** The plate that is held down. */ static HELD: std::cell::Cell<Option<Bounds<Pixels>>> = const { std::cell::Cell::new(None) }; }
-fn plate(set: Set, end: f32) -> impl IntoElement {
+/// The art behind a button, `end` wide at each side: for one with a size of its own, which is `relative()`.
+pub fn plate(set: Set, end: f32) -> impl IntoElement {
     canvas(|b, w, _| w.insert_hitbox(b, HitboxBehavior::Normal), move |b, hit, w, _| {
         let over = hit.is_hovered(w);
         let name = if !over { "button" } else if HELD.get() == Some(b) { "button-pressed" } else { "button-hover" };

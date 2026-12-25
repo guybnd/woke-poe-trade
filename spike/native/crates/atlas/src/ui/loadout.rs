@@ -194,7 +194,7 @@ impl Loadout {
     }
     fn lines(&self, id: &str, now: &str, like: &'static str, set: fn(String) -> Set, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (feature, of) = (self.feature.clone(), self.id);
-        lines_box(format!("atlas-{id}-{of}"), now, like, on(move |t: String, _: &mut Window, _: &mut App| feature.act(Do::Edit(Edit::Of(of, set(t))))), w, cx)
+        lines_box(format!("atlas-{id}-{of}"), now, like, on(move |t: String, _: &mut Window, _: &mut App| feature.act(Do::Edit(Edit::Of(of, set(t))))), w, cx).into_any_element()
     }
     fn results(&self, s: &Shown, of: &Strategy) -> Div {
         let small = |id: &'static str, says: String| chip(false).placed(id).gap(px(1.)).tooltip(tip(says));
