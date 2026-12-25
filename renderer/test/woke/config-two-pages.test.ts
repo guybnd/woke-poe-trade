@@ -58,16 +58,29 @@ async function page (isElectron: boolean) {
   const m = await import('@/web/Config')
   await m.initConfig()
   expect(configNotice.value, 'the settings of the test are real ones').toBeNull()
+  // As main.ts starts a page: this game's part of the tools on top, then the windows.
+  const { swapPobGameFields } = await import('@/web/woke/pob-builds/game-fields')
+  const { swapLootFilterGameFields } = await import('@/web/woke/loot-filter/game-fields')
+  const game = playing
+  m.onConfigTaken(c => { swapPobGameFields(c.widgets as never, game); swapLootFilterGameFields(c.widgets as never, game) })
+  m.configStarted()
+  let replaced = 0
+  m.configReplaced.add(() => { replaced++ })
   lines.push(line)
   return {
     line,
-    c: m.AppConfig as () => { fontSize: number, windowTitle: string },
+    replaced: () => replaced,
+    c: m.AppConfig as () => { fontSize: number, windowTitle: string, showAttachNotification: boolean },
     save: m.saveConfig as () => void,
     quiet: m.saveConfigQuietly,
     breakLine: () => { line.up.length = 0; line.down.length = 0; host.onLineBack() }
   }
 }
 const onDisk = async () => { run(); await store.flushed(); return JSON.parse((await store.load())!) }
+
+interface Filter { strictAuto?: string, fieldsGame?: string, byGame?: Record<string, { strictAuto?: string }> }
+const filterIn = (c: unknown) => (c as { widgets: Array<{ wmType: string }> }).widgets.find(w => w.wmType === 'woke-loot-filter') as Filter
+const woke = (p: { c: () => unknown }) => (p.c() as { woke: { off: string[] } }).woke
 
 describe.each(['poe1', 'poe2'] as const)('%s', (game) => {
   beforeEach(() => { playing = game })
@@ -130,6 +143,69 @@ describe.each(['poe1', 'poe2'] as const)('%s', (game) => {
     a.breakLine()
     a.c().windowTitle = 'x'; a.save()
     expect(await onDisk()).toMatchObject({ fontSize: 20, windowTitle: 'x' })
+  })
+  // The file as the other game's last run left it, and an older version wrote it.
+  const other = game === 'poe1' ? 'poe2' : 'poe1'
+  const oldFile = async () => {
+    await start()
+    const c = JSON.parse((await store.load())!)
+    delete c.logKeys
+    c.widgets = c.widgets.filter((w: { wmType: string }) => w.wmType !== 'woke-loot-filter')
+    c.widgets.push({ wmId: 950, wmType: 'woke-loot-filter', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [], strictAuto: other, ...(other === 'poe2' && { fieldsGame: 'poe2' }), byGame: { [game]: { strictAuto: 'old' } } })
+    fs.writeFileSync(path.join(process.env.WOKE_FAKE_USER_DATA!, 'apt-data', 'config.json'), JSON.stringify(c))
+    store.startOver()
+    lines.length = 0
+    return [await page(true), await page(false)] as const
+  }
+  it.each(['save', 'quiet'] as const)('a tab from before the first save of this start takes nothing back (%s)', async (how) => {
+    const [a, tab] = await oldFile()
+    expect(filterIn(a.c()).strictAuto).toBe('old')
+    filterIn(a.c()).strictAuto = 'new'; (a.c() as never as { logKeys: boolean }).logKeys = true
+    a[how](); run()
+    tab.save(); run(); a.save()
+    const c = await onDisk()
+    expect(c.logKeys).toBe(true)
+    expect(filterIn(c)).toMatchObject({ strictAuto: 'new', byGame: { [other]: { strictAuto: other } } })
+    expect(filterIn(a.c()).strictAuto).toBe('new')
+  })
+  it('a page of the other game (setup) that saves at the same moment mixes nothing', async () => {
+    const [a] = await oldFile()
+    playing = other
+    const setup = await page(false)
+    filterIn(a.c()).strictAuto = 'new'; a.quiet()
+    setup.c().windowTitle = 'x'; setup.save(); run()
+    expect(filterIn(a.c())).toMatchObject({ strictAuto: 'new', byGame: { [other]: { strictAuto: other } } })
+    playing = game
+    a.save()
+    expect(filterIn(await onDisk())).toMatchObject({ strictAuto: 'new', byGame: { [other]: { strictAuto: other } } })
+  })
+  it("a file that can't be read or written brings nothing old back", async () => {
+    const a = await start()
+    a.c().fontSize = 25; a.save(); await onDisk()
+    fs.rmSync(path.join(process.env.WOKE_FAKE_USER_DATA!, 'apt-data', 'config.json'))
+    fs.mkdirSync(path.join(process.env.WOKE_FAKE_USER_DATA!, 'apt-data', 'config.json'))
+    const tab = await page(false)
+    expect(tab.c().fontSize).toBe(25)
+    a.c().windowTitle = 'x'; a.save(); run()
+    for (const p of [a, tab]) expect(p.c()).toMatchObject({ fontSize: 25, windowTitle: 'x' })
+  })
+  it('the tools switched off on both sides are all off', async () => {
+    const a = await start(); const tab = await page(false)
+    for (const p of [a, tab]) woke(p).off ??= []
+    a.save(); run(); tab.save(); run()
+    woke(a).off.push('lab'); a.quiet(); run()
+    woke(tab).off.push('market'); tab.quiet()
+    expect((await onDisk()).woke.off.slice(-2).sort()).toEqual(['lab', 'market'])
+  })
+  it('after a line that broke, both what this page changed and what others saved is there', async () => {
+    const a = await start(); const tab = await page(false)
+    a.c().fontSize = 20; a.save()
+    a.line.up.length = 0
+    tab.c().windowTitle = 'tab'; tab.save(); toMain(tab.line)
+    a.c().showAttachNotification = false
+    a.breakLine()
+    expect(await onDisk()).toMatchObject({ fontSize: 20, windowTitle: 'tab', showAttachNotification: false })
+    for (const p of [a, tab]) expect(p.c()).toMatchObject({ fontSize: 20, windowTitle: 'tab', showAttachNotification: false })
   })
   // Every page changes settings of its own, in any order with the messages under way.
   it('nothing is lost in any order', async () => {

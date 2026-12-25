@@ -68,8 +68,27 @@ const _ownSavesInFlight: string[] = []
 // The settings this page's copy was made from: as it last loaded, saved or was
 // sent them. What it holds beyond that is its own change.
 let _had: string | null = null
-export const configHad = () => _had
-export function setConfigHad (contents: string | null) { _had = contents }
+// The same as this page held it before anyone changed something, when that's
+// another text: brought to today's shape, with the defaults its tools fill in.
+let _from: string | null = null
+// The newest that main is known to have: what it sent.
+let _told: string | null = null
+export function setConfigHad (contents: string | null, from: string | null = null) {
+  _had = contents
+  _from = from
+}
+/** The page has just started: nothing in its settings is a change yet. */
+export function configStarted () {
+  if (_had == null) return
+  const text = JSON.stringify(toRaw(_config.value))
+  _from = text === _had ? null : text
+}
+/** Settings text of another page the way this one holds it, with this start's game on top. */
+export function configHeard (): Config {
+  const config = JSON.parse(_had!) as Config
+  for (const fn of _onConfigTaken) fn(config)
+  return config
+}
 
 export function AppConfig (): Config
 export function AppConfig<T extends widget.Widget> (type: string): T | undefined
@@ -137,8 +156,8 @@ function sendSave (payload: { contents: string, isTemporary: boolean, quiet?: bo
   // The other pages weren't told of this one: the next save has to go out,
   // also when it's back to what they were told last.
   else if (payload.contents !== _lastSavedText) _lastSavedText = null
-  Host.sendEvent({ name: 'CLIENT->MAIN::save-config', payload: { ...payload, had: _had } })
-  _had = payload.contents
+  Host.sendEvent({ name: 'CLIENT->MAIN::save-config', payload: { ...payload, had: _had, ...(_from != null && { from: _from }) } })
+  setConfigHad(payload.contents)
 }
 
 // woke: for a window that can't close to save (Settings), and for quitting. The
@@ -167,6 +186,7 @@ export async function initConfig () {
     if (own !== -1) {
       // Echoes come back in order, so earlier ones were lost or already seen.
       _ownSavesInFlight.splice(0, own + 1)
+      _told = e.contents
       // Settings changes the size in place; the echo was what applied it.
       applyFontSize()
       return
@@ -176,8 +196,9 @@ export async function initConfig () {
     _ownSavesInFlight.length = 0
     _lastSavedText = e.contents
     // What changed here and isn't saved yet stays: the next save has it.
-    const next = _had == null ? e.contents : mergeSettingsText(_had, JSON.stringify(toRaw(_config.value)), e.contents)
-    _had = e.contents
+    const next = _had == null ? e.contents : mergeSettingsText(_from ?? _had, JSON.stringify(toRaw(_config.value)), e.contents)
+    setConfigHad(e.contents)
+    _told = e.contents
     updateConfig(JSON.parse(next))
     for (const run of configReplaced) run()
   })
@@ -191,11 +212,17 @@ export async function initConfig () {
     })
   }
 
-  // A save may not have got there: the next one says all this page has.
-  Host.onLineBack = () => { _had = null }
+  // A save may not have got there, nor what others saved to here: this one has
+  // all that changed since main was last heard.
+  Host.onLineBack = () => {
+    if (!_config.value) return
+    setConfigHad(_told)
+    saveConfigQuietly()
+  }
 
   const contents = await Host.getConfig()
-  _had = contents
+  setConfigHad(contents)
+  _told = contents
   if (!contents) {
     updateConfig(defaultConfig())
     return

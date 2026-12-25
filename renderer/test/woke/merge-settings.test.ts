@@ -31,6 +31,29 @@ describe('mergeSettings', () => {
       expect(mergeSettings({ widgets: [] }, { widgets: [mine] }, { widgets: [theirs] })).toMatchObject({ widgets: [{ wmFlags: ['menu::skip'], list: [1] }] })
     }
   })
+  it('puts lists of names together', () => {
+    expect(mergeSettings({ off: ['a', 'b'] }, { off: ['a', 'b', 'mine'] }, { off: ['b', 'theirs'] })).toEqual({ off: ['b', 'theirs', 'mine'] })
+    expect(mergeSettings({}, { off: ['mine'] }, { off: ['theirs'] })).toEqual({ off: ['theirs', 'mine'] })
+    // Fresh on one side only.
+    expect(mergeSettings({}, { l: [] }, { l: [{ id: 1 }] })).toEqual({ l: [{ id: 1 }] })
+    // The same name twice is no list of names, and numbers can be a range.
+    expect(mergeSettings({ l: ['a'] }, { l: ['b', 'b'] }, { l: ['c'] })).toEqual({ l: ['b', 'b'] })
+    expect(mergeSettings({ l: [1, 2] }, { l: [1, 3] }, { l: [0, 2] })).toEqual({ l: [1, 3] })
+  })
+  it('keeps two new entries that got the same number', () => {
+    const l = (...e: Array<[number, string]>) => e.map(([id, name]) => ({ id, name }))
+    expect(mergeSettings(l([1, 'a']), l([1, 'a'], [2, 'b']), l([1, 'a'], [2, 'c']))).toEqual(l([1, 'a'], [2, 'c'], [3, 'b']))
+    expect(mergeSettings(l([1, 'a']), l([1, 'a'], [2, '']), l([1, 'a'], [2, 'c'], [3, 'd']))).toEqual(l([1, 'a'], [2, 'c'], [3, 'd'], [4, '']))
+    // One that a page sent twice, changed in between.
+    expect(mergeSettings([], [{ id: 1, name: 'a', n: 2 }], [{ id: 1, name: 'a', n: 1 }])).toEqual([{ id: 1, name: 'a', n: 2 }])
+  })
+  it("a tool's first window placed on both sides is one window", () => {
+    const out = mergeSettings({ widgets: [] }, { widgets: [tool(1, 'y', { m: 1 })] }, { widgets: [tool(1, 'x'), tool(2, 'y', { t: 1 })] })
+    expect(out).toEqual({ widgets: [tool(1, 'x'), tool(2, 'y', { m: 1, t: 1 })] })
+    // A second one was asked for on each side: both stay.
+    const two = mergeSettings({ widgets: [tool(1, 'y')] }, { widgets: [tool(1, 'y'), tool(2, 'y', { m: 1 })] }, { widgets: [tool(1, 'y'), tool(3, 'y', { t: 1 })] })
+    expect((two as { widgets: unknown[] }).widgets).toHaveLength(3)
+  })
   it('takes an order that one side changed', () => {
     const l = (...ids: number[]) => ids.map(id => ({ id }))
     expect(mergeSettings(l(1, 2, 3), l(3, 1, 2), l(1, 2, 3, 4))).toEqual(l(3, 1, 2, 4))

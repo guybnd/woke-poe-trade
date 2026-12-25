@@ -29,13 +29,16 @@ export class ConfigStore {
   private firstLoad: Promise<string | null> | null = null
   // The settings as they are, with saves that aren't on disk yet.
   private now: string | null = null
+  // By a page of this run. From then on a file that can't be written, or read
+  // again, never brings older settings back.
+  private saved = false
   notice: ConfigNotice | null = null
 
   constructor (server: ServerEvents, private logger?: Pick<Logger, 'write'>) {
     server.onEventAnyClient('CLIENT->MAIN::save-config', (cfg) => {
       // woke: another page saved since this one last heard: both their changes stay.
       const crossed = cfg.had != null && this.now != null && cfg.had !== this.now && !cfg.isTemporary
-      const contents = crossed ? mergeSettingsText(cfg.had!, cfg.contents, this.now!) : cfg.contents
+      const contents = crossed ? mergeSettingsText(cfg.from ?? cfg.had!, cfg.contents, this.now!) : cfg.contents
       this.save(contents, cfg.isTemporary)
       // woke: a quiet save only reaches the disk. The echo would swap the page's
       // config and close Settings, which is what it's saving from. Unless there
@@ -54,6 +57,7 @@ export class ConfigStore {
     this.isTmpFile = false
     this.firstLoad = null
     this.now = null
+    this.saved = false
     this.lastBackupAt = 0
     this.notice = null
   }
@@ -64,11 +68,11 @@ export class ConfigStore {
   // is moved aside and the backup takes over. One we can't read right now
   // (antivirus, a sync tool) is left alone, and this run's saves go elsewhere.
   async load (): Promise<string | null> {
-    const before = this.now
+    if (this.saved) return this.now
     const text = await this.read()
-    // Unless a page saved meanwhile.
-    if (this.now === before) this.now = text
-    return text
+    // A page may have saved meanwhile.
+    if (!this.saved) this.now = text
+    return this.now
   }
 
   private async read (): Promise<string | null> {
@@ -76,11 +80,8 @@ export class ConfigStore {
       this.firstLoad = this.loadFirst()
       return await this.firstLoad
     }
-    // A later page load in this run (a reload after a crash) must see what the
-    // file holds now, and shouldn't move anything aside again.
+    // A later page load in this run shouldn't move anything aside again.
     const first = await this.firstLoad
-    // A write in progress may be holding the newest contents.
-    await this.writing
     try {
       return await fs.readFile(this.cfgPath, 'utf8')
     } catch {
@@ -185,6 +186,7 @@ export class ConfigStore {
 
   private save (contents: string, tmp: boolean) {
     this.now = contents
+    this.saved = true
     // woke: scripts/woke-dev.ps1 opts in, so its dev copy keeps the player's
     // settings. A plain `npm run dev` still can't touch them.
     if (process.env.VITE_DEV_SERVER_URL && !process.env.WOKE_DEV_SAVE_CONFIG) return

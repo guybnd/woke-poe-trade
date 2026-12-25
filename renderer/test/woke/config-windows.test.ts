@@ -189,6 +189,45 @@ describe('what has to run when a config comes in', () => {
     expect(JSON.parse(contents)).toMatchObject({ fontSize: 21, woke: { off: ['market'] } })
   })
 
+  it("Settings (both games): another page's change shows, one still on its timer stays, and Undo is for what was changed here", async () => {
+    const { default: comp } = await import('@/web/woke/settings/SettingsShell.vue')
+    const own = { wmId: 5, wmType: 'settings', wmTitle: '', wmWants: 'show', wmZorder: 'exclusive', wmFlags: [] }
+    updateConfig({ ...copy(AppConfig()), widgets: [own, { ...own, wmId: 6, wmType: 'price-check', wmWants: 'hide', hotkey: null }, { ...own, wmId: 7, wmType: 'item-check', wmWants: 'hide', hotkey: null }] as any })
+    saveConfig()
+    const w = mount(comp, { widget: widget('settings') })
+    takeIn(c => { c.fontSize = 22 })
+    expect(w.clone.value.fontSize).toBe(22)
+    w.clone.value.windowTitle = 'here'
+    takeIn(c => { c.fontSize = 23 })
+    expect(w.clone.value).toMatchObject({ fontSize: 23, windowTitle: 'here' })
+    w.apply()
+    expect(AppConfig()).toMatchObject({ fontSize: 23, windowTitle: 'here' })
+    expect(w.undoStack.value.length).toBeLessThan(2)
+    expect(widget('settings').wmWants).toBe('show')
+  })
+
+  it("Setup for the other game: what the running one changes meanwhile isn't this window's change", async () => {
+    const { default: comp } = await import('@/web/woke/setup/SetupWizard.vue')
+    const { onConfigTaken } = await import('@/web/Config')
+    const { swapLootFilterGameFields } = await import('@/web/woke/loot-filter/game-fields')
+    const filter = { wmId: 6, wmType: 'woke-loot-filter', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [], strictAuto: 'poe1' }
+    let swap = true
+    updateConfig({ ...copy(AppConfig()), widgets: [filter as any] })
+    onConfigTaken(c => { if (swap) swapLootFilterGameFields(c.widgets as any, 'poe2') })
+    saveConfig()
+    try {
+      mount(comp, {})
+      // The overlay saves, with its own game on top.
+      const heard = { ...copy(AppConfig()), fontSize: 24, widgets: [{ ...filter, strictAuto: 'poe1 new' }] }
+      sent.length = 0
+      handlers.get('MAIN->CLIENT::config-changed')!({ contents: JSON.stringify(heard) })
+      await nextTick()
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(widget('woke-loot-filter').byGame.poe1.strictAuto).toBe('poe1 new')
+      expect(sent.filter(e => e.name === 'CLIENT->MAIN::save-config')).toEqual([])
+    } finally { swap = false }
+  })
+
   it("Setup (both games): the log shown follows another window's pick, and nothing is saved back", async () => {
     const { default: comp } = await import('@/web/woke/setup/SetupWizard.vue')
     const w = mount(comp, {})

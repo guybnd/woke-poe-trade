@@ -86,7 +86,7 @@
 // The settings window (L1): General / Modules / App in a sidebar, search over
 // every page, changes applied as you make them with Undo (S1), resizable (W1).
 import { computed, inject, nextTick, onMounted, onUnmounted, reactive, shallowRef, watch } from 'vue'
-import { AppConfig, updateConfig, saveConfig, saveConfigQuietly, beforeQuitSave, pushHostConfig } from '@/web/Config'
+import { AppConfig, configReplaced, updateConfig, saveConfig, saveConfigQuietly, beforeQuitSave, pushHostConfig } from '@/web/Config'
 import type { Config } from '@/web/Config'
 import type { Widget, WidgetManager } from '@/web/overlay/interfaces'
 import { Host } from '@/web/background/IPC'
@@ -273,6 +273,22 @@ watch(() => props.widget.wmWants, (wants) => {
     nextTick(() => saveConfig())
   }
 }, { immediate: true })
+
+// Another page saved: its changes show here too, and what was just changed here
+// and is still on its timer stays a change.
+function takeSaved () {
+  if (!clone.value) return
+  const snap = snapshot()
+  const live = JSON.parse(JSON.stringify(AppConfig())) as Config
+  ensureWokeConfig(live)
+  const now = JSON.stringify(live)
+  const next = snap === lastApplied ? live : mergeLive(JSON.parse(snap) as Config, JSON.parse(lastApplied) as Config)
+  if (snap === lastApplied) quietUntil = Date.now() + 800
+  lastApplied = now
+  clone.value = reactive(next) as Config
+}
+configReplaced.add(takeSaved)
+onUnmounted(() => { configReplaced.delete(takeSaved) })
 
 function close () { wm.hide(props.widget.wmId) }
 

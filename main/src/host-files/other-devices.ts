@@ -2,6 +2,7 @@
 // and keep. The files, programs, sign-in and setup of this PC are for a page on
 // this PC.
 import type { IpcEvent, IpcEventPayload } from '../../../ipc/types'
+import { mergeSettingsText } from '../../../ipc/merge-settings'
 
 const OPS = new Set([
   'game', 'game-binds', 'game-files', 'game-filter', 'game-log-tail', 'game-log-range', 'hotkey-failures', 'personal-flag', 'draw-mode',
@@ -78,10 +79,13 @@ export function refusedFromAfar (event: IpcEvent, settings: string | null): 'not
     return action === 'quit' || action === 'update-and-restart' ? 'not-here' : null
   }
   if (event.name === 'CLIENT->MAIN::save-config') {
-    const next = parsed(event.payload?.contents) as { widgets?: unknown } | null
+    const { contents, isTemporary, had, from } = (event.payload ?? {}) as Partial<IpcEventPayload<'CLIENT->MAIN::save-config'>>
     // A temporary save would send this PC's own saves elsewhere too.
-    if (!Array.isArray(next?.widgets) || event.payload.isTemporary) return 'not-here'
-    return namesNewPath(next, parsed(settings)) ? 'path' : null
+    if (!Array.isArray((parsed(contents) as { widgets?: unknown } | null)?.widgets) || isTemporary) return 'not-here'
+    // What would be saved (ConfigStore): a path that changed here since that
+    // page last heard is still in its copy, and isn't its own change.
+    const next = had != null && settings != null && had !== settings ? mergeSettingsText(from ?? had, contents!, settings) : contents
+    return namesNewPath(parsed(next), parsed(settings)) ? 'path' : null
   }
   if (event.name === 'CLIENT->MAIN::update-host-config') return namesNewPath(event.payload, parsed(settings)) ? 'path' : null
   return null

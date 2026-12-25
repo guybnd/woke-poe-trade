@@ -160,6 +160,9 @@ type IpcSaveConfig =
     // woke: the settings this copy was made from: what this page last loaded,
     // saved or was sent. Null: it had none. Main keeps what others changed since.
     had: string | null
+    // woke: those settings as the page held them before anyone changed something,
+    // when that's another text: brought to today's shape, with its own defaults.
+    from?: string
   }>
 
 // woke: the app is quitting: write anything not saved yet, then answer.

@@ -182,7 +182,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { relativeTime } from '@/util/relative-time'
-import { AppConfig, configHad, configReplaced, saveConfig, pushHostConfig, setConfigHad, updateConfig, upgradedConfig } from '@/web/Config'
+import { AppConfig, configHeard, configReplaced, saveConfig, pushHostConfig, setConfigHad, updateConfig, upgradedConfig } from '@/web/Config'
 import type { Config } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
@@ -348,7 +348,7 @@ watch(logChoice, (choice) => {
 // it. A click made here that isn't saved yet is on top of it, and still a change.
 let othersSaved = false
 const onOthersSave = () => {
-  const c = JSON.parse(configHad()!) as Config
+  const c = configHeard()
   ensureWokeConfig(c)
   base = JSON.stringify(c)
   othersSaved = true
@@ -434,8 +434,10 @@ async function saveMerged () {
   // A file that's there but can't be brought to today's shape is never
   // written over with this window's copy.
   if (text && !onDisk) throw new Error("the settings file couldn't be read")
+  let from: string | null = null
   if (onDisk) {
     ensureWokeConfig(onDisk)
+    from = JSON.stringify(onDisk)
     let next = mergeConfigs(mine, JSON.parse(since) as Config, onDisk)
     // Another window's save swapped this window's settings meanwhile (base
     // moved): only clicks made after that swap are added again. Otherwise,
@@ -446,7 +448,7 @@ async function saveMerged () {
     updateConfig(next)
   }
   // What goes out now was made from what was just read.
-  setConfigHad(text)
+  setConfigHad(text, from)
   saveConfig()
   // Hotkeys and game files are the running app's: not from a setup for the other game.
   if (game === appGame.value) pushHostConfig()

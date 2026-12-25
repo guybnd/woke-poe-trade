@@ -89,13 +89,8 @@ onMounted(() => {
   })
 })
 
-// Only when the settings were swapped under it. The echo of our own save would
-// close a Settings window opened just after that save went out.
-configReplaced.add(() => {
-  if (front.value.wmType === 'settings') wm.hide(front.value.wmId)
-  // Setup for the other game doesn't send this one's hotkeys itself.
-  pushHostConfig()
-})
+// Setup for the other game doesn't send this one's hotkeys itself.
+configReplaced.add(() => { pushHostConfig() })
 
 // ---- Settings left open, or a file picker, with the game in front ----
 

@@ -58,6 +58,18 @@ describe('another device', () => {
     expect(refusedFromAfar(save(s => { s.widgets[0].buildsDir = '\\\\box\\share' }), saved)).toBe('path')
   })
 
+  it("a path that changed here since is no change of a page that wasn't told", () => {
+    const now = JSON.stringify({ ...settings, clientLog: 'E:\\New\\Client.txt' })
+    const far = (change: (s: typeof settings) => void, had: string | null = saved) => {
+      const e = save(change)
+      return { ...e, payload: { ...e.payload as object, had } } as unknown as IpcEvent
+    }
+    expect(refusedFromAfar(far(s => { s.widgets[1].strategies![0].name = 'Mine' }), now)).toBeNull()
+    expect(refusedFromAfar(far(s => { s.clientLog = 'notes.txt' }), now)).toBe('path')
+    // Made up: what would be saved counts, whatever it says it had.
+    for (const had of [null, '', '{}', 'junk', now]) expect(refusedFromAfar(far(s => { s.widgets[0].pobExe = 'C:\\x\\y.exe' }, had), now)).toBe('path')
+  })
+
   it('saves whole settings, and never a temporary copy', () => {
     const saving = (payload: object) => ({ name: 'CLIENT->MAIN::save-config', payload: { contents: saved, isTemporary: false, ...payload } }) as unknown as IpcEvent
     expect(refusedFromAfar(saving({}), saved)).toBeNull()
