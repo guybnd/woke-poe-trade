@@ -110,7 +110,7 @@ describe('loading', () => {
     expect(fs.readdirSync(path.dirname(cfg())).filter(f => f.startsWith('config.broken-'))).toHaveLength(1)
   })
 
-  it('later loads in one run read the file again and move nothing', async () => {
+  it('later loads in one run get what was saved and move nothing', async () => {
     write('config.json', 'nonsense')
     write('config.backup.json', '{"a":"backup","widgets":[]}')
     const { store, save } = make()
