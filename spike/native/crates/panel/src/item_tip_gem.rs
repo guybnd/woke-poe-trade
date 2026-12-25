@@ -156,7 +156,7 @@ impl GemView {
 
         let mid = |spans: Vec<Span>| Rc::new(lay(&spans, LINE_FACE, room, false, window));
         let mut sections: Vec<(Vec<String>, Vec<Rc<Rich>>)> = vec![];
-        if let Some(t) = g["text"].as_str() { sections.push((vec![], vec![Rc::new(lay(&kw.spans(t, DESC_FACE, DESC), DESC_FACE, room, false, window))])) }
+        if let Some(t) = g["text"].as_str().and_then(woke_base::text::finished) { sections.push((vec![], vec![Rc::new(lay(&kw.spans(t, DESC_FACE, DESC), DESC_FACE, room, false, window))])) }
         let own: Vec<&str> = match at {
             _ if tabs.is_none() => list(&l["static"]).chain(list(&row["lines"])).collect(),
             Some(a) => list(&tab["static"]).chain(list(&tab["levels"][a.to_string()])).collect(),

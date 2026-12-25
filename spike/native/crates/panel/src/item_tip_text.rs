@@ -255,6 +255,7 @@ impl Keywords {
         let mut said: HashMap<&str, Arc<Say>> = HashMap::new();
         for (id, k) in file.get("k")?.as_object()? {
             let (Some(term), Some(means)) = (k[0].as_str(), k[1].as_str()) else { continue };
+            let Some(means) = woke_base::text::finished(means) else { continue };
             said.insert(id, Arc::new(Say::Keyword { term: term.into(), means: shown(means) }));
         }
         for p in file.get("p")?.as_array()? {
@@ -265,6 +266,9 @@ impl Keywords {
         for list in by.values_mut() { list.sort_by_key(|p| std::cmp::Reverse(p.0.encode_utf16().count())) }
         Some(Keywords(by))
     }
+
+    #[cfg(test)]
+    pub fn means(&self) -> impl Iterator<Item = &str> { self.0.values().flatten().filter_map(|p| match p.2.as_deref()? { Say::Keyword { means, .. } => Some(means.as_str()), _ => None }) }
 
     /// Item text as the tooltip draws it: keywords underlined, words coloured.
     pub fn spans(&self, text: &str, face: Face, color: Rgba) -> Vec<Span> {

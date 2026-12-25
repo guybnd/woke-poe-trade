@@ -193,7 +193,7 @@ impl NameTip {
             let Some(texts) = POE2_TEXTS.get() else { return out };
             if let Some(g) = texts.gems.get(name) {
                 if !g.tags.is_empty() { out.push(plain(&g.tags.join(", "), DIM)) }
-                out.extend(g.text.as_ref().map(|t| plain(t, NORMAL)));
+                out.extend(g.text.as_deref().and_then(woke_base::text::finished).map(|t| plain(t, NORMAL)));
             } else if let Some(s) = texts.stackables.get(name) {
                 out.extend(s.text.as_ref().map(|t| plain(t, NORMAL)));
                 out.push(s.stats.iter().flat_map(|l| plain(l, MAGIC)).collect());

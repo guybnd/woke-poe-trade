@@ -2,18 +2,25 @@
 // settings, as the real ones do. `how` has it do one thing wrong.
 import fs from 'node:fs'
 import path from 'node:path'
-import { CORES, ESSENCE, READ, SOLVER, WICKER } from '../parts/scan-results.mjs'
+import { CORES, ESSENCE, READ, SCANS, SOLVER, WICKER } from '../parts/scan-results.mjs'
 
 const inside = ([x, y], b) => !!b && x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3]
 const W = [200, 100, 900, 700], ICON = [900, 1300, 40, 40], CARD = [900, 900, 400, 390]
 const VISCERA = ["Adherent's Crown", "Al-Hezmin's Head", "Ancestor's Club", 'Arachnid Egg Sac', 'Arachnid Fangs', 'Arachnid Leg', "Warden's Arm"]
 const TYPED = { 'essence scan': ESSENCE, 'expedition solver': SOLVER, 'soul cores': CORES, wickerman: WICKER }
 
-export default ({ how, where, gets }) => {
+export default ({ game, how, say, where, gets }) => {
   const file = path.join(process.env.WOKE_NATIVE_KEPT, 'apt-data/config.json'), config = JSON.parse(fs.readFileSync(file, 'utf8'))
   const tool = t => config.widgets.find(w => w.wmType === t) ?? {}
   const save = () => fs.writeFileSync(file, JSON.stringify(config))
   let front = true, mouse = [5, 5], places = {}, window = null, typed = '', box = null, scans = false, list = [], opened = null, note = null, area = null, held = null
+  // A scan that is on has its entry and its key, with no page: `Settings::add_scans`.
+  const scan = SCANS[game], keyed = () => { const k = tool(scan.type)[scan.prop]; return !!k && !config.woke.off.includes(scan.module) && how !== 'dead-key' }
+  function addScan () {
+    if (how === 'no-entry' || config.woke.off.includes(scan.module) || tool(scan.type).wmType) return
+    config.widgets.push({ wmId: 99, wmType: scan.type, wmFlags: [], carried: [], [scan.prop]: how === 'no-key' ? null : scan.key.replace('+', ' + ') }); save()
+  }
+  addScan()
   const on = name => inside(mouse, places[name])
   function draw () {
     const dock = {}, seen = {}, [x, y] = W
@@ -24,7 +31,7 @@ export default ({ how, where, gets }) => {
       const row = (name, i) => { seen[name] = [x + 10, y + 150 + i * 30, 300, 26] }
       if (window === ESSENCE) { list.forEach((n, i) => row(`verdict-${n}`, i)); if (list.length) seen.clear = [x + 800, y + 600, 20, 20] }
       if (window === SOLVER) {
-        tool(SOLVER).carried.forEach((n, i) => row(`rune-${n}`, i))
+        (tool(SOLVER).carried ?? []).forEach((n, i) => row(`rune-${n}`, i))
         Object.assign(seen, { watch: [x + 300, y + 50, 100, 30], clear: [x + 800, y + 100, 20, 20], 'scan-area': [x + 500, y + 5, 80, 20] })
       }
       if (window === CORES) {
@@ -84,7 +91,9 @@ export default ({ how, where, gets }) => {
         if (held === 'box') area = [area[0] + dx, area[1] + dy, area[2], area[3]]
       }
       if (what === 'type') { if (window === WICKER && box) typed = rest; else window = TYPED[rest] ?? window; if (!box) typed = '' }
-      if (what === 'key' && rest === 'Alt+V') { scans = !scans; if (how === 'key-leaks') gets('V') }
+      if (what === 'key' && rest === scan.key) { if (keyed()) say(`marks read ${scan.topic} {}`); else gets(scan.key) }
+      if (what === 'key' && rest === 'Enter' && window === scan.type) { config.woke.off = config.woke.off.filter(m => m !== scan.module); save(); addScan() }
+      if (what === 'key' && rest === 'Alt+V' && keyed()) { scans = !scans; if (how === 'key-leaks') gets('V') }
       if (what === 'key' && rest === 'Delete') typed = ''
       if (what === 'scene' && scans) {
         const name = READ.find(r => rest.includes(r[0]))?.[1]

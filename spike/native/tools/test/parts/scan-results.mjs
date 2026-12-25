@@ -4,7 +4,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
-import { middle, part, start } from '../player.mjs'
+import { SCENES } from '../../reads/scenes.mjs'
+import { middle, part, player, start } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import { picture, truth } from './over.mjs'
@@ -186,6 +187,65 @@ const wicker = mine('wickerman-window', 1, 90, 'Wickerman lists the Viscera with
   await p.overlay(false)
 })
 
+// ---- a scan just switched on, with no page of today's running ----
+
+/** Each game's scan: its tool, its module, the key it comes with, and a picture that key reads. */
+export const SCANS = { 1: { type: ESSENCE, module: 'essence-scan', key: 'Alt+V', topic: 'essence-scan', prop: 'hotkey' }, 2: { type: SOLVER, module: 'runeshape-scan', key: 'Alt+Q', topic: 'runeshape-scan', prop: 'scanHotkey' } }
+/** The game shows something to read, with the mouse where it's read. */
+async function showScan (p, ctx) {
+  const [, png, mouse] = ctx.game === 1 ? ['', READ[0][0]] : SCENES.poe2.find(s => s[0] === 'combos-1080p')
+  const told = await p.act(`scene ${picture(ctx, png)}`)
+  if (told.startsWith('none')) throw new NotReached(`the picture can't be the game: ${told.slice(6)}`)
+  const { x, y } = mouse ? {} : truth(ctx, png).cursor
+  await p.act(`move ${mouse ? mouse.replace(',', ' ') : `${x} ${y}`}`)
+}
+/** Its key pressed once: what the game got of it, and whether the scan read the screen. */
+async function pressedOnce (p, ctx, ms) {
+  const { key, topic } = SCANS[ctx.game], letter = key.at(-1)
+  await p.overlay(false)
+  await showScan(p, ctx)
+  await p.got()
+  p.mark()
+  await p.key(key)
+  const read = await p.wait(() => p.said(`marks read ${topic} `), ms)
+  return { read: !!read, leaked: (await p.got()).includes(letter), front: await p.front() }
+}
+async function works (p, finds, ctx, s, when) {
+  const { type, key, prop } = SCANS[ctx.game], entries = () => config(s).widgets.filter(w => w.wmType === type)
+  finds.check(`${when} its entry is saved, once, with its key`, await p.wait(() => { try { return entries().length === 1 && entries()[0][prop] === key.replace('+', ' + ') } catch { return false } }, 7000, 150), show(entries()))
+  const r = await pressedOnce(p, ctx, 6000)
+  finds.check(`${when} ${key} reads the screen`, r.read, r.leaked ? 'the game got the key' : 'nothing was read')
+  finds.check('the key is not the game\'s, which stays in front', !r.leaked && r.front)
+}
+const NO_PAGE = "Setup's own window is not used: it changes the same settings. That the page adds nothing is certain, since an empty file stands in for it."
+const fromStart = part('scan-key-from-the-start', 60, 'With the scan switched on in the settings and never used, as Setup or an import leaves it, and no page of today\'s running, the app gives it its entry and its key reads the screen.', NO_PAGE, async (p, finds, ctx, s) => works(p, finds, ctx, s, 'on from the start,'), { covers: [] })
+const switchedOn = part('scan-key-switched-on', 90, 'With no page of today\'s running the key of a scan that is off is the game\'s. Switched on from All tools the scan has its entry and its key reads the screen, and so after a restart.', NO_PAGE, async (p, finds, ctx, s) => {
+  const { type, module } = SCANS[ctx.game]
+  const before = await pressedOnce(p, ctx, 1500)
+  if (!finds.check('while it is off the game gets the key and nothing is read', before.leaked && !before.read, show(before))) return
+  await open(p, type)
+  finds.check('it is on now', await p.wait(() => { try { return !config(s).woke.off.includes(module) } catch { return false } }, 7000, 150), show(config(s).woke.off))
+  await works(p, finds, ctx, s, 'switched on,')
+  const q = await ctx.again()
+  const r = await pressedOnce(q, ctx, 6000)
+  finds.check('after a restart its key still works', r.read && !r.leaked, show(r))
+}, { covers: [] })
+/** A start without a page: an empty file in its place. `off`: the scan is off. */
+const noPage = off => ctx => {
+  const blank = path.join(ctx.folder(`${ctx.name}-page`), 'page')
+  fs.mkdirSync(blank, { recursive: true })
+  fs.writeFileSync(path.join(blank, 'index.html'), '<!doctype html><title>Tools</title>')
+  const { type, module } = SCANS[ctx.game]
+  return player(ctx, {
+    run: 'tools', title: `Woke scan key ${ctx.game}`, page: false, saved: true, env: { WOKE_NATIVE_PAGE: blank },
+    change: c => {
+      c.woke.hints = without
+      c.widgets = c.widgets.filter(w => w.wmType !== type)
+      if (off) Object.assign(c.woke, { off: [...c.woke.off, module], essenceScanSeeded: true, runeshapeScanSeeded: true })
+    }
+  })
+}
+
 /** One price page of imbued gems: every roll of these skills at that price. */
 function imbued (web) {
   const lines = Object.entries(GEMS).flatMap(([name, chaosValue]) => ['Added Cold Damage', 'Blind', 'Less Duration', 'Chance to Flee', 'Elemental Focus', 'Controlled Destruction', 'Combustion', 'Spell Echo', 'Faster Casting', 'Increased Critical Strikes'].map(s => ({ name, variant: `${s} Support`, chaosValue, listingCount: 40 })))
@@ -205,4 +265,4 @@ export default [{
       wants(c, WICKER, { wmTitle: 'Wickerman', slot: 'all' })
     }
   }))
-}]
+}, { name: 'scan-key-from-the-start', page: true, start: 60000, open: noPage(false), parts: [fromStart] }, { name: 'scan-key-switched-on', page: true, start: 60000, open: noPage(true), parts: [switchedOn] }]
