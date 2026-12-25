@@ -6,6 +6,7 @@ use super::card::num;
 use crate::table::insight::median;
 use super::units::{PriceUnit, Rates, worth_a_divine};
 use super::variable::{POE1, is_variable};
+use super::worth::Worth;
 use crate::client::{Client, Search, trade_link};
 use crate::job::{Job, lock};
 use crate::trade::listing::Listing;
@@ -56,27 +57,10 @@ pub fn trade_url(client: &Client, data: &GameData, league: &str, name: &str, ide
     trade_link(&client.options(), league, &trade_query(data, name, Some(identified)), None)
 }
 
-/// The orbs listings ask in, in chaos. One not known: its listings don't count.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Worth {
-    pub divine: Option<f64>,
-    /// PoE 2, where most listings ask in these.
-    pub exalt: Option<f64>,
-}
-impl Worth {
-    pub fn of(r: &Rates) -> Worth { Worth { divine: r.divine, exalt: r.exalt } }
-}
-
 /// The middle of the cheapest few in chaos, so a bait listing doesn't set the
 /// price. None with fewer than `min` priced.
-pub fn quote(listings: &[Listing], worth: Worth, min: usize) -> Option<f64> {
-    let chaos = |l: &Listing| match l.price_currency.as_str() {
-        "chaos" => Some(l.price_amount),
-        "divine" => Some(l.price_amount * worth.divine?),
-        "exalted" => Some(l.price_amount * worth.exalt?),
-        _ => None,
-    };
-    let prices: Vec<f64> = listings.iter().filter_map(chaos).filter(|c| *c > 0.0).collect();
+pub fn quote(listings: &[Listing], worth: &Worth, min: usize) -> Option<f64> {
+    let prices: Vec<f64> = listings.iter().filter_map(|l| worth.listing(l)).collect();
     (prices.len() >= min.max(1)).then(|| median(&prices))
 }
 
@@ -88,17 +72,33 @@ pub struct Quote {
     pub ts: f64,
 }
 
-/// Looks one name up. An unidentified price replaces poe.ninja's, so it needs a few listings.
-fn look_up(client: &Client, data: Arc<GameData>, league: String, name: String, worth: Worth) -> Job<Quote> {
+/// What a store looks up, and where it keeps that.
+#[derive(Clone, Copy)]
+pub struct Wares {
+    /// PoE 1's file and PoE 2's: both games have a Standard, and things of the same name.
+    pub files: [&'static str; 2],
+    /// A name's search, and how few listings still make a price. None: the site has no such thing.
+    pub search: fn(&GameData, &str) -> Option<(Value, usize)>,
+}
+/// An unidentified price replaces poe.ninja's, so it needs a few listings.
+const UNIDENTIFIED: Wares = Wares {
+    files: ["unid-prices.json", "unid-prices-poe2.json"],
+    search: |data, name| {
+        let unid = is_variable(name, data.is_poe2());
+        Some((trade_query(data, name, unid.then_some(false)), if unid { 3 } else { 1 }))
+    },
+};
+
+/// Looks one name up.
+fn look_up(client: &Client, wares: Wares, data: Arc<GameData>, league: String, name: String, worth: Worth) -> Job<Quote> {
     client.job(move |c, cancel| {
-        let unid = is_variable(&name, data.is_poe2());
-        let body = trade_query(&data, &name, unid.then_some(false));
+        let Some((body, min)) = (wares.search)(&data, &name) else { return Ok(Quote { chaos: None, listings: 0.0, ts: c.clock.wall() }) };
         let found = c.search(&Search { body, league, ..Default::default() }, cancel, None)?;
         let ids = &found.result[..found.result.len().min(10)];
         let (chaos, listings) = if ids.is_empty() {
             (None, 0.0)
         } else {
-            (quote(&c.fetch(&found.id, ids, false, cancel, || {})?, worth, if unid { 3 } else { 1 }), found.total)
+            (quote(&c.fetch(&found.id, ids, false, cancel, || {})?, &worth, min), found.total)
         };
         Ok(Quote { chaos, listings, ts: c.clock.wall() })
     })
@@ -223,7 +223,7 @@ impl Quotes {
         }
         self.busy = true;
         self.next_at = now + GAP_MS;
-        Next::LookUp { league: self.league.clone(), name: name.clone(), worth: self.worth }
+        Next::LookUp { league: self.league.clone(), name: name.clone(), worth: self.worth.clone() }
     }
 
     pub fn done(&mut self, league: &str, name: &str, answer: Result<Quote, String>, now: f64) {
@@ -247,6 +247,7 @@ impl Quotes {
 
 struct Shared {
     client: Client,
+    wares: Wares,
     file: PathBuf,
     state: Mutex<(Quotes, Option<Arc<GameData>>, bool)>,
     wake: Condvar,
@@ -258,17 +259,20 @@ struct Shared {
 #[derive(Clone)]
 pub struct Shop { pub data: Arc<GameData>, pub league: String, /** What orbs are worth there. */ pub worth: Worth }
 
-/// The app's one store of unidentified prices. Dropping it stops it.
+/// The app's one store of unidentified prices, or of other things only the trade site
+/// prices (`of`): each has a queue of its own. Dropping it stops it.
 pub struct UnidPrices(Arc<Shared>);
 
 impl UnidPrices {
     /// `changed` is called from a worker thread after each lookup.
     pub fn new(client: &Client, store_dir: PathBuf, changed: impl Fn() + Send + Sync + 'static) -> Self {
-        // Both games have a Standard, and uniques of the same name.
-        let file = store_dir.join(if client.options().poe2 { "unid-prices-poe2.json" } else { "unid-prices.json" });
+        UnidPrices::of(UNIDENTIFIED, client, store_dir, changed)
+    }
+    pub fn of(wares: Wares, client: &Client, store_dir: PathBuf, changed: impl Fn() + Send + Sync + 'static) -> Self {
+        let file = store_dir.join(wares.files[usize::from(client.options().poe2)]);
         let stored = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let state = Mutex::new((Quotes::new(stored, client.now()), None, false));
-        let shared = Arc::new(Shared { client: client.clone(), file, state, wake: Condvar::new(), changed: Box::new(changed) });
+        let shared = Arc::new(Shared { client: client.clone(), wares, file, state, wake: Condvar::new(), changed: Box::new(changed) });
         let working = shared.clone();
         let _ = std::thread::Builder::new().name("woke-unid".into()).spawn(move || work(&working));
         UnidPrices(shared)
@@ -295,10 +299,10 @@ impl UnidPrices {
         self.with(|q, _| q.is_pending(name))
     }
     pub fn request(&self, at: &Shop, names: &[&str]) {
-        self.tell(Some(&at.data), |q, now| q.request(&at.league, at.worth, names, now));
+        self.tell(Some(&at.data), |q, now| q.request(&at.league, at.worth.clone(), names, now));
     }
     pub fn ask(&self, at: &Shop, name: &str) {
-        self.tell(Some(&at.data), |q, now| q.ask(&at.league, at.worth, name, now));
+        self.tell(Some(&at.data), |q, now| q.ask(&at.league, at.worth.clone(), name, now));
     }
     pub fn stop(&self) {
         self.tell(None, |q, _| q.stop());
@@ -323,7 +327,7 @@ fn work(s: &Shared) {
             (Next::LookUp { league, name, worth }, Some(data)) => {
                 drop(state);
                 // A request that never answers mustn't stop every later one.
-                let answer = look_up(&s.client, data, league.clone(), name.clone(), worth).wait_for(TIMEOUT);
+                let answer = look_up(&s.client, s.wares, data, league.clone(), name.clone(), worth).wait_for(TIMEOUT);
                 state = lock(&s.state);
                 let found = answer.is_ok();
                 state.0.done(&league, &name, answer, s.client.now());

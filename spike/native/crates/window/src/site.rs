@@ -53,6 +53,8 @@ pub enum SiteEvent {
     Over,
     /// The player clicked in it, or typed there.
     Used,
+    /// One of `Site::keys` was pressed in it.
+    Key(SharedString),
 }
 
 struct Reads { code: SharedString, every: Duration, /** Asked, and not answered so many turns since. */ call: Option<(u64, u8)>, _clock: Task<()> }
@@ -71,6 +73,7 @@ pub struct Site {
     placed: Option<Placed>,
     calls: HashMap<u64, oneshot::Sender<Result<Value, String>>>,
     reads: Option<Reads>,
+    keys: Vec<String>,
 }
 impl EventEmitter<SiteEvent> for Site {}
 
@@ -82,7 +85,7 @@ impl Site {
         let id = OURS + hub.count;
         let it = cx.new(|cx| {
             cx.on_release(|s: &mut Site, cx| { let hub = cx.default_global::<Hub>(); hub.all.remove(&s.id); hub.read.remove(&s.id); s.ask(Ask::Shut, cx); }).detach();
-            Site { id, asked: String::new(), at: String::new(), title: SharedString::default(), loads: false, failed: false, back: false, forward: false, there: false, placed: None, calls: HashMap::new(), reads: None }
+            Site { id, asked: String::new(), at: String::new(), title: SharedString::default(), loads: false, failed: false, back: false, forward: false, there: false, placed: None, calls: HashMap::new(), reads: None, keys: vec![] }
         });
         cx.default_global::<Hub>().all.insert(id, (kind, it.downgrade()));
         it
@@ -100,8 +103,16 @@ impl Site {
     pub fn go(&mut self, url: impl Into<String>, cx: &mut Context<Self>) {
         self.asked = url.into();
         (self.at, self.title, self.failed) = (String::new(), SharedString::default(), false);
+        // What the page before still answers isn't the new one's.
+        if let Some(r) = &mut self.reads { r.call = None }
         if self.there { self.loads = self.ask(Ask::Go(self.asked.clone()), cx) } else if self.reads.is_some() { self.open(cx); }
         cx.notify();
+    }
+    /// Keys that are the tool's also with the keyboard on the page: `SiteEvent::Key`. Escape and the overlay's own are the app's by themselves.
+    pub fn keys(&mut self, keys: Vec<String>, cx: &mut App) {
+        if self.keys == keys { return }
+        self.keys = keys;
+        self.ask(Ask::Keys(self.keys.clone()), cx);
     }
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         self.failed = false;
@@ -165,6 +176,7 @@ impl Site {
             let to = if !self.at.is_empty() && host(&self.at) == host(&self.asked) { self.at.clone() } else { self.asked.clone() };
             self.there = self.ask(Ask::Open(to), cx);
             self.loads = self.there;
+            if !self.keys.is_empty() { self.ask(Ask::Keys(self.keys.clone()), cx); }
             if self.there { cx.notify() }
         }
         self.there
@@ -209,7 +221,7 @@ impl Site {
                 self.went(cx)
             }
             Heard::Held(on) => { if on { cx.emit(SiteEvent::Used) } return }
-            Heard::Key(_) => return,
+            Heard::Key(key) => { if self.keys.contains(&key) { cx.emit(SiteEvent::Key(key.into())) } return }
         }
         cx.notify();
     }

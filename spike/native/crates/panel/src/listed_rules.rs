@@ -6,6 +6,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use woke_base::num::half_up;
 use woke_net::js::num;
+use woke_net::prices::tags::ROLLED_UNIQUES;
+use woke_net::prices::worth::Worth;
 use woke_net::table::asks::Asks;
 
 /// One of your listings, as Net worth saved it.
@@ -28,17 +30,10 @@ pub struct Copy {
     corrupted: bool,
     at: f64,
 }
-/// Uniques of one name whose rolls or mods set the price (ROLLED_UNIQUES in net-worth/pending.ts).
-const ROLLED: [&str; 32] = [
-    "Watcher's Eye", "Glorious Vanity", "Lethal Pride", "Brutal Restraint", "Militant Faith", "Elegant Hubris", "Forbidden Flame", "Forbidden Flesh",
-    "Impossible Escape", "Thread of Hope", "Megalomaniac", "Voices", "Split Personality", "Unnatural Instinct", "Sublime Vision", "Grand Spectrum",
-    "Precursor's Emblem", "Bottled Faith", "Dying Sun", "Ventor's Gamble", "Aul's Uprising", "Darkness Enthroned", "Ashes of the Stars", "Nimis", "The Squire",
-    "Kalandra's Touch", "Replica Dragonfang's Flight", "Dragonfang's Flight", "Inspired Learning", "Small Cluster Jewel", "Medium Cluster Jewel", "Large Cluster Jewel",
-];
 impl Copy {
     /// A search by its name alone says little of its price.
     pub fn is_rough(&self) -> bool {
-        let rolled = |n: &str| ROLLED.contains(&n);
+        let rolled = |n: &str| ROLLED_UNIQUES.contains(&n);
         match self.frame {
             1 | 2 => true,
             3 | 9 => self.corrupted || rolled(&self.name) || rolled(&self.type_line),
@@ -196,23 +191,16 @@ pub fn unsold(read: Read, sales: &Value) -> Vec<Copy> {
     read.listings.into_iter().filter(|l| !sold.contains(l.id.as_str())).collect()
 }
 
-/// What the player's prices are valued by. `small`: PoE 2's small unit is the
-/// exalt, unless the player shows chaos.
+/// What the player's prices are valued by.
 #[derive(Clone, Debug, Default)]
-pub struct Rates {
-    pub divine: Option<f64>,
-    pub exalt: Option<f64>,
-    pub small: Option<f64>,
-    /// Any other currency, by trade tag.
-    pub other: HashMap<String, f64>,
-}
+pub struct Rates(pub Worth);
 impl Rates {
-    fn chaos(&self, p: &Price) -> Option<f64> {
-        let some = |r: Option<f64>| r.filter(|r| *r > 0.);
-        let other = || some(self.other.get(&p.currency).copied());
-        let rate = match p.currency.as_str() { "chaos" => Some(1.), "divine" => some(self.divine).or_else(other), "exalted" => some(self.exalt).or_else(other), _ => other() };
-        rate.map(|r| r * p.amount)
-    }
+    fn chaos(&self, p: &Price) -> Option<f64> { self.0.chaos(p.amount, &p.currency) }
+    fn divine(&self) -> Option<f64> { self.0.rates.divine.filter(|d| *d > 0.) }
+    /// PoE 2's small unit is the exalt, unless the player shows chaos.
+    fn small(&self) -> Option<f64> { self.0.rates.small_exalt() }
+    /// Its tag.
+    pub fn small_unit(&self) -> &'static str { if self.small().is_some() { "exalted" } else { "chaos" } }
     /// The listing already asks this or less.
     pub fn asks_at_most(&self, asked: &Price, p: &Price) -> bool {
         if asked.currency == p.currency { return asked.amount <= p.amount }
@@ -221,11 +209,11 @@ impl Rates {
 
     /// Divines from one up, else the small unit.
     fn trade_price(&self, chaos: f64) -> Price {
-        if let Some(divine) = self.divine.filter(|d| *d != 0. && chaos >= *d) {
+        if let Some(divine) = self.divine().filter(|d| chaos >= *d) {
             let d = chaos / divine;
             return Price::new(if d >= 10. { half_up(d) } else { half_up(d * 10.) / 10. }, "divine");
         }
-        match self.small.filter(|e| *e != 0.) {
+        match self.small() {
             Some(e) => Price::new(half_up(chaos / e).max(1.), "exalted"),
             None => Price::new(half_up(chaos).max(1.), "chaos"),
         }
@@ -234,7 +222,7 @@ impl Rates {
     fn step_under(&self, p: &Price) -> Price {
         if p.currency != "divine" { return Price::new((p.amount - 1.).max(1.), &p.currency) }
         let amount = ((p.amount - if p.amount > 10. { 1. } else { 0.1 }) * 10. + 0.5).floor() / 10.;
-        match self.divine.filter(|d| *d != 0. && amount < 1.) {
+        match self.divine().filter(|_| amount < 1.) {
             Some(d) => self.trade_price(amount * d),
             None => Price::new(amount.max(0.1), "divine"),
         }
@@ -244,54 +232,14 @@ impl Rates {
     pub fn suggest(&self, asks: &Asks, stack: f64) -> Option<[Price; 2]> {
         let stack = stack.max(1.);
         let chaos = asks.chaos.first().map(|c| c * stack).filter(|c| *c > 0.)?;
-        let small = if self.small.is_some_and(|e| e != 0.) { "exalted" } else { "chaos" };
+        let small = self.small_unit();
         let copied = asks.cheapest.as_ref().filter(|c| c.stack == stack && ((c.currency == small && c.amount >= 1.) || c.currency == "divine"));
         let same = copied.map_or_else(|| self.trade_price(chaos), |c| Price::new(c.amount, &c.currency));
         Some([self.step_under(&same), same])
     }
 }
 
-/// PoE 2's trade tags, by orb.
-pub const POE2_TAGS: [(&str, &str); 38] = [
-    ("wisdom", "Scroll of Wisdom"),
-    ("transmute", "Orb of Transmutation"),
-    ("greater-orb-of-transmutation", "Greater Orb of Transmutation"),
-    ("perfect-orb-of-transmutation", "Perfect Orb of Transmutation"),
-    ("aug", "Orb of Augmentation"),
-    ("greater-orb-of-augmentation", "Greater Orb of Augmentation"),
-    ("perfect-orb-of-augmentation", "Perfect Orb of Augmentation"),
-    ("chance", "Orb of Chance"),
-    ("alch", "Orb of Alchemy"),
-    ("chaos", "Chaos Orb"),
-    ("greater-chaos-orb", "Greater Chaos Orb"),
-    ("perfect-chaos-orb", "Perfect Chaos Orb"),
-    ("vaal", "Vaal Orb"),
-    ("regal", "Regal Orb"),
-    ("greater-regal-orb", "Greater Regal Orb"),
-    ("perfect-regal-orb", "Perfect Regal Orb"),
-    ("exalted", "Exalted Orb"),
-    ("greater-exalted-orb", "Greater Exalted Orb"),
-    ("perfect-exalted-orb", "Perfect Exalted Orb"),
-    ("divine", "Divine Orb"),
-    ("annul", "Orb of Annulment"),
-    ("artificers", "Artificer's Orb"),
-    ("fracturing-orb", "Fracturing Orb"),
-    ("mirror", "Mirror of Kalandra"),
-    ("hinekoras-lock", "Hinekora's Lock"),
-    ("cryptic-key", "Cryptic Key"),
-    ("lesser-jewellers-orb", "Lesser Jeweller's Orb"),
-    ("greater-jewellers-orb", "Greater Jeweller's Orb"),
-    ("perfect-jewellers-orb", "Perfect Jeweller's Orb"),
-    ("scrap", "Armourer's Scrap"),
-    ("whetstone", "Blacksmith's Whetstone"),
-    ("etcher", "Arcanist's Etcher"),
-    ("bauble", "Glassblower's Bauble"),
-    ("gcp", "Gemcutter's Prism"),
-    ("transmutation-shard", "Transmutation Shard"),
-    ("chance-shard", "Chance Shard"),
-    ("regal-shard", "Regal Shard"),
-    ("artificers-shard", "Artificer's Shard"),
-];
+pub use woke_net::prices::tags::POE2_TAGS;
 /// "34 div", "12c", "5 ex", "3 Greater Exalted Orb". PoE 1 keeps the trade site's tag.
 pub fn price_words(p: &Price, poe2: bool) -> String {
     let n = num(p.amount);
@@ -348,7 +296,7 @@ pub fn rank(l: &Copy, rates: &Rates, asks: &Asks, total: Option<f64>, all: bool,
     // Asks this near are a tie.
     const TIE: f64 = 0.005;
     const SHOWN: usize = 5;
-    // PoE 1 values only what a listing's ask can be in here.
+    // As today: PoE 1 ranks only what asks chaos or divines.
     let mine = if poe2 || matches!(l.price.currency.as_str(), "chaos" | "divine") { rates.chaos(&l.price)? } else { return None } / l.stack.max(1.);
     let cheaper = asks.chaos.iter().filter(|a| **a < mine * (1. - TIE)).count();
     let total = total.unwrap_or((asks.chaos.len() + asks.mine) as f64) - asks.mine as f64;
@@ -362,6 +310,7 @@ pub fn rank(l: &Copy, rates: &Rates, asks: &Asks, total: Option<f64>, all: bool,
 mod tests {
     use super::*;
     use std::io::BufRead;
+    use woke_net::prices::units::{self, PriceUnit};
     use woke_net::table::asks::Cheapest;
 
     /// Today's answers to the same made-up listings, sales and asks (goldens/price/price-listed.golden.ts).
@@ -385,12 +334,13 @@ mod tests {
                     let poe2 = a["poe2"] == true;
                     let mut other: HashMap<String, f64> = serde_json::from_value(a["other"].clone()).unwrap();
                     if let (true, Some(e)) = (poe2, a["exalt"].as_f64()) { other.insert("exalted".into(), e); }
-                    let rates = Rates { divine: a["divine"].as_f64(), exalt: a["exalt"].as_f64(), small: a["small"].as_f64(), other };
+                    let pick = if a["small"].is_null() { PriceUnit::Chaos } else { PriceUnit::Exalt };
+                    let rates = Rates(Worth { rates: units::Rates { divine: a["divine"].as_f64(), exalt: a["exalt"].as_f64(), pick }, other });
                     let rows = a["list"].as_array().unwrap();
                     let mut asks = Asks { loaded: rows.len(), mine: rows.iter().filter(|r| r["isMine"] == true).count(), ..Default::default() };
                     let mut each: Vec<(f64, Cheapest)> = rows.iter().filter(|r| r["isMine"] != true).filter_map(|r| {
                         let p = Price::new(r["priceAmount"].as_f64()?, r["priceCurrency"].as_str()?);
-                        let rate = match p.currency.as_str() { "chaos" => 1., "divine" => rates.divine?, "exalted" => rates.exalt?, _ => return None };
+                        let rate = match p.currency.as_str() { "chaos" => 1., "divine" => rates.0.rates.divine?, "exalted" => rates.0.rates.exalt?, _ => return None };
                         let stack = r["stackSize"].as_f64().unwrap_or(1.);
                         Some((p.amount * rate / stack, Cheapest { amount: p.amount, currency: p.currency, stack }))
                     }).collect();

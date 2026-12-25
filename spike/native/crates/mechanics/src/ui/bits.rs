@@ -1,11 +1,9 @@
 //! Small things the window and the icon's card draw alike.
 use crate::rows::{Price, Row};
 use crate::table::Mechanic;
-use gpui::{AnyElement, Div, ElementId, Pixels, Stateful, canvas, div, prelude::*, px};
+use gpui::{AnyElement, Div, ElementId, Pixels, Stateful, div, prelude::*, px};
 use woke_dock::glyph;
 use woke_net::prices::units::Rates;
-use woke_ui::art::{self, Set};
-use woke_ui::look::tall;
 use woke_ui::parts::item::{self, Is, Named};
 use woke_ui::parts::look::*;
 use woke_ui::parts::price::price_text;
@@ -27,12 +25,6 @@ impl Money {
     pub fn each(self, id: impl Into<ElementId>, chaos: f64) -> Stateful<Div> { self.text(id, self.rates.unit_price(chaos)) }
 }
 
-/// The carved bar over a group of rows.
-pub fn group(words: impl IntoElement, set: Set) -> Div {
-    div().relative().flex_none().flex().items_center().gap(px(5.)).min_h(tall(26.)).mt(px(6.)).mb(px(4.)).px(px(28.)).label(MD).text_color(c(0xe3c48d))
-        .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("category") { art::plate(w, &img, b, 24., 20.) }).absolute().inset_0())
-        .child(div().relative().min_w_0().truncate().child(words))
-}
 /// How many there are, in a heading.
 pub fn count(n: usize) -> Div { div().relative().flex_none().num(SM).text_color(FAINT).child(n.to_string()) }
 pub fn row() -> Div { div().relative().flex().flex_none().items_center().gap(px(8.)).min_h(woke_ui::look::row_height()).px(PAD).border_b_1().border_color(ROW_FADE).body(MD) }

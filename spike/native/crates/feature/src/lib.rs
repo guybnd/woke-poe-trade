@@ -40,6 +40,10 @@ pub trait Feature: Sized + Send + 'static {
     type State: Send + Sync + 'static;
     /// It only listens beside another of the same tools, and never gets their hotkeys.
     const ONLY_LISTENS: bool = false;
+    /// What it shows is kept in its tool's entry in the settings (a list, a watchlist). A player who has
+    /// the tool twice from before then gets one of these for each: `cx.tool` is its own entry, and a
+    /// window's is `handle.of(at.id)`. Not for one that writes files or counts what happens in the game.
+    const OWN_COPY: bool = false;
     /// What its window, card or menu can ask for.
     type Do: Send + 'static;
 
@@ -57,7 +61,8 @@ pub trait Feature: Sized + Send + 'static {
     fn prices(&mut self, _cx: &mut Cx<Self>) {}
     /// The settings were changed, here or anywhere: `cx.tool(kind)`.
     fn settings(&mut self, _cx: &mut Cx<Self>) {}
-    /// One of its hotkeys: "woke-trade:3:step" is `("woke-trade", 3, "step")`.
+    /// One of its hotkeys: "woke-trade:3:step" is `("woke-trade", 3, "step")`. A name of two parts is
+    /// the key's own: "woke-essence-scan:7" is `("woke-essence-scan", 7, "woke-essence-scan")`.
     /// `cx.overlay_up()` is as it was at the press.
     fn key(&mut self, _kind: &str, _id: i64, _what: &str, _cx: &mut Cx<Self>) {}
     /// What became of a line `cx.chat` sent.
@@ -87,4 +92,9 @@ pub mod topics {
     pub const DOC: &str = "doc-changed";
     /// Newer items, mods and tables are in use for the game played now: `cx.data_root()` is another.
     pub const DATA: &str = "new-data";
+    /// What the reader of the screen saw or did, for both games' scans: `{ "type": "state" | "clear" |
+    /// "reading", .. }` (crates/screen/README.md). The marks over the game add `{ "type": "once", .. }`
+    /// for one read of the whole screen: `"reading": true`, then its `"labels"`, or `"failed": why`.
+    pub const ESSENCE: &str = "essence-scan";
+    pub const RUNESHAPE: &str = "runeshape-scan";
 }

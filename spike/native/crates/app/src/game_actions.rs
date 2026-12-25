@@ -430,8 +430,8 @@ pub fn hand(h: Hand) -> bool {
 }
 
 /// The tool that key copies an item for has its window drawn here: its feature hears of the item
-/// (`topics::ITEM`) and opens it. "woke-craft-item" is the key of the tool "woke-craft".
-pub fn drawn_here(target: &str) -> bool { opens(target.strip_suffix("-item").unwrap_or(target)) == Opens::Native }
+/// (`topics::ITEM`) and opens it.
+pub fn drawn_here(target: &str) -> bool { opens(woke_settings::keys::tool_of(target)) == Opens::Native }
 
 /// The item under the mouse for a tool. `corner`: the game's, in the same pixels as `at`.
 pub fn item(target: &str, text: &str, at: (i32, i32), corner: (i32, i32), focus: bool, pressed: Instant) -> Hand {
@@ -484,8 +484,8 @@ impl Waiting {
         std::mem::take(&mut self.0).into_iter().filter(|w| now.saturating_duration_since(w.0) < KEPT_FOR).map(|w| w.1).collect()
     }
 }
-/// A page's own line, lost: once for each name it gave it. See `lost_lines::who_tells` for which ones.
-pub fn chat_dropped(l: &Lost, id: Option<&str>) -> Hand { Hand { words: woke_pages::tell::chat_dropped(l.what.name(), l.what.text(), id, l.busy), wake: false } }
+/// A page's own line, lost: once for each name it gave it. See `lost_lines::who_tells`.
+pub fn chat_dropped(l: &Lost, id: &str) -> Hand { Hand { words: woke_pages::tell::chat_dropped(l.what.name(), l.what.text(), id, l.busy), wake: false } }
 
 #[cfg(test)]
 mod tests {
@@ -818,7 +818,7 @@ mod tests {
     #[test]
     fn a_page_hears_of_its_own_lost_lines_with_all_that_it_reads() {
         for (what, name) in [(stash("life"), "stash search"), (chat("life"), "chat command")] {
-            for (id, busy) in [(None, true), (Some("a:1"), false)] {
+            for (id, busy) in [("a:2", true), ("a:1", false)] {
                 let h = chat_dropped(&Lost { what: what.clone(), asks: vec![], busy }, id);
                 let v: serde_json::Value = serde_json::from_str(&h.words).unwrap();
                 assert_eq!((v["name"].as_str(), v["payload"]["topic"].as_str(), h.wake), (Some("MAIN->CLIENT::woke-event"), Some("chat-dropped"), false));
@@ -1097,7 +1097,7 @@ mod tests {
     #[test]
     fn a_page_at_rest_wakes_for_an_item_or_a_key_and_for_nothing_else() {
         let wakes = [item("woke-craft-item", "x", (0, 0), (0, 0), true, Instant::now()), action("woke-trade:3:step", false)];
-        let not = [item("price-check", "x", (0, 0), (0, 0), true, Instant::now()), action(woke_settings::keys::HIDE_ALL, false), chat_dropped(&Lost { what: chat("hi"), asks: vec![], busy: false }, None)];
+        let not = [item("price-check", "x", (0, 0), (0, 0), true, Instant::now()), action(woke_settings::keys::HIDE_ALL, false), chat_dropped(&Lost { what: chat("hi"), asks: vec![], busy: false }, "a:1")];
         let all = |h: &Hand| [Page::None, Page::Starting, Page::Resting, Page::Up].map(|p| give(h.wake, p));
         for h in &wakes { assert_eq!(all(h), [Give::KeepAndStart, Give::Keep, Give::WakeAndSay, Give::Say]) }
         for h in &not { assert_eq!(all(h), [Give::Drop, Give::Drop, Give::Say, Give::Say]) }

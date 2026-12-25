@@ -577,6 +577,12 @@ fn mouse_at() -> (i32, i32) {
     unsafe { let _ = GetCursorPos(&mut p); }
     in_window(p)
 }
+/// Of the screen, for any thread.
+pub fn mouse_now() -> (i32, i32) {
+    let mut p = POINT::default();
+    unsafe { let _ = GetCursorPos(&mut p); }
+    (p.x, p.y)
+}
 fn buttons_down() -> Vec<Button> {
     [(VK_LBUTTON, Button::Left), (VK_RBUTTON, Button::Right), (VK_MBUTTON, Button::Other(0)), (VK_XBUTTON1, Button::Other(1)), (VK_XBUTTON2, Button::Other(2))]
         .into_iter().filter(|(vk, _)| unsafe { GetAsyncKeyState(vk.0 as i32) } < 0).map(|b| b.1).collect()

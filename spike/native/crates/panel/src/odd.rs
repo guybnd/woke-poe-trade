@@ -11,7 +11,7 @@ use std::time::Duration;
 use woke_core::Namespace;
 use woke_net::client::{Search, trade_link};
 use woke_net::js;
-use woke_net::table::insight::Worth;
+use woke_net::prices::worth::Worth;
 use woke_net::table::rows::{short_age, sort_by_value};
 use woke_net::trade::listing::Listing;
 use woke_price::odd::{NewItem, QuestItem, QuestTable, Section, quest_name, quest_sections};

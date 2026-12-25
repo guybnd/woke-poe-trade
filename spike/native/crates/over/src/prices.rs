@@ -11,7 +11,7 @@ pub struct Prices {
     essences: HashMap<String, f64>,
     vaal: Option<f64>,
     divine: Option<f64>,
-    /// When they were saved; none for the live ones.
+    /// When they were loaded from poe.ninja.
     pub saved: Option<f64>,
 }
 
@@ -38,9 +38,15 @@ impl Prices {
         }
         Some(p)
     }
-    /// Until any were saved: poe.ninja's as loaded, through the same check.
+    /// The saved ones, or poe.ninja's as loaded when nobody saved those yet:
+    /// each load is saved a moment after it came, and only with a tool on that looks back.
+    pub fn newest(saved: Option<Prices>, book: Option<&PriceBook>) -> Option<Prices> {
+        let Some(book) = book.filter(|b| !b.is_empty()) else { return saved };
+        saved.filter(|s| book.not_live || book.updated_at.is_none_or(|at| s.saved.is_some_and(|ts| ts >= at))).or_else(|| Some(Prices::live(book)))
+    }
+    /// Poe.ninja's as loaded, through the same check.
     pub fn live(book: &PriceBook) -> Prices {
-        let mut p = Prices { divine: book.divine, ..Prices::default() };
+        let mut p = Prices { divine: book.divine, saved: book.updated_at, ..Prices::default() };
         for b in book.blocks.iter().filter(|b| b.kind == "Essence") {
             let rows = book.rows(b);
             let days = book.feed_days().min(league_days(&rows));

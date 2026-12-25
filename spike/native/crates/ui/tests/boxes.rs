@@ -76,6 +76,34 @@ fn what_was_typed_is_kept_however_the_box_is_left(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!((now(cx), page.read_with(cx, |p, _| p.sets)), before, "a box only looked into changes nothing");
 }
+
+/// A number there needn't be counts letter by letter, a plain one only once it's whole.
+#[gpui::test]
+fn a_number_there_need_not_be_counts_as_it_is_typed(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    let seen = |cx: &mut VisualTestContext, key: &str| page.read_with(cx, |p, _| (p.now[key].clone(), p.sets));
+    click(cx, "may");
+    for (typed, want, sets) in [("4", json!(4.), 1), ("5", json!(45.), 2), (".", json!(45.), 2), ("5", json!(45.5), 3)] {
+        cx.simulate_input(typed);
+        cx.run_until_parked();
+        assert_eq!(seen(cx, "may"), (want, sets), "after {typed}");
+    }
+    cx.simulate_keystrokes("ctrl-a backspace");
+    cx.run_until_parked();
+    assert_eq!(seen(cx, "may"), (Value::Null, 4), "emptied");
+    page.update_in(cx, |p, w, cx| w.focus(&p.other, cx));
+    cx.run_until_parked();
+    assert_eq!(seen(cx, "may"), (Value::Null, 4), "leaving it says nothing twice");
+    click(cx, "number");
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("45");
+    cx.run_until_parked();
+    assert_eq!(seen(cx, "number"), (json!(2.), 4), "still being typed");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(seen(cx, "number"), (json!(45.), 5));
+}
+
 #[gpui::test]
 fn a_hotkey_is_heard_and_left(cx: &mut TestAppContext) {
     let (page, cx) = page(cx);

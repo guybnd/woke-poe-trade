@@ -26,12 +26,14 @@ pub struct Cx<F: Feature> {
     /// While it hears a key: whether the overlay was open at the press.
     pub(crate) at_press: Option<bool>,
     pub(crate) again: bool,
+    /// The entry it belongs to; none: its tool's first.
+    pub(crate) entry: Option<i64>,
     pub(crate) me: Sender<Msg<F>>,
     files: Option<(Sender<Job>, std::thread::JoinHandle<()>)>,
 }
 
 impl<F: Feature> Cx<F> {
-    pub(crate) fn new(app: Arc<dyn App>, played: Played, me: Sender<Msg<F>>) -> Cx<F> { let prices = no_prices(&played); Cx { app, played, prices, changed: true, tick: None, at_press: None, again: false, me, files: None } }
+    pub(crate) fn new(app: Arc<dyn App>, played: Played, entry: Option<i64>, me: Sender<Msg<F>>) -> Cx<F> { let prices = no_prices(&played); Cx { app, played, prices, changed: true, tick: None, at_press: None, again: false, entry, me, files: None } }
     pub(crate) fn no_prices(&mut self) { self.prices = no_prices(&self.played) }
 
     /// Its windows and card are drawn anew, from `state`.
@@ -71,8 +73,14 @@ impl<F: Feature> Cx<F> {
     // ---- the settings ----
 
     pub fn settings(&self) -> Arc<Value> { self.app.settings() }
-    /// The settings of a tool's first window; null when it was never used.
-    pub fn tool(&self, kind: &str) -> Value { widgets(&self.settings()).find(|w| w["wmType"] == kind).cloned().unwrap_or(Value::Null) }
+    /// Its own entry when it's of that kind, else that tool's first.
+    fn is_it<'a>(&self, kind: &'a str) -> impl Fn(&Value) -> bool + 'a {
+        let id = self.entry.filter(|_| F::KINDS[0] == kind);
+        move |w| w["wmType"] == kind && id.is_none_or(|id| w["wmId"] == id)
+    }
+    /// The settings of a tool; null when it was never used. Of one that is there twice the first, or
+    /// this feature's own (`OWN_COPY`).
+    pub fn tool(&self, kind: &str) -> Value { let is = self.is_it(kind); widgets(&self.settings()).find(|w| is(w)).cloned().unwrap_or(Value::Null) }
     pub fn tool_by_id(&self, id: i64) -> Value { widgets(&self.settings()).find(|w| w["wmId"] == id).cloned().unwrap_or(Value::Null) }
     /// Changes one thing in the settings as they are now. Set only what is meant:
     /// a value read earlier and put back undoes what others did meanwhile.
@@ -80,10 +88,10 @@ impl<F: Feature> Cx<F> {
         let mut f = Some(f);
         self.app.change(&mut |v| if let Some(f) = f.take() { f(v) });
     }
-    /// The same for a tool's first window. Nothing happens when it has none.
-    pub fn change_tool(&self, kind: &str, f: impl FnOnce(&mut Value)) {
-        self.change(|v| if let Some(w) = v["widgets"].as_array_mut().and_then(|w| w.iter_mut().find(|w| w["wmType"] == kind)) { f(w) });
-    }
+    /// The same for what `tool` reads. Nothing happens when there is none.
+    pub fn change_tool(&self, kind: &str, f: impl FnOnce(&mut Value)) { self.change(|v| if let Some(w) = self.tool_in(v, kind) { f(w) }) }
+    /// What `tool` reads, in the settings that `change` has at hand: for a change of more than that.
+    pub fn tool_in<'a>(&self, settings: &'a mut Value, kind: &str) -> Option<&'a mut Value> { let is = self.is_it(kind); settings["widgets"].as_array_mut()?.iter_mut().find(|w| is(w)) }
 
     // ---- files and sites ----
 
@@ -133,7 +141,11 @@ impl<F: Feature> Cx<F> {
     pub fn chat(&self, text: &str) -> u32 { self.app.chat(text) }
     pub fn search_stash(&self, text: &str) { self.app.search_stash(text) }
     pub fn sound(&self, sound: Sound) { self.app.sound(sound) }
-    pub fn open(&self, kind: &str, to: Value) { self.app.open(kind, to) }
+    /// A tool's window; its own when it has one of several.
+    pub fn open(&self, kind: &str, to: Value) { match self.entry.filter(|_| F::KINDS[0] == kind) { Some(id) => self.app.open_copy(kind, id, to), None => self.app.open(kind, to) } }
+    /// Its window waits for the overlay: a change of `wmWants` in the settings doesn't open one.
+    pub fn show(&self, kind: &str) { self.app.show(kind) }
+    pub fn marks(&self, target: &str) { self.app.marks(target) }
     /// A web page in the player's own browser; nothing but http and https opens.
     pub fn link(&self, url: &str) { self.app.link(url) }
     pub fn alert(&self, title: &str, body: &str) { self.app.alert(title, body) }

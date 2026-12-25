@@ -388,7 +388,9 @@ const goes = [
     await sleep(3000)
     await p.look()
     await sleep(2500)
-    finds.check(`${name}, only in PoE ${to}, opens`, await p.open(type, name))
+    // The app itself draws the solver: the page knows nothing of it.
+    if (to === 2) { await p.overlay(true); await p.allTools(); await p.act(`type ${name}`); await sleep(350); await p.key('Enter') }
+    finds.check(`${name}, only in PoE ${to}, opens`, to === 2 ? await p.at('overlay', type, 10000) : await p.open(type, name))
     await p.keep('other-game')
   })
 ]

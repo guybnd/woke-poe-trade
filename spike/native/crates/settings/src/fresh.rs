@@ -19,7 +19,8 @@ pub fn fill(entry: &mut Value, first: &Map<String, Value>) -> bool {
     let empty = !first.keys().any(|k| !BASICS.contains(&k.as_str()) && e.contains_key(k));
     let mut changed = bare;
     for (k, v) in first.iter().filter(|(k, _)| !BASICS.contains(&k.as_str()) || *k == "anchor") {
-        if e.contains_key(k) || !(bare || empty) && v.is_boolean() { continue }
+        // Nor may one that was there be called another game's: without the word it's PoE 1's.
+        if e.contains_key(k) || !(bare || empty) && (v.is_boolean() || k == "fieldsGame") { continue }
         e.insert(k.clone(), v.clone());
         changed = true;
     }
@@ -44,5 +45,10 @@ mod tests {
         assert_eq!(old, json!({ "wmTitle": "Mine", "wmFlags": [], "hotkey": null, "anchor": { "pos": "cc", "x": 50, "y": 50 }, "rows": 5 }));
         // Nothing of the tool's own in it.
         assert_eq!(with(json!({ "wmFlags": [], "anchor": {} })).0["sound"], true);
+        // PoE 1's builds, at PoE 2's first start.
+        let second = json!({ "buildsDir": "", "pinned": [], "fieldsGame": "poe2" });
+        let (mut old, mut new) = (json!({ "wmFlags": [], "anchor": {}, "pinned": ["a.xml"] }), json!({ "wmFlags": ["uninitialized"] }));
+        for e in [&mut old, &mut new] { fill(e, second.as_object().unwrap()); }
+        assert_eq!((old.get("fieldsGame"), &old["pinned"], &new["fieldsGame"]), (None, &json!(["a.xml"]), &json!("poe2")));
     }
 }

@@ -50,6 +50,8 @@ pub const MAGIC: Rgba = c(0x8888ff);
 pub const RARE: Rgba = c(0xffff77);
 pub const UNIQUE: Rgba = c(0xaf6025);
 pub const GEM: Rgba = c(0x1ba29b);
+/// A gem's name by its socket colour: 'r', 'g', 'b', or 'w' for any.
+pub const fn gem_ink(letter: char) -> Rgba { match letter { 'r' => c(0xea6f5f), 'g' => c(0x72cf64), 'b' => c(0x7fa8f2), _ => c(0xe6e2d8) } }
 pub const CURRENCY: Rgba = c(0xaa9e82);
 pub const DIVINATION: Rgba = c(0x7fb5d6);
 pub const QUEST: Rgba = c(0x4ae63a);
@@ -105,6 +107,10 @@ pub trait Type: Styled + Sized {
     }
     fn body(self, size: Pixels) -> Self {
         self.font_family(BODY).font_weight(FontWeight::NORMAL).text_size(size)
+    }
+    /// Every letter as wide as the next: code, a search as the game takes it.
+    fn mono(self, size: Pixels) -> Self {
+        self.font_family(if cfg!(windows) { "Consolas" } else { "DejaVu Sans Mono" }).font_weight(FontWeight::NORMAL).text_size(size)
     }
     fn semibold(self) -> Self {
         self.font_weight(FontWeight::SEMIBOLD)

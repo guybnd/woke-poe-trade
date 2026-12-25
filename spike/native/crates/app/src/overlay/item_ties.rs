@@ -1,8 +1,9 @@
 //! What an item's right-click menu and its tooltip by name reach in the app:
 //! the stash's own search, Ctrl + Space, Market's watchlist, and the prices.
 use super::Shown;
-use crate::game_actions;
-use std::time::Instant;
+use woke_item_info::feature::{Do, ItemInfo, Place};
+use woke_item_info::links::{Named, Site};
+use woke_item_info::press::{self, Press};
 use super::Overlay;
 use crate::platform::{self, Cmd};
 use gpui::{App, Context, Pixels, Point, WeakEntity};
@@ -84,6 +85,10 @@ impl MenuTies for Menu {
         let plate = plate.to_owned();
         self.later(cx, move |o, cx| o.open_wiki(&plate, cx));
     }
+    fn lookup(&self, site: &'static str, plate: &str, cx: &mut App) {
+        let plate = plate.to_owned();
+        self.later(cx, move |o, cx| o.look_up(site, &plate, cx));
+    }
     fn watched(&self, kind: &str, name: &str, variant: &str) -> Option<bool> {
         let s = self.settings.borrow();
         if !s.widget_on(MARKET) || !s.widget(MARKET).is_object() { return None }
@@ -138,10 +143,48 @@ impl MenuTies for Menu {
 impl Overlay {
     /// As Item info's own wiki key opens it, on the side of the open check.
     fn open_wiki(&mut self, plate: &str, cx: &mut Context<Self>) {
-        let at = match self.open.as_ref().map(|o| &o.shown) { Some(Shown::Window(c)) => c.at, Some(Shown::Card { mouse, .. }) => *mouse, _ => (0, 0) };
-        if !game_actions::hand(game_actions::item("open-wiki", plate, at, (0, 0), true, Instant::now())) { return self.say("no tools to open the wiki in".into()) }
+        let at = match self.open.as_ref().map(|o| &o.shown) { Some(Shown::Window(c)) => c.at, Some(Shown::Card { mouse, .. }) => *mouse, _ => platform::mouse_now() };
+        // Those are of the screen.
+        let at = (at.0 - self.rect.x, at.1 - self.rect.y);
+        if !self.item_info("open-wiki", plate, at, cx) { return }
         if self.open.is_some() && !self.pinned { self.close(cx) }
         platform::send(Cmd::OpenOverlay);
+    }
+    /// A page of an item by its name, with the check in the way closed.
+    fn look_up(&mut self, site: &str, plate: &str, cx: &mut Context<Self>) {
+        let Some(site) = Site::of_name(site) else { return };
+        let press = press::of(site.target(), plate, self.books.as_ref().map(|b| &*b.kit.data), self.game == woke_core::Game::Poe2, false);
+        if let Press::No(why) = press { return self.note(why, cx) }
+        self.press_info(press, None);
+        if self.open.is_some() && !self.pinned { self.close(cx) }
+        platform::send(Cmd::OpenOverlay);
+    }
+    /// One of Item info's keys, with what it copied. `at`: the mouse, from the corner of the game. False: nothing opens.
+    pub(super) fn item_info(&mut self, target: &str, text: &str, at: (i32, i32), cx: &mut Context<Self>) -> bool {
+        let press = press::of(target, text, self.books.as_ref().map(|b| &*b.kit.data), self.game == woke_core::Game::Poe2, self.settings.borrow().module_on("map-mods"));
+        match press {
+            Press::No(why) => { self.say(format!("no page for the item of {target}")); self.say_note(why); self.note(why, cx); false }
+            // As the map check's own key does it.
+            Press::Map => { self.item_copied(woke_map_mods::feature::KIND, text, at); true }
+            press => self.press_info(press, Some(f64::from(at.0) > f64::from(self.rect.w) / 2.)),
+        }
+    }
+    /// The bookmarks key: no item, and the side it was on last.
+    pub(super) fn saved_pages(&mut self, cx: &mut Context<Self>) {
+        self.press_info(Press::Bookmarks, None);
+        if !self.pinned { self.close(cx) }
+    }
+    /// A page of an item that one of today's tools asks for.
+    pub(super) fn page_of(&mut self, site: &str, item: &serde_json::Value, right: Option<bool>, cx: &mut Context<Self>) {
+        let Some(site) = Site::of_name(site) else { return };
+        let text = |k: &str| item[k].as_str().unwrap_or_default().to_string();
+        self.press_info(Press::Page(Named { name: text("name"), ref_name: text("refName"), text: text("text"), can_craft: item["craft"] == true }, site), right);
+        if !self.pinned { self.close(cx) }
+    }
+    fn press_info(&self, press: Press, right: Option<bool>) -> bool {
+        let Some(h) = self.host.features.get::<ItemInfo>() else { return false };
+        h.act(Do::Press(press, right.map(|right| Place { right, screen: (f64::from(self.rect.w), f64::from(self.rect.h)) })));
+        true
     }
     /// Items by name in the tools' windows: this game's, in the league played.
     /// None while the data of the game just started is being read.

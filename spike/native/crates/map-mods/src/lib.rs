@@ -5,7 +5,8 @@ pub mod bonus;
 pub mod card;
 pub mod entry;
 pub mod feature;
-pub mod library;
+/// Saving a search in the Regex library.
+pub use woke_regex_library::save as library;
 pub mod lists;
 pub mod plan;
 pub mod poe2;

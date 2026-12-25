@@ -7,8 +7,9 @@ use super::units::{PriceUnit, Rates};
 use crate::js;
 use memchr::memmem;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::ops::Range;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use unicode_normalization::UnicodeNormalization;
 
 /// poe.ninja's page slugs and the category type each stands for.
@@ -191,6 +192,8 @@ pub struct PriceBook {
     pub not_live: bool,
     /// Its prices as one list (`list`), while somebody holds it.
     pub(super) list: Arc<Mutex<Weak<List>>>,
+    /// What the trade sites' orbs are worth (`Worth`), once asked for.
+    pub(super) orbs: OnceLock<HashMap<String, f64>>,
 }
 
 fn quoted(s: &str) -> String {

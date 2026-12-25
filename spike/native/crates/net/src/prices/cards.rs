@@ -8,7 +8,7 @@ use super::units::Rates;
 use super::variable::is_variable;
 use crate::js;
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 // ---- a card's price, as the lists count it ----
 
@@ -35,7 +35,7 @@ struct Drop {
 }
 /// public/data/card-drops.json, from the community Divcord sheet.
 #[derive(Debug, Clone, Default, Deserialize)]
-pub struct CardDrops { maps: HashMap<String, u32>, cards: HashMap<String, Drop> }
+pub struct CardDrops { maps: HashMap<String, u32>, /** By name, as in the file: sums come out alike to the last bit. */ cards: BTreeMap<String, Drop> }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DropMap {
@@ -60,12 +60,14 @@ pub struct DropFacts {
 
 impl CardDrops {
     /// A map's cards with a drop weight, and the weights' total.
-    fn pool(&self, map: &str) -> (HashMap<&str, f64>, f64) {
-        let cards: HashMap<&str, f64> = self.cards.iter().filter(|(_, e)| e.x.is_none() && e.m.iter().any(|m| m == map))
+    pub fn pool(&self, map: &str) -> (BTreeMap<&str, f64>, f64) {
+        let cards: BTreeMap<&str, f64> = self.cards.iter().filter(|(_, e)| e.x.is_none() && e.m.iter().any(|m| m == map))
             .filter_map(|(n, e)| Some((n.as_str(), 1. / e.w.filter(|w| *w > 0.)?))).collect();
         let total = cards.values().sum();
         (cards, total)
     }
+    /// Every map with its tier; 0 is a unique one.
+    pub fn maps(&self) -> impl Iterator<Item = (&str, u32)> { self.maps.iter().map(|(n, t)| (n.as_str(), *t)) }
     fn tier(&self, map: &str) -> Option<u32> { self.maps.get(map).copied().filter(|t| *t > 0) }
 
     pub fn facts(&self, card: &str) -> Option<DropFacts> {

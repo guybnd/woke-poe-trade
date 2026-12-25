@@ -469,6 +469,9 @@ impl Client {
         self.job(|c, _| c.leagues())
     }
 
+    /// When the last trade search went out, whoever asked (milliseconds): what reads by itself makes way for it.
+    pub fn last_search(&self) -> f64 { *lock(&self.0.last_search) }
+
     /// How long until one more search and its listings could go out, in ms.
     pub fn search_wait(&self) -> f64 {
         let now = self.0.clock.now();

@@ -161,6 +161,8 @@ pub enum Said {
     PickedFile,
     /// A window the app draws itself, asked for on the page.
     OpenNative { kind: String, id: Option<i64>, /** At a place in it. */ to: Value },
+    /// The page of an item on another site, in Item info's window, which is the app's. `right`: the mouse was on that half.
+    Lookup { site: String, item: Value, right: Option<bool> },
     /// What's new's Show me on such a window: the tab and the spot to show, if the line has them.
     ShowMe { kind: String, id: Option<i64>, tab: String, spot: String, /** One of the things saved in it, picked in Ctrl + Space. */ saved: Option<String> },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
@@ -380,6 +382,7 @@ impl Pages {
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
         if let Some(target) = v["toolKey"].as_str() { return Said::ToolKey(target.into()) }
         if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
+        if let Some(site) = v["lookup"].as_str() { return Said::Lookup { site: site.into(), item: v["item"].clone(), right: v["right"].as_bool() } }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64(), to: v["to"].clone() } }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
@@ -573,12 +576,10 @@ pub mod tell {
     pub fn item(target: &str, clipboard: &str, at: [f64; 2], focus: bool, pressed_ms: f64) -> String {
         event("MAIN->CLIENT::item-text", json!({ "target": target, "clipboard": clipboard, "px": { "x": at[0], "y": at[1] }, "focusOverlay": focus, "pressedMs": pressed_ms }))
     }
-    /// Nothing was under the mouse.
-    pub fn no_item(target: &str, at: [f64; 2]) -> String { event("MAIN->CLIENT::item-text-failed", json!({ "target": target, "px": { "x": at[0], "y": at[1] } })) }
     /// A line of the page's own that the game never got. `what`: "stash search" or
     /// "chat command". `busy`: the game was in front, but too many were waiting.
-    /// One without an id gets a note there, whoever sent it: say only the page's own.
-    pub fn chat_dropped(what: &str, text: &str, id: Option<&str>, busy: bool) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "what": what, "text": text, "id": id, "busy": busy } })) }
+    /// `id`: the page's own name for it. One without gets a note there too, so the app never tells of it.
+    pub fn chat_dropped(what: &str, text: &str, id: &str, busy: bool) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "what": what, "text": text, "id": id, "busy": busy } })) }
     pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
 }
 

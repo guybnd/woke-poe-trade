@@ -88,6 +88,16 @@ impl Essence {
     }
 }
 
+/// What to do with a monolith: a game icon and a coloured word, and what it means. The lists show the same.
+pub fn verdict(v: Verdict, vaal_orb: AnyElement) -> (Div, &'static str) {
+    let (word, sign, why) = match v {
+        Verdict::Corrupt => ("Corrupt", vaal_orb, "Worth corrupting: it holds an essence you flag"),
+        Verdict::Open => ("Open", picture("essence.png", 16.), "Open it as it is: nothing flagged to corrupt"),
+        Verdict::Done => ("Done", icon('\u{f00c}', px(11.2)).size(px(16.)).flex().items_center().justify_center().into_any_element(), "Already corrupted"),
+    };
+    (div().flex().flex_none().items_center().gap(px(4.)).min_w(px(68.)).text_color(colour(v)).child(sign).child(heavy(word)), why)
+}
+
 struct Draw<'a> { s: &'a Sources, rates: &'a Rates, places: &'a Places, tips: Tips<'a> }
 fn colour(v: Verdict) -> Rgba { match v { Verdict::Corrupt => CORRUPT, Verdict::Open => UP, Verdict::Done => FAINT } }
 
@@ -110,12 +120,8 @@ impl Draw<'_> {
     fn total(&self, r: &Rated) -> Div { self.price(Some(r.total_chaos).filter(|t| *t != 0.), MD) }
 
     fn verdict(&self, v: Verdict) -> Stateful<Div> {
-        let (word, sign, why) = match v {
-            Verdict::Corrupt => ("Corrupt", self.art("Vaal Orb"), "Worth corrupting: it holds an essence you flag"),
-            Verdict::Open => ("Open", picture("essence.png", 16.), "Open it as it is: nothing flagged to corrupt"),
-            Verdict::Done => ("Done", icon('\u{f00c}', px(11.2)).size(px(16.)).flex().items_center().justify_center().into_any_element(), "Already corrupted"),
-        };
-        self.tips.words(div().flex().flex_none().items_center().gap(px(4.)).min_w(px(68.)).text_color(colour(v)).child(sign).child(heavy(word)), "verdict", why)
+        let (tag, why) = verdict(v, self.art("Vaal Orb"));
+        self.tips.words(tag, "verdict", why)
     }
 
     fn card(&self, l: &Label, alert: f64, priced: bool) -> AnyElement {
