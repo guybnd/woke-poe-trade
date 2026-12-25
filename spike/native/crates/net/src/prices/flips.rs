@@ -1,13 +1,13 @@
 //! What a flip is worth: some items in, a random one of their family back.
 //! Recipes and costs are poewiki.net's (vendor recipe system, Harvest crafting).
-use crate::flip_weights::*;
+use super::flip_weights::*;
+use super::list::List;
+use crate::related::locale_cmp;
 use serde_json::Value;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
 use woke_base::num::median;
-use woke_net::prices::list::List;
-use woke_net::related::locale_cmp;
 
 pub const LIFEFORCE: f64 = 30.;
 /// Under so much chaos traded a day, a price means nothing.
