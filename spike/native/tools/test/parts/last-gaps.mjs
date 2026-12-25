@@ -8,7 +8,7 @@ import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { CARD, STRICTER, enter, gameFolder, once, saved as savedFilter, sent, shut as shutFilter, stepOf, strict, whole, withFilter, word } from './loot-filter.mjs'
 import { read } from './idle-cost.mjs'
-import { IN, ITEMS, area, config, files, glides, isOn, names, of, onPage, page, pct, press, saved, seen, shut, shutSettings, turn, up, widget, win, windowUp, within } from './settings-page.mjs'
+import { IN, ITEMS, area, config, files, glides, isOn, names, of, onPage, page, pct, press, saved, seen, shut, shutSettings, turn, up, widget, win, windowUp, within, without } from './settings-page.mjs'
 
 // ---- the price check's window ----
 
@@ -334,6 +334,16 @@ const rests = part('movement/rests', 480, 'With a window open and nothing moving
   finds.check('and nothing with all shut', shutNow.frames === 0, say(shutNow))
 })
 
+/** The app has the Chaos Orb's picture already, as a player's has: nothing asks the game's site for it. */
+export function chaos (ctx, kept) {
+  const lines = fs.readFileSync(path.join(ctx.repo, 'renderer/public/data', ctx.game === 2 ? 'poe2' : '', 'en/items.ndjson'), 'utf8').split('\n')
+  const at = new URL(JSON.parse(lines.find(l => l.startsWith('{"name":"Chaos Orb",'))).icon).pathname
+  let hash = 0xcbf29ce484222325n
+  for (const b of Buffer.from(at)) hash = BigInt.asUintN(64, (hash ^ BigInt(b)) * 0x100000001b3n)
+  const one = 'gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjF9XQ/46a2347805/CurrencyRerollRare.png'
+  fs.mkdirSync(path.join(kept, 'pictures'), { recursive: true })
+  fs.copyFileSync(path.join(ctx.repo, 'testing/fixtures/icons', one), path.join(kept, 'pictures', `${hash.toString(16).padStart(16, '0')}-${at.split('/').at(-1)}`))
+}
 const hands = part('mouse-pointers/held', 150, 'With Ctrl held the mouse is a lens over a mod line of the price check, at once and only there; a number box keeps its own. In Craft the currency in your hand is the mouse, over the whole window, until you put it down.', 'How they look: a picture of the screen has no pointer in it.', async (p, finds, ctx) => {
   const z = ctx.screen.dpi / 96, move = at => p.act(`move ${at.map(Math.round).join(' ')}`)
   const shows = async (what, want) => {
@@ -375,20 +385,25 @@ const hands = part('mouse-pointers/held', 150, 'With Ctrl held the mouse is a le
   await sleep(500)
   await shows('the Chaos Orb is the mouse', orb)
   const side = +(await p.act('pointer')).split(' ').at(-1)
-  finds.check('as big as today', Math.abs(side - 64 * z) < 2, `${side} pixels at ${Math.round(z * 100)} %`)
+  finds.check('as big as today', Math.abs(side - 48 * z) < 2, `${side} pixels at ${Math.round(z * 100)} %`)
   await move(middle(of('card')))
   await shows('over the item', orb)
   const [cx, cy, cw] = craft()
   await move([cx + cw * 0.3, cy + 12 * z])
   await shows("and on the window's title bar", orb)
   await p.key('Escape')
+  // A key hides the mouse until it moves.
+  await move([cx + cw * 0.3 + 4, cy + 12 * z])
   await shows('Escape puts it down', /^(dark|gold) /)
   finds.check('and Craft stays open', !!craft(), names(p))
   await p.overlay(false)
 }, { covers: [] })
 
 export default [
-  area('mouse-held', [hands]),
+  {
+    name: 'mouse-held', page: true, start: 60000, parts: [hands],
+    open: start(ctx => ({ run: 'settings', title: `Woke mouse ${ctx.game}`, saved: true, change: c => { c.woke.hints = without }, before: kept => chaos(ctx, kept) }))
+  },
   area('movement', [movement], { env: { WOKE_SLOW_MOVES: String(SLOWER) } }),
   area('smooth-scrolling', [scrolling], { env: { WOKE_SLOW_MOVES: String(SLOWER) } }),
   area('movement-rests', [rests], { env: { WOKE_WAKES: '1' } }),

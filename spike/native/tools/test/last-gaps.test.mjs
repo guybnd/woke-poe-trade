@@ -1,6 +1,7 @@
 // The parts of parts/last-gaps.mjs over a made-up app that is right, and then wrong in one thing. The circle on the
 // checked item is judged in made-up pictures.
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import path from 'node:path'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -17,6 +18,7 @@ const WRONG = {
   'app-log/other-program': [['deaf', /of the other program, once/], ['names-letters', /not which letters/], ['on-disk', /no file has/], ['bare-on-disk', /no file has/], ['hears-always', /hears nothing there/]],
   movement: [['window-jumps', /comes into place/], ['window-goes-on', /stands still/], ['tab-jumps', /slides in/], ['page-slides', /as today's/], ['deaf', /while it is still on its way/], ['window-anyway', /off, the window/], ['tab-anyway', /off, the page of a tab/], ['unsaved', /is saved/]],
   'smooth-scrolling': [['wheel-jumps', /the wheel glides/], ['page-down-jumps', /Page Down glides/], ['wheel-anyway', /off, the wheel/], ['page-down-anyway', /off, Page Down/], ['stuck', /the wheel scrolls/]],
+  'mouse-pointers/held': [['no-lens', /as soon as Ctrl is down/], ['lens-late', /as soon as Ctrl is down/], ['lens-always', /gold over a mod line/], ['lens-on-numbers', /on a number box/], ['lens-everywhere', /on the cross/], ['no-orb', /is the mouse/], ['small-orb', /as big as today/], ['orb-only-there', /over the item/], ['stays-in-hand', /Escape puts it down/]],
   'movement/rests': [['draws-on', /nothing more is drawn/], ['draws-shut', /with all shut/], ['stuck', /the page scrolls/]]
 }
 describe('what the other parts leave out', { concurrency: 4 }, () => {
@@ -33,6 +35,10 @@ describe('what the other parts leave out', { concurrency: 4 }, () => {
   }
 })
 
+test('the names of the pointers are those the test program says', () => {
+  const says = fs.readFileSync(path.join(path.dirname(app), '../../../crates/app/examples/pointer/mod.rs'), 'utf8')
+  for (const n of ['a lens', 'an orb', 'gold', 'across']) assert.ok(says.includes(`"${n}"`), n)
+})
 test('the circle is found at any size, and one that hides the item is told from one that does not', () => {
   const GAME = [28, 44, 58], over = (under, v, a) => under.map(u => u + (v - u) * a)
   /** The game's picture with a circle on it: `ground` is what lies right under the circle. */

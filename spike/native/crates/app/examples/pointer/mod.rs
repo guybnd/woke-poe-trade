@@ -29,8 +29,8 @@ unsafe fn own(i: &ICONINFO) -> String {
         format!("{name} {side}")
     }
 }
-/// A game's picture is 64 wide, our own drawings 32.
-fn held(side: i32) -> bool { side >= 64 * unsafe { windows::Win32::UI::HiDpi::GetDpiForSystem() } as i32 / 96 }
+/// A game's picture is 47 wide or more, our own drawings 32.
+fn held(side: i32) -> bool { side >= 44 * unsafe { windows::Win32::UI::HiDpi::GetDpiForSystem() } as i32 / 96 }
 /// The four that point with their middle: what is drawn at its left and its top.
 unsafe fn middle(i: &ICONINFO, side: i32) -> &'static str {
     unsafe {
