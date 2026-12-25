@@ -535,7 +535,6 @@ const open = (own, entries, env = {}, more = () => ({}), change) => async ctx =>
   const web = await own?.()
   try {
     const s = await player(ctx, { run: 'tools', title: `Woke trades ${ctx.game}`, saved: true, page: false, env: { ...env, ...more(web) }, change: c => settings(c, ctx.game, entries?.(web, ctx.game) ?? [], change) })
-    s.lines = (...said) => ctx.logged(s.kept, ctx.game, said)
     Object.assign(s, { site: web, pages: web })
     const { after } = s
     s.after = () => { web?.shut(); after?.() }

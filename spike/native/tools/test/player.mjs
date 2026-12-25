@@ -53,6 +53,8 @@ export async function player (ctx, o) {
   ctx.opened(s)
   const p = new Player(s, port, shots, ctx)
   s.player = p
+  /** Lines the game writes to its log. */
+  s.lines = (...said) => ctx.logged(s.kept, ctx.game, said)
   s.quit = async () => await p.act('end') === 'true'
   // What was put there for the first start isn't put there again.
   s.redo = (opened, more = {}) => player({ ...ctx, opened }, { ...o, before: undefined, ...more, kept, user })

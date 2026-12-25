@@ -402,9 +402,10 @@ const window = {
       const back = middle(p.place(O, 'edge-right'))
       await p.act(`drag ${back.map(Math.round).join(' ')} ${Math.round(back[0] - by)} ${Math.round(back[1])}`)
     }, { app: true }),
-    of('league-choice', 90, 'A league picked in the list is the one searched, by the next check and after a restart too.', null, async (c, finds, ctx) => {
+    of('league-choice', 90, 'A league picked in the list is the one the next check searches, after a restart too. The open one keeps its listings.', null, async (c, finds, ctx) => {
       let { p } = ctx
       await c.window(c.of('unique'))
+      await c.list()
       const first = p.places(O, 'words').find(a => a[0].startsWith('league '))?.[0]
       await p.tap(O, 'league')
       await p.at(O, 'league-menu')
@@ -417,9 +418,8 @@ const window = {
       await c.quiet()
       const named = p.places(O, 'words').find(a => a[0].startsWith('league '))?.[0]
       finds.check('the window names it', named && named !== first, String(named))
-      await c.list()
-      const asked = c.asked().at(-1)
-      finds.check('it is the one searched', decodeURIComponent(asked?.at ?? '').endsWith(`/${id}`), asked?.at)
+      // As in today's app the check that is open keeps its listings, and says the league they are of.
+      finds.check('the open check keeps its listings', p.place(O, 'listing-0') && !c.asked().length, c.asked().at(-1)?.at)
       await c.rest()
       if (!ctx.standIn) {
         c = await ctx.again()

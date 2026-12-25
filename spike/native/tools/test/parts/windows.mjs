@@ -39,9 +39,7 @@ const traded = c => { library(c); wants(c, 'woke-trade', { ping: true }) }
 const open = o => async ctx => {
   // The three test searches in both games: PoE 1's own list is a new player's.
   const own = o(ctx), change = c => { (own.change ?? library)(c); if (ctx.game === 1) { const w = c.widgets.find(w => w.wmType === LIB); w.entries = structuredClone(w.poe2.entries) } }
-  const s = await player(ctx, { run: 'tools', title: `Woke windows ${ctx.game}`, ...own, change })
-  s.lines = (...said) => ctx.logged(s.kept, ctx.game, said)
-  return s
+  return player(ctx, { run: 'tools', title: `Woke windows ${ctx.game}`, ...own, change })
 }
 
 /**
