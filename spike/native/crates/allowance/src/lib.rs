@@ -165,8 +165,11 @@ fn watched<T: Metered>(this: &mut T, cx: &mut Context<T>) -> Traffic {
     this.meter().now(client.as_ref())
 }
 
-/// Both kinds, always: how much of each is used, and the card of the one the mouse or the keyboard is on.
-pub fn meter<T: Metered>(this: &mut T, w: &Window, cx: &mut Context<T>) -> AnyElement {
+/// How much of a row the meter takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way { /** Names, bars and numbers. */ Whole, /** A sign for each name, and a short bar. */ Small, /** Without the bars. */ Numbers, /** Without over how long. */ Least }
+/// Both kinds, always, in a row: how much of each is used, once for each of these ways, and the card of the one the mouse or the keyboard is on.
+pub fn meter<T: Metered>(this: &mut T, ways: &[Way], w: &Window, cx: &mut Context<T>) -> (Vec<AnyElement>, Option<AnyElement>) {
     let (all, client, poe2) = (watched(this, cx), this.client(), this.poe2());
     let m = this.meter();
     let keys = [0, 1, 2].map(|i| m.keys[i].get_or_insert_with(|| if i < 2 { cx.focus_handle().tab_index(0).tab_stop(true) } else { cx.focus_handle() }).clone());
@@ -175,13 +178,14 @@ pub fn meter<T: Metered>(this: &mut T, w: &Window, cx: &mut Context<T>) -> AnyEl
     let on = held.or(m.row.filter(|_| m.open));
     let open = on.and_then(|k| Some((k, all.card(k)?))).map(|(k, c)| over(m.rows[k as usize].get().origin - point(px(0.), px(4.)), card(&c, all.sync.as_ref(), client.as_ref(), poe2, cx).track_focus(&keys[2]), cx));
     let rows = m.rows.clone();
-    let row = |k: Kind, cx: &mut Context<T>| {
+    let row = |k: Kind, way: Way, cx: &mut Context<T>| {
         let (u, at) = (all.uses.of(k), rows[k as usize].clone());
         let locked = u.is_some_and(|u| u.blocked_for > 0.);
         let share = if locked { 1. } else { u.and_then(|u| u.fullest).map_or(0., |w| w.share()) };
-        let words = match u { _ if locked => "Locked".into(), Some(u) => meter_line(u.fullest), None => "no trade calls yet".into() };
+        let words = match u { _ if locked => "Locked".into(), Some(u) => meter_line(u.fullest), None => "none yet".into() };
+        let words = if way == Way::Least { words.split(" \u{b7} ").next().unwrap_or_default().to_string() } else { words };
         let level = level_of(share);
-        div().placed(["allowance-search", "allowance-fetch"][k as usize]).relative().flex().items_center().gap(px(8.)).track_focus(&keys[k as usize]).focus_visible(|s| s.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false)]))
+        div().placed(["allowance-search", "allowance-fetch"][k as usize]).relative().flex().flex_none().items_center().gap(px(if way == Way::Whole { 6. } else { 3. })).track_focus(&keys[k as usize]).focus_visible(|s| s.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false)]))
             .child(canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full())
             .on_hover(cx.listener(move |this, on: &bool, _, cx| {
                 let m = this.meter();
@@ -189,10 +193,12 @@ pub fn meter<T: Metered>(this: &mut T, w: &Window, cx: &mut Context<T>) -> AnyEl
                 if *on { (m.on_bar, m.row) = (true, Some(k)) } else if m.row == Some(k) { m.on_bar = false }
                 hovered(this, cx)
             }))
-            .child(div().w(px(86.)).flex_none().label(XS).text_color(DIM).whitespace_nowrap().child(k.label())).child(track(share, 4., tone(level)).max_w(px(160.)))
+            .map(|d| if way == Way::Whole { d.child(div().flex_none().label(XS).text_color(DIM).whitespace_nowrap().child(k.label())).child(track(share, 4., tone(level)).flex_none().w(px(48.))) }
+                else { d.child(icon(['\u{f002}', '\u{f03a}'][k as usize], px(9.)).text_color(DIM)).when(way == Way::Small, |d| d.child(track(share, 4., tone(level)).flex_none().w(px(20.)).min_w_0())) })
             .child(div().relative().digits().whitespace_nowrap().text_color(tone(level)).children(woke_ui::places::word(|| format!("{} {words}", k.label()))).child(words.clone()))
     };
-    div().placed("trade-allowance").flex_none().flex().flex_col().gap(px(2.)).px(px(12.)).pt(px(4.)).body(XS).children(Kind::ALL.map(|k| row(k, cx))).children(open).into_any_element()
+    let all = ways.iter().map(|way| div().placed("trade-allowance").flex_none().flex().items_center().gap(px(10.)).body(XS).children(Kind::ALL.map(|k| row(k, *way, cx))).into_any_element()).collect();
+    (all, open.map(IntoElement::into_any_element))
 }
 
 fn ring(share: f64, tone: Rgba) -> impl IntoElement {

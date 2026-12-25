@@ -141,7 +141,7 @@ impl Play {
         app.says.lock().unwrap().insert("poe2-sync-exclusions".into(), json!({ "excluded": ["card"], "options": [{ "key": "gem", "label": "Skill gems" }, { "key": "card", "label": "Divination cards" }] }));
         app.says.lock().unwrap().insert("poe2-stash-sync-pause".into(), json!({ "pausedUntil": null }));
         let (all, h) = begin(&app, game, LEAGUE);
-        let r = Run::new(out.into(), tag, poe2, (1280., 1500.), vec![entry], { let h = h.clone(); move |a| a.add(move |at, w, cx| NetWorthWindow::new(at, h.clone(), None, w, cx)) });
+        let r = Run::new(out.into(), tag, poe2, (1700., 1500.), vec![entry], { let h = h.clone(); move |a| a.add(move |at, w, cx| NetWorthWindow::new(at, h.clone(), None, w, cx)) });
         Play { h, r, app, all, by, id: 0 }
     }
     /// You went into an area.
@@ -212,8 +212,8 @@ impl Play {
     fn mouse_on(&mut self, d: &gpui::Entity<Dock>, on: &[Spot]) { let all: Vec<u32> = on.iter().map(|s| s.number()).collect(); let d = d.clone(); self.r.with(|_, _, cx| d.update(cx, |d, cx| d.mouse_over(&all, cx))); std::thread::sleep(Duration::from_millis(200)); self.r.later(Duration::from_millis(600)) }
     /// Every view ends with what it's made of and how old that is.
     fn foot(&mut self, cue: &str) { let (a, b) = (self.r.at(cue), self.r.at("read-age")); assert!((a.center().y - b.center().y).abs() < gpui::px(12.), "{cue}: one line") }
-    /// The trade allowance stands right over it in PoE 2, on every tab.
-    fn over_foot(&mut self, what: &str) { let (a, b) = (self.r.at("trade-allowance"), self.r.at("read-age")); assert!(b.top() > a.bottom() && b.top() - a.bottom() < gpui::px(24.), "{what}: the meter {a:?}, the foot {b:?}") }
+    /// The trade allowance stands in it in PoE 2, on every tab.
+    fn over_foot(&mut self, what: &str) { let (a, b) = (self.r.at("trade-allowance"), self.r.at("read-age")); assert!((a.center().y - b.center().y).abs() < gpui::px(12.) && a.right() < b.left(), "{what}: the meter {a:?}, how old {b:?}") }
     /// The chart where things sold, one of them left out: under the mouse, and clicked.
     fn chart(&mut self) {
         self.h.act(Do::LeaveOut { listed: false, id: "s0".into(), name: "Divine Orb".into(), out: true });
@@ -277,6 +277,9 @@ fn meter(p: &mut Play, poe2: bool) {
     let asked = |p: &Play, op: &str| p.app.asked.lock().unwrap().iter().filter(|a| a.0 == op && a.1 != json!({})).map(|a| a.1.clone()).collect::<Vec<_>>();
     assert_eq!(asked(p, "poe2-sync-exclusions"), [json!({ "category": "gem", "excluded": true })]);
     p.r.shot("allowance-left-out");
+    // The card lies over the note as long as the mouse is on it, with an Undo of its own.
+    p.r.hover(gpui::point(gpui::px(2.), gpui::px(2.)));
+    p.r.later(Duration::from_millis(400));
     p.r.click("note-undo");
     p.r.settle();
     assert_eq!(asked(p, "poe2-sync-exclusions")[1..], [json!({ "category": "gem", "excluded": false })]);
@@ -288,6 +291,46 @@ fn meter(p: &mut Play, poe2: bool) {
     p.r.settle();
     assert_eq!(asked(p, "poe2-stash-sync-pause"), [json!({ "minutes": 60 })]);
     p.r.hover(gpui::point(gpui::px(2.), gpui::px(2.)));
+}
+/// The foot is one line at any width: nothing over another, nothing cut off, and it all comes back with the room.
+fn widths(p: &mut Play, two: bool) {
+    // What a click does is told until it's known, the keys from then on.
+    let b = p.r.place(3);
+    let from = gpui::point(b.right() - gpui::px(2.), b.center().y);
+    p.r.drag(from, gpui::point(b.left() + gpui::px(1438.), from.y));
+    p.r.settle();
+    let new = p.r.find("table-clicks").is_some();
+    if new { widths_with(p, "table-clicks"); woke_ui::tips::retire("line-item-clicks"); p.r.settle() }
+    println!("poe2 {two}, clicks new {new}");
+    widths_with(p, "table-keys");
+}
+fn widths_with(p: &mut Play, tells: &'static str) {
+    let shown = |p: &mut Play, name: &str| p.r.find(name);
+    let mut seen = vec![];
+    // As the screen counts: this one's text is 1.4 times as big. 986 is how wide it opens, 672 as narrow as it gets.
+    for wide in [1440., 1120., 986., 800., 730., 672., 1440.] {
+        let b = p.r.place(3);
+        let from = gpui::point(b.right() - gpui::px(2.), b.center().y);
+        p.r.drag(from, gpui::point(b.left() + gpui::px(wide - 2.), from.y));
+        p.r.settle();
+        let b = p.r.place(3);
+        assert!((f32::from(b.size.width) - wide).abs() < 4., "{wide}: {b:?}");
+        let names = ["cue-tabs", "cue-unpriced", tells, "allowance-search", "allowance-fetch", "read-age"];
+        let mut all: Vec<_> = names.into_iter().filter_map(|n| Some((n, shown(p, n)?))).collect();
+        all.sort_by(|a, b| a.1.left().partial_cmp(&b.1.left()).unwrap());
+        for x in all.windows(2) { assert!(x[0].1.right() <= x[1].1.left(), "{wide}: {x:?}") }
+        assert!(all.last().unwrap().1.right() < b.right() && all[0].1.left() > b.left(), "{wide}: {all:?} in {b:?}");
+        assert!(all.iter().all(|a| (a.1.center().y - all[0].1.center().y).abs() < gpui::px(4.)), "{wide}: {all:?}");
+        assert!(["allowance-search", "allowance-fetch", "read-age", "cue-tabs"].iter().all(|n| all.iter().any(|a| a.0 == *n)), "{wide}: {all:?}");
+        seen.push((wide, all.iter().any(|a| a.0 == tells), f32::from(all.iter().find(|a| a.0 == "allowance-search").unwrap().1.size.width)));
+        p.r.shot(&format!("wide-{wide}-{tells}"));
+    }
+    println!("{tells}: {seen:?}");
+    assert!(seen[0] == seen[6] && seen[0].1 && !seen[5].1 && seen[5].2 <= seen[0].2, "{seen:?}");
+    let b = p.r.place(3);
+    let from = gpui::point(b.right() - gpui::px(2.), b.center().y);
+    p.r.drag(from, gpui::point(b.left() + gpui::px(984.), from.y));
+    p.r.settle();
 }
 /// PoE 2's window opened again while its tabs are still being read: the meter stands at the foot then too.
 fn read_again(p: &mut Play) {
@@ -817,6 +860,7 @@ pub fn main() {
         p.set("view", "holdings".into());
         p.r.shot("holdings");
         meter(&mut p, false);
+        widths(&mut p, false);
         p.chart();
         // The 7d column goes with its chip, and so does the order by it.
         p.r.click("worth-selling");
@@ -903,6 +947,7 @@ pub fn main() {
         for by in ["sort-asking", "sort-suggest", "sort-item"] { p.r.click(by); p.told(); p.until(by, |s| s.set["listedSort"]["key"] == by[5..]); p.r.shot(by) }
         tabs(&mut p);
         meter(&mut p, true);
+        widths(&mut p, true);
         read_again(&mut p);
         icon(&out, Game::Poe2, &mut p);
         notes(&out, Game::Poe2, by);

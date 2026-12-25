@@ -1,7 +1,7 @@
 //! Your sales: the line one stands on wherever it's listed, and the Sales view.
 use super::NetWorthWindow;
 use super::bits::*;
-use super::parts::{cue, foot, progress, read_age};
+use super::parts::{Foot, Tells, cue, progress, read_age};
 use crate::away::Away;
 use crate::feature::Do;
 use crate::item::is_unique;
@@ -23,7 +23,7 @@ use woke_ui::parts::profit::{Ask, Profit};
 use woke_ui::parts::reach::{ByKey as _, hold};
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{chip_button, empty_with, no_match, sign};
-use woke_ui::parts::table::{Col, Line, Rows, Sort, Table, key_line, stepped, time_key};
+use woke_ui::parts::table::{Col, Line, Rows, Sort, Table, stepped, time_key};
 use woke_ui::parts::{On, on};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent};
@@ -178,11 +178,12 @@ pub fn unit_switch(ui: &Ui, says: &'static str) -> Option<AnyElement> {
 pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Vec<AnyElement> {
     let s = ui.s.clone();
     let cue = cue("cue-sales", '\u{f543}', "Last 100 sales", "pathofexile.com sends your last 100 sales; older ones stay here once read", None);
-    let foot = foot(vec![cue.into_any_element()], read_age(ui, "Sales", s.sales.read_at, s.sales.reading)).into_any_element();
+    let mut foot = Foot::new(vec![cue], read_age(ui, "Sales", s.sales.read_at, s.sales.reading));
     if s.sales.list.is_empty() {
+        v.foot = Some(foot);
         return vec![if s.sales.reading { progress("Reading your sales", None, None, false) } else {
             empty_with(Some(sign('\u{f51e}')), "No sales read yet", vec![button("read-now").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Read now").on_click(ui.tells(|| Do::ReadSales)).into_any_element()])
-        }.into_any_element(), div().flex_1().into_any_element(), foot]
+        }.into_any_element(), div().flex_1().into_any_element()]
     }
     let query = v.sold.find.read(cx).text().to_string();
     let mut cut = v.sold.cut(ui, &query);
@@ -235,9 +236,9 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
         let (ui, c) = (ui.clone(), cut.clone());
         let make = move |line: &Line, _: &mut Window, _: &mut App| { let i = c.rows[line.i]; row(&ui, line, i, &ui.s.sales.list[i]) };
         all.push(div().flex().flex_col().flex_auto().flex_shrink(1000.).min_h(px(170.)).child(v.sold.table.rows("sales", &cols, Rows::new(cut.rows.len(), make), w, cx)).into_any_element());
-        all.push(div().flex_none().child(key_line(true)).into_any_element());
+        foot.tells = Some(Tells::Keys(true));
     }
-    all.push(foot);
+    v.foot = Some(foot);
     all
 }
 fn row(ui: &Ui, line: &Line, i: usize, s: &Sale) -> AnyElement {

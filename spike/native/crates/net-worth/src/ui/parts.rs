@@ -6,41 +6,98 @@ use crate::rates::HOUR;
 use crate::words::{self, Limit};
 use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, ElementId, Rgba, ScrollEvent, SharedString, Stateful, Window, div, prelude::*, px, relative};
 use std::time::Duration;
+use woke_allowance::Way;
 use woke_feature::Handle;
 use woke_sessions::rates::RateTime;
-use woke_ui::parts::bits::Spot;
+use woke_ui::parts::bits::{Spot, keys};
 use woke_ui::parts::choose::segmented_told;
+use woke_ui::parts::fit::first_that_fits;
 use woke_ui::parts::look::*;
 use woke_ui::parts::number;
 use woke_ui::parts::popup::opener;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::{chip_button, empty_with, sign};
+use woke_ui::parts::table::key_line;
 use woke_ui::parts::{On, on};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{show_number, wheel};
 use woke_ui::widgets::{button, tip};
 
-/// Shows or hides those rows on a click, or only says it.
-pub fn cue(id: impl Into<ElementId>, symbol: char, text: impl Into<SharedString>, says: impl Into<SharedString> + 'static, act: Option<(bool, On<()>)>) -> Stateful<Div> {
-    let (lit, text) = (act.as_ref().is_some_and(|a| a.0), text.into());
-    div().placed(id).flex().flex_none().items_center().gap(px(4.)).body(SM).text_color(if lit { GOLD } else { DIM }).child(icon(symbol, px(10.)).text_color(if lit { GOLD } else { FAINT }))
-        .child(div().relative().children(word(|| text.clone())).when(act.is_some(), |d| d.border_b_1().border_dashed().border_color(Rgba { a: 0.6, ..if lit { GOLD } else { DIM } })).child(text)).tooltip(tip(says))
-        .when_some(act, |d, (_, act)| d.cursor_pointer().reach().hover(|s| s.text_color(FG)).on_click(move |_, w, cx| act((), w, cx)))
+/// What the foot says of the list: it shows or hides those rows on a click, or only says it.
+#[derive(Clone)]
+pub struct Cue { id: &'static str, symbol: char, text: SharedString, says: SharedString, act: Option<(bool, On<()>)> }
+pub fn cue(id: &'static str, symbol: char, text: impl Into<SharedString>, says: impl Into<SharedString>, act: Option<(bool, On<()>)>) -> Cue { Cue { id, symbol, text: text.into(), says: says.into(), act } }
+impl Cue {
+    /// `short`: its sign, and its number where it has one. What it is stands under the mouse then.
+    fn draw(&self, short: bool) -> Stateful<Div> {
+        let (lit, whole) = (self.act.as_ref().is_some_and(|a| a.0), self.text.clone());
+        let text: SharedString = if short { number_of(&self.text).to_string().into() } else { self.text.clone() };
+        let says = if short { format!("{whole}\n{}", self.says).into() } else { self.says.clone() };
+        let ink = if lit { GOLD } else { DIM };
+        div().placed(self.id).flex().flex_none().items_center().gap(px(4.)).body(SM).whitespace_nowrap().text_color(ink).child(icon(self.symbol, px(10.)).text_color(if lit { GOLD } else { FAINT })).children(word(|| whole.clone()))
+            .when(!text.is_empty(), |d| d.child(div().when(self.act.is_some(), |d| d.border_b_1().border_dashed().border_color(Rgba { a: 0.6, ..ink })).child(text))).tooltip(tip(says))
+            .when_some(self.act.clone(), |d, (_, act)| d.cursor_pointer().reach().hover(|s| s.text_color(FG)).on_click(move |_, w, cx| act((), w, cx)))
+    }
 }
-/// The line at the window's foot.
-pub fn foot(cues: Vec<AnyElement>, age: impl IntoElement) -> Div {
-    div().flex().flex_none().flex_wrap().items_center().justify_between().gap_x(px(8.)).gap_y(px(4.)).px(px(PAD)).py(px(5.)).border_t_1().border_color(LINE).body(SM).text_color(DIM)
-        .child(div().flex().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).children(cues)).child(age)
+/// "4 tabs left out" is 4, "3/12 tabs" 3/12, and "Public tabs" nothing.
+fn number_of(text: &str) -> &str { text.split(' ').next().filter(|t| t.starts_with(|c: char| c.is_ascii_digit())).unwrap_or("") }
+/// Which keys and clicks the foot tells of.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tells { /** What a click on a row does, until you know. */ Clicks, /** `true`: the time window's too. */ Keys(bool) }
+impl Tells {
+    fn draw(self) -> AnyElement {
+        match self {
+            Tells::Clicks => div().placed("table-clicks").flex_none().flex().items_center().gap(px(4.)).body(XS).text_color(DIM).whitespace_nowrap().child(keys("Click")).child("a dashed number: your own price ·").child(keys("Right-click")).child("more").into_any_element(),
+            Tells::Keys(time) => div().placed("table-keys").flex_none().child(key_line(time).p(px(0.))).into_any_element(),
+        }
+    }
+}
+/// The one line at the window's foot: what the list is made of, the keys, the trade site's limit and how old it is.
+#[derive(Default)]
+pub struct Foot { pub cues: Vec<Cue>, pub tells: Option<Tells>, /** PoE 1's own; PoE 2's have it on every tab. */ pub meter: bool, pub age: Option<Age> }
+impl Foot {
+    pub fn new(cues: Vec<Cue>, age: Age) -> Foot { Foot { cues, age: Some(age), ..Foot::default() } }
+    /// The ways to draw it, the widest first: what it tells, how the meter is, and whether the cues are only their numbers.
+    /// The bars get shorter first, then the keys go, then the bars, then words that stand under the mouse too. Clicks are told while they are new to you: all else gives way to them.
+    pub fn ways(&self) -> Vec<(Option<Tells>, Way, bool)> {
+        use Way::*;
+        let mut all = vec![(self.tells, Whole, false), (self.tells, Small, false)];
+        match self.tells {
+            Some(Tells::Clicks) => all.extend([(self.tells, Numbers, false), (self.tells, Numbers, true)]),
+            Some(Tells::Keys(true)) => all.push((Some(Tells::Keys(false)), Small, false)),
+            _ => {}
+        }
+        all.extend([(None, Small, false), (None, Numbers, false), (None, Numbers, true), (None, Least, true)]);
+        all
+    }
+    /// `meters`: one for each of `ways`, or none.
+    pub fn draw(self, meters: Vec<AnyElement>) -> Div {
+        let mut meters = meters.into_iter();
+        let rows = self.ways().into_iter().map(|(tells, way, short)| {
+            div().w_full().h_full().flex().items_center().gap(px(10.)).body(SM).text_color(DIM).children(self.cues.iter().map(|c| c.draw(short))).children(tells.map(Tells::draw)).child(div().flex_1())
+                .children(meters.next()).children(self.age.as_ref().map(|a| a.draw(way == Way::Least))).into_any_element()
+        }).collect();
+        div().placed_div("foot").flex_none().h(woke_ui::look::tall(28.)).px(px(PAD)).border_t_1().border_color(LINE).child(div().relative().size_full().child(first_that_fits(rows)))
+    }
 }
 /// How fresh it is: green up to an hour, then amber. And poe.ninja's prices.
-pub fn read_age(ui: &Ui, what: &str, at: Option<i64>, reading: bool) -> Stateful<Div> {
+pub struct Age { ink: Rgba, read: String, ninja: String, says: String }
+pub fn read_age(ui: &Ui, what: &str, at: Option<i64>, reading: bool) -> Age {
     let (now, ninja) = (ui.now, ui.s.prices_at);
-    let ink = if reading { GOLD } else if at.is_none_or(|a| now - a > HOUR) { WARN } else { UP };
-    let text = format!("{}{}", if reading { "reading…".into() } else { at.map_or("not read".into(), |a| words::ago(a, now)) }, ninja.map_or(String::new(), |n| format!(" · ninja {}", words::ago(n, now))));
-    let says = format!("{}\n{}", if reading { format!("{what}: reading…") } else { at.map_or(format!("{what} not read yet"), |a| format!("{what} read {}", words::ago_phrase(a, now))) },
-        ninja.map_or("poe.ninja prices loading".into(), |n| format!("poe.ninja prices from {}", words::ago_phrase(n, now))));
-    div().placed("read-age").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).whitespace_nowrap().child(div().flex_none().size(px(6.)).rounded_full().bg(ink).shadow(vec![shadow(0., 0., 4., 0., ink, false)]))
-        .child(icon('\u{f2f1}', px(9.)).text_color(FAINT)).children(word(|| text.clone())).child(text).tooltip(tip(says))
+    Age {
+        ink: if reading { GOLD } else if at.is_none_or(|a| now - a > HOUR) { WARN } else { UP },
+        read: if reading { "reading…".into() } else { at.map_or("not read".into(), |a| words::ago(a, now)) },
+        ninja: ninja.map_or(String::new(), |n| format!(" · ninja {}", words::ago(n, now))),
+        says: format!("{}\n{}", if reading { format!("{what}: reading…") } else { at.map_or(format!("{what} not read yet"), |a| format!("{what} read {}", words::ago_phrase(a, now))) },
+            ninja.map_or("poe.ninja prices loading".into(), |n| format!("poe.ninja prices from {}", words::ago_phrase(n, now)))),
+    }
+}
+impl Age {
+    fn draw(&self, short: bool) -> Stateful<Div> {
+        let (ink, text) = (self.ink, format!("{}{}", self.read, if short { "" } else { &self.ninja }));
+        div().placed("read-age").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).whitespace_nowrap().child(div().flex_none().size(px(6.)).rounded_full().bg(ink).shadow(vec![shadow(0., 0., 4., 0., ink, false)]))
+            .child(icon('\u{f2f1}', px(9.)).text_color(FAINT)).children(word(|| text.clone())).child(text).tooltip(tip(self.says.clone()))
+    }
 }
 /// A read under way: how far, over a lit bar. `thin`: under numbers that are there already.
 pub fn progress(label: impl Into<SharedString>, of: Option<(i64, i64)>, note: Option<String>, thin: bool) -> Div {

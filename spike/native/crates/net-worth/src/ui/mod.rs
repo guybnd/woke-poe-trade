@@ -86,6 +86,8 @@ pub struct NetWorthWindow {
     /// The edge you drag, and how the window is cut meanwhile.
     held: Option<Grab>,
     meter: woke_allowance::Meter,
+    /// What the page has for the window's last line.
+    foot: Option<parts::Foot>,
     draft: Option<Layout>,
 }
 impl EventEmitter<Say> for NetWorthWindow {}
@@ -96,7 +98,7 @@ impl NetWorthWindow {
         let mut rings = feature.watch();
         cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| { this.hear(cx); cx.notify() }).is_err() { break } }).detach();
         if let Some(n) = &nights { woke_window::follow(n, cx) }
-        NetWorthWindow { at, feature, nights, focus: cx.focus_handle(), told: 0, clock: None, edit: None, hold: hold::Hold::new(w, cx), sold: sold::SoldList::new(w, cx), up: up::Up::new(w, cx), picks: picks::Picks::new(w, cx), runs: runs::RunList::new(w, cx), two: two::Two::default(), second: None, held: None, meter: Default::default(), draft: None }
+        NetWorthWindow { at, feature, nights, focus: cx.focus_handle(), told: 0, clock: None, edit: None, hold: hold::Hold::new(w, cx), sold: sold::SoldList::new(w, cx), up: up::Up::new(w, cx), picks: picks::Picks::new(w, cx), runs: runs::RunList::new(w, cx), two: two::Two::default(), second: None, held: None, meter: Default::default(), foot: None, draft: None }
     }
     /// What there is to show, unless you have just gone to the other game.
     fn state(&self) -> Option<Arc<State>> { self.feature.state().filter(|s| s.poe2 == self.at.poe2) }
@@ -356,16 +358,19 @@ impl Render for NetWorthWindow {
         let banner = self.banner(&ui.s, v);
         let mut page = self.page(&ui, v, w, cx);
         // Over the foot, which is the last of any page with more than one thing on it.
-        if ui.poe2 && !ui.s.league.is_empty() {
-            // The meter and the foot stand at the window's bottom, however little is above them.
-            let foot = (page.len() > 1).then(|| page.pop()).flatten();
-            let last = foot.is_none();
-            if last { page.push(div().flex_1().into_any_element()) }
-            // With no foot under it, it keeps off the window's edge.
-            let meter = two::limit_matters(&ui.s).then(|| div().flex_none().when(last, |d| d.pb(px(8.))).child(allowance::draw(self, w, cx)).into_any_element());
-            page.extend(two::turn_on(&ui, &ui.s).into_iter().chain(meter).chain(foot));
-        }
-        root.children(head).children(banner).children(pages("net-worth-tabs", page, w, cx)).children(follow(&ui, self.held))
+        let own = std::mem::take(&mut self.foot);
+        // PoE 2's trade limit stands on every tab, also on one with nothing else at its foot.
+        let meter = if ui.poe2 { two::limit_matters(&ui.s) } else { own.as_ref().is_some_and(|f| f.meter) };
+        // At the window's bottom, however little is above it.
+        if ui.poe2 && own.is_none() && meter { page.push(div().flex_1().into_any_element()) }
+        page.extend(two::turn_on(&ui, &ui.s));
+        let foot = (own.is_some() || meter).then(|| {
+            let foot = own.unwrap_or_default();
+            let ways: Vec<_> = foot.ways().into_iter().map(|w| w.1).collect();
+            let (meters, card) = if meter { woke_allowance::meter(self, &ways, w, cx) } else { (vec![], None) };
+            foot.draw(meters).children(card)
+        });
+        root.children(head).children(banner).children(pages("net-worth-tabs", page, w, cx)).children(foot).children(follow(&ui, self.held))
     }
 }
 /// The box that is open, for the rows to look in.
