@@ -1050,10 +1050,7 @@ impl Overlay {
     fn say_who(&self, what: &str) {
         if self.active { let by = std::panic::Location::caller(); self.say(format!("the overlay is {what} by {}:{}", by.file().rsplit(['/', '\\']).next().unwrap_or(""), by.line())) }
     }
-    fn say(&self, line: String) {
-        crate::faults::note(&line);
-        if self.log { println!("{line}") }
-    }
+    fn say(&self, line: String) { crate::faults::note(&line) }
 
     fn load(&mut self, game: Game, window: &mut Window, cx: &mut Context<Self>) {
         let window = Window::window_handle(window);

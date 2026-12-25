@@ -130,7 +130,7 @@ compared after each, also after those the app makes itself, and one process of t
 | `p.act('held')` | the keys Windows says are down, by number: empty when none is stuck |
 | `p.act('light NumLock')`, `'light CapsLock'` | whether that light is on, `'true'` or `'false'`; put it back as it was, by its key |
 | `p.got()` | what the game was sent since the last time: ask once before, to empty it |
-| `p.mark()`, `p.said('check: copied')` | whether the log has a line that holds this since `mark` |
+| `p.mark()`, `p.said('check: copied')` | whether the log has a line that holds this since `mark`. A line the app itself notes in its log is printed too, once; `source.test.mjs` fails for one that only its file gets |
 | `p.wait(() => ..., ms)` | until it answers something |
 | `await p.shot('name')` | a picture to measure: `.changed(other, box).share`, `.share(box, (r, g, b) => ...)` |
 | `await p.keep('name')` | a picture for a person, in `files/` |

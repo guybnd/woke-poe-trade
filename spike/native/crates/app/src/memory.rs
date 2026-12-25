@@ -203,7 +203,6 @@ pub fn step(what: &str) {
     let ours = "";
     let line = format!("memory at {what}: {:.1} MB, heaps {:.1} of {:.1}{ours}; {}", mb(m.PrivateUsage as u64), mb(used), mb(held), came());
     crate::faults::note(&line);
-    println!("{line}");
 }
 
 /// Its line in the log every so many seconds, to see which tool takes what: `WOKE_MEMORY=5`.
@@ -213,7 +212,6 @@ pub fn follow() {
         std::thread::sleep(Duration::from_secs(each));
         let line = format!("memory now: {}; {}", now(), came());
         crate::faults::note(&line);
-        println!("{line}");
     });
 }
 

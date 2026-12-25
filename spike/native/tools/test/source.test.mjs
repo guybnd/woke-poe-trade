@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Player } from './player.mjs'
+import { doubled, says, waited, ways } from './waited.mjs'
 
 const NATIVE = fileURLToPath(new URL('../../', import.meta.url))
 const code = dir => fs.readdirSync(path.join(NATIVE, dir), { recursive: true, withFileTypes: true })
@@ -80,4 +81,42 @@ test('no lock stays broken after a panic', () => {
     return [...text.matchAll(lock)].map(m => `${path.relative(NATIVE, f)}: ${m[0].slice(0, 80)}`)
   })
   assert.deepEqual(odd, [])
+})
+
+// "not opened, this start calls no real site" went to the app's file alone after it was moved to the log, and Item
+// info's and Labyrinth's parts waited for it in vain. A part hears the app by its console, and counts what it hears.
+const own = () => code('crates').filter(f => /[\\/]src[\\/]/.test(f) && !/tests?\.rs$|testing/.test(f)).map(f => fs.readFileSync(f, 'utf8').split(/^#\[cfg\((?:all\()?test\b.*\]\s*\n(?:.*\n)?(?:pub(?:\([a-z]+\))? )?mod \w+ \{/m)[0])
+/** Made in one file and said in another, and how: `drawn` is a note's words, which the script has from `overlay where`. */
+const ELSEWHERE = [
+  ['Took over the settings of the app you had', 'setup/src/takeover.rs', 'app/src/host.rs', 'Word::Log(said)'],
+  ["Couldn't take over the settings of the app you had: ", 'setup/src/takeover.rs', 'app/src/host.rs', 'Word::Log(said)'],
+  ['wakes in ', 'app/src/wakes.rs', 'app/src/wakes.rs', 'crate::faults::note(&line('],
+  ['note: ', 'app/src/overlay.rs', 'app/src/overlay.rs', 'if self.log { println!("note: {text}") }'],
+  ['Loot filter: ', 'filter-ui/src/model.rs', 'drawn'], ['Click into the game first', 'app/src/overlay.rs', 'drawn'],
+  ['Open the passive tree first', 'on-tree/src/feature.rs', 'drawn'], ['Watching ', 'panel/src/item_menu.rs', 'drawn']
+]
+test('each line that a part waits for is one the app prints with --log, once', () => {
+  const read = f => fs.readFileSync(path.join(NATIVE, 'crates', f), 'utf8'), all = says(own())
+  assert.ok(all.noted.length > 200 && all.printed.length > 10, `${all.noted.length} noted, ${all.printed.length} printed`)
+  const parts = path.join(NATIVE, 'tools/test/parts'), lines = waited(Object.fromEntries(fs.readdirSync(parts).map(f => [f, fs.readFileSync(path.join(parts, f), 'utf8')])))
+  assert.ok(lines.length > 60, `only ${lines.length} lines read`)
+  const odd = lines.flatMap(({ file, line }) => {
+    const far = ELSEWHERE.find(e => line.startsWith(e[0]))
+    if (far) return read(far[1]).includes(far[0]) && (far[2] === 'drawn' || read(far[2]).includes(far[3])) ? [] : [`${file}: ${line}: no longer said as this test has it`]
+    const by = ways(all, line)
+    return by.includes('noted') !== by.includes('printed') ? [] : [`${file}: ${line}: ${by.length > 1 && by.includes('noted') ? 'comes twice' : by.length ? 'only in the file' : 'nobody says it'}`]
+  })
+  assert.deepEqual(odd, [])
+  // One place prints what is noted, from the start on.
+  assert.deepEqual(own().flatMap(doubled), [])
+  assert.match(read('app/src/faults.rs'), /pub fn note\(line: &str\) \{[^}]*\}\n    log\(\)\.write\(&format!\("info \[app\] \{line\}"\)\)/)
+  assert.match(read('app/src/main.rs'), /if args\.iter\(\)\.any\(\|a\| a == "--log"\) \{ faults::print\(\) \}\n    performance/)
+})
+test('the check of those lines finds one that is only in the file, one that comes twice, and one nobody says', () => {
+  const all = says(['self.say("ready".into()); crate::faults::log().write("info [pages] a file"); crate::faults::log().write("error [app] broken")', 'log().key(&format!("info [app] key {k}"));', 'println!("asked: {}", x);\nself.say(format!("league: {l}")); println!("league: {l}");', 'let line = format!("not opened: {url}");\n    note(&line);\n\n\n\n'])
+  const by = line => ways(all, line).join(' ')
+  assert.deepEqual(['ready', 'error [app] broken', 'not opened: https', 'asked: a', 'info [pages] a file', 'info [app] key F5', 'league: ', 'gone'].map(by), ['noted', 'noted', 'noted', 'printed', 'kept', 'kept', 'noted printed', ''])
+  assert.deepEqual(doubled('fn say(&self, line: String) {\n    crate::faults::note(&line);\n    if self.log { println!("{line}") }\n}'), ['if self.log { println!("{line}") }'])
+  assert.deepEqual(doubled('faults::log().key(&format!("info [app] {line}"));\nif self.log { println!("{line}") }'), [])
+  assert.deepEqual(waited({ 'a.mjs': "const TOOK = 'Took over.', B = 1\n// p.said('no')\np.said(TOOK); p.said(`game: ${title}`); /app: leagues: /.test(l); l.includes('app: wakes in ')" }).map(w => w.line), ['Took over.', 'game: ', 'wakes in ', 'leagues: '])
 })

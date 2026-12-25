@@ -1,6 +1,6 @@
 //! What the Toolkit's icon warns of, looked at here, and What's new's Show me.
 use super::{Overlay, settings_game};
-use crate::platform::{self, Cmd};
+use crate::platform;
 use crate::sight::cursor;
 use crate::host::Host;
 use gpui::{AppContext as _, Context, Task, Window};
