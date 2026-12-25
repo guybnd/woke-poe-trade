@@ -284,6 +284,36 @@ A table in a window, whole: `crates/window/examples/table.rs`. In short:
   (`crates/ui/LOOK.md`).
 - Every id is `placed(..)`, so the Windows script can find it.
 
+### A tool's settings (crates/options)
+
+A tool's page in Settings comes from its own crate: `options.rs` with
+`pub fn page(poe2: bool) -> Page`, and one line beside its window's in
+`crates/app/src/features.rs`. It says which settings there are, it draws nothing:
+
+```rust
+use woke_options::*;
+pub fn page(_poe2: bool) -> Page {
+    Page::new(crate::KIND).part("Offers", vec![
+        Row::switch("ping", "Ping on a new offer", tool("ping"), true).hint("A short sound when a buyer whispers you."),
+        Row::pick("bubble", "Keep the offer bubble", tool("bubbleSeconds"), 60, numbers(&[(30, "30 seconds"), (60, "1 minute")])).drop(),
+        Row::text("busy", "Busy reply", tool("replies.busy"), "One moment"),
+    ])
+}
+```
+
+- The Settings window draws every page alike and gives each row its search, Undo,
+  "changed, click to reset", and saving. A change is one edit of that one field.
+- **Its keys are there already**: they come from the settings' list of tools
+  (`ToolKey`). `Row::key` is for one that isn't in it.
+- **An old form, or one value a game**: `by(doc, get, put)`, with the same reading as
+  your `settings()`, and a `put` that writes only that field.
+- **The default stands in the row and in your `settings()`**: a test goes over every
+  row in both games and fails where they differ.
+- What no row fits draws itself: `Row::own`. It changes things through `Hands`, never
+  by itself, so Undo knows of it.
+- `when`: not there otherwise. `off`: there, but greyed. Facts that aren't settings
+  (signed in, the league list) are in `see.facts()`.
+
 ## 5. What a port changes elsewhere
 
 1. Nothing in `settings/src/opens.rs`: a window added in 2. is ours by itself.
