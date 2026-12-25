@@ -28,7 +28,7 @@ use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use woke_core::Game;
+use woke_core::{BaseType, Game};
 use woke_net::prices::units::{PriceUnit, Rates};
 use woke_feature::{Cx, Feature, Lane, Played, topics};
 
@@ -110,6 +110,7 @@ pub enum Edit {
 pub enum Do {
     /** The window came into sight, or went. */ Shown(bool),
     /** A white item of this base. */ Start(String, i32),
+    /** Picked in the Ctrl + Space search: its window opens with it. */ Entry(Arc<BaseType>),
     Base(String), Level(i32), Quality(i32), Rarity(Rarity), White, Uncorrupt,
     /** To this step. */ Go(usize),
     /** One back or on. */ Step(i32),
@@ -125,7 +126,7 @@ pub enum Do {
 }
 
 /// What waits for the game's files.
-enum Wait { Read(String), Start(String, i32) }
+enum Wait { Read(String), Entry(Arc<BaseType>), Start(String, i32) }
 enum Files { None, Loading, Here(Arc<Kit>), Failed }
 
 pub struct Craft {
@@ -224,6 +225,7 @@ impl Craft {
         cx.changed();
         match self.wait.take() {
             Some(Wait::Read(text)) => self.read(&text, cx),
+            Some(Wait::Entry(info)) => self.enter(info, cx),
             Some(Wait::Start(base, level)) => self.start_from(&base, level, cx),
             None => {}
         }
@@ -272,6 +274,13 @@ impl Craft {
             }
         }
         self.rework(cx);
+    }
+    fn enter(&mut self, info: Arc<BaseType>, cx: &mut Cx<Self>) {
+        let Some(kit) = self.kit() else { self.wait = Some(Wait::Entry(info)); self.load(cx); return };
+        match kit.entry(&info) {
+            Some(text) => self.read(&text, cx),
+            None => { self.empty(); self.why = Some(format!("Craft can't open {}.", info.ref_name)); self.rework(cx) }
+        }
     }
     fn start_from(&mut self, base: &str, level: i32, cx: &mut Cx<Self>) {
         let Some(kit) = self.kit() else { self.wait = Some(Wait::Start(base.into(), level)); self.load(cx); return };
@@ -584,6 +593,7 @@ impl Feature for Craft {
                 if !on && self.bench.is_none() { return }
             }
             Do::Start(base, level) => { self.start_from(&base, level, cx); return }
+            Do::Entry(info) => { cx.open(KIND, Value::Null); self.enter(info, cx); return }
             Do::Left(px) => { self.set.left = px; cx.change_tool(KIND, |w| w["leftW"] = json!(px)); cx.changed(); return }
             Do::Fold(f) => { let open = self.folds.open(&f); self.folds.set(f, !open); cx.changed(); return }
             what => if !self.change(what, cx) { return },
@@ -697,7 +707,7 @@ impl Craft {
             Do::EmptySockets => if i.corrupted || i.rune_lines.is_empty() { return false } else { self.push(empty_sockets_step(&i)) },
             Do::Anoint(r) => { if refusal(&i).is_some() { return false } self.push(anoint_step(&i, &r)) }
             Do::View(v) => self.view = v,
-            Do::Shown(_) | Do::Start(..) | Do::Left(_) | Do::Fold(_) => {}
+            Do::Shown(_) | Do::Start(..) | Do::Entry(_) | Do::Left(_) | Do::Fold(_) => {}
         }
         true
     }

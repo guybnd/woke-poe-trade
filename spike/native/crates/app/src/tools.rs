@@ -32,9 +32,9 @@ use woke_web::{Browser, Event, Options, page};
 
 pub use woke_settings::opens::PAGES as READY;
 /// Nothing of it is ever on the browser window: drawn here, or an icon over the game only.
-fn no_window(kind: &str) -> bool { NATIVE.contains(&kind) || matches!(opens(kind), Opens::Native | Opens::Settings) }
-/// A kept browser draws one of these unseen after launch: the first that is still the page's.
-const TRIED: [&str; 3] = ["woke-megalo", "woke-craft", "woke-map-mods"];
+fn no_window(kind: &str) -> bool { NATIVE.contains(&kind) || matches!(opens(kind), Opens::Native | Opens::Search | Opens::Settings) }
+/// The one a kept browser draws unseen after launch.
+const TRIED: &str = "woke-megalo";
 /// An item can be for a look only, with the game still in front.
 fn with_overlay(words: &str) -> bool { !words.contains("\"focusOverlay\":false") }
 /// `near`: the game or the overlay is in front, not another program.
@@ -616,7 +616,7 @@ impl Tools {
         let with_tool = {
             let mut s = self.settings.borrow_mut();
             let was = s.value.clone();
-            TRIED.iter().filter(|k| !no_window(k)).find_map(|k| s.widget(k)["wmId"].as_i64()).map(|id| { s.set_open(id, true); (id, std::mem::replace(&mut s.value, was)) })
+            s.widget(TRIED)["wmId"].as_i64().filter(|_| !no_window(TRIED)).map(|id| { s.set_open(id, true); (id, std::mem::replace(&mut s.value, was)) })
         };
         let (Some((id, value)), Some(w)) = (with_tool, self.window.as_mut()) else { return self.rest(cx) };
         (self.resting, self.used, self.trying) = (true, true, Some(id));
@@ -835,6 +835,8 @@ impl Tools {
     pub fn ask_page(&mut self, what: &Value, wake: bool, cx: &mut Context<Self>) {
         self.hand(Hand { words: woke_pages::event("MAIN->OVERLAY::woke-dock", what.clone()), wake }, cx)
     }
+    /// The tree's key, for the atlas tree. Not lost on a page that is still on its way.
+    pub fn tree_key(&mut self, why: &str, cx: &mut Context<Self>) { self.hand(game_actions::tree_key(why, self.hears()), cx) }
     fn any_open(&self) -> bool {
         let s = self.settings.borrow();
         // The page draws nothing of one that is switched off, though it may be left open.

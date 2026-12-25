@@ -26,7 +26,6 @@ How a line goes away:
 | lab-gems | Follows prices; its icon | a tool: Lab gems | PoE 1 | Craft | woke/lab-gems/WidgetLabGems.vue |
 | craft | Its key, over an item in the game | a tool: Craft | both | Craft | woke/craft/WidgetCraft.vue |
 | builds | Follows your character and the build in use; its icon | a tool: PoB builds | both | PoB builds | woke/pob-builds/WidgetPobBuilds.vue, woke/pob-builds/active.ts, woke/pob-builds/character.ts |
-| build-marks | Marks a build on the game's passive tree | a switch in Settings: PoB builds | both | PoB builds | woke/pob-builds/TreeOverlay.vue |
 | net-worth | Reads your stash and writes down its worth and your sales; its icon and keys | a tool: Net worth | both | Net worth | woke/net-worth/WidgetNetWorth.vue, woke/net-worth/WidgetSalesPoe2.vue, woke/net-worth/run-store.ts, woke/net-worth/sales-store.ts |
 | search | Its key, over the game | a tool: Search | both | Ctrl + Space | woke/search/WidgetSearch.vue |
 | old-settings | Brings settings of older versions up to date as it starts | the app | both | Find what native still lacks | Config.ts |

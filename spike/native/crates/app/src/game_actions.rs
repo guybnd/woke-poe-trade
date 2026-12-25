@@ -450,6 +450,9 @@ pub fn no_item_for_tab(target: &str, at: (i32, i32)) -> String { woke_pages::eve
 /// A tool's own key. `focus`: the overlay is up, or comes up with it. Else the game stays in front.
 pub fn action(target: &str, focus: bool) -> Hand { Hand { words: woke_pages::tell::action(target, focus), wake: target != woke_settings::keys::HIDE_ALL } }
 
+/// The tree's key when no passive tree is open. It opens no window: only a page that isn't there has to come for it.
+pub fn tree_key(why: &str, hears: bool) -> Hand { Hand { words: woke_pages::event("MAIN->CLIENT::woke-event", serde_json::json!({ "topic": woke_on_tree::feature::PAGE_KEY, "data": why, "focusOverlay": false })), wake: !hears } }
+
 /// The tools' page now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page { /** No browser runs. */ None, /** On its way up. */ Starting, /** Loaded, with no tool open. */ Resting, Up }
@@ -1102,6 +1105,8 @@ mod tests {
         let all = |h: &Hand| [Page::None, Page::Starting, Page::Resting, Page::Up].map(|p| give(h.wake, p));
         for h in &wakes { assert_eq!(all(h), [Give::KeepAndStart, Give::Keep, Give::WakeAndSay, Give::Say]) }
         for h in &not { assert_eq!(all(h), [Give::Drop, Give::Drop, Give::Say, Give::Say]) }
+        // The tree's key: a page that hears it isn't brought up for it, one that isn't there comes.
+        assert_eq!((give(tree_key("x", true).wake, Page::Resting), give(tree_key("x", false).wake, Page::None), give(tree_key("x", false).wake, Page::Starting)), (Give::Say, Give::KeepAndStart, Give::Keep));
     }
     #[test]
     fn what_waits_for_the_page_comes_in_order_once() {

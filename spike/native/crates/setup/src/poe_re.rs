@@ -1,15 +1,17 @@
-//! What poe.re and poe2.re themselves kept in today's app: the filters saved on
-//! their pages. Once for each, while today's app is closed, from a copy, and only
-//! the site's own storage: no cookies, no other site. It goes into the site's page
-//! here the first time that opens in a tool, and only what the page doesn't have yet.
+//! What other sites themselves kept in today's app: the filters saved on poe.re and
+//! poe2.re, and the challenges ticked by hand in the challenge guide. Once for each,
+//! while today's app is closed, from a copy, and only the site's own storage: no
+//! cookies, no other site. It goes into the site's page here the first time that opens
+//! in a tool, and only what the page doesn't have yet.
 use crate::files::{make_dir, now_ms, parse, read_text, write_synced};
 use crate::{import, storage};
 use serde_json::{Map, Value, json};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-/// PoE 1's site and PoE 2's: its name, and what it kept here.
-const SITES: [(&str, &str); 2] = [("poe.re", "poe-re.json"), ("poe2.re", "poe2-re.json")];
+/// Each site's name, and what it kept, here. The guide is the one `woke_challenges::pages::GUIDE` names:
+/// the ticks of a guide at another address, set by the player, don't come along.
+const SITES: [(&str, &str); 3] = [("poe.re", "poe-re.json"), ("poe2.re", "poe2-re.json"), ("craniumviolence.github.io", "challenge-guide.json")];
 const COPY: &str = "poe-re-copy";
 const TRIES: i64 = 3;
 
@@ -32,7 +34,7 @@ pub fn once(kept: &Path, source: impl FnOnce() -> Option<PathBuf>) -> Vec<String
     if todo.is_empty() { return vec![] }
     let Some(from) = source() else { return vec![] };
     if import::apart(&from, kept).is_err() { return vec![] }
-    if is_open(&from) { return vec!["filters saved on poe.re and poe2.re: the app you had is open, so they come at a later start".into()] }
+    if is_open(&from) { return vec!["filters saved on poe.re and poe2.re, and ticks in the challenge guide: the app you had is open, so they come at a later start".into()] }
     todo.into_iter().filter_map(|(site, file, had)| one(kept, &from, site, file, had["tries"].as_i64().unwrap_or(0) + 1)).collect()
 }
 fn one(kept: &Path, from: &Path, site: &str, file: &str, tries: i64) -> Option<String> {
@@ -44,13 +46,13 @@ fn one(kept: &Path, from: &Path, site: &str, file: &str, tries: i64) -> Option<S
     let mut now = json!({ "done": done, "tries": tries });
     if done && n > 0 { (now["at"], now["values"]) = (now_ms().into(), got.values.into()) }
     if let Err(e) = make_dir(kept).and_then(|_| write_synced(&kept.join(file), now.to_string().as_bytes())) {
-        return Some(format!("filters saved on {site}: not kept, {}", e.said));
+        return Some(format!("saved on {site}: not kept, {}", e.said));
     }
     match (got.problem, n) {
         (None, 0) => None,
-        (None, n) => Some(format!("filters saved on {site}: {n} of its settings are ready for the page")),
-        (Some(why), n) if done => Some(format!("filters saved on {site}: {n} of its settings are ready for the page, not all could be read. {why}")),
-        (Some(why), _) => Some(format!("filters saved on {site}: couldn't be read, so the next start tries again. {why}")),
+        (None, n) => Some(format!("saved on {site}: {n} of its settings are ready for the page")),
+        (Some(why), n) if done => Some(format!("saved on {site}: {n} of its settings are ready for the page, not all could be read. {why}")),
+        (Some(why), _) => Some(format!("saved on {site}: couldn't be read, so the next start tries again. {why}")),
     }
 }
 

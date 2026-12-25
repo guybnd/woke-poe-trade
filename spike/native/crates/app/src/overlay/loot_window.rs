@@ -140,6 +140,7 @@ impl Overlay {
     /// The trade site beside a check is a window of its own, over all of this one: away while the steps are up,
     /// and not back beside an item card opened since.
     pub(super) fn trade_seen(&self, cx: &App) -> bool { matches!(&self.open, Some(Open { shown: Shown::Window(_), .. })) && self.by_itself(cx).is_none() && self.filter.as_ref().is_none_or(|f| f.read(cx).new_file_steps().is_none()) }
+    pub(super) fn show_trade(&self, on: bool, cx: &mut Context<Self>) { self.web.update(cx, |w, _| w.show_trade(on)) }
     /// The filter hears whether anything over the game can be clicked.
     pub(super) fn filter_told_open(&self, cx: &mut Context<Self>) { if let Some(f) = &self.filter { f.update(cx, |f, _| f.overlay_open(self.active)) } }
 

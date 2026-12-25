@@ -14,6 +14,7 @@ import { gameFolder, withFilter } from './loot-filter.mjs'
 import { leaveReads } from './net-worth.mjs'
 import { SEARCHES, mustWindow, says, shutWindow, windowOf, wordsIn } from './trades-read.mjs'
 import { wants } from './windows.mjs'
+import { openSearch, pressIn, searchNames, searchRow, searchSays } from './ctrl-space.mjs'
 
 const O = 'overlay'
 /** An item of each game, by its file under testing/fixtures. */
@@ -30,7 +31,7 @@ const ITEMS = {
 }
 const UNIQUES = [["Berek's Grip", "Berek's Pass"], ['Andvarius', 'Perandus Seal']]
 const LEAGUE = ['Testleague', 'Forbidden Rites']
-const CRAFT = 'woke-craft', WORTH = 'woke-net-worth', SEARCH = 'woke-search', MARKET = 'woke-market-tracker'
+const CRAFT = 'woke-craft', WORTH = 'woke-net-worth', MARKET = 'woke-market-tracker'
 const inBox = ([x, y, w, h], [a, b]) => a >= x && a < x + w && b >= y && b < y + h
 
 /** The price check as a player has it: its words, boxes, tooltips and what it asked the trade site. */
@@ -1168,16 +1169,11 @@ const tools = {
     }, { app: true }),
     of('uniques-by-name/search', 60, "A unique picked in Ctrl + Space is checked, without an item copied.", null, async (c, finds, ctx) => {
       const { p } = ctx, name = ctx.game === 1 ? 'Headhunter' : 'Andvarius'
-      await p.key('Ctrl+Space')
-      if (!finds.check('Ctrl + Space opens the search', await p.wait(() => p.shows(SEARCH), 8000))) return
-      await p.act(`type ${name.toLowerCase()}`)
-      if (!finds.check('it finds the unique', await p.wait(() => p.js(`!!document.querySelector('[data-item-actions]') && ${inTool(SEARCH)}.includes(${JSON.stringify(name)})`), 8000, 200))) return
+      await openSearch(p, name.toLowerCase())
+      if (!finds.check('it finds the unique', await p.wait(() => searchRow(p, name) && searchNames(p).includes('check'), 8000), searchSays(p).slice(0, 300))) return
       await p.keep('search')
       c.mark()
-      // A long card has its buttons below the fold: a player scrolls to them.
-      await p.js(`document.querySelector('[data-item-actions]').scrollIntoView({ block: 'center' }); 0`)
-      await sleep(300)
-      const on = await p.press('[data-item-actions] button', SEARCH, 'Price check')
+      const on = await pressIn(p, 'check')
       if (!finds.check('Price check opens the check', await p.at(O, 'close', 8000), `pressed at ${on}: ${p.session.log.slice(c.from).filter(l => !/overlay where/.test(l)).slice(-6).join(' | ') || 'nothing in the log'}`)) return
       const q = await c.search()
       finds.check('of that unique', q?.query?.name === name, JSON.stringify(q?.query ?? null)?.slice(0, 200))

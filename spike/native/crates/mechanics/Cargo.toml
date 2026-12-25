@@ -10,6 +10,7 @@ woke-choices = { path = "../choices" }
 woke-dock = { path = "../dock" }
 woke-feature = { path = "../feature" }
 woke-net = { path = "../net" }
+woke-search-rows = { path = "../search-rows" }
 woke-settings = { path = "../settings" }
 woke-ui = { path = "../ui" }
 woke-window = { path = "../window" }

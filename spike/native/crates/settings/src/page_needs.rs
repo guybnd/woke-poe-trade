@@ -57,7 +57,6 @@ pub const NEEDS: &[Need] = &[
     need("lab-gems", Tool("woke-lab-gems"), ONE, "Follows prices; its icon", "Craft", &["woke/lab-gems/WidgetLabGems.vue"]),
     need("craft", Tool("woke-craft"), BOTH, "Its key, over an item in the game", "Craft", &["woke/craft/WidgetCraft.vue"]),
     need("builds", Tool("woke-pob-builds"), BOTH, "Follows your character and the build in use; its icon", "PoB builds", &["woke/pob-builds/WidgetPobBuilds.vue", "woke/pob-builds/active.ts", "woke/pob-builds/character.ts"]),
-    need("build-marks", Switch("pob-builds"), BOTH, "Marks a build on the game's passive tree", "PoB builds", &["woke/pob-builds/TreeOverlay.vue"]),
     need("net-worth", Tool("woke-net-worth"), BOTH, "Reads your stash and writes down its worth and your sales; its icon and keys", "Net worth",
         &["woke/net-worth/WidgetNetWorth.vue", "woke/net-worth/WidgetSalesPoe2.vue", "woke/net-worth/run-store.ts", "woke/net-worth/sales-store.ts"]),
     need("search", Tool("woke-search"), BOTH, "Its key, over the game", "Ctrl + Space", &["woke/search/WidgetSearch.vue"]),
@@ -187,7 +186,7 @@ mod tests {
     fn page_needs_knows_who_listens() {
         // Of native tools; what the others are built on; and what only hears with its window open.
         const KNOWN: &[(&str, &str)] = &[
-            ("woke/boss-runs/", "native"), ("woke/campaign/", "native"), ("woke/lab/", "native"), ("woke/trade/", "native"), ("woke/trade-searches/", "native"), ("price-check/", "native"), ("woke/map-mods/", "native"), ("item-check/", "native"),
+            ("woke/boss-runs/", "native"), ("woke/campaign/", "native"), ("woke/lab/", "native"), ("woke/trade/", "native"), ("woke/trade-searches/", "native"), ("price-check/", "native"), ("woke/map-mods/", "native"), ("item-check/", "native"), ("woke/pob-builds/TreeOverlay.vue", "native"),
             ("woke/loot-filter/", "native; the page only keeps its settings"),
             ("woke/dock/DockItem.vue", "what icons are made of"), ("woke/dock/dock.ts", "what icons are made of"), ("woke/shared/", "what the tools are built on"), ("woke/ui/", "what the tools are built on"),
             ("woke/craft/open.ts", "opens Craft from a button in another tool"), ("woke/index.ts", "keeps a key until the code of its tool is there"), ("woke/early-keys.ts", "keeps a key until the code of its tool is there"),
@@ -214,16 +213,16 @@ mod tests {
     #[test]
     fn page_needs_go_with_their_tool() {
         let two = wanted(Game::Poe2, &[], &[], "");
-        assert!(["sessions", "market", "expedition", "build-marks", "whats-new"].iter().all(|id| two.contains(id)) && !two.contains(&"flips") && !two.contains(&"essence-scan"));
+        assert!(["sessions", "market", "expedition", "builds", "whats-new"].iter().all(|id| two.contains(id)) && !two.contains(&"flips") && !two.contains(&"essence-scan"));
         let one = wanted(Game::Poe1, &[], &[], "");
         assert!(["sessions", "flips", "essence-scan", "atlas-marks", "whats-new"].iter().all(|id| one.contains(id)) && !one.contains(&"expedition"));
         for game in [Game::Poe1, Game::Poe2] {
             // Its window is native: the tool's own line goes, a switch's stays until its owner removes it.
             let native = wanted(game, &[], &["woke-session-analytics", "woke-pob-builds"], "");
-            assert!(!native.contains(&"sessions") && !native.contains(&"builds") && native.contains(&"build-marks"));
+            assert!(!native.contains(&"sessions") && !native.contains(&"builds") && native.contains(&"atlas-marks") == (game == Game::Poe1));
             // Switched off, both go.
-            let off = wanted(game, &["session-analytics", "pob-builds"], &[], "");
-            assert!(!off.contains(&"sessions") && !off.contains(&"builds") && !off.contains(&"build-marks"));
+            let off = wanted(game, &["session-analytics", "pob-builds", "atlas"], &[], "");
+            assert!(!off.contains(&"sessions") && !off.contains(&"builds") && !off.contains(&"atlas-marks"));
             // Everything off: what is the app's own is still wanted, as long as it's on the list.
             let all: Vec<&str> = Book::of(game).modules.iter().map(|m| m.id.as_str()).collect();
             assert_eq!(wanted(game, &all, &[], ""), ["search", "old-settings", "toolkit", "whats-new"]);

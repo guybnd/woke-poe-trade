@@ -12,9 +12,12 @@ and its tests in `loot-filter.test.mjs`.
 | `toolbar.mjs` | the toolbar and its cards, pins, notes, All tools |
 | `settings.mjs` | the Settings pages |
 | `tool-windows.mjs`, `windows.mjs` | the tools' own windows |
+| `ctrl-space.mjs` | the Ctrl + Space search. Its first functions open and read it, for any part |
 | `campaign.mjs` | the Campaign guide, the Run timer and the Labyrinth |
 | `trade-windows.mjs` | Trades and Trade searches. `trades-read.mjs` reads them, and offers on Trades' card, for any part |
 | `boss-runs.mjs` | Boss runs: its window, icon and card |
+| `small-tools.mjs` | League mechanics, Regex library, Challenges and Scrying. `site-page.mjs` puts a made-up page at a real site's address, or reads the real one with `--live` |
+| `library-window.mjs` | No parts: the Regex library's window and its site, for parts that need a window to do something with, and `PAGED`, a tool the page still draws |
 | `map-mods.mjs` | Map mods and the card of a copied map. `rowOf`, `rate` and `ratingsOf` for any part that rates a mod |
 | `scan-results.mjs` | the windows of Essence scan, Expedition Solver, Soul cores and Wickerman, the scan area box, and a scan's key with no page running |
 | `craft-windows.mjs` | Craft and its pin, Lab gems and its part of the Labyrinth's card |

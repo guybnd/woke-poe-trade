@@ -39,7 +39,7 @@ pub struct Frame {
     kind: &'static str,
     spec: Spec,
     /// What stands beside the tool wants so much of the game's window, as last drawn.
-    beside: Option<(f64, f64)>,
+    beside: Option<(f64, f64, usize)>,
     /// `Head::wider`, as last drawn.
     wider: f32,
     /// The same of a page alone (`Body::page`).
@@ -84,8 +84,8 @@ impl Frame {
         if self.kept.small.is_some() { return (f64::from(SMALL.0) * z, Some(f64::from(SMALL.1) * z), s.h) }
         if let Some(b) = self.beside {
             // It gets its room, and is moved for it: near an edge a page would be of no use.
-            let h = self.kept.beside.1.map_or(b.1 * s.h, |h| h * z).min(s.h - 8.);
-            return (self.parts(b.0, s, z).iter().sum(), Some(h), s.h)
+            let h = self.kept.beside[b.2].1.map_or(b.1 * s.h, |h| h * z).min(s.h - 8.);
+            return (self.parts((b.0, b.2), s, z).iter().sum(), Some(h), s.h)
         }
         let (wide, high) = most(self.kept.anchor, s);
         if let Some(p) = self.page {
@@ -101,11 +101,11 @@ impl Frame {
         }
     }
     /// How wide the tool and what stands beside it are. With too little room for both the page gives way first, then the list.
-    fn parts(&self, share: f64, s: Screen, z: f64) -> [f64; 2] {
+    fn parts(&self, (share, room): (f64, usize), s: Screen, z: f64) -> [f64; 2] {
         let all = s.w - 8.;
         let own = self.kept.size.0.unwrap_or((self.spec.width + self.wider).into()) * z;
         let own = own.min((all - PAGE * z).max(f64::from(self.spec.least.0) * z));
-        [own, self.kept.beside.0.map_or(share * s.w, |w| w * z).min(all - own).max(0.)]
+        [own, self.kept.beside[room].0.map_or(share * s.w, |w| w * z).min(all - own).max(0.)]
     }
     /// Where it is drawn now, and where its open menu is.
     pub fn place(&self, cx: &App) -> (Bounds<Pixels>, Option<Bounds<Pixels>>) { (self.drawn.get(), self.popups.read(cx).place()) }
@@ -160,6 +160,7 @@ impl Frame {
         if !on && self.drag.take().is_some_and(|d| d.moving) { cx.emit(FrameEvent::Kept) }
         self.body.shown(on, cx);
     }
+    pub(crate) fn shown_again(&self, cx: &mut Context<Self>) { if self.in_sight { self.body.shown(true, cx) } }
     fn note(&mut self, text: SharedString, undo: Option<On<()>>, cx: &mut Context<Self>) {
         let since = Instant::now();
         let _ends = cx.spawn(async move |this, cx| {
@@ -217,10 +218,10 @@ impl Frame {
         cx.emit(FrameEvent::Kept);
         cx.notify();
     }
-    /// What the player made it, of what it shows now.
-    fn own_kept(&mut self) -> &mut (Option<f64>, Option<f64>) { if self.beside.is_some() { &mut self.kept.beside } else if self.page.is_some() { &mut self.kept.page } else { &mut self.kept.size } }
+    /// The player's size of what the window shows now.
+    fn sized(&mut self) -> &mut crate::place::Size { if let Some(b) = self.beside { &mut self.kept.beside[b.2] } else if self.page.is_some() { &mut self.kept.page } else { &mut self.kept.size } }
     fn own_size(&mut self, cx: &mut Context<Self>) {
-        *self.own_kept() = (None, None);
+        *self.sized() = (None, None);
         cx.emit(FrameEvent::Kept);
         cx.notify();
     }
@@ -233,7 +234,7 @@ impl Frame {
         let s = self.screen;
         let z = zoom_of(s);
         // With a page beside it, an edge is the page's: the list stays as wide as it is.
-        let own = self.beside.map(|b| self.parts(b.0, s, z)[0]);
+        let own = self.beside.map(|b| self.parts((b.0, b.2), s, z)[0]);
         let least = (own.map_or(f64::from(self.spec.least.0) * z, |w| w + PAGE * z), f64::from(self.spec.least.1) * z);
         let Some(d) = &mut self.drag else { return };
         let (dx, dy) = (f64::from(f32::from(at.x - d.from.x)), f64::from(f32::from(at.y - d.from.y)));
@@ -244,7 +245,7 @@ impl Frame {
             Some(by) => stretched(d.start, by, (dx, dy), least, s),
         };
         if let Some(by) = d.by {
-            let size = if own.is_some() { &mut self.kept.beside } else if self.page.is_some() { &mut self.kept.page } else { &mut self.kept.size };
+            let size = self.sized();
             if by.x != 0 { size.0 = Some(((to.width - own.unwrap_or(0.)) / z).round()) }
             if by.y != 0 { size.1 = Some((to.height / z).round()) }
         }
@@ -270,7 +271,7 @@ impl Frame {
         }).absolute().size_0())
     }
     fn menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let (me, small, sized, choosing) = (cx.entity(), self.kept.small.is_some(), *self.own_kept() != (None, None), self.choosing);
+        let (me, small, sized, choosing) = (cx.entity(), self.kept.small.is_some(), *self.sized() != (None, None), self.choosing);
         let (inner, gear, shrinks, paged) = (self.popups.clone(), self.body.has_settings(), small || self.body.shrinks(), self.page.is_some());
         self.popups.update(cx, |p, cx| p.show("window-menu", at, cx, move |_, _| {
             let tell = |f: fn(&mut Frame, &mut Context<Frame>)| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut App| me.update(cx, |it, cx| f(it, cx))) };
@@ -400,7 +401,7 @@ impl Frame {
         let n = self.note.as_ref()?;
         let undo = n.undo.is_some().then(|| ghost("note-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(|f, _, w, cx| { f.undo_note(w, cx); })));
         Some(div().absolute().bottom(px(20.)).left(px(INSET)).right(px(INSET)).flex().justify_center().child(
-            div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().relative().child(crate::site::over()).child(div().min_w_0().child(n.text.clone())).children(undo)))
+            div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().relative().child(crate::site::over()).child(div().min_w_0().child(n.text.clone()).children(woke_ui::places::word(|| n.text.clone()))).children(undo)))
     }
 }
 /// In a bar too narrow for all of it the title stays readable: the key goes first, then the age.
@@ -437,7 +438,7 @@ impl Render for Frame {
         let beside = if self.kept.small.is_some() { None } else { self.body.clone().beside(window, cx) };
         let mut head = if self.kept.small.is_some() { Head::default() } else { self.body.clone().head(window, cx) };
         self.wider = head.wider;
-        self.beside = beside.as_ref().map(|b| (b.width.into(), b.tall.into()));
+        self.beside = beside.as_ref().map(|(b, room)| (b.width.into(), b.tall.into(), *room as usize));
         self.page = self.body.page(cx).map(|(w, h)| (w.into(), h.into()));
         let (w, h, high) = self.size(s, z);
         let was = self.drawn.get().size.height;
@@ -461,8 +462,8 @@ impl Render for Frame {
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().size_full())
                 .child(div().flex().flex_col().flex_1().min_h_0().mt(px(BAR)).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(ca(0x0a0806, 0.55)).map(|d| match beside {
                     None => d.child(self.body.view()),
-                    Some(b) => {
-                        let list = self.parts(b.width.into(), s, z)[0];
+                    Some((b, room)) => {
+                        let list = self.parts((b.width.into(), room as usize), s, z)[0];
                         d.flex_row().child(div().flex().flex_col().flex_none().min_h_0().w(own(list) - px(2. * INSET + 2.)).child(self.body.view()))
                             .child(div().placed("beside").flex().flex_col().flex_1().min_w_0().min_h_0().border_l_1().border_color(LINE_STRONG).child(b.view))
                     }

@@ -48,9 +48,11 @@ find "$bin" -maxdepth 1 -iname '*.dll' -exec cp {} "$work/app/" \;
 if [ -n "$data" ]; then
   mkdir -p "$work/app/public"
   cp -rL "$data/data" "$work/app/public/"
-  # What crates/app itself reads: the icon by the clock, and pictures for PoE 2 scans.
+  # What crates/app itself reads: the icon by the clock, pictures for PoE 2 scans, and both games' passive trees.
   mkdir -p "$work/app/public/images"
-  cp -rL "$data/images/app-icons" "$data/images/poe2-art" "$work/app/public/images/"
+  cp -rL "$data/images/app-icons" "$data/images/poe2-art" "$data/images/poe2-tree" "$work/app/public/images/"
+  mkdir -p "$work/app/public/spare-tree"
+  cp -rL "$data/spare-tree/assets" "$work/app/public/spare-tree/"
   for l in ru ko cmn-Hant; do rm -rf "$work/app/public/data/$l" "$work/app/public/data/poe2/$l" "$work/app/page/data/$l" "$work/app/page/data/poe2/$l"; done
 fi
 # The licence texts of what is inside, for the folder and Settings › Credits. Not for the stand-in app.

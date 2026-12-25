@@ -2,7 +2,8 @@
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::Arc;
-use woke_campaign::build::{plan, ways_to};
+use woke_campaign::build::plan;
+use woke_pob::gems::ways_to;
 use woke_pob::in_use::{Live, Progress};
 
 fn read(name: &str) -> Value {

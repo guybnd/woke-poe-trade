@@ -11,6 +11,7 @@ const WRONG = {
   'market-alert': [['no-alert', /the alert is past/], ['not-recorded', /the prices are saved/], ['no-icon', /no market icon/], ['nameless', /which names it/]],
   'stacked-decks': [['unsorted', /comes first/], ['keeps', /Escape keeps the old price/], ['unsaved', /the settings file has it/], ['no-undo', /count again/], ['forgets', /after a restart/]],
   'flips-and-disenchant': [['skeleton', /Essences: it has its list/], ['one-list', /another list/], ['unsaved', /is kept/], ['dust-all', /its filter leaves/], ['forgets', /after a restart/]],
+  'flips-weights': [['no-weights', /opens the settings/], ['weights-away', /weights in view/]],
   'stacked-decks-price': [['keeps', /Escape keeps the old price/], ['unsaved', /Enter saves yours/], ['holds', /the game has the keyboard/]],
   'big-card-sound': [['cheap-too', /cheap card/], ['silent', /is heard/], ['no-popup', /its popup shows/], ['twice', /no second time/], ['stays', /the popup goes/]]
 }
