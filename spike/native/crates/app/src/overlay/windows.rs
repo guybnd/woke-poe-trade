@@ -11,8 +11,8 @@ const BACK_FOR: Duration = Duration::from_secs(10);
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Layer { /** The price check, and what stands in its place. */ Check, Loot, /** By its number in the settings. */ Tool(i64) }
 /// The last one lies in front.
-pub(super) struct Layers(Vec<Layer>);
-impl Default for Layers { fn default() -> Layers { Layers(vec![Layer::Loot, Layer::Check]) } }
+pub(super) struct Layers(Vec<Layer>, /** The tools' windows were in sight as last drawn. */ bool);
+impl Default for Layers { fn default() -> Layers { Layers(vec![Layer::Loot, Layer::Check], false) } }
 impl Layers {
     /// False: it is there.
     pub fn raise(&mut self, l: Layer) -> bool {
@@ -24,11 +24,16 @@ impl Layers {
     pub fn from_below(&self) -> impl DoubleEndedIterator<Item = Layer> + use<> { self.0.clone().into_iter() }
     /// Whether anything lies over it, seen or not.
     pub fn in_front(&self, l: Layer) -> bool { self.0.last() == Some(&l) }
-    fn keep(&mut self, open: impl Fn(i64) -> bool) { self.0.retain(|l| !matches!(l, Layer::Tool(id) if !open(*id))) }
+    /// Those open now, the lowest first: one that came by itself lies under what was there.
+    fn follow(&mut self, open: &[i64]) {
+        self.0.retain(|l| !matches!(l, Layer::Tool(id) if !open.contains(id)));
+        let new: Vec<Layer> = open.iter().map(|id| Layer::Tool(*id)).filter(|l| !self.0.contains(l)).collect();
+        self.0.splice(0..0, new);
+    }
 }
 
-/// One that has the overlay to itself while it's open, as Settings has.
-fn alone(w: &Value) -> bool { w["wmZorder"] == "exclusive" && w["wmWants"] == "show" }
+/// One of the page that has the overlay to itself while it's open, as Settings has.
+fn alone(w: &Value) -> bool { w["wmZorder"] == "exclusive" && w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(|k| opens(k) == Opens::Native) }
 
 impl Overlay {
     pub(super) fn raise(&mut self, l: Layer, cx: &mut Context<Self>) { if self.layers.raise(l) { cx.notify() } }
@@ -45,7 +50,7 @@ impl Overlay {
             Told::Shut { id, undo } => {
                 self.settings.borrow_mut().set_open(id, false);
                 self.windows_changed(cx);
-                if undo { self.note_at("Window hidden. Open it again from its icon or All tools.", BACK_FOR, Place::Foot, Some(Own::Window(id)), cx) }
+                if let Some(kind) = self.windows.read(cx).kind(id).filter(|_| undo) { self.note_at("Window hidden. Open it again from its icon or All tools.", BACK_FOR, Place::Foot, Some(Own::Window(id, kind)), cx) }
             }
             Told::ToGame => self.leave(cx),
         }
@@ -72,6 +77,8 @@ impl Overlay {
         };
         let to = Some(to).filter(|t| !t.is_null());
         self.windows.update(cx, |w, cx| w.open(&entry, to, fade_now(), window, cx));
+        // Whole again, if it was its bar alone: before anyone reads the old place.
+        if let Some(entry) = self.settings.borrow_mut().widget_by_id(id) { self.windows.read(cx).keep(id, entry, cx) }
         self.windows_changed(cx);
     }
     pub(super) fn shut_own(&mut self, id: i64, cx: &mut Context<Self>) {
@@ -86,10 +93,36 @@ impl Overlay {
         self.open_own(id, &Value::Null, window, cx);
         platform::send(Cmd::OpenOverlay);
     }
+    /// One never used yet gets its entry.
+    pub(super) fn new_own(&mut self, kind: &str, cx: &mut Context<Self>) -> i64 {
+        let id = self.settings.borrow_mut().place(kind);
+        self.fill_entries(cx);
+        self.apply_settings(cx);
+        id
+    }
+    /// The number a page gave, if it is that tool's here too.
+    pub(super) fn own_id(&self, id: Option<i64>, kind: &str) -> Option<i64> { id.filter(|id| self.settings.borrow().widgets().iter().any(|w| w["wmId"] == *id && w["wmType"] == kind)) }
+    /// Undo of "Window hidden". Not once it's gone, back already, or something has the overlay to itself.
+    pub(super) fn show_again(&mut self, id: i64, kind: &str, cx: &mut Context<Self>) {
+        let hidden = { let s = self.settings.borrow(); s.widgets().iter().any(|w| w["wmId"] == id && w["wmType"] == kind && w["wmWants"] == "hide") && !s.widgets().iter().any(alone) };
+        if hidden { self.open_later(Some(id), kind, Value::Null, cx) }
+    }
+    /// The overlay went: some go with it, and aren't there the next time.
+    pub(super) fn shut_with_overlay(&mut self, cx: &mut Context<Self>) {
+        let go: Vec<i64> = self.settings.borrow().widgets().iter().filter(|w| w["wmWants"] == "show" && w["wmFlags"].as_array().is_some_and(|f| f.iter().any(|f| f == "hide-on-blur")) && w["wmType"].as_str().is_some_and(|k| opens(k) == Opens::Native)).filter_map(|w| w["wmId"].as_i64()).collect();
+        for id in go { self.shut_own(id, cx) }
+    }
+    /// They came into sight: the one in front has the keyboard, unless something else took it.
+    pub(super) fn windows_in_sight(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let seen = self.windows_seen();
+        if std::mem::replace(&mut self.layers.1, seen) == seen || !seen { return }
+        let Some(to) = self.front_focus(cx).filter(|_| window.focused(cx).is_none_or(|f| f == self.keys)) else { return };
+        window.defer(cx, move |w, cx| w.focus(&to, cx));
+    }
     /// The same as `open_tool`, from where there is no window at hand.
     pub(super) fn open_later(&mut self, id: Option<i64>, kind: &str, to: Value, cx: &mut Context<Self>) {
         let Some(win) = self.win else { return self.say(format!("not opened, no game yet: {kind}")) };
-        let kind = match id { Some(id) => { let mut s = self.settings.borrow_mut(); s.widget_by_id(id).and_then(|w| w["wmType"].as_str()).unwrap_or_default().to_string() } None => kind.to_string() };
+        let kind = kind.to_string();
         let me = cx.weak_entity();
         cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| { this.open_tool(id, &kind, &to, w, cx); if !this.active { platform::send(Cmd::OpenOverlay) } })); });
     }
@@ -102,17 +135,24 @@ impl Overlay {
             let poe2 = this.game == Game::Poe2;
             this.windows.update(cx, |all, cx| all.follow(s.widgets(), poe2, |kind| s.widget_on(kind), fade_now(), w, cx));
             drop(s);
-            this.layers.keep(|id| this.windows.read(cx).is_open(id));
+            // As they lay when today's app last had them.
+            let mut open: Vec<(i64, f64)> = this.windows.read(cx).open_ones().map(|id| (id, 0.)).collect();
+            for o in &mut open { o.1 = this.settings.borrow_mut().widget_by_id(o.0).and_then(|w| w["wmZorder"].as_f64()).unwrap_or(0.) }
+            open.sort_by(|a, b| a.1.total_cmp(&b.1));
+            this.layers.follow(&open.into_iter().map(|o| o.0).collect::<Vec<_>>());
             cx.notify();
         })); });
     }
     /// True: an entry lacked something, so the settings are others now.
+    /// Not before the game is known.
     pub(super) fn fill_entries(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.hosted != Some(self.game) { return false }
+        let poe2 = self.game == Game::Poe2;
         let mut s = self.settings.borrow_mut();
         let windows = self.windows.read(cx);
         let mut changed = false;
         for w in s.value["widgets"].as_array_mut().into_iter().flatten() {
-            let Some(first) = w["wmType"].as_str().and_then(|k| windows.first(k)) else { continue };
+            let Some(first) = w["wmType"].as_str().and_then(|k| windows.first(k, poe2)) else { continue };
             if let Some(first) = first.as_object() { changed |= woke_settings::fresh::fill(w, first) }
         }
         changed
@@ -146,7 +186,8 @@ mod tests {
         assert!(l.in_front(Check) && !l.raise(Check));
         assert!(l.raise(Tool(3)) && l.raise(Tool(4)) && l.raise(Loot) && l.raise(Tool(3)));
         assert_eq!(l.from_below().collect::<Vec<_>>(), [Check, Tool(4), Loot, Tool(3)]);
-        l.keep(|id| id == 4);
-        assert_eq!(l.from_below().collect::<Vec<_>>(), [Check, Tool(4), Loot]);
+        // One shut, and two that the settings opened.
+        l.follow(&[7, 4, 9]);
+        assert_eq!(l.from_below().collect::<Vec<_>>(), [Tool(7), Tool(9), Check, Tool(4), Loot]);
     }
 }

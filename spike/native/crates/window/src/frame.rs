@@ -49,6 +49,8 @@ pub struct Frame {
     choosing: bool,
     note: Option<Note>,
     next_time: Option<(SharedString, &'static str, Task<()>)>,
+    /// The overlay is up and this window open: what of it shows is another matter.
+    up: bool,
     /// Body and frame both know: not told twice.
     in_sight: bool,
     pub(crate) fade: (usize, Duration),
@@ -67,7 +69,7 @@ impl Frame {
     pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, cx: &mut Context<Self>) -> Frame {
         let [seen, said] = body.heard(cx);
         let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
-        Frame { screen: Screen { w: 1920., h: 1080. }, kind, spec, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, in_sight: false, fade: (0, Duration::ZERO), _heard }
+        Frame { screen: Screen { w: 1920., h: 1080. }, kind, spec, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
     }
     /// How big it may be now: its width, its height if it has one, and the most.
     fn size(&self, s: Screen, z: f64) -> (f64, Option<f64>, f64) {
@@ -92,6 +94,7 @@ impl Frame {
         if self.drag.is_some() || self.kept == kept { return }
         if self.kept.small.is_some() != kept.small.is_some() { self.drawn.set(Bounds::default()) }
         self.kept = kept;
+        self.see(cx);
         cx.notify();
     }
     pub(crate) fn said(&mut self, say: &Say, cx: &mut Context<Self>) {
@@ -102,8 +105,14 @@ impl Frame {
             Say::Note(text, undo) => self.note(text.clone(), undo.clone(), cx),
         }
     }
-    pub(crate) fn sight(&mut self, on: bool, cx: &mut Context<Self>) {
-        let on = on && self.kept.small.is_none();
+    pub(crate) fn sight(&mut self, up: bool, cx: &mut Context<Self>) {
+        self.up = up;
+        // Back again, it doesn't come with an old menu open.
+        if !up { self.popups.update(cx, |p, cx| if p.any() { p.close(cx) }) }
+        self.see(cx);
+    }
+    fn see(&mut self, cx: &mut Context<Self>) {
+        let on = self.up && self.kept.small.is_none();
         if std::mem::replace(&mut self.in_sight, on) == on { return }
         // The overlay went in the middle of it.
         if !on && self.drag.take().is_some_and(|d| d.moving) { cx.emit(FrameEvent::Kept) }
@@ -156,7 +165,7 @@ impl Frame {
         }
         // Measured anew: its height is another.
         self.drawn.set(Bounds::default());
-        self.sight(!small, cx);
+        self.see(cx);
         cx.emit(FrameEvent::Kept);
         cx.notify();
     }
@@ -379,8 +388,8 @@ impl Render for Frame {
                 .children(self.note_drawn(cx)).child(self.popups.clone())
         };
         let (cell, me) = (self.drawn.clone(), cx.entity().downgrade());
-        let measure = canvas(move |b, w, cx| if cell.replace(b).size != b.size {
-            // Held by its middle or its foot it stands elsewhere now.
+        let measure = canvas(move |b, w, cx| if cell.replace(b) != b {
+            // Held by its middle or its foot it stands elsewhere now, and what lies under it is told where it is.
             w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); });
         }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
         let foot = h.is_none() && a.hold.y == 1. && at.top > 0.;
