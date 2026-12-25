@@ -1,0 +1,346 @@
+//! Everything the Craft window shows of the item on it: worked out anew after each
+//! change, away from the window.
+use crate::Str;
+use crate::actions::{Action, Omen, Op, actions, essence_action, omens_of};
+use crate::anoint::{Recipe, refusal, takes_anoint};
+use crate::corrupting::{CorruptBlock, Held, With, corrupts, held as corrupting, on_corrupted, unique_blocks};
+use crate::divine::{RollRow, roll_rows};
+use crate::emotions::{EmotionRow, emotion_sides};
+use crate::engine::{Outcome, essence_outcome, free, limits, outcome, rarity_for, used};
+use crate::focus::{Part, focus_of, lit_by, own_list};
+use crate::implicits::ImplicitRoll;
+use crate::item::{CraftItem, Mark, Rarity};
+use crate::kit::Brings;
+use crate::numbers::{Numbers, stat_lines, transforms};
+use crate::pool::{Essence, Gen, ModPool, Sides};
+use crate::rail::{grade_mark, grades, rail_for};
+use crate::read::Base;
+use crate::rows::{Columns, Lock, ModRow, State, bone_rows, clashes, columns, essence_row_open, essences_for, lock_mark, lock_text, mod_rows, pool_rows, side_chance};
+use crate::runes::Rune;
+use crate::sim::{Blood, CorruptShape, Step, corrupt_shape, is_normal, lord_of, mark_label, well_choices};
+use crate::special::SpecialData;
+use crate::weapon::implicit_lines;
+use std::collections::HashMap;
+use std::sync::Arc;
+use woke_base::names::by_name;
+
+/// What the two boxes show: the mods, the item's rolls, or what the corrupting currency in hand can do.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum View { #[default] Mods, Rolls, Corrupting }
+impl View {
+    /// Where a currency's work is seen.
+    pub fn of(a: Option<&Action>) -> View { match a.map(|a| a.op) { Some(op) if corrupts(op) => View::Corrupting, Some(Op::Values) => View::Rolls, _ => View::Mods } }
+}
+
+/// What is in hand: a currency at its grade, or an essence, alloy or emotion.
+#[derive(Clone)]
+pub struct Pick { pub action: Action, pub essence: Option<Essence>, pub omens: Vec<Omen> }
+
+/// One grade of an orb.
+pub struct Grade { pub id: Str, /** "II". */ pub mark: String, pub title: String, /** Nothing on this item level fits it. */ pub empty: bool }
+/// An orb of the rail, at its grade.
+pub struct Orb { pub id: Str, pub now: &'static Action, pub mark: String, pub grades: Vec<Grade>, /** In hand, or picked. */ pub on: bool, pub usable: bool }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Slots { pub used: i32, pub limit: i32 }
+impl Slots { pub fn full(self) -> bool { self.used >= self.limit } }
+
+pub struct Row {
+    pub of: ModRow,
+    pub part: Part,
+    /// Why it can't roll now, and the mark for it.
+    pub lock: Option<(String, Lock)>,
+    /// The rows it excludes: one mod group.
+    pub clashes: Vec<String>,
+    /// The best essence that gives it, for a row only essences have.
+    pub essence: Option<Str>,
+    /// A click puts it on the item.
+    pub addable: bool,
+    /// A click takes it off.
+    pub removable: bool,
+    /// The held currency can't touch it.
+    pub faded: bool,
+}
+pub struct List { pub rows: Vec<Row>, pub columns: Columns, /** The new mod's chance to land on this side. */ pub chance: Option<f64> }
+/// The mods a rune unlocks, or the Genesis Tree.
+pub struct Unlocked { pub part: Part, pub name: Str, pub note: String, pub help: String, pub rune: Option<Str>, pub rows: Vec<Row> }
+/// The Well of Souls.
+pub struct Well { pub text: String, /** Something can be drawn. */ pub any: bool, pub shown: Option<WellDraw> }
+#[derive(Clone)]
+pub struct WellDraw { pub three: Vec<Arc<crate::pool::CraftMod>>, /** How often they were drawn: the game allows one reroll. */ pub draws: usize }
+impl Bench {
+    /// Whose a Well choice is: "Normal", its lord, or "Abyss".
+    pub fn whose(&self, m: &Arc<crate::pool::CraftMod>) -> &'static str { if is_normal(&self.pool, std::slice::from_ref(m)) { "Normal" } else { lord_of(m).unwrap_or("Abyss") } }
+    pub fn numbers(&self, i: &CraftItem, more: Option<&Rune>) -> Numbers { self.base.numbers.with(i, &stat_lines(i, &self.runes, more)) }
+    pub fn stacked(&self) -> bool { self.item.rarity == Rarity::Unique }
+    pub fn held(&self) -> bool { self.held && self.pick.is_some() }
+    pub fn action(&self) -> Option<&Action> { self.pick.as_ref().map(|p| &p.action) }
+    /// Whether one more mod can go on this side by hand; `rare`: one only Rare items have.
+    pub fn room(&self, side: Gen, rare: bool) -> bool { !self.item.corrupted && rarity_for(&self.item, side, rare).is_some() }
+    pub fn takes(&self, e: &Essence) -> bool { essence_outcome(&self.item, &self.pool, e, &essence_action(e, self.item.game), &[]).ok() }
+    /// A part the held currency can't touch.
+    pub fn faded(&self, p: &Part) -> bool { !self.narrow && self.focus.as_ref().is_some_and(|f| !f.contains(p)) }
+    /// Not when the boxes show only the held currency's own mods, and this isn't one of them.
+    pub fn in_focus(&self, p: &Part) -> bool { !self.narrow || self.focus.as_ref().is_some_and(|f| f.contains(p)) }
+}
+
+/// The item with all there is to say of it.
+pub struct Bench {
+    /// Goes up with each change to the item: what is asked for by place is about this one.
+    pub rev: u64,
+    /// Goes up with each new first item.
+    pub run: u64,
+    pub steps: Vec<Step>,
+    pub at: usize,
+    pub item: Arc<CraftItem>,
+    /// The item before the step just made.
+    pub before: Option<Arc<CraftItem>>,
+    pub base: Base,
+    pub pool: Arc<ModPool>,
+    pub runes: Arc<Vec<Rune>>,
+    pub numbers: Numbers,
+    pub numbers_before: Numbers,
+    pub numbers_bare: Numbers,
+    /// What the runes in it turn its mods into.
+    pub transform: HashMap<String, String>,
+    pub implicits: Vec<String>,
+    /// It has a white item to go back to.
+    pub can_reset: bool,
+    pub has_quality: bool,
+
+    pub held: bool,
+    pub pick: Option<Pick>,
+    pub outcome: Option<Outcome>,
+    pub can_use: bool,
+    pub rail: Vec<Orb>,
+    /// The omens that change what is in hand, and which are on.
+    pub omens: Vec<(&'static Omen, bool)>,
+    pub slots: Sides<Slots>,
+    pub free: Sides<i32>,
+
+    pub view: View,
+    pub lists: Sides<List>,
+    pub bones: Sides<Vec<Row>>,
+    pub unlocked: Sides<Vec<Unlocked>>,
+    pub blood: Vec<Blood>,
+    /// The Bloodvial in hand.
+    pub vial: Option<&'static str>,
+    /// No weights are known for this kind of item.
+    pub odds_unknown: bool,
+    /// The held orb's grade ("II"), or its level ("L50"), for the rows it's too high for.
+    pub grade: String,
+    pub rolls: Vec<RollRow>,
+    pub corrupting: Held,
+    /// A unique's: what each corrupting currency does.
+    pub blocks: Vec<CorruptBlock>,
+
+    pub lit: Vec<Part>,
+    pub focus: Option<Vec<Part>>,
+    /// The boxes list only the held currency's own mods.
+    pub narrow: bool,
+
+    pub well: Option<Well>,
+    /// The Forgemarks on it, in words.
+    pub marks: Vec<String>,
+    /// Every essence of this gear, in the grid's order, and whether the item takes it now.
+    pub essences: Vec<(Essence, bool)>,
+    /// The one its button shows.
+    pub essence_icon: Str,
+    /// By the side they add to (none: nothing on this jewel), and whether the jewel takes them.
+    pub emotions: Vec<(Option<Gen>, Vec<(EmotionRow, bool)>)>,
+    /// An amulet's.
+    pub anoint: Option<Anoint>,
+}
+pub struct Anoint { /** None: they couldn't be read. */ pub recipes: Option<Arc<Vec<Recipe>>>, pub refusal: Option<&'static str> }
+
+/// What the bench is made from.
+pub struct From<'a> {
+    pub rev: u64,
+    pub run: u64,
+    pub steps: &'a [Step],
+    pub at: usize,
+    pub before: Option<Arc<CraftItem>>,
+    pub base: &'a Base,
+    pub brings: &'a Brings,
+    pub special: Option<&'a SpecialData>,
+    pub implicits: Vec<ImplicitRoll>,
+    pub blood: &'a [Blood],
+    pub can_reset: bool,
+    pub held: bool,
+    pub pick: Option<Pick>,
+    /// The grade each orb was last used at.
+    pub grade_of: &'a dyn Fn(&'static Action) -> &'static Action,
+    pub omens_on: &'a [String],
+    pub view: View,
+    pub well: Option<WellDraw>,
+    pub recipes: Option<Arc<Vec<Recipe>>>,
+}
+
+fn sides<T>(f: impl Fn(Gen) -> T) -> Sides<T> { Sides { prefix: f(Gen::Prefix), suffix: f(Gen::Suffix) } }
+
+/// What a currency would do; an essence's when one is in hand.
+pub fn outcome_of(item: &CraftItem, pool: &ModPool, p: &Pick) -> Outcome {
+    match &p.essence { Some(e) => essence_outcome(item, pool, e, &p.action, &p.omens), None => outcome(item, pool, &p.action, &p.omens) }
+}
+pub fn usable(item: &CraftItem, a: &Action, o: &Outcome) -> bool { o.ok() && item.gone.is_none() && (!item.corrupted || on_corrupted(a.op)) }
+pub fn shape_of(item: &CraftItem, brings: &Brings, special: Option<&SpecialData>) -> CorruptShape { corrupt_shape(&item.class, item.rarity, !brings.runes.is_empty(), &item.name, special) }
+
+impl Bench {
+    pub fn new(f: From) -> Bench {
+        let step = &f.steps[f.at];
+        let item = step.item.clone();
+        let (i, pool, runes) = (&*item, f.base.pool.clone(), f.brings.runes.clone());
+        let p = &*pool;
+        let all = actions(i.game);
+        let action = f.pick.as_ref().map(|x| &x.action);
+        let op = action.map(|a| a.op);
+        let essence = f.pick.as_ref().and_then(|x| x.essence.as_ref());
+        let out = f.pick.as_ref().map(|x| outcome_of(i, p, x));
+        let stacked = i.rarity == Rarity::Unique;
+        let (lim, use_, room) = (limits(i, i.rarity), used(&i.mods), free(i));
+
+        let rolls = roll_rows(i);
+        let view = match f.view { View::Corrupting if !op.is_some_and(corrupts) => View::Mods, View::Rolls if rolls.is_empty() => View::Mods, v => v };
+
+        let rows = sides(|g| if stacked { vec![] } else { mod_rows(i, p, g, out.as_ref()) });
+        let chance = sides(|g| side_chance(&rows[g]));
+        let lit = action.map_or(vec![], |a| lit_by(a, essence, out.as_ref()));
+        // A bone lands where its own mods can; the side's share of the pool isn't its.
+        let lands = |o: &Outcome, g: Gen| !o.adds[g].is_empty() || (o.action.op != Op::Desecrate && chance[g].is_some());
+        let focus = out.as_ref().filter(|_| f.held && essence.is_none()).and_then(|o| focus_of(i, o, &lit, |g| lands(o, g)));
+        let narrow = focus.is_some() && f.pick.as_ref().is_some_and(|x| own_list(&x.action, &x.omens));
+        let faded = |part: &Part| !narrow && focus.as_ref().is_some_and(|f| !f.contains(part));
+        let hand = |g, rare| !i.corrupted && rarity_for(i, g, rare).is_some();
+
+        let row = |r: ModRow, clashes: Vec<String>, part: Part, whole: bool| {
+            // An essence's own mod on a full side locks only when no essence that gives it
+            // works: a Perfect one takes a mod off itself.
+            let full = r.state == State::Special && room[r.side] <= 0 && !essence_row_open(i, p, &r.key);
+            let fits = r.state == State::Can || (r.state == State::Blocked && r.lock == Some(Lock::Full));
+            let own = r.on.map(|at| &i.mods[at]);
+            Row {
+                lock: lock_text(&r, full).zip(lock_mark(&r, full)),
+                essence: (r.state == State::Special).then(|| essences_for(&r.key, p).first().map(|e| e.essence.clone())).flatten(),
+                addable: fits && hand(r.side, part_is_bone(&part)) && (r.data.is_some() || r.tiers.iter().filter(|t| !t.too_high).count() == 1),
+                removable: r.state == State::On && own.is_some_and(|m| !m.fractured),
+                faded: whole && faded(&part),
+                clashes, part, of: r,
+            }
+        };
+        let list = |g: Gen| {
+            let from = &rows[g];
+            let mut order: Vec<usize> = (0..from.len()).collect();
+            // One steady order, by spawn weight, whatever is held; those only an essence gives come last.
+            let last = |r: &ModRow| r.key.contains("|essence|");
+            order.sort_by(|a, b| last(&from[*a]).cmp(&last(&from[*b])).then_with(|| from[*b].weight.total_cmp(&from[*a].weight)));
+            List {
+                columns: columns(from.iter()), chance: chance[g],
+                rows: order.into_iter().map(|at| {
+                    let r = from[at].clone();
+                    let part = if r.state == State::Blocked && r.lock == Some(Lock::Full) { Part::Full(g) } else { Part::Mods(g, r.state) };
+                    row(r, clashes(from, at).into_iter().map(|c| from[c].key.clone()).collect(), part, true)
+                }).filter(|r| !narrow || focus.as_ref().is_some_and(|f| f.contains(&r.part))).collect(),
+            }
+        };
+        let lists = sides(list);
+        let mods = !stacked && view == View::Mods;
+        // The lord an omen names for the bone in hand: only that one's mods are listed.
+        let lord = f.pick.as_ref().filter(|x| f.held && x.action.op == Op::Desecrate).and_then(|x| x.omens.iter().find_map(|o| o.lord));
+        let bones = sides(|g| if mods { bone_rows(i, p, g).into_iter().filter(|r| lord.is_none() || r.lord == lord).map(|r| row(r, vec![], Part::Bones(g), false)).collect() } else { vec![] });
+        let unlocked = sides(|g| if !mods { vec![] } else {
+            pool_rows(i, p, g).into_iter().map(|(name, rows)| {
+                let rune = runes.iter().find(|r| r.effect.unlocks.as_deref() == Some(&*name)).map(|r| r.name.clone());
+                let part = Part::Pool(g, name.clone());
+                let genesis = name.strip_prefix("Genesis ").filter(|k| !k.contains(' '));
+                Unlocked {
+                    note: match (&genesis, &rune) {
+                        (Some(_), _) => "birthed by the Genesis Tree".into(),
+                        (_, Some(r)) if i.runes.contains(r) => format!("{r} is socketed"),
+                        (_, Some(r)) => format!("with {r} socketed"),
+                        _ => format!("with a rune that unlocks {name}"),
+                    },
+                    help: match genesis {
+                        Some(k) => format!("Only on a Ring or Belt the Genesis Tree births, with a node that says “Birthed Items can roll additional {k}-related Modifiers” (or always have one). The game gives each the same weight."),
+                        None => format!("Only with a rune that says “Can roll {name} modifiers” in a socket. The game gives each the same weight."),
+                    },
+                    rows: rows.into_iter().map(|r| row(r, vec![], part.clone(), false)).collect(),
+                    part, name, rune,
+                }
+            }).collect()
+        });
+
+        let rail: Vec<Orb> = rail_for(i, all).into_iter().map(|a| {
+            let now = (f.grade_of)(a);
+            let done = |a: &Action| outcome(i, p, a, &[]);
+            Orb {
+                id: a.id.clone(), now, mark: grade_mark(now).into(),
+                grades: grades(a, all).into_iter().map(|x| Grade {
+                    id: x.id.clone(), mark: grade_mark(x).into(),
+                    title: match x.min_level { Some(l) => format!("{}: modifiers of level {l} or more", x.name), None => x.name.to_string() },
+                    empty: x.min_level.is_some() && matches!(x.op, Op::Add | Op::Swap | Op::Reroll) && { let o = done(x); o.ok() && o.can_add().next().is_none() },
+                }).collect(),
+                on: essence.is_none() && action.is_some_and(|x| x.family() == a.family()),
+                usable: done(now).ok(),
+            }
+        }).collect();
+        let grade = match action {
+            Some(a) if grades(a, all).iter().any(|g| g.id == a.id) => grade_mark(a).into(),
+            Some(Action { min_level: Some(l), .. }) => format!("L{l}"),
+            _ => String::new(),
+        };
+
+        let takes = |e: &Essence| essence_outcome(i, p, e, &essence_action(e, i.game), &[]).ok();
+        let grid = !i.corrupted && !stacked;
+        let mut essences: Vec<(Essence, bool)> = p.essences.iter().map(|e| (e.clone(), grid && takes(e))).collect();
+        essences.sort_by(|a, b| by_name(&a.0.family, &b.0.family).then_with(|| b.0.level.cmp(&a.0.level)).then_with(|| by_name(&a.0.essence, &b.0.essence)));
+        // The held one, else the best this item takes.
+        let essence_icon = essence.filter(|e| e.emotion.is_none()).map(|e| e.essence.clone())
+            .or_else(|| { let mut best: Vec<_> = essences.iter().filter(|e| !e.0.alloy).collect(); best.sort_by_key(|e| std::cmp::Reverse(e.0.level)); best.iter().find(|e| e.1).map(|e| e.0.essence.clone()) })
+            .or_else(|| essences.iter().find(|e| !e.0.alloy).map(|e| e.0.essence.clone()))
+            .unwrap_or_else(|| "Essence of Greed".into());
+        let emotions = if !grid || f.brings.emotions.is_empty() { vec![] } else {
+            emotion_sides(&f.brings.emotions).into_iter().map(|(g, rows)| (g, rows.into_iter().map(|r| {
+                let ok = match g { Some(g) => r.only(g).held(None), None => r.held(None) }.is_some_and(|e| takes(&e));
+                (r, ok)
+            }).collect())).collect()
+        };
+
+        let shape = shape_of(i, f.brings, f.special);
+        let with = With { enchants: &f.brings.enchants, shape: &shape, special: f.special, implicits: &f.implicits };
+        let well = i.mods.iter().position(|m| m.unrevealed).filter(|_| !i.corrupted).map(|v| {
+            let m = &i.mods[v];
+            let from = well_choices(i, p, v);
+            let normal = from.iter().filter(|c| is_normal(p, c)).count();
+            let said = format!("{} desecrated{} mods{}", from.len() - normal, if normal > 0 { format!(" and {normal} own") } else { String::new() }, m.veil.as_ref().and_then(|v| v.lord).map_or(String::new(), |l| format!(" ({l} only)")));
+            let text = match &f.well {
+                _ if from.is_empty() => "Nothing in the data fits this unrevealed modifier.".into(),
+                Some(w) => format!("Keep one. From {said}, each as likely (odds unpublished).{}", if w.draws > 1 { format!(" Rerolled {}×; the game allows one.", w.draws - 1) } else { String::new() }),
+                None => format!("This {} comes from {said}.", m.side.word()),
+            };
+            Well { text, any: !from.is_empty(), shown: f.well }
+        });
+        let numbers = |i: &CraftItem| f.base.numbers.with(i, &stat_lines(i, &runes, None));
+
+        Bench {
+            rev: f.rev, run: f.run, steps: f.steps.to_vec(), at: f.at,
+            numbers: numbers(i), numbers_before: f.before.as_deref().map(numbers).unwrap_or_default(), numbers_bare: f.base.numbers.bare(),
+            transform: transforms(&i.runes, &runes),
+            implicits: i.implicits.clone().unwrap_or_else(|| implicit_lines(&f.base.copy, false)),
+            can_reset: f.can_reset, has_quality: f.base.numbers.weapon.is_some() || f.base.numbers.defence.is_some(),
+            can_use: out.as_ref().is_some_and(|o| usable(i, &o.action, o)),
+            omens: action.map_or(vec![], |a| omens_of(a).map(|o| (o, f.omens_on.iter().any(|n| n == o.name))).collect()),
+            slots: sides(|g| Slots { used: use_[g], limit: lim[g] }), free: room,
+            odds_unknown: !p.weighted() && !out.as_ref().is_some_and(Outcome::has_chances),
+            blood: if mods { f.blood.to_vec() } else { vec![] },
+            vial: action.filter(|a| a.mark == Some(Mark::Blood)).and_then(|a| a.vial),
+            blocks: if stacked { unique_blocks(i, &with) } else { vec![] },
+            corrupting: corrupting(op, i, &with),
+            marks: if i.corrupted { vec![] } else { i.mods.iter().filter_map(|m| m.mark.as_ref()).map(mark_label).collect() },
+            anoint: takes_anoint(&i.class).then(|| Anoint { recipes: f.recipes, refusal: refusal(i) }),
+            essences: if grid { essences } else { vec![] },
+            before: f.before, base: f.base.clone(), held: f.held, pick: f.pick, outcome: out,
+            view, lists, bones, unlocked, rolls, grade, rail, lit, focus, narrow, well, essence_icon, emotions, runes, pool, item,
+        }
+    }
+}
+fn part_is_bone(p: &Part) -> bool { matches!(p, Part::Bones(_)) }

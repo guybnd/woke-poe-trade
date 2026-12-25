@@ -1,0 +1,47 @@
+//! The rail of currencies: which ones the item takes, their grades, and which omens
+//! go together.
+use crate::actions::{Action, Omen, Op};
+use crate::item::CraftItem;
+use crate::text::re;
+
+/// The orbs this item takes, one for each currency (its grades sit under it).
+pub fn rail_for<'a>(i: &CraftItem, actions: &'a [Action]) -> Vec<&'a Action> {
+    actions.iter().filter(|a| {
+        if (a.id.contains(':') && a.op != Op::Desecrate) || !a.takes.contains(&i.rarity) { return false }
+        let fits = a.classes.is_some_and(|c| c.takes(&i.class));
+        match a.op {
+            // The bone that fits: Gnawed up to item level 64, Preserved above.
+            Op::Desecrate => a.name.starts_with(if i.level <= 64 { "Gnawed" } else { "Preserved" }) && fits,
+            Op::Architect => i.corrupted,
+            Op::Cultivate | Op::Sacrifice => i.corrupted && (a.classes.is_none() || fits),
+            // The metal, hide or gold for this gear (Crimson ones up to item level 35), its Bloodvials.
+            Op::Forgemark => !i.corrupted && fits && a.max_level.is_none_or(|m| i.level <= m),
+            _ => true,
+        }
+    }).collect()
+}
+/// A currency's grades: Normal, Greater, Perfect; a bone's Gnawed, Preserved, Ancient.
+pub fn grades<'a>(a: &Action, actions: &'a [Action]) -> Vec<&'a Action> {
+    actions.iter().filter(|x| if a.op == Op::Desecrate { x.op == Op::Desecrate && x.classes == a.classes } else { x.id.split(':').next() == Some(&a.id) }).collect()
+}
+/// A grade as the game counts them, in the orb's corner: I, II, III; a bone's first letter.
+pub fn grade_mark(a: &Action) -> &str {
+    if a.op == Op::Desecrate { a.name.get(..1).unwrap_or("") } else if a.id.ends_with(":greater") { "II" } else if a.id.ends_with(":perfect") { "III" } else { "I" }
+}
+/// A currency's name where room is short: "Chaos", "essence", "Greed".
+pub fn short_name(a: &Action) -> String {
+    if &*a.id == "emotion" { return re!(r"^(?:Ancient )?(?:Diluted |Concentrated |Potent )?Liquid ").replace(&a.name, "").into_owned() }
+    match a.op {
+        Op::Essence => if a.name.ends_with(" Alloy") { "alloy" } else { "essence" }.into(),
+        Op::Desecrate => a.name.to_string(),
+        _ => { let n = a.name.strip_prefix("Orb of ").unwrap_or(&a.name); n.strip_suffix(" Orb").unwrap_or(n).into() }
+    }
+}
+/// The omens on after a click on one. Those that pull the same way don't stack: Sinistral and
+/// Dextral, two counts, two lords.
+pub fn toggled(on: &[String], name: &str, omens: &[Omen]) -> Vec<String> {
+    let find = |n: &str| omens.iter().find(|o| o.name == n);
+    let rest = on.iter().filter(|n| *n != name).cloned();
+    let Some(omen) = find(name).filter(|_| !on.iter().any(|n| n == name)) else { return rest.collect() };
+    rest.filter(|n| find(n).is_none_or(|o| !((o.side.is_some() && omen.side.is_some()) || (o.count.is_some() && omen.count.is_some()) || (o.most.is_some() && omen.most.is_some()) || (o.lord.is_some() && omen.lord.is_some())))).chain([name.to_owned()]).collect()
+}
