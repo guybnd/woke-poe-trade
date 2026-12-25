@@ -185,7 +185,7 @@ impl Numbers {
 #[derive(Debug, PartialEq)]
 pub struct Gives<'a> { /** The least and most level. */ pub level: Option<(u32, u32)>, /** From the skill's name on. */ pub rest: &'a str, /** It's a support. */ pub supports: bool }
 pub fn gives(line: &str) -> Option<Gives<'_>> {
-    if let Some(c) = re!(r"^(.*?\b)Level (?:(\d+)|\((\d+)-(\d+)\)) (.+)$").captures(line) {
+    if let Some(c) = re!(r"^(.*?\b)[Ll]evel (?:(\d+)|\((\d+)-(\d+)\)) (.+)$").captures(line) {
         let n = |i: usize| c.get(i).and_then(|m| m.as_str().parse::<u32>().ok());
         let before = c.get(1)?.as_str().trim_end();
         let supports = before.ends_with("upported by");
@@ -233,6 +233,7 @@ mod tests {
         assert_eq!(gives("Trigger Level 20 Spectral Spirits when Equipped"), Some(Gives { level: Some((20, 20)), rest: "Spectral Spirits when Equipped", supports: false }));
         assert_eq!(gives("Grants Skill: Level (1-20) Fireball"), Some(Gives { level: Some((1, 20)), rest: "Fireball", supports: false }));
         assert_eq!(gives("Socketed Gems are Supported by Level 10 Fork"), Some(Gives { level: Some((10, 10)), rest: "Fork", supports: true }));
+        assert_eq!(gives("Skills Socketed in your Boots are Supported by level 20 Trap"), Some(Gives { level: Some((20, 20)), rest: "Trap", supports: true }));
         assert_eq!(gives("Trigger Decompose every 1.2 metres travelled").map(|g| g.rest), Some("Decompose every 1.2 metres travelled"));
         assert_eq!(gives("+2 to Level of all Fire Skill Gems"), None);
         assert_eq!(gives("+(50-70) to maximum Life"), None);

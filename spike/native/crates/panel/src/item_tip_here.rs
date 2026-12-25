@@ -61,7 +61,7 @@ pub fn granted(line: &str, poe2: bool) -> Option<Granted> {
 pub fn skill_card(g: &Granted, window: &mut Window, cx: &mut App) -> Option<AnyView> {
     let view = if g.poe2 {
         let level = g.level.map(|l| json!([{ "name": "Level", "values": [[l.1.to_string(), 0]] }]));
-        cx.new_opt(gem::GemView::read(&json!({ "frameType": 4, "typeLine": g.of, "properties": level }), window))?
+        cx.new_opt(gem::GemView::read(&json!({ "frameType": 4, "typeLine": g.of, "properties": level, "given": true }), window))?
     } else { named::skill_by_name(g, window, cx)? };
     Some(wrap(view, g.poe2, cx))
 }
@@ -222,6 +222,7 @@ mod tests {
         assert_eq!((g.name.as_str(), g.of.as_str(), g.level), ("Spell Echo", "Spell Echo Support", Some((1, 10))));
         assert_eq!(granted("25% chance to Trigger Level 10 Summon Raging Spirit on Kill", false).unwrap().of, "Summon Raging Spirit");
         assert_eq!(granted("Trigger Decompose every 1.2 metres travelled", true).unwrap().of, "Decompose");
+        assert_eq!(granted("Skills Socketed in your Boots are Supported by level 20 Trap", false).unwrap().of, "Trap Support");
         assert!(granted("Grants 44 Life per Enemy Hit", false).is_none() && granted("Trigger Curtain Call when your Marks Activate", true).is_none());
     }
 }
