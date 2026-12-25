@@ -30,6 +30,8 @@ struct Drop {
     m: Vec<String>,
     #[serde(default)]
     s: Vec<String>,
+    /// The lowest area level.
+    l: Option<u32>,
     w: Option<f64>,
     x: Option<u8>,
 }
@@ -55,6 +57,7 @@ pub struct DropFacts {
     pub other: Vec<String>,
     /// One in this many Stacked Decks.
     pub one_in: Option<f64>,
+    pub level: Option<u32>,
     pub disabled: bool,
 }
 
@@ -75,7 +78,7 @@ impl CardDrops {
             DropMap { name: m.clone(), tier: self.tier(m), one_in: cards.get(card).map(|w| js::round(total / w).max(1.)) }
         }).collect();
         maps.sort_by(|a, b| a.one_in.unwrap_or(f64::INFINITY).total_cmp(&b.one_in.unwrap_or(f64::INFINITY)));
-        Some(DropFacts { maps, other: e.s.clone(), one_in: e.w.filter(|w| *w > 0.), disabled: e.x.is_some() })
+        Some(DropFacts { maps, other: e.s.clone(), one_in: e.w.filter(|w| *w > 0.), level: e.l.filter(|l| *l > 0), disabled: e.x.is_some() })
     }
 
     /// Every map with cards of its own.
