@@ -30,7 +30,7 @@ export function withStartMemory (wasm: Uint8Array, bytes: number): Uint8Array {
     let pages = Math.ceil(bytes / PAGE)
     // Written over the old number, so in as many bytes.
     if (memories !== 1 || !(pages < now) || !(most > now)) return wasm
-    const out = wasm.slice()
+    const out = new Uint8Array(wasm) // a copy, of a Buffer too
     let i = from
     for (; wasm[i] >= 0x80; i++, pages = pages >>> 7) out[i] = (pages & 0x7f) | 0x80
     out[i] = pages & 0x7f

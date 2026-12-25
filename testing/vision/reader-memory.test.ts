@@ -73,7 +73,7 @@ describe('withStartMemory', () => {
   }
 
   it('starts with what is asked for and leaves the file handed in alone', async () => {
-    const file = wasm(1, 0x80, 0x20, 0x80, 0x80, 2) // 256 MB, at most 2 GB
+    const file = Buffer.from(wasm(1, 0x80, 0x20, 0x80, 0x80, 2)) // 256 MB, at most 2 GB
     expect(await start(file)).toBe(256)
     expect(await start(withStartMemory(file, 32 * MB))).toBe(32)
     expect(await start(withStartMemory(file, 1 * MB))).toBe(1) // fewer digits than the old number

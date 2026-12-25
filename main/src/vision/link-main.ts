@@ -8,7 +8,7 @@ import { ocrDir } from '../woke/ocr-dir'
 import { perfTime } from '../woke/perf'
 
 export class OcrWorker {
-  // woke: how many are loaded now (each holds about 100 MB); for the perf tests.
+  // woke: how many are loaded now (each holds about 80 MB); for the perf tests.
   static live = 0
 
   // woke: the installer ships the OCR files; the config folder copy still wins.

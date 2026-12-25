@@ -6,7 +6,7 @@
       <span>Hotkey: read every essence on screen once</span>
       <w-hotkey-cell v-model="onceHotkey" />
     </div>
-    <WToggle v-model="autoInMaps">Start in maps: scan by itself in every map, stop in town and hideout. Uses about 100 MB more memory while in maps.</WToggle>
+    <WToggle v-model="autoInMaps">Start in maps: scan by itself in every map, stop in town and hideout. Uses about 80 MB more memory while in maps.</WToggle>
     <WToggle v-model="iconWhenOff">In maps, show the dock icon while the scan is off (click it to start)</WToggle>
     <div>
       <div class="mb-1">Corrupt when the monolith holds any of these</div>

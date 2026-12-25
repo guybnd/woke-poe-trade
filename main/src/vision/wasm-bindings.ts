@@ -53,6 +53,7 @@ export function loadModelData (data: Uint8Array, name: string) {
 
 export function ocrSetImage (data: Uint8Array, width: number, height: number, bpp: number) {
   const imgPtr = tessModule._malloc(data.byteLength)
+  if (!imgPtr) throw new Error('Not enough memory to read the picture.')
   tessModule.HEAPU8.set(data, imgPtr)
   if (bpp === 0) {
     tessApi.SetImage(imgPtr, width, height, 0, Math.ceil(width / 8))

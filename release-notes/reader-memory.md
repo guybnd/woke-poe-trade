@@ -1,1 +1,1 @@
-- Essence scan and Expedition Solver: opening one of them takes about 220 MB less memory. The text reader they load now takes only what it uses.
+- Essence scan and Expedition Solver: their text reader sets aside about 220 MB less of your PC's memory.

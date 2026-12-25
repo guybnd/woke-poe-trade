@@ -165,7 +165,7 @@ async function readScanModel (): Promise<Uint8Array | null> {
 }
 
 // One OCR worker shared by all scan modes (each would load tesseract).
-// It holds 50 to 80 MB, so it's shut down once no scan has run for a while.
+// It holds about 80 MB, so it's shut down once no scan has run for a while.
 // Long enough that a read key pressed now and then finds it warm.
 const WORKER_IDLE_MS = 10 * 60 * 1000
 let sharedWorker: Promise<OcrWorker> | null = null
