@@ -137,6 +137,8 @@ impl<F: Feature> Cx<F> {
     /// A web page in the player's own browser; nothing but http and https opens.
     pub fn link(&self, url: &str) { self.app.link(url) }
     pub fn alert(&self, title: &str, body: &str) { self.app.alert(title, body) }
+    /// Something over the game: `App::over`.
+    pub fn over(&self, what: Value) { self.app.over(what) }
     pub fn tell_page(&self, topic: &str, data: Value) { self.app.tell_page(topic, data) }
     pub fn log(&self, line: &str) { self.app.log(line) }
 }

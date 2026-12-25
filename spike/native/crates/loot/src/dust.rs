@@ -16,7 +16,6 @@ pub struct Table {
     /// Bases with a unique that gives no dust.
     without: Vec<Str>,
 }
-const GONE: [&str; 7] = ["Curio of Consumption", "Curio of Absorption", "Curio of Potential", "Curio of Decay", "Deshret's Vise", "Titucus Span", "Hellbringer"];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -44,8 +43,7 @@ impl Table {
             let r: Raw = serde_json::from_str(line).map_err(std::io::Error::other)?;
             let Some(u) = r.unique.filter(|_| !r.gone) else { continue };
             let n = &*r.ref_name;
-            let piece = ["First", "Second", "Third", "Fourth"].iter().any(|k| n.strip_prefix(k).is_some_and(|r| r.starts_with(" Piece of ")));
-            match u.disenchant_value.filter(|d| *d > 0.0 && !piece && !GONE.contains(&n)) {
+            match woke_net::dust::taken(n, u.disenchant_value) {
                 Some(d) => t.uniques.push((Str::from(n), Str::from(&*u.base), d)),
                 None if !n.starts_with("Replica ") => t.without.push(Str::from(&*u.base)),
                 None => {}
@@ -64,20 +62,13 @@ impl Table {
         }
         let mut by_base: IndexMap<&Str, bool> = self.without.iter().map(|b| (b, false)).collect();
         for (name, base, dust) in &self.uniques {
-            let ok = cheapest.get(name).is_some_and(|p| !p.thin() && dust_at(*dust, DUST_ILVL as f64) / p.chaos >= line);
+            let ok = cheapest.get(name).is_some_and(|p| !p.thin() && woke_net::dust::dust(*dust, DUST_ILVL as f64, 0.) / p.chaos >= line);
             *by_base.entry(base).or_insert(true) &= ok;
         }
         let mut out: Vec<Str> = by_base.into_iter().filter(|x| x.1).map(|x| x.0.clone()).collect();
         js::sort_locale(&mut out);
         out
     }
-}
-/// A unique's dust at an item level, with no quality or influence.
-pub fn dust_at(base: f64, ilvl: f64) -> f64 {
-    let ilvl = ilvl.clamp(46.0, 84.0);
-    let to68 = ilvl.min(68.0) - 46.0;
-    let sum = 50.0 + 2.0 * to68 + (3.0 * to68 / 11.0).floor() + 25.0 * (ilvl.max(68.0) - 68.0);
-    (base * 5.0 * sum).floor()
 }
 /// A plain unique's price: no 5- or 6-link, relic or Foulborn copy.
 fn priced(p: &Price) -> bool {
