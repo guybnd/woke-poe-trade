@@ -68,6 +68,7 @@ mod folds;
 pub mod scroll_keys;
 pub mod select;
 mod moves;
+mod wheel;
 mod outline;
 mod tips;
 mod zoom;

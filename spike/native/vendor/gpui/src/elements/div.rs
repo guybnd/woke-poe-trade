@@ -2277,6 +2277,8 @@ pub struct Interactivity {
     pub(crate) mouse_exit_listeners: Vec<MouseExitListener>,
     pub(crate) file_drop_exit_listeners: Vec<FileDropExitListener>,
     pub(crate) bar: Option<crate::bars::Bar>,
+    /// It's on its way to where it was scrolled.
+    pub(crate) glided: Option<crate::wheel::Glided>,
     pub(crate) scroll_listeners: Vec<ScrollListener>,
     pub(crate) pinch_listeners: Vec<PinchListener>,
     pub(crate) back_gesture_listeners: Vec<BackGestureListener>,
@@ -2538,9 +2540,13 @@ impl Interactivity {
                             {
                                 window.tips_scrolled(cx);
                             }
+                            self.glided = self.scroll_offset.as_ref().and_then(|o| crate::wheel::glided(&crate::scroll_keys::Of::of(o), window, cx));
                             let result = window.with_element_opacity(style.opacity, |window| {
                                 let _told = crate::cut_off::told(self.tooltip_builder.is_some());
-                                f(&style, scroll_offset, hitbox, window, cx)
+                                let glided = self.glided.take();
+                                let result = window.reaching(glided.as_ref(), |window| f(&style, scroll_offset, hitbox, window, cx));
+                                self.glided = glided;
+                                result
                             });
                             if let Some(element_state) = element_state.as_mut()
                                 && self.scroll_offset.is_some()
@@ -2808,7 +2814,8 @@ impl Interactivity {
                                             }
                                         }
 
-                                        f(&style, window, cx);
+                                        let glided = self.glided.take();
+                                        window.gliding(glided.as_ref(), |window| f(&style, window, cx));
                                         if let Some(bar) = self.bar.take()
                                             && let Some(scroll) = &self.scroll_offset
                                         {
@@ -3552,14 +3559,16 @@ impl Interactivity {
             let overflow = style.overflow;
             let allow_concurrent_scroll = style.allow_concurrent_scroll;
             let restrict_scroll_to_axis = style.restrict_scroll_to_axis;
-            let line_height = window.line_height();
+            let size = hitbox.bounds.size;
+            let most = self.scroll_most(hitbox.bounds, style, window);
             let hitbox = hitbox.clone();
             let current_view = window.current_view();
+            let of = crate::scroll_keys::Of::of(&scroll_offset);
             window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
                 if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
                     let mut scroll_offset = scroll_offset.borrow_mut();
                     let old_scroll_offset = *scroll_offset;
-                    let mut delta = event.delta.pixel_delta(line_height);
+                    let (mut delta, glides) = crate::wheel::far(&event.delta, size.height);
 
                     if restrict_scroll_to_axis
                         && event.delta.precise()
@@ -3597,8 +3606,20 @@ impl Interactivity {
                     }
                     scroll_offset.y += delta_y;
                     scroll_offset.x += delta_x;
+                    // No further than its end, which is where it glides to.
+                    if !delta_y.is_zero() {
+                        scroll_offset.y = scroll_offset.y.clamp(-most.y, px(0.));
+                    }
+                    if !delta_x.is_zero() {
+                        scroll_offset.x = scroll_offset.x.clamp(-most.x, px(0.));
+                    }
                     if *scroll_offset != old_scroll_offset {
                         crate::scroll_keys::moved();
+                        let by = *scroll_offset - old_scroll_offset;
+                        drop(scroll_offset);
+                        if glides {
+                            crate::wheel::went(&of, by, size, crate::wheel::How::Wheel, window, cx);
+                        }
                         cx.notify(current_view);
                     }
                 }
@@ -4579,6 +4600,15 @@ impl ScrollHandle {
     /// Get the current scroll offset.
     pub fn offset(&self) -> Point<Pixels> {
         *self.0.borrow().offset.borrow()
+    }
+
+    /// Not in the published crate: where the first and the last of it lie that are seen, or will be on its way
+    /// to where it was scrolled. From its top; for one that draws only those.
+    pub fn in_reach(&self, cx: &App) -> (Pixels, Pixels) {
+        let state = self.0.borrow();
+        let left = crate::wheel::left(&crate::scroll_keys::Of::of(&state.offset), cx).y;
+        let top = -state.offset.borrow().y;
+        (top - left.max(px(0.)), top + state.bounds.size.height + (-left).max(px(0.)))
     }
 
     /// Get the maximum scroll offset.

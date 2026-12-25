@@ -21,12 +21,35 @@ pub(crate) const EVERY: Duration = Duration::from_millis(12);
 /// The first frame isn't the start itself, with nothing to be seen, but this far on.
 const AHEAD: Duration = Duration::from_millis(8);
 
+#[derive(Clone, Copy)]
+enum Ease {
+    By(fn(f32) -> f32),
+    /// Chromium's for what scrolls: CSS's `ease-in-out`, but as fast at first as this.
+    On(f32),
+}
+impl Ease {
+    fn at(&self, x: f32) -> f32 {
+        match self {
+            Ease::By(f) => f(x),
+            // Not past its end, whatever it was on.
+            Ease::On(slope) => bezier(0.42, 0.42 * slope, 0.58, 1., x).clamp(0., 1.),
+        }
+    }
+    /// How fast it is there.
+    fn slope(&self, x: f32) -> f32 {
+        let Ease::On(slope) = self else { return 1. };
+        let t = bezier_part(0.42, 0.58, x);
+        let turn = |a: f32, b: f32| 3. * a * (1. - t) * (1. - t) + 6. * (b - a) * t * (1. - t) + 3. * (1. - b) * t * t;
+        turn(0.42 * slope, 1.) / turn(0.42, 0.58).max(1e-4)
+    }
+}
+
 /// A movement that runs once. Its clock starts with the first frame that is shown.
 #[derive(Clone)]
 pub struct Moving(Rc<Of>);
 struct Of {
     /// From how far off it comes, and in what time.
-    slide: Option<(Point<Pixels>, Duration, fn(f32) -> f32)>,
+    slide: Option<(Point<Pixels>, Duration, Ease)>,
     /// How wide it is at first, against what it is in the end, from its left side on. Boxes and their shadows only.
     wide: f32,
     /// How much of it is seen, at first and at last.
@@ -50,12 +73,28 @@ impl Moving {
     }
     /// It comes from `from` its place.
     pub fn slide(self, from: Point<Pixels>, takes: Duration, ease: fn(f32) -> f32) -> Moving {
-        self.with(|of| of.slide = Some((from, takes, ease)))
+        self.with(|of| of.slide = Some((from, takes, Ease::By(ease))))
+    }
+    /// The same for what scrolls, already as fast as this: the whole way in the whole time is 1.
+    pub(crate) fn slide_on(self, from: Point<Pixels>, takes: Duration, slope: f32) -> Moving {
+        self.with(|of| of.slide = Some((from, takes, Ease::On(slope))))
+    }
+    /// It doesn't wait for its first frame.
+    pub(crate) fn begin_at(&self, now: Instant) {
+        self.0.began.set(Some(now));
+    }
+    pub(crate) fn off_at(&self, now: Instant) -> f32 {
+        self.at(now).0
+    }
+    /// How fast it slides, against the whole way in the whole time.
+    pub(crate) fn slope(&self, now: Instant) -> f32 {
+        let (Some(began), Some((_, takes, ease))) = (self.0.began.get(), self.0.slide) else { return 0. };
+        ease.slope((now.saturating_duration_since(began).as_secs_f32() / takes.as_secs_f32()).min(1.))
     }
     /// It comes from `from` to `to`, two places on one plane, and grows or shrinks sideways to it. For plain boxes.
     pub fn glide(self, from: Bounds<Pixels>, to: Bounds<Pixels>, takes: Duration, ease: fn(f32) -> f32) -> Moving {
         self.with(|of| {
-            of.slide = Some((from.origin - to.origin, takes, ease));
+            of.slide = Some((from.origin - to.origin, takes, Ease::By(ease)));
             of.wide = if to.size.width > px(0.) { from.size.width / to.size.width } else { 1. };
         })
     }
@@ -70,7 +109,7 @@ impl Moving {
     fn takes(&self) -> Duration {
         self.0.slide.map_or(Duration::ZERO, |s| s.1).max(self.0.fade.map_or(Duration::ZERO, |f| f.2))
     }
-    fn is_over(&self, now: Instant) -> bool {
+    pub(crate) fn is_over(&self, now: Instant) -> bool {
         self.0.began.get().is_some_and(|began| now.saturating_duration_since(began) >= self.takes())
     }
     /// It came to its end.
@@ -85,11 +124,11 @@ impl Moving {
             began
         });
         let gone = now.saturating_duration_since(began);
-        let part = |takes: Duration, ease: fn(f32) -> f32| {
-            if gone >= takes { 1. } else { ease(gone.as_secs_f32() / takes.as_secs_f32()) }
+        let part = |takes: Duration, ease: Ease| {
+            if gone >= takes { 1. } else { ease.at(gone.as_secs_f32() / takes.as_secs_f32()) }
         };
         let off = self.0.slide.map_or(0., |(_, takes, ease)| 1. - part(takes, ease));
-        let seen = self.0.fade.map_or(1., |(from, to, takes, ease)| from + (to - from) * part(takes, ease));
+        let seen = self.0.fade.map_or(1., |(from, to, takes, ease)| from + (to - from) * part(takes, Ease::By(ease)));
         (off, seen, gone < self.takes())
     }
 }
@@ -103,6 +142,8 @@ pub(crate) struct Group {
     from: Point<f32>,
     /// It isn't seen outside of this.
     within: Option<Bounds<ScaledPixels>>,
+    /// Not when it's there either.
+    always: bool,
     /// Where it's wider or narrower from.
     left: f32,
     /// So much of `within` isn't open yet, at its foot.
@@ -117,13 +158,21 @@ impl Group {
         self.outer
     }
     pub fn new(of: Moving, outer: u16) -> Group {
-        Group { of, from: point(0., 0.), within: None, left: 0., shut: 0., low: 0., outer }
+        Group { of, from: point(0., 0.), within: None, always: false, left: 0., shut: 0., low: 0., outer }
     }
     pub fn from(self, down: f32) -> Group {
         Group { from: point(0., down), ..self }
     }
     pub fn within(self, within: Bounds<ScaledPixels>, shut: f32) -> Group {
         Group { within: Some(within), shut, ..self }
+    }
+    pub fn always_within(self, within: Bounds<ScaledPixels>) -> Group {
+        Group { within: Some(within), always: true, ..self }
+    }
+    /// From as far off as its movement says.
+    pub fn slides(self, scale: f32) -> Group {
+        let from = self.of.0.slide.map_or(point(0., 0.), |(from, ..)| point(f32::from(from.x) * scale, f32::from(from.y) * scale));
+        Group { from, ..self }
     }
     pub fn low(self, low: f32) -> Group {
         Group { low, ..self }
@@ -134,7 +183,7 @@ impl Group {
     }
     /// The same in another scene.
     pub fn again(&self, outer: u16) -> Group {
-        Group { of: self.of.clone(), from: self.from, within: self.within, left: self.left, shut: self.shut, low: self.low, outer }
+        Group { of: self.of.clone(), from: self.from, within: self.within, always: self.always, left: self.left, shut: self.shut, low: self.low, outer }
     }
 }
 /// The movements of a scene.
@@ -144,12 +193,15 @@ pub(crate) struct Groups {
     open: Vec<u16>,
     /// At least one goes on.
     pub going: bool,
+    /// When they were last put where they are.
+    pub shown: Option<Instant>,
 }
 impl Groups {
     pub fn clear(&mut self) {
         self.all.clear();
         self.open.clear();
         self.going = false;
+        self.shown = None;
     }
     pub fn now(&self) -> u16 {
         self.open.last().copied().unwrap_or(STILL)
@@ -204,11 +256,12 @@ impl Groups {
     /// Where each has its shapes now.
     pub fn poses(&mut self, now: Instant) -> Vec<Pose> {
         self.going = false;
+        self.shown = Some(now);
         self.all.iter().map(|g| {
             let (off, seen, goes) = g.of.at(now);
             self.going |= goes;
             let wide = (g.of.0.wide != 1. && goes).then(|| (g.left, 1. + (g.of.0.wide - 1.) * off));
-            Pose { wide, by: point((g.from.x * off).round(), (g.from.y * off).round()), seen, low: (g.low * off).round(), outer: g.outer, within: g.within.filter(|_| goes).map(|mut within| {
+            Pose { wide, by: point((g.from.x * off).round(), (g.from.y * off).round()), seen, low: (g.low * off).round(), outer: g.outer, within: g.within.filter(|_| goes || g.always).map(|mut within| {
                 within.size.height.0 -= (g.shut * off).round();
                 within
             }) }
@@ -264,7 +317,6 @@ pub(crate) struct Kept {
 impl Window {
     fn begin_moving(&mut self, moving: &Moving, within: Option<Bounds<Pixels>>) {
         let scale = self.scale_factor();
-        let from = moving.0.slide.map_or(point(0., 0.), |(from, ..)| point(f32::from(from.x) * scale, f32::from(from.y) * scale));
         let within = within.map(|within| {
             let mut within = within.scale(scale);
             // Only its sides: down it's as long as what is in it.
@@ -272,7 +324,7 @@ impl Window {
             within
         });
         let outer = self.next_frame.scene.groups.now();
-        let group = Group { from, within, ..Group::new(moving.clone(), outer) };
+        let group = Group { within, ..Group::new(moving.clone(), outer).slides(scale) };
         self.next_frame.scene.groups.begin(group);
     }
     /// Paints a part that comes into place, or goes.
@@ -334,15 +386,21 @@ impl Window {
     }
 }
 
-/// CSS's `cubic-bezier(x1, y1, x2, y2)` at `x`.
-pub fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, x: f32) -> f32 {
-    let at = |a: f32, b: f32, t: f32| 3. * a * t * (1. - t) * (1. - t) + 3. * b * t * t * (1. - t) + t * t * t;
+fn bezier_at(a: f32, b: f32, t: f32) -> f32 {
+    3. * a * t * (1. - t) * (1. - t) + 3. * b * t * t * (1. - t) + t * t * t
+}
+/// How far along the curve `x` is.
+fn bezier_part(x1: f32, x2: f32, x: f32) -> f32 {
     let (mut from, mut to) = (0f32, 1f32);
     for _ in 0..14 {
         let half = (from + to) / 2.;
-        if at(x1, x2, half) < x { from = half } else { to = half }
+        if bezier_at(x1, x2, half) < x { from = half } else { to = half }
     }
-    at(y1, y2, (from + to) / 2.)
+    (from + to) / 2.
+}
+/// CSS's `cubic-bezier(x1, y1, x2, y2)` at `x`.
+pub fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, x: f32) -> f32 {
+    bezier_at(y1, y2, bezier_part(x1, x2, x))
 }
 /// As it goes by the clock.
 pub fn evenly(x: f32) -> f32 {

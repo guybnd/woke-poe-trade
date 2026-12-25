@@ -403,8 +403,9 @@ impl Ranks {
         // Only the rows in sight are made; the rest is room.
         let rows = self.view_rows();
         let seen = self.area.get().size.height.max(px(600.));
-        let first = ((f32::from(-self.scroll.offset().y) / ROW).floor().max(0.) as usize).saturating_sub(3).min(rows.len());
-        let last = (first + (f32::from(seen) / ROW) as usize + 8).min(rows.len());
+        let (from, to) = self.scroll.in_reach(cx);
+        let first = ((f32::from(from) / ROW).floor().max(0.) as usize).saturating_sub(3).min(rows.len());
+        let last = (first + (f32::from(seen.max(to - from)) / ROW) as usize + 8).min(rows.len());
         let made: Vec<_> = (first..last).map(|i| self.row(i, &rows[i], window, cx)).collect();
         let (area, more) = (self.area.clone(), self.rows.len().saturating_sub(self.cap));
         let body = div().placed("rows").size_full().overflow_y_scroll().track_scroll(&self.scroll)

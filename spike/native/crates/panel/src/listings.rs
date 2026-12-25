@@ -1050,7 +1050,7 @@ impl Panel {
                 else if let Some(words) = line.row.title(&t.listings[line.row.members[0]]) { d.tooltip(tip(words)) } else { d })
             .children(line.seller.map(|(tone, _)| div().absolute().right_0().top_0().bottom_0().w(px(3.)).bg(tone)))
             .when(woke_net::table::tip::tip_item(&x.listed_item).is_some(), |d| d.on_mouse_down(gpui::MouseButton::Right, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| this.open_item_menu(i, e.position, cx))))
-            .on_mouse_down(gpui::MouseButton::Middle, cx.listener(move |this, _, _, cx| this.copy_whisper(i, cx)))
+            .on_mouse_down(gpui::MouseButton::Middle, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.copy_whisper(i, cx) }))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if let Some(l) = this.listings.as_mut() {
                 if *on { (l.lit, l.over) = (several.then(|| name.clone()), Some(i)) } else {
                     if l.lit.as_ref() == Some(&name) { l.lit = None }

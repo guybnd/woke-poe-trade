@@ -150,7 +150,7 @@ impl Table {
         let (cols, table, tops): (Rc<[Col]>, _, _) = (cols.into(), self.clone(), rows.tops());
         let all = tops[rows.count];
         let inside = canvas(move |b, window: &mut Window, cx: &mut App| {
-            let seen = window.content_mask().bounds;
+            let seen = window.in_reach();
             // A row more at each end, for a quick turn of the wheel.
             let near = one_line();
             let first = tops.partition_point(|y| b.top() + *y + near < seen.top()).saturating_sub(1);
