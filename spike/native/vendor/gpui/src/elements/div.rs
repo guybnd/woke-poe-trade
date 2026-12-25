@@ -825,6 +825,9 @@ pub trait InteractiveElement: Sized {
         self
     }
 
+    /// Not in the published crate: a row, which `Window::arrow_row` goes to. It needs a tab index or a focus handle too.
+    fn arrow_row(mut self) -> Self { self.interactivity().arrow_row = true; self }
+
     /// Set index of the tab stop order, and set this node as a tab stop.
     /// This will default the element to being a tab stop. See [`Self::tab_stop`] for more information.
     /// This should only be used in conjunction with `tab_group`
@@ -2247,6 +2250,8 @@ pub struct Interactivity {
     pub(crate) key_context: Option<KeyContext>,
     pub(crate) focusable: bool,
     pub(crate) tracked_focus_handle: Option<FocusHandle>,
+    /// Not in the published crate: Up and Down go to it, see `Window::arrow_row`.
+    pub(crate) arrow_row: bool,
     pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
     pub(crate) scroll_anchor: Option<ScrollAnchor>,
     pub(crate) scroll_offset: Option<Rc<RefCell<Point<Pixels>>>>,
@@ -2745,7 +2750,9 @@ impl Interactivity {
                                         // to the first item in the whole window instead of its own.
                                         if let Some(focus_handle) = &self.tracked_focus_handle {
                                             window.next_frame.tab_stops.insert(focus_handle);
+                                            if self.arrow_row { crate::scroll_keys::row(focus_handle, bounds, window) }
                                         }
+                                        let mut _inside = None;
                                         if let Some(hitbox) = hitbox {
                                             #[cfg(debug_assertions)]
                                             self.paint_debug_info(
@@ -2777,6 +2784,7 @@ impl Interactivity {
                                                 && style.overflow.y == Overflow::Scroll
                                             {
                                                 let most = self.scroll_most(bounds, &style, window).y;
+                                                _inside = Some(crate::scroll_keys::inside(offset));
                                                 crate::scroll_keys::drawn(offset, hitbox, most, bounds, window);
                                             }
                                             self.paint_mouse_listeners(

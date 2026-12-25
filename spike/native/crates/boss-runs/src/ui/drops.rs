@@ -62,7 +62,7 @@ impl BossRunsWindow {
             .on_click(cx.listener(|this, _, _, cx| { this.tab = Tab::Rates; cx.notify() }));
         let share = if loot > 0. { d.value / loot } else { 0. };
         let known = d.chance.is_some() && d.price.chaos.is_some();
-        line.row(id, named, &self.at.popups, &act, w, cx).gap(px(8.)).min_h(woke_ui::look::row_height()).px(PAD).border_b_1().border_color(ROW_FADE).body(MD)
+        line.row(id, named, &self.at.popups, &act, w, cx).arrow_row().gap(px(8.)).min_h(woke_ui::look::row_height()).px(PAD).border_b_1().border_color(ROW_FADE).body(MD)
             .child(name).child(chance).child(self.drop_price(i, d, line, &act, cx))
             .child(col(COLS[2]).when(out, |d| d.line_through().text_color(DIM)).child(money.show("per-run", known.then_some(d.value), MD)))
             .child(div().flex_none().w(wide(COLS[3])).child(bars::share(share, ACCENT, None)))

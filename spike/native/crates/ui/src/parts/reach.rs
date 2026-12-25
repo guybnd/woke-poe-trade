@@ -4,10 +4,11 @@ use super::On;
 use gpui::{App, Div, ElementId, FocusHandle, KeyDownEvent, SharedString, Stateful, Window, prelude::*};
 use super::look::*;
 
-pub trait ByKey { fn reach(self) -> Self; /** The same for what is only seen with the mouse in its group, or with the keyboard on it. */ fn reach_in(self, group: SharedString) -> Self; fn grip(self, at: &FocusHandle, step: On<f64>) -> Self; }
+pub trait ByKey { fn reach(self) -> Self; /** A row: Up and Down go to it too. */ fn reach_row(self) -> Self; /** The same for what is only seen with the mouse in its group, or with the keyboard on it. */ fn reach_in(self, group: SharedString) -> Self; fn grip(self, at: &FocusHandle, step: On<f64>) -> Self; }
 impl ByKey for Stateful<Div> {
     /// Tab stops here; gpui clicks what has the keyboard on Enter and Space.
     fn reach(self) -> Self { self.tab_index(0).focus_visible(|s| s.shadow(ring(ACCENT))) }
+    fn reach_row(self) -> Self { self.reach().arrow_row() }
     fn reach_in(self, group: SharedString) -> Self { self.tab_index(0).opacity(0.).group_hover(group, |s| s.opacity(1.)).focus_visible(|s| s.opacity(1.).shadow(ring(ACCENT))) }
     /// The arrow keys move it: +1 for right and up, -1 for left and down.
     fn grip(self, at: &FocusHandle, step: On<f64>) -> Self {
@@ -29,6 +30,8 @@ fn arrow(e: &KeyDownEvent) -> Option<f64> {
 }
 /// A box has the keyboard: the keys are its own.
 pub fn typing(window: &Window) -> bool { window.context_stack().iter().any(|c| c.contains("Field")) }
+/// The box with the keyboard has one line of words: Down does nothing in it, and may go to the rows.
+pub fn typing_words(window: &Window) -> bool { typing(window) && !window.context_stack().iter().any(|c| c.contains("Steps") || c.contains("Lines")) }
 /// Tab, or Shift + Tab: the next thing in reach inside `root`, round and round.
 /// The window's other stops (the dock's) are passed over.
 pub fn walk(root: &FocusHandle, back: bool, window: &mut Window, cx: &mut App) {
@@ -36,7 +39,7 @@ pub fn walk(root: &FocusHandle, back: bool, window: &mut Window, cx: &mut App) {
     for _ in 0..4000 {
         if back { window.focus_prev(cx) } else { window.focus_next(cx) }
         if window.focused(cx) == from { break }
-        if root.contains_focused(window, cx) && !root.is_focused(window) { return }
+        if root.contains_focused(window, cx) && !root.is_focused(window) { return window.reveal_row() }
     }
     if !root.contains_focused(window, cx) { window.focus(root, cx) }
 }

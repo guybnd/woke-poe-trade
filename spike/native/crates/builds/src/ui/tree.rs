@@ -155,7 +155,7 @@ impl TreeView {
             let (on_tick, on_pick) = (me.clone(), me.clone());
             let picks: Vec<(usize, SharedString)> = all.iter().enumerate().filter(|(i, _)| *i != at).map(|(i, t)| (i, t.title.clone().into())).collect();
             div().placed("tree-changes").flex().flex_none().items_center().gap(px(6.)).num(SM).text_color(DIM)
-                .child(tick("changes", self.pick.changes, Some(on(move |v: bool, _: &mut Window, cx: &mut App| on_tick.update(cx, |t, cx| { t.pick.changes = v; cx.notify() }))))).child("Changes from")
+                .child(tick("changes", self.pick.changes, Some(on(move |v: bool, _: &mut Window, cx: &mut App| on_tick.update(cx, |t, cx| { t.pick.changes = v; cx.notify() })))).arrow_row()).child("Changes from")
                 .child(div().id("from").max_w(px(160.)).child(choose("tree-from", &f, picks, &self.popups, on(move |v: usize, _: &mut Window, cx: &mut App| on_pick.update(cx, |t, cx| { (t.pick.from, t.pick.changes) = (Some(v), true); cx.notify() })))).tooltip(tip("Tree to compare against")))
         });
         let side = self.side;

@@ -145,7 +145,7 @@ impl BuildsWindow {
             let open = |at: Where| cx.listener(move |this: &mut Self, _: &gpui::ClickEvent, _, _| this.search(id, at));
             let inside = (!sub.is_empty()).then(|| div().id("sub").flex().items_center().gap(px(4.)).min_w_0().max_w(gpui::relative(0.4)).num(XS).text_color(FAINT).child(icon('\u{f07b}', px(9.))).child(div().min_w_0().truncate().child(sub.clone())).tooltip(tip(format!("In {folder}/{sub}"))));
             Some(div().placed(("search", i)).flex().flex_none().items_center().gap(px(4.)).border_b_1().border_color(LINE_SOFT).hover(|s| s.bg(ACCENT_SOFT))
-                .child(div().placed("open-search").flex().flex_1().items_center().gap(px(6.)).min_w_0().px(px(4.)).py(px(5.)).cursor_pointer().reach().children(x.pinned.then(|| icon('\u{f08d}', XS).text_color(FAINT)))
+                .child(div().placed("open-search").flex().flex_1().items_center().gap(px(6.)).min_w_0().px(px(4.)).py(px(5.)).cursor_pointer().reach_row().children(x.pinned.then(|| icon('\u{f08d}', XS).text_color(FAINT)))
                     .child(div().min_w_0().truncate().children(word(|| name.clone())).child(name.clone())).children(inside)
                     .child(small(ago_phrase(x.opened.map(|t| t as f64), now_ms() as f64)).ml_auto().flex_none().whitespace_nowrap()).tooltip(tip(format!("Open {} in the trade window", if x.name.is_empty() { "this search" } else { &x.name }))).on_click(open(Where::Here)))
                 .child(icon_button("search-out", '\u{f35d}', "Open in your browser").on_click(open(Where::Browser)))

@@ -126,4 +126,9 @@ The eighteenth is `page.patch`: what a web page does by itself and today's app c
 Home and End scroll the part that is meant (`scroll_keys.rs`), a text that ends in "…" is shown whole under the
 mouse unless something round it has a tooltip (`cut_off.rs`), and inside `gpui::selectable` words can be
 selected and copied (`select.rs`). A key does the first and the last only when nothing else took it.
-`crates/ui/tests/keys.rs` proves all three. Apply it last.
+`crates/ui/tests/keys.rs` proves all three. Apply it after `tips.patch`.
+
+The nineteenth is `rows.patch`: Up and Down go over whatever is a row, as in today's `WPanel.vue`. An element says
+it is one with `arrow_row()` (ours do with `reach_row()`); `Window::arrow_row` gives the next one the keyboard and
+scrolls to it, `Window::reveal_row` scrolls to where Tab landed (`scroll_keys.rs`). `crates/window/src/frame.rs`
+calls it for every tool window. `crates/window/tests/arrows.rs` proves it. Apply it last.

@@ -10,8 +10,8 @@ use woke_ui::art;
 use woke_ui::parts::bits::{ghost, keys, measured, spaced_width};
 use woke_ui::parts::help::help;
 use woke_ui::parts::look::*;
-use woke_ui::parts::popup::{Did, Popups, item, menu};
-use woke_ui::parts::reach::{typing, walk};
+use woke_ui::parts::popup::{Did, Popups, any_open, item, menu};
+use woke_ui::parts::reach::{typing, typing_words, walk};
 use woke_ui::parts::{On, on, price};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
@@ -325,7 +325,9 @@ impl Frame {
         if typing(w) {
             // Down leaves the search box for the rows. They hear it as typed there, so it's the first of them.
             let from = k.key == "down" && plain && !k.modifiers.shift && self.body.search_box(cx).is_some_and(|f| f.read(cx).is_focused(w));
-            if from && self.body.clone().key(e, w, cx) { w.focus(&focus, cx); cx.stop_propagation() }
+            if from && self.body.clone().key(e, w, cx) { w.focus(&focus, cx); return cx.stop_propagation() }
+            // Out of any other box of one line to the first row, unless a list under it is open.
+            if k.key == "down" && plain && !k.modifiers.shift && typing_words(w) && !any_open(cx) && w.arrow_row(&focus, true, true, cx) { cx.stop_propagation() }
             return
         }
         if k.key == "/" && plain && let Some(field) = self.body.search_box(cx) {
@@ -340,8 +342,10 @@ impl Frame {
         if self.body.clone().key(e, w, cx) {
             // From the header just clicked into the rows: Enter is the row's from here.
             if on_button && matches!(k.key.as_str(), "up" | "down") { w.focus(&focus, cx) }
-            cx.stop_propagation()
+            return cx.stop_propagation()
         }
+        // No table there: over whatever is a row.
+        if plain && !k.modifiers.shift && matches!(k.key.as_str(), "up" | "down") && w.arrow_row(&focus, k.key == "down", false, cx) { cx.stop_propagation() }
     }
 
     // ---- drawing ----

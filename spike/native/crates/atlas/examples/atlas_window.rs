@@ -279,6 +279,9 @@ fn worked(out: &str, m: &Model) {
     p.r.wheel(side.center(), -400.);
     p.r.settle();
     p.r.shot("loadout-end");
+    // With WOKE_ARROWS the keys went up again.
+    p.r.wheel(side.center(), -400.);
+    p.r.settle();
     p.r.click("atlas-compare");
     p.r.settle();
     p.r.shot("compare-menu");

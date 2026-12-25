@@ -63,7 +63,7 @@ impl MapModsWindow {
         let row = if s.too_long {
             row.child(pill("too-long", Some(DOWN)).child(format!("+{} too long", s.len() - MAX_SEARCH))).child(div().num(XS).text_color(DIM).child("Biggest")).children(biggest(s).into_iter().enumerate().map(|(i, (key, token))| {
                 let key = key.to_owned();
-                pill(("biggest", i), None).cursor_pointer().reach().hover(|s| s.text_color(FG).border_color(LINE_STRONG)).child(div().min_w_0().max_w(px(150.)).truncate().child(key.replace('#', "N"))).child(cost(token).to_string())
+                pill(("biggest", i), None).cursor_pointer().reach_row().hover(|s| s.text_color(FG).border_color(LINE_STRONG)).child(div().min_w_0().max_w(px(150.)).truncate().child(key.replace('#', "N"))).child(cost(token).to_string())
                     .tooltip(tip(format!("{key}\nSearched as \"{token}\", {} characters. Click to show it in the list", cost(token))))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         // The search has the ratings of every kind of tablet.
@@ -72,7 +72,7 @@ impl MapModsWindow {
                     }))
             }))
         } else if !s.dropped.is_empty() {
-            row.child(pill("trimmed", Some(WARN)).cursor_pointer().reach().child(icon('\u{f0c4}', XS)).child(format!("{} trimmed", s.dropped.len())).tooltip(tip(format!("Left out to fit:\n{}\n\nClick to list them", s.dropped.join("\n"))))
+            row.child(pill("trimmed", Some(WARN)).cursor_pointer().reach_row().child(icon('\u{f0c4}', XS)).child(format!("{} trimmed", s.dropped.len())).tooltip(tip(format!("Left out to fit:\n{}\n\nClick to list them", s.dropped.join("\n"))))
                 .on_click(cx.listener(|this, _, _, cx| { this.filter = Filter::Trimmed; cx.notify() })))
         } else { row };
         Some(row.when(!s.missing.is_empty(), |d| d.child(pill("missing", Some(WARN)).child(warn()).child(format!("{} can't be searched", s.missing.len())).tooltip(tip(format!("No unique text found for:\n{}", s.missing.join("\n")))))))
@@ -91,7 +91,7 @@ impl MapModsWindow {
             .child(small("copy", Some(if self.copied.is_some() { '\u{f00c}' } else { '\u{f0c5}' }), "Copy", off).when(!off, |d| d.on_click(cx.listener(move |this, _, _, cx| this.copy(&copy, cx)))))
             .child(small("paste", Some('\u{f002}'), "Paste", off).children(key).tooltip(tip("Paste in stash: type it into the open stash's search box")).when(!off, |d| d.on_click(move |_, _, _| tell(Do::Paste(paste.clone())))))
             .child(ghost("save").child(icon('\u{f02e}', XS)).child("Save…").tooltip(tip("Keep this search in the Regex library")).when(off, |d| d.opacity(0.45).cursor_default()).when(!off, |d| d.on_click(cx.listener(move |this, _, w, cx| this.start_save(&save, &name, folder, w, cx)))))
-            .child(div().placed("trim").ml_auto().flex().flex_none().items_center().justify_center().w(px(26.)).h(px(24.)).rounded(px(2.)).border_1().cursor_pointer().reach().map(|d| if trim { d.text_color(GOLD_HI).bg(CHIP_ON).border_color(FRAME_HI) } else { d.text_color(DIM).bg(CHIP_GROUND).border_color(CHIP_LINE) })
+            .child(div().placed("trim").ml_auto().flex().flex_none().items_center().justify_center().w(px(26.)).h(px(24.)).rounded(px(2.)).border_1().cursor_pointer().reach_row().map(|d| if trim { d.text_color(GOLD_HI).bg(CHIP_ON).border_color(FRAME_HI) } else { d.text_color(DIM).bg(CHIP_GROUND).border_color(CHIP_LINE) })
                 .hover(|s| s.border_color(FRAME_HI)).child(icon('\u{f0c4}', XS)).tooltip(tip(words)).on_click(move |_, _, _| trimmed(Do::Trim(list, !trim))))
     }
 
@@ -141,11 +141,11 @@ impl MapModsWindow {
         let form = div().placed("save-box").flex().flex_wrap().items_center().gap(px(6.)).px(px(6.)).py(px(5.)).rounded(px(2.)).border_1().border_color(ACCENT).bg(ACCENT_SOFT)
             .child(div().flex_none().num(XS).text_color(ACCENT).child(what))
             .child(well(focused).flex().flex_1().min_w(px(140.)).items_center().h(woke_ui::look::tall(24.)).px(px(6.)).child(div().flex_1().min_w_0().child(x.name.clone())))
-            .when(!all.is_empty(), |d| d.child(ghost("saved-ones").child(icon(if open { '\u{f077}' } else { '\u{f078}' }, XS)).tooltip(tip("Pick a saved search to overwrite")).on_click(cx.listener(move |this, _, _, cx| { if let Some(x) = &mut this.saving { x.open = !open } cx.notify() }))))
+            .when(!all.is_empty(), |d| d.child(ghost("saved-ones").arrow_row().child(icon(if open { '\u{f077}' } else { '\u{f078}' }, XS)).tooltip(tip("Pick a saved search to overwrite")).on_click(cx.listener(move |this, _, _, cx| { if let Some(x) = &mut this.saving { x.open = !open } cx.notify() }))))
             .child(div().flex().ml_auto().gap(px(6.)).child(small("save-it", None, verb, empty).when(!empty, |d| d.on_click(cx.listener(|this, _, _, cx| this.save(cx))))).child(ghost("cancel").child("Cancel").on_click(cx.listener(|this, _, _, cx| { this.saving = None; cx.notify() }))));
         let picks = (open && !all.is_empty()).then(|| div().id("saved").flex().flex_col().max_h(px(160.)).overflow_y_scroll().border_1().border_color(LINE).rounded(px(2.)).bg(PANEL).children(all.into_iter().enumerate().map(|(i, e)| {
             let name = e.name.clone();
-            div().placed(("saved", i)).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).num(SM).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach().hover(|s| s.bg(PANEL_2)).when(over.as_ref() == Some(&e), |d| d.text_color(ACCENT))
+            div().placed(("saved", i)).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).num(SM).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach_row().hover(|s| s.bg(PANEL_2)).when(over.as_ref() == Some(&e), |d| d.text_color(ACCENT))
                 .child(div().flex_1().min_w_0().truncate().child(e.name)).child(div().flex_1().min_w_0().truncate().num(XS).text_color(FAINT).child(e.text.clone())).tooltip(tip(e.text))
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(x) = &mut this.saving { x.open = false; let n = name.clone(); x.name.update(cx, |f, cx| f.set(n, cx)) } cx.notify() }))
         })));
