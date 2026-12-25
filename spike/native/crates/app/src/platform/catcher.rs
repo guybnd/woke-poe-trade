@@ -15,8 +15,11 @@ pub const HANDED: u32 = WM_APP + 0x3A1;
 pub static AGAIN: woke_desktop::again::Again = woke_desktop::again::Again::new();
 /// What the overlay shows as the mouse's pointer.
 static POINTER: AtomicIsize = AtomicIsize::new(0);
+/// The window here, for the overlay's thread.
+static CATCHER: AtomicIsize = AtomicIsize::new(0);
 
 fn overlay() -> HWND { hwnd(overlay_window::get()) }
+const WM_PICKED: u32 = WM_APP + 1;
 fn hand(m: u32, w: usize, l: isize) {
     let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
     let now = super::since_start();
@@ -82,6 +85,7 @@ unsafe fn make() -> windows::core::Result<HWND> {
         let w = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, class, PCWSTR::null(), WS_POPUP, 0, 0, 0, 0, None, None, None, None)?;
         // The least that Windows still counts as there: at 0 clicks go through.
         SetLayeredWindowAttributes(w, COLORREF(0), 1, LWA_ALPHA)?;
+        CATCHER.store(w.0 as isize, Ordering::SeqCst);
         POINTER.store(gpui_platform_windows::cursor_for(gpui::CursorStyle::Arrow, overlay()).map_or(0, |c| c.0 as isize), Ordering::SeqCst);
         Ok(w)
     }
@@ -90,6 +94,12 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     unsafe {
         match m {
             WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
+            // It was picked after Windows asked for one, on the overlay's thread, and only this one can put it on the mouse.
+            WM_PICKED => {
+                let mut at = POINT::default();
+                if GetCursorPos(&mut at).is_ok() && WindowFromPoint(at) == h { SetCursor(Some(HCURSOR(POINTER.load(Ordering::SeqCst) as *mut _))); }
+                return LRESULT(0);
+            }
             WM_SETCURSOR => { SetCursor(Some(HCURSOR(POINTER.load(Ordering::SeqCst) as *mut _))); return LRESULT(1) }
             WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONDOWN | WM_RBUTTONUP | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_XBUTTONDOWN | WM_XBUTTONUP => {
                 let mut at = [POINT { x: l.0 as i16 as i32, y: (l.0 >> 16) as i16 as i32 }];
@@ -127,7 +137,8 @@ pub unsafe fn handed(h: HWND, then: impl Fn(u32, WPARAM, LPARAM) -> LRESULT) -> 
         if m == WM_MOUSEMOVE {
             AGAIN.heard(l.0);
             then(WM_SETCURSOR, WPARAM(h.0 as usize), LPARAM((WM_MOUSEMOVE as isize) << 16 | HTCLIENT as isize));
-            POINTER.store(GetCursor().0 as isize, Ordering::SeqCst);
+            let now = GetCursor().0 as isize;
+            if POINTER.swap(now, Ordering::SeqCst) != now { let _ = PostMessageW(Some(hwnd(CATCHER.load(Ordering::SeqCst))), WM_PICKED, WPARAM(0), LPARAM(0)); }
         }
         done
     }

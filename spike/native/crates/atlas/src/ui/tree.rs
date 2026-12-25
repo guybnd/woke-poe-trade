@@ -249,7 +249,7 @@ impl TreeView {
 
     fn head(&self, dirty: bool, l: &Library, name: &str, cx: &mut Context<Self>) -> Div {
         let (name, open, feature) = (name.to_string(), !l.mechanics_hidden, self.feature.clone());
-        let step = |id: &'static str, sign: char, says: &'static str, can: bool, back: bool| icon_button(id, sign, says).when(!can, |d| d.opacity(0.35)).on_click(cx.listener(move |this, _, _, cx| this.undo(back, cx)));
+        let step = |id: &'static str, sign: char, says: &'static str, can: bool, back: bool| icon_button(id, sign, says).when(!can, |d| d.opacity(0.35).cursor_default()).on_click(cx.listener(move |this, _, _, cx| this.undo(back, cx)));
         div().flex().flex_none().items_center().gap(px(2.)).h(px(32.)).pl(px(12.)).pr(px(8.)).border_b_1().border_color(LINE).child(div().min_w_0().truncate().label(LG).text_color(GOLD).child("Atlas tree")).child(div().flex_1())
             .children(dirty.then(|| icon_button("save-as", '\u{f24d}', "Save as a new strategy, leaving this one as it was").on_click(cx.listener(move |this, _, w, cx| this.ask_name(&name, w, cx)))))
             .child(icon_button("mechanics", '\u{f03a}', "Mechanics: light a mechanic's passives").when(open, |d| d.text_color(ACCENT)).on_click(move |_, _, _| feature.act(Do::Edit(Edit::HideMechanics(open)))))
@@ -285,11 +285,11 @@ impl TreeView {
         if let Some(f) = &self.save_as {
             let (off, focused) = (trim(f.read(cx).text()).is_empty(), f.read(cx).is_focused(w));
             return row.child(well(focused).placed("new-name").flex().items_center().w(px(176.)).h(tall(24.)).px(px(8.)).child(div().flex_1().min_w_0().child(f.clone())))
-                .child(primary("save-as-go").when(off, |d| d.opacity(0.5)).child("Save as").on_click(cx.listener(|this, _, _, cx| this.save_as(cx)))).child(ghost("save-as-no").child("Cancel").on_click(cx.listener(|this, _, _, cx| { this.back_out(cx); })))
+                .child(primary("save-as-go").when(off, |d| d.opacity(0.5).cursor_default()).child("Save as").on_click(cx.listener(|this, _, _, cx| this.save_as(cx)))).child(ghost("save-as-no").child("Cancel").on_click(cx.listener(|this, _, _, cx| { this.back_out(cx); })))
         }
         let (web, copied) = (link.clone(), self.copied.is_some());
         row.child(div().w(px(176.)).child(search(&self.query, 0., w, cx)))
-            .child(button("copy-link").reach().h(tall(22.)).gap(px(5.)).when(link.is_empty(), |d| d.opacity(0.5)).child(if copied { icon('\u{f00c}', XS) } else { outline_icon('\u{f0c5}', XS) }).child("Copy link").on_click(cx.listener(move |this, _, _, cx| if !link.is_empty() { this.copy(link.clone(), cx) })))
+            .child(button("copy-link").reach().h(tall(22.)).gap(px(5.)).when(link.is_empty(), |d| d.opacity(0.5).cursor_default()).child(if copied { icon('\u{f00c}', XS) } else { outline_icon('\u{f0c5}', XS) }).child("Copy link").on_click(cx.listener(move |this, _, _, cx| if !link.is_empty() { this.copy(link.clone(), cx) })))
             .children((!web.is_empty()).then(|| button("website").reach().h(tall(22.)).gap(px(5.)).child(icon('\u{f35d}', XS)).child("Website").tooltip(tip("Open on pathofexile.com")).on_click(move |_, _, cx| woke_ui::open_link(&web, cx))))
     }
     /// The mechanics there are: a click lights one's passives, each in a colour of its own.

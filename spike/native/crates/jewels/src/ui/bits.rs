@@ -102,12 +102,12 @@ pub fn max_box(id: &'static str, v: Option<f64>, set: On<Option<f64>>, u: &U, w:
     number(id, picture(coin_file("div", u.s.poe2), 16.), v, "any", "Highest price, in divines. Empty: any price.", on(move |v: Option<f64>, w: &mut Window, cx: &mut App| set(v.filter(|v| *v > 0.), w, cx)), w, cx)
 }
 pub fn clear_button(can: bool, clear: On<()>) -> Stateful<Div> {
-    icon_button("clear-picks", '\u{f12d}', "Clear the picks").text_color(GOLD).map(|d| if can { d.on_click(move |_, w, cx| clear((), w, cx)) } else { d.opacity(0.4) })
+    icon_button("clear-picks", '\u{f12d}', "Clear the picks").text_color(GOLD).map(|d| if can { d.on_click(move |_, w, cx| clear((), w, cx)) } else { d.opacity(0.4).cursor_default() })
 }
 /// `can`: there is something to search for.
 pub fn search_button(can: bool, u: &U, ask: Ask) -> Stateful<Div> {
     let u = u.clone();
-    primary("search").min_w(px(70.)).map(|d| if can { d.on_click(move |_: &ClickEvent, _, cx| u.search(&ask, cx)) } else { d.opacity(0.5) }).children(word(|| "Search")).child("Search")
+    primary("search").min_w(px(70.)).map(|d| if can { d.on_click(move |_: &ClickEvent, _, cx| u.search(&ask, cx)) } else { d.opacity(0.5).cursor_default() }).children(word(|| "Search")).child("Search")
 }
 /// The rule in a few words, with the whole of it on hover. `must`: how many there have to be.
 pub fn rule_chip((must, text): (usize, String), whole: String) -> Stateful<Div> {

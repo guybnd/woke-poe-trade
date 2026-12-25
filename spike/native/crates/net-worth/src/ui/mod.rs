@@ -199,7 +199,7 @@ pub(crate) fn line_word(at: i64, now: i64) -> String { if woke_clock::day_start(
 fn read_words(at: Option<i64>, now: i64) -> Option<String> { at.map(|a| format!("read {}", words::ago_phrase(a, now))) }
 
 fn refresh(ui: &Ui, off: bool, says: Option<String>, label: impl Into<SharedString>, what: fn() -> Do) -> AnyElement {
-    button("refresh").gap(px(5.)).child(icon('\u{f2f1}', XS)).child(label.into()).when(off, |d| d.opacity(0.5)).when(!off, |d| d.on_click(ui.tells(what))).when_some(says, |d, t| d.tooltip(tip(t))).into_any_element()
+    button("refresh").gap(px(5.)).child(icon('\u{f2f1}', XS)).child(label.into()).when(off, |d| d.opacity(0.5).cursor_default()).when(!off, |d| d.on_click(ui.tells(what))).when_some(says, |d, t| d.tooltip(tip(t))).into_any_element()
 }
 
 impl Body for NetWorthWindow {
@@ -229,7 +229,7 @@ impl Body for NetWorthWindow {
                 let says = if busy { Some(s.reader.progress.as_ref().map_or("Stash reading…".into(), |p| format!("Stash reading {}/{}", p.done, p.total))) } else { read_words(s.reader.last_read_at, ui.now).map(|t| format!("Stash {t}")) };
                 all.push(refresh(&ui, busy || picking(s) || asks, says, "Refresh", || Do::ReadStash));
                 let off = s.reader.account.is_none() || busy;
-                all.push(icon_button("choose-tabs", '\u{f5fd}', "Choose which tabs to read").when(off, |d| d.opacity(0.4)).when(!off, |d| d.on_click(ui.tells(|| Do::Tabs(PickDo::Open)))).into_any_element());
+                all.push(icon_button("choose-tabs", '\u{f5fd}', "Choose which tabs to read").when(off, |d| d.opacity(0.4).cursor_default()).when(!off, |d| d.on_click(ui.tells(|| Do::Tabs(PickDo::Open)))).into_any_element());
             }
         }
         if !s.poe2 {

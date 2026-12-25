@@ -192,7 +192,7 @@ impl Body for ChallengesWindow {
         let rows = &s.merged.rows;
         let mut buttons = vec![];
         if !rows.is_empty() { buttons.push(bar(rows.iter().filter(|r| r.done).count(), rows.len())) }
-        buttons.push(icon_button("sync", '\u{f2f1}', says).when(s.reads.is_some(), |d| d.opacity(0.35)).on_click(move |_, _, _| sync.act(Do::Sync)).into_any_element());
+        buttons.push(icon_button("sync", '\u{f2f1}', says).when(s.reads.is_some(), |d| d.opacity(0.35).cursor_default()).on_click(move |_, _, _| sync.act(Do::Sync)).into_any_element());
         buttons.push(icon_button("browser", '\u{f35d}', "Open in your browser").on_click(move |_, _, _| out.act(Do::Browser)).into_any_element());
         Head { title: s.title.clone().map(Into::into), busy: s.reads.is_some(), hotkey: s.hotkey.clone(), keys: vec![("/", "Filter")], buttons, ..Head::default() }
     }

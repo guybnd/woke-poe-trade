@@ -1,5 +1,5 @@
 diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
-index cc1f97b6c..e891815d4 100644
+index cc1f97b6c..e27bdb4e7 100644
 --- a/spike/native/vendor/gpui/src/elements/div.rs
 +++ b/spike/native/vendor/gpui/src/elements/div.rs
 @@ -2475,7 +2475,7 @@ impl Interactivity {
@@ -11,17 +11,22 @@ index cc1f97b6c..e891815d4 100644
                          element_state
                              .hover_state
                              .get_or_insert_with(Default::default);
-@@ -2788,6 +2788,9 @@ impl Interactivity {
-                                             let (at, scroll) = (-scroll.borrow().y, scroll.clone());
-                                             bar.paint(at, move |to| scroll.borrow_mut().y = -to, window);
-                                         }
-+                                        if self.hovered == Some(true) && self.outlined() {
-+                                            crate::outline::paint(&style, bounds, window);
-+                                        }
+@@ -2806,6 +2806,14 @@ impl Interactivity {
+                             );
+                         });
+                     });
++                    // Over its own border, and not cut off by it.
++                    if self.hovered == Some(true)
++                        && self.outlined()
++                        && !cx.has_active_drag()
++                        && !window.last_input_was_touch()
++                    {
++                        crate::outline::paint(&style, bounds, window);
++                    }
+                 });
  
-                                         if let Some(_hitbox) = hitbox {
-                                             #[cfg(any(feature = "inspector", debug_assertions))]
-@@ -2813,6 +2816,11 @@ impl Interactivity {
+                 ((), element_state)
+@@ -2813,6 +2821,11 @@ impl Interactivity {
          );
      }
  
@@ -33,7 +38,7 @@ index cc1f97b6c..e891815d4 100644
      #[cfg(debug_assertions)]
      fn paint_debug_info(
          &self,
-@@ -3029,7 +3037,7 @@ impl Interactivity {
+@@ -3029,7 +3042,7 @@ impl Interactivity {
              || cx.active_drag.is_some() && !self.drag_over_styles.is_empty()
          {
              let hitbox = hitbox.clone();

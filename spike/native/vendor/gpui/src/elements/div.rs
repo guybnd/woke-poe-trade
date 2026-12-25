@@ -2788,9 +2788,6 @@ impl Interactivity {
                                             let (at, scroll) = (-scroll.borrow().y, scroll.clone());
                                             bar.paint(at, move |to| scroll.borrow_mut().y = -to, window);
                                         }
-                                        if self.hovered == Some(true) && self.outlined() {
-                                            crate::outline::paint(&style, bounds, window);
-                                        }
 
                                         if let Some(_hitbox) = hitbox {
                                             #[cfg(any(feature = "inspector", debug_assertions))]
@@ -2809,6 +2806,14 @@ impl Interactivity {
                             );
                         });
                     });
+                    // Over its own border, and not cut off by it.
+                    if self.hovered == Some(true)
+                        && self.outlined()
+                        && !cx.has_active_drag()
+                        && !window.last_input_was_touch()
+                    {
+                        crate::outline::paint(&style, bounds, window);
+                    }
                 });
 
                 ((), element_state)

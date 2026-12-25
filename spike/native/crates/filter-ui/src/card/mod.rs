@@ -426,7 +426,7 @@ impl ItemCard {
         let open = self.go_words().is_none().then(|| ghost("editor").child("Open editor").on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Open(None)))));
         div().flex().flex_none().items_center().gap(px(8.)).min_h(px(36.)).px(px(10.)).py(px(5.)).border_t_1().border_color(LINE).num(XS).text_color(DIM)
             .child(div().flex_1().min_w_0().child(left)).children(undo).children(open)
-            .child(button("save").when(off, |d| d.opacity(0.5)).child(f.save_name()).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl + S"))
+            .child(button("save").when(off, |d| d.opacity(0.5).cursor_default()).child(f.save_name()).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl + S"))
                 .when(!off, |d| d.on_click(cx.listener(|this, _, _, cx| this.save(cx))))).into_any_element()
     }
 }
