@@ -17,6 +17,7 @@ use crate::rail::{grades, rail_for, short_name, toggled};
 use crate::read::Base;
 use crate::rolls::rolls;
 use crate::rows::essences_for;
+use crate::runes::RuneGroup;
 use crate::setup::{CraftBase, CraftType};
 use crate::sim::{Extra, ForgeData, Pressed, Step, draw_reveal, press, press_essence, reforge, reveal, well_choices};
 use crate::steps::Steps;
@@ -28,6 +29,7 @@ use std::hash::{BuildHasher, Hasher};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use woke_core::Game;
+use woke_net::prices::units::{PriceUnit, Rates};
 use woke_feature::{Cx, Feature, Lane, Played, topics};
 
 pub const KIND: &str = "woke-craft";
@@ -44,6 +46,8 @@ pub enum Fold {
     Part(Part),
     /** The sockets in a unique's one view. */ UniqueSockets,
     Anoint, Corruption,
+    /** A unique's numbers in their ranges. */ Rolls,
+    Runes(RuneGroup),
     /** What one corrupting currency does to a unique. */ Block(&'static str),
 }
 impl Fold { fn starts_shut(&self) -> bool { matches!(self, Fold::Part(p) if p.starts_shut()) } }
@@ -83,6 +87,7 @@ pub struct State {
     pub hotkey: Option<String>,
     /// What one of each currency in sight is worth in chaos.
     pub worth: Arc<HashMap<Str, f64>>,
+    pub rates: Rates,
     /// What a Divine Orb can make of its totals; None while it's being worked out.
     pub divine: Option<Arc<Vec<StatOutcome>>>,
     /// Where the mods come from, and of when.
@@ -147,6 +152,8 @@ pub struct Craft {
     run: u64,
     bench: Option<Arc<Bench>>,
     worth: Arc<HashMap<Str, f64>>,
+    unit: PriceUnit,
+    rates: Rates,
     set: Set,
     rnd: Rnd,
     /// When the files go, and whether the Divine Orb's totals are still to be worked out.
@@ -186,7 +193,7 @@ impl Craft {
         Craft {
             files: Files::None, wait: None, shown: false, game: Game::Poe1, why: None, steps: Steps::default(), bases: HashMap::new(), last_copy: String::new(), brings: None,
             action: None, essence: None, omens: vec![], held: false, grade_of: HashMap::new(), view: View::Mods, folds: Folds::default(), well: None, divine: None,
-            rev: 0, run: 0, bench: None, worth: Arc::default(), set: Set::default(), rnd: seed.map_or_else(Rnd::new, Rnd), leave: None, owes_divine: false, unfold: false, keep,
+            rev: 0, run: 0, bench: None, worth: Arc::default(), unit: PriceUnit::default(), rates: Rates::default(), set: Set::default(), rnd: seed.map_or_else(Rnd::new, Rnd), leave: None, owes_divine: false, unfold: false, keep,
         }
     }
 
@@ -487,6 +494,7 @@ impl Craft {
     fn price(&mut self, cx: &mut Cx<Self>) {
         let Some(b) = &self.bench else { return };
         let book = cx.prices();
+        self.rates = book.rates(self.unit);
         let oils = b.anoint.iter().filter_map(|a| a.recipes.as_ref()).flat_map(|r| r.iter()).flat_map(|r| &r.oils);
         let steps = b.steps.iter().flat_map(|s| s.used.iter().chain(&s.uses));
         let mut out: HashMap<Str, Option<f64>> = HashMap::new();
@@ -506,7 +514,7 @@ impl Feature for Craft {
             phase: if self.bench.is_some() { Phase::Item } else { match &self.files { Files::Loading => Phase::Loading, Files::Failed => Phase::Failed, _ => Phase::Empty } },
             why: self.why.clone(), game: self.game, bench: self.bench.clone(),
             bases: kit.as_ref().map(|k| Bases { all: k.bases.clone(), types: k.types.clone() }), source: kit.map_or(String::new(), |k| k.source()),
-            folds: self.folds.clone(), last: self.set.last.clone(), left: self.set.left, hotkey: self.set.hotkey.clone(), worth: self.worth.clone(), divine: self.divine.clone(),
+            folds: self.folds.clone(), last: self.set.last.clone(), left: self.set.left, hotkey: self.set.hotkey.clone(), worth: self.worth.clone(), rates: self.rates, divine: self.divine.clone(),
         }
     }
     fn start(&mut self, cx: &mut Cx<Self>) {
@@ -522,6 +530,8 @@ impl Feature for Craft {
             last: (w["lastBase"].as_str().map(String::from).or(self.set.last.0.take()), w["lastLevel"].as_i64().map(|l| l as i32).or(self.set.last.1)),
             left: w["leftW"].as_f64().map(|n| n as f32), hotkey: w["hotkey"].as_str().filter(|k| !k.is_empty()).map(String::from),
         };
+        self.unit = woke_choices::unit(&cx.settings(), cx.played().poe2());
+        self.price(cx);
         cx.changed();
     }
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {

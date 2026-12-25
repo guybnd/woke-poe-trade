@@ -21,7 +21,7 @@ pub enum Defence { Armour, Evasion, Shield, Ward }
 impl Defence {
     pub const ALL: [Defence; 4] = [Defence::Armour, Defence::Evasion, Defence::Shield, Defence::Ward];
     pub fn name(self) -> &'static str { ["Armour", "Evasion", "Energy Shield", "Ward"][self as usize] }
-    fn line(self) -> &'static str { ["Armour", "Evasion Rating", "Energy Shield", "Ward"][self as usize] }
+    pub(crate) fn line(self) -> &'static str { ["Armour", "Evasion Rating", "Energy Shield", "Ward"][self as usize] }
     fn short(self) -> &'static str { ["AR", "EV", "ES", "Ward"][self as usize] }
     /// A base's at its best.
     fn of(self, b: &BaseType) -> Option<f64> { let a = b.armour.as_ref()?; Some([a.ar, a.ev, a.es, a.ward][self as usize]?[1]) }

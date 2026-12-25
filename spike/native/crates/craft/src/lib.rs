@@ -32,6 +32,7 @@ pub mod sim;
 pub mod special;
 pub mod steps;
 pub mod text;
+pub mod ui;
 pub mod weapon;
 
 pub type Str = std::sync::Arc<str>;
