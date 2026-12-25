@@ -221,7 +221,7 @@ fn grab<T: Framed>(edge: Edge, cx: &mut Context<T>) -> impl Fn(&MouseDownEvent, 
 
 fn popup(id: &'static str, at: Point<Pixels>, corner: gpui::Anchor, body: Div, cx: &mut Context<impl Framed>) -> AnyElement {
     deferred(anchored().position(at).anchor(corner).snap_to_window_with_margin(px(8.)).child(
-        body.placed(id).occlude().bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).text_color(FG)
+        body.placed(id).occlude().bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).text_color(FG)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.frame().open = None; cx.notify() })),
     )).with_priority(10).into_any_element()
 }

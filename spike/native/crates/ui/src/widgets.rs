@@ -64,6 +64,18 @@ pub fn fault(_: &mut Window, _: &mut App) -> AnyElement {
         .child("This part couldn't be drawn. The rest still works.").into_any_element()
 }
 
+/// The pop-ups' ground and shadow; the frame is `edge` wide.
+pub fn sheet(set: Set, edge: f32, z: f32) -> Div {
+    div().absolute().inset_0()
+        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 8., 24., 0., ca(0, 0.7), false)])
+        .child(canvas(|_, _, _| (), move |b, _, w, _| super::art::sheet(w, set, b, edge, z)).absolute().inset_0())
+        .child(div().absolute().inset(px(edge)).shadow(vec![shadow(0., 0., 12. * z, 2. * z, ca(0, 0.45), true)]))
+}
+/// `menu` in the game's frame for what opens over a window, as today's `data-w-popup`.
+pub fn on_sheet(menu: impl IntoElement) -> Div {
+    div().relative().occlude().p(px(6.)).child(sheet(crate::look::worn(), 6., 1.)).child(menu)
+}
+
 struct Tip(SharedString);
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -71,8 +83,7 @@ impl Render for Tip {
     }
 }
 pub fn tip_frame() -> Div {
-    div().px(px(9.)).py(px(6.)).bg(TIP_BG).border_1().border_color(FRAME).rounded(px(2.))
-        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+    div().relative().px(px(15.)).py(px(12.)).child(sheet(crate::look::worn(), 6., 1.))
         .num(px(12.)).line_height(relative(1.45)).text_color(FG)
 }
 /// For `.tooltip(tip("..."))`.

@@ -324,9 +324,9 @@ impl Panel {
             }
         };
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-            div().placed("map-menu").occlude().min_w(px(120.)).p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.))
-                .shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG)
-                .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.menu = None; cx.notify() })).children(lines))).with_priority(10).into_any_element())
+            woke_ui::widgets::on_sheet(div().placed("map-menu").occlude().min_w(px(120.)).p(px(4.)).flex().flex_col()
+                .body(MD).text_color(FG)
+                .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.menu = None; cx.notify() })).children(lines)))).with_priority(10).into_any_element())
     }
 
     /// For off-screen drawing: a click on one part of a strip, `not=Extra Lightning`.

@@ -72,7 +72,7 @@ struct Stage(Option<AnyView>, Option<Entity<Filter>>);
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let steps = self.1.as_ref().and_then(|f| woke_filter_ui::new_file::steps(f, cx));
-        let d = div().relative().size_full().bg(rgb(0x000000)).p(px(4.)).children(self.0.clone())
+        let d = div().relative().size_full().bg(woke_ui::look::Look::behind(0)).p(px(4.)).children(self.0.clone().map(|v| woke_ui::look::panel(1., v)))
             .children(steps.map(|s| div().absolute().top(gpui::relative(0.18)).left_0().right_0().flex().justify_center().child(s)));
         // At its smallest. A window that isn't shown keeps its first size, so it's its page that shrinks.
         if SMALL.load(std::sync::atomic::Ordering::Relaxed) { d.w(px(768.)).h(px(428.)) } else { d }

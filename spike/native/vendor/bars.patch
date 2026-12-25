@@ -1,9 +1,9 @@
 diff --git a/spike/native/vendor/gpui/src/bars.rs b/spike/native/vendor/gpui/src/bars.rs
 new file mode 100644
-index 000000000..721a33677
+index 000000000..53a837f3f
 --- /dev/null
 +++ b/spike/native/vendor/gpui/src/bars.rs
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,237 @@
 +//! Not in the published crate: the bar at the right edge of whatever scrolls down, in a part of a window
 +//! that is drawn `with_scroll_bars`. The part never knows: an element with `overflow_y_scroll` and an id gets
 +//! one while there is more than fits, as does a `list` (`reset_with_uniform_height` tells it about how long it is before all of it was drawn), and its children have that much less room, as with the web's `overflow: auto`.
@@ -12,7 +12,7 @@ index 000000000..721a33677
 +use crate::{
 +    AnyElement, App, Bounds, DispatchPhase, Element, ElementId, GlobalElementId, Hitbox,
 +    InspectorElementId, IntoElement, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
-+    MouseUpEvent, Pixels, Window, point, px, size,
++    MouseUpEvent, Pixels, Size, Window, point, px, size,
 +};
 +use std::cell::{Cell, RefCell};
 +use std::rc::Rc;
@@ -93,8 +93,14 @@ index 000000000..721a33677
 +/// What an element keeps of its bar between frames.
 +#[derive(Default)]
 +pub(crate) struct BarState {
-+    /// It had more than fits.
++    /// It had more than fits, so the room of a bar is kept free.
 +    pub needed: bool,
++    /// The box and its content when the bar last went, and how many frames ago.
++    went: Option<(Size<Pixels>, Pixels, u8)>,
++    /// Beside a bar this content fits in this box, and without one it doesn't: the room stays.
++    tight: Option<(Size<Pixels>, Pixels)>,
++    /// How often in a row it came straight back in a box of this size.
++    back: u8,
 +    /// Where on the thumb it is held.
 +    held: Rc<Cell<Option<Pixels>>>,
 +}
@@ -103,7 +109,43 @@ index 000000000..721a33677
 +    pub fn likely() -> BarState {
 +        BarState { needed: true, ..Default::default() }
 +    }
++    /// `most`: how far it scrolls now, in a box of this size. True: the next frame is laid out anew.
++    /// A bar whose going makes the content too high again would come and go with every frame, so its room stays then.
++    pub fn see(&mut self, most: Pixels, of: Size<Pixels>, content: Pixels) -> bool {
++        let over = most >= px(1.);
++        if self.tight.is_some_and(|t| t.0 != of) {
++            (self.tight, self.back) = (None, 0);
++        }
++        // What is in it may take a frame or two to follow the width it got.
++        let went = self.went.take().filter(|w| w.0 == of && w.2 < SETTLES);
++        if self.needed {
++            if over {
++                return false;
++            }
++            // Content that is thrown anew each time is never the same twice: it had its tries.
++            if self.back >= TRIES || self.tight == Some((of, content)) {
++                return false;
++            }
++            self.went = Some((of, content, 0));
++        } else {
++            if !over {
++                self.went = went.map(|w| (w.0, w.1, w.2 + 1));
++                if self.went.is_none() {
++                    self.back = 0;
++                }
++                return false;
++            }
++            if let Some((of, content, _)) = went {
++                self.tight = Some((of, content));
++                self.back += 1;
++            }
++        }
++        self.needed = !self.needed;
++        true
++    }
 +}
++const SETTLES: u8 = 3;
++const TRIES: u8 = 3;
 +/// The bar of this frame.
 +pub(crate) struct Bar {
 +    bars: Rc<dyn ScrollBars>,
@@ -150,7 +192,8 @@ index 000000000..721a33677
 +        });
 +        let (held, hitbox, come) = (self.held.clone(), self.hitbox.clone(), to.clone());
 +        window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
-+            if phase != DispatchPhase::Capture || e.button != MouseButton::Left || !hitbox.is_hovered(window) {
++            // Not on the way in: a press beside a menu shuts it, here too.
++            if phase != DispatchPhase::Bubble || e.button != MouseButton::Left || !hitbox.is_hovered(window) {
 +                return;
 +            }
 +            // Beside the thumb it comes to the mouse.
@@ -199,17 +242,24 @@ index 000000000..721a33677
 +    }
 +}
 diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
-index 1b1a89ecc..1f04bc68d 100644
+index 1b1a89ecc..6b89c66c9 100644
 --- a/spike/native/vendor/gpui/src/elements/div.rs
 +++ b/spike/native/vendor/gpui/src/elements/div.rs
-@@ -2095,22 +2095,28 @@ impl Element for Div {
+@@ -2089,28 +2089,34 @@ impl Element for Div {
+             *handle.last_origin.borrow_mut() = bounds.origin - window.element_offset();
+         }
+         let content_size = if request_layout.child_layout_ids.is_empty() {
+-            bounds.size
++            Size::default()
+         } else if let Some(scroll_handle) = self.interactivity.tracked_scroll_handle.as_ref() {
+             let mut state = scroll_handle.0.borrow_mut();
              state.child_bounds = Vec::with_capacity(request_layout.child_layout_ids.len());
              for child_layout_id in &request_layout.child_layout_ids {
                  let child_bounds = window.layout_bounds(*child_layout_id);
 -                child_min = child_min.min(&child_bounds.origin);
 -                child_max = child_max.max(&child_bounds.bottom_right());
-+                // What only covers this box says nothing of how much there is to scroll.
-+                if child_bounds != bounds {
++                // What only lies over this box says nothing of how much there is to scroll.
++                if !(window.floats(*child_layout_id) && bounds.intersect(&child_bounds) == child_bounds) {
 +                    child_min = child_min.min(&child_bounds.origin);
 +                    child_max = child_max.max(&child_bounds.bottom_right());
 +                }
@@ -222,8 +272,8 @@ index 1b1a89ecc..1f04bc68d 100644
                  let child_bounds = window.layout_bounds(*child_layout_id);
 -                child_min = child_min.min(&child_bounds.origin);
 -                child_max = child_max.max(&child_bounds.bottom_right());
-+                // What only covers this box says nothing of how much there is to scroll.
-+                if child_bounds != bounds {
++                // What only lies over this box says nothing of how much there is to scroll.
++                if !(window.floats(*child_layout_id) && bounds.intersect(&child_bounds) == child_bounds) {
 +                    child_min = child_min.min(&child_bounds.origin);
 +                    child_max = child_max.max(&child_bounds.bottom_right());
 +                }
@@ -260,7 +310,7 @@ index 1b1a89ecc..1f04bc68d 100644
                  let layout_id = f(style, window, cx);
                  (layout_id, element_state)
              },
-@@ -2501,6 +2514,28 @@ impl Interactivity {
+@@ -2501,6 +2514,31 @@ impl Interactivity {
                              let result = window.with_element_opacity(style.opacity, |window| {
                                  f(&style, scroll_offset, hitbox, window, cx)
                              });
@@ -270,12 +320,15 @@ index 1b1a89ecc..1f04bc68d 100644
 +                                && let Some(bars) = crate::bars::now()
 +                            {
 +                                let most = self.scroll_most(bounds, &style, window).y;
-+                                let needed = most >= px(1.);
 +                                // The room beside it is of the next frame.
-+                                if std::mem::replace(&mut element_state.bar.needed, needed) != needed {
++                                if element_state.bar.see(most, bounds.size, self.content_size.height) {
 +                                    window.request_animation_frame();
 +                                }
-+                                if needed {
++                                if let Some(handle) = self.tracked_scroll_handle.as_ref() {
++                                    handle.0.borrow_mut().bar_room =
++                                        if element_state.bar.needed { bars.width() } else { px(0.) };
++                                }
++                                if most >= px(1.) {
 +                                    let edge = style.border_widths.to_pixels(window.rem_size());
 +                                    let inside = Bounds::from_corners(
 +                                        bounds.origin + point(edge.left, edge.top),
@@ -289,7 +342,7 @@ index 1b1a89ecc..1f04bc68d 100644
                              (result, element_state)
                          },
                      )
-@@ -2537,6 +2572,35 @@ impl Interactivity {
+@@ -2537,6 +2575,35 @@ impl Interactivity {
              || window.is_inspector_picking(cx)
      }
  
@@ -325,7 +378,7 @@ index 1b1a89ecc..1f04bc68d 100644
      fn clamp_scroll_position(
          &self,
          bounds: Bounds<Pixels>,
-@@ -2544,11 +2608,6 @@ impl Interactivity {
+@@ -2544,11 +2611,6 @@ impl Interactivity {
          window: &mut Window,
          _cx: &mut App,
      ) -> Point<Pixels> {
@@ -337,7 +390,7 @@ index 1b1a89ecc..1f04bc68d 100644
          if let Some(scroll_offset) = self.scroll_offset.as_ref() {
              let mut scroll_to_bottom = false;
              if let Some(scroll_handle) = self.tracked_scroll_handle.as_ref() {
-@@ -2568,26 +2627,7 @@ impl Interactivity {
+@@ -2568,26 +2630,7 @@ impl Interactivity {
                  .as_ref()
                  .map(|handle| handle.0.borrow_mut());
  
@@ -365,7 +418,7 @@ index 1b1a89ecc..1f04bc68d 100644
              // Clamp scroll offset in case scroll max is smaller now (e.g., if children
              // were removed or the bounds became larger).
              let mut scroll_offset = scroll_offset.borrow_mut();
-@@ -2730,6 +2770,12 @@ impl Interactivity {
+@@ -2730,6 +2773,12 @@ impl Interactivity {
                                          }
  
                                          f(&style, window, cx);
@@ -378,7 +431,7 @@ index 1b1a89ecc..1f04bc68d 100644
  
                                          if let Some(_hitbox) = hitbox {
                                              #[cfg(any(feature = "inspector", debug_assertions))]
-@@ -3755,6 +3801,12 @@ pub struct InteractiveElementState {
+@@ -3755,6 +3804,12 @@ pub struct InteractiveElementState {
      /// or visible tooltip is still hovered after the element has moved.
      tooltip_source_bounds: Option<Rc<Cell<Bounds<Pixels>>>>,
      long_press_tooltip_active: Option<Rc<Cell<bool>>>,
@@ -391,8 +444,28 @@ index 1b1a89ecc..1f04bc68d 100644
  }
  
  /// Whether or not the element or a group that contains it is clicked by the mouse.
+@@ -4378,6 +4433,7 @@ struct ScrollHandleState {
+     ongoing_scroll: Rc<RefCell<OngoingScroll>>,
+     bounds: Bounds<Pixels>,
+     max_offset: Point<Pixels>,
++    bar_room: Pixels,
+     child_bounds: Vec<Bounds<Pixels>>,
+     scroll_to_bottom: bool,
+     overflow: Point<Overflow>,
+@@ -4425,6 +4481,11 @@ impl ScrollHandle {
+         self.0.borrow().max_offset
+     }
+ 
++    /// Not in the published crate: the room at the right that is a scroll bar's (`with_scroll_bars`).
++    pub fn bar_room(&self) -> Pixels {
++        self.0.borrow().bar_room
++    }
++
+     /// Get the top child that's scrolled into view.
+     pub fn top_item(&self) -> usize {
+         let state = self.0.borrow();
 diff --git a/spike/native/vendor/gpui/src/elements/list.rs b/spike/native/vendor/gpui/src/elements/list.rs
-index c8da5c18b..3cb656121 100644
+index c8da5c18b..136e31606 100644
 --- a/spike/native/vendor/gpui/src/elements/list.rs
 +++ b/spike/native/vendor/gpui/src/elements/list.rs
 @@ -71,6 +71,7 @@ struct StateInner {
@@ -419,7 +492,19 @@ index c8da5c18b..3cb656121 100644
          })))
      }
  
-@@ -1536,6 +1539,11 @@ impl Element for List {
+@@ -762,6 +765,11 @@ impl ListState {
+         point(Pixels::ZERO, state.max_scroll_offset())
+     }
+ 
++    /// Not in the published crate: whether room is kept for a scroll bar (`with_scroll_bars`).
++    pub fn has_bar(&self) -> bool {
++        self.0.borrow().bar.needed
++    }
++
+     /// Returns the current scroll offset adjusted for the scrollbar.
+     ///
+     /// The returned offset has a negative `y` component representing
+@@ -1536,6 +1544,11 @@ impl Element for List {
          style.refine(&self.style);
  
          let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
@@ -431,7 +516,7 @@ index c8da5c18b..3cb656121 100644
  
          let padding = content_insets(&style, bounds.size, window.rem_size());
  
-@@ -1553,7 +1561,8 @@ impl Element for List {
+@@ -1553,7 +1566,8 @@ impl Element for List {
          {
              let new_items = SumTree::from_iter(
                  state.items.iter().map(|item| ListItem::Unmeasured {
@@ -441,25 +526,24 @@ index c8da5c18b..3cb656121 100644
                      focus_handle: item.focus_handle(),
                  }),
                  (),
-@@ -1583,7 +1592,16 @@ impl Element for List {
+@@ -1583,7 +1597,15 @@ impl Element for List {
  
          state.last_layout_bounds = Some(bounds);
          state.last_padding = Some(padding);
 -        ListPrepaintState { hitbox, layout }
 +        let bar = bars.and_then(|bars| {
 +            let most = state.max_scroll_offset();
-+            let needed = most >= px(1.);
 +            // The room beside it is of the next frame.
-+            if std::mem::replace(&mut state.bar.needed, needed) != needed {
++            if state.bar.see(most, whole.size, state.items.summary().height) {
 +                window.request_animation_frame();
 +            }
-+            needed.then(|| crate::bars::Bar::place(bars, whole, most, &state.bar, window))
++            (most >= px(1.)).then(|| crate::bars::Bar::place(bars, whole, most, &state.bar, window))
 +        });
 +        ListPrepaintState { hitbox, layout, bar }
      }
  
      fn paint(
-@@ -1628,6 +1646,10 @@ impl Element for List {
+@@ -1628,6 +1650,10 @@ impl Element for List {
                  item.element.paint(window, cx);
              }
          });
@@ -490,3 +574,18 @@ index 75fac6ac6..e4f7a9eba 100644
  pub use zoom::{Palette, Zoomed, recolored, set_text_scale, text_scale, with_text, zoomed};
  
  #[cfg(not(target_family = "wasm"))]
+diff --git a/spike/native/vendor/gpui/src/taffy.rs b/spike/native/vendor/gpui/src/taffy.rs
+index 9e59140b2..63aad60d8 100644
+--- a/spike/native/vendor/gpui/src/taffy.rs
++++ b/spike/native/vendor/gpui/src/taffy.rs
+@@ -645,6 +645,10 @@ impl TaffyLayoutEngine {
+     // snapped independently, but the raw content-box origin can carry a
+     // 1dp residual into descendants.
+ 
++    pub fn floats(&self, id: LayoutId) -> bool {
++        self.taffy.style(id.into()).is_ok_and(|s| s.position == taffy::style::Position::Absolute)
++    }
++
+     pub fn layout_bounds(&mut self, id: LayoutId, scale_factor: f32) -> Bounds<Pixels> {
+         if let Some(layout) = self.absolute_layout_bounds.get(&id).cloned() {
+             return (layout / scale_factor).map(Pixels);

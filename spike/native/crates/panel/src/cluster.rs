@@ -143,7 +143,7 @@ impl Panel {
         let key = |k: &'static str| div().num(XS).px(px(4.)).h(look::tall(15.)).flex().items_center().rounded(px(2.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).child(k);
         let hint = |keys: Vec<&'static str>, words: &'static str| div().flex().items_center().gap(px(3.)).children(keys.into_iter().map(key)).child(words);
         let drop = div().placed("cluster-drop").occlude().absolute().top(look::tall(28.)).left_0().w(px(300.)).flex().flex_col().label(LG).text_color(FG)
-            .border_1().border_color(GOLD_FADE).bg(PANEL_SOLID).shadow(vec![shadow(0., 6., 16., 0., ca(0, 0.6), false)])
+            .border_1().border_color(GOLD_FADE).bg(woke_ui::theme::POPUP).shadow(vec![shadow(0., 6., 16., 0., ca(0, 0.6), false)])
             // The mouse going down leaves the typing where it is.
             .on_mouse_down(MouseButton::Left, |_, w, cx| { w.prevent_default(); cx.stop_propagation() })
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.cluster_key(e, cx)))

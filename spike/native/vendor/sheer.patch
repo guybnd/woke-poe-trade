@@ -1,0 +1,144 @@
+diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
+index af7b68a77..f41f943c2 100644
+--- a/spike/native/vendor/gpui/src/window.rs
++++ b/spike/native/vendor/gpui/src/window.rs
+@@ -5463,6 +5463,13 @@ impl Window {
+         let scale_factor = self.scale_factor();
+         let content_mask = self.snapped_content_mask();
+         let opacity = self.element_opacity();
++        // Not in the published crate: a ground one can see through would show its own
++        // shadow, so there it stays outside the box, as CSS has it.
++        let masks = if self.sheer() && corner_radii.max() <= px(4.) {
++            crate::zoom::around(self.cover_bounds(bounds), content_mask.bounds).map(|bounds| ContentMask { bounds }).to_vec()
++        } else {
++            vec![content_mask]
++        };
+         for shadow in shadows {
+             if shadow.inset {
+                 continue;
+@@ -5473,19 +5480,21 @@ impl Window {
+                 continue;
+             }
+             let blur_radius = shadow.blur_radius.scale(scale_factor);
+-            self.next_frame.scene.insert_primitive(Shadow {
+-                order: 0,
+-                blur_radius,
+-                // Leave room for the tail of the blur.
+-                bounds: shape_bounds.dilate(blur_radius * 3.),
+-                content_mask,
+-                corner_radii: Corners::default(),
+-                color: self.painted(shadow.color).opacity(opacity),
+-                shape_bounds,
+-                shape_corner_radii: corner_radii.scale(scale_factor),
+-                inset: false.into(),
+-                pad: 0,
+-            });
++            for content_mask in &masks {
++                self.next_frame.scene.insert_primitive(Shadow {
++                    order: 0,
++                    blur_radius,
++                    // Leave room for the tail of the blur.
++                    bounds: shape_bounds.dilate(blur_radius * 3.),
++                    content_mask: content_mask.clone(),
++                    corner_radii: Corners::default(),
++                    color: self.painted(shadow.color).opacity(opacity),
++                    shape_bounds,
++                    shape_corner_radii: corner_radii.scale(scale_factor),
++                    inset: false.into(),
++                    pad: 0,
++                });
++            }
+         }
+     }
+ 
+@@ -6373,6 +6382,11 @@ impl Window {
+         bounds
+     }
+ 
++    /// Not in the published crate: it is placed by itself and takes no room among the others.
++    pub(crate) fn floats(&self, layout_id: LayoutId) -> bool {
++        self.layout_engine.as_ref().unwrap().floats(layout_id)
++    }
++
+     /// This method should be called during `prepaint`. You can use
+     /// the returned [Hitbox] during `paint` or in an event handler
+     /// to determine whether the inserted hitbox was the topmost.
+diff --git a/spike/native/vendor/gpui/src/zoom.rs b/spike/native/vendor/gpui/src/zoom.rs
+index 42615ecca..da9b5918f 100644
+--- a/spike/native/vendor/gpui/src/zoom.rs
++++ b/spike/native/vendor/gpui/src/zoom.rs
+@@ -9,7 +9,7 @@
+ use crate::fault::and_then_always;
+ use crate::{
+     AnyElement, App, Background, Bounds, ContentMask, Element, ElementId, EntityId,
+-    GlobalElementId, Hitbox, Hsla, InspectorElementId, IntoElement, LayoutId, Pixels, Window,
++    GlobalElementId, Hitbox, Hsla, InspectorElementId, IntoElement, LayoutId, Pixels, ScaledPixels, Window, point,
+ };
+ use std::cell::Cell;
+ use std::ops::Range;
+@@ -113,9 +113,18 @@ impl Window {
+         let was = std::mem::replace(&mut self.palette, palette);
+         and_then_always(self, f, |this| this.palette = was)
+     }
+-    pub(crate) fn painted(&self, color: Hsla) -> Hsla {
++    /// Whether the palette in use lets more through than the colours it replaces.
++    pub(crate) fn sheer(&self) -> bool {
++        self.palette.as_ref().is_some_and(|p| p.sheer)
++    }
++    /// `color` as it is drawn here, with the palette in use.
++    pub fn painted(&self, color: Hsla) -> Hsla {
+         self.palette.as_ref().map_or(color, |p| p.of(color))
+     }
++    /// What `f` paints, `opacity` as strong.
++    pub fn faded<R>(&mut self, opacity: f32, f: impl FnOnce(&mut Self) -> R) -> R {
++        self.with_element_opacity(Some(opacity), f)
++    }
+     pub(crate) fn painted_ground(&self, mut ground: Background) -> Background {
+         if let Some(p) = &self.palette {
+             ground.solid = p.of(ground.solid);
+@@ -144,6 +153,18 @@ pub(crate) fn zoom_bounds(bounds: Bounds<Pixels>, zoom: f32) -> Bounds<Pixels> {
+     Bounds { origin: bounds.origin * zoom, size: bounds.size.map(|v| v * zoom) }
+ }
+ 
++/// `all` without `hole`: above it, below it, left and right of it.
++pub(crate) fn around(hole: Bounds<ScaledPixels>, all: Bounds<ScaledPixels>) -> [Bounds<ScaledPixels>; 4] {
++    let (o, e, a, z) = (hole.origin, hole.bottom_right(), all.origin, all.bottom_right());
++    let (top, bottom) = (o.y.clamp(a.y, z.y), e.y.clamp(a.y, z.y));
++    [
++        Bounds::from_corners(a, point(z.x, top)),
++        Bounds::from_corners(point(a.x, bottom), z),
++        Bounds::from_corners(point(a.x, top), point(o.x.clamp(a.x, z.x), bottom)),
++        Bounds::from_corners(point(e.x.clamp(a.x, z.x), top), point(z.x, bottom)),
++    ]
++}
++
+ /// Draws `child` at `zoom` times its size.
+ pub fn zoomed(zoom: f32, child: impl IntoElement) -> Zoomed {
+     Zoomed { zoom: usable(zoom), text: None, palette: None, child: child.into_any_element() }
+@@ -163,7 +184,10 @@ pub fn recolored(palette: Option<Rc<Palette>>, child: impl IntoElement) -> Zoome
+ /// Colours and what is drawn in their place. Only the very same colour is
+ /// changed, also in how see-through it is.
+ #[derive(Default)]
+-pub struct Palette(Vec<([u32; 4], Hsla)>);
++pub struct Palette {
++    colors: Vec<([u32; 4], Hsla)>,
++    sheer: bool,
++}
+ 
+ impl Palette {
+     /// The first of two for the same colour counts.
+@@ -171,11 +195,12 @@ impl Palette {
+         let mut all: Vec<_> = colors.into_iter().map(|(a, b)| (bits(a.into()), b.into())).collect();
+         all.sort_by_key(|c| c.0);
+         all.dedup_by_key(|c| c.0);
+-        Self(all)
++        let sheer = all.iter().any(|(was, now)| now.a < f32::from_bits(was[3]));
++        Self { colors: all, sheer }
+     }
+     fn of(&self, color: Hsla) -> Hsla {
+         let key = bits(color);
+-        self.0.binary_search_by_key(&key, |c| c.0).map_or(color, |i| self.0[i].1)
++        self.colors.binary_search_by_key(&key, |c| c.0).map_or(color, |i| self.colors[i].1)
+     }
+ }
+ fn bits(c: Hsla) -> [u32; 4] {

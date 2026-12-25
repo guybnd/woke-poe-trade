@@ -127,13 +127,7 @@ const EDGE: f32 = 4.;
 /// Text on a pop-up is a shade lighter than elsewhere.
 pub(crate) const DIM: Rgba = c(0xbcae95);
 pub(crate) const FAINT: Rgba = c(0x8d7e67);
-/// The pop-ups' ground and shadow; the frame is `edge` wide.
-pub(crate) fn sheet(set: Set, edge: f32, z: f32) -> Div {
-    div().absolute().inset_0()
-        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 8., 24., 0., ca(0, 0.7), false)])
-        .child(canvas(|_, _, _| (), move |b, _, w, _| art::sheet(w, set, b, edge, z)).absolute().inset_0())
-        .child(div().absolute().inset(px(edge)).shadow(vec![shadow(0., 0., 12. * z, 2. * z, ca(0, 0.45), true)]))
-}
+pub(crate) use woke_ui::widgets::sheet;
 
 /// The game's own button: carved ends, a stretched middle, lit under the mouse.
 pub(crate) fn plate(set: Set, id: impl Into<ElementId>, words: impl Into<SharedString>) -> Stateful<Div> {

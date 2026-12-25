@@ -80,6 +80,8 @@ impl Look {
         let all: Vec<(&str, &str)> = set.split_whitespace().filter_map(|w| w.split_once('=')).collect();
         Look::read(|k| all.iter().find(|a| a.0 == k).map(|a| a.1))
     }
+    /// For pictures: what stands for the game behind a window, `LOOK_BEHIND` or `usual`.
+    pub fn behind(usual: u32) -> Rgba { c(std::env::var("LOOK_BEHIND").ok().and_then(|s| u32::from_str_radix(&s, 16).ok()).unwrap_or(usual)) }
     /// How big the price check, its lists and the small cards are. `font`: the
     /// settings' "fontSize", which is "Price check window size".
     pub fn check_zoom(&self, font: f64) -> f32 {
@@ -144,8 +146,8 @@ pub fn set(look: Look, cx: &mut App) {
 pub const VEIL: Rgba = ca(0x0a0806, 0.55);
 /// The grounds that let the game through: --w-panel, --w-panel-2,
 /// --w-panel-solid and their shades in the price check (theme.css, "Panel
-/// opacity"). Wells, buttons, lines and text stay.
-const SURFACES: [Rgba; 8] = [VEIL, ca(0x0a0806, 0.96), PANEL_SOLID, c(0x1d1a16), c(0x1a1713), c(0x0f0d0a), ca(0x0a0806, 0.98), ca(0x0a0806, 0.9)];
+/// opacity"). Wells, buttons, lines and text stay, and what opens over a window (`POPUP`).
+const SURFACES: [Rgba; 7] = [VEIL, ca(0x0a0806, 0.96), PANEL_SOLID, c(0x1d1a16), c(0x1a1713), c(0x0f0d0a), ca(0x0a0806, 0.9)];
 fn see_through(c: Rgba, a: f32) -> Rgba { Rgba { a: c.a * a, ..c } }
 fn surfaces(fade: f32) -> Vec<(Rgba, Rgba)> { SURFACES.iter().map(|c| (*c, see_through(*c, fade))).collect() }
 
@@ -325,6 +327,8 @@ mod tests {
         let of = |from: Rgba| all.iter().find(|a| a.0 == from).unwrap().1;
         assert_eq!(of(ACCENT), c(0x4aa8f0));
         assert_eq!(of(PANEL_SOLID).a, 0.5);
+        // What opens over a window stays solid.
+        for all in [&all, &surfaces(0.5)] { assert!(all.iter().all(|a| a.0 != POPUP && a.0 != TIP_BG)) }
         // color-mix(in srgb, #e3eaf2 65%, #0e131a)
         let dim = of(DIM);
         assert_eq!([dim.r, dim.g, dim.b].map(|v| (v * 255.).round()), [152., 159., 166.]);

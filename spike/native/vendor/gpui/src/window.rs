@@ -5465,7 +5465,7 @@ impl Window {
         let opacity = self.element_opacity();
         // Not in the published crate: a ground one can see through would show its own
         // shadow, so there it stays outside the box, as CSS has it.
-        let masks = if self.palette.is_some() && corner_radii == Corners::default() {
+        let masks = if self.sheer() && corner_radii.max() <= px(4.) {
             crate::zoom::around(self.cover_bounds(bounds), content_mask.bounds).map(|bounds| ContentMask { bounds }).to_vec()
         } else {
             vec![content_mask]

@@ -231,8 +231,8 @@ impl Render for BossRunsWindow {
         body.child(self.tools(cx))
             .when(waits, |d| d.child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).num(SM).border_1().border_color(LINE).bg(ca(0, 0.55)).child(icon('\u{f05a}', XS).text_color(INFO)).child("Waiting for poe.ninja prices.")))
             .when(self.now.no_table, |d| d.child(woke_ui::parts::bits::empty("PoE 2's bosses couldn't be read. A restart of the app reads them again.")))
-            .child(div().flex().flex_basis(px(544.)).flex_grow(1.).flex_shrink(1.).min_h_0().border_t_1().border_color(LINE)
-                .child(self.list(waits, w, cx))
+            .child(div().flex().flex_1().min_h_0().border_t_1().border_color(LINE)
+                .child(self.list(waits, cx))
                 .children((!self.now.bosses.is_empty()).then(|| self.detail(w, cx))))
     }
 }

@@ -195,7 +195,7 @@ pub fn folder_menu<H: Host>(path: &str, extra: Vec<Entry>, remove: Option<Entry>
 /// What is dragged, under the mouse.
 struct Dragged(SharedString);
 impl Render for Dragged {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().px(px(8.)).py(px(3.)).max_w(px(260.)).truncate().bg(PANEL_SOLID).border_1().border_color(FRAME).rounded(px(2.)).body(MD).text_color(FG).child(self.0.clone()) }
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().px(px(8.)).py(px(3.)).max_w(px(260.)).truncate().bg(crate::theme::POPUP).border_1().border_color(FRAME).rounded(px(2.)).body(MD).text_color(FG).child(self.0.clone()) }
 }
 
 /// The list. Put it in what scrolls.

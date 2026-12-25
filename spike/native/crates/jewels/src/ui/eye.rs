@@ -130,7 +130,7 @@ impl EyeWindow {
                 .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, _, w, cx| { w.prevent_default(); cx.stop_propagation(); this.add_aura(a, cx) }))
                 .child(art(&Named::new(a), 16., '\u{f111}')).child(div().relative().flex_1().children(word(|| a)).child(a)).when(v.build.contains(&a), |d| d.child(dot()))
         }).collect::<Vec<_>>();
-        div().placed("add-list").track_scroll(&self.listed).min_w(wide(224.)).max_h(tall(256.)).overflow_y_scroll().flex().flex_col().py(px(2.)).bg(PANEL_SOLID).border_1().border_color(FRAME).body(SM).text_color(FG).children(rows).into_any_element()
+        div().placed("add-list").track_scroll(&self.listed).min_w(wide(224.)).max_h(tall(256.)).overflow_y_scroll().flex().flex_col().py(px(2.)).bg(woke_ui::theme::POPUP).border_1().border_color(FRAME).body(SM).text_color(FG).children(rows).into_any_element()
     }
     fn chips(&mut self, v: &View, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let chips: Vec<AnyElement> = v.auras.iter().map(|a| {

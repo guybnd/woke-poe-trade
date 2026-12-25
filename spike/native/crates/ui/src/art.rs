@@ -206,19 +206,23 @@ pub fn frame(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, 
 
 /// The ground of a window: the game's floor on black, in place of a `bg`. "Panel opacity" lets the
 /// game through all of it, so the black under the floor gives way.
-pub fn floor(set: Set) -> impl IntoElement {
+pub fn floor(set: Set) -> impl IntoElement { floor_on(set, PANEL_SOLID, 1.) }
+/// The same on `ground`, one of the grounds that let the game through, `z` times as big.
+pub fn floor_on(set: Set, ground: gpui::Rgba, z: f32) -> impl IntoElement {
     gpui::canvas(|_, _, _| (), move |b, _, w, _| {
-        let fade = w.painted(PANEL_SOLID.into()).a;
-        let Some(stone) = set.get("stone") else { return w.paint_quad(gpui::fill(b, PANEL_SOLID)) };
-        w.faded(under(fade), |w| w.paint_quad(gpui::fill(b, gpui::Rgba { a: 1., ..PANEL_SOLID })));
-        w.faded(fade, |w| tile(w, &stone, b, natural(&stone), (-37., -23.)));
+        let fade = w.painted(ground.into()).a / ground.a;
+        let Some(stone) = set.get("stone") else { return w.paint_quad(gpui::fill(b, ground)) };
+        let (wide, tall) = natural(&stone);
+        w.faded(under(fade, ground.a), |w| w.paint_quad(gpui::fill(b, gpui::Rgba { a: 1., ..ground })));
+        w.faded(fade, |w| tile(w, &stone, b, (wide * z, tall * z), (-37. * z, -23. * z)));
     }).absolute().top_0().left_0().size_full()
 }
-/// How strong the black is under a floor that is itself drawn `fade` as strong: together they are that.
-fn under(fade: f32) -> f32 {
+/// How strong the ground is under a floor that is itself drawn `fade` as strong, so that together they
+/// are `fade` of what they are on a ground of `full`.
+fn under(fade: f32, full: f32) -> f32 {
     // The floor's picture lets 8% through by itself.
     const FLOOR: f32 = 235. / 255.;
-    if fade >= 1. { 1. } else { 1. - (1. - fade) / (1. - FLOOR * fade) }
+    if fade >= 1. { full } else { 1. - (1. - fade * (1. - (1. - full) * (1. - FLOOR))) / (1. - FLOOR * fade) }
 }
 
 /// A pop-up's ground: the game's floor in its thin double bronze frame, `edge` wide.
@@ -295,9 +299,12 @@ mod tests {
     use super::*;
     #[test]
     fn a_floor_and_the_black_under_it_are_as_strong_as_picked() {
-        for fade in [0.3, 0.4, 0.7, 0.95, 1.] {
-            let through = (1. - under(fade)) * (1. - 235. / 255. * fade);
-            assert!((1. - through - fade).abs() < 1e-5, "{fade}: {through} gets through");
+        for full in [1., 0.96] {
+            let covers = |fade: f32| 1. - (1. - under(fade, full)) * (1. - 235. / 255. * fade);
+            for fade in [0.3, 0.4, 0.7, 0.95, 1.] {
+                assert!((covers(fade) - fade * covers(1.)).abs() < 1e-5, "{fade} of {full}: {}", covers(fade));
+            }
+            assert_eq!(under(1., full), full);
         }
     }
 }
