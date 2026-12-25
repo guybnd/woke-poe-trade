@@ -99,9 +99,10 @@ for row, files, part in [
         ("Jewel and ring pickers", "picker", ""), ("Cluster jewels", "cluster", ""), ("Mageblood", "legacies", ""), ("Mod tiers", "tier_tip", ""), ("Trade site down", "no_answer", ""), ("24 h prices", "saved_day", ""),
         ("Your listed price", "listed", ""), ("Magic item bases", "magic_menu", ""), ("Unidentified chip", "unid", ""), ("Number tiles", "row", ""), ("Gem tooltips", "row item_tip_named", ""), ("Disenchant verdict", "chips", ""),
         ("Search errors", "listings", ""), ("Filter step on uniques", "related", ""), ("Listing texts", "listing_words bulk_table", ""), ("Filter chip menu", "filter_chip slider", ""), ("poe.ninja card", "ninja related", ""),
-        ("Trade allowance", "allowance", ""), ("Tooltips by name", "by_name item_tip_named name_facts", ""), ("Your own Stacked Deck results", "own cards", ""), ("Your prices as a check", "own", ""),
+        ("Tooltips by name", "by_name item_tip_named name_facts", ""), ("Your own Stacked Deck results", "own cards", ""), ("Your prices as a check", "own", ""),
         ("Item menu on every name", "item_menu", ""), ("Prices in on poe.ninja prices", "item_menu", ""), ("Keys in price boxes", "numbers", ""), ("Exchange and Bulk stay", "header listings", ""), ("Travel and whispers", "travel", "")]:
     C(row, " ".join(f"panel/src/{f}.rs" for f in files.split()), part or re.sub(r"[^a-z0-9]+", "-", row.lower()).strip("-"))
+C("Trade allowance", "allowance/src/lib.rs", "trade-allowance")
 C("Nightmare by your numbers", "boss-runs/src/nightmare.rs", "nightmare-by-your-numbers")
 C("Private league", "app/src/overlay/leagues.rs", "private-league")
 C("League list", "app/src/overlay/leagues.rs", "league-list")
