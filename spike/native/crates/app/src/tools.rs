@@ -6,6 +6,7 @@ use crate::held::Held;
 use crate::host::{Desk, Host, NATIVE};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
+use crate::renew::{self, Renew};
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::{AppContext, Context, EventEmitter};
@@ -178,6 +179,8 @@ pub struct Tools {
     /// A box of the page's own is up, with a tool or without.
     boxed: bool,
     asked: Asked,
+    /// A new page for a window that stays empty.
+    renew: Renew,
 }
 impl EventEmitter<ToolsEvent> for Tools {}
 
@@ -189,7 +192,7 @@ impl Tools {
         }).detach();
         let hands = tell.clone();
         game_actions::on_hand(move |h| { let _ = hands.unbounded_send((0, Heard::Hand(h))); });
-        Tools { settings, live: false, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, litter: false, waits: 0, used: true, visited: false, weighed: true, cleared: false, at_start: None, opened: None, trying: None, front: vec![], ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default() }
+        Tools { settings, live: false, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, litter: false, waits: 0, used: true, visited: false, weighed: true, cleared: false, at_start: None, opened: None, trying: None, front: vec![], ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default(), renew: Renew::default() }
     }
 
     /// Opens or shuts a tool's window.
@@ -383,6 +386,7 @@ impl Tools {
     /// The page's answer. The way of [`Self::change_game`]: its last changes are
     /// saved first, and a tool opened meanwhile opens on the new one.
     fn fresh(&mut self, holds: Option<String>, cx: &mut Context<Self>) {
+        if let Some(kind) = self.renew.waits().map(str::to_string) { return self.stuck(&kind, holds, cx) }
         if !self.resting || self.seen || self.weighed || self.trying.is_some() { return }
         let holds = holds.or(self.live.then(|| "a live search".into())).or(self.boxed.then(|| "a box".into()));
         let Some(why) = holds else {
@@ -397,6 +401,27 @@ impl Tools {
             let _ = this.update(cx, |this, _| if this.resting && this.rests == nap { this.ask_fresh() });
         }).detach();
     }
+
+    /// A tool's window stays empty, and the page tried what it can. A new page is the
+    /// last step, with what is open now open again on it: not while this one holds
+    /// something, and not again soon after ([`Renew`]).
+    fn stuck(&mut self, kind: &str, holds: Option<String>, cx: &mut Context<Self>) {
+        if !self.seen || self.resting || self.trying.is_some() || self.leaving.is_some() || !self.is_open(kind) { return self.renew.over(kind) }
+        let holds = holds.or(self.live.then(|| "a live search".into())).or(self.boxed.then(|| "a box".into()));
+        match self.renew.stuck(kind, holds, Instant::now()) {
+            renew::Do::NewPage => {
+                cx.emit(ToolsEvent::Log(format!("tools: the page is loaded anew, {kind} stayed empty")));
+                self.starts = true;
+                self.change_game(cx)
+            }
+            renew::Do::AskAgain => cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(renew::ASK_AGAIN).await;
+                let _ = this.update(cx, |this, _| if this.renew.waits().is_some() { this.ask_fresh() });
+            }).detach(),
+            renew::Do::No(why) => cx.emit(ToolsEvent::Log(format!("tools: {kind} stays empty, no new page: {why}"))),
+        }
+    }
+    fn is_open(&self, kind: &str) -> bool { self.settings.borrow().widgets().iter().any(|w| w["wmType"] == kind && w["wmWants"] == "show") }
 
     fn try_out(&mut self, cx: &mut Context<Self>) {
         let with_tool = {
@@ -759,14 +784,26 @@ impl Tools {
                 self.tidy_soon(cx);
                 self.ask();
             },
-            Heard::Said(Said::Filled { kind, empty, took }) => if self.trying.is_none() && !no_window(&kind) {
-                let line = match self.opened.take_if(|_| !empty) {
-                    Some(t) => format!("tools: drawn {} ms after it was opened ({kind}), {took}", t.elapsed().as_millis()),
-                    None if empty => format!("tools: still empty 2 s after it came up ({kind}), {took}"),
-                    None => return,
-                };
+            Heard::Said(Said::Filled { kind, took }) => {
+                self.renew.over(&kind);
+                if self.trying.is_some() || no_window(&kind) { return }
+                let Some(t) = self.opened.take() else { return };
+                cx.emit(ToolsEvent::Log(format!("tools: drawn {} ms after it was opened ({kind}), {took}", t.elapsed().as_millis())));
+            }
+            // With the overlay away nobody sees it, and the page draws again once it's back.
+            Heard::Said(Said::Empty { kind, took, why, after }) => if self.trying.is_none() && self.seen && !no_window(&kind) {
+                let line = if after.is_empty() { format!("tools: still empty 2 s after it came up ({kind}), {took}; {why}") } else { format!("tools: still empty ({kind}) after {after}; {why}") };
                 cx.emit(ToolsEvent::Log(line));
             },
+            Heard::Said(Said::Helped { kind, step }) => cx.emit(ToolsEvent::Log(format!("tools: {kind} was empty and draws again, by {step}"))),
+            Heard::Said(Said::ShowAgain { kind }) => if self.seen && !self.resting && self.trying.is_none() {
+                w.browser.show(false);
+                w.browser.unseen(false, false);
+                w.browser.show(true);
+                cx.emit(ToolsEvent::Log(format!("tools: the browser window is shown again, {kind} is empty")));
+                if self.asked.may_take() && let Some(w) = &self.window { w.browser.focus() }
+            },
+            Heard::Said(Said::Stuck { kind, holds }) => self.stuck(&kind, holds, cx),
             // Its settings follow; the window doesn't wait for them.
             Heard::Said(Said::Opened { id: tool, kind }) => {
                 if !w.held.ready() || self.trying.is_some() || no_window(&kind) { return }
