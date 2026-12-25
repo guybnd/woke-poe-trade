@@ -4,7 +4,7 @@ import { start, sleep } from './drive.mjs'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { check, round, settings, windowsOf } from '../test/rounds.mjs'
+import { before, check, round, settings, windowsOf } from '../test/rounds.mjs'
 import { ITEM } from '../test/parts/memory-rounds.mjs'
 /** Minutes at rest that the processor time is taken over. */
 const REST = Number(process.env.MEMORY_REST ?? 5)
@@ -17,6 +17,7 @@ const data = app === 'today' ? `${dir}/appdata/woke-poe-trade` : dir
 fs.mkdirSync(`${data}/apt-data`, { recursive: true })
 const c = JSON.parse(fs.readFileSync(new URL(`../../crates/settings/data/poe${g}.json`, import.meta.url))).default
 c.woke = { ...c.woke, setupDone: true }; c.windowTitle = title
+before(data)
 settings(c, +g)
 // The game's own files, of neither game the player's.
 fs.mkdirSync(`${dir}/game`)

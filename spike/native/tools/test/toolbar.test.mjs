@@ -4,7 +4,6 @@ import path from 'node:path'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { playPart } from './fake/pc.mjs'
-import { chartOnScreen } from './parts/net-worth.mjs'
 
 const app = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake/toolbar.mjs')
 const PARTS = { 'dock-while-playing': [1, 2], 'dock-while-playing/opened-again': [1, 2], pins: [1, 2], 'wickerman-icon': [1], 'small-toolbar-bits': [1, 2], 'filter-dock-icon': [1, 2], 'taken-key-warning': [1, 2], 'taken-key-warning/goes': [1, 2] }
@@ -27,12 +26,3 @@ describe('the toolbar', { concurrency: 6 }, () => {
   })
 })
 
-test("the Net worth chart's place comes from the words around it, and from nothing else", () => {
-  const layout = { chart: [-3987, 96, 364, 48], words: [['Net worth', [-3980, 16, 66, 15], true], ['0', [-3980, 34, 10, 20], true], ['Read 2m ago', [-3774, 179, 68, 14], false]] }
-  const drawn = layout.words.map(([t, [x, y, w, h]]) => [t, [(x + 3999) * 1.5 + 700, y * 1.5 + 300, w * 1.5, h * 1.5]])
-  assert.deepEqual(chartOnScreen(layout, drawn), { chart: [718, 444, 546, 72], beside: drawn[0][1] })
-  assert.equal(chartOnScreen(layout, drawn.slice(0, 1)), null, 'one word says no size')
-  assert.equal(chartOnScreen(layout, []), null)
-  drawn[1][1][0] += 90
-  assert.equal(chartOnScreen(layout, drawn), null, 'a word that is elsewhere')
-})

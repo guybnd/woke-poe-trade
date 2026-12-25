@@ -312,7 +312,7 @@ fn drawing(c: Chart, hover: Option<Hover>, b: Bounds<Pixels>, cx: &App) -> Optio
         .on_mouse_move(move |e: &MouseMoveEvent, w, cx| (h.point_at)(Some((e.position.x - b.origin.x) / b.size.width), w, cx))
         .on_hover(move |on, w, cx| if !on { gone(None, w, cx) })
         .children(reading.filter(|r| !r.says.is_empty()).map(|r| deferred(anchored().position(point(b.right() + px(8.), b.top() - px(4.))).snap_to_window_with_margin(px(8.))
-            .child(tip_frame().max_w(px(300.)).num(SM).flex().flex_col().gap(px(3.)).children(r.says.into_iter().map(|l| {
+            .child(tip_frame().relative().children(crate::places::word(|| format!("reading {}", r.says.iter().map(|l| l.iter().map(|t| &*t.0).collect::<String>()).collect::<Vec<_>>().join(" | ")))).max_w(px(300.)).num(SM).flex().flex_col().gap(px(3.)).children(r.says.into_iter().map(|l| {
                 div().flex().flex_wrap().children(l.into_iter().map(|(t, strong)| div().when(strong, |d| d.semibold()).child(t)))
             })))).with_priority(2)))
         .into_any_element())

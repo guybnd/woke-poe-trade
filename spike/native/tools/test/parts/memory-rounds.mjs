@@ -5,7 +5,7 @@ import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
-import { check, round as everyWindow, settings, windowsOf } from '../rounds.mjs'
+import { before, check, round as everyWindow, settings, windowsOf } from '../rounds.mjs'
 import { PAGED } from './library-window.mjs'
 import { allShut } from './tool-windows.mjs'
 
@@ -45,7 +45,7 @@ export async function round (p, finds, game, n) {
 
 export default [{
   name: 'memory-rounds', page: true, start: 90000,
-  open: start(({ game }) => ({ run: 'tools', title: `Woke memory ${game}`, saved: true, env: { WOKE_MEMORY: '10' }, change: c => settings(c, game) })),
+  open: start(({ game }) => ({ run: 'tools', title: `Woke memory ${game}`, saved: true, env: { WOKE_MEMORY: '10' }, before, change: c => settings(c, game) })),
   parts: [
     part('memory-rounds', 3000, "With every tool, the price check and the loot filter opened and closed ten times, the app's own process holds as much as after one time.",
       "What the first time leaves is only written down, in memory-rounds.md, and so is the page's.", async (p, finds, ctx, s) => {

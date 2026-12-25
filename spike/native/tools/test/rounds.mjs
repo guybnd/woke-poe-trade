@@ -2,6 +2,7 @@
 // time after many openings is measured with (parts/memory-rounds.mjs, parts/idle-cost.mjs, ../drive/memory.mjs).
 // A window counts as opened once its own cross is there, whoever draws it, and is shut by that.
 import { withFilter } from './parts/loot-filter.mjs'
+import { readerOn } from './parts/net-worth.mjs'
 import { without } from './parts/settings-page.mjs'
 import { EVERY, SETTINGS } from './parts/tool-windows.mjs'
 import { wants } from './parts/windows.mjs'
@@ -11,13 +12,17 @@ import { sleep } from './session.mjs'
 /** The filter's window has a key in both apps. `native`: what the app itself calls it. */
 const FILTER = { type: 'woke-loot-filter', name: 'loot filter', key: 'Alt+Shift+F', native: 'loot-filter', rest: 3000 }
 /** Not among EVERY, whose parts leave these two to campaign.mjs. */
-const MORE = [{ type: 'woke-run-timer', name: 'run timer' }, { type: 'woke-lab', name: 'labyrinth', game: 1 }]
+const MORE = [{ type: 'woke-run-timer', name: 'run timer' }, { type: 'woke-lab', name: 'labyrinth', game: 1 }, { type: 'woke-net-worth', name: 'net worth' }]
 /** Offered by All tools, but no window of its own: it opens its page of Settings. */
 export const NO_WINDOW = ['woke-campaign']
 /** Today's All tools finds items as well, and by its whole name the jewel's price check comes first. */
 const typed = t => (t.type === 'woke-watchers-eye' ? { ...t, name: 'watcher' } : t)
 export const windowsOf = game => [...[...EVERY, ...MORE].filter(t => !t.game || t.game === game).map(typed), FILTER]
 
+/**
+ * Before that start: Net worth is only there with the stash reader on. It stays signed out.
+ */
+export const before = kept => readerOn(kept)
 /**
  * The settings of a start for it: every tool is there under its own title, as All tools finds it, and no tour comes.
  * Past the campaign Run timer is a window with a cross; before that today's is a strip without one.
@@ -28,6 +33,7 @@ export function settings (c, game) {
   wants(c, 'woke-campaign', { wmTitle: 'Campaign', state: { asleep: true } })
   wants(c, 'woke-run-timer', { wmTitle: 'Run timer' })
   if (game === 1) wants(c, 'woke-lab', { wmTitle: 'Labyrinth' })
+  wants(c, 'woke-net-worth', { wmTitle: 'Net worth' })
   c.woke = { ...c.woke, hints: without }
 }
 
