@@ -105,6 +105,12 @@ describe('PoE 2', () => {
     expect(add('Allocates Devastation').options).toEqual([48006])
     expect(add('Allocates Devastation', 'enchant').options).toEqual([1155, 48006])
   })
+  it('sends no id the trade site has none of: it would fail the whole search', () => {
+    const listed = fs.readFileSync(path.join(__dirname, '../../../../testing/fixtures/poe2-trade2/stats.json'), 'utf8')
+    const unknown = index.filter(e => e.option).flatMap(e => (Object.keys(e.ids) as Array<'explicit'>).flatMap(kind =>
+      request([addedModFrom(e, kind)]).flatMap(g => g.filters.map(f => f.id)).filter(id => id.includes('|') && !listed.includes(`"${id}"`))))
+    expect(unknown).toEqual([])
+  })
   it('an anointment is usual on an amulet only', () => {
     expect(find('allocates void', ItemCategory.Amulet)[0]).toMatchObject({ kind: 'enchant', entry: { ref: 'Allocates Void' } })
     expect(find('allocates void', ItemCategory.Amulet)[0].unusual).toBeUndefined()

@@ -1,6 +1,6 @@
 <template>
   <!-- woke: the "Add a mod to search for" line and its drop list. Picking emits add. -->
-  <div class="w-add-search">
+  <div ref="root" class="w-add-search">
     <div class="w-add-line" :class="{ 'w-add-focus': open }">
       <i class="fas fa-plus w-add-ic" />
       <input v-model="query" class="w-add-input" type="text" spellcheck="false"
@@ -37,7 +37,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 import { vModTip } from '@/web/woke/ui/tooltip/mod-line-tip'
 import { STATS_ITERATOR, isPoe2Data } from '@/assets/data'
@@ -72,6 +72,7 @@ const focused = ref(false)
 // The chip picked; when its kind has no match, All is shown.
 const wanted = ref<AddFilter>('all')
 const sel = ref(0)
+const root = shallowRef<HTMLElement>()
 
 const typed = computed(() => query.value.trim() !== '')
 // The empty box's list (add-mod-suggest.ts, loaded when the box is first
@@ -158,15 +159,22 @@ function onKey (e: KeyboardEvent) {
     } else if (e.key === 'ArrowDown') {
       e.preventDefault()
       sel.value = Math.max(0, Math.min(sel.value + 1, rows.value.length - 1))
+      showSel()
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       sel.value = Math.max(sel.value - 1, 0)
+      showSel()
     } else if (e.key === 'Escape') {
       e.preventDefault()
       if (typed.value) query.value = ''
       else dismissed.value = true
     }
   }
+}
+
+// A long list can run past the window's end: the arrows bring the picked line into view.
+function showSel () {
+  nextTick(() => root.value?.querySelector('.w-add-opt.sel')?.scrollIntoView({ block: 'nearest' }))
 }
 
 function pick (hit: AddHit) {

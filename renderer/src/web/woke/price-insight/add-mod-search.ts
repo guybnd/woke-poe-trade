@@ -68,6 +68,8 @@ export interface AddOption {
 const ANOINT_REF = 'Allocates #'
 // A unique's keystone at random: its line is the keystone's bare name, as if the item granted it outright.
 const KEYSTONE_REF = "#(Ancestral Bond-Zealot's Oath)"
+// A choice the trade site has no such kind of, sent to it by its own id: an id it doesn't know fails the whole search.
+const UNLISTED = new Set(['crafted.stat_3891355829|1'])
 const ROOM_REF = 'Has Room: #'
 
 /** A stat's choices, each as an entry of its own. */
@@ -98,7 +100,7 @@ function optionEntries (stat: Stat, ids: AddEntry['ids']): AddEntry[] {
       out.set(ref, entry)
     }
     for (const kind of Object.keys(ids) as AddedModKind[]) {
-      if (noExplicit && kind !== 'enchant') continue
+      if ((noExplicit && kind !== 'enchant') || ids[kind]!.some(id => UNLISTED.has(`${id}|${value}`))) continue
       entry.ids[kind] = ids[kind]
       ;(entry.option!.values[kind] ??= []).push(value)
     }

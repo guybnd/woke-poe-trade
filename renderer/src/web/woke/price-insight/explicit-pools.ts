@@ -32,6 +32,13 @@ const CHOICE_RANGE = /\([A-Z][^()]*-[A-Z][^()]*\)/g
  * words: explicit-pools.json is built from what rolls, and these don't.
  */
 export function withForged (file: ExplicitPoolsFile, forged: ForgedMods, index: readonly AddEntry[]): ExplicitPoolsFile {
+  // Every search box asks, on its first letter: worked out once for the same data.
+  if (made?.file !== file || made.forged !== forged || made.index !== index) made = { file, forged, index, out: addForged(file, forged, index) }
+  return made.out
+}
+let made: { file: ExplicitPoolsFile, forged: ForgedMods, index: readonly AddEntry[], out: ExplicitPoolsFile } | undefined
+
+function addForged (file: ExplicitPoolsFile, forged: ForgedMods, index: readonly AddEntry[]): ExplicitPoolsFile {
   const byLine = new Map<string, Set<number>>()
   const put = (line: string, ids: readonly string[] | undefined) => {
     const key = lineKey(line)

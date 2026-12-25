@@ -193,6 +193,20 @@ async function routeTrade (overlay: any, g: { api: string }) {
   }))
 }
 
+const BELT_POE2 = `Item Class: Belts
+Rarity: Rare
+Glyph Cord
+Ornate Belt
+--------
+Requires: Level 60
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Bountiful" (Tier: 2) — Life }
++94(85-99) to maximum Life
+{ Suffix Modifier "of the Volcano" (Tier: 1) — Elemental, Fire, Resistance }
++37(36-40)% to Fire Resistance`
+
 // Mods the trade site searches by a choice: one line per choice.
 test('poe2: a belt offers every "Legacy of ..." mod and searches the one picked', async ({ overlay }) => {
   const g = GAMES.poe2
@@ -200,7 +214,7 @@ test('poe2: a belt offers every "Legacy of ..." mod and searches the one picked'
   overlay.page.on('request', (req) => { if (req.url().includes(g.api)) searches.push(req.postDataJSON()) })
   await routeTrade(overlay, g)
   await overlay.boot(g.boot)
-  await overlay.copyItem('poe2/RareOrnateBelt.txt')
+  await overlay.copyItem(BELT_POE2)
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).waitFor()
 
