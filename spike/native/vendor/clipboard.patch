@@ -55,3 +55,17 @@ index f81b2f439..cad05b5d9 100644
      let _clip = ClipboardGuard::open()?;
  
      let mut entries = Vec::new();
+@@ -346,6 +370,13 @@ struct ClipboardGuard;
+ 
+ impl ClipboardGuard {
+     fn open() -> Option<Self> {
++        // Another program can have it open for a moment, as one that keeps what is copied does.
++        for _ in 0..5 {
++            if unsafe { OpenClipboard(None) }.is_ok() {
++                return Some(Self);
++            }
++            std::thread::sleep(std::time::Duration::from_millis(5));
++        }
+         match unsafe { OpenClipboard(None) } {
+             Ok(()) => Some(Self),
+             Err(e) => {

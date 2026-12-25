@@ -72,6 +72,8 @@ drawn. A site in a tool's own window is another program's window over ours, and 
 The eighth is `clipboard.patch`: a paste asks the program that copied last whether it answers, for 50 ms at
 most, before it opens the clipboard. A program may only promise what it copied, and Windows waits for it: a
 hung one held the window with it, and kept every other program from copying.
+A copy or a paste tries again for 25 ms while another program has the clipboard open: a program that keeps
+what was copied opens it often, and the copy was lost without a word.
 
 The ninth is `keys-let-go.patch`: every thread has its own record of which keys are down, and Windows now and
 then leaves a key down in ours that was let go in the game (Shift + Space, which shuts the overlay at the press).
