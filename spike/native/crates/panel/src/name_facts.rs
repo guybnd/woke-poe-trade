@@ -371,20 +371,22 @@ fn card(name: &str, asked: Option<&Asked>) -> Vec<Group> {
     out
 }
 
-/// A map's tier and the cards that drop there, priciest first.
+/// PoE 1's maps are no items of their own in the data: known by their name.
+pub(crate) fn is_map(name: &str) -> bool { name.ends_with(" Map") }
+fn map_tier(name: &str) -> Option<u32> { DROPS.read().and_then(|d| d.map_tip(name, |_| None, |_| String::new()).tier) }
+/// The cards that drop in a map, priciest first, and what one is worth. The page's card-drops.ts.
 fn map(name: &str, asked: Option<&Asked>) -> Vec<Group> {
-    const CARDS: usize = 6;
-    let Some(a) = asked else { return vec![] };
-    let Some(tip) = DROPS.read().map(|d| d.map_tip(name, |c| cards::card_price(&a.book, a.chances.as_deref(), c), |c| a.rates.price(c))).filter(|t| t.tier.is_some() || !t.cards.is_empty()) else { return vec![] };
-    let mut lines: Group = tip.cards.iter().take(CARDS).map(|c| {
+    let price = |c: &str| asked.and_then(|a| cards::card_price(&a.book, a.chances.as_deref(), c));
+    let Some(tip) = DROPS.read().map(|d| d.map_tip(name, price, |c| asked.map_or(String::new(), |a| a.rates.price(c)))).filter(|t| t.tier.is_some()) else { return vec![] };
+    let mut lines: Group = tip.cards.iter().map(|c| {
         let mut line = words(&c.name, DIVINATION);
         line.extend(c.price.iter().map(|p| (format!("  {p}"), FG)));
         line.extend(c.one_in.iter().map(|n| (format!("  {n}"), DIM)));
         line
     }).collect();
-    if tip.cards.len() > CARDS { lines.push(words(format!("and {} more", tip.cards.len() - CARDS), FAINT)) }
-    if !lines.is_empty() { lines.insert(0, words("Cards that drop here", FAINT)) }
-    vec![tip.tier.map(|t| pair("Tier", t.to_string())).into_iter().collect(), lines]
+    if lines.is_empty() { lines.push(words("No cards listed", DIM)) }
+    let average = tip.average.map(|a| words(format!("About {a} per card from this map's list (by drop weight)"), DIM));
+    vec![vec![words("Divination cards here", FAINT)], lines, average.into_iter().collect()]
 }
 
 fn corpse(name: &str) -> Vec<Group> {
@@ -467,7 +469,8 @@ fn beast(data: &GameData, name: &str) -> Vec<Group> {
 }
 
 /// What stands under its name in the bar: which kind of thing it is, where the name doesn't say.
-pub(crate) fn under(name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> String {
+pub(crate) fn under(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> String {
+    if !data.is_poe2() && is_map(name) && let Some(t) = map_tier(name) { return format!("Map Tier {t}") }
     let Some(info) = info else { return String::new() };
     if info.namespace == Namespace::CapturedBeast { return "Captured beast".into() }
     if CORPSES.read().is_some_and(|c| c.contains_key(name)) { return "Raise Spectre corpse".into() }
@@ -477,8 +480,8 @@ pub(crate) fn under(name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Ask
 pub(crate) fn is_viscera(info: &BaseType) -> bool { info.craftable.as_ref().is_some_and(|c| c.category.as_str() == "Viscera") }
 /// Everything of it, group by group. `info`: none for a name the data doesn't have.
 pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> Vec<Group> {
-    let Some(info) = info else { return vec![] };
     let poe2 = data.is_poe2();
+    let Some(info) = info else { return if !poe2 && is_map(name) { map(name, asked).into_iter().filter(|g| !g.is_empty()).collect() } else { vec![] } };
     let mut out = match info.namespace {
         Namespace::DivinationCard if !poe2 => card(name, asked),
         Namespace::CapturedBeast => beast(data, name),
@@ -489,7 +492,7 @@ pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, aske
             let mut out = if !poe2 { base(name) } else if gear { base2(name, &copies) } else { vec![] };
             if !poe2 {
                 out.extend(corpse(name));
-                if name.ends_with(" Map") { out.extend(map(name, asked)) }
+                if is_map(name) { out.extend(map(name, asked)) }
             }
             if gear && !name.ends_with(" Map") {
                 if let Some(t) = asked.and_then(|a| a.kit.as_ref()?.tiers.get()) && let Some(item) = make(data, info, true, None) { out.push(top_tiers(&t.top_levels(&item), poe2)) }
@@ -544,6 +547,18 @@ mod tests {
         assert_eq!(e[0], Slot { on: vec!["Amulet".into(), "Ring".into()], text: "(31-34)% increased Fire Damage".into(), side: Some(Side::Suffix), lit: false, ink: None });
         let c = read(Game::Poe1, "The Doctor");
         assert!(c.iter().any(|l| l.starts_with("Likeliest in ")), "{c:?}");
+        // A map's name is all the data has of it.
+        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let a = asked(serde_json::json!([{ "type": "DivinationCard", "lines": [{ "name": "Boundless Realms", "chaos": 7 }] }]), false);
+        assert!(data.items_by_ref(Namespace::Item, "Strand Map").is_none_or(|l| l.is_empty()));
+        assert_eq!(under(&data, "Strand Map", None, Some(&a)), format!("Map Tier {}", map_tier("Strand Map").unwrap()));
+        let map = said(of(&data, "Strand Map", None, Some(&a)));
+        assert!(map[0] == "Divination cards here" && map[1].starts_with("Boundless Realms  7") && map[1].contains("  1 in "), "{map:?}");
+        assert!(map.last().unwrap().starts_with("About ") && map.last().unwrap().ends_with(" per card from this map's list (by drop weight)"), "{map:?}");
+        assert!(said(of(&data, "Strand Map", None, None)).len() == map.len() - 1);
+        assert!(of(&data, "Aspirants' Trial", None, Some(&a)).is_empty() && of(&data, "Nowhere Map", None, Some(&a)).is_empty());
+        let two = GameData::load(&public(), Game::Poe2).unwrap();
+        assert!(of(&two, "Strand Map", None, None).is_empty() && under(&two, "Strand Map", None, None).is_empty());
         let m = top_tiers(&[("MovementVelocity", 86.), ("FireResistance", 84.), ("ColdResistance", 80.), ("Else", 90.)], false);
         assert_eq!(m.iter().map(|l| l.iter().map(|p| p.0.as_str()).collect::<String>()).collect::<Vec<_>>(), ["Top tier needs", "Movement Speed: item level 86", "Resistances: item level 84"]);
     }

@@ -31,7 +31,7 @@ impl BossRunsWindow {
         div().flex().flex_col().flex_1().min_w_0().min_h_0()
             .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).pt(px(10.)).pb(px(6.))
                 .child(div().flex_1().min_w_0().truncate().label(XL).child(b.name.clone()))
-                .children(counted.map(|n| chip("counted", false, false).when(n >= 1000., |d| d.text_color(UP)).child(format!("{} community kills", js::locale(n)))))
+                .children(counted.map(|n| chip("counted", false, false).child(format!("{} community kills", js::locale(n)))))
                 .when(worth.kills > 0, |d| d.child(chip("mine", false, false).child(format!("{} of my kills", worth.kills)))))
             .child(self.hero(it, cx))
             .child(div().flex_none().px(PAD).child(tabs("boss-tabs", &self.tab, all, art(now.poe2), pick, w, cx)))
@@ -104,6 +104,6 @@ impl BossRunsWindow {
             .child(div().placed("luck-bar").flex().items_center().gap(px(8.)).tooltip(tip(bar.tip.clone()))
                 .child(div().flex_none().num(XS).text_color(DIM).child("Top drop"))
                 .child(div().flex_1().min_w_0().child(bars::share(bar.share, if bar.swingy { WARN } else { UP }, Some(SWINGY))))
-                .child(chip("luck-word", false, false).text_color(if bar.swingy { WARN } else { UP }).line_height(relative(1.2)).child(bar.word())))
+                .child(chip("luck-word", false, false).line_height(relative(1.2)).child(bar.word())))
     }
 }

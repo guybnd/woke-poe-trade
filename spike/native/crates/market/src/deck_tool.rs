@@ -34,6 +34,17 @@ pub enum Files { Reading, Read, Failed(String) }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hit { pub n: u32, pub name: String, /** The how manieth deck. */ pub deck: usize, pub price: String, /** The session's, with it. */ pub result: String, /** Stays, to be put in its place. */ pub sample: bool }
 
+/// Which of the past sessions Sessions' own tab lists, and in what.
+#[derive(Clone, Debug, PartialEq)]
+pub struct View { /** None: every league's. */ pub league: Option<String>, /** Only of the last so many days. */ pub days: Option<i64>, /** In divines, else as the player picked. */ pub div: bool }
+impl View { fn has(&self, r: &Record, now: i64) -> bool { self.league.as_ref().is_none_or(|l| r.league == *l) && self.days.is_none_or(|d| r.ended_at >= now - d * 86_400_000) } }
+/// Where past sessions are listed: each place has its own list, and its own session open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place { Window, Sessions }
+/// What that place shows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Shelf { pub past: Option<Arc<Past>>, pub open: Option<Opened> }
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shown {
     pub poe2: bool,
@@ -44,11 +55,15 @@ pub struct Shown {
     pub files: Files,
     /// How many are saved.
     pub saved: usize,
+    /// The window's own.
     pub past: Option<Arc<Past>>,
+    pub open: Option<Opened>,
+    /// Sessions' tab, while it's in sight.
+    pub view: Option<View>,
+    pub tab: Shelf,
     pub own: Option<Own>,
     /// A Stacked Deck, now.
     pub deck: Option<f64>,
-    pub open: Option<Opened>,
     pub filter: Filter,
     pub popup: bool,
     /// The cheap cards' line is unfolded, in the window and on the card.
@@ -66,8 +81,10 @@ pub enum Do {
     Card(bool),
     /// The past sessions are the open tab, or not.
     Past(bool),
+    /// Sessions' tab came into sight or lists others, or went.
+    Tab(Option<View>),
     /// One of them, or back to the list.
-    Open(Option<Arc<str>>),
+    Open(Place, Option<Arc<str>>),
     /// The next card starts a new session.
     New,
     /// The player's price of a card, in a session that goes on or a saved one. None: poe.ninja's.
@@ -94,7 +111,9 @@ pub struct Decks {
     look: bool,
     card: bool,
     past: bool,
-    open: Option<Arc<str>>,
+    view: Option<View>,
+    /// By place.
+    open: [Option<Arc<str>>; 2],
     poe2: bool,
     tool: Value,
     rates: Rates,
@@ -119,15 +138,14 @@ pub struct Decks {
     // ---- worked out for what is in sight ----
     summary: Option<Arc<Summary>>,
     luck: Option<((String, usize, u64, usize), Option<Luck>)>,
-    list: Option<Arc<Past>>,
+    shelves: [Shelf; 2],
     own: Option<Own>,
-    opened: Option<Opened>,
 }
 impl Default for Decks {
     fn default() -> Self {
         Decks {
-            started: 0, look: false, card: false, past: false, open: None, poe2: false, tool: Value::Null, rates: Rates::default(), prices: Prices::default(), session: None, ended: vec![], seen: Seen::default(), save_at: None, caught_up: false, again_at: 0,
-            failed: HashSet::new(), records: vec![], files: None, gone: vec![], fresh: vec![], count: 0, hit: None, note: None, summary: None, luck: None, list: None, own: None, opened: None,
+            started: 0, look: false, card: false, past: false, view: None, open: [None, None], poe2: false, tool: Value::Null, rates: Rates::default(), prices: Prices::default(), session: None, ended: vec![], seen: Seen::default(), save_at: None, caught_up: false, again_at: 0,
+            failed: HashSet::new(), records: vec![], files: None, gone: vec![], fresh: vec![], count: 0, hit: None, note: None, summary: None, luck: None, shelves: Default::default(), own: None,
         }
     }
 }
@@ -250,11 +268,11 @@ impl Decks {
 
     fn look_again(&mut self, cx: &mut Cx<Self>) {
         cx.changed();
-        (self.summary, self.list, self.own, self.opened) = (None, None, None, None);
+        (self.summary, self.shelves, self.own) = (None, Default::default(), None);
         self.wake(cx);
-        if self.poe2 || !(self.look || self.card) { return }
+        if self.poe2 || !(self.look || self.card || self.view.is_some()) { return }
         let filter = Filter::read(&self.tool);
-        if let Some(s) = self.session.as_ref().filter(|_| self.card || !self.past) {
+        if let Some(s) = self.session.as_ref().filter(|_| self.card || self.look && !self.past) {
             let luck = if self.look {
                 let got = decks::totals(&s.draws, &self.prices, None, None, &|_| false, &s.edits).got;
                 let key = (s.id.clone(), s.draws.len(), got.to_bits(), self.records.len());
@@ -264,13 +282,17 @@ impl Decks {
             let rates = self.rates_at(s.divine.or(self.prices.divine));
             self.summary = Some(Arc::new(decks::summary(&s.draws, &self.prices, s.deck_chaos.or(self.prices.deck), filter, &s.edits, luck, &|c| rates.price(c))));
         }
-        if !(self.look && self.past) { return }
-        if let Some(r) = self.open.as_ref().and_then(|id| self.records.iter().find(|r| *r.id == **id)) {
-            let rates = self.rates_at(r.divine);
-            self.opened = Some(Opened { id: r.id.as_str().into(), started_at: r.started_at, ended_at: r.ended_at, summary: Arc::new(decks::opened(r, &self.records, &self.prices, filter, &|c| rates.price(c))), rates });
-        } else {
-            self.list = Some(Arc::new(decks::past(self.records.iter(), &self.prices, filter, &self.rates, false)));
-            self.own = decks::own(self.records.iter(), |n| self.prices.price(n));
+        let (all, now) = (View { league: None, days: None, div: false }, cx.now());
+        let views = [Some(&all).filter(|_| self.look && self.past), self.view.as_ref()];
+        for (i, view) in views.into_iter().enumerate() {
+            let Some(view) = view else { continue };
+            if let Some(r) = self.open[i].as_ref().and_then(|id| self.records.iter().find(|r| *r.id == **id)) {
+                let rates = self.rates_at(r.divine);
+                self.shelves[i].open = Some(Opened { id: r.id.as_str().into(), started_at: r.started_at, ended_at: r.ended_at, summary: Arc::new(decks::opened(r, &self.records, &self.prices, filter, &|c| rates.price(c))), rates });
+            } else {
+                self.shelves[i].past = Some(Arc::new(decks::past(self.records.iter().filter(|r| view.has(r, now)), &self.prices, filter, &self.rates, view.div)));
+                if self.own.is_none() { self.own = decks::own(self.records.iter(), |n| self.prices.price(n)) }
+            }
         }
     }
     /// The one time something is to be done next.
@@ -297,7 +319,7 @@ impl Feature for Decks {
     fn state(&self) -> Shown {
         let glow = |s: &Live| woke_base::time::now_ms() - s.last_at < decks::GLOW_MS;
         Shown {
-            poe2: self.poe2, rates: self.rates, at: self.prices.at(), files: self.files.clone().unwrap_or(Files::Reading), saved: self.records.len(), past: self.list.clone(), own: self.own, deck: self.prices.deck, open: self.opened.clone(),
+            poe2: self.poe2, rates: self.rates, at: self.prices.at(), files: self.files.clone().unwrap_or(Files::Reading), saved: self.records.len(), past: self.shelves[0].past.clone(), open: self.shelves[0].open.clone(), view: self.view.clone(), tab: self.shelves[1].clone(), own: self.own, deck: self.prices.deck,
             now: self.session.as_ref().filter(|_| !self.poe2).map(|s| Now { id: s.id.as_str().into(), started_at: s.started_at, decks: s.draws.len(), glow: glow(s), summary: self.summary.clone(), rates: self.rates_at(s.divine.or(self.prices.divine)) }),
             filter: Filter::read(&self.tool), popup: self.tool["hitPopup"] == true, cheap: self.tool["cheapOpen"] == true, hit: self.hit.clone(), note: self.note.clone(),
         }
@@ -369,14 +391,18 @@ impl Feature for Decks {
             }
             Do::Card(on) => self.card = on,
             Do::Past(on) => self.past = on,
-            Do::Open(id) => self.open = id,
+            Do::Tab(view) => {
+                self.view = view;
+                self.load_if_seen(cx)
+            }
+            Do::Open(place, id) => self.open[place as usize] = id,
             Do::New => { self.finish(cx); self.write(cx) }
             Do::Price(id, name, each) => self.edit(cx, &id, |e| decks::edit(e, &name, |e| e.each = each)),
             Do::Out(id, name, out) => self.edit(cx, &id, |e| decks::edit(e, &name, |e| e.out = out)),
             Do::Count(on) => { self.tool["countCheap"] = on.into(); cx.change_tool(KIND, |w| w["countCheap"] = on.into()) }
             Do::Cheap(on) => { self.tool["cheapOpen"] = on.into(); cx.change_tool(KIND, |w| w["cheapOpen"] = on.into()) }
             Do::Remove(id) => if let Some(at) = self.records.iter().position(|r| *r.id == *id) {
-                if self.open.as_ref() == Some(&id) { self.open = None }
+                for open in &mut self.open { if open.as_ref() == Some(&id) { *open = None } }
                 self.gone.push(self.records.remove(at));
                 cx.ask_later_in(Game::Poe1, Lane::Files, "deck-sessions-delete", json!({ "id": &*id }), |said, me, cx| if let Err(e) = said { me.say(format!("Couldn't delete it: {e}")); cx.changed() });
             },
@@ -402,5 +428,5 @@ impl Feature for Decks {
     }
 }
 impl Decks {
-    fn load_if_seen(&mut self, cx: &mut Cx<Self>) { if self.look && self.files.is_none() { self.load(cx) } }
+    fn load_if_seen(&mut self, cx: &mut Cx<Self>) { if (self.look || self.view.is_some()) && self.files.is_none() { self.load(cx) } }
 }
