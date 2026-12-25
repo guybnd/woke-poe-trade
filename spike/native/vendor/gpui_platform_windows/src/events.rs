@@ -439,6 +439,17 @@ impl WindowsWindowInner {
     // It's a known bug that you can't trigger `ctrl-shift-0`. See:
     // https://superuser.com/questions/1455762/ctrl-shift-number-key-combination-has-stopped-working-for-a-few-numbers
     pub(crate) fn handle_keydown_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
+        if forget_keys_let_go()
+            && let Some(mut func) = self.state.callbacks.input.take()
+        {
+            let modifiers = current_modifiers();
+            self.state.last_reported_modifiers.set(Some(modifiers));
+            func(PlatformInput::ModifiersChanged(ModifiersChangedEvent {
+                modifiers,
+                capslock: current_capslock(),
+            }));
+            self.state.callbacks.input.set(Some(func));
+        }
         let Some(input) = handle_key_event(
             wparam,
             lparam,
@@ -834,6 +845,7 @@ impl WindowsWindowInner {
         // (especially the Alt key) because Windows doesn't always send key-up events to
         // windows that have lost focus.
         if activated {
+            forget_keys_let_go();
             this.state.last_reported_modifiers.set(None);
             this.state.last_reported_capslock.set(None);
 
@@ -1868,6 +1880,33 @@ pub fn with_keys_as_held<R>(f: impl FnOnce() -> R) -> R {
     }
     let _back = Back(AS_HELD_NOW.replace(true));
     f()
+}
+
+thread_local!(static LET_GO: Cell<Vec<u8>> = const { Cell::new(vec![]) });
+
+/// The keys this thread's record had as down with nobody holding them, since it was last asked. For the log.
+pub fn keys_let_go() -> Vec<u8> {
+    LET_GO.take()
+}
+
+/// Puts this thread's record of the keys right: see `held.rs`. False: it was.
+/// (Ours: see `vendor/keys-let-go.patch`.)
+fn forget_keys_let_go() -> bool {
+    let mut record = [0u8; 256];
+    if unsafe { GetKeyboardState(&mut record) }.is_err() {
+        return false;
+    }
+    // The high word: what is in the queue now, looked at without taking anything out of it.
+    let waits = || unsafe { GetQueueStatus(QS_KEY) } >> 16 & QS_KEY.0 != 0;
+    let down = |k: u8| unsafe { GetAsyncKeyState(k as i32) < 0 };
+    let stale = crate::held::let_go(&mut record, waits, down);
+    if stale.is_empty() || unsafe { SetKeyboardState(&record) }.is_err() {
+        return false;
+    }
+    let mut all = LET_GO.take();
+    all.extend(stale);
+    LET_GO.set(all);
+    true
 }
 
 #[inline]

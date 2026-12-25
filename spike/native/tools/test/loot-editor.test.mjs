@@ -16,7 +16,7 @@ const WRONG = {
   'old-price-warning': [['no-old', /14 days old/], ['no-word', /there are no prices/]]
 }
 const steps = path.join(path.dirname(editor), 'filter-steps.mjs')
-// `steps-over-a-page-tool` isn't here: a made-up app has no tools' page, so Windows is the first to play it.
+// `steps-over-a-site` isn't here: a made-up app has no site, so Windows is the first to play it.
 const ALONE = {
   'steps-without-the-window': [['half', /writes the whole filter/], ['no-steps', /new file show/], ['needs-window', /new file show/], ['over-the-game', /out of the way/], ['lost', /there again/], ['dead', /Later shuts/], ['unseen', /were drawn/], ['types-early', /nothing is typed/], ['twice', /Reload now types/]],
   'reload-key-after-start': [['dead-key', /the key types/], ['twice', /the key types/], ['opens', /opens nothing/]]

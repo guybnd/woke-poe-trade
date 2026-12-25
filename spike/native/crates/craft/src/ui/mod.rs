@@ -342,7 +342,8 @@ impl Body for CraftWindow {
         match k {
             "z" if m.control => self.feature.act(Do::Step(if m.shift { 1 } else { -1 })),
             "y" if m.control => self.feature.act(Do::Step(1)),
-            "space" if !m.control => if b.held && !e.is_held { self.slam(None, cx) },
+            // Shift + Space puts the overlay away, with a currency in hand too.
+            "space" if !m.control && !m.shift => if b.held && !e.is_held { self.slam(None, cx) },
             _ => match k.parse::<usize>() { Ok(n @ 1..=9) if !m.control => if !e.is_held { self.feature.act(Do::PickNth(n - 1)) }, _ => return false },
         }
         true

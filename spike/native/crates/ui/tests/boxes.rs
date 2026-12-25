@@ -1,12 +1,12 @@
 //! The boxes of a settings row, typed into and left as a player does.
-use gpui::{prelude::FluentBuilder as _, App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, AnyElement, Modifiers, ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point, px};
+use gpui::{prelude::FluentBuilder as _, App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, AnyElement, KeyDownEvent, Modifiers, ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point, px};
 use serde_json::{Value, json};
 use woke_ui::parts::choose::{number_box, number_or_none};
 use woke_ui::parts::entry::{lines_box, text_box, whole_box};
-use woke_ui::parts::hotkey::{Rules, hotkey};
+use woke_ui::parts::hotkey::{Rules, ahead, hotkey};
 use woke_ui::parts::{On, on};
 
-struct Page { now: Value, sets: usize, /** The first box isn't there. */ gone: bool, /** The overlay is shut. */ away: bool, other: FocusHandle, /** Its feature hasn't answered yet. */ late: bool }
+struct Page { now: Value, sets: usize, /** The first box isn't there. */ gone: bool, /** The overlay is shut. */ away: bool, other: FocusHandle, /** Its feature hasn't answered yet. */ late: bool, /** The overlay's own key was heard. */ own: usize, /** A window that takes Space got one. */ spaces: usize }
 impl Page {
     fn put<T: Into<Value> + 'static>(&self, key: &'static str, cx: &Context<Self>) -> On<T> {
         let me = cx.weak_entity();
@@ -20,7 +20,9 @@ impl Render for Page {
         let text = |k: &str| n[k].as_str().unwrap_or("").to_string();
         let row = |key: &'static str, e: AnyElement| div().h(px(100.)).w(px(300.)).debug_selector(move || key.into()).child(e);
         let (number, may, one, whole, lines, key) = (self.put("number", cx), self.put::<Option<f64>>("may", cx), self.put("one", cx), self.put("whole", cx), self.put("lines", cx), self.put::<Option<String>>("key", cx));
-        div().size_full().child(div().track_focus(&self.other).h(px(20.)).w(px(300.)).debug_selector(|| "other".into()))
+        let me = cx.entity();
+        let own = move |e: &KeyDownEvent, _: &mut Window, cx: &mut App| { let it = e.keystroke.key == "space" && e.keystroke.modifiers.shift; if it { me.update(cx, |p, _| p.own += 1) } it };
+        ahead(div(), own).size_full().child(div().track_focus(&self.other).on_key_down(cx.listener(|p, e: &KeyDownEvent, _, cx| if e.keystroke.key == "space" { p.spaces += 1; cx.stop_propagation() })).h(px(20.)).w(px(300.)).debug_selector(|| "other".into()))
             .when(!self.gone, |d| d.child(row("number", number_box("number", n["number"].as_f64().unwrap(), 60., number, w, cx))))
             .child(row("may", number_or_none("may", n["may"].as_f64(), "none", "", 60., may, w, cx)))
             .child(row("one", text_box("one", &text("one"), "", 200., false, one, w, cx).into_any_element()))
@@ -32,7 +34,7 @@ impl Render for Page {
 fn page(cx: &mut TestAppContext) -> (Entity<Page>, &mut VisualTestContext) {
     cx.update(woke_ui::text_input::bind_keys);
     let first = json!({ "number": 2., "may": null, "one": "a", "whole": "b", "lines": "c", "key": "F5" });
-    let (page, cx) = cx.add_window_view(move |_, cx| Page { now: first, sets: 0, gone: false, away: false, other: cx.focus_handle(), late: false });
+    let (page, cx) = cx.add_window_view(move |_, cx| Page { now: first, sets: 0, gone: false, away: false, other: cx.focus_handle(), late: false, own: 0, spaces: 0 });
     // Nothing hears that it was left in a window that isn't in front.
     cx.update(|w, _| w.activate_window());
     cx.run_until_parked();
@@ -174,4 +176,23 @@ fn a_hotkey_is_heard_and_left(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("k");
         assert_eq!(now(cx), want, "after {press} it hears no more");
     }
+}
+
+#[gpui::test]
+fn the_overlays_own_key_is_heard_before_a_box_or_a_window_that_takes_space(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    let own = |cx: &mut VisualTestContext| page.read_with(cx, |p, _| (p.own, p.spaces));
+    click(cx, "one");
+    cx.simulate_keystrokes("shift-space");
+    assert_eq!(own(cx), (1, 0));
+    click(cx, "other");
+    page.read_with(cx, |p, _| assert_eq!(p.now["one"], "a", "nothing typed"));
+    page.update_in(cx, |p, w, cx| w.focus(&p.other, cx));
+    cx.simulate_keystrokes("space shift-space");
+    assert_eq!(own(cx), (2, 1));
+    // A box waiting for a key takes it for itself.
+    click(cx, "key");
+    cx.simulate_keystrokes("shift-space");
+    cx.run_until_parked();
+    page.read_with(cx, |p, _| assert_eq!((p.now["key"].clone(), p.own), (json!("Shift + Space"), 2)));
 }

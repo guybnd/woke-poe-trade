@@ -402,13 +402,13 @@ impl Render for ModTip {
         tip_frame().max_w(px(380.)).flex().flex_col().items_center().body(MD)
             .child(div().label(LG).text_color(NORMAL).child(self.head.clone()))
             .child(div().w_full().h(px(1.)).my(px(4.)).bg(LINE_STRONG))
-            .children(self.lines.iter().map(|l| div().text_center().text_color(MAGIC).child(l.clone())))
+            .children(self.lines.iter().map(|l| div().max_w(px(354.)).text_center().text_color(MAGIC).child(l.clone())))
             .when(!self.notes.is_empty(), |d| d.child(div().w_full().h(px(1.)).my(px(4.)).bg(LINE)))
-            .children(self.notes.iter().map(|l| div().text_center().text_color(DIM).child(l.clone())))
+            .children(self.notes.iter().map(|l| div().max_w(px(354.)).text_center().text_color(DIM).child(l.clone())))
     }
 }
 /// `notes`: what is said under it.
-pub fn mod_tip<N: Into<SharedString>>(head: impl Into<SharedString>, text: &str, notes: Vec<N>) -> impl Fn(&mut Window, &mut gpui::App) -> AnyView + 'static {
+pub fn mod_tip<H: Into<SharedString>, N: Into<SharedString>>(head: H, text: &str, notes: Vec<N>) -> impl Fn(&mut Window, &mut gpui::App) -> AnyView + 'static + use<H, N> {
     let lines: Vec<SharedString> = text.split('\n').map(str::trim).filter(|l| !l.is_empty()).map(|l| l.to_owned().into()).collect();
     let (head, notes): (SharedString, Vec<SharedString>) = (head.into(), notes.into_iter().map(Into::into).collect());
     move |_, cx| cx.new(|_| ModTip { head: head.clone(), lines: lines.clone(), notes: notes.clone() }).into()

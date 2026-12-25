@@ -2,6 +2,8 @@
 // crates/dock/src/play). Its page says what each icon shows, and hears back
 // what was clicked.
 
+import { shallowRef } from 'vue'
+
 /** This page runs in the native app. */
 export const nativeDock = typeof window !== 'undefined' && (window as unknown as { chrome?: { webview?: unknown } }).chrome?.webview != null
 
@@ -26,5 +28,13 @@ export function runClocks (now = Date.now()) {
   for (const [fn, c] of [...clocks]) if (now - c.at >= c.ms - 50) { c.at = now; fn() }
 }
 
-/** Things of an icon that only its widget can do ("Show me"), by icon and name. */
+/** What the app says to the dock before its code is there, as with a key pressed
+ *  while this page wasn't up yet. Null once NativeDock.vue listens itself. */
+export const earlyDock: { waits: unknown[] | null } = { waits: [] }
+
+/** A line of What's new the app's own card asks to show. WokeOverlay.vue loads
+ *  WhatsNew.vue for it: the page may have started only now, with no line left. */
+export const newsAsked = shallowRef<string | null>(null)
+
+/** Things of an icon that only its widget can do, by icon and name. */
 export const nativeActs = new Map<string, (arg: string) => void>()

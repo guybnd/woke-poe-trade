@@ -27,7 +27,8 @@ const names = (p, box) => [...new Set(box ? inBox(p, box).map(a => a[0]) : p.pla
 const to = (p, at, how = 'move') => p.act(`${how} ${middle(at).map(Math.round).join(' ')}`)
 /** The lines of a list, each with where it is and what stands in it. */
 const lines = (p, box, name) => inBox(p, box).filter(a => name.test(a[0])).map(([id, at]) => ({ id, at, words: wordsIn(p, at) }))
-const rows = (p, type) => lines(p, p.place(O, type), /^row-\d+$/)
+/** From left to right: a price in divines stands some pixels higher than the name before it. */
+const rows = (p, type) => lines(p, p.place(O, type), /^row-\d+$/).map(r => ({ ...r, words: p.places(O, 'words').filter(a => within(middle(a[1]), r.at)).toSorted((a, b) => a[1][0] - b[1][0]).map(a => a[0]) }))
 const cards = (p, box = p.place(O, DECKS)) => lines(p, box, /^card-/).map(l => ({ ...l, name: l.id.slice(5) }))
 
 /** As a player does: All tools, its name, Enter. */
@@ -327,15 +328,10 @@ const toWeights = part('flips-weights', 45, "Weights in Flips opens the settings
   await press(p, FLIPS, essences()[0])
   const family = wordsIn(p, essences()[1])[0] ?? 'Essences'
   await press(p, FLIPS, 'weights')
-  // The app's own window says it in words; a page is asked where it has them.
-  const own = () => p.place(O, SETTINGS), page = '[data-flip-weights] [data-setting]'
-  finds.check('it opens the settings', await p.wait(async () => own() || await p.shows(SETTINGS), 10000), names(p))
-  const seen = async () => {
-    if (own()) return wordsIn(p, own()).some(w => w.startsWith('Drop weights') && w.includes(family))
-    const [main, at] = [await p.box('main', SETTINGS), await p.box(page, SETTINGS)]
-    return !!main && !!at && within(middle(at), main)
-  }
-  finds.check('with the drop weights in view', await p.wait(seen, 4000, 150), own() ? show(wordsIn(p, own()).slice(0, 40)) : show(await p.box(page, SETTINGS)))
+  const own = () => p.place(O, SETTINGS)
+  finds.check('it opens the settings', await p.wait(own, 10000), names(p))
+  const seen = () => own() && wordsIn(p, own()).some(w => w.startsWith('Drop weights') && w.includes(family))
+  finds.check('with the drop weights in view', await p.wait(seen, 4000, 150), own() ? show(wordsIn(p, own()).slice(0, 40)) : names(p))
   await p.keep('flips-weights')
   if (own()) finds.check('the settings shut', await shut(p, SETTINGS))
   await p.overlay(true)

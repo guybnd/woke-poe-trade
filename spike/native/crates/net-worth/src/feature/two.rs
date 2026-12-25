@@ -4,6 +4,8 @@
 use super::*;
 use woke_net::prices::units::PriceUnit;
 
+const AGAIN: i64 = 2000;
+
 impl NetWorth {
     /// Goes on with what a finished sync or a window needs.
     pub(super) fn feed_two(&mut self, cx: &mut Cx<Self>) {
@@ -12,7 +14,7 @@ impl NetWorth {
         let priced = cx.prices().updated_at.is_some();
         let (divine, exalt) = (cx.prices().divine, cx.prices().rates(PriceUnit::default()).exalt);
         let Some(f) = self.full() else { return };
-        let done = f.two.sync.as_ref().filter(|s| !s.status.running && !s.items.is_empty()).and_then(|s| s.status.read_at);
+        let done = f.two.done();
         if f.two.points.is_none() && !f.two.asked_points {
             f.two.asked_points = true;
             self.points_of_two(key, Value::Null, cx);
@@ -47,11 +49,16 @@ impl NetWorth {
             let points = said.ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).filter(|v| v["points"].is_array()).map(|mut v| woke_sessions::saved::rows(v["points"].take()));
             let read = points.is_some();
             if let Some(p) = points { f.two.points = Some(Arc::new(p)) }
-            // Not read or not saved now: asked again with the next sync, or when a window opens.
-            if adds && read { f.two.adding = None }
+            // Not saved now: tried again with the next prices or sync, or when a window opens.
+            if adds { f.two.adding = None }
             if read { me.feed(cx) } else { me.show(cx) }
         });
     }
+    /// What couldn't be read is asked for again while you look.
+    pub(super) fn again_two(&mut self, now: i64, cx: &mut Cx<Self>) {
+        if self.looked_at() && let Some(f) = self.full() && f.two.again.take_if(|a| *a <= now).is_some() { self.ask_two(false, cx) }
+    }
+    pub(super) fn due_two(&self) -> Option<i64> { self.books.first().filter(|_| self.looked_at())?.full.as_ref()?.two.again }
     /// The saved sync; `manual` starts one, which tells how it goes by `told`.
     pub(super) fn ask_two(&mut self, manual: bool, cx: &mut Cx<Self>) {
         let key = self.whose(cx);
@@ -59,15 +66,21 @@ impl NetWorth {
         let args = json!({ "league": *key.1, "read": if manual { "manual" } else { "none" } });
         cx.ask_later(Lane::Files, "poe2-stash", args, move |said, me, cx| {
             if me.whose(cx) != key { return }
-            let Some(v) = said.ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) else { return };
-            me.heard_two(v, cx);
+            let v = said.ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
+            let answers = v.is_some();
+            if let Some(v) = v { me.heard_two(v, cx) }
+            let now = me.now();
+            let Some(f) = me.full().filter(|f| !f.two.heard) else { return };
+            // It has nothing at all yet, or couldn't say.
+            if answers && f.two.sync.is_none() { f.two.heard = true } else { f.two.again = Some(now + AGAIN) }
+            me.show(cx);
         });
     }
     pub(super) fn heard_two(&mut self, v: Value, cx: &mut Cx<Self>) {
         let league = self.whose(cx).1;
         if v["off"] == true {
             self.two_off = true;
-            if let Some(f) = self.full() { (f.two.on, f.two.sync, f.two.rows) = (Some(false), None, None) }
+            if let Some(f) = self.full() { (f.two.on, f.two.sync, f.two.rows, f.two.heard, f.two.again) = (Some(false), None, None, true, None) }
             return self.show(cx)
         }
         if v["league"] != *league { return }
@@ -81,7 +94,7 @@ impl NetWorth {
         let Some(sync) = poe2::Sync::read(v) else { return };
         if self.open(cx).is_none() { return }
         let read = poe2::listed(&sync);
-        if let Some(f) = self.full() { (f.two.on, f.two.sync, f.two.rows, f.two.adding, f.two.asked_points) = (Some(true), Some(sync), None, None, f.two.points.is_some()) }
+        if let Some(f) = self.full() { (f.two.heard, f.two.again) = (true, None); (f.two.on, f.two.sync, f.two.rows, f.two.adding, f.two.asked_points) = (Some(true), Some(sync), None, None, f.two.points.is_some()) }
         // What has a price is up for sale, first seen by the first sync that had it.
         if let Some((at, listings)) = read { self.merge(&league, listed::Read { at, listings, more: false }, cx) }
         self.feed_two(cx);
@@ -110,6 +123,6 @@ impl NetWorth {
     /// With nothing looking, only how the sync goes is kept.
     fn light(&mut self, _cx: &mut Cx<Self>) {
         if self.looked_at() { return }
-        if let Some(f) = self.full() && f.two.adding.is_none() && f.two.points.is_some() { f.two.rows = None; if let Some(s) = &mut f.two.sync { s.items = Arc::default() } }
+        if let Some(f) = self.full() && f.two.adding.is_none() && !f.two.owes_point() { (f.two.rows, f.two.heard) = (None, false); if let Some(s) = &mut f.two.sync { s.items = Arc::default() } }
     }
 }
