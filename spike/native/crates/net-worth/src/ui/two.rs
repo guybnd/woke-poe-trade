@@ -75,7 +75,7 @@ fn count(n: usize, one: &str, more: &str) -> String { words::many(n, one, more) 
 /// A line beside the list, with the item's own tooltip and menu.
 fn small_line(ui: &Ui, id: String, of: Known, icon: &str, ink: Rgba, text: String, value: impl IntoElement) -> AnyElement {
     let (popups, named, text) = (ui.popups.clone(), of.named().clone(), SharedString::from(text));
-    div().placed(SharedString::from(id)).flex().flex_none().items_center().gap(px(6.)).min_h(px(20.)).num(SM).child(art(icon, 16.))
+    div().placed(SharedString::from(id)).flex().flex_none().items_center().gap(px(6.)).min_h(px(20.)).body(SM).child(art(icon, 16.))
         .child(div().flex().flex_1().min_w_0().child(of.tipped(div().placed("name").min_w_0().truncate().text_color(ink)).children(word(|| text.clone())).child(text))).child(div().flex_none().whitespace_nowrap().child(value))
         .on_mouse_down(gpui::MouseButton::Right, move |e: &gpui::MouseDownEvent, w, cx| { cx.stop_propagation(); item::menu(&named, vec![], e.position, &popups, w, cx) }).into_any_element()
 }
@@ -125,14 +125,14 @@ fn summary(ui: &Ui, t: &Told, total: Option<f64>) -> Div {
         .child(div().placed("total").num(px(20.)).map(|d| match total { Some(c) => d.child(ui.sum(c, 18.)).tooltip(tip(ui.money.raw(c))), None => d.child("—") }))
         .children(t.today.map(|c| div().placed("today").flex().items_center().gap(px(4.)).text_color(tone(Some(c))).child(change(ui, c, 13.)).child("today").tooltip(tip(TODAY))))
         .children(s.hours.each[i].per_hour.map(|p| div().placed("rate").flex().items_center().child(change(ui, p, 13.)).child(div().text_color(tone(Some(p))).child("/h\u{a0}")).child(div().text_color(DIM).child(rates::WINDOWS[i]))))
-        .children((sold.count > 0).then(|| link("sold-today", GOLD).child("Sold").child(ui.sum(sold.chaos, 13.)).child("today").tooltip(tip(format!("{} today. Click for the Sales view", count(sold.count, "sale", "sales")))).on_click(ui.tells(|| View::Sales.save(true)))))
+        .children((sold.count > 0).then(|| link("sold-today", GOLD).num(SM).child("Sold").child(ui.sum(sold.chaos, 13.)).child("today").tooltip(tip(format!("{} today. Click for the Sales view", count(sold.count, "sale", "sales")))).on_click(ui.tells(|| View::Sales.save(true)))))
         .children(priced(ui, t))
         .child(div().flex_1()).children(unit_switch(ui, "Show values in divines or exalts"))
 }
 /// What has a price note: up for sale, and in the total too.
 fn priced(ui: &Ui, t: &Told) -> Option<AnyElement> {
     let globe = || icon('\u{f0ac}', px(10.)).text_color(UP);
-    (t.priced.0 > 0).then(|| link("priced", GOLD).child(globe()).map(|d| if t.priced.1 > 0. { d.child("Priced").child(ui.sum(t.priced.1, 13.)) } else { d.child(format!("{} priced", t.priced.0)) })
+    (t.priced.0 > 0).then(|| link("priced", GOLD).num(SM).child(globe()).map(|d| if t.priced.1 > 0. { d.child("Priced").child(ui.sum(t.priced.1, 13.)) } else { d.child(format!("{} priced", t.priced.0)) })
             .tooltip(tip(format!("{} with a price note in your public tabs. Click for the Listed view", count(t.priced.0, "item", "items")))).on_click(ui.tells(|| View::Listed.save(true)))).map(IntoElement::into_any_element)
 }
 /// Today's sales, without those you left out.
@@ -164,7 +164,7 @@ fn tab_line(v: &mut NetWorthWindow, ui: &Ui, t: &Told) -> Div {
     let picked = &mut v.hold.picks.tabs;
     // One that is gone drops out of the pick.
     picked.retain(|p| t.rows.tabs.iter().any(|x| x.name == *p));
-    div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).border_b_1().border_color(LINE).num(SM).child(caps("Tabs"))
+    div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).border_b_1().border_color(LINE).body(SM).child(caps("Tabs"))
         .child(tab_label("tab-all", "All tabs", "", None, picked.is_empty(), false).on_click(ui.click(|v, _, _| { v.hold.picks.tabs.clear(); v.hold.list.table.top() })))
         .children(t.rows.tabs_by_worth().into_iter().map(|i| {
             let x = &t.rows.tabs[i];
@@ -247,6 +247,6 @@ fn cues(v: &NetWorthWindow, ui: &Ui, t: &Told, items: usize) -> Div {
 /// Under your sales while the sync is off.
 pub fn turn_on(ui: &Ui, s: &State) -> Option<AnyElement> {
     if !ui.poe2 || s.league.is_empty() || s.signed_in == Some(false) || s.sync_on != Some(false) { return None }
-    Some(div().placed("sync-hint").flex().flex_none().items_center().justify_between().gap(px(8.)).mx(px(PAD)).my(px(8.)).px(px(8.)).py(px(6.)).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).num(XS).text_color(DIM)
+    Some(div().placed("sync-hint").flex().flex_none().items_center().justify_between().gap(px(8.)).mx(px(PAD)).my(px(8.)).px(px(8.)).py(px(6.)).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).body(SM).text_color(DIM)
         .child(div().min_w_0().child("Count your public stash tabs too, read from the trade site.")).child(button("sync-on").flex_none().gap(px(5.)).child(icon('\u{f013}', XS)).child("Turn on stash sync").on_click(ui.tells(|| Do::Settings("Net worth")))).into_any_element())
 }

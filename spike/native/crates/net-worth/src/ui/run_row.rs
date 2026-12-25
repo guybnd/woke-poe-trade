@@ -130,7 +130,7 @@ impl NetWorthWindow {
     }
 }
 fn editor(ui: &Ui, e: &Editor, w: &mut Window, cx: &mut App) -> AnyElement {
-    let field = |label: &'static str, f: &Entity<Field>, unit: Option<AnyElement>| div().flex().flex_col().gap(px(1.)).child(div().num(XS).text_color(DIM).child(label))
+    let field = |label: &'static str, f: &Entity<Field>, unit: Option<AnyElement>| div().flex().flex_col().gap(px(1.)).child(div().body(SM).text_color(DIM).child(label))
         .child(div().flex().items_center().gap(px(4.)).child(well(f.read(cx).is_focused(w)).id(label).flex().items_center().w(px(74.)).h(woke_ui::look::tall(22.)).px(px(5.)).on_click(|_, _, cx| cx.stop_propagation()).child(div().flex_1().min_w_0().child(f.clone()))).children(unit));
     let unit = if ui.money.divine.is_some() { segmented("price-in", e.div, &[(false, "c", None, GOLD_HI), (true, "div", None, GOLD_HI)], ui.does(|v, d: bool, _, cx| v.flip_run_row(d, cx))).into_any_element() } else { div().num(XS).text_color(DIM).child("c").into_any_element() };
     let _ = &cx;
@@ -158,10 +158,10 @@ pub fn row(ui: &Ui, open: Option<&Editor>, run: &str, r: Row, w: &mut Window, cx
     let many = r.count.filter(|c| *c != 1.).map(|c| div().flex().flex_none().items_center().child(p.number("count", plain(div()).child(format_amount(c)), &asks)).child("\u{a0}×\u{a0}"));
     let name = r.of.tipped(div().placed("name").min_w_0().truncate().when(out, |d| d.line_through().text_color(DIM))).children(word(|| words.clone())).child(words);
     let base = if r.what.is_some() { p.row(r.id.clone(), r.of.named().clone(), &ui.popups, &asks, w, cx) } else { let (of, pop) = (r.of.named().clone(), ui.popups.clone()); div().placed(r.id.clone()).group(r.id.clone()).relative().flex().flex_none().items_center().on_mouse_down(gpui::MouseButton::Right, move |e: &gpui::MouseDownEvent, w, cx| { cx.stop_propagation(); item::menu(&of, vec![], e.position, &pop, w, cx) }) };
-    let line = base.gap(px(6.)).min_h(px(22.)).num(SM).when(r.faint, |d| d.opacity(0.75))
+    let line = base.gap(px(6.)).min_h(px(22.)).body(SM).when(r.faint, |d| d.opacity(0.75))
         .child(div().flex_none().when(out, |d| d.opacity(0.5)).child(art(&r.icon, 18.)))
         .child(div().relative().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(div().flex().min_w_0().items_center().children(many).child(name)).children(p.tag())
-            .children(r.sub.filter(|_| !p.out).map(|s| div().flex_none().num(XS).text_color(DIM).child(s))).children(r.beside).children(r.what.is_some().then(|| p.acts(r.id.clone(), r.of.named().clone(), &ui.popups, &asks))))
+            .children(r.sub.filter(|_| !p.out).map(|s| div().flex_none().body(SM).text_color(DIM).child(s))).children(r.beside).children(r.what.is_some().then(|| p.acts(r.id.clone(), r.of.named().clone(), &ui.popups, &asks))))
         .child(p.number("value", value, &act(true)).when(r.struck, |d| d.line_through().text_color(DIM)).tooltip(tip(title)));
     match open.filter(|e| e.id == r.id) { Some(e) => div().flex().flex_col().flex_none().child(line).child(editor(ui, e, w, cx)).into_any_element(), None => line.into_any_element() }
 }

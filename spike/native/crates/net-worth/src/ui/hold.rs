@@ -207,7 +207,7 @@ pub fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, priced: Option<AnyElement>,
     };
     let i = n.window;
     let rate = s.hours.each[i].per_hour.filter(|_| !(n.details && on_section("perHour"))).map(|p| div().placed("rate").flex().items_center().gap(px(4.)).text_color(tone(Some(p))).child(ui.change(p, 13.)).child(format!("/h {}", rates::WINDOWS[i])).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(rate_tip(ui, i))));
-    let sold = (n.sold[0].count > 0).then(|| link("sold-today", GOLD).child(div().child("Sold")).child(ui.sum(n.sold[0].chaos, 13.)).child(div().child("today")).tooltip(tip(format!("{} today. Click for the Sales view", words::many(n.sold[0].count, "sale", "sales")))).on_click(ui.tells({ let poe2 = ui.poe2; move || View::Sales.save(poe2) })));
+    let sold = (n.sold[0].count > 0).then(|| link("sold-today", GOLD).num(SM).child(div().child("Sold")).child(ui.sum(n.sold[0].chaos, 13.)).child(div().child("today")).tooltip(tip(format!("{} today. Click for the Sales view", words::many(n.sold[0].count, "sale", "sales")))).on_click(ui.tells({ let poe2 = ui.poe2; move || View::Sales.save(poe2) })));
     let counts = s.set["countListed"] != false;
     let faustus = (n.listed.count > 0 && !ui.poe2).then(|| {
         let l = n.listed;
@@ -217,9 +217,9 @@ pub fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, priced: Option<AnyElement>,
         ]);
         let f = ui.clone();
         div().placed("faustus-box").flex().flex_none().items_center().gap(px(5.)).child(tick("count-listed", counts, Some(on(move |to: bool, _: &mut Window, _: &mut gpui::App| f.set("countListed", to)))).tooltip(tip(if counts { "Counted in your total. Click to leave it out" } else { "Left out of your total. Click to count it" })))
-            .child(link("at-faustus", GOLD).child(div().flex().items_center().gap(px(4.)).when(!counts, |d| d.text_color(DIM).line_through()).child("At Faustus").child(ui.sum(l.worth, 13.))).children((l.stale > 0).then(|| div().text_color(WARN).child(format!("· {} stale", l.stale)))).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(says)).on_click(ui.tells(|| View::Listed.save(false))))
+            .child(link("at-faustus", GOLD).num(SM).child(div().flex().items_center().gap(px(4.)).when(!counts, |d| d.text_color(DIM).line_through()).child("At Faustus").child(ui.sum(l.worth, 13.))).children((l.stale > 0).then(|| div().text_color(WARN).child(format!("· {} stale", l.stale)))).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(says)).on_click(ui.tells(|| View::Listed.save(false))))
     });
-    let run = s.run.as_ref().filter(|_| s.runs.live.is_some()).map(|g| link("run-chip", tone(Some(g.profit_chaos))).child(div().child("Run")).child(ui.change(g.profit_chaos, 13.)).tooltip(tip(format!("Run {}: {}. Click for the Runs view", g.name, runs::count_label(g.maps, g.fights)))).on_click(ui.tells(|| View::Runs.save(false))));
+    let run = s.run.as_ref().filter(|_| s.runs.live.is_some()).map(|g| link("run-chip", tone(Some(g.profit_chaos))).num(SM).child(div().child("Run")).child(ui.change(g.profit_chaos, 13.)).tooltip(tip(format!("Run {}: {}. Click for the Runs view", g.name, runs::count_label(g.maps, g.fights)))).on_click(ui.tells(|| View::Runs.save(false))));
     let week = v.hold.last_week(s, ui.now);
     let line = (week.len() > 1 && !(n.details && on_section("chart"))).then(|| { let all: Vec<f64> = week.iter().map(|p| p.div).collect(); div().w(px(90.)).h(px(18.)).flex_none().child(spark(&all, trend(&all))) });
     let named_sum = |t: &'static str, c: f64| div().id(t).flex().flex_none().items_center().gap(px(4.)).child(caps(t)).child(ui.sum(c, 12.)).tooltip(tip(ui.money.raw(c)));
@@ -228,7 +228,7 @@ pub fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, priced: Option<AnyElement>,
         .children(details::session(v, ui).map(|x| div().flex().flex_none().items_center().gap(px(4.)).text_color(tone(Some(x.chaos))).child(caps("Session")).child(ui.change(x.chaos, 12.)))));
     let any = ["chart", "perHour", "numbers", "moves", "changes", "where"].into_iter().any(on_section) || on_section("sold") && !s.sales.list.is_empty();
     let (open, f) = (n.details, ui.clone());
-    let toggle = any.then(|| fold("details", open, Some(div().num(SM).child("Details").into_any_element()), None, on(move |(), _: &mut Window, _: &mut gpui::App| f.set("detailsOpen", !open))));
+    let toggle = any.then(|| fold("details", open, Some(div().body(SM).child("Details").into_any_element()), None, on(move |(), _: &mut Window, _: &mut gpui::App| f.set("detailsOpen", !open))));
     let (u, figure) = (ui.clone(), (ui.money.text(all), ui.money.coin()));
     let figure = roll("total-roll", figure, 24., move |(t, coin)| u.with_coin_of(t.clone(), coin, 18.).into_any_element(), w, cx);
     div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).num(SM)
@@ -266,7 +266,7 @@ fn tab_line(v: &NetWorthWindow, ui: &Ui, worth: &Worth, w: &mut Window, cx: &mut
     let over = wide > room + 1.;
     let open = over && ui.s.set["tabsOpen"] == true;
     let f = ui.clone();
-    let lead = if over { fold("tabs-open", open, Some(div().num(SM).child("Tabs").into_any_element()), None, on(move |(), _: &mut Window, _: &mut gpui::App| f.set("tabsOpen", !open))).into_any_element() } else { caps("Tabs").into_any_element() };
+    let lead = if over { fold("tabs-open", open, Some(div().body(SM).child("Tabs").into_any_element()), None, on(move |(), _: &mut Window, _: &mut gpui::App| f.set("tabsOpen", !open))).into_any_element() } else { caps("Tabs").into_any_element() };
     // The picked ones first when they don't all fit.
     let mut row: Vec<&Label> = all.iter().collect();
     if over { row.sort_by_key(|l| !picked.contains(&l.id)) }
@@ -277,10 +277,10 @@ fn tab_line(v: &NetWorthWindow, ui: &Ui, worth: &Worth, w: &mut Window, cx: &mut
             d.child(div().placed("tabs-more").absolute().top_0().bottom_0().right_0().w(px(56.)).cursor_pointer().bg(gpui::linear_gradient(90., gpui::linear_color_stop(gpui::Rgba { a: 0., ..ground }, 0.), gpui::linear_color_stop(ground, 1.))).tooltip(tip("Show every tab")).on_click(ui.tells(|| crate::feature::Do::Set("tabsOpen", true.into()))))
         });
     let sum: f64 = ui.s.stash.iter().flat_map(|x| x.tabs.iter().zip(&worth.tabs)).filter(|(t, _)| picked.contains(&t.id)).map(|(_, c)| c).sum();
-    let line = div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).border_b_1().border_color(LINE).num(SM).child(lead)
+    let line = div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).border_b_1().border_color(LINE).body(SM).child(lead)
         .child(tab_label("tab-all", "All tabs", "", None, picked.is_empty(), false).tooltip(tip("Every tab")).on_click(ui.click(|v, _, _| { v.hold.picks.tabs.clear(); v.hold.list.table.top() })))
         .child(strip).children((!picked.is_empty()).then(|| div().id("tabs-picked").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(GOLD).child(format!("{} picked ·", picked.len())).child(ui.sum(sum, 12.)).tooltip(tip(ui.money.raw(sum)))))
-        .child(div().flex_none().num(XS).text_color(DIM).child(format!("{count} synced")));
+        .child(div().flex_none().body(SM).text_color(DIM).child(format!("{count} synced")));
     let mut out = vec![line.into_any_element()];
     if open { out.push(div().id("all-tabs").flex().flex_none().flex_wrap().gap(px(3.)).max_h(px(160.)).overflow_y_scroll().px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).children(all.iter().map(|l| one(l).id(SharedString::from(format!("all {}", l.id))))).into_any_element()) }
     out
@@ -342,7 +342,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     all
 }
 /// Teaches the row's clicks until one is used.
-pub fn hint() -> Div { div().flex_none().px(px(PAD)).py(px(4.)).flex().items_center().gap(px(4.)).num(XS).text_color(DIM).child(keys("Click")).child("a dashed number: your own price · hover a row: ⊘ leave it out ·").child(keys("Right-click")).child("more") }
+pub fn hint() -> Div { div().flex_none().px(px(PAD)).py(px(4.)).flex().items_center().gap(px(4.)).body(XS).text_color(DIM).child(keys("Click")).child("a dashed number: your own price · hover a row: ⊘ leave it out ·").child(keys("Right-click")).child("more") }
 /// Shows those rows, or not.
 fn flips(ui: &Ui, f: fn(&mut Hold)) -> On<()> { ui.does(move |v, (), _, _| f(&mut v.hold)) }
 fn cues(ui: &Ui, worth: &Worth, cut: &Cut, p: &Picks) -> Div {
