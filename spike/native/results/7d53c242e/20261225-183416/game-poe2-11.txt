@@ -1,0 +1,131 @@
+   0.02  ## screen 2560 1440 144
+   0.58  ## app 18172 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 2" --rig --key "item-check.hotkey=Alt + I"
+   0.72    app: marks say {}
+   0.72    app: overlay where {"areas":[],"words":[]}
+   0.72    app: dock where {"areas":[],"words":[]}
+   0.72    app: filters where …\data\game-poe2-11-17\user\Documents\My Games\Path of Exile
+   0.72    app: tools: nothing needs the page with no tool open
+   0.72    app: game: Woke test 2
+   0.72    app: filters where …\data\game-poe2-11-17\user\Documents\My Games\Path of Exile 2
+   0.73    app: filters where …\data\game-poe2-11-17\user\Documents\My Games\Path of Exile 2
+   0.73    app: window kept up by: dock
+   0.73    app: dock over the game: net-worth
+   0.73    app: error [GameConfig] Failed to find game configuration file in the default location.
+   0.73    app: filters where …\data\game-poe2-11-17\user\Documents\My Games\Path of Exile 2
+   0.73    app: filters where …\data\game-poe2-11-17\user\Documents\My Games\Path of Exile 2
+   0.73    app: filters where …\data\game-poe2-11-17\user\Documents\My Games\Path of Exile 2
+   0.74    app: info [game log] PoE 2: follows …\data\game-poe2-11-17\poe2\Client.txt from 497
+   0.74    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.74    app: data: read in 10.3 ms
+   0.77    app: overlay where {"areas":[["row-grip",[912,907,22,40]],["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["slider-1",[1020,384,324,13]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["slider-2",[1003,642,358,13]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]],["league Standard",[1189,1,119,60]]]}
+   0.77    app: dock where {"areas":[["icon net-worth",[942,907,43,44]]],"words":[]}
+   0.77    app: ready
+   9.06    app: no event told who is in front: Game, the app had Seen { game: false, open: false, kept: false, typing: false }
+   9.06    app: another one in front: in front is the game (0x6c60a32), the overlay is shut
+   9.06    app: rig focus game=true overlay=false
+   9.06    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   9.06    app: dock where {"areas":[["icon net-worth",[1273,1325,43,43]]],"words":[]}
+   9.32  ## ready
+   9.44    app: rig did restore on: open=false active=false pinned=false hidden=false
+   9.71    app: hotkey Shift + Space
+   9.73    app: rig focus game=false overlay=true
+   9.73    app: window kept up by: the open overlay
+   9.73    app: dock over the game: put away
+   9.73    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+  10.05    app: rig did state: open=false active=true pinned=false hidden=false
+  10.20  PASS the overlay hangs while it is open: its own key opens the overlay, in front: open: true, on screen: true, in front Zed::Window 0x77a0a0a of process 18172
+  10.20    app: rig hangs
+  10.39  PASS the overlay hangs while it is open: the rescue key gives the game its front back: ours before: true, after Some(0) ms, in front WokeActsGame 0x6c60a32 of process 26660
+  10.74  PASS the overlay hangs while it is open: a click is the game's: ["press", "let go"], in front WokeActsGame 0x6c60a32 of process 26660
+  11.28  PASS the overlay hangs while it is open: a chat key types in the game, once: ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"]
+  12.63  PASS the overlay hangs while it is open, a second later: a click is the game's: ["press", "let go"], in front WokeActsGame 0x6c60a32 of process 26660
+  13.17  PASS the overlay hangs while it is open, a second later: a chat key types in the game, once: ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"]
+  15.20    app: rig did hang 5000: open=false active=true pinned=false hidden=false
+  15.20    app: rig did state: open=false active=true pinned=false hidden=false
+  15.20    app: rescue hotkey: clicks go back to the game
+  15.21    app: another one in front: in front is the game (0x6c60a32), the overlay is shut
+  15.21    app: rig focus game=true overlay=false
+  15.21    app: window kept up by: dock
+  15.21    app: dock over the game: net-worth
+  15.21    app: 1 of our windows taken off the screen in 0.3 ms: 1 hang
+  15.21    app: hotkey F5
+  15.21    app: hotkey F5
+  15.21    app: the overlay's window answered after 4851 ms
+  15.21    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+  16.71    app: rig did state: open=false active=false pinned=false hidden=false
+  16.86  PASS the overlay hangs while it is open: once it answers nothing opens, and the game keeps the front: rig did state: open=false active=false pinned=false hidden=false, in front meanwhile {}
+  16.86  PASS no key stuck after the overlay hangs while it is open: the game thinks [], Windows says []
+  17.20  PASS the overlay hangs while it is open, once it answers: a click is the game's: ["press", "let go"], in front WokeActsGame 0x6c60a32 of process 26660
+  17.21    app: hotkey F5
+  17.75  PASS the overlay hangs while it is open, once it answers: a chat key types in the game, once: ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"]
+  17.87    app: hotkey Shift + Space
+  17.88    app: rig focus game=false overlay=true
+  17.88    app: window kept up by: the open overlay
+  17.88    app: dock over the game: put away
+  17.88    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+  17.91    app: the overlay is open, the mouse is on it
+  18.21    app: rig did state: open=false active=true pinned=false hidden=false
+  18.36  PASS the overlay hangs while it is open, afterwards: its own key opens the overlay, in front: open: true, on screen: true, in front Zed::Window 0x77a0a0a of process 18172
+  18.36    app: the overlay is shut by overlay.rs:1035
+  18.36    app: window kept up by: dock
+  18.36    app: dock over the game: net-worth
+  18.36    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+  18.37    app: another one in front: in front is the game (0x6c60a32), the overlay is shut
+  18.37    app: rig focus game=true overlay=false
+  18.40  PASS the overlay hangs while it is open, afterwards: the same key shuts it: Some(0) ms, in front WokeActsGame 0x6c60a32 of process 26660
+  18.40  PASS the overlay hangs while it is open: the clipboard is put back: MINE
+  18.52    app: rig did restore on: open=false active=false pinned=false hidden=false
+  18.79    app: hotkey Shift + Space
+  18.80    app: rig focus game=false overlay=true
+  18.80    app: keys that nobody held any more counted as down, put right: 0x20
+  18.80    app: window kept up by: the open overlay
+  18.80    app: dock over the game: put away
+  18.80    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+  18.85    app: the overlay is open, the mouse is on it
+  19.14    app: rig did state: open=false active=true pinned=false hidden=false
+  19.29  PASS the overlay hangs as the rescue key goes down: its own key opens the overlay, in front: open: true, on screen: true, in front Zed::Window 0x77a0a0a of process 18172
+  19.29    app: rig hangs
+  19.36  PASS the overlay hangs as the rescue key goes down: the rescue key gives the game its front back: ours before: true, after Some(0) ms, in front WokeActsGame 0x6c60a32 of process 26660
+  19.70  PASS the overlay hangs as the rescue key goes down: a click is the game's: ["press", "let go"], in front WokeActsGame 0x6c60a32 of process 26660
+  20.25  PASS the overlay hangs as the rescue key goes down: a chat key types in the game, once: ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"]
+  21.59  PASS the overlay hangs as the rescue key goes down, a second later: a click is the game's: ["press", "let go"], in front WokeActsGame 0x6c60a32 of process 26660
+  22.13  PASS the overlay hangs as the rescue key goes down, a second later: a chat key types in the game, once: ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"]
+  24.29    app: rig did hang 5000: open=false active=true pinned=false hidden=false
+  24.29    app: rig did state: open=false active=true pinned=false hidden=false
+  24.29    app: rescue hotkey: clicks go back to the game
+  24.29    app: another one in front: in front is the game (0x6c60a32), the overlay is shut
+  24.29    app: rig focus game=true overlay=false
+  24.29    app: window kept up by: dock
+  24.29    app: dock over the game: net-worth
+  24.29    app: 1 of our windows taken off the screen in 0.2 ms: 1 hang
+  24.29    app: hotkey F5
+  24.29    app: hotkey F5
+  24.29    app: the overlay's window answered after 4972 ms
+  24.29    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+  25.79    app: rig did state: open=false active=false pinned=false hidden=false
+  25.94  PASS the overlay hangs as the rescue key goes down: once it answers nothing opens, and the game keeps the front: rig did state: open=false active=false pinned=false hidden=false, in front meanwhile {}
+  25.94  PASS no key stuck after the overlay hangs as the rescue key goes down: the game thinks [], Windows says []
+  26.29  PASS the overlay hangs as the rescue key goes down, once it answers: a click is the game's: ["press", "let go"], in front WokeActsGame 0x6c60a32 of process 26660
+  26.30    app: hotkey F5
+  26.83  PASS the overlay hangs as the rescue key goes down, once it answers: a chat key types in the game, once: ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"]
+  26.96    app: hotkey Shift + Space
+  26.96    app: rig focus game=false overlay=true
+  26.96    app: window kept up by: the open overlay
+  26.96    app: dock over the game: put away
+  26.97    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+  27.01    app: the overlay is open, the mouse is on it
+  27.30    app: rig did state: open=false active=true pinned=false hidden=false
+  27.45  PASS the overlay hangs as the rescue key goes down, afterwards: its own key opens the overlay, in front: open: true, on screen: true, in front Zed::Window 0x77a0a0a of process 18172
+  27.45    app: the overlay is shut by overlay.rs:1035
+  27.45    app: window kept up by: dock
+  27.45    app: dock over the game: net-worth
+  27.45    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+  27.46    app: another one in front: in front is the game (0x6c60a32), the overlay is shut
+  27.46    app: rig focus game=true overlay=false
+  27.49  PASS the overlay hangs as the rescue key goes down, afterwards: the same key shuts it: Some(0) ms, in front WokeActsGame 0x6c60a32 of process 26660
+  27.49  PASS the overlay hangs as the rescue key goes down: the clipboard is put back: MINE
+  27.49    app: rig did areas off: open=false active=false pinned=false hidden=false
+  27.64    app: rig did restore on: open=false active=false pinned=false hidden=false
+  37.99    app: rig did state: open=false active=false pinned=false hidden=false
+  38.14  ## end hung-open something of ours still shows: window kept up by: dock; dock over the game: net-worth
+  38.47  ## left keys=[] clipboard=put back
