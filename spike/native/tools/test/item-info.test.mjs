@@ -7,7 +7,7 @@ import { playPart } from './fake/pc.mjs'
 
 const app = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake/item-info.mjs')
 const WRONG = {
-  'item-info-card': [['copies-twice', /copied once/], ['wrong-sum', /the two make the whole/], ['wrong-side', /on the right/], ['pastes-twice', /box, once/], ['other-item', /that item's page/], ['stays-small', /in a big window/], ['page-goes', /back with the overlay/], ['comes-back', /its cross shuts it|stays shut/], ['keeps-overlay', /goes back to the game/]],
+  'item-info-card': [['copies-twice', /copied once/], ['wrong-sum', /the two make the whole/], ['wrong-side', /on the right/], ['pastes-twice', /box, once/], ['other-item', /that item's page/], ['stays-small', /in a big window/], ['page-moves', /from the same edge on/], ['page-goes', /back with the overlay/], ['comes-back', /its cross shuts it|stays shut/], ['keeps-overlay', /goes back to the game/]],
   'item-info-pages': [['not-saved', /the star saves it/], ['deaf', /goes to its tab/], ['stays-open', /the window is shut/], ['opens-by-itself', /after a restart it is not open/], ['no-undo', /Undo brings it back/]]
 }
 describe('Item info', { concurrency: 8 }, () => {
