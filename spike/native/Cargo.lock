@@ -7346,6 +7346,7 @@ dependencies = [
  "woke-live",
  "woke-loot",
  "woke-made-up",
+ "woke-market",
  "woke-net",
  "woke-on-tree",
  "woke-over",
@@ -7661,6 +7662,31 @@ name = "woke-made-up"
 version = "0.0.0"
 dependencies = [
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "woke-market"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-choices",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
+ "woke-net",
+ "woke-panel",
+ "woke-search-rows",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
 ]
 
 [[package]]

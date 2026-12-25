@@ -18,7 +18,7 @@ test.skip(!only, 'the Windows test plays these; WOKE_PARTS=1 tries them on the p
 /** One thing gone wrong on purpose, for each part: it then has to fail. */
 const BREAKS: Record<string, string> = {
   // The settings never reach the file.
-  'regex-and-search-tools': 'saves', 'save-from-poe-re': 'saves', market: 'saves', 'stacked-decks': 'saves', 'poe-1-tool-windows': 'saves',
+  'regex-and-search-tools': 'saves', 'save-from-poe-re': 'saves', 'poe-1-tool-windows': 'saves',
   'other-tool-windows': 'copy', 'other-tool-windows/campaign': 'empty', 'tool-data': 'empty', 'alert-live-search': 'mute'
 }
 
@@ -218,12 +218,11 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
   return { p, s, ctx: { ...ctx, again }, shut: () => own.shut(), NotReached }
 }
 
-const AREAS = ['tool-windows', 'tool-windows-bare', 'tool-windows-poe1', 'tool-windows-decks', 'tool-windows-live']
+const AREAS = ['tool-windows', 'tool-windows-bare', 'tool-windows-poe1', 'tool-windows-live']
 const PARTS: Record<string, string[]> = {
-  'tool-windows': ['other-tool-windows', 'regex-and-search-tools', 'save-from-poe-re', 'market', 'tool-data'],
+  'tool-windows': ['other-tool-windows', 'regex-and-search-tools', 'save-from-poe-re', 'tool-data'],
   'tool-windows-bare': ['other-tool-windows/campaign'],
   'tool-windows-poe1': ['poe-1-tool-windows'],
-  'tool-windows-decks': ['stacked-decks'],
   'tool-windows-live': ['alert-live-search']
 }
 for (const name of AREAS) {

@@ -212,7 +212,7 @@ impl Host for BuildsWindow {
         let b = s.build(id)?;
         let skill = &b.e.summary.main_skill;
         let art = (!skill.is_empty()).then(|| item::art(&Named::new(gems::full_name(skill, s.poe2)).kind(Some("SkillGem")), 14., ' '));
-        Some(div().flex().items_center().gap(px(4.)).min_w_0().num(XS).text_color(DIM).children(art).child({ let about = describe(b); div().relative().min_w_0().truncate().children(word(|| about.clone().into())).child(about) }).into_any_element())
+        Some(div().flex().items_center().gap(px(4.)).min_w_0().num(XS).text_color(DIM).children(art).child({ let about = describe(b); div().relative().min_w_0().truncate().children(word(|| about.clone())).child(about) }).into_any_element())
     }
     fn item_menu(&mut self, id: i64, group: Vec<i64>, cx: &mut Context<Self>) -> Vec<Entry> {
         let Some(s) = self.state() else { return vec![] };

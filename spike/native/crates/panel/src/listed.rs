@@ -13,9 +13,9 @@ use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 use std::time::Duration;
 use woke_core::parser::item::ItemRarity;
-use woke_net::prices::book::Query;
 use woke_net::table::asks::{Asks, asks};
-use woke_net::table::insight::{DropReason, Worth};
+use woke_net::prices::worth::Worth;
+use woke_net::table::insight::DropReason;
 use woke_net::table::local::{self, Results};
 use woke_net::table::columns::ListedStats;
 use woke_net::trade::listing::Grouped;
@@ -81,7 +81,7 @@ impl Listed {
         let Some(l) = self.copy() else { return "divine" };
         match &self.coin { Some((id, coin)) if *id == l.id => coin, _ => if l.price.currency == self.small() { self.small() } else { "divine" } }
     }
-    fn small(&self) -> &'static str { if self.rates.small.is_some_and(|e| e > 0.) { "exalted" } else { "chaos" } }
+    fn small(&self) -> &'static str { self.rates.small_unit() }
 }
 
 fn collection(poe2: bool) -> &'static str { if poe2 { "net-worth-poe2" } else { "net-worth" } }
@@ -140,15 +140,7 @@ impl Panel {
     }
     fn listed_rates(&self) -> Rates {
         let Some(market) = &self.market else { return Rates::default() };
-        let book = market.prices.book();
-        let worth = Worth::from_book(&book, self.kit.unit(), &self.title);
-        let mut other: HashMap<String, f64> = worth.other;
-        if self.data.is_poe2() {
-            for (tag, orb) in rules::POE2_TAGS {
-                if !other.contains_key(tag) && let Some(f) = book.find(&Query::item(orb)).filter(|f| f.row.chaos > 0.) { other.insert(tag.into(), f.row.chaos); }
-            }
-        }
-        Rates { divine: worth.rates.divine, exalt: worth.rates.exalt, small: worth.rates.small_exalt(), other }
+        Rates(Worth::from_book(&market.prices.book(), self.kit.unit(), &self.title))
     }
 
     /// The loaded listings as asks; only those that fit what was tightened here.
@@ -159,9 +151,9 @@ impl Panel {
         let mut found = match now {
             Results::Narrowed(checks) => {
                 let fit: Vec<_> = view.listings.iter().filter(|x| local::fits(checks, &x.listed_item, &ListedStats::read(&self.data, &x.listed_item, self.item.category.as_ref()), self.data.is_poe2())).cloned().collect();
-                asks(&fit, &each, &worth.rates)
+                asks(&fit, &each, worth)
             }
-            _ => asks(&view.listings, &each, &worth.rates),
+            _ => asks(&view.listings, &each, worth),
         };
         found.loaded = view.listings.len();
         let all = total.is_some_and(|t| narrowed || found.loaded as f64 >= t);

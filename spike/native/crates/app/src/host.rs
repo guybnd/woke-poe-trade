@@ -72,9 +72,10 @@ pub enum Word {
     MapMods(Box<(woke_price::maps::settings::MapMods, woke_price::maps::settings::MapMods)>),
     /// A feature wants that tool's window opened, there.
     Open(String, Value),
-    /// To be drawn over the game (crates/over), and a line of a feature's own at its foot, for so long.
-    Draw(Value),
+    /// A line of a feature's own at the foot of the game, for so long.
     Note(String, std::time::Duration),
+    /// A feature shows something over the game, or takes it away.
+    Over(Value),
     /// The player wants the prices tried again, after a download that failed.
     PricesAgain,
     Log(String),

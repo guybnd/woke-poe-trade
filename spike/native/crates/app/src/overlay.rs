@@ -854,9 +854,9 @@ impl Overlay {
             Word::Scan(said) => self.marks_heard(&said, cx),
             Word::Character(status) => self.loot_character(&status, cx),
             Word::MapMods(c) => self.keep_maps(&c.0, &c.1, cx),
+            Word::Over(what) => self.marks_told(&what, cx),
             // `to` is for a window of ours: a page opens as it was.
             Word::Open(kind, to) => self.open_later(None, &kind, to, cx),
-            Word::Draw(what) => self.marks_told(&what, cx),
             Word::Note(text, stays) => self.note_at(text, stays, woke_dock::play::notes::Place::Foot, None, cx),
             Word::PricesAgain => if let Some((m, _)) = &self.market { m.prices.again() },
             Word::Log(line) => self.say(line),
