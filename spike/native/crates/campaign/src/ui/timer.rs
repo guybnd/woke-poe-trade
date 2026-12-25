@@ -134,7 +134,7 @@ impl TimerWindow {
         let paused = going.is_some_and(|r| !r.finished && !r.going());
         let hero = div().flex().flex_none().items_end().justify_between().gap(px(8.)).px(px(PAD)).py(px(8.)).border_b_1().border_color(LINE)
             .child(div().flex().flex_col().min_w_0().child(small().child(words).children(rough("run-rough", l.run_rough, ROUGH)))
-                .child(div().flex().items_center().gap(px(8.)).child(big().placed("total").when(paused, |d| d.opacity(0.5)).child(clock(l.total)))
+                .child(div().flex().items_center().gap(px(8.)).child(big().placed("total").when(paused, |d| d.opacity(0.5)).relative().children(woke_ui::places::word(|| clock(l.total))).child(clock(l.total)))
                     .when(paused, |d| d.child(div().placed("paused").flex_none().text_color(WARN).child(icon('\u{f04c}', px(10.))).tooltip(tip("Paused"))))
                     .children(who.map(|w| div().min_w_0().truncate().body(MD).text_color(DIM).child(w)))))
             .child(div().flex().flex_col().flex_none().items_end().child(small().child(format!("vs {}", raced(l))).children(rough("cmp-rough", l.cmp_rough, ROUGH)))
