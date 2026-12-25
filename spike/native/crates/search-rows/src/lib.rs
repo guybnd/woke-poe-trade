@@ -26,8 +26,11 @@ pub use cx::*;
 pub trait Offers: Send + Sync {
     /// Short and unique, for the log.
     fn id(&self) -> &'static str;
-    /// Where its cards come: lower first, then by id. After the rest unless said.
-    fn order(&self) -> i32 { 100 }
+    /// Where its cards come: lower first, then by id. In PoE 1 the search's own
+    /// go by tens (`answers/mod.rs`), with places left free for the tools': bosses
+    /// 30 and 40, their drops 60, zones 240, net worth 280, worth selling 290,
+    /// runs 300, sales 310, listed 320, the session 330.
+    fn order(&self, _poe2: bool) -> i32 { 100 }
     /// `typed`: as it was typed, 2 letters or more. Which game is played, and the
     /// prices, are in `cx`; say nothing for a game you have no answer in.
     fn look_up(&self, typed: &str, cx: &Cx) -> Vec<Card>;

@@ -40,7 +40,7 @@ fn can_negate(t: &str) -> bool {
     !t.contains(|c: char| c.is_whitespace() || c == '"')
 }
 /// A saved stash search as it's pasted.
-fn regex_text(e: &Value) -> String {
+pub fn regex_text(e: &Value) -> String {
     let t = text(&e["text"]).trim();
     if !truthy(&e["negate"]) || !can_negate(t) { return text(&e["text"]).into() }
     let inner = if t.starts_with('"') { &t[1..t.len() - 1] } else { t };
@@ -60,7 +60,7 @@ fn works(kind: &str, key: &ToolKey, w: &Value, poe2: bool) -> bool {
 
 impl Settings {
     /// This game's list of a tool that keeps one a game.
-    fn entries<'a>(&self, w: &'a Value) -> &'a [Value] {
+    pub fn entries<'a>(&self, w: &'a Value) -> &'a [Value] {
         let list = if self.poe2() { &w["poe2"]["entries"] } else { &w["entries"] };
         list.as_array().map_or(&[], |l| l)
     }
@@ -133,6 +133,57 @@ impl Settings {
             _ => true,
         });
         out.0
+    }
+}
+
+impl Settings {
+    /// The keys that are set, each with what it does, as the Hotkeys page lists them.
+    pub fn keys_set(&self) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = vec![];
+        let mut add = |label: &str, key: &str| if !key.is_empty() { out.push((label.into(), key.into())) };
+        add("Show / hide the overlay", text(&self.value["overlayKey"]));
+        add("Hide all toolkit panels", text(&self.value["woke"]["hideAllHotkey"]));
+        if self.module_on("apt-price-check") {
+            let w = self.widget("price-check");
+            add("Price check", text(&w["hotkeyLocked"]));
+            let hold = Some(text(&w["hotkeyHold"])).filter(|h| !h.is_empty()).unwrap_or("Ctrl");
+            if truthy(&w["hotkey"]) { add("Price check (closes when the mouse moves away)", &format!("{hold} + {}", text(&w["hotkey"]))) }
+            add("Price check: pin open / unpin", text(&w["wokePinKey"]));
+        }
+        if self.module_on("apt-item-info") {
+            let w = self.widget("item-check");
+            for (prop, label) in [("hotkey", "Item info"), ("wikiKey", "Open item on the wiki"), ("poedbKey", "Open item on poedb"), ("craftOfExileKey", "Open item on Craft of Exile"), ("stashSearchKey", "Search similar items in stash"), ("bookmarksKey", "Open bookmarks")] { add(label, text(&w[prop])) }
+        }
+        for c in self.value["commands"].as_array().into_iter().flatten() {
+            add(&format!("Chat: {}", Some(text(&c["text"])).filter(|t| !t.is_empty()).unwrap_or("(empty)")), text(&c["hotkey"]));
+        }
+        if self.module_on("map-mods") && self.widget("woke-map-mods").is_null() { add("Check the hovered map", "Alt + M") }
+        let mut tree = false;
+        for w in self.widgets() {
+            let kind = text(&w["wmType"]);
+            // Its key draws the atlas strategy too, with the builds off.
+            if kind == "woke-pob-builds" && !self.poe2() && !std::mem::replace(&mut tree, true) && (self.widget_on(kind) || self.module_on("atlas")) {
+                add("Draw the build (or atlas strategy) on the game's tree", w.get("treeHotkey").map_or("Alt + T", text));
+            }
+            if !self.widget_on(kind) { continue }
+            let named = |e: &Value, or: &str| [text(&e["name"]), or].into_iter().find(|n| !n.is_empty()).unwrap_or("").to_string();
+            match kind {
+                "woke-regex-library" => if truthy(&w["enableHotkeys"]) {
+                    for e in self.entries(w) { add(&format!("Regex: {}", named(e, text(&e["text"]))), text(&e["hotkey"])) }
+                },
+                "woke-trade-searches" => if truthy(&w["enableHotkeys"]) {
+                    for e in self.entries(w) {
+                        add(&format!("{} in the overlay", named(e, "Search")), text(&e["hotkeyOverlay"]));
+                        add(&format!("{} in your browser", named(e, "Search")), text(&e["hotkeyExternal"]));
+                    }
+                },
+                _ => for key in self.book().tool(kind).map_or(&[][..], |t| &t.keys) {
+                    let here = if self.poe2() { "poe2" } else { "poe1" };
+                    if key.games.as_ref().is_none_or(|g| g.iter().any(|g| g == here)) && works(kind, key, w, self.poe2()) { add(&key.label, text(&w[&key.prop])) }
+                },
+            }
+        }
+        out
     }
 }
 
