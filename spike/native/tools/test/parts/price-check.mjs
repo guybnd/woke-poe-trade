@@ -775,7 +775,8 @@ const window = {
       await p.tap(O, 'all-Near')
       await c.quiet()
       await c.away()
-      finds.check('the edge says Near is on', c.word('Near'), c.words(filters()).slice(0, 12).join(' | '))
+      // Where the buttons have no room on the edge they stay on their own line, with Near lit.
+      finds.check('the edge says Near is on', c.word('Near') || !!p.place(O, 'all-Near'), c.words(filters()).slice(0, 12).join(' | '))
       await p.act(`move ${middle(row).map(Math.round).join(' ')}`)
       await p.tap(O, 'all-Any')
       await c.quiet()

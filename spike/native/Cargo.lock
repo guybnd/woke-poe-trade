@@ -8090,6 +8090,7 @@ name = "woke-reads"
 version = "0.0.0"
 dependencies = [
  "brotli-decompressor",
+ "futures",
  "gpui",
  "gpui_platform",
  "gpui_renderer_wgpu",

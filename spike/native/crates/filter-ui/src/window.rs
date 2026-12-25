@@ -20,6 +20,7 @@ use std::time::Duration;
 use woke_loot::cats::Kind;
 use woke_loot::history::Part;
 use woke_ui::art;
+use woke_ui::parts::states::skeleton_of;
 use woke_ui::text_input::{Field, FieldEvent};
 use crate::look::*;
 use woke_ui::widgets::{button, shaded, tip};
@@ -238,7 +239,7 @@ impl Editor {
             let n = match t { Tab::History => homeless, Tab::Prices => waits, _ => 0 };
             let spot = match t { Tab::Gear => Some("tab-gear"), Tab::Preview => Some("tab-preview"), _ => None };
             div().placed(name).relative().children(spot.map(tour::mark)).flex().items_center().gap(px(5.)).px(px(11.)).py(px(6.)).label(MD).cursor_pointer().reach().border_b_2().border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
-                .child(if t == Tab::Loot { "Loot" } else { name }).when(n > 0, |d| d.child(div().num(XS).text_color(FAINT).child(n.to_string())))
+                .child(if t == Tab::Loot { "Loot" } else { name }).when(n > 0, |d| d.child(waiting(n)))
                 .tooltip(tip(says)).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.pick_tab(t, cx)))
         }))
     }
@@ -263,6 +264,16 @@ impl Editor {
     }
 }
 
+/// How many things wait on a tab: a small gold badge, not a figure.
+fn waiting(n: usize) -> gpui::Div {
+    div().flex().flex_none().items_center().justify_center().min_w(woke_ui::look::tall(15.)).h(woke_ui::look::tall(15.)).px(px(3.5)).rounded_full().bg(ACCENT).num(XS).line_height(woke_ui::look::tall(15.)).text_color(c(0x17130c)).child(n.to_string())
+}
+/// Grey rows in the shape of the Loot tab: the list, the page, what stands beside it.
+fn loading() -> impl IntoElement {
+    div().placed("filter-loads").flex().flex_1().min_h_0().overflow_hidden()
+        .child(skeleton_of("loads-list", 10, true).w(woke_ui::look::wide(224.))).child(skeleton_of("loads-page", 8, false).flex_1().min_w_0()).child(skeleton_of("loads-side", 5, false).w(woke_ui::look::wide(304.)))
+}
+
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         tour::frame(cx);
@@ -280,8 +291,8 @@ impl Render for Editor {
         }
         // The Loot pages are told apart; the other tabs are one page each.
         let key = (tab, if tab == Tab::Loot { loot } else { Loot::Priced(Kind::Currency) });
-        let body = if !ready { div().flex().flex_col().flex_1().child(empty(if failed { "The filter couldn't be read. Press Retry, or open the filter folder and check the file." } else { "Loading the filter…" }))
-            .when(failed, |d| { let f = self.p.filter.clone(); d.items_center().pb(px(120.)).child(div().flex().gap(px(8.)).child(button("retry").child("Retry").on_click(move |_, _, cx| f.update(cx, |f, cx| f.retry(cx)))).child(crate::footer::folder(&self.p.filter, cx).child("Open filter folder"))) }).into_any_element() } else {
+        let body = if !ready && !failed { loading().into_any_element() } else if !ready { div().flex().flex_col().flex_1().child(empty("The filter couldn't be read. Press Retry, or open the filter folder and check the file."))
+            .map(|d| { let f = self.p.filter.clone(); d.items_center().pb(px(120.)).child(div().flex().gap(px(8.)).child(button("retry").child("Retry").on_click(move |_, _, cx| f.update(cx, |f, cx| f.retry(cx)))).child(crate::footer::folder(&self.p.filter, cx).child("Open filter folder"))) }).into_any_element() } else {
             if !self.pages.contains_key(&key) { let v = pages::view(tab, loot, &self.p, window, cx); self.pages.insert(key, v); }
             let page = div().relative().child(tour::mark("page")).flex_1().min_w_0().min_h_0().child(gpui::selectable("words", self.pages[&key].clone()));
             if tab == Tab::Loot {

@@ -26,7 +26,7 @@ const OUT = join(RENDERER, 'public/data/tips/gems.json')
 
 // Attribute and internal tags the game doesn't list on a gem.
 const HIDDEN_TAGS = new Set(['strength', 'dexterity', 'intelligence', 'default', 'exceptional', 'grants_active_skill', 'low_max_level', 'support_gem', 'active_skill'])
-const COLOURS = { 1: 'r', 2: 'g', 3: 'b', 4: 'w' }
+export const COLOURS = { 1: 'r', 2: 'g', 3: 'b', 4: 'w' }
 
 // A gem's attribute requirement from its required level, by its split of
 // that attribute (SkillGems' *RequirementPercent): round(level * a + b),
@@ -69,6 +69,28 @@ export function levelStats (set, level, statId) {
   return v
 }
 
+/** A level's cost as the game words it ("5 Mana, 3 Life"), '' for none. */
+export function costText (level, costTypes) {
+  return (level.CostAmounts ?? []).map((n, k) => {
+    const type = costTypes[level.CostTypes[k]]
+    return type.FormatText.replace(/^\[DNT\]\s*/, '').trim().replace('{0}', String(roundTo(n / (type.Divisor || 1), 2)))
+  }).join(', ')
+}
+
+/** Rows by one column, then by a level: Map of key -> Map of level -> row. */
+export function byLevel (rows, key, level) {
+  const m = new Map()
+  for (const r of rows) { if (!m.has(r[key])) m.set(r[key], new Map()); m.get(r[key]).set(r[level], r) }
+  return m
+}
+
+// A gem's tags as its tooltip lists them.
+export const tagNames = (keys, gemTags) => (keys ?? []).map(k => gemTags[k].Id).filter(tag => !HIDDEN_TAGS.has(tag))
+  .map(tag => tag.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()))
+
+/** The stat description file of an effect: a support's, its skill's own, or every skill's. */
+export const textFile = (effect, skill, popup) => effect.IsSupport ? 'gem_stat_descriptions' : popup.get(skill?.Id) ?? 'skill_stat_descriptions'
+
 /**
  * Which stat description file each skill's tooltip uses, by active skill id,
  * from the game's skillpopup_stat_filters.txt:
@@ -101,16 +123,12 @@ export function popupFiles (text) {
  * @param names the gem names to build (the app's GEM items), as a Set, or a
  *   Map to each gem's highest level: when two gems share a name (an old
  *   version of the skill left in the tables), the one with that level wins.
+ * @param onGem (name, gem effect) for each gem built; a later call for a name replaces the one before.
  */
-export function gemTips (t, textFor, popup, names, warn = (m) => console.warn(m)) {
+export function gemTips (t, textFor, popup, names, warn = (m) => console.warn(m), onGem = () => {}) {
   const statId = (k) => t.stats[k].Id
   const top = new Map()
   for (const r of t.xp) top.set(r.ItemExperienceType, Math.max(top.get(r.ItemExperienceType) ?? 0, r.ItemCurrentLevel))
-  const byLevel = (rows, key, level) => {
-    const m = new Map()
-    for (const r of rows) { if (!m.has(r[key])) m.set(r[key], new Map()); m.get(r[key]).set(r[level], r) }
-    return m
-  }
   const effectLevels = byLevel(t.effectLevels, 'GrantedEffect', 'Level')
   const setLevels = byLevel(t.statSetLevels, 'StatSet', 'GemLevel')
   const warned = new Set()
@@ -127,14 +145,14 @@ export function gemTips (t, textFor, popup, names, warn = (m) => console.warn(m)
       const effect = t.effects[ge.GrantedEffect]
       const support = Boolean(effect.IsSupport)
       const skill = effect.ActiveSkill != null ? t.activeSkills[effect.ActiveSkill] : undefined
-      const file = support ? 'gem_stat_descriptions' : popup.get(skill?.Id) ?? 'skill_stat_descriptions'
-      const text = textFor(file)
+      const text = textFor(textFile(effect, skill, popup))
       const lines = (values, opts) => text.lines(values, opts).map(unlink)
 
       const max = top.get(sg.ItemExperienceType) ?? 1
       const want = names instanceof Map ? names.get(name) : undefined
       if (gems[name] && max !== want) continue
       fits.set(name, want == null || max === want)
+      onGem(name, ge)
       const perLevel = effectLevels.get(ge.GrantedEffect) ?? new Map()
       const levels = []
       for (let l = 1; l <= max + 1 && perLevel.has(l); l++) levels.push(l)
@@ -153,10 +171,7 @@ export function gemTips (t, textFor, popup, names, warn = (m) => console.warn(m)
           const n = attribute(r, support, pct, once)
           if (n) a[k] = n
         }
-        const cost = (p.CostAmounts ?? []).map((n, k) => {
-          const type = t.costTypes[p.CostTypes[k]]
-          return type.FormatText.replace(/^\[DNT\]\s*/, '').trim().replace('{0}', String(roundTo(n / (type.Divisor || 1), 2)))
-        }).join(', ')
+        const cost = costText(p, t.costTypes)
         const x = text1[i].filter(line => !fixed.includes(line))
         lv[l] = {
           ...(r ? { r } : {}),
@@ -177,12 +192,11 @@ export function gemTips (t, textFor, popup, names, warn = (m) => console.warn(m)
         .filter(q => q.t && /^[^#]*#% (increased|reduced|more|less) [^#]*$/.test(q.t))
 
       const multipliers = new Set(levels.map(l => perLevel.get(l).CostMultiplier))
-      const tags = (ge.GemTags ?? []).map(k => t.gemTags[k].Id).filter(tag => !HIDDEN_TAGS.has(tag))
       const description = !support && skill?.Description ? unlink(skill.Description) : undefined
       gems[name] = {
         c: COLOURS[sg.GemColour] ?? 'w',
         ...(support ? { s: 1 } : {}),
-        t: tags.map(tag => tag.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())),
+        t: tagNames(ge.GemTags, t.gemTags),
         ...(description ? { d: description } : {}),
         ...(support && multipliers.size === 1 && [...multipliers][0] ? { cm: [...multipliers][0] } : {}),
         ...(!support && effect.CastTime ? { ct: effect.CastTime } : {}),
@@ -195,32 +209,43 @@ export function gemTips (t, textFor, popup, names, warn = (m) => console.warn(m)
   return gems
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const { openGame } = await import('../../scripts/game-data/game-data.mjs')
-  const { statText } = await import('../../scripts/game-data/stat-text.mjs')
-  const at = process.argv.indexOf('--steam')
-  const game = await openGame('poe1', at > 0 ? { steam: process.argv[at + 1] } : {})
+/** What gemTips reads from the game: its tables, the wording of each stat description file, and the app's gem names. */
+export async function readGemSource (game) {
   const [skillGems, gemEffects, bases, effects, effectLevels, statSets, statSetLevels, stats, quality, activeSkills, costTypes, xp, gemTags] = await Promise.all([
     game.table('SkillGems'),
     game.table('GemEffects', ['Name', 'GrantedEffect', 'GemTags']),
     game.table('BaseItemTypes', ['Name']),
-    game.table('GrantedEffects', ['IsSupport', 'ActiveSkill', 'CastTime', 'StatSet1']),
+    game.table('GrantedEffects', ['Id', 'IsSupport', 'ActiveSkill', 'CastTime', 'StatSet1']),
     game.table('GrantedEffectsPerLevel', ['GrantedEffect', 'Level', 'PlayerLevelReq', 'CostMultiplier', 'CostAmounts', 'CostTypes']),
     game.table('GrantedEffectStatSets', ['ImplicitStats', 'ConstantStats', 'ConstantStatsValues']),
     game.table('GrantedEffectStatSetsPerLevel', ['StatSet', 'GemLevel', 'BaseResolvedValues', 'AdditionalStatsValues', 'AdditionalFlags', 'FloatStats', 'AdditionalStats', 'FloatStatsValues']),
     game.table('Stats', ['Id']),
     game.table('GrantedEffectQualityStats', ['GrantedEffectsKey', 'StatsKeys', 'StatsValuesPermille']),
-    game.table('ActiveSkills', ['Id', 'Description']),
+    game.table('ActiveSkills', ['Id', 'DisplayedName', 'Description']),
     game.table('CostTypes', ['Id', 'FormatText', 'Divisor']),
     game.table('ItemExperiencePerLevel', ['ItemExperienceType', 'ItemCurrentLevel']),
     game.table('GemTags', ['Id'])
   ])
+  const { statText } = await import('../../scripts/game-data/stat-text.mjs')
   const popup = popupFiles(await game.text('Metadata/StatDescriptions/skillpopup_stat_filters.txt'))
   const files = new Map()
   for (const f of new Set(['gem_stat_descriptions', 'skill_stat_descriptions', ...popup.values()])) files.set(f, await statText(game, f))
   const names = new Map(readFileSync(join(RENDERER, 'public/data/en/items.ndjson'), 'utf8').trim().split('\n')
     .map(l => JSON.parse(l)).filter(i => i.namespace === 'GEM').map(i => [i.name, i.gem?.maxLevel]))
-  const gems = gemTips({ skillGems, gemEffects, bases, effects, effectLevels, statSets, statSetLevels, stats, quality, activeSkills, costTypes, xp, gemTags }, f => files.get(f), popup, names)
+  return {
+    tables: { skillGems, gemEffects, bases, effects, effectLevels, statSets, statSetLevels, stats, quality, activeSkills, costTypes, xp, gemTags },
+    textFor: f => files.get(f),
+    popup,
+    names
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+  const at = process.argv.indexOf('--steam')
+  const game = await openGame('poe1', at > 0 ? { steam: process.argv[at + 1] } : {})
+  const { tables, textFor, popup, names } = await readGemSource(game)
+  const gems = gemTips(tables, textFor, popup, names)
   const sorted = Object.fromEntries(Object.entries(gems).sort(([a], [b]) => a < b ? -1 : 1))
   const text = JSON.stringify(sorted)
   writeFileSync(OUT, text)

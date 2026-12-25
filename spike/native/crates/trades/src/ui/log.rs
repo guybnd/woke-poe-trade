@@ -1,16 +1,18 @@
 //! The sales log: what the league brought in, and every trade by its day.
-use super::item::{name, picture};
+use super::item::{PICTURE, name, picture};
 use super::{PAD, Tell, nothing, signed};
 use crate::book::Dir;
 use crate::feature::{Do, Shown};
 use crate::read::price_label;
 use crate::sales::{Sale, Totals, days};
 use gpui::{AnyElement, Div, Entity, MouseButton, MouseDownEvent, Rgba, SharedString, div, prelude::*, px};
+use woke_core::Game;
 use woke_base::time::{civil_from_days, days_from_civil, now_ms};
 use woke_ui::parts::in_sight::in_sight;
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
 use woke_ui::parts::popup::{Popups, item, open_menu};
+use woke_ui::parts::price::coin_file;
 use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::tip;
 
@@ -67,7 +69,7 @@ fn sale(s: &Shown, x: &Sale, popups: &Entity<Popups>, tell: &Tell) -> AnyElement
         div().placed(SharedString::from(format!("sale-{}", x.id))).flex().flex_none().items_center().gap(px(6.)).h(px(tall)).px(px(PAD)).border_b_1().border_color(LINE_SOFT).hover(|s| s.bg(ACCENT_SOFT))
             .on_mouse_down(MouseButton::Right, { let (popups, lines) = (popups.clone(), lines.clone()); move |e: &MouseDownEvent, _, cx| { cx.stop_propagation(); open_menu("sale-menu", lines(), e.position, &popups, cx) } })
             .child(div().flex_none().w(woke_ui::look::wide(51.)).num(MD).text_color(FAINT).child(clock(x.at)))
-            .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(picture(&x.item, x.qty != 1.)).child(name(&x.item, x.qty, x.qty != 1., Some((&popups, Box::new(lines.clone()))))))
+            .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(picture(&x.item, x.qty != 1.).unwrap_or_else(|| div().flex_none().size(px(PICTURE)).into_any_element())).child(name(&x.item, x.qty, x.qty != 1., Some((&popups, Box::new(lines.clone()))))))
             .child(div().min_w_0().max_w(woke_ui::look::wide(112.)).truncate().text_size(XS).text_color(DIM).children(word(|| who.clone())).child(who))
             .child(div().flex_none().num(MD).whitespace_nowrap().text_color(signed(sold)).children(word(|| price.clone())).child(price.clone()))
             .into_any_element()
@@ -80,7 +82,7 @@ pub fn page(s: &Shown, popups: &Entity<Popups>, tell: &Tell) -> Vec<AnyElement> 
     if s.sales.is_empty() {
         // Still being read: rows that are on their way.
         if !s.sales_read { if s.sales_error.is_none() { out.extend((0..4).map(|_| div().flex_none().h(woke_ui::look::row_height()).px(px(PAD)).py(px(8.)).child(div().size_full().rounded(px(2.)).bg(PANEL_2)).into_any_element())) } }
-        else { out.push(nothing("no-sales", "/images/chaos.png", "Nothing traded this league yet", "A trade is logged when the trade window completes with a buyer from your offers.").into_any_element()) }
+        else { out.push(nothing("no-sales", coin_file("c", s.game == Game::Poe2), "Nothing traded this league yet", "A trade is logged when the trade window completes with a buyer from your offers.").into_any_element()) }
         return out
     }
     let today = day_of(now);

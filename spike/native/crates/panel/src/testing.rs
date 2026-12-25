@@ -894,6 +894,96 @@ mod header {
         }
     }
 
+    /// A pseudo total opens into its mods from its left side, an implicit as an implicit, and folds
+    /// back. The site is never asked for a total and one of its own mods at once.
+    #[gpui::test]
+    fn a_total_opens_into_its_mods(cx: &mut TestAppContext) {
+        use gpui::{Modifiers, VisualTestContext, px, size};
+        use woke_price::actions::{self, Keys, rolls::RollPreset};
+        use woke_price::look::kind::{self, Kind, Section};
+        use woke_price::look::order::{AffixSide, Line, side_of};
+        use woke_price::{FilterOrGroup, RowId};
+        fn draw(cx: &mut VisualTestContext) { for _ in 0..2 { cx.run_until_parked(); cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) } }
+        fn press(o: &mut Open, id: RowId) {
+            draw(o.cx);
+            let name: &'static str = format!("unfold-{}", id.0).leak();
+            let at = o.cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} isn't drawn")).center();
+            o.cx.simulate_mouse_move(at, None, Modifiers::none());
+            o.cx.simulate_click(at, Modifiers::none());
+            draw(o.cx);
+        }
+        let ruby = item(Game::Poe2, "RareRingResLife").replace("Gold Ring", "Ruby Ring").replace("{ Implicit Modifier }", "{ Implicit Modifier \u{2014} Elemental, Fire, Resistance }")
+            .replace("12(6-15)% increased Rarity of Items found", "+25(20-30)% to Fire Resistance");
+        for (game, text, mods) in [(Game::Poe1, item(Game::Poe1, "rare-ring"), 4), (Game::Poe2, ruby, 4)] {
+            let mut o = open(game, &text, empty(), |p, _| p, cx);
+            o.cx.simulate_resize(size(px(700.), px(2000.)));
+            let rows = |o: &mut Open| o.panel.read_with(o.cx, |p, _| actions::rows(p.stats()).map(|f| (f.id, f.text.clone(), !f.disabled)).collect::<Vec<_>>());
+            let on = |o: &mut Open, id: RowId| o.panel.read_with(o.cx, |p, _| !p.row(id).unwrap().disabled);
+            let body = |o: &mut Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string());
+            let shares = |o: &mut Open| o.panel.read_with(o.cx, |p, _| actions::worth::estimate(p.stats(), &actions::worth::DEFAULT_SEED, None));
+            let (before, asked, worth) = (rows(&mut o), body(&mut o), shares(&mut o));
+            let total = before.iter().find(|r| r.1.contains("total Elemental Resistance")).unwrap_or_else(|| panic!("{game:?}: {before:?}")).0;
+            assert!(on(&mut o, total), "{game:?}: starts ticked");
+
+            o.step("search");
+            o.until("its answer", |p, _| p.found_total() == Some(0.));
+            press(&mut o, total);
+            assert!(!o.panel.read_with(o.cx, |p, _| p.is_old()), "{game:?}: the prices found still stand");
+            let parts: Vec<RowId> = rows(&mut o).iter().filter(|r| !before.contains(r)).map(|r| r.0).collect();
+            assert_eq!(parts.len(), mods, "{game:?}: {:?}", rows(&mut o));
+            assert_eq!(body(&mut o), asked, "{game:?}: looking changes nothing in the search");
+            assert_eq!(shares(&mut o), worth, "{game:?}: nor what each mod is worth");
+            // Each stands where the game puts it: the implicit over the Prefixes, the rest under Suffixes.
+            o.panel.read_with(o.cx, |p, _| {
+                let (mut implicit, mut under) = (0, None);
+                for l in &p.layout.lines {
+                    match l {
+                        Line::Heading { side, .. } => under = Some(*side),
+                        Line::Row { at, .. } => {
+                            let FilterOrGroup::Row(f) = &p.stats()[*at] else { continue };
+                            if !parts.contains(&f.id) { continue }
+                            if kind::section(f) == Section::Implicit {
+                                implicit += 1;
+                                assert_eq!((kind::look(f).kind == Kind::Implicit, under, side_of(f)), (true, None, None), "{game:?}: {}", f.text);
+                            } else {
+                                assert_eq!(under, Some(AffixSide::Suffix), "{game:?}: {}", f.text);
+                                assert!(kind::look(f).kind == Kind::Explicit && kind::tier(f).starts_with('T'), "{game:?}: {}", f.text);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                assert_eq!(implicit, 1, "{game:?}: one implicit");
+            });
+
+            // One of them ticked takes the total's place, and back; a sweep over all of them keeps the total.
+            let click = |o: &mut Open, id: RowId| o.panel.update(o.cx, |p, cx| p.click(id, Keys::default(), cx));
+            click(&mut o, parts[0]);
+            click(&mut o, parts[1]);
+            assert_eq!([total, parts[0], parts[1]].map(|r| on(&mut o, r)), [false, true, true], "{game:?}: a mod was ticked");
+            assert!(o.panel.read_with(o.cx, |p, _| p.is_old()), "{game:?}: another search");
+            click(&mut o, total);
+            assert_eq!([total, parts[0], parts[1]].map(|r| on(&mut o, r)), [true, false, false], "{game:?}: the total was ticked");
+            assert_eq!(body(&mut o), asked, "{game:?}: as it began");
+            assert!(!o.panel.read_with(o.cx, |p, _| p.is_old()), "{game:?}: the first search again");
+            click(&mut o, total);
+            o.panel.update(o.cx, |p, cx| p.edit(cx, |p| { p.tick(total); p.tick(parts[0]) }));
+            assert_eq!([total, parts[0]].map(|r| on(&mut o, r)), [true, false], "{game:?}: both at once");
+            o.panel.update(o.cx, |p, cx| p.roll_one(parts[2], RollPreset::Near, cx));
+            assert_eq!([total, parts[2]].map(|r| on(&mut o, r)), [false, true], "{game:?}: a roll button ticks too");
+
+            // Folded, the total searches again for the mods it took back.
+            press(&mut o, total);
+            assert_eq!(rows(&mut o), before, "{game:?}: folded");
+            assert_eq!(body(&mut o), asked, "{game:?}: folded");
+            // Folded with nothing of it searched, nothing gets ticked.
+            click(&mut o, total);
+            press(&mut o, total);
+            press(&mut o, total);
+            assert!(!on(&mut o, total), "{game:?}: it was off");
+        }
+    }
+
     /// Letting go of the roll bar leaves you in the box of the end it set.
     #[gpui::test]
     fn the_roll_bar_leaves_you_in_its_box(cx: &mut TestAppContext) {

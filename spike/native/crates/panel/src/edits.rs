@@ -108,6 +108,8 @@ pub(crate) struct Fact {
     pub quality: Option<(f64, bool)>,
     /// Whether it's searched as a fractured mod only.
     pub fractured: Option<bool>,
+    /// A total whose mods can be opened, and whether they are.
+    pub unfolded: Option<bool>,
 }
 
 #[derive(Default)]
@@ -127,6 +129,7 @@ impl Panel {
     }
 
     pub(crate) fn lay_out(&mut self) {
+        self.act(|p| p.keep_apart());
         let shown = self.edits.shown(self.hidden_too, &self.preset().filters);
         self.map_facts();
         self.layout = layout_without(&self.data, &self.item, self.stats(), &shown, &self.maps.owned);
@@ -139,6 +142,7 @@ impl Panel {
                     quality: quality.as_ref().and_then(|q| Some((scope::tag_quality(f, q)?, !q.disabled))),
                     // The chip sits on a fractured mod's row, and on one the row's menu made fractured only.
                     fractured: { let on = actions::is_fractured_only(f, &item); (on || actions::fractured_copy(f).is_some()).then_some(on) },
+                    unfolded: p.unfolded(f.id),
                 });
             }
             facts
@@ -159,6 +163,14 @@ impl Panel {
     pub(crate) fn edit(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut actions::Panel)) {
         self.act(f);
         self.changed(cx);
+    }
+
+    /// A click on a total's left side: its mods open as rows of their own, or fold again.
+    pub(crate) fn toggle_unfold(&mut self, id: RowId, cx: &mut Context<Self>) {
+        let (range, by_value) = (self.kit.player().stat_range, self.is_by_value());
+        self.edit(cx, |p| p.toggle_unfold(id, range));
+        // More rows to see isn't a change by hand.
+        if by_value { self.by_value = Some(ticks(self.stats())) }
     }
 
     /// A click on a row's words.

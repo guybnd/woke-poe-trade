@@ -9,6 +9,20 @@ use std::sync::LazyLock;
 
 #[derive(Debug, Deserialize)]
 pub struct Rune { pub id: String, pub name: String, pub effect: String, pub weight: f64, /** /images/runeshape has a picture of it. */ #[serde(default)] pub icon: bool }
+/// What the game draws it in, as on the screenshots of its panel: Opulent is gold, Wisdom silver and
+/// seven are purple. The others are black ink there and blue in their own pictures.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Colour { Blue, Purple, Gold, Silver }
+impl Rune {
+    pub fn colour(&self) -> Colour {
+        match self.id.as_str() {
+            "opulent" => Colour::Gold,
+            "wisdom" => Colour::Silver,
+            id if SEED.iter().any(|s| s.2 == id && matches!(s.1, 8 | 9)) => Colour::Purple,
+            _ => Colour::Blue,
+        }
+    }
+}
 #[derive(Deserialize)]
 struct Runes { runes: Vec<Rune> }
 static RUNES: LazyLock<Vec<Rune>> = LazyLock::new(|| serde_json::from_str::<Runes>(include_str!("../../../../../../renderer/src/web/woke/runeshape/data/runes.json")).expect("the app's own file").runes);
@@ -164,22 +178,60 @@ pub struct Rules { pub weights: HashMap<String, f64>, pub carried: Vec<String>, 
 impl Rules {
     /// From the tool's own settings.
     pub fn of(tool: &Value) -> Rules {
-        let named = |g: &Value| Some((g[0].as_str()?.to_owned(), g[1].as_i64()?, g[2].as_str()?.to_owned())).filter(|_| g.as_array().is_some_and(|g| g.len() == 3));
         Rules {
             weights: tool["weights"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_f64()?))).collect()).unwrap_or_default(),
             carried: carried(tool),
-            glyphs: tool["glyphs"].as_array().map(|g| g.iter().filter_map(named).collect()).unwrap_or_default(),
+            glyphs: named(tool),
         }
     }
 }
-/// The runes you take to the next Remnant.
-pub fn carried(tool: &Value) -> Vec<String> { tool["carried"].as_array().map(|l| l.iter().filter_map(|c| c.as_str().map(str::to_owned)).collect()).unwrap_or_default() }
+fn named(tool: &Value) -> Vec<Named> {
+    let one = |g: &Value| Some((g[0].as_str()?.to_owned(), g[1].as_i64()?, g[2].as_str()?.to_owned())).filter(|_| g.as_array().is_some_and(|g| g.len() == 3));
+    tool["glyphs"].as_array().map(|g| g.iter().filter_map(one).collect()).unwrap_or_default()
+}
+/// The runes you take to the next Remnant. One put there without a name has it as soon as its glyph is known.
+pub fn carried(tool: &Value) -> Vec<String> {
+    let own = named(tool);
+    let mut out: Vec<String> = vec![];
+    for id in tool["carried"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        let id = id.strip_prefix(GLYPH).and_then(|h| closest(h, &own, |_| true).or_else(|| alone(h, &own))).unwrap_or_else(|| id.to_owned());
+        if !out.contains(&id) { out.push(id) }
+    }
+    out
+}
+/// What carrying a rune without a name goes by, with its glyph's hash.
+const GLYPH: &str = "glyph:";
+pub fn unnamed(id: &str) -> Option<&str> { id.strip_prefix(GLYPH) }
+/// The three runes it looks most like.
+pub fn like(hash: &str) -> Vec<&'static Rune> {
+    let Ok(h) = u64::from_str_radix(hash, 16) else { return vec![] };
+    let mut all: Vec<_> = SEED.iter().map(|s| ((h ^ s.0).count_ones(), s.2.as_str())).collect();
+    all.sort();
+    let mut out: Vec<&Rune> = vec![];
+    for r in all.iter().filter_map(|a| by_id(a.1)) { if out.len() < 3 && !out.iter().any(|o| o.id == r.id) { out.push(r) } }
+    out
+}
 
 /// The known glyph nearest to this one; the player's own win a tie.
 pub fn glyph(hash: &str, hue: i64, own: &[Named]) -> Option<String> {
+    closest(hash, own, |u| u == hue).or_else(|| alone(hash, own))
+}
+/// The colour is misread now and then, and a few more bits with it. Then it's the one that no other
+/// comes near to: what is no rune at all is 18 bits and more from any.
+fn alone(hash: &str, own: &[Named]) -> Option<String> {
+    const MOST: u32 = 13;
+    const AHEAD: u32 = 8;
+    let h = u64::from_str_radix(hash, 16).ok()?;
+    let mut all: Vec<_> = own.iter().filter_map(|(n, _, rune)| Some((u64::from_str_radix(n, 16).ok()?, rune))).chain(SEED.iter().map(|(n, _, rune)| (*n, rune))).map(|(n, rune)| ((h ^ n).count_ones(), rune)).collect();
+    all.sort_by_key(|a| a.0);
+    let (bits, rune) = *all.first()?;
+    let next = all.iter().find(|a| a.1 != rune).map_or(64, |a| a.0);
+    (bits <= MOST && next >= bits + AHEAD).then(|| rune.clone())
+}
+fn closest(hash: &str, own: &[Named], hue: impl Fn(i64) -> bool) -> Option<String> {
     let h = u64::from_str_radix(hash, 16).ok()?;
     let own = own.iter().filter_map(|(n, u, rune)| Some((u64::from_str_radix(n, 16).ok()?, *u, rune)));
-    own.chain(SEED.iter().map(|(n, u, rune)| (*n, *u, rune))).filter(|g| g.1 == hue).map(|g| ((h ^ g.0).count_ones(), g.2)).filter(|g| g.0 <= BITS).min_by_key(|g| g.0).map(|g| g.1.clone())
+    own.chain(SEED.iter().map(|(n, u, rune)| (*n, *u, rune))).filter(|g| hue(g.1)).map(|g| ((h ^ g.0).count_ones(), g.2)).filter(|g| g.0 <= BITS).min_by_key(|g| g.0).map(|g| g.1.clone())
 }
 fn weight(id: &str, r: &Rules) -> f64 { r.weights.get(id).copied().or_else(|| by_id(id).map(|r| r.weight)).unwrap_or(1.) }
 
@@ -227,7 +279,7 @@ pub fn score(rows: &[FoundRow], table: &Table, set: &Rules) -> Vec<Row> {
         let (mut counted, mut score) = (HashSet::new(), 0.);
         let keys = row.keys.iter().map(|k| {
             let rune_id = table.rune(&row.text, k.cell_count, k.cell_index).map(str::to_owned).or_else(|| glyph(&k.hash, k.hue, &set.glyphs));
-            let carry_id = rune_id.clone().unwrap_or_else(|| format!("glyph:{}", k.hash));
+            let carry_id = rune_id.clone().unwrap_or_else(|| format!("{GLYPH}{}", k.hash));
             let weight = rune_id.as_ref().map_or(if matches!(k.hue, 6 | 7) { 0.5 } else { 1. }, |id| weight(id, set));
             let carried = set.carried.contains(&carry_id);
             if !carried && counted.insert(carry_id.clone()) { score += weight }

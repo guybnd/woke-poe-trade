@@ -23,11 +23,12 @@ use woke_ui::parts::bits::keys;
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
 use woke_ui::parts::popup::Popups;
+use woke_ui::parts::price::coin_file;
 use woke_ui::parts::reach::ByKey;
 use woke_ui::parts::states::age_light;
 use woke_ui::parts::tabs::{tab, tabs};
 use woke_ui::places::Placed as _;
-use woke_ui::widgets::{Act, bevel, button, item_picture, tip};
+use woke_ui::widgets::{Act, bevel, button, picture, tip};
 use woke_window::{At, Body, Head, Say, Spec, Tall};
 
 /// The room at a row's ends.
@@ -111,14 +112,14 @@ fn small(id: impl Into<gpui::ElementId>, lit: bool) -> Stateful<Div> {
     bevel(id).reach().h(woke_ui::look::tall(22.)).gap(px(4.)).when(lit, |d| d.bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI))
 }
 /// What is said where nothing is: a picture, a few words, and what to do.
-fn nothing(id: &'static str, picture: &str, words: &'static str, title: &'static str) -> Stateful<Div> {
-    div().placed(id).flex().flex_none().flex_col().items_center().gap(px(8.)).px(px(PAD)).py(px(20.)).body(MD).text_color(DIM).child(item_picture(picture, 24.)).child(words).tooltip(tip(title))
+fn nothing(id: &'static str, file: &'static str, words: &'static str, title: &'static str) -> Stateful<Div> {
+    div().placed(id).flex().flex_none().flex_col().items_center().gap(px(8.)).px(px(PAD)).py(px(20.)).body(MD).text_color(DIM).child(picture(file, 24.)).child(words).tooltip(tip(title))
 }
 fn signed(ink_up: bool) -> Rgba { if ink_up { UP } else { DOWN } }
 
 impl Body for TradesWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Trades", picture: Some("/images/divine.png"), width: 416., tall: Tall::Fits(0.7), least: (300., 200.) } }
+    fn spec(poe2: bool) -> Spec { Spec { title: "Trades", picture: Some(if poe2 { "/images/poe2/divine.png" } else { "/images/divine.png" }), width: 416., tall: Tall::Fits(0.7), least: (300., 200.) } }
     fn first(_: bool) -> Value {
         let replies: serde_json::Map<String, Value> = replies::ALL.iter().map(|r| (r.0.into(), r.2.into())).collect();
         json!({ "wmTitle": "Trades", "anchor": { "pos": "tr", "x": 98, "y": 15 }, "stepHotkey": null, "busyHotkey": null, "skipHotkey": null, "replies": replies, "ping": true, "trackBuying": true, "tab": "offers" })
@@ -155,7 +156,7 @@ impl Render for TradesWindow {
             let more = { let me = cx.weak_entity(); on(move |(), _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.older += history::PAGE; cx.notify() }); }) };
             let none = s.offers.is_empty().then(|| {
                 let set = s.step_key.is_none().then(|| { let tell = tell.clone(); button("set-next-step").reach().child(icon('\u{f11c}', XS)).child("Set next-step key").on_click(move |_, _, _| tell(Do::Settings)) });
-                nothing("no-offers", "/images/divine.png", "No open offers", "Trade whispers you get (and send) show up here and in the trade icon while you play.").children(set)
+                nothing("no-offers", coin_file("div", s.game == Game::Poe2), "No open offers", "Trade whispers you get (and send) show up here and in the trade icon while you play.").children(set)
             });
             page.children(none).children(offers(&s, Some(&self.at.popups), &tell)).children(history::history(&s, self.older, more, Some(&self.at.popups), &tell))
         };
