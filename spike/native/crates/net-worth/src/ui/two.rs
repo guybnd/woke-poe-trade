@@ -21,6 +21,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
+use woke_net::prices::past::{WEEK, past};
 use woke_net::prices::units::format_amount;
 use woke_ui::parts::chart::chart;
 use woke_ui::parts::choose::segmented;
@@ -62,11 +63,16 @@ fn told(ui: &Ui, rows: &Arc<Rows>, items: &Arc<Away<Held>>, read_at: Option<i64>
         priced.0 += 1;
         if let Some(l) = at.get(&*h.key()).map(|i| &rows.lines[*i]).filter(|l| l.off.is_none()) { priced.1 += l.unit * h.sale.stack.max(1.) }
     }
-    let day = |l: &Line| if l.mine || l.off.is_some() || ui.money.divine.is_some() && &*l.name == "Divine Orb" { None } else { ledger::change_1d(l.graph.as_deref().unwrap_or(&[])) };
+    let day = |l: &Line| if l.mine || l.off.is_some() || ui.money.divine.is_some() && &*l.name == "Divine Orb" { None } else { past_of(l, 1) };
     Told {
         since, today, priced,
         selling: ledger::worth_selling(&rows.lines, ledger::sell_from(ui.money.divine)), moves: ledger::moves(&rows.lines, day).into_iter().take(5).filter(|m| ui.money.of(m.chaos).abs() >= 0.01).collect(), rows: rows.clone(),
     }
+}
+/// The change over that many days. None without a price from then: the app writes one down only on days it runs.
+fn past_of(l: &Line, days: usize) -> Option<f64> {
+    let p = past(l.chaos, l.graph.as_deref().filter(|_| !l.mine && l.held.is_none()).unwrap_or(&[]), days, true);
+    p.change.filter(|_| p.covers() == days).map(|c| c / 100.)
 }
 /// "+0.42": under one of the unit it takes a digit more than PoE 1's.
 fn signed(ui: &Ui, chaos: f64) -> String { words::signed_by(ui.money.of(chaos), |x| if x >= 100. { format_amount(x) } else { woke_net::js::to_fixed(x, if x >= 1. { 1 } else { 2 }) }) }
@@ -237,7 +243,7 @@ fn cut(v: &NetWorthWindow, t: &Told, items: &Arc<Away<Held>>, query: &str, least
         };
         let own = |i: usize| rows.first.get(i).map(|at| (items.clone(), *at));
         let names = names(rows);
-        Rc::new(Away::from(items::sorted(rows.lines.iter().enumerate().filter(|(i, l)| keeps(*i, l)).map(|(i, l)| Row { own: own(i), ..Row::of(l) }).collect(), sort, |l| items::tab_word(l, &names))))
+        Rc::new(Away::from(items::sorted(rows.lines.iter().enumerate().filter(|(i, l)| keeps(*i, l)).map(|(i, l)| Row { own: own(i), day: past_of(l, 1), week: past_of(l, WEEK), ..Row::of(l) }).collect(), sort, |l| items::tab_word(l, &names))))
     }).as_ref().clone()
 }
 fn names(rows: &Rows) -> Vec<SharedString> { rows.tabs.iter().map(|t| t.name.clone().into()).collect() }

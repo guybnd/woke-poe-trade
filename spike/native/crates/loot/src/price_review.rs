@@ -6,6 +6,7 @@ use crate::rows::Row as LootRow;
 use crate::step_hold::{PriceReview, big_jump};
 use std::cmp::Ordering;
 use woke_net::prices::book::{PriceBook, Query, Row};
+use woke_net::prices::past::{WEEK, past};
 use woke_net::prices::trust::{self, Doubt, category_of_ns, graph_chaos};
 
 const DAY_MS: f64 = 86_400_000.0;
@@ -81,6 +82,8 @@ pub fn doubt_label(d: &Doubt) -> &'static str {
 pub struct MoveTrust {
     /// Its last days' prices, today last; empty when there are too few.
     pub week: Vec<f64>,
+    /// How many days those go back, at most a week (7).
+    pub days: usize,
     /// The unique the week is of, for a base that has several.
     pub week_of: Option<String>,
     pub doubt: Option<Doubt>,
@@ -113,13 +116,14 @@ pub fn move_trust(m: &PriceReview, item: Option<&LootRow>, book: &PriceBook) -> 
         }
     };
     let mut week: Vec<f64> = graph_chaos(at, &graph).into_iter().flatten().filter(|v| *v > 0.0).collect();
+    let days = match past(at, &graph, WEEK, book.poe2).covers() { WEEK => 7, n => n };
     if week.len() < 2 {
         week.clear();
         of = None;
     }
     let doubt = row.as_ref().and_then(|r| doubt(r, book));
     let why = row.as_ref().and_then(|r| why(r, doubt.as_ref()));
-    MoveTrust { week, week_of: of, doubt, why }
+    MoveTrust { week, days, week_of: of, doubt, why }
 }
 /// The week went the other way than the move says.
 pub fn week_against(week: &[f64], was: f64, live: f64) -> bool {
