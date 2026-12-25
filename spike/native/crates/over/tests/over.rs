@@ -285,6 +285,9 @@ fn a_mark_has_its_tooltip_over_the_open_overlay() {
         at(600., 400.);
         // The price, right of its row.
         at(318., 55.);
-        assert_eq!(*d.tips.borrow(), if open { vec!["Chaos Orb"] } else { vec![] });
+        // The stand-in is no item's card but words, which are asked for again each time they're drawn.
+        let mut tips = d.tips.borrow().clone();
+        tips.dedup();
+        assert_eq!(tips, if open { vec!["Chaos Orb"] } else { vec![] });
     }
 }
