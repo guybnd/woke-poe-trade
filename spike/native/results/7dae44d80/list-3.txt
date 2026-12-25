@@ -1,0 +1,3 @@
+PASS        guard-stops poe1               13.8 s  21 of 21 checks
+NOT REACHED sites-in-tools poe1            38.5 s  11 of 11 checks. challenge guide didn't open
+PASS        sites-in-tools poe2            25.9 s  12 of 12 checks

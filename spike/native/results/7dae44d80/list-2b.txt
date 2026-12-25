@@ -1,0 +1,13 @@
+PASS        guard-stops poe1               13.9 s  21 of 21 checks
+PASS        kept-tooltips/over-game poe1 try 1    8.4 s  7 of 7 checks
+PASS        kept-tooltips/over-game poe1 try 2    8.3 s  7 of 7 checks
+PASS        kept-tooltips/over-game poe1 try 3    8.3 s  7 of 7 checks
+PASS        kept-tooltips/over-game poe1 try 4    8.3 s  7 of 7 checks
+PASS        kept-tooltips/over-game poe1 try 5    8.3 s  7 of 7 checks
+FAIL        kept-tooltips/over-game poe2 try 1   11.3 s  5 of 7 checks. and it can be dragged (and 1 more)
+FAIL        kept-tooltips/over-game poe2 try 2   11.3 s  5 of 7 checks. and it can be dragged (and 1 more)
+FAIL        kept-tooltips/over-game poe2 try 3   11.4 s  5 of 7 checks. and it can be dragged (and 1 more)
+FAIL        kept-tooltips/over-game poe2 try 4   11.4 s  5 of 7 checks. and it can be dragged (and 1 more)
+FAIL        kept-tooltips/over-game poe2 try 5   11.3 s  5 of 7 checks. and it can be dragged (and 1 more)
+PASS        kept-tooltips/over-game poe1 5 of 5 passed
+FAIL        kept-tooltips/over-game poe2 0 of 5 passed; try 1: and it can be dragged (and 1 more)

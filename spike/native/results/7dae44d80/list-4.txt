@@ -1,0 +1,9 @@
+PASS        guard-stops poe1               13.8 s  21 of 21 checks
+PASS        alt-see-through poe1           13.7 s  7 of 7 checks
+PASS        save-search poe1               12.9 s  7 of 7 checks
+FAIL        small-price-check-bits/watch poe1   11.2 s  8 of 9 checks. it says Watching
+PASS        filter-warnings poe1           32.3 s  11 of 11 checks
+PASS        alt-see-through poe2           14.2 s  7 of 7 checks
+PASS        save-search poe2               12.8 s  7 of 7 checks
+PASS        small-price-check-bits/watch poe2    7.0 s  4 of 4 checks
+PASS        filter-warnings poe2           31.8 s  11 of 11 checks

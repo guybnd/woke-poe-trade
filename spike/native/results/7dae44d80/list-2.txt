@@ -1,0 +1,11 @@
+PASS        guard-stops poe1               13.7 s  21 of 21 checks
+PASS        refused-by-windows poe1        18.6 s  7 of 7 checks
+PASS        price-check-window poe1         7.0 s  15 of 15 checks
+PASS        kept-tooltips/over-game poe1    8.4 s  7 of 7 checks
+PASS        dock-while-playing/opened-again poe1    7.6 s  3 of 3 checks
+PASS        mouse-back poe1                13.2 s  12 of 12 checks
+PASS        refused-by-windows poe2        18.8 s  7 of 7 checks
+PASS        price-check-window poe2         6.9 s  15 of 15 checks
+FAIL        kept-tooltips/over-game poe2   11.4 s  5 of 7 checks. and it can be dragged (and 1 more)
+PASS        dock-while-playing/opened-again poe2    7.6 s  3 of 3 checks
+PASS        mouse-back poe2                13.1 s  12 of 12 checks

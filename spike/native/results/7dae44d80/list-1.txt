@@ -1,0 +1,23 @@
+PASS        guard-stops poe1               14.1 s  21 of 21 checks
+PASS        price-check-pinned poe1 try 1    9.8 s  12 of 12 checks
+PASS        price-check-pinned poe1 try 2    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe1 try 3    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe1 try 4    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe1 try 5    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe1 try 6    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe1 try 7    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe1 try 8    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe1 try 9    9.4 s  12 of 12 checks
+PASS        price-check-pinned poe1 try 10    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe2 try 1    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe2 try 2    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe2 try 3    9.4 s  12 of 12 checks
+PASS        price-check-pinned poe2 try 4    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe2 try 5    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe2 try 6    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe2 try 7    9.4 s  12 of 12 checks
+PASS        price-check-pinned poe2 try 8    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe2 try 9    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe2 try 10    9.5 s  12 of 12 checks
+PASS        price-check-pinned poe1      10 of 10 passed
+PASS        price-check-pinned poe2      10 of 10 passed
