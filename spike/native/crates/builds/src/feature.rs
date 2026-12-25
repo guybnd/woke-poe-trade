@@ -14,6 +14,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use woke_base::names::by_name;
 use woke_core::GameData;
+use woke_core::weapon::Weapons;
 use woke_feature::{Asked, Cx, Feature, Lane, Played, topics};
 use woke_net::prices::units::{PriceUnit, Rates};
 use woke_pob::Entry;
@@ -93,6 +94,8 @@ pub struct Shown {
     pub passives: Option<Arc<Passives>>,
     /// Why there are none.
     pub no_passives: Option<String>,
+    /// What the damage of its weapons is worked out from.
+    pub weapons: Option<Arc<Weapons>>,
     pub gems2: Option<Arc<Gems2>>,
     /// What was asked last of Timeless jewels, and the answer.
     pub timeless: Option<Arc<(Value, Value)>>,
@@ -246,6 +249,7 @@ pub struct Builds {
     timeless: Option<Arc<(Value, Value)>>,
     passives: Option<Arc<Passives>>,
     no_passives: Option<String>,
+    weapons: Option<Arc<Weapons>>,
     reading_passives: bool,
     free: Arc<HashSet<u64>>,
     gems2: Option<Arc<Gems2>>,
@@ -277,7 +281,7 @@ impl Builds {
     pub fn new(outside: Arc<dyn Outside>) -> Builds {
         Builds {
             outside, poe2: false, tool: Arc::default(), campaign: Value::Null, me: Me::default(), dir: String::new(), entries: vec![], builds: Arc::default(), ids: HashMap::new(), last_id: 0, read: false, loading: false, error: None,
-            picked: None, kept: vec![], unread: HashMap::new(), look: None, in_use: None, opening: false, waits: false, met: false, asks: Default::default(), passives: None, no_passives: None, reading_passives: false, free: Arc::default(), gems2: None, needs: None,
+            picked: None, kept: vec![], unread: HashMap::new(), look: None, in_use: None, opening: false, waits: false, met: false, asks: Default::default(), passives: None, no_passives: None, weapons: None, reading_passives: false, free: Arc::default(), gems2: None, needs: None,
             character: Character::default(), live_saved: 0., hint: None, want: (false, false, false), timeless: None, costs: None, asked: 0, importing: false, imported: (0, None), rename: None, trouble: None, others: Others::default(), unit: PriceUnit::default(), rates: Rates::default(), notes: 0, note: None,
         }
     }
@@ -466,8 +470,9 @@ impl Builds {
     fn load_passives(&mut self, cx: &mut Cx<Self>) {
         if self.passives.is_some() || std::mem::replace(&mut self.reading_passives, true) { return }
         let (root, pictures, poe2) = (cx.data_root(), self.outside.pictures(), self.poe2);
-        cx.later(Lane::Aside, move || Passives::load(&root, poe2).map(|mut p| { p.root = pictures; p }), move |p, f, cx| {
+        cx.later(Lane::Aside, move || (Passives::load(&root, poe2).map(|mut p| { p.root = pictures; p }), Weapons::load(&root, poe2)), move |(p, weapons), f, cx| {
             if f.poe2 != poe2 { return }
+            f.weapons = Some(Arc::new(weapons.unwrap_or_else(|e| { cx.log(&format!("PoB builds: weapon damage: {e}")); Weapons::default() })));
             match p {
                 Ok(p) => {
                     f.free = Arc::new(if poe2 { HashSet::new() } else { p.nodes.values().filter(|n| matches!(n.kind, Kind::Asc | Kind::AscStart | Kind::Start)).map(|n| n.id).collect() });
@@ -796,7 +801,7 @@ impl Feature for Builds {
         let got = state_of(&self.campaign, self.poe2);
         Shown {
             poe2: self.poe2, tool: self.tool.clone(), dir: self.dir.clone(), builds: self.builds.clone(), error: self.error.clone(), loading: self.loading, picked: self.look.clone(), in_use: self.in_use.clone(), me: self.me.clone(),
-            got: got.is_object().then(|| Arc::new(words(&got["gemsGot"]).into_iter().collect())), character: self.character.clone(), passives: self.passives.clone(), no_passives: self.no_passives.clone(), gems2: self.gems2.clone(),
+            got: got.is_object().then(|| Arc::new(words(&got["gemsGot"]).into_iter().collect())), character: self.character.clone(), passives: self.passives.clone(), no_passives: self.no_passives.clone(), weapons: self.weapons.clone(), gems2: self.gems2.clone(),
             timeless: self.timeless.clone(), costs: self.costs.clone(), rates: self.rates, others: self.others.clone(), importing: self.importing, imported: self.imported.clone(), rename: self.rename, trouble: self.trouble.clone(),
             note: self.note.as_ref().map(|s| Note { n: s.n, text: s.text.clone(), undo: s.undo.is_some(), over_game: s.over_game }),
         }
@@ -816,7 +821,7 @@ impl Feature for Builds {
             topics::OVERLAY => if data == true { self.again(cx) },
             topics::CHARACTER => self.heard_character(data, cx),
             topics::DATA => {
-                (self.passives, self.no_passives, self.reading_passives, self.gems2, self.needs) = (None, None, false, None, None);
+                (self.passives, self.no_passives, self.weapons, self.reading_passives, self.gems2, self.needs) = (None, None, None, false, None, None);
                 self.work_out(cx)
             }
             "personal" => self.signed(data["on"] != false && data["signedIn"] == true, cx),

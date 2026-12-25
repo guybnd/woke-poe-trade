@@ -7,7 +7,7 @@ use crate::passives::*;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use tiny_skia::{Color, FillRule, FilterQuality, LineCap, Paint, PathBuilder, Pattern, Pixmap, PixmapPaint, SpreadMode, Stroke, StrokeDash, Transform};
 
 /// PoE 1's art is cut at this share of the tree's size.
@@ -46,10 +46,24 @@ pub struct Art {
     root: PathBuf,
     middle: Option<(String, Pixmap)>,
     /// Behind it all, side by side.
-    pub ground: Option<image::RgbaImage>,
+    pub ground: Option<Arc<gpui::RenderImage>>,
     /// Pictures at the size they were last drawn at.
-    cuts: HashMap<(usize, [u32; 2], [u32; 2], bool), Pixmap>,
+    cuts: Mutex<HashMap<(usize, [u32; 2], [u32; 2], bool), Arc<Pixmap>>>,
     zoom: f64,
+}
+/// Read the first time a tree or a passive's own picture is drawn, for all that draw them.
+#[derive(Default)]
+pub struct Kept(Mutex<Option<(Arc<Passives>, Art)>>);
+impl Kept {
+    /// `fetch`: a picture of the game's site.
+    pub fn with<R>(&self, p: &Arc<Passives>, fetch: impl Fn(&str) -> Option<Vec<u8>> + Sync, f: impl FnOnce(&mut Art) -> R) -> R {
+        let mut all = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if all.as_ref().is_some_and(|a| !Arc::ptr_eq(&a.0, p)) { *all = None }
+        f(&mut all.get_or_insert_with(|| (p.clone(), Art::load(p, fetch))).1)
+    }
+    /// How big a passive is for the mouse; none while it's being read or drawn with.
+    pub fn reach(&self, m: &Map, n: &Node) -> Option<f64> { self.0.try_lock().ok()?.as_ref().map(|a| a.1.reach(m, n)) }
+    pub fn free(&self) { *self.0.lock().unwrap_or_else(|e| e.into_inner()) = None }
 }
 const ICONS: usize = 0; const ICONS_OFF: usize = 1; const FRAMES: usize = 2; const MIDST: usize = 3;
 
@@ -68,13 +82,12 @@ fn spare(root: &Path, url: &str) -> Option<PathBuf> {
 }
 impl Art {
     /// `fetch`: a picture of the game's site.
-    pub fn load(p: &Passives, fetch: impl Fn(&str) -> Option<Vec<u8>>) -> Art {
+    pub fn load(p: &Passives, fetch: impl Fn(&str) -> Option<Vec<u8>> + Sync) -> Art {
         let root = p.root.as_path();
-        let mut a = Art { sheets: vec![], at: HashMap::new(), two: None, root: root.into(), middle: None, ground: None, cuts: HashMap::new(), zoom: 0. };
+        let mut a = Art { sheets: vec![], at: HashMap::new(), two: None, root: root.into(), middle: None, ground: None, cuts: Mutex::default(), zoom: 0. };
         if p.poe2 {
             let Some(two) = std::fs::read(root.join("images/poe2-tree/art.json")).ok().and_then(|b| serde_json::from_slice::<File2>(&b).ok()) else { return a };
-            let sheet = |s: &Placed2| read(&root.join(&s.url));
-            let icons = sheet(&two.sheets.icons);
+            let [icons, frames, ground] = <[_; 3]>::try_from(each(&[&two.sheets.icons, &two.sheets.frames, &two.sheets.background], |s| read(&root.join(&s.url)))).expect("three");
             // One that isn't taken is grey and dim.
             let off = icons.clone().map(|mut i| {
                 for p in i.chunks_exact_mut(4) {
@@ -84,21 +97,26 @@ impl Art {
                 }
                 i
             });
-            a.sheets = [icons, off, sheet(&two.sheets.frames)].map(|i| i.and_then(pixmap)).into();
-            a.ground = sheet(&two.sheets.background);
+            a.sheets = [icons, off, frames].map(|i| i.and_then(pixmap)).into();
+            a.ground = ground.map(behind);
             a.two = Some(two);
             return a
         }
         let mut urls: Vec<&str> = vec![];
+        let mut behind_all = None;
         for (kind, s) in &p.art.sprites {
-            if kind == "background" { a.ground = Self::sheet(root, &s.url, &fetch); continue }
+            if kind == "background" { behind_all = Some(&s.url); continue }
             let i = urls.iter().position(|u| *u == s.url).unwrap_or_else(|| { urls.push(&s.url); urls.len() - 1 });
             a.at.insert(kind.clone(), i);
         }
-        a.sheets = urls.iter().map(|u| Self::sheet(root, u, &fetch).and_then(pixmap)).collect();
+        let last = urls.len();
+        urls.extend(behind_all.map(|u| u.as_str()));
+        let mut all = each(&urls, |u| Self::sheet(root, u, &fetch));
+        a.ground = all.drain(last..).next().flatten().map(behind);
+        a.sheets = all.into_iter().map(|i| i.and_then(pixmap)).collect();
         a
     }
-    fn sheet(root: &Path, url: &str, fetch: &dyn Fn(&str) -> Option<Vec<u8>>) -> Option<image::RgbaImage> {
+    fn sheet(root: &Path, url: &str, fetch: &(dyn Fn(&str) -> Option<Vec<u8>> + Sync)) -> Option<image::RgbaImage> {
         spare(root, url).and_then(|p| read(&p)).or_else(|| Some(image::load_from_memory(&fetch(url)?).ok()?.into_rgba8()))
     }
     /// How big a passive is for the mouse: its art's size, or its dot's.
@@ -107,19 +125,21 @@ impl Art {
         let base = n.radius(m.p.poe2) * k;
         if base > 0. && let Some(two) = &self.two { base.max(two.radius(n, true, k)) } else { base }
     }
-    fn cut(&mut self, sheet: usize, r: Rect, size: [u32; 2], flip: bool) -> Option<&Pixmap> {
+    fn cut(&self, sheet: usize, r: Rect, size: [u32; 2], flip: bool) -> Option<Arc<Pixmap>> {
         let from = if sheet == MIDST && self.two.is_some() { &self.middle.as_ref()?.1 } else { self.sheets.get(sheet)?.as_ref()? };
         let key = (sheet, [r[0] as u32, r[1] as u32], size, flip);
-        if !self.cuts.contains_key(&key) { let c = shrunk(from, r, size, flip)?; self.cuts.insert(key, c); }
-        self.cuts.get(&key)
+        let kept = || self.cuts.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(c) = kept().get(&key) { return Some(c.clone()) }
+        let c = Arc::new(shrunk(from, r, size, flip)?);
+        kept().insert(key, c.clone());
+        Some(c)
     }
-    fn middle(&mut self, m: &Map) -> bool {
-        let Some(url) = self.two.as_ref().and_then(|t| t.middle.get(&m.asc.clone().unwrap_or_else(|| format!("class:{}", m.class)))).cloned() else { self.middle = None; return false };
+    fn find_middle(&mut self, m: &Map) {
+        let Some(url) = self.two.as_ref().and_then(|t| t.middle.get(&m.asc.clone().unwrap_or_else(|| format!("class:{}", m.class)))).cloned() else { self.middle = None; return };
         if self.middle.as_ref().is_none_or(|x| x.0 != url) {
-            self.cuts.retain(|k, _| k.0 != MIDST);
+            self.cuts.get_mut().unwrap_or_else(|e| e.into_inner()).retain(|k, _| k.0 != MIDST);
             self.middle = read(&self.root.join(&url)).and_then(pixmap).map(|p| (url, p));
         }
-        self.middle.is_some()
     }
 }
 /// A part of a sheet, no bigger than it is there: each point is the middle of those it stands for.
@@ -169,7 +189,7 @@ impl File2 {
 fn raw(n: &Node) -> Kind { n.raw.as_ref().map_or(n.kind, |r| r.kind) }
 
 /// The picture, its first point at the view's top left.
-struct Canvas<'a> { out: Pixmap, v: View, /** Points of the screen for each of the window's. */ px: f64, art: &'a mut Art }
+struct Canvas<'a> { out: Pixmap, v: View, /** Points of the screen for each of the window's. */ px: f64, art: &'a Art }
 impl Canvas<'_> {
     fn at(&self, x: f64, y: f64) -> (f64, f64) { (x * self.v.zoom + self.v.ox, y * self.v.zoom + self.v.oy) }
     fn seen(&self, x: f64, y: f64, room: f64) -> bool {
@@ -186,8 +206,8 @@ impl Canvas<'_> {
         let size = if small { [w.round().max(1.) as u32, h.round().max(1.) as u32] } else { [r[2] as u32, r[3] as u32] };
         let Some(cut) = self.art.cut(sheet, r, size, flip) else { return false };
         let paint = PixmapPaint { opacity: faded, quality: if small { FilterQuality::Nearest } else { FilterQuality::Bilinear }, ..PixmapPaint::default() };
-        let (at, to) = if small { ((x0.round() as i32, y0.round() as i32), Transform::identity()) } else { ((0, 0), Transform::from_row((w / r[2]) as f32, 0., 0., (h / r[3]) as f32, x0 as f32, y0 as f32)) };
-        self.out.draw_pixmap(at.0, at.1, cut.as_ref(), &paint, to, None);
+        let (at, to) = if small { (((x0 + 0.5).floor() as i32, (y0 + 0.5).floor() as i32), Transform::identity()) } else { ((0, 0), Transform::from_row((w / r[2]) as f32, 0., 0., (h / r[3]) as f32, x0 as f32, y0 as f32)) };
+        self.out.draw_pixmap(at.0, at.1, (*cut).as_ref(), &paint, to, None);
         true
     }
     fn stroke(&mut self, p: PathBuilder, c: Color, width: f64, dash: Option<f64>) {
@@ -222,16 +242,41 @@ fn short(mut turn: f64) -> f64 { use std::f64::consts::{PI, TAU}; while turn > P
 
 /// What the view shows, as big as asked for.
 pub fn paint(m: &Map, art: &mut Art, v: View, (w, h): (u32, u32), px: f64, held: Option<u8>) -> Option<image::RgbaImage> {
-    if art.zoom != v.zoom { art.zoom = v.zoom; art.cuts.clear() }
-    let mut c = Canvas { out: Pixmap::new(w, h)?, v, px, art };
-    if m.p.poe2 { two(m, &mut c, held) } else { one(m, &mut c); jewels(m, &mut c) }
-    straight(c.out)
+    if art.zoom != v.zoom { art.zoom = v.zoom; art.cuts.get_mut().unwrap_or_else(|e| e.into_inner()).clear() }
+    if m.p.poe2 { art.find_middle(m) }
+    let threads = std::thread::available_parallelism().map_or(1, usize::from).min(8) as u32;
+    bands(m, art, v, (w, h), px, held, threads.min(h / 64).max(1))
+}
+/// Painted in so many bands at once.
+fn bands(m: &Map, art: &Art, v: View, (w, h): (u32, u32), px: f64, held: Option<u8>, n: u32) -> Option<image::RgbaImage> {
+    let mut raw = vec![0; w as usize * h as usize * 4];
+    let tall = h.div_ceil(n).max(1);
+    let done = std::thread::scope(|s| {
+        let all: Vec<_> = raw.chunks_mut((w * tall) as usize * 4).enumerate().map(|(i, to)| s.spawn(move || {
+            let v = View { oy: v.oy - f64::from(i as u32 * tall), ..v };
+            let mut c = Canvas { out: Pixmap::new(w, to.len() as u32 / 4 / w)?, v, px, art };
+            if m.p.poe2 { two(m, &mut c, held) } else { one(m, &mut c); jewels(m, &mut c) }
+            to.copy_from_slice(c.out.data());
+            straighten(to);
+            Some(())
+        })).collect();
+        all.into_iter().all(|t| matches!(t.join(), Ok(Some(()))))
+    });
+    done.then(|| image::RgbaImage::from_raw(w, h, raw))?
+}
+/// One for each, side by side.
+fn each<T: Sync, R: Send>(all: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let f = &f;
+    std::thread::scope(|s| all.iter().map(|x| s.spawn(move || f(x))).collect::<Vec<_>>().into_iter().map(|t| t.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect())
+}
+fn behind(mut i: image::RgbaImage) -> Arc<gpui::RenderImage> {
+    for p in i.chunks_exact_mut(4) { p.swap(0, 2) }
+    Arc::new(gpui::RenderImage::new(vec![image::Frame::new(i)]))
 }
 
 /// Each passive's own picture for a list, lit, as big as it is on its sheet.
-pub fn icons(p: &Passives, nodes: &[Arc<Node>], fetch: impl Fn(&str) -> Option<Vec<u8>>) -> Vec<(u64, image::RgbaImage)> {
+pub fn icons(p: &Passives, art: &Art, nodes: &[Arc<Node>]) -> Vec<(u64, image::RgbaImage)> {
     const LIT: [&str; 3] = ["notableActive", "keystoneActive", "normalActive"];
-    let art = Art::load(p, fetch);
     nodes.iter().filter_map(|n| {
         let (sheet, r) = match &art.two {
             Some(t) => (ICONS, *t.sheets.icons.coords.get(&format!("{}:{}", File2::size(n)?, n.icon))?),
@@ -249,12 +294,15 @@ pub fn icons(p: &Passives, nodes: &[Arc<Node>], fetch: impl Fn(&str) -> Option<V
 fn straight(p: Pixmap) -> Option<image::RgbaImage> {
     let (w, h) = (p.width(), p.height());
     let mut raw = p.take();
+    straighten(&mut raw);
+    image::RgbaImage::from_raw(w, h, raw)
+}
+fn straighten(raw: &mut [u8]) {
     for p in raw.chunks_exact_mut(4) {
         let a = u32::from(p[3]);
         if a > 0 && a < 255 { for c in &mut p[..3] { *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8 } }
         p.swap(0, 2);
     }
-    image::RgbaImage::from_raw(w, h, raw)
 }
 
 fn one(m: &Map, c: &mut Canvas) {
@@ -341,7 +389,7 @@ fn two(m: &Map, c: &mut Canvas, held: Option<u8>) {
     // The medallion the class starts sit on, and your ascendancy's or class's picture inside its ring.
     let centre = c.art.two.as_ref().and_then(|t| Some((*t.sheets.frames.coords.get("centre")?, *t.frames.get("centre")?)));
     if let Some((r, (w, h))) = centre { c.art(FRAMES, r, 0., 0., w, h, (0.5, false, 1.)); }
-    let has = c.art.middle(m);
+    let has = c.art.middle.is_some();
     if has || m.asc.is_some() {
         let ((x, y), r) = (c.at(0., 0.), MIDDLE * zoom);
         let circle = || { let mut p = PathBuilder::new(); p.push_circle(x as f32, y as f32, r as f32); p };
@@ -350,7 +398,7 @@ fn two(m: &Map, c: &mut Canvas, held: Option<u8>) {
             let to = (2. * r).round().clamp(1., w.min(h)) as u32;
             let scale = (2. * r / f64::from(to)) as f32;
             if let (Some(cut), Some(p)) = (c.art.cut(MIDST, [0., 0., w, h], [to, to], false), circle().finish()) {
-                let shader = Pattern::new(cut.as_ref(), SpreadMode::Pad, FilterQuality::Bilinear, 1., Transform::from_row(scale, 0., 0., scale, (x - r) as f32, (y - r) as f32));
+                let shader = Pattern::new((*cut).as_ref(), SpreadMode::Pad, FilterQuality::Bilinear, 1., Transform::from_row(scale, 0., 0., scale, (x - r) as f32, (y - r) as f32));
                 c.out.fill_path(&p, &Paint { shader, anti_alias: true, ..Paint::default() }, FillRule::Winding, Transform::identity(), None);
             }
         }
@@ -416,4 +464,35 @@ fn icon(m: &Map, n: &Node, c: &mut Canvas, on: bool, k: f64, faded: f32) -> f64 
     if let Some((at, u)) = picture { c.art(if on { ICONS } else { ICONS_OFF }, at, n.x, n.y, u, u, (0.5, false, faded)); }
     if let Some((at, (w, h))) = frame { c.art(FRAMES, at, n.x, n.y, w * k, h * k, (0.5, false, faded)); }
     frame.map_or(picture.map_or(0., |p| p.1 / 2.), |f| f.1.0 / 2. * k)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn in_bands_as_in_one() {
+        let public = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
+        for poe2 in [false, true] {
+            let mut p = Passives::load(&public, poe2).unwrap();
+            p.root = public.clone();
+            let p = Arc::new(p);
+            let file = public.join(format!("../../spike/native/goldens/loot/build-poe{}.json.gz", if poe2 { 2 } else { 1 }));
+            let all: serde_json::Value = serde_json::from_reader(flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap())).unwrap();
+            let trees = all["xmls"].as_array().unwrap().iter().take(30).flat_map(|x| woke_pob::parse::details(x.as_str().unwrap()).trees);
+            let m = trees.map(|t| Map::new(&p, &t, None, "")).max_by_key(|m| m.to.len()).unwrap();
+            let mut art = Art::load(&p, |_| None);
+            for zoom in [0.04, 0.11, 0.3] {
+                let v = View { zoom, ox: 300., oy: 410. };
+                let one = { art.zoom = zoom; art.cuts = Mutex::default(); if poe2 { art.find_middle(&m) } bands(&m, &art, v, (700, 803), 1.5, None, 1).unwrap() };
+                let all = bands(&m, &art, v, (700, 803), 1.5, None, 7).unwrap();
+                assert_eq!(one.dimensions(), (700, 803));
+                assert!(one.pixels().filter(|p| p[3] > 0).count() > 10_000, "nothing drawn");
+                // As they look on the ground.
+                let seen = |p: &image::Rgba<u8>| [0, 1, 2].map(|i| u32::from(p[i]) * u32::from(p[3]) / 255);
+                let far = one.pixels().zip(all.pixels()).filter(|(a, b)| seen(a).iter().zip(seen(b)).any(|(a, b)| a.abs_diff(b) > 24)).count();
+                assert!(far < 60, "{far} points differ, poe2 {poe2}, zoom {zoom}");
+            }
+        }
+    }
 }

@@ -72,11 +72,13 @@ impl BuildsWindow {
         let none = all.is_empty();
         let rows = all.into_iter().enumerate().map(|(i, r)| self.one_regex(i, r, rel, cx)).collect::<Vec<_>>();
         let mut out = div().placed("regexes").flex().flex_col().flex_none().gap(px(4.)).children(rows);
-        if let Some((name, text)) = self.regex.clone() {
+        // Another build's: closed.
+        self.regex.take_if(|r| r.0 != rel);
+        if let Some((_, name, text)) = self.regex.clone() {
             let boxed = |f: &gpui::Entity<Field>, w: &Window, cx: &App| well(f.read(cx).is_focused(w)).flex().flex_1().min_w_0().items_center().h(woke_ui::look::tall(24.)).px(px(6.)).child(div().flex_1().min_w_0().child(f.clone()));
-            let (empty, to) = (text.read(cx).text().trim().is_empty(), rel.to_string());
+            let empty = text.read(cx).text().trim().is_empty();
             out = out.child(div().flex().child(boxed(&name, w, cx))).child(div().flex().items_center().gap(px(4.)).child(boxed(&text, w, cx))
-                .child(button("regex-add").h(woke_ui::look::tall(24.)).when(empty, |d| d.opacity(0.5)).child("Add").on_click(cx.listener(move |this, _, _, cx| this.add_regex(&to, cx)))));
+                .child(button("regex-add").h(woke_ui::look::tall(24.)).when(empty, |d| d.opacity(0.5)).child("Add").on_click(cx.listener(|this, _, _, cx| this.add_regex(cx)))));
         }
         if !s.others.regexes_on { return out.child(small("Turn on the Regex library in Settings › Modules to keep regexes here.")).into_any_element() }
         let place = regex_folder(rel).split('/').collect::<Vec<_>>().join(" › ");
@@ -84,18 +86,17 @@ impl BuildsWindow {
         out.child(div().flex().flex_none().items_center().gap(px(8.)).child(small(format!("{}In the Regex library under {place}", if none { "None yet. " } else { "" })).min_w_0().truncate())
             .children(self.regex.is_none().then(|| button("regex-new").h(woke_ui::look::tall(22.)).ml_auto().gap(px(5.)).child(icon('+', XS)).child("Add").on_click(cx.listener(move |this, _, w, cx| {
                 let (name, text) = (cx.new(|cx| Field::new("Name, e.g. Gear to buy", w, cx)), cx.new(|cx| Field::new("\"t: \\+([5-9]\\d)% to f\"", w, cx)));
-                let to = to.clone();
-                cx.subscribe(&text, move |this: &mut Self, _, e, cx| if matches!(e, FieldEvent::Submit) { this.add_regex(&to, cx) } else { cx.notify() }).detach();
+                cx.subscribe(&text, |this: &mut Self, _, e, cx| if matches!(e, FieldEvent::Submit) { this.add_regex(cx) } else { cx.notify() }).detach();
                 w.focus(&gpui::Focusable::focus_handle(name.read(cx), cx), cx);
-                this.regex = Some((name, text));
+                this.regex = Some((to.clone(), name, text));
                 cx.notify();
             }))))).into_any_element()
     }
-    fn add_regex(&mut self, rel: &str, cx: &mut Context<Self>) {
-        let Some((name, text)) = &self.regex else { return };
+    fn add_regex(&mut self, cx: &mut Context<Self>) {
+        let Some((rel, name, text)) = &self.regex else { return };
         let (name, text) = (name.read(cx).text().trim().to_string(), text.read(cx).text().trim().to_string());
         if text.is_empty() { return }
-        self.feature.act(Do::AddRegex(rel.into(), name, text));
+        self.feature.act(Do::AddRegex(rel.clone(), name, text));
         self.regex = None;
         cx.notify();
     }

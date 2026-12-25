@@ -6,6 +6,7 @@ use gpui::{AnyElement, ClickEvent, Context, Div, Rgba, SharedString, Stateful, d
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 use woke_core::GameData;
+use woke_core::weapon::{Damage, WeaponStats, Weapons};
 use woke_pob::item::Item;
 use woke_ui::parts::bits::ghost;
 use woke_ui::parts::item::{self, Named, Whole};
@@ -13,8 +14,21 @@ use woke_ui::parts::look::*;
 use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::tip;
 
+/// Its damage, crit and speed, as the trade site words them: 1 is blue, 4 to 7 the colours of fire, cold, lightning and chaos.
+fn damage(w: &WeaponStats, poe2: bool) -> Vec<Value> {
+    let hit = |d: Damage, ink: u8| w.damage[d as usize].map(|(a, b)| json!([format!("{a}-{b}"), ink]));
+    let line = |name: &str, values: Vec<Value>| (!values.is_empty()).then(|| json!({ "name": name, "values": values }));
+    let [phys, crit, speed] = w.changed.map(u8::from);
+    [
+        line("Physical Damage", hit(Damage::Physical, phys).into_iter().collect()),
+        line("Elemental Damage", [(Damage::Fire, 4), (Damage::Cold, 5), (Damage::Lightning, 6)].into_iter().filter_map(|(d, ink)| hit(d, ink)).collect()),
+        line("Chaos Damage", hit(Damage::Chaos, 7).into_iter().collect()),
+        line(if poe2 { "Critical Hit Chance" } else { "Critical Strike Chance" }, vec![json!([format!("{:.2}%", w.crit), crit])]),
+        line("Attacks per Second", vec![json!([format!("{:.2}", w.aps), speed])]),
+    ].into_iter().flatten().collect()
+}
 /// As the trade site sends a listing's item, which the item tooltip reads.
-fn listed(i: &Item, poe2: bool) -> Value {
+fn listed(i: &Item, poe2: bool, weapons: Option<&Weapons>) -> Value {
     let mut out = Map::new();
     let mut put = |k: &str, v: Value| { out.insert(k.into(), v); };
     let named = !i.base.is_empty();
@@ -22,11 +36,15 @@ fn listed(i: &Item, poe2: bool) -> Value {
     put("name", if named { i.name.clone() } else { String::new() }.into());
     put("typeLine", if named { i.base.clone() } else { i.name.clone() }.into());
     put("baseType", i.plain_base().into());
-    let [quality, _, armour, evasion, shield, ward, spirit, level, _] = i.numbers.0;
+    let [quality, _, armour, evasion, shield, ward, spirit, level, needs] = i.numbers.0;
+    let weapon = weapons.and_then(|w| w.stats(&i.name, &if named { i.plain_base() } else { String::new() }, i.implicits.iter().chain(&i.mods).map(String::as_str), quality.unwrap_or(0.) as i32));
+    if let Some(n) = needs.filter(|n| *n > 0.) { put("requirements", json!([{ "name": "Level", "values": [[n.to_string(), 0]] }])) }
     if let Some(l) = level { put("ilvl", l.into()) }
     let quality = quality.map(|q| json!({ "name": "Quality", "type": 6, "values": [[format!("+{q}%"), 1]] }));
     let rest = [("Armour", armour), ("Evasion Rating", evasion), ("Energy Shield", shield), ("Ward", ward), ("Spirit", spirit)];
-    put("properties", quality.into_iter().chain(rest.into_iter().filter_map(|(k, n)| Some(json!({ "name": k, "values": [[n?.to_string(), 0]] })))).collect());
+    let block = weapon.iter().flat_map(|w| damage(w, poe2));
+    put("properties", quality.into_iter().chain(block).chain(rest.into_iter().filter_map(|(k, n)| Some(json!({ "name": k, "values": [[n?.to_string(), 0]] })))).collect());
+    if let Some(w) = &weapon { put("ownDps", json!([w.dps, w.pdps, w.edps, w.cdps])) }
     let sockets = i.sockets.split_whitespace().enumerate().flat_map(|(g, all)| all.split('-').filter(|c| !c.is_empty()).map(move |c| if poe2 { json!({ "group": g, "type": "rune" }) } else { json!({ "group": g, "sColour": c }) }));
     put("sockets", sockets.collect());
     let mut lists: [(&str, Vec<&str>); 6] = ["runeMods", "enchantMods", "implicitMods", "fracturedMods", "explicitMods", "craftedMods"].map(|k| (k, vec![]));
@@ -55,7 +73,7 @@ fn base_in(name: &str, data: &GameData) -> Option<String> {
 }
 
 /// For its tooltip and its menu.
-pub(super) fn whole_of(i: &Item, poe2: bool) -> Whole { Whole { named: Named::new(i.name.clone()), text: i.game_text().into(), item: Arc::new(listed(i, poe2)) } }
+pub(super) fn whole_of(i: &Item, poe2: bool, weapons: Option<&Weapons>) -> Whole { Whole { named: Named::new(i.name.clone()), text: i.game_text().into(), item: Arc::new(listed(i, poe2, weapons)) } }
 /// What is worked out once for each item that's drawn.
 pub struct Known { pub whole: Whole, art: Named, /** The price check can read it: PoB has old uniques the game's data doesn't. */ pub readable: bool }
 
@@ -65,6 +83,7 @@ pub(super) fn ink(i: Option<&Item>, none: Rgba) -> Rgba {
 impl BuildsWindow {
     pub(super) fn known(&mut self, i: &Arc<Item>) -> Arc<Known> {
         let data = self.at.data.now();
+        let weapons = self.state().and_then(|s| s.weapons.clone());
         // Not kept until the game's data is there.
         let key = Arc::as_ptr(i) as usize;
         if let Some((_, k)) = self.known.get(&key) { return k.clone() }
@@ -73,9 +92,9 @@ impl BuildsWindow {
         let k = Arc::new(Known {
             readable: data.as_ref().is_some_and(|d| woke_core::parse(d, &text).is_ok()),
             art: Named::new(if i.unique() { i.name.clone() } else { base() }),
-            whole: whole_of(i, self.at.poe2),
+            whole: whole_of(i, self.at.poe2, weapons.as_deref()),
         });
-        if data.is_some() {
+        if data.is_some() && weapons.is_some() {
             if self.known.len() > 600 { self.known.clear() }
             self.known.insert(key, (i.clone(), k.clone()));
         }
