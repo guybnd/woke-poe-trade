@@ -122,20 +122,25 @@ const second = part('second-start', 60, 'A second start ends within 2 seconds, t
 })
 
 const FULL = "The overlay can't show over this game"
-const ini = (user, game, borderless) => {
-  const at = path.join(user, 'Documents/My Games', GAME[game], game === 2 ? 'poe2_production_Config.ini' : 'production_Config.ini')
-  fs.mkdirSync(path.dirname(at), { recursive: true })
-  fs.writeFileSync(at, `[DISPLAY]\r\nfullscreen=true\r\nborderless_windowed_fullscreen=${borderless}\r\n[ACTION_KEYS]\r\nopen_chat=13\r\n`)
-}
-const fullscreen = part('fullscreen-warning', 120, "With the game's own settings on Fullscreen, a note by the clock says that nothing can show over it: once a run, also when the game starts again. None on Windowed Fullscreen.", "Windows' own drawing of that note: its title is in the app's log. The stand-in isn't in true fullscreen itself.", async (p, finds, ctx, s) => {
+/** The file that this start's own settings name (`settings` in run.mjs). One in the made-up Documents is never looked for. */
+const ini = (kept, game, borderless) => fs.writeFileSync(path.join(kept, `game${game}.ini`), `[DISPLAY]\r\nfullscreen=true\r\nborderless_windowed_fullscreen=${borderless}\r\n[ACTION_KEYS]\r\nopen_chat=13\r\n`)
+const fullscreen = part('fullscreen-warning', 120, "With the game's own settings on Fullscreen, a note by the clock says that nothing can show over it: once a run, also when the game starts again. None on Windowed Fullscreen, till the same file says Fullscreen.", "Windows' own drawing of that note: its title is in the app's log. The stand-in isn't in true fullscreen itself.", async (p, finds, ctx, s) => {
+  const gameAgain = async q => {
+    await leave(q)
+    if (!await enter(q, GAME[ctx.game])) throw new NotReached("the game came again and the app didn't find it")
+  }
   finds.check('it is said once', await p.wait(() => clock(s, FULL) === 1, 6000), `${clock(s, FULL)} times`)
-  await leave(p)
-  if (!await enter(p, GAME[ctx.game])) throw new NotReached("the game came again and the app didn't find it")
+  await gameAgain(p)
   await sleep(3000)
   finds.check('and not again in the same run', clock(s, FULL) === 1, `${clock(s, FULL)} times`)
-  const q = await ctx.again({ before: (kept, user) => ini(user, ctx.game, true) })
+  const q = await ctx.again({ before: kept => ini(kept, ctx.game, true) })
   await sleep(4000)
-  finds.check('on Windowed Fullscreen it is not said', clock(q.session, FULL) === 0, `${clock(q.session, FULL)} times`)
+  const quiet = clock(q.session, FULL)
+  // Silence alone says nothing: the same run has to speak up once that very file says Fullscreen.
+  ini(s.kept, ctx.game, false)
+  await gameAgain(q)
+  const heard = await q.wait(() => clock(q.session, FULL) > quiet, 6000)
+  finds.check('on Windowed Fullscreen it is not said, and once the file says Fullscreen it is', quiet === 0 && !!heard, `${quiet} times, then ${clock(q.session, FULL)}`)
 })
 
 // ---- after a crash ----
@@ -328,7 +333,7 @@ export default [
   area('game', [gameChoice], { prefs: { experimental: true } }),
   area('title', [ownTitle], { prefs: { game: 'auto' } }),
   area('start', [readyNote, second]),
-  area('fullscreen', [fullscreen], { before: (kept, user, ctx) => ini(user, ctx.game, false) }),
+  area('fullscreen', [fullscreen], { before: (kept, user, ctx) => ini(kept, ctx.game, false) }),
   // The page of today's app is one of those that break.
   area('crash', [crash], { env: { WOKE_BROWSER: 'loaded' } }),
   area('notices', [notices], { before: kept => fs.writeFileSync(path.join(kept, 'takeover.json'), JSON.stringify({ why: WHY, partly: false })) }),

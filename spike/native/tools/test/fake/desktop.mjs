@@ -7,7 +7,7 @@ const at = (...p) => path.join(kept, ...p), read = f => { try { return JSON.pars
 const ORB = 'Woke Test Orb', GAMES = { 1: 'Path of Exile', 2: 'Path of Exile 2' }
 
 export default ({ game, how, say, where }) => {
-  let open = false, note = 0, warned = false, item = '', up = false, version = read(at('used.json'))
+  let open = false, note = 0, warned = false, settings = '', item = '', up = false, version = read(at('used.json'))
   const clock = title => say(`by the clock: ${title}`)
   const notices = {}
   const draw = () => {
@@ -30,8 +30,9 @@ export default ({ game, how, say, where }) => {
   }
   const starts = () => {
     say(`game: ${GAMES[game]}`)
-    const ini = path.join(user, 'Documents/My Games', GAMES[game], game === 2 ? 'poe2_production_Config.ini' : 'production_Config.ini')
-    const text = fs.existsSync(ini) ? fs.readFileSync(ini, 'utf8') : ''
+    // Where the settings say it is, as the app: never looked for in Documents.
+    const c = read(at('apt-data/config.json')), ini = how === 'other-file' ? path.join(user, 'none.ini') : game === 2 ? c.woke.poe2.gameConfig : c.gameConfig
+    const text = how === 'reads-once' && settings ? settings : settings = fs.existsSync(ini) ? fs.readFileSync(ini, 'utf8') : ''
     if (/^fullscreen=true/m.test(text) && (/^borderless_windowed_fullscreen=false/m.test(text) || how === 'always-warns') && (!warned || how === 'warns-twice') && how !== 'no-warning') { warned = true; clock("The overlay can't show over this game") }
   }
   begins(); starts()

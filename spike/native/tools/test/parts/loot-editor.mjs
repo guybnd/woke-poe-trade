@@ -170,9 +170,10 @@ const stepsOverSite = part('steps-over-a-site', 120, "The same steps with a site
 }, { covers: [] })
 
 const reloadAtOnce = part('reload-key-after-start', 120, "Started with a saved filter and nothing opened, the Reload key types the line that loads it, once.", '', async (p, finds, ctx, s) => {
-  await saved(p, ctx, s)
+  const file = await saved(p, ctx, s)
   const q = await ctx.again()
-  if (!await q.at('dock', 'icon loot-filter', 20000)) throw new NotReached("the filter wasn't read in 20 s: no icon of it")
+  // Its icon is no sign of it: over the game that shows only when there's something to do.
+  if (!finds.check('the saved filter is read at the start', await q.wait(() => q.said(`loot filter read: PoE ${ctx.game}, ${path.basename(file)}`), 20000), q.session.log.filter(l => /app: loot filter/.test(l)).join(' | ') || 'the app said nothing of it')) return
   if (!await q.front()) throw new NotReached('the game is not in front after the start')
   await q.got()
   await q.key(RELOAD)
