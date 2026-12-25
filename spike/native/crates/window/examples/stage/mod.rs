@@ -204,9 +204,9 @@ impl Run {
             let [still, one, three, moves] = &mut took;
             println!("{name}-{} at {part}: at rest {:.2} ms, a notch {:.2}, three {:.2}, a picture on its way {:.3}", self.tag, mid(still), mid(one), mid(three), mid(moves));
         }
-        // From a click on a tab to its page being drawn, both ways.
+        // With CLICK_TIMES, from a click on a tab to its page being drawn, both ways. The steps after it may not find their page.
         let tabs: Vec<_> = self.names().into_iter().filter(|n| n.starts_with("tab-") || n.starts_with("tab ")).take(3).collect();
-        if tabs.len() > 1 {
+        if tabs.len() > 1 && std::env::var_os("CLICK_TIMES").is_some() {
             let mut took = [vec![], vec![]];
             for n in 0..60 {
                 let Some(at) = self.find(&tabs[n / 2 % tabs.len()]) else { continue };
