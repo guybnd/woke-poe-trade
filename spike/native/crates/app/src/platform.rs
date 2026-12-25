@@ -188,6 +188,7 @@ const TIMER_PEEK: usize = 5;
 const TIMER_SNIP: usize = 6;
 const TIMER_OPENS: usize = 7;
 const TIMER_ESCAPE: usize = 8;
+const TIMER_OWN: usize = 9;
 /// Alt held alone this long, in ms, hides the overlay until it's let go.
 const PEEK_AFTER: u32 = 275;
 /// How often the real mouse is looked at while an area of ours has it.
@@ -414,6 +415,8 @@ struct State {
     escape: front::Escape,
     escape_on: bool,
     escape_timer: usize,
+    /// While the overlay's own key counts as down: see [`own_tick`].
+    own_timer: usize,
     /// When the last hotkey came, and its keys.
     hotkey: (Duration, Vec<u16>),
     /// The game was asked to the front then.
@@ -587,6 +590,7 @@ fn run(titles: Vec<String>) {
                 }
                 WM_TIMER if watch_timer != 0 && msg.wParam.0 == watch_timer => watch(),
                 WM_TIMER if with(|s| s.peek_timer != 0 && s.peek_timer == msg.wParam.0) => peek_tick(),
+                WM_TIMER if with(|s| s.own_timer != 0 && s.own_timer == msg.wParam.0) => { catch_up(msg.time, &mut actions, &mut pc); own_tick() }
                 WM_TIMER if with(|s| s.escape_timer != 0 && s.escape_timer == msg.wParam.0) => escape_tick(),
                 WM_INPUT => {
                     heard(&msg, &mut actions, &mut pc);
@@ -740,9 +744,7 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
             catch_up(at, actions, pc);
             if own_acts(repeats, at) { log("the overlay's own key, pressed while the overlay came or went"); own_key_pressed(at) }
             else {
-                // Said once a hold.
-                static SAID: Mutex<Option<Instant>> = Mutex::new(None);
-                if lock(&SAID).replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1)) { log(format!("the overlay's own key came as one still held, so it does nothing: {}, {}", if repeats { "the window says so" } else { "the window says it is new" }, with(|s| s.own_key.words(at)))) }
+                own_ignored(repeats, at)
             }
         }
         Cmd::OwnKeyTook => { catch_up(at, actions, pc); own_acts(false, at); }
@@ -853,12 +855,29 @@ fn own_acts(repeats: bool, at: u32) -> bool {
     let (acts, held) = with(|s| (s.own_key.acts(repeats, at), s.own_key.held()));
     OWN_HELD.store(held, Ordering::SeqCst);
     if acts { OWN_COUNT.fetch_add(1, Ordering::SeqCst); }
+    own_looks(at);
     acts
+}
+/// The keyboard's word that it went up may never come, as when it's let go while the front changes: the next press
+/// would count as one still held. So Windows is asked now and then, only for as long as it counts as down.
+/// Not of one that was a hotkey: see [`quick::OwnKey::to_ask`].
+fn own_looks(at: u32) {
+    if with(|s| s.own_timer != 0 || !s.own_key.to_ask(at)) { return }
+    let t = unsafe { SetTimer(None, TIMER_OWN, 15, None) };
+    with(|s| s.own_timer = t);
+}
+fn own_tick() {
+    let now = ticks() as u32;
+    let vk = with(|s| s.own_place().and_then(|i| parse_keys(&s.hotkeys[i].shortcut))).map(|k| k.1);
+    let up = vk.is_none_or(|vk| unsafe { GetAsyncKeyState(vk as i32) } >= 0);
+    let down = with(|s| { if up { s.own_key.is_up(now) } s.own_key.to_ask(now) });
+    OWN_HELD.store(with(|s| s.own_key.held()), Ordering::SeqCst);
+    if !down { let _ = unsafe { KillTimer(None, with(|s| std::mem::take(&mut s.own_timer))) }; }
 }
 /// A key of the player's went down or up.
 fn own_key_told(vk: u16, down: bool, at: u32, actions: &mut GameActions) {
     let own = with(|s| s.own_place().and_then(|i| parse_keys(&s.hotkeys[i].shortcut))).is_some_and(|k| k.1 == vk as u32);
-    if own { OWN_HELD.store(with(|s| { s.own_key.told(down, at); s.own_key.held() }), Ordering::SeqCst) }
+    if own { OWN_HELD.store(with(|s| { s.own_key.told(down, at); s.own_key.held() }), Ordering::SeqCst); own_looks(at) }
     if vk != VK_ESCAPE.0 { return }
     if !down { with(|s| s.escape.let_go()); return escape_as_kept() }
     // The game got it too: nothing can be done about that.
@@ -883,6 +902,12 @@ fn own_opening_ends() -> bool {
     not_opened(false);
     true
 }
+/// Said once a hold.
+fn own_ignored(repeats: bool, at: u32) {
+    static SAID: Mutex<Option<Instant>> = Mutex::new(None);
+    if lock(&SAID).replace(Instant::now()).is_some_and(|t| t.elapsed() <= Duration::from_secs(1)) { return }
+    log(format!("the overlay's own key came as one still held, so it does nothing: {}, {}", if repeats { "it came as a repeat" } else { "it came as a new one" }, with(|s| s.own_key.words(at))))
+}
 fn own_key_pressed(at: u32) {
     with(|s| s.check_at = None);
     stop_track();
@@ -892,10 +917,12 @@ fn own_key_pressed(at: u32) {
         emit(Event::Focus { game: true, overlay: false });
     }
     if with(|s| s.open) { focus_game_now() }
-    else if !own_opening_ends() && open_overlay(true).is_some() {
+    else if own_opening_ends() { log("the overlay's own key again, before the overlay was there: it stays shut") }
+    else if open_overlay(true).is_some() {
         OWN_OPENS.fetch_add(1, Ordering::SeqCst);
         with(|s| (s.own_opens, s.own_asked) = (true, Some(at)));
     }
+    else if with(|s| s.overlay == 0) { log("the overlay's own key does nothing: the overlay isn't made yet") }
 }
 /// So that no press falls between the two: the key is ours before the game has the front.
 fn register_own() {
@@ -2106,7 +2133,10 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
     if HEARS.load(Ordering::Relaxed) { actions.hears() }
     hotkey_ends_look(at);
     let repeats = actions.repeats(&hk.shortcut, main, at, ticks() as u32);
-    if if own { !own_hotkey_acts(repeats, at) } else { repeats } { return }
+    if if own { !own_hotkey_acts(repeats, at) } else { repeats } {
+        if own { own_ignored(repeats, at) }
+        return
+    }
     let keys: Vec<u16> = parts.iter().filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).collect();
     let now = since_start();
     with(|s| { s.hotkey = (now, keys); s.plays_on.hotkey(main, at) });
