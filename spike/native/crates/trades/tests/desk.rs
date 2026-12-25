@@ -2,6 +2,7 @@
 //! checks of today's window, for the parts of it that aren't drawing. In both games.
 use serde_json::{Value, json};
 use std::collections::HashSet;
+use woke_feature::Unsent;
 use woke_core::Game;
 use woke_trades::book::*;
 use woke_trades::desk::*;
@@ -54,7 +55,7 @@ impl Play {
     }
     fn press(&mut self, what: &str) { self.wait(600); self.d.key(what, &mut self.h) }
     fn reply(&mut self, id: &str, r: Reply) { self.wait(600); self.d.reply(id, r, &mut self.h) }
-    fn drop_last(&mut self) { let n = self.h.chat.len() as u32; self.d.dropped(n, false, &mut self.h) }
+    fn drop_last(&mut self) { let n = self.h.chat.len() as u32; self.d.dropped(n, Unsent::Away, &mut self.h) }
     fn offer(&self, id: &str) -> &Offer { self.d.book.get(id).unwrap() }
     fn said(&self) -> Vec<String> { self.d.lines().into_iter().map(|l| l.text).collect() }
     fn in_history(&self, id: &str) -> bool { self.d.history.get(id).is_some_and(|o| o.reopened_at.is_none() && o.removed_at.is_none()) }
@@ -106,7 +107,7 @@ fn a_dropped_line_leaves_its_step() {
         assert_eq!((p.h.chat.len(), p.d.unsent(&id)), (2, None));
         assert!(!p.said().iter().any(|l| l.contains("wasn't sent")));
         // Another tool's line is no news.
-        p.d.dropped(77, false, &mut p.h);
+        p.d.dropped(77, Unsent::Away, &mut p.h);
         assert_eq!(p.offer(&id).state(Step::Invite), StepState::Done);
         // One that closed the offer: open again, and out of the history.
         p.reply(&id, Reply::Sold);
@@ -128,7 +129,7 @@ fn an_early_step_that_didnt_go_isnt_ticked_by_a_later_one() {
         let id = p.whisper("Kaltenhalt");
         p.reply(&id, Reply::Step(Step::Invite));
         p.reply(&id, Reply::Step(Step::Trade));
-        p.d.dropped(1, false, &mut p.h);
+        p.d.dropped(1, Unsent::Away, &mut p.h);
         let states = |p: &Play| [Step::Invite, Step::Trade, Step::Thanks].map(|s| p.offer(&id).state(s));
         assert_eq!(states(&p), [StepState::Missed, StepState::Done, StepState::Now]);
         assert_eq!(p.d.unsent(&id), Some("Invite wasn't sent: the game wasn't in front"));
@@ -144,11 +145,14 @@ fn both_of_two_lines_that_didnt_go_are_taken_back() {
         let id = p.whisper("Kaltenhalt");
         p.reply(&id, Reply::Step(Step::Invite));
         p.reply(&id, Reply::Step(Step::Trade));
-        p.d.dropped(1, true, &mut p.h);
-        p.d.dropped(2, true, &mut p.h);
+        p.d.dropped(1, Unsent::Busy, &mut p.h);
+        p.d.dropped(2, Unsent::Busy, &mut p.h);
         let states = |p: &Play| [Step::Invite, Step::Trade].map(|s| p.offer(&id).state(s));
         assert_eq!(states(&p), [StepState::Now, StepState::Todo]);
         assert!(p.d.unsent(&id).unwrap().contains("too many lines at once"));
+        p.reply(&id, Reply::Step(Step::Invite));
+        p.d.dropped(3, Unsent::Held, &mut p.h);
+        assert!(p.d.unsent(&id).unwrap().contains("another program is using the clipboard"));
         assert_eq!(p.said().iter().filter(|l| l.contains("wasn't sent")).count(), 1);
         p.reply(&id, Reply::Step(Step::Invite));
         assert_eq!(states(&p), [StepState::Done, StepState::Now]);
@@ -163,7 +167,7 @@ fn an_earlier_line_of_an_offer_that_closed_is_said_and_it_stays_closed() {
         p.reply(&id, Reply::Step(Step::Invite));
         p.reply(&id, Reply::Sold);
         let saves = p.h.saved.len();
-        p.d.dropped(1, false, &mut p.h);
+        p.d.dropped(1, Unsent::Away, &mut p.h);
         assert!(!p.offer(&id).is_open() && p.in_history(&id));
         assert!(p.said().iter().any(|l| l.starts_with("A message to Kaltenhalt wasn't sent")));
         assert!(p.h.saved.len() <= saves + 1);

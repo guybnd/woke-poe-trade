@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::*;
 use windows::Win32::Foundation::{E_POINTER, ERROR_INVALID_STATE, HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -37,9 +37,9 @@ enum State {
 pub struct Keys {
     /// The app's name for a key that is its own, or the page's: the site doesn't get it.
     pub ours: Arc<dyn Fn(Pressed) -> Option<String> + Send + Sync>,
-    /// A site has the keyboard, or has it no longer. The keys that type
+    /// This site has the keyboard, or has it no longer (`sites::Holder`). The keys that type
     /// something (Shift + Space) are never told by the browser.
-    pub held: Arc<dyn Fn(bool) + Send + Sync>,
+    pub held: Arc<dyn Fn(u64, bool) + Send + Sync>,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pressed { pub ctrl: bool, pub shift: bool, pub alt: bool, /** Windows' number of it. */ pub key: u32 }
@@ -67,7 +67,17 @@ static TURNS: AtomicU64 = AtomicU64::new(0);
 thread_local! {
     /// Those of this thread's window, for what comes from another one.
     static HERE: RefCell<Weak<Sites>> = const { RefCell::new(Weak::new()) };
+    static ONCE: RefCell<Option<Once>> = const { RefCell::new(None) };
 }
+type Once = Box<dyn FnOnce(&ICoreWebView2)>;
+/// Something for this window's browser and not for a page: the next page that is made in it is asked, or one that is there now.
+pub fn once_there(what: impl FnOnce(&ICoreWebView2) + 'static) {
+    let now = HERE.with(|h| h.borrow().upgrade()).and_then(|s| s.shown().into_iter().next());
+    match now { Some((_, v)) => what(&v), None => ONCE.with(|o| *o.borrow_mut() = Some(Box::new(what))) }
+}
+/// How often a page is asked for again, and how long after: the browser of the app's last run had other flags (Settings'
+/// graphics card switch), and still holds the folder for a moment.
+const AGAIN: (u8, Duration) = (40, Duration::from_millis(250));
 fn here(f: impl FnOnce(&Rc<Sites>)) { if let Some(s) = HERE.with(|h| h.borrow().upgrade()) { f(&s) } }
 /// News of a page in the browser with the login, on the tools' thread.
 pub fn heard(id: u64, turn: u64, news: News) { here(|s| s.news(id, turn, news)) }
@@ -81,6 +91,10 @@ impl Drop for Frame {
         }
     }
 }
+/// What is closed with a page: itself, or with it all that it had here.
+trait Ends: 'static { fn end(self); }
+impl Ends for ICoreWebView2Controller { fn end(self) { let _ = unsafe { self.Close() }; } }
+impl Ends for Held { fn end(self) { if let State::Shown(c, _) = &self.state { let _ = unsafe { c.Close() }; } } }
 /// Another thread's window in it ends in its own time: its browser may still be starting.
 unsafe fn empty(frame: HWND) {
     unsafe {
@@ -133,8 +147,9 @@ impl Sites {
             let gone = self.all.borrow_mut().remove(&id);
             self.ticks();
             if let Some(Held { state: State::Making(later), .. }) = &gone { self.no_answer(id, later) }
-            if let Some(Held { state: State::Shown(c, _), .. }) = &gone { let _ = unsafe { c.Close() }; }
             if gone.is_some() { self.no_keys(id) }
+            // With the frame it stands in.
+            if let Some(h) = gone && matches!(h.state, State::Shown(..)) { self.end(h) }
             return
         }
         // Between the two browsers, whichever way the page sends it.
@@ -173,8 +188,8 @@ impl Sites {
         for (id, h) in all {
             if let State::Shown(c, _) = &h.state { let _ = unsafe { c.Close() }; }
             if let Some(words) = sites::gone(id) { (self.say)(words) }
+            (self.keys.held)(id, false)
         }
-        (self.keys.held)(false);
     }
     /// No tool is open: those out of sight sleep until the page wants something of them.
     pub fn rest(&self) {
@@ -220,10 +235,9 @@ impl Sites {
     }
     /// A page that goes with the keyboard on it says nothing of that.
     fn no_keys(&self, id: u64) {
-        (self.keys.held)(false);
+        (self.keys.held)(id, false);
         if let Some(words) = sites::held(id, false) { (self.say)(words) }
     }
-    fn is_making(&self, id: u64) -> bool { self.all.borrow().get(&id).is_some_and(|h| matches!(h.state, State::Making(_))) }
     fn is_busy(&self, id: u64) -> bool { self.all.borrow().get(&id).is_some_and(|h| matches!(h.state, State::Busy)) }
     /// Scripts for a site that is gone.
     fn no_answer(&self, id: u64, asks: &[Ask]) {
@@ -253,10 +267,9 @@ impl Sites {
             (h.hid, h.touched, h.going, h.back) = (Instant::now(), Rc::default(), None, None);
             std::mem::replace(&mut h.state, State::Making(later))
         });
-        if let Some(State::Shown(c, _)) = &was { let _ = unsafe { c.Close() }; }
         if let Some(State::Making(asks)) = &was { self.no_answer(id, asks) }
         if matches!(was, Some(State::Shown(..) | State::Signed(_))) { self.no_keys(id) }
-        drop(was);
+        let was = if let Some(State::Shown(c, _)) = was { Some(c) } else { None };
         unsafe { empty(window) }
         if signed {
             self.stand(id, at.clone());
@@ -264,8 +277,14 @@ impl Sites {
             let mut t = Tab::new(&*self.signed, at_it, &url, self.say.clone(), Instant::now());
             if at.is_some() { t.ask(&*self.signed, Ask::Place(at), Instant::now()) }
             if let Some(h) = self.all.borrow_mut().get_mut(&id) { h.state = State::Signed(t) }
-        } else if self.make(id, window, false).is_err() { self.lost(id) }
+        } else if self.make(id, window, 0).is_err() { self.lost(id) }
+        if let Some(c) = was { self.end(c) }
         self.ticks();
+    }
+    /// Closes a page that nothing has any more. The last one leaves the browser for the next.
+    fn end(&self, it: impl Ends) {
+        let is_last = !self.all.borrow().values().any(|h| matches!(h.state, State::Making(_) | State::Shown(..)));
+        if is_last { woke_web::page::keep(move || it.end()) } else { it.end() }
     }
     /// The clock runs only while something needs it.
     fn ticks(&self) {
@@ -301,7 +320,16 @@ impl Sites {
         };
         let Ok(url) = text(|p| unsafe { page.1.Source(p) }) else { return };
         if let Some(h) = self.all.borrow_mut().get_mut(&id) { (h.state, h.back, h.going) = (State::Away(url), back, None) }
-        let _ = unsafe { page.0.Close() };
+        self.end(page.0);
+        self.ticks();
+    }
+    /// It ended by itself again and again: its place says that no page came, with a button to try once more.
+    fn broke(&self, id: u64, page: usize) {
+        let c = match self.all.borrow().get(&id) { Some(Held { state: State::Shown(c, v), .. }) if v.as_raw() as usize == page => c.clone(), _ => return };
+        self.stand(id, None);
+        self.no_keys(id);
+        self.lost(id);
+        self.end(c);
         self.ticks();
     }
     /// It can be read: back to where it was scrolled before it was let go of.
@@ -321,16 +349,17 @@ impl Sites {
         (self.say)(sites::event(id, "did-stop-loading", "", "", json!({})));
         if let Some(words) = sites::gone(id) { (self.say)(words) }
     }
-    /// `waited`: until the window's own page was there.
-    fn make(self: &Rc<Self>, id: u64, frame: HWND, waited: bool) -> Result<()> {
+    /// `turn`: so often the folder was still another run's.
+    fn make(self: &Rc<Self>, id: u64, frame: HWND, turn: u8) -> Result<()> {
         crate::desk::changed();
         let this = Rc::downgrade(self);
         let done = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |made, controller| {
             let Some(this) = this.upgrade() else { return Ok(()) };
-            // Asked for together with the window's own page, while the browser of an earlier run still ends.
-            if !waited && made.as_ref().is_err_and(|e| e.code() == ERROR_INVALID_STATE.to_hresult()) {
-                let again = Rc::downgrade(&this);
-                woke_web::page::once_up(move || if let Some(this) = again.upgrade() && this.is_making(id) && this.make(id, frame, true).is_err() { this.lost(id) });
+            if turn < AGAIN.0 && made.as_ref().is_err_and(|e| e.code() == ERROR_INVALID_STATE.to_hresult()) && let Some(window) = woke_web::page::mouth() {
+                woke_base::spawn("a site again", move || {
+                    std::thread::sleep(AGAIN.1);
+                    window.later(move || here(|s| s.make_again(id, turn + 1)))
+                });
                 return Ok(())
             }
             let filled = made.and_then(|()| controller.ok_or_else(|| E_POINTER.into())).and_then(|c| this.fill(id, c));
@@ -341,14 +370,21 @@ impl Sites {
         }));
         (self.make)(frame, &done)
     }
+    fn make_again(self: &Rc<Self>, id: u64, turn: u8) {
+        let frame = self.all.borrow().get(&id).filter(|h| matches!(h.state, State::Making(_))).map(|h| h.frame.window);
+        if let Some(frame) = frame && self.make(id, frame, turn).is_err() { self.lost(id) }
+    }
     fn fill(self: &Rc<Self>, id: u64, c: ICoreWebView2Controller) -> Result<()> {
         let v = unsafe { c.CoreWebView2()? };
+        let page = v.as_raw() as usize;
+        woke_web::page::joined(&v, move || here(|s| s.signed.later(Box::new(move || here(|s| s.broke(id, page))))))?;
+        if let Some(once) = ONCE.with(|o| o.borrow_mut().take()) { once(&v) }
         let later = match self.all.borrow_mut().get_mut(&id).map(|h| &mut h.state) {
             Some(state @ State::Making(_)) => match std::mem::replace(state, State::Shown(c.clone(), v.clone())) { State::Making(later) => Some(later), _ => None },
             _ => None,
         };
         // Shut again before it was there, or sent to the other browser.
-        let Some(later) = later else { return unsafe { c.Close() } };
+        let Some(later) = later else { self.end(c); return Ok(()) };
         unsafe {
             c.SetIsVisible(false)?;
             if woke_made_up::TEST { woke_web::no_files(&c, &v)? }
@@ -498,13 +534,13 @@ unsafe fn listen(id: u64, c: &ICoreWebView2Controller, v: &ICoreWebView2, keys: 
         let (held, tell) = (keys.held.clone(), say.clone());
         c.add_GotFocus(&FocusChangedEventHandler::create(Box::new(move |_, _| {
             if let Some(l) = &loud { l.SetIsMuted(false)? }
-            held(true);
+            held(id, true);
             if let Some(words) = sites::held(id, true) { tell(words) }
             Ok(())
         })), &mut token)?;
         let held = keys.held.clone();
         c.add_LostFocus(&FocusChangedEventHandler::create(Box::new(move |_, _| {
-            held(false);
+            held(id, false);
             if let Some(words) = sites::held(id, false) { say(words) }
             Ok(())
         })), &mut token)
@@ -769,7 +805,7 @@ mod tests {
             for url in ["https://www.pathofexile.com/trade/search/L/abc", "https://www.pathofexile.com/trade2/search/poe2/L/abc"] {
                 let page = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, w!("STATIC"), None, WS_POPUP | WS_VISIBLE, 100, 80, 800, 600, None, None, None, None).unwrap();
                 let told = Rc::new(RefCell::new(vec![]));
-                let keys = Keys { ours: Arc::new(|_| None), held: Arc::new(|_| ()) };
+                let keys = Keys { ours: Arc::new(|_| None), held: Arc::new(|_, _| ()) };
                 let all = Sites::with(Box::new(|_, _| Ok(())), page, keys, Box::new(Made(told.clone())), true, |_| ());
                 let ask = |ask| all.hear(Site { id: 1, ask, tool: Some(3) });
                 let at = |spot| Ask::Place(Some(Placed { at: spot, cuts: vec![] }));

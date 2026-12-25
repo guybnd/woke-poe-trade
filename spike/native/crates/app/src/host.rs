@@ -609,7 +609,7 @@ impl Host {
         let brought = self.setup.page_script().unwrap_or_default();
         let ours = lock(&self.looks).script();
         let names = [&woke_ui::look::KEYS[..], &PAGE_LOOKS].concat();
-        Own { desk: Arc::new(desk), script: format!("{brought}\n{ours}\n{}", pages.script(key, &[&NATIVE, woke_settings::opens::drawn()].concat(), woke_settings::opens::alone(), &names)), waits: false }
+        Own { desk: Arc::new(desk), script: format!("{brought}\n{ours}\n{}", pages.script(key, &[&NATIVE, woke_settings::opens::drawn()].concat(), woke_settings::opens::alone(), &names)), alone: false }
     }
 
     /// Before the app ends: what the features and the pages hold is written. 3 s at most.

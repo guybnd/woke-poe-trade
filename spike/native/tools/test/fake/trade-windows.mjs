@@ -2,8 +2,8 @@
 // card and in a window, the sales log, an item's menu, and the saved searches with this PC's page beside them,
 // which it asks as a browser would. `how` has it do one thing wrong.
 import fs from 'node:fs'
-import http from 'node:http'
 import path from 'node:path'
+import { debugPort } from './debug-port.mjs'
 
 const kept = process.env.WOKE_NATIVE_KEPT, STEPS = ['Invite', 'Trade', 'Thanks']
 const inside = ([x, y], b) => !!b && x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3]
@@ -23,8 +23,8 @@ export default ({ game, how, say, where, gets }) => {
   let browser = false, used = 0, ups = 0
   const ENDS = (+process.env.WOKE_PAGE_ENDS || 300) * 1000
   setInterval(() => {
-    if (!browser || site && how !== 'ends-under-it' || how === 'overlay-holds' && !front || how === 'browser-stays' || Date.now() - used < ENDS * (how === 'too-soon' ? 0.6 : 1)) return
-    browser = false; site = null
+    if (!browser || site && how !== 'ends-under-it' || how === 'overlay-holds' && !front || how === 'never-ends' || Date.now() - used < ENDS * (how === 'too-soon' ? 0.6 : 1)) return
+    browser = false; site = null; noPages()
     if (how === 'to-the-game') app.front = true
     say('tools: nothing needs the page any more, it ends')
     if (how === 'not-again') origin = 'gone'
@@ -87,6 +87,7 @@ export default ({ game, how, say, where, gets }) => {
       put('woke-trade-searches', W); put('title', [x, y, W[2], 26]); put('close', [x + W[2] - 26, y + 4, 20, 20]); put('filter', [x + 10, y + 40, 580, 24])
       list.filter(e => `${e.name} ${e.url}`.toLowerCase().includes(search.toLowerCase())).forEach((e, i) => put(`saved-${e.id}`, [x + 190, y + 80 + i * 26, 400, 26], [e.name]))
       if (over) words.push(['The live search stopped. Open it again from the list.', [x + 200, y + 460, 300, 20]])
+      if (site && broken && how !== 'says-no-more') put('site-again', [x + 900, y + 200, 90, 26])
       if (site) { put('beside', [x + 610, y + 30, 880 + by[2], 460 + by[3]]); put('site-close', [x + 1460 + by[2], y + 32, 20, 20]); first ??= every('beside')[0] }
     }
     if (menu) {
@@ -104,7 +105,20 @@ export default ({ game, how, say, where, gets }) => {
   }
 
   /** What the browser's debug port lists. */
-  const debug = urls => new Promise(resolve => http.createServer((q, a) => a.end(JSON.stringify(urls.map(url => ({ type: 'page', url }))))).listen(+/port=(\d+)/.exec(process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS)[1], '127.0.0.1', resolve).unref())
+  let port = null, pages = [], breaks = 0, broken = false
+  const debug = async urls => {
+    pages = urls
+    port ??= await debugPort(+/port=(\d+)/.exec(process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS)[1], () => pages, method => { if (method === 'Page.crash') setTimeout(crash, 50) })
+  }
+  const noPages = () => { port?.shut(); port = null }
+  function crash () {
+    const again = ++breaks <= 2 && how !== 'stays-broken' || how === 'hammers'
+    say(`tools: a site's page ended by itself, ${again ? 'and loads again' : 'again and again: it is closed'}`)
+    if (again) return ask('/said?up')
+    broken = true
+    pages = ['about:blank']
+    tell()
+  }
   async function visit (e) {
     const url = new URL(e.url)
     // No browser for it in a start with saved answers.
@@ -116,15 +130,16 @@ export default ({ game, how, say, where, gets }) => {
     if (!site && how !== 'whole-page') say("tools: a window for sites opens, without today's page")
     const alone = process.env.WOKE_TRADE_SITE === url.origin && how !== 'no-login'
     if (!site && alone) say('the trade site in a tool: its browser is up after 300 ms, 60 of them for the engine')
-    if (!site && (!alone || how === 'two-browsers')) say('tools: its browser is up after 300 ms, 60 of them for the engine')
-    if (process.env.WOKE_TRADE_SITE) await debug([e.url, ...(how === 'two-browsers' ? ['about:blank'] : [])])
+    if (!port && (!alone || how === 'two-browsers')) say('tools: its browser is up after 300 ms, 60 of them for the engine')
+    await debug([e.url, ...(how === 'two-browsers' || how === 'empty-page' ? ['about:blank'] : [])])
     site = { live: /\/live(\?|$)/.test(e.url) }
     total = null
     const page = await fetch(url).then(a => a.text())
     await ask(page.includes('Woke test site') ? '/said?up' : '/said?what=up')
     if (site.live) { site.asks = setInterval(async () => { const n = await (await ask('/new'))?.json?.() ?? []; if (!site && how !== 'goes-on') return; if (n.length) { fresh += n.length; latest = n[0].name; if (how !== 'silent') loud = Date.now() + 500; tell() } }, 300) }
   }
-  const leave = () => { if (how !== 'goes-on') clearInterval(site?.asks); if (site) used = Date.now(); site = null; field = null }
+  // An empty page keeps the browser for the next one.
+  const leave = () => { if (how === 'browser-goes') noPages(); else pages = ['about:blank']; if (how !== 'goes-on') clearInterval(site?.asks); if (site) used = Date.now(); site = null; field = null }
   function send (o, i) {
     const line = [`/invite ${o.who}`, `/tradewith ${o.who}`, `@${o.who} Thanks, have fun!`][i]
     for (let n = how === 'twice' ? 2 : 1; n--;) gets(`paste[${line}]`)
@@ -150,10 +165,11 @@ export default ({ game, how, say, where, gets }) => {
     }
     if (opened === 'searches') {
       if (on('site-close', w)) return leave()
+      if (on('site-again', w)) { if (how !== 'dead-button') { broken = false; pages = [origin + '/']; ask('/said?up') } return }
       const e = list.find(e => on(`saved-${e.id}`))
       if (e) { visit(e); return }
       if (on('filter')) field = 'filter'
-      else if (on('beside')) { if (how !== 'unseen-page' && !(how === 'under' && ups > 2) && !(how === 'too-small' && mouse[0] > first[0] + 600) && !(how === 'left-behind' && !inside(mouse, first))) { field = 'page'; ask('/said?click') } }
+      else if (on('beside')) { if (!broken && how !== 'unseen-page' && !(how === 'under' && ups > 2) && !(how === 'too-small' && mouse[0] > first[0] + 600) && !(how === 'left-behind' && !inside(mouse, first))) { field = 'page'; ask('/said?click') } }
     }
     if (on('close', w)) { opened = null; note = null; return }
     if (front && !card) { if (how === 'in-the-way' && site) ask('/said?click'); else gets('click') }

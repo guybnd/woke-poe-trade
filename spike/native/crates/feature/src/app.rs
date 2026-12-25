@@ -11,7 +11,7 @@ pub type Asked = Result<String, String>;
 
 /// Why a chat line never reached the game.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Unsent { /** The game wasn't in front. */ Away, /** Too many lines before it. */ Busy }
+pub enum Unsent { /** The game wasn't in front. */ Away, /** Too many lines before it. */ Busy, /** Another program had the clipboard. */ Held }
 
 
 /// Called on a feature's own threads.
