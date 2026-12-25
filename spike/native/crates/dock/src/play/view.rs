@@ -72,7 +72,7 @@ impl Ink {
     /// The game's own button, never narrower than its two ends.
     pub fn button(&self, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
         let (end, ink) = if self.set == Set::Poe2 { (20., c(0xe3cf9e)) } else { (16., c(0xf1c48c)) };
-        self.does(self.row(6.).relative().flex_none().h(woke_ui::look::row_height() * self.z).min_w(self.px(end * 2.)).px(self.px(end + 4.)).label(self.px(13.)).spaced(0.04).text_color(ink).child(plate(self.set, end * self.z)), id, act, arg)
+        self.does(self.row(6.).relative().flex_none().h(woke_ui::look::row_height() * self.z).min_w(self.px(end * 2.)).px(self.px(end + 4.)).label(self.px(13.)).spaced(0.04).text_color(ink).child(plate(self.set, end * self.z, false)), id, act, arg)
             .hover(|s| s.text_color(c(0xfff3d6)))
     }
     /// The wheel over it goes to the tool, down as "1", up as "-1".

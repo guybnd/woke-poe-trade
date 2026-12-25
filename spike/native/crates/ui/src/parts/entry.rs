@@ -92,6 +92,8 @@ pub fn lines_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedS
         .on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| { w.prevent_default(); let f = gpui::Focusable::focus_handle(to.read(cx), cx); if !f.is_focused(w) { w.focus(&f, cx) } })
         .child(field)
 }
+/// The small letters of a path, all as wide; what it would look like (`empty`) is in the game's.
+fn small(d: Div, empty: bool) -> Div { if empty { d.body(SM) } else { d.mono(SM) } }
 /// What is at a path, in a word.
 #[derive(Clone, PartialEq, Debug)]
 pub enum There { /** Still looked up. */ Unknown, Found, /** "Not found", "Not a folder". */ No(&'static str), /** Nothing is typed: what the app does then. */ Empty(SharedString) }
@@ -107,7 +109,7 @@ pub fn path_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedSt
     };
     let button_id = SharedString::from(format!("{id}-browse"));
     div().flex().items_center().gap(px(8.)).w_full()
-        .child(one(&id, now, &like.into(), false, false, crate::parts::on(move |t: String, w, cx| set(t.trim().into(), w, cx)), window, cx).flex_1().min_w_0())
+        .child(small(one(&id, now, &like.into(), false, false, crate::parts::on(move |t: String, w, cx| set(t.trim().into(), w, cx)), window, cx).flex_1().min_w_0(), now.is_empty()))
         .children(said)
         .child(button(button_id).child("Browse").on_click(move |_, w, cx| browse((), w, cx)))
 }

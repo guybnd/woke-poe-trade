@@ -131,6 +131,8 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     /// A row of buttons under the window's frame, on no ground of its own, as wide as the window. Its height
     /// counts as the window's. Asked for on every draw, not while it's minimized.
     fn row_under(&mut self, _: &mut Window, _: &mut Context<Self>) -> Option<AnyElement> { None }
+    /// How big it is drawn, for a window that "Panel size" doesn't size.
+    fn zoom(&self) -> Option<f32> { None }
     /// What `beside` has now.
     fn room(&self) -> Room { Room::Site }
     /// It shows a page of another site alone now, no list or card: the window is so wide and high
@@ -173,6 +175,7 @@ trait Held {
     fn beside(&self, w: &mut Window, cx: &mut App) -> Option<(Beside, Room)>;
     fn row_under(&self, w: &mut Window, cx: &mut App) -> Option<AnyElement>;
     fn page(&self, cx: &App) -> Option<(f32, f32)>;
+    fn zoom(&self, cx: &App) -> Option<f32>;
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App);
     fn shown(&self, on: bool, cx: &mut App);
     fn asks(&self, cx: &mut App) -> bool;
@@ -194,6 +197,7 @@ impl<B: Body> Held for Entity<B> {
     fn beside(&self, w: &mut Window, cx: &mut App) -> Option<(Beside, Room)> { self.update(cx, |b, cx| Some((b.beside(w, cx)?, b.room()))) }
     fn row_under(&self, w: &mut Window, cx: &mut App) -> Option<AnyElement> { self.update(cx, |b, cx| b.row_under(w, cx)) }
     fn page(&self, cx: &App) -> Option<(f32, f32)> { self.read(cx).page() }
+    fn zoom(&self, cx: &App) -> Option<f32> { self.read(cx).zoom() }
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App) { self.update(cx, |b, cx| { b.go(to, w, cx); cx.notify() }) }
     fn closed(&self, cx: &mut App) { self.update(cx, |b, cx| b.closed(cx)) }
     fn asks(&self, cx: &mut App) -> bool { self.update(cx, |b, cx| b.asks(cx)) }

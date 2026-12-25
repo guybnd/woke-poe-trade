@@ -40,6 +40,23 @@ pub struct Part {
     /** Where it's kept that it was unfolded. */ pub open_at: Option<Place>,
     /** Over the switches of its rows, when each has several. */ pub heads: &'static [&'static str],
     pub when: Option<When>,
+    pub dress: Dress,
+}
+/// How the rows of a part are drawn, where they aren't a setting per line.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum Dress {
+    #[default]
+    Rows,
+    /// The tools, under a carved bar: the switch first, its name and a line about it, what it costs or does at the end.
+    Tools,
+    /// Many alike, close together: a name and a word about it, the control at the end, a line under each.
+    Close,
+    /// Names that open a page: a line about each under it, the status in a box at the end.
+    Links,
+    /// One line of its own: the words at the start, the control at the end.
+    Line,
+    /// How it is now, after a light of the row's colour; a switch and its name at the end.
+    Light,
 }
 impl Page {
     pub fn new(kind: &'static str) -> Page { Page { kind, ..Page::default() } }
@@ -51,6 +68,7 @@ impl Page {
     /// Folded, until `at` says it's open.
     pub fn folded_at(mut self, at: Place) -> Page { if let Some(p) = self.parts.last_mut() { p.folded = true; p.open_at = Some(at) } self }
     pub fn heads(mut self, heads: &'static [&'static str]) -> Page { if let Some(p) = self.parts.last_mut() { p.heads = heads } self }
+    pub fn dress(mut self, dress: Dress) -> Page { if let Some(p) = self.parts.last_mut() { p.dress = dress } self }
     /// All of it is only there then.
     pub fn when(mut self, f: impl Fn(&See) -> bool + 'static) -> Page { if let Some(p) = self.parts.last_mut() { p.when = Some(Rc::new(f)) } self }
     pub fn ask(mut self, op: &'static str, args: Value) -> Page { self.asks.push((op, args)); self }
@@ -94,10 +112,20 @@ pub struct Row {
     pub own: Option<When>,
     /// Beside the control: "Ready", "1.330.47".
     pub status: Option<Words>,
+    /// A number before it.
+    pub before: Option<Words>,
     /// After it.
     pub beside: Vec<Button>,
     /// Asked before it's turned on: the question, and what to know.
     pub sure: Option<(SharedString, SharedString)>,
+    /// The status in a box of that colour.
+    pub tag: Option<Rc<dyn Fn(&See) -> gpui::Rgba>>,
+    /// A heading over it; in a part of `Dress::Tools` it and those after it are plain rows.
+    pub over: SharedString,
+    /// Before the words of each choice of a `Pick`.
+    pub signs: &'static [char],
+    /// A picture before the label, and the colour of the line at its left.
+    pub art: Option<(Option<SharedString>, Option<gpui::Rgba>)>,
 }
 
 #[derive(Clone)]
@@ -153,10 +181,13 @@ pub enum Do {
     Run(Rc<dyn Fn(&mut Window, &mut App)>),
 }
 #[derive(Clone)]
-pub struct Button { pub words: SharedString, pub act: Do, /** It asks once more, with these words. */ pub sure: Option<SharedString>, pub when: Option<When>, pub off: Option<When>, /** The one to press. */ pub main: bool }
-pub fn button(words: impl Into<SharedString>, act: Do) -> Button { Button { words: words.into(), act, sure: None, when: None, off: None, main: false } }
+pub struct Button { pub words: SharedString, pub act: Do, /** It asks once more, with these words. */ pub sure: Option<SharedString>, pub when: Option<When>, pub off: Option<When>, /** The one to press. */ pub main: bool, /** Before its words, or alone. */ pub sign: Option<char>, /** Words that light up, without a plate. */ pub quiet: bool, /** On hover. */ pub says: SharedString }
+pub fn button(words: impl Into<SharedString>, act: Do) -> Button { Button { words: words.into(), act, sure: None, when: None, off: None, main: false, sign: None, quiet: false, says: "".into() } }
 impl Button {
     pub fn main(mut self) -> Button { self.main = true; self }
+    pub fn sign(mut self, sign: char) -> Button { self.sign = Some(sign); self }
+    pub fn quiet(mut self) -> Button { self.quiet = true; self }
+    pub fn says(mut self, words: impl Into<SharedString>) -> Button { self.says = words.into(); self }
     pub fn sure(mut self, words: impl Into<SharedString>) -> Button { self.sure = Some(words.into()); self }
     pub fn when(mut self, f: impl Fn(&See) -> bool + 'static) -> Button { self.when = Some(Rc::new(f)); self }
     pub fn off(mut self, f: impl Fn(&See) -> bool + 'static) -> Button { self.off = Some(Rc::new(f)); self }
@@ -226,7 +257,7 @@ pub struct Hands {
 // ---- rows ----
 
 fn row(id: impl Into<SharedString>, label: impl Into<SharedString>, control: Control) -> Row {
-    Row { id: id.into(), label: label.into(), hint: "".into(), tells: None, shown: None, words: "", restart: false, wide: false, when: None, off: None, control, first: None, own: None, status: None, beside: vec![], sure: None }
+    Row { id: id.into(), label: label.into(), hint: "".into(), tells: None, shown: None, words: "", restart: false, wide: false, when: None, off: None, control, first: None, own: None, status: None, before: None, beside: vec![], sure: None, tag: None, over: "".into(), signs: &[], art: None }
 }
 /// Names for fixed values.
 pub fn picks(all: &'static [(&'static str, &'static str)]) -> Picks { Rc::new(move |_| all.iter().map(|(v, n)| (Value::from(*v), SharedString::from(*n))).collect()) }
@@ -272,6 +303,11 @@ impl Row {
     pub fn shown(mut self, words: impl Fn(&See) -> String + 'static) -> Row { self.shown = Some(Rc::new(words)); self.tells = None; self }
     pub fn words(mut self, words: &'static str) -> Row { self.words = words; self }
     pub fn status(mut self, words: impl Fn(&See) -> String + 'static) -> Row { self.status = Some(Rc::new(words)); self }
+    pub fn before(mut self, words: impl Fn(&See) -> String + 'static) -> Row { self.before = Some(Rc::new(words)); self }
+    pub fn tag(mut self, ink: impl Fn(&See) -> gpui::Rgba + 'static) -> Row { self.tag = Some(Rc::new(ink)); self }
+    pub fn over(mut self, title: impl Into<SharedString>) -> Row { self.over = title.into(); self }
+    pub fn signs(mut self, signs: &'static [char]) -> Row { self.signs = signs; self }
+    pub fn art(mut self, picture: Option<SharedString>, line: Option<gpui::Rgba>) -> Row { self.art = Some((picture, line)); self }
     pub fn beside(mut self, b: Button) -> Row { self.beside.push(b); self }
     pub fn sure(mut self, question: impl Into<SharedString>, know: impl Into<SharedString>) -> Row { self.sure = Some((question.into(), know.into())); self }
     /// Of chips: see `Control::Chips`.
