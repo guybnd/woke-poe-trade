@@ -223,6 +223,10 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/disenchant/"
   ],
+  "dock-badges.spec.ts": [
+   "renderer/src/web/woke/campaign/",
+   "renderer/src/web/woke/dock/"
+  ],
   "dock-menu.spec.ts": [
    "main/src/woke/trade-log.ts",
    "renderer/src/web/woke/dock/",
