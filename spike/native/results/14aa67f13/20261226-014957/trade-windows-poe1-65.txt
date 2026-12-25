@@ -1,0 +1,78 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 27268 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke trades 1"
+   0.68    app: marks say {}
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: filters where …\data\trade-windows-poe1-65-91\user\Documents\My Games\Path of Exile
+   0.68    app: tools: nothing needs the page with no tool open
+   0.68    app: game: Woke trades 1
+   0.68    app: filters where …\data\trade-windows-poe1-65-91\user\Documents\My Games\Path of Exile
+   0.68    app: filters where …\data\trade-windows-poe1-65-91\user\Documents\My Games\Path of Exile
+   0.68    app: window kept up by: dock
+   0.68    app: dock over the game: whats-new, net-worth
+   0.68    app: another one in front: in front is the game (0x12003dc), the overlay is shut
+   0.69    app: filters where …\data\trade-windows-poe1-65-91\user\Documents\My Games\Path of Exile
+   0.69    app: info [personal] stash reader on.
+   0.69    app: info [game log] PoE 1: follows …\data\trade-windows-poe1-65-91\Client1.txt from 468
+   0.69    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   0.70    app: data: read in 11.1 ms
+   0.71    app: overlay where {"areas":[["scroll",[904,61,689,773]],["filters",[928,68,641,691]],["name",[928,68,201,36]],["rarity",[1137,69,112,34]],["corrupted",[929,114,151,34]],["influence-0",[1089,114,135,34]],["num-12",[1114,159,91,23]],["word",[1126,156,15,29]],["less",[1143,155,18,31]],["box ",[1162,155,21,31]],["more",[1184,155,18,31]],["num-13",[1207,159,91,23]],["word",[1219,156,15,29]],["less",[1236,155,18,31]],["box ",[1255,155,21,31]],["more",[1277,155,18,31]],["num-14",[1300,159,90,23]],["word",[1312,156,14,29]],["less",[1328,155,18,31]],["box ",[1347,155,21,31]],["more",[1369,155,18,31]],["num-0",[1404,69,162,23]],["word",[1416,66,47,29]],["less",[1504,65,18,31]],["box ",[1523,65,21,31]],["more",[1545,65,18,31]],["num-6",[1404,97,162,23]],["word",[1416,94,53,29]],["swap",[1470,102,20,13]],["less",[1492,92,18,32]],["box ",[1511,93,33,31]],["more",[1545,92,18,32]],["num-11",[1404,125,162,23]],["word",[1416,122,66,29]],["less",[1492,120,18,32]],["box ",[1511,121,33,31]],["more",[1545,120,18,32]],["es",[930,210,298,45]],["base",[1236,210,331,45]],["row-1",[930,276,637,87]],["tier-1",[936,289,30,27]],["text",[1064,285,213,29]],["compared-1",[1290,292,41,21]],["worth-1",[1344,291,60,24]],["min-1",[1411,286,70,34]],["box min",[1411,287,70,31]],["max-1",[1484,286,70,34]],["box max",[1484,287,70,31]],["any-value-1",[1383,286,26,34]],["slider-1",[1009,334,346,13]],["Any",[1412,329,45,23]],["Near",[1457,329,51,23]],["Top",[1509,329,44,23]],["full-prefix",[1004,392,29,27]],["row-6",[929,420,639,38]],["tier-6",[938,425,30,27]],["words-6",[1101,424,309,30]],["row-5",[930,462,637,87]],["unfold-5",[936,475,62,27]],["tier-5",[1005,475,30,27]],["text",[1071,471,273,29]],["worth-5",[1344,477,60,24]],["min-5",[1411,472,70,34]],["box min",[1411,473,70,31]],["max-5",[1484,472,70,34]],["box max",[1484,473,70,31]],["any-value-5",[1383,472,26,34]],["slider-5",[1009,520,346,13]],["Any",[1412,515,45,23]],["Near",[1457,515,51,23]],["Top",[1509,515,44,23]],["full-suffix",[998,559,29,27]],["row-3",[930,591,637,109]],["unfold-3",[936,604,62,27]],["tier-3",[1005,604,30,27]],["text",[1035,600,309,58]],["worth-3",[1344,606,60,24]],["min-3",[1411,601,70,34]],["box min",[1411,602,70,31]],["max-3",[1484,601,70,34]],["box max",[1484,602,70,31]],["any-value-3",[1383,601,26,34]],["slider-3",[1003,671,358,13]],["Any",[1412,666,45,23]],["Near",[1457,666,51,23]],["Top",[1509,666,44,23]],["add-0",[920,704,551,45]],["box Add a mod to search for…",[968,708,464,41]],["new-group",[1481,712,95,32]],["all",[939,182,49,29]],["fold",[998,182,119,29]],["hidden",[1127,182,83,29]],["all-Base",[1220,184,54,24]],["all-Any",[1275,184,50,24]],["all-Near",[1326,184,60,24]],["all-Top",[1387,184,48,24]],["all-By value",[1436,184,109,24]],["search",[929,772,118,37]],["bulk",[1055,772,140,37]],["trade",[1476,773,92,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,825]],["edge-bottom",[900,843,697,7]],["corner",[1591,832,18,18]],["row-grip",[1218,1325,22,40]]],"words":[["Body Armour",[928,68,177,36]],["1",[1162,155,21,31]],["1",[1255,155,21,31]],["6",[1347,155,21,31]],["6",[1523,65,21,31]],["86",[1511,93,33,31]],["20",[1511,121,33,31]],["Energy Shield: #",[1070,285,201,29]],["1089",[1411,287,70,31]],["",[1484,287,70,31]],["#% increased Energy Shield",[1101,424,309,30]],["+# total maximum Life ",[1077,471,261,29]],["110",[1411,473,70,31]],["",[1484,473,70,31]],["+#% total Elemental Resistance ",[1041,600,297,58]],["31",[1411,602,70,31]],["",[1484,602,70,31]],["",[968,708,464,41]],["+1 hidden",[943,180,83,29]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   0.71    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+   0.71    app: ready
+   0.73    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   0.75    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   0.75    app: league: Testleague
+   0.81    app: asked: poe.ninja/poe1/api/economy/current/dense/overviews?league=Testleague&language=en
+   1.58  did front true
+   1.70    app: filters where …\data\trade-windows-poe1-65-91\user\Documents\My Games\Path of Exile
+   2.48    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["shelf-icon-1",[1253,1284,27,27]],["shelf-close-1",[1647,1283,30,30]]],"words":[["Menu_buyer: Tabula Rasa Simple Robe · 5 c",[1288,1284,314,27]]]}
+   2.54    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1621,1283,30,30]]],"words":[["Menu_buyer: Tabula Rasa Simple Robe · 5 c",[1262,1284,314,27]]]}
+   2.54    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon trade",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1621,1283,30,30]]],"words":[]}
+   3.07  did move 
+   3.13    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1621,1283,30,30]],["pin",[1725,988,29,21]],["offer-ntqlxin-0-mlqirq",[1281,1018,481,213]],["item",[1329,1053,195,27]],["Invite",[1298,1161,75,28]],["now Invite",[1298,1161,75,28]],["Trade",[1399,1161,72,28]],["later Trade",[1399,1161,72,28]],["Thanks",[1497,1161,85,28]],["later Thanks",[1497,1161,85,28]],["Kick",[1608,1161,59,28]],["later Kick",[1608,1161,59,28]],["Busy",[1298,1198,55,25]],["Still?",[1360,1198,63,25]],["Sold",[1430,1198,56,25]],["traded",[1667,1197,36,28]],["dismiss",[1710,1197,35,28]],["set-key",[1298,1237,95,25]],["close-hint",[1727,1242,19,15]],["open",[1281,1272,481,37]]],"words":[["Menu_buyer: Tabula Rasa Simple Robe · 5 c",[1262,1284,314,27]],["Trades",[1507,985,63,27]],["Menu_buyer",[1297,1023,100,27]],["Tabula Rasa Simple Robe",[1329,1053,195,27]],["5 c",[1719,1053,27,27]],["\"Sale\"",[1405,1092,41,27]]]}
+   3.13    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon trade",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1621,1283,30,30]],["card trade",[1273,972,497,345]]],"words":[]}
+   3.60  did got 
+   3.60  did clip true
+   3.71    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1621,1283,30,30]],["pin",[1725,988,29,21]],["offer-ntqlxin-0-mlqirq",[1281,1018,481,213]],["item",[1329,1053,195,27]],["Invite",[1298,1161,75,28]],["now Invite",[1298,1161,75,28]],["Trade",[1399,1161,72,28]],["later Trade",[1399,1161,72,28]],["Thanks",[1497,1161,85,28]],["later Thanks",[1497,1161,85,28]],["Kick",[1608,1161,59,28]],["later Kick",[1608,1161,59,28]],["Busy",[1298,1198,55,25]],["Still?",[1360,1198,63,25]],["Sold",[1430,1198,56,25]],["traded",[1667,1197,36,28]],["dismiss",[1710,1197,35,28]],["set-key",[1298,1237,95,25]],["close-hint",[1727,1242,19,15]],["open",[1281,1272,481,37]],["item-menu",[1428,1066,448,154]],["menu",[1436,1074,432,138]],["Price",[1441,1128,68,75]],["Trade",[1512,1128,68,75]],["Wiki",[1583,1128,67,75]],["Copy",[1653,1128,68,75]],["Stash",[1724,1128,68,75]],["More",[1795,1128,68,75]]],"words":[["Menu_buyer: Tabula Rasa Simple Robe · 5 c",[1262,1284,314,27]],["Trades",[1507,985,63,27]],["Menu_buyer",[1297,1023,100,27]],["Tabula Rasa Simple Robe",[1329,1053,195,27]],["5 c",[1719,1053,27,27]],["\"Sale\"",[1405,1092,41,27]]]}
+   3.72  did right 
+   3.72  did front true
+   3.76    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon trade",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1621,1283,30,30]],["card trade",[1273,972,497,345]],["item menu",[1428,1066,448,154]]],"words":[]}
+   3.78  did shot 0 0
+   3.92  did click 
+   3.92  did clip (0 characters)
+   3.92    app: click on a place (item menu): in front is the game (0x12003dc), the overlay is shut
+   3.97    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1621,1283,30,30]],["pin",[1725,988,29,21]],["offer-ntqlxin-0-mlqirq",[1281,1018,481,213]],["item",[1329,1053,195,27]],["Invite",[1298,1161,75,28]],["now Invite",[1298,1161,75,28]],["Trade",[1399,1161,72,28]],["later Trade",[1399,1161,72,28]],["Thanks",[1497,1161,85,28]],["later Thanks",[1497,1161,85,28]],["Kick",[1608,1161,59,28]],["later Kick",[1608,1161,59,28]],["Busy",[1298,1198,55,25]],["Still?",[1360,1198,63,25]],["Sold",[1430,1198,56,25]],["traded",[1667,1197,36,28]],["dismiss",[1710,1197,35,28]],["set-key",[1298,1237,95,25]],["close-hint",[1727,1242,19,15]],["open",[1281,1272,481,37]]],"words":[["Menu_buyer: Tabula Rasa Simple Robe · 5 c",[1262,1284,314,27]],["Trades",[1507,985,63,27]],["Menu_buyer",[1297,1023,100,27]],["Tabula Rasa Simple Robe",[1329,1053,195,27]],["5 c",[1719,1053,27,27]],["\"Sale\"",[1405,1092,41,27]],["Copied \"Tabula Rasa\"",[1222,1281,148,27]]]}
+   3.97    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon trade",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1621,1283,30,30]],["card trade",[1273,972,497,345]]],"words":[]}
+   3.99  did clip (11 characters)
+   3.99  did clip (11 characters)
+   3.99  did got 
+   4.03  did key 
+   4.33  did got K
+   4.33  did front true
+   4.39  did move 
+   4.46  did move 
+   4.46  did up 
+   4.46  did up 
+   4.46  did up 
+   4.46  did front true
+   4.46    app: hotkey Shift + Space
+   4.47    app: window kept up by: the open overlay
+   4.47    app: dock over the game: put away
+   4.49    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1621,1283,30,30]]],"words":[["Menu_buyer: Tabula Rasa Simple Robe · 5 c",[1262,1284,314,27]],["Copied \"Tabula Rasa\"",[1222,1281,148,27]]]}
+   4.49    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon trade",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1621,1283,30,30]]],"words":[]}
+   4.50  did key 
+   4.50  did front false
+   4.52    app: the overlay is open, the mouse is on it
+   4.80  did front false
+   4.81    app: the overlay is shut by overlay.rs:1061
+   4.81    app: window kept up by: dock
+   4.81    app: dock over the game: whats-new, trade, net-worth, a note
+   4.81    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1621,1283,30,30]]],"words":[["Menu_buyer: Tabula Rasa Simple Robe · 5 c",[1262,1284,314,27]],["Copied \"Tabula Rasa\"",[1222,1281,148,27]]]}
+   4.81    app: another one in front: in front is the game (0x12003dc), the overlay is shut
+   4.85  did key 
+   4.85  did front true
+   4.91  did move 
+   4.91  did got 
+   4.91  did front true
+   5.25  ## left keys=[] clipboard=put back

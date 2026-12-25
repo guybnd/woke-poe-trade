@@ -1,0 +1,24 @@
+   0.02  ## screen 2560 1440 144
+   0.69  ## app 920 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke window test 1"
+  16.96  node:internal/deps/undici/undici:15503
+  16.96        Error.captureStackTrace(err);
+  16.96              ^
+  16.96  
+  16.96  TypeError: fetch failed
+  16.96      at node:internal/deps/undici/undici:15503:13
+  16.96      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+  16.96      at async Object.look (file:///C:/GitHub/woke/wt/native-app/spike/native/tools/drive/drive.mjs:23:23)
+  16.96      at async file:///C:/GitHub/woke/wt/native-app/spike/native/tools/drive/keys.mjs:10:1 {
+  16.96    [cause]: Error: connect ECONNREFUSED 127.0.0.1:9555
+  16.96        at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16) {
+  16.96      errno: -4078,
+  16.96      code: 'ECONNREFUSED',
+  16.96      syscall: 'connect',
+  16.96      address: '127.0.0.1',
+  16.96      port: 9555
+  16.96    }
+  16.96  }
+  16.96  
+  16.96  Node.js v22.24.0
+  17.27  ## left keys=[] clipboard=untouched
+no picture overlay-keys-poe1-1.png: the test program had ended

@@ -1,0 +1,272 @@
+   0.02  ## screen 2560 1440 144
+   0.93  ## app 20744 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 1" --rig --key "item-check.hotkey=Alt + I"
+   1.32    app: marks say {}
+   1.32    app: overlay where {"areas":[],"words":[]}
+   1.32    app: dock where {"areas":[],"words":[]}
+   1.32    app: filters where …\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   1.32    app: tools: nothing needs the page with no tool open
+   1.32    app: game: Woke test 1
+   1.32    app: filters where …\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   1.32    app: filters where …\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   1.33    app: filters where …\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   1.33    app: info [game log] PoE 1: follows …\data\game-poe1-2-8\poe1\Client.txt from 468
+   1.34    app: data: read in 11.9 ms
+   1.38    app: overlay where {"areas":[["scroll",[904,61,689,773]],["filters",[928,68,641,691]],["name",[928,68,201,36]],["rarity",[1137,69,112,34]],["corrupted",[929,114,151,34]],["influence-0",[1089,114,135,34]],["num-12",[1114,159,91,23]],["word",[1126,156,15,29]],["less",[1143,155,18,31]],["box ",[1162,155,21,31]],["more",[1184,155,18,31]],["num-13",[1207,159,91,23]],["word",[1219,156,15,29]],["less",[1236,155,18,31]],["box ",[1255,155,21,31]],["more",[1277,155,18,31]],["num-14",[1300,159,90,23]],["word",[1312,156,14,29]],["less",[1328,155,18,31]],["box ",[1347,155,21,31]],["more",[1369,155,18,31]],["num-0",[1404,69,162,23]],["word",[1416,66,47,29]],["less",[1504,65,18,31]],["box ",[1523,65,21,31]],["more",[1545,65,18,31]],["num-6",[1404,97,162,23]],["word",[1416,94,53,29]],["swap",[1470,102,20,13]],["less",[1492,92,18,32]],["box ",[1511,93,33,31]],["more",[1545,92,18,32]],["num-11",[1404,125,162,23]],["word",[1416,122,66,29]],["less",[1492,120,18,32]],["box ",[1511,121,33,31]],["more",[1545,120,18,32]],["es",[930,210,298,45]],["base",[1236,210,331,45]],["row-1",[930,276,637,87]],["tier-1",[936,289,30,27]],["text",[1064,285,213,29]],["compared-1",[1290,292,41,21]],["worth-1",[1344,291,60,24]],["min-1",[1411,286,70,34]],["box min",[1411,287,70,31]],["max-1",[1484,286,70,34]],["box max",[1484,287,70,31]],["any-value-1",[1383,286,26,34]],["slider-1",[1009,334,346,13]],["Any",[1412,329,45,23]],["Near",[1457,329,51,23]],["Top",[1509,329,44,23]],["full-prefix",[1004,392,29,27]],["row-6",[929,420,639,38]],["tier-6",[938,425,30,27]],["words-6",[1101,424,309,30]],["row-5",[930,462,637,87]],["unfold-5",[936,475,62,27]],["tier-5",[1005,475,30,27]],["text",[1071,471,273,29]],["worth-5",[1344,477,60,24]],["min-5",[1411,472,70,34]],["box min",[1411,473,70,31]],["max-5",[1484,472,70,34]],["box max",[1484,473,70,31]],["any-value-5",[1383,472,26,34]],["slider-5",[1009,520,346,13]],["Any",[1412,515,45,23]],["Near",[1457,515,51,23]],["Top",[1509,515,44,23]],["full-suffix",[998,559,29,27]],["row-3",[930,591,637,109]],["unfold-3",[936,604,62,27]],["tier-3",[1005,604,30,27]],["text",[1035,600,309,58]],["worth-3",[1344,606,60,24]],["min-3",[1411,601,70,34]],["box min",[1411,602,70,31]],["max-3",[1484,601,70,34]],["box max",[1484,602,70,31]],["any-value-3",[1383,601,26,34]],["slider-3",[1003,671,358,13]],["Any",[1412,666,45,23]],["Near",[1457,666,51,23]],["Top",[1509,666,44,23]],["add-0",[920,704,551,45]],["box Add a mod to search for…",[968,708,464,41]],["new-group",[1481,712,95,32]],["all",[939,182,49,29]],["fold",[998,182,119,29]],["hidden",[1127,182,83,29]],["all-Base",[1220,184,54,24]],["all-Any",[1275,184,50,24]],["all-Near",[1326,184,60,24]],["all-Top",[1387,184,48,24]],["all-By value",[1436,184,109,24]],["search",[929,772,118,37]],["bulk",[1055,772,140,37]],["trade",[1476,773,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,825]],["edge-bottom",[900,843,697,7]],["corner",[1591,832,18,18]]],"words":[["Body Armour",[928,68,177,36]],["1",[1162,155,21,31]],["1",[1255,155,21,31]],["6",[1347,155,21,31]],["6",[1523,65,21,31]],["86",[1511,93,33,31]],["20",[1511,121,33,31]],["Energy Shield: #",[1070,285,201,29]],["1089",[1411,287,70,31]],["",[1484,287,70,31]],["#% increased Energy Shield",[1101,424,309,30]],["+# total maximum Life ",[1077,471,261,29]],["110",[1411,473,70,31]],["",[1484,473,70,31]],["+#% total Elemental Resistance ",[1041,600,297,58]],["31",[1411,602,70,31]],["",[1484,602,70,31]],["",[968,708,464,41]],["+1 hidden",[943,180,83,29]],["league Standard",[1189,1,119,60]]]}
+   1.38    app: ready
+   9.67    app: no event told who is in front: Game, the app had Seen { game: false, open: false, kept: false, typing: false }
+   9.67    app: another one in front: in front is the game (0x9d08c2), the overlay is shut
+   9.67    app: rig focus game=true overlay=false
+   9.67    app: window kept up by: nothing
+   9.97  ## ready
+   9.97    app: window kept up by: rig
+   9.97    app: rig did areas on: open=false active=false pinned=false hidden=false
+   9.97    app: overlay where {"areas":[],"words":[]}
+  10.12  PASS the window shows and the game keeps the keyboard: 
+  10.24    app: rig over [1]
+  10.25    app: rig hover 1 true
+  10.37    app: rig click 1
+  10.37    app: rig pressed 1 at 200,250
+  10.43    app: rig let go outside 2
+  10.43    app: rig let go outside 3
+  10.43    app: rig let go 1
+  10.43    app: click on a place (grip): in front is the game (0x9d08c2), the overlay is shut
+  10.59  PASS OPEN QUESTION 1a: a click on a place reaches our window, and the game keeps the keyboard: app ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place (grip): in front is the game (0x9d08c2), the overlay is shut"], game [], in front WokeActsGame 0x9d08c2 of process 13732
+  10.59    app: rig over []
+  10.59    app: rig hover 1 false
+  10.71    app: rig over [3]
+  10.75    app: rig hover 3 true
+  10.86    app: rig click 3
+  10.86    app: rig pressed 3 at 200,550
+  10.87    app: the overlay (0x9b908f0) is made active while shut: in front is the overlay (0x9b908f0), the overlay is shut
+  10.87    app: another one in front: in front is the overlay (0x9b908f0), the overlay is shut
+  10.92    app: rig let go outside 1
+  10.92    app: rig let go outside 2
+  10.92    app: rig let go 3
+  10.92    app: click on a place (3): in front is the overlay (0x9b908f0), the overlay is shut
+  11.39    app: a window's pictures: read ahead in 3.1 ms
+  11.58  PASS OPEN QUESTION 1b: our window comes to the front after such a click: ["rig over [3]", "rig hover 3 true", "rig click 3", "rig pressed 3 at 200,550", "the overlay (0x9b908f0) is made active while shut: in front is the overlay (0x9b908f0), the overlay is shut", "another one in front: in front is the overlay (0x9b908f0), the overlay is shut", "rig let go outside 1", "rig let go outside 2", "rig let go 3", "click on a place (3): in front is the overlay (0x9b908f0), the overlay is shut", "a window's pictures: read ahead in 3.1 ms"], in front Zed::Window 0x9b908f0 of process 20744
+  11.58    app: rig typed a
+  11.58    app: rig hover 3 false
+  11.66    app: rig typed b
+  11.74    app: rig typed enter
+  11.81    app: another one in front: in front is the game (0x9d08c2), the overlay is shut
+  12.18  PASS typing lands in the box, and Enter gives the keyboard back: ["rig typed a", "rig hover 3 false", "rig typed b", "rig typed enter", "another one in front: in front is the game (0x9d08c2), the overlay is shut"]
+  12.18  PASS the game got none of it, and the overlay didn't open: []
+  12.18  PASS no key stuck after a box: the game thinks [], Windows says []
+  12.18    app: rig over []
+  12.31    app: rig over [1]
+  12.34    app: rig hover 1 true
+  12.43    app: rig hangs
+  14.59  PASS OPEN QUESTION 2: with our window hung, clicks off every place reach the game, at once and later: at once ["press", "let go"], a second later ["press", "let go"], in front WokeActsGame 0x9d08c2 of process 13732
+  16.43    app: rig did hang 4000: open=false active=false pinned=false hidden=false
+  16.43    app: rig hover 1 false
+  16.43    app: rig over []
+  18.21    app: rig over [1]
+  18.35    app: rig hover 1 true
+  18.38    app: rig click 1
+  18.38    app: rig pressed 1 at 200,250
+  18.44    app: rig let go outside 2
+  18.44    app: rig let go outside 3
+  18.44    app: rig let go 1
+  18.44    app: click on a place (grip): in front is the game (0x9d08c2), the overlay is shut
+  18.60  PASS after the hang the place works again and is drawn: ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place (grip): in front is the game (0x9d08c2), the overlay is shut"]
+  18.60    app: rig over []
+  18.60    app: rig hover 1 false
+  18.97  PASS a click beside the places is the game's: ["press", "let go"]
+  18.97    app: rig did areas on: open=false active=false pinned=false hidden=false
+  19.12    app: window kept up by: nothing
+  19.12    app: rig did areas off: open=false active=false pinned=false hidden=false
+  19.27    app: rig did restore on: open=false active=false pinned=false hidden=false
+  19.86    app: rig did state: open=false active=false pinned=false hidden=false
+  20.01  ## end dock-places rested
+  20.03    app: window kept up by: rig
+  20.03    app: rig did areas on: open=false active=false pinned=false hidden=false
+  20.30    app: rig over [1]
+  20.77    app: rig hover 1 true
+  20.89  PASS the mouse on a place is seen there, with the gold arrow as its pointer: ["rig over [1]", "rig hover 1 true"], the pointer gold 48
+  20.92    app: rig click 1
+  20.92    app: rig pressed 1 at 241,273
+  20.98    app: rig let go outside 2
+  20.98    app: rig let go outside 3
+  20.98    app: rig let go 1
+  20.98    app: click on a place (grip): in front is the game (0x9d08c2), the overlay is shut
+  21.14  PASS a click lands where the mouse is: ["rig click 1", "rig pressed 1 at 241,273", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place (grip): in front is the game (0x9d08c2), the overlay is shut"]
+  21.14    app: rig right 1 at 241,273
+  21.30    app: rig wheel 1 up at 241,273
+  21.40    app: rig wheel 1 down at 241,273
+  21.50  PASS so do a right click and the wheel, up and down: app ["rig right 1 at 241,273", "rig wheel 1 up at 241,273", "rig wheel 1 down at 241,273"], game [], in front WokeActsGame 0x9d08c2 of process 13732
+  21.50    app: rig over []
+  21.51    app: rig hover 1 false
+  21.63  PASS the mouse gone from the place is seen too: ["rig over []", "rig hover 1 false"]
+  21.75    app: rig over [1]
+  21.78    app: rig hover 1 true
+  21.90    app: rig click 1
+  21.90    app: rig pressed 1 at 200,250
+  21.96    app: rig over []
+  21.96    app: rig hover 1 false
+  22.08    app: rig let go outside 1
+  22.08    app: rig let go outside 2
+  22.08    app: rig let go outside 3
+  22.08    app: click on a place (grip): in front is the game (0x9d08c2), the overlay is shut
+  22.24  PASS a drag from a place ends outside it for us, and the game gets nothing of it: app ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig over []", "rig hover 1 false", "rig let go outside 1", "rig let go outside 2", "rig let go outside 3", "click on a place (grip): in front is the game (0x9d08c2), the overlay is shut"], game [], in front WokeActsGame 0x9d08c2 of process 13732
+  22.50  PASS the next click there is the game's again: ["press", "let go"]
+  22.72  PASS the wheel beside the places isn't ours: []
+  22.72    app: rig did moves: open=false active=false pinned=false hidden=false
+  22.87    app: rig over [1]
+  22.90    app: rig hover 1 true
+  23.02    app: rig click 1
+  23.02    app: rig pressed 1 at 200,250
+  23.08    app: rig over []
+  23.09    app: rig hover 1 false
+  23.09    app: rig over [1]
+  23.12    app: rig hover 1 true
+  23.20    app: rig over []
+  23.20    app: rig hover 1 false
+  23.20    app: rig over [1]
+  23.23    app: rig hover 1 true
+  23.33    app: rig over []
+  23.33    app: rig hover 1 false
+  23.33    app: rig over [1]
+  23.38    app: rig hover 1 true
+  23.45    app: rig let go outside 2
+  23.45    app: rig let go outside 3
+  23.45    app: rig dragged to 1000,550
+  23.45    app: rig let go 1
+  23.45    app: click on a place (grip): in front is the game (0x9d08c2), the overlay is shut
+  23.66  PASS a place dragged across the screen goes along to the end: app ["rig did moves: open=false active=false pinned=false hidden=false", "rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig over []", "rig hover 1 false", "rig over [1]", "rig hover 1 true", "rig over []", "rig hover 1 false", "rig over [1]", "rig hover 1 true", "rig over []", "rig hover 1 false", "rig over [1]", "rig hover 1 true", "rig let go outside 2", "rig let go outside 3", "rig dragged to 1000,550", "rig let go 1", "click on a place (grip): in front is the game (0x9d08c2), the overlay is shut"], game [], in front WokeActsGame 0x9d08c2 of process 13732
+  23.79    app: rig click 1
+  23.79    app: rig pressed 1 at 1110,610
+  23.85    app: rig let go outside 2
+  23.85    app: rig let go outside 3
+  23.85    app: rig dragged to 1000,550
+  23.85    app: rig let go 1
+  23.85    app: click on a place (grip): in front is the game (0x9d08c2), the overlay is shut
+  24.01  PASS and takes clicks where it is now: app ["rig click 1", "rig pressed 1 at 1110,610", "rig let go outside 2", "rig let go outside 3", "rig dragged to 1000,550", "rig let go 1", "click on a place (grip): in front is the game (0x9d08c2), the overlay is shut"], game []
+  24.01    app: rig did areas on: open=false active=false pinned=false hidden=false
+  24.01    app: rig hover 1 false
+  24.01    app: rig over []
+  24.28    app: rig over [2]
+  24.40    app: rig did takes on: open=false active=false pinned=false hidden=false
+  24.43    app: rig hover 2 true
+  24.58    app: rig click 2
+  24.58    app: rig pressed 2 at 200,400
+  24.64    app: rig let go outside 1
+  24.64    app: rig let go outside 3
+  24.64    app: rig let go 2
+  24.64    app: click on a place (item menu): in front is the game (0x9d08c2), the overlay is shut
+  24.80  PASS a place that starts taking clicks under a still mouse has the next one: app ["rig over [2]", "rig did takes on: open=false active=false pinned=false hidden=false", "rig hover 2 true", "rig click 2", "rig pressed 2 at 200,400", "rig let go outside 1", "rig let go outside 3", "rig let go 2", "click on a place (item menu): in front is the game (0x9d08c2), the overlay is shut"], game [], in front WokeActsGame 0x9d08c2 of process 13732
+  24.80    app: rig did areas on: open=false active=false pinned=false hidden=false
+  24.80    app: rig hover 2 false
+  24.95    app: rig over []
+  25.07    app: rig over [1]
+  25.08    app: rig hover 1 true
+  25.22    app: rig click 1
+  25.22    app: rig pressed 1 at 200,250
+  25.28    app: window kept up by: nothing
+  25.28    app: rig did areas off: open=false active=false pinned=false hidden=false
+  25.28    app: rig over []
+  25.28    app: rig let go outside 1
+  25.28    app: rig let go outside 2
+  25.28    app: rig let go outside 3
+  25.28    app: rig hover 1 false
+  25.28    app: rig hover 1 true
+  25.43    app: rig let go outside 2
+  25.43    app: rig let go outside 3
+  25.43    app: rig let go 1
+  25.43    app: click on a place (grip): in front is the game (0x9d08c2), the overlay is shut
+  25.94  PASS the place gone in the middle of a press leaves nothing behind: ["press", "let go"]
+  25.94    app: window kept up by: rig
+  25.94    app: rig did areas on: open=false active=false pinned=false hidden=false
+  26.09    app: window kept up by: nothing
+  26.09    app: rig did areas off: open=false active=false pinned=false hidden=false
+  26.24    app: rig did restore on: open=false active=false pinned=false hidden=false
+  26.51    app: rig did state: open=false active=false pinned=false hidden=false
+  26.66  ## end dock-mouse rested
+  26.68    app: window kept up by: rig
+  26.68    app: rig did areas on: open=false active=false pinned=false hidden=false
+  26.68    app: rig hover 1 true
+  26.95    app: rig did says /invite Someone: open=false active=false pinned=false hidden=false
+  27.41    app: rig over [1]
+  27.45    app: rig click 1
+  27.45    app: rig pressed 1 at 200,250
+  27.45    app: rig line 1 asked
+  27.45    app: rig line 1 sent
+  27.51    app: rig let go outside 2
+  27.51    app: rig let go outside 3
+  27.51    app: rig let go 1
+  27.51    app: click on a place (grip): in front is the game (0x9d08c2), the overlay is shut
+  28.57  PASS a click on a place that types a line: once, with the game in front all along: app ["rig did says /invite Someone: open=false active=false pinned=false hidden=false", "rig over [1]", "rig click 1", "rig pressed 1 at 200,250", "rig line 1 asked", "rig line 1 sent", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place (grip): in front is the game (0x9d08c2), the overlay is shut"], game ["+Enter", "-Enter", "+Ctrl", "+V", "paste[/invite Someone]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0x9d08c2 of process 13732
+  28.57  PASS no key stuck after a line asked for by a click: the game thinks [], Windows says []
+  28.57    app: rig did areas on: open=false active=false pinned=false hidden=false
+  28.96    app: rig over []
+  28.97    app: rig hover 1 false
+  30.72    app: nobody had the front, so the game was asked back: SetForegroundWindow returned true
+  30.72    app: hotkey F5
+  31.96  PASS nobody in front: F5 brings the game back and types its line once: app ["nobody had the front, so the game was asked back: SetForegroundWindow returned true", "hotkey F5"], game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0x9d08c2 of process 13732
+  31.96  PASS no key stuck after F5 with nobody in front: the game thinks [], Windows says []
+  31.96    app: rig did says /invite Someone: open=false active=false pinned=false hidden=false
+  33.76    app: rig over [1]
+  34.14    app: rig hover 1 true
+  34.14    app: rig click 1
+  34.14    app: rig pressed 1 at 200,250
+  34.14    app: rig line 2 asked
+  34.14    app: nobody had the front, so the game was asked back: SetForegroundWindow returned true
+  34.21    app: rig let go outside 2
+  34.21    app: rig let go outside 3
+  34.21    app: rig let go 1
+  34.21    app: click on a place (grip): in front is the game (0x9d08c2), the overlay is shut
+  34.30    app: rig line 2 sent
+  35.57  PASS nobody in front: a click on a place brings the game back and types its line once: app ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig line 2 asked", "nobody had the front, so the game was asked back: SetForegroundWindow returned true", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place (grip): in front is the game (0x9d08c2), the overlay is shut", "rig line 2 sent"], game ["+Enter", "-Enter", "+Ctrl", "+V", "paste[/invite Someone]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0x9d08c2 of process 13732
+  35.57  PASS no key stuck after a click on a place with nobody in front: the game thinks [], Windows says []
+  35.57    app: rig did areas on: open=false active=false pinned=false hidden=false
+  35.72    app: rig over []
+  35.72    app: rig hover 1 false
+  37.36    app: rig did chat hello: open=false active=false pinned=false hidden=false
+  37.70    app: nobody had the front, so the game was asked back: SetForegroundWindow returned false
+  37.70    app: dropped a chat command: the game didn't take the keyboard
+  37.70    app: rig dropped hello
+  37.70    app: rig why away
+  37.70    app: a note was shown
+  37.70    app: note: Not sent: "hello". The game wasn't in front, try again.
+  37.70    app: window kept up by: rig, dock
+  37.70    app: dock over the game: a note
+  37.73    app: overlay where {"areas":[],"words":[["Not sent: \"hello\". The game wasn't in front, try again.",[1096,1345,373,27]]]}
+  39.25  FAIL nobody in front: a line with no key or click behind it is dropped and told, and not typed later: app ["rig did chat hello: open=false active=false pinned=false hidden=false"], game ["press", "let go"], in front WokeActsGame 0x9d08c2 of process 13732
+  39.32  ## picture taken
+  40.87    app: rig did chat hello: open=false active=false pinned=false hidden=false
+  40.87    app: nobody had the front, so the game was asked back: SetForegroundWindow returned false
+  40.87    app: dropped a chat command: the game didn't take the keyboard
+  40.87    app: rig dropped hello
+  40.87    app: rig why away
+  40.87    app: a note was shown
+  40.87    app: note: Not sent: "hello". The game wasn't in front, try again.
+  41.02    app: nobody had the front, so the game was asked back: SetForegroundWindow returned true
+  41.02    app: hotkey F5
+  41.38    app: memory: spare parts given back in 0.8 ms, with 0 answers the page had read (0.0 MB)
+  42.26  PASS nobody in front: F5 still works after such a line, and types only its own: app ["rig did chat hello: open=false active=false pinned=false hidden=false", "nobody had the front, so the game was asked back: SetForegroundWindow returned false", "dropped a chat command: the game didn't take the keyboard", "rig dropped hello", "rig why away", "a note was shown", "note: Not sent: \"hello\". The game wasn't in front, try again.", "nobody had the front, so the game was asked back: SetForegroundWindow returned true", "hotkey F5", "memory: spare parts given back in 0.8 ms, with 0 answers the page had read (0.0 MB)"], game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0x9d08c2 of process 13732
+  42.26  PASS no key stuck after F5 after a refused line: the game thinks [], Windows says []
+  43.09    app: no event told who is in front: Other, the app had Seen { game: true, open: false, kept: false, typing: false }
+  43.09    app: another one in front: in front is another window (0xb5044a), the overlay is shut
+  43.09    app: rig focus game=false overlay=false
+  43.09    app: overlay where {"areas":[],"words":[]}
+  43.09    app: dock where {"areas":[],"words":[]}
+  43.45    app: rig did chat hello: open=false active=false pinned=false hidden=false
+  43.45    app: dropped a chat command: the game doesn't have the keyboard
+  43.45    app: rig dropped hello
+  43.45    app: rig why away
+  44.60  PASS another program in front: a line doesn't pull the game over it: app ["no event told who is in front: Other, the app had Seen { game: true, open: false, kept: false, typing: false }", "another one in front: in front is another window (0xb5044a), the overlay is shut", "rig focus game=false overlay=false", "overlay where {\"areas\":[],\"words\":[]}", "dock where {\"areas\":[],\"words\":[]}", "rig did chat hello: open=false active=false pinned=false hidden=false", "dropped a chat command: the game doesn't have the keyboard", "rig dropped hello", "rig why away"], game [], in front WokeActsOther 0xb5044a of process 13732
+  44.60    app: window kept up by: dock
+  44.60    app: rig did areas off: open=false active=false pinned=false hidden=false
+  44.75    app: rig did restore on: open=false active=false pinned=false hidden=false
+  45.02    app: another one in front: in front is the game (0x9d08c2), the overlay is shut
+  45.02    app: rig focus game=true overlay=false
+  45.02    app: dock where {"areas":[],"words":[]}
+  45.02    app: a note was shown
+  45.02    app: note: Not sent: "hello". The game wasn't in front, try again.
+  45.03    app: overlay where {"areas":[],"words":[["Not sent: \"hello\". The game wasn't in front, try again.",[1096,1345,373,27]]]}
+  53.03    app: dock over the game: put away
+  53.03    app: window kept up by: nothing
+  53.03    app: overlay where {"areas":[],"words":[]}
+  53.26    app: rig did state: open=false active=false pinned=false hidden=false
+  53.41  ## end dock-lines rested
+  53.74  ## left keys=[] clipboard=put back

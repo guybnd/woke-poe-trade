@@ -1,0 +1,198 @@
+   0.02  ## screen 2560 1440 144
+   0.86  screen 2560x1440, stand-in in front: true
+   0.86  ## app 26696 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke trades 1"
+   0.96    app: marks say {}
+   0.96    app: overlay where {"areas":[],"words":[]}
+   0.96    app: dock where {"areas":[],"words":[]}
+   0.96    app: filters where …\data\trade-live-poe1-71-97\user\Documents\My Games\Path of Exile
+   0.97    app: tools: nothing needs the page with no tool open
+   0.97    app: game: Woke trades 1
+   0.97    app: filters where …\data\trade-live-poe1-71-97\user\Documents\My Games\Path of Exile
+   0.97    app: filters where …\data\trade-live-poe1-71-97\user\Documents\My Games\Path of Exile
+   0.97    app: window kept up by: dock
+   0.97    app: dock over the game: whats-new, net-worth
+   0.97    app: another one in front: in front is the game (0x190094a), the overlay is shut
+   0.97    app: info [personal] stash reader on.
+   0.97    app: filters where …\data\trade-live-poe1-71-97\user\Documents\My Games\Path of Exile
+   0.97    app: info [game log] PoE 1: follows …\data\trade-live-poe1-71-97\Client1.txt from 468
+   0.97    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   0.98    app: data: read in 11.6 ms
+   1.00    app: overlay where {"areas":[["scroll",[904,61,689,773]],["filters",[928,68,641,691]],["name",[928,68,201,36]],["rarity",[1137,69,112,34]],["corrupted",[929,114,151,34]],["influence-0",[1089,114,135,34]],["num-12",[1114,159,91,23]],["word",[1126,156,15,29]],["less",[1143,155,18,31]],["box ",[1162,155,21,31]],["more",[1184,155,18,31]],["num-13",[1207,159,91,23]],["word",[1219,156,15,29]],["less",[1236,155,18,31]],["box ",[1255,155,21,31]],["more",[1277,155,18,31]],["num-14",[1300,159,90,23]],["word",[1312,156,14,29]],["less",[1328,155,18,31]],["box ",[1347,155,21,31]],["more",[1369,155,18,31]],["num-0",[1404,69,162,23]],["word",[1416,66,47,29]],["less",[1504,65,18,31]],["box ",[1523,65,21,31]],["more",[1545,65,18,31]],["num-6",[1404,97,162,23]],["word",[1416,94,53,29]],["swap",[1470,102,20,13]],["less",[1492,92,18,32]],["box ",[1511,93,33,31]],["more",[1545,92,18,32]],["num-11",[1404,125,162,23]],["word",[1416,122,66,29]],["less",[1492,120,18,32]],["box ",[1511,121,33,31]],["more",[1545,120,18,32]],["es",[930,210,298,45]],["base",[1236,210,331,45]],["row-1",[930,276,637,87]],["tier-1",[936,289,30,27]],["text",[1064,285,213,29]],["compared-1",[1290,292,41,21]],["worth-1",[1344,291,60,24]],["min-1",[1411,286,70,34]],["box min",[1411,287,70,31]],["max-1",[1484,286,70,34]],["box max",[1484,287,70,31]],["any-value-1",[1383,286,26,34]],["slider-1",[1009,334,346,13]],["Any",[1412,329,45,23]],["Near",[1457,329,51,23]],["Top",[1509,329,44,23]],["full-prefix",[1004,392,29,27]],["row-6",[929,420,639,38]],["tier-6",[938,425,30,27]],["words-6",[1101,424,309,30]],["row-5",[930,462,637,87]],["unfold-5",[936,475,62,27]],["tier-5",[1005,475,30,27]],["text",[1071,471,273,29]],["worth-5",[1344,477,60,24]],["min-5",[1411,472,70,34]],["box min",[1411,473,70,31]],["max-5",[1484,472,70,34]],["box max",[1484,473,70,31]],["any-value-5",[1383,472,26,34]],["slider-5",[1009,520,346,13]],["Any",[1412,515,45,23]],["Near",[1457,515,51,23]],["Top",[1509,515,44,23]],["full-suffix",[998,559,29,27]],["row-3",[930,591,637,109]],["unfold-3",[936,604,62,27]],["tier-3",[1005,604,30,27]],["text",[1035,600,309,58]],["worth-3",[1344,606,60,24]],["min-3",[1411,601,70,34]],["box min",[1411,602,70,31]],["max-3",[1484,601,70,34]],["box max",[1484,602,70,31]],["any-value-3",[1383,601,26,34]],["slider-3",[1003,671,358,13]],["Any",[1412,666,45,23]],["Near",[1457,666,51,23]],["Top",[1509,666,44,23]],["add-0",[920,704,551,45]],["box Add a mod to search for…",[968,708,464,41]],["new-group",[1481,712,95,32]],["all",[939,182,49,29]],["fold",[998,182,119,29]],["hidden",[1127,182,83,29]],["all-Base",[1220,184,54,24]],["all-Any",[1275,184,50,24]],["all-Near",[1326,184,60,24]],["all-Top",[1387,184,48,24]],["all-By value",[1436,184,109,24]],["search",[929,772,118,37]],["bulk",[1055,772,140,37]],["trade",[1476,773,92,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,825]],["edge-bottom",[900,843,697,7]],["corner",[1591,832,18,18]],["row-grip",[1218,1325,22,40]]],"words":[["Body Armour",[928,68,177,36]],["1",[1162,155,21,31]],["1",[1255,155,21,31]],["6",[1347,155,21,31]],["6",[1523,65,21,31]],["86",[1511,93,33,31]],["20",[1511,121,33,31]],["Energy Shield: #",[1070,285,201,29]],["1089",[1411,287,70,31]],["",[1484,287,70,31]],["#% increased Energy Shield",[1101,424,309,30]],["+# total maximum Life ",[1077,471,261,29]],["110",[1411,473,70,31]],["",[1484,473,70,31]],["+#% total Elemental Resistance ",[1041,600,297,58]],["31",[1411,602,70,31]],["",[1484,602,70,31]],["",[968,708,464,41]],["+1 hidden",[943,180,83,29]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   1.00    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+   1.00    app: ready
+   1.02    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.03    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   1.03    app: league: Testleague
+   1.09    app: asked: poe.ninja/poe1/api/economy/current/dense/overviews?league=Testleague&language=en
+   1.87  did front true
+   1.98    app: filters where …\data\trade-live-poe1-71-97\user\Documents\My Games\Path of Exile
+   2.57  did front true
+   2.57    app: hotkey Shift + Space
+   2.58    app: window kept up by: the open overlay
+   2.58    app: dock over the game: put away
+   2.58    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.61  did key 
+   2.61  did front false
+   3.37    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["tip All tools · 6 new",[111,275,206,48]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   3.50  did click 
+   3.53    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["woke-market-tracker",[131,304,382,63]],["woke-scarab-flip",[131,367,382,63]],["woke-disenchant",[131,430,382,63]],["woke-net-worth",[131,493,382,63]],["woke-soul-cores",[131,556,382,63]],["w9",[131,619,382,63]],["pin",[474,634,33,33]],["woke-wickerman",[131,682,382,63]],["w14",[131,745,382,63]],["pin",[474,760,33,33]],["woke-boss-runs",[131,808,382,63]],["w7",[131,871,382,63]],["pin",[474,886,33,33]],["woke-map-mods",[534,304,382,63]],["w21",[534,367,382,63]],["pin",[877,382,33,33]],["w20",[534,430,382,63]],["pin",[877,445,33,33]],["woke-atlas-strategies",[534,493,382,63]],["woke-mechanics",[534,556,382,63]],["woke-campaign",[937,304,382,63]],["woke-run-timer",[937,367,382,63]],["woke-lab",[937,430,382,63]],["woke-lab-gems",[937,493,382,63]],["woke-challenges",[937,556,382,63]],["woke-pob-builds",[1340,304,382,63]],["w19",[1340,367,382,63]],["pin",[1683,382,33,33]],["w18",[1340,430,382,63]],["pin",[1683,445,33,33]],["w12",[1340,493,382,63]],["pin",[1683,508,33,33]],["w15",[1340,556,382,63]],["pin",[1683,571,33,33]],["w6",[1340,619,382,63]],["pin",[1683,634,33,33]],["w16",[1340,682,382,63]],["pin",[1683,697,33,33]]],"words":[["",[183,187,1924,36]],["Market",[196,313,87,44]],["Flips",[196,376,56,44]],["Disenchant",[196,439,135,44]],["Net worth",[196,502,128,44]],["Soul cores",[196,565,123,44]],["Sessions",[196,628,99,44]],["Wickerman",[196,691,138,44]],["Scrying",[196,754,89,44]],["Boss runs",[196,817,116,44]],["Stacked decks",[196,880,168,44]],["Map mods",[599,313,128,44]],["Essence scan",[599,376,153,44]],["Loot filter",[599,439,120,44]],["Atlas strategies",[599,502,183,44]],["League mechanics",[599,565,219,44]],["Campaign",[1002,313,122,44]],["Run timer",[1002,376,123,44]],["Labyrinth",[1002,439,116,44]],["Lab gems",[1002,502,113,44]],["Challenges",[1002,565,129,44]],["PoB builds",[1405,313,126,44]],["Trade searches",[1405,376,179,44]],["Trades",[1405,439,80,44]],["Jewel searcher",[1405,502,176,44]],["Watcher's Eye finder",[1405,565,248,44]],["Regex library",[1405,628,158,44]],["Craft",[1405,691,60,44]]]}
+   3.56    app: overlay where {"areas":[["popup",[107,151,2040,876]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["woke-market-tracker",[131,304,382,63]],["woke-scarab-flip",[131,367,382,63]],["woke-disenchant",[131,430,382,63]],["woke-net-worth",[131,493,382,63]],["woke-soul-cores",[131,556,382,63]],["w9",[131,619,382,63]],["pin",[474,634,33,33]],["woke-wickerman",[131,682,382,63]],["w14",[131,745,382,63]],["pin",[474,760,33,33]],["woke-boss-runs",[131,808,382,63]],["w7",[131,871,382,63]],["pin",[474,886,33,33]],["woke-map-mods",[534,304,382,63]],["w21",[534,367,382,63]],["pin",[877,382,33,33]],["w20",[534,430,382,63]],["pin",[877,445,33,33]],["woke-atlas-strategies",[534,493,382,63]],["woke-mechanics",[534,556,382,63]],["woke-campaign",[937,304,382,63]],["woke-run-timer",[937,367,382,63]],["woke-lab",[937,430,382,63]],["woke-lab-gems",[937,493,382,63]],["woke-challenges",[937,556,382,63]],["woke-pob-builds",[1340,304,382,63]],["w19",[1340,367,382,63]],["pin",[1683,382,33,33]],["w18",[1340,430,382,63]],["pin",[1683,445,33,33]],["w12",[1340,493,382,63]],["pin",[1683,508,33,33]],["w15",[1340,556,382,63]],["pin",[1683,571,33,33]],["w6",[1340,619,382,63]],["pin",[1683,634,33,33]],["w16",[1340,682,382,63]],["pin",[1683,697,33,33]]],"words":[["",[183,187,1924,36]],["Market",[196,313,87,44]],["Flips",[196,376,56,44]],["Disenchant",[196,439,135,44]],["Net worth",[196,502,128,44]],["Soul cores",[196,565,123,44]],["Sessions",[196,628,99,44]],["Wickerman",[196,691,138,44]],["Scrying",[196,754,89,44]],["Boss runs",[196,817,116,44]],["Stacked decks",[196,880,168,44]],["Map mods",[599,313,128,44]],["Essence scan",[599,376,153,44]],["Loot filter",[599,439,120,44]],["Atlas strategies",[599,502,183,44]],["League mechanics",[599,565,219,44]],["Campaign",[1002,313,122,44]],["Run timer",[1002,376,123,44]],["Labyrinth",[1002,439,116,44]],["Lab gems",[1002,502,113,44]],["Challenges",[1002,565,129,44]],["PoB builds",[1405,313,126,44]],["Trade searches",[1405,376,179,44]],["Trades",[1405,439,80,44]],["Jewel searcher",[1405,502,176,44]],["Watcher's Eye finder",[1405,565,248,44]],["Regex library",[1405,628,158,44]],["Craft",[1405,691,60,44]]]}
+   3.59    app: overlay where {"areas":[["popup",[107,151,2040,876]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["woke-market-tracker",[131,304,382,63]],["woke-disenchant",[131,367,382,63]],["woke-net-worth",[131,430,382,63]],["w7",[131,493,382,63]],["pin",[474,508,33,33]],["w20",[534,304,382,63]],["pin",[877,319,33,33]],["woke-atlas-strategies",[534,367,382,63]],["woke-run-timer",[937,304,382,63]],["woke-lab",[937,367,382,63]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]],["w18",[1340,367,382,63]],["pin",[1683,382,33,33]],["w15",[1340,430,382,63]],["pin",[1683,445,33,33]],["w16",[1340,493,382,63]],["pin",[1683,508,33,33]]],"words":[["t",[183,187,1924,36]],["Market",[196,313,87,44]],["Disenchant",[196,376,135,44]],["Net worth",[196,439,128,44]],["Stacked decks",[196,502,168,44]],["Loot filter",[599,313,120,44]],["Atlas strategies",[599,376,183,44]],["Run timer",[1002,313,123,44]],["Labyrinth",[1002,376,116,44]],["Trade searches",[1405,313,179,44]],["Trades",[1405,376,80,44]],["Watcher's Eye finder",[1405,439,248,44]],["Craft",[1405,502,60,44]]]}
+   3.60    app: overlay where {"areas":[["popup",[107,151,2040,498]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["woke-market-tracker",[131,304,382,63]],["woke-disenchant",[131,367,382,63]],["woke-net-worth",[131,430,382,63]],["w7",[131,493,382,63]],["pin",[474,508,33,33]],["w20",[534,304,382,63]],["pin",[877,319,33,33]],["woke-atlas-strategies",[534,367,382,63]],["woke-run-timer",[937,304,382,63]],["woke-lab",[937,367,382,63]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]],["w18",[1340,367,382,63]],["pin",[1683,382,33,33]],["w15",[1340,430,382,63]],["pin",[1683,445,33,33]],["w16",[1340,493,382,63]],["pin",[1683,508,33,33]]],"words":[["t",[183,187,1924,36]],["Market",[196,313,87,44]],["Disenchant",[196,376,135,44]],["Net worth",[196,439,128,44]],["Stacked decks",[196,502,168,44]],["Loot filter",[599,313,120,44]],["Atlas strategies",[599,376,183,44]],["Run timer",[1002,313,123,44]],["Labyrinth",[1002,376,116,44]],["Trade searches",[1405,313,179,44]],["Trades",[1405,376,80,44]],["Watcher's Eye finder",[1405,439,248,44]],["Craft",[1405,502,60,44]]]}
+   3.62    app: overlay where {"areas":[["popup",[107,151,2040,498]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["price-0",[131,293,1992,48]],["price-1",[131,341,1992,48]],["price-2",[131,389,1992,48]],["price-3",[131,437,1992,48]],["price-4",[131,485,1992,48]],["woke-atlas-strategies",[534,609,382,63]],["w19",[1340,609,382,63]],["pin",[1683,624,33,33]],["w18",[1340,672,382,63]],["pin",[1683,687,33,33]]],"words":[["tr",[183,187,1924,36]],["Strand Map",[184,493,102,32]],["Atlas strategies",[599,618,183,44]],["Trade searches",[1405,618,179,44]],["Trades",[1405,681,80,44]]]}
+   3.65    app: overlay where {"areas":[["popup",[107,151,2040,677]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["price-0",[131,293,1992,48]],["price-1",[131,341,1992,48]],["price-2",[131,389,1992,48]],["price-3",[131,437,1992,48]],["price-4",[131,485,1992,48]],["woke-atlas-strategies",[534,609,382,63]],["w19",[1340,609,382,63]],["pin",[1683,624,33,33]],["w18",[1340,672,382,63]],["pin",[1683,687,33,33]]],"words":[["tr",[183,187,1924,36]],["Strand Map",[184,493,102,32]],["Atlas strategies",[599,618,183,44]],["Trade searches",[1405,618,179,44]],["Trades",[1405,681,80,44]]]}
+   3.65    app: overlay where {"areas":[["popup",[107,151,2040,677]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["price-0",[131,293,1992,48]],["price-1",[131,341,1992,48]],["price-2",[131,389,1992,48]],["woke-atlas-strategies",[534,513,382,63]],["w19",[1340,513,382,63]],["pin",[1683,528,33,33]],["w18",[1340,576,382,63]],["pin",[1683,591,33,33]]],"words":[["tra",[183,187,1924,36]],["Strand Map",[184,397,102,32]],["Atlas strategies",[599,522,183,44]],["Trade searches",[1405,522,179,44]],["Trades",[1405,585,80,44]]]}
+   3.65    app: overlay where {"areas":[["popup",[107,151,2040,581]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["price-0",[131,293,1992,48]],["price-1",[131,341,1992,48]],["price-2",[131,389,1992,48]],["woke-atlas-strategies",[534,513,382,63]],["w19",[1340,513,382,63]],["pin",[1683,528,33,33]],["w18",[1340,576,382,63]],["pin",[1683,591,33,33]]],"words":[["tra",[183,187,1924,36]],["Strand Map",[184,397,102,32]],["Atlas strategies",[599,522,183,44]],["Trade searches",[1405,522,179,44]],["Trades",[1405,585,80,44]]]}
+   3.68    app: overlay where {"areas":[["popup",[107,151,2040,581]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]],["w18",[1340,367,382,63]],["pin",[1683,382,33,33]]],"words":[["trad",[183,187,1924,36]],["Trade searches",[1405,313,179,44]],["Trades",[1405,376,80,44]]]}
+   3.71    app: overlay where {"areas":[["popup",[107,151,2040,372]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]],["w18",[1340,367,382,63]],["pin",[1683,382,33,33]]],"words":[["trad",[183,187,1924,36]],["Trade searches",[1405,313,179,44]],["Trades",[1405,376,80,44]]]}
+   3.71    app: overlay where {"areas":[["popup",[107,151,2040,372]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]],["w18",[1340,367,382,63]],["pin",[1683,382,33,33]]],"words":[["trade",[183,187,1924,36]],["Trade searches",[1405,313,179,44]],["Trades",[1405,376,80,44]]]}
+   3.75    app: overlay where {"areas":[["popup",[107,151,2040,372]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]],["w18",[1340,367,382,63]],["pin",[1683,382,33,33]]],"words":[["trade ",[183,187,1924,36]],["Trade searches",[1405,313,179,44]],["Trades",[1405,376,80,44]]]}
+   3.77    app: overlay where {"areas":[["popup",[107,151,2040,372]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]]],"words":[["trade s",[183,187,1924,36]],["Trade searches",[1405,313,179,44]]]}
+   3.78    app: overlay where {"areas":[["popup",[107,151,2040,309]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]]],"words":[["trade s",[183,187,1924,36]],["Trade searches",[1405,313,179,44]]]}
+   3.81    app: overlay where {"areas":[["popup",[107,151,2040,309]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]]],"words":[["trade se",[183,187,1924,36]],["Trade searches",[1405,313,179,44]]]}
+   3.84    app: overlay where {"areas":[["popup",[107,151,2040,309]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]]],"words":[["trade sea",[183,187,1924,36]],["Trade searches",[1405,313,179,44]]]}
+   3.87    app: overlay where {"areas":[["popup",[107,151,2040,309]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]]],"words":[["trade sear",[183,187,1924,36]],["Trade searches",[1405,313,179,44]]]}
+   3.90    app: overlay where {"areas":[["popup",[107,151,2040,309]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]]],"words":[["trade searc",[183,187,1924,36]],["Trade searches",[1405,313,179,44]]]}
+   3.93    app: overlay where {"areas":[["popup",[107,151,2040,309]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]]],"words":[["trade search",[183,187,1924,36]],["Trade searches",[1405,313,179,44]]]}
+   3.96    app: overlay where {"areas":[["popup",[107,151,2040,309]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]]],"words":[["trade searche",[183,187,1924,36]],["Trade searches",[1405,313,179,44]]]}
+   3.99    app: overlay where {"areas":[["popup",[107,151,2040,309]],["row-grip",[1218,1325,22,40]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w19",[1340,304,382,63]],["pin",[1683,319,33,33]]],"words":[["trade searches",[183,187,1924,36]],["Trade searches",[1405,313,179,44]]]}
+   4.02  did type 
+   4.38    app: filters where …\data\trade-live-poe1-71-97\user\Documents\My Games\Path of Exile
+   4.39    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["tool-19",[11,694,79,79]],["grip",[11,780,79,33]],["row-grip",[1218,1325,22,40]],["woke-trade-searches",[103,116,819,324]],["filter",[118,170,789,51]],["box Filter every folder by name, tag…",[162,183,724,28]],["all",[123,226,237,38]],["pinned",[123,265,237,38]],["recent",[123,304,237,38]],["live",[123,343,237,38]],["new-folder",[123,382,237,38]],["list",[366,254,541,171]],["saved-rows",[366,254,541,86]],["saved-10",[366,254,541,42]],["name",[442,261,275,28]],["pin",[781,261,27,27]],["rename",[811,261,27,27]],["remove",[841,261,27,27]],["open-outside",[872,261,27,27]],["saved-9",[366,297,541,42]],["name",[442,304,275,28]],["pin",[781,304,27,27]],["rename",[811,304,27,27]],["remove",[841,304,27,27]],["open-outside",[872,304,27,27]],["title",[103,116,819,54]],["window-keys",[728,124,32,32]],["sort",[768,126,27,27]],["settings",[803,125,30,30]],["small",[841,125,30,30]],["close",[879,125,30,30]]],"words":[["",[162,183,724,28]],["All",[169,231,26,28]],["Pinned",[169,270,59,28]],["Recently opened",[169,309,134,28]],["Live searches",[169,348,107,28]],["At the trade site",[442,261,275,28]],["Live one",[442,304,275,28]]]}
+   4.42  did key 
+   4.93  did click 
+   4.94    app: filters where …\data\trade-live-poe1-71-97\user\Documents\My Games\Path of Exile
+   4.94    app: tools: a window for sites opens, without today's page
+   4.94    app: tools: none open, the browser window waits
+   4.95    app: the trade site in a tool: the last sign-out isn't finished
+   4.95    app: This start has saved answers, so no browser opens on pathofexile.com.
+   4.95    app: a site lost the keyboard: 1
+   4.95    app: a site lost the keyboard: 1
+   4.96    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["tool-19",[11,694,79,79]],["grip",[11,780,79,33]],["row-grip",[1218,1325,22,40]],["woke-trade-searches",[103,116,819,324]],["filter",[118,170,789,51]],["box Filter every folder by name, tag…",[162,183,724,28]],["all",[123,226,237,38]],["pinned",[123,265,237,38]],["recent",[123,304,237,38]],["live",[123,343,237,38]],["new-folder",[123,382,237,38]],["list",[366,254,541,171]],["saved-rows",[366,254,541,86]],["saved-10",[366,254,541,42]],["name",[442,261,275,28]],["pin",[781,261,27,27]],["rename",[811,261,27,27]],["remove",[841,261,27,27]],["open-outside",[872,261,27,27]],["saved-9",[366,297,541,42]],["name",[442,304,275,28]],["pin",[781,304,27,27]],["rename",[811,304,27,27]],["remove",[841,304,27,27]],["open-outside",[872,304,27,27]],["title",[103,116,819,54]],["window-keys",[728,124,32,32]],["sort",[768,126,27,27]],["settings",[803,125,30,30]],["small",[841,125,30,30]],["close",[879,125,30,30]],["note",[308,446,409,43]]],"words":[["",[162,183,724,28]],["All",[169,231,26,28]],["Pinned",[169,270,59,28]],["Recently opened",[169,309,134,28]],["Live searches",[169,348,107,28]],["At the trade site",[442,261,275,28]],["Live one",[442,304,275,28]],["The live search stopped. Open it again from the list.",[324,455,377,25]]]}
+   9.95    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["tool-19",[11,694,79,79]],["grip",[11,780,79,33]],["row-grip",[1218,1325,22,40]],["woke-trade-searches",[103,116,819,324]],["filter",[118,170,789,51]],["box Filter every folder by name, tag…",[162,183,724,28]],["all",[123,226,237,38]],["pinned",[123,265,237,38]],["recent",[123,304,237,38]],["live",[123,343,237,38]],["new-folder",[123,382,237,38]],["list",[366,254,541,171]],["saved-rows",[366,254,541,86]],["saved-10",[366,254,541,42]],["name",[442,261,275,28]],["pin",[781,261,27,27]],["rename",[811,261,27,27]],["remove",[841,261,27,27]],["open-outside",[872,261,27,27]],["saved-9",[366,297,541,42]],["name",[442,304,275,28]],["pin",[781,304,27,27]],["rename",[811,304,27,27]],["remove",[841,304,27,27]],["open-outside",[872,304,27,27]],["title",[103,116,819,54]],["window-keys",[728,124,32,32]],["sort",[768,126,27,27]],["settings",[803,125,30,30]],["small",[841,125,30,30]],["close",[879,125,30,30]]],"words":[["",[162,183,724,28]],["All",[169,231,26,28]],["Pinned",[169,270,59,28]],["Recently opened",[169,309,134,28]],["Live searches",[169,348,107,28]],["At the trade site",[442,261,275,28]],["Live one",[442,304,275,28]]]}
+  11.30  ## picture taken
+  11.43  did click 
+  11.43    app: filters where …\data\trade-live-poe1-71-97\user\Documents\My Games\Path of Exile
+  11.45    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["tool-19",[11,694,79,79]],["grip",[11,780,79,33]],["row-grip",[1218,1325,22,40]],["woke-trade-searches",[103,116,2355,1078]],["filter",[118,170,788,51]],["box Filter every folder by name, tag…",[162,183,723,28]],["all",[123,226,237,38]],["pinned",[123,265,237,38]],["recent",[123,304,237,38]],["live",[123,343,237,38]],["new-folder",[123,382,237,38]],["list",[366,254,540,925]],["saved-rows",[366,254,540,86]],["saved-9",[366,254,540,42]],["name",[442,261,274,28]],["pin",[780,261,27,27]],["rename",[810,261,27,27]],["remove",[840,261,27,27]],["open-outside",[871,261,27,27]],["saved-10",[366,297,540,42]],["name",[442,304,274,28]],["pin",[780,304,27,27]],["rename",[810,304,27,27]],["remove",[840,304,27,27]],["open-outside",[871,304,27,27]],["beside",[907,170,1536,1009]],["site-back",[921,178,27,27]],["site-forward",[953,178,27,27]],["site-reload",[985,178,27,27]],["site-out",[2294,178,27,27]],["site-ping",[2327,179,69,25]],["site-close",[2402,178,27,27]],["title",[103,116,2355,54]],["window-keys",[2264,124,32,32]],["sort",[2304,126,27,27]],["settings",[2339,125,30,30]],["small",[2377,125,30,30]],["close",[2415,125,30,30]]],"words":[["",[162,183,723,28]],["All",[169,231,26,28]],["Pinned",[169,270,59,28]],["Recently opened",[169,309,134,28]],["Live searches",[169,348,107,28]],["Live one",[442,261,274,28]],["At the trade site",[442,304,274,28]]]}
+  11.48    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["tool-19",[11,694,79,79]],["grip",[11,780,79,33]],["row-grip",[1192,1325,22,40]],["woke-trade-searches",[103,116,2355,1078]],["filter",[118,170,788,51]],["box Filter every folder by name, tag…",[162,183,723,28]],["all",[123,226,237,38]],["pinned",[123,265,237,38]],["recent",[123,304,237,38]],["live",[123,343,237,38]],["new-folder",[123,382,237,38]],["list",[366,254,540,925]],["saved-rows",[366,254,540,86]],["saved-9",[366,254,540,42]],["name",[442,261,274,28]],["pin",[780,261,27,27]],["rename",[810,261,27,27]],["remove",[840,261,27,27]],["open-outside",[871,261,27,27]],["saved-10",[366,297,540,42]],["name",[442,304,274,28]],["pin",[780,304,27,27]],["rename",[810,304,27,27]],["remove",[840,304,27,27]],["open-outside",[871,304,27,27]],["beside",[907,170,1536,1009]],["site-back",[921,178,27,27]],["site-forward",[953,178,27,27]],["site-reload",[985,178,27,27]],["site-out",[2294,178,27,27]],["site-ping",[2327,179,69,25]],["site-close",[2402,178,27,27]],["title",[103,116,2355,54]],["window-keys",[2264,124,32,32]],["sort",[2304,126,27,27]],["settings",[2339,125,30,30]],["small",[2377,125,30,30]],["close",[2415,125,30,30]]],"words":[["",[162,183,723,28]],["All",[169,231,26,28]],["Pinned",[169,270,59,28]],["Recently opened",[169,309,134,28]],["Live searches",[169,348,107,28]],["Live one",[442,261,274,28]],["At the trade site",[442,304,274,28]]]}
+  11.48    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon trade-live",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]]],"words":[]}
+  11.62    app: tools: its browser is up after 183 ms, 7 of them for the engine
+  12.46    app: a site in a native window: the overlay is open, 0 parts lie over it, the page's own tools rest, its middle is the browser window's (Chrome_RenderWidgetHostHWND); the browser window is shown, over the overlay, at 0,0 2560x1440
+  15.25  did shot 0 0
+  15.38  did click 
+  15.40    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1192,1325,22,40]]],"words":[]}
+  15.70  did move 
+  15.70  did front false
+  15.70    app: the overlay is shut by overlay.rs:1061
+  15.70    app: window kept up by: dock
+  15.70    app: dock over the game: whats-new, trade-live, net-worth
+  15.71    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]]],"words":[]}
+  15.71    app: tools: none open, the browser window rests
+  15.71    app: another one in front: in front is the game (0x190094a), the overlay is shut
+  15.74  did key 
+  15.74  did front true
+  16.03    app: a window's pictures: read ahead in 1.2 ms
+  16.06  did sound 0
+  16.27  did sound 0
+  16.48  did sound 0
+  16.69  did sound 0
+  16.91  did sound 0
+  17.12  did sound 0
+  17.33  did sound 0
+  17.46    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1555,1283,30,30]]],"words":[["Tabula Rasa Simple Robe · 5 chaos",[1262,1284,248,27]]]}
+  17.46    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon trade-live",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1555,1283,30,30]]],"words":[]}
+  17.54  did sound 0
+  17.76  did sound 0
+  17.98  did sound 105
+  18.19  did sound 105
+  18.41  did sound 7
+  18.62  did sound 0
+  18.83  did sound 0
+  19.05  did sound 0
+  19.26  did sound 0
+  19.47  did sound 0
+  19.68  did sound 0
+  19.90  did sound 0
+  20.11  did sound 0
+  20.32  did sound 0
+  20.54  did sound 0
+  20.75  did sound 0
+  20.96  did sound 0
+  21.17  did sound 0
+  21.38  did sound 0
+  21.60  did sound 0
+  21.81  did sound 0
+  22.02  did sound 0
+  22.23  did sound 0
+  22.45  did sound 0
+  22.66  did sound 0
+  22.87  did sound 0
+  23.09  did sound 0
+  23.30  did sound 0
+  23.52  did sound 0
+  23.72    app: memory: spare parts given back in 0.3 ms, with 0 answers the page had read (0.0 MB)
+  23.73  did sound 0
+  23.95  did sound 0
+  24.16  did sound 0
+  24.37  did sound 0
+  24.58  did sound 0
+  24.79  did sound 0
+  25.00  did sound 0
+  25.21  did sound 0
+  25.42  did sound 0
+  25.64  did sound 0
+  25.85  did sound 0
+  26.06  did sound 0
+  26.27  did sound 0
+  26.49  did sound 0
+  26.70  did sound 0
+  26.91  did sound 0
+  27.12  did sound 0
+  27.34  did sound 0
+  27.81  did move 
+  27.87    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1555,1283,30,30]],["pin",[1660,1104,29,21]],["new-results",[1298,1141,22,22]],["listed",[1330,1140,84,24]],["result-0",[1329,1170,195,27]],["result-1",[1329,1202,65,27]],["cue-whisper",[1297,1236,77,27]],["ping",[1606,1237,74,24]],["open",[1281,1272,416,37]]],"words":[["Tabula Rasa Simple Robe · 5 chaos",[1262,1284,248,27]],["Live one",[1468,1101,77,27]],["Tabula Rasa Simple Robe",[1329,1170,195,27]],["Old ring",[1329,1202,65,27]]]}
+  27.87    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon trade-live",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1555,1283,30,30]],["card trade-live",[1273,1088,432,229]]],"words":[]}
+  28.39  did shot 0 0
+  28.46  did move 
+  28.65    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1555,1283,30,30]]],"words":[["Tabula Rasa Simple Robe · 5 chaos",[1262,1284,248,27]]]}
+  28.65    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon trade-live",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1555,1283,30,30]]],"words":[]}
+  29.19  did move 
+  29.28    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1555,1283,30,30]],["pin",[1660,1106,29,21]],["seen",[1298,1142,73,24]],["listed",[1381,1142,84,24]],["result-0",[1329,1171,195,27]],["result-1",[1329,1202,65,27]],["cue-whisper",[1297,1236,77,27]],["ping",[1606,1237,74,24]],["open",[1281,1272,416,37]]],"words":[["Tabula Rasa Simple Robe · 5 chaos",[1262,1284,248,27]],["Live one",[1468,1103,77,27]],["Tabula Rasa Simple Robe",[1329,1171,195,27]],["Old ring",[1329,1202,65,27]]]}
+  29.28    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon trade-live",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1555,1283,30,30]],["card trade-live",[1273,1090,432,227]]],"words":[]}
+  29.81    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1555,1283,30,30]],["own-0",[1286,904,357,38]],["own-1",[1286,942,357,38]],["own-2",[1286,980,357,38]],["own-3",[1286,1018,357,38]],["pin-card",[1286,1056,357,38]],["open-window",[1286,1094,357,38]],["dismiss-0",[1292,1179,97,32]],["dismiss-1",[1396,1179,76,32]],["dismiss-2",[1479,1179,75,32]],["dismiss-3",[1561,1179,76,32]],["peeks",[1286,1228,357,38]],["off",[1286,1266,357,38]]],"words":[["Tabula Rasa Simple Robe · 5 chaos",[1262,1284,248,27]],["Stop live search",[1330,909,302,27]],["Mark results as seen",[1330,947,302,27]],["Beep on new results",[1330,985,277,27]],["Open in your browser",[1330,1023,302,27]],["Pin card on screen",[1330,1061,302,27]],["Open Live search",[1330,1099,302,27]],["No pop-ups from this",[1330,1233,302,27]],["Turn off Trade searches",[1330,1271,302,27]]]}
+  29.81    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon trade-live",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1555,1283,30,30]],["menu trade-live",[1273,891,383,426]]],"words":[]}
+  29.83  did right 
+  29.94  did click 
+  29.94    app: click on a place (menu trade-live): in front is the game (0x190094a), the overlay is shut
+  29.94    app: a site lost the keyboard: 1
+  29.99    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]]],"words":[]}
+  29.99    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon net-worth",[1273,1325,43,43]]],"words":[]}
+  30.12    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+  30.12    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+  33.31  did move 
+  33.37  did move 
+  33.37  did up 
+  33.38  did up 
+  33.38  did up 
+  33.38  did front true
+  33.38    app: hotkey Shift + Space
+  33.39    app: keys that nobody held any more counted as down, put right: 0x20
+  33.39    app: window kept up by: the open overlay
+  33.39    app: dock over the game: put away
+  33.39    app: a browser window lay under the overlay, and goes over it
+  33.41    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+  33.42  did key 
+  33.42  did front false
+  33.44    app: the overlay is open, the mouse is on it
+  33.73  did front false
+  33.73    app: the overlay is shut by overlay.rs:1061
+  33.73    app: window kept up by: dock
+  33.73    app: dock over the game: whats-new, net-worth
+  33.74    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+  33.74    app: another one in front: in front is the game (0x190094a), the overlay is shut
+  33.77  did key 
+  33.77  did front true
+  33.84  did move 
+  33.84  did got 
+  33.84  did front true
+  34.16  ## left keys=[] clipboard=untouched
