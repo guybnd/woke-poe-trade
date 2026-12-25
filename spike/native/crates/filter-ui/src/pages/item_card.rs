@@ -222,7 +222,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
         .on_click({ let l = look_open.clone(); move |_, _, cx| l.update(cx, |l, cx| { *l = !*l; cx.notify() }) }));
     let reset = {
         let put = put.clone();
-        icon_button("reset", '\u{f0e2}', "Let the price decide again: clears your Show it, price, price bias, stack floor and look").when(!custom, |d| d.opacity(0.4)).when(custom, |d| d.on_click(move |_, _, cx| put(&|e| *e = ItemEdit::default(), cx)))
+        icon_button("reset", '\u{f0e2}', "Let the price decide again: clears your Show it, price, price bias, stack floor and look").when(!custom, |d| d.opacity(0.4).cursor_default()).when(custom, |d| d.on_click(move |_, _, cx| put(&|e| *e = ItemEdit::default(), cx)))
     };
     let bias_part = bias_on.then(|| {
         let moved = pct != 100.;

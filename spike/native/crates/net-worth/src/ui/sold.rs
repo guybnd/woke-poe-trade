@@ -2,6 +2,7 @@
 use super::NetWorthWindow;
 use super::bits::*;
 use super::parts::{cue, foot, progress, read_age};
+use crate::away::Away;
 use crate::feature::Do;
 use crate::item::is_unique;
 use crate::kinds;
@@ -116,7 +117,7 @@ pub fn sale_line(ui: &Ui, l: SaleLine, w: &mut Window, cx: &mut App) -> AnyEleme
 // ---- the Sales view ----
 
 /// What the list is made from; the minute, so that Today turns over at midnight.
-type SoldKey = (Same<Vec<Sale>>, Same<sale::Rates>, Same<Vec<Option<f64>>>, Same<LineOut>, Range, (Option<Kind>, String, bool), sale::Sort, i64);
+type SoldKey = (Same<Away<Sale>>, Same<sale::Rates>, Same<Vec<Option<f64>>>, Same<LineOut>, Range, (Option<Kind>, String, bool), sale::Sort, i64);
 /// The sales of a range. Rows are places in `sales.list`.
 pub struct Cut { pub sum: sale::Totals, pub out: usize, pub kinds: Vec<(sale::KindRow, String, String)>, pub rows: Vec<usize> }
 pub struct SoldList { pub table: Table, pub find: Entity<Field>, kind: Option<Kind>, changed: bool, cut: Memo<SoldKey, Cut> }

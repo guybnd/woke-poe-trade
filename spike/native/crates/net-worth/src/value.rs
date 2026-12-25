@@ -1,6 +1,7 @@
 //! What a stash is worth: one row for the same thing in any tab, and what each
 //! tab holds. Both in one go; today's app counts it twice. Ported from
 //! net-worth/valuation.ts (valueStash) and ledger.ts (valueByTab).
+use crate::away::{Away, Weigh};
 use crate::guard::{Guard, Why, count};
 use crate::item::Item;
 use crate::prefs::{Prefs, named};
@@ -26,7 +27,9 @@ pub struct Tab {
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Stash { pub league: String, pub account: String, /** Tabs the reader can't read. */ pub skipped: Option<f64>, pub tabs: Vec<Tab> }
+pub struct Stash { pub league: String, pub account: String, /** Tabs the reader can't read. */ pub skipped: Option<f64>, pub tabs: Away<Tab> }
+impl Weigh for Tab { fn weigh(&self) -> usize { self.items.len() } }
+impl Weigh for Line {}
 impl Stash { pub fn items(&self) -> Vec<&Item> { self.tabs.iter().flat_map(|t| &t.items).collect() } }
 
 /// Shown dimmed, outside every sum.
@@ -69,11 +72,11 @@ pub struct Worth {
     pub chaos: f64,
     pub by_category: [f64; 5],
     /// Dearest first.
-    pub lines: Vec<Line>,
+    pub lines: Away<Line>,
     /// How many items have none (rares, what poe.ninja doesn't list).
     pub unpriced: usize,
-    pub unpriced_lines: Vec<Line>,
-    pub ignored_lines: Vec<Line>,
+    pub unpriced_lines: Away<Line>,
+    pub ignored_lines: Away<Line>,
     /// Unidentified uniques, from the key older reads had them by.
     pub moved: Vec<Moved>,
     /// What each tab holds, in the stash's order.
@@ -121,7 +124,7 @@ pub fn worth(stash: &Stash, prices: &mut Prices, prefs: &Prefs, guard: Guard, po
         out.chaos += l.chaos;
     }
     let [lines, unpriced, ignored] = by.map(|m| { let mut l: Vec<Line> = m.into_values().collect(); l.sort_by(dearest); l });
-    (out.lines, out.unpriced_lines, out.ignored_lines) = (lines, unpriced, ignored);
+    (out.lines, out.unpriced_lines, out.ignored_lines) = (lines.into(), unpriced.into(), ignored.into());
     out.moved = moved.into_iter().map(|((from, to), count)| Moved { from, to, count }).collect();
     out
 }

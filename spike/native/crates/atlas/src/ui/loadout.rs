@@ -221,7 +221,7 @@ impl Loadout {
         if let Some((name, text)) = &self.adding {
             let line = |f: &Entity<Field>, w: &Window, cx: &App| well(f.read(cx).is_focused(w)).flex().flex_1().min_w_0().items_center().h(tall(24.)).px(px(8.)).child(div().flex_1().min_w_0().child(f.clone()));
             let off = trim(text.read(cx).text()).is_empty();
-            out = out.child(div().placed("new-regex").flex().flex_col().gap(px(4.)).child(div().flex().child(line(name, w, cx))).child(div().flex().gap(px(4.)).child(line(text, w, cx).mono(SM)).child(primary("regex-go").h(tall(24.)).when(off, |d| d.opacity(0.5)).child("Add").on_click(cx.listener(|this, _, _, cx| this.add_regex(cx))))))
+            out = out.child(div().placed("new-regex").flex().flex_col().gap(px(4.)).child(div().flex().child(line(name, w, cx))).child(div().flex().gap(px(4.)).child(line(text, w, cx).mono(SM)).child(primary("regex-go").h(tall(24.)).when(off, |d| d.opacity(0.5).cursor_default()).child("Add").on_click(cx.listener(|this, _, _, cx| this.add_regex(cx))))))
         } else if s.regexes_on && all.is_empty() { out = out.child(faint("None yet.")) }
         out
     }

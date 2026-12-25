@@ -114,7 +114,7 @@ fn row(n: &Notable, has: bool, marked: bool, u: &U) -> AnyElement {
         tipped(div().placed(id(j.name())).flex().flex_none().items_center().justify_center().size(tall(24.)).rounded(px(2.)).bg(ca(0xffffff, 0.06)).cursor_pointer().reach().hover(|s| s.bg(ACCENT_SOFT)), Named::new(j.name())).child(art(&Named::new(j.name()), 18., '\u{f3a5}'))
             .on_click(move |e, w, cx| { cx.stop_propagation(); check(&copied, None, e.position(), w, cx); })
     };
-    let find = icon_button(id("ask"), '\u{f688}', "Price: two trade searches for the cheapest Forbidden Flame and Forbidden Flesh with this notable").text_color(GOLD).map(|d| if busy { d.opacity(0.4) } else { d.on_click(ask) });
+    let find = icon_button(id("ask"), '\u{f688}', "Price: two trade searches for the cheapest Forbidden Flame and Forbidden Flesh with this notable").text_color(GOLD).map(|d| if busy { d.opacity(0.4).cursor_default() } else { d.on_click(ask) });
     div().placed(id("pair")).relative().flex().flex_none().items_center().gap(px(8.)).h(tall(27.)).px(px(4.)).border_b_1().border_color(LINE_SOFT).body(SM).hover(|s| s.bg(WELL)).when(marked, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(GOLD_HI)))
         .child(div().placed(id("name")).relative().flex().flex_1().min_w_0().items_center().gap(px(5.)).when(has, |d| d.opacity(0.6)).tooltip(mod_tip(n.name.clone(), &text, notes))
             .when(has, |d| d.child(icon('\u{f00c}', px(10.)).text_color(GOOD))).child(div().relative().min_w_0().truncate().children(word(|| n.name.clone())).child(n.name.clone())))

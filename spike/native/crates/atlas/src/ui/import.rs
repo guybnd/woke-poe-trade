@@ -144,7 +144,7 @@ impl Render for ImportBox {
             .children((!pictures.is_empty()).then(|| div().flex().flex_wrap().gap(px(4.)).children(pictures)))
             .child(div().flex().flex_wrap().items_center().gap(px(6.)).child(button("screenshots").reach().h(tall(22.)).gap(px(5.)).child(icon('\u{f03e}', XS)).child("Screenshots…").on_click(cx.listener(|this, _, _, cx| this.pick(cx)))).children(over).children(said))
             .child(well(name).placed("import-name").flex().items_center().h(tall(24.)).px(px(8.)).child(div().flex_1().min_w_0().child(self.name.clone())))
-            .child(div().flex().items_center().gap(px(6.)).child(small("Into".into(), FAINT)).child(into).child(primary("import-go").h(tall(24.)).when(off, |d| d.opacity(0.5)).child(label).on_click(cx.listener(move |this, _, _, cx| if !off { this.import(cx) }))))
+            .child(div().flex().items_center().gap(px(6.)).child(small("Into".into(), FAINT)).child(into).child(primary("import-go").h(tall(24.)).when(off, |d| d.opacity(0.5).cursor_default()).child(label).on_click(cx.listener(move |this, _, _, cx| if !off { this.import(cx) }))))
             .children(i.error.clone().map(|e| div().placed("import-bad").num(XS).text_color(DOWN).child(e)))
     }
 }

@@ -1233,11 +1233,18 @@ impl Frame {
                 self.element_states.insert(element_state_key, element_state);
             }
         }
-        // What is left wasn't drawn this time.
-        if !out_of_sight.is_empty() {
+        // What is left wasn't drawn this time. A list that goes while its view is drawn (another tab, a menu
+        // that shuts) is forgotten as ever: the next one there starts at its top.
+        let within = |key: &(GlobalElementId, TypeId), view: &EntityId| {
+            let is = |id: &ElementId| matches!(id, ElementId::View(v) if v == view);
+            key.0.iter().any(is)
+        };
+        let gone: Vec<EntityId> = (out_of_sight.iter().copied())
+            .filter(|view| !(self.accessed_element_states.iter()).any(|key| within(key, view)))
+            .collect();
+        if !gone.is_empty() {
             for (key, state) in prev_frame.element_states.drain() {
-                let kept = |id: &ElementId| matches!(id, ElementId::View(v) if out_of_sight.contains(v));
-                if !key.0.iter().any(kept) || self.element_states.contains_key(&key) {
+                if !gone.iter().any(|view| within(&key, view)) {
                     continue;
                 }
                 let was = state

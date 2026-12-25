@@ -1195,7 +1195,7 @@ impl Panel {
             })
             .when(more, |d| d.child(div().flex().justify_center().py(px(6.)).border_t_1().border_dashed().border_color(LINE).items_center().gap(px(6.)).map(|d| if v.more_pages || l.loading_more {
                 let idle = !l.loading_more && held == 0.;
-                d.child(self.small("load-more", false).gap(px(4.)).tooltip(tip(words::load_more(held > 0., v.left_to_load))).when(!idle, |d| d.opacity(0.5))
+                d.child(self.small("load-more", false).gap(px(4.)).tooltip(tip(words::load_more(held > 0., v.left_to_load))).when(!idle, |d| d.opacity(0.5).cursor_default())
                     .child(if l.loading_more { "Loading" } else if v.page_no_answer { "Try again" } else { "Load more" }).when(held > 0., |d| d.child(wait_clock(held)))
                     .on_click(cx.listener(|this, _, _, cx| this.load_more(cx))))
             } else if let Some(from) = self.floor() {

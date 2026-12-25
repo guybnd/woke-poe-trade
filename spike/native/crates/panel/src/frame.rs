@@ -177,7 +177,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
         }).absolute().top_0().left_0().size_full())
         .child(div().placed("bar").absolute().top_0().left_0().right_0().h(px(TITLE)).flex().items_center().justify_center()
             .on_mouse_down(MouseButton::Left, grab(Edge::Bar, cx))
-            .child(div().placed("league").px(px(6.)).h_full().flex().items_center().label(LG).text_color(c(0xf3e2bd)).when(has_leagues, |d| d.cursor_pointer()).relative().children(woke_ui::places::word(|| format!("league {name}"))).child(shaded(name.into()))
+            .child(div().placed("league").px(px(6.)).h_full().flex().items_center().label(LG).text_color(c(0xf3e2bd)).map(|d| if has_leagues { d.cursor_pointer() } else { d.cursor(woke_ui::cursors::MOVE) }).relative().children(woke_ui::places::word(|| format!("league {name}"))).child(shaded(name.into()))
                 .when_some(hint, |d, h| d.tooltip(tip(h)))
                 .on_click(cx.listener(|this, _, _, cx| {
                     let f = this.frame();

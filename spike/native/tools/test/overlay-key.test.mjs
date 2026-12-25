@@ -11,7 +11,7 @@ describe("another key for the overlay", { concurrency: 6 }, () => {
     const r = await playPart(id, game, app)
     assert.equal(r.result, 'PASS', r.said)
   })
-  for (const [i, [how, why]] of [['never-opens', /opens the overlay/], ['never-shuts', /shuts it/], ['types', /Shift \+ 1 shuts the search too/], ['leaks', /the game gets nothing of it/]].entries()) test(`fails with one that is wrong: ${how}`, async () => {
+  for (const [i, [how, why]] of [['never-opens', /opens the overlay/], ['never-shuts', /shuts it/], ['types', /Shift \+ 1 shuts the search too/], ['leaks', /the game gets nothing of it/], ['silent', /Home is refused/], ['takes-home', /Home stays the game's/]].entries()) test(`fails with one that is wrong: ${how}`, async () => {
     const r = await playPart(id, 1 + i % 2, app, how)
     assert.equal(r.result, 'FAIL', r.said)
     assert.match(r.why, why)

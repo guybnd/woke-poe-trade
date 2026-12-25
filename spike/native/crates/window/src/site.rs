@@ -261,8 +261,8 @@ pub fn bar_as(site: &Entity<Site>, title: Option<SharedString>, ends: Vec<AnyEle
     let act = |f: fn(&mut Site, &mut Context<Site>)| { let site = site.clone(); move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| site.update(cx, f) };
     let (url, words) = (s.url().to_string(), if let Some(t) = title { t } else if s.title.is_empty() { SharedString::from(s.url().to_string()) } else { s.title.clone() });
     div().relative().flex().flex_none().items_center().gap(px(4.)).h(px(28.)).px(px(8.)).border_b_1().border_color(LINE)
-        .child(icon_button("site-back", '\u{f060}', "Back").when(!s.back, |d| d.opacity(0.35)).on_click(act(Site::go_back)))
-        .child(icon_button("site-forward", '\u{f061}', "Forward").when(!s.forward, |d| d.opacity(0.35)).on_click(act(Site::go_forward)))
+        .child(icon_button("site-back", '\u{f060}', "Back").when(!s.back, |d| d.opacity(0.35).cursor_default()).on_click(act(Site::go_back)))
+        .child(icon_button("site-forward", '\u{f061}', "Forward").when(!s.forward, |d| d.opacity(0.35).cursor_default()).on_click(act(Site::go_forward)))
         .child(icon_button("site-reload", '\u{f2f9}', "Load again").on_click(act(Site::reload)))
         .child(div().flex_1().min_w_0().truncate().num(SM).text_color(DIM).child(words))
         .children((!url.is_empty()).then(|| icon_button("site-out", '\u{f35d}', "Open in your browser").on_click(move |_, _, cx| woke_ui::open_link(&url, cx))))

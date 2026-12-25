@@ -9,7 +9,7 @@ use std::time::Instant;
 use woke_options::{At, Button, Control, Do, Docs, Hands, List, Page, Part, Place, Row, See, Unit, Which, same};
 use woke_ui::parts::bits::{Spot, check, icon_button, words};
 use woke_ui::parts::choose::{choose, number_box};
-use woke_ui::parts::entry::{There, lines_box, path_box, text_box, whole_box};
+use woke_ui::parts::entry::{There, lines_box, path_box, text_box, whole_box, whole_text_box};
 use woke_ui::parts::hotkey::{Rules, hotkey};
 use woke_ui::parts::ink;
 use woke_ui::parts::look::*;
@@ -141,7 +141,7 @@ impl SettingsWindow {
         let says = b.sure.clone().filter(|_| asks).unwrap_or(b.words.clone());
         let (act, sure, cell) = (b.act.clone(), b.sure.is_some(), cell.clone());
         let what: SharedString = if matches!(act, Do::Change(..)) { b.words.clone() } else { label.clone() };
-        Some(small(key.clone(), says).when(off, |b| b.opacity(0.45)).when(!off, |b| b.on_click(cx.listener(move |this, _, w, cx| {
+        Some(small(key.clone(), says).when(off, |b| b.opacity(0.45).cursor_default()).when(!off, |b| b.on_click(cx.listener(move |this, _, w, cx| {
             if sure && !asks { this.sure = Some(key.clone()); return cx.notify() }
             this.sure = None;
             this.act(&act, what.clone(), &cell, w, cx);
@@ -181,7 +181,7 @@ impl SettingsWindow {
             }
             Control::Switches(all) => div().flex().children(all.iter().enumerate().map(|(i, (at, grey))| {
                 let (is, grey, set) = (see.on(at), grey.as_ref().is_some_and(|f| f(&see)), self.sets(cell, at, name, false, cx));
-                div().flex().justify_center().w(woke_ui::look::wide(72.)).child(check(id(format!("{key}-{i}")), is).when(grey, |d| d.opacity(0.4)).when(!grey, |d| d.reach().on_click(move |_, w, cx| set((!is).into(), w, cx))))
+                div().flex().justify_center().w(woke_ui::look::wide(72.)).child(check(id(format!("{key}-{i}")), is).when(grey, |d| d.opacity(0.4).cursor_default()).when(!grey, |d| d.reach().on_click(move |_, w, cx| set((!is).into(), w, cx))))
             })).into_any_element(),
             Control::Pick { at, picks, side } => {
                 let (now, all, set) = (see.get(at), picks(&see), self.sets(cell, at, name, false, cx));
@@ -241,10 +241,11 @@ impl SettingsWindow {
                 } else { number_box(key, now.as_f64().unwrap_or(0.), 64., on(move |n: f64, w, cx| if n >= from && n <= to { set(woke_options::num(n), w, cx) } else { w.refresh() }), w, cx) };
                 div().flex().flex_none().items_center().gap(px(6.)).child(field).when(!unit.is_empty(), |d| d.child(div().text_color(DIM).child(unit))).into_any_element()
             }
-            Control::Text { at, placeholder, wrong } => {
+            Control::Text { at, placeholder, wrong, whole } => {
                 let (now, set) = (see.get(at), self.sets(cell, at, name, true, cx));
-                let bad = wrong.as_ref().and_then(|f| f(text(&now)));
-                div().flex().flex_col().gap(px(4.)).max_w_full().child(text_box(key, text(&now), placeholder.clone(), if r.wide { 1000. } else { 260. }, bad.is_some(), on(move |t: String, w, cx| set(t.into(), w, cx)), w, cx))
+                let (bad, width) = (wrong.as_ref().and_then(|f| f(text(&now))), if r.wide { 1000. } else { 260. });
+                let set = on(move |t: String, w: &mut Window, cx: &mut App| set(t.into(), w, cx));
+                div().flex().flex_col().gap(px(4.)).max_w_full().child(if *whole { whole_text_box(key, text(&now), placeholder.clone(), width, bad.is_some(), set, w, cx) } else { text_box(key, text(&now), placeholder.clone(), width, bad.is_some(), set, w, cx) })
                     .children(bad.map(|b| div().relative().num(SM).text_color(DOWN).children(word(|| b.clone())).child(b))).into_any_element()
             }
             Control::Lines { at, placeholder } => {
@@ -348,7 +349,7 @@ impl SettingsWindow {
                 let (l, cell, called) = (l.clone(), cell.clone(), called.clone());
                 let to = i as isize + by;
                 let ok = to >= 0 && (to as usize) < count;
-                icon_button(id(format!("{key}-{}", if by < 0 { "up" } else { "down" })), if by < 0 { '\u{f062}' } else { '\u{f063}' }, if by < 0 { "Move up" } else { "Move down" }).when(!ok, |b| b.opacity(0.3))
+                icon_button(id(format!("{key}-{}", if by < 0 { "up" } else { "down" })), if by < 0 { '\u{f062}' } else { '\u{f063}' }, if by < 0 { "Move up" } else { "Move down" }).when(!ok, |b| b.opacity(0.3).cursor_default())
                     .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); if ok { this.edit_list(&cell, &l, called.clone(), |now, _| if let Some(at) = which.find(now) { let to = at as isize + by; if to >= 0 && (to as usize) < now.len() { now.swap(at, to as usize) } }, true, cx) } }))
             };
             let mut buttons: Vec<AnyElement> = vec![];

@@ -65,7 +65,7 @@ pub fn sign_in(ui: &Ui, text: &'static str) -> Div {
     let waits = ui.s.signing;
     empty_with(Some(sign('\u{f51e}')), text, vec![]).pb(px(8.))
         .child(div().max_w(px(380.)).num(XS).text_color(DIM).child("It uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared."))
-        .child(button("sign-in").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).when(waits, |d| d.opacity(0.5)).child(if waits { "Waiting for sign-in…" } else { "Sign in" }).when(!waits, |d| d.on_click(ui.tells(|| Do::SignIn))))
+        .child(button("sign-in").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).when(waits, |d| d.opacity(0.5).cursor_default()).child(if waits { "Waiting for sign-in…" } else { "Sign in" }).when(!waits, |d| d.on_click(ui.tells(|| Do::SignIn))))
 }
 
 /// "Hide < 1 div": its words switch it, its number is typed or turned by the
