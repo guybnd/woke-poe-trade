@@ -13,6 +13,7 @@ use woke_core::Game;
 use woke_ui::parts::bits::keys;
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Entry, Popups};
+use woke_ui::parts::reach::ByKey as _;
 use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::{Act, tip, tip_acts, whole};
 
@@ -54,12 +55,12 @@ pub fn offer(o: &Offer, r: Option<&Row>, l: Look, tell: &Tell) -> AnyElement {
     let who = || div().min_w_0().truncate().bold().children(word(|| o.who.clone())).child(o.who.clone());
 
     // What a click does, over the row's end while the mouse is on it.
-    let ends = |all: Vec<AnyElement>| div().absolute().top_0().bottom_0().right_0().flex().items_center().gap(px(4.)).opacity(0.).group_hover(id.clone(), |s| s.opacity(1.)).children(all);
+    let ends = |all: Vec<AnyElement>| div().absolute().top_0().bottom_0().right_0().flex().items_center().gap(px(4.)).children(all);
     let closed_ends = || o.for_history().then(|| ends(vec![
-        small("reopen", false).px(px(6.)).child("Reopen").tooltip(tip("Put this offer back in the queue")).on_click(act(Do::Reopen(o.id.clone()))).into_any_element(),
-        small("remove", false).px_0().w(woke_ui::look::tall(22.)).child(icon('\u{f00d}', XS)).tooltip(tip("Remove from History")).on_click(act(Do::Remove(o.id.clone()))).into_any_element(),
+        small("reopen", false).reach_in(id.clone()).px(px(6.)).child("Reopen").tooltip(tip("Put this offer back in the queue")).on_click(act(Do::Reopen(o.id.clone()))).into_any_element(),
+        small("remove", false).reach_in(id.clone()).px_0().w(woke_ui::look::tall(22.)).child(icon('\u{f00d}', XS)).tooltip(tip("Remove from History")).on_click(act(Do::Remove(o.id.clone()))).into_any_element(),
     // Wider than what it covers: the name ends where it begins.
-    ]).pl(px(6.)).bg(PANEL));
+    ]).pl(px(6.)).group_hover(id.clone(), |s| s.bg(PANEL)));
     let next = |s: Step| small("next", true).px(px(6.)).child(replies::name(s)).children(l.key.map(keys)).tooltip(tip(format!("{} {}", replies::name(s), o.who))).on_click(act(Do::Reply(o.id.clone(), Reply::Step(s))));
 
     let head = if one_line {
@@ -73,7 +74,7 @@ pub fn offer(o: &Offer, r: Option<&Row>, l: Look, tell: &Tell) -> AnyElement {
         let right = match step {
             Some(s) if l.rows == Rows::Button => div().flex().flex_none().items_center().gap(px(8.)).child(price()).child(next(s)),
             step => {
-                let over = step.map(|s| ends(vec![next(s).into_any_element()])).or_else(closed_ends);
+                let over = step.map(|s| ends(vec![next(s).reach_in(id.clone()).into_any_element()])).or_else(closed_ends);
                 let under = faint(div().flex().flex_none().items_center().gap(px(8.))).when(over.is_some(), |d| d.group_hover(id.clone(), |s| s.invisible())).child(price()).child(time());
                 div().relative().flex().flex_none().items_center().justify_end().h_full().children(Some(under)).children(over)
             }
@@ -92,7 +93,7 @@ pub fn offer(o: &Offer, r: Option<&Row>, l: Look, tell: &Tell) -> AnyElement {
             .child(div().flex().items_center().gap(px(6.)).min_h(woke_ui::look::tall(20.)).child(faint(div().flex().min_w_0().items_center().gap(px(6.))).child(who()).children(status.map(|(sign, says, ink)| tag(ink).child(icon(sign, XS)).child(says))).children(again)).child(time))
             .child(faint(div().flex().items_center().gap(px(6.)).min_h(woke_ui::look::tall(20.))).child(picture(&o.item, o.bulk)).child(item_name()).child(price().ml_auto()).children(delta))
     };
-    let head = div().id("head").child(head).when(!closed, |d| d.cursor_pointer().on_click(act(Do::Expand(o.id.clone()))));
+    let head = div().id("head").child(head).when(!closed, |d| d.cursor_pointer().reach().on_click(act(Do::Expand(o.id.clone()))));
     div().placed(id.clone()).group(id).flex().flex_none().flex_col().gap(px(2.)).px(px(PAD)).py(px(4.)).when(!l.first, |d| d.border_t_1().border_color(LINE)).child(head)
         .when(l.open && !closed, |d| d.children(all_of_it(o, r, &l, tell))).into_any_element()
 }

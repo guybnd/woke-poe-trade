@@ -21,7 +21,9 @@ use woke_feature::*;
 use woke_searches::feature::{Do, KIND, Searches, Where};
 use woke_dock::play::{Play as Dock, Spot};
 use woke_searches::live::{Found, Rows};
+use woke_pages::sites::{Ask, Heard, Placed};
 use woke_searches::ui::{LiveIcon, SearchesWindow};
+use woke_window::site;
 use woke_settings::{Game, Settings};
 
 #[derive(Default)]
@@ -50,7 +52,8 @@ fn list(poe2: bool) -> Value {
     json!({ "levelling": true, "folders": [{ "name": "Rings", "icon": "item:Divine Orb" }, { "name": "Gems" }, { "name": "Saved from price check" }, { "name": "Uniques" }],
         "entries": [one(1, names[0], "Rings", Some(1), 7), one(2, names[1], "Rings", Some(3 * 1440), 4), one(3, names[2], "Rings", None, 0), one(4, names[3], "Gems", Some(1440), 1), one(5, if poe2 { "Uncut Skill Gem level 19" } else { "Awakened Multistrike Support 5/20" }, "Saved from price check", None, 0), live] })
 }
-struct Play { r: Run, app: Arc<Fake>, all: Features, h: Handle<Searches>, on: Settings, poe2: bool }
+type Asks = Arc<Mutex<Vec<Ask>>>;
+struct Play { /** What the site's browser was asked. */ asks: Asks, r: Run, app: Arc<Fake>, all: Features, h: Handle<Searches>, on: Settings, poe2: bool }
 impl Play {
     fn new(out: PathBuf, game: Game, tag: &str, saved: Value, data: Arc<woke_core::data::GameData>) -> Play {
         let (poe2, app) = (game == Game::Poe2, Arc::<Fake>::default());
@@ -66,12 +69,17 @@ impl Play {
         all.settings(&|k| on.widget_on(k));
         let handle = h.clone();
         let mut r = Run::new(out, tag, poe2, (1280., 1080.), vec![entry], move |a| a.add(move |at, w, cx| SearchesWindow::new(at, handle.clone(), w, cx)));
+        let asks = Asks::default();
+        let (to, led) = (asks.clone(), h.clone());
+        r.with(|_, _, cx| { site::connect(move |_, ask, _| { to.lock().unwrap().push(ask); true }, cx); woke_searches::ui::led(&led, cx) });
         r.with(|s, _, cx| s.all.update(cx, |a, cx| a.use_data(Some(data), cx)));
         r.open(0, None);
-        Play { r, app, all, h, on, poe2 }
+        Play { asks, r, app, all, h, on, poe2 }
     }
     /// Its list as it's saved now.
     fn saved(&self) -> Value { let s = self.app.settings(); let w = &s["widgets"][0]; if self.poe2 { w["poe2"].clone() } else { w.clone() } }
+    fn asked(&mut self) -> Vec<Ask> { self.r.settle(); std::mem::take(&mut *self.asks.lock().unwrap()) }
+    fn hears(&mut self, what: Heard) { self.r.with(|_, _, cx| { let id = site::kinds(cx)[0].0; site::heard(id, what, cx) }); self.r.settle() }
     fn until(&mut self, what: &str, f: impl Fn(&Value) -> bool) {
         let end = std::time::Instant::now() + Duration::from_secs(5);
         while !f(&self.saved()) { assert!(std::time::Instant::now() < end, "{}: {what}: {}", self.r.tag, self.saved()); self.r.settle() }
@@ -206,6 +214,35 @@ pub fn main() {
         p.r.click("note-undo");
         p.until("back", |l| folder(l, 5) != "gone");
         p.r.shot("searches-end");
+        // The site stands beside the list, which stays as wide as it was.
+        p.asked();
+        p.r.click("saved-2");
+        let (rows, page) = (p.r.at("list"), p.r.wait("beside"));
+        assert!(page.left() >= rows.right() && page.size.width > px(500.), "{rows:?} {page:?}");
+        let asks = p.asked();
+        assert!(matches!(&asks[0], Ask::Open(u) if u.contains("abc2") && u.contains("Mirage")), "{asks:?}");
+        let place = |a: &[Ask]| a.iter().rev().find_map(|a| if let Ask::Place(Some(p)) = a { Some(p.clone()) } else { None });
+        let was: Placed = place(&asks).expect("its place");
+        p.hears(Heard::Loads(false));
+        p.hears(Heard::At { url: "https://www.pathofexile.com/trade".into(), title: "Trade - Path of Exile".into() });
+        assert!(p.r.find("site-ping").is_none());
+        p.r.shot("searches-site");
+        // Its edge makes the page wider or narrower, not the list, and that is kept apart.
+        let edge = point(page.right() + px(6.), page.center().y);
+        p.r.drag(edge, point(edge.x - px(120.), edge.y));
+        let now = p.r.at("beside");
+        assert!((f32::from(page.size.width - now.size.width) - 120.).abs() < 3. && p.r.at("list").size == rows.size, "{page:?} {now:?}");
+        let new = place(&p.asked()).expect("a new place");
+        assert!(new.at[2] < was.at[2] && new.at[0] == was.at[0], "{was:?} {new:?}");
+        let sizes = p.r.with(|s, _, _| s.entries[0]["wokeSizes"].clone());
+        assert!(sizes["browser"]["w"].is_number() && sizes.get("main").is_none(), "{sizes}");
+        // Another one: the same page goes there.
+        p.r.click("saved-5");
+        p.until("the next", |l| l["entries"].as_array().unwrap().iter().any(|e| e["id"] == 5 && e["openCount"] == 2));
+        assert!(p.asked().iter().any(|a| matches!(a, Ask::Go(u) if u.contains("abc5"))));
+        p.r.click("site-close");
+        p.r.gone("beside");
+        assert!(p.asked().contains(&Ask::Shut) && p.r.at("list").size.width == rows.size.width);
         std::mem::forget(p);
         // Over the game: the live search's icon, its line, its card.
         let mut p = Play::new(out.clone(), game, tag, list(poe2), data2);
@@ -230,6 +267,13 @@ pub fn main() {
         let visit = p.h.state().unwrap().site.as_ref().unwrap().visit;
         let found = |n: &str, price: &str| Found { name: n.into(), price: price.into() };
         let latest = if poe2 { vec![found("Doryani's Prototype Scale Vest", "120 divine"), found("Heart of the Well Diamond", "118 divine"), found("", "2 exalted")] } else { vec![found("Mageblood Heavy Belt", "120 divine"), found("Headhunter Leather Belt", "118 divine"), found("", "2 chaos")] };
+        // Read by itself, and only the one script.
+        p.asked();
+        p.r.later(woke_searches::live::EVERY + Duration::from_millis(100));
+        let run = p.asked().into_iter().find_map(|a| if let Ask::Run { call, code } = a { Some((call, code)) } else { None }).expect("it's read");
+        assert!(woke_pages::signed::may_run(&run.1));
+        p.hears(Heard::Answer(run.0, Ok(json!({ "count": 10, "latest": [] }))));
+        assert_eq!(p.h.state().unwrap().live.total, Some(10));
         p.h.act(Do::Rows(visit, Rows { count: 10, latest: latest.clone() }));
         p.r.settle();
         assert_eq!(look(&mut p).unwrap().0, None);
@@ -256,6 +300,25 @@ pub fn main() {
         { let d = d.clone(); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| c.act("trade-live", "stop", "")))) }
         p.r.gone("seen");
         assert_eq!(look(&mut p), None);
+        // In the window: the ping, and the light when something comes.
+        let d2 = d.clone();
+        p.r.with(|s, _, cx| { s.over = None; d2.update(cx, |d, cx| d.state(false, false, false, cx)) });
+        p.r.open(0, None);
+        p.h.act(Do::Open(6, Where::Here));
+        p.r.wait("site-ping");
+        let visit = p.h.state().unwrap().site.as_ref().unwrap().visit;
+        p.hears(Heard::Loads(false));
+        for count in [5, 6] { p.h.act(Do::Rows(visit, Rows { count, latest: vec![] })); p.r.settle() }
+        p.r.shot("searches-site-flash");
+        p.r.later(Duration::from_millis(1000));
+        p.r.shot("searches-site-live");
+        p.r.click("site-ping");
+        p.r.settle();
+        assert_eq!(p.app.settings()["widgets"][0]["liveAlert"], false);
+        // Its login gone, or its browser for good: it says so.
+        p.hears(Heard::Gone);
+        p.r.gone("beside");
+        assert!(p.h.state().unwrap().site.is_none());
         std::mem::forget(p);
         println!("{tag}: all steps");
     }

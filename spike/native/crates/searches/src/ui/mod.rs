@@ -1,17 +1,19 @@
 //! The Trade searches window, as it was in WidgetTradeSearches.vue: the views on
-//! the left, the list in its folders on the right. The trade site stands in a
-//! window of its own next to it (`Shown::site`).
+//! the left, the list in its folders on the right. The trade site of an
+//! open search stands beside it in the same window (`Shown::site`).
 mod dock;
 mod line;
+mod site;
 
 pub use dock::LiveIcon;
+pub use site::led;
 use crate::art;
 use crate::feature::{Do, KIND, Searches, Shown, Where};
 use crate::saved::{Sort, View};
 use futures::StreamExt;
 use gpui::{AnyElement, App, ClipboardItem, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, ScrollHandle, SharedString, Window, div, point, prelude::*, px};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 use woke_base::time::now_ms;
@@ -49,6 +51,7 @@ pub struct SearchesWindow {
     seen: bool,
     /// The last note handed to the frame.
     told: u32,
+    site: site::Beside,
     /// Each search's picture: finding it goes through names. Of this game's data, by name and link.
     pictures: HashMap<i64, (String, String, Option<String>)>,
 }
@@ -62,12 +65,13 @@ impl SearchesWindow {
         let filter = cx.new(|cx| Field::new("Filter every folder by name, tag…", w, cx));
         cx.subscribe(&filter, |this, _, e, cx| if matches!(e, FieldEvent::Changed) { this.saved.filtered(); cx.notify() }).detach();
         let saved = SavedTree::new(&at.popups, w, cx);
-        SearchesWindow { at, feature, focus: cx.focus_handle(), saved, filter, selected: None, picking: None, scroll: ScrollHandle::new(), sort: Spot::default(), seen: false, told: 0, pictures: HashMap::new() }
+        SearchesWindow { at, feature, focus: cx.focus_handle(), saved, filter, selected: None, picking: None, scroll: ScrollHandle::new(), sort: Spot::default(), seen: false, told: 0, site: Default::default(), pictures: HashMap::new() }
     }
     /// What there is to show, unless you have just gone to the other game.
     fn state(&self) -> Option<Arc<Shown>> { self.feature.state().filter(|s| s.poe2 == self.at.poe2) }
     /// A new note goes to the window's foot.
     fn hear(&mut self, cx: &mut Context<Self>) {
+        self.flash(cx);
         let Some(note) = self.state().filter(|_| self.seen).and_then(|s| s.note.clone()).filter(|n| n.n != self.told) else { return };
         self.told = note.n;
         let (n, feature) = (note.n, self.feature.clone());
@@ -228,7 +232,10 @@ impl Body for SearchesWindow {
             buttons: vec![sorts.into_any_element()], ..Head::default()
         }
     }
+    fn beside(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Option<woke_window::Beside> { self.site(cx) }
     fn go(&mut self, to: &Value, w: &mut Window, cx: &mut Context<Self>) {
+        // Picked in the Ctrl + Space search.
+        if let Some(id) = to["saved"].as_str().and_then(|i| i.parse().ok()) { self.feature.act(Do::Open(id, Where::Here)) }
         if to["tab"] == "list" || to["spot"] == "levelling" { self.view(View::All, cx) }
         if to["spot"] == "levelling" {
             saved_tree::act(self, w, cx, |t, l| t.open(l, "Levelling"));
@@ -257,9 +264,9 @@ impl Render for SearchesWindow {
         let root = div().flex().flex_col().flex_auto().min_h_0().body(MD);
         let Some(s) = self.state() else { return root };
         let typed = self.typed(cx);
-        self.pictures.retain(|id, _| s.saved.get(*id).is_some());
+        if self.pictures.len() > s.saved.searches.len() { let all: HashSet<i64> = s.saved.searches.iter().map(|x| x.id).collect(); self.pictures.retain(|id, _| all.contains(id)) }
         let list = saved_tree::rows(self, w, cx);
-        let empty = { let l = self.list(cx); self.saved.is_empty(&l) };
+        let empty = self.saved.is_empty();
         let head = || div().flex().flex_none().gap(px(8.)).pt(px(4.)).pb(px(2.)).pl(px(PAD)).pr(px(40.)).label(SM).text_color(DIM).child(div().mr_auto().child("Name"))
             .children(["Opened", "Times"].map(|x| div().flex_none().w(woke_ui::look::wide(line::COLUMN)).text_right().child(x)));
         let side = div().flex().flex_col().flex_1().min_w_0().min_h_0()

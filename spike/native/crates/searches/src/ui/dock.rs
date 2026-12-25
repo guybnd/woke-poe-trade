@@ -4,7 +4,7 @@ use super::*;
 use gpui::{FontWeight, Rgba};
 use woke_dock::play::look::{Choice, Led, Look, Tone};
 use woke_dock::play::{Id, Ink, Tool, World};
-use woke_ui::parts::item::{art as picture, tipped};
+use woke_ui::parts::item::{art as picture, names};
 use woke_ui::parts::item_text::from_text;
 use woke_ui::widgets::{Act, tip_acts};
 
@@ -52,7 +52,7 @@ impl Tool for LiveIcon {
             let name = div().placed(("result", i)).min_w_0().truncate().children(word(|| text.clone())).child(text);
             ink.row(6.).min_w_0()
                 .child(match &item { Some(n) => picture(n, 18. * ink.z, ' '), None => div().flex_none().size(ink.px(18.)).into_any_element() })
-                .child(match item { Some(n) => tipped(name, n), None => name })
+                .child(match item { Some(n) => names(name, n, ink.popups(), Vec::new), None => name })
                 .children((i < new).then(|| div().flex_none().px(ink.px(4.)).rounded(px(2.)).border_1().border_color(Rgba { a: 0.45, ..GOLD }).text_size(ink.px(11.5)).text_color(GOLD).child("new")))
                 .child(div().ml_auto().flex_none().num(ink.px(13.)).text_color(ACCENT).whitespace_nowrap().child(r.price.clone()))
         });
