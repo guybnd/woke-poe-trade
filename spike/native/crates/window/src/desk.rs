@@ -25,6 +25,7 @@ pub enum Told {
     /** Opened, or pressed: it goes over the others. */ Front(i64),
     /** Its place, size or being small is another: `Windows::keep` writes it. */ Kept(i64),
     /** Closed in its own window. With `undo` the player gets a way back. */ Shut { id: i64, undo: bool },
+    /** Its gear. */ Settings(i64),
     ToGame,
 }
 
@@ -62,7 +63,8 @@ impl Windows {
             f.small(false, cx);
             let body = f.body.clone();
             let focus = body.focus(cx);
-            w.focus(&focus, cx);
+            // Asked for twice: what in it has the keyboard keeps it.
+            if to.is_some() || !focus.contains_focused(w, cx) { w.focus(&focus, cx) }
             if let Some(to) = to { body.go(to, w, cx) }
         });
         cx.emit(Told::Front(id));
@@ -76,11 +78,12 @@ impl Windows {
             let popups = cx.new(|_| Popups::alone());
             let (poe2, kept) = (self.poe2, Kept::read(entry));
             let (name, spec, body) = (k.name, (k.spec)(poe2), (k.make)(At { id, poe2, data: self.data.clone(), popups: popups.clone() }, w, cx));
-            let frame = cx.new(|cx| Frame::new(name, spec, poe2, body, popups, kept, cx));
+            let frame = cx.new(|cx| Frame::new(name, spec, poe2, body, popups, kept, w, cx));
             let _heard = cx.subscribe(&frame, move |this: &mut Windows, _, e: &FrameEvent, cx| match e {
                 FrameEvent::Raised => cx.emit(Told::Front(id)),
                 FrameEvent::Kept => cx.emit(Told::Kept(id)),
                 FrameEvent::ToGame => cx.emit(Told::ToGame),
+                FrameEvent::Settings => cx.emit(Told::Settings(id)),
                 FrameEvent::Shut { undo } => { this.shut(id, cx); cx.emit(Told::Shut { id, undo: *undo }) }
             });
             self.all.push(One { id, kind: name, frame, open: false, rest: None, _heard });

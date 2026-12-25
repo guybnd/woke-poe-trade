@@ -133,8 +133,13 @@ impl Body for TradesWindow {
   makes the page stop that tool: its component isn't even made. What the page does
   for it elsewhere (a recorder in the background) stops by `drawnNatively(kind)`,
   which you put there.
-- **To see it**: copy `crates/window/examples/window.rs`. It draws the real frame
-  on Linux with no display, in both games' looks, and works it by mouse and keys.
+- **To check it**: `crates/window/examples/stage/mod.rs` runs your real window on Linux
+  with no display, in both games' looks: clicks, drags, keys, and pictures of it. Use it
+  from an example of your own (`#[path = "../../window/examples/stage/mod.rs"] mod stage;`,
+  as `crates/window/examples/window.rs` does). Every port has one.
+- **The gear** goes to the tool's page in Settings. A tool whose window had none
+  (`readonly` in its Widget.vue) says `const SETTINGS: bool = false`. The "?" is always
+  there: `Head::keys` are the lines in it.
 
 Controls are in `crates/ui/src/parts`: `popup` (menus), `choose` (dropdown,
 segmented buttons, a box that suggests names, a number box), `search`, `slider`,
@@ -143,7 +148,8 @@ moments and levels), `strip` (a stretch of time as blocks with marks), `tiles` (
 numbers: a grid of boxes, or a row of `cells`), `bars` (share, progress, pace, whisker), `chart`
 (the one line chart, prices and levels: older lines behind, marks with words, dates under
 it, a hover you write; `woke_panel::chart::patches` gives it the game's patches), `blocks`
-(rows of bars made of blocks, with hover), `zoomable` (a picture that fits or shows at its
+(rows of bars made of blocks, with hover), `item` (an item by name: picture, tooltip, menu), `item_text` (a whisper's text to its
+item), `price` (numbers with their coins), `zoomable` (a picture that fits or shows at its
 real size), `draw` (the strokes under all lines), `fit` (draws once it knows its width), `help` (the "?"), `in_sight` (rows
 made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
 switch, key caps). `parts::look` has the colours. A new one is a file beside them. A picture of the
