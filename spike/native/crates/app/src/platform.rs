@@ -462,7 +462,7 @@ fn run(titles: Vec<String>) {
         let _ = PeekMessageW(&mut msg, None, WM_USER, WM_USER, PM_NOREMOVE);
         THREAD.store(GetCurrentThreadId(), Ordering::SeqCst);
         with(|s| s.titles = titles);
-        for ev in [EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND] {
+        for ev in [EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_DESKTOPSWITCH] {
             SetWinEventHook(ev, ev, None, Some(on_win_event), 0, 0, WINEVENT_OUTOFCONTEXT);
         }
         let (m, vk) = parse_keys(RESCUE).unwrap();
@@ -502,7 +502,10 @@ fn run(titles: Vec<String>) {
                     else if id == BARE_ID {
                         catch_up(msg.time, &mut actions, &mut pc);
                         // With Ctrl let go since, it was no press of the check's.
-                        if with(|s| s.kept && s.again.wants().0) && let Some(hk) = with(|s| s.check.clone()) { pressed(&hk, msg.time, &mut actions, &mut pc) }
+                        if with(|s| s.again.wants(false).0) && let Some(hk) = with(|s| s.check.clone()) {
+                            log("the check's key again, with Ctrl held all along");
+                            pressed(&hk, msg.time, &mut actions, &mut pc)
+                        }
                     }
                     // Its Alt is held, and up for a copy. With the overlay about to open it does nothing, and isn't the game's.
                     else if id >= ALT_ID {
@@ -873,12 +876,16 @@ fn focus_game_now() {
     if !open || game == 0 { return }
     if !elsewhere() { register_own() }
     with(|s| (s.site_told, s.own_asked) = (false, None));
+    // With Ctrl held all along the check's key is ours before the game can hear it.
+    let leaves = |on: bool| { with(|s| s.again.leaves(on)); check_again() };
+    if !elsewhere() { leaves(true) }
     focus_game();
-    if !with(|s| s.open) { return }
+    if !with(|s| s.open) { return leaves(false) }
     let fg = unsafe { GetForegroundWindow() }.0 as isize;
-    if fg == game { return on_foreground() }
+    if fg == game { on_foreground(); return leaves(false) }
     // Given, and the game has yet to take it: the key stays ours meanwhile.
-    if fg == 0 { return LEAVING.store(true, Ordering::SeqCst) }
+    if fg == 0 { LEAVING.store(true, Ordering::SeqCst); return leaves(false) }
+    leaves(false);
     // Refused. A site still has its key.
     unregister();
 }
@@ -1089,10 +1096,18 @@ fn win_event(ev: u32, w: HWND, obj: i32) {
             if game == 0 || w == unsafe { GetForegroundWindow() } { follow(w) }
             on_foreground();
         }
+        // To or from a screen of Windows' own, an admin prompt say: what was let go there nobody heard.
+        EVENT_SYSTEM_DESKTOPSWITCH => { with(|s| { s.again.ctrl(); s.lifted.forget(End::Away) }); check_again() }
         EVENT_OBJECT_LOCATIONCHANGE if w.0 as isize == game && obj == OBJID_WINDOW.0 => place(),
         EVENT_OBJECT_DESTROY if w.0 as isize == game && obj == OBJID_WINDOW.0 => game_gone(),
         _ => {}
     }
+}
+/// Nobody in front, and not by us: a screen of Windows' own, where Ctrl or Alt may be let go unheard.
+fn with_nobody() {
+    if COMES.load(Ordering::SeqCst) || LEAVING.load(Ordering::SeqCst) || with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING) { return }
+    with(|s| { s.lifted.forget(End::Away); s.again.unheard() });
+    check_again();
 }
 /// Puts right what no event told, see `front::missed`.
 fn look_front() {
@@ -1105,6 +1120,7 @@ fn look_front() {
         front::Seen { game: s.game_active, open: s.open, kept: s.kept, typing: s.typing },
         s.snip.watches(),
     ));
+    if fg == 0 { with_nobody() }
     if snips || !front::missed(who, seen) { return }
     log(format!("no event told who is in front: {who:?}, the app had {seen:?}"));
     on_foreground();
@@ -1211,15 +1227,15 @@ fn on_foreground() {
     if fg != 0 && !is_game && !is_overlay && with(|s| s.own_registered) { unregister() }
     // Before all that returns here: a snipping tool has an Escape of its own.
     if fg != 0 && !is_game { with(|s| s.escape.let_go()) }
-    // On the lock screen, say: Ctrl may be let go there unheard, and D is the game's again after it.
-    if !is_game { with(|s| if s.kept { s.again.ctrl(); s.lifted.forget(End::Away) }) }
-    // Nobody in front, and not by us: a screen of Windows' own, where Alt may be let go unheard.
-    if fg == 0 && !COMES.load(Ordering::SeqCst) && !LEAVING.load(Ordering::SeqCst) && !with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING) { with(|s| s.lifted.forget(End::Away)) }
+    // On the lock screen, say: Ctrl may be let go there unheard, and D is the game's again after it. A click on a check
+    // without the keyboard only gives it that.
+    if !is_game { with(|s| if s.kept { if !is_overlay { s.again.ctrl() } s.lifted.forget(End::Away) }) }
+    if fg == 0 { with_nobody() }
     if is_game && with(|s| std::mem::take(&mut s.ctrl_owed)) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } >= 0 { send_keys(&[key(0x11, false)]); }
     // Nothing of a copy stays down in another window, and Alt isn't pressed again there.
     if fg != 0 && !is_game {
         ctrl_off();
-        if !is_overlay { with(|s| s.lifted.forget(End::Away)) }
+        if !is_overlay { with(|s| { s.lifted.forget(End::Away); s.again.ctrl() }) }
     }
     escape_as_kept();
     // From one of ours to another nothing below changes. And with the game in front it goes before the game's own come.
@@ -1485,11 +1501,13 @@ fn open_now() {
     let (ov, open) = with(|s| (s.overlay, s.open));
     if ov == 0 || open && !with(|s| s.kept) { return }
     // The bare key is ours before Ctrl goes up, so that one more press isn't the game's.
-    let lifts = with(|s| std::mem::take(&mut s.ctrl_kept)) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0;
+    let kept = with(|s| std::mem::take(&mut s.ctrl_kept));
+    let lifts = kept && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0;
+    if kept && !lifts { log("Ctrl is up already as the overlay opens") }
     with(|s| {
-        // Without the listener nobody hears that Ctrl is let go. And over a check without the keyboard it may be up
-        // for Windows and still held.
-        if lifts && s.listener != 0 { s.again.lifted() } else if !s.kept { s.again.ctrl() }
+        // Without the listener nobody hears that Ctrl is let go. With it, one that is up for Windows and still held
+        // stays so: over a check without the keyboard, or pressed for the next item once that check was shut.
+        if s.listener == 0 { s.again.ctrl() } else if lifts { s.again.lifted() }
         s.again.opens(true)
     });
     check_again();
@@ -1504,16 +1522,17 @@ fn open_now() {
     place();
     nobody_yet_over();
     let given = !REFUSES.load(Ordering::Relaxed) && (!REFUSES_PLAIN.load(Ordering::Relaxed) && force_foreground(hwnd(ov)) || ask_as_the_game(ov));
-    with(|s| s.again.opens(false));
-    check_again();
     let (game, fg) = (with(|s| s.game), unsafe { GetForegroundWindow() }.0 as isize);
+    // Known before the bare key is given back: over the game it stays ours, without a moment between.
+    let stays = game != 0 && (fg == game || fg == 0 && !given);
+    with(|s| { s.again.opens(false); if stays && s.open { s.kept = true; s.again.kept(true) } });
+    check_again();
     // The game closed or the player went elsewhere while that waited, and it is shut.
     if !with(|s| s.open) { return on_foreground() }
     let own = with(|s| std::mem::take(&mut s.own_opens));
     with(|s| (s.own_front, s.check_front) = (own.then_some(ticks() as u32), (!own).then_some(ticks() as u32)));
     // Nobody in front: the game had it last, and the hotkeys are the way back to it.
-    if game != 0 && (fg == game || fg == 0 && !given) {
-        with(|s| s.kept = true);
+    if stays {
         register();
         log("the overlay is open without the keyboard: Escape shuts it, a click on it takes the keyboard");
     } else {
@@ -1553,12 +1572,18 @@ fn escape_as_kept() {
 static CTRL_LIFTED: AtomicBool = AtomicBool::new(false);
 /// A letter then is the check's key once more, and nothing typed.
 pub fn ctrl_lifted() -> bool { CTRL_LIFTED.load(Ordering::SeqCst) }
-/// The check's key for as long as [`front::Again`] says.
+/// The check's key for as long as [`front::Again`] says, and back in the game while that Ctrl is still held.
 fn check_again() {
     CTRL_LIFTED.store(with(|s| s.again.is_lifted() || s.lifted.is_up()), Ordering::SeqCst);
     alt_keys();
-    let (wants, on, keys) = with(|s| (s.again.wants(), s.again_on, s.check.as_ref().and_then(|c| parse_keys(&c.shortcut))));
+    let fg = unsafe { GetForegroundWindow() }.0 as isize;
+    let leaving = LEAVING.load(Ordering::SeqCst);
+    let (on, keys) = with(|s| {
+        s.again.game(s.game != 0 && (fg == s.game || fg == 0 && (s.game_active || leaving)));
+        (s.again_on, s.check.as_ref().and_then(|c| parse_keys(&c.shortcut)))
+    });
     let Some((held, vk)) = keys else { return };
+    let wants = with(|s| s.again.wants(s.hotkeys.iter().any(|h| parse_keys(&h.shortcut) == Some((HOT_KEY_MODIFIERS(0), vk)))));
     let one = |id: i32, held: HOT_KEY_MODIFIERS, wants: bool, on: bool| {
         if wants && !on { return unsafe { RegisterHotKey(None, id, held | MOD_NOREPEAT, vk) }.is_ok() }
         if !wants && on { unsafe { let _ = UnregisterHotKey(None, id); } }
@@ -1571,7 +1596,7 @@ fn check_again() {
 fn alt_down() -> bool { with(|s| s.lifted.is_up()) || unsafe { GetAsyncKeyState(VK_MENU.0 as i32) < 0 } }
 /// The hotkeys with Alt in them, without it, for as long as the player holds an Alt that is up: a plain F is a skill or a flask.
 fn alt_keys() {
-    let (wants, ctrl, on) = with(|s| (s.lifted.is_up() && (s.game_active || s.kept || s.again.wants().1), s.lifted.has_ctrl(), !s.alt_on.is_empty()));
+    let (wants, ctrl, on) = with(|s| (s.lifted.is_up() && (s.game_active || s.kept || s.again.wants(false).1), s.lifted.has_ctrl(), !s.alt_on.is_empty()));
     if wants == on && (!on || with(|s| s.alt_with_ctrl) == ctrl) { return }
     for (id, ..) in with(|s| std::mem::take(&mut s.alt_on)) { unsafe { let _ = UnregisterHotKey(None, id); } }
     if !wants { return }

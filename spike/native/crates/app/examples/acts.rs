@@ -1715,25 +1715,156 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
             }
         }
     }
-    LAG.store(0, Ordering::Relaxed);
-    // Refused the front: the hotkeys are on there, and Ctrl was let go for the overlay.
+    // Wine lets go of keys pressed by a program as a window comes up, and tells the game nothing: such a try says nothing.
+    let dropped = |s: &[String]| std::env::var_os("WOKE_WINE").is_some() && s.iter().any(|l| l.contains("Ctrl is up already as the overlay opens"));
+    // Pressed again as the first copy ends and the overlay is on its way, is refused the front, or gets it the other way.
+    for (way, tell) in [("", "refuse off"), (", the overlay refused the front", "refuse on"), (", with the ordinary way off", "refuse plain")] {
+        let (mut wrong, mut tries, mut bare, mut lost) = (vec![], 0, 0, 0);
+        for gap in (12..=60u64).step_by(4) {
+            t.fresh();
+            t.tell(tell);
+            put_text(t.game, "MINE");
+            *ITEM.lock().unwrap() = items[0].clone();
+            LAG.store(15, Ordering::Relaxed);
+            wait(60);
+            got();
+            said();
+            let from = Instant::now();
+            let until = |ms: u64| while from.elapsed() < Duration::from_millis(ms) { std::hint::spin_loop() };
+            keys(&[(VK_CONTROL, true), (d, true)]);
+            until(gap / 2);
+            keys(&[(d, false)]);
+            until(gap * 3 / 4);
+            // Wine lets go of keys pressed by a program as the mouse moves: Ctrl would be up before the second D.
+            if std::env::var_os("WOKE_WINE").is_none() { mouse(MOUSEEVENTF_MOVE, 40, 0, 0) }
+            until(gap);
+            keys(&[(d, true)]);
+            until(gap + 15);
+            keys(&[(d, false)]);
+            let mut s = vec![];
+            opened(t, &mut s);
+            wait(300);
+            keys(&[(VK_CONTROL, false)]);
+            wait(100);
+            s.extend(said());
+            t.tell("refuse off");
+            for _ in 0..3 { if t.playing() && all_shut(&state(t)) { break } combo(&[VK_ESCAPE]); back_in(t, 800); wait(150); }
+            tries += 1;
+            bare += s.iter().any(|l| l.contains("the check's key again")) as usize;
+            let g = got();
+            let (plain, copied, check, search) = (g.iter().any(|k| k == "+D" || k == "again D"), g.iter().any(|k| k == "+C"), s.iter().any(|l| l.starts_with("check: copied")), on_part(&s, "search-box").is_some());
+            let free = t.free(&BTreeSet::from([VK_ESCAPE.0]));
+            if dropped(&s) { lost += 1 } else if plain || !copied || !check || search || free.is_err() { wrong.push(format!("{gap} ms: plain D {plain}, copied {copied}, check {check}, search {search}, {free:?}, {g:?}")) }
+        }
+        t.say(&format!("Ctrl held and D again as the copy ends, 12 to 60 ms after the first{way}: a check each time and never a plain D"), wrong.is_empty() && lost < tries / 2, format!("{tries} tries, in {bare} the second D came with Ctrl up for Windows, {lost} spoilt by Wine, wrong {wrong:?}"));
+    }
+    // Right after Escape, on the way back to the game, with Ctrl held still.
+    for (way, tell) in [("", "refuse off"), (", the check without the keyboard", "refuse on")] {
+        let mut wrong = vec![];
+        for after in [2u64, 6, 12, 20, 35, 60, 120] {
+            t.fresh();
+            t.tell(tell);
+            put_text(t.game, "MINE");
+            *ITEM.lock().unwrap() = items[0].clone();
+            LAG.store(15, Ordering::Relaxed);
+            got();
+            said();
+            keys(&[(VK_CONTROL, true), (d, true)]);
+            wait(20);
+            keys(&[(d, false)]);
+            opened(t, &mut vec![]);
+            got();
+            keys(&[(VK_ESCAPE, true)]);
+            let from = Instant::now();
+            while from.elapsed() < Duration::from_millis(after) { std::hint::spin_loop() }
+            keys(&[(d, true)]);
+            wait(20);
+            keys(&[(d, false), (VK_ESCAPE, false)]);
+            wait(700);
+            keys(&[(VK_CONTROL, false)]);
+            wait(100);
+            t.tell("refuse off");
+            for _ in 0..3 { if t.playing() && all_shut(&state(t)) { break } combo(&[VK_ESCAPE]); back_in(t, 800); wait(150); }
+            let (g, free) = (got(), t.free(&BTreeSet::from([VK_ESCAPE.0])));
+            if g.iter().any(|k| k == "+D" || k == "again D") || free.is_err() { wrong.push(format!("{after} ms: {free:?}, {g:?}")) }
+        }
+        t.say(&format!("Ctrl held, Escape, and D 2 to 120 ms after it{way}: never a plain D"), wrong.is_empty(), format!("wrong {wrong:?}"));
+    }
+    // Ctrl let go while the check is up: D is the game's from then on.
+    for (way, tell) in [("", "refuse off"), (", the check without the keyboard", "refuse on")] {
+        t.fresh();
+        t.tell(tell);
+        put_text(t.game, "MINE");
+        got();
+        keys(&[(VK_CONTROL, true), (d, true)]);
+        wait(20);
+        keys(&[(d, false)]);
+        opened(t, &mut vec![]);
+        keys(&[(VK_CONTROL, false)]);
+        wait(60);
+        t.tell("refuse off");
+        combo(&[VK_ESCAPE]);
+        back_in(t, 1500);
+        wait(300);
+        got();
+        said();
+        combo(&[d]);
+        combo(&[d]);
+        wait(200);
+        let (g, s, now) = (got(), said(), state(t));
+        t.say(&format!("Ctrl let go while the check is up{way}, then Escape: D is the game's, both times"), g.iter().filter(|k| *k == "+D").count() == 2 && !g.iter().any(|k| k == "+C") && !s.iter().any(|l| l.starts_with("check: copied")), format!("game {g:?}, {now}"));
+    }
+    // One item after the other with Ctrl held all along, the check of the first shut by Escape.
     t.fresh();
     put_text(t.game, "MINE");
-    t.tell("refuse on");
-    *ITEM.lock().unwrap() = items[0].clone();
+    LAG.store(15, Ordering::Relaxed);
     got();
-    keys(&[(VK_CONTROL, true), (d, true)]);
-    wait(20);
-    keys(&[(d, false)]);
-    wait(600);
-    *ITEM.lock().unwrap() = items[1].clone();
-    keys(&[(d, true)]);
-    wait(20);
-    keys(&[(d, false)]);
-    wait(900);
+    let mut n = 0;
+    keys(&[(VK_CONTROL, true)]);
+    for i in 0..3 {
+        *ITEM.lock().unwrap() = items[i % 2].clone();
+        wait(60);
+        keys(&[(d, true)]);
+        wait(30);
+        keys(&[(d, false)]);
+        let mut s = vec![];
+        n += opened(t, &mut s) as usize;
+        combo(&[VK_ESCAPE]);
+        back_in(t, 1500);
+        wait(300);
+    }
     keys(&[(VK_CONTROL, false)]);
     wait(100);
-    let (g, s) = (got(), said());
+    combo(&[d]);
+    wait(100);
+    let g = got();
+    let (copies, plain) = (g.iter().filter(|k| *k == "+C").count(), g.iter().filter(|k| *k == "+D").count());
+    t.say("Ctrl held all along, D and Escape three times: three checks and no plain D, and with Ctrl let go D is the game's", n == 3 && copies == 3 && plain == 1 && g.iter().rposition(|k| k == "+D") > g.iter().rposition(|k| k == "+C"), format!("{n} checks, {copies} copies, game {g:?}"));
+    LAG.store(0, Ordering::Relaxed);
+    // Refused the front: the hotkeys are on there, and Ctrl was let go for the overlay.
+    let (mut g, mut s) = (vec![], vec![]);
+    for _ in 0..3 {
+        t.fresh();
+        put_text(t.game, "MINE");
+        t.tell("refuse on");
+        *ITEM.lock().unwrap() = items[0].clone();
+        got();
+        keys(&[(VK_CONTROL, true), (d, true)]);
+        wait(20);
+        keys(&[(d, false)]);
+        wait(600);
+        *ITEM.lock().unwrap() = items[1].clone();
+        keys(&[(d, true)]);
+        wait(20);
+        keys(&[(d, false)]);
+        wait(900);
+        keys(&[(VK_CONTROL, false)]);
+        wait(100);
+        (g, s) = (got(), said());
+        if !dropped(&s) { break }
+        combo(&[VK_ESCAPE]);
+        wait(300);
+    }
     let (checks, plain, item) = (s.iter().filter(|l| l.starts_with("check: copied")).count(), g.iter().filter(|k| k.ends_with('D') && !k.starts_with('-')).count(), shows(&s));
     t.say("Ctrl held and D twice, where the check has no keyboard: the second one checks the item under the mouse, and the game gets no plain D", checks == 2 && plain == 0 && item == Some(1), format!("{checks} checks, plain D in the game: {plain}, it shows the item of press {:?}, game {g:?}", item.map(|i| i + 1)));
     // Let go, D is the game's again.
