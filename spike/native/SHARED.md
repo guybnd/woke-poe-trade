@@ -82,7 +82,8 @@ impl Feature for Trades {
   of its own: `cx.tool`, `cx.change_tool`, `cx.open` and the hotkeys are its own entry's,
   with nothing more to do. In `cx.change` take `cx.tool_in(settings, KIND)`, never a search
   by `wmType`. Leave it off for one that writes files or counts what happens in the game:
-  two would write it twice. Its icon in the dock is the first's.
+  two would write it twice. Its icon in the dock is the first's. A page of `site::led_by` is
+  each one's own too.
 - **Caches and prices** are kept by `Played::key()` (game and league), so one
   league's never show in another.
 - **Chat**: `cx.chat(text)` gives a number, `sent(number, how, cx)` says what

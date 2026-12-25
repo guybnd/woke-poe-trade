@@ -290,7 +290,7 @@ const PARTS: Record<string, string[]> = {
 for (const name of AREAS) {
   for (const id of PARTS[name]) {
     for (const game of [1, 2] as const) {
-      if (game === 2 && /poe1|decks/.test(name)) continue
+      if (game === 2 && /poe1/.test(name)) continue
       if (only && only !== '1' && !only.split(',').includes(id)) continue
       const big = name === 'tool-windows-over'
       for (const broken of process.env.WOKE_PARTS_BREAK ? (BREAKS[id]?.split(',') ?? []) : [null]) {

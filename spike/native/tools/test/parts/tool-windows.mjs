@@ -22,7 +22,7 @@ const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
 
 /**
- * The tools of each game, with the name All tools has them under and something that is only there with its contents drawn. The guide, the run timer and the lab are in campaign.mjs, what is in Map mods in map-mods.mjs.
+ * The tools of each game, with the name All tools has them under and something that is only there with its contents drawn. The guide, the run timer and the lab are in campaign.mjs, what is in Map mods in map-mods.mjs, in Market and the small price tools in market-windows.mjs.
  * The name is the window's own title, which All tools goes by once the tool was there. testing/e2e/native-tool-names.spec.ts
  * types each into today's All tools, crates/dock/src/tests.rs into the native one.
  */

@@ -100,7 +100,7 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| { let mine = h.of(at.id); FlipsWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Disenchant>() { to.add(move |at, w, cx| { let mine = h.of(at.id); DustWindow::new(at, mine, w, cx) }) }
-    if let Some(h) = of.get::<Regexes>() { to.add(move |at, w, cx| RegexWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Regexes>() { to.add(move |at, w, cx| { let mine = h.of(at.id); RegexWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Challenges>() { to.add(move |at, w, cx| ChallengesWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Scrying>() { to.add(move |at, w, cx| ScryingWindow::new(h.clone(), at, w, cx)) }
