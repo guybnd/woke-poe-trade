@@ -67,6 +67,8 @@ pub struct SettingsWindow {
     lit: usize,
     scroll: ScrollHandle,
     list: ScrollHandle,
+    /// Its row in the list isn't seen yet.
+    seek: Option<Spot>,
     undo: Vec<Step>,
     saved: Option<(SharedString, Instant)>,
     target: Option<Target>,
@@ -123,7 +125,7 @@ impl SettingsWindow {
         cx.subscribe(&key_field, |_, _, e, cx| if matches!(e, FieldEvent::Changed) { cx.notify() }).detach();
         let poe2 = at.poe2;
         SettingsWindow {
-            at, feature, focus: cx.focus_handle(), page: "game".into(), typed, lit: 0, scroll: ScrollHandle::new(), list: ScrollHandle::new(), undo: vec![], saved: None, target: None, made: HashMap::new(),
+            at, feature, focus: cx.focus_handle(), page: "game".into(), typed, lit: 0, scroll: ScrollHandle::new(), list: ScrollHandle::new(), seek: None, undo: vec![], saved: None, target: None, made: HashMap::new(),
             open: HashSet::new(), sure: None, picking: None, picks: 0, paths: HashSet::new(), key_field, clashes: false, knocks: vec![], shown: false, told: 0, poe2,
         }
     }
@@ -223,7 +225,7 @@ impl SettingsWindow {
         self.typed.update(cx, |f, cx| f.set("", cx));
         self.target = None;
         self.sure = None;
-        if let Some(p) = self.info(id) && self.page != p.id { self.page = p.id.clone(); self.paths.clear(); self.ask_page() }
+        if let Some(p) = self.info(id) && self.page != p.id { self.page = p.id.clone(); self.paths.clear(); self.ask_page(); self.seek = Some(Spot::default()) }
         self.scroll.set_offset(point(px(0.), px(0.)));
         cx.notify();
     }
@@ -325,7 +327,7 @@ impl SettingsWindow {
         let (lit, off, of) = (self.page == p.id, self.is_off(p, docs), self.switched(p));
         div().placed(SharedString::from(format!("page-{}", p.id))).relative().flex().flex_none().items_center().gap(px(8.)).min_h(woke_ui::look::tall(28.)).pl(px(16.)).pr(px(12.)).body(MD).cursor_pointer().reach()
             .text_color(if lit { GOLD_HI } else if off { FAINT } else { c(0xab774c) }).hover(|s| s.text_color(GOLD_HI))
-            .when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
+            .when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)).children(self.seek.as_ref().map(Spot::mark)))
             .child(art(&p.icon, 20., off)).child(div().relative().flex_1().min_w_0().truncate().children(word(|| p.name.as_str())).child(p.name.as_str()))
             .when(p.id == "hotkeys" && problems > 0, |d| d.child(div().id("problems").flex_none().px(px(6.)).rounded_full().bg(DOWN).num(XS).text_color(c(0xffffff)).child(problems.to_string()).tooltip(tip(format!("{problems} hotkey problem{}", if problems > 1 { "s" } else { "" })))))
             .when(!of.is_empty(), |d| d.child(div().placed(SharedString::from(format!("switch-{}", p.id))).flex_none().w(woke_ui::look::wide(32.)).text_center().label(XS).line_height(woke_ui::look::tall(17.)).border_1().rounded(px(2.)).reach()
@@ -367,21 +369,26 @@ impl SettingsWindow {
             What::AllKeys => room.child(self.all_keys(docs, w, cx)),
         }.into_any_element())
     }
-    /// After the row looked for was drawn: it's brought to the middle, once.
+    /// After the row looked for was drawn: it's brought to the middle, once. The page's own
+    /// row in the list only when it's out of sight.
     fn bring_in(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        let Some(t) = &mut self.target else { return };
-        t.met = false;
-        if t.there { return }
-        let (spot, me) = (t.spot.clone(), cx.weak_entity());
-        w.on_next_frame(move |_, cx| { let _ = me.update(cx, |this, cx| {
-            let (row, view) = (spot.get(), this.scroll.bounds());
-            if row.size.height <= px(0.) || view.size.height <= px(0.) { return cx.notify() }
-            let down = row.center().y - view.center().y;
-            let most = this.scroll.max_offset().y;
-            this.scroll.set_offset(point(px(0.), (this.scroll.offset().y - down).min(px(0.)).max(-most)));
-            if let Some(t) = &mut this.target { t.there = true }
-            cx.notify();
-        }); });
+        let row = self.target.as_mut().and_then(|t| { t.met = false; (!t.there).then(|| t.spot.clone()) });
+        for (spot, always) in [(row, true), (self.seek.clone(), false)] {
+            let Some(spot) = spot else { continue };
+            let scroll = if always { &self.scroll } else { &self.list };
+            let (row, view) = (spot.get(), scroll.bounds());
+            if row.size.height <= px(0.) || view.size.height <= px(0.) {
+                // Known once it's drawn.
+                let me = cx.weak_entity();
+                w.on_next_frame(move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); });
+                continue
+            }
+            if always || row.top() < view.top() || row.bottom() > view.bottom() {
+                let down = row.center().y - view.center().y;
+                scroll.set_offset(point(px(0.), (scroll.offset().y - down).max(-scroll.max_offset().y).min(px(0.))));
+            }
+            if !always { self.seek = None } else if let Some(t) = &mut self.target { t.there = true }
+        }
     }
 }
 
@@ -428,9 +435,14 @@ impl Body for SettingsWindow {
             return true
         }
         if ctrl && k == "z" && !typing(w) { return self.take_back(cx) }
-        if (k == "up" || k == "down") && self.typed.read(cx).is_focused(w) {
-            let n = self.hits(cx).len();
-            if n > 0 { self.lit = if k == "down" { (self.lit + 1) % n } else { (self.lit + n - 1) % n }; cx.notify() }
+        // Down leaves the box for the rows found; they hear the keys from then on.
+        let plain = !m.control && !m.alt && !m.shift;
+        if plain && ["up", "down", "enter"].contains(&k) && (self.typed.read(cx).is_focused(w) || !typing(w)) {
+            let hits = self.hits(cx);
+            let n = hits.len();
+            if n == 0 { return false }
+            match k { "down" => self.lit = (self.lit + 1) % n, "up" => self.lit = (self.lit + n - 1) % n, _ => self.go_to(&hits[self.lit.min(n - 1)], w, cx) }
+            cx.notify();
             return true
         }
         false
@@ -444,13 +456,13 @@ impl Render for SettingsWindow {
         // A page that went (the stash reader was turned off).
         if !self.pages(&docs).any(|p| p.id == self.page) { self.page = "game".into() }
         let typed = self.typed.read(cx).text().trim().to_string();
+        self.bring_in(w, cx);
         let side = self.sidebar(&docs, w, cx);
         let mut main: Vec<AnyElement> = vec![];
         if typed.is_empty() {
             let id = self.page.clone();
             if let Some(p) = self.info(&id) { main.push(self.heading(p).into_any_element()) }
             for b in self.blocks(&id, &docs) { main.extend(self.draw(b, &docs, w, cx)) }
-            self.bring_in(w, cx);
         } else { main.push(self.results(&typed, &docs, cx).into_any_element()) }
         div().flex().flex_1().min_h_0().min_w_0().track_focus(&self.focus).child(side).child(
             div().relative().flex().flex_col().flex_1().min_w_0().min_h_0()

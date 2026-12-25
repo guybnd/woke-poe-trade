@@ -1,0 +1,262 @@
+//! The Settings window off screen with made-up settings, in both games:
+//! `settings_window <out folder> [poe1|poe2] [pages]`. On Linux. It's worked as a player
+//! does, and a step that does nothing fails it. With `pages` every page is drawn too.
+#[cfg(not(target_os = "linux"))]
+fn main() {}
+#[cfg(target_os = "linux")]
+#[path = "../../window/examples/stage/mod.rs"]
+mod stage;
+#[cfg(target_os = "linux")]
+fn main() { linux::main() }
+#[cfg(target_os = "linux")]
+mod linux {
+use super::stage::Run;
+use flate2::read::GzDecoder;
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use woke_feature::*;
+use woke_settings::Game;
+use woke_settings_window::data::Data;
+use woke_settings_window::feature::{KIND, Options};
+use woke_settings_window::ui::SettingsWindow;
+
+const ID: i64 = 9001;
+
+/// The app, with everything in memory.
+struct Fake { settings: Mutex<Arc<Value>>, app: Mutex<Value>, looks: Mutex<Value>, asked: Mutex<Vec<(String, Value)>>, opened: Mutex<Vec<String>>, unknown: Mutex<Vec<String>> }
+impl App for Fake {
+    fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
+    fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
+    fn ask(&self, _: Option<Game>, op: &str, args: &Value) -> Asked {
+        self.asked.lock().unwrap().push((op.into(), args.clone()));
+        Ok(match op {
+            "setup-prefs" => self.app.lock().unwrap().to_string(),
+            "setup-prefs-set" => { let mut a = self.app.lock().unwrap(); for (k, v) in args.as_object().unwrap() { a[k] = v.clone() } a.to_string() }
+            "looks" => self.looks.lock().unwrap().to_string(),
+            "looks-set" => { let mut a = self.looks.lock().unwrap(); for (k, v) in args.as_object().unwrap() { a[k] = v.clone() } a.to_string() }
+            "path-stat" => json!({ "exists": args["path"] == "C:\\Games\\Client.txt", "isDir": false }).to_string(),
+            "browse-path" => json!("C:\\Games\\Client.txt").to_string(),
+            "hotkey-failures" => json!({ "failed": [] }).to_string(),
+            "app-log" => json!("12:00 started\n12:01 all is well").to_string(),
+            "licences" => json!("MIT").to_string(),
+            "news-ids" | "setup-game-logs" => "[]".into(),
+            _ => { self.unknown.lock().unwrap().push(op.into()); return Err("not in this test".into()) }
+        })
+    }
+    fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { vec![] }
+    fn chat(&self, _: &str) -> u32 { 0 }
+    fn search_stash(&self, _: &str) {}
+    fn sound(&self, _: Sound) {}
+    fn open(&self, kind: &str, _: Value) { self.opened.lock().unwrap().push(kind.into()) }
+    fn link(&self, url: &str) { self.opened.lock().unwrap().push(url.into()) }
+    fn alert(&self, _: &str, _: &str) {}
+    fn tell_page(&self, _: &str, _: Value) {}
+    fn log(&self, line: &str) { println!("log: {line}") }
+}
+struct Play { r: Run, app: Arc<Fake>, _all: Features }
+impl Play {
+    fn new(out: PathBuf, poe2: bool) -> Play {
+        let file = format!("{}/../../goldens/options/controls-{}.ndjson.gz", env!("CARGO_MANIFEST_DIR"), if poe2 { "poe2" } else { "poe1" });
+        let first: Value = serde_json::from_str(&BufReader::new(GzDecoder::new(std::fs::File::open(file).unwrap())).lines().next().unwrap().unwrap()).unwrap();
+        let app = Arc::new(Fake { settings: Mutex::new(Arc::new(first["base"].clone())), app: Mutex::new(json!({ "stashReader": true })), looks: Mutex::new(json!({})), asked: Mutex::default(), opened: Mutex::default(), unknown: Mutex::default() });
+        let all = Features::new(app.clone(), Played::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, "Mirage"));
+        let h = all.add(Options::new);
+        all.settings(&|_| true);
+        let mut entry = <SettingsWindow as woke_window::Body>::first(poe2);
+        for (k, v) in json!({ "wmId": ID, "wmType": KIND, "wmWants": "show" }).as_object().unwrap() { entry[k] = v.clone() }
+        let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, (1280., 1000.), vec![entry], move |a| a.add(move |at, w, cx| SettingsWindow::new(at, h.clone(), w, cx)));
+        r.open(0, None);
+        r.settle();
+        Play { r, app, _all: all }
+    }
+    fn now(&self) -> Arc<Value> { self.app.settings() }
+    /// The feature works on a thread of its own: waits for what it did, 5 s at most.
+    fn until(&mut self, what: &str, f: impl Fn(&Value) -> bool) {
+        let end = Instant::now() + Duration::from_secs(5);
+        loop { self.r.settle(); if f(&self.now()) { return } assert!(Instant::now() < end, "{}: {what} never came", self.r.tag) }
+    }
+    fn typed(&mut self, text: &'static str) { for i in 0..text.len() { let k = &text[i..=i]; self.r.key(if k == " " { "space" } else { k }) } self.r.settle() }
+    fn go(&mut self, to: Value) { self.r.open(0, Some(to)) }
+}
+pub fn main() {
+    let out = PathBuf::from(std::env::args().nth(1).expect("settings_window <out folder>"));
+    let (only, pages) = (std::env::args().nth(2).unwrap_or_default(), std::env::args().any(|a| a == "pages"));
+    let public = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
+    let icons = public.join("../../testing/fixtures/icons");
+    woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
+    for poe2 in [false, true] {
+        if only == if poe2 { "poe1" } else { "poe2" } { continue }
+        let mut p = Play::new(out.clone(), poe2);
+        p.r.wait("page-game");
+        p.r.shot("game");
+        if pages {
+            for page in &Data::of(poe2).pages {
+                p.go(json!({ "page": page.id }));
+                p.r.shot(&format!("page-{}", page.id));
+            }
+        }
+        work(&mut p, poe2);
+        println!("{}: done; not answered here: {:?}", p.r.tag, { let mut u = p.app.unknown.lock().unwrap().clone(); u.sort(); u.dedup(); u });
+        std::mem::forget(p);
+    }
+}
+fn work(p: &mut Play, poe2: bool) {
+    let first = p.now();
+    let off = |v: &Value| v["woke"]["off"].as_array().map_or(0, Vec::len);
+    // A module off from the list, and back with Undo.
+    let had = off(&first);
+    p.go(json!({ "page": "map-mods" }));
+    p.r.click("switch-map-mods");
+    p.until("map mods off", |v| off(v) != had);
+    p.r.key("ctrl-z");
+    p.until("map mods back", |v| *v == *first);
+    // The search, worked with the keys.
+    p.r.key("ctrl-f");
+    p.typed("sound");
+    p.r.wait("hit-0");
+    p.r.shot("search");
+    p.r.key("down");
+    p.r.key("enter");
+    p.r.settle();
+    p.r.shot("search-went");
+    assert!(p.r.find("hit-0").is_none(), "the search is over once a row is picked");
+    p.r.key("ctrl-f");
+    p.typed("zzzz");
+    p.r.shot("search-none");
+    assert!(p.r.back(ID), "Escape empties the search first");
+    p.r.settle();
+    p.go(json!({ "page": "hotkeys" }));
+    p.r.shot("hotkeys");
+    assert_eq!(*p.now(), *first, "looking changes nothing");
+
+    // A key: recorded, clashing, taken off, and all of it back.
+    let hot = |v: &Value| v["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == "price-check").unwrap().clone();
+    p.r.click("box-pc-pin");
+    p.r.shot("hotkey-asks");
+    p.r.key("ctrl-shift-j");
+    p.until("a new key", |v| hot(v) != hot(&first));
+    p.r.click("box-pc-pin");
+    p.r.key("ctrl-d");
+    p.r.settle();
+    p.r.wait("also-pc-pin");
+    p.r.shot("hotkey-clash");
+    p.r.click("clashes");
+    p.r.shot("hotkey-clashes");
+    assert!(p.r.find("box-overlay").is_none() && p.r.find("box-pc-pin").is_some(), "only what clashes");
+    p.r.click("clashes");
+    p.r.key("ctrl-z");
+    p.r.key("ctrl-z");
+    p.until("both keys back", |v| *v == *first);
+
+    // A choice of a tool, while the tool's own window writes something else.
+    let of = |v: &Value, kind: &str| v["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == kind).unwrap().clone();
+    p.go(json!({ "page": "trade" }));
+    let was = of(&first, "trade");
+    p.r.click("t34.ping");
+    p.until("ping", |v| of(v, "trade") != was);
+    let ping = of(&p.now(), "trade");
+    p.app.change(&mut |v| { let w = v["widgets"].as_array_mut().unwrap().iter_mut().find(|w| w["wmType"] == "trade").unwrap(); w["own"] = 7.into(); v["elsewhere"] = true.into(); });
+    p.r.click("t34.bubble");
+    p.r.shot("menu");
+    p.r.key("down");
+    p.r.key("enter");
+    p.until("the bubble's time", |v| { let mut now = of(v, "trade"); let own = now["own"] == 7 && v["elsewhere"] == true; now.as_object_mut().unwrap().remove("own"); own && now != ping });
+    p.r.shot("changed");
+    p.r.click("undo");
+    p.r.click("undo");
+    p.until("undone, and the other window's kept", |v| { let mut now = of(v, "trade"); let own = now["own"] == 7 && v["elsewhere"] == true; now.as_object_mut().unwrap().remove("own"); own && now == was });
+    *p.app.settings.lock().unwrap() = first.clone();
+    p._all.settings(&|_| true);
+
+    // Typed text goes in as it's typed; one Undo for the word.
+    p.r.settle();
+    p.r.click("box /invite {who}");
+    p.r.key("end");
+    p.typed("abc");
+    p.until("typed", |v| of(v, "trade").to_string().contains("{who}abc"));
+    p.r.click("undo");
+    p.until("untyped", |v| *v == *first);
+
+    // The mark of a changed one takes it to the default.
+    p.r.click("t34.ping");
+    p.until("ping", |v| *v != *first);
+    p.r.click("reset-t34.ping");
+    p.until("its default", |v| of(v, "trade")["ping"] == was["ping"] || of(v, "trade") == was);
+    p.r.gone("reset-t34.ping");
+
+    // A slider follows the mouse, and is one change.
+    p.go(json!({ "page": "look" }));
+    let bar = p.r.at("own.size");
+    let from = *p.now() != *first;
+    assert!(!from, "clean before the slider");
+    let y = bar.center().y;
+    p.r.hold(gpui::point(bar.left() + bar.size.width * 0.33, y), gpui::point(bar.left() + bar.size.width * 0.8, y));
+    p.r.settle();
+    p.r.shot("slider-held");
+    let held = (p.now(), p.app.looks.lock().unwrap().clone());
+    p.r.release(gpui::point(bar.left() + bar.size.width * 0.8, y));
+    p.r.settle();
+    println!("{}: slider held {} let go {}", p.r.tag, held.0 != first || held.1 != json!({}), p.now() != first || *p.app.looks.lock().unwrap() != json!({}));
+    p.r.click("undo");
+    p.until("the size back", |v| *v == *first);
+    p.r.click("own-part-1");
+    p.r.shot("unfolded");
+    p.r.click("own.own-colours");
+    p.r.settle();
+    p.r.shot("colours");
+    p.r.click("undo");
+    p.until("own colours off", |v| *v == *first);
+
+    // A list: moved, taken out, put in, and an entry filled in.
+    p.go(json!({ "page": "regex-library" }));
+    let list = |v: &Value| of(v, "regex-library")["entries"].as_array().unwrap().clone();
+    let had = list(&first);
+    p.r.click("t6.entries.i1-down");
+    p.until("moved", |v| list(v)[1] == had[0] && list(v)[0] == had[1]);
+    p.r.click("t6.entries.i1-remove");
+    p.until("removed", |v| list(v).len() == had.len() - 1);
+    p.r.click("undo");
+    p.r.click("undo");
+    p.until("the list back", |v| *v == *first);
+    p.r.click("t6.entries.i2");
+    p.r.shot("entry");
+    p.r.click("t6.entries.i2");
+    p.go(json!({ "page": "chat" }));
+    p.r.click("own.commands-add");
+    p.until("a new command", |v| *v != *first);
+    p.r.shot("new-command");
+    p.r.click("undo");
+    p.until("no new command", |v| *v == *first);
+
+    // Paths: found or not, and from the window of Windows.
+    p.go(json!({ "page": "game" }));
+    p.r.click("own.log-browse");
+    p.until("the file picked", |v| v.to_string().contains("C:\\\\Games\\\\Client.txt"));
+    p.r.shot("path");
+    p.r.click("undo");
+    p.until("no file", |v| *v == *first);
+
+    // Numbers: what is out of range is refused.
+    p.go(json!({ "page": "price-check" }));
+    p.r.click("own.range-b0");
+    p.until("exact value", |v| *v != *first);
+    p.r.click("undo");
+    p.until("range back", |v| *v == *first);
+
+    // The gear of a tool's window opens its page, a chip there the page it's set on.
+    let id = of(&first, "trade")["wmId"].clone();
+    p.go(json!({ "widget": id }));
+    p.r.wait("t34.ping");
+    p.r.click("uses-Game log");
+    p.r.wait("own.log-browse");
+    // Everything can be reached with a page's name.
+    for page in &Data::of(poe2).pages {
+        p.go(json!({ "page": page.id }));
+        assert!(p.r.find(&format!("page {}", page.name)).is_some(), "{} doesn't open", page.id);
+    }
+    assert_eq!(*p.now(), *first, "at the end all is as it was");
+}
+}

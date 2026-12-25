@@ -63,6 +63,8 @@ impl Run {
         let [areas, words] = places::taken();
         areas.iter().chain(&words).filter(|a| a.0 == name).map(|(_, b)| { let at = |i: usize| px(b[i] as f32 / scale); Bounds::new(point(at(0), at(1)), size(at(2), at(3))) }).collect()
     }
+    /// All that can be asked for now.
+    pub fn names(&mut self) -> Vec<String> { self.raw(|w, cx| { w.refresh(); let _ = places::taken(); w.draw(cx).clear(cx); }); let [areas, words] = places::taken(); areas.into_iter().chain(words).map(|a| a.0.to_string()).collect() }
     /// What is called that, as last drawn: the last of those is the one on top.
     pub fn find(&mut self, name: &str) -> Option<Bounds<Pixels>> { self.all(name).pop() }
     pub fn at(&mut self, name: &str) -> Bounds<Pixels> { self.find(name).unwrap_or_else(|| panic!("{}: no \"{name}\"", self.tag)) }

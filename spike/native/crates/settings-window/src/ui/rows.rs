@@ -126,8 +126,10 @@ impl SettingsWindow {
                     .child(small("sure-no", "Cancel", false).on_click(cx.listener(|this, _, _, cx| { this.sure = None; cx.notify() }))))
         });
         let tick = self.tick_of(&cell);
+        // Without words of its own it starts where they would.
+        let bare = r.label.is_empty() && r.shown.is_none() && !matches!(r.control, Control::Buttons(_));
         let right = div().flex().items_center().gap(px(8.)).children(tick).children(status).children(control).children(beside);
-        let line = if r.wide { div().flex().flex_col().gap(px(8.)).w_full().child(left).child(right.w_full().flex_wrap()) } else { div().flex().items_center().gap(px(16.)).w_full().child(left).child(right.flex_none().max_w(relative(0.62)).flex_wrap().justify_end()) };
+        let line = if r.wide || bare { div().flex().flex_col().gap(px(8.)).w_full().child(left).child(right.w_full().flex_wrap()) } else { div().flex().items_center().gap(px(16.)).w_full().child(left).child(right.flex_none().max_w(relative(0.62)).flex_wrap().justify_end()) };
         frame(self, &cell, &name, back, off).flex_col().child(line).children(ask).into_any_element()
     }
     fn button(&mut self, cell: &Cell, label: &SharedString, i: usize, b: &Button, see: &See, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -197,7 +199,7 @@ impl SettingsWindow {
             Control::Chips { at, picks, own } => self.chips(cell, at, picks(&see), own.as_ref(), &see.get(at), name, w, cx),
             Control::Many { at, picks } => {
                 let now: Vec<Value> = see.get(at).as_array().cloned().unwrap_or_default();
-                div().flex().flex_wrap().justify_end().gap(px(6.)).children(picks(&see).into_iter().enumerate().map(|(i, (v, label))| {
+                div().flex().flex_wrap().when(!r.label.is_empty() && !r.wide, |d| d.justify_end()).gap(px(6.)).children(picks(&see).into_iter().enumerate().map(|(i, (v, label))| {
                     let (lit, set, now) = (now.contains(&v), self.sets(cell, at, name, false, cx), now.clone());
                     chip_button(id(format!("{key}-{i}")), lit).relative().children(word(|| label.clone())).child(label).on_click(move |_, w, cx| {
                         let mut next = now.clone();
@@ -232,7 +234,7 @@ impl SettingsWindow {
             Control::Text { at, placeholder, wrong } => {
                 let (now, set) = (see.get(at), self.sets(cell, at, name, true, cx));
                 let bad = wrong.as_ref().and_then(|f| f(text(&now)));
-                div().flex().flex_col().gap(px(4.)).max_w_full().child(text_box(key, text(&now), placeholder.clone(), if r.wide { 640. } else { 260. }, bad.is_some(), on(move |t: String, w, cx| set(t.into(), w, cx)), w, cx))
+                div().flex().flex_col().gap(px(4.)).max_w_full().child(text_box(key, text(&now), placeholder.clone(), if r.wide { 1000. } else { 260. }, bad.is_some(), on(move |t: String, w, cx| set(t.into(), w, cx)), w, cx))
                     .children(bad.map(|b| div().relative().num(SM).text_color(DOWN).children(word(|| b.clone())).child(b))).into_any_element()
             }
             Control::Lines { at, placeholder } => {
