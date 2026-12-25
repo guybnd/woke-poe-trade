@@ -152,9 +152,18 @@ it, a hover you write; `woke_panel::chart::patches` gives it the game's patches)
 item), `price` (numbers with their coins), `zoomable` (a picture that fits or shows at its
 real size), `draw` (the strokes under all lines), `fit` (draws once it knows its width), `help` (the "?"), `in_sight` (rows
 made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
-switch, key caps). `parts::look` has the colours. A new one is a file beside them. A picture of the
+switch, key caps), `price` (`price_text("6.9 div", 13., poe2)`, with the coins). `parts::look` has the colours. A new one is a file beside them. A picture of the
 number ones: `cargo run -p woke-ui --example charts -- out/assets out.png`; of the chart,
 blocks and picture, with the mouse on them: `--example controls -- out/assets <folder>`.
+
+**Items by name** (`parts::item`), of the played game, swapped with it by the app:
+`item::names(div().id(..), Named::new(name).kind(type).variant(v), &at.popups, || vec![..the row's own lines..])`
+gives a row the game tooltip and the item's right-click menu; `item::art` is its
+picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
+("UniqueArmour"), for where a list knows it. `item::is(Is::Unique, name)` and
+`item::bases(unique)` answer what a name is. What a menu did ("Watching X", with
+Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
+a name is plain and its menu has the row's own lines only.
 
 ## 3. The dock (ready)
 

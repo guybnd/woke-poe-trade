@@ -5,14 +5,16 @@ use crate::game_actions;
 use std::time::Instant;
 use super::Overlay;
 use crate::platform::{self, Cmd};
-use gpui::{App, Context, WeakEntity};
+use gpui::{App, Context, Pixels, Point, WeakEntity};
 use serde_json::{Value, json};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::cell::Cell;
 use woke_panel::ties::{MenuTies, Stash, Ties, Undo};
+use woke_panel::Names;
+use woke_ui::parts::item::Items;
 use woke_dock::Shared;
-use woke_net::nightmare::BossRuns;
+use woke_boss_runs::prefs::Prefs as BossRuns;
 use woke_settings::Settings;
 
 const MARKET: &str = "woke-market-tracker";
@@ -25,7 +27,7 @@ fn set_watchlist(s: &mut Settings, poe2: bool, to: Value) {
     let Some(w) = s.widget_mut(MARKET) else { return };
     if !poe2 { w["watchlist"] = to } else if w["poe2"].is_object() { w["poe2"]["watchlist"] = to } else { w["poe2"] = json!({ "watchlist": to, "minChaos": 5, "typeFilter": "" }) }
 }
-fn same(w: &Value, kind: &str, name: &str) -> bool { w["type"] == kind && w["name"] == name && w["variant"].as_str().unwrap_or("").is_empty() }
+fn same(w: &Value, kind: &str, name: &str, variant: &str) -> bool { w["type"] == kind && w["name"] == name && w["variant"].as_str().unwrap_or("") == variant }
 
 const MENU_HINT: &str = "item-right-click";
 fn hint_known(woke: &Value) -> bool { woke["hints"]["done"].as_array().is_some_and(|d| d.iter().any(|d| d == MENU_HINT)) }
@@ -51,14 +53,29 @@ impl MenuTies for Menu {
         let name = name.to_owned();
         self.later(cx, move |o, cx| { platform::send(Cmd::OpenOverlay); o.search_for(&name, cx) });
     }
+    fn check(&self, item: woke_core::ParsedItem, at: Point<Pixels>, cx: &mut App) {
+        let it = self.overlay.clone();
+        // Once the window asking is done: the check opens in it.
+        cx.defer(move |cx| {
+            let Some(win) = it.read_with(cx, |o, _| o.win).ok().flatten() else { return };
+            let _ = win.update(cx, |_, w, cx| it.update(cx, |o, cx| {
+                let at = (o.rect.x + (f32::from(at.x) * o.scale) as i32, o.rect.y + (f32::from(at.y) * o.scale) as i32);
+                o.check_made(None, at, move |books, league| books.check_item(item, league), w, cx);
+            }));
+        });
+    }
+    fn trade(&self, url: &str, cx: &mut App) {
+        let url = url.to_owned();
+        self.later(cx, move |o, cx| o.open_link(&url, cx));
+    }
     fn wiki(&self, plate: &str, cx: &mut App) {
         let plate = plate.to_owned();
         self.later(cx, move |o, cx| o.open_wiki(&plate, cx));
     }
-    fn watched(&self, kind: &str, name: &str) -> Option<bool> {
+    fn watched(&self, kind: &str, name: &str, variant: &str) -> Option<bool> {
         let s = self.settings.borrow();
         if !s.widget_on(MARKET) || !s.widget(MARKET).is_object() { return None }
-        Some(watchlist(&s, self.poe2).as_array().is_some_and(|l| l.iter().any(|w| same(w, kind, name))))
+        Some(watchlist(&s, self.poe2).as_array().is_some_and(|l| l.iter().any(|w| same(w, kind, name, variant))))
     }
     /// Until it was used, and in twenty openings of the overlay at most (hints.ts).
     fn menu_hint(&self) -> bool {
@@ -85,13 +102,13 @@ impl MenuTies for Menu {
         drop(s);
         self.later(cx, |o, _| o.save_settings());
     }
-    fn watch(&self, kind: &str, name: &str, on: bool, cx: &mut App) -> Undo {
+    fn watch(&self, kind: &str, name: &str, variant: &str, on: bool, cx: &mut App) -> Undo {
         let (was, now) = {
             let s = self.settings.borrow();
             let was = watchlist(&s, self.poe2).clone();
             let mut now = was.as_array().cloned().unwrap_or_default();
-            now.retain(|w| !same(w, kind, name));
-            if on { now.push(json!({ "type": kind, "name": name, "variant": "" })) }
+            now.retain(|w| !same(w, kind, name, variant));
+            if on { now.push(json!({ "type": kind, "name": name, "variant": variant })) }
             (if was.is_array() { was } else { json!([]) }, Value::from(now))
         };
         set_watchlist(&mut self.settings.borrow_mut(), self.poe2, now);
@@ -114,12 +131,18 @@ impl Overlay {
         if self.open.is_some() && !self.pinned { self.close(cx) }
         platform::send(Cmd::OpenOverlay);
     }
+    /// Items by name in the tools' windows: this game's, in the league played.
+    /// None while the data of the game just started is being read.
+    pub(super) fn know_items(&self) {
+        woke_ui::parts::item::set(self.books.as_ref().map(|b| Rc::new(Names { data: b.kit.data.clone(), league: self.league.clone() }) as Rc<dyn Items>));
+    }
     pub(super) fn lend(&self, cx: &mut Context<Self>) {
+        self.know_items();
         let menu = Menu { settings: self.settings.clone(), overlay: cx.weak_entity(), poe2: self.game == woke_core::Game::Poe2 };
         let (market, sources) = self.market.clone().unzip();
         // PoE 2: what stash sync read of the public tabs. Both are the saved copy, no call to the game's site.
         let files = self.host.clone();
-        let bosses = BossRuns::read(self.settings.borrow().widget(BOSS_RUNS));
+        let bosses = BossRuns::read(self.settings.borrow().widget(BOSS_RUNS), false);
         let (host, op) = (self.host.clone(), if self.game == woke_core::Game::Poe2 { "poe2-stash" } else { "stash-cache" });
         let stash = Stash::new(move |league| super::checks::ask(&host, op, &json!({ "league": league })).filter(|v| op != "poe2-stash" || v["league"] == league));
         cx.set_global(Ties { market, sources, kit: self.books.as_ref().map(|b| b.kit.clone()), menu: Some(Rc::new(menu)), stash: Some(Arc::new(stash)), files: Some(Arc::new(move |op, args| super::checks::ask(&files, op, args))), bosses: Arc::new(bosses) });
@@ -138,7 +161,7 @@ mod tests {
     #[test]
     fn each_game_watches_its_own() {
         let mut s = Settings::new(woke_settings::Game::Poe1, json!({ "widgets": [{ "wmType": MARKET, "watchlist": [{ "type": "Beast", "name": "A" }] }] }));
-        assert!(same(&watchlist(&s, false)[0], "Beast", "A"));
+        assert!(same(&watchlist(&s, false)[0], "Beast", "A", ""));
         assert!(watchlist(&s, true).is_null());
         set_watchlist(&mut s, true, json!([1]));
         assert_eq!((watchlist(&s, true), watchlist(&s, false)[0]["name"].as_str()), (&json!([1]), Some("A")));
