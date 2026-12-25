@@ -1,18 +1,14 @@
 // The native app puts a new page in the place of one whose tools are all
 // closed, once that page says it holds nothing the next can't know. Here the
 // app's own page script asks the real page.
-import fs from 'fs'
-import { fileURLToPath } from 'url'
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
+import { pageScript } from './native-shim'
 import { poe2League, routePoe2 } from './poe2-world'
 
 test.skip(!!process.env.WOKE_NATIVE_HOST, 'has the page script already')
 
-const PARTS = fileURLToPath(new URL('../../spike/native/crates/pages/src/', import.meta.url))
-const part = (name: string) => fs.readFileSync(PARTS + name, 'utf8')
-const SHIM = part('shim.js').replace('native: [] }', "native: ['menu', 'price-check', 'woke-loot-filter', 'big-hit', 'tree-marks', 'scan-marks', 'notices'] }")
-  .replace('/*unsaved*/', () => part('unsaved.js')).replace('/*holds*/', () => part('holds.js'))
+const SHIM = pageScript()
 
 type App = { ask: () => Promise<string | null> }
 async function native (page: Page) {

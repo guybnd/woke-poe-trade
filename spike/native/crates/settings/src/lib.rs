@@ -15,6 +15,7 @@ pub mod merge;
 pub mod fresh;
 pub mod upgrade;
 pub mod opens;
+pub mod page_needs;
 pub mod played;
 pub mod report;
 mod scans;

@@ -242,31 +242,8 @@ const parts = [
     } finally { page.shut() }
     await p.overlay(true)
     if (await spot(p, LIB, 'close', 3000)) await shutWindow(p, LIB)
-  }),
-  part('price-alert', 20, 'A price alert of the page reaches the app.', '', async (p, finds) => {
-    p.mark()
-    await p.js("new Notification('Woke test item', { body: '5 div is at or above your 4 div alert' }); 0")
-    finds.check('the app hears of it', await p.wait(() => p.said('price alert: Woke test item'), 2000))
-    finds.unproven("a test start has no icon by the clock, so Windows shows nothing: the notification itself is by hand, and so is a price that crosses its limit")
   })
 ]
-/** What the page's sounds do, written down by the page: made, playing, closed. */
-const EAR = `(() => {
-  if (window.__ear) return 0
-  window.__ear = []
-  const Real = window.AudioContext
-  window.AudioContext = class extends Real {
-    constructor (...a) {
-      super(...a)
-      const own = { made: Date.now(), runs: null, moves: null, notes: 0, ctx: this }
-      window.__ear.push(own)
-      const look = () => { if (this.state === 'running') own.runs ??= Date.now(); if (this.currentTime > 0) own.moves ??= Date.now(); if (this.state !== 'closed' && Date.now() - own.made < 12000) setTimeout(look, 20) }
-      look()
-    }
-    createOscillator () { const own = window.__ear.find(e => e.ctx === this); if (own) own.notes++; return super.createOscillator() }
-  }
-  return 1 })()`
-const heardBy = p => p.js(`(window.__ear ?? []).map(e => \`made, running after \${e.runs === null ? 'never' : e.runs - e.made + ' ms'}, clock after \${e.moves === null ? 'never' : e.moves - e.made + ' ms'}, \${e.notes} notes, now \${e.ctx.state} at \${e.ctx.currentTime.toFixed(2)} s\`)`)
 /** Listens in short pieces for up to `long` ms: when the first sound came, and how loud. */
 async function hears (p, long = 5000) {
   const from = Date.now()
@@ -281,8 +258,6 @@ async function hears (p, long = 5000) {
 let buyers = 0
 const buyer = () => `Woke_test_${String.fromCharCode(65 + buyers++ % 26)}${buyers}`
 const whisper = who => `@From ${who}: Hi, I would like to buy your Headhunter Leather Belt listed for 5 divine in Standard (stash tab "Sale"; position: left 3, top 5)`
-/** The page's own words are in the app's file, not among the lines `said` looks through. */
-const unplayed = s => fs.readdirSync(s.kept).filter(n => n.startsWith('native-log')).reduce((n, f) => n + fs.readFileSync(path.join(s.kept, f), 'utf8').split('alert sound not played').length - 1, 0)
 /** An offer's alert, which the app plays by itself: heard, and then no more. */
 async function whispered (p, finds, s, name) {
   if ((await hears(p, 600)).first !== null) throw new NotReached('something of the app is playing already')
@@ -291,20 +266,6 @@ async function whispered (p, finds, s, name) {
   finds.check(`${name}: heard`, got.first !== null, got.first === null ? 'nothing in 5 s' : `after ${got.first} ms, ${got.top} of 1000`)
   const more = await hears(p, 4000)
   finds.check(`${name}: and no second time`, got.first !== null && more.first === null, `${more.first} ms, ${more.top} of 1000`)
-}
-/** The tool's own alert, by a line of the game's log. Late and lost are told apart by the page's own word. */
-async function alerts (p, finds, s, name, line) {
-  await p.js(EAR)
-  await p.js('window.__ear.length = 0; 0')
-  if ((await hears(p, 600)).first !== null) throw new NotReached('something of the app is playing already')
-  p.mark()
-  const was = unplayed(s)
-  s.lines(line)
-  const got = await hears(p), said = await heardBy(p)
-  finds.check(`${name}: heard`, got.first !== null, `${got.first === null ? 'nothing in 5 s' : `after ${got.first} ms, ${got.top} of 1000`}; the page: ${show(said)}${unplayed(s) > was ? '; the log says it was not played' : ''}`)
-  await sleep(1500)
-  const after = await heardBy(p) ?? []
-  finds.check(`${name}: one sound, closed after`, after.length > 0 && after.every(l => l.includes('now closed')) && after.filter(l => !l.includes(' 0 notes')).length === 1, show(after))
 }
 const sounds = [
   part('tool-sounds', 60, 'A site is silent until it is clicked, and heard after.', "Measured as what the app's processes give to Windows, not at the speakers. The site is a made-up page at its own address. The tools' own sounds: alert-sounds.", async (p, finds, ctx, s) => {
@@ -328,6 +289,12 @@ const sounds = [
 ]
 /** Each with the page in another state. A run that hears nothing fails. */
 const alarms = [
+  part('price-alert', 20, 'A price alert of the page reaches the app.', '', async (p, finds) => {
+    p.mark()
+    await p.js("new Notification('Woke test item', { body: '5 div is at or above your 4 div alert' }); 0")
+    finds.check('the app hears of it', await p.wait(() => p.said('price alert: Woke test item'), 2000))
+    finds.unproven("a test start has no icon by the clock, so Windows shows nothing: the notification itself is by hand, and so is a price that crosses its limit")
+  }),
   part('alert-sounds', 150, "The real alert of a whisper is heard within 5 s, once: on a fresh start, again after a pause, and with the tools' page at rest.", 'What the app gives to Windows, not the speakers. The sound of a live search: alert-live-search.', async (p, finds, ctx, s) => {
     if (await p.act('sound 300') === 'none') throw new NotReached('this PC has nothing to play sound on')
     await whispered(p, finds, s, 'the first after the start')
@@ -369,7 +336,7 @@ const goes = [
     p.mark()
     if (await p.act('leave') !== 'true') throw new NotReached("the stand-in's window didn't shut")
     await sleep(2500)
-    finds.check('nothing of the page shows without a game', !(await p.tools())?.length)
+    finds.check('no tool shows without a game', !p.tools().length, p.tools().join(', '))
     finds.check('the app runs on', !p.session.over)
     await p.act(`enter Woke windows ${p.ctx.game}`)
     finds.check('the app finds the game again', await p.wait(() => p.said(`game: Woke windows ${p.ctx.game}`), 8000))
@@ -389,17 +356,15 @@ const goes = [
     if (!finds.check(`the app finds PoE ${to}`, await p.wait(() => p.said(`game: Woke windows ${to}`), 8000))) return
     finds.check('and is ready for it', await p.wait(() => p.said('ready'), 30000))
     await sleep(3000)
-    await p.look()
-    await sleep(2500)
     finds.check(`${name}, only in PoE ${to}, opens`, await openWindow(p, type, name), p.places('overlay').map(a => a[0]).slice(0, 40).join(', '))
     await p.keep('other-game')
   })
 ]
 
-/** `page`: they ask the tools' page, which the runner's own tests don't have. */
+/** The alarms ask the page of today's app: what would sound from it. */
 export default [
   { name: 'windows', page: true, start: 90000, open: open(() => ({})), parts },
   { name: 'sounds', page: true, start: 90000, open: open(() => ({ change: traded })), parts: sounds },
-  { name: 'alarms', page: true, start: 90000, open: open(() => ({ change: traded })), parts: alarms },
+  { name: 'alarms', page: true, start: 90000, open: open(() => ({ page: true, change: traded })), parts: alarms },
   { name: 'game-goes', page: true, start: 90000, open: open(ctx => ({ also: [`Woke windows ${3 - ctx.game}`] })), parts: goes }
 ]

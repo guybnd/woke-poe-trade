@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
-import { middle, part, player } from '../player.mjs'
+import { middle, part, player, start } from '../player.mjs'
 import { Picture, cross, grown } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import craftWindows, { CRAFT, GEMS } from './craft-windows.mjs'
@@ -13,7 +13,7 @@ import jewelWindows, { EYE, JEWELS } from './jewel-windows.mjs'
 import { HOST, LIB, moveWindow, mustLibrary, siteIn, withSite } from './library-window.mjs'
 import marketWindows, { DECKS, DUST, FLIPS, MARKET } from './market-windows.mjs'
 import { CORES, ESSENCE, SOLVER, WICKER } from './scan-results.mjs'
-import { IN, button, config, page as settingsPage, shutSettings, text as settingsText, write as writeRow } from './settings-page.mjs'
+import { IN, ITEMS, button, config, page as settingsPage, shutSettings, text as settingsText, write as writeRow } from './settings-page.mjs'
 import tradeWindows from './trade-windows.mjs'
 import { O, SEARCHES, TRADES, inBox, names, mustWindow, openWindow, says, shutWindow, tapIn, spot, windowOf, wordsIn } from './trades-read.mjs'
 import { wants } from './windows.mjs'
@@ -367,11 +367,40 @@ export const SETTINGS = {
   tools: all,
   bare: (c, game) => { all(c, game); c.widgets = c.widgets.filter(w => !['woke-campaign', 'woke-mechanics'].includes(w.wmType)) }
 }
+// That a site in a tool starts it, and how it ends after: site-without-the-page, trade-windows.mjs.
+const needed = part('page-only-when-needed', 240, "With every tool switched on, the page of today's app isn't started: not with the app, not by any window from All tools, a map checked by key or Ctrl + Space.", 'A site in a window needs the browser: site-without-the-page.', async (p, finds, ctx, s) => {
+  const there = async () => { try { return (await p.pages()).some(t => t.type === 'page') } catch { return false } }
+  finds.check('the app finds nothing that needs the page', s.log.some(l => l.includes('tools: nothing needs the page with no tool open')), s.log.filter(l => l.includes('needed with no tool open')).at(-1))
+  await sleep(8000)
+  finds.check("it isn't started with the app", !await there())
+  const by = [], closed = []
+  for (const t of EVERY.filter(t => !t.game || t.game === ctx.game)) {
+    // By its whole name the jewel's price check comes first.
+    if (!await openWindow(p, t.type, t.type === EYE ? 'watcher' : t.name)) { closed.push(t.name); await p.key('Escape'); continue }
+    if (await there()) { by.push(t.name); break }
+    await shutWindow(p, t.type)
+  }
+  finds.check('every tool opens from All tools', !closed.length, closed.join(', '))
+  if (!finds.check('and none starts it', !by.length, by.join(', '))) return
+  if (!await p.overlay(false)) throw new NotReached('the game is not in front')
+  await p.item(ITEMS[ctx.game].map)
+  await p.key('Alt+M')
+  finds.check('a map is checked by key', await p.wait(() => !!windowOf(p, 'woke-map-check'), 6000), names(p))
+  await sleep(2000)
+  finds.check('and that starts it neither', !await there())
+  if (!await p.overlay(false)) throw new NotReached('the game is not in front')
+  await p.key('Ctrl+Space')
+  finds.check('search opens by its key', await p.wait(() => !!searchUp(p), 6000), names(p))
+  await sleep(2000)
+  finds.check('nor does that', !await there())
+}, { covers: [] })
+
 export default [
   ...tradeWindows,
   ...craftWindows,
   ...jewelWindows,
   ...marketWindows,
+  { name: 'page-only-when-needed', page: true, start: 60000, open: open(() => ({})), parts: [needed] },
   { name: 'tool-windows', page: true, start: 90000, open: open(() => ({})), parts: [others, link] },
   { name: 'tool-windows-bare', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.bare(c, ctx.game) })), parts: [campaign] },
   { name: 'tool-windows-over', page: true, start: 90000, open: open(() => ({})), parts: [over] },

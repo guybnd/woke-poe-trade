@@ -17,7 +17,7 @@ and its tests in `loot-filter.test.mjs`.
 | `trade-windows.mjs` | Trades and Trade searches. `trades-read.mjs` reads them, and offers on Trades' card, for any part |
 | `boss-runs.mjs` | Boss runs: its window, icon and card |
 | `small-tools.mjs` | League mechanics, Regex library, Challenges and Scrying. `site-page.mjs` puts a made-up page at a real site's address, or reads the real one with `--live` |
-| `library-window.mjs` | No parts: the Regex library's window and its site, for parts that need a window to do something with, and `PAGED`, a tool the page still draws |
+| `library-window.mjs` | No parts: the Regex library's window and its site, for parts that need a window to do something with |
 | `map-mods.mjs` | Map mods and the card of a copied map. `rowOf`, `rate` and `ratingsOf` for any part that rates a mod |
 | `scan-results.mjs` | the windows of Essence scan, Expedition Solver, Soul cores and Wickerman, the scan area box, and a scan's key with no page running |
 | `craft-windows.mjs` | Craft and its pin, Lab gems and its part of the Labyrinth's card |
@@ -69,7 +69,7 @@ something there? Ask the thread "Finish the native game actions" and it's added 
 |---|---|
 | `run` | the row's `run` in the list. `import`, `filter-in-game` and `desktop` start the app as a player does: see below |
 | `title` | the stand-in game's window: it has to end in 1 or 2, which tells the app the game |
-| `page: false` | for parts that never ask the tools' page: the price check, the toolbar, the filter. Starts sooner |
+| `page: true` | starts the page of today's app with the app and keeps it, for the few parts that ask it. A player has it only while a tool shows a site |
 | `change: c => {}` | the settings: a new player's of that game, to change in place |
 | a tool added in `change` | `wants(c, 'woke-map-mods', {...})` of `parts/windows.mjs`: as a player has had it for a while, shut and with the keys it gives itself when it's added. A new player has it nowhere, and then `Alt + M` checks a map all the same. An entry made by hand with `wmFlags: ['invisible-on-blur']` and no key has none: the page puts `null` there. `['uninitialized']` is what the toolbar writes as a tool is added: the tool then fills in its keys and place, and most open their window, over whatever is clicked. Only for a part about adding a tool |
 | `keys: ['price-check.hotkeyLocked=Ctrl + Alt + D']` | hotkeys for this start only. With one, **settings aren't saved**: to test saving, set them in `change` |
@@ -136,7 +136,8 @@ compared after each, also after those the app makes itself, and one process of t
 | `p.wait(() => ..., ms)` | until it answers something |
 | `await p.shot('name')` | a picture to measure: `.changed(other, box).share`, `.share(box, (r, g, b) => ...)` |
 | `await p.keep('name')` | a picture for a person, in `files/` |
-| `p.js`, `p.press`, `p.box`, `p.open(type, name)` | the tools' page (`page: false` leaves it out) |
+| `p.tools()` | the tools whose windows are up |
+| `p.js` | the page of today's app, with `page: true` |
 
 `overlay` is what the app draws while the overlay is open or a panel is up: the price check, the
 filter, its card, notes. `dock` is the toolbar over the game: `icon <id>`, `card <id>`, `grip`,

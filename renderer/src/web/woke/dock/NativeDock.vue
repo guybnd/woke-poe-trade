@@ -13,7 +13,7 @@ import { panelsHidden } from '../shared/hide-all'
 import { useHotkeyHealth } from '../switchboard/hotkey-health'
 import { HOTKEY_PROBLEMS, healthProblems } from './health'
 import { MAIN_KEY } from './shelf'
-import { clockEvery, nativeActs, onClocks, pageDock, runClocks } from './native'
+import { clockEvery, earlyDock, nativeActs, onClocks, pageDock, runClocks } from './native'
 import { HOVER, hoverLooks, isTextBox, pictureOf } from './native-card'
 import { pinScale, pins } from '../pins/pins'
 import { setAppHover } from '../ui/app-hover'
@@ -454,6 +454,9 @@ const RAIL_ACTS: Record<string, (arg: string) => void> = {
 for (const [act, run] of Object.entries(RAIL_ACTS)) nativeActs.set(`rail:${act}`, run)
 onUnmounted(() => { for (const act of Object.keys(RAIL_ACTS)) nativeActs.delete(`rail:${act}`) })
 const ear = Host.onEvent('MAIN->OVERLAY::woke-dock', heard)
+const early = earlyDock.waits as Array<Parameters<typeof heard>[0]> | null
+earlyDock.waits = null
+onMounted(() => { for (const e of early ?? []) heard(e) })
 onUnmounted(() => { ear.abort() })
 </script>
 

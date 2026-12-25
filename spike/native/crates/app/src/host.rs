@@ -342,6 +342,12 @@ impl Host {
         if let Some(m) = &*lock(&self.mouths.tools) { m.say(woke_pages::tell::look(&all)) }
         self.looks_told(&looks);
     }
+    /// To a page that listens from here on: what changed after its start was written.
+    pub fn looks_again(&self) {
+        let mut looks = lock(&self.looks);
+        let Some(all) = looks.again() else { return };
+        if let Some(m) = &*lock(&self.mouths.tools) { m.say(woke_pages::tell::look(&all)) }
+    }
     /// And as the page has them.
     pub fn page_looks(&self, all: &Value, heard: u64) { let mut looks = lock(&self.looks); if looks.page_said(all, heard) { self.looks_told(&looks) } }
     fn looks_told(&self, looks: &Looks) {
@@ -444,20 +450,26 @@ impl Host {
     /// thread: it may make the game's calls. Again after every change of the
     /// settings or the game: following the same one goes on.
     pub fn follow_log(&self) {
+        let any = self.wants_log();
         // The game with its own calls: one path must not go to the other game's.
         let (poe2, desk) = {
             let mut now = lock(&self.playing);
-            (now.poe2, if self.features.any() { Some(self.desk_of(&mut now)) } else { now.desk.clone() })
+            (now.poe2, if any { Some(self.desk_of(&mut now)) } else { now.desk.clone() })
         };
         let mut wants = lock(&self.log);
-        if self.features.any() {
+        if any {
             wants.features = true;
             let all = self.setup.settings();
             if let Some(d) = desk { d.background.follow_log(if poe2 { &all["woke"]["poe2"]["clientLog"] } else { &all["clientLog"] }.as_str()) }
         } else if std::mem::take(&mut wants.features) && !wants.page && let Some(d) = desk { d.background.stop_log() }
     }
+    /// The features do, and the loot filter: its strictness goes by the map you are in.
+    fn wants_log(&self) -> bool {
+        let game = if lock(&self.playing).poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 };
+        self.features.any() || woke_settings::is_on(game, &self.setup.settings(), "woke-loot-filter")
+    }
     /// Nothing for `follow_log` to do: nobody but a page wants it, now or before.
-    pub fn log_is_the_pages(&self) -> bool { !self.features.any() && !lock(&self.log).features }
+    pub fn log_is_the_pages(&self) -> bool { !self.wants_log() && !lock(&self.log).features }
 
     /// What reads the game's screen.
     pub fn sight(&self) -> Option<Arc<Sight>> { lock(&self.playing).sight.clone() }

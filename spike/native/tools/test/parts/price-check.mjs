@@ -12,7 +12,7 @@ import { INFO, WIKI, pageOf } from './item-info.mjs'
 import { must } from './market-windows.mjs'
 import { gameFolder, withFilter } from './loot-filter.mjs'
 import { leaveReads } from './net-worth.mjs'
-import { SEARCHES, mustWindow, says, shutWindow, windowOf, wordsIn } from './trades-read.mjs'
+import { SEARCHES, mustWindow, says, shutWindow, tapIn, windowOf, wordsIn } from './trades-read.mjs'
 import { wants } from './windows.mjs'
 import { openSearch, pressIn, searchNames, searchRow, searchSays } from './ctrl-space.mjs'
 
@@ -1021,15 +1021,15 @@ const signedIn = kept => {
 const sync = {
   name: 'price-check-sync', page: true, games: [2], start: 60000,
   // Signed in as someone who doesn't exist, told only to saved answers (crates/signin/tests/made_up.rs).
-  open: open(() => ({ page: true, env: { WOKE_SAVED_LIMIT: '12:300:60', WOKE_SAVED_ACCOUNT: 'MadeUp#0001' }, before: signedIn, change: c => { settings(c); wants(c, WORTH, { poe2View: 'stash' }) } })),
+  open: open(() => ({ env: { WOKE_SAVED_LIMIT: '12:300:60', WOKE_SAVED_ACCOUNT: 'MadeUp#0001' }, before: signedIn, change: c => { settings(c); wants(c, WORTH, { poe2View: 'stash' }) } })),
   parts: [
     of('undo-after-exclude', 150, "Exclude on the trade allowance's card leaves that kind out of the stash sync, and Undo brings it back.", 'The account and what it lists are made up.', async (c, finds, ctx, s) => {
       const { p } = ctx, kept = () => JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/woke-app.json'), 'utf8')).poe2StashExclude ?? []
       const synced = () => p.session.log.filter(l => /app: asked: .*\/search\/.*"account":/.test(l)).length
-      await p.must(WORTH, 'net worth')
-      await p.press('[data-poe2-stash-sync]', WORTH)
+      await mustWindow(p, WORTH, 'net worth')
+      await tapIn(p, WORTH, 'sync-tabs')
       // A third of the limit is the sync's: there it waits.
-      if (!finds.check('the stash sync searches', await p.wait(() => synced() >= 4, 40000, 300), `${synced()} searches: ${(await p.js(inTool(WORTH)))?.slice(0, 200)}`)) return
+      if (!finds.check('the stash sync searches', await p.wait(() => synced() >= 4, 40000, 300), `${synced()} searches: ${wordsIn(p, windowOf(p, WORTH)).join(' ').slice(0, 200)}`)) return
       await p.overlay(false)
       // Three checks bring it past half, where the bar shows.
       for (const f of ['RareRingResLife', 'RareBuckler', 'MagicItem']) { await c.rest(); await c.window(`poe2/${f}.txt`); await c.search() }
@@ -1054,7 +1054,6 @@ const sync = {
     }, { app: true })
   ]
 }
-const inTool = type => `(document.querySelector('#overlay-window > [data-wm-type="${type}"]')?.innerText ?? '')`
 /** Something Net worth has to show: the site signs nobody in here, and without it the window only asks for that. */
 const worth = (kept, game) => {
   const league = LEAGUE[game - 1], now = Date.now()
@@ -1116,11 +1115,11 @@ const tools = {
       let made = 0
       for (const f of files) { await c.window(f); if (await c.search()) made++; await c.rest() }
       finds.check('eight checks searched', made === files.length, String(made))
-      await p.must(WORTH, 'net worth')
-      const used = () => p.js(`(() => { const e = document.querySelector('[data-allowance="meter"] [data-allowance-kind="search"]'); return e ? e.innerText : null })()`)
+      await mustWindow(p, WORTH, 'net worth')
+      const used = () => { const b = p.inside(O, windowOf(p, WORTH), 'allowance-search'); return b ? wordsIn(p, b).join(' ') : null }
       const count = t => Number(/(\d+)\s*\//.exec(t ?? '')?.[1] ?? -1)
-      const said = await p.wait(async () => { const t = await used(); return count(t) >= made && t }, 10000, 300) || await used()
-      if (!finds.check('Net worth shows the allowance', said, (await p.js(inTool(WORTH)))?.slice(0, 300))) return
+      const said = await p.wait(() => { const t = used(); return count(t) >= made && t }, 10000, 300) || used()
+      if (!finds.check('Net worth shows the allowance', said, wordsIn(p, windowOf(p, WORTH)).join(' ').slice(0, 300))) return
       finds.check("and counts the price check's searches", count(said) >= made, said)
       await p.keep('net-worth')
     }, { app: true }),
@@ -1160,10 +1159,10 @@ const tools = {
       await p.got()
       await p.key('Ctrl+W')
       finds.check('from a tool it goes back to the game', await p.wait(() => p.front(), 3000))
-      finds.check('with no tool left over it', await p.wait(async () => !p.place(O, CRAFT) && !(await p.tools())?.length && !windowOf(p, SEARCHES), 3000), [...await p.tools() ?? [], ...[SEARCHES, CRAFT].filter(t => p.place(O, t))].join(', '))
+      finds.check('with no tool left over it', await p.wait(async () => !p.place(O, CRAFT) && !p.tools().length && !windowOf(p, SEARCHES), 3000), [...p.tools(), ...[SEARCHES, CRAFT].filter(t => p.place(O, t))].join(', '))
       await none('a tool')
       await p.overlay(true)
-      finds.check('with the overlay Trade searches is there again, and Craft, not pinned, stays shut', await p.wait(() => windowOf(p, SEARCHES), 3000) && !p.place(O, CRAFT), [...await p.tools() ?? [], ...[SEARCHES, CRAFT].filter(t => p.place(O, t))].join(', '))
+      finds.check('with the overlay Trade searches is there again, and Craft, not pinned, stays shut', await p.wait(() => windowOf(p, SEARCHES), 3000) && !p.place(O, CRAFT), [...p.tools(), ...[SEARCHES, CRAFT].filter(t => p.place(O, t))].join(', '))
       await shutWindow(p, SEARCHES)
       await p.overlay(false)
     }, { app: true }),

@@ -15,7 +15,7 @@ export const GAME = { 1: 'Path of Exile', 2: 'Path of Exile 2' }
 /** `change` gets the settings and the game. */
 const area = (name, parts, more = {}) => ({
   name: `desktop-${name}`, page: true, start: 60000, parts, ...(more.games ? { games: more.games } : {}),
-  open: start(ctx => ({ run: 'desktop', saved: true, change: c => { c.woke.hints = without; more.change?.(c, ctx.game) }, page: more.page ?? false, prefs: more.prefs ?? {}, before: (kept, user) => more.before?.(kept, user, ctx) }))
+  open: start(ctx => ({ run: 'desktop', saved: true, change: c => { c.woke.hints = without; more.change?.(c, ctx.game) }, page: more.page, prefs: more.prefs ?? {}, before: (kept, user) => more.before?.(kept, user, ctx) }))
 })
 /** The log of this start: a session begun again has that of the ones before it too. */
 const run = s => s.log.slice(s.log.lastIndexOf('## the app is started again') + 1)
@@ -39,9 +39,6 @@ export async function enter (p, title, ms = 8000) {
   if (await p.act(`enter ${title}`) !== 'true') throw new NotReached(`the stand-in didn't open as ${title}`)
   return !!await p.wait(() => found(p, from, title), ms) && !!await p.wait(() => p.said('ready'), 30000)
 }
-/** Its page is the other game's now, and drawn once unseen. */
-async function pageAgain (p) { await sleep(3000); await p.look(); await sleep(2500) }
-
 const GAMES = of('Game')
 const gameChoice = part('game-choice', 200, 'With the other game picked on Install & updates only its window is taken for the game; on Auto the first one is again.', "The segment shows only with the experimental switch on, as in today's app, so it's on here.", async (p, finds, ctx, s) => {
   const mine = ctx.game, other = 3 - mine, small = () => json(path.join(s.kept, 'apt-data/woke-app.json'))?.game
@@ -60,11 +57,11 @@ const gameChoice = part('game-choice', 200, 'With the other game picked on Insta
   finds.check(`the window of PoE ${mine} is not`, !await enter(p, GAME[mine], 6000))
   await leave(p)
   if (!await enter(p, GAME[other])) throw new NotReached(`PoE ${other} wasn't found a second time`)
-  await pageAgain(p)
+  await sleep(3000)
   if (!await pick('Auto', 'auto')) return
   await leave(p)
   finds.check(`on Auto the window of PoE ${mine} is taken again`, await enter(p, GAME[mine]))
-  await pageAgain(p)
+  await sleep(3000)
   finds.check('and the overlay opens over it', await p.overlay(true))
   await p.overlay(false)
 })
@@ -241,8 +238,8 @@ const boxes = part('pop-ups-with-no-tool-open', 120, 'With no tool open, Report 
     finds.check(`${when}: a key goes to the game`, /K/i.test(got), got || 'nothing')
   }
   await p.overlay(true)
-  const open = await p.tools()
-  if (open?.length) throw new NotReached(`a tool is open: ${open.join(', ')}`)
+  const open = p.tools()
+  if (open.length) throw new NotReached(`a tool is open: ${open.join(', ')}`)
   // From the game: the hotkeys are off while the overlay has the keyboard, in today's app too.
   await openSearch(p, 'report an issue')
   await sleep(600)
@@ -328,12 +325,12 @@ const items = part('new-league-items', 200, 'Newer items that were downloaded ar
 // The icon is there once the solver was used: `iconOn` is what that leaves.
 const scan = c => { if (!c.widgets.some(w => w.wmType === 'woke-runeshape-scan')) c.widgets.push({ wmId: Math.max(...c.widgets.map(w => w.wmId)) + 1, wmType: 'woke-runeshape-scan', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 30, y: 15 }, iconOn: true }) }
 export default [
-  area('game', [gameChoice], { page: true, prefs: { experimental: true } }),
-  area('title', [ownTitle], { page: true, prefs: { game: 'auto' } }),
+  area('game', [gameChoice], { prefs: { experimental: true } }),
+  area('title', [ownTitle], { prefs: { game: 'auto' } }),
   area('start', [readyNote, second]),
   area('fullscreen', [fullscreen], { before: (kept, user, ctx) => ini(user, ctx.game, false) }),
-  area('crash', [crash]),
+  area('crash', [crash], { page: true }),
   area('notices', [notices], { before: kept => fs.writeFileSync(path.join(kept, 'takeover.json'), JSON.stringify({ why: WHY, partly: false })) }),
-  area('page', [reminders, boxes], { page: true, change: (c, game) => { if (game === 2) scan(c) } }),
+  area('page', [reminders, boxes], { change: (c, game) => { if (game === 2) scan(c) } }),
   area('items', [items], { before: (kept, user, ctx) => newer(PUBLIC(ctx), kept, ctx.game, true) })
 ]

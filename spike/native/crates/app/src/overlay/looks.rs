@@ -1,7 +1,7 @@
 //! Settings › Look on the native windows, as the app keeps them (`woke_setup::looks`).
 use super::Overlay;
 use gpui::{App, Context};
-use serde_json::json;
+use serde_json::{Value, json};
 use woke_core::Game;
 use woke_setup::looks::Looks;
 use woke_ui::art::Set;
@@ -23,6 +23,21 @@ impl Overlay {
     pub(super) fn keep_look(&mut self, key: &str, to: &str, cx: &mut Context<Self>) {
         self.host.change_looks(&json!({ key: to }));
         self.looks_changed(cx);
+    }
+    /// What the dock has for the page. A look is the app's own, page or not.
+    pub(super) fn dock_page(&mut self, what: &Value, cx: &mut Context<Self>) {
+        let key = match what["do"].as_str() {
+            Some("art") => look::ART[usize::from(self.game == Game::Poe2)],
+            Some("ui-size") => "woke.uiSize",
+            _ => return self.to_page(what, cx),
+        };
+        self.host.change_looks(&json!({ key: what["arg"] }));
+        self.looks_changed(cx);
+    }
+    /// The page listens from here on. What it can't know by itself, it's told.
+    pub(super) fn page_is_up(&mut self, cx: &mut Context<Self>) {
+        self.host.looks_again();
+        if self.hidden { self.to_page(&json!({ "id": "rail", "do": "panels-hidden", "arg": "1" }), cx) }
     }
     /// What is open takes its new size where it stands.
     fn wear(&mut self, set: impl FnOnce(&mut App), cx: &mut Context<Self>) {

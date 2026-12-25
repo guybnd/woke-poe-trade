@@ -116,26 +116,18 @@ fn first_run_poe1(cx: &mut TestAppContext) { first_run(Game::Poe1, cx) }
 #[gpui::test]
 fn first_run_poe2(cx: &mut TestAppContext) { first_run(Game::Poe2, cx) }
 
+/// Only what was picked is told, by the look that is worn: also after it changed elsewhere.
 fn looks_go_to_the_page(game: Game, cx: &mut TestAppContext) {
     let mut o = Open::new(game, cx, |_| ());
-    o.act(|d, _, cx| d.page_looks(&json!({ "art": "poe1", "size": 155 }), cx));
-    let now = Looks { poe2: false, size: 155 };
-    o.act(|d, _, cx| d.set_looks(Looks { size: 160, ..now }, cx));
-    o.act(|d, _, cx| d.set_looks(Looks { poe2: true, size: 160 }, cx));
-    assert_eq!(o.said(), ["ui-size 160", "art poe2"]);
+    let own = game == Game::Poe2;
+    o.act(|_, _, cx| { let mut l = woke_ui::look::now(); l.ui_size = 155.; woke_ui::look::set(l, cx) });
+    o.act(|d, _, cx| d.set_looks(Looks { poe2: own, size: 160 }, cx));
+    o.act(|d, _, cx| d.set_looks(Looks { poe2: !own, size: 155 }, cx));
+    assert_eq!(o.said(), ["ui-size 160", if own { "art poe1" } else { "art poe2" }]);
+    o.act(|_, _, cx| woke_ui::look::set_art(own, if own { woke_ui::art::Set::Poe2 } else { woke_ui::art::Set::Poe1 }, cx));
+    o.act(|d, _, cx| d.set_looks(Looks { poe2: !own, size: 155 }, cx));
+    assert_eq!(o.said().last().unwrap(), if own { "art poe1" } else { "art poe2" }, "picked again after it was changed in another window");
 }
-fn a_look_the_page_never_said(game: Game, cx: &mut TestAppContext) {
-    let mut o = Open::new(game, cx, |_| ());
-    // A theme picked before the page is up must not put its size back to 100.
-    let poe2 = game == Game::Poe1;
-    o.act(|d, _, cx| d.set_looks(Looks { poe2, size: 100 }, cx));
-    assert_eq!(o.said(), [if poe2 { "art poe2" } else { "art poe1" }]);
-}
-#[gpui::test]
-fn unsaid_poe1(cx: &mut TestAppContext) { a_look_the_page_never_said(Game::Poe1, cx) }
-#[gpui::test]
-fn unsaid_poe2(cx: &mut TestAppContext) { a_look_the_page_never_said(Game::Poe2, cx) }
-
 #[test]
 fn an_older_unit_still_counts() {
     let mut s = Settings::new(Game::Poe2, Book::of(Game::Poe2).default.clone());

@@ -132,10 +132,10 @@ export default ({ game, how, say, where, gets }) => {
       const e = list.find(e => on(`saved-${e.id}`))
       if (e) { visit(e); return }
       if (on('filter')) field = 'filter'
-      else if (on('beside')) { field = 'page'; ask('/said?click') }
+      else if (on('beside')) { if (how !== 'unseen-page') { field = 'page'; ask('/said?click') } }
     }
     if (on('close', w)) { opened = null; note = null; return }
-    if (front && !card) gets('click')
+    if (front && !card) { if (how === 'in-the-way' && site) ask('/said?click'); else gets('click') }
   }
   const app = {
     get front () { return front },
@@ -161,7 +161,7 @@ export default ({ game, how, say, where, gets }) => {
       }
       if (what === 'key') {
         if (rest === 'Enter' && picker) { picker = false; opened = typed === 'trades' ? 'trades' : 'searches'; open++ } else if (rest === 'Delete') search = ''
-        else if (rest === 'Escape' && field === 'page' && how !== 'stuck') { field = null; app.front = true } else if (rest === 'K' && front && how !== 'eats-keys') gets('K')
+        else if (rest === 'Escape' && field === 'page' && how !== 'stuck') { field = null; app.front = true } else if (rest === 'Ctrl+W' && field === 'page' && how !== 'stays') { leave(); opened = null; if (how !== 'browser-stays') setTimeout(() => say('tools: nothing needs the page any more, it ends'), 300) } else if (rest === 'K' && front && how !== 'eats-keys') gets('K')
       }
       if (what === 'clip') { if (rest) { clip = rest; told = 'true' } else told = clip }
       if (what === 'sound') { told = String(Date.now() < loud || how === 'noisy' ? 300 : 0) }
@@ -170,6 +170,7 @@ export default ({ game, how, say, where, gets }) => {
     },
     picture: () => [10, 10, 10]
   }
+  say(how === 'needs-it' ? 'tools: the page is needed with no tool open: sessions' : 'tools: nothing needs the page with no tool open')
   setTimeout(tell, 50)
   setInterval(() => {
     const now = fs.readFileSync(client, 'utf8'), said = now.slice(read)
