@@ -541,8 +541,9 @@ const bar = [
     for (let i = 0; i < 40; i++) {
       await p.overlay(true)
       // Left open at its place by the line before, it would show nothing new for one that goes there too.
-      if (await p.at('overlay', 'loot-filter', 600)) {
-        await p.key('Ctrl+W')
+      const left = await p.at('overlay', 'loot-filter', 600)
+      if (left) {
+        await press(p, 'close', left)
         if (!await p.gone('overlay', 'loot-filter')) throw new NotReached("the loot filter's window didn't shut")
         await sleep(400)
         await p.overlay(true)
