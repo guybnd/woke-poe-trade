@@ -621,6 +621,25 @@ mod kept {
         o.until("the one with a price", |p, _| p.listed_copies() == 1);
     }
 
+    fn the_coins_of_a_new_price_shut_alone(game: Game, name: &str, cx: &mut TestAppContext) {
+        let (coin, dir) = if game == Game::Poe2 { ("exalted", "net-worth-poe2") } else { ("chaos", "net-worth") };
+        let text = item(game, name);
+        let (own, base) = names(&text);
+        let files: Files = Arc::default();
+        files.lock().unwrap().insert(format!("{dir}/Standard-pending"), json!({ "league": "Standard", "readAt": 5000, "listings": [mine("a", &own, &base, 90., coin)], "firstSeen": { "a": 1000 } }));
+        let docs = shelf(&files, json!([]), json!({ "off": true }));
+        let mut o = open(game, &text, sells(coin), move |p, _| p.with_docs(docs, true), cx);
+        o.until("your listing", |p, _| p.listed_copies() == 1);
+        o.step("listed-pick=0");
+        o.step("listed-type=33");
+        o.panel.update(o.cx, |p, cx| { p.listed.coin_open = true; cx.notify() });
+        o.shuts_beside("the coins of a new price", |p| p.listed.coin_open);
+    }
+    #[gpui::test]
+    fn the_coins_of_a_new_price_shut_alone_poe1(cx: &mut TestAppContext) { the_coins_of_a_new_price_shut_alone(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn the_coins_of_a_new_price_shut_alone_poe2(cx: &mut TestAppContext) { the_coins_of_a_new_price_shut_alone(Game::Poe2, "RareItem", cx) }
+
     #[gpui::test]
     fn no_bar_without_net_worth_or_a_listing(cx: &mut TestAppContext) {
         for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
@@ -2276,4 +2295,88 @@ mod leagues {
             assert_eq!((o.panel.read_with(o.cx, |p, cx| p.listed_picked(cx)), &files.lock().unwrap()[&file]), ((Some("b".into()), Some(33.)), &kept));
         }
     }
+}
+
+/// Every menu of the check over the empty screen.
+mod beside {
+    use super::*;
+    /// A menu that is open, and the empty screen behind the check: the first press there shuts the menu, the next one leaves.
+    struct Beside { panel: Entity<Panel>, focus: gpui::FocusHandle, leaves: usize }
+    impl gpui::Render for Beside {
+        fn render(&mut self, _: &mut gpui::Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+            use gpui::prelude::*;
+            gpui::div().track_focus(&self.focus).size_full().relative().child(woke_ui::beside::starts())
+                .child(gpui::div().id("ground").absolute().size_full().on_mouse_down(gpui::MouseButton::Left, cx.listener(|s, _, _, cx| if !woke_ui::beside::shut_one(cx) { s.leaves += 1 })))
+                .child(gpui::div().absolute().top_0().left_0().w(gpui::px(520.)).h(gpui::px(900.)).occlude().child(self.panel.clone()))
+        }
+    }
+    impl Open<'_> {
+        pub(crate) fn shuts_beside(self, what: &str, is_open: impl Fn(&Panel) -> bool) {
+            self.shuts(what, |o| o.panel.read_with(o.cx, |p, _| is_open(p)))
+        }
+        fn shuts(mut self, what: &str, is_open: impl Fn(&mut Self) -> bool) {
+            let empty = gpui::point(gpui::px(1900.), gpui::px(850.));
+            let panel = self.panel.clone();
+            self.cx.simulate_resize(gpui::size(gpui::px(2000.), gpui::px(900.)));
+            // Else no box hears that it lost the keyboard.
+            self.cx.update(|w, _| w.activate_window());
+            let screen = self.cx.update(|w, cx| w.replace_root(cx, |_, cx| Beside { panel: panel.clone(), focus: cx.focus_handle(), leaves: 0 }));
+            self.cx.run_until_parked();
+            assert!(is_open(&mut self), "{what} is open");
+            for leaves in [0, 1] {
+                self.cx.simulate_mouse_move(empty, None, gpui::Modifiers::none());
+                self.cx.simulate_click(empty, gpui::Modifiers::none());
+                self.cx.run_until_parked();
+                let open = is_open(&mut self);
+                assert_eq!((open, screen.read_with(self.cx, |s, _| s.leaves)), (false, leaves), "{what}, press {}", leaves + 1);
+            }
+        }
+    }
+    fn every_menu_shuts_alone(game: Game, cx: &mut TestAppContext) {
+        let poe2 = game == Game::Poe2;
+        let (rare, magic, map) = if poe2 { ("RareItem", "MagicRingLifeCast", "RareWaystoneT15Corrupted") } else { ("rare-ring", "magic-ring", "map-rare-t16") };
+        type Is = fn(&Panel) -> bool;
+        let menus: [(&str, &str, Is); 9] = [
+            ("menu=", rare, |p| p.menu.is_some()), ("group=", rare, |p| p.adding.menu.is_some()), ("online", rare, |p| p.online.is_some()),
+            ("look", rare, |p| !p.frame_shut()), ("league", rare, |p| !p.frame_shut()), ("magic-menu", magic, |p| p.magic_menu.is_some()),
+            ("map=kinds", map, |p| p.maps.kinds_open), ("map=extras", map, |p| p.maps.extras_open), ("unit", rare, |p| p.parts.as_ref().is_some_and(|p| p.unit_menu.is_some())),
+        ];
+        for (step, name, is) in menus {
+            // The strip with those two is PoE 1's.
+            if poe2 && step.starts_with("map=") { continue }
+            let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            o.step(step);
+            o.shuts_beside(&format!("{game:?} {step}"), is);
+        }
+        let o = open(game, &item(game, rare), empty(), |p, _| p, cx);
+        let at = gpui::point(gpui::px(40.), gpui::px(40.));
+        o.panel.update(o.cx, |p, cx| p.open_name_menu(&crate::item_menu::Named::Item("Mageblood".into()), at, cx));
+        o.shuts_beside("an item's own menu", |p| p.item_menu.is_some());
+        let o = open(game, &item(game, map), empty(), |p, _| p, cx);
+        o.panel.update(o.cx, |p, cx| { p.maps.menu = Some(crate::maps::MapMenu::Profiles(at)); cx.notify() });
+        o.shuts_beside("a map's menu", |p| p.maps.menu.is_some());
+    }
+    #[gpui::test]
+    fn every_menu_shuts_alone_poe1(cx: &mut TestAppContext) {
+        every_menu_shuts_alone(Game::Poe1, cx);
+        let mut o = open(Game::Poe1, &item(Game::Poe1, "unique-forbidden-flame-unnatural-strength"), empty(), |p, _| p, cx);
+        o.until("the classes", |p, _| p.has_classes());
+        o.panel.update(o.cx, |p, cx| { p.picking.class_open = true; cx.notify() });
+        o.shuts_beside("the list of classes", |p| p.picking.class_open);
+    }
+    /// A list under a box: it shuts as the box loses the keyboard, a draw after the press.
+    #[gpui::test]
+    fn the_lists_under_a_box_shut_alone(cx: &mut TestAppContext) {
+        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
+            let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            o.step("type=life");
+            o.shuts(&format!("{game:?}: the mods found"), |o| o.panel.update_in(o.cx, |p, w, cx| p.finds_mods(w, cx)));
+        }
+        let text = std::fs::read_to_string(fixtures().join("pickers/poe1/cluster-large-fire.txt")).unwrap();
+        let mut o = open(Game::Poe1, &text, empty(), |p, _| p, cx);
+        o.step("cluster");
+        o.shuts_beside("the kinds of cluster jewel", |p| p.cluster.is_some());
+    }
+    #[gpui::test]
+    fn every_menu_shuts_alone_poe2(cx: &mut TestAppContext) { every_menu_shuts_alone(Game::Poe2, cx) }
 }

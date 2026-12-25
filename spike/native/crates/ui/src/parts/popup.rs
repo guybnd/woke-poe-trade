@@ -1,16 +1,17 @@
 //! One popup at a time over the window: menus and popovers. What it draws is
 //! asked for on every frame, so it shows things as they are now.
-use crate::places::Placed as _;
+use crate::{beside::Beside as _, places::Placed as _};
 use super::On;
 use super::bits::{NONE, Spot, keys};
 use gpui::{AnyElement, App, Bounds, Context, Entity, EventEmitter, Pixels, Point, Rgba, SharedString, Window, anchored, canvas, deferred, div, prelude::*, px};
+use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use super::look::*;
 use crate::widgets::tip;
 
 type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
-pub struct Popups { open: Option<(SharedString, Point<Pixels>, Draw)>, shut: Option<(SharedString, Instant)>, /** Where it was drawn, in the window's own pixels. */ at: Bounds<Pixels> }
+pub struct Popups { open: Option<(SharedString, Point<Pixels>, Draw)>, shut: Option<(SharedString, Instant)>, /** Where it was drawn, in the window's own pixels. */ at: Bounds<Pixels>, /** The last drawing had something in it: a list that finds nothing is open and draws nothing. */ seen: Rc<Cell<bool>> }
 
 /// What a menu's line did, for the note at the foot of the window the menu is in, with what Undo does.
 pub struct Did(pub SharedString, pub Option<On<()>>);
@@ -23,7 +24,7 @@ impl Popups {
         Popups::alone()
     }
     pub fn alone() -> Popups {
-        Popups { open: None, shut: None, at: Bounds::default() }
+        Popups { open: None, shut: None, at: Bounds::default(), seen: Rc::default() }
     }
     /// Opens it, or closes it when it's the one open.
     pub fn toggle(&mut self, id: impl Into<SharedString>, at: Point<Pixels>, cx: &mut Context<Self>, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) {
@@ -45,9 +46,10 @@ impl Popups {
     /// Where the open one is, for what must stay out from over it.
     pub fn place(&self) -> Option<Bounds<Pixels>> { self.open.as_ref().map(|_| self.at).filter(|b| b.size.width > px(0.)) }
     /// Where it was drawn. Told again only when that changed.
-    fn measure(cx: &Context<Self>) -> impl IntoElement + use<> {
-        let me = cx.entity().downgrade();
+    fn measure(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let (me, seen) = (cx.entity().downgrade(), self.seen.clone());
         canvas(move |b, w, cx| {
+            seen.set(b.size.width > px(0.) && b.size.height > px(0.));
             let real = b.map(|v| v * w.zoom());
             let me = me.clone();
             w.defer(cx, move |_, cx| { let _ = me.update(cx, |p, cx| if p.at != real { p.at = real; cx.notify() }); });
@@ -63,7 +65,7 @@ impl Render for Popups {
         let shown = self.open.clone().map(|(id, at, draw)| {
             let inside = draw(window, cx);
             deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-                div().placed(id).occlude().on_mouse_down_out(cx.listener(|this, _, _, cx| this.close(cx))).child(inside).child(Popups::measure(cx)))).with_priority(10)
+                div().placed(id).occlude().shuts_beside(cx, |this, cx| { let open = this.any() && this.seen.get(); this.close(cx); open }).child(inside).child(self.measure(cx)))).with_priority(10)
         });
         div().absolute().top_0().left_0().children(shown)
     }
