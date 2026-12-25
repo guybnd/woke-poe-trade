@@ -278,6 +278,19 @@ fn solver(out: &Path, g: &Value) {
     let d = p.dock("runeshape-scan", &h, SolverIcon::new);
     p.over(&d, Spot::Card("runeshape-scan"));
     p.r.shot("card");
+    // The instructions go for good, and the ? has them back.
+    let closed = |p: &mut Play| { let d = d.clone(); p.r.with(|_, _, cx| { let s = d.read(cx).core().world.settings.clone(); let s = s.borrow().value["woke"]["dock"]["closedTips"].clone(); s }) };
+    p.r.click("help-close");
+    p.over(&d, Spot::Card("runeshape-scan"));
+    assert_eq!(closed(&mut p), json!(["scan-steps"]));
+    p.r.shot("card-short");
+    p.all.told("runeshape-scan", &json!({ "type": "state", "running": false }));
+    p.r.settle();
+    p.r.shot("card-short-passive");
+    p.r.click("help-open");
+    p.over(&d, Spot::Card("runeshape-scan"));
+    assert_eq!(closed(&mut p), json!([]));
+    p.r.at("legend");
     std::mem::forget(p);
 }
 }
