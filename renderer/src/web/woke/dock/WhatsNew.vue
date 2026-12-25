@@ -48,7 +48,7 @@
 <script setup lang="ts">
 // After an update, the dock lists what's new until each line is dismissed or
 // shown (tab-bar/news.ts). A fresh install has seen it all, so it never shows there.
-import { computed, inject, nextTick, ref } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { useI18n } from '@/web/i18n'
 import { registry } from '@/web/overlay/widget-registry'
 import type { WidgetManager } from '@/web/overlay/interfaces'
@@ -80,7 +80,7 @@ import { WORTH, WORTH_PREFIX, dayOf, noteBits, worthLine } from '../tab-bar/wort
 import WKbd from '../ui/WKbd.vue'
 import { hintPlaceOk, holdTour, retireHint } from '../shared/hints'
 import DockItem from './DockItem.vue'
-import { nativeActs } from './native'
+import { newsAsked } from './native'
 import { openOverlay, openSettingsPage, showWithOverlay } from './dock'
 import { moduleSettingsPage } from '../tab-bar/tools'
 import type { DockHeadAction, DockMenuAction } from './dock'
@@ -233,10 +233,12 @@ function forgetRailSlot (wmId: number) {
 }
 
 // The native app's own card asks for a line's place by its id.
-nativeActs.set('whats-new:show', id => {
+watch(newsAsked, id => {
+  if (id == null) return
+  newsAsked.value = null
   const n = NEWS.find(n => n.id === id) ?? WORTH.find(n => n.id === id)
   if (n) show({ since: '', ...n })
-})
+}, { immediate: true })
 
 // Dismiss all sits in the card's head beside the pin (shell polish pick 4):
 // no hint sentence at the foot; keeping the card up is the pin, turning What's

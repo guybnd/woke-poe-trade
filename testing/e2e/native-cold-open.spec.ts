@@ -105,6 +105,10 @@ for (const game of ['poe1', 'poe2'] as const) {
     await cold('a map', 'woke-map-check', [item('woke-map-mods', ITEMS[game].map)])
     await cold('an item', 'item-check', [item('item-check', ITEMS[game].rare)])
     if (game === 'poe1') await cold('its key', 'woke-challenges', [key(`woke-challenges:${ids['woke-challenges']}`)])
+    // Show me on the native card, with no line left for the page: What's new is loaded for it alone.
+    kept.woke.newsOff = true
+    const [line, shows] = game === 'poe1' ? ['timeless-seeds', 'woke-megalo'] : ['map-mods-juice-poe2', 'woke-map-mods']
+    await cold("What's new", shows, [dock('whats-new', 'show', line)])
     // The scan can't start: the tool opens to say why.
     overlay.app.game.screenFile = null
     const scan = game === 'poe1' ? 'woke-essence-scan' : 'woke-runeshape-scan'

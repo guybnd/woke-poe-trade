@@ -58,10 +58,12 @@ impl Overlay {
     pub(super) fn keys_failed(&mut self, keys: Vec<String>, cx: &mut Context<Self>) { self.health.failed = keys; self.see_health(cx) }
     /// Tells the icon what is wrong now, if that is something else.
     pub(super) fn see_health(&mut self, cx: &mut Context<Self>) {
-        let builds = self.host.features.get::<Builds>().and_then(|h| h.state()).is_some_and(|s| !s.builds.is_empty());
+        let shown = self.host.features.get::<Builds>().and_then(|h| h.state());
+        let builds = shown.as_ref().is_some_and(|s| !s.builds.is_empty());
+        let build = shown.and_then(|s| s.unread.clone()).map(|e| format!("Can't read your active PoB build ({e}). Pick it again in PoB builds."));
         if std::mem::replace(&mut self.health.builds, builds) != builds { self.play.icons.update(cx, |p, cx| p.tell("whats-new", "builds", &builds.into(), cx)) }
         let settings = self.host.setup.settings();
-        let now: Vec<Value> = problems(&settings, self.game == Game::Poe2, self.host.reader(), &self.health.failed, self.health.files).into_iter().map(|(key, text)| json!({ "key": key, "text": text })).collect();
+        let now: Vec<Value> = problems(&settings, self.game == Game::Poe2, self.host.reader(), &self.health.failed, self.health.files).into_iter().chain([("pob-active-build", build)]).map(|(key, text)| json!({ "key": key, "text": text })).collect();
         let was = std::mem::replace(&mut self.health.said, now.clone());
         for p in now.iter().filter(|p| !was.contains(p)) { self.play.icons.update(cx, |i, cx| i.tell("toolkit", "problem", p, cx)) }
     }

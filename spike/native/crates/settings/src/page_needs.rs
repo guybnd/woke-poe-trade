@@ -183,9 +183,10 @@ mod tests {
         const KNOWN: &[(&str, &str)] = &[
             ("woke/boss-runs/", "native"), ("woke/campaign/", "native"), ("woke/lab/", "native"), ("woke/trade/", "native"), ("woke/trade-searches/", "native"), ("price-check/", "native"), ("woke/map-mods/", "native"), ("item-check/", "native"), ("woke/pob-builds/TreeOverlay.vue", "native"),
             ("woke/loot-filter/", "native; the page only keeps its settings"),
-            ("woke/dock/DockItem.vue", "what icons are made of"), ("woke/dock/WhatsNew.vue", "native"), ("woke/dock/ToolkitHealth.vue", "native"), ("woke/dock/dock.ts", "what icons are made of"), ("woke/shared/", "what the tools are built on"), ("woke/ui/", "what the tools are built on"),
+            ("woke/dock/DockItem.vue", "what icons are made of"), ("woke/dock/dock.ts", "what icons are made of"), ("woke/shared/", "what the tools are built on"), ("woke/ui/", "what the tools are built on"),
             ("woke/craft/open.ts", "opens Craft from a button in another tool"), ("woke/index.ts", "keeps a key until the code of its tool is there"), ("woke/early-keys.ts", "keeps a key until the code of its tool is there"),
             ("woke/pob-builds/BuildTrades.vue", "only presses such a key itself, from its window"), ("woke/search/", "part of Ctrl + Space"), ("overlay/WidgetMenu.vue", "native"),
+            ("woke/dock/ToolkitHealth.vue", "native"), ("woke/dock/WhatsNew.vue", "native; the page only opens a tab of a tool it still draws"),
         ];
         const HEARD: [&str; 5] = ["<DockItem", "followGameLog(", "useMarketCollector(", "'MAIN->CLIENT::item-text'", "'MAIN->CLIENT::widget-action'"];
         let web = repo().join("renderer/src/web");
