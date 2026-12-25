@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, test as one } from 'node:test'
 import { badFolder, badMoment, changed, hostRules, look, mayStart, real, sites } from './safe.mjs'
-import { AREAS, badNames } from './run.mjs'
+import { AREAS, badNames, newerCode } from './run.mjs'
 import { fileURLToPath } from 'node:url'
 import { cross, grown } from './png.mjs'
 import { begin, of, pc, play, results } from './fake/pc.mjs'
@@ -512,6 +512,22 @@ test('two parts of one name, or one that is not on the list, end the run before 
   assert.equal(code, 2)
   assert.match(said, /Not started: the parts' names are wrong/)
   assert.ok(!fs.existsSync(path.join(root, 'starts.txt')) && !fs.existsSync(path.join(root, 'out')))
+})
+test('a program older than its code is not started', async () => {
+  const root = pc(), exe = path.join(root, 'bin/woke-app'), at = (f, s) => fs.utimesSync(f, s, s)
+  assert.equal(newerCode(exe), null, 'no list beside it: an installed app')
+  const made = fs.statSync(exe).mtimeMs / 1000, files = ['a.rs', 'with a space.rs'].map(f => path.join(root, f))
+  for (const f of files) { fs.writeFileSync(f, ''); at(f, made - 60) }
+  fs.writeFileSync(exe + '.d', `${exe}: ${files.map(f => f.replaceAll(' ', '\\ ')).join(' ')}\n`)
+  assert.deepEqual(newerCode(exe), [])
+  at(files[1], made + 60)
+  const { code, said } = await play(root, [])
+  assert.equal(code, 2)
+  assert.match(said, /Not started: the app is older than its code.*with a space\.rs/)
+  assert.ok(!fs.existsSync(path.join(root, 'starts.txt')))
+  at(files[1], made - 60)
+  fs.rmSync(files[0])
+  assert.deepEqual(newerCode(exe), [files[0]])
 })
 test('a tool may wait for two stand-ins, never for the game', () => {
   const home = path.join(pc(), 'data'), kept = path.join(home, 'a')

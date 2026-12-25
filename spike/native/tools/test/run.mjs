@@ -97,6 +97,18 @@ export function windows () {
 }
 
 /** Path of Building where its own links say it is, if that's no usual place. */
+/**
+ * The files that program was made of and that changed, or went, since: from the list cargo leaves beside it.
+ * Null: there is no such list, as with an installed app.
+ */
+export function newerCode (exe) {
+  let list
+  try { list = fs.readFileSync(exe.replace(/\.exe$/i, '') + '.d', 'utf8') } catch { return null }
+  const made = fs.statSync(exe).mtimeMs
+  // "the program: file file …", a line for each, with a backslash before a space in a name.
+  const from = list.split(/\r?\n/).flatMap(l => l.slice(l.indexOf(': ') + 1 || l.length).split(/(?<!\\) /)).filter(Boolean).map(f => f.replaceAll('\\ ', ' '))
+  return [...new Set(from)].filter(f => (fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? Infinity) > made)
+}
 function buildingElsewhere () {
   const out = {}
   for (const scheme of ['pob', 'pob2']) {
@@ -208,6 +220,10 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   const exe = fs.readFileSync(tool('woke-app'))
   const sum = file => crypto.createHash('sha256').update(file).digest('hex').slice(0, 12), build = sum(exe)
   if (!exe.includes(STOPS)) { say(`Not started: this build has no guard, so nothing was started. ${tool('woke-app')} doesn't stop itself when a test would use real folders. Build a newer one.`); return 2 }
+  // Tests of an older program under the new version's name say nothing about either.
+  const newer = newerCode(tool('woke-app'))
+  if (newer === null) say("(cargo's list of this build's files isn't beside it, so it can't be told whether its code has changed since.)")
+  else if (newer.length) { say(`Not started: the app is older than its code, so the last build failed or was left out. Changed since: ${newer.slice(0, 3).join(', ')}${newer.length > 3 ? ` and ${newer.length - 3} more` : ''}. Build it again.`); return 2 }
   // The one key to every start: guard-stops passed, in this run, with this very program.
   let guarded = false
   // Starts with --test, such as a player's own but for that word: only with a program that knows it,
