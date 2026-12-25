@@ -968,7 +968,7 @@
    "proof": "`crates/loot/tests/compose.rs` (its `day1` cases) builds the whole filter from the built-in first-day list and compares it with today's. The list is compiled into the program, so no Windows file is read.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "a"
   },
   {
@@ -983,7 +983,7 @@
    "proof": "`crates/loot/tests/compose.rs` (PoE 2) compares the whole written filter, names left out included, with today's. Only text is made; no window, key or Windows file.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "a"
   },
   {
@@ -3235,7 +3235,7 @@
    "proof": "A test or the packaging compares crates/dock/data with the app's own list of news.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "a"
   },
   {
