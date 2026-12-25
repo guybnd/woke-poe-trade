@@ -154,14 +154,19 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
 /// A right-click on a mod: what a hand can do to it.
 fn mod_menu(u: &U, at: usize, e: &MouseDownEvent, cx: &mut App) {
     let (i, m) = (&u.b.item, &u.b.item.mods[at]);
-    // One not in the data has no tiers and no numbers to roll.
-    let Some(data) = m.data.clone() else { return };
+    // A unique's own are what it is.
+    if m.unique { return }
     (u.tell)(crate::feature::Do::Drop);
-    let words = template(&data.text);
-    let mut tiers: Vec<Arc<CraftMod>> = u.b.pool.mods.iter().filter(|x| x.side == m.side && x.family == data.family && x.level <= i.level && template(&x.text) == words).cloned().collect();
+    // One the lists don't know (an essence's, a new one) has no tiers; its numbers roll in the range its copy gives.
+    let data = m.data.clone();
+    let mut tiers: Vec<Arc<CraftMod>> = data.as_ref().map_or(vec![], |d| { let words = template(&d.text); u.b.pool.mods.iter().filter(|x| x.side == m.side && x.family == d.family && x.level <= i.level && template(&x.text) == words).cloned().collect() });
     tiers.sort_by_key(|x| x.tier);
+    // A mark, or one not revealed yet, has nothing to change.
+    let empty = m.unrevealed || m.mark.as_ref().is_some_and(|k| k.kind != Mark::Upgrade);
+    // "Desecrated Modifiers cannot be Fractured" (keywords.json).
+    let (locks, turns) = (!empty && (m.fractured || !m.desecrated), !empty && (data.is_some() || m.lines.iter().any(|l| !rolls(with_range(l)).is_empty())));
     let (u, fractured) = (u.clone(), m.fractured);
-    let title = m.lines.iter().map(|l| clean(l)).collect::<Vec<_>>().join(" / ");
+    let title = if m.unrevealed { format!("Unrevealed Desecrated {}", if m.side == Gen::Prefix { "Prefix" } else { "Suffix" }) } else if let (true, Some(k)) = (empty, &m.mark) { mark_label(k) } else { m.lines.iter().map(|l| clean(l)).collect::<Vec<_>>().join(" / ") };
     let popups = u.popups.clone();
     let inner = popups.clone();
     popups.update(cx, |p, cx| p.show("craft-mod-menu", e.position, cx, move |_, _| {
@@ -169,16 +174,17 @@ fn mod_menu(u: &U, at: usize, e: &MouseDownEvent, cx: &mut App) {
         let act = |how: ModEdit| { let tell = u.tell.clone(); on(move |(), _: &mut Window, _: &mut App| tell(crate::feature::Do::On(rev, Edit::Mod(at, how.clone())))) };
         let chips = div().flex().flex_wrap().items_center().gap(px(3.)).children(tiers.iter().map(|t| {
             let (go, close): (_, gpui::Entity<Popups>) = (act(ModEdit::Tier(t.clone())), inner.clone());
-            chip_button(SharedString::from(format!("tier-{}", t.tier)), Arc::ptr_eq(t, &data)).child(format!("T{}", t.tier)).tooltip(tip(one_line(&t.text))).on_click(move |_, w, cx| { close.update(cx, |p, cx| p.close(cx)); go((), w, cx) })
+            chip_button(SharedString::from(format!("tier-{}", t.tier)), data.as_ref().is_some_and(|d| Arc::ptr_eq(t, d))).child(format!("T{}", t.tier)).tooltip(tip(one_line(&t.text))).on_click(move |_, w, cx| { close.update(cx, |p, cx| p.close(cx)); go((), w, cx) })
         }));
         let top = div().flex().flex_col().gap(px(5.)).px(px(6.)).pt(px(4.)).pb(px(6.)).border_b_1().border_color(LINE).child(line(&title))
             .when(tiers.len() > 1, |d| d.child(div().flex().items_start().gap(px(6.)).child(small("Tier:")).child(chips.flex_1())));
-        menu_under(Some(top.into_any_element()), &inner, vec![
-            entry("Remove it", act(ModEdit::Remove)).sign('\u{f00d}').into(),
-            entry(if fractured { "Unfracture it" } else { "Fracture it (keeps it through rerolls)" }, act(ModEdit::Fracture)).sign('\u{f023}').into(),
-            entry("Reroll its numbers", act(ModEdit::Reroll)).sign('\u{f522}').into(),
-            entry("Best roll of its tier", act(ModEdit::Best)).sign('\u{f005}').into(),
-        ])
+        let mut all = vec![entry("Remove it", act(ModEdit::Remove)).sign('\u{f00d}').into()];
+        if locks { all.push(entry(if fractured { "Remove the fracture" } else { "Fracture it (keeps it through rerolls)" }, act(ModEdit::Fracture)).sign(if fractured { '\u{f09c}' } else { '\u{f023}' }).into()) }
+        if turns {
+            all.push(entry("Reroll its numbers", act(ModEdit::Reroll)).sign('\u{f522}').into());
+            all.push(entry("Best roll of its tier", act(ModEdit::Best)).sign('\u{f005}').into());
+        }
+        menu_under(Some(top.into_any_element()), &inner, all)
     }));
 }
 

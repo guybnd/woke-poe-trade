@@ -7,13 +7,14 @@ use super::items::{self, Row, Show};
 use super::line::{self, Piece};
 use super::parts::{cue, foot, hide_chip, progress, read_age, tab_label};
 use super::sold::{Known, unit_switch};
+use super::tabs_two::{leave_out, new_tabs};
 use super::{NetWorthWindow, View};
 use crate::away::Away;
 use crate::feature::{Against, Do, State};
 use crate::ledger::{self, Drawn, Filter, Selling};
 use crate::poe2::{self, Held, Point, Rows, Since};
 use crate::rates::{self, span};
-use crate::sale::{self, Sale};
+use crate::sale;
 use crate::value::{Line, Off};
 use crate::words::{self, Hide, Limit};
 use gpui::{AnyElement, App, Context, Div, Rgba, SharedString, Window, div, prelude::*, px};
@@ -21,10 +22,12 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
+use woke_net::prices::past::{WEEK, past};
 use woke_net::prices::units::format_amount;
 use woke_ui::parts::chart::chart;
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::item;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::look::*;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::search::search;
@@ -43,11 +46,11 @@ type ToldKey = (Same<Rows>, Same<Vec<Point>>, i64, Option<i64>, Option<u64>);
 type CutKey = (Same<Rows>, super::hold::Picks, String, u64, Sort);
 /// Kept while what it's made from stays.
 #[derive(Default)]
-pub struct Two { told: Memo<ToldKey, Told>, line: Memo<(Same<Vec<Point>>, Option<u64>), Vec<Drawn>>, cut: Memo<CutKey, Rc<Away<Row>>>, part: Option<f32> }
+pub struct Two { told: Memo<ToldKey, Told>, line: Memo<(Same<Vec<Point>>, Option<u64>), Vec<Drawn>>, cut: Memo<CutKey, Rc<Away<Row>>>, part: Option<f32>, pub tabs: super::tabs_two::TabPick }
 
 fn told(ui: &Ui, rows: &Arc<Rows>, items: &Arc<Away<Held>>, read_at: Option<i64>) -> Told {
     let s = &ui.s;
-    let scope = s.sync.as_ref().and_then(|x| x.status.scope());
+    let scope = s.sync.as_ref().and_then(|x| x.scope());
     // Not counted yet: as of the last sync, or all of it would count as lost today.
     let day = woke_clock::day_start(ui.now);
     let (since, today) = match (s.points.last().filter(|_| s.two.is_none()), &s.against) {
@@ -62,11 +65,16 @@ fn told(ui: &Ui, rows: &Arc<Rows>, items: &Arc<Away<Held>>, read_at: Option<i64>
         priced.0 += 1;
         if let Some(l) = at.get(&*h.key()).map(|i| &rows.lines[*i]).filter(|l| l.off.is_none()) { priced.1 += l.unit * h.sale.stack.max(1.) }
     }
-    let day = |l: &Line| if l.mine || l.off.is_some() || ui.money.divine.is_some() && &*l.name == "Divine Orb" { None } else { ledger::change_1d(l.graph.as_deref().unwrap_or(&[])) };
+    let day = |l: &Line| if l.mine || l.off.is_some() || ui.money.divine.is_some() && &*l.name == "Divine Orb" { None } else { past_of(l, 1) };
     Told {
         since, today, priced,
         selling: ledger::worth_selling(&rows.lines, ledger::sell_from(ui.money.divine)), moves: ledger::moves(&rows.lines, day).into_iter().take(5).filter(|m| ui.money.of(m.chaos).abs() >= 0.01).collect(), rows: rows.clone(),
     }
+}
+/// The change over that many days. None without a price from then: the app writes one down only on days it runs.
+fn past_of(l: &Line, days: usize) -> Option<f64> {
+    let p = past(l.chaos, l.graph.as_deref().filter(|_| !l.mine && l.held.is_none()).unwrap_or(&[]), days, true);
+    p.change.filter(|_| p.covers() == days).map(|c| c / 100.)
 }
 /// "+0.42": under one of the unit it takes a digit more than PoE 1's.
 fn signed(ui: &Ui, chaos: f64) -> String { words::signed_by(ui.money.of(chaos), |x| if x >= 100. { format_amount(x) } else { woke_net::js::to_fixed(x, if x >= 1. { 1 } else { 2 }) }) }
@@ -173,7 +181,6 @@ fn halves(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorth
 
 // ---- what changed, sold and moved ----
 
-fn own_price(s: &Sale) -> String { format!("{} {}", format_amount(s.price.amount), sale::unit(&s.price.currency, true)) }
 fn columns(v: &NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>) -> Div {
     let (s, rows) = (&ui.s, &t.rows);
     let head = |name: &'static str, right: Option<AnyElement>| div().flex().items_center().justify_between().gap(px(8.)).mb(px(4.)).child(caps(name)).children(right);
@@ -191,7 +198,7 @@ fn columns(v: &NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>) -> Di
     let mut middle = vec![];
     if !s.sales.list.is_empty() {
         middle.push(head("Sold", Some(div().num(XS).text_color(DIM).child(s.sales.list.len().to_string()).into_any_element())).into_any_element());
-        middle.extend(s.sales.list.iter().take(4).map(|x| small_line(ui, format!("sold {}", x.id), Known::of(x, true), &x.icon, ink_of(x.frame), x.label(), div().text_color(GOLD).child(own_price(x)))));
+        middle.extend(s.sales.list.iter().take(4).map(|x| small_line(ui, format!("sold {}", x.id), Known::of(x, true), &x.icon, ink_of(x.frame), x.label(), div().text_color(GOLD).child(window_price(&super::up::set_text(&x.price, true), 12., true)))));
         middle.push(div().flex().mb(px(8.)).child(div().placed("all-sales").mt(px(2.)).pl(px(22.)).num(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(GOLD)).child("All sales ›").on_click(ui.tells(|| View::Sales.save(true)))).into_any_element());
     }
     middle.push(head("Where it is", None).into_any_element());
@@ -224,6 +231,7 @@ fn tab_line(v: &mut NetWorthWindow, ui: &Ui, t: &Told) -> Div {
             tab_label(SharedString::from(format!("tab {name}")), name.clone(), x.count.to_string(), None, picked.contains(&name), true).tooltip(tip(format!("{name}: public · {} {}", ui.money.text(x.chaos), match ui.money.unit() { "d" => "div", "ex" => "ex", _ => "chaos" })))
                 .on_click(ui.click(move |v, _, _| { let t = &mut v.hold.picks.tabs; if t.contains(&name) { t.retain(|x| *x != name) } else { t.push(name.clone()) } v.hold.list.table.top() }))
         }))
+        .children(match &picked[..] { [one] => leave_out(ui, one), _ => None })
 }
 fn cut(v: &NetWorthWindow, t: &Told, items: &Arc<Away<Held>>, query: &str, least: f64) -> Rc<Away<Row>> {
     let (p, sort, rows) = (&v.hold.picks, v.hold.list.sort, &t.rows);
@@ -237,7 +245,7 @@ fn cut(v: &NetWorthWindow, t: &Told, items: &Arc<Away<Held>>, query: &str, least
         };
         let own = |i: usize| rows.first.get(i).map(|at| (items.clone(), *at));
         let names = names(rows);
-        Rc::new(Away::from(items::sorted(rows.lines.iter().enumerate().filter(|(i, l)| keeps(*i, l)).map(|(i, l)| Row { own: own(i), ..Row::of(l) }).collect(), sort, |l| items::tab_word(l, &names))))
+        Rc::new(Away::from(items::sorted(rows.lines.iter().enumerate().filter(|(i, l)| keeps(*i, l)).map(|(i, l)| Row { own: own(i), day: past_of(l, 1), week: past_of(l, WEEK), ..Row::of(l) }).collect(), sort, |l| items::tab_word(l, &names))))
     }).as_ref().clone()
 }
 fn names(rows: &Rows) -> Vec<SharedString> { rows.tabs.iter().map(|t| t.name.clone().into()).collect() }
@@ -279,7 +287,11 @@ fn cues(v: &NetWorthWindow, ui: &Ui, t: &Told, items: usize) -> Div {
     let flips = |f: fn(&mut super::hold::Picks)| ui.does(move |v, (), _, _| f(&mut v.hold.picks));
     let mut all = vec![];
     // How many there are isn't known before they are counted.
-    if !uncounted(&ui.s, items) { all.push(cue("cue-tabs", '\u{f0ac}', count(t.rows.tabs.len(), "public tab", "public tabs"), "Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings.", None)) }
+    if !uncounted(&ui.s, items) { all.push(cue("cue-tabs", '\u{f0ac}', if st.read_at.is_none() { "Public tabs".into() } else { count(t.rows.tabs.len(), "public tab", "public tabs") }, "Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings.", None)) }
+    let picks = |id: &'static str, symbol: char, text: String, says: &'static str| cue(id, symbol, text, says, Some((false, ui.does(|v, (), _, _| v.two.tabs.toggle()))));
+    let (new, left) = (new_tabs(&ui.s), ui.s.sync.as_ref().map_or(0, |x| x.tabs.iter().filter(|t| !t.on).count()));
+    if new > 0 { all.push(picks("cue-new-tabs", '\u{f067}', count(new, "new tab", "new tabs"), "Not there when you picked. Click to choose which tabs count")) }
+    if left > 0 { all.push(picks("cue-left-tabs", '\u{f05e}', format!("{} left out", count(left, "tab", "tabs")), "They count nowhere. Click to choose which tabs count")) }
     if t.rows.unpriced > 0 { all.push(cue("cue-unpriced", '\u{f059}', format!("{} no price", t.rows.unpriced), format!("No poe.ninja price. Click to {}", if p.unpriced { "hide them" } else { "list them, to set your own" }), Some((p.unpriced, flips(|p| p.unpriced = !p.unpriced))))) }
     if t.rows.ignored > 0 { all.push(cue("cue-out", '\u{f05e}', format!("{} left out", t.rows.ignored), format!("Left out of the total by you. Click to {}", if p.ignored { "hide them" } else { "list them" }), Some((p.ignored, flips(|p| p.ignored = !p.ignored))))) }
     let rest = if st.running { String::new() } else { st.rest(items) };

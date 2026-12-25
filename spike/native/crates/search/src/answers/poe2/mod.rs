@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use woke_core::data::Namespace;
 use woke_net::related::locale_cmp;
-use woke_net::related::tips::Poe2Unique;
+use woke_net::related::tips::{GrantedSkills, Poe2Unique};
 use woke_search_rows::Row;
 
 pub mod charms;
@@ -49,7 +49,18 @@ impl Stack { pub fn text(&self) -> &str { if self.now.is_empty() { &self.text } 
 /// Every unique's lines, by name.
 #[derive(Default, Deserialize)]
 pub struct Wiki { uniques: HashMap<String, Poe2Unique> }
-impl Wiki { pub fn of(w: &World) -> Arc<Wiki> { w.kept(|w| w.json("poe2/uniques.json")) } }
+impl Wiki {
+    pub fn of(w: &World) -> Arc<Wiki> {
+        w.kept(|w| {
+            let mut all: Wiki = w.json("poe2/uniques.json");
+            let skills = skills(w);
+            all.uniques.iter_mut().for_each(|(n, u)| skills.give(n, u));
+            all
+        })
+    }
+}
+/// The skills its items grant, which the wiki's lists leave out.
+pub fn skills(w: &World) -> Arc<GrantedSkills> { w.kept(|w| w.json(GrantedSkills::FILE)) }
 
 /// An item that trades in bulk.
 pub fn bulk(name: impl Into<String>, cx: &Cx) -> Row { let name = name.into(); Row::new(&name).chaos(cx.price(&name)).item(name).bulk() }

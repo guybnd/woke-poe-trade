@@ -253,11 +253,14 @@ const window = {
       await p.keep('bulk-menu')
     }),
     of('listing-texts/scrolled', 60, "Each listing's tooltip names its seller, also straight from one line to the next, and a line the wheel brings under a mouse at rest has its own without a move.", null, async (c, finds, ctx) => {
-      const { p } = ctx
+      let was
+      // Larger letters, so that the list is longer than the screen.
+      c = await ctx.again({ before: kept => edit(kept, all => { was = all.fontSize; all.fontSize = [20, 24][ctx.game - 1] }) })
+      const { player: p } = c
       await c.window(c.of('rare'))
       await c.list()
       /** The lines on the screen, from the top: `[number, place]`. */
-      const lines = () => p.places(O).flatMap(a => { const m = /^listing-(\d+)$/.exec(a[0]); return m ? [[+m[1], a[1]]] : [] }).sort((a, b) => a[1][1] - b[1][1])
+      const lines = () => p.places(O).flatMap(a => { const m = /^listing-(\d+)$/.exec(a[0]); return m && inBox(p.place(O, 'scroll'), middle(a[1])) ? [[+m[1], a[1]]] : [] }).sort((a, b) => a[1][1] - b[1][1])
       /** The seller a line is of: its own word is as wide as the line. */
       const seller = box => p.places(O, 'words').find(a => a[1].every((v, i) => Math.abs(v - box[i]) < 3))?.[0]
       const tip = () => { const b = p.place(O, 'item-tip') ?? p.place(O, 'hint'); return b && c.words(b).join(' | ') }
@@ -271,13 +274,14 @@ const window = {
       }
       await p.keep('third-line')
       const at = middle(first.at(-1)[1]), under = () => lines().find(([, b]) => inBox(b, at))
-      const was = under()?.[0]
+      const before = under()?.[0]
       await p.act('wheel -120')
       await c.quiet()
       const now = under()
-      if (now?.[0] === was) throw new NotReached(`the wheel moved no line: ${lines().length} fit`)
+      if (now?.[0] === before) throw new NotReached(`the wheel moved no line: ${lines().length} fit`)
       finds.check(`line ${now?.[0]}, brought there by the wheel, has its own`, ...await says(now && seller(now[1])))
       await p.keep('after-the-wheel')
+      await ctx.again({ before: kept => edit(kept, all => { all.fontSize = was }) })
     }, { covers: [] }),
     of('kept-tooltips', 90, "With Alt held a unique's tooltip is dragged off by its name and stays; a second one dropped on it stands beside it; Escape shuts the one under the mouse.", 'Which lines are lit in the comparison is only in the picture.', async (c, finds, ctx) => {
       const { p } = ctx, { w, h } = ctx.screen

@@ -227,9 +227,9 @@ fn syncs() {
             same(&at("kinds"), r.kinds.iter().map(|k| json!([k.kind, k.chaos, k.icon])).collect(), &s["kinds"]);
             same(&at("tabs"), r.tabs_by_worth().iter().map(|t| { let t = &r.tabs[*t]; json!([t.name, t.count, t.chaos]) }).collect(), &s["tabs"]);
             let (rate, divine, exalt) = (f(&s["rate"]), f(&s["divine"]), f(&s["exalt"]));
-            let p = poe2::Point::of(when, &r, rate, sync.status.scope(), f(&s["ex"])).since(&points);
+            let p = poe2::Point::of(when, &r, rate, sync.scope(), f(&s["ex"])).since(&points);
             same(&at("point"), js(&p), &s["point"]);
-            let now = poe2::Point::of(when + 5, &r, None, sync.status.scope(), None);
+            let now = poe2::Point::of(when + 5, &r, None, sync.scope(), None);
             let today = poe2::gain_today(&points, &now, s["start"].as_i64().unwrap());
             gains += today.is_some() as usize;
             same(&at("today"), json!(today), &s["today"]);
