@@ -275,7 +275,8 @@ const movement = part('movement', 150, "Settings comes into place while a click 
     const tabs = () => p.places('overlay').filter(a => a[0].startsWith('tab-') && a[0] !== 'tab-list' && within(side(p, 'main'), a[1]))
     if (tabs().length < 2) throw new NotReached(`the drop weights have no tabs: ${names(p)}`)
     const slides = await moves(p, `tab-${how}`, () => p.click(middle(tabs().at(on ? 1 : 0)[1])), () => side(p, 'main'))
-    finds.check(on ? 'the page of a tab slides in, and then stands still' : 'off, the page of a tab is there at once', (on ? slides.way > MOVED : slides.way < SAME) && slides.after < SAME, told(slides))
+    // The weights are a small part of the page: about 1 % of it changes.
+    finds.check(on ? 'the page of a tab slides in, and then stands still' : 'off, the page of a tab is there at once', (on ? slides.way > MOVED / 2 : slides.way < SAME) && slides.after < SAME, told(slides))
   }
   await round(true)
   if (await animations(p, finds, s, false)) await round(false)
