@@ -228,7 +228,7 @@ fn picture(file: &str) -> Result<(), String> {
 }
 
 const APP: &str = "woke-app.exe";
-/// A process: the name of its program, and its command line. None: it's gone already.
+/// A process: the name of its program, and its command line, empty if Windows doesn't say. None: it's gone already.
 fn about(pid: u32) -> Option<(String, String)> {
     unsafe {
         let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
@@ -252,11 +252,18 @@ fn stop(why: &str) -> ! {
 /// `test`: each process of the app has to say `--test`. Its text reader is the same program and
 /// opens nothing but its model.
 fn seen(pid: u32, test: bool) {
-    let Some((name, line)) = about(pid) else { return println!("## came and went {pid}") };
+    let Some((name, mut line)) = about(pid) else { return println!("## came and went {pid}") };
     if name != APP { return }
+    // Windows has no line yet, or none any more, for one that is just starting or ending.
+    for _ in 0..20 {
+        if !line.trim().is_empty() { break }
+        std::thread::sleep(Duration::from_millis(5));
+        match about(pid) { Some((_, l)) => line = l, None => break }
+    }
     let has = |w: &str| line.split_whitespace().any(|x| x.trim_matches('"') == w);
     if has("--woke-reader") { return }
     println!("## app {pid} {}", line.replace(['\r', '\n'], " "));
+    if test && line.trim().is_empty() { stop(&format!("the start line of a process of the app ({pid}) couldn't be read, so nobody knows whether it has --test")) }
     if test && !has("--test") { stop(&format!("a process of the app was started without --test: {line}")) }
 }
 /// Windows says of each process that comes into the job, also of one a process of ours starts.
