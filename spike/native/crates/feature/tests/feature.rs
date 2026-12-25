@@ -11,7 +11,7 @@ use woke_net::prices::book::PriceBook;
 use woke_settings::{Game, Settings};
 
 #[derive(Default)]
-struct Fake { settings: Mutex<Arc<Value>>, docs: Mutex<HashMap<String, Value>>, locked: AtomicBool, slow: AtomicBool, log: Mutex<Vec<String>>, file: Mutex<Vec<(String, Option<i64>)>>, chats: AtomicU32, up: AtomicBool }
+struct Fake { settings: Mutex<Arc<Value>>, docs: Mutex<HashMap<String, Value>>, locked: AtomicBool, slow: AtomicBool, log: Mutex<Vec<String>>, file: Mutex<Vec<(String, Option<i64>)>>, chats: AtomicU32, up: AtomicBool, opened: Mutex<Vec<Option<i64>>> }
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
@@ -34,7 +34,8 @@ impl App for Fake {
     fn chat(&self, _: &str) -> u32 { self.chats.fetch_add(1, SeqCst) + 1 }
     fn search_stash(&self, _: &str) {}
     fn sound(&self, _: Sound) {}
-    fn open(&self, _: &str, _: Value) {}
+    fn open(&self, _: &str, _: Value) { self.opened.lock().unwrap().push(None) }
+    fn open_copy(&self, _: &str, id: i64, _: Value) { self.opened.lock().unwrap().push(Some(id)) }
     fn link(&self, _: &str) {}
     fn alert(&self, _: &str, _: &str) {}
     fn tell_page(&self, _: &str, _: Value) {}
@@ -309,4 +310,59 @@ fn a_fault_costs_no_unsaved_change() {
     h.act(Do::Fault);
     until("anew", || app.log.lock().unwrap().iter().any(|l| l.contains("started again")));
     assert_eq!(app.docs.lock().unwrap()["trades/a"], json!({ "all": ["today"] }));
+}
+
+/// A list kept in the tool's entry.
+#[derive(Default)]
+struct List { shown: Vec<String>, keys: usize }
+impl List { fn read(&mut self, cx: &mut Cx<Self>) { self.shown = serde_json::from_value(cx.tool("woke-trade")["list"].clone()).unwrap_or_default(); cx.changed() } }
+impl Feature for List {
+    const KINDS: &'static [&'static str] = &["woke-trade"];
+    const OWN_COPY: bool = true;
+    type State = (Vec<String>, usize);
+    type Do = &'static str;
+    fn state(&self) -> Self::State { (self.shown.clone(), self.keys) }
+    fn start(&mut self, cx: &mut Cx<Self>) { self.read(cx) }
+    fn settings(&mut self, cx: &mut Cx<Self>) { self.read(cx) }
+    fn key(&mut self, _: &str, _: i64, _: &str, cx: &mut Cx<Self>) { self.keys += 1; cx.changed() }
+    fn act(&mut self, what: &'static str, cx: &mut Cx<Self>) { cx.change_tool("woke-trade", |w| w["list"].as_array_mut().unwrap().push(what.into())); cx.open("woke-trade", Value::Null); self.read(cx) }
+}
+/// Settings from when a tool could be added twice: each window has its own list.
+#[test]
+fn a_tool_that_is_there_twice() {
+    let app = Arc::new(Fake::default());
+    let all = Features::new(app.clone(), Played::new(Game::Poe2, "Standard"));
+    let (h, once) = (all.add(List::default), all.add(Trades::new));
+    let put = |w: Value| { *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": w })); all.settings(&settings(true)) };
+    let entry = |id: i64, l: &[&str]| json!({ "wmId": id, "wmType": "woke-trade", "list": l });
+    let shows = |of: &Handle<List>, want: &[&str]| until(&format!("{want:?}"), || of.state().is_some_and(|s| s.0 == want));
+    put(json!([entry(3, &["a"]), { "wmId": 4, "wmType": "menu" }, entry(9, &["b"])]));
+    let (one, two) = (h.of(3), h.of(9));
+    shows(&one, &["a"]);
+    shows(&two, &["b"]);
+    let mut rings = two.watch();
+    while rings.try_recv().is_ok() {}
+    two.act("new");
+    shows(&two, &["b", "new"]);
+    until("its window is drawn anew", || rings.try_recv().is_ok());
+    assert_eq!((app.settings()["widgets"][0]["list"].clone(), app.settings()["widgets"][2]["list"].clone()), (json!(["a"]), json!(["b", "new"])));
+    assert_eq!(*app.opened.lock().unwrap(), [Some(9)]);
+    // Its own key, by its number.
+    assert!(all.key("woke-trade:9:x") && all.key("woke-trade:3:x") && all.key("woke-trade:9:x"));
+    until("the keys", || (one.state().unwrap().1, two.state().unwrap().1) == (1, 2));
+    // One that wants none has none.
+    until("Trades", || once.state().is_some());
+    assert!(once.of(9).state().is_some_and(|s| Arc::ptr_eq(&s, &once.state().unwrap())));
+
+    // The first is removed: the other goes on in the same window, and what it's asked for reaches its list.
+    put(json!([entry(9, &["b"])]));
+    shows(&two, &["b"]);
+    two.act("c");
+    shows(&two, &["b", "c"]);
+    shows(&h, &["b", "c"]);
+    // Undo puts it back.
+    put(json!([entry(3, &["a"]), entry(9, &["b"])]));
+    shows(&one, &["a"]);
+    shows(&two, &["b"]);
+    assert!(all.stop(Duration::from_secs(5)));
 }

@@ -56,7 +56,8 @@ impl Feature for Trades {
   save of the last game goes through `cx.ask_later_in(was.game, ..)`. An answer
   may come when another game or league is played: `then` checks that.
 - **Prices**: `cx.prices()` is poe.ninja's book for the league played now, the
-  one the price check has: `worth("Divine Orb")` in chaos, `find`, `by_name`,
+  one the price check has: `worth("Divine Orb")` in chaos, `woke_net::prices::worth::Worth` for a
+  price with the trade site's tag (every orb of both games, never a table of your own), `find`, `by_name`,
   `rates`. `prices(cx)` says there are new ones. Ask poe.ninja for nothing the
   book has.
 - **A line's own time** is `line.written`, the same when it's read back after a
@@ -74,6 +75,14 @@ impl Feature for Trades {
   changes. The change is made on the settings of that moment, under one lock, and
   every window hears of it. Set only the keys you mean. Never keep a copy and
   put it back.
+- **A tool that is there twice.** Until December a player could add any tool several
+  times, and settings from then still have them. When what yours shows is kept in its
+  entry (a list, a watchlist, filters), set `const OWN_COPY: bool = true` and make its
+  window with `h.of(at.id)` (see `app/src/features.rs`). Each entry then has a feature
+  of its own: `cx.tool`, `cx.change_tool`, `cx.open` and the hotkeys are its own entry's,
+  with nothing more to do. In `cx.change` take `cx.tool_in(settings, KIND)`, never a search
+  by `wmType`. Leave it off for one that writes files or counts what happens in the game:
+  two would write it twice. Its icon in the dock is the first's.
 - **Caches and prices** are kept by `Played::key()` (game and league), so one
   league's never show in another.
 - **Chat**: `cx.chat(text)` gives a number, `sent(number, how, cx)` says what
@@ -160,7 +169,7 @@ impl Body for TradesWindow {
   there: `Head::keys` are the lines in it.
 
 Controls are in `crates/ui/src/parts`: `popup` (menus), `choose` (dropdown,
-segmented buttons, a box that suggests names, a number box), `search`, `slider`,
+segmented buttons, a box that suggests names, a number box: `number_box` hands over when it's left or on Enter, `number_or_none` with every letter), `search`, `slider`,
 `number` (typed in place), `tick`, `spark` (a bare line, or `marked`: by time, with
 moments and levels), `strip` (a stretch of time as blocks with marks), `tiles` (named
 numbers: a grid of boxes, or a row of `cells`), `bars` (share, progress, pace, whisker), `chart`
@@ -206,7 +215,7 @@ again. You never give it a place. pathofexile.com is shown with the player's log
   The others keep their pages a while, then load again where they were.
 - A page that works with the window shut (a live search) goes by the feature's state:
   one line in `sites` of crates/app/src/features.rs,
-  `site::led_by(KIND, &handle, wish, tell, cx)`. `wish` makes a `Wish { url, visit, reads }`
+  `site::led_by(&handle, wish, tell, cx)`. `wish` makes a `Wish { url, visit, reads }`
   of the state, `tell` makes what the feature does with an answer or the page's end. The
   window draws `site::of(KIND, cx)`.
 - Next to a list, in a window that gets wider for it: `Body::beside` gives a `Beside` with

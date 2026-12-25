@@ -96,6 +96,19 @@ fn suggestions<N: std::ops::Deref<Target = str>>(popups: &Entity<Popups>, field:
     }).collect())
 }
 
+/// What a box is for. `now`: the number there is; `had`: the one that it was entered with, or handed over last.
+struct Calls { now: Option<f64>, had: Option<f64>, set: On<Option<f64>> }
+impl Calls {
+    /// Only what is new to both: a box just looked into doesn't undo what another one changed meanwhile.
+    fn give(me: &Entity<Calls>, v: Option<f64>, w: &mut Window, cx: &mut App) {
+        let set = me.update(cx, |c, _| {
+            let new = v != c.now && v != c.had;
+            if new || v == c.now { (c.now, c.had) = (v, v) }
+            new.then(|| c.set.clone())
+        });
+        if let Some(set) = set { set(v, w, cx) }
+    }
+}
 struct Boxed { field: Entity<Field>, /** Somebody types in it, until it has said that it was left. */ focused: bool, _heard: Subscription }
 /// A box with a number in it; Enter or leaving it hands over what was typed. What it's for never sees half a number.
 pub fn number_box(id: impl Into<SharedString>, v: f64, width: f32, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -108,8 +121,10 @@ pub fn number_or_none(id: impl Into<SharedString>, v: Option<f64>, none: &'stati
 }
 #[allow(clippy::too_many_arguments)]
 fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static str, width: f32, can_be_none: bool, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
-    let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, |_, _| None::<(Option<f64>, On<Option<f64>>)>);
-    calls.update(cx, |c, _| *c = Some((v, set)));
+    let first = set.clone();
+    let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, move |_, _| Calls { now: v, had: v, set: first });
+    calls.update(cx, |c, _| (c.now, c.set) = (v, set));
+    let (its, last) = (calls.clone(), calls.clone());
     let state = window.use_keyed_state(id.clone(), cx, move |window, cx| {
         let field = cx.new(|cx| { let mut f = Field::number(none, window, cx); f.set_value(v, cx); f });
         let heard = cx.subscribe_in(&field, window, move |me: &mut Boxed, field, e: &FieldEvent, window, cx| {
@@ -118,20 +133,26 @@ fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static st
             if !typing && !matches!(e, FieldEvent::Submit | FieldEvent::Blur) { return }
             // As it is now: by the time it's handed over the box may show something else.
             let (now, blank) = { let f = field.read(cx); (f.value(), f.text().trim().is_empty()) };
-            let (field, calls) = (field.clone(), calls.clone());
+            let (field, calls) = (field.clone(), its.clone());
             window.defer(cx, move |w, cx| {
-                let Some((was, set)) = calls.read(cx).clone() else { return };
                 // What is no number goes, though there was none before either.
-                if now == was && (now.is_some() || blank) { return }
-                if now.is_some() || (can_be_none && blank) { set(now, w, cx) } else if !typing { field.update(cx, |f, cx| f.set_value(was, cx)) }
+                if now.is_some() || (can_be_none && blank) { Calls::give(&calls, now, w, cx) } else if !typing { let was = calls.read(cx).now; field.update(cx, |f, cx| f.set_value(was, cx)) }
             });
         });
+        // Its page went with somebody still in it, so nobody hears that it was left.
+        cx.on_release_in(window, move |me: &mut Boxed, w, cx| {
+            let (now, blank) = { let f = me.field.read(cx); (f.value(), f.text().trim().is_empty()) };
+            if me.focused && (now.is_some() || (can_be_none && blank)) { w.defer(cx, move |w, cx| Calls::give(&last, now, w, cx)) }
+        }).detach();
         Boxed { field, focused: false, _heard: heard }
     });
     let field = state.read(cx).field.clone();
     let focused = field.read(cx).is_focused(window);
     // A box just left still has what was typed: its field says that it was left only after this drawing.
-    if !focused && !state.read(cx).focused && field.read(cx).value() != v { field.update(cx, |f, cx| f.set_value(v, cx)) }
+    if !focused && !state.read(cx).focused {
+        calls.update(cx, |c, _| c.had = v);
+        if field.read(cx).value() != v { field.update(cx, |f, cx| f.set_value(v, cx)) }
+    }
     let at = can_be_none.then(|| crate::places::spot(move || id.clone())).flatten();
     well(focused).relative().flex().flex_none().items_center().w(px(width)).h(crate::look::tall(22.)).px(px(5.)).children(at).child(div().flex_1().min_w_0().child(field))
         .when(!unit.is_empty(), |d| d.child(div().flex_none().num(XS).text_color(FAINT).child(unit))).into_any_element()

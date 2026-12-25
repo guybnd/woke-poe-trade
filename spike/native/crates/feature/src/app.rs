@@ -31,6 +31,8 @@ pub trait App: Send + Sync + 'static {
     fn sound(&self, sound: Sound);
     /// Opens a tool's window. `to`: where in it, as its window understands it.
     fn open(&self, kind: &str, to: Value);
+    /// The same for the window with this number, of a tool that is there twice.
+    fn open_copy(&self, kind: &str, _id: i64, to: Value) { self.open(kind, to) }
     /// A web page, in the player's own browser: http and https only.
     fn link(&self, url: &str);
     /// A notification of Windows' own.

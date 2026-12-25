@@ -150,6 +150,7 @@ impl Frame {
         if !on && self.drag.take().is_some_and(|d| d.moving) { cx.emit(FrameEvent::Kept) }
         self.body.shown(on, cx);
     }
+    pub(crate) fn shown_again(&self, cx: &mut Context<Self>) { if self.in_sight { self.body.shown(true, cx) } }
     fn note(&mut self, text: SharedString, undo: Option<On<()>>, cx: &mut Context<Self>) {
         let since = Instant::now();
         let _ends = cx.spawn(async move |this, cx| {
