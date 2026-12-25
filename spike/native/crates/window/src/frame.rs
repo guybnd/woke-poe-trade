@@ -437,12 +437,12 @@ impl Frame {
         let n = self.note.as_ref()?;
         let undo = n.undo.is_some().then(|| ghost("note-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(|f, _, w, cx| { f.undo_note(w, cx); })));
         let (cell, me) = (self.noted.clone(), cx.entity().downgrade());
-        // A page of a window behind it makes way for it.
+        // A page of a window behind it makes way for it, its border too.
         let told = canvas(move |b, w, cx| { let b = b.map(|v| v * w.zoom()); if cell.replace(b) != b { w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); }) } }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
         let place = div().absolute().left(px(INSET)).right(px(INSET)).flex().justify_center();
         let place = if high >= SHORT || over.max(under) < NOTE_ROOM { place.bottom(px(20.)) } else if under >= NOTE_ROOM { place.top(relative(1.)).pt(px(4.)) } else { place.bottom(relative(1.)).pb(px(24.)) };
         Some(place.child(
-            div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().relative().child(crate::site::over()).child(told).child(div().min_w_0().child(n.text.clone()).children(woke_ui::places::word(|| n.text.clone()))).children(undo)))
+            div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().relative().child(div().absolute().top(px(-1.)).left(px(-1.)).right(px(-1.)).bottom(px(-1.)).child(crate::site::over()).child(told)).child(div().min_w_0().child(n.text.clone()).children(woke_ui::places::word(|| n.text.clone()))).children(undo)))
     }
 }
 /// The title bar's own buttons, and the space between a title's letters.
