@@ -32,6 +32,8 @@ at Faustus and your runs, for PoE 1 and PoE 2. Ported from
   and went with each sync, the hours, sessions and a number at the icon.
 - **PoE 2's first read.** The window, the icon's card and Settings offer it, and
   say why nothing came (`poe2::Start`). You pick the tabs before any counts.
+  The bars of the trade site's limit come with the first tab that was read, or
+  when a read waits for them; today they are there as soon as you have a league.
 - **PoE 2's runs.** Today it has none. One goes from a sync to a sync. What is
   priced is in the tabs and counted there, so nothing is asked about listings,
   and a sale counts as of the last sync: until then its item still does. Stop

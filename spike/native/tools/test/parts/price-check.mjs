@@ -1163,6 +1163,12 @@ const sync = {
 const worth = (kept, game) => {
   const league = LEAGUE[game - 1], now = Date.now()
   const orb = { name: '', typeLine: 'Divine Orb', baseType: 'Divine Orb', frameType: 5, stack: 34, icon: '' }
+  if (game === 2) {
+    // A stash read an hour ago, its tab picked: before the first read Net worth shows no allowance.
+    const sync = path.join(kept, `woke-personal-poe2/poe2-stash/${league}`), account = 'MadeUp#0001'
+    put(`${sync}.json`, { version: 1, league, account, items: [{ id: 'b', category: 'currency', tab: 'Sell', x: 0, y: 0, ...orb }], listedAt: now - 3600e3, listed: 1, readAt: now - 3600e3 })
+    put(`${sync}.tabs.json`, { version: 1, league, account, out: [], known: ['Sell'] })
+  }
   if (game === 2) return put(path.join(kept, `woke-personal-poe2/sales/${league}.json`), { version: 1, league, readAt: now - 3600e3, sales: [{ id: 'a', at: now - 7200e3, ...orb, stack: 1, price: { amount: 90, currency: 'exalted' } }] })
   leaveReads(kept, league)
   const file = path.join(kept, `woke-personal/stash/${league}.json`), stash = JSON.parse(fs.readFileSync(file, 'utf8'))

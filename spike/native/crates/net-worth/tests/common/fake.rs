@@ -32,6 +32,8 @@ impl Fake {
         let held = self.held.lock().unwrap().clone();
         if !held.is_empty() && op.starts_with("doc-") && at().ends_with(&held) { return Err("held by another program".into()) }
         if op == "poe2-stash" && self.fails.load(SeqCst) { return Err("busy".into()) }
+        // What it finds is what there is as it's asked, however late it says so.
+        let found = (op == "poe2-stash").then(|| self.sync.lock().unwrap().to_string());
         if ["stash-cache", "poe2-stash"].contains(&op) { std::thread::sleep(Duration::from_millis(self.slow.load(SeqCst) as u64)) }
         Ok(match op {
             "doc-get-strict" | "doc-get" => self.docs.lock().unwrap().get(&at()).unwrap_or(&Value::Null).to_string(),
@@ -45,7 +47,7 @@ impl Fake {
             "stash-reader-read" => return self.read.lock().unwrap().clone().unwrap_or(Err("the reader is off".into())),
             "market-daily-prices" => self.days.lock().unwrap().to_string(),
             "trade-history" => json!({ "league": args["league"], "readAt": self.now.load(std::sync::atomic::Ordering::SeqCst).max(1), "sales": *self.sales.lock().unwrap(), "error": null }).to_string(),
-            "poe2-stash" => self.sync.lock().unwrap().to_string(),
+            "poe2-stash" => found.unwrap(),
             "poe2-sync-exclusions" => {
                 let mut says = self.says.lock().unwrap();
                 let all = says.entry(op.into()).or_insert_with(|| json!({ "excluded": [], "options": [] }));
@@ -113,7 +115,11 @@ impl Outside for Rest {
     fn data(&self, game: Game) -> Option<Arc<GameData>> {
         static D: [OnceLock<Arc<GameData>>; 2] = [OnceLock::new(), OnceLock::new()];
         let two = game == Game::Poe2;
-        Some(D[two as usize].get_or_init(|| Arc::new(data(two))).clone())
+        // Reading it takes long on a busy PC, and asks nothing: `rests` has to know.
+        self.0.asking.fetch_add(1, SeqCst);
+        let d = D[two as usize].get_or_init(|| Arc::new(data(two))).clone();
+        self.0.asking.fetch_sub(1, SeqCst);
+        Some(d)
     }
     fn areas(&self) -> Option<Table> { Table::read(&std::fs::read(public().join("data/poe2/areas.json")).unwrap()).ok() }
     fn client(&self, _: Game) -> Option<Client> { self.0.client.lock().unwrap().clone() }
@@ -167,12 +173,14 @@ impl Transport for Site {
 pub fn asks(app: &Fake, site: &Site) { *app.client.lock().unwrap() = Some(Client::with(ClientOptions { account_name: "me#1".into(), ..Default::default() }, Box::new(site.clone()), Box::new(Fast(Instant::now())))) }
 /// Waits until nothing is asked any more and the feature rests: a read that comes sooner than that is minutes away in the game.
 pub fn rests(app: &Fake) {
-    let mut last = (app.clocks.load(SeqCst), Instant::now());
-    let end = Instant::now() + Duration::from_secs(10);
-    while last.1.elapsed() < Duration::from_millis(25) {
+    let (mut last, mut quiet) = (app.clocks.load(SeqCst), 0);
+    let end = Instant::now() + Duration::from_secs(20);
+    // Counted in turns this thread got, not in time: on a busy PC the feature waits for its turn as this does.
+    while quiet < 25 {
         assert!(Instant::now() < end, "it never rests");
         std::thread::sleep(Duration::from_millis(1));
+        std::thread::spawn(|| ()).join().unwrap();
         let now = app.clocks.load(SeqCst);
-        if now != last.0 || app.asking.load(SeqCst) > 0 { last = (now, Instant::now()) }
+        if now != last || app.asking.load(SeqCst) > 0 { (last, quiet) = (now, 0) } else { quiet += 1 }
     }
 }

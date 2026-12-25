@@ -135,7 +135,9 @@ impl NetWorth {
         cx.later(Lane::Files, read, move |said: Option<Result<Sync, Value>>, me, cx| {
             if me.whose(cx) != key { return }
             let answers = said.is_some();
-            match said { Some(Ok(s)) => me.synced(s, cx), Some(Err(v)) => me.heard_two(v, cx), None => {} }
+            // A sync that ended meanwhile was told already: what was read before it is no longer so.
+            let late = |s: &Sync| me.books.first().and_then(|b| b.full.as_ref()?.two.sync.as_ref()).is_some_and(|is| is.league == s.league && s.status.read_at.is_some_and(|at| is.status.read_at.is_some_and(|now| now > at)));
+            match said { Some(Ok(s)) if late(&s) => {} Some(Ok(s)) => me.synced(s, cx), Some(Err(v)) => me.heard_two(v, cx), None => {} }
             if manual && let Some(s) = &mut me.stop { s.asked = true }
             me.end_two(cx);
             let now = me.now();
