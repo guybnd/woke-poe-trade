@@ -944,7 +944,7 @@ impl Overlay {
     }
     /// A tool's own key: over the game it opens, and shuts again.
     fn toggle_tool(&mut self, id: i64, cx: &mut Context<Self>) {
-        let open = self.active && self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| w["wmWants"] == "show") && self.by_itself(cx).is_none();
+        let open = self.active && self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| w["wmWants"] == "show") && self.windows_seen() && self.by_itself(cx).is_none();
         if open { self.tools.update(cx, |t, cx| t.set(id, false, cx)) } else { self.open_page_tool(id, cx) }
         if !open { platform::open_overlay_now() }
     }
@@ -1028,16 +1028,20 @@ impl Overlay {
         crate::memory::let_go();
         self.say(format!("memory: spare parts given back in {:.1} ms, with {files} answers the page had read ({:.1} MB)", ms(start.elapsed()), bytes as f64 / 1048576.));
     }
-    /// The dock shows whenever the overlay has the keyboard, but not over a price check, unless that is pinned:
-    /// then it's a window like any other, as today.
-    fn dock_up(&self) -> bool {
-        let over = match self.open.as_ref().map(|o| &o.shown) {
-            Some(Shown::Window(_)) => !self.pinned,
-            Some(Shown::Card { .. } | Shown::Rule { .. }) => true,
-            Some(Shown::Ready) | None => false,
-        };
-        self.active && !self.hidden && !self.search.up && !over
+    /// A price check has the overlay to itself while it's open, as today: the dock and the tools are out of
+    /// sight till it closes. Pinned, it is a window like any other.
+    fn check_alone(&self) -> bool {
+        match &self.open {
+            Some(Open { shown: Shown::Window(_), fade: Some(_), .. }) => !self.pinned,
+            Some(Open { shown: Shown::Card { .. }, .. }) => true,
+            // `fade`: the one that only readies the pictures isn't on screen.
+            _ => false,
+        }
     }
+    /// So does the loot filter's card for an item. Its own window stays: the help page there opens that card.
+    fn card_alone(&self) -> bool { self.check_alone() || matches!(&self.open, Some(Open { shown: Shown::Rule { .. }, .. })) }
+    /// The dock shows whenever the overlay has the keyboard, but not over those.
+    fn dock_up(&self) -> bool { self.active && !self.hidden && !self.search.up && !self.card_alone() }
     /// Its menus and All tools lie over every window, a pinned check too, as today. The dock itself lies under them.
     fn dock_drawn(&self, menu: bool, cx: &App) -> Option<AnyElement> {
         (self.dock_up() && self.dock.read(cx).has_popup() == menu).then(|| div().absolute().top_0().left_0().size_full().child(look::frame(1., self.dock.clone())).into_any_element())
@@ -1444,9 +1448,8 @@ impl Overlay {
     }
     /// The loot filter's window: as it was left, or on a rule's own page.
     pub(crate) fn open_loot_at(&mut self, to: Option<(woke_filter_ui::altf::Rule, Option<woke_loot::rows::Row>)>, window: &mut Window, cx: &mut Context<Self>) {
-        // A check on screen to stay is kept beside it; one that goes with the mouse isn't.
-        let stays = (self.active || self.pinned) && matches!(&self.open, Some(Open { shown: Shown::Window(_), .. }));
-        if !stays { self.close(cx) }
+        // A pinned check stays beside it. One that isn't has the overlay to itself, so it goes, as today.
+        if !self.pinned { self.close(cx) }
         let editor = match self.loot.clone() {
             Some(e) => e,
             None => {
@@ -2186,6 +2189,7 @@ impl Render for Overlay {
         woke_ui::look::draws(self.settings.borrow().poe2());
         self.see_tools(screen, cx);
         self.windows_in_sight(window, cx);
+        window.keep_scrolled(self.kept_scrolled(cx));
         self.tips_here(cx);
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         if self.peek && !self.active {

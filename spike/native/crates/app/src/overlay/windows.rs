@@ -37,8 +37,8 @@ fn alone(w: &Value) -> bool { w["wmZorder"] == "exclusive" && w["wmWants"] == "s
 
 impl Overlay {
     pub(super) fn raise(&mut self, l: Layer, cx: &mut Context<Self>) { if self.layers.raise(l) { cx.notify() } }
-    /// They are drawn: not under Settings, nor under anything else of the page that has the overlay to itself.
-    pub(super) fn windows_seen(&self) -> bool { self.active && !self.hidden && !self.search.up && !self.settings.borrow().widgets().iter().any(alone) }
+    /// They are drawn: not under Settings, nor under anything else of the page that has the overlay to itself, nor under a check that isn't pinned.
+    pub(super) fn windows_seen(&self) -> bool { self.active && !self.hidden && !self.search.up && !self.card_alone() && !self.settings.borrow().widgets().iter().any(alone) }
 
     /// The window that has the overlay to itself now (`Body::ALONE`), or the search: all else is out of sight.
     pub(super) fn by_itself(&self, cx: &App) -> Option<i64> {
@@ -72,7 +72,12 @@ impl Overlay {
         let alone = self.by_itself(cx);
         self.layers.from_below().filter(|l| alone.is_none_or(|id| *l == Layer::Tool(id))).collect()
     }
-    pub(super) fn loot_seen(&self, cx: &App) -> bool { self.loot_up.is_some() && !self.hidden && self.by_itself(cx).is_none() }
+    pub(super) fn loot_seen(&self, cx: &App) -> bool { self.loot_up.is_some() && !self.hidden && !self.check_alone() && self.by_itself(cx).is_none() }
+    /// The open windows: out of sight, what is scrolled in them stays where it was.
+    pub(super) fn kept_scrolled(&self, cx: &App) -> Vec<EntityId> {
+        let windows = self.windows.read(cx);
+        windows.open_ones().filter_map(|id| Some(windows.frame(id)?.entity_id())).chain(self.loot_up.as_ref().map(|w| w.editor.entity_id())).collect()
+    }
     /// Something else is opened: one that is alone goes for it, and the search. `but`: that one is asked for itself.
     pub(super) fn shut_alone(&mut self, but: Option<i64>, cx: &mut Context<Self>) {
         self.shut_search(cx);
@@ -123,9 +128,8 @@ impl Overlay {
     }
     /// A tool's window, asked for: in front, with the keyboard, and at `to`.
     pub(super) fn open_own(&mut self, id: i64, to: &Value, window: &mut Window, cx: &mut Context<Self>) {
-        // A check on screen to stay is kept beside it; one that goes with the mouse isn't.
-        let stays = (self.active || self.pinned) && matches!(&self.open, Some(Open { shown: Shown::Window(_), .. }));
-        if !stays { self.close(cx) }
+        // A pinned check stays beside it. One that isn't has the overlay to itself, so it goes, as today.
+        if !self.pinned { self.close(cx) }
         self.shut_alone(Some(id), cx);
         self.pages_give_way(cx);
         let entry = {
@@ -164,7 +168,7 @@ impl Overlay {
     }
     /// Its own key: over the game it opens, and shuts again.
     pub(super) fn toggle_own(&mut self, id: i64, kind: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.active && self.windows.read(cx).is_drawn(id) {
+        if self.windows_seen() && self.windows.read(cx).is_drawn(id) {
             if !self.windows.update(cx, |w, cx| w.asks(id, cx)) { self.shut_own(id, cx) }
             // The guide is looked up in the middle of a fight: its key takes you back too.
             if kind == woke_challenges::KIND { self.leave(cx) }
