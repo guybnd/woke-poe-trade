@@ -246,7 +246,7 @@ const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window fr
   if (had.length) finds.unproven(`another program has ${had.join(', ')}`)
   for (const [name, key, types, copied] of list.filter(l => !had.includes(l[1]))) {
     if (copied) await item(p, copied)
-    const open = async () => (await p.tools() ?? []).find(t => types.includes(t))
+    const open = async () => types.find(t => p.place('overlay', t)) ?? (await p.tools() ?? []).find(t => types.includes(t))
     await pressed(p, key, 300)
     const type = await p.wait(open, 8000)
     if (!finds.check(`${name}'s key opens it`, type && !await p.front(), `open: ${show(await p.tools())}, in front ${await p.front() ? 'the game' : 'the overlay'}`)) { await p.tidy(); continue }

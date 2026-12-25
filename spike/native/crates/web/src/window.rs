@@ -503,7 +503,7 @@ unsafe fn follow_loads(view: &ICoreWebView2, site: &str) -> Result<()> {
 fn again(view: &ICoreWebView2, site: &str) { if address(view).is_ok_and(|url| is_signed_in_page(&url, site)) { let _ = unsafe { view.Reload() }; } }
 fn ask_about(all: Vec<String>, gate: Arc<dyn Gate>, site: String) {
     let Some(line) = with(|s| s.line.clone()) else { return };
-    std::thread::spawn(move || {
+    woke_base::spawn("site accounts", move || {
         if !all.into_iter().all(|v| gate.is_nobodys(v)) { return }
         super::send(&line, Cmd::Page(Box::new(move |_, v| {
             // Signed out meanwhile: there is none to give.

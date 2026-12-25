@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use woke_base::sync::Anyway;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Kind { Vaal, Karui, Maraketh, Templar, Eternal, Kalguur }
@@ -286,7 +287,7 @@ const MOST_SEEDS: usize = 4000;
 
 impl Timeless {
     fn find(&self, dirs: &[PathBuf]) -> Option<Arc<Data>> {
-        let mut kept = self.data.lock().unwrap();
+        let mut kept = self.data.lock().anyway();
         dirs.iter().find_map(|dir| {
             let version = disk::millis(std::fs::metadata(dir.join("Data").join("TimelessJewelData").join("NodeIndexMapping.lua")).ok()?.modified().ok()?).to_bits();
             match kept.get(dir) {
@@ -314,12 +315,12 @@ impl Timeless {
             let needs = nodes.iter().filter(|n| n.1 == "notable" || n.1 == "small" && c.kind == Vaal).map(|n| n.0);
             let (mut seeds, mut missing) = (HashMap::<i64, Seeds>::new(), vec![]);
             {
-                let kept = self.seeds.lock().unwrap();
+                let kept = self.seeds.lock().anyway();
                 for id in needs { match kept.0.get(&key(id)) { Some(s) => { seeds.insert(id, s.clone()); } None => missing.push(id) } }
             }
             if !missing.is_empty() {
                 let table = table(&data.dir, file)?;
-                let mut kept = self.seeds.lock().unwrap();
+                let mut kept = self.seeds.lock().anyway();
                 for id in missing {
                     let s: Seeds = data.seed(&table, &c, id).into();
                     seeds.insert(id, s.clone());

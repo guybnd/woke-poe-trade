@@ -46,7 +46,7 @@ fn clerks(desk: Desk, done: impl Fn(u64, Answer) + Clone + Send + 'static) -> im
         let rx = Arc::new(Mutex::new(rx));
         for _ in 0..count {
             let (rx, desk, done) = (rx.clone(), desk.clone(), done.clone());
-            std::thread::spawn(move || loop {
+            woke_base::spawn("page files", move || loop {
                 let next = rx.lock().unwrap_or_else(|e| e.into_inner()).recv();
                 let Ok((id, ask)) = next else { return };
                 // One bad answer would hang its request for good, and cost the clerk.

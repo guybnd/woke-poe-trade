@@ -70,7 +70,7 @@ impl Render for Popups {
 }
 
 #[derive(Clone)]
-pub enum Entry { Item(Item), Line, Head(SharedString) }
+pub enum Entry { Item(Item), Line, Head(SharedString), /** "Prices in", see `price::set_units`. */ Units }
 #[derive(Clone)]
 pub struct Item { label: SharedString, sign: Option<char>, ink: Option<Rgba>, title: Option<SharedString>, keys: Option<SharedString>, checked: bool, off: bool, act: Option<On<()>> }
 /// A menu's line. `sign` is a Font Awesome icon; a ticked line shows its tick instead.
@@ -91,8 +91,10 @@ pub fn menu(popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement { menu_u
 /// The same with something over its lines: an item's own buttons.
 pub fn menu_under(top: Option<AnyElement>, popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement {
     let (least, most) = if top.is_some() { (320., 420.) } else { (200., 320.) };
+    let any = top.is_some() || entries.len() > 1;
     let lines = entries.into_iter().enumerate().map(|(i, e)| {
         let e = match e {
+            Entry::Units => return div().when(any, |d| d.border_t_1().border_color(LINE)).children(super::price::units_line(popups)).into_any_element(),
             Entry::Line => return div().h(px(1.)).my(px(3.)).bg(LINE).into_any_element(),
             Entry::Head(t) => return div().px(px(8.)).pt(px(7.)).pb(px(3.)).label(MD).text_color(GOLD).child(t).into_any_element(),
             Entry::Item(i) => i,
@@ -125,6 +127,7 @@ pub fn opener(spot: &Spot, popups: &Entity<Popups>, id: String, draw: impl Fn(&E
 }
 /// A menu at the mouse, as a right-click opens it.
 pub fn open_menu(id: impl Into<SharedString>, entries: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, cx: &mut App) {
+    let entries: Vec<Entry> = entries.into_iter().chain(super::price::offered(at)).collect();
     if entries.is_empty() { return }
     let (inner, entries) = (popups.clone(), Rc::new(entries));
     popups.update(cx, |p, cx| p.show(id, at, cx, move |_, _| menu(&inner, entries.to_vec())));

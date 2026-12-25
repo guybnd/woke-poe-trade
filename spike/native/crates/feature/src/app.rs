@@ -35,6 +35,9 @@ pub trait App: Send + Sync + 'static {
     fn link(&self, url: &str);
     /// A notification of Windows' own.
     fn alert(&self, title: &str, body: &str);
+    /// Something over the game, with no window open, as crates/over draws it
+    /// (`Over::told`): `{"kind":"deck-hit","hit":{..}}`, null for gone. A new one gets its kind there.
+    fn over(&self, _what: Value) {}
     /// An event for today's pages that are still open.
     fn tell_page(&self, topic: &str, data: Value);
     /// The folder with the newest data of that game: what `GameData::load` and its like take.

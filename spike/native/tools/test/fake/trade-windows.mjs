@@ -10,12 +10,12 @@ const inside = ([x, y], b) => !!b && x >= b[0] && x < b[0] + b[2] && y >= b[1] &
 export default ({ game, how, say, where, gets }) => {
   const client = path.join(kept, `Client${game}.txt`), own = path.join(kept, 'trades.json'), unit = game === 1 ? 'c' : 'ex', price = `5 ${unit}`
   const tool = JSON.parse(fs.readFileSync(path.join(kept, 'apt-data/config.json'), 'utf8')).widgets.find(w => w.wmType === 'woke-trade-searches')
-  const list = [...(game === 2 ? tool.poe2 : tool).entries, ...(how === 'both-games' ? (game === 2 ? tool : tool.poe2).entries : [])]
+  let list = [...(game === 2 ? tool.poe2 : tool).entries, ...(how === 'both-games' ? (game === 2 ? tool : tool.poe2).entries : [])]
   // What a player's restart finds: the trades and the history, but no place of a window.
   const was = fs.existsSync(own) ? JSON.parse(fs.readFileSync(own, 'utf8')) : { sales: [], older: [], fold: false }
   let { sales, older, fold } = how === 'forgets' ? { sales: [], older: [], fold: false } : was
   let offers = [], read = fs.statSync(client).size, mouse = [5, 5], front = true, card = null, menu = null, note = null, tab = 'Offers', opened = null, up = null, typed = '', search = '', picker = false, field = null, clip = ''
-  let site = null, seen = 0, fresh = 0, total = null, latest = '', loud = 0, open = 0
+  let site = null, over = false, seen = 0, fresh = 0, total = null, latest = '', loud = 0, open = 0
   const keep = () => fs.writeFileSync(own, JSON.stringify({ sales, older, fold }))
   let origin = null
   const ask = async q => (origin ? fetch(origin + q).catch(() => {}) : undefined)
@@ -74,6 +74,7 @@ export default ({ game, how, say, where, gets }) => {
       const x = 20, y = 100, W = [x, y, site ? 1500 : 608, 500]
       put('woke-trade-searches', W); put('close', [x + W[2] - 26, y + 4, 20, 20]); put('filter', [x + 10, y + 40, 580, 24])
       list.filter(e => `${e.name} ${e.url}`.toLowerCase().includes(search.toLowerCase())).forEach((e, i) => put(`saved-${e.id}`, [x + 190, y + 80 + i * 26, 400, 26], [e.name]))
+      if (over) words.push(['The live search stopped. Open it again from the list.', [x + 200, y + 460, 300, 20]])
       if (site) { put('beside', [x + 610, y + 30, 880, 460]); put('site-close', [x + 1460, y + 32, 20, 20]) }
     }
     if (menu) {
@@ -92,6 +93,9 @@ export default ({ game, how, say, where, gets }) => {
 
   async function visit (e) {
     const url = new URL(e.url)
+    // No browser for it in a start with saved answers.
+    if (url.host === 'www.pathofexile.com') { if (how !== 'says-nothing') over = true; if (how === 'drops') list = list.filter(x => x !== e); return tell() }
+    over = false
     origin = url.origin
     site = { live: /\/live(\?|$)/.test(e.url) }
     total = null

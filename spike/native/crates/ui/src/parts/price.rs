@@ -1,7 +1,66 @@
 //! A price as text, with the coins it's in for its units: "6.9 div", "40 ex", "12 c".
+//! A right-click on one offers "Prices in", as every price in today's app does.
+use super::look::*;
+use super::popup::{Entry, Popups, open_menu};
+use super::{On, on};
 use crate::art;
-use crate::widgets::picture;
-use gpui::{Div, SharedString, div, prelude::*, px};
+use crate::places::Placed as _;
+use crate::widgets::{picture, tip};
+use gpui::{App, Div, Entity, MouseButton, MouseDownEvent, Pixels, Point, SharedString, Window, div, prelude::*, px};
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+/// The unit the player's prices are in: "ex", "c" or "div", as `coin_file` takes them.
+pub trait Units {
+    fn now(&self) -> &'static str;
+    fn poe2(&self) -> bool;
+    /// Saved, and every window shows it.
+    fn pick(&self, unit: &'static str, cx: &mut App);
+}
+thread_local! {
+    static UNITS: RefCell<Option<Rc<dyn Units>>> = const { RefCell::new(None) };
+    /// Where a price was just right-clicked, for the menu that click opens.
+    static ASKED: Cell<Option<Point<Pixels>>> = const { Cell::new(None) };
+}
+/// From the app, for each game. Until then a price has no menu of its own.
+pub fn set_units(units: Option<Rc<dyn Units>>) { UNITS.set(units) }
+fn units() -> Option<Rc<dyn Units>> { UNITS.with_borrow(Clone::clone) }
+/// Before each press: what the last one was on is over.
+pub fn forget() { ASKED.set(None) }
+/// The line for a menu opened at `at`, when a price is there.
+pub(super) fn offered(at: Point<Pixels>) -> Option<Entry> { ASKED.take().filter(|p| *p == at).and(units()).map(|_| Entry::Units) }
+/// For a right-click no row took: "Prices in" alone when it was on a price. False: it wasn't.
+pub fn units_menu(at: Point<Pixels>, popups: &Entity<Popups>, cx: &mut App) -> bool {
+    let line = offered(at);
+    let any = line.is_some();
+    open_menu("price-menu", line.into_iter().collect(), at, popups, cx);
+    any
+}
+/// In a menu. It stays open after a pick, with the new one lit.
+pub(super) fn units_line(popups: &Entity<Popups>) -> Option<Div> {
+    let units = units()?;
+    let popups = popups.clone();
+    Some(unit_switch(units.now(), units.poe2(), on(move |unit, _: &mut Window, cx: &mut App| { units.pick(unit, cx); popups.update(cx, |_, cx| cx.notify()) })))
+}
+/// "Prices in", and a button for each unit the game has.
+pub fn unit_switch(now: &str, poe2: bool, pick: On<&'static str>) -> Div {
+    let line = ca(0x6b5636, 0.8);
+    let all = [("ex", "Exalted"), ("c", "Chaos"), ("div", "Divines")];
+    let switch = div().flex().mx(px(6.)).mt(px(2.)).mb(px(6.)).border_1().border_color(line).rounded(px(2.)).overflow_hidden()
+        .children(all.into_iter().filter(|u| poe2 || u.0 != "ex").enumerate().map(|(i, (unit, word))| {
+            let pick = pick.clone();
+            div().placed(word).flex_1().flex().items_center().justify_center().gap(px(5.)).py(px(3.)).px(px(8.)).cursor_pointer().text_color(DIM)
+                .when(i > 0, |d| d.border_l_1().border_color(line)).hover(|s| s.text_color(FG).bg(ACCENT_SOFT))
+                .when(now == unit, |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI).shadow(vec![shadow(0., -2., 0., 0., GOLD, true)]))
+                .tooltip(tip(SharedString::from(format!("Show prices in {}, in every window", word.to_lowercase()))))
+                .child(picture(coin_file(unit, poe2), 14.)).child(word)
+                .on_click(move |_, w, cx| pick(unit, w, cx))
+        }).collect::<Vec<_>>());
+    div().flex().flex_col()
+        .child(div().flex().items_center().gap(px(7.)).px(px(8.)).pt(px(7.)).pb(px(3.)).label(MD).text_color(GOLD)
+            .child(icon('\u{f51e}', px(10.)).text_color(FRAME_HI)).child("Prices in"))
+        .child(switch)
+}
 
 /// The picture of "c", "div" or "ex". PoE 2 has its own of each.
 pub fn coin_file(unit: &str, poe2: bool) -> &'static str {
@@ -60,6 +119,8 @@ pub fn price_text(text: &str, size: f32, poe2: bool) -> Div {
         div().flex().flex_none().items_center().child(SharedString::from(t)).children(unit.map(|u| coin(u, size, poe2)))
     });
     div().flex().flex_none().items_center().whitespace_nowrap().text_size(px(size)).children(parts)
+        // The menu itself is the row's to open, or the window's.
+        .when(units().is_some(), |d| d.on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, _, _| ASKED.set(Some(e.position))))
 }
 
 /// The same for a sentence, which may wrap between words.

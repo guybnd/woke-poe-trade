@@ -31,7 +31,6 @@ export const wants = (c, type, more) => {
   return Object.assign(w, more)
 }
 const traded = c => { library(c); wants(c, 'woke-trade', { ping: true }) }
-const hits = c => { library(c); wants(c, 'woke-stacked-decks', { hitDiv: 1, hitPopup: true, hitSound: true }) }
 
 const open = o => async ctx => {
   const own = await site()
@@ -45,12 +44,16 @@ const open = o => async ctx => {
   } catch (e) { own.shut(); throw e }
 }
 
-/** The Undo of the note about a removed search, or null: other notes can be up, each with an Undo. */
+/**
+ * The Undo of the note about a removed search, or null: other notes can be up, each with an Undo. This is of a note the app draws:
+ * over the game, and with the overlay open while no tool of the page is. With one open the page draws it: `undoOnPage`.
+ */
 export function undoRemoved (p) {
   const z = p.ctx.screen.dpi / 96, mid = b => b[1] + b[3] / 2
   const note = p.places('overlay', 'words').find(w => /^Removed ["\d]/.test(w[0]))?.[1]
   return note && (p.places('overlay').filter(a => a[0] === 'button undo' && a[1][0] >= note[0] && a[1][0] < note[0] + 360 * z && Math.abs(mid(a[1]) - mid(note)) < 12 * z)[0]?.[1] ?? null)
 }
+export const undoOnPage = p => p.js(`(() => { const note = [...document.querySelectorAll('[role="status"]')].find(e => /^Removed ["\\d]/.test(e.innerText.trim())), b = [...(note?.querySelectorAll('button') ?? [])].find(b => b.textContent.trim() === 'Undo'), r = b?.getBoundingClientRect(), z = devicePixelRatio; return r?.width ? [r.x * z, r.y * z, r.width * z, r.height * z].map(Math.round) : null })()`)
 
 /** The regex site's window, with the page of this PC in it; where the site is, in real pixels. */
 async function withSite (p, s, hash = '') {
@@ -354,23 +357,6 @@ const alarms = [
     }
   }, { covers: [] })
 ]
-/** A big card, with the saved prices: The Doctor is worth more than any limit here. */
-const chime = [
-  part('big-card-sound', 75, "A big card's sound is heard, once, and its popup shows for some seconds.", "What the popup says: that is in the picture.", async (p, finds, ctx, s) => {
-    if (await p.act('sound 300') === 'none') throw new NotReached('this PC has nothing to play sound on')
-    const { w, h } = ctx.screen, middle = [Math.round(w * 0.3), Math.round(h * 0.15), Math.round(w * 0.4), Math.round(h * 0.35)]
-    const none = await p.shot('big-card-none')
-    s.lines(': Card drawn from the deck: <divination>{Rain of Chaos}')
-    if (!await p.wait(() => p.place('dock', 'icon stacked-decks'), 8000)) throw new NotReached('no Stacked decks icon after a card in the log')
-    await sleep(1500)
-    finds.check('a cheap card has no popup', (await p.shot('big-card-cheap')).changed(none, middle).share < 0.002)
-    await alerts(p, finds, s, 'The Doctor', ': Card drawn from the deck: <divination>{The Doctor}')
-    const up = await p.shot('big-card')
-    finds.check('its popup shows', up.changed(none, middle).share > 0.01, `${up.changed(none, middle).yes} pixels changed`)
-    await sleep(7000)
-    finds.check('and goes', (await p.shot('big-card-after')).changed(none, middle).share < 0.002)
-  }, { covers: [] })
-]
 const goes = [
   part('game-closes', 90, 'The game closes with a tool open: the app stays, and the same game again has the tool with what was in it.', '', async (p, finds) => {
     await p.must(LIB, 'regex library')
@@ -391,7 +377,7 @@ const goes = [
     finds.check("the same page, with what was typed in it", text === 'flec', String(text))
   }),
   part('game-switch', 90, "The game closes and the other one starts: the tools are the other game's.", 'Back to the first game.', async (p, finds) => {
-    const to = 3 - p.ctx.game, [type, name] = to === 2 ? ['woke-runeshape-scan', 'expedition solver'] : ['woke-stacked-decks', 'stacked decks']
+    const to = 3 - p.ctx.game, [type, name] = to === 2 ? ['woke-runeshape-scan', 'expedition solver'] : ['woke-wickerman', 'wickerman']
     await p.must(LIB, 'regex library')
     p.mark()
     if (await p.act('leave') !== 'true') throw new NotReached("the stand-in's window didn't shut")
@@ -407,51 +393,10 @@ const goes = [
   })
 ]
 
-/** The session as the log and the page make it: a card drawn from a deck. */
-const decks = [
-  part('stacked-decks-price', 90, "A card's price on the Stacked decks card over the game: Escape keeps the old one, Enter saves yours, and the game has the keyboard back after both.", '', async (p, finds, ctx, s) => {
-    s.lines(': Card drawn from the deck: <divination>{The Doctor}', ': Card drawn from the deck: <divination>{Rain of Chaos}')
-    const icon = await p.wait(() => p.place('dock', 'icon stacked-decks'), 8000)
-    if (!icon) throw new NotReached(`no Stacked decks icon after two cards in the log. The dock's places: ${p.places('dock').map(a => a[0]).join(', ') || 'none'}`)
-    const card = async () => { await p.act(`move ${middle(icon).map(Math.round).join(' ')}`); return p.wait(() => p.place('dock', 'card stacked-decks'), 3000) }
-    if (!finds.check('its card opens under the mouse', await card())) return
-    await sleep(500)
-    const words = () => p.places('dock', 'words').filter(a => cross(a[1], p.place('dock', 'card stacked-decks') ?? [0, 0, 0, 0])[2] > 0)
-    const row = words().find(a => a[0].includes('Doctor'))
-    if (!row) throw new NotReached(`the card's words: ${words().map(a => a[0]).join(' | ')}`)
-    // Its price: the last word on that line with a number or the dash for none.
-    const price = () => words().filter(a => Math.abs(middle(a[1])[1] - middle(row[1])[1]) < row[1][3] && a[1][0] > row[1][0] && /[\d—–-]/.test(a[0])).at(-1)
-    const old = price()
-    if (!old) throw new NotReached(`no price beside The Doctor: ${words().map(a => a[0]).join(' | ')}`)
-    // Yours, in chaos. The card shows it in divines, so its words don't say what was saved.
-    const saved = () => { try { return JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')).widgets.find(w => w.wmType === 'woke-stacked-decks')?.session?.edits?.['The Doctor']?.each ?? null } catch { return 'unread' } }
-    const before = saved()
-    await p.got()
-    p.mark()
-    for (const end of ['Escape', 'Enter']) {
-      await p.click(middle((price() ?? old)[1]))
-      finds.check(`a click on the price opens a box for ${end}`, await p.wait(async () => !await p.front(), 2500))
-      await p.key('Ctrl+A')
-      await p.act('type 777')
-      await p.key(end)
-      finds.check(`${end} ends it, and the game has the keyboard`, await p.wait(() => p.front(), 2500) && p.said(`dock: stacked-decks press ${end}`))
-      await p.act('move 5 5'); await sleep(700); await card(); await sleep(600)
-      const right = () => saved() === (end === 'Escape' ? before : 777)
-      // Settings are written a moment later: for Escape, time for a wrong one to get there.
-      if (end === 'Escape') await sleep(3000); else await p.wait(right, 6000, 200)
-      finds.check(end === 'Escape' ? 'Escape keeps the old price' : 'Enter saves yours', right() && (end === 'Enter' || price()?.[0] === old[0]), `saved ${before}, now ${saved()}; on the card ${old[0]}, now ${price()?.[0]}`)
-    }
-    const got = await p.got()
-    finds.check('the game got no key and no click', !got, got)
-  })
-]
-
 /** `page`: they ask the tools' page, which the runner's own tests don't have. */
 export default [
   { name: 'windows', page: true, start: 90000, open: open(() => ({})), parts },
   { name: 'sounds', page: true, start: 90000, open: open(() => ({ change: traded })), parts: sounds },
   { name: 'alarms', page: true, start: 90000, open: open(() => ({ change: traded })), parts: alarms },
-  { name: 'big-card', page: true, games: [1], start: 90000, open: open(() => ({ saved: true, change: hits })), parts: chime },
-  { name: 'decks', page: true, games: [1], start: 90000, open: open(() => ({ saved: true })), parts: decks },
   { name: 'game-goes', page: true, start: 90000, open: open(ctx => ({ also: [`Woke windows ${3 - ctx.game}`] })), parts: goes }
 ]

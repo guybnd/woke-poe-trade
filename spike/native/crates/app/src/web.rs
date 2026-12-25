@@ -19,7 +19,7 @@ pub fn data_folder() -> PathBuf { paths::kept().join("web") }
 
 /// A browser an earlier run left behind would hold the login: it ends with this start.
 pub fn end_left() {
-    std::thread::spawn(|| for data in [paths::kept().join("tools"), data_folder()] {
+    woke_base::spawn("last run's browsers", || for data in [paths::kept().join("tools"), data_folder()] {
         let n = woke_web::end_left(&data);
         if n > 0 { crate::faults::note(&format!("{n} browser processes of an earlier run had stayed behind, ended")) }
     });
@@ -90,7 +90,7 @@ impl Web {
     /// The game's client, made on `connection()`. The kept login is looked at once.
     pub fn connected(&mut self, client: &Client) {
         self.client = Some(client.clone());
-        if let Ok(login) = login() && login.status() == Status::Kept { std::thread::spawn(move || login.check()); }
+        if let Ok(login) = login() && login.status() == Status::Kept { woke_base::spawn("sign-in", move || login.check()); }
     }
     /// The game closed.
     pub fn game_gone(&mut self) {

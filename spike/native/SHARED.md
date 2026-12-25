@@ -170,7 +170,9 @@ it, a hover you write; `woke_panel::chart::patches` gives it the game's patches)
 item), `price` (numbers with their coins), `zoomable` (a picture that fits or shows at its
 real size), `draw` (the strokes under all lines), `fit` (draws once it knows its width), `help` (the "?"), `in_sight` (rows
 made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
-switch, key caps), `price` (`price_text("6.9 div", 13., poe2)`, with the coins). `parts::look` has the colours. A new one is a file beside them. A picture of the
+switch, key caps), `carved` (`group(words, set)`, the bar over a group of rows, and `slot(size, lit, set)`,
+the bag slot an icon sits in; what else is on them is a child), `price` (`price_text("6.9 div", 13., poe2)`, with the coins; a right-click on it adds "Prices in" to the menu
+that opens, or opens it alone: nothing for you to do). `parts::look` has the colours. A new one is a file beside them. A picture of the
 number ones: `cargo run -p woke-ui --example charts -- out/assets out.png`; of the chart,
 blocks and picture, with the mouse on them: `--example controls -- out/assets <folder>`.
 
@@ -245,6 +247,9 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
 - An item's name in a card gets its tooltip and menu as in a window:
   `names(d, named, ink.popups(), more)`. The menu works while the game has the keyboard, and
   goes with its card. What a line did is said by the icon.
+- A number typed on the card: `ink.box_of(name)` is the box when it's open, else draw the number with
+  `ink.types(name, now)` as its click. What was typed comes once, as `act(name, text)`; the card stays meanwhile.
+- `overlay(on)` hears the overlay open and shut. `PlayEvent::Overlay` opens it with nothing new.
 - `w.note(id, text, undo)` says something by the icon, with Undo when `undo` names what
   `act` gets for it.
 
@@ -288,6 +293,8 @@ A table in a window, whole: `crates/window/examples/table.rs`. In short:
 
 - Keep one `Table` and one `Sort` in your window. Filter and sort when the rows,
   the words or the sort change, never in `render`; then `table.top()`.
+- `Rows::key(|i| ..)` says what a row is, so the picked one stays picked when prices change the order;
+  `table.picked_key()` has it for a key press.
 - `Body::key` gives its key to `table.key(..)`; `Body::search_box` names the
   filter box. Then `/`, the arrows, Enter, Down out of the box and Escape in it
   work as in every table.

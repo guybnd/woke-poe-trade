@@ -53,14 +53,22 @@ pub fn is(what: Is, name: &str) -> bool { items().is_some_and(|i| i.is(what, nam
 /// `Items::bases`.
 pub fn bases(unique: &str) -> Vec<String> { items().map_or(vec![], |i| i.bases(unique)) }
 
+/// Its picture alone, as `widgets::item_picture` takes it.
+pub fn picture(of: &Named) -> Option<String> { items().and_then(|i| i.picture(of)) }
 /// Its picture, or `instead`, a Font Awesome sign.
 pub fn art(of: &Named, size: f32, instead: char) -> AnyElement {
     let sign = move || div().flex_none().size(px(size)).flex().items_center().justify_center().text_color(FAINT).child(icon(instead, px(size * 0.7))).into_any_element();
-    match items().and_then(|i| i.picture(of)) {
+    match picture(of) {
         Some(p) if p.starts_with("/images/") => item_picture(&p, size),
         Some(p) => picture_or(&p, size, sign),
         None => sign(),
     }
+}
+/// The first of these that has a picture.
+pub fn first_art(of: impl IntoIterator<Item = Named>, size: f32, instead: char) -> AnyElement {
+    let known = items();
+    let first = of.into_iter().find(|n| known.as_ref().is_some_and(|i| i.picture(n).is_some()));
+    art(&first.unwrap_or_default(), size, instead)
 }
 /// What names an item: its tooltip, and its menu. `more`: the lines of the row it stands in, made when the menu opens.
 pub fn names(d: Stateful<Div>, of: Named, popups: &Entity<Popups>, more: impl Fn() -> Vec<Entry> + 'static) -> Stateful<Div> {
@@ -80,7 +88,7 @@ pub fn tipped(d: Stateful<Div>, of: Named) -> Stateful<Div> {
 /// Its menu, for a button that opens it.
 pub fn menu(of: &Named, more: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, w: &mut Window, cx: &mut App) {
     match items() {
-        Some(i) => i.menu(of, more, at, popups, w, cx),
+        Some(i) => i.menu(of, more.into_iter().chain(super::price::offered(at)).collect(), at, popups, w, cx),
         None => super::popup::open_menu("item-menu", more, at, popups, cx),
     }
 }

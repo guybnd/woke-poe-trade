@@ -6,6 +6,7 @@ use serde::{Serialize, Serializer};
 use std::collections::VecDeque;
 use std::sync::Mutex;
 use woke_net::http::Headers;
+use woke_base::sync::Anyway;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TradeKind {
@@ -52,7 +53,7 @@ pub struct Traffic(Mutex<Busy>);
 
 impl Traffic {
     pub fn started(&self, now: f64) -> u64 {
-        let mut b = self.0.lock().unwrap();
+        let mut b = self.0.lock().anyway();
         b.last += 1;
         let token = b.last;
         b.starts.push((token, now));
@@ -60,14 +61,14 @@ impl Traffic {
     }
 
     pub fn ended(&self, token: u64, now: f64) {
-        let mut b = self.0.lock().unwrap();
+        let mut b = self.0.lock().anyway();
         b.starts.retain(|s| s.0 != token);
         b.ended = Some(now);
     }
 
     /// How long until the player's own trade calls leave room. 0: now.
     pub fn busy_for(&self, now: f64) -> f64 {
-        let mut b = self.0.lock().unwrap();
+        let mut b = self.0.lock().anyway();
         b.starts.retain(|s| now - s.1 < STUCK_MS);
         if !b.starts.is_empty() {
             return QUIET_MS;
@@ -200,7 +201,7 @@ impl Allowance {
         }
         let fetch = kind == TradeKind::Fetch;
         let rules: Vec<Rule> = rules(headers).into_iter().filter(|r| !r.windows.is_empty()).collect();
-        let mut k = self.0.lock().unwrap();
+        let mut k = self.0.lock().anyway();
         k.calls.push_back(Call { at: now, fetch, tool, category: category.map(str::to_string) });
         while k.calls.len() > MAX_CALLS || k.calls.front().is_some_and(|c| now - c.at > KEEP_MS) {
             k.calls.pop_front();
@@ -234,7 +235,7 @@ impl Allowance {
 
     /// As JSON text.
     pub fn snapshot(&self, now: f64) -> String {
-        self.0.lock().unwrap().snapshot(now)
+        self.0.lock().anyway().snapshot(now)
     }
 }
 

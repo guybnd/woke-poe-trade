@@ -51,6 +51,9 @@ pub enum Status {
     /// The site has ended it. The player has to sign in again.
     Expired,
 }
+
+fn aside(run: impl FnOnce() + Send + 'static) { std::thread::Builder::new().name("sign-in".into()).spawn(run).expect("a thread"); }
+
 impl Status {
     /// What to tell the player, if anything.
     pub fn note(&self) -> Option<&'static str> {
@@ -191,12 +194,12 @@ impl Signin {
         if me.0.parts.disk.is_unfinished() {
             lock(&me.0.core).wiping = true;
             let it = me.0.clone();
-            std::thread::spawn(move || { match it.finish_forgetting() { Ok(None) => {} Ok(Some(left)) => { it.later(&left); } Err(e) => { it.unfinished(&e); } } });
+            crate::aside(move || { match it.finish_forgetting() { Ok(None) => {} Ok(Some(left)) => { it.later(&left); } Err(e) => { it.unfinished(&e); } } });
         } else {
             me.0.take_up(&mut lock(&me.0.core));
             if me.0.parts.disk.has_asides() {
                 let it = me.0.clone();
-                std::thread::spawn(move || if let Err(e) = it.parts.disk.clear_asides() { it.log(format!("left of a sign-out: {e}")) });
+                crate::aside(move || if let Err(e) = it.parts.disk.clear_asides() { it.log(format!("left of a sign-out: {e}")) });
             }
             if me.status() == Status::Out && me.0.parts.disk.has_file() { me.0.log("the kept login can't be read".into()) }
         }
@@ -244,7 +247,7 @@ impl Signin {
     /// The same, with the result told on another thread.
     pub fn start(&self, then: impl FnOnce(Ended) + Send + 'static) {
         let me = self.clone();
-        std::thread::spawn(move || then(me.sign_in()));
+        crate::aside(move || then(me.sign_in()));
     }
     /// Tells it what the login is, now and at every change for as long as it
     /// lives: a sign-in from a price check is one for Net worth too, and the
@@ -535,7 +538,7 @@ impl Inner {
             core.asked = Some(Instant::now());
         }
         let me = self.clone();
-        std::thread::spawn(move || me.check());
+        crate::aside(move || { me.check(); });
     }
 
     // ---- signing in ----

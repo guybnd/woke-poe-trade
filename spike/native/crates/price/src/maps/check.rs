@@ -98,13 +98,13 @@ fn canon(text: &str) -> String {
     words.join(" ")
 }
 /// The wordings that say the same as `own`, never the opposite.
-fn same_sense(matchers: &[StatMatcher], own: &str) -> Vec<String> {
+pub fn same_sense(matchers: &[StatMatcher], own: &str) -> Vec<String> {
     let Some(mine) = matchers.iter().find(|m| m.string == own) else { return vec![] };
     let negate = |m: &StatMatcher| m.negate.unwrap_or(false);
     let c = canon(own);
     matchers.iter().filter(|m| m.string == own || (negate(m) == negate(mine) && canon(&m.string) == c)).map(|m| m.string.clone()).collect()
 }
-fn area_stat(data: &GameData, matcher: &str) -> Option<Stat> {
+pub fn area_stat(data: &GameData, matcher: &str) -> Option<Stat> {
     let stats = data.stat_or_group_by_match(matcher)?.into_stats();
     let mut stats: Vec<Stat> = stats.into_iter().filter(|s| s.matchers.iter().any(|m| m.string == matcher)).collect();
     let at = stats.iter().position(|s| tagged(s).is_some()).unwrap_or(0);
@@ -131,14 +131,14 @@ pub fn rating_of(ratings: &Ratings, matcher: &str, wordings: &[String]) -> Ratin
     ratings.get(matcher).or_else(|| wordings.iter().filter_map(|w| ratings.get(w)).min()).unwrap_or_default()
 }
 
-fn tagged(s: &Stat) -> Option<&str> {
+pub fn tagged(s: &Stat) -> Option<&str> {
     match s.from_area_mods.as_ref()? {
         FromAreaMods::Flag(on) => on.then_some("yes"),
         FromAreaMods::Kind(k) => Some(k.as_str()).filter(|k| !k.is_empty()),
     }
 }
 /// A Heist mod's row in Map mods by each of its wordings: opposite wordings share one rating.
-fn heist_rows(data: &GameData) -> &'static HashMap<String, String> {
+pub fn heist_rows(data: &GameData) -> &'static HashMap<String, String> {
     static ROWS: OnceLock<HashMap<String, String>> = OnceLock::new();
     ROWS.get_or_init(|| {
         const GONE: [&str; 2] = ["+#% Chance to contain a Vaal Side Area", "Map has a Vaal Side Area"];

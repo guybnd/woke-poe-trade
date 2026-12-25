@@ -61,7 +61,7 @@ pub fn code(input: &str, poe2: bool, http: Option<&Arc<dyn Transport>>) -> Resul
     };
     let http = http.ok_or("Failed to fetch")?.clone();
     let (tell, told) = mpsc::channel();
-    std::thread::spawn(move || tell.send(http.send(&Request::get(host, path).with("User-Agent", "woke-poe-trade"))));
+    woke_base::spawn("build download", move || tell.send(http.send(&Request::get(host, path).with("User-Agent", "woke-poe-trade"))));
     // Shorter than the page's own wait, so the player sees which site it was.
     let res = told.recv_timeout(Duration::from_secs(15)).map_err(|_| format!("{host} stopped answering. Try again later."))??;
     if !res.ok() { return Err(format!("Couldn't download the build ({})", res.status)) }
