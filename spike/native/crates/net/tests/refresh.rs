@@ -149,6 +149,32 @@ fn both(test: impl Fn(bool)) {
     test(true);
 }
 
+/// A PC's: it moves a part of a millisecond each time it's looked at.
+#[derive(Clone, Default)]
+struct Moving(Arc<AtomicU64>);
+impl Clock for Moving {
+    fn now(&self) -> f64 { self.0.fetch_add(1, Ordering::SeqCst) as f64 * 0.37 }
+    fn wall(&self) -> f64 { START }
+    fn sleep(&self, _: f64) {}
+}
+/// Saved prices are named by it and looked for by it as a whole number.
+#[test]
+fn prices_are_of_a_whole_millisecond() {
+    both(|poe2| {
+        let dir = std::env::temp_dir().join(format!("woke-refresh-whole-{poe2}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ninja = Ninja { asked: Arc::default(), says: Arc::new(Mutex::new(Says::Prices(180))) };
+        let client = Client::with(ClientOptions { poe2, ..Default::default() }, Box::new(ninja), Box::new(Moving::default()));
+        let prices = Prices::new(&client, dir.clone(), dir.clone(), || {});
+        prices.play(&played("Covens", poe2));
+        until("the prices", || prices.book().updated_at.is_some());
+        let at = prices.book().updated_at.unwrap();
+        assert!(at.fract() == 0. && (at - START).abs() < 1000., "{at}");
+        drop(prices);
+        let _ = std::fs::remove_dir_all(dir);
+    });
+}
+
 #[test]
 fn a_kept_league_is_refreshed_with_nothing_open() {
     both(|poe2| {

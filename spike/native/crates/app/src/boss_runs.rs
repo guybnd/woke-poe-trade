@@ -39,6 +39,10 @@ impl Asks {
     fn unid(&self, poe2: bool) -> Option<Arc<UnidPrices>> { lock(&OPEN).as_ref().filter(|o| o.poe2 == poe2)?.unid.upgrade() }
     pub fn data(&self, game: Game) -> Option<Arc<GameData>> { items::of(game, self.root) }
 }
+impl woke_jewels::feature::Outside for Asks {
+    fn data(&self, game: Game) -> Option<Arc<GameData>> { self.data(game) }
+    fn client(&self, poe2: bool) -> Option<Client> { Some(lock(&OPEN).as_ref().filter(|o| o.poe2 == poe2)?.client.clone()) }
+}
 impl woke_builds::feature::Outside for Asks {
     fn data(&self, game: Game) -> Option<Arc<GameData>> { self.data(game) }
     fn pictures(&self) -> std::path::PathBuf { crate::paths::data() }

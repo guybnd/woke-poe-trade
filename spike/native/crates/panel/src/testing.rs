@@ -125,10 +125,10 @@ mod saving {
         assert_eq!((e["name"].as_str().unwrap(), &e["category"], &list["lastFolder"], *saves.borrow()), (says, &json!("My gear"), &json!("My gear"), 1));
         assert!(e["url"].as_str().unwrap().starts_with(if poe2 { "https://www.pathofexile.com/trade2/search/poe2/Standard" } else { "https://www.pathofexile.com/trade/search/Standard" }), "{e}");
         if poe2 { assert_eq!(kept.borrow()["entries"], json!([])) }
-        assert!(o.panel.read_with(o.cx, |p, _| p.saving.is_saved()));
+        assert!(o.panel.read_with(o.cx, |p, cx| p.saving_is(cx).0));
         o.cx.executor().advance_clock(Duration::from_secs(2));
         o.cx.run_until_parked();
-        assert!(!o.panel.read_with(o.cx, |p, _| p.saving.is_saved()));
+        assert!(!o.panel.read_with(o.cx, |p, cx| p.saving_is(cx).0));
         // The same search again is the saved one: a new name, not a second entry.
         o.step("save");
         o.step("save=Renamed");
@@ -146,7 +146,7 @@ mod saving {
         let (_, shelf, _) = shelf(Value::Null);
         let mut o = open(Game::Poe1, &item(Game::Poe1, "rare-ring"), empty(), move |p, cx| p.with_searches(shelf, cx), cx);
         o.step("save");
-        assert!(o.panel.read_with(o.cx, |p, _| !p.saving.is_open()));
+        assert!(o.panel.read_with(o.cx, |p, cx| !p.saving_is(cx).1));
     }
     #[gpui::test]
     fn esc_shuts_the_list_then_the_box(cx: &mut TestAppContext) {
@@ -155,14 +155,14 @@ mod saving {
         o.step("save");
         o.step("save-list");
         assert!(o.panel.update(o.cx, |p, cx| p.shut_save(cx)));
-        assert!(o.panel.read_with(o.cx, |p, _| p.saving.is_open()));
+        assert!(o.panel.read_with(o.cx, |p, cx| p.saving_is(cx).1));
         o.step("save-replace=Other");
         o.step("save-now");
         assert_eq!((kept.borrow()["entries"].as_array().unwrap().len(), &kept.borrow()["entries"][0]["id"], &kept.borrow()["entries"][0]["name"]), (1, &json!(3), &json!("Other")));
         assert!(!kept.borrow()["entries"][0]["url"].as_str().unwrap().ends_with("/x"));
         o.step("save");
         assert!(o.panel.update(o.cx, |p, cx| p.shut_save(cx)));
-        assert!(o.panel.read_with(o.cx, |p, _| !p.saving.is_open()));
+        assert!(o.panel.read_with(o.cx, |p, cx| !p.saving_is(cx).1));
     }
 }
 
@@ -789,6 +789,34 @@ mod header {
             let least = NumberBox::Add(AddBox::Min(0));
             let step = |o: &mut Open, up| o.panel.update(o.cx, |p, cx| { p.set_number(least, Some(1.), cx); p.step(least, up, cx); p.step(least, up, cx); p.number(least) });
             assert_eq!((step(&mut o, true), step(&mut o, false)), (Some(3.), Some(0.)));
+        }
+    }
+
+    /// A right click on a mod and its Never, then Escape: the menu goes, and the next one gets out to the window that
+    /// shuts the check. With Shift counted as held (`vendor/gpui_platform_windows/src/held.rs`) only the menu went.
+    #[gpui::test]
+    fn escape_after_a_mods_menu_gets_out_to_the_window(cx: &mut TestAppContext) {
+        let out = Rc::new(std::cell::Cell::new(0));
+        cx.update(|cx| {
+            cx.bind_keys([gpui::KeyBinding::new("escape", crate::Escape, None)]);
+            let out = out.clone();
+            cx.on_action(move |_: &crate::Escape, _| out.set(out.get() + 1));
+        });
+        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
+            let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            let row = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.hidden.is_none()).unwrap().id);
+            for (key, gets_out) in [("shift-escape", 0), ("escape", 1)] {
+                out.set(0);
+                o.panel.update_in(o.cx, |p, w, cx| { p.open_menu(row, gpui::point(gpui::px(40.), gpui::px(40.)), cx); w.focus(&p.menu_focus, cx) });
+                o.cx.run_until_parked();
+                o.panel.update(o.cx, |p, cx| p.choose_tick(row, Some(false), cx));
+                o.cx.run_until_parked();
+                o.cx.simulate_keystrokes(key);
+                o.cx.run_until_parked();
+                assert_eq!((o.panel.read_with(o.cx, |p, _| p.menu.is_some()), out.get()), (false, 0), "{game:?} {key}: the menu first");
+                o.cx.simulate_keystrokes(key);
+                assert_eq!(out.get(), gets_out, "{game:?} {key}");
+            }
         }
     }
 

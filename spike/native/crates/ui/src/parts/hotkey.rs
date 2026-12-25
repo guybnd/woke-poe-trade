@@ -6,7 +6,7 @@ use super::reach::ByKey;
 use super::On;
 use crate::places::Placed as _;
 use crate::widgets::tip;
-use gpui::{App, Div, ElementId, FocusHandle, Keystroke, SharedString, Stateful, Subscription, Window, div, prelude::*, px};
+use gpui::{App, Div, ElementId, FocusHandle, KeyDownEvent, Keystroke, SharedString, Stateful, Subscription, Window, div, prelude::*, px};
 use std::sync::OnceLock;
 
 type Read = fn() -> Option<(String, bool)>;
@@ -46,6 +46,13 @@ fn named(k: &Keystroke, real: Option<(String, bool)>) -> Option<String> {
     let m = k.modifiers;
     let held = [(m.control, "Ctrl + "), (m.shift || shifted, "Shift + "), (m.alt, "Alt + ")];
     Some(held.iter().filter(|h| h.0).map(|h| h.1).chain([key.as_str()]).collect())
+}
+
+/// A key heard before anything inside hears it: a box, a menu or a window that takes Space must not get Shift + Space.
+/// `takes`: true, and it goes no further. A box that waits for a new key still gets every one.
+pub fn ahead<D: InteractiveElement>(d: D, takes: impl Fn(&KeyDownEvent, &mut Window, &mut App) -> bool + 'static) -> D {
+    // A key that `hotkey` took is still told to the very first listener: that's this one, which does nothing.
+    d.capture_key_down(|_, _, _| ()).capture_key_down(move |e, w, cx| if takes(e, w, cx) { cx.stop_propagation() })
 }
 
 #[derive(Clone, Copy, Default)]

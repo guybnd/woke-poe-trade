@@ -9,12 +9,6 @@ import { sitePage } from './site-page.mjs'
 import { O, inBox, mustWindow, spot, tapIn, windowOf } from './trades-read.mjs'
 
 export const LIB = 'woke-regex-library', HOST = { 1: 'poe.re', 2: 'poe2.re' }
-/**
- * A tool the page still draws, for what is about the page: that it rests, scales with the game, lies under what the
- * app draws. The last ones to go: once the app draws this one too, those parts take another or have had their time.
- */
-export const PAGED = { type: 'woke-megalo', name: 'jewel searcher' }
-
 export const mustLibrary = p => mustWindow(p, LIB, 'regex library')
 /** What it saved, for the game played. */
 export const saved = (s, game) => { const w = widget(config(s), LIB); return (game === 2 ? w?.poe2?.entries : w?.entries) ?? [] }

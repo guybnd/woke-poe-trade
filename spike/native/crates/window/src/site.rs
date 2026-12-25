@@ -372,6 +372,8 @@ pub fn ready(cx: &mut App) {
 }
 /// One of them is read: the browser may not end or sleep.
 pub fn any_read(cx: &App) -> bool { cx.try_global::<Hub>().is_some_and(|h| !h.read.is_empty()) }
+/// A page of one of them is there, on screen or not.
+pub fn any_there(cx: &App) -> bool { all(cx).iter().any(|s| s.read(cx).there) }
 /// The window it was last drawn in.
 pub fn window_of(id: u64, windows: &Windows) -> Option<i64> { FRAME.with(|f| f.borrow().0.iter().find(|d| d.id == id)?.frame).and_then(|f| windows.of_frame(f)) }
 /// Each with its tool.

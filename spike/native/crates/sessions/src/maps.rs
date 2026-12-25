@@ -5,7 +5,7 @@
 //! The log names no character on a zone line: the first death or level-up after
 //! the game starts decides. Kills, XP and loot aren't logged.
 use crate::night::GAP;
-use crate::saved::{More, soft, whole, whole_or};
+use crate::saved::{More, each, soft, whole, whole_or};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -44,6 +44,7 @@ pub struct MapRun {
     #[serde(default, deserialize_with = "whole")]
     pub deaths: i64,
     /// Mechanics seen in it.
+    #[serde(default, deserialize_with = "each")]
     pub npcs: Vec<String>,
     #[serde(default, deserialize_with = "soft")]
     pub char: Option<String>,

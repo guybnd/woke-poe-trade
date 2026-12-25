@@ -12,12 +12,15 @@ const code = dir => fs.readdirSync(path.join(NATIVE, dir), { recursive: true, wi
   .map(f => path.join(f.parentPath, f.name))
 
 // The mouse handed over in play once wrote the overlay's record of the keys back as it was. A Space let go in
-// the game stayed down in it, and the next Shift + Space did nothing, in either game.
-test("nothing writes the overlay's record of which keys are down", () => {
+// the game stayed down in it, and the next Shift + Space did nothing, in either game. The one place that may
+// write it puts it right from the keyboard itself (`held.rs`).
+test("one place writes the overlay's record of which keys are down, and from the keyboard itself", () => {
   const files = [...code('crates'), ...code('vendor/gpui_platform_windows')]
   assert.ok(files.length > 100, `only ${files.length} files read`)
-  const said = files.filter(f => fs.readFileSync(f, 'utf8').split('\n').some(line => /SetKeyboardState\w*\s*\(/.test(line.replace(/\/\/.*/, ''))))
-  assert.deepEqual(said.map(f => path.relative(NATIVE, f)), [])
+  const said = files.flatMap(f => fs.readFileSync(f, 'utf8').split('\n').map(line => line.replace(/\/\/.*/, '')).filter(line => /SetKeyboardState\w*\s*\(/.test(line)).map(() => path.relative(NATIVE, f)))
+  const right = 'vendor/gpui_platform_windows/src/events.rs'
+  assert.deepEqual(said.map(f => f.replaceAll('\\', '/')), [right])
+  assert.match(fs.readFileSync(path.join(NATIVE, right), 'utf8'), /let stale = crate::held::let_go\(&mut record, waits, down\);\s*if stale\.is_empty\(\) \|\| unsafe \{ SetKeyboardState\(&record\) \}/)
 })
 
 // `p.since` was called in five parts and the player had none: each of them ended there, first seen on Windows.

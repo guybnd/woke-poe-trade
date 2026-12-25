@@ -11,7 +11,7 @@ use woke_net::prices::units::{PriceUnit, Rates};
 use woke_net_worth::feature::{Sales, State};
 use woke_net_worth::offers::{Answer, Found};
 use woke_net_worth::sale;
-use woke_net::prices::tags::{NINJA_CURRENCY, POE2_TAGS};
+use woke_net::prices::tags::{POE1_TAGS, POE2_TAGS, is_listed};
 use woke_search_rows::{Cx, Prices};
 use woke_sessions::rates::RateTime;
 
@@ -29,7 +29,7 @@ fn told(v: &Value) -> State {
     let price = |name: &str| v["prices"][name].as_f64();
     let mut of: HashMap<String, f64> = [("chaos".to_string(), 1.)].into();
     if let Some(d) = v["divine"].as_f64() { of.insert("divine".into(), d); }
-    if poe2 { of.extend(POE2_TAGS.iter().filter_map(|(t, n)| Some((t.to_string(), price(n)?)))) } else { of.extend(NINJA_CURRENCY.iter().filter_map(|(t, n)| Some((t.to_string(), price(n)?)))) }
+    if poe2 { of.extend(POE2_TAGS.iter().filter_map(|(t, n)| Some((t.to_string(), price(n)?)))) } else { of.extend(POE1_TAGS.iter().filter(|t| is_listed(t.0, false)).filter_map(|(t, n)| Some((t.to_string(), price(n)?)))) }
     State {
         poe2, league: "L".into(), glance: some(&v["glance"]).map(|g| read(&g)), run: some(&v["run"]).map(|g| read(&g)),
         sales: Sales { list: Arc::new(read(&v["sales"])), known: true, ..Sales::default() }, rates: Arc::new(sale::Rates { of, days: vec![] }), out: Arc::new(read(&v["outs"])),

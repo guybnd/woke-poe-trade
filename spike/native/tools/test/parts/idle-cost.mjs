@@ -8,8 +8,9 @@ import { part, start } from '../player.mjs'
 import { before, settings } from '../rounds.mjs'
 import { sleep } from '../session.mjs'
 import { round as everyTool } from './memory-rounds.mjs'
-import { PAGED } from './library-window.mjs'
+import { LIB, mustLibrary } from './library-window.mjs'
 import { allShut } from './tool-windows.mjs'
+import { shutWindow } from './trades-read.mjs'
 
 /**
  * Today's app, measured on the laptop: ms of processor time in such a minute, all its processes together.
@@ -80,7 +81,8 @@ const rest = async (p, finds, ctx, s) => {
   }
   await rests('after the start', 2, TODAY[ctx.game].start)
 
-  await p.must(PAGED.type, PAGED.name)
+  await mustLibrary(p)
+  await shutWindow(p, LIB)
   await p.tidy()
   await p.item(ITEM[ctx.game])
   await p.mark().act('move 600 500')
