@@ -163,7 +163,7 @@ impl Overlay {
     pub(super) fn item_info(&mut self, target: &str, text: &str, at: (i32, i32), cx: &mut Context<Self>) -> bool {
         let press = press::of(target, text, self.books.as_ref().map(|b| &*b.kit.data), self.game == woke_core::Game::Poe2, self.settings.borrow().module_on("map-mods"));
         match press {
-            Press::No(why) => { self.note(why, cx); false }
+            Press::No(why) => { self.say(format!("no page for the item of {target}")); self.say_note(why); self.note(why, cx); false }
             // As the map check's own key does it.
             Press::Map => { self.item_copied(woke_map_mods::feature::KIND, text, at); true }
             press => self.press_info(press, Some(f64::from(at.0) > f64::from(self.rect.w) / 2.)),
