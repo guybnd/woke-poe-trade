@@ -11,6 +11,7 @@ any crate can use it.
 - `node`: Node's words for a failed file call, which reach the page and the log.
 - `time`: the clock and ISO dates.
 - `place`: where a window stands, dragged and sized.
+- `spawn`: a thread with a name, so that what it costs has an owner.
 - `num`, `text`: rounding, the middle of a list, UTF-16 lengths, base36, base64.
 
 `woke_core::js` and `woke_net::js` give out the ones their own callers know

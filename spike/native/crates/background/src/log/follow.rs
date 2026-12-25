@@ -31,6 +31,10 @@ const NO_GAME: Duration = Duration::from_secs(1);
 const SOON_FOR: Duration = Duration::from_secs(5);
 /// Whether another file has the name, and whether one that wasn't there has come.
 const NAME_EVERY: Duration = Duration::from_secs(2);
+/// The first of them once nothing has come for `QUIET`: a file that is swapped is swapped as the game
+/// starts, and opening one costs more than all the looks between two of these.
+const NAME_SELDOM: Duration = Duration::from_secs(10);
+const QUIET: Duration = Duration::from_secs(60);
 const WAIT_EVERY: Duration = Duration::from_millis(400);
 /// What the look is called.
 const NAME: &str = "log look";
@@ -114,7 +118,7 @@ fn soon_until() -> std::sync::MutexGuard<'static, Option<Instant>> { SOON_UNTIL.
 /// Whether a game runs. Until this is called, one may.
 pub fn game_runs(on: bool) {
     NO_GAME_RUNS.store(!on, SeqCst);
-    if on { pulse::again(NAME) }
+    if on { soon() }
 }
 /// Something of ours is on its way to the game, whose log will tell.
 pub fn soon() {
@@ -135,19 +139,24 @@ struct Watch {
     size: u64,
     /// When the name was looked at last.
     named: Option<Instant>,
+    /// When something last came, or was about to.
+    lively: Option<Instant>,
 }
 impl Watch {
     /// What the log's thread is to do, if anything. `told`: it hasn't begun with the last yet, and
     /// begins by looking anew.
     fn see(&mut self, now: Instant, told: &AtomicBool) -> Option<Ask> {
-        let every = if self.file.is_some() { NAME_EVERY } else { WAIT_EVERY };
+        if self.lively.is_none() || soon_until().is_some_and(|t| now < t) { self.lively = Some(now) }
+        let quiet = self.lively.is_some_and(|t| now.saturating_duration_since(t) >= QUIET);
+        let every = if self.file.is_none() { WAIT_EVERY } else if quiet { NAME_SELDOM } else { NAME_EVERY };
         let name = self.named.is_none_or(|t| now.saturating_duration_since(t) >= every);
         let size = self.file.as_deref().map(|f| info(f).ok().filter(|i| !i.deleted).map(|i| i.size));
         let changed = size.is_some_and(|s| s != Some(self.size));
         if !(name || changed) || told.swap(true, SeqCst) { return None }
         if let Some(Some(size)) = size { self.size = size }
         if name { self.named = Some(now) }
-        if changed { *soon_until() = Some(now + SOON_FOR) }
+        if changed { (*soon_until(), self.lively) = (Some(now + SOON_FOR), Some(now)) }
+        woke_base::wakes::count(if name { "log's name looked up" } else { "log read" });
         Some(Ask::Look { name })
     }
 }
@@ -351,6 +360,7 @@ impl Run {
             // Of what is there and not read yet it says so by itself.
             size: self.at.as_ref().and_then(|a| a.read).map_or(0, |r| r.1),
             named: on.then(Instant::now),
+            lively: None,
         };
         if on { pulse::again(NAME) }
     }
@@ -463,7 +473,7 @@ mod tests {
         let path = std::env::temp_dir().join(format!("woke-watch-{}", std::process::id()));
         std::fs::write(&path, "one\n").unwrap();
         let (now, told) = (Instant::now(), AtomicBool::new(false));
-        let mut w = Watch { on: true, file: Some(Arc::new(File::open(&path).unwrap())), size: 4, named: Some(now) };
+        let mut w = Watch { on: true, file: Some(Arc::new(File::open(&path).unwrap())), size: 4, named: Some(now), lively: Some(now) };
         let name = |a: Option<Ask>| a.map(|a| matches!(a, Ask::Look { name: true }));
         assert_eq!(name(w.see(now, &told)), None);
         std::fs::write(&path, "one\ntwo\n").unwrap();
@@ -476,6 +486,25 @@ mod tests {
         told.store(false, SeqCst);
         assert_eq!(name(w.see(now, &told)), None);
         assert_eq!(name(w.see(now + NAME_EVERY, &told)), Some(true));
+        std::fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn a_quiet_log_is_opened_seldom_and_a_new_line_seen_at_once() {
+        let path = std::env::temp_dir().join(format!("woke-quiet-{}", std::process::id()));
+        std::fs::write(&path, "one\n").unwrap();
+        // Another test's line or game start may make it lively too: far from now none does.
+        let (from, told) = (Instant::now() + Duration::from_secs(3600), AtomicBool::new(false));
+        let mut w = Watch { on: true, file: Some(Arc::new(File::open(&path).unwrap())), size: 4, named: Some(from), lively: Some(from) };
+        let opened = |w: &mut Watch, from: Instant| (1..=600).filter(|i| { told.store(false, SeqCst); matches!(w.see(from + LOOK * *i, &told), Some(Ask::Look { name: true })) }).count();
+        // 132 s: a lively minute, then a quiet one.
+        let n = opened(&mut w, from);
+        assert!((34..=38).contains(&n), "{n}");
+        let later = from + Duration::from_secs(200);
+        std::fs::write(&path, "one\ntwo\n").unwrap();
+        let told = AtomicBool::new(false);
+        w.named = Some(later);
+        assert!(matches!(w.see(later, &told), Some(Ask::Look { name: false })));
+        assert_eq!(w.lively, Some(later));
         std::fs::remove_file(path).unwrap();
     }
 

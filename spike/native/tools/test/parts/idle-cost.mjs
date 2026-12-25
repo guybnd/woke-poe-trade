@@ -15,6 +15,7 @@ import { sleep } from '../session.mjs'
 export const TODAY = { 1: { start: 78, tools: 188 }, 2: { start: 31, tools: 78 } }
 const ITEM = { 1: 'items/rare-belt-catalysed.txt', 2: 'poe2/RareWaystoneT15Corrupted.txt' }
 const LIB = 'woke-regex-library'
+const LONG = 10
 
 /** The app's line, or null: `{ ms, cycles, split, counts }`. */
 export function read (line) {
@@ -23,6 +24,26 @@ export function read (line) {
   const counts = {}
   if (m[5] !== 'nothing woke') for (const c of m[5].split(', ')) { const at = c.lastIndexOf(' '); counts[c.slice(0, at)] = Number(c.slice(at + 1)) }
   return { seconds: Number(m[1]), ms: Number(m[2]), cycles: Number(m[3]), split: m[4], counts }
+}
+/** Processor ms by process and by thread out of a line's split: `{ 'app': [30, 25], 'thread main': [0, 5] }`, by the clock and by cycles. */
+export function shares (split) {
+  const of = (words, before) => words.split(', ').flatMap(w => { const m = /^(.+) ([\d.]+)\/([\d.]+)$/.exec(w); return m ? [[before + m[1], [Number(m[2]), Number(m[3])]]] : [] })
+  const [processes, threads = ''] = split.split('; threads: ')
+  return Object.fromEntries([...of(processes, ''), ...of(threads, 'thread ')])
+}
+/**
+ * Several minutes as one, each figure for a minute. Windows' clock counts in steps of 15.6 ms: of one minute it can't
+ * tell 16 from 5, of ten it nearly can. Cycles can in one.
+ */
+export function mean (minutes) {
+  const n = minutes.length, sum = f => minutes.reduce((all, m) => all + f(m), 0) / n, round = v => Math.round(v * 10) / 10
+  const split = minutes.map(m => shares(m.split))
+  const by = [...new Set(split.flatMap(s => Object.keys(s)))].map(k => [k, [0, 1].map(i => round(split.reduce((all, s) => all + (s[k]?.[i] ?? 0), 0) / n))]).toSorted((a, b) => b[1][1] - a[1][1])
+  return {
+    seconds: 60, ms: round(sum(m => m.ms)), cycles: round(sum(m => m.cycles)),
+    split: by.map(([k, [ms, cycles]]) => `${k} ${ms}/${cycles}`).join(', '),
+    counts: Object.fromEntries([...new Set(minutes.flatMap(m => Object.keys(m.counts)))].map(k => [k, round(sum(m => m.counts[k] ?? 0))]))
+  }
 }
 /** What is said of a minute: `[name, ok, what was seen]`. */
 export function judge (when, r, most) {
@@ -43,38 +64,49 @@ async function minute (p, s, n) {
   return read(s.log.filter(l => l.includes('app: wakes in ')).at(-1))
 }
 
+const open = start(({ game }) => ({ run: 'check', title: `Woke idle ${game}`, saved: true, env: { WOKE_WAKES: '1' } }))
+/** `minutes`: how many are read each time, after those that still have what was done before in them. */
+const rest = minutes => async (p, finds, ctx, s) => {
+  const said = []
+  const rests = async (when, n, most) => {
+    await p.act('move 5 5')
+    if (!await p.front()) throw new NotReached("the game isn't in front")
+    const each = [await minute(p, s, n)]
+    while (each.length < minutes) each.push(await minute(p, s, 1))
+    const r = minutes > 1 ? mean(each) : each[0], what = minutes > 1 ? `${when}, a minute of ${minutes}` : when
+    said.push(`PoE ${ctx.game}, ${what}: ${r.ms} ms, by cycles ${r.cycles} (${r.split}). ${Object.entries(r.counts).map(([what, k]) => `${what} ${k}`).join(', ')}`)
+    for (const c of judge(what, r, most)) finds.check(...c)
+  }
+  await rests('after the start', 2, TODAY[ctx.game].start)
+
+  await p.must(LIB, 'regex library')
+  await p.tidy()
+  await p.item(ITEM[ctx.game])
+  await p.mark().act('move 600 500')
+  await p.key('Ctrl+D')
+  const up = await p.wait(() => p.said('check: copied') && (p.place('overlay', 'close') || p.place('overlay', 'instant-name')), 6000)
+  if (!finds.check('the price check comes', up)) return
+  await sleep(1500)
+  await p.act('move 5 5')
+  await p.key('Escape')
+  await sleep(500)
+  await p.tidy()
+  if (!finds.check('it is closed again', !p.place('overlay', 'close') && !p.place('overlay', 'instant-name'))) return
+  // The tools' page gives back its memory after half a minute, and the app says what it holds after another: once.
+  await rests('after a tool and a price check', 3, TODAY[ctx.game].tools)
+  fs.appendFileSync(path.join(ctx.results, 'idle-cost.md'), `${said.join('\n\n')}\n\n`)
+}
+
 export default [{
-  name: 'idle-cost', page: true, start: 60000,
-  open: start(({ game }) => ({ run: 'check', title: `Woke idle ${game}`, saved: true, env: { WOKE_WAKES: '1' } })),
+  name: 'idle-cost', page: true, start: 60000, open,
   parts: [
     part('idle-cost', 720, "With nothing open and the game in front, all processes of the app use no more processor time in a minute than today's app, and draw nothing: after the start, and after a tool and a price check were used and closed.",
-      "The game itself was a stand-in, without a log being written. The first process, that starts the app again after a crash, isn't there in a test: it only waits.", async (p, finds, ctx, s) => {
-        const said = []
-        const rests = async (when, n, most) => {
-          await p.act('move 5 5')
-          if (!await p.front()) throw new NotReached("the game isn't in front")
-          const r = await minute(p, s, n)
-          said.push(`PoE ${ctx.game}, ${when}: ${r.ms} ms, by cycles ${r.cycles} (${r.split}). ${Object.entries(r.counts).map(([what, k]) => `${what} ${k}`).join(', ')}`)
-          for (const c of judge(when, r, most)) finds.check(...c)
-        }
-        await rests('after the start', 2, TODAY[ctx.game].start)
-
-        await p.must(LIB, 'regex library')
-        await p.tidy()
-        await p.item(ITEM[ctx.game])
-        await p.mark().act('move 600 500')
-        await p.key('Ctrl+D')
-        const up = await p.wait(() => p.said('check: copied') && (p.place('overlay', 'close') || p.place('overlay', 'instant-name')), 6000)
-        if (!finds.check('the price check comes', up)) return
-        await sleep(1500)
-        await p.act('move 5 5')
-        await p.key('Escape')
-        await sleep(500)
-        await p.tidy()
-        if (!finds.check('it is closed again', !p.place('overlay', 'close') && !p.place('overlay', 'instant-name'))) return
-        // The tools' page gives back its memory after half a minute, and the app says what it holds after another: once.
-        await rests('after a tool and a price check', 3, TODAY[ctx.game].tools)
-        fs.appendFileSync(path.join(ctx.results, 'idle-cost.md'), `${said.join('\n\n')}\n\n`)
-      }, { covers: [] })
+      "The game itself was a stand-in, without a log being written. The first process, that starts the app again after a crash, isn't there in a test: it only waits.", rest(1), { covers: [] })
+  ]
+}, {
+  name: 'idle-cost-long', page: true, start: 60000, open,
+  parts: [
+    part('idle-cost-long', 60 * (2 * LONG + 8), `The same over ${LONG} minutes at rest each time, told for one minute: with so many the luck of Windows' clock evens out, and every thread's share is seen.`,
+      'As idle-cost. Played only when asked for by name.', rest(LONG), { covers: [], named: true })
   ]
 }]

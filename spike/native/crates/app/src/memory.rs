@@ -170,7 +170,7 @@ pub fn step(what: &str) {
 /// Its line in the log every so many seconds, to see which tool takes what: `WOKE_MEMORY=5`.
 pub fn follow() {
     let Some(each) = std::env::var("WOKE_MEMORY").ok().and_then(|s| s.parse().ok()).filter(|s| *s > 0) else { return };
-    std::thread::spawn(move || loop {
+    woke_base::spawn("measures memory", move || loop {
         std::thread::sleep(Duration::from_secs(each));
         let line = format!("memory now: {}; {}", now(), came());
         crate::faults::note(&line);
@@ -235,34 +235,6 @@ pub fn busy() -> std::collections::BTreeMap<u32, (&'static str, f64, u64)> {
         }
         got.then_some((id, (kind, used, cycles)))
     }).collect()
-}
-
-/// The threads of this process but the one that asks: its name, and its cycles.
-pub fn threads() -> std::collections::BTreeMap<u32, (String, u64)> {
-    use windows::Win32::Foundation::{HLOCAL, LocalFree};
-    use windows::Win32::System::Diagnostics::ToolHelp::*;
-    use windows::Win32::System::Threading::{GetCurrentThreadId, GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION};
-    use windows::Win32::System::WindowsProgramming::QueryThreadCycleTime;
-    let mut all = std::collections::BTreeMap::new();
-    // SAFETY: the entry's size is given, and every handle and text is given back.
-    unsafe {
-        let (me, asks) = (GetCurrentProcessId(), GetCurrentThreadId());
-        let Ok(shot) = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) else { return all };
-        let mut e = THREADENTRY32 { dwSize: size_of::<THREADENTRY32>() as u32, ..Default::default() };
-        let mut more = Thread32First(shot, &mut e).is_ok();
-        while more {
-            if e.th32OwnerProcessID == me && e.th32ThreadID != asks && let Ok(t) = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, false, e.th32ThreadID) {
-                let mut cycles = 0;
-                let _ = QueryThreadCycleTime(t, &mut cycles);
-                let name = GetThreadDescription(t).map(|p| { let s = p.to_string().unwrap_or_default(); LocalFree(Some(HLOCAL(p.0.cast()))); s }).unwrap_or_default();
-                let _ = CloseHandle(t);
-                all.insert(e.th32ThreadID, (if name.is_empty() { "unnamed".into() } else { name }, cycles));
-            }
-            more = Thread32Next(shot, &mut e).is_ok();
-        }
-        let _ = CloseHandle(shot);
-    }
-    all
 }
 
 /// What the largest page holds, in MB: the tools' own, unless a site in a tool holds more.

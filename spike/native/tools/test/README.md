@@ -109,6 +109,21 @@ without a window, on this PC's own address only. How long each read took is in `
 the run. After a change to what the marks say: `node tools/test/fake/said.mjs`, which the made-up
 apps of `reads.test.mjs` read.
 
+## What it costs at rest
+
+`--only idle-cost` reads one minute at rest after the start and one after a tool and a price check, six
+minutes a game, and holds Windows' own figure against today's app. That clock counts in steps of 15.6 ms, so
+a thread that wakes for a moment gets 16 or nothing by luck. `--only idle-cost-long` reads ten minutes each
+time, 28 a game, and tells them as one. Both write `idle-cost.md`: for each process and thread the ms by the
+clock and by the processor's cycles (`main 0/5.0`), and what woke the app how often.
+
+`cost` reads any program from outside, so today's app is measured by the same yardstick:
+
+    cargo build --release -p woke-app --example cost
+    target/release/examples/cost <number, or part of the program's name> 10
+
+Not with `WOKE_MEMORY` set: writing that line takes the app far more than all it does at rest.
+
 ## The price check
 
 `parts/price-check.mjs`, on `testing/fixtures`' own answers (`crates/net/src/saved.rs`), which prints
