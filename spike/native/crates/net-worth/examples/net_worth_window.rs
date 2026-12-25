@@ -237,6 +237,31 @@ impl Play {
     fn set(&mut self, key: &'static str, to: Value) { self.h.act(Do::Set(key, to.clone())); self.told(); self.until(key, |s| s.set[key] == to) }
     fn until(&mut self, what: &str, f: impl Fn(&State) -> bool) { let _ = until(what, &self.h, f); self.r.settle() }
 }
+/// PoE 2's tabs: picked before anything counts, one of them left out from Listed, and the list again.
+fn tabs(p: &mut Play) {
+    let mut said = p.app.sync.lock().unwrap().clone();
+    said["tabChoice"] = Value::Null;
+    *p.app.sync.lock().unwrap() = said.clone();
+    p.all.told("poe2-stash", &said);
+    p.until("it asks which", |s| s.needs_pick && s.left.is_some());
+    p.set("poe2View", "stash".into());
+    p.over_foot("tabs");
+    p.r.shot("tabs-first");
+    p.r.click("tab ~price");
+    p.r.shot("tabs-ticked");
+    p.r.click("count-tabs");
+    p.until("they count", |s| !s.needs_pick && s.two.is_some());
+    p.r.settle();
+    p.r.shot("tabs-counted");
+    p.set("poe2View", "listed".into());
+    p.r.shot("tabs-listed");
+    p.set("poe2View", "stash".into());
+    p.r.click("choose-tabs");
+    p.r.click("tabs-all");
+    p.r.click("count-tabs");
+    p.until("all of them", |s| s.sync.as_ref().is_some_and(|x| x.tabs.iter().all(|t| t.on)));
+    p.r.settle();
+}
 /// The trade allowance at the foot: its card, and in PoE 2 leaving a kind out, taking that back and the pause.
 fn meter(p: &mut Play, poe2: bool) {
     p.r.later(Duration::from_millis(400));
@@ -822,6 +847,7 @@ pub fn main() {
         p.r.settle();
         for (tab, cue) in [("stash", "cue-tabs"), ("sales", "cue-sales"), ("listed", "cue-listed")] { p.set("poe2View", tab.into()); p.foot(cue); p.over_foot(tab); p.r.shot(tab) }
         for by in ["sort-asking", "sort-suggest", "sort-item"] { p.r.click(by); p.told(); p.until(by, |s| s.set["listedSort"]["key"] == by[5..]); p.r.shot(by) }
+        tabs(&mut p);
         meter(&mut p, true);
         read_again(&mut p);
         icon(&out, Game::Poe2, &mut p);

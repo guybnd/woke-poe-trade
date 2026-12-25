@@ -366,6 +366,44 @@ fn an_undo_is_never_lost() {
     file(&app, "net-worth/L-prices", |p| p["ignored"] == json!([]));
 }
 
+/// PoE 2: nothing counts before you picked your tabs, and those left out count nowhere.
+#[test]
+fn poe2_tabs_are_picked_before_they_count() {
+    let (app, all, h) = made(true);
+    let item = |id: &str, n: i64, tab: &str, ask: Value| json!({ "id": id, "name": "", "typeLine": "Divine Orb", "baseType": "Divine Orb", "frameType": 5, "category": "currency", "icon": "", "stack": n, "tab": tab, "x": 0, "y": 0, "ask": ask, "indexed": T0 - HOUR, "readAt": T0 });
+    let asks = |n: f64| json!({ "amount": n, "currency": "divine" });
+    let sync = |at: i64, choice: Value, items: Value| json!({ "league": "L", "readAt": at, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "tabChoice": choice, "items": items });
+    let first = sync(T0, Value::Null, json!([item("1", 2, "Money", Value::Null), item("2", 1, "Shop", asks(3.)), item("3", 5, "~b/o 14 divine", asks(14.))]));
+    *app.sync.lock().unwrap() = first.clone();
+    h.act(Do::Shown(true));
+    all.told("poe2-stash", &first);
+    let s = until("it asks which", &h, |s| s.needs_pick && s.left.is_some());
+    assert_eq!(s.sync.as_ref().unwrap().tabs.iter().map(|t| (&*t.name, t.on, t.new)).collect::<Vec<_>>(), [("Money", true, false), ("Shop", true, false), ("~b/o 14 divine", false, false)]);
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(s.two.is_none() && app.points.lock().unwrap().is_empty(), "nothing counts yet");
+    assert!(app.docs.lock().unwrap().get("net-worth-poe2/L-pending").is_none(), "nor is it up for sale");
+
+    let names = |l: &[&str]| l.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    h.act(Do::CountTabs(woke_net_worth::poe2::Choice { out: names(&["~b/o 14 divine"]), known: names(&["Money", "Shop", "~b/o 14 divine"]) }, None));
+    let s = until("three divines", &h, |s| !s.needs_pick && s.two.as_ref().is_some_and(|t| t.chaos == 600.) && s.points.len() == 1);
+    assert_eq!((s.listed.listings.len(), &*s.left.as_ref().unwrap()[0].name, s.left.as_ref().unwrap()[0].chaos), (1, "~b/o 14 divine", 1000.));
+
+    // Straight from Listed, with a way back.
+    h.act(Do::CountTab { name: "Shop".into(), on: false });
+    let n = until("the shop is out", &h, |s| s.note.is_some() && s.two.as_ref().is_some_and(|t| t.chaos == 400.) && s.listed.listings.is_empty()).note.as_ref().unwrap().n;
+    h.act(Do::Undo(n));
+    until("it's back", &h, |s| s.two.as_ref().is_some_and(|t| t.chaos == 600.) && s.listed.listings.len() == 1);
+
+    // Later tabs go by their name, and say they're new; another total isn't compared with this one.
+    let choice = app.sync.lock().unwrap()["tabChoice"].clone();
+    let next = sync(T0 + HOUR, choice, json!([item("1", 2, "Money", Value::Null), item("4", 1, "More", Value::Null), item("5", 9, "~price 1 exalted", asks(1.))]));
+    *app.sync.lock().unwrap() = next.clone();
+    app.now.store(T0 + HOUR, SeqCst);
+    all.told("poe2-stash", &next);
+    let s = until("the next one", &h, |s| s.points.len() == 2 && s.two.as_ref().is_some_and(|t| t.chaos == 600.));
+    assert_eq!(s.sync.as_ref().unwrap().tabs.iter().map(|t| (&*t.name, t.on, t.new)).collect::<Vec<_>>(), [("Money", true, false), ("More", true, true), ("~price 1 exalted", false, true)]);
+}
+
 /// PoE 2: every finished sync is a point, and what has a price is a listing; with no window.
 #[test]
 fn poe2_syncs_are_kept_with_no_window() {

@@ -338,6 +338,33 @@ fn a_poe2_stash_file_without_its_time_is_no_end_of_the_app() {
     }
 }
 
+/// Your pick of tabs is each account's own, and told with the stash; what was read stays in it.
+#[test]
+fn the_tabs_picked_are_told_with_the_poe2_stash() {
+    let dir = folder("tabs", Game::Poe2);
+    signed_in(&dir);
+    let items = json!([{ "id": "a", "category": "currency", "tab": "~b/o 14 exalted" }, { "id": "b", "category": "currency", "tab": "Shop" }]);
+    put(&dir, "woke-personal-poe2/poe2-stash/Standard.json", &json!({ "version": 1, "league": "Standard", "account": "exile0#1000", "items": items, "readAt": 1 }).to_string());
+    let w = Arc::new(World::new(|_| reply(200, &[], "{}")));
+    let choice = json!({ "out": ["~b/o 14 exalted"], "known": ["~b/o 14 exalted", "Shop"] });
+    {
+        let app = app(&dir, Game::Poe2, &w);
+        let stash = ask(&app, "poe2-stash", json!({ "league": "Standard" }));
+        assert_eq!((&stash["tabChoice"], stash.as_object().unwrap().contains_key("tabChoice")), (&Value::Null, true));
+        let mut args = choice.clone();
+        args["league"] = "Standard".into();
+        assert_eq!(ask(&app, "poe2-stash-tabs", args), choice);
+        assert_eq!(ask(&app, "poe2-stash-tabs", json!({ "league": "Hardcore" })), Value::Null);
+    }
+    // Kept over a restart.
+    let stash = ask(&app(&dir, Game::Poe2, &w), "poe2-stash", json!({ "league": "Standard" }));
+    assert_eq!((&stash["tabChoice"], &stash["items"]), (&choice, &items));
+    put(&dir, "woke-personal/account.json", r#"{"account":"other#1"}"#);
+    assert_eq!(ask(&app(&dir, Game::Poe2, &w), "poe2-stash-tabs", json!({ "league": "Standard" })), Value::Null);
+    assert_eq!(w.calls(), 0);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A sale saved by today's app and read again is one sale, to the millisecond.
 #[test]
 fn a_sale_is_saved_once() {

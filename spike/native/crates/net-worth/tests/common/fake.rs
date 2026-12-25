@@ -57,6 +57,12 @@ impl Fake {
                 }
                 all.to_string()
             }
+            "poe2-stash-tabs" => {
+                self.asked.lock().unwrap().push((op.into(), args.clone()));
+                let choice = json!({ "out": args["out"], "known": args["known"] });
+                self.sync.lock().unwrap()["tabChoice"] = choice.clone();
+                choice.to_string()
+            }
             "poe2-stash-history" => {
                 // Through the background's own code, as the file is kept.
                 let mut p = self.points.lock().unwrap();
