@@ -239,6 +239,11 @@ impl Side {
             let _ = this.update(cx, |this, cx| this.take(loaded, cx));
         }));
     }
+    /// The list goes with the league picked in the app, whichever the check searches in.
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, cx: &mut Context<Self>) {
+        (self.about.league, self.about.league_start) = (league.into(), start);
+        self.refresh(cx);
+    }
     pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
         if self.about.unit == unit { return }
         self.about.unit = unit;
@@ -675,7 +680,7 @@ impl Side {
     /// The Undo of its line, by its button or Ctrl + Z.
     pub fn undo_said(&mut self, cx: &mut Context<Self>) {
         self.said_gone = None;
-        if let Some((_, Some(undo))) = self.said.take() { undo(cx) }
+        if let Some((_, Some(undo))) = self.said.take() { cx.defer(move |cx| undo(cx)) }
         cx.notify();
     }
     fn said_line(&self, cx: &mut Context<Self>) -> Option<Div> {

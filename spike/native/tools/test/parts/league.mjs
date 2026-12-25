@@ -7,7 +7,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { enter, gameFolder, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
-import { area, cardUp, check, config, files, mustCheck, names, of, page, press, saved, search, seen, shut, widget, windowUp, within, without } from './settings-page.mjs'
+import { area, cardUp, check, config, files, mustCheck, names, of, page, press, rows, said as told, saved, search, seen, shut, widget, windowUp, within, without } from './settings-page.mjs'
 import { mustCard } from './toolbar.mjs'
 
 const O = 'overlay'
@@ -49,7 +49,7 @@ export async function typeLeague (p, id, chip = 'Private') {
   await p.key('Enter')
 }
 
-const league = part('league-choice/settings', 420, "A league picked in Settings is saved and is the one of poe.ninja's prices, of the search, of the Trade button's link and of a check that comes back by its key; the loot filter is written with its prices. With no prices yet, the Loot filter icon says which league the filter is of and offers a rebuild. A private one typed there and then another are followed too, also after a restart.", 'The trade site itself: the answers are saved ones, and a link is only written down.', async (p, finds, ctx, s) => {
+const league = part('league-choice/settings', 480, "A league picked in Settings is saved and is the one of poe.ninja's prices, of the search and of the Trade button's link; the last check comes back by its key as it was, its ticks, a typed number, its listings and the league it searches in, until another is picked in its own menu; the loot filter is written with its prices. With no prices yet, the Loot filter icon says which league the filter is of and offers a rebuild. A private one typed there and then another are followed too, also after a restart.", 'The trade site itself: the answers are saved ones, and a link is only written down.', async (p, finds, ctx, s) => {
   const f = files(p, s), { game } = ctx, [first, other, none] = LEAGUES[game]
   const kept = path.join(s.kept, 'loot', `poe${game}`, 'settings.json')
   const filterOf = () => { try { return JSON.parse(fs.readFileSync(kept, 'utf8')).savedPricesLeague ?? '' } catch { return '' } }
@@ -64,10 +64,30 @@ const league = part('league-choice/settings', 420, "A league picked in Settings 
     const said = await q.wait(() => since(q, from, /not opened, this start calls no real site/).at(-1), 3000)
     finds.check(`${when}: the Trade button's link is of ${id}`, inIt(said, id), said ?? 'no link')
   }
+  /** What the player made of a check: ticks and numbers, how many listings, who is asked and in which league. */
+  const made = q => {
+    const say = b => q.places(O, 'words').filter(w => within(b, w[1])).map(w => w[0]).join(' ')
+    const some = re => q.places(O).filter(a => re.test(a[0])), who = q.place(O, 'who')
+    return { ticks: told(rows(q)), numbers: some(/^(min|max)-\d+$/).map(([n, b]) => `${n}=${say(b)}`).join(' '), listings: q.place(O, 'count') ? say(q.place(O, 'count')) : '', who: who ? say(who) : '' }
+  }
+  /** Ticks the first mod that isn't, and types its least number. */
+  const edit = async q => {
+    const r = rows(q).find(r => !r.on)
+    if (!r) throw new NotReached(`no mod to tick: ${names(q)}`)
+    await q.tap(O, `words-${r.id}`)
+    const box = await q.wait(() => q.place(O, `min-${r.id}`), 3000)
+    if (!box) throw new NotReached(`${r.text} was clicked and has no box for a number`)
+    await q.click(middle(box))
+    await q.key('Ctrl+A')
+    await q.act('type 1')
+    await sleep(300)
+    if (!finds.check(`the least of "${r.text}" is typed`, made(q).numbers.includes(`min-${r.id}=1`), made(q).numbers)) throw new NotReached('no number was typed')
+  }
   /** A check of the ring: what it asks the trade site, and its link. */
-  const checked = async (q, id, when) => {
+  const checked = async (q, id, when, before) => {
     const from = lines(q).length
     await mustCheck(q, ctx, 'ring')
+    await before?.(q)
     if (!await search(q)) throw new NotReached(`${when}: no listings came: ${names(q)}`)
     const asked = since(q, from, /app: asked: \S+\/api\/trade2?\/search\//).at(-1)
     finds.check(`${when}: it is the league searched`, inIt(asked, id), asked ?? 'nothing was asked')
@@ -87,21 +107,51 @@ const league = part('league-choice/settings', 420, "A league picked in Settings 
   await check(p, ctx, 'money')
   const was = await p.wait(() => worth(p), 8000)
   if (!was) throw new NotReached(`no price of a divine at first: ${names(p)}`)
-  await checked(p, first, 'at first')
+  await checked(p, first, 'at first', edit)
+  await sleep(500)
+  const mine = made(p), then = lines(p).length
+  if (!mine.listings || !mine.who) throw new NotReached(`the check has no listings to keep: ${JSON.stringify(mine)}`)
+  finds.check('at first it names no league beside who is asked', !mine.who.includes(','), mine.who)
+  await p.keep('mine')
   await shut(p)
 
   const wrote = fs.statSync(file).mtimeMs, from = await settle(p, other, () => pick(p, other))
   await p.keep('settings')
   const asks = await p.wait(() => { const l = since(p, from, /app: asked: poe\.ninja\S*[?&]league=/); return l.length && l }, 8000) || []
   finds.check(`poe.ninja is asked for ${other}`, asks.length && asks.every(l => l.includes(`league=${other}&`)), asks.at(-1) ?? 'not asked')
+  // The answers are saved ones, so its prices are in after this.
+  await sleep(3000)
   await shut(p)
   await p.key('Ctrl+P')
   if (finds.check('its key brings the last check back', await p.wait(() => windowUp(p), 4000), names(p))) {
     await sleep(500)
     const named = p.places(O, 'words').find(w => w[0].startsWith('league '))?.[0]
     finds.check('it names the league now picked', named === `league ${other}`, String(named))
-    await link(p, other, 'brought back')
+    const now = made(p)
+    finds.check('its ticks are as they were', now.ticks === mine.ticks, `${mine.ticks} became ${now.ticks}`)
+    finds.check('and the typed number', now.numbers === mine.numbers, `${mine.numbers} became ${now.numbers}`)
+    finds.check('and its listings', now.listings === mine.listings, `${mine.listings} became ${now.listings}`)
+    finds.check('beside who is asked it names the league it searches in', now.who === `${mine.who}, ${first}`, now.who)
+    await link(p, first, 'brought back')
+    await sleep(3000)
+    const by = since(p, then, /app: asked: \S+\/api\/trade2?\/search\//)
+    finds.check('nothing was searched by itself', !by.length, by.join(' | '))
     await p.keep('brought-back')
+    const from = lines(p).length
+    await p.act(`move ${middle(p.place(O, 'who') ?? [0, 0, 0, 0]).map(Math.round).join(' ')}`)
+    const there = await p.wait(() => { const b = p.place(O, 'online-menu'); return b && p.places(O, 'words').find(w => w[0] === other && within(b, w[1]))?.[1] }, 4000)
+    if (finds.check('its menu has the league now picked', there, names(p))) {
+      await p.click(middle(there))
+      const asked = await p.wait(() => since(p, from, /app: asked: \S+\/api\/trade2?\/search\//).at(-1), 6000)
+      finds.check('picked there, that is searched', inIt(asked, other), asked || 'nothing was asked')
+      await p.act('move 5 5')
+      await sleep(700)
+      const last = made(p)
+      finds.check('with the same ticks and number', last.ticks === mine.ticks && last.numbers === mine.numbers, `${last.ticks}, ${last.numbers}`)
+      finds.check('and no other league is named any more', last.who === mine.who, last.who)
+      await link(p, other, 'after its menu')
+      await p.keep('its-menu')
+    }
     await p.key('Ctrl+P')
   }
   await check(p, ctx, 'money')

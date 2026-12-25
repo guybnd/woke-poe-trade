@@ -53,7 +53,7 @@ impl signed::Opener for Opener {
         let pass = self.login.pass();
         let options = Options { title: String::new(), url: url.into(), place: Place::Inside { parent: frame }, data: self.data.clone(), new_windows_here: false, login: None, own: None };
         let (held, on_it) = (self.keys.held.clone(), tell.clone());
-        let keys = Keys { ours: self.keys.ours.clone(), held: Arc::new(move |on| { held(on); on_it(News::Held(on)) }) };
+        let keys = Keys { ours: self.keys.ours.clone(), held: Arc::new(move |id, on| { held(id, on); on_it(News::Held(on)) }) };
         let (home, site, words) = (self.home.clone(), self.site.clone(), tell.clone());
         let gate: Arc<dyn woke_web::Gate> = if self.stand_in { Arc::new(Open) } else { Arc::new(Door { pass: pass.clone(), site: self.site.clone() }) };
         let fill = move |c: &_, v: &_| {

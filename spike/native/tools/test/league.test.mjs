@@ -8,7 +8,8 @@ import { playPart } from './fake/pc.mjs'
 const app = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake/league.mjs'), ID = 'league-choice/settings'
 const WRONG = [
   ['not-saved', /is saved/], ['deaf', /the app goes on in/], ['old-prices', /poe\.ninja is asked for.*a divine has the price/s], ['old-search', /after the pick: it is the league searched/], ['old-link', /after the pick: the Trade button's link/],
-  ['old-last', /names the league now picked.*brought back: the Trade button's link/s], ['old-filter', /has the prices of that league/], ['overwrites', /the filter in the game is as it was/], ['quiet-icon', /icon says the filter is of the league before/],
+  ['old-last', /names the league now picked/], ['new-check', /its ticks are as they were.*the typed number.*its listings/s], ['no-listings', /and its listings/], ['no-number', /and the typed number/],
+  ['other-league', /names the league it searches in.*brought back: the Trade button's link/s], ['silent', /names the league it searches in/], ['searches-itself', /nothing was searched by itself/], ['menu-deaf', /picked there, that is searched/], ['old-filter', /has the prices of that league/], ['overwrites', /the filter in the game is as it was/], ['quiet-icon', /icon says the filter is of the league before/],
   ['one-private', /from one private league to another/], ['forgets', /after a restart: it is the league searched/]
 ]
 describe('a league picked in Settings', { concurrency: 4 }, () => {

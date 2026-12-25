@@ -256,11 +256,17 @@ impl Panel {
         let Some(market) = &self.market else { return };
         let (book, kit) = (market.prices.book(), self.kit.clone());
         let mine = cx.try_global::<super::ties::Ties>().map(|t| t.bosses.clone()).unwrap_or_default();
-        if book.is_empty() { return }
+        if book.is_empty() { self.maps.nightmare = None; return cx.notify() }
+        let of = book.league.clone();
         let done = cx.background_spawn(async move { nightmare::facts(&book, kit.maps.vaults(), &mine) });
         cx.spawn(async move |this, cx| {
             let facts = done.await;
-            let _ = this.update(cx, |this, cx| { this.maps.nightmare = Some(Rc::new(facts)); cx.notify() });
+            let _ = this.update(cx, |this, cx| {
+                // Another league was picked meanwhile.
+                if this.market.as_ref().is_none_or(|m| m.prices.book().league != of) { return }
+                this.maps.nightmare = Some(Rc::new(facts));
+                cx.notify();
+            });
         }).detach();
     }
 

@@ -199,7 +199,8 @@ impl Panel {
     /// The Undo of its note, by its button or Ctrl + Z.
     pub fn undo_note(&mut self, cx: &mut Context<Self>) {
         self.note = None;
-        if let Some(undo) = self.undo.take() { undo(cx) }
+        // It may change this very panel, which is in use until this is done.
+        if let Some(undo) = self.undo.take() { cx.defer(move |cx| undo(cx)) }
         cx.notify();
     }
     /// The same with an Undo button, a little longer.
@@ -224,6 +225,7 @@ impl Panel {
         if !groups.is_empty() { f.added_groups = groups }
         self.ceilings = self.start_ceilings();
         (self.by_value, self.legacies_open) = (None, false);
+        self.league_follows(cx);
         self.changed(cx);
     }
 

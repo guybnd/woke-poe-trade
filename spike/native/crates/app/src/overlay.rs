@@ -13,7 +13,7 @@
 //! - Between the key and `show` this thread works for about 1 ms. Nothing there
 //!   reads a file, waits for a lock someone holds long, or asks another thread.
 //! - The loot filter goes into PoE's own folder (Guy's yes, 24 Dec): only from `main`, past `loot::plays`.
-use crate::game_actions::{Lost, What, Who};
+use crate::game_actions::{Lost, What, Who, Why};
 use crate::lost_lines::{self, LostLines, Tell};
 use crate::missed::{self, Missed};
 use crate::{game_actions, loot, paths};
@@ -516,9 +516,9 @@ impl Overlay {
                 }
             }
             Event::ItemFailed { target, at, .. } if self.host.tabs().takes(|| game_actions::no_item_for_tab(&target, at)) => {}
-            Event::ItemFailed { target, .. } => {
+            Event::ItemFailed { target, held, .. } => {
                 self.say(format!("no item text for {target}"));
-                match missed::missed(&target, self.last_seen(), self.open.is_some()) {
+                match missed::missed(&target, self.last_seen(), self.open.is_some(), held) {
                     Missed::Note(words) => { self.say_note(words); self.note(words, cx) }
                     Missed::Last => self.reopen(window, cx),
                     Missed::Nothing => {}
@@ -581,7 +581,7 @@ impl Overlay {
         // Features say it of their own lines themselves.
         let theirs = l.asks.iter().filter(|w| matches!(w, Who::App(Some(n)) if {
             let theirs = self.host.chats.take(*n);
-            if theirs { self.host.features.sent(*n, Err(if l.busy { woke_feature::Unsent::Busy } else { woke_feature::Unsent::Away })) }
+            if theirs { self.host.features.sent(*n, Err(match l.why() { Why::Away => woke_feature::Unsent::Away, Why::Busy => woke_feature::Unsent::Busy, Why::Held => woke_feature::Unsent::Held })) }
             theirs
         })).count();
         if theirs == l.asks.len() { return }
@@ -592,7 +592,7 @@ impl Overlay {
         if let Some(Checked { view: View::Check(p), .. }) = &self.last { p.update(cx, |p, cx| p.line_lost(l.what.text(), cx)) }
         match lost_lines::who_tells(&l.asks, self.tools.read(cx).hears()) {
             Tell::Page(ids) => for id in ids { game_actions::hand(game_actions::chat_dropped(&l, &id)); },
-            Tell::Note => if self.lost.lose(matches!(l.what, What::Stash(_)), l.what.text(), l.busy, Instant::now()) { self.lost_note(cx) },
+            Tell::Note => if self.lost.lose(matches!(l.what, What::Stash(_)), l.what.text(), l.why(), Instant::now()) { self.lost_note(cx) },
         }
     }
     fn lost_note(&mut self, cx: &mut Context<Self>) {
@@ -1713,8 +1713,7 @@ impl Overlay {
 
     /// One that was shut heard of no prices since: those of a league just picked come later.
     fn back_again(&mut self, checked: &Checked, window: &mut Window, cx: &mut Context<Self>) {
-        // With listings they'd be weighed again and count as a new check of yours.
-        if !matches!(&checked.view, View::Check(p) if p.read(cx).has_listings()) { checked.view.prices_changed(cx) }
+        match &checked.view { View::Check(p) => p.update(cx, |p, cx| p.back_again(cx)), odd => odd.prices_changed(cx) }
         if let Some(s) = &checked.side { s.update(cx, |s, cx| s.refresh(cx)) }
         self.judge_checked(checked, window, cx);
     }

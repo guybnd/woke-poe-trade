@@ -155,7 +155,13 @@ impl What {
 pub enum Who { /** With its own name for the line. */ Page(Option<String>), /** A window the app draws itself; one with a number hears what became of it. */ App(Option<u32>), /** Its own hotkey. */ Key }
 /// `asks`: everyone whose click this line was for. `busy`: the game was in front, but the lines before took too long.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Lost { pub what: What, pub asks: Vec<Who>, pub busy: bool }
+pub struct Lost { pub what: What, pub asks: Vec<Who>, pub busy: bool, /** Busy, and the clipboard is why: another program had it. */ pub held: bool }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why { /** The game wasn't in front. */ Away, /** Too many lines before it. */ Busy, /** Another program had the clipboard. */ Held }
+impl Lost { pub fn why(&self) -> Why { match (self.busy, self.held) { (false, _) => Why::Away, (_, true) => Why::Held, _ => Why::Busy } } }
+/// Why a line is dropped, in the log's words.
+const LOCKED: &str = "another program holds the clipboard";
+const NOT_TAKEN: &str = "the clipboard didn't take it";
 
 /// `had`: the game has the keyboard since then.
 #[derive(Clone, Copy)]
@@ -246,6 +252,8 @@ impl GameActions {
         for mut line in std::mem::take(&mut self.lines) {
             // Those before it are back in `lines` while they wait.
             let first = self.lines.is_empty();
+            // What keeps the first one waiting keeps them all.
+            line.locked |= self.lines.first().is_some_and(|l| l.locked);
             match self.go_on(&mut line, first, pc, &mut out) {
                 Go::Waits => self.lines.push(line),
                 Go::Typed => for w in line.asks { if let Who::App(Some(n)) = w { out.push(Out::Line(n, Ok(()))) } },
@@ -254,7 +262,7 @@ impl GameActions {
                     for w in &line.asks { if let Who::App(Some(n)) = w { out.push(Out::Line(*n, Err(why))) } }
                     // Asked for again, it's no double click.
                     self.last.take_if(|l| l.n == line.n);
-                    out.push(Out::Lost(Lost { what: line.what, asks: line.asks, busy: pc.front() == Front::Game }));
+                    out.push(Out::Lost(Lost { what: line.what, asks: line.asks, busy: pc.front() == Front::Game, held: matches!(why, LOCKED | NOT_TAKEN) }));
                 }
             }
         }
@@ -313,7 +321,7 @@ impl GameActions {
         };
         line.step = Step::Wait { had };
         if waited > LINE_WAIT {
-            return Go::Dropped(if front != Front::Game { AWAY } else if self.copying.is_some() { "an item was being copied all along" } else if line.locked { "another program holds the clipboard" } else { "the lines before it took too long" })
+            return Go::Dropped(if front != Front::Game { AWAY } else if self.copying.is_some() { "an item was being copied all along" } else if line.locked { LOCKED } else { "the lines before it took too long" })
         }
         let Some(had) = had else { return if waited >= FOCUS_WAIT { Go::Dropped("the game didn't take the keyboard") } else { Go::Waits } };
         // One at a time, in order. An item on its way comes first: the two would swap texts.
@@ -337,7 +345,7 @@ impl GameActions {
         if sent { return Go::Typed }
         let gone = pc.front() != Front::Game;
         self.pay_back(pc, out);
-        Go::Dropped(if gone { AWAY } else if there { "Windows didn't take the keys" } else { "the clipboard didn't take it" })
+        Go::Dropped(if gone { AWAY } else if there { "Windows didn't take the keys" } else { NOT_TAKEN })
     }
 
     // ---- the player's own keys ----
@@ -645,12 +653,12 @@ mod tests {
         pc.front = Front::Other;
         assert_eq!(drops(&click(&mut a, chat("ty"), &mut pc)), 1);
         let out = click(&mut a, stash("x"), &mut pc);
-        assert_eq!(lost(&out), [&Lost { what: stash("x"), asks: vec![Who::Page(None)], busy: false }]);
+        assert_eq!(lost(&out), [&Lost { what: stash("x"), asks: vec![Who::Page(None)], busy: false, held: false }]);
         // A hotkey that was still on its way as another window came, one of ours too: told as well.
         for front in [Front::Other, Front::Overlay] {
             pc.front = front;
             let out = a.pressed(chat("/hideout"), &mut pc);
-            assert_eq!(lost(&out), [&Lost { what: chat("/hideout"), asks: vec![Who::Key], busy: false }]);
+            assert_eq!(lost(&out), [&Lost { what: chat("/hideout"), asks: vec![Who::Key], busy: false, held: false }]);
         }
         pc.front = Front::Other;
         assert!(!a.copy(ask("woke-map-mods"), false, false, &mut pc));
@@ -754,7 +762,7 @@ mod tests {
         out.extend(a.asked(chat("/invite Ann"), false, None, page("b"), &mut pc));
         out.extend(run(&mut a, &mut pc, 2000));
         assert!(pc.sent.is_empty());
-        assert_eq!(lost(&out), [&Lost { what: chat("/invite Ann"), asks: vec![page("a"), page("b")], busy: false }]);
+        assert_eq!(lost(&out), [&Lost { what: chat("/invite Ann"), asks: vec![page("a"), page("b")], busy: false, held: false }]);
         // Asked again once the game is back: not taken for a double click.
         pc.front = Front::Game;
         a.asked(chat("/invite Ann"), false, None, page("c"), &mut pc);
@@ -803,7 +811,7 @@ mod tests {
         run(&mut a, &mut pc, 100);
         pc.front = Front::Other;
         let out = run(&mut a, &mut pc, 5000);
-        assert_eq!(lost(&out), [&Lost { what: stash("b"), asks: vec![Who::Page(None)], busy: false }]);
+        assert_eq!(lost(&out), [&Lost { what: stash("b"), asks: vec![Who::Page(None)], busy: false, held: false }]);
         pc.front = Front::Game;
         run(&mut a, &mut pc, 5000);
         assert_eq!(pc.pasted, texts(&["a"]));
@@ -820,7 +828,7 @@ mod tests {
     fn a_page_hears_of_its_own_lost_lines_with_all_that_it_reads() {
         for (what, name) in [(stash("life"), "stash search"), (chat("life"), "chat command")] {
             for (id, busy) in [("a:2", true), ("a:1", false)] {
-                let h = chat_dropped(&Lost { what: what.clone(), asks: vec![], busy }, id);
+                let h = chat_dropped(&Lost { what: what.clone(), asks: vec![], busy, held: false }, id);
                 let v: serde_json::Value = serde_json::from_str(&h.words).unwrap();
                 assert_eq!((v["name"].as_str(), v["payload"]["topic"].as_str(), h.wake), (Some("MAIN->CLIENT::woke-event"), Some("chat-dropped"), false));
                 assert_eq!(v["payload"]["data"], serde_json::json!({ "what": name, "text": "life", "id": id, "busy": busy }));
@@ -886,8 +894,14 @@ mod tests {
         pc.locked = true;
         pc.sent.clear();
         click(&mut a, chat("ty"), &mut pc);
-        assert_eq!(drops(&run(&mut a, &mut pc, 800)), 1);
+        let out = run(&mut a, &mut pc, 800);
+        assert_eq!(lost(&out).iter().map(|l| l.why()).collect::<Vec<_>>(), [Why::Held]);
         assert!(pc.sent.is_empty() && a.wait().is_none());
+        // Two of them: the second waited for the same.
+        click(&mut a, chat("one"), &mut pc);
+        let mut out = click(&mut a, chat("two"), &mut pc);
+        out.extend(run(&mut a, &mut pc, 1600));
+        assert_eq!(lost(&out).iter().map(|l| l.why()).collect::<Vec<_>>(), [Why::Held; 2]);
     }
     #[test]
     fn what_the_player_copies_meanwhile_stays() {
@@ -1098,7 +1112,7 @@ mod tests {
     #[test]
     fn a_page_at_rest_wakes_for_an_item_or_a_key_and_for_nothing_else() {
         let wakes = [item("woke-craft-item", "x", (0, 0), (0, 0), true, Instant::now()), action("woke-trade:3:step", false)];
-        let not = [item("price-check", "x", (0, 0), (0, 0), true, Instant::now()), action(woke_settings::keys::HIDE_ALL, false), chat_dropped(&Lost { what: chat("hi"), asks: vec![], busy: false }, "a:1")];
+        let not = [item("price-check", "x", (0, 0), (0, 0), true, Instant::now()), action(woke_settings::keys::HIDE_ALL, false), chat_dropped(&Lost { what: chat("hi"), asks: vec![], busy: false, held: false }, "a:1")];
         let all = |h: &Hand| [Page::None, Page::Starting, Page::Resting, Page::Up].map(|p| give(h.wake, p));
         for h in &wakes { assert_eq!(all(h), [Give::KeepAndStart, Give::Keep, Give::WakeAndSay, Give::Say]) }
         for h in &not { assert_eq!(all(h), [Give::Drop, Give::Drop, Give::Say, Give::Say]) }

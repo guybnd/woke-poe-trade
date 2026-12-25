@@ -60,7 +60,9 @@ impl About {
         &self.item.info.ref_name
     }
     pub fn rates(&self) -> Rates {
-        self.market.prices.book().rates(self.unit)
+        let book = self.market.prices.book();
+        // Another league's divine is worth something else.
+        if book.league == self.league { book.rates(self.unit) } else { Rates { divine: None, ..book.rates(self.unit) } }
     }
     /// For the item's own price: an Exalted Orb's is never in exalts.
     fn own_rates(&self) -> Rates {
@@ -226,6 +228,12 @@ impl NinjaMark {
     /// After each search: its price in chaos, and whether poe.ninja prices the same thing.
     pub fn set_listings(&mut self, fair: Option<f64>, fits: bool, cx: &mut Context<Self>) {
         (self.listings, self.fits) = (fair, fits);
+        cx.notify();
+    }
+    /// The check searches in another league, or the prices are another league's.
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, cx: &mut Context<Self>) {
+        (self.about.league, self.about.league_start) = (league.into(), start);
+        self.chart.update(cx, |chart, cx| chart.set_league(league, start, cx));
         cx.notify();
     }
     /// This search's own checks changed.
@@ -617,6 +625,10 @@ impl NinjaVerdict {
     }
     pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
         self.about.unit = unit;
+        cx.notify();
+    }
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, cx: &mut Context<Self>) {
+        (self.about.league, self.about.league_start) = (league.into(), start);
         cx.notify();
     }
     pub fn set_need(&mut self, need: f64, cx: &mut Context<Self>) {
