@@ -101,7 +101,9 @@ impl SettingsWindow {
         }
         if !open { return out }
         if !p.hint.is_empty() { out = out.child(div().pt(px(8.)).body(MD).text_color(DIM).child(words(&p.hint))) }
+        self.slim = p.columns > 1;
         let rows: Vec<AnyElement> = p.rows.iter().filter(|r| r.here(&see)).map(|r| self.row(cell, r, docs, w, cx)).collect();
+        self.slim = false;
         if !self.in_setup && p.open_at.is_some() { return out.child(div().flex().flex_col().pl(px(16.)).border_l_1().border_color(LINE).children(rows)) }
         if p.columns < 2 { return out.children(rows) }
         let wide = relative(1. / f32::from(p.columns));
@@ -142,7 +144,7 @@ impl SettingsWindow {
         // Its words in the left two fifths, the control beside them.
         let empty = r.label.is_empty() || matches!(r.control, Control::Note) && r.beside.is_empty() && r.status.is_none();
         let line = if options && !r.wide && !bare {
-            div().flex().items_center().gap(px(12.)).w_full().child(if empty { left } else { left.flex_none().w(relative(0.4)) }).when(!empty || !matches!(r.control, Control::Note), |d| d.child(right.flex_1().min_w_0().flex_wrap()))
+            div().flex().items_center().gap(px(12.)).w_full().when(!r.label.is_empty() || r.shown.is_some(), |d| d.child(if empty { left } else if self.slim { left.min_w_0() } else { left.flex_none().w(relative(0.4)) })).when(!empty || !matches!(r.control, Control::Note), |d| d.child(if self.slim { right.flex_none() } else { right.flex_1().min_w_0().flex_wrap() }))
         } else if r.wide || bare { div().flex().flex_col().gap(px(8.)).w_full().when(!bare || !options, |d| d.child(left)).child(right.w_full().flex_wrap()) } else { div().flex().items_center().gap(px(16.)).w_full().child(left).child(right.flex_none().max_w(relative(0.62)).flex_wrap().justify_end()) };
         // For a test: what it is set to.
         let set_to = word(|| r.at().map_or(String::new(), |at| format!("= {}", r.says(&see.get(at), &see))));
@@ -219,7 +221,10 @@ impl SettingsWindow {
                             .child(art).child(div().flex().flex_col().min_w_0().children(word(|| label.clone())).child(label).children(under.filter(|u| !u.is_empty()).map(|u| div().text_size(SM).text_color(DIM).child(u))))
                             .on_click(move |_, w, cx| if !lit { set(v.clone(), w, cx) })
                     }).collect();
-                    return Some(div().grid().grid_cols(*columns).gap(px(8.)).w_full().children(all).into_any_element())
+                    // As many beside each other as fit: a name keeps room beside its picture.
+                    let (n, least) = (f32::from(*columns), woke_ui::look::wide(150.));
+                    let all = all.into_iter().map(|one| div().flex().w(relative(1. / n)).min_w(least).pr(px(8.)).pb(px(8.)).child(one.flex_1()));
+                    return Some(div().flex().w_full().child(div().flex().flex_1().min_w_0().flex_wrap().mr(px(-8.)).children(all)).into_any_element())
                 }
                 if options {
                     let all: Vec<_> = picks(&see).into_iter().enumerate().map(|(i, (v, label))| {
@@ -309,10 +314,10 @@ impl SettingsWindow {
                 let rgb = ink::from_hex(text(&now)).unwrap_or([0.; 3]);
                 let (spot, set, moved) = (Spot::default(), self.sets(cell, at, name, true, cx), self.sets(cell, at, name, true, cx));
                 let hex = ink::hex(rgb);
-                if options { return Some(div().flex().items_center().gap(px(8.)).child(div().num(MD).text_color(DIM).child(hex.clone())).child(div().placed(key.clone()).relative().w(px(34.)).h(px(22.)).p(px(3.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).cursor_pointer().reach().child(spot.mark()).child(div().size_full().bg(crate::says::hex(&now))).children(word(|| hex.clone()))
+                if options { return Some(div().flex().items_center().gap(px(8.)).child(div().num(MD).text_color(DIM).child(hex.clone())).child(div().placed(key.clone()).relative().w(px(34.)).h(px(22.)).p(px(3.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).cursor_pointer().reach().child(spot.mark()).child(ink::swatch(crate::says::hex(&now), None)).children(word(|| hex.clone()))
                     .on_click(ink::opens(&spot, &popups, format!("{key}-ink"), rgb, on(move |c, w, cx| moved(ink::hex(c).into(), w, cx)), on(move |c, w, cx| set(ink::hex(c).into(), w, cx))))).into_any_element()) }
                 div().placed(key.clone()).relative().flex().items_center().gap(px(8.)).h(woke_ui::look::tall(24.)).px(px(6.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).num(SM).cursor_pointer().reach().hover(|s| s.border_color(LINE_STRONG)).child(spot.mark())
-                    .child(div().size(px(14.)).border_1().border_color(LINE_STRONG).bg(crate::says::hex(&now))).child(hex)
+                    .child(div().size(px(14.)).border_1().border_color(LINE_STRONG).child(ink::swatch(crate::says::hex(&now), None))).child(hex)
                     .on_click(ink::opens(&spot, &popups, format!("{key}-ink"), rgb, on(move |c, w, cx| moved(ink::hex(c).into(), w, cx)), on(move |c, w, cx| set(ink::hex(c).into(), w, cx)))).into_any_element()
             }
             Control::Buttons(all) => { let all: Vec<AnyElement> = all.iter().enumerate().filter_map(|(i, b)| self.button(&Cell { key: id(format!("{key}-c")), tool: cell.tool }, name, i, b, &see, cx)).collect(); div().flex().flex_wrap().when(!options, |d| d.justify_end()).gap(px(8.)).children(all).into_any_element() }

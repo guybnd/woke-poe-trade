@@ -5,6 +5,7 @@ use crate::{icons, modules, says};
 use gpui::{IntoElement, ParentElement, Styled, div, px};
 use serde_json::{Value, json};
 use std::rc::Rc;
+use woke_ui::parts::ink;
 use woke_options::{Button, Do, Doc, List, Page, Part, Picks, Place, Row, See, When, all, app, button, by, fact, look, num, picks, show_id};
 
 fn text(v: &Value) -> &str { v.as_str().unwrap_or("") }
@@ -40,7 +41,7 @@ pub fn setup_tools(poe2: bool) -> Page {
         let rows = d.modules.iter().filter(|m| m.group == g.id && !m.opt).map(|m| {
             let costs: Vec<&str> = m.needs.iter().filter_map(|n| Some(match n.as_str() { "poll" => "poe.ninja", "prices" => "prices", "log" => "Client.txt", "ocr" => "OCR", "hotkeys" => "hotkeys", "account" => "account name", _ => return None })).collect();
             let costs = costs.join(" · ");
-            module(m, poe2).no_reset().status(move |_| costs.clone())
+            module(m, poe2).shown(move |_| m.about.clone()).no_reset().status(move |_| costs.clone())
         }).collect();
         p = p.part(g.label.clone(), rows);
     }
@@ -97,13 +98,17 @@ pub fn game(poe2: bool) -> Page {
             Row::text("account", "Account name", all("accountName"), "Account name").whole().hint(if poe2 { "Highlights your own listings in price check." } else { "Highlights your own listings in price check, and syncs the challenge guide from your public profile." }),
         ])
         .part("Per hour", vec![Row::pick("time", "Time counted", time, "play", picks(&[("play", "Play"), ("hub", "+ Hideout"), ("all", "All")]))
-            .hint(format!("Every per hour number uses this: {}Sessions and [[Ctrl + Space]].\n- **Play** counts only maps and other areas.\n- **Play + hideout** adds hideout and town.\n- **All time** also counts AFK and the game closed.", if poe2 { "" } else { "Net worth, strategy runs, " }))])
+            .shown(move |_| format!("Every per hour number uses this: {}Sessions and [[Ctrl + Space]].\n- **Play** counts only maps and other areas.\n- **Play + hideout** adds hideout and town.\n- **All time** also counts AFK and the game closed.", if poe2 { "" } else { "Net worth, strategy runs, " }))])
         .part("Stash reader", vec![sign_in()]).when(|see| see.on(&app("stashReader"))).ask("stash-auth-status", json!({ "verify": true }))
 }
 const TERMS: &str = "It uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared.";
-fn sign_in() -> Row {
+const SIGNED: &str = "Signs in inside the app. The login stays in the app's own store and is never shown or copied.";
+pub(super) fn sign_in() -> Row {
     let who = |see: &See| see.get(&asked("stash-auth-status"));
-    Row::note("sign-in", "pathofexile.com").hint(TERMS)
+    Row::note("sign-in", "pathofexile.com").hint(SIGNED)
+        // On the screen until you are signed in, not behind the coin.
+        .shown(move |see| if who(see)["signedIn"] == true { String::new() } else { TERMS.into() })
+        .tells(move |see| if who(see)["signedIn"] == true { SIGNED.into() } else { String::new() })
         .status(move |see| match who(see) { v if v.is_null() => "Checking…".into(), v if v["signedIn"] == true => format!("● Signed in as {}", text(&v["account"])), _ => "Not signed in".into() })
         .beside(ask("Sign out", "stash-sign-out").when(move |see| who(see)["signedIn"] == true))
         .beside(ask("Sign in", "stash-sign-in").main().when(move |see| who(see)["signedIn"] == false).off(|see| see.facts()["asking"]["stash-sign-in"] == true))
@@ -166,7 +171,7 @@ pub fn look_page(poe2: bool) -> Page {
     let app_icons: Picks = Rc::new(move |_| d.icons.iter().map(|i| (i.id.as_str().into(), i.name.clone().into())).collect());
     let mut colour_rows = vec![
         Row::switch("own-colours", "Own colours for the app", own, false).hint("Settings, the tab bar and the dock in colours you pick. Tool panels keep the theme."),
-        Row::cards("colours", "Presets", colours.clone(), presets, |v, _, _| div().size(px(16.)).rounded_full().overflow_hidden().flex().child(div().w(px(8.)).h_full().bg(says::hex(&v["panel"]))).child(div().w(px(8.)).h_full().bg(says::hex(&v["accent"]))).into_any_element()).when(coloured.clone()),
+        Row::cards("colours", "Presets", colours.clone(), presets, |v, _, _| div().size(px(16.)).child(ink::swatch(says::hex(&v["panel"]), Some(says::hex(&v["accent"])))).into_any_element()).when(coloured.clone()),
     ];
     for (key, label) in [("accent", "Accent"), ("panel", "Background"), ("fg", "Text")] { colour_rows.push(Row::colour(key, label, colours.at(key)).when(coloured.clone())) }
     let hidden = dock("hidden").or(json!([]));
@@ -193,7 +198,7 @@ pub fn look_page(poe2: bool) -> Page {
             Row::switch("animations", "Animations", all("animations"), true),
             Row::switch("ready", "Say when the overlay is ready", all("showAttachNotification"), true),
             Row::switch("clipboard", "Put back what was on the clipboard", all("restoreClipboard"), false),
-            Row::text("title", "Game window title", all("windowTitle"), "Path of Exile").whole().hint("Only change this for a renamed game window.").restart(),
+            Row::text("title", "Game window title", all("windowTitle"), "Path of Exile").whole().shown(|_| "Only change this for a renamed game window.".into()).restart(),
         ])
         .part("Icon row", icon_row()).hint("Small icons show while you play.\n- Rest the mouse on one for its card.\n- [[Right-click]] for its menu.\n- [[Click]] one for its full window.\n- With the overlay open, drag the row by its grip.");
     let rows = d.dock.iter().map(|i| {

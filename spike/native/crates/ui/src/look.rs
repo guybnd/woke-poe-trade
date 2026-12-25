@@ -236,7 +236,8 @@ impl Surface {
             // Quiet words keep the shade they have on the stone, as poe-content.css has it.
             if self.frame && let Some(own) = now().colors {
                 let mine = frame_colors(own, fade).into_iter().filter(|c| !QUIET.iter().any(|q| q.0 == c.0));
-                return Rc::new(Palette::new(QUIET.into_iter().chain(mine).chain((fade < 1.).then_some((VEIL, see_through(VEIL, fade))))))
+                // Tooltips hang over the window and keep the usual colours, as today.
+                return Rc::new(Palette::new(QUIET.into_iter().chain(mine).chain((fade < 1.).then_some((VEIL, see_through(VEIL, fade))))).not_in_tooltips())
             }
             if had.as_ref().is_none_or(|h| h.0 != fade) { *had = Some((fade, Rc::new(Palette::new(QUIET.into_iter().chain(if fade < 1. { surfaces(fade) } else { vec![] }))))) }
             had.as_ref().expect("made").1.clone()

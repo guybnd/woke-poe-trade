@@ -13,6 +13,8 @@ pub fn group(words: impl Into<SharedString>, set: Set) -> Div {
     div().relative().flex_none().flex().items_center().gap(px(8.)).min_h(tall(26.)).mt(px(6.)).mb(px(4.)).px(px(32.)).label(MD).spaced(0.04).text_color(c(0xe3c48d))
         .child(bar(set, 20.)).child(div().relative().child(words.into()))
 }
+/// The same for a head within a part of a window: as wide as its place, words close to its ends.
+pub fn head(words: impl Into<SharedString>) -> Div { group(words, crate::look::worn()).px(px(20.)) }
 
 /// The bronze bar between a list and its page, 12 wide, with the shade it throws on both.
 pub fn rule_down(set: Set) -> Div {

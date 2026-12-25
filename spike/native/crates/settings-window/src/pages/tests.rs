@@ -338,3 +338,25 @@ fn the_windows_test_names_pages_and_rows_there_are() {
     }
     assert!(pages > 20 && rows > 25, "{pages} pages, {rows} rows: read as they are written");
 }
+
+/// What a player has to know before they choose stands on the screen, not behind the coin.
+#[test]
+fn what_matters_is_said_on_the_screen() {
+    for poe2 in [false, true] {
+        let shown = |row: &Row, facts: Value| {
+            let docs = Docs { facts: Arc::new(facts), ..Docs::default() };
+            let see = See { docs: &docs, tool: None, poe2 };
+            [&row.shown, &row.tells].map(|f| f.as_ref().map_or(String::new(), |f| f(&see)))
+        };
+        let tools = super::setup_tools(poe2);
+        let rows: Vec<&Row> = tools.parts.iter().flat_map(|p| &p.rows).filter(|r| r.id.starts_with("on-")).collect();
+        assert!(rows.len() > 5);
+        for r in rows { assert!(!shown(r, json!({}))[0].is_empty(), "setup says what {} does", r.label) }
+        let row = super::general::sign_in();
+        let asked = |v: Value| json!({ "asked": { "stash-auth-status": v } });
+        let [on_screen, coin] = shown(&row, asked(json!({ "signedIn": false })));
+        assert!(on_screen.contains("terms") && coin.is_empty(), "{on_screen} {coin}");
+        let [on_screen, coin] = shown(&row, asked(json!({ "signedIn": true, "account": "Someone#1234" })));
+        assert!(on_screen.is_empty() && !coin.contains("terms") && !coin.is_empty(), "{on_screen} {coin}");
+    }
+}

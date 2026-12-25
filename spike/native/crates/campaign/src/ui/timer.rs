@@ -33,8 +33,6 @@ pub struct TimerWindow {
     past: Option<i64>,
     view: View,
     lit: Option<BlockAt>,
-    /// Runs quit early are unfolded.
-    quits: bool,
     seen: bool,
     /// Whose timeline the feature was last asked for, and which start of it.
     asked: (i64, Option<i64>),
@@ -79,7 +77,7 @@ impl Body for TimerWindow {
 impl TimerWindow {
     pub fn new(runs: Handle<Levelling>, at: At, _: &mut Window, cx: &mut Context<Self>) -> TimerWindow {
         woke_window::follow(&runs, cx);
-        TimerWindow { runs, at, focus: cx.focus_handle(), tab: Tab::Splits, past: None, view: View::Zones, lit: None, quits: false, seen: false, asked: (0, None), beat: None }
+        TimerWindow { runs, at, focus: cx.focus_handle(), tab: Tab::Splits, past: None, view: View::Zones, lit: None, seen: false, asked: (0, None), beat: None }
     }
     /// Its game's: for a moment after the other was started it's still that one's.
     fn now(&self) -> Option<Arc<Shown>> { self.runs.state().filter(|s| (s.game == Game::Poe2) == self.at.poe2) }
@@ -175,9 +173,10 @@ impl TimerWindow {
         let (done, quit) = grouped(&t.st.history, t.rules);
         out.extend(done.iter().map(|r| self.past_row(r, t, l, cx)));
         if quit.is_empty() { return out }
-        let sign = if self.quits { '\u{f078}' } else { '\u{f054}' };
-        out.push(row("quits").cursor_pointer().reach().text_color(DIM).gap(px(6.)).child(div().w(px(10.)).child(icon(sign, px(9.)))).child(format!("Quit early ({})", quit.len())).on_click(cx.listener(|s, _, _, cx| { s.quits = !s.quits; cx.notify() })).into_any_element());
-        if self.quits { out.extend(quit.iter().map(|r| self.past_row(r, t, l, cx))) }
+        let open = self.now().is_some_and(|s| s.quits);
+        let sign = if open { '\u{f078}' } else { '\u{f054}' };
+        out.push(row("quits").cursor_pointer().reach().text_color(DIM).gap(px(6.)).child(div().w(px(10.)).child(icon(sign, px(9.)))).child(format!("Quit early ({})", quit.len())).on_click(cx.listener(move |s, _, _, _| s.runs.act(Do::Quits(!open)))).into_any_element());
+        if open { out.extend(quit.iter().map(|r| self.past_row(r, t, l, cx))) }
         out
     }
     fn past_row(&self, r: &Run, t: &Times, l: &Look, cx: &mut Context<Self>) -> AnyElement {

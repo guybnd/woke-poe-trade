@@ -128,7 +128,7 @@ impl History {
     }
 }
 fn line() -> Div { div().flex().flex_none().items_center().gap(px(10.)).px(px(10.)).py(px(6.)).border_b_1().border_color(LINE) }
-fn title(t: &'static str) -> Div { div().px(px(10.)).pt(px(12.)).pb(px(4.)).child(div().label(SM).text_color(ACCENT).child(t)) }
+fn title(t: &'static str) -> Div { div().px(px(10.)).pt(px(6.)).child(woke_ui::parts::carved::head(t)) }
 
 impl Render for History {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

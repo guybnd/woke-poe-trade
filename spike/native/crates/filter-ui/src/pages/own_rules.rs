@@ -235,7 +235,7 @@ impl Rules {
         let id = r.id;
         let poe2 = self.p.filter.read(cx).poe2();
         let kinds = rules::kinds(poe2);
-        let heading = |t: &'static str| div().pt(px(8.)).label(MD).text_color(GOLD).child(t);
+        let heading = |t: &'static str| woke_ui::parts::carved::head(t);
         let conditions: Vec<AnyElement> = (0..r.conditions.len()).map(|i| self.condition(r, i, window, cx)).collect();
         let me = cx.entity();
         let left = rules::addable(kinds, r);

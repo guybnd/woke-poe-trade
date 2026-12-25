@@ -101,6 +101,8 @@ pub struct SettingsWindow {
     poe2: bool,
     /// Its rows stand in the setup window, for the game picked there.
     in_setup: bool,
+    /// Rows stand in columns: names as wide as they need, the control at the end.
+    slim: bool,
     /// "Report an issue", with what was typed in it; and whether its pop-up is up.
     report: Option<report::Report>,
     reporting: bool,
@@ -143,7 +145,7 @@ impl SettingsWindow {
         let poe2 = at.poe2;
         SettingsWindow {
             at, feature, focus: cx.focus_handle(), page: "game".into(), typed, lit: 0, lit_seek: None, scroll: ScrollHandle::new(), list: ScrollHandle::new(), seek: None, undo: vec![], saved: None, target: None, made: HashMap::new(),
-            open: HashSet::new(), sure: None, picking: None, paths: HashSet::new(), key_field, clashes: false, knocks: vec![], shown: false, fresh: false, added: false, told, poe2, in_setup: false, report: None, reporting: false,
+            open: HashSet::new(), sure: None, picking: None, paths: HashSet::new(), key_field, clashes: false, knocks: vec![], shown: false, fresh: false, added: false, told, poe2, in_setup: false, slim: false, report: None, reporting: false,
         }
     }
     /// Everything as it is now. Read on every draw: the window holds no copy.
