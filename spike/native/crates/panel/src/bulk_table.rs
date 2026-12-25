@@ -272,6 +272,7 @@ impl BulkTable {
     }
 
     pub(crate) fn league(&self) -> &str { &self.about.league }
+    pub(crate) fn set_who(&mut self, who: (gpui::SharedString, bool), cx: &mut Context<Self>) { self.who = who; cx.notify() }
     pub(crate) fn loading(&self) -> bool {
         self.error.is_none() && !self.no_answer && (!self.searched || self.sides.get(&self.side).is_some_and(|s| s.loading))
     }

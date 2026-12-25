@@ -69,6 +69,7 @@ fn main() {
     if args.first().is_some_and(|a| a == "sign-out") { return if let Err(e) = web::login().and_then(|l| l.sign_out()) { eprintln!("{e}") } }
     if args.first().is_some_and(|a| a == "loot") { return loot::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "sign-in" || a == "signed-in") { return sign_in::run(args[0] == "signed-in") }
+    if args.iter().any(|a| a == "--log") { faults::print() }
     performance::all();
     if admin::at_start(&args) { return }
     if here.is_none() && faults::watch(&args) { return }

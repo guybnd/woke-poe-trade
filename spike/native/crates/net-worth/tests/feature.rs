@@ -66,6 +66,7 @@ fn a_leagues_reads_leave_todays_files() {
             let now = s["now"].as_i64().unwrap();
             let new: Vec<String> = app.log.lock().unwrap().iter().filter(|l| woke_clock::line_time(l).is_some_and(|t| t > was && t <= now)).cloned().collect();
             was = now;
+            rests(&app);
             app.now.store(now, SeqCst);
             all.log_lines("Client.txt", &new, |l| woke_clock::line_time(l), 1);
             (*app.stash.lock().unwrap(), *app.days.lock().unwrap(), *app.unids.lock().unwrap()) = (s["stash"].clone(), s["days"].clone(), s["unids"].clone());

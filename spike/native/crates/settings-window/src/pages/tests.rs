@@ -152,6 +152,16 @@ fn every_control_of_todays_tools_is_here_in_poe1() { all_here(false, &[&NOT_YET[
 #[test]
 fn every_control_of_todays_tools_is_here_in_poe2() { all_here(true, &[&NOT_YET[..], &["woke-runeshape-scan glyphs"]].concat()) }
 
+/// A size that moves this window under the mouse waits until it's let go: Panel size jumped from 160 % to 85 %.
+#[test]
+fn a_size_of_this_window_waits_for_the_mouse() {
+    for poe2 in [false, true] {
+        let page = general::look_page(poe2);
+        let late: Vec<_> = page.rows().filter(|r| matches!(r.control, Control::Slider { late: true, .. })).map(|r| r.id.to_string()).collect();
+        assert_eq!(late, ["size", "text", "panels", "window"], "PoE {}", 1 + u8::from(poe2));
+    }
+}
+
 /// What a row calls its first value is what the tool starts with.
 #[test]
 fn a_new_tool_shows_no_row_as_changed() {

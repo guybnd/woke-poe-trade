@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::*;
-use windows::Win32::Foundation::{E_POINTER, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{E_POINTER, ERROR_INVALID_STATE, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, CombineRgn, CreateRectRgn, DCX_CACHE, DeleteObject, FillRgn, GetDCEx, GetStockObject, HBRUSH, HRGN, RGN_DIFF, ReleaseDC, SetWindowRgn};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
@@ -99,10 +99,17 @@ fn text(get: impl FnOnce(*mut PWSTR) -> Result<()>) -> Result<String> {
 }
 
 impl Sites {
-    /// `env`, `window`: the page's own. `say` goes to the page, on this thread.
-    /// `signed` opens what belongs in the browser with the login.
-    pub fn new(env: ICoreWebView2Environment, window: HWND, keys: Keys, signed: Box<dyn Opener>, seen: bool, say: impl Fn(String) + 'static) -> Rc<Sites> {
-        Sites::with(Box::new(move |frame, done| unsafe { env.CreateCoreWebView2Controller(frame, done) }), window, keys, signed, seen, say)
+    /// In this thread's window (`page::stage`), whose browser starts for the first that needs it. `say` goes to
+    /// the page, on this thread. `signed` opens what belongs in the browser with the login.
+    pub fn new(window: HWND, keys: Keys, signed: Box<dyn Opener>, seen: bool, say: impl Fn(String) + 'static) -> Rc<Sites> {
+        let make = |frame: HWND, done: &ICoreWebView2CreateCoreWebView2ControllerCompletedHandler| {
+            let done = done.clone();
+            woke_web::page::browser(move |env| unsafe {
+                if let Err(e) = env.CreateCoreWebView2Controller(frame, &done) { let _ = done.Invoke(e.code(), None); }
+            });
+            Ok(())
+        };
+        Sites::with(Box::new(make), window, keys, signed, seen, say)
     }
     fn with(make: Make, window: HWND, keys: Keys, signed: Box<dyn Opener>, seen: bool, say: impl Fn(String) + 'static) -> Rc<Sites> {
         let all = Rc::new(Sites { make, window, keys, say: Rc::new(say), all: RefCell::default(), signed, seen: Cell::new(seen), clock: Cell::new(0) });
@@ -216,6 +223,7 @@ impl Sites {
         (self.keys.held)(false);
         if let Some(words) = sites::held(id, false) { (self.say)(words) }
     }
+    fn is_making(&self, id: u64) -> bool { self.all.borrow().get(&id).is_some_and(|h| matches!(h.state, State::Making(_))) }
     fn is_busy(&self, id: u64) -> bool { self.all.borrow().get(&id).is_some_and(|h| matches!(h.state, State::Busy)) }
     /// Scripts for a site that is gone.
     fn no_answer(&self, id: u64, asks: &[Ask]) {
@@ -256,7 +264,7 @@ impl Sites {
             let mut t = Tab::new(&*self.signed, at_it, &url, self.say.clone(), Instant::now());
             if at.is_some() { t.ask(&*self.signed, Ask::Place(at), Instant::now()) }
             if let Some(h) = self.all.borrow_mut().get_mut(&id) { h.state = State::Signed(t) }
-        } else if self.make(id, window).is_err() { self.lost(id) }
+        } else if self.make(id, window, false).is_err() { self.lost(id) }
         self.ticks();
     }
     /// The clock runs only while something needs it.
@@ -313,11 +321,18 @@ impl Sites {
         (self.say)(sites::event(id, "did-stop-loading", "", "", json!({})));
         if let Some(words) = sites::gone(id) { (self.say)(words) }
     }
-    fn make(self: &Rc<Self>, id: u64, frame: HWND) -> Result<()> {
+    /// `waited`: until the window's own page was there.
+    fn make(self: &Rc<Self>, id: u64, frame: HWND, waited: bool) -> Result<()> {
         crate::desk::changed();
         let this = Rc::downgrade(self);
         let done = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |made, controller| {
             let Some(this) = this.upgrade() else { return Ok(()) };
+            // Asked for together with the window's own page, while the browser of an earlier run still ends.
+            if !waited && made.as_ref().is_err_and(|e| e.code() == ERROR_INVALID_STATE.to_hresult()) {
+                let again = Rc::downgrade(&this);
+                woke_web::page::once_up(move || if let Some(this) = again.upgrade() && this.is_making(id) && this.make(id, frame, true).is_err() { this.lost(id) });
+                return Ok(())
+            }
             let filled = made.and_then(|()| controller.ok_or_else(|| E_POINTER.into())).and_then(|c| this.fill(id, c));
             // One that was sent to the other browser meanwhile isn't lost.
             let is_ours = this.all.borrow().get(&id).is_some_and(|h| !matches!(h.state, State::Signed(_) | State::Busy));
@@ -694,7 +709,11 @@ unsafe fn watch(v: &ICoreWebView2, ways: Ways) -> Result<()> {
             let Some(a) = a else { return Ok(()) };
             let mut ok = BOOL(0);
             a.IsSuccess(&mut ok)?;
-            if ok.as_bool() {
+            // A page that came with "403" or "404" is there to be seen, as in Electron: a site's
+            // check of the browser, its own word for what it hasn't. Only no answer is a failure.
+            let mut status = 0;
+            if let Ok(a) = a.cast::<ICoreWebView2NavigationCompletedEventArgs2>() { a.HttpStatusCode(&mut status)? }
+            if ok.as_bool() || status >= 400 {
                 s(v.clone(), "did-finish-load", json!({}))?;
             } else {
                 let mut why = COREWEBVIEW2_WEB_ERROR_STATUS::default();

@@ -3,10 +3,10 @@ use gpui::{prelude::FluentBuilder as _, App, Context, Entity, FocusHandle, Inter
 use serde_json::{Value, json};
 use woke_ui::parts::choose::{number_box, number_or_none};
 use woke_ui::parts::entry::{lines_box, text_box, whole_box};
-use woke_ui::parts::hotkey::{Rules, ahead, hotkey};
+use woke_ui::parts::hotkey::{Rules, ahead, goes_ahead, hotkey, is, set_reader};
 use woke_ui::parts::{On, on};
 
-struct Page { now: Value, sets: usize, /** The first box isn't there. */ gone: bool, /** The overlay is shut. */ away: bool, other: FocusHandle, /** Its feature hasn't answered yet. */ late: bool, /** The overlay's own key was heard. */ own: usize, /** A window that takes Space got one. */ spaces: usize }
+struct Page { now: Value, sets: usize, /** The first box isn't there. */ gone: bool, /** The overlay is shut. */ away: bool, other: FocusHandle, /** Its feature hasn't answered yet. */ late: bool, /** The overlay's own key. */ key: &'static str, /** It was heard. */ own: usize, /** A window that takes Space got one. */ spaces: usize }
 impl Page {
     fn put<T: Into<Value> + 'static>(&self, key: &'static str, cx: &Context<Self>) -> On<T> {
         let me = cx.weak_entity();
@@ -21,7 +21,7 @@ impl Render for Page {
         let row = |key: &'static str, e: AnyElement| div().h(px(100.)).w(px(300.)).debug_selector(move || key.into()).child(e);
         let (number, may, one, whole, lines, key) = (self.put("number", cx), self.put::<Option<f64>>("may", cx), self.put("one", cx), self.put("whole", cx), self.put("lines", cx), self.put::<Option<String>>("key", cx));
         let me = cx.entity();
-        let own = move |e: &KeyDownEvent, _: &mut Window, cx: &mut App| { let it = e.keystroke.key == "space" && e.keystroke.modifiers.shift; if it { me.update(cx, |p, _| p.own += 1) } it };
+        let own = move |_: &KeyDownEvent, _: &mut Window, cx: &mut App| me.update(cx, |p, _| p.own += 1);
         ahead(div(), own).size_full().child(div().track_focus(&self.other).on_key_down(cx.listener(|p, e: &KeyDownEvent, _, cx| if e.keystroke.key == "space" { p.spaces += 1; cx.stop_propagation() })).h(px(20.)).w(px(300.)).debug_selector(|| "other".into()))
             .when(!self.gone, |d| d.child(row("number", number_box("number", n["number"].as_f64().unwrap(), 60., number, w, cx))))
             .child(row("may", number_or_none("may", n["may"].as_f64(), "none", "", 60., may, w, cx)))
@@ -34,7 +34,11 @@ impl Render for Page {
 fn page(cx: &mut TestAppContext) -> (Entity<Page>, &mut VisualTestContext) {
     cx.update(woke_ui::text_input::bind_keys);
     let first = json!({ "number": 2., "may": null, "one": "a", "whole": "b", "lines": "c", "key": "F5" });
-    let (page, cx) = cx.add_window_view(move |_, cx| Page { now: first, sets: 0, gone: false, away: false, other: cx.focus_handle(), late: false, own: 0, spaces: 0 });
+    let (page, cx) = cx.add_window_view(move |w, cx| {
+        let me: gpui::WeakEntity<Page> = cx.weak_entity();
+        goes_ahead(move |k, cx| me.upgrade().is_some_and(|p| is(k, p.read(cx).key)), w, cx).detach();
+        Page { now: first, sets: 0, gone: false, away: false, other: cx.focus_handle(), late: false, key: "Shift + Space", own: 0, spaces: 0 }
+    });
     // Nothing hears that it was left in a window that isn't in front.
     cx.update(|w, _| w.activate_window());
     cx.run_until_parked();
@@ -195,4 +199,44 @@ fn the_overlays_own_key_is_heard_before_a_box_or_a_window_that_takes_space(cx: &
     cx.simulate_keystrokes("shift-space");
     cx.run_until_parked();
     page.read_with(cx, |p, _| assert_eq!((p.now["key"].clone(), p.own), (json!("Shift + Space"), 2)));
+}
+
+thread_local!(static TOLD: std::cell::RefCell<Option<(String, bool)>> = const { std::cell::RefCell::new(None) });
+/// What is typed, which key that is, with Shift or not, and what the setting has for it.
+const KEYS: [(&str, &str, bool, &str); 15] = [("`", "Backquote", false, "Backquote"), ("alt-`", "Backquote", false, "Alt + Backquote"), ("!", "1", true, "Shift + 1"), ("{", "BracketLeft", true, "Shift + BracketLeft"), ("up", "ArrowUp", false, "ArrowUp"),
+    ("pageup", "PageUp", false, "PageUp"), ("4", "Numpad4", false, "Numpad4"), ("+", "NumpadAdd", false, "NumpadAdd"), ("ctrl-space", "Space", false, "Ctrl + Space"), ("f6", "F6", false, "F6"), ("shift-space", "Space", true, "Shift + Space"),
+    // What a box does something with itself.
+    ("home", "Home", false, "Home"), ("delete", "Delete", false, "Delete"), ("ctrl-a", "A", false, "Ctrl + A"), ("enter", "Enter", false, "Enter")];
+#[gpui::test]
+fn any_key_picked_for_the_overlay_is_heard_in_a_box_and_types_nothing(cx: &mut TestAppContext) {
+    set_reader(|| TOLD.with_borrow(|t| t.clone()));
+    let (page, cx) = page(cx);
+    let press = |cx: &mut VisualTestContext, typed: &str, key: &str, shift| {
+        TOLD.set(Some((key.into(), shift)));
+        cx.simulate_keystrokes(typed);
+        TOLD.set(None);
+        cx.run_until_parked();
+    };
+    let near = [("4", "4", false, "Numpad4", "4"), ("space", "Space", false, "Shift + Space", " "), ("ctrl-shift-space", "Space", true, "Shift + Space", ""), ("ctrl-shift-space", "Space", true, "Ctrl + Space", ""), ("a", "A", false, "Home", "a")];
+    for b in ["one", "number", "lines"] {
+        for (typed, key, shift, set) in KEYS {
+            page.update(cx, |p, cx| { (p.key, p.own) = (set, 0); (p.now["one"], p.now["lines"], p.now["number"]) = (json!("a"), json!("a"), json!(2.)); cx.notify() });
+            click(cx, b);
+            press(cx, typed, key, shift);
+            assert_eq!(page.read_with(cx, |p, _| p.own), 1, "{set} in {b}");
+            // The caret and what is picked are as they were: a number is picked whole as its box is clicked.
+            cx.simulate_input("7");
+            page.update_in(cx, |p, w, cx| w.focus(&p.other, cx));
+            cx.run_until_parked();
+            assert_eq!(page.read_with(cx, |p, _| p.now[b].clone()), if b == "number" { json!(7.) } else { json!("a7") }, "{set} in {b}");
+        }
+    }
+    for (typed, key, shift, set, types) in near {
+        page.update(cx, |p, cx| { (p.key, p.own, p.now["one"]) = (set, 0, json!("x")); cx.notify() });
+        click(cx, "one");
+        press(cx, typed, key, shift);
+        page.update_in(cx, |p, w, cx| w.focus(&p.other, cx));
+        cx.run_until_parked();
+        assert_eq!(page.read_with(cx, |p, _| (p.own, p.now["one"].clone())), (0, json!(format!("x{types}"))), "{key} for {set}");
+    }
 }

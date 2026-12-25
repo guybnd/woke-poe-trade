@@ -164,6 +164,8 @@ const typing = part('trade-searches-window', 150, 'The saved searches of the gam
   await tapIn(p, SEARCHES, 'filter')
   await p.act('type belt')
   finds.check('typing in the list filters again', await p.wait(() => row(2) && !row(1) && !row(3), 3000), names(p, windowOf(p, SEARCHES)))
+  // What it hears, it says over the network: a while later on a busy PC.
+  await sleep(1000)
   finds.check('and the page hears none of it', !said.length, show(said))
   await p.key('Ctrl+A'); await p.key('Delete')
   await p.wait(() => row(1) && row(3), 3000)
@@ -192,8 +194,13 @@ const alone = part('site-without-the-page', 120, "With nothing that needs the to
   let at = null
   const inPage = async () => { at = page(); if (!at) throw new NotReached(`no page beside the list: ${names(p, windowOf(p, SEARCHES))}`); said.length = 0; await p.click([at[0] + at[2] / 2, at[1] + at[3] * 0.6]); return p.wait(() => said.includes('click'), 2000) }
   const back = async () => await openWindow(p, SEARCHES, 'trade searches') && await spot(p, SEARCHES, 'beside', 4000)
+  p.mark()
   await tapIn(p, SEARCHES, 'saved-1')
+  const clicked = Date.now()
   if (!finds.check('a click opens the page beside the list', await spot(p, SEARCHES, 'beside', 6000) && await p.wait(() => said.includes('up'), 20000), `${names(p, windowOf(p, SEARCHES))}; the page: ${show(said)}`)) return
+  // From no browser at all to a site that runs: its start and the site, nothing of ours in between.
+  finds.check('soon after the click', Date.now() - clicked < 5000, `${Date.now() - clicked} ms`)
+  finds.check("without today's page", p.said("tools: a window for sites opens, without today's page"), p.since().filter(l => l.includes('tools: ')).join(' | '))
   // After the browser's own first rest, which is when it once went out of sight.
   await sleep(3000)
   await p.keep('beside')
@@ -220,6 +227,26 @@ const alone = part('site-without-the-page', 120, "With nothing that needs the to
   finds.check('Ctrl + W in it shuts its window', await p.gone(O, SEARCHES))
   await p.overlay(false)
   finds.check('some time after, the browser ends', await p.wait(async () => p.said('tools: nothing needs the page any more, it ends') && !await there(), (ENDS + 20) * 1000, 300), p.since().filter(l => l.includes('tools: ')).slice(-4).join(' / '))
+}, { covers: [] })
+
+const signed = part('trade-site-alone', 60, "A saved search at the trade site shows its page beside the list, with no browser running before: the time from the click is in the results. Only the trade site's own browser starts for it, and a click reaches the page.", 'The trade site itself: a page of this PC has its place, without a login.', async (p, finds, ctx, s) => {
+  const said = s.site.said, pages = async () => { try { return (await p.pages()).filter(t => t.type === 'page').map(t => t.url) } catch { return [] } }
+  await mustWindow(p, SEARCHES, 'trade searches')
+  await sleep(3000)
+  finds.check('no browser runs before', !(await pages()).length && !said.length, show(said))
+  p.mark()
+  await tapIn(p, SEARCHES, 'saved-1')
+  const clicked = Date.now()
+  if (!finds.check('a click opens the page beside the list', await p.wait(() => said.includes('up'), 20000) && await spot(p, SEARCHES, 'beside', 2000), `${names(p, windowOf(p, SEARCHES))}; the page: ${show(said)}`)) return
+  finds.check('soon after the click', Date.now() - clicked < 5000, `${Date.now() - clicked} ms`)
+  finds.check('in the browser that has the login', p.said('the trade site in a tool: its browser is up'), p.since().filter(l => /trade site|tools: /.test(l)).join(' | '))
+  await sleep(2000)
+  await p.keep('trade-site')
+  const all = await pages()
+  finds.check('and no other browser started for it', all.length === 1 && all[0].startsWith(s.site.url) && !p.said('tools: its browser is up'), show(all))
+  const [x, y, w, h] = p.inside(O, windowOf(p, SEARCHES), 'beside')
+  await p.click([x + w / 2, y + h * 0.6])
+  finds.check('a click in it reaches it', await p.wait(() => said.includes('click'), 2000), show(said))
 }, { covers: [] })
 
 /** The loudest the app was in that time. */
@@ -275,11 +302,11 @@ const settings = (c, game, entries) => {
   wants(c, SEARCHES, { anchor: { pos: 'tl', x: 4, y: 8 }, liveAlert: true, followLeague: false, ...list(game === 1 ? entries : other), poe2: list(game === 2 ? entries : other) })
 }
 const saved = (id, name, url) => ({ id, name, url, category: '', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null })
-/** `own`: a server of this PC's page, that lives as long as the start. */
-const open = (own, entries, env = {}) => async ctx => {
+/** `own`: a server of this PC's page, that lives as long as the start. `more`: what the app is told of it. */
+const open = (own, entries, env = {}, more = () => ({})) => async ctx => {
   const web = await own?.()
   try {
-    const s = await player(ctx, { run: 'tools', title: `Woke trades ${ctx.game}`, saved: true, page: false, env, change: c => settings(c, ctx.game, entries?.(web, ctx.game) ?? []) })
+    const s = await player(ctx, { run: 'tools', title: `Woke trades ${ctx.game}`, saved: true, page: false, env: { ...env, ...more(web) }, change: c => settings(c, ctx.game, entries?.(web, ctx.game) ?? []) })
     s.lines = (...said) => ctx.logged(s.kept, ctx.game, said)
     Object.assign(s, { site: web, pages: web })
     const { after } = s
@@ -295,5 +322,6 @@ export default [
   { name: 'trade-windows', page: true, start: 60000, open: open(), parts: [offers, menu] },
   { name: 'trade-searches', page: true, start: 60000, open: open(site, three), parts: [typing] },
   { name: 'site-without-the-page', page: true, start: 60000, open: open(site, three, { WOKE_PAGE_DONE: 'all', WOKE_PAGE_ENDS: String(ENDS) }), parts: [alone] },
+  { name: 'trade-site-alone', page: true, start: 60000, open: open(site, three, { WOKE_PAGE_DONE: 'all' }, w => ({ WOKE_TRADE_SITE: w.url.slice(0, -1) })), parts: [signed] },
   { name: 'trade-live', page: true, start: 60000, open: open(livePage, (w, game) => [saved(9, 'Live one', w.url('live', '', '/live')), saved(10, 'At the trade site', `https://www.pathofexile.com/${game === 2 ? 'trade2/search/poe2' : 'trade/search'}/Standard/a/live`)]), parts: [live] }
 ]

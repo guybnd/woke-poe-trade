@@ -90,7 +90,7 @@ impl Overlay {
             // Once what is running now is done: the window can't be reached from here.
             if let Some(win) = self.win {
                 let me = cx.weak_entity();
-                cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| this.start_over(w, cx))); });
+                cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| this.league_changed(w, cx))); });
             }
         }
         self.see_played();
@@ -125,18 +125,33 @@ impl Overlay {
             }
         }
     }
-    /// The open window's check again, in the league now picked, or the last one's, which the keys
-    /// bring back. It doesn't search by itself.
-    fn start_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let up = match &self.open { Some(Open { shown: Shown::Window(c), fade: Some(_), .. }) => Some(c), _ => None };
+    /// The check on screen, and the last one, which the keys bring back, learn of the league now picked. They stay
+    /// as they were, in the league they were checked in, and search nothing. One there was no league for is made now.
+    fn league_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let up = match &self.open { Some(Open { shown: Shown::Window(c), fade: Some(_), .. }) => Some(c.clone()), _ => None };
+        let (league, sources) = (self.played.league.to_string(), self.market.as_ref().map(|(_, s)| s.clone()));
+        let mut told: Option<gpui::EntityId> = None;
+        for c in up.iter().chain(&self.last) {
+            let View::Check(p) = &c.view else { continue };
+            if league.is_empty() || told.replace(p.entity_id()) == Some(p.entity_id()) { continue }
+            let (start, leagues) = sources.as_ref().map_or((None, Default::default()), |s| (s.league_start, s.leagues.clone()));
+            p.update(cx, |p, cx| p.set_league(&league, start, leagues, cx));
+            if let Some(s) = &c.side { s.update(cx, |s, cx| s.set_league(&league, start, cx)) }
+        }
+        let seen = up.is_some();
+        if let Some(c) = up.as_ref().filter(|c| !league.is_empty() && matches!(c.view, View::Check(_))) {
+            self.judge_checked(c, window, cx);
+            return cx.notify();
+        }
         // The small card's item is checked anew as it comes back.
-        let shut = self.last.as_ref().filter(|_| self.carded.is_none() && self.item.is_some());
-        let (seen, Some(Checked { view, right, at, .. })) = (up.is_some(), up.or(shut)) else { return };
-        // The currency picked for it stays.
-        let (unit, right, at) = (match view { View::Check(p) => Some(p.read(cx).currency()), View::Odd(_) => None }, *right, *at);
+        let shut = self.last.clone().filter(|c| self.carded.is_none() && self.item.is_some() && (league.is_empty() || matches!(c.view, View::Odd(_))));
+        let Some(Checked { view, right, at, .. }) = up.or(shut) else { return };
+        let unit = match &view { View::Check(p) => Some(p.read(cx).currency()), View::Odd(_) => None };
         let Some(books) = self.books.clone() else { return };
-        let made = match &self.item { Some(i) => books.check_in(i.clone(), &self.played.league, unit), None => books.check(&self.text, &self.played.league) };
-        let Some(checked) = self.make(made, Ask::No, true, right, at, cx) else { return };
+        let made = match &self.item { Some(i) => books.check_in(i.clone(), &league, unit), None => books.check(&self.text, &league) };
+        // On screen without a league, it is a new check now.
+        let ask = if seen && self.item.is_some() && matches!(view, View::Odd(_)) { Ask::Itself } else { Ask::No };
+        let Some(checked) = self.make(made, ask, !seen || self.active || self.pinned, right, at, cx) else { return };
         self.last = Some(checked.clone());
         if !seen { return }
         self.judge_checked(&checked, window, cx);

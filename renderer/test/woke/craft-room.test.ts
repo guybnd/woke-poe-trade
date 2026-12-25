@@ -45,10 +45,12 @@ function filled (w: Win, side: Gen): SimItem {
   return i
 }
 
-const BASES = {
+/** A base, its implicit, and the prefixes and suffixes a rare one takes. */
+type Room = [base: string, lines: string[], room: [prefix: number, suffix: number]]
+const BASES: Record<'poe1' | 'poe2', Room[]> = {
   poe1: [['Cogwork Ring', ['-1 Prefix Modifier allowed', '+1 Suffix Modifier allowed'], [2, 4]], ['Composite Ring', ['+3 Prefix Modifiers allowed', '-3 Suffix Modifiers allowed'], [6, 0]]],
   poe2: [['Gloam Ring', ['-1 Prefix Modifier allowed', '+1 Suffix Modifier allowed'], [2, 4]], ['Tenebrous Ring', ['-2 Prefix Modifiers allowed', '+2 Suffix Modifiers allowed'], [1, 5]]]
-} as const
+}
 for (const game of ['poe1', 'poe2'] as const) {
   describe(`the room of an item, ${game}`, () => {
     beforeAll(async () => {
@@ -57,7 +59,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     })
 
     it.each(BASES[game])('%s has what its implicit says', async (base, lines, [prefix, suffix]) => {
-      const w = await open(ring(base, [...lines]))
+      const w = await open(ring(base, lines))
       expect(limitsFor(w.item.value)).toEqual({ prefix, suffix })
       // Uncorrupted, its implicits are its own again.
       expect(limitsFor(uncorrupted({ ...w.item.value, corrupted: true }, ['+20 to maximum Life']))).toEqual({ prefix: 3, suffix: 3 })
@@ -65,7 +67,7 @@ for (const game of ['poe1', 'poe2'] as const) {
 
     it('mods past a new base\'s room come off, and it says which', async () => {
       const [base, lines] = BASES[game][0]
-      const w = await open(ring(base, [...lines]))
+      const w = await open(ring(base, lines))
       const full = filled(w, 'suffix')
       expect(full.mods).toHaveLength(4)
       const { baseStep } = await import('@/web/woke/craft/edits')

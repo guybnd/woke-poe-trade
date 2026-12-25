@@ -224,6 +224,7 @@ impl Panel {
         if !groups.is_empty() { f.added_groups = groups }
         self.ceilings = self.start_ceilings();
         (self.by_value, self.legacies_open) = (None, false);
+        self.league_follows(cx);
         self.changed(cx);
     }
 

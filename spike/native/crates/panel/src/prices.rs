@@ -152,7 +152,7 @@ impl Panel {
         self.has_tag() && self.stats().iter().all(|s| s.head().disabled) && self.preset().filters.added_mods.iter().all(|m| m.disabled)
     }
     pub(crate) fn retired(&self) -> bool {
-        is_retired(&self.item, &self.data, &self.preset().filters.trade.league)
+        is_retired(&self.item, &self.data, &self.title)
     }
     /// Nothing to search for: a dropped item, or a Chaos Orb, which trades in the game's own exchange.
     pub(crate) fn never_searches(&self) -> bool {
@@ -200,6 +200,40 @@ impl Panel {
         cx.notify();
     }
 
+    /// Another league is picked in the app. The check stays as it was: its ticks, numbers and listings, and the
+    /// league it searches in, which the button for who is asked then names. Nothing is searched.
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, leagues: Arc<[String]>, cx: &mut Context<Self>) {
+        (self.leagues, self.frame.leagues) = (leagues.clone(), leagues.clone());
+        if let Some(p) = &mut self.parts { (p.sources.league_start, p.sources.leagues) = (start, leagues) }
+        if self.title == league { return cx.notify() }
+        self.title = league.into();
+        self.listed_elsewhere();
+        self.read_league(cx);
+        let who = self.who(true);
+        if let Some((bulk, _)) = self.parts.as_ref().and_then(|p| p.bulk.as_ref()) { bulk.update(cx, |b, cx| b.set_who(who, cx)) }
+        // One that waits for prices goes on waiting for them.
+        let waits = self.parts.as_mut().is_some_and(|p| std::mem::take(&mut p.waiting));
+        self.prices_changed(cx);
+        if let Some(p) = &mut self.parts { p.waiting = waits }
+    }
+    /// poe.ninja's parts are of the league the check searches in.
+    fn read_league(&mut self, cx: &mut Context<Self>) {
+        let league = self.preset().filters.trade.league.clone();
+        let Some(p) = &mut self.parts else { return };
+        // When another one opened isn't known.
+        let start = if league == self.title { p.sources.league_start } else if league == p.about.league { p.about.league_start } else { None };
+        (p.about.league, p.about.league_start) = (league.clone(), start);
+        p.mark.update(cx, |m, cx| m.set_league(&league, start, cx));
+        p.verdict.update(cx, |v, cx| v.set_league(&league, start, cx));
+    }
+    /// The league to search in was picked in the check, or another of its searches is shown, which has its own.
+    pub(crate) fn league_follows(&mut self, cx: &mut Context<Self>) {
+        if self.parts.as_ref().is_none_or(|p| p.about.league == self.preset().filters.trade.league) { return }
+        self.read_league(cx);
+        self.load_chips(cx);
+        self.reprice();
+    }
+
     /// Asks the exchange when it can answer, or nothing at all. True: no trade search.
     pub(crate) fn answered_elsewhere(&mut self, cx: &mut Context<Self>) -> bool {
         if self.never_searches() { return true }
@@ -241,6 +275,7 @@ impl Panel {
         cx.notify();
     }
     pub(crate) fn trade_changed(&mut self, cx: &mut Context<Self>) {
+        self.league_follows(cx);
         if self.parts.as_ref().is_some_and(|p| p.exchange) {
             let map = self.map_exchange();
             self.open_bulk(map, cx);

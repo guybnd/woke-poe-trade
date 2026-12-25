@@ -483,7 +483,7 @@ impl Tool for LabIcon {
         match (act, Lab::of(arg), room) {
             ("pick", Some(l), _) => self.of.act(labs::Do::Pick(l)),
             ("page", Some(l), _) | ("room-page", _, Some(l)) => self.of.act(labs::Do::Browser(l)),
-            ("show", _, Some(l)) => self.of.act(labs::Do::Show(l)),
+            ("show", Some(l), _) | ("show", _, Some(l)) => self.of.act(labs::Do::Show(l)),
             ("again", ..) => self.of.act(labs::Do::Again),
             _ => {}
         }
@@ -509,6 +509,7 @@ impl LabIcon {
         let why = if let Picture::Failed(why) = &l.picture { why.clone() } else { "the picture didn't come".into() };
         banner(DOWN, "Couldn't load the layout").id("failed").tooltip(tip(format!("Couldn't load the layout: {why}")))
             .child(ink.button("again", "again", "").child(ink.sign("fa-redo", 11.)).child("Try again"))
+            .child(ink.button("show", "show", l.lab.id()).tooltip(tip("Open poelab's page in the Labyrinth window")).child("Show the page"))
             .child(ink.does(div().flex().flex_none().items_center().justify_center().size(ink.px(24.)).text_color(DIM), "page", "page", l.lab.id()).hover(|s| s.text_color(GOLD_HI)).child(ink.sign("fa-external-link-alt", 11.)).tooltip(tip("Open poelab's page in your browser"))).into_any_element()
     }
 }

@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus nine changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus ten changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -77,3 +77,7 @@ The ninth is `keys-let-go.patch`: every thread has its own record of which keys 
 then leaves a key down in ours that was let go in the game (Shift + Space, which shuts the overlay at the press).
 The next Escape was then Shift + Escape and shut nothing. The record is put right when a window comes to the front and at each key
 pressed (`gpui_platform_windows/src/held.rs`); `crates/ui/tests/held.rs` proves the rule. Apply it after `idle.patch`.
+
+The tenth is `key-told.patch`: `gpui_platform_windows::key_told` says which key a key event is about, by
+Windows' number. A keystroke has only what it types: ";" for "Semicolon", "!" for "Shift + 1", "4" for both keys
+with a 4. `key_now` in `crates/app/src/platform.rs` names it as the settings do. Apply it after `keys-let-go.patch`.

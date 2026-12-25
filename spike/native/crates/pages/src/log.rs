@@ -32,9 +32,26 @@ impl History {
     /// Those that go as far as this.
     fn text(&self, to: Goes) -> String { self.lines.iter().filter(|l| l.0 <= to).map(|l| l.1.as_str()).collect() }
 }
-pub struct Log { history: Mutex<History>, say: Hears, file: Mutex<Option<Sender<String>>> }
+/// Prints one line for whoever started the app.
+type Prints = Box<dyn Fn(&str) + Send + Sync>;
+/// What the console gets of a line: the app's own, without the part that only the file needs.
+fn printed(words: &str, goes: Goes) -> Option<&str> {
+    if goes != Goes::Anywhere { return None }
+    words.strip_prefix("info [app] ").or_else(|| ["warn [app] ", "error [app] "].iter().any(|t| words.starts_with(t)).then_some(words))
+}
+pub struct Log { history: Mutex<History>, say: Hears, file: Mutex<Option<Sender<String>>>, console: Mutex<Option<Prints>> }
 impl Log {
-    pub fn new(say: Hears) -> Log { Log { history: Mutex::default(), say, file: Mutex::default() } }
+    pub fn new(say: Hears) -> Log { Log { history: Mutex::default(), say, file: Mutex::default(), console: Mutex::default() } }
+    /// From here on the app's own lines are printed too, each once, with those said so far first.
+    /// Never a key, nor what is typed outside the game. `out` may not write to this log.
+    pub fn print(&self, out: impl Fn(&str) + Send + Sync + 'static) {
+        // Held through both, so no line is missed or printed twice.
+        let history = self.history.lock().unwrap_or_else(|e| e.into_inner());
+        for (goes, line) in &history.lines {
+            if let Some(words) = line.split_once("] ").and_then(|l| printed(l.1.trim_end_matches('\n'), *goes)) { out(words) }
+        }
+        *self.console.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(out));
+    }
     /// From here on it's in a file too, with what was said so far. The last
     /// one is kept beside it as `<name>-before.txt`. Nothing waits for the disk.
     pub fn keep(&self, folder: PathBuf, name: &str, first: String) {
@@ -71,6 +88,7 @@ impl Log {
             all.lines.push_back((goes, line.clone()));
             if all.size > MOST { while all.size > MOST / 2 && all.lines.len() > 1 { all.size -= all.lines.pop_front().map_or(0, |l| l.1.len()) } }
             if goes <= Goes::ThisPc && let Some(f) = &*self.file.lock().unwrap_or_else(|e| e.into_inner()) { let _ = f.send(line.clone()); }
+            if let Some(words) = printed(words, goes) && let Some(out) = &*self.console.lock().unwrap_or_else(|e| e.into_inner()) { out(words) }
         }
         (self.say)(&line, goes);
     }
@@ -98,6 +116,22 @@ mod tests {
         assert!(all.len() <= MOST && all.len() > MOST / 3 && all.starts_with('[') && all.ends_with('\n'));
         drop(all);
         assert!(log.last(2).split('\n').count() == 2 && log.last(1).contains("line 5999 "));
+    }
+    #[test]
+    fn the_console_gets_the_apps_own_lines_once() {
+        let printed = Arc::new(Mutex::new(vec![]));
+        let log = Log::new(Arc::new(|_, _| {}));
+        log.write("info [app] ready");
+        log.key("info [app] key F5 down");
+        let out = printed.clone();
+        log.print(move |l| out.lock().unwrap().push(l.to_string()));
+        log.write("info [app] not opened, this start calls no real site: https://a.example/[x] y");
+        log.write("error [app] Start with Windows: no");
+        // Keys, what is typed elsewhere, and what the pages and other parts write: not there.
+        log.key("info [app] key F6 down");
+        log.show("info [app] key A down");
+        log.write("warn [copy] busy");
+        assert_eq!(*printed.lock().unwrap(), ["ready", "not opened, this start calls no real site: https://a.example/[x] y", "error [app] Start with Windows: no"]);
     }
     #[test]
     fn keys_of_other_programs_stay_on_the_screen() {

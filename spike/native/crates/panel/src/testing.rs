@@ -1166,13 +1166,13 @@ mod allowance {
             let mut o = o;
             o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); cx.notify() });
             settle(&mut o);
-            let line = |o: &Open| o.panel.read_with(o.cx, |p, _| p.frame.traffic().unwrap());
+            let line = |o: &Open| o.panel.read_with(o.cx, |p, _| p.frame.meter.traffic(p.frame.client.as_ref().unwrap()));
             assert_eq!(line(&o).why().unwrap(), ("5 searches in 10 s (limit 5): 3 price checks, 2 stash sync.".into(), 2));
             // Only PoE 2 has a stash sync.
             assert_eq!(line(&o).sync.is_some(), game == Game::Poe2);
             if game == Game::Poe1 { continue }
             for (minutes, left) in [(60, 3_600_000.), (0, 0.)] {
-                o.panel.update(o.cx, |p, cx| p.ask_app("poe2-stash-sync-pause", json!({ "minutes": minutes }), cx));
+                o.panel.update(o.cx, |p, cx| crate::allowance::ask_app(p, "poe2-stash-sync-pause", json!({ "minutes": minutes }), cx));
                 o.cx.run_until_parked();
                 assert_eq!(line(&o).sync.unwrap().paused_for, left);
             }
@@ -1190,7 +1190,7 @@ mod allowance {
             Some(json!({}))
         });
         let o = open(Game::Poe2, &item(Game::Poe2, "RareItem"), empty(), |p, _| p, cx);
-        o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); p.leave_out_of_sync("gem", cx) });
+        o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); crate::allowance::leave_out(p, "gem", cx) });
         o.cx.run_until_parked();
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.note.clone()).as_deref(), Some("Left out of the stash sync"));
         let undo = o.panel.update(o.cx, |p, _| p.undo.clone()).unwrap();
@@ -1646,7 +1646,7 @@ mod by_name {
         fn stash(&self, name: &str) { self.say(format!("stash {name}")) }
         fn search_keys(&self) -> Option<String> { None }
         fn search(&self, _: &str, _: &mut App) {}
-        fn check(&self, i: woke_core::ParsedItem, _: Point<Pixels>, _: &mut App) { self.say(format!("check {}", i.info.ref_name)) }
+        fn check(&self, i: woke_core::ParsedItem, listing: Option<String>, _: Point<Pixels>, _: &mut App) { self.say(format!("check {}{}", i.info.ref_name, listing.map_or(String::new(), |l| format!(" of {l}")))) }
         fn trade(&self, url: &str, _: &mut App) { self.say(format!("trade {url}")) }
         fn wiki(&self, _: &str, _: &mut App) {}
         fn lookup(&self, _: &'static str, _: &str, _: &mut App) {}
@@ -1761,9 +1761,197 @@ mod by_name {
         // Its tooltip draws.
         cx.update(|w, cx| { names.tip(&Named::new(name).kind(Some(kind)), w, cx); });
     }
+    /// "Price check" on a listing of yours: the check knows which it is, one of any other item doesn't.
+    #[gpui::test]
+    fn a_check_knows_your_listing(cx: &mut TestAppContext) {
+        for (game, name) in [(Game::Poe1, "Orb of Annulment"), (Game::Poe2, "Orb of Annulment")] {
+            let (names, log) = lent(game, cx);
+            let (_, cx) = cx.add_window_view(|_, cx| Host(cx.new(|_| Popups::alone())));
+            let text = format!("Item Class: Stackable Currency\nRarity: Currency\n{name}");
+            let check = |cx: &mut VisualTestContext, id: Option<&str>| cx.update(|w, cx| names.check(&text, id, point(px(40.), px(40.)), w, cx));
+            assert!(check(cx, Some("u1")) && check(cx, None));
+            assert_eq!(*log.borrow(), [format!("check {name} of u1"), format!("check {name}")]);
+        }
+    }
+    /// A sold gem the data doesn't know says its level and quality, one it does its own text.
+    #[gpui::test]
+    fn an_unknown_gem_says_what_the_row_does(cx: &mut TestAppContext) {
+        for (game, known) in [(Game::Poe1, "Empower Support"), (Game::Poe2, "Fireball")] {
+            for (name, says) in [("Gem of Nowhere", true), (known, false)] {
+                let (names, _) = lent(game, cx);
+                woke_ui::places::on();
+                let of = Named::new(name).kind(Some("SkillGem")).instead("Level: 20\nQuality: +20%");
+                let (_, cx) = cx.add_window_view(|w, cx| Tip(names.tip(&of, w, cx)));
+                let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+                let has = |t: &str, all: &[Vec<woke_ui::places::Place>; 2]| all.iter().any(|w| w.iter().any(|p| p.0 == t));
+                loop {
+                    cx.run_until_parked();
+                    cx.update(|w, _| w.refresh());
+                    cx.run_until_parked();
+                    let all = woke_ui::places::taken();
+                    if !says || has("Quality: +20%", &all) { assert!(says || !has("Quality: +20%", &all), "{name}: {all:?}"); break }
+                    assert!(std::time::Instant::now() < end, "{name}: {all:?}");
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+            }
+        }
+    }
     mod on_undo { pub type Undo = woke_ui::parts::On<()>; }
     #[gpui::test]
     fn the_menu_works_poe1(cx: &mut TestAppContext) { the_menu_works(Game::Poe1, "Windscream", "UniqueArmour", cx) }
     #[gpui::test]
     fn the_menu_works_poe2(cx: &mut TestAppContext) { the_menu_works(Game::Poe2, "Iron Rune", "Runes", cx) }
+}
+
+/// Another league is picked in the app while a check is there: it stays the check it was, as in today's app.
+mod leagues {
+    use super::*;
+    use woke_net::table::local::Results;
+    use crate::numbers::{End2, NumberBox};
+    use serde_json::{Value, json};
+    use std::sync::Mutex;
+
+    const ELSEWHERE: &str = "Elsewhere";
+    type Asked = Arc<Mutex<Vec<String>>>;
+
+    /// Twenty for sale at 1 to 20 divines, and each search's address.
+    fn sells() -> (Trade, Asked) {
+        let asked = Asked::default();
+        let log = asked.clone();
+        (Arc::new(move |req| {
+            if req.path.contains("/search/") {
+                log.lock().unwrap().push(req.path.to_string());
+                return super::json(200, json!({ "id": "Q", "total": 20, "result": (0..20).map(|i| format!("row{i}")).collect::<Vec<_>>() }));
+            }
+            if req.path.contains("/exchange/") { log.lock().unwrap().push(req.path.to_string()); return super::json(200, json!({ "id": "Q", "total": 0, "result": {} })) }
+            let Some(ids) = req.path.split("/fetch/").nth(1) else { return super::json(200, json!({})) };
+            super::json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| json!({
+                "id": id, "item": { "ilvl": 84, "identified": true }, "listing": {
+                    "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": id[3..].parse::<u32>().unwrap() + 1, "currency": "divine" },
+                    "account": { "name": format!("{id}#1234"), "lastCharacterName": id, "online": {} }, "whisper": "@x hi" }
+            })).collect::<Vec<_>>() }))
+        }), asked)
+    }
+    /// The app goes to a league: its prices, then the check is told.
+    fn go(o: &mut Open, game: Game, league: &'static str) {
+        let of = if game == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 };
+        o.panel.update(o.cx, |p, cx| {
+            let prices = p.market.as_ref().unwrap().prices.clone();
+            prices.play(&woke_settings::played::Played::new(of, league));
+            p.set_league(league, None, Arc::new(["Standard".into(), ELSEWHERE.into()]), cx);
+        });
+        o.cx.run_until_parked();
+    }
+    fn who(o: &Open) -> String { o.panel.read_with(o.cx, |p, _| p.who(false).0.to_string()) }
+    fn rated(o: &Open) -> bool { o.panel.read_with(o.cx, |p, _| p.listings.as_ref().unwrap().rated) }
+
+    fn it_stays(game: Game, name: &str, cx: &mut TestAppContext) {
+        let (site, asked) = sells();
+        let mut o = open(game, &item(game, name), site, |p, _| p, cx);
+        let row = o.panel.read_with(o.cx, |p, _| p.stats().iter().find(|s| s.head().roll.is_some()).unwrap().head().id);
+        let (first, typed) = (NumberBox::Row(row, End2::Min), Some(3.));
+        o.panel.update(o.cx, |p, cx| { p.set_number(first, typed, cx); p.row_mut(row).unwrap().disabled = false; p.changed(cx) });
+        o.step("search");
+        o.until("twenty listings", |p, _| p.settled() && p.loaded() == 20);
+        assert!(rated(&o), "a divine has a worth here");
+        // Edited since: these listings are of the rows before.
+        o.panel.update(o.cx, |p, cx| p.set_number(NumberBox::Row(row, End2::Max), Some(900.), cx));
+        let of = |p: &Panel| (p.body(), p.number(first), p.number(NumberBox::Row(row, End2::Max)), p.row(row).unwrap().disabled, p.loaded(), p.listings.as_ref().map(|l| (matches!(l.now, Results::Current), l.asked.clone())));
+        let was = o.panel.read_with(o.cx, |p, _| of(p));
+        assert_eq!((was.1, was.2, was.3), (typed, Some(900.), false));
+        go(&mut o, game, ELSEWHERE);
+        o.cx.executor().advance_clock(Duration::from_secs(5));
+        o.cx.run_until_parked();
+        assert_eq!(o.panel.read_with(o.cx, |p, _| of(p)), was, "ticks, numbers and listings");
+        assert_eq!(asked.lock().unwrap().len(), 1, "nothing is searched by itself");
+        assert_eq!((o.panel.read_with(o.cx, |p, _| p.title.clone()), who(&o)), (ELSEWHERE.into(), "Merchant Only, Standard".into()));
+        assert!(!rated(&o), "a divine of the other league weighs nothing here");
+        // Its own next search is still in the league it was checked in.
+        o.step("search");
+        let log = asked.clone();
+        o.until("the listings again", move |p, _| p.settled() && p.loaded() == 20 && log.lock().unwrap().len() == 2);
+        assert!(asked.lock().unwrap()[1].ends_with("/Standard"), "{asked:?}");
+        // Picked in its menu it goes along, and that searches.
+        o.panel.update(o.cx, |p, cx| p.search_in(ELSEWHERE, cx));
+        let log = asked.clone();
+        o.until("the listings there", move |p, _| p.settled() && p.loaded() == 20 && log.lock().unwrap().len() == 3);
+        assert!(asked.lock().unwrap().last().unwrap().ends_with("/Elsewhere"), "{asked:?}");
+        assert_eq!((who(&o), o.panel.read_with(o.cx, |p, _| p.number(first))), ("Merchant Only".into(), typed));
+    }
+    #[gpui::test]
+    fn it_stays_poe1(cx: &mut TestAppContext) { it_stays(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn it_stays_poe2(cx: &mut TestAppContext) { it_stays(Game::Poe2, "RareItem", cx) }
+
+    /// Shut while its league came back: the prices weren't told, so it has to know that its listings were weighed without.
+    #[gpui::test]
+    fn one_that_was_shut_knows_it_was_weighed_without_prices(cx: &mut TestAppContext) {
+        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
+            let mut o = open(game, &item(game, name), sells().0, |p, _| p, cx);
+            let weighed = |o: &Open| o.panel.read_with(o.cx, |p, _| p.is_weighed());
+            assert!(!weighed(&o), "no listings");
+            o.step("search");
+            o.until("twenty listings", |p, _| p.settled() && p.loaded() == 20);
+            assert!(weighed(&o));
+            go(&mut o, game, ELSEWHERE);
+            assert!(weighed(&o), "without prices, and there are none");
+            let of = if game == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 };
+            o.panel.read_with(o.cx, |p, _| p.market.as_ref().unwrap().prices.play(&woke_settings::played::Played::new(of, "Standard")));
+            o.until("the prices of its league", |p, _| !p.market.as_ref().unwrap().prices.book().is_empty());
+            assert!(!weighed(&o));
+            o.panel.update(o.cx, |p, cx| p.prices_changed(cx));
+            assert!(weighed(&o) && rated(&o));
+        }
+    }
+
+    const ORB: &str = "Item Class: Stackable Currency\nRarity: Currency\nOrb of Annulment\n--------\nStack Size: 1/20\n";
+    /// poe.ninja's price is of the league picked, so a check in another one has none.
+    #[gpui::test]
+    fn poe_ninjas_price_goes_and_comes_with_its_league(cx: &mut TestAppContext) {
+        for game in [Game::Poe1, Game::Poe2] {
+            let (site, asked) = sells();
+            let mut o = open(game, ORB, site, |p, _| p, cx);
+            let found = |p: &Panel| p.parts.as_ref().unwrap().about.found().is_some();
+            assert!(o.panel.read_with(o.cx, |p, _| found(p)));
+            go(&mut o, game, ELSEWHERE);
+            assert!(!o.panel.read_with(o.cx, |p, _| found(p)));
+            assert!(asked.lock().unwrap().is_empty(), "nothing is asked by itself: {asked:?}");
+            // In its own menu the league with prices is picked: they show again.
+            go(&mut o, game, "Standard");
+            o.until("the prices again", |p, _| found(p));
+            o.panel.update(o.cx, |p, cx| p.search_in(ELSEWHERE, cx));
+            assert!(!o.panel.read_with(o.cx, |p, _| found(p)), "searched elsewhere than poe.ninja's prices are of");
+            assert_eq!(o.panel.read_with(o.cx, |p, _| p.who(true).0.to_string()), "Online, Elsewhere");
+            o.panel.update(o.cx, |p, cx| p.search_in("Standard", cx));
+            assert!(o.panel.read_with(o.cx, |p, _| found(p)));
+        }
+    }
+
+    /// The bar for what you have for sale is of the league picked, and no rank of another league's listings is saved in it.
+    #[gpui::test]
+    fn what_you_have_for_sale_is_of_the_league_picked(cx: &mut TestAppContext) {
+        for (game, name, dir) in [(Game::Poe1, "rare-ring", "net-worth"), (Game::Poe2, "RareItem", "net-worth-poe2")] {
+            let text = item(game, name);
+            let (own, base) = crate::listed_rules::names(&text).unwrap();
+            let mine = |id: &str| json!({ "id": id, "at": 1000, "name": own, "typeLine": base.unwrap_or(own), "baseType": base.unwrap_or(own), "frameType": 2, "icon": "", "stack": 1, "price": { "amount": 9, "currency": "divine" }, "tab": { "name": "Sell", "x": 2, "y": 0 } });
+            let of = |league: &str, all: Value| (format!("{dir}/{league}-pending"), json!({ "league": league, "readAt": 5000, "listings": all, "firstSeen": {} }));
+            let files: Arc<Mutex<std::collections::HashMap<String, Value>>> = Arc::new(Mutex::new([of("Standard", json!([mine("a"), mine("b")])), of(ELSEWHERE, json!([mine("c")]))].into()));
+            let shelf = files.clone();
+            let docs: crate::docs::Shelf = Arc::new(move |op, args| {
+                let at = format!("{}/{}", args["collection"].as_str().unwrap_or(""), args["key"].as_str().unwrap_or(""));
+                let mut files = shelf.lock().unwrap();
+                Some(match op { "doc-get" | "doc-get-strict" => files.get(&at).cloned().unwrap_or_default(), "doc-put" => { files.insert(at, args["value"].clone()); json!(true) } "trade-history" => json!({ "sales": [] }), _ => json!({ "off": true }) })
+            });
+            let mut o = open(game, &text, sells().0, move |p, _| p.with_docs(docs, true), cx);
+            o.until("your two", |p, _| p.listed_copies() == 2);
+            o.step("search");
+            o.until("twenty listings", |p, _| p.settled() && p.loaded() == 20);
+            go(&mut o, game, ELSEWHERE);
+            o.until("your one there", |p, _| p.listed_copies() == 1);
+            o.step("listed-pick=0");
+            o.cx.executor().advance_clock(Duration::from_secs(5));
+            o.cx.run_until_parked();
+            assert!(!files.lock().unwrap().contains_key(&format!("{dir}/{ELSEWHERE}-cheapest")), "no rank among another league's listings");
+        }
+    }
 }

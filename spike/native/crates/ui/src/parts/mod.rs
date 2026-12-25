@@ -26,6 +26,7 @@ pub mod popup;
 pub mod price;
 pub mod profit;
 pub mod reach;
+pub mod roll;
 pub mod saved_tree;
 pub mod scrollbar;
 pub mod search;

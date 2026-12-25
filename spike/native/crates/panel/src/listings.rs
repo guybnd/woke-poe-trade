@@ -151,6 +151,8 @@ pub(crate) struct Listings {
     wait: Option<(Instant, Duration)>,
     slow: Slow,
     table: Table,
+    /// Weighed with a divine's worth.
+    pub(crate) rated: bool,
     lit: Option<String>,
     /// The row under the mouse.
     pub(crate) over: Option<usize>,
@@ -310,7 +312,7 @@ impl Panel {
         };
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
         self.listings = Some(Listings {
-            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), lit: None, over: None,
+            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, lit: None, over: None,
         });
         self.recount(cx);
         self.count_up(cx);
@@ -367,11 +369,12 @@ impl Panel {
         let own = matches!(l.now, Results::Narrowed(_)).then(|| self.columns());
         let columns = own.as_deref().unwrap_or(&l.columns);
         let worth = Worth::of_listings(&market.prices.book(), self.kit.unit(), &l.query.search.league);
+        let rated = worth.rates.divine.is_some();
         let now = now_ms();
         let times: HashMap<String, u32> = grouped.iter().map(|g| (g.listing.id.clone(), g.listed_times)).collect();
         let plain: Vec<_> = grouped.iter().map(|g| g.listing.clone()).collect();
         let found: Insight = insight::build(&plain, |x| times.get(&x.id).copied().unwrap_or(1), &worth, now);
-        let asks = self.listed.is_shown().then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league)));
+        let asks = (self.listed.is_shown() && l.query.search.league == self.title).then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league)));
         let coins = if currency::has_choice(l.query.currency.as_deref(), poe2) { l.coins } else { Coins::All };
         let mut listings: Vec<Grouped> = grouped.iter().filter(|g| coins.holds(&g.listing.price_currency)).cloned().collect();
         let in_coin = listings.len();
@@ -457,7 +460,7 @@ impl Panel {
         table.marks -= over.min(table.marks);
         let wait = table.view.limit_wait.as_deref().and_then(wait_named);
         let Some(l) = self.listings.as_mut() else { return };
-        l.table = table;
+        (l.table, l.rated) = (table, rated);
         let settled = l.table.view.result.is_some() && !l.table.view.fetching;
         let starts = wait.is_some() && l.wait.is_none();
         match wait {
@@ -757,7 +760,7 @@ impl Panel {
         if v.result.is_none() { return bar.into_any_element() }
         let (who, narrow) = self.who(false);
         let bar = bar.child(div().placed("who").flex().items_center().gap(px(4.)).min_w_0().px(px(4.)).cursor_pointer().text_color(if narrow { WARN } else { DIM }).hover(|s| s.text_color(FG))
-                .child(Self::icon("\u{f1da}", 10.)).child(div().truncate().child(who))
+                .child(Self::icon("\u{f1da}", 10.)).children(woke_ui::places::word(|| who.to_string())).child(div().truncate().child(who))
                 .on_hover(cx.listener(|this, on: &bool, w, cx| this.hover_who(*on, false, w.mouse_position() + gpui::point(px(-8.), px(14.)), cx)))
                 .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| this.open_online(e.position + gpui::point(px(-8.), px(14.)), false, cx))));
         let poe2 = self.data.is_poe2();
@@ -1022,7 +1025,7 @@ impl Panel {
         let t = &l.table;
         let v = &t.view;
         let link = |cx: &mut Context<Self>| self.small("browser", false).tooltip(tip("Open this search on the trade site")).child("Browser").on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }));
-        let why = |limited: bool, cx: &mut Context<Self>| if limited { super::allowance::why(&self.frame, cx) } else { None };
+        let why = |limited: bool, cx: &mut Context<Self>| if limited { super::allowance::why(&self.frame.meter, self.frame.client.as_ref(), cx) } else { None };
         if let Some(e) = &v.error {
             return Some(div().mt(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
                 .relative().children(woke_ui::places::word(|| format!("failed {}", words::failure(e)))).child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(e))

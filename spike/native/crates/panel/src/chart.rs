@@ -113,6 +113,8 @@ pub struct Chart {
     /// poe.ninja was asked for this league's line.
     asked: bool,
     loading: bool,
+    /// Goes up with a new league: an answer still on its way is of the one before.
+    reads: u32,
     /// The app's own prices, and which item's last 24 hours were asked of them.
     saved: Option<SavedPrices>,
     day_of: Option<String>,
@@ -126,7 +128,7 @@ pub struct Chart {
 impl Chart {
     pub fn new(about: About, history: History, kept: Kept, _: &mut Context<Self>) -> Self {
         Chart {
-            about, history, kept, open: false, picked: None, league: vec![], last: None, asked: false, loading: false, saved: None, day_of: None, mouse: None, width: super::WIDTH,
+            about, history, kept, open: false, picked: None, league: vec![], last: None, asked: false, loading: false, reads: 0, saved: None, day_of: None, mouse: None, width: super::WIDTH,
             local: Local(local_offset()),
         }
     }
@@ -158,6 +160,13 @@ impl Chart {
         if self.kept.mine.is_empty() && mine.is_empty() { return }
         self.kept.mine = mine;
         cx.notify();
+    }
+    /// What was read is of the league before, or worth something else in this one.
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, cx: &mut Context<Self>) {
+        (self.about.league, self.about.league_start) = (league.into(), start);
+        (self.league, self.last, self.asked, self.loading) = (vec![], None, false, false);
+        self.reads += 1;
+        self.refresh(cx);
     }
     pub fn set_unit(&mut self, unit: woke_net::prices::units::PriceUnit, cx: &mut Context<Self>) {
         self.about.unit = unit;
@@ -243,15 +252,17 @@ impl Chart {
         let divine = self.about.rates().divine.filter(|_| poe2);
         let (mine, last) = (self.history.league_prices(item.clone()), self.history.same_day_last_league(item, self.about.league_start, divine));
         (self.asked, self.loading) = (true, true);
+        let of = self.reads;
         cx.spawn(async move |this, cx| {
             let points = mine.await;
             let _ = this.update(cx, |this, cx| {
+                if this.reads != of { return }
                 this.league = points.unwrap_or_default();
                 this.loading = false;
                 cx.notify();
             });
             if let Ok(line) = last.await {
-                let _ = this.update(cx, |this, cx| { this.last = line; cx.notify() });
+                let _ = this.update(cx, |this, cx| if this.reads == of { this.last = line; cx.notify() });
             }
         }).detach();
     }
@@ -290,7 +301,7 @@ impl Chart {
                 says.push(vec![bold(last.league.clone()), plain(format!(" (last league) {}: {}", self.local.date(p.ts - last.shift), self.price(p.chaos, divines)))]);
             }
             let dot = was.and_then(|p| Some(((same_day_point(&ghost, last.start, at)?.ts, p.chaos), 2.6, LAST_DOT)));
-            return Some(Reading { at: own.map_or(at, |p| p.ts), dots: own.map(|p| ((p.ts, p.chaos), 3., ACCENT)).into_iter().chain(dot).collect(), says });
+            return Some(Reading { at: own.map_or(at, |p| p.ts), dots: own.map(|p| ((p.ts, p.chaos), 3., ACCENT)).into_iter().chain(dot).collect(), says: says.into_iter().map(Into::into).collect() });
         }
         let p = near(&points, ts)?;
         // The app's own prices are times of day; poe.ninja's are daily.
@@ -298,7 +309,7 @@ impl Chart {
         let when = if timed { format!("{}, {}", self.local.day(p.ts), self.local.time(p.ts)) } else { self.local.day(p.ts) };
         let prices = point_prices(p.chaos, &self.about.market.prices.book().rates(self.about.unit));
         let rest: String = prices[1..].iter().map(|t| format!(" · {t}")).collect();
-        Some(Reading { at: p.ts, dots: vec![((p.ts, p.chaos), 3., ACCENT)], says: vec![vec![plain(when)], vec![bold(prices[0].clone()), plain(rest)]] })
+        Some(Reading { at: p.ts, dots: vec![((p.ts, p.chaos), 3., ACCENT)], says: vec![vec![plain(when)].into(), vec![bold(prices[0].clone()), plain(rest)].into()] })
     }
 
     fn drawing(&self, range: ChartRange, cx: &mut Context<Self>) -> Option<AnyElement> {

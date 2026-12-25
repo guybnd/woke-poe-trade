@@ -113,6 +113,12 @@ impl Panel {
     }
     /// This check is Reprice's, of the listing with this id.
     pub fn set_reprice(&mut self, id: Option<String>) { self.listed.reprice = id }
+    /// Another league: what you have for sale is read anew, the listing Reprice was for too.
+    pub(crate) fn listed_elsewhere(&mut self) {
+        let reprice = self.listed.reprice.take().or_else(|| self.listed.picked.take());
+        self.forget_listed();
+        self.listed.reprice = reprice;
+    }
     /// Another item is in this window.
     pub(crate) fn forget_listed(&mut self) { self.listed = Listed { turn: self.listed.turn + 1, writes: self.listed.writes.clone(), ..Listed::default() } }
     /// Once an item, asked while the window is drawn the first time: it starts when that is done.

@@ -60,7 +60,9 @@ impl About {
         &self.item.info.ref_name
     }
     pub fn rates(&self) -> Rates {
-        self.market.prices.book().rates(self.unit)
+        let book = self.market.prices.book();
+        // Another league's divine is worth something else.
+        if book.league == self.league { book.rates(self.unit) } else { Rates { divine: None, ..book.rates(self.unit) } }
     }
     /// For the item's own price: an Exalted Orb's is never in exalts.
     fn own_rates(&self) -> Rates {
@@ -226,6 +228,12 @@ impl NinjaMark {
     /// After each search: its price in chaos, and whether poe.ninja prices the same thing.
     pub fn set_listings(&mut self, fair: Option<f64>, fits: bool, cx: &mut Context<Self>) {
         (self.listings, self.fits) = (fair, fits);
+        cx.notify();
+    }
+    /// The check searches in another league, or the prices are another league's.
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, cx: &mut Context<Self>) {
+        (self.about.league, self.about.league_start) = (league.into(), start);
+        self.chart.update(cx, |chart, cx| chart.set_league(league, start, cx));
         cx.notify();
     }
     /// This search's own checks changed.
@@ -619,6 +627,10 @@ impl NinjaVerdict {
         self.about.unit = unit;
         cx.notify();
     }
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, cx: &mut Context<Self>) {
+        (self.about.league, self.about.league_start) = (league.into(), start);
+        cx.notify();
+    }
     pub fn set_need(&mut self, need: f64, cx: &mut Context<Self>) {
         self.need = need;
         cx.notify();
@@ -678,10 +690,12 @@ impl NinjaVerdict {
                 }))
     }
 
-    fn price(&self, f: &Found) -> Div {
+    fn price(&self, f: &Found, w: &mut Window, cx: &mut gpui::App) -> Div {
         let a = &self.about;
         let (poe2, rates) = (a.poe2(), a.own_rates());
         let price = ninja_price(f.row.chaos, &rates, a.name() == "Divine Orb");
+        // It rolls when it changes while you look: new prices, or another unit.
+        let main = woke_ui::parts::roll::roll("verdict-price", price.main.clone(), 32., move |t: &String| headline(t, poe2).into_any_element(), w, cx).flex_none().placed("verdict-price");
         let line: Vec<f64> = f.row.graph.iter().flatten().copied().collect();
         let updated = a.updated();
         let small = |t: &str| price_text(t, 11.5, poe2);
@@ -693,7 +707,7 @@ impl NinjaVerdict {
                     .child("POE.NINJA").tooltip(tip("This is used to provide instant pricing without any delay. For live data, press Enter")))
                 .child(if updated.is_empty() { "Cached price".into() } else { format!("Cached price, updated {updated}") }).child(div().flex_1())
                 .when_some(line.last().copied(), |d, week| d.child(div().w(px(32.)).flex_none().child(spark(line.clone(), 14.))).child(change_text(week.round(), " 7d"))))
-            .child(div().flex().flex_wrap().items_baseline().gap_x(px(8.)).child(headline(&price.main, poe2))
+            .child(div().flex().flex_wrap().items_baseline().gap_x(px(8.)).child(main)
                 .child(div().flex().items_center().num(SM).text_color(DIM)
                     .when(price.each, |d| d.child("each")).when(price.each && after, |d| d.child("\u{a0}·\u{a0}"))
                     .children(total.map(|t| div().flex().items_center().child(small(&t)).child(format!("\u{a0}for your {}", self.need))))
@@ -703,12 +717,12 @@ impl NinjaVerdict {
 }
 
 impl Render for NinjaVerdict {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let found = self.about.found();
         let gamble = is_unid_variable_unique(&self.about.item, self.about.poe2());
         let body = match (&self.unid, &found) {
             (Some(unid), _) if gamble => self.hidden_roll(found.as_ref(), &unid.clone(), cx),
-            (_, Some(f)) => self.price(f),
+            (_, Some(f)) => self.price(f, w, cx),
             _ => return div().into_any_element(),
         };
         let row = div().flex().items_center().gap(px(10.)).num(SM).text_color(DIM);
