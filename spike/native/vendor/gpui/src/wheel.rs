@@ -139,6 +139,15 @@ impl Glided {
         (self.way.clone(), -f32::from(self.way.from().y) * part)
     }
 }
+/// More of it is drawn under its foot: what a part that opens in it pushes out there.
+pub(crate) fn roomier(glided: Option<Glided>, under: Pixels) -> Option<Glided> {
+    if under <= px(0.) {
+        return glided;
+    }
+    let mut g = glided.unwrap_or_else(|| Glided { way: Moving::new(), over: Edges::default() });
+    g.over.bottom += under;
+    Some(g)
+}
 /// How this glides now. Asked once a frame, before what is in it has its place.
 pub(crate) fn glided(of: &Of, window: &Window, cx: &App) -> Option<Glided> {
     let id = window.handle.window_id();
@@ -157,22 +166,24 @@ pub(crate) fn glided(of: &Of, window: &Window, cx: &App) -> Option<Glided> {
     })
 }
 /// How far off this is seen from its place, for a part that draws only what can be seen.
-pub(crate) fn left(of: &Of, cx: &App) -> Point<Pixels> {
-    GLIDES.with_borrow(|all| all.iter().find(|g| g.of.same(of)).map_or(Point::default(), |g| g.from * g.way.off(cx)))
+pub(crate) fn left(of: &Of, window: Option<WindowId>, cx: &App) -> Point<Pixels> {
+    GLIDES.with_borrow(|all| all.iter().find(|g| g.of.same(of) && window.is_none_or(|w| g.window == w)).map_or(Point::default(), |g| g.from * g.way.off(cx)))
 }
 /// It was laid out, and its place is counted otherwise now.
-pub(crate) fn settle(of: &Of) {
-    GLIDES.with_borrow_mut(|all| if let Some(g) = all.iter_mut().find(|g| g.of.same(of)) && let Some(put) = of.put() { g.put = put })
+pub(crate) fn settle(of: &Of, window: &Window) {
+    let id = window.handle.window_id();
+    GLIDES.with_borrow_mut(|all| if let Some(g) = all.iter_mut().find(|g| g.window == id && g.of.same(of)) && let Some(put) = of.put() { g.put = put })
 }
 /// All that glides in this window stays where it's seen. True: there was something.
-fn stop(window: &Window, cx: &App) -> bool {
+fn stop(window: &Window) -> bool {
     let id = window.handle.window_id();
-    let seen = window.rendered_frame.scene.groups.shown.unwrap_or_else(|| cx.background_executor().now());
+    // Not shown yet at all: it's where it was.
+    let seen = window.rendered_frame.scene.groups.shown;
     let mine: Vec<_> = GLIDES.with_borrow_mut(|all| all.extract_if(.., |g| g.window == id).collect());
     let mut any = false;
     for g in mine {
-        let left = g.from * g.way.off_at(seen);
-        if most(left).abs() >= 0.5 && !g.way.is_over(seen) {
+        let left = g.from * seen.map_or(1., |seen| g.way.off_at(seen));
+        if most(left).abs() >= 0.5 && !seen.is_some_and(|seen| g.way.is_over(seen)) {
             g.of.shift(left);
             any = true;
         }
@@ -229,7 +240,7 @@ impl Window {
         let pans = PAN.with_borrow(|p| p.as_ref().is_some_and(|p| p.window == id));
         if event.is::<MouseDownEvent>() {
             let ends = pans && end_pan();
-            if stop(self, cx) {
+            if stop(self) {
                 self.refresh();
                 self.draw(cx).clear(cx);
             }
@@ -242,7 +253,7 @@ impl Window {
             return false;
         }
         if event.is::<ScrollEvent>() {
-            end_pan();
+            self.pan_ends(cx);
         } else if let Some(e) = event.downcast_ref::<MouseMoveEvent>() {
             self.pan_to(e.position, cx);
         } else if let Some(e) = event.downcast_ref::<MouseUpEvent>() {
@@ -253,14 +264,29 @@ impl Window {
                 p.held == Held::Drags
             }));
             if ends {
-                end_pan();
-                if stop(self, cx) {
-                    self.refresh();
-                }
+                self.pan_ends(cx);
             }
-            return e.button == MouseButton::Middle;
         }
         false
+    }
+    /// Where it's seen it stays, and the mouse has its own sign again.
+    pub(crate) fn pan_ends(&mut self, cx: &mut App) {
+        let id = self.handle.window_id();
+        if !PAN.with_borrow(|p| p.as_ref().is_some_and(|p| p.window == id)) {
+            return;
+        }
+        end_pan();
+        if stop(self) {
+            self.refresh();
+        }
+        self.reset_cursor_style(cx);
+    }
+    /// After a draw: what panned isn't there any more.
+    pub(crate) fn pan_seen(&mut self) {
+        let id = self.handle.window_id();
+        if PAN.with_borrow(|p| p.as_ref().is_some_and(|p| p.window == id && crate::scroll_keys::part(&p.of, id).is_none())) {
+            end_pan();
+        }
     }
     /// A press that nothing took.
     pub(crate) fn wheel_pressed(&mut self, e: &MouseDownEvent) {
@@ -295,9 +321,9 @@ impl Window {
     fn pan(&mut self, cx: &mut App) {
         let id = self.handle.window_id();
         let Some((of, speed)) = PAN.with_borrow_mut(|p| p.as_mut().filter(|p| p.window == id).map(|p| { p.next = None; (p.of.clone(), p.speed) })) else { return };
-        let Some((view, size, end)) = crate::scroll_keys::part(&of, id) else { end_pan(); return };
-        let Some(now) = of.now() else { end_pan(); return };
-        let left = left(&of, cx);
+        let Some((view, size, end)) = crate::scroll_keys::part(&of, id) else { return self.pan_ends(cx) };
+        let Some(now) = of.now() else { return self.pan_ends(cx) };
+        let left = left(&of, Some(id), cx);
         // Where it's seen, and where that will be.
         let seen = now - left.y;
         let still = cx.reduce_motion();
@@ -331,13 +357,7 @@ fn end_pan() -> bool {
 }
 /// A key ends it too, and is heard all the same.
 pub(crate) fn key(_: &KeyDownEvent, window: &mut Window, cx: &mut App) {
-    let id = window.handle.window_id();
-    if PAN.with_borrow(|p| p.as_ref().is_some_and(|p| p.window == id)) && end_pan() {
-        if stop(window, cx) {
-            window.refresh();
-        }
-        window.reset_cursor_style(cx);
-    }
+    window.pan_ends(cx);
 }
 /// The mouse's sign while the middle button pans.
 pub(crate) fn cursor(window: WindowId) -> Option<CursorStyle> {

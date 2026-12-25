@@ -170,6 +170,43 @@ impl Run {
     #[allow(dead_code)]
     pub fn covers(&mut self, id: i64) -> Vec<Bounds<Pixels>> { self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).covers(cx).collect()) }
     pub fn place(&mut self, id: i64) -> Bounds<Pixels> { let _ = self.find("title"); self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).place(cx).0) }
+    /// What a turn of the wheel costs: a drawing at rest, one with the strip it comes from (a notch, and three at once),
+    /// and each picture on its way.
+    fn wheel_times(&mut self, name: &str) {
+        let Some(id) = self.with(|s, _, _| s.order.last().copied()) else { return };
+        let b = self.place(id);
+        for part in [0.25, 0.75] {
+            let p = point(b.left() + b.size.width * part, b.top() + b.size.height * 0.6);
+            let mut took = [vec![], vec![], vec![], vec![]];
+            for n in 0..42 {
+                for (i, (still, by)) in [(true, 3.), (false, 3.), (false, 9.)].into_iter().enumerate() {
+                    self.cx.update(|cx| cx.set_reduce_motion(still));
+                    let w: AnyWindowHandle = self.win.into();
+                    let by = if n % 2 == 0 { -by } else { by };
+                    let (draw, moves) = self.cx.update(|cx| w.update(cx, |_, w, cx| {
+                        w.dispatch_event(PlatformInput::Scroll(ScrollEvent { position: p, delta: ScrollDelta::Lines(point(0., by)), ..Default::default() }), cx);
+                        w.refresh();
+                        let t = Instant::now();
+                        w.draw(cx).clear(cx);
+                        let draw = t.elapsed();
+                        let t = Instant::now();
+                        w.show_at(Duration::from_millis(60), cx);
+                        (draw, w.is_moving().then(|| t.elapsed()))
+                    }).unwrap());
+                    if still || moves.is_some() { took[i].push(draw) }
+                    took[3].extend(moves);
+                    self.cx.advance_clock(Duration::from_millis(400));
+                    self.raw(|w, _| w.refresh());
+                }
+            }
+            if took[1].is_empty() { continue }
+            let mid = |t: &mut Vec<Duration>| { t.sort(); t.get(t.len() / 2).map_or(0., |t| t.as_secs_f64() * 1000.) };
+            let [still, one, three, moves] = &mut took;
+            println!("{name}-{} at {part}: at rest {:.2} ms, a notch {:.2}, three {:.2}, a picture on its way {:.3}", self.tag, mid(still), mid(one), mid(three), mid(moves));
+        }
+        self.cx.update(|cx| cx.set_reduce_motion(true));
+        self.raw(|w, _| w.refresh());
+    }
     pub fn shot(&mut self, name: &str) {
         self.settle();
         if std::env::var_os("MOVES").is_some() {
@@ -180,6 +217,7 @@ impl Run {
                 for _ in 0..2 { let was = self.moved; if self.find(&n).is_some() { self.click(&n); self.settle() } if self.moved > was { println!("{} {:02} {n}", self.tag, self.moved) } }
             }
         }
+        if std::env::var_os("WHEEL_TIMES").is_some() { self.wheel_times(name) }
         if std::env::var_os("DRAW_TIMES").is_some() { let mut t: Vec<_> = (0..21).map(|_| self.draw_time()).collect(); t.sort(); println!("{name}-{}: a drawing takes {:.2} ms", self.tag, t[10].as_secs_f64() * 1000.) }
         let all = self.cx.capture_screenshot(self.win.into()).unwrap();
         // The windows and what lies over them, not the empty game round them.

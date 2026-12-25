@@ -21,6 +21,16 @@ pub(crate) const EVERY: Duration = Duration::from_millis(12);
 /// The first frame isn't the start itself, with nothing to be seen, but this far on.
 const AHEAD: Duration = Duration::from_millis(8);
 
+/// `WOKE_SLOW_MOVES=30` has all of them take 30 times as long, for the pictures of a test.
+fn slower() -> f32 {
+    static SLOWER: std::sync::LazyLock<f32> = std::sync::LazyLock::new(|| std::env::var("WOKE_SLOW_MOVES").ok().and_then(|v| v.parse().ok()).filter(|v| *v >= 1. && *v <= 100.).unwrap_or(1.));
+    *SLOWER
+}
+/// How much of a movement's own time went by since it began.
+pub(crate) fn gone(began: Instant, now: Instant) -> Duration {
+    now.saturating_duration_since(began).div_f32(slower())
+}
+
 #[derive(Clone, Copy)]
 enum Ease {
     By(fn(f32) -> f32),
@@ -92,7 +102,7 @@ impl Moving {
     /// How fast it slides, against the whole way in the whole time.
     pub(crate) fn slope(&self, now: Instant) -> f32 {
         let (Some(began), Some((_, takes, ease))) = (self.0.began.get(), self.0.slide) else { return 0. };
-        ease.slope((now.saturating_duration_since(began).as_secs_f32() / takes.as_secs_f32()).min(1.))
+        ease.slope((gone(began, now).as_secs_f32() / takes.as_secs_f32()).min(1.))
     }
     /// It comes from `from` to `to`, two places on one plane, and grows or shrinks sideways to it. For plain boxes.
     pub fn glide(self, from: Bounds<Pixels>, to: Bounds<Pixels>, takes: Duration, ease: fn(f32) -> f32) -> Moving {
@@ -109,11 +119,15 @@ impl Moving {
     pub fn fade(self, from: f32, to: f32, takes: Duration, ease: fn(f32) -> f32) -> Moving {
         self.with(|of| of.fade = Some((from, to, takes, ease)))
     }
+    /// How long it goes on.
+    pub fn lasts(&self) -> Duration {
+        self.takes().mul_f32(slower())
+    }
     fn takes(&self) -> Duration {
         self.0.slide.map_or(Duration::ZERO, |s| s.1).max(self.0.fade.map_or(Duration::ZERO, |f| f.2))
     }
     pub(crate) fn is_over(&self, now: Instant) -> bool {
-        self.0.began.get().is_some_and(|began| now.saturating_duration_since(began) >= self.takes())
+        self.0.began.get().is_some_and(|began| gone(began, now) >= self.takes())
     }
     /// It came to its end.
     pub fn done(&self, cx: &App) -> bool {
@@ -126,7 +140,7 @@ impl Moving {
             self.0.began.set(Some(began));
             began
         });
-        let gone = now.saturating_duration_since(began);
+        let gone = gone(began, now);
         let part = |takes: Duration, ease: Ease| {
             if gone >= takes { 1. } else { ease.at(gone.as_secs_f32() / takes.as_secs_f32()) }
         };

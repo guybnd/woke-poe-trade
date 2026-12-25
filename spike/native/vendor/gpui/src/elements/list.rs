@@ -948,7 +948,8 @@ impl StateInner {
     }
 
     fn top_now(&self) -> Pixels {
-        self.scroll_top(&self.logical_scroll_top())
+        // At its foot it counts from behind its last row.
+        self.scroll_top(&self.logical_scroll_top()).min(self.max_scroll_offset())
     }
 
     fn scroll_top(&self, logical_scroll_top: &ListOffset) -> Pixels {
@@ -1226,6 +1227,7 @@ impl StateInner {
                         let size = element.layout_as_root(available_item_space, window, cx);
                         above += size.height;
                         item_layouts.push_front(ItemLayout { index, element, size });
+                        rendered_focused_item |= item.contains_focused(window, cx);
                         size
                     } else if let ListItem::Measured { size, .. } = item {
                         *size
@@ -1328,9 +1330,12 @@ impl StateInner {
                 let mut item_origin = bounds.origin + Point::new(padding.left, padding.top);
                 item_origin.y -= layout_response.scroll_top.offset_in_item + layout_response.above;
                 for item in &mut layout_response.item_layouts {
+                    let (was, over) = (window.reach, self.over);
+                    (window.reach.top, window.reach.bottom) = (was.top + over.0, was.bottom + over.1);
                     window.with_content_mask(Some(ContentMask { bounds }), |window| {
                         item.element.prepaint_at(item_origin, window, cx);
                     });
+                    window.reach = was;
 
                     if let Some(autoscroll_bounds) = window.take_autoscroll()
                         && autoscroll
@@ -1641,7 +1646,7 @@ impl Element for List {
         });
         drop(borrowed);
         if glided.is_some() {
-            crate::wheel::settle(&of);
+            crate::wheel::settle(&of, window);
         }
         ListPrepaintState { hitbox, layout, bar, glided }
     }
@@ -1674,6 +1679,7 @@ impl Element for List {
             if phase == DispatchPhase::Bubble && hitbox_id.should_handle_scroll(window) {
                 accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
                 let (pixel_delta, glides) = crate::wheel::far(&accumulated_scroll_delta, height);
+                let glides = glides && crate::wheel::far(&event.delta, height).1;
                 crate::scroll_keys::moved();
                 let was = list_state.0.borrow().top_now();
                 list_state.0.borrow_mut().scroll(

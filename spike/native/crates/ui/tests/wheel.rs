@@ -259,3 +259,73 @@ fn a_window_that_scrolls_nothing_has_no_middle_button(cx: &mut TestAppContext) {
     r.button(true, MouseButton::Left, (50., 100.));
     assert_eq!(*r.pressed.borrow(), [2]);
 }
+
+struct Bars;
+impl gpui::ScrollBars for Bars {
+    fn width(&self) -> gpui::Pixels { px(8.) }
+    fn paint(&self, bar: gpui::Bounds<gpui::Pixels>, thumb: gpui::Bounds<gpui::Pixels>, _: bool, w: &mut Window) {
+        w.paint_quad(gpui::fill(bar, rgb(0x0000ff)));
+        w.with_thumb(|w| w.paint_quad(gpui::fill(thumb, rgb(0x00ff00))));
+    }
+}
+struct Barred(ListState, bool);
+impl Render for Barred {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let row = |i: usize| div().id(i).h(px(ROW)).flex_none();
+        let of = if self.1 { list(self.0.clone(), move |i, _, _| row(i).into_any_element()).size_full().into_any_element() } else { div().id("all").size_full().flex().flex_col().overflow_y_scroll().children((0..20).map(row)).into_any_element() };
+        gpui::with_scroll_bars(Rc::new(Bars), div().absolute().left(px(10.)).top(px(TOP)).w(px(100.)).h(px(HIGH)).child(of))
+    }
+}
+#[gpui::test]
+fn the_thumb_goes_along(cx: &mut TestAppContext) {
+    for long in [false, true] {
+        let (_, cx) = cx.add_window_view(|_, _| Barred(ListState::new(20, ListAlignment::Top, px(0.)).with_uniform_item_height(px(ROW)), long));
+        cx.run_until_parked();
+        cx.simulate_event(ScrollEvent { position: point(px(50.), px(150.)), delta: ScrollDelta::Lines(point(0., -3.)), ..Default::default() });
+        cx.run_until_parked();
+        let mut at = |ms: u64| cx.update(|w, cx| {
+            w.show_at(Duration::from_millis(ms), cx);
+            let z = w.scale_factor();
+            let find = |ink: gpui::Rgba| w.painted_quads().into_iter().find(|q| q.background.as_solid().map(Rgba::from) == Some(ink)).unwrap().bounds.origin.y.0 / z;
+            (find(rgb(0x0000ff)), find(rgb(0x00ff00)))
+        });
+        // 100 of 200 is half of the thumb's way, 100 long in 200.
+        assert_eq!((at(0), at(100), at(200)), ((TOP, TOP), (TOP, TOP + 25.), (TOP, TOP + 50.)), "{long}");
+    }
+}
+
+#[gpui::test]
+fn a_pan_ends_with_its_window_or_its_list(cx: &mut TestAppContext) {
+    let begins = |r: &mut Rig| {
+        r.mouse((50., 100.), None);
+        r.button(true, MouseButton::Middle, (50., 100.));
+        r.button(false, MouseButton::Middle, (50., 100.));
+        r.mouse((50., 200.), None);
+        r.wait(300);
+        assert!(r.moving());
+    };
+    let rests = |r: &mut Rig, why: &str| {
+        r.cx.run_until_parked();
+        let drawn = r.drawn.get();
+        r.wait(2000);
+        assert_eq!((r.drawn.get(), r.moving()), (drawn, false), "{why}");
+        // And a press is one again.
+        r.pressed.borrow_mut().clear();
+        r.button(true, MouseButton::Left, (50., 100.));
+        r.button(false, MouseButton::Left, (50., 100.));
+        assert_eq!(r.pressed.borrow().len(), 1, "{why}");
+    };
+    for kind in ALL {
+        let mut r = Rig::new(kind, ROWS, cx);
+        r.cx.update(|w, _| w.activate_window());
+        r.cx.run_until_parked();
+        begins(&mut r);
+        r.cx.deactivate_window();
+        rests(&mut r, "another window is in front");
+        r.cx.update(|w, _| w.activate_window());
+        r.cx.run_until_parked();
+        begins(&mut r);
+        r.view.update(r.cx, |v, cx| { v.kind = if kind == Kind::Uniform { Kind::Plain } else { Kind::Uniform }; cx.notify() });
+        rests(&mut r, "its list is gone");
+    }
+}

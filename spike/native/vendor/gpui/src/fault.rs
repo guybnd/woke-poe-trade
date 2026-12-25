@@ -62,6 +62,7 @@ struct Depths {
     layers: usize,
     moves: usize,
     heads: usize,
+    reach: crate::Edges<crate::Pixels>,
 }
 
 impl Window {
@@ -76,6 +77,7 @@ impl Window {
             layers: self.next_frame.scene.open_layers(),
             moves: self.next_frame.scene.groups.depth(),
             heads: self.fold_heads.len(),
+            reach: self.reach,
         }
     }
 
@@ -88,6 +90,8 @@ impl Window {
         self.element_opacity = was.opacity;
         self.next_frame.scene.groups.back_to(was.moves);
         self.fold_heads.truncate(was.heads);
+        self.reach = was.reach;
+        self.thumb = None;
         while self.next_frame.scene.open_layers() > was.layers {
             self.next_frame.scene.pop_layer();
         }

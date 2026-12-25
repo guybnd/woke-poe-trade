@@ -124,7 +124,8 @@ async function reach (p, area, find) {
     await p.act(`move ${Math.round(x + 6)} ${Math.round(y + h / 2)}`)
     await p.act(`wheel ${by}`)
     const moved = await p.wait(() => now() !== was, 400, 30)
-    await sleep(60)
+    // It glides there, and a press on its way stops it where it is seen.
+    await sleep(p.glides ?? 230)
     return moved
   }
   for (let i = 0; i < 80; i++) if (!await turnTo(1200)) break

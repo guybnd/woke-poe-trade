@@ -2600,6 +2600,7 @@ impl Window {
                     .update(&mut cx, |_, window, cx| {
                         window.active.set(active);
                         if !active {
+                            window.pan_ends(cx);
                             window.shut_tips();
                             window.pointer_away = false;
                         }
@@ -4311,6 +4312,7 @@ impl Window {
         let arena_scope = ElementArenaScope::enter(&cx.element_arena);
 
         if self.platform_window.prepare_frame() {
+            self.rendered_frame.kept.clear();
             self.refresh();
         }
         self.invalidate_entities();
@@ -4349,12 +4351,16 @@ impl Window {
                     AtlasKey::Image(_) => false,
                 });
                 self.sprite_atlas.take_glyphs_invalidated();
+                self.rendered_frame.kept.clear();
                 self.glyph_cache.clear();
                 self.last_atlas_scale_factor = scale_factor;
             } else if self.sprite_atlas.take_glyphs_invalidated() {
+                self.rendered_frame.kept.clear();
                 self.glyph_cache.clear();
             }
             self.draw_roots(cx);
+            self.folds_end();
+            self.pan_seen();
             crate::select::end(self);
             #[cfg(feature = "profiler")]
             {

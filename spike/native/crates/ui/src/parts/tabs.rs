@@ -94,9 +94,8 @@ impl Element for Page {
     fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, w: &mut Window, cx: &mut App) -> (LayoutId, ()) { (self.child.request_layout(w, cx), ()) }
     fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), w: &mut Window, cx: &mut App) { self.child.prepaint(w, cx); }
     fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, b: Bounds<Pixels>, _: &mut (), _: &mut (), w: &mut Window, cx: &mut App) {
-        let mut page = self.row.page.borrow_mut();
-        page.take_if(|m| m.done(cx) || cx.reduce_motion());
-        match &*page { Some(m) => w.with_moving_within(m, b, |w| self.child.paint(w, cx)), None => self.child.paint(w, cx) }
+        let page = { let mut page = self.row.page.borrow_mut(); page.take_if(|m| m.done(cx) || cx.reduce_motion()); page.clone() };
+        match page { Some(m) => w.with_moving_within(&m, b, |w| self.child.paint(w, cx)), None => self.child.paint(w, cx) }
     }
 }
 

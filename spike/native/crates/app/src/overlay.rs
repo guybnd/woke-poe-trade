@@ -1032,8 +1032,8 @@ impl Overlay {
     fn fades_out(&mut self, takes: Duration, cx: &mut Context<Self>) {
         if self.open.is_some() || self.active || cx.reduce_motion() { return }
         self.fades = Some(cx.spawn(async move |this, cx| {
-            // A frame or two go by before it begins.
-            cx.background_executor().timer(takes + Duration::from_millis(80)).await;
+            // A frame or two go by before it begins, and one without it comes after (`come_and_go`).
+            cx.background_executor().timer(takes + Duration::from_millis(120)).await;
             let _ = this.update(cx, |this, _| { this.fades = None; this.on_screen() });
         }));
     }

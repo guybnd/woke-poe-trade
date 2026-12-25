@@ -1,4 +1,5 @@
-// A made-up app for parts/last-gaps.mjs: a loot filter the game has an older version of, and the log of the keys.
+// A made-up app for parts/last-gaps.mjs: a loot filter the game has an older version of, the log of the keys, and a
+// window of Settings whose movements are a colour of their own.
 // `how` has it do one thing wrong.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -108,4 +109,59 @@ function log ({ how, where }) {
   return app
 }
 
-export default tell => (JSON.parse(fs.readFileSync(path.join(kept, 'apt-data/config.json'), 'utf8')).widgets.some(w => w.wmId === 90) ? filter : log)(tell)
+function moving ({ how, where, say }) {
+  const file = path.join(kept, 'apt-data/config.json'), config = () => JSON.parse(fs.readFileSync(file, 'utf8')), TOOL = `tool-${config().widgets.find(x => x.wmType === 'settings').wmId}`
+  const PAGES = ['Price check', 'Look & icon row', 'Hotkeys'], slower = Number(process.env.WOKE_SLOW_MOVES ?? 1)
+  let open = false, page = PAGES[0], on = true, at = 0, over = 0, frames = 0, a = {}, w = {}, late = null
+  const moves = (what, ms) => {
+    frames += 5
+    if (how === `${what}-jumps` || (!on && how !== `${what}-anyway`)) return
+    over = how === `${what}-goes-on` ? Infinity : Date.now() + ms * slower
+  }
+  function draw () {
+    a = {}; w = {}
+    if (!app.front) {
+      a[TOOL] = [600, 10, 30, 30]
+      if (open) {
+        Object.assign(a, { settings: [0, 0, 600, 360], close: [570, 5, 25, 25], list: [0, 50, 200, 300], main: [200, 50, 400, 300] })
+        PAGES.forEach((n, i) => { w[n] = [10, 60 + 30 * i, 100, 20] })
+        w[`page ${page}`] = [210, 60, 200, 20]
+        if (page === PAGES[1]) { Object.assign(a, { 'row Animations': [210, 100, 380, 30], switch: [500, 105, 40, 20] }); w[`= ${on ? 'On' : 'Off'}`] = [400, 105, 40, 16] }
+      }
+    }
+    where(a, w)
+  }
+  const app = {
+    front: true, overlay: true,
+    picture: () => (Date.now() < over ? [200, 0, Math.floor(Math.random() * 2) * 90] : [10, 40 + at / 3 % 200, 20 + 60 * PAGES.indexOf(page) + (open ? 9 : 0)]),
+    heard (what, rest) {
+      const spot = rest.split(' ').map(Number), scroll = (what, by) => { if (page !== PAGES[0] || how === 'stuck') return; const was = at; at = Math.min(300, Math.max(0, at + by)); if (at !== was) moves(what, 200) }
+      if (what === 'key' && rest === 'Shift+Space') app.front = !app.front
+      if (what === 'key' && rest === 'PageDown') scroll('page-down', 150)
+      if (what === 'wheel') scroll('wheel', -spot[0])
+      if (what === 'click') {
+        const to = PAGES.find((_, i) => hit(spot, [10, 60 + 30 * i, 100, 20]))
+        if (!open && hit(spot, a[TOOL])) { open = true; moves('window', 120) } else if (open && hit(spot, a.close)) open = false
+        else if (hit(spot, a.switch)) { on = !on; if (how !== 'unsaved') fs.writeFileSync(file, JSON.stringify({ ...config(), animations: on })) } else if (open && to) {
+          const go = () => { page = to; at = 0; moves('page', 150); draw() }
+          // One that takes no click before it is there.
+          if (how === 'deaf' && Date.now() < over) { clearTimeout(late); late = setTimeout(go, over - Date.now()) } else go()
+        }
+      }
+      draw()
+    }
+  }
+  if (process.env.WOKE_WAKES) {
+    // A minute of its own takes no more than this.
+    setInterval(() => {
+      if (how === 'draws-on' && at) frames += 60
+      if (how === 'draws-shut' && !open) frames += 3
+      say(`wakes in 60 s: 16 ms, by cycles 4.0 (app 16/4.0); ${frames ? `frame drawn: overlay ${frames}` : 'nothing woke'}`)
+      frames = 0
+    }, 1500)
+  }
+  setTimeout(draw, 20)
+  return app
+}
+
+export default tell => (process.env.WOKE_SLOW_MOVES || process.env.WOKE_WAKES ? moving : JSON.parse(fs.readFileSync(path.join(kept, 'apt-data/config.json'), 'utf8')).widgets.some(w => w.wmId === 90) ? filter : log)(tell)

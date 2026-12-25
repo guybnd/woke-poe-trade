@@ -14,7 +14,10 @@ const WRONG = {
     ['always', /there is no Reload now/], ['in-map', /told nothing/], ['no-reload', /card has Reload now/], ['twice', /tells the game, once/], ['stays', /is gone then/],
     ['warns-always', /warns of nothing yet/], ['no-warning', /does otherwise with it/], ['saves-itself', /./], ['dead', /Save writes it/], ['untold', /and tells the game, once/]
   ],
-  'app-log/other-program': [['deaf', /of the other program, once/], ['names-letters', /not which letters/], ['on-disk', /no file has/], ['bare-on-disk', /no file has/], ['hears-always', /hears nothing there/]]
+  'app-log/other-program': [['deaf', /of the other program, once/], ['names-letters', /not which letters/], ['on-disk', /no file has/], ['bare-on-disk', /no file has/], ['hears-always', /hears nothing there/]],
+  movement: [['window-jumps', /comes into place/], ['window-goes-on', /stands still/], ['page-jumps', /slides in/], ['deaf', /while it is still on its way/], ['window-anyway', /off, the window/], ['page-anyway', /off, a page/], ['unsaved', /is saved/]],
+  'smooth-scrolling': [['wheel-jumps', /the wheel glides/], ['page-down-jumps', /Page Down glides/], ['wheel-anyway', /off, the wheel/], ['page-down-anyway', /off, Page Down/], ['stuck', /the wheel scrolls/]],
+  'movement/rests': [['draws-on', /nothing more is drawn/], ['draws-shut', /with all shut/], ['stuck', /the page scrolls/]]
 }
 describe('what the other parts leave out', { concurrency: 4 }, () => {
   for (const [id, all] of Object.entries(WRONG)) {

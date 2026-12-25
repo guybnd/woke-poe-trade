@@ -89,7 +89,7 @@ pub fn come_and_go(id: &'static str, all: Vec<Part>, w: &mut Window, cx: &mut Ap
         if x.going.is_none() && here.contains(&x.n) { under = Some(x.n); old.push(x); continue }
         // Back before it was gone: it comes anew.
         if here.contains(&x.n) { continue }
-        if x.going.is_none() { let Some(how) = x.how else { continue }; x.going = Some((how(), now)) }
+        if x.going.is_none() { let Some(how) = x.how else { continue }; let m = how(); drawn_out(m.clone(), w, cx); x.going = Some((m, now)) }
         gone.push((under, x));
     }
     let mut ghosts = |at: Option<u64>, out: &mut Vec<AnyElement>, next: &mut Vec<Was>| for (_, x) in gone.extract_if(.., |g| g.0 == at) {
@@ -109,6 +109,17 @@ pub fn come_and_go(id: &'static str, all: Vec<Part>, w: &mut Window, cx: &mut Ap
     }
     kept.borrow_mut().0 = next;
     out
+}
+
+/// Drawn once more when it's over: the last picture would hold on to all that went, pictures and words.
+fn drawn_out(m: Moving, w: &mut Window, cx: &mut App) {
+    let view = w.current_view();
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(m.lasts() + ms(20)).await;
+        // Its first frame may have been a little late.
+        for _ in 0..15 { if cx.update(|cx| m.done(cx)) { break } cx.background_executor().timer(ms(20)).await }
+        cx.update(|cx| cx.notify(view));
+    }).detach();
 }
 
 /// The same thing in a movement, laid out as if it weren't.

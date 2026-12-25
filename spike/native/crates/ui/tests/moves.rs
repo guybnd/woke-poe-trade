@@ -197,3 +197,89 @@ fn a_part_that_opens_glides_and_so_does_what_is_under_it(cx: &mut TestAppContext
     set(&mut r, (false, false));
     assert_eq!((r.one(0xffff00).1, r.moving()), (40., false));
 }
+
+/// A head, what it opens, and lines under it, in a box that scrolls and is as high as what is in it, up to 300. Under that one more.
+struct Tall(Rc<RefCell<(bool, f32, usize)>>, bool);
+const UNDER: u32 = 0x204000;
+impl Render for Tall {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        use moves::Folds as _;
+        let (open, tall, lines) = *self.0.borrow();
+        let line = |ink: u32, tall: f32| div().flex_none().w(px(80.)).h(px(tall)).bg(rgb(ink));
+        let part = div().flex_none().flex().flex_col().child(line(0x00aa00, 20.).id("head").folds(open)).children(open.then(|| line(RED, tall)));
+        let inside = div().flex_none().flex().flex_col().child(part).children((0..lines).map(|i| line(UNDER + i as u32, 20.)));
+        let inside = if self.1 { inside.id("all").max_h(px(300.)).overflow_y_scroll().into_any_element() } else { inside.into_any_element() };
+        div().size_full().flex().flex_col().child(inside).child(line(0x00ffff, 10.))
+    }
+}
+fn tall(scrolls: bool, of: (bool, f32, usize), cx: &mut TestAppContext) -> (Rc<RefCell<(bool, f32, usize)>>, gpui::Entity<Tall>, Rig<'_>) {
+    let of = Rc::new(RefCell::new(of));
+    let given = of.clone();
+    let (view, cx) = cx.add_window_view(|_, _| Tall(given, scrolls));
+    cx.run_until_parked();
+    let r = Rig { of: Rc::default(), view: cx.update(|_, cx| gpui::AppContext::new(cx, |_| View(Rc::default()))), cx };
+    (of, view, r)
+}
+#[gpui::test]
+fn a_tall_part_that_opens_leaves_no_hole(cx: &mut TestAppContext) {
+    let (of, view, mut r) = tall(true, (false, 400., 40), cx);
+    of.borrow_mut().0 = true;
+    view.update(r.cx, |_, cx| cx.notify());
+    r.cx.run_until_parked();
+    // All from the head's foot down to the box's own is covered, all the way.
+    for ms in [0, 20, 60, 100, 125, 140] {
+        r.at(ms);
+        let mut all: Vec<(f32, f32)> = r.cx.update(|w, _| { let z = w.scale_factor(); w.painted_quads().into_iter().filter(|q| q.background.as_solid().is_some_and(|c| { let c = Rgba::from(c); c.g < 0.5 })).map(|q| {
+            let (top, foot, from) = (q.bounds.origin.y.0, q.bounds.origin.y.0 + q.bounds.size.height.0, q.content_mask.bounds.origin.y.0);
+            (top.max(from) / z, foot.min(from + q.content_mask.bounds.size.height.0) / z)
+        }).filter(|(top, foot)| top < foot).collect() });
+        all.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let reached = all.iter().fold(20., |at: f32, (top, foot)| if *top <= at + 1. { at.max(*foot) } else { at });
+        assert!((reached - 300.).abs() <= 1., "a hole at {ms}: {reached} {all:?}");
+    }
+    assert!(!r.moving());
+}
+#[gpui::test]
+fn what_is_under_a_box_that_grows_goes_along(cx: &mut TestAppContext) {
+    // With one that scrolls but is as high as what is in it, and with none at all.
+    for scrolls in [true, false] {
+        let (of, view, mut r) = tall(scrolls, (false, 60., 2), cx);
+        let set = |r: &mut Rig, open: bool| { of.borrow_mut().0 = open; view.update(r.cx, |_, cx| cx.notify()); r.cx.run_until_parked(); r.at(0) };
+        assert_eq!(r.one(0x00ffff).1, 60.);
+        for _ in 0..3 {
+            set(&mut r, true);
+            let (inside, under) = (r.one(UNDER).1, r.one(0x00ffff).1);
+            assert!(inside < 50. && under < 90. && (under - inside - 40.).abs() <= 1. && r.moving(), "{scrolls}: {inside} {under}");
+            // Another draw on the way goes on with both.
+            r.cx.executor().advance_clock(Duration::from_millis(40));
+            set(&mut r, true);
+            let (inside, under) = (r.one(UNDER).1, r.one(0x00ffff).1);
+            assert!(inside > 50. && inside < 80. && (under - inside - 40.).abs() <= 1., "{scrolls}: {inside} {under}");
+            r.at(140);
+            assert_eq!((r.one(UNDER).1, r.one(0x00ffff).1, r.moving()), (80., 120., false), "{scrolls}");
+            r.cx.executor().advance_clock(Duration::from_millis(300));
+            set(&mut r, false);
+            assert!(r.one(0x00ffff).1 > 90., "{scrolls}");
+            r.at(140);
+            assert_eq!((r.one(UNDER).1, r.one(0x00ffff).1), (20., 60.), "{scrolls}");
+            r.cx.executor().advance_clock(Duration::from_millis(300));
+        }
+    }
+}
+#[gpui::test]
+fn what_faded_is_let_go(cx: &mut TestAppContext) {
+    let mut r = Rig::new(cx);
+    r.set(|s| s.red = true);
+    r.cx.executor().advance_clock(Duration::from_millis(300));
+    r.set(|_| ());
+    r.set(|s| s.red = false);
+    assert_eq!(r.quads(RED).len(), 1);
+    // By itself: nobody draws the window again.
+    r.cx.executor().advance_clock(Duration::from_millis(400));
+    r.cx.run_until_parked();
+    assert!(r.quads(RED).is_empty() && !r.moving());
+    let drawn = r.of.borrow().drawn.get();
+    r.cx.executor().advance_clock(Duration::from_millis(5000));
+    r.cx.run_until_parked();
+    assert_eq!(r.of.borrow().drawn.get(), drawn, "and then it rests");
+}

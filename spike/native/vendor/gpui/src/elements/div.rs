@@ -2541,11 +2541,20 @@ impl Interactivity {
                                 window.tips_scrolled(cx);
                             }
                             self.glided = self.scroll_offset.as_ref().and_then(|o| crate::wheel::glided(&crate::scroll_keys::Of::of(o), window, cx));
+                            let glides = self.glided.is_some();
+                            if self.scroll_offset.is_some()
+                                && let Some(element_state) = element_state.as_mut()
+                            {
+                                let under = element_state.grown.see(self.content_size.height, bounds.size.height, cx);
+                                self.glided = crate::wheel::roomier(self.glided.take(), under);
+                            }
                             let result = window.with_element_opacity(style.opacity, |window| {
                                 let _told = crate::cut_off::told(self.tooltip_builder.is_some());
                                 let glided = self.glided.take();
                                 let result = window.reaching(glided.as_ref(), |window| f(&style, scroll_offset, hitbox, window, cx));
-                                self.glided = glided;
+                                // It was sent to one of its rows meanwhile: that is where it is.
+                                let elsewhere = glides && self.scroll_offset.as_ref().is_some_and(|o| crate::wheel::glided(&crate::scroll_keys::Of::of(o), window, cx).is_none());
+                                self.glided = glided.filter(|_| !elsewhere);
                                 result
                             });
                             if let Some(element_state) = element_state.as_mut()
@@ -3871,6 +3880,7 @@ pub struct InteractiveElementState {
     scrolled_to: Option<Point<Pixels>>,
     long_press_tooltip_active: Option<Rc<Cell<bool>>>,
     bar: crate::bars::BarState,
+    grown: crate::folds::Grown,
 }
 
 impl InteractiveElementState {
@@ -4606,7 +4616,7 @@ impl ScrollHandle {
     /// to where it was scrolled. From its top; for one that draws only those.
     pub fn in_reach(&self, cx: &App) -> (Pixels, Pixels) {
         let state = self.0.borrow();
-        let left = crate::wheel::left(&crate::scroll_keys::Of::of(&state.offset), cx).y;
+        let left = crate::wheel::left(&crate::scroll_keys::Of::of(&state.offset), None, cx).y;
         let top = -state.offset.borrow().y;
         (top - left.max(px(0.)), top + state.bounds.size.height + (-left).max(px(0.)))
     }

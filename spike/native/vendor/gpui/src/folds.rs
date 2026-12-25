@@ -50,6 +50,8 @@ pub(crate) struct Head {
     level: usize,
     high: [f32; FAR],
     turned: Option<(Duration, fn(f32) -> f32)>,
+    /// The last box around it so far: what was painted in it, and what could be seen of it.
+    within: Option<(Range<usize>, Bounds<Pixels>)>,
     found: Option<(Glide, Bounds<Pixels>, Range<usize>)>,
 }
 /// One that glides, in the finished picture. In the screen's pixels.
@@ -68,6 +70,33 @@ pub(crate) struct Fold {
 }
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Part { New, Inside, Around, Under }
+
+/// What a box that scrolls knows of all that is in it: when that got higher, what lay at its foot may be pushed out
+/// under it, and is seen on its way there.
+#[derive(Default)]
+pub(crate) struct Grown {
+    high: Option<Pixels>,
+    by: Option<(Pixels, gpui_scheduler::Instant)>,
+}
+impl Grown {
+    /// So much more under its foot is worth drawing now.
+    pub fn see(&mut self, high: Pixels, seen: Pixels, cx: &App) -> Pixels {
+        let more = self.high.replace(high).map_or(px(0.), |was| high - was);
+        if cx.reduce_motion() {
+            self.by = None;
+            return px(0.);
+        }
+        let now = cx.background_executor().now();
+        self.by.take_if(|(_, since)| crate::moves::gone(*since, now) > PUSHED);
+        if more >= px(1.) {
+            let had = self.by.map_or(px(0.), |b| b.0);
+            self.by = Some(((had + more).min(seen), now));
+        }
+        self.by.map_or(px(0.), |b| b.0)
+    }
+}
+/// A little longer than any of them glides.
+const PUSHED: Duration = Duration::from_millis(200);
 
 impl Fold {
     pub fn way(&self) -> &Moving {
@@ -141,7 +170,7 @@ impl Window {
         };
         let turned = turned.then_some((takes, ease));
         let at = self.next_frame.scene.len();
-        self.fold_heads.push(Head { was, own: true, at, foot: bounds.bottom(), level: 0, high: [0.; FAR], turned, found: None });
+        self.fold_heads.push(Head { was, own: true, at, foot: bounds.bottom(), level: 0, high: [0.; FAR], turned, within: None, found: None });
     }
     /// A box is about to paint what is in it.
     pub(crate) fn boxes_begin(&self) -> (usize, usize) {
@@ -152,7 +181,7 @@ impl Window {
         if self.fold_heads.len() <= heads {
             return;
         }
-        let (end, scale) = (self.next_frame.scene.len(), self.scale_factor());
+        let end = self.next_frame.scene.len();
         let seen = self.content_mask().bounds;
         let mut at = heads;
         while let Some(head) = self.fold_heads.get_mut(at) {
@@ -161,11 +190,14 @@ impl Window {
                 continue;
             }
             let (level, high) = (head.level, f32::from(bounds.size.height));
+            head.within = Some((begun..end, seen));
             head.high[level] = high;
             head.level += 1;
             let mut was = head.was.borrow_mut();
             let by = if level < was.known { high - was.high[level] } else { 0. };
-            let mut last = scrolls.is_some() || head.level == FAR;
+            // One that scrolls may get higher itself, with those around it.
+            let goes_on = head.turned.is_none() && was.glide.as_ref().is_some_and(|g| g.last > level && g.last < FAR);
+            let mut last = scrolls.is_some() && by.abs() < 1. && !goes_on || head.level == FAR;
             let glides = |by: f32, level, takes, ease| Glide { way: Moving::new().slide(point(px(0.), px(-by)), takes, ease), comes: Moving::new().fade(0., 1., takes, crate::evenly), level, by, last: FAR };
             if head.found.is_some() {
                 last |= match head.turned { Some(_) => by.abs() < 1., None => was.glide.as_ref().is_some_and(|g| g.last == level) };
@@ -178,13 +210,17 @@ impl Window {
             } else if let Some(glide) = was.glide.as_ref().filter(|g| g.level == level) {
                 head.found = Some((glide.clone(), bounds, begun..end));
             }
+            let all = scrolls.map(f32::from);
+            let had = was.all;
+            if all.is_some() {
+                was.all = all;
+            }
             if !last {
                 at += 1;
                 continue;
             }
-            let all = scrolls.map(f32::from);
             if head.found.is_none() {
-                let by = all.zip(was.all).map_or(0., |(all, was)| all - was);
+                let by = all.zip(had).map_or(0., |(all, was)| all - was);
                 if let Some((takes, ease)) = head.turned.filter(|_| by.abs() >= 1.) {
                     was.glide = Some(glides(by, ROWS, takes, ease));
                 }
@@ -195,25 +231,38 @@ impl Window {
                     head.found = Some((glide.clone(), rows, head.at..head.at));
                 }
             }
-            if all.is_some() {
-                was.all = all;
-            }
-            (was.high, was.known) = (head.high, head.level);
-            if head.turned.is_some() && let Some(g) = &mut was.glide {
-                g.last = level;
-            }
             drop(was);
             let head = self.fold_heads.remove(at);
-            let Some((glide, is, inside)) = head.found else { continue };
+            self.head_ends(head);
+        }
+    }
+    /// All is painted: a head with only a few boxes around it, and none that scrolls, has seen all of them.
+    pub(crate) fn folds_end(&mut self) {
+        for head in std::mem::take(&mut self.fold_heads) {
+            self.head_ends(head);
+        }
+    }
+    fn head_ends(&mut self, head: Head) {
+        let Some((all, seen)) = head.within.clone() else { return };
+        let scale = self.scale_factor();
+        {
+            let mut was = head.was.borrow_mut();
+            (was.high, was.known) = (head.high, head.level);
+            if head.turned.is_some() && let Some(g) = &mut was.glide {
+                g.last = head.level - 1;
+            }
+        }
+        {
+            let Some((glide, is, inside)) = head.found else { return };
             let is = is.scale(scale);
             let folds = &mut self.next_frame.scene.folds;
             // Two heads of one box: the first has it.
             if folds.iter().any(|f| f.is == is) {
-                continue;
+                return;
             }
             folds.push(Fold {
                 way: glide.way, comes: glide.comes, by: glide.by * scale, head: f32::from(head.foot) * scale,
-                is, inside, rows: glide.level == ROWS, all: begun..end, seen: seen.scale(scale),
+                is, inside, rows: glide.level == ROWS, all, seen: seen.scale(scale),
             });
         }
     }
