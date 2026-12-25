@@ -256,11 +256,17 @@ impl Panel {
         let Some(market) = &self.market else { return };
         let (book, kit) = (market.prices.book(), self.kit.clone());
         let mine = cx.try_global::<super::ties::Ties>().map(|t| t.bosses.clone()).unwrap_or_default();
-        if book.is_empty() { return }
+        if book.is_empty() { self.maps.nightmare = None; return cx.notify() }
+        let of = book.league.clone();
         let done = cx.background_spawn(async move { nightmare::facts(&book, kit.maps.vaults(), &mine) });
         cx.spawn(async move |this, cx| {
             let facts = done.await;
-            let _ = this.update(cx, |this, cx| { this.maps.nightmare = Some(Rc::new(facts)); cx.notify() });
+            let _ = this.update(cx, |this, cx| {
+                // Another league was picked meanwhile.
+                if this.market.as_ref().is_none_or(|m| m.prices.book().league != of) { return }
+                this.maps.nightmare = Some(Rc::new(facts));
+                cx.notify();
+            });
         }).detach();
     }
 
@@ -324,9 +330,9 @@ impl Panel {
             }
         };
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-            div().placed("map-menu").occlude().min_w(px(120.)).p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.))
-                .shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG)
-                .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.menu = None; cx.notify() })).children(lines))).with_priority(10).into_any_element())
+            woke_ui::widgets::on_sheet(div().placed("map-menu").occlude().min_w(px(120.)).p(px(4.)).flex().flex_col()
+                .body(MD).text_color(FG)
+                .children(lines)).on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.menu = None; cx.notify() })))).with_priority(10).into_any_element())
     }
 
     /// For off-screen drawing: a click on one part of a strip, `not=Extra Lightning`.

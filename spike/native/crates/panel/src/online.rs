@@ -59,6 +59,8 @@ impl Panel {
         if open { cx.notify() }
         open
     }
+    #[cfg(test)]
+    pub(crate) fn search_in(&mut self, league: &str, cx: &mut Context<Self>) { self.set_trade(cx, |t| t.league = league.into()) }
     fn set_trade(&mut self, cx: &mut Context<Self>, set: impl FnOnce(&mut TradeOptions)) {
         let trade = &mut self.preset_mut().filters.trade;
         let was = trade.clone();
@@ -74,7 +76,7 @@ impl Panel {
         type Set = Box<dyn Fn(&mut TradeOptions)>;
         let pick = |id: SharedString, mark: char, on: bool, word: SharedString, set: Set, cx: &mut Context<Self>| {
             div().placed(id).flex().items_center().gap(px(5.)).h(look::tall(22.)).cursor_pointer().whitespace_nowrap().text_color(if on { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
-                .child(icon(mark, px(12.))).child(word).on_click(cx.listener(move |this, _, _, cx| this.set_trade(cx, |t| set(t)))).into_any_element()
+                .child(icon(mark, px(12.))).children(woke_ui::places::word(|| word.to_string())).child(word).on_click(cx.listener(move |this, _, _, cx| this.set_trade(cx, |t| set(t)))).into_any_element()
         };
         let radio = |on: bool| if on { '\u{f058}' } else { '\u{f111}' };
         let toggle = |on: bool| if on { '\u{f205}' } else { '\u{f204}' };
@@ -106,10 +108,7 @@ impl Panel {
             }
         }
         Some(deferred(anchored().position(o.at).snap_to_window_with_margin(px(8.)).child(
-            div().placed("online-menu").occlude().p(px(8.)).flex().gap(px(32.)).body(MD)
-                .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
-                .on_hover(cx.listener(|this, on: &bool, _, cx| { this.who_hover.menu = *on; if !on { this.leave_online(cx) } }))
-                .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.shut_online(cx); }))
-                .child(div().flex().flex_col().gap(px(4.)).children(left)).child(div().flex().flex_col().gap(px(4.)).children(right)))).with_priority(10).into_any_element())
+            woke_ui::widgets::on_sheet(div().placed("online-menu").occlude().p(px(8.)).flex().gap(px(32.)).body(MD)
+                .child(div().flex().flex_col().gap(px(4.)).children(left)).child(div().flex().flex_col().gap(px(4.)).children(right))).id("online-sheet").on_hover(cx.listener(|this, on: &bool, _, cx| { this.who_hover.menu = *on; if !on { this.leave_online(cx) } })).on_mouse_down_out(cx.listener(|this, _, _, cx| { this.shut_online(cx); })))).with_priority(10).into_any_element())
     }
 }

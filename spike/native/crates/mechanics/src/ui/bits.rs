@@ -6,7 +6,7 @@ use woke_dock::glyph;
 use woke_net::prices::units::Rates;
 use woke_ui::parts::item::{self, Is, Named};
 use woke_ui::parts::look::*;
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::places::Placed as _;
 use woke_ui::widgets::{item_picture, tip};
 
@@ -19,7 +19,7 @@ const COINS: char = '\u{f51e}';
 #[derive(Clone, Copy)]
 pub struct Money { pub rates: Rates, pub poe2: bool }
 impl Money {
-    fn text(self, id: impl Into<ElementId>, words: String) -> Stateful<Div> { div().placed(id).flex().flex_none().justify_end().num(MD).child(price_text(&words, MD.into(), self.poe2)) }
+    fn text(self, id: impl Into<ElementId>, words: String) -> Stateful<Div> { div().placed(id).flex().flex_none().justify_end().num(MD).child(window_price(&words, MD.into(), self.poe2)) }
     pub fn show(self, id: impl Into<ElementId>, chaos: f64) -> Stateful<Div> { self.text(id, self.rates.price(chaos)) }
     /// One that trades by the stack: "1 div / 12,000".
     pub fn each(self, id: impl Into<ElementId>, chaos: f64) -> Stateful<Div> { self.text(id, self.rates.unit_price(chaos)) }

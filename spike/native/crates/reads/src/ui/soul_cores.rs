@@ -14,11 +14,11 @@ use woke_ui::parts::item::{Named, art, names};
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
 use woke_ui::parts::popup::Popups;
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{chip, chip_button, empty_with, sign, skeleton};
-use woke_ui::parts::table::{Col, Rows, Sort, Table, heads, one_line};
+use woke_ui::parts::table::{Col, Rows, Sort, Table, one_line};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::tip;
@@ -76,7 +76,7 @@ impl SoulCoresWindow {
         div().flex().flex_none().items_center().gap(px(6.)).px(PAD).py(px(6.)).border_b_1().border_color(LINE)
             .child(div().flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(cores))
             .child(div().flex_1().min_w(px(80.)).max_w(px(160.)).child(search(&self.typed, 0., w, cx)))
-            .child(chip_button("pays-only", pays).child(icon('\u{f51e}', XS)).child("Pays only").tooltip(tip("Only skills whose average result sells for more than the core and the clean gem")).on_click(move |_, _, _| of.act(Do::PaysOnly(!pays))))
+            .child(chip_button("pays-only", pays).min_h(woke_ui::look::row_height()).child(icon('\u{f51e}', XS)).child("Pays only").tooltip(tip("Only skills whose average result sells for more than the core and the clean gem")).on_click(move |_, _, _| of.act(Do::PaysOnly(!pays))))
             .child(div().flex_1()).child(info("about", &about()))
     }
     fn lines(&self, s: &State, list: Vec<Ranked>) -> Vec<Line> {
@@ -121,7 +121,7 @@ impl SoulCoresWindow {
                     right(div()).text_color(DIM).child(percent(r.result.bad_chance())).into_any_element(),
                     right(div()).children(r.result.profit_chance.map(percent)).into_any_element(),
                     right(div()).child(price("average", &state.rates, Some(r.result.average), MD, NO_PRICE)).into_any_element(),
-                    match r.result.profit { Some(p) => right(div()).text_color(if p > 0. { UP } else if p < 0. { DOWN } else { FG }).child(price_text(&signed(p, |v| state.rates.price(v)), MD.into(), false)), None => right(div()).child(price("vs", &state.rates, None, MD, NO_PRICE)) }.into_any_element(),
+                    match r.result.profit { Some(p) => right(div()).text_color(if p > 0. { UP } else if p < 0. { DOWN } else { FG }).child(window_price(&signed(p, |v| state.rates.price(v)), MD.into(), false)), None => right(div()).child(price("vs", &state.rates, None, MD, NO_PRICE)) }.into_any_element(),
                 ]).when(lit, |d| d.bg(Rgba { a: 0.08, ..ACCENT })).into_any_element()
             }
             Line::Roll(r, one) => {
@@ -144,7 +144,7 @@ impl SoulCoresWindow {
                 .child(word("bad-rolls", format!("{} bad", all.len()), format!("{} chance of one of these", percent(*chance))).text_color(DIM))
                 .children(all.iter().map(|r| support(r, &popups).flex().flex_none().items_center().h(tall(18.)).px(px(5.)).border_1().rounded(px(2.)).border_color(Rgba { a: 0.45, ..DOWN }).bg(Rgba { a: 0.08, ..DOWN }).text_color(c(0xdf9f8e)).child(r.support.clone()))).into_any_element(),
         }).tall(move |i| high[i]).skip(move |i| !gems[i]).open(on(move |i: usize, _, cx| if let Line::Gem(r) = &lines[i] { let skill = r.skill.clone(); let _ = me.update(cx, |this, cx| this.toggle(&skill, cx)); }));
-        div().relative().flex().flex_col().flex_1().min_h_0().child(mark).child(heads(&cols, Sort { by: "", down: true }, on(|_, _, _| ()))).child(self.table.rows("soul-gems", &cols, rows, w, cx)).into_any_element()
+        div().relative().flex().flex_col().flex_1().min_h_0().child(mark).child(self.table.heads(&cols, Sort { by: "", down: true }, on(|_, _, _| ()))).child(self.table.rows("soul-gems", &cols, rows, w, cx)).into_any_element()
     }
 }
 fn support(r: &Roll, popups: &Entity<Popups>) -> gpui::Stateful<gpui::Div> { names(div().placed(SharedString::from(format!("support-{}", r.support))), Named::new(format!("{} Support", r.support)), popups, Vec::new) }

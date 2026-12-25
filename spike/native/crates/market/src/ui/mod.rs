@@ -15,7 +15,7 @@ pub use market::{MarketIcon, MarketWindow};
 use gpui::{AnyElement, App, Div, Rgba, SharedString, Stateful, div, prelude::*, px};
 use woke_net::prices::units::Rates;
 use woke_ui::parts::look::*;
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::states::chip;
 use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::{picture, tip};
@@ -33,7 +33,7 @@ fn price(id: impl Into<gpui::ElementId>, chaos: Option<f64>, thin: bool, rates: 
 fn price_as(id: impl Into<gpui::ElementId>, text: Option<String>, thin: Option<String>, poe2: bool) -> Stateful<Div> {
     let d = div().placed(id).flex().flex_none().items_center();
     let Some(t) = text else { return d.text_color(FAINT).children(word(|| "—")).child("—").tooltip(tip(NO_PRICE)) };
-    d.children(word(|| t.clone())).child(price_text(&grouped(&t), f32::from(MD), poe2)).when_some(thin, |d, says| d.child(div().ml(px(2.)).num(SM).bold().text_color(WARN).child("!")).tooltip(tip(says)))
+    d.children(word(|| t.clone())).child(window_price(&grouped(&t), f32::from(MD), poe2)).when_some(thin, |d, says| d.child(div().ml(px(2.)).num(SM).bold().text_color(WARN).child("!")).tooltip(tip(says)))
 }
 /// "12,500 c": its thousands apart, as every price reads.
 fn grouped(price: &str) -> String { price.split_once(' ').filter(|p| !p.1.contains(' ')).map_or_else(|| price.into(), |(n, unit)| format!("{} {unit}", woke_net::prices::units::group_amount(n))) }

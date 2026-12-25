@@ -26,6 +26,8 @@ pub const LOWER: Rgba = c(0x5eb0f2);
 pub const INFO: Rgba = c(0x7fb5d6);
 
 pub const PANEL_SOLID: Rgba = c(0x0a0806);
+/// The ground of what opens over a window: a hair off `PANEL_SOLID`, so that "Panel opacity" leaves it solid and its words readable.
+pub const POPUP: Rgba = c(0x0a0807);
 pub const TIP_BG: Rgba = ca(0x0a0806, 0.97);
 pub const FRAME: Rgba = c(0x6b5636);
 pub const FRAME_HI: Rgba = c(0xa8884f);
@@ -104,6 +106,11 @@ pub trait Type: Styled + Sized {
     /// Inter with even-width digits: numbers, tables, anything under 13px.
     fn num(self, size: Pixels) -> Self {
         self.font_family(NUM).font_features(TABULAR.clone()).text_size(size)
+    }
+    /// Every letter so much further from the next, in ems (the page's `letter-spacing`). Numbers and
+    /// key caps in it (`num`) stand as they do.
+    fn spaced(self, em: f32) -> Self {
+        self.font_features(FontFeatures::default().with_letter_spacing(em))
     }
     fn body(self, size: Pixels) -> Self {
         self.font_family(BODY).font_weight(FontWeight::NORMAL).text_size(size)

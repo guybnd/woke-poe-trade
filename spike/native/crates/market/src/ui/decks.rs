@@ -20,9 +20,8 @@ use woke_ui::parts::item::{self, Named, names, tipped};
 use woke_ui::parts::popup::Popups;
 use woke_ui::parts::profit::{Ask, Profit, said};
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{empty_with, sign as big_sign, skeleton};
-use woke_ui::parts::table::{Col, Rows, Sort, Table, heads, one_line};
+use woke_ui::parts::table::{Col, Rows, Sort, Table, one_line};
 use woke_ui::parts::tabs::{tab, tabs};
 use woke_ui::parts::tiles::{Tile, cells};
 use woke_ui::parts::{On, on};
@@ -38,7 +37,7 @@ const IN_CARD: usize = 8;
 fn card(name: &str) -> Named { Named::new(name.to_string()).kind(Some("DivinationCard")) }
 fn deck_art() -> AnyElement { item::art(&Named::new("Stacked Deck"), 28., CARD) }
 fn tone(n: Option<f64>) -> Rgba { match n { None => FG, Some(n) if n >= 0. => UP, _ => DOWN } }
-fn text(t: &str, size: gpui::Pixels) -> Div { price_text(t, f32::from(size), false).children(word(|| t.to_string())) }
+fn text(t: &str, size: gpui::Pixels) -> Div { window_price(t, f32::from(size), false).children(word(|| t.to_string())) }
 fn result(n: Option<f64>, rates: &Rates) -> String { n.map_or("—".into(), |n| signed(n, |c| rates.price(c))) }
 /// "Thu 25 Dec 14:05".
 fn when(at: i64) -> String {
@@ -257,7 +256,7 @@ impl DecksWindow {
         }).key(move |i| keys.rows[i].id.to_string().into()).open(on(move |i: usize, _: &mut Window, cx: &mut App| { f.act(Do::Open(Some(ids.rows[i].id.clone()))); let _ = me.update(cx, |this, _| { this.table.top(); this.scroll.set_offset(point(px(0.), px(0.))) }); }));
         // As high as its rows, and scrolled where there is no room for them.
         let body = div().flex().flex_col().flex_shrink(1.).min_h_0().h(one_line() * n as f32).child(self.table.rows("sessions", &cols, rows, w, cx));
-        let mut all = vec![totals.into_any_element(), heads(&cols, Sort { by: "", down: true }, on(|_, _: &mut Window, _: &mut App| ())).into_any_element(), body.into_any_element()];
+        let mut all = vec![totals.into_any_element(), self.table.heads(&cols, Sort { by: "", down: true }, on(|_, _: &mut Window, _: &mut App| ())).into_any_element(), body.into_any_element()];
         all.extend(s.own.map(|o| average(&o, s).into_any_element()));
         all
     }
@@ -269,12 +268,11 @@ impl DecksWindow {
         let mut all = vec![head.into_any_element()];
         all.extend(self.session(&o.id, &o.summary, &o.rates, s, false, w, cx));
         all.push(div().flex_none().num(XS).text_color(FAINT).child("At the prices when the session ended.").into_any_element());
-        self.page("opened", all, w, cx)
+        self.page("opened", all)
     }
     /// A page that scrolls as one.
-    fn page(&self, id: &'static str, parts: Vec<AnyElement>, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        div().relative().flex().flex_col().flex_auto().min_h_0().child(div().placed(id).flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(8.)).px(px(PAD)).py(px(8.)).children(parts))
-            .child(scrollbar((id, 1usize), &self.scroll, w, cx)).into_any_element()
+    fn page(&self, id: &'static str, parts: Vec<AnyElement>) -> AnyElement {
+        div().relative().flex().flex_col().flex_auto().min_h_0().child(div().placed(id).flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(8.)).px(px(PAD)).py(px(8.)).children(parts)).into_any_element()
     }
     fn history(&self, s: &Shown, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if let Files::Failed(e) = &s.files {
@@ -322,7 +320,7 @@ impl Render for DecksWindow {
         let pick = on(move |past: bool, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.turn(past, cx)); });
         let bar = div().flex_none().px(px(8.)).pt(px(8.)).child(tabs("deck-tabs", &self.past, vec![tab(false, "Session"), tab(true, "Past sessions").count(s.saved)], woke_ui::look::art(false), pick, w, cx));
         root.on_mouse_down(MouseButton::Navigate(gpui::NavigationDirection::Back), cx.listener(|this, _, w, cx| { this.back_out(w, cx); })).child(bar)
-            .map(|d| if self.past { d.children(self.history(&s, w, cx)) } else { match &s.now { Some(n) => { let all = self.now(n, &s, w, cx); d.child(self.page("session", all, w, cx)) } None => d.child(self.none(&s, cx)) } })
+            .map(|d| if self.past { d.children(self.history(&s, w, cx)) } else { match &s.now { Some(n) => { let all = self.now(n, &s, w, cx); d.child(self.page("session", all)) } None => d.child(self.none(&s, cx)) } })
     }
 }
 

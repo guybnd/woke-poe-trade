@@ -71,6 +71,7 @@ struct StateInner {
     measuring_behavior: ListMeasuringBehavior,
     item_measurement_ready: Option<Box<dyn Fn(usize, &App) -> bool>>,
     follow_state: FollowState,
+    bar: crate::bars::BarState,
 }
 
 #[derive(Clone, Copy)]
@@ -223,6 +224,7 @@ struct ItemLayout {
 pub struct ListPrepaintState {
     hitbox: Hitbox,
     layout: LayoutItemsResponse,
+    bar: Option<crate::bars::Bar>,
 }
 
 #[derive(Clone)]
@@ -321,6 +323,7 @@ impl ListState {
             measuring_behavior: ListMeasuringBehavior::default(),
             item_measurement_ready: None,
             follow_state: FollowState::default(),
+            bar: crate::bars::BarState::likely(),
         })))
     }
 
@@ -760,6 +763,11 @@ impl ListState {
     pub fn max_offset_for_scrollbar(&self) -> Point<Pixels> {
         let state = self.0.borrow();
         point(Pixels::ZERO, state.max_scroll_offset())
+    }
+
+    /// Not in the published crate: whether room is kept for a scroll bar (`with_scroll_bars`).
+    pub fn has_bar(&self) -> bool {
+        self.0.borrow().bar.needed
     }
 
     /// Returns the current scroll offset adjusted for the scrollbar.
@@ -1536,6 +1544,11 @@ impl Element for List {
         style.refine(&self.style);
 
         let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
+        let (whole, bars) = (bounds, crate::bars::now());
+        let mut bounds = bounds;
+        if let Some(bars) = bars.as_ref().filter(|_| state.bar.needed) {
+            bounds.size.width -= bars.width();
+        }
 
         let padding = content_insets(&style, bounds.size, window.rem_size());
 
@@ -1553,7 +1566,8 @@ impl Element for List {
         {
             let new_items = SumTree::from_iter(
                 state.items.iter().map(|item| ListItem::Unmeasured {
-                    size_hint: None,
+                    // What it was, or was thought to be, is nearer than nothing for a scroll bar.
+                    size_hint: item.size_hint(),
                     focus_handle: item.focus_handle(),
                 }),
                 (),
@@ -1583,7 +1597,15 @@ impl Element for List {
 
         state.last_layout_bounds = Some(bounds);
         state.last_padding = Some(padding);
-        ListPrepaintState { hitbox, layout }
+        let bar = bars.and_then(|bars| {
+            let most = state.max_scroll_offset();
+            // The room beside it is of the next frame.
+            if state.bar.see(most, whole.size, state.items.summary().height) {
+                window.request_animation_frame();
+            }
+            (most >= px(1.)).then(|| crate::bars::Bar::place(bars, whole, most, &state.bar, window))
+        });
+        ListPrepaintState { hitbox, layout, bar }
     }
 
     fn paint(
@@ -1628,6 +1650,10 @@ impl Element for List {
                 item.element.paint(window, cx);
             }
         });
+        if let Some(bar) = prepaint.bar.take() {
+            let (at, state) = (-self.state.scroll_px_offset_for_scrollbar().y, self.state.clone());
+            bar.paint(at, move |to| state.set_offset_from_scrollbar(point(px(0.), -to)), window);
+        }
     }
 }
 

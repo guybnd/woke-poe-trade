@@ -64,12 +64,12 @@ impl Play {
             .child(self.inside(e, Spot::Pin(id), z, cx)).into_any_element()).collect();
         // The game's window: its floor, and its frame over whatever reaches the edge.
         let set = self.set();
-        let floor = canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32 * z, s.height.0 as f32 * z), (-37. * z, -23. * z)) }).absolute().inset_0();
+        let floor = art::floor_on(set, PANEL, z);
         let frame = canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width() * z) }).absolute().inset(px(-1.));
         let (pins, me) = (self.pins.clone(), cx.entity().downgrade());
         let seen = self.area(Spot::Pin(id), self.core.takes(id), move |b| { pins.borrow_mut().insert(id, b); });
         Some(div().absolute().left(left.max(px(0.))).top(top.max(px(0.))).flex().child(
-            div().id(("pin", super::super::row::order(id))).relative().flex().flex_col().min_w(p(192.)).max_w(p(640.)).max_h(screen.height * 0.7).bg(PANEL).border_1().border_color(c(0)).rounded(px(2.)).shadow(vec![shadow(0., 4., 16., 0., ca(0, 0.5), false)])
+            div().id(("pin", super::super::row::order(id))).relative().flex().flex_col().min_w(p(192.)).max_w(p(640.)).max_h(screen.height * 0.7).border_1().border_color(c(0)).rounded(px(2.)).shadow(vec![shadow(0., 4., 16., 0., ca(0, 0.5), false)])
                 .text_size(p(13.)).line_height(p(20.)).text_color(FG).occlude()
                 // Unseen until its size is known, so it doesn't jump in from the edge.
                 .opacity(if was.is_some() { self.core.pin_solid(id) } else { 0. })

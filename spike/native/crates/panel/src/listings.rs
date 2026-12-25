@@ -56,6 +56,28 @@ fn stat_width(c: &Column) -> f32 { STAT.max(c.label.chars().count() as f32 * 7.2
 /// What a column can spare: four digits, or its heading.
 fn stat_gives(c: &Column) -> f32 { stat_width(c) - 40f32.max(c.label.chars().count() as f32 * 7.2 + 9.) }
 const NUMBER: f32 = 44.;
+/// How narrow the price and the tags can be with what stands in them now.
+#[derive(Clone, Copy)]
+struct Snug { amount: f32, yours: f32, price: f32, count: f32 }
+impl Snug {
+    /// Letters and digits are about `each` wide, the rest half that. Only words grow with the text size: pictures and gaps don't.
+    fn of(t: &Table) -> Snug {
+        let words = |s: &str, each: f32| s.chars().map(|c| if c.is_alphanumeric() || c == '\u{2248}' { each } else { each / 2. }).sum::<f32>();
+        let still = |v: f32| v / look::widened();
+        let (mut amount, mut yours, mut unit, mut tags) = (0f32, 0f32, 0f32, 0f32);
+        for l in &t.lines {
+            let x = &t.listings[l.row.members[0]].listing;
+            amount = amount.max(words(&woke_net::client::number_text(x.price_amount), 8.4));
+            yours = yours.max(l.yours.as_deref().map_or(0., |s| words(s, 6.8)));
+            unit = unit.max(match coin(&x.price_currency) { Some((_, word)) => still(19.) + still(18.).max(words(word, 6.8)), None => words(&x.price_currency, 7.4) });
+            let chips = [l.row.dropped.and_then(|d| d.tag()), (x.corrupted == Some(true)).then_some("Corrupted")];
+            tags = tags.max(chips.into_iter().flatten().map(|s| words(s, 6.8) + still(15.)).sum());
+        }
+        let (amount, yours) = (amount.min(36.), yours.min(75.));
+        let price = still(19.) + amount + unit + if t.any_yours { still(3.) + yours } else { 0. };
+        Snug { amount, yours, price, count: still(16. + t.ways.width(t.counts).max(0.)) + tags }
+    }
+}
 /// A seller with several rows gets one of these.
 const SELLERS: [Rgba; 4] = [LOWER, MOD_VESTIGIAL, MOD_PSEUDO, MOD_FOULBORN];
 
@@ -94,6 +116,10 @@ pub(crate) struct Table {
     /// A rare searched with none of its mods: these can't price it.
     blank: bool,
     any_yours: bool,
+    /// No quality on any of them, and no room for an empty column.
+    no_quality: bool,
+    /// Set when the table is short of room.
+    snug: Option<Snug>,
     counts: bool,
     tags: bool,
     twice: bool,
@@ -151,6 +177,8 @@ pub(crate) struct Listings {
     wait: Option<(Instant, Duration)>,
     slow: Slow,
     table: Table,
+    /// Weighed with a divine's worth.
+    pub(crate) rated: bool,
     lit: Option<String>,
     /// The row under the mouse.
     pub(crate) over: Option<usize>,
@@ -310,7 +338,7 @@ impl Panel {
         };
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
         self.listings = Some(Listings {
-            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), lit: None, over: None,
+            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, lit: None, over: None,
         });
         self.recount(cx);
         self.count_up(cx);
@@ -367,11 +395,12 @@ impl Panel {
         let own = matches!(l.now, Results::Narrowed(_)).then(|| self.columns());
         let columns = own.as_deref().unwrap_or(&l.columns);
         let worth = Worth::of_listings(&market.prices.book(), self.kit.unit(), &l.query.search.league);
+        let rated = worth.rates.divine.is_some();
         let now = now_ms();
         let times: HashMap<String, u32> = grouped.iter().map(|g| (g.listing.id.clone(), g.listed_times)).collect();
         let plain: Vec<_> = grouped.iter().map(|g| g.listing.clone()).collect();
         let found: Insight = insight::build(&plain, |x| times.get(&x.id).copied().unwrap_or(1), &worth, now);
-        let asks = self.listed.is_shown().then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league)));
+        let asks = (self.listed.is_shown() && l.query.search.league == self.title).then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league)));
         let coins = if currency::has_choice(l.query.currency.as_deref(), poe2) { l.coins } else { Coins::All };
         let mut listings: Vec<Grouped> = grouped.iter().filter(|g| coins.holds(&g.listing.price_currency)).cloned().collect();
         let in_coin = listings.len();
@@ -441,7 +470,7 @@ impl Panel {
             any_yours: lines.iter().any(|l| l.yours.is_some()), counts: lines.iter().any(|l| l.row.count > 1),
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
             columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, marks, ways, keeps, in_coin, bulk_sellers,
-            all_shops: false, blank,
+            all_shops: false, blank, snug: None, no_quality: false,
         };
         table.all_shops = table.lines.iter().all(|l| table.listings[l.row.members[0]].listing.has_fee);
         // With no mods to show there is room for how much is for sale at each price.
@@ -451,13 +480,27 @@ impl Panel {
         let names_need = self.used(&table) - (SELLER - SELLER_LEAST) - Self::gives(&table);
         if self.seller != Seller::No && names_need > self.room() { table.any_yours = false }
         // Long headings, sockets or big text: stat columns go to the "+3", even the first, before the time would be cut.
-        while table.fit > 0 && self.used(&table) - Self::gives(&table) > self.room() { table.fit -= 1 }
+        let wide = |t: &Table| self.used(t) - Self::gives(t) > self.room();
+        table.no_quality = look::widened() > 1. && wide(&table) && table.listings.iter().all(|g| g.listing.quality.as_deref().unwrap_or_default().is_empty());
+        while table.fit > 1 && wide(&table) { table.fit -= 1 }
+        // The last one, and "Yours" with it, stays when the prices and tags can stand closer.
+        if wide(&table) { table.snug = Some(Snug::of(&table)) }
+        if table.fit > 0 && wide(&table) { table.fit = 0 }
+        // Never so wide that the time is cut.
+        if table.any_yours && wide(&table) {
+            table.any_yours = false;
+            table.snug = Some(Snug::of(&table));
+        }
+        // A long tag may reach into the empty start of the number after it.
+        let names = if self.seller == Seller::No { 0. } else { SELLER - SELLER_LEAST };
+        let over = self.used(&table) - Self::gives(&table) - names - self.room();
+        if let Some(s) = table.snug.as_mut().filter(|_| over > 0. && table.tags) { s.count -= over.min(28.) }
         // Still too wide: the rated mods are cut shorter.
         let over = (self.used(&table) - self.room()).max(0.);
         table.marks -= over.min(table.marks);
         let wait = table.view.limit_wait.as_deref().and_then(wait_named);
         let Some(l) = self.listings.as_mut() else { return };
-        l.table = table;
+        (l.table, l.rated) = (table, rated);
         let settled = l.table.view.result.is_some() && !l.table.view.fetching;
         let starts = wait.is_some() && l.wait.is_none();
         match wait {
@@ -656,6 +699,12 @@ impl Panel {
         let id = shown.and_then(|l| l.table.view.result.as_ref()).map(|r| r.id.as_str());
         Some(woke_net::client::trade_link(&market.client.options(), &self.preset().filters.trade.league, &self.body()?, id))
     }
+    /// For a click: the log says so when there is none.
+    fn clicked_link(&self) -> Option<String> {
+        let link = self.trade_link();
+        if link.is_none() { woke_base::links::note(&format!("Trade was clicked, and there is no link: {}", if self.market.is_none() { "no trade site to ask" } else { "its search can't be made" })) }
+        link
+    }
     /// The check changed since its search.
     pub(crate) fn is_old(&self) -> bool {
         self.listings.as_ref().is_some_and(|l| !matches!(l.now, Results::Current))
@@ -730,8 +779,8 @@ impl Panel {
 
     pub(crate) fn trade_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let (inside, outside) = (cx.weak_entity(), cx.weak_entity());
-        let links = trade_links(24., self.web.builtin, move |cx| { let _ = inside.update(cx, |this, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }); },
-            move |cx| { let _ = outside.update(cx, |this, cx| if let Some(url) = this.trade_link() { woke_ui::open_link(&url, cx) }); });
+        let links = trade_links(24., self.web.builtin, move |cx| { let _ = inside.update(cx, |this, cx| if let Some(url) = this.clicked_link() { this.open_link(&url, cx) }); },
+            move |cx| { let _ = outside.update(cx, |this, cx| if let Some(url) = this.clicked_link() { woke_ui::open_link(&url, cx) }); });
         div().flex().flex_none().child(links).children(self.save_button(24., cx)).into_any_element()
     }
     pub(crate) fn ways(&self) -> impl Iterator<Item = &Way> {
@@ -745,7 +794,7 @@ impl Panel {
         let v = &l.table.view;
         let shown = v.listings.len() as f64;
         let plus = |r: &woke_net::trade::listing::SearchResult| if r.inexact { "+" } else { "" };
-        let count = div().placed("count").tooltip(tip(words::count(v.result.as_ref().map(|r| (r.total, r.inexact)), v.listings.len(), v.no_answer))).flex().items_baseline().gap(px(3.)).min_w(px(56.)).num(px(12.)).map(|d| match &v.result {
+        let count = div().placed("count").tooltip(tip(words::count(v.result.as_ref().map(|r| (r.total, r.inexact)), v.listings.len(), v.no_answer))).flex().items_baseline().gap(px(3.)).flex_none().min_w(px(56.)).num(px(12.)).map(|d| match &v.result {
             None => d.text_color(FAINT).child("…"),
             Some(r) if r.total > shown => d.child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{shown}")))
                 .child(div().text_size(XS).text_color(FAINT).child(format!("/ {}{}", r.total, plus(r)))),
@@ -757,7 +806,7 @@ impl Panel {
         if v.result.is_none() { return bar.into_any_element() }
         let (who, narrow) = self.who(false);
         let bar = bar.child(div().placed("who").flex().items_center().gap(px(4.)).min_w_0().px(px(4.)).cursor_pointer().text_color(if narrow { WARN } else { DIM }).hover(|s| s.text_color(FG))
-                .child(Self::icon("\u{f1da}", 10.)).child(div().truncate().child(who))
+                .child(Self::icon("\u{f1da}", 10.)).children(woke_ui::places::word(|| who.to_string())).child(div().truncate().child(who))
                 .on_hover(cx.listener(|this, on: &bool, w, cx| this.hover_who(*on, false, w.mouse_position() + gpui::point(px(-8.), px(14.)), cx)))
                 .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| this.open_online(e.position + gpui::point(px(-8.), px(14.)), false, cx))));
         let poe2 = self.data.is_poe2();
@@ -795,16 +844,26 @@ impl Panel {
 
     /// The width of every column, the time's at its least.
     fn used(&self, t: &Table) -> f32 {
-        let numbers = [self.item.stack_size.is_some(), self.shows_level(), self.is_gem(), self.shows_quality(), self.six_sockets()].into_iter().filter(|on| *on).count();
+        let numbers = [self.item.stack_size.is_some(), self.shows_level(), self.is_gem(), self.shows_quality() && !t.no_quality, self.six_sockets()].into_iter().filter(|on| *on).count();
         Self::price_width(t) + Self::count_width(t) + NUMBER * numbers as f32 + if t.runes > 0 { 16. + 18. * t.runes as f32 } else { 0. } + t.columns[..t.fit].iter().map(stat_width).sum::<f32>()
             + if t.columns.len() > t.fit { 22. } else { 0. } + 56. + if self.seller == Seller::No { 0. } else { SELLER }
     }
-    fn price_width(t: &Table) -> f32 { 98. + if t.any_yours { 79. } else { 0. } }
+    /// The stat columns shown, whether your own coin's price is, and whether it all fits.
+    #[cfg(test)]
+    pub(crate) fn table_fits(&self) -> Option<(usize, bool, bool)> {
+        let t = &self.listings.as_ref()?.table;
+        (!t.lines.is_empty()).then(|| (t.fit, t.any_yours, self.used(t) - Self::gives(t) <= self.room() + 0.01))
+    }
+    fn price_width(t: &Table) -> f32 {
+        t.snug.map_or(98. + if t.any_yours { 79. } else { 0. }, |s| s.price)
+    }
     /// What the price can spare: at the usual text size only your own coin's price has room to.
-    fn price_gives(t: &Table) -> f32 { if t.any_yours || look::widened() > 1. { 28. } else { 0. } }
+    fn price_gives(t: &Table) -> f32 { if t.snug.is_none() && (t.any_yours || look::widened() > 1.) { 28. } else { 0. } }
     /// What all of them can spare on a table that is too wide.
-    fn gives(t: &Table) -> f32 { Self::price_gives(t) + if t.tags { 28. } else { 0. } + t.columns[..t.fit].iter().map(stat_gives).sum::<f32>() }
-    fn count_width(t: &Table) -> f32 { 21. + t.ways.width(t.counts) + if t.tags { 62. } else { 0. } + if t.twice { 40. } else { 0. } + if t.keeps > 0 { KEEP } else { 0. } + t.marks }
+    fn gives(t: &Table) -> f32 { Self::price_gives(t) + Self::count_gives(t) + t.columns[..t.fit].iter().map(stat_gives).sum::<f32>() }
+    /// What the tags can.
+    fn count_gives(t: &Table) -> f32 { if t.tags && t.snug.is_none() { 28. } else { 0. } }
+    fn count_width(t: &Table) -> f32 { t.snug.map_or(21. + t.ways.width(t.counts) + if t.tags { 62. } else { 0. }, |s| s.count) + if t.twice { 40. } else { 0. } + if t.keeps > 0 { KEEP } else { 0. } + t.marks }
 
     /// The table's other columns, in order: a cell of each for one line.
     fn cells(&self, t: &Table, first: AnyElement, second: AnyElement, number: impl Fn(&str) -> AnyElement, stats: Vec<AnyElement>, last: AnyElement) -> gpui::Div {
@@ -813,9 +872,9 @@ impl Panel {
         // Short of room, the two widest and the numbers give some, on every line alike, so the time stays in.
         let give = |w: f32, less: f32, e: AnyElement| slot(w, e).flex_shrink(177. / w).min_w(look::wide(w - less));
         let mut d = div().flex().items_center().w_full().h(look::tall(24.))
-            .child(give(price, Self::price_gives(t), first)).child(give(count, if t.tags { 28. } else { 0. }, second));
-        for (on, what) in [(self.item.stack_size.is_some(), "stack"), (self.shows_level(), "level"), (self.is_gem(), "gem"), (self.shows_quality(), "quality"), (self.six_sockets(), "sockets")] {
-            if on { d = d.child(give(NUMBER, if self.seller == Seller::No { 0. } else { 10. }, number(what))) }
+            .child(give(price, Self::price_gives(t), first)).child(give(count, Self::count_gives(t), second));
+        for (on, what) in [(self.item.stack_size.is_some(), "stack"), (self.shows_level(), "level"), (self.is_gem(), "gem"), (self.shows_quality() && !t.no_quality, "quality"), (self.six_sockets(), "sockets")] {
+            if on { d = d.child(give(NUMBER, if self.seller == Seller::No || what == "sockets" { 0. } else { 10. }, number(what))) }
         }
         if t.runes > 0 { d = d.child(slot(16. + 18. * t.runes as f32, number("runes"))) }
         d.children(stats.into_iter().zip(&t.columns[..t.fit]).map(|(s, c)| give(stat_width(c), stat_gives(c), s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(look::wide(22.))))
@@ -839,7 +898,8 @@ impl Panel {
         let (inside, outside) = if names { (more, None) } else { (None, more) };
         div().relative().child(self.cells(t, right(word("Price")), div().into_any_element(), |w| match w {
             "runes" => told("head-runes", "Augment sockets, with the rune or soul core in each. A hollow ring is an empty socket.", right(word("Runes"))),
-            "sockets" => told("head-sockets", "Sockets. Gold: all six linked. Blue: six sockets, not all linked.", right(word("Sockets"))),
+            // Longer than its column: it starts over the empty end of the one before.
+            "sockets" => div().w_full().flex().justify_end().child(div().flex_none().child(told("head-sockets", "Sockets. Gold: all six linked. Blue: six sockets, not all linked.", right(word("Sockets"))))).into_any_element(),
             _ => right(word(match w { "stack" => "Stock", "level" => "iLvl", "gem" => "Level", _ => "Q" })),
         }, stats, div().when(names, |d| d.relative().w_full().h_full().flex().items_center().justify_between().children(inside).child(div().pl(px(8.)).child(word("Seller")))).child(told("head-listed", "Point at any row to light up that seller's other listings. Sellers with several listings get a colour and a count.", div().px(px(8.)).child(word("Listed")).into_any_element())).into_any_element()).h(look::tall(21.)).border_b_1().border_color(LINE_STRONG))
             .children(outside).children(self.mark_spot(woke_price::frame::Stop::Listings)).into_any_element()
@@ -874,14 +934,15 @@ impl Panel {
         let chip = |s: &'static str, w: f32| div().flex_none().when(w > 0., |d| d.w(look::wide(w)).flex().justify_center()).px(px(4.)).border_1().border_color(DOWN).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(DOWN).whitespace_nowrap().child(s.to_uppercase());
         let found = coin(&x.price_currency);
         let amount = woke_net::client::number_text(x.price_amount);
+        let (amount_wide, yours_wide) = t.snug.map_or((36., 75.), |s| (s.amount, s.yours));
         let price = div().w_full().flex().items_center().justify_end().gap(px(3.)).px(px(8.)).num(MD).whitespace_nowrap()
-            .child(div().min_w(look::wide(36.)).flex().justify_end().font_weight(FontWeight::MEDIUM).when(line.in_range, |d| d.text_color(ACCENT))
+            .child(div().min_w(look::wide(amount_wide)).flex().justify_end().font_weight(FontWeight::MEDIUM).when(line.in_range, |d| d.text_color(ACCENT))
                 .when(currency::strikes_ask(&x.price_currency, self.data.is_poe2()), |d| d.line_through()).child(amount))
             .map(|d| match found {
                 Some((file, word)) => d.child(picture(file, 16.)).child(div().min_w(px(18.)).label(SM).text_color(DIM).child(word)),
                 None => d.child(div().num(SM).text_color(DIM).child(x.price_currency.clone())),
             })
-            .when(t.any_yours, |d| d.child(div().w(look::wide(75.)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
+            .when(t.any_yours, |d| d.child(div().w(look::wide(yours_wide)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
         let covered = t.ways.covers_tags(&line.way, l.over == Some(i));
         let second = div().flex().items_center().gap(px(5.)).px(px(8.)).when(!line.marks.is_empty(), |d| d.w_full().overflow_hidden())
             .child(self.way(i, &line.way, x.has_note, t.ways, l.over == Some(i), t.counts.then_some(line.row.count), cx))
@@ -1056,7 +1117,7 @@ impl Panel {
             .when(self.item.info.exchangeable == Some(true), |d| d.child(div().mb(px(8.)).num(px(12.)).text_color(DIM).child(words::EXCHANGE)))
             .when(!old, |d| d.child(self.bar(l, cx))).children(wait).children(v.no_answer.then(|| silent_strip(v.limit_old, cx.listener(|this, _, _, cx| this.try_again(cx)), link(cx))))
             .children(self.unanswered().then(|| l.slow.strip(l.search.stage(), cx.listener(|this, _, _, cx| this.ask_again(cx)))).flatten())
-            .child(self.head(t)).when(t.fit > 0, |d| d.child(self.own(t)))
+            .child(self.head(t)).when(t.fit > 0 || (!t.columns.is_empty() && (self.shows_level() || self.six_sockets() || t.runes > 0)), |d| d.child(self.own(t)))
             .map(|d| if loading {
                 d.children((0..WAITING_ROWS).map(|i| div().h(px(24.)).px(px(8.)).flex().items_center().border_b_1().border_color(LINE_SOFT)
                     .child(div().h(px(9.)).rounded(px(2.)).w(gpui::relative((30. + ((i + 1) * 17 % 45) as f32) / 100.)).bg(linear_gradient(90., linear_color_stop(BEVEL, 0.), linear_color_stop(PRESSED, 1.))))))

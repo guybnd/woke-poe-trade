@@ -71,7 +71,7 @@ impl AtlasWindow {
         let act = |f: fn(&mut AtlasWindow, &mut Window, &mut Context<AtlasWindow>)| { let me = me.clone(); move |_: &gpui::ClickEvent, w: &mut Window, cx: &mut App| { cx.stop_propagation(); let _ = me.update(cx, |t, cx| f(t, w, cx)); } };
         let keep = |t: &mut AtlasWindow, w: &mut Window, cx: &mut Context<AtlasWindow>| { t.stop_asking(cx); w.focus(&t.focus, cx) };
         let (root, keys) = (focus.clone(), me.clone());
-        let card = div().placed("unsaved-question").track_focus(focus).occlude().w(px(400.)).max_w_full().flex().flex_col().bg(PANEL_SOLID).border_1().border_color(FRAME_LIT).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(DIM)
+        let card = div().placed("unsaved-question").track_focus(focus).occlude().w(px(400.)).max_w_full().flex().flex_col().bg(woke_ui::theme::POPUP).border_1().border_color(FRAME_LIT).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(DIM)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_key_down(move |e: &KeyDownEvent, w, cx| {
                 let k = &e.keystroke;

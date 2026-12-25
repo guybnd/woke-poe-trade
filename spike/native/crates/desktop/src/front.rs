@@ -93,6 +93,32 @@ impl Rest {
     pub fn takes(&self) -> bool { self.over }
 }
 
+/// The overlay's key while a website has the keyboard. One that types something (Shift + Space) is told by no
+/// browser, so Windows is asked for it. The window of the sites is what counts: which of two sites has the
+/// keyboard is told by each on its own, the one that lost it maybe last, and a press between the two would be nobody's.
+#[derive(Default)]
+pub struct SiteKey {
+    /// The window for sites, and the overlay's key.
+    sites: (isize, String),
+    /// Another window's site has the keyboard, by its own word: with this key.
+    held: Option<String>,
+    on: Option<String>,
+}
+impl SiteKey {
+    pub fn sites(&mut self, window: isize, key: String) { self.sites = (window, key) }
+    pub fn held(&mut self, key: Option<String>) { self.held = key }
+    /// What Windows is asked for from here on, if that is new. `front`: the window in front, 0 for none. `ours`:
+    /// it lies beside the overlay, which is open. With the game or the overlay in front it's off: those have their own.
+    pub fn turn(&mut self, front: isize, ours: bool) -> Option<Option<String>> {
+        let to = if !ours { None } else if front == self.sites.0 { Some(&self.sites.1) } else { self.held.as_ref() }.filter(|k| !k.is_empty()).cloned();
+        if to == self.on { return None }
+        self.on = to.clone();
+        Some(to)
+    }
+    /// Windows didn't give it: it's asked for again the next time.
+    pub fn refused(&mut self) { self.on = None }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,5 +224,47 @@ mod tests {
     #[test]
     fn any_other_missed_change_is_seen() {
         for (front, seen) in [(Front::Other, PLAYING), (Front::Other, OPEN), (Front::Other, Seen { typing: true, ..SHUT }), (Front::Ours, PLAYING), (Front::Game, OPEN)] { assert!(missed(front, seen), "{front:?} {seen:?}") }
+    }
+
+    const GAME: isize = 1;
+    const OVERLAY: isize = 2;
+    const SITES: isize = 3;
+    const PAGE: isize = 4;
+    fn turn(k: &mut SiteKey, front: isize) -> Option<Option<String>> { k.turn(front, front == SITES || front == PAGE) }
+    fn on(k: &str) -> Option<Option<String>> { Some(Some(k.into())) }
+
+    #[test]
+    fn the_overlays_key_stays_on_between_two_sites() {
+        let mut k = SiteKey::default();
+        k.sites(SITES, "Shift + Space".into());
+        assert_eq!(turn(&mut k, OVERLAY), None);
+        assert_eq!(turn(&mut k, SITES), on("Shift + Space"), "from the click on, before a site says a word");
+        for held in [Some("Shift + Space"), Some("Shift + Space"), None] {
+            // The second site has the keyboard, and only then the first says that it lost it.
+            k.held(held.map(Into::into));
+            assert_eq!(turn(&mut k, SITES), None, "{held:?}");
+        }
+        assert_eq!(turn(&mut k, OVERLAY), Some(None), "back to ours, which hears it itself");
+        assert_eq!(turn(&mut k, SITES), on("Shift + Space"));
+        assert_eq!(turn(&mut k, GAME), Some(None), "let go before the game's own hotkeys take it");
+        assert_eq!(turn(&mut k, 9), None, "another program keeps its keys");
+        assert_eq!(turn(&mut k, SITES), on("Shift + Space"));
+        k.refused();
+        assert_eq!(turn(&mut k, SITES), on("Shift + Space"), "asked for once more");
+    }
+    #[test]
+    fn another_window_has_it_by_its_sites_word() {
+        let mut k = SiteKey::default();
+        k.sites(SITES, "F5".into());
+        assert_eq!(turn(&mut k, PAGE), None, "a page of ours hears its keys itself");
+        k.held(Some("F5".into()));
+        assert_eq!(turn(&mut k, PAGE), on("F5"));
+        assert_eq!(turn(&mut k, SITES), None, "the same key: not let go for a moment");
+        k.sites(SITES, "Alt + Q".into());
+        assert_eq!(turn(&mut k, SITES), on("Alt + Q"), "another was picked");
+        k.sites(SITES, String::new());
+        assert_eq!(turn(&mut k, SITES), Some(None));
+        k.held(None);
+        assert_eq!(turn(&mut k, PAGE), None);
     }
 }

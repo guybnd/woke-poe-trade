@@ -17,7 +17,7 @@ use gpui::{Div, ElementId, Pixels, Rgba, SharedString, Stateful, Window, div, pr
 use woke_net::prices::units::Rates;
 use woke_ui::parts::bits::{keys, text_width};
 use woke_ui::parts::look::*;
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::places::Placed as _;
 use woke_ui::widgets::tip;
 
@@ -28,7 +28,7 @@ const PAD: Pixels = px(12.);
 fn price(id: impl Into<ElementId>, rates: &Rates, chaos: Option<f64>, size: Pixels, none: &'static str) -> Stateful<Div> {
     let d = div().placed(id).flex().flex_none().num(size);
     match chaos {
-        Some(c) => d.child(price_text(&rates.price(c), size.into(), false)),
+        Some(c) => d.child(window_price(&rates.price(c), size.into(), false)),
         None => d.text_color(FAINT).child("\u{2014}").tooltip(tip(none)),
     }
 }

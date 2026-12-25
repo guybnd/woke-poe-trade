@@ -15,7 +15,6 @@ use woke_ui::parts::bits::keys as caps;
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::Popups;
 use woke_ui::parts::reach::ByKey;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::places::{Placed as _, spot, word};
 use woke_window::{At, Say, Shelf};
 
@@ -274,8 +273,7 @@ impl Render for SetupWindow {
             .child(small("next", if last { "Finish" } else { "Next" }).when(self.finishing, |b| b.opacity(0.45)).on_click(cx.listener(move |this, _, _, cx| if last { this.finish(cx) } else { this.go(this.step + 1, cx) })));
         div().size_full().flex().bg(PANEL_SOLID).text_color(FG).body(MD).track_focus(&self.focus).on_key_down(cx.listener(Self::key)).child(self.rail(&now, cx)).child(
             div().flex().flex_col().flex_1().min_w_0().child(div().relative().flex().flex_col().flex_1().min_h_0()
-                .child(div().id("step").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(12.)).px(px(26.)).py(px(22.)).children(body))
-                .child(div().absolute().top_0().bottom_0().right_0().w(px(8.)).child(scrollbar("step-bar", &self.scroll, w, cx)))).child(foot))
+                .child(div().id("step").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(12.)).px(px(26.)).py(px(22.)).children(body))).child(foot))
             .child(self.popups.clone())
     }
 }

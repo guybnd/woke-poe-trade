@@ -138,10 +138,9 @@ impl Panel {
                 .map(|d| if per_group { d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).on_click(cx.listener(move |this, _, _, cx| this.pick_magic_group(id, cx))) } else { d.opacity(0.4) })
         }).collect::<Vec<_>>();
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-            div().placed("magic-menu").occlude().min_w(px(260.)).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
-                .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG)
-                .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.magic_menu = None; cx.notify() }))
+            woke_ui::widgets::on_sheet(div().placed("magic-menu").occlude().min_w(px(260.)).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
+                .body(MD).text_color(FG)
                 .child(head("Magic items: use base type?", true)).children(modes)
-                .child(head(if per_group { "Use base type for" } else { "Use base type for (Per group only)" }, false)).children(groups))).with_priority(10).into_any_element())
+                .child(head(if per_group { "Use base type for" } else { "Use base type for (Per group only)" }, false)).children(groups)).on_mouse_down_out(cx.listener(|this, _, _, cx| { this.magic_menu = None; cx.notify() })))).with_priority(10).into_any_element())
     }
 }

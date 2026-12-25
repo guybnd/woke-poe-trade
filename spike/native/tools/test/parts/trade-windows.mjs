@@ -367,24 +367,41 @@ const signed = part('trade-site-alone', 80, "A saved search at the trade site sh
   }
   finds.check('and so it does each time the overlay was shut and opened, three times', times === 3, `${times} times, then the page heard ${show(said)}`)
 }, { covers: [] })
-const two = part('sites-in-two-windows', 120, "Trade searches and the Regex library each have a page open. Both are there and take clicks where the other window doesn't lie over them, and again each of three times that the overlay was shut and opened.", 'Both pages are made up, and in the same browser: the trade site has its own (trade-site-alone).', async (p, finds, ctx, s) => {
+const two = part('sites-in-two-windows', 240, "Trade searches and the Regex library each have a page open. Both are there and take clicks where the other window doesn't lie over them, and again each of three times that the overlay was shut and opened. Right after a click from one page into the other the overlay's key, Escape and Ctrl + W work, also after clicks back and forth, and after one of the two windows was shut. So they do after a click back into the list.", 'Both pages are made up, and in the same browser: the trade site has its own (trade-site-alone).', async (p, finds, ctx, s) => {
   await mustWindow(p, SEARCHES, 'trade searches')
   await tapIn(p, SEARCHES, 'saved-1')
   if (!await spot(p, SEARCHES, 'beside', 6000) || !await p.wait(() => s.site.said.includes('up'), 20000)) throw new NotReached('no page beside the saved searches')
   const page = await withSite(p, ctx.game)
   try {
-    const [x, y] = windowOf(p, SEARCHES)
-    await moveWindow(p, LIB, x + 120, y + 260)
-    const pane = type => { const w = windowOf(p, type); return w && p.inside(O, w, 'beside') }
+    // Each smaller, by its corner, and the library lower and further right: so each has a part the other doesn't cover.
+    const { w: W, h: H } = ctx.screen
+    const lay = async (type, x, y) => {
+      const at = await moveWindow(p, type, x, y), to = [Math.min(at[2], W * 0.62), Math.min(at[3], H * 0.55)]
+      await p.act(`drag ${[at[0] + at[2] - 5, at[1] + at[3] - 5, at[0] + to[0] - 5, at[1] + to[1] - 5].map(Math.round).join(' ')}`)
+      await sleep(600)
+      return moveWindow(p, type, x, y)
+    }
+    // The library was opened last and lies in front; the other's title bar shows once it is away.
+    await lay(LIB, W * 0.3, H * 0.34)
+    await lay(SEARCHES, W * 0.06, H * 0.06)
+    const within = (b, w) => !!w && b[0] >= w[0] - 2 && b[1] >= w[1] - 2 && b[0] + b[2] <= w[0] + w[2] + 2 && b[1] + b[3] <= w[1] + w[3] + 2
+    // Where they overlap, the middle of the other's page can be in this window: its own is all in it.
+    const own = (type, what) => { const w = windowOf(p, type); return w && (p.places(O).find(([name, b]) => name === what && within(b, w) && (type === LIB || !within(b, windowOf(p, LIB))))?.[1] ?? null) }
+    const pane = type => own(type, 'beside')
     /** A click in the page where the other's window isn't. Answers whether that page heard it, and the other didn't. */
-    const hears = async (type, other, mine, others) => {
+    const free = (type, other) => {
       const at = pane(type), over = windowOf(p, other)
-      if (!at || !over) return false
-      const free = []
-      for (const a of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const b of [0.06, 0.15, 0.3, 0.5, 0.7, 0.85, 0.94]) { const c = [at[0] + at[2] * a, at[1] + at[3] * b]; if (c[0] < over[0] - 10 || c[0] > over[0] + over[2] + 10 || c[1] < over[1] - 10 || c[1] > over[1] + over[3] + 10) free.push(c) }
-      if (!free.length) throw new NotReached(`one window covers the other: ${show(at)}, ${show(over)}`)
+      if (!at || !over) return null
+      const all = []
+      for (const a of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const b of [0.06, 0.15, 0.3, 0.5, 0.7, 0.85, 0.94]) { const c = [at[0] + at[2] * a, at[1] + at[3] * b]; if (c[0] < over[0] - 10 || c[0] > over[0] + over[2] + 10 || c[1] < over[1] - 10 || c[1] > over[1] + over[3] + 10) all.push(c) }
+      if (!all.length) throw new NotReached(`one window covers the other: ${show(at)}, ${show(over)}`)
+      return all[all.length >> 1]
+    }
+    const hears = async (type, other, mine, others) => {
+      const at = free(type, other)
+      if (!at) return false
       mine.length = others.length = 0
-      await p.click(free[free.length >> 1])
+      await p.click(at)
       return !!await p.wait(() => mine.includes('click'), 2000) && !others.includes('click')
     }
     const both = async () => await hears(SEARCHES, LIB, s.site.said, page.said) && await hears(LIB, SEARCHES, page.said, s.site.said)
@@ -396,6 +413,66 @@ const two = part('sites-in-two-windows', 120, "Trade searches and the Regex libr
       if (!await p.overlay(true) || !await spot(p, LIB, 'beside', 4000) || !await spot(p, SEARCHES, 'beside', 4000) || !await both()) break
     }
     finds.check('and so it does each time the overlay was shut and opened, three times', times === 3, `${times} times, then they heard ${show(s.site.said)} and ${show(page.said)}`)
+    // The keyboard goes from one page to the other with the click, and the key comes right behind it.
+    const back = async () => { if (!await p.overlay(true) || !await spot(p, LIB, 'beside', 4000) || !await spot(p, SEARCHES, 'beside', 4000)) throw new NotReached("the two pages aren't there again") }
+    await back()
+    for (const key of ['Shift+Space', 'Escape']) for (const [type, other, name] of [[LIB, SEARCHES, 'the library'], [SEARCHES, LIB, 'the saved searches']]) {
+      let went = 0
+      for (; went < 3; went++) {
+        s.site.said.length = page.said.length = 0
+        await p.click(free(other, type))
+        await p.click(free(type, other))
+        p.mark()
+        await p.key(key)
+        if (!await p.wait(() => p.front(), 2000)) break
+        // Only that proves anything: both pages had the click before it.
+        if (![s.site.said, page.said].every(l => l.includes('click'))) throw new NotReached(`a click missed its page: ${show(s.site.said)}, ${show(page.said)}`)
+        await back()
+      }
+      finds.check(`${key} right after a click from the other page into that of ${name} goes back to the game`, went === 3, `${went} of 3 times; ${p.since().filter(l => !/ where |^did front/.test(l)).slice(-4).join(' / ')}`)
+      if (went < 3) { await p.click([W / 2, 5]); await p.key(key); await p.wait(() => p.front(), 2000); await back() }
+    }
+    await p.click(free(LIB, SEARCHES))
+    const box = own(SEARCHES, 'filter')
+    if (!box) throw new NotReached(`no filter in the list: ${names(p)}`)
+    await p.click([box[0] + box[2] * 0.3, box[1] + box[3] / 2])
+    await p.key('Shift+Space')
+    finds.check('and the first right after a click from a page into the list', await p.wait(() => p.front(), 2000))
+    await back()
+    const lines = () => p.since().filter(l => !/ where |^did front/.test(l)).slice(-4).join(' / ')
+    /** The overlay's key right after `what`, with these pages having heard their clicks. */
+    const goes = async (name, pages, what) => {
+      s.site.said.length = page.said.length = 0
+      p.mark()
+      await what()
+      await p.key('Shift+Space')
+      const on = await p.wait(() => p.front(), 2000)
+      if (!pages.every(l => l.includes('click'))) throw new NotReached(`a click missed its page: ${show(s.site.said)}, ${show(page.said)}`)
+      finds.check(name, on, lines())
+      // The next one starts from the game as well.
+      if (!on) { await p.click([W / 2, 5]); await p.key('Shift+Space'); await p.wait(() => p.front(), 2000) }
+    }
+    await goes("the overlay's key works after clicks back and forth twice", [s.site.said, page.said], async () => { for (let i = 0; i < 2; i++) { await p.click(free(SEARCHES, LIB)); await p.click(free(LIB, SEARCHES)) } })
+    await back()
+    await goes('and with the saved searches shut while the keyboard was on the library\'s page', [page.said], async () => {
+      await p.click(free(LIB, SEARCHES))
+      if (!await shutWindow(p, SEARCHES)) throw new NotReached("the saved searches don't shut")
+    })
+    if (!await p.overlay(true) || !await spot(p, LIB, 'beside', 4000)) throw new NotReached("the library's page isn't there again")
+    const whole = type => { const [x, y, w, h] = pane(type); return [x + w / 2, y + h * 0.6] }
+    await goes('and after the next click in that page', [page.said], () => p.click(whole(LIB)))
+    // Both once more: the list comes back with its page, or with the click on its search.
+    if (!await openWindow(p, SEARCHES, 'trade searches')) throw new NotReached("the saved searches don't open again")
+    if (!await spot(p, SEARCHES, 'beside', 3000)) await tapIn(p, SEARCHES, 'saved-1')
+    await back()
+    if (!await p.wait(both, 10000, 500)) throw new NotReached(`the two pages don't take clicks again: ${show(s.site.said)}, ${show(page.said)}`)
+    await p.click(free(SEARCHES, LIB))
+    await p.click(free(LIB, SEARCHES))
+    await p.key('Ctrl+W')
+    if (!finds.check('Ctrl + W right after a click shuts the window of the page clicked, and no other', await p.gone(O, LIB) && !!windowOf(p, SEARCHES), names(p))) return
+    await goes('with the library shut from inside its page, the key still works', [], async () => {})
+    if (!await p.overlay(true) || !await spot(p, SEARCHES, 'beside', 4000)) throw new NotReached("the saved searches' page isn't there again")
+    await goes('and after a click in the page that is left', [s.site.said], () => p.click(whole(SEARCHES)))
   } finally { page.shut() }
 }, { covers: [] })
 

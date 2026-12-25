@@ -24,7 +24,6 @@ use woke_ui::parts::item::names;
 use woke_ui::parts::look::*;
 use woke_ui::parts::{group, on, slot};
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{chip, chip_button};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
@@ -103,14 +102,13 @@ impl MechanicsWindow {
 
     // ---- the mechanics ----
 
-    fn rail(&self, open: &Mechanic, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn rail(&self, open: &Mechanic, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let p = self.now.prefs.clone();
         let names = p.names;
         let all = table(self.now.poe2).mechanics.iter().filter(|m| !p.hidden.contains(&m.id)).map(|m| self.slot(m, m.id == open.id, names, cx)).collect::<Vec<_>>();
         div().flex().flex_none().flex_col().when(names, |d| d.w(wide(136.))).border_r_1().border_color(LINE)
             .child(div().relative().flex().flex_1().min_h_0()
-                .child(div().placed("mechanics").flex().flex_col().flex_1().gap(px(2.)).py(px(6.)).pl(px(4.)).pr(px(12.)).overflow_y_scroll().track_scroll(&self.scroll[0]).children(all))
-                .child(scrollbar("mechanics-bar", &self.scroll[0], w, cx)))
+                .child(div().placed("mechanics").flex().flex_col().flex_1().gap(px(2.)).py(px(6.)).px(px(4.)).overflow_y_scroll().track_scroll(&self.scroll[0]).children(all)))
             .child(div().placed("names").flex().flex_none().items_center().justify_center().h(woke_ui::look::tall(24.)).border_t_1().border_color(LINE).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG))
                 .child(icon(if names { '\u{f100}' } else { '\u{f101}' }, SM)).tooltip(tip(if names { "Hide names" } else { "Show full names" })).on_click(cx.listener(move |this, _, _, _| this.edit(Edit::Names(!names)))))
     }
@@ -194,11 +192,11 @@ impl Render for MechanicsWindow {
         }
         self.now = s.clone();
         let Some(v) = s.open.clone() else { return root };
-        let col = |id: &'static str, i: usize, rows: Vec<AnyElement>, w: &mut Window, cx: &mut Context<Self>| div().relative().flex().flex_col().min_w_0().min_h_0()
-            .child(div().placed(id).flex().flex_col().flex_1().min_h_0().pb(px(8.)).pr(px(9.)).overflow_y_scroll().track_scroll(&self.scroll[i]).children(rows)).child(scrollbar(SharedString::from(format!("{id}-bar")), &self.scroll[i], w, cx));
+        let col = |id: &'static str, i: usize, rows: Vec<AnyElement>| div().relative().flex().flex_col().min_w_0().min_h_0()
+            .child(div().placed(id).flex().flex_col().flex_1().min_h_0().pb(px(8.)).overflow_y_scroll().track_scroll(&self.scroll[i]).children(rows));
         let (drops, help) = (self.drops(&v, w, cx), self.help(&v, cx));
-        let (drops, help) = (col("drops", 1, drops, w, cx), col("help", 2, help, w, cx));
-        root.child(div().flex().flex_1().min_h_0().child(self.rail(v.of, w, cx))
+        let (drops, help) = (col("drops", 1, drops), col("help", 2, help));
+        root.child(div().flex().flex_1().min_h_0().child(self.rail(v.of, cx))
             .child(drops.flex_basis(px(0.)).flex_grow(1.3).border_r_1().border_color(LINE)).child(help.flex_basis(px(0.)).flex_grow(1.)))
     }
 }

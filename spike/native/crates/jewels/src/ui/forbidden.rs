@@ -13,7 +13,7 @@ use woke_ui::parts::bits::{ghost, icon_button, info};
 use woke_ui::parts::choose::choose;
 use woke_ui::parts::item::{Named, art, check, tipped};
 use woke_ui::parts::look::*;
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::skeleton;
 use woke_ui::places::{Placed as _, word};
@@ -101,13 +101,13 @@ fn row(n: &Notable, has: bool, marked: bool, u: &U) -> AnyElement {
     let one = |j: Jewel, c: &Cheapest| {
         let (text, title) = match (c.chaos, c.listings) { (Some(p), _) => (money(p), money(p)), (None, 0) => ("-".into(), "none listed".into()), (None, l) => ("?".into(), format!("{l} listed, no price")) };
         [tipped(div().placed(id(&format!("art-{}", j.name()))).flex_none(), Named::new(j.name())).child(art(&Named::new(j.name()), 16., '\u{f3a5}')).into_any_element(),
-            div().placed(id(&format!("of-{}", j.name()))).flex_none().text_color(DIM).child(price_text(&text, 12., false)).tooltip(tip(title)).into_any_element()]
+            div().placed(id(&format!("of-{}", j.name()))).flex_none().text_color(DIM).child(window_price(&text, 12., false)).tooltip(tip(title)).into_any_element()]
     };
     let price = div().placed(id("price")).flex().flex_none().items_center().justify_end().gap(px(4.)).w(wide(216.)).num(SM).whitespace_nowrap().overflow_hidden().map(|d| match now {
-        Some(Pair::Is { flame, flesh, .. }) => d.children(one(Jewel::Flame, flame)).children(one(Jewel::Flesh, flesh)).children(now.and_then(Pair::total).map(|t| div().placed(id("total")).flex_none().ml(px(4.)).text_color(GOLD_HI).child(price_text(&money(t), 12., false)))),
+        Some(Pair::Is { flame, flesh, .. }) => d.children(one(Jewel::Flame, flame)).children(one(Jewel::Flesh, flesh)).children(now.and_then(Pair::total).map(|t| div().placed(id("total")).flex_none().ml(px(4.)).text_color(GOLD_HI).child(window_price(&money(t), 12., false)))),
         Some(Pair::Busy) => d.child(div().placed(id("busy")).w(px(130.)).child(skeleton(id("asking"), 1))),
         Some(Pair::Failed(e)) => d.text_color(BAD_FG).child(div().placed(id("failed")).flex().items_center().gap(px(4.)).child(icon('\u{f06a}', XS)).child("failed").tooltip(tip(e.clone()))).child(ghost(id("retry")).child(icon('\u{f01e}', XS)).tooltip(tip("Try again")).on_click(ask.clone())),
-        None => d.children(u.s.estimates.get(&n.name).map(|e| div().placed(id("estimate")).flex().text_color(DIM).child("~").child(price_text(&money(*e), 12., false)).tooltip(tip("poe.ninja's price of both jewels")))),
+        None => d.children(u.s.estimates.get(&n.name).map(|e| div().placed(id("estimate")).flex().text_color(DIM).child("~").child(window_price(&money(*e), 12., false)).tooltip(tip("poe.ninja's price of both jewels")))),
     });
     let jewel = |j: Jewel| {
         let copied = n.text(j);

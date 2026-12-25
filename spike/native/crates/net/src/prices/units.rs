@@ -208,13 +208,7 @@ pub fn display_rounding(value: f64, fraction: bool) -> String {
 /// "just now", "4m", "2h", "3d".
 pub fn ago(at: Option<f64>, now: f64) -> String {
     let Some(at) = at.filter(|t| *t != 0.0) else { return String::new() };
-    let s = ((now - at) / 1000.0).max(0.0);
-    match s {
-        _ if s < 60.0 => "just now".into(),
-        _ if s < 3600.0 => format!("{}m", (s / 60.0).floor()),
-        _ if s < 86400.0 => format!("{}h", (s / 3600.0).floor()),
-        _ => format!("{}d", (s / 86400.0).floor()),
-    }
+    woke_base::time::ago((now - at) as i64)
 }
 
 /// For a sentence: "just now", "4m ago".

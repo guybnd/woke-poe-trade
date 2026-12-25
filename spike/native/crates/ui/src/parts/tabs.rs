@@ -68,6 +68,13 @@ impl Glide {
     }
 }
 
+/// The same light under the picked part of a switch, 2 from its sides (controls.css, `.w-seg`).
+pub(super) fn lit_foot() -> impl IntoElement {
+    let ink = ink(crate::look::worn());
+    canvas(|_, _, _| (), move |b, _, w, _| draw_bar(Bar { x: 2., y: f32::from(b.size.height) - 2., w: f32::from(b.size.width) - 4. }, b.origin, &ink, w)).absolute().inset_0()
+}
+pub(super) fn lit_ink() -> Rgba { ink(crate::look::worn()).lit }
+
 fn draw_bar(b: Bar, row: Point<Pixels>, ink: &Ink, w: &mut Window) {
     let at = |from: f32, to: f32| Bounds { origin: row + point(px(b.x + b.w * from), px(b.y)), size: size(px(b.w * (to - from)), px(2.)) };
     let clear = |c: Rgba| Rgba { a: 0., ..c };
@@ -99,7 +106,7 @@ pub fn tabs<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: &T
         .children(all.into_iter().enumerate().map(|(i, t)| {
             let (lit, pick, value, mark) = (lit_at == Some(i), pick.clone(), t.value, place.clone());
             let hi = ink.lit;
-            div().placed(SharedString::from(format!("tab-{}", t.words))).relative().flex().flex_none().items_baseline().whitespace_nowrap().px(px(2.)).pt(px(4.)).pb(px(7.)).label(MD).cursor_pointer().reach()
+            div().placed(SharedString::from(format!("tab-{}", t.words))).relative().flex().flex_none().items_baseline().whitespace_nowrap().px(px(2.)).pt(px(4.)).pb(px(7.)).label(MD).spaced(0.05).cursor_pointer().reach()
                 .text_color(if lit { hi } else if t.quiet { FAINT } else { ink.text }).hover(move |s| s.text_color(hi))
                 .when(first_quiet == Some(i), |d| d.child(div().absolute().left(px(-12.)).top(px(6.)).bottom(px(6.)).w(px(1.)).bg(LINE_STRONG)))
                 .when(lit, |d| d.child(canvas(move |b, _, _| mark.set(Some(b)), |_, _, _, _| ()).absolute().top_0().left_0().size_full()))

@@ -4,7 +4,7 @@ use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::drops::{self, Catch};
 use crate::look::*;
-use crate::parts::bits::{NONE, empty, ghost, icon_button, info, switch};
+use crate::parts::bits::{NONE, empty, ghost, icon_button, info, slide};
 use crate::parts::choose::{adder, choose, number_box, segmented, select};
 use crate::parts::item::name_tip;
 use crate::parts::label::{extras, label};
@@ -262,7 +262,7 @@ impl Rules {
         let is_on = r.on;
         div().flex().flex_col().gap(px(6.))
             .child(div().flex().items_center().gap(px(8.)).child(well(focused).flex().flex_1().min_w_0().items_center().h(woke_ui::look::tall(24.)).px(px(7.)).child(div().flex_1().min_w_0().child(self.name.clone())))
-                .child(switch("on", is_on).tooltip(tip(if is_on { "Switch this rule off" } else { "Switch it on" })).on_click(cx.listener(move |this, _, _, cx| this.change(id, cx, |r| r.on = !is_on))))
+                .child(slide("on", is_on).tooltip(tip(if is_on { "Switch this rule off" } else { "Switch it on" })).on_click(cx.listener(move |this, _, _, cx| this.change(id, cx, |r| r.on = !is_on))))
                 .child(icon_button("remove", '\u{f1f8}', "Remove this rule").on_click(cx.listener(move |this, _, _, cx| this.remove(id, cx))))
                 .child(info("first", "Goes above every other rule, so it wins for every item it catches.")))
             .child(heading("When the item is")).children(conditions).child(div().flex().child(more)).child(line.num(XS))

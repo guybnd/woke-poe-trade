@@ -305,15 +305,19 @@ All shared looks come from `woke_ui::parts`, by what they are:
 
 | You need | It is |
 |---|---|
-| A table: heads that sort, thousands of rows, rows of two heights, the arrow keys | `table`: `Table`, `Sort`, `Col`, `heads`, `Rows`, `key_line`, `time_key` with `stepped` |
+| A table: heads that sort, thousands of rows, rows of two heights, the arrow keys | `table`: `Table`, `Sort`, `Col`, `Table::heads`, `Rows`, `key_line`, `time_key` with `stepped` |
 | Nothing yet, nothing found, loading, what went wrong | `states`: `empty_with`, `no_match`, `skeleton`, `banner` |
 | A button | `widgets::button`: today's metal plate of the game being played, with its own height, padding and colours (give it none). `widgets::bar_button` is the compact one for a title bar (`Head::buttons`), `bits::ghost` the quiet one. `widgets::bevel` is only for the price check and an offer's steps. A window of its own calls `look::draws(poe2)` before it draws; the shared window does it for you |
 | What a price is in chaos | `Worth::from_book` for listings of a price check (no orb counts while a divine has no price), `Worth::of_sales` for sales and your own listings (every orb with a price counts) |
 | A chip, a change in %, a row with a second line | `states`: `chip`, `chip_button`, `delta`, `list_row` |
 | A box that finds an item, with prices | `picker` |
-| A filter box; a bar for what scrolls | `search`; `scrollbar` |
-| An item by name; a price with its coin | `item`; `price` |
-| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented` (`segmented_told`: with words on hover); `bits::toggle` |
+| A filter box | `search` |
+| A bar for what scrolls | Nothing to do: in a tool's window all that has `overflow_y_scroll` and an id, and every `list` (give it `reset_with_uniform_height`), gets the game's bar while there is more than fits, and its rows are that much narrower. Heads that stay over such rows: `Table::heads`, or `look::BAR` more at the right. `scrollbar` is only for a popup and the search |
+| An item by name; a price with its coin | `item`; `price`: `window_price` in a window, `price_text` in the price check |
+| How old prices are, at the foot of a window | `states::age_light`: the light, "just now", and the source on hover; give it the minutes after which it turns yellow and red |
+| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented` (`segmented_told`: with words on hover); `bits::toggle` (`bits::check` without words; `bits::slide` is the loot filter's own) |
+| Words in small capitals | `.label(size)` with today's letter spacing: `.spaced(0.04)` for heads and buttons, 0.03 chips and switches, 0.05 tabs. The shared parts have it |
+| What stands in a toolbar | `.min_h(look::row_height())`, so chips and switches are as high as the search box |
 | A menu or a popover | `popup` |
 | A note with Undo | `Say::Note` of your window, `Did` of a menu |
 | Stat tiles, a strip, bars, a small line, a chart, blocks, a picture to zoom | `tiles`, `strip`, `bars`, `spark`, `chart`, `blocks`, `zoomable` |

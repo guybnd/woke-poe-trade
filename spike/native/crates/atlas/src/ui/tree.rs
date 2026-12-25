@@ -351,7 +351,7 @@ impl Render for TreeView {
         let why = self.plan.unreadable.clone().map(|why| banner(Tone::Warn, format!("This tree can't be edited here: {why}. It stays as it is until you start over."), vec![button("start-over").reach().child("Start over").on_click(cx.listener(|this, _, _, cx| { this.plan.start_over(); this.changed(cx) })).into_any_element()]).placed("unreadable"));
         let list = (!l.mechanics_hidden).then(|| self.list(&m, &l.lit, dirty, cx));
         out.child(self.head(dirty, &l, of.shown(), cx)).children(why)
-            .child(div().flex().flex_none().items_center().gap(px(12.)).px(px(12.)).py(px(6.)).border_b_1().border_color(LINE)
+            .child(div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(6.)).px(px(12.)).py(px(6.)).border_b_1().border_color(LINE)
                 .child(steps).children(reach).children(self.warnings.iter().enumerate().map(|(i, t)| div().placed(("warning", i)).flex().min_w_0().items_center().gap(px(4.)).num(XS).text_color(WARN).child(icon('\u{f071}', XS)).child(div().min_w_0().truncate().child(t.clone())).tooltip(tip(t.clone())))).child(self.tools(link, w, cx)))
             .child(div().id("tree-map").relative().flex_1().min_h_0().w_full().on_key_down(cx.listener(move |this, e, _, cx| this.key(e, dirty, cx))).child(self.board.clone()).children(list).children(dirty.then(|| self.stamp(cx))))
             .children(dirty.then(|| div().absolute().top_0().left_0().size_full().border_2().border_color(ACCENT)))

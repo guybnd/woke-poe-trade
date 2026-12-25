@@ -16,14 +16,14 @@ use woke_pob::item::Item;
 use woke_pob::model::{Row, layout, slot_label};
 use woke_ui::parts::bits::info;
 use woke_ui::parts::look::*;
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::{empty_with, sign};
 use woke_ui::places::{Placed as _, word};
 
 /// A price in the player's unit, "—" for none.
 pub(super) fn price(chaos: Option<f64>, r: &Rates, poe2: bool) -> AnyElement {
-    match chaos { Some(c) => price_text(&r.price(c), 13., poe2).flex_none().num(MD).text_color(ACCENT).into_any_element(), None => div().flex_none().text_color(FAINT).child("—").into_any_element() }
+    match chaos { Some(c) => window_price(&r.price(c), 13., poe2).flex_none().num(MD).text_color(ACCENT).into_any_element(), None => div().flex_none().text_color(FAINT).child("—").into_any_element() }
 }
 pub(super) fn price_range(p: Price, r: &Rates, poe2: bool) -> gpui::Div {
     div().flex().flex_none().items_center().gap(px(4.)).whitespace_nowrap().child(price(Some(p.low), r, poe2)).children(p.high.map(|h| div().flex().items_center().gap(px(4.)).child(dim("to")).child(price(Some(h), r, poe2))))

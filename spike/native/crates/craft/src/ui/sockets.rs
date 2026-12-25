@@ -12,7 +12,6 @@ use woke_ui::look::wide;
 use woke_ui::parts::bits::{icon_button, measured};
 use woke_ui::parts::look::*;
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::places::Placed as _;
 use woke_ui::widgets::{button, tip};
 
@@ -76,7 +75,7 @@ pub fn sockets(u: &U, scroll: Option<&ScrollHandle>, w: &mut Window, cx: &mut Ap
         div().relative().flex().flex_col().flex_none().gap(px(8.)).p(px(8.)).child(mark).child(small(says)).child(holds).children(groups)
     });
     Some(match (scroll, body) {
-        (Some(scroll), Some(body)) => boxed().flex_none().max_h(relative(0.4)).child(head).child(div().relative().flex().flex_col().flex_auto().min_h_0().child(div().placed("sockets").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(scroll).child(body)).child(scrollbar("sockets-bar", scroll, w, cx))),
+        (Some(scroll), Some(body)) => boxed().flex_none().max_h(relative(0.4)).child(head).child(div().relative().flex().flex_col().flex_auto().min_h_0().child(div().placed("sockets").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(scroll).child(body))),
         (_, body) => boxed().flex_none().child(head).children(body),
     }.into_any_element())
 }

@@ -9,7 +9,7 @@ make some itself (`Said::Look`), of which only what it changed counts.
 |---|---|
 | UI size, Panel size, Price check window size | `look::window(zoom, view)`: the view is drawn that many times as big and never knows |
 | Text size | every text, by the drawing library. Boxes with a height of their own use `look::tall(24.)` |
-| Panel opacity, solid under the mouse | the grounds named in `SURFACES`. The stone art stays, as today |
+| Panel opacity, solid under the mouse | the grounds named in `SURFACES`, and the stone under a window (`art::floor`). What opens over a window stays solid: `widgets::on_sheet` with the game's frame, or `theme::POPUP` as its ground |
 | Window art, for each game | `look::art(poe2)`; a pick in the price check or the dock shows at once and is told to the page |
 | Row density | `look::row_height()` |
 | Dock colours | `look::frame(zoom, view)`: the dock's colours are changed for the player's as it's drawn |

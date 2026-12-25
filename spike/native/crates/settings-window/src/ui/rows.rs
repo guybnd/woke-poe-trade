@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::time::Instant;
 use woke_options::{At, Button, Control, Do, Docs, Hands, List, Page, Part, Place, Row, See, Unit, Which, same};
-use woke_ui::parts::bits::{Spot, icon_button, switch, words};
+use woke_ui::parts::bits::{Spot, check, icon_button, words};
 use woke_ui::parts::choose::{choose, number_box};
 use woke_ui::parts::entry::{There, lines_box, path_box, text_box, whole_box};
 use woke_ui::parts::hotkey::{Rules, hotkey};
@@ -177,11 +177,11 @@ impl SettingsWindow {
             Control::Switch(at) => {
                 let (is, sure, mine) = (see.on(at), r.sure.is_some(), key.clone());
                 let set = self.sets(cell, at, name, false, cx);
-                switch(key, is).when(!off, |d| d.reach().on_click(cx.listener(move |this, _, w, cx| if sure && !is { this.sure = Some(mine.clone()); cx.notify() } else { let set = set.clone(); w.defer(cx, move |w, cx| set((!is).into(), w, cx)) }))).into_any_element()
+                check(key, is).when(!off, |d| d.reach().on_click(cx.listener(move |this, _, w, cx| if sure && !is { this.sure = Some(mine.clone()); cx.notify() } else { let set = set.clone(); w.defer(cx, move |w, cx| set((!is).into(), w, cx)) }))).into_any_element()
             }
             Control::Switches(all) => div().flex().children(all.iter().enumerate().map(|(i, (at, grey))| {
                 let (is, grey, set) = (see.on(at), grey.as_ref().is_some_and(|f| f(&see)), self.sets(cell, at, name, false, cx));
-                div().flex().justify_center().w(woke_ui::look::wide(72.)).child(switch(id(format!("{key}-{i}")), is).when(grey, |d| d.opacity(0.4)).when(!grey, |d| d.reach().on_click(move |_, w, cx| set((!is).into(), w, cx))))
+                div().flex().justify_center().w(woke_ui::look::wide(72.)).child(check(id(format!("{key}-{i}")), is).when(grey, |d| d.opacity(0.4)).when(!grey, |d| d.reach().on_click(move |_, w, cx| set((!is).into(), w, cx))))
             })).into_any_element(),
             Control::Pick { at, picks, side } => {
                 let (now, all, set) = (see.get(at), picks(&see), self.sets(cell, at, name, false, cx));

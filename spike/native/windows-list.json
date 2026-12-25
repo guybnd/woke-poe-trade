@@ -53,6 +53,22 @@
    "group": "b"
   },
   {
+   "id": "price-check-window/circle",
+   "row": "Price check window",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "With the window's fade made 6 s long, check a rare with the mouse on the game's own picture, wait it out; then turn `Show memorized cursor position` off and check again.",
+   "proof": "Pictures: the window goes from half seen to whole; a circle lies on the mouse's place with the game showing through it; without the switch there is none.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
+  },
+  {
    "id": "price-check-size",
    "row": "Price check size",
    "who": "script",
@@ -193,7 +209,7 @@
    "proof": "Pictures: each stays where it's dropped with Alt up; the two stand side by side, lines the other lacks are lit; Escape shuts the one under the mouse.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -209,7 +225,7 @@
    "proof": "Pictures: it stays over the game. `got`: the first click is the game's; with Alt held the game gets no click and the tooltip moves. `front` stays true.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -225,7 +241,7 @@
    "proof": "Pictures: the foot says \"Alt + click: keep open\"; the keyword's card stays after Alt is up.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -241,7 +257,7 @@
    "proof": "Pictures: both stay side by side, the word's card stays too. Known: in one already dragged off, words don't open their card.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -319,7 +335,7 @@
    "proof": "Pictures: the group's tick box changes colour between shots; the circle's card says how many wait; the small card says \"Watching\" and the item's name.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -969,6 +985,22 @@
    "leaves": "",
    "proven": false,
    "group": "a"
+  },
+  {
+   "id": "filter-warnings/older",
+   "row": "Filter warnings",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "filter-in-game",
+   "steps": "Out in a map press the stricter key, look at the filter icon's card, press Reload now; then change an item on its card and press Save on the card's warning.",
+   "proof": "The card has Reload now until it's pressed, and the line is typed once then; the item's card warns until Save, and the line is typed once more.",
+   "needs": "a build with 95f0f447d",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
   },
   {
    "id": "auto-strictness",
@@ -1717,7 +1749,7 @@
    "proof": "`js`: the map count and times equal what `crates/background` says for that file; still there after a restart.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1765,7 +1797,7 @@
    "proof": "`js`: the page's count includes the price check's calls; nothing is sent past the limit of the made-up answers.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2148,7 +2180,7 @@
    "proof": "Each does its action once; no key stays held.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "d"
   },
   {
@@ -2164,7 +2196,7 @@
    "proof": "Each works at the first press and the character doesn't act on it.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "d"
   },
   {
@@ -2766,7 +2798,7 @@
    "proof": "Pictures; `<kept>/loot/…/settings.json` has the level; Rebuild says what it did; the icon is there at once.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2952,7 +2984,7 @@
    "proof": "Picture: the picked currency is still there both times.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3155,7 +3187,7 @@
    "proof": "The tab is back in the list and in `config.json`.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3233,6 +3265,22 @@
    "run": "tools",
    "steps": "In Map mods click a mod so it goes into the search, then send it to the game.",
    "proof": "`got`: the search is typed once and is the one shown.",
+   "needs": "",
+   "leaves": "",
+   "proven": true,
+   "group": "b"
+  },
+  {
+   "id": "site-keeps-crashing",
+   "row": "Tools after a crash",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "End a site's page beside a list by `Page.crash`, three times in a row; then its button.",
+   "proof": "It loads again by itself twice; the third time its place says so and has a button, which brings it back; the list stays.",
    "needs": "",
    "leaves": "",
    "proven": true,

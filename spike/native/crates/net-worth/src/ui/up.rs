@@ -14,11 +14,11 @@ use woke_ui::parts::bits::{ghost, toggle};
 use woke_ui::parts::item;
 use woke_ui::parts::look::*;
 use woke_ui::parts::number;
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::profit::Ask;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{chip_button, empty_with, no_match, sign};
-use woke_ui::parts::table::{Col, Line, Rows, Sort, Table, heads, key_line};
+use woke_ui::parts::table::{Col, Line, Rows, Sort, Table, key_line};
 use woke_ui::parts::{On, on};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent};
@@ -201,7 +201,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             Col::new("cheapest", "Cheapest?").part(2.).right().plain().title("Still cheapest? Price check a listing with its own mods to rank your price, then set a new one at the foot. The bolt searches by name only"),
             Col::new("listed", "Listed").part(0.9).right().plain().title(if poe2 { format!("Since a sync first saw it listed, or the trade site's time if older. A reprice doesn't reset it. Rough (hourly sync). Orange: {d}+ days") } else { format!("Since you first listed it (a reprice doesn't reset it). Orange: {d} days or more") }),
         ];
-        all.push(heads(&cols, Sort { by: "", down: true }, on(|_: Sort, _: &mut Window, _: &mut App| {})).into_any_element());
+        all.push(v.up.table.heads(&cols, Sort { by: "", down: true }, on(|_: Sort, _: &mut Window, _: &mut App| {})).into_any_element());
         if shown.is_empty() {
             let find = v.up.find.clone();
             all.push(no_match(&query, None, on(move |(), _: &mut Window, cx: &mut App| find.update(cx, |f, cx| f.set("", cx)))).into_any_element());
@@ -235,7 +235,7 @@ fn row(ui: &Ui, line: &Line, r: &Row) -> AnyElement {
             let rough = r.trust == Some(Trust::Rough);
             let mut says = if rough { "Rough: poe.ninja prices the name, and this one's rolls, corruption or a thin market change it".to_string() } else { format!("poe.ninja: {}{}", ui.money.raw(n), if l.stack > 1. { format!(" for {}", format_amount(l.stack)) } else { String::new() }) };
             if r.thin { says += &format!("\n{THIN}") }
-            suggest.when(rough, |d| d.text_color(DIM)).child(price_text(&asks(ui, n), 12., ui.poe2)).children(r.thin.then(|| div().pl(px(2.)).text_color(WARN).child("!"))).tooltip(tip(says))
+            suggest.when(rough, |d| d.text_color(DIM)).child(window_price(&asks(ui, n), 12., ui.poe2)).children(r.thin.then(|| div().pl(px(2.)).text_color(WARN).child("!"))).tooltip(tip(says))
         }
     };
     let against = match r.versus { Some(v) if v.abs() >= NEAR => if v > 0. { DOWN } else { UP }, _ => DIM };
@@ -258,7 +258,7 @@ fn cheapest(ui: &Ui, l: &Sale, group: &SharedString) -> AnyElement {
     let price = |c: f64| asks(ui, c);
     let title = check.map(|c| check_title(c, l, ui.poe2, ui.now, price));
     let ink = check.map(|c| if c.cheaper > 0 { DOWN } else { UP });
-    let look = |b: Stateful<gpui::Div>| b.h(px(18.)).px(px(6.)).when_some(ink, |d, c| d.text_color(c)).map(|d| match check { Some(c) => d.child(price_text(&check_text(c, l.stack, price), 11.5, ui.poe2)), None => d });
+    let look = |b: Stateful<gpui::Div>| b.h(px(18.)).px(px(6.)).when_some(ink, |d, c| d.text_color(c)).map(|d| match check { Some(c) => d.child(window_price(&check_text(c, l.stack, price), 11.5, ui.poe2)), None => d });
     let ask = { let id = l.id.clone(); move || ui.tells({ let id = id.clone(); move || Do::Check(id.clone()) }) };
     if can_reprice(l) {
         let (text, id) = (text_of(l), l.id.clone());

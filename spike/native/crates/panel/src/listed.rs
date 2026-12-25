@@ -42,8 +42,9 @@ enum Edit { Price(String, Option<Price>), Rank(String, Value) }
 
 /// Changes on their way to the files, oldest first, each with its file. They get
 /// there also when the item changes or the window shuts.
+/// The number is the `turn` it was made in.
 #[derive(Default)]
-struct Writes { waiting: VecDeque<(&'static str, String, Edit)>, busy: bool }
+struct Writes { waiting: VecDeque<(&'static str, String, Edit, u32)>, busy: bool }
 /// A file that couldn't be written is tried again after this, and at the next change.
 const AGAIN: Duration = Duration::from_secs(60);
 
@@ -113,6 +114,13 @@ impl Panel {
     }
     /// This check is Reprice's, of the listing with this id.
     pub fn set_reprice(&mut self, id: Option<String>) { self.listed.reprice = id }
+    /// Another league: what you have for sale is read anew. The copy picked and a price typed stay, for when its league is back.
+    pub(crate) fn listed_elsewhere(&mut self) {
+        let l = &mut self.listed;
+        l.turn += 1;
+        (l.asked, l.failed, l.coin_open) = (false, false, false);
+        (l.copies, l.prices, l.found) = (vec![], Value::Null, None);
+    }
     /// Another item is in this window.
     pub(crate) fn forget_listed(&mut self) { self.listed = Listed { turn: self.listed.turn + 1, writes: self.listed.writes.clone(), ..Listed::default() } }
     /// Once an item, asked while the window is drawn the first time: it starts when that is done.
@@ -129,7 +137,7 @@ impl Panel {
             let Some((copies, prices)) = cx.background_spawn(read).await else { return };
             let _ = this.update(cx, |this, cx| {
                 if this.listed.turn != turn { return }
-                this.listed.picked = this.listed.reprice.take().filter(|id| copies.iter().any(|c| c.id == *id));
+                if let Some(id) = this.listed.reprice.as_ref().filter(|id| copies.iter().any(|c| c.id == **id)) { this.listed.picked = Some(id.clone()) }
                 (this.listed.copies, this.listed.prices) = (copies, prices);
                 this.listed.rates = this.listed_rates();
                 // What the search found before this was read.
@@ -168,6 +176,8 @@ impl Panel {
     /// a match by name alone may be another copy.
     fn rank_listed(&mut self, cx: &mut Context<Self>) {
         let b = &self.listed;
+        // Without its league's prices, not here yet or not to be had, asks in divines would be left out of the rank.
+        if self.market.as_ref().is_some_and(|m| { let b = m.prices.book(); !b.league.is_empty() && b.updated_at.is_none() }) { return }
         let (Some(l), Some(found)) = (b.picked.as_ref().and_then(|id| b.copies.iter().find(|c| c.id == *id)), &b.found) else { return };
         let Some(mut check) = rules::rank(l, &b.rates, &found.asks, found.total, found.all, self.data.is_poe2(), now_ms().round()) else { return };
         let key = format!("{}|{:?}|{:?}|{}|{:?}", l.id, l.price, found.total, found.all, found.asks);
@@ -182,11 +192,11 @@ impl Panel {
     fn edit_listed(&mut self, edit: Edit, cx: &mut Context<Self>) {
         let Some(shelf) = self.shelf.clone() else { return };
         let (writes, league, turn) = (self.listed.writes.clone(), self.title.clone(), self.listed.turn);
-        writes.borrow_mut().waiting.push_back((collection(self.data.is_poe2()), league, edit));
+        writes.borrow_mut().waiting.push_back((collection(self.data.is_poe2()), league, edit, turn));
         if std::mem::replace(&mut writes.borrow_mut().busy, true) { return }
         let background = cx.background_executor().clone();
         cx.spawn(async move |this, cx| loop {
-            let Some((file, league, edit)) = writes.borrow_mut().waiting.pop_front() else { writes.borrow_mut().busy = false; return };
+            let Some((file, league, edit, turn)) = writes.borrow_mut().waiting.pop_front() else { writes.borrow_mut().busy = false; return };
             let (shelf, of, change) = (shelf.clone(), league.clone(), edit.clone());
             let saved = background.spawn(async move {
                 docs::edit(&shelf, file, &format!("{of}-cheapest"), |doc| match change {
@@ -202,7 +212,7 @@ impl Panel {
                 cx.notify();
             });
             if !failed { continue }
-            { let mut w = writes.borrow_mut(); w.waiting.push_front((file, league, edit)); w.busy = false; }
+            { let mut w = writes.borrow_mut(); w.waiting.push_front((file, league, edit, turn)); w.busy = false; }
             background.timer(AGAIN).await;
             let mut w = writes.borrow_mut();
             // The next change took them along.
@@ -310,7 +320,7 @@ impl Panel {
         let ready = field.read(cx).value().is_some_and(|n| n > 0.);
         let coin = b.coin();
         let word = |coin: &str| match coin { "exalted" => "ex", "divine" => "div", _ => "chaos" };
-        let list = b.coin_open.then(|| deferred(div().placed("listed-coins").absolute().left_0().bottom(px(24.)).occlude().flex().flex_col().bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(2.))
+        let list = b.coin_open.then(|| deferred(div().placed("listed-coins").absolute().left_0().bottom(px(24.)).occlude().flex().flex_col().bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(2.))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.listed.coin_open = false; cx.notify() }))
             .children([b.small(), "divine"].map(|c| div().placed(c).px(px(8.)).h(look::tall(22.)).flex().items_center().num(SM).cursor_pointer().text_color(if c == coin { GOLD } else { FG }).hover(|s| s.bg(ACCENT_SOFT)).child(word(c))
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(id) = this.listed.copy().map(|l| l.id.clone()) { this.listed.coin = Some((id, c)) } this.listed.coin_open = false; cx.notify() }))))).with_priority(5));
@@ -352,6 +362,8 @@ impl Panel {
 #[cfg(test)]
 impl Panel {
     pub(crate) fn listed_copies(&self) -> usize { self.listed.copies.len() }
+    /// The copy picked, and the price typed.
+    pub(crate) fn listed_picked(&self, cx: &gpui::App) -> (Option<String>, Option<f64>) { (self.listed.picked.clone(), self.listed.typed.as_ref().and_then(|(f, _)| f.read(cx).value())) }
     pub(crate) fn listed_words(&self) -> [Option<String>; 3] {
         let poe2 = self.data.is_poe2();
         let [under, same] = self.listed_offers().unwrap_or_default().map(|p| p.map(|p| rules::price_words(&p, poe2)));

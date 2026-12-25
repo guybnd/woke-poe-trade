@@ -5,18 +5,18 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 | Group | Rows |
 |---|---|
 | a: needs no Windows test | 4 |
-| b: can be scripted | 63 |
+| b: can be scripted | 57 |
 | c: needs a person at the laptop | 7 |
-| d: needs the real game or Guy's sign-in | 12 |
-| proven, still run | 56 |
+| d: needs the real game or Guy's sign-in | 11 |
+| proven, still run | 64 |
 
 **a** (4): First-day prices, PoE 2 filter names, Not needed in native, What's new at each release.
 
-**b** (63): Price check window, League choice, Price check settings, Price check switches, Kept tooltips, Tooltips by name, Small price check bits, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Reload filter, Filter warnings, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Sessions, Trades, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Filter dock icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info, Undo after Exclude.
+**b** (57): Price check window, League choice, Price check settings, Price check switches, Tooltips by name, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Filter warnings, Reload filter, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info.
 
 **c** (7): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon.
 
-**d** (12): Travel and whispers, Your build in the filter, Sites in tools, Net worth, PoE 2 stash sync, Character sync, Sign-in, Hotkeys, Overlay on the game, Dock while playing, Essence scan, Expedition Solver.
+**d** (11): Travel and whispers, Your build in the filter, Sites in tools, Net worth, PoE 2 stash sync, Character sync, Sign-in, Overlay on the game, Dock while playing, Essence scan, Expedition Solver.
 
 ## Run `test`
 
@@ -37,20 +37,21 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 |---|---|---|---|---|---|---|---|---|
 | `price-check-window` | Price check window | b | both | script | Copy a rare, press the check key; Escape; press it again; `drag` its title 300 px; Ctrl + P; press Escape and click beside it; Ctrl + P again; Escape. | Log `check: copied … ms, built … ms` each time; `front` is true after the last Escape; pictures: open, moved, still there while pinned, gone at the end; `got` holds only the copy keys. |  | nothing |
 | `price-check-window/corners` | Price check window | b | both | script | Check the same rare at five mouse places: middle, each corner. | Five pictures: the panel is whole on the screen in each. |  | nothing |
+| `price-check-window/circle` | Price check window | b | both | script | With the window's fade made 6 s long, check a rare with the mouse on the game's own picture, wait it out; then turn `Show memorized cursor position` off and check again. | Pictures: the window goes from half seen to whole; a circle lies on the mouse's place with the game showing through it; without the switch there is none. |  | nothing |
 | `price-check-size` | Price check size | proven | both | script | `drag` the panel's edge 200 px wider, Escape, check again, `quit`, start on the same folder, check again. | Pictures: the same width all three times after the drag; `<kept>/window.json` changed. |  | nothing |
 | `league-choice` | League choice | b | both | script | Check a rare, pick another league in the panel's list, `quit`, start on the same folder, check again. | Log `league: <the picked one>` at the pick and at the second start; `<kept>/poe1\|poe2/leagues.json` names it; the picture shows it. |  | nothing |
 | `league-list` | League list | proven | both | script | Open the league list in the panel. | Picture: the leagues of `testing/fixtures/http/…/leagues` for that game and not the other's; no log line starting `leagues:`. |  | nothing |
 | `private-league` | Private league | proven | both | script | In the list pick the private league field, type a made-up `Test (PL12345)`, check again. | Log `league: Test (PL12345)`; the picture shows its name and listings. |  | nothing |
 | `listing-texts` | Listing texts | proven | both | script | Rare with 40 listings: `move` over a seller, a price and Keep only; open the bulk table of Divine Orb and move over its menu. | Pictures: each hint is whole on the screen, Keep only's too; the bulk menu opens on hover. |  | nothing |
 | `trade-allowance` | Trade allowance | proven | both | script | Six checks in a row, then `move` over the allowance circle. | Pictures: the count goes down with each check; the card shows on hover. |  | nothing |
-| `kept-tooltips` | Kept tooltips | b | both | script | Hover a unique in Related, `down Alt`, `drag` its tooltip by the name bar and drop it; the same with a second unique, dropped on the first; `up Alt`; Escape with the mouse on each. | Pictures: each stays where it's dropped with Alt up; the two stand side by side, lines the other lacks are lit; Escape shuts the one under the mouse. |  | nothing |
-| `kept-tooltips/over-game` | Kept tooltips | b | both | script | Drag one off, click its pin, shut the overlay. `click` on it, then `down Alt`, `click` it, `drag` it, `up Alt`. | Pictures: it stays over the game. `got`: the first click is the game's; with Alt held the game gets no click and the tooltip moves. `front` stays true. |  | nothing |
-| `kept-tooltips/keyword` | Kept tooltips | b | both | script | Hover a mod with a keyword, `down Alt`, click the keyword, `up Alt`. | Pictures: the foot says "Alt + click: keep open"; the keyword's card stays after Alt is up. |  | nothing |
+| `kept-tooltips` | Kept tooltips | proven | both | script | Hover a unique in Related, `down Alt`, `drag` its tooltip by the name bar and drop it; the same with a second unique, dropped on the first; `up Alt`; Escape with the mouse on each. | Pictures: each stays where it's dropped with Alt up; the two stand side by side, lines the other lacks are lit; Escape shuts the one under the mouse. |  | nothing |
+| `kept-tooltips/over-game` | Kept tooltips | proven | both | script | Drag one off, click its pin, shut the overlay. `click` on it, then `down Alt`, `click` it, `drag` it, `up Alt`. | Pictures: it stays over the game. `got`: the first click is the game's; with Alt held the game gets no click and the tooltip moves. `front` stays true. |  | nothing |
+| `kept-tooltips/keyword` | Kept tooltips | proven | both | script | Hover a mod with a keyword, `down Alt`, click the keyword, `up Alt`. | Pictures: the foot says "Alt + click: keep open"; the keyword's card stays after Alt is up. |  | nothing |
 | `tooltips-by-name` | Tooltips by name | b | both | script | Hover, one by one, a unique, a base, a gem, a currency and a card named in the panel. | One picture each: art, facts and price. `testing/e2e/tip-audit.ts` names what must have one. With new settings a row with a menu says "Right-click" at the foot (new in 284e7bc55); after the menu was used once it no longer does. |  | nothing |
 | `tooltips-by-name/extras` | Tooltips by name | b | PoE 1 | script | Hover Foulborn Carcass Jack, a Glorious Vanity and a Viscera in Related (`unique-carcass-jack-foulborn.txt`, `unique-glorious-vanity-historic.txt`, `viscera-molten-core.txt`). | Pictures: Foulborn shows its own line; the jewel its conquerors with their keystones; the Viscera a price for each effect; a unique the cards that give it. |  | nothing |
 | `tooltips-by-name/gem-level` | Tooltips by name | b | PoE 2 | script | Hover a gem named in the panel, `wheel 120`, `wheel -120`. | Pictures: the level in the tooltip goes up and down, and the list behind doesn't scroll. |  | nothing |
 | `tooltips-by-name/you-have` | Tooltips by name | b | both | script | A made-up saved stash in the kept folder (PoE 1 `stash-cache`, PoE 2 `poe2-stash` of `crates/background`; no call to the site), hover a currency in it. | Picture: "You have N" with that number. |  | nothing |
-| `small-price-check-bits` | Small price check bits | b | both | script | Open a group with nothing ticked: three shots 200 ms apart. Ten checks in a row, hover the allowance circle. Click Watch on a small card. | Pictures: the group's tick box changes colour between shots; the circle's card says how many wait; the small card says "Watching" and the item's name. |  | nothing |
+| `small-price-check-bits` | Small price check bits | proven | both | script | Open a group with nothing ticked: three shots 200 ms apart. Ten checks in a row, hover the allowance circle. Click Watch on a small card. | Pictures: the group's tick box changes colour between shots; the circle's card says how many wait; the small card says "Watching" and the item's name. |  | nothing |
 | `24-h-prices` | 24 h prices | proven | both | script | Check the same rare twice, two minutes apart in one run, then after a restart. | Picture: the day's line shows the earlier check's price, also after the restart. |  | nothing |
 | `your-listed-price` | Your listed price | proven | both | script | Copy an item text with a `Note: ~price 5 divine` line added. | Picture: your listed price in the panel. |  | nothing |
 | `magic-item-bases` | Magic item bases | proven | both | script | `magic-ring.txt` / `MagicItem.txt`: open the base menu, pick the other choice; check it again after a restart. | Pictures: the name row changes with the pick; the pick is kept. |  | nothing |
@@ -70,10 +71,10 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `mod-tiers` | Mod tiers | proven | both | script | `rare-body-armour-tiers.txt` / `ItemAllTheModifierTypes.txt`: hover three mods. | Pictures: the table with the item's own tier marked. |  | nothing |
 | `save-search` | Save search | b | both | script | Check a rare, click the bookmark, type a name, Enter; open Trade searches. | Picture: the bookmark sign on the button; `js`: the search is in Trade searches; `config.json` has it. |  | nothing |
 | `travel-and-whispers/whisper` | Travel and whispers | d | both | script | Click Whisper on a listing with the game in front, and once with another window in front. | `got`: one Enter, paste, Enter; log `Whispered …`; the second time nothing is typed and it says it wasn't sent. |  | nothing |
-| `shared-trade-limit` | Shared trade limit | b | both | script | Eight price checks in a row, then open Trade searches and refresh. | `js`: the page's count includes the price check's calls; nothing is sent past the limit of the made-up answers. |  | nothing |
+| `shared-trade-limit` | Shared trade limit | proven | both | script | Eight price checks in a row, then open Trade searches and refresh. | `js`: the page's count includes the price check's calls; nothing is sent past the limit of the made-up answers. |  | nothing |
 | `screenshots` | Screenshots | b | both | script | Price check pinned; send Win + Shift + S, wait, Escape; then Print Screen; then bring another window to the front. | Log `a screen snip: the overlay stays`, `the screen snip is over`; the picture on the clipboard has the panel in it; behind another program it's hidden. |  | nothing |
 | `ctrl-w` | Ctrl + W | b | both | script | Ctrl + W in the price check, in the filter editor, in a tool. | Each shuts that window only; the game got no key (`got`). |  | nothing |
-| `small-price-check-bits/kept-currency` | Small price check bits | b | both | script | Pick another currency on a check, close it, check the same item again; then after a restart. | Picture: the picked currency is still there both times. |  | nothing |
+| `small-price-check-bits/kept-currency` | Small price check bits | proven | both | script | Pick another currency on a check, close it, check the same item again; then after a restart. | Picture: the picked currency is still there both times. |  | nothing |
 | `keys-in-price-boxes` | Keys in price boxes | proven | both | script | Click into a mod's minimum, Up, Down, Escape; roll the wheel down the list with the mouse over the boxes; the wheel on How many. | The number goes up and back, the check stays open; a scroll changes no number; How many steps by one lot. |  | nothing |
 | `exchange-and-bulk-stay` | Exchange and Bulk stay | proven | both | script | Tick Bulk, search, press the round arrow. PoE 1: check a map and search. | Bulk is still ticked; Exchange is still there beside the map's listings. |  | nothing |
 | `nightmare-by-your-numbers` | Nightmare by your numbers | proven | PoE 1 | script | Settings with own numbers in Boss runs; check a nightmare map. | Picture: Worth running changes with those numbers. |  | nothing |
@@ -82,7 +83,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `your-prices-as-a-check` | Your prices as a check | proven | PoE 1 | script | A kept day of prices far from poe.ninja's made-up one; check the item. | Picture: the price is marked as doubtful, as today. |  | nothing |
 | `item-menu-on-every-name` | Item menu on every name | proven | both | script | Right-click an item's name in a strip, a card and the unidentified list. | The same menu each time. |  | nothing |
 | `prices-in-on-poe-ninja-prices` | Prices in on poe.ninja prices | proven | both | script | Right-click the poe.ninja price, pick another currency. | Every price in the check follows. |  | nothing |
-| `undo-after-exclude` | Undo after Exclude | b | PoE 2 | script | Trade allowance card: Exclude a tab, press Undo. | The tab is back in the list and in `config.json`. |  | nothing |
+| `undo-after-exclude` | Undo after Exclude | proven | PoE 2 | script | Trade allowance card: Exclude a tab, press Undo. | The tab is back in the list and in `config.json`. |  | nothing |
 
 ## Run `check-bad`
 
@@ -174,7 +175,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `area-level` | Area level | proven | both | script | In the same run: a line with area level 68, then 83, Alt + F on the same rare after each. | Pictures: the card names the level and the rule for it. |  | nothing |
 | `work-with-no-tool-open` | Work with no tool open | c | both | script | No tool open for 6 minutes, then an area line and a whisper line; then end the stand-in and start it again. | The dock shows both at once; after the restart it goes on without opening a tool. |  | nothing |
 | `game-log` | Game log | b | both | script | Add lines: area, level, whisper, trade accepted. Then make the file shorter, then add again. | Sessions and the dock show each within a second; nothing is counted twice after the file shrank. |  | nothing |
-| `sessions` | Sessions | b | both | script | Lines of `mapping-session.txt` / `poe2-real-nights.txt` with today's times, one after another. | `js`: the map count and times equal what `crates/background` says for that file; still there after a restart. |  | nothing |
+| `sessions` | Sessions | proven | both | script | Lines of `mapping-session.txt` / `poe2-real-nights.txt` with today's times, one after another. | `js`: the map count and times equal what `crates/background` says for that file; still there after a restart. |  | nothing |
 | `trades` | Trades | b | both | script | A whisper that asks to buy, then `has joined the area`, `Trade accepted.`; press Invite, Trade, Thanks in between. | `js` and the dock card: the offer moves on by itself; `got`: each line once; it is in the history after. |  | nothing |
 | `trade-keys` | Trade keys | b | both | script | A buy whisper, then the Trades keys: invite, trade, thanks, next. | `got`: the right line once a press, with the buyer's name; nothing with no offer open. |  | nothing |
 
@@ -184,7 +185,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| `hotkeys` | Hotkeys | d | both | script | `press.exe … keys` on the laptop, then every key of `Settings::shortcuts` once with `front` and `got` after each. | Each does its action once; no key stays held. |  | nothing |
+| `hotkeys` | Hotkeys | proven | both | script | `press.exe … keys` on the laptop, then every key of `Settings::shortcuts` once with `front` and `got` after each. | Each does its action once; no key stays held. |  | nothing |
 | `hovered-item-keys` | Hovered item keys | proven | both | script | Bind and press the wiki, poedb, Craft of Exile, bookmark and similar-item keys over one copied item. | `got`: one copy each, clipboard back as it was; the page that opens names the item; similar-item pastes a search once. |  | nothing |
 | `chat-lines` | Chat lines | b | both | script | Stand-in in front, `chat text` from a tool's page; ten lines close together; one with another program in front. | `got`: all ten, whole and in order, once; the last one isn't typed and the page is told. |  | nothing |
 | `tool-hotkeys` | Tool hotkeys | b | both | script | Each tool's own key opens and shuts it; Campaign and Lab (PoE 1) keys in play. | Log `tools: … opens`; pictures: the card stays open until the same key. |  | nothing |
@@ -235,6 +236,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `save-from-poe-re` | Save from poe.re | proven | both | script | The page of this PC in poe.re's place copies a text and says so; press Save to library. | The text is in the Regex library. |  | nothing |
 | `regex-window` | Stash search | proven | both | script | Add a search to the Regex library, click it with the game's stash open. | `got`: the search is typed once; its copy button puts it on the clipboard. |  | nothing |
 | `map-mods-window` | Stash search | proven | both | script | In Map mods click a mod so it goes into the search, then send it to the game. | `got`: the search is typed once and is the one shown. |  | nothing |
+| `site-keeps-crashing` | Tools after a crash | proven | both | script | End a site's page beside a list by `Page.crash`, three times in a row; then its button. | It loads again by itself twice; the third time its place says so and has a button, which brings it back; the list stays. |  | nothing |
 
 ## Run `dock`
 
@@ -242,7 +244,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| `kept-tooltips/toolbar` | Kept tooltips | b | both | script | Drag an item's tooltip off a toolbar card, drop a second one on it; then Alt + click a word in one that isn't dragged off yet. | Pictures: both stay side by side, the word's card stays too. Known: in one already dragged off, words don't open their card. |  | nothing |
+| `kept-tooltips/toolbar` | Kept tooltips | proven | both | script | Drag an item's tooltip off a toolbar card, drop a second one on it; then Alt + click a word in one that isn't dragged off yet. | Pictures: both stay side by side, the word's card stays too. Known: in one already dragged off, words don't open their card. |  | nothing |
 | `dock-layout/typing-and-pasting` | Dock layout | proven | both | script | Steps 24 to 26 of PLAY-LATER.md: type `head` on the open overlay; Ctrl + V an item from the game, Path of Building and poe.ninja; a note while a price check is up. | Search has all four letters; three price checks; the note is at the foot and the check stays. |  | nothing |
 | `dock-cards/hovers` | Dock cards | b | both | script | Step 27 of PLAY-LATER.md: the Sessions card's tiles and bar; PoE 1: Net worth's chart, hover, click, click beside. | Pictures: what each one is; the point under the mouse, kept by a click, let go by the next. |  | nothing |
 | `dock-layout` | Dock layout | proven | both | script | Layout mode: move an icon, pin and unpin a tool, move the row; restart. | Pictures before and after the restart are the same; `config.json` has it. |  | nothing |
@@ -255,7 +257,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `all-tools-search/help` | All tools search | proven | PoE 1 | script | Type a question the help knows. | Picture: the answer line. |  | nothing |
 | `dock-size-and-theme` | Dock size and theme | proven | both | script | Layout pop-up: change theme and size, restart. | Pictures of dock, a tool and Settings follow; the same after the restart. |  | nothing |
 | `wickerman-icon` | Wickerman icon | b | PoE 1 | script | An area line of its map (see dock/src/play/tools/wickerman.rs). | Picture: the icon is there in that map and gone in the next. |  | nothing |
-| `filter-dock-icon` | Filter dock icon | b | both | script | Hover, pick a level, wheel one step, Rebuild; start again already in a map. | Pictures; `<kept>/loot/…/settings.json` has the level; Rebuild says what it did; the icon is there at once. |  | nothing |
+| `filter-dock-icon` | Filter dock icon | proven | both | script | Hover, pick a level, wheel one step, Rebuild; start again already in a map. | Pictures; `<kept>/loot/…/settings.json` has the level; Rebuild says what it did; the icon is there at once. |  | nothing |
 | `cut-off-names-on-the-toolbar` | Cut-off names on the toolbar | proven | both | script | Hover a name that's cut off on a shelf and in All tools. | Picture: the whole name. |  | nothing |
 | `small-toolbar-bits/undo-and-arrows` | Small toolbar bits | b | both | script | Steps 28 and 29 of PLAY-LATER.md: right-click an icon, dismiss it for this map, Ctrl + Z; right-click the grip, Up, Enter; Escape on its menu. | The icon is in `dock where` again; Settings opens on Icon row; Escape shuts only the menu. |  | nothing |
 | `small-toolbar-bits` | Small toolbar bits | b | both | script | A note with Undo, Ctrl + Z; Up and Down on a pin's see-through button; Hide all during a tree scan. PoE 1: hover the Challenges card's head and its synced chip. | The Undo happens; the pin's level moves by 5; the log says the scan stopped; two hints. |  | nothing |
@@ -300,7 +302,7 @@ One short session of Guy's, signed in, with the real game: about 20 minutes a ga
 | `poe-2-stash-sync` | PoE 2 stash sync | d | PoE 2 | guy | Signed in, reader on: press Sync once. | Your tabs and their items are there; the count of calls stays under the limit. |  | nothing |
 | `character-sync` | Character sync | d | both | guy | Signed in: open Builds, pick your character. | Its level, gear and tree are the real ones. |  | nothing |
 | `sign-in` | Sign-in | d | both | guy | In a folder of its own: sign in, restart, sign out, sign in again (steps in crates/signin/README.md). | The name shows, stays after the restart, and is gone after signing out. |  | nothing |
-| `hotkeys/real-game` | Hotkeys | d | both | guy | In the real game: check key, overlay key, F5, stricter key. | Each works at the first press and the character doesn't act on it. |  | nothing |
+| `hotkeys/real-game` | Hotkeys | proven | both | guy | In the real game: check key, overlay key, F5, stricter key. | Each works at the first press and the character doesn't act on it. |  | nothing |
 | `overlay-on-the-game/real-game` | Overlay on the game | d | both | guy | In the real game: open the overlay, open a tool, Alt + Tab, change area. | It lies over the game, no flicker, nothing left on the desktop. |  | nothing |
 | `dock-while-playing/real-game` | Dock while playing | d | both | guy | In the real game: walk while hovering icons, click a card's button. | The character keeps walking and doesn't move to the click. |  | nothing |
 | `essence-scan/real-game` | Essence scan | d | PoE 1 | guy | In a map: scan one imprisoned essence. | The mark is on it, with its price. |  | nothing |
@@ -312,6 +314,7 @@ One short session of Guy's, signed in, with the real game: about 20 minutes a ga
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
+| `filter-warnings/older` | Filter warnings | b | both | script | Out in a map press the stricter key, look at the filter icon's card, press Reload now; then change an item on its card and press Save on the card's warning. | The card has Reload now until it's pressed, and the line is typed once then; the item's card warns until Save, and the line is typed once more. |  | a build with 95f0f447d |
 | `filter-in-the-game-folder` | Filter in the game folder | proven | both | script | Save in the editor. | The filter is in the made-up `My Games` folder, whole. What lay there before is in `<kept>/filters-before/poe1\|poe2/`, the same to the byte, and still is after a second save; the clock in the editor's foot puts it back. |  | a build with 95f0f447d; a build with 053603b70 |
 | `reload-filter` | Reload filter | b | both | script | Press the reload key. | `got`: the game's reload line once. |  | a build with 95f0f447d; a build with 053603b70 |
 | `filter-warnings` | Filter warnings | b | both | script | Change the filter's file from outside; pick another filter in the made-up game settings. | Picture of each warning on the dock's icon. |  | a build with 95f0f447d; a build with 053603b70 |
