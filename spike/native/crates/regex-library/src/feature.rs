@@ -89,6 +89,7 @@ impl Regexes {
 
 impl Feature for Regexes {
     const KINDS: &'static [&'static str] = &[KIND];
+    const OWN_COPY: bool = true;
     type State = Shown;
     type Do = Do;
 

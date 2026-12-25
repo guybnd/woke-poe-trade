@@ -10,6 +10,7 @@ import { INFO, pageOf } from './item-info.mjs'
 import { openOffers, whisper } from './trades-read.mjs'
 import { readerOn } from './net-worth.mjs'
 import { library, wants } from './windows.mjs'
+import { searchUp } from './ctrl-space.mjs'
 
 const O = 'overlay', TRADES = 'woke-trade', LIB = 'woke-regex-library'
 const show = v => JSON.stringify(v)
@@ -241,7 +242,7 @@ const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window fr
   for (const [name, key, types, copied] of list.filter(l => !had.includes(l[1]))) {
     if (copied) await item(p, copied)
     // Those the app draws itself are places of its own.
-    const open = async () => types.find(t => p.place(O, t)) ?? (await p.tools() ?? []).find(t => types.includes(t))
+    const open = async () => (types.includes('woke-search') ? searchUp(p) && 'woke-search' : types.find(t => p.place(O, t)) ?? (await p.tools() ?? []).find(t => types.includes(t)))
     await pressed(p, key, 300)
     const type = await p.wait(open, 8000)
     if (!finds.check(`${name}'s key opens it`, type && !await p.front(), `open: ${show(await p.tools())}, in front ${await p.front() ? 'the game' : 'the overlay'}`)) { await p.tidy(); continue }

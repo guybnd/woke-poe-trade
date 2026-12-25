@@ -610,6 +610,13 @@ fn build_groups(data: &GameData, item: &Value, catalyst: Option<&Catalyst>) -> V
     groups.into_iter().map(|g| g.1).collect()
 }
 
+/// A weapon's that no site gave numbers for: `"ownDps": [all, physical, elemental, chaos]`, at its own quality.
+fn own_dps(item: &Value) -> Option<Vec<FootStat>> {
+    let all = item.get("ownDps")?.as_array()?;
+    let parts = ["DPS", "Phys", "Ele", "Chaos"].into_iter().zip(all).enumerate();
+    Some(parts.filter_map(|(i, (label, v))| { let v = v.as_f64()?; (i == 0 || v != 0.).then(|| FootStat { label, value: js::to_fixed(v, 1) }) }).collect())
+}
+
 fn foot_stats(item: &Value) -> Vec<FootStat> {
     const STATS: [(&str, &str); 7] = [
         ("pDPS", "pdps"),
@@ -670,7 +677,9 @@ pub fn detail(data: &GameData, item: &Value) -> Detail {
     let enchants = mods(item, "runeMods").iter().chain(mods(item, "enchantMods")).chain(of("enchant"));
     let implicits = mods(item, "implicitMods").iter().chain(of("implicit"));
     let shown = |m: &&Value| !mod_text(m).is_empty();
-    let foot = foot_stats(item);
+    let own = own_dps(item);
+    let as_is = own.is_some();
+    let foot = own.unwrap_or_else(|| foot_stats(item));
     let quality = quality_prop(item).and_then(prop_text).map_or(0.0, |t| digits(&t));
     Detail {
         props: mods(item, "properties").iter().map(prop_line).collect(),
@@ -683,7 +692,7 @@ pub fn detail(data: &GameData, item: &Value) -> Detail {
         groups: build_groups(data, item, catalyst),
         fractured: on(item, "fractured"),
         synthesised: on(item, "synthesised"),
-        foot_note: if !foot.is_empty() && !(quality >= 20.0) { "at 20% quality" } else { "" },
+        foot_note: if !as_is && !foot.is_empty() && !(quality >= 20.0) { "at 20% quality" } else { "" },
         foot,
     }
 }

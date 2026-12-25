@@ -1,11 +1,10 @@
 //! Which part of a Path of Building build is in use: the sets of gems and gear and
 //! the tree for your level, act and passive points (build-model.ts). For the loot
 //! filter's rules and the campaign guide. Reading a build isn't for a window's thread.
-use crate::parse::{Details, Gem, Group, ItemSet, SkillSet, Tree};
+use crate::parse::{Details, ItemSet, SkillSet, Tree};
 use regex::Regex;
-use serde::Deserialize;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::{Arc, LazyLock};
 
 /// Where you are, as the campaign tracker and the builds window have it.
@@ -23,12 +22,19 @@ pub struct Progress {
 /// The build in use as the settings have it (active.ts): where, and your progress.
 pub fn build_of(pob: &Value, campaign: &Value, poe2: bool) -> Option<(String, String, Progress)> {
     let rel = pob["activeBuild"].as_str().filter(|r| !r.is_empty())?;
-    let (state, pick) = (if poe2 { &campaign["poe2"]["state"] } else { &campaign["state"] }, &pob["loadouts"][rel]);
-    let text = |v: &Value| v.as_str().map(str::to_owned);
-    // PoE 2's interludes come after act 4.
-    let act = state["act"].as_i64().map(|a| if poe2 && a > 20 { 4 } else { a });
-    let now = Progress { level: state["level"].as_i64(), act, skill_set: text(&pick["skillSet"]), item_set: text(&pick["itemSet"]), quest_points: state["questPoints"].as_i64().filter(|_| poe2) };
-    Some((pob["buildsDir"].as_str().unwrap_or("").into(), rel.into(), now))
+    Some((pob["buildsDir"].as_str().unwrap_or("").into(), rel.into(), Progress::with(pob, campaign, poe2, rel)))
+}
+/// The campaign guide's own notes on your character in that game.
+pub fn state_of(campaign: &Value, poe2: bool) -> &Value { if poe2 { &campaign["poe2"]["state"] } else { &campaign["state"] } }
+impl Progress {
+    /// With the sets picked for that build. `pob`: the builds window's settings of that game.
+    pub fn with(pob: &Value, campaign: &Value, poe2: bool, rel: &str) -> Progress {
+        let (state, pick) = (state_of(campaign, poe2), &pob["loadouts"][rel]);
+        let text = |v: &Value| v.as_str().map(str::to_owned);
+        // PoE 2's interludes come after act 4.
+        let act = state["act"].as_i64().map(|a| if poe2 && a > 20 { 4 } else { a });
+        Progress { level: state["level"].as_i64(), act, skill_set: text(&pick["skillSet"]), item_set: text(&pick["itemSet"]), quest_points: state["questPoints"].as_i64().filter(|_| poe2) }
+    }
 }
 /// Your character's real passive points, from a fresh read of it (PoE 1).
 #[derive(Clone)]
@@ -47,9 +53,13 @@ impl Live {
         let who = &read["character"];
         if name.is_empty() || who["name"].as_str() != Some(name) || who["level"].as_i64()? < level? { return None }
         let nodes: Vec<u64> = read["tree"]["nodes"].as_array()?.iter().filter_map(|n| n.as_u64()).collect();
+        Some(Live::spent(&nodes, free))
+    }
+    /// The points of these nodes, which are taken.
+    pub fn spent(nodes: &[u64], free: &Arc<HashSet<u64>>) -> Live {
         // From 65536 up they are a cluster jewel's own.
         let points = { let free = free.clone(); move |ids: &[u64]| ids.iter().filter(|id| **id < 0x10000 && !free.contains(id)).count() as i64 };
-        Some(Live { have: points(&nodes), points: Arc::new(points) })
+        Live { have: points(nodes), points: Arc::new(points) }
     }
 }
 
@@ -106,6 +116,8 @@ pub fn real<T: Set>(all: &[T]) -> Vec<&T> {
 
 /// `by_stage`: the title or your pick says where it fits.
 pub struct Picked<'a, T> { pub item: &'a T, pub by_stage: bool, /** Sets for after it. */ pub later: Vec<&'a T> }
+/// The sets in use: the same answer for everyone who asks.
+pub struct Loadout<'a> { pub skills: Option<Picked<'a, SkillSet>>, pub gear: Option<Picked<'a, ItemSet>>, pub tree: Option<&'a Tree> }
 pub struct Reader<'a> { pub poe2: bool, pub now: &'a Progress, pub live: Option<&'a Live> }
 impl Reader<'_> {
     fn start_of(&self, act: i64) -> i64 { let t: &[i64] = if self.poe2 { &STARTS2 } else { &STARTS }; t[(act.max(0) as usize).min(t.len() - 1)] }
@@ -138,7 +150,7 @@ impl Reader<'_> {
         Some(Picked { item: staged[0].0, by_stage: true, later: staged[1..].iter().map(|x| x.0).collect() })
     }
     /// The set of gems, the one of gear and the tree in use.
-    pub fn loadout<'a>(&self, d: &'a Details) -> (Option<Picked<'a, SkillSet>>, Option<&'a ItemSet>, Option<&'a Tree>) {
+    pub fn loadout<'a>(&self, d: &'a Details) -> Loadout<'a> {
         let skill = self.now.skill_set.as_deref();
         let staged = self.pick(&d.trees, skill);
         let by_hand = skill.is_some_and(|s| staged.as_ref().is_some_and(|t| t.item.title == uncoloured(s)));
@@ -147,7 +159,7 @@ impl Reader<'_> {
         let tree = staged.as_ref().map(|t| if t.by_stage && !by_hand { self.ahead(&d.trees, t.item) } else { t.item });
         let ahead = tree.filter(|t| staged.as_ref().is_some_and(|s| !std::ptr::eq(*t, s.item))).map(|t| t.title.as_str());
         let gear = self.now.item_set.as_deref().or(skill).or(ahead);
-        (self.pick(&d.skill_sets, skill.or(ahead)), self.pick(&d.item_sets, gear).map(|p| p.item), tree)
+        Loadout { skills: self.pick(&d.skill_sets, skill.or(ahead)), gear: self.pick(&d.item_sets, gear), tree }
     }
     /// About as many passive points as you have, on the low side.
     fn points(&self) -> Option<i64> {
@@ -171,7 +183,8 @@ impl Reader<'_> {
         }
         tree
     }
-    fn after<'a>(&self, trees: &'a [Tree], now: &'a Tree, passed: &[&'a Tree]) -> Option<&'a Tree> {
+    /// The tree to work toward once this one is all taken, past those that add nothing to it. `passed`: already handed over from.
+    pub fn after<'a>(&self, trees: &'a [Tree], now: &'a Tree, passed: &[&'a Tree]) -> Option<&'a Tree> {
         let have: HashSet<u64> = now.ids().collect();
         let place = |t: &Tree| stage_of(&t.title).map_or(-1, |s| if s.kind == Kind::End { i64::MAX } else { self.level_of(s) });
         let mut seen: Vec<&Tree> = passed.to_vec();
@@ -184,58 +197,19 @@ impl Reader<'_> {
         }
         None
     }
-    /// The next stage; without one in the title, the next in the file.
-    fn next<'a>(&self, trees: &'a [Tree], now: &Tree) -> Option<&'a Tree> {
-        let all = real(trees);
+    /// The next stage, past side sets such as "PS Swap" between two; without stages in the titles, the next in the file.
+    pub fn next<'a, T: Set>(&self, sets: &'a [T], now: &T) -> Option<&'a T> {
+        let all = real(sets);
         let i = all.iter().position(|t| std::ptr::eq(*t, now))?;
         let place = |s: Stage| if s.kind == Kind::End { i64::MAX } else { self.level_of(s) };
-        if let Some(here) = stage_of(&now.title).filter(|s| s.kind != Kind::End) {
-            let later = all.iter().filter_map(|t| Some((*t, place(stage_of(&t.title)?)))).filter(|x| x.1 > place(here)).min_by_key(|x| x.1);
+        if let Some(here) = stage_of(now.title()).filter(|s| s.kind != Kind::End) {
+            let later = all.iter().filter_map(|t| Some((*t, place(stage_of(t.title())?)))).filter(|x| x.1 > place(here)).min_by_key(|x| x.1);
             if let Some((t, _)) = later { return Some(t) }
         }
         all.get(i + 1).copied()
     }
 }
 
-// ---- gems ----
-
-/// The campaign's gems (gem-sources.json): their level, colour and where to get them.
-#[derive(Deserialize)]
-struct GemRow { l: i64, #[serde(default)] a: Option<String>, #[serde(default)] s: Vec<From> }
-/// Act, quest, who gives or sells it, "q" a reward or "v" sold, and for which classes ("0100000").
-#[derive(Deserialize, Debug)]
-pub struct From(pub i64, pub String, pub String, pub String, pub String);
-pub struct Gems(HashMap<String, GemRow>);
-/// `name`: the item's own ("Combustion Support" where PoB says "Combustion"). `colour`: r, g, b or w.
-pub struct Known<'a> { pub name: String, pub level: i64, pub colour: &'a str, /** The table says it; white otherwise. */ pub coloured: bool, pub from: &'a [From], /** It has another gem's place in the list: a transfigured one. */ pub other: bool }
-impl Gems {
-    /// Packed with the app, as the page's own table is.
-    pub fn load() -> &'static Gems {
-        static ALL: LazyLock<Gems> = LazyLock::new(|| Gems(serde_json::from_str(include_str!("../../../../../renderer/src/web/woke/pob-builds/gem-sources.json")).unwrap()));
-        &ALL
-    }
-    pub fn find(&self, name: &str) -> Option<Known<'_>> {
-        let known = |name: String| { let g = self.0.get(&name)?; Some(Known { name, level: g.l, colour: g.a.as_deref().unwrap_or("w"), coloured: g.a.is_some(), from: &g.s, other: false }) };
-        known(name.into()).or_else(|| known(format!("{name} Support"))).or_else(|| {
-            // A transfigured gem has its base gem's colour and level, and nobody hands it out.
-            let g = self.0.get(&name[..name.rfind(" of ").filter(|i| *i > 0)?])?;
-            Some(Known { name: name.into(), level: g.l, colour: g.a.as_deref().unwrap_or("w"), coloured: g.a.is_some(), from: &[], other: true })
-        })
-    }
-    /// Every gem of the campaign, by its own name.
-    pub fn names(&self) -> impl Iterator<Item = &str> { self.0.keys().map(String::as_str) }
-}
-pub fn live_gems(g: &Group) -> impl Iterator<Item = &Gem> { g.gems.iter().filter(|x| x.enabled && !x.name.is_empty()) }
-/// PoB's main group, else the biggest with a skill in it.
-pub fn main_group(groups: &[Group]) -> Option<&Group> {
-    let live: Vec<&Group> = groups.iter().filter(|g| g.enabled && live_gems(g).next().is_some()).collect();
-    if let Some(g) = live.iter().find(|g| g.is_main) { return Some(g) }
-    let mut best: Option<&Group> = None;
-    for g in live.iter().filter(|g| live_gems(g).any(|x| !x.support)) {
-        if best.is_none_or(|b| live_gems(g).count() > live_gems(b).count()) { best = Some(g) }
-    }
-    best.or(live.first().copied())
-}
 #[cfg(test)]
 mod tests {
     use super::*;

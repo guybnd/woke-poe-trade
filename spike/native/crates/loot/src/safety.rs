@@ -293,6 +293,47 @@ fn drops2(items: &Items) -> Vec<(&Str, Option<Str>, Drop2)> {
         })
         .collect()
 }
+fn one2(name: &Str, class: Option<Str>, kind: Drop2) -> Facts {
+    Facts {
+        name: name.clone(),
+        base_type: Some(name.clone()),
+        item_class: class,
+        rarity: Some(if kind == Drop2::Relic { l!("Magic") } else { l!("Normal") }),
+        stack_size: (kind == Drop2::Stack).then_some(1.0),
+        gem_level: (kind == Drop2::Gem).then_some(1.0),
+        identified: Some(true),
+        corrupted: Some(false),
+        area_level: Some(AREA2),
+        ..Facts::default()
+    }
+}
+fn unique2(base: &Str) -> Facts {
+    Facts {
+        name: base.clone(),
+        base_type: Some(base.clone()),
+        rarity: Some(l!("Unique")),
+        identified: Some(false),
+        corrupted: Some(false),
+        item_level: Some(82.0),
+        area_level: Some(AREA2),
+        ..Facts::default()
+    }
+}
+/// PoE 2: one drop of everything with a name of its own (no gear, uncut gems or
+/// gold), each once. Uniques go by base, all a filter sees of one.
+pub fn samples2(t: &GameTables) -> Vec<Facts> {
+    let mut seen = HashSet::new();
+    let mut drops = drops2(&t.items);
+    // A logbook is listed as a fragment and as a book: the fragment answers.
+    drops.sort_by_key(|d| d.1.is_some());
+    let mut out: Vec<Facts> = drops.into_iter().filter(|d| seen.insert(d.0)).map(|(n, cls, kind)| one2(n, cls, kind)).collect();
+    out.extend(t.uniques.list.iter().map(|b| unique2(&b.base)));
+    out.extend(t.items.iter().filter(|i| i.category.as_deref() == Some("Map")).filter_map(|i| {
+        let tier: f64 = i.name.strip_prefix("Waystone (Tier ")?.strip_suffix(')')?.parse().ok()?;
+        Some(Facts { waystone_tier: Some(tier), item_level: Some(65.0 + tier), stack_size: None, ..one2(&i.name, Some(l!("Waystones")), Drop2::Stack) })
+    }));
+    out
+}
 /// `prices` and `divine` in chaos.
 pub fn net2(cx: &Ctx, doc: &Doc, prices: &Prices2, divine: f64) -> NetList {
     let mut out = NetList::default();
@@ -309,18 +350,7 @@ pub fn net2(cx: &Ctx, doc: &Doc, prices: &Prices2, divine: f64) -> NetList {
     for (name, cls, kind) in drops2(&cx.items) {
         // A logbook is in the data twice, as a fragment and as a book: each is judged.
         let Some(chaos) = prices.item(name).filter(|_| seen.insert((name, cls.clone()))) else { continue };
-        let mut f = Facts {
-            name: name.clone(),
-            base_type: Some(name.clone()),
-            item_class: cls,
-            rarity: Some(if kind == Drop2::Relic { l!("Magic") } else { l!("Normal") }),
-            stack_size: (kind == Drop2::Stack).then_some(1.0),
-            gem_level: (kind == Drop2::Gem).then_some(1.0),
-            identified: Some(true),
-            corrupted: Some(false),
-            area_level: Some(AREA2),
-            ..Facts::default()
-        };
+        let mut f = one2(name, cls, kind);
         if chaos >= line {
             if lost(&f) {
                 out.plain.push(name.clone());
@@ -339,16 +369,7 @@ pub fn net2(cx: &Ctx, doc: &Doc, prices: &Prices2, divine: f64) -> NetList {
         if best < line {
             continue;
         }
-        let f = Facts {
-            name: b.base.clone(),
-            base_type: Some(b.base.clone()),
-            rarity: Some(l!("Unique")),
-            identified: Some(false),
-            corrupted: Some(false),
-            item_level: Some(82.0),
-            area_level: Some(AREA2),
-            ..Facts::default()
-        };
+        let f = unique2(&b.base);
         if lost(&f) {
             out.unique.push(b.base.clone());
         }

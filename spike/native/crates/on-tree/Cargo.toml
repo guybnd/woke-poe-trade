@@ -1,0 +1,18 @@
+[package]
+name = "woke-on-tree"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-feature = { path = "../feature" }
+woke-ui = { path = "../ui" }
+indexmap = "2"
+serde_json = { workspace = true }
+
+[dev-dependencies]
+flate2 = "1"
+image = "0.25"
+woke-net = { path = "../net" }
+woke-screen = { path = "../screen" }
+woke-settings = { path = "../settings" }

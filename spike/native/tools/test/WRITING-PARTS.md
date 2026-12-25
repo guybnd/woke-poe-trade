@@ -12,6 +12,7 @@ and its tests in `loot-filter.test.mjs`.
 | `toolbar.mjs` | the toolbar and its cards, pins, notes, All tools |
 | `settings.mjs` | the Settings pages |
 | `tool-windows.mjs`, `windows.mjs` | the tools' own windows |
+| `ctrl-space.mjs` | the Ctrl + Space search. Its first functions open and read it, for any part |
 | `campaign.mjs` | the Campaign guide, the Run timer and the Labyrinth |
 | `trade-windows.mjs` | Trades and Trade searches. `trades-read.mjs` reads them, and offers on Trades' card, for any part |
 | `boss-runs.mjs` | Boss runs: its window, icon and card |

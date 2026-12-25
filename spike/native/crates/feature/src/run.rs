@@ -55,6 +55,14 @@ impl<F: Feature> Handle<F> {
     /// The one for the window with this number (`at.id`): its own with `OWN_COPY` and a tool that is
     /// there twice, else this. Ask as the window is made.
     pub fn of(&self, id: i64) -> Handle<F> { lock(&self.0.copies).iter().find(|c| c.0 == id).map_or(self, |c| &c.1).clone() }
+    /// The tool's others that are there, each with its number. For what goes by a feature's state and has no window.
+    pub fn others(&self) -> Vec<(i64, Handle<F>)> { lock(&self.0.copies).clone() }
+    /// Of one of those, its number, as long as it speaks for itself. None: it's the tool's first.
+    pub fn apart(&self) -> Option<i64> {
+        let (first, is) = self.0.first.as_ref()?;
+        if is.load(SeqCst) { return None }
+        lock(&first.0.copies).iter().find(|c| Arc::ptr_eq(&c.1.0, &self.0)).map(|c| c.0)
+    }
     pub(crate) fn copy(&self, id: i64) -> Handle<F> {
         let mut all = lock(&self.0.copies);
         if let Some(c) = all.iter().find(|c| c.0 == id) { return c.1.clone() }

@@ -4,7 +4,7 @@ use crate::item::{self, Item};
 use crate::text::{Attrs, blocks, entities, json_num, json_some, number, plain, tags, trim};
 use serde::{Serialize, Serializer};
 use std::collections::{BTreeMap, HashMap};
-use std::rc::Rc;
+use std::sync::Arc;
 
 const STATS: [&str; 23] = ["FullDPS", "CombinedDPS", "TotalDPS", "TotalDotDPS", "MinionTotalDPS", "Life", "EnergyShield", "Mana", "TotalEHP",
     "FireResist", "ColdResist", "LightningResist", "ChaosResist", "FireResistOverCap", "ColdResistOverCap", "LightningResistOverCap", "ChaosResistOverCap",
@@ -29,6 +29,15 @@ pub struct Summary {
     /// The sha1 of the character's name PoB last imported, in lower case.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub import_hash: Option<String>,
+}
+impl Summary {
+    pub(crate) fn of(v: &serde_json::Value) -> Summary {
+        let text = |k: &str| v[k].as_str().unwrap_or("").to_string();
+        Summary {
+            class_name: text("className"), ascend_class_name: text("ascendClassName"), level: v["level"].as_f64(), main_skill: text("mainSkill"),
+            stats: Stats(STATS.iter().filter_map(|k| Some((*k, v["stats"][*k].as_f64()?))).collect()), import_hash: v["importHash"].as_str().map(Into::into),
+        }
+    }
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct Gem {
@@ -56,12 +65,12 @@ pub struct Group {
 pub struct SkillSet {
     pub title: String,
     pub is_active: bool,
-    pub groups: Rc<Vec<Group>>,
+    pub groups: Arc<Vec<Group>>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub divider: bool,
 }
 #[derive(Debug, Clone, Serialize)]
-pub struct Socket { #[serde(serialize_with = "json_num")] pub node: f64, pub item: Rc<Item> }
+pub struct Socket { #[serde(serialize_with = "json_num")] pub node: f64, pub item: Arc<Item> }
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tree {
@@ -69,7 +78,7 @@ pub struct Tree {
     pub url: String,
     pub is_active: bool,
     nodes: Vec<Num>,
-    pub jewels: Vec<Rc<Item>>,
+    pub jewels: Vec<Arc<Item>>,
     pub sockets: Vec<Socket>,
     pub masteries: BTreeMap<u64, u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -84,13 +93,17 @@ pub struct Tree {
     pub divider: bool,
 }
 impl Tree {
+    /// One not from a build: your character's.
+    pub fn made(title: &str, ids: &[u64], masteries: BTreeMap<u64, u64>) -> Tree {
+        Tree { title: title.into(), url: String::new(), is_active: false, nodes: ids.iter().map(|id| Num(*id as f64)).collect(), jewels: vec![], sockets: vec![], masteries, ascendancy: None, attributes: BTreeMap::new(), weapon_sets: BTreeMap::new(), tree_version: None, divider: false }
+    }
     /// The passives taken, by id.
     pub fn ids(&self) -> impl Iterator<Item = u64> + '_ { self.nodes.iter().map(|n| n.0 as u64) }
 }
 impl std::fmt::Debug for Num { fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { self.0.fmt(f) } }
 impl Clone for Num { fn clone(&self) -> Num { Num(self.0) } }
 #[derive(Debug, Clone, Serialize)]
-pub struct Slot { pub slot: String, pub item: Rc<Item> }
+pub struct Slot { pub slot: String, pub item: Arc<Item> }
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ItemSet {
@@ -112,7 +125,7 @@ pub struct Details {
     pub notes: String,
     /// With PoB's colour codes kept.
     pub notes_raw: String,
-    pub skills: Rc<Vec<Group>>,
+    pub skills: Arc<Vec<Group>>,
     pub skill_sets: Vec<SkillSet>,
     pub trees: Vec<Tree>,
     pub item_sets: Vec<ItemSet>,
@@ -169,7 +182,7 @@ fn skill_sets(xml: &str, main: Option<f64>) -> Vec<SkillSet> {
 
 fn ids(list: Option<&str>) -> impl Iterator<Item = u64> { list.unwrap_or("").split(',').filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())).filter_map(|s| s.parse().ok()) }
 
-fn trees(xml: &str, items: &HashMap<String, Rc<Item>>) -> Vec<Tree> {
+fn trees(xml: &str, items: &HashMap<String, Arc<Item>>) -> Vec<Tree> {
     let Some(all) = blocks(xml, "<Tree", false).next() else { return vec![] };
     let active = Attrs::of(all.attrs).num("activeSpec");
     let mut out: Vec<Tree> = blocks(all.body, "<Spec", true).enumerate().map(|(i, b)| {
@@ -197,7 +210,8 @@ fn trees(xml: &str, items: &HashMap<String, Rc<Item>>) -> Vec<Tree> {
         let mut rest = b.body;
         while let Some(at) = rest.find("<WeaponSet") {
             rest = &rest[at + 10..];
-            let Some(set) = rest.bytes().next().filter(u8::is_ascii_digit) else { continue };
+            // PoB writes three.
+            let Some(set) = rest.bytes().next().filter(|b| (b'1'..=b'3').contains(b)) else { continue };
             if rest.as_bytes().get(1).is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_') { continue }
             let Some(end) = rest.find('>') else { break };
             weapon_sets.extend(ids(Attrs::of(&rest[1..end]).get("nodes")).map(|id| (id, set - b'0')));
@@ -219,14 +233,14 @@ fn trees(xml: &str, items: &HashMap<String, Rc<Item>>) -> Vec<Tree> {
     out
 }
 
-fn items(xml: &str) -> HashMap<String, Rc<Item>> {
+fn items(xml: &str) -> HashMap<String, Arc<Item>> {
     let Some(all) = blocks(xml, "<Items", false).next() else { return HashMap::new() };
     blocks(all.body, "<Item", false).filter_map(|b| {
         let a = Attrs::of(b.attrs);
         let id = a.some("id")?;
         // Newer PoBs put <ModRange> and such inside: only the text is the item.
         let ranges: Vec<(f64, f64)> = tags(b.body, "<ModRange").filter_map(|r| { let r = Attrs::of(r); Some((r.num("id")?, r.num("range")?)) }).collect();
-        Some((id.to_string(), Rc::new(item::read(&untagged(b.body), &ranges))))
+        Some((id.to_string(), Arc::new(item::read(&untagged(b.body), &ranges))))
     }).collect()
 }
 /// Without its `<...>`.
@@ -244,7 +258,7 @@ fn untagged(s: &str) -> String {
     out + rest
 }
 
-fn item_sets(xml: &str, items: &HashMap<String, Rc<Item>>) -> Vec<ItemSet> {
+fn item_sets(xml: &str, items: &HashMap<String, Arc<Item>>) -> Vec<ItemSet> {
     let Some(all) = blocks(xml, "<Items", false).next() else { return vec![] };
     let slots = |body: &str| -> Vec<Slot> {
         tags(body, "<Slot").filter_map(|s| {

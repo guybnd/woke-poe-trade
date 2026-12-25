@@ -41,7 +41,7 @@ const PROFILE_LOOKS: Duration = Duration::from_secs(1);
 pub fn led(of: &Handle<Challenges>, cx: &mut App) {
     fn wish(s: &State) -> Option<Wish> { s.reads.as_ref().map(|(url, visit)| Wish { url: url.clone(), visit: *visit, reads: Some((READ_PROFILE, PROFILE_LOOKS)) }) }
     fn tell(visit: u32, news: News) -> Option<Do> { Some(Do::Profile(visit, match news { News::Read(v) => Some(v), News::Over => None })) }
-    site::led_by(KIND, of, wish, tell, cx)
+    site::led_by(of, wish, tell, cx)
 }
 
 pub struct ChallengesWindow {

@@ -3,6 +3,7 @@
 //! Both games. `ui` draws, and nothing else does. See README.md.
 pub mod betrayal;
 pub mod feature;
+pub mod offers;
 pub mod prefs;
 pub mod rows;
 pub mod table;

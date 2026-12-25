@@ -6,10 +6,12 @@ import { middle, part, start } from '../player.mjs'
 import { cross, grown } from '../png.mjs'
 import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
-import { LEVELS, RELOAD, STRICTER, area, enter, home, once, open, saved, sent, settings, shut, size, stepOf, strict, whole, word } from './loot-filter.mjs'
+import { LEVELS, RELOAD, STRICTER, area, enter, home, once, open, saved, sent, settings, shut, size, stepOf, strict, whole, withFilter, word } from './loot-filter.mjs'
 import { mustCard } from './toolbar.mjs'
+import { openSearch, pickRow, pressIn, searchRows, searchSays, searchTyped } from './ctrl-space.mjs'
+import { wants } from './windows.mjs'
 
-const O = 'overlay', ORB = 'Orb of Annulment', SEARCH = 'woke-search', DAY = 86400000
+const O = 'overlay', ORB = 'Orb of Annulment', DAY = 86400000
 
 // ---- what it keeps ----
 
@@ -82,26 +84,9 @@ const verdict = p => word(p, 'verdict: ')
 
 // ---- Ctrl + Space ----
 
-const palette = p => p.js(`document.querySelector('[data-wm-type="${SEARCH}"]')?.textContent.replace(/\\s+/g, ' ') ?? ''`)
-const typed = p => p.js(`document.querySelector('[data-wm-type="${SEARCH}"] input')?.value ?? ''`)
-/** From the game: that is where its hotkey works. */
-async function search (p, what) {
-  if (!await p.overlay(false)) throw new NotReached('the game is not in front')
-  await p.key('Ctrl+Space')
-  if (!await p.wait(() => p.shows(SEARCH), 8000)) throw new NotReached("Ctrl + Space didn't open the search")
-  await sleep(500)
-  await p.key('Ctrl+A')
-  await p.act(`type ${what}`)
-  return p.wait(async () => (await typed(p)).toLowerCase() === what.toLowerCase(), 4000)
-}
+const palette = p => searchSays(p)
 /** What the row of the filter says of an item in PoE 2. */
-const taken = (p, name) => p.js(`(() => {
-  for (const g of document.querySelectorAll('[data-wm-type="${SEARCH}"] button')) {
-    const t = g.textContent.replace(/\\s+/g, ' ').trim()
-    const m = t.startsWith(${JSON.stringify(name)}) && /(Unique: )?(Shown|Hidden) by (.*)$/.exec(t)
-    if (m) return (m[1] ?? '') + m[2] + ' by ' + m[3].trim()
-  }
-  return null })()`)
+const taken = (p, name) => searchRows(p).find(r => r.name === name && /^(Unique: )?(Shown|Hidden) by /.test(r.sub))?.sub ?? null
 
 const PAGED = { page: true }
 // ---- a new file's steps, and the reload key, without the filter's window ----
@@ -152,22 +137,26 @@ const stepsAlone = part('steps-without-the-window', 90, "The first save from the
   finds.check("the card's Reload now types the line, once", once(got), got)
 }, { covers: [] })
 
-const LIB = 'woke-regex-library'
+/**
+ * A tool that is still on the tools' page, in both games. The day it's native too, another of that page goes here;
+ * with none left the page is never under the steps, and this part goes.
+ */
+const ON_PAGE = 'woke-megalo'
 /** Never tried over a made-up app: that has no tools' page. */
-const stepsOverPage = part('steps-over-a-page-tool', 120, "The same steps with a tool of the page open behind them: they're drawn whole over it, both buttons get the mouse, and \"I've done it\" types the line once.", "Of the page's tools only the regex library.", async (p, finds, ctx, s) => {
-  await p.must(LIB, 'regex library')
+const stepsOverPage = part('steps-over-a-page-tool', 120, "The same steps with a tool of the page open behind them: they're drawn whole over it, both buttons get the mouse, and \"I've done it\" types the line once.", "Of the page's tools only the Jewel searcher.", async (p, finds, ctx, s) => {
+  if (!await p.open(ON_PAGE, 'jewel searcher')) throw new NotReached("the Jewel searcher didn't open on the tools' page: is it native now? Then this part needs another tool, or goes")
   // Clear of the steps, so that its bar can be dragged once they're up.
-  await p.moveTo(LIB, 30, 30)
+  await p.moveTo(ON_PAGE, 30, 30)
   if (!await fromCard(p, finds, ctx, s)) return
   const box = p.place(O, 'new-file'), before = await p.shot('steps')
   const later = p.place(O, 'later'), done = p.place(O, 'done')
   if (!later || !done) throw new NotReached(`the steps have no buttons: ${names(p)}`)
-  await p.moveTo(LIB, later[0] - 100, later[1] - 100)
+  await p.moveTo(ON_PAGE, later[0] - 100, later[1] - 100)
   await p.act('move 5 5')
   await sleep(500)
-  const lib = await p.js(`(() => { const e = document.querySelector('[data-wm-type="${LIB}"] .w-surface')?.getBoundingClientRect(), z = devicePixelRatio; return e && [e.x * z, e.y * z, e.width * z, e.height * z].map(Math.round) })()`)
+  const lib = await p.js(`(() => { const e = document.querySelector('[data-wm-type="${ON_PAGE}"] .w-surface')?.getBoundingClientRect(), z = devicePixelRatio; return e && [e.x * z, e.y * z, e.width * z, e.height * z].map(Math.round) })()`)
   const holds = b => { const c = lib && cross(b, lib); return !!c && c[2] >= b[2] - 1 && c[3] >= b[3] - 1 }, below = lib && lib[1] + lib[3] - (box[1] + box[3])
-  if (!holds(later) || !holds(done) || below < 12) throw new NotReached(`the library isn't behind the buttons and below them: ${JSON.stringify({ lib, box, later, done })}`)
+  if (!holds(later) || !holds(done) || below < 12) throw new NotReached(`the tool isn't behind the buttons and below them: ${JSON.stringify({ lib, box, later, done })}`)
   const under = async ([x, y]) => { await p.act(`move ${Math.round(x)} ${Math.round(y)}`); await sleep(150); return p.act('under') }
   // Below the steps the mouse has to be on the page, or the rest says nothing.
   const beside = await under([middle(done)[0], box[1] + box[3] + below / 2])
@@ -201,7 +190,7 @@ const reloadAtOnce = part('reload-key-after-start', 120, "Started with a saved f
 
 export default [
   area('filter-steps', unwritten, [stepsAlone, reloadAtOnce]),
-  area('filter-steps-page', unwritten, [stepsOverPage], { page: true }),
+  area('filter-steps-page', unwritten, [stepsOverPage], { page: true, change: c => { withFilter(c); wants(c, ON_PAGE, { wmTitle: 'Jewel searcher' }) } }),
   area('filter-editor', null, [
     part('filter-editor', 240, "A section's look, an item dragged to another step, a rule of your own and the Strictness are kept as they're set. Undo and Redo go one change each and leave the Strictness, Discard goes back to the last save, and its note's Undo brings everything again, the Strictness too. A copy of the profile has changes of its own.", 'The colours of the pictures.', async (p, finds, ctx, s) => {
       const g = ctx.game, to = await saved(p, ctx, s), now = () => held(s, g)
@@ -467,9 +456,9 @@ export default [
       await p.key('Escape')
       await p.overlay(false)
 
-      if (!finds.check("a tool's box has abc", await search(p, 'abc'), await typed(p))) return
-      for (let i = 0; i < 3 && await typed(p); i++) { await p.key('Ctrl+Z'); await sleep(250) }
-      finds.check('Ctrl+Z there takes back what was typed', !/abc/.test(await typed(p)), await typed(p))
+      if (!finds.check("a tool's box has abc", await openSearch(p, 'abc'), searchTyped(p))) return
+      for (let i = 0; i < 3 && searchTyped(p); i++) { await p.key('Ctrl+Z'); await sleep(250) }
+      finds.check('Ctrl+Z there takes back what was typed', !/abc/.test(searchTyped(p)), searchTyped(p))
       finds.check('and not the change', await same())
       await p.key('Escape')
 
@@ -482,12 +471,11 @@ export default [
     }),
     part('filter-in-ctrl-space', 120, 'Ctrl + Space, "strict" and Enter make the filter a step stricter, in the file and on the dock\'s icon. In PoE 2 an item\'s line there opens the filter.', "PoE 1's search has no such line on an item, as today's.", async (p, finds, ctx, s) => {
       const g = ctx.game, to = await saved(p, ctx, s), was = level(s, g)
-      await search(p, 'strict')
+      await openSearch(p, 'strict')
       const NAME = 'Make the loot filter stricter'
       if (!finds.check('"strict" finds the command', await p.wait(async () => (await palette(p)).includes(NAME), 5000), (await palette(p)).slice(0, 300))) return
       await p.keep('strict')
-      const lit = () => p.js(`document.querySelector('[data-wm-type="${SEARCH}"] [data-selected]')?.textContent.trim() ?? ''`)
-      if (!(await lit()).startsWith(NAME)) await p.press('button', SEARCH, NAME)
+      if (searchRows(p)[0]?.name !== NAME) await pickRow(p, NAME)
       await p.key('Enter')
       finds.check('Enter makes it one step stricter, in the file too', await p.wait(() => level(s, g) === was + 1 && strict(whole(to)) === was + 1, 25000), `${LEVELS[was]}, then ${LEVELS[level(s, g)]}, the file ${LEVELS[strict(whole(to))]}`)
       await sent(p)
@@ -498,13 +486,13 @@ export default [
       await p.keep('dock')
       await p.act('move 5 5')
       if (g === 2) {
-        await search(p, ORB)
+        await openSearch(p, ORB)
         finds.check('an item has its line of the filter', await p.wait(() => taken(p, ORB), 8000, 200), (await palette(p)).slice(0, 300))
-        await p.press('button', SEARCH, ORB)
+        const row = searchRows(p).find(r => r.name === ORB && / by /.test(r.sub))
+        if (!row) throw new NotReached(`no row of the filter: ${searchRows(p).map(r => `${r.name}: ${r.sub}`).join(' | ')}`)
+        await p.click(middle(row.at))
         await sleep(300)
-        const line = await p.js(`!![...document.querySelectorAll('[data-wm-type="${SEARCH}"] button')].find(b => b.textContent.includes('Open loot filter'))`)
-        if (!line) await p.press('[data-search-group="Loot filter"] ~ * button', SEARCH, ORB)
-        await p.press('button', SEARCH, 'Open loot filter')
+        await pressIn(p, 'action-0')
         finds.check('and its button opens the filter', await p.at(O, 'loot-filter', 8000))
         await p.keep('opened')
       }
@@ -516,7 +504,7 @@ export default [
       const inEditor = name => (name === 'Sapphire Ring' ? 'Dream Fragments' : name)
       const ask = async q => {
         const out = {}
-        for (const name of ITEMS) { await search(q, name); await q.wait(() => taken(q, name), 6000, 200); await sleep(2300); await q.key('Back'); await q.act(`type ${name.at(-1)}`); await sleep(900); out[name] = await taken(q, name); await q.key('Escape') }
+        for (const name of ITEMS) { await openSearch(q, name); await q.wait(() => taken(q, name), 6000, 200); await sleep(2300); await q.key('Back'); await q.act(`type ${name.at(-1)}`); await sleep(900); out[name] = await taken(q, name); await q.key('Escape') }
         return out
       }
       const own = async () => {
@@ -553,7 +541,7 @@ export default [
         c.woke.off = [...(c.woke.off ?? []), 'loot-filter']
         fs.writeFileSync(f, JSON.stringify(c))
       } })
-      await search(q, ITEMS[0])
+      await openSearch(q, ITEMS[0])
       await sleep(4000)
       finds.check('with the filter off the search says nothing of it', !await taken(q, ITEMS[0]) && (await palette(q)).includes(ITEMS[0]), await taken(q, ITEMS[0]))
       await q.key('Escape')

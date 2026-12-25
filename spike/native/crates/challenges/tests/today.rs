@@ -57,3 +57,9 @@ fn rewards_filter_and_league() {
     }
     for v in answers("league") { assert_eq!(json!(progress::league(v["id"].as_str().unwrap_or(""))), v["is"], "{v}") }
 }
+/// The app brings the guide's own ticks along from the app before, by its name (woke-setup's `poe_re`).
+#[test]
+fn the_guide_is_the_one_brought_over() {
+    let from = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../setup/src/poe_re.rs")).unwrap();
+    assert!(from.contains(&format!("(\"{}\", ", pages::GUIDE.trim_start_matches("https://").trim_end_matches('/'))));
+}

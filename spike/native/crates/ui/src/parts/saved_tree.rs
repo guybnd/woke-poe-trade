@@ -25,6 +25,8 @@ const HELD: Duration = Duration::from_millis(500);
 
 /// A tool's window that has such a list. It keeps one `SavedTree` and draws `rows` where the list goes.
 pub trait Host: Sized + 'static {
+    /// Whether Backspace removes an item. Not where that throws a file away.
+    const BACKSPACE: bool = true;
     fn saved(&mut self) -> &mut SavedTree;
     /// All of it, as it is now.
     fn list(&self, cx: &App) -> List<'static>;
@@ -283,7 +285,7 @@ fn row<H: Host>(h: &mut H, at: &At, depth: usize, words: SharedString, cx: &mut 
         .on_key_down(cx.listener(move |h: &mut H, e: &KeyDownEvent, w, cx| {
             // A button in the row has its own.
             if !h.saved().rows.get(&keyed).is_some_and(|f| f.is_focused(w)) { return }
-            let took = match (key(e), &keyed) { (Some(k), at) => try_act(h, w, cx, |t, l| t.key(l, at, k)), (None, At::Item(id)) => h.item_key(*id, e, w, cx), _ => false };
+            let took = match (key(e).filter(|k| H::BACKSPACE || *k != Key::Backspace), &keyed) { (Some(k), at) => try_act(h, w, cx, |t, l| t.key(l, at, k)), (None, At::Item(id)) => h.item_key(*id, e, w, cx), _ => false };
             if took { cx.stop_propagation() }
         }))
 }

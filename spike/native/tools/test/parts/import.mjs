@@ -9,6 +9,7 @@ import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { button, check, config, hold, mustCheck, names, onPage, page, search, show, shut, widget } from './settings-page.mjs'
 import { SEARCHES, mustWindow, says, shutWindow, windowOf, wordsIn } from './trades-read.mjs'
+import { listed, open as openBuilds } from './builds.mjs'
 
 const TOOK = 'Took over the settings of the app you had.', ADDED = 'Added from the app you had:'
 const roaming = user => path.join(user, 'AppData/Roaming')
@@ -74,8 +75,8 @@ function used (ctx) {
   return c
 }
 const prefs = game => ({ wizardShown: true, autoUpdate: false, stashReader: false, stashReaderChosen: true, game: poe(game), gameChosen: true, lastGame: poe(game) })
-/** What each regex site keeps on its own page, and what may not come along. */
-const SITES = { 'poe.re': ['poe-re.json', 'A filter of one'], 'poe2.re': ['poe2-re.json', 'A filter of two'] }
+/** What each regex site and the challenge guide keep on their own pages, and what may not come along. */
+const SITES = { 'poe.re': ['poe-re.json', 'A filter of one'], 'poe2.re': ['poe2-re.json', 'A filter of two'], 'craniumviolence.github.io': ['challenge-guide.json', 'Ticks of the guide'] }
 /** One thing a site keeps, as Chromium's log of them has it: a record of its own. */
 function kept1 (n, site, key, value) {
   const latin = t => Buffer.concat([Buffer.from([1]), Buffer.from(t, 'latin1')])
@@ -128,7 +129,7 @@ function cameOver (finds, ctx, s, when) {
   const no = Object.keys(want).filter(k => looks?.[k] !== want[k])
   finds.check(`${when}: and all ${Object.keys(want).length} looks`, looks && !no.length, looks ? `not as they were: ${no.join(', ')}` : 'no looks file')
   for (const [g, name] of [[1, 'Filter of one'], [2, 'Filter of two']]) finds.check(`${when}: the filter of PoE ${g} came along`, holds(path.join(s.kept, 'loot', poe(g)), name))
-  for (const [site, [file, name]] of Object.entries(SITES)) { const v = json(path.join(s.kept, file)); finds.check(`${when}: the filters saved on ${site} are ready for its page, and nothing else of it`, show(v?.values) === show({ savedFilters: name }), show(Object.keys(v?.values ?? {}))) }
+  for (const [site, [file, name]] of Object.entries(SITES)) { const v = json(path.join(s.kept, file)); finds.check(`${when}: what was saved on ${site} is ready for its page, and nothing else of it`, show(v?.values) === show({ savedFilters: name }), show(Object.keys(v?.values ?? {}))) }
   if (ctx.game === 2) finds.check(`${when}: and PoE 2's days of prices`, fs.readdirSync(s.kept).some(f => /^poe2-price-days-.+\.json$/.test(f)), fs.readdirSync(s.kept).join(', '))
 }
 const noSecret = (finds, s) => finds.check('no login of today\'s app came along', fs.existsSync(path.join(old(s.user), 'Network/Cookies')) && ![s.kept, path.join(s.kept, 'apt-data')].some(d => fs.readdirSync(d, { withFileTypes: true }).some(f => f.isFile() && fs.readFileSync(path.join(d, f.name)).includes('MADE-UP-SECRET'))) && !fs.existsSync(path.join(s.kept, 'Network')))
@@ -332,15 +333,16 @@ const both = part('taking-over-your-settings/settings-on-both-sides', 200, "Nati
   untouched(finds, 'after the second start', was.from, from)
 })
 const shown = part('taking-over-your-settings/both-sides-shown', 120, "After such a start the tools show it: Trade searches has native's own and today's newer one, Settings the note of a zone, and PoB builds the build that was pinned in today's app.", 'It opens no search.', async (p, finds, ctx) => {
-  const is = NAMES[ctx.game], inTool = (type, word) => p.wait(() => p.js(`(document.querySelector('#overlay-window > [data-wm-type="${type}"]')?.innerText ?? '').includes(${show(word)})`), 8000, 200)
+  const is = NAMES[ctx.game]
   await mustWindow(p, SEARCHES, 'trade searches')
   finds.check(`Trade searches has ${is.search}`, await p.wait(() => says(p, SEARCHES, is.search), 8000), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
   finds.check(`and ${is.own}`, await p.wait(() => says(p, SEARCHES, is.own), 3000), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
   await p.keep('searches')
   await shutWindow(p, SEARCHES)
   await p.tidy()
-  await p.must('woke-pob-builds', 'pob builds')
-  finds.check(`PoB builds has ${is.build}`, await inTool('woke-pob-builds', is.build))
+  // Drawn by the app itself.
+  if (!await openBuilds(p)) throw new NotReached("PoB builds didn't open")
+  finds.check(`PoB builds has ${is.build}`, await p.wait(() => listed(p, is.build), 8000, 200), names(p))
   await p.keep('builds')
   await p.tidy()
   await page(p, 'Campaign & run timer')
