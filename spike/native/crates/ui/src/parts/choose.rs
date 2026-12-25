@@ -173,7 +173,7 @@ fn field_of(id: SharedString, Stepped { v, steps }: Stepped, none: SharedString,
     let field = state.read(cx).field.clone();
     let focused = field.read(cx).is_focused(window);
     // A box just left still has what was typed: its field says that it was left only after this drawing.
-    let in_use = focused || state.read(cx).focused || state.read(cx).turned;
+    let in_use = focused || state.read(cx).focused || state.read(cx).turned || field.read(cx).is_stepping();
     calls.update(cx, |c, _| c.drawn(v, in_use, set));
     if !in_use && field.read(cx).value() != v { field.update(cx, |f, cx| f.set_value(v, cx)) }
     field.update(cx, |f, _| { f.set_steps(steps); if takes == Takes::Nothing { f.set_placeholder(none) } });

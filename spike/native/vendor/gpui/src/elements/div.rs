@@ -2701,7 +2701,7 @@ impl Interactivity {
                 }
 
                 let clicked = !self.click_listeners.is_empty() || self.drag_listener.is_some();
-                let _used = crate::select::used(clicked, style.mouse_cursor);
+                let _used = crate::select::used(clicked, style.mouse_cursor, bounds, window);
                 self.paint_hover_group_handler(window, cx);
 
                 if style.visibility == Visibility::Hidden {

@@ -2,19 +2,38 @@
 //! the key. What scrolls is the part with the keyboard in it, else the one that was pressed in last, else the one
 //! under the mouse; at its end the one around it.
 use crate::key_dispatch::DispatchNodeId;
-use crate::{Bounds, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Window, WindowId, px};
+use crate::{ListState, WeakListState};
+use crate::{Bounds, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Window, WindowId, point, px};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::Instant;
 
 pub(crate) type Offset = Rc<RefCell<Point<Pixels>>>;
+/// What holds how far a part is: a scrolling box, or a `list`, which counts in its rows.
+#[derive(Clone)]
+enum Of { Box(Weak<RefCell<Point<Pixels>>>), List(WeakListState) }
+impl Of {
+    fn same(&self, other: &Of) -> bool {
+        match (self, other) { (Of::Box(a), Of::Box(b)) => a.ptr_eq(b), (Of::List(a), Of::List(b)) => a.same(b), _ => false }
+    }
+    fn is_there(&self) -> bool { match self { Of::Box(o) => o.strong_count() > 0, Of::List(l) => l.upgrade().is_some() } }
+    fn now(&self) -> Option<Pixels> {
+        Some(match self { Of::Box(o) => -o.upgrade()?.borrow().y, Of::List(l) => -l.upgrade()?.scroll_px_offset_for_scrollbar().y })
+    }
+    fn go(&self, to: Pixels) {
+        match self {
+            Of::Box(o) => if let Some(o) = o.upgrade() { o.borrow_mut().y = -to },
+            Of::List(l) => if let Some(l) = l.upgrade() { l.set_offset_from_scrollbar(point(px(0.), -to)) },
+        }
+    }
+}
 /// Something that scrolls down, as it was last drawn.
-struct Part { window: WindowId, /** Its place among what may have the keyboard. */ node: Option<DispatchNodeId>, offset: Weak<RefCell<Point<Pixels>>>, hitbox: Hitbox, most: Pixels, high: Pixels }
+struct Part { window: WindowId, /** Its place among what may have the keyboard. */ node: Option<DispatchNodeId>, of: Of, hitbox: Hitbox, most: Pixels, high: Pixels }
 thread_local! {
     /// Those of this frame, an outer one before what is in it.
     static PARTS: RefCell<Vec<Part>> = const { RefCell::new(vec![]) };
     /// What was pressed in, an outer one first.
-    static PRESSED: RefCell<Vec<Weak<RefCell<Point<Pixels>>>>> = const { RefCell::new(vec![]) };
+    static PRESSED: RefCell<Vec<Of>> = const { RefCell::new(vec![]) };
     static SCROLLED: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
@@ -25,39 +44,41 @@ pub(crate) fn moved() { SCROLLED.set(Some(Instant::now())) }
 /// A new frame of this window.
 pub(crate) fn begin(window: &Window) {
     let id = window.handle.window_id();
-    PARTS.with_borrow_mut(|p| p.retain(|p| p.window != id && p.offset.strong_count() > 0));
+    PARTS.with_borrow_mut(|p| p.retain(|p| p.window != id && p.of.is_there()));
 }
 /// While it's painted, before what is in it.
-pub(crate) fn drawn(offset: &Offset, hitbox: &Hitbox, most: Pixels, bounds: Bounds<Pixels>, window: &mut Window) {
+pub(crate) fn drawn(offset: &Offset, hitbox: &Hitbox, most: Pixels, bounds: Bounds<Pixels>, window: &mut Window) { add(Of::Box(Rc::downgrade(offset)), hitbox, most, bounds, window) }
+/// The same for a `list`.
+pub(crate) fn drawn_list(state: &ListState, hitbox: &Hitbox, bounds: Bounds<Pixels>, window: &mut Window) { add(Of::List(state.downgrade()), hitbox, state.max_offset_for_scrollbar().y, bounds, window) }
+fn add(of: Of, hitbox: &Hitbox, most: Pixels, bounds: Bounds<Pixels>, window: &mut Window) {
     let id = window.handle.window_id();
-    PARTS.with_borrow_mut(|p| p.push(Part { window: id, node: window.next_frame.dispatch_tree.active_node_id(), offset: Rc::downgrade(offset), hitbox: hitbox.clone(), most, high: bounds.size.height }));
-    let (of, hitbox) = (Rc::downgrade(offset), hitbox.clone());
+    PARTS.with_borrow_mut(|p| p.push(Part { window: id, node: window.next_frame.dispatch_tree.active_node_id(), of: of.clone(), hitbox: hitbox.clone(), most, high: bounds.size.height }));
+    let hitbox = hitbox.clone();
     window.on_mouse_event(move |e: &MouseDownEvent, phase, window, _| if phase.capture() && e.button == MouseButton::Left && hitbox.is_hovered(window) { PRESSED.with_borrow_mut(|p| p.push(of.clone())) });
 }
 /// Before the parts hear of a press.
 pub(crate) fn press(e: &MouseDownEvent) { if e.button == MouseButton::Left { PRESSED.with_borrow_mut(Vec::clear) } }
 
 /// The key moves it: false when it isn't one of these, or it's at its end.
-fn scroll(of: &Weak<RefCell<Point<Pixels>>>, e: &KeyDownEvent) -> bool {
+fn scroll(of: &Of, e: &KeyDownEvent) -> bool {
     let m = e.keystroke.modifiers;
     if m.control || m.alt || m.platform || m.shift || m.function { return false }
-    let Some(offset) = of.upgrade() else { return false };
-    let Some((most, high)) = PARTS.with_borrow(|p| p.iter().rev().find(|p| p.offset.ptr_eq(of)).map(|p| (p.most, p.high))) else { return false };
-    let now = -offset.borrow().y;
+    let Some((most, high)) = PARTS.with_borrow(|p| p.iter().rev().find(|p| p.of.same(of)).map(|p| (p.most, p.high))) else { return false };
+    let Some(now) = of.now() else { return false };
     // A screenful but for a strip of what was there, as Chromium.
     let page = (high * 0.875).max(high - px(40.)).max(px(1.));
     let to = match e.keystroke.key.as_str() { "pagedown" => now + page, "pageup" => now - page, "home" => px(0.), "end" => most, _ => return false }.clamp(px(0.), most);
     if to == now { return false }
-    offset.borrow_mut().y = -to;
+    of.go(to);
     true
 }
 /// A key that nothing took, and what the keyboard is in, the outermost first. True when it scrolled something.
 pub(crate) fn key(e: &KeyDownEvent, path: &[DispatchNodeId], window: &mut Window) -> bool {
     let id = window.handle.window_id();
-    let inside: Vec<_> = PARTS.with_borrow(|p| p.iter().rev().filter(|p| p.window == id && p.node.is_some_and(|n| path.contains(&n))).map(|p| p.offset.clone()).collect());
-    let pressed: Vec<_> = PRESSED.with_borrow(|w| PARTS.with_borrow(|p| w.iter().rev().filter(|w| p.iter().any(|p| p.window == id && p.offset.ptr_eq(w))).cloned().collect()));
+    let inside: Vec<_> = PARTS.with_borrow(|p| p.iter().rev().filter(|p| p.window == id && p.node.is_some_and(|n| path.contains(&n))).map(|p| p.of.clone()).collect());
+    let pressed: Vec<_> = PRESSED.with_borrow(|w| PARTS.with_borrow(|p| w.iter().rev().filter(|w| p.iter().any(|p| p.window == id && p.of.same(w))).cloned().collect()));
     let parts = if !inside.is_empty() { inside } else if !pressed.is_empty() { pressed } else {
-        PARTS.with_borrow(|p| p.iter().rev().filter(|p| p.window == id && p.hitbox.should_handle_scroll(window)).map(|p| p.offset.clone()).collect())
+        PARTS.with_borrow(|p| p.iter().rev().filter(|p| p.window == id && p.hitbox.should_handle_scroll(window)).map(|p| p.of.clone()).collect())
     };
     let took = parts.iter().any(|p| scroll(p, e));
     if took { window.refresh() }

@@ -5,7 +5,7 @@
 use crate::elements::TextLayout;
 use crate::fault::and_then_always;
 use crate::{
-    AnyElement, App, Bounds, ClipboardItem, CursorStyle, Element, ElementId, GlobalElementId, Hitbox, HitboxBehavior,
+    AnyElement, AnyWindowHandle, App, Bounds, ClipboardItem, CursorStyle, Element, ElementId, GlobalElementId, Hitbox, HitboxBehavior,
     Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, Point, SharedString, TextAlign, Window, WindowId, fill, point, px,
 };
@@ -39,8 +39,11 @@ struct Text { whole: SharedString, layout: TextLayout, align: TextAlign, seen: B
 struct Place { nth: usize, of: SharedString, at: Range<usize> }
 #[derive(Clone, Copy, PartialEq)]
 enum Unit { Letter, Word, Text }
-struct Selected { window: WindowId, part: GlobalElementId, from: Place, to: Place, unit: Unit, /** The mouse is still down. */ held: bool, texts: Rc<Vec<Text>> }
-struct Part { id: GlobalElementId, texts: Vec<Text>, /** What is selected of it: from the first to before the second. */ lit: Option<((usize, usize), (usize, usize))> }
+struct Selected { window: WindowId, handle: AnyWindowHandle, /** Its part is in the frame that is being drawn. */ seen: bool, part: GlobalElementId, from: Place, to: Place, unit: Unit, /** The mouse is still down. */ held: bool, texts: Rc<Vec<Text>> }
+struct Part { id: GlobalElementId, texts: Vec<Text>, /** Where things to click, drag or type in are, each in its own zoom. */ used: Vec<(Bounds<Pixels>, f32)>, /** What is selected of it: from the first to before the second. */ lit: Option<((usize, usize), (usize, usize))> }
+/// A part as it was drawn, for what listens to the mouse in it.
+#[derive(Default)]
+struct Drawn { texts: Rc<Vec<Text>>, used: Vec<(Bounds<Pixels>, f32)> }
 thread_local! {
     static NOW: RefCell<Option<Part>> = const { RefCell::new(None) };
     /// How many things that are clicked or dragged we're in.
@@ -65,6 +68,10 @@ fn of_text((from, to): ((usize, usize), (usize, usize)), nth: usize, len: usize)
     let r = if nth == from.0 { from.1.min(len) } else { 0 }..if nth == to.0 { to.1.min(len) } else { len };
     (r.start < r.end).then_some(r)
 }
+/// Between two letters: a text that was cut off since has others at those bytes.
+fn on_letters(text: &str, r: Range<usize>) -> Range<usize> { text.floor_char_boundary(r.start)..text.floor_char_boundary(r.end) }
+/// An icon is drawn as a letter of its own font, and is no text.
+fn is_icon(text: &str) -> bool { text.chars().all(|c| c.is_whitespace() || ('\u{e000}'..='\u{f8ff}').contains(&c)) }
 /// What Ctrl + C would copy, if anything is selected.
 pub fn selected_text() -> Option<String> {
     SELECTED.with_borrow(|s| {
@@ -74,7 +81,7 @@ pub fn selected_text() -> Option<String> {
         let mut last: Option<Bounds<Pixels>> = None;
         for (nth, t) in s.texts.iter().enumerate() {
             let shown = t.layout.text();
-            let Some(r) = of_text(ends, nth, shown.len()) else { continue };
+            let Some(r) = of_text(ends, nth, shown.len()).map(|r| on_letters(&shown, r)) else { continue };
             // A name that was cut off is copied whole.
             let words = if shown == *t.whole { &shown[r] } else if r == (0..shown.len()) { &t.whole[..] } else { shown[r].trim_end_matches('…') };
             let here = t.layout.bounds();
@@ -89,11 +96,20 @@ pub fn selected_text() -> Option<String> {
         Some(out).filter(|t| !t.trim().is_empty())
     })
 }
-/// Nothing is selected any more.
-pub fn clear_selection(window: &mut Window) { if SELECTED.take().is_some() { window.refresh() } }
+/// Whether something is selected in this window.
+pub fn has_selection(window: &Window) -> bool { SELECTED.with_borrow(|s| s.as_ref().is_some_and(|s| s.window == window.handle.window_id())) && selected_text().is_some() }
+/// Nothing is selected any more, in whichever window it was.
+pub fn clear_selection(cx: &mut App) {
+    let Some(was) = SELECTED.take() else { return };
+    cx.defer(move |cx| { let _ = was.handle.update(cx, |_, window, _| window.refresh()); });
+}
+/// A new frame of this window.
+pub(crate) fn begin(window: &Window) { SELECTED.with_borrow_mut(|s| if let Some(s) = s.as_mut().filter(|s| s.window == window.handle.window_id()) { s.seen = false }) }
+/// It is drawn: what was selected goes with a part that is no longer there.
+pub(crate) fn end(window: &Window) { SELECTED.with_borrow_mut(|s| if s.as_ref().is_some_and(|s| s.window == window.handle.window_id() && !s.seen) { *s = None }) }
 /// Before the parts hear of a press: it ends what was selected, but not a right-click, nor Shift.
-pub(crate) fn press(e: &MouseDownEvent, window: &mut Window) {
-    if e.button == MouseButton::Left && !e.modifiers.shift { clear_selection(window) }
+pub(crate) fn press(e: &MouseDownEvent, cx: &mut App) {
+    if e.button == MouseButton::Left && !e.modifiers.shift { clear_selection(cx) }
 }
 /// A key that nothing took. True when it copied.
 pub(crate) fn key(e: &KeyDownEvent, window: &Window, cx: &mut App) -> bool {
@@ -107,9 +123,12 @@ pub(crate) fn key(e: &KeyDownEvent, window: &Window, cx: &mut App) -> bool {
 
 /// While this lives, what is painted is something to click, drag or type in.
 pub(crate) struct Used(bool);
-pub(crate) fn used(clicked: bool, cursor: Option<CursorStyle>) -> Used {
+pub(crate) fn used(clicked: bool, cursor: Option<CursorStyle>, bounds: Bounds<Pixels>, window: &Window) -> Used {
     let yes = clicked || cursor.is_some_and(|c| c != CursorStyle::Arrow);
-    if yes { USED.set(USED.get() + 1) }
+    if yes {
+        USED.set(USED.get() + 1);
+        NOW.with_borrow_mut(|n| if let Some(part) = n { part.used.push((bounds.intersect(&window.content_mask().bounds), window.zoom())) });
+    }
     Used(yes)
 }
 impl Drop for Used { fn drop(&mut self) { if self.0 { USED.set(USED.get() - 1) } } }
@@ -152,7 +171,7 @@ fn letter_at(layout: &TextLayout, align: TextAlign, spot: Point<Pixels>, under: 
 }
 /// A text is about to be painted: it's noted, and what is selected of it lit.
 pub(crate) fn paint(whole: &str, layout: &TextLayout, bounds: Bounds<Pixels>, window: &mut Window) {
-    if USED.get() > 0 { return }
+    if USED.get() > 0 || is_icon(whole) { return }
     let align = window.text_style().text_align;
     let lit = NOW.with_borrow_mut(|now| {
         let part = now.as_mut()?;
@@ -191,13 +210,17 @@ impl Element for Selectable {
         let Some(id) = id.cloned() else { return self.child.paint(window, cx) };
         let win = window.handle.window_id();
         let lit = SELECTED.with_borrow(|s| s.as_ref().filter(|s| s.window == win && s.part == id).map(Selected::ends));
-        let mut was = NOW.replace(Some(Part { id: id.clone(), texts: vec![], lit }));
+        if lit.is_some() { SELECTED.with_borrow_mut(|s| if let Some(s) = s { s.seen = true }) }
+        // Before what is in it: of those that hear a press the last goes first, so a thing in it can keep it.
+        let drawn = Rc::new(RefCell::new(Drawn::default()));
+        listen(id.clone(), hitbox.clone(), drawn.clone(), window);
+        let mut was = NOW.replace(Some(Part { id: id.clone(), texts: vec![], used: vec![], lit }));
         let used = USED.replace(0);
-        let mut texts = vec![];
-        and_then_always(&mut was, |_| { self.child.paint(window, cx); texts = NOW.take().map_or(vec![], |p| { debug_assert!(p.id == id); p.texts }) }, |was| { NOW.set(was.take()); USED.set(used) });
+        let (mut texts, mut taken) = (vec![], vec![]);
+        and_then_always(&mut was, |_| { self.child.paint(window, cx); if let Some(p) = NOW.take() { debug_assert!(p.id == id); (texts, taken) = (p.texts, p.used) } }, |was| { NOW.set(was.take()); USED.set(used) });
         let texts = Rc::new(texts);
         if lit.is_some() && follow(&texts) { window.defer(cx, |window, _| window.refresh()) }
-        listen(id, hitbox.clone(), texts, window);
+        *drawn.borrow_mut() = Drawn { texts, used: taken };
     }
 }
 /// The texts as they are now. True when what is selected stands elsewhere among them, or is gone.
@@ -206,7 +229,9 @@ fn follow(texts: &Rc<Vec<Text>>) -> bool {
         let Some(sel) = s else { return false };
         let find = |p: &Place| {
             if texts.get(p.nth).is_some_and(|t| t.whole == p.of) { return Some(p.nth) }
-            texts.iter().enumerate().filter(|(_, t)| t.whole == p.of).map(|(n, _)| n).min_by_key(|n| n.abs_diff(p.nth))
+            // Of several that say the same nobody knows which it was.
+            let mut same = texts.iter().enumerate().filter(|(_, t)| t.whole == p.of).map(|(n, _)| n);
+            same.next().filter(|_| same.next().is_none())
         };
         let (Some(from), Some(to)) = (find(&sel.from), find(&sel.to)) else { *s = None; return true };
         let moved = (from, to) != (sel.from.nth, sel.to.nth);
@@ -220,26 +245,28 @@ fn place(texts: &[Text], nth: usize, at: Point<Pixels>, zoom: f32, unit: Unit) -
     let i = letter_at(&t.layout, t.align, at * (zoom / t.zoom) - t.layout.bounds().origin, unit == Unit::Word);
     Place { nth, of: t.whole.clone(), at: match unit { Unit::Letter => i..i, Unit::Word => word_and_space(&shown, i), Unit::Text => 0..shown.len() } }
 }
-fn listen(id: GlobalElementId, hitbox: Hitbox, texts: Rc<Vec<Text>>, window: &mut Window) {
-    let win = window.handle.window_id();
+fn listen(id: GlobalElementId, hitbox: Hitbox, drawn: Rc<RefCell<Drawn>>, window: &mut Window) {
+    let (win, handle) = (window.handle.window_id(), window.handle);
     let ours = { let id = id.clone(); move |s: &Selected| s.window == win && s.part == id };
     window.on_mouse_event({
-        let (texts, ours) = (texts.clone(), ours.clone());
-        // Last of all: a thing in it that takes the press has it.
+        let (drawn, ours) = (drawn.clone(), ours.clone());
         move |e: &MouseDownEvent, phase, window, _| {
             if !phase.bubble() || e.button != MouseButton::Left || !hitbox.is_hovered(window) { return }
             let zoom = window.zoom();
+            let drawn = drawn.borrow();
+            let texts = &drawn.texts;
+            if drawn.used.iter().any(|(b, z)| b.contains(&(e.position * (zoom / z)))) { return }
             if e.modifiers.shift {
-                let Some(nth) = nearest(&texts, e.position, zoom) else { return };
-                let turned = SELECTED.with_borrow_mut(|s| s.as_mut().filter(|s| ours(s)).map(|s| { (s.to, s.held) = (place(&texts, nth, e.position, zoom, s.unit), true) }).is_some());
+                let Some(nth) = nearest(texts, e.position, zoom) else { return };
+                let turned = SELECTED.with_borrow_mut(|s| s.as_mut().filter(|s| ours(s)).map(|s| { (s.to, s.held) = (place(texts, nth, e.position, zoom, s.unit), true) }).is_some());
                 if turned { window.refresh() }
                 return
             }
             // A little beside its first letter counts too.
             let Some(nth) = texts.iter().rposition(|t| { let s = t.seen; s.size.width > px(0.) && s.size.height > px(0.) && s.dilate(px(4.)).contains(&(e.position * (zoom / t.zoom))) }) else { return };
             let unit = match e.click_count { 0 | 1 => Unit::Letter, 2 => Unit::Word, _ => Unit::Text };
-            let at = place(&texts, nth, e.position, zoom, unit);
-            SELECTED.set(Some(Selected { window: win, part: id.clone(), from: at.clone(), to: at, unit, held: true, texts: texts.clone() }));
+            let at = place(texts, nth, e.position, zoom, unit);
+            SELECTED.set(Some(Selected { window: win, handle, seen: true, part: id.clone(), from: at.clone(), to: at, unit, held: true, texts: texts.clone() }));
             window.refresh();
         }
     });
@@ -248,13 +275,15 @@ fn listen(id: GlobalElementId, hitbox: Hitbox, texts: Rc<Vec<Text>>, window: &mu
         move |e: &MouseMoveEvent, phase, window, cx| {
             if !phase.capture() { return }
             let zoom = window.zoom();
+            let drawn = drawn.borrow();
+            let texts = &drawn.texts;
             // Let go outside the window, or it became a drag of something else.
             let through = e.pressed_button != Some(MouseButton::Left) || cx.has_active_drag();
             let turned = SELECTED.with_borrow_mut(|s| {
                 let Some(s) = s.as_mut().filter(|s| s.held && ours(s)) else { return false };
                 if through { s.held = false; return false }
-                let Some(nth) = nearest(&texts, e.position, zoom) else { return false };
-                let to = place(&texts, nth, e.position, zoom, s.unit);
+                let Some(nth) = nearest(texts, e.position, zoom) else { return false };
+                let to = place(texts, nth, e.position, zoom, s.unit);
                 std::mem::replace(&mut s.to, to.clone()) != to
             });
             if turned { window.refresh() }
@@ -286,6 +315,8 @@ mod tests {
         let word = |at| &t[word_at(t, at)];
         assert_eq!([word(1), word(2), word(3), word(5), word(7), word(8), word(9), word(13), word(14), word(26), word(31), word(99)], ["45", "45", "%", "to", "  ", "  ", "Fire", "-", "Resistance", "1.5", "it's", "it's"]);
         assert_eq!([&t[word_and_space(t, 5)], &t[word_and_space(t, 9)], &t[word_and_space(t, 26)]], ["to  ", "Fire", "1.5 "]);
+        assert_eq!([on_letters("Hea…", 0..5), on_letters("철퇴", 1..3), on_letters("abc", 1..3)], [0..3, 0..3, 1..3]);
+        assert_eq!([is_icon("\u{f00c}"), is_icon("1c"), is_icon("\u{f00c} Sold")], [true, false, false]);
         assert_eq!((word_at("", 0), of_text(((1, 2), (3, 4)), 2, 9), of_text(((1, 2), (3, 4)), 3, 9), of_text(((1, 2), (1, 2)), 1, 9)), (0..0, Some(0..9), Some(0..4), None));
     }
 }

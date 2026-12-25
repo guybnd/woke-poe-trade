@@ -270,7 +270,7 @@ impl Render for SearchBox {
             .capture_action(cx.listener(|b, _: &Delete, w, cx| b.delete(w, cx))).capture_action(cx.listener(|b, _: &Paste, w, cx| b.paste(w, cx)))
             // A click is no longer the opening key; a button clicked doesn't keep the keyboard.
             .capture_any_mouse_down(cx.listener(|b, _, _, _| b.tail = Tail::Gone))
-            .capture_any_mouse_up(cx.listener(|_, _, w, cx| cx.defer_in(w, |b, w, cx| if b.up && !typing(w) { b.focus(w, cx) })))
+            .capture_any_mouse_up(cx.listener(|_, _, w, cx| cx.defer_in(w, |b, w, cx| if b.up && !typing(w) && !b.popups.read(cx).any() { b.focus(w, cx) })))
             .child(art::floor(set))
             .child(inside)
             .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }).absolute().size_full())

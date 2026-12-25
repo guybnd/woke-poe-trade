@@ -4315,6 +4315,7 @@ impl Window {
                 self.glyph_cache.clear();
             }
             self.draw_roots(cx);
+            crate::select::end(self);
             #[cfg(feature = "profiler")]
             {
                 let viewport_size = self.viewport_size;
@@ -4535,6 +4536,7 @@ impl Window {
         self.tooltip_takes_wheel = false;
         crate::cut_off::begin();
         crate::scroll_keys::begin(self);
+        crate::select::begin(self);
 
         self.a11y.sync_active_flag();
         if self.a11y.is_active() {
@@ -7121,7 +7123,7 @@ impl Window {
 
         if let Some(press) = event.downcast_ref::<crate::MouseDownEvent>() {
             crate::scroll_keys::press(press);
-            crate::select::press(press, self);
+            crate::select::press(press, cx);
         }
         let mut mouse_listeners = mem::take(&mut self.rendered_frame.mouse_listeners);
 

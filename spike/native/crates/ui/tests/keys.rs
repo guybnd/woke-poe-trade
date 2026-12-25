@@ -141,6 +141,16 @@ fn words_in_a_box(cx: &mut TestAppContext) {
     assert_eq!(text(cx), "");
     cx.simulate_keystrokes("shift-insert shift-insert");
     assert_eq!(text(cx), "two threetwo three");
+    // Its text goes while the mouse is held in it.
+    field.update(cx, |f, cx| f.set("abc", cx));
+    cx.run_until_parked();
+    let b = cx.debug_bounds("field").unwrap();
+    let (from, to) = (point(b.left() + px(60.), b.center().y), point(b.left() + px(1.), b.center().y));
+    cx.simulate_event(gpui::MouseDownEvent { button: MouseButton::Left, position: from, click_count: 1, ..Default::default() });
+    cx.simulate_keystrokes("backspace backspace backspace");
+    cx.simulate_mouse_move(to, Some(MouseButton::Left), Modifiers::default());
+    cx.simulate_keystrokes("ctrl-c z");
+    assert_eq!(text(cx), "z");
 }
 #[gpui::test]
 fn the_keys_that_scroll(cx: &mut TestAppContext) {
@@ -172,6 +182,31 @@ fn the_keys_that_scroll(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("end");
     assert_eq!(y(cx), 0.);
 }
+/// A long list that draws only the rows in sight, as Map mods' is.
+#[gpui::test]
+fn the_keys_scroll_a_list_of_rows(cx: &mut TestAppContext) {
+    struct Long(gpui::ListState);
+    impl Render for Long {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().flex().flex_col().child(div().debug_selector(|| "rows".into()).h(px(200.)).flex().flex_col()
+                .child(gpui::list(self.0.clone(), |i, _, _| div().h(px(20.)).child(format!("Row {i}")).into_any_element()).flex_1().min_h_0()))
+        }
+    }
+    cx.update(|cx| woke_ui::init("nowhere".as_ref(), cx));
+    let state = gpui::ListState::new(0, gpui::ListAlignment::Top, px(50.));
+    state.reset_with_uniform_height(100, px(20.));
+    let of = state.clone();
+    let (_, cx) = cx.add_window_view(|_, _| Long(of));
+    cx.simulate_resize(size(px(300.), px(400.)));
+    cx.update(|w, _| w.activate_window());
+    cx.run_until_parked();
+    click(cx, "rows");
+    for (key, to) in [("pagedown", 175.), ("pagedown", 350.), ("pageup", 175.), ("end", 1800.), ("end", 1800.), ("home", 0.)] {
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+        assert_eq!(-state.scroll_px_offset_for_scrollbar().y, px(to), "{key}");
+    }
+}
 #[gpui::test]
 fn a_name_that_is_cut_off_shows_whole(cx: &mut TestAppContext) {
     let (_, cx) = start(cx);
@@ -185,7 +220,7 @@ fn a_name_that_is_cut_off_shows_whole(cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn words_are_selected_and_copied(cx: &mut TestAppContext) {
-    let (_, cx) = start(cx);
+    let (page, cx) = start(cx);
     let copied = |cx: &mut VisualTestContext| { cx.write_to_clipboard(gpui::ClipboardItem::new_string("before".into())); cx.simulate_keystrokes("ctrl-c"); cx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default() };
     let down = |cx: &mut VisualTestContext, position, click_count| cx.simulate_event(gpui::MouseDownEvent { button: MouseButton::Left, position, click_count, ..Default::default() });
     let up = |cx: &mut VisualTestContext, position| { cx.simulate_event(gpui::MouseUpEvent { button: MouseButton::Left, position, click_count: 1, ..Default::default() }); cx.run_until_parked() };
@@ -209,10 +244,46 @@ fn words_are_selected_and_copied(cx: &mut TestAppContext) {
     down(cx, word, 3);
     up(cx, word);
     assert_eq!(copied(cx), "+45 to Fire Resistance");
+    // The keyboard is in a box, with nothing selected there, as Ctrl + Space keeps it.
+    click(cx, "field");
+    down(cx, word, 3);
+    up(cx, word);
+    page.update_in(cx, |p, w, cx| { let to = gpui::Focusable::focus_handle(p.field.read(cx), cx); w.focus(&to, cx) });
+    cx.run_until_parked();
+    assert_eq!(copied(cx), "+45 to Fire Resistance", "a box in use doesn't keep Ctrl + C to itself");
+    cx.simulate_keystrokes("a shift-left");
+    assert_eq!(copied(cx), "a", "one selection at a time");
     let button = at(cx, "button");
     down(cx, button, 2);
     up(cx, button);
     assert_eq!(copied(cx), "before", "a button's words aren't text");
+}
+/// A selected name whose column gets narrower, and what is left when its part is gone.
+#[gpui::test]
+fn a_selected_name_is_cut_off_and_goes(cx: &mut TestAppContext) {
+    struct Name(f32);
+    impl Render for Name { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().text_size(px(12.)).when(self.0 > 0., |d| d.child(gpui::selectable("words", div().debug_selector(|| "name".into()).w(px(self.0)).truncate().child("Head-hunter")))) } }
+    cx.update(|cx| woke_ui::init("nowhere".as_ref(), cx));
+    let (view, cx) = cx.add_window_view(|_, _| Name(300.));
+    cx.update(|w, _| w.activate_window());
+    cx.run_until_parked();
+    let b = cx.debug_bounds("name").unwrap();
+    let position = point(b.left() + px(4.), b.center().y);
+    cx.simulate_mouse_move(position, None, Modifiers::default());
+    for click_count in 1..=2 {
+        cx.simulate_event(gpui::MouseDownEvent { button: MouseButton::Left, position, click_count, ..Default::default() });
+        cx.simulate_event(gpui::MouseUpEvent { button: MouseButton::Left, position, click_count, ..Default::default() });
+    }
+    assert_eq!(gpui::selected_text().as_deref(), Some("Head"));
+    for wide in 8..80 {
+        view.update(cx, |v, cx| { v.0 = wide as f32; cx.notify() });
+        cx.run_until_parked();
+        assert!(gpui::selected_text().is_none_or(|t| "Head-hunter".starts_with(&t)));
+    }
+    assert_eq!(gpui::selected_text().as_deref(), Some("Head"));
+    view.update(cx, |v, cx| { v.0 = 0.; cx.notify() });
+    cx.run_until_parked();
+    assert_eq!(gpui::selected_text(), None, "nothing is copied that isn't there");
 }
 #[gpui::test]
 fn a_dropdown_by_keyboard(cx: &mut TestAppContext) {
@@ -241,6 +312,25 @@ fn a_dropdown_by_keyboard(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("home escape");
     cx.run_until_parked();
     assert_eq!((pick(cx), open(cx)), ("Off", false));
+}
+/// Drawn smaller than the window: it's still no higher than that, so its last line can be scrolled to.
+#[gpui::test]
+fn a_long_menu_stays_on_the_screen(cx: &mut TestAppContext) {
+    struct Small(f32, Entity<Popups>);
+    impl Render for Small { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().child(gpui::zoomed(self.0, div().size_full().child(self.1.clone()).into_any_element())) } }
+    for zoom in [0.75, 1., 1.5] {
+        cx.update(|cx| woke_ui::init("nowhere".as_ref(), cx));
+        let popups = cx.update(|cx| cx.new(|_| Popups::alone()));
+        let of = popups.clone();
+        let (_, cx) = cx.add_window_view(|_, _| Small(zoom, of));
+        cx.simulate_resize(size(px(600.), px(600.)));
+        cx.update(|w, _| w.activate_window());
+        let all = (0..80).map(|i| item(format!("Line {i}"), on(|(), _: &mut Window, _: &mut gpui::App| ())).into()).collect();
+        cx.update(|_, cx| open_menu("menu", all, point(px(10.), px(10.)), &popups, cx));
+        cx.run_until_parked();
+        let menu = popups.read_with(cx, |p, _| p.place()).unwrap();
+        assert!(menu.top() >= px(0.) && menu.bottom() <= px(600.) && menu.size.height > px(500.), "{zoom}: {menu:?}");
+    }
 }
 #[gpui::test]
 fn a_menu_by_keyboard(cx: &mut TestAppContext) {

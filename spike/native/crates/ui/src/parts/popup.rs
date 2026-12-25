@@ -15,7 +15,7 @@ use crate::widgets::tip;
 type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 /// A menu's lines as last drawn, and the one that is lit: by the arrows, by typing its first letters, or by the mouse.
 #[derive(Default)]
-struct Lines { drawn: RefCell<Vec<Line>>, lit: Cell<Option<usize>>, /** It's a dropdown's: opens on the one chosen, and Space takes one too. */ choice: Cell<bool>, /** The keyboard was handed to it. */ begun: Cell<bool>, scroll: ScrollHandle, /** What stands over the lines. */ over: Cell<usize>, typed: RefCell<Option<(String, Instant)>>, most: Cell<Pixels> }
+struct Lines { drawn: RefCell<Vec<Line>>, lit: Cell<Option<usize>>, /** What that one said when it was drawn last. */ was: RefCell<Option<SharedString>>, /** It's a dropdown's: opens on the one chosen, and Space takes one too. */ choice: Cell<bool>, /** The keyboard was handed to it. */ begun: Cell<bool>, scroll: ScrollHandle, /** What stands over the lines. */ over: Cell<usize>, typed: RefCell<Option<(String, Instant)>>, most: Cell<Pixels> }
 struct Line { label: SharedString, chosen: bool, act: Option<On<()>> }
 thread_local! { /** The popup that is being drawn. */ static DRAWN: RefCell<Option<Rc<Lines>>> = const { RefCell::new(None) }; }
 /// Letters typed this close after each other are one word.
@@ -160,8 +160,10 @@ impl Popups {
 impl Render for Popups {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let shown = self.open.clone().map(|Open { id, at, draw, lines }| {
+            let was = lines.lit.get().and_then(|i| lines.drawn.borrow().get(i).map(|l| l.label.clone()));
+            *lines.was.borrow_mut() = was;
             lines.drawn.borrow_mut().clear();
-            lines.most.set(px(f32::from(window.viewport_size().height) / window.zoom()) - px(16.));
+            lines.most.set(window.viewport_size().height - px(16.));
             DRAWN.set(Some(lines.clone()));
             let inside = draw(window, cx);
             DRAWN.set(None);
@@ -206,6 +208,8 @@ pub fn menu_under(top: Option<AnyElement>, popups: &Entity<Popups>, entries: Vec
     if let Some(k) = &keyed {
         let chosen = |i: &Item| i.act.clone().filter(|_| !i.off);
         *k.drawn.borrow_mut() = entries.iter().map(|e| match e { Entry::Item(i) => Line { label: i.label.clone(), chosen: i.checked, act: chosen(i) }, _ => Line { label: "".into(), chosen: false, act: None } }).collect();
+        // Lines came or went while it's open: the lit one stays the one that says the same.
+        if let Some(was) = k.was.take() { let d = k.drawn.borrow(); if k.lit.get().and_then(|i| d.get(i)).is_none_or(|l| l.label != was) { k.lit.set(d.iter().position(|l| l.label == was)) } }
         k.over.set(usize::from(top.is_some()));
         if !k.begun.get() && k.choice.get() && let Some(i) = { let d = k.drawn.borrow(); d.iter().position(|l| l.chosen) } { k.light(i) }
     }

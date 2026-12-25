@@ -184,7 +184,7 @@ impl Field {
     /// How Up, Down and the wheel step it. Call while making or drawing it.
     pub fn set_steps(&mut self, by: Steps) { self.steps = Stepping::Itself(by) }
     pub fn steps(mut self, by: Steps) -> Self { self.set_steps(by); self }
-    /// It was stepped a moment ago, and hasn't said yet that it rests.
+    /// It was stepped a moment ago: what it's for may not show that yet.
     pub fn is_stepping(&self) -> bool { self.resting.is_some() }
     fn step(&mut self, up: bool, cx: &mut Context<Self>) {
         let by = match self.steps { Stepping::No => return, Stepping::Owner => return cx.emit(FieldEvent::Step(up)), Stepping::Itself(by) => by };
@@ -193,7 +193,10 @@ impl Field {
         cx.emit(FieldEvent::Changed);
         self.resting = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(REST).await;
-            let _ = this.update(cx, |this, cx| { this.resting = None; cx.emit(FieldEvent::Rest); cx.notify() });
+            if this.update(cx, |_, cx| cx.emit(FieldEvent::Rest)).is_err() { return }
+            // What it's for answers in its own time: until then it isn't set back to what was.
+            cx.background_executor().timer(REST).await;
+            let _ = this.update(cx, |this, cx| { this.resting = None; cx.notify() });
         }));
     }
     /// A box just clicked into says that the wheel steps it: a few times ever, never once that was used.
@@ -232,6 +235,7 @@ impl Field {
             return;
         }
         self.text = text;
+        (self.selecting, self.dragging) = (None, None);
         self.past = Past::default();
         self.selected = self.text.len()..self.text.len();
         self.reversed = false;
@@ -259,6 +263,8 @@ impl Field {
         cx.notify();
     }
     fn select_to(&mut self, at: usize, cx: &mut Context<Self>) {
+        // One selection at a time, as in a page.
+        gpui::clear_selection(cx);
         if self.reversed { self.selected.start = at } else { self.selected.end = at }
         if self.selected.end < self.selected.start {
             self.reversed = !self.reversed;
@@ -341,7 +347,7 @@ impl Field {
     fn turn(&mut self, back: bool, cx: &mut Context<Self>) {
         let Some((text, selected)) = self.past.turn((self.text.clone(), self.selected.clone()), back) else { return };
         (self.text, self.selected, self.reversed, self.marked) = (text, selected, false, None);
-        self.resting = None;
+        (self.resting, self.selecting, self.dragging) = (None, None, None);
         cx.emit(FieldEvent::Changed);
         cx.notify();
     }
@@ -451,7 +457,7 @@ impl EntityInputHandler for Field {
         if new != self.text[range.clone()] { self.past.note((self.text.clone(), self.selected.clone()), range.start, &new) }
         self.text = format!("{}{new}{}", &self.text[..range.start], &self.text[range.end..]).into();
         self.move_to(range.start + new.len(), cx);
-        self.resting = None;
+        (self.resting, self.selecting, self.dragging) = (None, None, None);
         cx.emit(FieldEvent::Changed);
     }
     fn replace_and_mark_text_in_range(&mut self, r: Option<Range<usize>>, new: &str, _: Option<Range<usize>>, window: &mut Window, cx: &mut Context<Self>) {
@@ -608,7 +614,7 @@ impl Render for Field {
             .on_action(cx.listener(|f, _: &SelectWordRight, _, cx| f.select_to(f.word_after(f.cursor()), cx)))
             .on_action(cx.listener(|f, _: &SelectHome, _, cx| f.select_to(f.line_start(), cx)))
             .on_action(cx.listener(|f, _: &SelectEnd, _, cx| f.select_to(f.line_end(), cx)))
-            .on_action(cx.listener(|f, _: &SelectAll, _, cx| f.select_all_text(cx)))
+            .on_action(cx.listener(|f, _: &SelectAll, _, cx| { gpui::clear_selection(cx); f.select_all_text(cx) }))
             .on_action(cx.listener(|f, _: &Home, _, cx| f.move_to(f.line_start(), cx)))
             .on_action(cx.listener(|f, _: &End, _, cx| f.move_to(f.line_end(), cx)))
             .on_action(cx.listener(|f, _: &Submit, w, cx| if f.tall { f.replace_text_in_range(None, "\n", w, cx) } else { cx.emit(FieldEvent::Submit) }))
@@ -626,8 +632,9 @@ impl Render for Field {
             }))
             .on_action(cx.listener(|f, _: &Undo, _, cx| f.turn(true, cx)))
             .on_action(cx.listener(|f, _: &Redo, _, cx| f.turn(false, cx)))
-            .on_action(cx.listener(|f, _: &Copy, _, cx| {
-                if !f.selected.is_empty() {
+            .on_action(cx.listener(|f, _: &Copy, w, cx| {
+                // Words of the window are, not the box's own: the window copies them.
+                if f.selected.is_empty() || gpui::has_selection(w) { cx.propagate() } else {
                     cx.write_to_clipboard(ClipboardItem::new_string(f.text[f.selected.clone()].to_string()));
                 }
             }))
