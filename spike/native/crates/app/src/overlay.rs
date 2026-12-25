@@ -445,12 +445,13 @@ impl Overlay {
                 // As in today's app, the page used last gets it: you check an item in a tab beside the game.
                 if self.host.tabs().takes(|| game_actions::item_for_tab(&target, &text, at, focus_overlay, pressed)) { return }
                 let corner = (self.rect.x, self.rect.y);
-                self.host.features.told(woke_feature::topics::ITEM, &serde_json::json!({ "text": &text, "position": { "x": at.0 - corner.0, "y": at.1 - corner.1 } }));
+                self.item_copied(&target, &text, (at.0 - corner.0, at.1 - corner.1));
                 let copy = |text: &str| game_actions::item(&target, text, at, corner, focus_overlay, pressed);
                 match target.as_str() {
                     keys::PRICE_CHECK => { self.check(&text, at, focus_overlay, pressed, window, cx); game_actions::hand(copy(&text)); }
                     keys::FILTER_RULE => { game_actions::hand(copy(&text)); self.open_rule(text, at, pressed, window, cx) }
                     // A price check in the way closes: the tools don't show under one.
+                    t if game_actions::drawn_here(t) => { game_actions::hand(copy(&text)); if focus_overlay && !self.pinned { self.close(cx) } }
                     _ => if !game_actions::hand(copy(&text)) { self.other(&target, cx) } else if focus_overlay && !self.pinned { self.close(cx) },
                 }
             }
@@ -1501,10 +1502,15 @@ impl Overlay {
         })
     }
 
+    /// For the features: an item was copied, by the key of `target`. `at`: from the game's corner, on a `screen` of that size.
+    fn item_copied(&self, target: &str, text: &str, at: (i32, i32)) {
+        self.host.features.told(woke_feature::topics::ITEM, &serde_json::json!({ "target": target, "text": text, "position": { "x": at.0, "y": at.1 }, "screen": { "w": self.rect.w, "h": self.rect.h } }));
+    }
     /// Craft on the checked item, as its own key's copy would open it. The tools don't show under a price check.
     fn craft(&mut self, text: &str, at: Point<Pixels>, cx: &mut Context<Self>) {
         let at = ((f32::from(at.x) * self.scale) as i32, (f32::from(at.y) * self.scale) as i32);
-        if !game_actions::hand(game_actions::item("woke-craft-item", text, at, (0, 0), true, Instant::now())) { return self.say("no tools to open Craft in".into()) }
+        self.item_copied("woke-craft-item", text, at);
+        if !game_actions::hand(game_actions::item("woke-craft-item", text, at, (0, 0), true, Instant::now())) && !game_actions::drawn_here("woke-craft-item") { return self.say("no tools to open Craft in".into()) }
         if !self.pinned { self.close(cx) }
         platform::send(Cmd::OpenOverlay);
     }
