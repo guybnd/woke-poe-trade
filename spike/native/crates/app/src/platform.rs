@@ -240,7 +240,25 @@ fn all_is_back() {
 }
 
 fn emit(e: Event) { if let Some(f) = EMIT.get() { f(e) } }
-pub fn log(s: impl Into<String>) { emit(Event::Log(s.into())) }
+pub fn log(s: impl Into<String>) {
+    SAID.lock().unwrap_or_else(|e| e.into_inner()).push_back(Instant::now());
+    emit(Event::Log(s.into()))
+}
+/// When each line that is on its way to the overlay's thread was said: a line of a held thread would stand in the log at
+/// the wrong moment.
+static SAID: Mutex<VecDeque<Instant>> = Mutex::new(VecDeque::new());
+/// For that thread: how long ago the line it has now was said.
+pub fn said_ago() -> Duration { SAID.lock().unwrap_or_else(|e| e.into_inner()).pop_front().map_or(Duration::ZERO, |t| t.elapsed()) }
+/// Longer than this for one step is said in the log: a key waits meanwhile.
+pub const SLOW: Duration = Duration::from_millis(60);
+/// Its time, if it was long.
+fn timed<R>(what: &str, f: impl FnOnce() -> R) -> R {
+    let from = Instant::now();
+    let r = f();
+    let took = from.elapsed();
+    if took >= SLOW { log(format!("slow: {what} took {} ms", took.as_millis())) }
+    r
+}
 
 /// What a tool's page asks of the game. False: it wasn't that.
 #[allow(dead_code)]
@@ -1359,7 +1377,9 @@ pub fn calm(window: isize) {
         // The real mouse is over the catcher: that's no leaving.
         if msg == WM_MOUSELEAVE && catcher::ON.load(Ordering::SeqCst) { return LRESULT(0) }
         unsafe {
+            let from = Instant::now();
             let done = DefSubclassProc(h, msg, w, l);
+            if from.elapsed() >= SLOW { log(format!("slow: the overlay's window took {} ms for message {msg:#x}", from.elapsed().as_millis())) }
             if msg == WM_PAINT && !IsWindowVisible(h).as_bool() {
                 let mut p = PAINTSTRUCT::default();
                 BeginPaint(h, &mut p);
@@ -1727,8 +1747,8 @@ impl Pc for Windows {
     }
     fn copy(&mut self, ctrl_held: bool, alt_held: bool) { copy_keys(ctrl_held, alt_held) }
     fn copied(&mut self, changed: Option<Duration>, item: bool, opens: bool) { copy_ends(changed, item, opens) }
-    fn read(&mut self, whole: bool) -> Option<Kept> { clipboard::read(whole) }
-    fn write(&mut self, what: &Kept) -> bool { clipboard::write(what) }
+    fn read(&mut self, whole: bool) -> Option<Kept> { timed("reading the clipboard", || clipboard::read(whole)) }
+    fn write(&mut self, what: &Kept) -> bool { timed("writing the clipboard", || clipboard::write(what)) }
     fn seq(&self) -> u32 { unsafe { GetClipboardSequenceNumber() } }
 }
 
@@ -2019,7 +2039,7 @@ fn key(vk: u16, down: bool) -> INPUT {
 /// False: not all of them got through. What did go down goes up again.
 fn send_keys(list: &[INPUT]) -> bool {
     if list.is_empty() { return true }
-    let sent = unsafe { SendInput(list, size_of::<INPUT>() as i32) } as usize;
+    let sent = timed("handing Windows our keys", || unsafe { SendInput(list, size_of::<INPUT>() as i32) }) as usize;
     if sent == list.len() { return true }
     let up: Vec<INPUT> = list[..sent.min(list.len())].iter().map(|i| unsafe { i.Anonymous.ki }).filter(|k| !k.dwFlags.contains(KEYEVENTF_KEYUP)).map(|k| key(k.wVk.0, false)).collect();
     if !up.is_empty() { unsafe { SendInput(&up, size_of::<INPUT>() as i32); } }
@@ -2156,7 +2176,7 @@ fn ctrl_off() {
 fn hook_keys() {
     end_unhook_timer();
     if with(|s| s.key_hook.is_some()) { return }
-    let h = unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), None, 0) }.ok();
+    let h = timed("listening to the keys", || unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), None, 0) }).ok();
     with(|s| s.key_hook = h);
 }
 fn unhook_keys() {

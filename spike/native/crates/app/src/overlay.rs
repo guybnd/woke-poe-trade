@@ -544,7 +544,9 @@ impl Overlay {
             Event::Line { number, sent: Ok(()) } => if self.host.chats.take(number) { self.host.features.sent(number, Ok(())) },
             Event::Line { .. } => {}
             Event::Lost(l) => self.line_lost(l, cx),
-            Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
+            Event::Log(line) => {
+                let ago = platform::said_ago();
+                self.say(if ago >= platform::SLOW { format!("{line} (said {} ms ago)", ago.as_millis()) } else { line }); if self.notices.keys { cx.notify() } }
             Event::Key(line) => {
                 crate::faults::log().key(&format!("info [app] {line}"));
                 if self.log { println!("{line}") }

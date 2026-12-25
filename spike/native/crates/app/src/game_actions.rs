@@ -37,7 +37,10 @@
 //!   held Ctrl isn't pressed again; a held left Alt is let go until the copy has
 //!   ended and pressed after ([`Pc::copied`]). An item text left from before is cleared first, so it can't
 //!   pass for the new one. 500 ms without an item text: nothing was under the
-//!   mouse. A press meanwhile is answered with the first one's item. After 150 ms
+//!   mouse. They count from when Windows took the keys, and only while this app gets its turn ([`Waited`]): a
+//!   stall of ours or of the whole PC isn't the game's. One that comes within a second after that is still used, if
+//!   the player is in the game and pressed nothing since, and what was on the clipboard comes back either way.
+//!   A press meanwhile is answered with the first one's item. After 150 ms
 //!   without one it copies once more and starts the 500 ms again.
 //! - **No item**: the price check opens its last check; every other key says so
 //!   in words. No page is told: the app has the words itself.
@@ -67,6 +70,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+use woke_desktop::lifted::{ANSWERS, Waited};
 use woke_settings::opens::{Opens, opens};
 
 const fn ms(n: u64) -> Duration { Duration::from_millis(n) }
@@ -83,8 +87,8 @@ const RESTORE_LIMIT: Duration = ms(2000);
 const PAUSE: Duration = ms(1500);
 const PAUSE_LIMIT: Duration = ms(30_000);
 const COPY_LIMIT: Duration = ms(500);
-/// Until then the game may still be at the copy: a second one would write its text after the first has been put back.
-const ANSWERS: Duration = ms(150);
+/// After giving up, an item that comes within this was still ours.
+const COPY_LATE: Duration = ms(1000);
 /// A repeat of a held key comes sooner than any second press by hand...
 const SAME_HOLD: Duration = ms(80);
 /// ...but the first one only after up to a second.
@@ -176,7 +180,9 @@ enum Step { Start, Wait { had: Option<Duration> } }
 struct Line { what: What, asks: Vec<Who>, since: Duration, step: Step, n: u64, /** Another program holds the clipboard. */ locked: bool }
 struct Last { key: String, at: Duration, n: u64 }
 /// `before`: goes back when it's over.
-struct Copying { asks: Vec<Ask>, since: Duration, /** The first Ctrl+C. */ from: Duration, changed: Option<Duration>, seq: u32, before: Option<Kept>, /** What's on the clipboard is our own line. */ ours: bool }
+struct Copying { asks: Vec<Ask>, /** The last Ctrl+C was on its way. */ since: Duration, waited: Waited, /** The first Ctrl+C. */ from: Duration, changed: Option<Duration>, seq: u32, before: Option<Kept>, /** What's on the clipboard is our own line. */ ours: bool }
+/// One given up, whose item may still come. `quiet`: the player pressed nothing since.
+struct Late { asks: Vec<Ask>, seq: u32, before: Option<Kept>, until: Duration, quiet: bool }
 /// A copy that has ended: who was told, and what.
 struct Ended { targets: Vec<String>, since: Duration, at: Duration, text: Option<String> }
 struct Owed { kept: Kept, seq: u32, due: Duration, until: Duration }
@@ -192,6 +198,7 @@ pub struct GameActions {
     count: u64,
     copying: Option<Copying>,
     ended: Option<Ended>,
+    late: Option<Late>,
     /// The clipboard changed last then, by Windows' own word.
     written: Option<Duration>,
     owed: Option<Owed>,
@@ -208,6 +215,8 @@ impl GameActions {
         // Put in the chat box to finish by hand, it isn't the line that gets sent.
         let more = match (&what, version) { (What::Chat { send: false, .. }, _) => " (not sent)".into(), (_, Some(v)) => format!(" {v}"), _ => String::new() };
         let key = format!("{} {}{more}", what.name(), what.text());
+        // Its text takes the clipboard.
+        self.late = None;
         let mut out = vec![];
         if pause { self.pausing.push((pc.now(), what, key, who)) } else { self.line_up(what, key, who, pc.now(), &mut out) }
         out.extend(self.tick(pc));
@@ -230,11 +239,13 @@ impl GameActions {
     pub fn copy(&mut self, ask: Ask, ctrl_held: bool, alt_held: bool, pc: &mut impl Pc) -> bool {
         if pc.front() != Front::Game { return false }
         let now = pc.now();
+        self.late = None;
         if let Some(c) = &mut self.copying {
             c.asks.retain(|a| a.target != ask.target);
             c.asks.push(ask);
-            if now.saturating_sub(c.since) < ANSWERS { return true }
+            if c.waited.till(now) < ANSWERS { return true }
             c.since = now;
+            c.waited = Waited::from(now);
         } else {
             // A line just typed is still there: what it took the place of goes back after this.
             let own = self.owed.take().filter(|o| o.seq == pc.seq());
@@ -245,9 +256,12 @@ impl GameActions {
                 if item { pc.write(&Kept::Text(String::new())); }
                 there.filter(|_| self.restore).map(|k| if item { Kept::Nothing } else { k })
             };
-            self.copying = Some(Copying { asks: vec![ask], since: now, from: now, changed: None, seq: pc.seq(), before, ours });
+            self.copying = Some(Copying { asks: vec![ask], since: now, waited: Waited::from(now), from: now, changed: None, seq: pc.seq(), before, ours });
         }
         pc.copy(ctrl_held, alt_held);
+        // Reading the clipboard and handing over the keys may have taken a while.
+        let now = pc.now();
+        if let Some(c) = &mut self.copying { c.waited = Waited::from(now) }
         true
     }
 
@@ -267,6 +281,7 @@ impl GameActions {
     pub fn tick(&mut self, pc: &mut impl Pc) -> Vec<Out> {
         let mut out = vec![];
         self.look_for_item(pc, &mut out);
+        self.look_for_late(pc, &mut out);
         self.pay_back(pc, &mut out);
         let (now, last_key) = (pc.now(), self.last_key);
         for (since, what, key, who) in std::mem::take(&mut self.pausing) {
@@ -296,7 +311,7 @@ impl GameActions {
     pub fn wait(&self) -> Option<Duration> {
         if self.copying.is_some() { return Some(ms(5)) }
         if self.owed.is_some() || !self.lines.is_empty() { return Some(ms(20)) }
-        (!self.pausing.is_empty()).then_some(ms(100))
+        (!self.pausing.is_empty() || self.late.is_some()).then_some(ms(100))
     }
 
     fn look_for_item(&mut self, pc: &mut impl Pc, out: &mut Vec<Out>) {
@@ -306,7 +321,7 @@ impl GameActions {
         if changed { c.changed.get_or_insert(pc.now().saturating_sub(c.from)); }
         let text = if changed { pc.read(false) } else { None };
         let text = text.and_then(|k| if let Kept::Text(t) = k { Some(t).filter(|t| is_item(t)) } else { None });
-        if text.is_none() && pc.now().saturating_sub(c.since) < COPY_LIMIT { return }
+        if c.waited.till(pc.now()) < COPY_LIMIT && text.is_none() { return }
         let Some(c) = self.copying.take() else { return };
         // With no item the price check may bring its last one back.
         let opens = c.asks.iter().any(|a| if text.is_some() { a.focus_overlay } else { a.target == woke_settings::keys::PRICE_CHECK });
@@ -314,12 +329,25 @@ impl GameActions {
         // With an item the copy was over once the game had written it: the mouse may be on another one since.
         let ended = self.written.take().filter(|w| text.is_some() && *w >= c.since && *w < now).unwrap_or(now);
         pc.copied(c.changed, text.is_some(), opens);
-        if (changed || c.ours) && let Some(kept) = c.before {
-            let now = pc.now();
-            if !pc.write(&kept) { self.owed = Some(Owed { kept, seq: pc.seq(), due: now, until: now + RESTORE_LIMIT }) }
-        }
+        if changed || c.ours { if let Some(kept) = c.before { self.put_back(kept, pc) } }
+        else { self.late = Some(Late { asks: c.asks.clone(), seq: c.seq, before: c.before, until: now + COPY_LATE, quiet: true }) }
         self.ended = Some(Ended { targets: c.asks.iter().map(|a| a.target.clone()).collect(), since: c.since, at: ended, text: text.clone() });
         for ask in c.asks { out.push(match &text { Some(t) => Out::Item(ask, t.clone()), None => Out::NoItem(ask) }) }
+    }
+
+    fn put_back(&mut self, kept: Kept, pc: &mut impl Pc) {
+        let now = pc.now();
+        if !pc.write(&kept) { self.owed = Some(Owed { kept, seq: pc.seq(), due: now, until: now + RESTORE_LIMIT }) }
+    }
+    /// The game was slower than the wait for it. The first change since is its own: the player pressed no key that copies.
+    fn look_for_late(&mut self, pc: &mut impl Pc, out: &mut Vec<Out>) {
+        let (now, seq) = (pc.now(), pc.seq());
+        let Some(l) = self.late.take_if(|l| now > l.until || l.seq != seq) else { return };
+        let Some(Kept::Text(text)) = (l.seq != seq).then(|| pc.read(false)).flatten().filter(|k| matches!(k, Kept::Text(t) if is_item(t))) else { return };
+        if let Some(kept) = l.before { self.put_back(kept, pc) }
+        let used = l.quiet && now <= l.until && pc.front() == Front::Game;
+        out.push(Out::Log(format!("the item came {} ms after the wait for it was over: {}", (now + COPY_LATE).saturating_sub(l.until).as_millis(), if used { "used all the same" } else { "too late to use" })));
+        if used { for ask in l.asks { out.push(Out::Item(ask, text.clone())) } }
     }
 
     fn pay_back(&mut self, pc: &mut impl Pc, out: &mut Vec<Out>) {
@@ -384,6 +412,11 @@ impl GameActions {
 
     /// A key went down or up while the game has the keyboard. `ours`: one this app sent.
     pub fn key(&mut self, vk: u16, down: bool, ours: bool, now: Duration) {
+        if down && !ours {
+            const COPIES: [u16; 3] = [b'C' as u16, b'X' as u16, 0x2D];
+            // Ctrl, Shift and Alt by themselves do nothing.
+            if COPIES.contains(&vk) { self.late = None } else if !matches!(vk, 0x10..=0x12 | 0xA0..=0xA5) && let Some(l) = &mut self.late { l.quiet = false }
+        }
         if down { self.last_key = Some(now) } else if !ours { self.holds.up(vk) }
     }
     /// The game lost the keyboard: keys go up unseen.
@@ -1074,6 +1107,51 @@ mod tests {
         a.written(pc.now() + ms(20));
         assert_eq!(run(&mut a, &mut pc, 110).len(), 1);
         assert_eq!(a.too_late(&ask("woke-craft-item"), ms(50), pc.now()), None, "60 ms after the first");
+    }
+    #[test]
+    fn a_stall_of_the_pc_isnt_the_games_time() {
+        for game in [Game::Poe1, Game::Poe2] {
+            let item = items(game)[0].1.clone();
+            let (mut a, mut pc) = (with_restore(), Fake::new());
+            pc.lag = ms(900);
+            pc.under_mouse = Some(item.clone());
+            a.copy(ask("woke-loot-filter"), false, false, &mut pc);
+            assert!(run(&mut a, &mut pc, 100).is_empty());
+            // Nobody gets a turn for 700 ms, the game no more than this app.
+            pc.t += ms(700);
+            let out = run(&mut a, &mut pc, 200);
+            assert!(matches!(&out[..], [Out::Item(_, t)] if *t == item), "{out:?}");
+            assert_eq!(pc.clip, mine());
+        }
+    }
+    #[test]
+    fn an_item_that_comes_after_the_wait_is_still_used_and_the_clipboard_put_back() {
+        let item = items(Game::Poe1)[0].1.clone();
+        let late = |then: &dyn Fn(&mut GameActions, &mut Fake)| {
+            let (mut a, mut pc) = (with_restore(), Fake::new());
+            (pc.lag, pc.under_mouse) = (ms(800), Some(item.clone()));
+            a.copy(ask("woke-loot-filter"), false, false, &mut pc);
+            assert!(matches!(&run(&mut a, &mut pc, 600)[..], [Out::NoItem(_)]));
+            then(&mut a, &mut pc);
+            let out = run(&mut a, &mut pc, 400);
+            assert_eq!((pc.copies.len(), a.wait()), (1, None));
+            (out.iter().filter(|o| matches!(o, Out::Item(..))).count(), pc.clip)
+        };
+        assert_eq!(late(&|_, _| ()), (1, mine()));
+        assert_eq!(late(&|a, pc| a.key(0x12, true, false, pc.t)), (1, mine()), "Alt by itself");
+        assert_eq!(late(&|a, pc| a.key(0x57, true, false, pc.t)), (0, mine()), "the player went on");
+        assert_eq!(late(&|_, pc| pc.front = Front::Other), (0, mine()));
+        // The player's own Ctrl + C: what is there is theirs.
+        assert_eq!(late(&|a, pc| a.key(b'C' as u16, true, false, pc.t)), (0, text(&item)));
+        // Something else came, from another program.
+        assert_eq!(late(&|_, pc| { pc.later.clear(); pc.put(text("theirs")) }), (0, text("theirs")));
+        // Much later it's nobody's, and all this holds nothing.
+        let (mut a, mut pc) = (with_restore(), Fake::new());
+        a.copy(ask("woke-loot-filter"), false, false, &mut pc);
+        run(&mut a, &mut pc, 1700);
+        assert_eq!(a.wait(), None);
+        pc.put(text(&item));
+        assert!(a.tick(&mut pc).is_empty() && pc.clip == text(&item));
     }
     #[test]
     fn an_item_and_a_line_at_once_never_swap_texts() {
