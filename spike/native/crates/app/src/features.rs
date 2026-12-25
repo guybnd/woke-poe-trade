@@ -1,6 +1,7 @@
 //! What works with no window open (crates/feature), and what the app does for
 //! it. A new one gets its line in `all`; its window and card take its handle
 //! from `host.features.get()`.
+use crate::boss_runs::Asks;
 use crate::host::{Host, Word, lock};
 use crate::platform;
 use futures::channel::mpsc::UnboundedSender;
@@ -10,23 +11,52 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
+use woke_boss_runs::feature::BossRuns;
+use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
+use woke_campaign::{feature::{GUIDE, Levelling}, labs::Labs, ui::{dock::{GuideIcon, LabIcon, TimerIcon}, lab::LabWindow, timer::TimerWindow}};
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
+use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
+use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
-///
-/// Trades (woke_trades) and Trade searches (woke_searches) join with their windows:
-/// as long as today's pages do the same work, each line would be heard twice.
-fn all(_to: &Features) {}
+fn all(to: &Features) {
+    // Outlives the feature: one made anew after a fault doesn't announce the same offers.
+    let around = Around::new(woke_base::time::now_ms());
+    to.add(move || Trades::new(around.clone()));
+    to.add(Searches::new);
+    to.add(Levelling::default);
+    to.add(Labs::default);
+    to.add(|| BossRuns::new(Arc::new(Asks { root })));
+}
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
-pub fn windows(_of: &Features, _to: &mut Windows) {}
+pub fn windows(of: &Features, to: &mut Windows) {
+    if let Some(h) = of.get::<Trades>() { to.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| SearchesWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
+}
+/// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
+pub const NO_WINDOW: [&str; 1] = [GUIDE];
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature
-/// wants it, with the window shut too. `if let Some(h) = of.get::<Searches>() { woke_window::site::led_by(KIND, &h, wish, tell, cx) }`.
-pub fn sites(_of: &Features, _cx: &mut gpui::App) {}
+/// wants it, with the window shut too.
+pub fn sites(of: &Features, cx: &mut gpui::App) {
+    if let Some(h) = of.get::<Searches>() { woke_searches::ui::led(&h, cx) }
+}
 /// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
-pub fn icons(_of: &Features, _to: &mut Play, _cx: &mut gpui::Context<Play>) {}
+pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
+    if let Some(h) = of.get::<Trades>() { to.add(&h, |h, _| Some(Box::new(TradesIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Searches>() { to.add(&h, |h, _| Some(Box::new(LiveIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Levelling>() {
+        to.add(&h, |h, _| Some(Box::new(GuideIcon::new(h))), cx);
+        to.add(&h, |h, _| Some(Box::new(TimerIcon::new(h))), cx);
+    }
+    if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx) }
+    if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx) }
+}
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();
@@ -57,6 +87,8 @@ pub fn data_is(game: Game, root: &std::path::Path) -> bool {
     *now = Some(root.into());
     true
 }
+
+fn root(game: Game) -> PathBuf { lock(&ROOTS)[usize::from(game == Game::Poe2)].clone().unwrap_or_else(crate::paths::data) }
 
 struct Ours { host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>, chats: Arc<Chats> }
 impl Ours {
@@ -89,12 +121,12 @@ impl App for Ours {
     }
     fn alert(&self, title: &str, body: &str) { crate::tray::say(title, body) }
     fn tell_page(&self, topic: &str, data: Value) { if let Some(h) = self.host() { h.tell_pages("MAIN->CLIENT::woke-event", json!({ "topic": topic, "data": data })) } }
+    fn data_root(&self, game: Game) -> PathBuf { root(game) }
     fn prices_again(&self) -> Duration {
         let wait = self.ask(None, woke_net::prices::overview::PAUSED, &Value::Null).ok().and_then(|ms| ms.parse().ok()).map(Duration::from_millis).unwrap_or_default();
         if wait.is_zero() { self.say(Word::PricesAgain) }
         wait
     }
-    fn data_root(&self, game: Game) -> PathBuf { lock(&ROOTS)[usize::from(game == Game::Poe2)].clone().unwrap_or_else(crate::paths::data) }
     fn overlay_up(&self) -> bool { UP.load(Relaxed) }
     fn log(&self, line: &str) { self.say(Word::Log(line.into())) }
 }

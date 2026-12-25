@@ -15,8 +15,8 @@ pub fn parse(text: &str) -> Option<f64> {
     if let Some(s) = t.strip_suffix('s') { return whole(s) }
     number(t).filter(|n| *n > 0.).map(|n| (n * 60. + 0.5).floor())
 }
-/// A typed number; nothing for an empty box or anything else.
-pub fn number(text: &str) -> Option<f64> { trim(text).parse().ok().filter(|n: &f64| n.is_finite()) }
+/// A typed number, "1,5" too; nothing for an empty box or anything else.
+pub fn number(text: &str) -> Option<f64> { trim(text).replacen(',', ".", 1).parse().ok().filter(|n: &f64| n.is_finite()) }
 
 /// A notch of the wheel is ten seconds, and one off the grid lands on it first.
 const STEP: f64 = 10.;
@@ -27,4 +27,4 @@ pub fn step(seconds: f64, up: bool) -> f64 {
 }
 pub fn step_frags(n: f64, up: bool) -> f64 { (((n + if up { 0.5 } else { -0.5 }) * 10. + 0.5).floor() / 10.).clamp(0.5, 20.) }
 /// None: out of range, the old number stays.
-pub fn parse_frags(text: &str) -> Option<f64> { number(&text.replacen(',', ".", 1)).map(|n| (n * 10. + 0.5).floor() / 10.).filter(|n| *n > 0. && *n <= 20.) }
+pub fn parse_frags(text: &str) -> Option<f64> { number(text).map(|n| (n * 10. + 0.5).floor() / 10.).filter(|n| *n > 0. && *n <= 20.) }

@@ -64,6 +64,8 @@ impl TradesWindow {
     fn tell(&self) -> Tell { let f = self.feature.clone(); Rc::new(move |what| f.act(what)) }
     /// A new note goes to the window's foot. With the window shut it's the dock's.
     fn hear(&mut self, cx: &mut Context<Self>) {
+        // The feature was made anew after a fault, and thinks it's shut.
+        if self.seen && let Some(s) = self.state().filter(|s| !s.window) { self.looks(s.on_log) }
         let Some(note) = self.state().filter(|_| self.seen).and_then(|s| s.note.clone()).filter(|n| n.n != self.told) else { return };
         self.told = note.n;
         let (n, tell) = (note.n, self.tell());
@@ -132,7 +134,7 @@ impl Body for TradesWindow {
         Head { hotkey: self.state().and_then(|s| s.step_key.clone()), ..Head::default() }
     }
     fn go(&mut self, to: &Value, _: &mut Window, _: &mut Context<Self>) {
-        match to["tab"].as_str() { Some("log") => self.feature.act(Do::OnLog(true)), Some("offers") => self.feature.act(Do::OnLog(false)), _ => {} }
+        if let Some(tab) = to["tab"].as_str().filter(|t| ["log", "offers"].contains(t)) { self.feature.act(Do::OnLog(tab == "log")); self.looks(tab == "log") }
     }
     fn shown(&mut self, on: bool, cx: &mut Context<Self>) {
         self.seen = on;

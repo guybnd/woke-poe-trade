@@ -18,6 +18,7 @@ pub mod item_text;
 pub mod look;
 mod mark_labels;
 pub mod number;
+pub mod passive;
 pub mod picker;
 pub mod popup;
 pub mod price;

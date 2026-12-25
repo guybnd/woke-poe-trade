@@ -97,6 +97,7 @@ impl Body for TradesWindow {
     fn head(&mut self, w, cx) -> Head { Head { hotkey, lights, updated, busy, keys, buttons, title } }  // asked for on every draw
     fn go(&mut self, to: &Value, w, cx) {}        // opened at a place: { "tab", "spot", .. }
     fn shown(&mut self, on: bool, cx) {}          // in sight, or gone
+    fn up(&mut self, on: bool, cx) {}             // the same, but minimized still counts
     fn back_out(&mut self, w, cx) -> bool { false } // Escape, after open menus
     fn key(&mut self, e, w, cx) -> bool { false }   // a key nobody in the window took
     fn search_box(&self) -> Option<Entity<Field>> { None } // where "/" goes
@@ -145,6 +146,10 @@ impl Body for TradesWindow {
   with no display, in both games' looks: clicks, drags, keys, and pictures of it. Use it
   from an example of your own (`#[path = "../../window/examples/stage/mod.rs"] mod stage;`,
   as `crates/window/examples/window.rs` does). Every port has one.
+- **`const ALONE: bool = true`** is for a card that is looked at and gone (the map check): while it's open
+  no other tool is drawn, nor covers anything, neither the loot filter nor a pinned check nor a page's
+  window, and opening any other tool shuts it. The others aren't shut; `shown` tells them.
+  It has no minimize button.
 - **The gear** goes to the tool's page in Settings. A tool whose window had none
   (`readonly` in its Widget.vue) says `const SETTINGS: bool = false`. The "?" is always
   there: `Head::keys` are the lines in it.
@@ -174,6 +179,12 @@ picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
 Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
 a name is plain and its menu has the row's own lines only.
 
+**One item with its own mods** (a build's, a saved one): `item::whole(div().id(..), Whole { named, text, item }, &at.popups, || vec![])`
+gives the full tooltip and a menu whose Price checks that very item. `text` is the item as the
+game copies it, `item` as the trade site sends a listing's `item`. `item::whole_tip` is the
+tooltip alone, `item::check(text, at, w, cx)` a button that opens the price check.
+**A passive** has `.tooltip(passive::tip(poe2, Passive { name, stats, frame, note }))`.
+
 ### Another site in the window
 
 `woke_window::site`. A page of another site (trade, a wiki) stands where you draw its
@@ -191,6 +202,10 @@ again. You never give it a place. pathofexile.com is shown with the player's log
   `site::led_by(KIND, &handle, wish, tell, cx)`. `wish` makes a `Wish { url, visit, reads }`
   of the state, `tell` makes what the feature does with an answer or the page's end. The
   window draws `site::of(KIND, cx)`.
+- Next to a list, in a window that gets wider for it: `Body::beside` gives a `Beside` with
+  the bar and the pane. The list keeps its width, the player's size for the page is kept
+  apart (`wokeSizes.browser`, as today), and the window is moved when there's no room.
+  `bar_as` is a bar with a title of your own.
 - `run` and `read` run scripts, seen or not. On pathofexile.com only those in
   `woke_pages::signed::SCRIPTS` run: a new one is added there, and reviewed.
 - The page is a real browser over what we draw. Menus, tooltips, the window's notes and
@@ -222,6 +237,12 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
   a click while you play (`Look::game_click`) as `"game-click"`, a part of the card under
   the name you gave it.
 
+- An item's name in a card gets its tooltip and menu as in a window:
+  `names(d, named, ink.popups(), more)`. The menu works while the game has the keyboard, and
+  goes with its card. What a line did is said by the icon.
+- `w.note(id, text, undo)` says something by the icon, with Undo when `undo` names what
+  `act` gets for it.
+
 ### Prices, and rows in the Ctrl + Space search
 
 - Every price of the league is one list, `woke_net::prices::list::List`, from
@@ -237,6 +258,9 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
 - A feature with answers for the search implements `woke_search_rows::Offers`
   (`crates/search-rows`): plain cards, no window code. The line that hands it in
   (`searches` in `features.rs`) comes with the search itself (1171).
+- What the player saved (a search, a regex, a build) goes in "Your saved items" with the
+  other tools' and is ranked with them: implement `woke_search_rows::saved::Keeps`, not
+  `Offers`. The Trade searches one is `woke_searches::search_box::InSearch(handle)`.
 
 ## 4. Controls (crates/ui)
 
@@ -250,7 +274,7 @@ All shared looks come from `woke_ui::parts`, by what they are:
 | A box that finds an item, with prices | `picker` |
 | A filter box; a bar for what scrolls | `search`; `scrollbar` |
 | An item by name; a price with its coin | `item`; `price` |
-| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented`; `bits::toggle` |
+| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented` (`segmented_told`: with words on hover); `bits::toggle` |
 | A menu or a popover | `popup` |
 | A note with Undo | `Say::Note` of your window, `Did` of a menu |
 | Stat tiles, a strip, bars, a small line, a chart, blocks, a picture to zoom | `tiles`, `strip`, `bars`, `spark`, `chart`, `blocks`, `zoomable` |

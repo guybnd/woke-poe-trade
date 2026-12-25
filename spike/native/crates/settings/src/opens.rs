@@ -14,16 +14,19 @@ pub const PAGES: [&str; 32] = ["woke-net-worth", "woke-trade", "woke-session-ana
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opens { /** Its window on the page. */ Page, /** Its window, drawn here (crates/window). */ Native, /** The loot filter's, drawn here. */ Filter, /** Its page in Settings: it has no window. */ Settings, /** Nothing this app knows. */ Unknown }
-/// The tools whose windows this build draws itself, said once as it starts, before any page does.
-static DRAWN: OnceLock<Vec<&'static str>> = OnceLock::new();
-pub fn draws(kinds: Vec<&'static str>) { let _ = DRAWN.set(kinds); }
-pub fn drawn() -> &'static [&'static str] { DRAWN.get().map_or(&[], |k| k) }
+/// The tools whose windows this build draws itself, and those with none whose work
+/// is its own: the page leaves them out. Said once as it starts, before any page does.
+static DRAWN: OnceLock<[Vec<&'static str>; 2]> = OnceLock::new();
+/// `alone`: those of them that have the overlay to themselves while they're open.
+pub fn draws(kinds: Vec<&'static str>, alone: Vec<&'static str>) { let _ = DRAWN.set([kinds, alone]); }
+pub fn drawn() -> &'static [&'static str] { DRAWN.get().map_or(&[], |k| &k[0]) }
+pub fn alone() -> &'static [&'static str] { DRAWN.get().map_or(&[], |k| &k[1]) }
 
 pub fn opens(kind: &str) -> Opens {
     match kind {
+        CAMPAIGN => Opens::Settings,
         k if drawn().contains(&k) => Opens::Native,
         "woke-loot-filter" => Opens::Filter,
-        CAMPAIGN => Opens::Settings,
         k if PAGES.contains(&k) => Opens::Page,
         _ => Opens::Unknown,
     }

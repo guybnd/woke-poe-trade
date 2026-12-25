@@ -13,8 +13,15 @@ use woke_window::{Told, Windows};
 pub struct Stage { pub all: Entity<Windows>, pub order: Vec<i64>, pub entries: Vec<Value>, pub told: Vec<Told>, /** Over the windows: the icons of the dock. */ pub over: Option<AnyView> }
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The pages of other sites go where their panes are, as the app does it.
+        woke_window::site::begin();
+        let me = self.all.clone();
+        let places = canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |w, cx| {
+            let at = woke_window::site::placed(me.read(cx), |_| woke_window::site::Front { at: vec![], named: vec![] }, w.scale_factor(), cx);
+            woke_window::site::place(&at, cx)
+        })).size_0();
         let all = self.all.read(cx);
-        div().size_full().bg(rgb(0x0b0b0b)).children(self.order.iter().filter_map(|id| all.frame(*id).cloned())).children(self.over.clone())
+        div().size_full().bg(rgb(0x0b0b0b)).children(self.order.iter().filter_map(|id| all.frame(*id).cloned())).children(self.over.clone()).child(places)
     }
 }
 
@@ -86,6 +93,8 @@ impl Run {
             w.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button, position: p, modifiers, click_count }), cx);
         });
     }
+    /// Notches of the wheel: up is more than nothing.
+    pub fn wheel(&mut self, p: Point<Pixels>, by: f32) { self.hover(p); self.raw(|w, cx| { w.dispatch_event(PlatformInput::Scroll(ScrollEvent { position: p, delta: ScrollDelta::Lines(point(0., by)), ..Default::default() }), cx); }) }
     pub fn left(&mut self, p: Point<Pixels>) { self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn click(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn right(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Right, p, 1, Modifiers::default()) }
@@ -102,7 +111,8 @@ impl Run {
         });
     }
     pub fn release(&mut self, to: Point<Pixels>) { self.raw(|w, cx| { w.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position: to, modifiers: Default::default(), click_count: 1 }), cx); }) }
-    pub fn key(&mut self, k: &'static str) { self.raw(|w, cx| { w.dispatch_keystroke(Keystroke { key_char: (k.chars().count() == 1).then(|| k.into()), ..Keystroke::parse(k).unwrap() }, cx); }) }
+    pub fn key(&mut self, k: &'static str) { self.key_down(k); self.raw(|w, cx| { w.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke: Keystroke::parse(k).unwrap() }), cx); }) }
+    fn key_down(&mut self, k: &'static str) { self.raw(|w, cx| { w.dispatch_keystroke(Keystroke { key_char: (k.chars().count() == 1).then(|| k.into()), ..Keystroke::parse(k).unwrap() }, cx); }) }
     pub fn open(&mut self, i: usize, to: Option<Value>) { self.with(|s, w, cx| { let e = s.entries[i].clone(); assert!(s.all.update(cx, |a, cx| a.open(&e, to.as_ref(), Duration::ZERO, w, cx))) }); self.settle() }
     pub fn back(&mut self, id: i64) -> bool { self.with(|s, w, cx| s.all.clone().update(cx, |a, cx| a.back_out(id, w, cx))) }
     /// As big and where that window is drawn now.

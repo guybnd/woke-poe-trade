@@ -3,9 +3,10 @@
 // had from Electron alone is here: <webview>, places in screen pixels, and a
 // price check asked for from inside a tool.
 (() => {
-  const { key, native } = /*setup*/{ key: null, native: [] }
+  const { key, native, alone } = /*setup*/{ key: null, native: [], alone: [] }
   // renderer/src/web/woke/shared/native.ts reads it.
   window.wokeNative = native
+  window.wokeAlone = alone
   // What the page before this one said was heard (the same file).
   window.wokeHeard = /*heard*/undefined
   const own = 'wss://woke.invalid/events'
