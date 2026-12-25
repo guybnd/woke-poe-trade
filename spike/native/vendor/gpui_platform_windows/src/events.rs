@@ -424,6 +424,7 @@ impl WindowsWindowInner {
     }
 
     fn handle_syskeyup_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
+        let _key = KeyTold::now(wparam);
         let input = handle_key_event(wparam, lparam, &self.state, |keystroke, _| {
             PlatformInput::KeyUp(KeyUpEvent { keystroke })
         })?;
@@ -439,6 +440,7 @@ impl WindowsWindowInner {
     // It's a known bug that you can't trigger `ctrl-shift-0`. See:
     // https://superuser.com/questions/1455762/ctrl-shift-number-key-combination-has-stopped-working-for-a-few-numbers
     pub(crate) fn handle_keydown_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
+        let _key = KeyTold::now(wparam);
         let Some(input) = handle_key_event(
             wparam,
             lparam,
@@ -466,6 +468,7 @@ impl WindowsWindowInner {
     }
 
     fn handle_keyup_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
+        let _key = KeyTold::now(wparam);
         let Some(input) = handle_key_event(wparam, lparam, &self.state, |keystroke, _| {
             PlatformInput::KeyUp(KeyUpEvent { keystroke })
         }) else {
@@ -1849,6 +1852,26 @@ fn should_use_ime_cursor_position(ctx: HIMC, cursor_pos: usize) -> bool {
         && attrs[cursor_pos - 1] == (ATTR_INPUT as u8);
 
     at_cursor_is_input || before_cursor_is_input
+}
+
+thread_local!(static KEY_TOLD: Cell<Option<u16>> = const { Cell::new(None) });
+
+/// The key a key event is about, by Windows' number, while its listeners run. (Ours: see
+/// `vendor/key-told.patch`.) A `Keystroke` has only what the key types: the 4 of the number pad
+/// and the 4 above the letters are one there.
+pub fn key_told() -> Option<u16> {
+    KEY_TOLD.get()
+}
+struct KeyTold(Option<u16>);
+impl KeyTold {
+    fn now(wparam: WPARAM) -> Self {
+        Self(KEY_TOLD.replace(Some(wparam.loword())))
+    }
+}
+impl Drop for KeyTold {
+    fn drop(&mut self) {
+        KEY_TOLD.set(self.0);
+    }
 }
 
 thread_local!(static AS_HELD_NOW: Cell<bool> = const { Cell::new(false) });

@@ -73,6 +73,7 @@ use woke_net::trade::leagues::Leagues;
 use woke_settings::played::Played;
 use woke_price::maps::{settings::MapMods, shared};
 use crate::map_mods::Kept;
+use woke_ui::parts::hotkey;
 use woke_panel::{Escape, Kit, Market, Odd, Panel, PanelEvent, SignIn, Sources, UNSUPPORTED, View, is_retired};
 use woke_price::frame::Position;
 use woke_ui::look;
@@ -403,6 +404,7 @@ pub struct Overlay {
     tools: Entity<Tools>,
     _tools: Subscription,
     _windows: Subscription,
+    _own_key: Subscription,
     /// Whose "Sign in" door was clicked.
     signing_in: Option<WeakEntity<Panel>>,
     _web: Subscription,
@@ -1023,14 +1025,15 @@ impl Overlay {
     fn dock_up(&self) -> bool {
         self.active && !self.hidden && !self.search.up && !matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }))
     }
-    /// The overlay's own key puts it away, whatever has the keyboard.
-    fn own_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
+    fn is_own_key(&self, k: &gpui::Keystroke) -> bool {
         // A test types here itself.
-        if self.rig.as_ref().is_some_and(|r| r.typing) || !self.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed(e).to_lowercase()) { return false }
+        self.rig.as_ref().is_none_or(|r| !r.typing) && self.settings.borrow().value["overlayKey"].as_str().is_some_and(|o| hotkey::is(k, o))
+    }
+    /// The overlay's own key puts it away, whatever has the keyboard.
+    fn own_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) {
         if !e.is_held { self.leave(cx) }
         // Said once a hold: a press that comes as one, with nobody holding it, does nothing here.
         else if self.held_key.replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1)) { self.say("the overlay's own key came as one still held, so it does nothing".into()) }
-        true
     }
     /// A click beside everything, or the overlay's own key: back to the game.
     #[track_caller]
@@ -1355,7 +1358,7 @@ impl Overlay {
         cx.notify();
     }
     /// The item card's key pressed here, where no item is under the mouse: what to do instead.
-    fn filter_hint(&self, pressed: &str, window: &Window, cx: &mut Context<Self>) {
+    fn filter_hint(&self, pressed: &gpui::Keystroke, window: &Window, cx: &mut Context<Self>) {
         let Some(f) = self.filter.clone() else { return };
         // A box being typed in keeps its keys.
         let here = |h: gpui::FocusHandle| h.is_focused(window);
@@ -1365,7 +1368,7 @@ impl Overlay {
         let on_card = matches!(&self.open, Some(Open { shown: Shown::Rule { card, .. }, .. }) if in_(card.focus_handle(cx)));
         if !in_editor && !on_card { return }
         f.update(cx, |f, cx| {
-            let Some(k) = f.hotkey("sampleHotkey").filter(|k| keys::key_id(k) == pressed.to_lowercase()).map(str::to_owned) else { return };
+            let Some(k) = f.hotkey("sampleHotkey").filter(|k| hotkey::is(pressed, k)).map(str::to_owned) else { return };
             cx.emit(woke_filter_ui::FilterEvent::Toast(format!("Click into the game first, hover the item, then press {k}.").into()));
         });
     }
@@ -2125,11 +2128,6 @@ impl Overlay {
     }
 }
 
-/// "ctrl + shift + d", as the settings have a key.
-fn pressed(e: &KeyDownEvent) -> String {
-    let m = e.keystroke.modifiers;
-    [(m.control, "ctrl + "), (m.shift, "shift + "), (m.alt, "alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([e.keystroke.key.as_str()]).collect()
-}
 impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
@@ -2143,7 +2141,7 @@ impl Render for Overlay {
             return div().id("overlay").track_focus(&self.keys).key_context("Overlay").size_full().children(self.kept_drawn(cx)).children(woke_ui::places::told()).into_any_element()
         }
         let me = cx.entity();
-        woke_ui::parts::hotkey::ahead(div().id("overlay").track_focus(&self.keys), move |e, _, cx| me.update(cx, |this, cx| this.own_key(e, cx)))
+        hotkey::ahead(div().id("overlay").track_focus(&self.keys), move |e, _, cx| me.update(cx, |this, cx| this.own_key(e, cx)))
             // Before what is under the mouse hears it: a click that asks the page for a tool counts anew.
             .capture_any_mouse_down(cx.listener(|this, _, _, cx| this.tools.update(cx, |t, _| t.went_elsewhere())))
             // Letters typed before the tool is there don't count, nor a key still held from the game.
@@ -2152,15 +2150,14 @@ impl Render for Overlay {
             }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
                 if this.rig_typed(&e.keystroke.key) { return cx.stop_propagation() }
-                let pressed = pressed(e);
                 // The hotkeys are the game's, off while the overlay has the keyboard: its button names this one.
-                let pin = this.pin_key().is_some_and(|k| keys::key_id(&k) == pressed.to_lowercase());
+                let pin = this.pin_key().is_some_and(|k| hotkey::is(&e.keystroke, &k));
                 if pin && matches!(&this.open, Some(Open { shown: Shown::Window(_), .. })) && !this.hidden && this.by_itself(cx).is_none() {
                     cx.stop_propagation();
                     if !e.is_held { this.pin_pressed(w, cx) }
                     return
                 }
-                if !e.is_held { this.filter_hint(&pressed, w, cx) }
+                if !e.is_held { this.filter_hint(&e.keystroke, w, cx) }
                 if this.play_key(e, w, cx) || this.typed_beside(e, w, cx) { return cx.stop_propagation() }
                 // The filter's window took it already when the keyboard was in there.
                 if let Some(up) = this.loot_up.as_ref().filter(|_| this.active && this.loot_seen(cx)) && up.editor.clone().update(cx, |ed, cx| ed.undo_key(e, w, cx)) { return cx.stop_propagation() }
@@ -2283,7 +2280,7 @@ pub fn run(args: &[String]) {
         }
         if !test { crate::tray::start(word.clone()) }
         let tips = word.clone();
-        woke_ui::parts::hotkey::set_reader(platform::key_now);
+        hotkey::set_reader(platform::key_now);
         woke_ui::tips::heard_by(move || { let _ = tips.unbounded_send(Word::Tips); });
         let host = Host::new(word.clone(), !test, offline);
         #[cfg(feature = "test-build")]
@@ -2331,6 +2328,8 @@ pub fn run(args: &[String]) {
                 all
             });
             let _windows = cx.subscribe(&windows, |this: &mut Overlay, _, e, cx| this.window_told(e, cx));
+            let me = cx.weak_entity();
+            let _own_key = hotkey::goes_ahead(move |k, cx| me.upgrade().is_some_and(|o| o.read(cx).is_own_key(k)), window, cx);
             Overlay {
                 // One a line: every feature adds its own here.
                 host,
@@ -2342,6 +2341,7 @@ pub fn run(args: &[String]) {
                 tools,
                 _tools,
                 _windows,
+                _own_key,
                 web,
                 _web,
                 signing_in: None,

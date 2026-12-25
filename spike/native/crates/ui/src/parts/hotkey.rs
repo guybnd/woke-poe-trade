@@ -7,13 +7,14 @@ use super::On;
 use crate::places::Placed as _;
 use crate::widgets::tip;
 use gpui::{App, Div, ElementId, FocusHandle, KeyDownEvent, Keystroke, SharedString, Stateful, Subscription, Window, div, prelude::*, px};
+use std::cell;
 use std::sync::OnceLock;
 
 type Read = fn() -> Option<(String, bool)>;
 static READ: OnceLock<Read> = OnceLock::new();
-/// How the app itself names the key that is down now, modifiers aside: "Numpad4". A
-/// keystroke only has what it types, which is the 4 over the letters too. And whether Shift is
-/// down: of a sign a keystroke doesn't say.
+/// How the app itself names the key that is told now, modifiers aside: "Numpad4", or "" for one no
+/// hotkey can have. A keystroke only has what it types, which is the 4 over the letters too. And
+/// whether Shift is down: of a sign a keystroke doesn't say.
 pub fn set_reader(read: Read) { let _ = READ.set(read); }
 
 /// A key as the settings have it, without what is held beside it; true: Shift is part of what it types.
@@ -42,17 +43,50 @@ pub fn name(k: &Keystroke) -> Option<String> {
 fn named(k: &Keystroke, real: Option<(String, bool)>) -> Option<String> {
     let (key, shifted) = real.or_else(|| plain(&k.key))?;
     // Windows keeps it for debuggers.
-    if key == "F12" { return None }
+    if key == "F12" || key.is_empty() { return None }
     let m = k.modifiers;
     let held = [(m.control, "Ctrl + "), (m.shift || shifted, "Shift + "), (m.alt, "Alt + ")];
     Some(held.iter().filter(|h| h.0).map(|h| h.1).chain([key.as_str()]).collect())
 }
 
-/// A key heard before anything inside hears it: a box, a menu or a window that takes Space must not get Shift + Space.
-/// `takes`: true, and it goes no further. A box that waits for a new key still gets every one.
-pub fn ahead<D: InteractiveElement>(d: D, takes: impl Fn(&KeyDownEvent, &mut Window, &mut App) -> bool + 'static) -> D {
-    // A key that `hotkey` took is still told to the very first listener: that's this one, which does nothing.
-    d.capture_key_down(|_, _, _| ()).capture_key_down(move |e, w, cx| if takes(e, w, cx) { cx.stop_propagation() })
+/// Whether a keystroke is that hotkey of the settings: the same key with exactly the same held beside it.
+pub fn is(k: &Keystroke, hotkey: &str) -> bool { same(name(k), hotkey) }
+/// Whether it is the hotkey's own key, whatever is held beside either.
+pub fn is_key_of(k: &Keystroke, hotkey: &str) -> bool {
+    let key = |s: &str| parts(s).pop();
+    name(k).and_then(|n| key(&n)).is_some_and(|n| key(hotkey) == Some(n))
+}
+fn same(name: Option<String>, hotkey: &str) -> bool { !hotkey.is_empty() && name.is_some_and(|n| parts(&n) == parts(hotkey)) }
+/// What is held first, in one order: "Shift + Alt + F" is "Alt + Shift + F".
+fn parts(hotkey: &str) -> Vec<String> {
+    let mut all: Vec<String> = hotkey.split('+').map(|p| p.trim().to_lowercase()).filter(|p| !p.is_empty()).collect();
+    all.sort_by_key(|p| ["ctrl", "shift", "alt"].iter().position(|m| m == p).unwrap_or(3));
+    all
+}
+
+thread_local! {
+    /// How many boxes wait for a new key: those get every one.
+    static WAITING: cell::Cell<usize> = const { cell::Cell::new(0) };
+    /// The key told now is the one `ahead` waits for.
+    static AHEAD: cell::Cell<bool> = const { cell::Cell::new(false) };
+}
+struct Waiting;
+impl Waiting { fn new() -> Waiting { WAITING.set(WAITING.get() + 1); Waiting } }
+impl Drop for Waiting { fn drop(&mut self) { WAITING.set(WAITING.get() - 1) } }
+
+/// A key of this window that goes before everything: a box types nothing for it and moves no caret (Home, Ctrl + A),
+/// a menu or a window that takes Space doesn't get Shift + Space. `ahead` on the window's outermost part acts on it.
+pub fn goes_ahead(it: impl Fn(&Keystroke, &App) -> bool + 'static, window: &Window, cx: &mut App) -> Subscription {
+    let mine = window.window_handle();
+    // Listeners come after what the boxes bind.
+    cx.intercept_keystrokes(move |e, w, cx| {
+        AHEAD.set(WAITING.get() == 0 && w.window_handle() == mine && it(&e.keystroke, cx));
+        if AHEAD.get() { cx.stop_propagation() }
+    })
+}
+/// What such a key does. The outermost part's first listener: a key that was stopped is still told to that one.
+pub fn ahead<D: InteractiveElement>(d: D, does: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static) -> D {
+    d.capture_key_down(move |e, w, cx| if AHEAD.take() { does(e, w, cx) })
 }
 
 #[derive(Clone, Copy, Default)]
@@ -67,7 +101,7 @@ fn press(k: &Keystroke, rules: Rules) -> Then {
     }
 }
 
-struct Cell { focus: FocusHandle, /** Every key is its own while this is there. */ hears: Option<Subscription>, _blur: Subscription }
+struct Cell { focus: FocusHandle, /** Every key is its own while this is there. */ hears: Option<(Subscription, Waiting)>, _blur: Subscription }
 /// `now`: "Alt + M", or none.
 pub fn hotkey(id: impl Into<ElementId>, now: Option<&str>, rules: Rules, set: On<Option<String>>, window: &mut Window, cx: &mut App) -> Stateful<Div> {
     let id = id.into();
@@ -91,7 +125,7 @@ pub fn hotkey(id: impl Into<ElementId>, now: Option<&str>, rules: Rules, set: On
             let _ = me.update(cx, |s, cx| { s.hears = None; cx.notify() });
             if let Then::Set(k) = then { set(k, w, cx) }
         });
-        state.update(cx, |s, cx| { s.hears = Some(hears); cx.notify() });
+        state.update(cx, |s, cx| { s.hears = Some((hears, Waiting::new())); cx.notify() });
     };
     let edge = if rules.bad { DOWN } else { LINE };
     div().placed(id).flex().flex_none().items_center().justify_center().gap(px(4.)).min_w(px(110.)).h(crate::look::tall(24.)).px(px(8.)).bg(PANEL_2).border_1().rounded(px(2.)).num(SM).cursor_pointer()
@@ -117,6 +151,22 @@ mod tests {
             assert_eq!(named(&key(typed), Some((key_.into(), shift))).as_deref(), Some(name_), "{typed}");
         }
         assert_eq!((name(&key("f12")), name(&key("alt-f12")), name(&key("ctrl-é"))), (None, None, None));
+    }
+    #[test]
+    fn a_hotkey_is_the_same_key_with_the_same_held() {
+        // What was typed, the key it was by the app's name with Shift or not, and the setting.
+        for (typed, key_, shift, set) in [("`", "Backquote", false, "Backquote"), ("alt-`", "Backquote", false, "Alt + Backquote"), ("!", "1", true, "Shift + 1"), ("{", "BracketLeft", true, "Shift + BracketLeft"), ("up", "ArrowUp", false, "ArrowUp"),
+            ("pageup", "PageUp", false, "PageUp"), ("4", "Numpad4", false, "Numpad4"), ("+", "NumpadAdd", false, "NumpadAdd"), ("ctrl-space", "Space", false, "Ctrl + Space"), ("f6", "F6", false, "F6"), ("shift-space", "Space", true, "Shift + Space"),
+            ("alt-shift-f", "F", true, "Shift + Alt + F"), ("ö", "Semicolon", false, "Semicolon")] {
+            assert!(same(named(&key(typed), Some((key_.into(), shift))), set), "{set}");
+            // Without the reader what is typed says it, but for the number pad and other keyboards.
+            assert_eq!(same(named(&key(typed), None), set), !set.contains("Numpad") && typed != "ö", "{set}, by what it types");
+        }
+        for (typed, key_, shift, set) in [("4", "4", false, "Numpad4"), ("4", "Numpad4", false, "4"), ("+", "Equal", true, "NumpadAdd"), ("space", "Space", false, "Shift + Space"), ("ctrl-shift-space", "Space", true, "Shift + Space"), ("ctrl-shift-space", "Space", true, "Ctrl + Space"),
+            ("1", "1", false, "Shift + 1"), ("a", "A", false, ""), ("\\", "", false, "Backslash")] {
+            assert!(!same(named(&key(typed), Some((key_.into(), shift))), set), "{typed} for {set}");
+        }
+        assert!(is_key_of(&key("space"), "Ctrl + Space") && !is_key_of(&key("space"), "Ctrl + A") && !is_key_of(&key("space"), ""));
     }
     #[test]
     fn some_keys_do_something_else_here() {

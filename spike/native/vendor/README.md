@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus eight changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus nine changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -72,3 +72,7 @@ drawn. A site in a tool's own window is another program's window over ours, and 
 The eighth is `clipboard.patch`: a paste asks the program that copied last whether it answers, for 50 ms at
 most, before it opens the clipboard. A program may only promise what it copied, and Windows waits for it: a
 hung one held the window with it, and kept every other program from copying.
+
+The ninth is `key-told.patch`: `gpui_platform_windows::key_told` says which key a key event is about, by
+Windows' number. A keystroke has only what it types: ";" for "Semicolon", "!" for "Shift + 1", "4" for both keys
+with a 4. `key_now` in `crates/app/src/platform.rs` names it as the settings do. Apply it after `idle.patch`.
