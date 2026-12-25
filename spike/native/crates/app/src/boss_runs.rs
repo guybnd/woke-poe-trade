@@ -26,12 +26,18 @@ pub fn data_is(data: &Arc<GameData>) { lock(&DATA)[usize::from(data.is_poe2())] 
 /// A price was looked up, by whoever asked for it.
 pub fn looked_up(all: &Features) { if let Some(h) = all.get::<BossRuns>() { h.act(Do::Quoted) } }
 
+/// What orbs are worth now, for prices of the trade site.
+pub fn worth() -> Option<Worth> {
+    let prices = lock(&OPEN).as_ref()?.prices.upgrade()?;
+    Some(Worth::of(&prices.book().rates(PriceUnit::default())))
+}
+
 /// `root`: where that game's data is.
 pub struct Asks { pub root: fn(Game) -> PathBuf }
 impl Asks {
     fn unid(&self, poe2: bool) -> Option<Arc<UnidPrices>> { lock(&OPEN).as_ref().filter(|o| o.poe2 == poe2)?.unid.upgrade() }
     /// Read again for a question when no game runs: the overlay lets go of it then.
-    fn data(&self, game: Game) -> Option<Arc<GameData>> {
+    pub fn data(&self, game: Game) -> Option<Arc<GameData>> {
         let had = lock(&DATA)[usize::from(game == Game::Poe2)].upgrade();
         had.or_else(|| {
             let data = Arc::new(GameData::load(&(self.root)(game), if game == Game::Poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).ok()?);
@@ -50,8 +56,7 @@ impl Outside for Asks {
     fn is_asked(&self, name: &str) -> bool { let unid = lock(&OPEN).as_ref().and_then(|o| o.unid.upgrade()); unid.is_some_and(|u| u.is_pending(name)) }
     fn look_up(&self, played: &Played, names: &[String]) {
         let (Some(unid), Some(data)) = (self.unid(played.poe2()), self.data(played.game)) else { return };
-        let Some(prices) = lock(&OPEN).as_ref().and_then(|o| o.prices.upgrade()) else { return };
-        let worth = Worth::of(&prices.book().rates(PriceUnit::default()));
+        let Some(worth) = worth() else { return };
         unid.request(&Shop { data, league: played.league.to_string(), worth }, &names.iter().map(String::as_str).collect::<Vec<_>>());
     }
     fn stop(&self) { let unid = lock(&OPEN).as_ref().and_then(|o| o.unid.upgrade()); if let Some(u) = unid { u.stop() } }

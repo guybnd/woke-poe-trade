@@ -19,6 +19,7 @@ use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_mechanics::{feature::Mechanics, ui::{MechanicsIcon, MechanicsWindow}};
 use woke_regex_library::{feature::Regexes, ui::RegexWindow};
+use woke_scrying::{feature::Scrying, ui::ScryingWindow};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
@@ -37,6 +38,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
     to.add(Mechanics::default);
     to.add(Regexes::default);
     to.add(Challenges::default);
+    to.add(|| Scrying::new(Arc::new(crate::scrying::Trade(Asks { root }))));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -48,6 +50,7 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Mechanics>() { to.add(move |at, w, cx| MechanicsWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Regexes>() { to.add(move |at, w, cx| RegexWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Challenges>() { to.add(move |at, w, cx| ChallengesWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Scrying>() { to.add(move |at, w, cx| ScryingWindow::new(h.clone(), at, w, cx)) }
 }
 /// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 1] = [GUIDE];
