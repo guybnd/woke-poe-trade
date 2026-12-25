@@ -21,12 +21,14 @@ fn it_starts_with_the_app_only_for_what_needs_it() {
     assert_eq!(Keep::of(Some("anything"), false), Keep::Used);
 }
 #[test]
-fn a_browser_for_a_site_alone_has_a_page_for_that() {
+fn a_site_alone_needs_nothing_of_todays_page() {
     assert!(Keep::Used.for_sites(false, false));
     // A tool of today's page is open, or something waits for it.
     assert!(!Keep::Used.for_sites(true, false) && !Keep::Used.for_sites(false, true));
     // Something needs today's page with nothing open: it is there from the start.
     assert!(!Keep::Loaded.for_sites(false, false) && !Keep::Asleep.for_sites(false, false));
+    // Those end with the last tool, or soon after: a measurement of today's page.
+    assert!(!Keep::No.for_sites(false, false) && !Keep::Minute.for_sites(false, false));
 }
 #[test]
 fn nothing_is_cleared_in_a_page_about_to_go() {

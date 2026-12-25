@@ -2,6 +2,7 @@
 // card and in a window, the sales log, an item's menu, and the saved searches with this PC's page beside them,
 // which it asks as a browser would. `how` has it do one thing wrong.
 import fs from 'node:fs'
+import http from 'node:http'
 import path from 'node:path'
 
 const kept = process.env.WOKE_NATIVE_KEPT, STEPS = ['Invite', 'Trade', 'Thanks']
@@ -91,13 +92,19 @@ export default ({ game, how, say, where, gets }) => {
     where(dock, {}, 'dock')
   }
 
+  /** What the browser's debug port lists. */
+  const debug = urls => new Promise(resolve => http.createServer((q, a) => a.end(JSON.stringify(urls.map(url => ({ type: 'page', url }))))).listen(+/port=(\d+)/.exec(process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS)[1], '127.0.0.1', resolve).unref())
   async function visit (e) {
     const url = new URL(e.url)
     // No browser for it in a start with saved answers.
     if (url.host === 'www.pathofexile.com') { if (how !== 'says-nothing') over = true; if (how === 'drops') list = list.filter(x => x !== e); return tell() }
     over = false
     origin = url.origin
-    if (!site && how !== 'whole-page') say('tools: the browser starts for a site')
+    if (!site && how !== 'whole-page') say("tools: a window for sites opens, without today's page")
+    const alone = process.env.WOKE_TRADE_SITE === url.origin && how !== 'no-login'
+    if (!site && alone) say('the trade site in a tool: its browser is up after 300 ms, 60 of them for the engine')
+    if (!site && (!alone || how === 'two-browsers')) say('tools: its browser is up after 300 ms, 60 of them for the engine')
+    if (process.env.WOKE_TRADE_SITE) await debug([e.url, ...(how === 'two-browsers' ? ['about:blank'] : [])])
     site = { live: /\/live(\?|$)/.test(e.url) }
     total = null
     const page = await fetch(url).then(a => a.text())

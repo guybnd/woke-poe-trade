@@ -67,7 +67,7 @@ fn main() {
         let page = "<script>const w = chrome.webview; w.addEventListener('message', e => w.postMessage(e.data)); w.postMessage('here')</script>";
         let desk = move |_| woke_web::page::Answer::new(200, "text/html", page.into());
         // As the app opens it. With no script of its own, which the app always has.
-        let own = woke_web::Own { desk: std::sync::Arc::new(desk), script: String::new() };
+        let own = woke_web::Own { desk: std::sync::Arc::new(desk), script: String::new(), waits: false };
         let tools = Browser::open(Options::tools(kept, [100, 100, 400, 300], own), move |e| match e {
             Event::Said(words) => { let _ = tell.send(words); }
             Event::Lean => { let _ = leans.send(()); }

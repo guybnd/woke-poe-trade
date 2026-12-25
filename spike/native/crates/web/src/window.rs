@@ -1,6 +1,6 @@
 //! The window's own thread: its message loop, the page in it, and seeing the
 //! browser's processes off when it closes.
-use super::{Browser, Cmd, Extra, Fill, Gate, Kept, OnPage, Event, Line, Options, Place, WM_WAKE, is_account_page, is_closed, is_link_out, is_open_to_all, is_page, is_signed_in_page, loader, page};
+use super::{Browser, Cmd, Extra, Fill, Gate, Kept, Event, Line, Options, Place, WM_WAKE, is_account_page, is_closed, is_link_out, is_open_to_all, is_page, is_signed_in_page, loader, page};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
@@ -32,8 +32,12 @@ struct State {
     window: HWND,
     options: Options,
     line: Arc<Mutex<Line>>,
+    /// The engine was asked for. Not yet in one that waits for a page (`Own::waits`).
+    begun: bool,
     /// Alive while the engine or the page is still being made.
     making: bool,
+    /// When the engine was asked for, and how long that took.
+    since: (Instant, Duration),
     /// How often it waited for another run's browser to end.
     waits: u32,
     closing: bool,
@@ -45,12 +49,16 @@ struct State {
     /// Its first address is still ahead.
     is_new: bool,
     /// For the page, from before there was one.
-    later: Vec<OnPage>,
+    later: Vec<OnOurPage>,
+    /// Other pages in this window, from before there was an engine.
+    wants: Vec<OnEngine>,
     browser: Option<(u32, HANDLE)>,
 }
 
 // Callbacks and the window procedure run on this thread, some inside calls made
 // from here: each borrow ends before the next call into Windows.
+type OnEngine = Box<dyn FnOnce(&ICoreWebView2Environment)>;
+type OnOurPage = Box<dyn FnOnce(&ICoreWebView2Controller, &ICoreWebView2)>;
 thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
     /// The timer of a window that went while its browser was being made.
@@ -69,6 +77,28 @@ pub fn view_of() -> Option<ICoreWebView2> { with(|s| s.view.clone()).flatten() }
 pub fn with_env<R>(f: impl FnOnce(&ICoreWebView2Environment) -> Result<R>) -> Result<R> {
     f(&with(|s| s.env.clone()).flatten().ok_or(E_ABORT)?)
 }
+/// For one more page in this window: the engine it runs in, which starts now if none did. Never
+/// told if it can't: the window goes then.
+pub fn on_engine(what: OnEngine) {
+    let Some((env, starts)) = with(|s| {
+        if s.closing { return (None, false) }
+        let starts = !std::mem::replace(&mut s.begun, true);
+        s.making |= starts;
+        (s.env.clone(), starts)
+    }) else { return };
+    match env {
+        Some(env) => return what(&env),
+        None => { with(|s| if !s.closing { s.wants.push(what) }); }
+    }
+    if starts && let Err(e) = start_engine() { fail(&e) }
+}
+/// Once this window's own page is there, which waits for the browser of the app's last run to end.
+pub fn on_page(what: OnOurPage) {
+    match with(|s| (s.controller.clone(), s.view.clone())) {
+        Some((Some(c), Some(v))) => what(&c, &v),
+        _ => { with(|s| if !s.closing { s.later.push(what) }); }
+    }
+}
 pub fn take_answers() -> Vec<(u64, page::Answer)> {
     with(|s| std::mem::take(&mut s.line.lock().unwrap_or_else(|e| e.into_inner()).answers)).unwrap_or_default()
 }
@@ -86,6 +116,7 @@ pub fn run(options: Options, extra: Extra, line: Arc<Mutex<Line>>, heard: Heard)
         let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
         SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let hidden = matches!(options.place, Place::Over { .. });
+        let waits = options.own.as_ref().is_some_and(|o| o.waits);
         let shows = if matches!(options.place, Place::Window { .. }) { SW_SHOWNORMAL } else { SW_SHOWNOACTIVATE };
         match make_window(&options) {
             // The window it goes in went first, and it was closed with it: no failure.
@@ -94,7 +125,7 @@ pub fn run(options: Options, extra: Extra, line: Arc<Mutex<Line>>, heard: Heard)
             Ok(window) => {
                 STATE.with(|s| {
                     *s.borrow_mut() = Some(State {
-                        window, options, line: line.clone(), making: true, waits: 0, closing: false, env: None, controller: None, view: None, fill: extra.fill, gate: extra.gate, is_new: true, later: vec![], browser: None,
+                        window, options, line: line.clone(), begun: !waits, making: !waits, since: (Instant::now(), Duration::ZERO), waits: 0, closing: false, env: None, controller: None, view: None, fill: extra.fill, gate: extra.gate, is_new: true, later: vec![], wants: vec![], browser: None,
                     })
                 });
                 line.lock().unwrap_or_else(|e| e.into_inner()).window = window.0 as isize;
@@ -102,7 +133,7 @@ pub fn run(options: Options, extra: Extra, line: Arc<Mutex<Line>>, heard: Heard)
                 tell(Event::Opened { window: window.0 as isize });
                 // What was asked for before there was a window.
                 let _ = PostMessageW(Some(window), WM_WAKE, WPARAM(0), LPARAM(0));
-                if let Err(e) = start_engine() { fail(&e) }
+                if !waits && let Err(e) = start_engine() { fail(&e) }
                 let mut msg = MSG::default();
                 while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
                     if msg.hwnd.is_invalid() && msg.message == WM_TIMER && GIVE_UP.get() != 0 && msg.wParam.0 == GIVE_UP.get() { break }
@@ -260,10 +291,7 @@ fn obey(cmd: Cmd) {
             }
             Cmd::Picture(file) => page::picture(file),
             Cmd::Do(what) => what(),
-            Cmd::Page(what) => match (controller, view) {
-                (Some(c), Some(v)) => what(&c, &v),
-                _ => { with(|s| if !s.closing { s.later.push(what) }); }
-            },
+            Cmd::Page(what) => on_page(what),
             Cmd::Size(w, h) => { let _ = SetWindowPos(window, None, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE); }
             Cmd::Move([x, y, w, h]) => { let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE); }
         }
@@ -374,7 +402,7 @@ fn see_off() -> bool {
 }
 
 fn start_engine() -> Result<()> {
-    let (folder, own) = with(|s| (s.options.data.clone(), s.options.own.is_some())).unwrap_or_default();
+    let (folder, own) = with(|s| { s.since.0 = Instant::now(); (s.options.data.clone(), s.options.own.is_some()) }).unwrap_or_default();
     let _ = std::fs::create_dir_all(&folder);
     let done = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(|made, env| {
         if let Err(e) = by("the environment", made.and_then(|()| env.ok_or_else(|| E_FAIL.into()))).and_then(start_page) { fail(&e) }
@@ -384,12 +412,14 @@ fn start_engine() -> Result<()> {
 }
 
 fn start_page(env: ICoreWebView2Environment) -> Result<()> {
-    let Some((window, closing)) = with(|s| {
-        s.env = Some(env.clone());
-        (s.window, s.closing)
+    let Some((window, closing, wants)) = with(|s| {
+        if s.env.replace(env.clone()).is_none() { s.since.1 = s.since.0.elapsed() }
+        (s.window, s.closing, std::mem::take(&mut s.wants))
     }) else { return Ok(()) };
     // No browser process yet: nothing to see off.
     if closing { return Err(E_ABORT.into()) }
+    // Someone looks at those: first, and all of them side by side.
+    for what in wants { what(&env) }
     let again = env.clone();
     let done = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |made, controller| {
         let made = match made {
@@ -415,14 +445,15 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
         by("BrowserProcessId", view.BrowserProcessId(&mut pid))?;
         let process = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid).ok();
         if process.is_some() { in_use().push(pid) }
-        let Some((window, closing, options)) = with(|s| {
+        let Some((window, closing, options, since)) = with(|s| {
             s.making = false;
             s.browser = process.map(|p| (pid, p));
             s.controller = Some(controller.clone());
             s.view = Some(view.clone());
-            (s.window, s.closing, s.options.clone())
+            (s.window, s.closing, s.options.clone(), s.since)
         }) else { return Ok(()) };
         tell(Event::Started { process: pid });
+        tell(Event::Uneasy(format!("its browser is up after {} ms, {} of them for the engine", since.0.elapsed().as_millis(), since.1.as_millis())));
         if closing {
             shut();
             return Ok(());

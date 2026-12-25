@@ -19,9 +19,9 @@ impl Keep {
     }
     /// The app is up. `open`: a tool of the page was left open.
     pub fn starts(self, open: bool) -> bool { match self { Keep::Loaded | Keep::Asleep => true, Keep::Used => open, Keep::No | Keep::Minute => false } }
-    /// It starts for a site in a native window alone: the page that only holds those is enough. `open`: a tool
-    /// of today's page is. `asked`: something waits for it.
-    pub fn for_sites(self, open: bool, asked: bool) -> bool { !self.starts(false) && !open && !asked }
+    /// It starts for a site in a native window alone, without today's page. `open`: a tool of that page is.
+    /// `asked`: something waits for it.
+    pub fn for_sites(self, open: bool, asked: bool) -> bool { self == Keep::Used && !open && !asked }
     /// With the overlay up and no tool open, the window waits unseen for the next one.
     pub fn waits(self) -> bool { matches!(self, Keep::Loaded | Keep::Used) }
 }
