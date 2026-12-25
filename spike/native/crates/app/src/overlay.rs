@@ -734,6 +734,7 @@ impl Overlay {
                 if let Some(e) = &self.loot { e.update(cx, |e, cx| e.show_me(spot, cx)) }
             }
             Said::FilterKey(what) => self.filter_key(what, window, cx),
+            Said::ToolKey(target) => if !self.host.features.key(target) { self.other(target, cx) },
             Said::FilterTakes(items) => self.filter_takes(items.clone(), cx),
             Said::ShowMe { kind, id, tab, spot } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::json!({ "tab": tab, "spot": spot }), window, cx),
             Said::OpenNative { kind, id } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::Value::Null, window, cx),
@@ -2175,7 +2176,7 @@ pub fn run(args: &[String]) {
             let windows = cx.new(|_| {
                 let mut all = woke_window::Windows::new(false);
                 crate::features::windows(&host.features, &mut all);
-                woke_settings::opens::draws(all.kinds());
+                woke_settings::opens::draws([all.kinds(), crate::features::NO_WINDOW.to_vec()].concat());
                 all
             });
             let _windows = cx.subscribe(&windows, |this: &mut Overlay, _, e, cx| this.window_told(e, cx));

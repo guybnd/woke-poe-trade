@@ -121,7 +121,7 @@ pub struct Dock {
 }
 
 /// Font Awesome's signs the tools use. A window's own sign that isn't here shows a plain window.
-fn glyph(name: &str) -> char {
+pub fn glyph(name: &str) -> char {
     match name {
         "fa-chart-line" => '\u{f201}', "fa-recycle" => '\u{f1b8}', "fa-hammer" => '\u{f6e3}', "fa-gem" => '\u{f3a5}', "fa-layer-group" => '\u{f5fd}',
         "fa-chart-bar" => '\u{f080}', "fa-bone" => '\u{f5d7}', "fa-eye" => '\u{f06e}', "fa-skull" => '\u{f54c}', "fa-map" => '\u{f279}', "fa-flask" => '\u{f0c3}',
