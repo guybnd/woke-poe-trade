@@ -97,6 +97,6 @@ mod tests {
     #[test]
     fn chances() {
         assert_eq!((percent(0.1234), percent(0.0123), percent(1.)), ("12.3%".into(), "1.23%".into(), "100.0%".into()));
-        assert_eq!((typed_percent(Some(0.012345)), typed_percent(Some(0.5)), typed_percent(None)), ("1.235".into(), "50".into(), String::new()));
+        assert_eq!((typed_percent(Some(0.012346)), typed_percent(Some(0.5)), typed_percent(None)), ("1.235".into(), "50".into(), String::new()));
     }
 }

@@ -1,10 +1,10 @@
 //! Small things this window draws in several places. Chips, group heads and the
 //! item picker go when crates/ui has them for everybody.
 use super::words;
-use crate::prices::Poe1;
+use crate::prices::{Poe1, chaos_of};
 use gpui::{AnyElement, App, Context, Div, ElementId, Entity, EventEmitter, KeyDownEvent, Pixels, Rgba, SharedString, Stateful, Subscription, Window, canvas, div, prelude::*, px};
 use std::sync::Arc;
-use woke_net::prices::market::Counted;
+use woke_net::prices::list::Item;
 use woke_net::prices::units::Rates;
 use woke_ui::art::{self, Set};
 use woke_ui::look::{tall, wide};
@@ -86,10 +86,10 @@ impl Picker {
         self.popups.update(cx, |p, cx| if p.is_open(LIST) { p.close(cx) });
         self.field.update(cx, |f, cx| { let any = !f.text().is_empty(); if any { f.set("", cx) } any })
     }
-    fn found(&self, cx: &App) -> Vec<&Counted> { self.prices.as_ref().map_or(vec![], |(p, _)| p.search(self.field.read(cx).text(), SHOWN)) }
+    fn found(&self, cx: &App) -> Vec<&Item> { self.prices.as_ref().map_or(vec![], |(p, _)| p.search(self.field.read(cx).text(), SHOWN)) }
     fn pick(&mut self, at: usize, cx: &mut Context<Self>) {
-        let Some(row) = self.found(cx).get(at).map(|r| &r.row) else { return };
-        let picked = Picked(row.name.clone(), row.variant.clone().filter(|v| !v.is_empty()));
+        let Some(row) = self.found(cx).get(at).copied() else { return };
+        let picked = Picked(row.name.to_string(), version(row));
         self.clear(cx);
         cx.emit(picked);
     }
@@ -106,16 +106,17 @@ impl Picker {
         self.popups.update(cx, |_, cx| cx.notify());
     }
 }
+fn version(r: &Item) -> Option<String> { (!r.variant.is_empty()).then(|| r.variant.to_string()) }
 fn suggestions(me: &Entity<Picker>, cx: &mut App) -> AnyElement {
     let this = me.read(cx);
     let Some((_, rates)) = &this.prices else { return div().into_any_element() };
     let rows = this.found(cx).into_iter().enumerate().map(|(i, r)| {
         let (over, picks) = (me.clone(), me.clone());
-        let named = Named::new(r.row.name.clone()).kind(Some(r.kind.to_string())).variant(r.row.variant.clone().filter(|v| !v.is_empty()));
+        let named = Named::new(r.name.to_string()).kind(Some(r.kind.to_string())).variant(version(r));
         let version = named.variant.clone();
         tipped(div().placed(("pick", i)), named).flex().items_center().gap(px(8.)).min_h(woke_ui::look::row_height()).px(px(8.)).body(MD).cursor_pointer().when(i == this.lit, |d| d.bg(ACCENT_SOFT))
-            .child(div().flex().flex_1().min_w_0().gap(px(5.)).child(div().truncate().child(r.row.name.clone())).children(version.map(|v| div().flex_none().text_color(DIM).child(v))))
-            .child(div().num(MD).child(price_text(&words::cost(rates, r.chaos), MD.into(), false)))
+            .child(div().flex().flex_1().min_w_0().gap(px(5.)).child(div().truncate().child(r.name.to_string())).children(version.map(|v| div().flex_none().text_color(DIM).child(v))))
+            .child(div().num(MD).child(price_text(&words::cost(rates, chaos_of(r)), MD.into(), false)))
             .on_hover(move |on, _, cx| if *on { over.update(cx, |p, cx| if p.lit != i { p.lit = i; p.popups.update(cx, |_, cx| cx.notify()) }) })
             .on_click(move |_, _, cx| picks.update(cx, |p, cx| p.pick(i, cx)))
     });

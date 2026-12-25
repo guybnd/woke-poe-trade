@@ -11,14 +11,12 @@ use woke_boss_runs::prices::Quote;
 use woke_feature::log::Opened;
 use woke_feature::{App, Asked, Features, Handle, Played, Sound};
 use woke_net::prices::book::PriceBook;
-use woke_net::prices::trust::CardChances;
 use woke_settings::Game;
 
 #[derive(Default)]
 struct Trade { asked: Mutex<HashSet<String>>, found: Mutex<HashSet<String>>, stopped: Mutex<usize> }
 impl Outside for Trade {
     fn uniques(&self) -> Option<Vec<u8>> { std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public/data/poe2/uniques.json")).ok() }
-    fn cards(&self) -> Option<Arc<CardChances>> { None }
     fn quote(&self, _: &Played, name: &str) -> Option<Quote> { self.found.lock().unwrap().contains(name).then_some(Quote { chaos: 700., listings: 12. }) }
     fn is_asked(&self, name: &str) -> bool { self.asked.lock().unwrap().contains(name) }
     fn look_up(&self, _: &Played, names: &[String]) { *self.asked.lock().unwrap() = names.iter().cloned().collect() }

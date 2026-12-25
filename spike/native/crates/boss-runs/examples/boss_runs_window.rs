@@ -23,7 +23,6 @@ use woke_boss_runs::prices::Quote;
 use woke_boss_runs::ui::BossRunsWindow;
 use woke_feature::*;
 use woke_net::prices::book::{PriceBook, namespace_for_type};
-use woke_net::prices::trust::CardChances;
 use woke_settings::Game;
 
 fn repo() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..") }
@@ -32,7 +31,6 @@ fn repo() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..")
 struct Trade { asked: Mutex<HashSet<String>>, found: Mutex<HashSet<String>> }
 impl Outside for Trade {
     fn uniques(&self) -> Option<Vec<u8>> { std::fs::read(repo().join("renderer/public/data/poe2/uniques.json")).ok() }
-    fn cards(&self) -> Option<Arc<CardChances>> { None }
     fn quote(&self, _: &Played, name: &str) -> Option<Quote> { self.found.lock().unwrap().contains(name).then_some(Quote { chaos: 2100., listings: 1234. }) }
     fn is_asked(&self, name: &str) -> bool { self.asked.lock().unwrap().contains(name) }
     fn look_up(&self, _: &Played, names: &[String]) { *self.asked.lock().unwrap() = names.iter().cloned().collect() }

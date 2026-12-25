@@ -13,7 +13,6 @@ use woke_feature::facts::Facts;
 use woke_feature::zone::{Kind, Zone};
 use woke_feature::{Cx, Feature, Log, Played};
 use woke_net::prices::book::PriceBook;
-use woke_net::prices::trust::CardChances;
 use woke_net::prices::units::{PriceUnit, Rates};
 use woke_play::areas::arena_bosses;
 
@@ -25,8 +24,6 @@ const BACK: i64 = 3_600_000;
 pub trait Outside: Send + Sync + 'static {
     /// data/poe2/uniques.json: what each boss there drops.
     fn uniques(&self) -> Option<Vec<u8>>;
-    /// How often each card drops, to know a fake price by.
-    fn cards(&self) -> Option<Arc<CardChances>>;
     /// The trade site's price of a name, if it was looked up lately.
     fn quote(&self, played: &Played, name: &str) -> Option<Quote>;
     /// It's in line to be looked up.
@@ -129,7 +126,7 @@ impl BossRuns {
         if let Some((of, shop)) = &self.book && Arc::ptr_eq(of, book) { return Some(shop.clone()) }
         let shop = if book.poe2 { Shop::Two(Arc::new(Poe2(book.clone()))) } else {
             let (out, played) = (self.out.clone(), cx.played().clone());
-            Shop::One(Arc::new(Poe1::new(book, self.out.cards().as_deref()).quoted(move |n| out.quote(&played, n))))
+            Shop::One(Arc::new(Poe1::new(book.list()).quoted(move |n| out.quote(&played, n))))
         };
         self.book = Some((book.clone(), shop.clone()));
         Some(shop)
