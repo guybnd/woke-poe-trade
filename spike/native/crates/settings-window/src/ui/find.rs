@@ -99,7 +99,7 @@ impl SettingsWindow {
                 .children(word(|| h.label.clone())).children(self.lit_seek.as_ref().filter(|_| lit).map(woke_ui::parts::bits::Spot::mark))
                 .child(div().flex().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().child(a).child(div().text_color(GOLD_HI).underline().child(b)).child(c))
                 .children(h.key.as_deref().map(caps))
-                .children((!h.value.is_empty()).then(|| div().flex_none().max_w(px(260.)).truncate().num(SM).text_color(GOLD).children(word(|| h.value.clone())).child(h.value.clone())))
+                .children((!h.value.is_empty()).then(|| div().flex_none().max_w(px(260.)).truncate().body(SM).text_color(GOLD).children(word(|| h.value.clone())).child(h.value.clone())))
                 .on_click(cx.listener(move |this, _, w, cx| this.go_to(&go, w, cx))));
         }
         out

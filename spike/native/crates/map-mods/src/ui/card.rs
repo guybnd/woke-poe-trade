@@ -73,7 +73,7 @@ fn verdict(badge: &str, tone: Option<Rgba>, headline: String, under: Vec<SharedS
     div().flex().flex_none().items_center().gap(px(12.)).px(px(PAD)).py(px(10.)).border_b_1().border_color(LINE).when_some(tone, |d, t| d.bg(Rgba { a: 0.11, ..t }))
         .child(div().placed("verdict").flex().flex_none().items_center().justify_center().min_w(px(44.)).h(px(44.)).px(px(8.)).rounded(px(4.)).semibold().map(|d| match tone { Some(t) => d.bg(t).text_color(c(0x17130c)), None => d.bg(PANEL_3).text_color(DIM) })
             .children(word(|| badge.to_owned())).child(badge.to_owned()))
-        .child(div().flex().flex_col().min_w_0().child(div().semibold().when_some(tone, |d, t| d.text_color(t)).children(word(|| headline.clone())).child(headline)).children(under.into_iter().map(|t| div().num(XS).text_color(DIM).truncate().child(t))))
+        .child(div().flex().flex_col().min_w_0().child(div().semibold().when_some(tone, |d, t| d.text_color(t)).children(word(|| headline.clone())).child(headline)).children(under.into_iter().map(|t| div().body(XS).text_color(DIM).truncate().child(t))))
 }
 fn tone(v: Verdict) -> Rgba { match v { Verdict::Skip => DOWN, Verdict::Careful => WARN, Verdict::Run => UP } }
 fn section() -> Div { div().flex().flex_col().flex_none().gap(px(5.)).px(px(PAD)).py(px(9.)).border_b_1().border_color(LINE) }
@@ -81,7 +81,7 @@ fn mods() -> Div { div().px(px(PAD)).pt(px(7.)).pb(px(3.)).child(group("Mods")) 
 fn row() -> Div { div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).border_b_1().border_color(LINE_SOFT) }
 fn words(i: usize, head: &'static str, text: &str, note: &str, quiet: bool, unread: bool) -> AnyElement {
     div().id(("mod-text", i)).flex_1().min_w_0().line_height(px(17.5)).text_color(if quiet { DIM } else { FG }).children(word(|| text.to_owned())).child(text.to_owned())
-        .when(unread, |d| d.child(div().num(XS).text_color(FAINT).child("(not recognised)"))).tooltip(woke_panel::mod_tip(head, text, vec![note.to_owned()])).into_any_element()
+        .when(unread, |d| d.child(div().body(XS).text_color(FAINT).child("(not recognised)"))).tooltip(woke_panel::mod_tip(head, text, vec![note.to_owned()])).into_any_element()
 }
 const UNREAD: &str = "Not a mod this list knows, so it has no rating";
 
@@ -96,8 +96,8 @@ impl MapCheckWindow {
         let (badge, ink) = if k.unsure() { ("?", None) } else { (k.verdict.label(), Some(tone(k.verdict))) };
         let head = verdict(badge, ink, c.headline(), vec![c.sub.clone().into(), format!("Profile: {name}").into()]);
         let juice = k.juice.map(|score| {
-            let props = div().flex().gap(px(4.)).children(k.props.iter().map(|(label, v)| div().flex().flex_1().flex_col().min_w_0().px(px(6.)).py(px(4.)).rounded(px(2.)).bg(PANEL_2).num(SM).child(div().truncate().text_color(DIM).child(*label)).child(format!("+{}%", num(*v)))));
-            section().child(div().flex().items_baseline().gap(px(8.)).child(group("Juice").flex_1()).child(div().placed("juice").num(XL).semibold().text_color(ACCENT).child(num(score))).child(div().num(XS).text_color(DIM).child(format!("/ 100 · {}", juice_word(score)))))
+            let props = div().flex().gap(px(4.)).children(k.props.iter().map(|(label, v)| div().flex().flex_1().flex_col().min_w_0().px(px(6.)).py(px(4.)).rounded(px(2.)).bg(PANEL_2).body(SM).child(div().truncate().text_color(DIM).child(*label)).child(div().digits().child(format!("+{}%", num(*v))))));
+            section().child(div().flex().items_baseline().gap(px(8.)).child(group("Juice").flex_1()).child(div().placed("juice").num(XL).semibold().text_color(ACCENT).child(num(score))).child(div().body(XS).text_color(DIM).child(format!("/ 100 · {}", juice_word(score)))))
                 .child(div().flex().child(meter(score as f32 / 100., 6., ACCENT))).when(!k.props.is_empty(), |d| d.child(props))
         });
         let wanted: Vec<_> = k.mods.iter().filter(|m| m.rating == Rating::Good).collect();
@@ -105,9 +105,9 @@ impl MapCheckWindow {
             let met = c.met();
             let edit = ghost("edit-rewards").child(if goals.is_empty() && wanted.is_empty() { "Set rewards" } else { "Edit rewards" }).child(icon('\u{f054}', px(8.))).on_click(cx.listener(|this, _, _, cx| this.to_window(true, cx)));
             section().gap(px(4.)).child(div().flex().items_baseline().gap(px(8.)).child(group("Your rewards").flex_1()).when(!goals.is_empty(), |d| d.child(div().num(XS).text_color(if c.all_met() { UP } else { DOWN }).child(format!("{met} of {} met{}", goals.len(), if c.any { " · any one" } else { "" })))))
-                .children(goals.iter().map(|g| div().flex().items_baseline().gap(px(10.)).num(SM).child(div().flex_1().child(g.label)).child(div().num(XS).text_color(DIM).child(format!("need {}", num(g.need))))
+                .children(goals.iter().map(|g| div().flex().items_baseline().gap(px(10.)).body(SM).child(div().flex_1().child(g.label)).child(div().body(XS).text_color(DIM).child(format!("need {}", num(g.need))))
                     .child(div().flex().items_center().justify_end().gap(px(4.)).w(px(72.)).text_color(if g.met() { UP } else { DOWN }).child(format!("+{}%", num(g.value))).child(icon(if g.met() { '\u{f00c}' } else { '\u{f00d}' }, XS)))))
-                .child(div().flex().flex_wrap().items_center().gap(px(4.)).when(goals.is_empty() && wanted.is_empty(), |d| d.child(div().num(XS).text_color(DIM).child("No rewards set")))
+                .child(div().flex().flex_wrap().items_center().gap(px(4.)).when(goals.is_empty() && wanted.is_empty(), |d| d.child(div().body(XS).text_color(DIM).child("No rewards set")))
                     .children(wanted.iter().enumerate().map(|(i, m)| pill(("want", i), Some(UP)).max_w(px(224.)).child(icon('\u{f00c}', XS)).child(div().min_w_0().truncate().child(crate::card::short_label(&m.matcher))).tooltip(tip(m.matcher.clone())))).child(div().flex_1()).child(edit))
         });
         let list = k.mods.iter().enumerate().map(|(i, m)| row().child(self.chip(i, m.rating, &m.matcher, Some(&name), tell)).child(words(i, "Mod", &m.text, m.rating.title(), m.rating == Rating::Ok, false)));
@@ -121,9 +121,9 @@ impl MapCheckWindow {
             let need = c.mins.iter().find(|m| m.0 == k).map(|m| m.1);
             let title = need.map_or(k.word().to_owned(), |v| format!("{}: you want {}{}", k.title(), num(v), if k == Number::Revives { "" } else { "%" }));
             div().placed(k.key()).flex().flex_1().flex_col().items_center().px(px(6.)).py(px(4.)).rounded(px(2.)).bg(PANEL_2)
-                .child(div().num(LG).semibold().when_some(c.meets(k), |d, met| d.text_color(if met { UP } else { DOWN })).child(k.shown(c.value(k)))).child(div().flex().items_center().gap(px(4.)).num(XS).text_color(DIM).child(number_pic(k).draw(13.)).child(k.word())).tooltip(tip(title))
+                .child(div().num(LG).semibold().when_some(c.meets(k), |d, met| d.text_color(if met { UP } else { DOWN })).child(k.shown(c.value(k)))).child(div().flex().items_center().gap(px(4.)).body(XS).text_color(DIM).child(number_pic(k).draw(13.)).child(k.word())).tooltip(tip(title))
         })));
-        let met = (!c.mins.is_empty()).then(|| div().flex().flex_none().px(px(PAD)).py(px(4.)).num(XS).child(div().flex_1().text_color(DIM).child("Your minimums")).child(div().text_color(if c.met() == c.mins.len() { UP } else { DOWN }).child(format!("{} of {} met", c.met(), c.mins.len()))));
+        let met = (!c.mins.is_empty()).then(|| div().flex().flex_none().px(px(PAD)).py(px(4.)).body(XS).child(div().flex_1().text_color(DIM).child("Your minimums")).child(div().digits().text_color(if c.met() == c.mins.len() { UP } else { DOWN }).child(format!("{} of {} met", c.met(), c.mins.len()))));
         let kind = if c.tab == Tab::Tablet { "Tablet mod" } else { "Waystone mod" };
         let list = c.lines.iter().enumerate().map(|(i, m)| {
             let Some(f) = &m.family else { return row().child(div().flex_none().w(px(CHIP))).child(words(i, "Mod", &m.text, UNREAD, true, true)) };
@@ -135,9 +135,9 @@ impl MapCheckWindow {
     /// A Logbook or a Saga has no mods: what it does, and the remnants you marked.
     fn expedition(&self, f: &Facts, tell: &Tell) -> Div {
         div().flex().flex_col().gap(px(3.)).px(px(PAD)).py(px(8.))
-            .child(div().flex().items_center().gap(px(8.)).child(div().flex_none().px(px(6.)).py(px(1.)).rounded(px(2.)).num(XS).semibold().bg(ACCENT).text_color(c(0x17130c)).child(f.badge)).child(div().flex_1().min_w_0().num(SM).child(f.headline.clone())))
+            .child(div().flex().items_center().gap(px(8.)).child(div().flex_none().px(px(6.)).py(px(1.)).rounded(px(2.)).body(XS).semibold().bg(ACCENT).text_color(c(0x17130c)).child(f.badge)).child(div().flex_1().min_w_0().body(SM).child(f.headline.clone())))
             .children(f.note.map(hint))
-            .children(f.rows.iter().enumerate().map(|(i, r)| div().flex().items_center().gap(px(8.)).num(SM).child(self.chip(i, r.rating, &r.key, None, tell)).child(div().id(("remnant", i)).flex_1().min_w_0().truncate().children(word(|| r.text.clone())).child(r.text.clone()).tooltip(woke_panel::mod_tip(r.head, &r.tip, vec![r.rating.title()])))))
+            .children(f.rows.iter().enumerate().map(|(i, r)| div().flex().items_center().gap(px(8.)).body(SM).child(self.chip(i, r.rating, &r.key, None, tell)).child(div().id(("remnant", i)).flex_1().min_w_0().truncate().children(word(|| r.text.clone())).child(r.text.clone()).tooltip(woke_panel::mod_tip(r.head, &r.tip, vec![r.rating.title()])))))
     }
 }
 fn nothing() -> Div { div().px(px(PAD)).pb(px(8.)).text_color(DIM).child("No mods") }

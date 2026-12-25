@@ -200,7 +200,7 @@ impl Host for BuildsWindow {
         // Its main skill, with that gem's picture, its class and its level.
         let (skill, about) = (&b.e.summary.main_skill, describe(b));
         let art = (!skill.is_empty()).then(|| item::art(&Named::new(gems::full_name(skill, s.poe2)).kind(Some("SkillGem")), 14., ' '));
-        let under = div().flex().items_center().gap(px(4.)).min_w_0().num(XS).text_color(DIM).children(art).child(div().relative().min_w_0().truncate().children(word(|| about.clone())).child(about)).into_any_element();
+        let under = div().flex().items_center().gap(px(4.)).min_w_0().body(XS).text_color(DIM).children(art).child(div().relative().min_w_0().truncate().children(word(|| about.clone())).child(about)).into_any_element();
         let to = rel.clone();
         Line {
             inside,

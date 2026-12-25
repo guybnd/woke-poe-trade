@@ -127,7 +127,7 @@ fn priced(text: &str, size: f32, coins: Coins, poe2: bool) -> Div {
     let parts = split_price(text).into_iter().map(|(t, unit)| {
         div().flex().flex_none().items_center().child(SharedString::from(t)).children(unit.map(|u| coin(u, coins, poe2)))
     });
-    div().flex().flex_none().items_center().whitespace_nowrap().text_size(px(size)).children(parts)
+    div().flex().flex_none().items_center().whitespace_nowrap().num(px(size)).children(parts)
         .map(is_price)
 }
 /// For a price drawn another way: a right-click on it offers "Prices in". The menu itself is the row's to open, or the window's.

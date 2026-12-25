@@ -173,7 +173,7 @@ impl Body for MapModsWindow {
             let all = n.own.set.profiles.iter().map(|p| (p.id, SharedString::from(if p.name.is_empty() { "Unnamed".into() } else { p.name.clone() }))).collect();
             let tell = n.tell.clone();
             let pick = choose("build", &n.own.set.profile().id, all, &self.at.popups, on(move |id: u32, _: &mut Window, _: &mut App| tell(Do::Profile(id)))).max_w(px(180.));
-            head.buttons = vec![div().num(XS).text_color(DIM).child("Build").into_any_element(), pick.into_any_element()];
+            head.buttons = vec![div().body(XS).text_color(DIM).child("Build").into_any_element(), pick.into_any_element()];
         }
         let _ = cx;
         head

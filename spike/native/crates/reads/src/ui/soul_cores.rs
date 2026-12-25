@@ -126,7 +126,7 @@ impl SoulCoresWindow {
             }
             Line::Roll(r, one) => {
                 let cell = |w: f32| div().flex().flex_none().justify_end().w(wide(w));
-                div().flex().size_full().items_center().gap(px(6.)).pl(px(IN)).pr(PAD).num(SM)
+                div().flex().size_full().items_center().gap(px(6.)).pl(px(IN)).pr(PAD).body(SM)
                     .child(div().flex().flex_1().min_w_0().child(support(r, &popups).body(SM).truncate().text_color(gem_ink(r.colour)).child(r.support.clone())))
                     .child(cell(52.).text_color(DIM).child(chance(*one)))
                     .child(cell(66.).child(match r.chaos {

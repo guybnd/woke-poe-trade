@@ -130,7 +130,7 @@ impl TreeView {
             if rows.is_empty() { continue }
             list = list.child(caps(name)).children(rows.into_iter().map(|(i, x)| {
                 let ids = x.ids.clone();
-                div().placed(("total", i)).flex().flex_none().gap(px(8.)).py(px(2.)).num(SM).hover(|s| s.bg(LINE_SOFT)).child(div().flex().flex_none().justify_end().w(woke_ui::look::wide(51.)).child(x.amount.clone())).child(div().flex_1().min_w_0().text_color(DIM).child(x.text.clone()))
+                div().placed(("total", i)).flex().flex_none().gap(px(8.)).py(px(2.)).num(SM).hover(|s| s.bg(LINE_SOFT)).child(div().flex().flex_none().justify_end().w(woke_ui::look::wide(51.)).child(x.amount.clone())).child(div().flex_1().min_w_0().body(SM).text_color(DIM).child(x.text.clone()))
                     .on_hover(cx.listener(move |this, over: &bool, _, cx| {
                         if *over { this.row = Some((i, ids.clone())) } else if this.row.as_ref().is_some_and(|r| r.0 == i) { this.row = None }
                         cx.notify()
@@ -205,14 +205,14 @@ impl Render for TreeView {
         })).tooltip(tip("Weapon set passives only work while you hold that set: the other set's fade, and Totals counts this one")));
         let tools = self.tools(&all, from, at, &m, cx);
         let key = if self.poe2 { None } else { match s.tool.get("treeHotkey") { None => Some("Alt + T".to_string()), Some(k) => k.as_str().map(Into::into) } };
-        let news = key.filter(|_| !woke_ui::tips::gone(DRAWN_TIP)).map(|k| div().placed("tree-tip").flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).num(SM).text_color(ACCENT).child(icon('\u{f542}', XS))
+        let news = key.filter(|_| !woke_ui::tips::gone(DRAWN_TIP)).map(|k| div().placed("tree-tip").flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).body(SM).text_color(ACCENT).child(icon('\u{f542}', XS))
             .child(div().flex().flex_wrap().flex_1().items_center().gap(px(4.)).child("New: in game, open your passive tree and press").child(keys(&k)).child("to draw the active build's missing points right on it."))
             .child(icon_button("tree-tip-close", '\u{f00d}', "Got it").on_click(cx.listener(|_, _, _, cx| { woke_ui::tips::retire(DRAWN_TIP); cx.notify() }))));
         let side = self.side.then(|| self.side(&m, w, cx));
         let rings = self.rings();
         self.board.update(cx, |b, cx| b.ring(rings, cx));
         out.child(head(m.url.clone(), cx)).child(div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).child(div().flex().flex_wrap().gap(px(4.)).min_w_0().children(chips)).children(sets).child(tools))
-            .children(m.old_note().map(|t| div().placed("tree-old").flex_none().px(px(PAD)).pb(px(4.)).num(XS).text_color(WARN).child(t))).children(news)
+            .children(m.old_note().map(|t| div().placed("tree-old").flex_none().px(px(PAD)).pb(px(4.)).body(XS).text_color(WARN).child(t))).children(news)
             .child(div().flex().flex_1().min_h_0().border_t_1().border_color(LINE).child(div().flex_1().min_w_0().h_full().child(self.board.clone())).children(side))
     }
 }

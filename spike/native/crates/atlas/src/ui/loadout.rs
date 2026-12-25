@@ -63,7 +63,7 @@ pub struct Loadout {
 impl EventEmitter<Did> for Loadout {}
 
 fn heading(text: &'static str) -> Div { div().flex().flex_none().items_center().gap(px(4.)).pt(px(8.)).pb(px(2.)).label(SM).text_color(FAINT).child(div().flex_none().whitespace_nowrap().child(text)) }
-fn faint(text: impl Into<SharedString>) -> Div { div().num(XS).text_color(FAINT).child(text.into()) }
+fn faint(text: impl Into<SharedString>) -> Div { div().body(XS).text_color(FAINT).child(text.into()) }
 
 impl Loadout {
     pub fn new(feature: Handle<Atlas>, id: i64, popups: Entity<Popups>, art: Arc<Kept>, w: &mut Window, cx: &mut Context<Self>) -> Loadout {
@@ -161,11 +161,11 @@ impl Loadout {
         if of.threads.len() < slots {
             let first = THREAD_TYPES.iter().find(|k| of.threads.iter().all(|t| t.kind != **k));
             let next = Set::Threads(of.threads.iter().cloned().chain(first.map(|k| Thread { kind: k.to_string(), count: cap.min(MOST) })).collect());
-            out = out.child(slot().placed("add-thread").justify_center().border_dashed().num(SM).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(FG)).child(icon('+', XS)).child("Add a Thread").on_click(cx.listener(move |this, _, _, _| this.set(next.clone()))))
+            out = out.child(slot().placed("add-thread").justify_center().border_dashed().body(SM).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(FG)).child(icon('+', XS)).child("Add a Thread").on_click(cx.listener(move |this, _, _, _| this.set(next.clone()))))
         } else if one {
-            out = out.child(slot().id("locked").justify_center().border_dashed().num(SM).text_color(FAINT).child("Locked by Unwavering Vision").tooltip(tip("Unwavering Vision allows one type")))
+            out = out.child(slot().id("locked").justify_center().border_dashed().body(SM).text_color(FAINT).child("Locked by Unwavering Vision").tooltip(tip("Unwavering Vision allows one type")))
         }
-        out.children(warnings(t.of.as_deref(), &t.taken, &of.threads).into_iter().map(|t| div().flex().items_center().gap(px(4.)).num(XS).text_color(DOWN).child(icon('\u{f071}', XS)).child(t)))
+        out.children(warnings(t.of.as_deref(), &t.taken, &of.threads).into_iter().map(|t| div().flex().items_center().gap(px(4.)).body(XS).text_color(DOWN).child(icon('\u{f071}', XS)).child(t)))
     }
     /// Every type; those other slots have are faded.
     fn types(&self, of: &Strategy, i: usize, cx: &mut Context<Self>) -> Div {
@@ -174,7 +174,7 @@ impl Loadout {
             let (lit, used) = (k == now, k != now && of.threads.iter().any(|t| t.kind == *k));
             let mut next = of.threads.clone();
             next[i].kind = k.to_string();
-            div().placed(("pick-type", r * 5 + j)).flex().flex_col().flex_1().min_w_0().items_center().gap(px(2.)).py(px(3.)).rounded(px(2.)).num(px(10.)).text_color(if lit { ACCENT } else { DIM }).when(lit, |d| d.bg(PANEL_2)).when(used, |d| d.opacity(0.4))
+            div().placed(("pick-type", r * 5 + j)).flex().flex_col().flex_1().min_w_0().items_center().gap(px(2.)).py(px(3.)).rounded(px(2.)).body(px(10.)).text_color(if lit { ACCENT } else { DIM }).when(lit, |d| d.bg(PANEL_2)).when(used, |d| d.opacity(0.4))
                 .when(!used, |d| d.cursor_pointer().reach().hover(|s| s.bg(LINE_SOFT).text_color(FG)).on_click(cx.listener(move |this, _, _, cx| { this.picking = None; this.set(Set::Threads(next.clone())); cx.notify() })))
                 .child(edged(k, 26.)).child(div().max_w_full().truncate().child(*k)).tooltip(tip(if used { format!("{k}: already in another slot") } else { format!("{k} Thread") }))
         }));
@@ -213,7 +213,7 @@ impl Loadout {
         let folder = of.regexes.split('/').collect::<Vec<_>>().join(" › ");
         let right = div().ml_auto().flex().min_w_0().items_center().gap(px(4.));
         let right = if s.regexes_on {
-            right.child(chip_button("regex-folder", false).max_w(px(176.)).num(SM).child(icon('\u{f07c}', XS)).child(div().min_w_0().truncate().child(folder.clone())).tooltip(tip(format!("Open {folder} in the Regex library"))).on_click(act(&self.feature, Do::ShowRegexes(of.id))))
+            right.child(chip_button("regex-folder", false).max_w(px(176.)).body(SM).child(icon('\u{f07c}', XS)).child(div().min_w_0().truncate().child(folder.clone())).tooltip(tip(format!("Open {folder} in the Regex library"))).on_click(act(&self.feature, Do::ShowRegexes(of.id))))
                 .child(icon_button("add-regex", '+', "Add a regex").on_click(cx.listener(|this, _, w, cx| this.add_box(w, cx))))
         } else { right.child(button("library-on").reach().h(tall(22.)).child("Turn on Regex library").tooltip(tip("Keeps this strategy's regexes in the Regex library, under its own folder")).on_click(act(&self.feature, Do::RegexLibrary))) };
         let all = s.regexes_of(of.id);
@@ -264,9 +264,9 @@ impl Loadout {
         let typed = trim(self.query.read(cx).text()).to_string();
         let shown = filtered(&t.totals, if t.totals.len() > 1 { &typed } else { "" });
         if shown.is_empty() { out = out.child(faint(if typed.is_empty() { "Nothing taken yet." } else { "No taken passive says that." })) }
-        out.children(shown.into_iter().map(|(kind, rows)| div().flex().flex_col().py(px(3.)).border_b_1().border_color(LINE_SOFT).child(div().num(XS).text_color(ACCENT).child(short(&kind).to_string())).children(rows.into_iter().map(|r| {
+        out.children(shown.into_iter().map(|(kind, rows)| div().flex().flex_col().py(px(3.)).border_b_1().border_color(LINE_SOFT).child(div().body(XS).text_color(ACCENT).child(short(&kind).to_string())).children(rows.into_iter().map(|r| {
             let (id, ids) = (SharedString::from(format!("total-{kind}-{}", r.text)), r.ids);
-            div().placed(id.clone()).px(px(4.)).py(px(1.)).rounded(px(2.)).num(SM).text_color(DIM).hover(|s| s.bg(LINE_SOFT).text_color(FG)).child(r.text).on_hover(cx.listener(move |this, on: &bool, _, cx| this.on(*on, &id, &ids, cx)))
+            div().placed(id.clone()).px(px(4.)).py(px(1.)).rounded(px(2.)).body(SM).text_color(DIM).hover(|s| s.bg(LINE_SOFT).text_color(FG)).child(r.text).on_hover(cx.listener(move |this, on: &bool, _, cx| this.on(*on, &id, &ids, cx)))
         })))).children((t.unknown > 0).then(|| faint(format!("{} not in the tree data (an old link, or old data)", t.unknown))))
     }
     /// What another strategy takes that this one doesn't, and the other way round.
@@ -309,7 +309,7 @@ impl Loadout {
                 for (x, y) in [(r, px(0.)), (px(0.), r), (-r, px(0.)), (px(0.), -r)] { p.line_to(point(c.x + x, c.y + y)) }
                 if let Ok(p) = p.build() { w.paint_path(p, edge) }
             }).absolute().size_full()));
-        div().placed(over.clone()).flex().flex_none().max_w_full().items_center().gap(px(4.)).pl(px(2.)).pr(px(6.)).py(px(1.)).border_1().border_color(Rgba { a: 0.6, ..ink }).rounded(px(2.)).bg(CHIP_GROUND).num(SM).cursor_pointer().reach().hover(|s| s.bg(PANEL_2))
+        div().placed(over.clone()).flex().flex_none().max_w_full().items_center().gap(px(4.)).pl(px(2.)).pr(px(6.)).py(px(1.)).border_1().border_color(Rgba { a: 0.6, ..ink }).rounded(px(2.)).bg(CHIP_GROUND).body(SM).cursor_pointer().reach().hover(|s| s.bg(PANEL_2))
             .child(frame).child(div().relative().min_w_0().truncate().when(key, |d| d.text_color(ACCENT)).children(word(|| name.clone())).child(name))
             .tooltip(passive::tip(false, node_tip(n, None, note))).on_hover(cx.listener(move |this, on: &bool, _, cx| this.on(*on, &over, &[id], cx))).on_click(cx.listener(move |_, _, _, cx| cx.emit(Did::Look(id)))).into_any_element()
     }

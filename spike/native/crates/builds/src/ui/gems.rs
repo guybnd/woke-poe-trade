@@ -70,7 +70,7 @@ impl BuildsWindow {
         let art = item::art(&named, size, ' ');
         let d = div().placed(id).flex().items_center().gap(px(5.)).min_w_0().max_w_full().text_color(ink(&letter(name, s))).when(how.off, |d| d.opacity(0.5)).child(art)
             .child(div().min_w_0().truncate().when(how.struck, |d| d.line_through()).children(word(|| text.clone())).child(text))
-            .children(mine.map(|m| div().flex_none().num(XS).text_color(m.ink()).child(m.text())));
+            .children(mine.map(|m| div().flex_none().body(XS).text_color(m.ink()).child(m.text())));
         names(d, named, &self.at.popups, Vec::new)
     }
     /// The gems of one link under each other, joined as sockets are. PoB knows the group and no sockets, so the dots have the gems' colours.

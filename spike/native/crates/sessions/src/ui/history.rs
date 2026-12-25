@@ -89,7 +89,7 @@ impl SessionsWindow {
         }
         let (away, to) = (self.away, std::mem::take(&mut self.to_picked));
         let mut rows: Vec<AnyElement> = vec![self.totals(&l, cx).into_any_element()];
-        rows.extend(away.map(|a| div().flex_none().px(PAD).pb(px(6.)).num(XS).text_color(DIM).child(match a { Away::Range => "That map is outside this range. Pick League or All above to see it.", Away::Later => "That map shows here once you start the next one." }).into_any_element()));
+        rows.extend(away.map(|a| div().flex_none().px(PAD).pb(px(6.)).body(XS).text_color(DIM).child(match a { Away::Range => "That map is outside this range. Pick League or All above to see it.", Away::Later => "That map shows here once you start the next one." }).into_any_element()));
         for (i, r) in l.rows.iter().enumerate() {
             if to && matches!(r, Row::Map { map, .. } if Some(map.entered_at) == self.map) { self.scroll[0].scroll_to_item(rows.len()) }
             let (me, l) = (cx.entity(), l.clone());
@@ -119,10 +119,10 @@ impl SessionsWindow {
         let words = match &l.filter { Filter::All => "Filter".to_string(), Filter::Met(n) => format!("Only {n}"), Filter::Death => "Only a death".into() };
         div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(8.))
             .child(div().flex_1().min_w_0().child(cells("history-totals", vec![
-                Tile::new("Maps", l.maps.to_string()).tip(format!("Maps {}", words::range(s.desk.range, s.desk.sold.is_some()))),
-                Tile::new("Avg map", l.avg_ms.map_or(DASH.into(), words::clock)).tip("Average map time; quick looks under 30 s left out"),
-                Tile::new("Deaths", n).tip(died),
-                Tile::new("Vaults", if l.vaults > 0 { format!("{} out", l.vaults) } else { DASH.into() }).ink(DIM).tip("Vaults and other side areas are never counted. Filter › Also list vaults shows them."),
+                Tile::new("Maps", l.maps.to_string()).plain().tip(format!("Maps {}", words::range(s.desk.range, s.desk.sold.is_some()))),
+                Tile::new("Avg map", l.avg_ms.map_or(DASH.into(), words::clock)).plain().tip("Average map time; quick looks under 30 s left out"),
+                Tile::new("Deaths", n).plain().tip(died),
+                Tile::new("Vaults", if l.vaults > 0 { format!("{} out", l.vaults) } else { DASH.into() }).ink(DIM).plain().tip("Vaults and other side areas are never counted. Filter › Also list vaults shows them."),
             ])))
             .child(bits::ghost("history-filter").when(on_now, |d| d.text_color(ACCENT)).children(word(|| words.clone())).child(words).child(icon('\u{f0d7}', XS)).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.filters(e, cx))))
     }
@@ -159,7 +159,7 @@ impl SessionsWindow {
         let avg = d.avg_ms.map_or(String::new(), |ms| format!(" · avg {}", words::clock(ms)));
         let money = (d.reads > 0).then(|| div().flex().child("\u{a0}· ").child(div().text_color(sign_of(d.chaos)).child(window_price(&self.money().day(d.chaos, d.rate, d.div), XS.into(), self.now.poe2))));
         div().placed(("day", at as usize)).flex().items_center().size_full().gap(px(8.)).px(PAD).pt(px(6.)).border_b_1().border_color(LINE_STRONG).cursor(woke_ui::cursors::ROW).reach()
-            .child(caret(open)).child(div().label(px(13.5)).text_color(ACCENT).child(title)).when(!date.is_empty(), |x| x.child(div().num(XS).text_color(DIM).child(date)))
+            .child(caret(open)).child(div().label(px(13.5)).text_color(ACCENT).child(title)).when(!date.is_empty(), |x| x.child(div().body(XS).text_color(DIM).child(date)))
             .children(word(|| words::maps(d.maps))).child(div().ml_auto().flex().num(XS).text_color(DIM).child(format!("{}{avg}", words::maps(d.maps))).children(money))
             .on_click(cx.listener(move |this, _, _, cx| { if !this.pick.flipped.remove(&at) { this.pick.flipped.insert(at); } cx.notify() }))
     }

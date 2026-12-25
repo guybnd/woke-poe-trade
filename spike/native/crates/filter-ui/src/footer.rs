@@ -50,7 +50,7 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     } else if saved { d.child(" · saved") } else { d });
     let undo = f.undo_label().map(|l| {
         let filter = p.filter.clone();
-        ghost("undo").child(icon('\u{f0e2}', XS)).child("Undo").child(div().max_w(px(224.)).truncate().opacity(0.75).child(l.to_string())).child(div().num(XS).text_color(FAINT).child("Ctrl Z"))
+        ghost("undo").child(icon('\u{f0e2}', XS)).child("Undo").child(div().max_w(px(224.)).truncate().opacity(0.75).child(l.to_string())).child(div().mono(XS).text_color(FAINT).child("Ctrl Z"))
             .tooltip(tip(format!("Undo: {l} (Ctrl + Z)"))).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.undo(cx)))
     });
     let discard = (dirty && saved).then(|| { let filter = p.filter.clone(); ghost("discard").text_color(DOWN).child("Discard").tooltip(tip("Back to what your last save wrote; Undo brings it all back")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.discard(cx))) });
@@ -89,7 +89,7 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     let offered = f.copied.is_none();
     let save = {
         let filter = p.filter.clone();
-        button("save").when(f.saving || !f.ready(), |d| d.opacity(0.5).cursor_default()).child(f.save_name()).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl S"))
+        button("save").when(f.saving || !f.ready(), |d| d.opacity(0.5).cursor_default()).child(f.save_name()).child(div().pl(px(6.)).mono(XS).opacity(0.7).child("Ctrl S"))
             .tooltip(tip("Ctrl + S")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.save(cx)))
     };
     div().flex().flex_none().items_center().gap(px(8.)).min_h(px(38.)).px(px(12.)).py(px(5.)).border_t_1().border_color(LINE).num(SM).when(dirty, |d| d.bg(ca(0xc8a565, 0.12))).relative().child(crate::tour::mark("footer"))

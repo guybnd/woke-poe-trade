@@ -366,7 +366,7 @@ impl SettingsWindow {
             }
         }
         let quit = self.feature.clone();
-        rows.push(div().placed("quit").flex_none().mt(px(16.)).mb(px(12.)).mx(px(16.)).num(SM).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(DOWN)).children(word(|| "Quit the app")).child("Quit the app").on_click(move |_, _, _| quit.act(Ask::Ask("app-quit", Value::Null))).into_any_element());
+        rows.push(div().placed("quit").flex_none().mt(px(16.)).mb(px(12.)).mx(px(16.)).body(SM).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(DOWN)).children(word(|| "Quit the app")).child("Quit the app").on_click(move |_, _, _| quit.act(Ask::Ask("app-quit", Value::Null))).into_any_element());
         let (field, focused) = (self.typed.clone(), self.typed.read(cx).is_focused(w));
         let typed = !self.typed.read(cx).text().is_empty();
         let find = well(focused).flex().flex_none().items_center().gap(px(8.)).m(px(8.)).mb(px(4.)).h(woke_ui::look::tall(32.)).px(px(8.)).when(focused || typed, |d| d.border_color(c(0xa8834c)))

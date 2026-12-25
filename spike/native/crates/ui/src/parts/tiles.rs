@@ -5,19 +5,21 @@ use crate::places::Placed as _;
 use crate::widgets::tip;
 use gpui::{AnyElement, Div, ElementId, Rgba, SharedString, Stateful, div, prelude::*, px, relative};
 
-pub struct Tile { label: SharedString, value: AnyElement, ink: Rgba, big: bool, tip: SharedString }
+pub struct Tile { label: SharedString, value: AnyElement, ink: Rgba, big: bool, /** Its name in the numbers' letters. */ plain: bool, tip: SharedString }
 impl Tile {
     /// `value`: words, or a price with its picture.
-    pub fn new(label: impl Into<SharedString>, value: impl IntoElement) -> Tile { Tile { label: label.into(), value: value.into_any_element(), ink: FG, big: false, tip: SharedString::default() } }
+    pub fn new(label: impl Into<SharedString>, value: impl IntoElement) -> Tile { Tile { label: label.into(), value: value.into_any_element(), ink: FG, big: false, plain: false, tip: SharedString::default() } }
     /// No value yet.
     pub fn none(label: impl Into<SharedString>) -> Tile { Tile::new(label, "\u{2014}").ink(FAINT) }
     pub fn ink(self, ink: Rgba) -> Tile { Tile { ink, ..self } }
     /// Wider and in bigger letters, in a row of `cells`.
     pub fn big(self) -> Tile { Tile { big: true, ..self } }
+    /// Its name in the letters of its number, as a summary's are.
+    pub fn plain(self) -> Tile { Tile { plain: true, ..self } }
     pub fn tip(self, tip: impl Into<SharedString>) -> Tile { Tile { tip: tip.into(), ..self } }
     fn draw(self, i: usize) -> Stateful<Div> {
         div().placed(("tile", i)).flex().flex_col().min_w_0().overflow_hidden().num(if self.big { LG } else { MD }).line_height(relative(1.4))
-            .child(div().truncate().text_size(XS).text_color(DIM).child(self.label))
+            .child(div().truncate().map(|d| if self.plain { d.text_size(XS) } else { d.body(XS) }).text_color(DIM).child(self.label))
             .child(div().truncate().text_color(self.ink).child(self.value))
             .when(!self.tip.is_empty(), |d| d.tooltip(tip(self.tip)))
     }

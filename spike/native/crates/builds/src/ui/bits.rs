@@ -7,8 +7,8 @@ use woke_ui::widgets::tip;
 pub fn caps(text: impl Into<SharedString>) -> Div { caps_row().child(text.into()) }
 pub fn caps_row() -> Div { div().flex().flex_none().items_center().gap(px(5.)).pt(px(8.)).pb(px(2.)).label(SM).text_color(FAINT) }
 /// Small print.
-pub fn small(text: impl Into<SharedString>) -> Div { div().num(XS).text_color(FAINT).child(text.into()) }
-pub fn dim(text: impl Into<SharedString>) -> Div { div().num(XS).text_color(DIM).child(text.into()) }
+pub fn small(text: impl Into<SharedString>) -> Div { div().body(XS).text_color(FAINT).child(text.into()) }
+pub fn dim(text: impl Into<SharedString>) -> Div { div().body(XS).text_color(DIM).child(text.into()) }
 
 pub fn colour(c: &str) -> Rgba { match c { "r" => gpui::rgb(0xc8463d), "g" => gpui::rgb(0x59a64a), "b" => gpui::rgb(0x4a78d0), _ => gpui::rgb(0xd9d4c8) } }
 /// Sockets linked to each other, as dots on a bar.

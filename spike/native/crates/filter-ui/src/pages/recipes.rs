@@ -57,8 +57,8 @@ impl Page {
         });
         let look = (step > 0).then(|| div().flex().child(label(r.name, &ink(step), 0.7, false)));
         div().flex().flex_none().items_center().gap(px(10.)).px(px(10.)).py(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
-            .child(picture(f, r.gives, 18.)).child(div().flex_none().min_w(px(110.)).num(SM).text_color(NAME).child(r.name))
-            .child(div().flex().min_w(px(115.)).num(XS).text_color(DIM).child(div().pr(px(4.)).child("→")).child(div().placed(("gives", i)).child(gives(r)).tooltip(name_tip(&self.p.filter, r.gives, "currency", None)))
+            .child(picture(f, r.gives, 18.)).child(div().flex_none().min_w(px(110.)).body(SM).text_color(NAME).child(r.name))
+            .child(div().flex().min_w(px(115.)).body(XS).text_color(DIM).child(div().pr(px(4.)).child("→")).child(div().placed(("gives", i)).child(gives(r)).tooltip(name_tip(&self.p.filter, r.gives, "currency", None)))
                 .children(worth.map(|w| div().child(format!(" · {}", f.rates().text(w, None))))))
             .child(div().flex_1()).children(look)
             .child(control(("step", i)).relative().cursor_pointer().child(spot.mark()).child(icon(sign, XS).text_color(GOLD)).child(words).child(icon('\u{f0d7}', XS).opacity(0.6)).tooltip(tip(r.name)).on_click(open))
@@ -73,7 +73,7 @@ impl Page {
             let filter = self.p.filter.clone();
             let title = if lit { format!("Stop showing {name} (that slot is full)") } else { format!("Show {name} again") };
             let shown: String = name.chars().enumerate().map(|(i, c)| if i == 0 { c.to_ascii_uppercase() } else { c }).collect();
-            div().placed(*key).flex().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(8.)).rounded(px(2.)).border_1().num(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { GOLD_HI } else { DIM })
+            div().placed(*key).flex().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(8.)).rounded(px(2.)).border_1().body(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { GOLD_HI } else { DIM })
                 .when(lit, |d| d.bg(ACCENT_SOFT)).hover(|s| s.text_color(FG)).child(div().size(px(8.)).rounded(px(2.)).bg(gpui::Rgba { r: (rgb[0] / 255.) as f32, g: (rgb[1] / 255.) as f32, b: (rgb[2] / 255.) as f32, a: 1. })).child(shown)
                 .tooltip(tip(title)).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.edit(cx, |c| {
                     let s = &mut c.presets.chaos_recipe.slots;
@@ -97,8 +97,8 @@ impl Render for Page {
         let rows: Vec<_> = RECIPES.iter().enumerate().map(|(i, r)| self.row(i, r, cx)).collect();
         div().placed("recipes").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(12.)).py(px(10.))
             .child(div().flex().flex_none().items_center().gap(px(8.)).mb(px(4.)).child(toggle("on", is_on, "Prices decide endgame loot", set))
-                .child(div().px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).num(XS).text_color(DIM).child("Beta")).child(info("info", INFO_)))
-            .children(rows).child(div().num(SM).text_color(DIM).child(note)).child(self.chaos(cx))
+                .child(div().px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).body(XS).text_color(DIM).child("Beta")).child(info("info", INFO_)))
+            .children(rows).child(div().body(SM).text_color(DIM).child(note)).child(self.chaos(cx))
     }
 }
 

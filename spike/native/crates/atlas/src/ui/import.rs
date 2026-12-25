@@ -115,7 +115,7 @@ impl ImportBox {
         let id = p.id;
         div().placed(("shot", id)).relative().flex().flex_col().w(relative(0.32)).border_1().border_color(LINE).rounded(px(2.)).overflow_hidden().bg(c(0))
             .child(div().w_full().h(px(58.)).when(ink == DOWN, |d| d.opacity(0.4)).children(p.small.clone().map(|i| gpui::img(i).size_full().object_fit(gpui::ObjectFit::Cover))))
-            .child(div().id("said").px(px(4.)).py(px(1.)).truncate().num(XS).text_color(ink).bg(PANEL_2).border_t_1().border_color(LINE).child(says.clone()).tooltip(tip(format!("{}: {says}", p.name))))
+            .child(div().id("said").px(px(4.)).py(px(1.)).truncate().body(XS).text_color(ink).bg(PANEL_2).border_t_1().border_color(LINE).child(says.clone()).tooltip(tip(format!("{}: {says}", p.name))))
             .child(div().placed("shot-remove").absolute().top(px(2.)).right(px(2.)).size(px(16.)).flex().items_center().justify_center().rounded(px(2.)).bg(ca(0, 0.65)).cursor_pointer().reach().child(icon('\u{f00d}', XS)).tooltip(tip(format!("Remove {}", p.name))).on_click(cx.listener(move |this, _, _, cx| this.drop_picture(id, cx))))
             .into_any_element()
     }
@@ -133,7 +133,7 @@ impl Render for ImportBox {
         let me = cx.weak_entity();
         let into = choose("import-into", &self.into, folders, &self.popups, on(move |f: String, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |t, cx| { t.into = f; cx.notify() }); })).flex_1().min_w_0().h(tall(24.));
         let pictures: Vec<_> = self.pictures.iter().map(|p| self.picture(p, i.shots.iter().find(|x| x.id == p.id), cx)).collect();
-        let small = |t: String, ink: gpui::Rgba| div().num(XS).text_color(ink).child(t);
+        let small = |t: String, ink: gpui::Rgba| div().body(XS).text_color(ink).child(t);
         let over = s.tree.as_ref().filter(|m| i.passives > m.points).map(|m| small(format!("Over {} points", m.points), DOWN).into_any_element());
         let said = if i.guessed > 0 { Some(div().id("guessed").child(small(format!("{} guessed", i.guessed), FAINT)).tooltip(tip("Passives on the shortest path to lit ones no line showed: under the bottom bar, off the picture, or next to the start")).into_any_element()) }
             else if !self.pictures.is_empty() && s.tree.is_none() { Some(small("Loading the atlas tree…".into(), FAINT).into_any_element()) } else { None };
@@ -145,6 +145,6 @@ impl Render for ImportBox {
             .child(div().flex().flex_wrap().items_center().gap(px(6.)).child(button("screenshots").reach().h(tall(22.)).gap(px(5.)).child(icon('\u{f03e}', XS)).child("Screenshots…").on_click(cx.listener(|this, _, _, cx| this.pick(cx)))).children(over).children(said))
             .child(well(name).placed("import-name").flex().items_center().h(tall(24.)).px(px(8.)).child(div().flex_1().min_w_0().child(self.name.clone())))
             .child(div().flex().items_center().gap(px(6.)).child(small("Into".into(), FAINT)).child(into).child(primary("import-go").h(tall(24.)).when(off, |d| d.opacity(0.5).cursor_default()).child(label).on_click(cx.listener(move |this, _, _, cx| if !off { this.import(cx) }))))
-            .children(i.error.clone().map(|e| div().placed("import-bad").num(XS).text_color(DOWN).child(e)))
+            .children(i.error.clone().map(|e| div().placed("import-bad").body(XS).text_color(DOWN).child(e)))
     }
 }

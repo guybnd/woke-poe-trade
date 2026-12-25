@@ -187,7 +187,7 @@ impl AtlasWindow {
         let threads = crate::loadout::thread_counts(&x.threads);
         let none = threads.is_empty().then(|| if s.library.tree_of(x).is_empty() { "Empty" } else { "No Threads" });
         let tags = x.tags.join(" · ");
-        div().flex().w_full().items_center().gap(px(7.)).min_w_0().num(XS).text_color(DIM)
+        div().flex().w_full().items_center().gap(px(7.)).min_w_0().body(XS).text_color(DIM)
             .children(threads.into_iter().enumerate().map(|(i, t)| div().id(("thread", i)).flex().flex_none().items_center().gap(px(3.)).child(thread_picture(&t.kind, 16.)).child(t.count.to_string()).tooltip(tip(format!("{} {} Thread{}", t.count, t.kind, if t.count == 1 { "" } else { "s" })))))
             .children(none).children((!tags.is_empty()).then(|| div().min_w_0().truncate().child(tags)))
             .children(bits::map_cost(x, s).map(|c| div().id("per-map").ml_auto().flex().flex_none().items_center().child(price(c, &s.rates)).child(div().text_color(FAINT).child("\u{a0}/ map")).tooltip(tip("What a map costs: its Threads and currency")))).into_any_element()

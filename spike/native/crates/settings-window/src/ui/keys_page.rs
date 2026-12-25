@@ -22,7 +22,7 @@ impl SettingsWindow {
         let bad = !said.wrong.is_empty() && !k.off;
         let cell = super::Cell { key: format!("key-{}", k.id).into(), tool: None };
         let label: SharedString = k.label.clone().into();
-        let mut status = div().flex().flex_1().min_w_0().justify_end().num(SM).text_color(if said.wrong.is_empty() { DIM } else { DOWN });
+        let mut status = div().flex().flex_1().min_w_0().justify_end().body(SM).text_color(if said.wrong.is_empty() { DIM } else { DOWN });
         status = match said.with.first() {
             Some(other) => {
                 let to = other.clone();

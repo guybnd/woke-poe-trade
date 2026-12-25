@@ -76,7 +76,7 @@ pub fn rewards(id: impl Into<SharedString>, all: impl Iterator<Item = (Reward, f
 pub fn group(words: impl Into<SharedString>) -> Div { woke_ui::parts::carved::head(words) }
 /// A small round tag.
 pub fn pill(id: impl Into<ElementId>, tone: Option<Rgba>) -> Stateful<Div> {
-    div().placed(id).flex().flex_none().items_center().gap(px(4.)).max_w_full().px(px(7.)).num(XS).line_height(px(17.)).rounded(px(2.)).border_1().whitespace_nowrap()
+    div().placed(id).flex().flex_none().items_center().gap(px(4.)).max_w_full().px(px(7.)).body(XS).line_height(px(17.)).rounded(px(2.)).border_1().whitespace_nowrap()
         .map(|d| match tone { Some(t) => d.text_color(t).border_color(Rgba { a: 0.45, ..t }).bg(Rgba { a: 0.1, ..t }), None => d.text_color(DIM).border_color(LINE) })
 }
 pub fn warn() -> Div { icon('\u{f071}', XS) }
@@ -95,7 +95,7 @@ pub fn waiting(failed: bool, what: &str, tell: &Tell) -> Div {
 }
 /// The right-hand side of a tab: parts under each other, a line between them.
 pub fn part(first: bool) -> Div { div().flex().flex_col().flex_none().gap(px(7.)).px(px(PAD)).py(px(10.)).when(!first, |d| d.border_t_1().border_color(LINE)) }
-pub fn hint(words: impl Into<SharedString>) -> Div { div().num(XS).line_height(relative(1.4)).text_color(DIM).child(words.into()) }
+pub fn hint(words: impl Into<SharedString>) -> Div { div().body(XS).line_height(relative(1.4)).text_color(DIM).child(words.into()) }
 /// "P" or "S", a prefix or a suffix.
 pub fn affix(prefix: bool) -> Div {
     let tone = if prefix { INFO } else { UNIQUE };

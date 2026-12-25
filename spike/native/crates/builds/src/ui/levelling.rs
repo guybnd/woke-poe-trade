@@ -31,7 +31,7 @@ pub(super) fn node_tip(n: &Node, note: String) -> Passive {
     let frame = match n.kind { Kind::Key => Frame::Keystone, Kind::Notable => Frame::Notable, Kind::Jewel => Frame::Jewel, Kind::Asc | Kind::AscStart => Frame::Ascendancy, _ => Frame::Small };
     Passive { name: n.name.clone().into(), stats: n.stats.clone(), frame, note }
 }
-fn label(text: &'static str) -> gpui::Div { div().flex_none().w(woke_ui::look::wide(38.)).num(SM).text_color(DIM).child(text) }
+fn label(text: &'static str) -> gpui::Div { div().flex_none().w(woke_ui::look::wide(38.)).body(SM).text_color(DIM).child(text) }
 fn line() -> gpui::Div { div().flex().flex_none().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(3.)).min_w_0() }
 
 impl BuildsWindow {
@@ -65,10 +65,10 @@ impl BuildsWindow {
         ].into_iter().flatten().collect::<Vec<_>>().join(" · ");
         let head = div().placed("next").flex().flex_none().items_center().gap(px(6.)).w_full().min_w_0().py(px(2.)).label(SM).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(FG))
             .child(icon(if folded { '\u{f054}' } else { '\u{f078}' }, px(9.))).child(div().flex().flex_none().child("Next · ").child(div().text_color(ACCENT).child(stage.clone())))
-            .children(folded.then(|| div().ml_auto().min_w_0().truncate().num(XS).text_color(DIM).child(sum))).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Set("nextFolded", json!(!folded)))));
+            .children(folded.then(|| div().ml_auto().min_w_0().truncate().body(XS).text_color(DIM).child(sum))).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Set("nextFolded", json!(!folded)))));
         let mut out = div().placed("next-stage").flex().flex_none().flex_col().gap(px(4.)).pt(px(6.)).child(head);
         if folded { return Some(out.into_any_element()) }
-        let other = |t: &str| (t != stage).then(|| div().ml_auto().flex_none().num(SM).text_color(FAINT).child(t.to_string()));
+        let other = |t: &str| (t != stage).then(|| div().ml_auto().flex_none().body(SM).text_color(FAINT).child(t.to_string()));
         if let Some((title, d)) = &n.tree {
             let to = title.clone();
             let mut row = line().child(label("Tree").placed("next-tree").cursor_pointer().reach().hover(|s| s.text_color(FG)).tooltip(tip(format!("Show {title} on the tree"))).on_click(cx.listener(move |this, _, w, cx| this.open_tree(&to, false, w, cx))));
@@ -130,7 +130,7 @@ impl BuildsWindow {
             let words: SharedString = if g.label.is_empty() { slot_label(&g.slot).to_string() } else { g.label.clone() }.into();
             let place = (!words.is_empty()).then(|| match &held {
                 // A dotted line has no part here: a faint one.
-                Some(i) => { let d = div().placed("on-item").ml_auto().flex_none().num(XS).text_color(DIM).border_b_1().border_dashed().border_color(FAINT).hover(|s| s.text_color(FG)).child(words); self.is_item(d, i).into_any_element() }
+                Some(i) => { let d = div().placed("on-item").ml_auto().flex_none().body(XS).text_color(DIM).border_b_1().border_dashed().border_color(FAINT).hover(|s| s.text_color(FG)).child(words); self.is_item(d, i).into_any_element() }
                 None => small(words).ml_auto().flex_none().into_any_element(),
             });
             let (skills, supports) = split(g);
@@ -154,7 +154,7 @@ impl BuildsWindow {
             .child(div().id("level").flex_none().w(woke_ui::look::wide(24.)).text_right().num(XS).text_color(FAINT).child(level.0).when_some(level.1, |d, t| d.tooltip(tip(t))))
             .children(can.then(|| div().placed("tick").flex().flex_none().items_center().justify_center().size(px(12.)).rounded(px(2.)).border_1().map(|d| if got { d.bg(UP).border_color(UP).text_color(gpui::rgb(0x1a1208)).child(icon('\u{f00c}', px(8.))) } else { d.border_color(LINE_STRONG) })))
             .child(self.gem(s, o, "name", name, How { struck: got, note, ..How::default() }).flex_none().max_w(gpui::relative(0.62)))
-            .children(end.0.filter(|_| !got).map(|t| div().flex_none().num(XS).text_color(ACCENT).child(t))).children(end.1)
+            .children(end.0.filter(|_| !got).map(|t| div().flex_none().body(XS).text_color(ACCENT).child(t))).children(end.1)
             .when(can, |d| d.cursor_pointer().reach().hover(|s| s.bg(LINE_SOFT)).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Got(what.clone()))))).into_any_element()
     }
     fn to_get(&mut self, s: &Shown, o: &Open, cx: &mut Context<Self>) -> AnyElement {
@@ -168,11 +168,11 @@ impl BuildsWindow {
                 for (n, q) in all.iter().enumerate() {
                     let now = q.at.as_ref().map(|a| a.0);
                     if act != Some(now) { act = Some(now); out = out.child(rule(now.map_or("Trade or drop".into(), |a| format!("Act {a}")).into_any_element())) }
-                    if let Some((_, name)) = &q.at { out = out.child(div().flex_none().pt(px(2.)).num(XS).text_color(ACCENT).child(name.clone())) }
+                    if let Some((_, name)) = &q.at { out = out.child(div().flex_none().pt(px(2.)).body(XS).text_color(ACCENT).child(name.clone())) }
                     for (i, g) in q.gems.iter().enumerate() {
                         let source = Gems::load().find(&g.name).map_or("Not sold in the campaign: buy or drop".into(), |_| ways_to(&g.name, &o.class).join("\n"));
                         let who = match (&q.at, &g.npc) { (None, _) => None, (_, Some(npc)) => Some(format!("Buy · {npc}")), _ => Some("Reward".to_string()) };
-                        let end = who.map(|t| div().id("from").ml_auto().min_w_0().truncate().num(XS).text_color(DIM).child(t).tooltip(tip(source.clone())).into_any_element());
+                        let end = who.map(|t| div().id("from").ml_auto().min_w_0().truncate().body(XS).text_color(DIM).child(t).tooltip(tip(source.clone())).into_any_element());
                         let mine = s.me.level.unwrap_or(0);
                         let (soon, later) = (s.me.level.is_some() && g.level > mine && g.level <= mine + 6, s.me.level.is_some() && g.level > mine + 6);
                         out = out.child(self.to_tick(s, o, (n, i), &g.name, (g.level.to_string(), None), Some(source), later, (soon.then_some("soon"), end), cx));

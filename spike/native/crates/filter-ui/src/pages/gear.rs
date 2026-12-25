@@ -54,7 +54,7 @@ impl Render for GearTab {
             .children(if f.poe2() { &TWO } else { &ONE }.iter().map(|(page, name, art)| {
                 let (lit, nav, page) = (*page == now, self.p.nav.clone(), *page);
                 let state = if page != Gear::Ranks { if presets.weights.on { "On" } else { "Off" }.to_string() } else if moved > 0 { format!("{moved} moved") } else { String::new() };
-                div().placed(*name).flex().flex_none().items_center().gap(px(7.)).px(px(7.)).py(px(4.)).border_1().rounded(px(2.)).cursor_pointer().num(SM).border_color(if lit { ACCENT } else { NONE }).when(lit, |d| d.bg(PANEL_2)).hover(|s| s.bg(PANEL_2))
+                div().placed(*name).flex().flex_none().items_center().gap(px(7.)).px(px(7.)).py(px(4.)).border_1().rounded(px(2.)).cursor_pointer().body(SM).border_color(if lit { ACCENT } else { NONE }).when(lit, |d| d.bg(PANEL_2)).hover(|s| s.bg(PANEL_2))
                     .child(picture(f, art, 18.)).child(div().flex_1().min_w_0().truncate().child(*name)).child(div().text_size(XS).text_color(DIM).child(state))
                     .on_click(move |_, _, cx| nav.update(cx, |n, cx| n.pick_gear(page, cx)))
             }));

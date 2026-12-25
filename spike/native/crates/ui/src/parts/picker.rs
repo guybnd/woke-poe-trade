@@ -71,5 +71,5 @@ fn list(state: &Entity<Picker>, popups: &Entity<Popups>, cx: &mut App) -> AnyEle
         tipped(row, f.of.clone())
     });
     div().id("picks").track_scroll(&p.scroll).w(p.spot.get().size.width.max(crate::look::wide(260.))).max_h(px(320.)).overflow_y_scroll().py(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.))
-        .shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).num(MD).text_color(FG).children(rows).into_any_element()
+        .shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG).children(rows).into_any_element()
 }

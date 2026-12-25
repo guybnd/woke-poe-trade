@@ -111,7 +111,7 @@ impl MarketWindow {
                 .tooltip(tip(format!("{n} {} for \"{typed}\" in {}, before filters", if *n == 1 { "hit" } else { "hits" }, c.label)))
                 .on_click(move |_, _, _| { t.top(); f.act(Do::Category(to.clone())) }))
         });
-        Some(div().placed("also").flex().flex_none().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(4.)).px(px(8.)).pb(px(8.)).num(XS).child(div().text_color(FAINT).child("Also in")).children(chips).into_any_element())
+        Some(div().placed("also").flex().flex_none().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(4.)).px(px(8.)).pb(px(8.)).body(XS).child(div().text_color(FAINT).child("Also in")).children(chips).into_any_element())
     }
     fn categories(&self, s: &Shown, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let groups = s.shelf.as_ref().map(|x| x.groups.clone()).unwrap_or_default();
@@ -198,7 +198,7 @@ fn value(r: &Price, s: &Shown) -> AnyElement {
     div().flex().flex_col().items_end().line_height(relative(1.15)).child(price_as("value", Some(text), thin_mark(r.gaps, r.vol, s.poe2).map(|t| t.text()), s.poe2)).children(under).into_any_element()
 }
 fn trend(r: &Price, s: &Shown, reading: bool) -> AnyElement {
-    let small = |text: &'static str| div().placed("trend").num(XS).text_color(FAINT).child(text);
+    let small = |text: &'static str| div().placed("trend").body(XS).text_color(FAINT).child(text);
     if r.est { return small("est.").tooltip(tip(ESTIMATE)).into_any_element() }
     if r.chaos.is_none() { return div().into_any_element() }
     let Some(change) = r.change else {

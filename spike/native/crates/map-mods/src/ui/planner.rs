@@ -49,7 +49,7 @@ impl MapModsWindow {
     }
     fn plan_list(&self, n: &Now, p: &Arc<Planned>) -> AnyElement {
         let goals: Vec<(Goal, Pic)> = match p.goal { Goal::One(_) => plan::Goal::ALL.iter().map(|g| (Goal::One(*g), bonus_pic(g.bonus()))).collect(), Goal::Two(_) => plan2::GOALS.iter().map(|g| (Goal::Two(*g), reward_pic(*g))).collect() };
-        let chips = div().flex().flex_wrap().items_center().gap(px(4.)).child(div().mr(px(4.)).num(XS).text_color(DIM).child("I want")).children(goals.into_iter().map(|(g, pic)| {
+        let chips = div().flex().flex_wrap().items_center().gap(px(4.)).child(div().mr(px(4.)).body(XS).text_color(DIM).child("I want")).children(goals.into_iter().map(|(g, pic)| {
             let tell = n.tell.clone();
             chip_button(SharedString::from(format!("goal-{}", goal_words(g))), g == p.goal).child(pic.draw(15.)).child(goal_words(g)).on_click(move |_, _, _| tell(Do::PlanGoal(g)))
         }));
@@ -66,7 +66,7 @@ impl MapModsWindow {
             Goal::Two(_) => plan2::GOALS.iter().map(|r| div().id(r.key()).flex().flex_none().justify_end().w(px(wide)).child(reward_pic(*r).draw(14.)).tooltip(tip(format!("More {}", r.word()))).into_any_element()).collect(),
         };
         let row = || div().flex().w_full().items_center().gap(px(6.)).px(px(PAD));
-        let head = row().pr(px(PAD) + self.plan.bar_room()).flex_none().py(px(4.)).num(XS).text_color(DIM).border_b_1().border_color(LINE_SOFT).child(div().flex_none().w(px(13.)))
+        let head = row().pr(px(PAD) + self.plan.bar_room()).flex_none().py(px(4.)).body(XS).text_color(DIM).border_b_1().border_color(LINE_SOFT).child(div().flex_none().w(px(13.)))
             .child(div().flex().flex_1().items_center().gap(px(4.)).child("Mod").child(affix(true)).child("prefix").child(affix(false)).child("suffix")).children(heads);
         let rows = p.rows.iter().enumerate().map(|(i, r)| {
             let (on_it, left) = (p.ticked.contains(&r.key), p.left.contains(&r.key));
@@ -90,16 +90,16 @@ impl MapModsWindow {
             };
             let ink = if off { FAINT } else if left { DIM } else { FG };
             let strike = |d: Div| if off { d.line_through() } else { d };
-            row().placed(("plan", i)).py(px(3.)).border_b_1().border_color(LINE_SOFT).num(SM).text_color(ink).cursor(woke_ui::cursors::ROW).hover(|s| s.bg(PANEL_2)).on_click(move |_, _, _| tell(Do::PlanTick(key.clone())))
+            row().placed(("plan", i)).py(px(3.)).border_b_1().border_color(LINE_SOFT).body(SM).text_color(ink).cursor(woke_ui::cursors::ROW).hover(|s| s.bg(PANEL_2)).on_click(move |_, _, _| tell(Do::PlanTick(key.clone())))
                 .child(tick(("plan-tick", i), on_it, Some(ticked)))
                 .child(div().id(("plan-mod", i)).flex().flex_1().min_w_0().items_start().gap(px(5.)).child(affix(r.prefix)).child(strike(div().relative().min_w_0().line_height(px(16.)).children(word(|| name.clone().map_or_else(|| lines.clone(), Into::into)))
                         .child(match name {
                             // The name runs on into what the mod does, so a long one wraps under it.
                             Some(n) => { let whole = format!("{n}  {lines}"); let (a, b) = (n.len(), whole.len()); StyledText::new(whole).with_highlights([(0..a, HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() }), (a..b, HighlightStyle { color: (!off).then(|| DIM.into()), ..Default::default() })]).into_any_element() }
                             None => lines.into_any_element(),
-                        }))).children(tag.map(|t| div().flex_none().num(XS).text_color(FAINT).child(t)))
+                        }))).children(tag.map(|t| div().flex_none().body(XS).text_color(FAINT).child(t)))
                     .tooltip(woke_panel::mod_tip(hover.0, &hover.1, hover.2)))
-                .children(cells.into_iter().map(|(t, goal)| div().flex_none().w(px(wide)).text_right().whitespace_nowrap().when(goal && !off, |d| d.text_color(ACCENT).semibold()).child(t)))
+                .children(cells.into_iter().map(|(t, goal)| div().flex_none().w(px(wide)).digits().text_right().whitespace_nowrap().when(goal && !off, |d| d.text_color(ACCENT).semibold()).child(t)))
                 .into_any_element()
         });
         let list = div().id("plan-rows").track_scroll(&self.plan).flex().flex_col().flex_1().min_h_0().overflow_y_scroll().children(rows).when(p.rows.is_empty(), |d| d.child(empty_with(Some(sign('\u{f002}')), "No waystone mod adds this.", vec![])));
@@ -108,7 +108,7 @@ impl MapModsWindow {
     fn plan_side(&self, n: &Now, p: &Planned, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let two = matches!(p.goal, Goal::Two(_));
         let noun = if two { "waystone" } else { "map" };
-        let line = || div().flex().flex_wrap().items_center().gap(px(8.)).num(XS).text_color(DIM);
+        let line = || div().flex().flex_wrap().items_center().gap(px(8.)).body(XS).text_color(DIM);
         let count = |id: &'static str, now: usize, most: usize, what: Count| { let tell = n.tell.clone(); choose(id, &now, (0..=most).map(|i| (i, i.to_string().into())).collect(), &self.at.popups, on(move |i: usize, _: &mut Window, _: &mut App| tell(Do::PlanCount(what, i as f64)))) };
         let mut boxed = |id: &'static str, now: f64, none: &'static str, unit: &'static str, what: Count| { let tell = n.tell.clone(); number_or_none(id, Some(now).filter(|v| *v > 0.), none, unit, 80., on(move |v: Option<f64>, _: &mut Window, _: &mut App| tell(Do::PlanCount(what, v.unwrap_or(0.)))), w, cx) };
         let total = match p.goal { Goal::One(g) => Some(format!("Map total {} ≥", g.bonus().label().to_lowercase())), Goal::Two(g) => Some(format!("Waystone {} ≥", g.word().to_lowercase())) };
@@ -120,7 +120,7 @@ impl MapModsWindow {
         let off = p.ticked.is_empty() || p.problem.is_some();
         let tell = n.tell.clone();
         let note = p.problem.clone().or_else(|| match &p.no_stat[..] { [] => None, all => Some(format!("The trade site has no filter for {}: it counts the rest.", if let [one] = all { one.clone() } else { format!("{} of the ticked mods", all.len()) })) });
-        let trade = part(false).child(group("Trade search")).child(hint(format!("{}. The trade site counts the mods itself, so any number works.", asked(p)))).children(note.map(|t| div().id("trade-note").num(XS).text_color(WARN).child(t).when(p.no_stat.len() > 1, |d| d.tooltip(tip(p.no_stat.join(", "))))))
+        let trade = part(false).child(group("Trade search")).child(hint(format!("{}. The trade site counts the mods itself, so any number works.", asked(p)))).children(note.map(|t| div().id("trade-note").body(XS).text_color(WARN).child(t).when(p.no_stat.len() > 1, |d| d.tooltip(tip(p.no_stat.join(", "))))))
             .child(div().flex().child(small("search-trade", Some('\u{f35d}'), "Search trade", off).when(!off, |d| d.on_click(move |_, _, _| tell(Do::Trade)))));
         let s = &p.search;
         let about = (!two && s.usable()).then(|| if s.least > 3 {

@@ -418,7 +418,7 @@ impl Tool for TimerIcon {
         let Some((t, run)) = s.as_ref().and_then(|s| { let t = s.timer.as_ref()?; Some((t, t.st.run.as_ref()?)) }) else { return div().into_any_element() };
         let now = w.now as i64;
         let (n, total) = (Numbers::of(&t.st, t.rules, now), run.elapsed(now));
-        let row = |name: String, right: Div| ink.row(8.).justify_between().num(ink.px(13.)).child(div().min_w_0().truncate().text_color(DIM).child(name)).child(right.flex_none());
+        let row = |name: String, right: Div| ink.row(8.).justify_between().num(ink.px(13.)).child(div().body(ink.px(13.)).min_w_0().truncate().text_color(DIM).child(name)).child(right.flex_none());
         let time = |ms: i64| div().child(clock(ms));
         let act = n.rows.iter().find(|r| r.state == RowState::Current);
         let raced = n.cmp.as_ref().filter(|c| n.best.map(|b| b.0) != Some(c.id)).map_or("PB".into(), |c| date(c.started_at));

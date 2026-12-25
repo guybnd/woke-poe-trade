@@ -4,6 +4,7 @@ use super::{On, on};
 use gpui::{AnyElement, App, Focusable, Entity, KeyDownEvent, ScrollEvent, SharedString, Subscription, Window, div, prelude::*, px};
 use std::time::Duration;
 use crate::text_input::{Field, FieldEvent, show_number};
+use crate::theme::Type as _;
 
 #[derive(Default)]
 struct Typing { field: Option<Entity<Field>>, /** What was last handed over. */ given: Option<f64>, /** The wheel's last turn. */ turn: usize, notch: f64, _heard: Option<Subscription> }
@@ -68,7 +69,7 @@ fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, wid
                 }).detach();
             }).into_any_element();
     }
-    div().placed(id).cursor_text().hover(|s| s.underline()).child(text.into()).on_click(move |_, window, cx| {
+    div().placed(id).digits().cursor_text().hover(|s| s.underline()).child(text.into()).on_click(move |_, window, cx| {
         let set = set.clone();
         state.update(cx, |s, cx| {
             let field = cx.new(|cx| { let mut f = Field::number("", window, cx).stepped(); f.set_value((!v.is_nan()).then_some(v), cx); f.select_all_text(cx); f });

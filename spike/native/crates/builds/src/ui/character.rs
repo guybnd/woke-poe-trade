@@ -94,7 +94,7 @@ impl BuildsWindow {
             let more = all.len().saturating_sub(NAMED);
             let text = format!("{word}: {}{}", all.iter().take(NAMED).map(|n| n.name.as_str()).collect::<Vec<_>>().join(", "), if more > 0 { format!(" and {more} more") } else { String::new() });
             let looks = [(0..word.len() + 1, gpui::HighlightStyle { color: Some(FAINT.into()), ..Default::default() })];
-            div().num(XS).pt(px(4.)).text_color(c).child(gpui::StyledText::new(text).with_highlights(looks))
+            div().body(XS).pt(px(4.)).text_color(c).child(gpui::StyledText::new(text).with_highlights(looks))
         });
         out.child(div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).child(line).children(show)).children(named("Take", &d.added_names, ACCENT)).children(named("Refund", &d.removed_names, DOWN)).into_any_element()
     }
@@ -114,7 +114,7 @@ impl BuildsWindow {
         };
         let col = |id: &'static str, words: &'static str, x: Side| div().flex().flex_col().flex_none().gap(px(1.)).child(small(words)).children(x.res.into_iter().enumerate().map(|(n, (t, c, says))| div().id((id, n)).num(MD).text_color(c).child(t).when_some(says, |d, t| d.tooltip(tip(t)))))
             .children(x.attr.iter().map(|v| div().num(MD).child(v.to_string())));
-        let names = div().flex().flex_col().flex_none().gap(px(1.)).w(woke_ui::look::wide(96.)).child(small(" ")).children(RESISTS.iter().zip(INKS).map(|(r, c)| div().num(MD).text_color(gpui::rgb(c)).child(*r))).children(ATTRIBUTES.iter().map(|a| div().num(MD).text_color(DIM).child(*a)));
+        let names = div().flex().flex_col().flex_none().gap(px(1.)).w(woke_ui::look::wide(96.)).child(small(" ")).children(RESISTS.iter().zip(INKS).map(|(r, c)| div().body(MD).text_color(gpui::rgb(c)).child(*r))).children(ATTRIBUTES.iter().map(|a| div().body(MD).text_color(DIM).child(*a)));
         let mut out = div().placed("defences").flex().flex_col().flex_none().child(caps("Resists and attributes"))
             .child(div().flex().flex_none().gap(px(16.)).child(names).child(col("you", "You", now)).children(then.map(|x| col("build", "With the build's gear", x))))
             .child(small(if s.poe2 { "As Path of Building worked them out when each file was saved." } else { "From your gear, tree, jewels and auras, after the acts' penalty. Pantheon, flasks, charges, abyss jewels in gear and other buffs aren't counted." }).pt(px(4.)));
@@ -140,7 +140,7 @@ impl BuildsWindow {
     /// What differs, the cheapest unique first.
     fn to_buy(&mut self, s: &Shown, a: &Against, cx: &mut Context<Self>) -> Option<AnyElement> {
         if a.get.rows.is_empty() { return None }
-        let sum = (a.get.chaos > 0.).then(|| div().ml_auto().flex().items_center().gap(px(4.)).num(SM).text_color(DIM).children(a.get.at_least.then_some("from")).child(price(Some(a.get.chaos), &s.rates, s.poe2)).child("to finish"));
+        let sum = (a.get.chaos > 0.).then(|| div().ml_auto().flex().items_center().gap(px(4.)).body(SM).text_color(DIM).children(a.get.at_least.then_some("from")).child(price(Some(a.get.chaos), &s.rates, s.poe2)).child("to finish"));
         let mut out = div().placed("to-buy").flex().flex_col().flex_none().child(caps_row().child("Next to buy").children(sum));
         for (i, u) in a.get.rows.iter().enumerate() { out = out.child(self.buy(i, u, s, cx)) }
         Some(out.into_any_element())
@@ -176,7 +176,7 @@ impl BuildsWindow {
         };
         let (build, worn) = (side("build", build, "—"), side("worn", worn, "empty"));
         let (word, c) = match fit { Fit::Match => ("match", UP), Fit::Base => ("same base", UP), Fit::Differs => ("differs", DOWN), Fit::Missing => ("missing", DOWN), Fit::Extra => ("not in build", FAINT) };
-        div().placed(id).flex().flex_none().items_baseline().gap(px(6.)).py(px(1.)).min_w_0().child(div().flex_none().w(woke_ui::look::wide(88.)).child(place)).child(build).child(worn).child(div().flex().flex_none().justify_end().w(woke_ui::look::wide(72.)).num(XS).text_color(c).child(word)).into_any_element()
+        div().placed(id).flex().flex_none().items_baseline().gap(px(6.)).py(px(1.)).min_w_0().child(div().flex_none().w(woke_ui::look::wide(88.)).child(place)).child(build).child(worn).child(div().flex().flex_none().justify_end().w(woke_ui::look::wide(72.)).body(XS).text_color(c).child(word)).into_any_element()
     }
     /// Each link's gems: those you have, those you miss and those you have too many.
     fn socketed(&mut self, s: &Shown, o: &Open, a: &Against) -> AnyElement {

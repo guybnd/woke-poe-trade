@@ -95,7 +95,7 @@ impl BuildsWindow {
         let d = div().placed("item-row").flex().items_center().min_w_0().gap(px(if little { 6. } else { 8. })).when(little, |d| d.py(px(3.))).hover(|s| s.bg(LINE_SOFT))
             .child(div().flex().flex_none().items_center().justify_center().size(px(cell)).bg(ground).border_1().border_color(line).when(r.item.is_none(), |d| d.border_dashed()).children(picture))
             .child(div().flex().flex_col().flex_1().min_w_0().child(div().truncate().text_color(look).children(word(|| name.clone())).child(name))
-                .child(div().flex().min_w_0().num(XS).text_color(DIM).children(main.then(|| div().flex_none().text_color(ACCENT).child("Main skill · "))).child(div().min_w_0().truncate().child(detail))))
+                .child(div().flex().min_w_0().body(XS).text_color(DIM).children(main.then(|| div().flex_none().text_color(ACCENT).child("Main skill · "))).child(div().min_w_0().truncate().child(detail))))
             .child(div().flex().flex_none().items_center().gap(px(6.)).children(sockets.enumerate().map(|(i, g)| dots(("sockets", i), &g))).children(check));
         match r.item { Some(i) => self.is_item(d, i).into_any_element(), None => d.into_any_element() }
     }

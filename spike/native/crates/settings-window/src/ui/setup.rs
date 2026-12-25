@@ -195,7 +195,7 @@ impl SetupWindow {
             let path = l["path"].as_str().unwrap_or("").to_string();
             let source = match l["source"].as_str() { Some("running") => "Running now", Some("standalone") => "Standalone client", Some("steam") => "Steam", _ => "Found on disk" };
             let under = if l["mine"] == true { "Picked by you".into() } else { format!("{source} · written {}", says::ago(&l["modified"], &now.docs.facts)) };
-            list = list.child(row(i + 1, path.clone(), div().num(MD).truncate().child(path).into_any_element(), under.into()));
+            list = list.child(row(i + 1, path.clone(), div().mono(MD).truncate().child(path).into_any_element(), under.into()));
         }
         let line = |t: &'static str| div().px(px(12.)).py(px(8.)).border_t_1().border_color(LINE_SOFT).text_color(DIM).children(word(|| t)).child(t);
         if now.searching(poe2) { list = list.child(line("Looking on every drive…")) } else if logs.is_empty() { list = list.child(line("No Client.txt found yet. That's fine: Automatic picks it up when you start the game.")) }

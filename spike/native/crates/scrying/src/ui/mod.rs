@@ -124,7 +124,7 @@ impl ScryingWindow {
         let rows = if !s.ready || s.prices_at.is_none() { rows.child(skeleton("waits", 9)) } else {
             let r = &s.ranked;
             let set = art(false);
-            rows.when(r.good.is_empty(), |d| d.child(div().px(PAD).py(px(4.)).num(XS).text_color(FAINT).child("No map beats yours at these prices.")))
+            rows.when(r.good.is_empty(), |d| d.child(div().px(PAD).py(px(4.)).body(XS).text_color(FAINT).child("No map beats yours at these prices.")))
                 .children([("Worth scrying", &r.good), ("Not worth it", &r.losing), ("No card prices", &r.no_data)].into_iter().filter(|g| !g.1.is_empty()).flat_map(|(words, all)| {
                     let head = group(words, set).child(div().relative().flex_none().num(SM).text_color(DIM).child(all.len().to_string())).into_any_element();
                     std::iter::once(head).chain(all.iter().map(|i| self.map(&s.rows[*i], s.open == Some(*i), words != "Worth scrying").into_any_element())).collect::<Vec<_>>()
@@ -165,17 +165,17 @@ impl ScryingWindow {
             .child(self.hero(r, act))
             .child(div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(PAD).pb(px(8.))
                 .child(button("buy").when(!self.now.trades, |d| d.opacity(0.5).cursor_default()).reach().child(icon('\u{f35d}', XS)).child("Buy orb").when(self.now.trades, |d| d.on_click(act(Do::Buy))))
-                .children(listings.map(|n| div().placed("on-trade").num(XS).text_color(FAINT).child(format!("{} on trade", js::locale(n))))))
+                .children(listings.map(|n| div().placed("on-trade").body(XS).text_color(FAINT).child(format!("{} on trade", js::locale(n))))))
             .child(div().flex().flex_none().items_center().gap(px(8.)).min_h(tall(24.)).px(PAD).border_b_1().border_color(LINE_SOFT).label(MD).text_color(GOLD).child(div().flex_1().child("Card")).child(head(0, "Chance")).child(head(1, "Price")).child(head(2, "Adds")))
             .children(rows))
     }
     fn hero<C: Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static>(&self, r: &Row, act: impl Fn(fn(String) -> Do) -> C) -> Div {
         let cell = |name: &'static str, help: Option<&'static str>, value: AnyElement| div().flex().flex_col().flex_1().min_w_0()
             .child(div().flex().items_center().gap(px(4.)).label(MD).text_color(FAINT).child(name).children(help.map(|h| info(name, h)))).child(div().flex().items_center().min_h(tall(28.)).num(XL).child(value));
-        let quiet = |id: &'static str, words: &'static str| div().placed(id).num(SM).text_color(FAINT).child(words).into_any_element();
+        let quiet = |id: &'static str, words: &'static str| div().placed(id).body(SM).text_color(FAINT).child(words).into_any_element();
         let orb = match r.orb {
             _ if self.now.asked.contains(&r.map) => div().placed("orb-asked").text_color(DIM).child(icon('\u{f110}', MD)).into_any_element(),
-            Some(o) => div().placed("orb").flex().items_center().gap(px(4.)).child(window_price(&self.now.rates.price(o.chaos), XL.into(), false)).when(o.ninja, |d| d.child(div().num(XS).text_color(FAINT).child("poe.ninja")))
+            Some(o) => div().placed("orb").flex().items_center().gap(px(4.)).child(window_price(&self.now.rates.price(o.chaos), XL.into(), false)).when(o.ninja, |d| d.child(div().body(XS).text_color(FAINT).child("poe.ninja")))
                 .tooltip(tip(if o.ninja { "poe.ninja's price for this map's Scrying Orb" } else { "From trade listings" })).into_any_element(),
             None if self.now.none_listed.contains(&r.map) => quiet("orb-none", "none listed"),
             None => ghost("orb-price").child(icon('\u{f002}', XS)).child("Price").tooltip(tip("Look up this map's Scrying Orb on trade")).on_click(act(Do::PriceOne)).into_any_element(),

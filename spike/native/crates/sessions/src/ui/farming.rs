@@ -94,7 +94,7 @@ impl SessionsWindow {
                 let (profit, menu, one) = (x.profit(money.unit()), menu.clone(), x.clone());
                 let old = x.imported.is_some().then(|| div().placed("old").flex_none().text_color(FAINT).child(icon('\u{f187}', XS)).tooltip(tip("From Farming's old history: totals only")));
                 line.cells([
-                    div().text_color(DIM).num(SM).truncate().child(words::moment(x.started_at)).into_any_element(),
+                    div().text_color(DIM).body(SM).truncate().child(words::moment(x.started_at)).into_any_element(),
                     div().flex().items_center().gap(px(4.)).min_w_0().body(MD).child(div().min_w_0().truncate().children(word(|| name_of(x))).child(name_of(x).to_string())).children(old).into_any_element(),
                     woke_net::js::num(x.maps).into_any_element(), div().text_color(DIM).child(words::duration(x.duration_ms as f64)).into_any_element(),
                     div().text_color(sign_of(profit)).child(money.plus(profit)).into_any_element(), money.plain(x.per_hour(money.unit(), time)).into_any_element(),
@@ -104,7 +104,7 @@ impl SessionsWindow {
         let of = self.of.clone();
         let export = button("export").reach().child(icon('\u{f6dd}', XS)).child("Export CSV").on_click(move |_, _, _| of.act(Do::Export(list.iter().map(|s| s.id.clone()).collect())));
         page.child(self.sessions.heads(&cols, NO_SORT, on(|_, _, _| {}))).child(self.sessions.rows("old-sessions", &cols, rows, w, cx))
-            .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).child(export).child(div().num(XS).text_color(DIM).children(word(|| s.desk.exported.clone())).child(s.desk.exported.clone()))).into_any_element()
+            .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).child(export).child(div().body(XS).text_color(DIM).children(word(|| s.desk.exported.clone())).child(s.desk.exported.clone()))).into_any_element()
     }
 
     // ---- one open ----
@@ -119,7 +119,7 @@ impl SessionsWindow {
         let none = if one.imported.is_some() { Some("This session came from Farming's old history, so it has totals but no maps.") } else if one.runs.is_empty() { Some("No maps were recorded one by one (maps added by hand or before this update).") } else { None };
         let longest = one.runs.iter().map(|r| r.map_ms + r.other_ms).fold(60_000, i64::max) as f64;
         let runs: Vec<AnyElement> = one.runs.iter().enumerate().map(|(i, r)| self.run(one, i, r, longest, w, cx).into_any_element()).collect();
-        let before = (!one.loot.is_empty()).then(|| div().flex().flex_none().flex_wrap().gap_x(px(4.)).px(PAD).py(px(4.)).num(XS).text_color(DIM).child("Before the first map:")
+        let before = (!one.loot.is_empty()).then(|| div().flex().flex_none().flex_wrap().gap_x(px(4.)).px(PAD).py(px(4.)).body(XS).text_color(DIM).child("Before the first map:")
             .children(one.loot.iter().enumerate().map(|(i, l)| item::names(div().placed(("before", i)), named(l), &self.at.popups, Vec::new).child(format!("{}{}{}", l.name, if l.qty > 1. { format!(" ×{}", woke_net::js::num(l.qty)) } else { String::new() }, if i + 1 < one.loot.len() { "," } else { "" })))));
         let mut names: Vec<String> = all.iter().map(|s| s.strategy.trim().to_string()).filter(|n| !n.is_empty()).collect();
         names.sort();
@@ -134,10 +134,10 @@ impl SessionsWindow {
                 this.told(format!("Renamed to {name}"), &id, move |s| s.strategy = was.clone(), cx);
             });
         }), w, cx);
-        div().flex().flex_col().flex_1().min_h_0().child(head).children(none.map(|t| div().flex_none().px(PAD).pb(px(6.)).num(XS).text_color(DIM).child(t)))
+        div().flex().flex_col().flex_1().min_h_0().child(head).children(none.map(|t| div().flex_none().px(PAD).pb(px(6.)).body(XS).text_color(DIM).child(t)))
             .child(div().relative().flex().flex_col().flex_1().min_h_0()
                 .child(div().placed("runs").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll[1]).children(runs).children(before)))
-            .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).border_t_1().border_color(LINE_SOFT).child(div().num(XS).text_color(DIM).child("Strategy")).child(div().w(wide(192.)).child(rename)).child(div().flex_1())
+            .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).border_t_1().border_color(LINE_SOFT).child(div().body(XS).text_color(DIM).child("Strategy")).child(div().w(wide(192.)).child(rename)).child(div().flex_1())
                 .child(bits::ghost("remove").child(icon('\u{f1f8}', XS)).child("Remove").tooltip(tip("You can undo")).on_click(cx.listener(move |this, _, _, cx| this.remove(&gone, cx))))).into_any_element()
     }
     fn run(&self, one: &Session, i: usize, r: &Run, longest: f64, w: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -167,7 +167,7 @@ impl SessionsWindow {
             .child(div().flex().flex_col().flex_1().min_w_0().gap(px(4.))
                 .child(div().flex().items_center().gap(px(8.)).min_w_0().child(div().min_w_0().truncate().body(MD).when(r.excluded, |d| d.line_through().text_color(DIM)).child(r.name.clone()))
                     .child(div().flex_none().num(XS).text_color(FAINT).child(if r.other_ms >= 60_000 { format!("{took} + {out} out") } else { took.clone() }))
-                    .when(one.is_big_drop(i), |d| d.child(div().flex_none().px(px(4.)).num(XS).text_color(WARN).border_1().border_color(WARN).rounded(px(2.)).child("big drop"))).children(line.tag()))
+                    .when(one.is_big_drop(i), |d| d.child(div().flex_none().px(px(4.)).body(XS).text_color(WARN).border_1().border_color(WARN).rounded(px(2.)).child("big drop"))).children(line.tag()))
                 .child(div().placed(("took", i)).relative().h(px(4.)).rounded(px(2.)).overflow_hidden().bg(PANEL_3).child(bar(0, r.map_ms, Rgba { a: 0.75, ..ACCENT })).child(bar(r.map_ms, r.other_ms, FAINT)).tooltip(tip(format!("{took} in the map, {out} elsewhere"))))
                 .when(!r.loot.is_empty(), |d| d.child(div().flex().flex_wrap().gap(px(4.)).children(r.loot.iter().enumerate().map(|(j, l)| self.drop(one, i, j, l, w, cx))))))
             .child(div().flex().flex_col().flex_none().items_end().gap(px(4.)).child(div().num(MD).text_color(sign_of(value)).when(r.excluded, |d| d.line_through()).child(money.plus(value)))

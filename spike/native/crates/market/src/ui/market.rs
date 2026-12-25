@@ -333,7 +333,7 @@ impl MarketWindow {
     }
     fn watchlist(&mut self, s: &Arc<Shown>, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if s.watched.is_empty() {
-            let how = div().flex().items_center().justify_center().gap(px(4.)).num(XS).text_color(FAINT).child(outline_icon('\u{f005}', XS)).child("or").child(keys("W")).child("on a row");
+            let how = div().flex().items_center().justify_center().gap(px(4.)).body(XS).text_color(FAINT).child(outline_icon('\u{f005}', XS)).child("or").child(keys("W")).child("on a row");
             let me = cx.weak_entity();
             let open = button("open-movers").child(icon('\u{f201}', XS)).child("Open Movers").on_click(move |_, _, cx| { let _ = me.update(cx, |this, cx| this.turn(Tab::Movers, cx)); });
             return vec![div().placed("no-watch").flex().flex_none().flex_col().child(empty_with(Some(outline_icon('\u{f005}', px(18.)).text_color(FAINT).into_any_element()), "Nothing watched yet", vec![div().flex().flex_col().items_center().gap(px(8.)).child(how).child(open).into_any_element()]))

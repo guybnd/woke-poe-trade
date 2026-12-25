@@ -292,7 +292,7 @@ pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
     let state = (i.fractured || i.corrupted).then(|| block().when(i.fractured, |d| d.child(div().text_color(c(0xd8c48c)).child("Fractured Item"))).when(i.corrupted, |d| d.child(div().text_color(MOD_CORRUPTED).child(if i.enchant2.is_some() { "Twice Corrupted" } else { "Corrupted" }))));
     let open = (!i.corrupted && i.rarity != Rarity::Unique).then(|| {
         let of = |n: i32, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "es" });
-        let side = |g: Gen, l: &'static str| div().flex().items_center().gap(px(4.)).child(div().num(XS).text_color(DIM).child(l)).child(pips(b.slots[g]));
+        let side = |g: Gen, l: &'static str| div().flex().items_center().gap(px(4.)).child(div().body(XS).text_color(DIM).child(l)).child(pips(b.slots[g]));
         block().child(div().placed("open").flex().gap(px(16.)).child(side(Gen::Prefix, "P")).child(side(Gen::Suffix, "S")).tooltip(tip(format!("Open: {} · {}", of(b.free.prefix, "prefix"), of(b.free.suffix, "suffix")))))
     });
     let one = |v: f64| to_fixed(v, 1);

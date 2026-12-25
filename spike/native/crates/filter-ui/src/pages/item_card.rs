@@ -58,7 +58,7 @@ pub fn set_levelling(c: &mut Currency, name: &str, to: bool, listed: bool) {
 struct Parts(Vec<(&'static str, Rgba, String)>);
 impl Render for Parts {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().flex().flex_wrap().gap(px(4.)).max_w(px(352.)).px(px(8.)).py(px(6.)).bg(c(0x15120e)).border_1().border_color(LINE).rounded(px(2.)).num(XS).text_color(FG)
+        div().flex().flex_wrap().gap(px(4.)).max_w(px(352.)).px(px(8.)).py(px(6.)).bg(c(0x15120e)).border_1().border_color(LINE).rounded(px(2.)).body(XS).text_color(FG)
             .children(self.0.iter().map(|(kind, ink, text)| {
                 let mark = match *kind {
                     "ground" => div().size(px(10.)).rounded(px(2.)).bg(*ink),
@@ -73,7 +73,7 @@ impl Render for Parts {
 
 /// An icon that is lit when it's set.
 fn flag(id: &'static str, sign: char, lit: bool, title: String) -> Stateful<gpui::Div> {
-    div().placed(id).flex().flex_none().items_center().justify_center().gap(px(3.)).min_w(px(22.)).h(woke_ui::look::tall(20.)).px(px(4.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().tooltip(tip(title)).child(icon(sign, XS))
+    div().placed(id).flex().flex_none().items_center().justify_center().gap(px(3.)).min_w(px(22.)).h(woke_ui::look::tall(20.)).px(px(4.)).border_1().rounded(px(2.)).body(XS).cursor_pointer().tooltip(tip(title)).child(icon(sign, XS))
         .map(|d| if lit { d.border_color(ACCENT).text_color(GOLD_HI).bg(ACCENT_SOFT) } else { d.border_color(LINE).text_color(FAINT).hover(|s| s.text_color(FG)) })
 }
 
@@ -130,7 +130,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let page_custom = c_.off_by.get(kind.as_str()).is_some_and(|l| !l.is_empty()) || c_.rulers.contains_key(kind.as_str());
     let page = names::short_name(kind);
     let is_custom = |on: bool| if on { " (Custom)" } else { "" };
-    let path = div().flex().flex_wrap().items_center().gap(px(4.)).num(SM)
+    let path = div().flex().flex_wrap().items_center().gap(px(4.)).body(SM)
         .child(still("all").child(icon('\u{f023}', px(9.))).child("All loot").tooltip(tip("All loot: its steps and Strictness change on the Loot tab")))
         .when(page != sec || page_custom, |d| d.child(sep()).child(still("page").child(page).when(page_custom, |d| d.child(div().size(px(6.)).rounded_full().bg(ACCENT))).tooltip(tip(format!("{page}: its steps change on the Loot tab{}", is_custom(page_custom))))))
         .child(sep()).child(crumb("sec", sec.into(), by_sec, sec_custom).tooltip(tip(format!("Change every item in {sec}{}", is_custom(sec_custom)))).on_click(to(true)))
@@ -171,11 +171,11 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let counted = r.pool.as_ref().map_or(0, |p| p.uniques.iter().filter(|u| u.counted).count());
     let from: String = if fixed.is_some() { String::new() } else if e.price.is_some() { "yours".into() } else if counted > 0 { format!("of {counted} unique{}", if counted == 1 { "" } else { "s" }) } else if r.none { "not on poe.ninja".into() }
         else if r.why.is_some() { "base price".into() } else { price_tag(r, false, &rates).filter(|t| t != "est.").unwrap_or_else(|| if r.est { "a guess".into() } else { "poe.ninja".into() }) };
-    let back = e.price.map(|_| { let put = put.clone(); div().placed("price-back").num(XS).text_color(GOLD).cursor_pointer().hover(|s| s.underline()).child(if r.est { "↺ guess" } else { "↺ poe.ninja" }).on_click(move |_, _, cx| put(&|e| e.price = None, cx)) });
+    let back = e.price.map(|_| { let put = put.clone(); div().placed("price-back").body(XS).text_color(GOLD).cursor_pointer().hover(|s| s.underline()).child(if r.est { "↺ guess" } else { "↺ poe.ninja" }).on_click(move |_, _, cx| put(&|e| e.price = None, cx)) });
     let top = div().flex().flex_wrap().items_center().gap(px(10.)).child(coin).child(div().flex().items_center().gap(px(4.)).child(chip).child(info("mode", MODE_HELP)))
         .child(div().placed("label").child(label(name.to_string(), &look(step), 0.6, step == 0)).tooltip(move |_, cx| -> AnyView { let p = parts.clone(); cx.new(|_| p).into() }))
         .child(div().flex().items_center().gap(px(5.)).child(answer).children(all_help)).child(div().flex_1())
-        .child(div().flex().items_center().gap(px(5.)).num(SM).child(price).child(div().num(XS).text_color(FAINT).child(from)).children(back).child(info("price-help", PRICE_HELP)));
+        .child(div().flex().items_center().gap(px(5.)).body(SM).child(price).child(div().body(XS).text_color(FAINT).child(from)).children(back).child(info("price-help", PRICE_HELP)));
 
     // The needle sets the bias of the level the path is on.
     let bias_on = e.step.is_none() && fixed.is_none() && mode != Mode::Off && if by_sec { !c_.rulers.contains_key(cat.as_str()) } else { says == Mode::Auto };
@@ -227,7 +227,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let bias_part = bias_on.then(|| {
         let moved = pct != 100.;
         let set = set_bias.clone();
-        div().flex().items_center().gap(px(6.)).child(div().placed("bias").flex().flex_none().items_center().gap(px(4.)).px(px(6.)).border_1().border_color(if moved { ACCENT } else { LINE }).rounded(px(2.)).num(XS).text_color(if moved { GOLD } else { DIM }).whitespace_nowrap()
+        div().flex().items_center().gap(px(6.)).child(div().placed("bias").flex().flex_none().items_center().gap(px(4.)).px(px(6.)).border_1().border_color(if moved { ACCENT } else { LINE }).rounded(px(2.)).body(XS).text_color(if moved { GOLD } else { DIM }).whitespace_nowrap()
             .child("↔ Price bias").child(div().text_color(if moved { GOLD_HI } else { FG }).child(format!("{}%", js::num(pct))))
             .tooltip(tip(format!("Price bias: {} counts at {}% of its price{}. Drag the needle to change it", if by_sec { format!("every item in {sec}") } else { name.to_string() }, js::num(pct), is_custom(moved))))
             .when(moved, |d| d.child(div().placed("none").text_color(GOLD).cursor_pointer().child(icon('\u{f0e2}', px(9.))).tooltip(tip("Back to 100%")).on_click(move |_, w, cx| set(100., w, cx)))))
@@ -260,7 +260,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let look_part = look_part.map(|(e, set)| div().px(px(8.)).py(px(6.)).border_1().border_color(ACCENT).rounded(px(2.)).bg(PANEL_2).child(style_editor(e, &p.filter, &p.popups, set, on(|_, _, _| ()), window, cx)));
     let can_be_part = (!can_be_rows.is_empty()).then(|| can_be::list(p, can_be_rows, &rates, window, cx));
     let map_part = tiers.map(|(from, mine, dead)| div().flex().flex_col().gap(px(8.)).child(div().flex().items_center().gap(px(8.)).child(div().text_color(DIM).child("Normal maps")).child(priced::normal_maps("card-normal-maps", p, cx))).child(map_tiers(p, from, mine, dead)));
-    div().placed(key("body")).flex().flex_col().gap(px(8.)).num(SM).text_color(FG).child(path).child(top).children(ruler_part).child(flags).children(look_part).children(can_be_part).children(map_part).into_any_element()
+    div().placed(key("body")).flex().flex_col().gap(px(8.)).body(SM).text_color(FG).child(path).child(top).children(ruler_part).child(flags).children(look_part).children(can_be_part).children(map_part).into_any_element()
 }
 
 /// The tier plain maps show from (MapTierSlider.vue). `mine`: the item's tier.
@@ -268,7 +268,7 @@ fn map_tiers(p: &PageCx, from: i64, mine: Option<i64>, dead: bool) -> AnyElement
     let cells = (1..=16i64).map(|t| {
         let filter = p.filter.clone();
         let title = if dead { "By price estimate: the price decides, not the tier".to_string() } else if t == from { format!("Normal maps show from tier {t}") } else { format!("Show normal maps from tier {t}") };
-        div().placed(("tier", t as usize)).flex().flex_none().items_center().justify_center().min_w(px(20.)).h(woke_ui::look::tall(20.)).px(px(2.)).border_1().border_color(LINE).num(XS)
+        div().placed(("tier", t as usize)).flex().flex_none().items_center().justify_center().min_w(px(20.)).h(woke_ui::look::tall(20.)).px(px(2.)).border_1().border_color(LINE).body(XS)
             .map(|d| if t < from { d.bg(c(0x2a2620)).text_color(FAINT) } else { d.bg(c(0xe8e8e8)).text_color(c(0x111111)) })
             .when(mine == Some(t), |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false)])).tooltip(tip(title))
             .when(!dead, |d| d.cursor_pointer().on_click(move |_, _, cx| if t != from { filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.map_from = t)) }))

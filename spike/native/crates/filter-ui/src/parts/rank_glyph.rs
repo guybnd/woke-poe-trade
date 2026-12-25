@@ -31,5 +31,5 @@ pub fn rank_glyph(lane: Lane, ink: Rgba) -> AnyElement {
         if *close { p.close() }
         if let Ok(p) = p.build() { w.paint_path(p, gpui::Hsla::from(ink)) }
     }).size_full())
-        .children(number.map(|n| div().absolute().top_0().left_0().size_full().flex().items_center().justify_center().num(px(8.5)).line_height(px(14.)).bold().text_color(c(0x1a1208)).child(n))).into_any_element()
+        .children(number.map(|n| div().absolute().top_0().left_0().size_full().flex().items_center().justify_center().body(px(8.5)).line_height(px(14.)).bold().text_color(c(0x1a1208)).child(n))).into_any_element()
 }

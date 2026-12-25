@@ -44,7 +44,7 @@ fn trouble(text: &str, sign: bool) -> Div {
 }
 /// "+ key", where a key would stand: a click goes to where it's set.
 fn add_key(id: &'static str, title: &'static str) -> Stateful<Div> {
-    div().placed(id).flex_none().px(px(5.)).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).num(XS).line_height(px(14.)).text_color(DIM).cursor_pointer()
+    div().placed(id).flex_none().px(px(5.)).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).body(XS).line_height(px(14.)).text_color(DIM).cursor_pointer()
         .hover(|s| s.text_color(GOLD_HI)).child("+ key").tooltip(tip(title))
 }
 

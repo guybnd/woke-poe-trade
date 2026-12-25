@@ -30,7 +30,7 @@ pub fn state_chip_says<T: Copy + PartialEq + 'static>(id: impl Into<SharedString
     let spot = Spot::default();
     let (at, popups, key) = (spot.clone(), popups.clone(), id.clone());
     div().placed(id).relative().flex().flex_none().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(7.)).border_1().rounded(px(2.)).cursor_pointer()
-        .border_color(if moved { FRAME } else { NONE }).num(SM).text_color(DIM).hover(|s| s.border_color(LINE).bg(PANEL_2).text_color(FG))
+        .border_color(if moved { FRAME } else { NONE }).body(SM).text_color(DIM).hover(|s| s.border_color(LINE).bg(PANEL_2).text_color(FG))
         .child(spot.mark()).child(div().w(px(12.)).flex().justify_center().text_color(ink).child(icon(sign, XS)))
         .child(div().label(MD).text_color(GOLD).whitespace_nowrap().child(word)).child(icon('\u{f0d7}', XS).opacity(0.6))
         .on_click(move |_, _, cx| {
@@ -44,7 +44,7 @@ pub fn state_chip_says<T: Copy + PartialEq + 'static>(id: impl Into<SharedString
                         .child(div().flex_1().min_w_0().child(div().label(MD).text_color(if lit { GOLD_HI } else { GOLD }).child(o.label)).children(says.get(i).cloned().or((!o.says.is_empty()).then(|| o.says.into())).map(|t: SharedString| div().text_color(DIM).child(t))))
                         .on_click(move |_, w, cx| { inner.update(cx, |p, cx| p.close(cx)); if !lit { set(v, w, cx) } })
                 });
-                div().w(px(270.)).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).num(SM).text_color(FG)
+                div().w(px(270.)).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).body(SM).text_color(FG)
                     .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 8., 22., 0., ca(0, 0.7), false)])
                     .child(div().px(px(10.)).py(px(4.)).border_b_1().border_color(LINE).label(MD).text_color(GOLD).child(title.clone()))
                     .children(lines).into_any_element()

@@ -96,7 +96,7 @@ impl SettingsWindow {
                     cx.emit(Say::Note("Experimental settings unlocked".into(), None));
                 })).into_any_element()
             } else {
-                head.when(!p.heads.is_empty(), |d| d.child(div().flex_1()).children(p.heads.iter().map(|h| div().w(woke_ui::look::wide(72.)).text_center().num(XS).text_color(DIM).child(*h)))).into_any_element()
+                head.when(!p.heads.is_empty(), |d| d.child(div().flex_1()).children(p.heads.iter().map(|h| div().w(woke_ui::look::wide(72.)).text_center().body(XS).text_color(DIM).child(*h)))).into_any_element()
             });
         }
         if !open { return out }
@@ -125,7 +125,7 @@ impl SettingsWindow {
         let tells = r.tells.as_ref().map(|f| f(&see));
         let options = !self.in_setup;
         let label = div().relative().flex().flex_wrap().items_center().gap(px(8.)).when(options, |d| d.text_size(LG).text_color(NAME)).children(word(|| r.label.clone())).child(div().min_w_0().child(words(&r.label))).children(hint(id(format!("{}-hint", cell.key)), tells.as_deref().unwrap_or(&r.hint)))
-            .when(r.restart, |d| d.child(div().flex_none().px(px(6.)).border_1().border_color(WARN).rounded(px(2.)).num(XS).text_color(WARN).child("Restart to apply"))).children(self.tick_of(&cell));
+            .when(r.restart, |d| d.child(div().flex_none().px(px(6.)).border_1().border_color(WARN).rounded(px(2.)).body(XS).text_color(WARN).child("Restart to apply"))).children(self.tick_of(&cell));
         let left = div().flex().flex_col().min_w_0().when(!r.wide, |d| d.flex_1()).when(!r.label.is_empty(), |d| d.child(label))
             .children(shown.map(|t| { let t = words(&t); div().relative().mt(px(2.)).text_color(DIM).children(word(|| t.clone())).child(t) }));
         let status = r.status.as_ref().map(|f| f(&see)).filter(|t| !t.is_empty()).map(|t| div().relative().flex_none().text_color(DIM).children(word(|| t.clone())).child(t));
@@ -286,7 +286,7 @@ impl SettingsWindow {
                 let (bad, width) = (wrong.as_ref().and_then(|f| f(text(&now))), if r.wide { 1000. } else { 260. });
                 let set = on(move |t: String, w: &mut Window, cx: &mut App| set(t.into(), w, cx));
                 div().flex().flex_col().gap(px(4.)).max_w_full().child(if *whole { whole_text_box(key, text(&now), placeholder.clone(), width, bad.is_some(), set, w, cx) } else { text_box(key, text(&now), placeholder.clone(), width, bad.is_some(), set, w, cx) })
-                    .children(bad.map(|b| div().relative().num(SM).text_color(DOWN).children(word(|| b.clone())).child(b))).into_any_element()
+                    .children(bad.map(|b| div().relative().body(SM).text_color(DOWN).children(word(|| b.clone())).child(b))).into_any_element()
             }
             Control::Lines { at, placeholder } => {
                 let (now, set) = (see.get(at), self.sets(cell, at, name, true, cx));

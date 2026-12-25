@@ -84,7 +84,7 @@ impl Profit {
             .when(self.edits && !self.out, |d| d.border_b_1().border_dashed().border_color(LINE_STRONG).cursor_text().hover(|s| s.border_color(GOLD).text_color(GOLD)).on_click(move |_, w, cx| { cx.stop_propagation(); act(Ask::Edit, w, cx) }))
     }
     /// After the name of one that is left out.
-    pub fn tag(self) -> Option<Div> { self.out.then(|| div().flex_none().num(XS).text_color(DIM).px(px(4.)).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).child("left out")) }
+    pub fn tag(self) -> Option<Div> { self.out.then(|| div().flex_none().body(XS).text_color(DIM).px(px(4.)).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).child("left out")) }
 }
 /// The note after it, which has an Undo. `Edit` and `Reset` say nothing: the row shows it.
 pub fn said(a: Ask, name: &str) -> Option<SharedString> {

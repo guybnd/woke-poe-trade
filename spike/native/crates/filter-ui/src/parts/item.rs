@@ -53,6 +53,6 @@ pub fn section_picture(filter: &Filter, icon_: &'static str, size: f32) -> AnyEl
 /// A chip that names an item: picture, name and tooltip.
 pub fn chip(id: impl Into<SharedString>, filter: &Entity<Filter>, name: impl Into<SharedString>, frame: &'static str, cx: &App) -> gpui::Stateful<gpui::Div> {
     let name = name.into();
-    div().placed(id.into()).flex().flex_none().items_center().gap(px(4.)).h(woke_ui::look::tall(22.)).px(px(6.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).num(SM).text_color(FG)
+    div().placed(id.into()).flex().flex_none().items_center().gap(px(4.)).h(woke_ui::look::tall(22.)).px(px(6.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).body(SM).text_color(FG)
         .child(picture(filter.read(cx), &name, 16.)).child(name.clone()).tooltip(name_tip(filter, name, frame, None))
 }

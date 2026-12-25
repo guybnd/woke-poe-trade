@@ -134,7 +134,7 @@ impl ChallengesWindow {
         let tick = div().placed(SharedString::from(format!("tick-{n}"))).flex().flex_none().items_center().justify_center().w(px(20.)).h(px(20.)).rounded(px(2.)).cursor_pointer().reach().hover(|s| s.bg(PANEL_2)).child(sign)
             .tooltip(tip(if r.done { "Mark as not done" } else { "Mark as done" }))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.runs(toggle(n), |_, _| {}, cx) }));
-        div().placed(SharedString::from(format!("challenge-{n}"))).relative().flex().flex_none().items_center().gap(px(6.)).pl(px(6.)).pr(px(12.)).pt(px(2.)).pb(px(if part.is_some() { 6. } else { 2. })).num(MD).cursor(woke_ui::cursors::ROW).reach()
+        div().placed(SharedString::from(format!("challenge-{n}"))).relative().flex().flex_none().items_center().gap(px(6.)).pl(px(6.)).pr(px(12.)).pt(px(2.)).pb(px(if part.is_some() { 6. } else { 2. })).body(MD).cursor(woke_ui::cursors::ROW).reach()
             .text_color(if r.done { DIM } else { FG }).when(here || next, |d| d.bg(ACCENT_SOFT)).when(!here && !next, |d| d.hover(|s| s.bg(PANEL_3)))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.go_to(anchor.clone(), cx)))
             .children(next.then(|| div().placed("next").absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
@@ -156,7 +156,7 @@ impl ChallengesWindow {
             let me = cx.weak_entity();
             return vec![no_match(&typed, None, on(move |(), _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.filter.update(cx, |f, cx| f.set(String::new(), cx))); })).into_any_element()]
         }
-        vec![div().placed("all-hidden").px(px(12.)).py(px(6.)).num(SM).text_color(DIM).child("The matches are done (hidden).").into_any_element()]
+        vec![div().placed("all-hidden").px(px(12.)).py(px(6.)).body(SM).text_color(DIM).child("The matches are done (hidden).").into_any_element()]
     }
 }
 
@@ -222,6 +222,6 @@ impl Render for ChallengesWindow {
                 .child(chip_button("hide-done", s.hide_done).child(icon('\u{f00c}', XS)).child(format!("Done {done}")).tooltip(tip(if s.hide_done { "Show finished" } else { "Hide finished" })).on_click({ let (of, on) = (self.of.clone(), !s.hide_done); move |_, _, _| of.act(Do::HideDone(on)) })))
             .child(div().relative().flex().flex_col().flex_1().min_h_0()
                 .child(div().placed("list").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(rows)))
-            .child(div().flex_none().px(px(8.)).py(px(4.)).num(XS).text_color(DIM).child("Guide by CraniumCarnage"))
+            .child(div().flex_none().px(px(8.)).py(px(4.)).body(XS).text_color(DIM).child("Guide by CraniumCarnage"))
     }
 }

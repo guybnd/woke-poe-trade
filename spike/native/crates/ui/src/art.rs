@@ -12,8 +12,7 @@ static ROOT: OnceLock<PathBuf> = OnceLock::new();
 static LOADED: LazyLock<Mutex<HashMap<String, Option<Arc<RenderImage>>>>> = LazyLock::new(Default::default);
 
 pub fn set_root(dir: PathBuf) {
-    // Whatever was asked for before there was a folder counts as missing no longer.
-    if ROOT.set(dir).is_ok() { LOADED.lock().anyway().clear() }
+    let _ = ROOT.set(dir);
 }
 
 /// Decodes on first use and keeps it; `None` for a missing or broken file.
@@ -21,7 +20,9 @@ pub fn image(path: &str) -> Option<Arc<RenderImage>> {
     if let Some(known) = LOADED.lock().anyway().get(path) {
         return known.clone();
     }
-    let loaded = ROOT.get().and_then(|r| std::fs::read(r.join("images").join(path)).ok()).and_then(|b| decode(&b));
+    // Asked for before there is a folder: not missing, only early, so nothing is remembered.
+    let root = ROOT.get()?;
+    let loaded = std::fs::read(root.join("images").join(path)).ok().and_then(|b| decode(&b));
     LOADED.lock().anyway().insert(path.into(), loaded.clone());
     loaded
 }
