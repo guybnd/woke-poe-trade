@@ -317,3 +317,10 @@ fn the_first_read_says_where_it_stands() {
     let broke = at(json!({ "error": { "kind": "failed", "message": "It didn't answer.", "retryAt": null } }));
     assert!(said(&broke, Some(true)).starts_with("It didn't answer|"));
 }
+
+#[test]
+fn dump_tabs_start_out() {
+    use woke_net_worth::poe2::is_dump;
+    for t in ["Dump", "dump 2", "My Dumps", "maps-dump", "~b/o 14 exalted", "~price 1 divine"] { assert!(is_dump(t), "{t}") }
+    for t in ["Money", "Trumpdumbs", "", "Sump", "~pricey"] { assert!(!is_dump(t), "{t}") }
+}

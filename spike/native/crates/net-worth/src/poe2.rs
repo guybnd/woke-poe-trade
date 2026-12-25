@@ -131,7 +131,7 @@ pub struct Status {
 pub struct Choice { #[serde(deserialize_with = "soft")] pub out: Vec<String>, #[serde(deserialize_with = "soft")] pub known: Vec<String> }
 impl Choice {
     /// One that wasn't there yet goes by its name.
-    pub fn leaves_out(&self, tab: &str) -> bool { if self.known.iter().any(|k| k == tab) { self.out.iter().any(|o| o == tab) } else { prices_all(tab) } }
+    pub fn leaves_out(&self, tab: &str) -> bool { if self.known.iter().any(|k| k == tab) { self.out.iter().any(|o| o == tab) } else { is_dump(tab) } }
     pub fn turned(&self, tab: &str, on: bool) -> Choice {
         let mut c = self.clone();
         c.out.retain(|o| o != tab);
@@ -144,6 +144,10 @@ impl Choice {
 pub fn prices_all(tab: &str) -> bool {
     let t = tab.trim_start().to_ascii_lowercase();
     t.starts_with('$') || ["~price", "~b/o"].iter().any(|p| t.strip_prefix(p).is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')))
+}
+/// A tab you throw things in, by its name: they start out of the count.
+pub fn is_dump(tab: &str) -> bool {
+    prices_all(tab) || tab.split(|c: char| !c.is_alphanumeric()).any(|w| w.to_ascii_lowercase().starts_with("dump"))
 }
 /// That price.
 pub fn tab_price(tab: &str) -> Option<Price> {
@@ -227,7 +231,7 @@ impl Sync {
             // Most sit in the same tab as the one before.
             if !tabs.contains_key(h.tab()) {
                 let picked = self.choice.as_ref().and_then(Option::as_ref);
-                tabs.insert(h.tab().into(), StashTab { name: h.tab().into(), on: picked.map_or(!prices_all(h.tab()) || self.choice.is_none(), |c| !c.leaves_out(h.tab())), new: picked.is_some_and(|c| !c.known.iter().any(|k| k == h.tab())), ..StashTab::default() });
+                tabs.insert(h.tab().into(), StashTab { name: h.tab().into(), on: picked.map_or(!is_dump(h.tab()) || self.choice.is_none(), |c| !c.leaves_out(h.tab())), new: picked.is_some_and(|c| !c.known.iter().any(|k| k == h.tab())), ..StashTab::default() });
             }
             let t = &mut tabs[h.tab()];
             t.items += 1;
