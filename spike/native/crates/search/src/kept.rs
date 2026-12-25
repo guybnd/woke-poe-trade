@@ -2,6 +2,7 @@
 //! items": the Regex library's, Atlas strategies' and Path of Building's builds.
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
+use woke_base::sync::Anyway;
 use woke_base::text::trim;
 use woke_pob::Pob;
 use woke_search_rows::saved::{Keeps, Saved};
@@ -75,12 +76,12 @@ impl Keeps for Builds {
         // Each game's own folder: the other's lies apart.
         let here = if cx.poe2 { "poe2" } else { "poe1" };
         let dir = text(if w["fieldsGame"].as_str().unwrap_or("poe1") == here { &w } else { &w["byGame"][here] }, "buildsDir").to_string();
-        if self.last.lock().unwrap().as_ref().is_some_and(|(at, d, _)| *d == dir && (0.0..FRESH).contains(&(cx.now - at))) { return }
-        if let Some(Ok(mut v)) = self.pob.answer("pob-list", &json!({ "dir": dir })) { *self.last.lock().unwrap() = Some((cx.now, dir, v["builds"].take())) }
+        if self.last.lock().anyway().as_ref().is_some_and(|(at, d, _)| *d == dir && (0.0..FRESH).contains(&(cx.now - at))) { return }
+        if let Some(Ok(mut v)) = self.pob.answer("pob-list", &json!({ "dir": dir })) { *self.last.lock().anyway() = Some((cx.now, dir, v["builds"].take())) }
     }
     fn kept(&self, cx: &Cx) -> Vec<Saved> {
         if !(cx.on)(BUILDS) { return vec![] }
-        self.last.lock().unwrap().as_ref().map_or(vec![], |l| list(&l.2).map(build).collect())
+        self.last.lock().anyway().as_ref().map_or(vec![], |l| list(&l.2).map(build).collect())
     }
 }
 /// One of `pob-list`'s.
