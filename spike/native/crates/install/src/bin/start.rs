@@ -45,7 +45,7 @@ fn mend(local: &std::path::Path) -> Result<(), String> {
     loop {
         let done = win::before::turn(&who, 5000).ok_or_else(|| "A setup of it is at work".to_string()).and_then(|_turn| win::before::mend(&who, local));
         match done {
-            Ok(moved) => { println!("{}", if moved { "Put back" } else { "Nothing was moved" }); return Ok(()) }
+            Ok(moved) => { println!("{}", if moved { "Put back" } else { "Nothing was moved" }); step_aside(&own); return Ok(()) }
             Err(e) if std::time::Instant::now() >= end => {
                 win::say(&who.name, &format!("Its files were being moved when this PC went off, and they couldn't be put back:\n{e}\n\nIt is tried again when you sign in to Windows the next time. Your settings and saved files are untouched."), false);
                 return Err(e)
@@ -54,6 +54,12 @@ fn mend(local: &std::path::Path) -> Result<(), String> {
             Err(_) => std::thread::sleep(std::time::Duration::from_secs(3)),
         }
     }
+}
+/// No program can delete its own file, but it may be moved: to where the next way back, or Windows, tidies up.
+#[cfg(windows)]
+fn step_aside(own: &std::path::Path) {
+    let dir = std::env::temp_dir().join(format!("woke-back-{}-{}", std::process::id(), woke_install::now_ms()));
+    let _ = std::fs::create_dir(&dir).and_then(|_| std::fs::rename(own, dir.join("done.exe")));
 }
 #[cfg(not(windows))]
 fn main() { eprintln!("Only on Windows") }

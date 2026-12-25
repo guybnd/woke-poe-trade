@@ -10,7 +10,7 @@ const KNOWN: &[(&str, &str, usize)] = &[
     ("install/src/win/mod.rs", "SHGetKnownFolderPath", 2), ("install/src/win/mod.rs", "FOLDERID_", 9),
     // ...and the Start menu and desktop, for shortcuts by its own name.
     ("install/src/win/place.rs", "FOLDERID_", 2),
-    // The app before this one, which a test build has not.
+    // The app before this one: a test build has a made-up one.
     ("install/src/win/before.rs", "FOLDERID_", 2),
     // These ask `pc()` first: the line has to be in the same function.
     ("app/src/paths.rs", "\"LOCALAPPDATA\"", 1),

@@ -102,7 +102,7 @@ build() {
   t=$native/target; at=$t/$W
   cd "$native"
   # The lock of each program is baked in: never one of an earlier build.
-  rm -f "$at"/release/woke-{app,start}.exe "$at"/debug/woke-start.exe "$at"/debug/examples/{fake-app,try-all,test-installer}.exe
+  rm -f "$at"/release/woke-{app,start}.exe "$at"/debug/woke-start.exe "$at"/debug/examples/{fake-app,fake-today,try-all,test-installer}.exe
 
   stage "the page and its pictures"
   (cd "$root/renderer" && node node_modules/vite/bin/vite.js build --logLevel error)
@@ -129,7 +129,7 @@ for (const l of require("fs").readFileSync(0, "utf8").split("\n")) { let m; try 
   cargo build --locked -p woke-install --bin woke-pack
   cp "$t/debug/woke-pack$exe" "$work/woke-pack$exe"
   cargo build --locked -p woke-install --features test-build --target $W --bins --examples
-  cp "$at/debug/woke-start.exe" "$at"/debug/examples/{fake-app,try-all,test-installer}.exe "$work/few/"
+  cp "$at/debug/woke-start.exe" "$at"/debug/examples/{fake-app,fake-today,try-all,test-installer}.exe "$work/few/"
   locked "$work"/few/*.exe
   export PACK="$work/woke-pack$exe"
 
@@ -143,6 +143,14 @@ for (const l of require("fs").readFileSync(0, "utf8").split("\n")) { let m; try 
   set=(--who "$here/test.json" --bin "$work/real" --page "$root/renderer/dist" --assets "$native/out/assets" --data "$root/renderer/public")
   "$here/build.sh" "${set[@]}" --version 1.0.10 --before 1.0.9 --out "$work/versions/1.0.10"
   "$here/build.sh" "${set[@]}" --version 1.0.11 --before 1.0.10 --app "$work/app-next.exe" --out "$work/versions/1.0.11"
+
+  stage "what moves in from the made-up today's app: the stand-in's two versions and the app"
+  set=(--who "$here/move.json" --out)
+  mkdir -p "$work/versions/move" "$work/q" "$work/r"; cp "$work"/few/{woke-start,fake-app}.exe "$work/q/"; echo made up > "$work/r/a.txt"
+  "$here/build.sh" "${set[@]}" "$work/versions/move/1.340.0" --version 1.340.0 --bin "$work/q" --app "$work/q/fake-app.exe" --page "$work/r"
+  "$here/build.sh" "${set[@]}" "$work/versions/move/1.341.0" --version 1.341.0 --before 1.340.0 --bin "$work/q" --app "$work/q/fake-app.exe" --page "$work/r"
+  "$here/build.sh" "${set[@]}" "$work/versions/move/1.342.0" --version 1.342.0 --before 1.341.0 --bin "$work/real" --app "$work/real/woke-app.exe" --page "$root/renderer/dist" --assets "$native/out/assets" --data "$root/renderer/public"
+  cp "$work/few/fake-today.exe" "$work/versions/move/"
 
   stage "the folder"
   "$here/one.sh" "$work/small" "$work/versions" "$work/few/test-installer.exe" "$work/done" "$(git -C "$root" rev-parse --short=9 HEAD)"

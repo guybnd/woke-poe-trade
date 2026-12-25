@@ -50,7 +50,9 @@ impl Identity {
         }
         // A test build takes the test app only: never the folders, updates or shortcuts of another.
         let here = |u: &str| u.starts_with("http://127.0.0.1:");
-        if woke_made_up::TEST && !(i.id == woke_made_up::ID && i.folder == woke_made_up::NAME && i.data == woke_made_up::NAME && i.was.is_empty() && i.over.is_none() && here(&i.latest) && here(&i.releases)) {
+        // The app before it is a made-up one too: its data is on the made-up PC (win/before.rs, `app_data`).
+        let made_up = |o: &Over| o.entry == woke_made_up::TODAY && o.cache == woke_made_up::UPDATER && o.data == "woke-poe-trade" && o.setup.starts_with("Woke-Native-Test-") && here(&o.feed) && here(&o.releases);
+        if woke_made_up::TEST && !(i.id == woke_made_up::ID && i.folder == woke_made_up::NAME && i.data == woke_made_up::NAME && i.was.is_empty() && i.over.as_ref().is_none_or(made_up) && here(&i.latest) && here(&i.releases)) {
             return Err(format!("{}: it doesn't take another app", woke_made_up::MARK));
         }
         // One for Wine has the real names, and nothing of the internet's.

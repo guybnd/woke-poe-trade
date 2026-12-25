@@ -11,7 +11,8 @@ impl App for It {
     fn tell(&self, what: &'static str, s: serde_json::Value) { say(&format!("{what} {s}")) }
     fn notify(&self, t: &str, b: &str) { say(&format!("notify {t}: {b}")) }
     fn log(&self, l: &str) { guard::log(l); say(&format!("log {l}")) }
-    fn app_data(&self) -> Option<std::path::PathBuf> { std::env::var_os("APPDATA").map(Into::into).filter(|_| woke_made_up::WINE) }
+    #[cfg(windows)]
+    fn app_data(&self) -> Option<std::path::PathBuf> { woke_install::win::before::app_data() }
     fn game_runs(&self) -> Option<bool> { Some(false) }
     fn in_use(&self) -> bool { false }
     fn unused_for(&self) -> Option<Duration> { Some(Duration::ZERO) }

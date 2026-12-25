@@ -7,13 +7,16 @@
 //!
 //! `test-installer.exe --clean` takes away what a run left that Windows itself cut off.
 //!
-//! `--only-real` leaves the stand-in app's round out: its checks are "not run" then.
+//! `--only-real` leaves the stand-in app's round out, and `--only-move` does only the
+//! moving over from a made-up "today's app" (`move`): the other checks are "not run" then.
 //!
 //! The results are in `out/test/<when>`, in the form of spike/native/tools/test.
 #[cfg(not(windows))]
 fn main() { eprintln!("Only on Windows") }
 #[cfg(windows)]
 mod feed;
+#[cfg(windows)]
+mod moving;
 #[cfg(windows)]
 mod pc;
 #[cfg(windows)]
@@ -75,6 +78,7 @@ mod it {
         (Installer, 2, "a link from its PoE 2 folder to another folder: it doesn't start, and nothing is written there"),
     ];
     const LOCKED: usize = 0;
+    pub fn plan() -> impl Iterator<Item = &'static (Part, u8, &'static str)> { PLAN.iter().chain(&super::moving::PLAN) }
 
     fn v(s: &str) -> Version { Version::read(s).unwrap() }
     fn code(s: std::io::Result<std::process::ExitStatus>) -> Option<i32> { s.ok().and_then(|s| s.code()) }
@@ -96,7 +100,7 @@ mod it {
                 let left = pc::clean();
                 return if left.is_empty() { println!("Nothing of the test app is left on this PC.") } else { println!("Still there:\n{}", left.join("\n")) };
             }
-            "" | "--only-real" => {}
+            "" | "--only-real" | "--only-move" => {}
             other => return println!("What is {other}? Start it without anything after its name."),
         }
         let here = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
@@ -118,7 +122,7 @@ mod it {
         // SAFETY: there is no other thread yet.
         for name in ["TEMP", "TMP"] { unsafe { std::env::set_var(name, &temp) } }
         println!("Looking whether these are the locked test builds");
-        if let Err(e) = locked(&here) {
+        if let Err(e) = locked(&here, arg(0) == "--only-move") {
             check(PLAN[LOCKED].0, 0, PLAN[LOCKED].2, false, &e);
             let _ = std::fs::remove_dir_all(&temp);
             report::end(Some(&format!("REFUSED before anything was installed: {e}")));
@@ -132,13 +136,22 @@ mod it {
         let before = before_after(&here, "before");
         if let Some(why) = before.as_ref().ok().and_then(|t| t.lines().find(|l| l.starts_with("STOP"))) { pc::over(Some(why)) }
 
-        if arg(0) != "--only-real" { small(&here) }
-        real(&here);
+        if arg(0).is_empty() { small(&here) }
+        let feed = serve(here.join("real"));
+        if arg(0) != "--only-move" {
+            real(&here, &feed);
+            let left = pc::clean();
+            if !left.is_empty() { pc::over(Some(&format!("the real app's round left something that can't be removed: {}", left.join(", ")))) }
+        }
+        super::moving::all(&here, &feed);
         stage("Taking everything away again");
         pc::keep_logs();
         let left = pc::clean();
-        check(Installer, 0, PLAN[22].2, left.is_empty(), &left.join(", "));
-        same(&here, &before);
+        let after = before_after(&here, "after");
+        // check.ps1 looks for itself: it goes by its own list.
+        let seen: Vec<&str> = after.as_ref().map(|t| t.lines().filter(|l| l.starts_with("STOP") || l.starts_with("LEFT")).collect()).unwrap_or_default();
+        check(Installer, 0, PLAN[22].2, left.is_empty() && seen.is_empty(), &format!("{} {}", left.join(", "), seen.join(", ")));
+        same(&before, &after);
         pc::over(None)
     }
 
@@ -147,15 +160,16 @@ mod it {
     fn find(all: &[u8], some: &[u8]) -> bool { !some.is_empty() && all.len() >= some.len() && (0..=all.len() - some.len()).any(|i| all[i] == some[0] && all[i..].starts_with(some)) }
     /// Every setup carries the pack that is looked at, whole; each program in the pack has the mark, and so
     /// has the starter that does setup's work; and all of it is for the test app's own id, folders and feed.
-    fn locked(here: &Path) -> Result<(), String> {
+    fn locked(here: &Path, only_move: bool) -> Result<(), String> {
         let at = report::dir().join("unpacked");
-        let done = (|| { for (folder, versions) in [("small", &SMALL[..]), ("real", &[OLD, NEW][..])] {
+        let done = (|| { for (folder, versions, own) in [("small", &SMALL[..], "test.json"), ("real", &[OLD, NEW][..], "test.json"), ("move", &super::moving::VERSIONS[..], "move/move.json")] {
+            if only_move && folder != "move" { continue }
             for version in versions {
                 let dir = here.join(folder).join(version);
                 let read = |f: &str| std::fs::read(dir.join(f)).map_err(|e| format!("{}: {e}", dir.join(f).display()));
                 let (list, m) = (read("native.json")?, Manifest::at(&dir)?);
                 if m.version != v(version) { return Err(format!("{} says it is {}", dir.display(), m.version)) }
-                let setup = read(&format!("Woke-Native-Test-{version}-setup.exe"))?;
+                let setup = read(&if folder == "move" { format!("Woke-Native-Test-Setup-{version}.exe") } else { format!("Woke-Native-Test-{version}-setup.exe") })?;
                 let into = at.join(version);
                 // Checks the bytes of every file against the list.
                 unpack(&m, &into, &[], &mut OnDisk(dir.join(&m.pack.name)), &Watch { stop: None, told: None }).map_err(|e| format!("{version}: {e}"))?;
@@ -163,7 +177,7 @@ mod it {
                 for (what, bytes) in [(m.exe.as_str(), &std::fs::read(into.join(&m.exe)).map_err(|e| e.to_string())?), ("woke-start.exe", &starter)] {
                     if !find(bytes, woke_made_up::MARK.as_bytes()) { return Err(format!("{version}: {what} isn't the locked test build")) }
                 }
-                let who = std::fs::read(here.join("test.json")).map_err(|e| format!("test.json: {e}"))?;
+                let who = std::fs::read(here.join(own)).map_err(|e| format!("{own}: {e}"))?;
                 // Refuses any app but the test one, and any feed but one on this PC.
                 Identity::read(&who)?;
                 let folder: Vec<u8> = format!(r"\Programs\{}", woke_made_up::NAME).encode_utf16().flat_map(u16::to_le_bytes).collect();
@@ -171,7 +185,9 @@ mod it {
                     if !find(&setup, bytes) { return Err(format!("the setup of {version} has another {what} than the one that was looked at")) }
                 }
             }
-        } Ok(()) })();
+        }
+        let today = std::fs::read(here.join(super::moving::TODAY)).map_err(|e| format!("{}: {e}", super::moving::TODAY))?;
+        if find(&today, woke_made_up::MARK.as_bytes()) { Ok(()) } else { Err(format!("{} isn't the locked test build", super::moving::TODAY)) } })();
         let _ = std::fs::remove_dir_all(&at);
         done
     }
@@ -195,15 +211,14 @@ mod it {
         if std::fs::metadata(&bad).is_ok_and(|m| m.len() > 0) { text += "NOT DONE\n" } else { let _ = std::fs::remove_file(&bad); }
         if ended == Some(0) && logs.join(format!("{when}.txt")).is_file() { Ok(text) } else { Err(format!("check.ps1 {when} didn't end well, see logs/check-{when}.log")) }
     }
-    fn same(here: &Path, before: &Result<String, String>) {
+    fn same(before: &Result<String, String>, after: &Result<String, String>) {
         let name = PLAN[23].2;
-        let after = before_after(here, "after");
-        match (before, &after) {
+        match (before, after) {
             (Err(e), _) | (_, Err(e)) => not_run(Installer, 0, name, e),
             (Ok(b), Ok(a)) => {
-                let lines = a.lines().filter(|l| l.contains(" lines in ")).collect::<String>();
-                if a.contains("CHANGED:") { check(Installer, 0, name, false, "see logs/check-after.log") }
-                else if a.contains("SAME: nothing outside the test app changed") && !b.contains("NOT DONE") && !a.contains("NOT DONE") { check(Installer, 0, name, true, &lines) }
+                let lines = a.lines().filter(|l| l.contains(" lines in ") || l.starts_with("OTHER PROGRAMS")).collect::<String>();
+                if a.lines().any(|l| l == "CHANGED:") { check(Installer, 0, name, false, "see logs/check-after.log") }
+                else if a.contains("SAME: ") && !b.contains("NOT DONE") && !a.contains("NOT DONE") { check(Installer, 0, name, true, &lines) }
                 else { not_run(Installer, 0, name, "some files couldn't be read, so they couldn't be compared; the others are the same. See logs/check-after.log and check-after-errors.log") }
             }
         }
@@ -247,11 +262,11 @@ mod it {
 
     /// Each step ends the round when the next one makes no sense without it; what
     /// is left of the plan is "not run" then.
-    fn real(here: &Path) { if let Err(e) = steps(here) { say(&format!("The rest with the real app can't be tried: {e}")) } }
+    fn real(here: &Path, feed: &Arc<Server>) { if let Err(e) = steps(here, feed) { say(&format!("The rest with the real app can't be tried: {e}")) } }
 
     /// The setting this test changes, one for each game.
-    const LEVELS: [(u8, u64); 2] = [(1, 71), (2, 79)];
-    fn level(data: &Path, game: u8) -> Option<u64> {
+    pub const LEVELS: [(u8, u64); 2] = [(1, 71), (2, 79)];
+    pub fn level(data: &Path, game: u8) -> Option<u64> {
         let all: Value = serde_json::from_slice(&std::fs::read(data.join("apt-data/config.json")).ok()?).ok()?;
         let w = all["widgets"].as_array()?.iter().find(|w| w["wmType"] == "woke-loot-filter")?;
         let own = if game == 2 { "poe2" } else { "poe1" };
@@ -264,13 +279,12 @@ mod it {
         text.lines().rev().find(|l| l.contains("[Updater]") && l.contains("waiting")).map(String::from)
     }
 
-    fn steps(here: &Path) -> Got {
+    fn steps(here: &Path, feed: &Arc<Server>) -> Got {
         let from = here.join("real");
         let who = Identity::read(&std::fs::read(here.join("test.json")).map_err(|e| e.to_string())?)?;
         let folders = woke_made_up::pc().unwrap();
         let (root, data) = (Root(folders.program.clone()), folders.data.clone());
         let app = App::new(&data);
-        let feed: Arc<Server> = serve(from.clone());
         *feed.newest.lock().unwrap() = OLD.into();
         let entry = |name: &str| win::place::text(HKEY_CURRENT_USER, &format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{}", who.id), name);
         let run_entry = || win::place::text(HKEY_CURRENT_USER, RUN, &who.id);

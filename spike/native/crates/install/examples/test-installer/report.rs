@@ -1,6 +1,6 @@
 //! What was found, in the form of spike/native/tools/test (`results.json`, `summary.md`),
 //! written again after every check: a run that is cut off leaves what it had.
-use crate::it::PLAN;
+use crate::it::plan;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -9,18 +9,18 @@ use std::time::Instant;
 pub type Got = Result<(), String>;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Part { Installer, Updates, Previous, Startup }
+pub enum Part { Installer, Updates, Previous, Startup, Moving }
 impl Part {
-    const ALL: [Part; 4] = [Part::Installer, Part::Updates, Part::Previous, Part::Startup];
-    fn id(self) -> &'static str { match self { Part::Installer => "installer", Part::Updates => "updates", Part::Previous => "previous-version", Part::Startup => "start-with-windows" } }
-    fn row(self) -> &'static str { match self { Part::Installer => "Installer", Part::Updates => "Updates", Part::Previous => "Previous version", Part::Startup => "Start with Windows" } }
+    const ALL: [Part; 5] = [Part::Installer, Part::Updates, Part::Previous, Part::Startup, Part::Moving];
+    fn id(self) -> &'static str { match self { Part::Installer => "installer", Part::Updates => "updates", Part::Previous => "previous-version", Part::Startup => "start-with-windows", Part::Moving => "moving-over" } }
+    fn row(self) -> &'static str { match self { Part::Installer => "Installer", Part::Updates => "Updates", Part::Previous => "Previous version", Part::Startup => "Start with Windows", Part::Moving => "Moving from today's app" } }
     pub fn named(id: &str) -> Option<Part> { Self::ALL.into_iter().find(|p| p.id() == id) }
 }
 
 /// `ok`: None is "not run". `game`: 0 for both.
 struct Check { part: Part, game: u8, name: String, ok: Option<bool>, saw: String }
 struct Shot { part: Part, game: u8, file: String, what: String }
-struct Run { dir: PathBuf, build: String, started: String, clock: Instant, spent: [f32; 4], last: Instant, checks: Vec<Check>, shots: Vec<Shot>, ended: Option<String>, stopped: Option<String> }
+struct Run { dir: PathBuf, build: String, started: String, clock: Instant, spent: [f32; 5], last: Instant, checks: Vec<Check>, shots: Vec<Shot>, ended: Option<String>, stopped: Option<String> }
 static RUN: Mutex<Option<Run>> = Mutex::new(None);
 fn with<T>(f: impl FnOnce(&mut Run) -> T) -> T { f(RUN.lock().unwrap_or_else(|e| e.into_inner()).as_mut().expect("begun")) }
 
@@ -39,7 +39,7 @@ pub fn begin(here: &Path) {
     for d in ["logs", "pictures"] { if let Err(e) = std::fs::create_dir_all(dir.join(d)) { println!("REFUSED: {} can't be made: {e}\nNothing was installed or changed.", dir.display()); std::process::exit(2) } }
     let build = std::fs::read_to_string(here.join("build.txt")).unwrap_or_else(|_| "unknown".into()).trim().to_string();
     println!("{}\nBuild {build}\nResults go to {}\n", woke_install::win::system(), dir.display());
-    *RUN.lock().unwrap() = Some(Run { dir, build, started, clock: Instant::now(), spent: [0.; 4], last: Instant::now(), checks: vec![], shots: vec![], ended: None, stopped: None });
+    *RUN.lock().unwrap() = Some(Run { dir, build, started, clock: Instant::now(), spent: [0.; 5], last: Instant::now(), checks: vec![], shots: vec![], ended: None, stopped: None });
     with(write);
 }
 
@@ -82,7 +82,7 @@ fn verdict(all: &[&Check], stopped: bool) -> (&'static str, String) {
 
 fn write(r: &mut Run) {
     let (system, stopped) = (woke_install::win::system(), r.stopped.is_some() || r.ended.is_none());
-    let missing: Vec<Check> = PLAN.iter().filter(|(p, g, n)| !r.checks.iter().any(|c| c.part == *p && c.game == *g && c.name == *n)).map(|(p, g, n)| Check { part: *p, game: *g, name: n.to_string(), ok: None, saw: "it wasn't reached".into() }).collect();
+    let missing: Vec<Check> = plan().filter(|(p, g, n)| !r.checks.iter().any(|c| c.part == *p && c.game == *g && c.name == *n)).map(|(p, g, n)| Check { part: *p, game: *g, name: n.to_string(), ok: None, saw: "it wasn't reached".into() }).collect();
     let all: Vec<&Check> = r.checks.iter().chain(&missing).collect();
     let (mut results, mut table) = (vec![], String::new());
     for p in Part::ALL {
@@ -97,7 +97,7 @@ fn write(r: &mut Run) {
     }
     let whole = json!({ "build": r.build, "windows": system, "started": r.started, "ended": r.ended, "stopped": r.stopped, "results": results });
     let _ = std::fs::write(r.dir.join("results.json"), serde_json::to_vec_pretty(&whole).unwrap_or_default());
-    let mut text = format!("# Installer, updates, previous version and start with Windows\n\nBuild {}, started {}, {}.\n\n", r.build, r.started, match (&r.ended, &r.stopped) { (_, Some(w)) => format!("STOPPED: {w}"), (None, None) => "NOT ENDED: it was cut off".into(), (Some(e), None) => format!("ended {e}, {} minutes", (r.clock.elapsed().as_secs_f32() / 6.).round() / 10.) });
+    let mut text = format!("# Installer, updates, previous version, start with Windows and moving from today's app\n\nBuild {}, started {}, {}.\n\n", r.build, r.started, match (&r.ended, &r.stopped) { (_, Some(w)) => format!("STOPPED: {w}"), (None, None) => "NOT ENDED: it was cut off".into(), (Some(e), None) => format!("ended {e}, {} minutes", (r.clock.elapsed().as_secs_f32() / 6.).round() / 10.) });
     text += &format!("| Part | Game | Result | Seconds | Checks | Why |\n|---|---|---|---|---|---|\n{table}");
     let open: Vec<_> = all.iter().filter(|c| c.ok != Some(true)).collect();
     if !open.is_empty() { text += "\n## Not passed\n\n"; for c in open { text += &format!("- {}: {} ({}){}\n", if c.ok.is_none() { "not run" } else { "FAIL" }, c.name, c.part.row(), if c.saw.is_empty() { String::new() } else { format!(": {}", c.saw) }) } }
@@ -124,6 +124,6 @@ pub fn end(stopped: Option<&str>) -> i32 {
         write(r);
         println!("\n{}\n", std::fs::read_to_string(r.dir.join("summary.md")).unwrap_or_default());
         println!("All of it: {}", r.dir.join("summary.md").display());
-        if stopped.is_some() || r.checks.iter().any(|c| c.ok == Some(false)) { 1 } else if r.checks.iter().any(|c| c.ok.is_none()) || PLAN.iter().any(|(p, g, n)| !r.checks.iter().any(|c| c.part == *p && c.game == *g && c.name == *n)) { 3 } else { 0 }
+        if stopped.is_some() || r.checks.iter().any(|c| c.ok == Some(false)) { 1 } else if r.checks.iter().any(|c| c.ok.is_none()) || plan().any(|(p, g, n)| !r.checks.iter().any(|c| c.part == *p && c.game == *g && c.name == *n)) { 3 } else { 0 }
     })
 }

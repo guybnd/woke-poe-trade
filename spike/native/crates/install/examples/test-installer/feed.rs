@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[derive(Default)]
-pub struct Server { pub newest: Mutex<String>, pub off: AtomicBool, pub slow: AtomicBool, pub sent: AtomicU64 }
+pub struct Server { /** The one that moves in from the made-up "today's app", and to how many of 100 it is given. */ pub moves: Mutex<(String, u32)>, pub newest: Mutex<String>, pub off: AtomicBool, pub slow: AtomicBool, pub sent: AtomicU64 }
 pub fn serve(from: PathBuf) -> Arc<Server> {
     let s = Arc::new(Server::default());
     let l = TcpListener::bind("127.0.0.1:8765").expect("port 8765 is in use");
@@ -27,6 +27,17 @@ fn one(s: &Server, from: &Path, mut c: TcpStream) -> Option<()> {
         if let Some(v) = line.to_ascii_lowercase().strip_prefix("range: bytes=") { let (a, b) = v.trim().split_once('-')?; range = Some((a.parse::<u64>().ok()?, b.parse::<u64>().ok()? + 1)) }
     }
     if s.off.load(Relaxed) { return None }
+    let (moves, share) = s.moves.lock().unwrap().clone();
+    // `move/`: the list that today's app reads, and what it names lies beside it.
+    let path = match path.strip_prefix("move/") {
+        Some("latest.yml") => {
+            let text = std::fs::read_to_string(from.join("../move").join(&moves).join("latest.yml")).ok()?.replace("stagingPercentage: 0", &format!("stagingPercentage: {share}"));
+            return write!(c, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len()).ok()
+        }
+        Some(f) if !f.contains('/') => format!("../move/{moves}/{f}"),
+        Some(f) => format!("../move/{f}"),
+        None => path,
+    };
     let Ok(mut f) = std::fs::File::open(from.join(&path)) else { return write!(c, "HTTP/1.1 404 No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").ok() };
     let all = f.metadata().ok()?.len();
     let (a, b) = range.unwrap_or((0, all));
