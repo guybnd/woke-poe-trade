@@ -5086,7 +5086,7 @@ impl Window {
             .push(Some(TooltipRequest {
                 id,
                 tooltip,
-                drawn: self.drawn_now(),
+                drawn: self.tooltip_drawn_now(),
             }));
         id
     }

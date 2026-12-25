@@ -130,7 +130,7 @@ impl<'a> Row<'a> {
         }
     }
     fn added(m: &'a AddedMod) -> Row<'a> {
-        Row { min: m.min, max: m.max, ..Row::new(&m.trade_id, m.disabled) }
+        Row { min: m.min, max: m.max, option: m.option, ..Row::new(&m.trade_id, m.disabled) }
     }
     fn all(&self) -> Vec<Value> {
         self.ids.iter().map(|id| self.filter(id)).collect()

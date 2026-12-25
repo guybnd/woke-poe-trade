@@ -34,14 +34,15 @@ fn compare(game: Game, name: &str) {
     let public = native.join("../../renderer/public");
     let data = GameData::load(&public, game).expect("game data");
     let pools = data.is_poe2().then(|| Pools::load(&public.join("data")).expect("pools"));
+    // Today's lists were kept before the choices of a stat ("Legacy of Ruby") and the Bloodvials' mods were in them.
     let (mut lists, mut wrong) = (0, 0);
-    let whole = [Index::new(&data, false), Index::new(&data, true)];
+    let whole = [false, true].map(|map| Index::of(data.stats("", &[]), map));
     for g in saved::lines(&native.join(format!("goldens/price/{name}.ndjson.gz"))) {
         let item = saved::read(&data, &g).expect("item");
         let map = item.category == Some(ItemCategory::Map);
         assert_eq!(json!(map), g["map"]);
         let ix = &whole[map as usize];
-        let gear = if data.is_poe2() && !map { Gear::new(&data, &item, pools.as_ref()) } else { Gear::default() };
+        let gear = if data.is_poe2() && !map { Gear::new(&data, &item, pools.as_ref(), None) } else { Gear::default() };
         for a in g["asked"].as_array().unwrap() {
             let q = a["q"].as_str().unwrap();
             let mut check = |what: &str, mine: Value, today: &Value| {

@@ -8,6 +8,7 @@ use woke_price::look::order::{AffixSide, Line, SideSlots};
 use woke_price::look::tiles::{self, Cell, Paint};
 use woke_price::*;
 use woke_ui::look;
+use woke_ui::parts::choose;
 use woke_ui::theme::*;
 use woke_ui::widgets::{separator, tip};
 
@@ -213,15 +214,15 @@ impl Panel {
     pub(crate) fn searches(&self) -> Vec<&'static str> { self.presets.presets.iter().map(|p| p.id).collect() }
     fn search_tabs(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let ids = self.searches();
-        (ids.len() > 1).then(|| strip(ids.into_iter().map(|id| {
+        (ids.len() > 1).then(|| choose::switch_frame().children(ids.into_iter().enumerate().map(|(i, id)| {
             let (word, help) = match id {
                 "filters.preset_pseudo" => ("Pseudo", "Search by its mods and totals"),
                 "filters.preset_base_item" => ("Base item", "Search it as a base to craft on: this base and item level"),
                 "filters.preset_bulk" => ("Bulk", "Search it as one of many: its kind and tier, not its mods"),
                 area => (area, ""),
             };
-            segment(word, self.presets.active == id).when(!help.is_empty(), |d| d.tooltip(tip(help))).on_click(cx.listener(move |this, _, _, cx| this.switch_preset(id, cx)))
-        }).collect()))
+            choose::switch_part(div().placed(word), i == 0, self.presets.active == id).child(word).when(!help.is_empty(), |d| d.tooltip(tip(help))).on_click(cx.listener(move |this, _, _, cx| this.switch_preset(id, cx)))
+        })).into_any_element())
     }
 
     /// Base, Any, Near, Top and By value for every ticked mod (PoE 1).
@@ -258,9 +259,9 @@ impl Panel {
 
 fn segment(word: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
     div().placed(word).h(look::tall(22.)).flex().items_center().px(px(12.)).label(MD).cursor_pointer()
-        .map(|d| if on { d.bg(vertical(c(0xe8c470), c(0xa8792a))).text_color(c(0x1a1209)) } else { d.text_color(DIM).hover(|s| s.text_color(FG)) }).child(word)
+        .map(|d| if on { d.bg(vertical(c(0xe8c470), c(0xa8792a))).text_color(c(0x1a1209)) } else { d.bg(vertical(c(0x211a12), c(0x16110c))).text_color(c(0x8f897e)).hover(|s| s.text_color(c(0xe8dcc0))) }).child(word)
 }
-/// Joined buttons, one lit.
+/// Joined buttons that set every ticked mod, the one they all have lit (poe-mode.css, `[data-roll-presets]`).
 fn strip(options: Vec<gpui::Stateful<gpui::Div>>) -> AnyElement {
     div().flex().flex_none().h(look::tall(24.)).rounded(px(2.)).border_1().border_color(c(0x3a2c18)).bg(c(0x0f0b07)).overflow_hidden()
         .children(options.into_iter().enumerate().map(|(i, o)| o.when(i > 0, |d| d.border_l_1().border_color(c(0x2a2014))))).into_any_element()
