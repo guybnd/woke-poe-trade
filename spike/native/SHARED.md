@@ -133,8 +133,13 @@ impl Body for TradesWindow {
   makes the page stop that tool: its component isn't even made. What the page does
   for it elsewhere (a recorder in the background) stops by `drawnNatively(kind)`,
   which you put there.
-- **To see it**: copy `crates/window/examples/window.rs`. It draws the real frame
-  on Linux with no display, in both games' looks, and works it by mouse and keys.
+- **To check it**: `crates/window/examples/stage/mod.rs` runs your real window on Linux
+  with no display, in both games' looks: clicks, drags, keys, and pictures of it. Use it
+  from an example of your own (`#[path = "../../window/examples/stage/mod.rs"] mod stage;`,
+  as `crates/window/examples/window.rs` does). Every port has one.
+- **The gear** goes to the tool's page in Settings. A tool whose window had none
+  (`readonly` in its Widget.vue) says `const SETTINGS: bool = false`. The "?" is always
+  there: `Head::keys` are the lines in it.
 
 Controls are in `crates/ui/src/parts`: `popup` (menus), `choose` (dropdown,
 segmented buttons, a box that suggests names, a number box), `search`, `slider`,
@@ -143,19 +148,38 @@ moments and levels), `strip` (a stretch of time as blocks with marks), `tiles` (
 numbers: a grid of boxes, or a row of `cells`), `bars` (share, progress, pace, whisker), `chart`
 (the one line chart, prices and levels: older lines behind, marks with words, dates under
 it, a hover you write; `woke_panel::chart::patches` gives it the game's patches), `blocks`
-(rows of bars made of blocks, with hover), `zoomable` (a picture that fits or shows at its
+(rows of bars made of blocks, with hover), `item` (an item by name: picture, tooltip, menu), `item_text` (a whisper's text to its
+item), `price` (numbers with their coins), `zoomable` (a picture that fits or shows at its
 real size), `draw` (the strokes under all lines), `fit` (draws once it knows its width), `help` (the "?"), `in_sight` (rows
 made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
 switch, key caps). `parts::look` has the colours. A new one is a file beside them. A picture of the
 number ones: `cargo run -p woke-ui --example charts -- out/assets out.png`; of the chart,
 blocks and picture, with the mouse on them: `--example controls -- out/assets <folder>`.
 
-## 3. The dock
+## 3. The dock (ready)
 
-`dock::play::Tool` stays the shape of an icon with its card. It gets methods
-with a default body, none changes: a wheel notch, a message closed by the
-player, a card held open by a key. What is new is that a tool is handed in from
-outside (`Play::add`). A `Tool` only reads the feature's state and asks it.
+An icon over the game with its card is a `woke_dock::play::Tool`. A tool of your crate
+is handed in by one line in `crates/app/src/features.rs`, `icons`:
+
+```rust
+if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesIcon(h))), cx) }
+```
+
+- `id` is one of `row::ORDER`. From then on the page's icon of that name counts for
+  nothing, in both games. `make` runs again when the game changes, so nothing is kept in a
+  tool that must last: a `Tool` only reads the feature's state (`h.state()`: none while it
+  is off, so `Look::show` is false) and asks it (`h.act(..)`).
+- `look` says what the icon shows, `card` draws under its title with `Ink` (`ink.px`,
+  `row`, `button`, `chip`, `keys`, `wheel`, `help`: sized for a pinned card too).
+- `changed` runs when the feature's state is another, and once when it's made: put up lines
+  (`w.peek_as(id, key, text, ms)`, `w.unpeek`), or hold the card for a key (`w.hold(id)`,
+  the same key lets go). Compare with what you had, so an old line doesn't come back.
+- `held` hears that its card is held open, by a click or a key, or let go, whoever did it;
+  `World::held` has it for `look` and `card`. `lines` hears which of its lines are still
+  up: one the player closed, or whose time is over, is gone.
+- The wheel over the icon (`Look::wheel`) or a card (`ink.steps`) comes as `act("wheel", "1")`,
+  a click while you play (`Look::game_click`) as `"game-click"`, a part of the card under
+  the name you gave it.
 
 ## 4. Controls (crates/ui)
 

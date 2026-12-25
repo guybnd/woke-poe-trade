@@ -7472,6 +7472,7 @@ name = "woke-dock"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "futures",
  "gpui",
  "gpui_platform",
  "gpui_renderer_wgpu",

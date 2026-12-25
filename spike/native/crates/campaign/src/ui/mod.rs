@@ -6,7 +6,7 @@ pub mod timer;
 
 use crate::words::{clock, delta};
 use gpui::{App, Div, ElementId, Entity, Rgba, SharedString, Stateful, Window, div, prelude::*, px};
-use woke_ui::look::{row_height, tall, wide};
+use woke_ui::look::{row_height, tall, wide, widened};
 use woke_ui::parts::On;
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;

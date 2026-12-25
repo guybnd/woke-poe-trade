@@ -95,6 +95,12 @@ impl Settings {
     /// False for a tool this game doesn't have.
     pub fn module_on(&self, id: &str) -> bool { module_on(self.book(), &self.value, id) }
     pub fn widget_on(&self, kind: &str) -> bool { if kind == NET_WORTH { self.reader } else { is_on(self.game, &self.value, kind) } }
+    /// The module that tool is in, if this game has one.
+    pub fn switch_on(&mut self, kind: &str) {
+        if self.widget_on(kind) { return }
+        let of = self.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).map(|m| m.id.to_string());
+        if let Some(id) = of { self.set_module(&id, true) }
+    }
     pub fn set_module(&mut self, id: &str, on: bool) {
         let woke = &mut self.value["woke"];
         if woke.is_null() { *woke = json!({ "setupDone": false, "version": 5, "off": [] }) }

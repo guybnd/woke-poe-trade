@@ -45,7 +45,7 @@ impl EventEmitter<Say> for TimerWindow {}
 impl Focusable for TimerWindow { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
 impl Body for TimerWindow {
     const KIND: &'static str = TIMER;
-    fn spec(_: bool) -> Spec { Spec { title: "Run timer", width: 336., tall: Tall::Fits(0.6), least: (300., 220.), ..Spec::default() } }
+    fn spec(_: bool) -> Spec { Spec { title: "Run timer", width: 336. * widened(), tall: Tall::Fits(0.6), least: (300. * widened(), 220.), ..Spec::default() } }
     fn first(_: bool) -> Value { json!({ "wmTitle": "Run timer", "anchor": { "pos": "tc", "x": 50, "y": 1 }, "autoStart": true, "charName": "", "subSplits": true, "hotkeyPause": null, "hotkeySplits": null }) }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let Some(s) = self.now() else { return Head::default() };

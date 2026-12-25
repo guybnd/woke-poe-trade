@@ -28,8 +28,8 @@ export function createWindowManager () {
   const widgets = computed(() => AppConfig().widgets)
   const byId = (wmId: number) => widgets.value.find(w => w.wmId === wmId)!
 
-  // One like Settings, that has the overlay to itself while it's open.
-  const exclusive = computed(() => widgets.value.find(w => w.wmZorder === 'exclusive' && isOpen(w)))
+  // One like Settings, that has the overlay to itself while it's open. One the native app draws lies among its own.
+  const exclusive = computed(() => widgets.value.find(w => w.wmZorder === 'exclusive' && isOpen(w) && !windowIsNative(w.wmType)))
   // Always one: the menu has a place in the order.
   const highest = computed(() => widgets.value.reduce<Widget | undefined>((top, w) =>
     typeof w.wmZorder === 'number' && (!top || w.wmZorder > (top.wmZorder as number)) ? w : top, undefined)!)
