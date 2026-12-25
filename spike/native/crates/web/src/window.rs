@@ -63,6 +63,8 @@ thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
     /// The timer of a window that went while its browser was being made.
     static GIVE_UP: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How often it still tries to stand in its frame.
+    static AGAINS: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
     /// The innermost call that failed, until `why` says it.
     static FAILED: RefCell<Option<String>> = const { RefCell::new(None) };
     static LOADS: RefCell<super::Loads> = const { RefCell::new(super::Loads { now: None, owed: false }) };
@@ -230,6 +232,7 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             page::active(wp.0 as u16 != WA_INACTIVE as u16);
             return unsafe { DefWindowProcW(window, msg, wp, lp) }
         }
+        WM_TIMER if wp.0 == AGAIN => fill_frame_again(window),
         WM_CLOSE => shut(),
         WM_DESTROY => {
             // With the window it is in, and nobody asked: its page is let go of here.
@@ -274,6 +277,18 @@ pub(crate) fn is_at_corner(window: HWND) -> bool {
     (own.left, own.top) == (corner.x, corner.y)
 }
 
+/// A timer of a window whose frame moved on through all of that: it goes there once that is over.
+const AGAIN: usize = 1;
+fn fill_frame_again(window: HWND) {
+    let mut r = RECT::default();
+    let _ = unsafe { GetClientRect(window, &mut r) };
+    let left = AGAINS.get();
+    AGAINS.set(left.saturating_sub(1));
+    let there = fill_frame(window, r.right, r.bottom);
+    if there || left == 0 { let _ = unsafe { KillTimer(Some(window), AGAIN) }; }
+    if !there && left == 0 { tell(Event::Uneasy("its window doesn't stand where its frame does".into())) }
+}
+
 fn obey(cmd: Cmd) {
     let Some((window, controller, view)) = with(|s| (s.window, s.controller.clone(), s.view.clone())) else { return };
     unsafe {
@@ -312,7 +327,7 @@ fn obey(cmd: Cmd) {
             Cmd::Picture(file) => page::picture(file),
             Cmd::Do(what) => what(),
             Cmd::Page(what) => on_page(what),
-            Cmd::Size(w, h) => if !fill_frame(window, w, h) { tell(Event::Uneasy("its window doesn't stand where its frame does".into())) },
+            Cmd::Size(w, h) => if !fill_frame(window, w, h) { AGAINS.set(20); SetTimer(Some(window), AGAIN, 100, None); },
             Cmd::Move([x, y, w, h]) => { let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE); }
         }
     }

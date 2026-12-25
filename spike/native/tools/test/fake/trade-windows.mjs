@@ -16,7 +16,7 @@ export default ({ game, how, say, where, gets }) => {
   const was = fs.existsSync(own) ? JSON.parse(fs.readFileSync(own, 'utf8')) : { sales: [], older: [], fold: false }
   let { sales, older, fold } = how === 'forgets' ? { sales: [], older: [], fold: false } : was
   let offers = [], read = fs.statSync(client).size, mouse = [5, 5], front = true, card = null, menu = null, note = null, tab = 'Offers', opened = null, up = null, typed = '', search = '', picker = false, field = null, clip = ''
-  let site = null, over = false, seen = 0, fresh = 0, total = null, latest = '', loud = 0, open = 0
+  let site = null, by = [0, 0, 0, 0], first = null, over = false, seen = 0, fresh = 0, total = null, latest = '', loud = 0, open = 0
   const keep = () => fs.writeFileSync(own, JSON.stringify({ sales, older, fold }))
   let origin = null
   // The browser for the page beside: it goes some time after its last use, the overlay open or not.
@@ -83,11 +83,11 @@ export default ({ game, how, say, where, gets }) => {
       if (note) put('note-undo', [x + 300, y + 460, 60, 24])
     }
     if (!front && opened === 'searches') {
-      const x = 20, y = 100, W = [x, y, site ? 1500 : 608, 500]
-      put('woke-trade-searches', W); put('close', [x + W[2] - 26, y + 4, 20, 20]); put('filter', [x + 10, y + 40, 580, 24])
+      const x = 20 + by[0], y = 100 + by[1], W = [x, y, site ? 1500 + by[2] : 608, 500 + (site ? by[3] : 0)]
+      put('woke-trade-searches', W); put('title', [x, y, W[2], 26]); put('close', [x + W[2] - 26, y + 4, 20, 20]); put('filter', [x + 10, y + 40, 580, 24])
       list.filter(e => `${e.name} ${e.url}`.toLowerCase().includes(search.toLowerCase())).forEach((e, i) => put(`saved-${e.id}`, [x + 190, y + 80 + i * 26, 400, 26], [e.name]))
       if (over) words.push(['The live search stopped. Open it again from the list.', [x + 200, y + 460, 300, 20]])
-      if (site) { put('beside', [x + 610, y + 30, 880, 460]); put('site-close', [x + 1460, y + 32, 20, 20]) }
+      if (site) { put('beside', [x + 610, y + 30, 880 + by[2], 460 + by[3]]); put('site-close', [x + 1460 + by[2], y + 32, 20, 20]); first ??= every('beside')[0] }
     }
     if (menu) {
       if (menu.of === 'live') { dock['menu trade-live'] = [860, 1100, 200, 60]; words.push(['Stop live search', [860, 1100, 200, 26]]) } else {
@@ -153,7 +153,7 @@ export default ({ game, how, say, where, gets }) => {
       const e = list.find(e => on(`saved-${e.id}`))
       if (e) { visit(e); return }
       if (on('filter')) field = 'filter'
-      else if (on('beside')) { if (how !== 'unseen-page' && !(how === 'under' && ups > 2) && !(how === 'too-small' && mouse[0] > every('beside')[0][0] + 600)) { field = 'page'; ask('/said?click') } }
+      else if (on('beside')) { if (how !== 'unseen-page' && !(how === 'under' && ups > 2) && !(how === 'too-small' && mouse[0] > first[0] + 600) && !(how === 'left-behind' && !inside(mouse, first))) { field = 'page'; ask('/said?click') } }
     }
     if (on('close', w)) { opened = null; note = null; return }
     if (front && !card) { if (how === 'in-the-way' && site) ask('/said?click'); else gets('click') }
@@ -171,6 +171,11 @@ export default ({ game, how, say, where, gets }) => {
         draw()
       }
       if (what === 'click') click()
+      if (what === 'drag' && opened === 'searches') {
+        const W = every('woke-trade-searches')[0], [dx, dy] = [n[2] - n[0], n[3] - n[1]]
+        mouse = n.slice(2)
+        if (inside(n, [W[0] + W[2] - 14, W[1] + W[3] - 14, 14, 14])) { by[2] += dx; by[3] += dy } else if (inside(n, every('title')[0])) { by[0] += dx; by[1] += dy }
+      }
       if (what === 'right') {
         if (inside(mouse, icons().includes('trade-live') && icon('trade-live'))) menu = { of: 'live' }
         else if (card && on('item')) menu = { of: 'item', x: mouse[0], y: mouse[1] }

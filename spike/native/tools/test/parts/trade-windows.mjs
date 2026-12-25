@@ -278,7 +278,7 @@ const under = part('site-ends-overlay-up', 180, "The tools' browser ends though 
   finds.check('and a click is the game\'s', /click/.test(got), got || 'it got nothing')
 }, { covers: [] })
 
-const signed = part('trade-site-alone', 80, "A saved search at the trade site shows its page beside the list, with no browser running before: the time from the click is in the results. Only the trade site's own browser starts for it, the page fills its pane, and a click reaches it.", 'The trade site itself: a page of this PC has its place, without a login.', async (p, finds, ctx, s) => {
+const signed = part('trade-site-alone', 80, "A saved search at the trade site shows its page beside the list, with no browser running before: the time from the click is in the results. Only the trade site's own browser starts for it, the page fills its pane, also when the window is dragged and made smaller, and a click reaches it.", 'The trade site itself: a page of this PC has its place, without a login.', async (p, finds, ctx, s) => {
   const said = s.site.said, pages = async () => { try { return (await p.pages()).filter(t => t.type === 'page').map(t => t.url) } catch { return [] } }
   await mustWindow(p, SEARCHES, 'trade searches')
   await sleep(3000)
@@ -297,15 +297,27 @@ const signed = part('trade-site-alone', 80, "A saved search at the trade site sh
   await p.click([x + w / 2, y + h * 0.6])
   finds.check('a click in it reaches it', await p.wait(() => said.includes('click'), 2000), show(said))
   // Too small, or beside its pane, it still has the middle.
-  const corner = async at => { said.length = 0; await p.click(at); return !!await p.wait(() => said.includes('click'), 2000) }
-  const corners = [await corner([x + 16, y + h * 0.08]), await corner([x + w - 16, y + h - 16])]
-  finds.check('and it fills its pane', corners.every(Boolean), `a click near its top left ${corners[0] ? 'reaches' : 'misses'} it, one near its bottom right ${corners[1] ? 'reaches' : 'misses'} it`)
+  const fills = async name => {
+    const [x, y, w, h] = p.inside(O, windowOf(p, SEARCHES), 'beside'), on = []
+    for (const at of [[x + 16, y + h * 0.1], [x + w - 24, y + h - 24]]) { said.length = 0; await p.click(at); on.push(!!await p.wait(() => said.includes('click'), 2000)) }
+    finds.check(name, on.every(Boolean), `a click near its top left ${on[0] ? 'reaches' : 'misses'} it, one near its bottom right ${on[1] ? 'reaches' : 'misses'} it`)
+  }
+  await fills('and it fills its pane')
+  const was = windowOf(p, SEARCHES), now = await moveWindow(p, SEARCHES, was[0] + ctx.screen.w * 0.02, was[1] + ctx.screen.h * 0.1)
+  if (show(now) === show(was)) throw new NotReached("the window doesn't move")
+  await fills('it goes along with its window')
+  await p.act(`drag ${[now[0] + now[2] - 5, now[1] + now[3] - 5, now[0] + now[2] - 205, now[1] + now[3] - 105].map(Math.round).join(' ')}`)
+  await sleep(600)
+  if (windowOf(p, SEARCHES)[2] > now[2] - 100) throw new NotReached("the window doesn't get smaller by its corner")
+  await fills('and gets smaller with it')
+  await p.keep('trade-site-smaller')
   let times = 0
   for (; times < 3; times++) {
     if (!await p.overlay(false)) throw new NotReached("the overlay doesn't shut")
-    if (!await openWindow(p, SEARCHES, 'trade searches') || !await spot(p, SEARCHES, 'beside', 4000)) break
+    const at = await openWindow(p, SEARCHES, 'trade searches') && await spot(p, SEARCHES, 'beside', 4000)
+    if (!at) break
     said.length = 0
-    await p.click([x + w / 2, y + h * 0.6])
+    await p.click([at[0] + at[2] / 2, at[1] + at[3] * 0.6])
     if (!await p.wait(() => said.includes('click'), 2000)) break
   }
   finds.check('and so it does each time the overlay was shut and opened, three times', times === 3, `${times} times, then the page heard ${show(said)}`)

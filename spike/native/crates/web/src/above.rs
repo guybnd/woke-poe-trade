@@ -9,6 +9,7 @@
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, GetWindowRgn, PtInRegion, RGN_ERROR};
 use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::BOOL;
 
 fn hwnd(w: isize) -> HWND { HWND(w as _) }
 
@@ -42,8 +43,39 @@ pub fn told(window: isize, under: isize, [x, y, w, h]: [i32; 4]) -> String {
         let region = CreateRectRgn(0, 0, 0, 0);
         let cut = GetWindowRgn(hwnd(window), region) != RGN_ERROR && !PtInRegion(region, x + w / 2, y + h / 2).as_bool();
         let _ = DeleteObject(region.into());
-        format!("its middle is {who}{}; the browser window is {}, {} the overlay, at {},{} {}x{}", if cut { ", cut out of the browser window" } else { "" }, if IsWindowVisible(hwnd(window)).as_bool() { "shown" } else { "hidden" }, if is_over(window, under) { "over" } else { "under" }, r.left, r.top, r.right - r.left, r.bottom - r.top)
+        let astray = astray(hwnd(window)).map(|w| format!(", but {w}")).unwrap_or_default();
+        format!("its middle is {who}{}{astray}; the browser window is {}, {} the overlay, at {},{} {}x{}", if cut { ", cut out of the browser window" } else { "" }, if IsWindowVisible(hwnd(window)).as_bool() { "shown" } else { "hidden" }, if is_over(window, under) { "over" } else { "under" }, r.left, r.top, r.right - r.left, r.bottom - r.top)
     }
+}
+/// A window of a browser's in one of the frames of `sites` (woke_pages) that doesn't start at that frame's corner. Each
+/// is as large as its frame, so it was put where the frame had been: they are another thread's, or another program's.
+unsafe fn astray(window: HWND) -> Option<String> {
+    unsafe extern "system" fn each(w: HWND, all: LPARAM) -> BOOL {
+        unsafe { (*(all.0 as *mut Vec<HWND>)).push(w) }
+        true.into()
+    }
+    let inside = |w: HWND| {
+        let mut all: Vec<HWND> = vec![];
+        let _ = unsafe { EnumChildWindows(Some(w), Some(each), LPARAM(&raw mut all as isize)) };
+        all.retain(|w| unsafe { IsWindowVisible(*w) }.as_bool());
+        all
+    };
+    let name = |w: HWND| {
+        let mut name = [0u16; 64];
+        let n = unsafe { GetClassNameW(w, &mut name) }.max(0) as usize;
+        String::from_utf16_lossy(&name[..n])
+    };
+    let corner = |w: HWND| {
+        let mut r = RECT::default();
+        let _ = unsafe { GetWindowRect(w, &mut r) };
+        (r.left, r.top)
+    };
+    inside(window).into_iter().filter(|w| name(*w) == "woke-site").find_map(|frame| {
+        let at = corner(frame);
+        let w = inside(frame).into_iter().find(|w| corner(*w) != at)?;
+        let is = corner(w);
+        Some(format!("its {} stands {},{} from its frame's corner", name(w), is.0 - at.0, is.1 - at.1))
+    })
 }
 /// All of them, the last on top. Waits for none.
 pub fn lift(windows: &[isize]) {
