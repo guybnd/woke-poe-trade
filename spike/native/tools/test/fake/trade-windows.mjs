@@ -2,6 +2,7 @@
 // card and in a window, the sales log, an item's menu, and the saved searches with this PC's page beside them,
 // which it asks as a browser would. `how` has it do one thing wrong.
 import fs from 'node:fs'
+import http from 'node:http'
 import path from 'node:path'
 
 const kept = process.env.WOKE_NATIVE_KEPT, STEPS = ['Invite', 'Trade', 'Thanks']
@@ -19,7 +20,7 @@ export default ({ game, how, say, where, gets }) => {
   const keep = () => fs.writeFileSync(own, JSON.stringify({ sales, older, fold }))
   let origin = null
   // The browser for the page beside: it goes some time after its last use, the overlay open or not.
-  let browser = false, used = 0
+  let browser = false, used = 0, ups = 0
   const ENDS = (+process.env.WOKE_PAGE_ENDS || 300) * 1000
   setInterval(() => {
     if (!browser || site && how !== 'ends-under-it' || how === 'overlay-holds' && !front || how === 'browser-stays' || Date.now() - used < ENDS * (how === 'too-soon' ? 0.6 : 1)) return
@@ -102,6 +103,8 @@ export default ({ game, how, say, where, gets }) => {
     where(dock, {}, 'dock')
   }
 
+  /** What the browser's debug port lists. */
+  const debug = urls => new Promise(resolve => http.createServer((q, a) => a.end(JSON.stringify(urls.map(url => ({ type: 'page', url }))))).listen(+/port=(\d+)/.exec(process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS)[1], '127.0.0.1', resolve).unref())
   async function visit (e) {
     const url = new URL(e.url)
     // No browser for it in a start with saved answers.
@@ -110,6 +113,11 @@ export default ({ game, how, say, where, gets }) => {
     if (origin === 'gone') return tell()
     browser = true; used = Date.now()
     origin = url.origin
+    if (!site && how !== 'whole-page') say("tools: a window for sites opens, without today's page")
+    const alone = process.env.WOKE_TRADE_SITE === url.origin && how !== 'no-login'
+    if (!site && alone) say('the trade site in a tool: its browser is up after 300 ms, 60 of them for the engine')
+    if (!site && (!alone || how === 'two-browsers')) say('tools: its browser is up after 300 ms, 60 of them for the engine')
+    if (process.env.WOKE_TRADE_SITE) await debug([e.url, ...(how === 'two-browsers' ? ['about:blank'] : [])])
     site = { live: /\/live(\?|$)/.test(e.url) }
     total = null
     const page = await fetch(url).then(a => a.text())
@@ -145,14 +153,14 @@ export default ({ game, how, say, where, gets }) => {
       const e = list.find(e => on(`saved-${e.id}`))
       if (e) { visit(e); return }
       if (on('filter')) field = 'filter'
-      else if (on('beside')) { if (how !== 'unseen-page') { field = 'page'; ask('/said?click') } }
+      else if (on('beside')) { if (how !== 'unseen-page' && !(how === 'under' && ups > 2)) { field = 'page'; ask('/said?click') } }
     }
     if (on('close', w)) { opened = null; note = null; return }
     if (front && !card) { if (how === 'in-the-way' && site) ask('/said?click'); else gets('click') }
   }
   const app = {
     get front () { return front },
-    set front (to) { front = to; if (how === 'overlay-is-use') used = Date.now(); menu = null; card = null; picker = false; setImmediate(tell) },
+    set front (to) { if (front && !to && site) ups++; front = to; if (how === 'overlay-is-use') used = Date.now(); menu = null; card = null; picker = false; setImmediate(tell) },
     heard (what, rest) {
       const n = rest.split(' ').map(Number)
       let told

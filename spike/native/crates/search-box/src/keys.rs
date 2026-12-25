@@ -1,31 +1,17 @@
 //! Keys as the settings write them ("Ctrl + Space"), and the opening key
 //! while the box is up: windows' own hotkeys rest then, so it's heard here.
 use gpui::Keystroke;
+pub use woke_ui::parts::hotkey::is;
+use woke_ui::parts::hotkey::is_key_of;
 
 const MODS: [&str; 3] = ["Alt", "Ctrl", "Shift"];
-/// A key by the settings' name for it.
-fn name(key: &str) -> String {
-    match key {
-        "[" => "BracketLeft", "]" => "BracketRight", "`" => "Backquote", "-" => "Minus", "=" => "Equal", "\\" => "Backslash", ";" => "Semicolon", "'" => "Quote", "," => "Comma", "." => "Period", "/" => "Slash",
-        "up" => "ArrowUp", "down" => "ArrowDown", "left" => "ArrowLeft", "right" => "ArrowRight", "pageup" => "PageUp", "pagedown" => "PageDown",
-        k => { let mut c = k.chars(); return c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect()) }
-    }.into()
-}
-fn sorted(mut keys: Vec<&str>) -> Vec<&str> { keys.sort_unstable(); keys }
-/// Whether that was pressed. In any order: "Shift + Alt + F" is "Alt + Shift + F".
-pub fn is(k: &Keystroke, hotkey: &str) -> bool {
-    let key = name(&k.key);
-    let m = k.modifiers;
-    let held = MODS.into_iter().zip([m.alt, m.control, m.shift]).filter_map(|(n, on)| on.then_some(n));
-    !hotkey.is_empty() && sorted(held.chain([&*key]).collect()) == sorted(hotkey.split('+').map(str::trim).collect())
-}
 /// The hotkey's own key alone. Windows let go of its Ctrl as it fired, so with
 /// Ctrl still held the next tap comes as "Space". Never a letter or a number:
 /// those are what a search starts with.
 fn is_tail(k: &Keystroke, hotkey: &str) -> bool {
     let keys: Vec<&str> = hotkey.split('+').map(str::trim).collect();
     let main = keys.iter().find(|k| !MODS.contains(k)).filter(|k| keys.len() > 1 && k.len() > 1);
-    !k.modifiers.modified() && main.is_some_and(|m| *m == name(&k.key))
+    !k.modifiers.modified() && main.is_some() && is_key_of(k, hotkey)
 }
 
 /// Opened by its key, whose Ctrl may still be down.

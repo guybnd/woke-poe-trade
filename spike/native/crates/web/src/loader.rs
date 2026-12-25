@@ -23,14 +23,19 @@ const NO_CARD: &str = "--disable-gpu --disable-software-rasterizer --in-process-
 const SOUND: &str = "--autoplay-policy=no-user-gesture-required";
 /// A start on saved answers (`WOKE_SAVED_WEB`, for tests) reaches no site at
 /// all, in no page, frame or picture: only this PC, where the tests' own are.
-const NOWHERE: &str = "--no-proxy-server --host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost\"";
+const NOWHERE: &str = "--no-proxy-server --host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost";
+/// But for those of `WOKE_SAVED_REAL` (crates/net/src/saved.rs), by plain name. Never the game's own.
+fn nowhere(named: &str) -> String {
+    let plain = |h: &&str| h.contains('.') && !h.contains("pathofexile") && h.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-');
+    format!("{NOWHERE}{}\"", named.split(',').map(str::trim).filter(plain).map(|h| format!(" , EXCLUDE {h}")).collect::<String>())
+}
 /// The player's "Graphics card drawing" as this run started.
 pub static CARD: AtomicBool = AtomicBool::new(false);
 /// `WOKE_WEB_FLAGS`: these in place of `NO_CARD`, to try some on a PC without a
 /// new build. A space alone: with the graphics card.
 fn flags(card: bool, own: bool, saved: bool, tried: Option<&str>) -> String {
     let mut base = if own { format!("{FLAGS} {SOUND}") } else { FLAGS.into() };
-    if saved { base = format!("{base} {NOWHERE}") }
+    if saved { base = format!("{base} {}", nowhere(&std::env::var("WOKE_SAVED_REAL").unwrap_or_default())) }
     match tried.unwrap_or(if card { "" } else { NO_CARD }).trim() { "" => base, more => format!("{base} {more}") }
 }
 fn options(own: bool) -> ICoreWebView2EnvironmentOptions {
@@ -104,5 +109,7 @@ mod tests {
             assert!(flags(false, own, true, tried).contains(NOWHERE));
             assert!(!flags(false, own, false, tried).contains("resolver"));
         }
+        assert_eq!(super::nowhere(""), format!("{NOWHERE}\""));
+        assert_eq!(super::nowhere("www.poelab.com, www.pathofexile.com,*,*.com,a.b\" --x"), format!("{NOWHERE} , EXCLUDE www.poelab.com\""));
     }
 }

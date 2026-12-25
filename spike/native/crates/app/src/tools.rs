@@ -81,7 +81,7 @@ fn show_site(ask: Site, back: &Back) {
             let keys = Keys { ours: Arc::new(is_ours), held: Arc::new(|on| platform::send(Cmd::SiteKey(on.then(|| site_keys().0.clone())))) };
             // The trade site is the only one shown signed in, by the browser that has the login.
             let signed: Box<dyn signed::Opener> = match crate::web::login() {
-                Ok(login) => Box::new(Opener { closes: signed::CLOSES, login, home: signed::Home::poe(), site: "https://www.pathofexile.com".into(), data: crate::web::data_folder(), keys: keys.clone(), mouth: page::mouth()?, log: Arc::new(|line| crate::faults::note(&line)) }),
+                Ok(login) => Box::new(Opener { closes: signed::CLOSES, login, home: stand_in().map_or_else(signed::Home::poe, |s| signed::Home::of(&[&s])), stand_in: stand_in().is_some(), site: stand_in().unwrap_or("https://www.pathofexile.com".into()), data: crate::web::data_folder(), keys: keys.clone(), mouth: page::mouth()?, log: Arc::new(|line| crate::faults::note(&line)) }),
                 Err(_) => Box::new(signed::Never),
             };
             let back = back.clone();
@@ -99,6 +99,8 @@ fn show_site(ask: Site, back: &Back) {
     });
     if let Some(all) = all { all.hear(ask) }
 }
+/// In a test, `WOKE_TRADE_SITE`: a page of this PC in the trade site's place, to time and try what is shown by the browser that has the login.
+fn stand_in() -> Option<String> { std::env::var("WOKE_TRADE_SITE").ok().filter(|s| woke_home::is_test() && s.strip_prefix("http://127.0.0.1:").is_some_and(|port| port.parse::<u16>().is_ok())) }
 /// The number a native window's site has for its tool: it counts as open with any window of that kind.
 fn tool_of(site: u64) -> i64 { -(site as i64) }
 /// Told in the order of the window's own commands, on its thread.
@@ -157,7 +159,7 @@ fn ends() -> Duration { std::env::var("WOKE_PAGE_ENDS").ok().and_then(|s| s.pars
 fn keep(needed: bool) -> Keep { Keep::of(std::env::var("WOKE_BROWSER").ok().as_deref(), needed) }
 enum Heard { /** The page loads, and asks for the settings to start with. */ Loads(Sender<String>), Said(Said), Site(u64, sites::Heard), Web(Event), /** From the game, whichever page is loaded. */ Hand(Hand), /** It was asked, and this much time is over. `u64`: which asking. */ Due(u64, Due) }
 
-struct Window { id: u64, browser: Browser, desk: Arc<Desk>, held: Held, shown: Vec<String> }
+struct Window { id: u64, browser: Browser, desk: Arc<Desk>, held: Held, shown: Vec<String>, /** It holds sites of native windows and no page of ours: a browser runs in it once one needs that, and the trade site has its own. */ for_sites: bool }
 
 pub struct Tools {
     settings: Shared,
@@ -258,7 +260,8 @@ impl Tools {
             self.starts |= open;
             return cx.emit(ToolsEvent::Changed)
         }
-        if self.window.is_none() {
+        if open { self.make_room(cx) }
+        if self.page_is_none() {
             self.settings.borrow_mut().set_open(id, open);
             cx.emit(ToolsEvent::Changed);
             if open {
@@ -299,7 +302,8 @@ impl Tools {
     /// comes first; the new ones follow once that is in (`Said::Flushed`).
     pub fn told(&self) { self.ask() }
     fn ask(&self) {
-        let Some(w) = &self.window else { return };
+        // One for sites holds nothing of ours.
+        let Some(w) = self.window.as_ref().filter(|w| !w.for_sites) else { return };
         if w.held.ready() { w.browser.say(flush()) } else if self.todo.is_empty() { return }
         if self.silent.get().is_some() { return }
         self.askings.set(self.askings.get() + 1);
@@ -375,6 +379,8 @@ impl Tools {
     /// The settings as they are now, to the page.
     fn pass(&mut self) {
         let Some(w) = self.window.as_mut() else { return };
+        // All it needs of them: the key that a site hands back.
+        if w.for_sites { site_keys().0 = self.settings.borrow().value["overlayKey"].as_str().unwrap_or_default().into(); return }
         if let Some(t) = w.held.pass(&self.settings.borrow().value) { w.browser.say(tell::changed_after(&t.contents, t.had, t.nth, t.from.as_deref())) }
     }
     /// The app is up: a browser that is kept starts now, unseen.
@@ -382,7 +388,16 @@ impl Tools {
         self.gone = false;
         self.up = true;
         if !self.keep.starts(self.any_open()) { return }
-        if self.leaving.is_some() { self.starts = true } else if self.window.is_none() { self.start(cx) }
+        if self.leaving.is_some() { self.starts = true } else if self.page_is_none() { self.make_room(cx); self.start(cx) }
+    }
+    /// No page of today's app: no window, or one for sites alone.
+    fn page_is_none(&self) -> bool { self.window.as_ref().is_none_or(|w| w.for_sites) }
+    /// Today's page is wanted where only the one for sites is: that one goes. Its sites open again on the new one.
+    fn make_room(&mut self, cx: &mut Context<Self>) {
+        if self.window.as_ref().is_some_and(|w| w.for_sites) {
+            cx.emit(ToolsEvent::Log("tools: the window for sites goes, a tool of today's page is wanted".into()));
+            self.shut(cx)
+        }
     }
     /// What is switched on may need the page now with no tool open, or nothing does any more. After
     /// every change of the settings, or of the game.
@@ -400,13 +415,13 @@ impl Tools {
         if std::mem::replace(&mut self.keep, now) == now {
             // One left open was switched on again: it's there, as its icon says.
             if self.up && now == Keep::Used && self.any_open() {
-                if self.leaving.is_some() { self.starts = true } else if self.window.is_none() && !self.worn() { self.start(cx) }
+                if self.leaving.is_some() { self.starts = true } else if self.page_is_none() && !self.worn() { self.make_room(cx); self.start(cx) }
             }
             return
         }
         match now {
             Keep::Loaded if self.up && self.leaving.is_some() => self.starts = true,
-            Keep::Loaded if self.up && self.window.is_none() && !self.worn() => self.start(cx),
+            Keep::Loaded if self.up && self.page_is_none() && !self.worn() => { self.make_room(cx); self.start(cx) }
             Keep::Used if self.resting => { self.shut_at = Instant::now(); self.end_soon(cx) }
             _ => {}
         }
@@ -450,6 +465,7 @@ impl Tools {
                 w.browser.show(true);
                 // With the overlay up nothing else tells them.
                 sites_seen(&w.browser, !self.own.0.is_empty());
+                platform::send(Cmd::Lift)
             }
             if self.keep == Keep::Used { self.end_soon(cx) }
             return cx.emit(ToolsEvent::Log("tools: none open, the browser window waits".into()))
@@ -544,9 +560,10 @@ impl Tools {
             let mut wait = wait;
             loop {
                 cx.background_executor().timer(wait).await;
-                let Ok(Some(next)) = this.update(cx, |this, _| (this.ends_nth == nth && this.ends()).then(|| match life::then(ends(), this.shut_at.elapsed()) {
+                let Ok(Some(next)) = this.update(cx, |this, cx| (this.ends_nth == nth && this.ends()).then(|| match life::then(ends(), this.shut_at.elapsed()) {
                     Then::Wait(left) => left,
-                    Then::Ask(again) => { this.ask_fresh(); again }
+                    // With no page there is nobody to ask, and nothing it could hold.
+                    Then::Ask(again) => { if this.page_is_none() { this.fresh(None, cx) } else { this.ask_fresh() } again }
                 })) else { return };
                 wait = next;
             }
@@ -585,7 +602,7 @@ impl Tools {
         let Some(why) = holds.why() else {
             cx.emit(ToolsEvent::Log(if ends { "tools: nothing needs the page any more, it ends" } else { "tools: a new page takes this one's place" }.into()));
             self.starts = !ends;
-            // With the keyboard still on it, Windows would pick who has it next: the game, under an open overlay.
+            // If the keyboard is still on it, Windows would pick who has it next: the game, under an open overlay.
             if ends && self.seen { platform::send(Cmd::FrontFrom(self.hwnd)) }
             return self.change_game(cx)
         };
@@ -654,6 +671,7 @@ impl Tools {
         // One opened while the browser before this one was ending.
         self.visited = self.any_open();
         self.weighed = !self.visited;
+        let for_sites = self.keep.for_sites(self.visited, self.hands.any(Instant::now()));
         self.count += 1;
         let (id, tell, r) = (self.count, self.tell.clone(), self.rect);
         let asks = tell.clone();
@@ -666,6 +684,7 @@ impl Tools {
         let sites_say = tell.clone();
         let back: Back = Arc::new(move |site, heard| { let _ = sites_say.unbounded_send((id, Heard::Site(site, heard))); });
         let options = Options::tools(&paths::kept(), [r.x, r.y, r.w, r.h], own);
+        let options = if for_sites { options.alone() } else { options };
         let browser = Browser::open(options, move |e| {
             let heard = match e {
                 // Its first word: one that loaded anew, by itself or after a crash, knows none of its sites.
@@ -694,11 +713,20 @@ impl Tools {
                 browser.under(self.front.clone());
                 browser.under_always(self.over.clone());
                 self.stand_own(&browser);
-                self.host.speaks(browser.mouth());
-                self.window = Some(Window { id, browser, desk, held: Held::new(s.value.clone()), shown: vec![] })
+                if !for_sites { self.host.speaks(browser.mouth()) }
+                self.window = Some(Window { id, browser, desk, held: Held::new(s.value.clone()), shown: vec![], for_sites });
+                drop(s);
+                if for_sites { self.up_for_sites(cx) }
             }
             Err(e) => cx.emit(ToolsEvent::Log(format!("tools: {e}"))),
         }
+    }
+    /// There is no page to wait for: what a site asks of the window from here on, it does once it is there.
+    fn up_for_sites(&mut self, cx: &mut Context<Self>) {
+        cx.emit(ToolsEvent::Log("tools: a window for sites opens, without today's page".into()));
+        if let Some(w) = self.window.as_mut() { w.held.up(); }
+        cx.emit(ToolsEvent::SitesReady);
+        self.rest(cx)
     }
     /// Without a browser now, the next one does it as it starts.
     pub fn signed_out(&self) { if let Some(w) = &self.window { forget_login(&w.browser) } }
@@ -729,6 +757,8 @@ impl Tools {
     fn change_game(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.window.as_ref().filter(|w| w.held.ready()).map(|w| w.id) else { return self.shut(cx) };
         if self.leaving.replace(id).is_some() { return }
+        // Nothing of ours to save.
+        if self.page_is_none() { return self.changed_game(cx) }
         self.ask();
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(500)).await;
@@ -761,11 +791,28 @@ impl Tools {
     pub fn own(&mut self, at: Vec<Placed>, away: bool) {
         let now = (at, away);
         if self.own == now { return }
+        let first = self.own.0.is_empty() && !now.0.is_empty();
+        // The last site went with the keyboard on it: nothing in that window hears Escape any more.
+        if self.seen && self.resting && !self.own.0.is_empty() && now.0.is_empty() { platform::send(Cmd::FrontFrom(self.hwnd)) }
         self.own = now;
         let Some(w) = &self.window else { return };
         self.stand_own(&w.browser);
         // At rest it was told that nothing on it is.
-        if self.seen && !self.own.0.is_empty() { sites_seen(&w.browser, true) }
+        if self.seen && !self.own.0.is_empty() {
+            sites_seen(&w.browser, true);
+            self.on_top(first)
+        }
+    }
+    /// Its window is on screen, or has a site in a native window now: it belongs over the overlay's.
+    /// `tell`: to the log, once it had time to, whether the site is really there.
+    fn on_top(&self, tell: bool) {
+        platform::send(Cmd::Lift);
+        let Some(w) = self.window.as_ref().filter(|_| tell && !self.own.0.is_empty()) else { return };
+        let (clock, mouth) = (self.clock.clone(), w.browser.mouth());
+        self.clock.spawn(async move {
+            clock.timer(Duration::from_secs(1)).await;
+            mouth.later(|| if let Some(line) = page::told(platform::overlay()) { platform::log(format!("a site in a native window: the overlay is {}, {line}", if platform::now().open { "open" } else { "shut" })) });
+        }).detach();
     }
     fn stand_own(&self, browser: &Browser) {
         let (at, away) = self.own.clone();
@@ -817,6 +864,7 @@ impl Tools {
         cx.emit(ToolsEvent::Log(format!("tools: the browser window {}", if on { "comes back" } else { "goes, the overlay is away or a check is up" })));
         w.browser.show(on);
         sites_seen(&w.browser, on);
+        if on { self.on_top(true) }
         // Some shut when the game is back; the last one takes the browser along.
         if !on { w.browser.say(flush()) }
         self.give_keys();
@@ -836,6 +884,7 @@ impl Tools {
                 w.browser.unseen(true, true);
                 w.browser.show(true);
                 if !this.own.0.is_empty() { sites_seen(&w.browser, true) }
+                this.on_top(true)
             });
         }).detach();
     }
@@ -891,6 +940,7 @@ impl Tools {
         w.browser.unseen(false, false);
         w.browser.show(self.seen);
         sites_seen(&w.browser, self.seen);
+        if self.seen { self.on_top(true) }
         cx.emit(ToolsEvent::Log(format!("tools: the page opened one by itself, the browser window is {}", if self.seen { "shown" } else { "unseen" })));
         self.give_keys();
     }
@@ -911,15 +961,17 @@ impl Tools {
             w.browser.show(true);
         } else { w.browser.show(false) }
         sites_seen(&w.browser, self.seen);
+        if self.seen { self.on_top(true) }
     }
     /// The page is there and hears what it's told now ([`Give::Say`]).
-    pub fn hears(&self) -> bool { self.leaving.is_none() && self.window.as_ref().is_some_and(|w| w.held.ready()) }
+    pub fn hears(&self) -> bool { self.leaving.is_none() && self.window.as_ref().is_some_and(|w| w.held.ready() && !w.for_sites) }
     /// An item or a tool's key: the page opens what it's for by itself.
     fn hand(&mut self, h: Hand, cx: &mut Context<Self>) {
         if self.leaving.is_some() {
             if h.wake { self.starts = true; self.hands.keep(h.words, Instant::now()) }
             return
         }
+        if h.wake { self.make_room(cx) }
         let page = match &self.window { None => Page::None, Some(w) if !w.held.ready() => Page::Starting, _ if self.resting => Page::Resting, _ => Page::Up };
         let give = give(h.wake, page);
         if h.wake { self.expect(with_overlay(&h.words), cx) }
@@ -946,7 +998,12 @@ impl Tools {
         match h {
             Heard::Due(asking, due) => self.overdue(asking, due, cx),
             Heard::Site(id, heard) => cx.emit(ToolsEvent::Site(id, heard)),
-            Heard::Web(Event::Opened { window }) => { self.hwnd = window; platform::send(Cmd::Friend(window)) }
+            Heard::Web(Event::Opened { window }) => {
+                self.hwnd = window;
+                platform::send(Cmd::Friend(window));
+                // One for sites was asked up before it was there.
+                if self.seen { self.on_top(false) }
+            }
             Heard::Web(Event::Link(url)) => cx.emit(ToolsEvent::Link(url)),
             Heard::Web(Event::Failed(e)) => {
                 if e.ends_with(woke_web::BY_ITSELF) { crate::faults::tools_ended(&e) }
@@ -969,6 +1026,7 @@ impl Tools {
             }
             Heard::Said(Said::Ready) => if w.held.up() {
                 cx.emit(ToolsEvent::SitesReady);
+                if self.seen { self.on_top(true) }
                 if !self.any_open() && self.todo.is_empty() && !self.hands.any(Instant::now()) { return if self.keep.starts(false) { self.try_out(cx) } else { self.rest(cx) } }
                 let Some(w) = self.window.as_mut() else { return };
                 w.browser.say(focus(self.seen, self.near));

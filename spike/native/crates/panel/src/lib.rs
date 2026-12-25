@@ -1,7 +1,7 @@
 //! The price check window's content: what the item is, its numbers and mods to
 //! search by, and the listings. Holds the open check and changes it in place.
 mod add;
-pub mod allowance;
+pub use woke_allowance as allowance;
 pub mod bulk_table;
 pub mod by_name;
 mod cards;

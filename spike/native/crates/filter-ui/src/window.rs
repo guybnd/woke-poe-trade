@@ -296,16 +296,17 @@ impl Render for Editor {
         let tools = div().flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).children(back).child(self.finder.clone());
         let nav = self.p.nav.clone();
         div().placed("loot-filter").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).on_mouse_down(MouseButton::Navigate(gpui::NavigationDirection::Back), move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
-            .relative().size_full().bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
+            .relative().size_full().border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
             .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
-            .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().size_full())
-            .child(div().absolute().top(px(40.)).left(px(11.)).right(px(11.)).bottom(px(11.)).flex().flex_col().overflow_hidden().bg(ca(0x0a0806, 0.55))
+            .child(art::floor(set))
+            .child(div().absolute().top(px(40.)).left(px(11.)).right(px(11.)).bottom(px(11.)).flex().flex_col().overflow_hidden().bg(woke_ui::look::VEIL)
                 .child(self.tabs(cx)).child(tools).children(self.banner(cx)).child(body).child(footer(&self.p, cx)))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(BAR)));
                 art::title_bar(w, set, bar);
-                art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
+                let name = crate::title_width("Loot filter", w);
+                art::crest(w, set, bounds(point(bar.center().x - px(name / 2.), bar.origin.y + px(14.)), size(px(name), px(10.))));
             }).absolute().size_full())
             .child(self.bar(cx))
             .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).children(opens.map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}"))))).child(info("window-keys", KEYS)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))

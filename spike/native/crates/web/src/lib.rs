@@ -9,6 +9,7 @@
 //! types their details into the site's own page. Nothing here reads a site's page
 //! or puts anything in it: no scripts, no messages, no autofill. Only the
 //! site's login cookie is asked for, once a page of the site has loaded.
+pub mod above;
 mod empty;
 mod ending;
 mod loader;
@@ -43,7 +44,7 @@ pub enum Place {
 
 /// A page of the app's own.
 #[derive(Clone)]
-pub struct Own { pub desk: page::Desk, /** Runs before the page's own scripts. */ pub script: String }
+pub struct Own { pub desk: page::Desk, /** Runs before the page's own scripts. */ pub script: String, /** The window alone: no browser starts until a page in it wants one ([`page::browser`]). */ pub waits: bool }
 
 /// Whether a window may open on its folder: not while a sign-out has to empty it first.
 pub trait Gate: Send + Sync {
@@ -91,6 +92,8 @@ impl Options {
     pub fn tools(kept: &Path, [x, y, w, h]: [i32; 4], own: Own) -> Options {
         Options { title: "Tools".into(), url: format!("{}/index.html", page::SITE), place: Place::Over { x, y, w, h }, data: kept.join("tools"), new_windows_here: false, login: None, own: Some(own) }
     }
+    /// A place for other pages, with none of its own: see [`Own::waits`].
+    pub fn alone(self) -> Options { Options { url: "about:blank".into(), own: self.own.map(|own| Own { script: String::new(), waits: true, ..own }), ..self } }
 }
 
 /// `Event::Failed` with this: only its page, which loads again unless it keeps ending.

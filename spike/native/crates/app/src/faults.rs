@@ -22,6 +22,12 @@ pub fn log() -> Arc<Log> { LOG.get_or_init(|| Arc::new(Log::new(Arc::new(|line, 
     if goes <= Goes::ThisPc && woke_install::guard::join().is_some() { woke_install::guard::log(line.trim_end()) }
     if let Some(h) = HEARS.get() { h(entry(line), goes) }
 })))).clone() }
+/// `--log`: a test hears the app by its lines. The one place that prints what is noted, so a line
+/// isn't printed beside its `note`. A console that is gone costs nothing.
+pub fn print() {
+    use std::io::Write;
+    log().print(|line| { let _ = writeln!(std::io::stdout(), "{line}"); })
+}
 /// The open pages: each new line goes there too.
 pub fn heard_by(pages: impl Fn(String, Goes) + Send + Sync + 'static) { let _ = HEARS.set(Box::new(pages)); }
 pub fn note(line: &str) {

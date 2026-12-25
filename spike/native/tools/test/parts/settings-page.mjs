@@ -86,7 +86,8 @@ export const looks = s => { try { return JSON.parse(fs.readFileSync(path.join(s.
 /** Waits until what is saved is as `f` wants it. Saves come a moment after a change. */
 export const saved = (s, f) => s.wait(() => { const c = config(s.s); return !!c && !!f(c) }, 6000, 150)
 
-export const up = p => !!p.place('overlay', IN)
+/** Its window, not a button of that name: PoB builds has one. */
+export const up = p => p.places('overlay').some(a => a[0] === IN && p.places('overlay').some(b => b[0] === 'close' && within(a[1], b[1])))
 /** What lies in a box, not what the box lies in. */
 const there = (p, box, name, kind = 'areas') => (box ? p.places('overlay', kind).filter(a => within(box, a[1]) && a[1][2] <= box[2] + 2 && a[1][3] <= box[3] + 2 && (typeof name === 'string' ? a[0] === name : name.test(a[0]))) : [])
 /** A row by its label, and by other words of it where two have the same. A test of the window's own reads these: each has to be one of its rows. */

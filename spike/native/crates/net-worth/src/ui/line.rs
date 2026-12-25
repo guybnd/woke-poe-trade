@@ -9,11 +9,11 @@ use crate::line_marks::{self, Map, Sold};
 use crate::price::Category;
 use crate::sale::Sale;
 use crate::words;
-use gpui::{AnyElement, App, Div, Entity, Rgba, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Div, Entity, Rgba, Window, div, prelude::*, px};
 use std::rc::Rc;
 use std::sync::Arc;
 use woke_net::prices::units::format_amount;
-use woke_ui::parts::chart::{Band, Chart, Column, Dots, Hover, Line, Reading, Scale, Side};
+use woke_ui::parts::chart::{Band, Chart, Column, Dots, Hover, Line, Reading, Said, Scale, Side};
 use woke_ui::parts::look::*;
 use woke_ui::parts::{On, item, on};
 use woke_ui::places::Placed as _;
@@ -100,7 +100,8 @@ pub fn chart_of(ui: &Ui, p: &Piece, height: f32, axes: bool) -> Chart {
         level: p.goal.filter(|g| *g >= lo && *g <= hi).map(|g| (g, UP)), feet, begins: p.began.filter(|b| *b >= t0 && *b <= t1).map(|b| (b as f64, Rgba { a: 0.7, ..GOLD })), ..Chart::default()
     }
 }
-type Says = Vec<(SharedString, bool)>;
+/// After a sale that you left out of the totals.
+const LEFT_OUT: &str = " · left out";
 /// "Sold 3 items · 1.2 d · 1 left out".
 fn sold_line(ui: &Ui, l: &[Sold]) -> Option<(String, bool)> {
     let (n, sum, out) = line_marks::sold(l);
@@ -136,11 +137,11 @@ pub fn hover(ui: &Ui, p: &Piece, part: Option<f32>, wide: f32, point_at: On<Opti
     let read = { let (ui, p, feet) = (ui.clone(), p.clone(), feet.clone()); move |t: f64, _: &App| {
         let i = p.at(t, near, &feet)?;
         let x = &p.series[i];
-        let mut says: Vec<Says> = lead(&ui, &p, i).into_iter().enumerate().map(|(n, (t, _))| vec![(t.into(), n == 0)]).collect();
+        let mut says: Vec<Said> = lead(&ui, &p, i).into_iter().enumerate().map(|(n, (t, _))| vec![(t.into(), n == 0)].into()).collect();
         let all = dearest(&ui.s, p.sold(i));
-        says.extend(all.iter().take(MOST_SOLD).map(|(_, s)| { let (name, price) = words_of(&ui, s); let f = s.fact(); vec![(format!("{name}{}  ", if f.is_empty() { f } else { format!(" {f}") }).into(), false), (price.into(), true)] }));
-        if all.len() > MOST_SOLD { says.push(vec![(format!("+{} more sold", all.len() - MOST_SOLD).into(), false)]) }
-        if clicks && (!x.top.is_empty() || !x.daily && x.net.is_some() && switch(&ui.s, x.at).is_some()) { says.push(vec![("Click for what changed".into(), false)]) }
+        says.extend(all.iter().take(MOST_SOLD).map(|(_, s)| { let (name, price) = words_of(&ui, s); let (f, out) = (s.fact(), sold::is_out(&ui, s)); Said { words: vec![(format!("{name}{}  ", if f.is_empty() { f } else { format!(" {f}") }).into(), false), (price.into(), true)], art: Some(s.icon.clone().into()), faded: out, after: out.then(|| LEFT_OUT.into()) } }));
+        if all.len() > MOST_SOLD { says.push(vec![(format!("+{} more sold", all.len() - MOST_SOLD).into(), false)].into()) }
+        if clicks && (!x.top.is_empty() || !x.daily && x.net.is_some() && switch(&ui.s, x.at).is_some()) { says.push(vec![("Click for what changed".into(), false)].into()) }
         let high = if p.by_kind { x.by.iter().sum() } else { x.div + p.on_top(i) };
         Some(Reading { at: x.at as f64, dots: vec![((x.at as f64, high), 3., ACCENT)], says })
     } };
@@ -150,7 +151,7 @@ pub fn hover(ui: &Ui, p: &Piece, part: Option<f32>, wide: f32, point_at: On<Opti
 
 /// The card a click opens at a read: its items, each with its own tooltip and
 /// menu, and the switch of a purchase. `spent`: the box for how much.
-pub fn card(ui: &Ui, p: &Piece, i: usize, spent: &Entity<Field>, start: Option<On<i64>>, w: &mut Window, cx: &mut App) -> AnyElement {
+pub fn card(ui: &Ui, p: &Piece, i: usize, known: Option<&super::hold::Known>, spent: &Entity<Field>, start: Option<On<i64>>, w: &mut Window, cx: &mut App) -> AnyElement {
     let Some(x) = p.series.get(i).cloned() else { return div().into_any_element() };
     let shut = { let popups = ui.popups.clone(); move |cx: &mut App| popups.update(cx, |p, cx| p.close(cx)) };
     let all = dearest(&ui.s, p.sold(i));
@@ -160,11 +161,11 @@ pub fn card(ui: &Ui, p: &Piece, i: usize, spent: &Entity<Field>, start: Option<O
         let (u, k) = (ui.clone(), known.clone());
         div().flex().items_center().gap(px(5.)).num(XS).when(out, |d| d.opacity(0.5).line_through()).child(art(&s.icon, 14.))
             .child(known.tipped(div().placed(("sold", *at))).min_w_0().truncate().text_color(ink_of(s.frame)).child(name).on_mouse_down(gpui::MouseButton::Right, move |e: &gpui::MouseDownEvent, w, cx| { cx.stop_propagation(); sold::menu_at(&k, vec![], e.position, &u, w, cx) }))
-            .children(Some(s.fact()).filter(|f| !f.is_empty()).map(|f| div().flex_none().text_color(DIM).child(f))).child(div().flex_1()).child(sold::price(ui, s, 12.).text_color(GOLD))
+            .children(Some(s.fact()).filter(|f| !f.is_empty()).map(|f| div().flex_none().text_color(DIM).child(f))).child(div().flex_1()).child(sold::price(ui, s, 12.).text_color(GOLD)).children(out.then(|| div().flex_none().text_color(DIM).child(LEFT_OUT)))
     }).collect();
     let tops = x.top.iter().enumerate().map(|(n, t)| {
         let (_, name) = words::parse_top(t);
-        let of = named(words::plain_name(name), -1, None);
+        let of = super::runs::name_of(known, None, name);
         item::names(div().placed(("top", n)).border_b_1().border_dashed().border_color(DIM).child(format!("{t}{}", if n + 1 < x.top.len() { "," } else { "" })), of, &ui.popups, Vec::new)
     }).collect::<Vec<_>>();
     let small = |id: &'static str, t: &'static str| button(id).num(XS).child(t);

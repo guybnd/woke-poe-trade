@@ -29,7 +29,7 @@ impl Overlay {
         let now = if away { vec![] } else {
             let windows = self.windows.read(cx);
             site::placed(windows, |owner| {
-                let mut front = Front { at: tip.into_iter().chain(self.dock.read(cx).popup_at()).chain(self.steps_at(cx)).collect(), named: vec![] };
+                let mut front = Front { at: tip.into_iter().chain(self.dock.read(cx).popup_at()).chain(self.steps_at(cx)).chain(self.play.icons.read(cx).front().iter().copied()).collect(), named: vec![] };
                 let layers = self.layers_drawn(cx);
                 let from = owner.and_then(|id| layers.iter().position(|l| *l == Layer::Tool(id))).map_or(0, |i| i + 1);
                 for l in layers.into_iter().skip(from) {
@@ -54,15 +54,19 @@ impl Overlay {
                 let owner = owner();
                 self.windows.clone().update(cx, |all, cx| all.close_menus(cx));
                 self.dock.update(cx, |d, cx| d.close_popup(cx));
-                if let Some(id) = owner { self.raise(Layer::Tool(id), cx) }
+                self.play.icons.update(cx, |p, cx| p.pressed_beside(cx));
+                match owner {
+                    Some(id) => { self.raise(Layer::Tool(id), cx); self.windows.clone().update(cx, |all, cx| all.page_held(id, w, cx)) }
+                    None => w.focus(&self.keys, cx),
+                }
             }
-            Heard::Key(key) => match key.as_str() {
+            Heard::Key(key) => { self.say(format!("a key in a site: {key}")); match key.as_str() {
                 "Escape" => if !self.window_back_out(w, cx) { self.escape(cx) },
                 // One that is alone is out of sight with the overlay, and back with it: the same as Escape.
                 "Ctrl + W" => match owner() { Some(id) if self.by_itself(cx) == Some(id) => self.escape(cx), Some(id) => self.shut_own(id, cx), None => {} },
                 key if self.settings.borrow().value["overlayKey"] == key => self.leave(cx),
                 _ => {}
-            },
+            } }
             _ => {}
         }
         site::heard(id, heard.clone(), cx);

@@ -43,6 +43,8 @@ pub enum PlayEvent {
     Pins(String),
     /// Where the mouse matters now, for `set_hit_areas`.
     Areas(Vec<HitArea>),
+    /// What lies over the windows changed (`Play::front`).
+    Front,
     /// Where the icons, cards and their words are, as JSON (`Play::tell_where`).
     Where(String),
     /// Something of ours is to be seen while you play, for `set_shown_without_focus`.

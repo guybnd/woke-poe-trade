@@ -263,7 +263,7 @@ impl Render for SearchBox {
                 .child(div().relative().flex().flex_col().flex_none().w(woke_ui::look::wide(LIST)).min_h_0().border_r_1().border_color(LINE).child(list))
                 .child(div().relative().flex().flex_col().flex_1().min_w_0().min_h_0().child(self.draw_side(room, w, cx))))
             .children(self.foot(cx));
-        let body = div().placed("search-box").track_focus(&self.root).relative().flex().flex_col().w(own_w).h(own_h).bg(PANEL_SOLID).text_color(FG).body(MD).line_height(relative(1.45)).border_1().border_color(c(0))
+        let body = div().placed("search-box").track_focus(&self.root).relative().flex().flex_col().w(own_w).h(own_h).text_color(FG).body(MD).line_height(relative(1.45)).border_1().border_color(c(0))
             .capture_key_down(cx.listener(Self::key)).capture_key_up(cx.listener(Self::key_up))
             .capture_action(cx.listener(|b, _: &Submit, w, cx| b.enter(w, cx)))
             .capture_action(cx.listener(|b, _: &WordLeft, w, cx| b.chip_key(false, w, cx))).capture_action(cx.listener(|b, _: &WordRight, w, cx| b.chip_key(true, w, cx)))
@@ -271,7 +271,7 @@ impl Render for SearchBox {
             // A click is no longer the opening key; a button clicked doesn't keep the keyboard.
             .capture_any_mouse_down(cx.listener(|b, _, _, _| b.tail = Tail::Gone))
             .capture_any_mouse_up(cx.listener(|_, _, w, cx| cx.defer_in(w, |b, w, cx| if b.up && !typing(w) { b.focus(w, cx) })))
-            .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().size_full())
+            .child(art::floor(set))
             .child(inside)
             .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }).absolute().size_full())
             .child(self.popups.clone());
