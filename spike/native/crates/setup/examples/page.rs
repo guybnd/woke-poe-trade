@@ -101,7 +101,7 @@ fn main() {
         let (setup, pages) = now.clone().expect("started");
         if let Some(words) = m["hear"].as_str() {
             match pages.hear(words) {
-                Said::Save { value, text, temporary: false, quiet } if setup_window => {
+                Said::Save { value, text, temporary: false, quiet, .. } if setup_window => {
                     if let Some(back) = held.lock().unwrap().saved(&setup, value, &text, quiet) { out(json!({ "say": woke_pages::tell::changed(&back) })) }
                 }
                 Said::Save { text, temporary, quiet, .. } => setup.replace(&text, temporary, quiet),
