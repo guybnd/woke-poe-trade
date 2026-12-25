@@ -338,7 +338,9 @@ impl Tools {
         if line != self.said { cx.emit(ToolsEvent::Log(line.clone())); self.said = line }
         if std::mem::replace(&mut self.keep, now) == now {
             // One left open was switched on again: it's there, as its icon says.
-            if self.up && self.window.is_none() && self.leaving.is_none() && now == Keep::Used && self.any_open() && !self.worn() { self.start(cx) }
+            if self.up && now == Keep::Used && self.any_open() {
+                if self.leaving.is_some() { self.starts = true } else if self.window.is_none() && !self.worn() { self.start(cx) }
+            }
             return
         }
         match now {

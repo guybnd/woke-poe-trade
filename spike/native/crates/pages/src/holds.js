@@ -40,9 +40,10 @@ function workInHand ({ sites }) {
     return answer
   }
 
-  // Asked of the app over its line, by the number of the question. The page itself waits 30 s
-  // for most answers: one that never comes keeps it no longer than this.
-  const WAITS = 60_000
+  // Asked of the app over its line, by the number of the question. One that never comes keeps
+  // the page no longer than it waits for it itself: 30 s for most, minutes for these.
+  const WAITS = 1
+  const LONG = { 'stash-sign-in': 30, 'stash-reader-read': 15, 'stash-tab-list': 5, 'live-data-check': 2, 'game-log-range': 2 }
   const asked = new Map()
 
   /** What keeps this page, for the log; null: nothing. */
@@ -50,13 +51,13 @@ function workInHand ({ sites }) {
     const now = performance.now()
     for (const [el, at] of typed) if (left(el) && (isPage(el) || now - at < LINE_KEPT)) return 'something typed'
     if (sites().some(s => s.url && s.url !== s.src)) return 'a site'
-    for (const [id, at] of asked) if (now - at >= WAITS) asked.delete(id)
+    for (const [id, until] of asked) if (now >= until) asked.delete(id)
     if (busy > 0 || asked.size || now - last < QUIET) return 'something on its way'
     return null
   }
   holds.asked = text => {
-    const id = /^\{"name":"CLIENT->MAIN::woke-request","payload":\{"id":(\d+)/.exec(text)?.[1]
-    if (id) asked.set(id, performance.now())
+    const [, id, op] = /^\{"name":"CLIENT->MAIN::woke-request","payload":\{"id":(\d+),"op":"([^"]+)"/.exec(text) ?? []
+    if (id) asked.set(id, performance.now() + (LONG[op] ?? WAITS) * 60_000)
   }
   holds.heard = text => {
     const id = /^\{"name":"MAIN->CLIENT::woke-response","payload":\{"id":(\d+)/.exec(text)?.[1]

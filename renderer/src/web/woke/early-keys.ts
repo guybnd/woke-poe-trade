@@ -7,6 +7,7 @@ import { AppConfig } from '@/web/Config'
 
 /** Longer than the native app keeps one for a page that starts. */
 const KEPT_MS = 20_000
+const lazy = new Set<string>()
 const loaded = new Set<string>()
 let waits: Array<{ type: string, target: string, at: number, up: boolean }> = []
 let overlay = false
@@ -17,10 +18,16 @@ function typeOf (target: string): string | undefined {
   return id && AppConfig()?.widgets.find(w => w.wmId === Number(id))?.wmType
 }
 
-export function listenEarly (lazy: Set<string>) {
+/** A tool whose code comes later. */
+export function loadsLater (type: string) { lazy.add(type) }
+
+export function listenEarly () {
   Host.onEvent('MAIN->CLIENT::widget-action', (e) => {
     const type = typeOf(e.target)
-    if (type && lazy.has(type) && !loaded.has(type)) waits.push({ type, target: e.target, at: Date.now(), up: overlay })
+    if (!type || !lazy.has(type) || loaded.has(type)) return
+    // Pressed again because nothing came: once, or it would open and shut.
+    waits = waits.filter(w => w.target !== e.target)
+    waits.push({ type, target: e.target, at: Date.now(), up: overlay })
   })
   // Back in the game: a window doesn't open over it any more. A key that never
   // brought the overlay up (a scan's) still counts.

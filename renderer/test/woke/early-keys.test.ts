@@ -20,7 +20,9 @@ beforeEach(async () => {
   vi.resetModules()
   heard = []
   early = await import('@/web/woke/early-keys')
-  early.listenEarly(new Set(['a', 'b']))
+  early.loadsLater('a')
+  early.loadsLater('b')
+  early.listenEarly()
 })
 
 it('is heard once its tool is there, and only then', () => {
@@ -32,6 +34,11 @@ it('is heard once its tool is there, and only then', () => {
   press('woke-a:12')
   loads('a')
   expect(heard).toEqual(['woke-a:12:3'])
+})
+it('counts once when pressed again because nothing came', () => {
+  press('woke-a:12'); press('woke-a:12'); press('woke-a:12:2')
+  loads('a')
+  expect(heard).toEqual(['woke-a:12', 'woke-a:12:2'])
 })
 it('leaves alone what is no tool of ours, or none at all', () => {
   press('woke-search-open'); press('woke-old:4'); press('woke-a:99')

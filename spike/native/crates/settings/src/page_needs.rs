@@ -66,9 +66,9 @@ pub const NEEDS: &[Need] = &[
     need("no-item", App, BOTH, "Says \"No item under the mouse\"", "Trades", &["woke/WokeOverlay.vue"]),
     need("first-save", Switch("loot-filter"), BOTH, "The pop-up after the loot filter's first save", "Loot filter", &["woke/WokeOverlay.vue", "woke/loot-filter/NewFilePopup.vue"]),
     need("old-settings", App, BOTH, "Brings settings of older versions up to date as it starts", "Find what native still lacks", &["Config.ts"]),
-    need("toolkit", App, BOTH, "The Toolkit icon's warnings: keys that another program holds or that are used twice, and in PoE 2 the game files it can't find", "nobody yet",
+    need("toolkit", App, BOTH, "The Toolkit icon's warnings: keys that another program holds or that are used twice, and in PoE 2 the game files it can't find", "Settings",
         &["woke/dock/ToolkitHealth.vue", "woke/switchboard/hotkey-health.ts", "woke/poe2/game-health.ts"]),
-    need("whats-new", App, BOTH, "The What's new icon: an update's news and the Worth knowing line of the day", "nobody yet", &["woke/WokeOverlay.vue", "woke/dock/WhatsNew.vue"]),
+    need("whats-new", App, BOTH, "The What's new icon: an update's news and the Worth knowing line of the day", "Settings", &["woke/WokeOverlay.vue", "woke/dock/WhatsNew.vue"]),
 ];
 
 /// Tools of the page that do nothing with their window shut: the page can go. With why it is so.
@@ -194,7 +194,7 @@ mod tests {
             ("woke/boss-runs/", "native"), ("woke/campaign/", "native"), ("woke/lab/", "native"), ("woke/trade/", "native"), ("woke/trade-searches/", "native"), ("price-check/", "native"),
             ("woke/loot-filter/", "native; the page only keeps its settings"),
             ("woke/dock/DockItem.vue", "what icons are made of"), ("woke/dock/dock.ts", "what icons are made of"), ("woke/shared/", "what the tools are built on"), ("woke/ui/", "what the tools are built on"),
-            ("woke/craft/open.ts", "opens Craft from a button in another tool"), ("woke/index.ts", "keeps a key until the code of its tool is there"),
+            ("woke/craft/open.ts", "opens Craft from a button in another tool"), ("woke/index.ts", "keeps a key until the code of its tool is there"), ("woke/early-keys.ts", "keeps a key until the code of its tool is there"),
             ("woke/pob-builds/BuildTrades.vue", "only presses such a key itself, from its window"), ("woke/search/", "part of Ctrl + Space"), ("overlay/WidgetMenu.vue", "native"),
         ];
         const HEARD: [&str; 5] = ["<DockItem", "followGameLog(", "useMarketCollector(", "'MAIN->CLIENT::item-text'", "'MAIN->CLIENT::widget-action'"];

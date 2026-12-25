@@ -13,6 +13,8 @@ const FILE: &str = "looks.json";
 const OWED: &str = "looks-owed.json";
 const SIZE: &str = "woke.uiSize";
 type Kept = BTreeMap<String, String>;
+/// What the page has where it says nothing of it.
+fn usual(key: &str) -> &'static str { if key == look::ART[0] { "poe1" } else if key == look::ART[1] { "poe2" } else { "100" } }
 /// As the page is told a look.
 fn told(key: &str, v: &str) -> Value { json!({ "id": "rail", "do": if key == SIZE { "ui-size" } else { "art" }, "arg": v }) }
 
@@ -23,7 +25,12 @@ fn wear(kept: &Kept, cx: &mut App) { look::set(Look::read(|k| kept.get(k).map(St
 
 /// Before the first window. `brought`: what came over from today's app, until the page has told its own.
 pub(super) fn first(brought: impl FnOnce() -> Map<String, Value>, cx: &mut App) {
-    let kept = place::load::<Kept>(FILE).unwrap_or_else(|| only_ours(&brought()));
+    let kept = place::load::<Kept>(FILE).unwrap_or_else(|| {
+        let all = only_ours(&brought());
+        // What is picked next changes these, not the defaults.
+        if !all.is_empty() { place::save(FILE, &all) }
+        all
+    });
     wear(&kept, cx);
 }
 
@@ -31,8 +38,12 @@ impl Overlay {
     /// The page's words on how things look.
     pub(super) fn looks(&mut self, all: &Value, cx: &mut Context<Self>) {
         let Some(mut kept) = all.as_object().map(only_ours) else { return };
-        // It wasn't told of these yet.
-        kept.extend(place::load::<Kept>(OWED).unwrap_or_default());
+        // Picked here, and not in what it says yet.
+        let mut owed = place::load::<Kept>(OWED).unwrap_or_default();
+        let had = owed.len();
+        owed.retain(|k, v| kept.get(k).map_or(usual(k), String::as_str) != v);
+        if owed.len() != had { place::save(OWED, &owed) }
+        kept.extend(owed);
         if place::load::<Kept>(FILE).as_ref() != Some(&kept) { place::save(FILE, &kept) }
         self.wear(|cx| wear(&kept, cx), cx);
     }
@@ -51,21 +62,22 @@ impl Overlay {
     /// The page keeps it. With none it is owed: the next one hears it as it starts.
     fn keep_look(&mut self, key: &str, v: &str, cx: &mut Context<Self>) {
         let mut kept = place::load::<Kept>(FILE).unwrap_or_default();
-        kept.insert(key.into(), v.into());
+        let was = kept.insert(key.into(), v.into());
+        // It is so already, on the page too: that would say nothing, and the pick stay owed.
+        if was.as_deref().unwrap_or(usual(key)) == v { return }
         place::save(FILE, &kept);
+        // Owed until the page says that it has it (`looks`).
         let mut owed = place::load::<Kept>(OWED).unwrap_or_default();
-        let was = owed.clone();
-        if self.tools.read(cx).hears() { owed.remove(key); self.to_page(&told(key, v), cx) } else { owed.insert(key.into(), v.into()); }
-        if owed != was { place::save(OWED, &owed) }
+        owed.insert(key.into(), v.into());
+        place::save(OWED, &owed);
+        if self.tools.read(cx).hears() { self.to_page(&told(key, v), cx) }
         self.wear(|cx| wear(&kept, cx), cx);
     }
     /// The page listens from here on. It starts with what it kept itself: what changed since then, it's told.
     pub(super) fn page_is_up(&mut self, cx: &mut Context<Self>) {
         // The other game's art waits for that game's page.
         let other = look::ART[usize::from(self.game != Game::Poe2)];
-        let (later, now): (Kept, Kept) = place::load::<Kept>(OWED).unwrap_or_default().into_iter().partition(|(k, _)| k == other);
-        if !now.is_empty() { place::save(OWED, &later) }
-        for (k, v) in now { self.to_page(&told(&k, &v), cx) }
+        for (k, v) in place::load::<Kept>(OWED).unwrap_or_default().into_iter().filter(|(k, _)| k != other) { self.to_page(&told(&k, &v), cx) }
         if self.hidden { self.to_page(&json!({ "id": "rail", "do": "panels-hidden", "arg": "1" }), cx) }
     }
     /// What is open takes its new size where it stands.

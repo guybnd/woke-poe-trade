@@ -6,17 +6,14 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { test, expect } from './harness'
+import { pageScript } from './native-shim'
 import { poe2League, routePoe2 } from './poe2-world'
 
 test.skip(!!process.env.WOKE_NATIVE_HOST, 'has the page script already')
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url))
-const PARTS = here('../../spike/native/crates/pages/src/')
-const part = (name: string) => fs.readFileSync(PARTS + name, 'utf8')
-const SHIM = () => part('shim.js').replace('native: [] }', "native: ['menu', 'price-check', 'woke-loot-filter', 'big-hit', 'tree-marks', 'scan-marks', 'notices'] }")
-  .replace('/*unsaved*/', () => part('unsaved.js')).replace('/*holds*/', () => part('holds.js'))
-  .replace("'wss://woke.invalid/events'", "'ws://' + location.host + '/events'")
+const SHIM = () => pageScript({ line: true })
 const LIST = !!process.env.WOKE_IDLE
 const ROUNDS = Number(process.env.WOKE_ROUNDS ?? 2)
 

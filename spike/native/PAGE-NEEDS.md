@@ -34,8 +34,8 @@ How a line goes away:
 | no-item | Says "No item under the mouse" | the app | both | Trades | woke/WokeOverlay.vue |
 | first-save | The pop-up after the loot filter's first save | a switch in Settings: Loot filter editor | both | Loot filter | woke/WokeOverlay.vue, woke/loot-filter/NewFilePopup.vue |
 | old-settings | Brings settings of older versions up to date as it starts | the app | both | Find what native still lacks | Config.ts |
-| toolkit | The Toolkit icon's warnings: keys that another program holds or that are used twice, and in PoE 2 the game files it can't find | the app | both | nobody yet | woke/dock/ToolkitHealth.vue, woke/switchboard/hotkey-health.ts, woke/poe2/game-health.ts |
-| whats-new | The What's new icon: an update's news and the Worth knowing line of the day | the app | both | nobody yet | woke/WokeOverlay.vue, woke/dock/WhatsNew.vue |
+| toolkit | The Toolkit icon's warnings: keys that another program holds or that are used twice, and in PoE 2 the game files it can't find | the app | both | Settings | woke/dock/ToolkitHealth.vue, woke/switchboard/hotkey-health.ts, woke/poe2/game-health.ts |
+| whats-new | The What's new icon: an update's news and the Worth knowing line of the day | the app | both | Settings | woke/WokeOverlay.vue, woke/dock/WhatsNew.vue |
 
 ## Tools of the page that do nothing while they are shut
 

@@ -86,7 +86,7 @@ export const wokeWidgets: WidgetComponent[] = [
   lazy(specs.widgetWatchersEyeSpec, () => import('./watchers-eye/WidgetWatchersEye.vue')),
   lazy(specs.widgetCraftSpec, () => import('./craft/WidgetCraft.vue'))
 ]
-listenEarly(new Set(wokeWidgets.map(w => w.widget.type)))
+listenEarly()
 
 export { wokeSettingsFor } from './editors'
 

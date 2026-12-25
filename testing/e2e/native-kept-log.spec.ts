@@ -2,21 +2,16 @@
 // game's log just before has to outlive them, saved or not: the cards of a
 // stacked deck session (saved 2 s after the last one), and a campaign run.
 // The app's own page script runs here on the real page; the test is the app.
-import fs from 'fs'
-import { fileURLToPath } from 'url'
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
+import { pageScript } from './native-shim'
 import { poe2League, routePoe2 } from './poe2-world'
 
 test.skip(!!process.env.WOKE_NATIVE_HOST, 'has the page script already')
 test.describe.configure({ mode: 'parallel' })
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const PARTS = fileURLToPath(new URL('../../spike/native/crates/pages/src/', import.meta.url))
-const part = (name: string) => fs.readFileSync(PARTS + name, 'utf8')
-const SHIM = () => part('shim.js').replace('native: [] }', "native: ['menu', 'price-check', 'woke-loot-filter', 'big-hit', 'tree-marks', 'scan-marks', 'notices'] }")
-  .replace('/*unsaved*/', () => part('unsaved.js')).replace('/*holds*/', () => part('holds.js'))
-  .replace("'wss://woke.invalid/events'", "'ws://' + location.host + '/events'")
+const SHIM = () => pageScript({ line: true })
 
 const CARDS = ['The Doctor', 'Rain of Chaos', 'The Nurse']
 const stamp = () => { const d = new Date(), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} ${Date.now() % 1e9} cff94598` }

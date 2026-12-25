@@ -83,7 +83,7 @@ it('stays while an answer is on its way, also one that never comes', async () =>
   expect(holds()).toBe(null)
 })
 it('stays while the app owes it an answer, not for ever', () => {
-  const ask = (id: number) => { holds.asked(JSON.stringify({ name: 'CLIENT->MAIN::woke-request', payload: { id, op: 'x', args: null } })) }
+  const ask = (id: number, op = 'x') => { holds.asked(JSON.stringify({ name: 'CLIENT->MAIN::woke-request', payload: { id, op, args: null } })) }
   const hear = (id: number) => { holds.heard(JSON.stringify({ name: 'MAIN->CLIENT::woke-response', payload: { id, ok: true, data: { id: 1 } } })) }
   ask(1); ask(2)
   hear(1); hear(7)
@@ -94,6 +94,11 @@ it('stays while the app owes it an answer, not for ever', () => {
   vi.advanceTimersByTime(3000)
   expect(holds()).toBe(null)
   ask(3)
+  vi.advanceTimersByTime(60_000)
+  expect(holds()).toBe(null)
+  ask(4, 'stash-sign-in')
+  vi.advanceTimersByTime(29 * 60_000)
+  expect(holds()).toBe('something on its way')
   vi.advanceTimersByTime(60_000)
   expect(holds()).toBe(null)
 })

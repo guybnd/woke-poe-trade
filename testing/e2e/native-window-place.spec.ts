@@ -1,20 +1,16 @@
 // In the native app the tools' windows are a browser window over the app's own. It lies only
 // where the page says something is drawn, and takes the mouse there: anywhere else the dock's
 // icons, their cards and the game have to get it. Here the app's own page script says it.
-import fs from 'fs'
-import { fileURLToPath } from 'url'
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
+import { pageScript } from './native-shim'
 import type { Overlay } from './harness'
 import { enter, poe2League, routePoe2 } from './poe2-world'
 
 test.skip(!!process.env.WOKE_NATIVE_HOST, 'has the page script already')
 test.use({ viewport: { width: 1707, height: 960 } })
 
-const PARTS = fileURLToPath(new URL('../../spike/native/crates/pages/src/', import.meta.url))
-const part = (name: string) => fs.readFileSync(PARTS + name, 'utf8')
-const SHIM = part('shim.js').replace('native: [] }', "native: ['menu', 'price-check', 'woke-loot-filter', 'big-hit', 'tree-marks', 'scan-marks', 'notices'] }")
-  .replace('/*unsaved*/', () => part('unsaved.js')).replace('/*holds*/', () => part('holds.js'))
+const SHIM = pageScript()
 
 type Spot = [number, number, number, number]
 /** What the app was told since `from`: null is the whole window. */

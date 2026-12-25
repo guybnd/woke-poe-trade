@@ -895,7 +895,6 @@ impl Overlay {
                 self.marks_told(icons, cx);
                 // Not about the icons.
                 if icons["kind"].is_string() { return self.playing(cx) }
-                self.dock.update(cx, |d, cx| d.page_looks(&icons["look"], cx));
                 self.play.icons.update(cx, |p, cx| p.from_page(icons.clone(), cx));
             }
             ToolsEvent::Quiet => self.give_back(cx),

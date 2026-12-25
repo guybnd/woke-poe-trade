@@ -104,7 +104,6 @@ pub struct Dock {
     names: Option<Names>,
     _names: Option<Task<()>>,
     priced: Vec<Group>,
-    looks: Option<Looks>,
     /// Where the buttons named for a new player are.
     marks: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     /// The welcome card was up since the overlay opened: the names wait for the next time.
@@ -263,7 +262,7 @@ impl Dock {
         Dock {
             settings, rail: Rc::default(), cells: Rc::default(), popup: None, popup_size: Rc::default(), popup_spot: Rc::default(), tip: None, over: false, drag: None, dragged: false,
             reshape: None, find, name, renaming: false, lit: None, lit_news: None, undo: None, _undo: None, scroll: ScrollHandle::new(), _fields: [on_find, on_name],
-            book: None, items: None, reads: None, names: None, _names: None, priced: vec![], looks: None, marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false, alone: None,
+            book: None, items: None, reads: None, names: None, _names: None, priced: vec![], marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false, alone: None,
         }
     }
 
@@ -308,12 +307,6 @@ impl Dock {
     }
     /// How pasted text is read as an item, once the game's data is there.
     pub fn reads(&mut self, by: Option<ReadsItem>) { self.reads = by }
-    /// What the page says of the look it keeps.
-    pub fn page_looks(&mut self, v: &Value, cx: &mut Context<Self>) {
-        let (Some(art), Some(size)) = (v["art"].as_str(), v["size"].as_i64()) else { return };
-        let now = Some(Looks { poe2: art == "poe2", size });
-        if std::mem::replace(&mut self.looks, now) != now { cx.notify() }
-    }
     fn search(&mut self, text: &str, cx: &mut Context<Self>) {
         (self.tip, self.dragged) = (None, false);
         self.close_popup(cx);
