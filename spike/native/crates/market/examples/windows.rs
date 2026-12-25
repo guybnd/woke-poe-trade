@@ -23,7 +23,8 @@ use woke_feature::{Asked, Feature, Features, Handle, Played};
 use woke_market::dust::Disenchant;
 use woke_market::Flips;
 use woke_market::deck_tool::Decks;
-use woke_market::ui::{DecksWindow, DustWindow, FlipsWindow};
+use woke_market::ui::{DecksWindow, DustWindow, FlipsWindow, MarketWindow};
+use woke_market::{Market, recorder::Recorder};
 use woke_net::prices::book::PriceBook;
 use woke_settings::Game;
 use woke_window::{Body, Windows};
@@ -38,8 +39,11 @@ fn chance(name: &str) -> f64 { (name.bytes().fold(7u32, |h, b| (h ^ u32::from(b)
 fn prices(poe2: bool) -> Arc<PriceBook> {
     let now = woke_base::time::now_ms() as f64 - 5. * 60_000.;
     if poe2 {
-        let pages: Vec<Value> = ["Currency", "Runes"].iter().map(|n| { let p: Value = serde_json::from_str(&std::fs::read_to_string(fixtures().join(format!("poe2-ninja/{n}.json"))).unwrap()).unwrap(); json!({ "type": n, "lines": p["lines"] }) }).collect();
-        return book(&json!(pages).to_string(), LEAGUE, true, now);
+        use woke_net::prices::poe2::{dense_block, exchange_rows, item_rows};
+        let page = |n: &str| -> Value { serde_json::from_str(&std::fs::read_to_string(fixtures().join(format!("poe2-ninja/{n}.json"))).unwrap()).unwrap() };
+        let block = |kind: &str, rows: Vec<woke_net::prices::book::Row>| dense_block(kind, &rows, |r| if chance(&r.name) < 0.15 { vec![None, None, None, None, Some(0.), None, Some(4.)] } else { (0..7).map(|d| Some(((chance(&r.name) - 0.45) * 9. * f64::from(d) + (chance(&format!("{}{d}", r.name)) - 0.5) * 6.).round())).collect() }, false);
+        let blocks: Vec<String> = [("Currency", "Currency"), ("Runes", "Runes"), ("Verisium", "Forgemarks")].iter().map(|(k, n)| block(k, exchange_rows(k, &page(n)).unwrap())).chain([("UniqueAccessory", "UniqueAccessories"), ("UniqueWeapon", "UniqueWeapons")].iter().map(|(k, n)| block(k, item_rows(k, &page(n)).unwrap()))).collect();
+        return book(&format!("[{}]", blocks.join(",")), LEAGUE, true, now);
     }
     let graph = |n: &str| { let c = chance(n); if c < 0.1 { json!([null, null, null, 0, 1, null, 3]) } else { (0..7).map(|d| ((c - 0.45) * 12. * f64::from(d) + (chance(&format!("{n}{d}")) - 0.5) * 8.).round()).collect() } };
     let line = |n: &str, most: f64| json!({ "name": n, "chaos": (most * chance(n).powi(4) * 100.).ceil() / 100. + 0.1, "graph": graph(n) });
@@ -51,9 +55,13 @@ fn prices(poe2: bool) -> Arc<PriceBook> {
     let mut kinds: std::collections::BTreeMap<&str, Vec<Value>> = Default::default();
     for f in &woke_market::flips::FAMILIES { kinds.entry(f.kind).or_default().extend(names.iter().filter(|(ns, n)| ns == "ITEM" && f.has(n)).map(|(_, n)| line(n, 40.))) }
     kinds.insert("DivinationCard", names.iter().filter(|(ns, _)| ns == "DIVINATION_CARD").map(|(_, n)| line(n, if n == "The Doctor" { 9000. } else { 60. })).collect());
+    let gems: Vec<Value> = names.iter().filter(|(ns, _)| ns == "GEM").step_by(4).flat_map(|(_, n)| ["20/20", "21/20c", "1/20"].map(|v| { let mut l = line(n, 300.); l["variant"] = v.into(); l["chaos"] = json!((chance(&format!("{n}{v}")).powi(4) * 3000.).ceil() / 10.); l })).collect();
+    kinds.insert("SkillGem", gems);
+    kinds.insert("Viscera", vec![json!({ "name": "Volatile Viscera", "variant": "Monsters in your Maps have a chance to be Beyond bosses", "chaos": 41, "graph": [0, 1, 4, 2, 6, 7, 9] })]);
     all.extend(kinds.into_iter().map(|(k, l)| json!({ "type": k, "lines": l })));
     book(&json!(all).to_string(), LEAGUE, false, now)
 }
+thread_local! { static SAVED: std::cell::RefCell<Option<Handle<Recorder>>> = const { std::cell::RefCell::new(None) } }
 struct Play<F: Feature> { h: Handle<F>, r: Run, app: Arc<Fake>, all: Features }
 impl<F: Feature> Play<F> {
     fn new<B: Body>(out: PathBuf, poe2: bool, tag: &str, more: Value, feature: impl Fn() -> F + Send + Sync + 'static, window: impl Fn(woke_window::At, Handle<F>, &mut gpui::Window, &mut gpui::Context<B>) -> B + 'static, files: impl Fn(Option<Game>, &str, &Value) -> Asked + Send + Sync + 'static) -> Play<F> {
@@ -61,6 +69,8 @@ impl<F: Feature> Play<F> {
         for (k, v) in json!({ "wmId": 3, "wmType": B::KIND, "wmWants": "show", "anchor": { "pos": "tl", "x": 1, "y": 1 } }).as_object().unwrap().iter().chain(more.as_object().unwrap()) { entry[k] = v.clone() }
         let app = Fake::new(entry.clone(), json!({}), files);
         let all = Features::new(app.clone(), Played::new(game(poe2), LEAGUE));
+        // The Market window tells when the last prices couldn't be saved.
+        if B::KIND == woke_market::KIND { SAVED.with(|s| *s.borrow_mut() = Some(all.add(Recorder::default))) }
         let h = all.add(feature);
         all.settings(&on(B::KIND));
         all.prices(prices(poe2));
@@ -220,6 +230,144 @@ fn decks(out: PathBuf) {
     p.r.shot("none");
     p.end();
 }
+/// What the app would have saved, and poe.ninja's pages of how much there is.
+fn saved(poe2: bool) -> impl Fn(Option<Game>, &str, &Value) -> Asked + Send + Sync + 'static {
+    let list = prices(poe2).list().clone();
+    let now = woke_base::time::now_ms() as f64;
+    move |_, op, a| {
+        let was = |name: &str, seed: f64| 0.8 + 0.4 * chance(&format!("{name}{}", seed.round()));
+        let item = |i: &woke_net::prices::list::Item, by: f64| json!({ "type": &*i.kind, "name": &*i.name, "variant": &*i.variant, "chaos": i.chaos * by });
+        let divine = list.divine.map(|d| d * 0.96);
+        Ok(match op {
+            "market-save" => json!(null),
+            "market-latest" => json!([]),
+            "market-at" => json!({ "ts": a["ts"], "divine": divine, "items": list.items.iter().map(|i| item(i, if &*i.name == "Divine Orb" { 0.96 } else { was(&i.name, 1.) })).collect::<Vec<_>>() }),
+            "market-daily-date" => json!([]),
+            "market-daily-item" => json!(list.items.iter().filter(|i| a["type"] == *i.kind && a["name"] == *i.name && a["variant"] == *i.variant).flat_map(|i| (1..15).rev().map(|d| { let mut v = item(i, was(&i.name, f64::from(d)) - f64::from(d) * 0.02); let ts = now - f64::from(d) * 86_400_000.; v["ts"] = json!(ts); v["divine"] = json!(divine); v["date"] = json!(woke_net::prices::poe2::utc_day(ts)); v })).collect::<Vec<_>>()),
+            "market-series" => {
+                let n = (a["span"].as_f64().unwrap() / 1_800_000.) as i32;
+                let rows: serde_json::Map<String, Value> = list.items.iter().filter(|i| a["type"] == *i.kind && chance(&i.name) > 0.2).map(|i| (format!("{}\0{}", i.name, i.variant), (0..n).map(|k| json!(i.chaos * (0.95 + 0.1 * chance(&format!("{}{k}", i.name))))).collect())).collect();
+                json!({ "times": (0..n).map(|k| now - f64::from(n - k) * 1_800_000.).collect::<Vec<_>>(), "rows": rows })
+            }
+            "ninja-overview" => {
+                let all: Vec<_> = list.items.iter().filter(|i| a["type"] == *i.kind).collect();
+                if a["type"] == "Oil" { return Err("500".into()) }
+                if a["of"] == "exchange" { json!({ "page": { "core": { "primary": "chaos" }, "items": all.iter().map(|i| json!({ "id": &*i.name, "name": &*i.name })).collect::<Vec<_>>(), "lines": all.iter().map(|i| json!({ "id": &*i.name, "volumePrimaryValue": i.chaos.sqrt() * chance(&format!("{}v", i.name)).powi(3) * 90_000. })).collect::<Vec<_>>() } }) }
+                else { json!({ "page": { "lines": all.iter().map(|i| json!({ "name": &*i.name, "listingCount": (chance(&format!("{}v", i.name)).powi(3) * 900.).ceil(), "chaosValue": i.chaos })).collect::<Vec<_>>() } }) }
+            }
+            op => panic!("asked for {op}"),
+        }.to_string())
+    }
+}
+fn market(out: PathBuf, poe2: bool) {
+    use woke_market::browse::Range;
+    use woke_market::feature::{Do, Tab};
+    use woke_market::map::View;
+    let watch = json!([{ "type": "Currency", "name": "Divine Orb", "variant": "" }, { "type": "Currency", "name": "Mirror of Kalandra", "variant": "" }, { "type": "Currency", "name": "Exalted Orb", "variant": "" }]);
+    let tool = if poe2 { json!({ "poe2": { "watchlist": watch, "minChaos": 5, "typeFilter": "" } }) } else { json!({ "watchlist": watch }) };
+    let mut p = Play::new(out, poe2, "market", tool, Market::default, |at, h, w, cx| MarketWindow::new(at, h, SAVED.with(|s| s.borrow().clone().unwrap()), w, cx), saved(poe2));
+
+    // Prices.
+    p.until("the shelf", |s| s.shelf.is_some() && s.picks.tab == Tab::Prices);
+    p.r.shot("prices");
+    p.r.click("sort-name");
+    p.until("by name", |s| s.picks.sort == woke_market::browse::Sort::Name && !s.picks.desc);
+    p.r.click("sort-value");
+    p.until("by value", |s| s.picks.sort == woke_market::browse::Sort::Value && s.picks.desc);
+    p.r.key("shift-left");
+    p.until("3 days", |s| s.picks.range == Range::D3);
+    p.r.key("shift-left");
+    p.until("saved prices", |s| s.picks.range == Range::D2 && s.shelf.as_ref().is_some_and(|x| !x.reading));
+    p.r.shot("prices-saved");
+    p.r.key("/");
+    p.write(if poe2 { "rune" } else { "of" });
+    p.r.settle();
+    p.r.shot("prices-typed");
+    let other = p.h.state().unwrap().shelf.as_ref().unwrap().groups.iter().flat_map(|g| &g.all).map(|c| c.kind.to_string()).find(|k| p.r.find(&format!("also-{k}")).is_some()).expect("hits elsewhere");
+    p.r.click(&format!("also-{other}"));
+    p.until("the other category", |s| *s.shelf.as_ref().unwrap().kind == *other);
+    p.r.key("down");
+    p.r.key("enter");
+    p.r.shot("prices-menu");
+    assert!(p.r.back(3), "the menu");
+    p.r.key("/");
+    assert!(p.r.back(3), "the word");
+    for kind in if poe2 { ["UniqueWeapon", "UniqueAccessory", "Runes"] } else { ["SkillGem", "Viscera", "UniqueArmour"] } {
+        p.r.click(&format!("cat-{kind}"));
+        p.until(kind, |s| *s.shelf.as_ref().unwrap().kind == *kind && !s.shelf.as_ref().unwrap().reading);
+        p.r.shot(&format!("prices-{kind}"));
+    }
+    if !poe2 { p.r.click("cat-SkillGem"); p.until("gems", |s| *s.shelf.as_ref().unwrap().kind == *"SkillGem"); p.r.click("gems"); p.until("only corrupted", |s| s.picks.gems == woke_market::moves::Corrupted::Only); }
+    p.r.click("skip-thin");
+    p.until("only sure", |s| s.picks.sure);
+    p.r.key("/");
+    p.write("zzz");
+    p.r.settle();
+    p.r.shot("prices-none");
+    p.r.back(3);
+
+    // Map.
+    p.h.act(Do::Tab(Tab::Map));
+    let s = p.until("tiles", |s| s.map.as_ref().is_some_and(|m| !m.reading && !m.tiles.is_empty()));
+    p.r.shot("map");
+    let first = s.map.as_ref().unwrap().tiles.iter().position(|t| matches!(t.what, woke_market::map::What::Item(_))).unwrap();
+    p.r.click(&format!("tile-{first}"));
+    p.until("picked", |s| s.map.as_ref().unwrap().picked.as_ref().is_some_and(|p| p.league.is_some()));
+    let at = p.r.at("price-line");
+    p.r.hover(at.center());
+    p.r.shot("map-picked");
+    p.h.act(Do::Pick(None));
+    p.until("closed", |s| s.map.as_ref().unwrap().picked.is_none());
+    p.h.act(Do::Map(View::Uniques));
+    p.until("uniques", |s| s.picks.map == View::Uniques && s.map.as_ref().is_some_and(|m| !m.reading));
+    p.r.shot("map-uniques");
+
+    // Movers.
+    p.h.act(Do::Tab(Tab::Movers));
+    let s = p.until("movers", |s| !s.movers.is_empty());
+    p.r.shot("movers");
+    p.r.key("down");
+    p.r.key("w");
+    p.until("watched", |s| s.watched.len() == 4);
+    p.r.key("/");
+    p.write(if poe2 { "rune" } else { "essence of" });
+    p.r.settle();
+    p.r.shot("search");
+    assert!(p.r.back(3));
+    drop(s);
+
+    // Watchlist.
+    p.h.act(Do::Tab(Tab::Watchlist));
+    p.until("lines", |s| s.picks.tab == Tab::Watchlist && s.watched.iter().filter(|r| r.line.is_some()).count() >= 3);
+    p.r.shot("watchlist");
+    p.r.click("alerts");
+    p.r.shot("editor");
+    p.r.click("above");
+    p.write("1");
+    p.r.key("enter");
+    let s = p.until("an alert", |s| s.watched.iter().any(|r| r.watched.any()));
+    p.r.click("below");
+    p.write("0.5");
+    assert!(p.r.back(3), "the box");
+    p.r.settle();
+    assert_eq!(p.h.state().unwrap().watched, s.watched, "Escape keeps nothing");
+    assert!(p.r.back(3), "the editor");
+    p.r.gone("editor");
+    p.r.shot("alert");
+    p.r.key("down");
+    p.r.key("delete");
+    p.until("not watched", |s| s.watched.len() == 3);
+    p.r.click("note-undo");
+    p.until("back", |s| s.watched.len() == 4);
+
+    // From the search over the game: whatever was filtered.
+    p.r.open(0, Some(json!({ "search": "divine orb" })));
+    p.until("searched", |s| s.then.is_some());
+    p.r.at("row-0");
+    p.r.open(0, Some(json!({ "tab": "prices" })));
+    p.until("prices", |s| s.picks.tab == Tab::Prices);
+    p.end();
+}
 pub fn main() {
     let mut args = std::env::args().skip(1);
     let out = PathBuf::from(args.next().expect("windows <out folder> [tool]"));
@@ -237,6 +385,8 @@ pub fn main() {
     if is("dust") { dust(out.clone()) }
     if is("decks") { decks(out.clone()) }
     if is("flips") { flips(out.clone()) }
+    if is("market") { market(out.clone(), false) }
+    if is("market2") { named(true); market(out.clone(), true) }
     std::process::exit(0);
 }
 }

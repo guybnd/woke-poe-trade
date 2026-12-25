@@ -261,7 +261,7 @@ impl Tool for FlipsIcon {
         let s = self.state(w);
         let best = s.as_ref().and_then(|s| s.best.as_ref());
         let copy = Choice { disabled: best.is_none(), ..Choice::new(best.map_or("Copy best supply".into(), |b| format!("Copy best supply: {}", short(&b.row.name))), "far fa-copy", "copy") };
-        Look { wm_id: window_of(w, KIND), menu: vec![copy], ..Look::of(w.facts, self.id(), "Flips", s.as_ref().is_some_and(|s| s.at.is_some() && s.home)) }
+        Look { wm_id: w.window(KIND), menu: vec![copy], ..Look::of(w.facts, self.id(), "Flips", s.as_ref().is_some_and(|s| s.at.is_some() && s.home)) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };
@@ -270,7 +270,7 @@ impl Tool for FlipsIcon {
         d.child(tipped(div().placed("best"), Named::new(b.row.item.to_string()).kind(Some(b.family.kind))).child(format!("Best supply: {}", short(&b.row.name)))).child(woke_ui::parts::price::price_lines(&says, 13. * ink.z, false).text_color(DIM)).into_any_element()
     }
     fn act(&mut self, act: &str, _: &str, w: &mut World) {
-        if act == "copy" && let Some(b) = self.state(w).and_then(|s| s.best.clone()) { w.say(PlayEvent::Copy(b.row.item.to_string())) }
+        if act == "copy" && let Some(b) = self.state(w).and_then(|s| s.best.clone()) { w.note("scarab-flip", &format!("Copied \"{}\"", b.row.item), None); w.say(PlayEvent::Copy(b.row.item.to_string())) }
     }
     fn opened(&mut self, on: bool, _: &mut World) { self.0.act(Do::Card(on)) }
 }

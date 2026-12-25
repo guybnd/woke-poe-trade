@@ -338,7 +338,7 @@ impl Tool for DecksIcon {
         let now = s.as_ref().and_then(|s| s.now.as_ref());
         let mut menu = vec![Choice::new("New session", "fas fa-redo", "new"), Choice::new("Open in window", "fas fa-up-right-from-square", "window")];
         if s.as_ref().is_some_and(|s| s.popup) { menu.push(Choice::new("Place the big-hit popup", "fas fa-grip-vertical", "place")) }
-        Look { wm_id: window_of(w, KIND), badge: now.map(|n| n.decks.to_string()), glow: now.is_some_and(|n| n.glow), card_width: 352., menu, ..Look::of(w.facts, self.id(), "Stacked decks", now.is_some()) }
+        Look { wm_id: w.window(KIND), badge: now.map(|n| n.decks.to_string()), glow: now.is_some_and(|n| n.glow), card_width: 352., menu, ..Look::of(w.facts, self.id(), "Stacked decks", now.is_some()) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some((n, sum)) = self.state(w).and_then(|s| Some((s.now.clone()?, s))).and_then(|(n, s)| Some((n.summary.clone()?, (n, s)))).map(|(sum, n)| (n, sum)) else { return div().into_any_element() };
@@ -359,11 +359,14 @@ impl Tool for DecksIcon {
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {
         let now = self.state(w).and_then(|s| s.now.as_ref().map(|n| n.id.clone()));
         match act {
-            "new" => self.0.act(Do::New),
+            "new" => {
+                if now.is_some() { w.note("stacked-decks", "Saved. The next card starts a new session.", None) }
+                self.0.act(Do::New)
+            }
             "out" | "back" => if let Some(id) = now { self.0.act(Do::Out(id, arg.into(), act == "out")) },
             "place" | "window" => {
                 if act == "place" { self.0.act(Do::Place(true)) }
-                if let Some(id) = window_of(w, KIND) { w.say(PlayEvent::Open(id)) }
+                if let Some(id) = w.window(KIND) { w.say(PlayEvent::Open(id)) }
             }
             _ => (),
         }
