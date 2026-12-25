@@ -291,13 +291,15 @@ const window = {
         finds.check(`line ${n} names its seller in its tooltip`, ...await says(who))
       }
       await p.keep('third-line')
-      const at = middle(first.at(-1)[1]), under = () => lines().find(([, b]) => inBox(b, at))
-      const before = under()?.[0]
+      // Between two lines it may be either's.
+      const at = middle(first.at(-1)[1]), under = () => lines().filter(([, b]) => inBox([b[0], b[1] - 3, b[2], b[3] + 6], at))
+      const before = first.at(-1)[0]
       await p.act('wheel -120')
       await c.quiet()
-      const now = under()
-      if (now?.[0] === before) throw new NotReached(`the wheel moved no line: ${lines().length} fit`)
-      finds.check(`line ${now?.[0]}, brought there by the wheel, has its own`, ...await says(now && seller(now[1])))
+      const now = under().filter(l => l[0] !== before)
+      if (!now.length) throw new NotReached(`the wheel brought no other line: ${lines().length} fit`)
+      const by = now.map(l => `Sold by ${seller(l[1])?.split('#')[0]}`)
+      finds.check(`line ${now[0][0]}, brought there by the wheel, has its own`, await p.wait(() => by.some(w => tip()?.includes(w)), 3000), `wanted ${by.join(' or ')}, there is ${tip()}`)
       await p.keep('after-the-wheel')
       await ctx.again({ before: kept => edit(kept, all => { all.fontSize = was }) })
     }, { covers: [] }),
