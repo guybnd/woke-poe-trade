@@ -101,6 +101,15 @@ impl Panel {
     pub(crate) fn words_on_hover(&self, d: gpui::Stateful<gpui::Div>, f: &StatFilter, or: Option<gpui::SharedString>) -> gpui::Stateful<gpui::Div> {
         match named_item(f) { Some(gem) => d.tooltip(with_menu(priced_tip(&self.data, gem, self.shop()))), None => match or { Some(t) => d.tooltip(tip(t)), None => d } }
     }
+    /// A row's words on one line, cut at its end, with the numbers in their own font.
+    pub(crate) fn mod_line(&self, f: &StatFilter) -> AnyElement {
+        let shown = text::row_text(f).replace('\n', " ");
+        let parts = text::line(&shown, f.roll.as_ref().map(|r| r.value), text::roll_pair(f), None, self.data.is_poe2());
+        let Some(end) = parts.iter().rposition(|p| p.1 == Part::Roll) else { return div().truncate().child(coloured(&parts, false)).into_any_element() };
+        div().flex().items_baseline().min_w_0().overflow_hidden().whitespace_nowrap()
+            .children(parts[..=end].iter().enumerate().map(|(i, p)| div().map(|d| if i == end { d.min_w_0().truncate() } else { d.flex_none() }).when(p.1 == Part::Roll, |d| d.font_family(NUM).semibold()).child(p.0.clone())))
+            .child(div().flex_1().min_w_0().truncate().child(coloured(&parts[end + 1..], false))).into_any_element()
+    }
     pub(crate) fn mod_text(&self, f: &StatFilter) -> StyledText {
         let ranges = text::line_ranges(f, &self.item);
         let shown = text::row_text(f);

@@ -32,6 +32,9 @@ pub(crate) struct Picker {
 /// How long the tiles wait for the art and the prices. An answer after that marks its tile where it is.
 const HOLD: std::time::Duration = std::time::Duration::from_millis(1500);
 
+/// How high a tile's name and the line under it stand.
+const TILE_WORDS: f32 = 32.;
+
 impl Kit {
     /// Off the drawing thread, after the first check can open. Without it nothing is ruled out.
     pub fn read_unid_rules(&self) {
@@ -197,14 +200,19 @@ impl Panel {
             Some(by_you) => (u.of.on_base.len() > 1).then(|| self.unid_strip(u, by_you, cx).into_any_element()),
         }
     }
+    /// Several uniques share the base and none was picked: nothing else of the check stands yet,
+    /// and nothing is searched, as the bare base's listings say nothing about any of them.
+    pub(crate) fn asks_which(&self) -> bool { self.unid.as_ref().is_some_and(|u| u.made.is_none() && u.of.fits.len() > 1) }
     fn unid_picker(&self, u: &Picker, cx: &mut Context<Self>) -> Div {
         // Empty tiles while the art is read and the prices are on their way: nothing to click until the order is final.
         let waiting = if u.order.is_none() { u.of.on_base.len() } else { 0 };
-        let tiles: Vec<_> = (0..waiting).map(|_| div().flex_1().min_w_0().p(px(8.)).h(px(66.)).bg(CHIP_ON).border_1().border_color(ca(0, 0.)).rounded(px(4.)).into_any_element()).chain(u.rows.iter().enumerate().map(|(i, r)| {
+        // As high as the item's own shape: a belt's is half of its width.
+        let high = 48. * unid_art::tallness(&u.of.on_base);
+        let tiles: Vec<_> = (0..waiting).map(|_| div().flex_1().min_w_0().p(px(8.)).h(px(high.max(TILE_WORDS) + 18.)).bg(CHIP_ON).border_1().border_color(ca(0, 0.)).rounded(px(4.)).into_any_element()).chain(u.rows.iter().enumerate().map(|(i, r)| {
             let (pick, best) = (r.base.clone(), u.guess.is_best(&r.base.ref_name));
             let words = woke_ui::places::word(|| format!("unid {i}: {}{}, {}", r.base.name, if best { ", best match" } else { "" }, r.price.as_deref().unwrap_or("no price")));
             div().children(words).placed(("unid", i)).flex_1().min_w_0().flex().items_center().gap(px(12.)).p(px(8.)).bg(CHIP_ON).border_1().border_color(if best { ACCENT } else { ca(0, 0.) }).rounded(px(4.)).cursor_pointer().hover(|s| s.border_color(if best { ACCENT } else { CHIP_LINE }))
-                .child(item_picture(&r.base.icon, 48.))
+                .min_h(px(high.max(TILE_WORDS) + 18.)).child(div().flex_none().w(px(48.)).h(px(high)).flex().items_center().justify_center().child(item_picture(&r.base.icon, high.max(48.))))
                 .child(div().flex_1().min_w_0().flex().flex_col().line_height(relative(1.25)).child(self.unique_name(("unid-name", i), r))
                     // Its line is kept, so a late price moves nothing.
                     .child(div().label(SM).text_color(DIM).min_h(px(14.)).flex().gap(px(6.)).when(best, |d| d.child("best match")).child(div().flex_1()).children(r.price.clone().map(|p| div().num(SM).child(p)))))
