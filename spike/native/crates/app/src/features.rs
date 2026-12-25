@@ -16,6 +16,8 @@ use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
 use woke_campaign::{feature::{GUIDE, Levelling}, labs::Labs, ui::{dock::{GuideIcon, LabIcon, TimerIcon}, lab::LabWindow, timer::TimerWindow}};
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
+use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsIcon, FlipsWindow, MarketIcon, MarketWindow};
+use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
@@ -30,6 +32,11 @@ fn all(to: &Features) {
     to.add(Levelling::default);
     to.add(Labs::default);
     to.add(|| BossRuns::new(Arc::new(Asks { root })));
+    to.add(Recorder::default);
+    to.add(Market::default);
+    to.add(Flips::default);
+    to.add(Decks::default);
+    to.add(Disenchant::default);
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -38,6 +45,10 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
+    if let Some((h, saved)) = of.get::<Market>().zip(of.get::<Recorder>()) { to.add(move |at, w, cx| MarketWindow::new(at, h.clone(), saved.clone(), w, cx)) }
+    if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| FlipsWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Disenchant>() { to.add(move |at, w, cx| DustWindow::new(at, h.clone(), w, cx)) }
 }
 /// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 1] = [GUIDE];
@@ -56,6 +67,9 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     }
     if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx) }
     if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Market>() { to.add(&h, |h, _| Some(Box::new(MarketIcon(h))), cx) }
+    if let Some(h) = of.get::<Flips>() { to.add(&h, |h, _| Some(Box::new(FlipsIcon(h))), cx) }
+    if let Some(h) = of.get::<Decks>() { to.add(&h, |h, _| Some(Box::new(DecksIcon(h))), cx) }
 }
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
@@ -114,6 +128,7 @@ impl App for Ours {
     fn search_stash(&self, text: &str) { platform::search_stash(text) }
     fn sound(&self, sound: Sound) { play(sound) }
     fn open(&self, kind: &str, to: Value) { self.say(Word::Open(kind.into(), to)) }
+    fn over(&self, what: Value) { self.say(Word::Over(what)) }
     fn link(&self, url: &str) {
         use woke_pages::desk::Desk as _;
         // It looks at the address itself, and a test's start opens nothing.

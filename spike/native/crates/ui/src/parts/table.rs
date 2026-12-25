@@ -77,17 +77,19 @@ pub fn two_lines() -> Pixels { one_line().max(crate::look::tall(33.)) }
 type Make = Rc<dyn Fn(&Line, &mut Window, &mut App) -> AnyElement>;
 /// The rows as they are for this draw.
 #[derive(Clone)]
-pub struct Rows { count: usize, make: Make, tall: Option<Rc<dyn Fn(usize) -> Pixels>>, skip: Option<Rc<dyn Fn(usize) -> bool>>, open: Option<On<usize>> }
+pub struct Rows { count: usize, make: Make, tall: Option<Rc<dyn Fn(usize) -> Pixels>>, skip: Option<Rc<dyn Fn(usize) -> bool>>, open: Option<On<usize>>, key: Option<Rc<dyn Fn(usize) -> SharedString>> }
 impl Rows {
     /// `make` draws row `line.i`: mostly `line.cells([..])`, with the row's
     /// tooltip and menu put on what that gives.
-    pub fn new(count: usize, make: impl Fn(&Line, &mut Window, &mut App) -> AnyElement + 'static) -> Rows { Rows { count, make: Rc::new(make), tall: None, skip: None, open: None } }
+    pub fn new(count: usize, make: impl Fn(&Line, &mut Window, &mut App) -> AnyElement + 'static) -> Rows { Rows { count, make: Rc::new(make), tall: None, skip: None, open: None, key: None } }
     /// How tall each is: `one_line()` unless you say. Rows are drawn exactly so tall.
     pub fn tall(mut self, f: impl Fn(usize) -> Pixels + 'static) -> Rows { self.tall = Some(Rc::new(f)); self }
     /// Which the arrow keys pass over: day heads, notes.
     pub fn skip(mut self, f: impl Fn(usize) -> bool + 'static) -> Rows { self.skip = Some(Rc::new(f)); self }
     /// A click on a row, and Enter on the picked one. A button in a row stops its own click (`cx.stop_propagation()`).
     pub fn open(mut self, f: On<usize>) -> Rows { self.open = Some(f); self }
+    /// What a row is, whatever line it's on: what was picked stays picked when the list comes in another order.
+    pub fn key(mut self, f: impl Fn(usize) -> SharedString + 'static) -> Rows { self.key = Some(Rc::new(f)); self }
     fn skips(&self, i: usize) -> bool { self.skip.as_ref().is_some_and(|f| f(i)) }
     /// Where each starts, and where the last ends.
     fn tops(&self) -> Vec<Pixels> {
@@ -119,6 +121,18 @@ impl Table {
     /// Back to the top with nothing picked: another list, another sort.
     pub fn top(&self) { self.picked.set(None); self.scroll.set_offset(point(px(0.), px(0.))) }
     pub fn picked(&self) -> Option<usize> { self.picked.get() }
+    /// What was picked, by its `Rows::key`: for a key press that comes before a newer list is drawn.
+    pub fn picked_key(&self) -> Option<SharedString> { let (i, last) = (self.picked.get()?, self.last.borrow()); let rows = last.as_ref().filter(|r| i < r.count)?; Some(rows.key.as_ref()?(i)) }
+    /// Where what was picked is among the rows that come.
+    fn follow(&self, rows: &Rows) {
+        let Some(i) = self.picked.get() else { return };
+        let now = match (self.picked_key(), &rows.key) {
+            (Some(was), Some(key)) => if i < rows.count && key(i) == was { Some(i) } else { (0..rows.count).find(|n| key(*n) == was) },
+            // Fewer or more of them: what was picked is another row now.
+            _ => Some(i).filter(|_| self.last.borrow().as_ref().is_none_or(|l| l.count == rows.count)),
+        };
+        self.picked.set(now);
+    }
     /// Where a row is on the window, for a menu that a key opens.
     pub fn place(&self, i: usize) -> Option<Bounds<Pixels>> {
         let (b, tops) = (self.scroll.bounds(), self.last.borrow().as_ref()?.tops());
@@ -126,8 +140,7 @@ impl Table {
     }
     /// The rows, filling the room that is left. `cols` as given to `heads`.
     pub fn rows(&self, id: &'static str, cols: &[Col], rows: Rows, w: &mut Window, cx: &mut App) -> Div {
-        // Fewer or more of them: what was picked is another row now.
-        if self.last.borrow().as_ref().is_some_and(|l| l.count != rows.count) { self.picked.set(None) }
+        self.follow(&rows);
         *self.last.borrow_mut() = Some(rows.clone());
         let (cols, table, tops): (Rc<[Col]>, _, _) = (cols.into(), self.clone(), rows.tops());
         let all = tops[rows.count];
