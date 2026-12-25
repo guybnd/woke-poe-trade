@@ -81,3 +81,20 @@ fn what_each_changes_at_once_survives() {
         let _ = std::fs::remove_dir_all(kept);
     }
 }
+
+/// A tool of ours that breaks in the middle of a change takes only that change with it.
+#[test]
+fn a_change_that_breaks_holds_up_no_other() {
+    let kept = std::env::temp_dir().join(format!("woke-setup-breaks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&kept);
+    let a = Setup::new(&kept, Arc::new(Quiet), Arc::new(|_: &str, _: Value| {}));
+    a.start(&[Game::Poe1]);
+    let was = a.settings();
+    let broke = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| a.edit(|v| { v["fontSize"] = 99.into(); panic!("a tool broke") })));
+    assert!(broke.is_err() && a.settings() == was);
+    assert!(a.edit(|v| v["fontSize"] = 21.into()));
+    a.save_with(|now| with(now, |v| v["woke"]["kept"] = 1.into()));
+    assert_eq!((&a.settings()["fontSize"], &a.settings()["woke"]["kept"]), (&json!(21), &json!(1)));
+    a.store_flushed();
+    let _ = std::fs::remove_dir_all(kept);
+}

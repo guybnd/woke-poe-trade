@@ -823,7 +823,11 @@ fn on_foreground() {
     let open = is_overlay && !typing;
     if is_game == was_game && open == was_open && typing == was_typing { place(); return }
     with(|s| { s.game_active = is_game; s.open = open });
-    if was_open != open { click_through(!open) }
+    if was_open != open {
+        click_through(!open);
+        // Windows may have told of the next one while that waited: the rest was done for it.
+        if with(|s| (s.game_active, s.open)) != (is_game, open) { return }
+    }
     // Asked by us, there is a line of who did it before this one.
     if was_open && !open && !with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING) { log(format!("the overlay lost the front unasked, to {}", if is_game { "the game" } else if fg == 0 { "nobody" } else { "another program" })) }
     if !open { site_key(None) }
@@ -917,7 +921,7 @@ fn force_foreground(target: HWND) -> bool {
         let attach = !given && fg != 0 && fg != me && (!ours || overlay_window::answers(front)) && AttachThreadInput(me, fg, true).as_bool();
         if !given { given = SetForegroundWindow(target).as_bool() }
         // `BringWindowToTop`, without waiting for whose it is.
-        let _ = SetWindowPos(target, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_ASYNCWINDOWPOS);
+        let _ = SetWindowPos(target, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         if attach { let _ = AttachThreadInput(me, fg, false); }
         if !given { log(format!("Windows refused to change who is in front: {}", in_front())) }
         given

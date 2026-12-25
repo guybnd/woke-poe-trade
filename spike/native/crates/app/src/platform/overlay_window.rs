@@ -78,7 +78,7 @@ fn wait_for(n: u64, done: HANDLE) {
     }
 }
 fn work(done: isize) {
-    let mut has = Want::default();
+    let mut has = 0;
     loop {
         let (want, n) = *WANT.lock().unwrap_or_else(|e| e.into_inner());
         if DONE.load(SeqCst) >= n { std::thread::park(); continue }
@@ -92,20 +92,24 @@ fn work(done: isize) {
 /// As Windows has it by its own record, which nobody waits for.
 fn fits(want: &Want) -> bool {
     let w = hwnd(want.window);
-    unsafe { want.window == 0 || IsWindowVisible(w).as_bool() == want.shown && (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TRANSPARENT.0 as isize != 0) == want.through }
+    unsafe { want.window == 0 || IsWindowVisible(w).as_bool() == want.shown && (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TRANSPARENT.0 as isize != 0) == want.through && want.at.is_none_or(|r| stands(w, r)) }
 }
-fn make(want: &Want, has: &mut Want) {
+fn stands(w: HWND, at: Rect) -> bool {
+    let mut r = RECT::default();
+    unsafe { GetWindowRect(w, &mut r) }.is_ok() && (r.left, r.top, r.right - r.left, r.bottom - r.top) == (at.x, at.y, at.w, at.h)
+}
+/// `has`: the window it was last done for.
+fn make(want: &Want, has: &mut isize) {
     let w = hwnd(want.window);
     unsafe {
-        if want.window != has.window { bare(w); has.at = None }
+        if want.window != *has { bare(w); *has = want.window }
         // Clickable and in its place before it's on screen.
         through(w, want.through);
-        if let Some(r) = want.at.filter(|r| has.at != Some(*r)) { let _ = SetWindowPos(w, None, r.x, r.y, r.w, r.h, SWP_NOACTIVATE | SWP_NOZORDER); }
+        if let Some(r) = want.at.filter(|r| !stands(w, *r)) { let _ = SetWindowPos(w, None, r.x, r.y, r.w, r.h, SWP_NOACTIVATE | SWP_NOZORDER); }
         let shown = IsWindowVisible(w).as_bool();
         if want.shown && !shown { let _ = SetWindowPos(w, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW); }
         else if !want.shown && shown { let _ = ShowWindow(w, SW_HIDE); }
     }
-    *has = *want;
 }
 unsafe fn through(w: HWND, on: bool) {
     unsafe {

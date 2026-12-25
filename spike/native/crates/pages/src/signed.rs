@@ -310,7 +310,9 @@ impl Tab {
         let url = o.home().told(&self.url);
         (self.say)(sites::event(self.id, "did-fail-load", &url, "", json!({ "errorCode": -2, "isMainFrame": true })));
         (self.say)(sites::event(self.id, "did-stop-loading", &url, "", json!({})));
-        self.over_if_read(o)
+        self.over_if_read(o);
+        // A native window's: it offers another try, and that opens a new one.
+        if let Some(words) = sites::gone(self.id) { (self.say)(words) }
     }
     /// Nothing reads it from here on: the tool ends its live search, dock icon and all.
     fn over(&mut self, o: &dyn Opener) {
@@ -729,6 +731,18 @@ mod tests {
         // Read again after all, as after a stop of the tools' own page.
         poll(&mut t, 200, 201);
         assert_eq!(o.took(), [format!("2 open {}", TRADES[1]), "2 run 200".into()]);
+    }
+    /// A native window offers another try then; today's page has its own way.
+    #[test]
+    fn one_that_never_opens_is_gone() {
+        for id in [1, sites::OURS + 1] {
+            let (o, said) = (Fake::default(), Said::default());
+            o.refuses.set(true);
+            let to = said.clone();
+            let t = Tab::new(&o, Where { id, turns: 0, frame: 9, seen: true, open: true }, TRADES[0], Rc::new(move |w| to.borrow_mut().push(w)), Instant::now());
+            assert!(t.page().is_none());
+            assert_eq!(said.borrow().iter().filter_map(|w| sites::ours(w)?.1).filter(|h| *h == sites::Heard::Gone).count(), usize::from(id >= sites::OURS));
+        }
     }
     /// The dock icon is on for as long as the tool believes its live search runs.
     #[test]

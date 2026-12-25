@@ -768,7 +768,7 @@ impl Overlay {
                 }
                 crate::tray::end();
                 // Its window's end is no fault now, and nobody waits to hear of it.
-                this.tools.update(cx, |t, _| t.shut());
+                this.tools.update(cx, |t, cx| t.shut(cx));
                 this.web.update(cx, |w, _| w.close_trade());
                 // Most are gone within a second. One left behind would keep the login's folder.
                 cx.background_spawn(async { woke_web::end_all(BROWSERS) })
@@ -847,6 +847,7 @@ impl Overlay {
             Word::MapMods(c) => self.keep_maps(&c.0, &c.1, cx),
             // `to` is for a window of ours: a page opens as it was.
             Word::Open(kind, to) => self.open_later(None, &kind, to, cx),
+            Word::PricesAgain => if let Some((m, _)) = &self.market { m.prices.again() },
             Word::Log(line) => self.say(line),
         }
     }

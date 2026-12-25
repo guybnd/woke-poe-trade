@@ -222,6 +222,9 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
 - What the book lacks (how much is traded or listed, imbued gems, cluster jewels) is a page
   of poe.ninja's: `cx.ask_later(Lane::Aside, "ninja-overview", ..)`, see
   `crates/net/src/prices/overview.rs`. All share one request and one pause.
+- "Try again" is `cx.prices_again()`: it asks for the price list now. In the pause after "too
+  many requests" it asks nothing and says how long is left. A category's page that failed
+  isn't kept, so asking for it again is all it takes; `{"wait":ms}` is the same pause.
 - A feature with answers for the search implements `woke_search_rows::Offers`
   (`crates/search-rows`): plain cards, no window code. The line that hands it in
   (`searches` in `features.rs`) comes with the search itself (1171).
