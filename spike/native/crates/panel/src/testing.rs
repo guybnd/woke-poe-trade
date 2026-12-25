@@ -997,9 +997,13 @@ mod header {
             assert_eq!(parts.len(), mods, "{game:?}: {:?}", rows(&mut o));
             assert_eq!(body(&mut o), asked, "{game:?}: looking changes nothing in the search");
             assert_eq!(shares(&mut o), worth, "{game:?}: nor what each mod is worth");
-            // Each stands where the game puts it: the implicit over the Prefixes, the rest under Suffixes.
+            // They stand right under the total, one after the other, the implicit too.
             o.panel.read_with(o.cx, |p, _| {
                 let (mut implicit, mut under) = (0, None);
+                let shown: Vec<(RowId, bool)> = p.layout.lines.iter().filter_map(|l| match l { Line::Row { at, .. } => Some((p.stats()[*at].head().id, p.layout.nested.contains(at))), _ => None }).collect();
+                let at = shown.iter().position(|r| r.0 == total).unwrap();
+                assert!(shown[at + 1..=at + mods].iter().all(|r| parts.contains(&r.0) && r.1), "{game:?}: {shown:?}");
+                assert_eq!(shown.iter().filter(|r| r.1).count(), mods, "{game:?}: nothing else is set in");
                 for l in &p.layout.lines {
                     match l {
                         Line::Heading { side, .. } => under = Some(*side),
@@ -1008,7 +1012,7 @@ mod header {
                             if !parts.contains(&f.id) { continue }
                             if kind::section(f) == Section::Implicit {
                                 implicit += 1;
-                                assert_eq!((kind::look(f).kind == Kind::Implicit, under, side_of(f)), (true, None, None), "{game:?}: {}", f.text);
+                                assert_eq!((kind::look(f).kind == Kind::Implicit, under, side_of(f)), (true, Some(AffixSide::Suffix), None), "{game:?}: {}", f.text);
                             } else {
                                 assert_eq!(under, Some(AffixSide::Suffix), "{game:?}: {}", f.text);
                                 assert!(kind::look(f).kind == Kind::Explicit && kind::tier(f).starts_with('T'), "{game:?}: {}", f.text);
@@ -2110,6 +2114,67 @@ mod pointed {
         gpui::set_text_scale(1.);
         assert!(seen.contains(&0) && seen.len() > 2, "{game:?}: columns seen {seen:?}");
     }
+    /// The price check in a window that scrolls, as the app draws it.
+    struct Framed(Entity<Panel>);
+    impl gpui::Render for Framed {
+        fn render(&mut self, _: &mut gpui::Window, cx: &mut Context<Self>) -> impl gpui::IntoElement { use gpui::{ParentElement, Styled}; gpui::div().h_full().w(px(self.0.read(cx).frame.width)).child(woke_ui::look::check(1., self.0.clone())) }
+    }
+    /// Every line's cells end inside it, with whatever columns, at any width and text size.
+    fn no_cell_leaves_its_line(game: Game, name: &str, kind: Value, cx: &mut TestAppContext) {
+        let (mut wrong, mut seen) = (vec![], 0);
+        for text in [100., 115., 130., 150.] {
+            gpui::set_text_scale(text / 100.);
+            // Every fourth seller several times, one of them twice at one price; some corrupted, some with runes.
+            let kind = kind.clone();
+            let trade: Trade = Arc::new(move |req| {
+                if req.path.contains("/search/") { return json(200, json!({ "id": "Q", "total": 24, "result": (0..24).map(|i| format!("row{i}")).collect::<Vec<_>>() })) }
+                let Some(ids) = req.path.split("/fetch/").nth(1) else { return json(200, json!({})) };
+                json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
+                    let i: usize = id[3..].parse().unwrap();
+                    let mut of = kind.clone();
+                    if i % 5 == 4 { of["corrupted"] = json!(false) }
+                    json!({ "id": id, "item": of, "listing": { "indexed": "2026-12-24T01:00:00Z", "hideout_token": "pass", "price": { "type": "~price", "amount": 45 + i / 2, "currency": "divine" },
+                        "account": { "name": format!("Seller{}#1", i / 2 % 5), "lastCharacterName": id, "online": { "league": "Standard" } }, "whisper": "@x hi" } })
+                }).collect::<Vec<_>>() }))
+            });
+            let mut o = open(game, &item(game, name), trade, |p, _| p, cx);
+            o.step("search");
+            o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() >= 8));
+            // As the app shows it, on a screen too low for all of it: the scroll bar takes room of its own.
+            let shown = o.panel.clone();
+            o.cx.update(|w, _| w.remove_window());
+            let (_, cx) = o.cx.add_window_view(|_, _| Framed(shown));
+            o.cx = cx;
+            for (wide, high) in (-60..=320).step_by(19).flat_map(|w| [(w, 6000.), (w, 420.)]) {
+                o.cx.simulate_resize(size(px(2500.), px(high)));
+                o.panel.update(o.cx, |p, cx| { p.frame.width += wide as f32; p.width_changed(cx) });
+                draw(o.cx);
+                draw(o.cx);
+                let (bar, over) = o.panel.read_with(o.cx, |p, _| (p.frame.bar > 0., p.scroll.max_offset().y));
+                assert_eq!(bar, high < 1000., "{game:?} {name}, {text} %, {wide} wider, {high} high: a scroll bar, {over:?} more than fits");
+                for i in 0..4 {
+                    let id = |what: &str| -> &'static str { format!("{what}-{i}").leak() };
+                    let (line, listed) = (o.cx.debug_bounds(id("listing")).unwrap(), o.cx.debug_bounds(id("listed")).unwrap());
+                    seen += 1;
+                    if listed.right() > line.right() + px(0.6) { wrong.push(format!("{game:?} {name}, {text} %, {wide} wider, {high} high, line {i}: {:?} too far, fits {:?}", listed.right() - line.right(), o.panel.read_with(o.cx, |p, _| p.table_fits()))) }
+                }
+                o.panel.update(o.cx, |p, _| p.frame.width -= wide as f32);
+            }
+        }
+        gpui::set_text_scale(1.);
+        assert!(seen > 0 && wrong.is_empty(), "{} of {seen} wrong\n{}", wrong.len(), wrong.iter().take(25).cloned().collect::<Vec<_>>().join("\n"));
+    }
+    #[gpui::test]
+    fn no_cell_leaves_its_line_poe1(cx: &mut TestAppContext) {
+        for (name, kind) in [("rare-ring", unique(json!([]))), ("rare-body-armour-tiers", corrupted(json!([])))] { no_cell_leaves_its_line(Game::Poe1, name, kind, cx) }
+    }
+    #[gpui::test]
+    fn no_cell_leaves_its_line_poe2(cx: &mut TestAppContext) {
+        let runes = json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }]);
+        for name in ["RareRingResLife", "WandRareItem", "RareSpear", "UniqueItem"] { no_cell_leaves_its_line(Game::Poe2, name, corrupted(runes.clone()), cx) }
+    }
+    fn corrupted(sockets: Value) -> Value { let mut v = unique(sockets); v["corrupted"] = json!(true); v }
+
     #[gpui::test]
     fn a_name_keeps_to_its_cell_poe1(cx: &mut TestAppContext) { a_name_keeps_to_its_cell(Game::Poe1, "rare-ring", unique(json!([])), cx) }
     #[gpui::test]

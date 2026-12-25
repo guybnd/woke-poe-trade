@@ -845,6 +845,8 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("unfold-closed-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &[]), ("unfold-open-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &["unfold=total Elemental"]), ("unfold-ticked-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &["unfold=total Elemental", "click=Fire", "click=Cold"]),
         // A line of the listings pointed at, a side with no room asked for an empty one, and an added mod with its menu.
         ("seller", false, armour.clone(), Site::Listed, "Covens", &["search", "over=1"]), ("seller-poe2", true, poe2_rare.clone(), Site::Runes, "Forbidden Rites", &["search", "over=1"]),
+        // In a window its content is too high for: the scroll bar has room of its own.
+        ("scrolls", false, one.item("rare-ring"), Site::Listed, "Covens", &["low", "search"]), ("scrolls-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &["low", "search"]),
         ("seller-wide", false, armour.clone(), Site::Listed, "Covens", &["wide", "search", "over=2"]), ("seller-ring-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &["search", "over=1"]),
         ("full", false, full_ring(), Site::Listed, "Covens", &["empty=suffix"]), ("full-poe2", true, full_ring(), Site::Listed, "Forbidden Rites", &["empty=suffix"]),
         ("full-types-poe2", true, full_ring(), Site::Listed, "Forbidden Rites", &["type=empty"]),

@@ -117,6 +117,8 @@ pub struct Layout {
     /// Rows shown as chips.
     pub chips: Vec<usize>,
     pub lines: Vec<Line>,
+    /// The rows among them that lie under the total they belong to.
+    pub nested: HashSet<usize>,
     /// "+N hidden".
     pub hidden: usize,
     /// "Mods N of M".
@@ -134,6 +136,8 @@ pub struct Shown {
     pub picker: bool,
     /// Tiles in the order they were clicked.
     pub picked: Vec<RowId>,
+    /// Totals that are open, each with the rows of its mods.
+    pub opened: Vec<(RowId, Vec<RowId>)>,
 }
 
 /// A mod, not one of the item's own numbers, a rune or a granted skill.
@@ -173,11 +177,17 @@ pub fn layout(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], shown
     };
     rows.sort_by_key(|&(i, s)| (!at_top(i), s, turn(i), i));
 
+    // An open total has its mods right under it, whatever their own places would be.
+    let at = |id: &RowId| rows.iter().map(|r| r.0).find(|&i| stats[i].head().id == *id);
+    let under: Vec<(usize, Vec<usize>)> = shown.opened.iter().filter_map(|(total, mods)| Some((at(total)?, mods.iter().filter_map(at).collect()))).collect();
+    let nested: HashSet<usize> = under.iter().flat_map(|u| &u.1).copied().collect();
+    rows.retain(|r| !nested.contains(&r.0));
+
     let slots = affix_slots(data, item);
     let side = |i: usize| match &stats[i] { FilterOrGroup::Row(f) => side_of(f), _ => None };
     if slots.is_some() { rows = by_side(rows, |&(i, _)| side(i), |&(i, _)| matches!(&stats[i], FilterOrGroup::Row(f) if is_empty_row(f))) }
 
-    let lines = match slots {
+    let mut lines = match slots {
         None => plain_lines(&rows, |i| kept_away(i)),
         Some(slots) => headed_lines(&rows, side, |i| kept_away(i), |i| is_mod(&stats[i]), |side| {
             let empty = stats.iter().position(|s| matches!(s, FilterOrGroup::Row(f) if is_empty_row(f) && side_of(f) == Some(side)));
@@ -185,7 +195,12 @@ pub fn layout(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], shown
             Line::Heading { side, slots, empty }
         }),
     };
+    for (total, mods) in under {
+        let Some(k) = lines.iter().position(|l| matches!(l, Line::Row { at, .. } if *at == total)) else { continue };
+        lines.splice(k + 1..k + 1, mods.into_iter().map(|at| Line::Row { at, faded: kept_away(at) }));
+    }
     Layout {
+        nested,
         chips: listed.iter().copied().filter(|&i| matches!(&stats[i], FilterOrGroup::Row(f) if is_chip(f))).collect(),
         hidden: listed.iter().filter(|&&i| kept_away(i)).count(),
         ticked: counted.iter().filter(|&&i| is_ticked(&stats[i])).count() + shown.lookups.iter().filter(|on| **on).count(),

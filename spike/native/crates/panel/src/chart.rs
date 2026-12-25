@@ -130,12 +130,13 @@ pub struct Chart {
 impl Chart {
     pub fn new(about: About, history: History, kept: Kept, _: &mut Context<Self>) -> Self {
         Chart {
-            about, history, kept, open: false, picked: None, league: vec![], last: None, asked: false, loading: false, reads: 0, saved: None, day_of: None, mouse: None, width: super::WIDTH,
+            about, history, kept, open: false, picked: None, league: vec![], last: None, asked: false, loading: false, reads: 0, saved: None, day_of: None, mouse: None, width: super::WIDTH - super::frame::SIDES,
             local: Local(local_offset()),
         }
     }
-    pub fn set_width(&mut self, window: f32, cx: &mut Context<Self>) {
-        self.width = window;
+    /// The width left for it in the window.
+    pub fn set_width(&mut self, inner: f32, cx: &mut Context<Self>) {
+        self.width = inner;
         cx.notify();
     }
     pub fn is_open(&self) -> bool {
@@ -331,7 +332,7 @@ impl Chart {
         if range == ChartRange::Mine { own.dots = Dots::All }
         let (rates, me, me2) = (self.about.rates(), cx.entity(), cx.entity());
         let c = drawn::Chart {
-            lines: vec![Line::before(at(&ghost)), own], span: Some((first.ts, to)), left: 34., zoom: (self.width - super::frame::SIDES) / W, under, notes,
+            lines: vec![Line::before(at(&ghost)), own], span: Some((first.ts, to)), left: 34., zoom: self.width / W, under, notes,
             number: Rc::new(move |v| rates.format(v, if divines { Show::Divine } else { Show::Chaos }, false).into()),
             marks: patches(self.about.poe2(), first.ts, to),
             ..Default::default()

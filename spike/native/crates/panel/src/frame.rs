@@ -70,6 +70,8 @@ pub struct Frame {
     pub(crate) client: Option<Client>,
     poe2: bool,
     open: Option<Open>,
+    /// The room the scroll bar takes at the right while there is more than fits.
+    pub(crate) bar: f32,
     /// Where the window was last drawn.
     pub at: Rc<Cell<Bounds<Pixels>>>,
     pub(crate) meter: Meter,
@@ -80,7 +82,7 @@ pub struct Frame {
 impl Frame {
     pub fn new(poe2: bool) -> Frame {
         Frame {
-            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, open: None,
+            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, open: None, bar: 0.,
             at: Rc::default(), meter: Meter::default(), font: 16.,
         }
     }
@@ -91,7 +93,7 @@ impl Frame {
     pub(crate) fn asks(&self) -> Option<super::allowance::Ask> { self.meter.asks() }
     pub fn ask_with(&mut self, ask: super::allowance::Ask) { self.meter.ask_with(ask) }
     /// The width left for what's in the window.
-    pub fn inner(&self) -> f32 { self.width - SIDES }
+    pub fn inner(&self) -> f32 { self.width - self.bar - SIDES }
     #[cfg(test)]
     pub(crate) fn is_shut(&self) -> bool { self.open.is_none() }
     /// Esc closes what's open here first.
@@ -103,6 +105,7 @@ impl Frame {
             "league" => self.open = Some(Open::League),
             "allowance" => self.meter.show(),
             "wide" => (self.width, self.tall, self.moved) = (640., Some(700.), true),
+            "low" => (self.tall, self.moved) = (Some(560.), true),
             "moved" => (self.tall, self.moved) = (Some(700.), true),
             "craft" => self.craft = Some("Craft this item: try currency on it (Alt + C on an item in game)".into()),
             "update" => self.update = Some(("Update available: 1.330.48".into(), "Installs when you quit".into())),

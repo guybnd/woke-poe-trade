@@ -120,18 +120,21 @@ impl Panel {
     /// At a total's left: what it is, and the way to its mods.
     fn pseudo_mark(&self, f: &StatFilter, open: Option<bool>, cx: &mut Context<Self>) -> AnyElement {
         let (id, n) = (f.id, f.sources.len());
-        let d = div().placed(("unfold", id.0 as usize)).debug_selector(|| format!("unfold-{}", id.0)).flex_none().whitespace_nowrap().num(XS).semibold().text_color(kind_colour(kind::Kind::Pseudo));
+        let d = div().placed(("unfold", id.0 as usize)).debug_selector(|| format!("unfold-{}", id.0)).flex_none().whitespace_nowrap().num(XS).text_color(DIM);
         let what = if n == 1 { "A pseudo total, from one mod".to_owned() } else { format!("A pseudo total: {n} mods added up") };
         let Some(open) = open else { return d.tooltip(tip(what)).child("Pseudo").into_any_element() };
         let (it, them) = if n == 1 { ("mod", "it") } else { ("mods", "them") };
-        d.cursor_pointer().underline().hover(|s| s.text_color(GOLD_HI))
+        // The gold arrow without the line round it: it's a quiet word, no button.
+        d.cursor(woke_ui::cursors::ROW).hover(|s| s.text_color(GOLD_HI))
             .tooltip(tip(if open { format!("Click to fold its {it} back into this total") } else { format!("{what}. Click to show {them}") }))
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); if !this.sweeping() { this.toggle_unfold(id, cx) } }))
-            .child("Pseudo").into_any_element()
+            .child(woke_ui::parts::bits::dotted("Pseudo")).into_any_element()
     }
 
     /// What stands at the row's left: the tier, and on a total also that it is one, which opens it.
     pub(crate) fn tier_mark(&self, f: &StatFilter, fact: &Fact, cx: &mut Context<Self>) -> AnyElement {
+        // Away from the other implicits, one says that it is one.
+        if fact.nested && kind::section(f) == kind::Section::Implicit && kind::tier(f).is_empty() { return div().flex_none().whitespace_nowrap().num(XS).text_color(FAINT).child("Implicit").into_any_element() }
         if !actions::is_total(f) { return self.mod_tier(f) }
         let pseudo = self.pseudo_mark(f, fact.unfolded, cx);
         // The tiers of several mods stand on the mods.
@@ -247,7 +250,7 @@ impl Panel {
             .when(f.not, |d| d.child(not_tag()))
             .child(div().min_w_0().child(self.mod_text(f)).children(places::word(|| text::row_text(f))))
             .children(ring_spot(f));
-        let tier = actions::is_total(f) || kind::eldritch_mark(f).is_some() || !kind::tier(f).is_empty() || !kind::mod_count(f).is_empty();
+        let tier = fact.nested || actions::is_total(f) || kind::eldritch_mark(f).is_some() || !kind::tier(f).is_empty() || !kind::mod_count(f).is_empty();
         row.flex().items_center().mx(px(6.)).py(px(3.)).px(px(2.)).rounded(px(2.)).cursor_pointer()
             .hover(|s| s.bg(ACCENT_SOFT).opacity(1.))
             .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
