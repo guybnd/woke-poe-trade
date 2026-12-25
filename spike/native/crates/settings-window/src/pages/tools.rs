@@ -190,8 +190,17 @@ pub fn sessions(_: bool) -> Page {
         for a in typed.split([',', '\n']).map(woke_base::text::trim) { if !a.is_empty() && !out.iter().any(|o| o.to_lowercase() == a.to_lowercase()) { out.push(a) } }
         json!(out)
     });
-    Page::new("woke-session-analytics").part("", vec![
-        Row::switch("after", "Summary after each map", tool("afterMap"), true).hint("When you leave a map: its time against your usual, deaths and what you met, for 8 seconds over the game. A click on it opens that map in Sessions."),
+    let fields = tool("glanceFields").or(json!(["map", "time", "maps", "profit", "last"]));
+    let (after, bar) = (|see: &See| see.tool()["afterMap"] != false, |see: &See| see.tool()["glance"] != false);
+    Page::new("woke-session-analytics").part("After a map", vec![
+        Row::switch("after", "Summary after each map", tool("afterMap"), true).hint("When you leave a map: its time against your usual, deaths and what you met, over the game. A click dismisses it. Drag it to move it."),
+        Row::pick("after-stays", "It stays", tool("chipSeconds"), 8, numbers(&[(5, "5 s"), (8, "8 s"), (15, "15 s"), (30, "30 s"), (0, "Until the next map")])).when(after),
+    ]).part("During a map", vec![
+        Row::switch("bar", "Progress bar", tool("glance"), true).hint("A thin line over the game: the map you're in, its time so far, and this session. While you play, clicks go through it. Open the overlay to drag it."),
+        Row::pick("bar-shows", "Bar shows", tool("glanceShow"), "map", picks(&[("map", "In maps"), ("run", "While a run goes"), ("game", "All the time in game")])).when(bar).hint("**While a run goes**: also between maps, while a strategy run of Net worth goes.\n**All the time in game**: also between maps, as long as a session goes on."),
+        Row::many("bar-fields", "On the bar", fields, picks(&[("map", "Map and tier"), ("time", "Map time"), ("deaths", "Deaths"), ("mechanics", "Mechanics"), ("maps", "Maps"), ("profit", "Profit"), ("perHour", "Per hour"), ("total", "Total time"), ("avg", "Average map"), ("last", "Last map")])).when(bar)
+            .hint("**Map time** turns amber once past your usual time for it.\n**Deaths** and **Mechanics** come up once there are any.\n**Maps** to **Average map** are the strategy run's, or this session's with no run going.\n**Last map** shows between maps."),
+    ]).part("Maps", vec![
         Row::lines("skip", "Not counted as maps", areas, "One area per line").back(|see| !see.tool()["skipAreas"].is_null())
         .hint("One area per line, by the name the game shows when you enter it.\nFrom now on, left out of the session's maps, map and hideout time, averages and the strip."),
     ])

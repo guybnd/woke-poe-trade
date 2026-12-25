@@ -282,7 +282,12 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
 - `overlay(on)` hears the overlay open and shut. `PlayEvent::Overlay` opens it with nothing new.
 - A summary that comes by itself while you play: `w.pop(id, ms)` puts it up, `Tool::pop` draws it (`Popped`:
   title, a small word beside it, the body), `w.unpop(id)` takes it away. One at a time, in the upper middle of the
-  screen. It goes after `ms`, stays while the mouse rests on it, and never takes the keyboard. A click on it is `act("pop", "")`.
+  screen. It goes after `ms` (`f64::INFINITY`: when you take it down), stays while the mouse rests on it, and never takes the
+  keyboard. A click dismisses it. Dragged, it says `act("pop-at", "x y")`, shares of the screen: keep them and give them back as `Popped::at`.
+- A thin bar that stands over the game: `Tool::bar` says that it's up, where, and when it says something else by itself
+  (`Bar`), `Tool::bar_body` draws what is on it. While you play, clicks go through it. With the overlay open it can be
+  dragged: `act("bar-at", "x y")`.
+- `PlayEvent::Settings` takes a page's name or a tool's kind ("woke-...").
 - `w.note(id, text, undo)` says something by the icon, with Undo when `undo` names what
   `act` gets for it.
 

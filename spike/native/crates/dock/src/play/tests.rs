@@ -950,9 +950,16 @@ fn a_summary_comes_and_goes_by_itself() {
         on(&mut c, true);
         at(&mut c, 36_250.);
         assert!(c.pop.as_ref().unwrap().takes, "{g:?}: gone and back");
+        // Dragged, it keeps the mouse, wherever that is for a moment, and stays.
+        c.carry_pop(true);
+        on(&mut c, false);
+        at(&mut c, 60_000.);
+        assert!(c.pop.as_ref().unwrap().takes);
+        c.carry_pop(false);
+        assert!(!c.pop.as_ref().unwrap().takes && c.next() == Some(T0 + 62_500.), "{g:?}");
         assert!(heard.borrow().is_empty());
-        c.press_pop();
-        assert!(c.summary().is_none() && heard.take() == ["pop"]);
+        c.shut_pop();
+        assert!(c.summary().is_none() && heard.borrow().is_empty());
 
         // Taken down by its tool, and under a window that covers everything.
         put(&mut c, true);
@@ -967,5 +974,39 @@ fn a_summary_comes_and_goes_by_itself() {
         up.set(false);
         c.game(if g == Game::Poe1 { Game::Poe2 } else { Game::Poe1 });
         assert!(c.summary().is_none());
+    }
+}
+
+/// A tool with a bar over the game.
+struct Barred(Rc<Cell<bool>>);
+impl Tool for Barred {
+    fn id(&self) -> Id { "session-analytics" }
+    fn look(&self, w: &World) -> Look { Look::of(w.facts, "session-analytics", "Sessions", false) }
+    fn card(&self, _: &World, _: &Ink) -> gpui::AnyElement { unreachable!() }
+    fn bar(&self, w: &World) -> Option<Bar> { self.0.get().then_some(Bar { at: None, again: Some(w.now + 1_000.) }) }
+}
+#[test]
+fn a_bar_stands_there_as_long_as_its_tool_says() {
+    for g in BOTH {
+        let mut c = core(g);
+        let up: Rc<Cell<bool>> = Default::default();
+        let u = up.clone();
+        let i = c.add(Box::new(move |_| Some(Box::new(Barred(u.clone())))));
+        assert!(c.bars().is_empty() && !c.wanted());
+        up.set(true);
+        c.changed(i);
+        assert!(c.bars().len() == 1 && c.wanted() && c.names().contains("session-analytics's bar"), "{g:?}");
+        assert_eq!(c.next(), Some(T0 + 1_000.));
+        at(&mut c, 1_000.);
+        assert_eq!(c.next(), Some(T0 + 2_000.), "{g:?}: it goes on counting");
+        // Where nobody sees it, it doesn't.
+        c.state(false, false, false);
+        assert!(c.next().is_none() && !c.wanted());
+        c.state(true, false, true);
+        assert!(c.bars().is_empty() && !c.wanted() && c.next().is_none());
+        c.state(true, false, false);
+        up.set(false);
+        c.changed(i);
+        assert!(c.bars().is_empty() && !c.wanted());
     }
 }

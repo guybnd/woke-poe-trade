@@ -8,6 +8,7 @@ open, and what the window counts from them. Built as `SHARED.md` says.
   `night.rs`, `maps.rs`, `deaths.rs` hold the three and how each list is kept.
 - `modlist.rs`: a map's mods, from a copied map or the game's list on screen.
 - `after.rs`: the summary after a map; `ui/after.rs` draws it over the game.
+- `glance.rs`: the bar while you're in a map, its settings and when it shows; `ui/glance.rs` draws it.
 - `history.rs`, `sales.rs`, `spend.rs`, `rates.rs`, `totals.rs`: the window's numbers.
 - `crates/play`: what the log says of areas, runs and time, for other tools too.
 

@@ -1,19 +1,18 @@
 //! The Sessions icon over the game, while a session goes on: how it goes.
 use super::night_card::{night_card, on_top};
+use crate::glance;
 use crate::feature::{Do, KIND, Sessions, State};
 use gpui::{AnyElement, IntoElement, MouseButton, MouseDownEvent, div, prelude::*};
 use serde_json::json;
 use std::sync::Arc;
 use woke_base::time::now_ms;
 use woke_dock::play::look::{Choice, Look};
-use woke_dock::play::{Id, Ink, Popped, Tool, World};
+use woke_dock::play::{Bar, Id, Ink, PlayEvent, Popped, Tool, World};
 use woke_feature::Handle;
 use woke_ui::parts::on;
 use woke_ui::parts::price::units_menu;
 
 const ID: Id = "session-analytics";
-/// The summary of a map stays this long.
-const STAYS: f64 = 8_000.;
 
 pub struct SessionsIcon { of: Handle<Sessions>, /** The map its summary was put up for, by when you left it. */ said: Option<i64>, /** The run of it that the mouse is on. */ bar: Option<usize> }
 impl SessionsIcon {
@@ -37,26 +36,38 @@ impl Tool for SessionsIcon {
     }
     fn pop(&self, w: &World, ink: &Ink) -> Option<Popped> {
         let s = self.state(w)?;
-        Some(super::after::after(s.after.as_ref()?, &s.desk.rules, self.bar, ink))
+        Some(super::after::after(s.after.as_ref()?, &s.desk.rules, s.desk.after_at, self.bar, ink))
     }
+    fn bar(&self, w: &World) -> Option<Bar> {
+        let s = self.state(w)?;
+        Some(Bar { at: s.desk.glance.at, again: glance::shows(&s, w.now as i64)? })
+    }
+    fn bar_body(&self, w: &World, ink: &Ink) -> AnyElement { match self.state(w) { Some(s) => super::glance::bar(&s, w.now as i64, w.active, ink), None => div().into_any_element() } }
     fn changed(&mut self, w: &mut World) {
-        let left = self.state(w).and_then(|s| Some(s.after.as_ref()?.at));
+        let s = self.state(w).filter(|s| s.desk.after);
+        let left = s.as_ref().and_then(|s| Some(s.after.as_ref()?.at));
         if left == std::mem::replace(&mut self.said, left) { return }
         self.bar = None;
+        // None: until you're in the next one.
+        let ms = s.map_or(0., |s| if s.desk.after_secs > 0. { s.desk.after_secs * 1000. } else { f64::INFINITY });
         match left {
-            // Made anew for a game, this hears of one that was up before.
-            Some(at) if w.now - (at as f64) < STAYS => w.pop(ID, STAYS),
+            // Made anew for a game, or turned on again, this hears of one from before.
+            Some(at) if w.now - (at as f64) < ms.min(8_000.) => w.pop(ID, ms),
             _ => w.unpop(ID),
         }
     }
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {
         let tab = match act {
-            "activate" | "history" => "history".into(),
-            "nights" => "nights".into(),
-            "pop" => match self.state(w).and_then(|s| Some(s.after.as_ref()?.run.entered_at)) { Some(at) => format!("map:{at}"), None => return },
+            "activate" | "history" => "history",
+            "nights" => "nights",
             "bar" => { self.bar = arg.parse().ok(); return }
             // The next one may have it already.
             "bar-left" => { if self.bar == arg.parse().ok() { self.bar = None } return }
+            "pop-at" | "bar-at" => {
+                let Some((x, y)) = arg.split_once(' ').and_then(|(x, y)| Some((x.parse::<f64>().ok()?, y.parse::<f64>().ok()?))) else { return };
+                return self.of.act(Do::Set(if act == "pop-at" { "chipPos" } else { "glancePos" }, json!({ "x": x, "y": y })))
+            }
+            "bar-settings" => return w.say(PlayEvent::Settings(KIND.into())),
             _ => return,
         };
         self.of.act(Do::Show(json!({ "tab": tab })));
