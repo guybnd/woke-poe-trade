@@ -864,16 +864,17 @@ const held = [
     await q.keep('key-free')
   }),
   part('taken-key-warning/goes', 90, 'Once the other program lets the key go, the warning goes when the game is left and come back to, without a restart.', 'The game is left by its window closing and opening, not by Alt + Tab.', async (p, finds, game, ctx) => {
-    const back = async () => {
+    const back = async (meanwhile = () => {}) => {
       if (await p.act('leave') !== 'true') throw new NotReached("the stand-in's window didn't shut")
       await sleep(1500)
+      await meanwhile()
       p.mark()
       await p.act(`enter ${title(ctx)}`)
       if (!await p.wait(() => p.said(`game: ${title(ctx)}`), 8000)) throw new NotReached("the app didn't find the stand-in again")
       return p.wait(() => p.front(), 3000)
     }
-    // It has it already where this is the area's first part. What was free is taken while we're away.
-    if (!icon(p, 'toolkit')) { await p.take(KEYS); await back() }
+    // It has it already where this is the area's first part. What was free is taken while we're away: with the game in front the app has it.
+    if (!icon(p, 'toolkit')) await back(() => p.take(KEYS))
     if (!await warned(p, finds, 'warned')) return
     await p.give()
     await back()
