@@ -373,7 +373,7 @@ impl NetWorth {
         self.books.retain_mut(|b| b.full.as_mut().is_some_and(Full::owes) || b.small.docs().iter().any(|d| d.due().is_some()));
         if !key.1.is_empty() {
             b.small.out.load(cx);
-            if key.0 { self.old_picks(&mut b, cx) }
+            if key.0 { self.old_picks(&mut b, cx); b.small.glance.load(cx); b.small.up.load(cx); }
             else {
                 b.small.glance.load(cx); b.small.run.load(cx); b.small.up.load(cx); b.small.each.load(cx);
                 // A league read before the dock had its own file: the chart's last point.
@@ -456,7 +456,7 @@ impl NetWorth {
             (seen.at, seen.from, seen.read) = (w, from, true);
             if cx.played().poe2() != poe2 { return }
             // The dock's Per hour was counted without it.
-            if !poe2 && me.books.first().is_some_and(|b| b.full.as_ref().is_some_and(|f| f.ledger.ready())) { me.glance_again(Again::Hours, cx); if me.has_points() { me.run_glance(cx) } }
+            if me.books.first().is_some_and(|b| b.full.as_ref().is_some_and(|f| if poe2 { f.two.points.is_some() } else { f.ledger.ready() })) { me.glance_again(Again::Hours, cx); if !poe2 && me.has_points() { me.run_glance(cx) } }
             me.show(cx);
         });
     }
@@ -480,7 +480,7 @@ impl NetWorth {
             if let Some(f) = &b.full && let Some(w) = &f.worth { self.today = count::today_of(f.history.get(), f.ledger.get(), w.chaos, divine, now, self.inflation) }
             if let Some(a) = b.full.as_ref().filter(|_| b.poe2).and_then(|f| f.two.against.as_ref()) { self.today = (inflation::Today { div: a.today.map(|t| divine.map_or(t, |d| t / d)), split: None }, None) }
             let glance_divine = b.small.glance.get().as_ref().and_then(|g| g.divine);
-            self.at_faustus = if self.set.tool["countListed"] == false { 0. } else { self.listed_total(divine.or(glance_divine)) };
+            self.at_faustus = if self.set.tool["countListed"] == false || self.books.first().is_some_and(|b| b.poe2) { 0. } else { self.listed_total(divine.or(glance_divine)) };
             self.stale = self.stale_now(now);
         }
         self.ask_basket(cx);
@@ -489,7 +489,7 @@ impl NetWorth {
         cx.changed();
     }
     fn stale_now(&self, now: i64) -> (usize, bool) {
-        let Some(b) = self.books.first().filter(|b| !b.poe2) else { return (0, false) };
+        let Some(b) = self.books.first() else { return (0, false) };
         let Some(up) = b.small.up.get().as_ref().filter(|u| u.league == *b.league) else { return (0, false) };
         let out = self.out_of(true);
         let ids = up.stale_ids(&b.sales.list, now, self.set.stale_days, &out);

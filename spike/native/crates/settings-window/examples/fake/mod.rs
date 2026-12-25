@@ -49,6 +49,6 @@ impl Fake {
     pub fn new(poe2: bool) -> Arc<Fake> {
         let file = format!("{}/../../goldens/options/controls-{}.ndjson.gz", env!("CARGO_MANIFEST_DIR"), if poe2 { "poe2" } else { "poe1" });
         let first: Value = serde_json::from_str(&BufReader::new(GzDecoder::new(std::fs::File::open(file).unwrap())).lines().next().unwrap().unwrap()).unwrap();
-        Arc::new(Fake { settings: Mutex::new(Arc::new(first["base"].clone())), app: Mutex::new(json!({ "stashReader": true })), looks: Mutex::new(json!({})), asked: Mutex::default(), opened: Mutex::default(), unknown: Mutex::default(), answers: Mutex::default() })
+        Arc::new(Fake { settings: Mutex::new(Arc::new(first["base"].clone())), app: Mutex::new(json!({ "stashReader": true, "poe2StashSync": true })), looks: Mutex::new(json!({})), asked: Mutex::default(), opened: Mutex::default(), unknown: Mutex::default(), answers: Mutex::default() })
     }
 }

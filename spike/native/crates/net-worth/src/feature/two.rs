@@ -81,6 +81,26 @@ impl NetWorth {
         let reads: Vec<rates::Read> = times.iter().map(|t| (*t, part.get(t).copied())).collect();
         Rates::of(&reads, &marks, at, seen.read, time, &seen.at.maps).each.map(|r| r.chaos)
     }
+    /// The dock's number, as of the last sync.
+    pub(super) fn glance_two(&mut self, cx: &mut Cx<Self>) {
+        let (divine, now) = (truthy(cx.prices().divine), self.now());
+        let Some(b) = self.books.first().filter(|b| b.poe2) else { return };
+        let Some((f, points)) = b.full.as_ref().and_then(|f| Some((f, f.two.points.clone()?))) else { return };
+        let Some(last) = points.last() else { return };
+        let was = b.small.glance.get().clone().filter(|g| g.league == *b.league);
+        // One of a newer sync than the points that were just read.
+        if was.as_ref().is_some_and(|g| g.at > last.at) { return }
+        let same = was.filter(|g| g.at == last.at);
+        let rows = f.two.rows.as_ref().filter(|_| f.two.done().is_some_and(|at| at == last.at));
+        let scope = f.two.sync.as_ref().and_then(|s| s.scope());
+        // Without the rows of it, what they said stays.
+        let today = match rows { Some(r) => poe2::gain_today(&points, &poe2::Point::of(0, r, None, scope, None), woke_clock::day_start(now)), None => same.as_ref().and_then(|g| g.today_chaos) };
+        let selling = match rows { Some(r) => Some(super::count::selling(&r.worth(), divine)), None => same.and_then(|g| g.selling) };
+        let g = Glance { league: b.league.to_string(), at: last.at, chaos: last.chaos, net_chaos: poe2::gain_at(&points, points.len() - 1), divine: last.divine.or(divine), exalt: last.exalt.or(cx.prices().rates(PriceUnit::default()).exalt), today_chaos: today, selling, ..Glance::default() };
+        let hours = self.hours_at(g.at, self.inflation, cx);
+        let g = Glance { per_hour_chaos: hours.today().per_hour, rates: Some(crate::glance::Hours::of(&hours)), ..g };
+        if let Some(b) = self.books.first_mut() && b.small.glance.get().as_ref() != Some(&g) { b.small.glance.update(cx, move |x| *x = Some(g.clone())); }
+    }
     fn points_of_two(&mut self, key: Key, point: Value, cx: &mut Cx<Self>) {
         let adds = !point.is_null();
         let args = if adds { json!({ "league": *key.1, "point": point }) } else { json!({ "league": *key.1 }) };
@@ -91,7 +111,7 @@ impl NetWorth {
             if let Some(p) = points { f.two.points = Some(Arc::new(p)) }
             // Not saved now: tried again with the next prices or sync, or when a window opens.
             if adds { f.two.adding = None }
-            if read { me.feed(cx) } else { me.show(cx) }
+            if read { me.glance_two(cx); me.feed(cx) } else { me.show(cx) }
         });
     }
     /// What couldn't be read is asked for again while you look.

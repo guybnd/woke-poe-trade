@@ -221,6 +221,7 @@ impl NetWorth {
         let inflation = self.inflation;
         let divine = truthy(cx.prices().divine);
         let Some(b) = self.books.first() else { return };
+        if b.poe2 { return self.glance_two(cx) }
         let (Some(was), Some(f)) = (b.small.glance.get().clone().filter(|g| g.league == *b.league), &b.full) else { return };
         let mut g = was.clone();
         if let Some(w) = &f.worth { g.selling = Some(selling(w, divine)) }
@@ -279,7 +280,7 @@ pub(super) enum Again { Prices, Hours, Today }
 
 /// poe.ninja's price for an item for sale, unless a card's is more than one can be worth.
 pub(super) fn market(prices: &mut Prices, i: &crate::item::Item) -> Option<Arc<crate::price::Priced>> { prices.of(i).filter(|p| p.chaos > 0. && !p.cap.is_some_and(|c| p.chaos > c)) }
-fn selling(w: &Worth, divine: Option<f64>) -> Vec<glance::Sell> { glance::Sell::all(&w.lines, &worth_selling(&w.lines, sell_from(divine))) }
+pub(super) fn selling(w: &Worth, divine: Option<f64>) -> Vec<glance::Sell> { glance::Sell::all(&w.lines, &worth_selling(&w.lines, sell_from(divine))) }
 /// "Today" as of a time, and the day it compares with.
 pub(super) fn today_of(h: &History, l: &Ledger, chaos: f64, divine: Option<f64>, at: i64, with: bool) -> (inflation::Today, Option<String>) {
     let day = h.since_day(at);

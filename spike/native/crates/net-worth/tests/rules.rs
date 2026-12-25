@@ -283,3 +283,32 @@ fn a_sync_read_from_its_text() {
     for v in [json!({ "off": true }), json!({ "league": "L", "statusOnly": true, "running": true }), json!(null), json!({ "league": null, "items": [] })] { assert!(!same(&v).0, "{v}") }
     assert_eq!(whole, 1);
 }
+
+/// Before there is anything to show, it says what to do, or why nothing came and when it can try again.
+#[test]
+fn the_first_read_says_where_it_stands() {
+    use woke_net_worth::poe2::{Start, Sync};
+    let now = 1_000_000_000_000_i64;
+    let at = |more: Value| {
+        let mut v = json!({ "league": "Test", "readAt": null, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": [], "tabChoice": null });
+        for (k, x) in more.as_object().unwrap() { v[k] = x.clone() }
+        Sync::read(v).unwrap()
+    };
+    let said = |s: &Sync, signed: Option<bool>| { let (lead, more) = s.start(signed).words(&s.status, now); format!("{lead}|{}", more.join("|")) };
+    assert_eq!(at(json!({})).start(Some(true)), Start::Never);
+    // Not known yet whether you are signed in: it doesn't say you aren't.
+    assert_eq!(at(json!({})).start(None), Start::Never);
+    assert_eq!(at(json!({})).start(Some(false)), Start::SignIn);
+    assert_eq!(at(json!({ "error": { "kind": "signed-out", "message": "x", "retryAt": null } })).start(None), Start::SignIn);
+    // Signed in since: it can be read.
+    assert_eq!(at(json!({ "error": { "kind": "signed-out", "message": "x", "retryAt": null } })).start(Some(true)), Start::Never);
+    assert_eq!(at(json!({ "running": true })).start(Some(true)), Start::Reading);
+    let none = at(json!({ "readAt": now - 60_000, "nextSyncAt": now + 14 * 60_000, "excluded": ["nonunique"] }));
+    assert_eq!(none.start(Some(true)), Start::Nothing);
+    let words = said(&none, Some(true));
+    for has in ["public", "a while to be listed", "Rare and magic gear", "in 14 min"] { assert!(words.contains(has), "{has}: {words}") }
+    let slow = at(json!({ "error": { "kind": "rate-limited", "message": "slow", "retryAt": now + 9 * 60_000 } }));
+    assert!(said(&slow, Some(true)).contains("in 9 min"));
+    let broke = at(json!({ "error": { "kind": "failed", "message": "It didn't answer.", "retryAt": null } }));
+    assert!(said(&broke, Some(true)).starts_with("It didn't answer|"));
+}

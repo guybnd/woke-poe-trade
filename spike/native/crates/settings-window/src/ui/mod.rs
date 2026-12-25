@@ -219,6 +219,7 @@ impl SettingsWindow {
             Do::Change(doc, f) => { let f = f.clone(); if self.change(*doc, cell.tool, label, None, &move |v, a| f(v, a), cx) { self.ticked(cell.key.clone(), cx) } }
             Do::Page(id) => self.turn_to(id, cx),
             Do::Tool(kind) => self.feature.act(Ask::Open(kind.to_string(), Value::Null)),
+            Do::At(kind, tab, spot) => self.feature.act(Ask::Open(kind.to_string(), json!({ "tab": tab, "spot": spot }))),
             Do::Link(url) => self.feature.act(Ask::Link(url.to_string())),
             Do::Ask("report", _) => self.open_report(w, cx),
             Do::Ask(op, args) => self.feature.act(Ask::Ask(op, args.clone())),

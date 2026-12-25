@@ -150,7 +150,7 @@ fn kept(what: &str, app: &Fake, h: &Handle<NetWorth>, want: &Value) {
     loop {
         let s = h.state().unwrap();
         // What came and went with each of PoE 2's syncs is new: today's app keeps it for PoE 1 only.
-        let ours = |k: &str| k.starts_with("net-worth-poe2/") && ["-ledger", "-gains", "-baseline", "-baseline-tabs"].iter().any(|e| k.ends_with(e));
+        let ours = |k: &str| k.starts_with("net-worth-poe2/") && ["-ledger", "-gains", "-baseline", "-baseline-tabs", "-glance"].iter().any(|e| k.ends_with(e));
         let docs: serde_json::Map<String, Value> = app.docs.lock().unwrap().iter().filter(|(k, _)| !ours(k)).map(|(k, v)| (k.clone(), v.clone())).collect();
         let tool = app.settings.lock().unwrap()["widgets"][0].clone();
         let out: std::collections::HashSet<&str> = s.out.listed.iter().map(String::as_str).collect();
@@ -453,6 +453,10 @@ fn poe2_syncs_are_kept_with_no_window() {
     assert_eq!((p[1]["chaos"].as_f64(), p[1]["gain"].as_f64()), (Some(610.), Some(210.)), "{}", p[1]);
     let up = file(&app, "net-worth-poe2/L-pending", |d| d["listings"].as_array().is_some_and(|l| l.len() == 1));
     assert_eq!(up["listings"][0]["id"], json!("2"));
+    // The icon's number.
+    let g = file(&app, "net-worth-poe2/L-glance", |g| g["at"] == later);
+    assert_eq!((g["chaos"].as_f64(), g["netChaos"].as_f64(), g["exalt"].as_f64()), (Some(610.), Some(210.), Some(10.)), "{g}");
+    file(&app, "net-worth-poe2/L-pending-glance", |g| g["items"].as_array().is_some_and(|l| l.len() == 1));
     assert!(app.files().as_object().unwrap().is_empty(), "nothing of PoE 1's: {}", app.files());
     // The same sync told again is no other point.
     let last = sync(later, json!([item("1", "Divine Orb", 3, Value::Null)]));

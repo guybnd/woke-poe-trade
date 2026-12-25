@@ -370,6 +370,21 @@ fn icon(out: &std::path::Path, game: Game, p: &mut Play) {
         *p.app.sync.lock().unwrap() = was.clone();
         p.all.told("poe2-stash", &was);
         p.until("it counts again", |s| !s.needs_pick);
+        // Nothing read, one that found nothing, and one under way.
+        for (name, now) in [
+            ("card-first", json!({ "readAt": null })),
+            ("card-nothing", json!({ "nextSyncAt": woke_base::time::now_ms() + 14 * 60_000 })),
+            ("card-reading", json!({ "readAt": null, "running": true, "phase": "listing", "progress": { "done": 1, "total": 11 } })),
+        ] {
+            let mut said = was.clone();
+            (said["items"], said["tabChoice"]) = (json!([]), Value::Null);
+            for (k, v) in now.as_object().unwrap() { said[k] = v.clone() }
+            *p.app.sync.lock().unwrap() = said.clone();
+            p.all.told("poe2-stash", &said);
+            p.until(name, |s| s.sync.as_ref().is_some_and(|x| x.items.is_empty() && x.tabs.is_empty() && x.status.running == (name == "card-reading")));
+            p.r.settle();
+            p.r.shot(name);
+        }
         return
     }
     p.mouse_on(&d, &[Spot::Card("net-worth")]);
@@ -825,32 +840,48 @@ pub fn main() {
         // Before anything was read, and while it is: the bars and the foot are at the window's bottom.
         let mut p = Play::new(&out, Game::Poe2, "new-poe2", json!({}), by);
         let mut said = json!({ "league": LEAGUE, "readAt": null, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": [] });
-        for (name, running) in [("empty", false), ("listing", true)] {
-            if running { said["running"] = true.into(); said["phase"] = "listing".into(); said["progress"] = json!({ "done": 1, "total": 11 }) }
+        let at = |min: i64| json!(woke_base::time::now_ms() + min * 60_000);
+        for (name, running, now) in [
+            ("empty", false, json!({})),
+            ("nothing", false, json!({ "readAt": at(-1), "nextSyncAt": at(14), "excluded": ["nonunique", "gem"] })),
+            ("limited", false, json!({ "readAt": null, "nextSyncAt": at(9), "excluded": [], "error": { "kind": "rate-limited", "message": "The trade site asked to slow down.", "retryAt": at(9) } })),
+            ("failed", false, json!({ "nextSyncAt": null, "error": { "kind": "failed", "message": "The trade site didn't answer.", "retryAt": null } })),
+            ("listing", true, json!({ "error": null, "running": true, "phase": "listing", "progress": { "done": 1, "total": 11 } })),
+        ] {
+            for (k, v) in now.as_object().unwrap() { said[k] = v.clone() }
             *p.app.sync.lock().unwrap() = said.clone();
             p.all.told("poe2-stash", &said);
-            p.until(name, |s| s.sync_on == Some(true) && s.sync.as_ref().is_some_and(|x| x.status.running == running));
-            if !running { p.r.open(0, None) }
+            let status: woke_net_worth::poe2::Status = serde_json::from_value(said.clone()).unwrap();
+            p.until(name, |s| s.sync_on == Some(true) && s.sync.as_ref().is_some_and(|x| x.status.running == running && x.status.error == status.error && x.status.read_at == status.read_at));
+            if name == "empty" { p.r.open(0, None) }
             p.r.settle();
             for (tab, page) in [("listed", "-listed"), ("stash", "")] {
                 p.set("poe2View", tab.into());
-                p.over_foot(name);
+                // The bars of the site's limit only where that is what it waits for.
+                if name == "limited" { p.over_foot(name) } else { assert!(p.r.all("trade-allowance").is_empty(), "{name}: the meter") }
                 let (foot, whole) = (p.r.at("read-age"), p.r.at("woke-net-worth"));
                 assert!(whole.bottom() - foot.bottom() < gpui::px(40.), "{name}{page}: the foot {foot:?} of {whole:?}");
                 p.r.shot(&format!("{name}{page}"));
             }
         }
+        // Signed out: what signing in gives and risks, and no bars.
+        p.all.told("stash-reader", &json!({ "running": false, "progress": null, "league": LEAGUE, "account": null, "lastReadAt": null, "waiting": 0, "error": null }));
+        said["running"] = false.into();
+        p.all.told("poe2-stash", &said);
+        p.until("signed out", |s| s.signed_in == Some(false) && s.sync.as_ref().is_some_and(|x| !x.status.running));
+        p.r.settle();
+        p.r.at("sign-in");
+        p.r.shot("signed-out");
         std::mem::forget(p);
         let mut p = Play::new(&out, Game::Poe2, "poe2", json!({ "poe2": { "detailsOpen": true } }), by);
         p.r.open(0, None);
         p.r.shot("no-sync");
-        // Once it's known to be off, the window offers it: over the meter, which is over the foot.
+        // Once it's known to be off, the window offers it: right over the foot.
         p.all.told("poe2-stash", &json!({ "off": true }));
         p.until("the sync is off", |s| s.sync_on == Some(false));
         p.r.settle();
-        p.over_foot("no sync");
-        let (hint, under) = (p.r.at("sync-hint"), p.r.at("trade-allowance"));
-        assert!(under.top() >= hint.bottom() && under.top() - hint.bottom() < gpui::px(24.), "the hint {hint:?}, the meter {under:?}");
+        let (hint, under) = (p.r.at("sync-hint"), p.r.at("read-age"));
+        assert!(p.r.all("trade-allowance").is_empty() && under.top() >= hint.bottom() && under.top() - hint.bottom() < gpui::px(24.), "the hint {hint:?}, the foot {under:?}");
         p.r.shot("sync-off");
         // Without the sync there are only sales, whichever page was open last.
         for tab in ["sales", "listed"] { p.set("poe2View", tab.into()); p.foot("cue-sales") }
