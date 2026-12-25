@@ -129,8 +129,7 @@ pub fn hand_over() {
     for (id, a) in take_answers() {
         let Some((args, later)) = WAITING.with(|w| w.borrow_mut().1.remove(&id)) else { continue };
         let given = with_env(|env| unsafe {
-            let body = SHCreateMemStream(Some(&a.body));
-            let answer = env.CreateWebResourceResponse(body.as_ref(), a.status as i32, &HSTRING::from(if a.status < 400 { "OK" } else { "Failed" }), &HSTRING::from(a.headers.join("\r\n")))?;
+            let answer = env.CreateWebResourceResponse(&super::body::stream(a.body), a.status as i32, &HSTRING::from(if a.status < 400 { "OK" } else { "Failed" }), &HSTRING::from(a.headers.join("\r\n")))?;
             args.SetResponse(&answer)
         });
         let done = given.and_then(|()| unsafe { later.Complete() });

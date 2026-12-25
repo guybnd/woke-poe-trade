@@ -44,6 +44,9 @@ export default [{
           if (!line) throw new NotReached("the app didn't write what it holds: a build from before WOKE_MEMORY")
           seen[n] = read(line)
           told.push(`After ${n} rounds: ${line.slice(line.indexOf('memory now: ') + 12)}`)
+          // Said once: which blocks our heaps hold then, by size.
+          const blocks = s.log.findLast(l => l.includes('heap blocks under '))
+          if (blocks) told.push(blocks.slice(blocks.indexOf('heap blocks under ')))
           if (n) await p.look()
         }
         await allShut(p)

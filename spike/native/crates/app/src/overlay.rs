@@ -906,8 +906,10 @@ impl Overlay {
         // What shows while you play keeps its pictures.
         if !self.drawn_in_play() { woke_ui::art::let_go(cx) }
         gpui::spare::let_go(cx);
+        // The files of the tools' page: it has read them, and asks again for what it wants again.
+        let (files, bytes) = woke_web::body::let_go();
         crate::memory::let_go();
-        self.say(format!("memory: spare parts given back in {:.1} ms", ms(start.elapsed())));
+        self.say(format!("memory: spare parts given back in {:.1} ms, with {files} answers the page had read ({:.1} MB)", ms(start.elapsed()), bytes as f64 / 1048576.));
     }
     /// The dock shows whenever the overlay has the keyboard, but not over a price check.
     fn dock_up(&self) -> bool {
