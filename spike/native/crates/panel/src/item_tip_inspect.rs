@@ -71,10 +71,12 @@ pub(super) fn word_tip(say: Arc<Say>, poe2: bool) -> impl Fn(&mut Window, &mut g
     }
 }
 /// A line of a mod outside a tooltip, in the font and colour around it: the game's keywords underlined, each with its meaning on hover.
-pub fn explained(id: impl Into<gpui::ElementId>, text: impl Into<gpui::SharedString>, poe2: bool) -> AnyElement {
+pub fn explained(id: impl Into<gpui::ElementId>, text: impl Into<gpui::SharedString>, poe2: bool) -> AnyElement { explained_on(id, text, &[], poe2) }
+/// The same with all of its item's lines, which tell apart skills of one name.
+pub fn explained_on(id: impl Into<gpui::ElementId>, text: impl Into<gpui::SharedString>, item: &[String], poe2: bool) -> AnyElement {
     let text: gpui::SharedString = text.into();
     let mut said = super::keywords(poe2).said(&text);
-    if let Some(s) = super::granted(&text, poe2) && let Some(at) = text.find(&s.name) {
+    if let Some(s) = super::here::granted_on(&text, item, poe2) && let Some(at) = text.find(&s.name) {
         let skill = at..at + s.name.len();
         said.retain(|(r, _)| r.end <= skill.start || r.start >= skill.end);
         let i = said.partition_point(|(r, _)| r.start < skill.start);
