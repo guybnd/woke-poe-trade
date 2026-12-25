@@ -138,7 +138,7 @@ impl Pc<'_> {
 
     fn today_said(&self) -> String { std::fs::read_to_string(self.pc().root.join("today-said.txt")).unwrap_or_default() }
     fn today_ups(&self) -> usize { self.today_said().lines().filter(|l| l.starts_with("up ")).count() }
-    fn today_do(&self, what: &str) { 
+    fn today_do(&self, what: &str) {
         // Whole at once: it is read the moment it is there.
         let half = self.pc().root.join("today-do.half");
         let _ = std::fs::write(&half, what).and_then(|_| std::fs::rename(&half, self.pc().root.join("today-do.txt")));
