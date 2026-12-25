@@ -16,6 +16,7 @@
 mod catcher;
 mod clipboard;
 mod overlay_window;
+mod shared;
 
 use crate::game_actions::{Ask, Front, GameActions, Kept, Key, Lost, Out, Pc, What, Who};
 use crate::touch::{self, Act, Touch};
@@ -1241,6 +1242,16 @@ fn force_foreground(target: HWND) -> bool {
     if let Asked { given: false, gone: false, .. } = a { log(format!("Windows refused to change who is in front: {}; {}", in_front(), a.how())) }
     a.given
 }
+/// The ordinary way was refused. Only for a press of the player's that is still wanted, and with the game in front.
+fn ask_as_the_game(ov: isize) -> bool {
+    let left = lock(&OPENING).pressed(since_start());
+    let game = with(|s| s.game);
+    let (Some(left), true) = (left, game != 0 && unsafe { GetForegroundWindow() }.0 as isize == game) else { return false };
+    let from = Instant::now();
+    let said = shared::ask(game, ov, left);
+    log(format!("the overlay {}, {} ms", said.words(), from.elapsed().as_millis()));
+    said == shared::Said::Given
+}
 /// What came of asking. `gone`: somebody else came to the front meanwhile, so nobody was asked.
 struct Asked { given: bool, joined: bool, answered: bool, error: u32, gone: bool }
 impl Asked {
@@ -1335,6 +1346,8 @@ fn not_opened(late: bool) {
 }
 /// For examples/acts.rs: Windows refuses the overlay the front from now on, or no longer.
 pub static REFUSES: AtomicBool = AtomicBool::new(false);
+/// Or only the ordinary way.
+pub static REFUSES_PLAIN: AtomicBool = AtomicBool::new(false);
 fn open_now() {
     let (ov, open) = with(|s| (s.overlay, s.open));
     if ov == 0 || open && !with(|s| s.kept) { return }
@@ -1346,7 +1359,7 @@ fn open_now() {
     listen();
     place();
     nobody_yet_over();
-    let given = !REFUSES.load(Ordering::Relaxed) && force_foreground(hwnd(ov));
+    let given = !REFUSES.load(Ordering::Relaxed) && (!REFUSES_PLAIN.load(Ordering::Relaxed) && force_foreground(hwnd(ov)) || ask_as_the_game(ov));
     let (game, fg) = (with(|s| s.game), unsafe { GetForegroundWindow() }.0 as isize);
     let own = with(|s| std::mem::take(&mut s.own_opens));
     with(|s| s.own_front = own.then_some(ticks() as u32));
