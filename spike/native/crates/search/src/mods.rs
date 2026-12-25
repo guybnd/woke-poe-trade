@@ -97,6 +97,9 @@ impl Index {
         Index(out)
     }
 
+    /// What each unique has, not what it can roll: its name and a line.
+    pub fn own_lines(&self) -> impl Iterator<Item = (&str, &str)> { self.0.iter().filter(|l| !l.pool).map(|l| (&*l.unique, &*l.line)) }
+
     /// Whether some mod has the two words side by side: in "energy shield" the
     /// second is no kind of item. A "<...>" line is a note, not a mod.
     fn pair(&self, a: &str, b: &str) -> bool {

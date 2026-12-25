@@ -8,6 +8,8 @@ pub const RESCUE: &str = "Ctrl + Shift + Alt + Space";
 /// Keys the game uses itself.
 pub const RESERVED: &[&str] = &["Ctrl + C", "Ctrl + V", "Ctrl + A", "Ctrl + F", "Ctrl + Enter", "Home", "Delete", "Enter", "ArrowUp", "ArrowRight", "ArrowLeft"];
 
+/// The Ctrl + Space search.
+pub const SEARCH: &str = "woke-search-open";
 pub const PRICE_CHECK: &str = "price-check";
 pub const PRICE_PIN: &str = "price-check-pin";
 pub const BOOKMARKS: &str = "item-lookup-bookmarks";

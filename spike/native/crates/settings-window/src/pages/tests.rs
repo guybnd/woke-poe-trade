@@ -148,7 +148,7 @@ fn all_here(poe2: bool, alone: &[&str]) {
 /// Only for one who signed in; only with runs saved; one mechanic is open at a time.
 const NOT_YET: [&str; 6] = ["woke-pob-builds marks", "woke-pob-builds read", "woke-pob-builds live", "woke-campaign again", "woke-run-timer clear", "woke-mechanics "];
 #[test]
-fn every_control_of_todays_tools_is_here_in_poe1() { all_here(false, &[&NOT_YET[..], &["woke-scarab-flip ", "woke-map-mods profile", "woke-map-mods profiles", "woke-stacked-decks weights"]].concat()) }
+fn every_control_of_todays_tools_is_here_in_poe1() { all_here(false, &[&NOT_YET[..], &["woke-scarab-flip ", "woke-map-mods profile", "woke-map-mods profiles", "woke-map-mods gone", "woke-stacked-decks weights"]].concat()) }
 #[test]
 fn every_control_of_todays_tools_is_here_in_poe2() { all_here(true, &[&NOT_YET[..], &["woke-runeshape-scan glyphs"]].concat()) }
 
@@ -175,7 +175,7 @@ fn a_tool_placed_here_starts_as_its_page_says() {
         of::<woke_boss_runs::ui::BossRunsWindow>(), of::<woke_campaign::ui::timer::TimerWindow>(), of::<woke_campaign::ui::lab::LabWindow>(),
         of::<woke_map_mods::ui::MapModsWindow>(), of::<woke_market::ui::MarketWindow>(), of::<woke_market::ui::FlipsWindow>(),
         of::<woke_market::ui::DecksWindow>(), of::<woke_market::ui::DustWindow>(), of::<woke_mechanics::ui::MechanicsWindow>(),
-        of::<woke_searches::ui::SearchesWindow>(), of::<woke_trades::ui::TradesWindow>(), of::<woke_regex_library::ui::RegexWindow>(),
+        of::<woke_searches::ui::SearchesWindow>(), of::<woke_trades::ui::TradesWindow>(), of::<woke_regex_library::ui::RegexWindow>(), of::<woke_builds::ui::BuildsWindow>(),
         of::<woke_craft::ui::CraftWindow>(), of::<woke_craft::ui::LabGemsWindow>(), of::<woke_reads::ui::EssenceWindow>(), of::<woke_reads::ui::SolverWindow>(), of::<woke_reads::ui::SoulCoresWindow>(),
         of::<woke_reads::ui::WickermanWindow>(), of::<woke_scrying::ui::ScryingWindow>(), of::<woke_item_info::ui::ItemInfoWindow>(), of::<woke_challenges::ui::ChallengesWindow>(), ("woke-loot-filter", |_| woke_filter_ui::ties::first()),
     ];

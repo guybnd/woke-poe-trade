@@ -109,12 +109,13 @@ impl Folds {
 
 /// One game's files behind the list, read by the first check that shows one.
 static TIPS: [OnceLock<Tips>; 2] = [OnceLock::new(), OnceLock::new()];
-pub(crate) fn read_tips(data: &GameData) -> Option<&'static Tips> {
+/// Reads them the first time, so off the window's thread.
+pub fn read_tips(data: &GameData) -> Option<&'static Tips> {
     let root = data_root()?;
     Some(TIPS[data.is_poe2() as usize].get_or_init(|| Tips::load(root, data)))
 }
 /// The same, if they were read already.
-pub(crate) fn tips_ready(data: &GameData) -> Option<&'static Tips> { TIPS[data.is_poe2() as usize].get() }
+pub fn tips_ready(data: &GameData) -> Option<&'static Tips> { TIPS[data.is_poe2() as usize].get() }
 
 #[derive(Clone)]
 enum Hover { Item(Arc<Value>), /** Known by its name alone. */ Name(String) }

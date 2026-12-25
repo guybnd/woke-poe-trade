@@ -194,6 +194,18 @@ fn work(p: &mut Play, poe2: bool) {
     *p.app.settings.lock().unwrap() = first.clone();
     p._all.settings(&|_| true);
 
+    // Areas not counted as maps: the Sessions window reads this list.
+    let skipped = |v: &Value| of(v, "woke-session-analytics")["skipAreas"].clone();
+    p.go(json!({ "page": "farming" }));
+    assert!(skipped(&p.now()).is_null());
+    p.r.click("box One area per line");
+    p.r.key("enter");
+    p.typed("lair");
+    p.until("a fifth area", |v| skipped(v) == json!(["Zealot's Vault", "Scholar's Vault", "Arkhon's Vault", "lair", "Machinist's Vault"]));
+    p.r.shot("skipped");
+    p.r.click("undo");
+    p.until("the first four again", |v| *v == *first);
+    p.go(json!({ "page": "trade" }));
     // Typed text goes in as it's typed; one Undo for the word.
     p.r.settle();
     p.r.click("box /invite {who}");

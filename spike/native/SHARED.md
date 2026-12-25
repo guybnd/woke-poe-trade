@@ -82,7 +82,8 @@ impl Feature for Trades {
   of its own: `cx.tool`, `cx.change_tool`, `cx.open` and the hotkeys are its own entry's,
   with nothing more to do. In `cx.change` take `cx.tool_in(settings, KIND)`, never a search
   by `wmType`. Leave it off for one that writes files or counts what happens in the game:
-  two would write it twice. Its icon in the dock is the first's.
+  two would write it twice. Its icon in the dock is the first's. A page of `site::led_by` is
+  each one's own too.
 - **Caches and prices** are kept by `Played::key()` (game and league), so one
   league's never show in another.
 - **Chat**: `cx.chat(text)` gives a number, `sent(number, how, cx)` says what
@@ -219,7 +220,7 @@ again. You never give it a place. pathofexile.com is shown with the player's log
   The others keep their pages a while, then load again where they were.
 - A page that works with the window shut (a live search) goes by the feature's state:
   one line in `sites` of crates/app/src/features.rs,
-  `site::led_by(KIND, &handle, wish, tell, cx)`. `wish` makes a `Wish { url, visit, reads }`
+  `site::led_by(&handle, wish, tell, cx)`. `wish` makes a `Wish { url, visit, reads }`
   of the state, `tell` makes what the feature does with an answer or the page's end. The
   window draws `site::of(KIND, cx)`.
 - Next to a list, in a window that gets wider for it: `Body::beside` gives a `Beside` with

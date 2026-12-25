@@ -6,6 +6,7 @@ pub mod parts;
 pub mod places;
 pub mod text_input;
 pub mod ready;
+pub mod signs;
 pub mod theme;
 pub mod tips;
 pub mod widgets;

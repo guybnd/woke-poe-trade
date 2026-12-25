@@ -62,6 +62,8 @@ impl Overlay {
             self.apply_settings(cx);
             self.tools.read(cx).told();
         }
+        // It opens the overlay itself.
+        if let Some(q) = &n.search { return self.open_search(q, woke_search_box::By::Click, window, cx) }
         if !self.active { platform::send(Cmd::OpenOverlay) }
         if let Some(c) = &n.check {
             self.flash = woke_panel::flash::spot_of(id).map(|s| (s, Instant::now()));
@@ -74,7 +76,7 @@ impl Overlay {
             // That tool's window is the page's still, and so is the way to its tabs.
             Opens::Page => self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "whats-new", "do": "show", "arg": id }), true, cx)),
             Opens::Filter => { self.open_loot_at(None, window, cx); if let (Some(e), Some(spot)) = (&self.loot, &n.spot) { e.update(cx, |e, cx| e.show_me(spot, cx)) } }
-            _ => self.open_tool(None, kind, &json!({ "tab": n.goto, "spot": n.spot, "query": n.search }), window, cx),
+            _ => self.open_tool(None, kind, &json!({ "tab": n.goto, "spot": n.spot }), window, cx),
         }
     }
 }

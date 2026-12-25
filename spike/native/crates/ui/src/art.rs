@@ -45,6 +45,9 @@ pub fn set_fetch(fetch: impl Fn(&str) -> Option<Vec<u8>> + Send + Sync + 'static
     let _ = FETCH.set(Box::new(fetch));
 }
 
+/// A file of the game's site, as `web` has it: not on a window's thread.
+pub fn fetched(url: &str) -> Option<Vec<u8>> { FETCH.get()?(url) }
+
 struct Web;
 impl gpui::Asset for Web {
     type Source = SharedString;

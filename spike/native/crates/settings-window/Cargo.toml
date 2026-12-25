@@ -31,6 +31,7 @@ gpui_platform = { version = "=0.3.0", default-features = false, features = ["tes
 image = "0.25"
 woke-panel = { path = "../panel" }
 woke-boss-runs = { path = "../boss-runs" }
+woke-builds = { path = "../builds" }
 woke-campaign = { path = "../campaign" }
 woke-challenges = { path = "../challenges" }
 woke-craft = { path = "../craft" }

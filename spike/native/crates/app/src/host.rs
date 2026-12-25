@@ -81,6 +81,8 @@ pub enum Word {
     Show(String),
     /// Work of the marks over the game, by its key's target.
     Marks(String),
+    /// A line of a feature's own at the foot of the game, for so long.
+    Note(String, std::time::Duration),
     /// A feature shows something over the game, or takes it away.
     Over(Value),
     /// The player wants the prices tried again, after a download that failed.

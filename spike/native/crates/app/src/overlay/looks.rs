@@ -18,8 +18,10 @@ impl Overlay {
     }
     /// Picked in the price check's window.
     pub(super) fn keep_art(&mut self, art: Set, cx: &mut Context<Self>) {
-        let art = if art == Set::Poe2 { "poe2" } else { "poe1" };
-        self.host.change_looks(&json!({ look::ART[usize::from(self.game == Game::Poe2)]: art }));
+        self.keep_look(look::ART[usize::from(self.game == Game::Poe2)], if art == Set::Poe2 { "poe2" } else { "poe1" }, cx);
+    }
+    pub(super) fn keep_look(&mut self, key: &str, to: &str, cx: &mut Context<Self>) {
+        self.host.change_looks(&json!({ key: to }));
         self.looks_changed(cx);
     }
     /// What is open takes its new size where it stands.

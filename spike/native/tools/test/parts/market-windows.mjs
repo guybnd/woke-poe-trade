@@ -10,7 +10,7 @@ import { config } from './settings-page.mjs'
 import { wants } from './windows.mjs'
 
 const show = v => JSON.stringify(v), O = 'overlay'
-export const MARKET = 'woke-market-tracker', DECKS = 'woke-stacked-decks', FLIPS = 'woke-scarab-flip', DUST = 'woke-disenchant'
+export const MARKET = 'woke-market-tracker', DECKS = 'woke-stacked-decks', FLIPS = 'woke-scarab-flip', DUST = 'woke-disenchant', SETTINGS = 'settings'
 const HOME = { 1: ['HideoutLuxurious', 'Luxurious Hideout', 60], 2: ['HideoutFelled', 'Felled Hideout', 65] }
 /** One of each game's saved prices, far over an alert at half a divine. */
 const DEAR = { 1: { type: 'DivinationCard', name: 'The Doctor', variant: '' }, 2: { type: 'Runes', name: "Aldur's Legacy", variant: '' } }
@@ -319,6 +319,28 @@ const small = part('flips-and-disenchant', 130, "Flips has its families, each wi
   await shut(p2, DUST)
 }, { covers: [] })
 
+const toWeights = part('flips-weights', 45, "Weights in Flips opens the settings on Market's page, with the drop weights in view.", 'That a changed weight changes the odds: that is in the unit tests.', async (p, finds) => {
+  await must(p, FLIPS, 'flips')
+  const flips = () => p.place(O, FLIPS), essences = () => inBox(p, flips()).find(a => /^tab-essence/i.test(a[0]))
+  if (!await p.wait(essences, 5000)) throw new NotReached(`no Essences in Flips: ${names(p, flips())}`)
+  await press(p, FLIPS, essences()[0])
+  const family = wordsIn(p, essences()[1])[0] ?? 'Essences'
+  await press(p, FLIPS, 'weights')
+  // The app's own window says it in words; a page is asked where it has them.
+  const own = () => p.place(O, SETTINGS), page = '[data-flip-weights] [data-setting]'
+  finds.check('it opens the settings', await p.wait(async () => own() || await p.shows(SETTINGS), 10000), names(p))
+  const seen = async () => {
+    if (own()) return wordsIn(p, own()).some(w => w.startsWith('Drop weights') && w.includes(family))
+    const [main, at] = [await p.box('main', SETTINGS), await p.box(page, SETTINGS)]
+    return !!main && !!at && within(middle(at), main)
+  }
+  finds.check('with the drop weights in view', await p.wait(seen, 4000, 150), own() ? show(wordsIn(p, own()).slice(0, 40)) : show(await p.box(page, SETTINGS)))
+  await p.keep('flips-weights')
+  if (own()) finds.check('the settings shut', await shut(p, SETTINGS))
+  await p.overlay(true)
+  if (flips()) await shut(p, FLIPS)
+}, { covers: [] })
+
 // ---- the starts ----
 
 /** All of them as a player has had them a while. */
@@ -339,6 +361,6 @@ const open_ = change => async ctx => {
 export default [
   { name: 'market-window', page: true, start: 60000, open: open_(settings), parts: [market] },
   { name: 'market-alert', page: true, start: 60000, open: open_(past), parts: [alert] },
-  { name: 'price-tools', page: true, games: [1], start: 60000, open: open_(settings), parts: [decks, small, onCard] },
+  { name: 'price-tools', page: true, games: [1], start: 60000, open: open_(settings), parts: [decks, small, toWeights, onCard] },
   { name: 'big-card', page: true, games: [1], start: 60000, open: open_(c => { settings(c, 1); wants(c, DECKS, { hitDiv: 1, hitPopup: true, hitSound: true }) }), parts: [hit] }
 ]

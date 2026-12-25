@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-const kept = process.env.WOKE_NATIVE_KEPT, MARKET = 'woke-market-tracker', DECKS = 'woke-stacked-decks', FLIPS = 'woke-scarab-flip', DUST = 'woke-disenchant'
+const kept = process.env.WOKE_NATIVE_KEPT, MARKET = 'woke-market-tracker', DECKS = 'woke-stacked-decks', FLIPS = 'woke-scarab-flip', DUST = 'woke-disenchant', SETTINGS = 'settings'
 const NAMES = { market: MARKET, 'stacked decks': DECKS, flips: FLIPS, disenchant: DUST }
 const inside = ([x, y], b) => !!b && x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3]
 const PRICES = { 1: [['Divine Orb', 180], ['Orb of Annulment', 6], ['Exalted Orb', 12], ['Ambush Scarab of Containment', 8], ['Rain of Chaos', 0.5]], 2: [['Divine Orb', 404], ['Orb of Alchemy', 5], ['Ancient Infuser', 300], ['Orb of Chance', 2], ['Core Destabiliser', 9]] }
@@ -67,10 +67,12 @@ export default ({ game, how, say, where, gets }) => {
     }
     if (opened === FLIPS) {
       const now = FAMILIES.indexOf(tool(FLIPS).family ?? 'Scarabs')
-      FAMILIES.forEach((f, i) => put(`tab-${f}`, [X + 10 + i * 100, Y + 40, 90, 24]))
+      FAMILIES.forEach((f, i) => put(`tab-${f}`, [X + 10 + i * 100, Y + 40, 90, 24], [f]))
+      put('weights', [X + 580, Y + 670, 80, 20])
       if (how === 'skeleton' && now === 1) return
       if (now === 2) put('no-prices', [X, Y + 120, W, 60]); else for (let i = 0; i <= (how === 'one-list' ? 0 : now); i++) row(i, ['One', '5 c'])
     }
+    if (opened === SETTINGS) words.push([how === 'weights-away' ? 'Movers' : `Drop weights: ${tool(FLIPS).family}`, [X + 50, Y + 200, 200, 20]])
     if (opened === DUST) {
       put('box Unique or base', [X + 10, Y + 70, 200, 20])
       UNIQUES.filter(u => how === 'dust-all' || u[0].toLowerCase().includes(find.toLowerCase())).forEach((u, i) => { const at = row(i, [u[0], `${u[1]} c`]); put('bought', [X + 660, at[1] + 4, 20, 20]) })
@@ -107,6 +109,7 @@ export default ({ game, how, say, where, gets }) => {
     if (r && on('leave')) { edit(r.name, { out: true }); note = () => edit(r.name, { out: undefined }) }
     if (on('cheap')) fold = !fold
     for (const f of FAMILIES) if (on(`tab-${f}`)) { tool(FLIPS).family = f; if (how !== 'unsaved') save() }
+    if (on('weights') && how !== 'no-weights') { opened = SETTINGS; return }
     if (on('bought')) { const i = Math.floor((mouse[1] - Y - 120) / 30); tool(DUST).bought = { [UNIQUES[i][0]]: 1 }; if (how !== 'unsaved') save() }
     if (on('clear-ticked')) { const was = tool(DUST).bought; tool(DUST).bought = {}; note = () => { tool(DUST).bought = was }; save() }
   }

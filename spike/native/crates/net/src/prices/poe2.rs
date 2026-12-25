@@ -73,7 +73,7 @@ pub fn read_groups(data_dir: &Path) -> Vec<String> {
 }
 
 /// How many of `orb` one unit of the answer is worth.
-fn per_primary(core: &Value, orb: &str) -> Option<f64> {
+pub(super) fn per_primary(core: &Value, orb: &str) -> Option<f64> {
     let primary = core.get("primary")?.as_str().filter(|p| !p.is_empty())?;
     if primary == orb { Some(1.0) } else { core.get("rates")?.get(orb)?.as_f64().filter(|r| *r > 0.0) }
 }

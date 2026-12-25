@@ -7,8 +7,11 @@ use std::sync::LazyLock;
 use woke_core::{GameData, Namespace};
 use woke_loot::Str;
 use woke_loot::build_rules::BuildInput;
-pub use woke_pob::in_use::{Gems, Live, Progress, Using, no_points};
-use woke_pob::in_use::{Reader, live_gems, main_group, real};
+pub use woke_pob::gems::Gems;
+use woke_pob::gems::{live_gems, main_group};
+pub use woke_pob::in_use::{Live, Progress, Using, no_points};
+use woke_pob::in_use::{Reader, real};
+use woke_pob::model::{is_gear, ordered};
 use woke_pob::parse::details;
 
 /// None for a file that can't be read, as with no build.
@@ -19,18 +22,6 @@ pub fn read(b: &Using, data: &GameData, poe2: bool) -> Option<BuildInput> {
 // ---- gear ----
 
 macro_rules! re { ($name:ident, $text:literal) => { static $name: LazyLock<Regex> = LazyLock::new(|| Regex::new($text).unwrap()); } }
-/// No weapon you swap to, no abyssal sockets.
-fn gear(slot: &str) -> bool {
-    re!(SKIP, r"(?i)Swap|Set [0-9]|Abyssal|Socket|Graft");
-    !SKIP.is_match(slot)
-}
-fn unique(rarity: &str) -> bool { rarity == "UNIQUE" || rarity == "RELIC" }
-/// Guides write a note after some bases: "Two-Stone Ring (Fire/Cold)".
-fn base_of(item: &woke_pob::item::Item) -> String {
-    re!(AFTER, r"\s+\([^()]*\)\s*$");
-    let base = if !item.base.is_empty() { &item.base } else if item.rarity == "NORMAL" { &item.name } else { "" };
-    AFTER.replace(base, "").into_owned()
-}
 fn classes(category: &str, poe2: bool) -> &'static [&'static str] {
     match (poe2, category) {
         (_, "Bow") => &["Bows"],
@@ -71,10 +62,10 @@ pub fn worn(b: &Using, poe2: bool) -> Vec<(String, String)> {
     let Ok(xml) = (b.xml)() else { return vec![] };
     let d = details(&xml);
     let r = Reader { poe2, now: &b.now, live: b.live.as_ref().filter(|_| !poe2) };
-    let (_, set, tree) = r.loadout(&d);
-    let gear = set.into_iter().flat_map(|s| &s.slots).filter(|s| gear(&s.slot) || ABYSS.is_match(&s.slot))
+    let l = r.loadout(&d);
+    let gear = l.gear.into_iter().flat_map(|s| &s.item.slots).filter(|s| is_gear(&s.slot) || ABYSS.is_match(&s.slot))
         .map(|s| (if ABYSS.is_match(&s.slot) { "Jewel" } else { s.slot.as_str() }, &s.item));
-    let jewels = tree.into_iter().flat_map(|t| &t.jewels).map(|j| ("Jewel", j));
+    let jewels = l.tree.into_iter().flat_map(|t| &t.jewels).map(|j| ("Jewel", j));
     gear.chain(jewels).filter(|(_, i)| matches!(i.rarity.as_str(), "RARE" | "MAGIC")).map(|(slot, i)| (slot.into(), i.game_text())).collect()
 }
 
@@ -83,34 +74,34 @@ pub fn worn(b: &Using, poe2: bool) -> Vec<(String, String)> {
 pub fn input(xml: &str, rel: &str, now: &Progress, live: Option<&Live>, gems: Option<&Gems>, data: &GameData, poe2: bool) -> BuildInput {
     let d = details(xml);
     let r = Reader { poe2, now, live: live.filter(|_| !poe2) };
-    let (skills, worn, _) = r.loadout(&d);
+    let l = r.loadout(&d);
     let name = rel.rsplit('/').next().unwrap_or_default();
     let name = match name.len().checked_sub(4) { Some(n) if name.is_char_boundary(n) && name[n..].eq_ignore_ascii_case(".xml") => &name[..n], _ => name };
     let main_skill = d.summary.main_skill.as_str();
     let mut out = BuildInput { build_name: [name, main_skill, "build"].into_iter().find(|n| !n.is_empty()).unwrap_or_default().into(), ..BuildInput::default() };
     // Uniques from every set of gear, levelling ones and endgame ones.
     let mut uniques: Vec<&str> = vec![];
-    for s in real(&d.item_sets).into_iter().flat_map(|s| &s.slots).filter(|s| gear(&s.slot) && unique(&s.item.rarity)) {
+    for s in real(&d.item_sets).into_iter().flat_map(|s| &s.slots).filter(|s| is_gear(&s.slot) && s.item.unique()) {
         if uniques.contains(&s.item.name.as_str()) { continue }
         uniques.push(&s.item.name);
         if !s.item.base.is_empty() { add(&mut out.unique_bases, &s.item.base) }
     }
-    for s in worn.into_iter().flat_map(|s| &s.slots).filter(|s| gear(&s.slot)) {
-        let base = base_of(&s.item);
+    for s in l.gear.into_iter().flat_map(|s| &s.item.slots).filter(|s| is_gear(&s.slot)) {
+        let base = s.item.plain_base();
         if base.is_empty() { continue }
         if matches!(s.slot.as_str(), "Weapon 1" | "Weapon 2") {
             let item = data.items_by_ref(Namespace::Item, &base).and_then(|l| l.first().cloned());
             if let Some(c) = item.as_ref().and_then(|b| b.craftable.as_ref()) { for k in classes(c.category.as_str(), poe2) { add(&mut out.weapon_classes, k) } }
         }
-        if !unique(&s.item.rarity) { add(&mut out.rare_bases, &base) }
+        if !s.item.unique() { add(&mut out.rare_bases, &base) }
     }
     if let Some(gems) = gems.filter(|_| !poe2) {
         for g in real(&d.skill_sets).into_iter().flat_map(|s| s.groups.iter()).filter(|g| g.enabled).flat_map(live_gems) {
             if let Some(k) = gems.find(&g.name) { add(&mut out.gems, &k.name) }
         }
-        if let Some(main) = skills.and_then(|s| main_group(&s.item.groups)) {
+        if let Some(main) = l.skills.and_then(|s| main_group(&s.item.groups)) {
             let colour = |g: &woke_pob::parse::Gem| Str::from(gems.find(&g.name).map_or("w", |k| k.colour));
-            out.link_colours = live_gems(main).filter(|g| !g.support).chain(live_gems(main).filter(|g| g.support)).map(colour).collect();
+            out.link_colours = ordered(main).map(colour).collect();
         }
     }
     out

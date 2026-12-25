@@ -2,6 +2,7 @@
 // imports this file.
 import { shallowRef, watch } from 'vue'
 import type { Widget, Anchor } from '@/web/overlay/widgets'
+import { searchNatively } from '../shared/native'
 
 export const SEARCH_TYPE = 'woke-search'
 export const SEARCH_TARGET = 'woke-search-open'
@@ -137,5 +138,6 @@ export const searchRequest = shallowRef<{ query: string, typed?: boolean } | nul
 // The palette takes a request at once, or as it mounts. One nobody takes (Search
 // is switched off) lapses, so switching Search on later doesn't open it.
 watch(searchRequest, (request) => {
+  if (request && searchNatively(SEARCH_TYPE, request.query, request.typed === true)) { searchRequest.value = null; return }
   if (request) setTimeout(() => { if (searchRequest.value === request) searchRequest.value = null }, EARLY_PRESS_MS)
 })
