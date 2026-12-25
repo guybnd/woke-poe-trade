@@ -316,7 +316,7 @@ impl item::Items for Names {
     }
     fn whole_tip(&self, of: &item::Whole, w: &mut Window, cx: &mut App) -> AnyView {
         if !super::item_tip::has_item_tip(&self.data, &of.item) { return self.tip(&of.named, w, cx) }
-        with_menu(super::item_tip::item_tip(self.data.clone(), of.item.clone()))(w, cx)
+        with_menu(super::by_name::whole_tip(&self.data, &of.item, of.named.note.as_deref()))(w, cx)
     }
     fn whole_menu(&self, of: &item::Whole, more: Vec<popup::Entry>, at: Point<Pixels>, popups: &Entity<popup::Popups>, _: &mut Window, cx: &mut App) {
         match self.whole(of, cx) { Some(e) => self.show(e, more, at, popups, cx), None => popup::open_menu("item-menu", more, at, popups, cx) }

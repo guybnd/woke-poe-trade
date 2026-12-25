@@ -20,7 +20,7 @@ impl Named {
     pub fn note(self, text: impl Into<SharedString>) -> Named { Named { note: Some(text.into()), ..self } }
 }
 /// One item with its own mods, a build's or a saved one: more than its name.
-/// `named`: its own name, a rare's too. `text`: as the game copies it, for the price
+/// `named`: its own name, a rare's too; its `note` stands under the tooltip. `text`: as the game copies it, for the price
 /// check. `item`: as the trade site sends a listing's `item`, for the tooltip.
 #[derive(Clone, Debug)]
 pub struct Whole { pub named: Named, pub text: SharedString, pub item: Arc<serde_json::Value> }

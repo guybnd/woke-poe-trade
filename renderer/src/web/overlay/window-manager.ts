@@ -97,7 +97,8 @@ export function createWindowManager () {
   function setActive (on: boolean) {
     active.value = on
     if (on) return
-    for (const w of widgets.value) if (has(w, 'hide-on-blur')) hide(w.wmId)
+    // The native app shuts its own: it says so here too while only a price check covers the page.
+    for (const w of widgets.value) if (has(w, 'hide-on-blur') && !windowIsNative(w.wmType)) hide(w.wmId)
   }
 
   const wm: WidgetManager = {
