@@ -379,6 +379,11 @@ const cards = [
     await p.overlay(true)
     const kept = () => all(p, /^kept-\d+$/)
     const { w, h } = ctx.screen, to = [Math.round(w * 0.3), Math.round(h * 0.2)]
+    // A kept tooltip has a bar to drag it by too: this is the one of the tooltip at the mouse.
+    const bar = () => {
+      const tip = at(p, 'item-tip')
+      return tip && all(p, 'tip-handle', tip).map(a => a[1]).find(b => !kept().some(k => Math.abs(k[1][0] - b[0]) < 3 && Math.abs(k[1][1] - b[1]) < 3))
+    }
     const drag = async n => {
       const c = await mustCard(p, 'boss-runs')
       const row = drops(p, c)[n]
@@ -388,12 +393,12 @@ const cards = [
       if (!there) throw new NotReached(`no tooltip on ${row[0]}`)
       await p.act('down Alt')
       await p.act(`move ${Math.round(row[1][0] + 13)} ${Math.round(row[1][1] + row[1][3] / 2)}`)
-      const held = await p.wait(() => at(p, 'tip-handle'), 2000)
+      const held = await p.wait(bar, 2000)
       finds.check(`Alt keeps the tooltip of ${row[0]}`, held)
       if (!held) { await p.act('up Alt'); return }
       await sleep(400)
       await p.keep(`tooltip-held-${n + 1}`)
-      const b = at(p, 'tip-handle') ?? held
+      const b = bar() ?? held
       await p.act(`drag ${Math.round(b[0] + b[2] / 2)} ${Math.round(b[1] + b[3] / 2)} ${to[0] + n * 20} ${to[1] + n * 10}`)
       await sleep(400)
       await p.act('up Alt')
