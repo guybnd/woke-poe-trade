@@ -671,7 +671,7 @@ const bar = [
       await press(q, 'Reset toolbar position and size')
     }
   }),
-  part('filter-dock-icon/rebuild', 150, "With the saved filter's prices of another league, the Loot filter icon's card says so, and its Rebuild writes the filter with this one's.", '', async (p, finds, game, ctx, s) => {
+  part('filter-dock-icon/rebuild', 200, "With the saved filter's prices of another league, the Loot filter icon's card says so, and its Rebuild writes the filter with this one's.", '', async (p, finds, game, ctx, s) => {
     const file = await savedFilter(p, ctx, s), kept = path.join(s.kept, 'loot', `poe${ctx.game}`, 'settings.json')
     const league = () => { try { return JSON.parse(fs.readFileSync(kept, 'utf8')).savedPricesLeague ?? '' } catch { return '' } }
     const now = await p.wait(league, 5000, 200)
@@ -682,7 +682,8 @@ const bar = [
     await q.overlay(true)
     await needIcon(q, 'loot-filter', 20000)
     const c = await mustCard(q, 'loot-filter')
-    if (!finds.check('the card has Rebuild', await q.wait(() => at(q, 'rebuild', c), 15000), names(q))) return
+    // Said 30 s after the filter was opened, as in today's app: the prices of a start come in by then.
+    if (!finds.check('the card has Rebuild', await q.wait(() => at(q, 'rebuild', q.place('dock', 'card loot-filter') ?? c), 45000), names(q))) return
     await q.keep('rebuild')
     await q.filters(gameFolder(s.kept, ctx.game))
     finds.check('nothing is written before it', !whole(file) && league() === 'Another league', league())

@@ -331,8 +331,10 @@ const back = part('mouse-back', 90, "The mouse's Back button over a price check 
   const editor = await p.at(O, 'loot-filter', 15000), rail = await p.at(O, 'rail', 8000)
   if (!editor || !rail) throw new NotReached("the loot filter's window didn't open")
   const page = async name => { const b = await p.wait(() => p.inside(O, p.place(O, 'rail'), name), 3000); if (!b) throw new NotReached(`no page ${name}`); await p.click(middle(b)); await sleep(500) }
+  finds.check('no way back is offered before a step', !p.place(O, 'back'))
+  // A page picked in the rail is a step too, as in today's app.
   await page('Uniques')
-  finds.check('no way back is offered before a jump', !p.place(O, 'back'))
+  finds.check('another page has one to the page before', await p.at(O, 'back', 3000))
   await p.keep('filter-page')
   // A jump leaves a trail: the search opens an item's own row on another page.
   await p.tap(O, 'find')
@@ -343,7 +345,9 @@ const back = part('mouse-back', 90, "The mouse's Back button over a price check 
   if (!await p.at(O, 'row-Orb of Annulment', 5000)) throw new NotReached('Orb of Annulment has no row there')
   if (finds.check('after a jump there is a way back', await p.at(O, 'back', 3000), p.places(O).map(a => a[0]).slice(0, 40).join(', '))) {
     await over(p.place(O, 'loot-filter'), "the filter's window")
-    finds.check('Back goes to the page before, and the window stays', await p.gone(O, 'row-Orb of Annulment') && p.place(O, 'loot-filter') && !p.place(O, 'back') && !await p.front())
+    finds.check('Back goes to the page before, and the window stays', await p.gone(O, 'row-Orb of Annulment') && p.place(O, 'loot-filter') && !await p.front())
+    await over(p.place(O, 'loot-filter'), "the filter's window again")
+    finds.check('and once more to the first, with no way back left', await p.gone(O, 'back') && p.place(O, 'loot-filter') && !await p.front())
     await p.keep('filter-back')
   }
   await p.tidy()
