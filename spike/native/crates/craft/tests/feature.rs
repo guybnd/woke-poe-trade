@@ -244,3 +244,70 @@ fn anoints() {
         for f in want["found"].as_array().unwrap() { assert_eq!(json!(find_anoints(&all, f[0].as_str().unwrap(), 8).iter().map(|r| &*r.name).collect::<Vec<_>>()), f[1], "{}", f[0]) }
     }
 }
+
+/// A base's implicit can give a side more room or less ("-1 Prefix Modifier allowed"), and a rune's
+/// room stays behind with the rune.
+fn room(poe2: bool, bases: &[(&str, [i32; 2])]) {
+    let mut d = Desk::new(poe2, Duration::from_secs(70));
+    d.h.act(Do::Shown(true));
+    d.until("bases", |s| s.bases.is_some());
+    let limits = |b: &Bench| [b.slots.prefix.limit as i32, b.slots.suffix.limit as i32];
+    let counts = |b: &Bench| [Gen::Prefix, Gen::Suffix].map(|g| b.item.mods.iter().filter(|m| m.side == g).count() as i32);
+    for (name, want) in bases {
+        let run = d.h.state().and_then(|s| s.bench.as_ref().map(|b| b.run));
+        d.h.act(Do::Start((*name).into(), 82));
+        d.until("started", |s| s.bench.as_ref().is_some_and(|b| Some(b.run) != run));
+        let b = d.item("rare", Do::Rarity(Rarity::Rare));
+        assert_eq!(limits(&b), *want, "{name}");
+        // PoE 2's Chaos Orb swaps one mod: there the item is only filled by hand, below.
+        if !poe2 { d.hand("in hand", Do::PickUp("chaos".into()), |b| b.pick.is_some()); }
+        for _ in 0..if poe2 { 0 } else { 40 } {
+            let b = d.on("chaos", Edit::Slam(None));
+            let n = counts(&b);
+            assert!(n[0] <= want[0] && n[1] <= want[1], "{name}: {n:?}");
+            assert!(n[0] + n[1] >= 4.min(want[0] + want[1]), "{name}: {n:?}");
+        }
+        loop {
+            let b = d.bench();
+            let next = [Gen::Prefix, Gen::Suffix].into_iter().filter(|&g| b.room(g, false)).find_map(|g| b.lists[g].rows.iter().find(|r| r.of.state == woke_craft::rows::State::Can)?.of.tiers.iter().find(|t| !t.too_high).map(|t| t.data.clone()));
+            let Some(data) = next else { break };
+            d.on("add", Edit::Add(data, Comes::default()));
+        }
+        assert_eq!(counts(&d.bench()), *want, "{name}, full");
+    }
+}
+#[test]
+fn room_poe1() { room(false, &[("Sapphire Ring", [3, 3]), ("Cogwork Ring", [2, 4]), ("Manifold Ring", [4, 1]), ("Composite Ring", [6, 0]), ("Simplex Amulet", [1, 2])]) }
+#[test]
+fn room_poe2() { room(true, &[("Sapphire Ring", [3, 3]), ("Dusk Ring", [4, 2]), ("Tenebrous Ring", [1, 5]), ("Absent Amulet", [2, 2]), ("Twisted Amulet", [2, 3])]) }
+
+/// Onto a base with less room, and one of another kind of gear with a rune's room.
+#[test]
+fn room_after_a_base_change() {
+    let mut d = Desk::new(true, Duration::from_secs(70));
+    d.h.act(Do::Shown(true));
+    let bases = d.until("bases", |s| s.bases.is_some()).bases.clone().unwrap();
+    d.h.act(Do::Start("Tenebrous Ring".into(), 82));
+    d.until("ring", |s| s.bench.is_some());
+    d.item("rare", Do::Rarity(Rarity::Rare));
+    for _ in 0..5 {
+        let b = d.bench();
+        let t = b.lists.suffix.rows.iter().find(|r| r.of.state == woke_craft::rows::State::Can).unwrap().of.tiers.iter().find(|t| !t.too_high).unwrap().data.clone();
+        d.on("add", Edit::Add(t, Comes::default()));
+    }
+    let b = d.item("a plain ring", Do::Base("Sapphire Ring".into()));
+    assert_eq!((b.item.mods.len(), b.slots.suffix.limit), (3, 3));
+    let note = &b.steps.last().unwrap().note;
+    assert!(note.contains("it has no room for ") && note.contains("so those came off"), "{note}");
+
+    let armour = bases.all.iter().find(|b| b.category == "Body Armour").unwrap().name.clone();
+    let run = d.bench().run;
+    d.h.act(Do::Start(armour, 82));
+    d.until("armour", |s| s.bench.as_ref().is_some_and(|b| b.run != run));
+    let b = d.item("rare", Do::Rarity(Rarity::Rare));
+    let rune = b.runes.iter().find(|r| r.effect.extra.is_some_and(|x| x.suffix == 1)).expect("a rune that gives room").name.clone();
+    let b = d.item("the rune", Do::Rune(rune));
+    assert_eq!(b.slots.suffix.limit, 4);
+    let b = d.item("a ring", Do::Base("Sapphire Ring".into()));
+    assert_eq!((b.item.runes.len(), b.slots.suffix.limit), (0, 3));
+}

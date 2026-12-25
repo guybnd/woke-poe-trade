@@ -194,7 +194,7 @@ fn pressed(item: &CraftItem, pool: &ModPool, a: &Action, omens: &[Omen], rnd: Ra
             // Fractured mods and a locked side's stay; the rest roll anew.
             let mut next = CraftItem { rarity: becomes, ..item.with(kept_mods(item)) };
             let from = next.mods.len();
-            let (lo, hi) = rolls_of(a, item.kind.as_deref());
+            let (lo, hi) = rolls_of(a, item.kind.as_deref(), limits(&next, next.rarity));
             let many = lo + (rnd() * (hi - lo + 1) as f64) as usize;
             let most = omens.iter().find_map(|o| o.most);
             for _ in from..many {
@@ -402,7 +402,7 @@ fn corrupt(item: &CraftItem, pool: &ModPool, rnd: Random, extra: &Extra) -> Pres
     let done = CraftItem { corrupted: true, ..item.clone() };
     // As a Rare it is its base, with that base's mods.
     let white = extra.white.filter(|_| item.rarity == Rarity::Unique);
-    let as_base = |i: CraftItem| match white { Some((w, _)) => CraftItem { kind: w.kind.clone(), base: w.base.clone(), cannot_roll: w.cannot_roll.clone(), ..i }, None => i };
+    let as_base = |i: CraftItem| match white { Some((w, _)) => CraftItem { kind: w.kind.clone(), base: w.base.clone(), cannot_roll: w.cannot_roll.clone(), base_room: w.base_room, ..i }, None => i };
     let (item, note) = match o.id {
         "enchant" | "headhunter" => { let e = roll(one(&o.list, rnd), rnd); let note = format!("Corrupted: gained {e}"); (CraftItem { enchant: Some(e), ..done }, note) }
         "to-rare" => { let mut i = as_base(CraftItem { rarity: Rarity::Rare, ..done }); for m in &mut i.mods { m.unique = false } (i, "Corrupted: became a Rare".into()) }

@@ -3,7 +3,7 @@
 use crate::Random;
 use crate::anoint::Recipe;
 use crate::engine::rarity_for;
-use crate::item::{CraftItem, ItemMod, Rarity, copied_room, still_fractured};
+use crate::item::{CraftItem, ItemMod, Rarity, room_in, still_fractured};
 use crate::metamods::implicit_blocks;
 use crate::pool::{CraftMod, ModPool, Sides};
 use crate::rolls::set_roll;
@@ -30,13 +30,17 @@ fn with_mods(i: &CraftItem, mods: Vec<ItemMod>) -> CraftItem { CraftItem { fract
 pub fn base_step(i: &CraftItem, white: &CraftItem, pool: &ModPool, implicits: Option<&Vec<String>>) -> Step {
     let (mods, gone) = carry_mods(&i.mods, pool, &white.cannot_roll);
     let base = &white.base;
-    let mut next = CraftItem { base: base.clone(), class: white.class.clone(), kind: white.kind.clone(), cannot_roll: white.cannot_roll.clone(), ..with_mods(i, mods) };
+    let mut next = CraftItem { base: base.clone(), class: white.class.clone(), kind: white.kind.clone(), cannot_roll: white.cannot_roll.clone(), base_room: white.base_room, ..with_mods(i, mods) };
     if i.name == i.base { next.name = base.clone() }
-    if white.class != i.class { next.runes = vec![]; next.rune_lines = vec![]; next.rune_sockets = None; next.sockets = 0; next.anoints = vec![] }
+    // Another kind of gear: its runes stay behind, with the room they gave.
+    if white.class != i.class { next.extra = room_in(next.mods.iter().flat_map(|m| &m.lines)); next.runes = vec![]; next.rune_lines = vec![]; next.rune_sockets = None; next.sockets = 0; next.anoints = vec![] }
     if !i.corrupted { next.implicits = implicits.cloned() }
     if let Some(b) = &i.before { next.before = Some(base_step(b, white, pool, implicits).item) }
-    let one = gone.len() == 1;
-    let note = if gone.is_empty() { format!("{base}: every mod fits, all kept") } else { format!("{base}: it can't roll {}, so {} off (Undo brings {} back)", texts(&gone), if one { "that came" } else { "those came" }, if one { "it" } else { "them" }) };
+    // Its base can have less room than the last one's.
+    let (next, past) = fit_room(next);
+    let one = gone.len() + past.len() == 1;
+    let why: Vec<String> = [("it can't roll", &gone), ("it has no room for", &past)].into_iter().filter(|x| !x.1.is_empty()).map(|(what, all)| format!("{what} {}", texts(all))).collect();
+    let note = if why.is_empty() { format!("{base}: every mod fits, all kept") } else { format!("{base}: {}, so {} off (Undo brings {} back)", why.join(" and "), if one { "that came" } else { "those came" }, if one { "it" } else { "them" }) };
     step(next, "Base", note)
 }
 
@@ -111,7 +115,7 @@ pub fn add_step(i: &CraftItem, data: &Arc<CraftMod>, rnd: Random, comes: Comes) 
 /// corrupted already, its enchantments and a Vaal Orb's implicits come off (`implicits`: its own, back in their place).
 pub fn uncorrupted(i: &CraftItem, implicits: Option<&Vec<String>>) -> CraftItem {
     if let Some(b) = &i.before { return (**b).clone() }
-    CraftItem { corrupted: false, gone: None, enchant: None, enchant2: None, implicits: implicits.cloned(), cannot_roll: implicits.map_or_else(|| i.cannot_roll.clone(), |l| implicit_blocks(i.game, l)), ..i.clone() }
+    CraftItem { corrupted: false, gone: None, enchant: None, enchant2: None, implicits: implicits.cloned(), cannot_roll: implicits.map_or_else(|| i.cannot_roll.clone(), |l| implicit_blocks(i.game, l)), base_room: implicits.map_or(i.base_room, room_in), ..i.clone() }
 }
 pub fn uncorrupt_step(i: &CraftItem, implicits: Option<&Vec<String>>) -> Step {
     let gone: Vec<&str> = i.enchant.iter().chain(&i.enchant2).map(String::as_str).collect();
@@ -127,13 +131,14 @@ pub fn reset_step(was: &CraftItem, clean: &CraftItem, r: Rarity) -> Step {
 }
 
 /// A rune that gave room is out: the mods past it go too, last first.
-fn fit_room(i: CraftItem) -> (CraftItem, String) {
-    if i.rarity == Rarity::Unique { return (i, String::new()) }
+fn fit_room(i: CraftItem) -> (CraftItem, Vec<ItemMod>) {
+    if i.rarity == Rarity::Unique { return (i, vec![]) }
     let (item, gone) = with_rarity(&i, i.rarity);
-    if gone.is_empty() { return (i, String::new()) }
+    if gone.is_empty() { return (i, gone) }
     let fractured = still_fractured(&i, &item.mods);
-    (CraftItem { name: i.name, fractured, ..item }, format!("; no room for {}", texts(&gone)))
+    (CraftItem { name: i.name, fractured, ..item }, gone)
 }
+fn no_room(gone: &[ItemMod]) -> String { if gone.is_empty() { String::new() } else { format!("; no room for {}", texts(gone)) } }
 fn less_room(i: &CraftItem, x: Option<Sides<i32>>) -> Option<Sides<i32>> {
     let Some(x) = x else { return i.extra };
     let was = i.extra.unwrap_or_default();
@@ -152,13 +157,13 @@ pub fn unsocket_step(i: &CraftItem, at: usize, r: Option<&Rune>) -> Step {
     let mut next = i.clone();
     let name = next.runes.remove(at);
     next.extra = less_room(i, r.and_then(|r| r.effect.extra));
-    let (item, note) = fit_room(next);
-    step(item, "Rune out", format!("Took out {name}{note}"))
+    let (item, gone) = fit_room(next);
+    step(item, "Rune out", format!("Took out {name}{}", no_room(&gone)))
 }
 /// The runes a copy came with, all at once: it doesn't say which they are.
 pub fn empty_sockets_step(i: &CraftItem) -> Step {
-    let (item, note) = fit_room(CraftItem { rune_lines: vec![], rune_sockets: None, extra: less_room(i, copied_room([].iter(), &i.rune_lines)), ..i.clone() });
-    step(item, "Runes out", format!("Took out its runes: {}{note}", i.rune_lines.join(" / ")))
+    let (item, gone) = fit_room(CraftItem { rune_lines: vec![], rune_sockets: None, extra: less_room(i, room_in(&i.rune_lines)), ..i.clone() });
+    step(item, "Runes out", format!("Took out its runes: {}{}", i.rune_lines.join(" / "), no_room(&gone)))
 }
 
 /// One number of a mod's line set by hand, its range kept; none when nothing changes. `from`: the item before this run of changes.

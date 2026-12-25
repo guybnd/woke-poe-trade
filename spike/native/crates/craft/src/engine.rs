@@ -26,15 +26,18 @@ fn limits_of(rarity: Rarity, kind: Option<&str>) -> Sides<i32> {
     };
     Sides { prefix: n, suffix: n }
 }
-/// How many mods a reroll rolls: a PoE 1 rare jewel takes 3 or 4, not gear's 4 to 6.
-pub fn rolls_of(a: &Action, kind: Option<&str>) -> (usize, usize) {
+/// How many mods a reroll rolls: a PoE 1 rare jewel takes 3 or 4, not gear's 4 to 6, and no item more than its room.
+pub fn rolls_of(a: &Action, kind: Option<&str>, room: Sides<i32>) -> (usize, usize) {
     let r = a.rolls.unwrap_or((1, 1));
-    if a.game == Game::Poe1 && r.1 > 4 && kind.is_some_and(is_jewel) { (3, 4) } else { r }
+    let (lo, hi) = if a.game == Game::Poe1 && r.1 > 4 && kind.is_some_and(is_jewel) { (3, 4) } else { r };
+    let most = (room.prefix + room.suffix) as usize;
+    (lo.min(most), hi.min(most))
 }
-/// The item's room at this rarity, with what a rune gives.
+/// The item's room at this rarity, with what a rune gives and its base gives or takes.
 pub fn limits(item: &CraftItem, rarity: Rarity) -> Sides<i32> {
     let mut l = limits_of(rarity, item.kind.as_deref());
-    if let Some(x) = item.extra { for g in Gen::BOTH { if l[g] != 0 { l[g] += x[g] } } }
+    let more = |g| [item.extra, item.base_room].into_iter().flatten().map(|x| x[g]).sum::<i32>();
+    for g in Gen::BOTH { if l[g] != 0 { l[g] = (l[g] + more(g)).max(0) } }
     l
 }
 /// The mods of each side. A unique's own take no slot.
@@ -397,7 +400,7 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
             }
             o.mode = Mode::Share;
             o.lists(&pool.mods, &all, &shares(&pool.mods, &s, &f));
-            let (lo, hi) = rolls_of(action, kind);
+            let (lo, hi) = rolls_of(action, kind, limits);
             o.notes.push(format!("Rolls {} modifiers. A chance is the mod's share of its side's weight, for each one rolled there.", if lo == hi { lo.to_string() } else { format!("{lo} to {hi}") }));
             if let Some((most, name)) = omens.iter().find_map(|x| x.most.map(|m| (m, x.name))) {
                 // The omen fills its side first, so the split is known; each mod's share within its side is unchanged.

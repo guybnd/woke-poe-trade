@@ -73,6 +73,8 @@ pub struct CraftItem {
     pub kind: Option<Str>,
     /// More room than the rarity gives (a PoE 2 rune: "1 Suffix Modifier allowed").
     pub extra: Option<Sides<i32>>,
+    /// The room its base gives or takes, of an implicit ("-1 Prefix Modifier allowed" on a Gloam Ring).
+    pub base_room: Option<Sides<i32>>,
     /// The types its implicit keeps off it (PoE 1: "Cannot roll Caster Modifiers" on a Kinetic Wand).
     pub cannot_roll: Vec<Blocked>,
 
@@ -188,6 +190,7 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
     let unique = item.rarity == Some(ItemRarity::Unique);
     let rune_lines = item.rune_mods.clone().unwrap_or_default();
     let mods = read_mods(text);
+    let implicits = implicit_lines(text, false);
     CraftItem {
         game,
         // The line after "Rarity:": "Glyph Turn", "Crackling Temple Maul of the Brute".
@@ -200,10 +203,11 @@ pub fn read_item(game: Game, text: &str, item: &ParsedItem, file: &ModFile) -> C
         mirrored: item.is_mirrored,
         fractured: item.is_fractured,
         quality: at(re!(r"(?m)^Quality: \+([0-9]+)%"), text).map_or(0, |q| n(q) as i32),
-        extra: copied_room(mods.iter().flat_map(|m| &m.lines), &rune_lines),
+        extra: room_in(mods.iter().flat_map(|m| &m.lines).chain(&rune_lines)),
+        base_room: room_in(&implicits),
         mods,
         kind: kind_of(item, file),
-        cannot_roll: implicit_blocks(game, &implicit_lines(text, false)),
+        cannot_roll: implicit_blocks(game, &implicits),
         runes: vec![],
         sockets: if game == Game::Poe2 { item.rune_sockets.unwrap_or(0) as i32 } else { 0 },
         rune_sockets: None,
@@ -234,11 +238,11 @@ impl CraftItem {
     pub fn pick(&self, on: impl Fn(usize) -> bool) -> Vec<ItemMod> { self.mods.iter().enumerate().filter(|(i, _)| on(*i)).map(|(_, m)| m.clone()).collect() }
 }
 
-/// The room a copy has from its runes' lines and its own mods' ("1 Suffix Modifier allowed",
-/// "+1 Prefix Modifier allowed" of a crafted Liquid Emotion). An implicit's isn't read.
-pub fn copied_room<'a>(mods: impl Iterator<Item = &'a String>, rune_lines: &'a [String]) -> Option<Sides<i32>> {
+/// The room these lines give or take: a rune's "1 Suffix Modifier allowed", a crafted Liquid
+/// Emotion's "+1 Prefix Modifier allowed", a base's "-3 Suffix Modifiers allowed".
+pub fn room_in<'a>(lines: impl IntoIterator<Item = &'a String>) -> Option<Sides<i32>> {
     let mut out: Option<Sides<i32>> = None;
-    for line in rune_lines.iter().chain(mods) {
+    for line in lines {
         let Some(c) = re!(r"^([+-]?[0-9]+) (Prefix|Suffix) Modifiers? allowed$").captures(line.trim()) else { continue };
         out.get_or_insert_default()[if &c[2] == "Prefix" { Gen::Prefix } else { Gen::Suffix }] += n(&c[1]) as i32;
     }
