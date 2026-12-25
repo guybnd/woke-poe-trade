@@ -1,7 +1,8 @@
 //! The window's own thread: its message loop, the page in it, and seeing the
 //! browser's processes off when it closes.
 use super::{Browser, Cmd, Extra, Fill, Gate, Kept, Event, Line, Options, Place, WM_WAKE, is_account_page, is_closed, is_link_out, is_open_to_all, is_page, is_signed_in_page, loader, page};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -39,6 +40,9 @@ struct State {
     /// Its browser broke, or it was told that its page goes: once is enough.
     broke: bool,
     ending: bool,
+    /// With no page of its own: an empty one, while no other page is there, that keeps the browser for the next. And how often there was one, or a page again.
+    keeper: Option<ICoreWebView2Controller>,
+    turns: u32,
     /// When the engine was asked for, and how long that took.
     since: (Instant, Duration),
     /// How often it waited for another run's browser to end.
@@ -90,7 +94,7 @@ pub fn with_env<R>(f: impl FnOnce(&ICoreWebView2Environment) -> Result<R>) -> Re
 pub fn on_engine(what: OnEngine) {
     let Some((env, starts)) = with(|s| {
         if s.closing { return (None, false) }
-        // Without a page in it the browser ended: the next one gets an engine as the first did.
+        // It ended all the same, with nothing in it to keep it: the next one gets an engine as the first did.
         if s.is_alone() && s.browser.as_ref().is_some_and(|(_, p)| unsafe { WaitForSingleObject(*p, 0) } == WAIT_OBJECT_0) {
             (s.begun, s.env) = (false, None);
             forget_browser(s.browser.take())
@@ -112,21 +116,43 @@ fn forget_browser(it: Option<(u32, HANDLE)>) {
     if let Some(i) = all.iter().position(|p| *p == pid) { all.swap_remove(i); }
     let _ = unsafe { CloseHandle(process) };
 }
-/// A page was made in this window: if that has none of its own, its browser is known from there, and is this window's to see off.
-pub fn joined(view: &ICoreWebView2) -> Result<()> {
-    let Some((window, pid)) = with(|s| s.is_alone().then(|| (s.window, s.browser.as_ref().map(|b| b.0)))).flatten() else { return Ok(()) };
-    by("add_ProcessFailed", unsafe { watch_end(view, window, false) })?;
-    if pid != Some(browser_id(view)?) { meet(view)? }
-    Ok(())
+/// Another page was made in this window. If that has none of its own, its browser is known from there, and is this window's to see off.
+/// `over`: it keeps ending by itself. Not from in there: what closes it waits until that returned.
+pub fn joined(view: &ICoreWebView2, over: impl Fn() + 'static) -> Result<()> {
+    let Some((window, keeper)) = with(|s| { s.turns += 1; (s.window, s.keeper.take()) }) else { return Ok(()) };
+    if let Some(c) = keeper { let _ = unsafe { c.Close() }; }
+    by("add_ProcessFailed", unsafe { watch_end(view, window, Some(Box::new(over))) })?;
+    meet(view)
 }
-fn browser_id(view: &ICoreWebView2) -> Result<u32> {
-    let mut pid = 0;
-    by("BrowserProcessId", unsafe { view.BrowserProcessId(&mut pid) })?;
-    Ok(pid)
+/// The last of those goes. With it the browser would end, and the next one wait for a new one: an empty page takes
+/// its place first, for as long as this window is there. `close`: once it is there, or can't be.
+pub fn keep(close: impl FnOnce() + 'static) {
+    let to = with(|s| {
+        if !s.is_alone() || s.closing || s.keeper.is_some() { return None }
+        s.turns += 1;
+        Some((s.window, s.env.clone()?, s.turns))
+    }).flatten();
+    let Some((window, env, turn)) = to else { return close() };
+    let close = Rc::new(Cell::new(Some(close)));
+    let then = close.clone();
+    let done = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |made, controller| {
+        if let (Ok(()), Some(c)) = (made, controller) {
+            let _ = unsafe { c.SetIsVisible(false) };
+            // There is another page by now, or the window goes.
+            if with(|s| { let stays = !s.closing && s.turns == turn; if stays { s.keeper = Some(c.clone()) } stays }) == Some(true) {
+                if let Ok(v) = unsafe { c.CoreWebView2() } { lean(&v, true, false) }
+            } else { let _ = unsafe { c.Close() }; }
+        }
+        if let Some(close) = then.take() { close() }
+        Ok(())
+    }));
+    if unsafe { env.CreateCoreWebView2Controller(window, &done) }.is_err() && let Some(close) = close.take() { close() }
 }
 /// Its browser's process, from the first page in it.
 fn meet(view: &ICoreWebView2) -> Result<()> {
-    let pid = browser_id(view)?;
+    let mut pid = 0;
+    by("BrowserProcessId", unsafe { view.BrowserProcessId(&mut pid) })?;
+    if with(|s| s.browser.as_ref().map(|b| b.0)).flatten() == Some(pid) { return Ok(()) }
     let process = unsafe { OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid) }.ok();
     if process.is_some() { in_use().push(pid) }
     let Some((was, since)) = with(|s| (std::mem::replace(&mut s.browser, process.map(|p| (pid, p))), s.since)) else { return Ok(()) };
@@ -168,7 +194,7 @@ pub fn run(options: Options, extra: Extra, line: Arc<Mutex<Line>>, heard: Heard)
             Ok(window) => {
                 STATE.with(|s| {
                     *s.borrow_mut() = Some(State {
-                        window, options, line: line.clone(), begun: !alone, making: !alone, broke: false, ending: false, since: (Instant::now(), Duration::ZERO), waits: 0, closing: false, env: None, controller: None, view: None, fill: extra.fill, gate: extra.gate, is_new: true, later: vec![], wants: vec![], browser: None,
+                        window, options, line: line.clone(), begun: !alone, making: !alone, broke: false, ending: false, keeper: None, turns: 0, since: (Instant::now(), Duration::ZERO), waits: 0, closing: false, env: None, controller: None, view: None, fill: extra.fill, gate: extra.gate, is_new: true, later: vec![], wants: vec![], browser: None,
                     })
                 });
                 line.lock().unwrap_or_else(|e| e.into_inner()).window = window.0 as isize;
@@ -277,11 +303,11 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         WM_CLOSE => shut(),
         WM_DESTROY => {
             // With the window it is in, and nobody asked: its page is let go of here.
-            let left = with(|s| { s.closing = true; s.view = None; (s.making, s.controller.take()) });
+            let left = with(|s| { s.closing = true; s.view = None; (s.making, s.controller.take(), s.keeper.take()) });
             ending();
-            if let Some((_, Some(c))) = &left { unsafe { let _ = c.Close(); } }
+            if let Some((_, own, keeper)) = &left { for c in own.iter().chain(keeper) { unsafe { let _ = c.Close(); } } }
             // While its browser still starts, this waits to know and end it: `shut` quits then.
-            if matches!(left, Some((true, _))) { GIVE_UP.set(unsafe { SetTimer(None, 0, 10_000, None) }); } else { unsafe { PostQuitMessage(0) } }
+            if matches!(left, Some((true, ..))) { GIVE_UP.set(unsafe { SetTimer(None, 0, 10_000, None) }); } else { unsafe { PostQuitMessage(0) } }
         }
         _ => return unsafe { DefWindowProcW(window, msg, wp, lp) },
     }
@@ -428,17 +454,17 @@ fn fail(e: &windows::core::Error) {
 /// Hidden at once. While the engine is still being made the window has to stay:
 /// it's destroyed when that ends, so its processes are known and can be ended.
 fn shut() {
-    let Some((window, wait, controller)) = with(|s| {
+    let Some((window, wait, controller, keeper)) = with(|s| {
         s.closing = true;
         s.view = None;
         s.later.clear();
-        (s.window, s.making, if s.making { None } else { s.controller.take() })
+        (s.window, s.making, if s.making { None } else { s.controller.take() }, if s.making { None } else { s.keeper.take() })
     }) else { return };
     unsafe {
         let _ = ShowWindow(window, SW_HIDE);
         if wait { return }
         ending();
-        if let Some(c) = controller { let _ = c.Close(); }
+        for c in controller.into_iter().chain(keeper) { let _ = c.Close(); }
         // Gone already, with the window it was in.
         if DestroyWindow(window).is_err() { PostQuitMessage(0) }
     }
@@ -450,8 +476,8 @@ fn see_off() -> bool {
     // The engine holds on until these are let go.
     let Some(state) = STATE.with(|s| s.borrow_mut().take()) else { return true };
     page::drop_all();
-    let State { browser, env, controller, view, .. } = state;
-    drop((view, controller, env));
+    let State { browser, env, controller, view, keeper, .. } = state;
+    drop((view, controller, keeper, env));
     let Some((pid, process)) = browser else { return true };
     {
         let mut all = in_use();
@@ -548,7 +574,7 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
                 if l.window != 0 { let _ = PostMessageW(Some(HWND(l.window as _)), WM_WAKE, WPARAM(0), LPARAM(0)); }
             })?;
         }
-        by("add_ProcessFailed", watch_end(&view, window, true))?;
+        by("add_ProcessFailed", watch_end(&view, window, None))?;
         if let Some(login) = options.login { watch_login(&view, login)? }
         if let Some(fill) = with(|s| s.fill.take()).flatten() { by("what its owner adds", fill(&controller, &view))? }
         by("SetBounds", fit(window, &controller))?;
@@ -651,8 +677,8 @@ pub fn is_asleep(view: &ICoreWebView2) -> bool {
 /// When the page ends by itself it loads again, unless it keeps doing that.
 /// When the browser does, nothing here comes back: the window goes too and the
 /// app hears of it. Lesser helpers Edge starts again.
-/// `own`: the window's own page, which that can't do without. Another one loads again, and after that shows the browser's own word for it.
-unsafe fn watch_end(view: &ICoreWebView2, window: HWND, own: bool) -> Result<()> {
+/// `other`: not the window's own page but one it can do without. That is told when one keeps ending.
+unsafe fn watch_end(view: &ICoreWebView2, window: HWND, other: Option<Box<dyn Fn()>>) -> Result<()> {
     let (mut token, window) = (0, window.0 as isize);
     let mut ends: Vec<Instant> = vec![];
     let ended = ProcessFailedEventHandler::create(Box::new(move |view, args| {
@@ -664,8 +690,13 @@ unsafe fn watch_end(view: &ICoreWebView2, window: HWND, own: bool) -> Result<()>
             ends.retain(|e| e.elapsed() < Duration::from_secs(300));
             ends.push(Instant::now());
         }
-        let again = page && ends.len() <= 3 && view.is_some_and(|v| unsafe { v.Reload() }.is_ok());
-        if page && !own { tell(Event::Uneasy(format!("a site's page ended by itself{}", if again { ", and loads again" } else { "" }))); return Ok(()) }
+        // Another's page: it isn't asked for over and over.
+        let again = page && ends.len() <= if other.is_some() { 2 } else { 3 } && view.is_some_and(|v| unsafe { v.Reload() }.is_ok());
+        if page && let Some(over) = &other {
+            tell(Event::Uneasy(format!("a site's page ended by itself, {}", if again { "and loads again" } else { "again and again: it is closed" })));
+            if !again { over() }
+            return Ok(())
+        }
         // Each page in it says so.
         if !page && with(|s| std::mem::replace(&mut s.broke, true)) == Some(true) { return Ok(()) }
         tell(Event::Failed(if again { super::PAGE_ENDED } else if page { super::PAGE_KEEPS_ENDING } else { "the browser ended by itself" }.into()));

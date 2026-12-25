@@ -91,6 +91,10 @@ impl Drop for Frame {
         }
     }
 }
+/// What is closed with a page: itself, or with it all that it had here.
+trait Ends: 'static { fn end(self); }
+impl Ends for ICoreWebView2Controller { fn end(self) { let _ = unsafe { self.Close() }; } }
+impl Ends for Held { fn end(self) { if let State::Shown(c, _) = &self.state { let _ = unsafe { c.Close() }; } } }
 /// Another thread's window in it ends in its own time: its browser may still be starting.
 unsafe fn empty(frame: HWND) {
     unsafe {
@@ -143,8 +147,9 @@ impl Sites {
             let gone = self.all.borrow_mut().remove(&id);
             self.ticks();
             if let Some(Held { state: State::Making(later), .. }) = &gone { self.no_answer(id, later) }
-            if let Some(Held { state: State::Shown(c, _), .. }) = &gone { let _ = unsafe { c.Close() }; }
             if gone.is_some() { self.no_keys(id) }
+            // With the frame it stands in.
+            if let Some(h) = gone && matches!(h.state, State::Shown(..)) { self.end(h) }
             return
         }
         // Between the two browsers, whichever way the page sends it.
@@ -262,10 +267,9 @@ impl Sites {
             (h.hid, h.touched, h.going, h.back) = (Instant::now(), Rc::default(), None, None);
             std::mem::replace(&mut h.state, State::Making(later))
         });
-        if let Some(State::Shown(c, _)) = &was { let _ = unsafe { c.Close() }; }
         if let Some(State::Making(asks)) = &was { self.no_answer(id, asks) }
         if matches!(was, Some(State::Shown(..) | State::Signed(_))) { self.no_keys(id) }
-        drop(was);
+        let was = if let Some(State::Shown(c, _)) = was { Some(c) } else { None };
         unsafe { empty(window) }
         if signed {
             self.stand(id, at.clone());
@@ -274,7 +278,13 @@ impl Sites {
             if at.is_some() { t.ask(&*self.signed, Ask::Place(at), Instant::now()) }
             if let Some(h) = self.all.borrow_mut().get_mut(&id) { h.state = State::Signed(t) }
         } else if self.make(id, window, 0).is_err() { self.lost(id) }
+        if let Some(c) = was { self.end(c) }
         self.ticks();
+    }
+    /// Closes a page that nothing has any more. The last one leaves the browser for the next.
+    fn end(&self, it: impl Ends) {
+        let is_last = !self.all.borrow().values().any(|h| matches!(h.state, State::Making(_) | State::Shown(..)));
+        if is_last { woke_web::page::keep(move || it.end()) } else { it.end() }
     }
     /// The clock runs only while something needs it.
     fn ticks(&self) {
@@ -310,7 +320,16 @@ impl Sites {
         };
         let Ok(url) = text(|p| unsafe { page.1.Source(p) }) else { return };
         if let Some(h) = self.all.borrow_mut().get_mut(&id) { (h.state, h.back, h.going) = (State::Away(url), back, None) }
-        let _ = unsafe { page.0.Close() };
+        self.end(page.0);
+        self.ticks();
+    }
+    /// It ended by itself again and again: its place says that no page came, with a button to try once more.
+    fn broke(&self, id: u64, page: usize) {
+        let c = match self.all.borrow().get(&id) { Some(Held { state: State::Shown(c, v), .. }) if v.as_raw() as usize == page => c.clone(), _ => return };
+        self.stand(id, None);
+        self.no_keys(id);
+        self.lost(id);
+        self.end(c);
         self.ticks();
     }
     /// It can be read: back to where it was scrolled before it was let go of.
@@ -357,14 +376,15 @@ impl Sites {
     }
     fn fill(self: &Rc<Self>, id: u64, c: ICoreWebView2Controller) -> Result<()> {
         let v = unsafe { c.CoreWebView2()? };
-        woke_web::page::joined(&v)?;
+        let page = v.as_raw() as usize;
+        woke_web::page::joined(&v, move || here(|s| s.signed.later(Box::new(move || here(|s| s.broke(id, page))))))?;
         if let Some(once) = ONCE.with(|o| o.borrow_mut().take()) { once(&v) }
         let later = match self.all.borrow_mut().get_mut(&id).map(|h| &mut h.state) {
             Some(state @ State::Making(_)) => match std::mem::replace(state, State::Shown(c.clone(), v.clone())) { State::Making(later) => Some(later), _ => None },
             _ => None,
         };
         // Shut again before it was there, or sent to the other browser.
-        let Some(later) = later else { return unsafe { c.Close() } };
+        let Some(later) = later else { self.end(c); return Ok(()) };
         unsafe {
             c.SetIsVisible(false)?;
             if woke_made_up::TEST { woke_web::no_files(&c, &v)? }
