@@ -727,7 +727,9 @@ impl Play {
             }, |_, _, _, _| ()).absolute().inset_0());
         let place = div().absolute().flex().map(|d| match side { Side::Below => d.top(relative(1.)).pt(px(GAP)), Side::Above => d.bottom(relative(1.)).pb(px(GAP)), Side::Right => d.left(relative(1.)).pl(px(GAP)).top(px(22.)), Side::Left => d.right(relative(1.)).pr(px(GAP)).top(px(22.)) })
             .map(|d| match (side, end) { (Side::Below | Side::Above, true) => d.right_0(), (Side::Below | Side::Above, false) => d.left(px(22.)), _ => d });
-        Some(deferred(place.child(own(strip))).with_priority(1).into_any_element())
+        let place = place.child(own(strip));
+        // With the overlay open the windows cover it, as they do the row; over the game, or with an icon's card open, it's on top.
+        Some(if self.core.active && !self.core.busy() { place.into_any_element() } else { deferred(place).with_priority(1).into_any_element() })
     }
 
     fn row(&mut self, screen: Size<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -1023,6 +1025,40 @@ mod tests {
             cx.executor().advance_clock(Duration::from_secs(2));
             cx.run_until_parked();
             assert!(cx.debug_bounds("tip").is_some(), "{game:?}: at {b:?}, zoom {zoom}");
+        }
+    }
+    /// A window drawn after the dock covers its lines while the overlay is open; over the game, and with an icon's card open, they are on top.
+    #[gpui::test]
+    fn a_window_covers_the_lines(cx: &mut TestAppContext) {
+        struct Under(Entity<Play>, Rc<Cell<u32>>);
+        impl Render for Under {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let hit = self.1.clone();
+                div().size_full().child(self.0.clone()).child(div().id("window").absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, move |_, _, _| hit.set(hit.get() + 1)))
+            }
+        }
+        for game in [Game::Poe1, Game::Poe2] {
+            // The overlay open, an icon's card open, who gets the click.
+            for (active, card, window) in [(true, false, true), (true, true, false), (false, false, false)] {
+                let mut book = Book::of(game).default.clone();
+                book["woke"]["setupDone"] = json!(true);
+                book["woke"]["seenNews"] = json!([]);
+                let settings = Rc::new(RefCell::new(Settings::new(game, book)));
+                let hit = Rc::new(Cell::new(0));
+                let seen = hit.clone();
+                let (at, cx) = cx.add_window_view(|_, cx| Under(cx.new(|cx| Play::new(settings, 0., cx)), seen));
+                let play = at.read_with(cx, |u, _| u.0.clone());
+                play.update(cx, |p, cx| {
+                    p.state(true, active, false, cx);
+                    p.with(cx, |c| { c.peek("whats-new", "x", "Buyer wants a Divine Orb", None); if card { c.show_card("whats-new") } });
+                });
+                for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() }
+                // The line's own button, at its right end.
+                let b = play.read_with(cx, |p, _| { assert_eq!(p.core.busy(), card); p.shelf.get() });
+                assert!(b.size.width > px(0.), "{game:?}: the line is there");
+                cx.simulate_mouse_down(point(b.right() - px(14.), b.bottom() - px(13.)), MouseButton::Left, Modifiers::none());
+                assert_eq!(hit.get() == 1, window, "{game:?}: overlay open {active}, card open {card}");
+            }
         }
     }
     /// Over the game an Undo takes its click whoever's note it is; the rest of the note, and one without it, lets clicks through.
