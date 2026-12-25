@@ -523,6 +523,7 @@ impl Market {
 
 impl Feature for Market {
     const KINDS: &'static [&'static str] = &[KIND];
+    const OWN_COPY: bool = true;
     type State = Shown;
     type Do = Do;
 

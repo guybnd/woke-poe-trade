@@ -21,12 +21,16 @@ trait One: Send + Sync {
     fn start(&self, app: Arc<dyn App>, played: Played, after: Option<JoinHandle<()>>) -> JoinHandle<()>;
     fn hear(&self, n: News);
     fn handle(&self) -> &dyn Any;
+    /// Another for the entry with this number; none when one is enough.
+    fn copy(&self, id: i64) -> Option<Box<dyn One>>;
+    /// Of a copy: the tool's first has its entry now, or no longer.
+    fn is_first(&self, now: bool);
 }
-struct Kind<F: Feature> { handle: Handle<F>, make: Arc<dyn Fn() -> F + Send + Sync> }
+struct Kind<F: Feature> { handle: Handle<F>, entry: Option<i64>, make: Arc<dyn Fn() -> F + Send + Sync> }
 impl<F: Feature> One for Kind<F> {
     fn kinds(&self) -> &'static [&'static str] { F::KINDS }
     fn takes_keys(&self) -> bool { !F::ONLY_LISTENS }
-    fn start(&self, app: Arc<dyn App>, played: Played, after: Option<JoinHandle<()>>) -> JoinHandle<()> { run::start(&self.handle, self.make.clone(), app, played, after) }
+    fn start(&self, app: Arc<dyn App>, played: Played, after: Option<JoinHandle<()>>) -> JoinHandle<()> { run::start(&self.handle, self.entry, self.make.clone(), app, played, after) }
     fn hear(&self, n: News) {
         self.handle.send(match n {
             News::Opened(log) => Msg::Opened(log),
@@ -41,9 +45,11 @@ impl<F: Feature> One for Kind<F> {
         })
     }
     fn handle(&self) -> &dyn Any { &self.handle }
+    fn copy(&self, id: i64) -> Option<Box<dyn One>> { F::OWN_COPY.then(|| Box::new(Kind { handle: self.handle.copy(id), entry: Some(id), make: self.make.clone() }) as _) }
+    fn is_first(&self, now: bool) { self.handle.is_first(now) }
 }
 
-struct Entry { id: TypeId, one: Box<dyn One>, thread: Option<JoinHandle<()>>, /** Switched off, and maybe still writing. */ left: Option<JoinHandle<()>> }
+struct Entry { id: TypeId, /** The number of its entry in the settings, when it's not its tool's first (`OWN_COPY`). */ copy: Option<i64>, one: Box<dyn One>, thread: Option<JoinHandle<()>>, /** Switched off, and maybe still writing. */ left: Option<JoinHandle<()>> }
 struct Hub {
     all: Vec<Entry>,
     played: Played,
@@ -64,7 +70,7 @@ impl Features {
     /// One of the app's features. It starts with the next `settings`, if its tool is on.
     pub fn add<F: Feature>(&self, make: impl Fn() -> F + Send + Sync + 'static) -> Handle<F> {
         let handle = Handle::new();
-        self.hub().all.push(Entry { id: TypeId::of::<F>(), one: Box::new(Kind { handle: handle.clone(), make: Arc::new(make) }), thread: None, left: None });
+        self.hub().all.push(Entry { id: TypeId::of::<F>(), copy: None, one: Box::new(Kind { handle: handle.clone(), entry: None, make: Arc::new(make) }), thread: None, left: None });
         handle
     }
     /// The handle `add` gave; none for a feature this app doesn't have.
@@ -73,11 +79,13 @@ impl Features {
     /// The settings changed, or were read: tools switched on start, those switched off stop.
     /// `on`: whether a tool is switched on in the game played now.
     pub fn settings(&self, on: &dyn Fn(&str) -> bool) {
+        let settings = self.app.settings();
         let mut hub = self.hub();
         if hub.ended { return }
+        let there = hub.copies(&settings);
         let (played, log, prices) = (hub.played.clone(), hub.log().cloned(), hub.prices.clone());
         for e in &mut hub.all {
-            let on = e.one.kinds().iter().any(|k| on(k));
+            let on = e.copy.is_none_or(|id| there.contains(&(e.one.kinds()[0], id))) && e.one.kinds().iter().any(|k| on(k));
             let runs = e.thread.as_ref().is_some_and(|t| !t.is_finished());
             match (on, e.thread.is_some()) {
                 // One that kept failing stays off until its tool is switched off and on.
@@ -142,7 +150,9 @@ impl Features {
         let owner = settings["widgets"].as_array().and_then(|w| w.iter().find(|w| w["wmId"] == id)).and_then(|w| w["wmType"].as_str());
         let kind = owner.unwrap_or(name);
         let hub = self.hub();
-        let Some(e) = hub.all.iter().find(|e| e.one.takes_keys() && e.one.kinds().contains(&kind)) else { return false };
+        let mut its = hub.all.iter().filter(|e| e.one.takes_keys() && e.one.kinds().contains(&kind));
+        let first = its.clone().find(|e| e.copy.is_none());
+        let Some(e) = its.find(|e| e.copy == Some(id) && e.thread.is_some()).or(first) else { return false };
         e.one.hear(News::Key(kind.into(), id, what.into(), self.app.overlay_up()));
         true
     }
@@ -170,6 +180,21 @@ impl Features {
     }
 }
 impl Hub {
+    /// The entries after a tool's first, each with its own of the features that want that. Nearly always none.
+    fn copies(&mut self, settings: &Value) -> Vec<(&'static str, i64)> {
+        let widgets = settings["widgets"].as_array().map_or(&[][..], |w| w);
+        let (mut there, mut new) = (vec![], vec![]);
+        for e in self.all.iter().filter(|e| e.copy.is_none()) {
+            let kind = e.one.kinds()[0];
+            for id in widgets.iter().filter(|w| w["wmType"] == kind).skip(1).filter_map(|w| w["wmId"].as_i64()) {
+                there.push((kind, id));
+                if !self.all.iter().any(|o| o.id == e.id && o.copy == Some(id)) && let Some(one) = e.one.copy(id) { new.push(Entry { id: e.id, copy: Some(id), one, thread: None, left: None }) }
+            }
+        }
+        self.all.extend(new);
+        for e in &self.all { if let Some(id) = e.copy { let kind = e.one.kinds()[0]; e.one.is_first(widgets.iter().find(|w| w["wmType"] == kind).is_some_and(|w| w["wmId"] == id)) } }
+        there
+    }
     fn log(&self) -> Option<&Opened> { self.logs[usize::from(self.played.poe2())].as_ref() }
     fn tell(&self, n: News) { for e in self.all.iter().filter(|e| e.thread.is_some()) { e.one.hear(n.clone()) } }
 }

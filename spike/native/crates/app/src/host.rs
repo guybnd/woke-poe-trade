@@ -76,7 +76,7 @@ pub enum Word {
     /// Something of Map mods' was set in the price check: its settings before, and now.
     MapMods(Box<(woke_price::maps::settings::MapMods, woke_price::maps::settings::MapMods)>),
     /// A feature wants that tool's window opened, there.
-    Open(String, Value),
+    Open(String, /** Which, of one that is there twice. */ Option<i64>, Value),
     /// The same, without the overlay: it's there the next time that is up.
     Show(String),
     /// Work of the marks over the game, by its key's target.

@@ -37,6 +37,8 @@ pub trait App: Send + Sync + 'static {
     /// Does what one of the scans' keys does over the game (crates/over, `Over::key`), by the key's
     /// target: "woke-essence-once:7".
     fn marks(&self, _target: &str) {}
+    /// The same for the window with this number, of a tool that is there twice.
+    fn open_copy(&self, kind: &str, _id: i64, to: Value) { self.open(kind, to) }
     /// A web page, in the player's own browser: http and https only.
     fn link(&self, url: &str);
     /// A notification of Windows' own.

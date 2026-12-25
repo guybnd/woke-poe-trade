@@ -243,12 +243,13 @@ impl Render for FlipsWindow {
         let (method, view) = (self.turn(Do::Method), self.turn(Do::View));
         let views = div().flex().gap(px(6.)).children((views.len() > 1).then_some(views).into_iter().flatten().enumerate().map(|(i, v)| { let view = view.clone(); chip_button(("view", i), v == s.view).child(s.view_name(v)).on_click(move |_, w, cx| view(v, w, cx)) }));
         let tools = div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(px(PAD)).py(px(8.)).border_b_1().border_color(LINE_SOFT).when(methods.len() > 1, |d| d.child(segmented("method", s.method.how, &methods, method))).child(views);
+        let to_weights = self.feature.clone();
         let weights = matches!(s.table.as_deref().map(|t| &t.flip), Some(Flip::Pool(_) | Flip::Range(_) | Flip::Tribes(_)));
         root.child(div().flex_none().px(px(8.)).pt(px(8.)).child(tabs("families", &s.family.id, families, woke_ui::look::art(false), pick, w, cx)))
             .when(methods.len() > 1 || s.views().len() > 1, |d| d.child(tools)).children(self.verdict(&s)).children(self.page(&s, w, cx))
             .child(div().flex().flex_none().items_center().gap(px(8.)).min_h(woke_ui::look::tall(30.)).border_t_1().border_color(LINE_SOFT).px(px(PAD)).py(px(4.))
                 .child(chip(false).placed("source").flex_shrink(1.).min_w_0().num(SM).child(icon('\u{f24e}', XS)).child(div().min_w_0().truncate().child(s.source())).tooltip(tip(s.source_title())))
-                .when(weights, |d| d.child(self.settings("weights", '\u{f1de}', "Weights", "market"))))
+                .when(weights, |d| d.child(button("weights").child(icon('\u{f1de}', XS)).child("Weights").on_click(move |_, _, _| to_weights.act(Do::Weights)))))
     }
 }
 

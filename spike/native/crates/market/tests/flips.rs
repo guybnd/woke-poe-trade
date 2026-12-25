@@ -97,6 +97,10 @@ fn asked_in_town_or_in_sight_only() {
     let s = until("shown", || h.state().filter(|s| s.family.id == "tattoos"));
     assert!(s.table.is_none() && s.families.len() == 2);
     h.act(Do::Family("oils"));
+    until("oils", || h.state().filter(|s| s.family.id == "oils"));
+    h.act(Do::Weights);
+    until("weights", || (!app.shown.lock().unwrap().is_empty()).then_some(()));
+    assert_eq!(*app.shown.lock().unwrap(), [json!(["open", "settings", { "page": "market", "find": "Drop weights: Oils" }])]);
     h.act(Do::Method(How::Upgrade));
     h.act(Do::Sort(flips::By::Profit));
     until("sorted", || h.state().filter(|s: &Arc<Shown>| !s.sort.desc && s.family.id == "oils"));

@@ -68,7 +68,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Trades>() { to.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)) }
-    if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| SearchesWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| { let mine = h.of(at.id); SearchesWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Options>() { to.add(move |at, w, cx| SettingsWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
@@ -85,10 +85,10 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Wickerman>() { to.add(move |at, w, cx| WickermanWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Craft>() { to.add(move |at, w, cx| CraftWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<LabGems>() { to.add(move |at, w, cx| LabGemsWindow::new(at, h.clone(), w, cx)) }
-    if let Some((h, saved)) = of.get::<Market>().zip(of.get::<Recorder>()) { to.add(move |at, w, cx| MarketWindow::new(at, h.clone(), saved.clone(), w, cx)) }
-    if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| FlipsWindow::new(at, h.clone(), w, cx)) }
+    if let Some((h, saved)) = of.get::<Market>().zip(of.get::<Recorder>()) { to.add(move |at, w, cx| { let mine = h.of(at.id); MarketWindow::new(at, mine, saved.clone(), w, cx) }) }
+    if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| { let mine = h.of(at.id); FlipsWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
-    if let Some(h) = of.get::<Disenchant>() { to.add(move |at, w, cx| DustWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Disenchant>() { to.add(move |at, w, cx| { let mine = h.of(at.id); DustWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Regexes>() { to.add(move |at, w, cx| RegexWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Challenges>() { to.add(move |at, w, cx| ChallengesWindow::new(h.clone(), at, w, cx)) }
@@ -178,7 +178,8 @@ impl App for Ours {
     }
     fn search_stash(&self, text: &str) { platform::search_stash(text) }
     fn sound(&self, sound: Sound) { play(sound) }
-    fn open(&self, kind: &str, to: Value) { self.say(Word::Open(kind.into(), to)) }
+    fn open(&self, kind: &str, to: Value) { self.say(Word::Open(kind.into(), None, to)) }
+    fn open_copy(&self, kind: &str, id: i64, to: Value) { self.say(Word::Open(kind.into(), Some(id), to)) }
     fn show(&self, kind: &str) { self.say(Word::Show(kind.into())) }
     fn marks(&self, target: &str) { self.say(Word::Marks(target.into())) }
     fn over(&self, what: Value) { self.say(Word::Over(what)) }

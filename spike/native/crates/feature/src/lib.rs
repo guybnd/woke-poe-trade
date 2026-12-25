@@ -40,6 +40,10 @@ pub trait Feature: Sized + Send + 'static {
     type State: Send + Sync + 'static;
     /// It only listens beside another of the same tools, and never gets their hotkeys.
     const ONLY_LISTENS: bool = false;
+    /// What it shows is kept in its tool's entry in the settings (a list, a watchlist). A player who has
+    /// the tool twice from before then gets one of these for each: `cx.tool` is its own entry, and a
+    /// window's is `handle.of(at.id)`. Not for one that writes files or counts what happens in the game.
+    const OWN_COPY: bool = false;
     /// What its window, card or menu can ask for.
     type Do: Send + 'static;
 
