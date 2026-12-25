@@ -84,6 +84,8 @@ pub enum Do {
     Ping(bool),
     /// The list is on screen.
     ListShown,
+    /// Settings, at Trade searches.
+    Settings,
 }
 
 struct Said { n: u32, text: String, undo: Option<Undo> }
@@ -226,6 +228,7 @@ impl Feature for Searches {
             },
             Do::Seen => if self.live.unseen > 0 { self.live.unseen = 0; cx.changed() },
             Do::Ping(on) => { cx.change_tool(KIND, |w| w["liveAlert"] = on.into()); self.read(cx) }
+            Do::Settings => cx.open("settings", serde_json::json!({ "page": "Trade searches" })),
             // Added once for each game, when its list is first looked at.
             Do::ListShown => if !self.saved.levelling {
                 let (poe2, league) = (self.poe2, if self.league.is_empty() { "Standard".into() } else { self.league.clone() });

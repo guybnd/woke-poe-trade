@@ -22,6 +22,8 @@ pub struct Search {
     pub preset: bool,
     /// The key that opens it here.
     pub hotkey: Option<String>,
+    /// The one that opens it in the player's own browser.
+    pub browser_key: Option<String>,
     /// When it was last opened, and how often.
     pub opened: Option<i64>,
     pub times: i64,
@@ -30,6 +32,9 @@ pub struct Search {
 }
 impl Search {
     pub fn shown(&self) -> &str { if self.name.is_empty() { &self.url } else { &self.name } }
+    pub fn notes(&self) -> &str { self.words.first().map_or("", |n| n) }
+    /// "Tags: a, b".
+    pub fn tags(&self) -> Option<String> { self.words.get(1..).filter(|t| !t.is_empty()).map(|t| format!("Tags: {}", t.join(", "))) }
     pub fn is_live(&self) -> bool { link::is_live(&self.url) }
     fn found(&self, query: &str) -> bool { woke_tree::matches([&self.name, &self.url, &self.folder].into_iter().chain(&self.words).map(String::as_str), query) }
 }
@@ -77,7 +82,7 @@ impl Saved {
         let l = list_of(tool, poe2);
         let search = |e: &Value| Search {
             id: whole(&e["id"]).unwrap_or(0), name: text(&e["name"]), url: text(&e["url"]), folder: text(&e["category"]), pinned: e["pinned"] == true, preset: e["preset"] == true,
-            hotkey: e["hotkeyOverlay"].as_str().filter(|k| !k.is_empty()).map(Into::into), opened: whole(&e["lastOpened"]), times: whole(&e["openCount"]).unwrap_or(0),
+            hotkey: e["hotkeyOverlay"].as_str().filter(|k| !k.is_empty()).map(Into::into), browser_key: e["hotkeyExternal"].as_str().filter(|k| !k.is_empty()).map(Into::into), opened: whole(&e["lastOpened"]), times: whole(&e["openCount"]).unwrap_or(0),
             words: std::iter::once(&e["notes"]).chain(each(&e["tags"])).map(text).collect(),
         };
         Saved {

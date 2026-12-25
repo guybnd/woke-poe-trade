@@ -7723,6 +7723,11 @@ name = "woke-searches"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
  "regex",
  "serde_json",
  "url",
@@ -7730,9 +7735,12 @@ dependencies = [
  "woke-core",
  "woke-feature",
  "woke-net",
+ "woke-panel",
  "woke-price",
  "woke-settings",
  "woke-tree",
+ "woke-ui",
+ "woke-window",
 ]
 
 [[package]]

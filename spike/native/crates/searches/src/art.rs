@@ -42,7 +42,8 @@ pub fn item(url: &str) -> Option<String> { link::wanted(url).filter(|w| w.plain 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Picture { pub src: String, /** Its folder's, drawn faint. */ pub faint: bool }
 pub fn of_row(s: &Search, all: &Saved, data: &GameData) -> Option<Picture> {
-    if let Some(src) = of(&s.name, &s.url, data) { return Some(Picture { src, faint: false }) }
-    Some(Picture { src: of_folder(all.icon(&paths::clean(&s.folder))?, data)?, faint: true })
+    of(&s.name, &s.url, data).map(|src| Picture { src, faint: false }).or_else(|| of_its_folder(s, all, data))
 }
+/// For a search with no picture of its own.
+pub fn of_its_folder(s: &Search, all: &Saved, data: &GameData) -> Option<Picture> { Some(Picture { src: of_folder(all.icon(&paths::clean(&s.folder))?, data)?, faint: true }) }
 pub fn of_folder(icon: &str, data: &GameData) -> Option<String> { woke_price::saved_search::icon_art(icon, data) }

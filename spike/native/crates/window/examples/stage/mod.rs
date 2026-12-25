@@ -87,17 +87,19 @@ impl Run {
     pub fn left(&mut self, p: Point<Pixels>) { self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn click(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn right(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Right, p, 1, Modifiers::default()) }
-    pub fn drag(&mut self, from: Point<Pixels>, to: Point<Pixels>) {
+    pub fn drag(&mut self, from: Point<Pixels>, to: Point<Pixels>) { self.hold(from, to); self.release(to) }
+    /// Pressed there and moved here, still held.
+    pub fn hold(&mut self, from: Point<Pixels>, to: Point<Pixels>) {
         let moved = |position, held| PlatformInput::MouseMove(MouseMoveEvent { position, pressed_button: held, modifiers: Default::default() });
         self.raw(|w, cx| {
             w.dispatch_event(moved(from, None), cx);
             w.draw(cx).clear(cx);
             w.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Left, position: from, modifiers: Default::default(), click_count: 1, first_mouse: false }), cx);
             w.draw(cx).clear(cx);
-            for part in [0.3, 0.7, 1.] { w.dispatch_event(moved(point(from.x + (to.x - from.x) * part, from.y + (to.y - from.y) * part), Some(MouseButton::Left)), cx); w.draw(cx).clear(cx); }
-            w.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position: to, modifiers: Default::default(), click_count: 1 }), cx);
+            for part in [0.3, 0.7, 1., 1.] { w.dispatch_event(moved(point(from.x + (to.x - from.x) * part, from.y + (to.y - from.y) * part), Some(MouseButton::Left)), cx); w.draw(cx).clear(cx); }
         });
     }
+    pub fn release(&mut self, to: Point<Pixels>) { self.raw(|w, cx| { w.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position: to, modifiers: Default::default(), click_count: 1 }), cx); }) }
     pub fn key(&mut self, k: &'static str) { self.raw(|w, cx| { w.dispatch_keystroke(Keystroke { key_char: (k.chars().count() == 1).then(|| k.into()), ..Keystroke::parse(k).unwrap() }, cx); }) }
     pub fn open(&mut self, i: usize, to: Option<Value>) { self.with(|s, w, cx| { let e = s.entries[i].clone(); assert!(s.all.update(cx, |a, cx| a.open(&e, to.as_ref(), Duration::ZERO, w, cx))) }); self.settle() }
     pub fn back(&mut self, id: i64) -> bool { self.with(|s, w, cx| s.all.clone().update(cx, |a, cx| a.back_out(id, w, cx))) }

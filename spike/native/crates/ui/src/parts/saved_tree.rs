@@ -25,7 +25,7 @@ const HELD: Duration = Duration::from_millis(500);
 pub trait Host: Sized + 'static {
     fn saved(&mut self) -> &mut SavedTree;
     /// All of it, as it is now.
-    fn list(&self) -> List<'static>;
+    fn list(&self, cx: &App) -> List<'static>;
     /// To apply and save, in the order they come. `Focus` never gets here.
     fn done(&mut self, all: Vec<Change>, w: &mut Window, cx: &mut Context<Self>);
     /// What stands in an item's row.
@@ -99,7 +99,7 @@ fn key_of(at: &At) -> SharedString { match at { At::Item(id) => format!("saved-{
 pub fn act<H: Host>(h: &mut H, w: &mut Window, cx: &mut Context<H>, f: impl FnOnce(&mut Tree, &List) -> Vec<Change>) { try_act(h, w, cx, |t, l| Some(f(t, l))); }
 /// False: it was nothing to do with the list.
 fn try_act<H: Host>(h: &mut H, w: &mut Window, cx: &mut Context<H>, f: impl FnOnce(&mut Tree, &List) -> Option<Vec<Change>>) -> bool {
-    let list = h.list();
+    let list = h.list(cx);
     let s = h.saved();
     let was = s.tree.editing.clone();
     let Some(all) = f(&mut s.tree, &list) else { return false };
@@ -125,7 +125,7 @@ fn finish<H: Host>(h: &mut H, said: String, w: &mut Window, cx: &mut Context<H>)
 }
 /// The folders that have what is typed, under the field that asks for one.
 fn folders<H: Host>(h: &mut H, cx: &mut Context<H>) {
-    let all = h.list().all_folders();
+    let all = h.list(cx).all_folders();
     let s = h.saved();
     if s.tree.editing.as_ref().is_none_or(|e| e.kind != Kind::Move) { return }
     let typed = s.field.read(cx).text().trim().to_lowercase();
@@ -169,7 +169,7 @@ impl Render for Dragged {
 
 /// The list. Put it in what scrolls.
 pub fn rows<H: Host>(h: &mut H, w: &mut Window, cx: &mut Context<H>) -> Stateful<Div> {
-    let list = h.list();
+    let list = h.list(cx);
     // Let go somewhere else, or Escape.
     if h.saved().tree.drag.is_some() && !cx.has_active_drag() { h.saved().tree.drag_end(); h.saved().held = None }
     let all = h.saved().tree.rows(&list);
@@ -218,14 +218,14 @@ fn row<H: Host>(h: &mut H, at: &At, depth: usize, words: SharedString, cx: &mut 
         .when(mark == Some(Mark::Before), |d| d.child(line().top(px(-1.))))
         .when(mark == Some(Mark::After), |d| d.child(line().bottom(px(-1.))))
         .on_drag(at.clone(), move |_, _, _, cx| {
-            let _ = me.update(cx, |h, cx| { let list = h.list(); h.saved().tree.drag(&list, &held); cx.notify() });
+            let _ = me.update(cx, |h, cx| { let list = h.list(cx); h.saved().tree.drag(&list, &held); cx.notify() });
             cx.new(|_| Dragged(words.clone()))
         })
         .on_drag_move(cx.listener(move |h: &mut H, e: &DragMoveEvent<At>, w, cx| {
             if !e.bounds.contains(&e.event.position) { return }
             let y = (e.event.position.y - e.bounds.top()) / e.bounds.size.height.max(px(1.));
             h.saved().tree.over(Some((&over, y)));
-            let list = h.list();
+            let list = h.list(cx);
             let waits = h.saved().tree.waits_on(&list).map(str::to_string);
             if waits.as_deref() == h.saved().held.as_ref().map(|x| x.0.as_str()) { return }
             h.saved().held = waits.map(|p| {
@@ -239,7 +239,7 @@ fn row<H: Host>(h: &mut H, at: &At, depth: usize, words: SharedString, cx: &mut 
         .on_mouse_down(MouseButton::Right, cx.listener(move |h: &mut H, e: &MouseDownEvent, _, cx| {
             cx.stop_propagation();
             let entries = match &right {
-                At::Item(id) => { let list = h.list(); let group = h.saved().tree.group(&list, *id); h.item_menu(*id, group, cx) }
+                At::Item(id) => { let list = h.list(cx); let group = h.saved().tree.group(&list, *id); h.item_menu(*id, group, cx) }
                 At::Folder(p) => h.folder_menu(p, cx),
                 At::New(_) => return,
             };
@@ -269,7 +269,7 @@ fn key(e: &KeyDownEvent) -> Option<Key> {
 }
 
 fn item_row<H: Host>(h: &mut H, id: i64, depth: usize, w: &mut Window, cx: &mut Context<H>) -> AnyElement {
-    let (at, list) = (At::Item(id), h.list());
+    let (at, list) = (At::Item(id), h.list(cx));
     let picked = h.saved().tree.is_picked(id);
     let words = match h.saved().tree.group(&list, id).len() { 1 => list.items.iter().find(|i| i.id == id).map(|i| i.name.clone()).unwrap_or_default(), n => format!("{n} picked") };
     let l = h.line(id, w, cx);
