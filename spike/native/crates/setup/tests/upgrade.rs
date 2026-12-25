@@ -30,10 +30,15 @@ impl Folder {
     fn get(&self, name: &str) -> Option<String> { std::fs::read_to_string(self.0.join("apt-data").join(name)).ok() }
     /// Every file but the app's own switches, with the time in a name left out.
     fn all(&self) -> std::collections::BTreeMap<String, String> {
-        std::fs::read_dir(self.0.join("apt-data")).unwrap().flatten().filter(|e| e.file_name() != "woke-app.json").map(|e| {
+        let mut all = std::collections::BTreeMap::new();
+        for e in std::fs::read_dir(self.0.join("apt-data")).unwrap().flatten().filter(|e| e.file_name() != "woke-app.json") {
             let name = e.file_name().into_string().unwrap();
-            (name.split(|c: char| c.is_ascii_digit()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("N"), std::fs::read_to_string(e.path()).unwrap())
-        }).collect()
+            let mut name = name.split(|c: char| c.is_ascii_digit()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("N");
+            // Two copies kept a moment apart are two.
+            while all.contains_key(&name) { name.push('+') }
+            all.insert(name, std::fs::read_to_string(e.path()).unwrap());
+        }
+        all
     }
     fn start(&self, game: Game) -> Arc<Setup> {
         let a = Setup::new(&self.0, Arc::new(Quiet), Arc::new(Heard::default()));

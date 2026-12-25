@@ -8,7 +8,7 @@ import { cross, grown } from '../png.mjs'
 import { PINK } from '../site.mjs'
 import { sleep } from '../session.mjs'
 import { searchUp } from './ctrl-space.mjs'
-import { LIB, PAGED, filter, inRow, moveWindow, mustLibrary, rows, saved, siteIn, withSite } from './library-window.mjs'
+import { LIB, filter, inRow, moveWindow, mustLibrary, rows, saved, siteIn, withSite } from './library-window.mjs'
 import { mustWindow, openWindow, says, shutWindow, spot, tapIn, windowOf, wordsIn } from './trades-read.mjs'
 
 const TRADES = 'woke-trade'
@@ -52,8 +52,6 @@ export function undoRemoved (p) {
   return note && (p.places('overlay').filter(a => a[0] === 'button undo' && a[1][0] >= note[0] && a[1][0] < note[0] + 360 * z && Math.abs(mid(a[1]) - mid(note)) < 12 * z)[0]?.[1] ?? null)
 }
 
-/** The tool of the page shut, with the overlay left open. */
-const alone = async p => { await p.js(`[...document.querySelectorAll('[data-wm-type="${PAGED.type}"] button')].find(b => /^(close|hide)/i.test(b.title || b.getAttribute('aria-label') || ''))?.click()`); await sleep(500) }
 const ROW = 'saved-2'
 /** The library with a search of the start's in sight, which is then taken out by its bin. */
 async function removed (p, s, id = 2) {
@@ -336,9 +334,9 @@ const alarms = [
     // Windows lets go of a sound device after a while with nothing on it.
     await sleep(12000)
     await whispered(p, finds, s, 'after a pause')
-    await p.must(PAGED.type, PAGED.name)
+    await mustLibrary(p)
     p.mark()
-    await alone(p)
+    await shutWindow(p, LIB)
     await p.overlay(false)
     if (!await p.wait(() => p.said('tools: none open, the browser window rests'), 8000)) throw new NotReached("the tools' page never went to rest")
     // After 30 s it gives back what memory it can.
