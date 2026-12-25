@@ -4,7 +4,7 @@ use crate::item::{self, Item};
 use crate::text::{Attrs, blocks, entities, json_num, json_some, number, plain, tags, trim};
 use serde::{Serialize, Serializer};
 use std::collections::{BTreeMap, HashMap};
-use std::rc::Rc;
+use std::sync::Arc;
 
 const STATS: [&str; 23] = ["FullDPS", "CombinedDPS", "TotalDPS", "TotalDotDPS", "MinionTotalDPS", "Life", "EnergyShield", "Mana", "TotalEHP",
     "FireResist", "ColdResist", "LightningResist", "ChaosResist", "FireResistOverCap", "ColdResistOverCap", "LightningResistOverCap", "ChaosResistOverCap",
@@ -56,12 +56,12 @@ pub struct Group {
 pub struct SkillSet {
     pub title: String,
     pub is_active: bool,
-    pub groups: Rc<Vec<Group>>,
+    pub groups: Arc<Vec<Group>>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub divider: bool,
 }
 #[derive(Debug, Clone, Serialize)]
-pub struct Socket { #[serde(serialize_with = "json_num")] pub node: f64, pub item: Rc<Item> }
+pub struct Socket { #[serde(serialize_with = "json_num")] pub node: f64, pub item: Arc<Item> }
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tree {
@@ -69,7 +69,7 @@ pub struct Tree {
     pub url: String,
     pub is_active: bool,
     nodes: Vec<Num>,
-    pub jewels: Vec<Rc<Item>>,
+    pub jewels: Vec<Arc<Item>>,
     pub sockets: Vec<Socket>,
     pub masteries: BTreeMap<u64, u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -90,7 +90,7 @@ impl Tree {
 impl std::fmt::Debug for Num { fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { self.0.fmt(f) } }
 impl Clone for Num { fn clone(&self) -> Num { Num(self.0) } }
 #[derive(Debug, Clone, Serialize)]
-pub struct Slot { pub slot: String, pub item: Rc<Item> }
+pub struct Slot { pub slot: String, pub item: Arc<Item> }
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ItemSet {
@@ -112,7 +112,7 @@ pub struct Details {
     pub notes: String,
     /// With PoB's colour codes kept.
     pub notes_raw: String,
-    pub skills: Rc<Vec<Group>>,
+    pub skills: Arc<Vec<Group>>,
     pub skill_sets: Vec<SkillSet>,
     pub trees: Vec<Tree>,
     pub item_sets: Vec<ItemSet>,
@@ -169,7 +169,7 @@ fn skill_sets(xml: &str, main: Option<f64>) -> Vec<SkillSet> {
 
 fn ids(list: Option<&str>) -> impl Iterator<Item = u64> { list.unwrap_or("").split(',').filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())).filter_map(|s| s.parse().ok()) }
 
-fn trees(xml: &str, items: &HashMap<String, Rc<Item>>) -> Vec<Tree> {
+fn trees(xml: &str, items: &HashMap<String, Arc<Item>>) -> Vec<Tree> {
     let Some(all) = blocks(xml, "<Tree", false).next() else { return vec![] };
     let active = Attrs::of(all.attrs).num("activeSpec");
     let mut out: Vec<Tree> = blocks(all.body, "<Spec", true).enumerate().map(|(i, b)| {
@@ -219,14 +219,14 @@ fn trees(xml: &str, items: &HashMap<String, Rc<Item>>) -> Vec<Tree> {
     out
 }
 
-fn items(xml: &str) -> HashMap<String, Rc<Item>> {
+fn items(xml: &str) -> HashMap<String, Arc<Item>> {
     let Some(all) = blocks(xml, "<Items", false).next() else { return HashMap::new() };
     blocks(all.body, "<Item", false).filter_map(|b| {
         let a = Attrs::of(b.attrs);
         let id = a.some("id")?;
         // Newer PoBs put <ModRange> and such inside: only the text is the item.
         let ranges: Vec<(f64, f64)> = tags(b.body, "<ModRange").filter_map(|r| { let r = Attrs::of(r); Some((r.num("id")?, r.num("range")?)) }).collect();
-        Some((id.to_string(), Rc::new(item::read(&untagged(b.body), &ranges))))
+        Some((id.to_string(), Arc::new(item::read(&untagged(b.body), &ranges))))
     }).collect()
 }
 /// Without its `<...>`.
@@ -244,7 +244,7 @@ fn untagged(s: &str) -> String {
     out + rest
 }
 
-fn item_sets(xml: &str, items: &HashMap<String, Rc<Item>>) -> Vec<ItemSet> {
+fn item_sets(xml: &str, items: &HashMap<String, Arc<Item>>) -> Vec<ItemSet> {
     let Some(all) = blocks(xml, "<Items", false).next() else { return vec![] };
     let slots = |body: &str| -> Vec<Slot> {
         tags(body, "<Slot").filter_map(|s| {

@@ -7,9 +7,11 @@
 //! See README.md for the ops by window.
 mod disk;
 mod folder;
+pub mod gems;
 pub mod in_use;
 pub mod item;
 pub mod launch;
+pub mod model;
 pub mod parse;
 pub mod pasted;
 mod share;

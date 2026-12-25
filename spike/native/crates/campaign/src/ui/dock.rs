@@ -300,7 +300,7 @@ impl Drawn<'_> {
     }
 
     fn gem(&self, id: impl Into<ElementId>, name: &str, shown: &str) -> gpui::Stateful<Div> {
-        let full = woke_pob::in_use::Gems::load().find(name).map_or_else(|| name.to_string(), |g| g.name);
+        let full = woke_pob::gems::Gems::load().find(name).map_or_else(|| name.to_string(), |g| g.name);
         tipped(div().placed(id).text_color(GEM).child(shown.to_string()).children({ let n = shown.to_string(); word(move || n) }), Named::new(full).kind(Some("SkillGem")))
     }
     /// The button that says one was bought or taken.
