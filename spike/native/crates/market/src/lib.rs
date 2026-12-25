@@ -12,6 +12,7 @@ pub mod flip_tool;
 pub use woke_net::prices::flips;
 pub mod map;
 pub mod moves;
+pub mod offers;
 pub mod pages;
 pub mod recorder;
 pub mod ui;
