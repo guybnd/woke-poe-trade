@@ -34,6 +34,7 @@ impl Saved {
     fn prices(&self, req: &Request) -> Option<Vec<u8>> {
         if req.host != "poe.ninja" { return None }
         if req.path.contains("/dense/overviews") { return std::fs::read(self.0.join("native/overviews.json")).ok() }
+        if !req.path.starts_with("/poe2/") { return None }
         let kind = req.path.split("type=").nth(1)?.split('&').next()?;
         std::fs::read(self.0.join(format!("poe2-ninja/{kind}.json"))).ok()
     }
@@ -181,5 +182,16 @@ fn a_league_with_a_folder_has_only_its_own_prices() {
     std::fs::create_dir_all(dir.join("leagues/Hardcore%20Test")).unwrap();
     let get = |league: &str| Saved(dir.clone()).send(&Request::get("poe.ninja", format!("/poe1/api/economy/current/dense/overviews?league={league}&language=en"))).map(|r| (r.status, r.body)).unwrap();
     assert_eq!((get("Test"), get("Standard"), get("Hardcore%20Test").0, get("../native")), ((200, b"1".to_vec()), (200, b"2".to_vec()), 404, (200, b"1".to_vec())));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(test)]
+#[test]
+fn poe_1_never_gets_poe_2s_prices() {
+    let dir = std::env::temp_dir().join(format!("woke-saved-games-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("poe2-ninja")).unwrap();
+    std::fs::write(dir.join("poe2-ninja/Currency.json"), "2").unwrap();
+    let get = |game: &str| Saved(dir.clone()).prices(&Request::get("poe.ninja", format!("/{game}/api/economy/exchange/current/overview?league=X&type=Currency")));
+    assert_eq!((get("poe2"), get("poe1")), (Some(b"2".to_vec()), None));
     std::fs::remove_dir_all(dir).unwrap();
 }
