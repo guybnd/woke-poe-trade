@@ -23,6 +23,7 @@ and its tests in `loot-filter.test.mjs`.
 | `craft-windows.mjs` | Craft and its pin, Lab gems and its part of the Labyrinth's card |
 | `market-windows.mjs` | Market with its alerts, Flips, Stacked decks and Disenchant |
 | `item-info.mjs` | Item info. `pageOf` says which page it's on, for any part that opens one |
+| `atlas.mjs` | Atlas strategies: its tree, the unsaved question, import, loadout, and its icon and card. PoE 1. `treeOf`, `near` and `linkOf` make a plan of the tree the app comes with |
 | `log.mjs` | lines of the game's log: areas, sessions, trades, and going on with no tool open |
 | `loot-filter.mjs`, `loot-editor.mjs`, `game.mjs`, `keys.mjs`, `stops.mjs`, `reads.mjs` | the filter, the game and its keys, the guard, on-screen reads |
 
