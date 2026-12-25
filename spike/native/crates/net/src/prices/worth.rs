@@ -1,0 +1,103 @@
+//! What a price is in chaos, whatever orb of either game it asks for. Every
+//! listing, sale and quote goes through this one.
+use super::book::{PriceBook, Query};
+use super::tags::{POE1_TAGS, POE2_TAGS};
+use super::units::{PriceUnit, Rates};
+use crate::trade::listing::Listing;
+use std::collections::HashMap;
+
+/// What one of each orb is worth, by the trade site's tag. For a league that
+/// isn't poe.ninja's there are no rates, and only chaos has a value.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Worth {
+    pub rates: Rates,
+    /// Chaos for one of the others, exalts too.
+    pub other: HashMap<String, f64>,
+}
+
+impl Worth {
+    /// The rates of `book`, when the prices are from its league.
+    pub fn from_book(book: &PriceBook, pick: PriceUnit, league: &str) -> Worth {
+        if book.league != league {
+            // The unit itself stays: exalts are still PoE 2's small unit.
+            return Worth { rates: Rates { divine: None, ..book.rates(pick) }, other: HashMap::new() };
+        }
+        // With no divine the others would be all there is to go by, so none count.
+        let mut other = HashMap::new();
+        if book.divine.is_some() {
+            other.clone_from(book.orbs.get_or_init(|| orbs(book)));
+            // The last rate stays when its row is missing.
+            if let Some(e) = book.exalt { other.entry("exalted".into()).or_insert(e); }
+        }
+        Worth { rates: book.rates(pick), other }
+    }
+
+    pub fn chaos(&self, amount: f64, currency: &str) -> Option<f64> {
+        let rate = match currency {
+            "chaos" => Some(1.0),
+            "divine" => self.rates.divine,
+            _ => self.other.get(currency).copied(),
+        };
+        rate.filter(|r| *r > 0.0 && amount > 0.0).map(|r| amount * r)
+    }
+
+    pub fn listing(&self, l: &Listing) -> Option<f64> {
+        self.chaos(l.price_amount, &l.price_currency)
+    }
+
+    /// "≈ 40 c" beside a price listed in another unit than the player's.
+    pub fn your_unit(&self, amount: f64, currency: &str) -> Option<String> {
+        let text = self.rates.price(self.chaos(amount, currency)?);
+        let listed = match currency {
+            "chaos" => "c",
+            "divine" => "div",
+            "exalted" => "ex",
+            _ => "",
+        };
+        (text.rsplit(' ').next() != Some(listed)).then(|| format!("≈ {text}"))
+    }
+}
+
+fn orbs(book: &PriceBook) -> HashMap<String, f64> {
+    let tags: &[(&str, &str)] = if book.poe2 { &POE2_TAGS } else { &POE1_TAGS };
+    let others = tags.iter().filter(|(tag, _)| !matches!(*tag, "chaos" | "divine"));
+    others.filter_map(|(tag, name)| Some((tag.to_string(), book.find(&Query::item(name))?.row.chaos))).filter(|o| o.1 > 0.0).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn book(poe2: bool, rows: &[(&str, f64)]) -> PriceBook {
+        let lines: Vec<String> = rows.iter().map(|(n, c)| format!(r#"{{"name":{n:?},"chaos":{c},"graph":[0]}}"#)).collect();
+        let list = if poe2 { "overviews" } else { "currencyOverviews" };
+        PriceBook::read(format!(r#"{{"{list}":[{{"type":"Currency","lines":[{}]}}]}}"#, lines.join(",")), "Now", poe2, 0.0).expect("book")
+    }
+
+    #[test]
+    fn every_orb_of_both_games() {
+        let one = Worth::from_book(&book(false, &[("Divine Orb", 200.0), ("Exalted Orb", 8.0), ("Orb of Alteration", 0.1), ("Mirror of Kalandra", 90_000.0)]), PriceUnit::Chaos, "Now");
+        assert_eq!(["chaos", "divine", "exalted", "alt", "mirror"].map(|t| one.chaos(2.0, t)), [Some(2.0), Some(400.0), Some(16.0), Some(0.2), Some(180_000.0)]);
+        let two = Worth::from_book(&book(true, &[("Divine Orb", 60.0), ("Exalted Orb", 0.5), ("Hinekora's Lock", 9_000.0), ("Greater Exalted Orb", 2.0)]), PriceUnit::Exalt, "Now");
+        assert_eq!(["chaos", "divine", "exalted", "hinekoras-lock", "greater-exalted-orb"].map(|t| two.chaos(2.0, t)), [Some(2.0), Some(120.0), Some(1.0), Some(18_000.0), Some(4.0)]);
+        for w in [&one, &two] { assert_eq!((w.chaos(1.0, "mystery"), w.chaos(0.0, "chaos"), w.chaos(1.0, "vaal")), (None, None, None)) }
+    }
+    /// The store keeps the last rates when a download comes without their rows.
+    #[test]
+    fn a_missing_row_keeps_the_last_rate() {
+        let mut kept = book(true, &[("Vaal Orb", 1.0)]);
+        (kept.divine, kept.exalt) = (Some(60.0), Some(0.5));
+        let w = Worth::from_book(&kept, PriceUnit::Exalt, "Now");
+        assert_eq!(["divine", "exalted", "vaal"].map(|t| w.chaos(1.0, t)), [Some(60.0), Some(0.5), Some(1.0)]);
+    }
+    #[test]
+    fn another_league_or_no_divine_leaves_only_chaos() {
+        for poe2 in [false, true] {
+            let full = book(poe2, &[("Divine Orb", 200.0), ("Exalted Orb", 8.0)]);
+            let bare = book(poe2, &[("Exalted Orb", 8.0)]);
+            for w in [Worth::from_book(&full, PriceUnit::Chaos, "Before"), Worth::from_book(&bare, PriceUnit::Chaos, "Now")] {
+                assert_eq!(["chaos", "divine", "exalted"].map(|t| w.chaos(3.0, t)), [Some(3.0), None, None]);
+            }
+        }
+    }
+}
