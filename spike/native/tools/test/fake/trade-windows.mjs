@@ -19,6 +19,17 @@ export default ({ game, how, say, where, gets }) => {
   let site = null, over = false, seen = 0, fresh = 0, total = null, latest = '', loud = 0, open = 0
   const keep = () => fs.writeFileSync(own, JSON.stringify({ sales, older, fold }))
   let origin = null
+  // The browser for the page beside: it goes some time after its last use, the overlay open or not.
+  let browser = false, used = 0, ups = 0
+  const ENDS = (+process.env.WOKE_PAGE_ENDS || 300) * 1000
+  setInterval(() => {
+    if (!browser || site && how !== 'ends-under-it' || how === 'overlay-holds' && !front || how === 'browser-stays' || Date.now() - used < ENDS * (how === 'too-soon' ? 0.6 : 1)) return
+    browser = false; site = null
+    if (how === 'to-the-game') app.front = true
+    say('tools: nothing needs the page any more, it ends')
+    if (how === 'not-again') origin = 'gone'
+    tell()
+  }, 100)
   const ask = async q => (origin ? fetch(origin + q).catch(() => {}) : undefined)
   const start = () => offers.find(o => !o.closed)
 
@@ -99,6 +110,8 @@ export default ({ game, how, say, where, gets }) => {
     // No browser for it in a start with saved answers.
     if (url.host === 'www.pathofexile.com') { if (how !== 'says-nothing') over = true; if (how === 'drops') list = list.filter(x => x !== e); return tell() }
     over = false
+    if (origin === 'gone') return tell()
+    browser = true; used = Date.now()
     origin = url.origin
     if (!site && how !== 'whole-page') say("tools: a window for sites opens, without today's page")
     const alone = process.env.WOKE_TRADE_SITE === url.origin && how !== 'no-login'
@@ -111,7 +124,7 @@ export default ({ game, how, say, where, gets }) => {
     await ask(page.includes('Woke test site') ? '/said?up' : '/said?what=up')
     if (site.live) { site.asks = setInterval(async () => { const n = await (await ask('/new'))?.json?.() ?? []; if (!site && how !== 'goes-on') return; if (n.length) { fresh += n.length; latest = n[0].name; if (how !== 'silent') loud = Date.now() + 500; tell() } }, 300) }
   }
-  const leave = () => { if (how !== 'goes-on') clearInterval(site?.asks); site = null; field = null }
+  const leave = () => { if (how !== 'goes-on') clearInterval(site?.asks); if (site) used = Date.now(); site = null; field = null }
   function send (o, i) {
     const line = [`/invite ${o.who}`, `/tradewith ${o.who}`, `@${o.who} Thanks, have fun!`][i]
     for (let n = how === 'twice' ? 2 : 1; n--;) gets(`paste[${line}]`)
@@ -140,14 +153,14 @@ export default ({ game, how, say, where, gets }) => {
       const e = list.find(e => on(`saved-${e.id}`))
       if (e) { visit(e); return }
       if (on('filter')) field = 'filter'
-      else if (on('beside')) { if (how !== 'unseen-page') { field = 'page'; ask('/said?click') } }
+      else if (on('beside')) { if (how !== 'unseen-page' && !(how === 'under' && ups > 2)) { field = 'page'; ask('/said?click') } }
     }
     if (on('close', w)) { opened = null; note = null; return }
     if (front && !card) { if (how === 'in-the-way' && site) ask('/said?click'); else gets('click') }
   }
   const app = {
     get front () { return front },
-    set front (to) { front = to; menu = null; card = null; picker = false; setImmediate(tell) },
+    set front (to) { if (front && !to && site) ups++; front = to; if (how === 'overlay-is-use') used = Date.now(); menu = null; card = null; picker = false; setImmediate(tell) },
     heard (what, rest) {
       const n = rest.split(' ').map(Number)
       let told
@@ -169,7 +182,7 @@ export default ({ game, how, say, where, gets }) => {
       }
       if (what === 'key') {
         if (rest === 'Enter' && picker) { picker = false; opened = typed === 'trades' ? 'trades' : 'searches'; open++ } else if (rest === 'Delete') search = ''
-        else if (rest === 'Escape' && field === 'page' && how !== 'stuck') { field = null; app.front = true } else if (rest === 'Ctrl+W' && field === 'page' && how !== 'stays') { leave(); opened = null; if (how !== 'browser-stays') setTimeout(() => say('tools: nothing needs the page any more, it ends'), 300) } else if (rest === 'K' && front && how !== 'eats-keys') gets('K')
+        else if (rest === 'Escape' && field === 'page' && how !== 'stuck') { field = null; app.front = true } else if (rest === 'Escape' && !front && !field && !opened) { app.front = true; if (how === 'escape-leaks') gets('Escape') } else if (rest === 'Ctrl+W' && field === 'page' && how !== 'stays') { leave(); opened = null } else if (rest === 'K' && front && how !== 'eats-keys') gets('K')
       }
       if (what === 'clip') { if (rest) { clip = rest; told = 'true' } else told = clip }
       if (what === 'sound') { told = String(Date.now() < loud || how === 'noisy' ? 300 : 0) }

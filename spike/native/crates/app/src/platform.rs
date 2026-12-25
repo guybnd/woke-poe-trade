@@ -71,6 +71,8 @@ pub enum Cmd {
     OpenFromMenu,
     /// From a window beside the overlay, a tool of the page say, to the overlay itself.
     Front,
+    /// The same, from that window of ours only: it is about to close.
+    FrontFrom(isize),
     FocusGame,
     /// The overlay is drawn as an open one: where is the mouse?
     MouseAgain { slipped: bool },
@@ -587,6 +589,10 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         Cmd::Front => {
             let fg = unsafe { GetForegroundWindow() }.0 as isize;
             if with(|s| s.open && s.friends.contains(&fg)) { force_foreground(hwnd(with(|s| s.overlay))); }
+        }
+        Cmd::FrontFrom(window) => {
+            let fg = unsafe { GetForegroundWindow() }.0 as isize;
+            if window != 0 && fg == window && with(|s| s.open) { force_foreground(hwnd(with(|s| s.overlay))); }
         }
         Cmd::FocusGame => focus_game(),
         Cmd::MouseAgain { slipped } => if with(|s| s.open) { catcher::mouse_again(slipped) },
