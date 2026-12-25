@@ -6,6 +6,7 @@ import { AppConfig } from '@/web/Config'
 import { nextWidgetId } from './next-id'
 import { Host } from '@/web/background/IPC'
 import { requestRestore } from '@/web/woke/ui/window-anchor'
+import { openNatively, windowIsNative } from '@/web/woke/shared/native'
 import type { Widget, WidgetManager } from './interfaces'
 import { keepZorderUnderCap } from './zorder'
 
@@ -49,7 +50,9 @@ export function createWindowManager () {
   function show (wmId: number) {
     bringToTop(wmId)
     if (exclusive.value) hide(exclusive.value.wmId)
-    byId(wmId).wmWants = 'show'
+    const widget = byId(wmId)
+    widget.wmWants = 'show'
+    if (windowIsNative(widget.wmType)) openNatively(wmId, widget.wmType)
     requestRestore(wmId)
   }
 

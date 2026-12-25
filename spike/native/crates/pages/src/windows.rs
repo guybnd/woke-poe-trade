@@ -116,7 +116,9 @@ impl Sites {
         if self.is_busy(id) { return self.signed.later(Box::new(move || here(|s| s.hear(Site { id, ask, tool })))) }
         if let Ask::Open(url) = ask {
             let Ok(window) = frame(self.window) else { return self.lost(id) };
-            self.all.borrow_mut().insert(id, Held { state: State::Making(vec![]), frame: Frame { window, now: None }, tool, open: true, hid: Instant::now(), touched: Rc::default(), going: None, back: None });
+            let was = self.all.borrow_mut().insert(id, Held { state: State::Making(vec![]), frame: Frame { window, now: None }, tool, open: true, hid: Instant::now(), touched: Rc::default(), going: None, back: None });
+            // One of that number that was still there takes its window down as it goes.
+            drop(was);
             return self.put(id, url)
         }
         if ask == Ask::Shut {
@@ -136,11 +138,12 @@ impl Sites {
             return self.tab(id, |t| t.ask(&*self.signed, ask, Instant::now()))
         }
         let shown = match self.all.borrow_mut().get_mut(&id).map(|h| &mut h.state) {
-            Some(State::Away(url)) => Err(url.clone()),
-            None | Some(State::Signed(_) | State::Busy) => return self.no_answer(id, &[ask]),
+            Some(State::Away(url)) => Some(Err(url.clone())),
+            None | Some(State::Signed(_) | State::Busy) => None,
             Some(State::Making(later)) => { later.push(ask); return }
-            Some(State::Shown(c, v)) => Ok((c.clone(), v.clone())),
+            Some(State::Shown(c, v)) => Some(Ok((c.clone(), v.clone()))),
         };
+        let Some(shown) = shown else { return self.no_answer(id, &[ask]) };
         match (shown, ask) {
             (Ok((c, v)), ask) => { let _ = self.act(id, &c, &v, ask); self.ticks() }
             (Err(url), Ask::Place(Some(p))) => {
@@ -165,15 +168,19 @@ impl Sites {
     }
     /// No tool is open: those out of sight sleep until the page wants something of them.
     pub fn rest(&self) {
-        for s in self.all.borrow().values() {
-            let State::Shown(c, v) = &s.state else { continue };
+        for (c, v) in self.shown() {
             let mut seen = BOOL(0);
-            if unsafe { c.IsVisible(&mut seen) }.is_ok() && !seen.as_bool() { sleep(v, |_| ()) }
+            if unsafe { c.IsVisible(&mut seen) }.is_ok() && !seen.as_bool() { sleep(&v, |_| ()) }
         }
     }
     /// The page's window moved: menus of the sites follow.
     pub fn moved(&self) {
-        for h in self.all.borrow().values() { match &h.state { State::Shown(c, _) => { let _ = unsafe { c.NotifyParentWindowPositionChanged() }; } State::Signed(t) => t.moved(), _ => {} } }
+        for (c, _) in self.shown() { let _ = unsafe { c.NotifyParentWindowPositionChanged() }; }
+        self.tabs(|t, _| t.moved());
+    }
+    /// Copies, so nothing is held while the browser is asked something: it may call back.
+    fn shown(&self) -> Vec<(ICoreWebView2Controller, ICoreWebView2)> {
+        self.all.borrow().values().filter_map(|h| if let State::Shown(c, v) = &h.state { Some((c.clone(), v.clone())) } else { None }).collect()
     }
 
     /// The tools are on screen, or away.
@@ -314,10 +321,11 @@ impl Sites {
     fn fill(self: &Rc<Self>, id: u64, c: ICoreWebView2Controller) -> Result<()> {
         let v = unsafe { c.CoreWebView2()? };
         let later = match self.all.borrow_mut().get_mut(&id).map(|h| &mut h.state) {
-            Some(state @ State::Making(_)) => match std::mem::replace(state, State::Shown(c.clone(), v.clone())) { State::Making(later) => later, _ => vec![] },
-            // Shut again before it was there, or sent to the other browser.
-            _ => return unsafe { c.Close() },
+            Some(state @ State::Making(_)) => match std::mem::replace(state, State::Shown(c.clone(), v.clone())) { State::Making(later) => Some(later), _ => None },
+            _ => None,
         };
+        // Shut again before it was there, or sent to the other browser.
+        let Some(later) = later else { return unsafe { c.Close() } };
         unsafe {
             c.SetIsVisible(false)?;
             if woke_made_up::TEST { woke_web::no_files(&c, &v)? }

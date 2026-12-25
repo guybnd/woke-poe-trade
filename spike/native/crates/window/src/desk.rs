@@ -17,7 +17,7 @@ const REST: Duration = Duration::from_secs(60);
 
 type Make = Rc<dyn Fn(At, &mut Window, &mut App) -> Rc<dyn Held>>;
 struct Kind { name: &'static str, spec: fn(bool) -> Spec, first: fn(bool) -> Value, make: Make }
-struct One { id: i64, frame: Entity<Frame>, open: bool, /** Lets it go. */ rest: Option<Task<()>>, _heard: Subscription }
+struct One { id: i64, kind: &'static str, frame: Entity<Frame>, open: bool, /** Lets it go. */ rest: Option<Task<()>>, _heard: Subscription }
 
 /// What the app does for them.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -40,8 +40,8 @@ impl Windows {
     }
     /// Those drawn here, not by today's page.
     pub fn kinds(&self) -> Vec<&'static str> { self.kinds.iter().map(|k| k.name).collect() }
-    /// What an entry of that tool starts with.
-    pub fn first(&self, kind: &str) -> Option<Value> { self.kinds.iter().find(|k| k.name == kind).map(|k| (k.first)(self.poe2)) }
+    /// What an entry of that tool starts with in that game.
+    pub fn first(&self, kind: &str, poe2: bool) -> Option<Value> { self.kinds.iter().find(|k| k.name == kind).map(|k| (k.first)(poe2)) }
     /// The game's items and mods, once they are read, and again when they are newer.
     pub fn use_data(&self, data: Option<Arc<GameData>>, cx: &mut App) {
         self.data.put(data);
@@ -83,7 +83,11 @@ impl Windows {
                 FrameEvent::ToGame => cx.emit(Told::ToGame),
                 FrameEvent::Shut { undo } => { this.shut(id, cx); cx.emit(Told::Shut { id, undo: *undo }) }
             });
-            self.all.push(One { id, frame, open: false, rest: None, _heard });
+            self.all.push(One { id, kind: name, frame, open: false, rest: None, _heard });
+        } else if let Some(o) = self.all.iter().find(|o| o.id == id && !o.open) {
+            // Kept from before: its place may be another since.
+            let kept = Kept::read(entry);
+            o.frame.update(cx, |f, cx| f.keeps(kept, cx));
         }
         let one = self.all.iter_mut().find(|o| o.id == id)?;
         one.rest = None;
@@ -137,6 +141,7 @@ impl Windows {
     pub fn focus(&self, id: i64, cx: &App) -> Option<FocusHandle> { Some(self.frame(id)?.read(cx).body.focus(cx)) }
     /// Escape, for the one in front. False: it had nothing open.
     pub fn back_out(&self, id: i64, w: &mut Window, cx: &mut App) -> bool { self.frame(id).cloned().is_some_and(|f| f.update(cx, |f, cx| f.back_out(w, cx))) }
+    pub fn kind(&self, id: i64) -> Option<&'static str> { self.all.iter().find(|o| o.id == id).map(|o| o.kind) }
     /// What they cover, their menus too, on the screen.
     pub fn cover(&self, cx: &App) -> Vec<Bounds<Pixels>> { self.all.iter().filter(|o| o.open).flat_map(|o| { let (at, menu) = o.frame.read(cx).place(cx); std::iter::once(at).chain(menu) }).filter(|b| b.size.width > Pixels::ZERO).collect() }
     /// The newest note with an Undo.

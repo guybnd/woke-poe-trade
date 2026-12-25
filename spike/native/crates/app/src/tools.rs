@@ -52,9 +52,9 @@ fn is_ours(p: Pressed) -> Option<String> {
         .map(Into::into)
 }
 fn show_site(ask: Site) {
-    let all = SITES.with(|s| {
-        let mut s = s.borrow_mut();
-        if s.is_none() { *s = (|| {
+    // Made with nothing borrowed: Windows may call back meanwhile.
+    let all = SITES.with(|s| s.borrow().clone()).or_else(|| {
+        let made = (|| {
             let keys = Keys { ours: Arc::new(is_ours), held: Arc::new(|on| platform::send(Cmd::SiteKey(on.then(|| site_keys().0.clone())))) };
             // The trade site is the only one shown signed in, by the browser that has the login.
             let signed: Box<dyn signed::Opener> = match crate::web::login() {
@@ -62,8 +62,9 @@ fn show_site(ask: Site) {
                 Err(_) => Box::new(signed::Never),
             };
             woke_signin::tool::sites(keys, signed, SEEN.get(), |w| page::say(&w))
-        })() }
-        s.clone()
+        })();
+        SITES.with(|s| s.replace(made.clone()));
+        made
     });
     if let Some(all) = all { all.hear(ask) }
 }

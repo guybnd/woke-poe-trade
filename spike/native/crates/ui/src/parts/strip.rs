@@ -24,7 +24,7 @@ const GAP: f32 = 1.;
 
 /// Where each part starts and how wide it is. The short ones get their least,
 /// the others share what's left by length. Too many to fit: no gaps, and all narrower.
-fn places(parts: &[(f64, f32)], wide: f32) -> Vec<(f32, f32)> {
+pub(super) fn places(parts: &[(f64, f32)], wide: f32) -> Vec<(f32, f32)> {
     let long = |p: &(f64, f32)| if p.0.is_finite() { p.0.max(0.) } else { 0. };
     let least: f32 = parts.iter().map(|p| p.1).sum();
     let gaps = GAP * parts.len().saturating_sub(1) as f32;
