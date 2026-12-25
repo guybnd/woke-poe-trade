@@ -18,13 +18,23 @@ fs.mkdirSync(`${data}/apt-data`, { recursive: true })
 const c = JSON.parse(fs.readFileSync(new URL(`../../crates/settings/data/poe${g}.json`, import.meta.url))).default
 c.woke = { ...c.woke, setupDone: true }; c.windowTitle = title
 settings(c, +g)
-// The trade site is asked for nothing.
+// The game's own files, of neither game the player's.
+fs.mkdirSync(`${dir}/game`)
+for (const [at, n] of [[c, 1], [(c.woke.poe2 ??= {}), 2]]) {
+  at.clientLog = path.resolve(dir, `game/Client${n}.txt`); at.gameConfig = path.resolve(dir, `game/game${n}.ini`)
+  fs.writeFileSync(at.clientLog, '')
+  fs.writeFileSync(at.gameConfig, '[DISPLAY]\r\nborderless_windowed_fullscreen=true\r\nfullscreen=false\r\n')
+}
+// Both get today's prices and league list from the internet, as at a player's start, signed in nowhere. No item is searched for.
+process.env.WOKE_NO_SEARCH = '1'
 for (const w of c.widgets) { if (w.wmType === 'price-check') w.smartInitialSearch = w.lockedInitialSearch = false; if (w.wmType !== 'menu') w.wmWants = 'hide' }
 fs.writeFileSync(`${data}/apt-data/config.json`, JSON.stringify(c))
 fs.writeFileSync(`${data}/apt-data/woke-app.json`, JSON.stringify({ wizardShown: true, autoUpdate: false, crashPrompt: false, game: 'poe' + g, gameChosen: true }))
 // The made-up game's folder, where each looks for it: without one the filter only says so.
 fs.mkdirSync(`${dir}/${app === 'today' ? 'documents' : 'user/Documents'}/My Games/${g === '2' ? 'Path of Exile 2' : 'Path of Exile'}`, { recursive: true })
 const T = 'C:/GitHub/woke/wt/native-spike/spike/native/out/kit/today/Woke PoE Trade.exe'
+// Any other copy of today's app would open the player's own settings and filters.
+if (app === 'today' && !fs.readFileSync(path.join(path.dirname(T), 'resources/app.asar')).includes('if (!own) process.exit(3)')) throw new Error(`${T} isn't the comparison's own copy (tools/compare/own-folder.js in it): not started.`)
 const a = await start({ game: g, kept: dir.replace(/\//g, '\\'), shots: `${dir}/shots`, wait: 4000, today: app === 'today' ? { exe: T, profile: dir.replace(/\//g, '\\') } : null })
 const t0 = Date.now()
 /** Its processes, the first one first. */
@@ -48,16 +58,18 @@ function split (when) {
 function cost (when) {
   try { console.log(`PROCESSOR ${app} ${how} poe${g} ${when}, a minute of ${REST}:\n${execFileSync(`${N}/target/release/examples/cost.exe`, [String(own()[0].ProcessId), String(REST)]).toString().trimEnd()}`) } catch (e) { console.log(`PROCESSOR ${app} ${when}: not measured, ${e.message}`) }
 }
-/** Memory 75 s after the last window shut, processor time from 3 minutes after it. */
-async function rests (when) { await sleep(75000); split(`75 s after ${when}`); await sleep(105000); cost(when); if (await a.act('front') !== 'true') console.log(`  the game wasn't in front ${when}: this one doesn't count`) }
+/** Memory and then processor time, from 3 minutes after the last window shut: by then the native app's new page is up. */
+async function rests (when) { await sleep(180000); split(`3 minutes after ${when}`); cost(when); if (await a.act('front') !== 'true') console.log(`  the game wasn't in front ${when}: this one doesn't count`) }
 const DPI = Number((process.env.DRIVE_SCREEN ?? '2560 1440 144').split(' ')[2])
 let gone = false
 const hand = {
   act: a.act, dpi: DPI,
-  // The page can be another after a rest, or none: an old one never answers, and is asked no more till the next round.
+  // The native app's page can be another after a rest, or none: an old one never answers, and is asked no more till the next round.
   js: async code => {
     if (gone) return null
-    return await Promise.race([a.js(code).catch(() => null), sleep(2000).then(() => { gone = true; return null })])
+    const v = await Promise.race([a.js(code).then(v => v ?? null, () => null), sleep(app === 'today' ? 20000 : 2000)])
+    if (v === undefined) gone = app === 'native'
+    return v ?? null
   },
   places: () => { const l = app === 'native' && a.log.findLast(l => /^ *(app: )?overlay where \{/.test(l)); return l ? JSON.parse(l.slice(l.indexOf('{'))).areas : [] }
 }
@@ -72,8 +84,7 @@ async function one (n) {
 }
 try {
   await a.look()
-  await sleep(Math.max(0, 75000 - (Date.now() - t0))); split('75 s after launch, nothing opened')
-  await sleep(105000); cost('after launch')
+  await sleep(Math.max(0, 180000 - (Date.now() - t0))); split('3 minutes after launch, nothing opened'); cost('launch')
   for (let n = 1; n <= +rounds; n++) { await one(n); if (n === 1 || n === 3 || n === +rounds) await rests(`${n} rounds of every window`) }
 } catch (e) { console.log('FAILED', e.message) }
 for (const l of a.log) if (/memory|holds|tools: (drawn|still empty)|panic|Nobody|exit|ended by itself/.test(l)) console.log('  ' + l.slice(0, 260))

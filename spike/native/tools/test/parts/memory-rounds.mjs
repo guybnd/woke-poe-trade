@@ -30,6 +30,8 @@ export function judge (seen) {
 
 /** Every window of the game, whoever draws it, and the price check, opened and shut once. */
 export async function round (p, finds, game, n) {
+  // After a rest a new page may have taken the old one's place.
+  await p.look()
   const hand = { act: l => p.act(l), js: c => p.js(c).catch(() => null), places: () => p.places('overlay'), dpi: p.ctx.screen.dpi }
   const { opened, wrong } = await everyWindow(hand, game)
   finds.check(`round ${n}: all ${windowsOf(game).length} windows open and shut`, !wrong.length, `${opened} opened. ${wrong.join('; ')}`)
@@ -61,7 +63,6 @@ export default [{
           // Said once: which blocks our heaps hold then, by size.
           const blocks = s.log.findLast(l => l.includes('heap blocks under '))
           if (blocks) told.push(blocks.slice(blocks.indexOf('heap blocks under ')))
-          if (n) await p.look()
         }
         await allShut(p)
         await weigh(0)
