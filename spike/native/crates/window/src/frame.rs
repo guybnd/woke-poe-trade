@@ -23,6 +23,9 @@ pub const SMALL: (f32, f32) = (256., BAR);
 /// Nothing lies under the solid part of the edge.
 const INSET: f32 = 11.;
 const NOTE: Duration = Duration::from_secs(5);
+/// A window lower than this has its note beside it, where there is this much room.
+const SHORT: f64 = 300.;
+const NOTE_ROOM: f64 = 60.;
 /// "Next time: Alt + G from the game" (shared/key-peek.ts).
 const NEXT_TIME: Duration = Duration::from_secs(3);
 
@@ -420,10 +423,14 @@ impl Frame {
                 })).into_any_element())
         }).collect()
     }
-    fn note_drawn(&self, cx: &mut Context<Self>) -> Option<Div> {
+    /// Over the window's foot. A window of a few rows would have its only ones under it, so there it
+    /// stands below the window, or above where the screen ends. `high`: the window, in its own pixels.
+    fn note_drawn(&self, high: f64, (over, under): (f64, f64), cx: &mut Context<Self>) -> Option<Div> {
         let n = self.note.as_ref()?;
         let undo = n.undo.is_some().then(|| ghost("note-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(|f, _, w, cx| { f.undo_note(w, cx); })));
-        Some(div().absolute().bottom(px(20.)).left(px(INSET)).right(px(INSET)).flex().justify_center().child(
+        let place = div().absolute().left(px(INSET)).right(px(INSET)).flex().justify_center();
+        let place = if high >= SHORT || over.max(under) < NOTE_ROOM { place.bottom(px(20.)) } else if under >= NOTE_ROOM { place.top(relative(1.)).pt(px(4.)) } else { place.bottom(relative(1.)).pb(px(4.)) };
+        Some(place.child(
             div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().relative().child(crate::site::over()).child(div().min_w_0().child(n.text.clone()).children(woke_ui::places::word(|| n.text.clone()))).children(undo)))
     }
 }
@@ -496,7 +503,7 @@ impl Render for Frame {
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }).absolute().size_full())
                 .child(title)
                 .children(self.next_time.as_ref().map(|n| div().absolute().top(px(BAR + 4.)).right(px(6.)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).whitespace_nowrap().child(crate::site::over()).child("Next time:").child(keys(&n.0)).child(n.1)))
-                .children(self.note_drawn(cx)).child(crate::site::inside(None)).child(self.popups.clone())
+                .children(self.note_drawn(known / z, (at.top / z, (s.h - at.top - known) / z), cx)).child(crate::site::inside(None)).child(self.popups.clone())
         };
         let (cell, me) = (self.drawn.clone(), cx.entity().downgrade());
         let measure = canvas(move |b, w, cx| if cell.replace(b) != b {
