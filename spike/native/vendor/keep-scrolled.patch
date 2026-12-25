@@ -23,7 +23,7 @@ index cc1f97b6c..e597ea9a8 100644
  fn scrolls_down(style: &Style) -> bool {
      style.overflow.y == Overflow::Scroll && style.overflow.x != Overflow::Scroll
 diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
-index f41f943c2..156180d9c 100644
+index f41f943c2..a7096ebe9 100644
 --- a/spike/native/vendor/gpui/src/window.rs
 +++ b/spike/native/vendor/gpui/src/window.rs
 @@ -1225,7 +1225,7 @@ impl Frame {
@@ -35,15 +35,22 @@ index f41f943c2..156180d9c 100644
          for element_state_key in &self.accessed_element_states {
              if let Some((element_state_key, element_state)) =
                  prev_frame.element_states.remove_entry(element_state_key)
-@@ -1233,6 +1233,23 @@ impl Frame {
+@@ -1233,6 +1233,30 @@ impl Frame {
                  self.element_states.insert(element_state_key, element_state);
              }
          }
-+        // What is left wasn't drawn this time.
-+        if !out_of_sight.is_empty() {
++        // What is left wasn't drawn this time. A list that goes while its view is drawn (another tab, a menu
++        // that shuts) is forgotten as ever: the next one there starts at its top.
++        let within = |key: &(GlobalElementId, TypeId), view: &EntityId| {
++            let is = |id: &ElementId| matches!(id, ElementId::View(v) if v == view);
++            key.0.iter().any(is)
++        };
++        let gone: Vec<EntityId> = (out_of_sight.iter().copied())
++            .filter(|view| !(self.accessed_element_states.iter()).any(|key| within(key, view)))
++            .collect();
++        if !gone.is_empty() {
 +            for (key, state) in prev_frame.element_states.drain() {
-+                let kept = |id: &ElementId| matches!(id, ElementId::View(v) if out_of_sight.contains(v));
-+                if !key.0.iter().any(kept) || self.element_states.contains_key(&key) {
++                if !gone.iter().any(|view| within(&key, view)) {
 +                    continue;
 +                }
 +                let was = state
@@ -59,7 +66,7 @@ index f41f943c2..156180d9c 100644
  
          self.scene.finish();
      }
-@@ -1572,6 +1589,8 @@ pub struct Window {
+@@ -1572,6 +1596,8 @@ pub struct Window {
      pub(crate) tooltip_let_go: bool,
      /// The tooltip on screen takes the mouse wheel: it stays while that turns.
      pub(crate) tooltip_takes_wheel: bool,
@@ -68,7 +75,7 @@ index f41f943c2..156180d9c 100644
      pub(crate) next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>>,
      pub(crate) dirty_views: FxHashSet<EntityId>,
      focus_listeners: SingleSubscriberSet<AnyWindowFocusListener>,
-@@ -2797,6 +2816,7 @@ impl Window {
+@@ -2797,6 +2823,7 @@ impl Window {
              tooltip_bounds: None,
              tooltip_let_go: false,
              tooltip_takes_wheel: false,
@@ -76,7 +83,7 @@ index f41f943c2..156180d9c 100644
              dirty_views: FxHashSet::default(),
              focus_listeners: SingleSubscriberSet::new(),
              focus_lost_listeners: SingleSubscriberSet::new(),
-@@ -4333,7 +4353,8 @@ impl Window {
+@@ -4333,7 +4360,8 @@ impl Window {
  
          self.layout_engine.as_mut().unwrap().clear();
          self.text_system().finish_frame();
@@ -86,7 +93,7 @@ index f41f943c2..156180d9c 100644
  
          self.invalidator.set_phase(DrawPhase::Focus);
          let previous_focus_path = self.rendered_frame.focus_path();
-@@ -4643,6 +4664,11 @@ impl Window {
+@@ -4643,6 +4671,11 @@ impl Window {
          self.tooltip_let_go = true;
          self.refresh();
      }

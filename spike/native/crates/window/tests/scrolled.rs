@@ -11,7 +11,7 @@ use woke_window::site::{self, Front, Site, pane};
 use woke_window::{Body, Say, Spec, Tall, Windows};
 
 const KIND: &str = "woke-made-up";
-struct Tool { site: Entity<Site>, filter: Entity<Field>, focus: FocusHandle, top: Rc<Cell<Pixels>> }
+struct Tool { site: Entity<Site>, filter: Entity<Field>, focus: FocusHandle, top: Rc<Cell<Pixels>>, tab: bool }
 impl EventEmitter<Say> for Tool {}
 impl Focusable for Tool { fn focus_handle(&self, _: &gpui::App) -> FocusHandle { self.focus.clone() } }
 impl Render for Tool {
@@ -19,7 +19,7 @@ impl Render for Tool {
         let top = self.top.clone();
         // Nobody keeps this list's offset, as in many a tool.
         let list = div().id("list").flex_none().h(px(100.)).overflow_y_scroll().child(div().flex_none().h(px(900.)).child(canvas(move |b, _, _| top.set(b.origin.y), |_, _, _, _| ()).size_full()));
-        div().flex().flex_col().flex_1().min_h_0().child(list).child(div().flex_none().h(px(24.)).child(self.filter.clone())).child(div().relative().flex_1().min_h_0().child(pane(&self.site, cx)))
+        div().flex().flex_col().flex_1().min_h_0().children((!self.tab).then_some(list)).child(div().flex_none().h(px(24.)).child(self.filter.clone())).child(div().relative().flex_1().min_h_0().child(pane(&self.site, cx)))
     }
 }
 impl Body for Tool {
@@ -56,7 +56,7 @@ fn it_comes_back_as_it_was(cx: &mut TestAppContext) {
                 let mut all = Windows::new(poe2);
                 all.add::<Tool>(move |_, w, cx| {
                     *keep.borrow_mut() = Some(cx.entity());
-                    Tool { site: Site::new(KIND, cx), filter: cx.new(|cx| Field::new("Filter", w, cx)), focus: cx.focus_handle(), top: its.clone() }
+                    Tool { site: Site::new(KIND, cx), filter: cx.new(|cx| Field::new("Filter", w, cx)), focus: cx.focus_handle(), top: its.clone(), tab: false }
                 });
                 all.see(true, cx);
                 all.open(&json!({ "wmId": 1, "wmType": KIND, "wmWants": "show", "anchor": { "pos": "tl", "x": 10., "y": 10. } }), None, Duration::ZERO, w, cx);
@@ -92,5 +92,9 @@ fn it_comes_back_as_it_was(cx: &mut TestAppContext) {
         assert_eq!(top.get(), if keeps { scrolled } else { first }, "poe2 {poe2}");
         assert_eq!(cx.update(|_, cx| tool.read(cx).filter.read(cx).text().to_string()), "belt");
         assert!(matches!(asked.borrow()[1..], [Ask::Place(Some(_))]), "the page is put back, not loaded: {:?}", asked.borrow());
+
+        // The window stays, its list goes and comes back, as with another tab: that one starts at its top.
+        for tab in [true, false] { cx.update(|_, cx| tool.update(cx, |t, cx| { t.tab = tab; cx.notify() })); cx.run_until_parked(); }
+        assert_eq!(top.get(), first, "poe2 {poe2}");
     }
 }
