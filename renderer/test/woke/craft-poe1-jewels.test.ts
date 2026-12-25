@@ -82,8 +82,8 @@ describe('PoE 1', () => {
   it('Chaos and Alchemy roll 3 or 4 mods on a jewel; gear still 4 to 6', () => {
     const { item, pool } = read('poe1', 'items/rare-viridian-jewel.txt', poe1KindOf)
     const chaos = act(POE1_ACTIONS, 'chaos')
-    expect(rollsOf(chaos, item.kind)).toEqual([3, 4])
-    expect(rollsOf(chaos, 'Rings')).toEqual([4, 6])
+    expect(rollsOf(chaos, item.kind, { prefix: 2, suffix: 2 })).toEqual([3, 4])
+    expect(rollsOf(chaos, 'Rings', { prefix: 3, suffix: 3 })).toEqual([4, 6])
     expect(outcomeOf(item, pool, chaos).notes.join(' ')).toMatch(/Rolls 3 to 4 modifiers/)
     const counts = new Set<number>()
     for (let s = 1; s <= 30; s++) counts.add(press(simItemOf(item, 0, []), pool, chaos, [], seeded(s), { game: 'poe1' })!.item.mods.length)
@@ -113,7 +113,7 @@ describe('PoE 2', () => {
     expect(jewels.types.map(t => t.category)).toEqual(['Jewel'])
     expect(bases.filter(b => b.category === 'Jewel').map(b => b.name)).toEqual(expect.arrayContaining(['Ruby', 'Emerald', 'Sapphire']))
     expect(white('poe2', 'Ruby', poe2KindOf).kind).toBe('Ruby')
-    for (const a of POE2_ACTIONS.filter(a => a.rolls)) expect(rollsOf(a, 'Ruby')).toEqual(a.rolls)
+    for (const a of POE2_ACTIONS.filter(a => a.rolls)) expect(rollsOf(a, 'Ruby', { prefix: 3, suffix: 3 })).toEqual(a.rolls)
   })
 
   it('a rare PoE 2 ring still opens with its own kind', () => {

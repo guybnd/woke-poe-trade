@@ -1,0 +1,1 @@
+- Craft: bases that give or take mod room, such as Cogwork Ring in PoE 1 and Dusk Ring in PoE 2, now have the right number of prefixes and suffixes, and a rune's extra room no longer stays when you change to another kind of gear (PoE 2).
