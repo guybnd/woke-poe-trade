@@ -3605,6 +3605,70 @@
    "leaves": "",
    "proven": false,
    "group": "b"
+  },
+  {
+   "id": "movement",
+   "row": "Movement",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "settings",
+   "steps": "With `WOKE_SLOW_MOVES=12` open Settings, click a page while the window still rises, go to another page; the same with Animations off.",
+   "proof": "Pictures: with it on the first one differs from the last, with it off it doesn't. The click works at once both times.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
+  },
+  {
+   "id": "movement/rests",
+   "row": "Movement",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "settings",
+   "steps": "With `WOKE_WAKES=1` a minute with Settings open, the same after five notches and Page Down, and one with all shut.",
+   "proof": "The app's own lines: no more frames after than before, and none with all shut.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
+  },
+  {
+   "id": "smooth-scrolling",
+   "row": "Smooth scrolling",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "settings",
+   "steps": "With `WOKE_SLOW_MOVES=12` the wheel down and up and Page Down on a page of Settings; the same with Animations off.",
+   "proof": "Pictures: with it on the first one differs from the last, with it off it doesn't.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "smooth-scrolling/middle",
+   "row": "Smooth scrolling",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Click the middle button on a long list, move the mouse down and up, click again; then hold it, drag, let go.",
+   "proof": "The list goes the way the mouse is from there, faster further off, and rests after the click or when you let go.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
   }
  ],
  "not_sorted_yet": []

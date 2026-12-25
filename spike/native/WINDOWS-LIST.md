@@ -5,16 +5,16 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 | Group | Rows |
 |---|---|
 | a: needs no Windows test | 1 |
-| b: can be scripted | 57 |
-| c: needs a person at the laptop | 24 |
+| b: can be scripted | 58 |
+| c: needs a person at the laptop | 25 |
 | d: needs the real game or Guy's sign-in | 11 |
 | proven, still run | 70 |
 
 **a** (1): Not needed in native.
 
-**b** (57): Price check window, League choice, Price check settings, Price check switches, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Filter warnings, Reload filter, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Installer, Updates, Previous version, Reminders, Screenshots, Ctrl + W, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info, Item check and search, Chat command keys.
+**b** (58): Price check window, League choice, Price check settings, Price check switches, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Filter warnings, Reload filter, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Installer, Updates, Previous version, Reminders, Screenshots, Ctrl + W, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info, Item check and search, Chat command keys, Movement.
 
-**c** (24): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon, Checkboxes and switches, Age of prices in Market, Count bubbles on the toolbar, Gold outline under the mouse, Price check colours, Settings as the game's Options, Own colours in Settings, Loot filter's tabs and loading, When and where tooltips show, Wheel and arrows on number boxes, Sweep over mods, Menus and dropdowns by keyboard, Selecting text, Cut-off names, Editing in text boxes, Keys that scroll, Waiting and old listings.
+**c** (25): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon, Checkboxes and switches, Age of prices in Market, Count bubbles on the toolbar, Gold outline under the mouse, Price check colours, Settings as the game's Options, Own colours in Settings, Loot filter's tabs and loading, When and where tooltips show, Wheel and arrows on number boxes, Sweep over mods, Menus and dropdowns by keyboard, Selecting text, Cut-off names, Editing in text boxes, Keys that scroll, Waiting and old listings, Smooth scrolling.
 
 **d** (11): Travel and whispers, Your build in the filter, Sites in tools, Net worth, PoE 2 stash sync, Character sync, Sign-in, Overlay on the game, Dock while playing, Essence scan, Expedition Solver.
 
@@ -143,6 +143,9 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `settings-as-the-game-s-options` | Settings as the game's Options | c | both | person | Open Settings, go through General and one module; today's Settings beside it. | Gold header with dark letters, carved bars, a copper arrow at the open page, copper names with their controls beside them. |  | nothing |
 | `own-colours-in-settings` | Own colours in Settings | c | both | person | Settings, Look: switch your own colours on, pick Azure, then switch them off. | Links, chips, switches and boxes in Settings turn blue at once, and gold again. |  | nothing |
 | `wheel-and-arrows-on-number-boxes` | Wheel and arrows on number boxes | c | both | person | In Settings, the loot filter and Map mods: the wheel, then Up and Down, over a number box. | The number goes up and down by one step and is kept. |  | nothing |
+| `movement` | Movement | b | both | script | With `WOKE_SLOW_MOVES=12` open Settings, click a page while the window still rises, go to another page; the same with Animations off. | Pictures: with it on the first one differs from the last, with it off it doesn't. The click works at once both times. |  | nothing |
+| `movement/rests` | Movement | b | both | script | With `WOKE_WAKES=1` a minute with Settings open, the same after five notches and Page Down, and one with all shut. | The app's own lines: no more frames after than before, and none with all shut. |  | nothing |
+| `smooth-scrolling` | Smooth scrolling | c | both | script | With `WOKE_SLOW_MOVES=12` the wheel down and up and Page Down on a page of Settings; the same with Animations off. | Pictures: with it on the first one differs from the last, with it off it doesn't. |  | nothing |
 
 ## Run `import`
 
@@ -256,6 +259,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `cut-off-names` | Cut-off names | c | both | person | Make a window narrow until names end in dots; rest the mouse on one. | The whole name shows. |  | nothing |
 | `editing-in-text-boxes` | Editing in text boxes | c | both | person | In a search box: double-click a word, Ctrl + Delete, Shift + Insert, drag past its end. | One word is marked, then gone, then the clipboard's text is in; the box scrolls along. |  | nothing |
 | `keys-that-scroll` | Keys that scroll | c | both | person | In a long list press Page Down, End, Page Up and Home. | The list goes a page, to its end, a page back and to its top. |  | nothing |
+| `smooth-scrolling/middle` | Smooth scrolling | c | both | person | Click the middle button on a long list, move the mouse down and up, click again; then hold it, drag, let go. | The list goes the way the mouse is from there, faster further off, and rests after the click or when you let go. |  | nothing |
 
 ## Run `dock`
 
