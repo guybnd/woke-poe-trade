@@ -190,6 +190,22 @@ mod tests {
         assert!(Run { home: Some(d.join("looks-made-up")), ..good(&d) }.wrong().unwrap().contains("real folder"));
         std::fs::remove_dir_all(d).unwrap();
     }
+    /// Windows' list of apps, start with Windows, the note for the next sign-in: the installer opens all
+    /// of them in one file, and each function there asks `key` for the place (or `saved`, `own`, which do).
+    #[test]
+    fn the_installer_asks_for_every_key() {
+        let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../install/src/win/place.rs")).unwrap();
+        let mut functions: Vec<String> = vec![];
+        for l in text.lines().filter(|l| !l.trim_start().starts_with("//")) {
+            if l.starts_with("pub fn ") || l.starts_with("fn ") { functions.push(String::new()) }
+            if let Some(f) = functions.last_mut() { *f += l; f.push('\n') }
+        }
+        // These get the whole place from whoever calls them.
+        let given = ["pub fn text(", "fn copy_key(", "fn has_key("];
+        let opens: Vec<&String> = functions.iter().filter(|f| ["HKEY_CURRENT_USER", "copy_key(", "has_key("].iter().any(|a| f.contains(a)) && !given.iter().any(|g| f.starts_with(g))).collect();
+        assert!(opens.len() >= 10 && given.iter().all(|g| functions.iter().any(|f| f.starts_with(g))), "{}", opens.len());
+        for f in opens { assert!(f.contains("woke_home::key(") || f.contains("saved(over)"), "{f}") }
+    }
     /// A new place that asks Windows for a folder comes past this crate first.
     #[test]
     fn nobody_else_asks_windows() {

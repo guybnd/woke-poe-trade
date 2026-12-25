@@ -23,7 +23,8 @@ player too.
 An app built to be tried out on a player's PC (`--features test-build`,
 `crates/made-up`) goes before all of this: its folders are built in, and
 neither these variables nor `--title` move them. `at` gives its made-up PC,
-`allow` takes only paths in its own folders.
+`allow` takes only paths in its own folders. `key` changes nothing for it: in the
+registry it goes by its own names, and `Identity::read` in `crates/install` takes no others.
 
 ## Every place that asks Windows
 
@@ -39,7 +40,7 @@ neither these variables nor `--title` move them. `at` gives its made-up PC,
 | `filter-ui/src/sound.rs` | the user's folder, for the game's volume | below the made-up home |
 | `pob/src/launch.rs` | Documents, AppData, Program Files, who opens `pob:` links | below the made-up home; nobody opens the links |
 | `install/src/win/mod.rs` `known` | LocalAppData, start menu, desktop | below the made-up home; any other folder stops |
-| `install/src/win/place.rs` | start with Windows, the list of apps | below `HKCU\Software\Woke PoE Trade test` |
+| `install/src/win/place.rs` | start with Windows, the list of apps, the repair noted for the next sign-in, where today's app is installed and its entry in that list | below `HKCU\Software\Woke PoE Trade test` |
 
 Left as they are, since nothing of the player's is read or written there:
 `desktop/src/admin.rs` (System32), `install/src/runtime.rs` (which web view is
