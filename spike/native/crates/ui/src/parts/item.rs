@@ -53,10 +53,12 @@ pub fn is(what: Is, name: &str) -> bool { items().is_some_and(|i| i.is(what, nam
 /// `Items::bases`.
 pub fn bases(unique: &str) -> Vec<String> { items().map_or(vec![], |i| i.bases(unique)) }
 
+/// Its picture alone, as `widgets::item_picture` takes it.
+pub fn picture(of: &Named) -> Option<String> { items().and_then(|i| i.picture(of)) }
 /// Its picture, or `instead`, a Font Awesome sign.
 pub fn art(of: &Named, size: f32, instead: char) -> AnyElement {
     let sign = move || div().flex_none().size(px(size)).flex().items_center().justify_center().text_color(FAINT).child(icon(instead, px(size * 0.7))).into_any_element();
-    match items().and_then(|i| i.picture(of)) {
+    match picture(of) {
         Some(p) if p.starts_with("/images/") => item_picture(&p, size),
         Some(p) => picture_or(&p, size, sign),
         None => sign(),
