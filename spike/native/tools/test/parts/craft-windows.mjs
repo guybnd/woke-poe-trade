@@ -6,6 +6,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { card, inBox, kept, keptOf, must, names, press, shut, spot, to, wordsIn, write } from './market-windows.mjs'
+import { gemPrices, price } from './made-prices.mjs'
 import { wants } from './windows.mjs'
 
 const show = v => JSON.stringify(v), O = 'overlay'
@@ -244,8 +245,8 @@ const settings = (c, game) => {
   wants(c, CRAFT, { wmTitle: 'Craft', wmFlags: ['hide-on-blur'], pinned: false, anchor: { pos: 'cc', x: 50, y: 50 }, moved: true, hotkey: 'Alt + C', action: null, omens: [], lastBase: null, lastLevel: null })
   if (game === 1) { wants(c, GEMS, { wmTitle: 'Lab gems', view: 'color', gemState: '20/20', specificMode: 'random', topN: 5, minProfit: 0 }); wants(c, 'woke-lab', { wmTitle: 'Labyrinth' }) }
 }
-const open = start(ctx => ({ run: 'tools', title: `Woke craft ${ctx.game}`, saved: true, page: false, change: c => settings(c, ctx.game) }))
+const open = saved => start(ctx => ({ run: 'tools', title: `Woke craft ${ctx.game}`, saved, page: false, change: c => settings(c, ctx.game) }))
 export default [
-  { name: 'craft-window', page: true, start: 60000, open, parts: [scratch, item, pin] },
-  { name: 'lab-gems', page: true, games: [1], start: 60000, open, parts: [onCard, lab] }
+  { name: 'craft-window', page: true, start: 60000, open: open(true), parts: [scratch, item, pin] },
+  { name: 'lab-gems', page: true, games: [1], start: 60000, open: open(web => price(web, gemPrices())), parts: [onCard, lab] }
 ]
