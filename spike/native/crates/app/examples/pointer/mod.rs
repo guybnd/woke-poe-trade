@@ -25,10 +25,12 @@ unsafe fn own(i: &ICONINFO) -> String {
         let side = b.bmWidth;
         let (x, y) = (i.xHotspot as f32 * 32. / side as f32, i.yHotspot as f32 * 32. / side as f32);
         let near = |a: f32, b: f32| (x - a).abs() < 0.6 && (y - b).abs() < 0.6;
-        let name = if near(2., 2.) { "dark" } else if near(4., 4.) { "gold" } else if near(16., 16.) { middle(i, side) } else { "another" };
+        let name = if near(2., 2.) { "dark" } else if near(4., 4.) { "gold" } else if near(12., 12.) { "a lens" } else if near(16., 16.) && held(side) { "an orb" } else if near(16., 16.) { middle(i, side) } else { "another" };
         format!("{name} {side}")
     }
 }
+/// A game's picture is 64 wide, our own drawings 32.
+fn held(side: i32) -> bool { side >= 64 * unsafe { windows::Win32::UI::HiDpi::GetDpiForSystem() } as i32 / 96 }
 /// The four that point with their middle: what is drawn at its left and its top.
 unsafe fn middle(i: &ICONINFO, side: i32) -> &'static str {
     unsafe {

@@ -6,8 +6,10 @@
 //! The app hands `draw` to GPUI's Windows side (`vendor/gpui_platform_windows/src/cursors.rs`), so
 //! every window has them by GPUI's own words: `cursor_pointer()` is the gold arrow. The gold line
 //! round what the mouse is on goes with that word too (`vendor/gpui/src/outline.rs`).
-use gpui::CursorStyle;
+use gpui::{CursorStyle, HitboxBehavior, IntoElement, RenderImage, Styled as _, canvas, px};
 use resvg::{tiny_skia, usvg};
+use std::sync::{Arc, Mutex};
+use woke_base::sync::Anyway as _;
 
 /// The gold arrow without the line round it: a whole row of a list, a tick, a picture. Today only
 /// what is a button there has the line. GPUI's word for a link being dragged, which we never do.
@@ -20,6 +22,53 @@ pub const HELP: CursorStyle = CursorStyle::ContextualMenu;
 pub const CLOSER: CursorStyle = CursorStyle::IBeamCursorForVerticalLayout;
 /// The same with a minus. GPUI's word for a place nothing can be dropped on.
 pub const FARTHER: CursorStyle = CursorStyle::OperationNotAllowed;
+/// The gold lens over a price check's line while Ctrl is held. GPUI's word for a left edge.
+const LENS: CursorStyle = CursorStyle::ResizeLeft;
+/// The picture last given to `hold`. GPUI's word for a right edge.
+const HELD: CursorStyle = CursorStyle::ResizeRight;
+
+/// Laid in what a Ctrl + click searches alone: the lens over all of it while the key is held.
+pub fn lens_with_ctrl() -> impl IntoElement {
+    canvas(|to, w, _| w.insert_hitbox(to, HitboxBehavior::Normal), |_, over, w, _| w.set_cursor_style_with_ctrl(LENS, &over)).absolute().inset_0()
+}
+
+/// The widest picture that can be a cursor, as in a browser.
+const WIDEST: u32 = 128;
+#[derive(Default)]
+struct Hand { /** Whose pictures were held so far: the place in here is a picture's number. */ known: Vec<String>, now: Option<(u32, Arc<RenderImage>)> }
+static HAND: Mutex<Hand> = Mutex::new(Hand { known: vec![], now: None });
+
+/// The mouse as this picture, over the whole window, while what this gives is drawn: Windows moves it,
+/// so nothing is drawn for it. `name`: always the same for a picture. None: too big for a cursor.
+pub fn hold(name: &str, picture: &Arc<RenderImage>) -> Option<impl IntoElement + use<>> {
+    let size = picture.size(0);
+    let side = size.width.0.max(size.height.0) as u32;
+    if side == 0 || side > WIDEST { return None }
+    let mut hand = HAND.lock().anyway();
+    let n = hand.known.iter().position(|k| k == name).unwrap_or_else(|| { hand.known.push(name.to_owned()); hand.known.len() - 1 });
+    hand.now = Some((n as u32 + 1, picture.clone()));
+    Some(canvas(|_, _, _| (), |_, _, w, _| w.set_window_cursor_style(HELD)).absolute().size(px(0.)))
+}
+/// Which picture this kind shows now, by its number: only what is held changes.
+pub fn which(style: CursorStyle) -> u32 {
+    if style != HELD { return 0 }
+    HAND.lock().anyway().now.as_ref().map_or(0, |n| n.0)
+}
+/// The held picture, its middle the spot that points.
+fn held(scale: f32) -> Option<Picture> {
+    let picture = HAND.lock().anyway().now.as_ref()?.1.clone();
+    let (w, h) = (picture.size(0).width.0 as u32, picture.size(0).height.0 as u32);
+    let mut from = tiny_skia::Pixmap::new(w, h)?;
+    // GPUI's pictures are blue first.
+    for (to, p) in from.pixels_mut().iter_mut().zip(picture.as_bytes(0)?.chunks_exact(4)) { *to = tiny_skia::ColorU8::from_rgba(p[2], p[1], p[0], p[3]).premultiply() }
+    let side = (w.max(h) as f32 * scale).round();
+    let mut map = tiny_skia::Pixmap::new(side as u32, side as u32)?;
+    let scale = side / w.max(h) as f32;
+    let at = tiny_skia::Transform::from_scale(scale, scale).post_translate((side - w as f32 * scale) / 2., (side - h as f32 * scale) / 2.);
+    map.draw_pixmap(0, 0, from.as_ref(), &tiny_skia::PixmapPaint { quality: tiny_skia::FilterQuality::Bicubic, ..Default::default() }, at, None);
+    Some(Picture { side: side as u32, hot: ((side / 2.) as u32, (side / 2.) as u32), rgba: straight(&map) })
+}
+fn straight(map: &tiny_skia::Pixmap) -> Vec<u8> { map.pixels().iter().flat_map(|p| { let c = p.demultiply(); [c.red(), c.green(), c.blue(), c.alpha()] }).collect() }
 
 /// One drawn: `side` pixels wide and high, `hot` the one that points, straight alpha.
 pub struct Picture { pub side: u32, pub hot: (u32, u32), pub rgba: Vec<u8> }
@@ -33,7 +82,8 @@ fn drawing(style: CursorStyle) -> Option<(&'static str, (f32, f32))> {
     Some(match style {
         Arrow => (include_str!("cursors/arrow.svg"), (2., 2.)),
         PointingHand | ROW => (include_str!("cursors/hand.svg"), (4., 4.)),
-        ResizeLeft | ResizeRight | ResizeLeftRight | ResizeColumn => (include_str!("cursors/across.svg"), (16., 16.)),
+        LENS => (include_str!("cursors/lens.svg"), (12., 12.)),
+        ResizeLeftRight | ResizeColumn => (include_str!("cursors/across.svg"), (16., 16.)),
         ResizeUp | ResizeDown | ResizeUpDown | ResizeRow => (include_str!("cursors/down.svg"), (16., 16.)),
         OpenHand => (include_str!("cursors/open.svg"), (16., 16.)),
         ClosedHand => (include_str!("cursors/closed.svg"), (16., 16.)),
@@ -44,21 +94,21 @@ fn drawing(style: CursorStyle) -> Option<(&'static str, (f32, f32))> {
 }
 /// At a display's scale, 1.5 for 150 %: drawn at that size, not stretched to it.
 pub fn draw(style: CursorStyle, scale: f32) -> Option<Picture> {
-    let (svg, hot) = drawing(style)?;
     let scale = if scale.is_finite() { scale.clamp(1., 8.) } else { 1. };
+    if style == HELD { return held(scale) }
+    let (svg, hot) = drawing(style)?;
     let side = (SIDE * scale).round();
     let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).ok()?;
     let mut map = tiny_skia::Pixmap::new(side as u32, side as u32)?;
     resvg::render(&tree, tiny_skia::Transform::from_scale(side / SIDE, side / SIDE), &mut map.as_mut());
-    let rgba = map.pixels().iter().flat_map(|p| { let c = p.demultiply(); [c.red(), c.green(), c.blue(), c.alpha()] }).collect();
-    Some(Picture { side: side as u32, hot: ((hot.0 * scale).round() as u32, (hot.1 * scale).round() as u32), rgba })
+    Some(Picture { side: side as u32, hot: ((hot.0 * scale).round() as u32, (hot.1 * scale).round() as u32), rgba: straight(&map) })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const DRAWN: [CursorStyle; 9] = [CursorStyle::Arrow, CursorStyle::PointingHand, ROW, CursorStyle::ResizeLeftRight, CursorStyle::ResizeUpDown, CursorStyle::OpenHand, CursorStyle::ClosedHand, CLOSER, FARTHER];
+    const DRAWN: [CursorStyle; 10] = [LENS, CursorStyle::Arrow, CursorStyle::PointingHand, ROW, CursorStyle::ResizeLeftRight, CursorStyle::ResizeUpDown, CursorStyle::OpenHand, CursorStyle::ClosedHand, CLOSER, FARTHER];
     const SCALES: [f32; 7] = [1., 1.25, 1.5, 1.75, 2., 2.5, 3.];
 
     #[test]
@@ -105,5 +155,10 @@ mod tests {
             assert_eq!(ours.trim_end(), svg, "{name}");
             assert!(rest.trim_start().starts_with(&format!("{} {},", hot.0, hot.1)), "{name}: {rest}");
         }
+        let Ok(css) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../renderer/src/web/woke/price-insight/poe-mode.css")) else { return };
+        let svg = css.split_once("html.w-ctrl[data-woke-art]").unwrap().1.split_once("url(\"data:image/svg+xml,").unwrap().1;
+        let (svg, rest) = svg.split_once("\")").unwrap();
+        assert_eq!(drawing(LENS).unwrap().0.trim_end(), svg.replace("%3C", "<").replace("%3E", ">").replace("%23", "#"));
+        assert!(rest.starts_with(" 12 12,"));
     }
 }

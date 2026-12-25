@@ -753,6 +753,8 @@ pub(crate) type AnyMouseListener =
 pub(crate) struct CursorStyleRequest {
     pub(crate) hitbox_id: Option<HitboxId>,
     pub(crate) style: CursorStyle,
+    /// Only while Ctrl is held.
+    pub(crate) with_ctrl: bool,
 }
 
 #[derive(Default, Eq, PartialEq)]
@@ -1187,18 +1189,30 @@ impl Frame {
     }
 
     pub(crate) fn cursor_style(&self, window: &Window) -> Option<CursorStyle> {
-        self.cursor_styles
-            .iter()
-            .rev()
-            .fold_while(None, |style, request| match request.hitbox_id {
-                None => Done(Some(request.style)),
-                Some(hitbox_id) => Continue(style.or_else(|| {
-                    hitbox_id
-                        .is_hovered_ignoring_last_input(window)
-                        .then_some(request.style)
-                })),
-            })
-            .into_inner()
+        let of = |with_ctrl: bool| {
+            self.cursor_styles
+                .iter()
+                .rev()
+                .filter(move |request| request.with_ctrl == with_ctrl)
+                .fold_while(None, |style, request| match request.hitbox_id {
+                    None => Done(Some(request.style)),
+                    Some(hitbox_id) => Continue(style.or_else(|| {
+                        hitbox_id
+                            .is_hovered_ignoring_last_input(window)
+                            .then_some(request.style)
+                    })),
+                })
+                .into_inner()
+        };
+        let style = of(false);
+        // What one types in keeps its own, and so does a cursor for the whole window.
+        if !window.modifiers.control
+            || style == Some(CursorStyle::IBeam)
+            || self.cursor_styles.iter().any(|request| request.hitbox_id.is_none())
+        {
+            return style;
+        }
+        of(true).or(style)
     }
 
     pub(crate) fn hit_test(&self, position: Point<Pixels>) -> HitTest {
@@ -1635,7 +1649,7 @@ pub struct Window {
     visibility: WindowVisibility,
     pub(crate) visibility_observers:
         SingleSubscriberSet<Box<dyn FnMut(WindowVisibility, &mut Window, &mut App) -> bool>>,
-    hovered: Rc<Cell<bool>>,
+    pub(crate) hovered: Rc<Cell<bool>>,
     pub(crate) needs_present: Rc<Cell<bool>>,
     /// The rendered scene's [`Scene::animation_frame_interval`]. While it is
     /// `Some`, the scene must keep being presented even when nothing is redrawn.
@@ -5203,6 +5217,18 @@ impl Window {
         self.next_frame.cursor_styles.push(CursorStyleRequest {
             hitbox_id: Some(hitbox.id),
             style,
+            with_ctrl: false,
+        });
+    }
+
+    /// The cursor over `hitbox` while Ctrl is held, whatever lies in it, but for what one types in.
+    /// Nothing is drawn anew when the key goes down or up. Called during the paint phase.
+    pub fn set_cursor_style_with_ctrl(&mut self, style: CursorStyle, hitbox: &Hitbox) {
+        self.invalidator.debug_assert_paint();
+        self.next_frame.cursor_styles.push(CursorStyleRequest {
+            hitbox_id: Some(hitbox.id),
+            style,
+            with_ctrl: true,
         });
     }
 
@@ -5215,6 +5241,7 @@ impl Window {
         self.next_frame.cursor_styles.push(CursorStyleRequest {
             hitbox_id: None,
             style,
+            with_ctrl: false,
         })
     }
 
@@ -6971,6 +6998,7 @@ impl Window {
             PlatformInput::ModifiersChanged(modifiers_changed) => {
                 self.modifiers = modifiers_changed.modifiers;
                 self.capslock = modifiers_changed.capslock;
+                self.reset_cursor_style(cx);
                 PlatformInput::ModifiersChanged(modifiers_changed)
             }
             PlatformInput::Scroll(scroll_wheel) => {

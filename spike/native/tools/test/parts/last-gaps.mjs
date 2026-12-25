@@ -334,7 +334,61 @@ const rests = part('movement/rests', 480, 'With a window open and nothing moving
   finds.check('and nothing with all shut', shutNow.frames === 0, say(shutNow))
 })
 
+const hands = part('mouse-pointers/held', 150, 'With Ctrl held the mouse is a lens over a mod line of the price check, at once and only there; in a number box it stays the text pointer. In Craft the currency in your hand is the mouse, over the whole window, until you put it down.', 'How they look: a picture of the screen has no pointer in it.', async (p, finds, ctx) => {
+  const z = ctx.screen.dpi / 96, move = at => p.act(`move ${at.map(Math.round).join(' ')}`)
+  const shows = async (what, want) => {
+    let now = ''
+    const ok = await p.wait(async () => want.test(now = await p.act('pointer')), 1500)
+    finds.check(what, !!ok, `Windows shows "${now}", wanted ${want}`)
+  }
+  const lens = new RegExp(`^a lens ${Math.round(32 * z)}$`), gold = new RegExp(`^gold ${Math.round(32 * z)}$`), orb = /^an orb \d+$/
+  await p.item(ITEMS[ctx.game].ring)
+  await p.key('Ctrl+D')
+  if (!await p.wait(() => windowUp(p) && p.places('overlay').some(a => /^row-\d+$/.test(a[0])), 8000)) throw new NotReached(`no price check with mods: ${names(p)}`)
+  await sleep(500)
+  const lines = p.places('overlay').filter(a => /^row-\d+$/.test(a[0])), [name, [x, y, w, h]] = lines[0], words = [x + w / 2, y + Math.min(h / 2, 14 * z)]
+  await move(words)
+  await shows(`gold over a mod line (${name})`, gold)
+  await p.act('down Ctrl')
+  try {
+    await shows('a lens as soon as Ctrl is down, the mouse still', lens)
+    await move([x + 6 * z, words[1]])
+    await shows("and at the line's start", lens)
+    const box = p.places('overlay').find(a => /^min-\d+$/.test(a[0]))
+    if (box) { await move(middle(box[1])); await shows("Windows' text pointer in a number box", /^windows text$/) }
+    await move(middle(p.place('overlay', 'close')))
+    await shows('gold on the cross of the window', gold)
+    await move(words)
+    await shows('the lens again', lens)
+  } finally { await p.act('up Ctrl') }
+  await shows('gold again once it is let go', gold)
+  await shut(p)
+
+  await p.overlay(false)
+  await p.item(ITEMS[ctx.game].ring)
+  await p.key('Alt+C')
+  const craft = () => p.place('overlay', 'woke-craft'), of = n => craft() && p.inside('overlay', craft(), n)
+  if (!await p.wait(() => of('orb-chaos'), 10000)) throw new NotReached(`no Chaos Orb in Craft: ${names(p)}`)
+  await sleep(500)
+  await p.click(middle(of('orb-chaos')))
+  await p.wait(() => of('picked'), 3000)
+  await sleep(500)
+  await shows('the Chaos Orb is the mouse', orb)
+  const side = +(await p.act('pointer')).split(' ').at(-1)
+  finds.check('as big as today', Math.abs(side - 64 * z) < 2, `${side} pixels at ${Math.round(z * 100)} %`)
+  await move(middle(of('card')))
+  await shows('over the item', orb)
+  const [cx, cy, cw] = craft()
+  await move([cx + cw * 0.3, cy + 12 * z])
+  await shows("and on the window's title bar", orb)
+  await p.key('Escape')
+  await shows('Escape puts it down', /^(dark|gold) /)
+  finds.check('and Craft stays open', !!craft(), names(p))
+  await p.overlay(false)
+}, { covers: ['mouse-pointers'] })
+
 export default [
+  area('mouse-held', [hands]),
   area('movement', [movement], { env: { WOKE_SLOW_MOVES: String(SLOWER) } }),
   area('smooth-scrolling', [scrolling], { env: { WOKE_SLOW_MOVES: String(SLOWER) } }),
   area('movement-rests', [rests], { env: { WOKE_WAKES: '1' } }),

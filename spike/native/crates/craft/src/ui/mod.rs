@@ -29,6 +29,7 @@ use std::time::Duration;
 use woke_core::Game;
 use woke_feature::Handle;
 use woke_ui::parts::bits::{Spot, keys};
+use woke_ui::parts::item::{self, Named};
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::Popups;
 use woke_ui::parts::reach::typing;
@@ -300,14 +301,33 @@ impl CraftWindow {
             .child(div().flex().flex_1().min_h_0().child(picked::rail(u)).child(div().w(px(12.)).flex_none()).child(left).child(self.split(u)).child(right))
             .into_any_element()
     }
-    /// What the mouse holds, beside the arrow, and what was just used, going down on the item.
-    fn on_mouse(&self, b: &Bench) -> Vec<AnyElement> {
-        let from = self.room.get().origin;
-        let place = |at: Point<Pixels>| div().absolute().left(at.x - from.x + px(4.)).top(at.y - from.y + px(6.)).size(px(44.));
-        let held = b.action().filter(|_| b.held).map(|a| place(self.mouse).child(pic(&a.name, 44., '\u{f51e}')).into_any_element());
-        let used = self.slam.as_ref().map(|(name, at, n)| place(*at).child(pic(name, 44., '\u{f51e}')).with_animation(("slam", *n), Animation::new(Duration::from_millis(500)), |d, t| if t >= 1. { d.hidden() } else { d.opacity(1. - t * t).mt(px(18. * t)) }).into_any_element());
-        held.into_iter().chain(used).collect()
+    /// What the mouse holds is the mouse itself, once its picture is in: nothing is drawn as it moves. Until
+    /// then, or when it can't be one, it's drawn there. `drawn`: it is.
+    fn in_hand(&self, b: &Bench, w: &mut Window, cx: &mut App) -> (Option<AnyElement>, bool) {
+        let Some(a) = b.action().filter(|_| b.held) else { return (None, false) };
+        let picture = item::picture(&Named::new(a.name.to_string()));
+        let cursor = picture.and_then(|at| woke_ui::cursors::hold(&at, &woke_ui::widgets::pixels(&at, w, cx)?));
+        match cursor { Some(c) => (Some(c.into_any_element()), false), None => (Some(self.at_mouse(self.mouse, -18.).size(px(44.)).child(pic(&a.name, 44., '\u{f51e}')).into_any_element()), true) }
     }
+    fn at_mouse(&self, at: Point<Pixels>, by: f32) -> gpui::Div {
+        let from = self.room.get().origin;
+        div().absolute().left(at.x - from.x + px(by)).top(at.y - from.y + px(by))
+    }
+    /// What was just used, going down on the item.
+    fn used(&self) -> Option<AnyElement> {
+        let (name, at, n) = self.slam.as_ref()?;
+        let name = name.clone();
+        Some(self.at_mouse(*at, 4.4).with_animation(("slam", *n), Animation::new(Duration::from_millis(500)), move |d, t| {
+            let Some((scale, seen)) = slam_at(t) else { return d.hidden() };
+            let size = 44. * scale;
+            d.opacity(seen).child(div().absolute().left(px(-size / 2.)).top(px(-size / 2.)).size(px(size)).child(pic(&name, size, '\u{f51e}')))
+        }).into_any_element())
+    }
+}
+/// How big and how clear what was used is: today's `slam`, each stretch slow at first. None: it's over.
+fn slam_at(t: f32) -> Option<(f32, f32)> {
+    let slow = |x: f32| gpui::bezier(0.42, 0., 1., 1., x);
+    if t >= 1. { None } else if t < 0.7 { Some((1.5 - 0.95 * slow(t / 0.7), 1.)) } else { let k = slow((t - 0.7) / 0.3); Some((0.55 - 0.15 * k, 1. - k)) }
 }
 
 impl Body for CraftWindow {
@@ -364,6 +384,7 @@ impl Render for CraftWindow {
             }).into_any_element()
         };
         let held = u.b.held && u.b.pick.is_some();
+        let (in_hand, drawn) = self.in_hand(&u.b, w, cx);
         // The item's rows show none under what is held; what can be picked still does.
         if held { w.quiet_tooltips() }
         let picks = u.b.pick.is_some();
@@ -372,12 +393,12 @@ impl Render for CraftWindow {
         // A material's tooltip has what it does for this item first.
         let page = woke_ui::parts::item::on_gear(&class, || self.page(&u, w, cx));
         root.child(page)
-            .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| { this.mouse = e.position; if held { cx.notify() } }))
+            .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| { this.mouse = e.position; if drawn { cx.notify() } }))
             // Anywhere on the window it lets go. With empty hands the click is the window's own.
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, w, cx| if picks && !typing(w) { cx.stop_propagation(); this.feature.act(Do::LetGo) }))
             .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.feature.act(Do::Step(-1)) }))
             .on_mouse_down(MouseButton::Navigate(NavigationDirection::Forward), cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.feature.act(Do::Step(1)) }))
-            .children(self.on_mouse(&u.b)).into_any_element()
+            .children(in_hand).children(self.used()).into_any_element()
     }
 }
 /// A box on the right: its head stays, what is in it scrolls.

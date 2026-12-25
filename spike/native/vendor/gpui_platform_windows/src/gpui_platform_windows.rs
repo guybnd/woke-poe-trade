@@ -37,7 +37,7 @@ pub(crate) use vsync::*;
 pub(crate) use window::*;
 pub(crate) use wrapper::*;
 
-pub use cursors::{CursorPicture, DrawCursor, cursor_for, draw_cursors};
+pub use cursors::{CursorPicture, DrawCursor, WhichCursor, cursor_for, draw_cursors};
 pub use events::{key_told, keys_let_go, with_keys_as_held};
 pub use platform::WindowsPlatform;
 

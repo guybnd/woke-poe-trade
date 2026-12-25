@@ -254,6 +254,7 @@ impl Panel {
             .child(div().flex_1().flex().when(tier, |d| d.pl(px(4.)).pr(px(6.)).child(self.tier_mark(f, fact, cx))))
             .child(div().flex().min_w_0().items_center().gap(px(6.)).child(words).children(self.quality_tag(f, fact, cx)))
             .child(div().flex_1())
+            .child(woke_ui::cursors::lens_with_ctrl())
             .into_any_element()
     }
 
@@ -300,6 +301,7 @@ impl Panel {
                 .child(match bar { Some(bar) => bar, None => div().flex_1().into_any_element() }).children(pick)))
             .children(f.reminder_text.as_ref().map(|t| div().placed("reminder").ml(px(20.)).body(MD).italic().text_color(DIM).truncate().tooltip(tip(t.clone())).child(t.clone())))
             .children(past.map(|t| div().ml(px(20.)).body(MD).text_color(MAGIC).child(t)))
+            .child(woke_ui::cursors::lens_with_ctrl())
             .into_any_element()
     }
 
