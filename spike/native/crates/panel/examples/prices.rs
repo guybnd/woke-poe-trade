@@ -821,7 +821,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("odd-unknown", false, magic.into(), Site::Empty, "Covens", &[]), ("odd-unreadable", true, "Not an item at all\r\nJust some words\r\n".into(), Site::Empty, "Forbidden Rites", &[]),
         // The first lines, with the loot filter's word on the item.
         ("top-unique-poe2", true, FORMATION.into(), Site::Runes, "Forbidden Rites", &[]), ("top-ring-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &[]),
-        ("top-ring-near-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &["near"]), ("top-own-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["scope"]),
+        ("top-ring-near-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &["near"]), ("top-ring-value-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &["value"]), ("top-own-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["scope"]),
         ("top-6l", false, one.item("rare-body-armour-tiers"), Site::Listed, "Covens", &[]), ("top-6l-top", false, one.item("rare-body-armour-tiers"), Site::Listed, "Covens", &["top"]),
         ("top-6l-own", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["scope"]), ("top-6l-base", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["scope", "scope"]),
         ("top-jack", false, one.item("unique-carcass-jack-6l"), Site::Listed, "Covens", &[]), ("top-colours", false, one.item("unique-carcass-jack-6l"), Site::Listed, "Covens", &["colours"]),

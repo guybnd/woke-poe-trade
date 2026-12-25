@@ -290,14 +290,13 @@ impl Panel {
         })).into_any_element())
     }
 
-    /// The buttons there are to set every ticked mod, in both games. By value goes by a
-    /// list of what PoE 1's mods are worth, so PoE 2 has none until it has its own.
+    /// The buttons there are to set every ticked mod, in both games.
     pub(crate) fn roll_words(&self) -> Vec<&'static str> {
         let stats = self.stats();
         // The base search is one already.
         let base = self.presets.active != BASE_ITEM && !self.item.is_unidentified && woke_net::prices::lookup::is_valuable_base(&self.item);
         if !base && !rolls::can_use_presets(stats) { return vec![] }
-        [(BASE, base), (ANY, true), (NEAR, true), (TOP, rolls::can_use_top(stats)), (BY_VALUE, self.has_worth())].into_iter().filter(|w| w.1).map(|w| w.0).collect()
+        [(BASE, base), (ANY, true), (NEAR, true), (TOP, rolls::can_use_top(stats)), (BY_VALUE, self.has_worth() || self.wanted_mods().is_some())].into_iter().filter(|w| w.1).map(|w| w.0).collect()
     }
     /// The one that is on.
     pub(crate) fn roll_now(&self) -> Option<&'static str> {
@@ -314,7 +313,8 @@ impl Panel {
                 ANY => "Any roll of each ticked mod. Runs the search.",
                 NEAR => "Close to this item's rolls (map stats: this roll or better). Runs the search.",
                 TOP => "The best quarter of each ticked mod's range. Runs the search.",
-                _ => super::worth::BY_VALUE,
+                _ if self.has_worth() => super::worth::BY_VALUE,
+                _ => super::worth::BY_WANTED,
             };
             segment(word, now == Some(word), on_edge).when(word == BY_VALUE, |d| d.gap(px(4.)).child(div().font_family(NUM).child("\u{2248}"))).tooltip(tip(help))
                 .on_click(cx.listener(move |this, _, _, cx| match word {
