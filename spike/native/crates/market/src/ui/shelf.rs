@@ -35,8 +35,6 @@ pub(super) struct Else { list: Same<List>, groups: Same<Vec<Group>>, extras: Sam
 
 const NO_LINE: &str = "No saved price from the start of this range: the app wasn't running then, or the item is new.";
 const NO_DAYS: &str = "poe.ninja has too few prices for this item.";
-/// A category's words as its group writes them.
-
 /// The range's words, as its button and the column's head say them.
 fn range_title(r: Range) -> String { format!("{}: {}", r.long(), if r.saved() { "from the prices this app saved" } else { "from poe.ninja's daily prices" }) }
 fn head_title(r: Range) -> String {
