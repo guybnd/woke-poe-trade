@@ -170,7 +170,7 @@ const eye = part('poe-1-tool-windows', 120, "Watcher's Eye finder: an aura is fo
   finds.check('a click ticks a mod, which is kept', await kept(p, s, EYE, w => picks(w).length === 1), show(picks(keptOf(s, EYE))))
   // The mouse is on that row since the click, so its tooltip may be up already.
   await to(p, await spot(p, () => win(p, EYE), `line-${one}`))
-  finds.check('its line has a tooltip', await p.wait(() => p.places(O, 'words').some(a => /^Rolls \d/.test(a[0])), 3000), names(p))
+  finds.check('its line has a tooltip', await p.wait(() => p.places(O, 'words').some(a => /^Watcher's Eye · /.test(a[0])), 3000), names(p))
   await p.keep('watchers-eye')
   await write(p, EYE, `least-${one}-box`, '50')
   await p.key('Enter')

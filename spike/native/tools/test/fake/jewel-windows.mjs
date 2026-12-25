@@ -108,7 +108,7 @@ export default ({ game, how, say }) => {
     heard (what, rest) {
       if (what === 'move' || what === 'click') mouse = rest.split(' ').map(Number)
       draw()
-      if (what === 'move') tip = on('Forbidden Flame-N0') ? 'Forbidden Flame' : on(`line-${MODS[0]}`) ? 'Rolls 40 to 60.' : null
+      if (what === 'move') tip = on('Forbidden Flame-N0') ? 'Forbidden Flame' : on(`line-${MODS[0]}`) ? "Watcher's Eye · Hatred" : null
       if (what === 'click') click()
       if (what === 'type') typed += rest
       if (what === 'key') {
