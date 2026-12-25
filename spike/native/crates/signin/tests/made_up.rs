@@ -24,6 +24,8 @@ fn stash_sync_runs_and_leaves_price_checks_their_room() {
     std::fs::create_dir_all(kept.join("apt-data")).unwrap();
     std::fs::write(kept.join("apt-data/woke-app.json"), json!({ "stashReader": true, "stashReaderChosen": true, "stashSignedIn": true, "poe2StashSync": true, "poe2StashExclude": [], "poe2StashExcludeChosen": true }).to_string()).unwrap();
     let web: Arc<dyn woke_net::http::Transport> = Arc::new(Saved::at(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../testing/fixtures")));
+    // The price lists the app reads at its start: they take nothing from the trade site's allowance.
+    for _ in 0..5 { let _ = web.send(&woke_net::http::Request { host: "poe.ninja".into(), path: "/poe2/api/economy/exchange/current/overview?type=Runes".into(), body: None, headers: vec![], stay: false }); }
     let login = Signin::new(Parts { disk: Disk::on(kept.clone(), STAND_IN, rig::FILES), open: None, main: web.clone(), probe: web, times: Times::default(), hear: Box::new(|_| ()) }).made_up("MadeUp#0001");
     let back = Arc::new(Background::new(kept, Game::Poe2, Arc::new(|_: &str, _: Value| ())).signed(Signed { transport: login.transport(), login: Arc::new(login.clone()), clock: Arc::new(PcClock) }));
     login.follow(&back);

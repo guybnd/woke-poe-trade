@@ -131,6 +131,10 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
         line(div()).justify_between().gap(px(12.)).child(toggle("listed-auto", s.set["listedAuto"] != false, "Auto-refresh in hideout · every 30 min", on(move |on: bool, _: &mut Window, _: &mut App| f.set("listedAuto", on)))
             .tooltip(tip("One trade search on your account when you enter your hideout, at most every 30 min, after your first Refresh. Never while AFK."))).child(since("Read", "Not read yet"))
     }.into_any_element()];
+    // In PoE 2 they come with the sync of your public tabs.
+    let (cue, what) = if poe2 { (cue("cue-listed", '\u{f0ac}', "Public tabs", "Read from the trade site: only public tabs, synced hourly", None), "Public tabs") }
+        else { (cue("cue-listed", '\u{f05a}', "As of your last read", "Listings show as of your last read; sold items drop off by themselves", None), "Listings") };
+    let foot = foot(vec![cue.into_any_element()], read_age(ui, what, read, s.reading_listed || running)).into_any_element();
     if !known {
         all.push(if s.reading_listed || running { progress(if poe2 { "Reading your public tabs" } else { "Reading your Faustus listings" }, None, None, false) } else {
             let cools = poe2 && s.sync.as_ref().and_then(|x| x.status.next_sync_at).is_some_and(|n| n > ui.now);
@@ -138,6 +142,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             let b = button(id).gap(px(5.)).child(icon('\u{f2f1}', XS)).child(label).tooltip(tip(says)).when(cools, |d| d.opacity(0.5)).when(!cools, |d| d.on_click(ui.tells(move || if poe2 { Do::ReadStash } else { Do::ReadListed })));
             empty_with(Some(sign('\u{f54e}')), if poe2 { "Your priced items show here after a sync" } else { "Your Faustus listings show here after a read" }, vec![b.into_any_element()])
         }.into_any_element());
+        all.extend([div().flex_1().into_any_element(), foot]);
         return all;
     }
 
@@ -209,8 +214,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
         all.push(div().flex_none().child(key_line(false)).into_any_element());
         if s.listed.more { all.push(div().flex_none().px(px(PAD)).py(px(4.)).num(XS).text_color(DIM).child("Shows your newest 100 listings.").into_any_element()) }
     }
-    let cue = cue("cue-listed", '\u{f05a}', "As of your last read", "Listings show as of your last read; sold items drop off by themselves", None);
-    all.push(foot(vec![cue.into_any_element()], read_age(ui, "Listings", read, s.reading_listed || running)).into_any_element());
+    all.push(foot);
     all
 }
 
@@ -257,8 +261,8 @@ fn cheapest(ui: &Ui, l: &Sale, group: &SharedString) -> AnyElement {
     let look = |b: Stateful<gpui::Div>| b.h(px(18.)).px(px(6.)).when_some(ink, |d, c| d.text_color(c)).map(|d| match check { Some(c) => d.child(window_price(&check_text(c, l.stack, price), 11.5, ui.poe2)), None => d });
     let ask = { let id = l.id.clone(); move || ui.tells({ let id = id.clone(); move || Do::Check(id.clone()) }) };
     if can_reprice(l) {
-        let text = text_of(l);
-        let opens = ui.does(move |v, at: gpui::Point<gpui::Pixels>, w, cx| if !item::check(&text, at, w, cx) {
+        let (text, id) = (text_of(l), l.id.clone());
+        let opens = ui.does(move |v, at: gpui::Point<gpui::Pixels>, w, cx| if !item::check(&text, Some(&id), at, w, cx) {
             cx.emit(Say::Note(if v.at.poe2 { "Can't price check this one by name: price check it from your stash in game" } else { "Can't price check this one by name: Ctrl+D it at Faustus in game" }.into(), None))
         });
         let says = title.map_or("Price check this listing with its own mods: tune the filters, then set a new price at the foot".into(), |t| format!("{t}\nClick to price check it again"));

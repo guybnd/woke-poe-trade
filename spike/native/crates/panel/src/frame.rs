@@ -3,7 +3,7 @@
 //! and the trade allowance bar's place.
 use woke_ui::places::Placed as _;
 use super::PanelEvent;
-use super::allowance::{Meter, bar as allowance_bar};
+use super::allowance::{Meter, Metered, bar as allowance_bar};
 use gpui::{
     AnyElement, Bounds, Context, CursorStyle, Div, EventEmitter, MouseButton, MouseDownEvent, PathBuilder, Pixels, Point, Rgba, ScrollHandle, SharedString, TextRun, Window,
     anchored, bounds, canvas, deferred, div, point, prelude::*, px, relative, size,
@@ -112,13 +112,11 @@ impl Frame {
 }
 
 /// What both kinds of window have: a price check, and a check that isn't one.
-pub(crate) trait Framed: Render + EventEmitter<PanelEvent> + Sized {
+pub(crate) trait Framed: Metered + EventEmitter<PanelEvent> {
     fn frame(&mut self) -> &mut Frame;
     fn pinned(&self) -> bool;
     /// The league's full name; empty without one.
     fn league(&self) -> String;
-    /// A short note at its foot, with a way back.
-    fn told(&mut self, words: &'static str, undo: super::ties::Undo, cx: &mut Context<Self>);
 }
 
 pub(crate) fn text_width(text: &str, size: Pixels, window: &Window) -> f32 {
@@ -150,7 +148,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let (pinned, league) = (this.pinned(), this.league());
     let banners = banner(this.frame(), cx);
     let update = this.frame().update.as_ref().map(|(there, then)| note_box(WARN, '\u{f06a}', div().flex().flex_wrap().gap_x(px(4.)).child(there.clone()).child(div().text_color(DIM).child(then.clone())), vec![]).mx(px(16.)).mt(px(8.)));
-    let allowance = allowance_bar(this.frame(), cx);
+    let allowance = allowance_bar(this, cx);
     let menus = [look_menu(this.frame(), cx), league_menu(this.frame(), &league, cx)];
     let f = this.frame();
     let (set, moved, open, has_leagues) = (f.look(), f.moved, f.open, !f.leagues.is_empty());

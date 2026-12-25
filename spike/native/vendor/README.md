@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus twelve changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus thirteen changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -78,17 +78,21 @@ then leaves a key down in ours that was let go in the game (Shift + Space, which
 The next Escape was then Shift + Escape and shut nothing. The record is put right when a window comes to the front and at each key
 pressed (`gpui_platform_windows/src/held.rs`); `crates/ui/tests/held.rs` proves the rule. Apply it after `idle.patch`.
 
-The tenth is `bars.patch`: inside `with_scroll_bars` everything that scrolls down gets a bar, drawn as
+The tenth is `key-told.patch`: `gpui_platform_windows::key_told` says which key a key event is about, by
+Windows' number. A keystroke has only what it types: ";" for "Semicolon", "!" for "Shift + 1", "4" for both keys
+with a 4. `key_now` in `crates/app/src/platform.rs` names it as the settings do. Apply it after `keys-let-go.patch`.
+
+The eleventh is `bars.patch`: inside `with_scroll_bars` everything that scrolls down gets a bar, drawn as
 the caller says, and its children have that much less room, as with the web's `overflow: auto`
 (`gpui/src/bars.rs`). A tool's window draws the game's bar with it (`look::panel` in `crates/ui/src/look.rs`).
 A child that only covers its box no longer counts as something to scroll: with padding it left the box
 scrollable by the padding. A `list` keeps what it knew of its rows' heights when its width changes.
 `crates/ui/tests/table.rs` and `bars.rs` prove it. Apply it after `faults.patch` and `zoom.patch`.
 
-The eleventh is `letters.patch`: `FontFeatures::with_letter_spacing(em)`, the web's `letter-spacing`, for
+The twelfth is `letters.patch`: `FontFeatures::with_letter_spacing(em)`, the web's `letter-spacing`, for
 which GPUI has no word (`space_letters` in `gpui/src/text_system/line_layout.rs`). Ligatures are off with it.
 Apply it after `zoom.patch`.
 
-The twelfth is `sheer.patch`: in a part whose colours let more through than usual ("Panel opacity") a box's
+The thirteenth is `sheer.patch`: in a part whose colours let more through than usual ("Panel opacity") a box's
 shadow stays outside the box, as with the web, and what is painted can be made fainter (`Window::faded`).
 Apply it after `bars.patch`, whose `floats` it holds as well.

@@ -377,7 +377,7 @@ fn lend(shop: &Shop, kept: &Path, cx: &mut App) {
         fn menu_known(&self, _: &mut App) {}
         fn wiki(&self, _: &str, _: &mut App) {}
         fn lookup(&self, _: &'static str, _: &str, _: &mut App) {}
-        fn check(&self, _: woke_core::ParsedItem, _: gpui::Point<gpui::Pixels>, _: &mut App) {}
+        fn check(&self, _: woke_core::ParsedItem, _: Option<String>, _: gpui::Point<gpui::Pixels>, _: &mut App) {}
         fn trade(&self, _: &str, _: &mut App) {}
         fn watch(&self, _: &str, _: &str, _: &str, _: bool, _: &mut App) -> woke_panel::ties::Undo { std::rc::Rc::new(|_| {}) }
     }
@@ -386,6 +386,79 @@ fn lend(shop: &Shop, kept: &Path, cx: &mut App) {
     let market = shop.market(Site::Listed);
     let sources = Sources { history: History::new(&market.client, kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances: None, league_start: None, leagues: Arc::from([]) };
     cx.set_global(woke_panel::ties::Ties { market: Some(market), sources: Some(sources), kit: Some(Arc::new(kit)), menu: Some(std::rc::Rc::new(Menu)), stash: Some(Arc::new(woke_panel::ties::Stash::new(|_| Some(serde_json::json!({ "tabs": [{ "items": [{ "name": "", "typeLine": "Deafening Essence of Greed", "stack": 34 }, { "name": "", "typeLine": "Iron Rune", "stack": 1200 }] }] }))))), files: Some(own_files(shop.now)), bosses: Default::default() });
+}
+
+/// `prices <out folder> roll`: the held search's price when it changes, in both
+/// games. When it can be read, against one that doesn't move, and what a drawing costs.
+async fn rolls(shops: &[Arc<Shop>; 2], win: AnyWindowHandle, out: &Path, cx: &mut AsyncApp) {
+    use std::time::Instant;
+    let own = |name: &str| format!("Item Class: Stackable Currency\r\nRarity: Currency\r\n{name}\r\n--------\r\nStack Size: 12/20\r\n--------\r\nx");
+    let mid = |mut v: Vec<f64>| { v.sort_by(f64::total_cmp); v[v.len() / 2] };
+    let draw = |w: &mut Window, cx: &mut App| { let t = Instant::now(); w.refresh(); w.draw(cx).clear(cx); t.elapsed().as_secs_f64() * 1000. };
+    // How far two pictures are apart, in all.
+    let apart = |a: &[u8], b: &[u8]| a.iter().zip(b).map(|(a, b)| a.abs_diff(*b) as f64).sum::<f64>();
+    for (game, shop, name) in [("poe1", &shops[0], "Orb of Annulment"), ("poe2", &shops[1], "Orb of Alchemy")] {
+        let about = shop.about(Site::Empty, &own(name));
+        let first = about.unit;
+        // A new one each time: its first drawing.
+        let fresh = |moves: bool, cx: &mut AsyncApp| win.update(cx, |view, w, cx| {
+            cx.set_reduce_motion(!moves);
+            w.resize(size(px(woke_panel::WIDTH), px(200.)));
+            let v = cx.new(|_| NinjaVerdict::new(about.clone(), None, 12., true));
+            view.downcast::<Stage>().unwrap().update(cx, |st, cx| { (st.parts, st.inside) = (vec![Part::View(v.clone().into())], true); cx.notify() });
+            (v, draw(w, cx))
+        }).unwrap();
+        let shot = |cx: &mut AsyncApp| win.update(cx, |_, w, _| w.render_to_image()).unwrap().unwrap();
+        // Its pictures and letters are read once.
+        for _ in 0..10 { fresh(false, cx); cx.background_executor().timer(Duration::from_millis(60)).await }
+        let (_, _) = fresh(false, cx);
+        let still = shot(cx);
+        let (v, _) = fresh(true, cx);
+        assert!(shot(cx).as_raw() == still.as_raw(), "{game}: the first picture has the whole price in place");
+        // The same price again stays put.
+        win.update(cx, |_, w, cx| draw(w, cx)).unwrap();
+        assert!(shot(cx).as_raw() == still.as_raw(), "{game}: a drawing with the same price moves nothing");
+        still.save(out.join(format!("roll-before-{game}.png"))).unwrap();
+
+        let other = if first == PriceUnit::Divine { PriceUnit::Exalt } else { PriceUnit::Divine };
+        let (off, _) = fresh(false, cx);
+        win.update(cx, |_, w, cx| { off.update(cx, |v, cx| v.set_unit(other, cx)); draw(w, cx) }).unwrap();
+        let end = shot(cx);
+        assert!(end.as_raw() != still.as_raw(), "{game}: another price");
+        end.save(out.join(format!("roll-after-{game}.png"))).unwrap();
+        let whole = apart(end.as_raw(), still.as_raw());
+        let mut said = vec![];
+        for ms in [0u64, 16, 33, 50, 67, 83, 100, 133, 167, 230] {
+            let (v, _) = fresh(true, cx);
+            let at = win.update(cx, |_, w, cx| {
+                v.update(cx, |v, cx| v.set_unit(other, cx));
+                draw(w, cx);
+                let from = Instant::now();
+                std::thread::sleep(Duration::from_millis(ms));
+                let at = from.elapsed().as_secs_f64() * 1000.;
+                draw(w, cx);
+                at
+            }).unwrap();
+            let now = shot(cx);
+            if [33, 67].contains(&ms) { now.save(out.join(format!("roll-{ms}-{game}.png"))).unwrap() }
+            said.push(format!("{at:.0} ms {:.0}%", apart(now.as_raw(), end.as_raw()) / whole * 100.));
+            if ms == 230 { assert!(now.as_raw() == end.as_raw(), "{game}: it ends in place") }
+        }
+        println!("{game}: still to go, of old to new: {}", said.join(", "));
+        drop(v);
+
+        // What drawing costs: the first, one at rest, and one on the way.
+        let mut costs = [vec![], vec![], vec![], vec![]];
+        for _ in 0..80 {
+            costs[0].push(fresh(false, cx).1);
+            let (v, t) = fresh(true, cx);
+            costs[1].push(t);
+            costs[2].push(win.update(cx, |_, w, cx| draw(w, cx)).unwrap());
+            costs[3].push(win.update(cx, |_, w, cx| { v.update(cx, |v, cx| v.set_unit(other, cx)); draw(w, cx); draw(w, cx) }).unwrap());
+        }
+        let [off, on, rest, going] = costs.map(mid);
+        println!("{game}: first drawing {on:.2} ms, with animations off {off:.2}; at rest {rest:.2}, on the way {going:.2}");
+    }
 }
 
 type Made = (Vec<Part>, bool);
@@ -405,6 +478,7 @@ fn main() {
     woke_panel::item_tip::set_data_root(public.clone());
     let one = Arc::new(Shop::new(&public, &fixtures, &kept, false));
     let two = Arc::new(Shop::new(&public, &fixtures, &kept, true));
+    let rolling = [one.clone(), two.clone()];
     let shots = shots(one, two, kept);
     let full = size(px(1620.), px(900.));
     let icons = fixtures.join("icons");
@@ -417,6 +491,7 @@ fn main() {
         }, |_, cx| cx.new(|_| Stage { parts: vec![], inside: true }));
         cx.spawn(async move |cx| {
             let win: AnyWindowHandle = opening.await.unwrap().into();
+            if only == "roll" { rolls(&rolling, win, &out, cx).await; cx.update(done); return }
             for shot in shots.iter().filter(|s| s.name.contains(&only)) {
                 let s = size(px(shot.size.0), px(shot.size.1));
                 win.update(cx, |view, w, cx| {

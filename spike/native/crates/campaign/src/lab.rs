@@ -53,5 +53,12 @@ pub fn stale(picture: &str, now: i64) -> Option<&str> {
     let date = (0..b.len().saturating_sub(9)).find(|i| b[*i..i + 10].iter().enumerate().all(|(k, c)| if k == 4 || k == 7 { *c == b'-' } else { c.is_ascii_digit() })).map(|i| &picture[i..i + 10])?;
     (date < utc_date(now as f64).as_str()).then_some(date)
 }
+/// The picture's name says that it is another lab's.
+pub fn of_another(picture: &str, lab: Lab) -> bool {
+    let name = picture.rsplit('/').next().unwrap_or("").to_ascii_lowercase();
+    !name.contains(lab.id()) && LABS.into_iter().any(|l| name.contains(l.id()))
+}
+/// On poelab's page: the address of the layout's picture (today's FIND_LAYOUT_JS).
+pub const FIND_LAYOUT: &str = "(() => { const pick = document.getElementById('notesImg') || Array.from(document.images).find(i => /labfiles/i.test(i.src)); return pick ? pick.src : null })()";
 /// Labs change at midnight UTC.
 pub fn until_reset(now: i64) -> i64 { 86_400_000 - now.rem_euclid(86_400_000) }

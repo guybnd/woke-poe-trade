@@ -23,8 +23,9 @@ pub trait MenuTies {
     /// Ctrl + Space's own keys, "" for none. None: it's switched off.
     fn search_keys(&self) -> Option<String>;
     fn search(&self, name: &str, cx: &mut App);
-    /// The price check of an item that is in no check yet. `at`: where the mouse is, in the window's own pixels.
-    fn check(&self, item: ParsedItem, at: Point<Pixels>, cx: &mut App);
+    /// The price check of an item that is in no check yet. `listing`: which of your listings it is.
+    /// `at`: where the mouse is, in the window's own pixels.
+    fn check(&self, item: ParsedItem, listing: Option<String>, at: Point<Pixels>, cx: &mut App);
     /// A page of the trade site.
     fn trade(&self, url: &str, cx: &mut App);
     /// The wiki's page in Item info. `plate`: the item's text down to its name.

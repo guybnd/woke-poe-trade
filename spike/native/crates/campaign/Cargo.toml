@@ -25,6 +25,7 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 flate2 = "1"
+woke-pages = { path = "../pages" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 image = "0.25"

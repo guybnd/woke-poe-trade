@@ -29,7 +29,7 @@ const MOVED: f64 = 0.02;
 pub struct Row { pub l: Line, pub day: Option<f64>, pub week: Option<f64>, pub own: Option<(Arc<Vec<Held>>, usize)> }
 impl Row {
     /// Made as the row is drawn: there can be thousands.
-    fn whole(&self) -> Option<Whole> { let (all, at) = self.own.as_ref()?; match Known::of(&all.get(*at)?.sale, true) { Known::Own(o) => Some(o), Known::Name(_) => None } }
+    fn whole(&self) -> Option<Whole> { let (all, at) = self.own.as_ref()?; match Known::of(&all.get(*at)?.sale, true) { Known::Own(o, _) => Some(o), Known::Name(_) => None } }
     pub fn of(l: &Line) -> Row {
         // Your own price doesn't move with poe.ninja's, and one that is held doesn't either.
         let g = l.graph.as_deref().filter(|_| !l.mine && l.held.is_none()).unwrap_or(&[]);
@@ -195,11 +195,11 @@ pub fn key(v: &mut NetWorthWindow, k: &str, rows: &[Row], w: &mut Window, cx: &m
 }
 
 /// One held item outside the list: what came or went, what moved in price.
-pub struct Hold<'a> { pub id: SharedString, pub key: &'a str, pub icon: &'a str, pub name: &'a str, pub text: String, /** Its line, while it's held. */ pub held: Option<&'a Line>, pub prefs: &'a Arc<Prefs>, pub title: String }
+pub struct Hold<'a> { pub id: SharedString, pub key: &'a str, pub icon: &'a str, pub name: &'a str, pub text: String, /** Its line, while it's held. */ pub held: Option<&'a Line>, /** Else one you hold under the same name. */ pub like: Option<&'a Line>, pub prefs: &'a Arc<Prefs>, pub title: String }
 pub fn hold_line(ui: &Ui, h: Hold, value: impl IntoElement, edit: Option<&(SharedString, Entity<Field>, bool)>, w: &mut Window, cx: &mut App) -> AnyElement {
     let out = h.prefs.ignored.contains(h.key);
     let p = Profit::priced(out, h.held.is_some_and(|l| l.mine));
-    let of = match h.held { Some(l) => named(&l.tip, l.frame, l.variant.as_ref()), None => named(words::plain_name(h.name), -1, None) };
+    let of = match h.held.or(h.like) { Some(l) => named(&l.tip, l.frame, l.variant.as_ref()), None => named(words::plain_name(h.name), -1, None) };
     let at = match h.held { Some(l) => priced(h.id.clone(), l, false, true), None => Priced { id: h.id.clone(), key: h.key.into(), chaos: None, mine: false, div: false, keeps: true } };
     let act = acts(ui, at, h.name);
     let end = edit_box(ui, edit, &h.id).unwrap_or_else(|| p.number("price", value, &act).when(!h.title.is_empty(), |d| d.tooltip(tip(h.title.clone()))).into_any_element());

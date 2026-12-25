@@ -23,6 +23,7 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 [dev-dependencies]
 regex = "1"
 woke-mechanics = { path = "../mechanics" }
+woke-atlas = { path = "../atlas" }
 woke-builds = { path = "../builds" }
 woke-pob = { path = "../pob" }
 woke-regex-library = { path = "../regex-library" }

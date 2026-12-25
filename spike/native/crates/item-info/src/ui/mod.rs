@@ -72,7 +72,8 @@ impl ItemInfoWindow {
     fn typed_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
         let (k, m) = (&e.keystroke, e.keystroke.modifiers);
         if m.platform { return false }
-        let key: String = [(m.control, "Ctrl + "), (m.shift, "Shift + "), (m.alt, "Alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([k.key.as_str()]).collect();
+        let typed = || [(m.control, "Ctrl + "), (m.shift, "Shift + "), (m.alt, "Alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([k.key.as_str()]).collect::<String>();
+        let key = woke_ui::parts::hotkey::name(k).unwrap_or_else(typed);
         self.pressed(&key, e.is_held, cx)
     }
     /// The page, in the player's own browser. The overlay's window is done with it.

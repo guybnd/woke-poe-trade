@@ -8,7 +8,7 @@ import { playPart } from './fake/pc.mjs'
 const app = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake/ctrl-space.mjs')
 const WRONG = {
   '': [['stuck', /Escape shuts it/], ['leaks', /got none of it/], ['keeps-keys', /after Escape the game is in front/], ['keeps-words', /opened again it is empty/], ['key-stuck', /the same key shuts it/]],
-  '/keys': [['dead-arrows', /Down shows the next one/], ['dead-kinds', /shows one kind/], ['dead-clicks', /a click picks a row/]],
+  '/keys': [['dead-arrows', /Down shows the next one/], ['dead-kinds', /shows one kind/], ['dead-clicks', /a click picks a row/], ['to-the-front', /the keyboard is still in the box/]],
   '/answers': [['bad-sum', /a sum has its answer/], ['no-amount', /has a number/]],
   '/over': [['both-seen', /only the search is seen/], ['no-pin', /pinned check is there again/], ['loses-letters', /all four letters/]],
   '/recent': [['forgets', /after a restart too/], ['no-delete', /Delete takes it out/]],

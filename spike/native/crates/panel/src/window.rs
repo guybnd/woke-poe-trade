@@ -1,5 +1,6 @@
 //! The price check in its window: what is in it, top to bottom.
 use woke_ui::places::Placed as _;
+use super::allowance::{Meter, Metered};
 use super::frame::{Frame, Framed, note_box, plaque_left, shell};
 use super::{Escape, Panel};
 use gpui::{AnyElement, Context, MouseButton, Window, div, prelude::*, px};
@@ -10,6 +11,11 @@ impl Framed for Panel {
     fn frame(&mut self) -> &mut Frame { &mut self.frame }
     fn pinned(&self) -> bool { self.pinned }
     fn league(&self) -> String { self.title.clone() }
+}
+impl Metered for Panel {
+    fn meter(&mut self) -> &mut Meter { &mut self.frame.meter }
+    fn client(&self) -> Option<woke_net::Client> { self.frame.client.clone() }
+    fn poe2(&self) -> bool { self.frame.is_poe2() }
     fn told(&mut self, words: &'static str, undo: super::ties::Undo, cx: &mut Context<Self>) { self.say_with(words, Some(undo), cx) }
 }
 

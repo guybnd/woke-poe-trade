@@ -72,7 +72,9 @@ impl Overlay {
             PlayEvent::Keyboard(Some(area)) => platform::ask_keyboard(*area),
             PlayEvent::Keyboard(None) => platform::give_back_keyboard(),
             PlayEvent::Filter(what, arg) => self.filter_from_play(what, arg, window, cx),
-            PlayEvent::Where(all) => if self.log { println!("dock where {all}") },
+            PlayEvent::Where(all) => if self.log { woke_ui::places::dock(all.clone()) },
+            // Drawn again, the pages in windows make room for it.
+            PlayEvent::Front => {}
             PlayEvent::Areas(areas) => {
                 let areas: Vec<HitArea> = areas.iter().map(|a| HitArea { id: a.id, rect: Rect { x: a.rect.origin.x.0, y: a.rect.origin.y.0, w: a.rect.size.width.0, h: a.rect.size.height.0 }, takes: a.takes }).collect();
                 self.icon_areas(areas);

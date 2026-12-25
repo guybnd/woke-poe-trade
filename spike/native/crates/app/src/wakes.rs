@@ -8,11 +8,7 @@ use std::time::{Duration, Instant};
 /// said once a run, counted or not.
 fn tell_missed() {
     static TOLD: std::sync::Once = std::sync::Once::new();
-    gpui::wakes::on_missed_frame(|| TOLD.call_once(|| say("fault: a window needed a frame that nobody asked for")));
-}
-fn say(line: &str) {
-    crate::faults::note(line);
-    println!("{line}");
+    gpui::wakes::on_missed_frame(|| TOLD.call_once(|| crate::faults::note("fault: a window needed a frame that nobody asked for")));
 }
 
 pub fn follow() {
@@ -29,7 +25,7 @@ pub fn follow() {
             std::thread::sleep(each);
             let (now, now_threads, to) = (crate::memory::busy(), crate::threads::of(std::process::id()), (Instant::now(), clock()));
             let per_ms = to.1.wrapping_sub(from.1) as f64 / (to.0 - from.0).as_secs_f64() / 1000.;
-            say(&line(each, &spent(&before, &now, per_ms), &crate::threads::busiest(&threads, &now_threads, per_ms), &[gpui::wakes::take(), woke_base::wakes::take()].concat()));
+            crate::faults::note(&line(each, &spent(&before, &now, per_ms), &crate::threads::busiest(&threads, &now_threads, per_ms), &[gpui::wakes::take(), woke_base::wakes::take()].concat()));
             (before, threads, from) = (now, now_threads, to);
         }
     });

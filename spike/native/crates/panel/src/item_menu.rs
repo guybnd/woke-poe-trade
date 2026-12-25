@@ -242,7 +242,7 @@ impl Names {
         let book = market.prices.book();
         // A unique's price by name alone would be a guess at its roll.
         let rolls = variant.is_none() && ns == "UNIQUE" && woke_net::prices::variable::is_variable(&of.name, self.data.is_poe2());
-        let row = if rolls { None } else if variant.is_some() { book.find(&Query::new(ns, &of.name, variant)).map(|f| f.row) } else { book.by_name(ns, &of.name) };
+        let row = if rolls || of.unpriced { None } else if variant.is_some() { book.find(&Query::new(ns, &of.name, variant)).map(|f| f.row) } else { book.by_name(ns, &of.name) };
         e.says = row.map(|r| book.rates(t.kit.as_ref().map(|k| k.unit()).unwrap_or_default()).unit_price(r.chaos));
         Some(e)
     }
@@ -272,7 +272,7 @@ impl Names {
             let acts: Acts = Rc::new(move |act, w, cx| {
                 host.update(cx, |p, cx| p.close(cx));
                 match act {
-                    Act::Price => if let (Some(t), Some(i)) = (ties::menu(cx), &of.check) { t.check((**i).clone(), at * w.zoom(), cx) },
+                    Act::Price => if let (Some(t), Some(i)) = (ties::menu(cx), &of.check) { t.check((**i).clone(), None, at * w.zoom(), cx) },
                     Act::Trade => match ties::menu(cx) { Some(t) => t.trade(&of.trade, cx), None => woke_ui::open_link(&of.trade, cx) },
                     _ => if let Some((words, undo)) = copy_or_wiki(*act, &of, cx) {
                         host.update(cx, |_, cx| cx.emit(popup::Did(words.into(), undo.map(|u| on(move |(), _, cx| u(cx))))));
@@ -306,7 +306,7 @@ impl item::Items for Names {
         })
     }
     fn tip(&self, of: &item::Named, w: &mut Window, cx: &mut App) -> AnyView {
-        with_menu(super::by_name::kind_tip(&self.data, &of.name, of.kind.as_deref(), of.variant.as_deref(), of.note.as_deref()))(w, cx)
+        with_menu(super::by_name::kind_tip(&self.data, &of.name, of.kind.as_deref(), of.variant.as_deref(), of.note.as_deref(), of.instead.as_deref()))(w, cx)
     }
     fn menu(&self, of: &item::Named, more: Vec<popup::Entry>, at: Point<Pixels>, popups: &Entity<popup::Popups>, _: &mut Window, cx: &mut App) {
         let Some(e) = self.entry(of, cx) else { return popup::open_menu("item-menu", more, at, popups, cx) };
@@ -319,9 +319,9 @@ impl item::Items for Names {
     fn whole_menu(&self, of: &item::Whole, more: Vec<popup::Entry>, at: Point<Pixels>, popups: &Entity<popup::Popups>, _: &mut Window, cx: &mut App) {
         match self.whole(of, cx) { Some(e) => self.show(e, more, at, popups, cx), None => popup::open_menu("item-menu", more, at, popups, cx) }
     }
-    fn check(&self, text: &str, at: Point<Pixels>, w: &mut Window, cx: &mut App) -> bool {
+    fn check(&self, text: &str, listing: Option<&str>, at: Point<Pixels>, w: &mut Window, cx: &mut App) -> bool {
         let (Some(t), Ok(item)) = (ties::menu(cx), woke_core::parse(&self.data, text)) else { return false };
-        t.check(item, at * w.zoom(), cx);
+        t.check(item, listing.map(Into::into), at * w.zoom(), cx);
         true
     }
 }

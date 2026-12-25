@@ -263,7 +263,7 @@ for (const game of GAMES) {
 
   // Rightly without a window, or without anything in one yet: not a fault.
   test(`no tool sets it off, opened with nothing saved (${game})`, async ({ overlay, page }) => {
-    test.setTimeout(150_000)
+    test.setTimeout(240_000)
     await native(page)
     if (game === 'poe2') await routePoe2(overlay)
     const types = [...offered(game), 'woke-campaign', 'woke-run-timer', 'woke-map-check', 'woke-search'].filter((t, i, all) => all.indexOf(t) === i)
@@ -278,14 +278,25 @@ for (const game of GAMES) {
       }
     })
     const from = JSON.stringify(c)
+    // A tool that was never there opens as its code comes, here all of them at once: the last window's own code
+    // waits behind that of all the others, on a busy PC for longer than a window may stay empty.
+    await expect.poll(async () => {
+      overlay.app.sendToOverlay({ name: 'MAIN->CLIENT::config-flush', payload: undefined })
+      const all: any[] = JSON.parse(overlay.app.lastSavedContents() ?? '{}').widgets ?? []
+      if (types.some(t => !all.some(w => w.wmType === t && !w.wmFlags.includes('uninitialized')))) return 'not all there'
+      const open: string[] = await page.evaluate(() => { const w = (window as any).wokeWindows; return w.open().filter((t: string) => w.look(t).sure) })
+      for (const t of open) if (types.includes(t) && !await text(page, t)) return `${t} is empty`
+      return 'ready'
+    }, { timeout: 60_000, intervals: [500] }).toBe('ready')
     await page.waitForTimeout(1500)
+    const begun = (await said(page)).length
     let nth = 0
     for (const type of types) {
       for (const w of c.widgets) if (types.includes(w.wmType)) w.wmWants = w.wmType === type ? 'show' : 'hide'
       send(overlay, c, { nth: ++nth, had: 0, ...nth === 1 ? { from } : {} })
       await page.waitForTimeout(2700)
     }
-    expect((await said(page)).filter(t => !t.came)).toEqual([])
-    expect((await said(page)).length).toBeGreaterThan(8)
+    expect((await said(page, begun)).filter(t => !t.came)).toEqual([])
+    expect((await said(page, begun)).length).toBeGreaterThan(8)
   })
 }

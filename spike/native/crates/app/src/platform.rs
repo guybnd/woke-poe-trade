@@ -41,6 +41,7 @@ use windows::core::PCWSTR;
 pub use woke_settings::{Action, Shortcut};
 use woke_desktop::{answers::{self, Beat, Look, Opening}, front, snip, turns::Turns};
 use woke_pages::Said;
+use woke_web::above;
 use woke_settings::keys::RESCUE;
 
 impl Rect {
@@ -56,6 +57,8 @@ pub enum Cmd {
     Overlay(isize),
     /// A window of ours beside the overlay: in front, it counts as the overlay.
     Friend(isize),
+    /// The overlay's window has gone up, or a site in a native window has its place: those beside it belong over it.
+    Lift,
     /// The game windows to look for from now on.
     Titles(Vec<String>),
     Hotkeys(Vec<Shortcut>),
@@ -68,6 +71,8 @@ pub enum Cmd {
     OpenFromMenu,
     /// From a window beside the overlay, a tool of the page say, to the overlay itself.
     Front,
+    /// The same, from that window of ours only: it is about to close.
+    FrontFrom(isize),
     FocusGame,
     /// The overlay is drawn as an open one: where is the mouse?
     MouseAgain { slipped: bool },
@@ -217,7 +222,7 @@ fn all_is_back() {
 }
 
 fn emit(e: Event) { if let Some(f) = EMIT.get() { f(e) } }
-fn log(s: impl Into<String>) { emit(Event::Log(s.into())) }
+pub fn log(s: impl Into<String>) { emit(Event::Log(s.into())) }
 
 /// What a tool's page asks of the game. False: it wasn't that.
 #[allow(dead_code)]
@@ -548,6 +553,15 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
             with(|s| s.friends.push(w));
             on_foreground();
         }
+        Cmd::Lift => {
+            let (open, overlay, friends) = with(|s| (s.open, s.overlay, s.friends.clone()));
+            let friends: Vec<isize> = friends.into_iter().filter(|w| unsafe { IsWindow(Some(hwnd(*w))) }.as_bool()).collect();
+            if !open || overlay == 0 || friends.iter().all(|w| above::is_over(*w, overlay)) { return }
+            // Once a second at most, if its thread takes its time.
+            let now = ticks() as u32;
+            if now.wrapping_sub(LIFTED.swap(now, Ordering::SeqCst)) > 1000 { log("a browser window lay under the overlay, and goes over it") }
+            above::lift(&friends);
+        }
         Cmd::Titles(titles) => {
             if with(|s| s.titles == titles) { return }
             let title = title_of(hwnd(with(|s| s.game)));
@@ -575,6 +589,10 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         Cmd::Front => {
             let fg = unsafe { GetForegroundWindow() }.0 as isize;
             if with(|s| s.open && s.friends.contains(&fg)) { force_foreground(hwnd(with(|s| s.overlay))); }
+        }
+        Cmd::FrontFrom(window) => {
+            let fg = unsafe { GetForegroundWindow() }.0 as isize;
+            if window != 0 && fg == window && with(|s| s.open) { force_foreground(hwnd(with(|s| s.overlay))); }
         }
         Cmd::FocusGame => focus_game(),
         Cmd::MouseAgain { slipped } => if with(|s| s.open) { catcher::mouse_again(slipped) },
@@ -643,6 +661,10 @@ fn mouse_at() -> (i32, i32) {
     unsafe { let _ = GetCursorPos(&mut p); }
     in_window(p)
 }
+/// When a browser window was last found under the overlay, in Windows' ticks.
+static LIFTED: AtomicU32 = AtomicU32::new(0);
+/// The overlay's window.
+pub fn overlay() -> isize { overlay_window::get() }
 /// Of the screen, for any thread.
 pub fn mouse_now() -> (i32, i32) {
     let mut p = POINT::default();
@@ -928,9 +950,10 @@ fn on_foreground() {
     if is_game && front::told_again(kept, asked) { return place() }
     if fg == 0 && (was_game || kept) && !unsafe { IsIconic(hwnd(game)) }.as_bool() { return place() }
     if kept { with(|s| s.kept = false); if !is_game { unregister() } }
-    // The overlay covers the whole game: in front, it would take their clicks.
+    // The overlay covers the whole game: in front, it would take their clicks. It may still be on its
+    // way up: then `Cmd::Lift` follows.
     if fg == overlay {
-        for w in &friends { unsafe { let _ = SetWindowPos(hwnd(*w), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); } }
+        above::lift(&friends);
     }
     // In front for a box on the dock: that doesn't open it.
     let typing = fg == overlay && overlay != 0 && !was_open && with(|s| s.touch.typing());
@@ -1025,6 +1048,8 @@ pub fn calm(window: isize) {
         if matches!(msg, WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN | WM_MBUTTONDBLCLK | WM_XBUTTONDOWN | WM_XBUTTONDBLCLK | WM_KEYDOWN | WM_SYSKEYDOWN | WM_CHAR | WM_MOUSEWHEEL)
             && from_before() { return LRESULT(0) }
         if msg == PING { lock(&BEAT).answered(); return LRESULT(0) }
+        // Opened, it goes up when this thread gets to it: after the others were lifted, if it was drawing.
+        if msg == WM_WINDOWPOSCHANGED && unsafe { above::rose(l) } { send(Cmd::Lift) }
         if msg == catcher::HANDED { return unsafe { catcher::handed(h, |m, w, l| DefSubclassProc(h, m, w, l)) } }
         if msg == WM_MOUSEMOVE { catcher::AGAIN.heard(l.0) }
         // The real mouse is over the catcher: that's no leaving.
@@ -1144,6 +1169,8 @@ fn open_now() {
         // It would lie over that program and take its clicks.
         return on_foreground()
     }
+    // Refused the front, or on top already, the overlay's window hears of no move.
+    send(Cmd::Lift);
     // Looked at once more, should Windows have said yes and done nothing.
     watcher::seen(-1);
     if !open { emit(Event::Focus { game: false, overlay: true }) }
@@ -1411,11 +1438,11 @@ fn name_of(vk: u32) -> String {
     }
 }
 
-/// The key that is down as this thread's messages go, what is held beside it aside: a box for a
-/// hotkey can't tell the keys of the number pad by what they type. And whether Shift is down.
+/// The key that a key event is about, by the settings' name, what is held beside it aside: what it
+/// types doesn't tell the keys of the number pad. "" for one the settings have no name for. And whether Shift is down.
 pub fn key_now() -> Option<(String, bool)> {
-    let down = |vk: &u32| unsafe { GetKeyState(*vk as i32) } < 0;
-    (0x08..=0xDEu32).filter(|vk| !(0x10..=0x13).contains(vk) && !(0xA0..=0xA5).contains(vk)).filter(down).map(name_of).find(|n| !n.starts_with("0x")).map(|n| (n, down(&u32::from(VK_SHIFT.0))))
+    let name = Some(name_of(gpui_platform_windows::key_told()?.into())).filter(|n| !n.starts_with("0x")).unwrap_or_default();
+    Some((name, unsafe { GetKeyState(VK_SHIFT.0.into()) } < 0))
 }
 
 /// "Ctrl + Alt + D" to what Windows takes. None: a key it can't use.

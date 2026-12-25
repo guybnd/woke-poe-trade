@@ -29,20 +29,33 @@ use woke_ui::widgets::{button, tip};
 
 /// What a sale's tooltip and menu go by. Gear came with its own mods; the rest is known by its name.
 #[derive(Clone)]
-pub enum Known { Name(Named), Own(Whole) }
+pub enum Known { Name(Named), /** With what its menu goes by. */ Own(Whole, Named) }
 impl Known {
     pub fn of(s: &Sale, poe2: bool) -> Known {
-        let line = || if s.name.is_empty() { s.type_line.clone() } else { s.name.clone() };
-        if let Some(t) = &s.tip { return Known::Own(Whole { named: named(&line(), s.frame, None), text: text_of(s).into(), item: t.clone() }) }
-        Known::Name(match s.frame {
-            f if is_unique(f) => named(&line(), f, None),
-            // A rare's own name finds nothing: its base.
-            0..=2 if !s.name.is_empty() => named(&s.type_line, 0, None),
-            f => named(&s.type_line, f, kinds::gift_level(&s.item(), poe2).map(|l| format!("Level {l}+")).as_ref()),
-        })
+        let line = if s.name.is_empty() { &s.type_line } else { &s.name };
+        let level = kinds::gift_level(&s.item(), poe2).map(|l| format!("Level {l}+"));
+        let by_name = match s.frame {
+            f if is_unique(f) => named(line, f, level.as_ref()),
+            // The own name of a rare or a magic one finds nothing: its base, whose price isn't its own.
+            1 | 2 => named(if s.base_type.is_empty() { &s.type_line } else { &s.base_type }, 0, None).unpriced(),
+            0 if !s.name.is_empty() => named(&s.type_line, 0, None),
+            // A gem's price hangs on its level and quality. They are all there is to say of one that no data knows.
+            4 => {
+                let some = |n: Option<f64>| n.filter(|n| *n != 0.).map(format_amount);
+                let says: Vec<String> = [some(s.gem_level).map(|l| format!("Level: {l}")), some(s.quality).map(|q| format!("Quality: +{q}%"))].into_iter().flatten().collect();
+                let gem = named(&s.type_line, 4, None).unpriced();
+                if says.is_empty() { gem } else { gem.instead(says.join("\n")) }
+            }
+            f => named(&s.type_line, f, level.as_ref()),
+        };
+        match &s.tip {
+            Some(t) => Known::Own(Whole { named: named(line, s.frame, level.as_ref()), text: text_of(s).into(), item: t.clone() }, by_name),
+            None => Known::Name(by_name),
+        }
     }
-    pub fn tipped(&self, d: Stateful<gpui::Div>) -> Stateful<gpui::Div> { match self { Known::Name(n) => item::tipped(d, n.clone()), Known::Own(o) => item::whole_tip(d, o.clone()) } }
-    pub fn named(&self) -> &Named { match self { Known::Name(n) => n, Known::Own(o) => &o.named } }
+    pub fn tipped(&self, d: Stateful<gpui::Div>) -> Stateful<gpui::Div> { match self { Known::Name(n) => item::tipped(d, n.clone()), Known::Own(o, _) => item::whole_tip(d, o.clone()) } }
+    /// What its menu goes by.
+    pub fn named(&self) -> &Named { match self { Known::Name(n) | Known::Own(_, n) => n } }
 }
 /// The item as the game copies it, as far as the trade site says: a price check reads it.
 pub fn text_of(s: &Sale) -> String {
@@ -151,18 +164,20 @@ pub fn key(v: &mut NetWorthWindow, e: &KeyDownEvent, w: &mut Window, cx: &mut Co
     act(&ui, s)(a, w, cx);
     true
 }
-/// PoE 2's switch between divines and exalts.
+/// PoE 2's switch between divines and exalts: chaos until poe.ninja's rate for those is in.
 pub fn unit_switch(ui: &Ui, says: &'static str) -> Option<AnyElement> {
-    ui.s.divine.filter(|_| ui.poe2 && ui.s.unit.exalt.is_some())?;
-    let f = ui.clone();
-    Some(div().id("unit").tooltip(tip(says)).child(segmented("sales-unit", ui.money.divine.is_some(), &[(true, "div", None, GOLD_HI), (false, "ex", None, GOLD_HI)], on(move |d: bool, _: &mut Window, _: &mut App| f.set("salesUnit", if d { "d" } else { "c" })))).into_any_element())
+    if !ui.poe2 { return None }
+    let (f, small) = (ui.clone(), if ui.s.unit.exalt.is_some() { "ex" } else { "chaos" });
+    Some(div().id("unit").tooltip(tip(says)).child(segmented("sales-unit", ui.s.set["salesUnit"] != "c", &[(true, "div", None, GOLD_HI), (false, small, None, GOLD_HI)], on(move |d: bool, _: &mut Window, _: &mut App| f.set("salesUnit", if d { "d" } else { "c" })))).into_any_element())
 }
 pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Vec<AnyElement> {
     let s = ui.s.clone();
+    let cue = cue("cue-sales", '\u{f543}', "Last 100 sales", "pathofexile.com sends your last 100 sales; older ones stay here once read", None);
+    let foot = foot(vec![cue.into_any_element()], read_age(ui, "Sales", s.sales.read_at, s.sales.reading)).into_any_element();
     if s.sales.list.is_empty() {
         return vec![if s.sales.reading { progress("Reading your sales", None, None, false) } else {
             empty_with(Some(sign('\u{f51e}')), "No sales read yet", vec![button("read-now").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Read now").on_click(ui.tells(|| Do::ReadSales)).into_any_element()])
-        }.into_any_element()]
+        }.into_any_element(), div().flex_1().into_any_element(), foot]
     }
     let query = v.sold.find.read(cx).text().to_string();
     let mut cut = v.sold.cut(ui, &query);
@@ -217,8 +232,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
         all.push(div().flex().flex_col().flex_auto().flex_shrink(1000.).min_h(px(170.)).child(v.sold.table.rows("sales", &cols, Rows::new(cut.rows.len(), make), w, cx)).into_any_element());
         all.push(div().flex_none().child(key_line(true)).into_any_element());
     }
-    let cue = cue("cue-sales", '\u{f543}', "Last 100 sales", "pathofexile.com sends your last 100 sales; older ones stay here once read", None);
-    all.push(foot(vec![cue.into_any_element()], read_age(ui, "Sales", s.sales.read_at, s.sales.reading)).into_any_element());
+    all.push(foot);
     all
 }
 fn row(ui: &Ui, line: &Line, i: usize, s: &Sale) -> AnyElement {
@@ -239,4 +253,48 @@ fn row(ui: &Ui, line: &Line, i: usize, s: &Sale) -> AnyElement {
     ]).num(SM).group(id).on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| { cx.stop_propagation(); menu_at(&k, menu(), e.position, &u, w, cx) }).into_any_element()
 }
 /// "25 Dec 2026 19:04": the moment in full, for a hover.
-pub fn full_time(at: i64) -> String { format!("{} {}", crate::ledger::month_day(at), crate::ledger::clock(at)) }
+pub fn full_time(at: i64) -> String { let (y, m, d) = woke_clock::local_date(at); format!("{d} {} {y} {}", crate::ledger::MONTHS[m as usize - 1], crate::ledger::clock(at)) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::prelude::v1::test;
+    fn sold(name: &str, of: &str, frame: i64) -> Sale { Sale { name: name.into(), type_line: of.into(), base_type: of.into(), frame, stack: 1., ..Sale::default() } }
+    /// What it goes by, and whether its menu says a price.
+    fn menu(s: &Sale, poe2: bool) -> (String, bool) { let k = Known::of(s, poe2); (k.named().name.to_string(), !k.named().unpriced) }
+    #[test]
+    fn what_a_sale_goes_by() {
+        for (poe2, ring) in [(false, "Breach Ring"), (true, "Sapphire Ring")] {
+            assert_eq!(menu(&sold("Grim Loop", ring, 2), poe2), (ring.into(), false), "a rare isn't worth what its base is");
+            assert_eq!(menu(&Sale { type_line: format!("Shining {ring} of Ease"), ..sold("", ring, 1) }, poe2), (ring.into(), false));
+            let own = Sale { tip: Some(serde_json::json!({ "name": "Grim Loop", "baseType": ring }).into()), ..sold("Grim Loop", ring, 2) };
+            assert_eq!(menu(&own, poe2), (ring.into(), false));
+            assert!(matches!(Known::of(&own, poe2), Known::Own(o, _) if o.named.name == "Grim Loop"), "its tooltip is its own");
+            assert_eq!(menu(&sold("", "Divine Orb", 5), poe2), ("Divine Orb".into(), true));
+            assert_eq!(menu(&sold("Headhunter", "Belt", 3), poe2), ("Headhunter".into(), true));
+        }
+    }
+    #[test]
+    fn a_gem_says_its_level_and_quality() {
+        let says = |level, quality, poe2| { let k = Known::of(&Sale { gem_level: level, quality, ..sold("", "Fireball", 4) }, poe2); assert!(k.named().unpriced); k.named().instead.clone().map(|t| t.to_string()) };
+        for poe2 in [false, true] {
+            assert_eq!(says(Some(20.), Some(23.), poe2).as_deref(), Some("Level: 20\nQuality: +23%"));
+            assert_eq!(says(Some(3.), Some(0.), poe2).as_deref(), Some("Level: 3"));
+            assert_eq!(says(None, None, poe2), None);
+        }
+    }
+    #[test]
+    fn a_wombgift_goes_by_its_level() {
+        let of = |tip: Option<serde_json::Value>, poe2| Known::of(&Sale { ilvl: Some(83.), tip: tip.map(Into::into), ..sold("", "Provisioning Wombgift", 0) }, poe2);
+        let read = kinds::gift_level(&Sale { ilvl: Some(83.), ..sold("", "Provisioning Wombgift", 0) }.item(), false).map(|l| format!("Level {l}+"));
+        assert!(read.is_some());
+        assert_eq!(of(None, false).named().variant.as_deref(), read.as_deref());
+        assert!(matches!(of(Some(serde_json::json!({})), false), Known::Own(o, _) if o.named.variant.as_deref() == read.as_deref()), "one with its own item data too");
+        assert_eq!(of(None, true).named().variant, None);
+    }
+    #[test]
+    fn a_moment_in_full() {
+        let at = woke_clock::local_ms(2026, 12, 25, 19, 4, 0);
+        assert_eq!(full_time(at), "25 Dec 2026 19:04");
+    }
+}

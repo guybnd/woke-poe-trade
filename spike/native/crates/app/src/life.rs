@@ -7,7 +7,7 @@ use std::time::Duration;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Keep {
     /** Started with the app, and stays: the page writes down maps, deaths and price history then, as in today's app. */ Loaded,
-    /** Nothing that is switched on needs the page with no tool open. It starts for a tool, and ends [`ENDS`] after the last one shut. */ Used,
+    /** Nothing that is switched on needs the page with no tool open. It starts for a tool, and ends [`ENDS`] after the last one shut, whether the overlay is up or not. */ Used,
     /** It ends with the last tool. */ No,
     /** It ends after a minute. */ Minute,
     /** Loaded, but asleep. */ Asleep,
@@ -19,6 +19,9 @@ impl Keep {
     }
     /// The app is up. `open`: a tool of the page was left open.
     pub fn starts(self, open: bool) -> bool { match self { Keep::Loaded | Keep::Asleep => true, Keep::Used => open, Keep::No | Keep::Minute => false } }
+    /// It starts for a site in a native window alone, without today's page. `open`: a tool of that page is.
+    /// `asked`: something waits for it.
+    pub fn for_sites(self, open: bool, asked: bool) -> bool { self == Keep::Used && !open && !asked }
     /// With the overlay up and no tool open, the window waits unseen for the next one.
     pub fn waits(self) -> bool { matches!(self, Keep::Loaded | Keep::Used) }
 }
@@ -63,6 +66,15 @@ impl Holds {
     }
 }
 
-/// How long until it's asked whether it may end, `ends` after the last tool shut. `since`: that
+/// How long until it's asked whether it may end, `ends` after it was last used. `since`: that
 /// was so long ago. Never at once: a tool may just have been shut to open the next.
 pub fn ends_in(ends: Duration, since: Duration) -> Duration { ends.saturating_sub(since).max(ends.min(Duration::from_secs(5))) }
+
+/// Asked and told no, or not answered: again after this long.
+const ASK_AGAIN: Duration = Duration::from_secs(120);
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Then { /** It was used since: the rest of its time first. */ Wait(Duration), /** It is asked now, and again after this long if it is still there. */ Ask(Duration) }
+/// That wait is over. A little early counts: a clock's step.
+pub fn then(ends: Duration, since: Duration) -> Then {
+    if since + Duration::from_millis(50) >= ends { Then::Ask(ASK_AGAIN.min(ends)) } else { Then::Wait(ends - since) }
+}

@@ -2,14 +2,16 @@
 // that file is tried on the real window: fake/settings.mjs.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { of, page, press } from './parts/settings-page.mjs'
+import { Player } from './player.mjs'
+import { of, page, press, up } from './parts/settings-page.mjs'
 
 /** The check has the keyboard, so the game isn't in front, and the window of Settings doesn't show under it. */
 function app () {
   const s = { check: true, open: true, on: '', did: [] }
-  const now = () => (s.check ? { name: [0, 0, 9, 9], filters: [0, 0, 9, 9] } : s.open ? { settings: [0, 0, 900, 600], close: [870, 5, 20, 20], list: [0, 50, 200, 500], main: [200, 50, 700, 500] } : {})
+  const now = () => (s.check ? { name: [0, 0, 9, 9], filters: [0, 0, 9, 9] } : s.open ? { settings: [0, 0, 900, 600], close: [870, 5, 25, 25], list: [0, 50, 200, 500], main: [200, 50, 700, 500] } : {})
   const words = () => (s.check || !s.open ? [] : [['Price check', [10, 100, 100, 20]], ...(s.on ? [[`page ${s.on}`, [210, 60, 300, 20]]] : [])])
   return Object.assign(s, {
+    inside: Player.prototype.inside,
     session: { kept: '/nowhere' },
     place: (_, name, kind) => (kind === 'words' ? words().find(w => w[0] === name)?.[1] : now()[name]) ?? null,
     places: (_, kind) => (kind === 'words' ? words() : Object.entries(now())),
@@ -34,4 +36,9 @@ test('a page or a row that is not there is said, not passed over', async () => {
   await assert.rejects(page(p, 'No such page'), /no page No such page/)
   await page(p, 'Price check')
   await assert.rejects(press(p, of('No such row')), /No such row isn't on the page/)
+})
+test("another window's gear and list are not those of Settings", async () => {
+  const p = Object.assign(app(), { check: false })
+  p.places = () => [['woke-pob-builds', [0, 0, 400, 300]], ['list', [10, 60, 380, 200]], ['settings', [300, 5, 25, 25]], ['close', [370, 5, 25, 25]]]
+  assert.equal(up(p), false)
 })
