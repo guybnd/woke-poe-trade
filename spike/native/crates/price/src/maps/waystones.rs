@@ -1,16 +1,69 @@
 //! PoE 2's Planner: waystones with so many mods that add what you're after
-//! (TypeScript's poe2/planner.ts). The counting is `crate::plan`'s.
-use super::Reward;
-use crate::plan::{Counts, Row, Search, Texts, Ticked, is_ticked, stash, the_best, trade_stats, whole};
-use crate::texts::POE2_TOOLTIP;
-use crate::search::Number;
-use crate::token::{Others, at_least, unique};
+//! (TypeScript's poe2/planner.ts). The counting is plan.rs's.
+use super::num;
+use super::plan::{Counts, Row, Search, Texts, Ticked, is_ticked, stash, the_best, trade_stats, whole};
+use super::poe2::Family;
+use super::settings::{Rating, Ratings};
+use super::token::{Others, at_least, unique};
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 use woke_core::GameData;
-use woke_price::maps::num;
-use woke_price::maps::poe2::Family;
-use woke_price::maps::settings::{Rating, Ratings};
+
+/// What a waystone mod can add, as the file names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Reward { Rarity, Pack, Monsters, Effect, Waystones }
+impl Reward {
+    /// As they stand on a row.
+    pub const ALL: [Reward; 5] = [Reward::Rarity, Reward::Pack, Reward::Monsters, Reward::Effect, Reward::Waystones];
+    pub fn key(self) -> &'static str { ["rarity", "pack", "magicRare", "effect", "waystones"][self as usize] }
+    pub fn of(key: &str) -> Option<Reward> { Reward::ALL.into_iter().find(|r| r.key() == key) }
+    /// As the tooltip says it: "15% more Waystones found".
+    pub fn word(self) -> &'static str { ["Item Rarity", "Pack Size", "Monster Rarity", "Monster Effectiveness", "Waystones found"][self as usize] }
+    pub fn from(self, m: &Family) -> f64 { m.reward(self.key()).unwrap_or(0.) }
+}
+/// What a waystone or tablet says besides its mods, with every tablet's implicit.
+pub const POE2_TOOLTIP: [&str; 40] = [
+    "item class: waystones",
+    "item class: tablet",
+    "rarity: rare",
+    "rarity: magic",
+    "rarity: normal",
+    "waystone (tier 16)",
+    "waystone tier: 16",
+    "revives available: 2",
+    "item rarity: +100%",
+    "pack size: +100%",
+    "magic monsters: +100%",
+    "rare monsters: +100%",
+    "monster rarity: +100%",
+    "monster effectiveness: +100%",
+    "waystone drop chance: +100%",
+    "item level: 80",
+    "corrupted",
+    "unidentified",
+    "rarity: unique",
+    "can be used in a map device, allowing you to enter a map. waystones can only be used once.",
+    "can be used in a personal map device to add modifiers to a map.",
+    "10 uses remaining",
+    "note: ~price 1 exalted",
+    "breach tablet",
+    "delirium tablet",
+    "ritual tablet",
+    "expedition tablet",
+    "abyss tablet",
+    "irradiated tablet",
+    "overseer tablet",
+    "temple tablet",
+    "precursor tablet",
+    "adds abysses to a map",
+    "adds an otherworldy breach to a map",
+    "adds a mirror of delirium to a map",
+    "adds a kalguuran expedition to a map",
+    "adds irradiated to a map",
+    "empowers the map boss of a map",
+    "adds ritual altars to a map",
+    "adds vaal beacons to a map",
+];
 
 /// Monsters' effectiveness is a cost, not a goal.
 pub const GOALS: [Reward; 4] = [Reward::Rarity, Reward::Pack, Reward::Waystones, Reward::Monsters];
@@ -49,8 +102,9 @@ pub fn ticks(rows: &[Row], plan: &Plan, ratings: &Ratings, mods: &[Family], avoi
     (0..=most).rev().map(at).find(|t| stash_waystones(&t.seen, &t.ticked, plan, mods, avoid, texts).usable()).unwrap_or_else(|| at(most))
 }
 /// The line of the waystone with a goal's total. Old ones have "Rare Monsters" where "Monster Rarity" is now.
-fn total_prefix(goal: Reward) -> &'static str {
-    match goal { Reward::Rarity => Number::Rarity.prefix(), Reward::Pack => Number::Pack.prefix(), Reward::Waystones => Number::Waystones.prefix(), _ => r"(ster rarity|re monsters): \+" }
+/// A real plus: "-60%" never meets a minimum.
+pub fn total_prefix(goal: Reward) -> &'static str {
+    match goal { Reward::Rarity => r"em rarity: \+", Reward::Pack => r"ck size: \+", Reward::Waystones => r"op chance: \+", _ => r"(ster rarity|re monsters): \+" }
 }
 pub fn stash_waystones(rows: &[Row], ticked: &Ticked, plan: &Plan, mods: &[Family], avoid: &[Row], texts: &Texts) -> Search {
     let token = |r: &Row, least: usize| texts.get(r, least, || {

@@ -2,24 +2,13 @@
 //! waystones, juice by goal, trials and expedition.
 pub mod expedition;
 pub mod juice;
-pub mod plan;
 pub mod trials;
+
+pub use woke_price::maps::waystones::{self as plan, Reward};
 
 use woke_price::maps::num;
 use woke_price::maps::poe2::Family;
 
-/// What a waystone mod can add, as the file names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Reward { Rarity, Pack, Monsters, Effect, Waystones }
-impl Reward {
-    /// As they stand on a row.
-    pub const ALL: [Reward; 5] = [Reward::Rarity, Reward::Pack, Reward::Monsters, Reward::Effect, Reward::Waystones];
-    pub fn key(self) -> &'static str { ["rarity", "pack", "magicRare", "effect", "waystones"][self as usize] }
-    pub fn of(key: &str) -> Option<Reward> { Reward::ALL.into_iter().find(|r| r.key() == key) }
-    /// As the tooltip says it: "15% more Waystones found".
-    pub fn word(self) -> &'static str { ["Item Rarity", "Pack Size", "Monster Rarity", "Monster Effectiveness", "Waystones found"][self as usize] }
-    pub fn from(self, m: &Family) -> f64 { m.reward(self.key()).unwrap_or(0.) }
-}
 /// "15% more Waystones found, 5% more Item Rarity", in the file's order.
 pub fn adds(m: &Family) -> String {
     m.rewards.iter().filter_map(|(k, v)| Some(format!("{}% more {}", num(v.as_f64()?), Reward::of(k)?.word()))).collect::<Vec<_>>().join(", ")
