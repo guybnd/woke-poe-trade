@@ -265,7 +265,7 @@ fn look(paths: Vec<String>) -> Vec<Option<(f64, u64)>> {
     let (tell, told) = mpsc::channel();
     for (_, paths) in drives {
         let tell = tell.clone();
-        std::thread::spawn(move || {
+        woke_base::spawn("find logs", move || {
             for (i, p) in paths {
                 let Some(m) = std::fs::metadata(p).ok().filter(|m| m.is_file()) else { continue };
                 let at = m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).unwrap_or_default();

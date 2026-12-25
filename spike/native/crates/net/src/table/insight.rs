@@ -2,8 +2,7 @@
 //! price to list at.
 
 use crate::js;
-use crate::prices::book::{PriceBook, Query};
-use crate::prices::units::Rates;
+use crate::prices::worth::Worth;
 use crate::trade::listing::{AccountStatus, Listing};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -128,97 +127,6 @@ pub struct Insight {
     /// How likely the cheap end is fake.
     pub risk: FixRisk,
     pub signals: Vec<Signal>,
-}
-
-/// What an amount of each currency is worth. For a league that isn't
-/// poe.ninja's there are no rates, and only chaos has a value.
-#[derive(Clone, Debug, Default)]
-pub struct Worth {
-    pub rates: Rates,
-    /// Chaos value of the other currencies, by trade id.
-    pub other: HashMap<String, f64>,
-}
-
-const NINJA_CURRENCY: [(&str, &str); 9] = [
-    ("exalted", "Exalted Orb"),
-    ("alch", "Orb of Alchemy"),
-    ("fusing", "Orb of Fusing"),
-    ("chrome", "Chromatic Orb"),
-    ("gcp", "Gemcutter's Prism"),
-    ("vaal", "Vaal Orb"),
-    ("regal", "Regal Orb"),
-    ("annul", "Orb of Annulment"),
-    ("mirror", "Mirror of Kalandra"),
-];
-const POE2_NINJA_CURRENCY: [(&str, &str); 16] = [
-    ("transmute", "Orb of Transmutation"),
-    ("greater-orb-of-transmutation", "Greater Orb of Transmutation"),
-    ("perfect-orb-of-transmutation", "Perfect Orb of Transmutation"),
-    ("aug", "Orb of Augmentation"),
-    ("greater-orb-of-augmentation", "Greater Orb of Augmentation"),
-    ("perfect-orb-of-augmentation", "Perfect Orb of Augmentation"),
-    ("chance", "Orb of Chance"),
-    ("greater-chaos-orb", "Greater Chaos Orb"),
-    ("perfect-chaos-orb", "Perfect Chaos Orb"),
-    ("greater-regal-orb", "Greater Regal Orb"),
-    ("perfect-regal-orb", "Perfect Regal Orb"),
-    ("greater-exalted-orb", "Greater Exalted Orb"),
-    ("perfect-exalted-orb", "Perfect Exalted Orb"),
-    ("artificers", "Artificer's Orb"),
-    ("bauble", "Glassblower's Bauble"),
-    ("fracturing-orb", "Fracturing Orb"),
-];
-
-impl Worth {
-    /// The rates of `book`, when the listings are from its league.
-    pub fn from_book(book: &PriceBook, pick: crate::prices::units::PriceUnit, league: &str) -> Worth {
-        if book.league != league {
-            // The unit itself stays: exalts are still PoE 2's small unit.
-            return Worth { rates: Rates { divine: None, ..book.rates(pick) }, other: HashMap::new() };
-        }
-        let mut other = HashMap::new();
-        if book.divine.is_some() {
-            let poe2: &[_] = if book.poe2 { &POE2_NINJA_CURRENCY } else { &[] };
-            for (id, name) in NINJA_CURRENCY.iter().chain(poe2) {
-                if let Some(f) = book.find(&Query::item(name)).filter(|f| f.row.chaos > 0.0) {
-                    other.insert(id.to_string(), f.row.chaos);
-                }
-            }
-        }
-        Worth { rates: book.rates(pick), other }
-    }
-
-    fn divine(&self) -> Option<f64> {
-        self.rates.divine.filter(|d| *d != 0.0)
-    }
-
-    pub fn chaos(&self, amount: f64, currency: &str) -> Option<f64> {
-        if !(amount > 0.0) {
-            return None;
-        }
-        let rate = match currency {
-            "chaos" => return Some(amount),
-            "divine" => self.divine(),
-            _ => self.other.get(currency).copied().filter(|r| *r != 0.0),
-        };
-        rate.map(|r| amount * r)
-    }
-
-    pub fn listing(&self, l: &Listing) -> Option<f64> {
-        self.chaos(l.price_amount, &l.price_currency)
-    }
-
-    /// "≈ 40 c" beside a price listed in another unit than the player's.
-    pub fn your_unit(&self, amount: f64, currency: &str) -> Option<String> {
-        let text = self.rates.price(self.chaos(amount, currency)?);
-        let listed = match currency {
-            "chaos" => "c",
-            "divine" => "div",
-            "exalted" => "ex",
-            _ => "",
-        };
-        (text.rsplit(' ').next() != Some(listed)).then(|| format!("≈ {text}"))
-    }
 }
 
 /// The one currency every priced listing asks in, when none can be valued.
@@ -377,7 +285,7 @@ pub fn build(listings: &[Listing], times: impl Fn(&Listing) -> u32, worth: &Wort
     let (risk, mut signals) = fix_risk(&kept, &dropped, listings, &times);
     let mut say = |kind, text: String| signals.push(Signal { kind, text });
 
-    let no_rate = if worth.divine().is_some() {
+    let no_rate = if worth.rates.divine.filter(|d| *d > 0.0).is_some() {
         0
     } else {
         listings.iter().filter(|l| !l.is_mine && l.price_currency == "divine" && l.price_amount > 0.0).count()

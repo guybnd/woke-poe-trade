@@ -11,7 +11,9 @@ use woke_net::http::{Headers, Request, Response, Transport};
 use woke_net::prices::book::Query;
 use woke_net::prices::history::{History, NinjaItem};
 use woke_net::prices::store::Prices;
-use woke_net::prices::unid::{Next, Quote, Quotes, Worth};
+use woke_net::prices::unid::{Next, Quote, Quotes};
+use woke_net::prices::units::Rates;
+use woke_net::prices::worth::Worth;
 use woke_net::trade::bulk::BulkQuery;
 use woke_net::trade::search::{ListingQuery, ListingSearch, View};
 use woke_net::{Client, ClientOptions};
@@ -301,13 +303,14 @@ fn daily_history_is_asked_for_once_a_day() {
     assert_eq!(site.asked().len(), 5);
 }
 
-const WORTH: Worth = Worth { divine: Some(200.0), exalt: None };
+/// A divine at 200 chaos, with these beside it.
+fn worth(others: &[(&str, f64)]) -> Worth { Worth { rates: Rates { divine: Some(200.0), ..Default::default() }, other: others.iter().map(|o| (o.0.into(), o.1)).collect() } }
 #[test]
 fn unid_quotes_take_turns() {
     let mut q = Quotes::new(Default::default(), START);
-    q.request("Covens", WORTH, &["A", "B"], START);
-    q.ask("Covens", WORTH, "C", START);
-    let look = |n: &str| Next::LookUp { league: "Covens".into(), name: n.into(), worth: WORTH };
+    q.request("Covens", worth(&[]), &["A", "B"], START);
+    q.ask("Covens", worth(&[]), "C", START);
+    let look = |n: &str| Next::LookUp { league: "Covens".into(), name: n.into(), worth: worth(&[]) };
     assert_eq!(q.next(START), look("C"));
     assert_eq!(q.next(START), Next::Nothing, "one at a time");
     let quote = |chaos| Quote { chaos, listings: 3.0, ts: START };
@@ -321,11 +324,11 @@ fn unid_quotes_take_turns() {
     assert_eq!(q.get("Covens", None, "C", START).and_then(|q| q.chaos), Some(50.0));
     assert!(q.none_listed("Covens", "B", START + 1000.0) && q.get("Covens", None, "B", START).is_none());
     // Just failed, or just answered: not asked again yet.
-    q.request("Covens", WORTH, &["A", "B", "C"], START + 80_000.0);
+    q.request("Covens", worth(&[]), &["A", "B", "C"], START + 80_000.0);
     assert_eq!(q.next(START + 90_000.0), Next::Nothing);
-    q.request("Covens", WORTH, &["A"], START + 320_000.0);
+    q.request("Covens", worth(&[]), &["A"], START + 320_000.0);
     assert!(q.is_pending("A"));
-    q.ask("Standard", WORTH, "D", START + 320_000.0);
+    q.ask("Standard", worth(&[]), "D", START + 320_000.0);
     assert!(!q.is_pending("A") && q.is_pending("D"), "another league's questions go");
 }
 
@@ -449,9 +452,10 @@ fn a_game_started_again_still_owes_the_site_its_wait() {
 fn unid_listings_in_every_orb() {
     let at = |amount: f64, currency: &str| woke_net::trade::listing::Listing { price_amount: amount, price_currency: currency.into(), ..Default::default() };
     let all = [at(90.0, "chaos"), at(2.0, "exalted"), at(1.0, "divine"), at(5.0, "regal")];
-    let quote = |worth, min| woke_net::prices::unid::quote(&all, worth, min);
-    assert_eq!(quote(Worth { divine: Some(200.0), exalt: Some(50.0) }, 3), Some(100.0));
-    assert_eq!(quote(Worth { divine: Some(200.0), exalt: None }, 2), Some(145.0));
+    let quote = |worth: Worth, min| woke_net::prices::unid::quote(&all, &worth, min);
+    assert_eq!(quote(worth(&[("exalted", 50.0)]), 3), Some(100.0));
+    assert_eq!(quote(worth(&[]), 2), Some(145.0));
+    assert_eq!(quote(worth(&[("exalted", 50.0), ("regal", 1.0)]), 4), Some(95.0));
     assert_eq!(quote(Worth::default(), 2), None);
 }
 

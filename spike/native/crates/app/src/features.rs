@@ -15,40 +15,82 @@ use woke_boss_runs::feature::BossRuns;
 use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
 use woke_campaign::{feature::{GUIDE, Levelling}, labs::Labs, ui::{dock::{GuideIcon, LabIcon, TimerIcon}, lab::LabWindow, timer::TimerWindow}};
 use woke_challenges::{feature::Challenges, ui::{ChallengesIcon, ChallengesWindow}};
+use woke_craft::{feature::Craft, lab_gems::LabGems, ui::{CraftWindow, LabGemsIcon, LabGemsWindow}};
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_mechanics::{feature::Mechanics, ui::{MechanicsIcon, MechanicsWindow}};
+use woke_reads::{essence::Essences, solver::Solver, soul_cores::SoulCores, ui::{EssenceIcon, EssenceWindow, SolverIcon, SolverWindow, SoulCoresWindow, WickermanIcon, WickermanWindow}, wickerman::Wickerman};
+use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsIcon, FlipsWindow, MarketIcon, MarketWindow};
+use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
 use woke_regex_library::{feature::Regexes, ui::RegexWindow};
 use woke_scrying::{feature::Scrying, ui::ScryingWindow};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
+use woke_settings_window::{feature::Options, ui::SettingsWindow};
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
+use woke_item_info::{feature::ItemInfo, ui::ItemInfoWindow};
+use woke_map_mods::{feature::MapMods, ui::{MapCheckWindow, MapModsWindow}};
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
 fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
+    let kept = host.clone();
     // Outlives the feature: one made anew after a fault doesn't announce the same offers.
     let host = host.clone();
     let around = Around::after(woke_base::time::now_ms(), move || host.get().and_then(Weak::upgrade).is_some_and(|h| h.setup.page_storage().get(woke_trades::feature::FOLD).is_some_and(|v| v == "1")));
     to.add(move || Trades::new(around.clone()));
     to.add(Searches::new);
+    to.add(Options::new);
     to.add(Levelling::default);
     to.add(Labs::default);
+    to.add(move || {
+        let host = kept.clone();
+        MapMods::after(Box::new(move |name| host.get()?.upgrade()?.setup.page_storage().get(name)?.as_str().map(Into::into)))
+    });
     to.add(|| BossRuns::new(Arc::new(Asks { root })));
     to.add(Mechanics::default);
+    to.add(Essences::default);
+    to.add(Solver::default);
+    to.add(SoulCores::default);
+    to.add(Wickerman::default);
+    to.add(Craft::new);
+    to.add(LabGems::default);
+    to.add(Recorder::default);
+    to.add(Market::default);
+    to.add(Flips::default);
+    to.add(Decks::default);
+    to.add(Disenchant::default);
     to.add(Regexes::default);
+    to.add(ItemInfo::default);
     to.add(Challenges::default);
     to.add(|| Scrying::new(Arc::new(crate::scrying::Trade(Asks { root }))));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Trades>() { to.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)) }
-    if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| SearchesWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| { let mine = h.of(at.id); SearchesWindow::new(at, mine, w, cx) }) }
+    if let Some(h) = of.get::<Options>() { to.add(move |at, w, cx| SettingsWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Mechanics>() { to.add(move |at, w, cx| MechanicsWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<MapMods>() {
+        let card = h.clone();
+        to.add(move |at, w, cx| MapModsWindow::new(at, h.clone(), w, cx));
+        to.add(move |at, w, cx| MapCheckWindow::new(at, card.clone(), w, cx));
+    }
+    if let Some(h) = of.get::<Essences>() { to.add(move |at, w, cx| EssenceWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Solver>() { to.add(move |at, w, cx| SolverWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<SoulCores>() { to.add(move |at, w, cx| SoulCoresWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Wickerman>() { to.add(move |at, w, cx| WickermanWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Craft>() { to.add(move |at, w, cx| CraftWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<LabGems>() { to.add(move |at, w, cx| LabGemsWindow::new(at, h.clone(), w, cx)) }
+    if let Some((h, saved)) = of.get::<Market>().zip(of.get::<Recorder>()) { to.add(move |at, w, cx| { let mine = h.of(at.id); MarketWindow::new(at, mine, saved.clone(), w, cx) }) }
+    if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| { let mine = h.of(at.id); FlipsWindow::new(at, mine, w, cx) }) }
+    if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Disenchant>() { to.add(move |at, w, cx| { let mine = h.of(at.id); DustWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Regexes>() { to.add(move |at, w, cx| RegexWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Challenges>() { to.add(move |at, w, cx| ChallengesWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Scrying>() { to.add(move |at, w, cx| ScryingWindow::new(h.clone(), at, w, cx)) }
 }
@@ -71,6 +113,13 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx) }
     if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx) }
     if let Some(h) = of.get::<Mechanics>() { to.add(&h, |h, _| Some(Box::new(MechanicsIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Essences>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(EssenceIcon::new(h)) as _), cx) }
+    if let Some(h) = of.get::<Solver>() { to.add(&h, |h, game| (game == Game::Poe2).then(|| Box::new(SolverIcon::new(h)) as _), cx) }
+    if let Some(h) = of.get::<Wickerman>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(WickermanIcon::new(h)) as _), cx) }
+    if let Some(h) = of.get::<LabGems>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabGemsIcon::new(h)) as _), cx) }
+    if let Some(h) = of.get::<Market>() { to.add(&h, |h, _| Some(Box::new(MarketIcon(h))), cx) }
+    if let Some(h) = of.get::<Flips>() { to.add(&h, |h, _| Some(Box::new(FlipsIcon(h))), cx) }
+    if let Some(h) = of.get::<Decks>() { to.add(&h, |h, _| Some(Box::new(DecksIcon(h))), cx) }
     if let Some(h) = of.get::<Challenges>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(ChallengesIcon::new(h)) as _), cx) }
 }
 
@@ -129,7 +178,11 @@ impl App for Ours {
     }
     fn search_stash(&self, text: &str) { platform::search_stash(text) }
     fn sound(&self, sound: Sound) { play(sound) }
-    fn open(&self, kind: &str, to: Value) { self.say(Word::Open(kind.into(), to)) }
+    fn open(&self, kind: &str, to: Value) { self.say(Word::Open(kind.into(), None, to)) }
+    fn open_copy(&self, kind: &str, id: i64, to: Value) { self.say(Word::Open(kind.into(), Some(id), to)) }
+    fn show(&self, kind: &str) { self.say(Word::Show(kind.into())) }
+    fn marks(&self, target: &str) { self.say(Word::Marks(target.into())) }
+    fn over(&self, what: Value) { self.say(Word::Over(what)) }
     fn link(&self, url: &str) {
         use woke_pages::desk::Desk as _;
         // It looks at the address itself, and a test's start opens nothing.
@@ -151,7 +204,7 @@ impl App for Ours {
 fn play(sound: Sound) {
     use windows::Win32::Media::Audio::{PlaySoundW, SND_MEMORY, SND_NODEFAULT, SND_SYNC};
     use windows::core::PCWSTR;
-    std::thread::spawn(move || {
+    woke_base::spawn("sound", move || {
         let wav = sound.wav();
         // Until it's over: Windows reads from `wav` as it plays.
         if !unsafe { PlaySoundW(PCWSTR(wav.as_ptr().cast()), None, SND_MEMORY | SND_SYNC | SND_NODEFAULT) }.as_bool() { crate::faults::note("a sound couldn't be played") }

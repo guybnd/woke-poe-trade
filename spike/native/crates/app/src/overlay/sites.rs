@@ -22,13 +22,14 @@ impl Overlay {
     }
     fn sites_drawn(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         // The small cards beside the mouse go in a moment: no hole is cut for them, the pages wait.
-        let away = !self.windows_seen() || matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Card { .. } | Shown::Rule { .. }));
+        // So do they while the scan area is set, all over the screen.
+        let away = !self.windows_seen() || self.area_drawn(cx).is_some() || matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Card { .. } | Shown::Rule { .. }));
         let screen = w.viewport_size();
         let tip = w.tooltip_at();
         let now = if away { vec![] } else {
             let windows = self.windows.read(cx);
             site::placed(windows, |owner| {
-                let mut front = Front { at: tip.into_iter().chain(self.dock.read(cx).popup_at()).collect(), named: vec![] };
+                let mut front = Front { at: tip.into_iter().chain(self.dock.read(cx).popup_at()).chain(self.steps_at(cx)).collect(), named: vec![] };
                 let layers = self.layers_drawn(cx);
                 let from = owner.and_then(|id| layers.iter().position(|l| *l == Layer::Tool(id))).map_or(0, |i| i + 1);
                 for l in layers.into_iter().skip(from) {
@@ -57,7 +58,8 @@ impl Overlay {
             }
             Heard::Key(key) => match key.as_str() {
                 "Escape" => if !self.window_back_out(w, cx) { self.escape(cx) },
-                "Ctrl + W" => if let Some(id) = owner() { self.shut_own(id, cx) },
+                // One that is alone is out of sight with the overlay, and back with it: the same as Escape.
+                "Ctrl + W" => match owner() { Some(id) if self.by_itself(cx) == Some(id) => self.escape(cx), Some(id) => self.shut_own(id, cx), None => {} },
                 key if self.settings.borrow().value["overlayKey"] == key => self.leave(cx),
                 _ => {}
             },

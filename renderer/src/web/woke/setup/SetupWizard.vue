@@ -180,9 +180,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { relativeTime } from '@/util/relative-time'
-import { AppConfig, saveConfig, pushHostConfig, updateConfig, upgradedConfig } from '@/web/Config'
+import { AppConfig, configHeard, configReplaced, saveConfig, pushHostConfig, setConfigHad, updateConfig, upgradedConfig } from '@/web/Config'
 import type { Config } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
@@ -344,12 +344,22 @@ watch(logChoice, (choice) => {
   setGamePath(ensureWokeConfig(AppConfig()), 'clientLog', choice || null, game)
   persist()
 })
-// Another window's save swaps this window's settings: that is the new
-// starting point, and the log shown follows it.
+// Another window's save is the new starting point, and the log shown follows
+// it. A click made here that isn't saved yet is on top of it, and still a change.
+let othersSaved = false
+const onOthersSave = () => {
+  const c = configHeard()
+  ensureWokeConfig(c)
+  base = JSON.stringify(c)
+  othersSaved = true
+}
+configReplaced.add(onOthersSave)
+onBeforeUnmount(() => { configReplaced.delete(onOthersSave) })
 watch(configTaken, () => {
   const c = AppConfig()
   ensureWokeConfig(c)
-  base = JSON.stringify(c)
+  if (!othersSaved) base = JSON.stringify(c)
+  othersSaved = false
   logChoice.value = gamePath(c, 'clientLog', game) ?? ''
 })
 // Tools picked or switched off are saved straight away too.
@@ -424,8 +434,10 @@ async function saveMerged () {
   // A file that's there but can't be brought to today's shape is never
   // written over with this window's copy.
   if (text && !onDisk) throw new Error("the settings file couldn't be read")
+  let from: string | null = null
   if (onDisk) {
     ensureWokeConfig(onDisk)
+    from = JSON.stringify(onDisk)
     let next = mergeConfigs(mine, JSON.parse(since) as Config, onDisk)
     // Another window's save swapped this window's settings meanwhile (base
     // moved): only clicks made after that swap are added again. Otherwise,
@@ -435,6 +447,8 @@ async function saveMerged () {
     if (now !== ref) next = mergeConfigs(JSON.parse(now) as Config, JSON.parse(ref) as Config, next)
     updateConfig(next)
   }
+  // What goes out now was made from what was just read.
+  setConfigHad(text, from)
   saveConfig()
   // Hotkeys and game files are the running app's: not from a setup for the other game.
   if (game === appGame.value) pushHostConfig()

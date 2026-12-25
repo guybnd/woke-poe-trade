@@ -179,6 +179,14 @@ const OILS: [&str; 14] = [
     "Indigo Oil", "Violet Oil", "Crimson Oil", "Black Oil", "Opalescent Oil", "Silver Oil", "Golden Oil",
 ];
 
+/// The oils of a recipe as the data writes it ("1,8,10"), lowest tier first:
+/// Prismatic Oil (index 0) comes after Golden Oil. None when one isn't known.
+pub fn oils_of(recipe: &str) -> Option<Vec<&'static str>> {
+    let mut oils: Vec<usize> = recipe.split(',').map(|n| n.trim().parse().ok().filter(|n| *n < OILS.len())).collect::<Option<_>>()?;
+    oils.sort_by_key(|n| if *n == 0 { OILS.len() } else { *n });
+    Some(oils.into_iter().map(|n| OILS[n]).collect())
+}
+
 /// An anoint's oils, highest first; Prismatic Oil (index 0) last.
 pub fn decode_oils(calc: &StatCalculated) -> Vec<String> {
     if calc.kind != ModifierType::Enchant {

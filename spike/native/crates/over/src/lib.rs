@@ -1,21 +1,24 @@
 //! What the app draws over the game itself: what a scan found, beside the
 //! thing it was found on. One [`Over`], a child of the overlay's window, that
 //! never takes the mouse. It draws only when something changed. See README.md.
+mod area;
 mod essence;
 mod expedition;
 #[doc(hidden)]
 pub mod look;
 mod popup;
 pub mod prices;
-#[doc(hidden)]
+/// Its window counts with them too (crates/reads), so the two can't disagree.
 pub mod rules;
 mod tree;
 
+pub use area::AreaBox;
+pub use essence::verdict;
 pub use look::ItemTip;
 
 use futures::StreamExt;
 use futures::channel::mpsc;
-use gpui::{Bounds, Context, EventEmitter, Pixels, SharedString, Task, Window, canvas, div, prelude::*};
+use gpui::{Bounds, Context, Entity, EventEmitter, Pixels, SharedString, Task, Window, canvas, div, prelude::*};
 use prices::Prices;
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -63,7 +66,15 @@ pub enum OverEvent {
     Say { text: String, undo: bool },
     /// A mark changed the settings: save them, and tell the page.
     Settings,
+    /// How one read of the whole screen goes, for the feature that lists it: an event of that
+    /// scan's topic (woke_feature::topics).
+    Tell { topic: &'static str, data: Value },
+    /// [`Over::area`] came or went. It's no use with the overlay shut.
+    Area,
 }
+
+const ESSENCE: &str = "essence-scan";
+const RUNESHAPE: &str = "runeshape-scan";
 
 /// After the reader's grab, for what it read to get here first: old marks
 /// that are about to go don't flash up again.
@@ -95,6 +106,8 @@ pub struct Over {
     news: bool,
     /// The last key's work.
     asking: Option<Task<()>>,
+    /// The box that sets where Expedition Solver looks.
+    area: Option<Entity<AreaBox>>,
     /// The last places told, and of which drawing: one overtaken says nothing more.
     told: Rc<RefCell<(Vec<Rect>, u64)>>,
     /// In a test: what the marks last said.
@@ -113,7 +126,7 @@ impl Over {
             while let Ok(h) = told.try_recv() { last = h }
             if this.update(cx, |o, cx| o.hold(last, cx)).is_err() { break }
         }).detach();
-        Over { from, front: true, open: false, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), popup: Default::default(), trees: Default::default(), zone: None, held: false, news: false, asking: None, told: Rc::default(), said: String::new() }
+        Over { from, front: true, open: false, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), popup: Default::default(), trees: Default::default(), zone: None, held: false, news: false, asking: None, area: None, told: Rc::default(), said: String::new() }
     }
 
     fn hold(&mut self, hold: bool, cx: &mut Context<Self>) {
@@ -141,6 +154,8 @@ impl Over {
     pub fn placed(&mut self, zone: Option<Bounds<Pixels>>, cx: &mut Context<Self>) {
         if std::mem::replace(&mut self.zone, zone) != zone && self.shows { cx.notify() }
     }
+    /// Drawn over every window, with the overlay open.
+    pub fn area(&self) -> Option<&Entity<AreaBox>> { self.area.as_ref() }
     pub fn zone(&self) -> Option<Bounds<Pixels>> { self.zone }
     /// New prices, or the settings changed: what's drawn follows. Cheap, with nothing drawn.
     pub fn known(&mut self, cx: &mut Context<Self>) {
@@ -151,13 +166,13 @@ impl Over {
     /// An event of a scan, exactly as the page gets it: `{topic, data}`.
     /// False: it's done here, and the page isn't to do it too.
     pub fn heard(&mut self, event: &Value, cx: &mut Context<Self>) -> bool {
-        if event["topic"] == "runeshape-scan" {
+        if event["topic"] == RUNESHAPE {
             let d = &event["data"];
             if d["type"] == "right-click" { self.expedition_click(&d["at"], cx); return false }
             if d["type"] == "state" && d["running"] == true { self.want_table(cx) }
             if self.expedition.heard(d, &self.from) { self.changed(cx) }
         }
-        if event["topic"] == "essence-scan" {
+        if event["topic"] == ESSENCE {
             let d = &event["data"];
             if d["running"] == true || d["type"] == "reading" { self.want_prices(cx) }
             if self.essence.heard(d, &self.from, &self.prices) { self.changed(cx) }
@@ -182,6 +197,7 @@ impl Over {
     /// The overlay is open, so the popup can be dragged and the marks have tooltips, or the game has the mouse.
     pub fn open(&mut self, open: bool, cx: &mut Context<Self>) {
         if !open { self.popup.let_go() }
+        if !open && self.open && self.area.take().is_some() { cx.emit(OverEvent::Area) }
         if std::mem::replace(&mut self.open, open) != open && self.shows { cx.notify() }
     }
 
@@ -194,21 +210,32 @@ impl Over {
                 self.want_prices(cx);
                 self.essence.ask();
                 let ask = self.from.ask.clone();
-                self.asked_for(cx, move || expedition::value(ask("essence-scan-once", &Value::Null)), |o, said, cx| o.labels(&said, cx));
+                cx.emit(OverEvent::Tell { topic: ESSENCE, data: json!({ "type": "once", "reading": true }) });
+                self.asked_for(Some(ESSENCE), cx, move || expedition::value(ask("essence-scan-once", &Value::Null)), |o, said, cx| {
+                    o.labels(&said, cx);
+                    cx.emit(OverEvent::Tell { topic: ESSENCE, data: json!({ "type": "once", "labels": said["labels"] }) });
+                });
             }
             "woke-runeshape-read" => self.expedition_read(cx),
             "woke-runeshape-carry" => self.expedition_carry(cx),
             "woke-runeshape-reset" => self.expedition_reset(cx),
+            "woke-runeshape-area" => self.area_key(cx),
             _ => return false,
         }
         true
     }
     /// `work` off the drawing thread, then `done` with what it gave. A new key
-    /// drops the answer of the last one.
-    fn asked_for(&mut self, cx: &mut Context<Self>, work: impl FnOnce() -> Result<Value, String> + Send + 'static, done: impl FnOnce(&mut Over, Value, &mut Context<Over>) + 'static) {
+    /// drops the answer of the last one. `topic`: the scan whose window hears
+    /// that it failed; none for a rune looked for under the mouse.
+    fn asked_for(&mut self, topic: Option<&'static str>, cx: &mut Context<Self>, work: impl FnOnce() -> Result<Value, String> + Send + 'static, done: impl FnOnce(&mut Over, Value, &mut Context<Over>) + 'static) {
         self.asking = Some(cx.spawn(async move |this, cx| {
             let got = cx.background_executor().spawn(async move { work() }).await;
-            let _ = this.update(cx, |o, cx| match got { Ok(v) => done(o, v, cx), Err(why) => { o.essence.not_read(); o.changed(cx); cx.emit(OverEvent::Failed(why)) } });
+            let _ = this.update(cx, |o, cx| match got { Ok(v) => done(o, v, cx), Err(why) => {
+                o.essence.not_read();
+                o.changed(cx);
+                if let Some(topic) = topic { cx.emit(OverEvent::Tell { topic, data: json!({ "type": "once", "failed": why }) }) }
+                cx.emit(OverEvent::Failed(why));
+            } });
         }));
     }
     /// What `essence-scan-once` answered, for one the page asked for.
@@ -229,7 +256,7 @@ impl Over {
         cx.spawn(async move |this, cx| {
             let got = cx.background_executor().spawn(async move {
                 let saved = ask("market-latest", &json!({ "league": league, "count": 1 })).and_then(Result::ok).and_then(|t| Prices::saved(&t));
-                saved.or_else(|| book.map(|b| Prices::live(&b)))
+                Prices::newest(saved, book.as_deref())
             }).await;
             let _ = this.update(cx, |o, cx| {
                 let Some(p) = got else { o.asked = None; return };

@@ -9,8 +9,9 @@ use woke_core::GameData;
 use woke_feature::{Features, Played};
 use woke_net::client::Client;
 use woke_net::prices::store::Prices;
-use woke_net::prices::unid::{Shop, UnidPrices, Worth, trade_url};
+use woke_net::prices::unid::{Shop, UnidPrices, trade_url};
 use woke_net::prices::units::PriceUnit;
+use woke_net::prices::worth::Worth;
 use woke_settings::Game;
 
 /// The trade site of the game played, as the overlay has it. Not held any longer than there.
@@ -29,7 +30,8 @@ pub fn looked_up(all: &Features) { if let Some(h) = all.get::<BossRuns>() { h.ac
 /// What orbs are worth now, for prices of the trade site.
 pub fn worth() -> Option<Worth> {
     let prices = lock(&OPEN).as_ref()?.prices.upgrade()?;
-    Some(Worth::of(&prices.book().rates(PriceUnit::default())))
+    let book = prices.book();
+    Some(Worth::from_book(&book, PriceUnit::default(), &book.league))
 }
 
 /// `root`: where that game's data is.

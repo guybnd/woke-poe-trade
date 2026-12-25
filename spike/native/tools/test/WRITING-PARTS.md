@@ -16,6 +16,12 @@ and its tests in `loot-filter.test.mjs`.
 | `trade-windows.mjs` | Trades and Trade searches. `trades-read.mjs` reads them, and offers on Trades' card, for any part |
 | `boss-runs.mjs` | Boss runs: its window, icon and card |
 | `small-tools.mjs` | League mechanics, Regex library, Challenges and Scrying. `site-page.mjs` puts a made-up page at a real site's address, or reads the real one with `--live` |
+| `library-window.mjs` | No parts: the Regex library's window and its site, for parts that need a window to do something with, and `PAGED`, a tool the page still draws |
+| `map-mods.mjs` | Map mods and the card of a copied map. `rowOf`, `rate` and `ratingsOf` for any part that rates a mod |
+| `scan-results.mjs` | the windows of Essence scan, Expedition Solver, Soul cores and Wickerman, the scan area box, and a scan's key with no page running |
+| `craft-windows.mjs` | Craft and its pin, Lab gems and its part of the Labyrinth's card |
+| `market-windows.mjs` | Market with its alerts, Flips, Stacked decks and Disenchant |
+| `item-info.mjs` | Item info. `pageOf` says which page it's on, for any part that opens one |
 | `log.mjs` | lines of the game's log: areas, sessions, trades, and going on with no tool open |
 | `loot-filter.mjs`, `loot-editor.mjs`, `game.mjs`, `keys.mjs`, `stops.mjs`, `reads.mjs` | the filter, the game and its keys, the guard, on-screen reads |
 

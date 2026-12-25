@@ -6,6 +6,7 @@ use super::card::num;
 use crate::table::insight::median;
 use super::units::{PriceUnit, Rates, worth_a_divine};
 use super::variable::{POE1, is_variable};
+use super::worth::Worth;
 use crate::client::{Client, Search, trade_link};
 use crate::job::{Job, lock};
 use crate::trade::listing::Listing;
@@ -56,27 +57,10 @@ pub fn trade_url(client: &Client, data: &GameData, league: &str, name: &str, ide
     trade_link(&client.options(), league, &trade_query(data, name, Some(identified)), None)
 }
 
-/// The orbs listings ask in, in chaos. One not known: its listings don't count.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Worth {
-    pub divine: Option<f64>,
-    /// PoE 2, where most listings ask in these.
-    pub exalt: Option<f64>,
-}
-impl Worth {
-    pub fn of(r: &Rates) -> Worth { Worth { divine: r.divine, exalt: r.exalt } }
-}
-
 /// The middle of the cheapest few in chaos, so a bait listing doesn't set the
 /// price. None with fewer than `min` priced.
-pub fn quote(listings: &[Listing], worth: Worth, min: usize) -> Option<f64> {
-    let chaos = |l: &Listing| match l.price_currency.as_str() {
-        "chaos" => Some(l.price_amount),
-        "divine" => Some(l.price_amount * worth.divine?),
-        "exalted" => Some(l.price_amount * worth.exalt?),
-        _ => None,
-    };
-    let prices: Vec<f64> = listings.iter().filter_map(chaos).filter(|c| *c > 0.0).collect();
+pub fn quote(listings: &[Listing], worth: &Worth, min: usize) -> Option<f64> {
+    let prices: Vec<f64> = listings.iter().filter_map(|l| worth.listing(l)).collect();
     (prices.len() >= min.max(1)).then(|| median(&prices))
 }
 
@@ -114,7 +98,7 @@ fn look_up(client: &Client, wares: Wares, data: Arc<GameData>, league: String, n
         let (chaos, listings) = if ids.is_empty() {
             (None, 0.0)
         } else {
-            (quote(&c.fetch(&found.id, ids, false, cancel, || {})?, worth, min), found.total)
+            (quote(&c.fetch(&found.id, ids, false, cancel, || {})?, &worth, min), found.total)
         };
         Ok(Quote { chaos, listings, ts: c.clock.wall() })
     })
@@ -239,7 +223,7 @@ impl Quotes {
         }
         self.busy = true;
         self.next_at = now + GAP_MS;
-        Next::LookUp { league: self.league.clone(), name: name.clone(), worth: self.worth }
+        Next::LookUp { league: self.league.clone(), name: name.clone(), worth: self.worth.clone() }
     }
 
     pub fn done(&mut self, league: &str, name: &str, answer: Result<Quote, String>, now: f64) {
@@ -315,10 +299,10 @@ impl UnidPrices {
         self.with(|q, _| q.is_pending(name))
     }
     pub fn request(&self, at: &Shop, names: &[&str]) {
-        self.tell(Some(&at.data), |q, now| q.request(&at.league, at.worth, names, now));
+        self.tell(Some(&at.data), |q, now| q.request(&at.league, at.worth.clone(), names, now));
     }
     pub fn ask(&self, at: &Shop, name: &str) {
-        self.tell(Some(&at.data), |q, now| q.ask(&at.league, at.worth, name, now));
+        self.tell(Some(&at.data), |q, now| q.ask(&at.league, at.worth.clone(), name, now));
     }
     pub fn stop(&self) {
         self.tell(None, |q, _| q.stop());

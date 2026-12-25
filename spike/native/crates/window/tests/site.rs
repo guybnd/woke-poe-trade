@@ -170,6 +170,25 @@ fn each_window_has_what_lies_over_its_own_page(cx: &mut TestAppContext) {
     assert_eq!((*id, at(place).cuts.len()), (ids[0], 1));
 }
 
+/// The tool's keys go to its page each time that opens, and only those come back.
+#[gpui::test]
+fn the_tools_keys_with_the_keyboard_on_the_page(cx: &mut TestAppContext) {
+    let mut r = start(cx, false, true);
+    let heard = r.follow();
+    let keys = || Ask::Keys(vec!["Alt + W".into()]);
+    r.act(|s, cx| { s.keys(vec!["Alt + W".into()], cx); s.go(WIKI, cx) });
+    r.up.set(true);
+    r.act(|_, cx| cx.notify());
+    let took = r.took();
+    let opened = took.iter().position(|a| matches!(a, Ask::Open(_))).expect("it opens");
+    assert_eq!(took[opened + 1], keys());
+    r.act(|s, cx| s.keys(vec!["Alt + W".into()], cx));
+    assert!(!r.took().contains(&keys()), "the same ones aren't told again");
+    r.hears(Heard::Key("Alt + W".into()));
+    r.hears(Heard::Key("Alt + X".into()));
+    assert_eq!(heard.borrow_mut().split_off(0), [SiteEvent::Key("Alt + W".into())]);
+}
+
 /// Its browser ends, or another takes its place: that is told once for all, whoever still talks.
 #[gpui::test]
 fn all_go_with_their_browser(cx: &mut TestAppContext) {
@@ -195,6 +214,34 @@ fn all_go_with_their_browser(cx: &mut TestAppContext) {
     assert!(r.took().is_empty() && r.act(|s, _| s.failed()));
     r.act(|s, cx| s.go(WIKI, cx));
     assert!(matches!(&r.took()[..], [Ask::Open(u), Ask::Place(Some(_))] if u == WIKI));
+}
+
+/// Opened and closed again and again: a minute later nothing of any of them is left to run.
+#[gpui::test]
+fn a_closed_window_leaves_nothing_running(cx: &mut TestAppContext) { for poe2 in [false, true] { leaves_nothing(cx, poe2) } }
+fn leaves_nothing(cx: &mut TestAppContext, poe2: bool) {
+    let every = Duration::from_millis(1500);
+    let r = start(cx, true, poe2);
+    let all = r.root.read_with(r.cx, |root, _| root.all.clone());
+    let mut gone = vec![];
+    for id in 2..12 {
+        r.cx.update(|w, cx| all.update(cx, |all, cx| all.open(&json!({ "wmId": id, "wmType": KIND, "wmWants": "show" }), None, Duration::ZERO, w, cx)));
+        r.cx.run_until_parked();
+        let (site, tool) = r.made.borrow_mut().take().unwrap();
+        r.cx.update(|_, cx| site.update(cx, |s, cx| { s.go(WIKI, cx); s.read(Some(("count", every)), cx) }));
+        gone.push((site.downgrade(), tool.downgrade()));
+        r.cx.update(|_, cx| all.update(cx, |all, cx| all.shut(id, cx)));
+        r.cx.run_until_parked();
+    }
+    r.cx.executor().advance_clock(Duration::from_secs(61));
+    r.cx.run_until_parked();
+    r.cx.update(|w, _| w.refresh());
+    r.cx.run_until_parked();
+    assert!(gone.iter().all(|(s, t)| s.upgrade().is_none() && t.upgrade().is_none()));
+    r.took();
+    r.cx.executor().advance_clock(every * 3);
+    r.cx.run_until_parked();
+    assert!(r.took().is_empty() && !r.cx.update(|_, cx| site::any_read(cx)));
 }
 
 #[gpui::test]

@@ -5,11 +5,9 @@
 import { swapGameFields as swap } from '../shared/swap-game-fields'
 import type { GameFieldsHolder } from '../shared/swap-game-fields'
 import type { Game } from '../game-profile'
+import { POB_GAME_FIELDS } from '@ipc/game-fields'
 
-export const POB_GAME_FIELDS = [
-  'buildsDir', 'pobExe', 'pinned', 'activeBuild', 'followChars', 'followOff', 'loadouts',
-  'unlinkedSets', 'tradeFolders', 'buildOrder', 'sortBy', 'folders', 'folderOrder', 'closedFolders', 'myNotes'
-] as const
+export { POB_GAME_FIELDS }
 
 type Field = typeof POB_GAME_FIELDS[number]
 export type GameFieldsWidget = GameFieldsHolder<Field> & { wmType: string }

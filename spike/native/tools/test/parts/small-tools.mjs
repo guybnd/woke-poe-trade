@@ -211,7 +211,7 @@ const site = part('regex-site', 120, "The regex site opens beside the library. W
   } finally { page.shut() }
   await shutWindow(p, LIB)
   await p.overlay(false)
-}, { covers: [] })
+}, { covers: ['save-from-poe-re'] })
 
 // ---- Challenges ----
 

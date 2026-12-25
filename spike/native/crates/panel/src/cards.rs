@@ -17,11 +17,6 @@ use woke_net::prices::units::Rates;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, tip, tip_frame};
 
-/// A gem's name by its socket colour.
-fn gem_colour(letter: char) -> Rgba {
-    match letter { 'r' => c(0xea6f5f), 'g' => c(0x72cf64), 'b' => c(0x7fa8f2), _ => c(0xe6e2d8) }
-}
-
 /// How much bigger the instant card draws everything (--w-instant-scale).
 pub(crate) const ZOOM: f32 = 1.4;
 
@@ -149,7 +144,7 @@ impl Special {
                     .child(cell(WIDE[4]).num(SM).text_color(r.profit.map_or(FAINT, tone)).child(r.profit.map_or("no price".into(), |p| signed(&self.rates, p)))))))
             .child(div().label(SM).text_color(DIM).child(format!("Best rolls with {}", best.core)))
             .child(div().flex().flex_col().children(good.iter().map(|r| div().flex().items_center().text_color(DIM).border_b_1().border_color(LINE_SOFT)
-                .child(first().text_color(gem_colour(r.colour)).child(r.support.clone())).child(cell(60.).num(SM).child(chance(best.chance()))).child(cell(90.).child(price(r.chaos))))))
+                .child(first().text_color(gem_ink(r.colour)).child(r.support.clone())).child(cell(60.).num(SM).child(chance(best.chance()))).child(cell(90.).child(price(r.chaos))))))
             .child(div().text_size(XS).text_color(DIM).child(format!("{more}{} bad rolls: {bad}", best.bad)))
             .when(best.unpriced > 0., |d| d.child(foot(format!("{} of {}'s rolls have under {MIN_LISTINGS} poe.ninja listings and count as 0.", percent(best.unpriced), best.core))))
             .child(foot(format!("{} supports and {} bad ones fit {skill} with {} (the game's own link rules). Odds are a community estimate: every outcome equally likely, bad ones included. GGG hasn't published them.", best.good, best.bad, best.core)))

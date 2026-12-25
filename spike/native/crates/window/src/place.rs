@@ -34,9 +34,11 @@ pub struct Small { pub anchor: Anchor, pub pinned: Anchor }
 
 /// Today's name for the panel beside a tool, which kept its size there.
 const BESIDE: &str = "browser";
+/// And for the page alone that Item info can show (`Body::page`).
+const PAGE: &str = "item-lookup";
 /// What a tool's entry in the settings says of its window.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Kept { pub anchor: Anchor, /** Its title bar's pin, for a tool with one. */ pub pinned: bool, /** What the player made it, in the window's own pixels. */ pub size: (Option<f64>, Option<f64>), /** The same of what stands beside the tool. */ pub beside: (Option<f64>, Option<f64>), pub small: Option<Small> }
+pub struct Kept { pub anchor: Anchor, /** Its title bar's pin, for a tool with one. */ pub pinned: bool, /** What the player made it, in the window's own pixels. */ pub size: (Option<f64>, Option<f64>), /** The same of what stands beside the tool. */ pub beside: (Option<f64>, Option<f64>), /** Of a page alone. */ pub page: (Option<f64>, Option<f64>), pub small: Option<Small> }
 impl Kept {
     pub fn read(entry: &Value) -> Kept {
         let long = |of: &str, k: &str| entry["wokeSizes"][of][k].as_f64().filter(|n| *n > 0.);
@@ -46,6 +48,7 @@ impl Kept {
             pinned: entry["pinned"] == true,
             size: (long("main", "w"), long("main", "h")),
             beside: (long(BESIDE, "w"), long(BESIDE, "h")),
+            page: (long(PAGE, "w"), long(PAGE, "h")),
             small: Anchor::read(&small["anchor"]).zip(Anchor::read(&small["pinned"])).map(|(anchor, pinned)| Small { anchor, pinned }),
         }
     }
@@ -57,7 +60,7 @@ impl Kept {
         let sizes = e.entry("wokeSizes").or_insert_with(|| json!({}));
         if !sizes.is_object() { *sizes = json!({}) }
         if let Some(sizes) = sizes.as_object_mut() {
-            for (of, (w, h)) in [("main", self.size), (BESIDE, self.beside)] {
+            for (of, (w, h)) in [("main", self.size), (BESIDE, self.beside), (PAGE, self.page)] {
                 let mut size = serde_json::Map::new();
                 for (k, v) in [("w", w), ("h", h)] { if let Some(v) = v { size.insert(k.into(), v.into()); } }
                 if size.is_empty() { sizes.shift_remove(of); } else { sizes.insert(of.into(), size.into()); }
@@ -136,17 +139,17 @@ mod tests {
 
     #[test]
     fn reads_and_writes_what_todays_app_has() {
-        let was = json!({ "wmId": 7, "wmType": "woke-trade", "anchor": { "pos": "br", "x": 98.5, "y": 90 }, "wokeSizes": { "main": { "w": 460, "h": 300 }, "side": { "w": 200 }, "browser": { "w": 900 } }, "wokeMinimized": { "anchor": { "pos": "tl", "x": 1, "y": 2 }, "pinned": { "pos": "tr", "x": 3, "y": 4 } } });
+        let was = json!({ "wmId": 7, "wmType": "woke-trade", "anchor": { "pos": "br", "x": 98.5, "y": 90 }, "wokeSizes": { "main": { "w": 460, "h": 300 }, "side": { "w": 200 }, "browser": { "w": 900 }, "item-lookup": { "w": 960, "h": 700 } }, "wokeMinimized": { "anchor": { "pos": "tl", "x": 1, "y": 2 }, "pinned": { "pos": "tr", "x": 3, "y": 4 } } });
         let kept = Kept::read(&was);
-        assert_eq!((kept.anchor, kept.size, kept.beside), (a("br", 98.5, 90.), (Some(460.), Some(300.)), (Some(900.), None)));
+        assert_eq!((kept.anchor, kept.size, kept.beside, kept.page), (a("br", 98.5, 90.), (Some(460.), Some(300.)), (Some(900.), None), (Some(960.), Some(700.))));
         let mut to = was.clone();
         kept.write(&mut to);
         assert_eq!(Kept::read(&to), kept);
         assert_eq!((&to["wmId"], &to["wokeSizes"]["side"]), (&was["wmId"], &was["wokeSizes"]["side"]));
-        Kept { size: (None, None), beside: (None, None), small: None, ..kept }.write(&mut to);
+        Kept { size: (None, None), beside: (None, None), page: (None, None), small: None, ..kept }.write(&mut to);
         assert_eq!((&to["wokeSizes"], to.get("wokeMinimized")), (&json!({ "side": { "w": 200 } }), None));
         // Nothing kept, or nonsense: where a tool opens the first time.
-        for v in [json!({}), json!({ "anchor": { "pos": "xx", "x": 1, "y": 1 } }), Value::Null] { assert_eq!(Kept::read(&v), Kept { anchor: FIRST, pinned: false, size: (None, None), beside: (None, None), small: None }) }
+        for v in [json!({}), json!({ "anchor": { "pos": "xx", "x": 1, "y": 1 } }), Value::Null] { assert_eq!(Kept::read(&v), Kept { anchor: FIRST, pinned: false, size: (None, None), beside: (None, None), page: (None, None), small: None }) }
         for h in HOLDS { assert_eq!(Hold::read(h).unwrap().name(), h) }
     }
     #[test]

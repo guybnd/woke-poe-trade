@@ -50,7 +50,7 @@ impl Overlay {
         if std::mem::replace(&mut self.covered, covered) == covered || self.open.is_none() { return }
         if covered { self.hovered = false; self.rest.mouse(false); }
         self.feel();
-        if self.active { self.web.read(cx).show_trade(!covered) }
+        if self.active { self.web.read(cx).show_trade(self.trade_seen(cx)) }
     }
     /// The pinned ones (`Body::PIN`) are drawn while you play, but not under a price check that goes with the mouse, as today.
     pub(super) fn stays_seen(&self) -> bool { self.stays && self.in_game && !self.active && !self.hidden && (self.pinned || !self.open.as_ref().is_some_and(|o| o.fade.is_some())) }
@@ -87,13 +87,16 @@ impl Overlay {
             }
             Told::Shut { id, undo } => {
                 // One that goes with the overlay takes you back to the game, as today.
-                let back = !undo && self.active && self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| self.windows.read(cx).goes(w));
+                // So does one that had it to itself: there was nothing else to see.
+                let own = self.windows.read(cx).kind(id).is_some_and(|k| woke_settings::opens::alone().contains(&k));
+                let back = !undo && self.active && (own || self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| self.windows.read(cx).goes(w)));
                 self.settings.borrow_mut().set_open(id, false);
                 self.windows_changed(cx);
                 if let Some(kind) = self.windows.read(cx).kind(id).filter(|_| undo) { self.note_at("Window hidden. Open it again from its icon or All tools.", BACK_FOR, Place::Foot, Some(Own::Window(id, kind)), cx) }
                 if back { self.leave(cx) }
             }
-            Told::Settings(id) => self.settings_at(Some(format!("settings::widget={id}")), cx),
+            Told::Away(id) => { self.settings.borrow_mut().set_open(id, false); self.windows_changed(cx) }
+            Told::Settings(id) => self.settings_at(serde_json::json!({ "widget": id }), cx),
             Told::ToGame => self.leave(cx),
         }
     }
@@ -187,6 +190,15 @@ impl Overlay {
         let me = cx.weak_entity();
         cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| { this.open_tool(id, &kind, &to, w, cx); if !this.active { platform::send(Cmd::OpenOverlay) } })); });
     }
+    /// A feature has something to say in its window: that is there with the overlay, and the game stays
+    /// in front till then. One that's switched off stays off.
+    pub(super) fn show_later(&mut self, kind: &str, cx: &mut Context<Self>) {
+        let id = { let s = self.settings.borrow(); s.widgets().iter().find(|w| w["wmType"] == kind).and_then(|w| w["wmId"].as_i64()).filter(|_| s.widget_on(kind)) };
+        let Some(id) = id else { return };
+        self.settings.borrow_mut().set_open(id, true);
+        self.follow_windows(cx);
+        self.windows_changed(cx);
+    }
     /// The settings changed: windows open, shut and move as they say. New entries get what they start with.
     pub(super) fn follow_windows(&mut self, cx: &mut Context<Self>) {
         let Some(win) = self.win else { return };
@@ -212,7 +224,9 @@ impl Overlay {
         let poe2 = self.game == Game::Poe2;
         let mut s = self.settings.borrow_mut();
         let windows = self.windows.read(cx);
-        let mut changed = false;
+        let on = s.scans_on();
+        let was = self.scans_on.replace((self.game, on)).filter(|w| w.0 == self.game).map(|w| w.1);
+        let mut changed = s.add_scans(was, |kind| windows.first(kind, poe2));
         for w in s.value["widgets"].as_array_mut().into_iter().flatten() {
             let Some(first) = w["wmType"].as_str().and_then(|k| windows.first(k, poe2)) else { continue };
             if let Some(first) = first.as_object() { changed |= woke_settings::fresh::fill(w, first) }

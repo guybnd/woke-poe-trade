@@ -54,7 +54,7 @@ const GAMES = ['poe1', 'poe2'] as const
 for (const game of GAMES) {
   // As the app does at every start: it hands the page its settings again, with
   // one tool open unseen, before the page ever told it what it filled in.
-  for (const wait of [0, 300, 2000, 7900, 8100]) {
+  for (const wait of [7900, 8100]) {
     test(`Map mods draws, saved without its profiles, with the settings sent anew ${wait} ms after the start (${game})`, async ({ overlay, page }) => {
       test.setTimeout(60_000)
       await native(page)

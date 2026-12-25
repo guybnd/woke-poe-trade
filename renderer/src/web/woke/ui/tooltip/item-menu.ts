@@ -13,7 +13,7 @@ import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import { gameProfile } from '../../game'
-import { lookupRequest } from '../../item-lookup/lookup'
+import { askLookup } from '../../item-lookup/lookup'
 import { MARKET_TRACKER_TYPE, marketState } from '../../market/widget'
 import type { MarketTrackerWidget } from '../../market/widget'
 import { isWidgetTypeOn } from '../../modules'
@@ -92,7 +92,7 @@ export function itemMenuHead (ref: ItemMenuRef, at: MouseEvent): MenuItemHead | 
         hideTip()
         if (info) {
           const rarity = kind === 'unique' ? ItemRarity.Unique : ItemRarity.Normal
-          lookupRequest.value = { item: createVirtualItem({ rarity, info }), tab: 'wiki', position: pos }
+          askLookup(createVirtualItem({ rarity, info }), 'wiki', pos)
         } else {
           window.open(`${gameProfile().wiki}${encodeURIComponent((ref.base ?? ref.name).replaceAll(' ', '_'))}`)
         }

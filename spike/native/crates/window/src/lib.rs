@@ -75,7 +75,9 @@ impl Default for Age { fn default() -> Age { Age { fresh: 15, old: 120 } } }
 pub enum Say {
     Shut,
     /** To its title bar, or back. */ Small(bool),
+    /** Shut, for what the player goes to instead: a page in the browser, another tool. The overlay stays as it is. */ Away,
     /** The overlay goes and the game has the keyboard. */ ToGame,
+    /** Its page in Settings, as its gear opens it: for "+ key". */ Settings,
     /** A note at its foot, with what Undo and Ctrl + Z do. */ Note(SharedString, Option<On<()>>),
 }
 
@@ -115,6 +117,11 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head { Head::default() }
     /// Asked for on every draw: the trade site of an open search, a page of the wiki.
     fn beside(&mut self, _: &mut Window, _: &mut Context<Self>) -> Option<Beside> { None }
+    /// It shows a page of another site alone now, no list or card: the window is so wide and high
+    /// for as long, in shares of the game's window. The player's size for it is kept apart.
+    fn page(&self) -> Option<(f32, f32)> { None }
+    /// Shut, not only out of sight: what it needs only while open can go (a site). It's kept a minute, and `up` says when it's open again.
+    fn closed(&mut self, _: &mut Context<Self>) {}
     /// Opened at a place: `{ "tab", "spot", .. }`, with the names of tab-bar/goto-targets.ts.
     fn go(&mut self, _to: &Value, _: &mut Window, _: &mut Context<Self>) {}
     /// It came into sight, or went: the overlay, its X, and its title bar alone count.
@@ -144,8 +151,10 @@ trait Held {
     fn focus(&self, cx: &App) -> FocusHandle;
     fn head(&self, w: &mut Window, cx: &mut App) -> Head;
     fn beside(&self, w: &mut Window, cx: &mut App) -> Option<Beside>;
+    fn page(&self, cx: &App) -> Option<(f32, f32)>;
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App);
     fn shown(&self, on: bool, cx: &mut App);
+    fn closed(&self, cx: &mut App);
     fn up(&self, on: bool, cx: &mut App);
     fn back_out(&self, w: &mut Window, cx: &mut App) -> bool;
     fn key(&self, e: &KeyDownEvent, w: &mut Window, cx: &mut App) -> bool;
@@ -160,7 +169,9 @@ impl<B: Body> Held for Entity<B> {
     fn focus(&self, cx: &App) -> FocusHandle { self.focus_handle(cx) }
     fn head(&self, w: &mut Window, cx: &mut App) -> Head { self.update(cx, |b, cx| b.head(w, cx)) }
     fn beside(&self, w: &mut Window, cx: &mut App) -> Option<Beside> { self.update(cx, |b, cx| b.beside(w, cx)) }
+    fn page(&self, cx: &App) -> Option<(f32, f32)> { self.read(cx).page() }
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App) { self.update(cx, |b, cx| { b.go(to, w, cx); cx.notify() }) }
+    fn closed(&self, cx: &mut App) { self.update(cx, |b, cx| b.closed(cx)) }
     fn shown(&self, on: bool, cx: &mut App) { self.update(cx, |b, cx| b.shown(on, cx)) }
     fn up(&self, on: bool, cx: &mut App) { self.update(cx, |b, cx| b.up(on, cx)) }
     fn back_out(&self, w: &mut Window, cx: &mut App) -> bool { self.update(cx, |b, cx| b.back_out(w, cx)) }

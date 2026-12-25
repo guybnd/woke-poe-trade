@@ -12,10 +12,7 @@ const PRICES: usize = 5;
 impl Dock {
     fn query(&self, cx: &App) -> String { self.find.read(cx).text().split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase() }
     pub(super) fn found(&self, cx: &App) -> Vec<(String, Vec<Entry>)> {
-        let q = self.query(cx);
-        let mut all = self.settings.borrow().launcher();
-        for (_, items) in &mut all { items.retain(|e| e.name.to_lowercase().contains(&q)) }
-        all
+        self.settings.borrow().find_tools(&self.query(cx)).listed()
     }
     pub(super) fn typed(&mut self, cx: &mut Context<Self>) {
         (self.lit, self.lit_news) = (None, None);
@@ -36,8 +33,8 @@ impl Dock {
         // A tool that's placed beats a price. Typing "essence" to price one
         // shouldn't switch on and place the Essence scan.
         let price = self.priced.first().map(|p| p.name.clone());
-        let mut rows = self.found(cx).into_iter().flat_map(|g| g.1);
-        let Some(first) = rows.find(|e| price.is_none() || e.tab.is_some()) else {
+        let found = self.settings.borrow().find_tools(&self.query(cx)).first(price.is_some());
+        let Some(first) = found else {
             if let Some(name) = price { self.search(&name, cx) }
             return
         };

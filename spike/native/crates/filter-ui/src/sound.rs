@@ -97,7 +97,7 @@ pub fn play(p: &Places, id: &str, volume: f64) -> Result<(), String> {
     if gain == 0. { return Err("The game's sound is muted (Options › Sound: Master or Item filter alert)".into()) }
     let loud = ((volume / 300.) as f32 * gain).clamp(0., 1.);
     let (tell, told) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    woke_base::spawn("filter sound", move || {
         let start = || -> Option<_> {
             let (out, handle) = rodio::OutputStream::try_default().ok()?;
             let sink = rodio::Sink::try_new(&handle).ok()?;

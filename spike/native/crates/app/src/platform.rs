@@ -26,6 +26,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::System::DataExchange::*;
@@ -332,6 +333,13 @@ impl Came {
     }
 }
 fn hwnd(v: isize) -> HWND { HWND(v as *mut _) }
+/// Where the inside of a window of ours begins on the screen, in real pixels.
+pub fn corner_of(w: &gpui::Window) -> (i32, i32) {
+    let Ok(RawWindowHandle::Win32(h)) = HasWindowHandle::window_handle(w).map(|h| h.as_raw()) else { return (0, 0) };
+    let mut pt = POINT::default();
+    let _ = unsafe { ClientToScreen(hwnd(h.hwnd.get()), &mut pt) };
+    (pt.x, pt.y)
+}
 
 fn run(titles: Vec<String>) {
     unsafe {
@@ -568,6 +576,12 @@ fn mouse_at() -> (i32, i32) {
     let mut p = POINT::default();
     unsafe { let _ = GetCursorPos(&mut p); }
     in_window(p)
+}
+/// Of the screen, for any thread.
+pub fn mouse_now() -> (i32, i32) {
+    let mut p = POINT::default();
+    unsafe { let _ = GetCursorPos(&mut p); }
+    (p.x, p.y)
 }
 fn buttons_down() -> Vec<Button> {
     [(VK_LBUTTON, Button::Left), (VK_RBUTTON, Button::Right), (VK_MBUTTON, Button::Other(0)), (VK_XBUTTON1, Button::Other(1)), (VK_XBUTTON2, Button::Other(2))]
@@ -1215,6 +1229,13 @@ fn name_of(vk: u32) -> String {
         0x70..=0x87 => format!("F{}", vk - 0x6F),
         _ => NAMED.iter().find(|n| vk_of(n) == Some(vk)).map_or_else(|| format!("{vk:#04x}"), |n| n.to_string()),
     }
+}
+
+/// The key that is down as this thread's messages go, what is held beside it aside: a box for a
+/// hotkey can't tell the keys of the number pad by what they type. And whether Shift is down.
+pub fn key_now() -> Option<(String, bool)> {
+    let down = |vk: &u32| unsafe { GetKeyState(*vk as i32) } < 0;
+    (0x08..=0xDEu32).filter(|vk| !(0x10..=0x13).contains(vk) && !(0xA0..=0xA5).contains(vk)).filter(down).map(name_of).find(|n| !n.starts_with("0x")).map(|n| (n, down(&u32::from(VK_SHIFT.0))))
 }
 
 /// "Ctrl + Alt + D" to what Windows takes. None: a key it can't use.

@@ -5,7 +5,7 @@
 #[allow(dead_code)]
 mod rest;
 use gpui::{AppContext, Context, IntoElement, ParentElement, Render, RequestFrameOptions, TestAppContext, Window, div};
-use rest::{FrameRest, FrameWish, LINGER, Linger, Next};
+use rest::{Found, FrameRest, FrameWish, LINGER, Linger, Next, Pace, TICK, TICK_MOST};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -37,7 +37,7 @@ impl Screen {
                         busy |= wanted && wish.asked_to_paint();
                         if !covered.load(SeqCst) { draw(&wish, &paints, &moving) }
                     }
-                    next = if !linger.over(busy) && (busy || next == Next::Refresh) { Next::Refresh } else { rest.rest(tick) };
+                    next = if !linger.over(busy) && (busy || next == Next::Refresh) { Next::Refresh } else { rest.rest(Some(tick)) };
                     if next == Next::Stop { return }
                 }
             }
@@ -155,6 +155,57 @@ fn a_window_that_paints_or_is_shown_has_its_patience_back() {
     wish.serve();
     wish.want();
     assert_eq!(patience(), 240);
+}
+
+#[test]
+fn with_no_window_on_the_screen_it_sleeps_till_one_is_there() {
+    let mut pace = Pace::default();
+    // Once more after the last frame: what was hidden in between is found hidden.
+    assert_eq!(pace.rest(Next::Refresh, Found::Nothing, true), Some(TICK));
+    assert_eq!(pace.rest(Next::Look, Found::Nothing, true), None);
+    let rest = Arc::new(FrameRest::default());
+    let wish = FrameWish::new(rest.clone());
+    let sleeps = |rest: &Arc<FrameRest>| { let r = rest.clone(); let t = std::thread::spawn(move || r.rest(None)); std::thread::sleep(Duration::from_millis(60)); assert!(!t.is_finished()); t };
+    let t = sleeps(&rest);
+    wish.shown();
+    assert!(wish.want(), "it draws at once, not when the thread comes round");
+    assert_eq!(t.join().unwrap(), Next::Refresh);
+    assert!(rest.take_asked());
+    let t = sleeps(&rest);
+    rest.look_now();
+    assert_eq!(t.join().unwrap(), Next::Look, "a lost graphics device wakes it too");
+    let t = sleeps(&rest);
+    rest.stop();
+    assert_eq!(t.join().unwrap(), Next::Stop);
+}
+#[test]
+fn a_still_window_is_looked_at_ever_more_seldom_and_soon_again_after_a_frame() {
+    let mut pace = Pace::default();
+    let mut waits = || (0..6).map(|_| pace.rest(Next::Look, Found::Still, true).unwrap().as_secs()).collect::<Vec<_>>();
+    assert_eq!(waits(), [4, 8, 16, 32, 32, 32]);
+    assert_eq!(TICK_MOST.as_secs(), 32);
+    assert_eq!(pace.rest(Next::Refresh, Found::Still, true), Some(TICK));
+    assert_eq!(pace.rest(Next::Look, Found::Still, true), Some(TICK * 2));
+    assert_eq!(pace.rest(Next::Look, Found::Waiting, true), Some(TICK), "a frame that wasn't painted is asked for as often as before");
+    // Nobody tells of a lost graphics device: as before, too.
+    for _ in 0..3 { assert_eq!(pace.rest(Next::Look, Found::Still, false), Some(TICK)) }
+}
+/// Hidden, it has drawn all it may, and wants one more: that is there by the next look, which mustn't be far.
+#[test]
+fn a_hidden_windows_wish_ends_a_long_sleep_within_a_tick() {
+    let rest = Arc::new(FrameRest::default());
+    let wish = FrameWish::new(rest.clone());
+    wish.seen(false, Next::Refresh);
+    for _ in 0..8 { wish.want(); wish.serve() }
+    rest.take_asked();
+    let r = rest.clone();
+    let t = std::thread::spawn(move || { let from = Instant::now(); (r.rest(None), from.elapsed()) });
+    std::thread::sleep(Duration::from_millis(60));
+    assert!(!wish.want());
+    let (next, took) = t.join().unwrap();
+    assert_eq!(next, Next::Look);
+    assert!(took >= TICK && took < TICK * 2, "{took:?}");
+    assert!(wish.seen(false, next));
 }
 
 // ---- GPUI's side: whoever needs a frame asks for it ----

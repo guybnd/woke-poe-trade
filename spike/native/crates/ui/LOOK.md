@@ -1,9 +1,9 @@
 # Settings › Look on the native windows
 
-Today's page keeps the settings and stays the only place to change them. Its
-shim tells the app every value at its start and on each change (`Said::Look`);
-the app keeps the last ones in `looks.json` and calls `look::set`. Every open
-window is drawn anew.
+The app keeps the settings, in `looks.json` (`woke_setup::looks`), and calls
+`look::set`; every open window is drawn anew. Settings › Look changes them
+here. Today's page still draws some windows: it's told each change, and can
+make some itself (`Said::Look`), of which only what it changed counts.
 
 | Setting | Native |
 |---|---|

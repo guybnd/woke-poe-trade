@@ -10,6 +10,7 @@ pub mod filter_again;
 pub mod held;
 pub mod import;
 pub mod join;
+pub mod looks;
 mod pages;
 pub mod poe_re;
 pub mod prefs;
@@ -390,7 +391,7 @@ impl Setup {
         let _ = self.change_prefs(&json!({ "wizardShown": true, "lastGame": game::id(done) }));
         // Let the answer reach the page before it goes away.
         let desk = self.desk.clone();
-        std::thread::spawn(move || {
+        woke_base::spawn("setup closes", move || {
             std::thread::sleep(Duration::from_millis(50));
             desk.close_setup();
         });

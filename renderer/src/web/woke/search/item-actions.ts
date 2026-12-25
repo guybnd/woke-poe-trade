@@ -10,7 +10,7 @@ import { useLeagues } from '@/web/background/Leagues'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import { craftKey, craftOn, craftsEntry, entryText, openCraft } from '../craft/open'
-import { lookupRequest } from '../item-lookup/lookup'
+import { askLookup } from '../item-lookup/lookup'
 import type { LookupTab } from '../item-lookup/lookup'
 import { isFoulborn } from '../shared/item-identity'
 import { openSavedNatively } from '../shared/native'
@@ -104,7 +104,7 @@ export function useItemActions ({ wm, prices, selected, foulPicked, remember, se
     remember(entry)
     const info = infoFor(entry)
     if (!info) return
-    lookupRequest.value = { item: info.namespace === 'UNIQUE' ? virtualUnique(info) : createVirtualItem({ rarity: ItemRarity.Normal, info }), tab }
+    askLookup(info.namespace === 'UNIQUE' ? virtualUnique(info) : createVirtualItem({ rarity: ItemRarity.Normal, info }), tab)
   }
 
   async function priceCheck (entry: Item, at: ScreenPoint) {

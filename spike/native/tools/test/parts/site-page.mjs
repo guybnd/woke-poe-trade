@@ -16,10 +16,14 @@ export async function sitePage (p, host, html = null, path = '/') {
   ws.onmessage = m => {
     const d = JSON.parse(m.data)
     if (d.id) { asks.get(d.id)?.(d.result ?? { error: d.error }); asks.delete(d.id) } else if (d.method === 'Fetch.requestPaused') {
+      // What the page of ../site.mjs tells of itself.
+      const to = new URL(d.params.request.url)
+      if (to.pathname === '/said') page.said.push(decodeURIComponent(to.search.slice(1)))
       tell('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: d.params.resourceType === 'Document' ? 200 : 404, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }], body: Buffer.from(d.params.resourceType === 'Document' ? body : '').toString('base64') })
     }
   }
   const page = {
+    said: [],
     async js (code) {
       const r = await tell('Runtime.evaluate', { expression: code, returnByValue: true, awaitPromise: true })
       if (r.exceptionDetails) throw new Error(`${host}: ${(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text).slice(0, 300)}`)

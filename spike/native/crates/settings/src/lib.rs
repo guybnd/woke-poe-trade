@@ -10,10 +10,13 @@ use std::sync::OnceLock;
 pub mod dock;
 pub mod help;
 pub mod keys;
+pub mod game_fields;
 pub mod merge;
 pub mod fresh;
 pub mod opens;
 pub mod played;
+pub mod report;
+mod scans;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Game { Poe1, Poe2 }
@@ -46,6 +49,10 @@ pub struct Tool {
     pub about: String,
     /// All tools lists it before it's placed.
     pub offered: bool,
+    /// What else the app calls it: its switch and page in Settings, its icon.
+    pub names: Vec<String>,
+    /// Its page in Settings, where that holds several tools.
+    pub page: Option<String>,
     pub keys: Vec<ToolKey>,
 }
 
