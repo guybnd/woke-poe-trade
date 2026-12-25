@@ -1026,6 +1026,15 @@ impl Overlay {
     fn dock_up(&self) -> bool {
         self.active && !self.hidden && !self.search.up && !matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }))
     }
+    /// The overlay's own key puts it away, whatever has the keyboard.
+    fn own_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
+        // A test types here itself.
+        if self.rig.as_ref().is_some_and(|r| r.typing) || !self.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed(e).to_lowercase()) { return false }
+        if !e.is_held { self.leave(cx) }
+        // Said once a hold: a press that comes as one, with nobody holding it, does nothing here.
+        else if self.held_key.replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1)) { self.say("the overlay's own key came as one still held, so it does nothing".into()) }
+        true
+    }
     /// A click beside everything, or the overlay's own key: back to the game.
     #[track_caller]
     fn leave(&mut self, cx: &mut Context<Self>) {
@@ -2128,6 +2137,11 @@ impl Overlay {
     }
 }
 
+/// "ctrl + shift + d", as the settings have a key.
+fn pressed(e: &KeyDownEvent) -> String {
+    let m = e.keystroke.modifiers;
+    [(m.control, "ctrl + "), (m.shift, "shift + "), (m.alt, "alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([e.keystroke.key.as_str()]).collect()
+}
 impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
@@ -2140,7 +2154,8 @@ impl Render for Overlay {
         if self.peek && !self.active {
             return div().id("overlay").track_focus(&self.keys).key_context("Overlay").size_full().children(self.kept_drawn(cx)).children(woke_ui::places::told()).into_any_element()
         }
-        div().id("overlay").track_focus(&self.keys)
+        let me = cx.entity();
+        woke_ui::parts::hotkey::ahead(div().id("overlay").track_focus(&self.keys), move |e, _, cx| me.update(cx, |this, cx| this.own_key(e, cx)))
             // Before what is under the mouse hears it: a click that asks the page for a tool counts anew.
             .capture_any_mouse_down(cx.listener(|this, _, _, cx| this.tools.update(cx, |t, _| t.went_elsewhere())))
             // Letters typed before the tool is there don't count, nor a key still held from the game.
@@ -2149,12 +2164,7 @@ impl Render for Overlay {
             }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
                 if this.rig_typed(&e.keystroke.key) { return cx.stop_propagation() }
-                let m = e.keystroke.modifiers;
-                let pressed: String = [(m.control, "ctrl + "), (m.shift, "shift + "), (m.alt, "alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([e.keystroke.key.as_str()]).collect();
-                let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
-                if own && !e.is_held { cx.stop_propagation(); return this.leave(cx) }
-                // Said once a hold: a press that comes as one, with nobody holding it, does nothing here.
-                if own && this.held_key.replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1)) { this.say("the overlay's own key came as one still held, so it does nothing".into()) }
+                let pressed = pressed(e);
                 // The hotkeys are the game's, off while the overlay has the keyboard: its button names this one.
                 let pin = this.pin_key().is_some_and(|k| keys::key_id(&k) == pressed.to_lowercase());
                 if pin && matches!(&this.open, Some(Open { shown: Shown::Window(_), .. })) && !this.hidden && this.by_itself(cx).is_none() {

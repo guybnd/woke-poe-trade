@@ -11,7 +11,7 @@ const PLACES: [HitArea; 3] = [
     HitArea { id: 2, rect: Rect { x: 100, y: 350, w: 200, h: 100 }, takes: false },
     HitArea { id: 3, rect: Rect { x: 100, y: 500, w: 200, h: 100 }, takes: true },
 ];
-pub(super) struct Rig { up: bool, typing: bool, places: [HitArea; 3], /** Dragging the first one takes it along: from where, and it was where. */ drag: Option<((i32, i32), Rect)>, moves: bool, /** What a click on the first one types in the chat. */ says: Option<String>, /** The next item takes so many ms. */ slow: u64 }
+pub(super) struct Rig { up: bool, pub(super) typing: bool, places: [HitArea; 3], /** Dragging the first one takes it along: from where, and it was where. */ drag: Option<((i32, i32), Rect)>, moves: bool, /** What a click on the first one types in the chat. */ says: Option<String>, /** The next item takes so many ms. */ slow: u64 }
 
 fn tell(line: String) { println!("rig {line}"); }
 
