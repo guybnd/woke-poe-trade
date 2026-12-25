@@ -503,44 +503,57 @@ impl GameActions {
                 if let Some(o) = &mut self.owed { o.late = None }
             } else if let Some(l) = &mut self.late { l.quiet = false }
         }
-        if down { self.last_key = Some(now) } else if !ours { self.holds.up(vk) }
+        if down { self.last_key = Some(now) }
     }
+    /// The player let go of it, at `at` in Windows' ticks.
+    pub fn let_go(&mut self, vk: u16, at: u32) { self.holds.up(vk, at) }
     pub fn ctrl_down(&mut self) { self.ctrl = true }
     /// The game lost the keyboard: keys go up unseen.
     pub fn keys_unseen(&mut self) { (self.ctrl, self.down) = (false, None); self.holds.unseen() }
     /// The keyboard tells of keys let go: a hotkey with none since its last press is one still held.
     pub fn hears(&mut self) { self.holds.hears = true }
-    /// This hotkey only repeats: it's still held from its last press.
-    pub fn repeats(&mut self, shortcut: &str, vk: u16, now: Duration) -> bool {
+    /// Our end of it wasn't taken, as in a game that runs as administrator: Windows' own guard holds, and no end is heard.
+    pub fn not_let_go(&mut self, vk: u16) { for p in self.holds.last.values_mut().filter(|p| p.vk == vk) { p.end = End::Unseen } }
+    /// This hotkey only repeats: it's still held from its last press. `at`: its own time, in Windows' ticks.
+    pub fn repeats(&mut self, shortcut: &str, vk: u16, at: u32) -> bool {
         // The keyboard tells of it too, after this: then it's no key of the player's for the game.
         self.down = Some(vk);
-        self.holds.repeats(shortcut, vk, now)
+        self.holds.repeats(shortcut, vk, at)
     }
 }
 
 enum Go { Waits, Typed, Dropped(&'static str) }
 
-struct Press { vk: u16, at: Duration, up: bool }
+/// What is known of a key's end. `Unseen`: it may be up.
+#[derive(Clone, Copy, PartialEq)]
+enum End { No, Unseen, Heard }
+struct Press { vk: u16, at: u32, end: End }
 /// Letting go of a hotkey's main key (the first rule above) makes Windows take
 /// the next repeat for a new press, so its own guard against repeats is no help:
 /// measured, a second hotkey in spite of MOD_NOREPEAT. The keyboard itself never
 /// tells of a hotkey's key going down, only of the player letting it go: that end
 /// is what makes the next hotkey a new press.
 #[derive(Default)]
-struct Holds { last: HashMap<String, Press>, /** Real keys going up are heard. */ hears: bool }
+struct Holds { last: HashMap<String, Press>, /** Real keys going up are heard. */ hears: bool,
+    /** One was, with no press known: that one may be handled later. */ early: Option<(u16, u32)> }
 impl Holds {
-    fn up(&mut self, vk: u16) {
+    fn up(&mut self, vk: u16, at: u32) {
         self.hears = true;
-        for p in self.last.values_mut().filter(|p| p.vk == vk) { p.up = true }
+        self.early = Some((vk, at));
+        for p in self.last.values_mut().filter(|p| p.vk == vk) {
+            if p.end == End::No { self.early = None }
+            p.end = End::Heard;
+        }
     }
     fn unseen(&mut self) {
         self.hears = false;
-        for p in self.last.values_mut() { p.up = true }
+        for p in self.last.values_mut() { p.end = End::Unseen }
     }
-    fn repeats(&mut self, shortcut: &str, vk: u16, now: Duration) -> bool {
-        let Some(p) = self.last.insert(shortcut.into(), Press { vk, at: now, up: false }) else { return false };
-        let gap = now.saturating_sub(p.at);
-        gap < SAME_HOLD || self.hears && !p.up && gap < FIRST_REPEAT
+    fn repeats(&mut self, shortcut: &str, vk: u16, at: u32) -> bool {
+        let ended = self.early.take().is_some_and(|(k, end)| k == vk && end.wrapping_sub(at) as i32 >= 0);
+        let Some(p) = self.last.insert(shortcut.into(), Press { vk, at, end: if ended { End::Heard } else { End::No } }) else { return false };
+        let gap = ms(at.wrapping_sub(p.at) as u64);
+        p.end != End::Heard && (gap < SAME_HOLD || self.hears && p.end == End::No && gap < FIRST_REPEAT)
     }
 }
 
@@ -1320,7 +1333,7 @@ mod tests {
         for vk in *b"CX" {
             let (mut a, mut pc) = (with_restore(), Fake::new());
             pc.under_mouse = Some(items(Game::Poe1)[0].1.clone());
-            assert!(!a.repeats("Ctrl + Shift + C", vk as u16, pc.t));
+            assert!(!a.repeats("Ctrl + Shift + C", vk as u16, 1000));
             a.copy(ask("woke-price-check"), true, false, &mut pc);
             // The keyboard's word on that same press comes after the hotkey.
             a.key(0x11, true, false, pc.t);
@@ -1332,7 +1345,7 @@ mod tests {
     fn a_key_let_go_of_leaves_another_one_held() {
         let (mut a, mut pc) = (with_restore(), Fake::new());
         (pc.lag, pc.under_mouse) = (ms(800), Some(items(Game::Poe1)[0].1.clone()));
-        a.repeats("Ctrl + D", b'D' as u16, pc.t);
+        a.repeats("Ctrl + D", b'D' as u16, 1000);
         a.copy(ask("woke-price-check"), true, false, &mut pc);
         run(&mut a, &mut pc, 600);
         a.key(0x11, false, false, pc.t);
@@ -1415,42 +1428,64 @@ mod tests {
     #[test]
     fn a_held_key_acts_once() {
         let mut a = GameActions::default();
-        let press = |a: &mut GameActions, at: u64| !a.repeats("F5", 0x74, ms(at));
+        let press = |a: &mut GameActions, at: u32| !a.repeats("F5", 0x74, at);
         // No key was heard going up yet: today's 80 ms, which lets the first repeat through.
         assert!(press(&mut a, 1000) && press(&mut a, 1500) && !press(&mut a, 1533));
-        a.key(0x57, false, false, ms(1600));
+        a.let_go(0x57, 1600);
         assert!(press(&mut a, 5000));
         // Our own let-go of it is no release.
         a.key(0x74, false, true, ms(5001));
         assert!(!press(&mut a, 5500) && !press(&mut a, 5533) && !press(&mut a, 5566));
         // Let go and pressed again, as quick as a hand can.
-        a.key(0x74, false, false, ms(5600));
+        a.let_go(0x74, 5600);
         assert!(press(&mut a, 5700));
         // Another key's release isn't this one's.
-        a.key(0x57, false, false, ms(5800));
+        a.let_go(0x57, 5800);
         assert!(!press(&mut a, 6200));
         // Unseen while the game was away; and never deaf for longer than a second.
         a.keys_unseen();
         assert!(press(&mut a, 6400));
-        a.key(0x57, false, false, ms(6500));
+        a.let_go(0x57, 6500);
         assert!(press(&mut a, 7600));
     }
     #[test]
     fn a_hotkey_with_no_end_since_is_a_repeat_from_the_first_press_on() {
         let mut a = GameActions::default();
         // As the app does before each hotkey; what comes back from another program starts anew.
-        let press = |a: &mut GameActions, at: u64| { a.hears(); !a.repeats("Ctrl + D", b'D' as u16, ms(at)) };
+        let press = |a: &mut GameActions, at: u32| { a.hears(); !a.repeats("Ctrl + D", b'D' as u16, at) };
         for from in [1000, 20_000] {
             assert!(press(&mut a, from));
             // Our own end of it, then Windows' first repeat, a hotkey again in spite of MOD_NOREPEAT, and the next ones.
-            a.key(b'D' as u16, false, true, ms(from + 1));
+            a.key(b'D' as u16, false, true, ms(from as u64 + 1));
             assert!(!press(&mut a, from + 500) && !press(&mut a, from + 533));
             // The player's end, and a second press as quick as a hand can.
-            a.key(b'D' as u16, false, false, ms(from + 560));
+            a.let_go(b'D' as u16, from + 560);
             assert!(press(&mut a, from + 660));
-            a.key(b'D' as u16, false, false, ms(from + 700));
+            a.let_go(b'D' as u16, from + 700);
             a.keys_unseen();
         }
+    }
+    #[test]
+    fn an_end_taken_in_before_its_press_counts_and_so_does_a_second_press_handled_late() {
+        let mut a = GameActions::default();
+        let press = |a: &mut GameActions, at: u32| { a.hears(); !a.repeats("F5", 0x74, at) };
+        // Down and up in one tick: the end is taken in first.
+        a.let_go(0x74, 1000);
+        assert!(press(&mut a, 1000) && press(&mut a, 1300));
+        // The end of the key by itself, from before, says nothing of this press.
+        a.let_go(0x74, 1340);
+        a.let_go(0x74, 5000);
+        assert!(press(&mut a, 5050) && !press(&mut a, 5550));
+        // Quicker than any repeat, and let go in between.
+        a.let_go(0x74, 5600);
+        assert!(press(&mut a, 5640));
+        // As Windows' clock starts anew.
+        a.let_go(0x74, u32::MAX - 100);
+        assert!(press(&mut a, u32::MAX - 50) && !press(&mut a, 450));
+        // The end wasn't taken: a hotkey is a new press then, and nobody hears of ends.
+        assert!(press(&mut a, 9000));
+        a.not_let_go(0x74);
+        assert!(press(&mut a, 9400));
     }
 
     // ---- which keys, in each game ----

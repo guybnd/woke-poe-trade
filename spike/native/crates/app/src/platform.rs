@@ -783,6 +783,7 @@ fn heard(msg: &MSG, actions: &mut GameActions, pc: &mut Windows) {
         // It may be down since before the game had the keyboard.
         if down && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0 { actions.ctrl_down() }
         actions.key(vk, down, ours, pc.now());
+        if !down && !ours { actions.let_go(vk, msg.time) }
         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
         if !ours && !with(|s| s.open) { peek_key(vk, down, right, msg.time) }
     }
@@ -2075,7 +2076,7 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
     catch_up(at, actions, pc);
     if HEARS.load(Ordering::Relaxed) { actions.hears() }
     hotkey_ends_look(at);
-    let repeats = actions.repeats(&hk.shortcut, main, pc.now());
+    let repeats = actions.repeats(&hk.shortcut, main, at);
     if if own { !own_hotkey_acts(repeats, at) } else { repeats } { return }
     let keys: Vec<u16> = parts.iter().filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).collect();
     let now = since_start();
@@ -2090,6 +2091,7 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
     // Alt among them: it isn't pressed again.
     if !hk.keep_mod_keys && !copies { with(|s| s.lifted.forget(End::Taken)); check_again() }
     send_keys(&up);
+    if unsafe { GetAsyncKeyState(main as i32) } < 0 { actions.not_let_go(main) }
     if matches!(hk.action, Action::PasteInChat { .. } | Action::StashSearch { .. }) { shut_kept() }
     match hk.action.clone() {
         Action::PasteInChat { text, send } => done(actions.pressed(What::Chat { text, send }, pc)),
