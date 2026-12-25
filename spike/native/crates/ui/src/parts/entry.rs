@@ -1,0 +1,74 @@
+//! Boxes to type in: a line of text, several, and a path with what is there.
+use super::look::*;
+use super::On;
+use crate::text_input::{Field, FieldEvent, well};
+use crate::widgets::button;
+use gpui::{AnyElement, App, Div, Entity, Rgba, SharedString, Subscription, Window, div, prelude::*, px};
+
+struct Boxed { field: Entity<Field>, /** Somebody types in it, until it has said that it was left. */ focused: bool, _heard: Subscription }
+/// The box's own field, with `now` in it while nobody types there. `live`: every letter is handed over, else what is there once it's left.
+fn field(id: &SharedString, now: &str, like: &SharedString, tall: bool, live: bool, set: On<String>, window: &mut Window, cx: &mut App) -> Entity<Field> {
+    let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, |_, _| None::<(String, On<String>)>);
+    calls.update(cx, |c, _| *c = Some((now.into(), set)));
+    let (first, like_) = (SharedString::from(now.to_string()), like.clone());
+    let state = window.use_keyed_state(id.clone(), cx, move |window, cx| {
+        let field = cx.new(|cx| { let mut f = if tall { Field::lines(like_, window, cx) } else { Field::new(like_, window, cx) }; f.set(first, cx); f });
+        let heard = cx.subscribe_in(&field, window, move |me: &mut Boxed, field, e: &FieldEvent, window, cx| {
+            match e { FieldEvent::Focus => me.focused = true, FieldEvent::Blur => me.focused = false, _ => {} }
+            if !matches!((e, live), (FieldEvent::Changed, true) | (FieldEvent::Submit | FieldEvent::Blur, _)) { return }
+            // As it is now: by the time it's handed over the box may show something else.
+            let (typed, calls) = (field.read(cx).text().to_string(), calls.clone());
+            window.defer(cx, move |w, cx| { let Some((was, set)) = calls.read(cx).clone() else { return }; if typed != was { set(typed, w, cx) } });
+        });
+        Boxed { field, focused: false, _heard: heard }
+    });
+    let field = state.read(cx).field.clone();
+    let typing = field.read(cx).is_focused(window);
+    // A box just left still has what was typed: its field says that it was left only after this drawing.
+    let typing = typing || state.read(cx).focused;
+    field.update(cx, |f, cx| { f.set_placeholder(like.clone()); if !typing { f.set(now.to_string(), cx) } });
+    field
+}
+/// One line, as wide as its room and no wider than `width`.
+pub fn text_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedString>, width: f32, bad: bool, set: On<String>, window: &mut Window, cx: &mut App) -> Div {
+    one(&id.into(), now, &like.into(), bad, true, set, window, cx).w(crate::look::wide(width)).max_w_full()
+}
+/// The same, handed over once: by Enter, or when it's left.
+pub fn whole_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedString>, width: f32, set: On<String>, window: &mut Window, cx: &mut App) -> Div {
+    one(&id.into(), now, &like.into(), false, false, set, window, cx).w(crate::look::wide(width)).max_w_full()
+}
+fn one(id: &SharedString, now: &str, like: &SharedString, bad: bool, live: bool, set: On<String>, window: &mut Window, cx: &mut App) -> Div {
+    let field = field(id, now, like, false, live, set, window, cx);
+    let focused = field.read(cx).is_focused(window);
+    well(focused).when(bad, |d| d.border_color(DOWN)).flex().items_center().h(crate::look::tall(26.)).px(px(8.)).child(div().flex_1().min_w_0().child(field))
+}
+/// Several lines: it grows with them, and scrolls past a dozen or so.
+pub fn lines_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedString>, set: On<String>, window: &mut Window, cx: &mut App) -> AnyElement {
+    let id = id.into();
+    let field = field(&id, now, &like.into(), true, true, set, window, cx);
+    let focused = field.read(cx).is_focused(window);
+    let to = field.clone();
+    well(focused).w_full().min_h(crate::look::tall(64.)).cursor_text().line_height(crate::look::tall(18.)).px(px(8.)).py(px(5.))
+        // Under the last line too, the whole box is to click in.
+        .on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| { let f = gpui::Focusable::focus_handle(to.read(cx), cx); if !f.is_focused(w) { w.focus(&f, cx) } })
+        .child(field).into_any_element()
+}
+/// What is at a path, in a word.
+#[derive(Clone, PartialEq, Debug)]
+pub enum There { /** Still looked up. */ Unknown, Found, /** "Not found", "Not a folder". */ No(&'static str), /** Nothing is typed: what the app does then. */ Empty(SharedString) }
+/// A path to type or browse for, and whether it's there.
+pub fn path_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedString>, there: There, set: On<String>, browse: On<()>, window: &mut Window, cx: &mut App) -> Div {
+    let id = id.into();
+    let word = |w: SharedString, ink: Rgba| div().flex_none().px(px(7.)).border_1().border_color(Rgba { a: 0.5, ..ink }).rounded(px(2.)).num(XS).line_height(crate::look::tall(18.)).text_color(ink).children(crate::places::word(|| w.clone())).child(w);
+    let said = match there {
+        There::Unknown => None,
+        There::Found => Some(word("Found".into(), UP)),
+        There::No(w) => Some(word(w.into(), DOWN)),
+        There::Empty(w) => (!w.is_empty()).then(|| word(w, DIM)),
+    };
+    let button_id = SharedString::from(format!("{id}-browse"));
+    div().flex().items_center().gap(px(8.)).w_full()
+        .child(one(&id, now, &like.into(), false, false, crate::parts::on(move |t: String, w, cx| set(t.trim().into(), w, cx)), window, cx).flex_1().min_w_0())
+        .children(said)
+        .child(button(button_id).child("Browse").on_click(move |_, w, cx| browse((), w, cx)))
+}

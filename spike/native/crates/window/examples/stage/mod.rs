@@ -54,7 +54,8 @@ impl Run {
             })
         }).unwrap();
         let mut r = Run { cx, win, out, tag: tag.into() };
-        r.with(|s, _, cx| s.all.update(cx, |a, cx| a.see(true, cx)));
+        // In front, or no box hears that it was left.
+        r.with(|s, w, cx| { w.activate_window(); s.all.update(cx, |a, cx| a.see(true, cx)) });
         r
     }
     pub fn with<R>(&mut self, f: impl FnOnce(&mut Stage, &mut Window, &mut Context<Stage>) -> R) -> R { let r = self.win.update(&mut self.cx, f).unwrap(); self.cx.run_until_parked(); r }
@@ -74,6 +75,16 @@ impl Run {
         let [areas, words] = self.places();
         areas.iter().chain(&words).filter(|a| a.0 == name).map(|(_, b)| { let at = |i: usize| px(b[i] as f32 / scale); Bounds::new(point(at(0), at(1)), size(at(2), at(3))) }).collect()
     }
+    /// What the app itself says of its places in a test, `overlay where {...}`, in real pixels.
+    pub fn told(&mut self) -> String {
+        for _ in 0..2 { self.raw(|w, cx| { w.refresh(); let _ = places::taken(); w.draw(cx).clear(cx); }) }
+        let [areas, words] = places::taken();
+        serde_json::json!({ "areas": areas, "words": words }).to_string()
+    }
+    /// Real pixels to the window's own.
+    pub fn from_real(&mut self, x: f32, y: f32) -> Point<Pixels> { let z = self.with(|_, w, _| w.scale_factor()); point(px(x / z), px(y / z)) }
+    /// All that can be asked for now.
+    pub fn names(&mut self) -> Vec<String> { self.raw(|w, cx| { w.refresh(); let _ = places::taken(); w.draw(cx).clear(cx); }); let [areas, words] = places::taken(); areas.into_iter().chain(words).map(|a| a.0.to_string()).collect() }
     /// What is called that, as last drawn: the last of those is the one on top.
     pub fn find(&mut self, name: &str) -> Option<Bounds<Pixels>> { self.all(name).pop() }
     pub fn at(&mut self, name: &str) -> Bounds<Pixels> { self.find(name).unwrap_or_else(|| panic!("{}: no \"{name}\"", self.tag)) }

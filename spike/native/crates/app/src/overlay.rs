@@ -29,6 +29,7 @@ mod item_ties;
 mod kept;
 mod leagues;
 mod looks;
+mod setup;
 pub(crate) mod loot_ties;
 mod loot_window;
 mod marks;
@@ -725,21 +726,13 @@ impl Overlay {
         let page = self.settings.borrow().book().modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).map(|m| m.id.clone());
         self.settings_page(page.as_deref(), cx);
     }
-    fn settings_page(&mut self, page: Option<&str>, cx: &mut Context<Self>) { self.settings_at(page.map(|p| format!("settings::page={p}")), cx) }
-    /// `at`: a page, or the tool with that number, as the settings window reads it (SettingsShell.vue).
-    fn settings_at(&mut self, at: Option<String>, cx: &mut Context<Self>) {
-        let id = {
-            let mut s = self.settings.borrow_mut();
-            let Some(w) = s.widget_mut("settings") else { return };
-            if let Some(at) = at {
-                let mut flags: Vec<serde_json::Value> = w["wmFlags"].as_array().cloned().unwrap_or_default();
-                flags.retain(|f| !f.as_str().is_some_and(|f| f.starts_with("settings::page=") || f.starts_with("settings::widget=")));
-                flags.push(at.into());
-                w["wmFlags"] = flags.into();
-            }
-            w["wmId"].as_i64()
-        };
-        if let Some(id) = id { self.open_page_tool(id, cx) }
+    fn settings_page(&mut self, page: Option<&str>, cx: &mut Context<Self>) { self.settings_at(serde_json::json!({ "page": page }), cx) }
+    /// The settings window, at `{ "page" }`, `{ "page", "find" }` (a row on it) or `{ "widget" }` (the page of
+    /// that tool). Once what is running now is done: the window can't be reached from here.
+    fn settings_at(&mut self, at: serde_json::Value, cx: &mut Context<Self>) {
+        let (Some(win), Some(id)) = (self.win, self.settings.borrow().widget("settings")["wmId"].as_i64()) else { return };
+        let me = cx.weak_entity();
+        cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| this.open_own(id, &at, w, cx))); });
     }
     /// What a page asks of the overlay.
     fn asked(&mut self, said: &Said, window: &mut Window, cx: &mut Context<Self>) {
@@ -755,14 +748,14 @@ impl Overlay {
             Said::FilterTakes(items) => self.filter_takes(items.clone(), cx),
             Said::ShowMe { kind, id, tab, spot, saved } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::json!({ "tab": tab, "spot": spot, "saved": saved }), window, cx),
             Said::Lookup { site, item, right } => self.page_of(site, item, *right, cx),
-            Said::OpenNative { kind, id } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::Value::Null, window, cx),
+            Said::OpenNative { kind, id, to } => self.open_tool(self.own_id(*id, kind), kind, to, window, cx),
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
                 let at = (self.rect.x + at[0] as i32, self.rect.y + at[1] as i32);
                 self.check_asked(clipboard.clone(), item.clone(), at, window, cx);
             }
             Said::PickedFile => self.notices.left_open.pick(),
-            Said::Look(all) => self.looks(all, cx),
+            Said::Look(all) => self.host.page_looks(all),
             Said::Alert { title, body } => { self.say(format!("price alert: {title}: {body}")); crate::tray::say(title, body) }
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
@@ -846,7 +839,9 @@ impl Overlay {
             }
             Word::TakeOver => { woke_setup::takeover::ask(&paths::kept()); self.end(true, cx) }
             Word::Tips => if self.keep_tips() { self.save_settings(); self.tools.read(cx).told() },
-            Word::Look(all) => self.looks(&all, cx),
+            Word::Look => self.looks_changed(cx),
+            Word::SetupWindow => setup::open(&self.host, cx),
+            Word::ShutSetup => setup::shut(cx),
             Word::Prefs => { self.apply_prefs(cx); self.before_game(cx) }
             Word::Reader(on) => if std::mem::replace(&mut self.settings.borrow_mut().reader, on) != on {
                 self.look_for_character(cx);
@@ -2175,6 +2170,7 @@ pub fn run(args: &[String]) {
         }
         if !test { crate::tray::start(word.clone()) }
         let tips = word.clone();
+        woke_ui::parts::hotkey::set_reader(platform::key_now);
         woke_ui::tips::heard_by(move || { let _ = tips.unbounded_send(Word::Tips); });
         let host = Host::new(word.clone(), !test, offline);
         #[cfg(feature = "test-build")]
@@ -2182,7 +2178,7 @@ pub fn run(args: &[String]) {
         crate::memory::step("the host of the pages");
         if !listen.is_empty() { let host = host.clone(); woke_base::spawn("page listener", move || host.listen(&listen)); }
         if !test { crate::admin::start(host.setup.clone(), word) }
-        looks::first(|| host.setup.page_storage(), cx);
+        host.with_looks(|l| looks::first(l, cx));
         let span = checks::first_span(|| host.setup.page_storage());
         let (first, sight, titled) = (host.clone(), host.clone(), stand_in.is_some());
         let opening = cx.open_window(WindowOptions {

@@ -54,8 +54,20 @@ export function createWindowManager () {
     if (exclusive.value) hide(exclusive.value.wmId)
     const widget = byId(wmId)
     widget.wmWants = 'show'
-    if (windowIsNative(widget.wmType)) openNatively(wmId, widget.wmType)
+    if (windowIsNative(widget.wmType)) openNatively(wmId, widget.wmType, settingsPlace(widget))
     requestRestore(wmId)
+  }
+
+  /** Where Settings is asked to open, by its flags (SettingsShell.vue), for the one the native app draws. */
+  function settingsPlace (widget: Widget) {
+    const place: Record<string, string | number> = {}
+    for (const flag of widget.wmFlags) {
+      const [, what, value] = /^settings::(page|find|widget)=(.*)$/.exec(flag) ?? []
+      if (what) place[what] = what === 'widget' ? Number(value) : value
+    }
+    if (!Object.keys(place).length) return undefined
+    widget.wmFlags = widget.wmFlags.filter(f => !f.startsWith('settings::'))
+    return place
   }
 
   function hide (wmId: number) {

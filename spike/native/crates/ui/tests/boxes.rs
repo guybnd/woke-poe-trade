@@ -1,7 +1,9 @@
-//! Number boxes, typed into and left as a player does.
+//! The boxes of a settings row, typed into and left as a player does.
 use gpui::{App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, AnyElement, Modifiers, ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point, px};
 use serde_json::{Value, json};
 use woke_ui::parts::choose::{number_box, number_or_none};
+use woke_ui::parts::entry::{lines_box, text_box, whole_box};
+use woke_ui::parts::hotkey::{Rules, hotkey};
 use woke_ui::parts::{On, on};
 
 struct Page { now: Value, sets: usize, other: FocusHandle }
@@ -14,16 +16,21 @@ impl Page {
 impl Render for Page {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let n = self.now.clone();
+        let text = |k: &str| n[k].as_str().unwrap_or("").to_string();
         let row = |key: &'static str, e: AnyElement| div().h(px(100.)).w(px(300.)).debug_selector(move || key.into()).child(e);
-        let (number, may) = (self.put("number", cx), self.put::<Option<f64>>("may", cx));
+        let (number, may, one, whole, lines, key) = (self.put("number", cx), self.put::<Option<f64>>("may", cx), self.put("one", cx), self.put("whole", cx), self.put("lines", cx), self.put::<Option<String>>("key", cx));
         div().size_full().child(div().track_focus(&self.other).h(px(20.)).w(px(300.)).debug_selector(|| "other".into()))
             .child(row("number", number_box("number", n["number"].as_f64().unwrap(), 60., number, w, cx)))
             .child(row("may", number_or_none("may", n["may"].as_f64(), "none", "", 60., may, w, cx)))
+            .child(row("one", text_box("one", &text("one"), "", 200., false, one, w, cx).into_any_element()))
+            .child(row("whole", whole_box("whole", &text("whole"), "", 200., whole, w, cx).into_any_element()))
+            .child(row("lines", lines_box("lines", &text("lines"), "", lines, w, cx)))
+            .child(row("key", hotkey("key", n["key"].as_str(), Rules::default(), key, w, cx).into_any_element()))
     }
 }
 fn page(cx: &mut TestAppContext) -> (Entity<Page>, &mut VisualTestContext) {
     cx.update(woke_ui::text_input::bind_keys);
-    let first = json!({ "number": 2., "may": null });
+    let first = json!({ "number": 2., "may": null, "one": "a", "whole": "b", "lines": "c", "key": "F5" });
     let (page, cx) = cx.add_window_view(move |_, cx| Page { now: first, sets: 0, other: cx.focus_handle() });
     // Nothing hears that it was left in a window that isn't in front.
     cx.update(|w, _| w.activate_window());
@@ -40,7 +47,7 @@ fn click(cx: &mut VisualTestContext, name: &'static str) {
 fn what_was_typed_is_kept_however_the_box_is_left(cx: &mut TestAppContext) {
     let (page, cx) = page(cx);
     let now = |cx: &mut VisualTestContext| page.read_with(cx, |p, _| p.now.clone());
-    for (key, typed, want) in [("number", "7", json!(7.)), ("may", "8", json!(8.))] {
+    for (key, typed, want) in [("one", "xy", json!("xy")), ("number", "7", json!(7.)), ("may", "8", json!(8.)), ("one", "xy", json!("xy")), ("whole", "zz", json!("zz")), ("lines", "l", json!("l"))] {
         for by_mouse in [false, true] {
             click(cx, key);
             cx.simulate_keystrokes("ctrl-a");
@@ -48,12 +55,12 @@ fn what_was_typed_is_kept_however_the_box_is_left(cx: &mut TestAppContext) {
             if by_mouse { click(cx, "other") } else { page.update_in(cx, |p, w, cx| w.focus(&p.other, cx)) }
             cx.run_until_parked();
             assert_eq!(now(cx)[key], want, "{key}, by the mouse: {by_mouse}");
-            page.update(cx, |p, cx| { p.now[key] = 1.into(); cx.notify() });
+            page.update(cx, |p, cx| { p.now[key] = if want.is_number() { 1.into() } else { "a".into() }; cx.notify() });
             cx.run_until_parked();
         }
     }
     let before = (now(cx), page.read_with(cx, |p, _| p.sets));
-    for key in ["number", "may"] { click(cx, key) }
+    for key in ["number", "may", "one", "whole", "lines"] { click(cx, key) }
     page.update_in(cx, |p, w, cx| w.focus(&p.other, cx));
     cx.run_until_parked();
     assert_eq!((now(cx), page.read_with(cx, |p, _| p.sets)), before, "a box only looked into changes nothing");
@@ -84,4 +91,18 @@ fn a_number_there_need_not_be_counts_as_it_is_typed(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(seen(cx, "number"), (json!(45.), 5));
+}
+
+#[gpui::test]
+fn a_hotkey_is_heard_and_left(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    let now = |cx: &mut VisualTestContext| page.read_with(cx, |p, _| p.now["key"].clone());
+    for (press, want) in [("escape", json!("F5")), ("ctrl-alt-j", json!("Ctrl + Alt + J")), ("backspace", Value::Null)] {
+        click(cx, "key");
+        cx.simulate_keystrokes(press);
+        cx.run_until_parked();
+        assert_eq!(now(cx), want, "{press}");
+        cx.simulate_keystrokes("k");
+        assert_eq!(now(cx), want, "after {press} it hears no more");
+    }
 }

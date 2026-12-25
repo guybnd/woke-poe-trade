@@ -11,14 +11,15 @@ import { registry } from '@/web/overlay/widget-registry'
 import { activeGame, hideForGame } from '@/web/woke/game'
 import { MODULES, ensureWokeConfig, isHiddenByGame, isRetiredWidgetType, isWidgetTypeOn } from '@/web/woke/modules'
 import { artFor, groupByModule, iconFor, launcherEntries, pickStarterPins, toolDescription, ICON_TOOL_NAMES } from '@/web/woke/tab-bar/tools'
-import { mountSetup } from '../../../../renderer/test/helpers/mount-setup'
+import { mountSetup, settle } from '../../../../renderer/test/helpers/mount-setup'
 import TabBar from '@/web/woke/tab-bar/TabBar.vue'
-import { movePin, railDropEdge, stepRailSize } from '@/web/woke/tab-bar/tools'
+import { movePin, otherToolNames, railDropEdge, stepRailSize } from '@/web/woke/tab-bar/tools'
 import { toolHotkeysFor } from '@/web/woke/hotkey-defs'
 import { pickActions } from '../../../../main/src/shortcuts/pick-actions'
 import { personalOn } from '@/web/woke/personal'
 import { NET_WORTH_HOTKEYS } from '@/web/woke/net-worth/widget'
 import { disableNetWorth, enableNetWorth, placeWidget } from '@/web/woke/net-worth/enable'
+import { PAGES, nameOf as pageName, pageInGame } from '@/web/woke/settings/pages'
 import { RESCUE_HOTKEY, RESERVED_SHORTCUTS } from '../../../../ipc/KeyToCode'
 
 const here = __dirname
@@ -57,6 +58,11 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
     prop: d.prop, label: d.label, games: d.games, when: d.when ? true : undefined, keep: d.keepModKeys, opens: d.opensWindow,
     action: JSON.parse(JSON.stringify(d.action({ wmId: 987654 } as any)).replaceAll('987654', '{id}'))
   }))
+  // What else All tools finds it by.
+  const namesOf = (type: string, name: string) => {
+    const { own, page } = otherToolNames(type, PAGES.filter(pageInGame).map(p => ({ name: pageName(p, game), widgets: p.widgets })))
+    return { names: own.filter(n => n !== name), page: page ?? null }
+  }
   const tools = listed.flatMap(g => g.items.map(e => ({
     type: e.wmType,
     name: e.name,
@@ -65,13 +71,14 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
     art: artFor(e.wmType),
     about: toolDescription(e.wmType),
     offered: offered.has(e.wmType),
+    ...namesOf(e.wmType, e.name),
     keys: keysOf(e.wmType)
   })))
   // Its code loads only with the stash reader on: listed by hand in the launcher.
   const reader = (on: boolean) => { personalOn.value = on; if (on) enableNetWorth(false); else disableNetWorth() }
   const NET_WORTH = 'woke-net-worth'
   reader(true)
-  const netWorth = { type: NET_WORTH, name: 'Net worth', group: 'Economy', icon: iconFor(NET_WORTH), art: artFor(NET_WORTH), about: toolDescription(NET_WORTH), offered: false, keys: keysOf(NET_WORTH) }
+  const netWorth = { type: NET_WORTH, name: 'Net worth', group: 'Economy', icon: iconFor(NET_WORTH), art: artFor(NET_WORTH), about: toolDescription(NET_WORTH), offered: false, ...namesOf(NET_WORTH, 'Net worth'), keys: keysOf(NET_WORTH) }
   reader(false)
   const data = {
     default: fresh(),
@@ -181,6 +188,28 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
   })
   const drops = [0, 20, 48, 49, 500, 1871, 1872, 1920].flatMap(x => [0, 48, 60, 540, 1031, 1032, 1080].map(y => ({ x, y, edge: railDropEdge(x, y, 1920, 1080) })))
   const steps = ([undefined, 's', 'm', 'l', 'xl', 'xxl'] as const).flatMap(size => ([1, -1] as const).map(dir => ({ size, dir, to: stepRailSize(size, dir) })))
+  // All tools' own search: what each word lists, and which tool Enter goes to.
+  const findIn = async (config: Config) => {
+    updateConfig(copy(config))
+    const menu = AppConfig().widgets.find(w => w.wmType === 'menu')!
+    const { state, unmount } = mountSetup(TabBar, { config: menu }, { wm: { widgets: computed(() => AppConfig().widgets), active: ref(true) } })
+    state.loadPageNames()
+    await settle()
+    const labels = Object.values((menu as any).labels ?? {}) as string[]
+    const said = [...tools.flatMap(t => [t.name, ...t.names, t.page ?? '']), ...labels].map(n => n.toLowerCase()).filter(Boolean)
+    const typed = [...new Set([...said, ...said.flatMap(n => [n.slice(0, 2), n.slice(0, 4).trim(), n.slice(-4).trim()]), 'zzz'])]
+    const keys = (es: any[]) => es.map(e => e.key)
+    const finds = typed.map((q) => {
+      state.query = q
+      const { shown, other } = state.launcherFound
+      const list = (es: any[]) => groupByModule(es).flatMap(g => g.items)
+      return { q, listed: keys(state.launcherColumns.flat().flatMap((g: any) => g.items)), first: keys(list(shown.length ? shown : other))[0] ?? null }
+    })
+    unmount()
+    return { config: copy(config), finds }
+  }
+  const searches: any[] = []
+  for (const c of configs.slice(0, 12)) searches.push(await findIn(c))
   // The stash reader on: Net worth is a tool like the others, placed or not.
   reader(true)
   for (let i = 0; i < 60; i++) {
@@ -198,7 +227,7 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
     const config = copy(c)
     lines.push(line(config, await dockOf(config)))
   }
-  lines.unshift(JSON.stringify({ pins, drops, steps }))
+  lines.unshift(JSON.stringify({ pins, drops, steps, searches }))
   fs.writeFileSync(path.join(here, `settings-${game}.ndjson.gz`), gzipSync(lines.join('\n') + '\n', { level: 9 }))
   console.log(game, lines.length, 'settings;', tools.length, 'tools')
 }

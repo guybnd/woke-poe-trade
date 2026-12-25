@@ -206,7 +206,7 @@ import { useI18n } from '@/web/i18n'
 import ToolIcon from './ToolIcon.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { MAX_UI_SIZE, MIN_UI_SIZE, nudgeUiSize, uiSize } from '../ui/ui-size'
-import { ICON_TOOL_NAMES, moduleSettingsPage, RAIL_DEFAULT_SIZE, RAIL_SIZES, RAIL_ZOOM, movePin, railAnchor, railDropEdge, stepRailSize, artFor, iconFor, groupByModule, launcherEntries, migrateToRail, parseWidgetTitle, pickStarterPins, toolDescription } from './tools'
+import { ICON_TOOL_NAMES, moduleSettingsPage, RAIL_DEFAULT_SIZE, RAIL_SIZES, RAIL_ZOOM, movePin, railAnchor, railDropEdge, stepRailSize, artFor, findTools, iconFor, groupByModule, launcherEntries, migrateToRail, otherToolNames, parseWidgetTitle, pickStarterPins, toolDescription } from './tools'
 import { loadAllIcons, namesOwnIcon } from './all-icons'
 import { pastedItemText } from '../search/pasted-item'
 import type { LauncherEntry, LauncherState, RailSize, TabBarConfig } from './tools'
@@ -223,6 +223,7 @@ import { openSettingsPage } from '../dock/dock'
 import { nativeDock } from '../dock/native'
 import { toolHotkeysFor } from '../hotkey-defs'
 import { hotkeyOf } from '../shared/hotkey-def'
+import { activeGame } from '../game'
 
 // First-run help, shown once per install: kept out of the startup JS (perf budget).
 const RailWelcome = defineAsyncComponent(() => import('./RailWelcome.vue'))
@@ -546,6 +547,7 @@ function openBesideRail (kind: 'launcher' | 'layout') {
     : { kind, ...besideRail(r, POPUP_WIDTH[kind]), y: r.top, above: r.bottom }
   placePopup()
   if (kind !== 'launcher') return
+  loadPageNames()
   query.value = ''
   nextTick(() => searchInput.value?.focus())
 }
@@ -788,13 +790,25 @@ const ENTRY_HINT: Record<LauncherState, string | undefined> = {
   off: 'Switched off. Click to turn it on and open it.',
   dock: 'Lives in the icon row. Click for its settings.'
 }
-const launcherMatches = computed(() => {
-  const q = launcherQuery.value
+// The pages of Settings, for their names. Loaded with the first All tools (startup JS budget).
+const settingsPages = shallowRef<Array<{ name: string, widgets?: string[] }>>([])
+function loadPageNames () {
+  import('../settings/pages').then(({ PAGES, nameOf, pageInGame }) => {
+    settingsPages.value = PAGES.filter(pageInGame).map(p => ({ name: nameOf(p, activeGame.value), widgets: p.widgets }))
+  }).catch(() => {})
+}
+const launcherFound = computed(() => {
   // Settings and search live on the rail; listed here only if taken off it,
   // so they can be put back.
-  const shown = launcherAll.value.filter(entry => !(entry.tab?.iconOnly && entry.tab.pinned))
-  return q ? shown.filter(entry => entry.name.toLowerCase().includes(q)) : shown
+  const listed = launcherAll.value.filter(entry => !(entry.tab?.iconOnly && entry.tab.pinned))
+  return findTools(launcherQuery.value, listed, (entry) => {
+    const names = otherToolNames(entry.wmType, settingsPages.value)
+    // A label of the player's own hides the tool's name, which still finds it.
+    const w = entry.tab && AppConfig().widgets.find(w => w.wmId === entry.tab!.wmId)
+    return { ...names, own: [...names.own, ...[ICON_TOOL_NAMES[entry.wmType] ?? typeName(entry.wmType)].filter(n => n !== entry.wmType), ...(w ? [parseWidgetTitle(w.wmTitle).title] : [])] }
+  })
 })
+const launcherMatches = computed(() => [...launcherFound.value.shown, ...launcherFound.value.other])
 const launcherHasMatch = computed(() => launcherMatches.value.length > 0)
 // One column per group, Overlay included.
 const launcherColumns = computed(() => groupByModule(launcherMatches.value).map(g => [g]))
@@ -828,7 +842,10 @@ function activate (entry: LauncherEntry<Tab>) {
 }
 function openFirstMatch () {
   if (!launcherQuery.value) return
-  const rows = launcherColumns.value.flat().flatMap(g => g.items)
+  const rowsOf = (found: Array<LauncherEntry<Tab>>) => groupByModule(found).flatMap(g => g.items)
+  const { shown, other } = launcherFound.value
+  // By another name only when there's nothing by the names shown, prices included.
+  const rows = shown.length || priceGroups.value.length ? rowsOf(shown) : rowsOf(other)
   // A tool that's placed beats a price. Typing "essence" to price one shouldn't
   // switch on and place the Essence scan.
   const first = priceGroups.value.length ? rows.find(row => row.tab) : rows[0]

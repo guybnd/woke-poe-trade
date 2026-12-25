@@ -22,6 +22,7 @@ use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
 use woke_regex_library::{feature::Regexes, ui::RegexWindow};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
+use woke_settings_window::{feature::Options, ui::SettingsWindow};
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
 use woke_item_info::{feature::ItemInfo, ui::ItemInfoWindow};
 use woke_map_mods::{feature::MapMods, ui::{MapCheckWindow, MapModsWindow}};
@@ -35,6 +36,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
     let around = Around::after(woke_base::time::now_ms(), move || host.get().and_then(Weak::upgrade).is_some_and(|h| h.setup.page_storage().get(woke_trades::feature::FOLD).is_some_and(|v| v == "1")));
     to.add(move || Trades::new(around.clone()));
     to.add(Searches::new);
+    to.add(Options::new);
     to.add(Levelling::default);
     to.add(Labs::default);
     to.add(move || {
@@ -55,6 +57,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
 pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Trades>() { to.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| SearchesWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Options>() { to.add(move |at, w, cx| SettingsWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }

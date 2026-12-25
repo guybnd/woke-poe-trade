@@ -221,7 +221,7 @@
      "y": 12
     },
     "session": null,
-    "seenUntil": 1798124912674,
+    "seenUntil": 1798160309313,
     "seenLines": [],
     "ended": [],
     "hitDiv": 1,
@@ -511,6 +511,10 @@
    "art": "/images/poe2/divine.png",
    "about": "Every poe.ninja price by category, plus movers and a watchlist",
    "offered": true,
+   "names": [
+    "Market movers"
+   ],
+   "page": "Market",
    "keys": []
   },
   {
@@ -521,6 +525,8 @@
    "art": null,
    "about": "Your play sessions and every map you ran: profit, time, deaths and what killed you",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -531,6 +537,8 @@
    "art": "/images/maven-witness.png",
    "about": "Profit per boss kill",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -541,6 +549,8 @@
    "art": null,
    "about": "Danger strip on price check, and map regex",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",
@@ -570,6 +580,8 @@
    "art": "/images/runeshape/power.png",
    "about": "PoE 2: marks the gilded runes worth carrying, prices the rewards and rates Island Rumours",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",
@@ -629,6 +641,10 @@
    "art": null,
    "about": "Your own filter priced daily; Alt+F on a drop opens its rule",
    "offered": true,
+   "names": [
+    "Loot filter editor"
+   ],
+   "page": null,
    "keys": [
     {
      "prop": "sampleHotkey",
@@ -690,6 +706,8 @@
    "art": "/images/incursion.png",
    "about": "Prices and picks for each league mechanic",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -700,6 +718,8 @@
    "art": "/images/art/admiral-darnaws-papers.png",
    "about": "Next steps for the act you are in",
    "offered": true,
+   "names": [],
+   "page": "Campaign & run timer",
    "keys": [
     {
      "prop": "hotkeyCard",
@@ -738,6 +758,8 @@
    "art": null,
    "about": "Act splits and personal bests",
    "offered": true,
+   "names": [],
+   "page": "Campaign & run timer",
    "keys": [
     {
      "prop": "hotkeyPause",
@@ -767,6 +789,10 @@
    "art": null,
    "about": "Your Path of Building folder",
    "offered": true,
+   "names": [
+    "Builds (PoB)"
+   ],
+   "page": null,
    "keys": []
   },
   {
@@ -777,6 +803,8 @@
    "art": "/images/poe2/exa.png",
    "about": "Saved trade site searches",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -787,6 +815,8 @@
    "art": "/images/art/bust-of-emperor-caspiro.png",
    "about": "Trade whispers, quick replies and a sales log",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "stepHotkey",
@@ -822,6 +852,8 @@
    "art": null,
    "about": "Trade searches for jewels that roll notables or Affinities: Megalomaniac, Forbidden Flame and Flesh, Pale Sovereign's Demand",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -832,6 +864,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/ad7c366789/CurrencyAddModToRare.png",
    "about": "Hover an item and press Alt + C: its tiers, free slots, and what each currency, essence and omen can add, with chances",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",
@@ -852,6 +886,8 @@
    "art": "/images/stash.png",
    "about": "Saved stash search strings",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -862,6 +898,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -872,6 +910,8 @@
    "art": null,
    "about": "Every switch and hotkey the overlay has",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -882,6 +922,8 @@
    "art": null,
    "about": "Find any item and its price",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -892,6 +934,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -902,6 +946,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -912,6 +958,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -922,6 +970,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkeyOverlay",
@@ -952,6 +1002,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",
@@ -974,6 +1026,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -984,6 +1038,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -994,6 +1050,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",
@@ -1023,6 +1081,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -1033,6 +1093,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": "Market",
    "keys": []
   },
   {
@@ -1043,6 +1105,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": "Market",
    "keys": []
   },
   {
@@ -1053,6 +1117,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": "Market",
    "keys": []
   },
   {
@@ -1063,6 +1129,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -1073,6 +1141,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",
@@ -1094,6 +1164,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -1104,6 +1176,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -1114,6 +1188,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -1124,6 +1200,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -1134,6 +1212,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/26bc31680e/CurrencyDuplicate.png",
    "about": "Your sales on the trade site",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",

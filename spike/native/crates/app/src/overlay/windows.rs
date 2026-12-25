@@ -96,7 +96,7 @@ impl Overlay {
                 if back { self.leave(cx) }
             }
             Told::Away(id) => { self.settings.borrow_mut().set_open(id, false); self.windows_changed(cx) }
-            Told::Settings(id) => self.settings_at(Some(format!("settings::widget={id}")), cx),
+            Told::Settings(id) => self.settings_at(serde_json::json!({ "widget": id }), cx),
             Told::ToGame => self.leave(cx),
         }
     }
