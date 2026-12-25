@@ -278,7 +278,7 @@ const under = part('site-ends-overlay-up', 180, "The tools' browser ends though 
   finds.check('and a click is the game\'s', /click/.test(got), got || 'it got nothing')
 }, { covers: [] })
 
-const signed = part('trade-site-alone', 80, "A saved search at the trade site shows its page beside the list, with no browser running before: the time from the click is in the results. Only the trade site's own browser starts for it, and a click reaches the page.", 'The trade site itself: a page of this PC has its place, without a login.', async (p, finds, ctx, s) => {
+const signed = part('trade-site-alone', 80, "A saved search at the trade site shows its page beside the list, with no browser running before: the time from the click is in the results. Only the trade site's own browser starts for it, the page fills its pane, and a click reaches it.", 'The trade site itself: a page of this PC has its place, without a login.', async (p, finds, ctx, s) => {
   const said = s.site.said, pages = async () => { try { return (await p.pages()).filter(t => t.type === 'page').map(t => t.url) } catch { return [] } }
   await mustWindow(p, SEARCHES, 'trade searches')
   await sleep(3000)
@@ -296,6 +296,10 @@ const signed = part('trade-site-alone', 80, "A saved search at the trade site sh
   const [x, y, w, h] = p.inside(O, windowOf(p, SEARCHES), 'beside')
   await p.click([x + w / 2, y + h * 0.6])
   finds.check('a click in it reaches it', await p.wait(() => said.includes('click'), 2000), show(said))
+  // Too small, or beside its pane, it still has the middle.
+  const corner = async at => { said.length = 0; await p.click(at); return !!await p.wait(() => said.includes('click'), 2000) }
+  const corners = [await corner([x + 16, y + h * 0.08]), await corner([x + w - 16, y + h - 16])]
+  finds.check('and it fills its pane', corners.every(Boolean), `a click near its top left ${corners[0] ? 'reaches' : 'misses'} it, one near its bottom right ${corners[1] ? 'reaches' : 'misses'} it`)
   let times = 0
   for (; times < 3; times++) {
     if (!await p.overlay(false)) throw new NotReached("the overlay doesn't shut")

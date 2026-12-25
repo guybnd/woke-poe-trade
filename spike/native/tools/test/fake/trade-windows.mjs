@@ -153,7 +153,7 @@ export default ({ game, how, say, where, gets }) => {
       const e = list.find(e => on(`saved-${e.id}`))
       if (e) { visit(e); return }
       if (on('filter')) field = 'filter'
-      else if (on('beside')) { if (how !== 'unseen-page' && !(how === 'under' && ups > 2)) { field = 'page'; ask('/said?click') } }
+      else if (on('beside')) { if (how !== 'unseen-page' && !(how === 'under' && ups > 2) && !(how === 'too-small' && mouse[0] > every('beside')[0][0] + 600)) { field = 'page'; ask('/said?click') } }
     }
     if (on('close', w)) { opened = null; note = null; return }
     if (front && !card) { if (how === 'in-the-way' && site) ask('/said?click'); else gets('click') }

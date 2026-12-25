@@ -53,12 +53,13 @@ pub fn lift(windows: &[isize]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Options, Place, window::make_window};
+    use crate::{Options, Place, window::{fill_frame, is_at_corner, make_window}};
     use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicUsize, Ordering::SeqCst};
     use std::sync::mpsc::channel;
     use std::time::{Duration, Instant};
     use windows::Win32::Foundation::{LRESULT, WPARAM};
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext};
     use windows::core::w;
 
     /// How often the overlay moved in the pile, and whether anyone does something about it.
@@ -124,5 +125,45 @@ mod tests {
             eprintln!("{}", told(tools, under, [50, 50, 100, 100]));
             assert_eq!(is_over(tools, under), lifts, "lifted when the overlay had moved: {lifts}");
         }
+    }
+
+    /// The trade site's first opening on the laptop (25 Dec), in 7 of 10: its frame was moved to its place while the
+    /// browser's window in it was made, and that stood at the screen's corner. How often it does by itself is only printed.
+    #[test]
+    fn a_window_stands_in_its_frame_though_that_moves_as_it_is_made() {
+        let mut wrong = 0;
+        for n in 0..80 {
+            unsafe {
+                SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+                let module = GetModuleHandleW(None).unwrap();
+                let around = CreateWindowExW(WS_EX_TOOLWINDOW, w!("STATIC"), None, WS_POPUP, 0, 0, 1200, 800, None, None, Some(module.into()), None).unwrap();
+                let frame = CreateWindowExW(WS_EX_NOPARENTNOTIFY, w!("STATIC"), None, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 0, 0, Some(around), None, Some(module.into()), None).unwrap().0 as isize;
+                let (tell, told) = channel();
+                std::thread::spawn(move || {
+                    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+                    let window = make_window(&Options { title: String::new(), url: String::new(), place: Place::Inside { parent: frame }, data: Default::default(), new_windows_here: false, login: None, own: None }).unwrap();
+                    let first = is_at_corner(window);
+                    // What `Cmd::Size` does, with the frame still on the move.
+                    let all = (0..20).all(|i| fill_frame(window, 300 + i, 200));
+                    tell.send((first, all, window.0 as isize)).unwrap();
+                    let mut m = MSG::default();
+                    while GetMessageW(&mut m, None, 0, 0).as_bool() { DispatchMessageW(&m); }
+                });
+                let (from, mut i) = (Instant::now(), 0);
+                let (first, all, window) = loop {
+                    i += 1;
+                    let _ = SetWindowPos(hwnd(frame), None, 100 + i % 300, 50 + i % 200, 400, 300, SWP_NOZORDER | SWP_NOACTIVATE);
+                    let mut m = MSG::default();
+                    while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() { DispatchMessageW(&m); }
+                    if let Ok(said) = told.try_recv() { break said }
+                    assert!(from.elapsed() < Duration::from_secs(10), "it was never made");
+                };
+                wrong += usize::from(!first);
+                assert!(all && is_at_corner(hwnd(window)), "turn {n}: it stands elsewhere than its frame");
+                let _ = PostMessageW(Some(hwnd(window)), WM_QUIT, WPARAM(0), LPARAM(0));
+                let _ = DestroyWindow(around);
+            }
+        }
+        eprintln!("made while its frame moved, it stood elsewhere in {wrong} of 80");
     }
 }

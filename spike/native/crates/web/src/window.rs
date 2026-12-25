@@ -12,7 +12,7 @@ use webview2_com::{
 };
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::{DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND, DwmEnableBlurBehindWindow};
-use windows::Win32::Graphics::Gdi::{CreateRectRgn, CreateSolidBrush, DeleteObject};
+use windows::Win32::Graphics::Gdi::{ClientToScreen, CreateRectRgn, CreateSolidBrush, DeleteObject};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject};
@@ -254,6 +254,26 @@ fn fit(window: HWND, c: &ICoreWebView2Controller) -> Result<()> {
     }
 }
 
+/// One `Inside` another window: at its corner, and that large. The frame is another thread's and may move at the
+/// same time. Windows reckons first where on the screen a child goes and puts it there later, so it ends where the
+/// frame was before; made in such a moment, it stands wrong from the start. True: it is where it belongs.
+pub(crate) fn fill_frame(window: HWND, w: i32, h: i32) -> bool {
+    for _ in 0..20 {
+        unsafe { let _ = SetWindowPos(window, None, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE); }
+        if is_at_corner(window) { return true }
+    }
+    false
+}
+pub(crate) fn is_at_corner(window: HWND) -> bool {
+    let (mut own, mut corner) = (RECT::default(), POINT::default());
+    unsafe {
+        let Ok(frame) = GetParent(window) else { return true };
+        let _ = GetWindowRect(window, &mut own);
+        let _ = ClientToScreen(frame, &mut corner);
+    }
+    (own.left, own.top) == (corner.x, corner.y)
+}
+
 fn obey(cmd: Cmd) {
     let Some((window, controller, view)) = with(|s| (s.window, s.controller.clone(), s.view.clone())) else { return };
     unsafe {
@@ -292,7 +312,7 @@ fn obey(cmd: Cmd) {
             Cmd::Picture(file) => page::picture(file),
             Cmd::Do(what) => what(),
             Cmd::Page(what) => on_page(what),
-            Cmd::Size(w, h) => { let _ = SetWindowPos(window, None, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE); }
+            Cmd::Size(w, h) => if !fill_frame(window, w, h) { tell(Event::Uneasy("its window doesn't stand where its frame does".into())) },
             Cmd::Move([x, y, w, h]) => { let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE); }
         }
     }
