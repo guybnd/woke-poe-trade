@@ -86,7 +86,7 @@ impl Overlay {
         match kind.as_deref() {
             // It brings the overlay up itself.
             Some("woke-loot-filter") => return self.open_loot_at(None, window, cx),
-            Some(kind) => self.open_tool(Some(id), kind, window, cx),
+            Some(kind) => self.open_tool(Some(id), kind, &serde_json::Value::Null, window, cx),
             None => return,
         }
         if !self.active { platform::send(Cmd::OpenOverlay) }

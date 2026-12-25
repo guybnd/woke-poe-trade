@@ -1,0 +1,414 @@
+//! One window: its edge, title bar and foot notes, and what the mouse does with them.
+use crate::place::{Anchor, HOLDS, Hold, Kept, grow, most, shrink, standing};
+use crate::{Head, Held, Say, Spec, Tall};
+use gpui::{prelude::*, *};
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+use woke_base::place::{DRAG_FROM, Screen, Sides, Start, clamp_drag, stretched};
+use woke_ui::art;
+use woke_ui::parts::bits::{ghost, keys, measured, text_width};
+use woke_ui::parts::help::help;
+use woke_ui::parts::look::*;
+use woke_ui::parts::popup::{Did, Popups, item, menu};
+use woke_ui::parts::reach::{typing, walk};
+use woke_ui::parts::{On, on};
+use woke_ui::places::Placed as _;
+use woke_ui::text_input::Field;
+use woke_ui::widgets::{item_picture, picture, shaded, tip};
+
+/// The title bar's height, and that bar alone.
+pub const BAR: f32 = 40.;
+pub const SMALL: (f32, f32) = (256., BAR);
+/// Nothing lies under the solid part of the edge.
+const INSET: f32 = 11.;
+const NOTE: Duration = Duration::from_secs(5);
+/// "Next time: Alt + G from the game" (shared/key-peek.ts).
+const NEXT_TIME: Duration = Duration::from_secs(3);
+
+/// What a window tells whoever has them all.
+pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Settings, ToGame }
+/// The mouse is down on the title bar (None) or on edges.
+#[derive(Clone, Copy)]
+struct Drag { by: Option<Sides>, from: Point<Pixels>, start: Start, moving: bool }
+struct Note { text: SharedString, undo: Option<On<()>>, since: Instant, _ends: Task<()> }
+
+pub struct Frame {
+    kind: &'static str,
+    spec: Spec,
+    poe2: bool,
+    pub(crate) body: Rc<dyn Held>,
+    popups: Entity<Popups>,
+    pub(crate) kept: Kept,
+    /// The game's window, as last drawn.
+    screen: Screen,
+    /// On the screen as last drawn, in its pixels.
+    drawn: Rc<Cell<Bounds<Pixels>>>,
+    drag: Option<Drag>,
+    /// The points it can be held by are shown.
+    choosing: bool,
+    note: Option<Note>,
+    next_time: Option<(SharedString, &'static str, Task<()>)>,
+    /// The overlay is up and this window open: what of it shows is another matter.
+    up: bool,
+    /// Body and frame both know: not told twice.
+    in_sight: bool,
+    pub(crate) fade: (usize, Duration),
+    _heard: [Subscription; 3],
+}
+impl EventEmitter<FrameEvent> for Frame {}
+
+fn start_of(b: Bounds<Pixels>) -> Start {
+    let n = |v: Pixels| f64::from(f32::from(v));
+    Start { left: n(b.origin.x), top: n(b.origin.y), width: n(b.size.width), height: n(b.size.height) }
+}
+fn screen_of(w: &Window) -> Screen { let s = w.viewport_size(); Screen { w: f32::from(s.width).into(), h: f32::from(s.height).into() } }
+fn zoom_of(s: Screen) -> f64 { f64::from(woke_ui::look::now().panel_zoom(s.h as f32)) }
+
+impl Frame {
+    pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, w: &Window, cx: &mut Context<Self>) -> Frame {
+        let [seen, said] = body.heard(cx);
+        let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
+        Frame { screen: screen_of(w), kind, spec, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
+    }
+    /// How big it may be now: its width, its height if it has one, and the most.
+    fn size(&self, s: Screen, z: f64) -> (f64, Option<f64>, f64) {
+        if self.kept.small.is_some() { return (f64::from(SMALL.0) * z, Some(f64::from(SMALL.1) * z), s.h) }
+        let (wide, high) = most(self.kept.anchor, s);
+        let w = (self.kept.size.0.unwrap_or(self.spec.width.into()) * z).min(wide);
+        match (self.kept.size.1, self.spec.tall) {
+            (Some(h), _) => (w, Some((h * z).min(high)), high),
+            (None, Tall::Px(h)) => (w, Some((f64::from(h) * z).min(high)), high),
+            (None, Tall::Share(p)) => (w, Some((f64::from(p) * s.h).min(high)), high),
+            (None, Tall::Fits(p)) => (w, None, (f64::from(p) * s.h).min(high)),
+        }
+    }
+    /// Where it is drawn now, and where its open menu is.
+    pub fn place(&self, cx: &App) -> (Bounds<Pixels>, Option<Bounds<Pixels>>) { (self.drawn.get(), self.popups.read(cx).place()) }
+    pub fn is_small(&self) -> bool { self.kept.small.is_some() }
+
+    // ---- told by others ----
+
+    /// As the settings say, unless the mouse is at it.
+    pub(crate) fn keeps(&mut self, kept: Kept, cx: &mut Context<Self>) {
+        if self.drag.is_some() || self.kept == kept { return }
+        if self.kept.small.is_some() != kept.small.is_some() { self.drawn.set(Bounds::default()) }
+        self.kept = kept;
+        self.see(cx);
+        cx.notify();
+    }
+    pub(crate) fn said(&mut self, say: &Say, cx: &mut Context<Self>) {
+        match say {
+            Say::Shut => cx.emit(FrameEvent::Shut { undo: false }),
+            Say::Small(on) => self.small(*on, cx),
+            Say::ToGame => cx.emit(FrameEvent::ToGame),
+            Say::Note(text, undo) => self.note(text.clone(), undo.clone(), cx),
+        }
+    }
+    pub(crate) fn sight(&mut self, up: bool, cx: &mut Context<Self>) {
+        self.up = up;
+        // Back again, it doesn't come with an old menu open.
+        if !up { self.popups.update(cx, |p, cx| if p.any() { p.close(cx) }) }
+        self.see(cx);
+    }
+    fn see(&mut self, cx: &mut Context<Self>) {
+        let on = self.up && self.kept.small.is_none();
+        if std::mem::replace(&mut self.in_sight, on) == on { return }
+        // The overlay went in the middle of it.
+        if !on && self.drag.take().is_some_and(|d| d.moving) { cx.emit(FrameEvent::Kept) }
+        self.body.shown(on, cx);
+    }
+    fn note(&mut self, text: SharedString, undo: Option<On<()>>, cx: &mut Context<Self>) {
+        let since = Instant::now();
+        let _ends = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(NOTE).await;
+            let _ = this.update(cx, |f, cx| { f.note = None; cx.notify() });
+        });
+        self.note = Some(Note { text, undo, since, _ends });
+        cx.notify();
+    }
+    /// When its note with an Undo came up: Ctrl + Z is for the newest on the screen.
+    pub fn undo_since(&self) -> Option<Instant> { self.note.as_ref().filter(|n| n.undo.is_some()).map(|n| n.since) }
+    /// False: there is none.
+    pub fn undo_note(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(undo) = self.note.take_if(|n| n.undo.is_some()).and_then(|n| n.undo) else { return false };
+        cx.notify();
+        w.defer(cx, move |w, cx| undo((), w, cx));
+        true
+    }
+    pub(crate) fn next_time(&mut self, keys: SharedString, what: &'static str, cx: &mut Context<Self>) {
+        self.next_time = Some((keys, what, cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(NEXT_TIME).await;
+            let _ = this.update(cx, |f, cx| { f.next_time = None; cx.notify() });
+        })));
+        cx.notify();
+    }
+    pub(crate) fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.popups.read(cx).any() { self.popups.update(cx, |p, cx| p.close(cx)); return true }
+        if std::mem::take(&mut self.choosing) { cx.notify(); return true }
+        self.kept.small.is_none() && self.body.clone().back_out(w, cx)
+    }
+
+    // ---- minimizing, moving and sizing ----
+
+    /// To its title bar alone, or back.
+    pub(crate) fn small(&mut self, small: bool, cx: &mut Context<Self>) {
+        let s = self.screen;
+        if self.kept.small.is_some() == small { return }
+        let at = start_of(self.drawn.get());
+        // Not drawn yet: it stands where it is kept.
+        let at = if at.width > 0. { at } else { let (w, h, most) = self.size(s, zoom_of(s)); standing(self.kept.anchor, (w, h.unwrap_or(most)), s) };
+        (self.drag, self.choosing) = (None, false);
+        match self.kept.small.take() {
+            Some(was) => self.kept.anchor = grow(was, self.kept.anchor, at, s),
+            None => { let to = shrink(self.kept.anchor, at, s); (self.kept.anchor, self.kept.small) = (to.pinned, Some(to)) }
+        }
+        // Measured anew: its height is another.
+        self.drawn.set(Bounds::default());
+        self.see(cx);
+        cx.emit(FrameEvent::Kept);
+        cx.notify();
+    }
+    fn own_size(&mut self, cx: &mut Context<Self>) {
+        self.kept.size = (None, None);
+        cx.emit(FrameEvent::Kept);
+        cx.notify();
+    }
+    /// `at`: in the screen's pixels.
+    fn grab(&mut self, by: Option<Sides>, at: Point<Pixels>, cx: &mut Context<Self>) {
+        self.drag = Some(Drag { by, from: at, start: start_of(self.drawn.get()), moving: false });
+        cx.notify();
+    }
+    fn drag_to(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let s = self.screen;
+        let z = zoom_of(s);
+        let least = (f64::from(self.spec.least.0) * z, f64::from(self.spec.least.1) * z);
+        let Some(d) = &mut self.drag else { return };
+        let (dx, dy) = (f64::from(f32::from(at.x - d.from.x)), f64::from(f32::from(at.y - d.from.y)));
+        if !d.moving && dx.hypot(dy) < if d.by.is_some() { 1. } else { DRAG_FROM } { return }
+        d.moving = true;
+        let to = match d.by {
+            None => { let (dx, dy) = clamp_drag(d.start, dx, dy, s); Start { left: d.start.left + dx, top: d.start.top + dy, ..d.start } }
+            Some(by) => stretched(d.start, by, (dx, dy), least, s),
+        };
+        if let Some(by) = d.by {
+            if by.x != 0 { self.kept.size.0 = Some((to.width / z).round()) }
+            if by.y != 0 { self.kept.size.1 = Some((to.height / z).round()) }
+        }
+        self.kept.anchor = Anchor::of(self.kept.anchor.hold, to, s);
+        cx.notify();
+    }
+    fn drop_it(&mut self, cx: &mut Context<Self>) {
+        if self.drag.take().is_some_and(|d| d.moving) { cx.emit(FrameEvent::Kept) }
+        cx.notify();
+    }
+    /// Hears the mouse everywhere while it's dragged: it leaves the window's own ground.
+    fn ears(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        self.drag?;
+        let me = cx.entity();
+        Some(canvas(|_, _, _| (), move |_, _, w, _| {
+            let it = me.clone();
+            w.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| if phase.capture() {
+                // The button came up where nothing heard it.
+                let held = e.pressed_button == Some(MouseButton::Left);
+                it.update(cx, |f, cx| if held { f.drag_to(e.position, cx) } else { f.drop_it(cx) });
+            });
+            w.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| if phase.capture() { me.update(cx, |f, cx| f.drop_it(cx)) });
+        }).absolute().size_0())
+    }
+    fn menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let (me, small, sized, choosing) = (cx.entity(), self.kept.small.is_some(), self.kept.size != (None, None), self.choosing);
+        let (inner, gear) = (self.popups.clone(), self.body.has_settings());
+        self.popups.update(cx, |p, cx| p.show("window-menu", at, cx, move |_, _| {
+            let tell = |f: fn(&mut Frame, &mut Context<Frame>)| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut App| me.update(cx, |it, cx| f(it, cx))) };
+            let mut all = vec![
+                if small { item("Restore window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into(),
+                item("Hide window", tell(|_, cx| cx.emit(FrameEvent::Shut { undo: true }))).sign('\u{f00d}').into(),
+            ];
+            if gear { all.push(item("Edit", tell(|_, cx| cx.emit(FrameEvent::Settings))).sign('\u{f013}').into()) }
+            if !small { all.push(item(if choosing { "Done choosing anchor" } else { "Choose anchor corner" }, tell(|f, cx| { f.choosing = !f.choosing; cx.notify() })).sign('\u{f13d}').into()) }
+            if sized && !small { all.push(item("Reset size", tell(|f, cx| f.own_size(cx))).sign('\u{f0e2}').into()) }
+            menu(&inner, all)
+        }));
+    }
+    fn key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+        if self.kept.small.is_some() { return }
+        let (k, focus) = (&e.keystroke, self.body.focus(cx));
+        let plain = !k.modifiers.control && !k.modifiers.alt && !k.modifiers.platform;
+        if k.key == "tab" && plain { walk(&focus, k.modifiers.shift, w, cx); return cx.stop_propagation() }
+        if typing(w) { return }
+        if k.key == "/" && plain && let Some(field) = self.body.search_box(cx) {
+            let at = field.read(cx).focus_handle(cx);
+            w.focus(&at, cx);
+            field.update(cx, Field::select_all_text);
+            return cx.stop_propagation()
+        }
+        if self.body.clone().key(e, w, cx) { cx.stop_propagation() }
+    }
+
+    // ---- drawing ----
+
+    fn title(&self, head: &mut Head, bar: f32, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let (set, small) = (woke_ui::look::art(self.poe2), self.kept.small.is_some());
+        let words = head.title.take().unwrap_or_else(|| self.spec.title.into());
+        // The dark socket of the bar's right end.
+        let right = if set == art::Set::Poe2 { 14. } else { 10. };
+        let gear = !small && self.body.has_settings();
+        let ends = div().flex().flex_none().items_center().gap(px(6.))
+            .children(gear.then(|| div().placed("settings").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f013}', XS)).tooltip(tip("Edit")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Settings)))))
+            .child(div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx))))
+            .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Shut { undo: false }))));
+        let (clear, measure) = measured("ends", 60., w, cx);
+        let wide = text_width(&words, LABEL, f32::from(LG) * gpui::text_scale(), w);
+        if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. }) }
+        let own = (!small).then(|| self.head(head));
+        let ends = div().absolute().top(px(7.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
+        // The crest stands in the middle where it has the room, beside the buttons and the carved ends.
+        let cap = if set == art::Set::Poe1 { 33. } else { 85. };
+        let crest = !small && (wide + 12.) / 2. + cap <= bar / 2. - (clear + right).max(62.) - 8.;
+        let title = if crest {
+            // The picture stands in the crest's dome.
+            let up = if set == art::Set::Poe1 { 20. } else { 25. };
+            div().absolute().top_0().left_0().right_0().h(px(BAR)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded(words))
+                .children(self.spec.picture.map(|p| div().absolute().top(px(BAR / 2. - 1. - up - 11.)).left_0().right_0().flex().justify_center().child(item_picture(p, 22.))))
+        } else {
+            div().absolute().top_0().left(px(52.)).right(px(clear + right + 8.)).h(px(BAR)).flex().items_center().label(LG).text_color(c(0xf3e2bd)).child(div().min_w_0().truncate().child(words))
+        };
+        let paint = canvas(|_, _, _| (), move |b, _, w, _| {
+            art::title_bar(w, set, b);
+            if crest { art::crest(w, set, bounds(point(b.center().x - px(wide / 2.), b.origin.y + px(14.)), size(px(wide), px(10.)))) }
+        }).absolute().size_full();
+        let busy = head.busy && !small;
+        div().placed("title").absolute().top_0().left_0().right_0().h(px(BAR)).child(paint).child(title)
+            .on_mouse_down(MouseButton::Left, cx.listener(move |f, e: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                // Heard in its own pixels.
+                if e.click_count == 2 { f.small(!small, cx) } else { f.grab(None, e.position * zoom_of(f.screen) as f32, cx) }
+            }))
+            .child(ends.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()))
+            .children(busy.then(|| div().absolute().bottom(px(-1.)).left(px(INSET)).right(px(INSET)).h(px(2.)).bg(Rgba { a: 0.6, ..ACCENT })))
+            .into_any_element()
+    }
+    /// What the tool has at the bar's end.
+    fn head(&self, head: &mut Head) -> Div {
+        let now = woke_base::time::now_ms();
+        let age = head.updated.and_then(|(at, age)| {
+            let mins = (now - at).max(0) / 60_000;
+            if mins < age.fresh && !head.busy { return None }
+            let ink = if head.busy || mins < age.fresh { UP } else if mins < age.old { WARN } else { FAINT };
+            let words = if head.busy { "refreshing".to_string() } else { ago(mins) };
+            Some(div().placed("age").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(if mins < age.old { DIM } else { FAINT }).whitespace_nowrap()
+                .child(div().size(px(6.)).rounded_full().bg(ink)).child(words).tooltip(tip(format!("Data from {} ago", ago(mins)))))
+        });
+        div().flex().flex_none().items_center().gap(px(6.))
+            .children(std::mem::take(&mut head.lights).into_iter().enumerate().map(|(i, (ink, says))| div().placed(("light", i)).flex_none().size(px(8.)).rounded_full().bg(ink).tooltip(tip(says))))
+            .children(age)
+            .children(head.hotkey.take().filter(|k| !k.is_empty()).map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}")))))
+            .child(help("window-keys", "Keys and mouse in this window", std::mem::take(&mut head.keys).into_iter().chain([("Double-click", "The title: minimize")]).collect()))
+            .children(std::mem::take(&mut head.buttons))
+    }
+    fn edges(&self, cx: &mut Context<Self>) -> [Stateful<Div>; 8] {
+        use CursorStyle::{ResizeLeftRight as ACROSS, ResizeUpDown as DOWN, ResizeUpLeftDownRight as FALLS, ResizeUpRightDownLeft as RISES};
+        edges(cx.listener(|f, (by, e): &(Sides, MouseDownEvent), _, cx| f.grab(Some(*by), e.position, cx)), [ACROSS, DOWN, FALLS, RISES])
+    }
+    /// The nine points it can be held by. A press on one holds it there, and moves it.
+    fn holds(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        HOLDS.iter().filter(|_| self.choosing).filter_map(|name| {
+            let hold = Hold::read(name)?;
+            let lit = hold == self.kept.anchor.hold;
+            Some(div().placed(*name).absolute().left(relative(hold.x as f32)).top(relative(hold.y as f32)).ml(px(-8.)).mt(px(-8.)).size(px(16.)).rounded_full().border_2().border_color(GOLD_HI).bg(if lit { ACCENT } else { c(0x14100b) }).cursor_pointer().occlude()
+                .tooltip(tip(if lit { "It is held here: it grows away from this point" } else { "Hold it here" }))
+                .on_mouse_down(MouseButton::Left, cx.listener(move |f, e: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    f.kept.anchor = Anchor::of(hold, start_of(f.drawn.get()), f.screen);
+                    cx.emit(FrameEvent::Kept);
+                    f.grab(None, e.position, cx);
+                })).into_any_element())
+        }).collect()
+    }
+    fn note_drawn(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let n = self.note.as_ref()?;
+        let undo = n.undo.is_some().then(|| ghost("note-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(|f, _, w, cx| { f.undo_note(w, cx); })));
+        Some(div().absolute().bottom(px(20.)).left(px(INSET)).right(px(INSET)).flex().justify_center().child(
+            div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().child(div().min_w_0().child(n.text.clone())).children(undo)))
+    }
+}
+/// In a bar too narrow for all of it the title stays readable: the key goes first, then the age.
+fn spare(head: &mut Head, room: f32) {
+    let needs = |h: &Head| 26. + 14. * h.lights.len() as f32 + 26. * h.buttons.len() as f32
+        + if h.updated.is_some() || h.busy { 62. } else { 0. } + h.hotkey.as_ref().filter(|k| !k.is_empty()).map_or(0., |k| 9. * k.len() as f32 + 6.);
+    if needs(head) > room { head.hotkey = None }
+    if needs(head) > room { head.updated = None }
+}
+fn ago(mins: i64) -> String { match mins { 0 => "a moment".into(), m if m < 60 => format!("{m}m"), m if m < 1440 => format!("{}h", m / 60), m => format!("{}d", m / 1440) } }
+
+/// What sizes a window: thin strips along its sides, the corners over them. For any that stands like these.
+pub fn edges(grab: impl Fn(&(Sides, MouseDownEvent), &mut Window, &mut App) + 'static, [across, down, falls, rises]: [CursorStyle; 4]) -> [Stateful<Div>; 8] {
+    let grab = Rc::new(grab);
+    let edge = |id: &'static str, x: i8, y: i8, cursor: CursorStyle| { let grab = grab.clone(); div().id(id).absolute().occlude().cursor(cursor).on_mouse_down(MouseButton::Left, move |e, w, cx| { cx.stop_propagation(); grab(&(Sides { x, y }, e.clone()), w, cx) }) };
+    [
+        edge("left", -1, 0, across).left_0().top(px(14.)).bottom(px(14.)).w(px(6.)),
+        edge("right", 1, 0, across).right_0().top(px(14.)).bottom(px(14.)).w(px(6.)),
+        edge("top", 0, -1, down).top_0().left(px(14.)).right(px(14.)).h(px(5.)),
+        edge("bottom", 0, 1, down).bottom_0().left(px(14.)).right(px(14.)).h(px(6.)),
+        // Beside the title bar's buttons, not over them.
+        edge("top-left", -1, -1, falls).left_0().top_0().size(px(10.)),
+        edge("top-right", 1, -1, rises).right_0().top_0().size(px(7.)),
+        edge("bottom-left", -1, 1, rises).left_0().bottom_0().size(px(14.)),
+        edge("bottom-right", 1, 1, falls).right_0().bottom_0().size(px(14.)),
+    ]
+}
+
+impl Render for Frame {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let s = screen_of(window);
+        self.screen = s;
+        let z = zoom_of(s);
+        let (w, h, high) = self.size(s, z);
+        let was = self.drawn.get().size.height;
+        let known = h.unwrap_or(f64::from(f32::from(was)));
+        let a = self.kept.anchor;
+        let at = standing(a, (w, known), s);
+        let (small, own) = (self.kept.small.is_some(), |v: f64| px((v / z) as f32));
+        let set = woke_ui::look::art(self.poe2);
+        let mut head = if small { Head::default() } else { self.body.clone().head(window, cx) };
+        let busy = head.busy;
+        let title = self.title(&mut head, (w / z) as f32, window, cx);
+        let focus = self.body.focus(cx);
+        let inside = div().placed(self.kind).track_focus(&focus).on_key_down(cx.listener(Self::key)).relative().flex().flex_col().w(own(w)).map(|d| match h {
+            Some(h) => d.h(own(h)),
+            // Rows that are on their way don't make it jump.
+            None => d.max_h(own(high)).when(busy, |d| d.min_h(own(f64::from(f32::from(was)).min(high)))),
+        }).bg(PANEL_SOLID).text_color(FG).num(MD)
+            .on_mouse_down(MouseButton::Right, cx.listener(|f, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); if !typing(w) { f.menu(e.position, cx) } }));
+        let inside = if small { inside.child(title).child(self.popups.clone()) } else {
+            inside.border_1().border_color(c(0))
+                .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().size_full())
+                .child(div().flex().flex_col().flex_1().min_h_0().mt(px(BAR)).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(ca(0x0a0806, 0.55)).child(self.body.view()))
+                .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }).absolute().size_full())
+                .child(title)
+                .children(self.next_time.as_ref().map(|n| div().absolute().top(px(BAR + 4.)).right(px(6.)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).whitespace_nowrap().child("Next time:").child(keys(&n.0)).child(n.1)))
+                .children(self.note_drawn(cx)).child(self.popups.clone())
+        };
+        let (cell, me) = (self.drawn.clone(), cx.entity().downgrade());
+        let measure = canvas(move |b, w, cx| if cell.replace(b) != b {
+            // Held by its middle or its foot it stands elsewhere now, and what lies under it is told where it is.
+            w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); });
+        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
+        let foot = h.is_none() && a.hold.y == 1. && at.top > 0.;
+        let window = div().absolute().left(px(at.left as f32)).map(|d| if foot { d.bottom(px((s.h * (1. - a.y / 100.)).max(0.) as f32)) } else { d.top(px(at.top as f32)) }).occlude()
+            // Its height isn't known before it was drawn once, and with that its place.
+            .when(h.is_none() && was == px(0.) && a.hold.y != 0., |d| d.opacity(0.))
+            .capture_any_mouse_down(cx.listener(|f, _, w, cx| {
+                cx.emit(FrameEvent::Raised);
+                // What was pressed may take the keyboard after this.
+                let focus = f.body.focus(cx);
+                if !focus.contains_focused(w, cx) { w.focus(&focus, cx) }
+            }))
+            .child(woke_ui::look::window(z as f32, inside)).child(measure)
+            .when(!small, |d| d.children(self.edges(cx))).children(self.holds(cx)).children(self.ears(cx));
+        let (n, fade) = self.fade;
+        if fade.is_zero() { return window.into_any_element() }
+        window.with_animation(("window", n), Animation::new(fade).with_easing(ease_out_quint()), |d, t| d.opacity(t)).into_any_element()
+    }
+}

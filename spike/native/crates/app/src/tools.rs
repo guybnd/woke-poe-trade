@@ -27,7 +27,7 @@ use woke_web::{Browser, Event, Options, page};
 
 pub use woke_settings::opens::PAGES as READY;
 /// Nothing of it is ever on the browser window: drawn here, or an icon over the game only.
-fn no_window(kind: &str) -> bool { NATIVE.contains(&kind) || opens(kind) == Opens::Settings }
+fn no_window(kind: &str) -> bool { NATIVE.contains(&kind) || matches!(opens(kind), Opens::Native | Opens::Settings) }
 /// The one a kept browser draws unseen after launch.
 const TRIED: &str = "woke-regex-library";
 /// An item can be for a look only, with the game still in front.

@@ -1,5 +1,5 @@
 //! A range with one thumb, and the Price bias made of it (BiasSlider.vue).
-use woke_ui::places::Placed as _;
+use crate::places::Placed as _;
 use super::bits::{Spot, icon_button};
 use super::drag::{Held, follow, held, part};
 use super::number::number;
@@ -7,7 +7,7 @@ use super::reach::{ByKey, hold};
 use super::{On, on};
 use gpui::{AnyElement, App, ElementId, MouseButton, MouseDownEvent, SharedString, Window, div, prelude::*, px, relative};
 use std::rc::Rc;
-use crate::look::*;
+use super::look::*;
 
 #[derive(Clone, Copy)]
 pub struct Range { pub min: f64, pub max: f64, pub step: f64 }
