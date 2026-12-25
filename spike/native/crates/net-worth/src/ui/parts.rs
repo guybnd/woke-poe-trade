@@ -119,12 +119,12 @@ pub fn counts_chip(ui: &Ui) -> Stateful<Div> {
         .tooltip(tip(format!("Per hour counts: {}\n{}.\nClick to change", first(t.2), first(l.2)))).on_click(opens)
 }
 /// A tab of yours to filter by, with its own colour on top.
-pub fn tab_label(id: impl Into<ElementId>, name: impl Into<SharedString>, count: impl Into<SharedString>, colour: Option<Rgba>, lit: bool, public: bool) -> Stateful<Div> {
+pub fn tab_label(id: impl Into<ElementId>, name: impl Into<SharedString>, count: impl IntoElement, colour: Option<Rgba>, lit: bool, public: bool) -> Stateful<Div> {
     let name = name.into();
     div().placed(id).relative().flex().flex_none().items_center().gap(px(5.)).px(px(8.)).pt(px(5.)).pb(px(2.)).num(XS).whitespace_nowrap().bg(if lit { PANEL_3 } else { PANEL_2 }).text_color(if lit { FG } else { DIM })
         .border_1().border_color(if lit { GOLD } else { LINE }).rounded_t(px(2.)).cursor_pointer().reach().hover(|s| s.text_color(FG))
         .child(div().absolute().top_0().left_0().right_0().h(px(3.)).bg(colour.unwrap_or(LINE)))
-        .children(public.then(|| icon('\u{f0ac}', px(9.)).text_color(UP))).children(word(|| name.clone())).child(name).child(div().text_color(FAINT).child(count.into()))
+        .children(public.then(|| icon('\u{f0ac}', px(9.)).text_color(UP))).children(word(|| name.clone())).child(name).child(div().text_color(FAINT).child(count))
 }
 /// "#ff8800", as a tab's colour is saved.
 pub fn colour(hex: &str) -> Option<Rgba> { let h = hex.strip_prefix('#')?; (h.len() == 6).then(|| u32::from_str_radix(h, 16).ok().map(c)).flatten() }
