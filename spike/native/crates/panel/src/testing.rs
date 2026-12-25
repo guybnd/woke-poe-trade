@@ -1582,7 +1582,7 @@ mod shown {
         }
     }
     /// The skill's own tooltip opens over a listing's with Alt held, and stays while the pointer goes to it.
-    fn a_listings_skill_opens(game: Game, item: serde_json::Value, skill: &str, level: u32, cx: &mut TestAppContext) {
+    fn a_listings_skill_opens(game: Game, item: serde_json::Value, skill: &str, of: &str, level: u32, cx: &mut TestAppContext) {
         cx.executor().allow_parking();
         crate::item_tip::set_data_root(public());
         woke_ui::places::on();
@@ -1609,7 +1609,7 @@ mod shown {
         let middle = point(px(x + w / 2.), px(y + h / 2.));
         cx.simulate_mouse_move(middle, None, Modifiers::alt());
         shows(cx);
-        assert!(matches!(inspect::open().as_deref(), Some(Say::Skill(s)) if s.name == skill && s.level == Some((level, level))), "{:?}", inspect::open());
+        assert!(matches!(inspect::open().as_deref(), Some(Say::Skill(s)) if s.name == skill && s.of == of && s.level == Some((level, level))), "{:?}", inspect::open());
         let [x, y, w, h] = place(cx, "word-card").expect("its card");
         assert!(w > 200. && h > 80., "{w} by {h}");
         assert!(!gpui::Bounds::new(point(px(x), px(y)), size(px(w), px(h))).contains(&middle), "not over the word");
@@ -1619,12 +1619,20 @@ mod shown {
     #[gpui::test]
     fn a_listings_skill_opens_poe1(cx: &mut TestAppContext) {
         let boots = serde_json::json!({ "frameType": 3, "name": "Bubonic Trail", "typeLine": "Murder Boots", "baseType": "Murder Boots", "ilvl": 84, "explicitMods": ["Triggers Level 20 Death Walk when Equipped", "10% increased maximum Life"] });
-        a_listings_skill_opens(Game::Poe1, boots, "Death Walk", 20, cx)
+        a_listings_skill_opens(Game::Poe1, boots, "Death Walk", "Death Walk", 20, cx)
     }
     #[gpui::test]
     fn a_listings_skill_opens_poe2(cx: &mut TestAppContext) {
         let crown = serde_json::json!({ "frameType": 3, "name": "The Hallowed Monarch", "typeLine": "Lavish Crown", "baseType": "Lavish Crown", "ilvl": 80, "grantedSkills": [{ "name": "Grants Skill", "values": [["Level 17 Holyflame Link", 0]] }], "explicitMods": ["50% increased Light Radius"] });
-        a_listings_skill_opens(Game::Poe2, crown, "Holyflame Link", 17, cx)
+        a_listings_skill_opens(Game::Poe2, crown, "Holyflame Link", "Holyflame Link", 17, cx)
+    }
+    /// Byrnabas gives one of two skills called Storm Caster: each belt opens its own.
+    #[gpui::test]
+    fn byrnabas_opens_its_own_storm_poe2(cx: &mut TestAppContext) {
+        for (mods, of) in [(["34% increased Flask Charges gained", "Cannot be Chilled"], "Storm Caster"), (["+34% to Lightning Resistance", "Cannot be Shocked"], "Storm Caster (Lightning)")] {
+            let belt = serde_json::json!({ "frameType": 3, "name": "Byrnabas", "typeLine": "Wide Belt", "baseType": "Wide Belt", "ilvl": 80, "grantedSkills": [{ "name": "Grants Skill", "values": [["Level 12 Storm Caster", 0]] }], "explicitMods": mods });
+            a_listings_skill_opens(Game::Poe2, belt, "Storm Caster", of, 12, cx);
+        }
     }
     #[gpui::test]
     fn alt_keeps_a_tooltip_poe1(cx: &mut TestAppContext) { alt_keeps_a_tooltip(Game::Poe1, false, cx) }
