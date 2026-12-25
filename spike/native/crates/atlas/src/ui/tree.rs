@@ -304,7 +304,7 @@ impl TreeView {
             let ink = shown.contains(&name).then(|| gpui::rgb(lit(&shown, &name)));
             let next: Vec<String> = if on_now.contains(&name) { on_now.iter().filter(|n| **n != name).cloned().collect() } else { on_now.iter().cloned().chain([name.clone()]).collect() };
             let (feature, over) = (self.feature.clone(), name.clone());
-            div().placed(("mechanic", i)).flex().flex_none().items_center().gap(px(6.)).px(px(6.)).py(px(2.)).rounded(px(2.)).body(SM).text_color(if ink.is_some() { FG } else { DIM }).cursor_pointer().reach().when(ink.is_some(), |d| d.bg(PANEL_2)).hover(|s| s.text_color(FG).bg(LINE_SOFT))
+            div().placed(("mechanic", i)).flex().flex_none().items_center().gap(px(6.)).px(px(6.)).py(px(2.)).rounded(px(2.)).body(SM).text_color(if ink.is_some() { FG } else { DIM }).cursor_pointer().reach_row().when(ink.is_some(), |d| d.bg(PANEL_2)).hover(|s| s.text_color(FG).bg(LINE_SOFT))
                 .child(div().flex().flex_none().items_center().justify_center().size(px(26.)).rounded_full().border_2().border_color(ink.unwrap_or(NONE)).children(m.icons.get(&x.name).and_then(|n| self.icons.get(n)).map(|i| whole_picture(i, 22.))))
                 .child(div().flex_1().min_w_0().truncate().child(super::bits::short(&name).to_string()))
                 .child(div().flex().flex_none().num(SM).child(div().when(x.taken > 0, |d| d.text_color(ACCENT)).child(x.taken.to_string())).child(format!("/{}", x.all)))
@@ -314,7 +314,7 @@ impl TreeView {
         });
         div().placed("mechanics-list").absolute().left(px(8.)).top(px(if dirty { 56. } else { 8. })).bottom(px(8.)).w(px(200.)).flex().flex_col().occlude().bg(ca(0x0a0806, 0.88)).border_1().border_color(LINE).rounded(px(2.))
             .child(div().flex().flex_none().items_center().justify_between().px(px(8.)).py(px(4.)).label(MD).spaced(0.08).text_color(FAINT).border_b_1().border_color(LINE).child("Mechanics")
-                .children((!on_now.is_empty()).then(|| div().placed("mechanics-clear").text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).child("Clear").on_click(move |_, _, _| clear.act(Do::Edit(Edit::Lit(vec![])))))))
+                .children((!on_now.is_empty()).then(|| div().placed("mechanics-clear").text_color(DIM).cursor_pointer().reach_row().hover(|s| s.text_color(FG)).child("Clear").on_click(move |_, _, _| clear.act(Do::Edit(Edit::Lit(vec![])))))))
             .child(div().placed("mechanics-rows").flex().flex_col().flex_1().min_h_0().p(px(2.)).overflow_y_scroll().track_scroll(&self.scroll).children(rows))
     }
     /// Changes that aren't saved: a gold frame round it all, and this in the tree's corner; nothing moves.

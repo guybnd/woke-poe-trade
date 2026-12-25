@@ -148,7 +148,7 @@ impl Loadout {
             let (feature, wheel) = (self.feature.clone(), ("atlas-thread", of.id, i));
             let (picking, group) = (self.picking == Some(i), SharedString::from(format!("slot-{i}")));
             out = out.child(slot().placed(("slot", i)).group(group.clone())
-                .child(div().placed("type").flex_none().rounded(px(2.)).border_1().border_color(if picking { ACCENT } else { gpui::rgba(0).into() }).cursor_pointer().reach().hover(|s| s.border_color(ACCENT)).child(edged(&x.kind, 26.)).tooltip(tip("Pick another type")).on_click(cx.listener(move |this, _, _, cx| { this.picking = (this.picking != Some(i)).then_some(i); cx.notify() })))
+                .child(div().placed("type").flex_none().rounded(px(2.)).border_1().border_color(if picking { ACCENT } else { gpui::rgba(0).into() }).cursor_pointer().reach_row().hover(|s| s.border_color(ACCENT)).child(edged(&x.kind, 26.)).tooltip(tip("Pick another type")).on_click(cx.listener(move |this, _, _, cx| { this.picking = (this.picking != Some(i)).then_some(i); cx.notify() })))
                 .child(names(div().placed("thread").relative().flex_1().min_w_0().truncate().children(word(|| name.clone())).child(name), named, &self.popups, Vec::new))
                 .child(div().id("count").flex().flex_none().items_center().border_1().border_color(LINE_STRONG).rounded(px(2.)).on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = woke_ui::text_input::wheel::notch(wheel, e, cx) { feature.act(if up { more.clone() } else { fewer.clone() }) })
                     .child(step("fewer", '\u{f068}', "One fewer", x.count.saturating_sub(1)))
@@ -161,7 +161,7 @@ impl Loadout {
         if of.threads.len() < slots {
             let first = THREAD_TYPES.iter().find(|k| of.threads.iter().all(|t| t.kind != **k));
             let next = Set::Threads(of.threads.iter().cloned().chain(first.map(|k| Thread { kind: k.to_string(), count: cap.min(MOST) })).collect());
-            out = out.child(slot().placed("add-thread").justify_center().border_dashed().body(SM).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(FG)).child(icon('+', XS)).child("Add a Thread").on_click(cx.listener(move |this, _, _, _| this.set(next.clone()))))
+            out = out.child(slot().placed("add-thread").justify_center().border_dashed().body(SM).text_color(FAINT).cursor_pointer().reach_row().hover(|s| s.text_color(FG)).child(icon('+', XS)).child("Add a Thread").on_click(cx.listener(move |this, _, _, _| this.set(next.clone()))))
         } else if one {
             out = out.child(slot().id("locked").justify_center().border_dashed().body(SM).text_color(FAINT).child("Locked by Unwavering Vision").tooltip(tip("Unwavering Vision allows one type")))
         }
@@ -175,7 +175,7 @@ impl Loadout {
             let mut next = of.threads.clone();
             next[i].kind = k.to_string();
             div().placed(("pick-type", r * 5 + j)).flex().flex_col().flex_1().min_w_0().items_center().gap(px(2.)).py(px(3.)).rounded(px(2.)).body(XS).text_color(if lit { ACCENT } else { DIM }).when(lit, |d| d.bg(PANEL_2)).when(used, |d| d.opacity(0.4))
-                .when(!used, |d| d.cursor_pointer().reach().hover(|s| s.bg(LINE_SOFT).text_color(FG)).on_click(cx.listener(move |this, _, _, cx| { this.picking = None; this.set(Set::Threads(next.clone())); cx.notify() })))
+                .when(!used, |d| d.cursor_pointer().reach_row().hover(|s| s.bg(LINE_SOFT).text_color(FG)).on_click(cx.listener(move |this, _, _, cx| { this.picking = None; this.set(Set::Threads(next.clone())); cx.notify() })))
                 .child(edged(k, 26.)).child(div().max_w_full().truncate().child(*k)).tooltip(tip(if used { format!("{k}: already in another slot") } else { format!("{k} Thread") }))
         }));
         div().flex().flex_col().flex_none().gap(px(4.)).p(px(6.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(PANEL_SOLID).child(row(0)).child(row(1))
@@ -251,7 +251,7 @@ impl Loadout {
         let folded = s.library.totals_folded;
         let fold = act(&self.feature, Do::Edit(Edit::FoldTotals(!folded)));
         let count = (t.of.is_some() && t.error.is_none() && !t.url.is_empty()).then(|| div().ml_auto().num(MD).text_color(DIM).child(format!("{} points · {} notables", t.taken.len(), t.notables)));
-        let mut out = div().flex().flex_col().flex_none().gap(px(3.)).child(div().placed("totals-fold").flex().items_center().gap(px(6.)).pt(px(8.)).pb(px(2.)).label(MD).spaced(0.08).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(FG)).child(icon(if folded { '\u{f054}' } else { '\u{f078}' }, px(9.))).child("Tree totals").children(count).tooltip(tip("What the taken passives add up to")).on_click(fold));
+        let mut out = div().flex().flex_col().flex_none().gap(px(3.)).child(div().placed("totals-fold").flex().items_center().gap(px(6.)).pt(px(8.)).pb(px(2.)).label(MD).spaced(0.08).text_color(FAINT).cursor_pointer().reach_row().hover(|s| s.text_color(FG)).child(icon(if folded { '\u{f054}' } else { '\u{f078}' }, px(9.))).child("Tree totals").children(count).tooltip(tip("What the taken passives add up to")).on_click(fold));
         if t.url.is_empty() {
             out = out.child(div().flex().flex_wrap().text_color(FAINT).child("Nothing taken yet.\u{a0}").child(div().placed("open-tree").text_color(ACCENT).cursor_pointer().reach().hover(|s| s.text_color(GOLD_HI)).child("Open the tree").on_click(cx.listener(|_, _, _, cx| cx.emit(Did::Tree(true))))).child("\u{a0}and click passives,").child("or paste a link:"))
         }
@@ -310,7 +310,7 @@ impl Loadout {
                 for (x, y) in [(r, px(0.)), (px(0.), r), (-r, px(0.)), (px(0.), -r)] { p.line_to(point(c.x + x, c.y + y)) }
                 if let Ok(p) = p.build() { w.paint_path(p, edge) }
             }).absolute().size_full()));
-        div().placed(over.clone()).flex().flex_none().max_w_full().items_center().gap(px(4.)).pl(px(2.)).pr(px(6.)).py(px(1.)).border_1().border_color(Rgba { a: 0.6, ..ink }).rounded(px(10.)).bg(CHIP_GROUND).body(SM).cursor_pointer().reach().hover(|s| s.bg(PANEL_2))
+        div().placed(over.clone()).flex().flex_none().max_w_full().items_center().gap(px(4.)).pl(px(2.)).pr(px(6.)).py(px(1.)).border_1().border_color(Rgba { a: 0.6, ..ink }).rounded(px(10.)).bg(CHIP_GROUND).body(SM).cursor_pointer().reach_row().hover(|s| s.bg(PANEL_2))
             .child(frame).child(div().relative().min_w_0().truncate().when(key, |d| d.text_color(ACCENT)).children(word(|| name.clone())).child(name))
             .tooltip(passive::tip(false, node_tip(n, None, note))).on_hover(cx.listener(move |this, on: &bool, _, cx| this.on(*on, &over, &[id], cx))).on_click(cx.listener(move |_, _, _, cx| cx.emit(Did::Look(id)))).into_any_element()
     }

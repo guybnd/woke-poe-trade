@@ -47,7 +47,7 @@ impl LabWindow {
             .children(LABS.into_iter().map(|l| {
                 let fit = l.fit(s.level);
                 let ink = match fit { Some(Fit::Fits) => FG, Some(Fit::Below) => FAINT, Some(Fit::Above) => DOWN, None => DIM };
-                row(l.id()).min_h(tall(33.)).pr(px(6.)).when(open == Some(l), here).cursor_pointer().reach().tooltip(tip(l.fit_title(s.level))).on_click(self.ask(move || Do::Open(l)))
+                row(l.id()).min_h(tall(33.)).pr(px(6.)).when(open == Some(l), here).cursor_pointer().reach_row().tooltip(tip(l.fit_title(s.level))).on_click(self.ask(move || Do::Open(l)))
                     // The one for your level has its edge lit, also when another is open.
                     .when(fit == Some(Fit::Fits), |d| d.shadow(vec![shadow(2., 0., 0., 0., ACCENT, true)]))
                     .child(first().when(fit == Some(Fit::Below), |d| d.text_color(FAINT)).child(l.name()))

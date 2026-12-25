@@ -63,7 +63,7 @@ impl BuildsWindow {
             n.gems.as_ref().map(|(_, a, d)| [(count(a) > 0).then(|| format!("+{}", a.len())), (count(d) > 0).then(|| format!("−{}", d.len())), Some("gems".into())].into_iter().flatten().collect::<Vec<_>>().join(" ")),
             n.gear.as_ref().map(|g| format!("{} {}", g.1.len(), if g.1.len() == 1 { "item" } else { "items" })),
         ].into_iter().flatten().collect::<Vec<_>>().join(" · ");
-        let head = div().placed("next").flex().flex_none().items_center().gap(px(6.)).w_full().min_w_0().py(px(2.)).label(MD).spaced(0.08).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(FG))
+        let head = div().placed("next").flex().flex_none().items_center().gap(px(6.)).w_full().min_w_0().py(px(2.)).label(MD).spaced(0.08).text_color(FAINT).cursor_pointer().reach_row().hover(|s| s.text_color(FG))
             .child(icon(if folded { '\u{f054}' } else { '\u{f078}' }, px(9.))).child(div().flex().flex_none().child("Next · ").child(div().text_color(ACCENT).child(stage.clone())))
             .children(folded.then(|| div().ml_auto().min_w_0().truncate().body(SM).text_color(DIM).child(sum))).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Set("nextFolded", json!(!folded)))));
         let mut out = div().placed("next-stage").flex().flex_none().flex_col().gap(px(4.)).pt(px(6.)).child(head);
@@ -71,7 +71,7 @@ impl BuildsWindow {
         let other = |t: &str| (t != stage).then(|| div().ml_auto().flex_none().body(SM).text_color(FAINT).child(t.to_string()));
         if let Some((title, d)) = &n.tree {
             let to = title.clone();
-            let mut row = line().child(label("Tree").placed("next-tree").cursor_pointer().reach().hover(|s| s.text_color(FG)).tooltip(tip(format!("Show {title} on the tree"))).on_click(cx.listener(move |this, _, w, cx| this.open_tree(&to, false, w, cx))));
+            let mut row = line().child(label("Tree").placed("next-tree").cursor_pointer().reach_row().hover(|s| s.text_color(FG)).tooltip(tip(format!("Show {title} on the tree"))).on_click(cx.listener(move |this, _, w, cx| this.open_tree(&to, false, w, cx))));
             if let Some(d) = d {
                 row = row.child(div().flex().flex_none().num(MD).child(div().text_color(UP).child(format!("+{}", d.added)))
                     .children((d.added_asc > 0).then(|| div().text_color(DIM).child(format!(" · {} asc", d.added_asc)))).children((d.removed > 0).then(|| div().text_color(DOWN).child(format!(" · −{}", d.removed)))));
@@ -89,7 +89,7 @@ impl BuildsWindow {
                 let more = names.len() - shown;
                 row = row.children((more > 0).then(|| {
                     let of = (o.rel.clone(), title.clone());
-                    div().placed("more-nodes").flex_none().body(SM).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).child(format!("+{more}")).on_click(cx.listener(move |this, _, _, cx| { this.all_nodes = Some(of.clone()); cx.notify() }))
+                    div().placed("more-nodes").flex_none().body(SM).text_color(DIM).cursor_pointer().reach_row().hover(|s| s.text_color(FG)).child(format!("+{more}")).on_click(cx.listener(move |this, _, _, cx| { this.all_nodes = Some(of.clone()); cx.notify() }))
                 }));
             }
             out = out.child(row.children(other(title)));

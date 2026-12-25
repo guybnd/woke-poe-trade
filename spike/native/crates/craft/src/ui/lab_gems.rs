@@ -107,7 +107,7 @@ impl LabGemsWindow {
         let head = heads().placed("states").child("Bring").child(grow()).children(Colour::ALL.map(|c| cell(COLUMN).child(dot(ink_of(c), 8.)))).tooltip(tip("Colour-roll EV for each level / quality you could bring"));
         let states = sums.states.iter().map(|x| {
             let (state, here) = (x.state, x.state == s.set.state);
-            row(SharedString::from(format!("state-{state}"))).relative().cursor_pointer().reach().on_click(self.click(move || Do::State(state)))
+            row(SharedString::from(format!("state-{state}"))).relative().cursor_pointer().reach_row().on_click(self.click(move || Do::State(state)))
                 .when(here, |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)).tooltip(tip("The gem you bring")))
                 .child(div().flex_1().num(MD).child(state_text(state)))
                 .children(Colour::ALL.map(|c| {
@@ -149,7 +149,7 @@ impl LabGemsWindow {
         let of = gem(&name, s.set.state);
         let id = |what: &str| SharedString::from(format!("{what}-{name}"));
         let (toggled, base, told) = (name.clone(), r.pick.base_chaos, if s.set.runner { "Profit after the base gem and the lab entry" } else { "Profit after buying the base gem" });
-        names(row(id("base")), of.clone(), &self.popups, Vec::new).cursor_pointer().reach()
+        names(row(id("base")), of.clone(), &self.popups, Vec::new).cursor_pointer().reach_row()
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.open = (this.open.as_ref() != Some(&toggled)).then(|| toggled.clone()); cx.notify() }))
             .child(caret(open)).child(dot(ink_of(r.pick.colour), 10.))
             .child(div().flex().flex_1().items_center().gap(px(6.)).min_w_0().child(art(&of, 20., '\u{f3a5}')).child(div().relative().min_w_0().truncate().children(word(|| name.clone())).child(name.clone())))

@@ -1,6 +1,6 @@
 //! A row of a long list that is only made while it's in sight. The rest is
 //! room, so a search that opens every section draws a screenful, not hundreds.
-use gpui::{AnyElement, App, AvailableSpace, Bounds, IntoElement, Pixels, Window, canvas, div, prelude::*, px, size};
+use gpui::{AnyElement, App, AvailableSpace, Bounds, FocusHandle, IntoElement, Pixels, Window, canvas, div, prelude::*, px, size};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -30,11 +30,16 @@ impl Heights {
     pub fn of(&self, id: i64, guess: impl FnOnce() -> Pixels) -> Pixels { *self.0.borrow_mut().entry(id).or_insert_with(guess) }
     pub fn keep(&self, on: impl Fn(i64) -> bool) { self.0.borrow_mut().retain(|id, _| on(*id)) }
 }
-/// The same for a row that is as high as what is in it. The next picture has the right room for it.
-pub fn in_sight_of(id: i64, all: &Heights, guess: impl FnOnce() -> Pixels, make: impl FnOnce(&mut Window, &mut App) -> AnyElement + 'static) -> impl IntoElement {
+/// The same for a row that is as high as what is in it. The next picture has the right room for it. `focus` is the row's:
+/// out of sight it can still have the keyboard, and Tab and the arrows get to it.
+pub fn in_sight_of(id: i64, focus: FocusHandle, all: &Heights, guess: impl FnOnce() -> Pixels, make: impl FnOnce(&mut Window, &mut App) -> AnyElement + 'static) -> impl IntoElement {
     let (tall, all) = (all.of(id, guess), all.clone());
     canvas(move |b, window: &mut Window, cx: &mut App| {
-        if !near(b, window) { return None }
+        if !near(b, window) {
+            let mut row = div().size_full().track_focus(&focus).arrow_row().into_any_element();
+            row.prepaint_as_root(b.origin, size(b.size.width.into(), b.size.height.into()), window, cx);
+            return Some(row)
+        }
         let mut row = div().flex().flex_col().w(b.size.width).child(make(window, cx)).into_any_element();
         let real = row.layout_as_root(size(b.size.width.into(), AvailableSpace::MinContent), window, cx).height;
         if (real - tall).abs() > px(0.5) { all.0.borrow_mut().insert(id, real); window.request_animation_frame() }

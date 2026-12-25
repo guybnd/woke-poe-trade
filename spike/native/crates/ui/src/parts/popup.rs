@@ -17,7 +17,15 @@ type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 #[derive(Default)]
 struct Lines { drawn: RefCell<Vec<Line>>, lit: Cell<Option<usize>>, /** What that one said when it was drawn last. */ was: RefCell<Option<SharedString>>, /** It's a dropdown's: opens on the one chosen, and Space takes one too. */ choice: Cell<bool>, /** The keyboard was handed to it. */ begun: Cell<bool>, scroll: ScrollHandle, /** What stands over the lines. */ over: Cell<usize>, typed: RefCell<Option<(String, Instant)>>, most: Cell<Pixels> }
 struct Line { label: SharedString, chosen: bool, act: Option<On<()>> }
-thread_local! { /** The popup that is being drawn. */ static DRAWN: RefCell<Option<Rc<Lines>>> = const { RefCell::new(None) }; }
+thread_local! {
+    /** The popup that is being drawn. */ static DRAWN: RefCell<Option<Rc<Lines>>> = const { RefCell::new(None) };
+}
+/// What was opened, in any window: asked whether it still is.
+#[derive(Default)]
+struct Opened(Vec<gpui::WeakEntity<Popups>>);
+impl gpui::Global for Opened {}
+/// A menu or a list of suggestions can be seen somewhere: Up and Down are for that. One with nothing in it doesn't count.
+pub fn any_open(cx: &App) -> bool { cx.try_global::<Opened>().is_some_and(|o| o.0.iter().any(|p| p.upgrade().is_some_and(|p| { let p = p.read(cx); p.any() && p.seen.get() }))) }
 /// Letters typed this close after each other are one word.
 const TOGETHER: Duration = Duration::from_millis(1000);
 /// As far as Page Up and Page Down go.
@@ -81,12 +89,20 @@ impl Popups {
         // The press that got here already closed it.
         let same = self.shut.take().is_some_and(|(was, at)| was == id && at.elapsed() < Duration::from_millis(400)) || self.is_open(&id);
         self.open = (!same).then(|| Open::new(id, at, draw));
+        self.opened(cx);
         cx.notify();
     }
     /// Opens it, in place of what is open.
     pub fn show(&mut self, id: impl Into<SharedString>, at: Point<Pixels>, cx: &mut Context<Self>, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) {
         self.open = Some(Open::new(id.into(), at, draw));
+        self.opened(cx);
         cx.notify();
+    }
+    fn opened(&self, cx: &mut Context<Self>) {
+        let me = cx.weak_entity();
+        let all = &mut cx.default_global::<Opened>().0;
+        all.retain(|p| p.upgrade().is_some() && *p != me);
+        if self.any() { all.push(me) }
     }
     /// The open one stands here instead: it was opened in a part drawn at another size.
     pub fn put(&mut self, at: Point<Pixels>) { if let Some(o) = &mut self.open { o.at = at } }

@@ -56,7 +56,7 @@ impl BossRunsWindow {
         } else {
             div().flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(FAINT).child("entry").child(money.show("value", w.worth.entry_missing.is_empty().then_some(w.worth.entry), XS))
         };
-        div().placed(SharedString::from(format!("boss-{id}"))).relative().flex().flex_none().flex_col().gap(px(1.)).pl(PAD).pr(px(6.)).py(px(6.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach()
+        div().placed(SharedString::from(format!("boss-{id}"))).relative().flex().flex_none().flex_col().gap(px(1.)).pl(PAD).pr(px(6.)).py(px(6.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach_row()
             .hover(|s| s.bg(ACCENT_SOFT)).when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
             .child(div().flex().items_center().gap(px(8.)).body(MD)
                 .child(item::art(&entry, 16., '\u{f54c}')).child(div().flex_1().min_w_0().truncate().when(!known, |d| d.text_color(DIM)).child(b.name.clone())).child(end))

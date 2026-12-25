@@ -133,3 +133,9 @@ The nineteenth is `front.patch`: what is deferred with `OVER_ITEM_TOOLTIPS` is d
 the mouse before it, while hints in words stay over both. A word's card that was pinned in a tooltip lay behind that
 tooltip, since GPUI draws the tooltip after everything. `crates/ui/tests/front.rs` proves the order. Apply it after
 `page.patch`.
+
+The twentieth is `rows.patch`: Up and Down go over whatever is a row, as in today's `WPanel.vue`. An element says
+it is one with `arrow_row()` (ours do with `reach_row()`); `Window::arrow_row` gives the next one the keyboard and
+scrolls to it, `Window::reveal_row` scrolls to where Tab landed (`scroll_keys.rs`). `crates/window/src/frame.rs`
+calls it for every tool window. `crates/window/tests/arrows.rs` proves it. Apply it after
+`front.patch`.

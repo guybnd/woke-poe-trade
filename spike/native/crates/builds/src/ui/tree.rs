@@ -155,7 +155,7 @@ impl TreeView {
             let (on_tick, on_pick) = (me.clone(), me.clone());
             let picks: Vec<(usize, SharedString)> = all.iter().enumerate().filter(|(i, _)| *i != at).map(|(i, t)| (i, t.title.clone().into())).collect();
             div().placed("tree-changes").flex().flex_none().items_center().gap(px(6.)).body(SM).text_color(DIM)
-                .child(div().placed("changes").flex().items_center().gap(px(6.)).cursor_pointer().reach().hover(|s| s.text_color(FG)).child(tick_box(self.pick.changes, SM)).child("Changes from")
+                .child(div().placed("changes").flex().items_center().gap(px(6.)).cursor_pointer().reach_row().hover(|s| s.text_color(FG)).child(tick_box(self.pick.changes, SM)).child("Changes from")
                     .on_click(move |_, _, cx| on_tick.update(cx, |t, cx| { t.pick.changes = !t.pick.changes; cx.notify() })))
                 .child(div().id("from").max_w(px(160.)).child(choose("tree-from", &f, picks, &self.popups, on(move |v: usize, _: &mut Window, cx: &mut App| on_pick.update(cx, |t, cx| { (t.pick.from, t.pick.changes) = (Some(v), true); cx.notify() })))).tooltip(tip("Tree to compare against")))
         });

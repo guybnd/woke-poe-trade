@@ -109,7 +109,7 @@ impl BuildsWindow {
         for (n, x) in all.iter().enumerate() {
             let is_open = open.as_deref() == Some(&x.title);
             let set: Value = if is_open { Value::Null } else { json!(x.title) };
-            out = out.child(div().placed(("stage", n)).flex().flex_none().items_center().gap(px(8.)).w_full().min_w_0().py(px(3.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach().hover(|s| s.bg(LINE_SOFT)).when(is_open, |d| d.bg(ACCENT_SOFT))
+            out = out.child(div().placed(("stage", n)).flex().flex_none().items_center().gap(px(8.)).w_full().min_w_0().py(px(3.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach_row().hover(|s| s.bg(LINE_SOFT)).when(is_open, |d| d.bg(ACCENT_SOFT))
                 .child(div().min_w_0().truncate().child(x.title.clone())).child(sum(x, &s.rates, s.poe2)).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Set("costsOpen", set.clone())))));
             if is_open { for (i, (kind, c)) in x.uniques.iter().map(|c| (0, c)).chain(x.unpriced.iter().map(|c| (1, c))).chain(x.rares.iter().map(|c| (2, c))).enumerate() { out = out.child(self.cost(i, kind, c, s, cx)) } }
         }
@@ -127,7 +127,7 @@ impl BuildsWindow {
     /// A row that opens the price check of its item.
     pub(super) fn to_check(&mut self, id: impl Into<gpui::ElementId>, it: &Arc<Item>, name: String, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let (go, text) = (self.check(it, cx), SharedString::from(name));
-        let d = div().placed(id).flex().flex_none().items_center().gap(px(8.)).w_full().min_w_0().py(px(2.)).cursor_pointer().reach().hover(|s| s.bg(LINE_SOFT))
+        let d = div().placed(id).flex().flex_none().items_center().gap(px(8.)).w_full().min_w_0().py(px(2.)).cursor_pointer().reach_row().hover(|s| s.bg(LINE_SOFT))
             .child(div().min_w_0().truncate().text_color(ink(Some(it), DIM)).children(word(|| text.clone())).child(text)).on_click(go);
         self.is_item(d, it)
     }

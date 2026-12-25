@@ -147,8 +147,42 @@ impl Run {
     #[allow(dead_code)]
     pub fn covers(&mut self, id: i64) -> Vec<Bounds<Pixels>> { self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).covers(cx).collect()) }
     pub fn place(&mut self, id: i64) -> Bounds<Pixels> { let _ = self.find("title"); self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).place(cx).0) }
+    /// Down over all rows of the window in front and Up again: says which, and fails when one is passed over or stays out of sight.
+    /// Not while something is typed in or a menu is open: the keys are theirs then. Nor in the middle of a drag: the list would scroll under it.
+    pub fn arrows(&mut self, name: &str) {
+        let id = self.with(|s, w, cx| {
+            if cx.has_active_drag() || woke_ui::parts::reach::typing(w) || woke_ui::parts::popup::any_open(cx) { return None }
+            let (id, had) = (*s.order.last()?, w.focused(cx));
+            s.all.read_with(cx, |a, cx| a.focus(id, cx)).iter().for_each(|f| w.focus(f, cx));
+            Some((id, had))
+        });
+        let Some((id, had)) = id else { return };
+        let now = |r: &mut Run| { r.settle(); let rows = r.with(|_, w, _| w.arrow_rows()); (rows.iter().position(|x| x.1), rows, r.with(|_, w, cx| w.focused(cx))) };
+        self.key("down");
+        let (mut at, mut rows, mut has) = now(self);
+        let mut went = vec![];
+        while let Some(i) = at {
+            let (b, seen) = (rows[i].0, self.place(id));
+            assert!(b.top() >= seen.top() - px(1.) && b.bottom() <= seen.bottom() + px(1.), "{} {name}: row {i} of {} is out of sight: {b:?} in {seen:?}", self.tag, rows.len());
+            let scale = self.with(|_, w, _| w.scale_factor());
+            let near = |p: &places::Place| (0..2).all(|k| (p.1[k] as f32 / scale - f32::from(if k == 0 { b.left() } else { b.top() })).abs() < 1.5);
+            went.push(self.places()[0].iter().find(|p| near(p)).map_or("?".to_string(), |p| p.0.to_string()));
+            self.key("down");
+            let was = has.take();
+            (at, rows, has) = now(self);
+            // By what has the keyboard: a long list draws only what is near, so a row's number changes.
+            if has == was || went.len() > 400 { break }
+        }
+        println!("arrows {} {name}: {} {}", self.tag, went.len(), went.join(" "));
+        for _ in 1..went.len() { self.key("up") }
+        if !went.is_empty() { assert_eq!(now(self).0, Some(0), "{} {name}: Up goes back to the first", self.tag) }
+        // As it was: what comes next goes by where the keyboard is.
+        self.with(|_, w, cx| match &had { Some(f) => w.focus(f, cx), None => w.blur(cx) });
+        self.settle();
+    }
     pub fn shot(&mut self, name: &str) {
         self.settle();
+        if std::env::var_os("WOKE_ARROWS").is_some() { self.arrows(name) }
         let all = self.cx.capture_screenshot(self.win.into()).unwrap();
         // The windows and what lies over them, not the empty game round them.
         let ground = *all.get_pixel(0, 0);

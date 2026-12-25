@@ -222,7 +222,8 @@ pub fn rows<H: Host>(h: &mut H, w: &mut Window, cx: &mut Context<H>) -> Stateful
                 let (me, id, depth) = (cx.weak_entity(), *id, r.depth);
                 if let Some(form) = h.editor(id, w, cx) { out.push(form); continue }
                 let (heights, guess) = (h.saved().heights.clone(), crate::look::tall(h.guess(id)));
-                out.push(in_sight_of(id, &heights, || guess, move |w, cx| me.update(cx, |h, cx| item_row(h, id, depth, w, cx)).unwrap_or_else(|_| div().into_any_element())).into_any_element());
+                let focus = h.saved().rows[&r.at].clone();
+                out.push(in_sight_of(id, focus, &heights, || guess, move |w, cx| me.update(cx, |h, cx| item_row(h, id, depth, w, cx)).unwrap_or_else(|_| div().into_any_element())).into_any_element());
             }
             At::Folder(p) => {
                 out.push(folder_row(h, &r, p, cx));
@@ -250,7 +251,7 @@ fn row<H: Host>(h: &mut H, at: &At, depth: usize, words: SharedString, cx: &mut 
     let (over, held, keyed, right) = (at.clone(), at.clone(), at.clone(), at.clone());
     let me = cx.weak_entity();
     div().placed(key_of(at)).group(key_of(at)).relative().flex().flex_none().items_center().min_h(height(at)).w_full().pl(px(PAD + depth as f32 * STEP)).cursor_pointer()
-        .track_focus(&focus).focus_visible(|s| s.shadow(vec![shadow(0., 0., 0., 1., ACCENT, true)]))
+        .track_focus(&focus).arrow_row().focus_visible(|s| s.shadow(vec![shadow(0., 0., 0., 1., ACCENT, true)]))
         // A faint line down the side of a folder's contents.
         .when(depth > 0, |d| d.child(div().absolute().top_0().bottom_0().left(px(PAD + (depth - 1) as f32 * STEP + 4.)).w(px(1.)).bg(LINE)))
         .when(mark == Some(Mark::Into), |d| d.bg(ACCENT_SOFT).text_color(FG).child(div().absolute().inset_0().border_1().border_dashed().border_color(ACCENT)))

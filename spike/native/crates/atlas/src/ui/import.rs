@@ -116,7 +116,7 @@ impl ImportBox {
         div().placed(("shot", id)).relative().flex().flex_col().w(relative(0.32)).border_1().border_color(LINE).rounded(px(2.)).overflow_hidden().bg(c(0))
             .child(div().w_full().h(px(58.)).when(ink == DOWN, |d| d.opacity(0.4)).children(p.small.clone().map(|i| gpui::img(i).size_full().object_fit(gpui::ObjectFit::Cover))))
             .child(div().id("said").px(px(4.)).py(px(1.)).truncate().body(XS).text_color(ink).bg(PANEL_2).border_t_1().border_color(LINE).child(says.clone()).tooltip(tip(format!("{}: {says}", p.name))))
-            .child(div().placed("shot-remove").absolute().top(px(2.)).right(px(2.)).size(px(16.)).flex().items_center().justify_center().rounded(px(2.)).bg(ca(0, 0.65)).cursor_pointer().reach().child(icon('\u{f00d}', XS)).tooltip(tip(format!("Remove {}", p.name))).on_click(cx.listener(move |this, _, _, cx| this.drop_picture(id, cx))))
+            .child(div().placed("shot-remove").absolute().top(px(2.)).right(px(2.)).size(px(16.)).flex().items_center().justify_center().rounded(px(2.)).bg(ca(0, 0.65)).cursor_pointer().reach_row().child(icon('\u{f00d}', XS)).tooltip(tip(format!("Remove {}", p.name))).on_click(cx.listener(move |this, _, _, cx| this.drop_picture(id, cx))))
             .into_any_element()
     }
 }
