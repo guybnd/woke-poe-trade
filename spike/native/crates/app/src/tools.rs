@@ -405,6 +405,9 @@ impl Tools {
             self.tidy_soon(cx);
             if let Some(w) = &self.window {
                 w.browser.unseen(true, true);
+                // The overlay may have come up before this page did: nothing has shown the window yet then, and a
+                // native window's site in it would load unseen, with its clicks and keys going to the overlay.
+                w.browser.show(true);
                 // With the overlay up nothing else tells them.
                 sites_seen(&w.browser, !self.own.0.is_empty());
             }
