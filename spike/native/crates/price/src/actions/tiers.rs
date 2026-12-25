@@ -269,7 +269,7 @@ fn load_poe2(data: &Path) -> Result<Tiers, TableError> {
 
 /// The PoE 1 table's name for an item's class: armour by what it defends with, a
 /// jewel by its base.
-fn class_key(item: &ParsedItem) -> Option<String> {
+pub fn class_key(item: &ParsedItem) -> Option<String> {
     let has = |v| js::truthy(v).is_some();
     let category = item.category.as_ref()?.as_str();
     let armour = match category {
