@@ -113,6 +113,14 @@ impl Body for TradesWindow {
   until they are read.
 - **`first` replaces what the page did when a tool was first shown** (`fillTool`):
   a new entry gets all of it, an older one what it lacks. A key taken off stays off.
+  That is done each time settings come in, from a page, an import or another window, not
+  only at the start (`fill_entries`), so a window never meets an entry without them.
+  Three things it doesn't do, and your feature does as it reads its settings: a switch
+  an older entry lacks isn't written (`tool["x"] != false` if it is on unless turned
+  off); only the entry's own keys are filled, not what is inside a list, a profile or
+  `poe2`; and nothing old is rewritten. Read the old form too, in `settings()`, which is
+  called each time as well, and write the new one with the player's next change. Never
+  fill or convert from a window's `new`: it runs once, and other settings may follow.
 - **`cx.emit(Say::..)`** closes it, makes it small, gives the game the keyboard,
   or puts a note at its foot; with an Undo that Ctrl + Z does too.
 - The frame is not yours: title, crest, buttons, double-click, right-click menu
@@ -160,7 +168,8 @@ blocks and picture, with the mouse on them: `--example controls -- out/assets <f
 `item::names(div().id(..), Named::new(name).kind(type).variant(v), &at.popups, || vec![..the row's own lines..])`
 gives a row the game tooltip and the item's right-click menu; `item::art` is its
 picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
-("UniqueArmour"), for where a list knows it. `item::is(Is::Unique, name)` and
+("UniqueArmour"), for where a list knows it, and
+`.note(text)` puts your row's own lines under the tooltip's. `item::is(Is::Unique, name)` and
 `item::bases(unique)` answer what a name is. What a menu did ("Watching X", with
 Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
 a name is plain and its menu has the row's own lines only.

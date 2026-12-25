@@ -184,7 +184,11 @@ fn all_go_with_their_browser(cx: &mut TestAppContext) {
     assert_eq!(heard.borrow_mut().split_off(0), [SiteEvent::Over]);
     assert!(!r.cx.update(|_, cx| site::any_read(cx)) && r.took().is_empty());
     // None comes by itself: it waits for the player.
+    r.act(|s, cx| s.read(Some(("count", every)), cx));
     r.cx.update(|_, cx| site::fail_all(cx));
+    r.cx.run_until_parked();
+    assert_eq!(heard.borrow_mut().split_off(0), [SiteEvent::Over], "one that is read says so");
+    assert!(!r.cx.update(|_, cx| site::any_read(cx)));
     r.up.set(true);
     r.cx.update(|_, cx| site::ready(cx));
     r.cx.run_until_parked();
@@ -289,6 +293,6 @@ fn it_goes_by_a_feature(cx: &mut TestAppContext) {
     until("its end", &|cx| { cx.update(|cx| site::heard(id, Heard::Gone, cx)); handle.state().is_some_and(|s| s.1.last().is_some_and(|l| l == "2 over")) });
     handle.act(Do::Want(None));
     until("no page", &|cx| cx.update(|cx| site::of(KIND, cx).unwrap().read(cx).url().is_empty()));
-    assert_eq!(asked.borrow().len(), 3, "nothing to shut");
+    assert!(asked.borrow().len() == 4 && asked.borrow()[3].1 == Ask::Shut, "shut once, as it was gone: {:?}", asked.borrow());
     all.stop(Duration::from_secs(1));
 }
