@@ -94,6 +94,8 @@ async function openSettings (p) {
 }
 /** One of the Settings pages, by its name at the left. */
 export async function page (p, name) {
+  // A check that has the keyboard looks like the open overlay from here, and the toolbar isn't there under one.
+  if (windowUp(p) || cardUp(p)) await shut(p)
   await p.overlay(true)
   if (!await p.wait(() => p.shows(IN), 1200)) await openSettings(p)
   await p.js(`(() => { const e = [...${TOP}.querySelectorAll('nav [role="button"]')].find(e => e.textContent.trim().startsWith(${show(name)})); e?.scrollIntoView({ block: 'center' }); return !!e })()`)

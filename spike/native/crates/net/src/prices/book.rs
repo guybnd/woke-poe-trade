@@ -310,6 +310,11 @@ impl PriceBook {
         rows.iter().find(map_drop).or_else(|| rows.iter().find(|r| !r.variant.as_deref().is_some_and(is_runic_base))).or(rows.first()).cloned()
     }
 
+    /// What one of a currency is worth in chaos, by its full name.
+    pub fn worth(&self, currency: &str) -> Option<f64> {
+        if currency == "Chaos Orb" { Some(1.) } else { self.by_name("ITEM", currency).map(|r| r.chaos) }
+    }
+
     /// Every row of a block, for lists.
     pub fn rows(&self, b: &Block) -> Vec<Row> {
         let lines = self.lines(b);

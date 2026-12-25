@@ -162,7 +162,7 @@ thread_local! {
 }
 /// Told each time the window has moved: a browser window in it hears that from
 /// nobody else, and opens its menus where it was.
-pub fn follow(f: Option<std::rc::Rc<dyn Fn()>>) { FOLLOW.with(|w| *w.borrow_mut() = f) }
+pub fn follow(f: Option<std::rc::Rc<dyn Fn()>>) { drop(FOLLOW.with(|w| w.replace(f))) }
 pub fn moved() { if let Some(f) = FOLLOW.with(|f| f.borrow().clone()) { f() } }
 /// Where the window is at all: the rest of it isn't drawn, and clicks there go
 /// to what is behind. None is the whole of it.
@@ -221,4 +221,4 @@ pub fn picture(file: std::path::PathBuf) {
     }
 }
 /// Lets go of what the page still waited for.
-pub fn drop_all() { WAITING.with(|w| w.borrow_mut().1.clear()) }
+pub fn drop_all() { drop(WAITING.with(|w| std::mem::take(&mut w.borrow_mut().1))) }

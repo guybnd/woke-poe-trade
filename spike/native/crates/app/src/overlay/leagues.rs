@@ -88,6 +88,7 @@ impl Overlay {
                 cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| this.start_over(w, cx))); });
             }
         }
+        self.see_played();
         self.league_play(cx);
         self.stand(cx);
     }

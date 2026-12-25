@@ -1,0 +1,80 @@
+//! What works with no window open (crates/feature), and what the app does for
+//! it. A new one gets its line in `all`; its window and card take its handle
+//! from `host.features.get()`.
+use crate::host::{Host, Word, lock};
+use crate::platform;
+use futures::channel::mpsc::UnboundedSender;
+use serde_json::{Value, json};
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, OnceLock, Weak};
+use woke_feature::{App, Asked, Features, Played, Sound};
+use woke_settings::Game;
+
+/// Every feature of the app, a line each.
+fn all(_to: &Features) {}
+
+pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
+    let chats: Arc<Chats> = Arc::default();
+    let features = Arc::new(Features::new(Arc::new(Ours { host, tell, chats: chats.clone(), changing: Mutex::default() }), Played::new(Game::Poe1, "")));
+    all(&features);
+    (features, chats)
+}
+
+/// The numbers of the chat lines features sent. They tell the player
+/// themselves when one is lost, so no note does.
+#[derive(Default)]
+pub struct Chats(Mutex<HashSet<u32>>);
+impl Chats {
+    /// True, once: it was a feature's.
+    pub fn take(&self, number: u32) -> bool { lock(&self.0).remove(&number) }
+}
+
+struct Ours { host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>, chats: Arc<Chats>, changing: Mutex<()> }
+impl Ours {
+    /// None as the app ends, and before it has begun.
+    fn host(&self) -> Option<Arc<Host>> { self.host.get()?.upgrade() }
+    fn say(&self, w: Word) { let _ = self.tell.unbounded_send(w); }
+}
+impl App for Ours {
+    fn settings(&self) -> Arc<Value> { self.host().map(|h| h.setup.settings()).unwrap_or_default() }
+    fn change(&self, f: &mut dyn FnMut(&mut Value)) {
+        let Some(host) = self.host() else { return };
+        let _one = lock(&self.changing);
+        let had = host.setup.settings();
+        let mut mine = (*had).clone();
+        f(&mut mine);
+        // Nothing to save, and nothing to tell everybody of.
+        if mine != *had { host.save_from_elsewhere(&had, &mine) }
+    }
+    fn ask(&self, game: Option<Game>, op: &str, args: &Value) -> Asked { self.host().ok_or("The app is closing")?.ask_in(game, op, args) }
+    fn read_back(&self, path: &str, since: Option<i64>, from: u64, to: u64) -> Vec<(String, Option<i64>)> { woke_background::read_between(path, since, from, to) }
+    fn chat(&self, text: &str) -> u32 {
+        // Held meanwhile: what became of the line may be told before this is over.
+        let mut chats = lock(&self.chats.0);
+        let number = platform::type_line(text);
+        chats.insert(number);
+        number
+    }
+    fn search_stash(&self, text: &str) { platform::search_stash(text) }
+    fn sound(&self, sound: Sound) { play(sound) }
+    fn open(&self, kind: &str, to: Value) { self.say(Word::Open(kind.into(), to)) }
+    fn link(&self, url: &str) {
+        use woke_pages::desk::Desk as _;
+        // It looks at the address itself, and a test's start opens nothing.
+        if let Err(e) = woke_pages::desk::Windows.open_link(url) { self.log(&format!("a link didn't open: {e}")) }
+    }
+    fn alert(&self, title: &str, body: &str) { crate::tray::say(title, body) }
+    fn tell_page(&self, topic: &str, data: Value) { if let Some(h) = self.host() { h.tell_pages("MAIN->CLIENT::woke-event", json!({ "topic": topic, "data": data })) } }
+    fn log(&self, line: &str) { self.say(Word::Log(line.into())) }
+}
+
+/// One at a time: a new one ends the one before.
+fn play(sound: Sound) {
+    use windows::Win32::Media::Audio::{PlaySoundW, SND_MEMORY, SND_NODEFAULT, SND_SYNC};
+    use windows::core::PCWSTR;
+    std::thread::spawn(move || {
+        let wav = sound.wav();
+        // Until it's over: Windows reads from `wav` as it plays.
+        if !unsafe { PlaySoundW(PCWSTR(wav.as_ptr().cast()), None, SND_MEMORY | SND_SYNC | SND_NODEFAULT) }.as_bool() { crate::faults::note("a sound couldn't be played") }
+    });
+}

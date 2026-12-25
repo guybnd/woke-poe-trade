@@ -1,7 +1,7 @@
 //! Where you are, from the game's log: which icons have something to say
 //! follows from it. Ported from shared/zone.ts, campaign/log-parse.ts,
 //! poe2/client-log.ts and poe2/area-rules.ts.
-use super::facts::Facts;
+use crate::facts::Facts;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind { Campaign, Town, Hideout, Map, Lab, Boss, Other }

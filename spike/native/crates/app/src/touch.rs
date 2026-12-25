@@ -35,6 +35,9 @@ impl HitArea {
     }
 }
 
+/// Tooltips left over the game have ids from here, the dock's icons lower ones.
+pub const KEPT: u32 = 0x7000_0000;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Act {
     /// Clicks land on our window from now on.
@@ -96,9 +99,11 @@ pub struct Touch {
     clicked: (Vec<u32>, f64),
     claim: Option<Claim>,
     alt: bool,
+    /// Alt held to see the game: all of ours is away but the tooltips left over it, which Alt is for.
+    peek: bool,
 }
 impl Default for Touch {
-    fn default() -> Touch { Touch { areas: vec![], front: Front::Away, shown: false, hover: Hover::default(), live: false, told: None, mouse: None, over: vec![], held: vec![], ours: false, given_up: false, rescued: false, clicked: (vec![], 0.), claim: None, alt: false } }
+    fn default() -> Touch { Touch { areas: vec![], front: Front::Away, shown: false, hover: Hover::default(), live: false, told: None, mouse: None, over: vec![], held: vec![], ours: false, given_up: false, rescued: false, clicked: (vec![], 0.), claim: None, alt: false, peek: false } }
 }
 
 impl Touch {
@@ -114,7 +119,17 @@ impl Touch {
         if pressed && self.live && !self.given_up && self.front != Front::Open { return was }
         if !self.ours { return None }
         // The last one lies on top.
-        self.areas.iter().rev().find(|a| a.takes && self.mouse.is_some_and(|m| a.has(m))).map(|a| a.rect).or(was)
+        self.areas.iter().rev().find(|a| a.takes && self.counts(a) && self.mouse.is_some_and(|m| a.has(m))).map(|a| a.rect).or(was)
+    }
+    /// A look at the game leaves something of ours on screen.
+    pub fn stays(&self) -> bool { self.areas.iter().any(|a| a.id >= KEPT) }
+    fn counts(&self, a: &HitArea) -> bool { !self.peek || a.id >= KEPT }
+    /// A look at the game began or ended.
+    pub fn peek(&mut self, on: bool, mouse: (i32, i32), down: &[Button], now: f64) -> Vec<Act> {
+        if std::mem::replace(&mut self.peek, on) == on { return vec![] }
+        let mut out = self.settle(mouse, down, now, true);
+        self.hold(now, &mut out);
+        out
     }
     /// Our window may be in front for a box, not as the open overlay.
     pub fn typing(&self) -> bool { self.claim.is_some() }
@@ -172,7 +187,7 @@ impl Touch {
         out
     }
     fn fill(&mut self, now: f64) -> Vec<Do> {
-        let zones: Vec<_> = if self.rescued { vec![] } else { self.areas.iter().filter(|a| a.rect.w > 0 && a.rect.h > 0).map(HitArea::zone).collect() };
+        let zones: Vec<_> = if self.rescued { vec![] } else { self.areas.iter().filter(|a| self.counts(a) && a.rect.w > 0 && a.rect.h > 0).map(HitArea::zone).collect() };
         self.hover.zones(&serde_json::json!({ "owner": "dock", "zones": zones }), now)
     }
     fn stop(&mut self, out: &mut Vec<Act>) {
@@ -195,13 +210,15 @@ impl Touch {
         }
     }
     fn look(&mut self, out: &mut Vec<Act>) {
-        let is_over = |a: &HitArea| self.mouse.is_some_and(|m| a.has(m));
+        let is_over = |a: &HitArea| self.counts(a) && self.mouse.is_some_and(|m| a.has(m));
         // Hundreds of times a second: nothing is made unless it changed.
         if self.areas.iter().filter(|a| is_over(a)).map(|a| a.id).eq(self.over.iter().copied()) { return }
         self.over = self.areas.iter().filter(|a| is_over(a)).map(|a| a.id).collect();
         out.push(Act::Over(self.over.clone()));
     }
 
+    /// A button is thought to be held.
+    pub fn holds(&self) -> bool { !self.held.is_empty() }
     /// `any_down`: asked only if a button is thought to be held; a release can go unseen.
     pub fn moved(&mut self, at: (i32, i32), any_down: impl FnOnce() -> bool, now: f64) -> Vec<Act> {
         let mut out = vec![];
@@ -736,5 +753,25 @@ mod tests {
         let mut t = rig();
         t.alt(true);
         assert_eq!(t.areas(&[], OFF, &[], 3.), [Act::Alt(false)]);
+    }
+    #[test]
+    fn alt_held_to_see_the_game_leaves_the_kept_tooltip_to_be_dragged() {
+        let tip = |takes| HitArea { id: KEPT + 1, rect: Rect { x: 1000, y: 1000, w: 200, h: 100 }, takes };
+        let (on, mut t) = ((1050, 1050), rig());
+        assert!(!t.stays());
+        t.areas(&[ICON, NOTE, tip(false)], on, &[], 1.);
+        assert!(t.stays());
+        // Lying on it already, as after a click that went through to the game.
+        t.pressed(Button::Left, on, 2.);
+        t.released(Button::Left, on, 3.);
+        assert!(!t.taken());
+        t.alt(true);
+        assert_eq!(t.areas(&[ICON, NOTE, tip(true)], on, &[], 4.), [Act::Take]);
+        assert_eq!(t.peek(true, on, &[], 279.), []);
+        assert!(t.taken() && t.catch(None, false) == Some(tip(true).rect), "Alt held on");
+        to(&mut t, ON, 300.);
+        assert!(!t.taken() && t.over.is_empty(), "the icon isn't drawn, so its place is the game's");
+        t.peek(false, ON, &[], 400.);
+        assert!(t.taken(), "and it is back with the icon");
     }
 }

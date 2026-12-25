@@ -92,6 +92,14 @@ fn read_at(f: &File, buf: &mut [u8], at: u64) -> std::io::Result<usize> {
 }
 
 /// Opened so that the game and others can still write, rename and delete it.
+/// Where the line at `at` begins: the game may be half way through writing one.
+fn line_start(f: &File, at: u64) -> u64 {
+    let mut buf = [0; 4096];
+    let from = at.saturating_sub(buf.len() as u64);
+    let part = &mut buf[..(at - from) as usize];
+    match read_at(f, part, from) { Ok(n) if n == part.len() => memrchr(b'\n', part).map_or(at, |i| from + i as u64 + 1), _ => at }
+}
+
 fn open(path: &str) -> std::io::Result<(File, Info)> {
     let f = File::open(path)?;
     let i = info(&f)?;
@@ -199,7 +207,7 @@ impl Follower {
         let runs = thread.get_or_insert_with(|| {
             let (tell, asked) = channel();
             let shared = self.shared.clone();
-            let run = move || Run { shared, wanted: None, running: false, at: None, buf: vec![0; CHUNK] }.run(&asked);
+            let run = move || Run { shared, wanted: None, running: false, dropped: false, at: None, buf: vec![0; CHUNK] }.run(&asked);
             let thread = std::thread::Builder::new().name("game log".into()).spawn(run).expect("a thread");
             let (shared, to) = (self.shared.clone(), tell.clone());
             let look = pulse::look(NAME, move || {
@@ -262,6 +270,8 @@ struct Run {
     wanted: Option<String>,
     /// The running game chose the log, which beats a guess.
     running: bool,
+    /// What the last search found was dropped: another call came in meanwhile.
+    dropped: bool,
     at: Option<At>,
     buf: Vec<u8>,
 }
@@ -287,9 +297,11 @@ impl Run {
     }
 
     fn follow(&mut self, path: String, n: u64) {
-        if self.wanted.as_ref() == Some(&path) {
+        // The same again, for which that search was dropped, has to search itself.
+        if self.wanted.as_ref() == Some(&path) && !std::mem::take(&mut self.dropped) {
             return;
         }
+        self.dropped = false;
         self.wanted = Some(path.clone());
         self.running = false;
         self.close();
@@ -302,7 +314,8 @@ impl Run {
         self.running = running.is_some();
         let found = running.or_else(|| find_logs(true, game, game).into_iter().next().map(|f| f.path));
         // Something else was asked for during the search.
-        if self.shared.asked.load(SeqCst) == n
+        self.dropped = self.shared.asked.load(SeqCst) != n;
+        if !self.dropped
             && let Some(path) = found
         {
             self.open(path);
@@ -345,18 +358,19 @@ impl Run {
     fn open(&mut self, path: String) {
         *self.shared.path.lock().unwrap() = Some(path.clone());
         let (file, read) = match open(&path) {
-            Ok((f, i)) => (Some(Arc::new(f)), Some((i.id, i.size))),
+            Ok((f, i)) => { let at = line_start(&f, i.size); (Some(Arc::new(f)), Some((i.id, at))) }
             Err(_) => (None, None),
         };
-        if file.is_some() {
-            self.announce(&path);
+        if let Some((id, at)) = read {
+            self.announce(&path, id, at);
         }
         self.at = Some(At { path, file, read });
         self.watch();
     }
 
     /// Before any lines from it.
-    fn announce(&self, path: &str) {
+    fn announce(&self, path: &str, id: u64, at: u64) {
+        self.shared.events.log_opened(path, id, at);
         self.shared.events.send("MAIN->CLIENT::game-log-opened", json!({ "path": path }));
     }
 
@@ -411,16 +425,17 @@ impl Run {
         let Ok((file, i)) = open(&at.path) else {
             return self.let_go();
         };
-        at.read = Some((i.id, start_offset(i.id, i.size, at.read)));
+        let from = line_start(&file, start_offset(i.id, i.size, at.read));
+        at.read = Some((i.id, from));
         at.file = Some(Arc::new(file));
         let path = at.path.clone();
         self.watch();
-        self.announce(&path);
+        self.announce(&path, i.id, from);
         self.read();
     }
 
     fn read(&mut self) {
-        while let Some(At { file: Some(file), read: Some((_, offset)), .. }) = &mut self.at {
+        while let Some(At { path, file: Some(file), read: Some((_, offset)) }) = &mut self.at {
             let Ok(n) = read_at(file, &mut self.buf, *offset) else { return };
             // Only whole lines: the rest comes with the next piece.
             let used = match memrchr(b'\n', &self.buf[..n]) {
@@ -433,6 +448,7 @@ impl Run {
             if let Some(each) = &*self.shared.lines.lock().unwrap() {
                 each(&lines);
             }
+            self.shared.events.log_lines(path, &lines, *offset);
             self.shared.events.send("MAIN->CLIENT::game-log", json!({ "lines": lines }));
         }
     }
@@ -503,6 +519,36 @@ mod tests {
         assert!(heard.recv_timeout(Duration::from_millis(300)).is_err());
         drop(f);
         for p in [path, old] { std::fs::remove_file(p).unwrap() }
+    }
+    /// What was there on opening and what is told after it make up the file, with no line twice or cut.
+    #[test]
+    fn it_says_how_far_it_is() {
+        struct Told(Mutex<Sender<(Vec<String>, u64)>>);
+        impl Events for Told {
+            fn send(&self, _: &str, _: serde_json::Value) {}
+            fn log_opened(&self, _: &str, _: u64, at: u64) { let _ = self.0.lock().unwrap().send((vec![], at)); }
+            fn log_lines(&self, _: &str, lines: &[String], to: u64) { let _ = self.0.lock().unwrap().send((lines.to_vec(), to)); }
+        }
+        let path = std::env::temp_dir().join(format!("woke-far-{}", std::process::id()));
+        let add = |s: &str| std::io::Write::write_all(&mut std::fs::OpenOptions::new().append(true).create(true).open(&path).unwrap(), s.as_bytes()).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let (tell, heard) = channel();
+        let f = Follower::new(Game::Poe2, Arc::new(Told(Mutex::new(tell))));
+        let next = || heard.recv_timeout(Duration::from_secs(10)).unwrap();
+        // The game is half way through a line.
+        add("old\nhal");
+        f.follow(path.to_str().unwrap());
+        assert_eq!(next(), (vec![], 4));
+        add("f\n");
+        assert_eq!(next(), (vec!["half".into()], 9));
+        f.stop();
+        std::thread::sleep(Duration::from_millis(100));
+        add("meanwhile\n");
+        f.follow(path.to_str().unwrap());
+        assert_eq!(next(), (vec![], 19));
+        assert_eq!(crate::read_between(path.to_str().unwrap(), None, 9, 19), [("meanwhile".into(), None)]);
+        drop(f);
+        std::fs::remove_file(path).unwrap();
     }
     /// The cases of testing/main/game-log-watcher.test.ts.
     #[test]

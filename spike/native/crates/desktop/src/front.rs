@@ -28,6 +28,12 @@ pub fn missed(front: Front, seen: Seen) -> bool {
     }
 }
 
+/// An event names the game as in front. True: that's nothing new, the overlay stays open
+/// over it. `kept`: Windows refused the overlay the front, so the game never lost it, and
+/// says so with one more event. `asked`: the game was asked to the front since the overlay
+/// opened, by its key, Escape or a line on its way there: that shuts it.
+pub fn told_again(kept: bool, asked: bool) -> bool { kept && !asked }
+
 /// A window with a title the app looks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Named { pub title: String, /** One of the game's own programs has it. */ pub real: bool }
@@ -43,33 +49,38 @@ pub fn follows(old: Option<&Named>, new: &Named) -> bool {
 /// title is the player's own (a game streamed from elsewhere).
 pub fn is_one(w: &Named, in_front: bool) -> bool { w.real || in_front || !["Path of Exile", "Path of Exile 2"].contains(&w.title.as_str()) }
 
-/// The mouse rests on a pinned price check, and the overlay is to open for it in a moment.
-/// The game taking the front meanwhile calls that off: a line is typed into it just then
-/// (Whisper was clicked there), or the player went back to it.
+/// The mouse on a pinned price check: once it has rested there its clicks and its wheel are
+/// the check's. The game keeps the keyboard, so a flask still works with the mouse there.
 #[derive(Default)]
-pub struct Rest { n: u64, on: bool }
+pub struct Rest { n: u64, on: bool, over: bool }
 impl Rest {
-    /// The mouse came or went. Some: ask with it once the moment is over.
-    pub fn mouse(&mut self, on: bool) -> Option<u64> { self.n += 1; self.on = on; on.then_some(self.n) }
-    pub fn game_in_front(&mut self) { self.n += 1 }
-    pub fn opens(&self, asked: u64) -> bool { self.on && self.n == asked }
+    /// The mouse came or went. Some: say so once the moment is over.
+    pub fn mouse(&mut self, on: bool) -> Option<u64> { (self.n, self.on, self.over) = (self.n + 1, on, false); on.then_some(self.n) }
+    /// The moment is over: whether the mouse rests there now.
+    pub fn rested(&mut self, asked: u64) -> bool { self.over |= self.on && self.n == asked; self.over }
+    pub fn takes(&self) -> bool { self.over }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn a_whisper_clicked_as_the_mouse_came_keeps_the_game_in_front() {
+    fn a_pinned_check_has_the_mouse_only_while_it_rests_there() {
         let mut r = Rest::default();
         let came = r.mouse(true).unwrap();
-        assert!(r.opens(came), "resting there opens the overlay");
-        r.game_in_front();
-        assert!(!r.opens(came), "the game was given the front for the whisper: it isn't taken back");
+        assert!(!r.takes(), "one passing by clicks in the game");
         assert_eq!(r.mouse(false), None);
         let again = r.mouse(true).unwrap();
-        assert!(r.opens(again) && !r.opens(came), "coming back counts anew");
+        assert!(!r.rested(came), "coming back counts anew");
+        assert!(r.rested(again) && r.takes());
         r.mouse(false);
-        assert!(!r.opens(again), "gone before the moment was over");
+        assert!(!r.takes() && !r.rested(again), "gone, clicks are the game's at once");
+    }
+    #[test]
+    fn an_overlay_windows_refused_stays_until_the_player_goes_back() {
+        assert!(told_again(true, false), "the refusal's own event shuts the overlay it just left open");
+        assert!(!told_again(true, true), "its key shuts it");
+        assert!(!told_again(false, false), "a click on the game shuts an overlay that had the front");
     }
     const SHUT: Seen = Seen { game: false, open: false, kept: false, typing: false };
     const PLAYING: Seen = Seen { game: true, ..SHUT };
