@@ -372,11 +372,13 @@ fn lend(shop: &Shop, kept: &Path, cx: &mut App) {
         fn stash(&self, _: &str) {}
         fn search_keys(&self) -> Option<String> { Some("Ctrl + Space".into()) }
         fn search(&self, _: &str, _: &mut App) {}
-        fn watched(&self, _: &str, _: &str) -> Option<bool> { Some(false) }
+        fn watched(&self, _: &str, _: &str, _: &str) -> Option<bool> { Some(false) }
         fn menu_hint(&self) -> bool { std::env::var("WOKE_MENU_HINT").is_ok() }
         fn menu_known(&self, _: &mut App) {}
         fn wiki(&self, _: &str, _: &mut App) {}
-        fn watch(&self, _: &str, _: &str, _: bool, _: &mut App) -> woke_panel::ties::Undo { std::rc::Rc::new(|_| {}) }
+        fn check(&self, _: woke_core::ParsedItem, _: gpui::Point<gpui::Pixels>, _: &mut App) {}
+        fn trade(&self, _: &str, _: &mut App) {}
+        fn watch(&self, _: &str, _: &str, _: &str, _: bool, _: &mut App) -> woke_panel::ties::Undo { std::rc::Rc::new(|_| {}) }
     }
     let game = if shop.data.is_poe2() { Game::Poe2 } else { Game::Poe1 };
     let kit = Kit::new(shop.data.clone(), Tables::load(&shop.public.join("data"), game).unwrap(), &shop.public.join("data"), &kept.join("lend"));

@@ -152,9 +152,18 @@ it, a hover you write; `woke_panel::chart::patches` gives it the game's patches)
 item), `price` (numbers with their coins), `zoomable` (a picture that fits or shows at its
 real size), `draw` (the strokes under all lines), `fit` (draws once it knows its width), `help` (the "?"), `in_sight` (rows
 made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
-switch, key caps). `parts::look` has the colours. A new one is a file beside them. A picture of the
+switch, key caps), `price` (`price_text("6.9 div", 13., poe2)`, with the coins). `parts::look` has the colours. A new one is a file beside them. A picture of the
 number ones: `cargo run -p woke-ui --example charts -- out/assets out.png`; of the chart,
 blocks and picture, with the mouse on them: `--example controls -- out/assets <folder>`.
+
+**Items by name** (`parts::item`), of the played game, swapped with it by the app:
+`item::names(div().id(..), Named::new(name).kind(type).variant(v), &at.popups, || vec![..the row's own lines..])`
+gives a row the game tooltip and the item's right-click menu; `item::art` is its
+picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
+("UniqueArmour"), for where a list knows it. `item::is(Is::Unique, name)` and
+`item::bases(unique)` answer what a name is. What a menu did ("Watching X", with
+Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
+a name is plain and its menu has the row's own lines only.
 
 ## 3. The dock (ready)
 
@@ -181,14 +190,46 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
   a click while you play (`Look::game_click`) as `"game-click"`, a part of the card under
   the name you gave it.
 
+### Prices, and rows in the Ctrl + Space search
+
+- Every price of the league is one list, `woke_net::prices::list::List`, from
+  `book.list()`: read once for whoever holds it, so keep the `Arc` in your feature's state.
+  `item.counted()` is the price to count with (one that looks fake at its usual price);
+  `item.chaos` is what poe.ninja says. Don't read the book's rows into a list of your own.
+- What the book lacks (how much is traded or listed, imbued gems, cluster jewels) is a page
+  of poe.ninja's: `cx.ask_later(Lane::Aside, "ninja-overview", ..)`, see
+  `crates/net/src/prices/overview.rs`. All share one request and one pause.
+- A feature with answers for the search implements `woke_search_rows::Offers`
+  (`crates/search-rows`): plain cards, no window code. The line that hands it in
+  (`searches` in `features.rs`) comes with the search itself (1171).
+
 ## 4. Controls (crates/ui)
 
-All shared looks come from `woke_ui`: today's names without the W. Coming, in
-this order: tabs, segmented, select, menu, popup, toast with Undo, empty, no
-match, skeleton, banner; `rows` (a list that draws what is in sight, with day
-heads that stay, folds and rows of any height) and `table`; fields, item picker;
-badge, stat tiles, strips, bars, sparkline, chart; the folder tree. Several move
-over from `filter-ui/src/parts`: use them from there until they have.
+All shared looks come from `woke_ui::parts`, by what they are:
+
+| You need | It is |
+|---|---|
+| A table: heads that sort, thousands of rows, rows of two heights, the arrow keys | `table`: `Table`, `Sort`, `Col`, `heads`, `Rows`, `key_line`, `time_key` with `stepped` |
+| Nothing yet, nothing found, loading, what went wrong | `states`: `empty_with`, `no_match`, `skeleton`, `banner` |
+| A chip, a change in %, a row with a second line | `states`: `chip`, `chip_button`, `delta`, `list_row` |
+| A box that finds an item, with prices | `picker` |
+| A filter box; a bar for what scrolls | `search`; `scrollbar` |
+| An item by name; a price with its coin | `item`; `price` |
+| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented`; `bits::toggle` |
+| A menu or a popover | `popup` |
+| A note with Undo | `Say::Note` of your window, `Did` of a menu |
+| Stat tiles, a strip, bars, a small line, a chart, blocks, a picture to zoom | `tiles`, `strip`, `bars`, `spark`, `chart`, `blocks`, `zoomable` |
+
+A table in a window, whole: `crates/window/examples/table.rs`. In short:
+
+- Keep one `Table` and one `Sort` in your window. Filter and sort when the rows,
+  the words or the sort change, never in `render`; then `table.top()`.
+- `Body::key` gives its key to `table.key(..)`; `Body::search_box` names the
+  filter box. Then `/`, the arrows, Enter, Down out of the box and Escape in it
+  work as in every table.
+- `Rows::open` is a click on a row and Enter on the picked one. A button inside a
+  row stops its own click.
+- Put the item's tooltip and menu on what `line.cells(..)` gives (`item::names`).
 
 - A row that names an item has the item's tooltip and right-click menu.
 - Sizes by `look::tall`, `look::row_height`; never a font or colour of your own

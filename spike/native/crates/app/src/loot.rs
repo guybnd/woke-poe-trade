@@ -24,18 +24,16 @@ use woke_loot::economy::Price;
 use woke_loot::tuning::Game as LootGame;
 use woke_net::prices::book::PriceBook;
 use woke_net::prices::clusters::Clusters;
-use woke_net::prices::trust::CardChances;
 
 pub fn game_of(g: Game) -> LootGame { if g == Game::Poe2 { LootGame::Poe2 } else { LootGame::Poe1 } }
 
 /// What a filter needs of the price book. Reads a table, so off the window's
 /// thread. Asks for PoE 1's cluster jewel prices when they're due: they come later.
-pub fn market_of(book: &PriceBook, chances: Option<&CardChances>, clusters: Option<&Clusters>, league: &str, started: Option<f64>) -> ui::Market {
+pub fn market_of(book: &PriceBook, clusters: Option<&Clusters>, league: &str, started: Option<f64>) -> ui::Market {
     let mut out = ui::Market { league: league.into(), at: book.updated_at, ..Default::default() };
     if book.is_empty() { return out }
     let snap = if book.poe2 { woke_loot::ninja::snapshot2(book) } else {
-        let none = CardChances::default();
-        woke_loot::ninja::snapshot(book, chances.unwrap_or(&none), priced(clusters, league), &day1())
+        woke_loot::ninja::snapshot(book, priced(clusters, league), &day1())
     };
     let now = ui::store::now();
     let game = if book.poe2 { LootGame::Poe2 } else { LootGame::Poe1 };
@@ -155,7 +153,6 @@ pub fn run(args: &[String]) {
             let (tell, mut heard) = mpsc::unbounded();
             let told = tell.clone();
             let Ok(market) = crate::overlay::market(game == Game::Poe2, None, move || { let _ = tell.unbounded_send(()); }) else { return };
-            let sources = crate::overlay::sources(&market, || ());
             let client = market.client.clone();
             let clusters = Clusters::new(&client, move || { let _ = told.unbounded_send(()); });
             let Ok(list) = cx.background_spawn(async move { client.leagues().wait() }).await else { return };
@@ -166,8 +163,8 @@ pub fn run(args: &[String]) {
             market.prices.want();
             while heard.next().await.is_some() {
                 while heard.try_recv().is_ok() {}
-                let (book, chances, clusters, league) = (market.prices.book(), sources.chances.clone(), clusters.clone(), league.clone());
-                let m = cx.background_spawn(async move { market_of(&book, chances.as_deref(), Some(&clusters), &league, started) }).await;
+                let (book, clusters, league) = (market.prices.book(), clusters.clone(), league.clone());
+                let m = cx.background_spawn(async move { market_of(&book, Some(&clusters), &league, started) }).await;
                 filter.update(cx, |f, cx| f.set_market(m, cx));
             }
         }).detach();

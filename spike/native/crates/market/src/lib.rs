@@ -5,6 +5,7 @@ pub mod alerts;
 pub mod browse;
 pub mod deck_tool;
 pub mod decks;
+pub mod dust;
 pub mod feature;
 pub mod flip_tool;
 mod flip_weights;
