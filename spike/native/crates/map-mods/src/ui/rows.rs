@@ -1,5 +1,6 @@
 //! The long lists: only the rows in sight are made, and a row may be as tall as its text needs.
 use super::bits::*;
+use super::flow::flow;
 use crate::poe2::Tip;
 use crate::poe2::trials::Danger;
 use crate::token::cost;
@@ -91,8 +92,8 @@ impl Rows {
 pub fn line() -> gpui::Div { div().flex().w_full().items_center().gap(px(8.)).px(px(PAD)).py(px(3.)).border_b_1().border_color(LINE_SOFT) }
 fn draw(i: usize, row: &Row, does: &Does, _: &mut Window, _: &mut App) -> AnyElement {
     match row {
-        Row::Head(words, ink) => div().px(px(PAD)).pt(px(6.)).pb(px(3.)).num(XS).semibold().text_color(*ink).children(word(|| words.clone())).child(words.clone()).into_any_element(),
-        Row::Words(words) => div().p(px(8.)).num(XS).text_color(DIM).text_center().child(words.clone()).into_any_element(),
+        Row::Head(words, ink) => div().px(px(PAD)).pt(px(6.)).pb(px(3.)).body(XS).semibold().text_color(*ink).children(word(|| words.clone())).child(words.clone()).into_any_element(),
+        Row::Words(words) => div().p(px(8.)).body(SM).text_color(DIM).text_center().child(words.clone()).into_any_element(),
         Row::Mod(m) => {
             let (rate, key, second) = (does.rate.clone(), m.key.clone(), m.second);
             let set = on(move |r: Rating, w: &mut Window, cx: &mut App| rate((second, key.clone(), r), w, cx));
@@ -102,29 +103,27 @@ fn draw(i: usize, row: &Row, does: &Does, _: &mut Window, _: &mut App) -> AnyEle
                 .children((!m.cells.is_empty()).then(|| div().flex().flex_none().gap(px(8.)).children(m.cells.iter().enumerate().map(|(n, c)| div().id(("cell", i * 10 + n)).flex().flex_none().items_center().justify_end().gap(px(2.)).w(px(c.wide)).num(SM).text_color(c.ink).opacity(c.light)
                     .children(c.pic.map(|p| p.draw(15.))).child(c.text.clone()).tooltip(tip(c.title.clone()))))))
                 .children(m.found.as_ref().map(|f| found(i, f)))
-                .children(m.tablets.as_ref().map(|all| div().flex().flex_none().gap(px(8.)).num(XS).text_color(DIM).whitespace_nowrap().map(|d| if all.is_empty() { d.items_center().gap(px(3.)).child(icon('\u{f5fd}', XS)).child("Any tablet") }
+                .children(m.tablets.as_ref().map(|all| div().flex().flex_none().gap(px(8.)).body(XS).text_color(DIM).whitespace_nowrap().map(|d| if all.is_empty() { d.items_center().gap(px(3.)).child(icon('\u{f5fd}', XS)).child("Any tablet") }
                     else { d.children(all.iter().map(|t| div().flex().items_center().gap(px(3.)).child(art(&Named::new(format!("{t} Tablet")), 15., '\u{f5fd}')).child(t.clone()))) })))
                 .when(!m.rewards.is_empty(), |d| d.child(rewards(format!("adds-{i}"), m.rewards.iter().copied())))
                 .into_any_element()
         }
-        Row::Trial(t) => line().child(danger(i, t, does)).child(text(i, Some(t.name.clone()), &t.line, t.own.is_none(), None, &t.tip)).children(t.tag.map(|w| div().flex_none().num(XS).text_color(FAINT).child(w))).into_any_element(),
+        Row::Trial(t) => line().child(danger(i, t, does)).child(text(i, Some(t.name.clone()), &t.line, t.own.is_none(), None, &t.tip)).children(t.tag.map(|w| div().flex_none().body(XS).text_color(FAINT).child(w))).into_any_element(),
     }
 }
 fn text(i: usize, name: Option<SharedString>, words: &SharedString, quiet: bool, tag: Option<&(SharedString, Rgba, bool)>, t: &Tip) -> AnyElement {
-    let one_line = name.is_some();
     let d = div().placed(("mod", i)).flex_1().min_w_0().body(MD).line_height(px(17.5)).children(word(|| words.clone())).tooltip(woke_panel::mod_tip(t.head.clone(), &t.text.join("\n"), t.notes.clone()));
-    let tag = tag.map(|(w, ink, boxed)| div().flex_none().num(XS).line_height(px(15.)).text_color(*ink).when(*boxed, |d| d.px(px(4.)).rounded(px(2.)).border_1().border_color(Rgba { a: 0.45, ..*ink })).child(w.clone()));
+    let tag = tag.map(|(w, ink, boxed)| div().flex_none().body(XS).line_height(px(15.)).text_color(*ink).when(*boxed, |d| d.px(px(4.)).rounded(px(2.)).border_1().border_color(Rgba { a: 0.45, ..*ink })).child(w.clone()));
     let ink = if quiet { DIM } else { FG };
-    if one_line {
-        d.flex().items_baseline().gap(px(8.)).children(name.map(|n| div().flex_none().semibold().text_color(MOD_CRAFTED).child(n))).child(div().min_w_0().truncate().text_color(ink).child(words.clone())).children(tag).into_any_element()
-    } else { d.flex().items_center().gap(px(6.)).child(div().min_w_0().text_color(ink).child(words.clone())).children(tag).into_any_element() }
+    let Some(name) = name else { return d.text_color(ink).child(flow(words.clone(), vec![]).tail(tag.map(|t| div().pl(px(6.)).child(t)))).into_any_element() };
+    d.flex().items_baseline().gap(px(8.)).child(div().flex_none().semibold().text_color(MOD_CRAFTED).child(name)).child(div().min_w_0().truncate().text_color(ink).child(words.clone())).children(tag).into_any_element()
 }
 pub const FOUND: f32 = 58.;
 fn found(i: usize, f: &Found) -> AnyElement {
-    let d = div().id(("found", i)).flex_none().w(px(FOUND)).truncate().num(XS);
+    let d = div().id(("found", i)).flex_none().w(px(FOUND)).truncate().mono(XS);
     match f {
         Found::By(t) => d.text_color(FAINT).child(t.clone()).tooltip(tip(format!("Searched as \"{t}\", {} characters", cost(t)))).into_any_element(),
-        Found::Trimmed => d.text_color(WARN).child("trimmed").tooltip(tip("Left out to fit the search")).into_any_element(),
+        Found::Trimmed => d.body(SM).text_color(WARN).child("trimmed").tooltip(tip("Left out to fit the search")).into_any_element(),
         Found::Not => d.into_any_element(),
     }
 }
@@ -132,7 +131,7 @@ fn found(i: usize, f: &Found) -> AnyElement {
 fn danger(i: usize, t: &Trial, does: &Does) -> AnyElement {
     let wide = px(48.4);
     if t.new == Danger::Trade {
-        return div().id(("trade-off", i)).flex().flex_none().justify_center().w(wide).num(XS).line_height(px(16.5)).border_1().border_color(LINE).rounded(px(2.)).text_color(DIM).child("Trade-off").tooltip(tip("A wager trades rewards for danger: nothing to rate")).into_any_element();
+        return div().id(("trade-off", i)).flex().flex_none().justify_center().w(wide).body(XS).line_height(px(16.5)).border_1().border_color(LINE).rounded(px(2.)).text_color(DIM).child("Trade-off").tooltip(tip("A wager trades rewards for danger: nothing to rate")).into_any_element();
     }
     let now = t.own.unwrap_or(t.new);
     let how = "Click for the next: Mild, Care, Deadly; right-click to pick";
