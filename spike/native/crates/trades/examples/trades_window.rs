@@ -227,6 +227,27 @@ pub fn main() {
         let next = p.r.all("next").into_iter().find(|b| (b.center().y - row.y).abs() < gpui::px(12.)).expect("its button in the card");
         p.r.left(next.center());
         p.until("invited from the card", |a| *a.chat.lock().unwrap() == [format!("/invite {}", four[1].0)]);
+        // An item's menu stands over the card while the mouse is on either, and goes with it.
+        let menu_up = |p: &mut Play| { let d = d.clone(); p.r.with(|_, _, cx| d.read(cx).core().own_menu()) };
+        let item = p.r.at("item").center();
+        p.r.press(gpui::MouseButton::Right, item, 1, gpui::Modifiers::default());
+        p.r.wait("menu");
+        p.r.shot("dock-item-menu");
+        p.mouse_on(&d, &[Spot::Popup]);
+        p.r.later(Duration::from_millis(600));
+        assert!(menu_up(&mut p) && p.r.find("dismiss").is_some());
+        p.mouse_on(&d, &[]);
+        p.r.gone("menu");
+        p.r.gone("dismiss");
+        p.mouse_on(&d, &[Spot::Icon("trade")]);
+        p.r.wait("dismiss");
+        p.mouse_on(&d, &[Spot::Card("trade")]);
+        // One beside another: the second takes the first one's place. A press on the card shuts it.
+        for _ in 0..2 { p.r.press(gpui::MouseButton::Right, item, 1, gpui::Modifiers::default()); p.r.wait("menu"); assert!(menu_up(&mut p)) }
+        let title = p.r.at("title").center();
+        p.r.left(title);
+        p.r.gone("menu");
+        assert!(!menu_up(&mut p) && p.r.find("dismiss").is_some());
         p.write(": AFK mode is now ON. Autoreply \"This player is AFK.\"");
         p.r.wait("afk");
         p.r.click(four[2].0);
@@ -252,6 +273,11 @@ pub fn main() {
         { let d = d.clone(); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| { c.pin_scale = 80.; c.pin("trade", None) }))) }
         p.r.wait("pin-head");
         p.r.shot("dock-pinned");
+        let item = p.r.at("item").center();
+        p.r.press(gpui::MouseButton::Right, item, 1, gpui::Modifiers::default());
+        let menu = p.r.wait("menu");
+        assert!((menu.left() - item.x).abs() < gpui::px(4.) && (menu.top() - item.y).abs() < gpui::px(4.), "{menu:?} {item:?}");
+        p.r.shot("dock-pinned-menu");
         std::mem::forget(p);
 
         for (style, name) in [("button", "offers-button"), ("full", "offers-full")] {

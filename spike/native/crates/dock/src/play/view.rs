@@ -2,7 +2,7 @@
 use super::look::{Choice, Group, Led, Look, Tone};
 use super::row::{self, For, Row};
 use super::shelf::{self, Side};
-use super::notes::{Note, Own, Place};
+use super::notes::{Back, Note, Own, Place};
 use super::{Core, Id, PlayEvent, Spot};
 use crate::{DIM, FAINT, PANEL, SLOT_LINE, Shared, caps, glyph, tool_icon};
 use gpui::*;
@@ -15,6 +15,8 @@ use std::rc::Rc;
 use std::time::Duration;
 use woke_settings::Game;
 use woke_ui::art::{self, Set};
+use woke_ui::parts::On;
+use woke_ui::parts::popup::{Did, Popups};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::look::tall;
 use woke_ui::places::{Placed as _, word};
@@ -55,7 +57,7 @@ impl Words {
     }
 }
 /// What a card is drawn with: a pinned one can be smaller.
-pub struct Ink { pub words: Option<Words>, pub z: f32, pub id: Id, pub lies: Lies, scroll: Option<ScrollHandle>, pub poe2: bool, set: Set, play: WeakEntity<Play>, typing: Option<(u32, Entity<Field>)> }
+pub struct Ink { pub words: Option<Words>, pub z: f32, pub id: Id, pub lies: Lies, scroll: Option<ScrollHandle>, pub poe2: bool, set: Set, play: WeakEntity<Play>, popups: Entity<Popups>, typing: Option<(u32, Entity<Field>)> }
 impl Ink {
     /// The box typed in now, when it's this one.
     pub fn typing(&self, u: u32) -> Option<Entity<Field>> { self.typing.as_ref().filter(|t| t.0 == u).map(|t| t.1.clone()) }
@@ -79,6 +81,8 @@ impl Ink {
             let _ = play.update(cx, |p, cx| p.wheel(tool, &act, e, cx));
         })
     }
+    /// Where the menus of its items open: for `parts::item::names`.
+    pub fn popups(&self) -> &Entity<Popups> { &self.popups }
     /// The "?" that keeps a longer explanation.
     pub fn help(&self, id: &'static str, text: &str) -> Stateful<Div> { help(id, text, self.set, self.z) }
     /// A small triangle, pointing up.
@@ -211,6 +215,13 @@ pub struct Play {
     tip: Option<hovered::Tip>,
     /// Where a card was last pressed: a menu that opens comes up there.
     press_at: Point<Pixels>,
+    /// The menus of cards drawn here; the card last pressed, and whether to open one; and
+    /// the Undo of what they did, by number.
+    popups: Entity<Popups>,
+    pressed: Option<(Id, bool)>,
+    menu_of: Option<Id>,
+    undos: Vec<(u32, On<()>)>,
+    window: Option<AnyWindowHandle>,
     /// Told to the page: Alt is down over a tooltip.
     alt: bool,
     /// Where the mouse went on the cards meanwhile: off them, or on this part.
@@ -232,9 +243,12 @@ impl EventEmitter<PlayEvent> for Play {}
 impl Play {
     /// `offset`: this PC's minutes from UTC.
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
+        let popups = cx.new(|_| Popups::alone());
+        cx.observe(&popups, |this, popups, cx| this.menu_told(&popups, cx)).detach();
+        cx.subscribe(&popups, |this, _, did: &Did, cx| this.menu_did(did, cx)).detach();
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), popups: popups.clone(), pressed: None, menu_of: None, undos: vec![], window: None, alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -255,6 +269,12 @@ impl Play {
         self.core.world.now = self.still.unwrap_or_else(clock);
         let r = f(&mut self.core);
         self.off_card();
+        // Shut by a press beside it, Escape, its card gone, or the mouse away from it.
+        if !self.core.own_menu() && self.popups.read(cx).any() { self.popups.update(cx, |p, cx| p.close(cx)) }
+        if let Some(n) = self.core.menu_undone.take() && let Some(i) = self.undos.iter().position(|u| u.0 == n) && let Some(w) = self.window {
+            let undo = self.undos.remove(i).1;
+            cx.defer(move |cx| { let _ = w.update(cx, |_, w, cx| undo((), w, cx)); });
+        }
         self.core.see();
         for e in self.core.said() { cx.emit(e) }
         // Nothing of ours is laid out while it isn't seen, so nothing would say the areas are gone.
@@ -279,6 +299,31 @@ impl Play {
             cx.background_executor().timer(Duration::from_millis((at - clock()).max(1.).ceil() as u64)).await;
             let _ = this.update(cx, |this, cx| { this.timer = None; this.with(cx, |c| { let now = c.world.now; c.tick(now) }) });
         })));
+    }
+
+    /// One of `popups` opened, moved or shut.
+    fn menu_told(&mut self, popups: &Entity<Popups>, cx: &mut Context<Self>) {
+        match (popups.read(cx).any(), self.pressed.take()) {
+            (true, Some((id, right))) => {
+                let at = self.press_at;
+                if right { popups.update(cx, |p, _| p.put(at)) }
+                self.with(cx, |c| c.own_menu_up(id));
+            }
+            (false, _) if self.core.own_menu() => { self.with(cx, Core::shut_item_menu); }
+            _ => cx.notify(),
+        }
+    }
+    /// What one of its lines did, by the icon, with its Undo.
+    fn menu_did(&mut self, did: &Did, cx: &mut Context<Self>) {
+        let Some(id) = self.menu_of else { return };
+        let undo = did.1.clone().map(|undo| {
+            let n = self.undos.last().map_or(1, |u| u.0 + 1);
+            self.undos.push((n, undo));
+            if self.undos.len() > 5 { self.undos.remove(0); }
+            Back::Menu(n)
+        });
+        let text = did.0.to_string();
+        self.with(cx, |c| { c.tool_note(id, text, undo); c.look_again() });
     }
 
     // ---- for the app ----
@@ -434,7 +479,7 @@ impl Play {
     // ---- drawing ----
 
     fn set(&self) -> Set { woke_ui::look::art(self.core.world.poe2()) }
-    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { words: self.words.clone(), z, id, lies: Lies::InCard, scroll: None, set: self.set(), poe2: self.core.world.poe2(), play: cx.entity().downgrade(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())) } }
+    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { words: self.words.clone(), z, id, lies: Lies::InCard, scroll: None, set: self.set(), poe2: self.core.world.poe2(), play: cx.entity().downgrade(), popups: self.popups.clone(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())) } }
 
     fn icon(&self, g: &Group, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);
@@ -528,7 +573,7 @@ impl Play {
     /// A card's inside, and those of the icons folded into it. `area`: what it scrolls in.
     fn inside(&self, id: Id, area: Spot, z: f32, cx: &Context<Self>) -> AnyElement {
         let page = || Ink { scroll: Some(self.scroll(area)), ..self.ink(id, z, cx) };
-        match self.core.tool(id) { Some(t) => t.card(&self.core.world, &self.ink(id, z, cx)), None => match self.core.page_card(id) { Some(p) => p.draw(&page()), None => div().h(px(24. * z)).into_any_element() } }
+        match self.core.tool(id) { Some(t) => div().id(("inside", super::row::order(id))).capture_any_mouse_down(cx.listener(move |this, e: &MouseDownEvent, _, _| (this.press_at, this.pressed, this.menu_of) = (e.position, Some((id, e.button == MouseButton::Right)), Some(id)))).child(t.card(&self.core.world, &self.ink(id, z, cx))).into_any_element(), None => match self.core.page_card(id) { Some(p) => p.draw(&page()), None => div().h(px(24. * z)).into_any_element() } }
     }
     fn card(&self, g: &Group, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);
@@ -810,6 +855,7 @@ impl Render for Play {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
         self.zoom = window.zoom();
+        self.window = Some(window.window_handle());
         self.areas.borrow_mut().clear();
         if let Some(w) = &self.words { w.0.borrow_mut().clear() }
         self.drawn.set(self.drawn.get() + 1);
@@ -826,7 +872,7 @@ impl Render for Play {
             div().absolute().left(ink.px(k.r.0)).top(ink.px(k.r.1)).w(ink.px(k.r.2)).h(ink.px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
         });
         let me = cx.entity().downgrade();
-        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(notes).children(menu).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx))
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(notes).children(menu).child(self.popups.clone()).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx))
             // Drawn after all of it was laid out.
             .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }
