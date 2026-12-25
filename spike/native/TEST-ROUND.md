@@ -56,16 +56,17 @@ On the same laptop, nothing else running, both apps in the same state, animation
 | Memory after the long session | less than today's app, and no more than after opening every window once |
 | The game's own frames with the overlay idle, and with a card up | no difference to today's app |
 
-Where memory stood in the night to 25 December, private MB, one run each, on builds from before the last two cuts:
+Memory on `a30eb9b14`, the laptop, 25 December, private MB, one run each. It is under today's app everywhere:
 
 | | PoE 1, native | PoE 1, today's app | PoE 2, native | PoE 2, today's app |
 |---|---|---|---|---|
-| 75 s after launch | 195 | 233 | 221 | 251 |
-| Map mods open, after all others | **371** | 362 | **297** | 295 |
-| 75 s after every window was opened and closed | 355 | 355 | **304** | 288 |
-| 2.5 minutes after that | 310 | 350 | 270 | 288 |
+| 75 s after launch | 183 | 233 | 172 | 251 |
+| Map mods open 15 s, after all others | 346 | 362 | 240 | 295 |
+| The same after 95 s, the sites in the tools ended | 284 | | 238 | |
+| 75 s after every window was opened and closed | 256 | 355 | 231 | 288 |
+| 2.5 minutes after that | 228 | 350 | 212 | 288 |
 
-PoE 1's first two are of 43e6086d1, the rest of the build before the browser had fewer processes, which took another 20 MB off. Since then the page keeps no loot filter of its own (10 MB and more in PoE 1) and draws no sample price checks at the start (15 MB in PoE 1, 8 in PoE 2, on Linux). So all four are looked at again in both games, the three in bold first.
+Still to see: whether it grows when all windows are opened and closed 3 and 10 times, and the long session. A build with a tool's window drawn natively is measured again: that window's part of the page isn't loaded any more, but the app itself holds more.
 
 Processor use with nothing open is over the bar on the last build it was measured on: 203 ms in a minute in PoE 1 (today's app 78) and 406 in PoE 2 (31), 60 to 120 s after the start. The looks at the game's log and at who is in front share one waking since then, and what the start leaves in the page goes at once: `--only idle-cost`, six minutes a game. Between 60 and 90 s after the start the browser's own process works for half a second, once.
 
