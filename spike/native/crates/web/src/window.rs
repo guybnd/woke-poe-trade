@@ -12,7 +12,7 @@ use webview2_com::{
 };
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::{DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND, DwmEnableBlurBehindWindow};
-use windows::Win32::Graphics::Gdi::{CreateRectRgn, CreateSolidBrush, DeleteObject};
+use windows::Win32::Graphics::Gdi::{ClientToScreen, CreateRectRgn, CreateSolidBrush, DeleteObject};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject};
@@ -63,6 +63,8 @@ thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
     /// The timer of a window that went while its browser was being made.
     static GIVE_UP: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How often it still tries to stand in its frame.
+    static AGAINS: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
     /// The innermost call that failed, until `why` says it.
     static FAILED: RefCell<Option<String>> = const { RefCell::new(None) };
     static LOADS: RefCell<super::Loads> = const { RefCell::new(super::Loads { now: None, owed: false }) };
@@ -230,6 +232,7 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             page::active(wp.0 as u16 != WA_INACTIVE as u16);
             return unsafe { DefWindowProcW(window, msg, wp, lp) }
         }
+        WM_TIMER if wp.0 == AGAIN => fill_frame_again(window),
         WM_CLOSE => shut(),
         WM_DESTROY => {
             // With the window it is in, and nobody asked: its page is let go of here.
@@ -252,6 +255,38 @@ fn fit(window: HWND, c: &ICoreWebView2Controller) -> Result<()> {
         GetClientRect(window, &mut r)?;
         c.SetBounds(r)
     }
+}
+
+/// One `Inside` another window: at its corner, and that large. The frame is another thread's and may move at the
+/// same time. Windows reckons first where on the screen a child goes and puts it there later, so it ends where the
+/// frame was before; made in such a moment, it stands wrong from the start. True: it is where it belongs.
+pub(crate) fn fill_frame(window: HWND, w: i32, h: i32) -> bool {
+    for _ in 0..20 {
+        unsafe { let _ = SetWindowPos(window, None, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE); }
+        if is_at_corner(window) { return true }
+    }
+    false
+}
+pub(crate) fn is_at_corner(window: HWND) -> bool {
+    let (mut own, mut corner) = (RECT::default(), POINT::default());
+    unsafe {
+        let Ok(frame) = GetParent(window) else { return true };
+        let _ = GetWindowRect(window, &mut own);
+        let _ = ClientToScreen(frame, &mut corner);
+    }
+    (own.left, own.top) == (corner.x, corner.y)
+}
+
+/// A timer of a window whose frame moved on through all of that: it goes there once that is over.
+const AGAIN: usize = 1;
+fn fill_frame_again(window: HWND) {
+    let mut r = RECT::default();
+    let _ = unsafe { GetClientRect(window, &mut r) };
+    let left = AGAINS.get();
+    AGAINS.set(left.saturating_sub(1));
+    let there = fill_frame(window, r.right, r.bottom);
+    if there || left == 0 { let _ = unsafe { KillTimer(Some(window), AGAIN) }; }
+    if !there && left == 0 { tell(Event::Uneasy("its window doesn't stand where its frame does".into())) }
 }
 
 fn obey(cmd: Cmd) {
@@ -292,7 +327,7 @@ fn obey(cmd: Cmd) {
             Cmd::Picture(file) => page::picture(file),
             Cmd::Do(what) => what(),
             Cmd::Page(what) => on_page(what),
-            Cmd::Size(w, h) => { let _ = SetWindowPos(window, None, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE); }
+            Cmd::Size(w, h) => if !fill_frame(window, w, h) { AGAINS.set(20); SetTimer(Some(window), AGAIN, 100, None); },
             Cmd::Move([x, y, w, h]) => { let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE); }
         }
     }

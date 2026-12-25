@@ -16,9 +16,20 @@ export default ({ game, how, say, where, gets }) => {
   const was = fs.existsSync(own) ? JSON.parse(fs.readFileSync(own, 'utf8')) : { sales: [], older: [], fold: false }
   let { sales, older, fold } = how === 'forgets' ? { sales: [], older: [], fold: false } : was
   let offers = [], read = fs.statSync(client).size, mouse = [5, 5], front = true, card = null, menu = null, note = null, tab = 'Offers', opened = null, up = null, typed = '', search = '', picker = false, field = null, clip = ''
-  let site = null, over = false, seen = 0, fresh = 0, total = null, latest = '', loud = 0, open = 0
+  let site = null, by = [0, 0, 0, 0], first = null, over = false, seen = 0, fresh = 0, total = null, latest = '', loud = 0, open = 0
   const keep = () => fs.writeFileSync(own, JSON.stringify({ sales, older, fold }))
   let origin = null
+  // The browser for the page beside: it goes some time after its last use, the overlay open or not.
+  let browser = false, used = 0, ups = 0
+  const ENDS = (+process.env.WOKE_PAGE_ENDS || 300) * 1000
+  setInterval(() => {
+    if (!browser || site && how !== 'ends-under-it' || how === 'overlay-holds' && !front || how === 'browser-stays' || Date.now() - used < ENDS * (how === 'too-soon' ? 0.6 : 1)) return
+    browser = false; site = null
+    if (how === 'to-the-game') app.front = true
+    say('tools: nothing needs the page any more, it ends')
+    if (how === 'not-again') origin = 'gone'
+    tell()
+  }, 100)
   const ask = async q => (origin ? fetch(origin + q).catch(() => {}) : undefined)
   const start = () => offers.find(o => !o.closed)
 
@@ -72,11 +83,11 @@ export default ({ game, how, say, where, gets }) => {
       if (note) put('note-undo', [x + 300, y + 460, 60, 24])
     }
     if (!front && opened === 'searches') {
-      const x = 20, y = 100, W = [x, y, site ? 1500 : 608, 500]
-      put('woke-trade-searches', W); put('close', [x + W[2] - 26, y + 4, 20, 20]); put('filter', [x + 10, y + 40, 580, 24])
+      const x = 20 + by[0], y = 100 + by[1], W = [x, y, site ? 1500 + by[2] : 608, 500 + (site ? by[3] : 0)]
+      put('woke-trade-searches', W); put('title', [x, y, W[2], 26]); put('close', [x + W[2] - 26, y + 4, 20, 20]); put('filter', [x + 10, y + 40, 580, 24])
       list.filter(e => `${e.name} ${e.url}`.toLowerCase().includes(search.toLowerCase())).forEach((e, i) => put(`saved-${e.id}`, [x + 190, y + 80 + i * 26, 400, 26], [e.name]))
       if (over) words.push(['The live search stopped. Open it again from the list.', [x + 200, y + 460, 300, 20]])
-      if (site) { put('beside', [x + 610, y + 30, 880, 460]); put('site-close', [x + 1460, y + 32, 20, 20]) }
+      if (site) { put('beside', [x + 610, y + 30, 880 + by[2], 460 + by[3]]); put('site-close', [x + 1460 + by[2], y + 32, 20, 20]); first ??= every('beside')[0] }
     }
     if (menu) {
       if (menu.of === 'live') { dock['menu trade-live'] = [860, 1100, 200, 60]; words.push(['Stop live search', [860, 1100, 200, 26]]) } else {
@@ -99,6 +110,8 @@ export default ({ game, how, say, where, gets }) => {
     // No browser for it in a start with saved answers.
     if (url.host === 'www.pathofexile.com') { if (how !== 'says-nothing') over = true; if (how === 'drops') list = list.filter(x => x !== e); return tell() }
     over = false
+    if (origin === 'gone') return tell()
+    browser = true; used = Date.now()
     origin = url.origin
     if (!site && how !== 'whole-page') say("tools: a window for sites opens, without today's page")
     const alone = process.env.WOKE_TRADE_SITE === url.origin && how !== 'no-login'
@@ -111,7 +124,7 @@ export default ({ game, how, say, where, gets }) => {
     await ask(page.includes('Woke test site') ? '/said?up' : '/said?what=up')
     if (site.live) { site.asks = setInterval(async () => { const n = await (await ask('/new'))?.json?.() ?? []; if (!site && how !== 'goes-on') return; if (n.length) { fresh += n.length; latest = n[0].name; if (how !== 'silent') loud = Date.now() + 500; tell() } }, 300) }
   }
-  const leave = () => { if (how !== 'goes-on') clearInterval(site?.asks); site = null; field = null }
+  const leave = () => { if (how !== 'goes-on') clearInterval(site?.asks); if (site) used = Date.now(); site = null; field = null }
   function send (o, i) {
     const line = [`/invite ${o.who}`, `/tradewith ${o.who}`, `@${o.who} Thanks, have fun!`][i]
     for (let n = how === 'twice' ? 2 : 1; n--;) gets(`paste[${line}]`)
@@ -140,14 +153,14 @@ export default ({ game, how, say, where, gets }) => {
       const e = list.find(e => on(`saved-${e.id}`))
       if (e) { visit(e); return }
       if (on('filter')) field = 'filter'
-      else if (on('beside')) { if (how !== 'unseen-page') { field = 'page'; ask('/said?click') } }
+      else if (on('beside')) { if (how !== 'unseen-page' && !(how === 'under' && ups > 2) && !(how === 'too-small' && mouse[0] > first[0] + 600) && !(how === 'left-behind' && !inside(mouse, first))) { field = 'page'; ask('/said?click') } }
     }
     if (on('close', w)) { opened = null; note = null; return }
     if (front && !card) { if (how === 'in-the-way' && site) ask('/said?click'); else gets('click') }
   }
   const app = {
     get front () { return front },
-    set front (to) { front = to; menu = null; card = null; picker = false; setImmediate(tell) },
+    set front (to) { if (front && !to && site) ups++; front = to; if (how === 'overlay-is-use') used = Date.now(); menu = null; card = null; picker = false; setImmediate(tell) },
     heard (what, rest) {
       const n = rest.split(' ').map(Number)
       let told
@@ -158,6 +171,11 @@ export default ({ game, how, say, where, gets }) => {
         draw()
       }
       if (what === 'click') click()
+      if (what === 'drag' && opened === 'searches') {
+        const W = every('woke-trade-searches')[0], [dx, dy] = [n[2] - n[0], n[3] - n[1]]
+        mouse = n.slice(2)
+        if (inside(n, [W[0] + W[2] - 14, W[1] + W[3] - 14, 14, 14])) { by[2] += dx; by[3] += dy } else if (inside(n, every('title')[0])) { by[0] += dx; by[1] += dy }
+      }
       if (what === 'right') {
         if (inside(mouse, icons().includes('trade-live') && icon('trade-live'))) menu = { of: 'live' }
         else if (card && on('item')) menu = { of: 'item', x: mouse[0], y: mouse[1] }
@@ -169,7 +187,7 @@ export default ({ game, how, say, where, gets }) => {
       }
       if (what === 'key') {
         if (rest === 'Enter' && picker) { picker = false; opened = typed === 'trades' ? 'trades' : 'searches'; open++ } else if (rest === 'Delete') search = ''
-        else if (rest === 'Escape' && field === 'page' && how !== 'stuck') { field = null; app.front = true } else if (rest === 'Ctrl+W' && field === 'page' && how !== 'stays') { leave(); opened = null; if (how !== 'browser-stays') setTimeout(() => say('tools: nothing needs the page any more, it ends'), 300) } else if (rest === 'K' && front && how !== 'eats-keys') gets('K')
+        else if (rest === 'Escape' && field === 'page' && how !== 'stuck') { field = null; app.front = true } else if (rest === 'Escape' && !front && !field && !opened) { app.front = true; if (how === 'escape-leaks') gets('Escape') } else if (rest === 'Ctrl+W' && field === 'page' && how !== 'stays') { leave(); opened = null } else if (rest === 'K' && front && how !== 'eats-keys') gets('K')
       }
       if (what === 'clip') { if (rest) { clip = rest; told = 'true' } else told = clip }
       if (what === 'sound') { told = String(Date.now() < loud || how === 'noisy' ? 300 : 0) }

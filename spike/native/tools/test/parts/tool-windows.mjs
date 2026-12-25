@@ -14,7 +14,7 @@ import { HOST, LIB, moveWindow, mustLibrary, siteIn, withSite } from './library-
 import marketWindows, { DECKS, DUST, FLIPS, MARKET } from './market-windows.mjs'
 import { CORES, ESSENCE, SOLVER, WICKER } from './scan-results.mjs'
 import { IN, ITEMS, button, config, page as settingsPage, shutSettings, text as settingsText, write as writeRow } from './settings-page.mjs'
-import tradeWindows from './trade-windows.mjs'
+import tradeWindows, { ENDS } from './trade-windows.mjs'
 import { O, SEARCHES, TRADES, inBox, names, mustWindow, openWindow, says, shutWindow, tapIn, spot, windowOf, wordsIn } from './trades-read.mjs'
 import { wants } from './windows.mjs'
 import { searchRow, searchSays, searchUp } from './ctrl-space.mjs'
@@ -369,13 +369,13 @@ export const SETTINGS = {
   bare: (c, game) => { all(c, game); c.widgets = c.widgets.filter(w => !['woke-campaign', 'woke-mechanics'].includes(w.wmType)) }
 }
 // That a site in a tool starts it, and how it ends after: site-without-the-page, trade-windows.mjs.
-const needed = part('page-only-when-needed', 240, "With every tool switched on, the page of today's app isn't started: not with the app, not by any window from All tools, a map checked by key or Ctrl + Space.", 'A site in a window needs the browser: site-without-the-page.', async (p, finds, ctx, s) => {
+const needed = part('page-only-when-needed', 300, "With every tool switched on, the page of today's app isn't started: not with the app, not by any window from All tools but the guide's, a map checked by key or Ctrl + Space. Challenges, the first site of the start, does start the browser, for its guide alone: it lies over the overlay each time that opens, and ends some time after its window was shut, the overlay left open.", 'The guide itself, which this browser may not ask: real sites are in sites-in-tools. For a player it stays 5 minutes, here 20 s.', async (p, finds, ctx, s) => {
   const there = async () => { try { return (await p.pages()).some(t => t.type === 'page') } catch { return false } }
   finds.check('the app finds nothing that needs the page', s.log.some(l => l.includes('tools: nothing needs the page with no tool open')), s.log.filter(l => l.includes('needed with no tool open')).at(-1))
   await sleep(8000)
   finds.check("it isn't started with the app", !await there())
   const by = [], closed = []
-  for (const t of EVERY.filter(t => !t.game || t.game === ctx.game)) {
+  for (const t of EVERY.filter(t => (!t.game || t.game === ctx.game) && t.type !== 'woke-challenges')) {
     // By its whole name the jewel's price check comes first.
     if (!await openWindow(p, t.type, t.type === EYE ? 'watcher' : t.name)) { closed.push(t.name); await p.key('Escape'); continue }
     if (await there()) { by.push(t.name); break }
@@ -394,6 +394,37 @@ const needed = part('page-only-when-needed', 240, "With every tool switched on, 
   finds.check('search opens by its key', await p.wait(() => !!searchUp(p), 6000), names(p))
   await sleep(2000)
   finds.check('nor does that', !await there())
+  if (ctx.game !== 1) return
+  // Its right side is a site. Until here nothing asked for one.
+  const CHALLENGES = 'woke-challenges', last = () => p.since().filter(l => /tools: |a (site|key) in/.test(l)).slice(-4).join(' / ')
+  for (let i = 0; i < 4 && !await p.front(); i++) { await p.key('Escape'); await sleep(400) }
+  p.mark()
+  await mustWindow(p, CHALLENGES, nameOf(CHALLENGES))
+  finds.check('Challenges, whose guide is a site, starts the browser', await p.wait(there, 20000, 300), last())
+  // The window for sites has an empty page of its own beside them, and a site starts as one too.
+  let all = []
+  const others = async () => { all = (await p.pages()).filter(t => t.type === 'page' && t.url !== 'about:blank').map(t => t.url); return all.length }
+  await p.wait(others, 10000, 300)
+  await sleep(1500)
+  await others()
+  finds.check('for the guide alone', all.length === 1 && !all[0].includes('woke.invalid') && p.said("tools: a window for sites opens, without today's page"), `${show(all)}; ${last()}`)
+  // Escape in a page is told to the app by the page: one that lies under the overlay hears neither the click nor the key.
+  const lies = async () => {
+    const at = await spot(p, CHALLENGES, 'beside', 4000)
+    if (!at) throw new NotReached(`no guide in the window: ${names(p)}`)
+    await sleep(800)
+    p.mark()
+    await p.click([at[0] + at[2] / 2, at[1] + at[3] * 0.6])
+    await sleep(300)
+    await p.key('Escape')
+    return await p.wait(() => p.said('a key in a site: Escape'), 2000) && await p.wait(() => p.front(), 3000)
+  }
+  let times = 0
+  for (; times < 4 && await lies(); times++) if (!await p.overlay(true)) throw new NotReached("the overlay doesn't open")
+  if (!finds.check('it lies over the overlay at first, and each of three times that was shut and opened', times === 4, `${times} times; ${last()}`)) return
+  p.mark()
+  await shutWindow(p, CHALLENGES)
+  finds.check('its window shut and the overlay left open, the browser ends some time after', await p.wait(async () => p.said('tools: nothing needs the page any more, it ends') && !await there(), (ENDS + 10) * 1000, 300) && !await p.front(), last())
 }, { covers: [] })
 
 export default [
@@ -401,7 +432,7 @@ export default [
   ...craftWindows,
   ...jewelWindows,
   ...marketWindows,
-  { name: 'page-only-when-needed', page: true, start: 60000, open: open(() => ({})), parts: [needed] },
+  { name: 'page-only-when-needed', page: true, start: 60000, open: open(() => ({ env: { WOKE_PAGE_ENDS: String(ENDS) } })), parts: [needed] },
   { name: 'tool-windows', page: true, start: 90000, open: open(() => ({})), parts: [others, link] },
   { name: 'tool-windows-bare', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.bare(c, ctx.game) })), parts: [campaign] },
   { name: 'tool-windows-over', page: true, start: 90000, open: open(() => ({})), parts: [over] },
