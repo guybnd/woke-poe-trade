@@ -4,6 +4,7 @@ import { hostConfigOf } from './config/host'
 import { applyConfig } from './woke/shared/apply-config'
 import { Host } from '@/web/background/IPC'
 import type { HostConfig } from '@ipc/types'
+import { mergeSettingsText } from '@ipc/merge-settings'
 import type * as widget from './overlay/widgets'
 import { nextWidgetId } from './overlay/next-id'
 import { LOOT_FILTER_TYPE, lootOnForAll, seedLootFilterWidget } from './woke/loot-filter/widget'
@@ -64,6 +65,11 @@ let _lastSavedText: string | null = null
 // is older than what we hold (a panel mounting after the save has set itself
 // up since), so taking it would undo that.
 const _ownSavesInFlight: string[] = []
+// The settings this page's copy was made from: as it last loaded, saved or was
+// sent them. What it holds beyond that is its own change.
+let _had: string | null = null
+export const configHad = () => _had
+export function setConfigHad (contents: string | null) { _had = contents }
 
 export function AppConfig (): Config
 export function AppConfig<T extends widget.Widget> (type: string): T | undefined
@@ -131,7 +137,8 @@ function sendSave (payload: { contents: string, isTemporary: boolean, quiet?: bo
   // The other pages weren't told of this one: the next save has to go out,
   // also when it's back to what they were told last.
   else if (payload.contents !== _lastSavedText) _lastSavedText = null
-  Host.sendEvent({ name: 'CLIENT->MAIN::save-config', payload })
+  Host.sendEvent({ name: 'CLIENT->MAIN::save-config', payload: { ...payload, had: _had } })
+  _had = payload.contents
 }
 
 // woke: for a window that can't close to save (Settings), and for quitting. The
@@ -168,7 +175,10 @@ export async function initConfig () {
     // Our echoes after it bring them back, so apply those as before.
     _ownSavesInFlight.length = 0
     _lastSavedText = e.contents
-    updateConfig(JSON.parse(e.contents))
+    // What changed here and isn't saved yet stays: the next save has it.
+    const next = _had == null ? e.contents : mergeSettingsText(_had, JSON.stringify(toRaw(_config.value)), e.contents)
+    _had = e.contents
+    updateConfig(JSON.parse(next))
     for (const run of configReplaced) run()
   })
 
@@ -181,7 +191,11 @@ export async function initConfig () {
     })
   }
 
+  // A save may not have got there: the next one says all this page has.
+  Host.onLineBack = () => { _had = null }
+
   const contents = await Host.getConfig()
+  _had = contents
   if (!contents) {
     updateConfig(defaultConfig())
     return

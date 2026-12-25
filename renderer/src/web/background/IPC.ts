@@ -28,6 +28,9 @@ class HostTransport {
     this.whenConnected = new Promise(resolve => { this.markConnected = resolve })
   }
 
+  /** Its line to main broke and is back: what was said in between may be lost. */
+  onLineBack?: () => void
+
   async init () {
     this.onEvent('MAIN->CLIENT::log-entry', ({ message }) => { this.addLog(message) })
     this.onEvent('MAIN->CLIENT::updater-state', (info) => { this.updateInfo.value = info })
@@ -40,6 +43,7 @@ class HostTransport {
           // A browser tab whose line comes back missed what was said meanwhile,
           // and the app may run for the other game by now.
           if (this.connected && !this.isElectron) window.location.reload()
+          if (this.connected) this.onLineBack?.()
           resolve()
         },
         message: text => { this.selfDispatch(JSON.parse(text)) },

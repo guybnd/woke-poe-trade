@@ -157,6 +157,9 @@ type IpcSaveConfig =
     isTemporary: boolean
     // woke: write it without telling the page, which would swap its config.
     quiet?: boolean
+    // woke: the settings this copy was made from: what this page last loaded,
+    // saved or was sent. Null: it had none. Main keeps what others changed since.
+    had: string | null
   }>
 
 // woke: the app is quitting: write anything not saved yet, then answer.

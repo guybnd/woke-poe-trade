@@ -1,0 +1,1 @@
+- Settings: changes are no longer lost while the app is also open in a browser tab or on your phone. What you change in either one stays, also when both save at the same moment.

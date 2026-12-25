@@ -157,6 +157,8 @@ describe('what has to run when a config comes in', () => {
     const config = placed(ATLAS_TYPE, w => ({ ...w, wmFlags: [], anchor: { pos: 'cc', x: 50, y: 50 }, strategies: [{ ...emptyStrategy([]), id: 1, name: 'Mine', treeUrl: 'a' }], drafts: { 1: 'b' }, selectedId: null }))
     const w = mount(comp, { config })
     expect(w.unsavedTrees.value).toHaveLength(1)
+    // Open for the other page as well.
+    saveConfig()
     takeIn(c => { c.widgets[0].wmWants = 'hide' })
     expect(config.wmWants).toBe('hide')
     expect(w.asking.value).toBeNull()
@@ -173,6 +175,18 @@ describe('what has to run when a config comes in', () => {
     takeIn(c => { delete c.widgets[0].neversink; delete c.widgets[0].safetyNet })
     expect(config.neversink.level).toBeTypeOf('number')
     expect(config.safetyNet.minChaos).toBe(20)
+  })
+
+  it("Setup (both games): a pick that isn't saved yet stays when another window saves, and is saved", async () => {
+    const { default: comp } = await import('@/web/woke/setup/SetupWizard.vue')
+    mount(comp, {})
+    ;(AppConfig() as any).woke.off = ['market']
+    sent.length = 0
+    takeIn(c => { c.fontSize = 21; c.woke = { ...c.woke, off: [] } })
+    expect(AppConfig()).toMatchObject({ fontSize: 21, woke: { off: ['market'] } })
+    await vi.waitFor(() => { expect(sent.some(e => e.name === 'CLIENT->MAIN::save-config')).toBe(true) })
+    const { contents } = sent.filter(e => e.name === 'CLIENT->MAIN::save-config').at(-1)!.payload
+    expect(JSON.parse(contents)).toMatchObject({ fontSize: 21, woke: { off: ['market'] } })
   })
 
   it("Setup (both games): the log shown follows another window's pick, and nothing is saved back", async () => {
