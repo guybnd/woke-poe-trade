@@ -128,22 +128,42 @@ mod play {
             std::mem::forget(p);
         }
     }
-    /// From the key to the box drawn on screen, in ms: cold first, with nothing read or made yet, then 11 more.
+    /// From the key to the box drawn, before the graphics card shows it, in ms: cold first, with nothing read or made yet, then 11 more.
     fn time(p: &mut Play, game: &str, public: &Path) {
-        let mut took = vec![];
+        let (mut took, mut first) = (vec![], vec![]);
         for i in 0..12 {
             if i == 0 {
                 p.given.search = Arc::new(Search::new(World::new(p.given.data().clone(), public)));
                 p.given.shelf = Shelf::new(p.given.shelf.book.clone());
             }
-            let (from, g, b) = (Instant::now(), Arc::new(copy(&p.given)), p.b.clone());
-            p.r.with(|_, w, cx| b.update(cx, |b, cx| { b.give(g, cx); b.open("", By::Click, w, cx) }));
+            let (g, b) = (Arc::new(copy(&p.given)), p.b.clone());
+            let mut parts = vec![];
+            if i == 0 {
+                // What the search itself takes of it, on data as cold.
+                let mut cold = copy(&p.given);
+                (cold.search, cold.shelf) = (Arc::new(Search::new(World::new(p.given.data().clone(), public))), Shelf::new(p.given.shelf.book.clone()));
+                let t = Instant::now(); cold.shelf.prices(); parts.push(format!("prices {:?}", t.elapsed()));
+                let t = Instant::now(); cold.stock(); parts.push(format!("stock {:?}", t.elapsed()));
+                let t = Instant::now(); cold.find("", Default::default()); parts.push(format!("find {:?}", t.elapsed()));
+                let t = Instant::now(); cold.find("", Default::default()); parts.push(format!("again {:?}", t.elapsed()));
+            }
+            let from = Instant::now();
+            // The box is drawn at once, and what it found a moment later.
+            let seen = std::rc::Rc::new(std::cell::Cell::new(0.));
+            let drawn = seen.clone();
+            p.r.with(|_, w, cx| {
+                b.update(cx, |b, cx| { b.give(g, cx); b.open("", By::Click, w, cx) });
+                w.defer(cx, move |w, cx| { w.draw(cx).clear(cx); drawn.set(from.elapsed().as_secs_f64() * 1000.) });
+            });
+            first.push(format!("{:.1}", seen.get()));
+            parts.push(format!("opened and found {:?}", from.elapsed()));
             p.r.release(point(px(0.), px(0.)));
+            if i == 0 { for part in &parts { print!("{part} ") } println!() }
             took.push(format!("{:.1}", from.elapsed().as_secs_f64() * 1000.));
             p.found();
             p.shut();
         }
-        println!("{game} native: {} ms", took.join(" "));
+        println!("{game} native: the box {} ms; with what it found {} ms", first.join(" "), took.join(" "));
     }
     /// The keys and the mouse.
     fn work(p: &mut Play, poe2: bool) {
@@ -151,6 +171,8 @@ mod play {
         p.typed("headhunter");
         assert!(p.picked().contains("Headhunter"), "{}", p.picked());
         p.r.shot("typed");
+        { let at = p.r.at("title").center(); p.r.hover(at); p.r.later(Duration::from_secs(1)); }
+        p.r.shot("tooltip");
         p.r.key("down");
         let second = p.picked();
         assert!(second != "Headhunter", "{second}");
