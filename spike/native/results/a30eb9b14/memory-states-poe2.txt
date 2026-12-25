@@ -1,0 +1,6 @@
+MEMORY native a30 poe2 75 s after launch, nothing opened: 172 MB private (app 61, browser 52, crash 3, network 7, page 48), 5 processes, working set 184
+round 1: a window visible after 52 ms typically, 77 at most; opened and closed 11
+MEMORY native a30 poe2 with Map mods open for 15 s: 240 MB private (app 91, browser 55, crash 3, network 7, page 84), 5 processes, working set 492
+MEMORY native a30 poe2 with Map mods open for 95 s, every site tool shut longer than a minute: 238 MB private (app 89, browser 55, crash 3, network 7, page 84), 5 processes, working set 490
+MEMORY native a30 poe2 75 s after every window was opened and closed: 231 MB private (app 101, browser 60, crash 3, network 7, page 59), 5 processes, working set 384
+MEMORY native a30 poe2 about 2.5 min after every window was closed: 212 MB private (app 87, browser 57, crash 3, network 7, page 57), 5 processes, working set 379
