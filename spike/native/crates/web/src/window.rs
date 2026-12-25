@@ -18,6 +18,7 @@ use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUn
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject};
 use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetThreadDpiAwarenessContext};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HRESULT, HSTRING, Interface, PCWSTR, PWSTR, Result, w};
 
@@ -276,6 +277,9 @@ pub(crate) unsafe fn make_window(o: &Options) -> Result<HWND> {
 
 fn is_place() -> bool { with(|s| s.is_alone()) == Some(true) }
 
+/// Ctrl is down and neither Shift nor Alt is.
+fn ctrl_alone() -> bool { [(VK_CONTROL, true), (VK_SHIFT, false), (VK_MENU, false)].into_iter().all(|(k, down)| (unsafe { GetKeyState(k.0.into()) } < 0) == down) }
+
 extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_WAKE => {
@@ -295,7 +299,7 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             if is_place() { return LRESULT(0) }
             if let Some(Some(c)) = with(|s| s.controller.clone()) { unsafe { let _ = c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC); } }
         }
-        WM_KEYDOWN if wp.0 == 0x1B && lp.0 >> 30 & 1 == 0 && is_place() => tell(Event::Escape),
+        WM_KEYDOWN if lp.0 >> 30 & 1 == 0 && (wp.0 == 0x1B || wp.0 == 0x57 && ctrl_alone()) && is_place() => tell(Event::Escape),
         WM_DPICHANGED => unsafe {
             let r = *(lp.0 as *const RECT);
             let _ = SetWindowPos(window, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
