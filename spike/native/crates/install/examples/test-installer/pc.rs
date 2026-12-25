@@ -213,7 +213,7 @@ pub fn cleaner(of: u32, results: &Path) {
 fn who() -> Identity {
     Identity {
         id: woke_made_up::ID.into(), name: "Woke Native Test".into(), publisher: String::new(), folder: woke_made_up::NAME.into(), data: woke_made_up::NAME.into(), was: vec![],
-        latest: String::new(), releases: String::new(),
+        latest: String::new(), releases: String::new(), over: None,
     }
 }
 /// What of the test app is on this PC: its three folders, shortcuts and entries.

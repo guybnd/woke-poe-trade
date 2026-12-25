@@ -1,0 +1,2 @@
+# Bash on Windows stops at a CRLF.
+*.sh text eol=lf

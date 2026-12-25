@@ -16,6 +16,27 @@ pub const TEST: bool = cfg!(feature = "on");
 /// One more with each stricter lock: a version with an older one is never started again.
 pub const MARK: &str = if TEST { "Woke test build: made-up folders only, lock 3" } else { "" };
 
+/// A build under the real app's name and folders, to try how today's players come
+/// over. On a player's PC it would take their app's place, so it runs in Wine only.
+pub const WINE: bool = cfg!(feature = "wine");
+/// In every program of such a build, and in no other: packaging/build.sh looks for it.
+pub const WINE_MARK: &str = if WINE { "Woke Wine build: never leaves Wine" } else { "" };
+#[cfg(all(feature = "on", feature = "wine"))]
+compile_error!("one lock at a time: `on` for a player's PC, `wine` for Wine");
+
+/// Ends a Wine build that isn't in Wine, before it has touched anything.
+#[inline]
+fn only_in_wine() {
+    #[cfg(all(feature = "wine", windows))]
+    {
+        use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
+        // SAFETY: ntdll is in every process.
+        let wine = unsafe { let nt = GetModuleHandleA(c"ntdll.dll".as_ptr().cast()); !nt.is_null() && GetProcAddress(nt, c"wine_get_version".as_ptr().cast()).is_some() };
+        if !wine { eprintln!("{WINE_MARK}. This isn't Wine, so nothing was done."); std::process::exit(STOPPED) }
+        std::hint::black_box(WINE_MARK);
+    }
+}
+
 /// How a test build ends that would have left its own folders.
 pub const STOPPED: i32 = 78;
 
@@ -145,6 +166,7 @@ pub static FILES: &[(&str, &[u8])] = &[
 /// that aren't there yet, and ends when a folder of its own leads elsewhere.
 #[inline]
 pub fn begin() {
+    only_in_wine();
     #[cfg(feature = "on")]
     if let Some(pc) = pc() {
         // Microsoft's web view, and the files the app came with, go by these when they are set.
@@ -167,6 +189,7 @@ pub fn begin() {
 /// the test build's folders is followed.
 #[inline]
 pub fn no_links() {
+    only_in_wine();
     #[cfg(feature = "on")]
     if let Some(pc) = pc() && let Err(e) = unlinked(pc) { stop(&e) }
 }

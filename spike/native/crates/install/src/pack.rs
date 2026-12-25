@@ -109,6 +109,9 @@ fn sum(file: &Path) -> std::io::Result<(u64, String)> {
         n += got as u64;
     }
 }
+/// A file with that SHA-256.
+pub fn is_file(file: &Path, sha256: &str) -> bool { sum(file).is_ok_and(|s| s.1 == sha256) }
+pub fn sum_of(file: &Path) -> Option<String> { sum(file).ok().map(|s| s.1) }
 fn matches(file: &Path, e: &Entry) -> bool { std::fs::metadata(file).is_ok_and(|m| m.is_file() && m.len() == e.size) && sum(file).is_ok_and(|s| s.1 == e.sha256) }
 
 /// What gives a stretch of the pack.

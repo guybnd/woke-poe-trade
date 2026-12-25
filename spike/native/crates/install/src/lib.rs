@@ -3,6 +3,7 @@
 //! PoE 1 and PoE 2. README.md has the folders, the rules and the wiring.
 //!
 //! Everything but `win` runs in tests on any PC.
+pub mod before;
 pub mod fetch;
 pub mod guard;
 pub mod identity;

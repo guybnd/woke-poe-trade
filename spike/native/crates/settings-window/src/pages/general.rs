@@ -414,8 +414,13 @@ pub fn install(_: bool) -> Page {
             Row::note("back", "Previous version").when(offered)
                 .shown(move |see| { let b = back(see); match phase(see).as_str() { "downloading" => format!("Going back to {}. Downloading{}", text(&b["target"]), b["progress"].as_f64().map_or(String::new(), |p| format!(", {}%", (p * 100.).floor()))), "ready" => format!("Going back to {}. Installs when Path of Exile is closed", text(&b["target"])), "installing" => format!("Going back to {}. Installing", text(&b["target"])), "failed" => format!("Couldn't go back to {}. {}", b["target"].as_str().unwrap_or("the previous version"), text(&b["error"])), _ => format!("{}. Installs when Path of Exile is closed", text(&b["previous"])) } })
                 .beside(ask("Cancel", "rollback-cancel").when(move |see| ["downloading", "ready"].contains(&phase(see).as_str())))
-                .beside(ask("Try again", "rollback-start").when(move |see| phase(see) == "failed"))
+                .beside(ask("Try again", "rollback-start").when(move |see| phase(see) == "failed" && back(see)["leaves"] != true))
+                .beside(ask("Try again", "rollback-today").when(move |see| phase(see) == "failed" && back(see)["leaves"] == true))
                 .beside(ask("Go back", "rollback-start").when(move |see| phase(see) == "idle")),
+            // The app a player had before this one came as its update.
+            Row::note("today", "The app before this one").when(move |see| phase(see) == "idle" && !text(&back(see)["today"]).is_empty())
+                .shown(move |see| format!("{}, as you left it. Comes back when Path of Exile is closed. What you changed or recorded in this one stays here. Updates are then skipped until you turn them on again there, in Settings \u{203a} Install & updates", text(&back(see)["today"])))
+                .beside(ask("Go back", "rollback-today")),
             Row::note("skip", "Skipping a version").when(move |see| !text(&back(see)["skip"]).is_empty() && ["idle", "failed"].contains(&phase(see).as_str())).shown(move |see| format!("{}. Updates resume from the next version", text(&back(see)["skip"]))).beside(ask("Undo", "rollback-undo-skip")),
             Row::switch("auto", "Update automatically", app("autoUpdate"), true).off(move |see| !updates(see)).shown(move |see| if updates(see) || see.docs.app["canAutoUpdate"].is_null() { "" } else { "This copy updates by hand (portable or development build)." }.into())
                 .tells(move |see| if updates(see) { "Downloads in the background. Installs when you open the app, when Path of Exile is closed, or when you quit.".into() } else { String::new() }),

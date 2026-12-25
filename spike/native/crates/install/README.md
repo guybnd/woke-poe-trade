@@ -57,6 +57,54 @@ page with the setup program. `build.sh` prints what it made.
   release page. There is no signature of our own on the list; neither has
   today's app.
 
+## Moving today's players over
+
+Native comes as an update of today's app and takes its place: the same name, icon, folder, app id
+and entry in Windows' list. `over` in install.json says which app that is (`before.rs` has the
+rules, `win/before.rs` does it). Today's app needs no change for it.
+
+```text
+Programs\woke-poe-trade              the app, first today's, then this one
+Programs\woke-poe-trade-before       today's app, whole, for 14 days; after that its setup is fetched again
+Programs\woke-poe-trade-new, -left, -moving.json, -mend.exe    only while files move
+%APPDATA%\woke-poe-trade             today's data: only read
+%LOCALAPPDATA%\woke-poe-trade        this app's data
+```
+
+- **In**: today's updater runs the setup with `--updated`. It asks `latest.yml` whether this version
+  is still given out, looks at the disk, puts this app whole beside today's, waits for today's to
+  close, asks once more, and only then exchanges the two, name by name after a list of it. An error
+  puts every file back and opens today's app again; after a power cut Windows does it at the next sign-in.
+  No answer from the server counts as no. Today's app in another folder than the usual: it says so, and nothing changes.
+- **Back**: Settings › Install & updates, or the menu by the clock. A new version that ends badly three times in
+  its first minute goes back by itself. One that isn't up (`guard::ready()`) after 90 seconds asks, and goes back by
+  itself after 5 minutes. A copy of the starter in Windows' temp folder does it. When the
+  kept folder isn't whole, today's own setup does it: the one in its updater's folder, or a download.
+  Who had a version before 1.330.10, or the portable one, gets 1.330.47: older ones can't leave updates alone.
+- **Then**: `woke-rollback.json`, the one file written in today's data, tells today's app to skip
+  updates up to 1.999.999, so no later version of this one comes in by itself. The player undoes that in today's app:
+  Settings › Install & updates, Undo beside "Skipping 1.999.999".
+  Who comes again has today's settings brought over anew, and this app's own history joined to them.
+- What can't come along: the sign-in for pathofexile.com, which is in the browser's own store.
+  What doesn't go back: anything changed or recorded in this app.
+
+**The first release.** `build.sh` with the real app's description (its `latest` and `releases` must be
+addresses that don't move with GitHub's "latest release": while players wait, that one names whichever app came last) and `WOKE_RELEASE=yes`,
+its programs built with neither lock. No `--before`: none of this app has been out. It writes `latest.yml` with
+`stagingPercentage: 0` beside `Woke-PoE-Trade-Setup-<version>.exe`; both go on the release that GitHub calls the latest.
+
+- A few testers: they run the setup by hand. Everybody else's app sees 0 and does nothing.
+- Wider: change the number in that `latest.yml` to 5, 20, 50, 100. A player's place in the line never changes, so who had it keeps it.
+- Stop: the number back to 0. Who has downloaded it already isn't given it either: the setup asks first.
+- An app that asked before the number changed asks again at its next start, or 6 hours later.
+- As long as this is the latest release, today's app gets no updates of its own.
+
+- To try on real Windows first: files held by antivirus, a pin on the taskbar, and today's setup looking for
+  running programs with PowerShell, which Wine only has a stand-in for.
+
+**Tried in Wine** with 1.330.47's own setup and updater: `packaging/today.sh` makes releases under the
+real names whose programs run in Wine only (`wine-build`), with addresses on this PC only.
+
 ## The starter
 
 `<Name>.exe` opens the version in use, waits beside it and
@@ -122,6 +170,10 @@ Microsoft signed it, and runs it for this user. The app can ask again:
   everything away again (a second copy of it does when it is stopped), and writes
   `out/test/<when>/summary.md` and `results.json`. What it couldn't do is "not run".
   With `WOKE_NO_WINDOW=1` the test build runs without what it draws, for Wine.
+- `packaging/folder.sh build <out>` makes that whole folder from a checkout, on Windows
+  in Git Bash or on Linux: only the locked test build, and it stops at any program that
+  isn't. `check` says what is missing first, `look <folder>` compares a finished one with
+  `packaging/like.json` (`like.mjs`; make that again when the app's files change).
 - By hand with the real app: `packaging/build.sh`, and `packaging/serve.py` as the release page.
 
 ## After the merge
@@ -129,13 +181,11 @@ Microsoft signed it, and runs it for this user. The app can ask again:
 - How much memory the starter keeps, measured on real Windows (`try-all` prints it).
 - A stack overflow's report on real Windows: Wine can't show it.
 - Signing: what it changes for players, the options and their prices are in SIGNING.md.
-- Moving players of today's app over: same name and app id or beside it, start
-  with Windows, and going back from native to today's app.
-- Wider failure tests: a really full disk, antivirus holding files, no rights to
+- Wider failure tests: antivirus holding files, no rights to
   the folder, opened as administrator once and normally after.
 - From the end review, unlikely or cosmetic: a new starter says it works before it
   has opened anything; without shared memory (`WOKE_GUARD` missing) a restart opens
   a copy that doesn't update; `Root::change` starts from a worked-out state when the
   file can't be read for 3 s, and forgets `skip` and `previous`; setup says "Nothing
   has changed" also when it fails after the new version is in place.
-- A portable copy, which today's app also has.
+- A portable copy, which today's app also has. Who has that one gets native by hand, with setup.

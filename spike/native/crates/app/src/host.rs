@@ -291,7 +291,7 @@ impl Host {
         });
         crate::performance::watch();
         if bring_over {
-            today(&setup, &tell);
+            woke_install::guard::works(|| today(&setup, &tell));
             for said in woke_setup::poe_re::once(&paths::kept(), woke_setup::windows::source) { let _ = tell.unbounded_send(Word::Log(said)); }
         }
         if let Some(script) = woke_setup::poe_re::script(&paths::kept()) { woke_pages::sites::start_with(script) }
@@ -385,7 +385,7 @@ impl Host {
     pub fn play(&self, game: Game, client: Option<Client>) {
         let poe2 = game == Game::Poe2;
         updates::playing(poe2);
-        #[cfg(feature = "test-build")]
+        #[cfg(any(feature = "test-build", feature = "wine-build"))]
         crate::made_up::plays(game);
         // Its page was there before it, or stayed: the log is read from here on.
         if let Some(desk) = self.take_up(poe2, client) { desk.background.game_started() }

@@ -1,19 +1,30 @@
 //! What setup and the uninstaller do once their window is up. Both call the
 //! starter for it, so there is one way in and one way out.
-use super::{place, say, stop, watch};
+use super::{before, place, say, stop, watch};
 use crate::identity::Identity;
-use crate::layout::{Ready, Root};
+use crate::layout::{Ready, Root, Trying};
 use crate::pack::{Manifest, OnDisk, Watch, stage};
 use std::path::Path;
 
 /// `from`: a folder with `install.json`, the release's two files. Run by the
 /// starter that came with them. The version in use is left alone until the new one is whole.
-pub fn install(from: &Path) -> Result<Root, String> {
+/// `updated`: today's updater, or this one's setup by `--updated`, started it.
+pub fn install(from: &Path, updated: bool) -> Result<Root, String> {
     let who = Identity::at(from)?;
     let local = super::local()?;
     let root = Root(who.root(&local));
     let m = Manifest::at(from)?;
     let v = m.version;
+    // Today's app, opened again while its update waits for it to close, starts the setup once more.
+    let _turn = before::turn(&who, 90_000).ok_or("Another setup of it is at work. Try again in a moment.")?;
+    if let Some(over) = &who.over {
+        before::mend(&who, &local)?;
+        // That other one has done it.
+        if updated && root.0.join("state.json").exists() && root.state().current == Some(v) && root.is_whole(v) { return Ok(root) }
+        if let Some(e) = before::elsewhere(&who, over, &root.0) { return Err(e) }
+        if crate::before::Beside::of(&who, &local).has_todays(&who) { return before::over(from, &who, over, &m, updated) }
+        if updated && !root.0.join("state.json").exists() { crate::before::may_come(&*crate::fetch::web()?, over, v)? }
+    }
     std::fs::create_dir_all(&root.0).map_err(|e| crate::said("Couldn't make", &root.0, e))?;
     let first = !root.0.join("state.json").exists();
     let _held = match root.hold_files()? {
@@ -44,14 +55,18 @@ pub fn install(from: &Path) -> Result<Root, String> {
     let _ = std::fs::remove_file(root.0.join(who.starter()).with_extension("old"));
     crate::write_whole(&root.0.join("starter.json"), v.to_string().as_bytes())?;
     crate::write_whole(&root.0.join("install.json"), &std::fs::read(from.join("install.json")).map_err(|e| e.to_string())?)?;
+    let out = from.join("Uninstall.exe");
+    crate::write_whole(&root.0.join("Uninstall.exe"), &std::fs::read(&out).map_err(|e| crate::said("Couldn't read", &out, e))?)?;
     root.change(|s| {
         // The player chose this one, also when it is older or one they went back from.
         s.ready = (s.current != Some(v)).then_some(Ready { version: v, back: false });
-        (s.skip, s.trying) = (None, None);
+        // One that hasn't got going yet is still watched for that.
+        (s.skip, s.trying) = (None, s.trying.filter(|t| t.version == v).map(|_| Trying { version: v, starts: 0 }));
     })?;
     root.choose()?;
     // Setup itself says it's done, and a version put in by hand has nothing to be measured against.
-    root.change(|s| s.note = None)?;
+    // But one with an app before it does, when it is the first here (a player of the portable app).
+    root.change(|s| { s.note = None; if first && who.over.is_some() { s.trying = Some(Trying { version: v, starts: 0 }) } })?;
     println!("Adding shortcuts");
     place::list(&who, &root.0, v, m.on_disk())?;
     if let Err(e) = place::shortcuts(&who, &root.0, first) { println!("{e}") }
@@ -61,15 +76,21 @@ pub fn install(from: &Path) -> Result<Root, String> {
 /// The program goes, the player's own files stay. `from` has `install.json`:
 /// the uninstaller brings its own, and this program too, so it works when
 /// antivirus or a cleaner took those in the app's folder.
-pub fn remove(from: &Path) -> Result<(), String> {
+/// `room`: today's setup asks, to put its own app in.
+pub fn remove(from: &Path, room: bool) -> Result<(), String> {
     let who = Identity::at(from)?;
-    let root = &Root(who.root(&super::local()?));
+    let local = super::local()?;
+    let root = &Root(who.root(&local));
+    let _turn = before::turn(&who, 90_000).ok_or("A setup of it is at work. Try again in a moment.")?;
     let _closed = stop(&who.id).ok_or_else(|| format!("{} is still running. Close it and try again.", who.name))?;
+    // First: without it the app that comes in would fetch this one again.
+    if room { before::makes_room(&who)? }
     // One that only waits for Microsoft's installer holds the file, and nothing else.
     end_own(&root.0.join(who.starter()));
     root.clear()?;
     let _ = std::fs::remove_file(root.0.join("starter.json"));
-    place::leave(&who, &root.0);
+    if room { place::unlist(&who) } else { place::leave(&who, &root.0) }
+    before::forget(&who, &local, !room);
     Ok(())
 }
 

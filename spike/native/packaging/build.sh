@@ -7,7 +7,7 @@
 #
 # --bin has woke-app.exe, woke-start.exe and any DLL they need; --app takes
 # another program for the app. Without it, the app must know today's What's new
-# lines (crates/dock/data), or there is no release. Needs makensis, python3 and woke-pack ($PACK, or `cargo run`).
+# lines (crates/dock/data), or there is no release. Needs makensis, node and woke-pack ($PACK, or `cargo run`).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 before= page= assets= data= app=
@@ -15,28 +15,42 @@ while [ $# -gt 0 ]; do
   case $1 in --who|--version|--before|--bin|--out|--app|--page|--assets|--data) declare "${1#--}=$2"; shift 2 ;; *) echo "what is $1?" >&2; exit 2 ;; esac
 done
 : "${who:?--who}" "${version:?--version}" "${bin:?--bin}" "${out:?--out}"
-get() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))[sys.argv[2]])' "$who" "$1"; }
+# makensis for Windows takes Windows' paths only, in a -D too.
+win() { if command -v cygpath > /dev/null; then cygpath -w "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; else echo "$1"; fi; }
+get() { node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]])' "$who" "$1"; }
 work=$(mktemp -d "${out%/}.XXXX"); trap 'rm -rf "$work"' EXIT
 mkdir -p "$out" "$work/app" "$work/setup"
-# The test app is only ever built to stay in folders of its own (crates/made-up), and a release never is.
-test=no; case $(get id) in *.native-test) test=yes ;; esac
+# Who may be built, by the lock in both programs. The test app stays in folders of its own
+# (crates/made-up). The real app's names with feeds on this PC are for Wine, and its programs
+# run nowhere else (today.sh). The real app itself has no lock, and is made only when that is said.
+want=none
+case $(get id) in *.native-test) want=test ;; *) if grep -qF 'http://127.0.0.1:' "$who"; then want=wine; elif [ "${WOKE_RELEASE:-}" != yes ]; then echo "$who is the real app: set WOKE_RELEASE=yes to make a release of it" >&2; exit 1; fi ;; esac
 for f in "${app:-$bin/woke-app.exe}" "$bin/woke-start.exe"; do
-  mark=no; if grep -qaF 'Woke test build: made-up folders only' "$f"; then mark=old; if grep -qaF 'Woke test build: made-up folders only, lock 3' "$f"; then mark=yes; fi; fi
-  [ $test = $mark ] || { echo "$f: a test build is $mark, and $who wants $test. Build with --features test-build for the test app only." >&2; exit 1; }
+  lock=none
+  if grep -qaF 'Woke Wine build: never leaves Wine' "$f"; then lock=wine
+  elif grep -qaF 'Woke test build: made-up folders only, lock 3' "$f"; then lock=test
+  elif grep -qaF 'Woke test build: made-up folders only' "$f"; then lock="an old test"; fi
+  [ $want = "$lock" ] || { echo "$f has the lock \"$lock\", and $who wants \"$want\". Build with --features test-build for the test app, wine-build for Wine, and neither for a release." >&2; exit 1; }
 done
+# In the place of today's app: its updater looks for a setup by its own name, and `latest.yml`.
+setup= over=$(node -e 'const o=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).over; if(o) console.log(o.newest+" "+o.skip+" "+o.setup.replace("{version}",process.argv[2]))' "$who" "$version")
+if [ -n "$over" ]; then
+  read -r newest skip setup <<< "$over"
+  above() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
+  above "$version" "$newest" && above "$skip" "$version" || { echo "$version isn't between $newest, the last of today's app, and $skip" >&2; exit 1; }
+  if [ -n "$before" ] && ! above "$before" "$newest"; then echo "--before $before is one of today's app: the first of this one has none before it" >&2; exit 1; fi
+fi
 
 # What's new, the areas and the icons are saved in crates/dock/data and built into
 # the app: neither the files nor the program may be older than the renderer's.
 if [ -z "$app" ]; then
   (cd "$here/../../../renderer" && WOKE_CHECK=1 node node_modules/vitest/vitest.mjs run --config ../spike/native/goldens/dock/dock.config.mts)
-  python3 -I - "$bin/woke-app.exe" "$here"/../crates/dock/data/poe[12].json <<'PY'
-import sys
-app = open(sys.argv[1], 'rb').read()
-for name in sys.argv[2:]:
-    text = open(name, 'rb').read().replace(b'\r\n', b'\n')
-    if text not in app and text.replace(b'\n', b'\r\n') not in app:
-        sys.exit(f'{sys.argv[1]} was built before {name} changed: build it again')
-PY
+  node -e '
+const fs = require("fs"), [exe, ...files] = process.argv.slice(1), app = fs.readFileSync(exe)
+for (const f of files) {
+  const text = fs.readFileSync(f, "latin1").replaceAll("\r\n", "\n")
+  if (![text, text.replaceAll("\n", "\r\n")].some(t => app.includes(Buffer.from(t, "latin1")))) { console.error(`${exe} was built before ${f} changed: build it again`); process.exit(1) }
+}' "$bin/woke-app.exe" "$here"/../crates/dock/data/poe[12].json
 fi
 
 cp "${app:-$bin/woke-app.exe}" "$work/app/woke-app.exe"
@@ -64,6 +78,12 @@ ${PACK:-cargo run -q --release --manifest-path "$here/../Cargo.toml" -p woke-ins
 cp "$out/native.json" "$out/woke-$version.pack" "$bin/woke-start.exe" "$work/setup/"
 cp "$who" "$work/setup/install.json"
 name=$(get name)
+setup=${setup:-${name// /-}-$version-setup.exe}
 "${MAKENSIS:-makensis}" -V2 -NOCD -DNAME="$name" -DFOLDER="$(get folder)" -DDATA="$(get data)" -DPUBLISHER="$(get publisher)" -DVERSION="$version" \
-  -DFROM="$work/setup" -DICON="$here/../../../main/build/icons/icon.ico" -DOUT="$out/${name// /-}-$version-setup.exe" "$here/setup.nsi"
+  -DFROM="$(win "$work/setup")" -DICON="$(win "$here/../../../main/build/icons/icon.ico")" -DOUT="$(win "$out/$setup")" "$(win "$here/setup.nsi")"
+# Kept from everybody until somebody raises the number: README, "Moving today's players over".
+[ -z "$over" ] || node -e '
+const fs = require("fs"), [out, name, version] = process.argv.slice(1), b = fs.readFileSync(`${out}/${name}`)
+const sha = require("crypto").createHash("sha512").update(b).digest("base64")
+fs.writeFileSync(`${out}/latest.yml`, `version: ${version}\nfiles:\n  - url: ${name}\n    sha512: ${sha}\n    size: ${b.length}\npath: ${name}\nsha512: ${sha}\nstagingPercentage: 0\nreleaseDate: "${new Date().toISOString()}"\n`)' "$out" "$setup" "$version"
 ls -l "$out"

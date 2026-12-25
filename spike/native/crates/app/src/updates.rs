@@ -33,6 +33,7 @@ impl App for Ours {
     }
     fn notify(&self, title: &str, words: &str) { crate::tray::say(title, words) }
     fn log(&self, line: &str) { crate::faults::log().write(line) }
+    fn app_data(&self) -> Option<std::path::PathBuf> { win::before::app_data() }
     fn game_runs(&self) -> Option<bool> { win::game_runs() }
     fn in_use(&self) -> bool {
         use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
@@ -112,6 +113,6 @@ pub fn set_opens_at_login(on: bool) {
     if let Err(e) = win::place::start_with_windows(&r.who, &r.here.root.0, on) { crate::faults::log().write(&format!("error [app] Start with Windows: {e}")) }
 }
 
-/// The line in the menu by the clock, and the call it makes.
-pub fn menu() -> Option<(String, &'static str)> { RUNNING.get()?.updater.tray() }
+/// The lines in the menu by the clock, and the call each makes.
+pub fn menu() -> Vec<(String, &'static str)> { RUNNING.get().map_or(vec![], |r| r.updater.tray()) }
 pub fn picked(op: &'static str) { woke_base::spawn("updates menu", move || if let Some(r) = RUNNING.get() { let _ = r.updater.answer(op, &Value::Null); }); }

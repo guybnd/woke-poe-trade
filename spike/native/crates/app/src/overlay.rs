@@ -2364,7 +2364,7 @@ pub fn run(args: &[String]) {
         hotkey::set_reader(platform::key_now);
         woke_ui::tips::heard_by(move || { let _ = tips.unbounded_send(Word::Tips); });
         let host = Host::new(word.clone(), !test, offline);
-        #[cfg(feature = "test-build")]
+        #[cfg(any(feature = "test-build", feature = "wine-build"))]
         crate::made_up::listen(host.clone());
         crate::memory::step("the host of the pages");
         if !listen.is_empty() { let host = host.clone(); woke_base::spawn("page listener", move || host.listen(&listen)); }
@@ -2536,6 +2536,8 @@ pub fn run(args: &[String]) {
             crate::memory::step("the settings");
             crate::performance::mark("hotkeys ready");
             drop(starting);
+            // To the starter: a new version that never gets here is left again.
+            woke_install::guard::ready();
             // One that runs is found well before this.
             cx.spawn(async move |cx| {
                 cx.background_executor().timer(FINDS).await;

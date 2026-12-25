@@ -76,6 +76,8 @@ windows = { version = "0.62", features = [
 [features]
 # The test build for a player's PC: only its own folders, on a made-up PC (crates/made-up). Never in a release.
 test-build = ["woke-made-up/on"]
+# The real app's name and folders, in Wine only: moving today's players over (packaging/today.sh). Never in a release.
+wine-build = ["woke-made-up/wine"]
 # Off-screen pictures of a check (`woke-app bench`), for checks only.
 shots = ["dep:image", "gpui/test-support", "gpui_platform/test-support"]
 # Beside each memory line in the log, a file that says who holds the memory Rust gave out: heap.rs.

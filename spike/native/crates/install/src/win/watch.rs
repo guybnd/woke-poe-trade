@@ -1,8 +1,9 @@
 //! The starter: opens the version in use, stays beside it, writes down a crash
 //! from outside, opens the app again after one, and leaves a new version that
 //! doesn't start.
+use super::before::{self as back, Why};
 use super::{Handle, event, mutex, name, say, signal, system};
-use crate::guard::{APP_ID, ASKED, DONE, GUARD, KEPT, MAGIC, PANICKED, QUITS, REOPENED, ROOT, Shared, Slot, VERSION};
+use crate::guard::{APP_ID, ASKED, ASKS, DONE, GUARD, KEPT, MAGIC, PANICKED, QUITS, REOPENED, ROOT, Shared, Slot, UP, VERSION, WORKS};
 use crate::identity::Identity;
 use crate::layout::Root;
 use crate::pack::Manifest;
@@ -10,7 +11,8 @@ use crate::report::{self, Crash};
 use crate::{Version, now_ms};
 use std::os::windows::io::AsRawHandle;
 use std::path::Path;
-use std::sync::atomic::Ordering::{Acquire, Relaxed, Release};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering::{Acquire, Relaxed, Release}};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use windows::Win32::System::Diagnostics::Debug::*;
@@ -22,6 +24,16 @@ use windows::core::{HSTRING, PCWSTR};
 
 /// A new version that ran this long starts on this PC.
 const RUNS: Duration = Duration::from_secs(60);
+/// Bringing over what a player had may take this long.
+const LONG: Duration = Duration::from_secs(1800);
+/// A new version that isn't up by then: the player is asked whether to wait for it.
+/// After the second it is left without an answer, when there is something to go back to.
+const SLOW: (Duration, Duration) = (Duration::from_secs(90), Duration::from_secs(300));
+/// Shorter in a build that is only for trying.
+fn slow() -> (Duration, Duration) {
+    let own = (woke_made_up::TEST || woke_made_up::WINE).then(|| std::env::var("WOKE_SLOW").ok()?.parse().ok()).flatten().map(Duration::from_secs);
+    own.map_or(SLOW, |s| (s, s * 2))
+}
 /// Crashes within this time that still open the app again.
 const AGAIN: (usize, Duration) = (3, Duration::from_secs(300));
 /// The starter as each version brings it.
@@ -62,7 +74,18 @@ pub fn run(root: &Root, args: Vec<String>) -> i32 {
     let mut args: Vec<String> = args.into_iter().filter(|a| a != AFTER).collect();
     let mut crashes: Vec<Instant> = vec![];
     let (mut code, mut last, mut words) = (0, None, None::<String>);
+    // The app before this one, for a player who can't use this one.
+    let before = || crate::before::offered(root, &who, back::app_data().as_deref());
+    let (mut hangs, mut leaves) = (false, true);
     for n in 0.. {
+        let stuck = root.is_stuck();
+        if leaves && (root.state().leave || stuck) && before().is_some() {
+            match back::go(root, &who, if hangs { Why::Hangs } else if stuck { Why::Stuck } else { Why::Asked }) {
+                Ok(()) => break,
+                // This one goes on as it can.
+                Err(e) => { leaves = false; let _ = root.change(|s| s.leave = false); let title = who.name.clone(); std::thread::spawn(move || say(&title, &format!("Couldn't go back to the version before:\n{e}\n\nNothing has changed. Try again from Settings."), false)); }
+            }
+        }
         let v = match root.choose() {
             Ok(Some(v)) => v,
             Ok(None) => { words = Some("Its files are missing: a cleaner or antivirus may have taken them.\n\nRun setup again. Your settings stay.".into()); code = 2; break }
@@ -70,7 +93,7 @@ pub fn run(root: &Root, args: Vec<String>) -> i32 {
         };
         if last.replace(v) != Some(v) { crashes.clear() }
         if renew(root, &who, v, &args) { break }
-        let end = once(root, &who, v, &args, &quit, n, !crashes.is_empty());
+        let end = once(root, &who, v, &args, &quit, n, !crashes.is_empty(), before(), &mut hangs);
         // Only the first start of them all.
         args.retain(|a| a != "--setup");
         match end {
@@ -95,7 +118,12 @@ pub fn run(root: &Root, args: Vec<String>) -> i32 {
     }
     let _ = unsafe { ReleaseMutex(one.0) };
     // Only now: setup and another start wait for the mutex, and a box can stay open for hours.
-    if let Some(w) = words { say(&who.name, &w, false); }
+    if let Some(w) = words {
+        match before() {
+            Some(v) => if say(&who.name, &format!("{w}\n\nGo back to {v}, the version you had before? It is as you left it."), true) && let Err(e) = back::go(root, &who, Why::Asked) { say(&who.name, &format!("Couldn't go back to {v}:\n{e}"), false); },
+            None => { say(&who.name, &w, false); }
+        }
+    }
     code
 }
 
@@ -153,7 +181,8 @@ pub(super) fn put_starter(bytes: &[u8], own: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle, n: u32, reopened: bool) -> End {
+#[allow(clippy::too_many_arguments)]
+fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle, n: u32, reopened: bool, before: Option<Version>, hangs: &mut bool) -> End {
     let dir = root.version(v);
     let Ok(m) = Manifest::at(&dir) else { return End::Failed };
     if !Root::may_run(&dir.join(&m.exe)) { return End::Broken(format!("{}: version {v} isn't one, so it isn't started.", woke_made_up::MARK)) }
@@ -179,19 +208,46 @@ fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle,
     let _ = unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
     let about = |s: &Shared| Crash { version: v.to_string(), os: system(), log: s.last_log(60), session: started.1, poe2: s.poe2.load(Relaxed) == 1, ..Default::default() };
     let (mut told, mut well, mut leaving) = (false, false, None::<Instant>);
+    let is_new = root.state().trying.is_some_and(|t| t.version == v);
+    let ready = || guard.as_ref().map_or(UP, |g| g.shared.ready.load(Acquire));
+    // Somewhere to go: only then is one that hangs ended.
+    let other = before.is_some() || root.state().previous.is_some_and(|p| root.is_usable(p));
+    let ((ask, end), mut since, answer) = (slow(), Instant::now(), Arc::new(AtomicU32::new(0)));
     loop {
         let bell = guard.as_ref().map(|g| g.bell.0).unwrap_or(process);
         let all = [process, bell, quit.0];
-        let ms = match leaving { Some(t) => QUITS.saturating_sub(t.elapsed()).as_millis() as u32, None if !well => RUNS.saturating_sub(started.0.elapsed()).as_millis() as u32, None => INFINITE };
+        let ms = match leaving { Some(t) => QUITS.saturating_sub(t.elapsed()).as_millis() as u32, None if !well || answer.load(Acquire) == 1 => 500, None => INFINITE };
         // Once asked to go, the lasting signal is left out.
         let got = unsafe { WaitForMultipleObjects(if leaving.is_some() { &all[..2] } else { &all }, false, ms) };
+        // It came up while the question was open, and the player wants to go back all the same: it quits first.
+        if leaving.is_none() && answer.load(Acquire) == 2 && ready() == UP { let _ = unsafe { SetEvent(quit.0) }; leaving = Some(Instant::now()); continue }
         match got {
-            WAIT_TIMEOUT if leaving.is_some() => { let _ = child.kill(); let _ = child.wait(); return End::Quit }
+            WAIT_TIMEOUT if leaving.is_some() => { let _ = child.kill(); let _ = child.wait(); if answer.load(Acquire) == 2 { break } return End::Quit }
+            WAIT_TIMEOUT if well => {}
+            // Neither up nor gone: it may hang.
+            WAIT_TIMEOUT if is_new && ready() != UP => {
+                if ready() == ASKS || ready() == WORKS && started.0.elapsed() < LONG { since = Instant::now(); continue }
+                if answer.load(Acquire) == 0 && since.elapsed() >= ask && let Some(b) = before {
+                    answer.store(1, Release);
+                    let (to, title) = (answer.clone(), who.name.clone());
+                    std::thread::spawn(move || if say(&title, &format!("The new version is taking long to start.\n\nGo back to {b}, the version you had before? It is as you left it.\n\nNo waits a few minutes more."), true) { to.store(2, Release) });
+                }
+                if other && (answer.load(Acquire) == 2 || since.elapsed() >= end) {
+                    *hangs = true;
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = root.never_ready(v);
+                    if answer.load(Acquire) == 2 { let _ = root.change(|s| s.leave = true); }
+                    return End::Restart;
+                }
+            }
+            WAIT_TIMEOUT if started.0.elapsed() < RUNS => {}
             WAIT_TIMEOUT => {
                 well = true;
                 let _ = root.runs_well(v);
                 super::place::set_version(who, v);
                 root.tidy();
+                crate::before::tidy(root, who, &local);
                 let _ = std::fs::remove_file(root.0.join(who.starter()).with_extension("old"));
             }
             e if e.0 == WAIT_OBJECT_0.0 + 1 => if let Some(g) = &guard {
@@ -212,6 +268,12 @@ fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle,
             _ => break,
         }
     }
+    if answer.swap(3, Release) == 2 {
+        let _ = child.wait();
+        let _ = unsafe { ResetEvent(quit.0) };
+        let _ = root.change(|s| s.leave = true);
+        return End::Restart;
+    }
     let code = child.wait().ok().and_then(|s| s.code()).unwrap_or(0) as u32;
     let shared = guard.as_ref().map(|g| g.shared);
     if told || report::is_crash(code) {
@@ -227,7 +289,8 @@ fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle,
     // A test build that found a folder of the player's: no other version is tried.
     if woke_made_up::TEST && code == woke_made_up::STOPPED as u32 { return End::Quit }
     // Task Manager's "End task", and Windows signing out: meant, and no fault of a new version.
-    if matches!(code, 0 | 1 | 0x4001_0004) { let _ = root.ended_well(v); return End::Quit }
+    // One that never came up was ended because of that: it counts.
+    if matches!(code, 0 | 1 | 0x4001_0004) { if code != 1 || ready() == UP { let _ = root.ended_well(v); } return End::Quit }
     if leaving.is_some() { End::Quit } else { End::Failed }
 }
 
