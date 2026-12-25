@@ -3,10 +3,9 @@
 
 use super::book::{PriceBook, Query};
 use super::gems::GemVersion;
+use super::overview::Of;
 use crate::client::Client;
-use crate::http::Request;
 use crate::job::{Job, lock};
-use crate::js;
 use serde::Deserialize;
 use serde_json::Value;
 use std::cmp::Ordering;
@@ -134,13 +133,14 @@ impl ImbuedStore {
                 if league.is_empty() || kept || failed || s.loading.as_ref() == Some(&league) || cancel.is_cancelled() { return Ok(false) }
                 s.loading = Some(league.clone());
             }
-            let path = format!("/poe1/api/economy/stash/current/item/overview?league={}&type=ImbuedGem", js::encode_uri_component(&league));
-            let answer = c.transport.send(&Request::get("poe.ninja", path)).and_then(|a| if a.ok() { a.json::<Value>() } else { Err(format!("poe.ninja answered {}", a.status)) });
+            let answer = c.overview(Of::Stash, &league, "ImbuedGem").and_then(|a| if a.ok() { a.json::<Value>() } else { Err(format!("poe.ninja answered {}", a.status)) });
             let mut s = lock(&self.0);
             let s = s.get_or_insert_default();
             s.loading = None;
             match answer {
                 Ok(body) => { s.have = Some((league, now, Arc::new(read_lines(&body)))); Ok(true) }
+                // In a pause nothing was asked: the next try waits only for that.
+                Err(e) if c.ninja_left() > 0. => Err(e),
                 Err(e) => { s.failed = Some((league, now)); Err(e) }
             }
         })
