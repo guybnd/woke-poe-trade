@@ -49,6 +49,8 @@ export async function menus (p, { check, keep }) {
   await keep?.('menu')
   await p.key('Enter')
   check('Enter shuts the list', await p.gone('overlay', 'menu', 2000))
+  // The list goes a frame before the box says what was picked.
+  await p.wait(async () => await valueOf(p, COIN) !== was, 2000)
   const last = await valueOf(p, COIN)
   check('End and Enter take the last of a dropdown', last !== was, `${was}, then ${last}`)
   await open()
@@ -56,7 +58,6 @@ export async function menus (p, { check, keep }) {
   await p.key('Up')
   await p.key('Enter')
   await p.gone('overlay', 'menu', 2000)
-  // The list goes a frame before the box says what was picked.
   await p.wait(async () => await valueOf(p, COIN) !== last, 2000)
   const before = await valueOf(p, COIN)
   check('Up takes the one before it', before !== last, before)
