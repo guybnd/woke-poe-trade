@@ -1,5 +1,6 @@
 //! Sessions as a part of the app: it follows the log, keeps play sessions, maps
 //! and deaths in today's files, and says what its window and dock card draw.
+use crate::after::{self, After};
 use crate::deaths::{Deaths, Match};
 use crate::desk::{Change, Desk, Shown};
 use crate::maps::{self, Character, MapRun};
@@ -79,6 +80,8 @@ pub struct State {
     /// The same for the search, once `Do::Ran` asked for them.
     pub ran: Option<Arc<Vec<Ran>>>,
     pub deaths: Arc<Deaths>,
+    /// The map you just left, until you are in one again. None while its summary is turned off.
+    pub after: Option<Arc<After>>,
     /// Why the files can't be read or written; empty when they can.
     pub nights_error: String,
     pub maps_error: String,
@@ -154,6 +157,7 @@ pub(crate) struct Book {
     asking: usize,
     meanwhile: Vec<MapRun>,
     ran: Option<Arc<Vec<Ran>>>,
+    after: Option<Arc<After>>,
     /// PoE 2's table of areas couldn't be read: when to try again.
     no_areas: Option<i64>,
 }
@@ -172,7 +176,7 @@ impl Book {
             nights: Doc::new(&story, "nights"), recent: Doc::new(&story, "recent-maps"), draft: Doc::new(&story, "tonight"), days: vec![],
             begin: Some((0, 0)), held: vec![], quiet: None, draft_sig: String::new(), live: None, live_sig: None,
             deaths: Arc::default(), deaths_read: false, deaths_error: String::new(), deaths_at: Some(0), deaths_dirty: false,
-            look: 0, blind: false, mods: None, all: None, all_error: String::new(), all_for: [false; 2], asking: 0, meanwhile: vec![], ran: None, no_areas,
+            look: 0, blind: false, mods: None, all: None, all_error: String::new(), all_for: [false; 2], asking: 0, meanwhile: vec![], ran: None, after: None, no_areas,
         }
     }
     /// When [`Book::wake`] has something to do.
@@ -217,6 +221,7 @@ impl Book {
         let mut out = vec![];
         if live { self.rec.live(&self.rules, lines, &mut out) } else { self.rec.back(&self.rules, lines, self.seen(), &mut out) }
         self.take(out, live, x);
+        if self.after.as_ref().is_some_and(|a| self.rec.maps.left().is_none_or(|m| m.key != a.run.key)) { self.after = None }
         // One that went quiet while the app was closed ends now.
         if !live { self.tick(x) }
         self.show(x);
@@ -237,6 +242,11 @@ impl Book {
         for o in out {
             match o {
                 Out::Map(m) => self.save_map(m, x),
+                Out::Left(m) => {
+                    let recent = &self.recent.get().0;
+                    if self.rules.is_skipped(&m.name) { self.after = None }
+                    else if let Some(m) = maps::with_before(recent, m) { self.after = Some(Arc::new(after::after(&self.rules, m, recent, x.now))) }
+                }
                 Out::Night(d) => {
                     let n = self.with_stash(night::summarize(&self.rules, &d, d.last_at), x);
                     if n.divine.is_none() { self.undated.push(n.started_at) }
@@ -294,11 +304,16 @@ impl Book {
         self.days.retain(|d| d.1.error().is_some());
     }
 
-    fn join_all(&mut self, whole: MapRun) {
-        let Some(all) = &mut self.all else { return };
-        let all = Arc::make_mut(all);
-        all.retain(|r| r.key != whole.key);
-        all.insert(all.partition_point(|r| r.entered_at > whole.entered_at), whole);
+    fn join_all(&mut self, whole: MapRun) { if let Some(all) = &mut self.all { join(Arc::make_mut(all), whole) } }
+    /// Every saved map, and the one you came out of, which is saved once the next begins.
+    fn all_now(&self) -> Option<Arc<Vec<MapRun>>> {
+        let mut all = self.all.clone()?;
+        if let Some(m) = self.rec.maps.left() {
+            let mut m = m.clone();
+            if !self.league.is_empty() { m.league = Some(self.league.clone()) }
+            if let Some(m) = maps::with_before(&all, m) { join(Arc::make_mut(&mut all), m) }
+        }
+        Some(all)
     }
     fn all_answer(&mut self, said: Asked) {
         self.asking -= 1;
@@ -372,6 +387,11 @@ impl Book {
             Err(_) => (self.deaths_dirty, self.deaths_at) = (true, Some(now + RETRY)),
         }
     }
+}
+/// In place of what is there of the same map.
+fn join(all: &mut Vec<MapRun>, whole: MapRun) {
+    all.retain(|r| r.key != whole.key);
+    all.insert(all.partition_point(|r| r.entered_at > whole.entered_at), whole);
 }
 fn history(poe2: bool) -> String { format!("map-history{}", suffix(poe2)) }
 
@@ -490,7 +510,7 @@ impl Feature for Sessions {
         let Some(b) = &self.books[usize::from(self.poe2)] else { return State { poe2: self.poe2, desk: self.desk.shown.clone(), ..State::default() } };
         let day = b.days.iter().find_map(|d| d.1.error());
         State {
-            poe2: b.poe2, live: b.live.clone(), nights: b.nights.get().0.clone(), maps: b.recent.get().0.clone(), all: b.all.clone(), ran: b.ran.clone(), deaths: b.deaths.clone(),
+            poe2: b.poe2, live: b.live.clone(), nights: b.nights.get().0.clone(), maps: b.recent.get().0.clone(), all: b.all_now(), after: b.after.clone().filter(|_| self.desk.shown.after), ran: b.ran.clone(), deaths: b.deaths.clone(),
             nights_error: b.nights.error().unwrap_or_default().into(),
             maps_error: b.recent.error().or(day).unwrap_or(&b.all_error).into(),
             deaths_error: b.deaths_error.clone(), desk: self.desk.shown.clone(),

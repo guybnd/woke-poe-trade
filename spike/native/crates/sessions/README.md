@@ -7,6 +7,7 @@ open, and what the window counts from them. Built as `SHARED.md` says.
 - `recorder.rs`: what a line of the log comes to: a session, map or death.
   `night.rs`, `maps.rs`, `deaths.rs` hold the three and how each list is kept.
 - `modlist.rs`: a map's mods, from a copied map or the game's list on screen.
+- `after.rs`: the summary after a map; `ui/after.rs` draws it over the game.
 - `history.rs`, `sales.rs`, `spend.rs`, `rates.rs`, `totals.rs`: the window's numbers.
 - `crates/play`: what the log says of areas, runs and time, for other tools too.
 

@@ -32,7 +32,7 @@ fn bold(t: String) -> Div { div().semibold().child(t) }
 fn caret(open: bool) -> Div { div().flex().flex_none().justify_center().w(px(10.)).text_color(DIM).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.))) }
 
 /// The picture of a mechanic met: the app's own, or of an item everyone knows it by.
-fn mechanic(name: &str) -> Option<AnyElement> {
+pub(super) fn mechanic(name: &str) -> Option<AnyElement> {
     let of = |item: &'static str, sign| Some(art(&Named::new(item), 14., sign));
     match name {
         "Einhar" => of("Bestiary Scarab", '\u{f1b0}'),

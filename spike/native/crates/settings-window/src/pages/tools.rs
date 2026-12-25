@@ -190,8 +190,11 @@ pub fn sessions(_: bool) -> Page {
         for a in typed.split([',', '\n']).map(woke_base::text::trim) { if !a.is_empty() && !out.iter().any(|o| o.to_lowercase() == a.to_lowercase()) { out.push(a) } }
         json!(out)
     });
-    Page::new("woke-session-analytics").part("", vec![Row::lines("skip", "Not counted as maps", areas, "One area per line").back(|see| !see.tool()["skipAreas"].is_null())
-        .hint("One area per line, by the name the game shows when you enter it.\nFrom now on, left out of the session's maps, map and hideout time, averages and the strip.")])
+    Page::new("woke-session-analytics").part("", vec![
+        Row::switch("after", "Summary after each map", tool("afterMap"), true).hint("When you leave a map: its time against your usual, deaths and what you met, for 8 seconds over the game. A click on it opens that map in Sessions."),
+        Row::lines("skip", "Not counted as maps", areas, "One area per line").back(|see| !see.tool()["skipAreas"].is_null())
+        .hint("One area per line, by the name the game shows when you enter it.\nFrom now on, left out of the session's maps, map and hideout time, averages and the strip."),
+    ])
 }
 pub fn stacked_decks(_: bool) -> Page {
     Page::new("woke-stacked-decks").part("", vec![
