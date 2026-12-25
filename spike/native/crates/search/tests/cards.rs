@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 /// Cards other ports bring, by the start of their id.
 fn others(poe2: bool) -> &'static [&'static str] {
-    if poe2 { &["poe2-market", "answer:sales", "sales", "poe2-zone", "poe2-boss", "poe2-drop"] }
-    else { &["boss:", "nightmare", "answer:listed", "listed", "answer:sales", "sales", "zone:", "drop:", "answer:session", "net-worth", "worth-selling", "runs"] }
+    if poe2 { &["saved:trade:", "poe2-market", "answer:sales", "sales", "poe2-zone", "poe2-boss", "poe2-drop"] }
+    else { &["saved:trade:", "boss:", "nightmare", "answer:listed", "listed", "answer:sales", "sales", "zone:", "drop:", "answer:session", "net-worth", "worth-selling", "runs"] }
 }
 /// Today's card in our words: what says nothing goes, "with" functions are texts.
 fn today(v: &Value) -> Value {

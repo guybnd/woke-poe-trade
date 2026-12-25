@@ -10,10 +10,12 @@ use woke_search::found::Section;
 use woke_search::items::Corrupted;
 use woke_search::world::World;
 use woke_search::{Ask, Search};
-use woke_search_rows::{Card, Cx, Prices};
+use woke_search::kept::{Regexes, Strategies, build};
+use woke_search_rows::saved::{Keeps, Saved, SavedItems};
+use woke_search_rows::{Card, Cx, Offers, Prices};
 use woke_settings::{Game, Settings};
 
-pub struct App { pub poe2: bool, pub searches: Vec<Value>, pub now: f64, pub start: Option<f64>, pub settings: Settings, pub prices: Prices, pub search: Search }
+pub struct App { pub poe2: bool, pub searches: Vec<Value>, pub now: f64, pub start: Option<f64>, pub settings: Settings, pub prices: Prices, pub search: Search, offers: Vec<Arc<dyn Offers>> }
 impl App {
     pub fn new(game: &str) -> App {
         let poe2 = game == "poe2";
@@ -27,17 +29,23 @@ impl App {
         if poe2 { stand_ins(&mut text, first["league"].as_str().unwrap(), first["at"].as_f64().unwrap(), &root) }
         let book = PriceBook::read(text.into(), first["league"].as_str().unwrap(), poe2, first["at"].as_f64().unwrap()).unwrap();
         let settings = Settings::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, first["settings"].take());
-        App { poe2, searches: lines.collect(), now: first["now"].as_f64().unwrap(), start: first["start"].as_f64(), settings, prices: Prices::new(Arc::new(book)), search: Search::new(World::new(data, &root)) }
+        App { poe2, searches: lines.collect(), now: first["now"].as_f64().unwrap(), start: first["start"].as_f64(), settings, prices: Prices::new(Arc::new(book)), search: Search::new(World::new(data, &root)), offers: vec![Arc::new(SavedItems(vec![Arc::new(Regexes), Arc::new(Strategies), Arc::new(OneBuild)]))] }
     }
     pub fn ask<T>(&self, run: impl FnOnce(&Ask) -> T) -> T {
         // The stash reader was on when they were written down, and its page of the settings wasn't in yet.
         let on = |k: &str| k == "woke-net-worth" || self.settings.widget_on(k);
         let tool = |k: &str| Some(self.settings.widget(k)).filter(|w| !w.is_null()).cloned();
         let cx = Cx { poe2: self.poe2, league: &self.prices.book.league, league_start: self.start, now: self.now, prices: &self.prices, rates: self.prices.book.rates(Default::default()), data: &self.search.world.data, root: &self.search.world.root, on: &on, unid: &|_| None, tool: &tool };
-        run(&Ask { cx, settings: &self.settings, offers: &[], corrupted: Corrupted::Any, version: "0.0.00000", ui_size: 100 })
+        run(&Ask { cx, settings: &self.settings, offers: &self.offers, corrupted: Corrupted::Any, version: "0.0.00000", ui_size: 100 })
     }
     pub fn find(&self, q: &str) -> Vec<Section> { self.ask(|a| self.search.find(q, a)) }
     pub fn cards(&self, q: &str) -> Vec<Card> { self.ask(|a| woke_search::cards(&self.search, q, a)) }
+}
+
+/// The build that was in the list (search.golden.ts).
+struct OneBuild;
+impl Keeps for OneBuild {
+    fn kept(&self, _: &Cx) -> Vec<Saved> { vec![build(&json!({ "relPath": "3.30/Breach farmer LA.xml", "name": "Breach farmer LA", "folder": "3.30", "className": "Ranger", "ascendClassName": "Deadeye", "level": 92, "mainSkill": "Lightning Arrow" }))] }
 }
 
 /// A new league's estimates, which today's app has in a block of their own that wasn't written down.

@@ -4,7 +4,10 @@ use crate::Ask;
 use crate::world::World;
 use woke_search_rows::{Card, Cx, Offers, Section, Action};
 
+mod cards;
 mod classes;
+mod craft;
+mod farm;
 mod gear;
 mod gems;
 mod jewels;
@@ -30,7 +33,8 @@ const fn k(order: i32, id: &'static str, look: Look) -> Kind { Kind { id, order,
 
 const POE1: &[Kind] = &[
     k(0, "calc", sums::calc), k(10, "currency", sums::currency), k(20, "countdowns", times::poe1),
-    k(50, "vaults", league::vaults), k(90, "recipes", league::recipes),
+    k(50, "vaults", league::vaults), k(70, "div-cards", cards::sets), k(80, "map-cards", cards::by_map), k(90, "recipes", league::recipes),
+    k(100, "flips", farm::flips), k(110, "crafts", craft::look_up), k(120, "map-bonus", farm::map_bonus), k(130, "beast-recipes", craft::beasts),
     k(140, "gems", gems::sources), k(150, "vaal-gems", gems::vaal),
     k(160, "passive-lists", passives::lists), k(170, "passive-tree", passives::look_up), k(180, "ring-anoints", passives::rings), k(190, "anoints", passives::anoints),
     k(200, "megalo", jewels::searcher), k(210, "forbidden", jewels::forbidden), k(220, "watchers-eye", jewels::watchers_eye), k(230, "pantheon", gems::pantheon),

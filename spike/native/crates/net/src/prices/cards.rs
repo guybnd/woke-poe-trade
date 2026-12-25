@@ -78,19 +78,26 @@ impl CardDrops {
         Some(DropFacts { maps, other: e.s.clone(), one_in: e.w.filter(|w| *w > 0.), disabled: e.x.is_some() })
     }
 
-    /// The map's tooltip: its tier, its cards priciest first, and what one is worth on average.
-    pub fn map_tip(&self, map: &str, price: impl Fn(&str) -> Option<f64>, format: impl Fn(f64) -> String) -> MapTip {
+    /// Every map with cards of its own.
+    pub fn with_cards(&self) -> impl Iterator<Item = &str> { self.maps.keys().map(|m| &**m).filter(|m| self.on(m).next().is_some()) }
+    fn on(&self, map: &str) -> impl Iterator<Item = &str> { self.cards.iter().filter(move |(_, e)| e.x.is_none() && e.m.iter().any(|m| m == map)).map(|(n, _)| &**n) }
+    pub fn of_map(&self, map: &str, price: impl Fn(&str) -> Option<f64>) -> MapCards {
         let (pool, total) = self.pool(map);
-        let mut cards: Vec<(&str, Option<f64>)> = self.cards.iter().filter(|(_, e)| e.x.is_none() && e.m.iter().any(|m| m == map)).map(|(n, _)| (n.as_str(), price(n))).collect();
-        cards.sort_by(|a, b| b.1.unwrap_or(-1.).total_cmp(&a.1.unwrap_or(-1.)).then(a.0.cmp(b.0)));
-        let priced: Vec<f64> = cards.iter().filter_map(|(n, p)| Some((*p)? * pool.get(n)?)).collect();
-        MapTip {
-            name: map.into(), tier: self.tier(map), average: (!priced.is_empty()).then(|| format(priced.iter().sum::<f64>() / total)),
-            cards: cards.into_iter().map(|(n, p)| MapCard { name: n.into(), price: p.map(&format), one_in: pool.get(n).map(|w| one_in_text(js::round(total / w).max(1.))) }).collect(),
-        }
+        let mut cards: Vec<(String, Option<f64>, Option<f64>)> = self.on(map).map(|n| (n.into(), price(n), pool.get(n).map(|w| js::round(total / w).max(1.)))).collect();
+        cards.sort_by(|a, b| b.1.unwrap_or(-1.).total_cmp(&a.1.unwrap_or(-1.)).then_with(|| a.0.cmp(&b.0)));
+        let priced: Vec<f64> = cards.iter().filter_map(|(n, p, _)| Some((*p)? * pool.get(&**n)?)).collect();
+        MapCards { tier: self.tier(map), average: (!priced.is_empty()).then(|| priced.iter().sum::<f64>() / total), cards }
+    }
+    /// The map's tooltip.
+    pub fn map_tip(&self, map: &str, price: impl Fn(&str) -> Option<f64>, format: impl Fn(f64) -> String) -> MapTip {
+        let m = self.of_map(map, price);
+        MapTip { name: map.into(), tier: m.tier, average: m.average.map(&format), cards: m.cards.into_iter().map(|(name, p, n)| MapCard { name, price: p.map(&format), one_in: n.map(one_in_text) }).collect() }
     }
 }
 
+/// A map's cards, priciest first (price, and about one in how many of its own), and what one is worth on average.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapCards { pub tier: Option<u32>, pub cards: Vec<(String, Option<f64>, Option<f64>)>, pub average: Option<f64> }
 #[derive(Debug, Clone, PartialEq)]
 pub struct MapCard { pub name: String, pub price: Option<String>, pub one_in: Option<String> }
 #[derive(Debug, Clone, PartialEq)]

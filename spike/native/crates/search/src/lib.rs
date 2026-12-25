@@ -12,6 +12,7 @@ pub mod answers;
 pub mod found;
 pub mod groups;
 pub mod items;
+pub mod kept;
 pub mod lines;
 pub mod menu;
 pub mod mods;
