@@ -31,7 +31,7 @@ pub struct Line { pub label: String, pub item: Item, /** Why it may be a few fak
 pub struct Conv { pub name: String, pub rows: Vec<(f64, Option<f64>, Option<f64>)>, pub per_divine: Option<f64>, /** The small unit is the exalt. */ pub exalts: bool }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Variant { pub name: Option<String>, pub implicits: Vec<String>, pub explicits: Vec<String>, /** Those not every variant has. */ pub own: Vec<String>, pub base: String, pub level: Option<f64>, /** poe.ninja prices it. */ pub priced: bool }
+pub struct Variant { pub name: Option<String>, pub implicits: Vec<String>, pub explicits: Vec<String>, /** Those not every variant has. */ pub own: Vec<String>, pub base: String, pub level: Option<f64>, /** A Foulborn copy's own lines. */ pub foul: Vec<String>, /** Its lines are those all versions share: the data has none for it alone. */ pub shared: bool, /** poe.ninja prices it. */ pub priced: bool }
 #[derive(Clone, Debug, Default)]
 pub struct Unique { pub name: String, pub variants: Vec<Variant>, pub foulborn: Vec<Foul>, /** What poe.ninja asks for them, least and most. */ pub foul_range: Option<(f64, f64)>, pub vestigial: Vec<Vec<String>>, /** What it disenchants for at item level 84. */ pub dust: Option<String>, /** PoE 2: the bases whose "On ..." lines its versions already say. */ pub covered: Vec<String> }
 /// Whose own tooltip the side draws in place.
@@ -90,7 +90,7 @@ impl Detail {
         let info = info_of(data, e);
         let priced = match &e.what { What::Price(p) => Some(p.clone()), What::Card(c) if poe2 => c.item.as_ref().and_then(|i| card_prices(g, &i.namespace, &i.name)), _ => None };
         let foul = match &e.what { What::Price(p) => is_foul(&p.name), What::Item(_) => is_foul(&e.name), _ => false };
-        let unique = info.as_ref().filter(|i| i.namespace == Namespace::Unique && !foul).map(|i| i.ref_name.clone());
+        let unique = info.as_ref().filter(|i| i.namespace == Namespace::Unique).map(|i| i.ref_name.clone());
         // The tooltips' own files, which only the first of them waits for.
         woke_panel::item_tip::prepare(data);
         let beast = matches!(&e.what, What::Price(p) if &*p.kind == "Beast");
@@ -102,7 +102,7 @@ impl Detail {
         };
         let rolls = match &e.what { What::Price(p) => Some(&*p.name), What::Card(c) => c.id.strip_prefix("drop:"), _ => None };
         let card = match &e.what { What::Price(p) if &*p.kind == "DivinationCard" => Some(&*p.name), What::Item(t) if t.ns == Namespace::DivinationCard => Some(&*t.ref_name), _ => None };
-        let unique_facts = unique.as_deref().zip(tips).and_then(|(n, t)| if poe2 { unique2_of(g, t, n) } else { unique_of(g, t, n, e, corrupted) });
+        let unique_facts = unique.as_deref().zip(tips).and_then(|(n, t)| if poe2 { unique2_of(g, t, n) } else { unique_of(g, t, n, e, corrupted).map(|u| if foul { as_foul(t, u) } else { u }) });
         let gear = info.as_ref().filter(|i| i.namespace == Namespace::Item && woke_panel::item_tip::is_gear(data, &i.ref_name));
         let gem = info.as_ref().filter(|i| i.namespace == Namespace::Gem && !poe2);
         let whose = if unique_facts.as_ref().is_some_and(|u| !u.variants.is_empty()) { Some(Whose::Unique) } else { gear.map(|i| Whose::Base(i.ref_name.clone())).or(gem.map(|i| Whose::Gem(i.ref_name.clone()))) };
@@ -173,14 +173,20 @@ fn unique_of(g: &Given, tips: &Tips, name: &str, e: &Entry, corrupted: Corrupted
     let mut variants: Vec<Variant> = rows.iter().map(|r| Variant {
         name: r.n.clone(), implicits: r.i.clone(), explicits: r.e.clone(),
         own: r.i.iter().chain(&r.e).filter(|l| !rows.iter().all(|r| has(r, l))).cloned().collect(),
-        base: base.unwrap_or_default().into(), level: r.l,
+        base: base.unwrap_or_default().into(), level: r.l, foul: vec![], shared: false,
         // Only one poe.ninja prices by variant can be missing the one shown.
         priced: rows.len() < 2 || sold.is_none_or(|s| r.n.as_ref().is_none_or(|n| s.iter().any(|v| is_variant(&v.variant, n)))),
     }).collect();
+    // Mageblood's "5 Flasks": named, with no lines in the data. It can still be picked, after those that have them.
+    let blank: Vec<_> = tip.map_or(&[][..], |t| &t.v).iter().filter(|r| r.n.is_some() && r.i.is_empty() && r.e.is_empty()).collect();
+    if !variants.is_empty() && !blank.is_empty() {
+        let m = info.as_ref().and_then(|i| woke_net::related::made::shown_mods(g.data(), tips, i)).unwrap_or_default();
+        variants.extend(blank.into_iter().map(|r| Variant { name: r.n.clone(), implicits: m.implicits.clone(), explicits: m.explicits.clone(), base: base.unwrap_or_default().into(), level: r.l, priced: true, shared: true, ..Variant::default() }));
+    }
     // A pool, or one the data has no lines for: its base's numbers, and what every version has.
     if variants.is_empty() && let Some(b) = base {
         let m = info.as_ref().and_then(|i| woke_net::related::made::shown_mods(g.data(), tips, i)).unwrap_or_default();
-        variants.push(Variant { base: b.into(), implicits: m.implicits, explicits: m.explicits, priced: true, ..Variant::default() });
+        variants.push(Variant { base: b.into(), implicits: m.implicits, explicits: m.explicits, priced: true, shared: true, ..Variant::default() });
     }
     let foul_name = format!("Foulborn {name}");
     let stock = g.stock();
@@ -194,6 +200,14 @@ fn unique_of(g: &Given, tips: &Tips, name: &str, e: &Entry, corrupted: Corrupted
     if variants.is_empty() && kinds.is_empty() && vestigial.is_empty() { return None }
     let foul_range = if kinds.is_empty() { None } else { prices.first().map(|p| (p.low(), p.high())) };
     Some(Unique { name: name.into(), variants, foulborn: kinds, foul_range, vestigial, dust: own.and_then(|u| u.disenchant_value).and_then(dust), covered: vec![] })
+}
+/// The Foulborn copy of it, a version for each kind.
+fn as_foul(tips: &Tips, u: Unique) -> Unique {
+    let name = format!("Foulborn {}", u.name);
+    let Some(t) = tips.uniques.get(&name).filter(|t| !t.v.is_empty()) else { return u };
+    let all = |l: &String| t.v.iter().all(|r| r.i.contains(l) || r.e.contains(l));
+    let variants = t.v.iter().map(|r| Variant { name: r.n.clone(), implicits: r.i.clone(), explicits: r.e.clone(), own: r.i.iter().chain(&r.e).filter(|l| !all(l)).cloned().collect(), base: t.b.clone(), level: r.l, foul: r.m.clone(), priced: true, shared: false }).collect();
+    Unique { name, variants, ..u }
 }
 /// poe.ninja adds the base to some variants: "4 Flasks, Heavy Belt" is our "4 Flasks".
 pub fn is_variant(sold: &str, name: &str) -> bool { sold == name || sold.strip_prefix(name).is_some_and(|r| r.starts_with(", ")) }
@@ -222,7 +236,7 @@ fn unique2_of(g: &Given, tips: &Tips, name: &str) -> Option<Unique> {
         let mut implicits: Vec<String> = lines(|v| &v.implicit).iter().map(|l| varies(l)).collect();
         // On a base with no version of its own it has that base's own lines, if it had its first base's.
         if i > 0 && on.is_empty() && first.as_ref().is_some_and(|f| *f == implicits) { implicits = implicits_of(&b) }
-        Variant { name: many.then(|| b.clone()), implicits, explicits: lines(|v| &v.explicit), own: vec![], base: b, level: u.and_then(|u| u.level), priced: true }
+        Variant { name: many.then(|| b.clone()), implicits, explicits: lines(|v| &v.explicit), base: b, priced: true, ..Variant::default() }
     }).collect();
     let all: Vec<Vec<String>> = variants.iter().map(|v| [&v.implicits[..], &v.explicits[..]].concat()).collect();
     for (v, own) in variants.iter_mut().zip(&all) { v.own = own.iter().filter(|l| !all.iter().all(|a| a.contains(l))).cloned().collect() }

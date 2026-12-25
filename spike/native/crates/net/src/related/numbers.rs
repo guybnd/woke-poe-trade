@@ -55,7 +55,7 @@ fn keys(of: &str) -> &'static [Key] {
         "Armour and Energy Shield" => &[Armour, Shield],
         "Evasion and Energy Shield" | "Evasion Rating and Energy Shield" => &[Evasion, Shield],
         "Armour, Evasion and Energy Shield" => &[Armour, Evasion, Shield],
-        "Ward" => &[Ward],
+        "Ward" | "Runic Ward" | "maximum Runic Ward" => &[Ward],
         "Physical Damage" => &[Physical],
         "Attack Speed" => &[Speed],
         "Critical Strike Chance" | "Critical Hit Chance" => &[Crit],
@@ -76,7 +76,7 @@ pub fn numbers(base: &Base, mods: &[String], level: Option<f64>, poe2: bool) -> 
     let weapon = base.attacks > 0.;
     for m in mods.iter().map(|m| plain_line(m)) {
         let m = m.trim();
-        if let Some(c) = re!(r"^Adds (\([\d.]+-[\d.]+\)|[\d.]+) to (\([\d.]+-[\d.]+\)|[\d.]+) (\w+) Damage$").captures(m) {
+        if let Some(c) = re!(r"^Adds (\([\d.]+-[\d.]+\)|[\d.]+) to (\([\d.]+-[\d.]+\)|[\d.]+) (\w+) [Dd]amage$").captures(m) {
             let hit = [range(&c[1]), range(&c[2])];
             if &c[3] == "Physical" {
                 add(&mut hits[0], hit[0]);
@@ -117,7 +117,7 @@ pub fn numbers(base: &Base, mods: &[String], level: Option<f64>, poe2: bool) -> 
     // Flat defences are the item's own on armour alone: on a ring they are the player's.
     let armour = [base.armour, base.evasion, base.shield, base.ward];
     if armour.iter().any(Option::is_some) {
-        for (i, name) in ["Armour", "Evasion Rating", "Energy Shield", "Ward"].into_iter().enumerate() {
+        for (i, name) in ["Armour", "Evasion Rating", "Energy Shield", if poe2 { "Runic Ward" } else { "Ward" }].into_iter().enumerate() {
             let key = [Key::Armour, Key::Evasion, Key::Shield, Key::Ward][i];
             if none.contains(&key) || armour[i].is_none() && flat[i] == [0.; 2] { continue }
             let mut all = armour[i].unwrap_or_default();
@@ -158,6 +158,29 @@ pub fn numbers(base: &Base, mods: &[String], level: Option<f64>, poe2: bool) -> 
     out
 }
 
+impl Numbers {
+    /// Only what is so whichever of `all` it is.
+    pub fn agreed(all: Vec<Numbers>) -> Numbers {
+        let mut all = all.into_iter();
+        let mut out = all.next().unwrap_or_default();
+        for n in all { out.properties.retain(|p| n.properties.contains(p)); out.requirements.retain(|p| n.requirements.contains(p)) }
+        out
+    }
+    /// The same item on each copy of its base: "102 or 186".
+    pub fn either(all: Vec<Numbers>) -> Numbers {
+        let mut all = all.into_iter();
+        let mut out = all.next().unwrap_or_default();
+        for n in all {
+            for p in n.properties {
+                let Some(had) = out.properties.iter_mut().find(|h| h["name"] == p["name"]) else { out.properties.push(p); continue };
+                let (Some(a), Some(b)) = (had["values"][0][0].as_str(), p["values"][0][0].as_str()) else { continue };
+                if !a.split(" or ").any(|x| x == b) { had["values"][0][0] = format!("{a} or {b}").into() }
+            }
+        }
+        out
+    }
+}
+
 /// What a line of an item says it gives: "Trigger Level 20 Spectral Spirits when Equipped".
 #[derive(Debug, PartialEq)]
 pub struct Gives<'a> { /** The least and most level. */ pub level: Option<(u32, u32)>, /** From the skill's name on. */ pub rest: &'a str, /** It's a support. */ pub supports: bool }
@@ -195,6 +218,15 @@ mod tests {
         assert_eq!(said(&numbers(&sword, &mods, None, false)), ["Physical Damage: (310-341) to (645-710)*", "Critical Strike Chance: 5.00%", "Attacks per Second: (1.42-1.46)*", "Level 67", "Str 113", "Dex 113"]);
         let two = numbers(&sword, &lines(&["No Physical Damage", "Adds (10-20) to 30 Fire Damage", "+1.5% to Critical Strike Chance", "20% reduced Attack Speed", "Adds 1 to 2 Fire Damage to Spells"]), None, false);
         assert_eq!(said(&two)[..3], ["Fire Damage: (10-20) to 30*", "Critical Strike Chance: 6.50%*", "Attacks per Second: 1.08*"]);
+    }
+    #[test]
+    fn several_that_it_may_be() {
+        let of = |armour: f64, mods: &[&str]| numbers(&Base { armour: Some([armour; 2]), level: 5., ..Base::default() }, &lines(mods), None, true);
+        assert_eq!(said(&Numbers::agreed(vec![of(10., &["100% increased Armour"]), of(10., &["50% increased Armour"])])), ["Level 5"]);
+        assert_eq!(said(&Numbers::either(vec![of(10., &[]), of(20., &[]), of(20., &[])])), ["Armour: 10 or 20", "Level 5"]);
+        assert_eq!(said(&of(10., &["+(30-40) to maximum Runic Ward"])), ["Armour: 10", "Runic Ward: (30-40)*", "Level 5"]);
+        let staff = Base { physical: Some([1., 2.]), attacks: 1., ..Base::default() };
+        assert_eq!(said(&numbers(&staff, &lines(&["Adds (73-157) to (271-367) Chaos damage"]), None, true))[1], "Chaos Damage: (73-157) to (271-367)*");
     }
     #[test]
     fn a_line_says_which_skill() {

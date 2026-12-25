@@ -179,7 +179,7 @@ impl NameTip {
         if self.name.starts_with("Foulborn ") && let Some((m, own)) = tips.uniques.get(&self.name).and_then(|t| foul_mods(t, kind)) {
             return Some(bare(&self.data, &foul_json(&self.name, &m, &own, kind), window, cx));
         }
-        let m = shown_mods(&self.data, tips, info)?;
+        let m = shown_mods(&self.data, tips, info).or_else(|| (!name_facts::pool(tips, &self.name).is_empty()).then(Default::default))?;
         let base = info.unique.as_ref().map_or("", |u| &u.base);
         Some(bare(&self.data, &unique_json(&self.name, base, &m, None), window, cx))
     }

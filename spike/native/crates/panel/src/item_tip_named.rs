@@ -283,10 +283,12 @@ pub(super) fn skill_by_name(g: &super::Granted, window: &mut Window, cx: &mut Ap
     Some(cx.new(|_| view).into())
 }
 /// A PoE 1 gem's in its place among other things. `version`: poe.ninja's word for it.
-pub(super) fn gem_here(name: &str, version: &str, wide: f32, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+pub(super) fn gem_here(name: &str, version: Option<&str>, wide: f32, window: &mut Window, cx: &mut App) -> Option<AnyView> {
     let look = look_of(name)?;
-    let of = Version { key: version.into(), note: "" };
-    let quality = self::version(version).1;
+    // With no price to go by: 20/20, or as high as it goes.
+    let most = || TEXTS.get()?.gems.as_ref()?.get::<Gem>(name)?.lv.keys().next_back().copied();
+    let of = Version { key: version.map_or_else(|| format!("{}/20", most().unwrap_or(20).min(20)), String::from), note: "" };
+    let quality = self::version(&of.key).1;
     let mut all = sections(name, &look, Some(&of), None)?;
     if quality == 0 && let Some(more) = at_twenty(name, &look) { all.push(more) }
     let (head, blocks) = laid(name, &look, all, wide, window);

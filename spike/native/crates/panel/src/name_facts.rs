@@ -117,18 +117,17 @@ fn base(name: &str) -> Vec<Group> {
     out
 }
 
-/// The same as numbers a unique's own mods work on, and its class where the game says it.
-pub(crate) fn numbers_of(data: &GameData, name: &str) -> (Numbers, Option<String>) {
+/// The same as numbers a unique's own mods work on, one for each copy with other defences, and its class where the game says it.
+pub(crate) fn numbers_of(data: &GameData, name: &str) -> (Vec<Numbers>, Option<String>) {
     let copies = data.items_by_ref(Namespace::Item, name).unwrap_or_default();
     let class = copies.iter().find_map(|i| i.craftable.as_ref()).map(|c| c.category.as_str().to_string());
     if !data.is_poe2() {
         let Some(b) = BASES.get().and_then(|all| all.get(name)) else { return Default::default() };
         let own = Numbers { armour: b.ar, evasion: b.ev, shield: b.es, ward: b.wd, physical: b.ph, elements: vec![], crit: b.cr / 100., attacks: if b.at > 0. { 1000. / b.at } else { 0. }, level: b.l, needs: [b.s, b.d, b.i] };
-        return (own, class.filter(|_| b.at > 0.));
+        return (vec![own], class.filter(|_| b.at > 0.));
     }
     let Some(b) = BASES2.get() else { return Default::default() };
-    let armour = copies.iter().find_map(|i| i.armour.clone()).unwrap_or_default();
-    let mut own = Numbers { armour: armour.ar, evasion: armour.ev, shield: armour.es, ward: armour.ward, ..Numbers::default() };
+    let mut own = Numbers::default();
     if let Some(Weapon2(lo, hi, attack, crit, ele)) = b.weapons.get(name) {
         own.physical = (*hi > 0.).then_some([*lo, *hi]);
         own.elements = ele.iter().map(|(kind, r)| (format!("{}{}", kind[..1].to_uppercase(), &kind[1..]), *r)).collect();
@@ -137,7 +136,13 @@ pub(crate) fn numbers_of(data: &GameData, name: &str) -> (Numbers, Option<String
     }
     let [level, s, d, i] = b.reqs.get(name).copied().unwrap_or_default();
     (own.level, own.needs) = (level, [s, d, i]);
-    (own, class)
+    let mut all: Vec<Numbers> = vec![];
+    for a in copies.iter().filter_map(|i| i.armour.as_ref()) {
+        let one = Numbers { armour: a.ar, evasion: a.ev, shield: a.es, ward: a.ward, ..own.clone() };
+        if !all.contains(&one) { all.push(one) }
+    }
+    if all.is_empty() { all.push(own) }
+    (all, class)
 }
 /// The lines a PoE 2 base has by itself.
 pub(crate) fn implicits2(name: &str) -> Vec<String> { BASES2.get().and_then(|b| b.implicits.get(name)).cloned().unwrap_or_default() }
@@ -150,6 +155,12 @@ pub(crate) fn base_of(data: &GameData, name: &str) -> Vec<Group> {
     let mut out = if !gear || name.ends_with(" Map") { vec![] } else if data.is_poe2() { base2(name, &copies) } else { base(name) };
     out.retain(|g| !g.is_empty());
     out
+}
+/// Some of the lines a unique with a pool of them may have, and how many there are.
+pub(crate) fn pool(tips: &Tips, name: &str) -> Group {
+    const SHOWN: usize = 6;
+    let Some(r) = tips.uniques.get(name).and_then(|t| t.v.first()).filter(|r| r.e.len() > woke_net::related::unique::MOST_EXPLICITS) else { return vec![] };
+    [words(format!("Rolls from {} possible mods, such as:", r.e.len()), DIM)].into_iter().chain(r.e.iter().take(SHOWN).map(|l| words(woke_net::related::unique::plain_line(l), MAGIC))).collect()
 }
 /// A unique's flavour text, line by line.
 pub(crate) fn flavour(data: &GameData, tips: &Tips, name: &str) -> Vec<String> {

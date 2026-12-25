@@ -112,6 +112,11 @@ impl SearchBox {
 
     // ---- the game's own tooltip ----
 
+    /// The version of a gem the side is about: the one picked in the table, else the usual one to buy.
+    fn gem_version(&self, d: &Detail) -> Option<String> {
+        let has = |n: &str| d.lines.iter().find(|l| *l.item.variant == *n);
+        self.variant.as_deref().and_then(has).or_else(|| has("20/20")).or(d.lines.first()).map(|l| l.item.variant.to_string()).filter(|v| !v.is_empty())
+    }
     /// The picked item's tooltip in its place, in the middle.
     pub(crate) fn own_tip(&mut self, e: &Entry, d: &Detail, room: f32, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         use woke_panel::item_tip::{Here, base_in_place, gem_in_place, in_place};
@@ -121,8 +126,7 @@ impl SearchBox {
         let lit = e.mark.as_ref().map(|m| m.line.clone());
         let version = match whose {
             Whose::Unique => d.unique.as_ref().and_then(|u| self.shown(u)).and_then(|v| v.name.clone()),
-            // The one picked in the table, else the usual one to buy.
-            Whose::Gem(_) => { let has = |n: &str| d.lines.iter().map(|l| l.item.variant.to_string()).find(|v| v == n); self.variant.as_deref().and_then(has).or_else(|| has("20/20")).or_else(|| d.lines.first().map(|l| l.item.variant.to_string())) }
+            Whose::Gem(_) => self.gem_version(d),
             Whose::Base(_) => None,
         };
         let key = (e.id.clone(), version.clone(), lit.clone(), wide as u32);
@@ -133,10 +137,10 @@ impl SearchBox {
                     // PoE 2's versions are its bases, whose own line alone differs: nothing to make stand out.
                     let faint = if !self.model.poe2 && u.variants.iter().any(|v| !v.own.is_empty()) { v.implicits.iter().chain(&v.explicits).filter(|l| !v.own.contains(l)).cloned().collect() } else { vec![] };
                     let mods = ModLines { base: v.base.clone(), implicits: v.implicits.clone(), explicits: v.explicits.clone() };
-                    in_place(&data, &Here { name: u.name.clone(), mods, level: v.level, lit, faint }, wide, w, cx)
+                    in_place(&data, &Here { name: u.name.clone(), mods, foul: v.foul.clone(), kind: v.name.clone().filter(|_| !v.foul.is_empty()), level: v.level, exact: !v.shared, lit, faint }, wide, w, cx)
                 }
                 Whose::Base(name) => base_in_place(&data, name, wide, w, cx),
-                Whose::Gem(name) => gem_in_place(name, version.as_deref().unwrap_or("20/20"), wide, w, cx),
+                Whose::Gem(name) => gem_in_place(name, version.as_deref(), wide, w, cx),
             }?;
             self.placed = Some(InPlace { key, view });
         }
@@ -189,7 +193,7 @@ impl SearchBox {
             .children(range.map(|r| says("range", CHANGE, r.label.into(), r))).child(word("24h", CHANGE)).child(word("7d", CHANGE)).child(cell(BUTTONS)));
         let lines = self.lines();
         let versions = d.unique.as_ref().filter(|u| u.variants.len() > 1);
-        let shown = versions.and_then(|u| self.shown(u)).and_then(|v| v.name.clone()).or_else(|| Some(self.placed.as_ref().filter(|p| p.key.0 == d.id && matches!(d.whose, Some(Whose::Gem(_))) && d.lines.len() > 1)?.key.1.clone()?));
+        let shown = versions.and_then(|u| self.shown(u)).and_then(|v| v.name.clone()).or_else(|| self.gem_version(d).filter(|_| matches!(d.whose, Some(Whose::Gem(_))) && d.lines.len() > 1));
         // A click on a row shows that version's tooltip.
         let shows = |sold: &str| match &d.whose {
             Some(Whose::Gem(_)) if d.lines.len() > 1 => Some(sold.to_string()),
