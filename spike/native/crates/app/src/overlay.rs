@@ -2115,7 +2115,8 @@ impl Overlay {
                 let circle = (self.active && self.web.read(cx).settings.circle).then(|| {
                     let (x, y) = ((at.0 - self.rect.x) as f32 / self.scale, (at.1 - self.rect.y) as f32 / self.scale);
                     div().absolute().left(px(x - half)).top(px(y - half)).size(px(CIRCLE * big)).rounded_full().bg(rgba(0xffffff59)).flex().items_center().justify_center()
-                        .shadow(vec![BoxShadow { color: rgba(0x000000ff).into(), offset: point(px(0.), px(1.)), blur_radius: px(3.), spread_radius: px(0.), inset: false }])
+                        // Its shadow as rings outside it: a real one is drawn under all of it, and the item wouldn't show through.
+                        .children([(1., 0x99), (2., 0x59), (3., 0x1f)].map(|(out, dark): (f32, u32)| div().absolute().left(px(-out)).top(px(1. - out)).size(px(CIRCLE * big + 2. * out)).rounded_full().border_1().border_color(rgba(dark))))
                         .child(div().size(px(20. * big)).rounded_full().bg(rgba(0xffffff80)))
                 });
                 // Under a tool's window: a click brings it up.

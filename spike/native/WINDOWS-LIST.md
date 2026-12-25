@@ -4,15 +4,15 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 
 | Group | Rows |
 |---|---|
-| a: needs no Windows test | 4 |
+| a: needs no Windows test | 1 |
 | b: can be scripted | 59 |
 | c: needs a person at the laptop | 7 |
 | d: needs the real game or Guy's sign-in | 11 |
-| proven, still run | 62 |
+| proven, still run | 65 |
 
-**a** (4): First-day prices, PoE 2 filter names, Not needed in native, What's new at each release.
+**a** (1): Not needed in native.
 
-**b** (59): Price check window, League choice, Price check settings, Price check switches, Tooltips by name, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Reload filter, Filter warnings, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info, Undo after Exclude, Tools after a crash.
+**b** (59): Price check window, League choice, Price check settings, Price check switches, Tooltips by name, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Filter warnings, Reload filter, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info, Undo after Exclude, Tools after a crash.
 
 **c** (7): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon.
 
@@ -24,10 +24,10 @@ On the devbox, no Windows.
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| `first-day-prices` | First-day prices | a | PoE 1 | test | none | `crates/loot/tests/compose.rs` (its `day1` cases) builds the whole filter from the built-in first-day list and compares it with today's. The list is compiled into the program, so no Windows file is read. |  | nothing |
-| `poe-2-filter-names` | PoE 2 filter names | a | PoE 2 | test | none | `crates/loot/tests/compose.rs` (PoE 2) compares the whole written filter, names left out included, with today's. Only text is made; no window, key or Windows file. |  | nothing |
+| `first-day-prices` | First-day prices | proven | PoE 1 | test | none | `crates/loot/tests/compose.rs` (its `day1` cases) builds the whole filter from the built-in first-day list and compares it with today's. The list is compiled into the program, so no Windows file is read. |  | nothing |
+| `poe-2-filter-names` | PoE 2 filter names | proven | PoE 2 | test | none | `crates/loot/tests/compose.rs` (PoE 2) compares the whole written filter, names left out included, with today's. Only text is made; no window, key or Windows file. |  | nothing |
 | `not-needed-in-native` | Not needed in native | a | both | test | none | Nothing is built for this row: it lists parts of today's app that exist only because of Electron. There is nothing to run. |  | nothing |
-| `what-s-new-at-each-release` | What's new at each release | a | both | test | none | A test or the packaging compares crates/dock/data with the app's own list of news. |  | nothing |
+| `what-s-new-at-each-release` | What's new at each release | proven | both | test | none | A test or the packaging compares crates/dock/data with the app's own list of news. |  | nothing |
 
 ## Run `check`
 
@@ -37,6 +37,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 |---|---|---|---|---|---|---|---|---|
 | `price-check-window` | Price check window | b | both | script | Copy a rare, press the check key; Escape; press it again; `drag` its title 300 px; Ctrl + P; press Escape and click beside it; Ctrl + P again; Escape. | Log `check: copied … ms, built … ms` each time; `front` is true after the last Escape; pictures: open, moved, still there while pinned, gone at the end; `got` holds only the copy keys. |  | nothing |
 | `price-check-window/corners` | Price check window | b | both | script | Check the same rare at five mouse places: middle, each corner. | Five pictures: the panel is whole on the screen in each. |  | nothing |
+| `price-check-window/circle` | Price check window | b | both | script | With the window's fade made 6 s long, check a rare with the mouse on the game's own picture, wait it out; then turn `Show memorized cursor position` off and check again. | Pictures: the window goes from half seen to whole; a circle lies on the mouse's place with the game showing through it; without the switch there is none. |  | nothing |
 | `price-check-size` | Price check size | proven | both | script | `drag` the panel's edge 200 px wider, Escape, check again, `quit`, start on the same folder, check again. | Pictures: the same width all three times after the drag; `<kept>/window.json` changed. |  | nothing |
 | `league-choice` | League choice | b | both | script | Check a rare, pick another league in the panel's list, `quit`, start on the same folder, check again. | Log `league: <the picked one>` at the pick and at the second start; `<kept>/poe1\|poe2/leagues.json` names it; the picture shows it. |  | nothing |
 | `league-list` | League list | proven | both | script | Open the league list in the panel. | Picture: the leagues of `testing/fixtures/http/…/leagues` for that game and not the other's; no log line starting `leagues:`. |  | nothing |
@@ -313,6 +314,7 @@ One short session of Guy's, signed in, with the real game: about 20 minutes a ga
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
+| `filter-warnings/older` | Filter warnings | b | both | script | Out in a map press the stricter key, look at the filter icon's card, press Reload now; then change an item on its card and press Save on the card's warning. | The card has Reload now until it's pressed, and the line is typed once then; the item's card warns until Save, and the line is typed once more. |  | a build with 95f0f447d |
 | `filter-in-the-game-folder` | Filter in the game folder | proven | both | script | Save in the editor. | The filter is in the made-up `My Games` folder, whole. What lay there before is in `<kept>/filters-before/poe1\|poe2/`, the same to the byte, and still is after a second save; the clock in the editor's foot puts it back. |  | a build with 95f0f447d; a build with 053603b70 |
 | `reload-filter` | Reload filter | b | both | script | Press the reload key. | `got`: the game's reload line once. |  | a build with 95f0f447d; a build with 053603b70 |
 | `filter-warnings` | Filter warnings | b | both | script | Change the filter's file from outside; pick another filter in the made-up game settings. | Picture of each warning on the dock's icon. |  | a build with 95f0f447d; a build with 053603b70 |
