@@ -324,21 +324,25 @@ impl Stash {
             let reply = r.site.ask_account()?;
             self.limiter.lock().anyway().update(reply.status, &reply.headers, r.site.now());
             let said = read_account(reply.status, &reply.body);
+            // The lock a sign-out needs too: it can't come between.
+            let one = r.saving.lock().anyway();
             {
                 let mut st = self.state.lock().anyway();
                 if st.sign_outs != sign_outs {
                     return Err(stop("signed-out", SIGNED_OUT));
                 }
-                // Under the lock a sign-out needs too: it can't come between.
                 if let Account::In(name) = &said {
                     st.account = Some(name.clone());
                 }
             }
-            if let Account::In(name) = said {
+            if let Account::In(name) = &said {
                 self.set(r, |s| {
                     s.account = Some(name.clone());
                     s.error = s.error.take().filter(|e| e.kind != "signed-out");
                 });
+            }
+            drop(one);
+            if let Account::In(name) = said {
                 account = Some(name);
             } else if self.state.lock().anyway().fallback.is_none() && r.login.is_good() {
                 // The site was busy, and never said it is over.
@@ -464,6 +468,8 @@ impl Stash {
             // Should they have signed in again while the file was written.
             r.login.tell_again();
         }
+        // A sign-out comes before this or after it, or its error would go.
+        let _one = r.saving.lock().anyway();
         let account = self.account();
         let stale = run.stale();
         self.set(r, |s| {
