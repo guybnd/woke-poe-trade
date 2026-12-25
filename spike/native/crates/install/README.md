@@ -174,6 +174,8 @@ Microsoft signed it, and runs it for this user. The app can ask again:
   `examples/fake-today.rs`, that has its own names in `packaging/move.json`: data on the made-up PC, the
   updater's folder `woke-native-test-updater`, the entry `woke-native-test-today`. The lock takes no other.
   It shows what this app does on real Windows; what today's own updater does is tried in Wine, above.
+  In Wine a whole run can end a program just as its box opens (`X Error ... X_UnmapWindow` in the output): that is
+  Wine's display, and the step fails. Run the part alone then.
 - `packaging/check.ps1` only reads and needs none of these programs: `names` lists every name, folder and
   entry of the test and says STOP when one is there or is a real one; `before` and `after` write down today's
   app (its folder as Windows' list has it), its data, updater, entries, shortcuts and pins, the sign-in and

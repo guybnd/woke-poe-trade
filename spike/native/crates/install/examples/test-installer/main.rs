@@ -335,7 +335,12 @@ mod it {
         let state = || app.ask(json!({ "op": "updater" }), 5).unwrap_or_default();
         let here_now = until(240, || state()["state"] == "update-downloaded");
         let (took, sent, whole) = (t.elapsed().as_secs_f32(), feed.sent.load(Relaxed), std::fs::metadata(from.join(NEW).join(format!("woke-{NEW}.pack"))).map_or(0, |m| m.len()));
-        check(PLAN[5].0, 0, PLAN[5].2, here_now && sent < whole / 2, &format!("{sent} of {whole} bytes in {took:.1} s; {}", state()));
+        // What differs from the version before, as both lists have it, and a tenth for asking.
+        let list = |v: &str| -> Value { std::fs::read(from.join(v).join("native.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default() };
+        let (had, new) = (list(OLD), list(NEW));
+        let had: std::collections::HashSet<&str> = had["files"].as_array().into_iter().flatten().filter_map(|f| f["sha256"].as_str()).collect();
+        let other: u64 = new["files"].as_array().into_iter().flatten().filter(|f| !f["sha256"].as_str().is_some_and(|s| had.contains(s))).filter_map(|f| f["packed"].as_u64()).sum();
+        check(PLAN[5].0, 0, PLAN[5].2, here_now && other > 0 && sent < other + other / 10 && sent < whole, &format!("{sent} bytes in {took:.1} s, of which {other} differ from the version before; all of it is {whole}; {}", state()));
         if !here_now { return Err("the update didn't come".into()) }
         let (had, id) = app.up().last().cloned().unwrap();
         for game in [2u8, 1] {
