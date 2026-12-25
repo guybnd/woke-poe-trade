@@ -260,6 +260,8 @@ pub struct Overlay {
     pinned: bool,
     /// Unpinned by a click while you play: it goes once the mouse leaves it.
     leaves: bool,
+    /// A window that has the overlay to itself is up, so the check is out of sight.
+    covered: bool,
     /// The overlay was asked to open for a box on the pinned window.
     boxed: bool,
     /// The mouse is on the pinned window.
@@ -437,7 +439,7 @@ impl Overlay {
                 self.playing(cx);
                 if game { self.on_screen() }
                 if game { self.greet(window, cx) }
-                if game { self.web.read(cx).show_trade(false) } else if overlay && self.open.is_some() { self.web.read(cx).show_trade(true) }
+                if game { self.web.read(cx).show_trade(false) } else if overlay && self.open.is_some() { self.web.read(cx).show_trade(self.by_itself(cx).is_none()) }
                 self.see_tools(window.viewport_size(), cx);
                 cx.notify();
             }
@@ -854,7 +856,7 @@ impl Overlay {
     }
     /// A tool's own key: over the game it opens, and shuts again.
     fn toggle_tool(&mut self, id: i64, cx: &mut Context<Self>) {
-        let open = self.active && self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| w["wmWants"] == "show");
+        let open = self.active && self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| w["wmWants"] == "show") && self.by_itself(cx).is_none();
         if open { self.tools.update(cx, |t, cx| t.set(id, false, cx)) } else { self.open_page_tool(id, cx) }
         if !open { platform::send(Cmd::OpenOverlay) }
     }
@@ -1345,7 +1347,7 @@ impl Overlay {
 
     /// A menu or list open over the check goes before the check itself.
     fn check_back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(Open { shown: Shown::Window(c), .. }) = self.open.as_ref().filter(|_| !self.hidden && self.windows.read(cx).alone().is_none()) else { return false };
+        let Some(Open { shown: Shown::Window(c), .. }) = self.open.as_ref().filter(|_| !self.hidden && self.by_itself(cx).is_none()) else { return false };
         c.view.back_out(w, cx)
     }
 
@@ -1880,7 +1882,7 @@ impl Overlay {
     }
     /// Closed by the player: the game gets the keyboard back.
     fn shut_side_menu(&mut self, cx: &mut Context<Self>) -> bool {
-        let side = match self.open.as_ref().map(|o| &o.shown) { Some(Shown::Window(c)) => c.side.clone(), Some(Shown::Card { side, .. }) => Some(side.clone()), _ => None };
+        let side = match self.open.as_ref().filter(|_| self.by_itself(cx).is_none()).map(|o| &o.shown) { Some(Shown::Window(c)) => c.side.clone(), Some(Shown::Card { side, .. }) => Some(side.clone()), _ => None };
         side.is_some_and(|s| s.update(cx, |s, cx| s.shut_menu(cx)))
     }
     #[track_caller]
@@ -2012,7 +2014,7 @@ impl Render for Overlay {
                 if own && this.held_key.replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1)) { this.say("the overlay's own key came as one still held, so it does nothing".into()) }
                 // The hotkeys are the game's, off while the overlay has the keyboard: its button names this one.
                 let pin = this.pin_key().is_some_and(|k| keys::key_id(&k) == pressed.to_lowercase());
-                if pin && matches!(&this.open, Some(Open { shown: Shown::Window(_), .. })) && !this.hidden {
+                if pin && matches!(&this.open, Some(Open { shown: Shown::Window(_), .. })) && !this.hidden && this.by_itself(cx).is_none() {
                     cx.stop_propagation();
                     if !e.is_held { this.pin_pressed(w, cx) }
                     return
@@ -2024,7 +2026,7 @@ impl Render for Overlay {
                 let plain = !e.is_held && !e.keystroke.modifiers.modified();
                 if plain && matches!(e.keystroke.key.as_str(), "space" | "enter") && matches!(&this.open, Some(Open { shown: Shown::Card { .. }, .. })) { this.live(true, w, cx) }
                 // Enter searches wherever the keyboard is in the window; a box or a menu takes its own.
-                if plain && e.keystroke.key == "enter" && let Some(Open { shown: Shown::Window(Checked { view: View::Check(panel), .. }), .. }) = &this.open {
+                if plain && e.keystroke.key == "enter" && this.by_itself(cx).is_none() && let Some(Open { shown: Shown::Window(Checked { view: View::Check(panel), .. }), .. }) = &this.open {
                     panel.clone().update(cx, |p, cx| if p.can_search() { p.submit(cx) });
                 }
             })).on_modifiers_changed(cx.listener(|this, e: &ModifiersChangedEvent, w, cx| {
@@ -2219,7 +2221,7 @@ pub fn run(args: &[String]) {
                 keys: cx.focus_handle(),
                 pinned: false,
                 peek: false,
-                leaves: false,
+                leaves: false, covered: false,
                 boxed: false,
                 hovered: false,
                 rest: Default::default(),

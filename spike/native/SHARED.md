@@ -149,6 +149,7 @@ impl Body for TradesWindow {
 - **`const ALONE: bool = true`** is for a card that is looked at and gone (the map check): while it's open
   no other tool is drawn, nor covers anything, neither the loot filter nor a pinned check nor a page's
   window, and opening any other tool shuts it. The others aren't shut; `shown` tells them.
+  It has no minimize button.
 - **The gear** goes to the tool's page in Settings. A tool whose window had none
   (`readonly` in its Widget.vue) says `const SETTINGS: bool = false`. The "?" is always
   there: `Head::keys` are the lines in it.

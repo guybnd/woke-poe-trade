@@ -177,7 +177,7 @@ impl Frame {
     /// To its title bar alone, or back.
     pub(crate) fn small(&mut self, small: bool, cx: &mut Context<Self>) {
         let s = self.screen;
-        if self.kept.small.is_some() == small { return }
+        if self.kept.small.is_some() == small || small && !self.body.shrinks() { return }
         let at = start_of(self.drawn.get());
         // Not drawn yet: it stands where it is kept.
         let at = if at.width > 0. { at } else { let (w, h, most) = self.size(s, zoom_of(s)); standing(self.kept.anchor, (w, h.unwrap_or(most)), s) };
@@ -244,13 +244,12 @@ impl Frame {
     }
     fn menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let (me, small, sized, choosing) = (cx.entity(), self.kept.small.is_some(), (if self.beside.is_some() { self.kept.beside } else { self.kept.size }) != (None, None), self.choosing);
-        let (inner, gear) = (self.popups.clone(), self.body.has_settings());
+        let (inner, gear, shrinks) = (self.popups.clone(), self.body.has_settings(), small || self.body.shrinks());
         self.popups.update(cx, |p, cx| p.show("window-menu", at, cx, move |_, _| {
             let tell = |f: fn(&mut Frame, &mut Context<Frame>)| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut App| me.update(cx, |it, cx| f(it, cx))) };
-            let mut all = vec![
-                if small { item("Restore window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into(),
-                item("Hide window", tell(|_, cx| cx.emit(FrameEvent::Shut { undo: true }))).sign('\u{f00d}').into(),
-            ];
+            let mut all = vec![];
+            if shrinks { all.push(if small { item("Restore window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into()) }
+            all.push(item("Hide window", tell(|_, cx| cx.emit(FrameEvent::Shut { undo: true }))).sign('\u{f00d}').into());
             if gear { all.push(item("Edit", tell(|_, cx| cx.emit(FrameEvent::Settings))).sign('\u{f013}').into()) }
             if !small { all.push(item(if choosing { "Done choosing anchor" } else { "Choose anchor corner" }, tell(|f, cx| { f.choosing = !f.choosing; cx.notify() })).sign('\u{f13d}').into()) }
             if sized && !small { all.push(item("Reset size", tell(|f, cx| f.own_size(cx))).sign('\u{f0e2}').into()) }
@@ -274,7 +273,14 @@ impl Frame {
             field.update(cx, Field::select_all_text);
             return cx.stop_propagation()
         }
-        if self.body.clone().key(e, w, cx) { cx.stop_propagation() }
+        // Enter and Space are the button's that has the keyboard: gpui clicks it when the key comes up.
+        let on_button = !focus.is_focused(w) && focus.contains_focused(w, cx);
+        if on_button && plain && matches!(k.key.as_str(), "enter" | "space") { return }
+        if self.body.clone().key(e, w, cx) {
+            // From the header just clicked into the rows: Enter is the row's from here.
+            if on_button && matches!(k.key.as_str(), "up" | "down") { w.focus(&focus, cx) }
+            cx.stop_propagation()
+        }
     }
 
     // ---- drawing ----
@@ -287,7 +293,7 @@ impl Frame {
         let gear = !small && self.body.has_settings();
         let ends = div().flex().flex_none().items_center().gap(px(6.))
             .children(gear.then(|| div().placed("settings").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f013}', XS)).tooltip(tip("Edit")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Settings)))))
-            .child(div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx))))
+            .children((small || self.body.shrinks()).then(|| div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx)))))
             .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Shut { undo: false }))));
         let (clear, measure) = measured("ends", 60., w, cx);
         let wide = text_width(&words, LABEL, f32::from(LG) * gpui::text_scale(), w);

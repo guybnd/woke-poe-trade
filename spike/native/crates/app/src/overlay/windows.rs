@@ -40,12 +40,24 @@ impl Overlay {
     /// They are drawn: not under Settings, nor under anything else of the page that has the overlay to itself.
     pub(super) fn windows_seen(&self) -> bool { self.active && !self.hidden && !self.settings.borrow().widgets().iter().any(alone) }
 
+    /// The window that has the overlay to itself now (`Body::ALONE`): all else is out of sight.
+    pub(super) fn by_itself(&self, cx: &App) -> Option<i64> { self.windows.read(cx).alone().filter(|_| self.windows_seen()) }
+    /// A check out of sight feels no mouse, and the trade site beside it goes with it.
+    fn cover_check(&mut self, cx: &mut Context<Self>) {
+        let alone = self.by_itself(cx);
+        self.dock.update(cx, |d, _| d.alone = alone);
+        let covered = alone.is_some();
+        if std::mem::replace(&mut self.covered, covered) == covered || self.open.is_none() { return }
+        if covered { self.hovered = false; self.rest.mouse(false); }
+        self.feel();
+        if self.active { self.web.read(cx).show_trade(!covered) }
+    }
     /// The lowest first, without what is out of sight for a window that is alone (`Body::ALONE`).
     pub(super) fn layers_drawn(&self, cx: &App) -> Vec<Layer> {
-        let alone = self.windows.read(cx).alone();
+        let alone = self.by_itself(cx);
         self.layers.from_below().filter(|l| alone.is_none_or(|id| *l == Layer::Tool(id))).collect()
     }
-    pub(super) fn loot_seen(&self, cx: &App) -> bool { self.loot_up.is_some() && !self.hidden && self.windows.read(cx).alone().is_none() }
+    pub(super) fn loot_seen(&self, cx: &App) -> bool { self.loot_up.is_some() && !self.hidden && self.by_itself(cx).is_none() }
     /// Something else is opened: one that is alone goes for it. `but`: that one is asked for itself.
     pub(super) fn shut_alone(&mut self, but: Option<i64>, cx: &mut Context<Self>) { while let Some(id) = self.windows.read(cx).alone().filter(|id| Some(*id) != but) { self.shut_own(id, cx) } }
     /// A tool's window on the page, asked for.
@@ -112,7 +124,7 @@ impl Overlay {
     }
     /// Its own key: over the game it opens, and shuts again.
     pub(super) fn toggle_own(&mut self, id: i64, kind: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.active && self.windows.read(cx).is_open(id) { return self.shut_own(id, cx) }
+        if self.active && self.windows.read(cx).is_drawn(id) { return self.shut_own(id, cx) }
         if !self.active { self.settings.borrow_mut().key_known(kind); }
         self.open_own(id, &Value::Null, window, cx);
         platform::send(Cmd::OpenOverlay);
@@ -138,6 +150,7 @@ impl Overlay {
     }
     /// They came into sight: the one in front has the keyboard, unless something else took it.
     pub(super) fn windows_in_sight(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.cover_check(cx);
         let seen = self.windows_seen();
         if std::mem::replace(&mut self.layers.1, seen) == seen || !seen { return }
         let Some(to) = self.front_focus(cx).filter(|_| window.focused(cx).is_none_or(|f| f == self.keys)) else { return };
