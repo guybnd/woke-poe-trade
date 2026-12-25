@@ -22,12 +22,19 @@ pub struct Progress {
 /// The build in use as the settings have it (active.ts): where, and your progress.
 pub fn build_of(pob: &Value, campaign: &Value, poe2: bool) -> Option<(String, String, Progress)> {
     let rel = pob["activeBuild"].as_str().filter(|r| !r.is_empty())?;
-    let (state, pick) = (if poe2 { &campaign["poe2"]["state"] } else { &campaign["state"] }, &pob["loadouts"][rel]);
-    let text = |v: &Value| v.as_str().map(str::to_owned);
-    // PoE 2's interludes come after act 4.
-    let act = state["act"].as_i64().map(|a| if poe2 && a > 20 { 4 } else { a });
-    let now = Progress { level: state["level"].as_i64(), act, skill_set: text(&pick["skillSet"]), item_set: text(&pick["itemSet"]), quest_points: state["questPoints"].as_i64().filter(|_| poe2) };
-    Some((pob["buildsDir"].as_str().unwrap_or("").into(), rel.into(), now))
+    Some((pob["buildsDir"].as_str().unwrap_or("").into(), rel.into(), Progress::with(pob, campaign, poe2, rel)))
+}
+/// The campaign guide's own notes on your character in that game.
+pub fn state_of(campaign: &Value, poe2: bool) -> &Value { if poe2 { &campaign["poe2"]["state"] } else { &campaign["state"] } }
+impl Progress {
+    /// With the sets picked for that build. `pob`: the builds window's settings of that game.
+    pub fn with(pob: &Value, campaign: &Value, poe2: bool, rel: &str) -> Progress {
+        let (state, pick) = (state_of(campaign, poe2), &pob["loadouts"][rel]);
+        let text = |v: &Value| v.as_str().map(str::to_owned);
+        // PoE 2's interludes come after act 4.
+        let act = state["act"].as_i64().map(|a| if poe2 && a > 20 { 4 } else { a });
+        Progress { level: state["level"].as_i64(), act, skill_set: text(&pick["skillSet"]), item_set: text(&pick["itemSet"]), quest_points: state["questPoints"].as_i64().filter(|_| poe2) }
+    }
 }
 /// Your character's real passive points, from a fresh read of it (PoE 1).
 #[derive(Clone)]
@@ -46,9 +53,13 @@ impl Live {
         let who = &read["character"];
         if name.is_empty() || who["name"].as_str() != Some(name) || who["level"].as_i64()? < level? { return None }
         let nodes: Vec<u64> = read["tree"]["nodes"].as_array()?.iter().filter_map(|n| n.as_u64()).collect();
+        Some(Live::spent(&nodes, free))
+    }
+    /// The points of these nodes, which are taken.
+    pub fn spent(nodes: &[u64], free: &Arc<HashSet<u64>>) -> Live {
         // From 65536 up they are a cluster jewel's own.
         let points = { let free = free.clone(); move |ids: &[u64]| ids.iter().filter(|id| **id < 0x10000 && !free.contains(id)).count() as i64 };
-        Some(Live { have: points(&nodes), points: Arc::new(points) })
+        Live { have: points(nodes), points: Arc::new(points) }
     }
 }
 

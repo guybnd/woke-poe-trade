@@ -12,7 +12,7 @@ const MAX_BUILDS: usize = 1000;
 const MAX_DEPTH: usize = 4;
 type Res<T> = Result<T, String>;
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
     /// With forward slashes.
@@ -23,6 +23,13 @@ pub struct Entry {
     pub mtime: f64,
     #[serde(flatten)]
     pub summary: Summary,
+}
+impl Entry {
+    /// Of the answer to "pob-list".
+    pub fn of(v: &serde_json::Value) -> Option<Entry> {
+        let text = |k: &str| v[k].as_str().unwrap_or("").to_string();
+        Some(Entry { rel_path: v["relPath"].as_str()?.into(), name: text("name"), folder: text("folder"), mtime: v["mtime"].as_f64().unwrap_or(0.), summary: Summary::of(v) })
+    }
 }
 
 /// What was read of each file, good while its time stays the same.

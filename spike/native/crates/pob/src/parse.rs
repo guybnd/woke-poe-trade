@@ -30,6 +30,15 @@ pub struct Summary {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub import_hash: Option<String>,
 }
+impl Summary {
+    pub(crate) fn of(v: &serde_json::Value) -> Summary {
+        let text = |k: &str| v[k].as_str().unwrap_or("").to_string();
+        Summary {
+            class_name: text("className"), ascend_class_name: text("ascendClassName"), level: v["level"].as_f64(), main_skill: text("mainSkill"),
+            stats: Stats(STATS.iter().filter_map(|k| Some((*k, v["stats"][*k].as_f64()?))).collect()), import_hash: v["importHash"].as_str().map(Into::into),
+        }
+    }
+}
 #[derive(Debug, Clone, Serialize)]
 pub struct Gem {
     pub name: String,

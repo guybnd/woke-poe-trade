@@ -11,6 +11,7 @@ woke-dock = { path = "../dock" }
 woke-feature = { path = "../feature" }
 woke-net = { path = "../net" }
 woke-pob = { path = "../pob" }
+woke-settings = { path = "../settings" }
 woke-price = { path = "../price" }
 woke-tree = { path = "../tree" }
 woke-ui = { path = "../ui" }
@@ -23,7 +24,6 @@ sha1 = { version = "0.11", default-features = false }
 indexmap = { version = "2", features = ["serde"] }
 
 [dev-dependencies]
-woke-settings = { path = "../settings" }
 flate2 = "1"
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
