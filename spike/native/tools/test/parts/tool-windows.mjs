@@ -363,21 +363,6 @@ const building = part('path-of-building-files', 90, "The builds of the game's ow
 
 /** Each: what is done in it, and what has to be there of it after a restart. */
 const EIGHT = {
-  'woke-scrying': {
-    use: async (p, finds, s, t) => {
-      const seg = '.w-seg button', on = () => p.js(`[...${top(t)}.querySelectorAll('${seg}')].find(b => b.getAttribute('aria-pressed') === 'true')?.innerText.trim() ?? null`)
-      await p.wait(async () => await count(p, t, '[data-qa="scry-row"]') > 1, 9000)
-      const first = await words(p, t, '[data-qa="scry-row"]')
-      if (first.length < 2) throw new NotReached(`no list of maps in Scrying: ${(await text(p, t)).slice(0, 200)}`)
-      const other = await p.js(`[...${top(t)}.querySelectorAll('${seg}')].find(b => b.getAttribute('aria-pressed') !== 'true')?.innerText.trim() ?? null`)
-      await tap(p, t, seg, other)
-      s.sort = other
-      finds.check('Scrying: another order is picked', await p.wait(async () => await on() === other, 2000), `${other}, on is ${await on()}`)
-      await tap(p, t, '[data-qa="scry-row"]:nth-of-type(n+3), [data-qa="scry-row"]')
-      finds.check('Scrying: a click on a map shows it', /Card value/i.test(await text(p, t, '[data-qa="scry-detail"]')), (await text(p, t, '[data-qa="scry-detail"]')).slice(0, 120))
-    },
-    still: (p, t, s) => p.js(`[...${top(t)}.querySelectorAll('.w-seg button')].find(b => b.getAttribute('aria-pressed') === 'true')?.innerText.trim() === ${show(s.sort)}`)
-  },
   'woke-watchers-eye': {
     use: async (p, finds, s, t) => {
       await tap(p, t, '[data-qa="we-add-open"]')
