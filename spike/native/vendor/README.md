@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus thirteen changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus fourteen changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -96,3 +96,8 @@ Apply it after `zoom.patch`.
 The thirteenth is `sheer.patch`: in a part whose colours let more through than usual ("Panel opacity") a box's
 shadow stays outside the box, as with the web, and what is painted can be made fainter (`Window::faded`).
 Apply it after `bars.patch`, whose `floats` it holds as well.
+
+The fourteenth is `keep-scrolled.patch`: `Window::keep_scrolled` names views whose lists stay scrolled while they
+aren't drawn. GPUI forgets a list's offset after one frame without it, unless the view keeps a handle. The tools' windows
+go out of sight under a price check and with the overlay, and come back as they were left; `crates/window/tests/scrolled.rs`
+proves it. Apply it last.

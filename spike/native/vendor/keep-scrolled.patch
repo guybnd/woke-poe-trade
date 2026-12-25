@@ -1,0 +1,100 @@
+diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
+index cc1f97b6c..e597ea9a8 100644
+--- a/spike/native/vendor/gpui/src/elements/div.rs
++++ b/spike/native/vendor/gpui/src/elements/div.rs
+@@ -3816,6 +3816,19 @@ pub struct InteractiveElementState {
+     bar: crate::bars::BarState,
+ }
+ 
++impl InteractiveElementState {
++    /// How far it is scrolled, for one that isn't drawn for a while: a tooltip or a press of before
++    /// doesn't come back with it. None at its top.
++    pub(crate) fn only_scrolled(&self) -> Option<Self> {
++        let offset = self.scroll_offset.as_ref()?;
++        let scrolled = *offset.borrow() != Point::default();
++        scrolled.then(|| Self {
++            scroll_offset: Some(offset.clone()),
++            ..Default::default()
++        })
++    }
++}
++
+ /// Only down: a picture that is dragged about both ways has no bar.
+ fn scrolls_down(style: &Style) -> bool {
+     style.overflow.y == Overflow::Scroll && style.overflow.x != Overflow::Scroll
+diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
+index f41f943c2..156180d9c 100644
+--- a/spike/native/vendor/gpui/src/window.rs
++++ b/spike/native/vendor/gpui/src/window.rs
+@@ -1225,7 +1225,7 @@ impl Frame {
+             .unwrap_or_default()
+     }
+ 
+-    pub(crate) fn finish(&mut self, prev_frame: &mut Self) {
++    pub(crate) fn finish(&mut self, prev_frame: &mut Self, out_of_sight: &[EntityId]) {
+         for element_state_key in &self.accessed_element_states {
+             if let Some((element_state_key, element_state)) =
+                 prev_frame.element_states.remove_entry(element_state_key)
+@@ -1233,6 +1233,23 @@ impl Frame {
+                 self.element_states.insert(element_state_key, element_state);
+             }
+         }
++        // What is left wasn't drawn this time.
++        if !out_of_sight.is_empty() {
++            for (key, state) in prev_frame.element_states.drain() {
++                let kept = |id: &ElementId| matches!(id, ElementId::View(v) if out_of_sight.contains(v));
++                if !key.0.iter().any(kept) || self.element_states.contains_key(&key) {
++                    continue;
++                }
++                let was = state
++                    .inner
++                    .downcast_ref::<Option<crate::InteractiveElementState>>();
++                if let Some(kept) = was.and_then(|s| s.as_ref()?.only_scrolled()) {
++                    let inner = Box::new(Some(kept));
++                    self.element_states
++                        .insert(key, ElementStateBox { inner, ..state });
++                }
++            }
++        }
+ 
+         self.scene.finish();
+     }
+@@ -1572,6 +1589,8 @@ pub struct Window {
+     pub(crate) tooltip_let_go: bool,
+     /// The tooltip on screen takes the mouse wheel: it stays while that turns.
+     pub(crate) tooltip_takes_wheel: bool,
++    /// Views whose lists stay scrolled while they aren't drawn (`keep_scrolled`).
++    out_of_sight: Vec<EntityId>,
+     pub(crate) next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>>,
+     pub(crate) dirty_views: FxHashSet<EntityId>,
+     focus_listeners: SingleSubscriberSet<AnyWindowFocusListener>,
+@@ -2797,6 +2816,7 @@ impl Window {
+             tooltip_bounds: None,
+             tooltip_let_go: false,
+             tooltip_takes_wheel: false,
++            out_of_sight: Vec::new(),
+             dirty_views: FxHashSet::default(),
+             focus_listeners: SingleSubscriberSet::new(),
+             focus_lost_listeners: SingleSubscriberSet::new(),
+@@ -4333,7 +4353,8 @@ impl Window {
+ 
+         self.layout_engine.as_mut().unwrap().clear();
+         self.text_system().finish_frame();
+-        self.next_frame.finish(&mut self.rendered_frame);
++        self.next_frame
++            .finish(&mut self.rendered_frame, &self.out_of_sight);
+ 
+         self.invalidator.set_phase(DrawPhase::Focus);
+         let previous_focus_path = self.rendered_frame.focus_path();
+@@ -4643,6 +4664,11 @@ impl Window {
+         self.tooltip_let_go = true;
+         self.refresh();
+     }
++    /// What was scrolled in these views stays so while they aren't drawn, until the next call. Without it
++    /// a list whose offset nobody keeps is at its top again after one frame out of sight.
++    pub fn keep_scrolled(&mut self, views: Vec<EntityId>) {
++        self.out_of_sight = views;
++    }
+     /// Where the tooltip on screen was last drawn: other programs' windows (a browser in one of ours) make room for it.
+     pub fn tooltip_at(&self) -> Option<Bounds<Pixels>> {
+         self.tooltip_bounds.as_ref().map(|t| t.bounds)

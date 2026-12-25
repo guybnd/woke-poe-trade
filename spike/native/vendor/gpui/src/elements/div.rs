@@ -3816,6 +3816,19 @@ pub struct InteractiveElementState {
     bar: crate::bars::BarState,
 }
 
+impl InteractiveElementState {
+    /// How far it is scrolled, for one that isn't drawn for a while: a tooltip or a press of before
+    /// doesn't come back with it. None at its top.
+    pub(crate) fn only_scrolled(&self) -> Option<Self> {
+        let offset = self.scroll_offset.as_ref()?;
+        let scrolled = *offset.borrow() != Point::default();
+        scrolled.then(|| Self {
+            scroll_offset: Some(offset.clone()),
+            ..Default::default()
+        })
+    }
+}
+
 /// Only down: a picture that is dragged about both ways has no bar.
 fn scrolls_down(style: &Style) -> bool {
     style.overflow.y == Overflow::Scroll && style.overflow.x != Overflow::Scroll
