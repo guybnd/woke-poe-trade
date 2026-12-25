@@ -99,7 +99,7 @@ fn spinner() -> AnyElement {
                 let a = (t + 0.08 + 0.84 * i as f32 / 24.) * std::f32::consts::TAU;
                 mid + point(px(a.sin() * 4.6), px(-a.cos() * 4.6))
             }).collect();
-            super::ninja::stroke(w, &at, 1.5, &[], ACCENT);
+            woke_ui::parts::draw::stroke(w, &at, 1.5, &[], ACCENT);
         }).size_full())
     };
     let place = div().size(px(11.));

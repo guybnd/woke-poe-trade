@@ -2,14 +2,20 @@
 //! given and calls back; none of them knows a tool.
 pub mod bars;
 pub mod bits;
+pub mod blocks;
+pub mod chart;
 pub mod choose;
 pub mod drag;
+pub mod draw;
 pub mod fit;
 pub mod help;
 pub mod in_sight;
+pub mod item;
 pub mod look;
+mod mark_labels;
 pub mod number;
 pub mod popup;
+pub mod price;
 pub mod reach;
 pub mod search;
 pub mod slider;
@@ -18,6 +24,7 @@ pub mod strip;
 pub mod tabs;
 pub mod tick;
 pub mod tiles;
+pub mod zoomable;
 
 use gpui::{App, Window};
 use std::rc::Rc;

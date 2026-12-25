@@ -367,7 +367,8 @@
     for (const el of document.querySelectorAll('#overlay-window > [data-wm-type]')) if (getComputedStyle(el).display !== 'none') out.push(el.dataset.wmType)
     return out
   }
-  // A window the app draws, asked for on the page ("open its rule").
+  // The loot filter's window, asked for on the page ("open its rule"). A tool that is
+  // all the app's is asked for as the page opens it (overlay/window-manager.ts).
   let asked = new Set()
   // One the app opened itself isn't asked for. The page draws nothing at rest, so
   // the first look after it can still see one that has been shut since, and it
@@ -377,7 +378,7 @@
     const now = new Set()
     for (const el of document.querySelectorAll('#overlay-window > [data-wm-type]')) {
       const kind = el.dataset.wmType
-      if (native.includes(kind) && kind !== 'menu' && kind !== 'price-check' && el.style.display !== 'none') now.add(kind)
+      if (kind === 'woke-loot-filter' && native.includes(kind) && el.style.display !== 'none') now.add(kind)
     }
     for (const kind of now) if (!asked.has(kind)) tellApp({ open: kind })
     asked = now

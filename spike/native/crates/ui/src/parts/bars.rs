@@ -11,6 +11,11 @@ pub fn share(v: f64, ink: Rgba, mark: Option<f64>) -> Div {
         .children(mark.map(|m| div().absolute().left(relative(part(m))).top(px(-2.)).bottom(px(-2.)).w(px(1.)).bg(Rgba { a: 0.6, ..FG })))
 }
 
+/// How far along something is, 0 to 1: a thin line that fills with gold.
+pub fn progress(v: f64) -> Div {
+    div().w_full().flex_none().h(px(4.)).rounded(px(2.)).bg(LINE).overflow_hidden().child(div().h_full().w(relative(part(v))).bg(ACCENT))
+}
+
 /// A hairline from the usual, the tick in the middle, to this one: -1 is all
 /// the way left (less than usual), 1 all the way right.
 pub fn pace(by: f64, ink: Rgba) -> Div {

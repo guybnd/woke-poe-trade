@@ -18,3 +18,23 @@ test("nothing writes the overlay's record of which keys are down", () => {
   const said = files.filter(f => fs.readFileSync(f, 'utf8').split('\n').some(line => /SetKeyboardState\w*\s*\(/.test(line.replace(/\/\/.*/, ''))))
   assert.deepEqual(said.map(f => path.relative(NATIVE, f)), [])
 })
+
+// The window's thread keeps its state behind one borrow. Windows calls the mouse hook from within calls of its own
+// (a title asked of a window of ours, for one): with the state borrowed around such a call the app ended, about
+// every other time the overlay opened under a moving mouse.
+test("nothing is asked of Windows, and nothing sent, while the platform's state is borrowed", () => {
+  const text = fs.readFileSync(path.join(NATIVE, 'crates/app/src/platform.rs'), 'utf8').replace(/\/\/.*/g, '').replace('S.with(|s| f(&mut s.borrow_mut()))', '')
+  const pure = ['clock', 'gone', 'ticks', 'parse_keys', 'if', 'match', 'while', 'move'], odd = []
+  let seen = 0
+  for (let at = 0; (at = text.indexOf('with(|s| ', at)) >= 0; at++) {
+    let deep = 0, end = at + 4
+    for (; end < text.length; end++) { if (text[end] === '(') deep++; else if (text[end] === ')' && !--deep) break }
+    const body = text.slice(at + 9, end)
+    seen++
+    // A call by its bare name: a method of the state's own has a dot before it, a maker of a value starts big and is one word.
+    const calls = [...body.matchAll(/(?<![.\w:])([a-z_]\w*|(?:[A-Z][a-z]+){2,}\w*)\(/g)].map(m => m[1]).filter(n => !pure.includes(n))
+    if (calls.length || /\bunsafe\b/.test(body)) odd.push(`${calls.join(', ')} in: ${body.replace(/\s+/g, ' ').slice(0, 120)}`)
+  }
+  assert.ok(seen > 100, `only ${seen} read`)
+  assert.deepEqual(odd, [])
+})

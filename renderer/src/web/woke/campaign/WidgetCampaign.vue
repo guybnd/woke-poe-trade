@@ -344,7 +344,7 @@ function openRuns (target: 'splits' | 'history') {
   const w = timerWidget.value
   if (!w) return
   w.expanded = true
-  requestGoto(w.wmId, target)
+  requestGoto(w, target)
   if (expanded.value) dockRef.value?.togglePin()
   showWithOverlay(wm, w.wmId)
 }

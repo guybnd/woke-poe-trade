@@ -94,7 +94,8 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     const KIND: &'static str;
     fn spec(poe2: bool) -> Spec;
     /// What its entry in the settings starts with, its keys, `anchor` and `wmTitle` too
-    /// (its `widget.ts`): an object. An entry that lacks some of it is given that.
+    /// (its `widget.ts`): an object. An entry that lacks some of it is given that. A tool has one
+    /// entry for both games: what differs by game stands under a key of its own (`poe2`).
     fn first(_poe2: bool) -> Value { Value::Null }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head { Head::default() }
     /// Opened at a place: `{ "tab", "spot", .. }`, with the names of tab-bar/goto-targets.ts.

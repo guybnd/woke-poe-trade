@@ -10,7 +10,7 @@
     <!-- A window fades shut in --w-dur-out instead of popping. Opening keeps each panel's own
          rise (.w-enter), which replays when it shows again. -->
     <Transition v-for="widget of drawn" :key="widget.wmId" name="w-close">
-      <!-- One the native app draws is only a mark here: it tells the app that the page opened it. -->
+      <!-- Nothing of one the native app draws. -->
       <component :is="windowIsNative(widget.wmType) ? 'i' : registry.getWidgetComponent(widget.wmType)"
         v-show="isVisible(widget.wmId)"
         :id="`widget-${widget.wmId}`"
@@ -111,7 +111,8 @@ if (inNativeApp()) {
 configReplaced.add(() => {
   if (inNativeApp()) {
     const before = wereOpen
-    for (const id of openIds()) if (!before.includes(id)) openedOutside(id)
+    // The app's own windows were opened there already.
+    for (const w of wm.widgets.value) if (w.wmWants === 'show' && !before.includes(w.wmId) && !windowIsNative(w.wmType)) openedOutside(w.wmId)
   } else if (front.value.wmType === 'settings') wm.hide(front.value.wmId)
   // Setup for the other game doesn't send this one's hotkeys itself.
   pushHostConfig()
