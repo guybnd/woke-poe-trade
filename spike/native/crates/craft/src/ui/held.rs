@@ -76,7 +76,7 @@ pub fn boxes(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) ->
         let left = totals(u).unwrap_or_else(|| small(if u.s.divine.is_none() { "Working it out…" } else { "No totals a Divine Orb can change." }).into_any_element());
         return pair("craft-sides", w, cx, [
             scrolls("totals", title("Totals after a Divine").into_any_element(), &scroll[0], [left]).into_any_element(),
-            scrolls("rolls", title("Each number in its range").child(small(b.rolls.len().to_string())).into_any_element(), &scroll[1], [div().flex().flex_col().children(roll_rows(&b.rolls)).into_any_element()]).into_any_element(),
+            scrolls("rolls", title("Each number in its range").child(head_note(b.rolls.len().to_string(), SM)).into_any_element(), &scroll[1], [div().flex().flex_col().children(roll_rows(&b.rolls)).into_any_element()]).into_any_element(),
         ]);
     }
     let h = &b.corrupting;
@@ -89,9 +89,9 @@ pub fn boxes(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) ->
         (!rows.is_empty()).then(|| group(false).children(rows).into_any_element())
     }).collect();
     if shown.is_empty() { shown.push(small(if !lists.is_empty() { "Nothing here with this search." } else if has("implicit") { "Which implicits it can give this item isn't in our data." } else if has("sac") { "It has no corruption enchantment to upgrade." } else { "None for this item in our data." }).into_any_element()) }
-    let count = if let [one] = lists[..] { Some(small(each(one))) } else { None };
+    let count = if let [one] = lists[..] { Some(head_note(each(one), SM)) } else { None };
     pair("craft-sides", w, cx, [
-        scrolls("outcomes", title(format!("What {} can do", h.what)).child(small(if h.each == 1. { "always".into() } else { format!("each {}", pct(h.each)) })).child(help("each-why", h.why)).into_any_element(), &scroll[0], [group(false).children(outcomes(u, &h.outcomes, h.badge, None)).into_any_element()]).into_any_element(),
+        scrolls("outcomes", title(format!("What {} can do", h.what)).child(head_note(if h.each == 1. { "always".into() } else { format!("each {}", pct(h.each)) }, SM)).child(help("each-why", h.why)).into_any_element(), &scroll[0], [group(false).children(outcomes(u, &h.outcomes, h.badge, None)).into_any_element()]).into_any_element(),
         scrolls("vaal-list", title(what).children(count).into_any_element(), &scroll[1], shown).into_any_element(),
     ])
 }
