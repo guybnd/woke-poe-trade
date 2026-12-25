@@ -198,6 +198,36 @@ fn a_change_of_games_during_the_first_load_counts() {
     }
 }
 
+/// The file can't be used in this run: the other game's tools come all the same, saved beside it.
+#[test]
+fn a_change_of_games_counts_while_saving_beside_the_file() {
+    let held = "(held)";
+    for (name, file) in [("beside-failed", json!({ "configVersion": 12, "widgets": [] }).to_string()), ("beside-unread", held.to_string())] {
+        let f = Folder::new(name);
+        let at = f.0.join("apt-data/config.json");
+        if file == held { std::fs::create_dir(&at).unwrap(); std::fs::write(at.join("in use"), "").unwrap() } else { f.put("config.json", &file) }
+        let a = f.start(Game::Poe1);
+        a.edit(|v| v["fontSize"] = 21.into());
+        assert_eq!(a.notice(), Some(if file == held { "unreadable" } else { "upgrade-failed" }));
+        a.playing(Game::Poe2);
+        a.store_flushed();
+        let saved = files::parse(&f.get("config.json.tmp").unwrap()).unwrap();
+        for v in [&*a.settings(), &saved] {
+            assert!(v["fontSize"] == 21 && v["widgets"].as_array().unwrap().iter().any(|w| w["wmType"] == "woke-runeshape-scan"), "{name}");
+        }
+        if file == held { assert!(at.join("in use").is_file()) } else { assert_eq!(f.get("config.json").unwrap(), file) }
+    }
+    // One from a newer version isn't changed by this one's steps.
+    let f = Folder::new("beside-newer");
+    let newer = { let mut v = old(); v["configVersion"] = 19.into(); v };
+    f.put("config.json", &newer.to_string());
+    let a = f.start(Game::Poe1);
+    let was = a.settings();
+    a.playing(Game::Poe2);
+    a.store_flushed();
+    assert_eq!((a.settings(), a.notice(), f.get("config.json").unwrap(), f.get("config.json.tmp")), (was, Some("newer"), newer.to_string(), None));
+}
+
 /// An import or a page's whole settings, before anything here has read the file.
 #[test]
 fn settings_that_come_before_the_file_was_read() {
