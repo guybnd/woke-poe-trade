@@ -165,7 +165,8 @@ pub enum Do {
     /// A gem you have, or not.
     Got(String),
     /// Your own notes on it.
-    Notes(String, String),
+    /// `poe2`: of that game's build, also when the other game has started since.
+    Notes { poe2: bool, rel: String, text: String },
     /// Its folder of trade searches.
     Trades(String, Option<String>),
     /// One made for it, and named so.
@@ -236,6 +237,10 @@ pub struct Builds {
     opening: bool,
     /// A character was seen before the list was.
     waits: bool,
+    /// The first look was had: the character of before is no new one, and leaves your pick alone.
+    met: bool,
+    /// Each build's last read: an earlier one that comes late isn't it.
+    asks: (u64, HashMap<String, u64>),
     timeless: Option<Arc<(Value, Value)>>,
     passives: Option<Arc<Passives>>,
     no_passives: Option<String>,
@@ -270,7 +275,7 @@ impl Builds {
     pub fn new(outside: Arc<dyn Outside>) -> Builds {
         Builds {
             outside, poe2: false, tool: Arc::default(), campaign: Value::Null, me: Me::default(), dir: String::new(), entries: vec![], builds: Arc::default(), ids: HashMap::new(), last_id: 0, read: false, loading: false, error: None,
-            picked: None, kept: vec![], unread: HashMap::new(), look: None, in_use: None, opening: false, waits: false, passives: None, no_passives: None, reading_passives: false, free: Arc::default(), gems2: None, needs: None,
+            picked: None, kept: vec![], unread: HashMap::new(), look: None, in_use: None, opening: false, waits: false, met: false, asks: Default::default(), passives: None, no_passives: None, reading_passives: false, free: Arc::default(), gems2: None, needs: None,
             character: Character::default(), live_saved: 0., hint: None, want: (false, false, false), timeless: None, costs: None, asked: 0, importing: false, imported: (0, None), rename: None, trouble: None, others: Others::default(), unit: PriceUnit::default(), rates: Rates::default(), notes: 0, note: None,
         }
     }
@@ -311,11 +316,12 @@ impl Builds {
         if self.active() != active && let Some(rel) = self.active() { self.read_build(&rel, cx) }
         self.work_out(cx);
         if self.me.name != was.name {
-            self.waits = self.entries.is_empty() && !self.me.name.is_empty();
-            if !self.waits { self.follow(cx) }
+            self.waits = self.met && self.entries.is_empty() && !self.me.name.is_empty();
+            if self.met && !self.waits { self.follow(cx) }
             if self.poe2 { self.look_for_import(cx) }
         }
         self.ask_character(false, cx);
+        self.save_live(cx);
         cx.changed();
     }
 
@@ -393,8 +399,12 @@ impl Builds {
 
     fn read_build(&mut self, rel: &str, cx: &mut Cx<Self>) {
         let (rel, poe2) = (rel.to_string(), self.poe2);
+        self.asks.0 += 1;
+        let ask = self.asks.0;
+        self.asks.1.insert(rel.clone(), ask);
         cx.ask_later(Lane::Aside, "pob-xml", self.args(json!({ "relPath": rel })), move |a, f, cx| {
-            if f.poe2 != poe2 { return }
+            if f.poe2 != poe2 || f.asks.1.get(&rel) != Some(&ask) { return }
+            f.asks.1.remove(&rel);
             match answer(a) {
                 Ok(v) => f.has_read(rel, v.as_str().unwrap_or("").into(), cx),
                 Err(e) => {
@@ -465,7 +475,7 @@ impl Builds {
                     f.save_live(cx);
                 }
                 // Tried again with the next build, or by hand.
-                Err(e) => { f.no_passives = Some(e); cx.changed() }
+                Err(e) => { (f.no_passives, f.reading_passives) = (Some(e), false); cx.changed() }
             }
         });
     }
@@ -573,11 +583,8 @@ impl Builds {
         let data = self.outside.data(cx.played().game);
         let price = |i: &_| costs::unique_price(cx.prices(), data.as_ref()?, i);
         let (it, defences) = if self.poe2 {
-            // As picked: the import doesn't say at what level you are.
-            let as_picked = Progress { skill_set: change::picked(self.mine(), &o.rel).skills, item_set: change::picked(self.mine(), &o.rel).gear, ..Progress::default() };
-            let l = woke_pob::in_use::Reader { poe2: true, now: &as_picked, live: None }.loadout(&o.d);
             let import = self.character.import.as_ref().map(|i| &i.d.summary.stats);
-            (compare(&mine, &o.d, &l, nodes, &o.owner(l.tree)), import.and_then(|i| defences::poe2(i, &o.d.summary.stats)).map(Defences::Two))
+            (against_import(&mine, &o, self.mine(), self.passives.as_deref()), import.and_then(|i| defences::poe2(i, &o.d.summary.stats)).map(Defences::Two))
         } else {
             let l = o.loadout();
             if self.needs.is_none() { match Needs::load(&cx.data_root()) { Ok(n) => self.needs = Some(Arc::new(n)), Err(e) => cx.log(&format!("PoB builds: what gems and items ask for: {e}")) } }
@@ -594,9 +601,13 @@ impl Builds {
     fn each<T: Send + 'static>(&mut self, op: &'static str, mut todo: VecDeque<(Value, T)>, stop: bool, mut done: Vec<(T, Value)>, went: fn(&mut Self, &T, &Value, &mut Cx<Self>), end: impl FnOnce(&mut Self, Vec<(T, Value)>, &mut Cx<Self>) + Send + 'static, cx: &mut Cx<Self>) {
         let Some((args, one)) = todo.pop_front() else { return end(self, done, cx) };
         let poe2 = self.poe2;
+        let from = args["relPath"].as_str().unwrap_or("").to_string();
         cx.ask_later(Lane::Files, op, self.args(args), move |a, f, cx| {
-            // The other game has its own folder: what was going on stops there.
-            if f.poe2 != poe2 { return }
+            // The other game has its own folder: what was going on stops there. What did move keeps its settings.
+            if f.poe2 != poe2 {
+                if matches!(op, "pob-rename" | "pob-move") && let Some(to) = answer(a).ok().and_then(|v| Self::went(&from, &v)) { Self::names_follow(poe2, &from, &to, cx) }
+                return
+            }
             match answer(a) {
                 Ok(v) => { went(f, &one, &v, cx); done.push((one, v)) }
                 Err(e) => { f.say(e, None, cx); if stop { todo.clear() } }
@@ -617,14 +628,20 @@ impl Builds {
         }
         for k in &mut self.kept { if k.rel == from { k.rel = to.into() } }
         if self.picked.as_deref() == Some(from) { self.picked = Some(to.into()) }
-        let poe2 = self.poe2;
+        // A read that was under way was of the old name.
+        let lost = self.asks.1.remove(from).is_some();
+        Self::names_follow(self.poe2, from, to, cx);
+        self.look_at_settings(cx);
+        self.put_in_order();
+        if lost { self.read_build(to, cx) }
+        self.work_out(cx);
+    }
+    /// Every setting of that game which names the build.
+    fn names_follow(poe2: bool, from: &str, to: &str, cx: &mut Cx<Self>) {
         cx.change(|s| {
             if let Some(w) = change::tool_mut(s) { change::follow(mine_mut(w, poe2), from, Some(to)); }
             change::move_regexes(s, poe2, from, to);
         });
-        self.look_at_settings(cx);
-        self.put_in_order();
-        self.work_out(cx);
     }
     fn rename_to(&mut self, id: i64, name: String, cx: &mut Cx<Self>) {
         let Some(e) = self.builds.iter().find(|b| b.id == id).map(|b| b.e.clone()).filter(|e| !name.is_empty() && e.name != name) else { return };
@@ -651,9 +668,15 @@ impl Builds {
         let poe2 = self.poe2;
         let inside: Vec<String> = self.entries.iter().filter(|e| paths::is_under(&e.folder, &from)).map(|e| e.rel_path.clone()).collect();
         cx.ask_later(Lane::Files, "pob-move-folder", self.args(json!({ "from": from, "to": asked })), move |a, f, cx| {
-            if f.poe2 != poe2 { return }
-            let to = match answer(a) {
-                Ok(v) => v["to"].as_str().unwrap_or(&asked).to_string(),
+            let went = answer(a).map(|v| v["to"].as_str().unwrap_or(&asked).to_string());
+            if f.poe2 != poe2 {
+                let to = went.as_ref().unwrap_or(&from);
+                cx.change_tool(KIND, |w| { change::relist(mine_mut(w, poe2), &asked, to); });
+                if to != &from { for rel in &inside { Self::names_follow(poe2, rel, &paths::moved(rel, &from, to), cx) } }
+                return
+            }
+            let to = match went {
+                Ok(to) => to,
                 Err(e) => {
                     f.save(cx, |w| change::relist(w, &asked, &from));
                     f.say(e, None, cx);
@@ -745,12 +768,21 @@ impl Builds {
     fn start_game(&mut self, cx: &mut Cx<Self>) {
         self.poe2 = cx.played().poe2();
         self.look_at_settings(cx);
+        self.met = true;
         self.refresh(cx);
         cx.ask_later(Lane::Aside, "personal-flag", Value::Null, |a, f, cx| if let Ok(v) = answer(a) { f.signed(v["on"] == true && v["signedIn"] == true, cx) });
         cx.changed();
     }
     /// The build in use may have been saved since: read again when it's about to matter.
     fn again(&mut self, cx: &mut Cx<Self>) { if let Some(rel) = self.active() { self.read_build(&rel, cx) } }
+}
+
+/// PoE 2's build beside your character, as picked: the import doesn't say at what level you are.
+pub fn against_import(you: &Mine, o: &Open, mine: &Value, p: Option<&Passives>) -> Compared {
+    let pick = change::picked(mine, &o.rel);
+    let as_picked = Progress { skill_set: pick.skills, item_set: pick.gear, ..Progress::default() };
+    let l = woke_pob::in_use::Reader { poe2: true, now: &as_picked, live: None }.loadout(&o.d);
+    compare(you, &o.d, &l, p.map(|p| &p.nodes), &o.owner(l.tree))
 }
 
 impl Feature for Builds {
@@ -779,6 +811,7 @@ impl Feature for Builds {
     fn told(&mut self, topic: &str, data: &Value, cx: &mut Cx<Self>) {
         match topic {
             topics::ITEM => self.again(cx),
+            topics::OVERLAY => if data == true { self.again(cx) },
             topics::CHARACTER => self.heard_character(data, cx),
             topics::DATA => {
                 (self.passives, self.no_passives, self.reading_passives, self.gems2, self.needs) = (None, None, false, None, None);
@@ -832,13 +865,16 @@ impl Feature for Builds {
                 });
                 self.look_at_settings(cx);
             }
-            Do::Notes(rel, text) => { let text = if text.trim().is_empty() { None } else { Some(text) }; self.save(cx, |w| change::set_text(w, "myNotes", &rel, text.as_deref())); }
+            Do::Notes { poe2, rel, text } => {
+                let text = Some(text).filter(|t| !t.trim().is_empty());
+                cx.change_tool(KIND, |w| change::set_text(mine_mut(w, poe2), "myNotes", &rel, text.as_deref()));
+                self.look_at_settings(cx)
+            }
             Do::Trades(rel, folder) => { self.save(cx, |w| change::set_text(w, "tradeFolders", &rel, folder.as_deref())); }
             Do::Set(key, v) => { cx.change_tool(KIND, |w| w[key] = v); self.look_at_settings(cx) }
             Do::Want { costs, character, tree } => {
                 let was = std::mem::replace(&mut self.want, (costs, character, tree));
                 if was == self.want { return }
-                if tree && self.no_passives.is_some() { self.reading_passives = false }
                 if tree { self.load_passives(cx) }
                 if was.0 != costs { self.price(cx) }
                 if was.1 != character { self.compare(cx) }

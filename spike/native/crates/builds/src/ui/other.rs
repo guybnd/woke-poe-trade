@@ -49,7 +49,7 @@ impl BuildsWindow {
     // ---- notes ----
 
     /// What was typed last goes to the settings now.
-    pub(super) fn keep_notes(&mut self) { if let Some((rel, text, _)) = self.typed.take() { self.feature.act(Do::Notes(rel, text)) } }
+    pub(super) fn keep_notes(&mut self) { if let Some((rel, text, _)) = self.typed.take() { self.feature.act(Do::Notes { poe2: self.at.poe2, rel, text }) } }
     pub(super) fn notes(&mut self, s: &Shown, o: &Open, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if self.typed.as_ref().is_some_and(|t| t.0 != o.rel) { self.keep_notes() }
         let now = self.typed.as_ref().map_or_else(|| s.mine()["myNotes"][&o.rel].as_str().unwrap_or("").to_string(), |t| t.1.clone());

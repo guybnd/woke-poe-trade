@@ -210,7 +210,8 @@ fn trees(xml: &str, items: &HashMap<String, Arc<Item>>) -> Vec<Tree> {
         let mut rest = b.body;
         while let Some(at) = rest.find("<WeaponSet") {
             rest = &rest[at + 10..];
-            let Some(set) = rest.bytes().next().filter(u8::is_ascii_digit) else { continue };
+            // PoB writes three.
+            let Some(set) = rest.bytes().next().filter(|b| (b'1'..=b'3').contains(b)) else { continue };
             if rest.as_bytes().get(1).is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_') { continue }
             let Some(end) = rest.find('>') else { break };
             weapon_sets.extend(ids(Attrs::of(&rest[1..end]).get("nodes")).map(|id| (id, set - b'0')));

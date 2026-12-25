@@ -98,17 +98,18 @@ impl OnTree {
         if self.on.as_ref().is_some_and(|o| !o.found) { return }
         if self.on.is_some() { return self.stop(cx) }
         if cx.played().poe2() { return }
-        let (mut both, mut why) = (vec![], None);
+        let (mut both, mut why, mut broken) = (vec![], None, None);
         for w in if self.atlas_first { [Which::Atlas, Which::Build] } else { [Which::Build, Which::Atlas] } {
             if w == Which::Atlas && self.from.atlas.is_none() { continue }
             match self.plan(w) {
                 Ok(p) => both.push((w, p)),
-                Err(No::Broken(e)) => self.say(&e),
+                Err(No::Broken(e)) => broken = Some(e),
                 // About a tool that's off there is nothing to pick.
                 Err(No::Picked(e)) => if w == Which::Build || why.is_none() { why = Some(e) },
             }
         }
-        let last = match both[..] { [] => { if let Some(e) = why { self.none_open(e, cx) } return } [(w, _)] => w.closed(), _ => "Open the passive tree or the atlas tree first (neither found on screen)." };
+        let last = match both[..] { [] => { if let Some(e) = broken.or(why) { self.none_open(e, cx) } return } [(w, _)] => w.closed(), _ => "Open the passive tree or the atlas tree first (neither found on screen)." };
+        if let Some(e) = broken { self.say(&e) }
         self.tries = Tries { left: both.into(), last: Some(last.into()), open: None, key: true };
         self.next(cx)
     }

@@ -148,7 +148,7 @@ fn what_is_shown_of_a_build() {
         r.until("costs", |s| s.costs.as_ref().is_some_and(|c| !c.is_empty()));
         r.act(Do::Want { costs: false, character: false, tree: false });
         r.until("no costs", |s| s.costs.is_none());
-        r.act(Do::Notes("sets.xml".into(), "buy a ring".into()));
+        r.act(Do::Notes { poe2: two(g), rel: "sets.xml".into(), text: "buy a ring".into() });
         r.act(Do::Set("nextFolded", true.into()));
         r.until("notes", |s| s.mine()["myNotes"]["sets.xml"] == "buy a ring" && s.tool["nextFolded"] == true);
     }
@@ -208,7 +208,7 @@ fn the_other_game_has_its_own() {
         std::fs::write(theirs.join("theirs.xml"), &xmls(other)[0]).unwrap();
         let was = r.tool();
         r.all.played(woke_feature::Played::new(other, "Mirage"));
-        let s = r.until("theirs", |s| s.poe2 == two(other) && s.in_use.is_some());
+        let s = r.until("theirs", |s| s.poe2 == two(other) && !s.loading && s.in_use.is_some());
         assert_eq!((rels(&s), s.picked.is_none(), s.active()), (vec!["theirs.xml"], true, Some("theirs.xml")));
         r.act(Do::Pin("theirs.xml".into()));
         r.until("pinned", |s| s.pinned("theirs.xml"));
@@ -217,5 +217,27 @@ fn the_other_game_has_its_own() {
         assert_eq!(now["byGame"][key]["pinned"], json!(["theirs.xml"]));
         now["byGame"][key] = was["byGame"][key].clone();
         assert_eq!(now, was);
+    }
+}
+
+#[test]
+fn your_pick_stays_and_late_notes_find_their_game() {
+    for g in GAMES {
+        // Linked to one, and another was picked: a start or the other game and back is no new character.
+        let r = run("stays", g, &[("a.xml", 0), ("b.xml", 1)], json!({ "activeBuild": "b.xml", "followChars": { "Karui": "a.xml" } }), json!({ "charName": "Karui", "level": 5, "act": 1, "className": "" }));
+        r.until("open", |s| s.in_use.is_some() && s.me.name == "Karui");
+        let other = if two(g) { Game::Poe1 } else { Game::Poe2 };
+        r.all.played(woke_feature::Played::new(other, "Mirage"));
+        r.until("the other game", |s| s.poe2 != two(g) && !s.loading);
+        r.act(Do::Notes { poe2: two(g), rel: "a.xml".into(), text: "typed before".into() });
+        r.all.played(woke_feature::Played::new(g, "Mirage"));
+        let s = r.until("back", |s| s.poe2 == two(g) && !s.loading && s.in_use.is_some());
+        assert_eq!((s.active(), &s.mine()["myNotes"], s.note.is_none()), (Some("b.xml"), &json!({ "a.xml": "typed before" }), true));
+        // Path of Building saved the one in use: the overlay's opening has it read again.
+        let file = r.app.dir.join("builds/b.xml");
+        std::fs::write(&file, std::fs::read_to_string(&file).unwrap().replacen(" level=\"", " level=\"1", 1)).unwrap();
+        let was = s.in_use.as_ref().unwrap().d.summary.level;
+        r.all.told(woke_feature::topics::OVERLAY, &json!(true));
+        r.until("read again", |s| s.in_use.as_ref().is_some_and(|o| o.d.summary.level != was));
     }
 }

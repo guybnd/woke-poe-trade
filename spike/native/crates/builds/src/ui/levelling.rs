@@ -40,7 +40,7 @@ impl BuildsWindow {
             Some(l) => format!("Level {l}{}", s.me.act.filter(|a| *a <= 10).map_or(String::new(), |a| format!(" · Act {a}"))),
             None => "Level unknown: Campaign reads it from Client.txt.".into(),
         };
-        let (listed, lists) = (self.gems.unwrap_or(s.mine()["levelingView"] == "gems"), !o.gems.is_empty());
+        let (listed, lists) = (self.gems.unwrap_or(s.tool["levelingView"] == "gems"), !o.gems.is_empty());
         let (one, two) = if s.poe2 { (("Skills", "Each skill with its supports"), ("Uncut gems", "Every gem by the uncut gem that cuts it: click one once you have it")) }
             else { (("Links", "Each link with its gems"), ("Campaign order", "Every gem where the campaign hands it out: click one once you have it")) };
         let me = cx.weak_entity();
@@ -53,7 +53,7 @@ impl BuildsWindow {
     /// What the build's next stage changes: a line each for the tree, gems and gear.
     fn next(&mut self, s: &Shown, o: &Open, cx: &mut Context<Self>) -> Option<AnyElement> {
         let stage = o.next.title()?.to_string();
-        let folded = s.mine()["nextFolded"] == true;
+        let folded = s.tool["nextFolded"] == true;
         let n = &o.next;
         let count = |t: &[String]| t.len();
         let sum = [

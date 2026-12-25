@@ -39,7 +39,7 @@ impl Yours {
     pub fn ink(&self) -> Rgba { match self { Yours::Lower(_) => WARN, Yours::Missing => ACCENT } }
 }
 /// Whether the gems are marked by your character's.
-pub fn marks(s: &Shown) -> bool { !s.poe2 && s.character.signed_in && s.character.gems.is_some() && s.mine()["characterGemMarks"] == true }
+pub fn marks(s: &Shown) -> bool { !s.poe2 && s.character.signed_in && s.character.gems.is_some() && s.tool["characterGemMarks"] == true }
 pub fn yours(s: &Shown, name: &str, level: Option<f64>, quality: Option<f64>) -> Option<Yours> {
     if !marks(s) { return None }
     match s.character.gems.as_ref()?.have(name, level, quality) { None => Some(Yours::Missing), Some(h) if h.behind.is_empty() => None, Some(h) => Some(Yours::Lower(h)) }

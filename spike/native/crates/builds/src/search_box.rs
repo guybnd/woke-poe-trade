@@ -1,7 +1,8 @@
 //! Builds in the Ctrl + Space search: every saved one among the other things
-//! you saved, and in PoE 2 the build in use and its skills
-//! (search/lookups/saved.ts, search/poe2/builds.ts).
-use crate::feature::{Builds, Do, KIND, Shown, leaf};
+//! you saved, and in PoE 2 the build in use, its skills, and your character against
+//! it (search/lookups/saved.ts, search/poe2/builds.ts, pob-builds/poe2/search.ts).
+use crate::character::{Fit, Mine};
+use crate::feature::{Builds, Do, KIND, Shown, against_import, leaf};
 use crate::open::Open;
 use std::time::{Duration, Instant};
 use std::sync::Mutex;
@@ -93,4 +94,58 @@ pub fn in_use(o: &Open, typed: &str) -> Vec<Card> {
         if out.len() >= MOST { break }
     }
     out
+}
+
+/// PoE 2's character, by its name, "character", "refund" or "respec": what the build in use has that it hasn't.
+/// It's PoB's import of it: `InSearch` has the folder read again now and then.
+pub struct Yours(pub Handle<Builds>);
+impl Offers for Yours {
+    fn id(&self) -> &'static str { "character" }
+    fn order(&self, _: bool) -> i32 { 96 }
+    fn look_up(&self, typed: &str, cx: &Cx) -> Vec<Card> {
+        if !cx.poe2 { return vec![] }
+        self.0.state().filter(|s| s.poe2).and_then(|s| yours(&s, typed)).into_iter().collect()
+    }
+}
+fn asks_for_you(typed: &str) -> bool {
+    let low = typed.to_ascii_lowercase();
+    if ["character", "refund", "respec", "my char"].iter().any(|w| low.starts_with(w)) || low == "chars" { return true }
+    low.strip_prefix("char").is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_'))
+}
+pub fn yours(s: &Shown, typed: &str) -> Option<Card> {
+    let typed = trim(typed);
+    let (name, import) = (&s.me.name, s.character.import.as_ref());
+    let on = |n: &str| Typed::new(typed).on(n);
+    if utf16(typed) < 3 || !(asks_for_you(typed) || !name.is_empty() && on(name).is_some_and(|r| r < 2) || import.is_some_and(|i| on(&i.name) == Some(0))) { return None }
+    let card = |name: &str, sub: String| Card::new("poe2-character", YOURS, name, sub, "fas fa-user").actions(s.active().map(open));
+    let Some(i) = import else {
+        let (title, who) = if name.is_empty() { ("Your character", "your character") } else { (&**name, &**name) };
+        return Some(card(title, if s.character.looked { "No PoB import yet" } else { "Looking for its PoB import…" }.into())
+            .section(Section::line(format!("Import {who} in Path of Building (PoE 2) (Import/Export Build › Import from website) and save: the Character tab then compares it with your build."))))
+    };
+    let who = if name.is_empty() { &i.name } else { name };
+    let Some(o) = s.in_use.as_ref().filter(|o| o.rel != i.rel) else {
+        return Some(card(who, "Pick the build you follow in PoB builds".into()).section(Section::line("The build in use is your character's import: pick the build you follow to compare with it.")))
+    };
+    let it = against_import(&Mine::of_import(&i.d), o, s.mine(), s.passives.as_deref());
+    let (mut sections, mut sub) = (vec![], vec![]);
+    if let Some(t) = &it.tree {
+        let named = |all: &[std::sync::Arc<crate::passives::Node>], what: &str| all.iter().take(5).map(|n| Row::new(&*n.name).value(what).dim()).collect::<Vec<_>>();
+        let mut rows = vec![Row::new("To take").value(t.added.to_string()), Row::new("To refund").value(t.removed.to_string())];
+        rows.extend(named(&t.added_names, "take"));
+        rows.extend(named(&t.removed_names, "refund"));
+        sections.push(Section::rows(rows).label("Passive tree"));
+        sub.push(format!("{} to take, {} to refund", t.added, t.removed));
+    }
+    let gear: Vec<Row> = it.gear.iter().filter(|r| matches!(r.fit, Fit::Differs | Fit::Missing)).filter_map(|r| {
+        let b = r.build.as_ref()?;
+        let row = Row::new(slot_label(&r.slot)).value(b.name.clone());
+        Some(if b.rarity == "UNIQUE" { row.item(b.name.clone()) } else { row })
+    }).collect();
+    if !gear.is_empty() { sub.push(format!("{} gear", gear.len())); sections.push(Section::rows(gear).label("Gear to change")) }
+    let missing: Vec<Row> = it.gems.iter().flat_map(|g| &g.gems).filter(|x| !x.2).take(10).map(|x| Row::new(x.0.clone()).tip(Tip::of(x.0.clone()).kind("SkillGem"))).collect();
+    if !missing.is_empty() { sections.push(Section::rows(missing).label("Skills missing")) }
+    if sections.is_empty() { sections.push(Section::line("Your character matches the build.")) }
+    let sub = [format!("Against {}", leaf(&o.rel)), sub.join(" · ")].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
+    Some(card(who, sub).sections(sections))
 }
