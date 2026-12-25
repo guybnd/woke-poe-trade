@@ -84,7 +84,7 @@ impl Overlay {
             if !self.settings.borrow().widget_on("woke-search") { self.settings.borrow_mut().switch_on("woke-search"); self.save_settings(); self.apply_settings(cx); self.tools.read(cx).told(); }
             return self.open_search(q, woke_search_box::By::Click, window, cx)
         }
-        if !self.active { platform::send(Cmd::OpenOverlay) }
+        if !self.active { platform::open_overlay_now() }
         if let Some(c) = &n.check {
             self.flash = woke_panel::flash::spot_of(id).map(|s| (s, Instant::now()));
             let item = if c.text.is_none() { json!({ "info": { "refName": c.name, "namespace": "UNIQUE" } }) } else { Value::Null };

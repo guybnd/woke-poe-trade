@@ -170,7 +170,7 @@ impl Overlay {
         }
         if !self.active { self.settings.borrow_mut().key_known(kind); }
         self.open_own(id, &Value::Null, window, cx);
-        platform::send(Cmd::OpenOverlay);
+        platform::open_overlay_now();
     }
     /// One never used yet gets its entry.
     pub(super) fn new_own(&mut self, kind: &str, cx: &mut Context<Self>) -> i64 {
@@ -205,7 +205,7 @@ impl Overlay {
         let Some(win) = self.win else { return self.say(format!("not opened, no game yet: {kind}")) };
         let kind = kind.to_string();
         let me = cx.weak_entity();
-        cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| { this.open_tool(id, &kind, &to, w, cx); if !this.active { platform::send(Cmd::OpenOverlay) } })); });
+        cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| { this.open_tool(id, &kind, &to, w, cx); if !this.active { platform::open_overlay_now() } })); });
     }
     /// A feature has something to say in its window: that is there with the overlay, and the game stays
     /// in front till then. One that's switched off stays off.

@@ -1,7 +1,7 @@
 //! What the icons over the game need of the overlay, and what they ask of it.
 //! The icons themselves are `woke_dock::play`.
 use super::Overlay;
-use crate::platform::{self, Cmd, HitArea, Rect};
+use crate::platform::{self, HitArea, Rect};
 use gpui::{ClipboardItem, Context, Entity, Subscription, Window, prelude::*};
 use serde_json::Value;
 use woke_dock::play::{Play, PlayEvent};
@@ -57,7 +57,7 @@ impl Overlay {
                 self.see_play(*on);
             }
             PlayEvent::Open(id) => self.open_from_play(*id, window, cx),
-            PlayEvent::Overlay => platform::send(Cmd::OpenOverlay),
+            PlayEvent::Overlay => platform::open_overlay_now(),
             PlayEvent::Settings(page) => self.open_page(page, cx),
             PlayEvent::Search(text) => platform::search_stash(text),
             PlayEvent::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text.clone())),
@@ -89,10 +89,10 @@ impl Overlay {
             Some(kind) => self.open_tool(Some(id), kind, &serde_json::Value::Null, window, cx),
             None => return,
         }
-        if !self.active { platform::send(Cmd::OpenOverlay) }
+        if !self.active { platform::open_overlay_now() }
     }
     fn open_page(&mut self, page: &str, cx: &mut Context<Self>) {
         self.settings_page(Some(page), cx);
-        if !self.active { platform::send(Cmd::OpenOverlay) }
+        if !self.active { platform::open_overlay_now() }
     }
 }

@@ -44,7 +44,7 @@ pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Win
         OverEvent::Settings => { this.save_settings(); this.tools.read(cx).told() }
         OverEvent::Tell { topic, data } => this.host.features.told(topic, data),
         OverEvent::Area => {
-            if this.marks.over.read(cx).area().is_some() && !this.active { platform::send(Cmd::OpenOverlay) }
+            if this.marks.over.read(cx).area().is_some() && !this.active { platform::open_overlay_now() }
             this.see_tools(window.viewport_size(), cx);
             cx.notify()
         }
