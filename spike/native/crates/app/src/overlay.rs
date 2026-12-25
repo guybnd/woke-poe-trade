@@ -970,6 +970,8 @@ impl Overlay {
     fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
             ToolsEvent::ToGame => self.leave(cx),
+            // As in a site.
+            ToolsEvent::Escape => if !self.window_back_out(window, cx) { self.escape(cx) },
             ToolsEvent::Changed => { self.see_typed(); self.save_settings(); self.apply_settings(cx); self.stand(cx); self.dock.update(cx, |_, cx| cx.notify()) }
             ToolsEvent::Saved => self.host.flushed(),
             ToolsEvent::Asked(said) => self.asked(said, window, cx),

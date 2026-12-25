@@ -79,6 +79,8 @@ pub enum Cmd {
     /// The overlay's key, while a site inside a tool has the keyboard: the browser
     /// tells nobody of a key that types something (Shift + Space).
     SiteKey(Option<String>),
+    /// The window for sites alone, and the overlay's key: while it is in front that works there.
+    Sites(isize, String),
     Track { from: (i32, i32), area: Rect, close_px: f64, hold: Hold },
     StopTrack,
     /// See [`set_hit_areas`] and [`set_shown_without_focus`].
@@ -309,6 +311,7 @@ struct State {
     rect: Rect,
     hotkeys: Vec<Shortcut>,
     registered: usize,
+    site_key: front::SiteKey,
     game_active: bool,
     /// The overlay has the keyboard and mouse.
     open: bool,
@@ -439,7 +442,7 @@ fn run(titles: Vec<String>) {
                 WM_HOTKEY => {
                     let id = msg.wParam.0 as i32;
                     if id == RESCUE_ID { rescue() }
-                    else if id == SITE_ID { emit(Event::SiteKey) }
+                    else if id == SITE_ID { log("the overlay's key in a site"); emit(Event::SiteKey) }
                     else if let Some(hk) = with(|s| s.hotkeys.get((id - FIRST_ID) as usize).cloned()) {
                         pressed(&hk, &mut actions, &mut pc);
                         log(format!("hotkey {}", hk.shortcut));
@@ -597,7 +600,8 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         Cmd::FocusGame => focus_game(),
         Cmd::MouseAgain { slipped } => if with(|s| s.open) { catcher::mouse_again(slipped) },
         // Late, with the game in front again: its own hotkeys are on.
-        Cmd::SiteKey(key) => site_key(key.filter(|_| with(|s| s.open))),
+        Cmd::SiteKey(key) => { with(|s| s.site_key.held(key)); site_key() }
+        Cmd::Sites(window, key) => { with(|s| s.site_key.sites(window, key)); site_key() }
         Cmd::Track { from, area, close_px, hold } => {
             with(|s| s.track = Some(Track { from, area, close_px, hold }));
             hook_mouse();
@@ -926,7 +930,6 @@ fn game_gone() {
     with(|s| { s.game = 0; s.game_active = false; s.open = false; s.kept = false; s.typing = false; s.rect = Rect::default() });
     stop_track();
     unregister();
-    site_key(None);
     listen();
     place();
     emit(Event::GameGone);
@@ -941,6 +944,8 @@ fn on_foreground() {
     friends.retain(|w| unsafe { IsWindow(Some(hwnd(*w))) }.as_bool());
     with(|s| s.friends = friends.clone());
     let is_overlay = overlay != 0 && fg == overlay || friends.contains(&fg);
+    // From one of ours to another nothing below changes. And with the game in front it goes before the game's own come.
+    site_key();
     if snipping(is_game, is_overlay, was_game, was_open || with(|s| s.typing)) { return }
     if fg != 0 && !is_game && !is_overlay && process_of(hwnd(fg)) != std::process::id() && lock(&OPENING).left() { not_opened(false) }
     // Nobody has it, or not yet: the game was the last, and stays that until a window
@@ -975,7 +980,7 @@ fn on_foreground() {
     }
     // Asked by us, there is a line of who did it before this one.
     if was_open && !open && !with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING) { log(format!("the overlay lost the front unasked, to {}", if is_game { "the game" } else if fg == 0 { "nobody" } else { "another program" })) }
-    if !open { site_key(None) }
+    if !open { site_key() }
     if is_game != was_game { if is_game { register() } else { unregister() } }
     if is_game != was_game || open != was_open { listen() }
     if !is_game && !is_overlay { stop_track() }
@@ -1457,10 +1462,19 @@ pub fn parse_keys(s: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
     Some((m, vk?))
 }
 
-fn site_key(key: Option<String>) {
+fn site_key() {
+    let fg = unsafe { GetForegroundWindow() }.0 as isize;
+    // Nobody has it for a moment, on the way from one window to the next: whoever comes says it.
+    if fg == 0 && with(|s| s.open) { return }
+    // While the game's hotkeys are on, this one is among them: `unregister` comes back here.
+    let new = with(|s| { let ours = !s.kept && s.registered == 0 && s.game != 0 && fg != 0 && fg != s.game && fg != s.overlay && s.friends.contains(&fg); s.site_key.turn(fg, ours) });
+    let Some(key) = new else { return };
     unsafe { let _ = UnregisterHotKey(None, SITE_ID); }
     let Some((m, vk)) = key.as_deref().and_then(parse_keys) else { return };
-    if unsafe { RegisterHotKey(None, SITE_ID, m, vk) }.is_err() { log(format!("{} doesn't work on a site: taken", key.unwrap_or_default())) }
+    if unsafe { RegisterHotKey(None, SITE_ID, m, vk) }.is_err() {
+        with(|s| s.site_key.refused());
+        log(format!("{} doesn't work on a site: taken", key.unwrap_or_default()))
+    }
 }
 /// Never twice: the second would find every key taken, by ourselves.
 fn register() {
@@ -1477,6 +1491,8 @@ fn register() {
 }
 fn unregister() {
     for i in 0..with(|s| std::mem::take(&mut s.registered)) { unsafe { let _ = UnregisterHotKey(None, FIRST_ID + i as i32); } }
+    // Until here that key was taken, by ourselves.
+    site_key()
 }
 
 fn key(vk: u16, down: bool) -> INPUT {
