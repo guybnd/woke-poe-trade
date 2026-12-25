@@ -33,11 +33,6 @@ const open = change => start(({ game }) => ({ run: 'log', title: `Woke log ${gam
 const logOf = (s, game) => path.join(s.kept, `Client${game}.txt`)
 const writer = (s, ctx) => (...said) => ctx.logged(s.kept, ctx.game, said)
 
-/** Every line of the log the page is told, from now on, as often as it's told it. */
-const listen = p => p.js(`window.__told = []; chrome.webview.addEventListener('message', e => { if (typeof e.data === 'string' && e.data.startsWith('{"name":"MAIN->CLIENT::game-log"')) window.__told.push(...JSON.parse(e.data).payload.lines) }); 0`)
-/** How often the page was told each of these. */
-const told = (p, lines) => p.js(`${show(lines)}.map(l => window.__told.filter(t => t.endsWith('] ' + l)).length)`)
-
 // ---- the dock over the game ----
 
 /** Writes lines; whether `seen` came true soon enough after it, and after how long. */
@@ -100,7 +95,6 @@ async function sameEvening (p, finds, want, when) {
 const log = [
   part('game-log', 90, 'An area, a level, a whisper and an accepted trade each show within a second. After the log gets shorter, new lines still come, and nothing is counted twice.', 'The log is shortened by the test: whether the game ever does that is not looked at.', async (p, finds, ctx, s) => {
     const g = ctx.game, who = 'Log_buyer', next = 'Log_second', file = logOf(s, g), write = writer(s, ctx)
-    await listen(p)
     const level = ': Log_exile (Witch) is now level 92'
     await soon(p, finds, 'an area shows on the dock', () => write(...map(g, 0)), () => p.place('dock', ICON.sessions))
     const short = fs.statSync(file).size
@@ -113,8 +107,6 @@ const log = [
     write(`: ${who} has joined the area.`)
     await p.wait(() => now(p, who) === 'trade', 3000)
     await soon(p, finds, 'an accepted trade shows on the offer', () => write(': Trade accepted.'), () => now(p, who) === 'thanks')
-    const first = [level, whisper(g, who), `: ${who} has joined the area.`, ': Trade accepted.']
-    finds.check('the page was told each line once', (await told(p, first)).every(n => n === 1), show(await told(p, first)))
     await p.keep('before-short')
 
     // The start and the first map stay in it: they are read again, as today, and must not count again.
@@ -122,7 +114,6 @@ const log = [
     await sleep(1500)
     await card(p, 'sessions')
     finds.check('the shorter log adds no map and no level', /\b1 map\b/.test(text(p, 'sessions')) && /91 → 92/.test(text(p, 'sessions')), text(p, 'sessions'))
-    finds.check('nothing that is gone from it came again', (await told(p, first)).every(n => n === 1), show(await told(p, first)))
     await soon(p, finds, 'the next area is added after that', () => write(...map(g, 1)), () => /\b2 maps\b/.test(text(p, 'sessions')))
     await p.act('move 5 5')
     await sleep(500)
@@ -130,8 +121,6 @@ const log = [
     await soon(p, finds, 'the next whisper is added after that', () => write(whisper(g, next)), () => offerOf(p, next))
     const [a, b] = [offerOf(p, who), offerOf(p, next)]
     finds.check('each buyer has one offer, that says nothing of a second whisper', a?.listed === 1 && b?.listed === 1 && !a.again && !b.again, `${show(a)}, ${show(b)}`)
-    const after = [...map(g, 1), whisper(g, next)]
-    finds.check('the page was told each new line once', (await told(p, after)).every(n => n === 1), show(await told(p, after)))
     await p.keep('after-short')
   }),
   part('trades', 120, 'An offer goes on by itself as the buyer comes and the trade is accepted. Invite, Trade and Thanks on the dock\'s card write one chat line each, and the trade is in the log of Trades after.', 'The game is a stand-in: it takes the lines, nobody is invited. A finished trade is in the Log tab; History holds offers that ended without one, as today.', async (p, finds, ctx, s) => {

@@ -554,9 +554,10 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         Cmd::Lift => {
             let (open, overlay, friends) = with(|s| (s.open, s.overlay, s.friends.clone()));
             let friends: Vec<isize> = friends.into_iter().filter(|w| unsafe { IsWindow(Some(hwnd(*w))) }.as_bool()).collect();
-            if !open || overlay == 0 || friends.iter().all(|w| above::is_over(*w, overlay)) { return UNDER.store(false, Ordering::SeqCst) }
-            // Once, if its thread takes its time.
-            if !UNDER.swap(true, Ordering::SeqCst) { log("a browser window lay under the overlay, and goes over it") }
+            if !open || overlay == 0 || friends.iter().all(|w| above::is_over(*w, overlay)) { return }
+            // Once a second at most, if its thread takes its time.
+            let now = ticks() as u32;
+            if now.wrapping_sub(LIFTED.swap(now, Ordering::SeqCst)) > 1000 { log("a browser window lay under the overlay, and goes over it") }
             above::lift(&friends);
         }
         Cmd::Titles(titles) => {
@@ -654,8 +655,8 @@ fn mouse_at() -> (i32, i32) {
     unsafe { let _ = GetCursorPos(&mut p); }
     in_window(p)
 }
-/// A browser window lay under the overlay when that was last looked at.
-static UNDER: AtomicBool = AtomicBool::new(false);
+/// When a browser window was last found under the overlay, in Windows' ticks.
+static LIFTED: AtomicU32 = AtomicU32::new(0);
 /// The overlay's window.
 pub fn overlay() -> isize { overlay_window::get() }
 /// Of the screen, for any thread.

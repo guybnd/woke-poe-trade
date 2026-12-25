@@ -6,6 +6,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { card, inBox, kept, keptOf, must, names, press, shut, spot, to, wordsIn, write } from './market-windows.mjs'
+import { gemPrices, price } from './made-prices.mjs'
 import { wants } from './windows.mjs'
 
 const show = v => JSON.stringify(v), O = 'overlay'
@@ -19,7 +20,8 @@ const win = p => p.place(O, CRAFT)
 const within = (p, name) => { const w = win(p); return w && p.inside(O, w, name) }
 /** The item's words: its name, its base and its mods. */
 const says = p => { const c = within(p, 'card'); return c ? wordsIn(p, c) : [] }
-const mods = p => { const c = within(p, 'card'); return c ? inBox(p, c).filter(a => /^mod-\d+$/.test(a[0])).map(a => wordsIn(p, a[1]).join(' / ')) : [] }
+/** The mods it has. One the last step took off stands there struck through, without words of its own. */
+const mods = p => { const c = within(p, 'card'); return c ? inBox(p, c).filter(a => /^mod-\d+$/.test(a[0])).map(a => wordsIn(p, a[1]).join(' / ')).filter(Boolean) : [] }
 /** Every step so far, and the one you're at. */
 const steps = p => (win(p) ? inBox(p, win(p)).filter(a => /^step-\d+$/.test(a[0])).length : 0)
 const now = p => (win(p) ? inBox(p, win(p)).find(a => /^step-\d+$/.test(a[0]) && p.inside(O, a[1], 'step-now'))?.[0] ?? null : null)
@@ -87,7 +89,8 @@ const item = part('craft-item', 180, "Craft opens from the price check with that
 const scratch = part('craft-scratch', 150, 'With no item Craft starts from a base: the kind, a base found by typing, its level, Start. Made rare, a mod from the list goes on by a click on its tier and comes off by its menu.', '', async (p, finds) => {
   await must(p, CRAFT, 'craft')
   await press(p, CRAFT, 'craft-type')
-  const anywhere = name => p.wait(() => p.place(O, name), 4000)
+  // A menu's lines go by their words.
+  const anywhere = name => p.wait(() => p.place(O, name) ?? p.places(O, 'words').findLast(a => a[0] === name)?.[1], 4000)
   const tap = async name => { const at = await anywhere(name); if (!at) throw new NotReached(`no ${name}: ${names(p)}`); await p.click(middle(at)); await sleep(350) }
   await tap('type-Ring')
   if (!finds.check('Ring has its bases', await p.wait(() => p.place(O, 'base-0') && p.place(O, 'base-1'), 4000), names(p))) return
@@ -244,8 +247,8 @@ const settings = (c, game) => {
   wants(c, CRAFT, { wmTitle: 'Craft', wmFlags: ['hide-on-blur'], pinned: false, anchor: { pos: 'cc', x: 50, y: 50 }, moved: true, hotkey: 'Alt + C', action: null, omens: [], lastBase: null, lastLevel: null })
   if (game === 1) { wants(c, GEMS, { wmTitle: 'Lab gems', view: 'color', gemState: '20/20', specificMode: 'random', topN: 5, minProfit: 0 }); wants(c, 'woke-lab', { wmTitle: 'Labyrinth' }) }
 }
-const open = start(ctx => ({ run: 'tools', title: `Woke craft ${ctx.game}`, saved: true, page: false, change: c => settings(c, ctx.game) }))
+const open = saved => start(ctx => ({ run: 'tools', title: `Woke craft ${ctx.game}`, saved, page: false, change: c => settings(c, ctx.game) }))
 export default [
-  { name: 'craft-window', page: true, start: 60000, open, parts: [scratch, item, pin] },
-  { name: 'lab-gems', page: true, games: [1], start: 60000, open, parts: [onCard, lab] }
+  { name: 'craft-window', page: true, start: 60000, open: open(true), parts: [scratch, item, pin] },
+  { name: 'lab-gems', page: true, games: [1], start: 60000, open: open(web => price(web, gemPrices())), parts: [onCard, lab] }
 ]

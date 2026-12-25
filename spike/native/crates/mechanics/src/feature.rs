@@ -18,6 +18,8 @@ pub const KIND: &str = "woke-mechanics";
 const BACK: i64 = 3_600_000;
 pub const BETRAYAL: &str = "betrayal";
 pub const EXPEDITION: &str = "expedition";
+const WINDOW: usize = 0;
+const CARD: usize = 1;
 
 /// One mechanic with its prices.
 #[derive(Clone, Debug)]
@@ -37,7 +39,7 @@ pub struct State {
     pub here: Option<&'static Mechanic>,
     /// The Expedition vendor who spoke here.
     pub vendor: Option<String>,
-    /// The mechanic that is open, while the window is.
+    /// The window's mechanic. Ready before it opens, so its first drawing is whole.
     pub open: Option<Arc<View>>,
     /// Of `here`, for the icon's card.
     pub card: Option<Arc<View>>,
@@ -64,6 +66,9 @@ pub enum Do {
     HideHere,
 }
 
+struct From { book: Arc<PriceBook>, of: &'static Mechanic, skip_thin: bool, kind: Option<String> }
+impl PartialEq for From { fn eq(&self, o: &From) -> bool { Arc::ptr_eq(&self.book, &o.book) && std::ptr::eq(self.of, o.of) && (self.skip_thin, &self.kind) == (o.skip_thin, &o.kind) } }
+
 #[derive(Default)]
 pub struct Mechanics {
     zone: Zone,
@@ -72,7 +77,11 @@ pub struct Mechanics {
     looked_at: bool,
     /// Of that mechanic.
     kind: Option<(String, String)>,
+    /// All prices of that book, while the window is open.
     book: Option<(Arc<PriceBook>, Arc<Vec<Price>>)>,
+    /// The window's and the card's mechanic, and Betrayal's rewards, with what they were worked out from.
+    made: [Option<(From, Arc<View>)>; 2],
+    slots: Option<(Arc<PriceBook>, Arc<Prefs>, Arc<Vec<Slot>>)>,
     now: State,
 }
 /// The one the window has open: a new window's is the first that isn't the league's own.
@@ -82,39 +91,63 @@ pub fn opened(prefs: &Prefs, poe2: bool) -> &'static Mechanic {
     t.find(&prefs.tab).filter(listed).or_else(|| t.mechanics.iter().filter(listed).find(|m| !m.league)).or_else(|| t.mechanics.iter().find(listed)).unwrap_or(&t.mechanics[0])
 }
 impl Mechanics {
-    /// Read once a book, and only while somebody looks.
+    /// All of them: ten thousand in PoE 1, so they aren't kept for nobody.
     fn prices(&mut self, cx: &Cx<Self>) -> Option<Arc<Vec<Price>>> {
         let book = cx.prices();
-        if book.is_empty() { return None }
+        if book.is_empty() { self.book = None; return None }
         if let Some((of, all)) = &self.book && Arc::ptr_eq(of, book) { return Some(all.clone()) }
         let all = Arc::new(prices(book));
         self.book = Some((book.clone(), all.clone()));
         Some(all)
     }
     fn word(&self, key: &str) -> Option<String> { self.tool[key].as_str().filter(|t| !t.is_empty()).map(Into::into) }
-    /// Works out what is looked at; nothing when nobody does.
+    /// A mechanic with its prices, worked out again only when one of the two changed.
+    fn view(&mut self, at: usize, of: &'static Mechanic, kind: Option<String>, cx: &Cx<Self>) -> Arc<View> {
+        let (poe2, skip_thin) = (cx.played().poe2(), self.now.prefs.skip_thin);
+        let from = From { book: cx.prices().clone(), of, skip_thin, kind };
+        if let Some((was, v)) = &self.made[at] && *was == from { return v.clone() }
+        // The window's and the card's are the same, but for one.
+        let plain = of.id != EXPEDITION || poe2;
+        if plain && let Some((was, v)) = &self.made[1 - at] && *was == from {
+            let v = v.clone();
+            self.made[at] = Some((from, v.clone()));
+            return v
+        }
+        let all = self.prices(cx).unwrap_or_default();
+        let groups = of.groups.iter().map(|g| match at {
+            // Its vendors' currencies all show on the card, thin or not.
+            CARD if !plain => Shown { rows: rows(g, &all, |_| false), only_thin: false, ..Shown::of(g, &all, skip_thin, None, poe2) },
+            _ => Shown::of(g, &all, skip_thin, from.kind.as_deref(), poe2),
+        }).collect();
+        let v = Arc::new(View { of, groups, scarabs: scarabs(of, &all) });
+        self.made[at] = Some((from, v.clone()));
+        v
+    }
+    fn slots(&mut self, cx: &Cx<Self>) -> Arc<Vec<Slot>> {
+        let (book, prefs) = (cx.prices().clone(), self.now.prefs.clone());
+        if let Some((b, p, s)) = &self.slots && Arc::ptr_eq(b, &book) && p.stars == prefs.stars && p.own == prefs.own { return s.clone() }
+        let all = self.prices(cx).unwrap_or_default();
+        let s = Arc::new(betrayal::slots(&all, &prefs.stars, |k| prefs.own.get(k).cloned()));
+        self.slots = Some((book, prefs, s.clone()));
+        s
+    }
+    /// Works out what the window and the card show.
     fn work(&mut self, cx: &mut Cx<Self>) {
         cx.changed();
         let poe2 = cx.played().poe2();
         let prefs = Arc::new(Prefs::read(&self.tool, poe2));
         let here = self.zone.mechanic.as_deref().and_then(|id| table(poe2).find(id)).filter(|m| !prefs.hidden.contains(&m.id));
+        let open = opened(&prefs, poe2);
         self.now = State {
-            poe2, prices_at: cx.prices().updated_at.filter(|_| !cx.prices().is_empty()), prefs: prefs.clone(), here, vendor: self.zone.vendor.clone(), rates: cx.prices().rates(self.unit),
+            poe2, prices_at: cx.prices().updated_at.filter(|_| !cx.prices().is_empty()), prefs, here, vendor: self.zone.vendor.clone(), rates: cx.prices().rates(self.unit),
             hotkey: self.word("hotkey"), title: self.word("wmTitle"), kept: !self.tool.is_null(), looked_at: self.looked_at, ..State::default()
         };
-        if !self.looked_at && here.is_none() { self.book = None; return }
-        let all = self.prices(cx).unwrap_or_default();
-        let view = |m: &'static Mechanic, kind: Option<&str>| Arc::new(View { of: m, groups: m.groups.iter().map(|g| Shown::of(g, &all, prefs.skip_thin, kind, poe2)).collect(), scarabs: scarabs(m, &all) });
-        let open = self.looked_at.then(|| opened(&prefs, poe2));
-        if self.kind.as_ref().is_some_and(|k| open.is_none_or(|m| m.id != k.0)) { self.kind = None }
-        self.now.open = open.map(|m| view(m, self.kind.as_ref().map(|k| &*k.1)));
-        self.now.card = here.map(|m| {
-            let mut v = view(m, None);
-            // Its vendors' currencies all show there, thin or not.
-            if m.id == EXPEDITION && !poe2 && let Some(v) = Arc::get_mut(&mut v) { for g in &mut v.groups { g.rows = rows(g.group, &all, |_| false); g.only_thin = false } }
-            v
-        });
-        if [open, here].iter().flatten().any(|m| m.id == BETRAYAL) { self.now.slots = Arc::new(betrayal::slots(&all, &prefs.stars, |k| prefs.own.get(k).cloned())) }
+        if !self.looked_at || self.kind.as_ref().is_some_and(|k| open.id != k.0) { self.kind = None }
+        self.now.open = Some(self.view(WINDOW, open, self.kind.as_ref().map(|k| k.1.clone()), cx));
+        self.now.card = here.map(|m| self.view(CARD, m, None, cx));
+        if open.id == BETRAYAL || here.is_some_and(|m| m.id == BETRAYAL) { self.now.slots = self.slots(cx) } else { self.slots = None }
+        if here.is_none() { self.made[CARD] = None }
+        if !self.looked_at { self.book = None }
     }
     /// The settings as they are now. True: something of its own is other than before.
     fn look(&mut self, cx: &Cx<Self>) -> bool {
@@ -146,7 +179,12 @@ impl Feature for Mechanics {
             // The settings come back changed, and with them the rest.
             Do::Edit(e) => self.edit(e, cx),
             Do::Kind(kind) => { self.kind = kind.map(|k| (opened(&self.now.prefs, self.now.poe2).id.clone(), k)); self.work(cx) }
-            Do::OpenHere => if let Some(m) = self.now.here && self.now.prefs.tab != m.id { self.edit(Edit::Tab(m.id.clone()), cx) },
+            Do::OpenHere => if let Some(m) = self.now.here && self.now.prefs.tab != m.id && !self.tool.is_null() {
+                // At once: the window is about to be drawn, and the settings take a moment.
+                self.tool["tab"] = m.id.clone().into();
+                self.work(cx);
+                self.edit(Edit::Tab(m.id.clone()), cx)
+            },
             Do::HideHere => if let Some(m) = self.now.here { self.edit(Edit::Hide(m.id.clone()), cx) },
         }
     }

@@ -206,6 +206,7 @@ impl Frame {
         })));
         cx.notify();
     }
+    pub(crate) fn leave_box(&mut self, w: &mut Window, cx: &mut Context<Self>) { w.focus(&self.body.focus(cx), cx) }
     pub(crate) fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.popups.read(cx).any() { self.popups.update(cx, |p, cx| p.close(cx)); return true }
         if std::mem::take(&mut self.choosing) { cx.notify(); return true }
@@ -337,6 +338,7 @@ impl Frame {
     fn title(&self, head: &mut Head, bar: f32, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (set, small) = (woke_ui::look::art(self.poe2), self.kept.small.is_some());
         let words = head.title.take().unwrap_or_else(|| self.spec.title.into());
+        let picture_of = head.picture.take().or(self.spec.picture.map(SharedString::from));
         // The dark socket of the bar's right end.
         let right = if set == art::Set::Poe2 { 14. } else { 10. };
         let gear = !small && self.body.has_settings();
@@ -362,7 +364,7 @@ impl Frame {
             // The picture stands in the crest's dome.
             let up = if set == art::Set::Poe1 { 20. } else { 25. };
             div().absolute().top_0().left_0().right_0().h(px(BAR)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded(words))
-                .children(self.spec.picture.map(|p| div().absolute().top(px(BAR / 2. - 1. - up - 11.)).left_0().right_0().flex().justify_center().child(item_picture(p, 22.))))
+                .children(picture_of.map(|p| div().absolute().top(px(BAR / 2. - 1. - up - 11.)).left_0().right_0().flex().justify_center().child(item_picture(&p, 22.))))
         } else {
             div().absolute().top_0().left(px(52.)).right(px(clear + right + 8.)).h(px(BAR)).flex().items_center().label(LG).text_color(c(0xf3e2bd)).child(div().min_w_0().truncate().child(words))
         };
@@ -461,6 +463,7 @@ impl Render for Frame {
         let mut head = if self.kept.small.is_some() { Head::default() } else { self.body.clone().head(window, cx) };
         self.wider = head.wider;
         self.beside = beside.as_ref().map(|(b, room)| (b.width.into(), b.tall.into(), *room as usize));
+        if let Some(w) = head.width { self.spec.width = w }
         self.page = self.body.page(cx).map(|(w, h)| (w.into(), h.into()));
         let (w, h, high) = self.size(s, z);
         let was = self.drawn.get().size.height;

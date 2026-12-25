@@ -55,15 +55,18 @@ impl Overlay {
                 self.windows.clone().update(cx, |all, cx| all.close_menus(cx));
                 self.dock.update(cx, |d, cx| d.close_popup(cx));
                 self.play.icons.update(cx, |p, cx| p.pressed_beside(cx));
-                if let Some(id) = owner { self.raise(Layer::Tool(id), cx) }
+                match owner {
+                    Some(id) => { self.raise(Layer::Tool(id), cx); self.windows.clone().update(cx, |all, cx| all.page_held(id, w, cx)) }
+                    None => w.focus(&self.keys, cx),
+                }
             }
-            Heard::Key(key) => match key.as_str() {
+            Heard::Key(key) => { self.say(format!("a key in a site: {key}")); match key.as_str() {
                 "Escape" => if !self.window_back_out(w, cx) { self.escape(cx) },
                 // One that is alone is out of sight with the overlay, and back with it: the same as Escape.
                 "Ctrl + W" => match owner() { Some(id) if self.by_itself(cx) == Some(id) => self.escape(cx), Some(id) => self.shut_own(id, cx), None => {} },
                 key if self.settings.borrow().value["overlayKey"] == key => self.leave(cx),
                 _ => {}
-            },
+            } }
             _ => {}
         }
         site::heard(id, heard.clone(), cx);

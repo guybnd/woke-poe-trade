@@ -215,6 +215,8 @@ pub struct Play {
     /// What is drawn over the windows, in the window's own pixels: of this frame, and as last told.
     lifted: Rc<RefCell<Vec<Bounds<Pixels>>>>,
     front: Vec<Bounds<Pixels>>,
+    /// The mouse was on the overlay's window, or what lies over it is another one's: a page's.
+    hovered: bool,
     /// The open cards and menus, and where in the row their icons were a frame before.
     hung: Vec<(Id, Option<Bounds<Pixels>>)>,
     /// Where each pin was laid out, and its slider.
@@ -267,7 +269,7 @@ impl Play {
         cx.subscribe(&popups, |this, _, did: &Did, cx| this.menu_did(did, cx)).detach();
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], lifted: Rc::default(), front: vec![], hung: vec![], pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), popups: popups.clone(), pressed: None, menu_of: None, menu_known: false, undos: vec![], window: None, alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], lifted: Rc::default(), front: vec![], hovered: false, hung: vec![], pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), popups: popups.clone(), pressed: None, menu_of: None, menu_known: false, undos: vec![], window: None, alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -484,6 +486,10 @@ impl Play {
         let lifted = self.lifted.clone();
         canvas(move |b, w, _| if b.size.width > px(0.) && b.size.height > px(0.) { lifted.borrow_mut().push(b.dilate(px(around)).map(|v| v * w.zoom())) }, |_, _, _, _| ()).absolute().inset_0().into_any_element()
     }
+    /// The mouse went from the overlay straight onto a page: the toolkit tells no part of ours that it left.
+    fn mouse_gone(&mut self, cx: &mut Context<Self>) {
+        if self.core.active && self.drag.is_none() && !self.core.over.is_empty() { self.with(cx, |c| c.mouse(HashSet::new())); }
+    }
     /// What is over the windows now.
     pub fn front(&self) -> &[Bounds<Pixels>] { &self.front }
     /// A press on such a page, which this window doesn't hear: no menu stays open.
@@ -607,6 +613,8 @@ impl Play {
             card_window(self.set()).id(("card", spot.number() as usize)).w(px(width)).child(self.area(spot, true, move |b| { cards.borrow_mut().insert(id, b); }))
                 .child(div().id("inside").track_scroll(&self.scroll(spot)).max_h(screen.height * 0.7 - px(2. * THIN)).overflow_y_scroll().child(inside))
                 .on_hover(cx.listener(move |this, _, w, cx| { let at = w.mouse_position(); this.on_card(id, at, cx) }))
+                // Back from a page the toolkit takes it for never gone, see `mouse_gone`.
+                .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| if this.core.active && !this.core.is_over(spot) { this.on_card(id, e.position, cx) }))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
         // A menu wears the player's own colours, a card doesn't.
         let sheet = if menu { woke_ui::look::frame(1., sheet).into_any_element() } else { sheet.into_any_element() };
@@ -858,7 +866,7 @@ impl Play {
             if !up { lines.reverse() }
             // The whole of it stays on screen beside an icon near the edge.
             let left = (x - px(180.)).min(screen.width - px(364.)).max(px(4.));
-            deferred(div().absolute().left(left).w(px(360.)).flex().flex_col().items_center().gap(px(4.)).map(|d| if up { d.bottom(screen.height - y) } else { d.top(y) }).children(lines).child(self.lifts(0.))).with_priority(3).into_any_element()
+            deferred(div().absolute().left(left).w(px(360.)).flex().flex_col().items_center().gap(px(4.)).map(|d| if up { d.bottom(screen.height - y) } else { d.top(y) }).children(lines)).with_priority(3).into_any_element()
         }).collect()
     }
     fn note_line(&self, n: &Note, cx: &mut Context<Self>) -> AnyElement {
@@ -868,6 +876,7 @@ impl Play {
         let takes = n.back.is_some() && (n.clicks || self.core.active);
         div().relative().flex().items_center().gap(px(8.)).max_w(px(360.)).pl(px(10.)).pr(px(6.)).py(px(5.)).bg(c(0x29241d)).border_1().border_color(LINE_STRONG).rounded(px(4.))
             .shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.5), false)]).body(SM).text_color(FG).child(div().min_w_0().child(n.text.clone()).children(word(|| n.text.clone())))
+            .child(self.lifts(0.))
             .when(takes, |d| d.occlude().child(self.area(spot, true, |_| ())))
             .when(n.back.is_some(), |d| d
                 .child(div().id(("note-undo", id)).relative().flex_none().px(px(4.)).text_color(ACCENT).font_weight(FontWeight::SEMIBOLD).cursor_pointer().hover(|s| s.underline()).child("Undo").children(woke_ui::places::spot(|| "button undo"))
@@ -942,6 +951,8 @@ impl Render for Play {
         if let Some(w) = &self.words { w.0.borrow_mut().clear() }
         self.drawn.set(self.drawn.get() + 1);
         self.box_asked(window, cx);
+        let on = window.is_window_hovered();
+        if std::mem::replace(&mut self.hovered, on) && !on { let me = cx.entity(); window.defer(cx, move |_, cx| me.update(cx, |this, cx| this.mouse_gone(cx))) }
         let seen = self.core.active || self.core.found;
         self.hung.clear();
         let (row, popups) = seen.then(|| self.row(screen, window, cx)).flatten().unzip();
@@ -1150,9 +1161,31 @@ mod tests {
             let was = told.get();
             frames(cx);
             assert_eq!(told.get(), was, "{game:?}: told once");
+            // The press left the mouse on the card.
+            cx.simulate_mouse_move(point(px(1.), px(1.)), None, Modifiers::none());
             play.update(cx, |p, cx| p.with(cx, |c| c.close()));
             frames(cx);
             assert!(play.read_with(cx, |p, _| p.front().is_empty()) && told.get() > was, "{game:?}: and that it went");
+        }
+    }
+    /// From a card straight onto a page in a window: the card shuts, and makes no hole in it any more. Back on it in time, it stays.
+    #[gpui::test]
+    fn the_mouse_goes_from_a_card_onto_a_page(cx: &mut TestAppContext) {
+        for (game, back) in [Game::Poe1, Game::Poe2].into_iter().flat_map(|g| [(g, false), (g, true)]) {
+            let (play, _, cx) = under_a_window(game, true, Value::Null, cx);
+            play.update(cx, |p, cx| { p.still = Some(1000.); p.with(cx, |c| { c.peek("whats-new", "x", "Buyer wants a Divine Orb", None); c.show_card("whats-new") }) });
+            frames(cx);
+            let card = play.read_with(cx, |p, _| p.cards.borrow()["whats-new"]);
+            let on = |cx: &mut gpui::VisualTestContext| play.read_with(cx, |p, _| p.core.is_over(Spot::Card("whats-new")));
+            cx.simulate_mouse_move(card.center(), None, Modifiers::none());
+            assert!(on(cx), "{game:?}: the mouse is on the card");
+            play.update(cx, |p, cx| p.mouse_gone(cx));
+            frames(cx);
+            assert!(!on(cx));
+            if back { cx.simulate_mouse_move(card.center() + point(px(3.), px(3.)), None, Modifiers::none()); assert!(on(cx), "{game:?}: and is on it again") }
+            play.update(cx, |p, cx| { p.still = Some(2000.); p.with(cx, |c| c.tick(2000.)) });
+            frames(cx);
+            assert!(play.read_with(cx, |p, _| (p.core.is_open("whats-new"), p.front().is_empty()) == (back, !back)), "{game:?}, back on it {back}");
         }
     }
     /// The right-click menu of something in a card lies over that card, and takes the clicks there.

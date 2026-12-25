@@ -220,6 +220,10 @@ fn play(out: PathBuf, poe2: bool) {
     p.r.hover(card);
     p.r.shot("held");
     p.speed("held");
+    let was = p.b().rev;
+    p.r.key("shift-space");
+    p.r.settle();
+    assert_eq!((p.b().rev, p.b().held), (was, true), "Shift + Space is the overlay's key, not a craft");
     let b = p.makes("slam", |r| r.left(card));
     println!("{}", b.steps[b.at].note);
     p.r.shot("used");

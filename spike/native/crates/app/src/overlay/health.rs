@@ -1,10 +1,11 @@
 //! What the Toolkit's icon warns of, looked at here, and What's new's Show me.
 use super::{Overlay, settings_game};
-use crate::platform::{self, Cmd};
+use crate::platform;
 use crate::sight::cursor;
 use crate::host::Host;
 use gpui::{AppContext as _, Context, Task, Window};
 use woke_builds::feature::Builds;
+use futures::StreamExt;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use woke_core::Game;
@@ -23,45 +24,65 @@ fn is_signed(host: &Host) -> bool { host.reader() && ask(host, "stash-auth-statu
 
 #[derive(Default)]
 pub(super) struct Health {
-    failed: Vec<String>, files: Option<Files>, said: Vec<Value>, builds: bool,
+    failed: Vec<String>, files: Option<Files>, said: Vec<Value>, builds: bool, build: Option<String>, signed: Option<bool>,
     /// Its icons are made anew, and it is, for each game that starts: the old one's looks end with it.
-    _watch: Option<Task<()>>,
+    _watch: Option<[Task<()>; 2]>,
 }
 
 impl Overlay {
     /// The icons were made anew: they know nothing yet.
     pub(super) fn health_anew(&mut self, cx: &mut Context<Self>) {
         self.health = Health { failed: std::mem::take(&mut self.health.failed), ..Health::default() };
-        self.health._watch = Some(cx.spawn(async move |this, cx| {
-            // Who is signed in decides the day's line of What's new, which waits for it.
-            let mut signed = None;
+        // The build in use can go, or come back, at any time.
+        let rings = self.host.features.get::<Builds>().map(|h| h.watch());
+        let builds = cx.spawn(async move |this, cx| if let Some(mut rings) = rings {
+            while rings.next().await.is_some() {
+                let there = this.update(cx, |this, cx| if this.build_now() != (this.health.builds, this.health.build.clone()) { this.see_health(cx) });
+                if there.is_err() { return }
+            }
+        });
+        let looks = cx.spawn(async move |this, cx| {
+            let mut late = false;
             let mut wait = SOON;
             loop {
                 cx.background_executor().timer(wait).await;
                 let Ok(host) = this.update(cx, |this, _| this.host.clone()) else { return };
-                let late = signed.is_some();
                 let (files, is) = cx.background_spawn(async move {
                     let files = late.then(|| ask(&host, "game-files")).flatten();
                     (files.map(|f| Files { log: f["log"].is_string(), config: f["config"].is_string() }), is_signed(&host))
                 }).await;
                 let there = this.update(cx, |this, cx| {
                     if files.is_some() { this.health.files = files }
-                    if signed != Some(is) { this.play.icons.update(cx, |p, cx| p.tell("whats-new", "signed", &is.into(), cx)) }
+                    this.signed(is, cx);
                     this.see_health(cx);
                 });
                 if there.is_err() { return }
-                wait = if signed.is_none() { FIRST_LOOK } else { AGAIN };
-                signed = Some(is);
+                wait = if late { AGAIN } else { FIRST_LOOK };
+                late = true;
             }
-        }));
+        });
+        self.health._watch = Some([builds, looks]);
+    }
+    /// Who is signed in decides the day's line of What's new, which waits for it.
+    pub(super) fn signed(&mut self, is: bool, cx: &mut Context<Self>) {
+        if self.health.signed.replace(is) != Some(is) { self.play.icons.update(cx, |p, cx| p.tell("whats-new", "signed", &is.into(), cx)) }
+    }
+    /// Whether there are PoB builds, and why the one in use can't be read. Nothing of the other game's, nor of a
+    /// tool that is off: the feature hears of both a little later.
+    fn build_now(&self) -> (bool, Option<String>) {
+        if !self.settings.borrow().widget_on("woke-pob-builds") { return (false, None) }
+        let s = self.host.features.get::<Builds>().and_then(|h| h.state()).filter(|s| s.poe2 == (self.game == Game::Poe2));
+        s.map_or((false, None), |s| (!s.builds.is_empty(), s.unread.clone()))
     }
     pub(super) fn keys_failed(&mut self, keys: Vec<String>, cx: &mut Context<Self>) { self.health.failed = keys; self.see_health(cx) }
     /// Tells the icon what is wrong now, if that is something else.
     pub(super) fn see_health(&mut self, cx: &mut Context<Self>) {
-        let builds = self.host.features.get::<Builds>().and_then(|h| h.state()).is_some_and(|s| !s.builds.is_empty());
+        let (builds, unread) = self.build_now();
+        self.health.build = unread.clone();
+        let build = unread.map(|e| format!("Can't read your active PoB build ({e}). Pick it again in PoB builds."));
         if std::mem::replace(&mut self.health.builds, builds) != builds { self.play.icons.update(cx, |p, cx| p.tell("whats-new", "builds", &builds.into(), cx)) }
         let settings = self.host.setup.settings();
-        let now: Vec<Value> = problems(&settings, self.game == Game::Poe2, self.host.reader(), &self.health.failed, self.health.files).into_iter().map(|(key, text)| json!({ "key": key, "text": text })).collect();
+        let now: Vec<Value> = problems(&settings, self.game == Game::Poe2, self.host.reader(), &self.health.failed, self.health.files).into_iter().chain([("pob-active-build", build)]).map(|(key, text)| json!({ "key": key, "text": text })).collect();
         let was = std::mem::replace(&mut self.health.said, now.clone());
         for p in now.iter().filter(|p| !was.contains(p)) { self.play.icons.update(cx, |i, cx| i.tell("toolkit", "problem", p, cx)) }
     }

@@ -41,13 +41,14 @@ impl NetWorth {
         let priced = cx.prices().updated_at.is_some();
         let Some(f) = self.full() else { return };
         if f.waiting > 0 { return self.show(cx) }
+        let number = f.number;
         // The stash as this read left it.
         if f.stash_of.is_none_or(|of| want.is_some_and(|w| w > of)) {
             f.stash_of = Some(want.unwrap_or(0));
             f.waiting += 1;
             let league = key.1.clone();
             cx.ask_later(Lane::Files, "stash-cache", json!({ "league": *league }), move |said, me, cx| {
-                let Some(f) = me.at(&key).and_then(|b| b.full.as_mut()) else { return };
+                let Some(f) = me.at(&key).and_then(|b| b.full.as_mut()).filter(|f| f.number == number) else { return };
                 f.waiting -= 1;
                 // Not read now: what is here stays.
                 if let Some(s) = said.ok().and_then(|t| serde_json::from_str::<Option<Stash>>(&t).ok()) { (f.stash, f.worth, f.moved) = (s.map(Arc::new), None, false) }
@@ -75,7 +76,7 @@ impl NetWorth {
                 f.waiting += 1;
                 let fresh = woke_base::time::utc_date(now as f64 - FRESH_DAYS as f64 * ledger::DAY_MS as f64);
                 cx.ask_later(Lane::Files, "market-daily-prices", args, move |said, me, cx| {
-                    let Some(f) = me.at(&key).and_then(|b| b.full.as_mut()) else { return };
+                    let Some(f) = me.at(&key).and_then(|b| b.full.as_mut()).filter(|f| f.number == number) else { return };
                     f.waiting -= 1;
                     // None were kept yet: poe.ninja's own line has to do.
                     if let Some(v) = said.ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) { (f.saved, f.worth) = (Arc::new(Saved::read(&v, &fresh)), None) }
@@ -114,7 +115,7 @@ impl NetWorth {
         }
         let days: Vec<(i64, Option<f64>)> = f.history.get().days.values().map(|d| (d.at, d.divine)).collect();
         self.sale_rates = Arc::new(sale::Rates::new(Some(&book), days.into_iter()));
-        if poe2 && let Some(sync) = &f.two.sync {
+        if poe2 && let Some(sync) = f.two.sync.as_ref().filter(|_| f.two.heard) {
             let mine: IndexMap<String, f64> = serde_json::from_value(self.set.tool["poe2Prices"][&*league].clone()).unwrap_or_default();
             let out: IndexSet<String> = serde_json::from_value(self.set.tool["poe2Ignored"][&*league].clone()).unwrap_or_default();
             f.two.rows = Some(Arc::new(poe2::value(&sync.items, |i| market(&mut prices, i).map(|p| (p.chaos, p.graph.clone())), &mine, &out)));
@@ -138,7 +139,14 @@ impl NetWorth {
         let Some(f) = b.full.as_mut() else { return };
         b.want = None;
         let done = |me: &mut Self, cx: &mut Cx<Self>, counted: bool| me.read_done(read, counted, cx);
-        if f.history.ready() && f.history.get().counted_read_at.is_some_and(|c| c >= read) { return done(self, cx, true) }
+        if f.history.ready() && f.history.get().counted_read_at.is_some_and(|c| c >= read) {
+            // The app ended before the dock's number was written.
+            if let Some(g) = Glance::of_points(&league, &f.ledger.get().points).filter(|g| b.small.glance.get().as_ref().is_none_or(|was| g.at > was.at)) {
+                b.small.glance.update(cx, move |x| *x = Some(g.clone()));
+                self.glance_again(Again::Today, cx);
+            }
+            return done(self, cx, true)
+        }
         // A tab that was never read counts as empty, and its things as new later: nothing is counted till then.
         let Some((stash, w)) = f.stash.clone().zip(f.worth.clone()).filter(|(s, _)| !s.tabs.is_empty() && s.tabs.iter().all(|t| t.read_at.is_some())) else { b.skipped = Some(read); return done(self, cx, false) };
         // Held by another program: this read is counted with the next one.
@@ -172,14 +180,15 @@ impl NetWorth {
         if let Some(d) = &change { led.add_diff(d) }
         led.tab_chaos = ledger::TabChaos { prev: std::mem::take(&mut led.tab_chaos.last), last: stash.tabs.iter().zip(&w.tabs).map(|(t, c)| (t.id.clone(), *c)).collect() };
         let (h, l) = (Shared(Arc::new(history)), Shared(Arc::new(led)));
-        // The dock's number first, what the next read is set against last: cut short, this one is counted again.
+        // The history says that it was counted, so it comes after the gain and the point, which a second count
+        // writes again; what the next read is set against comes after it, and the dock's number last.
         let (today, day) = today_of(&h, &l, w.chaos, divine, read, self.inflation);
         let from = day.filter(|d| glance::since(Some(d), read).0 != "today");
         let g = Glance { league: league.to_string(), at: read, chaos: w.chaos, net_chaos: change.as_ref().map(|d| d.net_chaos), divine, today_chaos: today.div.zip(divine).map(|(t, d)| t * d), today_from: from, selling: Some(selling(&w, divine)), ..Glance::default() };
         let base = Baseline::of(&w);
         let new = h.clone();
-        f.history.update(cx, move |x| *x = new.clone());
         f.ledger.update(cx, move |x| *x = l.clone());
+        f.history.update(cx, move |x| *x = new.clone());
         f.base.update(cx, move |x| *x = Some(base.clone()));
         f.tabs.update(cx, move |x| *x = Some(tabs.clone()));
         let hours = self.hours_at(read, self.inflation, cx);

@@ -6,7 +6,6 @@ import { NotReached } from '../runner.mjs'
 import { part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { before, check, round as everyWindow, settings, windowsOf } from '../rounds.mjs'
-import { PAGED } from './library-window.mjs'
 import { allShut } from './tool-windows.mjs'
 
 export const ITEM = { 1: 'items/rare-belt-catalysed.txt', 2: 'poe2/RareWaystoneT15Corrupted.txt' }
@@ -30,18 +29,19 @@ export function judge (seen) {
 
 /** Every window of the game, whoever draws it, and the price check, opened and shut once. */
 export async function round (p, finds, game, n) {
-  // After a rest a new page may have taken the old one's place.
-  await p.look()
-  const hand = { act: l => p.act(l), js: c => p.js(c).catch(() => null), places: () => p.places('overlay'), dpi: p.ctx.screen.dpi }
+  const hand = { act: l => p.act(l), js: () => null, places: () => p.places('overlay'), dpi: p.ctx.screen.dpi }
   const { opened, wrong } = await everyWindow(hand, game)
   finds.check(`round ${n}: all ${windowsOf(game).length} windows open and shut`, !wrong.length, `${opened} opened. ${wrong.join('; ')}`)
   p.mark()
   if (!await check(hand, () => p.wait(() => p.said('check: copied'), 6000))) finds.check(`the price check comes in round ${n}`, false)
-  // A tool of the page last of all, so that what the app says of itself comes after everything.
-  p.mark()
-  await p.open(PAGED.type, PAGED.name)
   await p.tidy()
+  p.mark()
 }
+const data = part('tool-data', 300, 'Every window of the app opens from All tools and shuts by its own cross, one after the other, and a price check after them; and all of it once more.', 'What is in them: each has parts of its own.', async (p, finds, ctx) => {
+  await allShut(p)
+  await p.item(ITEM[ctx.game])
+  for (const n of [1, 2]) await round(p, finds, ctx.game, n)
+}, { covers: ['tool-data'] })
 
 export default [{
   name: 'memory-rounds', page: true, start: 90000,
@@ -53,8 +53,8 @@ export default [{
         const weigh = async n => {
           await p.act('move 5 5')
           if (!await p.front()) throw new NotReached("the game isn't in front")
-          // A minute after the last tool closed. Then a new page may come, and give back what loading it left.
-          if (n && !await p.wait(() => p.said('memory with no tool open: '), 150000, 500)) throw new NotReached("the app didn't say what it holds with no tool open")
+          // It gives back what it can 50 s after the price check closed, the loot filter's window may do so before that.
+          if (n && !await p.wait(() => p.said('memory: spare parts given back'), 150000, 500)) throw new NotReached("the app didn't give back its memory after the last window")
           await sleep(n ? 50000 : 75000)
           const from = s.log.length, line = await p.wait(() => s.log.slice(from).find(l => read(l)), 30000, 500)
           if (!line) throw new NotReached("the app didn't write what it holds: a build from before WOKE_MEMORY")
@@ -75,4 +75,7 @@ export default [{
         finds.check(...judge(seen))
       }, { covers: [], named: true })
   ]
+}, {
+  name: 'tool-data', page: true, start: 60000, parts: [data],
+  open: start(({ game }) => ({ run: 'tools', title: `Woke tools ${game}`, saved: true, before, change: c => settings(c, game) }))
 }]

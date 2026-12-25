@@ -62,12 +62,14 @@ const card = part('item-info-card', 120, "The key copies the weapon under the mo
 
   await key(p, ctx, KEYS.card)
   if (!finds.check('the card opens again, on the other side', await p.wait(() => { const b = p.place('overlay', 'card'); return b && b[0] + b[2] / 2 < w / 2 }, 8000), show(p.place('overlay', INFO)))) return
+  // Beside the stash: the page takes the card's place from the same edge on, too wide to stay in that half.
+  const edge = p.place('overlay', INFO)[0]
   await press(p, 'open-wiki')
   const url = await p.wait(() => pageOf(p), 6000)
   finds.check("Wiki opens that item's page", url && WIKI.test(url) && url.includes(words), String(url))
   await sleep(600)
   const big = p.place('overlay', INFO)
-  finds.check('in a big window, on the same side', big && big[2] > small[2] * 1.5 && big[0] + big[2] / 2 < w / 2, `${show(small)}, then ${show(big)}`)
+  finds.check('in a big window, from the same edge on', big && big[2] > small[2] * 1.5 && Math.abs(big[0] - edge) <= 2 && big[0] + big[2] <= w, `the card from ${edge} on, then ${show(big)}`)
   await p.keep('page')
   await p.key('Escape')
   finds.check('Escape goes back to the game', await p.wait(() => p.front(), 3000) && await p.gone('overlay', INFO), names(p))

@@ -10,21 +10,23 @@ use std::sync::Arc;
 use woke_feature::{App, Asked, Cx, Feature, Features, Played, Sound};
 use woke_pages::sites::{Ask, Heard, Placed};
 use woke_settings::Game;
+use woke_ui::text_input::Field;
 use woke_window::site::{self, Front, News, Site, SiteEvent, Wish, bar, pane};
 use woke_window::{Body, Say, Spec, Tall, Windows};
 
 const KIND: &str = "woke-made-up";
-struct Tool { site: Entity<Site>, shows: bool, /** Something of its own lies over the pane. */ covers: bool, focus: FocusHandle }
+struct Tool { site: Entity<Site>, shows: bool, /** Something of its own lies over the pane. */ covers: bool, filter: Entity<Field>, focus: FocusHandle }
 impl EventEmitter<Say> for Tool {}
 impl Focusable for Tool { fn focus_handle(&self, _: &gpui::App) -> FocusHandle { self.focus.clone() } }
 impl Render for Tool {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div().flex().flex_col().flex_1().min_h_0().children(self.shows.then(|| bar(&self.site, vec![], cx))).children(self.shows.then(|| div().relative().flex_1().min_h_0().child(pane(&self.site, cx)).children(self.covers.then(|| div().absolute().top(px(40.)).left(px(40.)).size(px(60.)).child(site::over())))))
+        div().flex().flex_col().flex_1().min_h_0().child(div().absolute().left(px(-200.)).w(px(150.)).h(px(24.)).child(self.filter.clone())).children(self.shows.then(|| bar(&self.site, vec![], cx))).children(self.shows.then(|| div().relative().flex_1().min_h_0().child(pane(&self.site, cx)).children(self.covers.then(|| div().absolute().top(px(40.)).left(px(40.)).size(px(60.)).child(site::over())))))
     }
 }
 impl Body for Tool {
     const KIND: &'static str = KIND;
     fn spec(_: bool) -> Spec { Spec { title: "Made up", width: 400., tall: Tall::Px(300.), ..Spec::default() } }
+    fn search_box(&self) -> Option<Entity<Field>> { Some(self.filter.clone()) }
 }
 /// The overlay in small.
 struct Root { all: Entity<Windows>, front: Vec<gpui::Bounds<Pixels>> }
@@ -50,11 +52,11 @@ fn start(cx: &mut TestAppContext, up: bool, poe2: bool) -> Run<'_> {
     let (root, cx) = cx.add_window_view(|w, cx| {
         let all = cx.new(|cx| {
             let mut all = Windows::new(poe2);
-            all.add::<Tool>(move |_, _, cx| {
+            all.add::<Tool>(move |_, w, cx| {
                 let site = Site::new(KIND, cx);
                 cx.observe(&site, |_, _, cx| cx.notify()).detach();
                 *keep.borrow_mut() = Some((site.clone(), cx.entity()));
-                Tool { site, shows: true, covers: false, focus: cx.focus_handle() }
+                Tool { site, shows: true, covers: false, filter: cx.new(|cx| Field::new("Filter", w, cx)), focus: cx.focus_handle() }
             });
             all.see(true, cx);
             all.open(&json!({ "wmId": 1, "wmType": KIND, "wmWants": "show", "anchor": { "pos": "tl", "x": 10., "y": 10. } }), None, Duration::ZERO, w, cx);
@@ -187,6 +189,30 @@ fn the_tools_keys_with_the_keyboard_on_the_page(cx: &mut TestAppContext) {
     r.hears(Heard::Key("Alt + W".into()));
     r.hears(Heard::Key("Alt + X".into()));
     assert_eq!(heard.borrow_mut().split_off(0), [SiteEvent::Key("Alt + W".into())]);
+}
+
+/// A click in the page after typing in the filter: Escape is for the page's window at once, and what was typed stays.
+#[gpui::test]
+fn escape_in_the_page_is_not_the_filters(cx: &mut TestAppContext) {
+    for poe2 in [false, true] {
+        let r = start(cx, true, poe2);
+        let (all, field) = r.cx.update(|w, cx| {
+            let field = r.tool.read(cx).filter.clone();
+            field.update(cx, |f, cx| f.set("belt", cx));
+            w.focus(&field.focus_handle(cx), cx);
+            (r.root.read(cx).all.clone(), field)
+        });
+        r.cx.run_until_parked();
+        r.cx.update(|w, cx| {
+            assert!(field.read(cx).is_focused(w));
+            all.update(cx, |a, cx| a.page_held(1, w, cx));
+            assert!(!all.update(cx, |a, cx| a.back_out(1, w, cx)), "nothing is left to go back from");
+            assert_eq!(field.read(cx).text(), "belt");
+            // Clicked again, the filter has its own Escape.
+            w.focus(&field.focus_handle(cx), cx);
+            assert!(all.update(cx, |a, cx| a.back_out(1, w, cx)) && field.read(cx).text().is_empty());
+        });
+    }
 }
 
 /// Its browser ends, or another takes its place: that is told once for all, whoever still talks.

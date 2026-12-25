@@ -118,7 +118,7 @@ impl Panel {
         (next.art, next.saved, next.keep_magic) = (self.art.take(), self.saved.clone(), self.keep_magic.clone());
         next.filter_chip = self.filter_chip.take();
         (next.shelf, next.lists) = (self.shelf.clone(), self.lists);
-        if let Some(s) = self.saving.searches.clone() { next = next.with_searches(s, cx) }
+        if let Some(s) = self.saving.as_ref().map(|s| s.read(cx).searches()) { next = next.with_searches(s, cx) }
         if let Some(m) = self.market.clone() { next = next.with_market(m) }
         if let Some(s) = self.sources().cloned() { next = next.with_prices(s, cx) }
         *self = next;
