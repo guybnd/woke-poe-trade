@@ -1,4 +1,5 @@
-//! What is copied, read and put back. Another program that holds the clipboard costs a few ms at most.
+//! What is copied, read and put back. Another program that holds the clipboard costs a few ms at most,
+//! and one that hangs 50 (the game 250). One that answers but takes long to make what it had copied is waited for.
 use crate::game_actions::Kept;
 use std::time::Duration;
 use windows::Win32::Foundation::*;
@@ -28,9 +29,18 @@ fn part(format: u32) -> Option<Vec<u8>> {
         Some(bytes)
     }
 }
-/// None: another program holds it. `whole`: a picture or files too, when there's no text.
+/// Whether the program that copied last answers. Windows can wait for it: some only promise what they
+/// copied and make it when it's `read`, and one whose text makes way is told so. The game and this app
+/// never promise. The game draws slowly at times, so it gets longer.
+fn owner_answers(read: bool) -> bool {
+    let Ok(owner) = (unsafe { GetClipboardOwner() }) else { return true };
+    let game = owner.0 as isize == super::with(|s| s.game);
+    if read && (game || super::process_of(owner) == std::process::id()) { return true }
+    super::overlay_window::answers(owner, if game { 250 } else { 50 })
+}
+/// None: another program holds it, or hangs with it. `whole`: a picture or files too, when there's no text.
 pub fn read(whole: bool) -> Option<Kept> {
-    if !open() { return None }
+    if !owner_answers(true) || !open() { return None }
     let text = part(CF_UNICODETEXT).map(|b| {
         let w: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).take_while(|c| *c != 0).collect();
         String::from_utf16_lossy(&w)
@@ -49,7 +59,7 @@ pub fn write(what: &Kept) -> bool {
         Kept::Text(t) => (CF_UNICODETEXT, t.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect()),
         Kept::Data(f, b) => (*f, b.clone()),
     };
-    if !open() { return false }
+    if !owner_answers(false) || !open() { return false }
     unsafe {
         let mut done = false;
         if EmptyClipboard().is_ok() && let Ok(g) = GlobalAlloc(GMEM_MOVEABLE, bytes.len().max(1)) {
