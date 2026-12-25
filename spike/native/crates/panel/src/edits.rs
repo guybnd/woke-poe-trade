@@ -15,7 +15,7 @@ use woke_core::parser::mods::ParsedModifier;
 use woke_net::prices::units::PriceUnit;
 use woke_price::actions::rolls::{self, RollPreset};
 use woke_price::actions::runes::Pools;
-use woke_price::add::Index;
+use woke_price::add::{Blood, Gear, Index};
 use woke_price::unid::RuledOut;
 use woke_price::suggest::{self, Known};
 use woke_price::actions::{self, Action, AllState, Keys, Tiers, number, scope, worth};
@@ -40,6 +40,7 @@ pub struct Kit {
     /// "Add a mod": every stat, and those a map can roll. Made on the first letter typed.
     add: [OnceLock<Index>; 2],
     pools: OnceLock<Pools>,
+    blood: OnceLock<Blood>,
     /// PoE 2's uniques that can't drop.
     pub(crate) ruled_out: OnceLock<RuledOut>,
     /// The gear of the PoB build in use.
@@ -54,7 +55,7 @@ pub struct Kit {
 }
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
-        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::default(), files: files.into(), add: Default::default(), pools: OnceLock::new(), ruled_out: OnceLock::new(), build: Mutex::default(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
+        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::default(), files: files.into(), add: Default::default(), pools: OnceLock::new(), blood: OnceLock::new(), ruled_out: OnceLock::new(), build: Mutex::default(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
             player: Mutex::new(Choices::read(&serde_json::Value::Null, false)),
             folds: Folds::open(kept),
             unit: Mutex::default() }
@@ -75,10 +76,16 @@ impl Kit {
         let gear = self.build.lock().unwrap_or_else(|e| e.into_inner()).clone().map_or(vec![], |g| g());
         Known { rolls, build: suggest::build_stats(&self.data, &gear, item), popular: suggest::popular(&self.tables, item, self.data.is_poe2()) }
     }
-    pub(crate) fn pools(&self) -> Option<&Pools> {
-        // One that didn't read is tried again.
-        if self.pools.get().is_none() { let _ = self.pools.set(Pools::load(&self.files)?); }
-        self.pools.get()
+    /// PoE 2's lists for "Add a mod". One that didn't read is tried again.
+    fn read_again<'a, T>(&self, kept: &'a OnceLock<T>, load: fn(&Path) -> Option<T>) -> Option<&'a T> {
+        if kept.get().is_none() && self.data.is_poe2() { let _ = kept.set(load(&self.files)?); }
+        kept.get()
+    }
+    fn pools(&self) -> Option<&Pools> { self.read_again(&self.pools, Pools::load) }
+    /// What the item changes about "Add a mod". Reads files, once.
+    pub(crate) fn gear(&self, item: &ParsedItem) -> Gear {
+        let blood = self.read_again(&self.blood, Blood::load);
+        Gear::new(&self.data, item, self.pools(), blood.map(|b| (b, self.add_index(false))))
     }
 }
 

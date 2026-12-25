@@ -90,6 +90,12 @@ impl Window {
     pub(crate) fn drawn_now(&self) -> Drawn {
         Drawn { zoom: self.zoom, text: text_scale(), palette: self.palette.clone() }
     }
+    /// The same for a tooltip, without colours that aren't for tooltips.
+    pub(crate) fn tooltip_drawn_now(&self) -> Drawn {
+        let mut drawn = self.drawn_now();
+        drawn.palette = drawn.palette.filter(|p| !p.not_in_tooltips);
+        drawn
+    }
     /// Draws what was put off as it would have been in its place.
     pub(crate) fn as_drawn<R>(&mut self, drawn: &Drawn, f: impl FnOnce(&mut Self) -> R) -> R {
         with_text_scale(drawn.text, || {
@@ -191,6 +197,7 @@ pub fn recolored(palette: Option<Rc<Palette>>, child: impl IntoElement) -> Zoome
 pub struct Palette {
     colors: Vec<([u32; 4], Hsla)>,
     sheer: bool,
+    not_in_tooltips: bool,
 }
 
 impl Palette {
@@ -200,7 +207,11 @@ impl Palette {
         all.sort_by_key(|c| c.0);
         all.dedup_by_key(|c| c.0);
         let sheer = all.iter().any(|(was, now)| now.a < f32::from_bits(was[3]));
-        Self { colors: all, sheer }
+        Self { colors: all, sheer, not_in_tooltips: false }
+    }
+    /// Leaves the tooltips of what is drawn with it in their very colours.
+    pub fn not_in_tooltips(self) -> Self {
+        Self { not_in_tooltips: true, ..self }
     }
     fn of(&self, color: Hsla) -> Hsla {
         let key = bits(color);

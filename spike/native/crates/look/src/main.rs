@@ -26,10 +26,11 @@ impl Ask {
 /// Enough for the dock's find box: a range, a cheap one, a gem and a card.
 const PRICES: &str = r#"{"lines":[{"type":"Currency","lines":[{"name":"Divine Orb","chaos":200},{"name":"Exalted Orb","chaos":0.5},{"name":"Orb of Augmentation","chaos":0.01},{"name":"Orb of Alchemy","chaos":0.1}]},{"type":"UniqueAccessory","lines":[{"name":"Mageblood","variant":"4 Flasks","chaos":40000},{"name":"Mageblood","variant":"5 Flasks","chaos":90000}]},{"type":"SkillGem","lines":[{"name":"Minion Damage Support","variant":"20/20","chaos":12}]},{"type":"DivinationCard","lines":[{"name":"The Mage","chaos":3}]}]}"#;
 
+/// What is looked at, its width when it isn't the window's (the price check), its zoom.
 struct Stage(AnyView, Option<Pixels>, f32);
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let view = div().h_full().child(woke_ui::look::window(self.2, self.0.clone()));
+        let view = div().h_full().child(if self.1.is_some() { woke_ui::look::check(self.2, self.0.clone()) } else { woke_ui::look::window(self.2, self.0.clone()) });
         div().size_full().bg(rgb(0x30363c)).text_color(woke_ui::theme::FG).font_family("Inter").child(match self.1 { Some(w) => view.w(w), None => view.w_full() }).children(woke_ui::places::told())
     }
 }

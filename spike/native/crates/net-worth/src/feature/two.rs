@@ -1,7 +1,9 @@
 //! PoE 2: your public tabs as the background syncs them, a point of the chart a
 //! sync, and what has a price in them as your listings. Ported from
 //! net-worth/poe2-stash-store.ts and poe2-ledger-store.ts.
+use super::files::Against;
 use super::*;
+use crate::poe2::Sync;
 use woke_net::prices::units::PriceUnit;
 
 const AGAIN: i64 = 2000;
@@ -25,6 +27,15 @@ impl NetWorth {
             self.points_of_two(key, serde_json::to_value(p).unwrap_or_default(), cx);
         } else { self.light(cx) }
         self.show(cx);
+    }
+    /// Before a window draws it.
+    pub(super) fn set_against(&mut self, now: i64) {
+        let looked = self.looked_at();
+        let Some(two) = self.full().map(|f| &mut f.two) else { return };
+        let (true, Some(rows), Some(points)) = (looked, &two.rows, &two.points) else { two.against = None; return };
+        let (day, st) = (woke_clock::day_start(now), two.sync.as_ref().map(|s| &s.status));
+        let (scope, read_at) = (st.and_then(|s| s.scope()), st.and_then(|s| s.read_at));
+        if !two.against.as_ref().is_some_and(|a| a.is_of(rows, points, &scope, read_at, day)) { two.against = Some(Arc::new(Against::of(rows, points, scope, read_at, day))) }
     }
     /// What moving prices did to what you held, over the hours' windows: a move
     /// counts for the part of its stretch whose time does.
@@ -64,11 +75,13 @@ impl NetWorth {
         let key = self.whose(cx);
         if !key.0 || key.1.is_empty() { return }
         let args = json!({ "league": *key.1, "read": if manual { "manual" } else { "none" } });
-        cx.ask_later(Lane::Files, "poe2-stash", args, move |said, me, cx| {
+        let (ask, had) = (cx.asker(cx.played().game), self.full().and_then(|f| f.two.sync.as_ref()).map(|s| s.items.clone()).unwrap_or_default());
+        // Read on that thread too: there are megabytes of it.
+        let read = move || { let t = ask("poe2-stash", &args).ok()?; Sync::of(&t).map(|s| Ok(s.over(&had))).or_else(|| serde_json::from_str(&t).ok().map(Err)) };
+        cx.later(Lane::Files, read, move |said: Option<Result<Sync, Value>>, me, cx| {
             if me.whose(cx) != key { return }
-            let v = said.ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
-            let answers = v.is_some();
-            if let Some(v) = v { me.heard_two(v, cx) }
+            let answers = said.is_some();
+            match said { Some(Ok(s)) => me.synced(s, cx), Some(Err(v)) => me.heard_two(v, cx), None => {} }
             let now = me.now();
             let Some(f) = me.full().filter(|f| !f.two.heard) else { return };
             // It has nothing at all yet, or couldn't say.
@@ -80,7 +93,7 @@ impl NetWorth {
         let league = self.whose(cx).1;
         if v["off"] == true {
             self.two_off = true;
-            if let Some(f) = self.full() { (f.two.on, f.two.sync, f.two.rows, f.two.heard, f.two.again) = (Some(false), None, None, true, None) }
+            if let Some(f) = self.full() { (f.two.on, f.two.sync, f.two.rows, f.two.heard, f.two.again) = (Some(false), None, None, true, None); f.two.of = None }
             return self.show(cx)
         }
         if v["league"] != *league { return }
@@ -91,10 +104,18 @@ impl NetWorth {
             if let Ok(s) = serde_json::from_value::<poe2::Status>(v) { sync.status = s; sync.status.next_sync_at = sync.status.next_sync_at.or(next) }
             return self.show(cx)
         }
-        let Some(sync) = poe2::Sync::read(v) else { return };
-        if self.open(cx).is_none() { return }
+        if let Some(sync) = Sync::read(v) { self.synced(sync, cx) }
+    }
+    /// All of a sync, as it's kept. Its items may be those there already: then their rows stay, until `value` says otherwise.
+    fn synced(&mut self, sync: Sync, cx: &mut Cx<Self>) {
+        let league = self.whose(cx).1;
+        if sync.league != *league { return }
+        self.two_off = false;
+        let Some(f) = self.open(cx) else { return };
+        let sync = match &f.two.sync { Some(was) => sync.over(&was.items), None => sync };
+        if !f.two.of.as_ref().is_some_and(|o| Arc::ptr_eq(&o.items, &sync.items)) { (f.two.rows, f.two.of) = (None, None) }
         let read = poe2::listed(&sync);
-        if let Some(f) = self.full() { (f.two.heard, f.two.again) = (true, None); (f.two.on, f.two.sync, f.two.rows, f.two.adding, f.two.asked_points) = (Some(true), Some(sync), None, None, f.two.points.is_some()) }
+        if let Some(f) = self.full() { (f.two.heard, f.two.again) = (true, None); (f.two.on, f.two.sync, f.two.adding, f.two.asked_points) = (Some(true), Some(sync), None, f.two.points.is_some()) }
         // What has a price is up for sale, first seen by the first sync that had it.
         if let Some((at, listings)) = read { self.merge(&league, listed::Read { at, listings, more: false }, cx) }
         self.feed_two(cx);
@@ -123,6 +144,6 @@ impl NetWorth {
     /// With nothing looking, only how the sync goes is kept.
     fn light(&mut self, _cx: &mut Cx<Self>) {
         if self.looked_at() { return }
-        if let Some(f) = self.full() && f.two.adding.is_none() && !f.two.owes_point() { (f.two.rows, f.two.heard) = (None, false); if let Some(s) = &mut f.two.sync { s.items = Arc::default() } }
+        if let Some(f) = self.full() && f.two.adding.is_none() && !f.two.owes_point() { (f.two.rows, f.two.of, f.two.heard) = (None, None, false); if let Some(s) = &mut f.two.sync { s.items = Arc::default() } }
     }
 }

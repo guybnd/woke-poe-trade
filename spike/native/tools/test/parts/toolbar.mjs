@@ -31,8 +31,8 @@ const all = (p, name, box = null, kind = 'areas') => p.places('overlay', kind).f
 const at = (p, name, box, kind) => all(p, name, box, kind)[0]?.[1] ?? null
 const icons = p => p.places('dock').flatMap(a => (a[0].startsWith('icon ') ? [a[0].slice(5)] : []))
 const icon = (p, id) => p.place('dock', `icon ${id}`)
-/** The words of a card the page draws, from left to right. */
-const words = (p, box) => p.places('dock', 'words').filter(a => meet(a[1], box))
+/** The words of a card: the page's cards tell them in `dock where`, the app's own in `overlay where`. */
+const words = (p, box) => [...p.places('dock', 'words'), ...p.places('overlay', 'words')].filter(a => meet(a[1], box))
 /** The items on the Boss runs card, `[name, place]`, from the top. */
 const drops = (p, card) => all(p, /^here-/, card).map(a => [a[0].slice(5), a[1]]).filter(a => a[0][0] !== a[0][0].toLowerCase()).sort((a, b) => a[1][1] - b[1][1])
 const names = p => [...new Set(p.places('overlay').map(a => a[0]))].slice(0, 60).join(', ')
@@ -264,7 +264,7 @@ const play = [
     game.enter(['MapWorldsTropicalIsland', 'Tropical Island', 83])
     finds.check('the icon comes in Tropical Island', await p.wait(() => icon(p, 'wickerman'), 12000), icons(p).join(', '))
     if (icon(p, 'wickerman')) {
-      const c = await mustCard(p, 'wickerman'), said = words(p, c).map(a => a[0]).join(' ')
+      const c = await mustCard(p, 'wickerman'), said = [...all(p, /^here-/, c), ...words(p, c)].map(a => a[0]).join(' ')
       finds.check('its card names the drop', /Primate Foot/.test(said), said)
       await p.keep('wickerman')
       await away(p)
@@ -458,7 +458,7 @@ async function chart (p, finds) {
   await sleep(500)
   const [x, y, w, h] = spark(), to = share => p.act(`move ${Math.round(x + w * share)} ${Math.round(y + h / 2)}`)
   /** What is said of the read under the mouse. */
-  const said = () => p.places('dock', 'words').find(a => a[0].startsWith('reading '))?.[0]
+  const said = () => [...p.places('dock', 'words'), ...p.places('overlay', 'words')].find(a => a[0].startsWith('reading '))?.[0]
   const point = not => p.wait(() => said() !== not && said(), 3000)
   await to(0.05)
   const first = await point()
@@ -483,13 +483,14 @@ const hovers = [
     game.enter('home'); await sleep(700); game.enter('map')
     await needIcon(p, 'session-analytics', 15000)
     await p.overlay(true)
-    const c = await mustCard(p, 'session-analytics'), tip = () => at(p, /^row tooltip/)
-    let shown = 0, asked = 0
+    const c = await mustCard(p, 'session-analytics'), tip = () => all(p, /^(row tooltip|tip )/)[0]?.[0]
+    let shown = 0, asked = 0, last = null
     for (const [, b] of words(p, c)) {
       if (asked >= 24) break
       asked++
       await p.act(`move ${middle(b).map(Math.round).join(' ')}`)
-      if (await p.wait(tip, 700)) { shown++; if (shown === 1) await p.keep('sessions-tile') }
+      const now = await p.wait(() => tip() !== last && tip(), 700)
+      if (now) { last = now; shown++; if (shown === 1) await p.keep('sessions-tile') }
     }
     finds.check('tiles say what they are', shown >= 3, `${shown} of ${asked} places on the card had a tooltip`)
     await p.act('move 5 5')
@@ -539,6 +540,14 @@ const bar = [
     const done = new Set(), folds = new Set()
     for (let i = 0; i < 40; i++) {
       await p.overlay(true)
+      // Left open at its place by the line before, it would show nothing new for one that goes there too.
+      const left = await p.at('overlay', 'loot-filter', 600)
+      if (left) {
+        await press(p, 'close', left)
+        if (!await p.gone('overlay', 'loot-filter')) throw new NotReached("the loot filter's window didn't shut")
+        await sleep(400)
+        await p.overlay(true)
+      }
       const c = await mustCard(p, 'whats-new')
       const next = all(p, /^show-/, c).find(a => !done.has(a[0]))
       if (!next) {

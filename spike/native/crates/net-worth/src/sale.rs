@@ -75,7 +75,7 @@ pub struct Sale {
     #[serde(deserialize_with = "soft", skip_serializing_if = "Option::is_none")]
     pub tab: Option<Place>,
 }
-fn one<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> { Ok(Value::deserialize(d)?.as_f64().unwrap_or(1.)) }
+pub(crate) fn one<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> { Ok(Value::deserialize(d)?.as_f64().unwrap_or(1.)) }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind { Uniques, Gems, Gear, Currency, Fragments, Cards, Maps, Other }
@@ -88,6 +88,7 @@ impl Kind {
 pub(crate) fn has_word(text: &str, w: &str) -> bool { text.match_indices(w).any(|(at, _)| !text[..at].ends_with(is_word) && !text[at + w.len()..].starts_with(is_word)) }
 const FRAGMENTS: [&str; 19] = ["Scarab", "Fragment", "Splinter", "Emblem", "Writ", "Invitation", "Offering", "Crest", "Breachstone", "Reliquary Key", "Sacrifice at", "Mortal", "Key to", "Timeless", "Simulacrum", "Inscribed Ultimatum", "Chronicle of Atzoatl", "Mirrored Tablet", "Precursor Tablet"];
 
+impl crate::away::Weigh for Sale {}
 impl Sale {
     pub fn kind(&self) -> Kind {
         let (f, line, tier) = (self.frame, self.type_line.as_str(), self.map_tier.is_some_and(|t| t != 0.));

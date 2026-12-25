@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus fourteen changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus sixteen changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -97,10 +97,18 @@ The thirteenth is `sheer.patch`: in a part whose colours let more through than u
 shadow stays outside the box, as with the web, and what is painted can be made fainter (`Window::faded`).
 Apply it after `bars.patch`, whose `floats` it holds as well.
 
-The fourteenth is `cursors.patch`, for the mouse. `gpui_platform_windows::draw_cursors` takes the app's own
+The fourteenth is `keep-scrolled.patch`: `Window::keep_scrolled` names views whose lists stay scrolled while they
+aren't drawn. GPUI forgets a list's offset after one frame without it, unless the view keeps a handle. The tools' windows
+go out of sight under a price check and with the overlay, and come back as they were left; `crates/window/tests/scrolled.rs`
+proves it. Apply it after the ones before.
+
+The fifteenth is `cursors.patch`, for the mouse. `gpui_platform_windows::draw_cursors` takes the app's own
 drawings of the cursors, made at the scale of the display the window under the mouse is on
 (`gpui_platform_windows/src/cursors.rs`; the drawings are `crates/ui/src/cursors.rs`). What isn't drawn is
 Windows' own, with its move and help cursors under two words GPUI had for nothing. A new cursor shows at
 once: Windows asks for one before it tells of a move, so what the mouse came to rest on kept the last thing's.
 And `outline_what_is_clicked` (`gpui/src/outline.rs`): a line round what has the pointing hand, while the mouse
-is on it. Apply it last.
+is on it. Apply it after `keep-scrolled.patch`.
+
+The sixteenth is `tooltip-colors.patch`: `Palette::not_in_tooltips` keeps a part's colours out of its tooltips. The
+price check has stronger words and lines than the rest of the app, and its tooltips are the app's. Apply it last.

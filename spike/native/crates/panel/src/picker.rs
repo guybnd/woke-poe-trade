@@ -12,6 +12,7 @@ use woke_price::*;
 use woke_ui::art;
 use woke_ui::text_input::{Field, FieldEvent, well};
 use woke_ui::look;
+use woke_ui::parts::choose;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, picture, tip};
 
@@ -323,11 +324,10 @@ impl Panel {
             // PoE 2's Megalomaniac has 2 or 3 notables: how many of the picks to ask for.
             let button = |n: u32, word: &'static str, help: &'static str| {
                 let on = f.need == Some(n);
-                div().placed(word).h(look::tall(20.)).flex().items_center().px(px(10.)).cursor_pointer().when(n == 3, |d| d.border_l_1().border_color(c(0x2a2014)))
-                    .map(|d| if on { d.bg(vertical(c(0xe8c470), c(0xa8792a))).text_color(c(0x1a1209)) } else { d.text_color(DIM).hover(|s| s.text_color(FG)) })
+                choose::switch_part(div().placed(word), n == 2, on)
                     .tooltip(tip(help)).child(word).on_click(cx.listener(move |this, _, _, cx| this.change_picks(cx, |f, _| f.need = Some(n))))
             };
-            let strip = div().flex().flex_none().rounded(px(2.)).border_1().border_color(c(0x3a2c18)).bg(c(0x0f0b07)).overflow_hidden()
+            let strip = choose::switch_frame()
                 .child(button(2, "2", "The jewel has at least 2 of these, a Must included. Finds jewels with only two notables too."))
                 .child(button(3, "3", "The jewel has 3 of these, a Must included."));
             out.push(line().child(small().child("At least")).child(strip).child(small().child(of.clone())).into_any_element());

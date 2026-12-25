@@ -25,6 +25,7 @@ use woke_panel::related::{CARD_GAP, Folds, Side as SideList};
 
 use woke_price::filters::{Check, Options, create_presets};
 use woke_price::tables::Tables;
+use woke_ui::look;
 use woke_ui::theme::*;
 
 const DAY: f64 = 86_400_000.;
@@ -33,7 +34,12 @@ const POE1_NOW: f64 = 1_796_320_800_000.; // 2026-12-03 18:00 UTC
 const POE2_NOW: f64 = 1_796_666_400_000.; // 2026-12-07 18:00 UTC
 
 /// As testing/e2e/merc-warrant.spec.ts writes one: the parser's format, not a copy from the game.
+/// A belt as Guy checked one, with a Mage's Legacy of its own.
+const BELT: &str = "Item Class: Belts\r\nRarity: Rare\r\nDoom Hold\r\nOrnate Belt\r\n--------\r\nItem Level: 79\r\n--------\r\n{ Prefix Modifier \"Rotund\" (Tier: 2) \u{2014} Life }\r\n+150(150-174) to maximum Life\r\n{ Fractured Suffix Modifier \"of Blood\" (Tier: 1) }\r\n18(15-20)% increased bonuses gained from right Equipped Ring (fractured)\r\n{ Suffix Modifier \"of Blood\" (Tier: 1) }\r\nLegacy of Topaz(Amethyst-Topaz)\r\n--------\r\nFractured Item\r\n";
 const WARRANT: &str = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\n--------\nDetermination\n--------\nDash";
+
+/// Long lines and one of two rows. Written by hand in the game's format, not a copy from it.
+const FORMATION: &str = "Item Class: Body Armours\nRarity: Unique\nThe Fallen Formation\nLamellar Mail\n--------\nQuality: +23% (augmented)\nArmour: 577 (augmented)\nEvasion Rating: 522 (augmented)\n--------\nRequires: Level 65, 48 Str, 48 Dex\n--------\nSockets: S S\n--------\nItem Level: 68\n--------\nGrants Skill: Level 20 Enduring Legacy\n--------\n{ Implicit Modifier }\n18(15-20)% increased Cooldown Recovery Rate\n--------\n{ Unique Modifier — Defences }\n104(90-125)% increased Armour and Evasion\n{ Unique Modifier }\n+60 to Spirit\n{ Unique Modifier — Attribute }\n+20(10-20) to Strength and Dexterity\n{ Unique Modifier — Life }\n8.7(8-12) Life Regeneration per second\n{ Unique Modifier — Damage, Attack }\nAllies in your Presence gain added Attack Damage equal\nto 12(10-15)% of your main hand Weapon's damage\n--------\nCorrupted";
 
 #[derive(Clone)]
 struct StillClock(f64, Arc<AtomicU64>);
@@ -47,7 +53,7 @@ impl Clock for StillClock {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Site { Offers, Empty, Busy, Slow, SideFails, Saved, Valdo, /** Trade searches find listings. */ Listed, /** The same, with half the allowance used. */ Half, /** Then refused. */ Locked, /** Shop listings, most with a travel pass. */ Doors, /** The same for one not signed in: none has a pass. */ SignedOut, /** Beasts, a few with the Blood Altar's keep mod. */ Beasts }
+enum Site { Offers, Empty, Busy, Slow, SideFails, Saved, Valdo, /** Trade searches find listings. */ Listed, /** The same, most corrupted, one twice, with two rune sockets. */ Runes, /** The same, with half the allowance used. */ Half, /** Then refused. */ Locked, /** Shop listings, most with a travel pass. */ Doors, /** The same for one not signed in: none has a pass. */ SignedOut, /** Beasts, a few with the Blood Altar's keep mod. */ Beasts }
 
 fn iso(ts: f64) -> String {
     let s = (ts / 1000.) as i64;
@@ -172,15 +178,18 @@ impl Saved {
         if doors && let Some(ids) = path.split("/fetch/").nth(1) {
             return Some(json!({ "result": ids.split('?').next()?.split(',').map(|id| self.listing(id)).collect::<Vec<_>>() }).to_string().into_bytes());
         }
-        let listed = matches!(self.site, Site::Listed | Site::Half | Site::Locked);
+        let listed = matches!(self.site, Site::Listed | Site::Runes | Site::Half | Site::Locked);
         if listed && has("/search/") { return Some(json!({ "id": "S", "total": 1234, "result": (0..12).map(|i| format!("row{i}")).collect::<Vec<_>>() }).to_string().into_bytes()) }
         if listed && has("/fetch/") {
             // price, coin, hours ago
             let rows = [(1.5, "divine", 0.2), (310., "chaos", 3.), (2., "divine", 30.), (355.5, "chaos", 200.), (2.25, "divine", 5.), (7., "exalted", 1.), (3., "divine", 60.), (3., "divine", 400.)];
+            let runes = self.site == Site::Runes;
             let made = |(i, (amount, coin, hours)): (usize, &(f64, &str, f64))| json!({ "id": format!("row{i}"), "listing": {
                 "method": "psapi", "indexed": iso(self.now - hours * 3_600_000.), "whisper": format!("@Seller{i} Hi"), "account": { "name": format!("seller{i}#1234"), "lastCharacterName": format!("Seller{i}"), "online": {} },
                 "price": { "type": "~price", "amount": amount, "currency": coin },
-            }, "item": { "name": "Doom Shell", "typeLine": "Astral Plate", "baseType": "Astral Plate", "frameType": 2, "ilvl": 80 + i, "identified": true, "explicitMods": [format!("+{} to maximum Life", 90 + i)] } });
+            }, "item": { "name": "Doom Shell", "typeLine": "Astral Plate", "baseType": "Astral Plate", "frameType": 2, "ilvl": 80 + i, "identified": true, "explicitMods": [format!("+{} to maximum Life", 90 + i)],
+                "corrupted": runes && i != 3, "doubleCorrupted": runes && i == 5, "sockets": if runes { json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }]) } else { json!([]) },
+                "socketedItems": if runes && i % 2 == 0 { json!([{ "socket": 0, "baseType": "Body Rune" }]) } else { json!([]) } } });
             return Some(json!({ "result": rows.iter().enumerate().map(made).collect::<Vec<_>>() }).to_string().into_bytes());
         }
         if let Some(body) = &req.body {
@@ -327,20 +336,21 @@ impl Shop {
 
 /// The window's inside, or bare ground for what floats beside it.
 struct Stage { parts: Vec<Part>, inside: bool }
-enum Part { Row(f32, Vec<AnyView>), View(AnyView), Window(AnyView), Wide(AnyView, f32), Stack(About, f64), Text(String) }
+enum Part { Row(f32, Vec<AnyView>), /** Checks and their lists, in the price check's colours. */ Checks(f32, Vec<AnyView>), View(AnyView), Window(AnyView), Wide(AnyView, f32), Stack(About, f64), Text(String) }
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let parts: Vec<AnyElement> = self.parts.iter().map(|p| match p {
             Part::View(v) => v.clone().into_any_element(),
             Part::Row(gap, of) => div().flex().items_start().h_full().gap(px(*gap)).children(of.iter().cloned()).into_any_element(),
-            Part::Window(v) => div().w(px(woke_panel::WIDTH)).h_full().child(v.clone()).into_any_element(),
-            Part::Wide(v, width) => div().w(px(*width)).h_full().child(v.clone()).into_any_element(),
+            Part::Checks(gap, of) => look::check(1., div().flex().items_start().h_full().gap(px(*gap)).children(of.iter().cloned())).into_any_element(),
+            Part::Window(v) => div().w(px(woke_panel::WIDTH)).h_full().child(look::check(1., v.clone())).into_any_element(),
+            Part::Wide(v, width) => div().w(px(*width)).h_full().child(look::check(1., v.clone())).into_any_element(),
             Part::Stack(a, n) => stack_value(a, *n).unwrap_or_else(|| div().child("no stack line").into_any_element()),
             Part::Text(t) => div().num(XS).text_color(FAINT).my(px(6.)).children(t.lines().map(|l| div().child(l.to_string()))).into_any_element(),
         }).collect();
         let ground = div().size_full().bg(rgb(0x30363c)).text_color(FG).font_family("Inter");
         if self.inside {
-            ground.child(div().w(px(woke_panel::WIDTH)).h_full().overflow_hidden().bg(PANEL_SOLID).px(px(28.)).py(px(12.)).children(parts))
+            ground.child(look::check(1., div().w(px(woke_panel::WIDTH)).h_full().overflow_hidden().bg(PANEL_SOLID).px(px(28.)).py(px(12.)).children(parts)))
         } else {
             ground.p(px(20.)).flex().flex_wrap().items_start().content_start().gap(px(24.)).children(parts)
         }
@@ -776,6 +786,12 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     let magic = "Item Class: Belts\r\nRarity: Magic\r\nStout Something of Nowhere\r\n--------\r\nItem Level: 80\r\n--------\r\n+20 to maximum Life\r\n";
     let shaped = "Item Class: Amulets\r\nRarity: Unique\r\nOnyx Amulet\r\n--------\r\nRequirements:\r\nLevel: 20\r\n--------\r\nItem Level: 85\r\n--------\r\n+12 to all Attributes (implicit)\r\n--------\r\nUnidentified\r\n";
     let framed: Vec<Framed> = vec![
+        // Lines nobody picked: each on one row while the row has room for it.
+        ("lines-poe2", true, FORMATION.into(), Site::Runes, "Forbidden Rites", &["click=Strength and Dexterity", "search"]),
+        ("lines-poe2-all", true, FORMATION.into(), Site::Runes, "Forbidden Rites", &["click=Strength and Dexterity", "click=Spirit", "click=Life Regen", "click=Armour and", "search"]),
+        ("lines-catalysed", false, one.item("unique-belt-catalysed"), Site::Listed, "Covens", &["search"]), ("lines-eldritch", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["search"]),
+        ("lines-cluster", false, one.item("rare-cluster-large"), Site::Listed, "Covens", &["search"]), ("lines-watchers-eye", false, one.item("unique-watchers-eye"), Site::Listed, "Covens", &["search"]),
+        ("lines-map", false, one.item("map-rare-t16-deadly"), Site::Listed, "Covens", &[]), ("lines-waystone", true, read("poe2/RareWaystoneT15Corrupted"), Site::Listed, "Forbidden Rites", &[]),
         ("frame-wide", false, armour.clone(), Site::Listed, "Covens", &["wide", "search", "craft"]), ("frame-wide-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["wide", "search", "craft"]),
         ("frame-seller", false, armour.clone(), Site::Listed, "Covens", &["search"]), ("frame-seller-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["search"]),
         ("frame-short", false, own("Orb of Annulment", "14/20"), Site::Offers, "Covens", &["moved"]),
@@ -789,6 +805,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("frame-tour-mods", false, armour.clone(), Site::Listed, "Covens", &["search", "tour"]), ("frame-tour-listings", false, armour.clone(), Site::Listed, "Covens", &["search", "tour", "later:next"]),
         ("frame-tour-ninja", true, own("Orb of Annulment", "10/20"), Site::Offers, "Forbidden Rites", &["tour"]),
         ("add-build", false, armour.clone(), Site::Listed, "Covens", &["later:type="]), ("add-build-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["later:type="]),
+        ("add-legacy-poe2", true, BELT.into(), Site::Listed, "Forbidden Rites", &["later:type=lega"]), ("add-legacy-in-poe2", true, BELT.into(), Site::Listed, "Forbidden Rites", &["later:add=legacy ruby"]),
         ("ties-menu", false, armour.clone(), Site::Listed, "Covens", &["search", "later:item-menu=0"]), ("flash-add", false, armour.clone(), Site::Listed, "Covens", &["later:flash=add-mod"]),
         ("odd-quest", false, read("quest-items/baleful-gem"), Site::Empty, "Covens", &[]), ("odd-quest-poe2", true, read("quest-items/poe2-sacrificial-heart"), Site::Empty, "Forbidden Rites", &[]),
         ("odd-quest-none", false, "Item Class: Quest Items\r\nRarity: Quest\r\nBrand New Relic\r\n--------\r\n".into(), Site::Empty, "Covens", &[]),
@@ -920,7 +937,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             }
             if name == "side-said" { list.update(cx, |l, cx| l.say("Watching Kaom's Heart".into(), Some(std::rc::Rc::new(|_| {})), cx)) }
             let list: AnyView = list.into();
-            (vec![Part::Row(0., if right { vec![list, window] } else { vec![window, list] })], false)
+            (vec![Part::Checks(0., if right { vec![list, window] } else { vec![window, list] })], false)
         }));
     }
     // The instant card with its lists.
@@ -947,7 +964,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
         add(name, (960., height), 2500, Box::new(move |_, cx| {
             let lists = items.iter().map(|i| side(made(&shop, i), &kept, false, cx).into()).collect();
-            (vec![Part::Row(20., lists)], false)
+            (vec![Part::Checks(20., lists)], false)
         }));
     }
 

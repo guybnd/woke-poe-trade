@@ -3,6 +3,7 @@
 //! read. A click opens a card with what changed there.
 use super::bits::*;
 use super::sold;
+use crate::away::Away;
 use crate::feature::{Do, State};
 use crate::ledger::{self, Drawn, Range};
 use crate::line_marks::{self, Map, Sold};
@@ -31,7 +32,7 @@ pub struct Piece {
     pub series: Rc<Vec<Drawn>>,
     /// At Faustus, a number a point. None: nothing to show, or it isn't counted.
     pub listed: Option<Rc<Vec<f64>>>,
-    pub sales: Arc<Vec<Sale>>,
+    pub sales: Arc<Away<Sale>>,
     pub maps: Vec<Map>,
     pub by_kind: bool,
     pub goal: Option<f64>,

@@ -93,8 +93,8 @@ pub fn game(poe2: bool) -> Page {
             Row::folder("filters", "Loot filter folder", filter, format!("Documents\\My Games\\{name}"), "Default folder").hint("Where the loot filter editor finds your filters.").when(has_filter),
         ])
         .part("Character", vec![
-            Row::text("follow", "Follow character", follow, "Latest from Client.txt").hint(format!("The campaign guide and run timer follow this {}character's level-ups. Empty: whoever you played last.", if poe2 { "Path of Exile 2 " } else { "" })),
-            Row::text("account", "Account name", all("accountName"), "Account name").hint(if poe2 { "Highlights your own listings in price check." } else { "Highlights your own listings in price check, and syncs the challenge guide from your public profile." }),
+            Row::text("follow", "Follow character", follow, "Latest from Client.txt").whole().hint(format!("The campaign guide and run timer follow this {}character's level-ups. Empty: whoever you played last.", if poe2 { "Path of Exile 2 " } else { "" })),
+            Row::text("account", "Account name", all("accountName"), "Account name").whole().hint(if poe2 { "Highlights your own listings in price check." } else { "Highlights your own listings in price check, and syncs the challenge guide from your public profile." }),
         ])
         .part("Per hour", vec![Row::pick("time", "Time counted", time, "play", picks(&[("play", "Play"), ("hub", "+ Hideout"), ("all", "All")]))
             .hint(format!("Every per hour number uses this: {}Sessions and [[Ctrl + Space]].\n- **Play** counts only maps and other areas.\n- **Play + hideout** adds hideout and town.\n- **All time** also counts AFK and the game closed.", if poe2 { "" } else { "Net worth, strategy runs, " }))])
@@ -193,7 +193,7 @@ pub fn look_page(poe2: bool) -> Page {
             Row::switch("animations", "Animations", all("animations"), true),
             Row::switch("ready", "Say when the overlay is ready", all("showAttachNotification"), true),
             Row::switch("clipboard", "Put back what was on the clipboard", all("restoreClipboard"), false),
-            Row::text("title", "Game window title", all("windowTitle"), "Path of Exile").hint("Only change this for a renamed game window.").restart(),
+            Row::text("title", "Game window title", all("windowTitle"), "Path of Exile").whole().hint("Only change this for a renamed game window.").restart(),
         ])
         .part("Icon row", icon_row()).hint("Small icons show while you play.\n- Rest the mouse on one for its card.\n- [[Right-click]] for its menu.\n- [[Click]] one for its full window.\n- With the overlay open, drag the row by its grip.");
     let rows = d.dock.iter().map(|i| {
@@ -325,7 +325,7 @@ pub fn price_check(poe2: bool) -> Page {
     let (quick, locked) = (key("hotkey"), key("hotkeyLocked"));
     let hold = |see: &See| see.other("price-check")["hotkeyHold"].as_str().unwrap_or("Ctrl").to_string();
     let mut out = Page::new("")
-        .part("League and account", vec![game(poe2).parts.remove(0).rows.remove(0), Row::text("account", "Account name", all("accountName"), "Account name")])
+        .part("League and account", vec![game(poe2).parts.remove(0).rows.remove(0), Row::text("account", "Account name", all("accountName"), "Account name").whole()])
         .part("Search", vec![
             Row::pick("rares", "Mods ticked on rares", p("wokeRareAutoTick"), "wanted", picks(&[("wanted", "Best mods"), ("off", "None")])).hint("Best mods ticks up to 4 mods buyers look for on that kind of gear. None starts every rare with nothing ticked. Right-click a mod for Always tick or Never tick."),
             Row::number("range", "Fill stat values", p("searchStatRange"), 10., (0., 50.), "% around the roll").hint("0 searches for the exact value.").beside(button("Exact value", Do::Change(Doc::All, Rc::new(|v, x| of_first("price-check", "searchStatRange").write(v, 0.into(), x)))).off(|see| see.other("price-check")["searchStatRange"] == 0)),

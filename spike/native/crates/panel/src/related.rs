@@ -23,23 +23,12 @@ use woke_net::related::made::{ModLines, make, foul_mods, make_version, shown_mod
 use woke_net::related::unique::{Foul, Version};
 use woke_net::related::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Tips, beasts, foul_url, price_text, ratio_text};
 use woke_price::{FilterOrGroup, GroupKind};
-use woke_ui::theme::{GOLD_HI, TIP_BG, SM, XS, Type, c, ca, icon, shadow, LG, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
+use woke_ui::parts::look::{PANEL_2, PANEL_3};
+use woke_ui::theme::{ACCENT, ACCENT_SOFT, DIM, DOWN, FAINT, FG, LINE, LINE_SOFT, LINE_STRONG, PANEL_SOLID, UP, GOLD_HI, TIP_BG, SM, XS, Type, c, ca, icon, shadow, LG, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
 use woke_ui::widgets::{button, item_picture, picture, tip};
 
-// theme.css, .w-pc-side: warmer and stronger than the shared panels.
-const FG: Rgba = c(0xf2ebde);
-const DIM: Rgba = c(0xbdb3a3);
-const FAINT: Rgba = c(0x958a7a);
-const ACCENT: Rgba = c(0xe3b75f);
-const ACCENT_SOFT: Rgba = ca(0xe3b75f, 0.14);
-const LINE: Rgba = c(0x40372a);
-const LINE_SOFT: Rgba = c(0x2b251c);
-const LINE_STRONG: Rgba = c(0x5a4c39);
-const PANEL_2: Rgba = c(0x1a1713);
-const SOLID: Rgba = c(0x0f0d0a);
-const PANEL_3: Rgba = c(0x27221b);
-const UP: Rgba = c(0x7fcf90);
-const DOWN: Rgba = c(0xef8474);
+// The warmer, stronger shades are `look::check`'s.
+const SOLID: Rgba = PANEL_SOLID;
 const NAME: Rgba = c(0xd98a4a);
 const KEYSTONE: Rgba = c(0xb8a3ff);
 

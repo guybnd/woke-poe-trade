@@ -69,7 +69,12 @@ pub fn text_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedSt
 }
 /// The same, handed over once: by Enter, or when it's left.
 pub fn whole_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedString>, width: f32, set: On<String>, window: &mut Window, cx: &mut App) -> Div {
-    one(&id.into(), now, &like.into(), false, false, set, window, cx).w(crate::look::wide(width)).max_w_full()
+    whole_text_box(id, now, like, width, false, set, window, cx)
+}
+/// The same, with `bad` as `text_box` has it.
+#[allow(clippy::too_many_arguments)]
+pub fn whole_text_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedString>, width: f32, bad: bool, set: On<String>, window: &mut Window, cx: &mut App) -> Div {
+    one(&id.into(), now, &like.into(), bad, false, set, window, cx).w(crate::look::wide(width)).max_w_full()
 }
 fn one(id: &SharedString, now: &str, like: &SharedString, bad: bool, live: bool, set: On<String>, window: &mut Window, cx: &mut App) -> Div {
     let field = field(id, now, like, false, live, set, window, cx);
