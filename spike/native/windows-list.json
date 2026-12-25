@@ -129,7 +129,7 @@
    "proof": "Pictures before, after and after the restart: the ticks, range and columns follow; `config.json` has the values.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -431,7 +431,7 @@
    "proof": "Picture: a check of that unique with no copied item; no `not priced:` line in the log.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -447,7 +447,7 @@
    "proof": "Log `tools: … opens the browser window, shown`; `js`: the Craft tool holds the item's base name.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -635,7 +635,7 @@
    "proof": "Picture: the bookmark sign on the button; `js`: the search is in Trade searches; `config.json` has it.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -1063,7 +1063,7 @@
    "proof": "The next save goes there; `config.json` has it.",
    "needs": "a build with 95f0f447d; a build with 053603b70",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -1175,7 +1175,7 @@
    "proof": "It says to start today's app first; nothing is written; hashes unchanged.",
    "needs": "a build with 95f0f447d",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -1191,7 +1191,7 @@
    "proof": "The window shows (picture), Next and Done work, `woke-app.json` has `wizardShown`, and the overlay starts by itself after.",
    "needs": "a build with 95f0f447d",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -1207,7 +1207,7 @@
    "proof": "The change is there; `config.json` is whole JSON both times; no reset to a first start's settings.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -1477,7 +1477,7 @@
    "proof": "`js`: the page didn't load again, `devicePixelRatio` and width as before, `abcabc` after the paste, the row's own menu opens; `got` is empty.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -1621,7 +1621,7 @@
    "proof": "`js`: the box is there and takes typing; Escape gives the keyboard back to the game. Don't send the report.",
    "needs": "a build with 95f0f447d",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -1701,7 +1701,7 @@
    "proof": "Sessions and the dock show each within a second; nothing is counted twice after the file shrank.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -1717,7 +1717,7 @@
    "proof": "`js`: the map count and times equal what `crates/background` says for that file; still there after a restart.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -1733,7 +1733,7 @@
    "proof": "`js` and the dock card: the offer moves on by itself; `got`: each line once; it is in the history after.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2116,7 +2116,7 @@
    "proof": "Each shuts that window only; the game got no key (`got`).",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2228,7 +2228,7 @@
    "proof": "Log `tools: … opens`; pictures: the card stays open until the same key.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2244,7 +2244,7 @@
    "proof": "Log `hotkeys taken: Ctrl + Alt + J`; picture: the Toolkit icon says which key; neither after it's free.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2259,7 +2259,7 @@
    "proof": "`front` stays true; no log line `tools: … opens`; the page's `essence-scan-status` says running, then not.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2274,7 +2274,7 @@
    "proof": "`front` stays true; no window opens; `runeshape-scan-status` says running, then not.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2290,7 +2290,7 @@
    "proof": "Log `hotkey …` for each press, no `hotkeys taken:`; Caps Lock's light does the same as with today's app.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2306,7 +2306,7 @@
    "proof": "Pictures: the warning on the Toolkit icon, then none.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2402,7 +2402,7 @@
    "proof": "Pictures: its card, strip or button is gone, then back.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2450,7 +2450,7 @@
    "proof": "Pictures: what each one is; the point under the mouse, kept by a click, let go by the next.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2482,7 +2482,7 @@
    "proof": "The window goes one step back or shuts; the game gets no Back.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2594,7 +2594,7 @@
    "proof": "Pictures; clipboard holds the name; `js`: the kill's form is open.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2609,7 +2609,7 @@
    "proof": "Escape keeps the old price, Enter saves 777; the game has the keyboard back after both and got no key or click.",
    "needs": "",
    "leaves": "One card of many, PoE 1 only. The Stacked decks window is a row of its own.",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2673,7 +2673,7 @@
    "proof": "The named tool is open at the spot (`js` or picture); the icon is gone and stays gone after a restart.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2750,7 +2750,7 @@
    "proof": "Picture: the icon is there in that map and gone in the next.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2857,7 +2857,7 @@
    "proof": "`js`: the mods are the ones in each picture's json.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2888,7 +2888,7 @@
    "proof": "Marks on the strategy's points, in line with the picture.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2936,7 +2936,7 @@
    "proof": "The icon is in `dock where` again; Settings opens on Icon row; Escape shuts only the menu.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -3093,7 +3093,7 @@
    "proof": "Item info opens on its wiki tab; no browser starts.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -3171,7 +3171,7 @@
    "proof": "The Undo happens; the pin's level moves by 5; the log says the scan stopped; two hints.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -3187,7 +3187,7 @@
    "proof": "The text is in the Regex library.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -3205,6 +3205,38 @@
    "leaves": "",
    "proven": false,
    "group": "a"
+  },
+  {
+   "id": "regex-window",
+   "row": "Stash search",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Add a search to the Regex library, click it with the game's stash open.",
+   "proof": "`got`: the search is typed once; its copy button puts it on the clipboard.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
+  },
+  {
+   "id": "map-mods-window",
+   "row": "Stash search",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "In Map mods click a mod so it goes into the search, then send it to the game.",
+   "proof": "`got`: the search is typed once and is the one shown.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
   }
  ],
  "not_sorted_yet": []
