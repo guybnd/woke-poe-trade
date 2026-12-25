@@ -458,7 +458,7 @@ const LEAGUE = 'Standard'
 /** The Net worth card's chart, over the reads that `leaveReads` put there before the start. */
 async function chart (p, finds) {
   await mustCard(p, 'net-worth')
-  const spark = () => p.place('dock', 'card-spark')
+  const spark = () => p.place('overlay', 'card-spark')
   if (!await p.wait(spark, 8000)) throw new NotReached(`the Net worth card has no chart. It has: ${names(p)}`)
   await sleep(500)
   const [x, y, w, h] = spark(), to = share => p.act(`move ${Math.round(x + w * share)} ${Math.round(y + h / 2)}`)
@@ -474,7 +474,7 @@ async function chart (p, finds) {
   const last = await point(first)
   finds.check('and another one further along', !!last, `${first}, then ${last}`)
   await p.click([x + w * 0.95, y + h / 2])
-  const kept = () => p.place('dock', 'top-0')
+  const kept = () => p.place('overlay', 'top-0')
   finds.check('a click opens what changed in it', await p.wait(kept, 2000), names(p))
   await p.act('move 5 5')
   await sleep(700)
