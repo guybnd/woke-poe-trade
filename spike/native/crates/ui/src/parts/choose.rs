@@ -29,11 +29,19 @@ pub fn choose<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: 
 }
 /// Buttons side by side, one lit (WSegmented). Each: value, words, icon, colour when lit.
 pub fn segmented<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: &[(T, &'static str, Option<char>, Rgba)], set: On<T>) -> Stateful<Div> {
-    div().placed(id).flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.iter().enumerate().map(|(i, (v, label, sign, ink))| {
-        let (lit, set, v) = (*v == now, set.clone(), *v);
+    parts_of(id, now, all.iter().map(|a| (*a, "")), set)
+}
+/// The same, each part with its words on hover.
+pub fn segmented_told<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: &[(T, &'static str, &'static str)], set: On<T>) -> Stateful<Div> {
+    parts_of(id, now, all.iter().map(|(v, label, says)| ((*v, *label, None, GOLD_HI), *says)), set)
+}
+fn parts_of<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: impl Iterator<Item = ((T, &'static str, Option<char>, Rgba), &'static str)>, set: On<T>) -> Stateful<Div> {
+    div().placed(id).flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.enumerate().map(|(i, ((v, label, sign, ink), says))| {
+        let (lit, set) = (v == now, set.clone());
         div().placed(i).flex().flex_1().items_center().justify_center().gap(px(5.)).px(px(10.)).h(crate::look::tall(22.)).label(SM).whitespace_nowrap().cursor_pointer().reach()
-            .when(i > 0, |d| d.border_l_1().border_color(LINE)).when(lit, |d| d.bg(ACCENT_SOFT).text_color(*ink)).when(!lit, |d| d.text_color(DIM).hover(|s| s.text_color(FG)))
-            .children(sign.map(|s| icon(s, XS))).child(*label).on_click(move |_, w, cx| if !lit { set(v, w, cx) })
+            .when(i > 0, |d| d.border_l_1().border_color(LINE)).when(lit, |d| d.bg(ACCENT_SOFT).text_color(ink)).when(!lit, |d| d.text_color(DIM).hover(|s| s.text_color(FG)))
+            .children(sign.map(|s| icon(s, XS))).child(label).children(crate::places::word(|| label)).when(!says.is_empty(), |d| d.tooltip(crate::widgets::tip(says)))
+            .on_click(move |_, w, cx| if !lit { set(v, w, cx) })
     }))
 }
 
