@@ -1,0 +1,55 @@
+MEMORY native - poe2 75 s after launch, nothing opened: 172 MB private (app 61, browser 52, crash 3, network 7, page 49), 5 processes, working set 187
+PROCESSOR native poe2 nothing open, mouse still: 868 ms a minute (app 31, browser 759, crashpad-handler 0, network 0, renderer 77), game in front true
+    browser thread ThreadPoolBackgroundWorker: 500 ms
+    browser thread ThreadPoolForegroundWorker: 172 ms
+    browser thread CrBrowserMain: 78 ms
+    renderer thread CrRendererMain: 16 ms
+    renderer thread ThreadPoolForegroundWorker: 16 ms
+    renderer thread ThreadPoolForegroundWorker: 16 ms
+    renderer thread ThreadPoolForegroundWorker: 16 ms
+    renderer thread ThreadPoolForegroundWorker: 16 ms
+PROCESSOR native poe2 dock on the game, mouse moving: 201 ms a minute (app 186, browser 15, crashpad-handler 0, network 0, renderer 0), game in front true
+    app thread platform: 94 ms
+    app thread main: 63 ms
+    app thread VSyncProvider: 16 ms
+    app thread (no name): 16 ms
+PROCESSOR native poe2 overlay open, mouse moving: 310 ms a minute (app 294, browser 15, crashpad-handler 0, network 0, renderer 0), game in front false
+    app thread main: 297 ms
+    browser thread CrBrowserMain: 16 ms
+round 1: a window visible after 54 ms typically, 74 at most; opened and closed 11
+MEMORY native - poe2 75 s after 1 rounds of all tools: 231 MB private (app 103, browser 60, crash 3, network 7, page 58), 5 processes, working set 381
+PROCESSOR native poe2 after 1 rounds, nothing open, mouse still: 232 ms a minute (app 62, browser 31, crashpad-handler 0, network 0, renderer 139), game in front true
+    renderer thread CrRendererMain: 78 ms
+    app thread (no name): 47 ms
+    browser thread CrBrowserMain: 16 ms
+    browser thread ThreadPoolForegroundWorker: 16 ms
+    renderer thread ThreadPoolForegroundWorker: 16 ms
+    renderer thread ThreadPoolForegroundWorker: 16 ms
+    renderer thread ThreadPoolForegroundWorker: 16 ms
+    renderer thread ThreadPoolForegroundWorker: 16 ms
+round 2: a window visible after 54 ms typically, 76 at most; opened and closed 11
+round 3: a window visible after 45 ms typically, 56 at most; opened and closed 11
+MEMORY native - poe2 75 s after 3 rounds of all tools: 228 MB private (app 98, browser 61, crash 3, network 7, page 59), 5 processes, working set 372
+PROCESSOR native poe2 after 3 rounds, nothing open, mouse still: 186 ms a minute (app 62, browser 31, crashpad-handler 0, network 0, renderer 93), game in front true
+    renderer thread CrRendererMain: 94 ms
+    app thread main: 31 ms
+    app thread woke-web: 16 ms
+    browser thread CrBrowserMain: 16 ms
+    browser thread ThreadPoolForegroundWorker: 16 ms
+round 4: a window visible after 51 ms typically, 76 at most; opened and closed 11
+round 5: a window visible after 45 ms typically, 64 at most; opened and closed 11
+round 6: a window visible after 44 ms typically, 54 at most; opened and closed 11
+round 7: a window visible after 44 ms typically, 70 at most; opened and closed 11
+round 8: a window visible after 44 ms typically, 58 at most; opened and closed 11
+round 9: a window visible after 44 ms typically, 54 at most; opened and closed 11
+round 10: a window visible after 44 ms typically, 56 at most; opened and closed 11
+MEMORY native - poe2 75 s after 10 rounds of all tools: 231 MB private (app 104, browser 60, crash 3, network 7, page 56), 5 processes, working set 354
+PROCESSOR native poe2 after 10 rounds, nothing open, mouse still: 232 ms a minute (app 108, browser 31, crashpad-handler 0, network 0, renderer 93), game in front true
+    renderer thread CrRendererMain: 94 ms
+    app thread (no name): 31 ms
+    app thread main: 16 ms
+    app thread VSyncProvider: 16 ms
+    app thread performance: 16 ms
+    app thread looks: 16 ms
+    browser thread ThreadPoolForegroundWorker: 16 ms
+    browser thread ThreadPoolBackgroundWorker: 16 ms

@@ -1,0 +1,55 @@
+MEMORY today - poe1 75 s after launch, nothing opened: 236 MB private (app 98, crash 9, graphics 30, network 17, page 83), 5 processes, working set 498
+PROCESSOR today poe1 nothing open, mouse still: 93 ms a minute (app 93, crashpad-handler 0, gpu-process 0, network 0, renderer 0), game in front true
+    app thread (no name): 47 ms
+    app thread ThreadPoolServiceThread: 16 ms
+    app thread ThreadPoolForegroundWorker: 16 ms
+    app thread (no name): 16 ms
+PROCESSOR today poe1 dock on the game, mouse moving: 759 ms a minute (app 186, crashpad-handler 0, gpu-process 201, network 15, renderer 356), game in front true
+    gpu-process thread VizCompositorThread: 172 ms
+    renderer thread Compositor: 94 ms
+    app thread (no name): 94 ms
+    renderer thread CrRendererMain: 63 ms
+    renderer thread ThreadPoolForegroundWorker: 47 ms
+    renderer thread ThreadPoolForegroundWorker: 47 ms
+    renderer thread ThreadPoolForegroundWorker: 47 ms
+    renderer thread ThreadPoolForegroundWorker: 47 ms
+PROCESSOR today poe1 overlay open, mouse moving: 1813 ms a minute (app 744, crashpad-handler 0, gpu-process 310, network 0, renderer 759), game in front false
+    renderer thread CrRendererMain: 484 ms
+    app thread CrBrowserMain: 484 ms
+    renderer thread Compositor: 219 ms
+    gpu-process thread VizCompositorThread: 203 ms
+    app thread (no name): 78 ms
+    app thread (no name): 47 ms
+    app thread (no name): 47 ms
+    gpu-process thread CrGpuMain: 47 ms
+round 1: a window visible after 61 ms typically, 473 at most; opened and closed 20, not seen: League mechanics
+MEMORY today - poe1 75 s after 1 rounds of all tools: 649 MB private (app 384, crash 9, graphics 31, network 17, page 208), 6 processes, working set 801
+PROCESSOR today poe1 after 1 rounds, nothing open, mouse still: 77 ms a minute (app 77, crashpad-handler 0, gpu-process 0, network 0, renderer 0), game in front true
+    app thread (no name): 31 ms
+    app thread (no name): 31 ms
+    app thread libuv-worker: 16 ms
+round 2: a window visible after 44 ms typically, 453 at most; opened and closed 21
+round 3: a window visible after 44 ms typically, 453 at most; opened and closed 21
+MEMORY today - poe1 75 s after 3 rounds of all tools: 680 MB private (app 386, crash 9, graphics 31, network 16, page 237), 6 processes, working set 804
+PROCESSOR today poe1 after 3 rounds, nothing open, mouse still: 62 ms a minute (app 62, crashpad-handler 0, gpu-process 0, network 0, renderer 0), game in front true
+    app thread (no name): 47 ms
+    app thread (no name): 31 ms
+    app thread CrBrowserMain: 16 ms
+    app thread libuv-worker: 16 ms
+round 4: a window visible after 44 ms typically, 458 at most; opened and closed 21
+round 5: a window visible after 44 ms typically, 444 at most; opened and closed 21
+round 6: a window visible after 44 ms typically, 461 at most; opened and closed 21
+round 7: a window visible after 44 ms typically, 480 at most; opened and closed 21
+round 8: a window visible after 44 ms typically, 445 at most; opened and closed 21
+round 9: a window visible after 44 ms typically, 451 at most; opened and closed 21
+round 10: a window visible after 44 ms typically, 449 at most; opened and closed 21
+MEMORY today - poe1 75 s after 10 rounds of all tools: 779 MB private (app 386, crash 9, graphics 31, network 16, page 336), 6 processes, working set 851
+PROCESSOR today poe1 after 10 rounds, nothing open, mouse still: 279 ms a minute (app 170, crashpad-handler 0, gpu-process 0, network 0, renderer 108), game in front true
+    app thread (no name): 63 ms
+    app thread CrBrowserMain: 47 ms
+    app thread (no name): 31 ms
+    app thread ThreadPoolForegroundWorker: 16 ms
+    app thread libuv-worker: 16 ms
+    renderer thread ThreadPoolForegroundWorker: 16 ms
+    renderer thread ThreadPoolForegroundWorker: 16 ms
+    renderer thread ThreadPoolForegroundWorker: 16 ms
