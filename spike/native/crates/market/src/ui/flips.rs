@@ -124,6 +124,7 @@ impl FlipsWindow {
     fn table(&self, s: &Arc<Shown>, t: &Numbers, w: &mut Window, cx: &mut Context<Self>) -> [AnyElement; 2] {
         let (cols, lines) = self.list(s, t);
         let best = s.best_tribe().map(|t| t.tribe);
+        let count = lines.len();
         let (kind, s, popups, me, lines) = (s.family.kind, s.clone(), self.at.popups.clone(), cx.weak_entity(), Arc::new(lines));
         let sorted = Sort { by: s.sort.by.id(), down: s.sort.desc };
         let volume = t.flip.has_volume();
@@ -168,7 +169,9 @@ impl FlipsWindow {
             }
         }).tall(|_| one_line());
         let rows = if matches!(t.flip, Flip::Tribes(_)) { rows.open(on(move |i, _: &mut Window, cx: &mut App| if let Line::Tribe(t, open) = &lines[i] { let _ = me.update(cx, |this, cx| { this.tribe = (!open).then_some(t.tribe); cx.notify() }); })) } else { rows };
-        [heads(&cols, sorted, sort).into_any_element(), self.table.rows("flips", &cols, rows, w, cx).into_any_element()]
+        // The window is as high as its rows, and they scroll where there is no room for them.
+        let body = div().flex().flex_col().flex_auto().min_h_0().h(one_line() * count as f32).child(self.table.rows("flips", &cols, rows, w, cx));
+        [heads(&cols, sorted, sort).into_any_element(), body.into_any_element()]
     }
     /// The chances and what they are worth.
     fn odds(&self, s: &Shown, t: &Numbers) -> AnyElement {
@@ -182,7 +185,7 @@ impl FlipsWindow {
         let bucket = |b: &Bucket| div().flex().items_center().gap(px(8.)).px(px(PAD)).py(px(3.)).num(MD).child(cell(62.).text_left().child(b.label)).child(div().flex().flex_col().flex_1().gap(px(2.)).child(bar(b.chance, DIM)).child(bar(b.value, ACCENT))).child(cell(42.).text_color(DIM).child(percent(b.chance))).child(cell(42.).text_color(ACCENT).child(percent(b.value)));
         let source = |(i, (n, chaos, part)): (usize, &(Arc<str>, f64, f64))| names(div().placed(("source", i)).flex().items_center().gap(px(8.)).px(px(PAD)).h(one_line()).border_b_1().border_color(LINE_SOFT).num(MD).hover(|d| d.bg(ACCENT_SOFT))
             .child(line(short(n), FG).flex_1().min_w_0()).child(cell(80.).flex().justify_end().child(price("price", Some(*chaos), false, &s.rates, false))).child(cell(48.).text_color(DIM).child(percent(*part))), Named::new(n.to_string()).kind(Some(kind)), &self.at.popups, Vec::new);
-        div().placed("odds").flex().flex_col().flex_1().min_h_0().overflow_y_scroll()
+        div().placed("odds").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll()
             .child(div().flex_none().px(px(PAD)).pt(px(8.)).pb(px(6.)).child(cells("odds-cells", tiles)))
             .child(div().flex().flex_none().flex_wrap().gap(px(16.)).px(px(PAD)).pb(px(6.)).num(SM).text_color(DIM).child(key(DIM, "Chance of this result")).child(key(ACCENT, "Share of the value")))
             .children(o.buckets.iter().map(bucket))
@@ -225,7 +228,7 @@ impl FlipsWindow {
 }
 impl Body for FlipsWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Flips", picture: Some(ART), width: 544., tall: Tall::Share(0.7), least: (400., 260.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Flips", picture: Some(ART), width: 544., tall: Tall::Fits(0.75), least: (400., 260.) } }
     fn first(_: bool) -> Value { json!({ "wmTitle": "Flips", "anchor": { "pos": "tl", "x": 10, "y": 12 }, "tab": "buy", "sellDiscount": 0, "reroll": false, "hideUntraded": true }) }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head { Head { updated: self.state().and_then(|s| s.at).map(|t| (t as i64, Age { fresh: 40, old: 180 })), ..Head::default() } }
     fn go(&mut self, to: &Value, _: &mut Window, _: &mut Context<Self>) { if to["tab"] == "tattoos" { self.table.top(); self.feature.act(Do::Show("tattoos")) } }
@@ -234,7 +237,7 @@ impl Body for FlipsWindow {
 }
 impl Render for FlipsWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let root = div().flex().flex_col().flex_1().min_h_0();
+        let root = div().flex().flex_col().flex_auto().min_h_0();
         let Some(s) = self.state() else { return root };
         let families = s.families.iter().map(|f| tab(f.id, f.label)).collect();
         let pick = self.turn(Do::Family);
