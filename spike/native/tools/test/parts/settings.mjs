@@ -10,6 +10,7 @@ import { shutOwn, must } from './campaign.mjs'
 import { MAP, MOD, find, rate, ratingOf, rowOf } from './map-mods.mjs'
 import desktop from './desktop.mjs'
 import filterFolder from './filter-folder.mjs'
+import last from './last-gaps.mjs'
 import takeOver from './import.mjs'
 import league from './league.mjs'
 import oldSettings from './old-settings.mjs'
@@ -647,5 +648,6 @@ export default [
   ...takeOver,
   ...oldSettings,
   ...desktop,
-  ...filterFolder
+  ...filterFolder,
+  ...last
 ]

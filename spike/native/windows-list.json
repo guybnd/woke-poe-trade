@@ -53,6 +53,22 @@
    "group": "b"
   },
   {
+   "id": "price-check-window/circle",
+   "row": "Price check window",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "With the window's fade made 6 s long, check a rare with the mouse on the game's own picture, wait it out; then turn `Show memorized cursor position` off and check again.",
+   "proof": "Pictures: the window goes from half seen to whole; a circle lies on the mouse's place with the game showing through it; without the switch there is none.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
+  },
+  {
    "id": "price-check-size",
    "row": "Price check size",
    "who": "script",
@@ -969,6 +985,22 @@
    "leaves": "",
    "proven": false,
    "group": "a"
+  },
+  {
+   "id": "filter-warnings/older",
+   "row": "Filter warnings",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "filter-in-game",
+   "steps": "Out in a map press the stricter key, look at the filter icon's card, press Reload now; then change an item on its card and press Save on the card's warning.",
+   "proof": "The card has Reload now until it's pressed, and the line is typed once then; the item's card warns until Save, and the line is typed once more.",
+   "needs": "a build with 95f0f447d",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
   },
   {
    "id": "auto-strictness",
