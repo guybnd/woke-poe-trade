@@ -15,14 +15,13 @@ import { undoRemoved, wants } from './windows.mjs'
 const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
 
-/** The tools of each game, with the name All tools has them under and something that is only there with its contents drawn. */
+/** The tools of each game that the tools' page draws (the Run timer and the Labyrinth are in campaign.mjs), with the name All tools has them under and something that is only there with its contents drawn. */
 export const TOOLS = [
   ['woke-market-tracker', 'market', '.w-row'],
   ['woke-session-analytics', 'sessions', '[role="tab"]'],
   ['woke-boss-runs', 'boss runs', 'button'],
   ['woke-map-mods', 'map mods', '[data-map-rate]'],
   ['woke-mechanics', 'league mechanics', '[data-mech]'],
-  ['woke-run-timer', 'run timer', '[title="Start a run now"]'],
   ['woke-pob-builds', 'pob builds', '[title="Reload builds folder"]'],
   ['woke-trade-searches', 'trade searches', '[data-row]'],
   ['woke-trade', 'trades', '[role="tab"]'],
@@ -38,7 +37,6 @@ export const TOOLS = [
   ['woke-scrying', 'scrying', '[data-qa="scrying"]', 1],
   ['woke-essence-scan', 'essence scan', 'button', 1],
   ['woke-atlas-strategies', 'atlas strategies', 'button', 1],
-  ['woke-lab', 'lab layouts', 'button', 1],
   ['woke-lab-gems', 'lab gems', '[role="tab"]', 1],
   ['woke-challenges', 'challenge guide', '[data-challenges-hide-done]', 1],
   ['woke-watchers-eye', "watcher's eye", '[data-qa="we-add-open"]', 1]
@@ -76,7 +74,7 @@ async function shut (p, finds, type) {
   const named = nameOrType(type)
   if (!await p.shows(type)) throw new NotReached(`${named} isn't open, so it can't be shut`)
   const b = await p.box('[data-widget-drag] button[aria-label="Hide"]', type) ?? await p.box('button[aria-label="Hide"]', type)
-  // The run timer's strip has no such button: it goes by the menu of its bar, which is not what is tested here.
+  // One without such a button is shut from the page: that isn't what is tested here.
   if (b) await p.click(middle(b)); else await p.js(`(() => { const b = [...${top(type)}.querySelectorAll('button')].find(b => /^(close|hide)/i.test(b.title || b.getAttribute('aria-label') || '')); b?.click(); return !!b })()`)
   await p.act('move 5 5')
   return finds.check(`${named} shuts`, await p.wait(async () => !await p.shows(type), 3000))
@@ -154,7 +152,7 @@ const SITE = game => `https://www.pathofexile.com/${game === 2 ? 'trade2/search/
 /** The item's own name in the text the game copies. */
 const itsName = (ctx, file) => fs.readFileSync(path.join(ctx.repo, 'testing/fixtures', file), 'utf8').split(/\r?\n/).filter(Boolean)[2]
 
-const others = part('other-tool-windows', 150, "Craft holds the item it was given from the price check, the search finds a unique and opens it, Map check has the map's mods, and the run timer runs on while it is shut. Each comes back after it was shut.", 'What the numbers in them say.', async (p, finds, ctx) => {
+const others = part('other-tool-windows', 150, "Craft holds the item it was given from the price check, the search finds a unique and opens it, and Map check has the map's mods. Each comes back after it was shut.", 'What the numbers in them say.', async (p, finds, ctx) => {
   const ring = ITEMS[ctx.game].ring, name = itsName(ctx, ring)
   await p.overlay(false)
   await p.item(ring)
@@ -199,20 +197,6 @@ const others = part('other-tool-windows', 150, "Craft holds the item it was give
     }
   }
   await p.key('Escape')
-
-  await p.must('woke-run-timer', 'run timer')
-  const clock = async () => { const m = /(?:(\d+):)?(\d+):(\d\d)/.exec(await text(p, 'woke-run-timer')); return m ? (+(m[1] ?? 0)) * 3600 + +m[2] * 60 + +m[3] : null }
-  await tap(p, 'woke-run-timer', 'button[title="Start a run now"]')
-  await p.act('move 5 5')
-  const first = await p.wait(clock, 4000)
-  await sleep(2200)
-  const second = await clock()
-  finds.check('the run timer counts', first !== null && second > first, `${first} s, then ${second} s: ${await text(p, 'woke-run-timer')}`)
-  await p.overlay(false)
-  await sleep(1500)
-  await p.overlay(true)
-  const third = await clock()
-  finds.check('it has gone on while you played', third > second, `${second} s, then ${third} s`)
 }, { covers: ['other-tool-windows'] })
 
 const campaign = part('other-tool-windows/campaign', 120, "Campaign opens its page of the settings, and League mechanics its window with the prices, for a new player and with an entry in the settings that says nothing but which tool it is.", '', async (p, finds, ctx, s) => {
@@ -414,7 +398,7 @@ function answers (ctx) {
   return out
 }
 
-const data = part('tool-data', 300, "Every tool of the game opens from All tools with its contents, throws no error, and all its own files and pictures are there; shut, each opens again.", "Pictures from the game's site aren't there in a test, so whether those are drawn is only in the pictures of the other parts.", async (p, finds, ctx) => {
+const data = part('tool-data', 300, "Every tool the tools' page draws opens from All tools with its contents, throws no error, and all its own files and pictures are there; shut, each opens again.", "Pictures from the game's site aren't there in a test, so whether those are drawn is only in the pictures of the other parts.", async (p, finds, ctx) => {
   const own = TOOLS.filter(t => !t.game || t.game === ctx.game)
   // A file of our own that isn't there. The answers of other sites are saved ones, and not every one is.
   await p.js(`performance.setResourceTimingBufferSize(20000); 0`)

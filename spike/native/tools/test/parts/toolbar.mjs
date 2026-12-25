@@ -310,7 +310,7 @@ const play = [
 // ---- the cards the tools' page draws ----
 
 const cards = [
-  part('dock-cards', 150, "The whole Campaign card with Step done and its buttons; a right click on an item's name and Copy; Log a kill opens its form.", "Step done, the character switch and the gems are only looked for and in the picture: they aren't pressed.", async (p, finds, game, ctx, s) => {
+  part('dock-cards', 150, "The whole Campaign card with Step done and its buttons; a right click on an item's name and Copy; Log a kill opens its form.", "Step done is pressed in campaign-guide. The character switch and the gems are only in the picture.", async (p, finds, game, ctx, s) => {
     game.enter('start'); await sleep(700); game.enter('next')
     await needIcon(p, 'campaign', 15000)
     await p.overlay(true)
@@ -318,8 +318,7 @@ const cards = [
     await p.click(middle(icon(p, 'campaign')))
     await sleep(600)
     finds.check('a click holds the Campaign card', await p.wait(() => p.place('dock', 'card campaign'), 3000))
-    const has = what => p.js(`!!document.querySelector('[data-native-card="campaign"] ${what}')`)
-    finds.check('it has Step done', await p.wait(() => has('button[aria-label="Step done"]'), 3000), await p.js(`document.querySelector('[data-native-card="campaign"]')?.textContent.trim().replace(/\\s+/g, ' ').slice(-200) ?? 'no card'`))
+    finds.check('it has Step done', await p.wait(() => at(p, 'on', p.place('dock', 'card campaign') ?? [0, 0, 0, 0]), 3000), names(p))
     await p.keep('campaign-whole')
     await p.key('Escape'); await p.overlay(false)
     await away(p)
