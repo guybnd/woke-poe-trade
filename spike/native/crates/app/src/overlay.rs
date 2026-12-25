@@ -423,7 +423,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.search_away(cx); self.game_run(false, cx); (self.found, self.active, self.in_game, self.greeting) = (false, false, false, false); self.filter_told_open(cx); self.see_tools(window.viewport_size(), cx); crate::features::overlay_is(false); self.see_played(); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); (self.last, self.carded) = (None, None); self.books = None; self.windows.update(cx, |w, cx| w.use_data(None, cx)); self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
+            Event::GameGone => { woke_ui::places::away(true); self.search_away(cx); self.game_run(false, cx); (self.found, self.active, self.in_game, self.greeting) = (false, false, false, false); self.filter_told_open(cx); self.see_tools(window.viewport_size(), cx); crate::features::overlay_is(false); self.see_played(); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); (self.last, self.carded) = (None, None); self.books = None; self.windows.update(cx, |w, cx| w.use_data(None, cx)); self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
                 // Prices go on, as today, and into the saved loot filter: what its open window was still waiting for, too.
                 self.loot_prices(cx);
                 self.price_dock(cx);
@@ -434,6 +434,7 @@ impl Overlay {
                 // Gone from the overlay, the search goes with it; on its way there it stays.
                 if !overlay && self.active { self.shut_search(cx) }
                 (self.active, self.in_game) = (overlay, game);
+                woke_ui::places::away(!game && !overlay);
                 self.keys_let_go();
                 crate::features::overlay_is(overlay);
                 self.host.features.told(woke_feature::topics::OVERLAY, &overlay.into());

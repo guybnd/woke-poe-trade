@@ -123,6 +123,8 @@ compared after each, also after those the app makes itself, and one process of t
 | `p.act('other')`, `'other-got'`, `'game'` | another program's window in front, over a corner of the game that runs on; the keys that one was sent; it's shut and the game is in front again. `'true'`, or `'false: why'` where Windows refused: then the part can't go on |
 | `p.act('place 100 50 1280 720')`, `'minimise'`, `'restore'` | the game's window there, minimised, and back: `'true'` or `'false: why'`. Restored, it need not be in front: `game` asks for that |
 | `p.act('over')` | whether the overlay is on the screen, by Windows' word |
+| `p.act('ours')` | each window of the app's and its browser's that is on the screen, of any size, by Windows' word: its class, its place, and whether clicks go through it. `none` with nothing there, as with another program in front |
+| `p.act('hits 200 300')` | who would get a click there, without moving the mouse: `ours: <class>`, `the game`, `another program` |
 | `p.act('under')` | the kind of window a click would go to where the mouse is, by its class: `woke-tools` is the tools' browser window |
 | `p.act('browser 9333 <folder>')` | Edge without a window, asked by that port, for what a player opens in a browser of his own: `up`, `none` without Edge, `refused` for a folder outside this run's. All it keeps goes in that folder, so make it with `ctx.folder(name)`, or under `s.kept`. It reaches only this PC, runs inside the app's guard, and ends with `p.act('browser')` or with the start |
 | `p.act('move 5 5')` | also `right x y`, `wheel -120`, `back`, `drag x y x y`, `down Alt`, `up Alt` |
@@ -143,7 +145,8 @@ compared after each, also after those the app makes itself, and one process of t
 filter, its card, notes. `dock` is the toolbar over the game: `icon <id>`, `card <id>`, `grip`,
 `button ...`. With the overlay open the toolbar's names are under `overlay`: `all-tools`,
 `layout`, `tool-<number>`, `grip`, `tip <the tool's name>` while its tooltip is up, a menu's rows
-by their words, pins and icon menus. A place that several rows have carries their number:
+by their words, pins and icon menus. With the game minimised or another program in front both lists
+are empty; whether the windows are gone too is what `p.act('ours')` says (parts/away.mjs). A place that several rows have carries their number:
 `row-3`. The names now are in the log, `overlay where {...}`.
 
 **Notes**: several can be up at once, each with an Undo, and all of those are called
