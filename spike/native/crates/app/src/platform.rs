@@ -40,7 +40,7 @@ use windows::Win32::UI::Input::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::PCWSTR;
 pub use woke_settings::{Action, Shortcut};
-use woke_desktop::{answers::{self, Beat, Look, Opening}, front, quick, snip, turns::Turns};
+use woke_desktop::{answers::{self, Beat, Look, Opening}, front, lifted::{End, Lifted}, quick, snip, turns::Turns};
 use woke_pages::Said;
 use woke_web::above;
 use woke_settings::keys::RESCUE;
@@ -174,6 +174,10 @@ const SHIFT_ESCAPE_ID: i32 = 4;
 const BARE_ID: i32 = 5;
 const AGAIN_ID: i32 = 6;
 const FIRST_ID: i32 = 10;
+/// Those with Alt in them, without it: while Alt is up for a copy and the player holds it, see [`Lifted`].
+const ALT_ID: i32 = 1000;
+/// The same with our own Ctrl, which is down for that copy.
+const CTRL_ALT_ID: i32 = 2000;
 const TIMER_ACTIONS: usize = 1;
 const TIMER_UNHOOK: usize = 2;
 /// While no game is there.
@@ -388,8 +392,18 @@ struct State {
     again: front::Again,
     again_on: (bool, bool),
     check: Option<Shortcut>,
-    /// Left Alt let go for a copy (3.30 copies nothing on Ctrl+Alt+C).
-    alt_released: bool,
+    /// What a copy did to the keys the player holds (3.30 copies nothing on Ctrl+Alt+C).
+    lifted: Lifted,
+    /// The hotkeys taken without their Alt: under which numbers, and each key with whether Shift goes with it. And whether
+    /// our own Ctrl is among them.
+    alt_on: Vec<(i32, u16, bool)>,
+    alt_with_ctrl: bool,
+    /// Our Ctrl went up in another window: the game still has it as down.
+    ctrl_owed: bool,
+    /// The item key pressed last.
+    alt_by: Option<Shortcut>,
+    /// The copy under way, for the log: its hotkeys, when it began, and whether right Alt was down.
+    copy: Option<(String, Instant, bool)>,
 }
 
 thread_local!(static S: Turns<State, Came> = Turns::new(State::default()));
@@ -403,15 +417,15 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R { S.with(|s| s.with(f, Came::no
 enum Came {
     Event { ev: u32, w: isize, obj: i32 },
     Mouse { m: u32, at: POINT, data: u32 },
-    /// Left Alt, during a copy.
-    Alt { down: bool, sent: bool },
+    /// A key, during a copy.
+    Key { vk: u16, down: bool, ours: bool },
 }
 impl Came {
     fn now(self) {
         match self {
             Came::Event { ev, w, obj } => win_event(ev, hwnd(w), obj),
             Came::Mouse { m, at, data } => mouse(m, at, data),
-            Came::Alt { down, sent } => left_alt(down, sent),
+            Came::Key { vk, down, ours } => key_in_copy(vk, down, ours),
         }
     }
     /// Now, or as soon as the state is free: then the log names it, once for each kind.
@@ -421,7 +435,7 @@ impl Came {
         let (n, what) = match self {
             Came::Event { ev, .. } => (0, format!("event {ev:#x}")),
             Came::Mouse { m, .. } => (1, format!("mouse message {m:#x}")),
-            Came::Alt { .. } => (2, "Alt".into()),
+            Came::Key { .. } => (2, "a key".into()),
         };
         if !TOLD[n].swap(true, Ordering::Relaxed) { log(format!("Windows called in the middle of platform.rs:{}: {what}. It waited its turn", by.line())) }
     }
@@ -483,6 +497,13 @@ fn run(titles: Vec<String>) {
                         // With Ctrl let go since, it was no press of the check's.
                         if with(|s| s.kept && s.again.wants().0) && let Some(hk) = with(|s| s.check.clone()) { pressed(&hk, &mut actions, &mut pc) }
                     }
+                    // Its Alt is held, and up for a copy. With the overlay about to open it does nothing, and isn't the game's.
+                    else if id >= ALT_ID {
+                        if let Some(hk) = with(|s| s.hotkeys.get((id % ALT_ID) as usize).filter(|_| s.game_active || s.kept).cloned()) {
+                            pressed(&hk, &mut actions, &mut pc);
+                            log(format!("hotkey {}, its Alt up for a copy", hk.shortcut));
+                        }
+                    }
                     // The check is about to open: one more press does nothing, and isn't the game's.
                     else if id == AGAIN_ID {}
                     else if id == SITE_ID {
@@ -495,6 +516,7 @@ fn run(titles: Vec<String>) {
                         }
                     }
                     else if let Some(hk) = with(|s| s.hotkeys.get((id - FIRST_ID) as usize).cloned()) {
+                        let hk = with_its_alt(hk);
                         pressed(&hk, &mut actions, &mut pc);
                         log(format!("hotkey {}", hk.shortcut));
                     }
@@ -507,10 +529,15 @@ fn run(titles: Vec<String>) {
                 WM_TIMER if with(|s| s.opens_timer != 0 && s.opens_timer == msg.wParam.0) => too_late(),
                 // An item is here the moment the game wrote it; the timer ends a copy that never came.
                 WM_CLIPBOARDUPDATE => done(actions.tick(&mut pc)),
-                WM_TIMER if timer != 0 && msg.wParam.0 == timer => done(actions.tick(&mut pc)),
+                WM_TIMER if timer != 0 && msg.wParam.0 == timer => {
+                    done(actions.tick(&mut pc));
+                    let now = since_start();
+                    if with(|s| s.lifted.ctrl_due(now)) { ctrl_off() }
+                }
                 WM_TIMER if msg.wParam.0 == with(|s| s.unhook_timer) => {
-                    let _ = KillTimer(None, with(|s| std::mem::take(&mut s.unhook_timer)));
-                    if let Some(h) = with(|s| s.key_hook.take()) { let _ = UnhookWindowsHookEx(h); }
+                    end_unhook_timer();
+                    // One more copy may be under way.
+                    if with(|s| s.copy.is_none()) { unhook_keys() }
                 }
                 WM_TIMER if watch_timer != 0 && msg.wParam.0 == watch_timer => watch(),
                 WM_TIMER if with(|s| s.peek_timer != 0 && s.peek_timer == msg.wParam.0) => peek_tick(),
@@ -618,7 +645,7 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
             // game. A key pressed while they're all let go and taken again would be the game's.
             if with(|s| s.hotkeys == picked.keep) { return }
             unregister();
-            with(|s| s.again.ctrl());
+            with(|s| { s.again.ctrl(); s.lifted.forget(End::Taken) });
             check_again();
             with(|s| s.hotkeys = picked.keep);
             for k in &picked.reserved { log(format!("hotkey {k} is the game's own, so it stays off")) }
@@ -837,7 +864,7 @@ fn hook_mouse() {
     with(|s| s.mouse_hook = h);
 }
 fn unhook_mouse() {
-    let hook = with(|s| if s.track.is_none() && s.zone.is_none() && !s.touch.live() { s.mouse_hook.take() } else { None });
+    let hook = with(|s| if s.track.is_none() && s.zone.is_none() && !s.touch.live() && !s.lifted.has_ctrl() { s.mouse_hook.take() } else { None });
     if let Some(h) = hook { unsafe { let _ = UnhookWindowsHookEx(h); } }
 }
 fn stop_track() {
@@ -917,7 +944,7 @@ fn watch_keys() {
     let down = |vk: u16| unsafe { GetAsyncKeyState(vk as i32) } < 0;
     // The keys only: the first few are the mouse's buttons.
     let any = with(|s| s.touch.typing()) && (0x08..0xFF).any(down);
-    let alt = down(VK_MENU.0);
+    let alt = alt_down();
     // Not with a key held: its end would go to the overlay, and the game would think it still down.
     if with(|s| { let again = s.take_again && s.touch.coming(); s.take_again = again; again }) && !any { take_keys() }
     touched(with(|s| s.touch.keys(any, alt, clock())));
@@ -1123,7 +1150,8 @@ fn game_gone() {
     if lock(&OPENING).end() { not_opened(false) }
     overlay_window::ask(false, |o| o.through = true);
     nobody_yet_over();
-    with(|s| { s.escape.let_go(); (s.site_told, s.site_again) = (false, None); s.game = 0; s.game_active = false; s.open = false; s.kept = false; s.typing = false; s.rect = Rect::default() });
+    ctrl_off();
+    with(|s| { s.lifted.forget(End::Away); s.escape.let_go(); (s.site_told, s.site_again) = (false, None); s.game = 0; s.game_active = false; s.open = false; s.kept = false; s.typing = false; s.rect = Rect::default() });
     escape_as_kept();
     stop_track();
     unregister();
@@ -1157,7 +1185,15 @@ fn on_foreground() {
     // Before all that returns here: a snipping tool has an Escape of its own.
     if fg != 0 && !is_game { with(|s| s.escape.let_go()) }
     // On the lock screen, say: Ctrl may be let go there unheard, and D is the game's again after it.
-    if !is_game { with(|s| if s.kept { s.again.ctrl() }) }
+    if !is_game { with(|s| if s.kept { s.again.ctrl(); s.lifted.forget(End::Away) }) }
+    // Nobody in front, and not by us: a screen of Windows' own, where Alt may be let go unheard.
+    if fg == 0 && !COMES.load(Ordering::SeqCst) && !LEAVING.load(Ordering::SeqCst) && !with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING) { with(|s| s.lifted.forget(End::Away)) }
+    if is_game && with(|s| std::mem::take(&mut s.ctrl_owed)) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } >= 0 { send_keys(&[key(0x11, false)]); }
+    // Nothing of a copy stays down in another window, and Alt isn't pressed again there.
+    if fg != 0 && !is_game {
+        ctrl_off();
+        if !is_overlay { with(|s| s.lifted.forget(End::Away)) }
+    }
     escape_as_kept();
     // From one of ours to another nothing below changes. And with the game in front it goes before the game's own come.
     site_key();
@@ -1200,6 +1236,8 @@ fn on_foreground() {
     if was_open && !open && !with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING) { log(format!("the overlay lost the front unasked, to {}", if is_game { "the game" } else if fg == 0 { "nobody" } else { "another program" })) }
     if !open { with(|s| (s.site_told, s.site_again) = (false, None)); site_key() }
     if is_game != was_game { if is_game { register() } else { unregister() } }
+    // The Alt of the key that opened it may be held still.
+    check_again();
     if is_game != was_game || open != was_open { listen() }
     if !is_game && !is_overlay { stop_track() }
     place();
@@ -1482,13 +1520,14 @@ fn escape_as_kept() {
     }
     with(|s| s.escape_on = on);
 }
-/// The player holds the Ctrl of the check's key, and Windows counts it as up.
+/// The player holds the Ctrl of the check's key, or the Alt of an item's, and Windows counts it as up.
 static CTRL_LIFTED: AtomicBool = AtomicBool::new(false);
 /// A letter then is the check's key once more, and nothing typed.
 pub fn ctrl_lifted() -> bool { CTRL_LIFTED.load(Ordering::SeqCst) }
 /// The check's key for as long as [`front::Again`] says.
 fn check_again() {
-    CTRL_LIFTED.store(with(|s| s.again.is_lifted()), Ordering::SeqCst);
+    CTRL_LIFTED.store(with(|s| s.again.is_lifted() || s.lifted.is_up()), Ordering::SeqCst);
+    alt_keys();
     let (wants, on, keys) = with(|s| (s.again.wants(), s.again_on, s.check.as_ref().and_then(|c| parse_keys(&c.shortcut))));
     let Some((held, vk)) = keys else { return };
     let one = |id: i32, held: HOT_KEY_MODIFIERS, wants: bool, on: bool| {
@@ -1498,6 +1537,43 @@ fn check_again() {
     };
     let on = (one(BARE_ID, HOT_KEY_MODIFIERS(0), wants.0, on.0), one(AGAIN_ID, held, wants.1, on.1));
     with(|s| s.again_on = on);
+}
+/// The Alt the player holds, also while it's up for a copy.
+fn alt_down() -> bool { with(|s| s.lifted.is_up()) || unsafe { GetAsyncKeyState(VK_MENU.0 as i32) < 0 } }
+/// The hotkeys with Alt in them, without it, for as long as the player holds an Alt that is up: a plain F is a skill or a flask.
+fn alt_keys() {
+    let (wants, ctrl, on) = with(|s| (s.lifted.is_up() && (s.game_active || s.kept || s.again.wants().1), s.lifted.has_ctrl(), !s.alt_on.is_empty()));
+    if wants == on && (!on || with(|s| s.alt_with_ctrl) == ctrl) { return }
+    for (id, ..) in with(|s| std::mem::take(&mut s.alt_on)) { unsafe { let _ = UnregisterHotKey(None, id); } }
+    if !wants { return }
+    let (keys, by) = with(|s| (s.hotkeys.clone(), s.alt_by.clone()));
+    let mut on = vec![];
+    // The one just pressed first. Of one that doesn't keep them its Shift and Ctrl are up too.
+    let mut order: Vec<usize> = (0..keys.len()).collect();
+    order.sort_by_key(|i| by.as_ref() != Some(&keys[*i]));
+    for i in order {
+        let Some((m, vk)) = parse_keys(&keys[i].shortcut).filter(|k| k.0.contains(MOD_ALT)) else { continue };
+        let m = if by.as_ref() == Some(&keys[i]) && !keys[i].keep_mod_keys { MOD_NOREPEAT } else { HOT_KEY_MODIFIERS(m.0 & !MOD_ALT.0) };
+        // Those with a Ctrl of their own: with ours down the player holds none.
+        for (id, m, now) in [(ALT_ID, m, !(ctrl && m.contains(MOD_CONTROL))), (CTRL_ALT_ID, m | MOD_CONTROL, ctrl && !m.contains(MOD_CONTROL))] {
+            // Our own Ctrl + C would set that one off. And one taken by another of ours: see `with_its_alt`.
+            if !now || vk == b'C' as u32 && m.contains(MOD_CONTROL) { continue }
+            if unsafe { RegisterHotKey(None, id + i as i32, m, vk) }.is_ok() { on.push((id + i as i32, vk as u16, m.contains(MOD_SHIFT))) }
+        }
+    }
+    with(|s| (s.alt_on, s.alt_with_ctrl) = (on, ctrl));
+}
+/// This key is one of those, with what else is held: our Ctrl beside it does no harm.
+fn taken_with_ctrl(vk: u16) -> bool {
+    let shift = unsafe { GetAsyncKeyState(VK_SHIFT.0 as i32) < 0 };
+    with(|s| s.alt_on.iter().any(|k| k.0 >= CTRL_ALT_ID && (k.1, k.2) == (vk, shift)))
+}
+/// A hotkey that came while Alt is held and up: the one with Alt, if there is one.
+fn with_its_alt(hk: Shortcut) -> Shortcut {
+    if !with(|s| s.lifted.is_up()) { return hk }
+    let Some((m, vk)) = parse_keys(&hk.shortcut) else { return hk };
+    let all = with(|s| s.hotkeys.clone());
+    all.into_iter().find(|h| parse_keys(&h.shortcut) == Some((m | MOD_ALT, vk))).unwrap_or(hk)
 }
 fn escape_pressed() {
     if !with(|s| s.escape.pressed()) {
@@ -1591,9 +1667,12 @@ impl Pc for Windows {
     fn send(&mut self, keys: &[Key]) -> bool {
         // Then all is looked at once more: who is in front, and that no Shift or Ctrl went down since.
         if escape_is_the_games() && (self.front() != Front::Game || self.held().iter().any(|vk| !keys.iter().any(|k| k.vk == *vk && !k.down))) { return false }
+        // Its own Ctrl + F would be a hotkey of ours while those with Alt are taken without it.
+        if !with(|s| s.alt_on.is_empty()) { with(|s| s.lifted.forget(End::Taken)); check_again() }
         woke_background::log::soon(); send_keys(&keys.iter().map(|k| key(k.vk, k.down)).collect::<Vec<_>>())
     }
     fn copy(&mut self, ctrl_held: bool, alt_held: bool) { copy_keys(ctrl_held, alt_held) }
+    fn copied(&mut self, changed: Option<Duration>, item: bool, opens: bool) { copy_ends(changed, item, opens) }
     fn read(&mut self, whole: bool) -> Option<Kept> { clipboard::read(whole) }
     fn write(&mut self, what: &Kept) -> bool { clipboard::write(what) }
     fn seq(&self) -> u32 { unsafe { GetClipboardSequenceNumber() } }
@@ -1622,7 +1701,7 @@ fn peek_key(vk: u16, down: bool, right: bool) {
 }
 /// Goes on while the game is seen: a let go that nobody told of ends it too.
 fn peek_tick() {
-    if unsafe { GetAsyncKeyState(VK_MENU.0 as i32) } >= 0 { return peek_over() }
+    if !alt_down() { return peek_over() }
     if !with(|s| std::mem::replace(&mut s.peek, true)) { peeked(true) }
 }
 /// The whole window is away, not only what isn't left over the game.
@@ -1693,7 +1772,7 @@ pub fn windows_moves() -> bool {
 fn hear_keys() {
     let on = with(|s| s.game_active || s.open || s.log_keys);
     // It may be let go unheard.
-    if !on { with(|s| s.own_key = quick::OwnKey::default()); OWN_HELD.store(false, Ordering::SeqCst); with(|s| s.again.ctrl()); check_again() }
+    if !on { with(|s| s.own_key = quick::OwnKey::default()); OWN_HELD.store(false, Ordering::SeqCst); with(|s| { s.again.ctrl(); s.lifted.forget(End::Away) }); check_again() }
     hear(6, on)
 }
 /// Which keys are heard. Called as the game or the overlay gets the keyboard.
@@ -1712,12 +1791,21 @@ fn on_input(h: HRAWINPUT) -> Option<(u16, bool, bool, bool)> {
     if raw.header.dwType == RIM_TYPEKEYBOARD.0 {
         let k = unsafe { raw.data.keyboard };
         let down = k.Flags as u32 & RI_KEY_BREAK == 0;
+        let ours = k.ExtraInformation == OURS as u32;
+        if k.VKey == VK_MENU.0 && !ours && k.Flags as u32 & RI_KEY_E0 == 0 {
+            // During a copy the hook has told already, and a press comes late here. A release counts all the same: Windows may
+            // have dropped the hook, or it went in after it.
+            if !down { if with(|s| s.lifted.alt_let_go()) && unsafe { GetAsyncKeyState(VK_LMENU.0 as i32) } < 0 { send_keys(&[key(VK_LMENU.0, false)]); } }
+            else if with(|s| s.key_hook.is_none() && s.lifted.is_up()) { with(|s| s.lifted.alt(true, false)); }
+            check_again();
+        }
         if k.VKey == VK_CONTROL.0 {
             if !down { with(|s| s.ctrl_kept = false) }
             if k.ExtraInformation != OURS as u32 { with(|s| s.again.ctrl()); check_again() }
-            hear_wheel(down && with(|s| s.game_active && s.stash_scroll));
+            // Not for a copy's own: the wheel stays the game's.
+            hear_wheel(down && !ours && with(|s| s.game_active && s.stash_scroll));
         }
-        return Some((k.VKey, down, k.ExtraInformation == OURS as u32, k.Flags as u32 & RI_KEY_E0 != 0));
+        return Some((k.VKey, down, ours, k.Flags as u32 & RI_KEY_E0 != 0));
     } else if raw.header.dwType == RIM_TYPEMOUSE.0 {
         let m = unsafe { raw.data.mouse.Anonymous.Anonymous };
         if m.usButtonFlags as u32 & RI_MOUSE_WHEEL == 0 { return None }
@@ -1892,8 +1980,14 @@ fn pressed(hk: &Shortcut, actions: &mut GameActions, pc: &mut Windows) {
     let keys: Vec<u16> = parts.iter().filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).collect();
     let now = since_start();
     with(|s| s.hotkey = (now, keys));
-    let up: Vec<INPUT> = parts.iter().rev().filter(|k| !hk.keep_mod_keys || mod_vk(k).is_none())
+    // An item's Alt goes up for the copy itself, and is watched from then on.
+    let copies = matches!(hk.action, Action::CopyItem { .. });
+    // The Ctrl that is down is that of a copy under way.
+    let ours = with(|s| s.lifted.has_ctrl());
+    let up: Vec<INPUT> = parts.iter().rev().filter(|k| if hk.keep_mod_keys { mod_vk(k).is_none() } else { !(copies && (**k == "Alt" || **k == "Ctrl" && ours)) })
         .filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).map(|v| key(v, false)).collect();
+    // Alt among them: it isn't pressed again.
+    if !hk.keep_mod_keys && !copies { with(|s| s.lifted.forget(End::Taken)); check_again() }
     send_keys(&up);
     if matches!(hk.action, Action::PasteInChat { .. } | Action::StashSearch { .. }) { shut_kept() }
     match hk.action.clone() {
@@ -1913,59 +2007,116 @@ fn pressed(hk: &Shortcut, actions: &mut GameActions, pc: &mut Windows) {
             if focus_overlay && !with(|s| s.check.as_ref() == Some(hk)) { with(|s| s.again.ctrl()); check_again(); with(|s| s.check = Some(hk.clone())) }
             let mut pt = POINT::default();
             unsafe { let _ = GetCursorPos(&mut pt); }
-            let held = |k: &str| hk.keep_mod_keys && parts.contains(&k);
+            let held = |k: &str| (hk.keep_mod_keys || k == "Alt") && parts.contains(&k);
+            with(|s| s.alt_by = Some(hk.clone()));
             let ask = Ask { target, focus_overlay, at: (pt.x, pt.y), pressed: at_press };
-            if !actions.copy(ask, held("Ctrl"), held("Alt"), pc) { log("no item copied: the game doesn't have the keyboard") }
+            // It goes into the log at the copy's end, so that it's said there for each of its keys.
+            let right = unsafe { GetAsyncKeyState(VK_RMENU.0 as i32) } < 0;
+            let before = with(|s| s.copy.take());
+            if before.is_none() { with(|s| s.lifted.begins()) }
+            with(|s| s.copy = Some(match before.clone() { Some((keys, from, was)) => (format!("{keys}, {}", hk.shortcut), from, was || right), None => (hk.shortcut.clone(), at_press, right) }));
+            if !actions.copy(ask, held("Ctrl"), held("Alt"), pc) {
+                with(|s| s.copy = before);
+                log("no item copied: the game doesn't have the keyboard")
+            }
         }
     }
 }
 
-/// Ctrl+C. A held Ctrl isn't pressed again, and a held Alt is let go for the
-/// copy and pressed after, unless the player let go of it meanwhile.
+/// Ctrl+C. A held Ctrl isn't pressed again, and a held Alt is let go. Both are put right by [`copy_ends`]: the game may
+/// look at the keys only a while after they were sent.
 fn copy_keys(ctrl_held: bool, alt_held: bool) {
     // The hotkey's text says which were held; a quick player has let go by now. Pressing Alt again
     // would leave it stuck, and C without Ctrl is a key of the game's.
     let down = |vk: u16| unsafe { GetAsyncKeyState(vk as i32) } < 0;
-    let (ctrl_held, alt_held) = (ctrl_held && down(0x11), alt_held && down(VK_LMENU.0));
+    // First, so that no key goes up between the look at it and the hook.
+    let ctrl_held = ctrl_held && down(0x11);
+    if alt_held || !ctrl_held { hook_keys() }
     // Right Alt isn't lifted: that copy just fails, as in today's app.
-    let lift = alt_held && unsafe { GetAsyncKeyState(VK_RMENU.0 as i32) } >= 0;
-    if lift && with(|s| s.key_hook.is_none()) {
-        with(|s| s.alt_released = false);
-        let h = unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), None, 0) }.ok();
-        with(|s| s.key_hook = h);
-    }
+    let lift = alt_held && !with(|s| s.lifted.is_up()) && down(VK_LMENU.0) && !down(VK_RMENU.0);
+    let press = !with(|s| s.lifted.has_ctrl()) && !ctrl_held;
+    // Without the hook nobody lets go of it before the player's next key.
+    let stays = press && with(|s| s.key_hook.is_some());
+    // The mouse too: a click beside it would be a Ctrl + click, which moves an item.
+    if stays { let now = since_start(); with(|s| s.lifted.ctrl_down(now)); hook_mouse() }
+    if lift { with(|s| s.lifted.alt_up()) }
+    // The keys beside Alt are ours before it goes up.
+    check_again();
     let mut k = vec![];
     if lift { k.push(key(VK_LMENU.0, false)) }
-    if !ctrl_held { k.push(key(0x11, true)) }
+    if press { k.push(key(0x11, true)) }
     k.extend([key(b'C' as u16, true), key(b'C' as u16, false)]);
-    if !ctrl_held { k.push(key(0x11, false)) }
-    if lift { k.push(key(VK_LMENU.0, true)) }
+    if press && !stays { k.push(key(0x11, false)) }
+    let sent = send_keys(&k);
+    if !sent && press { with(|s| s.lifted.ctrl_theirs()) }
+    // It didn't go up: a game that runs as administrator takes no keys of ours, and nobody would hear the player let go.
+    if lift && (!sent || down(VK_LMENU.0)) { with(|s| s.lifted.forget(End::Refused)) }
+    check_again();
+}
+/// The item is here, or won't come. `changed`: the clipboard did, after so long. `opens`: the overlay does now.
+fn copy_ends(changed: Option<Duration>, item: bool, opens: bool) {
+    let playing = { let fg = unsafe { GetForegroundWindow() }.0 as isize; with(|s| fg != 0 && fg == s.game) };
+    let (ctrl, end) = with(|s| (s.lifted.ctrl_ends(), s.lifted.ends(playing, opens)));
+    let mut k = vec![];
+    if ctrl { k.push(key(0x11, false)); with(|s| s.ctrl_owed = !playing) }
+    if end == End::Press { k.push(key(VK_LMENU.0, true)) }
     send_keys(&k);
-    if lift {
-        let old = with(|s| std::mem::take(&mut s.unhook_timer));
-        unsafe {
-            if old != 0 { let _ = KillTimer(None, old); }
-            let t = SetTimer(None, TIMER_UNHOOK, 1000, None);
-            with(|s| s.unhook_timer = t);
-        }
+    unhook_mouse();
+    // The keys beside Alt are the game's again only now that it's down.
+    check_again();
+    // Our press has come by, or takes a moment.
+    if with(|s| s.key_hook.is_some()) && (end == End::Opens || !with(|s| s.lifted.listens())) { unhook_keys() }
+    else if with(|s| s.key_hook.is_some()) {
+        end_unhook_timer();
+        let t = unsafe { SetTimer(None, TIMER_UNHOOK, 1000, None) };
+        with(|s| s.unhook_timer = t);
+    }
+    if let Some((keys, _, right)) = with(|s| s.copy.take()) {
+        let came = match changed { Some(t) => format!("the clipboard changed after {} ms{}", t.as_millis(), if item { "" } else { " and holds no item" }), None => "the clipboard didn't change".into() };
+        log(format!("item key {keys}: {}, right Alt was {}, {came}", end.say(), if right { "down" } else { "up" }));
     }
 }
+/// The Ctrl of a copy goes up.
+fn ctrl_off() {
+    if !with(|s| s.lifted.ctrl_ends()) { return }
+    let fg = unsafe { GetForegroundWindow() }.0 as isize;
+    with(|s| s.ctrl_owed = fg != s.game);
+    send_keys(&[key(0x11, false)]);
+    check_again();
+}
+fn hook_keys() {
+    end_unhook_timer();
+    if with(|s| s.key_hook.is_some()) { return }
+    let h = unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), None, 0) }.ok();
+    with(|s| s.key_hook = h);
+}
+fn unhook_keys() {
+    end_unhook_timer();
+    if let Some(h) = with(|s| s.key_hook.take()) { unsafe { let _ = UnhookWindowsHookEx(h); } }
+}
+fn end_unhook_timer() {
+    let t = with(|s| std::mem::take(&mut s.unhook_timer));
+    if t != 0 { unsafe { let _ = KillTimer(None, t); } }
+}
 
-/// Only during a copy with Alt held: Windows shows key events in the order it
-/// saw them, so our own Alt press turning up after the player's release means
-/// Alt has to go up again, or it would stay stuck down.
+/// Only during a copy that changed the player's keys: it hears of each before the game does, and keeps none.
 unsafe extern "system" fn on_key(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if code >= 0 {
         let k = unsafe { &*(lp.0 as *const KBDLLHOOKSTRUCT) };
-        if k.vkCode == VK_LMENU.0 as u32 {
-            Came::Alt { down: matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN), sent: k.flags.contains(LLKHF_INJECTED) }.take()
-        }
+        Came::Key { vk: k.vkCode as u16, down: matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN), ours: k.dwExtraInfo == OURS }.take()
     }
     unsafe { CallNextHookEx(None, code, wp, lp) }
 }
-fn left_alt(down: bool, sent: bool) {
-    if !sent { with(|s| s.alt_released = !down) }
-    else if down && with(|s| s.alt_released) { send_keys(&[key(VK_LMENU.0, false)]); }
+fn key_in_copy(vk: u16, down: bool, ours: bool) {
+    if vk == VK_LMENU.0 {
+        // Our own press turning up after the player's release: Alt has to go up again, or it would stay stuck down.
+        if with(|s| s.lifted.alt(down, ours)) { send_keys(&[key(VK_LMENU.0, false)]); }
+        if !ours { check_again() }
+    } else if !ours && down {
+        // The player's own Ctrl from here on. And any other key goes to the game without ours.
+        if vk == VK_LCONTROL.0 { with(|s| s.lifted.ctrl_theirs()) }
+        else if ![VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_RMENU].iter().any(|m| m.0 == vk) && !taken_with_ctrl(vk) { ctrl_off() }
+    }
 }
 
 // ---- The mouse, while a quick check is up ----
@@ -1978,13 +2129,15 @@ unsafe extern "system" fn on_mouse(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
     unsafe { CallNextHookEx(None, code, wp, lp) }
 }
 fn mouse(m: u32, p: POINT, data: u32) {
+    // No Ctrl + click of a copy's making.
+    if m != WM_MOUSEMOVE { ctrl_off() }
     let down = |vk: VIRTUAL_KEY| unsafe { GetAsyncKeyState(vk.0 as i32) } < 0;
     let crossed = with(|s| {
         let z = s.zone.filter(|_| m == WM_MOUSEMOVE)?;
         (z.has(p.x, p.y) != s.in_zone).then(|| { s.in_zone = !s.in_zone; s.in_zone })
     });
     if let Some(on) = crossed { emit(Event::InZone(on)) }
-    let held = if m != WM_MOUSEMOVE || with(|s| s.track.is_none()) { None } else if down(VK_CONTROL) { Some(Hold::Ctrl) } else if down(VK_MENU) { Some(Hold::Alt) } else { None };
+    let held = if m != WM_MOUSEMOVE || with(|s| s.track.is_none()) { None } else if down(VK_CONTROL) && !with(|s| s.lifted.has_ctrl()) { Some(Hold::Ctrl) } else if alt_down() { Some(Hold::Alt) } else { None };
     let mut left = false;
     let heard = lock(&OPENING).times();
     // Decided here, done after the hook has answered: Windows drops a slow hook.
