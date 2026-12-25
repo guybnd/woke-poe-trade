@@ -51,8 +51,26 @@ export interface CraftItem {
   kind: string | null
   // More room than the rarity gives (a PoE 2 rune: "1 Suffix Modifier allowed").
   extraSlots?: Partial<Record<Gen, number>>
+  // The room its base gives or takes, of an implicit ("-1 Prefix Modifier allowed" on a Gloam Ring).
+  baseRoom?: Partial<Record<Gen, number>>
   // The mod types its implicit keeps off it (PoE 1: "Cannot roll Caster Modifiers" on a Kinetic Wand).
   cannotRoll?: BlockedType[]
+}
+
+// "1 Suffix Modifier allowed" (a PoE 2 rune), "+1 Prefix Modifier allowed" (a crafted Liquid
+// Emotion mod), "-3 Suffix Modifiers allowed" (a base's implicit): more or less room on that side.
+const ROOM = /^([+-]?\d+) (Prefix|Suffix) Modifiers? allowed$/
+
+/** The room these lines give or take; undefined when they say nothing of it. */
+export function roomIn (lines: readonly string[]): Partial<Record<Gen, number>> | undefined {
+  let out: Partial<Record<Gen, number>> | undefined
+  for (const line of lines) {
+    const r = ROOM.exec(line.trim())
+    if (!r) continue
+    const side: Gen = r[2] === 'Prefix' ? 'prefix' : 'suffix'
+    out = { ...out, [side]: (out?.[side] ?? 0) + Number(r[1]) }
+  }
+  return out
 }
 
 const RARITY: Partial<Record<ItemRarity, Rarity>> = {
@@ -163,7 +181,9 @@ const SHIELDS_2 = /^(?:Tower Shields|Targes|Crest Shields)$/
 
 export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, file: CraftModFile, kindOf: KindOf): CraftItem {
   const itemClass = itemClassOf(text) || (item.category ?? '')
-  const cannotRoll = implicitBlocks(game, implicitLines(text))
+  const implicits = implicitLines(text)
+  const cannotRoll = implicitBlocks(game, implicits)
+  const baseRoom = roomIn(implicits)
   return {
     game,
     name: nameOf(text) || item.info.refName,
@@ -177,7 +197,8 @@ export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, 
     quality: Number(/^Quality: \+(\d+)%/m.exec(text)?.[1] ?? 0),
     mods: readItemMods(text),
     kind: kindOf(item, file),
-    ...(cannotRoll.length ? { cannotRoll } : {})
+    ...(cannotRoll.length ? { cannotRoll } : {}),
+    ...(baseRoom ? { baseRoom } : {})
   }
 }
 

@@ -35,6 +35,9 @@ impl HitArea {
     }
 }
 
+/// Tooltips left over the game have ids from here, the dock's icons lower ones.
+pub const KEPT: u32 = 0x7000_0000;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Act {
     /// Clicks land on our window from now on.
@@ -96,9 +99,11 @@ pub struct Touch {
     clicked: (Vec<u32>, f64),
     claim: Option<Claim>,
     alt: bool,
+    /// Alt held to see the game: all of ours is away but the tooltips left over it, which Alt is for.
+    peek: bool,
 }
 impl Default for Touch {
-    fn default() -> Touch { Touch { areas: vec![], front: Front::Away, shown: false, hover: Hover::default(), live: false, told: None, mouse: None, over: vec![], held: vec![], ours: false, given_up: false, rescued: false, clicked: (vec![], 0.), claim: None, alt: false } }
+    fn default() -> Touch { Touch { areas: vec![], front: Front::Away, shown: false, hover: Hover::default(), live: false, told: None, mouse: None, over: vec![], held: vec![], ours: false, given_up: false, rescued: false, clicked: (vec![], 0.), claim: None, alt: false, peek: false } }
 }
 
 impl Touch {
@@ -114,10 +119,22 @@ impl Touch {
         if pressed && self.live && !self.given_up && self.front != Front::Open { return was }
         if !self.ours { return None }
         // The last one lies on top.
-        self.areas.iter().rev().find(|a| a.takes && self.mouse.is_some_and(|m| a.has(m))).map(|a| a.rect).or(was)
+        self.areas.iter().rev().find(|a| a.takes && self.counts(a) && self.mouse.is_some_and(|m| a.has(m))).map(|a| a.rect).or(was)
+    }
+    /// A look at the game leaves something of ours on screen.
+    pub fn stays(&self) -> bool { self.areas.iter().any(|a| a.id >= KEPT) }
+    fn counts(&self, a: &HitArea) -> bool { !self.peek || a.id >= KEPT }
+    /// A look at the game began or ended.
+    pub fn peek(&mut self, on: bool, mouse: (i32, i32), down: &[Button], now: f64) -> Vec<Act> {
+        if std::mem::replace(&mut self.peek, on) == on { return vec![] }
+        let mut out = self.settle(mouse, down, now, true);
+        self.hold(now, &mut out);
+        out
     }
     /// Our window may be in front for a box, not as the open overlay.
     pub fn typing(&self) -> bool { self.claim.is_some() }
+    /// Windows was asked to bring it there, and hasn't yet.
+    pub fn coming(&self) -> bool { self.claim.is_some_and(|c| c.step == Step::Coming) }
     /// How often [`Touch::check`] and [`Touch::keys`] are to be called, in ms. None: not at all.
     pub fn watch(&self) -> Option<u32> {
         match self.claim { Some(Claim { step: Step::Has, .. }) => Some(250), Some(_) => Some(30), None => (self.ours || self.alt).then_some(250) }
@@ -127,7 +144,6 @@ impl Touch {
     pub fn areas(&mut self, areas: &[HitArea], mouse: (i32, i32), down: &[Button], now: f64) -> Vec<Act> {
         if self.areas == areas { return vec![] }
         self.areas = areas.to_vec();
-        self.rescued = false;
         let mut out = self.settle(mouse, down, now, true);
         self.hold(now, &mut out);
         out
@@ -149,15 +165,18 @@ impl Touch {
             return out
         }
         self.mouse = Some(mouse);
+        // It may have left them while nobody watched: the overlay hung, or was away.
+        let left = self.leaves(mouse);
         if !std::mem::replace(&mut self.live, true) {
             // A button held since before anyone watched counts as held: it's a skill, or a walk.
             (self.hover, self.told) = (Hover::default(), None);
             self.held = down.to_vec();
             self.fill(now);
             for b in down { self.hover.pressed(*b, mouse.0 as f64, mouse.1 as f64, now); }
-        } else if changed {
+        } else if changed || left {
             let done = self.fill(now);
             self.act(done, &mut out);
+            if left { self.hold_again(mouse, now) }
         }
         let open = self.front == Front::Open;
         if self.told.replace(open) != Some(open) {
@@ -171,8 +190,12 @@ impl Touch {
         self.look(&mut out);
         out
     }
+    /// True, once: the rescue key's areas are the mouse's again, as it is on none.
+    fn leaves(&mut self, at: (i32, i32)) -> bool { !self.areas.iter().any(|a| a.has(at)) && std::mem::take(&mut self.rescued) }
+    /// A button pressed while no area counted is the game's still, wherever it's dragged.
+    fn hold_again(&mut self, at: (i32, i32), now: f64) { for b in self.held.clone() { self.hover.pressed(b, at.0 as f64, at.1 as f64, now); } }
     fn fill(&mut self, now: f64) -> Vec<Do> {
-        let zones: Vec<_> = if self.rescued { vec![] } else { self.areas.iter().filter(|a| a.rect.w > 0 && a.rect.h > 0).map(HitArea::zone).collect() };
+        let zones: Vec<_> = if self.rescued { vec![] } else { self.areas.iter().filter(|a| self.counts(a) && a.rect.w > 0 && a.rect.h > 0).map(HitArea::zone).collect() };
         self.hover.zones(&serde_json::json!({ "owner": "dock", "zones": zones }), now)
     }
     fn stop(&mut self, out: &mut Vec<Act>) {
@@ -195,20 +218,22 @@ impl Touch {
         }
     }
     fn look(&mut self, out: &mut Vec<Act>) {
-        let is_over = |a: &HitArea| self.mouse.is_some_and(|m| a.has(m));
+        let is_over = |a: &HitArea| self.counts(a) && self.mouse.is_some_and(|m| a.has(m));
         // Hundreds of times a second: nothing is made unless it changed.
         if self.areas.iter().filter(|a| is_over(a)).map(|a| a.id).eq(self.over.iter().copied()) { return }
         self.over = self.areas.iter().filter(|a| is_over(a)).map(|a| a.id).collect();
         out.push(Act::Over(self.over.clone()));
     }
 
+    /// A button is thought to be held.
+    pub fn holds(&self) -> bool { !self.held.is_empty() }
     /// `any_down`: asked only if a button is thought to be held; a release can go unseen.
     pub fn moved(&mut self, at: (i32, i32), any_down: impl FnOnce() -> bool, now: f64) -> Vec<Act> {
         let mut out = vec![];
         if !self.live { return out }
         self.mouse = Some(at);
         if !self.held.is_empty() && !any_down() { self.held.clear(); self.hover.woke_up(); }
-        if self.rescued && !self.areas.iter().any(|a| a.has(at)) { self.rescued = false; self.fill(now); }
+        if self.leaves(at) { self.fill(now); self.hold_again(at, now) }
         let done = self.hover.moved(at.0 as f64, at.1 as f64, now);
         self.act(done, &mut out);
         self.look(&mut out);
@@ -712,6 +737,63 @@ mod tests {
         assert_eq!(t.keys(false, false, 700.), [Act::KeysLost]);
         assert!(!t.typing());
     }
+    /// Let go with the mouse on an icon, off the screen as it hangs, and back with the mouse at `at`.
+    fn hung(at: (i32, i32)) -> Touch {
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.rescue(1000.);
+        t.state(Front::Game, false, ON, &[], 1001.);
+        assert_eq!(to(&mut t, OFF, 2000.), [], "nobody watches it leave");
+        t.state(Front::Game, true, at, &[], 5000.);
+        t
+    }
+    #[test]
+    fn after_a_hang_the_icon_works_at_once_if_the_mouse_had_left_it() {
+        assert_eq!(to(&mut hung(OFF), ON, 5001.), [Act::Take, Act::Over(vec![7])], "the first move goes straight onto it");
+        // Nothing changed but where the mouse is seen.
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.rescue(2.);
+        t.state(Front::Open, true, OFF, &[], 3.);
+        t.state(Front::Game, true, OFF, &[], 4.);
+        assert_eq!(to(&mut t, ON, 5.), [Act::Take, Act::Over(vec![7])]);
+    }
+    #[test]
+    fn after_a_hang_the_icon_still_under_the_mouse_stays_the_games_until_it_has_left() {
+        let mut t = hung(ON);
+        assert_eq!(to(&mut t, (111, 10), 5001.), []);
+        assert_eq!(t.pressed(Button::Left, (111, 10), 5002.), [Act::Pressed { id: 7, right: false }]);
+        t.released(Button::Left, (111, 10), 5003.);
+        assert!(!t.taken());
+        to(&mut t, OFF, 5004.);
+        assert_eq!(to(&mut t, ON, 5005.), [Act::Take, Act::Over(vec![7])]);
+    }
+    #[test]
+    fn after_a_hang_the_card_that_goes_leaves_the_icon_under_the_mouse_with_the_game() {
+        let mut t = rig();
+        t.areas(&[ICON, NOTE], ON, &[], 1.);
+        to(&mut t, ON, 2.);
+        t.rescue(1000.);
+        t.state(Front::Game, false, ON, &[], 1001.);
+        t.state(Front::Game, true, ON, &[], 5000.);
+        assert_eq!(t.areas(&[ICON], ON, &[], 5001.), []);
+        assert_eq!(to(&mut t, (111, 10), 5002.), []);
+        assert!(!t.taken());
+        // And one that goes with the mouse on none: at once.
+        t.areas(&[ICON, NOTE], OFF, &[], 5003.);
+        assert_eq!(to(&mut t, ON, 5004.), [Act::Take, Act::Over(vec![7])]);
+    }
+    #[test]
+    fn a_button_the_game_holds_since_the_rescue_key_stays_the_games_on_the_way_back() {
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.rescue(2.);
+        t.pressed(Button::Right, ON, 3.);
+        to(&mut t, OFF, 4.);
+        to(&mut t, ON, 5.);
+        assert!(!t.taken());
+        assert_eq!(t.released(Button::Right, ON, 6.), [Act::Take]);
+    }
     #[test]
     fn the_rescue_key_takes_the_keyboard_back_too() {
         let mut t = typing();
@@ -736,5 +818,25 @@ mod tests {
         let mut t = rig();
         t.alt(true);
         assert_eq!(t.areas(&[], OFF, &[], 3.), [Act::Alt(false)]);
+    }
+    #[test]
+    fn alt_held_to_see_the_game_leaves_the_kept_tooltip_to_be_dragged() {
+        let tip = |takes| HitArea { id: KEPT + 1, rect: Rect { x: 1000, y: 1000, w: 200, h: 100 }, takes };
+        let (on, mut t) = ((1050, 1050), rig());
+        assert!(!t.stays());
+        t.areas(&[ICON, NOTE, tip(false)], on, &[], 1.);
+        assert!(t.stays());
+        // Lying on it already, as after a click that went through to the game.
+        t.pressed(Button::Left, on, 2.);
+        t.released(Button::Left, on, 3.);
+        assert!(!t.taken());
+        t.alt(true);
+        assert_eq!(t.areas(&[ICON, NOTE, tip(true)], on, &[], 4.), [Act::Take]);
+        assert_eq!(t.peek(true, on, &[], 279.), []);
+        assert!(t.taken() && t.catch(None, false) == Some(tip(true).rect), "Alt held on");
+        to(&mut t, ON, 300.);
+        assert!(!t.taken() && t.over.is_empty(), "the icon isn't drawn, so its place is the game's");
+        t.peek(false, ON, &[], 400.);
+        assert!(t.taken(), "and it is back with the icon");
     }
 }

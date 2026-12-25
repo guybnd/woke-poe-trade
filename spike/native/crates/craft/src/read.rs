@@ -1,0 +1,38 @@
+//! A game copy (or a base from the list) as the item Craft works on, with what its
+//! base brings.
+use crate::Str;
+use crate::anoint::{anoint_lines, takes_anoint};
+use crate::defence::defence_base;
+use crate::item::{CraftItem, Rarity, enchant_lines, read_item};
+use crate::numbers::{BaseNumbers, stat_lines};
+use crate::pool::{ModFile, ModPool};
+use crate::weapon::{implicit_lines, weapon_base};
+use std::sync::Arc;
+use woke_core::Game;
+use woke_core::parser::item::ParsedItem;
+
+/// A base's mod list, its copy (implicits) and its weapon or defence numbers.
+#[derive(Clone)]
+pub struct Base { pub pool: Arc<ModPool>, pub copy: Str, pub numbers: BaseNumbers, pub class: Str }
+
+/// The item in a copy; its class where there is no mod list for it.
+pub fn read_copy(text: &str, parsed: &ParsedItem, file: &ModFile) -> Result<(CraftItem, Base), Str> {
+    let text = &text.replace("\r\n", "\n");
+    let item = read_item(file.game, text, parsed, file);
+    // A unique has no mod list (its mods are its own): Divine, Vaal and the like still work.
+    if item.kind.is_none() && item.rarity != Rarity::Unique { return Err(item.class) }
+    let pool = ModPool::new(item.kind.as_deref().unwrap_or(""), file);
+    let mut item = item.matched(&pool);
+    if takes_anoint(&item.class) { item.anoints = anoint_lines(text) }
+    // A corrupted copy's enchantments: two make it twice corrupted.
+    if item.game == Game::Poe2 && item.corrupted { let mut e = enchant_lines(text).into_iter(); item.enchant = e.next(); item.enchant2 = e.next() }
+    // PoE 1: a Vaal Orb's implicits show and count like its own.
+    let own = implicit_lines(text, false);
+    let vaaled = implicit_lines(text, true);
+    if !vaaled.is_empty() { item.implicits = Some([own.clone(), vaaled].concat()) }
+    let lines = stat_lines(&item, &[], None);
+    let weapon = weapon_base(text, &lines);
+    let defence = if weapon.is_some() { None } else { defence_base(text, &lines, item.implicits.clone().unwrap_or(own)) };
+    let base = Base { pool: Arc::new(pool), copy: text.as_str().into(), numbers: BaseNumbers { weapon, defence }, class: item.class.clone() };
+    Ok((item, base))
+}

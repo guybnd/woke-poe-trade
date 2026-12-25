@@ -22,14 +22,15 @@ use crate::graphics::GraphicsSession;
 use crate::*;
 use gpui::*;
 
-pub(crate) const WM_GPUI_CURSOR_STYLE_CHANGED: u32 = WM_USER + 1;
-pub(crate) const WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD: u32 = WM_GPUI_CURSOR_STYLE_CHANGED + 1;
+pub(crate) const WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD: u32 = WM_USER + 1;
 pub(crate) const WM_GPUI_DOCK_MENU_ACTION: u32 = WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD + 1;
 pub(crate) const WM_GPUI_FORCE_UPDATE_WINDOW: u32 = WM_GPUI_DOCK_MENU_ACTION + 1;
 pub(crate) const WM_GPUI_KEYBOARD_LAYOUT_CHANGED: u32 = WM_GPUI_FORCE_UPDATE_WINDOW + 1;
 pub(crate) const WM_GPUI_GPU_DEVICE_LOST: u32 = WM_GPUI_KEYBOARD_LAYOUT_CHANGED + 1;
 pub(crate) const WM_GPUI_DISPLAYS_CHANGED: u32 = WM_GPUI_GPU_DEVICE_LOST + 1;
 pub(crate) const WM_GPUI_PRESENTABILITY_CHANGED: u32 = WM_GPUI_DISPLAYS_CHANGED + 1;
+
+pub(crate) const WM_GPUI_FRAME_CHECK: u32 = WM_GPUI_PRESENTABILITY_CHANGED + 1;
 
 const SIZE_MOVE_LOOP_TIMER_ID: usize = 1;
 
@@ -156,11 +157,13 @@ impl WindowsWindowInner {
             WM_SETCURSOR => self.handle_set_cursor(handle, lparam),
             WM_SETTINGCHANGE => self.handle_system_settings_changed(handle, wparam, lparam),
             WM_INPUTLANGCHANGE => self.handle_input_language_changed(),
+            WM_WINDOWPOSCHANGED => self.handle_window_pos_changed(handle, lparam),
             WM_SHOWWINDOW => self.handle_window_visibility_changed(handle, wparam),
             DM_POINTERHITTEST => self.handle_dm_pointer_hit_test(wparam),
             WM_GETOBJECT => self.handle_wm_getobject(wparam, lparam),
             WM_GPUI_PRESENTABILITY_CHANGED => self.handle_presentability_changed(wparam),
-            WM_GPUI_CURSOR_STYLE_CHANGED | WM_GPUI_FORCE_UPDATE_WINDOW => {
+            WM_GPUI_FRAME_CHECK => self.handle_frame_check(wparam),
+            WM_GPUI_FORCE_UPDATE_WINDOW => {
                 self.handle_gpui_events(handle, msg, wparam, lparam)
             }
             #[cfg(feature = "d3d11")]
@@ -352,6 +355,9 @@ impl WindowsWindowInner {
     }
 
     fn handle_mouse_move_msg(&self, handle: HWND, lparam: LPARAM, wparam: WPARAM) -> Option<isize> {
+        // Back after it was elsewhere: heard also where it stood when it left. That place may
+        // hold something new by now.
+        let came = !self.state.hovered.get();
         self.start_tracking_mouse(handle, TME_LEAVE);
         self.restore_cursor_after_hide();
 
@@ -377,7 +383,7 @@ impl WindowsWindowInner {
         // repaints under the cursor (e.g. command palette opening). These are not
         // real mouse movements and should not move the editor cursor or clobber
         // selections. A real move always has a different position OR a button held.
-        if pressed_button.is_none() && new_position == self.state.mouse_position.get() {
+        if !came && pressed_button.is_none() && new_position == self.state.mouse_position.get() {
             return Some(1);
         }
         self.state.mouse_position.set(new_position);
@@ -397,10 +403,14 @@ impl WindowsWindowInner {
     }
 
     fn handle_mouse_leave_msg(&self) -> Option<isize> {
-        self.state.hovered.set(false);
+        let was = self.state.hovered.replace(false);
         // The next window's `WM_SETCURSOR` picks its own cursor, so we just clear
         // the flag for tight `is_cursor_visible()` semantics.
         self.state.cursor_visible.store(true, Ordering::Relaxed);
+        // Told twice, it would draw everything again for nothing.
+        if !was {
+            return Some(0);
+        }
         if let Some(mut callback) = self.state.callbacks.hovered_status_change.take() {
             callback(false);
             self.state
@@ -413,6 +423,7 @@ impl WindowsWindowInner {
     }
 
     fn handle_syskeyup_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
+        let _key = KeyTold::now(wparam);
         let input = handle_key_event(wparam, lparam, &self.state, |keystroke, _| {
             PlatformInput::KeyUp(KeyUpEvent { keystroke })
         })?;
@@ -428,6 +439,18 @@ impl WindowsWindowInner {
     // It's a known bug that you can't trigger `ctrl-shift-0`. See:
     // https://superuser.com/questions/1455762/ctrl-shift-number-key-combination-has-stopped-working-for-a-few-numbers
     pub(crate) fn handle_keydown_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
+        if forget_keys_let_go()
+            && let Some(mut func) = self.state.callbacks.input.take()
+        {
+            let modifiers = current_modifiers();
+            self.state.last_reported_modifiers.set(Some(modifiers));
+            func(PlatformInput::ModifiersChanged(ModifiersChangedEvent {
+                modifiers,
+                capslock: current_capslock(),
+            }));
+            self.state.callbacks.input.set(Some(func));
+        }
+        let _key = KeyTold::now(wparam);
         let Some(input) = handle_key_event(
             wparam,
             lparam,
@@ -455,6 +478,7 @@ impl WindowsWindowInner {
     }
 
     fn handle_keyup_msg(&self, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
+        let _key = KeyTold::now(wparam);
         let Some(input) = handle_key_event(wparam, lparam, &self.state, |keystroke, _| {
             PlatformInput::KeyUp(KeyUpEvent { keystroke })
         }) else {
@@ -823,6 +847,7 @@ impl WindowsWindowInner {
         // (especially the Alt key) because Windows doesn't always send key-up events to
         // windows that have lost focus.
         if activated {
+            forget_keys_let_go();
             this.state.last_reported_modifiers.set(None);
             this.state.last_reported_capslock.set(None);
 
@@ -1179,37 +1204,38 @@ impl WindowsWindowInner {
         None
     }
 
-    fn handle_cursor_changed(&self, lparam: LPARAM) -> Option<isize> {
-        let had_cursor = self.state.current_cursor.get().is_some();
-
-        self.state.current_cursor.set(if lparam.0 == 0 {
-            None
-        } else {
-            Some(HCURSOR(lparam.0 as _))
-        });
-
-        if had_cursor != self.state.current_cursor.get().is_some() {
-            unsafe { SetCursor(self.state.current_cursor.get()) };
+    pub(crate) fn set_cursor(&self, cursor: Option<HCURSOR>) {
+        self.state.current_cursor.set(cursor);
+        // Not over the window's own edges, which have the arrows that size it.
+        if self.state.hovered.get()
+            && self.state.cursor_inside.get()
+            && self.state.cursor_visible.load(Ordering::Relaxed)
+        {
+            unsafe { SetCursor(cursor) };
         }
-
-        Some(0)
     }
 
     fn handle_set_cursor(&self, handle: HWND, lparam: LPARAM) -> Option<isize> {
-        if unsafe { !IsWindowEnabled(handle).as_bool() }
-            || matches!(
-                lparam.loword() as u32,
-                HTLEFT
-                    | HTRIGHT
-                    | HTTOP
-                    | HTTOPLEFT
-                    | HTTOPRIGHT
-                    | HTBOTTOM
-                    | HTBOTTOMLEFT
-                    | HTBOTTOMRIGHT
-            )
-        {
+        let part = lparam.loword() as u32;
+        let edge = match part {
+            HTLEFT | HTRIGHT => Some(CursorStyle::ResizeLeftRight),
+            HTTOP | HTBOTTOM => Some(CursorStyle::ResizeUpDown),
+            HTTOPLEFT | HTTOPRIGHT | HTBOTTOMLEFT | HTBOTTOMRIGHT => Some(CursorStyle::Arrow),
+            _ => None,
+        };
+        let enabled = unsafe { IsWindowEnabled(handle).as_bool() };
+        self.state.cursor_inside.set(enabled && edge.is_none());
+        if !enabled {
             return None;
+        }
+        if let Some(edge) = edge {
+            // The corners are Windows' own.
+            if edge == CursorStyle::Arrow {
+                return None;
+            }
+            let own = own_cursor(edge, dpi_of(self.state.scale_factor.get()))?;
+            unsafe { SetCursor(Some(own)) };
+            return Some(0);
         }
         let cursor = if self.state.cursor_visible.load(Ordering::Relaxed) {
             self.state.current_cursor.get()
@@ -1287,8 +1313,25 @@ impl WindowsWindowInner {
     ) -> Option<isize> {
         self.report_visibility();
         if wparam.0 == 1 {
+            // Whatever comes of the draw here: the refresh thread looks at it again now it shows.
+            self.state.wish.shown();
+            want_frame(&self.state.wish, handle);
             self.draw_window(handle, false);
         }
+        None
+    }
+
+    /// `SetWindowPos` shows a window without a `WM_SHOWWINDOW`.
+    fn handle_window_pos_changed(self: &Rc<Self>, handle: HWND, lparam: LPARAM) -> Option<isize> {
+        let flags = unsafe { (lparam.0 as *const WINDOWPOS).as_ref() }?.flags;
+        if flags.contains(SWP_SHOWWINDOW) {
+            self.state.wish.shown();
+            self.report_visibility();
+            want_frame(&self.state.wish, handle);
+        } else if flags.contains(SWP_HIDEWINDOW) {
+            self.report_visibility();
+        }
+        // The default makes `WM_MOVE` and `WM_SIZE` of it.
         None
     }
 
@@ -1300,6 +1343,25 @@ impl WindowsWindowInner {
             return None;
         }
         self.report_visibility();
+        Some(0)
+    }
+
+    /// The refresh thread rests, and asks now and then whether that is right.
+    fn handle_frame_check(&self, wparam: WPARAM) -> Option<isize> {
+        if wparam.0 != self.validation_number {
+            return None;
+        }
+        // A frame may have been asked for since the question was sent.
+        if self.state.wish.wanted() {
+            return Some(0);
+        }
+        let check = self.state.callbacks.frame_check.take()?;
+        let missed = check();
+        self.state.callbacks.frame_check.set(Some(check));
+        if missed {
+            gpui::wakes::missed_frame();
+            want_frame(&self.state.wish, self.hwnd);
+        }
         Some(0)
     }
 
@@ -1338,7 +1400,6 @@ impl WindowsWindowInner {
             return None;
         }
         match message {
-            WM_GPUI_CURSOR_STYLE_CHANGED => self.handle_cursor_changed(lparam),
             WM_GPUI_FORCE_UPDATE_WINDOW => self.draw_window(handle, true),
             #[cfg(feature = "d3d11")]
             WM_GPUI_GPU_DEVICE_LOST => self.handle_device_lost(lparam),
@@ -1362,11 +1423,14 @@ impl WindowsWindowInner {
         // between) is treated as a forced render so it both clears
         // `skip_draws` and bypasses the view cache.
         self.state.force_render_pending.set(true);
+        want_frame(&self.state.wish, self.hwnd);
         Some(0)
     }
 
     fn handle_dm_pointer_hit_test(&self, wparam: WPARAM) -> Option<isize> {
-        self.state.direct_manipulation.on_pointer_hit_test(wparam);
+        if self.state.direct_manipulation.on_pointer_hit_test(wparam) {
+            want_frame(&self.state.wish, self.hwnd);
+        }
         None
     }
 
@@ -1379,16 +1443,22 @@ impl WindowsWindowInner {
             }
             // Validate the region so a nested message pump doesn't keep
             // re-dispatching WM_PAINT for the still-invalid region in a busy
-            // loop until the in-progress draw unwinds. The vsync thread
-            // re-invalidates every window on each vsync (see
-            // `begin_vsync_thread`), so the deferred frame still gets drawn,
-            // at most one vsync late.
+            // loop until the in-progress draw unwinds. It still wants its
+            // frame, so the vsync thread asks for the paint again at the next
+            // vsync (see `begin_vsync_thread`).
             unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+            self.state.wish.want();
             return Some(0);
         };
         let mut request_frame = self.state.callbacks.request_frame.take()?;
+        gpui::wakes::count("paint");
+        // What is wanted from here on is for the next frame.
+        self.state.wish.serve();
 
-        self.state.direct_manipulation.update();
+        if self.state.direct_manipulation.update() {
+            // A touchpad's gesture is only read here, so it has frames for as long as it runs.
+            self.state.wish.want();
+        }
 
         let events = self.state.direct_manipulation.drain_events();
         if !events.is_empty() {
@@ -1795,9 +1865,76 @@ fn should_use_ime_cursor_position(ctx: HIMC, cursor_pos: usize) -> bool {
     at_cursor_is_input || before_cursor_is_input
 }
 
+thread_local!(static KEY_TOLD: Cell<Option<u16>> = const { Cell::new(None) });
+
+/// The key a key event is about, by Windows' number, while its listeners run. (Ours: see
+/// `vendor/key-told.patch`.) A `Keystroke` has only what the key types: the 4 of the number pad
+/// and the 4 above the letters are one there.
+pub fn key_told() -> Option<u16> {
+    KEY_TOLD.get()
+}
+struct KeyTold(Option<u16>);
+impl KeyTold {
+    fn now(wparam: WPARAM) -> Self {
+        Self(KEY_TOLD.replace(Some(wparam.loword())))
+    }
+}
+impl Drop for KeyTold {
+    fn drop(&mut self) {
+        KEY_TOLD.set(self.0);
+    }
+}
+
+thread_local!(static AS_HELD_NOW: Cell<bool> = const { Cell::new(false) });
+
+/// While `f` runs, Shift and its like are taken from the keyboard itself. (Ours: see `vendor/idle.patch`.)
+///
+/// For a mouse message handed on by another window: Windows brings this thread's own record of
+/// the keys up to date only along with real input for it. Writing that record instead
+/// (`SetKeyboardState`) is no way out: a key let go while another program had the keyboard then
+/// stays down in it, and its next press counts as one held.
+pub fn with_keys_as_held<R>(f: impl FnOnce() -> R) -> R {
+    struct Back(bool);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            AS_HELD_NOW.set(self.0);
+        }
+    }
+    let _back = Back(AS_HELD_NOW.replace(true));
+    f()
+}
+
+thread_local!(static LET_GO: Cell<Vec<u8>> = const { Cell::new(vec![]) });
+
+/// The keys this thread's record had as down with nobody holding them, since it was last asked. For the log.
+pub fn keys_let_go() -> Vec<u8> {
+    LET_GO.take()
+}
+
+/// Puts this thread's record of the keys right: see `held.rs`. False: it was.
+/// (Ours: see `vendor/keys-let-go.patch`.)
+fn forget_keys_let_go() -> bool {
+    let mut record = [0u8; 256];
+    if unsafe { GetKeyboardState(&mut record) }.is_err() {
+        return false;
+    }
+    // The high word: what is in the queue now, looked at without taking anything out of it.
+    let waits = || unsafe { GetQueueStatus(QS_KEY) } >> 16 & QS_KEY.0 != 0;
+    let down = |k: u8| unsafe { GetAsyncKeyState(k as i32) < 0 };
+    let stale = crate::held::let_go(&mut record, waits, down);
+    if stale.is_empty() || unsafe { SetKeyboardState(&record) }.is_err() {
+        return false;
+    }
+    let mut all = LET_GO.take();
+    all.extend(stale);
+    LET_GO.set(all);
+    true
+}
+
 #[inline]
 fn is_virtual_key_pressed(vkey: VIRTUAL_KEY) -> bool {
-    unsafe { GetKeyState(vkey.0 as i32) < 0 }
+    let key = vkey.0 as i32;
+    unsafe { if AS_HELD_NOW.get() { GetAsyncKeyState(key) < 0 } else { GetKeyState(key) < 0 } }
 }
 
 #[inline]

@@ -17,11 +17,6 @@ use woke_net::prices::units::Rates;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, tip, tip_frame};
 
-/// A gem's name by its socket colour.
-fn gem_colour(letter: char) -> Rgba {
-    match letter { 'r' => c(0xea6f5f), 'g' => c(0x72cf64), 'b' => c(0x7fa8f2), _ => c(0xe6e2d8) }
-}
-
 /// How much bigger the instant card draws everything (--w-instant-scale).
 pub(crate) const ZOOM: f32 = 1.4;
 
@@ -77,12 +72,12 @@ impl Special {
         let mut out = Special { rates, poe2, ..Special::default() };
         if is_card(about) {
             let price = |n: &str| cards::card_price(&book, chances, n);
-            out.drops = DROPS.get().and_then(|d| {
+            out.drops = DROPS.get().as_deref().and_then(|d| {
                 let facts = d.facts(name)?;
                 let tips = facts.maps.iter().map(|m| d.map_tip(&m.name, price, |c| rates.price(c))).collect();
                 Some(Drops { facts, tips })
             });
-            out.set = CARDS.get().filter(|_| small).and_then(|c| c.get(name)).and_then(|t| {
+            out.set = CARDS.get().as_deref().filter(|_| small).and_then(|c| c.get(name)).and_then(|t| {
                 let (text, n) = (t.d.as_deref()?, t.n.filter(|n| *n > 0.)?);
                 let reward = cards::reward(text);
                 let gives = reward.as_ref().and_then(|r| {
@@ -98,7 +93,7 @@ impl Special {
         }
         if can_imbue(about) && let (Some(data), Some(prices)) = (SOUL_CORES.get(), IMBUED.prices(&book.league)) {
             let clean = GemForms::of(&about.data, &about.item).and_then(|f| imbue::clean_level_20(&gems::versions_of(&book, &f, &about.item), about.item.quality.unwrap_or(0.)));
-            let results = imbue::results(data, &prices, &book, name, clean);
+            let results = imbue::results(&data, &prices, &book, name, clean);
             out.imbue = (!results.is_empty()).then(|| Imbue { skill: name.into(), clean, results });
         }
         out
@@ -149,7 +144,7 @@ impl Special {
                     .child(cell(WIDE[4]).num(SM).text_color(r.profit.map_or(FAINT, tone)).child(r.profit.map_or("no price".into(), |p| signed(&self.rates, p)))))))
             .child(div().label(SM).text_color(DIM).child(format!("Best rolls with {}", best.core)))
             .child(div().flex().flex_col().children(good.iter().map(|r| div().flex().items_center().text_color(DIM).border_b_1().border_color(LINE_SOFT)
-                .child(first().text_color(gem_colour(r.colour)).child(r.support.clone())).child(cell(60.).num(SM).child(chance(best.chance()))).child(cell(90.).child(price(r.chaos))))))
+                .child(first().text_color(gem_ink(r.colour)).child(r.support.clone())).child(cell(60.).num(SM).child(chance(best.chance()))).child(cell(90.).child(price(r.chaos))))))
             .child(div().text_size(XS).text_color(DIM).child(format!("{more}{} bad rolls: {bad}", best.bad)))
             .when(best.unpriced > 0., |d| d.child(foot(format!("{} of {}'s rolls have under {MIN_LISTINGS} poe.ninja listings and count as 0.", percent(best.unpriced), best.core))))
             .child(foot(format!("{} supports and {} bad ones fit {skill} with {} (the game's own link rules). Odds are a community estimate: every outcome equally likely, bad ones included. GGG hasn't published them.", best.good, best.bad, best.core)))

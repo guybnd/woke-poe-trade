@@ -18,7 +18,7 @@ import { defineAsyncComponent, inject, shallowRef, watch } from 'vue'
 import Widget from '@/web/overlay/Widget.vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { onSavedOpen } from '../shared/saved-open'
-import { fillDefaults } from '../shared/fill-defaults'
+import { fillDefaults, keepFilled } from '../shared/fill-defaults'
 import { SCRYING_TYPE, initScryingWidget } from './widget'
 import type { ScryingWidget } from './widget'
 
@@ -28,7 +28,7 @@ const props = defineProps<{
   config: ScryingWidget
 }>()
 
-fillDefaults(props.config, initScryingWidget)
+keepFilled(() => { fillDefaults(props.config, initScryingWidget) })
 
 const wm = inject<WidgetManager>('wm')!
 

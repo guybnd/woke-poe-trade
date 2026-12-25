@@ -1,0 +1,322 @@
+//! The item as the game draws it, with its tiers, its rolls as bars to drag, and what the last press
+//! did to it (CraftItemCard.vue).
+use super::bits::*;
+use super::frame::{header, inks, section};
+use super::{CraftWindow, U};
+use crate::defence::NAMES;
+use crate::feature::Edit;
+use crate::edits::ModEdit;
+use crate::item::{CraftItem, Gone, ItemMod, Mark, Rarity};
+use crate::metamods::kept;
+use crate::numbers::{Numbers, stat_lines};
+use crate::pool::{CraftMod, Gen};
+use crate::rolls::{Roll, rolls, set_roll};
+use crate::runes::Rune;
+use crate::sim::{copied_sockets, mark_label, transform};
+use crate::text::{clean, no_range, template};
+use crate::weapon::Damage;
+use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, ElementId, MouseButton, MouseDownEvent, Rgba, ScrollEvent, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+use woke_net::js::{num, to_fixed};
+use woke_ui::parts::drag::{Held, follow, held, part};
+use woke_ui::parts::item::{Is, is};
+use woke_ui::parts::look::*;
+use woke_ui::parts::bits::Spot;
+use woke_ui::parts::on;
+use woke_ui::parts::popup::{Popups, item as entry, menu_under};
+use woke_ui::parts::states::chip_button;
+use woke_ui::places::{Placed as _, word};
+use woke_ui::text_input::wheel;
+use woke_ui::widgets::tip;
+
+/// Beside a mod: its tier on the left, its marks on the right, so its words stay in the middle.
+const GUTTER: f32 = 51.;
+
+/// The line as the card shows it: marks off, its tier's range kept.
+fn with_range(l: &str) -> &str { ["desecrated", "fractured", "crafted", "rune", "implicit", "enchant", "augmented"].into_iter().find_map(|m| l.strip_suffix(')')?.strip_suffix(m)?.strip_suffix(" (")).unwrap_or(l) }
+
+#[derive(Clone, Copy, PartialEq)]
+enum Change { No, New, Rerolled, /** What the press took off: shown once, fading out. */ Gone }
+struct Line<'a> { of: &'a ItemMod, /** Its place on the item; none for one that is gone. */ at: Option<usize>, change: Change }
+
+/// The same mod before and after a step. One with no data (read off a copy) is the one with the same
+/// words, or in the same place with the same words but for its numbers.
+fn same(p: &ItemMod, pat: usize, m: &ItemMod, at: usize) -> bool {
+    if p.side != m.side { return false }
+    match (&p.data, &m.data) {
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        (None, None) => p.lines == m.lines || (pat == at && p.lines.iter().map(|l| template(l)).eq(m.lines.iter().map(|l| template(l)))),
+        _ => false,
+    }
+}
+fn lines_of<'a>(i: &'a CraftItem, before: Option<&'a CraftItem>) -> Vec<Line<'a>> {
+    let mut out: Vec<Line> = i.mods.iter().enumerate().map(|(at, m)| Line { of: m, at: Some(at), change: match before {
+        None => Change::No,
+        Some(b) => match b.mods.iter().enumerate().find(|(pat, p)| same(p, *pat, m, at)) { None => Change::New, Some((_, p)) if p.lines != m.lines => Change::Rerolled, _ => Change::No },
+    } }).collect();
+    for (pat, p) in before.into_iter().flat_map(|b| b.mods.iter().enumerate()) {
+        if i.mods.iter().enumerate().any(|(at, m)| same(p, pat, m, at)) { continue }
+        // A reveal and the Reforging Bench swap one line for another: nothing was taken off.
+        if p.mark.is_some() || (p.unrevealed && before.is_some_and(|b| b.mods.len() == i.mods.len())) { continue }
+        out.push(Line { of: p, at: None, change: Change::Gone });
+    }
+    out.sort_by_key(|l| l.of.side == Gen::Suffix);
+    out
+}
+
+/// Its tier as a badge: the better, the brighter.
+fn tier_badge(t: i32) -> Div {
+    let (ink, edge, ground) = match t { ..=1 => (c(0xffd76a), c(0xb8913a), ca(0xb89139, 0.18)), 2..=3 => (c(0xe8d4a0), c(0x7a6a48), NONE), 4..=5 => (c(0xb8ab90), c(0x5a4e3a), NONE), _ => (c(0x8a8070), c(0x3e372c), NONE) };
+    div().flex().flex_none().justify_center().min_w(px(22.)).px(px(3.)).rounded(px(2.)).border_1().border_color(edge).bg(ground).num(XS).text_color(ink).child(format!("T{t}"))
+}
+fn part_chip(text: &'static str, ink: Rgba, edge: Rgba) -> Div { div().flex_none().px(px(5.)).rounded(px(2.)).border_1().border_color(dim(edge, 0.6)).bg(dim(edge, 0.16)).num(XS).semibold().text_color(ink).whitespace_nowrap().child(text) }
+
+/// One number's place in its range: dragged, or turned with the wheel. Gives what it stands at now.
+fn roll_bar(u: &U, at: usize, line: usize, k: usize, r: Roll, free: bool, w: &mut Window, cx: &mut App) -> (f64, AnyElement) {
+    let id: ElementId = SharedString::from(format!("roll-{at}-{line}-{k}")).into();
+    let state = held(id.clone(), w, cx);
+    let sent = u.own.rolling.as_ref().filter(|x| x.rev == u.b.rev && (x.at, x.line, x.k) == (at, line, k)).map(|x| x.want);
+    let dragged = state.read(cx).value(0);
+    let now = dragged.or(sent).unwrap_or(r.now);
+    let value = move |p: f64| ((((r.hi - r.lo) * p / r.step).round() * r.step + r.lo) * 1e6).round() / 1e6;
+    let place = if r.hi == r.lo { 1. } else { ((now - r.lo) / (r.hi - r.lo)).clamp(0., 1.) as f32 };
+    let end = |v: f64| div().flex_none().num(px(10.)).line_height(px(9.)).text_color(FAINT).child(num(v));
+    let (spot, grab, back, turn, turned) = (Spot::default(), state.clone(), u.clone(), u.clone(), id.clone());
+    let press = { let spot = spot.clone(); move |e: &MouseDownEvent, _: &mut Window, cx: &mut App| { cx.stop_propagation(); grab.update(cx, |s, cx| { *s = Held(Some((0, value(part(spot.get(), e.position.x))))); cx.notify() }) } };
+    let bar = div().placed(id).relative().flex_1().max_w(px(104.)).min_w(px(32.)).h(px(9.)).cursor_ew_resize().tooltip(tip(format!("{} of {}–{}: drag or scroll to set it", num(r.now), num(r.lo), num(r.hi))))
+        .child(spot.mark())
+        .child(div().absolute().left_0().right_0().top(px(2.)).h(px(5.)).rounded(px(2.)).bg(WELL_LINE))
+        .child(div().absolute().left_0().w(relative(place)).top(px(2.)).h(px(5.)).rounded(px(2.)).bg(if place >= 1. { GOLD_HI } else { GOLD_FADE }))
+        .child(div().absolute().left(relative(place)).ml(px(-3.)).top_0().w(px(6.)).h(px(9.)).rounded(px(1.)).bg(GOLD).border_1().border_color(c(0)))
+        .when(free, |d| d.on_mouse_down(MouseButton::Left, press).on_click(|_, _, cx| cx.stop_propagation())
+            .on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch(&turned, e, cx) { let to = Roll { now, ..r }.stepped(up); if to != now { turn.roll(at, line, k, to, cx) } })
+            .child(follow(state, Rc::new(move |_, p| value(p)), on(move |(_, v), _: &mut Window, cx: &mut App| if v != r.now { back.roll(at, line, k, v, cx) }))));
+    // Dragged, it stays in sight with the mouse off the row.
+    let set = div().flex().flex_1().min_w_0().justify_center().items_center().gap(px(4.)).child(end(r.lo)).child(bar).child(end(r.hi));
+    (now, set.when(dragged.is_none() && sent.is_none(), |d| d.opacity(0.).group_hover("mod", |s| s.opacity(1.))).into_any_element())
+}
+
+fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App) -> AnyElement {
+    let (m, b) = (l.of, &u.b);
+    let gone = l.at.is_none();
+    let marked = m.mark.as_ref().filter(|k| k.kind != Mark::Upgrade);
+    let (p, s) = (m.side == Gen::Prefix, if m.side == Gen::Prefix { "P" } else { "S" });
+    let side = if m.unrevealed { format!("{s} ?") } else if m.desecrated { format!("{s} Des") } else { s.into() };
+    let ink = if m.mark.is_some() { MARK } else if m.unrevealed || m.desecrated { MOD_DESECRATED } else if m.fractured { MOD_FRACTURED } else if gone { FAINT } else if p { PREFIX } else { SUFFIX };
+    let words = if marked.is_some() { MARK } else if m.unrevealed { MOD_DESECRATED } else if m.fractured { MOD_FRACTURED } else if m.desecrated { MOD_DESECRATED } else if m.crafted { MOD_CRAFTED } else { MAGIC };
+    let tier = m.tier.filter(|t| *t > 0 && !m.unique && !m.unrevealed && !m.desecrated);
+    let texts: Vec<AnyElement> = if let Some(k) = marked { vec![div().italic().child(mark_label(k)).into_any_element()] }
+        else if m.unrevealed { vec![div().italic().child(if gone { "Unrevealed".into() } else { format!("Unrevealed Desecrated {}{}", if p { "Prefix" } else { "Suffix" }, m.veil.as_ref().and_then(|v| v.lord).map_or(String::new(), |l| format!(" ({l})"))) }).into_any_element()] }
+        else if gone { m.lines.iter().map(|t| div().line_through().child(clean(t)).into_any_element()).collect() }
+        else { m.lines.iter().enumerate().map(|(j, t)| {
+            let shown = transform(with_range(t), &b.transform);
+            let all = rolls(with_range(t));
+            let at = l.at.expect("on the item");
+            if all.is_empty() { let said = no_range(&shown); return div().relative().children(word(|| said)).child(line(&shown)).into_any_element() }
+            let (mut text, mut bars) = (shown, vec![]);
+            for (k, r) in all.into_iter().enumerate() {
+                let (now, bar) = roll_bar(u, at, j, k, r, !b.held() && !b.item.corrupted, w, cx);
+                if now != r.now { text = set_roll(&text, k, now) }
+                bars.push(bar);
+            }
+            let said = no_range(&text);
+            div().relative().pb(px(9.)).child(line(&said)).children(word(|| said))
+                .when(!b.held() && !b.item.corrupted, |d| d.child(div().absolute().left_0().right_0().bottom_0().h(px(9.)).flex().justify_center().gap(px(12.)).children(bars))).into_any_element()
+        }).collect() };
+    let middle = div().flex().flex_col().flex_1().min_w_0().text_center().children(texts);
+    let row = div().placed(("mod", n)).group("mod").relative().flex().w_full().items_center().gap(px(4.)).rounded(px(2.)).label(MD).text_color(words)
+        .when(m.fractured || marked.is_some(), |d| d.border_l_3().border_color(if marked.is_some() { MARK } else { MOD_FRACTURED }).bg(dim(if marked.is_some() { MARK } else { MOD_FRACTURED }, 0.11)))
+        .when(glows, |d| d.bg(ca(0xffd278, 0.1)).shadow(vec![shadow(0., 0., 0., 1., ca(0xffe2a0, 0.55), true)]));
+    let row = if m.unique { row.child(middle) } else {
+        let fractured = m.fractured.then(|| part_chip("Fractured", c(0xd8c48c), c(0xd8c48c)));
+        let forged = m.mark.as_ref().is_some_and(|k| k.kind == Mark::Upgrade).then(|| part_chip("Forgemarked", c(0xf08a78), MARK));
+        row.child(div().flex().flex_none().items_center().gap(px(4.)).min_w(px(GUTTER)).num(XS).child(div().text_color(ink).child(side)).children(tier.map(tier_badge)))
+            .child(middle).child(div().flex().flex_none().justify_end().gap(px(3.)).min_w(px(GUTTER)).children(fractured).children(forged))
+    };
+    if let Some(at) = l.at {
+        let (me, menu, holds) = (u.me.clone(), u.clone(), b.held());
+        let row = row.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(ca(0xffffff, 0.06)))
+            .on_click(move |_, _, cx| { cx.stop_propagation(); let _ = me.update(cx, |this: &mut CraftWindow, cx| if holds { this.slam(Some(at), cx) } else { this.show_mod(at, cx) }); })
+            .on_mouse_down(MouseButton::Right, move |e, _, cx| { cx.stop_propagation(); mod_menu(&menu, at, e, cx) });
+        let flash = match l.change { Change::New => Some((ca(0x8fe08a, 0.35), 1100)), Change::Rerolled => Some((ca(0xffd84a, 0.3), 900)), _ => None };
+        // A roll being set is a step each time: it doesn't flash at every one.
+        match flash.filter(|_| b.steps[b.at].roll.is_none()) {
+            Some((ink, ms)) => row.child(div().absolute().inset_0().rounded(px(2.)).with_animation(SharedString::from(format!("change-{}-{at}", b.rev)), Animation::new(Duration::from_millis(ms)), move |d, t| d.bg(dim(ink, 1. - t)))).into_any_element(),
+            None => row.into_any_element(),
+        }
+    } else {
+        row.with_animation(SharedString::from(format!("gone-{}-{n}", b.rev)), Animation::new(Duration::from_millis(1200)), |d, t| if t >= 1. { d.hidden() } else { d.opacity(0.8 * (1. - t)) }).into_any_element()
+    }
+}
+
+/// A right-click on a mod: what a hand can do to it.
+fn mod_menu(u: &U, at: usize, e: &MouseDownEvent, cx: &mut App) {
+    let (i, m) = (&u.b.item, &u.b.item.mods[at]);
+    // One not in the data has no tiers and no numbers to roll.
+    let Some(data) = m.data.clone() else { return };
+    (u.tell)(crate::feature::Do::Drop);
+    let words = template(&data.text);
+    let mut tiers: Vec<Arc<CraftMod>> = u.b.pool.mods.iter().filter(|x| x.side == m.side && x.family == data.family && x.level <= i.level && template(&x.text) == words).cloned().collect();
+    tiers.sort_by_key(|x| x.tier);
+    let (u, fractured) = (u.clone(), m.fractured);
+    let title = m.lines.iter().map(|l| clean(l)).collect::<Vec<_>>().join(" / ");
+    let popups = u.popups.clone();
+    let inner = popups.clone();
+    popups.update(cx, |p, cx| p.show("craft-mod-menu", e.position, cx, move |_, _| {
+        let rev = u.b.rev;
+        let act = |how: ModEdit| { let tell = u.tell.clone(); on(move |(), _: &mut Window, _: &mut App| tell(crate::feature::Do::On(rev, Edit::Mod(at, how.clone())))) };
+        let chips = div().flex().flex_wrap().items_center().gap(px(3.)).children(tiers.iter().map(|t| {
+            let (go, close): (_, gpui::Entity<Popups>) = (act(ModEdit::Tier(t.clone())), inner.clone());
+            chip_button(SharedString::from(format!("tier-{}", t.tier)), Arc::ptr_eq(t, &data)).child(format!("T{}", t.tier)).tooltip(tip(one_line(&t.text))).on_click(move |_, w, cx| { close.update(cx, |p, cx| p.close(cx)); go((), w, cx) })
+        }));
+        let top = div().flex().flex_col().gap(px(5.)).px(px(6.)).pt(px(4.)).pb(px(6.)).border_b_1().border_color(LINE).child(line(&title))
+            .when(tiers.len() > 1, |d| d.child(div().flex().items_start().gap(px(6.)).child(small("Tier:")).child(chips.flex_1())));
+        menu_under(Some(top.into_any_element()), &inner, vec![
+            entry("Remove it", act(ModEdit::Remove)).sign('\u{f00d}').into(),
+            entry(if fractured { "Unfracture it" } else { "Fracture it (keeps it through rerolls)" }, act(ModEdit::Fracture)).sign('\u{f023}').into(),
+            entry("Reroll its numbers", act(ModEdit::Reroll)).sign('\u{f522}').into(),
+            entry("Best roll of its tier", act(ModEdit::Best)).sign('\u{f005}').into(),
+        ])
+    }));
+}
+
+/// What the row, the rune or the outcome under the mouse would put on the item.
+fn previews(u: &U) -> Vec<(&'static str, String, Rgba)> {
+    let (b, own) = (&u.b, &u.own);
+    let mut out = vec![];
+    if let Some(id) = own.outcome {
+        let o = b.corrupting.outcomes.iter().chain(b.blocks.iter().flat_map(|b| &b.outcomes)).find(|o| o.id == id);
+        match (id, o) {
+            ("socket", _) => out.push(("+ Sock", "an augment socket, past the limit".into(), RUNE)),
+            ("quality", _) => out.push(("+ Q", "quality raised, up to 23%".into(), c(0xb9b2ff))),
+            (id, Some(o)) if id.contains("enchant") => out.push(("+ Ench", if o.list.is_empty() { o.label.clone() } else { format!("one of {} corruption enchantments", o.list.len()) }, c(0xd2aaff))),
+            _ => {}
+        }
+    }
+    if let Some((g, text)) = &own.row { out.push((if *g == Gen::Prefix { "+ P" } else { "+ S" }, one_line(text), c(0xb9b2ff))) }
+    if let Some(r) = hovered(u) {
+        out.extend(r.lines.iter().map(|l| ("+ Rune", l.clone(), RUNE)));
+        if !r.effect.transform.is_empty() {
+            let mut to = b.transform.clone();
+            to.extend(r.effect.transform.clone());
+            for l in b.item.mods.iter().filter(|m| !m.unrevealed).flat_map(|m| &m.lines) { let l = clean(l); let after = transform(&l, &to); if after != l { out.push(("Turns", after, c(0xffcf8a))) } }
+        }
+    }
+    out
+}
+fn hovered(u: &U) -> Option<&Rune> { let n = u.own.rune.as_ref()?; u.b.runes.iter().find(|r| r.name == *n) }
+
+/// A line of its numbers: what it is, what its base has, and what it has.
+fn number(label: &str, base: Option<String>, now: String, ink: Rgba) -> Div {
+    let label: SharedString = format!("{label}: ").into();
+    div().flex().flex_none().items_center().child(div().text_color(FAINT).whitespace_nowrap().child(label).pr(px(4.))).children(base.map(|b| div().flex().child(div().num(MD).semibold().text_color(FG).child(b)).child(div().px(px(4.)).text_color(FAINT).child("→")))).child(div().num(MD).semibold().text_color(ink).child(now))
+}
+fn weapon_lines(u: &U) -> Vec<Div> {
+    let Numbers { weapon: Some(s), .. } = &u.b.numbers else { return vec![] };
+    let bare = u.b.numbers_bare.weapon.as_ref();
+    let was = |now: &str, then: Option<String>| then.filter(|t| t != now);
+    let hit = |h: (f64, f64)| format!("{}-{}", num(h.0), num(h.1));
+    let ink = |changed: bool| if changed { MOD_CRAFTED } else { FG };
+    let mut out: Vec<Div> = Damage::ALL.into_iter().filter_map(|d| {
+        let now = hit(s.damage[d as usize]?);
+        let ink = match d { Damage::Physical => ink(s.changed[0]), Damage::Fire => c(0xff7a52), Damage::Cold => c(0x6cc0ff), Damage::Lightning => c(0xffd84a), Damage::Chaos => c(0xd77bff) };
+        Some(number(&format!("{} Damage", d.name()), was(&now, bare.filter(|_| d == Damage::Physical).and_then(|b| b.damage[0]).map(hit)), now, ink))
+    }).collect();
+    let crit = |v: f64| format!("{}%", to_fixed(v, 2));
+    out.push(number(if u.poe2 { "Critical Hit Chance" } else { "Critical Strike Chance" }, was(&crit(s.crit), bare.map(|b| crit(b.crit))), crit(s.crit), ink(s.changed[1])));
+    let aps = |v: f64| to_fixed(v, 2);
+    out.push(number("Attacks per Second", was(&aps(s.aps), bare.map(|b| aps(b.aps))), aps(s.aps), ink(s.changed[2])));
+    out
+}
+fn defence_lines(u: &U) -> Vec<Div> {
+    let Some(d) = &u.b.numbers.defence else { return vec![] };
+    (0..3).filter(|k| d[*k] != 0.).map(|k| {
+        let base = u.b.numbers_bare.defence.map(|b| b[k]).filter(|b| *b != d[k]).map(num);
+        let by = u.b.before.as_ref().and(u.b.numbers_before.defence).map_or(0., |b| d[k] - b[k]);
+        number(NAMES[k], base, num(d[k]), MOD_CRAFTED).when(by != 0., |r| r.child(div().pl(px(5.)).num(SM).semibold().text_color(if by > 0. { UP } else { DOWN }).child(format!("{}{}", if by > 0. { "+" } else { "" }, num(by)))))
+    }).collect()
+}
+fn sockets(u: &U) -> Option<Div> {
+    let i = &u.b.item;
+    if i.sockets <= 0 { return None }
+    let copied = copied_sockets(i);
+    Some(div().flex().items_center().gap(px(9.)).child(div().text_color(FAINT).child("Sockets:")).children((0..i.sockets).map(|n| {
+        let name = (n - copied).try_into().ok().and_then(|at: usize| i.runes.get(at));
+        let says: SharedString = match name { Some(r) => r.to_string().into(), None if n < copied => "A rune (the copy doesn't say which)".into(), None => "Empty socket".into() };
+        let full = name.is_some() || n < copied;
+        div().placed(("socket", n as usize)).size(px(12.)).rounded_full().border_1().border_color(FRAME_HI).map(|d| if full { d.bg(linear_gradient(135., linear_color_stop(c(0xbfe6ff), 0.), linear_color_stop(c(0x1f5a8a), 1.))) } else { d.bg(c(0x14120d)) }).tooltip(tip(says))
+    })))
+}
+
+pub fn card(u: &U, w: &mut Window, cx: &mut App) -> AnyElement {
+    let (b, i) = (&u.b, &*u.b.item);
+    let before = b.before.as_deref();
+    let (ink, edge) = inks(i.rarity);
+    let double = i.base != i.name;
+    let art = if i.rarity == Rarity::Unique && is(Is::Unique, &i.name) { &i.name } else { &i.base };
+    let head = div().relative().flex().flex_none().items_center().justify_center().gap(px(8.)).min_h(px(if double { 54. } else { 34. })).px(px(if double { 46. } else { 34. })).py(px(2.)).label(XL).text_color(ink)
+        .child(header(i.rarity, double, u.poe2)).child(div().relative().flex_none().child(pic(art, 34., '\u{f1b2}')))
+        .child(div().relative().flex().flex_col().min_w_0().line_height(relative(1.2)).child(div().placed("item-name").children(word(|| i.name.clone())).child(i.name.clone())).when(double, |d| d.child(name_of("item-base", &i.base).whitespace_normal())));
+
+    let mut first = true;
+    let mut block = || section(std::mem::take(&mut first), i.rarity, u.poe2);
+    let numbers = block().child(div().text_color(FAINT).child(i.class.to_string())).when(i.quality != 0, |d| d.child(number("Quality", None, format!("+{}%", i.quality), MOD_CRAFTED)))
+        .children(weapon_lines(u)).children(defence_lines(u)).children(sockets(u));
+    let level = block().child(number("Item Level", None, i.level.to_string(), FG));
+    let fresh = |now: bool| now && before.is_some();
+    let new_line = |id: &'static str, on: bool| on.then(|| div().absolute().inset_0().with_animation((id, b.rev), Animation::new(Duration::from_millis(1100)), |d, t| d.bg(ca(0x8fe08a, 0.35 * (1. - t)))));
+    let own = (!b.implicits.is_empty() || i.enchant.is_some() || !i.anoints.is_empty()).then(|| block()
+        .children(i.anoints.iter().map(|a| div().relative().text_center().text_color(MOD_ENCHANT).children(new_line("new-anoint", fresh(before.is_some_and(|p| !p.anoints.contains(a))))).child(div().flex().gap(px(4.)).child("Allocates").child(div().text_color(GOLD_HI).children(word(|| a.clone())).child(a.clone())))))
+        .children(b.implicits.iter().map(|l| div().text_center().text_color(MAGIC).child(line(l))))
+        .children([(&i.enchant, before.and_then(|p| p.enchant.as_ref()), "new-enchant"), (&i.enchant2, before.and_then(|p| p.enchant2.as_ref()), "new-enchant-2")].into_iter().filter_map(|(now, was, id)| { let now = now.as_ref()?; Some(div().relative().text_center().text_color(MOD_ENCHANT).children(new_line(id, fresh(was.is_none()))).child(line(now))) })));
+    let runes: Vec<(&String, bool)> = i.rune_lines.iter().map(|l| (l, false)).chain(i.runes.iter().enumerate().flat_map(|(n, r)| { let new = before.is_some_and(|p| n >= p.runes.len()); b.runes.iter().filter(move |x| x.name == *r).flat_map(move |x| x.lines.iter().map(move |l| (l, new))) })).collect();
+    let runes = (!runes.is_empty()).then(|| block().children(runes.into_iter().enumerate().map(|(n, (l, new))| div().relative().flex().w_full().items_center().gap(px(4.)).text_color(MOD_ENCHANT)
+        .children(new.then(|| div().absolute().inset_0().with_animation(SharedString::from(format!("new-rune-{}-{n}", b.rev)), Animation::new(Duration::from_millis(1100)), |d, t| d.bg(ca(0x8fe08a, 0.35 * (1. - t))))))
+        .child(div().flex_none().w(px(GUTTER)).num(XS).child("Rune")).child(div().flex_1().min_w_0().text_center().child(line(l))).child(div().flex_none().w(px(GUTTER))))));
+
+    let keeps = (u.own.outcome == Some("brick")).then(|| kept(i));
+    let glows = |at: usize| match u.own.outcome {
+        Some("brick") => keeps.as_ref().is_some_and(|k| !k[at]),
+        Some("reroll" | "multiply") => !i.mods[at].unique || u.own.outcome == Some("multiply"),
+        _ => u.own.on_use && b.outcome.as_ref().is_some_and(|o| o.removes.iter().any(|r| r.0 == at)),
+    };
+    let more = previews(u);
+    let rows: Vec<AnyElement> = lines_of(i, before).iter().enumerate().map(|(n, l)| mod_row(u, n, l, l.at.is_some_and(&glows), w, cx)).collect();
+    let none = rows.is_empty() && more.is_empty();
+    let mods = block().children(rows)
+        .children(more.into_iter().enumerate().map(|(n, (tag, text, ink))| div().placed(("preview", n)).flex().w_full().items_center().gap(px(4.)).px(px(4.)).rounded(px(2.)).border_1().border_dashed().border_color(ink).text_color(ink)
+            .child(div().flex_none().w(px(GUTTER)).num(XS).child(tag)).child(div().flex_1().min_w_0().text_center().child(no_range(&text))).child(div().flex_none().w(px(GUTTER)))))
+        .when(none, |d| d.child(small("No modifiers")));
+    let state = (i.fractured || i.corrupted).then(|| block().when(i.fractured, |d| d.child(div().text_color(c(0xd8c48c)).child("Fractured Item"))).when(i.corrupted, |d| d.child(div().text_color(MOD_CORRUPTED).child(if i.enchant2.is_some() { "Twice Corrupted" } else { "Corrupted" }))));
+    let open = (!i.corrupted && i.rarity != Rarity::Unique).then(|| {
+        let of = |n: i32, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "es" });
+        let side = |g: Gen, l: &'static str| div().flex().items_center().gap(px(4.)).child(div().num(XS).text_color(DIM).child(l)).child(pips(b.slots[g]));
+        block().child(div().placed("open").flex().gap(px(16.)).child(side(Gen::Prefix, "P")).child(side(Gen::Suffix, "S")).tooltip(tip(format!("Open: {} · {}", of(b.free.prefix, "prefix"), of(b.free.suffix, "suffix")))))
+    });
+    let one = |v: f64| to_fixed(v, 1);
+    let foot = b.numbers.weapon.as_ref().map(|s| {
+        let says = |label: &'static str, v: f64| div().flex().items_center().gap(px(4.)).child(label).child(div().num(SM).semibold().text_color(FG).child(one(v)));
+        let after = hovered(u).and_then(|r| b.numbers.weapon.as_ref().and(b.base.numbers.with(i, &stat_lines(i, &b.runes, Some(r))).weapon)).map(|n| div().num(SM).semibold().text_color(if n.dps >= s.dps { UP } else { DOWN }).child(format!("→ {}", one(n.dps))));
+        let by = before.and(b.numbers_before.weapon.as_ref()).map(|p| s.dps - p.dps).filter(|d| d.abs() >= 0.05);
+        div().relative().flex().flex_none().flex_wrap().justify_center().gap_x(px(12.)).px(px(8.)).py(px(4.)).border_t_1().border_color(dim(edge, 0.3)).body(SM).text_color(DIM)
+            .child(says("Physical", s.pdps)).child(says("Elemental", s.edps + s.cdps)).child(says("DPS", s.dps).children(after))
+            .children(by.map(|by| div().absolute().right(px(6.)).top(px(-6.)).num(SM).bold().text_color(if by > 0. { UP } else { DOWN }).child(format!("{}{} DPS", if by > 0. { "+" } else { "" }, one(by)))
+                .with_animation(("dps", b.rev), Animation::new(Duration::from_millis(1400)), |d, t| if t >= 1. { d.hidden() } else { d.opacity(if t < 0.2 { t * 5. } else { (1. - t) * 1.25 }).mt(px(6. - 24. * t)) })))
+    });
+    let burst = before.filter(|_| b.steps[b.at].roll.is_none()).map(|_| div().absolute().inset_0().with_animation(("burst", b.rev), Animation::new(Duration::from_millis(700)), { let ink = burst(u); move |d, t| d.bg(dim(ink, 0.32 * (1. - t))) }));
+    let gone = i.gone.as_ref().map(|g| div().placed("destroyed").absolute().left(relative(0.1)).right(relative(0.1)).top(relative(0.4)).p(px(8.)).text_center().label(px(21.)).text_color(c(0xff5a4a)).border_2().border_color(c(0xff5a4a)).bg(ca(0x140000, 0.85)).child(match g { Gone::Destroyed => "Destroyed", Gone::Replaced => "Replaced by another item" }));
+    let (me, armed) = (u.me.clone(), b.held());
+    div().placed("card").relative().flex().flex_col().flex_none().overflow_hidden().bg(TIP_BG).border_1().border_color(dim(edge, 0.55)).label(MD).line_height(relative(1.3)).shadow(vec![shadow(0., 4., 14., 0., ca(0, 0.6), false)])
+        .when(armed, |d| d.border_color(ACCENT).shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 18., 0., ca(0xe2bb5e, 0.45), false)]))
+        .on_click(move |_, _, cx| if armed { let _ = me.update(cx, |this, cx| this.slam(None, cx)); })
+        .child(head).child(numbers).child(level).children(own).children(runes).child(mods).children(state).children(open).children(foot).children(burst).children(gone).into_any_element()
+}
+/// The colour of what was just used.
+fn burst(u: &U) -> Rgba {
+    let s = &u.b.steps[u.b.at];
+    match &*s.label { "Rune" => return RUNE, "Reveal" => return c(0xc58bff), _ => {} }
+    let family = s.used.as_ref().and_then(|n| crate::actions::actions(u.b.item.game).iter().find(|a| a.name == *n)).map(|a| a.family());
+    match family { Some("chaos") => c(0x8fb45a), Some("annul") => c(0xb9c8d8), Some("divine") => c(0xf3dc9a), Some("vaal") => c(0xc0392b), Some("bone") => c(0xc58bff), _ => c(0xe2bb5e) }
+}

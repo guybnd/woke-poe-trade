@@ -1,0 +1,135 @@
+//! One popup at a time over the window: menus and popovers. What it draws is
+//! asked for on every frame, so it shows things as they are now.
+use crate::places::Placed as _;
+use super::On;
+use super::bits::{NONE, Spot, keys};
+use gpui::{AnyElement, App, Bounds, Context, Entity, EventEmitter, Pixels, Point, Rgba, SharedString, Window, anchored, canvas, deferred, div, prelude::*, px};
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+use super::look::*;
+use crate::widgets::tip;
+
+type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+pub struct Popups { open: Option<(SharedString, Point<Pixels>, Draw)>, shut: Option<(SharedString, Instant)>, /** Where it was drawn, in the window's own pixels. */ at: Bounds<Pixels> }
+
+/// What a menu's line did, for the note at the foot of the window the menu is in, with what Undo does.
+pub struct Did(pub SharedString, pub Option<On<()>>);
+impl EventEmitter<Did> for Popups {}
+
+impl Popups {
+    /// `of`: what its menus show; an open one is drawn anew when that changes.
+    pub fn new<T: 'static>(of: &Entity<T>, cx: &mut Context<Self>) -> Popups {
+        cx.observe(of, |_, _, cx| cx.notify()).detach();
+        Popups::alone()
+    }
+    pub fn alone() -> Popups {
+        Popups { open: None, shut: None, at: Bounds::default() }
+    }
+    /// Opens it, or closes it when it's the one open.
+    pub fn toggle(&mut self, id: impl Into<SharedString>, at: Point<Pixels>, cx: &mut Context<Self>, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) {
+        let id = id.into();
+        // The press that got here already closed it.
+        let same = self.shut.take().is_some_and(|(was, at)| was == id && at.elapsed() < Duration::from_millis(400)) || self.is_open(&id);
+        self.open = (!same).then(|| (id, at, Rc::new(draw) as Draw));
+        cx.notify();
+    }
+    /// Opens it, in place of what is open.
+    pub fn show(&mut self, id: impl Into<SharedString>, at: Point<Pixels>, cx: &mut Context<Self>, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) {
+        self.open = Some((id.into(), at, Rc::new(draw) as Draw));
+        cx.notify();
+    }
+    /// The open one stands here instead: it was opened in a part drawn at another size.
+    pub fn put(&mut self, at: Point<Pixels>) { if let Some(o) = &mut self.open { o.1 = at } }
+    pub fn is_open(&self, id: &str) -> bool { self.open.as_ref().is_some_and(|o| o.0 == id) }
+    pub fn any(&self) -> bool { self.open.is_some() }
+    /// Where the open one is, for what must stay out from over it.
+    pub fn place(&self) -> Option<Bounds<Pixels>> { self.open.as_ref().map(|_| self.at).filter(|b| b.size.width > px(0.)) }
+    /// Where it was drawn. Told again only when that changed.
+    fn measure(cx: &Context<Self>) -> impl IntoElement + use<> {
+        let me = cx.entity().downgrade();
+        canvas(move |b, w, cx| {
+            let real = b.map(|v| v * w.zoom());
+            let me = me.clone();
+            w.defer(cx, move |_, cx| { let _ = me.update(cx, |p, cx| if p.at != real { p.at = real; cx.notify() }); });
+        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()
+    }
+    pub fn close(&mut self, cx: &mut Context<Self>) {
+        self.shut = self.open.take().map(|o| (o.0, Instant::now()));
+        cx.notify();
+    }
+}
+impl Render for Popups {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let shown = self.open.clone().map(|(id, at, draw)| {
+            let inside = draw(window, cx);
+            deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
+                div().placed(id).occlude().on_mouse_down_out(cx.listener(|this, _, _, cx| this.close(cx))).child(inside).child(Popups::measure(cx)))).with_priority(10)
+        });
+        div().absolute().top_0().left_0().children(shown)
+    }
+}
+
+#[derive(Clone)]
+pub enum Entry { Item(Item), Line, Head(SharedString), /** "Prices in", see `price::set_units`. */ Units }
+#[derive(Clone)]
+pub struct Item { label: SharedString, sign: Option<char>, art: Option<Rc<dyn Fn() -> AnyElement>>, ink: Option<Rgba>, title: Option<SharedString>, keys: Option<SharedString>, checked: bool, off: bool, act: Option<On<()>> }
+/// A menu's line. `sign` is a Font Awesome icon; a ticked line shows its tick instead.
+pub fn item(label: impl Into<SharedString>, act: On<()>) -> Item { Item { label: label.into(), sign: None, art: None, ink: None, title: None, keys: None, checked: false, off: false, act: Some(act) } }
+impl Item {
+    pub fn sign(mut self, sign: char) -> Item { self.sign = Some(sign); self }
+    /// A picture in the sign's place, 18 wide.
+    pub fn art(mut self, draw: impl Fn() -> AnyElement + 'static) -> Item { self.art = Some(Rc::new(draw)); self }
+    pub fn ink(mut self, ink: Rgba) -> Item { self.ink = Some(ink); self }
+    pub fn title(mut self, t: impl Into<SharedString>) -> Item { self.title = Some(t.into()); self }
+    /// The key that does the same.
+    pub fn keys(mut self, k: impl Into<SharedString>) -> Item { self.keys = Some(k.into()); self }
+    pub fn checked(mut self, on: bool) -> Item { self.checked = on; self }
+    pub fn off(mut self, off: bool) -> Item { self.off = off; self }
+}
+impl From<Item> for Entry { fn from(i: Item) -> Entry { Entry::Item(i) } }
+
+/// A menu, in the look of the app's right-click menus. A pick closes it.
+pub fn menu(popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement { menu_under(None, popups, entries) }
+/// The same with something over its lines: an item's own buttons.
+pub fn menu_under(top: Option<AnyElement>, popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement {
+    let (least, most) = if top.is_some() { (320., 420.) } else { (200., 320.) };
+    let any = top.is_some() || entries.len() > 1;
+    let lines = entries.into_iter().enumerate().map(|(i, e)| {
+        let e = match e {
+            Entry::Units => return div().when(any, |d| d.border_t_1().border_color(LINE)).children(super::price::units_line(popups)).into_any_element(),
+            Entry::Line => return div().h(px(1.)).my(px(3.)).bg(LINE).into_any_element(),
+            Entry::Head(t) => return div().px(px(8.)).pt(px(7.)).pb(px(3.)).label(MD).text_color(GOLD).child(t).into_any_element(),
+            Entry::Item(i) => i,
+        };
+        let sign = if e.checked { Some('\u{f00c}') } else { e.sign };
+        let (popups, act) = (popups.clone(), e.act.filter(|_| !e.off));
+        div().placed(i).flex().flex_none().items_center().gap(px(9.)).h(crate::look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().border_color(NONE)
+            .when(e.off, |d| d.opacity(0.5)).when(!e.off, |d| d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT).border_color(ca(0xd9c08a, 0.6))))
+            .child(div().flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).border_1()
+                .bg(if e.checked { ACCENT_SOFT } else { c(0x120e09) }).border_color(if e.checked { FRAME_HI } else { ca(0x6b5636, 0.55) }).text_color(if e.checked { GOLD_HI } else { GOLD })
+                .map(|d| match (&e.art, sign) { (Some(art), _) => d.child(art()), (_, s) => d.children(s.map(|s| icon(s, px(11.)))) }))
+            .child(div().relative().min_w_0().truncate().when_some(e.ink, |d, ink| d.text_color(ink)).children(crate::places::word(|| e.label.clone())).child(e.label))
+            .children(e.keys.map(|k| div().flex_none().ml_auto().pl(px(12.)).child(keys(&k))))
+            .when_some(e.title, |d, t| d.tooltip(tip(t)))
+            .when_some(act, |d, act| d.on_click(move |_, w, cx| { popups.update(cx, |p, cx| p.close(cx)); act((), w, cx) }))
+            .into_any_element()
+    });
+    crate::widgets::on_sheet(div().placed("menu").min_w(px(least)).max_w(px(most)).max_h(px(480.)).overflow_y_scroll().p(px(4.)).flex().flex_col().body(MD).text_color(FG).children(top).children(lines.collect::<Vec<_>>())).into_any_element()
+}
+
+/// Opens a popup under `spot` on a click.
+pub fn opener(spot: &Spot, popups: &Entity<Popups>, id: String, draw: impl Fn(&Entity<Popups>) -> AnyElement + 'static) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static {
+    let (spot, popups, draw) = (spot.clone(), popups.clone(), Rc::new(draw));
+    move |_, _, cx| {
+        cx.stop_propagation();
+        let (draw, inner) = (draw.clone(), popups.clone());
+        popups.update(cx, |p, cx| p.toggle(id.clone(), spot.under(), cx, move |_, _| draw(&inner)));
+    }
+}
+/// A menu at the mouse, as a right-click opens it.
+pub fn open_menu(id: impl Into<SharedString>, entries: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, cx: &mut App) {
+    let entries: Vec<Entry> = entries.into_iter().chain(super::price::offered(at)).collect();
+    if entries.is_empty() { return }
+    let (inner, entries) = (popups.clone(), Rc::new(entries));
+    popups.update(cx, |p, cx| p.show(id, at, cx, move |_, _| menu(&inner, entries.to_vec())));
+}

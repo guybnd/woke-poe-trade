@@ -17,9 +17,11 @@ import { Session, within } from './session.mjs'
 import { KNOWS_TEST, OPEN, STOPS, TEST, badFolder, badMoment, changed, filters, inside, look, mayStart, real, unnamed } from './safe.mjs'
 import game from './parts/game.mjs'
 import keys from './parts/keys.mjs'
+import hungPage from './parts/hung-page.mjs'
 import reads from './parts/reads.mjs'
 import stops from './parts/stops.mjs'
 import others from './parts/windows.mjs'
+import pointers from './parts/pointers.mjs'
 import priceCheck from './parts/price-check.mjs'
 import toolWindows from './parts/tool-windows.mjs'
 import toolbar from './parts/toolbar.mjs'
@@ -29,10 +31,22 @@ import lootEditor from './parts/loot-editor.mjs'
 import log from './parts/log.mjs'
 import playKeys from './parts/play-keys.mjs'
 import screenshots from './parts/screenshots.mjs'
+import idleCost from './parts/idle-cost.mjs'
+import memoryRounds from './parts/memory-rounds.mjs'
+import campaign from './parts/campaign.mjs'
+import ctrlSpace from './parts/ctrl-space.mjs'
+import bossRuns from './parts/boss-runs.mjs'
+import smallTools from './parts/small-tools.mjs'
+import sessions from './parts/sessions.mjs'
+import mapMods from './parts/map-mods.mjs'
+import itemInfo from './parts/item-info.mjs'
+import scanResults from './parts/scan-results.mjs'
+import atlas from './parts/atlas.mjs'
+import builds from './parts/builds.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots]
+export const AREAS = [...stops, ...game, ...keys, ...hungPage, ...others, ...pointers, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...mapMods, ...itemInfo, ...scanResults, ...sessions, ...smallTools, ...builds, ...atlas, ...ctrlSpace]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {
@@ -85,6 +99,18 @@ export function windows () {
 }
 
 /** Path of Building where its own links say it is, if that's no usual place. */
+/**
+ * The files that program was made of and that changed, or went, since: from the list cargo leaves beside it.
+ * Null: there is no such list, as with an installed app.
+ */
+export function newerCode (exe) {
+  let list
+  try { list = fs.readFileSync(exe.replace(/\.exe$/i, '') + '.d', 'utf8') } catch { return null }
+  const made = fs.statSync(exe).mtimeMs
+  // "the program: file file …", a line for each, with a backslash before a space in a name.
+  const from = list.split(/\r?\n/).flatMap(l => l.slice(l.indexOf(': ') + 1 || l.length).split(/(?<!\\) /)).filter(Boolean).map(f => f.replaceAll('\\ ', ' '))
+  return [...new Set(from)].filter(f => (fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? Infinity) > made)
+}
 function buildingElsewhere () {
   const out = {}
   for (const scheme of ['pob', 'pob2']) {
@@ -189,9 +215,17 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   const screen = /## screen (\d+) (\d+) (\d+)/.exec(spawnSync(tool('examples/guard'), [], { encoding: 'utf8' }).stdout ?? '')
   if (!screen) { say("Not started: guard doesn't say how big the screen is."); return 2 }
   const [w, h, dpi] = screen.slice(1).map(Number)
+  // Caps Lock, Num Lock and Scroll Lock are the player's: a part that ends half way must not leave one changed.
+  const lit = (...want) => { const said = spawnSync(tool('examples/guard'), ['lights', ...want], { encoding: 'utf8', timeout: 15000 }).stdout ?? ''; return { now: /^## lights ((?:\w+=(?:on|off) ?){3})\r?$/m.exec(said)?.[1] ?? null, why: /^## lights not put back: (.*?)\r?$/m.exec(said)?.[1] ?? '' } }
+  const lights = { read: () => lit().now, put: want => lit(...want.split(' ')).why }
+  if (!lights.read()) { say("Not started: guard doesn't say which lights of the keyboard are on. Build it again."); return 2 }
   const exe = fs.readFileSync(tool('woke-app'))
   const sum = file => crypto.createHash('sha256').update(file).digest('hex').slice(0, 12), build = sum(exe)
   if (!exe.includes(STOPS)) { say(`Not started: this build has no guard, so nothing was started. ${tool('woke-app')} doesn't stop itself when a test would use real folders. Build a newer one.`); return 2 }
+  // Tests of an older program under the new version's name say nothing about either.
+  const newer = newerCode(tool('woke-app'))
+  if (newer === null) say("(cargo's list of this build's files isn't beside it, so it can't be told whether its code has changed since.)")
+  else if (newer.length) { say(`Not started: the app is older than its code, so the last build failed or was left out. Changed since: ${newer.slice(0, 3).join(', ')}${newer.length > 3 ? ` and ${newer.length - 3} more` : ''}. Build it again.`); return 2 }
   // The one key to every start: guard-stops passed, in this run, with this very program.
   let guarded = false
   // Starts with --test, such as a player's own but for that word: only with a program that knows it,
@@ -327,8 +361,8 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   process.on('SIGINT', stop); process.on('SIGTERM', stop)
   try {
     const done = await play({
-      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, say, times, past: was,
-      wanted: (p, g) => p.id === 'guard-stops' || live(p) && (!o.only || o.only.includes(p.id)) && (!redo || redo.has(`${p.id} poe${g}`)),
+      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, lights, say, times, past: was,
+      wanted: (p, g) => p.id === 'guard-stops' || live(p) && (o.only ? o.only.includes(p.id) : redo || !p.named) && (!redo || redo.has(`${p.id} poe${g}`)),
       earlier: (earlier?.results ?? []).filter(r => r.id !== 'guard-stops'),
       unwritten: o.only ? [] : wantedList.flatMap(p => p.games.filter(g => !proved(p.id, g)).map(g => ({ id: p.id, game: g, why: waits(p) }))),
       about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, byHand, filters: () => { const [was, now] = [before, all()].map(filters); const many = new Set([...now].map(([n, v]) => path.basename(n) + v)).size

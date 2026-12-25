@@ -9,7 +9,7 @@
 use crate::fault::and_then_always;
 use crate::{
     AnyElement, App, Background, Bounds, ContentMask, Element, ElementId, EntityId,
-    GlobalElementId, Hitbox, Hsla, InspectorElementId, IntoElement, LayoutId, Pixels, Window,
+    GlobalElementId, Hitbox, Hsla, InspectorElementId, IntoElement, LayoutId, Pixels, ScaledPixels, Window, point,
 };
 use std::cell::Cell;
 use std::ops::Range;
@@ -90,6 +90,12 @@ impl Window {
     pub(crate) fn drawn_now(&self) -> Drawn {
         Drawn { zoom: self.zoom, text: text_scale(), palette: self.palette.clone() }
     }
+    /// The same for a tooltip, without colours that aren't for tooltips.
+    pub(crate) fn tooltip_drawn_now(&self) -> Drawn {
+        let mut drawn = self.drawn_now();
+        drawn.palette = drawn.palette.filter(|p| !p.not_in_tooltips);
+        drawn
+    }
     /// Draws what was put off as it would have been in its place.
     pub(crate) fn as_drawn<R>(&mut self, drawn: &Drawn, f: impl FnOnce(&mut Self) -> R) -> R {
         with_text_scale(drawn.text, || {
@@ -113,8 +119,21 @@ impl Window {
         let was = std::mem::replace(&mut self.palette, palette);
         and_then_always(self, f, |this| this.palette = was)
     }
-    pub(crate) fn painted(&self, color: Hsla) -> Hsla {
+    /// Whether the palette in use lets more through than the colours it replaces.
+    pub(crate) fn sheer(&self) -> bool {
+        self.palette.as_ref().is_some_and(|p| p.sheer)
+    }
+    /// `color` as it is drawn here, with the palette in use.
+    pub fn painted(&self, color: Hsla) -> Hsla {
         self.palette.as_ref().map_or(color, |p| p.of(color))
+    }
+    /// What `f` paints, in the very colours it names.
+    pub fn plain<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.with_palette(None, f)
+    }
+    /// What `f` paints, `opacity` as strong.
+    pub fn faded<R>(&mut self, opacity: f32, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.with_element_opacity(Some(opacity), f)
     }
     pub(crate) fn painted_ground(&self, mut ground: Background) -> Background {
         if let Some(p) = &self.palette {
@@ -144,6 +163,18 @@ pub(crate) fn zoom_bounds(bounds: Bounds<Pixels>, zoom: f32) -> Bounds<Pixels> {
     Bounds { origin: bounds.origin * zoom, size: bounds.size.map(|v| v * zoom) }
 }
 
+/// `all` without `hole`: above it, below it, left and right of it.
+pub(crate) fn around(hole: Bounds<ScaledPixels>, all: Bounds<ScaledPixels>) -> [Bounds<ScaledPixels>; 4] {
+    let (o, e, a, z) = (hole.origin, hole.bottom_right(), all.origin, all.bottom_right());
+    let (top, bottom) = (o.y.clamp(a.y, z.y), e.y.clamp(a.y, z.y));
+    [
+        Bounds::from_corners(a, point(z.x, top)),
+        Bounds::from_corners(point(a.x, bottom), z),
+        Bounds::from_corners(point(a.x, top), point(o.x.clamp(a.x, z.x), bottom)),
+        Bounds::from_corners(point(e.x.clamp(a.x, z.x), top), point(z.x, bottom)),
+    ]
+}
+
 /// Draws `child` at `zoom` times its size.
 pub fn zoomed(zoom: f32, child: impl IntoElement) -> Zoomed {
     Zoomed { zoom: usable(zoom), text: None, palette: None, child: child.into_any_element() }
@@ -163,7 +194,11 @@ pub fn recolored(palette: Option<Rc<Palette>>, child: impl IntoElement) -> Zoome
 /// Colours and what is drawn in their place. Only the very same colour is
 /// changed, also in how see-through it is.
 #[derive(Default)]
-pub struct Palette(Vec<([u32; 4], Hsla)>);
+pub struct Palette {
+    colors: Vec<([u32; 4], Hsla)>,
+    sheer: bool,
+    not_in_tooltips: bool,
+}
 
 impl Palette {
     /// The first of two for the same colour counts.
@@ -171,11 +206,16 @@ impl Palette {
         let mut all: Vec<_> = colors.into_iter().map(|(a, b)| (bits(a.into()), b.into())).collect();
         all.sort_by_key(|c| c.0);
         all.dedup_by_key(|c| c.0);
-        Self(all)
+        let sheer = all.iter().any(|(was, now)| now.a < f32::from_bits(was[3]));
+        Self { colors: all, sheer, not_in_tooltips: false }
+    }
+    /// Leaves the tooltips of what is drawn with it in their very colours.
+    pub fn not_in_tooltips(self) -> Self {
+        Self { not_in_tooltips: true, ..self }
     }
     fn of(&self, color: Hsla) -> Hsla {
         let key = bits(color);
-        self.0.binary_search_by_key(&key, |c| c.0).map_or(color, |i| self.0[i].1)
+        self.colors.binary_search_by_key(&key, |c| c.0).map_or(color, |i| self.colors[i].1)
     }
 }
 fn bits(c: Hsla) -> [u32; 4] {

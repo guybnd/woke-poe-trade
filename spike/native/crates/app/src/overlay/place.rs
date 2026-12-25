@@ -1,6 +1,6 @@
 //! Where the window stands: beside the game's panel, or where the player
 //! dragged it, and what the first checks' tour keeps.
-use super::loot_window::Sides;
+use woke_base::place::Sides;
 use super::{Checked, Open, Overlay, Shown};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
@@ -13,23 +13,9 @@ use woke_price::frame::{Hints, DRAG_FROM, Floating, Position, Screen, Start, cla
 /// The mouse is down on the title bar or an edge.
 pub(super) struct Drag { pub edge: Edge, pub from: Point<Pixels>, pub start: Start, pub saved: Position, pub moving: bool, /** The loot filter's window, not the check's: by its title bar, or by which edges. */ pub loot: Option<Option<Sides>> }
 
-/// Files that were there and couldn't be read: nothing goes over them before a read that works.
-static SHUT: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(vec![]);
-/// A small file of the app's own folder. A damaged one is put aside.
-pub(super) fn load<T: DeserializeOwned>(name: &str) -> Option<T> {
-    let file = paths::kept().join(name);
-    let read = woke_base::file::read(&file);
-    let mut shut = SHUT.lock().unwrap_or_else(|e| e.into_inner());
-    shut.retain(|n| n != name);
-    match read {
-        Ok(bytes) => serde_json::from_slice(&bytes?).inspect_err(|_| { let _ = std::fs::rename(&file, woke_base::file::broken(&file)); }).ok(),
-        Err(_) => { shut.push(name.into()); None }
-    }
-}
-pub(super) fn save<T: Serialize>(name: &str, what: &T) {
-    if SHUT.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|n| n == name) { return }
-    let _ = serde_json::to_vec(what).map(|b| woke_base::file::keep(&paths::kept().join(name), &b));
-}
+/// A small file of the app's own folder. A damaged one is put aside, and `save` leaves one that couldn't be read alone.
+pub(super) fn load<T: DeserializeOwned>(name: &str) -> Option<T> { woke_base::file::load(&paths::kept().join(name), |b| serde_json::from_slice(b).ok()) }
+pub(super) fn save<T: Serialize>(name: &str, what: &T) { let _ = serde_json::to_vec(what).map(|b| woke_base::file::keep(&paths::kept().join(name), &b)); }
 /// What the window's frame takes of its width.
 const SIDES: f64 = 22.;
 const FILE: &str = "window.json";
@@ -64,8 +50,14 @@ impl Overlay {
     }
     /// A pinned window grew or shrank with its content: the mouse is felt on it alone.
     pub(super) fn redrawn(&mut self) {
-        let Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) = &self.open else { return };
-        if self.pinned { platform::send(Cmd::Zone(Some(self.ground(*right)))) }
+        if self.pinned || self.leaves { self.feel() }
+    }
+    /// Where the mouse is felt while you play: on a pinned window, and on one just
+    /// unpinned by a click there until the mouse leaves it.
+    pub(super) fn feel(&mut self) {
+        let at = match &self.open { Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) if (self.pinned || self.leaves) && !self.covered => Some(self.ground(*right)), _ => None };
+        platform::send(Cmd::Zone(at));
+        self.check_area(at.filter(|_| self.rest.takes()));
     }
     /// Tells the window its size, after a check opens and on every resize.
     pub(super) fn stand(&mut self, cx: &mut Context<Self>) {

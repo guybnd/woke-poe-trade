@@ -1,0 +1,293 @@
+//! Once, for each game: today's app's loot filter comes over one that was used
+//! here before, unless that one was changed by hand.
+//!
+//! What tells that ours was changed by hand: it isn't a new player's (as
+//! `Profiles::read` mends those of earlier builds), nor what came over. That
+//! last is still in the settings of the pages, which nothing here writes but
+//! the switches of a build's rules.
+//!
+//! One that stays gets its history mended as its settings are, so an undo
+//! doesn't bring back the gear line of earlier builds.
+//!
+//! What was here goes to `before-import-<time>` first. The game's own filter
+//! file isn't touched, and what comes over counts as never saved: no price
+//! writes it before your Save.
+use crate::catch_up::{TRIES, change, state};
+use crate::files::{Fail, make_dir, now_ms, parse, read_text, rename, write_synced};
+use crate::game::{self, Game};
+use crate::import::{self, CONFIG, filter_of};
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use woke_loot::compose::Config;
+use woke_loot::profiles::Profiles;
+use woke_loot::{GameTables, history, json as js, profiles, tuning};
+
+const SETTINGS: &str = "settings.json";
+const COPY: &str = "filter-copy";
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Did {
+    /// Today's app's is in its place.
+    Taken,
+    /// Yours stays, and today's app has another.
+    Stays,
+}
+impl Did {
+    fn says(self, game: &str) -> String {
+        match self {
+            Did::Taken => format!("Your {game} loot filter is now the one from the app you had. Save it once to use it."),
+            Did::Stays => format!("Your {game} loot filter stayed as you have it here."),
+        }
+    }
+}
+
+/// Before anything has read the files. `tables`: slow to load, asked for only
+/// when there is a filter here. Gives lines for the log.
+pub fn once(kept: &Path, source: impl FnOnce() -> Option<PathBuf>, tables: impl Fn(tuning::Game) -> Option<GameTables>) -> Vec<String> {
+    let before = state(kept);
+    // A take-over that failed is offered again: today's filter may still come.
+    if before["filter"] == true || crate::takeover::problem(kept).is_some_and(|p| !p.partly) {
+        return vec![];
+    }
+    let games = [(Game::Poe1, tuning::Game::Poe1, "PoE 1"), (Game::Poe2, tuning::Game::Poe2, "PoE 2")];
+    let here = |g: Game| kept.join("loot").join(game::id(g));
+    if games.iter().all(|g| !here(g.0).join(SETTINGS).is_file()) {
+        let _ = change(kept, |v| v["filter"] = true.into());
+        return vec![];
+    }
+    let last = before["filterTries"].as_i64().unwrap_or(0) + 1 >= TRIES;
+    let mut out = vec![];
+    let mut left = false;
+    let from = source().filter(|f| import::apart(f, kept).is_ok());
+    let theirs = match from.as_deref().map(import::settings_of) {
+        None => None,
+        Some(Ok(s)) => Some(s.config),
+        // It may be readable at the next start: until then nothing says it has no filter.
+        Some(Err(why)) if !last => {
+            let _ = change(kept, |v| v["filterTries"] = (before["filterTries"].as_i64().unwrap_or(0) + 1).into());
+            return vec![format!("Your loot filter wasn't compared with the app you had: {why}")];
+        }
+        Some(Err(_)) => None,
+    };
+    let ours = import::patient(|| read_text(&kept.join(CONFIG))).ok().and_then(|t| import::check(t.clone()).map(|s| s.config).ok().or_else(|| parse(&t))).unwrap_or_default();
+    let aside = kept.join(format!("before-import-{}", now_ms()));
+    let mut said = vec![];
+    for (g, of, name) in games {
+        if !here(g).join(SETTINGS).is_file() {
+            continue;
+        }
+        let done = (|| {
+            let t = tables(of).ok_or("the filter's tables didn't load")?;
+            let work = One { kept, dir: here(g), aside: aside.join("loot").join(game::id(g)), game: g, look: Look { t: &t } };
+            work.go(from.as_deref(), theirs.as_ref().and_then(|c| filter_of(c, g)), filter_of(&ours, g), &aside)
+        })();
+        match done {
+            Ok(Some(did)) => {
+                out.push(did.says(name));
+                said.push(did.says(name));
+            }
+            Ok(None) => {}
+            Err(why) => {
+                left = true;
+                out.push(format!("Your {name} loot filter wasn't looked at: {why}"));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(kept.join(COPY));
+    let _ = change(kept, |v| {
+        (v["filter"], v["filterTries"]) = ((!left || last).into(), (before["filterTries"].as_i64().unwrap_or(0) + 1).into());
+        if !said.is_empty() {
+            // The other note was read and closed: only this is news.
+            if v["closed"] == true {
+                (v["said"], v["filterSaid"], v["closed"]) = (Value::Null, Value::Null, false.into());
+            }
+            let mut all = v["filterSaid"].as_array().cloned().unwrap_or_default();
+            all.extend(said.into_iter().map(Value::from));
+            v["filterSaid"] = all.into();
+            if aside.is_dir() {
+                v["filterFolder"] = json!(aside.file_name().and_then(|n| n.to_str()));
+            }
+        }
+    });
+    out
+}
+
+struct Look<'a> {
+    t: &'a GameTables,
+}
+impl Look<'_> {
+    /// Settings as the filter's window has them once they are open (its store.rs, `read`).
+    fn open(&self, v: &Value) -> Config {
+        let mut c = Config::read(v, self.t.game).own(self.t.game);
+        c.settle(self.t);
+        c
+    }
+    /// A new player's.
+    fn fresh(&self) -> Value {
+        let mut c = Config::fresh(self.t.game);
+        c.settle(self.t);
+        c.save()
+    }
+    /// What of one profile is yours to change, however it was written.
+    fn yours(&self, v: &Value) -> Value {
+        let mut c = js::of(&self.open(v).save());
+        if let Some(m) = c["presets"]["currency"]["catMode"].as_object_mut() {
+            // The app's own mark.
+            m.shift_remove("rcmig");
+        }
+        // Auto strictness moves the level by itself.
+        let auto = v["strictAuto"].clone();
+        let level = if auto["on"] == true || auto == true { Value::Null } else { c["neversink"]["level"].clone() };
+        json!({ "presets": c["presets"], "edits": c["edits"], "rules": c["rules"], "netDismissed": c["netDismissed"], "level": level, "auto": auto })
+    }
+    /// All of a game's filters.
+    fn all(&self, v: &Value) -> Value {
+        let p = Profiles::read(v.clone(), self.t.game);
+        let one = |x: &Value| json!([x["name"], self.yours(x.get("data").unwrap_or(&p.config))]);
+        json!({ "in use": p.list().iter().position(|x| x.get("data").is_none()), "all": p.list().iter().map(one).collect::<Vec<_>>() })
+    }
+    fn rules(&self, v: &Value) -> Value {
+        js::of(&self.open(v).build_rules)
+    }
+}
+struct One<'a> {
+    kept: &'a Path,
+    dir: PathBuf,
+    aside: PathBuf,
+    game: Game,
+    look: Look<'a>,
+}
+impl One<'_> {
+    fn go(&self, from: Option<&Path>, theirs: Option<Value>, came: Option<Value>, aside: &Path) -> Result<Option<Did>, String> {
+        let l = &self.look;
+        let text = import::patient(|| read_text(&self.dir.join(SETTINGS))).map_err(|e| e.said)?;
+        // A damaged one is the window's to put aside.
+        let Some(ours) = parse(&text).filter(Value::is_object) else { return Ok(None) };
+        let (now, rules, none) = (l.all(&ours), l.rules(&ours), l.rules(&json!({})));
+        let came = came.map(|mut c| {
+            profiles::never_mend(&mut c);
+            c
+        });
+        if let (Some(mut theirs), Some(from)) = (theirs, from) {
+            profiles::never_mend(&mut theirs);
+            if now != l.all(&theirs) || rules != l.rules(&theirs) {
+                let new = now == l.all(&l.fresh()) && rules == none;
+                // The switches are told to the pages' settings as well, so those can't say who set them.
+                let same = came.is_some_and(|c| now == l.all(&c)) && (rules == none || rules == l.rules(&theirs));
+                if new || same {
+                    self.take(from, &ours, aside)?;
+                    return Ok(Some(Did::Taken));
+                }
+                self.mend(&ours)?;
+                return Ok(Some(Did::Stays));
+            }
+        }
+        self.mend(&ours)?;
+        Ok(None)
+    }
+
+    fn names(&self, dir: &Path) -> Result<Vec<String>, String> {
+        let list = std::fs::read_dir(dir).map_err(|e| Fail::new(e, "scandir", Some(dir), None).said)?;
+        let ours = |n: &String| n == SETTINGS || n == "settings.backup.json" || n == "hold.json" || n == "history.json" || (n.ends_with(".json") && (n.starts_with("history-") || n.starts_with("move-log")));
+        Ok(list.flatten().filter_map(|e| e.file_name().into_string().ok()).filter(ours).collect())
+    }
+    /// Copies of all of it, before the first change.
+    fn keep_old(&self) -> Result<(), String> {
+        make_dir(&self.aside).map_err(|e| e.said)?;
+        for n in self.names(&self.dir)? {
+            let bytes = import::patient(|| std::fs::read(self.dir.join(&n)).map_err(|e| Fail::new(e, "open", Some(&self.dir.join(&n)), None))).map_err(|e| e.said)?;
+            write_synced(&self.aside.join(&n), &bytes).map_err(|e| e.said)?;
+        }
+        Ok(())
+    }
+    fn remove(&self, name: &str) -> Result<(), String> {
+        let at = self.dir.join(name);
+        import::patient(|| match std::fs::remove_file(&at) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(Fail::new(e, "unlink", Some(&at), None)),
+            _ => Ok(()),
+        })
+        .map_err(|e| e.said)
+    }
+    fn clear(&self) -> Result<(), String> {
+        self.names(&self.dir)?.iter().filter(|n| *n != SETTINGS).try_for_each(|n| self.remove(n))
+    }
+    fn write(&self, name: &str, v: &Value) -> Result<(), String> {
+        let new = self.dir.join(format!("{name}.new"));
+        write_synced(&new, v.to_string().as_bytes()).and_then(|_| import::patient(|| rename(&new, &self.dir.join(name)))).map_err(|e| e.said)
+    }
+
+    fn take(&self, from: &Path, ours: &Value, aside: &Path) -> Result<(), String> {
+        let copy = self.kept.join(COPY);
+        let _ = std::fs::remove_dir_all(&copy);
+        import::filters_of(from, &copy)?;
+        let new = copy.join("loot").join(game::id(self.game));
+        let mut v = read_text(&new.join(SETTINGS)).ok().and_then(|t| parse(&t)).filter(Value::is_object).ok_or("its copy can't be read")?;
+        unsaved(&mut v);
+        if let Some(f) = ours["folder"].as_str().filter(|f| !f.is_empty()) {
+            v["folder"] = f.into();
+        }
+        self.keep_old()?;
+        self.tell_pages(&v["buildRules"], aside)?;
+        let names = self.names(&new)?;
+        self.clear()?;
+        for n in names.iter().filter(|n| *n != SETTINGS) {
+            import::patient(|| rename(&new.join(n), &self.dir.join(n))).map_err(|e| e.said)?;
+        }
+        self.write(SETTINGS, &v)
+    }
+    /// The filter's window takes a build's switches from the pages' settings when it opens.
+    fn tell_pages(&self, rules: &Value, aside: &Path) -> Result<(), String> {
+        let file = self.kept.join(CONFIG);
+        let text = match import::patient(|| read_text(&file)) {
+            Err(e) if e.missing() => return Ok(()),
+            r => r.map_err(|e| e.said)?,
+        };
+        let Some(mut v) = parse(&text) else { return Ok(()) };
+        let Some(w) = v["widgets"].as_array_mut().and_then(|l| l.iter_mut().find(|w| w["wmType"] == "woke-loot-filter")) else { return Ok(()) };
+        let top = w["fieldsGame"].as_str().and_then(game::of_id).unwrap_or(Game::Poe1);
+        let own = if top == self.game { w } else { &mut w["byGame"][game::id(self.game)] };
+        if !own.is_object() || own["buildRules"] == *rules || (own["buildRules"].is_null() && rules.is_null()) {
+            return Ok(());
+        }
+        own["buildRules"] = rules.clone();
+        let old = aside.join(CONFIG);
+        make_dir(old.parent().expect("inside the folder")).and_then(|_| write_synced(&old, text.as_bytes())).map_err(|e| e.said)?;
+        let new = self.kept.join(format!("{CONFIG}.filter"));
+        write_synced(&new, v.to_string().as_bytes()).and_then(|_| import::patient(|| rename(&new, &file))).map_err(|e| e.said)
+    }
+
+    /// The histories of filters that started here.
+    fn mend(&self, ours: &Value) -> Result<(), String> {
+        let p = Profiles::read(ours.clone(), self.look.t.game);
+        let mut mended = vec![];
+        for x in p.list().iter().filter(|x| !x.get("data").unwrap_or(&p.config)["sourceName"].is_string()) {
+            let name = format!("{}.json", history::doc_key(x["id"].as_u64().unwrap_or(1)));
+            let text = match import::patient(|| read_text(&self.dir.join(&name))) {
+                Err(e) if e.missing() => continue,
+                r => r.map_err(|e| e.said)?,
+            };
+            // A damaged one is the window's to put aside.
+            let Some(mut v) = parse(&text) else { continue };
+            if profiles::mend_history(&mut v, self.look.t.game) {
+                mended.push((name, v));
+            }
+        }
+        if mended.is_empty() {
+            return Ok(());
+        }
+        self.keep_old()?;
+        mended.iter().try_for_each(|(name, v)| self.write(name, v))
+    }
+}
+
+/// As if it was never written: nothing goes into the game's folder before your Save.
+fn unsaved(v: &mut Value) {
+    if let Some(m) = v.as_object_mut() {
+        m.retain(|k, _| !k.starts_with("saved") && k != "noApp");
+    }
+    for p in v["profiles"].as_array_mut().into_iter().flatten() {
+        if let Some(m) = p["data"].as_object_mut() {
+            m.retain(|k, _| !k.starts_with("saved") && k != "noApp");
+        }
+    }
+}

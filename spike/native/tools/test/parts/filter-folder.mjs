@@ -7,7 +7,7 @@ import { middle, part, start } from '../player.mjs'
 import { real } from '../safe.mjs'
 import { sleep } from '../session.mjs'
 import { whole, withFilter } from './loot-filter.mjs'
-import { IN, TOP, config, files, page, saved, seen, show, turn, without } from './settings-page.mjs'
+import { config, files, of, page, saved, show, shutSettings, turn, within, without, write } from './settings-page.mjs'
 
 const NAME = 'Loot filter (woke)', FILE = `${NAME}.filter`, LINE = `paste[/itemfilter ${NAME}]`
 const home = (user, game) => path.join(user, 'Documents/My Games', game === 2 ? 'Path of Exile 2' : 'Path of Exile')
@@ -71,7 +71,8 @@ async function card (p) {
   await p.act(`move ${middle(icon).map(Math.round).join(' ')}`)
   const b = await p.wait(() => p.place('dock', 'card loot-filter'), 3000)
   await sleep(500)
-  return b ? p.places('dock', 'words').map(w => w[0]) : []
+  // The dock's cards tell their words with the overlay's.
+  return b ? p.places('overlay', 'words').filter(w => within(b, w[1])).map(w => w[0]) : []
 }
 const away = async p => { await p.act('move 5 5'); await p.wait(() => !p.place('dock', 'card loot-filter'), 3000) }
 /** Rests on the icon until its card says that: the app reads the game's settings a moment after the town. */
@@ -148,13 +149,13 @@ const warnings = part('filter-warnings', 240, "The filter's icon and window warn
 
 // ---- its page in Settings ----
 
-const FOLDER = 'input[placeholder^="Documents"]', RELOAD = 'After saving, type'
+const FOLDER = of('Filter folder'), RELOAD = of('Reload the filter in game after saving')
 /** The folder in the settings for this game: each game has its own. */
 const folderIn = (c, game) => {
   const w = c.widgets.find(w => w.wmType === 'woke-loot-filter'), id = `poe${game}`
   return ((w.fieldsGame ?? 'poe1') === id ? w : w.byGame?.[id])?.folder ?? ''
 }
-const settingsPage = part('filter-settings-page', 240, 'With another folder on the Loot filter page of Settings and the reload switched on, both are in config.json, the next save goes there and has the game read it once, and the file in the old folder stays as it was.', 'The folder is put in the box in one go, as pasted: typed letter by letter each part of it would be a folder for a moment.', async (p, finds, ctx, s) => {
+const settingsPage = part('filter-settings-page', 240, 'With another folder on the Loot filter page of Settings and the reload switched on, both are in config.json, the next save goes there and has the game read it once, and the file in the old folder stays as it was.', '', async (p, finds, ctx, s) => {
   const folder = home(s.user, ctx.game), other = path.join(s.user, 'Documents', 'Filters of mine')
   await p.filters(folder)
   await p.got()
@@ -166,19 +167,15 @@ const settingsPage = part('filter-settings-page', 240, 'With another folder on t
   const was = bytes(path.join(folder, FILE))
 
   await page(p, 'Loot filter editor')
-  await seen(p, FOLDER)
-  await p.js(`(() => { const e = ${TOP}.querySelector(${show(FOLDER)}); e.focus(); e.value = ${show(other)}; e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-  // Its switches have no names: the one with these words is marked, to be found again.
-  await seen(p, 'button.w-toggle', RELOAD)
-  await p.js(`[...${TOP}.querySelectorAll('button.w-toggle')].find(e => e.textContent.includes(${show(RELOAD)})).dataset.test = 'reload'`)
-  finds.check('the reload switch goes on', await turn(p, '[data-test="reload"]', true))
+  await write(p, FOLDER, other)
+  finds.check('the reload switch goes on', await turn(p, RELOAD, true))
   await p.keep('page')
   const wrote = await saved(files(p, s), c => real(folderIn(c, ctx.game) || '.') === real(other) && c.widgets.find(w => w.wmType === 'woke-loot-filter').reloadViaChat === true)
   if (!finds.check('config.json has both', wrote, show({ folder: folderIn(config(s), ctx.game) }))) return
   // The app itself has to say it saves there before anything is saved.
   await p.wait(() => p.session.filters && real(p.session.filters) === real(other), 6000)
   await p.filters(other)
-  await p.press('button[title="Close"]', IN)
+  await shutSettings(p)
   await p.overlay(false)
 
   await p.got()

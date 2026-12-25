@@ -5,11 +5,18 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { middle, part, start } from '../player.mjs'
+import { cross } from '../png.mjs'
 import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
+import { site } from '../site.mjs'
+import { shutOwn } from './campaign.mjs'
+import { INFO, WIKI, pageOf } from './item-info.mjs'
+import { must } from './market-windows.mjs'
 import { gameFolder, withFilter } from './loot-filter.mjs'
 import { leaveReads } from './net-worth.mjs'
+import { SEARCHES, mustWindow, says, shutWindow, spot, tapIn, windowOf, wordsIn } from './trades-read.mjs'
 import { wants } from './windows.mjs'
+import { openSearch, pressIn, searchNames, searchRow, searchSays } from './ctrl-space.mjs'
 
 const O = 'overlay'
 /** An item of each game, by its file under testing/fixtures. */
@@ -26,7 +33,7 @@ const ITEMS = {
 }
 const UNIQUES = [["Berek's Grip", "Berek's Pass"], ['Andvarius', 'Perandus Seal']]
 const LEAGUE = ['Testleague', 'Forbidden Rites']
-const CRAFT = 'woke-craft', SEARCHES = 'woke-trade-searches', WORTH = 'woke-net-worth', SEARCH = 'woke-search', MARKET = 'woke-market-tracker'
+const CRAFT = 'woke-craft', WORTH = 'woke-net-worth', MARKET = 'woke-market-tracker'
 const inBox = ([x, y, w, h], [a, b]) => a >= x && a < x + w && b >= y && b < y + h
 
 /** The price check as a player has it: its words, boxes, tooltips and what it asked the trade site. */
@@ -155,7 +162,8 @@ const edit = (kept, f) => { const file = path.join(kept, 'apt-data/config.json')
 const put = (file, what) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(what)) }
 const leagueOf = (c, game, id) => { if (game === 2) c.woke.poe2 = { ...c.woke.poe2, leagueId: id }; else c.leagueId = id }
 const day = back => new Date(Date.now() - back * 86400e3).toISOString().slice(0, 10)
-export const open = more => start(ctx => ({ run: 'check', title: `Woke check ${ctx.game}`, page: false, saved: true, change: settings, ...more?.(ctx) }))
+// The runner keeps a start from searching by itself (WOKE_NO_SEARCH). Here every answer is a saved one, so it may, as a player's does.
+export const open = more => start(ctx => { const o = more?.(ctx) ?? {}; return { run: 'check', title: `Woke check ${ctx.game}`, page: false, saved: true, change: settings, ...o, env: { WOKE_NO_SEARCH: undefined, ...o.env } } })
 
 const window = {
   name: 'price-check', page: true, start: 60000, open: open(),
@@ -298,7 +306,8 @@ const window = {
       const name = c.names(/^kept-tip-/)[0]
       if (!finds.check('it stays over the game', name && await p.front(), String(name))) return
       await p.keep('over-game')
-      const box = p.place(O, name), on = [box[0] + box[2] / 2, box[1] + box[3] * 0.7].map(Math.round)
+      // Its foot, which has no underlined word: Alt + click on one keeps the word's own card, over the name here.
+      const box = p.place(O, name), on = [box[0] + box[2] / 2, box[1] + box[3] - 10 * c.one].map(Math.round)
       await p.got()
       await p.act(`click ${on.join(' ')}`)
       await sleep(300)
@@ -1014,15 +1023,16 @@ const signedIn = kept => {
 const sync = {
   name: 'price-check-sync', page: true, games: [2], start: 60000,
   // Signed in as someone who doesn't exist, told only to saved answers (crates/signin/tests/made_up.rs).
-  open: open(() => ({ page: true, env: { WOKE_SAVED_LIMIT: '12:300:60', WOKE_SAVED_ACCOUNT: 'MadeUp#0001' }, before: signedIn, change: c => { settings(c); wants(c, WORTH, { poe2View: 'stash' }) } })),
+  open: open(() => ({ env: { WOKE_SAVED_LIMIT: '12:300:60', WOKE_SAVED_ACCOUNT: 'MadeUp#0001' }, before: signedIn, change: c => { settings(c); wants(c, WORTH, { poe2View: 'stash' }) } })),
   parts: [
     of('undo-after-exclude', 150, "Exclude on the trade allowance's card leaves that kind out of the stash sync, and Undo brings it back.", 'The account and what it lists are made up.', async (c, finds, ctx, s) => {
       const { p } = ctx, kept = () => JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/woke-app.json'), 'utf8')).poe2StashExclude ?? []
       const synced = () => p.session.log.filter(l => /app: asked: .*\/search\/.*"account":/.test(l)).length
-      await p.must(WORTH, 'net worth')
-      await p.press('[data-poe2-stash-sync]', WORTH)
+      await mustWindow(p, WORTH, 'net worth')
+      // Another button once it has read something.
+      await tapIn(p, WORTH, await spot(p, WORTH, 'sync-tabs', 1500) ? 'sync-tabs' : 'refresh')
       // A third of the limit is the sync's: there it waits.
-      if (!finds.check('the stash sync searches', await p.wait(() => synced() >= 4, 40000, 300), `${synced()} searches: ${(await p.js(inTool(WORTH)))?.slice(0, 200)}`)) return
+      if (!finds.check('the stash sync searches', await p.wait(() => synced() >= 4, 40000, 300), `${synced()} searches: ${wordsIn(p, windowOf(p, WORTH)).join(' ').slice(0, 200)}`)) return
       await p.overlay(false)
       // Three checks bring it past half, where the bar shows.
       for (const f of ['RareRingResLife', 'RareBuckler', 'MagicItem']) { await c.rest(); await c.window(`poe2/${f}.txt`); await c.search() }
@@ -1047,7 +1057,6 @@ const sync = {
     }, { app: true })
   ]
 }
-const inTool = type => `(document.querySelector('#overlay-window > [data-wm-type="${type}"]')?.innerText ?? '')`
 /** Something Net worth has to show: the site signs nobody in here, and without it the window only asks for that. */
 const worth = (kept, game) => {
   const league = LEAGUE[game - 1], now = Date.now()
@@ -1074,9 +1083,9 @@ const tools = {
       await c.window(c.of('ring'))
       if (!finds.check('the button is there', p.place(O, 'craft'), c.names(/./).join(' '))) return
       await p.tap(O, 'craft')
-      if (!finds.check('Craft opens', await p.wait(() => p.shows(CRAFT), 10000))) return
-      finds.check('with the item in it', await p.wait(async () => base.test(await p.js(inTool(CRAFT))), 8000, 200), (await p.js(inTool(CRAFT)))?.slice(0, 200))
-      finds.check('the browser window is shown', p.said('opens the browser window, shown') || p.said('the browser window comes back'))
+      if (!finds.check('Craft opens', await p.at(O, CRAFT, 10000))) return
+      const its = () => { const w = p.place(O, CRAFT), card = w && p.inside(O, w, 'card'); return card ? wordsIn(p, card).join(' | ') : '' }
+      finds.check('with the item in it', await p.wait(() => base.test(its()), 8000, 200), its() || c.names(/./).join(' '))
       await p.keep('craft')
     }, { app: true }),
     of('save-search', 90, 'The bookmark saves the search under a name, and Trade searches has it.', null, async (c, finds, ctx, s) => {
@@ -1088,17 +1097,19 @@ const tools = {
       if (!finds.check('it opens a box', await p.at(O, 'save-box'))) return
       await p.key('Ctrl+A')
       await p.act(`type ${name}`)
+      finds.check('the box holds the name typed', await p.wait(() => c.word(name), 2000), c.words(p.place(O, 'save-box') ?? [0, 0, 0, 0]).join(' / '))
       await p.keep('box')
       await p.key('Enter')
       finds.check('Enter saves and shuts it', await p.gone(O, 'save-box'))
       await c.quiet()
       await p.keep('saved')
-      const has = () => { const t = widget(JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')), SEARCHES); return JSON.stringify(ctx.game === 2 ? t?.poe2?.entries : t?.entries)?.includes(name) }
-      finds.check('the settings have it', await p.wait(has, 5000))
+      const list = () => { try { const t = widget(JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')), SEARCHES); return (ctx.game === 2 ? t?.poe2 : t)?.entries } catch { return null } }
+      finds.check('the settings have it', await p.wait(() => list()?.some(e => e.name === name), 5000), `saved: ${JSON.stringify(list()?.map(e => e.name))}`)
       await c.rest()
-      await p.must(SEARCHES, 'trade searches')
-      finds.check('Trade searches has it', await p.wait(() => p.js(`${inTool(SEARCHES)}.includes(${JSON.stringify(name)})`), 8000, 200))
+      await mustWindow(p, SEARCHES, 'trade searches')
+      finds.check('Trade searches has it', await p.wait(() => says(p, SEARCHES, name), 8000, 200), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
       await p.keep('trade-searches')
+      await shutWindow(p, SEARCHES)
     }, { app: true }),
     of('shared-trade-limit', 120, "Net worth's trade allowance counts the price check's searches.", "That nothing goes past the limit is in small-price-check-bits.", async (c, finds, ctx) => {
       const { p } = ctx
@@ -1107,11 +1118,11 @@ const tools = {
       let made = 0
       for (const f of files) { await c.window(f); if (await c.search()) made++; await c.rest() }
       finds.check('eight checks searched', made === files.length, String(made))
-      await p.must(WORTH, 'net worth')
-      const used = () => p.js(`(() => { const e = document.querySelector('[data-allowance="meter"] [data-allowance-kind="search"]'); return e ? e.innerText : null })()`)
+      await mustWindow(p, WORTH, 'net worth')
+      const used = () => { const b = p.inside(O, windowOf(p, WORTH), 'allowance-search'); return b ? wordsIn(p, b).join(' ') : null }
       const count = t => Number(/(\d+)\s*\//.exec(t ?? '')?.[1] ?? -1)
-      const said = await p.wait(async () => { const t = await used(); return count(t) >= made && t }, 10000, 300) || await used()
-      if (!finds.check('Net worth shows the allowance', said, (await p.js(inTool(WORTH)))?.slice(0, 300))) return
+      const said = await p.wait(() => { const t = used(); return count(t) >= made && t }, 10000, 300) || used()
+      if (!finds.check('Net worth shows the allowance', said, wordsIn(p, windowOf(p, WORTH)).join(' ').slice(0, 300))) return
       finds.check("and counts the price check's searches", count(said) >= made, said)
       await p.keep('net-worth')
     }, { app: true }),
@@ -1122,11 +1133,11 @@ const tools = {
       if (!finds.check('a unique is named beside the check', at)) return
       await c.right(at[1])
       await p.tap(O, 'Wiki')
-      const sites = () => p.js(`[...document.querySelectorAll('webview')].map(e => e.getAttribute('src') ?? '')`)
-      const site = await p.wait(async () => (await sites())?.find(u => /poe2?wiki/.test(u)), 10000, 200)
-      finds.check('its wiki page opens in the overlay', site, JSON.stringify(await sites()))
+      const site = await p.wait(() => WIKI.test(pageOf(p) ?? '') && pageOf(p), 10000, 200)
+      finds.check('its wiki page opens in the overlay', site, String(pageOf(p)))
       finds.check("of that unique", site && decodeURIComponent(site).replace(/[_+]/g, ' ').includes(UNIQUES[ctx.game - 1][0]), site)
       await p.keep('wiki')
+      await shutOwn(p, INFO)
     }, { app: true }),
     of('ctrl-w', 90, "Ctrl + W shuts the price check and the filter's window, goes back to the game from a tool, and the game gets no key.", null, async (c, finds, ctx) => {
       const { p } = ctx
@@ -1146,29 +1157,27 @@ const tools = {
         finds.check("it shuts the filter's window", await p.gone(O, 'loot-filter'))
         await none("the filter's window")
       }
-      await p.must(SEARCHES, 'trade searches')
-      await p.must(CRAFT, 'craft')
+      // The game has just come to the front: its hotkeys are there a moment later.
+      await sleep(400)
+      await mustWindow(p, SEARCHES, 'trade searches')
+      await must(p, CRAFT, 'craft')
       await p.got()
       await p.key('Ctrl+W')
       finds.check('from a tool it goes back to the game', await p.wait(() => p.front(), 3000))
-      finds.check('with no tool left over it', await p.wait(async () => !(await p.tools())?.length, 3000), (await p.tools())?.join(', '))
+      finds.check('with no tool left over it', await p.wait(async () => !p.place(O, CRAFT) && !p.tools().length && !windowOf(p, SEARCHES), 3000), [...p.tools(), ...[SEARCHES, CRAFT].filter(t => p.place(O, t))].join(', '))
       await none('a tool')
       await p.overlay(true)
-      finds.check('and both are there again with the overlay', await p.wait(async () => await p.shows(CRAFT) && await p.shows(SEARCHES), 3000), (await p.tools())?.join(', '))
+      finds.check('with the overlay Trade searches is there again, and Craft, not pinned, stays shut', await p.wait(() => windowOf(p, SEARCHES), 3000) && !p.place(O, CRAFT), [...p.tools(), ...[SEARCHES, CRAFT].filter(t => p.place(O, t))].join(', '))
+      await shutWindow(p, SEARCHES)
       await p.overlay(false)
     }, { app: true }),
     of('uniques-by-name/search', 60, "A unique picked in Ctrl + Space is checked, without an item copied.", null, async (c, finds, ctx) => {
       const { p } = ctx, name = ctx.game === 1 ? 'Headhunter' : 'Andvarius'
-      await p.key('Ctrl+Space')
-      if (!finds.check('Ctrl + Space opens the search', await p.wait(() => p.shows(SEARCH), 8000))) return
-      await p.act(`type ${name.toLowerCase()}`)
-      if (!finds.check('it finds the unique', await p.wait(() => p.js(`!!document.querySelector('[data-item-actions]') && ${inTool(SEARCH)}.includes(${JSON.stringify(name)})`), 8000, 200))) return
+      await openSearch(p, name.toLowerCase())
+      if (!finds.check('it finds the unique', await p.wait(() => searchRow(p, name), 8000), searchSays(p).slice(0, 300))) return
       await p.keep('search')
       c.mark()
-      // A long card has its buttons below the fold: a player scrolls to them.
-      await p.js(`document.querySelector('[data-item-actions]').scrollIntoView({ block: 'center' }); 0`)
-      await sleep(300)
-      const on = await p.press('[data-item-actions] button', SEARCH, 'Price check')
+      const on = await pressIn(p, 'check')
       if (!finds.check('Price check opens the check', await p.at(O, 'close', 8000), `pressed at ${on}: ${p.session.log.slice(c.from).filter(l => !/overlay where/.test(l)).slice(-6).join(' | ') || 'nothing in the log'}`)) return
       const q = await c.search()
       finds.check('of that unique', q?.query?.name === name, JSON.stringify(q?.query ?? null)?.slice(0, 200))
@@ -1221,17 +1230,26 @@ const tools = {
       await c.tells('the step', 'filter-tier', /Loot filter: \S/)
       await p.keep('step')
     }, { games: [1], app: true }),
-    of('small-price-check-bits/watch', 40, "Watch on the small card's menu says so, and Market has it.", null, async (c, finds, ctx, s) => {
+    of('small-price-check-bits/watch', 40, "The menu of a currency's small card has no Watch, as in today's app; a divination card's has it, says so, and Market has the card.", null, async (c, finds, ctx, s) => {
       const { p } = ctx
-      if (!finds.check('the small card opens', await c.check(c.of('divine')) === 'card')) return
-      await c.right(p.place(O, 'instant-name'))
-      await p.at(O, 'item-menu')
-      if (!p.place(O, 'Watch')) await p.tap(O, 'More')
-      if (!finds.check('its menu has Watch', await p.at(O, 'Watch'), c.names(/^[A-Z]/).join(', '))) return
+      const menu = async item => {
+        if (!finds.check(`the small card opens: ${item}`, await c.check(item) === 'card')) return false
+        await c.right(p.place(O, 'instant-name'))
+        return finds.check(`and its menu: ${item}`, await p.at(O, 'item-menu') && await p.at(O, 'More'), c.names(/^[A-Z]/).join(', '))
+      }
+      if (!await menu(c.of('divine'))) return
+      finds.check("a currency's has no Watch", !p.place(O, 'Watch'))
+      await p.keep('currency')
+      // PoE 2 has no divination cards.
+      if (ctx.game === 2) return
+      await c.rest()
+      if (!await menu('items/card-the-doctor.txt')) return
+      if (!finds.check("a divination card's has Watch", await p.at(O, 'Watch'), c.names(/^[A-Z]/).join(', '))) return
       await p.tap(O, 'Watch')
-      finds.check('it says Watching', await p.wait(() => p.said('Watching Divine Orb') || c.word(/Watching Divine Orb/), 3000))
+      finds.check('it says Watching', await p.wait(() => p.said('Watching The Doctor') || c.word(/Watching The Doctor/), 3000))
       await p.keep('watching')
-      finds.check('Market has it', await p.wait(() => fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8').includes('"name":"Divine Orb"') || /"name":\s*"Divine Orb"/.test(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')), 5000))
+      const list = () => { try { return widget(JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')), MARKET)?.watchlist } catch { return null } }
+      finds.check('Market has it', await p.wait(() => list()?.some(w => w.name === 'The Doctor'), 5000), JSON.stringify(list()))
     }, { app: true, covers: [] })
   ]
 }
@@ -1320,4 +1338,151 @@ const speed = {
     }, { app: true, covers: [] })
   ]
 }
-export default [speed, window, own, limit, down, errors, sync, tools]
+/** Trade searches as a player has had it a while, with one search saved in the played game: a page of this PC. */
+const beside = {
+  name: 'price-check-beside', page: true, start: 60000,
+  open: async ctx => {
+    const web = await site(), entries = [{ id: 1, name: 'Ring', url: web.url, category: '', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }]
+    const list = mine => ({ levelling: true, entries: mine ? entries : [] })
+    try {
+      const s = await open(() => ({ env: { WOKE_PAGE_DONE: 'all' }, change: c => { settings(c); wants(c, SEARCHES, { anchor: { pos: 'tl', x: 4, y: 8 }, liveAlert: true, followLeague: false, ...list(ctx.game === 1), poe2: list(ctx.game === 2) }) } }))(ctx)
+      const { after } = s
+      s.site = web
+      s.after = () => { web.shut(); after?.() }
+      return s
+    } catch (e) { web.shut(); throw e }
+  },
+  parts: [
+    of('price-check-window/pinned-beside', 120, "A check that isn't pinned has the overlay to itself. Pinned, the toolbar is beside it, also when the overlay is opened again: All tools lies over the check and opens a tool, whose site takes a click, and Ctrl + W there shuts that window only. Unpinned, the toolbar goes.", 'The trade site itself: the page is one of this PC.', async (c, finds, ctx, s) => {
+      const { p } = ctx, said = s.site.said
+      // By what only this window has: a tool's has a cross too.
+      const check = () => p.place(O, 'league'), bar = () => p.place(O, 'all-tools')
+      const there = () => `check ${check()}, toolbar ${bar()}, searches ${windowOf(p, SEARCHES)}`
+      const both = what => finds.check(`${what}: the check and the toolbar are there`, check() && bar(), there())
+      await c.window(c.of('rare'))
+      if (!finds.check("not pinned, there's no toolbar", check() && !bar(), there())) return
+      await p.key('Ctrl+P')
+      await p.at(O, 'all-tools')
+      if (!both('pinned')) return
+      await c.away()
+      await p.key('Escape')
+      finds.check('Escape gives the game the keyboard', await p.wait(() => p.front(), 2000))
+      await p.gone(O, 'all-tools')
+      finds.check('over the game the check stays, without the toolbar', check() && !bar(), there())
+      if (!await p.overlay(true)) throw new NotReached("the overlay didn't open")
+      await p.at(O, 'all-tools')
+      await c.quiet()
+      if (!both('the overlay opened again')) return
+      await p.keep('toolbar')
+
+      const without = await p.shot('before'), frame = c.frame()
+      await p.tap(O, 'all-tools')
+      const list = await p.at(O, 'popup')
+      if (!finds.check('All tools opens', list, there())) return
+      await c.quiet()
+      const over = cross(list, frame), v = over[2] * over[3] > 4000 && (await p.shot('all-tools')).changed(without, over).share
+      if (v === false) finds.unproven(`All tools and the check weren't at the same place: ${list}, ${frame}`)
+      else finds.check('and lies over the check', v > 0.3, `${Math.round(v * 100)} % of ${over} changed`)
+      await p.key('Escape')
+      finds.check('Escape shuts All tools', await p.gone(O, 'popup'))
+      both('and nothing else')
+
+      await mustWindow(p, SEARCHES, 'trade searches')
+      both('with a tool opened from it')
+      await p.keep('tool')
+      await tapIn(p, SEARCHES, 'saved-1')
+      const at = await spot(p, SEARCHES, 'beside', 6000)
+      if (!at || !await p.wait(() => said.includes('up'), 20000)) throw new NotReached(`no page beside the saved searches: ${there()}; the page: ${said}`)
+      await sleep(500)
+      both('with a site beside it')
+      // Where the check doesn't lie over it.
+      const box = c.frame(), free = [0.5, 0.3, 0.7, 0.1, 0.9].flatMap(a => [0.6, 0.8, 0.95].map(b => [at[0] + at[2] * a, at[1] + at[3] * b])).find(q => !inBox(box, q))
+      if (!free) throw new NotReached(`the check covers the page: ${box}, ${at}`)
+      said.length = 0
+      await p.click(free)
+      if (!finds.check('a click reaches the site', await p.wait(() => said.includes('click'), 2000), String(said))) return
+      both('after a click in it')
+      await p.keep('site')
+      await p.got()
+      await p.key('Ctrl+W')
+      finds.check('Ctrl + W in the site shuts its window', await p.gone(O, SEARCHES))
+      await c.quiet()
+      both('and only that')
+      finds.check('the overlay still has the keyboard', !await p.front())
+      const got = await p.got()
+      finds.check('the game got no Ctrl + W', !got.includes('W'), got)
+
+      await p.tap(O, 'pin')
+      finds.check('unpinned, the toolbar goes and the check stays', await p.gone(O, 'all-tools') && check(), there())
+      await p.key('Escape')
+      finds.check('and Escape shuts it', await p.gone(O, 'league'), there())
+      finds.check('the game is in front at the end', await p.wait(() => p.front(), 2000))
+    }, { app: true, covers: [] }),
+    of('price-check-window/alone', 120, "A check that isn't pinned hides the tool windows that are open, with a site in one. It closed, they are there as they were: the same rows of a list that was scrolled, what was typed, and the site, not loaded again. Pinned they are beside it.", 'The trade site itself: the page is one of this PC.', async (c, finds, ctx, s) => {
+      const { p } = ctx, said = s.site.said
+      const check = () => p.place(O, 'league'), tool = () => windowOf(p, SEARCHES)
+      const there = () => `check ${check()}, toolbar ${p.place(O, 'all-tools')}, searches ${tool()}`
+      const pane = () => tool() && p.inside(O, tool(), 'beside')
+      /** What the window shows, and where. */
+      const seen = () => JSON.stringify(p.places(O, 'words').filter(a => tool() && inBox(tool(), middle(a[1]))))
+      await mustWindow(p, SEARCHES, 'trade searches')
+      const top = seen()
+      await tapIn(p, SEARCHES, 'saved-1')
+      if (!await spot(p, SEARCHES, 'beside', 6000) || !await p.wait(() => said.includes('up'), 20000)) throw new NotReached(`no page beside the saved searches: ${there()}; the page: ${said}`)
+      // Fits the search opened and many of those the app comes with.
+      await tapIn(p, SEARCHES, 'filter')
+      await p.act('type r')
+      await c.quiet()
+      const list = await spot(p, SEARCHES, 'list'), typed = seen()
+      if (!list || typed === top) throw new NotReached(`nothing came of typing: ${there()}`)
+      await p.act(`move ${middle(list).map(Math.round).join(' ')}`)
+      for (let i = 0; i < 2; i++) await p.act('wheel -120')
+      await p.act('move 5 5')
+      await c.quiet()
+      const was = seen()
+      if (was === typed) throw new NotReached('the list has nothing to scroll')
+      const [x, y] = middle(pane()), hits = () => p.act(`hits ${Math.round(x)} ${Math.round(y)}`), site = await hits()
+      await p.keep('before')
+      const same = async what => {
+        await p.wait(() => seen() === was, 3000)
+        await c.quiet()
+        finds.check(`${what}: the window is as it was left`, seen() === was, `${was.slice(0, 300)} is now ${seen().slice(0, 300)}`)
+        finds.check(`${what}: its site is there again`, await p.wait(async () => await hits() === site, 3000), `${await hits()}, before ${site}`)
+      }
+      const gone = async what => finds.check(`${what}: no tool and no site is beside the check`, await p.wait(async () => check() && !tool() && await hits() !== site, 3000), `${there()}; at the site's place: ${await hits()}`)
+
+      if (!await p.overlay(false)) throw new NotReached("the overlay doesn't shut")
+      said.length = 0
+      await c.window(c.of('rare'))
+      await gone('a check opened')
+      await p.keep('alone')
+      // The mouse's Back shuts the check and leaves the overlay.
+      await p.act(`move ${middle(check()).map(Math.round).join(' ')}`)
+      await p.act('back')
+      if (!finds.check('Back shuts the check', await p.gone(O, 'league'), there())) return
+      finds.check('the overlay is still open', !await p.front())
+      await p.act('move 5 5')
+      await same('the check closed')
+      await p.keep('after')
+
+      await p.overlay(false)
+      await c.window(c.of('rare'))
+      await gone('a second check')
+      await p.key('Ctrl+P')
+      finds.check('pinned, the tool and the toolbar are beside it', await p.wait(() => check() && tool() && p.place(O, 'all-tools'), 3000), there())
+      await p.key('Ctrl+P')
+      await gone('unpinned')
+      await p.key('Escape')
+      finds.check('Escape goes back to the game', await p.wait(() => p.front(), 3000) && await p.gone(O, 'league'), there())
+      if (!await p.overlay(true) || !await p.wait(tool, 3000)) throw new NotReached(`the window isn't there with the overlay: ${there()}`)
+      await same('the overlay opened again')
+      finds.check('and the site was never loaded again', !said.includes('up'), String(said))
+      const free = pane()
+      await p.click([free[0] + free[2] / 2, free[1] + free[3] * 0.6])
+      finds.check('a click reaches it', await p.wait(() => said.includes('click'), 2000), String(said))
+      await shutWindow(p, SEARCHES)
+      await p.overlay(false)
+    }, { app: true, covers: [] })
+  ]
+}
+export default [speed, window, own, limit, down, errors, sync, tools, beside]

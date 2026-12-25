@@ -1,4 +1,5 @@
 //! The quiet facts of the header: dust, High roll, Base price. Worked out when the check opens or changes.
+use woke_base::lock;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use super::cards::Special;
@@ -75,7 +76,7 @@ pub(crate) fn alpha(a: f32, colour: Rgba) -> Rgba { Rgba { a, ..colour } }
 
 /// A hover card's box.
 pub(crate) fn card(width: f32) -> Div {
-    div().w(px(width)).px(px(12.)).py(px(8.)).flex().flex_col().gap(px(6.)).bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(2.))
+    div().w(px(width)).px(px(12.)).py(px(8.)).flex().flex_col().gap(px(6.)).bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(2.))
         .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 12., 30., 0., ca(0, 0.7), false)]).num(SM).text_color(FG)
 }
 
@@ -220,9 +221,9 @@ impl Folds {
         let shut = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         Folds { file, shut: Mutex::new(shut) }
     }
-    pub fn is_open(&self, id: &str) -> bool { self.shut.lock().is_ok_and(|s| !s.contains(id)) }
+    pub fn is_open(&self, id: &str) -> bool { !lock(&self.shut).contains(id) }
     pub fn toggle(&self, id: &str) {
-        let Ok(mut shut) = self.shut.lock() else { return };
+        let mut shut = lock(&self.shut);
         if !shut.remove(id) { shut.insert(id.into()); }
         let _ = serde_json::to_vec(&*shut).map(|b| woke_base::file::cache(&self.file, &b));
     }

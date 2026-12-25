@@ -65,7 +65,7 @@ impl Run {
         let _sub = cx.update(|cx| {
             let said = said.clone();
             cx.subscribe(&filter, move |_, e: &FilterEvent, _| match e {
-                FilterEvent::Toast(t) => said.borrow_mut().push((t.to_string(), None)),
+                FilterEvent::Toast(t) | FilterEvent::Steps(t) => said.borrow_mut().push((t.to_string(), None)),
                 FilterEvent::Switched(t, b) => said.borrow_mut().push((t.to_string(), Some(*b))),
                 _ => {}
             })
@@ -81,7 +81,7 @@ impl Run {
     fn settle(&mut self) {
         for _ in 0..20_000 {
             self.cx.run_until_parked();
-            if self.filter.read_with(&self.cx, |f, _| f.error.is_some() || f.built.is_some() && !f.building && !f.saving) { return }
+            if self.filter.read_with(&self.cx, |f, _| f.error.is_some() || f.was_built() && !f.building && !f.saving) { return }
             std::thread::sleep(Duration::from_millis(1));
         }
         panic!("never settled");
@@ -214,6 +214,85 @@ fn the_game_is_told_only_when_you_say(cx: &mut TestAppContext) {
     });
 }
 
+fn steps(r: &Run) -> Option<String> { r.filter.read_with(&r.cx, |f, _| f.new_file_steps().map(str::to_owned)) }
+const NOTE: &str = "Saved as a new filter file, which the game can't see yet: in Options › Game, press Reload next to Item Filter, then press Reload now.";
+const HINT: &str = " To use it, in Options › Game, press Reload next to Item Filter.";
+
+#[gpui::test]
+fn a_new_file_shows_its_steps(cx: &mut TestAppContext) {
+    both(cx, true, |mut r, [town, ..]| {
+        r.act(|f, cx| f.save(cx));
+        let file = r.filter.read_with(&r.cx, |f, _| f.file());
+        assert_eq!((steps(&r), r.said.borrow().len()), (Some(file.clone()), 0));
+        // Up already: no note in town, and none as the overlay shuts.
+        r.act(|f, _| f.overlay_open(false));
+        r.go(town); r.wait(5);
+        assert_eq!((steps(&r), r.said.borrow().len()), (Some(file.clone()), 0));
+        r.act(|f, cx| { f.overlay_open(true); f.close_new_file(false, cx) });
+        assert_eq!((steps(&r), r.sent.borrow().len(), reload(&r).unwrap().new_file), (None, 0, true));
+        // Known by now: a rebuild and a key's step only say how to use it. Save shows them again.
+        r.act(|f, cx| assert!(f.rebuild_saved(cx)));
+        assert_eq!((steps(&r), r.last().0), (None, format!("Loot filter rebuilt with today's prices.{HINT}")));
+        r.act(|f, cx| f.step(1, cx));
+        assert_eq!((steps(&r), r.filter.read_with(&r.cx, |f, _| f.new_file_hint())), (None, Some(HINT.trim().into())));
+        r.act(|f, cx| f.save(cx));
+        assert_eq!((steps(&r), r.filter.read_with(&r.cx, |f, _| f.new_file_hint())), (Some(file), None));
+        r.act(|f, cx| f.close_new_file(true, cx));
+        assert_eq!((steps(&r), r.sent.borrow().len(), reload(&r)), (None, 1, None));
+    });
+}
+
+#[gpui::test]
+fn with_the_overlay_shut_its_a_note(cx: &mut TestAppContext) {
+    both(cx, true, |mut r, _| {
+        r.act(|f, _| f.overlay_open(false));
+        r.act(|f, cx| f.save(cx));
+        assert_eq!((steps(&r), r.last().0.as_str(), r.sent.borrow().len()), (None, NOTE, 0));
+        // You know them now: the next press is a yes.
+        r.act(|f, cx| f.reload_now(cx));
+        assert_eq!((steps(&r), r.said.borrow().len(), r.sent.borrow().len()), (None, 1, 1));
+    });
+    // Without the chat line you pick it there.
+    both(cx, false, |mut r, _| {
+        r.act(|f, _| f.overlay_open(false));
+        r.act(|f, cx| f.save(cx));
+        assert_eq!(r.last().0, NOTE.replace("press Reload now", "pick it in that list"));
+    });
+    // A key's first save says it at the end of its own note.
+    both(cx, true, |mut r, _| {
+        r.act(|f, _| f.overlay_open(false));
+        r.act(|f, cx| f.step(1, cx));
+        assert_eq!((steps(&r), r.said.borrow().len(), r.filter.read_with(&r.cx, |f, _| f.new_file_hint())), (None, 0, Some(HINT.trim().into())));
+        r.act(|f, cx| f.reload_now(cx));
+        assert_eq!(r.sent.borrow().len(), 1);
+    });
+}
+
+#[gpui::test]
+fn a_switch_of_profile_shuts_the_steps(cx: &mut TestAppContext) {
+    both(cx, true, |mut r, _| {
+        r.act(|f, cx| f.save(cx));
+        let first = r.filter.read_with(&r.cx, |f, _| f.file());
+        // A profile of its own makes a file of its own: the steps are for that one.
+        r.act(|f, cx| f.add_profile("Second", true, cx));
+        let second = r.filter.read_with(&r.cx, |f, _| f.file());
+        assert!(first != second);
+        assert_eq!((steps(&r), r.last().0.as_str()), (Some(second.clone()), "Switched to Second."));
+        // Back to the first, which the game doesn't list either: its note has the steps, the pop-up is gone.
+        let id = r.filter.read_with(&r.cx, |f, _| f.profiles.list().iter().map(|p| p["id"].as_u64().unwrap()).find(|id| *id != f.profiles.active()).unwrap());
+        r.act(|f, cx| assert!(f.switch_profile(id, cx)));
+        assert_eq!((steps(&r), r.sent.borrow().len(), reload(&r).unwrap().new_file), (None, 0, true));
+        assert_eq!(r.last().0, format!("Switched to {}. To use it, in Options › Game, press Reload next to Item Filter.", r.filter.read_with(&r.cx, |f, _| f.profile_name(id))));
+        // The second one goes to the first as well, by itself: no pop-up for that.
+        let other = r.filter.read_with(&r.cx, |f, _| f.profiles.list().iter().map(|p| p["id"].as_u64().unwrap()).find(|x| *x != id).unwrap());
+        r.act(|f, cx| assert!(f.switch_profile(other, cx)));
+        r.act(|f, cx| f.delete_profile(other, cx));
+        assert_eq!((steps(&r), r.sent.borrow().len(), r.filter.read_with(&r.cx, |f, _| f.file())), (None, 0, first));
+        r.act(|f, cx| f.reload_now(cx));
+        assert_eq!(r.sent.borrow().len(), 1);
+    });
+}
+
 #[gpui::test]
 fn what_the_dock_is_told(cx: &mut TestAppContext) {
     both(cx, true, |mut r, _| {
@@ -312,6 +391,23 @@ fn a_key_reloads_in_town_only(cx: &mut TestAppContext) {
         r.act(|f, cx| f.keep_apart("reloadViaChat", false.into(), cx));
         r.act(|f, cx| f.save(cx));
         assert_eq!((r.sent.borrow().len(), reload(&r)), (3, None));
+    });
+}
+
+/// The key pressed again as soon as the save before it is done, with no wait for anything else.
+#[gpui::test]
+fn quick_presses_each_go_a_step(cx: &mut TestAppContext) {
+    both(cx, true, |mut r, [_, low, ..]| {
+        r.act(|f, cx| f.save(cx));
+        r.go(low);
+        for want in 2..=6 {
+            let said = r.filter.update(&mut r.cx, |f, cx| f.step(1, cx));
+            assert!(said.1.is_some(), "{want}: {}", said.0);
+            while r.filter.read_with(&r.cx, |f, _| f.saving) { r.cx.run_until_parked(); std::thread::sleep(Duration::from_millis(1)) }
+            assert_eq!((r.is().0, r.filter.read_with(&r.cx, |f, _| f.error.clone())), (want, None));
+        }
+        r.settle();
+        assert!(r.file().contains("own loot filter, Uber plus"), "{:?}", r.file().lines().take(3).collect::<Vec<_>>());
     });
 }
 
@@ -549,6 +645,33 @@ fn a_file_changed_outside_stays_until_you_save(cx: &mut TestAppContext) {
             assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at), at.map(|a| a + 1000.));
         }
     }
+}
+/// The dock's Rebuild: only for a league without prices yet, as they'd go in by themselves. A
+/// file changed outside waits for Save instead.
+#[gpui::test]
+fn another_league_offers_a_rebuild(cx: &mut TestAppContext) {
+    let league = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.rebuild_league().map(str::to_owned));
+    let new = |f: &mut Filter, cx: &mut gpui::Context<Filter>| f.set_market(Market { league: "New one".into(), ..Market::default() }, cx);
+    both(cx, true, |mut r, _| {
+        r.act(|f, cx| f.save(cx)); r.wait(1);
+        assert_eq!(league(&r), None);
+        let path = r.games.join(r.filter.read_with(&r.cx, |f, _| f.file()));
+        let wrote = || std::fs::metadata(&path).unwrap().modified().unwrap();
+        let was = wrote();
+        r.act(new); r.wait(1);
+        assert_eq!((league(&r).as_deref(), wrote()), (Some("New one"), was));
+        std::thread::sleep(Duration::from_millis(5));
+        assert!(r.act(|f, cx| f.rebuild_saved(cx))); r.wait(1);
+        assert!(wrote() > was);
+        assert_eq!(league(&r), None);
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().league), Some("New one".into()));
+    });
+    both(cx, true, |mut r, _| {
+        r.act(|f, cx| f.save(cx)); r.wait(1);
+        std::fs::write(r.games.join(r.filter.read_with(&r.cx, |f, _| f.file())), "theirs").unwrap();
+        r.act(|f, cx| { let m = Market { league: "New one".into(), at: Some(woke_filter_ui::store::now()), ..f.market.clone() }; f.set_market(m, cx) }); r.wait(1);
+        assert_eq!((league(&r), r.file().as_str()), (None, "theirs"));
+    });
 }
 /// A filter saved while they went into the app's own folder isn't put over yours by itself.
 #[gpui::test]
@@ -789,4 +912,45 @@ fn a_save_survives_a_change_of_games(cx: &mut TestAppContext) {
         let filter = r.filter.clone();
         r.cx.update(|cx| { leaving.let_go(filter, cx); assert!(!leaving.has(game, cx)) });
     }
+}
+
+/// Nothing shows the filter: its build is let go, and all that was known of it still is. What shows it has it again.
+#[gpui::test]
+fn it_is_let_go_when_nothing_shows_it(cx: &mut TestAppContext) {
+    both(cx, true, |mut r, [town, low, ..]| {
+        r.act(|f, cx| f.save(cx));
+        let first = r.file();
+        let held = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.built.is_some());
+        let known = |r: &Run| (ids(r), r.filter.read_with(&r.cx, |f, _| (f.waiting(), f.homeless(), f.by_hand(), f.stamp(), f.dirty(), f.game_failed())));
+        let up = r.act(|f, cx| f.show(cx));
+        r.wait(65);
+        assert!(held(&r));
+        let was = known(&r);
+        drop(up);
+        r.wait(25);
+        assert!(!held(&r));
+        assert_eq!(known(&r), was);
+        // The same one again for what shows it.
+        let up = r.act(|f, cx| f.show(cx));
+        assert!(held(&r));
+        assert_eq!(known(&r).0, was.0);
+        drop(up);
+        r.wait(25);
+        // A key's step and a save write a whole file, with no build held.
+        assert!(!held(&r));
+        r.go(town);
+        r.act(|f, cx| { f.step(1, cx); });
+        r.wait(1);
+        let second = r.file();
+        assert!(second.len() > 1000 && second != first);
+        r.wait(25);
+        assert!(!held(&r));
+        r.go(low);
+        r.act(|f, cx| f.edit(cx, |c| c.level = 1));
+        r.wait(25);
+        assert!(!held(&r));
+        r.act(|f, cx| f.save(cx));
+        r.wait(1);
+        assert_eq!(r.file(), first);
+    });
 }

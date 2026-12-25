@@ -8,6 +8,7 @@ mod sessions;
 
 pub use node::read as read_file;
 use node::said;
+use woke_base::sync::Anyway;
 pub use woke_base::text::safe_name;
 pub use woke_base::time::now_ms;
 pub use sessions::show_in_folder;
@@ -17,8 +18,8 @@ use crate::json::{Out, checked, parse};
 use serde_json::Value;
 use std::fs::File;
 use std::io::{BufWriter, ErrorKind, Write};
-use std::path::Path;
-use std::sync::{Condvar, Mutex};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, Weak};
 use woke_base::file::{Call, How, LONG, SHORT, beside, broken, held, whole};
 
 /// Every store of one game.
@@ -29,8 +30,24 @@ pub struct Files {
     market: market::Market,
 }
 
+/// Those in use: by folder and game.
+static OPEN: Mutex<Vec<(PathBuf, Game, Weak<Files>)>> = Mutex::new(vec![]);
+
 impl Files {
-    pub fn new(kept: &Path, game: Game) -> Self {
+    /// The one everybody shares who has files of this game open: what one of
+    /// them saves the others know of, and saves keep their order over a change of games.
+    pub fn shared(kept: &Path, game: Game) -> Arc<Files> {
+        let mut open = OPEN.lock().unwrap_or_else(|e| e.into_inner());
+        open.retain(|o| o.2.strong_count() > 0);
+        if let Some(f) = open.iter().find(|o| o.0 == kept && o.1 == game).and_then(|o| o.2.upgrade()) {
+            return f;
+        }
+        let made = Arc::new(Files::new(kept, game));
+        open.push((kept.into(), game, Arc::downgrade(&made)));
+        made
+    }
+
+    fn new(kept: &Path, game: Game) -> Self {
         // PoE 1 keeps the folders it always had; PoE 2 has its own beside them.
         let dir = |name: &str| kept.join(if game == Game::Poe2 { format!("{name}-poe2") } else { name.to_string() });
         Files {
@@ -86,17 +103,17 @@ pub struct Turn<'a>(&'a Turns);
 
 impl Turns {
     pub fn wait(&self) -> Turn<'_> {
-        let mut at = self.at.lock().unwrap();
+        let mut at = self.at.lock().anyway();
         let mine = at.0;
         at.0 += 1;
-        drop(self.next.wait_while(at, |at| at.1 != mine).unwrap());
+        drop(self.next.wait_while(at, |at| at.1 != mine).anyway());
         Turn(self)
     }
 }
 
 impl Drop for Turn<'_> {
     fn drop(&mut self) {
-        self.0.at.lock().unwrap().1 += 1;
+        self.0.at.lock().anyway().1 += 1;
         self.0.next.notify_all();
     }
 }

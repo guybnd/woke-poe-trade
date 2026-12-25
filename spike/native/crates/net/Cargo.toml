@@ -5,8 +5,10 @@ edition = "2024"
 publish = false
 
 [dependencies]
+flate2 = "1"
 woke-base = { path = "../base" }
 woke-core = { path = "../core" }
+woke-settings = { path = "../settings" }
 memchr = "2"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 serde = { workspace = true }
@@ -16,6 +18,3 @@ unicode-normalization = "0.1"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Networking_WinHttp", "Win32_System_Threading"] }
-
-[dev-dependencies]
-flate2 = "1"

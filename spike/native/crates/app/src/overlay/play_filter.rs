@@ -19,17 +19,43 @@ fn state(f: &Filter) -> Value {
 impl Overlay {
     /// The filter was read: from now on its icon hears how it stands.
     pub(super) fn watch_filter(&mut self, filter: &Entity<Filter>, cx: &mut Context<Self>) {
+        // From the start, and again for one that was let go: its key and its icon reload with no window opened.
+        filter.update(cx, |f, _| f.reloads_with(crate::loot::reload()));
+        self.filter_told_open(cx);
         let mut last = Value::Null;
+        let mut steps = false;
+        // Its icon says nothing of it: that shows only while there's something to do.
+        let mut told = false;
+        let mut tell_read = move |f: &Filter| {
+            let now = f.ready() || f.error.is_some();
+            if !std::mem::replace(&mut told, now) && now {
+                match &f.error {
+                    Some(e) => woke_ui::places::say(|| format!("loot filter not read: {e}")),
+                    None => woke_ui::places::say(|| format!("loot filter read: PoE {}, {}", if f.poe2() { 2 } else { 1 }, if f.last_save().is_some() { f.file() } else { "never saved".into() })),
+                }
+            }
+        };
+        tell_read(filter.read(cx));
         self.play.filter = Some(cx.observe(filter, move |this, f, cx| {
+            tell_read(f.read(cx));
             let now = state(f.read(cx));
             if now != last { last = now; this.play.icons.update(cx, |p, cx| p.tell("loot-filter", "state", &last, cx)) }
             this.loot_rules(&f, cx);
+            // Drawn by the overlay itself.
+            let up = f.read(cx).new_file_steps().is_some();
+            if up || steps { cx.notify() }
+            // Not once "I've done it" has the line typed: a site that opens would take the keyboard from the game.
+            let typed = { let f = f.read(cx); !up && f.reload().is_some() && f.new_file_hint().is_none() };
+            if std::mem::replace(&mut steps, up) != up && this.active && !typed { this.show_trade(this.trade_seen(cx), cx) }
         }));
+        cx.subscribe(filter, |this, _, e: &woke_filter_ui::FilterEvent, cx| if matches!(e, woke_filter_ui::FilterEvent::Rested) { this.give_back(cx) }).detach();
         let now = state(filter.read(cx));
         self.play.icons.update(cx, |p, cx| p.tell("loot-filter", "state", &now, cx));
     }
     pub(super) fn filter_from_play(&mut self, what: &str, arg: &str, window: &mut Window, cx: &mut Context<Self>) {
         match what {
+            // The mouse is on its icon: one that was let go is there again by the time it's clicked.
+            "near" => { if let Some(f) = &self.filter { drop(f.update(cx, |f, cx| f.show(cx))) } return }
             "step" => return self.filter_key(if arg == "1" { "stricter" } else { "looser" }, window, cx),
             "open" => { self.open_loot_at(None, window, cx); return self.filter_tab(arg, cx) }
             // The icon opens the window itself.

@@ -1,4 +1,4 @@
-//! poe.re's own storage out of today's app, among that of other sites.
+//! poe.re's and poe2.re's own storage out of today's app, among that of other sites.
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use woke_setup::poe_re::{once, script};
@@ -24,14 +24,15 @@ impl Folder {
     }
     fn today(&self) -> PathBuf { self.0.join("today") }
     fn kept(&self) -> PathBuf { self.0.join("kept") }
-    fn once(&self) -> Option<String> {
+    fn once(&self) -> String {
         let before = std::fs::read(self.today().join(LOG)).ok();
         let said = once(&self.kept(), || Some(self.today()));
         assert_eq!(std::fs::read(self.today().join(LOG)).ok(), before, "it is only read");
         assert!(!self.kept().join("poe-re-copy").exists(), "the copy is gone again");
-        said
+        said.join("\n")
     }
-    fn file(&self) -> Value { serde_json::from_slice(&std::fs::read(self.kept().join("poe-re.json")).unwrap()).unwrap() }
+    fn file(&self) -> Value { self.of("poe-re.json") }
+    fn of(&self, file: &str) -> Value { serde_json::from_slice(&std::fs::read(self.kept().join(file)).unwrap()).unwrap() }
 }
 impl Drop for Folder { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
 
@@ -62,31 +63,53 @@ const ALL: &[(&str, &str, &str)] = &[
     ("https://poe.re", "access_token", "MADE-UP-SECRET"),
     ("https://poe.re.evil.example", "savedFilters", "MADE-UP-SECRET"),
     ("http://poe.re", "savedFilters", "MADE-UP-SECRET"),
-    ("https://poe2.re", "savedFilters", "MADE-UP-SECRET"),
+    ("https://poe2.re.evil.example", "savedFilters", "MADE-UP-SECRET"),
+    ("https://poe2.re", "session_token", "MADE-UP-SECRET"),
     ("https://www.pathofexile.com", "savedFilters", "MADE-UP-SECRET"),
+    ("https://poe2.re", "waystone", "of two"),
+    ("https://craniumviolence.github.io", "done", "[1,4]"),
+    ("https://violence.github.io", "done", "MADE-UP-SECRET"),
 ];
 
 #[test]
-fn only_what_poe_re_kept() {
+fn only_what_each_site_kept() {
     let f = Folder::new("only", ALL);
-    assert!(f.once().unwrap().contains("2 of its settings"));
+    assert!(f.once().contains("2 of its settings"));
     assert_eq!(f.file()["values"], json!({ "savedFilters": SAVED, "mapSettings": "{}" }));
-    assert!(!f.file().to_string().contains("MADE-UP-SECRET"));
+    assert_eq!(f.of("poe2-re.json")["values"], json!({ "waystone": "of two" }));
     let js = script(&f.kept()).unwrap();
+    assert!(!js.contains("MADE-UP-SECRET"));
+    // A line for each, and neither has the other's.
+    let [one, two, guide] = js.lines().collect::<Vec<_>>()[..] else { panic!("{js}") };
+    assert_eq!(f.of("challenge-guide.json")["values"], json!({ "done": "[1,4]" }));
+    assert!(guide.contains("'https://craniumviolence.github.io'") && guide.contains("[1,4]") && !guide.contains("mapSettings"));
+    assert!(one.contains("'https://poe.re'") && one.contains("mapSettings") && !one.contains("of two"));
+    assert!(two.contains("'https://poe2.re'") && two.contains("of two") && !two.contains("mapSettings"));
     assert!(js.contains("location.origin==='https://poe.re'") && js.contains("top===self") && js.contains("getItem(k)===null"));
     // Once: what is saved there later stays there.
     std::fs::write(f.today().join(LOG), "").unwrap();
-    assert_eq!(f.once(), None);
+    assert_eq!(f.once(), "");
     assert_eq!(script(&f.kept()).unwrap(), js);
+}
+/// Someone who had poe.re's before poe2.re came along too.
+#[test]
+fn the_second_site_comes_later() {
+    let f = Folder::new("second", ALL);
+    let had = r#"{"done":true,"tries":1,"at":5,"values":{"mapSettings":"mine"}}"#;
+    std::fs::write(f.kept().join("poe-re.json"), had).unwrap();
+    let said = f.once();
+    assert!(said.contains("poe2.re: 1 of its settings") && !said.contains("poe.re:"), "{said}");
+    assert_eq!(f.file(), serde_json::from_str::<Value>(had).unwrap());
+    assert_eq!(f.of("poe2-re.json")["values"], json!({ "waystone": "of two" }));
 }
 #[test]
 fn nothing_saved_there() {
-    let f = Folder::new("nothing", &ALL[4..]);
-    assert_eq!((f.once(), script(&f.kept())), (None, None));
+    let f = Folder::new("nothing", &ALL[4..8]);
+    assert_eq!((f.once(), script(&f.kept())), (String::new(), None));
     assert_eq!(f.file()["done"], true);
     // No app before this one: asked again when there is one.
     let g = Folder::new("nobody", &[]);
-    assert_eq!(once(&g.kept(), || None), None);
+    assert!(once(&g.kept(), || None).is_empty());
     assert!(!g.kept().join("poe-re.json").exists());
 }
 /// Not half a save: a later start has it. Here a folder can't be opened as a file on Windows; elsewhere, nobody may read it.
@@ -98,11 +121,11 @@ fn not_while_the_app_is_open() {
     let lock = f.today().join("lockfile");
     std::fs::write(&lock, "").unwrap();
     std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(0)).unwrap();
-    assert!(f.once().unwrap().contains("is open"));
+    assert!(f.once().contains("is open"));
     assert!(!f.kept().join("poe-re.json").exists());
     // Left by a power cut: nobody has it open.
     std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(0o644)).unwrap();
-    assert!(f.once().unwrap().contains("2 of its settings"));
+    assert!(f.once().contains("2 of its settings"));
 }
 /// Damaged: tried at three starts, then what can be read.
 #[test]
@@ -110,10 +133,10 @@ fn damaged_is_tried_again() {
     let f = Folder::new("damaged", ALL);
     std::fs::write(f.today().join("Local Storage/leveldb/CURRENT"), "x").unwrap();
     for _ in 0..2 {
-        assert!(f.once().unwrap().contains("tries again"));
+        assert!(f.once().contains("tries again"));
         assert_eq!(script(&f.kept()), None);
     }
-    assert!(f.once().unwrap().contains("not all could be read"));
+    assert!(f.once().contains("not all could be read"));
     assert_eq!(f.file()["values"]["savedFilters"], SAVED);
-    assert_eq!(f.once(), None);
+    assert_eq!(f.once(), "");
 }

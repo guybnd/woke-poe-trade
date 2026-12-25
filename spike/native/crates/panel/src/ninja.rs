@@ -6,8 +6,8 @@ use super::cards::Special;
 use super::chart::Chart;
 use super::item_tip::inspect::with_menu;
 use gpui::{MouseButton, MouseDownEvent,
-    AnyElement, Context, Div, Entity, EventEmitter, Hsla, PathBuilder, Pixels, Point, RenderImage, Rgba, ScrollDelta, ScrollEvent,
-    SharedString, Size, Window, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
+    AnyElement, Context, Div, Entity, EventEmitter, PathBuilder, Pixels, Point, Rgba, ScrollDelta, ScrollEvent,
+    Size, Window, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
 };
 use std::sync::Arc;
 use woke_core::parser::item::ItemRarity;
@@ -18,10 +18,14 @@ use woke_net::prices::card::{data_age, ninja_price, ninja_rates, ninja_total};
 use woke_net::prices::history::{ChartRange, History, Point as Reading, series_change};
 use woke_net::prices::lookup::{is_instant_kind, is_unid_variable_unique};
 use woke_net::prices::trust::{CardChances, Doubt, card_cap, category_of_type, doubt};
-use woke_net::prices::unid::{UnidPrices, Worth, identified_spread, range_text, trade_url, unid_read};
+use woke_net::prices::worth::Worth;
+use woke_net::prices::unid::{Shop, UnidPrices, identified_spread, range_text, trade_url, unid_read};
 use woke_net::prices::units::{PriceUnit, Rates, Show, ago_phrase, display_rounding};
-use woke_ui::art;
 use woke_ui::look;
+use woke_ui::parts::draw::{dot, ground, stroke};
+use woke_ui::parts::item_bar::name_bar;
+use woke_ui::parts::price::price_lines;
+pub use woke_ui::parts::price::{coin_file, price_text};
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, picture, tip, key_cap};
 
@@ -56,7 +60,9 @@ impl About {
         &self.item.info.ref_name
     }
     pub fn rates(&self) -> Rates {
-        self.market.prices.book().rates(self.unit)
+        let book = self.market.prices.book();
+        // Another league's divine is worth something else.
+        if book.league == self.league { book.rates(self.unit) } else { Rates { divine: None, ..book.rates(self.unit) } }
     }
     /// For the item's own price: an Exalted Orb's is never in exalts.
     fn own_rates(&self) -> Rates {
@@ -117,77 +123,6 @@ impl About {
 
 // ---- prices with their coin ----
 
-/// The picture of "c", "div" or "ex". PoE 2 has its own of each.
-pub fn coin_file(unit: &str, poe2: bool) -> &'static str {
-    let (one, two) = match unit {
-        "div" => ("divine.png", "poe2/divine.png"),
-        "ex" => ("exa.png", "poe2/exa.png"),
-        _ => ("chaos.png", "poe2/chaos.png"),
-    };
-    if poe2 && art::image(two).is_some() { two } else { one }
-}
-
-/// Splits "6.9 div" or "281 per c": a unit counts only after a number or "per".
-fn split_price(text: &str) -> Vec<(String, Option<&'static str>)> {
-    let s: Vec<char> = text.chars().collect();
-    let mut out: Vec<(String, Option<&'static str>)> = vec![];
-    let (mut from, mut i) = (0, 0);
-    let is = |at: usize, word: &str| word.chars().enumerate().all(|(k, ch)| s.get(at + k) == Some(&ch));
-    while i < s.len() {
-        let starts = i == 0 || !(s[i - 1].is_alphanumeric() || s[i - 1] == '.');
-        let end = if !starts {
-            None
-        } else if is(i, "per") {
-            Some(i + 3)
-        } else {
-            let digits = if s[i] == '-' { i + 1 } else { i };
-            s.get(digits).filter(|ch| ch.is_ascii_digit()).map(|_| {
-                (digits..s.len()).find(|k| !(s[*k].is_ascii_digit() || matches!(s[*k], ',' | '.'))).unwrap_or(s.len())
-            })
-        };
-        let unit = end.and_then(|end| {
-            let at = if s.get(end).is_some_and(|ch| ch.is_whitespace()) { end + 1 } else { end };
-            let unit = ["div", "ex", "c"].into_iter().find(|u| is(at, u))?;
-            let after = at + unit.len();
-            s.get(after).is_none_or(|ch| !(ch.is_alphanumeric() || *ch == '-')).then_some((end, after, unit))
-        });
-        match unit {
-            Some((end, after, unit)) => {
-                let per = is(i, "per");
-                out.push((s[from..end].iter().collect::<String>() + if per { " " } else { "" }, Some(unit)));
-                (from, i) = (after, after);
-            }
-            None => i = end.unwrap_or(i + 1).max(i + 1),
-        }
-    }
-    if from < s.len() { out.push((s[from..].iter().collect(), None)) }
-    out
-}
-
-fn coin(unit: &str, size: f32, poe2: bool) -> Div {
-    div().flex_none().ml(px(size * 0.08)).child(picture(coin_file(unit, poe2), size.max(12.)))
-}
-
-/// A price on one line, each unit as its coin. `size` is the text's own.
-pub fn price_text(text: &str, size: f32, poe2: bool) -> Div {
-    let parts = split_price(text).into_iter().map(|(t, unit)| {
-        div().flex().flex_none().items_center().child(SharedString::from(t)).children(unit.map(|u| coin(u, size, poe2)))
-    });
-    div().flex().flex_none().items_center().whitespace_nowrap().text_size(px(size)).children(parts)
-}
-
-/// The same for a sentence, which may wrap between words.
-fn price_lines(text: &str, size: f32, poe2: bool) -> Div {
-    let words = split_price(text).into_iter().flat_map(|(t, unit)| {
-        let words: Vec<String> = t.split_inclusive(' ').map(String::from).collect();
-        let last = words.len().saturating_sub(1);
-        words.into_iter().enumerate().map(move |(i, w)| (w, unit.filter(|_| i == last)))
-    });
-    div().flex().flex_wrap().items_center().text_size(px(size)).children(words.map(|(w, unit)| {
-        div().flex().flex_none().items_center().whitespace_nowrap().child(SharedString::from(w)).children(unit.map(|u| coin(u, size, poe2)))
-    }))
-}
-
 // ---- small drawings ----
 
 /// A trend line, `height` high and as wide as its box.
@@ -202,37 +137,10 @@ pub(crate) fn spark(values: Vec<f64>, height: f32) -> impl IntoElement {
             let x = 2. + i as f32 / (values.len() - 1) as f32 * (width - 4.);
             b.origin + point(px(x), px(h - 3. - ((v - lo) / span) as f32 * (h - 6.)))
         }).collect();
-        line_and_fill(w, &at, b.origin.y + b.size.height, colour, 0.12, 1.3);
+        ground(w, &at, b.origin.y + b.size.height, Rgba { a: 0.12, ..colour });
+        stroke(w, &at, 1.3, &[], colour);
         dot(w, at[at.len() - 1], 1.8, colour);
     }).h(px(height)).w_full()
-}
-
-/// A line with the ground under it tinted.
-pub(crate) fn line_and_fill(w: &mut Window, at: &[Point<Pixels>], base: Pixels, colour: Rgba, tint: f32, width: f32) {
-    let mut fill = PathBuilder::fill();
-    fill.move_to(point(at[0].x, base));
-    for p in at { fill.line_to(*p) }
-    fill.line_to(point(at[at.len() - 1].x, base));
-    fill.close();
-    if let Ok(p) = fill.build() { w.paint_path(p, Rgba { a: tint, ..colour }) }
-    stroke(w, at, width, &[], colour);
-}
-pub(crate) fn stroke(w: &mut Window, at: &[Point<Pixels>], width: f32, dash: &[f32], colour: impl Into<Hsla>) {
-    let Some(first) = at.first() else { return };
-    let mut line = PathBuilder::stroke(px(width));
-    if !dash.is_empty() {
-        let dash: Vec<Pixels> = dash.iter().map(|d| px(*d)).collect();
-        line = line.dash_array(&dash);
-    }
-    line.move_to(*first);
-    for p in &at[1..] { line.line_to(*p) }
-    let colour: Hsla = colour.into();
-    if let Ok(p) = line.build() { w.paint_path(p, colour) }
-}
-pub(crate) fn dot(w: &mut Window, at: Point<Pixels>, r: f32, colour: impl Into<Hsla>) {
-    let colour: Hsla = colour.into();
-    let b = gpui::bounds(at - point(px(r), px(r)), gpui::size(px(r * 2.), px(r * 2.)));
-    w.paint_quad(gpui::fill(b, colour).corner_radii(px(r)));
 }
 
 /// poe.ninja's face.
@@ -320,6 +228,12 @@ impl NinjaMark {
     /// After each search: its price in chaos, and whether poe.ninja prices the same thing.
     pub fn set_listings(&mut self, fair: Option<f64>, fits: bool, cx: &mut Context<Self>) {
         (self.listings, self.fits) = (fair, fits);
+        cx.notify();
+    }
+    /// The check searches in another league, or the prices are another league's.
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, cx: &mut Context<Self>) {
+        (self.about.league, self.about.league_start) = (league.into(), start);
+        self.chart.update(cx, |chart, cx| chart.set_league(league, start, cx));
         cx.notify();
     }
     /// This search's own checks changed.
@@ -569,25 +483,8 @@ impl InstantCard {
     }
 
     fn head(&self, tint: Rgba, art: Option<&'static str>, cx: &mut Context<Self>) -> Div {
-        let soft = |a: f32| Rgba { a, ..tint };
-        let head = div().relative().flex().items_center().justify_center().min_h(z(26.)).px(z(26.)).py(z(2.)).label(z(13.)).text_color(tint);
-        let head = match art {
-            Some(kind) => head.child(canvas(|_, _, _| (), move |b, _, w, _| {
-                let get = |side: &str| art::image(&format!("item-frame/header-{kind}-{side}.png"));
-                let (Some(left), Some(middle), Some(right)) = (get("left"), get("middle"), get("right")) else { return };
-                let (width, h) = (f32::from(b.size.width), f32::from(b.size.height));
-                let scaled = |img: &RenderImage| { let s = img.size(0); s.width.0 as f32 * h / s.height.0 as f32 };
-                let (lw, mw, rw) = (scaled(&left), scaled(&middle), scaled(&right));
-                art::tile(w, &middle, b, (mw, h), ((width - mw) / 2., 0.));
-                art::whole(w, &left, gpui::bounds(b.origin, gpui::size(px(lw), px(h))));
-                art::whole(w, &right, gpui::bounds(b.origin + point(px(width - rw), px(0.)), gpui::size(px(rw), px(h))));
-            }).absolute().inset_0()),
-            // A card has no header art in the game: a band of its colour.
-            None => head.border_b_1().border_color(soft(0.7)).child(div().absolute().inset_0().flex()
-                .child(div().h_full().w(relative(0.22)).bg(linear_gradient(90., linear_color_stop(soft(0.08), 0.), linear_color_stop(soft(0.26), 1.))))
-                .child(div().h_full().flex_1().bg(soft(0.26)))
-                .child(div().h_full().w(relative(0.22)).bg(linear_gradient(90., linear_color_stop(soft(0.26), 0.), linear_color_stop(soft(0.08), 1.))))),
-        };
+        // A card has no header art in the game: a band of its colour.
+        let head = div().relative().flex().items_center().justify_center().min_h(z(26.)).px(z(26.)).py(z(2.)).label(z(13.)).text_color(tint).child(name_bar(art, false, false, tint));
         head.child(div().placed("instant-name").on_mouse_down(MouseButton::Right, self.menu(false, cx)).tooltip(with_menu(super::by_name::name_tip(&self.about.data, self.about.item.info.ref_name.clone()))).relative().flex().items_center().min_w_0().whitespace_nowrap()
             .child(div().mr(z(4.)).child(self.about.picture(13. * 1.4 * BIG))).child(self.about.name().to_string()))
     }
@@ -724,12 +621,14 @@ pub(crate) fn verdict_box() -> Div {
 
 impl NinjaVerdict {
     pub fn new(about: About, unid: Option<Arc<UnidPrices>>, need: f64, bulk: bool) -> Self {
-        // The league's start says how long a saved quote counts.
-        if let Some(u) = &unid { u.set_league(about.data.clone(), &about.league, about.league_start, Worth::of(&about.rates())) }
         NinjaVerdict { about, unid, need, bulk }
     }
     pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
         self.about.unit = unit;
+        cx.notify();
+    }
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, cx: &mut Context<Self>) {
+        (self.about.league, self.about.league_start) = (league.into(), start);
         cx.notify();
     }
     pub fn set_need(&mut self, need: f64, cx: &mut Context<Self>) {
@@ -738,24 +637,23 @@ impl NinjaVerdict {
     }
 
     fn button(id: &'static str, text: &'static str) -> gpui::Stateful<Div> {
-        woke_ui::widgets::button(id).child(text)
+        woke_ui::widgets::bevel(id).child(text)
     }
 
     fn hidden_roll(&self, f: Option<&Found>, unid: &Arc<UnidPrices>, cx: &mut Context<Self>) -> Div {
         let a = &self.about;
         let (name, poe2, rates) = (a.name().to_string(), a.poe2(), a.own_rates());
         let now = a.market.client.now();
-        let quote = unid.get(&a.league, &name).and_then(|q| Some((q.chaos?, q.listings, q.ts)));
+        let quote = unid.get(&a.league, a.league_start, &name).and_then(|q| Some((q.chaos?, q.listings, q.ts)));
         let old = quote.is_some_and(|q| now - q.2 > 3_600_000.);
         let own = f.and_then(|f| f.row.variant.clone()).unwrap_or_default();
         let versions: Vec<f64> = a.market.prices.book().variants("UNIQUE", &name).iter()
             .filter(|r| r.variant.as_deref().unwrap_or("") != own).map(|r| r.chaos).collect();
         let spread = identified_spread(&versions);
         let dot = || div().flex_none().child("\u{a0}· ");
-        let worth = Worth::of(&a.rates());
-        let ask = { let (unid, name, data, league, start) = (unid.clone(), name.clone(), a.data.clone(), a.league.clone(), a.league_start); move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
-            unid.set_league(data.clone(), &league, start, worth);
-            unid.ask(&name); cx.refresh_windows() } };
+        let ask = { let (unid, name, a) = (unid.clone(), name.clone(), a.clone()); move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
+            let book = a.market.prices.book();
+            unid.ask(&Shop { data: a.data.clone(), league: a.league.clone(), worth: Worth::from_book(&book, a.unit, &book.league) }, &name); cx.refresh_windows() } };
         div().flex().flex_col().gap(px(2.)).num(SM)
             .child(match &quote {
                 Some((chaos, listed, at)) => div().flex().flex_wrap().items_baseline().gap(px(8.)).child(headline(&ninja_total(*chaos, &rates), poe2))
@@ -766,7 +664,7 @@ impl NinjaVerdict {
                 d.child("Checking unid listings…")
             } else if unid.none_listed(&a.league, &name) {
                 d.child("Too few unid listings to price")
-            } else if worth.divine.is_none() || poe2 && worth.exalt.is_none() {
+            } else if { let r = a.rates(); r.divine.is_none() || poe2 && r.exalt.is_none() } {
                 d.child("Can be checked once poe.ninja's rates are in")
             } else {
                 d.child(Self::button("unid-ask", if quote.is_some() { "Check again" } else { "Check unid price" })
@@ -792,10 +690,12 @@ impl NinjaVerdict {
                 }))
     }
 
-    fn price(&self, f: &Found) -> Div {
+    fn price(&self, f: &Found, w: &mut Window, cx: &mut gpui::App) -> Div {
         let a = &self.about;
         let (poe2, rates) = (a.poe2(), a.own_rates());
         let price = ninja_price(f.row.chaos, &rates, a.name() == "Divine Orb");
+        // It rolls when it changes while you look: new prices, or another unit.
+        let main = woke_ui::parts::roll::roll("verdict-price", price.main.clone(), 32., move |t: &String| headline(t, poe2).into_any_element(), w, cx).flex_none().placed("verdict-price");
         let line: Vec<f64> = f.row.graph.iter().flatten().copied().collect();
         let updated = a.updated();
         let small = |t: &str| price_text(t, 11.5, poe2);
@@ -807,7 +707,7 @@ impl NinjaVerdict {
                     .child("POE.NINJA").tooltip(tip("This is used to provide instant pricing without any delay. For live data, press Enter")))
                 .child(if updated.is_empty() { "Cached price".into() } else { format!("Cached price, updated {updated}") }).child(div().flex_1())
                 .when_some(line.last().copied(), |d, week| d.child(div().w(px(32.)).flex_none().child(spark(line.clone(), 14.))).child(change_text(week.round(), " 7d"))))
-            .child(div().flex().flex_wrap().items_baseline().gap_x(px(8.)).child(headline(&price.main, poe2))
+            .child(div().flex().flex_wrap().items_baseline().gap_x(px(8.)).child(main)
                 .child(div().flex().items_center().num(SM).text_color(DIM)
                     .when(price.each, |d| d.child("each")).when(price.each && after, |d| d.child("\u{a0}·\u{a0}"))
                     .children(total.map(|t| div().flex().items_center().child(small(&t)).child(format!("\u{a0}for your {}", self.need))))
@@ -817,12 +717,12 @@ impl NinjaVerdict {
 }
 
 impl Render for NinjaVerdict {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let found = self.about.found();
         let gamble = is_unid_variable_unique(&self.about.item, self.about.poe2());
         let body = match (&self.unid, &found) {
             (Some(unid), _) if gamble => self.hidden_roll(found.as_ref(), &unid.clone(), cx),
-            (_, Some(f)) => self.price(f),
+            (_, Some(f)) => self.price(f, w, cx),
             _ => return div().into_any_element(),
         };
         let row = div().flex().items_center().gap(px(10.)).num(SM).text_color(DIM);

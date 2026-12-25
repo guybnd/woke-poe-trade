@@ -148,16 +148,15 @@ pub fn listen(host: std::sync::Arc<crate::host::Host>) {
                 "restart-now" => json!(crate::updates::install_now()),
                 // The loot filter's area level of one game.
                 "set" => {
-                    let mut now = (*host.setup.settings()).clone();
                     let here = if q["game"] == 2 { "poe2" } else { "poe1" };
-                    let w = now["widgets"].as_array_mut().and_then(|w| w.iter_mut().find(|w| w["wmType"] == "woke-loot-filter"));
-                    let good = w.is_some_and(|w| {
+                    let mut good = false;
+                    host.change(|now| {
+                        let Some(w) = now["widgets"].as_array_mut().and_then(|w| w.iter_mut().find(|w| w["wmType"] == "woke-loot-filter")) else { return };
                         let mine = if w["fieldsGame"].as_str().unwrap_or("poe1") == here { w } else { &mut w["byGame"][here] };
-                        if mine.is_null() { return false }
+                        if mine.is_null() { return }
                         mine["fallbackAreaLevel"] = q["level"].clone();
-                        true
+                        good = true;
                     });
-                    if good { host.setup.save(&now.to_string(), false, false) }
                     json!(good)
                 }
                 op => match host.ask(op, &q["args"]) { Some(Ok(t)) => serde_json::from_str(&t).unwrap_or(Value::Null), Some(Err(e)) => json!({ "error": e }), None => json!({ "error": "nobody answers that" }) },

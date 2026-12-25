@@ -1,10 +1,11 @@
 //! What stands beside the price check window and the instant card: the item's
 //! family, recipes, drops and kinds, and under them a beast's Blood Altar.
+use woke_base::lock;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
 use super::by_name::name_tip;
-use super::item_tip::{data_root, inspect::with_menu, item_tip, words_tip};
+use super::item_tip::{inspect::with_menu, item_tip, words_tip};
 use super::ninja::{About, coin_file, price_text as with_coins};
 use gpui::{AnyElement, Context, Div, EventEmitter, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Task, Window, canvas, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use serde_json::{Value, json};
@@ -13,7 +14,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
-use std::sync::{Arc, Mutex, OnceLock};
+use super::tables::Table;
+use std::sync::{Arc, Mutex};
 use woke_core::{BaseType, GameData, Namespace, ParsedItem};
 use woke_net::prices::book::Query;
 use woke_net::prices::units::{CurrencyValue, PriceUnit};
@@ -21,23 +23,12 @@ use woke_net::related::made::{ModLines, make, foul_mods, make_version, shown_mod
 use woke_net::related::unique::{Foul, Version};
 use woke_net::related::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Tips, beasts, foul_url, price_text, ratio_text};
 use woke_price::{FilterOrGroup, GroupKind};
-use woke_ui::theme::{GOLD_HI, TIP_BG, SM, XS, Type, c, ca, icon, shadow, LG, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
+use woke_ui::parts::look::{PANEL_2, PANEL_3};
+use woke_ui::theme::{ACCENT, ACCENT_SOFT, DIM, DOWN, FAINT, FG, LINE, LINE_SOFT, LINE_STRONG, PANEL_SOLID, UP, GOLD_HI, TIP_BG, SM, XS, Type, c, ca, icon, shadow, LG, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
 use woke_ui::widgets::{button, item_picture, picture, tip};
 
-// theme.css, .w-pc-side: warmer and stronger than the shared panels.
-const FG: Rgba = c(0xf2ebde);
-const DIM: Rgba = c(0xbdb3a3);
-const FAINT: Rgba = c(0x958a7a);
-const ACCENT: Rgba = c(0xe3b75f);
-const ACCENT_SOFT: Rgba = ca(0xe3b75f, 0.14);
-const LINE: Rgba = c(0x40372a);
-const LINE_SOFT: Rgba = c(0x2b251c);
-const LINE_STRONG: Rgba = c(0x5a4c39);
-const PANEL_2: Rgba = c(0x1a1713);
-const SOLID: Rgba = c(0x0f0d0a);
-const PANEL_3: Rgba = c(0x27221b);
-const UP: Rgba = c(0x7fcf90);
-const DOWN: Rgba = c(0xef8474);
+// The warmer, stronger shades are `look::check`'s.
+const SOLID: Rgba = PANEL_SOLID;
 const NAME: Rgba = c(0xd98a4a);
 const KEYSTONE: Rgba = c(0xb8a3ff);
 
@@ -98,22 +89,22 @@ impl Folds {
         let kept = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         Folds { file, kept: Mutex::new(kept) }
     }
-    fn get(&self, key: &str) -> Option<bool> { self.kept.lock().ok()?.get(key).copied() }
+    fn get(&self, key: &str) -> Option<bool> { lock(&self.kept).get(key).copied() }
     fn set(&self, key: &str, open: bool) {
-        let Ok(mut kept) = self.kept.lock() else { return };
+        let mut kept = lock(&self.kept);
         kept.insert(key.into(), open);
         let _ = serde_json::to_vec(&*kept).map(|b| woke_base::file::cache(&self.file, &b));
     }
 }
 
 /// One game's files behind the list, read by the first check that shows one.
-static TIPS: [OnceLock<Tips>; 2] = [OnceLock::new(), OnceLock::new()];
-pub(crate) fn read_tips(data: &GameData) -> Option<&'static Tips> {
-    let root = data_root()?;
-    Some(TIPS[data.is_poe2() as usize].get_or_init(|| Tips::load(root, data)))
+static TIPS: [Table<Tips>; 2] = [Table::new(), Table::new()];
+/// Reads them the first time, so off the window's thread.
+pub fn read_tips(data: &GameData) -> Option<Arc<Tips>> {
+    TIPS[data.is_poe2() as usize].get_or_read_all(|root| { let t = Tips::load(root, data); let whole = t.whole; Some((t, whole)) })
 }
 /// The same, if they were read already.
-pub(crate) fn tips_ready(data: &GameData) -> Option<&'static Tips> { TIPS[data.is_poe2() as usize].get() }
+pub fn tips_ready(data: &GameData) -> Option<Arc<Tips>> { TIPS[data.is_poe2() as usize].get() }
 
 #[derive(Clone)]
 enum Hover { Item(Arc<Value>), /** Known by its name alone. */ Name(String) }
@@ -124,7 +115,7 @@ struct AltarRow { title: String, words: String, others: Vec<(String, Option<Stri
 struct Altar { rows: Vec<AltarRow>, keep: Option<u32> }
 
 /// All worked out off the main thread, once per check, price update or unit.
-struct Loaded { list: List, altar: Altar, hovers: HashMap<String, Hover>, tips: &'static Tips }
+struct Loaded { list: List, altar: Altar, hovers: HashMap<String, Hover>, tips: Arc<Tips> }
 
 /// A unique as a listing would have it, for the item tooltip.
 /// A Foulborn kind's, with its own lines first.
@@ -150,18 +141,18 @@ impl Loaded {
     fn read(about: &About, no_full_stack: bool) -> Option<Loaded> {
         let (data, tips) = (&*about.data, read_tips(&about.data)?);
         let (book, rates) = (about.market.prices.book(), about.rates());
-        let list = Ask { data, item: &about.item, book: &book, rates, tips, no_full_stack, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
+        let list = Ask { data, item: &about.item, book: &book, rates, tips: &tips, no_full_stack, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
         let mut hovers = HashMap::new();
         let own = &about.item.info;
         let foul_name = format!("Foulborn {}", own.ref_name);
         for s in &list.sections {
-            for r in &s.rows { hovers.insert(format!("{}/{}", s.key, r.key), hover_of(data, tips, &r.info)); }
+            for r in &s.rows { hovers.insert(format!("{}/{}", s.key, r.key), hover_of(data, &tips, &r.info)); }
             for (i, k) in s.foul.iter().enumerate() {
                 let m = tips.uniques.get(&foul_name).and_then(|t| foul_mods(t, k.name.as_deref()));
                 if let Some((m, own)) = m { hovers.insert(format!("{}/{i}", s.key), Hover::Item(Arc::new(foul_json(&foul_name, &m, &own, k.name.as_deref())))); }
             }
             for (i, v) in s.versions.iter().enumerate() {
-                if let Some(m) = unique_mods(data, tips, own, v.tip_variant.as_deref()) { hovers.insert(format!("{}/{i}", s.key), unique_hover(&own.name, &m.base, &m, None)); }
+                if let Some(m) = unique_mods(data, &tips, own, v.tip_variant.as_deref()) { hovers.insert(format!("{}/{i}", s.key), unique_hover(&own.name, &m.base, &m, None)); }
             }
         }
         let mut altar = Altar::default();
@@ -236,6 +227,11 @@ impl Side {
             let Some(loaded) = read.await else { return };
             let _ = this.update(cx, |this, cx| this.take(loaded, cx));
         }));
+    }
+    /// The list goes with the league picked in the app, whichever the check searches in.
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, cx: &mut Context<Self>) {
+        (self.about.league, self.about.league_start) = (league.into(), start);
+        self.refresh(cx);
     }
     pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
         if self.about.unit == unit { return }
@@ -322,11 +318,11 @@ impl Side {
     fn check_row(&self, info: &Arc<BaseType>, white: bool, cx: &mut Context<Self>) {
         let Some(l) = &self.loaded else { return };
         let data = &*self.about.data;
-        self.check(make(data, info, white, unique_mods(data, l.tips, info, None).as_ref()), cx);
+        self.check(make(data, info, white, unique_mods(data, &l.tips, info, None).as_ref()), cx);
     }
     fn check_version(&self, variant: &str, tip: Option<&str>, cx: &mut Context<Self>) {
         let Some(l) = &self.loaded else { return };
-        self.check(make_version(&self.about.data, l.tips, &self.about.item.info, variant, tip), cx);
+        self.check(make_version(&self.about.data, &l.tips, &self.about.item.info, variant, tip), cx);
     }
     fn check_beast(&self, name: &str, cx: &mut Context<Self>) {
         let data = &*self.about.data;
@@ -341,7 +337,7 @@ impl Side {
         let mut entry = Entry::new(&a.data, &a.market.client, &a.league, info, false);
         entry.price = price.map(|p| (price_text(p), p.currency));
         let whole = a.data.items_by_ref(info.namespace, &info.ref_name).and_then(|l| l.into_iter().next());
-        entry.check = whole.and_then(|i| make(&a.data, &i, white, unique_mods(&a.data, l.tips, &i, None).as_ref())).map(Box::new);
+        entry.check = whole.and_then(|i| make(&a.data, &i, white, unique_mods(&a.data, &l.tips, &i, None).as_ref())).map(Box::new);
         if let Some(t) = super::ties::menu(cx) { t.menu_known(cx) }
         self.menu = Some(ItemMenu { at, item: Some(entry), units });
         if self.card { cx.emit(SideEvent::Laid) }
@@ -405,7 +401,8 @@ impl Side {
     fn fold(&self, id: String, open: bool, first: bool, title: String) -> Stateful<Div> {
         self.head().when(!first, |d| d.border_t_1()).placed(SharedString::from(id)).cursor_pointer().hover(|s| s.bg(c(0x16120d)))
             .child(div().w(self.z(10.)).flex_none().child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS * self.k()).text_color(FAINT)))
-            .child(div().min_w_0().truncate().child(title))
+            // A long base goes on under it, as on the page.
+            .child(div().min_w_0().child(title))
     }
     fn list(&self, id: String, window: &Window) -> Stateful<Div> {
         let most = (f32::from(window.viewport_size().height) * 0.6).min(416.);
@@ -673,12 +670,12 @@ impl Side {
     /// The Undo of its line, by its button or Ctrl + Z.
     pub fn undo_said(&mut self, cx: &mut Context<Self>) {
         self.said_gone = None;
-        if let Some((_, Some(undo))) = self.said.take() { undo(cx) }
+        if let Some((_, Some(undo))) = self.said.take() { cx.defer(move |cx| undo(cx)) }
         cx.notify();
     }
     fn said_line(&self, cx: &mut Context<Self>) -> Option<Div> {
         let (words, undo) = self.said.as_ref()?;
-        Some(div().debug_selector(|| "side-said".into()).flex().items_center().gap(px(12.)).px(px(12.)).py(px(7.)).bg(gpui::Rgba { a: 1., ..TIP_BG }).border_1().border_color(LINE_STRONG).body(MD).text_color(FG)
+        Some(div().relative().children(woke_ui::places::word(|| format!("note {words}"))).debug_selector(|| "side-said".into()).flex().items_center().gap(px(12.)).px(px(12.)).py(px(7.)).bg(gpui::Rgba { a: 1., ..TIP_BG }).border_1().border_color(LINE_STRONG).body(MD).text_color(FG)
             .child(div().flex_1().min_w_0().child(words.clone())).children(undo.as_ref().map(|_| div().placed("side-undo").flex_none().text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Undo")
                 .on_click(cx.listener(|this, _, _, cx| this.undo_said(cx))))))
     }

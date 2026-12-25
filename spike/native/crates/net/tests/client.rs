@@ -1,5 +1,6 @@
 //! The client against a stand-in site and a clock the tests move.
 
+use woke_settings::played::Played;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -10,7 +11,9 @@ use woke_net::http::{Headers, Request, Response, Transport};
 use woke_net::prices::book::Query;
 use woke_net::prices::history::{History, NinjaItem};
 use woke_net::prices::store::Prices;
-use woke_net::prices::unid::{Next, Quote, Quotes, Worth};
+use woke_net::prices::unid::{Next, Quote, Quotes};
+use woke_net::prices::units::Rates;
+use woke_net::prices::worth::Worth;
 use woke_net::trade::bulk::BulkQuery;
 use woke_net::trade::search::{ListingQuery, ListingSearch, View};
 use woke_net::{Client, ClientOptions};
@@ -255,7 +258,7 @@ fn prices_load_and_outlive_a_failure() {
     site.answers(text);
     let p = Prices::new(&client, dir.0.clone(), dir.0.clone(), || {});
     p.want();
-    p.set_league(Some("Covens"), false);
+    p.play(&Played::new(woke_settings::Game::Poe1, "Covens"));
     until("prices", || p.book().divine);
     until("loaded", || (!p.is_loading()).then_some(()));
     assert_eq!(p.book().find(&Query::item("Divine Orb")).map(|f| f.row.chaos), Some(180.0));
@@ -270,9 +273,9 @@ fn prices_load_and_outlive_a_failure() {
     p.want();
     assert_eq!(site.asked().len(), 2, "a failure waits a minute");
 
-    p.set_league(Some("Standard"), false);
+    p.play(&Played::new(woke_settings::Game::Poe1, "Standard"));
     assert_eq!(p.book().divine, None, "another league's prices go at once");
-    p.set_league(None, false);
+    p.play(&Played::new(woke_settings::Game::Poe1, ""));
     until("idle", || p.book().is_empty().then_some(()));
 }
 
@@ -300,14 +303,14 @@ fn daily_history_is_asked_for_once_a_day() {
     assert_eq!(site.asked().len(), 5);
 }
 
-const WORTH: Worth = Worth { divine: Some(200.0), exalt: None };
+/// A divine at 200 chaos, with these beside it.
+fn worth(others: &[(&str, f64)]) -> Worth { Worth { rates: Rates { divine: Some(200.0), ..Default::default() }, other: others.iter().map(|o| (o.0.into(), o.1)).collect() } }
 #[test]
 fn unid_quotes_take_turns() {
     let mut q = Quotes::new(Default::default(), START);
-    q.set_league("Covens", None, WORTH);
-    q.request(&["A", "B"], START);
-    q.ask("C", START);
-    let look = |n: &str| Next::LookUp { league: "Covens".into(), name: n.into(), worth: WORTH };
+    q.request("Covens", worth(&[]), &["A", "B"], START);
+    q.ask("Covens", worth(&[]), "C", START);
+    let look = |n: &str| Next::LookUp { league: "Covens".into(), name: n.into(), worth: worth(&[]) };
     assert_eq!(q.next(START), look("C"));
     assert_eq!(q.next(START), Next::Nothing, "one at a time");
     let quote = |chaos| Quote { chaos, listings: 3.0, ts: START };
@@ -318,15 +321,15 @@ fn unid_quotes_take_turns() {
     assert_eq!(q.next(START + 11_000.0), Next::Wait(59_000.0));
     assert_eq!(q.next(START + 70_000.0), look("B"));
     q.done("Covens", "B", Ok(quote(None)), START + 70_000.0);
-    assert_eq!(q.get("Covens", "C", START).and_then(|q| q.chaos), Some(50.0));
-    assert!(q.none_listed("Covens", "B", START + 1000.0) && q.get("Covens", "B", START).is_none());
+    assert_eq!(q.get("Covens", None, "C", START).and_then(|q| q.chaos), Some(50.0));
+    assert!(q.none_listed("Covens", "B", START + 1000.0) && q.get("Covens", None, "B", START).is_none());
     // Just failed, or just answered: not asked again yet.
-    q.request(&["A", "B", "C"], START + 80_000.0);
+    q.request("Covens", worth(&[]), &["A", "B", "C"], START + 80_000.0);
     assert_eq!(q.next(START + 90_000.0), Next::Nothing);
-    q.request(&["A"], START + 320_000.0);
+    q.request("Covens", worth(&[]), &["A"], START + 320_000.0);
     assert!(q.is_pending("A"));
-    q.set_league("Standard", None, WORTH);
-    assert!(!q.is_pending("A"));
+    q.ask("Standard", worth(&[]), "D", START + 320_000.0);
+    assert!(!q.is_pending("A") && q.is_pending("D"), "another league's questions go");
 }
 
 #[test]
@@ -446,11 +449,47 @@ fn a_game_started_again_still_owes_the_site_its_wait() {
 
 /// PoE 2 asks mostly in exalts; an orb with no price known counts for nothing.
 #[test]
-fn unid_listings_in_every_orb() {
+fn unid_listings_in_chaos_divines_and_exalts() {
     let at = |amount: f64, currency: &str| woke_net::trade::listing::Listing { price_amount: amount, price_currency: currency.into(), ..Default::default() };
     let all = [at(90.0, "chaos"), at(2.0, "exalted"), at(1.0, "divine"), at(5.0, "regal")];
-    let quote = |worth, min| woke_net::prices::unid::quote(&all, worth, min);
-    assert_eq!(quote(Worth { divine: Some(200.0), exalt: Some(50.0) }, 3), Some(100.0));
-    assert_eq!(quote(Worth { divine: Some(200.0), exalt: None }, 2), Some(145.0));
-    assert_eq!(quote(Worth::default(), 2), None);
+    let quote = |exalt, min| woke_net::prices::unid::quote(&all, &Worth { rates: Rates { exalt, ..worth(&[]).rates }, ..worth(&[("exalted", 8.0), ("regal", 1.0)]) }, min);
+    // PoE 1 has no rate for exalts there, though they have a price.
+    assert_eq!([quote(Some(50.0), 3), quote(None, 2), quote(None, 3)], [Some(100.0), Some(145.0), None]);
+    assert_eq!(woke_net::prices::unid::quote(&all, &Worth::default(), 2), None);
+}
+
+#[test]
+fn every_reader_of_poe_ninja_shares_its_pages_and_its_pause() {
+    let (client, site, clock) = rig(false);
+    let dir = Folder::new("overview");
+    let ask = |of: &str, kind: &str| client.overview_text(&json!({ "of": of, "league": "Hardcore Covens", "type": kind })).map(|t| serde_json::from_str::<Value>(&t).unwrap());
+    site.answers(|_| ok(json!({ "lines": [{ "id": 1 }] })));
+    assert_eq!(ask("exchange", "Currency"), Ok(json!({ "page": { "lines": [{ "id": 1 }] } })));
+    assert_eq!(site.asked(), ["poe.ninja/poe1/api/economy/exchange/current/overview?league=Hardcore%20Covens&type=Currency"]);
+    ask("exchange", "Currency").unwrap();
+    assert_eq!(site.asked().len(), 1, "the next tool has the same page");
+    site.answers(|_| Response { status: 404, ..Default::default() });
+    assert_eq!(ask("stash", "Scarab"), Ok(json!({ "none": true })));
+    site.answers(|_| Response { status: 500, ..Default::default() });
+    assert_eq!(ask("stash", "Scarab"), Err("poe.ninja answered 500".into()));
+
+    site.answers(|_| refused("1"));
+    assert_eq!(ask("stash", "UniqueArmour"), Ok(json!({ "wait": 60_000.0 })));
+    // Nobody asks now, whatever it is about; what is kept is still there.
+    let n = site.asked().len();
+    let h = History::new(&client, &dir.0);
+    assert_eq!(h.paused_for(), 60_000.0);
+    let item = NinjaItem { league: "Covens".into(), kind: "UniqueArmour".into(), id: "a".into(), poe2: false };
+    assert!(h.league_prices(item.clone()).wait().is_err() && ask("stash", "UniqueFlask").unwrap()["wait"].is_number());
+    assert!(ask("exchange", "Currency").unwrap()["page"].is_object());
+    assert_eq!(site.asked().len(), n);
+    // Said again: twice as long. An answer ends it.
+    clock.forward(61_000);
+    assert_eq!(h.league_prices(item).wait(), Err("poe.ninja answered 429".into()));
+    assert_eq!(h.paused_for(), 120_000.0);
+    clock.forward(121_000);
+    site.answers(|_| ok(json!({ "lines": [] })));
+    ask("stash", "UniqueFlask").unwrap();
+    site.answers(|_| refused("1"));
+    assert_eq!(ask("stash", "UniqueMap"), Ok(json!({ "wait": 60_000.0 })));
 }

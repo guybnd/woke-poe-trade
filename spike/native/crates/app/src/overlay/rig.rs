@@ -11,14 +11,14 @@ const PLACES: [HitArea; 3] = [
     HitArea { id: 2, rect: Rect { x: 100, y: 350, w: 200, h: 100 }, takes: false },
     HitArea { id: 3, rect: Rect { x: 100, y: 500, w: 200, h: 100 }, takes: true },
 ];
-pub(super) struct Rig { up: bool, typing: bool, places: [HitArea; 3], /** Dragging the first one takes it along: from where, and it was where. */ drag: Option<((i32, i32), Rect)>, moves: bool, /** What a click on the first one types in the chat. */ says: Option<String> }
+pub(super) struct Rig { up: bool, pub(super) typing: bool, places: [HitArea; 3], /** Dragging the first one takes it along: from where, and it was where. */ drag: Option<((i32, i32), Rect)>, moves: bool, /** What a click on the first one types in the chat. */ says: Option<String>, /** The next item takes so many ms. */ slow: u64 }
 
 fn tell(line: String) { println!("rig {line}"); }
 
 /// Its lines, from a thread of their own.
 pub(super) fn listen() -> mpsc::UnboundedReceiver<String> {
     let (tx, rx) = mpsc::unbounded();
-    std::thread::spawn(move || for line in std::io::stdin().lines() {
+    woke_base::spawn("rig", move || for line in std::io::stdin().lines() {
         let Ok(line) = line else { return };
         if tx.unbounded_send(line).is_err() { return }
     });
@@ -26,9 +26,12 @@ pub(super) fn listen() -> mpsc::UnboundedReceiver<String> {
 }
 
 impl Overlay {
+    /// An item whose window hangs the overlay as it is made, once.
+    pub(super) fn rig_hangs(&mut self) { if let Some(ms) = self.rig.as_mut().map(|r| std::mem::take(&mut r.slow)).filter(|ms| *ms > 0) { std::thread::sleep(Duration::from_millis(ms)) } }
     pub(super) fn rig_up(&self) -> bool { self.rig.as_ref().is_some_and(|r| r.up) }
-    pub(super) fn rig_told(&mut self, line: &str, cx: &mut Context<Self>) {
+    pub(super) fn rig_told(&mut self, line: &str, window: &mut Window, cx: &mut Context<Self>) {
         let (word, rest) = line.trim_end().split_once(' ').unwrap_or((line.trim_end(), ""));
+        if word == "rounds" { return self.rig_rounds(rest.split(' ').filter_map(|n| n.parse().ok()).collect(), window, cx) }
         match (word, rest) {
             ("areas", on) => {
                 let up = on == "on";
@@ -38,6 +41,7 @@ impl Overlay {
             }
             // This thread draws the window and answers Windows for it: now it doesn't.
             ("hang", ms) => { tell("hangs".into()); std::thread::sleep(Duration::from_millis(ms.parse().unwrap_or(3000))) }
+            ("slow", ms) => if let Some(r) = &mut self.rig { r.slow = ms.parse().unwrap_or(0) },
             ("restore", on) => platform::send(Cmd::RestoreClipboard(on == "on")),
             ("stash", text) => { platform::page_asked(&Said::StashSearch(text.into())); }
             ("chat", text) => { platform::page_asked(&Said::Chat { text: text.into(), at_once: true, id: None, version: None }); }
@@ -46,14 +50,59 @@ impl Overlay {
             ("says", text) => if let Some(r) = &mut self.rig { r.says = Some(text.into()) },
             ("moves", _) => if let Some(r) = &mut self.rig { r.moves = true },
             // As a click on a window of the app's does, and as if Windows then kept the front from it.
-            ("open", _) => platform::send(Cmd::OpenOverlay),
-            ("refuse", on) => platform::REFUSES.store(on == "on", std::sync::atomic::Ordering::Relaxed),
+            ("open", _) => platform::open_overlay_now(),
+            ("refuse", on) => {
+                platform::REFUSES.store(on == "on", std::sync::atomic::Ordering::Relaxed);
+                platform::REFUSES_PLAIN.store(on == "plain", std::sync::atomic::Ordering::Relaxed);
+            }
+            ("own", _) => {
+                let of = |n: &std::sync::atomic::AtomicU32| n.load(std::sync::atomic::Ordering::SeqCst);
+                tell(format!("the own key counted {} {} times", of(&platform::OWN_COUNT), of(&platform::OWN_OPENS)))
+            },
             ("keys", on) => platform::send(Cmd::LogKeys(on == "on")),
             ("hide", _) => self.hide_all(!self.hidden, cx),
             _ => {}
         }
         tell(format!("did {line}: open={} active={} pinned={} hidden={}", self.open.is_some(), self.active, self.pinned, self.hidden));
         cx.notify();
+    }
+    /// "rounds 1 3 10": all that is drawn here opened and shut, and after so many rounds what the
+    /// app holds, with everything shut and its spare parts given back. A tool of the browser's isn't in it.
+    fn rig_rounds(&mut self, told: Vec<u32>, window: &mut Window, cx: &mut Context<Self>) {
+        let items: Vec<String> = [include_str!("../warm-poe1.txt"), include_str!("../warm-poe2.txt")].into_iter().skip(usize::from(self.game == Game::Poe2)).take(1).map(|t| t.replace('\r', "")).collect();
+        cx.spawn_in(window, async move |this, cx| {
+            let wait = async |cx: &mut gpui::AsyncWindowContext, ms| cx.background_executor().timer(Duration::from_millis(ms)).await;
+            let weigh = async |this: &gpui::WeakEntity<Self>, n: u32, cx: &mut gpui::AsyncWindowContext| {
+                // The loot filter's build goes 20 s after its window, and what was drawn with it.
+                wait(cx, 25_000).await;
+                let _ = this.update(cx, |this, cx| this.give_back(cx));
+                wait(cx, 3000).await;
+                let line = cx.background_spawn(async { crate::memory::line() }).await;
+                tell(format!("round {n}: {line}"));
+            };
+            weigh(&this, 0, cx).await;
+            for n in 1..=told.iter().copied().max().unwrap_or(0) {
+                let _ = this.update(cx, |_, _| platform::open_overlay_now());
+                wait(cx, 400).await;
+                let seen = this.update_in(cx, |this, w, cx| { this.dock.update(cx, |d, cx| d.show(woke_dock::Popup::Launcher, point(px(300.), px(100.)), w, cx)); this.active }).unwrap_or(false);
+                wait(cx, 700).await;
+                for text in &items {
+                    let _ = this.update_in(cx, |this, w, cx| { this.dock.update(cx, |d, cx| d.close_popup(cx)); this.check(text, (900, 400), true, Instant::now(), w, cx) });
+                    wait(cx, 1500).await;
+                    let _ = this.update_in(cx, |this, _, cx| this.close(cx));
+                    wait(cx, 300).await;
+                }
+                let _ = this.update_in(cx, |this, w, cx| this.open_loot_at(None, w, cx));
+                wait(cx, 2500).await;
+                let up = this.update_in(cx, |this, _, cx| { let up = this.loot_up.is_some(); this.shut_loot(cx); up }).unwrap_or(false);
+                wait(cx, 300).await;
+                let _ = this.update_in(cx, |this, _, cx| this.shut(cx));
+                wait(cx, 400).await;
+                tell(format!("round {n} done: overlay {seen}, loot filter {up}"));
+                if told.contains(&n) { weigh(&this, n, cx).await }
+            }
+            tell("rounds done".into());
+        }).detach();
     }
     pub(super) fn rig_heard(&mut self, e: &Event) {
         let Some(r) = &mut self.rig else { return };
@@ -120,4 +169,4 @@ impl Overlay {
 }
 /// In real pixels from the window's top left, as the places are.
 fn real_at(p: Point<Pixels>, w: &Window) -> (i32, i32) { let k = w.scale_factor(); ((f32::from(p.x) * k).round() as i32, (f32::from(p.y) * k).round() as i32) }
-pub(super) fn new() -> Rig { Rig { up: false, typing: false, places: PLACES, drag: None, moves: false, says: None } }
+pub(super) fn new() -> Rig { Rig { up: false, typing: false, places: PLACES, drag: None, moves: false, says: None, slow: 0 } }

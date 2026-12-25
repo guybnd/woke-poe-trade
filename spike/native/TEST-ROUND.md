@@ -14,6 +14,16 @@ What comes out goes in PROVEN.md: build, game, result, one line each. A failure 
 
 ## 1. By itself on the laptop (no one needed)
 
+The test script does most of it: `node tools/test/run.mjs` plays every part in both games, about two hours, and `--failed` plays again what didn't pass. WINDOWS-LIST.md says what each part shows and what is left for a person. The rows below are what has to be true at the end of it, with the means for those that no part covers.
+
+First, on any new build, what has never passed on Windows or last failed there: 40 minutes tell most of what a two hour round would. On 25 December, 09:40 in Brisbane, 32 of the 197 parts that are written hadn't run yet:
+
+```
+node tools/test/run.mjs --only all-tools-over-tools,price-alert,app-log,performance-page,essence-scan/settings-words,picking-a-new-hotkey,price-check-pinned,tool-hotkeys/switched-off,map-and-item-strips/one-set,look-settings,look-settings/motion,tips-and-tours,game-choice,own-window-title,ready-note,second-start,fullscreen-warning,crash-reports,app-notices,reminders,other-tool-windows,regex-and-search-tools,save-from-poe-re,path-of-building-files,market,tool-data,other-tool-windows/campaign,alert-live-search,poe-1-tool-windows,stacked-decks,filter-level-keys/quickly,screenshots
+```
+
+Seven on the list have no part yet: `start-with-windows`, `installer`, `updates`, `previous-version`, `app-log/other-program`, `your-build-in-the-filter/tests`, `notes-over-the-game/several`. Those are done by hand, or by the installer's own test (`native-spike-installer`).
+
 | Part | How | Passes when |
 |---|---|---|
 | Windows tests | `cargo test --release` for app, web, signin, screen, capture, setup | all pass |
@@ -46,23 +56,19 @@ On the same laptop, nothing else running, both apps in the same state, animation
 | Memory after the long session | less than today's app, and no more than after opening every window once |
 | The game's own frames with the overlay idle, and with a card up | no difference to today's app |
 
-Where memory stood on 24 December, private MB, one run each, browser windows without the graphics card:
+Memory on `a30eb9b14`, the laptop, 25 December, private MB, one run each. It is under today's app everywhere:
 
-| | After launch | Every window opened once | Map mods open |
-|---|---|---|---|
-| PoE 1, native | 243 | 382 | not measured |
-| PoE 1, today's app | 234 | 391 | not measured |
-| PoE 2, native | 256 | 402 | 406 |
-| PoE 2, today's app | 246 | 280 | not measured |
+| | PoE 1, native | PoE 1, today's app | PoE 2, native | PoE 2, today's app |
+|---|---|---|---|---|
+| 75 s after launch | 183 | 233 | 172 | 251 |
+| Map mods open 15 s, after all others | 346 | 362 | 240 | 295 |
+| The same after 95 s, the sites in the tools ended | 284 | | 238 | |
+| 75 s after every window was opened and closed | 256 | 355 | 231 | 288 |
+| 2.5 minutes after that | 228 | 350 | 212 | 288 |
 
-That was before the parts were joined. The joined build of 24 December (28d0be06d), PoE 2, one run:
+Still to see: whether it grows when all windows are opened and closed 3 and 10 times, and the long session. A build with a tool's window drawn natively is measured again: that window's part of the page isn't loaded any more, but the app itself holds more.
 
-| | All | The app | Page | Browser | Graphics | Network | Storage, crash |
-|---|---|---|---|---|---|---|---|
-| 75 s after launch | 223 | 84 | 59 | 34 | 24 | 12 | 10 |
-| 75 s after 11 windows were opened and closed | 295 | 119 | 92 | 36 | 24 | 13 | 10 |
-
-The bar there is 246 and 280, so 15 MB must go after use. PoE 1's bar is 234 and 391; it isn't measured in this build. The page and the app are what grows; the browser's other processes are the same ones today's app has.
+Processor use with nothing open is over the bar on the last build it was measured on: 203 ms in a minute in PoE 1 (today's app 78) and 406 in PoE 2 (31), 60 to 120 s after the start. The looks at the game's log and at who is in front share one waking since then, and what the start leaves in the page goes at once: `--only idle-cost`, six minutes a game. Between 60 and 90 s after the start the browser's own process works for half a second, once.
 
 ### What has been tried and found
 
@@ -71,7 +77,15 @@ The bar there is 246 and 280, so 15 MB must go after use. PoE 1's bar is 234 and
 - **Item data, price lists, window art and fonts** aren't it in the app: on Linux, with a check of 17 kinds of items opened and closed, everything Rust holds for the price check is 15 MB for both games together, and it doesn't grow. So most of the 84 belongs to the graphics driver, Windows' fonts and the browser's part inside our process.
 - **The script engine's switches** (`--optimize-for-size`, `--max-semi-space-size=1`) save 10 to 15 MB while tools are in use and next to nothing after.
 
-### What the build does now, 30 s after the last tool closed
+### What the build does now, while tools are in use
+
+- The page collects its garbage 3 s after the last tool closed with the overlay still up, and 10 s after one closed beside another (`tidy_soon` in `crates/app/src/tools.rs`). On Linux, PoE 1, every tool opened once: 116 MB with Map mods open, not 160.
+
+### And a minute after the last tool closed
+
+- A new page takes the old one's place, in a browser of its own, once the old one holds 25 MB more than at its start (`weigh` in `crates/app/src/tools.rs`), with the overlay shut. Not while a live search runs, a text is half typed, or something is being saved (`crates/pages/src/holds.js`). `WOKE_FRESH=0` turns it off. On the laptop, PoE 1, 2.5 minutes after closing: 310 MB, not 428; today's app holds 350. The log says "tools: a new page takes this one's place", or what the page still holds.
+
+### And 30 s after it
 
 - The page and the browser drop their pictures and garbage (`lean` in `crates/web/src/window.rs`). `WOKE_WEB_LEAN=""` turns it off, `pressure` or `collect` picks one.
 - The app gives back the free parts of its heaps and asks the graphics driver for its spare memory (`let_go` in `crates/app/src/memory.rs`). `WOKE_LET_GO=0` turns it off.
@@ -82,15 +96,18 @@ Time the next price check and the next tool opened after it, with and without: n
 
 Each run as in section 1, in both games:
 
-1. `WOKE_MEMORY=5` writes the memory line into the log every 5 s. Beside the "tools:" lines it shows which window takes what, and what comes back.
+1. `WOKE_MEMORY=5` writes the memory line into the log every 5 s, and one "memory at …" line after each step of the start: what a step costs is the difference from the line before it. Beside the "tools:" lines it shows which window takes what, and what comes back.
 2. A build that says who holds the memory in the app itself: `cargo build -p woke-app --features heap` (not `--release`: it needs the symbols). Each "memory" line then names a file `heap-….txt` in the app's own folder: the largest holders with the calls that led to them. "in Rust's hands" in the line against "heaps" is what belongs to the driver, fonts and the browser's part.
-3. `WOKE_ONE_DRIVER_THREAD=1` starts the graphics driver without its own threads: does the app start lower, and does a price check stay as fast?
-4. Fewer browser processes: `set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --in-process-gpu --enable-features=NetworkServiceInProcess2`. The graphics and network parts (24 and 12 MB) then live in the browser's own process. On Linux, with our page, the whole browser goes from 151 to 141 MB after launch and from 204 to 192 after tools. Watch: does the memory line show both gone, does everything still open and draw, does the sign-in page load, is the first tool as fast? If one of the two spoils something, try the other alone.
+3. The graphics driver now starts without its own threads. `WOKE_ONE_DRIVER_THREAD=0` gives them back: is a price check any faster with them?
+4. The graphics and network parts live in the browser's own process now (`NO_CARD` in `crates/web/src/loader.rs`): on the laptop, PoE 1, 218 MB after launch, not 238, and 423 with Map mods open, not 446. `set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer` gives them back their own. Watch with them in one: a site inside a tool, the sign-in, a site that fails to load.
+   A site inside a tool ends a minute after its tool closed (10 when it was clicked on, 5 while the tool stays open with the overlay away), and opens again at the same address and place (`is_over` in `crates/pages/src/sites.rs`).
 5. The page itself, a minute after the last window closed:
 
 ```
-set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --remote-debugging-port=9333
-node perf/live-memory.mjs collect save=poe2.json      (in testing; without collect first)
+set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --in-process-gpu --enable-features=NetworkServiceInProcess2 --disable-breakpad --remote-debugging-port=9333
+node perf/live-memory.mjs steps                        (in testing; what collecting and a memory shortage give back)
+node perf/live-memory.mjs collect save=poe2.json
+node perf/heap-holders.mjs > holders-poe2.txt          (what the page's scripts hold, by name; no text of the player's in it)
 ```
 
 It lists every browser process with its largest parts: `cc` and `skia` are drawn pictures, `v8` the scripts, `malloc` and `partition_alloc` the page itself, `web_cache` loaded pictures.

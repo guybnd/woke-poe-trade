@@ -143,7 +143,7 @@ import type { CampaignGame } from './campaign-game'
 import { activeGame, gameProfile } from '../game'
 import { followChar, setFollowChar } from './follow-char'
 import { configTaken } from '../shared/apply-config'
-import { fillDefaults } from '../shared/fill-defaults'
+import { fillDefaults, showNew } from '../shared/fill-defaults'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
 import {
@@ -167,7 +167,7 @@ const fill = () => {
   migrateCampaign(props.config)
 }
 fill()
-if (isNew) wm.show(props.config.wmId)
+if (isNew) showNew(wm, props.config)
 watch(configTaken, fill, { flush: 'sync' })
 hideWhilePlaying(props.config)
 placeRunTimer()
@@ -344,7 +344,7 @@ function openRuns (target: 'splits' | 'history') {
   const w = timerWidget.value
   if (!w) return
   w.expanded = true
-  requestGoto(w.wmId, target)
+  requestGoto(w, target)
   if (expanded.value) dockRef.value?.togglePin()
   showWithOverlay(wm, w.wmId)
 }

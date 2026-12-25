@@ -44,6 +44,26 @@ nothing that types is named. Connected in `app/src/platform.rs` (`key_for_log`),
 where the line is made. Notes the app shows may quote a chat line, so the log
 only says that there was one.
 
+## A window that hangs (`answers`)
+
+The overlay's thread may be stuck, and so may another program. The player's keys and clicks go to the game
+all the same. The rules are here, with a made-up PC in the tests; `app/platform` does what they say.
+
+- **The front.** A key that opens something asks the overlay's thread first. Only its answer brings the
+  overlay to the front, lets it take the mouse and switches the game's hotkeys off. After 0.7 s it is too
+  late: the key is dropped with a line in the log, and a note once the overlay is back. What the overlay's
+  thread asks for itself carries how often it had heard of the game getting everything back (`times`): what
+  it began before the last time comes to nothing.
+- **Stuck while it is open.** It is asked every 220 ms while it has the keyboard or the mouse, and at no
+  other time. No answer for 1 s, and four looks long: the game gets everything back, as by the rescue key.
+  The longest step that was measured, a tool's first showing, is 0.5 s.
+- **The clicks.** A window that hangs keeps them, whatever another thread asks of it. So it is taken off the
+  screen by Windows' own drawing (cloaked) until it answers, and its places on the dock are the game's.
+- **What was copied.** Windows waits for a program that only promised its text. It is asked for 50 ms at most
+  before the clipboard is opened to read. One that answers then and hangs in the very moment of the reading
+  still holds the clipboard open here: Windows has no way to ask with a time limit. One that is silent for 0.25 s is given up: what it had can't be put
+  back, and a chat key types.
+
 ## To try on Windows: Settings as a whole
 
 Set `WOKE_TEST_HOME` too, to a made-up user's folder with `Documents` and

@@ -1,11 +1,11 @@
-//! Data files some items need, each read once off the window's thread.
-use super::item_tip::data_file;
+//! Data files some items need, each read off the window's thread, once for the data in use.
 use super::patch_marks::Patches;
+use super::tables::Table;
 use gpui::{AppContext as _, Context};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::Arc;
 use woke_net::prices::cards::{CardDrops, CardText};
 use woke_net::prices::imbue::{ImbuedStore, SoulData};
 use woke_net::prices::special::VisceraTable;
@@ -23,15 +23,15 @@ pub(crate) struct GemText { pub tags: Vec<String>, pub text: Option<String> }
 #[serde(default)]
 pub(crate) struct Poe2Texts { pub gems: HashMap<String, GemText>, pub stackables: HashMap<String, Stackable> }
 
-pub(crate) struct Lazy<T: 'static> { path: &'static str, read: OnceLock<Option<T>> }
+pub(crate) struct Lazy<T: 'static> { path: &'static str, table: Table<T> }
 impl<T: DeserializeOwned + Send + Sync> Lazy<T> {
-    pub(crate) const fn of(path: &'static str) -> Lazy<T> { Lazy { path, read: OnceLock::new() } }
-    pub fn get(&self) -> Option<&T> { self.read.get()?.as_ref() }
+    pub(crate) const fn of(path: &'static str) -> Lazy<T> { Lazy { path, table: Table::new() } }
+    pub fn get(&self) -> Option<Arc<T>> { self.table.get() }
     /// Reads it here if it wasn't: off the window's thread.
-    pub fn read(&self) -> Option<&T> { self.read.get_or_init(|| serde_json::from_str(&data_file(self.path)?).ok()).as_ref() }
+    pub fn read(&self) -> Option<Arc<T>> { self.table.get_or_read(|root| serde_json::from_slice(&std::fs::read(root.join("data").join(self.path)).ok()?).ok()) }
     /// Reads it if it wasn't, and calls `then` once it's there.
     pub fn want<E: 'static>(&'static self, cx: &mut Context<E>, then: impl FnOnce(&mut E, &mut Context<E>) + 'static) {
-        if self.read.get().is_some() { return then_now(cx, then) }
+        if self.table.is_settled() { return then_now(cx, then) }
         let done = cx.background_spawn(async move { self.read(); });
         cx.spawn(async move |this, cx| {
             done.await;
@@ -49,6 +49,8 @@ pub(crate) static DROPS: Lazy<CardDrops> = Lazy::of("card-drops.json");
 /// What each card's full set gives (it holds other items' texts too).
 pub(crate) static CARDS: Lazy<HashMap<String, CardText>> = Lazy::of("tips/items.json");
 pub(crate) static PATCHES: Lazy<Patches> = Lazy::of("league/patches.json");
+/// Pictures of items the game's data has none of, from poe.ninja: by its word for what they are, then by name. PoE 1's.
+pub(crate) static NINJA_ART: Lazy<HashMap<String, HashMap<String, String>>> = Lazy::of("league/ninja-icons.json");
 /// PoE 2's stackables and gems, by name.
 pub(crate) static POE2_TEXTS: Lazy<Poe2Texts> = Lazy::of("poe2/item-text.json");
 pub(crate) static SOUL_CORES: Lazy<SoulData> = Lazy::of("soul-cores.json");

@@ -2,7 +2,7 @@
 //! skill, a gem in a list. Its text, what its versions sell for, where to get it
 //! and poe.ninja's price. The page's gem-tip-extras.ts and gem-drops.ts.
 use super::text::*;
-use super::{Block, Head, ItemTip, Look, MIN, data_file, gem, keywords};
+use super::{Block, Head, ItemTip, Look, MIN, data_records, gem, keywords};
 use crate::Market;
 use crate::ties::Ties;
 use woke_net::prices::variable::is_variable;
@@ -11,8 +11,10 @@ use gpui::{AnyView, App, Div, Rgba, Window, div, prelude::*, px};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
-use std::sync::OnceLock;
-use woke_net::prices::book::Row;
+use crate::tables::Table;
+use woke_base::text::finished;
+use woke_core::data::Records;
+use woke_net::prices::book::{Query, Row};
 use woke_net::prices::trust::{category_of_ns, held_price};
 use woke_net::prices::units::{PriceUnit, Rates, bulk_per_divine, format_amount};
 use woke_net::table::tip::TipItem;
@@ -50,20 +52,18 @@ struct Gem { c: String, t: Vec<String>, d: Option<String>, cm: Option<f64>, ct: 
 #[derive(Deserialize)]
 struct Source { s: Vec<(u32, String, Option<String>, String, serde_json::Value)> }
 
-struct Texts { gems: HashMap<String, Gem>, sources: HashMap<String, Source> }
-static TEXTS: OnceLock<Texts> = OnceLock::new();
+struct Texts { gems: Records, sources: HashMap<String, Source> }
+static TEXTS: Table<Texts> = Table::new();
 
 /// Reads the gems' files, off the window's thread.
 pub(crate) fn read(poe2: bool) {
-    // Read now they'd be kept as empty.
-    if super::data_root().is_none() { return }
     if poe2 { gem::texts(); return }
-    TEXTS.get_or_init(|| Texts {
-        gems: data_file("tips/gems.json").and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default(),
-        sources: serde_json::from_str(include_str!("../../../../../renderer/src/web/woke/pob-builds/gem-sources.json")).unwrap_or_default(),
-    });
+    TEXTS.get_or_read(|root| Some(Texts {
+        gems: data_records(root, "tips/gems.json", None)?,
+        sources: serde_json::from_str(woke_net::related::tips::GEM_SOURCES).unwrap_or_default(),
+    }));
 }
-pub(crate) fn is_read(poe2: bool) -> bool { if poe2 { gem::is_read() } else { TEXTS.get().is_some() } }
+pub(crate) fn is_read(poe2: bool) -> bool { if poe2 { gem::is_read() } else { TEXTS.is_settled() } }
 
 /// Where its prices come from.
 #[derive(Clone)]
@@ -87,15 +87,15 @@ pub(crate) enum Priced {
 impl Priced {
     /// Which of its kinds the price is of.
     pub fn kind(&self) -> Option<&str> { match self { Priced::One(s) => s.row.variant.as_deref(), _ => None } }
-    pub fn of(t: &Ties, ns: &'static str, name: &str, poe2: bool) -> Option<Priced> {
+    pub fn of(t: &Ties, ns: &'static str, name: &str, variant: Option<&str>, poe2: bool) -> Option<Priced> {
         let shop = Shop::now(t)?;
-        if ns == "UNIQUE" && is_variable(name, poe2) {
+        if variant.is_none() && ns == "UNIQUE" && is_variable(name, poe2) {
             let rates = shop.market.prices.book().rates(shop.unit);
-            let unid = t.sources.as_ref().and_then(|s| s.unid.get(&shop.league, name)).and_then(|q| q.chaos);
+            let unid = t.sources.as_ref().and_then(|s| s.unid.get(&shop.league, s.league_start, name)).and_then(|q| q.chaos);
             return Some(unid.map_or(Priced::Varies, |c| Priced::Unid(rates.unit_price(c), poe2)));
         }
         let book = shop.market.prices.book();
-        let row = book.by_name(ns, name)?;
+        let row = match variant { Some(_) => book.find(&Query::new(ns, name, variant))?.row, None => book.by_name(ns, name)? };
         let rates = book.rates(shop.unit);
         let held = held_price(&row, book.feed_days(), category_of_ns(ns), poe2).map(|h| h.text(&rates));
         Some(Priced::One(Strip { rates, row, held, poe2 }))
@@ -196,7 +196,7 @@ fn source(name: &str, table: &HashMap<String, Source>) -> Option<String> {
 /// A PoE 1 gem at level 1, or as `of` is, as the game's tooltip groups it, then its versions and where to get it.
 fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Prices>) -> Option<Vec<Vec<Vec<Span>>>> {
     let texts = TEXTS.get()?;
-    let g = texts.gems.get(name)?;
+    let g: Gem = texts.gems.get(name)?;
     let (level, quality, corrupted) = of.map_or((1, 0, false), |v| version(&v.key));
     // Above what the data holds (a corrupted 23): the highest it has.
     let row = g.lv.range(..=level).next_back().or(g.lv.iter().next())?.1;
@@ -215,15 +215,15 @@ fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Price
         if g.t.is_empty() { vec![] } else { vec![words(&g.t.join(", "), NORMAL)] },
         figures,
         if needs.is_empty() { vec![] } else { vec![[words("Requires ", look.label), vec![span(needs.join(", "), LINE_FACE, look.value)]].concat()] },
-        g.d.iter().map(|d| words(d, GEM)).collect(),
-        g.st.iter().chain(&row.x).cloned().chain(g.q.iter().filter(|_| quality > 0).map(|q| q.at(quality))).map(|l| words(&l, MAGIC)).collect(),
+        g.d.iter().filter_map(|d| finished(d)).map(|d| words(d, GEM)).collect(),
+        g.st.iter().chain(&row.x).cloned().chain(g.q.iter().filter(|_| quality > 0).map(|q| q.at(quality))).filter_map(|l| Some(words(finished(&l)?, MAGIC))).collect(),
         if corrupted { vec![words("Corrupted", MOD_CORRUPTED)] } else { vec![] },
     ];
     if let Some(p) = prices {
         sections.push(versions(p).into_iter().map(|l| l.into_iter().map(|(t, price)| span(t, LINE_FACE, if price { look.value } else { look.label })).collect()).collect());
     }
     sections.extend(source(name, &texts.sources).map(|t| vec![words(&t, DIM)]));
-    sections.extend(of.map(|v| vec![words(v.note, DIM)]));
+    sections.extend(of.filter(|v| !v.note.is_empty()).map(|v| vec![words(v.note, DIM)]));
     sections.retain(|s| !s.is_empty());
     Some(sections)
 }
@@ -238,7 +238,7 @@ pub(crate) fn gem_by_name(name: &str, poe2: bool, of: Option<&Version>, shop: Op
         view.sell(prices.and_then(|p| Strip::of(p, true)));
         return Some(cx.new(|_| view).into());
     }
-    let edge = match TEXTS.get()?.gems.get(name)?.c.as_str() { "r" => 0xea6f5f, "g" => 0x72cf64, "b" => 0x7fa8f2, _ => 0xe6e2d8 };
+    let edge = match TEXTS.get()?.gems.get::<Gem>(name)?.c.as_str() { "r" => 0xea6f5f, "g" => 0x72cf64, "b" => 0x7fa8f2, _ => 0xe6e2d8 };
     let look = Look { frame: "gem", name: c(edge), edge, ..Look::new(false, "NORMAL") };
     let sections = sections(name, &look, of, prices.as_ref())?;
     let blocks: Vec<Block> = sections.iter()
@@ -338,6 +338,19 @@ mod tests {
         // An aura has no cost, but attributes to meet.
         let aura = text("Determination", None);
         assert!(aura.contains(&"Requires Level 24, 58 Str".into()), "{aura:?}");
+    }
+
+    /// The game's mark for unfinished text isn't for players; the effect is real.
+    #[test]
+    fn no_line_is_marked_unfinished() {
+        let wall = text("Frost Wall of Encroachment", None);
+        assert!(wall.contains(&"Deals 10% more Damage per active wall".into()), "{wall:?}");
+        assert!(!wall.iter().any(|l| l.contains("DNT")), "{wall:?}");
+        for two in [false, true] {
+            let kw = keywords(two);
+            assert!(!kw.means().any(|m| m.contains("DNT")));
+        }
+        assert!(keywords(true).means().any(|m| m.starts_with("Hits with Parry Heavily Stun")));
     }
 
     #[test]

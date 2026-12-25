@@ -1,15 +1,15 @@
 # Settings › Look on the native windows
 
-Today's page keeps the settings and stays the only place to change them. Its
-shim tells the app every value at its start and on each change (`Said::Look`);
-the app keeps the last ones in `looks.json` and calls `look::set`. Every open
-window is drawn anew.
+The app keeps the settings, in `looks.json` (`woke_setup::looks`), and calls
+`look::set`; every open window is drawn anew. Settings › Look changes them
+here. Today's page still draws some windows: it's told each change, and can
+make some itself (`Said::Look`), of which only what it changed counts.
 
 | Setting | Native |
 |---|---|
 | UI size, Panel size, Price check window size | `look::window(zoom, view)`: the view is drawn that many times as big and never knows |
 | Text size | every text, by the drawing library. Boxes with a height of their own use `look::tall(24.)` |
-| Panel opacity, solid under the mouse | the grounds named in `SURFACES`. The stone art stays, as today |
+| Panel opacity, solid under the mouse | the grounds named in `SURFACES`, and the stone under a window (`art::floor`). What opens over a window stays solid: `widgets::on_sheet` with the game's frame, or `theme::POPUP` as its ground |
 | Window art, for each game | `look::art(poe2)`; a pick in the price check or the dock shows at once and is told to the page |
 | Row density | `look::row_height()` |
 | Dock colours | `look::frame(zoom, view)`: the dock's colours are changed for the player's as it's drawn |

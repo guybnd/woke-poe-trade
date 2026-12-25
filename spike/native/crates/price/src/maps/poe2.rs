@@ -26,11 +26,33 @@ re! {
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct Family { pub lines: Vec<String>, pub kind: String }
+pub struct Family {
+    pub lines: Vec<String>,
+    /// "P" or "S".
+    pub kind: String,
+    /// "waystone" or "desecrated".
+    #[serde(default)] pub source: String,
+    /// What it adds to the waystone, in %, in the file's order: "rarity", "pack", "waystones", "magicRare", "effect".
+    #[serde(default)] pub rewards: serde_json::Map<String, serde_json::Value>,
+    /// Each tier's rolls, the weakest first: least and most of every number.
+    #[serde(default)] pub tiers: Vec<Vec<(f64, f64)>>,
+    /// A tablet mod's own name.
+    #[serde(default)] pub name: String,
+    #[serde(default)] pub rolls: Vec<(f64, f64)>,
+    /// The tablets it is on; none: on all.
+    #[serde(default)] pub tablets: Option<Vec<String>>,
+}
+impl Family {
+    /// What its rating is saved under.
+    pub fn key(&self) -> &str { &self.lines[0] }
+    pub fn prefix(&self) -> bool { self.kind == "P" }
+    pub fn desecrated(&self) -> bool { self.source == "desecrated" }
+    pub fn reward(&self, key: &str) -> Option<f64> { self.rewards.get(key)?.as_f64() }
+}
 #[derive(Deserialize)]
 struct WaystoneFile { waystone: Vec<Family>, tablet: Vec<Family> }
 /// One item kind's mods, by their lines.
-pub struct Families { mods: Vec<Family>, by_line: HashMap<String, usize> }
+pub struct Families { pub mods: Vec<Family>, by_line: HashMap<String, usize> }
 impl Families {
     fn new(mods: Vec<Family>) -> Families {
         let mut by_line = HashMap::new();
@@ -41,12 +63,15 @@ impl Families {
     }
 }
 /// `poe2/waystone-mods.json`.
-pub struct WaystoneMods { waystone: Families, tablet: Families }
+pub struct WaystoneMods { pub waystone: Families, pub tablet: Families }
 impl WaystoneMods {
     pub fn read(json: &[u8]) -> Result<WaystoneMods, serde_json::Error> {
         let f: WaystoneFile = serde_json::from_slice(json)?;
         Ok(WaystoneMods { waystone: Families::new(f.waystone), tablet: Families::new(f.tablet) })
     }
+    /// Every waystone mod with this line, as the data writes it: a line can be in a
+    /// mod of its own and in one of several lines.
+    pub fn with_line<'a, 'b>(&'a self, line: &'b str) -> impl Iterator<Item = &'a Family> + use<'a, 'b> { self.waystone.mods.iter().filter(move |f| f.lines.iter().any(|l| l == line)) }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,13 +82,16 @@ impl Tab {
         let class = CLASS.captures(text)?.get(1)?.as_str().trim().to_owned();
         if class == "Waystones" { Some(Tab::Waystone) } else { TABLET.is_match(&class).then_some(Tab::Tablet) }
     }
+    pub fn ratings(self, set: &Poe2) -> &Ratings {
+        match self { Tab::Waystone => &set.waystone.ratings, Tab::Tablet => &set.tablet.ratings, Tab::Expedition => &set.expedition.ratings }
+    }
     pub fn ratings_mut(self, set: &mut Poe2) -> &mut Ratings {
         match self { Tab::Waystone => &mut set.waystone.ratings, Tab::Tablet => &mut set.tablet.ratings, Tab::Expedition => &mut set.expedition.ratings }
     }
 }
 
 /// A copied line as the data writes it: every number "#".
-fn template(line: &str) -> String {
+pub fn template(line: &str) -> String {
     let t = UNSCALABLE.replace(line, "");
     let t = TAGGED.replace(&t, "");
     let t = RANGE.replace_all(&t, "$1");
@@ -121,15 +149,24 @@ pub struct Facts {
     pub note: Option<&'static str>,
 }
 
-pub fn waystone(text: &str, data: &WaystoneMods, set: &MapMods) -> Option<Facts> {
-    let tab = Tab::of(text).filter(|_| set.strip_on_price_check)?;
+/// A copied waystone or tablet, all of it.
+#[derive(Debug, Clone)]
+pub struct Read<'a> {
+    pub tab: Tab,
+    /// Each line of a mod, or its lines, with what it is.
+    pub mods: Vec<(String, Option<&'a Family>, Rating)>,
+    pub unidentified: bool,
+    pub verdict: Verdict,
+    pub headline: String,
+    pub side: Side,
+}
+pub fn read<'a>(text: &str, data: &'a WaystoneMods, set: &Poe2) -> Option<Read<'a>> {
+    let tab = Tab::of(text)?;
     let text = text.replace('\r', "");
-    let (families, ratings, head) = match tab {
-        Tab::Waystone => (&data.waystone, &set.poe2.waystone.ratings, "Waystone mod"),
-        _ => (&data.tablet, &set.poe2.tablet.ratings, "Tablet mod"),
-    };
+    let ratings = tab.ratings(set);
+    let families = if tab == Tab::Waystone { &data.waystone } else { &data.tablet };
     let mods: Vec<(String, Option<&Family>, Rating)> = match_mods(&mod_lines(&text), families).into_iter()
-        .map(|(line, m)| { let r = m.and_then(|m| ratings.get(&m.lines[0])).unwrap_or_default(); (line, m, r) }).collect();
+        .map(|(line, m)| { let r = m.and_then(|m| ratings.get(m.key())).unwrap_or_default(); (line, m, r) }).collect();
     let unidentified = UNIDENTIFIED.is_match(&text);
     let n = |r: Rating| mods.iter().filter(|m| m.2 == r).count();
     let unread = mods.iter().filter(|m| m.1.is_none()).count();
@@ -148,20 +185,30 @@ pub fn waystone(text: &str, data: &WaystoneMods, set: &MapMods) -> Option<Facts>
     }).unwrap_or(0.);
     let side = if tab == Tab::Waystone { Side::Numbers(["Item Rarity", "Pack Size", "Waystone Drop Chance", "Revives Available"].map(number)) }
         else { USES.captures(&text).and_then(|c| c[1].parse().ok()).map_or(Side::None, Side::Uses) };
-    let rows = mods.into_iter().filter(|m| m.2 != Rating::Ok).filter_map(|(line, m, rating)| {
+    Some(Read { tab, mods, unidentified, verdict, headline, side })
+}
+pub fn waystone(text: &str, data: &WaystoneMods, set: &MapMods) -> Option<Facts> {
+    if !set.strip_on_price_check { return None }
+    let r = read(text, data, &set.poe2)?;
+    let head = if r.tab == Tab::Waystone { "Waystone mod" } else { "Tablet mod" };
+    let rows = r.mods.into_iter().filter(|m| m.2 != Rating::Ok).filter_map(|(line, m, rating)| {
         Some(Row { key: m?.lines[0].clone(), tip: line.clone(), text: line.replace('\n', " "), rating, head })
     }).collect();
-    Some(Facts { tab, badge: verdict.label(), verdict: Some(verdict), headline, side, rows, note: None })
+    Some(Facts { tab: r.tab, badge: r.verdict.label(), verdict: Some(r.verdict), headline: r.headline, side: r.side, rows, note: None })
 }
 
 /// `poe2/expedition-mods.json`: the remnant mods.
 #[derive(Debug, Deserialize)]
-pub struct Remnants { remnant: Vec<Family> }
+pub struct Remnants { pub remnant: Vec<Family>, #[serde(default)] pub island: Vec<Island> }
+/// A line an island of a Logbook can have. The bosses' never roll: the biome or a Saga picks them.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Island { pub lines: Vec<String>, #[serde(default)] pub boss: Option<String>, #[serde(default)] pub level: Option<f64> }
 impl Remnants {
     pub fn read(json: &[u8]) -> Result<Remnants, serde_json::Error> { serde_json::from_slice(json) }
 }
 pub fn is_expedition(ref_name: &str) -> bool { ref_name == "Expedition Logbook" || saga(ref_name).is_some() }
-fn saga(ref_name: &str) -> Option<String> {
+/// What a Saga does, in short.
+pub fn saga(ref_name: &str) -> Option<String> {
     let boss = ref_name.strip_suffix("'s Saga")?;
     match boss {
         "Aldur" => Some("Adds special mods to the Grand Expeditions your next Logbook reveals".into()),

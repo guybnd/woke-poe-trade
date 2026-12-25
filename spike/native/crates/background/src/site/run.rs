@@ -10,6 +10,7 @@ use crate::game::Game;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use woke_base::sync::Anyway;
 
 /// How often one game's parts have asked, and when.
 #[derive(Default)]
@@ -27,10 +28,10 @@ impl Times {
     /// Turned off and on again, it starts over, as in today's app. The site's
     /// own limits stay.
     pub fn forget(&self) {
-        *self.sales.lock().unwrap() = sales::Times::default();
-        *self.poe2.lock().unwrap() = poe2::Times::default();
-        *self.stash.lock().unwrap() = 0.;
-        *self.character.lock().unwrap() = 0.;
+        *self.sales.lock().anyway() = sales::Times::default();
+        *self.poe2.lock().anyway() = poe2::Times::default();
+        *self.stash.lock().anyway() = 0.;
+        *self.character.lock().anyway() = 0.;
     }
 }
 
@@ -67,7 +68,7 @@ impl AppRun {
             fetch: limiter(FETCH),
             times: Default::default(),
         };
-        RUNS.lock().unwrap().get_or_insert_default().entry(kept.into()).or_insert_with(|| Arc::new(new())).clone()
+        RUNS.lock().anyway().get_or_insert_default().entry(kept.into()).or_insert_with(|| Arc::new(new())).clone()
     }
 
     pub fn times(&self, game: Game) -> &Times {

@@ -22,6 +22,7 @@
 //! the on-screen reads: see `reads` below and tools/reads/run.mjs.
 //! It takes the keyboard and mouse: only for a machine nobody is using.
 mod eye;
+mod pointer;
 use eye::Eye;
 #[allow(dead_code)]
 mod shot;
@@ -34,7 +35,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Dwm::DwmFlush;
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmFlush, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Memory::*;
@@ -109,6 +110,8 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         match m {
             WM_KEYDOWN if wp.0 == 0x43 && GetKeyState(VK_CONTROL.0 as i32) < 0 => {
                 ASKED.fetch_add(1, Ordering::Relaxed);
+                // Told each time it's asked, in order with its other keys: a copy asked twice is two.
+                GOT.lock().unwrap().push("Ctrl+C".into());
                 // Not SetTimer: that one only ticks every 16 ms.
                 std::thread::sleep(Duration::from_millis(COPY_MS));
                 let text: Vec<u16> = ITEM.lock().unwrap().encode_utf16().chain([0]).collect();
@@ -134,7 +137,7 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                 let held = |k: VIRTUAL_KEY| GetKeyState(k.0 as i32) < 0;
                 let name = match vk {
                     VK_CONTROL | VK_MENU | VK_SHIFT => return LRESULT(0),
-                    VK_RETURN => "Enter".into(), VK_UP => "Up".into(), VK_ESCAPE => "Esc".into(), VK_LEFT => "Left".into(), VK_RIGHT => "Right".into(),
+                    VK_RETURN => "Enter".into(), VK_UP => "Up".into(), VK_ESCAPE => "Esc".into(), VK_LEFT => "Left".into(), VK_RIGHT => "Right".into(), VK_HOME => "Home".into(), VK_END => "End".into(),
                     _ => char::from_u32(vk.0 as u32).map_or("?".into(), |c| c.to_string()),
                 };
                 let mut line = format!("{}{name}", if held(VK_CONTROL) { "Ctrl+" } else { "" });
@@ -167,6 +170,19 @@ fn press(keys: &[(VIRTUAL_KEY, bool)]) {
         wVk: *k, wScan: unsafe { MapVirtualKeyW(k.0 as u32, MAPVK_VK_TO_VSC) } as u16, dwFlags: side(*k) | sign(*k) | if *down { Default::default() } else { KEYEVENTF_KEYUP }, time: 0, dwExtraInfo: 0,
     } } }).collect();
     unsafe { SendInput(&list, size_of::<INPUT>() as i32) };
+}
+
+/// The program in front if it isn't the test's: a key pressed now would be typed into it. The game minimised
+/// gives the front to whatever lies under it.
+fn foreign() -> Option<String> {
+    static OURS: Mutex<Vec<u32>> = Mutex::new(vec![]);
+    let h = unsafe { GetForegroundWindow() };
+    if h.is_invalid() || [&GAME, &BESIDE].iter().any(|w| w.load(Ordering::SeqCst) == h.0 as isize) { return None }
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+    let mut ours = OURS.lock().unwrap();
+    if !ours.contains(&pid) { *ours = of_test() }
+    (!ours.contains(&pid)).then(front_name)
 }
 
 /// Moves the mouse as a hand would: a jump by SetCursorPos never reaches a mouse hook.
@@ -217,7 +233,8 @@ fn of_test() -> Vec<u32> {
 /// Those of them that are the app itself, not its browser.
 fn apps() -> Vec<u32> {
     let name = |pid| unsafe {
-        let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        // Without the second right the wait below fails for a program that runs, and none is found.
+        let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE, false, pid).ok()?;
         let (mut path, mut n) = ([0u16; 1024], 1024);
         let ok = QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, windows::core::PWSTR(path.as_mut_ptr()), &mut n).is_ok() && WaitForSingleObject(p, 0) == WAIT_TIMEOUT;
         let _ = CloseHandle(p);
@@ -556,7 +573,7 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     let asked = ASKED.load(Ordering::Relaxed);
     press(&[(VK_CONTROL, true)]);
     wait(40);
-    // Twice, as an impatient hand does.
+    // Twice, as an impatient hand does: at most one copy for each.
     for _ in 0..2 { combo(&[k(0x44)]); wait(120) }
     press(&[(VK_CONTROL, false)]);
     wait(1200);
@@ -565,7 +582,7 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     combo(&[VK_ESCAPE]);
     wait(600);
     let saw = got();
-    say("Escape shuts it, and the game got no stray key", front() && saw.is_empty(), saw);
+    say("Escape shuts it, and the game got no stray key", front() && matches!(saw.as_str(), "Ctrl+C" | "Ctrl+C Ctrl+C"), saw);
 
     // The loot filter: opened by name, then its stricter and looser keys, which only say a word at the foot of the screen.
     let before = grab(0, 0, sw, sh);
@@ -947,6 +964,50 @@ fn came(what: &str, now: impl Fn() -> bool) -> String {
 fn has_front(h: &std::sync::atomic::AtomicIsize) -> bool { let h = h.load(Ordering::SeqCst); h != 0 && unsafe { GetForegroundWindow() }.0 as isize == h }
 /// The stand-in's window. None: it was shut.
 fn the_game() -> Option<HWND> { Some(GAME.load(Ordering::SeqCst)).filter(|h| *h != 0).map(|h| HWND(h as *mut _)) }
+fn kind(h: HWND) -> String { let mut class = [0u16; 80]; let n = unsafe { GetClassNameW(h, &mut class) }; String::from_utf16_lossy(&class[..n.max(0) as usize]) }
+/// The kind of window that gets a click where the mouse is, and whose child it is of. No title: a player's own could be there.
+fn under() -> String {
+    let mut at = POINT::default();
+    let h = unsafe { let _ = GetCursorPos(&mut at); WindowFromPoint(at) };
+    if h.is_invalid() { return "nothing".into() }
+    let top = unsafe { GetAncestor(h, GA_ROOT) };
+    if top == h || top.is_invalid() { kind(h) } else { format!("{} in {}", kind(h), kind(top)) }
+}
+/// The app's windows on the screen by Windows' own word, its browser's with them: "none", or each one's kind,
+/// where it is and whether a click goes through it. Visible to Windows is one nobody sees too.
+fn ours() -> String {
+    struct Look { ours: Vec<u32>, found: Vec<String> }
+    unsafe extern "system" fn one(h: HWND, l: LPARAM) -> windows::core::BOOL {
+        let look = unsafe { &mut *(l.0 as *mut Look) };
+        let (mut r, mut pid, mut cloaked) = (RECT::default(), 0, 0u32);
+        unsafe {
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            if !look.ours.contains(&pid) || !IsWindowVisible(h).as_bool() || GetWindowRect(h, &mut r).is_err() { return true.into() }
+            let _ = DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cloaked as *mut _ as *mut _, 4);
+            let [x, y, w, high] = [SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN].map(|m| GetSystemMetrics(m));
+            if cloaked != 0 || r.right.min(x + w) <= r.left.max(x) || r.bottom.min(y + high) <= r.top.max(y) { return true.into() }
+            let through = GetWindowLongPtrW(h, GWL_EXSTYLE) as u32 & WS_EX_TRANSPARENT.0 != 0;
+            look.found.push(format!("{} at {} {} {} {}{}", kind(h), r.left, r.top, r.right - r.left, r.bottom - r.top, if through { ", clicks go through" } else { "" }));
+        }
+        true.into()
+    }
+    let mut look = Look { ours: of_app(), found: vec![] };
+    unsafe { let _ = EnumWindows(Some(one), LPARAM(&mut look as *mut _ as isize)); }
+    if look.found.is_empty() { "none".into() } else { look.found.join("; ") }
+}
+/// The app and what it started.
+fn of_app() -> Vec<u32> { apps().into_iter().flat_map(tree).collect() }
+/// Who would get a click there, with the mouse left where it is. Of another program no more than that it's another.
+fn hits(x: i32, y: i32) -> String {
+    let h = unsafe { WindowFromPoint(POINT { x, y }) };
+    let top = unsafe { GetAncestor(h, GA_ROOT) };
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(top, Some(&mut pid)) };
+    if h.is_invalid() { "nothing".into() }
+    else if top.0 as isize == GAME.load(Ordering::SeqCst) { "the game".into() }
+    else if of_app().contains(&pid) { format!("ours: {}", kind(top)) }
+    else { "another program".into() }
+}
 /// Another program's window comes to the front. Windows lets it only while the game or it is there: else it's clicked, as a player would.
 fn other() -> String {
     let Some(game) = the_game() else { return "false: the game's window is shut".into() };
@@ -1097,6 +1158,7 @@ fn of_this_run(folder: &str) -> bool {
     at.is_absolute() && !folder.contains("..") && run().zip(real).is_some_and(|(run, real)| real != run && real.starts_with(&run))
 }
 
+/// Keys are pressed only while the game or a window of this test is in front, or none: else "false: <who> is in front".
 /// "key Shift+Space", "type map", "click 10 20", "move 10 20", "wheel -120", "drag 1 2 3 4",
 /// "shot name", "front", "got", "memory", "item <file>", "quit". "leave" shuts the game's
 /// window, "enter <title>" opens one, "sound 1500" is the loudest the app and its browsers were
@@ -1113,11 +1175,12 @@ fn of_this_run(folder: &str) -> bool {
 /// "other" is another program's window in front, over a corner of the game, which stays; "other-got" the keys that
 /// one was sent; "game" closes it and has the game in front again. "place x y w h" puts the game there, "minimise"
 /// and "restore" do that to it. Each of these says "true", or "false: why" if it didn't happen. "over" is whether
-/// the overlay is on the screen.
+/// the overlay is on the screen, in a game that fills it. "ours" is every window of the app's that is on the
+/// screen, whatever its size, and "hits x y" who would get a click there: see `ours` and `hits`.
 /// "snip win" opens Windows' snipping bar by Win + Shift + S and shuts it with Escape, "snip print" by Print
 /// Screen: see `snip`. It answers in JSON; with `no`, nothing was pressed.
 /// "clip" is what is on the clipboard, "clip <words>" puts some there; "held" is the keys that are down, by number;
-/// "light CapsLock" and "light NumLock" are whether that light is on.
+/// "light CapsLock" and "light NumLock" are whether that light is on. "type" types the letters asked for, light or not.
 /// "second" starts the app once more, "crash" has it die as of a memory fault.
 fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process::ChildStdin, mut taken: i32) {
     let app = child.0.id();
@@ -1129,6 +1192,11 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
         let (what, rest) = line.split_once(' ').unwrap_or((&line, ""));
         let n: Vec<i32> = rest.split(' ').filter_map(|v| v.parse().ok()).collect();
         let mut told = String::new();
+        if matches!(what, "key" | "type" | "down") && let Some(who) = foreign() {
+            println!("NOTE {what} wasn't pressed: {who} is in front, which isn't the test's");
+            println!("did {what} false: {who} is in front");
+            continue
+        }
         match what {
             "key" => {
                 let Some(keys) = rest.split('+').map(named).collect::<Option<Vec<_>>>() else { println!("did key ?? {rest}"); continue };
@@ -1137,7 +1205,10 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
                 press(&keys.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
             }
             "type" => {
-                let Some(all) = rest.chars().map(typed).collect::<Option<Vec<_>>>() else { println!("did type ?? {rest}"); continue };
+                // With Caps Lock's light left on, Shift is the other way round for letters: typed is what was asked.
+                ask_window(LIGHTS);
+                let caps = LIT.lock().unwrap().contains(&VK_CAPITAL.0);
+                let Some(all) = rest.chars().map(|c| typed(if caps && c.is_ascii_alphabetic() { (c as u8 ^ 0x20) as char } else { c })).collect::<Option<Vec<_>>>() else { println!("did type ?? {rest}"); continue };
                 for keys in all { press(&keys.iter().map(|k| (*k, true)).chain(keys.iter().rev().map(|k| (*k, false))).collect::<Vec<_>>()); wait(30) }
             }
             "click" => { go(n[0], n[1]); mouse(MOUSEEVENTF_LEFTDOWN, 0); wait(40); mouse(MOUSEEVENTF_LEFTUP, 0) }
@@ -1169,6 +1240,8 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
                 told = unsafe { OpenProcess(PROCESS_TERMINATE, false, one).is_ok_and(|p| { let ok = TerminateProcess(p, 0xC000_0005).is_ok(); let _ = CloseHandle(p); ok }) }.to_string()
             }
             "wheel" => mouse(MOUSEEVENTF_WHEEL, n[0]),
+            "under" => told = under(),
+            "pointer" => told = pointer::now(),
             "drag" => {
                 go(n[0], n[1]);
                 mouse(MOUSEEVENTF_LEFTDOWN, 0);
@@ -1185,6 +1258,8 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
             "place" => told = if n.len() == 4 { place(n[0], n[1], n[2], n[3]) } else { "false: x y w h".into() },
             "minimise" => told = shrink(true),
             "restore" => told = shrink(false),
+            "ours" => told = ours(),
+            "hits" => told = if n.len() == 2 { hits(n[0], n[1]) } else { "?? x y".into() },
             "over" => told = overlay_shows().to_string(),
             "snip" => told = if matches!(rest, "win" | "print") { snip(rest).to_string() } else { "?".into() },
             "sound" => told = sound(app, Duration::from_millis(n[0] as u64)).map_or("none".into(), |p| ((p * 1000.).round() as i32).to_string()),

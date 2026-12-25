@@ -8,6 +8,7 @@ pub use docs::answer as doc_answer;
 pub mod hover;
 pub mod issue;
 mod lab;
+pub mod atlas;
 pub mod live_data;
 pub mod log;
 pub mod perf;
@@ -67,12 +68,13 @@ pub trait Part: Send + Sync {
     fn flush(&self, _within: Duration) -> bool { true }
 }
 
-/// A part as it is, but the app looks at each answer to `op` before the page has it.
+/// A part as it is, but the app hears when `op` is asked (`None`), and looks at its answer before the page has it.
 pub struct Watched<P, F> { pub part: P, pub op: &'static str, pub look: F }
-impl<P: Part, F: Fn(&Value) + Send + Sync> Part for Watched<P, F> {
+impl<P: Part, F: Fn(Option<&Value>) + Send + Sync> Part for Watched<P, F> {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
+        if op == self.op { (self.look)(None) }
         let got = self.part.answer(op, args);
-        if op == self.op && let Some(Ok(v)) = &got { (self.look)(v) }
+        if op == self.op && let Some(Ok(v)) = &got { (self.look)(Some(v)) }
         got
     }
     /// What the page is answered with: the watched call too, or nobody answers it.
@@ -82,6 +84,22 @@ impl<P: Part, F: Fn(&Value) + Send + Sync> Part for Watched<P, F> {
     fn event(&self, name: &str, payload: &Value) -> bool { self.part.event(name, payload) }
     fn flush(&self, within: Duration) -> bool { self.part.flush(within) }
 }
+
+/// The alerts a page said were heard, for the next one: a browser that ended
+/// takes its own storage along. The words are the page's (shared/heard.ts).
+#[derive(Clone)]
+pub struct Heard(Arc<Mutex<String>>);
+impl Heard {
+    /// The app starts now: what the game's log had before is no news.
+    pub fn new() -> Heard {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+        // The log has whole seconds.
+        Heard(Arc::new(Mutex::new(json!({ "from": now.div_ceil(1000) * 1000 }).to_string())))
+    }
+    fn keep(&self, words: &str) { *self.0.lock().unwrap_or_else(|e| e.into_inner()) = words.into() }
+    fn words(&self) -> String { self.0.lock().unwrap_or_else(|e| e.into_inner()).clone() }
+}
+impl Default for Heard { fn default() -> Heard { Heard::new() } }
 
 pub struct Options {
     /// Today's page, built.
@@ -101,6 +119,8 @@ pub struct Options {
     pub log: Option<Arc<Log>>,
     /// The app's own times and use of the PC, for Settings › Performance.
     pub perf: Option<Arc<Perf>>,
+    /// One for every page of the app, whichever game or browser it's in.
+    pub heard: Heard,
 }
 /// `/config` without the settings crate. `contents`: the settings file's text.
 pub fn config(version: &str, contents: Option<&str>) -> Value { json!({ "version": version, "updater": updates::state(), "contents": contents, "configNotice": null }) }
@@ -116,23 +136,42 @@ pub enum Said {
     ToGame,
     /// A card's button needs the whole overlay.
     OpenOverlay,
-    Save { value: Value, text: String, temporary: bool, quiet: bool },
+    /// `seen`: the last of the app's settings that it had by then, by number (`tell::changed_after`); 0 for none.
+    /// `had`: the settings that it was made from, of a page that has no such numbers (a browser tab).
+    /// `from`: the same as that page held them before anyone changed something, if that's not the same text.
+    Save { value: Value, text: String, temporary: bool, quiet: bool, seen: u32, had: Option<Value>, from: Option<Value> },
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
     Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
-    /// For the log: a tool's window has something to read in it, or still nothing after a while.
-    Filled { kind: String, empty: bool, took: String },
+    /// For the log: a tool's window has something in it.
+    Filled { kind: String, took: String },
+    /// It still has nothing after a while. `why`: what the page knows of it. `after`: the steps that didn't help.
+    Empty { kind: String, took: String, why: String, after: String },
+    /// This step filled it.
+    Helped { kind: String, step: String },
+    /// The page draws no frames, or thinks it's hidden, with a tool open: the browser window is to be shown again.
+    ShowAgain { kind: String },
+    /// Nothing the page can do fills it. `holds`: as of `Fresh`.
+    Stuck { kind: String, holds: Option<String> },
     /// The page opened a tool: by a key or an item it was handed, a link, a scan.
     /// Said at once, also by a hidden page; its settings follow.
     Opened { id: i64, kind: String },
+    /// The answer to [`tell::fresh`]: what the page holds that a new one couldn't know.
+    Fresh { holds: Option<String> },
     /// A box to pick a file opens.
     PickedFile,
     /// A window the app draws itself, asked for on the page.
-    OpenNative(String),
-    /// What's new's Show me on such a window: the spot to show, if the line has one.
-    ShowMe { kind: String, spot: String },
+    OpenNative { kind: String, id: Option<i64>, /** At a place in it. */ to: Value },
+    /// The Ctrl + Space search on these words. `typed`: the player began to type them.
+    Search { text: String, typed: bool },
+    /// The page of an item on another site, in Item info's window, which is the app's. `right`: the mouse was on that half.
+    Lookup { site: String, item: Value, right: Option<bool> },
+    /// What's new's Show me on such a window: the tab and the spot to show, if the line has them.
+    ShowMe { kind: String, id: Option<i64>, tab: String, spot: String, /** One of the things saved in it, picked in Ctrl + Space. */ saved: Option<String> },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
     FilterKey(String),
+    /// Ctrl+Space's row for a hotkey of a tool that is all the app's, by the key's own name.
+    ToolKey(String),
     /// Ctrl+Space in PoE 2: what the filter does with these items. Told as a
     /// "loot-filter-takes" event.
     FilterTakes(Value),
@@ -151,7 +190,8 @@ pub enum Said {
     /// The hotkeys and the few settings main acts on.
     HostConfig(Value),
     /// What the page keeps of its look, by name: as it starts, and on every change.
-    Look(Value),
+    /// With the number of the last look it was told of.
+    Look(Value, u64),
     Site(sites::Site),
     /// What the dock's icons show while you play, and their cards.
     Dock(Value),
@@ -175,6 +215,7 @@ pub struct Pages {
     pub reports: Arc<Reports>,
     pub perf: Arc<Perf>,
     live: live_data::LiveData,
+    atlas: atlas::Atlas,
     fetch: Fetch,
     lanes: Mutex<HashMap<&'static str, Sender<Job>>>,
     busy: Arc<Busy>,
@@ -203,20 +244,22 @@ impl Pages {
         let http = o.http.clone();
         let fetch: Fetch = Arc::new(move |req| http.as_ref().ok_or("No connection".to_string())?.send(req));
         let live = live_data::LiveData::new(&o.kept, fetch.clone());
+        let atlas = atlas::Atlas::new(&o.kept, fetch.clone());
         let o = Options { ask_about_crashes: Box::new(|| true), ..o };
         let perf = o.perf.clone().unwrap_or_default();
-        Arc::new(Pages { o, say, parts: RwLock::default(), log, reports, perf, live, fetch, lanes: Mutex::default(), busy: Arc::default(), missing: Mutex::default() })
+        Arc::new(Pages { o, say, parts: RwLock::default(), log, reports, perf, live, atlas, fetch, lanes: Mutex::default(), busy: Arc::default(), missing: Mutex::default() })
     }
     /// Its calls are asked before this crate's own.
     pub fn join(&self, part: Arc<dyn Part>) { self.parts.write().unwrap_or_else(|e| e.into_inner()).push(part) }
     fn parts(&self) -> Vec<Arc<dyn Part>> { self.parts.read().unwrap_or_else(|e| e.into_inner()).clone() }
 
     /// The script the page starts with. `key` opens and closes the overlay;
-    /// `native`: the windows the app draws itself, by type.
+    /// `native`: the windows the app draws itself, by type; `alone`: those of them that hide all others.
     /// `looks`: the names in the page's storage that `Said::Look` tells.
-    pub fn script(&self, key: Option<&str>, native: &[&str], looks: &[&str]) -> String {
-        include_str!("shim.js").replacen("/*setup*/{ key: null, native: [] }", &json!({ "key": key, "native": native }).to_string(), 1)
-            .replacen("/*looks*/[]", &json!(looks).to_string(), 1).replacen("/*unsaved*/", include_str!("unsaved.js"), 1)
+    pub fn script(&self, key: Option<&str>, native: &[&str], alone: &[&str], looks: &[&str]) -> String {
+        include_str!("shim.js").replacen("/*setup*/{ key: null, native: [], alone: [] }", &json!({ "key": key, "native": native, "alone": alone }).to_string(), 1)
+            .replacen("/*looks*/[]", &json!(looks).to_string(), 1).replacen("/*unsaved*/", include_str!("unsaved.js"), 1).replacen("/*holds*/", include_str!("holds.js"), 1)
+            .replacen("/*heard*/undefined", &json!(self.o.heard.words()).to_string(), 1)
     }
 
     // ---- requests ----
@@ -302,7 +345,7 @@ impl Pages {
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
             "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(whole).filter(|w| settings_shaped(&w.0)) {
-                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true },
+                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true, seen: p["seen"].as_u64().unwrap_or(0) as u32, had: settings_in(&p["had"]), from: settings_in(&p["from"]) },
                 None => Said::Nothing,
             },
             "CLIENT->MAIN::user-action" => {
@@ -333,23 +376,31 @@ impl Pages {
             return Said::Nothing;
         }
         if let Some(site) = v.get("site") { return sites::read(site).map_or(Said::Nothing, Said::Site) }
+        if let Some(words) = v["heard"].as_str() { self.o.heard.keep(words); return Said::Nothing }
         if v["pickedFile"] == true { return Said::PickedFile }
-        if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
+        if v["fresh"] == true { return Said::Fresh { holds: v["holds"].as_str().map(Into::into) } }
+        if let Some(all) = v.get("look") { return Said::Look(all.clone(), v["heard"].as_u64().unwrap_or(0)) }
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
         if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
         if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
-        if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), spot: v["spot"].as_str().unwrap_or("").into() } }
+        if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), id: v["id"].as_i64(), tab: v["tab"].as_str().unwrap_or("").into(), spot: v["spot"].as_str().unwrap_or("").into(), saved: v["saved"].as_str().map(Into::into) } }
+        if let Some(text) = v["search"].as_str() { return Said::Search { text: text.into(), typed: v["typed"] == true } }
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
+        if let Some(target) = v["toolKey"].as_str() { return Said::ToolKey(target.into()) }
         if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
-        if let Some(kind) = v["open"].as_str() { return Said::OpenNative(kind.into()) }
+        if let Some(site) = v["lookup"].as_str() { return Said::Lookup { site: site.into(), item: v["item"].clone(), right: v["right"].as_bool() } }
+        if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64(), to: v["to"].clone() } }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
             return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true, listing: p["listing"].as_str().map(Into::into) };
         }
         let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
-        for (name, empty) in [("came", false), ("empty", true)] {
-            if let Some(kind) = v[name].as_str() { return Said::Filled { kind: kind.into(), empty, took: v["took"].as_str().unwrap_or("").into() } }
-        }
+        let text = |name: &str| v[name].as_str().unwrap_or("").to_string();
+        if let Some(kind) = v["came"].as_str() { return Said::Filled { kind: kind.into(), took: text("took") } }
+        if let Some(kind) = v["empty"].as_str() { return Said::Empty { kind: kind.into(), took: text("took"), why: text("why"), after: text("after") } }
+        if let Some(kind) = v["helped"].as_str() { return Said::Helped { kind: kind.into(), step: text("step") } }
+        if let Some(kind) = v["showAgain"].as_str() { return Said::ShowAgain { kind: kind.into() } }
+        if let Some(kind) = v["stuck"].as_str() { return Said::Stuck { kind: kind.into(), holds: v["holds"].as_str().map(Into::into) } }
         if v.get("shown").is_none() { return Said::Nothing }
         Said::Showing {
             kinds: list(&v["shown"]).iter().filter_map(|k| k.as_str().map(Into::into)).collect(),
@@ -379,7 +430,7 @@ impl Pages {
             };
             (this.say)(words);
         });
-        let Some(lane) = lane else { std::thread::spawn(job); return };
+        let Some(lane) = lane else { woke_base::spawn("page call", job); return };
         let mut lanes = self.lanes.lock().unwrap_or_else(|e| e.into_inner());
         let to = lanes.entry(lane).or_insert_with(|| {
             let (to, jobs) = channel::<Job>();
@@ -404,12 +455,12 @@ impl Pages {
     pub fn missing(&self) -> Vec<String> { self.missing.lock().unwrap_or_else(|e| e.into_inner()).clone() }
 
     fn own(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
-        if let Some(a) = docs::answer(&self.o.kept, op, args).or_else(|| self.live.answer(op, args)).or_else(|| self.reports.answer(op, args)) { return Some(a) }
+        if let Some(a) = docs::answer(&self.o.kept, op, args).or_else(|| self.live.answer(op, args)).or_else(|| self.reports.answer(op, args)).or_else(|| self.atlas.answer(op, args)) { return Some(a) }
         Some(Ok(match op {
             "lab-layout-image" => return Some(lab::picture(&self.fetch, args["url"].as_str().unwrap_or("")).map(|p| json!(p))),
             "update-check" => updates::check(&self.fetch, &self.o.version),
             "rollback-state" | "rollback-start" | "rollback-cancel" | "rollback-undo-skip" => updates::rollback(&self.o.version),
-            "perf-stats" => self.perf.snapshot(),
+            "perf-stats" => { desk::changed(); self.perf.snapshot() }
             "game-filter" => {
                 let files = self.parts().iter().find_map(|p| p.answer("game-files", &Value::Null)).and_then(Result::ok).unwrap_or_default();
                 game_filter(files["config"].as_str().and_then(|f| std::fs::read(f).ok()).map(|b| String::from_utf8_lossy(&b).into_owned()).as_deref())
@@ -502,6 +553,22 @@ pub mod tell {
     use serde_json::{Value, json};
     pub fn focus(overlay: bool, game: bool, by_key: bool) -> String { event("MAIN->OVERLAY::focus-change", json!({ "game": game, "overlay": overlay, "usingHotkey": by_key })) }
     pub fn changed(contents: &str) -> String { event("MAIN->CLIENT::config-changed", json!({ "contents": contents })) }
+    /// Those of the app that the page works with beside it (app/src/held.rs). `had`: how many of
+    /// the page's saves are in them; it puts back what the app hadn't heard. `nth`: it says when it
+    /// has them. `from`: what it loaded with, for the first ones it gets.
+    pub fn changed_after(contents: &str, had: u32, nth: u32, from: Option<&str>) -> String {
+        let mut p = json!({ "contents": contents, "had": had, "nth": nth });
+        if let Some(from) = from { p["from"] = from.into() }
+        event("MAIN->CLIENT::config-changed", p)
+    }
+    /// Its own save, back to it.
+    pub fn echo(contents: &str, had: u32) -> String { event("MAIN->CLIENT::config-changed", json!({ "contents": contents, "had": had })) }
+    /// The app has this many of its saves.
+    pub fn has(saves: u32) -> String { format!("!{{\"has\":{saves}}}") }
+    /// May a new page take this one's place? `Said::Fresh` answers.
+    pub fn fresh() -> String { r#"!{"fresh":true}"#.into() }
+    /// Settings › Look, changed in the app: by name, null for one put back (setup/src/looks.rs).
+    pub fn look(all: &Value) -> String { format!("!{all}") }
     /// Asks for the settings as the page has them; `Said::Flushed` follows the save.
     pub fn flush() -> String { event("MAIN->CLIENT::config-flush", Value::Null) }
     pub fn attached() -> String { event("MAIN->OVERLAY::overlay-attached", Value::Null) }
@@ -515,15 +582,14 @@ pub mod tell {
     pub fn item(target: &str, clipboard: &str, at: [f64; 2], focus: bool, pressed_ms: f64) -> String {
         event("MAIN->CLIENT::item-text", json!({ "target": target, "clipboard": clipboard, "px": { "x": at[0], "y": at[1] }, "focusOverlay": focus, "pressedMs": pressed_ms }))
     }
-    /// Nothing was under the mouse.
-    pub fn no_item(target: &str, at: [f64; 2]) -> String { event("MAIN->CLIENT::item-text-failed", json!({ "target": target, "px": { "x": at[0], "y": at[1] } })) }
     /// A line of the page's own that the game never got. `what`: "stash search" or
     /// "chat command". `busy`: the game was in front, but too many were waiting.
-    /// One without an id gets a note there, whoever sent it: say only the page's own.
-    pub fn chat_dropped(what: &str, text: &str, id: Option<&str>, busy: bool) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "what": what, "text": text, "id": id, "busy": busy } })) }
+    /// `id`: the page's own name for it. One without gets a note there too, so the app never tells of it.
+    pub fn chat_dropped(what: &str, text: &str, id: &str, busy: bool) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "what": what, "text": text, "id": id, "busy": busy } })) }
     pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
 }
 
+fn settings_in(text: &Value) -> Option<Value> { text.as_str().and_then(whole).map(|w| w.0).filter(settings_shaped) }
 /// The app writes into these, which only an object takes.
 fn settings_shaped(v: &Value) -> bool { v.is_object() && v.get("woke").is_none_or(|w| w.is_object() || w.is_null()) }
 
@@ -559,7 +625,7 @@ mod tests {
             let kept = std::env::temp_dir().join(format!("woke-pages-lanes-{poe2}-{}", std::process::id()));
             let pages = Pages::new(Options {
                 page: kept.clone(), kept, poe2, version: "0".into(), http: None, desk: Arc::new(NoDesk),
-                config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+                config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
             }, Arc::new(|_| ()));
             let slow = Arc::new(Slow::default());
             pages.join(slow.clone());
@@ -585,6 +651,44 @@ mod tests {
         for op in &SITE[1..] { assert_eq!(lane(op), None, "{op}") }
     }
     #[test]
+    fn the_next_page_knows_what_was_heard() {
+        let kept = std::env::temp_dir().join(format!("woke-pages-heard-{}", std::process::id()));
+        let heard = Heard::new();
+        let page = |poe2| Pages::new(Options {
+            page: kept.clone(), kept: kept.clone(), poe2, version: "0".into(), http: None, desk: Arc::new(NoDesk),
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: heard.clone(),
+        }, Arc::new(|_| ()));
+        let gets = |p: &Pages| {
+            let script = p.script(None, &[], &[], &[]);
+            let words = script.split("window.wokeHeard = ").nth(1).unwrap().lines().next().unwrap().to_string();
+            serde_json::from_str::<String>(&words).unwrap()
+        };
+        let first = page(false);
+        assert!(serde_json::from_str::<Value>(&gets(&first)).unwrap()["from"].as_u64().unwrap() > 1_700_000_000_000);
+        // What a buyer writes stays text, also when it looks like a place in the script.
+        let words = json!({ "from": 5, "lines": [["@From \"x\": /*unsaved*/ /*looks*/[] </script>", 7]], "cards": [] }).to_string();
+        assert_eq!(first.hear(&format!("!{}", json!({ "heard": words }))), Said::Nothing);
+        for poe2 in [false, true] { assert_eq!(gets(&page(poe2)), words) }
+    }
+    #[test]
+    fn a_window_that_stays_empty_is_told_with_its_cause() {
+        let k = || "woke-map-mods".to_string();
+        let kept = std::env::temp_dir().join("woke-pages-empty");
+        let page = Pages::new(Options {
+            page: kept.clone(), kept: kept.clone(), poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Heard::new(),
+        }, Arc::new(|_| ()));
+        let said = |v: Value| page.hear(&format!("!{v}"));
+        assert_eq!(said(json!({ "came": k(), "took": "t" })), Said::Filled { kind: k(), took: "t".into() });
+        assert_eq!(said(json!({ "empty": k(), "took": "t", "why": "no frames" })), Said::Empty { kind: k(), took: "t".into(), why: "no frames".into(), after: String::new() });
+        assert_eq!(said(json!({ "helped": k(), "step": "s" })), Said::Helped { kind: k(), step: "s".into() });
+        assert_eq!(said(json!({ "showAgain": k() })), Said::ShowAgain { kind: k() });
+        assert_eq!(said(json!({ "stuck": k(), "holds": null })), Said::Stuck { kind: k(), holds: None });
+        assert_eq!(said(json!({ "search": "mirror", "typed": true })), Said::Search { text: "mirror".into(), typed: true });
+        assert_eq!(said(json!({ "search": "" })), Said::Search { text: String::new(), typed: false });
+        assert_eq!(said(json!({ "stuck": k(), "holds": "a site" })), Said::Stuck { kind: k(), holds: Some("a site".into()) });
+    }
+    #[test]
     fn files_stay_in_their_folder() {
         let at = |p: &str| under(Path::new("C:/page"), p);
         assert_eq!(at("/images/a%20b.png"), Some(PathBuf::from("C:/page").join("images").join("a b.png")));
@@ -602,7 +706,7 @@ mod tests {
         let kept = std::env::temp_dir().join(format!("woke-pages-sites-{}", std::process::id()));
         let pages = Pages::new(Options {
             page: kept.clone(), kept, poe2: true, version: "0".into(), http: Some(woke_net::Client::on(Default::default(), Arc::new(Site), Default::default())), desk: Arc::new(NoDesk),
-            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
         }, Arc::new(|_| ()));
         let ask = |path: &str| pages.ask(&Ask { method: "GET".into(), path: path.into(), ..Ask::default() });
         let a = ask("/proxy/poe.ninja/api/data?x=1");
@@ -615,7 +719,7 @@ mod tests {
         let kept = std::env::temp_dir().join(format!("woke-pages-lines-{}", std::process::id()));
         let pages = Pages::new(Options {
             page: kept.clone(), kept, poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
-            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
         }, Arc::new(|_| ()));
         let said = |p: Value| pages.hear(&json!({ "name": "CLIENT->MAIN::user-action", "payload": p }).to_string());
         let Said::Chat { text, at_once, id, version } = said(json!({ "action": "paste-in-chat", "text": "/itemfilter woke", "immediate": true, "id": "filter-reload", "version": "1a" })) else { panic!() };
@@ -625,6 +729,10 @@ mod tests {
         // The page cuts a name between the two halves of an emoji.
         assert!(matches!(pages.hear(r#"{"name":"CLIENT->MAIN::user-action","payload":{"action":"stash-search","text":"a\ud83d"}}"#), Said::StashSearch(t) if t == "a\u{fffd}"));
         let Said::Save { value, text, .. } = pages.hear(r#"{"name":"CLIENT->MAIN::save-config","payload":{"contents":"{\"a\":\"b\\ud83d\"}"}}"#) else { panic!("not saved") };
+        let seen = |more: &str| match pages.hear(&format!(r#"{{"name":"CLIENT->MAIN::save-config","payload":{{"contents":"{{}}"{more}}}}}"#)) { Said::Save { seen, .. } => seen, _ => panic!("not saved") };
+        assert_eq!((seen(""), seen(r#","quiet":true,"seen":3"#)), (0, 3));
+        let had = |more: &str| match pages.hear(&format!(r#"{{"name":"CLIENT->MAIN::save-config","payload":{{"contents":"{{}}"{more}}}}}"#)) { Said::Save { had, .. } => had, _ => panic!("not saved") };
+        assert_eq!([had(""), had(r#","had":null"#), had(r#","had":"[]""#), had(r#","had":"{\"a\":1}""#)], [None, None, None, Some(json!({ "a": 1 }))]);
         assert_eq!((value, text.as_str()), (json!({ "a": "b\u{fffd}" }), r#"{"a":"b\ufffd"}"#));
     }
     /// A page's words, whatever they are: nothing done, and nothing breaks.
@@ -633,7 +741,7 @@ mod tests {
         let kept = std::env::temp_dir().join(format!("woke-pages-words-{}", std::process::id()));
         let pages = Pages::new(Options {
             page: kept.clone(), kept, poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
-            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
         }, Arc::new(|_| ()));
         // As the settings, too: the app writes into those.
         let save = |c: &str| pages.hear(&json!({ "name": "CLIENT->MAIN::save-config", "payload": { "contents": c } }).to_string());
@@ -658,14 +766,14 @@ mod tests {
         let kept = std::env::temp_dir().join(format!("woke-pages-watched-{}", std::process::id()));
         let pages = Pages::new(Options {
             page: kept.clone(), kept, poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
-            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
         }, Arc::new(|_| ()));
         let (seen, saw) = std::sync::mpsc::channel();
-        pages.join(Arc::new(Watched { part: Two, op: "one", look: move |v: &Value| seen.send(v.clone()).unwrap() }));
+        pages.join(Arc::new(Watched { part: Two, op: "one", look: move |v: Option<&Value>| seen.send(v.cloned()).unwrap() }));
         assert_eq!(pages.answer("one", &Value::Null), Ok(r#""one""#.into()));
         assert_eq!(pages.answer("two", &Value::Null), Ok("as text".into()));
         assert!(pages.answer("three", &Value::Null).is_err());
-        assert_eq!(saw.try_iter().collect::<Vec<_>>(), [json!("one")]);
+        assert_eq!(saw.try_iter().collect::<Vec<_>>(), [None, Some(json!("one"))]);
     }
     #[test]
     fn the_games_own_filter() {

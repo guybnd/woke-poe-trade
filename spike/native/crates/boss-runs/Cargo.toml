@@ -1,0 +1,39 @@
+[package]
+name = "woke-boss-runs"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-base = { path = "../base" }
+woke-choices = { path = "../choices" }
+woke-clock = { path = "../clock" }
+woke-dock = { path = "../dock" }
+woke-feature = { path = "../feature" }
+woke-net = { path = "../net" }
+woke-play = { path = "../play" }
+woke-search-rows = { path = "../search-rows" }
+woke-settings = { path = "../settings" }
+woke-ui = { path = "../ui" }
+woke-window = { path = "../window" }
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[dev-dependencies]
+regex = "1"
+woke-mechanics = { path = "../mechanics" }
+woke-atlas = { path = "../atlas" }
+woke-builds = { path = "../builds" }
+woke-pob = { path = "../pob" }
+woke-regex-library = { path = "../regex-library" }
+woke-search = { path = "../search" }
+flate2 = "1"
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
+image = "0.25"
+woke-core = { path = "../core" }
+woke-panel = { path = "../panel" }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_renderer_wgpu = { version = "=0.3.0", default-features = false, features = ["test-support"] }

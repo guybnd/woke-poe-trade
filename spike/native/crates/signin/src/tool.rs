@@ -15,8 +15,7 @@ use woke_web::{Browser, Event, Extra, Mouth, Options, Place, is_asleep, is_visib
 
 /// The sites in the tools' window, on its thread.
 pub fn sites(keys: Keys, signed: Box<dyn signed::Opener>, seen: bool, say: impl Fn(String) + 'static) -> Option<Rc<Sites>> {
-    let (env, window) = page::stage()?;
-    let all = Sites::new(env, window, keys, signed, seen, say);
+    let all = Sites::new(page::stage()?, keys, signed, seen, say);
     let it = Rc::downgrade(&all);
     page::follow(Some(Rc::new(move || if let Some(all) = it.upgrade() { all.moved() })));
     Some(all)
@@ -41,6 +40,8 @@ pub struct Opener {
     pub log: Arc<dyn Fn(String) + Send + Sync>,
     /// `signed::CLOSES`, but for a test.
     pub closes: Duration,
+    /// `site` is a page of this PC in a test, which nobody has a login for.
+    pub stand_in: bool,
 }
 impl signed::Opener for Opener {
     fn closes(&self) -> Duration { self.closes }
@@ -52,9 +53,9 @@ impl signed::Opener for Opener {
         let pass = self.login.pass();
         let options = Options { title: String::new(), url: url.into(), place: Place::Inside { parent: frame }, data: self.data.clone(), new_windows_here: false, login: None, own: None };
         let (held, on_it) = (self.keys.held.clone(), tell.clone());
-        let keys = Keys { ours: self.keys.ours.clone(), held: Arc::new(move |on| { held(on); on_it(News::Held(on)) }) };
+        let keys = Keys { ours: self.keys.ours.clone(), held: Arc::new(move |id, on| { held(id, on); on_it(News::Held(on)) }) };
         let (home, site, words) = (self.home.clone(), self.site.clone(), tell.clone());
-        let gate = Door { pass: pass.clone(), site: self.site.clone() };
+        let gate: Arc<dyn woke_web::Gate> = if self.stand_in { Arc::new(Open) } else { Arc::new(Door { pass: pass.clone(), site: self.site.clone() }) };
         let fill = move |c: &_, v: &_| {
             let flow = Rc::new(RefCell::new(Flow::new(home.clone())));
             FLOW.with(|f| *f.borrow_mut() = Some(flow.clone()));
@@ -83,7 +84,7 @@ impl signed::Opener for Opener {
         };
         let log = self.log.clone();
         let news = tell.clone();
-        let opened = Browser::open_with(options, Extra { gate: Some(Arc::new(gate)), fill: Some(Box::new(fill)) }, move |e| match e {
+        let opened = Browser::open_with(options, Extra { gate: Some(gate), fill: Some(Box::new(fill)) }, move |e| match e {
             Event::Failed(why) => {
                 log(format!("the trade site in a tool: {why}"));
                 news(if why == woke_web::PAGE_ENDED { News::Again } else { News::Failed })
@@ -110,6 +111,8 @@ impl signed::View for View {
         self.browser.go(url)
     }
     fn reload(&self) { self.browser.page(|_, v| { wake(v); let _ = unsafe { v.Reload() }; }) }
+    fn back(&self) { self.browser.page(|_, v| { wake(v); let _ = unsafe { v.GoBack() }; }) }
+    fn forward(&self) { self.browser.page(|_, v| { wake(v); let _ = unsafe { v.GoForward() }; }) }
     fn place(&self, size: Option<(i32, i32)>) {
         if let Some((w, h)) = size { self.browser.size(w, h) }
         let log = self.log.clone();
@@ -157,6 +160,13 @@ impl signed::View for View {
 /// In the app's log.
 const IT: &str = "the trade site in a tool";
 fn sent() { if let Some(f) = FLOW.with(|f| f.borrow().clone()) { f.borrow_mut().sent() } }
+
+/// No login is ever behind it.
+struct Open;
+impl woke_web::Gate for Open {
+    fn waits(&self) -> bool { true }
+    fn is_open(&self) -> bool { true }
+}
 
 /// A `Pass` for windows on this site, "https://www.pathofexile.com": the browser has the app's login there.
 pub struct Door { pub pass: Pass, pub site: String }

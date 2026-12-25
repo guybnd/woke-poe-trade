@@ -18,6 +18,9 @@ use crate::*;
 /// visual output.
 const DEFAULT_VIEWPORT_SIZE: i32 = 1000;
 
+/// How long a gesture is still looked for after the last sign of one: a finger that lies still.
+const GESTURE_LINGERS: std::time::Duration = std::time::Duration::from_secs(5);
+
 pub(crate) struct DirectManipulationHandler {
     manager: IDirectManipulationManager,
     update_manager: IDirectManipulationUpdateManager,
@@ -26,6 +29,8 @@ pub(crate) struct DirectManipulationHandler {
     window: HWND,
     scale_factor: Rc<Cell<f32>>,
     pending_events: Rc<RefCell<Vec<PlatformInput>>>,
+    /// The touchpad's contact, and the last sign of a gesture. None: no gesture runs.
+    contact: Cell<Option<(u32, std::time::Instant)>>,
 }
 
 impl DirectManipulationHandler {
@@ -86,6 +91,7 @@ impl DirectManipulationHandler {
                 window,
                 scale_factor,
                 pending_events,
+                contact: Cell::new(None),
             })
         }
     }
@@ -94,21 +100,42 @@ impl DirectManipulationHandler {
         self.scale_factor.set(scale_factor);
     }
 
-    pub fn on_pointer_hit_test(&self, wparam: WPARAM) {
+    /// Answers whether a touchpad's gesture may begin.
+    pub fn on_pointer_hit_test(&self, wparam: WPARAM) -> bool {
         unsafe {
             let pointer_id = wparam.loword() as u32;
             let mut pointer_type = POINTER_INPUT_TYPE::default();
             if GetPointerType(pointer_id, &mut pointer_type).is_ok() && pointer_type == PT_TOUCHPAD
             {
                 self.viewport.SetContact(pointer_id).log_err();
+                self.contact.set(Some((pointer_id, std::time::Instant::now())));
+                return true;
             }
         }
+        false
     }
 
-    pub fn update(&self) {
+    /// Answers whether a gesture runs, which needs this called at every refresh.
+    pub fn update(&self) -> bool {
         unsafe {
             self.update_manager.Update(None).log_err();
         }
+        let Some((pointer_id, seen)) = self.contact.get() else {
+            return false;
+        };
+        let moves = unsafe { self.viewport.GetStatus() }.is_ok_and(|status| {
+            status == DIRECTMANIPULATION_RUNNING || status == DIRECTMANIPULATION_INERTIA
+        });
+        let mut pointer = POINTER_INFO::default();
+        let touches = unsafe { GetPointerInfo(pointer_id, &mut pointer) }.is_ok()
+            && pointer.pointerFlags.contains(POINTER_FLAG_INCONTACT);
+        if moves || touches {
+            self.contact.set(Some((pointer_id, std::time::Instant::now())));
+        } else if seen.elapsed() > GESTURE_LINGERS {
+            self.contact.set(None);
+            return false;
+        }
+        true
     }
 
     pub fn drain_events(&self) -> Vec<PlatformInput> {

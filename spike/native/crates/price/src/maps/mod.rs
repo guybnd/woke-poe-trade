@@ -2,11 +2,14 @@
 //! verdict and juice, what a map's trade search asks for, PoE 2's waystones,
 //! tablets and logbooks, and Valdo maps.
 pub mod check;
+pub mod plan;
 pub mod poe2;
 pub mod settings;
 pub mod shared;
 pub mod strip;
+pub mod token;
 pub mod valdo;
+pub mod waystones;
 
 use crate::filters::types::{FilterOrGroup, RowId};
 use crate::look::order::{Layout, Line, Shown, layout};

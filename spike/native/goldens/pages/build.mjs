@@ -23,10 +23,12 @@ for (const [name, commit] of Object.entries(parts)) {
   fs.writeFileSync(mark, commit)
 }
 for (const name of fs.readdirSync(path.join(native, 'crates'))) {
-  if (['app', 'web', 'platform'].includes(name) || parts[name]) continue
+  if (['app', 'platform'].includes(name) || parts[name]) continue
   run('rsync', ['-a', '--delete', '--exclude', 'target', path.join(native, 'crates', name) + '/', path.join(world, 'crates', name) + '/'])
 }
 run('rsync', ['-a', '--delete', path.join(here, 'host') + '/', path.join(world, 'crates/host') + '/'])
+// Who holds its memory, as in the app: `WOKE_HEAP=1` builds it in.
+fs.copyFileSync(path.join(native, 'crates/app/src/heap.rs'), path.join(world, 'crates/host/src/heap.rs'))
 // Patched outside crates, named by the workspace file.
 fs.rmSync(path.join(world, 'vendor'), { recursive: true, force: true })
 fs.symlinkSync(path.join(native, 'vendor'), path.join(world, 'vendor'))
@@ -34,6 +36,6 @@ const toml = fs.readFileSync(path.join(native, 'Cargo.toml'), 'utf8').replace(/m
 const put = (f, s) => { if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== s) fs.writeFileSync(f, s) }
 put(path.join(world, 'Cargo.toml'), toml)
 if (!fs.existsSync(path.join(world, 'Cargo.lock'))) fs.copyFileSync(path.join(native, 'Cargo.lock'), path.join(world, 'Cargo.lock'))
-run('cargo', ['build', '-p', 'woke-pages-host'], { cwd: world, stdio: 'inherit' })
+run('cargo', ['build', '-p', 'woke-pages-host', ...process.env.WOKE_HEAP ? ['--features', 'heap'] : []], { cwd: world, stdio: 'inherit' })
 
 console.log('Built. Run specs with run.sh.')

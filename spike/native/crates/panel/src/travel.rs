@@ -99,7 +99,7 @@ fn spinner() -> AnyElement {
                 let a = (t + 0.08 + 0.84 * i as f32 / 24.) * std::f32::consts::TAU;
                 mid + point(px(a.sin() * 4.6), px(-a.cos() * 4.6))
             }).collect();
-            super::ninja::stroke(w, &at, 1.5, &[], ACCENT);
+            woke_ui::parts::draw::stroke(w, &at, 1.5, &[], ACCENT);
         }).size_full())
     };
     let place = div().size(px(11.));
@@ -216,15 +216,14 @@ impl Panel {
 
 /// One "Trade" button for the browser; with the built-in one, "Trade" and beside it the browser's.
 pub(crate) fn trade_links(high: f32, builtin: bool, inside: impl Fn(&mut gpui::App) + 'static, outside: impl Fn(&mut gpui::App) + 'static) -> AnyElement {
-    let base = |id: &'static str| div().placed(id).flex().flex_none().items_center().gap(px(5.)).h(look::tall(high)).px(px(6.)).border_1().border_color(LINE).label(SM).text_color(FG).cursor_pointer()
-        .hover(|s| s.border_color(LINE_STRONG).bg(ACCENT_SOFT));
+    let base = |id: &'static str| woke_ui::widgets::bevel(id).gap(px(5.)).h(look::tall(high)).px(px(6.)).label(SM);
     let out = || Panel::icon("\u{f35d}", 10.).text_color(DIM);
     if !builtin {
-        return base("trade").rounded(px(2.)).tooltip(tip("Open this search on the trade site")).child("Trade").child(out()).on_click(move |_, _, cx| outside(cx)).into_any_element();
+        return base("trade").tooltip(tip("Open this search on the trade site")).child("Trade").child(out()).on_click(move |_, _, cx| outside(cx)).into_any_element();
     }
     div().flex().flex_none().gap(px(1.))
-        .child(base("trade").rounded_l(px(2.)).tooltip(tip("Open this search on the trade site")).child("Trade").on_click(move |_, _, cx| inside(cx)))
-        .child(base("trade-out").rounded_r(px(2.)).tooltip(tip("Open this search on the trade site")).child(out()).on_click(move |_, _, cx| outside(cx)))
+        .child(base("trade").tooltip(tip("Open this search on the trade site")).child("Trade").on_click(move |_, _, cx| inside(cx)))
+        .child(base("trade-out").tooltip(tip("Open this search on the trade site")).child(out()).on_click(move |_, _, cx| outside(cx)))
         .into_any_element()
 }
 

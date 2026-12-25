@@ -1,6 +1,8 @@
 //! All of the native side the pages talk to, with a made-up desktop, game and
 //! network around it: lines of JSON on stdin and stdout. bridge.ts is the
 //! other end. One process is one start of the app.
+#[cfg(feature = "heap")]
+mod heap;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
@@ -159,7 +161,23 @@ impl Watch for Count {
     }
 }
 
+/// `tool-memory.measure.ts` puts a name in the folder's file `ask`: who holds the memory goes to a
+/// file of that name, and `ask` goes.
+#[cfg(feature = "heap")]
+fn holders() {
+    let Some(dir) = std::env::var_os("WOKE_HEAP_OUT").map(PathBuf::from) else { return };
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(100));
+        let Ok(name) = std::fs::read_to_string(dir.join("ask")) else { continue };
+        if name.is_empty() { continue }
+        let _ = std::fs::write(dir.join(format!("{name}.txt")), heap::list(&name));
+        let _ = std::fs::remove_file(dir.join("ask"));
+    });
+}
+
 fn main() {
+    #[cfg(feature = "heap")]
+    holders();
     let mut lines = std::io::stdin().lock().lines().map(|l| woke_background::parse(l.unwrap().as_bytes()).unwrap());
     let start = lines.next().expect("the start");
     let text = |k: &str| start[k].as_str().unwrap().to_string();
@@ -185,7 +203,7 @@ fn main() {
     let state = setup.clone();
     let pages = Pages::new(Options {
         page: text("page").into(), kept: kept.clone(), poe2, version: "0.0.0-test".into(), http: Some(http), desk: desk.clone(),
-        config: Arc::new(move || state.host_state(woke_pages::updater())), ask_about_crashes: Box::new(|| true), log: None, perf: None,
+        config: Arc::new(move || state.host_state(woke_pages::updater())), ask_about_crashes: Box::new(|| true), log: None, perf: None, heard: Default::default(),
     }, Arc::new(page));
     pages.join(Arc::new(Settings(setup.clone())));
     pages.join(Arc::new(Behind(behind.clone())));

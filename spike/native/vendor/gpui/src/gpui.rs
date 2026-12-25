@@ -22,6 +22,8 @@ extern crate self as gpui;
 pub mod colors;
 pub mod prelude;
 pub mod profiler;
+pub mod spare;
+pub mod wakes;
 
 #[macro_use]
 mod action;
@@ -60,6 +62,8 @@ mod text_system;
 mod util;
 mod view;
 mod window;
+mod bars;
+mod outline;
 mod zoom;
 
 #[cfg(feature = "profiler")]
@@ -150,6 +154,8 @@ pub use text_system::*;
 pub use util::{FutureExt, Timeout};
 pub use view::*;
 pub use window::*;
+pub use outline::outline_what_is_clicked;
+pub use bars::{Barred, ScrollBars, with_scroll_bars};
 pub use zoom::{Palette, Zoomed, recolored, set_text_scale, text_scale, with_text, zoomed};
 
 #[cfg(not(target_family = "wasm"))]

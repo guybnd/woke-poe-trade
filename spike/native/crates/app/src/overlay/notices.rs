@@ -82,14 +82,7 @@ impl Overlay {
         cx.notify();
         let args = report.then(|| {
             let s = self.settings.borrow();
-            let on: Vec<&str> = s.book().modules.iter().filter(|m| !m.id.starts_with("apt-") && s.module_on(&m.id)).map(|m| m.id.as_str()).collect();
-            // Names a public issue must not show.
-            let account = s.value["accountName"].as_str().unwrap_or("");
-            let plain = account.rsplit_once('#').filter(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).map_or(account, |(name, _)| name);
-            let mut names = vec![plain, account];
-            for w in ["woke-campaign", "woke-run-timer"] { for k in ["charName", "charNamePoe2"] { names.extend(s.widget(w)[k].as_str()) } }
-            let names: Vec<&str> = names.into_iter().map(str::trim).filter(|n| !n.is_empty()).collect();
-            json!({ "id": crash.id, "context": format!("Tools on: {}", if on.is_empty() { "none".into() } else { on.join(", ") }), "names": names })
+            json!({ "id": crash.id, "context": woke_settings::report::tools_on(&s), "names": woke_settings::report::names(&s.value) })
         });
         let host = self.host.clone();
         cx.background_spawn(async move {
@@ -102,7 +95,7 @@ impl Overlay {
         if !self.active || self.settings.borrow().widget("settings")["wmWants"] == "show" { return None }
         let n = &self.notices;
         let pill = |id: &'static str, sign: char, color: Rgba, text: SharedString| div().placed(id).occlude().flex().items_center().gap(px(8.)).pl(px(12.)).pr(px(6.)).py(px(4.)).body(SM).text_color(FG)
-            .bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded_full().shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).whitespace_nowrap()
+            .bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded_full().shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).whitespace_nowrap()
             .child(icon(sign, SM).text_color(color)).child(div().relative().children(places::word(|| text.clone())).child(text));
         let update = n.update.as_ref().filter(|u| n.hidden_update.as_ref() != Some(&u.version)).map(|u| {
             let version = u.version.clone();

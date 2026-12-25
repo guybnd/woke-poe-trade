@@ -19,14 +19,6 @@ export interface LogLine {
   ev: LogEvent | null
 }
 
-// A line from the tail that is news all the same: written after this page began
-// to load (by the log's time, whole seconds), so nobody was there to hear it.
-// Not one from long ago, in a log found later.
-const NEWS_MS = 60_000
-export function missedWhileStarting (at: number): boolean {
-  return at >= Math.ceil(performance.timeOrigin / 1000) * 1000 && Date.now() - at < NEWS_MS
-}
-
 type Batch = (lines: LogLine[]) => void
 
 const subscribers = new Set<Batch>()

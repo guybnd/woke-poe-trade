@@ -53,7 +53,7 @@ impl Transport for Saved {
 struct Bare(Option<AnyView>, f32);
 impl Render for Bare {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().bg(rgb(0x30363c)).text_color(FG).font_family("Inter").child(div().h_full().w(px(self.1)).children(self.0.clone()))
+        div().size_full().bg(woke_ui::look::Look::behind(0x30363c)).text_color(FG).font_family("Inter").child(div().h_full().w(px(self.1)).children(self.0.clone().map(|v| woke_ui::look::check(1., v))))
     }
 }
 
@@ -259,7 +259,7 @@ fn main() {
                 let poe2 = shot.game == Game::Poe2;
                 let client = Client::with(ClientOptions { poe2, ..Default::default() }, Box::new(Saved { fixtures: fixtures.clone(), site: shot.site }), Box::new(woke_net::client::SystemClock::default()));
                 let prices = Prices::new(&client, kept.clone(), folder.clone(), || {});
-                prices.set_league(Some("Standard"), poe2);
+                prices.play(&woke_settings::played::Played::new(if poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 }, "Standard"));
                 while prices.book().is_empty() { std::thread::sleep(Duration::from_millis(10)) }
                 let sources = Sources { history: History::new(&client, &kept), unid: Arc::new(UnidPrices::new(&client, kept.clone(), || {})), chances: None, league_start: None, leagues: Arc::new(["Standard".into()]) };
                 let market = Market { client, prices: Arc::new(prices) };

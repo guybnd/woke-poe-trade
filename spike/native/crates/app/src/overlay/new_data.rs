@@ -43,13 +43,18 @@ impl Overlay {
     /// The folder the data in use is from.
     pub(super) fn root(&self) -> PathBuf { self.books.as_ref().map_or_else(paths::data, |b| b.root.clone()) }
     pub(super) fn use_books(&mut self, books: Arc<Books>, cx: &mut Context<Self>) {
-        // The first call counts; a tooltip's own tables are read once a run.
+        // What tooltips and charts read of the last data goes with it.
         woke_panel::item_tip::set_data_root(books.root.clone());
+        woke_panel::chart::read_patches(cx);
         if let Some((market, _)) = &self.market { market.prices.read_from(books.root.join("data")) }
+        if crate::features::data_is(super::settings_game(self.game), &books.root) { self.host.features.told(woke_feature::topics::DATA, &serde_json::Value::Null) }
         if let Some(set) = &books.set { self.say(format!("data: version {}", set.version)) }
+        crate::items::are(&books.kit.data);
+        self.windows.update(cx, |w, cx| w.use_data(Some(books.kit.data.clone()), cx));
         self.books = Some(books);
         self.apply_choices(cx);
         self.offer_build();
+        self.search_anew(cx);
     }
 
     /// Asks now and then for as long as this game runs.
@@ -112,14 +117,14 @@ impl Overlay {
         }
     }
     /// Nothing is open, and the loot filter isn't being saved.
-    fn quiet(&self, cx: &gpui::App) -> bool { self.open.is_none() && self.loot_up.is_none() && self.books.is_some() && self.filter.as_ref().is_none_or(|f| f.read(cx).settled()) }
+    fn quiet(&self, cx: &gpui::App) -> bool { self.open.is_none() && !self.search.up && self.loot_up.is_none() && self.books.is_some() && self.filter.as_ref().is_none_or(|f| { let f = f.read(cx); f.settled() && f.new_file_steps().is_none() }) }
 
     fn change_books(&mut self, books: Arc<Books>, cx: &mut Context<Self>) {
         self.use_books(books, cx);
         self.price_dock(cx);
         // The last check, for the key with nothing under the mouse: by the new data too.
         if let Some(Checked { view: View::Check(p), right, at, .. }) = self.last.take() && let Some(books) = self.books.clone() {
-            let made = match &self.item { Some(i) => books.check_in(i.clone(), &self.league, Some(p.read(cx).currency())), None => books.check(&self.text, &self.league) };
+            let made = match &self.item { Some(i) => books.check_in(i.clone(), &self.played.league, Some(p.read(cx).currency())), None => books.check(&self.text, &self.played.league) };
             self.last = self.make(made, Ask::No, true, right, at, cx);
         }
         // Read again; the saved file gets the new items now.

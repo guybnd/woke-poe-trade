@@ -67,7 +67,8 @@ export default defineComponent({
   },
   // 'moved': the user dragged the widget to a new spot. Resizing can shift the
   // anchor too, but that isn't a move.
-  emits: ['moved'],
+  // open: a click or key opened it, also when it was open.
+  emits: ['moved', 'open'],
   setup (props, { emit }) {
     const wm = inject<WidgetManager>('wm')!
     const { t } = useI18n()
@@ -197,13 +198,14 @@ export default defineComponent({
       if (!widgetBounds()) return
       toggleMinimize()
     }
-    function restoreIfMinimized () {
+    function onShow () {
+      emit('open')
       if (!minimized.value) return
       restorePending = true
       nextTick(tryPendingRestore)
     }
-    let stopRestore = onRestoreRequest(props.config.wmId, restoreIfMinimized)
-    watch(() => props.config.wmId, (id) => { stopRestore(); stopRestore = onRestoreRequest(id, restoreIfMinimized) })
+    let stopRestore = onRestoreRequest(props.config.wmId, onShow)
+    watch(() => props.config.wmId, (id) => { stopRestore(); stopRestore = onRestoreRequest(id, onShow) })
     onBeforeUnmount(() => stopRestore())
 
     function hide () {

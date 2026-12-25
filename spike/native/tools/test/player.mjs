@@ -1,5 +1,5 @@
 // A player over the stand-in game: `press.exe ... drive` does the keys and clicks, and
-// the tools' page is asked by its debug port. Starts through ctx.start, as all do.
+// the app says itself where its windows are. Starts through ctx.start, as all do.
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
@@ -14,7 +14,7 @@ const free = () => new Promise((resolve, reject) => { const s = net.createServer
  * @param {object} o  `run`: the list's name; `title`: the stand-in's; `also`: other titles the app waits for;
  *   `change`: the settings; `saved`: true for the answers of testing/fixtures in place of none, or a function
  *   that is given a copy of them (its folder and the game) to change; `before`: is given the app's folder before the
- *   start, and the made-up user's; `up`: the line that says it's up, if not `ready`; `prefs`: the app's own switches, for `desktop`; `flags`, `keys`: the app's; `page`: false for parts that never ask the tools' page, which start sooner.
+ *   start, and the made-up user's; `up`: the line that says it's up, if not `ready`; `prefs`: the app's own switches, for `desktop`; `flags`, `keys`: the app's; `page`: true starts the page of today's app with the app and keeps it, for parts that ask it; for a player it comes only for a site in a tool.
  *   `takes`: hotkeys another program has before the app starts, as 'Ctrl+Alt+J'.
  *   `sites`: real sites the tools' page may reach, only with --live; those of a part (`ctx.sites`) come on top.
  *   `kept` and `user` are only for `again`: the folders of the start before.
@@ -25,7 +25,7 @@ export async function player (ctx, o) {
   const rules = hostRules([...(o.sites ?? []), ...(ctx.sites ?? [])])
   if (o.sites?.length && !ctx.live) throw new Shut(`it needs ${o.sites.join(', ')}: only with --live`)
   const { run } = o, open = Object.hasOwn(OPEN, run), plain = open && !OPEN[run].title
-  const { title = `Path of Exile${ctx.game === 2 ? ' 2' : ''}`, also = [], change, saved = false, before = () => {}, page = true, flags = [], keys = [], takes = [], env = {}, up = 'ready', prefs = {}, kept = ctx.folder(ctx.name) } = o
+  const { title = `Path of Exile${ctx.game === 2 ? ' 2' : ''}`, also = [], change, saved = false, before = () => {}, page = false, flags = [], keys = [], takes = [], env = {}, up = 'ready', prefs = {}, kept = ctx.folder(ctx.name) } = o
   const user = o.user ?? (open ? ctx.folder(`${ctx.name}-user`) : path.join(kept, 'user'))
   if (open && !saved) throw new Error(`"${run}" starts with \`saved\`: nothing of it asks the internet`)
   const shots = path.join(kept, 'shots'), items = path.join(kept, 'items'), web = path.join(kept, 'web'), port = await free()
@@ -47,7 +47,7 @@ export async function player (ctx, o) {
     env: {
       WOKE_CLICKS: '1', ...(takes.length ? { PRESS_TAKE: takes.join() } : {}), ...(saved ? { WOKE_SAVED_WEB: saved === true ? path.join(ctx.repo, 'testing/fixtures') : web } : {}),
       // No site of the internet is asked but those the part named: only this PC answers.
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --host-resolver-rules="${rules}"`, ...env
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --host-resolver-rules="${rules}"`, ...(page ? { WOKE_BROWSER: 'loaded' } : {}), ...env
     }
   })
   ctx.opened(s)
@@ -60,7 +60,6 @@ export async function player (ctx, o) {
   if (said === 'ended') throw new Error('the app ended before it was ready')
   await p.wait(async () => await p.front(), 5000)
   if (page) await p.look()
-  // The page draws a tool unseen once: over after that.
   await sleep(page ? 2500 : 700)
   return s
 }
@@ -94,7 +93,7 @@ export class Player {
     Object.assign(this, { session, port, shots, ctx })
     this.mark()
     session.until(l => {
-      const m = l && /^ {2}app: (dock|overlay) where (\{.*\})$/.exec(l)
+      const m = l && /^ {2}app: (dock|overlay|setup) where (\{.*\})$/.exec(l)
       if (m) try { this.#where[m[1]] = JSON.parse(m[2]) } catch {}
       return l === null ? null : undefined
     })
@@ -142,13 +141,15 @@ export class Player {
   second () { return this.act('second') }
   /** Lines of the app since `mark()`. */
   mark () { this.#from = this.session.log.length; return this }
+  /** The same lines, without the time in front of each. */
+  since () { return this.session.log.slice(this.#from).map(l => l.replace(/^ *\d+\.\d\d  /, '')) }
   /**
    * Whether the app logged this since then, anywhere in a line: many begin with who says it (`tools: `).
    * A single word is the line's beginning, so `ready` isn't found in the middle of another.
    */
   said (part) {
     const word = !/\W/.test(part)
-    return this.session.log.slice(this.#from).some(l => { const i = l.indexOf('app: '), said = l.slice(i + 5); return i >= 0 && (word ? said.startsWith(part) : said.includes(part)) })
+    return this.since().some(l => { const i = l.indexOf('app: '), said = l.slice(i + 5); return i >= 0 && (word ? said.startsWith(part) : said.includes(part)) })
   }
   async shot (name) {
     const file = `${this.ctx.name}-${name}`.replace(/[^\w-]/g, '_')
@@ -185,33 +186,15 @@ export class Player {
     if (r.exceptionDetails) throw new Error(`the page: ${(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text).slice(0, 300)}`)
     return r.result?.value
   }
-  /** `[x, y, w, h]` in real pixels of the first element that shows, or null. `inside`: a tool's type. */
-  box (selector, inside = null, words = null) {
-    return this.js(`(() => {
-      if (document.visibilityState !== 'visible') return null
-      const top = ${inside ? `document.querySelector('#overlay-window > [data-wm-type="${inside}"]')` : 'document'}
-      for (const e of top?.querySelectorAll(${JSON.stringify(selector)}) ?? []) {
-        const r = e.getBoundingClientRect(), z = devicePixelRatio
-        if (r.width < 1 || r.height < 1 || getComputedStyle(e).visibility === 'hidden') continue
-        if (${JSON.stringify(words)} !== null && !e.textContent.includes(${JSON.stringify(words)})) continue
-        return [r.x * z, r.y * z, r.width * z, r.height * z].map(Math.round)
-      }
-      return null })()`)
-  }
-  async press (selector, inside, words) {
-    const b = await this.wait(() => this.box(selector, inside, words), 3000)
-    if (!b) throw new NotReached(`${words ?? selector} isn't on the page`)
-    await this.click(middle(b))
-    return b
-  }
 
   // ---- the overlay ----
   async overlay (on) {
-    if (await this.front() === !on) return true
+    // Looked at twice: a click that shuts the overlay takes a moment to bring the game back.
+    if (await this.front() === !on) { await sleep(120); if (await this.front() === !on) return true }
     await this.key('Shift+Space')
     return this.wait(async () => await this.front() === !on, 3000)
   }
-  /** Areas and words of the dock over the game, or of the overlay: `[name, [x, y, w, h]]`. */
+  /** Areas and words of the dock over the game, of the overlay, or of first setup's own window (`setup`): `[name, [x, y, w, h]]`. */
   places (of, kind = 'areas') { return this.#where[of]?.[kind] ?? [] }
   place (of, name, kind = 'areas') { return this.places(of, kind).find(a => a[0] === name)?.[1] ?? null }
   /** The place of a name within another box: the Undo of one note where several are up. */
@@ -227,53 +210,34 @@ export class Player {
     await this.click(middle(b))
     return b
   }
-  tools () { return this.js(`document.visibilityState !== 'visible' ? [] : [...document.querySelectorAll('#overlay-window > [data-wm-type]')].filter(e => getComputedStyle(e).display !== 'none' && [...e.querySelectorAll('*')].some(x => { const r = x.getBoundingClientRect(); return r.width > 90 && r.height > 18 })).map(e => e.dataset.wmType)`) }
-  async shows (type) { return (await this.tools() ?? []).includes(type) }
+  /** The tools whose windows are up. All tools' own row of one goes by the same name, and has no cross. */
+  tools () { return this.places('overlay').filter(a => /^(woke-.*|settings|item-check)$/.test(a[0]) && this.inside('overlay', a[1], 'close')).map(a => a[0]) }
   /** All tools' icon on the bar, by where it is on a new player's. */
   async allTools () {
     const z = this.ctx.screen.dpi / 144
     await this.click([27 * z, 270 * z])
     await sleep(450)
   }
-  /** As a player does: All tools, its name, Enter. */
-  async open (type, name) {
-    await this.overlay(true)
-    if (await this.shows(type)) return true
-    await this.allTools()
-    await this.act(`type ${name}`)
-    await sleep(350)
-    await this.key('Enter')
-    const up = await this.wait(() => this.shows(type), 10000)
-    await sleep(500)
-    return up
-  }
-  async must (type, name) { if (!await this.open(type, name)) throw new NotReached(`${name} didn't open`) }
-  /** By its title bar, the corner of the page to go to in real pixels. */
-  async moveTo (type, x, y) {
-    const bar = await this.box('[data-widget-drag]', type)
-    if (!bar) throw new NotReached(`${type} has no title bar to drag`)
-    const from = [bar[0] + 90, bar[1] + Math.round(bar[3] / 2)]
-    await this.act(`drag ${from.join(' ')} ${Math.round(x + 90)} ${Math.round(y + bar[3] / 2)}`)
-    await sleep(500)
-    return this.box('[data-widget-drag]', type)
-  }
-  /** Shuts what is open, without a click: setting up, not a test. */
+  /** Shuts what is open, by its cross. */
   async tidy () {
     await this.act('move 5 5')
     for (const k of ['Alt', 'Ctrl', 'Shift']) await this.act(`up ${k}`)
     await this.overlay(true)
     await sleep(300)
-    for (let i = 0; i < 12 && (await this.tools())?.length; i++) {
-      await this.js(`(() => { for (const e of document.querySelectorAll('#overlay-window > [data-wm-type]')) { if (getComputedStyle(e).display === 'none') continue; const b = [...e.querySelectorAll('button')].find(b => /^(close|hide)/i.test(b.title || b.getAttribute('aria-label') || '')); if (b) { b.click(); return } } })()`)
+    for (let i = 0; i < 12 && this.tools().length; i++) {
+      // Another each time: one may lie over the cross of the next.
+      const all = this.tools()
+      await this.click(middle(this.inside('overlay', this.place('overlay', all[i % all.length]), 'close')))
+      await this.act('move 5 5')
       await sleep(250)
       if (i === 5) await this.key('Escape')
       await this.overlay(true)
     }
-    const left = await this.tools()
+    const left = this.tools()
     await this.overlay(false)
     await this.act('move 5 5')
     await this.got()
-    return left?.length ? `still open: ${left.join(', ')}` : await this.front() ? 'rested' : 'the game is not in front'
+    return left.length ? `still open: ${left.join(', ')}` : await this.front() ? 'rested' : 'the game is not in front'
   }
 }
 export const middle = ([x, y, w, h]) => [x + w / 2, y + h / 2]

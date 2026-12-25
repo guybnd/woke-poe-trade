@@ -6,17 +6,12 @@
 import { swapGameFields } from '../shared/swap-game-fields'
 import type { GameFieldsHolder } from '../shared/swap-game-fields'
 import type { Game } from '../game-profile'
+import { LOOT_GAME_FIELDS } from '@ipc/game-fields'
+
+export { LOOT_GAME_FIELDS }
 
 // widget.ts's LOOT_FILTER_TYPE: this file is in the startup bundle, widget.ts isn't.
 const LOOT_FILTER_TYPE = 'woke-loot-filter'
-
-export const LOOT_GAME_FIELDS = [
-  'folder', 'sourceName', 'sourceOnline', 'sourceTitle', 'saveMode', 'edits', 'fallbackAreaLevel',
-  'buildRules', 'savedBuildSig', 'savedExtraSig', 'savedLootSig', 'savedDefaultsSig', 'savedUserSig', 'savedPricesAt', 'savedPricesLeague',
-  'noApp', 'savedSettings', 'savedStepTs', 'savedLevel', 'priceTiers', 'safetyNet', 'history',
-  'neversink', 'ownBase', 'ownBaseSavePending', 'strictAuto', 'rules', 'presets', 'netDismissed',
-  'timeline', 'noticesOff', 'noticesSeen', 'profiles', 'activeProfile', 'lastProfileId', 'lootFresh'
-] as const
 
 type Field = typeof LOOT_GAME_FIELDS[number]
 export type LootGameFieldsWidget = GameFieldsHolder<Field> & { wmType: string }

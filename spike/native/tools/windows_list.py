@@ -21,6 +21,28 @@ def P(row, who, games, run, steps, proof, needs="", tail="", name="", leaves="")
 
 exec((Path(__file__).parent / "windows_parts.py").read_text())
 
+# First the proofs of code that was replaced since: gaps.py counts what the table says then.
+import windows_code
+GAPS = Path(__file__).parent.parent / "GAPS.md"
+lines, head, fell, stale = GAPS.read_text().split("\n"), None, {}, []
+tests = "\n".join(f.read_text() for f in (Path(__file__).parent / "test/parts").glob("*.mjs"))
+for i, l in enumerate(lines):
+    if l.startswith("| Name |"): head = [c.strip() for c in l.strip("|").split("|")]
+    if not head or not l.startswith("| ") or l.startswith("| Name |"): continue
+    cells = [c.strip() for c in l[1:-1].split("|")]
+    at, name = head.index("Proven on Windows"), cells[0]
+    was = windows_code.plain(cells[at])
+    text, owed = windows_code.judge(name, was)
+    if was.startswith(("yes", "partly")):
+        if owed is not None: fell[name] = (was.split(":")[0], owed)
+        cells[at] = text
+        lines[i] = "| " + " | ".join(cells) + " |"
+    elif owed is not None: stale.append(name)
+assert head and not windows_code.CODE.keys() - {l.split("|")[1].strip() for l in lines if l.startswith("| ")}, "windows_code.py names a row that isn't there"
+gone = [p for _, ps in fell.values() for p in ps if not re.search(rf"""[(\[]\s*['"`]{re.escape(p)}['"`]|area\(\s*'{re.escape(p)}'""", tests)]
+if gone: print("no such part in tools/test:", ", ".join(gone))
+GAPS.write_text("\n".join(lines))
+
 part, sys.argv = "--part" in sys.argv, [sys.argv[0], "--areas"]
 import contextlib, io
 with contextlib.redirect_stdout(io.StringIO()):
@@ -38,7 +60,8 @@ for p in PARTS:
     r = every[p["row"]]
     of = [g for g, c in ((1, "PoE 1"), (2, "PoE 2")) if r[c] != "-"]
     assert set(p["games"]) <= set(of), p["id"]
-missing = [n for n in left if n not in names]
+# What isn't built has nothing to try yet; its part comes with it.
+missing = [n for n in left if n not in names and every[n]["State"] == "done"]
 if missing and not part: sys.exit(f"{len(missing)} not in the list: {', '.join(missing)}")
 
 rows = {}
@@ -69,3 +92,6 @@ for run, start in RUNS.items():
 print(count, "not sorted yet:", len(missing))
 for p in PARTS:
     if p["who"] == "guy": print("guy:", p["row"], "|", games(p), "|", p["steps"], "|", p["proof"])
+print(f"\nproven before the code was replaced ({len(fell)}):")
+for n, (was, owed) in fell.items(): print(f"- {n} (was {was}): {', '.join(owed) or 'no part'}")
+print("failing, and that was before too:", ", ".join(stale) or "none")

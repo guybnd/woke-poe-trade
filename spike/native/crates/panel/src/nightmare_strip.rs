@@ -8,7 +8,7 @@ use gpui::{AnyElement, Context, FontWeight, Render, SharedString, Window, div, p
 use std::sync::Arc;
 use woke_core::GameData;
 use woke_net::js;
-use woke_net::nightmare::{Column, Facts, RewardRow, VaultBlock};
+use woke_boss_runs::nightmare::{Column, Facts, RewardRow, VaultBlock};
 use woke_net::prices::units::Rates;
 use woke_ui::look;
 use woke_ui::theme::*;

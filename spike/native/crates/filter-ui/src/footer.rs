@@ -45,7 +45,7 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     let copied = f.copied.as_ref().map(|x| format!("Saved {}, {}{}", x.name, LEVEL_NAMES[x.level], if x.no_start { " · League start: not included" } else { "" }));
     let saved = f.last_save().is_some();
     let file = div().flex().min_w_0().items_center().text_color(DIM).child(div().placed("file").truncate().child(f.file()).tooltip(tip("The file Save writes"))).map(|d| if dirty { d } else if f.waits_for_reload() {
-        let how = if f.new_file_steps().is_some() { "To use it, in Options › Game, press Reload next to Item Filter, then press Reload now" } else { "Press Reload now to use it" };
+        let how = if f.is_new_in_game() { "To use it, in Options › Game, press Reload next to Item Filter, then press Reload now" } else { "Press Reload now to use it" };
         d.child(div().placed("waits").flex_none().whitespace_nowrap().child(" · not in game yet").tooltip(tip(how)))
     } else if saved { d.child(" · saved") } else { d });
     let undo = f.undo_label().map(|l| {
@@ -74,7 +74,7 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     let spot = Spot::default();
     let offline = {
         let (popups, filter, at) = (p.popups.clone(), p.filter.clone(), spot.clone());
-        ghost("offline").when(!f.ready(), |d| d.opacity(0.5)).child(spot.mark()).child(crate::tour::mark("offline")).child("Offline copy").when(!p.popups.read(cx).is_open("offline"), |d| d.tooltip(tip("Save a copy: pick its Strictness"))).on_click(move |_, _, cx| {
+        ghost("offline").when(!f.ready(), |d| d.opacity(0.5).cursor_default()).child(spot.mark()).child(crate::tour::mark("offline")).child("Offline copy").when(!p.popups.read(cx).is_open("offline"), |d| d.tooltip(tip("Save a copy: pick its Strictness"))).on_click(move |_, _, cx| {
             let (filter, inner) = (filter.clone(), popups.clone());
             popups.update(cx, |p, cx| p.toggle("offline", at.under(), cx, move |_, cx| {
                 let level = filter.read(cx).level();
@@ -89,7 +89,7 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     let offered = f.copied.is_none();
     let save = {
         let filter = p.filter.clone();
-        button("save").border_color(ACCENT).text_color(GOLD_HI).when(f.saving || !f.ready(), |d| d.opacity(0.5)).child(f.save_name()).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl S"))
+        button("save").when(f.saving || !f.ready(), |d| d.opacity(0.5).cursor_default()).child(f.save_name()).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl S"))
             .tooltip(tip("Ctrl + S")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.save(cx)))
     };
     div().flex().flex_none().items_center().gap(px(8.)).min_h(px(38.)).px(px(12.)).py(px(5.)).border_t_1().border_color(LINE).num(SM).when(dirty, |d| d.bg(ca(0xc8a565, 0.12))).relative().child(crate::tour::mark("footer"))

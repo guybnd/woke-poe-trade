@@ -11,6 +11,7 @@
 pub mod data;
 pub mod js;
 pub mod parser;
+pub mod weapon;
 
 pub use data::{BaseType, DataError, Game, GameData, Namespace, Stat, StatMatcher, StatOrGroup};
 pub use parser::{ParseError, ParsedItem, make_identified_unique, parse};

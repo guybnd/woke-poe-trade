@@ -1,11 +1,10 @@
 //! What the icons over the game need of the overlay, and what they ask of it.
 //! The icons themselves are `woke_dock::play`.
 use super::Overlay;
-use crate::platform::{self, Cmd, HitArea, Rect};
+use crate::platform::{self, HitArea, Rect};
 use gpui::{ClipboardItem, Context, Entity, Subscription, Window, prelude::*};
-use serde_json::{Value, json};
+use serde_json::Value;
 use woke_dock::play::{Play, PlayEvent};
-use std::time::Instant;
 
 /// All the overlay keeps for them.
 pub(super) struct Playing {
@@ -18,10 +17,11 @@ pub(super) struct Playing {
 }
 
 /// `test`: a script plays, and clicks by what the log says of where things are.
-pub(super) fn new(settings: woke_dock::Shared, test: bool, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
+pub(super) fn new(settings: woke_dock::Shared, test: bool, features: &woke_feature::Features, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
     let play = cx.new(|cx| {
         let mut p = Play::new(settings, woke_panel::chart::local(0.) / 60_000., cx);
         p.stored_pins(super::place::load::<String>("pins.json").as_deref(), cx);
+        crate::features::icons(features, &mut p, cx);
         if test { p.tell_where() }
         p
     });
@@ -42,7 +42,7 @@ impl Overlay {
     }
     fn see_play(&mut self, on: bool) { if std::mem::replace(&mut self.play.seen, on) != on { self.on_screen() } }
     pub(super) fn league_play(&self, cx: &mut Context<Self>) {
-        self.play.icons.update(cx, |p, cx| p.league(&self.league, cx));
+        self.play.icons.update(cx, |p, cx| p.league(&self.played.league, cx));
     }
     fn play_said(&mut self, e: &PlayEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
@@ -57,6 +57,7 @@ impl Overlay {
                 self.see_play(*on);
             }
             PlayEvent::Open(id) => self.open_from_play(*id, window, cx),
+            PlayEvent::Overlay => platform::open_overlay_now(),
             PlayEvent::Settings(page) => self.open_page(page, cx),
             PlayEvent::Search(text) => platform::search_stash(text),
             PlayEvent::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text.clone())),
@@ -66,13 +67,14 @@ impl Overlay {
                 self.tools.read(cx).to_dock(what)
             }
             PlayEvent::Undo(own) => self.undone(*own, cx),
-            // The page knows each line's own place.
-            PlayEvent::ShowNews(id) => { self.flash = woke_panel::flash::spot_of(id).map(|s| (s, Instant::now())); platform::send(Cmd::OpenOverlay); self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "whats-new", "do": "show", "arg": id }), true, cx)) }
+            PlayEvent::ShowNews(id) => self.show_news(id, window, cx),
             PlayEvent::Pins(text) => super::place::save("pins.json", &Value::from(text.as_str())),
             PlayEvent::Keyboard(Some(area)) => platform::ask_keyboard(*area),
             PlayEvent::Keyboard(None) => platform::give_back_keyboard(),
             PlayEvent::Filter(what, arg) => self.filter_from_play(what, arg, window, cx),
-            PlayEvent::Where(all) => if self.log { println!("dock where {all}") },
+            PlayEvent::Where(all) => if self.log { woke_ui::places::dock(all.clone()) },
+            // Drawn again, the pages in windows make room for it.
+            PlayEvent::Front => {}
             PlayEvent::Areas(areas) => {
                 let areas: Vec<HitArea> = areas.iter().map(|a| HitArea { id: a.id, rect: Rect { x: a.rect.origin.x.0, y: a.rect.origin.y.0, w: a.rect.size.width.0, h: a.rect.size.height.0 }, takes: a.takes }).collect();
                 self.icon_areas(areas);
@@ -86,13 +88,14 @@ impl Overlay {
         match kind.as_deref() {
             // It brings the overlay up itself.
             Some("woke-loot-filter") => return self.open_loot_at(None, window, cx),
-            Some(kind) => self.open_tool(Some(id), kind, window, cx),
+            Some(kind) => self.open_tool(Some(id), kind, &serde_json::Value::Null, window, cx),
             None => return,
         }
-        if !self.active { platform::send(Cmd::OpenOverlay) }
+        if !self.active { platform::open_overlay_now() }
     }
     fn open_page(&mut self, page: &str, cx: &mut Context<Self>) {
-        self.settings_page(Some(page), cx);
-        if !self.active { platform::send(Cmd::OpenOverlay) }
+        // It is only a part of its page there.
+        if page == "Icon row" { self.settings_at(serde_json::json!({ "page": page, "find": page }), cx) } else { self.settings_page(Some(page), cx) }
+        if !self.active { platform::open_overlay_now() }
     }
 }

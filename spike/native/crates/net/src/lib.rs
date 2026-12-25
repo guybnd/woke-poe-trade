@@ -5,10 +5,10 @@
 pub mod art;
 pub mod client;
 pub mod cookies;
+pub mod dust;
 pub mod http;
 pub mod job;
 pub mod js;
-pub mod nightmare;
 pub mod prices;
 pub mod related;
 pub mod saved;

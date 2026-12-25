@@ -221,7 +221,7 @@
      "y": 12
     },
     "session": null,
-    "seenUntil": 1798124912677,
+    "seenUntil": 1798160309302,
     "seenLines": [],
     "ended": [],
     "hitDiv": 1,
@@ -511,6 +511,10 @@
    "art": "/images/divine.png",
    "about": "Every poe.ninja price by category, plus movers and a watchlist",
    "offered": true,
+   "names": [
+    "Market movers"
+   ],
+   "page": "Market & flips",
    "keys": []
   },
   {
@@ -521,6 +525,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU2NhcmFicy9MZXNzZXJTY2FyYWJIYXJ2ZXN0Iiwic2NhbGUiOjF9XQ/976dcf6526/LesserScarabHarvest.png",
    "about": "Vendor recipes and Harvest rerolls worth doing: threads, catalysts, delirium orbs and more",
    "offered": true,
+   "names": [],
+   "page": "Market & flips",
    "keys": []
   },
   {
@@ -531,6 +537,8 @@
    "art": "/images/dust.png",
    "about": "Uniques with the most Thaumaturgic Dust per chaos, to buy and disenchant",
    "offered": true,
+   "names": [],
+   "page": "Market & flips",
    "keys": []
   },
   {
@@ -541,6 +549,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU291bGNvcmVzL1NvdWxDb3JlR2VuZXJpYyIsInNjYWxlIjoxfV0/df392887b5/SoulCoreGeneric.png",
    "about": "Which skill gems pay most with each Soul Core",
    "offered": true,
+   "names": [],
+   "page": "Market & flips",
    "keys": []
   },
   {
@@ -551,6 +561,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvRGl2aW5hdGlvbi9EZWNrIiwic2NhbGUiOjF9XQ/8e83aea79a/Deck.png",
    "about": "Cards from the Stacked Decks you open: profit, big hits and luck",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -561,6 +573,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9UZW1wbGVNYXAiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/9be10cc6b3/TempleMap.png",
    "about": "Your play sessions and every map you ran: profit, time, deaths and what killed you",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -571,6 +585,10 @@
    "art": null,
    "about": "Viscera versions and drop sources: price check, Ctrl+Space, and a dock icon where a boss drops one",
    "offered": true,
+   "names": [
+    "Wickerman (3.30)"
+   ],
+   "page": null,
    "keys": []
   },
   {
@@ -581,6 +599,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU2NyeWluZ09yYiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/045d452175/ScryingOrb.png",
    "about": "Which map to scry: the divination cards a Scrying Orb adds per map, against what the orb costs",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -591,6 +611,8 @@
    "art": "/images/maven-witness.png",
    "about": "Profit per boss kill",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -601,6 +623,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9BdGxhczJNYXBzL05ldy9OaWdodG1hcmVNYXBTeW1ib2wiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwibW4iOjI0LCJtdCI6MCwibW5tIjp0cnVlfV0/1dbcda3237/NightmareMapSymbol.png",
    "about": "Danger strip on price check, and map regex",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",
@@ -629,6 +653,8 @@
    "art": "/images/essence.png",
    "about": "Reads essence monoliths and flags MEDS",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",
@@ -658,6 +684,10 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
    "about": "Your own filter priced daily; Alt+F on a drop opens its rule",
    "offered": true,
+   "names": [
+    "Loot filter editor"
+   ],
+   "page": null,
    "keys": [
     {
      "prop": "sampleHotkey",
@@ -719,6 +749,10 @@
    "art": "/images/art/atlas-maps-wheel.png",
    "about": "Atlas tree, Threads and regex per strategy",
    "offered": true,
+   "names": [
+    "Atlas strategy"
+   ],
+   "page": null,
    "keys": []
   },
   {
@@ -729,6 +763,8 @@
    "art": "/images/incursion.png",
    "about": "Prices and picks for each league mechanic",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -739,6 +775,8 @@
    "art": "/images/art/admiral-darnaws-papers.png",
    "about": "Next steps for the act you are in",
    "offered": true,
+   "names": [],
+   "page": "Campaign & run timer",
    "keys": [
     {
      "prop": "hotkeyCard",
@@ -777,6 +815,8 @@
    "art": null,
    "about": "Act splits and personal bests",
    "offered": true,
+   "names": [],
+   "page": "Campaign & run timer",
    "keys": [
     {
      "prop": "hotkeyPause",
@@ -806,6 +846,10 @@
    "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9MYWJ5cmludGgiLCJzY2FsZSI6MX1d/24fe6dc261/Labyrinth.png",
    "about": "Today's poelab layout and reset countdown",
    "offered": true,
+   "names": [
+    "Lab layouts"
+   ],
+   "page": "Lab & lab gems",
    "keys": [
     {
      "prop": "hotkeyOverlay",
@@ -836,6 +880,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lHZW1RdWFsaXR5Iiwic2NhbGUiOjF9XQ/dbe9678a28/CurrencyGemQuality.png",
    "about": "Divine Font gem values by colour",
    "offered": true,
+   "names": [],
+   "page": "Lab & lab gems",
    "keys": []
   },
   {
@@ -846,6 +892,10 @@
    "art": "/images/art/ez-myrae-tome.png",
    "about": "League challenge guide with your progress",
    "offered": true,
+   "names": [
+    "Challenge guide"
+   ],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",
@@ -868,6 +918,10 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9TdXBwb3J0L0VubGlnaHRlbiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/05a949e270/Enlighten.png",
    "about": "Your Path of Building folder",
    "offered": true,
+   "names": [
+    "Builds (PoB)"
+   ],
+   "page": null,
    "keys": []
   },
   {
@@ -878,6 +932,8 @@
    "art": "/images/exa.png",
    "about": "Saved trade site searches",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -888,6 +944,8 @@
    "art": "/images/art/bust-of-emperor-caspiro.png",
    "about": "Trade whispers, quick replies and a sales log",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "stepHotkey",
@@ -923,6 +981,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL05ld0dlbUJhc2UyIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/78f6bf8356/NewGemBase2.png",
    "about": "Trade searches for jewels that roll notables or Affinities: Megalomaniac, Forbidden Flame and Flesh, Pale Sovereign's Demand",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -933,6 +993,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MX1d/33f2656aea/CurrencyAddModToRare.png",
    "about": "Hover an item and press Alt + C: its tiers, free slots, and what each currency, essence and omen can add, with chances",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",
@@ -953,6 +1015,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL0VsZGVySmV3ZWwiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/278c673716/ElderJewel.png",
    "about": "Every Watcher's Eye mod for the auras you run, picked and priced in one search",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -963,6 +1027,8 @@
    "art": "/images/stash.png",
    "about": "Saved stash search strings",
    "offered": true,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -973,6 +1039,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -983,6 +1051,8 @@
    "art": null,
    "about": "Every switch and hotkey the overlay has",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -993,6 +1063,8 @@
    "art": null,
    "about": "Find any item and its price",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -1003,6 +1075,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -1013,6 +1087,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -1023,6 +1099,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -1033,6 +1111,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",
@@ -1092,6 +1172,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",
@@ -1113,6 +1195,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -1123,6 +1207,8 @@
    "art": null,
    "about": "",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": []
   },
   {
@@ -1133,6 +1219,8 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MX1d/8d7fea29d1/CurrencyDuplicate.png",
    "about": "Your stash value from your own tabs",
    "offered": false,
+   "names": [],
+   "page": null,
    "keys": [
     {
      "prop": "hotkey",

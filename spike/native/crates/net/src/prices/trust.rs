@@ -5,19 +5,20 @@ use super::history::DAY_MS;
 use super::poe2::utc_day;
 use super::units::Rates;
 use crate::js;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::OnceLock;
 use crate::table::insight::median;
 
 /// A step to this many times the usual price is suspect.
 pub const HOLD_RATIO: f64 = 5.0;
-const HOLD_MIN_JUMP: f64 = 1.0;
+pub const HOLD_MIN_JUMP: f64 = 1.0;
 /// A price on one day only counts from here up (chaos).
-const ONE_DAY_MIN: f64 = 10.0;
+pub const ONE_DAY_MIN: f64 = 10.0;
 /// A step is real once held this many priced days.
 const KEEP_DAYS: usize = 3;
 /// A step this big never counts on time alone.
-const NEVER_RATIO: f64 = 50.0;
+pub const NEVER_RATIO: f64 = 50.0;
 /// PoE 1: thin with no price on this many of the last 7 days.
 pub const THIN_GAPS: u32 = 3;
 /// PoE 2: thin when fewer divines than this were traded.
@@ -65,7 +66,7 @@ pub fn graph_gaps(graph: &[Option<f64>], days: usize) -> u32 {
 }
 
 /// A price today and none on the days before. Nothing comes before a league's first day.
-fn priced_only_today(graph: &[Option<f64>], days: usize) -> bool {
+pub fn priced_only_today(graph: &[Option<f64>], days: usize) -> bool {
     let tail = &graph[graph.len().saturating_sub(days.min(GRAPH_DAYS))..];
     days >= 2 && tail.split_last().is_some_and(|(today, before)| today.is_some() && before.iter().all(Option::is_none))
 }
@@ -118,12 +119,16 @@ pub fn series_step(chaos: f64, series: &[Option<f64>], min_days: usize) -> Optio
     Some(if chaos < base * NEVER_RATIO && held >= KEEP_DAYS { Step::Confirmed } else { Step::From(base) })
 }
 
+fn min_days(category: Category) -> usize { if category == Category::Gear { 3 } else { 2 } }
+/// Whether `price_step` goes by the app's saved prices, not poe.ninja's line.
+pub fn enough_saved(history: &[Option<f64>], category: Category) -> bool { history.iter().flatten().filter(|v| **v > 0.0).count() >= min_days(category) }
+
 /// The step check on the app's saved prices (`history`: the days before today)
 /// when it has enough, else on poe.ninja's line.
 pub fn price_step(chaos: f64, graph: &[Option<f64>], history: &[Option<f64>], category: Category) -> Option<Step> {
-    let min_days = if category == Category::Gear { 3 } else { 2 };
+    let min_days = min_days(category);
     let line = graph_chaos(chaos, graph);
-    if history.iter().flatten().filter(|v| **v > 0.0).count() < min_days {
+    if !enough_saved(history, category) {
         return series_step(chaos, &line, min_days);
     }
     let with_today: Vec<_> = history.iter().copied().chain([Some(chaos)]).collect();
@@ -274,6 +279,15 @@ pub struct Held {
     pub kind: &'static str,
 }
 
+impl<'de> Deserialize<'de> for Held {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Held, D::Error> {
+        #[derive(Deserialize)]
+        struct Saved { ninja: f64, #[serde(default)] chaos: Option<f64>, kind: String }
+        let Saved { ninja, chaos, kind } = Saved::deserialize(d)?;
+        Ok(Held { ninja, chaos, kind: ["one-day", "drop-rate"].into_iter().find(|k| *k == kind).unwrap_or("spike") })
+    }
+}
+
 /// From the row's own 7-day line. A thin market alone is kept.
 pub fn held_price(row: &Row, days: usize, category: Category, poe2: bool) -> Option<Held> {
     let (chaos, kind) = match doubt(row, days, &[], category, poe2)? {
@@ -312,6 +326,11 @@ const DROP_RATE_CAP: f64 = 2.0;
 pub struct CardChances(HashMap<String, f64>);
 
 impl CardChances {
+    /// The app's own.
+    pub fn known() -> &'static CardChances {
+        static KNOWN: OnceLock<CardChances> = OnceLock::new();
+        KNOWN.get_or_init(|| CardChances::read(include_str!("../../../../../../renderer/src/web/woke/stacked-decks/pl-weights.json")).expect("the cards' weights"))
+    }
     /// The app's stacked-decks/pl-weights.json.
     pub fn read(json: &str) -> Result<Self, String> {
         #[derive(serde::Deserialize)]

@@ -26,6 +26,8 @@ pub const LOWER: Rgba = c(0x5eb0f2);
 pub const INFO: Rgba = c(0x7fb5d6);
 
 pub const PANEL_SOLID: Rgba = c(0x0a0806);
+/// The ground of what opens over a window: a hair off `PANEL_SOLID`, so that "Panel opacity" leaves it solid and its words readable.
+pub const POPUP: Rgba = c(0x0a0807);
 pub const TIP_BG: Rgba = ca(0x0a0806, 0.97);
 pub const FRAME: Rgba = c(0x6b5636);
 pub const FRAME_HI: Rgba = c(0xa8884f);
@@ -50,6 +52,8 @@ pub const MAGIC: Rgba = c(0x8888ff);
 pub const RARE: Rgba = c(0xffff77);
 pub const UNIQUE: Rgba = c(0xaf6025);
 pub const GEM: Rgba = c(0x1ba29b);
+/// A gem's name by its socket colour: 'r', 'g', 'b', or 'w' for any.
+pub const fn gem_ink(letter: char) -> Rgba { match letter { 'r' => c(0xea6f5f), 'g' => c(0x72cf64), 'b' => c(0x7fa8f2), _ => c(0xe6e2d8) } }
 pub const CURRENCY: Rgba = c(0xaa9e82);
 pub const DIVINATION: Rgba = c(0x7fb5d6);
 pub const QUEST: Rgba = c(0x4ae63a);
@@ -103,8 +107,17 @@ pub trait Type: Styled + Sized {
     fn num(self, size: Pixels) -> Self {
         self.font_family(NUM).font_features(TABULAR.clone()).text_size(size)
     }
+    /// Every letter so much further from the next, in ems (the page's `letter-spacing`). Numbers and
+    /// key caps in it (`num`) stand as they do.
+    fn spaced(self, em: f32) -> Self {
+        self.font_features(FontFeatures::default().with_letter_spacing(em))
+    }
     fn body(self, size: Pixels) -> Self {
         self.font_family(BODY).font_weight(FontWeight::NORMAL).text_size(size)
+    }
+    /// Every letter as wide as the next: code, a search as the game takes it.
+    fn mono(self, size: Pixels) -> Self {
+        self.font_family(if cfg!(windows) { "Consolas" } else { "DejaVu Sans Mono" }).font_weight(FontWeight::NORMAL).text_size(size)
     }
     fn semibold(self) -> Self {
         self.font_weight(FontWeight::SEMIBOLD)

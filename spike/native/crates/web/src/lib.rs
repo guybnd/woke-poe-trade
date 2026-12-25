@@ -9,9 +9,11 @@
 //! types their details into the site's own page. Nothing here reads a site's page
 //! or puts anything in it: no scripts, no messages, no autofill. Only the
 //! site's login cookie is asked for, once a page of the site has loaded.
+pub mod above;
 mod empty;
 mod ending;
 mod loader;
+pub mod body;
 pub mod page;
 pub mod vault;
 mod window;
@@ -42,7 +44,7 @@ pub enum Place {
 
 /// A page of the app's own.
 #[derive(Clone)]
-pub struct Own { pub desk: page::Desk, /** Runs before the page's own scripts. */ pub script: String }
+pub struct Own { pub desk: page::Desk, /** Runs before the page's own scripts. */ pub script: String, /** The window alone, for other pages: it has none of its own, and a browser runs only while one of those is there ([`page::browser`]). */ pub alone: bool }
 
 /// Whether a window may open on its folder: not while a sign-out has to empty it first.
 pub trait Gate: Send + Sync {
@@ -90,6 +92,8 @@ impl Options {
     pub fn tools(kept: &Path, [x, y, w, h]: [i32; 4], own: Own) -> Options {
         Options { title: "Tools".into(), url: format!("{}/index.html", page::SITE), place: Place::Over { x, y, w, h }, data: kept.join("tools"), new_windows_here: false, login: None, own: Some(own) }
     }
+    /// A place for other pages, with none of its own: see [`Own::alone`].
+    pub fn alone(self) -> Options { Options { url: String::new(), own: self.own.map(|own| Own { script: String::new(), alone: true, ..own }), ..self } }
 }
 
 /// `Event::Failed` with this: only its page, which loads again unless it keeps ending.
@@ -114,6 +118,8 @@ pub enum Event {
     /// This web page is for the player's own browser: a link out of the app's
     /// page, or one without encryption where a login is.
     Link(String),
+    /// Pressed with the keyboard on a window for other pages ([`Own::alone`]), and on none of those.
+    Escape,
     /// It holds as little as it can from here (`Browser::lean`). On the window's thread.
     Lean,
     /// Its page is about to go: what stands on it goes first. On the window's thread.
@@ -126,7 +132,7 @@ pub enum Event {
     Closed { cleanly: bool },
 }
 
-enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Vec<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed; true clears what it can at once. */ Lean(bool), Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf), Do(Box<dyn FnOnce() + Send>), /** Waits until there is a page. */ Page(OnPage), Size(i32, i32) }
+enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Vec<[i32; 4]>), /** And with it. */ UnderAlways(Vec<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed; true clears what it can at once. */ Lean(bool), /** The page's garbage goes now, not when the engine finds the time. */ Tidy, Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf), Do(Box<dyn FnOnce() + Send>), /** Waits until there is a page. */ Page(OnPage), Size(i32, i32) }
 type OnPage = Box<dyn FnOnce(&ICoreWebView2Controller, &ICoreWebView2) + Send>;
 
 #[derive(Default)]
@@ -253,12 +259,16 @@ impl Browser {
     /// pictures, compiled scripts. Showing it ends that. `clear`: at once, and not
     /// only as it goes.
     pub fn lean(&self, clear: bool) { self.send(Cmd::Lean(clear)) }
+    /// What the page no longer uses goes, on screen or not: a pause of a few
+    /// frames in the page, and nothing has to be loaded again.
+    pub fn tidy(&self) { self.send(Cmd::Tidy) }
     pub fn go(&self, url: impl Into<String>) { self.send(Cmd::Go(url.into())) }
     /// To the app's own page.
     pub fn say(&self, words: impl Into<String>) { self.send(Cmd::Say(words.into())) }
     /// The app's own window at this place in it, if one is open: the one of the two
     /// that has the keyboard is in front.
     pub fn under(&self, front: Vec<[i32; 4]>) { self.send(Cmd::Under(front)) }
+    pub fn under_always(&self, over: Vec<[i32; 4]>) { self.send(Cmd::UnderAlways(over)) }
     /// Draws without a pixel on screen. `forget`: what it showed is over.
     pub fn unseen(&self, on: bool, forget: bool) { self.send(Cmd::Unseen(on, forget)) }
     pub fn place(&self, x: i32, y: i32, w: i32, h: i32) { self.send(Cmd::Move([x, y, w, h])) }

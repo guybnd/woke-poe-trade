@@ -4,6 +4,8 @@
 pub fn is_space(c: char) -> bool { (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}' }
 /// `s.trim()`.
 pub fn trim(s: &str) -> &str { s.trim_matches(is_space) }
+/// `s.trimEnd()`.
+pub fn trim_end(s: &str) -> &str { s.trim_end_matches(is_space) }
 /// `s.trimStart()`.
 pub fn trim_start(s: &str) -> &str { s.trim_start_matches(is_space) }
 
@@ -27,6 +29,19 @@ pub fn capital(s: &str) -> String {
 }
 /// A file's bytes as text, as Node reads them: what isn't UTF-8 becomes the replacement character.
 pub fn lossy(bytes: Vec<u8>) -> String { String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()) }
+
+/// A line of the game's data as a player may read it. The game marks some that
+/// aren't finished "DNT" (do not translate): "DNT Deals 10% more Damage per
+/// active wall", "[DNT] Danced with Death is a ...". Those are in the game, so
+/// only the mark goes. None: nothing to read is left, or the line is unused.
+pub fn finished(line: &str) -> Option<&str> {
+    let t = trim_start(line);
+    let Some(rest) = t.strip_prefix('[').unwrap_or(t).strip_prefix("DNT") else { return Some(line) };
+    if rest.starts_with('-') { return None }
+    // "DNTs" is a word.
+    if rest.starts_with(|c: char| c.is_alphanumeric()) { return Some(line) }
+    Some(trim(rest.strip_prefix(']').unwrap_or(rest))).filter(|t| !t.is_empty() && *t != "Description")
+}
 
 /// A league or an id as a file name: short words with spaces.
 pub fn safe_name(s: &str) -> String {
@@ -110,6 +125,45 @@ pub fn from_base64(s: &str) -> Vec<u8> {
 #[cfg(windows)]
 pub fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> { std::os::windows::ffi::OsStrExt::encode_wide(s.as_ref()).chain([0]).collect() }
 
+// ---- localeCompare -----------------------------------------------------------
+// ICU's root order for the characters item names use: spaces and marks before
+// digits before letters, accents only as a tie-break, then lower before upper.
+
+fn primary(c: char) -> (u16, u8, u8) {
+    let (base, accent) = match c {
+        'ö' => ('o', 1),
+        'Ö' => ('O', 1),
+        'ó' => ('o', 2),
+        'á' => ('a', 4),
+        'é' => ('e', 1),
+        'è' => ('e', 2),
+        'ä' => ('a', 1),
+        'ü' => ('u', 1),
+        'û' => ('u', 2),
+        'í' => ('i', 1),
+        'ñ' => ('n', 1),
+        'â' => ('a', 2),
+        'ā' => ('a', 3),
+        _ => (c, 0),
+    };
+    const MARKS: &str = "\t\n\r _-–—,;:!?.'‘’\"“”()[]{}@*/\\&#%`´^¯¨°©®+±÷×<=>|~$";
+    let p = if base.is_ascii_alphabetic() {
+        1000 + (base.to_ascii_lowercase() as u16)
+    } else if base.is_ascii_digit() {
+        500 + base as u16
+    } else if let Some(i) = MARKS.chars().position(|m| m == base) {
+        i as u16 + 1
+    } else {
+        2000u16.saturating_add((base as u32).min(60000) as u16)
+    };
+    (p, accent, base.is_ascii_uppercase() as u8)
+}
+
+pub fn locale_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    let by = |pick: fn((u16, u8, u8)) -> u16| a.chars().map(|c| pick(primary(c))).cmp(b.chars().map(|c| pick(primary(c))));
+    by(|k| k.0).then_with(|| by(|k| k.1 as u16)).then_with(|| by(|k| k.2 as u16))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,6 +172,13 @@ mod tests {
         assert_eq!((utf16("a😀"), cut("a😀b", 2), cut("a😀b", 3), cut("ab", 9)), (3, "a", "a😀", "ab"));
         assert_eq!((trim("\u{feff} a \u{a0}\n"), trim("\u{85}a")), ("a", "\u{85}a"));
         assert_eq!((capital("élan vital"), capital("")), ("Élan vital".into(), String::new()));
+    }
+    #[test]
+    fn the_games_unfinished_lines() {
+        assert_eq!(finished("DNT Deals 10% more Damage per active wall"), Some("Deals 10% more Damage per active wall"));
+        assert_eq!(finished("[DNT] Hits with [Parry]"), Some("Hits with [Parry]"));
+        for none in ["DNT Description", "[DNT]", "DNT-UNUSED Blasphemy has no Reservation", "[DNT-UNUSED] Howl"] { assert_eq!(finished(none), None, "{none}") }
+        for same in ["", "Deals 5 Damage", "DNTs"] { assert_eq!(finished(same), Some(same)) }
     }
     #[test]
     fn names_as_today() {

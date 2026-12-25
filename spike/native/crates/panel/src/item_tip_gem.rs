@@ -3,11 +3,13 @@
 use woke_ui::places::Placed as _;
 use super::text::*;
 use super::named::{STRIP, Strip};
-use super::{MIN, data_file, keywords};
+use super::{MIN, data_file, data_records, keywords};
 use gpui::{Bounds, Context, Div, Pixels, Rgba, Window, canvas, div, prelude::*, px};
 use serde_json::Value;
 use std::rc::Rc;
-use std::sync::OnceLock;
+use crate::tables::Table;
+use std::sync::Arc;
+use woke_core::data::Records;
 use woke_net::table::tip::gem_tip;
 use woke_ui::art;
 use woke_ui::look;
@@ -23,13 +25,19 @@ const MOD: Rgba = c(0x8e8cf0);
 const DESC: Rgba = c(0xb9af9c);
 const DIMMED: Rgba = c(0x848484);
 
-pub(super) struct Texts { gems: Value, levels: Value }
-static READ: OnceLock<Texts> = OnceLock::new();
-pub(super) fn is_read() -> bool { READ.get().is_some() }
-pub(super) fn texts() -> &'static Texts {
-    READ.get_or_init(|| {
-        let read = |path: &str| data_file(path).and_then(|j| serde_json::from_str::<Value>(&j).ok()).unwrap_or_default();
-        Texts { gems: read("poe2/item-text.json")["gems"].take(), levels: read("poe2/gem-levels.json") }
+/// `requires`: the level a gem's own level asks for, where it has no list of its own.
+pub(super) struct Texts { gems: Records, levels: Option<Records>, requires: Value }
+static READ: Table<Texts> = Table::new();
+pub(super) fn is_read() -> bool { READ.is_settled() }
+pub(super) fn texts() -> Option<Arc<Texts>> {
+    READ.get_or_read_all(|root| {
+        #[derive(Default, serde::Deserialize)]
+        struct Shared { requires: Value }
+        let levels = "poe2/gem-levels.json";
+        let shared = data_file(root, levels).and_then(|j| serde_json::from_str::<Shared>(&j).ok());
+        let (gems, levels) = (data_records(root, "poe2/item-text.json", Some("gems"))?, data_records(root, levels, Some("gems")));
+        let whole = shared.is_some() && levels.is_some();
+        Some((Texts { gems, levels, requires: shared.unwrap_or_default().requires }, whole))
     })
 }
 
@@ -62,6 +70,16 @@ fn source(g: &Value) -> (String, Option<i64>) {
     (format!("Cut from an Uncut {kind} Gem of level {tier} or higher"), Some(tier))
 }
 
+/// The uncut gem that makes a PoE 2 gem, its level in the game's numerals, and that in words.
+pub fn cut_from(name: &str) -> Option<(String, String, String)> {
+    if !is_read() { return None }
+    let g: Value = texts()?.gems.get(name)?;
+    let (says, level) = source(&g);
+    let level = level?;
+    let kind = says.strip_prefix("Cut from an ")?.split(" of level").next()?;
+    Some((format!("{kind} (Level {level})"), roman(level), says.clone()))
+}
+
 pub struct GemView {
     item: Value,
     /// The level shown, and the least and most the wheel takes it to.
@@ -71,6 +89,9 @@ pub struct GemView {
     /// The wheel's turn so far, in pixels, and which way.
     turned: (f32, i64),
     w: f32,
+    /// How wide a room it's drawn in, when it's no tooltip over things; and which line has the level.
+    in_place: Option<f32>,
+    level_row: usize,
     name: Rc<Rich>,
     kind: Option<Rc<Rich>>,
     icon: Option<String>,
@@ -85,15 +106,19 @@ pub struct GemView {
 }
 
 impl GemView {
-    pub fn read(item: &Value, window: &Window) -> Option<GemView> { GemView::read_at(item, None, 0, window) }
+    pub fn read(item: &Value, window: &Window) -> Option<GemView> { GemView::read_at(item, None, 0, None, window) }
+    /// The gem of this name, drawn in place in a room this wide: the wheel moves its level on the level's own line alone.
+    pub fn in_place(name: &str, wide: f32, window: &Window) -> Option<GemView> { if !is_read() { return None } GemView::read_at(&serde_json::json!({ "frameType": 4, "typeLine": name }), None, 0, Some(wide), window) }
+    /// The level shown.
+    pub fn level(&self) -> Option<i64> { self.level.map(|l| l.0) }
     /// `to`: the level the wheel chose.
-    fn read_at(item: &Value, to: Option<i64>, tab_at: usize, window: &Window) -> Option<GemView> {
+    fn read_at(item: &Value, to: Option<i64>, tab_at: usize, in_place: Option<f32>, window: &Window) -> Option<GemView> {
         let first = |name: &str, kind: u64| item["properties"].as_array()?.iter().find(|p| p["name"] == name || p["type"] == kind)?.pointer("/values/0/0")?.as_str();
         // By name for the level: its type isn't the same on every gem.
         let tip = gem_tip(item, first("Level", u64::MAX), first("Quality", 6))?;
-        let texts = texts();
-        let g = texts.gems.get(&tip.name)?;
-        let l = &texts.levels["gems"][&tip.name];
+        let texts = texts()?;
+        let g: Value = texts.gems.get(&tip.name)?;
+        let l: Value = texts.levels.as_ref().and_then(|l| l.get(&tip.name)).unwrap_or_default();
         let support = g["class"] == "support";
         let variant = tip.variant.as_ref().map(|v| {
             let mut n = v.trim_end_matches('c').split('/').map(|n| n.parse::<i64>().unwrap_or(0));
@@ -108,7 +133,7 @@ impl GemView {
         let at = have.iter().rev().find(|h| **h <= level.unwrap_or(1)).or(have.first()).copied();
         let none = Value::Null;
         let row = at.map_or(&none, |a| &l["levels"][a.to_string()]);
-        let table = if l["requires"].is_array() { &l["requires"] } else { &texts.levels["requires"] };
+        let table = if l["requires"].is_array() { &l["requires"] } else { &texts.requires };
         let needs = match (level, table.as_array()) {
             (Some(n), Some(t)) if !support && !t.is_empty() && !l.is_null() => t[(n.max(0) as usize).min(t.len() - 1)].as_f64().unwrap_or(0.),
             _ => g["level"].as_f64().unwrap_or(0.),
@@ -116,7 +141,8 @@ impl GemView {
 
         let kw = keywords(true);
         let text = |s: &str, color: Rgba| kw.spans(s, LINE_FACE, color);
-        let room = MAX - 2. - 28.;
+        let most = in_place.unwrap_or(MAX);
+        let room = most - 2. - 28.;
         let mut rows: Vec<Vec<Span>> = vec![];
         let tags: Vec<&str> = list(&g["tags"]).collect();
         if tags.len() > 1 { rows.push(text(&tags[1..].join(", "), OTHER)) }
@@ -151,7 +177,7 @@ impl GemView {
 
         let mid = |spans: Vec<Span>| Rc::new(lay(&spans, LINE_FACE, room, false, window));
         let mut sections: Vec<(Vec<String>, Vec<Rc<Rich>>)> = vec![];
-        if let Some(t) = g["text"].as_str() { sections.push((vec![], vec![Rc::new(lay(&kw.spans(t, DESC_FACE, DESC), DESC_FACE, room, false, window))])) }
+        if let Some(t) = g["text"].as_str().and_then(woke_base::text::finished) { sections.push((vec![], vec![Rc::new(lay(&kw.spans(t, DESC_FACE, DESC), DESC_FACE, room, false, window))])) }
         let own: Vec<&str> = match at {
             _ if tabs.is_none() => list(&l["static"]).chain(list(&row["lines"])).collect(),
             Some(a) => list(&tab["static"]).chain(list(&tab["levels"][a.to_string()])).collect(),
@@ -169,7 +195,7 @@ impl GemView {
             let head = if quality_line.is_some() { "Gemling (Advanced Thaumaturgy):" } else { "Gemling (Advanced Thaumaturgy), 20% Quality:" };
             sections.push((vec![], vec![mid(text(head, DIMMED)), mid(text(q, MOD))]));
         }
-        let (words, tier) = source(g);
+        let (words, tier) = source(&g);
         sections.push((vec![], vec![mid(text(&words, DIMMED))]));
 
         // The app's pictures are named after the gem.
@@ -177,23 +203,24 @@ impl GemView {
         let picture = |dir: &str| Some(format!("{dir}/{slug}.webp")).filter(|p| art::image(p).is_some());
         let left: Vec<Rc<Rich>> = left;
         let icon = picture("poe2-skill-icons");
-        let name = Rc::new(lay(&[span(tip.name.as_str(), NAME_FACE, c(0x84c5bf))], NAME_FACE, MAX, true, window));
+        let name = Rc::new(lay(&[span(tip.name.as_str(), NAME_FACE, c(0x84c5bf))], NAME_FACE, most, true, window));
         let head = name.w + 42. + if icon.is_some() { 68. } else { 0. };
         let inner = left.iter().chain(sections.iter().flat_map(|s| &s.1)).map(|r| r.w + 28.).fold(head, f32::max);
         Some(GemView {
             item: item.clone(), tab: tab_at, turned: (0., 0), level: level.zip(least).map(|(at, least)| (at, least, have[have.len() - 1])),
-            w: (inner + 2.).ceil().clamp(MIN, MAX), name, icon, scene: picture("poe2-gem-art"), left, sections,
-            kind: tags.first().map(|t| Rc::new(lay(&text(t, GEM), LINE_FACE, MAX, true, window))),
+            in_place, level_row: usize::from(tags.len() > 1),
+            w: in_place.unwrap_or((inner + 2.).ceil().clamp(MIN, MAX)), name, icon, scene: picture("poe2-gem-art"), left, sections,
+            kind: tags.first().map(|t| Rc::new(lay(&text(t, GEM), LINE_FACE, most, true, window))),
             sockets: tip.sockets.unwrap_or(0), tier: tier.map(roman), strip: None,
         })
     }
     /// With what it sells for under it.
-    pub fn sell(&mut self, strip: Option<Strip>) {
+    pub(crate) fn sell(&mut self, strip: Option<Strip>) {
         if strip.is_some() { self.w = self.w.max(STRIP) }
         self.strip = strip;
     }
     fn change(&mut self, to: Option<i64>, tab: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(mut next) = GemView::read_at(&self.item, to, tab, window) else { return };
+        let Some(mut next) = GemView::read_at(&self.item, to, tab, self.in_place, window) else { return };
         // Its box doesn't jump about under the pointer.
         next.w = next.w.max(self.w);
         (next.strip, next.turned) = (self.strip.take(), self.turned);
@@ -252,6 +279,20 @@ fn tab_row(names: &[String], front: usize, cx: &mut Context<GemView>) -> Div {
     }))
 }
 
+/// Beside the level where the gem is drawn in place: how far up it is, and the wheel moves it.
+fn level_box((at, least, most): (i64, i64, i64), cx: &mut Context<GemView>) -> impl IntoElement {
+    const LONG: f32 = 84.;
+    let part = (at - least) as f32 / (most - least).max(1) as f32;
+    div().id("level").debug_selector(|| "gem-level".into()).placed("gem-level").flex().flex_none().items_center().gap(px(5.)).px(px(6.)).py(px(2.)).border_1().border_color(LINE_STRONG).rounded(px(3.)).bg(ca(0, 0.4))
+        .on_scroll(cx.listener(|g, e: &gpui::ScrollEvent, w, cx| {
+            // At either end too: the list under it doesn't start to move.
+            cx.stop_propagation();
+            g.wheel(f32::from(e.delta.pixel_delta(px(40.)).y), w, cx);
+        }))
+        .child(div().relative().w(px(LONG)).h(px(4.)).bg(c(0x3a3630)).child(div().absolute().left_0().top_0().h_full().w(px(LONG * part)).bg(DIM)).child(div().absolute().top(px(-4.)).left(px((LONG - 3.) * part)).w(px(3.)).h(px(12.)).bg(VALUE)))
+        .child(div().num(XS).text_color(DIM).child(format!("{least}–{most}"))).child(woke_ui::widgets::Act::Wheel.sign())
+}
+
 /// The green line between two sections.
 fn divider() -> impl IntoElement {
     canvas(|_, _, _| (), |b: Bounds<Pixels>, _, w, _| if let Some(img) = art::image("item-frame/poe2/skill-divider.png") {
@@ -269,7 +310,7 @@ impl Render for GemView {
             gpui::img(img).absolute().top_0().right_0().w(px(wide)).h(px(wide * s.height.0 as f32 / s.width.0 as f32)).opacity(0.6)
         });
         let me = cx.entity().downgrade();
-        let wheel = self.level.map(|_| canvas(|_, _, _| woke_ui::kept::is_kept(), move |b: Bounds<Pixels>, kept, w, _| {
+        let wheel = self.level.filter(|_| self.in_place.is_none()).map(|_| canvas(|_, _, _| woke_ui::kept::is_kept(), move |b: Bounds<Pixels>, kept, w, _| {
             if !kept { w.keep_tooltip_on_wheel() }
             w.on_mouse_event(move |e: &gpui::ScrollEvent, phase, w, cx| {
                 if !phase.capture() || kept && !b.contains(&e.position) { return }
@@ -278,7 +319,10 @@ impl Render for GemView {
             });
         }).absolute().top_0().left_0().size_full());
         super::Look::new(true, "").shell(self.w).children(wheel).children(scene).child(self.head())
-            .child(block().children(self.left.iter().map(Rich::draw)))
+            .child(block().children(self.left.iter().enumerate().map(|(i, l)| {
+                let bar = self.level.filter(|_| self.in_place.is_some() && i == self.level_row).map(|at| level_box(at, cx));
+                div().flex().items_center().gap(px(8.)).child(l.draw()).children(bar)
+            })))
             .children(self.sections.iter().map(|(tabs, lines)| block().items_center().child(divider())
                 .when(!tabs.is_empty(), |d| d.child(tab_row(tabs, self.tab, cx))).children(lines.iter().map(Rich::draw))))
             .children(self.strip.as_ref().map(|s| s.draw(0x84c5bf)))

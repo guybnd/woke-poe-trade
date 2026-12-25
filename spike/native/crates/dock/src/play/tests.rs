@@ -124,6 +124,27 @@ fn ids(c: &Core) -> Vec<Id> { c.groups().iter().map(|g| g.host.id).collect() }
 fn trouble(c: &mut Core, key: &str, text: Option<&str>) { c.tell("toolkit", "problem", &json!({ "key": key, "text": text })) }
 
 #[test]
+fn the_days_line_waits_for_who_is_signed_in() {
+    for g in BOTH {
+        let mut c = core(g);
+        c.world.settings.borrow_mut().value["woke"] = json!({ "setupDone": true, "version": 5, "off": [], "seenNews": Facts::of(g).news.iter().map(|n| &n.id).collect::<Vec<_>>(), "hints": { "since": "2020-01-01" } });
+        let line = |c: &Core| c.world.settings.borrow().value["woke"]["hints"]["wk"]["id"].clone();
+        c.state(true, true, false);
+        assert!(line(&c).is_null(), "{g:?}: picked before it's known");
+        c.tell("whats-new", "signed", &false.into());
+        assert!(line(&c).is_string(), "{g:?}: no line");
+        // One for the signed in only stays the day's line at the next start.
+        let Some(own) = c.world.facts.worth.iter().find(|n| n.reader && (!n.by_name || !c.world.poe2())) else { continue };
+        c.world.settings.borrow_mut().reader = true;
+        c.world.settings.borrow_mut().value["woke"]["hints"]["wk"] = json!({ "id": own.id, "day": "2020-01-05" });
+        c.game(g);
+        c.state(true, false, false);
+        c.state(true, true, false);
+        c.tell("whats-new", "signed", &true.into());
+        assert_eq!(line(&c), own.id.as_str(), "{g:?}");
+    }
+}
+#[test]
 fn icons_come_and_go_with_the_zone() {
     for g in BOTH {
         let mut c = core(g);
@@ -293,7 +314,7 @@ fn the_row_stays_whole_on_screen() {
 #[test]
 fn from_the_page_in_order_and_folded() {
     let mut c = core(Game::Poe1);
-    c.from_page(&json!({ "problems": [{ "key": "hotkeys", "text": "x" }], "icons": [
+    c.from_page(&json!({ "problems": [{ "key": "of-the-page", "text": "x" }], "icons": [
         { "id": "lab-gems", "title": "Lab gems", "show": true, "into": "lab", "icon": "fas fa-gem" },
         { "id": "lab", "title": "Labyrinth", "show": true, "wmId": 7, "badge": "Merc" },
         { "id": "campaign", "title": "Campaign", "show": true, "lines": [{ "key": "main", "text": "Next", "at": T0, "until": T0 + 5000., "ms": 5000 }, { "key": "b", "text": "Stays", "at": T0 + 1. }] },
@@ -531,6 +552,27 @@ fn a_note_of_the_page_shows_and_its_undo_goes_back() {
     }
 }
 
+/// A tool's window had it up when it was shut: it keeps its age among the others.
+#[test]
+fn a_note_that_a_window_left_goes_on() {
+    use std::time::{Duration, Instant};
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        c.state(true, false, false);
+        let before = Instant::now().checked_sub(Duration::from_secs(1)).unwrap();
+        assert!(c.say_left("Removed 1".into(), 4_000., before, Some(Own::Said(1))) && c.wanted());
+        c.said();
+        assert!(c.undo(None) && c.said().iter().any(|e| matches!(e, PlayEvent::Undo(Own::Said(1)))) && !c.wanted(), "{g:?}");
+        // "Window hidden" came up after it and stays; one said later takes its place.
+        c.say_note("Window hidden".into(), 10_000., Place::Foot, Some(Own::Window(3, "x")));
+        assert!(!c.say_left("Removed 2".into(), 4_000., before, Some(Own::Said(2))));
+        assert!(c.say_left("Removed 3".into(), 4_000., Instant::now(), None));
+        assert_eq!(c.notes.shown().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["Removed 3"]);
+        c.tick(c.world.now + 4_100.);
+        assert!(!c.wanted());
+    }
+}
+
 /// As ui/layer.ts: a newer note takes the older one's place, one elsewhere leaves it alone.
 #[test]
 fn several_notes_stand_where_each_belongs() {
@@ -595,7 +637,7 @@ fn every_icon_has_its_sign() {
         let f = Facts::of(g);
         for i in f.icons.values().map(|i| &i.fa).chain(f.tool_icons.values().map(|i| &i.fa)) {
             let name = i.rsplit(' ').next().unwrap();
-            assert!(crate::glyph(name) != '\u{f2d0}' || name == "fa-window-maximize", "{i}");
+            assert!(woke_ui::signs::glyph(name) != '\u{f2d0}' || name == "fa-window-maximize", "{i}");
         }
     }
 }
@@ -618,11 +660,15 @@ fn a_fresh_start_shows_nothing_until_something_is_wrong() {
         let mut c = core(g);
         c.from_page(&json!({ "icons": [], "problems": [], "kept": null, "pins": "[]" }));
         assert!(!c.wanted() && c.names() == "nothing");
-        c.from_page(&json!({ "icons": [], "problems": [{ "key": "client-log", "text": "Client.txt isn't found yet" }] }));
+        c.tell("toolkit", "problem", &json!({ "key": "client-log", "text": "Client.txt isn't found yet" }));
         assert!(c.wanted());
-        assert_eq!(c.names(), "toolkit");
+        // The page knows nothing of that one.
         c.from_page(&json!({ "icons": [], "problems": [] }));
+        assert_eq!(c.names(), "toolkit");
+        c.tell("toolkit", "problem", &json!({ "key": "client-log", "text": null }));
         assert!(!c.wanted());
+        c.from_page(&json!({ "icons": [], "problems": [{ "key": "of-the-page", "text": "Pick your build again" }] }));
+        assert!(c.wanted());
     }
 }
 #[test]
@@ -723,5 +769,82 @@ fn a_card_makes_way_for_its_window() {
         c.show_card("trade");
         c.from_page(&page(true));
         assert!(c.is_open("trade"), "{g:?}");
+    }
+}
+
+/// An icon as another crate has it: it holds its card by a key and keeps a line for each offer.
+struct Offers { heard: Rc<RefCell<Vec<String>>>, new: Rc<RefCell<Vec<&'static str>>> }
+impl Tool for Offers {
+    fn id(&self) -> Id { "trade" }
+    fn look(&self, w: &World) -> Look { Look { badge: Some(format!("{:?}", w.held.get("trade"))), pinnable: true, wheel: true, ..Look::of(w.facts, "trade", "Trades", true) } }
+    fn card(&self, _: &World, _: &Ink) -> gpui::AnyElement { unreachable!() }
+    fn act(&mut self, act: &str, arg: &str, _: &mut World) { self.heard.borrow_mut().push(format!("{act} {arg}")) }
+    fn held(&mut self, by: Option<Held>, _: &mut World) { self.heard.borrow_mut().push(format!("held {by:?}")) }
+    fn lines(&mut self, up: &[String], _: &mut World) { self.heard.borrow_mut().push(format!("lines {}", up.join(","))) }
+    fn changed(&mut self, w: &mut World) {
+        for n in self.new.take() {
+            match n { "key" => w.hold("trade"), "sold" => w.unpeek("trade", Some("1")), n => w.peek_as("trade", n, &format!("offer {n}"), Some(if n == "2" { 1_000. } else { f64::INFINITY })) }
+        }
+    }
+}
+/// Counts in sight only.
+struct Clock(Rc<RefCell<Vec<bool>>>);
+impl Tool for Clock {
+    fn id(&self) -> Id { "campaign" }
+    fn look(&self, w: &World) -> Look { Look::of(w.facts, "campaign", "Campaign", true) }
+    fn card(&self, _: &World, _: &Ink) -> gpui::AnyElement { unreachable!() }
+    fn sight(&mut self, w: &mut World) { self.0.borrow_mut().push(w.seen.contains("campaign")) }
+}
+#[test]
+fn a_tool_hears_when_its_icon_is_in_sight() {
+    for g in BOTH {
+        let mut c = core(g);
+        let heard: Rc<RefCell<Vec<bool>>> = Default::default();
+        let h = heard.clone();
+        c.add(Box::new(move |_| Some(Box::new(Clock(h.clone())))));
+        let after = |c: &mut Core, f: &dyn Fn(&mut Core)| { f(c); c.see(); heard.take() };
+        assert_eq!(after(&mut c, &|_| ()), [true], "{g:?}: just made");
+        assert_eq!(after(&mut c, &|c| c.state(false, false, false)), [false]);
+        assert_eq!(after(&mut c, &|c| c.state(true, false, false)), [true]);
+        assert_eq!(after(&mut c, &|c| c.dismiss("campaign", For::Always)), [false]);
+        assert_eq!(after(&mut c, &|c| c.bring_back("campaign")), [true]);
+        assert_eq!(after(&mut c, &|c| c.look_again()), [] as [bool; 0]);
+    }
+}
+#[test]
+fn an_icon_from_another_crate() {
+    for g in BOTH {
+        let mut c = core(g);
+        let (heard, new): (Rc<RefCell<Vec<String>>>, Rc<RefCell<Vec<&'static str>>>) = Default::default();
+        let (h, n) = (heard.clone(), new.clone());
+        c.from_page(&json!({ "icons": [{ "id": "trade", "title": "The page's", "show": true, "lines": [{ "key": "x", "text": "old", "at": T0 }] }] }));
+        let i = c.add(Box::new(move |_| Some(Box::new(Offers { heard: h.clone(), new: n.clone() }))));
+        c.state(true, false, false);
+        assert!(c.look("trade").unwrap().title == "Trades" && c.lines().0.is_empty());
+        let hears = |c: &mut Core, n: &[&'static str]| { new.borrow_mut().extend(n); c.changed(i); c.see(); heard.take().join("; ") };
+        // Its key: open while you play, and the tool's look knows how. The same key lets go.
+        assert_eq!(hears(&mut c, &["key"]), "held Some(Key)");
+        assert!(c.is_open("trade") && c.look("trade").unwrap().badge.as_deref() == Some("Some(Key)"));
+        assert_eq!(hears(&mut c, &["key"]), "held None");
+        assert!(!c.is_open("trade"));
+        // Let go by the player, not by the tool.
+        assert_eq!(hears(&mut c, &["key"]), "held Some(Key)");
+        c.press("trade", true);
+        assert!(hears(&mut c, &[]).contains("held None"), "{g:?}");
+        // A line each: one closed by the player, one whose time is over, one it takes down.
+        assert_eq!(hears(&mut c, &["1", "2", "3"]), "lines 1,2,3");
+        c.close_line("trade", "3");
+        assert_eq!(hears(&mut c, &[]), "lines 1,2");
+        assert_eq!(hears(&mut c, &["3"]), "", "closed stays closed");
+        at(&mut c, 2_000.);
+        assert_eq!(hears(&mut c, &[]), "lines 1");
+        assert_eq!(hears(&mut c, &["sold"]), "lines ");
+        // The page's icon of that name is nothing any more, in the other game neither.
+        c.from_page(&json!({ "icons": [{ "id": "trade", "title": "The page's", "show": true }] }));
+        assert_eq!(c.look("trade").unwrap().title, "Trades");
+        c.game(if g == Game::Poe1 { Game::Poe2 } else { Game::Poe1 });
+        assert_eq!(c.look("trade").unwrap().title, "Trades");
+        c.act("trade", "wheel", "1");
+        assert!(heard.take().contains(&"wheel 1".to_string()));
     }
 }

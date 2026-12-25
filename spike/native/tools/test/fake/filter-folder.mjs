@@ -41,10 +41,10 @@ export default ({ game, how, say, where, gets }) => {
       if (bar) w[`bar: ${bar}`] = [120, 70, 400, 20]
       if (bar && !failed() && !outside() && how !== 'no-button') a['use-mine'] = [600, 70, 80, 20]
     }
+    const d = {}
+    if (notes().length) { d['icon loot-filter'] = [10, 500, 40, 40]; if (hover) { d['card loot-filter'] = [60, 500, 300, 100]; notes().forEach((n, i) => { w[n] = [70, 510 + i * 20, 280, 16] }) } }
+    say(`dock where ${JSON.stringify({ areas: Object.entries(d), words: [] })}`)
     where(a, w)
-    const d = {}, dw = {}
-    if (notes().length) { d['icon loot-filter'] = [10, 500, 40, 40]; if (hover) { d['card loot-filter'] = [60, 500, 300, 100]; notes().forEach((n, i) => { dw[n] = [70, 510 + i * 20, 280, 16] }) } }
-    say(`dock where ${JSON.stringify({ areas: Object.entries(d), words: Object.entries(dw) })}`)
     boxes = a
   }
   const app = {

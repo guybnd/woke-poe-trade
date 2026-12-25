@@ -10,15 +10,17 @@ use woke_core::Namespace;
 use woke_dock::{DockEvent, ItemLook, Items, ReadsItem};
 use woke_net::prices::search::Group;
 use woke_panel::by_name::name_tip;
+use woke_search_box::By;
+use woke_settings::opens::{Opens, SEARCH, opens};
 use woke_ui::theme::*;
 
-const SEARCH: &str = "woke-search";
 /// How long "Next time" stays under the window's title.
 const NEXT_TIME: Duration = Duration::from_secs(3);
 
 impl Overlay {
     /// The item data or the prices came in.
     pub(super) fn price_dock(&self, cx: &mut Context<Self>) {
+        self.know_items();
         let items = self.books.as_ref().map(|b| {
             let data = b.kit.data.clone();
             Rc::new(move |g: &Group| {
@@ -36,11 +38,12 @@ impl Overlay {
         });
         self.dock.update(cx, |d, cx| { d.reads(reads); d.prices(book, items, cx) });
     }
-    /// What the page has up that a letter or a paste here would replace.
+    /// What is up that a letter or a paste here would replace.
     fn page_up(&self) -> Up {
+        if self.search.up { return Up::Search }
         let s = self.settings.borrow();
         let mut open = s.widgets().iter().filter(|w| w["wmWants"] == "show" && (w["wmType"] == "settings" || w["wmZorder"] == "exclusive"));
-        open.next().map_or(Up::Free, |w| if w["wmType"] == SEARCH { Up::Search } else { Up::Other })
+        if open.next().is_some() { Up::Other } else { Up::Free }
     }
     pub(super) fn see_typed(&mut self) { let up = self.page_up(); self.typed.see(up) }
     /// A key that nothing under the keyboard used: a letter or digit opens search
@@ -57,6 +60,8 @@ impl Overlay {
             self.docked(&DockEvent::Paste(item), window, cx);
             return true
         }
+        // The check's key once more, with its Ctrl held all along.
+        if crate::platform::ctrl_lifted() { return false }
         // A stray flask key would lose a check, a menu or the filter's card.
         if !self.dock_up() || self.dock.read(cx).has_popup() { return false }
         {
@@ -64,32 +69,37 @@ impl Overlay {
             if !s.widget_on(SEARCH) || !s.widgets().iter().any(|w| w["wmType"] == SEARCH) { return false }
         }
         let Some(text) = self.typed.key(k.key_char.as_deref().unwrap_or_default(), self.page_up(), Instant::now()).map(str::to_owned) else { return false };
-        self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "rail", "do": "search-typed", "arg": text }), true, cx));
+        self.open_search(&text, By::Letters, window, cx);
         true
     }
     /// Ctrl + Z for the newest note with an Undo, and the keys of the icon row's own menu and pins.
-    pub(super) fn play_key(&mut self, e: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) -> bool {
+    pub(super) fn play_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         // A box being typed in keeps its keys.
         if window.context_stack().iter().any(|c| c.contains("Field")) { return false }
         let m = e.keystroke.modifiers;
         // With Shift it is a redo.
         if e.keystroke.key == "z" && m.control && !m.shift && !m.alt {
-            return self.press_undo(cx)
+            return self.press_undo(window, cx)
         }
         self.active && !self.hidden && self.play.icons.update(cx, |p, cx| p.key(e, cx))
     }
     fn settings_up(&self) -> bool { self.settings.borrow().widgets().iter().any(|w| w["wmType"] == "settings" && w["wmWants"] == "show") }
     pub(super) fn search_for(&mut self, text: &str, cx: &mut Context<Self>) {
-        self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "rail", "do": "search", "arg": text }), true, cx));
+        self.search_later(text.into(), By::Click, cx);
     }
     pub(super) fn to_page(&mut self, what: &Value, cx: &mut Context<Self>) { self.tools.update(cx, |t, cx| t.ask_page(what, false, cx)) }
     /// "Next time: Alt + G from the game": the page says it for its own windows.
     pub(super) fn next_time(&mut self, id: i64, kind: &str, cx: &mut Context<Self>) {
-        if kind != "woke-loot-filter" { return self.to_page(&json!({ "id": "rail", "do": "key-peek", "arg": id.to_string() }), cx) }
+        if kind != "woke-loot-filter" && opens(kind) != Opens::Native { 
+            // The page may still be on its way up, for this very tool.
+            let waits = !self.tools.read(cx).hears();
+            return self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "rail", "do": "key-peek", "arg": id.to_string() }), waits, cx))
+        }
         let Some(next) = self.settings.borrow_mut().next_time(id) else { return };
         self.save_settings();
+        if kind != "woke-loot-filter" { return self.windows.update(cx, |w, cx| w.next_time(id, next.keys.into(), next.what, cx)) }
         let Some(w) = &mut self.loot_up else { return };
-        w.next_time = Some((next.0, cx.spawn(async move |this, cx| {
+        w.next_time = Some((next.keys, cx.spawn(async move |this, cx| {
             cx.background_executor().timer(NEXT_TIME).await;
             let _ = this.update(cx, |this, cx| { if let Some(w) = &mut this.loot_up { w.next_time = None } cx.notify() });
         })));

@@ -20,12 +20,13 @@ if setup.wants_setup(forced) { setup.open_setup() }
 | `woke-request { op, args }` | `answer(op, args)`: None is not one of ours. Never on the UI thread: it may wait for the disk, a dialog or a page |
 | `save-config`, `config-flushed`, `update-host-config` | `event(name, payload)`. False: the app has its own work to do with it too |
 | `/config` | `host_state(updater)` |
-| a native window changes a setting | `change(\|v\| ...)`: saves, and tells the pages |
+| something without a copy changes a setting | `edit(\|v\| ...)`; `change` tells the pages too |
+| a window that holds a copy saves | `held::Copied` (`start`, `save`, `take`): only what it changed. Never `replace`, which is for an import or a backup |
 | any native part wants the settings | `settings()`: from memory, no copy |
 | the game's window appeared | `game_started()`, off the UI thread |
 | hotkeys that didn't register | `hotkeys_failed(list)` |
 | the setup window has gone | `setup_closed(quitting)` |
-| quitting | `before_quit()`, 2.5 s at most |
+| quitting | `before_quit()`, 2.5 s at most. A file another program holds is tried again until it is written, also with no new change. What still isn't in it at the end waits in `apt-data/config.unsaved.json`, and goes in at the next start |
 
 Ops: `config-fresh`, `setup-prefs`, `setup-prefs-set`, `setup-finish`,
 `setup-open`, `setup-browse-log`, `app-restart`, `draw-mode`, `path-stat`,
@@ -38,7 +39,7 @@ ready for it. They compile, but nobody has run them.
 
 To do in the app when connecting:
 
-- The settings have one owner: `settings()`, `on_settings` and `change`. An
+- The settings have one owner: `settings()`, `on_settings`, `edit` and `held::Copied`. An
   older `settings.json` is not read here.
 - `crates/background` writes the stash reader's switches in `woke-app.json` too.
   Both must hold `woke_prefs_lock::hold()` (`crates/prefs-lock`) from reading
@@ -51,6 +52,23 @@ To do in the app when connecting:
 - Give the pages their looks: run `page_script()` before the page's own code, in
   every window, or load `page_storage()` in whatever way the pages keep things.
 
+## Settings of an older version
+
+The store brings them up to date when it reads them (`woke_settings::upgrade`), before any
+page, tab or window gets them. The page still has its own steps and finds nothing left to
+do. Doing it twice changes nothing, and fields it doesn't know stay.
+
+- The file changes with the next save. Right before the first one a copy is made,
+  `config.before-upgrade-<time>.json`, which is never removed. No copy, no save: it is
+  tried again as for a file another program holds.
+- From a newer version, or one that no step can be sure of: the file stays as it is, saves
+  go to `config.json.tmp`, and `notice()` says "newer" or "upgrade-failed".
+- Damaged: set aside as `config.broken-<time>.json`, and the last good copy is used.
+- `playing(game)` does the steps only that game has. `replace` brings older settings up to
+  date too, and gives false for ones that can't be used: what was there stays.
+
+`goldens/upgrade` has how it is held against today's app.
+
 ## Bringing over today's settings
 
 `import::look(folder)` says what is there. `setup.bring_over(folder)` copies it,
@@ -61,7 +79,9 @@ itself. `windows::todays_folder()` is where today's app keeps them.
 - A copy is made beside our files and checked, then moved into place. What was
   here goes to `before-import-<time>`: to go back, move it into place again.
   A crash halfway is finished at the next start.
-- Only `configVersion` 18 with `woke.version` 5. Others are refused with a reason.
+- Every release's settings, as they are: they are brought up to date here (below). A
+  file from before `configVersion` 18, which no release wrote, or from a newer version is
+  refused with a reason.
 - Comes over: the settings, the app's preferences, saved sessions, trades,
   deaths, prices, net worth, notes and documents, OCR files, and each game's
   loot filter with its history, into the files the native filter reads.
@@ -80,9 +100,10 @@ itself. `windows::todays_folder()` is where today's app keeps them.
 ## Someone who used this app before
 
 `poe_re::once(kept, source)`, after both and with today's app closed: the filters
-saved on poe.re's own page, once, from the same files and into `poe-re.json`. That
-one site only, and nothing that looks like a login. `poe_re::script(kept)` puts
-them into the page when it opens in a tool, and only what it doesn't have.
+saved on the pages of poe.re and poe2.re and the ticks in the challenge guide, once,
+from the same files and into `poe-re.json`, `poe2-re.json` and `challenge-guide.json`.
+Those three sites only, and nothing that looks like a login. `poe_re::script(kept)` puts them into the site's page when it opens in a
+tool, and only what it doesn't have.
 
 `catch_up::once(kept, source)`, after `takeover::at_start` had nothing to do:
 once, files missing here come over and lists both apps have are joined (trades,
@@ -92,6 +113,16 @@ points come only from before the first read here, or loot would count twice.
 What a joined file was goes to `before-import-<time>`. `caught-up.json` says it
 is done; `catch_up::done` writes it after a takeover, so nothing deleted here
 comes back.
+
+`filter_again::once(kept, source, tables)`, after those two and once, also when an
+earlier build did a takeover: each game's loot filter of today's app takes the
+place of the one here, unless that one was changed by hand. Untouched means equal
+to a new player's (with an earlier build's gear line mended first, see
+`Profiles::read`) or to what came over, which `apt-data/config.json` still has. What can't be
+told stays: a filter that came with the later catch-up, and switches of a build's
+rules, which are written to both. What was here goes to
+`before-import-<time>/loot`. The game's filter file isn't touched: what came over
+counts as never saved. A filter that stays gets its undo steps mended too.
 
 **Settings in both apps** (`join.rs`), in the same step and also only once, with a
 mark of its own (`settings` in `caught-up.json`):

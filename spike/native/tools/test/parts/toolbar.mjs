@@ -8,8 +8,10 @@ import { NotReached } from '../runner.mjs'
 import { middle, part as played, start as starts } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
-import { gameFolder, mine, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
-import { chartOnScreen, LAYOUT, leaveReads, POINT, readerOn, tellPage } from './net-worth.mjs'
+import { gameFolder, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
+import { leaveReads, readerOn } from './net-worth.mjs'
+import { searchSays, searchTyped, searchUp } from './ctrl-space.mjs'
+import { shutWindow } from './trades-read.mjs'
 
 const show = v => JSON.stringify(v)
 /** A boss's room, a map and a hideout of each game: `[area, name, level]`. */
@@ -29,8 +31,10 @@ const all = (p, name, box = null, kind = 'areas') => p.places('overlay', kind).f
 const at = (p, name, box, kind) => all(p, name, box, kind)[0]?.[1] ?? null
 const icons = p => p.places('dock').flatMap(a => (a[0].startsWith('icon ') ? [a[0].slice(5)] : []))
 const icon = (p, id) => p.place('dock', `icon ${id}`)
-/** The words of a card the page draws, from left to right. */
-const words = (p, box) => p.places('dock', 'words').filter(a => meet(a[1], box))
+/** The words of a card: the page's cards tell them in `dock where`, the app's own in `overlay where`. */
+const words = (p, box) => [...p.places('dock', 'words'), ...p.places('overlay', 'words')].filter(a => meet(a[1], box))
+/** The items on the Boss runs card, `[name, place]`, from the top. */
+const drops = (p, card) => all(p, /^here-/, card).map(a => [a[0].slice(5), a[1]]).filter(a => a[0][0] !== a[0][0].toLowerCase()).sort((a, b) => a[1][1] - b[1][1])
 const names = p => [...new Set(p.places('overlay').map(a => a[0]))].slice(0, 60).join(', ')
 
 async function press (p, name, box, how = 'click') {
@@ -47,7 +51,14 @@ async function away (p) {
 }
 async function needIcon (p, id, ms = 10000) {
   if (!await p.wait(() => icon(p, id), ms)) throw new NotReached(`no ${id} icon. Those there: ${icons(p).join(', ') || 'none'}`)
-  await sleep(400)
+  // The row is in the middle: each icon that comes or goes moves the others.
+  let was = null
+  for (let i = 0; i < 10; i++) {
+    const now = show(icon(p, id))
+    if (now === was) break
+    was = now
+    await sleep(400)
+  }
   return icon(p, id)
 }
 /** Rests on an icon until its card is there. */
@@ -58,12 +69,15 @@ async function card (p, id) {
   return b && p.place('dock', `card ${id}`)
 }
 /** What could stand over the icons, for the message. */
-const inTheWay = async p => (p.asked ? `Open: ${(await p.tools())?.join(', ') || 'no tool'}. ` : '') + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
+const inTheWay = async p => `Under the mouse: ${await p.act('under')}. ` + `Open: ${p.tools().join(', ') || 'no tool'}. ` + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
 export async function mustCard (p, id) {
   await needIcon(p, id)
-  const b = await card(p, id)
-  if (!b) throw new NotReached(`the ${id} card didn't open. ${await inTheWay(p)}`)
-  return b
+  const from = icon(p, id), b = await card(p, id)
+  if (b) return b
+  // It stays not reached; this only says whether the icon had moved, and whether the mouse coming anew opens it.
+  const now = icon(p, id), way = await inTheWay(p)
+  await away(p)
+  throw new NotReached(`the ${id} card didn't open. The mouse went to the icon at ${show(from)}, after it is at ${show(now)}; ${await card(p, id) ? 'a second try opened it' : "a second try didn't either"}. ${way}`)
 }
 async function menu (p, id) {
   await needIcon(p, id)
@@ -120,9 +134,9 @@ const play = [
     const quiet = await p.got()
     finds.check('the game got no click and no key from that', !quiet, quiet)
 
-    const trade = await mustCard(p, 'trade'), invite = words(p, trade).find(a => /^Invite\b/.test(a[0]))
-    if (finds.check('the offer has Invite', invite, words(p, trade).map(a => a[0]).join(' | '))) {
-      await p.click(middle(invite[1]))
+    const trade = await mustCard(p, 'trade'), invite = await p.wait(() => p.inside('overlay', trade, 'Invite'), 2000)
+    if (finds.check('the offer has Invite', invite, names(p))) {
+      await p.click(middle(invite))
       await sleep(1200)
       const got = await p.got()
       finds.check('Invite types its line into the game', /\/invite Kaltenhalt/i.test(got), got)
@@ -136,6 +150,48 @@ const play = [
     const got = await p.got()
     finds.check('the game got neither click', !got && await p.front(), got)
   }),
+  part('dock-while-playing/opened-again', 60, "Opened again, the overlay hears the mouse where it stood the last time, and one that is on an icon already: the card opens both times.", '', async (p, finds, game) => {
+    game.enter('map')
+    await p.overlay(true)
+    await mustCard(p, 'whats-new')
+    const open = icon(p, 'whats-new')
+    await p.overlay(false)
+    await away(p)
+    await p.overlay(true)
+    // To the very pixel it was on: a step beside it first would hide the fault.
+    const now = await needIcon(p, 'whats-new')
+    if (!near(now, open, 0)) throw new NotReached(`the icon isn't where it was: ${show(open)}, then ${show(now)}`)
+    finds.check('the mouse back on the same pixel opens the card', await card(p, 'whats-new'), await inTheWay(p))
+    await p.keep('same-pixel')
+
+    await p.overlay(false)
+    await away(p)
+    // The row moves as the overlay opens: a place that is on the icon before and after.
+    const both = cross(await needIcon(p, 'whats-new'), open)
+    if (both[2] < 4 || both[3] < 4) throw new NotReached('the icon has no place in common before and after the overlay opens')
+    await over(p, both)
+    finds.check('while you play its card opens', await p.wait(() => p.place('dock', 'card whats-new'), 3000))
+    await p.overlay(true)
+    // The card of before goes as it opens: this is the one after.
+    await sleep(700)
+    finds.check('with the mouse left on it the card is there after the overlay opened', await p.wait(() => p.place('dock', 'card whats-new'), 2500), await inTheWay(p))
+    await p.keep('left-on-it')
+
+    // The overlay asks for the mouse again a moment after it opened. A card a real move has opened by then hears none of it.
+    await p.overlay(false)
+    await away(p)
+    await p.overlay(true)
+    await over(p, await needIcon(p, 'whats-new'))
+    let there = false, blinked = 0
+    for (const until = Date.now() + 2500; Date.now() < until; await sleep(20)) {
+      const now = !!p.place('dock', 'card whats-new')
+      if (there && !now) blinked++
+      there = now
+    }
+    finds.check('a card opened by a move right after the overlay stays open', there && !blinked, there ? `it went ${blinked} times` : await inTheWay(p))
+    await p.overlay(false)
+    await away(p)
+  }, { covers: [] }),
   part('pins', 150, "A pinned card lets a quick click through to the game, takes the mouse after a rest, does its button, moves by its head and keeps one place for maps and one for hideouts, turns see-through and is unpinned.", '', async (p, finds, game, ctx, s) => {
     game.enter('map')
     await press(p, 'pin-card', await menu(p, 'whats-new'))
@@ -208,7 +264,7 @@ const play = [
     game.enter(['MapWorldsTropicalIsland', 'Tropical Island', 83])
     finds.check('the icon comes in Tropical Island', await p.wait(() => icon(p, 'wickerman'), 12000), icons(p).join(', '))
     if (icon(p, 'wickerman')) {
-      const c = await mustCard(p, 'wickerman'), said = words(p, c).map(a => a[0]).join(' ')
+      const c = await mustCard(p, 'wickerman'), said = [...all(p, /^here-/, c), ...words(p, c)].map(a => a[0]).join(' ')
       finds.check('its card names the drop', /Primate Foot/.test(said), said)
       await p.keep('wickerman')
       await away(p)
@@ -271,7 +327,7 @@ const play = [
 // ---- the cards the tools' page draws ----
 
 const cards = [
-  part('dock-cards', 150, "The whole Campaign card with Step done and its buttons; a right click on an item's name and Copy; Log a kill opens its form.", "Step done, the character switch and the gems are only looked for and in the picture: they aren't pressed.", async (p, finds, game, ctx, s) => {
+  part('dock-cards', 150, "The whole Campaign card with Step done and its buttons; a right click on an item's name and Copy; Log a kill opens its form.", "Step done is pressed in campaign-guide. The character switch and the gems are only in the picture.", async (p, finds, game, ctx, s) => {
     game.enter('start'); await sleep(700); game.enter('next')
     await needIcon(p, 'campaign', 15000)
     await p.overlay(true)
@@ -279,8 +335,7 @@ const cards = [
     await p.click(middle(icon(p, 'campaign')))
     await sleep(600)
     finds.check('a click holds the Campaign card', await p.wait(() => p.place('dock', 'card campaign'), 3000))
-    const has = what => p.js(`!!document.querySelector('[data-native-card="campaign"] ${what}')`)
-    finds.check('it has Step done', await p.wait(() => has('button[aria-label="Step done"]'), 3000), await p.js(`document.querySelector('[data-native-card="campaign"]')?.textContent.trim().replace(/\\s+/g, ' ').slice(-200) ?? 'no card'`))
+    finds.check('it has Step done', await p.wait(() => at(p, 'on', p.place('dock', 'card campaign') ?? [0, 0, 0, 0]), 3000), names(p))
     await p.keep('campaign-whole')
     await p.key('Escape'); await p.overlay(false)
     await away(p)
@@ -289,37 +344,34 @@ const cards = [
     await needIcon(p, 'boss-runs', 15000)
     await p.overlay(true)
     const c = await mustCard(p, 'boss-runs')
-    const items = await p.js("[...document.querySelectorAll('[data-native-card=\"boss-runs\"] [data-item-tip]')].map(e => e.textContent.trim())") ?? []
-    const row = words(p, c).find(a => items.includes(a[0]))
-    if (!row) throw new NotReached(`no item's name on the Boss runs card. The page: ${items.slice(0, 5).join(', ')}. The card: ${words(p, c).map(a => a[0]).slice(0, 20).join(' | ')}`)
+    const row = drops(p, c)[0]
+    if (!row) throw new NotReached(`no item's name on the Boss runs card: ${names(p)}`)
     const [x, y] = [row[1][0] + 12, row[1][1] + row[1][3] / 2].map(Math.round)
     await p.act(`right ${x} ${y}`)
-    const box = await p.wait(() => p.place('dock', 'item menu'), 3000)
+    const box = await p.wait(() => at(p, 'item-menu'), 3000)
     if (finds.check(`a right click on ${row[0]} opens its menu`, box)) {
       await sleep(300)
       await p.keep('item-menu')
       await p.key('Escape')
-      finds.check('Escape shuts only the menu', await p.wait(() => !p.place('dock', 'item menu'), 2000) && !await p.front())
+      finds.check('Escape shuts only the menu', await p.wait(() => !at(p, 'item-menu'), 2000) && !await p.front())
       await mustCard(p, 'boss-runs')
       await p.act(`right ${x} ${y}`)
-      await p.wait(() => p.place('dock', 'item menu'), 3000)
+      await p.wait(() => at(p, 'item-menu'), 3000)
       await sleep(300)
-      const copy = words(p, p.place('dock', 'item menu') ?? [0, 0, 0, 0]).find(a => a[0] === 'Copy')
-      if (finds.check('it has Copy, for the name', copy, p.places('dock', 'words').map(a => a[0]).slice(-12).join(' | '))) {
-        await p.click(middle(copy[1]))
-        await sleep(500)
+      const copy = at(p, 'Copy', at(p, 'item-menu') ?? [0, 0, 0, 0])
+      if (finds.check('it has Copy, for the name', copy, names(p))) {
+        await p.click(middle(copy))
+        // Asked of the clipboard itself. What else is on it is not for a log: its length does.
+        let held = ''
+        finds.check('the name is on the clipboard', await p.wait(async () => { held = await p.act('clip'); return held === row[0] }, 3000, 150), `${held.length} characters for the ${row[0].length} of ${row[0]}`)
         await away(p)
-        await press(p, 'all-tools')
-        await p.key('Ctrl+V')
-        finds.check('the name is on the clipboard', await p.wait(() => all(p, row[0], null, 'words').length, 2500), all(p, /./, null, 'words').map(a => a[0]).slice(0, 12).join(' | '))
-        await p.key('Escape')
         await p.overlay(true)
       }
     }
     const m = await menu(p, 'boss-runs'), log = at(p, 'Log a kill', m, 'words')
     if (!finds.check("the icon's menu has Log a kill", log, all(p, /./, m, 'words').map(a => a[0]).join(' | '))) return
     await p.click(middle(log))
-    finds.check('it opens the form', await p.wait(async () => /Tick what this kill dropped/.test(await p.js("document.querySelector('[data-wm-type=\"woke-boss-runs\"]')?.textContent ?? ''")), 6000))
+    finds.check('it opens the form', await p.wait(() => at(p, 'save-kill', p.place('overlay', 'woke-boss-runs') ?? [0, 0, 0, 0]), 6000), names(p))
     await p.keep('log-a-kill')
   }),
   part('kept-tooltips/toolbar', 90, "An item's tooltip dragged off a card with Alt held stays, and a second one dropped on it stands beside it.", "The word's own card (Alt + click): it's tried, and in the pictures, only where the drop has a word that has one.", async (p, finds, game, ctx, s) => {
@@ -328,22 +380,27 @@ const cards = [
     await p.overlay(true)
     const kept = () => all(p, /^kept-\d+$/)
     const { w, h } = ctx.screen, to = [Math.round(w * 0.3), Math.round(h * 0.2)]
+    // A kept tooltip has a bar to drag it by too: this is the one of the tooltip at the mouse.
+    const bar = () => {
+      const tip = at(p, 'item-tip')
+      return tip && all(p, 'tip-handle', tip).map(a => a[1]).find(b => !kept().some(k => Math.abs(k[1][0] - b[0]) < 3 && Math.abs(k[1][1] - b[1]) < 3))
+    }
     const drag = async n => {
       const c = await mustCard(p, 'boss-runs')
-      const items = await p.js("[...document.querySelectorAll('[data-native-card=\"boss-runs\"] [data-item-tip]')].map(e => e.textContent.trim())") ?? []
-      const row = words(p, c).filter(a => items.includes(a[0]))[n]
-      if (!row) throw new NotReached(`the Boss runs card has no item number ${n + 1}: ${items.slice(0, 6).join(', ')}`)
+      const row = drops(p, c)[n]
+      if (!row) throw new NotReached(`the Boss runs card has no item number ${n + 1}: ${names(p)}`)
       await p.act(`move ${Math.round(row[1][0] + 12)} ${Math.round(row[1][1] + row[1][3] / 2)}`)
-      const there = await p.wait(() => at(p, /^row tooltip/), 4000)
+      const there = await p.wait(() => at(p, 'item-tip'), 4000)
       if (!there) throw new NotReached(`no tooltip on ${row[0]}`)
       await p.act('down Alt')
-      const held = await p.wait(() => at(p, 'row tooltip held'), 2000)
+      await p.act(`move ${Math.round(row[1][0] + 13)} ${Math.round(row[1][1] + row[1][3] / 2)}`)
+      const held = await p.wait(bar, 2000)
       finds.check(`Alt keeps the tooltip of ${row[0]}`, held)
       if (!held) { await p.act('up Alt'); return }
       await sleep(400)
       await p.keep(`tooltip-held-${n + 1}`)
-      const b = at(p, 'row tooltip held') ?? held
-      await p.act(`drag ${Math.round(b[0] + b[2] / 2)} ${Math.round(b[1] + 18)} ${to[0] + n * 20} ${to[1] + n * 10}`)
+      const b = bar() ?? held
+      await p.act(`drag ${Math.round(b[0] + b[2] / 2)} ${Math.round(b[1] + b[3] / 2)} ${to[0] + n * 20} ${to[1] + n * 10}`)
       await sleep(400)
       await p.act('up Alt')
       await p.act('move 5 5')
@@ -384,8 +441,8 @@ const cards = [
     await p.wait(() => at(p, 'row-settings'), 2000)
     await p.key('Up'); await sleep(200)
     await p.key('Enter')
-    finds.check('Up and Enter open Settings', await p.wait(() => p.shows('settings'), 5000), (await p.tools())?.join(', '))
-    finds.check('on Icon row', await p.wait(async () => /Icon row/.test(await p.js("document.querySelector('[data-wm-type=\"settings\"]')?.textContent ?? ''")), 3000))
+    finds.check('Up and Enter open Settings', await p.at('overlay', 'settings', 5000), names(p))
+    finds.check('on Icon row', await p.wait(() => at(p, 'main') && all(p, 'Icon row', at(p, 'main'), 'words').length > 0, 3000), names(p))
     await p.keep('settings-icon-row')
   })
 ]
@@ -393,55 +450,47 @@ const cards = [
 // ---- what a card says of the thing under the mouse ----
 
 const LEAGUE = 'Standard'
-/** What the stash reader would say of the reads left for this start. */
-let status = null
 /** The Net worth card's chart, over the reads that `leaveReads` put there before the start. */
-async function chart (p, finds, s) {
-  await p.js(tellPage(status))
+async function chart (p, finds) {
   await mustCard(p, 'net-worth')
-  const layout = await p.wait(() => p.js(LAYOUT), 8000, 200)
-  if (!layout) throw new NotReached(`the Net worth card has no chart. It says: ${await p.js("document.querySelector('[data-native-card=\"net-worth\"]')?.textContent.trim().slice(0, 200) ?? 'nothing'")}. League: ${config(s)?.leagueId}`)
+  const spark = () => p.place('dock', 'card-spark')
+  if (!await p.wait(spark, 8000)) throw new NotReached(`the Net worth card has no chart. It has: ${names(p)}`)
   await sleep(500)
-  const box = p.place('dock', 'card net-worth') ?? [0, 0, 0, 0], where = chartOnScreen(await p.js(LAYOUT), words(p, box))
-  if (!where?.beside) throw new NotReached(`where the chart is can't be told from the card's words: ${words(p, box).map(a => a[0]).join(' | ')}`)
-  const [x, y, w, h] = where.chart, to = share => p.act(`move ${Math.round(x + w * share)} ${Math.round(y + h / 2)}`)
-  /** What the card says of the read under the mouse, once the app has drawn it too. */
-  const point = async not => {
-    const said = await p.wait(async () => { const t = await p.js(POINT); return t !== not && t }, 3000)
-    // Its first words, the time and the value: the same as on the page.
-    const drawn = said && await p.wait(() => words(p, p.place('dock', 'card net-worth') ?? box).find(a => a[0].length > 6 && said.startsWith(a[0])), 2000)
-    return said && { said, drawn: !!drawn }
-  }
+  const [x, y, w, h] = spark(), to = share => p.act(`move ${Math.round(x + w * share)} ${Math.round(y + h / 2)}`)
+  /** What is said of the read under the mouse. */
+  const said = () => [...p.places('dock', 'words'), ...p.places('overlay', 'words')].find(a => a[0].startsWith('reading '))?.[0]
+  const point = not => p.wait(() => said() !== not && said(), 3000)
   await to(0.05)
-  const first = await point(null)
-  finds.check('the chart names the read under the mouse', first?.drawn, first ? `the page says ${first.said}, the card ${words(p, box).map(a => a[0]).join(' | ')}` : 'nothing')
+  const first = await point()
+  finds.check('the chart names the read under the mouse', !!first, first ?? 'nothing')
   await p.keep('chart-first')
   if (!first) return
   await to(0.95)
-  const last = await point(first.said)
-  finds.check('and another one further along', last?.drawn, `${first.said}, then ${last?.said}`)
+  const last = await point(first)
+  finds.check('and another one further along', !!last, `${first}, then ${last}`)
   await p.click([x + w * 0.95, y + h / 2])
-  await over(p, where.beside)
+  const kept = () => p.place('dock', 'top-0')
+  finds.check('a click opens what changed in it', await p.wait(kept, 2000), names(p))
+  await p.act('move 5 5')
   await sleep(700)
-  const kept = await p.js(POINT)
-  finds.check('a click keeps it when the mouse goes on', last && kept?.slice(0, 11) === last.said.slice(0, 11), `${last?.said}, then ${kept}`)
+  finds.check('and it stays when the mouse goes on', kept(), names(p))
   await p.keep('chart-kept')
-  if (!kept) return
-  await p.click(middle(where.beside))
-  finds.check('a click beside the chart lets it go', await p.wait(async () => await p.js(POINT) === null, 2000), `${await p.js(POINT)}`)
+  await p.key('Escape')
+  finds.check('Escape shuts it', await p.wait(() => !kept(), 2000), names(p))
 }
 const hovers = [
-  part('dock-cards/hovers', 100, "Each tile of the Sessions card says what it is under the mouse. PoE 1: the Net worth card's chart names the read under the mouse, a click keeps it, and a click beside lets it go.", "Reading a stash: nobody is signed in. The reads are files made for the test, and the page is told that they are an account's.", async (p, finds, game, ctx, s) => {
+  part('dock-cards/hovers', 100, "Each tile of the Sessions card says what it is under the mouse. PoE 1: the Net worth card's chart names the read under the mouse, and a click opens what changed in it, which stays.", "Reading a stash: nobody is signed in. The reads are files made for the test, and the page is told that they are an account's.", async (p, finds, game, ctx, s) => {
     game.enter('home'); await sleep(700); game.enter('map')
     await needIcon(p, 'session-analytics', 15000)
     await p.overlay(true)
-    const c = await mustCard(p, 'session-analytics'), tip = () => at(p, /^row tooltip/)
-    let shown = 0, asked = 0
+    const c = await mustCard(p, 'session-analytics'), tip = () => all(p, /^(row tooltip|tip )/)[0]?.[0]
+    let shown = 0, asked = 0, last = null
     for (const [, b] of words(p, c)) {
       if (asked >= 24) break
       asked++
       await p.act(`move ${middle(b).map(Math.round).join(' ')}`)
-      if (await p.wait(tip, 700)) { shown++; if (shown === 1) await p.keep('sessions-tile') }
+      const now = await p.wait(() => tip() !== last && tip(), 700)
+      if (now) { last = now; shown++; if (shown === 1) await p.keep('sessions-tile') }
     }
     finds.check('tiles say what they are', shown >= 3, `${shown} of ${asked} places on the card had a tooltip`)
     await p.act('move 5 5')
@@ -468,9 +517,8 @@ const bar = [
     await p.keep('all-tools-prices')
     if (!finds.check('the item is there with its price', row, names(p))) return
     await press(p, 'price-0')
-    finds.check('the search opens', await p.wait(() => p.shows('woke-search'), 5000), (await p.tools())?.join(', '))
-    const asked = () => p.js("document.querySelector('[data-wm-type=\"woke-search\"] input')?.value ?? ''")
-    finds.check('on that item', await p.wait(async () => /divine/i.test(await asked()), 3000), await asked())
+    finds.check('the search opens', await p.wait(() => searchUp(p), 5000), names(p))
+    finds.check('on that item', await p.wait(() => /divine/i.test(searchTyped(p) ?? ''), 3000), searchTyped(p))
     await sleep(600)
     await p.keep('search-on-item')
   }),
@@ -480,11 +528,10 @@ const bar = [
     p.mark()
     await p.key('Ctrl+Space')
     finds.check('the hotkey arrives', await p.wait(() => p.said('hotkey Ctrl + Space'), 2000))
-    if (!await p.wait(() => p.shows('woke-search'), 5000)) throw new NotReached(`Ctrl + Space didn't open the search. Open: ${(await p.tools())?.join(', ') || 'no tool'}. The game is ${await p.front() ? '' : 'not '}in front`)
+    if (!await p.wait(() => searchUp(p), 5000)) throw new NotReached(`Ctrl + Space didn't open the search. Open: ${p.tools().join(', ') || 'no tool'}. The game is ${await p.front() ? '' : 'not '}in front`)
     await sleep(400)
     await p.act('type keys')
-    const text = () => p.js("document.querySelector('[data-wm-type=\"woke-search\"]')?.textContent.replace(/\\s+/g, ' ') ?? ''")
-    finds.check('"keys" is answered with your hotkeys', await p.wait(async () => /Shift/.test(await text()), 5000), (await text()).slice(0, 300))
+    finds.check('"keys" is answered with your hotkeys', await p.wait(() => /Shift/.test(searchSays(p)), 5000), searchSays(p).slice(0, 300))
     await p.keep('search-answer')
   }, { games: [1] }),
   part('what-s-new', 300, "Every line's Show me opens something, and Dismiss all empties the icon.", 'That each one lands on its own spot: a picture of each is kept.', async (p, finds, game, ctx, s) => {
@@ -493,6 +540,14 @@ const bar = [
     const done = new Set(), folds = new Set()
     for (let i = 0; i < 40; i++) {
       await p.overlay(true)
+      // Left open at its place by the line before, it would show nothing new for one that goes there too.
+      const left = await p.at('overlay', 'loot-filter', 600)
+      if (left) {
+        await press(p, 'close', left)
+        if (!await p.gone('overlay', 'loot-filter')) throw new NotReached("the loot filter's window didn't shut")
+        await sleep(400)
+        await p.overlay(true)
+      }
       const c = await mustCard(p, 'whats-new')
       const next = all(p, /^show-/, c).find(a => !done.has(a[0]))
       if (!next) {
@@ -508,10 +563,10 @@ const bar = [
       done.add(next[0])
       const old = new Set(p.places('overlay').map(a => a[0]))
       await p.click(middle(next[1]))
-      const up = await p.wait(async () => (await p.tools())?.length || p.places('overlay').filter(a => !old.has(a[0]) && !/^(tip|seen-|show-|fold-|group-|note-)/.test(a[0])).length > 3, 9000)
+      const up = await p.wait(async () => p.tools().length || p.places('overlay').filter(a => !old.has(a[0]) && !/^(tip|seen-|show-|fold-|group-|note-)/.test(a[0])).length > 3, 9000)
       await sleep(700)
       await p.keep(next[0])
-      finds.check(`${next[0].slice(5)}: Show me opens something`, up, (await p.tools())?.join(', '))
+      finds.check(`${next[0].slice(5)}: Show me opens something`, up, p.tools().join(', '))
       await p.tidy()
       if (!icon(p, 'whats-new')) break
     }
@@ -557,15 +612,16 @@ const bar = [
         await sleep(400)
         await press(p, `tool-${own}`)
       } else {
-        // All tools has moved with the size: not where p.open looks for it.
+        // All tools has moved with the size: not where p.allTools looks for it.
         await launcher(p)
         await p.act(`type ${name}`)
         await sleep(350)
         await p.key('Enter')
       }
-      finds.check(`${name} opens`, await p.wait(() => p.shows(type), 8000), (await p.tools())?.join(', '))
+      finds.check(`${name} opens`, await p.at('overlay', type, 8000), names(p))
       await sleep(700)
       await p.keep(`look-after-${type}`)
+      if (at(p, type)) await shutWindow(p, type)
       await p.tidy()
     }
     await p.overlay(true)
@@ -634,24 +690,33 @@ const bar = [
       await press(q, 'Reset toolbar position and size')
     }
   }),
-  part('filter-dock-icon/rebuild', 150, "With the saved filter's prices of another league, the Loot filter icon's card says so, and its Rebuild writes the filter with this one's.", '', async (p, finds, game, ctx, s) => {
+  part('filter-dock-icon/rebuild', 200, "With the saved filter's prices of another league, and none yet for this one, the Loot filter icon's card says so, and its Rebuild writes the filter for this one.", "Prices of this league would go into the file by themselves. A file changed by hand waits for Save instead: a_file_changed_outside_stays_until_you_save.", async (p, finds, game, ctx, s) => {
     const file = await savedFilter(p, ctx, s), kept = path.join(s.kept, 'loot', `poe${ctx.game}`, 'settings.json')
     const league = () => { try { return JSON.parse(fs.readFileSync(kept, 'utf8')).savedPricesLeague ?? '' } catch { return '' } }
     const now = await p.wait(league, 5000, 200)
     if (!now) throw new NotReached('the first save had no prices of a league')
-    // Changed by hand too, so the new prices wait for a click and don't go in by themselves.
-    const q = await ctx.again({ before: () => { fs.writeFileSync(kept, JSON.stringify({ ...JSON.parse(fs.readFileSync(kept, 'utf8')), savedPricesLeague: 'Another league' })); mine(s.kept, ctx.game) } })
+    // Another league began: poe.ninja has nothing of it yet.
+    const q = await ctx.again({
+      saved: web => {
+        for (const d of ['http', 'native', 'poe2-trade2', 'ninja-history']) fs.cpSync(path.join(ctx.repo, 'testing/fixtures', d), path.join(web, d), { recursive: true })
+        for (const f of fs.readdirSync(path.join(web, 'http'))) if (/poe\.ninja/.test(f)) fs.rmSync(path.join(web, 'http', f), { recursive: true })
+        fs.rmSync(path.join(web, 'native/overviews.json'), { force: true })
+      },
+      before: () => fs.writeFileSync(kept, JSON.stringify({ ...JSON.parse(fs.readFileSync(kept, 'utf8')), savedPricesLeague: 'Another league' }))
+    })
+    const wrote = fs.statSync(file).mtimeMs
     game.enter('map')
     await q.overlay(true)
     await needIcon(q, 'loot-filter', 20000)
     const c = await mustCard(q, 'loot-filter')
-    if (!finds.check('the card has Rebuild', await q.wait(() => at(q, 'rebuild', c), 15000), names(q))) return
+    // Said 30 s after the filter was opened, as in today's app: the prices of a start come in by then.
+    if (!finds.check('the card has Rebuild', await q.wait(() => at(q, 'rebuild', q.place('dock', 'card loot-filter') ?? c), 45000), names(q))) return
     await q.keep('rebuild')
     await q.filters(gameFolder(s.kept, ctx.game))
-    finds.check('nothing is written before it', !whole(file) && league() === 'Another league', league())
+    finds.check('nothing is written before it', fs.statSync(file).mtimeMs === wrote && league() === 'Another league', league())
     await press(q, 'rebuild', c)
-    finds.check('it writes the filter', await q.wait(() => whole(file), 30000, 200))
-    finds.check("with this league's prices", await q.wait(() => league() === now, 5000, 200), `${now}, now ${league()}`)
+    finds.check('it writes the filter', await q.wait(() => fs.statSync(file).mtimeMs > wrote && whole(file), 30000, 200))
+    finds.check('for this league', await q.wait(() => league() === now, 5000, 200), `${now}, now ${league()}`)
     await mustCard(q, 'loot-filter')
     finds.check('and is no longer offered', await q.wait(() => !at(q, 'rebuild', q.place('dock', 'card loot-filter')), 5000))
   }, { covers: [] }),
@@ -659,8 +724,7 @@ const bar = [
     await p.overlay(true)
     await sleep(500)
     await p.act('type head')
-    const box = () => p.js("document.querySelector('[data-wm-type=\"woke-search\"] input')?.value ?? ''")
-    finds.check('the search has all four letters', await p.wait(async () => /^head$/i.test(await box()), 4000), await box())
+    finds.check('the search has all four letters', await p.wait(() => /^head$/i.test(searchTyped(p) ?? ''), 4000), searchTyped(p))
     await p.tidy()
 
     const dir = path.join(ctx.repo, 'testing/fixtures', ctx.game === 2 ? 'poe2' : 'items')
@@ -682,7 +746,7 @@ const bar = [
       finds.check(`no check is up before the one of ${from}`, !checkUp(p))
       p.mark()
       await p.key('Ctrl+V')
-      finds.check(`an item of ${from} is price checked`, await p.wait(() => checkUp(p), 5000), `${names(p)}; tools ${show(await p.tools())}; ${s.log.slice(-5).join(' | ')}`)
+      finds.check(`an item of ${from} is price checked`, await p.wait(() => checkUp(p), 5000), `${names(p)}; tools ${show(p.tools())}; ${s.log.slice(-5).join(' | ')}`)
       await p.keep(`pasted-${from.replaceAll(' ', '-')}`)
       await p.key('Escape')
       await p.wait(() => !checkUp(p), 2500)
@@ -749,7 +813,7 @@ const first = [
     await p.keep('welcome')
     if (!card()) return
     await press(p, 'welcome-try')
-    finds.check('Try it opens the search', await p.wait(() => p.shows('woke-search'), 5000), (await p.tools())?.join(', '))
+    finds.check('Try it opens the search', await p.wait(() => searchUp(p), 5000), names(p))
     finds.check('and the card is gone', !card())
     await p.tidy()
     let seen = 0
@@ -821,12 +885,13 @@ const change = game => having(widget('woke-trade', { ping: false, trackBuying: t
   c => { c.woke.seenNews = [] },
   ...(game === 1 ? [widget('woke-wickerman'), widget('woke-challenges', { dockIcon: true, summaryLeague: 'Standard', lastSynced: Date.now() - 4 * 60000, summary: { done: 3, total: 40, next: [{ n: 4, name: 'Complete these encounters', have: 5, need: 12, done: false }] } })] : []))
 const title = ({ game }) => `Woke toolbar ${game}`
-/** The made-up game's folder, and a filter this player has set up: before that it has no icon. */
+/** The made-up game's folder, and a filter this player has set up: before that it has no icon. With a profile, as
+    today's app keeps it: without one it's an older player's, whose file has another name. */
 function folder (kept, ctx) {
   fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true })
   const own = path.join(kept, 'loot', `poe${ctx.game}`)
   fs.mkdirSync(own, { recursive: true })
-  fs.writeFileSync(path.join(own, 'settings.json'), JSON.stringify({ ownBase: true, neversink: { on: true, level: 1 }, presets: { currency: { on: true }, weights: { on: true } } }))
+  fs.writeFileSync(path.join(own, 'settings.json'), JSON.stringify({ ownBase: true, profiles: [{ id: 1, name: 'Loot filter' }], activeProfile: 1, neversink: { on: true, level: 1 }, presets: { currency: { on: true }, weights: { on: true } } }))
 }
 const area = (name, parts, more = () => {}, { before = folder, own = change, ...o } = {}) => ({
   name, page: true, start: 90000, parts,
@@ -841,7 +906,7 @@ export default [
   area('toolbar-cards', cards),
   area('toolbar-hovers', hovers, c => { c.leagueId = LEAGUE; widget('woke-net-worth', { dockIcon: true, hotkey: null })(c) }, {
     // The reader is off in a new player's folder. PoE 2 has no stash value to draw.
-    before: (kept, ctx) => { folder(kept, ctx); if (ctx.game === 1) { readerOn(kept); status = leaveReads(kept, LEAGUE) } }
+    before: (kept, ctx) => { folder(kept, ctx); if (ctx.game === 1) { readerOn(kept); leaveReads(kept, LEAGUE) } }
   }),
   // Alt + K is a quick check, which leaves the game in front.
   area('toolbar', bar, c => Object.assign(c.widgets.find(w => w.wmType === 'price-check'), { hotkey: 'K', hotkeyHold: 'Alt' })),

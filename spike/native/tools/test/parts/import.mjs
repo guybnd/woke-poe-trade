@@ -7,11 +7,13 @@ import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
-import { TOP, ask, check, config, hold, mustCheck, names, page, search, show, shut, widget } from './settings-page.mjs'
+import { button, check, config, hold, mustCheck, names, onPage, page, search, show, shut, widget } from './settings-page.mjs'
+import { SEARCHES, mustWindow, says, shutWindow, windowOf, wordsIn } from './trades-read.mjs'
+import { listed, open as openBuilds } from './builds.mjs'
 
 const TOOK = 'Took over the settings of the app you had.', ADDED = 'Added from the app you had:'
 const roaming = user => path.join(user, 'AppData/Roaming')
-const old = (user, app = 'woke-poe-trade') => path.join(roaming(user), app)
+export const old = (user, app = 'woke-poe-trade') => path.join(roaming(user), app)
 const put = (file, what) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof what === 'string' ? what : JSON.stringify(what)) }
 const json = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
 const text = file => { try { return fs.readFileSync(file, 'utf8') } catch { return null } }
@@ -28,7 +30,7 @@ export function sums (folder) {
 }
 /** The names that aren't the same in both. */
 const other = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k])
-function untouched (finds, when, was, folder) {
+export function untouched (finds, when, was, folder) {
   const now = sums(folder), not = other(was, now)
   return finds.check(`${when}: today's folder is as it was, all ${Object.keys(was).length} files and folders`, Object.keys(was).length > 5 && !not.length, not.slice(0, 8).join(', '))
 }
@@ -49,7 +51,7 @@ function shared (ctx) {
   return c
 }
 /** The same after more play in today's app. */
-function newer (ctx) {
+export function newer (ctx) {
   const c = shared(ctx), w = t => widget(c, t)
   c.fontSize = 18
   c.woke.seenNews.push('b')
@@ -73,9 +75,32 @@ function used (ctx) {
   return c
 }
 const prefs = game => ({ wizardShown: true, autoUpdate: false, stashReader: false, stashReaderChosen: true, game: poe(game), gameChosen: true, lastGame: poe(game) })
+/** What each regex site and the challenge guide keep on their own pages, and what may not come along. */
+const SITES = { 'poe.re': ['poe-re.json', 'A filter of one'], 'poe2.re': ['poe2-re.json', 'A filter of two'], 'craniumviolence.github.io': ['challenge-guide.json', 'Ticks of the guide'] }
+/** One thing a site keeps, as Chromium's log of them has it: a record of its own. */
+function kept1 (n, site, key, value) {
+  const latin = t => Buffer.concat([Buffer.from([1]), Buffer.from(t, 'latin1')])
+  const long = b => { const l = []; let n = b.length; while (n > 127) { l.push(n & 127 | 128); n >>= 7 } return Buffer.concat([Buffer.from([...l, n]), b]) }
+  const head = Buffer.alloc(13); head.writeBigUInt64LE(BigInt(n)); head.writeUInt32LE(1, 8); head[12] = 1
+  const data = Buffer.concat([head, long(Buffer.concat([Buffer.from(`_https://${site}\0`), latin(key)])), long(latin(value))])
+  let crc = 0xffffffff
+  for (const b of [1, ...data]) { crc ^= b; for (let i = 0; i < 8; i++) crc = crc & 1 ? crc >>> 1 ^ 0x82f63b78 : crc >>> 1 }
+  crc = ~crc >>> 0
+  const at = Buffer.alloc(7); at.writeUInt32LE(((crc >>> 15 | crc << 17) + 0xa282ead8) >>> 0); at.writeUInt16LE(data.length, 4); at[6] = 1
+  return Buffer.concat([at, data])
+}
 const LISTS = ['woke-market', 'woke-sessions', 'woke-trades', 'woke-death-recap']
+/** More of what a site kept on its own page, in the folder of `today`: `{ key: value }`. */
+export function onSite (user, site, values) {
+  const log = path.join(old(user), 'Local Storage/leveldb/000003.log')
+  Object.entries(values).forEach(([key, value], i) => {
+    if (/[^\x00-\xff]/.test(key + value)) throw new NotReached(`${key} of ${site} has letters this test can't write`)
+    fs.appendFileSync(log, kept1(2000000 + i, site, key, value))
+  })
+  if (fs.statSync(log).size >= 32768) throw new NotReached(`${site} keeps more than fits in one block of the made-up folder`)
+}
 /** A made-up folder of today's app, as it writes them. `c`: its settings. */
-function today (ctx, user, c, app) {
+export function today (ctx, user, c, app) {
   const at = old(user, app)
   put(path.join(at, 'apt-data/config.json'), c)
   put(path.join(at, 'apt-data/woke-app.json'), prefs(ctx.game))
@@ -84,6 +109,9 @@ function today (ctx, user, c, app) {
   // The page's looks, as Chromium keeps them: written by today's own page (goldens/setup/storage.mjs).
   const looks = path.join(ctx.native, 'crates/setup/tests/storage', poe(ctx.game))
   for (const f of fs.readdirSync(looks).filter(f => f !== 'expected.json')) { fs.mkdirSync(path.join(at, 'Local Storage/leveldb'), { recursive: true }); fs.copyFileSync(path.join(looks, f), path.join(at, 'Local Storage/leveldb', f)) }
+  const log = path.join(at, 'Local Storage/leveldb/000003.log')
+  Object.entries(SITES).forEach(([site, [, name]], i) => fs.appendFileSync(log, Buffer.concat([kept1(1000000 + i * 2, site, 'savedFilters', name), kept1(1000001 + i * 2, site, 'access_token', 'MADE-UP-SECRET')])))
+  if (fs.statSync(log).size >= 32768) throw new Error('more than one block: these records would be cut')
   // What must never come along.
   put(path.join(at, 'Network/Cookies'), 'MADE-UP-SECRET')
 }
@@ -110,9 +138,10 @@ function cameOver (finds, ctx, s, when) {
   const no = Object.keys(want).filter(k => looks?.[k] !== want[k])
   finds.check(`${when}: and all ${Object.keys(want).length} looks`, looks && !no.length, looks ? `not as they were: ${no.join(', ')}` : 'no looks file')
   for (const [g, name] of [[1, 'Filter of one'], [2, 'Filter of two']]) finds.check(`${when}: the filter of PoE ${g} came along`, holds(path.join(s.kept, 'loot', poe(g)), name))
+  for (const [site, [file, name]] of Object.entries(SITES)) { const v = json(path.join(s.kept, file)); finds.check(`${when}: what was saved on ${site} is ready for its page, and nothing else of it`, show(v?.values) === show({ savedFilters: name }), show(Object.keys(v?.values ?? {}))) }
   if (ctx.game === 2) finds.check(`${when}: and PoE 2's days of prices`, fs.readdirSync(s.kept).some(f => /^poe2-price-days-.+\.json$/.test(f)), fs.readdirSync(s.kept).join(', '))
 }
-const noSecret = (finds, s) => finds.check('no login of today\'s app came along', fs.existsSync(path.join(old(s.user), 'Network/Cookies')) && !holds(path.join(s.kept, 'apt-data'), 'MADE-UP-SECRET') && !fs.existsSync(path.join(s.kept, 'Network')))
+const noSecret = (finds, s) => finds.check('no login of today\'s app came along', fs.existsSync(path.join(old(s.user), 'Network/Cookies')) && ![s.kept, path.join(s.kept, 'apt-data')].some(d => fs.readdirSync(d, { withFileTypes: true }).some(f => f.isFile() && fs.readFileSync(path.join(d, f.name)).includes('MADE-UP-SECRET'))) && !fs.existsSync(path.join(s.kept, 'Network')))
 
 // ---- the parts ----
 
@@ -120,7 +149,7 @@ const area = (name, before, parts, more = {}) => ({ name, page: true, start: 600
 /** The app started itself again: up when it says so once more. */
 const upAgain = p => p.wait(() => p.said('ready'), 60000)
 
-const taking = part('taking-over-your-settings', 260, 'The first start brings over settings, lists, looks and filters of both games and changes nothing in the old folder. With a file another program holds it says so, and Try again finishes it. With only the folder of Awakened PoE Trade there, that one comes over.', "That a login isn't lost: none comes along, on purpose. The folders are made up.", async (p, finds, ctx, s) => {
+const taking = part('taking-over-your-settings', 260, 'The first start brings over settings, lists, looks and filters of both games and changes nothing in the old folder. With a file another program holds it says so, and Try again finishes it. With only the folder of Awakened PoE Trade there, that one comes over.', "That a login isn't lost: none comes along, on purpose. The folders are made up. That poe.re and poe2.re show the filters: only that they are ready for their pages, no site is opened.", async (p, finds, ctx, s) => {
   const from = old(s.user), lost = path.join(from, 'woke-trades/Made up.json'), was = before.get(s.kept).from
   finds.check('the log says it took them over', p.said(TOOK), s.log.filter(l => /the app you had/.test(l)).join(' | '))
   finds.check('and nothing is left to say', !json(path.join(s.kept, 'takeover.json'))?.why && json(path.join(s.kept, 'caught-up.json'))?.done === true, show([json(path.join(s.kept, 'takeover.json')), json(path.join(s.kept, 'caught-up.json'))]))
@@ -218,7 +247,7 @@ const later = part('taking-over-your-settings/added-later', 240, "Native was use
   finds.check('the start after adds nothing', !r.said(ADDED) && show(json(path.join(s.kept, LOG))) === show(list))
 
   // From before it was added again, with much more to add; ended while the files are being copied.
-  let cut = null, half = false
+  let cut = null, half = false, lost = false
   const copy = path.join(s.kept, 'catch-up-copy'), done = path.join(s.kept, 'caught-up.json')
   const fresh = (kept, user) => {
     for (const f of ['caught-up.json', 'woke-trades', 'woke-trades-poe2']) fs.rmSync(path.join(kept, f), { recursive: true, force: true })
@@ -226,8 +255,13 @@ const later = part('taking-over-your-settings/added-later', 240, "Native was use
     for (let i = 0; i < MANY; i++) put(path.join(old(user), `woke-trades/League ${i}.json`), [{ of: i, long: 'x'.repeat(20000) }])
     was = sums(from)
   }
-  const look = setInterval(() => { if (cut && !half && fs.existsSync(copy)) { half = true; cut.child.kill('SIGKILL') } }, 2)
-  try { await ctx.again({ before: fresh, started: x => { cut = x } }) } catch (e) { if (!half) throw e } finally { clearInterval(look) }
+  // The copying takes a moment only: a start that got through it before it was seen is made again.
+  for (let go = 0; go < 4 && (!half || json(done)?.done === true); go++) {
+    cut = null; half = false
+    const look = setInterval(() => { if (cut && !half && fs.existsSync(copy)) { half = true; cut.child.kill('SIGKILL') } }, 2)
+    try { await ctx.again({ before: fresh, started: x => { cut = x }, crash: go > 0 && lost }) } catch (e) { if (!half) throw e } finally { clearInterval(look) }
+    lost = half
+  }
   if (!half || json(done)?.done === true) throw new NotReached('the start was over before it could be ended half way')
   // Nobody is left there to be told to quit.
   const last = await ctx.again({ crash: true })
@@ -308,20 +342,65 @@ const both = part('taking-over-your-settings/settings-on-both-sides', 200, "Nati
   untouched(finds, 'after the second start', was.from, from)
 })
 const shown = part('taking-over-your-settings/both-sides-shown', 120, "After such a start the tools show it: Trade searches has native's own and today's newer one, Settings the note of a zone, and PoB builds the build that was pinned in today's app.", 'It opens no search.', async (p, finds, ctx) => {
-  const is = NAMES[ctx.game], inTool = (type, word) => p.wait(() => p.js(`(document.querySelector('#overlay-window > [data-wm-type="${type}"]')?.innerText ?? '').includes(${show(word)})`), 8000, 200)
-  await p.must('woke-trade-searches', 'trade searches')
-  finds.check(`Trade searches has ${is.search}`, await inTool('woke-trade-searches', is.search))
-  finds.check(`and ${is.own}`, await inTool('woke-trade-searches', is.own))
+  const is = NAMES[ctx.game]
+  await mustWindow(p, SEARCHES, 'trade searches')
+  finds.check(`Trade searches has ${is.search}`, await p.wait(() => says(p, SEARCHES, is.search), 8000), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
+  finds.check(`and ${is.own}`, await p.wait(() => says(p, SEARCHES, is.own), 3000), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
   await p.keep('searches')
+  await shutWindow(p, SEARCHES)
   await p.tidy()
-  await p.must('woke-pob-builds', 'pob builds')
-  finds.check(`PoB builds has ${is.build}`, await inTool('woke-pob-builds', is.build))
+  // Drawn by the app itself.
+  if (!await openBuilds(p)) throw new NotReached("PoB builds didn't open")
+  finds.check(`PoB builds has ${is.build}`, await p.wait(() => listed(p, is.build), 8000, 200), names(p))
   await p.keep('builds')
   await p.tidy()
-  await page(p, 'Campaign')
-  finds.check('Settings has the note of The Ledge', await p.wait(() => p.js(`[...(${TOP}?.querySelectorAll('input, textarea') ?? [])].some(e => e.value === 'The Ledge')`), 5000, 200))
+  await page(p, 'Campaign & run timer')
+  await button(p, 'Notes per zone')
+  finds.check('Settings has the note of The Ledge', await onPage(p, 'The Ledge'))
   await p.keep('zone-notes')
 }, { covers: [] })
+
+// ---- a loot filter in both ----
+
+const WORD = { 1: 'one', 2: 'two' }
+const lootOf = (kept, g) => path.join(kept, 'loot', poe(g), 'settings.json')
+const games = user => path.join(user, 'Documents/My Games')
+/** Each loot filter in the game's own folders. */
+const inGame = user => fs.existsSync(games(user)) ? Object.fromEntries(Object.entries(sums(games(user))).filter(([f]) => f.endsWith('.filter'))) : {}
+function twoFilters (ctx, user, kept) {
+  today(ctx, user, withFilters(newer(ctx)))
+  put(path.join(kept, 'apt-data/config.json'), used(ctx))
+  put(path.join(kept, 'apt-data/woke-app.json'), prefs(ctx.game))
+  // As an earlier build wrote them: a new player's, and one with two prices changed by hand.
+  const wrote = json(path.join(ctx.native, 'crates/setup/tests/filter/before-034349a3d.json'))
+  for (const g of [1, 2]) {
+    put(lootOf(kept, g), wrote[poe(g)][g === ctx.game ? 'fresh' : 'hand'])
+    put(path.join(games(user), g === 2 ? 'Path of Exile 2' : 'Path of Exile', 'Made up.filter'), '# made up\n')
+  }
+  before.set(kept, { from: sums(old(user)), loot: { 1: text(lootOf(kept, 1)), 2: text(lootOf(kept, 2)) }, game: inGame(user) })
+}
+const lootFilter = part('taking-over-your-settings/your-loot-filter', 120, "Native has a loot filter of each game, one never changed and the other changed by hand, and today's app has another of both. The unchanged one becomes today's; the changed one stays. What was there is kept, the log says both, the game's own folder gets nothing, and a second start changes nothing.", "The filter's window isn't opened, and nothing is saved.", async (p, finds, ctx, s) => {
+  const was = before.get(s.kept), mine = ctx.game, not = 3 - mine, from = old(s.user)
+  const names = g => json(lootOf(s.kept, g))?.profiles?.map(e => e.name) ?? []
+  const right = when => {
+    finds.check(`${when}: PoE ${mine}'s filter is today's`, show(names(mine)) === show([`Filter of ${WORD[mine]}`]), show(names(mine)))
+    const v = json(lootOf(s.kept, not))?.presets
+    finds.check(`${when}: PoE ${not}'s, changed by hand, is still the one from here`, show(names(not)) === show(['My filter']) && v?.currency?.line === 1.5 && v?.chancing?.div === 3, show([names(not), v?.currency?.line, v?.chancing?.div]))
+    finds.check(`${when}: the game's own filter folders are as they were`, Object.keys(was.game).length === 2 && !other(was.game, inGame(s.user)).length, other(was.game, inGame(s.user)).join(', '))
+  }
+  right('after it')
+  const kept = asides(s.kept).filter(f => text(path.join(s.kept, f, 'loot', poe(mine), 'settings.json')) === was.loot[mine])
+  finds.check('the one from before is kept, to the letter', kept.length === 1, show(asides(s.kept)))
+  const said = l => /loot filter/.test(l)
+  finds.check('the log says which came over and which stayed', s.log.some(l => l.includes(`Your PoE ${mine} loot filter is now the one from the app you had. Save it once to use it.`)) && s.log.some(l => l.includes(`Your PoE ${not} loot filter stayed as you have it here.`)), s.log.filter(said).join(' | '))
+  untouched(finds, 'after it', was.from, from)
+  const then = [1, 2].map(g => text(lootOf(s.kept, g)))
+  await ctx.again()
+  await sleep(1500)
+  right('after a second start')
+  finds.check('and it wrote neither again', show([1, 2].map(g => text(lootOf(s.kept, g)))) === show(then))
+  untouched(finds, 'after a second start', was.from, from)
+})
 
 const tooOld = part('old-settings-files', 90, "With settings of an older version in today's folder it says to start today's app first, takes nothing and changes nothing there.", '', async (p, finds, ctx, s) => {
   const from = old(s.user), was = before.get(s.kept).from, why = json(path.join(s.kept, 'takeover.json'))
@@ -334,42 +413,38 @@ const tooOld = part('old-settings-files', 90, "With settings of an older version
 
 // ---- setup ----
 
-const isSetup = url => url.includes('woke.invalid') && url.includes('#setup')
+const W = 'setup', at = p => p.places(W).map(a => /^at step (\d)$/.exec(a[0])?.[1]).find(Boolean) ?? null
 const setup = part('first-setup', 150, 'With nothing to take over setup opens by itself. Each page follows the one before, Back goes back, Finish saves the game that was picked, and the overlay works after it.', 'The league list and the log of the game: there is no internet, and no game installed.', async (p, finds, ctx, s) => {
-  const w = await ask(p, isSetup)
-  if (!finds.check('setup opens by itself', w)) return
-  const press = word => w.js(`(() => { const b = [...document.querySelectorAll('footer button, footer [role="button"]')].find(b => b.textContent.trim() === ${show(word)}); if (!b || b.disabled) return false; b.click(); return true })()`)
-  const step = () => w.js('document.querySelector(\'nav[aria-label="Setup steps"] [aria-current="step"]\')?.textContent.trim() ?? null')
-  if (!await p.wait(step, 15000, 200)) throw new NotReached('setup shows no steps')
+  if (!finds.check('setup opens by itself', await p.wait(() => at(p), 15000, 200))) return
   await sleep(1000)
   await p.keep('setup')
-  const name = ctx.game === 2 ? 'Path of Exile 2' : 'Path of Exile 1'
-  const picks = await w.js('[...document.querySelectorAll(\'[data-qa="setup-game"] [role="radio"]\')].map(b => b.textContent.trim())')
-  const mine = picks?.find(t => (ctx.game === 2 ? /2$/ : /Exile( 1)?$/).test(t))
-  if (finds.check('it asks which game', mine, show(picks))) {
-    await w.js(`[...document.querySelectorAll('[data-qa="setup-game"] [role="radio"]')].find(b => b.textContent.trim() === ${show(mine)}).click()`)
-    finds.check(`${name} can be picked`, await p.wait(() => w.js(`[...document.querySelectorAll('[data-qa="setup-game"] [role="radio"]')].find(b => b.textContent.trim() === ${show(mine)})?.getAttribute('aria-checked') === 'true'`), 2000, 100))
+  const mine = poe(ctx.game)
+  if (finds.check('it asks which game', p.place(W, 'game-poe1') && p.place(W, 'game-poe2'), p.places(W).map(a => a[0]).join(', '))) {
+    await p.tap(W, `game-${mine}`)
+    finds.check(`PoE ${ctx.game} can be picked`, await p.at(W, `picked ${mine}`, 2000))
   }
-  const seen = [await step()]
-  for (let i = 0; i < 6; i++) {
-    if (!await press('Next')) break
-    const was = seen.at(-1), now = await p.wait(async () => { const n = await step(); return n !== was && n }, 3000, 100)
+  const seen = [at(p)]
+  for (let i = 0; i < 4; i++) {
+    const was = seen.at(-1)
+    await p.tap(W, 'next')
+    const now = await p.wait(() => at(p) !== was && at(p), 3000, 100)
     if (!now) break
     seen.push(now)
     if (i === 0) {
-      finds.check('Back goes back', await press('Back') && await p.wait(async () => /Game/i.test(await step() ?? ''), 2000, 100), await step())
-      await press('Next')
-      await p.wait(async () => await step() === now, 2000, 100)
+      await p.tap(W, 'back')
+      finds.check('Back goes back', await p.wait(() => at(p) === was, 2000, 100), at(p))
+      await p.tap(W, 'next')
+      await p.wait(() => at(p) === now, 2000, 100)
     }
   }
-  finds.check('Next goes through all five pages', seen.length === 5 && new Set(seen).size === 5, show(seen))
+  finds.check('Next goes through all five pages', show(seen) === show(['0', '1', '2', '3', '4']), show(seen))
   await p.keep('setup-end')
   p.mark()
-  if (!finds.check('Finish is there', await press('Finish'))) return
-  w.close()
+  if (!finds.check('Finish is there', p.place(W, 'Finish', 'words'), p.places(W, 'words').map(a => a[0]).join(' | '))) return
+  await p.tap(W, 'next')
   const small = () => json(path.join(s.kept, 'apt-data/woke-app.json'))
   finds.check('it is written down that setup was done, and for which game', await p.wait(() => small()?.wizardShown === true && small()?.lastGame === poe(ctx.game) && config(s)?.woke?.setupDone === true, 6000, 150), show(small()))
-  finds.check('its window goes', await p.wait(async () => { try { return !(await p.pages()).some(t => isSetup(t.url)) } catch { return true } }, 6000, 300))
+  finds.check('its window goes', await p.wait(() => p.said('setup shut'), 6000, 300))
   // For the other game than the one it began with it starts itself again.
   if (await p.wait(() => p.said('ready'), 9000)) await sleep(1500)
   await p.click([p.ctx.screen.w / 2, p.ctx.screen.h * 0.9])
@@ -385,6 +460,7 @@ export default [
   area('import-checks', (ctx, user) => today(ctx, user, newer(ctx)), [ownChecks]),
   area('import-later', (ctx, user, kept) => { put(path.join(kept, 'apt-data/config.json'), used(ctx)); put(path.join(kept, 'apt-data/woke-app.json'), prefs(ctx.game)) }, [later]),
   area('import-both', bothSides, [both]),
+  area('import-filter', twoFilters, [lootFilter]),
   area('import-both-shown', bothSides, [shown], { page: true }),
   area('import-old', (ctx, user, kept) => { const c = newer(ctx); c.configVersion = 17; today(ctx, user, c); before.set(kept, { from: sums(old(user)) }) }, [tooOld]),
   area('import-setup', () => {}, [setup])

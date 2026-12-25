@@ -4,7 +4,8 @@
 //!
 //! Every program that one starts belongs to it too, and ends with this one, also
 //! when this one is killed: Windows sees to that. At the end no key or button is
-//! left down that wasn't before, and the clipboard holds what it did.
+//! left down that wasn't before, the clipboard holds what it did, and the lights of Caps Lock, Num Lock
+//! and Scroll Lock are as they were.
 //! It ends when the program does, when its input ends, and on Ctrl+C.
 //!
 //! Each process of the app gets a line, whoever started it: `## app <number> <its command line>`.
@@ -18,6 +19,9 @@
 //! `## screen <width> <height> <dots an inch>`. Its last line is `## left ...`: what it
 //! had to put right.
 //! With nothing to run it only prints the screen line.
+//!
+//! `guard lights` prints `## lights CapsLock=off NumLock=on ScrollLock=off`; with such words behind it,
+//! it first puts them so.
 #[allow(dead_code)]
 mod shot;
 use std::io::Write;
@@ -37,7 +41,7 @@ use windows::Win32::System::Threading::*;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::BOOL;
+use windows::core::{BOOL, w};
 
 #[link(name = "kernel32")]
 unsafe extern "system" { fn SetThreadExecutionState(flags: u32) -> u32; }
@@ -47,7 +51,7 @@ unsafe extern "system" { fn NtQueryInformationProcess(process: HANDLE, what: u32
 /// What the clipboard held, each format as bytes. Pictures come as plain bytes
 /// too (CF_DIB); what only lives as a drawing handle Windows makes again from those.
 type Held = Vec<(u32, Vec<u8>)>;
-struct Before { clip: Option<Held>, seq: u32, down: Vec<u16>, job: isize }
+struct Before { clip: Option<Held>, seq: u32, down: Vec<u16>, lit: Lit, job: isize }
 static BEFORE: OnceLock<Before> = OnceLock::new();
 static OVER: Mutex<bool> = Mutex::new(false);
 
@@ -98,11 +102,98 @@ fn let_go(keys: &[u16]) {
     if !list.is_empty() { unsafe { SendInput(&list, size_of::<INPUT>() as i32) }; }
 }
 
+type Lit = [bool; 3];
+const LOCKS: [(&str, VIRTUAL_KEY); 3] = [("CapsLock", VK_CAPITAL), ("NumLock", VK_NUMLOCK), ("ScrollLock", VK_SCROLL)];
+/// Which lights are on. A thread learns of it as it first asks, and again only with input of its own: a new one each time.
+fn lit() -> Lit { std::thread::spawn(|| LOCKS.map(|(_, k)| unsafe { GetKeyState(k.0 as i32) } & 1 != 0)).join().unwrap_or_default() }
+fn words(l: Lit) -> String { LOCKS.iter().zip(l).map(|((name, _), on)| format!("{name}={}", if on { "on" } else { "off" })).collect::<Vec<_>>().join(" ") }
+/// Presses each key whose light is wrong, as long as `ours` says that a window of the test's has the front:
+/// a program can't set a light but by its key, and that key must reach nobody else.
+fn relight(want: Lit, ours: impl Fn() -> bool, wait: impl Fn(u64)) {
+    let tap = |k: VIRTUAL_KEY| {
+        if !ours() { return }
+        for up in [false, true] {
+            let flags = if k == VK_NUMLOCK { KEYEVENTF_EXTENDEDKEY } else { Default::default() } | if up { KEYEVENTF_KEYUP } else { Default::default() };
+            let one = INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: k, wScan: unsafe { MapVirtualKeyW(k.0 as u32, MAPVK_VK_TO_VSC) } as u16, dwFlags: flags, ..Default::default() } } };
+            unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+            wait(40);
+        }
+        wait(80);
+    };
+    for (i, (_, k)) in LOCKS.iter().enumerate() { if lit()[i] != want[i] { tap(*k) } }
+    // Windows can be set to turn Caps Lock off by Shift only.
+    if lit()[0] && !want[0] { tap(VK_SHIFT) }
+}
+/// In a small window of its own, which has the front for a moment. Never beside the real game.
+fn relight_here(want: Lit) -> Result<(), String> {
+    if lit() == want { return Ok(()) }
+    if game_on() { return Err("Path of Exile runs".into()) }
+    unsafe extern "system" fn shows(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT { unsafe { DefWindowProcW(h, m, w, l) } }
+    let wait = |ms: u64| {
+        let until = std::time::Instant::now() + Duration::from_millis(ms);
+        while std::time::Instant::now() < until {
+            let mut m = MSG::default();
+            while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() { unsafe { DispatchMessageW(&m) }; }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    unsafe {
+        let was = GetForegroundWindow();
+        RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(shows), lpszClassName: w!("WokeLights"), ..Default::default() });
+        let (w, h, _) = screen();
+        let own = CreateWindowExW(WS_EX_TOPMOST, w!("WokeLights"), w!("Woke test: the keyboard's lights"), WS_POPUP | WS_VISIBLE, w / 2 - 100, h / 2 - 50, 200, 100, None, None, None, None).map_err(|e| e.message())?;
+        let front = || GetForegroundWindow() == own;
+        let _ = SetForegroundWindow(own);
+        wait(200);
+        // Windows may refuse that. A real click on it does it, if nothing lies over it and no button is down.
+        let (at, mut mouse) = (POINT { x: w / 2, y: h / 2 }, POINT::default());
+        if !front() && !down().iter().any(|k| *k < 7) && GetCursorPos(&mut mouse).is_ok() {
+            let _ = SetCursorPos(at.x, at.y);
+            let mut now = POINT::default();
+            if WindowFromPoint(at) == own && GetCursorPos(&mut now).is_ok() && now == at {
+                let click = [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP].map(|flags| INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, ..Default::default() } } });
+                SendInput(&click, size_of::<INPUT>() as i32);
+                wait(200);
+            }
+            let _ = SetCursorPos(mouse.x, mouse.y);
+        }
+        let had = front();
+        relight(want, front, wait);
+        if front() && !was.is_invalid() { let _ = SetForegroundWindow(was); }
+        let _ = DestroyWindow(own);
+        if lit() == want { Ok(()) } else if had { Err("the keys didn't change them".into()) } else { Err("Windows gave its window no front".into()) }
+    }
+}
+/// The real game, not the copy of examples/acts.rs that goes under a name of its own.
+fn game_on() -> bool {
+    unsafe {
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return true };
+        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let (mut on, mut is) = (Process32FirstW(snap, &mut e).is_ok(), false);
+        while on {
+            let name = String::from_utf16_lossy(&e.szExeFile[..e.szExeFile.iter().position(|c| *c == 0).unwrap_or(e.szExeFile.len())]).to_lowercase();
+            is |= name.starts_with("pathofexile") && name != "pathofexile_woketest.exe";
+            on = Process32NextW(snap, &mut e).is_ok();
+        }
+        let _ = CloseHandle(snap);
+        is
+    }
+}
+/// `guard lights [CapsLock=off ...]`
+fn lights(want: &[String]) {
+    let now = lit();
+    let to: Lit = std::array::from_fn(|i| want.iter().find_map(|w| w.strip_prefix(LOCKS[i].0)?.strip_prefix('=')).map_or(now[i], |v| v == "on"));
+    if let Err(why) = relight_here(to) { println!("## lights not put back: {why}") }
+    println!("## lights {}", words(lit()));
+}
+
 /// Ends all that was started and puts the PC right. Once, whoever comes first; the others wait for it.
 fn finish() {
     let mut over = OVER.lock().unwrap_or_else(|e| e.into_inner());
     if std::mem::replace(&mut *over, true) { return }
     let Some(b) = BEFORE.get() else { return };
+    // While the test's own window still has the front: afterwards one has to be opened for it.
+    if lit() != b.lit { relight(b.lit, || held(b.job, shot::process(unsafe { GetForegroundWindow() })), |ms| std::thread::sleep(Duration::from_millis(ms))) }
     unsafe { let _ = TerminateJobObject(HANDLE(b.job as *mut _), 1); }
     std::thread::sleep(Duration::from_millis(300));
     let stuck: Vec<u16> = down().into_iter().filter(|k| !b.down.contains(k)).collect();
@@ -113,6 +204,7 @@ fn finish() {
         Some(_) => "LOST: another program holds it",
         None => "LOST: it couldn't be read at the start",
     };
+    if let Err(why) = relight_here(b.lit) { println!("## lights not put back: {why}. They were {}, and are {}", words(b.lit), words(lit())) }
     println!("## left keys={stuck:?} clipboard={clip}");
     let _ = std::io::stdout().flush();
 }
@@ -120,12 +212,13 @@ unsafe extern "system" fn stopped(_: u32) -> BOOL { finish(); std::process::exit
 
 fn screen() -> (i32, i32, u32) { unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), GetDpiForSystem()) } }
 fn say_screen() { let (w, h, dpi) = screen(); println!("## screen {w} {h} {dpi}") }
+fn held(job: isize, pid: u32) -> bool {
+    unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).is_ok_and(|p| { let mut is = BOOL(0); let ok = IsProcessInJob(p, Some(HANDLE(job as *mut _)), &mut is).is_ok(); let _ = CloseHandle(p); ok && is.as_bool() }) }
+}
 /// Of the stand-in game's window, whichever test opened it, and only that: see shot/mod.rs.
 fn picture(file: &str) -> Result<(), String> {
     let job = BEFORE.get().ok_or("nothing runs")?.job;
-    let ours = |pid: u32| pid == std::process::id() || unsafe {
-        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).is_ok_and(|p| { let mut is = BOOL(0); let ok = IsProcessInJob(p, Some(HANDLE(job as *mut _)), &mut is).is_ok(); let _ = CloseHandle(p); ok && is.as_bool() })
-    };
+    let ours = |pid: u32| pid == std::process::id() || held(job, pid);
     let game = shot::windows().into_iter().find(|h| {
         let mut class = [0u16; 40];
         let n = unsafe { GetClassNameW(*h, &mut class) }.max(0) as usize;
@@ -219,6 +312,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     say_screen();
     let Some(program) = a.first() else { return };
+    if program == "lights" { return lights(&a[1..]) }
     let job = unsafe {
         let job = CreateJobObjectW(None, None).expect("a job");
         let mut l = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
@@ -234,7 +328,7 @@ fn main() {
         SetInformationJobObject(job, JobObjectAssociateCompletionPortInformation, &to as *const _ as *const _, size_of_val(&to) as u32).expect("the job's news");
         port.0 as isize
     };
-    let _ = BEFORE.set(Before { clip: clipboard(), seq: unsafe { GetClipboardSequenceNumber() }, down: down(), job: job.0 as isize });
+    let _ = BEFORE.set(Before { clip: clipboard(), seq: unsafe { GetClipboardSequenceNumber() }, down: down(), lit: lit(), job: job.0 as isize });
     unsafe {
         let _ = SetConsoleCtrlHandler(Some(stopped), true);
         // Neither the PC nor its screen goes to sleep meanwhile.

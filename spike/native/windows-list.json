@@ -53,6 +53,22 @@
    "group": "b"
   },
   {
+   "id": "price-check-window/circle",
+   "row": "Price check window",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "With the window's fade made 6 s long, check a rare with the mouse on the game's own picture, wait it out; then turn `Show memorized cursor position` off and check again.",
+   "proof": "Pictures: the window goes from half seen to whole; a circle lies on the mouse's place with the game showing through it; without the switch there is none.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
+  },
+  {
    "id": "price-check-size",
    "row": "Price check size",
    "who": "script",
@@ -65,7 +81,7 @@
    "proof": "Pictures: the same width all three times after the drag; `<kept>/window.json` changed.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -97,7 +113,7 @@
    "proof": "Picture: the leagues of `testing/fixtures/http/…/leagues` for that game and not the other's; no log line starting `leagues:`.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -113,7 +129,7 @@
    "proof": "Log `league: Test (PL12345)`; the picture shows its name and listings.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -161,7 +177,7 @@
    "proof": "Pictures: each hint is whole on the screen, Keep only's too; the bulk menu opens on hover.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -177,7 +193,7 @@
    "proof": "Pictures: the count goes down with each check; the card shows on hover.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -193,7 +209,7 @@
    "proof": "Pictures: each stays where it's dropped with Alt up; the two stand side by side, lines the other lacks are lit; Escape shuts the one under the mouse.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -209,7 +225,7 @@
    "proof": "Pictures: it stays over the game. `got`: the first click is the game's; with Alt held the game gets no click and the tooltip moves. `front` stays true.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -225,7 +241,7 @@
    "proof": "Pictures: the foot says \"Alt + click: keep open\"; the keyword's card stays after Alt is up.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -241,7 +257,7 @@
    "proof": "Pictures: both stay side by side, the word's card stays too. Known: in one already dragged off, words don't open their card.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -319,7 +335,7 @@
    "proof": "Pictures: the group's tick box changes colour between shots; the circle's card says how many wait; the small card says \"Watching\" and the item's name.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -335,7 +351,7 @@
    "proof": "Pictures at 1, 6 and 11 s: waiting, Try again shown at 5 s, stopped at 10 s with the rows still there.",
    "needs": "a stand-in answer that never comes: `net/src/saved.rs` only knows 200 and 404",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -351,7 +367,7 @@
    "proof": "Picture: the error line and Try again; the mod rows are there; the app goes on: the next key still checks.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -367,7 +383,7 @@
    "proof": "Picture: the day's line shows the earlier check's price, also after the restart.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -383,7 +399,7 @@
    "proof": "Picture: your listed price in the panel.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -399,7 +415,7 @@
    "proof": "Pictures: the name row changes with the pick; the pick is kept.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -415,7 +431,7 @@
    "proof": "Pictures: Unidentified on, then off; `total` in the panel is asked again (new listings).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -463,7 +479,7 @@
    "proof": "Pictures: the number and the search follow; Escape keeps the old number (23e64583a) and the panel open.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -479,7 +495,7 @@
    "proof": "Picture: the gem's text, versions and price.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -494,7 +510,7 @@
    "proof": "Pictures: the verdict's chip, then none.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -509,7 +525,7 @@
    "proof": "Picture: the filter's step and its reason.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -525,7 +541,7 @@
    "proof": "Pictures: the menu, the new number, new listings.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -541,7 +557,7 @@
    "proof": "Picture: price, graph and count from the made-up answers.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -557,7 +573,7 @@
    "proof": "One picture each: the strip with the map's mods and warnings.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -573,7 +589,7 @@
    "proof": "Pictures: the list opens over the panel, the pick is in the row.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -588,7 +604,7 @@
    "proof": "Pictures: title, passives and notables as `goldens/price/cluster-poe1`.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -603,7 +619,7 @@
    "proof": "Pictures: the list and the changed row.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -619,7 +635,7 @@
    "proof": "Pictures: the table with the item's own tier marked.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -651,7 +667,7 @@
    "proof": "Picture: the list, with the right unique marked by its art (`shots.json` says which).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -699,7 +715,7 @@
    "proof": "Pictures: the same place and size after both; `front` true after Escape.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -715,7 +731,7 @@
    "proof": "Pictures: minimised it is its title bar alone and comes back as it was; the edge that was dragged moves and the one across stays; Reset size gives the first size at the same place; the size is kept over the restart.",
    "needs": "a build with 0f5ce7293",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -731,7 +747,7 @@
    "proof": "Pictures after each; `<kept>/loot/poe1|poe2/settings.json` and `history.json` hold what is on screen; in PoE 2 a right own rule isn't struck through.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -747,7 +763,7 @@
    "proof": "One picture a key; `got` stays empty.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -763,7 +779,7 @@
    "proof": "`settings.json` goes back and forward again; with the note up it is the note's Undo that happens.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -779,7 +795,7 @@
    "proof": "`settings.json` stays the same all three times; the boxes undo their own typing (`js` for the tool); the game got its Ctrl + Z (`got`).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -795,7 +811,7 @@
    "proof": "Pictures: the card names the item's rule; Go to rule opens the editor at that tile; with no item it says to click into the game first.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -889,7 +905,7 @@
    "proof": "Pictures; the code read again gives the same `settings.json`.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -905,7 +921,7 @@
    "proof": "Pictures of the dock icon's note: the change that waits, and its button does what it says.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -921,7 +937,7 @@
    "proof": "Log has no `loot filter:` error; the written filter in `<kept>/loot` has a newer time and moves the item whose price the made-up answer changed.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -937,7 +953,7 @@
    "proof": "Picture: the warning on the dock's filter icon and in the editor.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -952,7 +968,7 @@
    "proof": "`crates/loot/tests/compose.rs` (its `day1` cases) builds the whole filter from the built-in first-day list and compares it with today's. The list is compiled into the program, so no Windows file is read.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "a"
   },
   {
@@ -967,8 +983,24 @@
    "proof": "`crates/loot/tests/compose.rs` (PoE 2) compares the whole written filter, names left out included, with today's. Only text is made; no window, key or Windows file.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "a"
+  },
+  {
+   "id": "filter-warnings/older",
+   "row": "Filter warnings",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "filter-in-game",
+   "steps": "Out in a map press the stricter key, look at the filter icon's card, press Reload now; then change an item on its card and press Save on the card's warning.",
+   "proof": "The card has Reload now until it's pressed, and the line is typed once then; the item's card warns until Save, and the line is typed once more.",
+   "needs": "a build with 95f0f447d",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
   },
   {
    "id": "auto-strictness",
@@ -983,7 +1015,7 @@
    "proof": "`settings.json` steps up at the map and back at Undo; picture of the note. The game gets no keys (`got`).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -999,7 +1031,7 @@
    "proof": "Pictures: the card names the level and the rule for it.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1015,7 +1047,7 @@
    "proof": "The filter is in the made-up `My Games` folder, whole. What lay there before is in `<kept>/filters-before/poe1|poe2/`, the same to the byte, and still is after a second save; the clock in the editor's foot puts it back.",
    "needs": "a build with 95f0f447d; a build with 053603b70",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1079,7 +1111,7 @@
    "proof": "The missing sounds are beside the filter; the file that was there is unchanged.",
    "needs": "a build with 95f0f447d; a build with 053603b70",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1142,6 +1174,22 @@
    "steps": "Both made-up folders have settings: a saved search, a zone note and a pinned build of its own in each, another font size in each, and a file `web/login` beside native's. Start; open the overlay; Old settings, then Dismiss; start again.",
    "proof": "The note says what was added and what stayed; `config.json` has the entries of both and native's font size; its text from before is in `before-import-*/apt-data`; `web/login` and every hash of the old folder are unchanged; no note and no change at the second start.",
    "needs": "a build with 95f0f447d; a build with the joined settings",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
+  },
+  {
+   "id": "taking-over-your-settings/your-loot-filter",
+   "row": "Taking over your settings",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "import",
+   "steps": "Native was used and has a loot filter of each game: this game's as an earlier build gave it to a new player, the other game's changed by hand. Today's app has another filter in both. Start, then start again.",
+   "proof": "This game's filter in `loot/<game>/settings.json` is today's and the other game's is the one from before; what was there is in `before-import-*/loot`; the log says both; the game's own filter folder is unchanged, and so is every hash of the old folder; the second start changes nothing.",
+   "needs": "a build with 95f0f447d; a build that compares the loot filters",
    "leaves": "",
    "proven": false,
    "group": "b"
@@ -1397,7 +1445,7 @@
    "proof": "`js`: rows with prices from the made-up answers, the own price kept; picture.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1461,7 +1509,7 @@
    "proof": "`js`: the page didn't load again, `devicePixelRatio` and width as before, `abcabc` after the paste, the row's own menu opens; `got` is empty.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -1557,7 +1605,7 @@
    "proof": "The page loads with the same settings; a change there shows in the app.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1701,7 +1749,7 @@
    "proof": "`js`: the map count and times equal what `crates/background` says for that file; still there after a restart.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1749,7 +1797,7 @@
    "proof": "`js`: the page's count includes the price check's calls; nothing is sent past the limit of the made-up answers.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1908,7 +1956,7 @@
    "proof": "The second process ends within 2 s, the first goes on; picture of the note \"Woke PoE Trade is already running\".",
    "needs": "a build with 95f0f447d",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2036,7 +2084,7 @@
    "proof": "A file in `<kept>/crash-reports/` that names the right game; the notice offers it. Don't send it.",
    "needs": "a build with 95f0f447d",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2068,7 +2116,7 @@
    "proof": "Log `data: version <new>` with nothing open, and an item only it has can be checked; the damaged one gives `new data: …` and the old one stays.",
    "needs": "a build with 95f0f447d; a made-up answer for the data's address: `net/src/saved.rs` looks under `http/<host>/<path>`",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2132,7 +2180,7 @@
    "proof": "Each does its action once; no key stays held.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "d"
   },
   {
@@ -2148,7 +2196,7 @@
    "proof": "Each works at the first press and the character doesn't act on it.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "d"
   },
   {
@@ -2164,7 +2212,7 @@
    "proof": "`got`: one copy each, clipboard back as it was; the page that opens names the item; similar-item pastes a search once.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2326,6 +2374,38 @@
    "group": "d"
   },
   {
+   "id": "overlay-on-the-game/hung",
+   "row": "Overlay on the game",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "Open the overlay, stop its thread for 5 s (`hang`), press the rescue key, then the check key, a chat key and a click in the game.",
+   "proof": "The game has the front within 1.5 s of the rescue key; one copy, one paste and the click arrive; once the overlay answers it is shut and no key is stuck.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "d"
+  },
+  {
+   "id": "overlay-on-the-game/hung-game",
+   "row": "Overlay on the game",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "Stop the stand-in for 3 s and press the overlay's key, the rescue key and a chat key; then stop a program that only promised a copied text and press the check key.",
+   "proof": "Each key is heard within 0.7 s though the game hangs; one copy from the game while the other program hangs, and the check opens; no key is stuck.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "d"
+  },
+  {
    "id": "app-log/other-program",
    "row": "App log",
    "who": "script",
@@ -2370,7 +2450,7 @@
    "proof": "Both show the same rating each time, also after the restart.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2386,7 +2466,7 @@
    "proof": "Search has all four letters; three price checks; the note is at the foot and the check stays.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2482,7 +2562,7 @@
    "proof": "Pictures before and after the restart are the same; `config.json` has it.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2530,7 +2610,7 @@
    "proof": "Pictures; `pins.json` has the place; clicks on the see-through part reach the game (`got`).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2641,7 +2721,7 @@
    "proof": "Pictures: the welcome card and names once, not the second time; the search opens.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2656,7 +2736,7 @@
    "proof": "Picture: prices as you type; the search opens on that item. PoE 1 passed.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2671,7 +2751,7 @@
    "proof": "Picture: the answer line.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2687,7 +2767,7 @@
    "proof": "Pictures of dock, a tool and Settings follow; the same after the restart.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2718,7 +2798,7 @@
    "proof": "Pictures; `<kept>/loot/…/settings.json` has the level; Rebuild says what it did; the icon is there at once.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2734,7 +2814,7 @@
    "proof": "Picture: the whole name.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2856,7 +2936,7 @@
    "proof": "Pictures: tooltip with name and price; the right-click's menu; the rest of the screen still takes clicks (`got`).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2872,7 +2952,7 @@
    "proof": "New marks within about a second; no new read in the log for the unchanged one.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2904,7 +2984,7 @@
    "proof": "Picture: the picked currency is still there both times.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2935,7 +3015,7 @@
    "proof": "Neither tab nor `native-log.txt` has the keys, the app's own Settings › Debug does; after the start Log keys is off.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2951,7 +3031,7 @@
    "proof": "The number goes up and back, the check stays open; a scroll changes no number; How many steps by one lot.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2967,7 +3047,7 @@
    "proof": "Bulk is still ticked; Exchange is still there beside the map's listings.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3014,7 +3094,7 @@
    "proof": "Picture: Worth running changes with those numbers.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3029,7 +3109,7 @@
    "proof": "Picture: the verdict names your own results.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3060,7 +3140,7 @@
    "proof": "Picture: the price is marked as doubtful, as today.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3076,7 +3156,7 @@
    "proof": "The same menu each time.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3092,7 +3172,7 @@
    "proof": "Every price in the check follows.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3107,7 +3187,7 @@
    "proof": "The tab is back in the list and in `config.json`.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3139,7 +3219,7 @@
    "proof": "The text is in the Regex library.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3155,8 +3235,88 @@
    "proof": "A test or the packaging compares crates/dock/data with the app's own list of news.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "a"
+  },
+  {
+   "id": "regex-window",
+   "row": "Stash search",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Add a search to the Regex library, click it with the game's stash open.",
+   "proof": "`got`: the search is typed once; its copy button puts it on the clipboard.",
+   "needs": "",
+   "leaves": "",
+   "proven": true,
+   "group": "b"
+  },
+  {
+   "id": "map-mods-window",
+   "row": "Stash search",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "In Map mods click a mod so it goes into the search, then send it to the game.",
+   "proof": "`got`: the search is typed once and is the one shown.",
+   "needs": "",
+   "leaves": "",
+   "proven": true,
+   "group": "b"
+  },
+  {
+   "id": "site-keeps-crashing",
+   "row": "Tools after a crash",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "End a site's page beside a list by `Page.crash`, three times in a row; then its button.",
+   "proof": "It loads again by itself twice; the third time its place says so and has a button, which brings it back; the list stays.",
+   "needs": "",
+   "leaves": "",
+   "proven": true,
+   "group": "b"
+  },
+  {
+   "id": "checkboxes-and-switches",
+   "row": "Checkboxes and switches",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Open Settings and the loot filter; switch something on and off in each.",
+   "proof": "Settings has the game's coin, ticked when on; the loot filter's coin slides, with On or Off beside it.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "age-of-prices-in-market",
+   "row": "Age of prices in Market",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Open Market, its Prices page, and in PoE 1 Flips, just after prices came in.",
+   "proof": "At the foot a green light and how old the prices are.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
   }
  ],
  "not_sorted_yet": []

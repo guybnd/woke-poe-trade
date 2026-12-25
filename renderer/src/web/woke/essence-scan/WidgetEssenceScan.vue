@@ -121,6 +121,7 @@ import { useZone } from '../shared/zone'
 import { parseMonolith, rateMonolith, shortEssenceName } from './essences'
 import type { PricedMonolith } from './essences'
 import { autoScan, initEssenceScanWidget, normalizeEssenceScanWidget, parseEssenceHotkeyTarget } from './widget'
+import { keepFilled } from '../shared/fill-defaults'
 
 const props = defineProps<{ config: EssenceScanWidget }>()
 const wm = inject<WidgetManager>('wm')!
@@ -129,7 +130,7 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   initEssenceScanWidget(props.config)
   wm.show(props.config.wmId)
 }
-normalizeEssenceScanWidget(props.config)
+keepFilled(() => { normalizeEssenceScanWidget(props.config) })
 hideWhilePlaying(props.config)
 
 interface Entry {

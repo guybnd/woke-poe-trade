@@ -1,13 +1,15 @@
 //! One league's prices as poe.ninja sent them. The text is kept and searched,
 //! not turned into objects: tens of thousands of rows, a handful looked up.
 
+use super::list::List;
 use super::lookup::{ASSUMED_LEVEL, wombgift_level};
 use super::units::{PriceUnit, Rates};
 use crate::js;
 use memchr::memmem;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use unicode_normalization::UnicodeNormalization;
 
 /// poe.ninja's page slugs and the category type each stands for.
@@ -97,6 +99,13 @@ pub fn slug_for_type(kind: &str, poe2: bool) -> String {
     }
 }
 
+/// The category a page stands for. PoE 2's "Fragments" and "Essences" share their
+/// page with PoE 1's types, and are listed, saved and watched under those.
+pub fn type_for_slug<'a>(slug: &str, sent: &'a str, poe2: bool) -> &'a str {
+    let of = |list: &[(&str, &'static str)]| list.iter().find(|(s, _)| *s == slug).map(|(_, t)| *t);
+    if poe2 { of(&POE2_SLUGS) } else { None }.or_else(|| of(&CATEGORY_TYPES)).unwrap_or(sent)
+}
+
 /// The namespace the item data files a category's items under.
 pub fn namespace_for_type(kind: &str) -> &'static str {
     match kind {
@@ -181,6 +190,10 @@ pub struct PriceBook {
     pub updated_at: Option<f64>,
     /// PoE 2's day-one stand-ins with nothing new from poe.ninja.
     pub not_live: bool,
+    /// Its prices as one list (`list`), while somebody holds it.
+    pub(super) list: Arc<Mutex<Weak<List>>>,
+    /// What the trade sites' orbs are worth (`Worth`), once asked for.
+    pub(super) orbs: OnceLock<HashMap<String, f64>>,
 }
 
 fn quoted(s: &str) -> String {
@@ -206,7 +219,10 @@ fn split_blocks(text: &str, poe2: bool) -> Vec<Block> {
         seen.push(block);
         let stand_in = rest[kind.len()..].starts_with("\",\"est\":1,");
         let is_listed = find_slug(&CATEGORY_TYPES, kind).is_some();
-        let block = |lookup_only| Block { ns: namespace_for_type(kind), slug: slug_for_type(kind, poe2), kind: kind.into(), lookup_only, at: start..end };
+        let block = |lookup_only| {
+            let slug = slug_for_type(kind, poe2);
+            Block { ns: namespace_for_type(kind), kind: type_for_slug(&slug, kind, poe2).into(), slug, lookup_only, at: start..end }
+        };
         if stand_in || (!is_listed && matches!(kind, "ClusterJewel" | "ValdoMap" | "ImbuedGem")) {
             lookup.push(block(true));
         } else if is_listed {
@@ -258,7 +274,12 @@ impl PriceBook {
         Rates { divine: self.divine, exalt: self.exalt, pick }
     }
 
-    fn lines(&self, b: &Block) -> &str {
+    /// PoE 2's blocks of last league's first days, for what isn't priced yet.
+    pub fn stand_ins(&self) -> impl Iterator<Item = &Block> {
+        self.blocks.iter().filter(|b| b.lookup_only && self.lines(b).split_once("\",\"est\":1,").is_some_and(|(head, _)| !head.contains(',')))
+    }
+
+    pub(super) fn lines(&self, b: &Block) -> &str {
         &self.text[b.at.clone()]
     }
 
@@ -308,6 +329,11 @@ impl PriceBook {
         let rows = self.variants(ns, name);
         let map_drop = |r: &&Row| r.variant.is_some() && r.variant == wombgift_level(&r.name, ASSUMED_LEVEL);
         rows.iter().find(map_drop).or_else(|| rows.iter().find(|r| !r.variant.as_deref().is_some_and(is_runic_base))).or(rows.first()).cloned()
+    }
+
+    /// What one of a currency is worth in chaos, by its full name.
+    pub fn worth(&self, currency: &str) -> Option<f64> {
+        if currency == "Chaos Orb" { Some(1.) } else { self.by_name("ITEM", currency).map(|r| r.chaos) }
     }
 
     /// Every row of a block, for lists.

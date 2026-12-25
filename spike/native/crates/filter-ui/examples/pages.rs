@@ -67,10 +67,13 @@ fn shaken(m: &Market, poe2: bool) -> Market {
 }
 
 static SMALL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-struct Stage(Option<AnyView>);
+/// `1`: the filter, whose steps for a new file the overlay draws over its windows.
+struct Stage(Option<AnyView>, Option<Entity<Filter>>);
 impl Render for Stage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let d = div().size_full().bg(rgb(0x000000)).p(px(4.)).children(self.0.clone());
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let steps = self.1.as_ref().and_then(|f| woke_filter_ui::new_file::steps(f, cx));
+        let d = div().relative().size_full().bg(woke_ui::look::Look::behind(0)).p(px(4.)).children(self.0.clone().map(|v| woke_ui::look::panel(1., v)))
+            .children(steps.map(|s| div().absolute().top(gpui::relative(0.18)).left_0().right_0().flex().justify_center().child(s)));
         // At its smallest. A window that isn't shown keeps its first size, so it's its page that shrinks.
         if SMALL.load(std::sync::atomic::Ordering::Relaxed) { d.w(px(768.)).h(px(428.)) } else { d }
     }
@@ -133,7 +136,7 @@ const OVER: &[Shot] = &[
     ("tour", &[Go(Tab::Loot, CURRENCY), Ui(|e, _, cx| e.tour().clone().update(cx, |t, cx| t.replay(cx)))]),
     ("help", &[Ui(|e, _, cx| e.tour().clone().update(cx, |t, cx| { t.end(cx); t.toggle_help(cx) }))]),
     ("new-file", &[Ui(|e, _, cx| { e.back_out(cx); e.show_new_file(cx) })]),
-    ("share", &[Key("escape"), Ui(|e, w, cx| { e.back_out(cx); e.share().clone().update(cx, |s, cx| s.start(false, w, cx)) })]),
+    ("share", &[Key("escape"), Ui(|e, w, cx| { e.back_out(cx); e.filter().clone().update(cx, |f, cx| f.close_new_file(false, cx)); e.share().clone().update(cx, |s, cx| s.start(false, w, cx)) })]),
     ("import", &[Ui(|e, w, cx| e.share().clone().update(cx, |s, cx| {
         s.start(true, w, cx);
         s.paste(&friends_code(), cx);
@@ -454,13 +457,14 @@ fn main() {
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), full))),
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, ..Default::default()
-        }, |_, cx| cx.new(|_| Stage(None)));
+        }, |_, cx| cx.new(|_| Stage(None, None)));
         cx.spawn(async move |cx| {
             let win = opening.await.unwrap();
             // Drawing needs the view free, so by the window alone from here.
             let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
             let win: AnyWindowHandle = win.into();
-            let all = |gear: &[Shot], more: &[Shot], card: &[Shot]| if only.starts_with("by-name") { BY_NAME.to_vec() } else { [ONE, RULES, GEAR, gear, more, OVER, PRICES, card, BAR].concat() };
+            // The cards last: from the first one on it stands in the window's place.
+            let all = |gear: &[Shot], more: &[Shot], card: &[Shot]| if only.starts_with("by-name") { BY_NAME.to_vec() } else { [ONE, RULES, GEAR, gear, more, OVER, PRICES, BAR, card].concat() };
             for (poe2, in_game, shots) in [(false, false, all(GEAR1, MORE, CARD1)), (true, false, all(GEAR2, MORE2, CARD2)), (false, true, [IN_GAME, IN_GAME1].concat()), (true, true, [IN_GAME, IN_GAME2].concat())] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);
@@ -474,7 +478,7 @@ fn main() {
                     let filter = Filter::open(public, disk, game, data, market, cx);
                     let card = cx.new(|cx| ItemCard::new(filter.clone(), reload.clone(), cx));
                     let e = cx.new(|cx| Editor::new(filter, reload, w, cx));
-                    stage.update(cx, |st, cx| { st.0 = Some(e.clone().into()); cx.notify() });
+                    stage.update(cx, |st, cx| { (st.0, st.1) = (Some(e.clone().into()), Some(e.read(cx).filter().clone())); cx.notify() });
                     (e, card)
                 }).unwrap();
                 let settled = async |cx: &mut AsyncApp| for _ in 0..3000 {

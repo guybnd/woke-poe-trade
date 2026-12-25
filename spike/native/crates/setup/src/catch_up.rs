@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 const DONE: &str = "caught-up.json";
 const COPY: &str = "catch-up-copy";
 /// A file another program holds is tried at this many starts.
-const TRIES: i64 = 3;
+pub(crate) const TRIES: i64 = 3;
 /// price-log.ts, MAX_ENTRIES.
 const CHECKS: usize = 2000;
 
@@ -38,10 +38,10 @@ pub struct Added {
     pub days: Map<String, Value>,
 }
 
-fn state(kept: &Path) -> Value {
+pub(crate) fn state(kept: &Path) -> Value {
     read_text(&kept.join(DONE)).ok().and_then(|t| parse(&t)).filter(Value::is_object).unwrap_or_else(|| json!({}))
 }
-fn change(kept: &Path, f: impl FnOnce(&mut Value)) -> Result<(), crate::files::Fail> {
+pub(crate) fn change(kept: &Path, f: impl FnOnce(&mut Value)) -> Result<(), crate::files::Fail> {
     let mut v = state(kept);
     f(&mut v);
     let new = kept.join(format!("{DONE}.new"));
@@ -119,7 +119,7 @@ pub fn older(kept: &Path) {
     }
     let aside = kept.join(format!("before-import-{}", now_ms()));
     let ours = read_text(&kept.join(OLDER)).ok().and_then(|t| parse(&t));
-    let theirs = read_text(&kept.join(CONFIG)).ok().and_then(|t| parse(&t));
+    let theirs = read_text(&kept.join(CONFIG)).ok().and_then(|t| Some(import::check(t).ok()?.config));
     if let (Some(ours), Some(theirs)) = (ours, theirs)
         && let Err(why) = with_settings(kept, &aside, Some(ours), &theirs)
     {
@@ -174,7 +174,20 @@ pub struct Note {
 }
 pub fn note(kept: &Path) -> Option<Note> {
     let v = state(kept);
-    let said = v.get("said").filter(|s| s.is_object() && v["closed"] != true)?;
+    if v["closed"] == true {
+        return None;
+    }
+    // The filters' own (filter_again.rs), beside the settings'.
+    let filter = v["filterSaid"].as_array().map(|l| l.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" ")).filter(|t| !t.is_empty());
+    let (settings, Some(more)) = (settings_note(kept, &v), filter) else { return settings_note(kept, &v) };
+    let kept_in = v["filterFolder"].as_str().and_then(|n| Path::new(n).file_name()).map(|n| kept.join(n));
+    let folder = settings.as_ref().map(|n| n.folder.clone()).or_else(|| kept_in.clone()).unwrap_or_else(|| kept.into());
+    let mut long: Vec<String> = settings.iter().map(|n| n.long.clone()).collect();
+    long.extend(kept_in.map(|f| format!("Your filter settings from before this are in {}", f.display())));
+    Some(Note { short: settings.iter().map(|n| n.short.clone()).chain([more]).collect::<Vec<_>>().join(" "), long: long.join("\n"), folder })
+}
+fn settings_note(kept: &Path, v: &Value) -> Option<Note> {
+    let said = v.get("said").filter(|s| s.is_object())?;
     let folder = kept.join(Path::new(said["folder"].as_str()?).file_name()?);
     let some = |n: usize, one: &str, more: &str| format!("{n} {}", if n == 1 { one } else { more });
     let added: Vec<(&String, usize)> = said["added"].as_object()?.iter().map(|(k, n)| (k, n.as_u64().unwrap_or(0) as usize)).collect();

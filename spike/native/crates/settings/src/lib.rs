@@ -10,10 +10,17 @@ use std::sync::OnceLock;
 pub mod dock;
 pub mod help;
 pub mod keys;
+pub mod game_fields;
 pub mod merge;
+pub mod fresh;
+pub mod upgrade;
 pub mod opens;
+pub mod page_needs;
+pub mod played;
+pub mod report;
+mod scans;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Game { Poe1, Poe2 }
 
 pub const NET_WORTH: &str = "woke-net-worth";
@@ -44,6 +51,10 @@ pub struct Tool {
     pub about: String,
     /// All tools lists it before it's placed.
     pub offered: bool,
+    /// What else the app calls it: its switch and page in Settings, its icon.
+    pub names: Vec<String>,
+    /// Its page in Settings, where that holds several tools.
+    pub page: Option<String>,
     pub keys: Vec<ToolKey>,
 }
 
@@ -91,13 +102,13 @@ impl Settings {
     pub fn widget_by_id(&mut self, id: i64) -> Option<&mut Value> { self.value["widgets"].as_array_mut()?.iter_mut().find(|w| w["wmId"] == id) }
 
     /// False for a tool this game doesn't have.
-    pub fn module_on(&self, id: &str) -> bool {
-        self.book().modules.iter().any(|m| m.id == id) && !self.value["woke"]["off"].as_array().is_some_and(|off| off.iter().any(|o| o == id))
-    }
-    pub fn widget_on(&self, kind: &str) -> bool {
-        if kind == NET_WORTH { return self.reader }
-        if self.book().removed.iter().any(|r| r == kind) { return false }
-        self.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).is_none_or(|m| self.module_on(&m.id))
+    pub fn module_on(&self, id: &str) -> bool { module_on(self.book(), &self.value, id) }
+    pub fn widget_on(&self, kind: &str) -> bool { if kind == NET_WORTH { self.reader } else { is_on(self.game, &self.value, kind) } }
+    /// The module that tool is in, if this game has one.
+    pub fn switch_on(&mut self, kind: &str) {
+        if self.widget_on(kind) { return }
+        let of = self.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).map(|m| m.id.to_string());
+        if let Some(id) = of { self.set_module(&id, true) }
     }
     pub fn set_module(&mut self, id: &str, on: bool) {
         let woke = &mut self.value["woke"];
@@ -107,6 +118,19 @@ impl Settings {
         if !on { off.push(id.into()) }
         woke["off"] = off.into();
     }
+}
+
+fn module_on(book: &Book, settings: &Value, id: &str) -> bool {
+    book.modules.iter().any(|m| m.id == id) && !settings["woke"]["off"].as_array().is_some_and(|off| off.iter().any(|o| o == id))
+}
+/// The same for one who only has the settings to read. False for a tool that game doesn't have.
+pub fn is_module_on(game: Game, settings: &Value, id: &str) -> bool { module_on(Book::of(game), settings, id) }
+/// Whether a kind of window is switched on in that game's tools, for one who only
+/// has the settings to read. Net worth goes by its reader too: `Settings::widget_on`.
+pub fn is_on(game: Game, settings: &Value, kind: &str) -> bool {
+    let book = Book::of(game);
+    if book.removed.iter().any(|r| r == kind) { return false }
+    book.modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).is_none_or(|m| module_on(book, settings, &m.id))
 }
 
 /// As JavaScript reads a setting as yes or no.

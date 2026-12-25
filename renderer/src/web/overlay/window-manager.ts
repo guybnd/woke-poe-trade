@@ -6,6 +6,7 @@ import { AppConfig } from '@/web/Config'
 import { nextWidgetId } from './next-id'
 import { Host } from '@/web/background/IPC'
 import { requestRestore } from '@/web/woke/ui/window-anchor'
+import { openNatively, windowIsAlone, windowIsNative } from '@/web/woke/shared/native'
 import type { Widget, WidgetManager } from './interfaces'
 import { keepZorderUnderCap } from './zorder'
 
@@ -27,8 +28,10 @@ export function createWindowManager () {
   const widgets = computed(() => AppConfig().widgets)
   const byId = (wmId: number) => widgets.value.find(w => w.wmId === wmId)!
 
-  // One like Settings, that has the overlay to itself while it's open.
-  const exclusive = computed(() => widgets.value.find(w => w.wmZorder === 'exclusive' && isOpen(w)))
+  // One like Settings, that has the overlay to itself while it's open. One the native app draws
+  // lies among its own, unless the app says it's alone.
+  const exclusive = computed(() => widgets.value.find(w => isOpen(w) &&
+    (windowIsNative(w.wmType) ? windowIsAlone(w.wmType) : w.wmZorder === 'exclusive')))
   // Always one: the menu has a place in the order.
   const highest = computed(() => widgets.value.reduce<Widget | undefined>((top, w) =>
     typeof w.wmZorder === 'number' && (!top || w.wmZorder > (top.wmZorder as number)) ? w : top, undefined)!)
@@ -49,8 +52,22 @@ export function createWindowManager () {
   function show (wmId: number) {
     bringToTop(wmId)
     if (exclusive.value) hide(exclusive.value.wmId)
-    byId(wmId).wmWants = 'show'
+    const widget = byId(wmId)
+    widget.wmWants = 'show'
+    if (windowIsNative(widget.wmType)) openNatively(wmId, widget.wmType, settingsPlace(widget))
     requestRestore(wmId)
+  }
+
+  /** Where Settings is asked to open, by its flags (SettingsShell.vue), for the one the native app draws. */
+  function settingsPlace (widget: Widget) {
+    const place: Record<string, string | number> = {}
+    for (const flag of widget.wmFlags) {
+      const [, what, value] = /^settings::(page|find|widget)=(.*)$/.exec(flag) ?? []
+      if (what) place[what] = what === 'widget' ? Number(value) : value
+    }
+    if (!Object.keys(place).length) return undefined
+    widget.wmFlags = widget.wmFlags.filter(f => !f.startsWith('settings::'))
+    return place
   }
 
   function hide (wmId: number) {
@@ -92,7 +109,8 @@ export function createWindowManager () {
   function setActive (on: boolean) {
     active.value = on
     if (on) return
-    for (const w of widgets.value) if (has(w, 'hide-on-blur')) hide(w.wmId)
+    // The native app shuts its own: it says so here too while only a price check covers the page.
+    for (const w of widgets.value) if (has(w, 'hide-on-blur') && !windowIsNative(w.wmType)) hide(w.wmId)
   }
 
   const wm: WidgetManager = {

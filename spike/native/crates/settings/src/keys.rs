@@ -8,6 +8,8 @@ pub const RESCUE: &str = "Ctrl + Shift + Alt + Space";
 /// Keys the game uses itself.
 pub const RESERVED: &[&str] = &["Ctrl + C", "Ctrl + V", "Ctrl + A", "Ctrl + F", "Ctrl + Enter", "Home", "Delete", "Enter", "ArrowUp", "ArrowRight", "ArrowLeft"];
 
+/// The Ctrl + Space search.
+pub const SEARCH: &str = "woke-search-open";
 pub const PRICE_CHECK: &str = "price-check";
 pub const PRICE_PIN: &str = "price-check-pin";
 pub const BOOKMARKS: &str = "item-lookup-bookmarks";
@@ -16,6 +18,8 @@ pub const MAP_CHECK: &str = "woke-map-mods";
 pub const TREE: &str = "woke-pob-tree-overlay";
 pub const FILTER_RULE: &str = "woke-loot-filter";
 const ITEM_INFO: &[&str] = &["item-check", "open-wiki", "open-craft-of-exile", "open-poedb", "search-similar"];
+/// The tool that an item is copied for: "woke-craft-item" is the key of "woke-craft", and Item info has six.
+pub fn tool_of(target: &str) -> &str { if ITEM_INFO.contains(&target) || target == BOOKMARKS { "item-check" } else { target.strip_suffix("-item").unwrap_or(target) } }
 
 fn copy(target: &str, focus: Option<bool>) -> Action { Action::CopyItem { target: target.into(), focus_overlay: focus } }
 fn event(target: impl Into<String>, focus: Option<bool>) -> Action { Action::TriggerEvent { target: target.into(), focus_overlay: focus } }
@@ -40,18 +44,20 @@ fn can_negate(t: &str) -> bool {
     !t.contains(|c: char| c.is_whitespace() || c == '"')
 }
 /// A saved stash search as it's pasted.
-fn regex_text(e: &Value) -> String {
+pub fn regex_text(e: &Value) -> String {
     let t = text(&e["text"]).trim();
     if !truthy(&e["negate"]) || !can_negate(t) { return text(&e["text"]).into() }
     let inner = if t.starts_with('"') { &t[1..t.len() - 1] } else { t };
     if inner.starts_with('!') { format!("\"{inner}\"") } else { format!("\"!{inner}\"") }
 }
 
+/// A switch that is on until it is put off, as its page in Settings shows one never set.
+fn not_off(v: &Value) -> bool { v.is_null() || truthy(v) }
 /// Whether a key that depends on another setting does something now.
 fn works(kind: &str, key: &ToolKey, w: &Value, poe2: bool) -> bool {
     match (kind, key.prop.as_str()) {
         ("woke-map-mods", "regexHotkey") => !map_regex(w, poe2).is_empty(),
-        ("woke-loot-filter", "reloadHotkey") => truthy(&w["reloadViaChat"]),
+        ("woke-loot-filter", "reloadHotkey") => not_off(&w["reloadViaChat"]),
         // Today's PoE 1 waits for a filter of ours; here it always is one.
         ("woke-loot-filter", "stricterHotkey" | "looserHotkey") => true,
         _ => !key.when,
@@ -60,7 +66,7 @@ fn works(kind: &str, key: &ToolKey, w: &Value, poe2: bool) -> bool {
 
 impl Settings {
     /// This game's list of a tool that keeps one a game.
-    fn entries<'a>(&self, w: &'a Value) -> &'a [Value] {
+    pub fn entries<'a>(&self, w: &'a Value) -> &'a [Value] {
         let list = if self.poe2() { &w["poe2"]["entries"] } else { &w["entries"] };
         list.as_array().map_or(&[], |l| l)
     }
@@ -70,10 +76,10 @@ impl Settings {
         if !self.widget_on(kind) { return }
         let id = w["wmId"].as_i64().unwrap_or(0);
         match kind {
-            "woke-regex-library" => if truthy(&w["enableHotkeys"]) {
+            "woke-regex-library" => if not_off(&w["enableHotkeys"]) {
                 for e in self.entries(w).iter().filter(|e| truthy(&e["text"])) { out.add(&e["hotkey"], Action::StashSearch { text: regex_text(e) }, false) }
             },
-            "woke-trade-searches" => if truthy(&w["enableHotkeys"]) {
+            "woke-trade-searches" => if not_off(&w["enableHotkeys"]) {
                 for e in self.entries(w).iter().filter(|e| truthy(&e["url"])) {
                     out.add(&e["hotkeyOverlay"], event(format!("woke-trade:{id}:{}:overlay", e["id"]), None), true);
                     out.add(&e["hotkeyExternal"], event(format!("woke-trade:{id}:{}:external", e["id"]), None), true);
@@ -133,6 +139,57 @@ impl Settings {
             _ => true,
         });
         out.0
+    }
+}
+
+impl Settings {
+    /// The keys that are set, each with what it does, as the Hotkeys page lists them.
+    pub fn keys_set(&self) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = vec![];
+        let mut add = |label: &str, key: &str| if !key.is_empty() { out.push((label.into(), key.into())) };
+        add("Show / hide the overlay", text(&self.value["overlayKey"]));
+        add("Hide all toolkit panels", text(&self.value["woke"]["hideAllHotkey"]));
+        if self.module_on("apt-price-check") {
+            let w = self.widget("price-check");
+            add("Price check", text(&w["hotkeyLocked"]));
+            let hold = Some(text(&w["hotkeyHold"])).filter(|h| !h.is_empty()).unwrap_or("Ctrl");
+            if truthy(&w["hotkey"]) { add("Price check (closes when the mouse moves away)", &format!("{hold} + {}", text(&w["hotkey"]))) }
+            add("Price check: pin open / unpin", text(&w["wokePinKey"]));
+        }
+        if self.module_on("apt-item-info") {
+            let w = self.widget("item-check");
+            for (prop, label) in [("hotkey", "Item info"), ("wikiKey", "Open item on the wiki"), ("poedbKey", "Open item on poedb"), ("craftOfExileKey", "Open item on Craft of Exile"), ("stashSearchKey", "Search similar items in stash"), ("bookmarksKey", "Open bookmarks")] { add(label, text(&w[prop])) }
+        }
+        for c in self.value["commands"].as_array().into_iter().flatten() {
+            add(&format!("Chat: {}", Some(text(&c["text"])).filter(|t| !t.is_empty()).unwrap_or("(empty)")), text(&c["hotkey"]));
+        }
+        if self.module_on("map-mods") && self.widget("woke-map-mods").is_null() { add("Check the hovered map", "Alt + M") }
+        let mut tree = false;
+        for w in self.widgets() {
+            let kind = text(&w["wmType"]);
+            // Its key draws the atlas strategy too, with the builds off.
+            if kind == "woke-pob-builds" && !self.poe2() && !std::mem::replace(&mut tree, true) && (self.widget_on(kind) || self.module_on("atlas")) {
+                add("Draw the build (or atlas strategy) on the game's tree", w.get("treeHotkey").map_or("Alt + T", text));
+            }
+            if !self.widget_on(kind) { continue }
+            let named = |e: &Value, or: &str| [text(&e["name"]), or].into_iter().find(|n| !n.is_empty()).unwrap_or("").to_string();
+            match kind {
+                "woke-regex-library" => if not_off(&w["enableHotkeys"]) {
+                    for e in self.entries(w) { add(&format!("Regex: {}", named(e, text(&e["text"]))), text(&e["hotkey"])) }
+                },
+                "woke-trade-searches" => if not_off(&w["enableHotkeys"]) {
+                    for e in self.entries(w) {
+                        add(&format!("{} in the overlay", named(e, "Search")), text(&e["hotkeyOverlay"]));
+                        add(&format!("{} in your browser", named(e, "Search")), text(&e["hotkeyExternal"]));
+                    }
+                },
+                _ => for key in self.book().tool(kind).map_or(&[][..], |t| &t.keys) {
+                    let here = if self.poe2() { "poe2" } else { "poe1" };
+                    if key.games.as_ref().is_none_or(|g| g.iter().any(|g| g == here)) && works(kind, key, w, self.poe2()) { add(&key.label, text(&w[&key.prop])) }
+                },
+            }
+        }
+        out
     }
 }
 

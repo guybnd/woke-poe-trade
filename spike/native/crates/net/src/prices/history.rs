@@ -315,8 +315,6 @@ struct Store {
 #[derive(Default)]
 struct State {
     store: Store,
-    /// 429s in a row, and when to ask again.
-    busy: (i32, f64),
     /// Items poe.ninja failed, and the day.
     failed: HashMap<String, String>,
 }
@@ -341,7 +339,7 @@ impl History {
 
     /// Milliseconds until poe.ninja is asked again after a 429 (0: not paused).
     pub fn paused_for(&self) -> f64 {
-        (lock(&self.state).busy.1 - self.client.now()).max(0.0)
+        self.client.0.ninja_left()
     }
 
     /// This league's daily prices; empty when poe.ninja has none for it.
@@ -384,9 +382,6 @@ impl History {
         if let Some((_, k)) = kept.iter().find(|(k, v)| *k == key && v.d == day) {
             return Ok(k.p.iter().map(|&(ts, chaos)| Point { ts, chaos }).collect());
         }
-        if now < s.busy.1 {
-            return Err(format!("poe.ninja paused for {} s", ((s.busy.1 - now) / 1000.0).ceil()));
-        }
         if s.failed.get(&key) == Some(&day) {
             return Err("poe.ninja failed this item today".into());
         }
@@ -396,15 +391,9 @@ impl History {
             if cancel.is_cancelled() {
                 return Err(CANCELLED.into());
             }
-            let answer = c.transport.send(&Request::get("poe.ninja", path))?;
+            let answer = c.ask_ninja(&Request::get("poe.ninja", path))?;
             match answer.status {
                 404 => continue,
-                429 => {
-                    // 1 minute, doubling to an hour.
-                    let mut s = lock(&self.state);
-                    s.busy = (s.busy.0 + 1, now + (60_000.0 * 2f64.powi(s.busy.0)).min(3_600_000.0));
-                    return Err("poe.ninja answered 429".into());
-                }
                 status if status >= 500 => {
                     lock(&self.state).failed.insert(key, day);
                     return Err(format!("poe.ninja answered {status}"));
@@ -412,7 +401,6 @@ impl History {
                 status if !answer.ok() => return Err(format!("poe.ninja answered {status}")),
                 _ => {}
             }
-            lock(&self.state).busy = (0, 0.0);
             let body: Value = answer.json()?;
             let mut reading = Reading { poe2: i.poe2, now: x.running.then_some(now), in_divines: x.in_divines, pair_days: None };
             let days_of = |id: &str| {

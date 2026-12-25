@@ -1,7 +1,8 @@
 //! Saved answers in place of the internet, for long tests: the trade site is
 //! never asked. `WOKE_SAVED_WEB` is today's `testing/fixtures`, whose `http`
 //! folder has a file for each address. `WOKE_SAVED_ART`: a file that names one
-//! on this PC for each picture's path.
+//! on this PC for each picture's path. poe.ninja has the same prices in every league, but for one
+//! with a folder of its own, `leagues/<league as the address has it>`: only what is in there.
 use crate::http::{Headers, Request, Response, Transport};
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -21,6 +22,13 @@ impl Saved {
     pub fn at(fixtures: impl Into<PathBuf>) -> Saved { Saved(fixtures.into()) }
 
     fn read(&self, file: &str) -> Option<Value> { serde_json::from_slice(&std::fs::read(self.0.join(file)).ok()?).ok() }
+
+    /// The league's own answers, where it has any.
+    fn of_league(&self, req: &Request) -> Option<Saved> {
+        let league = req.path.split_once('?')?.1.split('&').find_map(|p| p.strip_prefix("league="))?;
+        if req.host != "poe.ninja" || league.is_empty() || !league.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'%') { return None }
+        Some(Saved(self.0.join("leagues").join(league))).filter(|s| s.0.is_dir())
+    }
 
     /// poe.ninja's price lists as they are in the file: the reader needs their own order.
     fn prices(&self, req: &Request) -> Option<Vec<u8>> {
@@ -84,8 +92,21 @@ fn art(path: &str) -> Option<Vec<u8>> {
     std::fs::read(named[path].as_str()?).ok()
 }
 
+/// `WOKE_SAVED_REAL=www.poelab.com`: sites by name that are really asked, for a test somebody said may do that.
+/// Never the game's own.
+#[cfg(any(windows, test))]
+fn may_ask(named: &str, host: &str) -> bool { !host.contains("pathofexile") && named.split(',').any(|h| h.trim() == host) }
+#[cfg(windows)]
+fn real(req: &Request) -> Option<Result<Response, String>> {
+    static LINE: std::sync::OnceLock<Result<crate::http::WinHttp, String>> = std::sync::OnceLock::new();
+    if !may_ask(&std::env::var("WOKE_SAVED_REAL").ok()?, &req.host) { return None }
+    Some(match LINE.get_or_init(|| crate::http::WinHttp::new(crate::client::USER_AGENT)) { Ok(line) => line.send(req), Err(e) => Err(e.clone()) })
+}
+
 impl Transport for Saved {
     fn send(&self, req: &Request) -> Result<Response, String> {
+        #[cfg(windows)]
+        if let Some(said) = real(req) { return said }
         // About as long as the site takes.
         std::thread::sleep(std::time::Duration::from_millis(60));
         if req.host == "web.poecdn.com" && let Some(body) = art(&req.path) { return Ok(Response { status: 200, headers: Headers(vec![("content-type".into(), "image/png".into())]), body }) }
@@ -93,10 +114,12 @@ impl Transport for Saved {
         println!("asked: {}{}{}", req.host, req.path, req.body.as_ref().map(|b| format!(" {b}")).unwrap_or_default());
         // `WOKE_SAVED_SILENT=/search/`: a site that never answers those.
         if std::env::var("WOKE_SAVED_SILENT").is_ok_and(|k| req.path.contains(&k)) { std::thread::sleep(std::time::Duration::from_secs(90)); return Err("no answer".into()) }
-        let Some(body) = self.prices(req).or_else(|| self.answer(req).map(|v| v.to_string().into_bytes())) else { return Ok(Response { status: 404, ..Response::default() }) };
+        let own = self.of_league(req);
+        let from = own.as_ref().unwrap_or(self);
+        let Some(body) = from.prices(req).or_else(|| from.answer(req).map(|v| v.to_string().into_bytes())) else { return Ok(Response { status: 404, ..Response::default() }) };
         // `WOKE_SAVED_LIMIT=12:60:60` for a tight one: calls, in seconds, then shut for seconds.
-        // Only for searches; the state it answers with counts them, as the site does.
-        let search = ["/search/", "/exchange/"].iter().any(|k| req.path.contains(k));
+        // Only for the trade site's searches; the state it answers with counts them, as the site does.
+        let search = counts(req);
         let rule = std::env::var("WOKE_SAVED_LIMIT").ok().filter(|_| search).unwrap_or_else(|| "100:1:0".into());
         let span: u64 = rule.split(':').nth(1).and_then(|s| s.parse().ok()).unwrap_or(1);
         let used = if search {
@@ -112,6 +135,26 @@ impl Transport for Saved {
     }
 }
 
+/// Whether the trade site's limit on searches counts it: poe.ninja's price lists have "/exchange/" in their address too.
+fn counts(req: &Request) -> bool { req.host == "www.pathofexile.com" && ["/search/", "/exchange/"].iter().any(|k| req.path.contains(k)) }
+
+#[cfg(test)]
+#[test]
+fn only_the_trade_sites_searches_count() {
+    let ask = |host: &str, path: &str| counts(&Request { host: host.into(), path: path.into(), body: None, headers: vec![], stay: false });
+    for path in ["/api/trade/search/Mirage", "/api/trade2/search/poe2/Forbidden%20Rites", "/api/trade/exchange/Mirage"] { assert!(ask("www.pathofexile.com", path), "{path}") }
+    assert!(!ask("www.pathofexile.com", "/api/trade2/fetch/1x0?query=s1"));
+    for path in ["/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes", "/poe1/api/economy/exchange/current/overview?type=Currency"] { assert!(!ask("poe.ninja", path), "{path}") }
+}
+
+#[cfg(test)]
+#[test]
+fn only_a_named_site_is_really_asked() {
+    let ask = |h: &str| may_ask("www.poelab.com, www.pathofexile.com", h);
+    assert!(ask("www.poelab.com"));
+    for no in ["poelab.com", "evil.www.poelab.com", "www.pathofexile.com", "poe.ninja", ""] { assert!(!ask(no), "{no}") }
+}
+
 #[cfg(test)]
 #[test]
 fn a_price_list_by_its_type_comes_first() {
@@ -124,5 +167,19 @@ fn a_price_list_by_its_type_comes_first() {
     assert_eq!((get(&s, "Runes"), get(&s, "Currency"), get(&s, "../../x")), (Some(json!(2)), None, None));
     std::fs::write(at.with_extension("json"), "1").unwrap();
     assert_eq!((get(&s, "Runes"), get(&s, "Currency")), (Some(json!(2)), Some(json!(1))));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(test)]
+#[test]
+fn a_league_with_a_folder_has_only_its_own_prices() {
+    let dir = std::env::temp_dir().join(format!("woke-saved-leagues-{}", std::process::id()));
+    for (at, what) in [("native", "1"), ("leagues/Standard/native", "2")] {
+        std::fs::create_dir_all(dir.join(at)).unwrap();
+        std::fs::write(dir.join(at).join("overviews.json"), what).unwrap();
+    }
+    std::fs::create_dir_all(dir.join("leagues/Hardcore%20Test")).unwrap();
+    let get = |league: &str| Saved(dir.clone()).send(&Request::get("poe.ninja", format!("/poe1/api/economy/current/dense/overviews?league={league}&language=en"))).map(|r| (r.status, r.body)).unwrap();
+    assert_eq!((get("Test"), get("Standard"), get("Hardcore%20Test").0, get("../native")), ((200, b"1".to_vec()), (200, b"2".to_vec()), 404, (200, b"1".to_vec())));
     std::fs::remove_dir_all(dir).unwrap();
 }

@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus four changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus sixteen changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -28,5 +28,87 @@ is drawn gets the mouse wheel instead of closing (a PoE 2 gem's level). The test
 
 The fourth is `trim.patch`, in the renderer only: `trim()` asks the graphics
 driver to give back the memory it keeps to draw faster, for when no window is open
-(`crates/app/src/memory.rs`), and `WOKE_ONE_DRIVER_THREAD=1` starts the driver
-without its own threads, to measure what they take.
+(`crates/app/src/memory.rs`), and the driver starts without its own
+threads, which took 18 MB (`WOKE_ONE_DRIVER_THREAD=0` gives them back, to measure).
+
+The fifth is `idle.patch`: the screen refresh thread rests while no window needs a
+frame. The published crate asks every window to paint at every refresh of the screen,
+14,400 times a minute at 240 Hz, with nothing to draw. Now a window says that it wants a
+frame, by GPUI's own frame waker, which the Windows side never used, and the thread
+sleeps when none does: with no window on the screen till one is there, and with one that stands
+still it looks after 2, 4, 8, 16 and then every 32 seconds. A lost graphics device is told by Windows
+(`gpui_renderer_d3d11/src/lost.rs`). How it works, and what the look is for, is written at the top of `gpui_platform_windows/src/rest.rs`; `crates/ui/tests/rest.rs`
+proves it. What wants a frame:
+
+- a window that became dirty (`notify`, `refresh`), also from a timer or another thread;
+- `on_next_frame` and `request_animation_frame`, so everything that moves;
+- a frame put off by a frame limit, or asked for in the middle of another draw;
+- the frames GPUI keeps presenting for a second after fast input;
+- a touchpad's gesture, which is only read while drawing;
+- a window that comes on the screen, and one whose graphics device was lost.
+
+It also gives names to the threads GPUI and Windows' thread pool run its work on.
+`gpui/src/wakes.rs` counts what woke the app (`WOKE_WAKES`, `crates/app/src/wakes.rs`).
+A frame that nobody asked for is found by the slow look and written to the log as a
+fault. Apply it after `trim.patch`.
+
+`idle.patch` also holds a fix of the mouse on Windows (`handle_mouse_move_msg`): GPUI takes a
+move to where it last saw the mouse for one that Windows made up, and drops it. The overlay hears
+nothing of the mouse while the game is played, so a mouse that came back to the very same pixel
+was lost, and with it the hover. The first move after the mouse was away is heard now, wherever it is.
+
+And `with_keys_as_held` (`events.rs`): while a mouse message is handed on from another window, Shift and
+its like are read off the keyboard itself, so nobody has to write the thread's record of the keys.
+
+The sixth is `spare.patch`: `gpui::spare::let_go` gives back the room a big window left in the
+lists a frame is built in, which otherwise keep the size of the biggest frame so far (8 MB
+after the loot filter's window). `give_back` in `crates/app/src/overlay.rs` calls it once nothing
+is open; `crates/ui/tests/spare.rs` proves it. Apply it after `trim.patch` and `idle.patch`.
+
+The seventh is `tooltip-at.patch`: `Window::tooltip_at` says where the tooltip on screen was last
+drawn. A site in a tool's own window is another program's window over ours, and gets a hole there
+(`crates/app/src/overlay/sites.rs`). Apply it after `kept-tooltip.patch`.
+
+The eighth is `clipboard.patch`: a paste asks the program that copied last whether it answers, for 50 ms at
+most, before it opens the clipboard. A program may only promise what it copied, and Windows waits for it: a
+hung one held the window with it, and kept every other program from copying.
+
+The ninth is `keys-let-go.patch`: every thread has its own record of which keys are down, and Windows now and
+then leaves a key down in ours that was let go in the game (Shift + Space, which shuts the overlay at the press).
+The next Escape was then Shift + Escape and shut nothing. The record is put right when a window comes to the front and at each key
+pressed (`gpui_platform_windows/src/held.rs`); `crates/ui/tests/held.rs` proves the rule. Apply it after `idle.patch`.
+
+The tenth is `key-told.patch`: `gpui_platform_windows::key_told` says which key a key event is about, by
+Windows' number. A keystroke has only what it types: ";" for "Semicolon", "!" for "Shift + 1", "4" for both keys
+with a 4. `key_now` in `crates/app/src/platform.rs` names it as the settings do. Apply it after `keys-let-go.patch`.
+
+The eleventh is `bars.patch`: inside `with_scroll_bars` everything that scrolls down gets a bar, drawn as
+the caller says, and its children have that much less room, as with the web's `overflow: auto`
+(`gpui/src/bars.rs`). A tool's window draws the game's bar with it (`look::panel` in `crates/ui/src/look.rs`).
+A child that only covers its box no longer counts as something to scroll: with padding it left the box
+scrollable by the padding. A `list` keeps what it knew of its rows' heights when its width changes.
+`crates/ui/tests/table.rs` and `bars.rs` prove it. Apply it after `faults.patch` and `zoom.patch`.
+
+The twelfth is `letters.patch`: `FontFeatures::with_letter_spacing(em)`, the web's `letter-spacing`, for
+which GPUI has no word (`space_letters` in `gpui/src/text_system/line_layout.rs`). Ligatures are off with it.
+Apply it after `zoom.patch`.
+
+The thirteenth is `sheer.patch`: in a part whose colours let more through than usual ("Panel opacity") a box's
+shadow stays outside the box, as with the web, and what is painted can be made fainter (`Window::faded`).
+Apply it after `bars.patch`, whose `floats` it holds as well.
+
+The fourteenth is `keep-scrolled.patch`: `Window::keep_scrolled` names views whose lists stay scrolled while they
+aren't drawn. GPUI forgets a list's offset after one frame without it, unless the view keeps a handle. The tools' windows
+go out of sight under a price check and with the overlay, and come back as they were left; `crates/window/tests/scrolled.rs`
+proves it. Apply it after the ones before.
+
+The fifteenth is `cursors.patch`, for the mouse. `gpui_platform_windows::draw_cursors` takes the app's own
+drawings of the cursors, made at the scale of the display the window under the mouse is on
+(`gpui_platform_windows/src/cursors.rs`; the drawings are `crates/ui/src/cursors.rs`). What isn't drawn is
+Windows' own, with its move and help cursors under two words GPUI had for nothing. A new cursor shows at
+once: Windows asks for one before it tells of a move, so what the mouse came to rest on kept the last thing's.
+And `outline_what_is_clicked` (`gpui/src/outline.rs`): a line round what has the pointing hand, while the mouse
+is on it. Apply it after `keep-scrolled.patch`.
+
+The sixteenth is `tooltip-colors.patch`: `Palette::not_in_tooltips` keeps a part's colours out of its tooltips. The
+price check has stronger words and lines than the rest of the app, and its tooltips are the app's. Apply it last.

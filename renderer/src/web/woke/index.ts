@@ -19,6 +19,9 @@ import { MAP_MODS_TARGET } from './map-mods/widget'
 import { earlyMapCheck } from './map-mods/map-check'
 import { earlyCraft } from './craft/early'
 import { CRAFT_TARGET } from './craft/widget'
+import { drawnNatively } from './shared/native'
+import { earlyDock, nativeDock } from './dock/native'
+import { listenEarly } from './early-keys'
 
 // Ctrl+Space pressed before the palette's code has loaded: see earlySearchPress.
 Host.onEvent('MAIN->CLIENT::widget-action', (e) => {
@@ -47,6 +50,8 @@ Host.onEvent('MAIN->OVERLAY::focus-change', (s) => {
   earlyCraft.left = true
 })
 
+if (nativeDock) Host.onEvent('MAIN->OVERLAY::woke-dock', (e) => { earlyDock.waits?.push(e) })
+
 export const wokeWidgets: WidgetComponent[] = [
   lazy(specs.widgetRegexLibrarySpec, () => import('./regex-library/WidgetRegexLibrary.vue')),
   lazy(specs.widgetTradeSearchesSpec, () => import('./trade-searches/WidgetTradeSearches.vue')),
@@ -67,7 +72,7 @@ export const wokeWidgets: WidgetComponent[] = [
   lazy(specs.widgetBossRunsSpec, () => import('./boss-runs/WidgetBossRuns.vue')),
   lazy(specs.widgetScarabFlipSpec, () => import('./scarab-flip/WidgetScarabFlip.vue')),
   // One loot filter for both games: PoE 2's runs on its own lists and settings (game-fields.ts).
-  lazy(specs.widgetLootFilterSpec, () => import('./loot-filter/WidgetLootFilter.vue')),
+  lazy(specs.widgetLootFilterSpec, () => drawnNatively('woke-loot-filter') ? import('./loot-filter/SettingsOnly.vue') : import('./loot-filter/WidgetLootFilter.vue')),
   lazy(specs.widgetSessionAnalyticsSpec, () => import('./analytics/WidgetSessionAnalytics.vue')),
   lazy(specs.widgetTradeSpec, () => import('./trade/WidgetTrade.vue')),
   lazy(specs.widgetDisenchantSpec, () => import('./disenchant/WidgetDisenchant.vue')),
@@ -81,6 +86,7 @@ export const wokeWidgets: WidgetComponent[] = [
   lazy(specs.widgetWatchersEyeSpec, () => import('./watchers-eye/WidgetWatchersEye.vue')),
   lazy(specs.widgetCraftSpec, () => import('./craft/WidgetCraft.vue'))
 ]
+listenEarly()
 
 export { wokeSettingsFor } from './editors'
 

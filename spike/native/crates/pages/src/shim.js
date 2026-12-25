@@ -3,15 +3,16 @@
 // had from Electron alone is here: <webview>, places in screen pixels, and a
 // price check asked for from inside a tool.
 (() => {
-  const { key, native } = /*setup*/{ key: null, native: [] }
+  const { key, native, alone } = /*setup*/{ key: null, native: [], alone: [] }
   // renderer/src/web/woke/shared/native.ts reads it.
   window.wokeNative = native
+  window.wokeAlone = alone
+  // What the page before this one said was heard (the same file).
+  window.wokeHeard = /*heard*/undefined
   const own = 'wss://woke.invalid/events'
   const app = window.chrome.webview
   const say = text => { app.postMessage(text) }
   const tellApp = what => { say('!' + JSON.stringify(what)) }
-  // renderer/src/web/woke/shared/native.ts says it when a tool opens.
-  window.wokeTell = tellApp
   // A price alert (market/WidgetMarketTracker.vue) comes from the icon by the
   // clock: the browser itself may show none, whoever asks.
   window.Notification = class {
@@ -24,6 +25,8 @@
   let panelKeys = new Set()
   const post = window.setTimeout
   /*unsaved*/
+  /*holds*/
+  const holds = workInHand({ sites: () => [...sites.values()] })
 
   // ---- The line to the app ----
 
@@ -37,13 +40,19 @@
     'CLIENT->MAIN::update-host-config': p => { overlayKey = p.overlayKey }
   }
 
+  // The last of the app's settings that came here, by its number (app/src/held.rs). The
+  // payload ends the text, and a save is too long to be written anew for this.
+  let seen = 0
+  const withSeen = text => seen && text.endsWith('}}') ? `${text.slice(0, -2)},"seen":${seen}}}` : text
+
   const Real = window.WebSocket
   class Line {
     readyState = 0
     constructor () {
       app.addEventListener('message', e => {
         if (typeof e.data !== 'string') return
-        if (e.data[0] === '!') { heard(JSON.parse(e.data.slice(1))); return }
+        if (e.data[0] === '!') { const said = JSON.parse(e.data.slice(1)); if (said.has) this.kept.has(said.has); else heard(said); return }
+        holds.heard(e.data)
         if (/^\{"name":"MAIN->(CLIENT::config-changed|OVERLAY::woke-dock)"/.test(e.data)) { told = performance.now(); files.length = 0 }
         let text = e.data
         if (text.includes('"px":')) {
@@ -51,7 +60,7 @@
           if (event.payload?.px) event.payload.position = fromApp(event.payload.px)
           text = JSON.stringify(event)
         }
-        if (text.startsWith('{"name":"MAIN->CLIENT::config-changed"')) this.kept.came(JSON.parse(text).payload.contents)
+        if (text.startsWith('{"name":"MAIN->CLIENT::config-changed"')) { const { contents, ...of } = JSON.parse(text).payload; seen = of.nth ?? seen; this.kept.came(contents, of) }
         else this.onmessage?.({ data: text })
       })
       const hear = (name, payload) => { this.onmessage?.({ data: JSON.stringify({ name, payload }) }) }
@@ -60,7 +69,7 @@
         tell: {
           theirs: contents => { for (const kind of opensNatively(contents)) asked.add(kind) },
           ask: () => { hear('MAIN->CLIENT::config-flush', null) },
-          save: contents => { say(JSON.stringify({ name: 'CLIENT->MAIN::save-config', payload: { contents, isTemporary: false, quiet: true } })) }
+          save: contents => { say(withSeen(JSON.stringify({ name: 'CLIENT->MAIN::save-config', payload: { contents, isTemporary: false, quiet: true } }))) }
         }
       })
       post(() => { this.readyState = 1; tellApp({ line: true }); this.onopen?.() })
@@ -68,6 +77,7 @@
 
     send (text) {
       const name = /^\{"name":"([^"]+)"/.exec(text)?.[1]
+      if (name === 'CLIENT->MAIN::woke-request') holds.asked(text)
       if (name === 'CLIENT->MAIN::save-config' || name === 'CLIENT->MAIN::config-flushed') {
         if (this.kept.said(name, JSON.parse(text).payload)) return
       }
@@ -76,6 +86,7 @@
         const event = JSON.parse(text)
         if (first(event.payload)) text = JSON.stringify(event)
       }
+      if (name === 'CLIENT->MAIN::save-config' || name === 'CLIENT->MAIN::update-host-config') text = withSeen(text)
       say(text)
     }
 
@@ -113,11 +124,32 @@
   // all of it now, and again whenever one of them changes, here or in the setup window.
   const looks = /*looks*/[]
   let looked = ''
-  const tellLook = () => {
+  // One the app itself changes here is told to the page alone, as if another window had.
+  let given = false
+  // The last it was told of, by its number.
+  let heardLook = 0
+  const giveLook = (all, nth) => {
+    heardLook = nth
+    given = true
+    try {
+      for (const [key, newValue] of Object.entries(all)) {
+        const oldValue = localStorage.getItem(key)
+        if (oldValue === newValue) continue
+        if (newValue === null) localStorage.removeItem(key); else localStorage.setItem(key, newValue)
+        window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue, storageArea: localStorage }))
+      }
+    } finally { given = false }
+    looked = lookNow()[1]
+  }
+  const lookNow = () => {
     const all = {}
     for (const k of looks) { const v = localStorage.getItem(k); if (v !== null) all[k] = v }
-    const text = JSON.stringify(all)
-    if (text !== looked) { looked = text; tellApp({ look: all }) }
+    return [all, JSON.stringify(all)]
+  }
+  const tellLook = () => {
+    if (given) return
+    const [all, text] = lookNow()
+    if (text !== looked) { looked = text; tellApp({ look: all, heard: heardLook }) }
   }
   if (looks.length) {
     for (const name of ['setItem', 'removeItem', 'clear']) {
@@ -136,7 +168,7 @@
 
   const css = new CSSStyleSheet()
   const hidden = ['#overlay-window > div:first-child', '.w-backdrop', '[data-woke-launch-toast]', '#overlay-window > .bg-blue-600',
-    ...(native.includes('menu') ? ['[data-dock-row]'] : []), ...native.map(k => `[data-wm-type="${k}"]`)]
+    ...native.map(k => `[data-wm-type="${k}"]`)]
   css.replaceSync(`${hidden.join(', ')} { display: none !important } webview { display: flex }`)
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, css]
 
@@ -300,8 +332,10 @@
   }
   const fills = (s, r) => s.content !== 'none' && s.position === 'absolute' && paints(s) && parseFloat(s.width) >= r.width * 0.9 && parseFloat(s.height) >= r.height * 0.9
 
-  function heard ({ site: said, key }) {
+  function heard ({ site: said, key, fresh, look, nth }) {
+    if (look) giveLook(look, nth)
     if (key) pressed(key)
+    if (fresh) tellApp({ fresh: true, holds: holds() })
     if (!said) return
     if (said.call) {
       const w = waiting.get(said.call)
@@ -334,8 +368,10 @@
     return `the page took ${ms(performance.now())}, ${files.length} files${files.length ? ` until ${ms(Math.max(...files.map(f => f.responseEnd)))}` : ''}`
   }
 
-  // Room for a window's shadow.
+  // Room for a window's shadow. It takes the mouse as well, so there is hardly any under a
+  // note, which stands on the app's icons.
   const PAD = 40
+  const NOTE_PAD = 4
   function spots () {
     const out = []
     const take = (el, deep) => {
@@ -346,7 +382,7 @@
       const none = r.width < 1 || r.height < 1
       const all = r.width >= innerWidth * 0.98 && r.height >= innerHeight * 0.98
       // A layer over everything that takes clicks (behind an open menu) counts whole.
-      if (!none && !(all && (style.pointerEvents === 'none' || el.id || deep < 2))) out.push([r.left - PAD, r.top - PAD, r.width + PAD * 2, r.height + PAD * 2])
+      if (!none && !(all && (style.pointerEvents === 'none' || el.id || deep < 2))) out.push([r.left - PAD, r.top - PAD, r.width + PAD * 2, r.height + PAD + (el.getAttribute('role') === 'status' ? NOTE_PAD : PAD)])
       else if (deep < 6) for (const c of el.children) take(c, deep + 1)
     }
     const overlay = document.getElementById('overlay-window')
@@ -360,7 +396,8 @@
     for (const el of document.querySelectorAll('#overlay-window > [data-wm-type]')) if (getComputedStyle(el).display !== 'none') out.push(el.dataset.wmType)
     return out
   }
-  // A window the app draws, asked for on the page ("open its rule").
+  // The loot filter's window, asked for on the page ("open its rule"). A tool that is
+  // all the app's is asked for as the page opens it (overlay/window-manager.ts).
   let asked = new Set()
   // One the app opened itself isn't asked for. The page draws nothing at rest, so
   // the first look after it can still see one that has been shut since, and it
@@ -370,34 +407,116 @@
     const now = new Set()
     for (const el of document.querySelectorAll('#overlay-window > [data-wm-type]')) {
       const kind = el.dataset.wmType
-      if (native.includes(kind) && kind !== 'menu' && kind !== 'price-check' && el.style.display !== 'none') now.add(kind)
+      if (kind === 'woke-loot-filter' && native.includes(kind) && el.style.display !== 'none') now.add(kind)
     }
     for (const kind of now) if (!asked.has(kind)) tellApp({ open: kind })
     asked = now
   }
-  // For the log: a window that came up with something to read in it, or still has nothing
-  // after a while. One of that says what went wrong meanwhile.
+  // ---- A window that comes up empty ----
+
+  // One with nothing in it after a while is put right here as far as it goes: the
+  // mildest step first, and each only once until something was drawn in it. The app does
+  // what only it can (crates/app/src/tools.rs): show the browser window again, and as the
+  // last step a new page. All of it goes to the log.
   const EMPTY_AFTER = 2000
   const filled = new Set()
-  const empty = new Map()
+  const waits = new Map()
+  const steps = new Map()
+  // Nothing more to try, or rightly empty: left alone until it's opened again.
+  const left = new Set()
+  // Its steps are under way.
+  const trying = new Set()
   const wrong = []
-  window.addEventListener('error', e => { if (empty.size) wrong.push(e.message || e.target?.src || e.target?.href) }, true)
-  window.addEventListener('unhandledrejection', e => { if (empty.size) wrong.push(e.reason) })
-  function contents (kinds) {
-    for (const kind of filled) if (!kinds.includes(kind)) filled.delete(kind)
-    for (const [kind, wait] of empty) if (!kinds.includes(kind)) { clearTimeout(wait); empty.delete(kind) }
-    for (const kind of kinds) {
-      if (filled.has(kind) || native.includes(kind)) continue
-      const says = () => document.querySelector(`#overlay-window > [data-wm-type="${kind}"]`)?.textContent.trim()
-      if (says()) {
-        clearTimeout(empty.get(kind))
-        empty.delete(kind)
-        filled.add(kind)
-        tellApp({ came: kind, took: took() })
-      } else if (!empty.has(kind)) {
-        empty.set(kind, post(() => { if (!says()) tellApp({ empty: kind, took: [took(), ...wrong.splice(0).map(String)].join('; ') }) }, EMPTY_AFTER))
-      }
+  const note = what => { wrong.push({ what: String(what?.stack ?? what).split('\n').slice(0, 3).map(l => l.trim()).join(' '), at: performance.now() }); if (wrong.length > 4) wrong.shift() }
+  window.addEventListener('error', e => { note(e.error ?? (e.message || `not loaded: ${e.target?.src || e.target?.href}`)) }, true)
+  window.addEventListener('unhandledrejection', e => { note(e.reason) })
+  // Something to read or to look at. Stops at the first there is.
+  const SEEN = /^(svg|img|canvas|video|webview|input|select|textarea)$/i
+  function drawn (kind) {
+    for (const el of document.querySelectorAll(`#overlay-window > [data-wm-type="${kind}"]`)) {
+      const all = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+      for (let n = all.nextNode(); n; n = all.nextNode()) if (n.nodeType === 3 ? n.data.trim() : SEEN.test(n.tagName)) return true
     }
+    return false
+  }
+  // Told by the page as one opens, so also with no frame drawn, or no window made.
+  window.wokeTell = what => {
+    if (what.opened) { over(what.opened.kind); shut(what.opened.kind); awaits(what.opened.kind) }
+    tellApp(what)
+  }
+  function shut (kind) { left.delete(kind); steps.delete(kind) }
+  function awaits (kind) {
+    if (waits.has(kind) || trying.has(kind) || left.has(kind) || native.includes(kind)) return
+    waits.set(kind, post(() => {
+      trying.add(kind)
+      void rescue(kind).finally(() => {
+        trying.delete(kind)
+        // Shut and opened again meanwhile.
+        if (!document.hidden && look(kind)?.wanted && !drawn(kind)) awaits(kind)
+      })
+    }, EMPTY_AFTER))
+  }
+  function over (kind) { clearTimeout(waits.get(kind)); waits.delete(kind) }
+  function came (kind) {
+    over(kind)
+    shut(kind)
+    if (filled.has(kind)) return
+    filled.add(kind)
+    tellApp({ came: kind, took: took() })
+  }
+  function contents (kinds) {
+    for (const kind of [...filled]) if (!kinds.includes(kind)) filled.delete(kind)
+    for (const kind of [...left]) if (!look(kind)?.wanted) shut(kind)
+    for (const kind of [...waits.keys()]) if (!trying.has(kind) && !look(kind)?.wanted) over(kind)
+    for (const kind of kinds) if (!native.includes(kind)) if (drawn(kind)) came(kind); else { filled.delete(kind); awaits(kind) }
+  }
+  const pause = ms => new Promise(resolve => { post(resolve, ms) })
+  const frame = () => Promise.race([new Promise(resolve => { requestAnimationFrame(() => { resolve(true) }) }), pause(400).then(() => false)])
+  async function filledIn (kind, ms) {
+    for (const end = performance.now() + ms; performance.now() < end;) { await pause(100); if (drawn(kind) && await frame()) return true }
+    return false
+  }
+  const look = kind => window.wokeWindows?.look(kind)
+  async function rescue (kind) {
+    let is = look(kind)
+    // Shut again, or on a page without the page's own part of this.
+    if (!is?.wanted || filled.has(kind)) return over(kind)
+    const frames = await frame()
+    // It's all there and none of it was ever drawn, so the browser has it to put right.
+    const unseen = () => drawn(kind) && (document.hidden || !frames)
+    if (drawn(kind) && !unseen()) return came(kind)
+    const since = took()
+    const tell = (more) => {
+      const ago = wrong.map(w => `${w.what} (${Math.round((performance.now() - w.at) / 100) / 10} s ago)`)
+      const why = [document.hidden ? 'the page is hidden' : 'the page is visible', frames ? 'frames come' : 'no frames', `its code is ${is.code}`, `its contents: ${is.contents}`,
+        `its settings have ${is.has.join(' ')}`, ...[...is.errors, ...ago].map(e => `error: ${e}`)].join('; ')
+      tellApp({ empty: kind, took: since, why, ...more })
+    }
+    const try_ = async (step, ms, act) => {
+      const had = steps.get(kind) ?? new Set()
+      if (had.has(step)) return false
+      steps.set(kind, had.add(step))
+      act()
+      if (!await filledIn(kind, ms)) return false
+      tellApp({ helped: kind, step })
+      came(kind)
+      return true
+    }
+    // An icon with no window open, or a card that waits for its item.
+    if (!is.sure) { left.add(kind); return over(kind) }
+    tell({})
+    if (is.code === 'on its way' && await try_('waiting for its code', 6000, () => {})) return
+    if ((document.hidden || !frames) && await try_('the browser window shown again', 1500, () => { tellApp({ showAgain: kind }) })) return
+    // Not on screen, so nobody sees it: again once it is.
+    if (document.hidden) return over(kind)
+    if (unseen()) { over(kind); left.add(kind); return tell({ after: [...steps.get(kind)].join(', ') }) }
+    if (await try_('the window mounted again', 3000, () => { window.wokeWindows.again(kind) })) return
+    is = look(kind)
+    over(kind)
+    if (!is.wanted || drawn(kind)) return
+    left.add(kind)
+    tell({ after: [...steps.get(kind) ?? []].join(', ') })
+    tellApp({ stuck: kind, holds: holds() })
   }
   let last = ''
   let held = false
@@ -425,10 +544,12 @@
   document.addEventListener('visibilitychange', () => {
     if (due) { cancelAnimationFrame(due); due = 0 }
     last = ''
-    if (!document.hidden) soon()
+    if (!document.hidden) { soon(); for (const kind of window.wokeWindows?.open() ?? []) if (!drawn(kind)) awaits(kind) }
   })
   document.addEventListener('scroll', () => { if (sites.size) soon() }, true)
-  window.addEventListener('pointerdown', () => { held = true; tell() }, true)
+  // Only a real press: one the page makes up for a click in a card the app draws (dock/NativeDock.vue)
+  // has no end, and the window would lie over the whole screen and take every click from then on.
+  window.addEventListener('pointerdown', e => { if (e.isTrusted) { held = true; tell() } }, true)
   for (const end of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(end, () => { held = false; soon() }, true)
   for (const end of ['transitionend', 'animationend']) document.addEventListener(end, soon, true)
 })()

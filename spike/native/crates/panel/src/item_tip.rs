@@ -3,6 +3,9 @@
 //! Everything is measured once when the tooltip opens; drawing only places it.
 #[path = "item_tip_gem.rs"]
 pub(crate) mod gem;
+pub use gem::{GemView, cut_from};
+/// Reads what a gem's tooltip says, off the window's thread. Till then the two above have nothing.
+pub fn warm(poe2: bool) { named::read(poe2) }
 #[path = "item_tip_inspect.rs"]
 pub(crate) mod inspect;
 #[path = "item_tip_named.rs"]
@@ -13,43 +16,38 @@ pub(crate) use mods::spot_box;
 #[path = "item_tip_text.rs"]
 pub(crate) mod text;
 
-use gpui::{AnyElement, AnyView, App, Bounds, Context, Div, FontWeight, Pixels, Rgba, Window, canvas, div, fill, linear_color_stop, linear_gradient, prelude::*, px};
+use gpui::{AnyElement, AnyView, App, Bounds, Context, Div, FontWeight, Pixels, Rgba, Window, canvas, div, prelude::*, px};
 use inspect::wrap;
 use mods::{Group, clusters};
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
+use crate::tables::{self, Table};
 use text::*;
 use woke_core::GameData;
 use woke_net::table::detail::{self, ImplicitTable, LineKind, PropPart, Tone};
 use woke_net::table::tip::{TipItem, tip_item};
-use woke_ui::art;
+use woke_ui::{art, parts::{item_bar, passive}};
 use woke_ui::theme::*;
 use woke_ui::widgets::picture;
 
-static PUBLIC: OnceLock<PathBuf> = OnceLock::new();
-
-/// Where the game data is: the folder with `data` in it. Call once at the start.
+/// Where the game data is: the folder with `data` in it. Before the first tooltip, and
+/// again when newer data or the other game's is used: what was read of the last is dropped.
 /// Without it the tooltip has no underlined keywords and no altar or corruption marks.
-pub fn set_data_root(public: PathBuf) {
-    let _ = PUBLIC.set(public);
-}
-pub(crate) fn data_root() -> Option<&'static std::path::Path> {
-    PUBLIC.get().map(PathBuf::as_path)
-}
-pub(crate) fn data_file(path: &str) -> Option<String> {
-    std::fs::read_to_string(PUBLIC.get()?.join("data").join(path)).ok()
-}
+pub fn set_data_root(public: PathBuf) { tables::use_root(public) }
+fn data_file(root: &Path, path: &str) -> Option<String> { std::fs::read_to_string(root.join("data").join(path)).ok() }
+/// A big one, of which only what is asked for is read.
+fn data_records(root: &Path, path: &str, inside: Option<&str>) -> Option<woke_core::data::Records> { woke_core::data::Records::open(&root.join("data").join(path), inside).ok() }
 
 /// The files a tooltip reads, each on the first tooltip that needs it.
-fn keywords(poe2: bool) -> &'static Keywords {
-    static BOTH: [OnceLock<Keywords>; 2] = [OnceLock::new(), OnceLock::new()];
-    BOTH[poe2 as usize].get_or_init(|| data_file(if poe2 { "poe2/keywords.json" } else { "tips/keywords.json" }).and_then(|j| Keywords::read(&j)).unwrap_or_default())
+fn keywords(poe2: bool) -> Arc<Keywords> {
+    static BOTH: [Table<Keywords>; 2] = [Table::new(), Table::new()];
+    BOTH[poe2 as usize].get_or_read(|root| Keywords::read(&data_file(root, if poe2 { "poe2/keywords.json" } else { "tips/keywords.json" })?)).unwrap_or_default()
 }
-fn implicits() -> &'static ImplicitTable {
-    static TABLE: OnceLock<ImplicitTable> = OnceLock::new();
-    TABLE.get_or_init(|| data_file("implicit-sources.json").and_then(|j| ImplicitTable::read(&j).ok()).unwrap_or_default())
+fn implicits() -> Arc<ImplicitTable> {
+    static TABLE: Table<ImplicitTable> = Table::new();
+    TABLE.get_or_read(|root| ImplicitTable::read(&data_file(root, "implicit-sources.json")?).ok()).unwrap_or_default()
 }
 
 /// The widest a listing's tooltip gets, its edge included.
@@ -81,10 +79,8 @@ impl Look {
         let look = Look { poe2, frame, relic: rarity == "RELIC", name, edge, label: FAINT, value: c(0xffffff), aug: MAGIC, corrupted: DOWN, enchant: MOD_ENCHANT };
         if poe2 { Look { label: c(0x858585), value: c(0xdedcd8), aug: c(0x8e8cf0), corrupted: c(0xbf6669), enchant: c(0xc5def1), ..look } } else { look }
     }
-    fn art(&self, part: &str) -> Option<Arc<gpui::RenderImage>> {
-        let name = if self.relic { "relic" } else { self.frame };
-        art::image(&format!("item-frame/{}{}.png", if self.poe2 { "poe2/" } else { "" }, part.replace('*', name)))
-    }
+    /// Whose pictures its bars are.
+    fn kind(&self) -> &'static str { if self.relic { "relic" } else { self.frame } }
     /// The tooltip's box: its ground, edge and shadow.
     fn shell(&self, w: f32) -> Div {
         let ground = if self.poe2 { ca(0x0a0a0a, 0.97) } else { TIP_BG };
@@ -93,26 +89,9 @@ impl Look {
     }
     /// The line between two sections: the game's own, or one that fades out at both ends.
     fn separator(&self) -> AnyElement {
-        let color = ca(self.edge, 0.6);
         // PoE 1 has no relic line.
-        let line = if self.relic && !self.poe2 { None } else { self.art("separator-*") };
-        canvas(|_, _, _| (), move |b: Bounds<Pixels>, _, w, _| match &line {
-            Some(img) => {
-                let s = img.size(0);
-                let wide = 8. * s.width.0 as f32 / s.height.0 as f32;
-                art::whole(w, img, art::rect(f32::from(b.center().x) - wide / 2., f32::from(b.origin.y), wide, 8.));
-            }
-            None => fading(w, b, 0.8, color),
-        }).absolute().top_0().left_0().w_full().h(px(8.)).into_any_element()
+        item_bar::section_line((!self.relic || self.poe2).then_some(self.kind()), self.poe2, c(self.edge))
     }
-}
-
-/// A 1px line at the top of `b`, `part` of its width, solid only in the middle.
-fn fading(w: &mut Window, b: Bounds<Pixels>, part: f32, color: Rgba) {
-    let (half, none) = (f32::from(b.size.width) * part / 2., Rgba { a: 0., ..color });
-    let (x, y) = (f32::from(b.center().x), f32::from(b.origin.y));
-    w.paint_quad(fill(art::rect(x - half, y, half, 1.), linear_gradient(90., linear_color_stop(none, 0.), linear_color_stop(color, 1.))));
-    w.paint_quad(fill(art::rect(x, y, half, 1.), linear_gradient(90., linear_color_stop(color, 0.), linear_color_stop(none, 1.))));
 }
 
 struct Head { lines: Vec<Rc<Rich>>, pad: f32, least: f32, influences: Vec<String> }
@@ -145,29 +124,8 @@ impl Head {
         self.lines.iter().map(|l| l.w).fold(0., f32::max) + 2. * self.pad
     }
     fn draw(&self, look: &Look) -> Div {
-        let kind = if self.lines.len() > 1 { "double-" } else { "" };
-        let bar = ["left", "middle", "right"].map(|side| look.art(&format!("header-{kind}*-{side}")));
-        let edge = look.edge;
         div().relative().flex().flex_col().items_center().justify_center().min_h(px(self.least)).py(px(2.))
-            .child(canvas(|_, _, _| (), move |b: Bounds<Pixels>, _, w, _| {
-                let [Some(left), Some(middle), Some(right)] = &bar else {
-                    let (x, y, wide, h) = (f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height));
-                    let (lo, hi) = (ca(edge, 0.08), ca(edge, 0.26));
-                    let side = wide * 0.22;
-                    w.paint_quad(fill(art::rect(x, y, side, h), linear_gradient(90., linear_color_stop(lo, 0.), linear_color_stop(hi, 1.))));
-                    w.paint_quad(fill(art::rect(x + side, y, wide - 2. * side, h), hi));
-                    w.paint_quad(fill(art::rect(x + wide - side, y, side, h), linear_gradient(90., linear_color_stop(hi, 0.), linear_color_stop(lo, 1.))));
-                    w.paint_quad(fill(art::rect(x, y + h - 1., wide, 1.), ca(edge, 0.7)));
-                    return;
-                };
-                let (wide, h) = (f32::from(b.size.width), f32::from(b.size.height));
-                let scaled = |img: &gpui::RenderImage| { let s = img.size(0); s.width.0 as f32 * h / s.height.0 as f32 };
-                let m = scaled(middle);
-                art::tile(w, middle, b, (m, h), ((wide - m) / 2., 0.));
-                let (x, y, r) = (f32::from(b.origin.x), f32::from(b.origin.y), scaled(right));
-                art::whole(w, right, art::rect(x + wide - r, y, r, h));
-                art::whole(w, left, art::rect(x, y, scaled(left), h));
-            }).absolute().top_0().left_0().size_full())
+            .child(item_bar::name_bar(Some(look.kind()), self.lines.len() > 1, look.poe2, c(look.edge)))
             .children(self.influences.iter().enumerate().map(|(i, name)| {
                 div().absolute().top_0().bottom_0().flex().items_center().map(|d| if i == 0 { d.left(px(5.)) } else { d.right(px(5.)) }).child(picture(&format!("influence-{name}.png"), 24.))
             }))
@@ -269,7 +227,7 @@ impl ItemTip {
         let spots = clusters(item);
         let (enchants, own): (Vec<_>, Vec<_>) = detail.implicits.iter().partition(|l| l.kind == LineKind::Enchant);
         for set in [enchants, own] {
-            let groups: Vec<Group> = set.into_iter().map(|l| Group::read("", &[l], look, kw, &spots, window)).collect();
+            let groups: Vec<Group> = set.into_iter().map(|l| Group::read("", &[l], look, &kw, &spots, window)).collect();
             if !groups.is_empty() { blocks.push(Block::Mods(groups)) }
         }
         let mut mods: Vec<Group> = vec![];
@@ -279,7 +237,7 @@ impl ItemTip {
             // Lines with no name to share, as on a unique, each stand alone.
             let sets: Vec<&[_]> = if g.heading.is_empty() { all.chunks(1).collect() } else { vec![&all[..]] };
             for (n, set) in sets.into_iter().enumerate() {
-                let mut group = Group::read(&g.heading, set, look, kw, &spots, window);
+                let mut group = Group::read(&g.heading, set, look, &kw, &spots, window);
                 group.gap = if n == 0 { gap } else { 0. };
                 mods.push(group);
             }
@@ -395,7 +353,7 @@ pub(crate) fn bare(data: &GameData, item: &Value, window: &mut Window, cx: &mut 
         let mut view = ItemTip::read(data, item, tip, window);
         if item["byName"] == true && let (Some(name), Some(tips)) = (item["name"].as_str(), crate::related::tips_ready(data)) {
             let asked = cx.try_global::<crate::ties::Ties>().and_then(crate::name_facts::Asked::now);
-            view.add(crate::name_facts::unique(data, tips, name, item["kind"].as_str(), asked.as_ref()), window);
+            view.add(crate::name_facts::unique(data, &tips, name, item["kind"].as_str(), asked.as_ref()), window);
         }
         return cx.new(|_| view).into();
     }
@@ -446,4 +404,19 @@ pub fn words_tip(poe2: bool, frame: &'static str, name: String, sections: Vec<Ve
         let view = cx.new(|_| view).into();
         wrap(view, poe2, cx)
     }
+}
+/// A passive's, for `woke_ui::parts::passive::set`. Its stats have the game's underlined words.
+pub fn passive_tip(poe2: bool, of: &passive::Passive, window: &mut Window, cx: &mut App) -> AnyView {
+    use passive::Frame::*;
+    let look = Look::new(poe2, match of.frame { Keystone => "UNIQUE", Notable | Jewel | Ascendancy => "RARE", Small => "NORMAL" });
+    let kw = keywords(poe2);
+    let line = |spans: &[Span]| Rc::new(lay(spans, LINE_FACE, 420., false, window));
+    let stats: Vec<_> = of.stats.iter().flat_map(|s| s.lines()).filter(|l| !l.is_empty()).map(|l| line(&kw.spans(l, LINE_FACE, MAGIC))).collect();
+    let note: Vec<_> = of.note.lines().map(|l| line(&[span(l, LINE_FACE, look.label)])).collect();
+    let blocks: Vec<Block> = [stats, note].into_iter().filter(|l| !l.is_empty()).map(Block::Lines).collect();
+    let head = Head::read(&TipItem { name: of.name.to_string(), ..TipItem::default() }, &look, window);
+    let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None };
+    let view = cx.new(|_| view).into();
+    wrap(view, poe2, cx)
 }

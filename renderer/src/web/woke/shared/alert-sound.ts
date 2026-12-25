@@ -22,10 +22,12 @@ const RETRY_MS = 2000
 const GIVE_UP_MS = 10_000
 // How long after its last note one may take to say it's done.
 const SPARE_MS = 5000
+// Cut off before this, by a page that ends, you didn't hear it.
+const HEARD_MS = 150
 
 // Held here so none is cleaned up before it has played.
 const open = new Set<AudioContext>()
-const waiting = new Map<string, Promise<boolean>>()
+const waiting = new Map<string, { playing: Promise<boolean>, told: Array<() => void> }>()
 
 function shut (ctx: AudioContext) {
   // Each holds an audio thread until it's closed.
@@ -72,7 +74,7 @@ function playNotes (ctx: AudioContext, notes: Note[]): Promise<boolean> {
   })
 }
 
-async function play (name: string, notes: Note[], started: () => void): Promise<boolean> {
+async function play (name: string, notes: Note[], started: (plays: boolean) => void): Promise<boolean> {
   const tried: Array<AudioContext | null> = []
   let retry: ReturnType<typeof setTimeout> | undefined
   let giveUp: ReturnType<typeof setTimeout> | undefined
@@ -83,7 +85,7 @@ async function play (name: string, notes: Note[], started: () => void): Promise<
   })
   clearTimeout(retry)
   clearTimeout(giveUp)
-  started()
+  started(ctx != null)
   const states = tried.map(c => c?.state ?? 'none').join(', ')
   for (const other of tried) if (other && other !== ctx) shut(other)
   if (!ctx) {
@@ -98,12 +100,32 @@ async function play (name: string, notes: Note[], started: () => void): Promise<
   return done
 }
 
+// On a busy PC the timer can come late, and the page can end in between.
+function heardSoon (tell: () => void) {
+  const since = performance.now()
+  const now = () => {
+    clearTimeout(timer)
+    window.removeEventListener('pagehide', leaves)
+    tell()
+  }
+  const leaves = () => { if (performance.now() - since >= HEARD_MS) now() }
+  const timer = setTimeout(now, HEARD_MS)
+  window.addEventListener('pagehide', leaves)
+}
+
 // The same alert again while the first still waits for the sound to start is one
-// sound. Answers whether it played.
-export function playAlert (name: string, notes: Note[]): Promise<boolean> {
+// sound. `onHeard`: its first note has been going for a moment. Answers whether it played.
+export function playAlert (name: string, notes: Note[], onHeard?: () => void): Promise<boolean> {
   const same = waiting.get(name)
-  if (same) return same
-  const playing = play(name, notes, () => { waiting.delete(name) })
-  waiting.set(name, playing)
+  if (same) {
+    if (onHeard) same.told.push(onHeard)
+    return same.playing
+  }
+  const told = onHeard ? [onHeard] : []
+  const playing = play(name, notes, (plays) => {
+    waiting.delete(name)
+    if (plays) heardSoon(() => { for (const tell of told) tell() })
+  })
+  waiting.set(name, { playing, told })
   return playing
 }

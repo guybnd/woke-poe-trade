@@ -73,7 +73,7 @@ pub fn read_groups(data_dir: &Path) -> Vec<String> {
 }
 
 /// How many of `orb` one unit of the answer is worth.
-fn per_primary(core: &Value, orb: &str) -> Option<f64> {
+pub(super) fn per_primary(core: &Value, orb: &str) -> Option<f64> {
     let primary = core.get("primary")?.as_str().filter(|p| !p.is_empty())?;
     if primary == orb { Some(1.0) } else { core.get("rates")?.get(orb)?.as_f64().filter(|r| *r > 0.0) }
 }
@@ -398,7 +398,7 @@ impl DaysStore<'_> {
         self.0.join(format!("{RECORD}{name}.json"))
     }
     pub fn load(&self, league: &str) -> PriceDays {
-        std::fs::read(self.file(league)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+        woke_base::file::load(&self.file(league), |b| serde_json::from_slice(b).ok()).unwrap_or_default()
     }
     pub fn save(&self, league: &str, days: &PriceDays) {
         let Ok(json) = serde_json::to_vec(days) else { return };
@@ -426,7 +426,9 @@ impl DaysStore<'_> {
             if !name.starts_with(RECORD) || !name.ends_with(".json") {
                 continue;
             }
-            let last = std::fs::read(entry.path()).ok().and_then(|b| serde_json::from_slice::<PriceDays>(&b).ok()).and_then(|d| js::date_parse(d.days.last()?));
+            // One that can't be read now may be the league being played.
+            let Some(days) = std::fs::read(entry.path()).ok().and_then(|b| serde_json::from_slice::<PriceDays>(&b).ok()) else { continue };
+            let last = days.days.last().and_then(|d| js::date_parse(d));
             if last.is_none_or(|at| at < now - 30.0 * DAY_MS) {
                 let _ = std::fs::remove_file(entry.path());
             }
@@ -438,6 +440,35 @@ impl DaysStore<'_> {
 mod tests {
     use super::*;
 
+    /// Days gone by can't be asked for again: a file that can't be read now is neither emptied nor removed.
+    #[test]
+    fn days_that_cannot_be_read_stay() {
+        let dir = std::env::temp_dir().join(format!("woke-days-held-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let store = DaysStore(&dir);
+        let at = |d: &str| js::date_parse(d).unwrap();
+        let days = |d: &str| serde_json::from_value::<PriceDays>(serde_json::json!({ "days": [d], "prices": { "divine": [2.0] } })).unwrap();
+        store.save("Now", &days("2026-12-20"));
+        // A folder in its place refuses as a file that another program holds.
+        let (file, aside) = (store.file("Now"), dir.join("aside"));
+        std::fs::rename(&file, &aside).unwrap();
+        std::fs::create_dir(&file).unwrap();
+        assert!(store.load("Now").days.is_empty());
+        store.prune(at("2026-12-24"));
+        std::fs::remove_dir(&file).expect("still there");
+        std::fs::rename(&aside, &file).unwrap();
+        store.save("Now", &days("2026-12-24"));
+        assert_eq!(store.load("Now").days, ["2026-12-20"]);
+        store.save("Now", &days("2026-12-24"));
+        assert_eq!(store.load("Now").days, ["2026-12-24"]);
+        std::fs::write(&file, "{half").unwrap();
+        store.prune(at("2026-12-24"));
+        assert!(file.exists());
+        store.save("Old", &days("2026-10-01"));
+        store.prune(at("2026-12-24"));
+        assert!(!store.file("Old").exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn days_of_todays_app() {
         let dir = std::env::temp_dir().join(format!("woke-days-{}", std::process::id()));

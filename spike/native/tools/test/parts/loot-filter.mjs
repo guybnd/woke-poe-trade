@@ -54,6 +54,8 @@ export const home = async (p, { game }, s) => path.join(await p.filters(gameFold
 export async function open (p) {
   if (!p.place('overlay', 'loot-filter')) await p.key(EDITOR)
   if (!await p.at('overlay', 'loot-filter', 8000)) throw new NotReached("the filter's window didn't open by its key")
+  // It opens on the tab it was left on, and only Loot has the Strictness. That tab goes by its first page's name.
+  if (!await p.at('overlay', 'ladder', 1500) && p.place('overlay', 'Your rules')) await p.tap('overlay', 'Your rules')
   if (!await p.at('overlay', 'ladder', 20000)) throw new NotReached("the filter wasn't read in 20 s")
   await sleep(700)
   // Its first opening has the tour over it.
@@ -73,7 +75,7 @@ export async function sent (p, ms = 3500) {
 }
 const LINE = `paste[/itemfilter ${NAME}]`
 /** The line that has the game read it, once, and nothing else in the chat. */
-const once = got => got.split('paste[').length === 2 && got.includes(LINE)
+export const once = got => got.split('paste[').length === 2 && got.includes(LINE)
 /** A saved filter of this start, made if there's none yet, and the game told of it. */
 export async function saved (p, ctx, s) {
   const file = await home(p, ctx, s)
@@ -93,6 +95,7 @@ export const enter = (ctx, s, where, level) => ctx.logged(s.kept, ctx.game, [`Ge
 
 // Real items of each game.
 const CURRENCY = { 1: ['items/currency-chaos.txt', 'Chaos Orb'], 2: ['poe2/SanguarThread.txt', 'Sanguar Thread'] }
+const STEPS = ['Small', 'Normal', 'Decent', 'Big', 'Tink']
 const RARE = { 1: ['items/rare-ring.txt', 'Woe Loop'], 2: ['poe2/HighDamageRareItem.txt', 'Dragon Core'] }
 /** Alt + F on an item: what the card is headed, or null. */
 async function card (p, [file, name]) {
@@ -116,6 +119,16 @@ export function price (web, game, by) {
   if (!n) throw new NotReached('no Orb of Annulment among the saved prices')
   fs.writeFileSync(f, JSON.stringify(all))
 }
+/** Where a place is once it has stood still for a second. */
+async function still (p, name) {
+  let was = null, since = 0
+  await p.wait(() => {
+    const now = JSON.stringify(p.place('overlay', name))
+    if (now !== was) [was, since] = [now, Date.now()]
+    return now !== 'null' && Date.now() - since > 1000
+  }, 10000)
+  return p.place('overlay', name)
+}
 const near = (a, b, by = 4) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= by)
 const at = b => (b ? b.map(Math.round).join(',') : 'nowhere')
 
@@ -126,7 +139,46 @@ export const area = (name, before, parts, more = {}) => ({
 })
 export const mine = (kept, game) => fs.writeFileSync(path.join(gameFolder(kept, game), `${NAME}.filter`), MINE)
 
+/** The key that closed the overlay is let go in the game. After the mouse was on an icon there, its next press has to count. */
+const closing = part('closing-key-after-a-hover', 120, "The filter's window opened by its key and shut by its X, one press of Shift + Space goes back to the game, and so does one Escape: also when the mouse was on an icon of the dock before.", 'Shut from the other windows: the key is lost or not whatever was open.', async (p, finds, ctx, s) => {
+  const file = await home(p, ctx, s)
+  await open(p)
+  await p.tap('overlay', 'save')
+  if (!await p.wait(() => whole(file), 30000, 200)) throw new NotReached(`the first save made no whole filter: ${size(file)}`)
+  if (await p.at('overlay', 'later', 4000)) await p.tap('overlay', 'later')
+  const cross = async () => { await p.tap('overlay', 'close'); if (!await p.gone('overlay', 'loot-filter')) throw new NotReached("the window's X didn't shut it") }
+  await cross()
+  await p.got()
+  for (const [key, name] of [['Shift+Space', 'Shift + Space'], ['Escape', 'Escape']]) {
+    const once = async when => {
+      await p.key(key)
+      const shut = await p.wait(() => p.front(), 2000)
+      let more = ''
+      if (!shut) { await p.key(key); more = await p.wait(() => p.front(), 2000) ? 'the second press did it' : "a second press didn't either" }
+      finds.check(`${name} goes back to the game at its first press${when}`, shut, more)
+      if (!shut && !await p.front()) await p.overlay(false)
+      if (!await p.front()) throw new NotReached('the overlay stays open')
+    }
+    // Closed by that key: this is the press that is let go in the game. The filter's own key is only heard there, as in today's app.
+    if (await p.front()) { await open(p); await cross() }
+    await once('')
+    const icon = await p.at('dock', 'icon loot-filter', 5000)
+    if (!icon) throw new NotReached('no Loot filter icon over the game')
+    await p.act(`move ${middle(icon).map(Math.round).join(' ')}`)
+    if (!finds.check('the icon opens its card while you play', await p.at('dock', 'card loot-filter'))) return
+    await p.act('move 5 5')
+    await p.gone('dock', 'card loot-filter')
+    await sleep(300)
+    await open(p)
+    await cross()
+    await once(', also after the mouse was on an icon')
+  }
+  const got = await p.got()
+  finds.check('and the game got none of the keys', !got, got)
+}, { covers: [] })
+
 export default [
+  area('filter-closing-key', null, [closing]),
   area('filter-window', null, [
     // The sample of WRITING-PARTS.md: opened from a named place, seen in the log and in a picture, shut.
     part('filter-help-page', 40, "The ? of the filter's window opens the page on how it works, and Close brings the window back.", "What the page says isn't read, and its Show me buttons aren't pressed.", async (p, finds) => {
@@ -244,6 +296,16 @@ export default [
       finds.check('and once for looser', once(got), got)
       await press(LOOSER, was, 'looser again')
     }, { covers: [] }),
+    part('filter-level-keys/quickly', 90, 'Stricter pressed three times in a second goes three steps, and the file ends on the last.', '', async (p, finds, ctx, s) => {
+      const file = await saved(p, ctx, s), level = () => settings(s.kept, ctx.game).neversink?.level, was = level()
+      if (!Number.isInteger(was) || was > 3) throw new NotReached(`no three steps left from ${LEVELS[was]}`)
+      enter(ctx, s, 'map', 75)
+      await sleep(1000)
+      for (let i = 0; i < 3; i++) { await p.key(STRICTER); await sleep(260) }
+      finds.check('three steps are taken', await p.wait(() => level() === was + 3, 5000), `${LEVELS[was]}, then ${LEVELS[level()]}`)
+      finds.check('the file has the last one', await p.wait(() => strict(whole(file)) === was + 3, 25000), LEVELS[strict(whole(file))])
+      await sent(p)
+    }, { covers: [] }),
     part('alt-f-card', 180, "The card names the item and what the filter does with it; its number keys and tiles change that, its Undo takes it back, and Save has it in the file. It's as wide as you drag it, Go to rule opens the window, and pressed on the card itself it says to go to the game first.", '', async (p, finds, ctx, s) => {
       const file = await saved(p, ctx, s), item = CURRENCY[ctx.game], says = () => word(p, 'card keys: ')
       enter(ctx, s, 'town', 1)
@@ -251,30 +313,33 @@ export default [
       if (!finds.check(`it opens on ${item[1]}`, await card(p, item), word(p, 'card: ') ?? 'no card')) return
       const first = says()
       await p.keep('card')
-      const seen = []
-      for (const k of [1, 2, 3, 4, 5]) {
-        await p.key(`${k}`)
-        const now = await p.wait(() => { const v = says(); return v && !seen.includes(v) && (v !== first || k > 1) && v }, 4000)
-        finds.check(`key ${k} sets another step`, now, `${says()} after ${seen.join(', ')}`)
-        seen.push(says())
+      // By name: the step lit is that of the rebuilt filter, a moment after the key, and until then the one before.
+      for (const [i, step] of STEPS.entries()) {
+        const was = says()
+        await p.key(`${i + 1}`)
+        finds.check(`key ${i + 1} sets ${step}`, was !== step && await p.wait(() => says() === step, 8000), `${was}, then ${says()}`)
       }
       await p.key('0')
       finds.check('key 0 hides it', await p.wait(() => /hid/i.test(says() ?? ''), 4000), says())
       await p.keep('hidden')
       await p.tap('overlay', 'undo')
-      finds.check('Undo takes that back', await p.wait(() => says() === seen[4], 4000), says())
+      finds.check('Undo takes that back', await p.wait(() => says() === STEPS[4], 8000), says())
       await p.tap('overlay', 'key-9')
-      finds.check('the first tile gives it back to its price', await p.wait(() => says() === first, 4000), `${first}, now ${says()}`)
+      finds.check('the first tile gives it back to its price', await p.wait(() => says() === first, 8000), `${first}, now ${says()}`)
       await p.tap('overlay', 'key-0')
       finds.check('the tile 0 hides it too', await p.wait(() => /hid/i.test(says() ?? ''), 4000), says())
       let got = await p.got()
-      finds.check('the game got none of the keys', !got, got)
+      finds.check('the game copied the item once, for Alt + F, and got none of the keys', got === 'Ctrl+C', got)
 
-      const wide = await p.at('overlay', 'card-right')
+      // The rebuilt filter brings a banner to the card, which makes it taller: only then it stands still.
+      await p.at('overlay', 'banner-save', 8000)
+      const wide = await still(p, 'card-right')
       if (wide) {
         const [x, y] = middle(wide).map(Math.round)
         await p.act(`drag ${x} ${y} ${x + 90} ${y}`)
-        finds.check('its edge drags it wider', await p.wait(() => near(p.place('overlay', 'card-right'), [wide[0] + 90, wide[1], wide[2], wide[3]], 6), 3000), `${at(wide)}, then ${at(p.place('overlay', 'card-right'))}`)
+        // Its height stays its own, as in today's app: where a line needs less room, the wider card is lower, around the same middle.
+        const mid = b => b[1] + b[3] / 2
+        finds.check('its edge drags it wider', await p.wait(() => { const b = p.place('overlay', 'card-right'); return b && near([b[0], mid(b), b[2], 0], [wide[0] + 90, mid(wide), wide[2], 0], 6) }, 3000), `${at(wide)}, then ${at(p.place('overlay', 'card-right'))}`)
       } else finds.check('its right edge is there', false)
 
       p.mark()

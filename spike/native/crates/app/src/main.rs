@@ -11,18 +11,25 @@
 mod admin;
 mod again;
 mod asked;
+mod boss_runs;
+mod items;
+mod sessions;
 mod bench;
 mod draw;
 mod game_actions;
 mod faults;
+mod features;
 mod held;
 #[cfg(feature = "heap")]
 mod heap;
 mod host;
 mod look;
 mod map_mods;
+mod life;
 mod loot;
 mod lost_lines;
+mod missed;
+mod next;
 mod made_up;
 mod memory;
 mod overlay;
@@ -30,15 +37,19 @@ mod paths;
 mod performance;
 #[allow(dead_code)]
 mod platform;
+mod renew;
+mod scrying;
 mod sight;
 mod sign_in;
 mod tab;
 mod tools;
 mod touch;
+mod threads;
 mod tray;
 mod typed;
 mod updates;
 mod verdict;
+mod wakes;
 mod web;
 
 fn main() {
@@ -53,12 +64,17 @@ fn main() {
     woke_home::check();
     let args: Vec<String> = std::env::args().skip(1).collect();
     made_up::check(&args);
+    gpui_platform_windows::draw_cursors(|style, scale| {
+        let p = woke_ui::cursors::draw(style, scale)?;
+        Some(gpui_platform_windows::CursorPicture { side: p.side as i32, hot: (p.hot.0 as i32, p.hot.1 as i32), rgba: p.rgba })
+    });
     if args.first().is_some_and(|a| a == "bench") { return bench::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "draw") { return draw::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "look") { return look::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "sign-out") { return if let Err(e) = web::login().and_then(|l| l.sign_out()) { eprintln!("{e}") } }
     if args.first().is_some_and(|a| a == "loot") { return loot::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "sign-in" || a == "signed-in") { return sign_in::run(args[0] == "signed-in") }
+    if args.iter().any(|a| a == "--log") { faults::print() }
     performance::all();
     if admin::at_start(&args) { return }
     if here.is_none() && faults::watch(&args) { return }
@@ -69,7 +85,9 @@ fn main() {
         if !again::alone() { return }
     }
     faults::keep_log();
+    memory::step("the program's own start");
     memory::follow();
+    wakes::follow();
     web::end_left();
     #[cfg(feature = "test-build")]
     made_up::without_window();

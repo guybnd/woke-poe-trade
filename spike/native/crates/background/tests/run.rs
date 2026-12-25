@@ -353,3 +353,70 @@ fn saves_keep_the_order_they_came_in() {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+/// Whoever saves a game's records, the others with that game open know of it, and the other game never has it.
+#[test]
+fn a_game_s_files_are_one_for_everybody() {
+    let dir = folder("one", Game::Poe1);
+    let w = Arc::new(World::new(|_| reply(200, &[], "")));
+    for (game, other) in [(Game::Poe1, Game::Poe2), (Game::Poe2, Game::Poe1)] {
+        let (mine, theirs) = (app(&dir, game, &w), app(&dir, other, &w));
+        let list = |a: &Background| ask(a, "sessions-list", Value::Null).as_array().unwrap().len();
+        assert_eq!((list(&mine), list(&theirs)), (0, 0));
+        woke_background::files_of(&dir, game, "sessions-save", &json!({ "session": { "id": "a", "startedAt": 1 } })).unwrap().unwrap();
+        assert_eq!((list(&mine), list(&theirs)), (1, 0));
+        ask(&mine, "sessions-delete", json!({ "id": "a" }));
+        assert_eq!(woke_background::files_of(&dir, game, "sessions-list", &Value::Null).unwrap().unwrap(), "[]");
+    }
+    assert!(woke_background::files_of(&dir, Game::Poe1, "stash-reader-read", &Value::Null).is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A read that ends in a panic: who waited for it is told so, and the next one runs.
+#[test]
+fn a_read_that_broke_off_is_over() {
+    use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+    for (game, op, args) in [
+        (Game::Poe1, "trade-history", json!({ "league": "Standard", "read": "manual" })),
+        (Game::Poe2, "trade-history", json!({ "league": "Standard", "read": "manual" })),
+        (Game::Poe1, "stash-reader-read", Value::Null),
+        (Game::Poe1, "character-sync", json!({ "read": "now" })),
+        (Game::Poe2, "poe2-stash", json!({ "league": "Standard", "read": "manual" })),
+    ] {
+        let dir = folder(&format!("broke-{op}"), game);
+        signed_in(&dir);
+        put(&dir, "woke-personal/tabs.json", r#"{"Standard":{"choice":{"template":"league","ids":[]},"sets":[]}}"#);
+        let w = Arc::new(World::new(|_| {
+            // Time for the other one to come and wait.
+            std::thread::sleep(Duration::from_millis(300));
+            resume_unwind(Box::new(()))
+        }));
+        let app = app(&dir, game, &w);
+        ask(&app, "stash-reader-config", json!({ "league": "Standard" }));
+        let one = || catch_unwind(AssertUnwindSafe(|| app.answer(op, &args)));
+        let (done, over) = channel();
+        std::thread::scope(|s| {
+            for _ in 0..2 {
+                let (done, one) = (done.clone(), &one);
+                s.spawn(move || {
+                    let _ = done.send(one());
+                });
+                wait("the first asks", || w.calls() == 1);
+            }
+            let said: Vec<_> = (0..2).map(|_| over.recv_timeout(Duration::from_secs(10)).expect(op)).collect();
+            if op != "poe2-stash" {
+                assert_eq!(said.iter().filter(|s| s.is_err()).count(), 1, "{op}");
+                let other = format!("{:?}", said.iter().find_map(|s| s.as_ref().ok()));
+                assert!(other.contains("Something went wrong"), "{op}: {other}");
+            }
+        });
+        if op == "poe2-stash" {
+            wait("the sync ends", || ask(&app, op, json!({ "league": "Standard" }))["running"] == false);
+        }
+        *w.now.lock().unwrap() += 24. * 3_600_000.;
+        let _ = one();
+        wait(op, || w.calls() == 2);
+        drop(app);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

@@ -110,16 +110,12 @@ impl Flow {
     pub fn sent(&mut self) { (self.at_login, self.since, self.was) = (false, None, false) }
 }
 
-/// The scripts today's tools run on pathofexile.com, to the letter: how many
-/// results a live search has and its newest, and a profile's challenges. No
-/// other script runs on a page with the login. `they_are_todays` keeps them the same.
-pub const SCRIPTS: [&str; 3] = [
-    "document.querySelectorAll('.resultset > .row[data-id]').length",
-    r#"JSON.stringify(Array.from(document.querySelectorAll('.resultset > .row[data-id]')).slice(0, 3).map(r => ({
-  name: (r.querySelector('.itemName') || {}).innerText || '',
-  price: ((r.querySelector('[data-field="price"]') || {}).innerText || '').replace(/\s+/g, ' ').trim()
-})))"#,
-    r#"({
+/// How many results a live search lists, and the newest three, in one go: Trade
+/// searches' own window asks this.
+pub const LIVE_ROWS: &str = "(() => { const all = document.querySelectorAll('.resultset > .row[data-id]'); const words = (r, at) => ((r.querySelector(at) || {}).innerText || '').replace(/\\s+/g, ' ').trim(); \
+    return { count: all.length, latest: Array.from(all).slice(0, 3).map(r => ({ name: words(r, '.itemName'), price: words(r, '[data-field=\"price\"]') })) } })()";
+/// A profile's challenges: Challenges' own page, never shown.
+pub const PROFILE: &str = r#"({
   rows: Array.from(document.querySelectorAll('.achievement')).map((a) => {
     const name = a.querySelector('h2:not(.completion-detail)');
     const count = /(\d+)\s*\/\s*(\d+)/.exec(a.querySelector('.completion-detail')?.textContent ?? '');
@@ -131,7 +127,19 @@ pub const SCRIPTS: [&str; 3] = [
     };
   }),
   notFound: /Resource Not Found/.test(document.body.innerText)
-})"#,
+})"#;
+/// The scripts today's tools run on pathofexile.com, to the letter: how many
+/// results a live search has and its newest, and a profile's challenges;
+/// `they_are_todays` keeps them the same. And those of our own windows. No
+/// other script runs on a page with the login.
+pub const SCRIPTS: [&str; 4] = [
+    "document.querySelectorAll('.resultset > .row[data-id]').length",
+    r#"JSON.stringify(Array.from(document.querySelectorAll('.resultset > .row[data-id]')).slice(0, 3).map(r => ({
+  name: (r.querySelector('.itemName') || {}).innerText || '',
+  price: ((r.querySelector('[data-field="price"]') || {}).innerText || '').replace(/\s+/g, ' ').trim()
+})))"#,
+    PROFILE,
+    LIVE_ROWS,
 ];
 pub fn may_run(code: &str) -> bool { SCRIPTS.contains(&code) }
 
@@ -139,6 +147,8 @@ pub fn may_run(code: &str) -> bool { SCRIPTS.contains(&code) }
 pub trait View {
     fn go(&self, url: &str);
     fn reload(&self);
+    fn back(&self) {}
+    fn forward(&self) {}
     /// Its size in the frame; none hides it.
     fn place(&self, size: Option<(i32, i32)>);
     fn run(&self, call: u64, code: &str);
@@ -302,7 +312,9 @@ impl Tab {
         let url = o.home().told(&self.url);
         (self.say)(sites::event(self.id, "did-fail-load", &url, "", json!({ "errorCode": -2, "isMainFrame": true })));
         (self.say)(sites::event(self.id, "did-stop-loading", &url, "", json!({})));
-        self.over_if_read(o)
+        self.over_if_read(o);
+        // A native window's: it offers another try, and that opens a new one.
+        if let Some(words) = sites::gone(self.id) { (self.say)(words) }
     }
     /// Nothing reads it from here on: the tool ends its live search, dock icon and all.
     fn over(&mut self, o: &dyn Opener) {
@@ -331,6 +343,14 @@ impl Tab {
                 }
                 None => self.start(o, now),
             },
+            Ask::Back | Ask::Forward => match &self.view {
+                Some(v) => {
+                    if ask == Ask::Back { v.back() } else { v.forward() }
+                    self.asleep = false
+                }
+                // Where it was before went with the page.
+                None => self.start(o, now),
+            },
             Ask::Place(p) => {
                 self.size = p.map(|p| (p.at[2], p.at[3]));
                 self.settle(o, now);
@@ -347,7 +367,7 @@ impl Tab {
                 self.calls.push(call);
                 (self.ran, self.asleep) = (Some(now), false)
             }
-            Ask::Open(_) | Ask::Shut => {}
+            Ask::Open(_) | Ask::Shut | Ask::Keys(_) => {}
         }
     }
     /// Its page goes to its address.
@@ -713,6 +733,18 @@ mod tests {
         // Read again after all, as after a stop of the tools' own page.
         poll(&mut t, 200, 201);
         assert_eq!(o.took(), [format!("2 open {}", TRADES[1]), "2 run 200".into()]);
+    }
+    /// A native window offers another try then; today's page has its own way.
+    #[test]
+    fn one_that_never_opens_is_gone() {
+        for id in [1, sites::OURS + 1] {
+            let (o, said) = (Fake::default(), Said::default());
+            o.refuses.set(true);
+            let to = said.clone();
+            let t = Tab::new(&o, Where { id, turns: 0, frame: 9, seen: true, open: true }, TRADES[0], Rc::new(move |w| to.borrow_mut().push(w)), Instant::now());
+            assert!(t.page().is_none());
+            assert_eq!(said.borrow().iter().filter_map(|w| sites::ours(w)?.1).filter(|h| *h == sites::Heard::Gone).count(), usize::from(id >= sites::OURS));
+        }
     }
     /// The dock icon is on for as long as the tool believes its live search runs.
     #[test]

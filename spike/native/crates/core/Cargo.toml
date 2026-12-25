@@ -7,10 +7,11 @@ publish = false
 [dependencies]
 woke-base = { path = "../base" }
 memchr = "2"
+memmap2 = "0.9"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 serde = { workspace = true }
 # float_roundtrip: numbers must read as JavaScript reads them, to the last bit.
-serde_json = { workspace = true, features = ["float_roundtrip"] }
+serde_json = { workspace = true, features = ["float_roundtrip", "raw_value"] }
 
 [dev-dependencies]
 flate2 = "1"

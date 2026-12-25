@@ -1225,12 +1225,36 @@ impl Frame {
             .unwrap_or_default()
     }
 
-    pub(crate) fn finish(&mut self, prev_frame: &mut Self) {
+    pub(crate) fn finish(&mut self, prev_frame: &mut Self, out_of_sight: &[EntityId]) {
         for element_state_key in &self.accessed_element_states {
             if let Some((element_state_key, element_state)) =
                 prev_frame.element_states.remove_entry(element_state_key)
             {
                 self.element_states.insert(element_state_key, element_state);
+            }
+        }
+        // What is left wasn't drawn this time. A list that goes while its view is drawn (another tab, a menu
+        // that shuts) is forgotten as ever: the next one there starts at its top.
+        let within = |key: &(GlobalElementId, TypeId), view: &EntityId| {
+            let is = |id: &ElementId| matches!(id, ElementId::View(v) if v == view);
+            key.0.iter().any(is)
+        };
+        let gone: Vec<EntityId> = (out_of_sight.iter().copied())
+            .filter(|view| !(self.accessed_element_states.iter()).any(|key| within(key, view)))
+            .collect();
+        if !gone.is_empty() {
+            for (key, state) in prev_frame.element_states.drain() {
+                if !gone.iter().any(|view| within(&key, view)) {
+                    continue;
+                }
+                let was = state
+                    .inner
+                    .downcast_ref::<Option<crate::InteractiveElementState>>();
+                if let Some(kept) = was.and_then(|s| s.as_ref()?.only_scrolled()) {
+                    let inner = Box::new(Some(kept));
+                    self.element_states
+                        .insert(key, ElementStateBox { inner, ..state });
+                }
             }
         }
 
@@ -1546,7 +1570,7 @@ pub struct Window {
     /// a given rem size.
     rem_size_override_stack: SmallVec<[Pixels; 8]>,
     pub(crate) viewport_size: Size<Pixels>,
-    layout_engine: Option<TaffyLayoutEngine>,
+    pub(crate) layout_engine: Option<TaffyLayoutEngine>,
     pub(crate) root: Option<AnyView>,
     pub(crate) element_id_stack: ElementIdStack,
     pub(crate) text_style_stack: Vec<TextStyleRefinement>,
@@ -1572,6 +1596,8 @@ pub struct Window {
     pub(crate) tooltip_let_go: bool,
     /// The tooltip on screen takes the mouse wheel: it stays while that turns.
     pub(crate) tooltip_takes_wheel: bool,
+    /// Views whose lists stay scrolled while they aren't drawn (`keep_scrolled`).
+    out_of_sight: Vec<EntityId>,
     pub(crate) next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>>,
     pub(crate) dirty_views: FxHashSet<EntityId>,
     focus_listeners: SingleSubscriberSet<AnyWindowFocusListener>,
@@ -2250,6 +2276,8 @@ impl Window {
                 if draw_in_progress() {
                     log::debug!("deferring re-entrant window draw request");
                     deferred_force_render |= request_frame_options.force_render;
+                    // A frame source that rests has been served, as far as it knows.
+                    invalidator.wake_platform();
                     #[cfg(feature = "profiler")]
                     profiler::journal::record_reentrant_frame_skipped(window_id, Instant::now());
                     return;
@@ -2439,6 +2467,7 @@ impl Window {
                 if invalidator.is_dirty()
                     || !next_frame_callbacks.borrow().is_empty()
                     || scene_animation_interval.get().is_some()
+                    || high_rate_input
                 {
                     invalidator.wake_platform();
                 }
@@ -2453,6 +2482,18 @@ impl Window {
             }
         }));
         invalidator.set_platform_waker(platform_window.frame_waker());
+        platform_window.on_frame_check(Box::new({
+            let (invalidator, needs_present) = (invalidator.clone(), needs_present.clone());
+            let next_frame_callbacks = next_frame_callbacks.clone();
+            let scene_animation_interval = scene_animation_interval.clone();
+            move || {
+                !draw_in_progress()
+                    && (invalidator.is_dirty()
+                        || needs_present.get()
+                        || !next_frame_callbacks.borrow().is_empty()
+                        || scene_animation_interval.get().is_some())
+            }
+        }));
         platform_window.on_visual_viewport_changed(Box::new({
             let mut cx = cx.to_async();
             move || {
@@ -2782,6 +2823,7 @@ impl Window {
             tooltip_bounds: None,
             tooltip_let_go: false,
             tooltip_takes_wheel: false,
+            out_of_sight: Vec::new(),
             dirty_views: FxHashSet::default(),
             focus_listeners: SingleSubscriberSet::new(),
             focus_lost_listeners: SingleSubscriberSet::new(),
@@ -4318,7 +4360,8 @@ impl Window {
 
         self.layout_engine.as_mut().unwrap().clear();
         self.text_system().finish_frame();
-        self.next_frame.finish(&mut self.rendered_frame);
+        self.next_frame
+            .finish(&mut self.rendered_frame, &self.out_of_sight);
 
         self.invalidator.set_phase(DrawPhase::Focus);
         let previous_focus_path = self.rendered_frame.focus_path();
@@ -4424,6 +4467,7 @@ impl Window {
         #[cfg(feature = "profiler")]
         let present_start = Instant::now();
         self.platform_window.draw(&self.rendered_frame.scene);
+        crate::wakes::frame_drawn(|| self.platform_window.get_title());
         #[cfg(feature = "profiler")]
         self.window_profiler.record_present(
             present_start,
@@ -4626,6 +4670,15 @@ impl Window {
     pub fn hide_tooltip(&mut self) {
         self.tooltip_let_go = true;
         self.refresh();
+    }
+    /// What was scrolled in these views stays so while they aren't drawn, until the next call. Without it
+    /// a list whose offset nobody keeps is at its top again after one frame out of sight.
+    pub fn keep_scrolled(&mut self, views: Vec<EntityId>) {
+        self.out_of_sight = views;
+    }
+    /// Where the tooltip on screen was last drawn: other programs' windows (a browser in one of ours) make room for it.
+    pub fn tooltip_at(&self) -> Option<Bounds<Pixels>> {
+        self.tooltip_bounds.as_ref().map(|t| t.bounds)
     }
     /// From a tooltip while it is painted: the wheel is its own this frame.
     pub fn keep_tooltip_on_wheel(&mut self) {
@@ -5033,7 +5086,7 @@ impl Window {
             .push(Some(TooltipRequest {
                 id,
                 tooltip,
-                drawn: self.drawn_now(),
+                drawn: self.tooltip_drawn_now(),
             }));
         id
     }
@@ -5443,6 +5496,13 @@ impl Window {
         let scale_factor = self.scale_factor();
         let content_mask = self.snapped_content_mask();
         let opacity = self.element_opacity();
+        // Not in the published crate: a ground one can see through would show its own
+        // shadow, so there it stays outside the box, as CSS has it.
+        let masks = if self.sheer() && corner_radii.max() <= px(4.) {
+            crate::zoom::around(self.cover_bounds(bounds), content_mask.bounds).map(|bounds| ContentMask { bounds }).to_vec()
+        } else {
+            vec![content_mask]
+        };
         for shadow in shadows {
             if shadow.inset {
                 continue;
@@ -5453,19 +5513,21 @@ impl Window {
                 continue;
             }
             let blur_radius = shadow.blur_radius.scale(scale_factor);
-            self.next_frame.scene.insert_primitive(Shadow {
-                order: 0,
-                blur_radius,
-                // Leave room for the tail of the blur.
-                bounds: shape_bounds.dilate(blur_radius * 3.),
-                content_mask,
-                corner_radii: Corners::default(),
-                color: self.painted(shadow.color).opacity(opacity),
-                shape_bounds,
-                shape_corner_radii: corner_radii.scale(scale_factor),
-                inset: false.into(),
-                pad: 0,
-            });
+            for content_mask in &masks {
+                self.next_frame.scene.insert_primitive(Shadow {
+                    order: 0,
+                    blur_radius,
+                    // Leave room for the tail of the blur.
+                    bounds: shape_bounds.dilate(blur_radius * 3.),
+                    content_mask: content_mask.clone(),
+                    corner_radii: Corners::default(),
+                    color: self.painted(shadow.color).opacity(opacity),
+                    shape_bounds,
+                    shape_corner_radii: corner_radii.scale(scale_factor),
+                    inset: false.into(),
+                    pad: 0,
+                });
+            }
         }
     }
 
@@ -6351,6 +6413,11 @@ impl Window {
         let snapped_offset = self.pixel_snap_point(self.element_offset());
         bounds.origin += snapped_offset;
         bounds
+    }
+
+    /// Not in the published crate: it is placed by itself and takes no room among the others.
+    pub(crate) fn floats(&self, layout_id: LayoutId) -> bool {
+        self.layout_engine.as_ref().unwrap().floats(layout_id)
     }
 
     /// This method should be called during `prepaint`. You can use

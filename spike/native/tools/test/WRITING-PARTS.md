@@ -12,6 +12,20 @@ and its tests in `loot-filter.test.mjs`.
 | `toolbar.mjs` | the toolbar and its cards, pins, notes, All tools |
 | `settings.mjs` | the Settings pages |
 | `tool-windows.mjs`, `windows.mjs` | the tools' own windows |
+| `pointers.mjs` | the mouse pointers over the toolbar and a tool's window, and the gold line round what they are on |
+| `ctrl-space.mjs` | the Ctrl + Space search. Its first functions open and read it, for any part |
+| `campaign.mjs` | the Campaign guide, the Run timer and the Labyrinth |
+| `trade-windows.mjs` | Trades and Trade searches. `trades-read.mjs` reads them, and offers on Trades' card, for any part |
+| `boss-runs.mjs` | Boss runs: its window, icon and card |
+| `small-tools.mjs` | League mechanics, Regex library, Challenges and Scrying. `site-page.mjs` puts a made-up page at a real site's address, or reads the real one with `--live` |
+| `library-window.mjs` | No parts: the Regex library's window and its site, for parts that need a window to do something with |
+| `map-mods.mjs` | Map mods and the card of a copied map. `rowOf`, `rate` and `ratingsOf` for any part that rates a mod |
+| `scan-results.mjs` | the windows of Essence scan, Expedition Solver, Soul cores and Wickerman, the scan area box, and a scan's key with no page running |
+| `craft-windows.mjs` | Craft and its pin, Lab gems and its part of the Labyrinth's card |
+| `market-windows.mjs` | Market with its alerts, Flips, Stacked decks and Disenchant |
+| `item-info.mjs` | Item info. `pageOf` says which page it's on, for any part that opens one |
+| `jewel-windows.mjs` | the Jewel searcher's tabs and Watcher's Eye finder |
+| `atlas.mjs` | Atlas strategies: its tree, the unsaved question, import, loadout, and its icon and card. PoE 1. `treeOf`, `near` and `linkOf` make a plan of the tree the app comes with |
 | `log.mjs` | lines of the game's log: areas, sessions, trades, and going on with no tool open |
 | `loot-filter.mjs`, `loot-editor.mjs`, `game.mjs`, `keys.mjs`, `stops.mjs`, `reads.mjs` | the filter, the game and its keys, the guard, on-screen reads |
 
@@ -38,7 +52,7 @@ something there? Ask the thread "Finish the native game actions" and it's added 
   what it takes; past it the part is a FAIL and the app is shut.
 - The id is the row's id in `windows-list.json`. A part that proves other rows, or more than one,
   says so in a last argument: `{ covers: ['pins', 'dock-layout'] }`; one that is on no list says
-  `{ covers: [] }`. Two parts with one id, two that prove the same row, or an id that isn't on the
+  `{ covers: [] }`. A long one that no usual run should play says `named: true`: only `--only` with its id starts it. Two parts with one id, two that prove the same row, or an id that isn't on the
   list: the run stops before it starts anything.
 - **Both games, always.** `ctx.game` is 1 or 2. Use a real item of each from `testing/fixtures`.
 - Put parts that need the same start in one area. They run in the order they stand in. Another
@@ -56,13 +70,13 @@ something there? Ask the thread "Finish the native game actions" and it's added 
 |---|---|
 | `run` | the row's `run` in the list. `import`, `filter-in-game` and `desktop` start the app as a player does: see below |
 | `title` | the stand-in game's window: it has to end in 1 or 2, which tells the app the game |
-| `page: false` | for parts that never ask the tools' page: the price check, the toolbar, the filter. Starts sooner |
+| `page: true` | starts the page of today's app with the app and keeps it, for the few parts that ask it. A player has it only while a tool shows a site |
 | `change: c => {}` | the settings: a new player's of that game, to change in place |
-| a tool added in `change` | `wmFlags: ['invisible-on-blur']` with an `anchor`, as a player has had it for a while (`wants` of `parts/windows.mjs`). With `['uninitialized']` it opens its window at the start, over whatever is clicked |
+| a tool added in `change` | `wants(c, 'woke-map-mods', {...})` of `parts/windows.mjs`: as a player has had it for a while, shut and with the keys it gives itself when it's added. A new player has it nowhere, and then `Alt + M` checks a map all the same. An entry made by hand with `wmFlags: ['invisible-on-blur']` and no key has none: the page puts `null` there. `['uninitialized']` is what the toolbar writes as a tool is added: the tool then fills in its keys and place, and most open their window, over whatever is clicked. Only for a part about adding a tool |
 | `keys: ['price-check.hotkeyLocked=Ctrl + Alt + D']` | hotkeys for this start only. With one, **settings aren't saved**: to test saving, set them in `change` |
 | `takes: ['Ctrl+Alt+J']` | hotkeys another program has before the app starts |
 | `flags` | more of the app's own arguments |
-| `saved: true` | answers from `testing/fixtures` in place of the internet: prices, 40 listings a search. Without it the app is `--offline` |
+| `saved: true` | answers from `testing/fixtures` in place of the internet: prices, 40 listings a search. Without it the app is `--offline`. A start whose `env` takes `WOKE_NO_SEARCH` off, so that a check searches by itself, is refused unless it has these answers or `--offline`, with `--live` too |
 | `saved: (web, game) => {}` | a copy of those answers in `web`, to change, under the names of `testing/fixtures`: prices are `native/overviews.json` (PoE 1) and `poe2-ninja/<type>.json`, their history `ninja-history/`, PoE 2's trade answers `poe2-trade2/`, all else `http/<host>/<path>.json`. An address without a file answers 404 |
 | `before: kept => {}` | files the app should find, in its own folder `kept` or under the made-up user's, `kept/user` |
 
@@ -110,6 +124,10 @@ compared after each, also after those the app makes itself, and one process of t
 | `p.act('other')`, `'other-got'`, `'game'` | another program's window in front, over a corner of the game that runs on; the keys that one was sent; it's shut and the game is in front again. `'true'`, or `'false: why'` where Windows refused: then the part can't go on |
 | `p.act('place 100 50 1280 720')`, `'minimise'`, `'restore'` | the game's window there, minimised, and back: `'true'` or `'false: why'`. Restored, it need not be in front: `game` asks for that |
 | `p.act('over')` | whether the overlay is on the screen, by Windows' word |
+| `p.act('ours')` | each window of the app's and its browser's that is on the screen, of any size, by Windows' word: its class, its place, and whether clicks go through it. `none` with nothing there, as with another program in front |
+| `p.act('hits 200 300')` | who would get a click there, without moving the mouse: `ours: <class>`, `the game`, `another program` |
+| `p.act('pointer')` | which pointer the mouse has, by Windows' word, and how wide: `dark 48`, `gold 48`, `across`, `down`, `a hand` are ours, `windows text` and its like Windows' own |
+| `p.act('under')` | the kind of window a click would go to where the mouse is, by its class: `woke-tools` is the tools' browser window |
 | `p.act('browser 9333 <folder>')` | Edge without a window, asked by that port, for what a player opens in a browser of his own: `up`, `none` without Edge, `refused` for a folder outside this run's. All it keeps goes in that folder, so make it with `ctx.folder(name)`, or under `s.kept`. It reaches only this PC, runs inside the app's guard, and ends with `p.act('browser')` or with the start |
 | `p.act('move 5 5')` | also `right x y`, `wheel -120`, `back`, `drag x y x y`, `down Alt`, `up Alt` |
 | `p.overlay(true)`, `p.front()` | the overlay opened or shut; whether the game is in front |
@@ -118,17 +136,19 @@ compared after each, also after those the app makes itself, and one process of t
 | `p.act('held')` | the keys Windows says are down, by number: empty when none is stuck |
 | `p.act('light NumLock')`, `'light CapsLock'` | whether that light is on, `'true'` or `'false'`; put it back as it was, by its key |
 | `p.got()` | what the game was sent since the last time: ask once before, to empty it |
-| `p.mark()`, `p.said('check: copied')` | whether the log has a line that holds this since `mark` |
+| `p.mark()`, `p.said('check: copied')` | whether the log has a line that holds this since `mark`. A line the app itself notes in its log is printed too, once; `source.test.mjs` fails for one that only its file gets |
 | `p.wait(() => ..., ms)` | until it answers something |
 | `await p.shot('name')` | a picture to measure: `.changed(other, box).share`, `.share(box, (r, g, b) => ...)` |
 | `await p.keep('name')` | a picture for a person, in `files/` |
-| `p.js`, `p.press`, `p.box`, `p.open(type, name)` | the tools' page (`page: false` leaves it out) |
+| `p.tools()` | the tools whose windows are up |
+| `p.js` | the page of today's app, with `page: true` |
 
 `overlay` is what the app draws while the overlay is open or a panel is up: the price check, the
 filter, its card, notes. `dock` is the toolbar over the game: `icon <id>`, `card <id>`, `grip`,
 `button ...`. With the overlay open the toolbar's names are under `overlay`: `all-tools`,
 `layout`, `tool-<number>`, `grip`, `tip <the tool's name>` while its tooltip is up, a menu's rows
-by their words, pins and icon menus. A place that several rows have carries their number:
+by their words, pins and icon menus. With the game minimised or another program in front both lists
+are empty; whether the windows are gone too is what `p.act('ours')` says (parts/away.mjs). A place that several rows have carries their number:
 `row-3`. The names now are in the log, `overlay where {...}`.
 
 **Notes**: several can be up at once, each with an Undo, and all of those are called

@@ -29,6 +29,13 @@ impl Overlay {
         if back.is_some() { self.undo = back }
         self.note_at(words, NOTE, Place::Foot, back.map(|_| Own::Strictness), cx);
     }
+    /// A tool's window went while its note was up: over the game, or over what else is open, it goes on till its time is up.
+    pub(super) fn note_left(&mut self, n: woke_window::NoteLeft, cx: &mut Context<Self>) {
+        let own = n.undo.is_some().then_some(Own::Said(self.left.0 + 1));
+        if !self.play.icons.update(cx, |p, cx| p.say_left(n.text.to_string(), n.stays, n.since, own, cx)) { return }
+        if n.undo.is_some() { self.left = (self.left.0 + 1, n.undo) }
+        self.playing(cx);
+    }
     /// A window that takes its time. Today's are there at once, so it takes no other note's place.
     pub(super) fn opening(&mut self, name: Option<&str>, cx: &mut Context<Self>) {
         self.play.icons.update(cx, |p, cx| p.end_beside(cx));
@@ -46,16 +53,20 @@ impl Overlay {
         match own {
             Own::Scan => self.marks.over.update(cx, |o, cx| o.undo(cx)),
             Own::Strictness => if let (Some(back), Some(f)) = (self.undo.take(), &self.filter) { f.update(cx, |f, cx| f.undo_switch(back, cx)) },
+            Own::Window(id, kind) => self.show_again(id, kind, cx),
+            Own::Said(n) => if let (true, Some(undo), Some(win)) = (self.left.0 == n, self.left.1.take(), self.win) { cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| undo((), w, cx)); }) },
+            Own::Search => self.undo_search(cx),
         }
     }
     /// Ctrl + Z: the newest note with an Undo, in whichever window it stands. False: there is none.
-    pub(super) fn press_undo(&mut self, cx: &mut Context<Self>) -> bool {
-        enum In { Notes, Dock, Filter(Entity<Editor>), Check(Entity<Panel>), Side(Entity<Side>) }
+    pub(super) fn press_undo(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        enum In { Notes, Dock, Filter(Entity<Editor>), Window(Entity<woke_window::Frame>), Check(Entity<Panel>), Side(Entity<Side>) }
         let side = |s: &Entity<Side>, cx: &App| (s.read(cx).undo_since(), In::Side(s.clone()));
         let mut all = vec![(self.play.icons.read(cx).undo_since(), In::Notes)];
         if self.dock_up() { all.push((self.dock.read(cx).undo_since(), In::Dock)) }
-        if let Some(up) = self.loot_up.as_ref().filter(|_| self.active && !self.hidden) { all.push((up.editor.read(cx).undo_since(), In::Filter(up.editor.clone()))) }
-        match self.open.as_ref().map(|o| &o.shown) {
+        if let Some(up) = self.loot_up.as_ref().filter(|_| self.active && self.loot_seen(cx)) { all.push((up.editor.read(cx).undo_since(), In::Filter(up.editor.clone()))) }
+        if self.windows_seen() { all.extend(self.windows.read(cx).undo_since(cx).map(|(at, f)| (Some(at), In::Window(f)))) }
+        match self.open.as_ref().filter(|_| self.by_itself(cx).is_none()).map(|o| &o.shown) {
             Some(Shown::Window(c)) => {
                 if let View::Check(p) = &c.view { all.push((p.read(cx).undo_since(), In::Check(p.clone()))) }
                 all.extend(c.side.as_ref().map(|s| side(s, cx)));
@@ -68,6 +79,7 @@ impl Overlay {
             In::Notes => { self.play.icons.update(cx, |p, cx| p.undo_note(cx)); }
             In::Dock => { self.dock.update(cx, |d, cx| d.undo_note(cx)); }
             In::Filter(e) => { e.update(cx, |e, cx| e.undo_note(cx)); }
+            In::Window(f) => { f.update(cx, |f, cx| f.undo_note(w, cx)); }
             In::Check(p) => p.update(cx, |p, cx| p.undo_note(cx)),
             In::Side(s) => s.update(cx, |s, cx| s.undo_said(cx)),
         }

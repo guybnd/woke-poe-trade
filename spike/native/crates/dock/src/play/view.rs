@@ -2,18 +2,21 @@
 use super::look::{Choice, Group, Led, Look, Tone};
 use super::row::{self, For, Row};
 use super::shelf::{self, Side};
-use super::notes::{Note, Own, Place};
+use super::notes::{Back, Note, Own, Place};
 use super::{Core, Id, PlayEvent, Spot};
-use crate::{DIM, FAINT, PANEL, SLOT_LINE, Shared, caps, glyph, tool_icon};
+use crate::{DIM, FAINT, PANEL, SLOT_LINE, Shared, caps, carved, glyph, tool_icon};
 use gpui::*;
 use gpui::prelude::FluentBuilder as _;
 use serde_json::Value;
+use futures::StreamExt as _;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
 use woke_settings::Game;
 use woke_ui::art::{self, Set};
+use woke_ui::parts::On;
+use woke_ui::parts::popup::{Did, Popups};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::look::tall;
 use woke_ui::places::{Placed as _, word};
@@ -54,7 +57,7 @@ impl Words {
     }
 }
 /// What a card is drawn with: a pinned one can be smaller.
-pub struct Ink { pub words: Option<Words>, pub z: f32, pub id: Id, pub lies: Lies, scroll: Option<ScrollHandle>, pub poe2: bool, set: Set, play: WeakEntity<Play>, typing: Option<(u32, Entity<Field>)> }
+pub struct Ink { pub words: Option<Words>, pub z: f32, pub id: Id, pub lies: Lies, scroll: Option<ScrollHandle>, pub poe2: bool, set: Set, play: WeakEntity<Play>, popups: Entity<Popups>, typing: Option<(u32, Entity<Field>)>, /** The one a tool's own card has open, by its name. */ box_of: Option<(SharedString, Entity<Field>)> }
 impl Ink {
     /// The box typed in now, when it's this one.
     pub fn typing(&self, u: u32) -> Option<Entity<Field>> { self.typing.as_ref().filter(|t| t.0 == u).map(|t| t.1.clone()) }
@@ -78,6 +81,8 @@ impl Ink {
             let _ = play.update(cx, |p, cx| p.wheel(tool, &act, e, cx));
         })
     }
+    /// Where the menus of its items open: for `parts::item::names`.
+    pub fn popups(&self) -> &Entity<Popups> { &self.popups }
     /// The "?" that keeps a longer explanation.
     pub fn help(&self, id: &'static str, text: &str) -> Stateful<Div> { help(id, text, self.set, self.z) }
     /// A small triangle, pointing up.
@@ -149,13 +154,33 @@ impl Ink {
     }
     /// A click on it goes to the tool, under this name.
     pub fn does(&self, d: Div, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
+        let tell = self.tells(act, arg);
+        d.placed(id).cursor_pointer().on_click(move |_, _, cx| tell(cx))
+    }
+    /// A box to type a number in, open under this name: put it where the number was.
+    pub fn box_of(&self, name: &str) -> Option<Entity<Field>> { self.box_of.as_ref().filter(|b| *b.0 == *name).map(|b| b.1.clone()) }
+    /// Opens it with `now` in it, also while the game has the keyboard. Enter, or a press
+    /// elsewhere, comes to the tool as `act(name, what was typed)`, Escape as nothing.
+    pub fn types(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> { self.opens(name, now, false) }
+    /// The same for words. Every letter comes to the tool as `act(name, the text)`, then
+    /// Enter as `act("name:enter", "")` or Escape as `act("name:escape", "")`; a press elsewhere only shuts it.
+    pub fn types_words(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> { self.opens(name, now, true) }
+    fn opens(&self, name: &str, now: &str, words: bool) -> impl Fn(&mut Window, &mut App) + use<> {
+        let (play, tool, name, now) = (self.play.clone(), self.id, SharedString::from(name.to_string()), now.to_string());
+        move |w, cx| { let _ = play.update(cx, |p, cx| p.open_box(tool, name.clone(), &now, words, w, cx)); }
+    }
+    /// The same for a part that has its own click.
+    pub fn tells(&self, act: &str, arg: &str) -> impl Fn(&mut App) + use<> {
         let (play, tool, act, arg) = (self.play.clone(), self.id, act.to_string(), arg.to_string());
-        d.placed(id).cursor_pointer().on_click(move |_, _, cx| { let _ = play.update(cx, |p, cx| p.with(cx, |c| c.act(tool, &act, &arg))); })
+        move |cx| { let _ = play.update(cx, |p, cx| p.with(cx, |c| c.act(tool, &act, &arg))); }
     }
 }
 
 mod hovered;
 mod keys;
+mod marks;
+#[cfg(all(test, target_os = "linux"))]
+mod marks_test;
 mod pinned;
 mod typing;
 
@@ -190,6 +215,13 @@ pub struct Play {
     grip_menu: Option<GripMenu>,
     /// What the notes were placed by: where it was a frame before.
     noted: Vec<Bounds<Pixels>>,
+    /// What is drawn over the windows, in the window's own pixels: of this frame, and as last told.
+    lifted: Rc<RefCell<Vec<Bounds<Pixels>>>>,
+    front: Vec<Bounds<Pixels>>,
+    /// The mouse was on the overlay's window, or what lies over it is another one's: a page's.
+    hovered: bool,
+    /// The open cards and menus, and where in the row their icons were a frame before.
+    hung: Vec<(Id, Option<Bounds<Pixels>>)>,
     /// Where each pin was laid out, and its slider.
     pins: Rc<RefCell<HashMap<Id, Bounds<Pixels>>>>,
     range: Rc<Cell<Bounds<Pixels>>>,
@@ -205,6 +237,15 @@ pub struct Play {
     tip: Option<hovered::Tip>,
     /// Where a card was last pressed: a menu that opens comes up there.
     press_at: Point<Pixels>,
+    /// The menus of cards drawn here; the card last pressed, and whether to open one; and
+    /// the Undo of what they did, by number.
+    popups: Entity<Popups>,
+    pressed: Option<(Id, bool)>,
+    menu_of: Option<Id>,
+    /// The core knows of the open one: before that it isn't one that was shut.
+    menu_known: bool,
+    undos: Vec<(u32, On<()>)>,
+    window: Option<AnyWindowHandle>,
     /// Told to the page: Alt is down over a tooltip.
     alt: bool,
     /// Where the mouse went on the cards meanwhile: off them, or on this part.
@@ -226,14 +267,31 @@ impl EventEmitter<PlayEvent> for Play {}
 impl Play {
     /// `offset`: this PC's minutes from UTC.
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
+        let popups = cx.new(|_| Popups::alone());
+        cx.observe(&popups, |this, popups, cx| this.menu_told(&popups, cx)).detach();
+        cx.subscribe(&popups, |this, _, did: &Did, cx| this.menu_did(did, cx)).detach();
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], lifted: Rc::default(), front: vec![], hovered: false, hung: vec![], pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), popups: popups.clone(), pressed: None, menu_of: None, menu_known: false, undos: vec![], window: None, alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
     }
     pub fn core(&self) -> &Core { &self.core }
+    /// The icon of a feature, from its own crate. `make`: for each game anew; none for a game without it.
+    /// It's asked again whenever the feature's state is another. Its name is one of `row::ORDER`.
+    /// Its number, for `also`.
+    pub fn add<F: woke_feature::Feature>(&mut self, of: &woke_feature::Handle<F>, make: impl Fn(woke_feature::Handle<F>, Game) -> Option<Box<dyn super::Tool>> + 'static, cx: &mut Context<Self>) -> usize {
+        let made = of.clone();
+        let n = self.with(cx, |c| c.add(Box::new(move |game| make(made.clone(), game))));
+        self.also(n, of, cx);
+        n
+    }
+    /// That icon shows something of this feature too.
+    pub fn also<F: woke_feature::Feature>(&mut self, n: usize, of: &woke_feature::Handle<F>, cx: &mut Context<Self>) {
+        let mut rings = of.watch();
+        cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |p, cx| p.with(cx, |c| c.changed(n))).is_err() { break } }).detach();
+    }
     /// From now on `PlayEvent::Where` says where everything is.
     pub fn tell_where(&mut self) { self.words = Some(Words::default()) }
 
@@ -242,6 +300,12 @@ impl Play {
         self.core.world.now = self.still.unwrap_or_else(clock);
         let r = f(&mut self.core);
         self.off_card();
+        // Shut by a press beside it, Escape, its card gone, or the mouse away from it.
+        if self.menu_known && !self.core.own_menu() { self.menu_known = false; self.popups.update(cx, |p, cx| p.close(cx)) }
+        if let Some(n) = self.core.menu_undone.take() && let Some(i) = self.undos.iter().position(|u| u.0 == n) && let Some(w) = self.window {
+            let undo = self.undos.remove(i).1;
+            cx.defer(move |cx| { let _ = w.update(cx, |_, w, cx| undo((), w, cx)); });
+        }
         self.core.see();
         for e in self.core.said() { cx.emit(e) }
         // Nothing of ours is laid out while it isn't seen, so nothing would say the areas are gone.
@@ -266,6 +330,35 @@ impl Play {
             cx.background_executor().timer(Duration::from_millis((at - clock()).max(1.).ceil() as u64)).await;
             let _ = this.update(cx, |this, cx| { this.timer = None; this.with(cx, |c| { let now = c.world.now; c.tick(now) }) });
         })));
+    }
+
+    /// One of `popups` opened, moved or shut.
+    fn menu_told(&mut self, popups: &Entity<Popups>, cx: &mut Context<Self>) {
+        match (popups.read(cx).any(), self.pressed.take()) {
+            (true, Some((id, right))) => {
+                let at = self.press_at;
+                if right { popups.update(cx, |p, _| p.put(at)) }
+                self.with(cx, |c| c.own_menu_up(id));
+                self.menu_known = true;
+            }
+            (false, _) if self.core.own_menu() => {
+                self.menu_known = false;
+                self.with(cx, Core::shut_item_menu);
+            }
+            _ => cx.notify(),
+        }
+    }
+    /// What one of its lines did, by the icon, with its Undo.
+    fn menu_did(&mut self, did: &Did, cx: &mut Context<Self>) {
+        let Some(id) = self.menu_of else { return };
+        let undo = did.1.clone().map(|undo| {
+            let n = self.undos.last().map_or(1, |u| u.0 + 1);
+            self.undos.push((n, undo));
+            if self.undos.len() > 5 { self.undos.remove(0); }
+            Back::Menu(n)
+        });
+        let text = did.0.to_string();
+        self.with(cx, |c| { c.tool_note(id, text, undo); c.look_again() });
     }
 
     // ---- for the app ----
@@ -306,7 +399,9 @@ impl Play {
     /// The page's notes: see `Core::page_notes`.
     pub fn page_notes(&mut self, v: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.page_notes(v)) }
     /// One of the app's own, for this long.
+    pub fn say_left(&mut self, text: String, stays: Duration, since: std::time::Instant, own: Option<Own>, cx: &mut Context<Self>) -> bool { self.with(cx, |c| c.say_left(text, stays.as_secs_f64() * 1000., since, own)) }
     pub fn say_note(&mut self, text: String, stays: Duration, place: Place, own: Option<Own>, cx: &mut Context<Self>) { self.with(cx, |c| c.say_note(text, stays.as_secs_f64() * 1000., place, own)) }
+    pub fn end_foot(&mut self, cx: &mut Context<Self>) { self.with(cx, Core::end_foot) }
     pub fn end_beside(&mut self, cx: &mut Context<Self>) { self.with(cx, Core::end_beside) }
     /// `MouseOver`: the areas the mouse is in while the game has the keyboard.
     pub fn mouse_over(&mut self, ids: &[u32], cx: &mut Context<Self>) {
@@ -322,6 +417,8 @@ impl Play {
     // ---- the mouse on our own window ----
 
     fn hover(&mut self, s: Spot, on: bool, cx: &mut Context<Self>) {
+        // Its window is about to be opened: what that needs can be made ready.
+        if on && matches!(s, Spot::Icon("loot-filter")) { cx.emit(PlayEvent::Filter("near".into(), String::new())) }
         // While you play the game side says where the mouse is: a window that gave it back hears no leaving.
         if self.core.active && self.core.is_over(s) != on { self.with(cx, |c| c.mouse_on(s, on)); }
     }
@@ -386,6 +483,23 @@ impl Play {
             areas.borrow_mut().push(HitArea { id: s.number(), rect: bounds(point(l, t), size(r - l, d - t)), takes });
         }, |_, _, _, _| ()).absolute().inset_0().into_any_element()
     }
+    /// Notes that this part is over the windows, with so much around it: a page of another site in one has to
+    /// make room, as that is a window of its own over all of ours.
+    fn lifts(&self, around: f32) -> AnyElement {
+        let lifted = self.lifted.clone();
+        canvas(move |b, w, _| if b.size.width > px(0.) && b.size.height > px(0.) { lifted.borrow_mut().push(b.dilate(px(around)).map(|v| v * w.zoom())) }, |_, _, _, _| ()).absolute().inset_0().into_any_element()
+    }
+    /// The mouse went from the overlay straight onto a page: the toolkit tells no part of ours that it left.
+    fn mouse_gone(&mut self, cx: &mut Context<Self>) {
+        if self.core.active && self.drag.is_none() && !self.core.over.is_empty() { self.with(cx, |c| c.mouse(HashSet::new())); }
+    }
+    /// What is over the windows now.
+    pub fn front(&self) -> &[Bounds<Pixels>] { &self.front }
+    /// A press on such a page, which this window doesn't hear: no menu stays open.
+    pub fn pressed_beside(&mut self, cx: &mut Context<Self>) {
+        if self.grip_menu.take().is_some() { cx.notify() }
+        if self.core.item_menu.is_some() { self.with(cx, Core::shut_item_menu); }
+    }
     /// After everything was laid out: areas that moved are told.
     fn laid_out(&mut self, screen: Size<Pixels>, cx: &mut Context<Self>) {
         let size = self.row.get().size;
@@ -397,6 +511,7 @@ impl Play {
         if std::mem::take(&mut self.unseen) && wide > 0. { again = true }
         let now = if self.core.wanted() { self.areas.borrow().clone() } else { vec![] };
         if now != self.sent && !again { self.sent = now.clone(); cx.emit(PlayEvent::Areas(now)) }
+        if !again && self.front != *self.lifted.borrow() { self.front = self.lifted.borrow().clone(); cx.emit(PlayEvent::Front) }
         if let Some(w) = self.words.as_ref().filter(|_| !again) {
             let place = |r: &Bounds<DevicePixels>| [r.origin.x.0, r.origin.y.0, r.size.width.0, r.size.height.0];
             let now = serde_json::json!({
@@ -406,6 +521,8 @@ impl Play {
             if now != self.told { self.told = now.clone(); cx.emit(PlayEvent::Where(now)) }
         }
         if self.noted != self.beside_notes() { again = true }
+        // A card hangs by where its icon was a frame ago.
+        if self.hung.iter().any(|(id, was)| self.in_row(*id).is_some_and(|b| was.is_none_or(|w| w != b))) { again = true }
         if again { cx.notify() }
     }
     /// The row and the icons that the notes on screen stand by.
@@ -419,9 +536,9 @@ impl Play {
     // ---- drawing ----
 
     fn set(&self) -> Set { woke_ui::look::art(self.core.world.poe2()) }
-    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { words: self.words.clone(), z, id, lies: Lies::InCard, scroll: None, set: self.set(), poe2: self.core.world.poe2(), play: cx.entity().downgrade(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())) } }
+    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { words: self.words.clone(), z, id, lies: Lies::InCard, scroll: None, set: self.set(), poe2: self.core.world.poe2(), play: cx.entity().downgrade(), popups: self.popups.clone(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())), box_of: self.typing.as_ref().filter(|t| t.id == id).and_then(|t| Some((t.own.as_ref()?.name.clone(), t.field.clone()))) } }
 
-    fn icon(&self, g: &Group, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {
+    fn icon(&self, g: &Group, marks: &marks::Marks, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);
         let (hot, set) = (self.core.is_open(id) || self.core.menu() == Some(id), self.set());
         let lit = hot || l.glow;
@@ -433,7 +550,7 @@ impl Play {
         };
         let slot = div().relative().flex_none().size(px(SLOT)).flex().items_center().justify_center()
             .map(|d| if !beside { d.bg(ca(0x18110a, 0.45)).shadow(edge(lit)) } else if lit { d.shadow(vec![shadow(0., 0., 0., 1., c(0xa8834c), true), shadow(0., 0., 12., 0., ca(0xd6a050, 0.45), true)]) } else { d.child(div().absolute().right_0().top_0().h_full().w(px(1.)).bg(SLOT_LINE)) })
-            .child(div().absolute().inset_0().opacity(if lit { 0.75 } else { 0.5 }).group_hover(SharedString::from(id), |s| s.opacity(0.75)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("slot") { art::whole(w, &img, b) }).size_full()))
+            .child(carved::slot_art(lit, set).group_hover(SharedString::from(id), |s| s.opacity(0.75)))
             .child(div().relative().text_color(ACCENT).child(tool_icon(l.art.as_deref(), sign(&l.icon), 22., 13.)));
         let icons = self.icons.clone();
         let badge = l.badge.as_ref().filter(|b| !b.is_empty());
@@ -441,12 +558,25 @@ impl Play {
         let words = |t: Option<Tone>| match t { Some(Tone::Up) => UP, Some(Tone::Down) => DOWN, Some(Tone::Dim) => DIM, _ => FG };
         let active = self.core.active;
         let body = div().id(SharedString::from(id)).group(SharedString::from(id)).relative().flex().items_center().h(px(SLOT)).cursor_default()
-            .when(beside, |d| d.gap(px(9.)).pr(px(10.)).bg(ca(0x18110a, 0.55)).shadow(edge(false)).opacity(if hot { 1. } else { 0.85 }).hover(|s| s.opacity(1.)))
+            .when(beside, |d| d.gap(px(9.)).pr(px(10. + if l.badge.is_some() { (gpui::text_scale() - 1.).max(0.) * 60. } else { 0. })).bg(ca(0x18110a, 0.55)).shadow(edge(false)).opacity(if hot { 1. } else { 0.85 }).hover(|s| s.opacity(1.)))
             .occlude()
             .child(self.area(Spot::Icon(id), true, move |b| { icons.borrow_mut().insert(id, b); }))
             .child(slot)
             .children(l.progress.map(ring))
             .children(l.readouts.iter().enumerate().map(|(i, r)| whole(("readout", i), r.text.clone()).num(px(12.)).text_color(words(r.tone)).max_w(px(288.)).min_w(px(r.min_ch * 7.2))))
+            .on_hover(cx.listener(move |this, on: &bool, _, cx| this.hover(Spot::Icon(id), *on, cx)))
+            // The mouse was on it before the overlay opened: that's no coming, so `on_hover` says nothing.
+            .on_mouse_move(cx.listener(move |this, _, _, cx| if this.core.active && !this.core.is_over(Spot::Icon(id)) { this.hover(Spot::Icon(id), true, cx) }))
+            .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.down(id, cx) }))
+            .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.with(cx, |c| c.right(id)) }))
+            .on_click(cx.listener(move |this, _, _, cx| this.up(id, cx)))
+            .when(l.wheel, |d| d.on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
+                this.wheel(id, "wheel", e, cx)
+            })))
+            // Its name and what its clicks do, once the overlay is open: while you play the card says it.
+            .when(active && !hot, |d| d.tooltip(tip_acts(l.title.clone(), [l.wm_id.map(|_| (Act::Click, "Open".into())), Some((Act::Right, "Menu".into())), l.wheel.then(|| (Act::Wheel, "Step through".into()))].into_iter().flatten().collect(), None)));
+        // As pale as its icon.
+        let over = div().relative().size_full().when(beside && !hot && !self.core.is_over(Spot::Icon(id)), |d| d.opacity(0.85))
             .children(l.stack.as_ref().filter(|_| badge.is_none()).map(|s| {
                 let colour = match s.tone { Some(Tone::Up) => c(0x8fe39c), Some(Tone::Down) => c(0xff8a7d), _ => c(0xffffff) };
                 div().absolute().left(px(-15.)).bottom(px(-4.)).w(px(60.)).flex().justify_center().num(px(11.)).bold().line_height(px(11.)).text_color(colour).child(woke_ui::widgets::shaded(s.text.clone().into()))
@@ -460,23 +590,20 @@ impl Play {
                 let (colour, glows) = match led { Led::On => (UP, true), Led::Warn => (WARN, false), Led::Error => (DOWN, true) };
                 div().absolute().bottom(px(-1.)).right(px(-1.)).size(px(8.)).rounded_full().bg(colour).border_1().border_color(PANEL).when(glows, |d| d.shadow(vec![shadow(0., 0., 5., 0., colour, false)]))
             }))
-            .when(self.core.pins.has(id), |d| d.child(div().absolute().top(px(-5.)).left(px(-5.)).child(icon(glyph("fa-thumbtack"), XS).text_color(ACCENT))))
-            .on_hover(cx.listener(move |this, on: &bool, _, cx| this.hover(Spot::Icon(id), *on, cx)))
-            .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.down(id, cx) }))
-            .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.with(cx, |c| c.right(id)) }))
-            .on_click(cx.listener(move |this, _, _, cx| this.up(id, cx)))
-            .when(l.wheel, |d| d.on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
-                this.wheel(id, "wheel", e, cx)
-            })))
-            // Its name and what its clicks do, once the overlay is open: while you play the card says it.
-            .when(active && !hot, |d| d.tooltip(tip_acts(l.title.clone(), [l.wm_id.map(|_| (Act::Click, "Open".into())), Some((Act::Right, "Menu".into())), l.wheel.then(|| (Act::Wheel, "Step through".into()))].into_iter().flatten().collect(), None)));
-        div().relative().flex_none().child(own(body)).children(hot.then(|| self.popup(g, screen, cx))).into_any_element()
+            .when(self.core.pins.has(id), |d| d.child(div().absolute().top(px(-5.)).left(px(-5.)).child(icon(glyph("fa-thumbtack"), XS).text_color(ACCENT))));
+        div().relative().flex_none().child(own(body)).child(marks.later(div().absolute().inset_0().child(own(over)))).into_any_element()
     }
 
-    /// The icon's card, or its menu: on the side with room.
-    fn popup(&self, g: &Group, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {
+    /// Where an icon stands in the row, as last laid out.
+    fn in_row(&self, id: Id) -> Option<Bounds<Pixels>> {
+        let row = self.row.get();
+        self.icons.borrow().get(&id).filter(|b| b.size.width > px(0.) && row.size.width > px(0.)).map(|b| Bounds::new(b.origin - row.origin, b.size))
+    }
+    /// The icon's card, or its menu: on the side with room. `of`: its icon in the row, `row`: where that is drawn now.
+    /// Not inside the row: that may be raised itself, and what is raised inside something raised takes the clicks of menus drawn over it.
+    fn popup(&self, g: &Group, of: Option<Bounds<Pixels>>, row: Point<Pixels>, screen: Size<Pixels>, raised: bool, cx: &mut Context<Self>) -> AnyElement {
         let id = g.host.id;
-        let at = self.icons.borrow().get(&id).copied().unwrap_or_default();
+        let at = of.map(|b| Bounds::new(row + b.origin, b.size)).unwrap_or_default();
         let vertical = Row::of(&self.core.world.settings.borrow()).place().vertical;
         let (low, far) = (at.top() > screen.height * 0.55, at.left() > screen.width * 0.6);
         let place = div().absolute().map(|d| match (vertical, low, far) {
@@ -491,10 +618,17 @@ impl Play {
             card_window(self.set()).id(("card", spot.number() as usize)).w(px(width)).child(self.area(spot, true, move |b| { cards.borrow_mut().insert(id, b); }))
                 .child(div().id("inside").track_scroll(&self.scroll(spot)).max_h(screen.height * 0.7 - px(2. * THIN)).overflow_y_scroll().child(inside))
                 .on_hover(cx.listener(move |this, _, w, cx| { let at = w.mouse_position(); this.on_card(id, at, cx) }))
+                // Back from a page the toolkit takes it for never gone, see `mouse_gone`.
+                .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| if this.core.active && !this.core.is_over(spot) { this.on_card(id, e.position, cx) }))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
         // A menu wears the player's own colours, a card doesn't.
         let sheet = if menu { woke_ui::look::frame(1., sheet).into_any_element() } else { sheet.into_any_element() };
-        deferred(place.child(sheet)).with_priority(2).into_any_element()
+        // Its icon's place isn't known the first time.
+        let by = div().absolute().left(at.left()).top(at.top()).w(at.size.width).h(at.size.height).when(of.is_none(), |d| d.opacity(0.));
+        let shown = raised && of.is_some();
+        let by = by.child(place.child(div().relative().child(sheet).when(shown, |d| d.child(self.lifts(0.)))));
+        // One held open goes under the windows with its icon.
+        if raised { deferred(by).with_priority(2).into_any_element() } else { by.into_any_element() }
     }
     fn head(&self, l: &Look, acts: Vec<AnyElement>, z: f32) -> Div {
         let room = match acts.len() { 0 => 12., 1 => 32., _ => 58. } * z;
@@ -510,8 +644,14 @@ impl Play {
     fn scroll(&self, area: Spot) -> ScrollHandle { self.scrolls.borrow_mut().entry(area.number()).or_default().clone() }
     /// A card's inside, and those of the icons folded into it. `area`: what it scrolls in.
     fn inside(&self, id: Id, area: Spot, z: f32, cx: &Context<Self>) -> AnyElement {
-        let page = || Ink { scroll: Some(self.scroll(area)), ..self.ink(id, z, cx) };
-        match self.core.tool(id) { Some(t) => t.card(&self.core.world, &self.ink(id, z, cx)), None => match self.core.page_card(id) { Some(p) => p.draw(&page()), None => div().h(px(24. * z)).into_any_element() } }
+        let ink = Ink { scroll: Some(self.scroll(area)), ..self.ink(id, z, cx) };
+        match self.core.tool(id) {
+            // Which card was pressed, and where: a menu of one of its items opens there.
+            Some(t) => div().id(("inside", super::row::order(id)))
+                .capture_any_mouse_down(cx.listener(move |this, e: &MouseDownEvent, _, _| (this.press_at, this.pressed, this.menu_of) = (e.position, Some((id, e.button == MouseButton::Right)), Some(id))))
+                .child(t.card(&self.core.world, &ink)).into_any_element(),
+            None => match self.core.page_card(id) { Some(p) => p.draw(&ink), None => div().h(px(24. * z)).into_any_element() },
+        }
     }
     fn card(&self, g: &Group, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);
@@ -594,6 +734,7 @@ impl Play {
         };
         let cross = |n: usize, what: &'static str| div().placed(("shelf-close", n)).tooltip(tip(what)).size(px(22.)).flex_none().flex().items_center().justify_center().rounded(px(2.)).text_color(DIM).opacity(0.6).cursor_pointer().hover(|s| s.opacity(1.).bg(crate::PANEL_3).text_color(FG)).child(icon(glyph("fa-times"), px(11.5)));
         let mut n = 0;
+        let raised = self.raised();
         for (id, s) in steady {
             n += 1;
             let mut d = base().bg(ca(0xd4a64a, 0.07)).child(button(face(id, n, cx)))
@@ -638,10 +779,13 @@ impl Play {
             }, |_, _, _, _| ()).absolute().inset_0());
         let place = div().absolute().flex().map(|d| match side { Side::Below => d.top(relative(1.)).pt(px(GAP)), Side::Above => d.bottom(relative(1.)).pb(px(GAP)), Side::Right => d.left(relative(1.)).pl(px(GAP)).top(px(22.)), Side::Left => d.right(relative(1.)).pr(px(GAP)).top(px(22.)) })
             .map(|d| match (side, end) { (Side::Below | Side::Above, true) => d.right_0(), (Side::Below | Side::Above, false) => d.left(px(22.)), _ => d });
-        Some(deferred(place.child(own(strip))).with_priority(1).into_any_element())
+        Some(place.child(div().relative().child(own(strip)).when(raised, |d| d.child(div().absolute().inset_0().left(px(was)).right(px(-was)).child(self.lifts(1.))))).into_any_element())
     }
 
-    fn row(&mut self, screen: Size<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// Over the windows, and not under them: over the game, or with the mouse on it or a card open (Dock.vue `under`).
+    fn raised(&self) -> bool { !self.core.active || self.core.busy() }
+    /// The row with its messages, and the cards and menus of its icons.
+    fn row(&mut self, screen: Size<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> Option<(AnyElement, Vec<AnyElement>)> {
         let active = self.core.active;
         let place = Row::of(&self.core.world.settings.borrow()).place();
         let ids: Vec<Id> = self.core.groups().iter().map(|g| g.host.id).collect();
@@ -652,7 +796,7 @@ impl Play {
         let (x, y) = row::spot(place, (size.width.into(), size.height.into()), self.middle, (screen.width.into(), screen.height.into()));
         // Always takes its room, so the icons don't move when the overlay opens.
         let grip = div().placed("row-grip").flex_none().flex().items_center().justify_center().map(|d| if place.vertical { d.w(px(30.)).h(px(16.)) } else { d.w(px(16.)).h(px(30.)) }).when(active, |d| d
-            .rounded(px(2.)).text_color(FAINT).cursor_move().hover(|s| s.text_color(FG).bg(PANEL)).child(icon(if place.vertical { '\u{f58d}' } else { glyph("fa-grip-vertical") }, MD)).tooltip(tip_acts("Icon row", Act::read("drag:Move|dbl:Stand on its side|right:Dismissed icons"), None))
+            .rounded(px(2.)).text_color(FAINT).cursor_grab().hover(|s| s.text_color(FG).bg(PANEL)).child(icon(if place.vertical { '\u{f58d}' } else { glyph("fa-grip-vertical") }, MD)).tooltip(tip_acts("Icon row", Act::read("drag:Move|dbl:Stand on its side|right:Dismissed icons"), None))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
                 this.drag = Some(Drag::Row { grab: e.position - this.row.get().origin, from: e.position, moving: false });
@@ -660,14 +804,27 @@ impl Play {
                 cx.notify();
             }))
             .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.grip_menu = Some(GripMenu { at: e.position, lit: None }); cx.notify() })));
-        let icons: Vec<AnyElement> = ids.into_iter().filter_map(|id| cx.part_if_any(self, window, |t, _, cx| { let groups = t.core.groups(); let g = groups.iter().find(|g| g.host.id == id)?; Some(t.icon(g, screen, cx)) })).collect();
+        let marks = marks::Marks::default();
+        let icons: Vec<AnyElement> = ids.iter().filter_map(|id| cx.part_if_any(self, window, |t, _, cx| { let groups = t.core.groups(); let g = groups.iter().find(|g| g.host.id == *id)?; Some(t.icon(g, &marks, cx)) })).collect();
+        let raised = self.raised();
+        let open: Vec<Id> = ids.into_iter().filter(|id| self.core.is_open(*id) || self.core.menu() == Some(*id)).collect();
+        let popups = open.into_iter().filter_map(|id| cx.part_if_any(self, window, |t, _, cx| {
+            let of = t.in_row(id);
+            t.hung.push((id, of));
+            let groups = t.core.groups();
+            Some(t.popup(groups.iter().find(|g| g.host.id == id)?, of, point(px(x), px(y)), screen, raised, cx))
+        })).collect();
         let shelf = cx.part_if_any(self, window, |t, _, cx| t.shelf(screen, cx));
         let seen = self.row.clone();
-        Some(div().absolute().left(px(x)).top(px(y)).flex().gap(px(GAP)).map(|d| if place.vertical { d.flex_col().items_center() } else { d.items_start() })
+        let row = div().absolute().left(px(x)).top(px(y)).flex().gap(px(GAP)).map(|d| if place.vertical { d.flex_col().items_center() } else { d.items_start() })
             // Its place is known once it was laid out.
             .when(size.width == px(0.), |d| d.opacity(0.))
             .child(canvas(move |b, _, _| seen.set(b), |_, _, _, _| ()).absolute().inset_0())
-            .child(own(grip)).children(icons).children(shelf).into_any_element())
+            // Its badges stand out a little.
+            .when(raised && size.width > px(0.), |d| d.child(self.lifts(6.)))
+            .child(own(grip)).children(icons).child(marks.drawn()).children(shelf);
+        let row = if raised { deferred(row).with_priority(1).into_any_element() } else { row.into_any_element() };
+        Some((row, popups))
     }
 
     /// The grip's menu: icons put away, to bring back.
@@ -686,7 +843,7 @@ impl Play {
         rows.push(line(away.len(), "row-settings".into(), &Choice::new("Icon row settings", "fas fa-cog", ""), cx));
         let up = at.y > screen.height / 2.;
         Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
-            .child(div().absolute().left(at.x.min(screen.width - px(280.)).max(px(EDGE))).map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).child(window(self.set()).child(div().p(px(4.)).min_w(px(200.)).children(rows))))).with_priority(3).into_any_element())
+            .child(div().absolute().left(at.x.min(screen.width - px(280.)).max(px(EDGE))).map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).child(window(self.set()).child(self.lifts(0.)).child(div().p(px(4.)).min_w(px(200.)).children(rows))))).with_priority(3).into_any_element())
     }
     /// What was just done, with its Undo: by the icon it was about, or where it belongs.
     /// Those that would cover each other stand in one column, the newest nearest to its place.
@@ -725,6 +882,7 @@ impl Play {
         let takes = n.back.is_some() && (n.clicks || self.core.active);
         div().relative().flex().items_center().gap(px(8.)).max_w(px(360.)).pl(px(10.)).pr(px(6.)).py(px(5.)).bg(c(0x29241d)).border_1().border_color(LINE_STRONG).rounded(px(4.))
             .shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.5), false)]).body(SM).text_color(FG).child(div().min_w_0().child(n.text.clone()).children(word(|| n.text.clone())))
+            .child(self.lifts(0.))
             .when(takes, |d| d.occlude().child(self.area(spot, true, |_| ())))
             .when(n.back.is_some(), |d| d
                 .child(div().id(("note-undo", id)).relative().flex_none().px(px(4.)).text_color(ACCENT).font_weight(FontWeight::SEMIBOLD).cursor_pointer().hover(|s| s.underline()).child("Undo").children(woke_ui::places::spot(|| "button undo"))
@@ -746,7 +904,7 @@ fn sign(class: &str) -> &str { class.rsplit(' ').next().unwrap_or(class) }
 
 /// The game's info coin, with a long explanation on hover.
 fn help(id: &'static str, text: &str, set: Set, z: f32) -> Stateful<Div> {
-    div().placed(id).flex_none().size(tall(24. * z)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip(tip(text.to_string()))
+    div().placed(id).flex_none().size(tall(24. * z)).cursor(woke_ui::cursors::HELP).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip(tip(text.to_string()))
 }
 /// How wide a card's frame is.
 const THIN: f32 = 6.;
@@ -793,12 +951,17 @@ impl Render for Play {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
         self.zoom = window.zoom();
+        self.window = Some(window.window_handle());
         self.areas.borrow_mut().clear();
+        self.lifted.borrow_mut().clear();
         if let Some(w) = &self.words { w.0.borrow_mut().clear() }
         self.drawn.set(self.drawn.get() + 1);
         self.box_asked(window, cx);
+        let on = window.is_window_hovered();
+        if std::mem::replace(&mut self.hovered, on) && !on { let me = cx.entity(); window.defer(cx, move |_, cx| me.update(cx, |this, cx| this.mouse_gone(cx))) }
         let seen = self.core.active || self.core.found;
-        let row = seen.then(|| self.row(screen, window, cx)).flatten();
+        self.hung.clear();
+        let (row, popups) = seen.then(|| self.row(screen, window, cx)).flatten().unzip();
         let notes = self.notes(screen, cx);
         let menu = self.grip_layer(screen, cx);
         let pins = if seen { self.pins_drawn(screen, window, cx) } else { vec![] };
@@ -809,7 +972,7 @@ impl Render for Play {
             div().absolute().left(ink.px(k.r.0)).top(ink.px(k.r.1)).w(ink.px(k.r.2)).h(ink.px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
         });
         let me = cx.entity().downgrade();
-        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(notes).children(menu).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx))
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(popups.into_iter().flatten()).children(notes).children(menu).child(self.popups.clone()).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx)).children(self.press_elsewhere(cx))
             // Drawn after all of it was laid out.
             .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }
@@ -935,6 +1098,143 @@ mod tests {
             assert!(cx.debug_bounds("tip").is_some(), "{game:?}: at {b:?}, zoom {zoom}");
         }
     }
+    /// The dock with a window over all of it, drawn after it, that counts its clicks.
+    struct Under(Entity<Play>, Rc<Cell<u32>>);
+    impl Render for Under {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let hit = self.1.clone();
+            div().size_full().child(self.0.clone()).child(div().id("window").absolute().inset_0().occlude().on_any_mouse_down(move |_, _, _| hit.set(hit.get() + 1)))
+        }
+    }
+    fn under_a_window(game: Game, active: bool, place: Value, cx: &mut TestAppContext) -> (Entity<Play>, Rc<Cell<u32>>, &mut gpui::VisualTestContext) {
+        let mut book = Book::of(game).default.clone();
+        book["woke"]["setupDone"] = json!(true);
+        book["woke"]["seenNews"] = json!([]);
+        if !place.is_null() { book["woke"]["dock"] = place }
+        let settings = Rc::new(RefCell::new(Settings::new(game, book)));
+        let hit = Rc::new(Cell::new(0));
+        let seen = hit.clone();
+        let (at, cx) = cx.add_window_view(|_, cx| Under(cx.new(|cx| Play::new(settings, 0., cx)), seen));
+        let play = at.read_with(cx, |u, _| u.0.clone());
+        play.update(cx, |p, cx| p.state(true, active, false, cx));
+        (play, hit, cx)
+    }
+    fn frames(cx: &mut gpui::VisualTestContext) { for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() } }
+
+    /// A window covers the icons and their lines while the overlay is open; over the game, and with an icon's card open, they are on top.
+    #[gpui::test]
+    fn a_window_covers_the_row(cx: &mut TestAppContext) {
+        for game in [Game::Poe1, Game::Poe2] {
+            // The overlay open, an icon's card open, who gets the click.
+            for (active, card, window) in [(true, false, true), (true, true, false), (false, false, false)] {
+                let (play, hit, cx) = under_a_window(game, active, Value::Null, cx);
+                play.update(cx, |p, cx| p.with(cx, |c| { c.peek("whats-new", "x", "Buyer wants a Divine Orb", None); if card { c.show_card("whats-new") } }));
+                frames(cx);
+                let (line, icon) = play.read_with(cx, |p, _| { assert_eq!(p.core.busy(), card); (p.shelf.get(), p.icons.borrow()["whats-new"]) });
+                assert!(line.size.width > px(0.), "{game:?}: the line is there");
+                // The line's own button at its right end, then the icon.
+                for (what, at) in [("line", point(line.right() - px(14.), line.bottom() - px(13.))), ("icon", icon.center())] {
+                    hit.set(0);
+                    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+                    assert_eq!(hit.get() == 1, window, "{game:?}: {what}, overlay open {active}, card open {card}");
+                }
+            }
+        }
+    }
+    /// What is over the windows is told, for the pages in them to make room; what is under them isn't, a card held open with it.
+    #[gpui::test]
+    fn what_is_over_the_windows_is_told(cx: &mut TestAppContext) {
+        for game in [Game::Poe1, Game::Poe2] {
+            let (play, hit, cx) = under_a_window(game, true, Value::Null, cx);
+            let told = Rc::new(Cell::new(0));
+            let kept = told.clone();
+            cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| if matches!(e, PlayEvent::Front) { kept.set(kept.get() + 1) }).detach());
+            play.update(cx, |p, cx| p.with(cx, |c| { c.peek("whats-new", "x", "Buyer wants a Divine Orb", None); c.hold("whats-new"); c.close() }));
+            frames(cx);
+            let card = |cx: &mut gpui::VisualTestContext| play.read_with(cx, |p, _| { assert!(p.core.is_open("whats-new"), "{game:?}: held open"); p.cards.borrow()["whats-new"] });
+            let at = card(cx);
+            assert!(play.read_with(cx, |p, _| p.front().is_empty() && !p.core.busy()), "{game:?}: nothing is over the windows");
+            cx.simulate_mouse_down(at.center(), MouseButton::Left, Modifiers::none());
+            assert_eq!(hit.get(), 1, "{game:?}: the held card is under the window, with its icon");
+            play.update(cx, |p, cx| p.with(cx, |c| c.show_card("whats-new")));
+            frames(cx);
+            let at = card(cx);
+            let (front, line, icon) = play.read_with(cx, |p, _| (p.front().to_vec(), p.shelf.get(), p.icons.borrow()["whats-new"]));
+            for (what, b) in [("card", at), ("line", line), ("icon", icon)] {
+                assert!(front.iter().any(|f| f.contains(&b.origin) && f.contains(&(b.bottom_right() - point(px(1.), px(1.))))), "{game:?}: the {what} is over them: {b:?} in {front:?}");
+            }
+            assert!(told.get() > 0);
+            let was = told.get();
+            frames(cx);
+            assert_eq!(told.get(), was, "{game:?}: told once");
+            // The press left the mouse on the card.
+            cx.simulate_mouse_move(point(px(1.), px(1.)), None, Modifiers::none());
+            play.update(cx, |p, cx| p.with(cx, |c| c.close()));
+            frames(cx);
+            assert!(play.read_with(cx, |p, _| p.front().is_empty()) && told.get() > was, "{game:?}: and that it went");
+        }
+    }
+    /// From a card straight onto a page in a window: the card shuts, and makes no hole in it any more. Back on it in time, it stays.
+    #[gpui::test]
+    fn the_mouse_goes_from_a_card_onto_a_page(cx: &mut TestAppContext) {
+        for (game, back) in [Game::Poe1, Game::Poe2].into_iter().flat_map(|g| [(g, false), (g, true)]) {
+            let (play, _, cx) = under_a_window(game, true, Value::Null, cx);
+            play.update(cx, |p, cx| { p.still = Some(1000.); p.with(cx, |c| { c.peek("whats-new", "x", "Buyer wants a Divine Orb", None); c.show_card("whats-new") }) });
+            frames(cx);
+            let card = play.read_with(cx, |p, _| p.cards.borrow()["whats-new"]);
+            let on = |cx: &mut gpui::VisualTestContext| play.read_with(cx, |p, _| p.core.is_over(Spot::Card("whats-new")));
+            cx.simulate_mouse_move(card.center(), None, Modifiers::none());
+            assert!(on(cx), "{game:?}: the mouse is on the card");
+            play.update(cx, |p, cx| p.mouse_gone(cx));
+            frames(cx);
+            assert!(!on(cx));
+            if back { cx.simulate_mouse_move(card.center() + point(px(3.), px(3.)), None, Modifiers::none()); assert!(on(cx), "{game:?}: and is on it again") }
+            play.update(cx, |p, cx| { p.still = Some(2000.); p.with(cx, |c| c.tick(2000.)) });
+            frames(cx);
+            assert!(play.read_with(cx, |p, _| (p.core.is_open("whats-new"), p.front().is_empty()) == (back, !back)), "{game:?}, back on it {back}");
+        }
+    }
+    /// The right-click menu of something in a card lies over that card, and takes the clicks there.
+    #[gpui::test]
+    fn a_cards_own_menu_is_above_it(cx: &mut TestAppContext) {
+        for (game, active) in [Game::Poe1, Game::Poe2].into_iter().flat_map(|g| [(g, true), (g, false)]) {
+            let (play, hit, cx) = under_a_window(game, active, Value::Null, cx);
+            let page = json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "card": { "h": 200, "parts": [] } }], "menu": { "id": "trade", "card": { "w": 100, "h": 50, "parts": [] } } });
+            play.update(cx, |p, cx| { p.with(cx, |c| c.show_card("trade")); p.from_page(page, cx) });
+            frames(cx);
+            // Opened in the middle of the card.
+            let card = play.read_with(cx, |p, _| p.cards.borrow()["trade"]);
+            play.update(cx, |p, cx| { p.press_at = card.center(); cx.notify() });
+            frames(cx);
+            let on = |cx: &mut gpui::VisualTestContext, s: Spot| play.read_with(cx, |p, _| p.core.is_over(s));
+            cx.simulate_mouse_move(card.center() + point(px(10.), px(10.)), None, Modifiers::none());
+            // While you play the game's side says what the mouse is on, by the areas.
+            if active { assert!(on(cx, Spot::Popup) && !on(cx, Spot::Card("trade")), "{game:?}: the menu has the mouse, not the card under it") }
+            cx.simulate_mouse_down(card.center() + point(px(10.), px(10.)), MouseButton::Left, Modifiers::none());
+            assert!(hit.get() == 0 && play.read_with(cx, |p, _| p.core.item_menu.is_some()), "{game:?}: pressed on it, it stays");
+        }
+    }
+    /// A card hangs at its icon wherever the row is, from the first frame it can be seen in, and goes with it.
+    #[gpui::test]
+    fn a_card_hangs_at_its_icon(cx: &mut TestAppContext) {
+        for game in [Game::Poe1, Game::Poe2] {
+            for (x, y, vertical) in [(5., 5., false), (5., 90., false), (80., 5., false), (80., 90., false), (5., 10., true), (90., 80., true)] {
+                let (play, _, cx) = under_a_window(game, true, json!({ "x": x, "y": y, "vertical": vertical }), cx);
+                play.update(cx, |p, cx| { p.with(cx, |c| c.show_card("toolkit")); p.tell("toolkit", "problem", &json!({ "key": "client-log", "text": "Not found" }), cx) });
+                let look = |cx: &mut gpui::VisualTestContext| { frames(cx); play.read_with(cx, |p, _| (p.icons.borrow()["toolkit"], p.cards.borrow()["toolkit"])) };
+                let by = |(i, c): (Bounds<Pixels>, Bounds<Pixels>)| {
+                    let near = |a: Pixels, b: Pixels| (a - b).abs() < px(1.);
+                    if vertical { (near(c.left(), i.right() + px(GAP)) || near(c.right(), i.left() - px(GAP))) && (near(c.top(), i.top()) || near(c.bottom(), i.bottom())) }
+                    else { (near(c.top(), i.bottom() + px(GAP)) || near(c.bottom(), i.top() - px(GAP))) && (near(c.left(), i.left()) || near(c.right(), i.right())) }
+                };
+                let was = look(cx);
+                assert!(by(was), "{game:?} at {x} {y} {vertical}: {was:?}");
+                play.update(cx, |p, cx| p.with(cx, |c| c.world.change(|s| s.value["woke"]["dock"]["y"] = json!(y - 4.))));
+                let now = look(cx);
+                assert!(by(now) && now.0 != was.0, "{game:?} at {x} {y} {vertical}: {now:?}");
+            }
+        }
+    }
     /// Over the game an Undo takes its click whoever's note it is; the rest of the note, and one without it, lets clicks through.
     #[gpui::test]
     fn an_undo_over_the_game_takes_its_click(cx: &mut TestAppContext) {
@@ -982,6 +1282,35 @@ mod tests {
             assert!(inside(0) && inside(1) && word[2].as_f64().unwrap() == (40. * z as f64).round(), "{game:?}: {word} in {card}");
         }
     }
+    /// The overlay opens with the mouse already on an icon: its card opens as it does today, without leaving first.
+    fn opened_under_the_mouse(game: Game, cx: &mut TestAppContext) {
+        let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+        let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
+        play.update(cx, |p, cx| { p.state(true, false, false, cx); p.from_page(json!({ "icons": [{ "id": "boss-runs", "title": "Boss runs", "show": true, "card": { "h": 200, "parts": [] } }] }), cx) });
+        for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() }
+        let icon = Spot::Icon("boss-runs");
+        let at = play.read_with(cx, |p, _| p.icons.borrow()["boss-runs"].center());
+        // While you play the game side says so, and the overlay's window is handed the move.
+        play.update(cx, |p, cx| p.mouse_over(&[icon.number()], cx));
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        play.update(cx, |p, cx| p.state(true, true, false, cx));
+        cx.run_until_parked();
+        assert!(!play.read_with(cx, |p, _| p.core.is_over(icon)), "{game:?}: opened, it knows of no mouse yet");
+        // The one it hears when it opened (platform.rs `opened`).
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        assert!(play.read_with(cx, |p, _| p.core.is_over(icon)), "{game:?}: the mouse on it is heard");
+        play.update(cx, |p, cx| p.with(cx, |c| { let later = c.world.now + 1000.; c.tick(later) }));
+        assert!(play.read_with(cx, |p, _| p.core.is_open("boss-runs")), "{game:?}: its card opens");
+        // More moves on it change nothing, and off it the card goes.
+        cx.simulate_mouse_move(at + point(px(2.), px(2.)), None, Modifiers::none());
+        assert!(play.read_with(cx, |p, _| p.core.is_open("boss-runs")));
+        cx.simulate_mouse_move(point(px(3.), px(3.)), None, Modifiers::none());
+        assert!(!play.read_with(cx, |p, _| p.core.is_over(icon)), "{game:?}: gone from it");
+    }
+    #[gpui::test]
+    fn the_overlay_opens_under_the_mouse_poe1(cx: &mut TestAppContext) { opened_under_the_mouse(Game::Poe1, cx) }
+    #[gpui::test]
+    fn the_overlay_opens_under_the_mouse_poe2(cx: &mut TestAppContext) { opened_under_the_mouse(Game::Poe2, cx) }
     fn in_a_card(game: Game, cx: &mut TestAppContext) {
         let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
         let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));

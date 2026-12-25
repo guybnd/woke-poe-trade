@@ -3,7 +3,7 @@
 //! and the trade allowance bar's place.
 use woke_ui::places::Placed as _;
 use super::PanelEvent;
-use super::allowance::{Meter, bar as allowance_bar};
+use super::allowance::{Meter, Metered, bar as allowance_bar};
 use gpui::{
     AnyElement, Bounds, Context, CursorStyle, Div, EventEmitter, MouseButton, MouseDownEvent, PathBuilder, Pixels, Point, Rgba, ScrollHandle, SharedString, TextRun, Window,
     anchored, bounds, canvas, deferred, div, point, prelude::*, px, relative, size,
@@ -112,13 +112,11 @@ impl Frame {
 }
 
 /// What both kinds of window have: a price check, and a check that isn't one.
-pub(crate) trait Framed: Render + EventEmitter<PanelEvent> + Sized {
+pub(crate) trait Framed: Metered + EventEmitter<PanelEvent> {
     fn frame(&mut self) -> &mut Frame;
     fn pinned(&self) -> bool;
     /// The league's full name; empty without one.
     fn league(&self) -> String;
-    /// A short note at its foot, with a way back.
-    fn told(&mut self, words: &'static str, undo: super::ties::Undo, cx: &mut Context<Self>);
 }
 
 pub(crate) fn text_width(text: &str, size: Pixels, window: &Window) -> f32 {
@@ -138,9 +136,11 @@ pub(crate) fn plaque_left(f: &Frame, league: &str, window: &Window) -> f32 {
     f.width / 2. - (text_width(&title(league).0, LG, window) + 12.).max(least) / 2. - 30.
 }
 
-pub(crate) fn bar_button(id: &'static str, sign: char, on: bool) -> gpui::Stateful<Div> {
+pub(crate) fn bar_button(id: &'static str, sign: char, on: bool) -> gpui::Stateful<Div> { bar_sign(id, sign, on, 1.) }
+/// The same, `strong` while the mouse isn't on it.
+fn bar_sign(id: &'static str, sign: char, on: bool, strong: f32) -> gpui::Stateful<Div> {
     div().placed(id).size(px(24.)).flex().flex_none().items_center().justify_center().cursor_pointer().text_color(if on { c(0xf0dcb2) } else { c(0xb39a73) })
-        .hover(|s| s.text_color(c(0xf0dcb2))).child(icon(sign, px(12.)))
+        .opacity(strong).hover(|s| s.opacity(1.).text_color(c(0xf0dcb2))).child(icon(sign, px(12.)))
 }
 
 /// The window round `content`. `left` follows the pin in the title bar, `right` stands before the look menu,
@@ -150,7 +150,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let (pinned, league) = (this.pinned(), this.league());
     let banners = banner(this.frame(), cx);
     let update = this.frame().update.as_ref().map(|(there, then)| note_box(WARN, '\u{f06a}', div().flex().flex_wrap().gap_x(px(4.)).child(there.clone()).child(div().text_color(DIM).child(then.clone())), vec![]).mx(px(16.)).mt(px(8.)));
-    let allowance = allowance_bar(this.frame(), cx);
+    let allowance = allowance_bar(this, cx);
     let menus = [look_menu(this.frame(), cx), league_menu(this.frame(), &league, cx)];
     let f = this.frame();
     let (set, moved, open, has_leagues) = (f.look(), f.moved, f.open, !f.leagues.is_empty());
@@ -161,14 +161,10 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let at = f.at.clone();
     let close = if set == Set::Poe2 { 14. } else { 10. };
     div().relative().w_full().map(|d| match f.tall { Some(h) => d.max_h(px(h)), None => d.max_h_full() }).flex().flex_col().pt(px(TITLE)).pb(px(11.)).px(px(11.))
-        .bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).occlude()
+        .border_1().border_color(c(0)).text_color(FG).occlude()
         .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
-        .child(canvas(move |b, w, cx| if { let was = at.replace(b); was.origin != b.origin || was.size.width != b.size.width } { w.defer(cx, |w, _| w.refresh()) }, move |b, _, w, _| {
-            if let Some(stone) = set.get("stone") {
-                let s = stone.size(0);
-                art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.));
-            }
-        }).absolute().top_0().left_0().size_full())
+        .child(canvas(move |b, w, cx| if { let was = at.replace(b); was.origin != b.origin || was.size.width != b.size.width } { w.defer(cx, |w, _| w.refresh()) }, |_, _, _, _| ()).absolute().top_0().left_0().size_full())
+        .child(art::floor(set))
         .children(update).children(banners)
         .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere()).child(content))
         .children(foot.map(|f| div().relative().flex_none().child(f)))
@@ -181,7 +177,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
         }).absolute().top_0().left_0().size_full())
         .child(div().placed("bar").absolute().top_0().left_0().right_0().h(px(TITLE)).flex().items_center().justify_center()
             .on_mouse_down(MouseButton::Left, grab(Edge::Bar, cx))
-            .child(div().placed("league").px(px(6.)).h_full().flex().items_center().label(LG).text_color(c(0xf3e2bd)).when(has_leagues, |d| d.cursor_pointer()).relative().children(woke_ui::places::word(|| format!("league {name}"))).child(shaded(name.into()))
+            .child(div().placed("league").px(px(6.)).h_full().flex().items_center().label(LG).text_color(c(0xf3e2bd)).map(|d| if has_leagues { d.cursor_pointer() } else { d.cursor(woke_ui::cursors::MOVE) }).relative().children(woke_ui::places::word(|| format!("league {name}"))).child(shaded(name.into()))
                 .when_some(hint, |d, h| d.tooltip(tip(h)))
                 .on_click(cx.listener(|this, _, _, cx| {
                     let f = this.frame();
@@ -190,7 +186,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
                     cx.notify();
                 }))))
         .child(div().absolute().top(px(6.)).left(px(58.)).flex().items_center().gap(px(4.)).occlude()
-            .child(bar_button("pin", '\u{f08d}', pinned)
+            .child(bar_sign("pin", '\u{f08d}', false, if pinned { 1. } else { 0.6 })
                 .tooltip(tip(pin_help))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Pin))))
             .when(moved, |d| d.child(bar_button("dock", '\u{f0db}', false).tooltip(tip("Back to the side of the screen")).on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Dock)))))
@@ -225,7 +221,7 @@ fn grab<T: Framed>(edge: Edge, cx: &mut Context<T>) -> impl Fn(&MouseDownEvent, 
 
 fn popup(id: &'static str, at: Point<Pixels>, corner: gpui::Anchor, body: Div, cx: &mut Context<impl Framed>) -> AnyElement {
     deferred(anchored().position(at).anchor(corner).snap_to_window_with_margin(px(8.)).child(
-        body.placed(id).occlude().bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).text_color(FG)
+        body.placed(id).occlude().bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).text_color(FG)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.frame().open = None; cx.notify() })),
     )).with_priority(10).into_any_element()
 }

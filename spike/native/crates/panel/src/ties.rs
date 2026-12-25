@@ -4,13 +4,14 @@ use super::Market;
 use super::edits::Kit;
 use super::own::Files;
 use super::prices::Sources;
-use gpui::{App, Global};
+use gpui::{App, Global, Pixels, Point};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use woke_net::nightmare::BossRuns;
+use woke_boss_runs::prefs::Prefs as BossRuns;
+use woke_core::ParsedItem;
 
 /// Puts back what a click changed.
 pub type Undo = Rc<dyn Fn(&mut App)>;
@@ -22,15 +23,23 @@ pub trait MenuTies {
     /// Ctrl + Space's own keys, "" for none. None: it's switched off.
     fn search_keys(&self) -> Option<String>;
     fn search(&self, name: &str, cx: &mut App);
+    /// The price check of an item that is in no check yet. `listing`: which of your listings it is.
+    /// `at`: where the mouse is, in the window's own pixels.
+    fn check(&self, item: ParsedItem, listing: Option<String>, at: Point<Pixels>, cx: &mut App);
+    /// A page of the trade site.
+    fn trade(&self, url: &str, cx: &mut App);
     /// The wiki's page in Item info. `plate`: the item's text down to its name.
     fn wiki(&self, plate: &str, cx: &mut App);
-    /// Whether Market watches it. `kind`: poe.ninja's word for it. None: Market is off.
-    fn watched(&self, kind: &str, name: &str) -> Option<bool>;
+    /// One of its pages there, asked for by name and not with the mouse on the item (Ctrl + Space): it stays on the
+    /// side it was on last. `site`: "wiki", "poedb" or "coe", the played game's own.
+    fn lookup(&self, site: &'static str, plate: &str, cx: &mut App);
+    /// Whether Market watches it. `kind`: poe.ninja's word for it, `variant`: its version, "" for none. None: Market is off.
+    fn watched(&self, kind: &str, name: &str, variant: &str) -> Option<bool>;
     /// Whether a tooltip still says what a right-click opens; counts as shown.
     fn menu_hint(&self) -> bool;
     /// The menu was opened: nobody needs telling any more.
     fn menu_known(&self, cx: &mut App);
-    fn watch(&self, kind: &str, name: &str, on: bool, cx: &mut App) -> Undo;
+    fn watch(&self, kind: &str, name: &str, variant: &str, on: bool, cx: &mut App) -> Undo;
 }
 
 /// What the last read of the stash holds, for a tooltip's "You have 34". Nothing

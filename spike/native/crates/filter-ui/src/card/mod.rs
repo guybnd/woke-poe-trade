@@ -9,8 +9,7 @@ use crate::edit::set_item;
 use crate::footer::woke_reload::Reload;
 use crate::item_facts::item_facts;
 use crate::look::*;
-use crate::model::{Filter, FilterEvent};
-use crate::new_file;
+use crate::model::{Filter, FilterEvent, Showing};
 use crate::nav::{Focus, Gear, Loot, Nav, Tab};
 use crate::pages::PageCx;
 use crate::parts::bits::{empty, ghost, icon_button};
@@ -24,7 +23,7 @@ use gpui::{AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, 
 use std::cell::Cell;
 use std::rc::Rc;
 use says::{Act, Key, Says, own_edit, says, stepped};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 use woke_core::ParsedItem;
 use woke_loot::Str;
@@ -72,7 +71,9 @@ pub struct ItemCard {
     area: Option<f64>,
     found: Option<Arc<Found>>,
     /// The build and area level `found` is of, and the one being looked in.
-    of: Option<(Arc<Built>, f64, Option<Arc<Doc>>)>,
+    of: Option<(Weak<Built>, f64, Option<Weak<Doc>>)>,
+    /// The filter stays built while the card is up.
+    showing: Option<Showing>,
     /// What the game does with it on the older version it still runs.
     older: Option<String>,
     finding: Option<Task<()>>,
@@ -137,24 +138,24 @@ impl ItemCard {
         ];
         let (moved, size) = (placed(filter.read(cx)).unwrap_or_default(), sized(filter.read(cx)));
         ItemCard {
-            p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: None, found: None, of: None, older: None, finding: None, stamp: None, score: None, says: None,
+            p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: None, found: None, of: None, showing: None, older: None, finding: None, stamp: None, score: None, says: None,
             trail: None, tour: 0, toast: None, toasts: 0, moved, grab: None, size, drawn: Rc::default(), right: false, had: false, lost: None, _subs: subs,
         }
     }
     /// It was closed: it doesn't take the keyboard back.
-    pub fn put_away(&mut self) { self.had = false }
+    pub fn put_away(&mut self) { (self.had, self.showing) = (false, None) }
     /// Another item under the mouse.
     pub fn show(&mut self, text: String, parsed: Option<Arc<ParsedItem>>, cx: &mut Context<Self>) {
         self.copy = Some(Copy { text, parsed, facts: None });
         self.area = None;
         (self.found, self.of, self.older, self.finding, self.stamp, self.trail, self.score, self.says, self.toast) = (None, None, None, None, None, None, None, None, None);
         self.p.popups.update(cx, |p, cx| if p.any() { p.close(cx) });
+        self.showing = Some(self.p.filter.update(cx, |f, cx| f.show(cx)));
         self.work(cx);
         cx.notify();
     }
     /// Closes what is open over the card. False: nothing was.
     pub fn back_out(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.p.filter.read(cx).new_file_steps().is_some() { self.p.filter.update(cx, |f, cx| f.close_new_file(false, cx)); return true }
         let any = self.p.popups.read(cx).any();
         if any { self.p.popups.update(cx, |p, cx| p.close(cx)) }
         any
@@ -220,8 +221,8 @@ impl ItemCard {
             self.says = self.found.as_ref().zip(says::View::of(f)).map(|(x, v)| says(&v, facts, x, self.score.as_ref()));
         }
         let Some(built) = f.built.clone() else { return };
-        if self.of.as_ref().is_some_and(|(b, of, o)| Arc::ptr_eq(b, &built) && *of == area && o.as_ref().map(Arc::as_ptr) == old.as_ref().map(Arc::as_ptr)) { return }
-        self.of = Some((built.clone(), area, old.clone()));
+        if self.of.as_ref().is_some_and(|(b, of, o)| b.as_ptr() == Arc::as_ptr(&built) && *of == area && o.as_ref().map(Weak::as_ptr) == old.as_ref().map(Arc::as_ptr)) { return }
+        self.of = Some((Arc::downgrade(&built), area, old.as_ref().map(Arc::downgrade)));
         let (facts, prices) = (facts.clone(), f.currency().on);
         let job = cx.background_spawn(async move {
             let found = altf::find(&built, &facts, prices);
@@ -425,7 +426,7 @@ impl ItemCard {
         let open = self.go_words().is_none().then(|| ghost("editor").child("Open editor").on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Open(None)))));
         div().flex().flex_none().items_center().gap(px(8.)).min_h(px(36.)).px(px(10.)).py(px(5.)).border_t_1().border_color(LINE).num(XS).text_color(DIM)
             .child(div().flex_1().min_w_0().child(left)).children(undo).children(open)
-            .child(button("save").border_color(ACCENT).text_color(GOLD_HI).when(off, |d| d.opacity(0.5)).child(f.save_name()).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl + S"))
+            .child(button("save").when(off, |d| d.opacity(0.5).cursor_default()).child(f.save_name()).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl + S"))
                 .when(!off, |d| d.on_click(cx.listener(|this, _, _, cx| this.save(cx))))).into_any_element()
     }
 }
@@ -439,6 +440,7 @@ impl Render for ItemCard {
         self.lost.get_or_insert_with(|| cx.on_focus_lost(window, |this: &mut Self, window, cx| if std::mem::take(&mut this.had) { window.focus(&this.focus, cx) }));
         let f = self.p.filter.read(cx);
         let (poe2, dirty) = (f.poe2(), f.dirty());
+        woke_ui::look::draws(poe2);
         let failed = f.error.clone().filter(|_| !f.ready());
         let set = woke_ui::look::art(poe2);
         let most: Pixels = window.viewport_size().height * 0.85 - px(40. + 11. + 38.);
@@ -449,7 +451,7 @@ impl Render for ItemCard {
         };
         let toast = self.toast.as_ref().map(|t| div().absolute().bottom(px(56.)).left_0().right_0().flex().justify_center().child(
             div().max_w(px(400.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).child(t.0.clone())));
-        let (footer, banner, steps) = (self.footer(cx), self.banner(cx), new_file::steps(&self.p.filter, cx));
+        let (footer, banner) = (self.footer(cx), self.banner(cx));
         let (me, held, drawn) = (cx.entity().downgrade(), self.grab, self.drawn.clone());
         let follow = canvas(move |b, _, _| drawn.set(b), move |_, _, window, _| {
             let Some(g) = held else { return };
@@ -468,22 +470,27 @@ impl Render for ItemCard {
             edge("card-corner", Edge::Corner, gpui::CursorStyle::ResizeUpLeftDownRight).right_0().bottom_0().size(px(14.)),
         ];
         let (wide, tall) = self.size;
-        div().placed("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y).w(px(wide)).when_some(tall, |d, h| d.h(px(h)).flex().flex_col()).pt(px(40.)).px(px(11.)).pb(px(11.)).bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
+        // No room for the crest between the carved ends: a plain name at the left, as in every tool's window (title-fit.ts).
+        let name = crate::title_width(TITLE, window);
+        let crest = (name + 12.) / 2. + if poe2 { 85. } else { 33. } <= wide / 2. - 88.;
+        div().placed("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y).w(px(wide)).when_some(tall, |d, h| d.h(px(h)).flex().flex_col()).pt(px(40.)).px(px(11.)).pb(px(11.)).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
             .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
-            .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().top_0().left_0().size_full())
-            .child(div().relative().flex().flex_col().when(tall.is_some(), |d| d.flex_1().min_h_0()).bg(ca(0x0a0806, 0.55)).children(banner).child(div().placed("card-body").flex().flex_col().map(|d| if tall.is_some() { d.flex_1().min_h_0() } else { d.max_h(most) }).overflow_y_scroll().child(body)).child(footer))
+            .child(art::floor(set))
+            .child(div().relative().flex().flex_col().when(tall.is_some(), |d| d.flex_1().min_h_0()).bg(woke_ui::look::VEIL).children(banner).child(div().placed("card-body").flex().flex_col().map(|d| if tall.is_some() { d.flex_1().min_h_0() } else { d.max_h(most) }).overflow_y_scroll().child(body)).child(footer))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(40.)));
                 art::title_bar(w, set, bar);
-                art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
+                if crest { art::crest(w, set, bounds(point(bar.center().x - px(name / 2.), bar.origin.y + px(14.)), size(px(name), px(10.)))) }
             }).absolute().top_0().left_0().size_full())
-            .child(follow).child(div().placed("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor_move().on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| this.hold(Edge::Title, e, cx))).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Filter rule for this item".into())))
+            .child(follow).child(div().placed("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor(woke_ui::cursors::MOVE).on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| this.hold(Edge::Title, e, cx))).flex().items_center().label(LG).text_color(c(0xf3e2bd))
+                .map(|d| if crest { d.justify_center().child(shaded(TITLE.into())) } else { d.pl(px(52.)).pr(px(44.)).child(div().min_w_0().truncate().child(TITLE)) }))
             .child(div().placed("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Close))))
-            .children(edges).children(toast).children(steps.map(|s| div().absolute().top(px(44.)).left_0().right_0().flex().justify_center().child(s))).child(self.p.popups.clone())
+            .children(edges).children(toast).child(self.p.popups.clone())
     }
 }
 
+const TITLE: &str = "Filter rule for this item";
 /// "Briskwrap Rhoahide Coat": the name on top, the base under it.
 fn named(f: &Facts) -> (&str, &str) {
     let full: &str = if f.name.is_empty() { f.base_type.as_deref().unwrap_or_default() } else { &f.name };

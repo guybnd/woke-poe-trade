@@ -1991,6 +1991,15 @@ impl ParentElement for Div {
     }
 }
 
+/// Whether `child` lies inside `bounds`: whole device pixels at a zoom of 1.35 don't add up exactly.
+fn covers(bounds: &Bounds<Pixels>, child: &Bounds<Pixels>) -> bool {
+    let near = px(0.1);
+    child.left() >= bounds.left() - near
+        && child.top() >= bounds.top() - near
+        && child.right() <= bounds.right() + near
+        && child.bottom() <= bounds.bottom() + near
+}
+
 impl Element for Div {
     type RequestLayoutState = DivFrameState;
     type PrepaintState = Option<Hitbox>;
@@ -2089,28 +2098,34 @@ impl Element for Div {
             *handle.last_origin.borrow_mut() = bounds.origin - window.element_offset();
         }
         let content_size = if request_layout.child_layout_ids.is_empty() {
-            bounds.size
+            Size::default()
         } else if let Some(scroll_handle) = self.interactivity.tracked_scroll_handle.as_ref() {
             let mut state = scroll_handle.0.borrow_mut();
             state.child_bounds = Vec::with_capacity(request_layout.child_layout_ids.len());
             for child_layout_id in &request_layout.child_layout_ids {
                 let child_bounds = window.layout_bounds(*child_layout_id);
-                child_min = child_min.min(&child_bounds.origin);
-                child_max = child_max.max(&child_bounds.bottom_right());
+                // What only lies over this box says nothing of how much there is to scroll.
+                if !(window.floats(*child_layout_id) && covers(&bounds, &child_bounds)) {
+                    child_min = child_min.min(&child_bounds.origin);
+                    child_max = child_max.max(&child_bounds.bottom_right());
+                }
                 state.child_bounds.push(child_bounds);
             }
-            (child_max - child_min).into()
+            (child_max - child_min).max(&Default::default()).into()
         } else {
             for child_layout_id in &request_layout.child_layout_ids {
                 let child_bounds = window.layout_bounds(*child_layout_id);
-                child_min = child_min.min(&child_bounds.origin);
-                child_max = child_max.max(&child_bounds.bottom_right());
+                // What only lies over this box says nothing of how much there is to scroll.
+                if !(window.floats(*child_layout_id) && covers(&bounds, &child_bounds)) {
+                    child_min = child_min.min(&child_bounds.origin);
+                    child_max = child_max.max(&child_bounds.bottom_right());
+                }
 
                 if has_prepaint_listener {
                     children_bounds.push(child_bounds);
                 }
             }
-            (child_max - child_min).into()
+            (child_max - child_min).max(&Default::default()).into()
         };
 
         self.interactivity.prepaint(
@@ -2258,6 +2273,7 @@ pub struct Interactivity {
     pub(crate) mouse_move_listeners: Vec<MouseMoveListener>,
     pub(crate) mouse_exit_listeners: Vec<MouseExitListener>,
     pub(crate) file_drop_exit_listeners: Vec<FileDropExitListener>,
+    pub(crate) bar: Option<crate::bars::Bar>,
     pub(crate) scroll_listeners: Vec<ScrollListener>,
     pub(crate) pinch_listeners: Vec<PinchListener>,
     pub(crate) back_gesture_listeners: Vec<BackGestureListener>,
@@ -2381,7 +2397,13 @@ impl Interactivity {
                     );
                 }
 
-                let style = self.compute_style_internal(None, element_state.as_mut(), window, cx);
+                let mut style = self.compute_style_internal(None, element_state.as_mut(), window, cx);
+                if element_state.as_ref().is_some_and(|state| state.bar.needed)
+                    && scrolls_down(&style)
+                    && let Some(bars) = crate::bars::now()
+                {
+                    style.scrollbar_width = bars.width().into();
+                }
                 let layout_id = f(style, window, cx);
                 (layout_id, element_state)
             },
@@ -2453,7 +2475,7 @@ impl Interactivity {
                         let clicked_state = clicked_state.borrow();
                         self.active = Some(clicked_state.element);
                     }
-                    if self.hover_style.is_some() || self.group_hover_style.is_some() {
+                    if self.hover_style.is_some() || self.group_hover_style.is_some() || self.outlined() {
                         element_state
                             .hover_state
                             .get_or_insert_with(Default::default);
@@ -2501,6 +2523,31 @@ impl Interactivity {
                             let result = window.with_element_opacity(style.opacity, |window| {
                                 f(&style, scroll_offset, hitbox, window, cx)
                             });
+                            if let Some(element_state) = element_state.as_mut()
+                                && self.scroll_offset.is_some()
+                                && scrolls_down(&style)
+                                && let Some(bars) = crate::bars::now()
+                            {
+                                let most = self.scroll_most(bounds, &style, window).y;
+                                // The room beside it is of the next frame.
+                                if element_state.bar.see(most, bounds.size, self.content_size.height) {
+                                    window.request_animation_frame();
+                                }
+                                if let Some(handle) = self.tracked_scroll_handle.as_ref() {
+                                    handle.0.borrow_mut().bar_room =
+                                        if element_state.bar.needed { bars.width() } else { px(0.) };
+                                }
+                                if most >= px(1.) {
+                                    let edge = style.border_widths.to_pixels(window.rem_size());
+                                    let inside = Bounds::from_corners(
+                                        bounds.origin + point(edge.left, edge.top),
+                                        bounds.bottom_right() - point(edge.right, edge.bottom),
+                                    );
+                                    self.bar = Some(crate::bars::Bar::place(
+                                        bars, inside, most, &element_state.bar, window,
+                                    ));
+                                }
+                            }
                             (result, element_state)
                         },
                     )
@@ -2537,6 +2584,35 @@ impl Interactivity {
             || window.is_inspector_picking(cx)
     }
 
+    /// How far it scrolls each way.
+    fn scroll_most(&self, bounds: Bounds<Pixels>, style: &Style, window: &Window) -> Point<Pixels> {
+        fn round_to_two_decimals(pixels: Pixels) -> Pixels {
+            const ROUNDING_FACTOR: f32 = 100.0;
+            (pixels * ROUNDING_FACTOR).round() / ROUNDING_FACTOR
+        }
+
+        let rem_size = window.rem_size();
+        // Taffy lays the box out with the padding snapped to the device pixel
+        // grid (`to_taffy`); recomputed unsnapped, e.g. py_1 at a fractional
+        // rem size, it exceeds `bounds` and leaves the box scrollable by the
+        // sub-pixel difference.
+        let padding = style
+            .padding
+            .to_pixels(bounds.size.into(), rem_size)
+            .map(|edge| window.pixel_snap(*edge));
+        let padding_size = size(padding.left + padding.right, padding.top + padding.bottom);
+        // The floating point values produced by Taffy and ours often vary
+        // slightly after ~5 decimal places. This can lead to cases where after
+        // subtracting these, the container becomes scrollable for less than
+        // 0.00000x pixels. As we generally don't benefit from a precision that
+        // high for the maximum scroll, we round the scroll max to 2 decimal
+        // places here.
+        let padded_content_size = self.content_size + padding_size;
+        Point::from(padded_content_size - bounds.size)
+            .map(round_to_two_decimals)
+            .max(&Default::default())
+    }
+
     fn clamp_scroll_position(
         &self,
         bounds: Bounds<Pixels>,
@@ -2544,11 +2620,6 @@ impl Interactivity {
         window: &mut Window,
         _cx: &mut App,
     ) -> Point<Pixels> {
-        fn round_to_two_decimals(pixels: Pixels) -> Pixels {
-            const ROUNDING_FACTOR: f32 = 100.0;
-            (pixels * ROUNDING_FACTOR).round() / ROUNDING_FACTOR
-        }
-
         if let Some(scroll_offset) = self.scroll_offset.as_ref() {
             let mut scroll_to_bottom = false;
             if let Some(scroll_handle) = self.tracked_scroll_handle.as_ref() {
@@ -2568,26 +2639,7 @@ impl Interactivity {
                 .as_ref()
                 .map(|handle| handle.0.borrow_mut());
 
-            let rem_size = window.rem_size();
-            // Taffy lays the box out with the padding snapped to the device pixel
-            // grid (`to_taffy`); recomputed unsnapped, e.g. py_1 at a fractional
-            // rem size, it exceeds `bounds` and leaves the box scrollable by the
-            // sub-pixel difference.
-            let padding = style
-                .padding
-                .to_pixels(bounds.size.into(), rem_size)
-                .map(|edge| window.pixel_snap(*edge));
-            let padding_size = size(padding.left + padding.right, padding.top + padding.bottom);
-            // The floating point values produced by Taffy and ours often vary
-            // slightly after ~5 decimal places. This can lead to cases where after
-            // subtracting these, the container becomes scrollable for less than
-            // 0.00000x pixels. As we generally don't benefit from a precision that
-            // high for the maximum scroll, we round the scroll max to 2 decimal
-            // places here.
-            let padded_content_size = self.content_size + padding_size;
-            let scroll_max = Point::from(padded_content_size - bounds.size)
-                .map(round_to_two_decimals)
-                .max(&Default::default());
+            let scroll_max = self.scroll_most(bounds, style, window);
             // Clamp scroll offset in case scroll max is smaller now (e.g., if children
             // were removed or the bounds became larger).
             let mut scroll_offset = scroll_offset.borrow_mut();
@@ -2730,6 +2782,12 @@ impl Interactivity {
                                         }
 
                                         f(&style, window, cx);
+                                        if let Some(bar) = self.bar.take()
+                                            && let Some(scroll) = &self.scroll_offset
+                                        {
+                                            let (at, scroll) = (-scroll.borrow().y, scroll.clone());
+                                            bar.paint(at, move |to| scroll.borrow_mut().y = -to, window);
+                                        }
 
                                         if let Some(_hitbox) = hitbox {
                                             #[cfg(any(feature = "inspector", debug_assertions))]
@@ -2748,11 +2806,24 @@ impl Interactivity {
                             );
                         });
                     });
+                    // Over its own border, and not cut off by it.
+                    if self.hovered == Some(true)
+                        && self.outlined()
+                        && !cx.has_active_drag()
+                        && !window.last_input_was_touch()
+                    {
+                        crate::outline::paint(&style, bounds, window);
+                    }
                 });
 
                 ((), element_state)
             },
         );
+    }
+
+    /// A line goes round it while the mouse is on it.
+    fn outlined(&self) -> bool {
+        crate::outline::wanted(self.base_style.mouse_cursor)
     }
 
     #[cfg(debug_assertions)]
@@ -2971,7 +3042,7 @@ impl Interactivity {
             || cx.active_drag.is_some() && !self.drag_over_styles.is_empty()
         {
             let hitbox = hitbox.clone();
-            let hover_state = self.hover_style.as_ref().and_then(|_| {
+            let hover_state = (self.hover_style.is_some() || self.outlined()).then_some(()).and_then(|_| {
                 element_state
                     .as_ref()
                     .and_then(|state| state.hover_state.as_ref())
@@ -3755,6 +3826,25 @@ pub struct InteractiveElementState {
     /// or visible tooltip is still hovered after the element has moved.
     tooltip_source_bounds: Option<Rc<Cell<Bounds<Pixels>>>>,
     long_press_tooltip_active: Option<Rc<Cell<bool>>>,
+    bar: crate::bars::BarState,
+}
+
+impl InteractiveElementState {
+    /// How far it is scrolled, for one that isn't drawn for a while: a tooltip or a press of before
+    /// doesn't come back with it. None at its top.
+    pub(crate) fn only_scrolled(&self) -> Option<Self> {
+        let offset = self.scroll_offset.as_ref()?;
+        let scrolled = *offset.borrow() != Point::default();
+        scrolled.then(|| Self {
+            scroll_offset: Some(offset.clone()),
+            ..Default::default()
+        })
+    }
+}
+
+/// Only down: a picture that is dragged about both ways has no bar.
+fn scrolls_down(style: &Style) -> bool {
+    style.overflow.y == Overflow::Scroll && style.overflow.x != Overflow::Scroll
 }
 
 /// Whether or not the element or a group that contains it is clicked by the mouse.
@@ -4378,6 +4468,7 @@ struct ScrollHandleState {
     ongoing_scroll: Rc<RefCell<OngoingScroll>>,
     bounds: Bounds<Pixels>,
     max_offset: Point<Pixels>,
+    bar_room: Pixels,
     child_bounds: Vec<Bounds<Pixels>>,
     scroll_to_bottom: bool,
     overflow: Point<Overflow>,
@@ -4423,6 +4514,11 @@ impl ScrollHandle {
     /// Get the maximum scroll offset.
     pub fn max_offset(&self) -> Point<Pixels> {
         self.0.borrow().max_offset
+    }
+
+    /// Not in the published crate: the room at the right that is a scroll bar's (`with_scroll_bars`).
+    pub fn bar_room(&self) -> Pixels {
+        self.0.borrow().bar_room
     }
 
     /// Get the top child that's scrolled into view.

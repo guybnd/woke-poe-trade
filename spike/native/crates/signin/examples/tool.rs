@@ -93,7 +93,7 @@ mod on_windows {
             let (up, is_up) = channel();
             let desk = |_| page::Answer::new(200, "text/html", b"<title>Tools</title><body style='background:#000'><script>chrome.webview.postMessage('here')</script>".to_vec());
             // As the app opens it.
-            let tools = Browser::open(Options::tools(kept, [100, 100, 1000, 700], Own { desk: Arc::new(desk), script: "window.made=1".into() }), move |e| match e {
+            let tools = Browser::open(Options::tools(kept, [100, 100, 1000, 700], Own { desk: Arc::new(desk), script: "window.made=1".into(), alone: false }), move |e| match e {
                 Event::Said(_) => { let _ = up.send(()); }
                 Event::Ending => if let Some(s) = SITES.with(|s| s.borrow_mut().take()) { s.clear() },
                 Event::Failed(e) => println!("  the tools' window: {e}"),
@@ -107,8 +107,8 @@ mod on_windows {
             let (site, data, of) = (home.to_string(), kept.join("web"), login.clone());
             tools.mouth().later(move || {
                 // Escape is the app's, as there.
-                let keys = Keys { ours: Arc::new(|p| (p.key == 0x1b).then(|| { ESCAPES.fetch_add(1, SeqCst); "Escape".into() })), held: Arc::new(|on| HELD.store(on, SeqCst)) };
-                let signed = Opener { closes: CLOSES.lock().expect("no panic").unwrap_or(signed::CLOSES), login: of, home: Home::of(&[&site]), site, data, keys: keys.clone(), mouth: page::mouth().expect("a window"), log: Arc::new(|l| { if l.ends_with(": asleep") { ASLEEP.fetch_add(1, SeqCst); } println!("  {l}") }) };
+                let keys = Keys { ours: Arc::new(|p| (p.key == 0x1b).then(|| { ESCAPES.fetch_add(1, SeqCst); "Escape".into() })), held: Arc::new(|_, on| HELD.store(on, SeqCst)) };
+                let signed = Opener { closes: CLOSES.lock().expect("no panic").unwrap_or(signed::CLOSES), stand_in: false, login: of, home: Home::of(&[&site]), site, data, keys: keys.clone(), mouth: page::mouth().expect("a window"), log: Arc::new(|l| { if l.ends_with(": asleep") { ASLEEP.fetch_add(1, SeqCst); } println!("  {l}") }) };
                 let all = woke_signin::tool::sites(keys, Box::new(signed), SEEN.get(), move |w| { let _ = tell.send(w); });
                 SITES.with(|s| *s.borrow_mut() = Some(all.expect("the page's browser")));
             });
@@ -138,6 +138,15 @@ mod on_windows {
                 assert!(!w.contains("made-up-login"), "the login reached the tool's page");
                 if w.contains(part) { return Some(w) }
             }
+        }
+        /// Which of them come, in whatever order. One word of several: `a|b`.
+        fn hears_all<const N: usize>(&self, parts: [&str; N]) -> [bool; N] {
+            let (end, mut had) = (Instant::now() + SLOW, [false; N]);
+            while !had.iter().all(|h| *h) && let Ok(w) = self.heard.recv_timeout(end.saturating_duration_since(Instant::now())) {
+                assert!(!w.contains("made-up-login"), "the login reached the tool's page");
+                for (h, p) in had.iter_mut().zip(parts) { *h |= p.split('|').any(|p| w.contains(p)) }
+            }
+            had
         }
         fn shows(&self, title: &str) { self.until(&format!("\"title\":\"{title}")); }
         fn sees(&self, title: &str) -> bool { self.hears(&format!("\"title\":\"{title}")).is_some() }
@@ -371,13 +380,14 @@ mod on_windows {
         check("it follows its tool, and its size", soon(|| fills([250, 180, 400, 300])));
         place([50, 50, 600, 400], vec![[200, 150, 100, 100]]);
         check("another tool lies over it", soon(|| !is_at(350, 300) && is_at(250, 300) && is_at(450, 300)));
+        check("and all the rest shows", soon(|| fills([150, 150, 600, 400])));
         place([50, 50, 600, 400], vec![]);
         check("and is gone again", soon(|| fills([150, 150, 600, 400])));
         // A native window of the app over it: in front until the tools have the keyboard.
         d.tools.under(vec![[400, 250, 100, 100]]);
         if is_front() { println!("  the tools have the keyboard already") } else { check("a window of the app lies over it", soon(|| !is_at(550, 400) && is_at(250, 300))) }
         // Never a click on someone else's window.
-        if is_at(250, 300) && click(250, 300) {
+        if soon(|| is_at(250, 300)) && click(250, 300) {
             check("clicked, the app has the keyboard", soon(is_front));
             check("the site has it, as the app is told", soon(|| HELD.load(SeqCst)));
             check("it lies in front now", soon(|| is_at(550, 400)));
@@ -405,6 +415,43 @@ mod on_windows {
         }
         d.ask(1, Ask::Shut);
         check("gone with its tool", soon(|| !is_at(250, 300)));
+    }
+
+    /// A site in a window drawn by the app itself: it shows with nothing of the page on screen.
+    fn native_window(kept: &Path, path: &str) {
+        let bed = Bed::new(kept);
+        let d = bed.desk();
+        let id = sites::OURS + 1;
+        let own = |at, cuts: Vec<[i32; 4]>, away| d.tools.mouth().later(move || page::own(vec![(at, cuts)], away));
+        let ask = |ask| d.with(move |s| s.hear(sites::Site { id, ask, tool: Some(-1) }));
+        d.with(|s| { page::spots(Some(&[])); s.open(&[-1]) });
+        ask(Ask::Open(format!("{}{path}", bed.home)));
+        ask(Ask::Place(Some(Placed { at: [50, 50, 600, 400], cuts: vec![[200, 150, 100, 100]] })));
+        own([50, 50, 600, 400], vec![[200, 150, 100, 100]], true);
+        d.shows("visitor");
+        check("all of its place and no more", soon(|| fills([150, 150, 600, 400])));
+        check("a hole for what lies over it", soon(|| !is_at(350, 300) && is_at(250, 300) && is_at(450, 300)));
+        // What lies over the page's tools lies under this one's window, or is named with it.
+        d.tools.under(vec![[400, 250, 100, 100]]);
+        std::thread::sleep(Duration::from_millis(300));
+        check("the page's own cuts aren't its", is_at(550, 400));
+        ask(Ask::Go(format!("{}/signed", bed.home)));
+        let [there, back] = d.hears_all(["\"title\":\"Signed in", "\"back\":true"]);
+        check("it goes to another page", there);
+        check("it says that Back leads somewhere", back);
+        ask(Ask::Back);
+        let [there, forward] = d.hears_all(["\"title\":\"visitor|\"title\":\"in as", "\"forward\":true"]);
+        check("and goes there", there);
+        check("Forward too, now", forward);
+        ask(Ask::Run { call: 5, code: signed::LIVE_ROWS.into() });
+        check("a live search's rows", d.until("\"call\":5").contains("\"count\":2"));
+        if soon(|| is_at(250, 300)) && click(250, 300) {
+            check("it says that it has the keyboard", d.hears("\"held\":true").is_some());
+            if is_front() { press(0x1b); check("Escape goes to its window", d.hears("\"key\":\"Escape\"").is_some_and(|w| w.contains(&id.to_string()))) }
+        } else { check("it can be clicked", false) }
+        d.with(|s| s.clear());
+        check("told that it is gone", d.hears("\"gone\":true").is_some());
+        check("and it is", soon(|| !is_at(250, 300)));
     }
 
     fn signed_in(kept: &Path, path: &str) {
@@ -676,7 +723,7 @@ mod on_windows {
         let part = |name: String, secs, run: Box<dyn Fn(&Path)>| Part { needs: (name != FIRST).then_some(FIRST), name, secs, run };
         let mut parts = vec![part(FIRST.into(), 90, Box::new(starts))];
         type OfGame = fn(&Path, &str);
-        for (name, secs, run) in [("one-window", 240, one_window as OfGame), ("signed-in", 240, signed_in), ("elsewhere", 240, elsewhere), ("login-ends", 240, login_ends), ("tool-closes", 300, tool_closes), ("browser-breaks", 240, browser_breaks), ("put-back", 300, put_back), ("gives-back", 240, gives_back), ("ends-at-once", 240, ends_at_once)] {
+        for (name, secs, run) in [("one-window", 240, one_window as OfGame), ("native-window", 240, native_window), ("signed-in", 240, signed_in), ("elsewhere", 240, elsewhere), ("login-ends", 240, login_ends), ("tool-closes", 300, tool_closes), ("browser-breaks", 240, browser_breaks), ("put-back", 300, put_back), ("gives-back", 240, gives_back), ("ends-at-once", 240, ends_at_once)] {
             for (game, path) in GAMES { parts.push(part(format!("{name}-{game}"), secs, Box::new(move |k| run(k, path)))) }
         }
         for (game, path) in GAMES { parts.push(part(format!("memory-{game}"), 300, Box::new(move |k| memory_of(k, path, game)))) }

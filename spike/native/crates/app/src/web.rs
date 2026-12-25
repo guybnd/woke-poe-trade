@@ -19,7 +19,7 @@ pub fn data_folder() -> PathBuf { paths::kept().join("web") }
 
 /// A browser an earlier run left behind would hold the login: it ends with this start.
 pub fn end_left() {
-    std::thread::spawn(|| for data in [paths::kept().join("tools"), data_folder()] {
+    woke_base::spawn("last run's browsers", || for data in [paths::kept().join("tools"), data_folder()] {
         let n = woke_web::end_left(&data);
         if n > 0 { crate::faults::note(&format!("{n} browser processes of an earlier run had stayed behind, ended")) }
     });
@@ -61,6 +61,8 @@ pub struct Web {
     pub settings: Settings,
     client: Option<Client>,
     trade: Option<Window>,
+    /// Asked for while something of ours has to stay on top: it opens after that.
+    waits: Option<(String, Rect)>,
     signing_in: Arc<AtomicBool>,
     tell: UnboundedSender<(u64, Event)>,
     count: u64,
@@ -78,7 +80,7 @@ impl Web {
         cx.spawn(async move |this, cx| while let Some(e) = news.next().await {
             if this.update(cx, |this: &mut Web, cx| this.news(e, cx)).is_err() { break }
         }).detach();
-        Web { settings: Settings::default(), client: None, trade: None, signing_in: Arc::default(), tell, count: 0 }
+        Web { settings: Settings::default(), client: None, trade: None, waits: None, signing_in: Arc::default(), tell, count: 0 }
     }
     /// What the panel draws by.
     pub fn for_panel(&self) -> woke_panel::Web {
@@ -88,11 +90,11 @@ impl Web {
     /// The game's client, made on `connection()`. The kept login is looked at once.
     pub fn connected(&mut self, client: &Client) {
         self.client = Some(client.clone());
-        if let Ok(login) = login() && login.status() == Status::Kept { std::thread::spawn(move || login.check()); }
+        if let Ok(login) = login() && login.status() == Status::Kept { woke_base::spawn("sign-in", move || login.check()); }
     }
     /// The game closed.
     pub fn game_gone(&mut self) {
-        (self.trade, self.client) = (None, None);
+        (self.trade, self.waits, self.client) = (None, None, None);
         if self.signing_in.load(Ordering::Relaxed) && let Ok(login) = login() { login.close() }
     }
 
@@ -108,7 +110,10 @@ impl Web {
 
     // ---- the trade site beside a check ----
 
-    pub fn browse(&mut self, url: &str, at: Rect) {
+    /// `seen`: nothing has to stay over it. Else it waits for `show_trade`.
+    pub fn browse(&mut self, url: &str, at: Rect, seen: bool) {
+        self.waits = None;
+        if !seen { self.waits = Some((url.into(), at)); return }
         if let Some(w) = &self.trade {
             w.browser.go(url);
             w.browser.show(true);
@@ -118,10 +123,11 @@ impl Web {
             title: "Trade".into(), url: url.into(), place: Place::At { x: at.x, y: at.y, w: at.w, h: at.h }, data: data_folder(), new_windows_here: false, login: None, own: None
         });
     }
-    pub fn close_trade(&mut self) { self.trade = None }
-    pub fn has_trade(&self) -> bool { self.trade.is_some() }
+    pub fn close_trade(&mut self) { (self.trade, self.waits) = (None, None) }
+    pub fn has_trade(&self) -> bool { self.trade.is_some() || self.waits.is_some() }
     /// Out of the way while the game is played; back with the check it belongs to.
-    pub fn show_trade(&self, on: bool) {
+    pub fn show_trade(&mut self, on: bool) {
+        if on && let Some((url, at)) = self.waits.take() { return self.browse(&url, at, true) }
         if let Some(w) = &self.trade { w.browser.show(on) }
     }
 

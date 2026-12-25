@@ -1,9 +1,18 @@
 //! What the settings of today's pages say to the filter, and hear from it: its page in
 //! Settings, the build in use and your place in the campaign.
-use crate::my_build::Progress;
 use serde_json::{Value, json};
 use woke_loot::build_rules::Switches;
 
+pub use woke_pob::in_use::build_of;
+
+/// What the tool's entry starts with, of what its page in Settings sets (initLootFilterWidget). The rest is in the filter's own file.
+pub fn first() -> Value {
+    json!({
+        "wmTitle": "Loot filter", "wmFlags": ["invisible-on-blur"], "anchor": { "pos": "tl", "x": 10, "y": 12 },
+        "sampleHotkey": "Alt + F", "editorHotkey": "Alt + Shift + F", "reloadHotkey": "Ctrl + Alt + F", "stricterHotkey": "Alt + BracketRight", "looserHotkey": "Alt + BracketLeft",
+        "folder": "", "reloadViaChat": true, "reloadWhenSafe": true, "fallbackAreaLevel": 83,
+    })
+}
 /// The filter page's own fields of `poe2`'s filter: the other game's lie apart (swap-game-fields.ts).
 pub fn page_of(w: &Value, poe2: bool) -> Value {
     let here = if poe2 { "poe2" } else { "poe1" };
@@ -36,20 +45,11 @@ pub fn tell_page(w: &mut Value, poe2: bool, rules: Switches, file: &str) -> bool
     }
     new
 }
-/// The build in use as the settings have it (active.ts): where, and your progress.
-pub fn build_of(pob: &Value, campaign: &Value, poe2: bool) -> Option<(String, String, Progress)> {
-    let rel = pob["activeBuild"].as_str().filter(|r| !r.is_empty())?;
-    let (state, pick) = (if poe2 { &campaign["poe2"]["state"] } else { &campaign["state"] }, &pob["loadouts"][rel]);
-    let text = |v: &Value| v.as_str().map(str::to_owned);
-    // PoE 2's interludes come after act 4.
-    let act = state["act"].as_i64().map(|a| if poe2 && a > 20 { 4 } else { a });
-    let now = Progress { level: state["level"].as_i64(), act, skill_set: text(&pick["skillSet"]), item_set: text(&pick["itemSet"]), quest_points: state["questPoints"].as_i64().filter(|_| poe2) };
-    Some((pob["buildsDir"].as_str().unwrap_or("").into(), rel.into(), now))
-}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::my_build::Progress;
     #[test]
     fn each_game_has_its_own_folder() {
         let one = json!({ "folder": "C:\\One", "fallbackAreaLevel": 80, "reloadViaChat": false, "byGame": { "poe2": { "folder": "C:\\Two" } } });

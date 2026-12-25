@@ -1,11 +1,40 @@
 //! Buttons, chips and tooltips as today's controls.css draws them.
 use super::places::{Placed as _, spot, word};
+use super::art::Set;
 use super::theme::*;
-use gpui::{AnyElement, AnyView, App, Context, Div, ElementId, Empty, Render, Rgba, SharedString, Stateful, StyledText, Window, div, prelude::*, px, relative};
+use gpui::{Bounds, HitboxBehavior, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, canvas, AnyElement, AnyView, App, Context, Div, ElementId, Empty, Render, Rgba, SharedString, Stateful, StyledText, Window, div, prelude::*, px, relative};
 
-pub fn button(id: impl Into<ElementId>) -> Stateful<Div> {
+/// A button of a tool's window: the game's own metal plate, lit under the mouse and dark when held,
+/// as today's `.w-btn`. All are of one height, and what's next looks like any other.
+pub fn button(id: impl Into<ElementId>) -> Stateful<Div> { button_in(crate::look::worn(), id) }
+pub fn button_in(set: Set, id: impl Into<ElementId>) -> Stateful<Div> {
+    let (end, ink) = if set == Set::Poe2 { (20., c(0xe3cf9e)) } else { (16., c(0xf1c48c)) };
+    div().placed(id).relative().flex().flex_none().items_center().justify_center().gap(px(6.)).px(px(end + 4.)).h(crate::look::row_height()).whitespace_nowrap()
+        .label(MD).spaced(0.04).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, end))
+}
+/// The compact plate that stands in a title bar.
+pub fn bar_button(id: impl Into<ElementId>) -> Stateful<Div> {
+    let set = crate::look::worn();
+    let ink = if set == Set::Poe2 { c(0xe3cf9e) } else { c(0xf1c48c) };
+    div().placed(id).relative().flex().flex_none().items_center().justify_center().gap(px(4.)).px(px(11.)).h(crate::look::tall(24.)).whitespace_nowrap()
+        .label(SM).spaced(0.04).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, 10.))
+}
+thread_local! { /** The plate that is held down. */ static HELD: std::cell::Cell<Option<Bounds<Pixels>>> = const { std::cell::Cell::new(None) }; }
+fn plate(set: Set, end: f32) -> impl IntoElement {
+    canvas(|b, w, _| w.insert_hitbox(b, HitboxBehavior::Normal), move |b, hit, w, _| {
+        let over = hit.is_hovered(w);
+        let name = if !over { "button" } else if HELD.get() == Some(b) { "button-pressed" } else { "button-hover" };
+        if let Some(img) = set.get(name) { crate::art::plate(w, &img, b, if set == Set::Poe2 { 30. } else { 21. }, end) }
+        w.on_mouse_event(move |e: &MouseDownEvent, phase, w, _| if phase.capture() {
+            if e.button == MouseButton::Left && hit.is_hovered(w) { HELD.set(Some(b)); w.refresh() } else if HELD.get() == Some(b) { HELD.set(None) }
+        });
+        w.on_mouse_event(|_: &MouseUpEvent, phase, w, _| if phase.capture() && HELD.take().is_some() { w.refresh() });
+    }).absolute().inset_0()
+}
+/// The bronze button of the price check and of an offer's steps, which are no plates today either.
+pub fn bevel(id: impl Into<ElementId>) -> Stateful<Div> {
     div().placed(id).flex().flex_none().items_center().justify_center().gap(px(6.)).px(px(8.)).h(crate::look::tall(24.))
-        .label(MD).text_color(GOLD).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).shadow(bevel_shadow())
+        .label(MD).spaced(0.03).text_color(GOLD).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).shadow(bevel_shadow())
         .cursor_pointer().hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI))
 }
 
@@ -35,6 +64,18 @@ pub fn fault(_: &mut Window, _: &mut App) -> AnyElement {
         .child("This part couldn't be drawn. The rest still works.").into_any_element()
 }
 
+/// The pop-ups' ground and shadow; the frame is `edge` wide.
+pub fn sheet(set: Set, edge: f32, z: f32) -> Div {
+    div().absolute().inset_0()
+        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 8., 24., 0., ca(0, 0.7), false)])
+        .child(canvas(|_, _, _| (), move |b, _, w, _| super::art::sheet(w, set, b, edge, z)).absolute().inset_0())
+        .child(div().absolute().inset(px(edge)).shadow(vec![shadow(0., 0., 12. * z, 2. * z, ca(0, 0.45), true)]))
+}
+/// `menu` in the game's frame for what opens over a window, as today's `data-w-popup`.
+pub fn on_sheet(menu: impl IntoElement) -> Div {
+    div().relative().occlude().p(px(6.)).child(sheet(crate::look::worn(), 6., 1.)).child(menu)
+}
+
 struct Tip(SharedString);
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -42,8 +83,7 @@ impl Render for Tip {
     }
 }
 pub fn tip_frame() -> Div {
-    div().px(px(9.)).py(px(6.)).bg(TIP_BG).border_1().border_color(FRAME).rounded(px(2.))
-        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+    div().relative().px(px(15.)).py(px(12.)).child(sheet(crate::look::worn(), 6., 1.))
         .num(px(12.)).line_height(relative(1.45)).text_color(FG)
 }
 /// For `.tooltip(tip("..."))`.
@@ -74,7 +114,7 @@ impl Act {
             Some((act, word.trim().to_string().into()))
         }).collect()
     }
-    fn sign(self) -> Div {
+    pub fn sign(self) -> Div {
         let mouse = |lit: Div| div().relative().flex_none().w(px(9.)).h(px(12.)).rounded(px(4.)).border_1().border_color(Rgba { a: 0.75, ..DIM }).child(lit.absolute().bg(ACCENT));
         let left = || mouse(div().left_0().top_0().w(px(3.5)).h(px(5.)).rounded_tl(px(3.)));
         match self {

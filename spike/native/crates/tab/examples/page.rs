@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use woke_pages::desk::{Desk, Process};
 use woke_pages::{Pages, Said};
-use woke_tab::settings::Theirs;
+use woke_settings::merge::merge;
+use woke_tab::settings::{Saved, Theirs};
 use woke_tab::{Answer, App, Ask, Line, Listen, Options, Say, Server};
 
 struct NoDesk;
@@ -19,16 +20,16 @@ impl Desk for NoDesk {
     fn processes(&self) -> Vec<Process> { vec![] }
 }
 #[derive(Default)]
-struct Now { settings: Mutex<Option<String>>, theirs: Mutex<Theirs>, tabs: Mutex<Vec<(usize, Say)>> }
+struct Now { settings: Mutex<Option<String>>, theirs: Mutex<Theirs>, tabs: Mutex<Vec<(u64, Say)>> }
 struct Page { page: PathBuf, kept: PathBuf, poe2: bool, now: Arc<Now>, files: Arc<Pages> }
 fn pages(page: &Path, kept: &Path, poe2: bool, now: &Arc<Now>, say: impl Fn(String) + Send + Sync + 'static) -> Arc<Pages> {
     let now = now.clone();
     let config = move || {
         let s = now.settings.lock().unwrap().clone();
-        if let Some(v) = s.as_ref().and_then(|s| serde_json::from_str(s).ok()) { now.theirs.lock().unwrap().have(v) }
+        if let Some(v) = s.as_ref().and_then(|s| serde_json::from_str(s).ok()) { now.theirs.lock().unwrap().load(Arc::new(v)) }
         woke_pages::config("0.0.1", s.as_deref())
     };
-    Pages::new(woke_pages::Options { page: page.into(), kept: kept.into(), poe2, version: "0.0.1".into(), http: None, desk: Arc::new(NoDesk), config: Arc::new(config), ask_about_crashes: Box::new(|| false), log: None, perf: None }, Arc::new(say))
+    Pages::new(woke_pages::Options { page: page.into(), kept: kept.into(), poe2, version: "0.0.1".into(), http: None, desk: Arc::new(NoDesk), config: Arc::new(config), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default() }, Arc::new(say))
 }
 impl App for Page {
     fn ask(&self, a: Ask) -> Answer {
@@ -41,27 +42,34 @@ impl App for Page {
         let mut tabs = self.now.tabs.lock().unwrap();
         let id = tabs.last().map_or(0, |t| t.0 + 1);
         tabs.push((id, say));
+        self.now.theirs.lock().unwrap().came(id);
         println!("tab {id} came");
         Box::new(Tab(id, self.now.clone(), pages))
     }
 }
 impl Drop for Page { fn drop(&mut self) { println!("nothing left") } }
-struct Tab(usize, Arc<Now>, Arc<Pages>);
+struct Tab(u64, Arc<Now>, Arc<Pages>);
 impl Line for Tab {
     fn hear(&mut self, words: &str) {
         match self.2.hear(words) {
-            Said::Save { value, text, quiet, .. } => {
-                println!("tab {} saves, quiet {quiet}", self.0);
-                self.1.theirs.lock().unwrap().have(value);
-                *self.1.settings.lock().unwrap() = Some(text.clone());
-                if !quiet { for t in &*self.1.tabs.lock().unwrap() { t.1(woke_pages::tell::changed(&text)) } }
+            Said::Save { value, text, quiet, had, .. } => {
+                println!("tab {} saves, quiet {quiet}, says what from: {}", self.0, had.is_some());
+                let mut theirs = self.1.theirs.lock().unwrap();
+                let now: serde_json::Value = self.1.settings.lock().unwrap().as_deref().and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default();
+                let had = had.or_else(|| theirs.last(self.0).map(|l| (*l).clone())).unwrap_or_else(|| now.clone());
+                let all = merge(&had, &value, &now);
+                *self.1.settings.lock().unwrap() = Some(all.to_string());
+                let back = theirs.saved(self.0, Saved { value, text: &text, had: &had, quiet, altered: false }, &all);
+                for t in &*self.1.tabs.lock().unwrap() {
+                    if let Some(w) = if t.0 == self.0 { back.clone() } else { theirs.news(t.0, &all) } { t.1(woke_pages::tell::changed(&w)) }
+                }
             }
             Said::Nothing => {}
             said => println!("tab {} said {said:?}", self.0),
         }
     }
 }
-impl Drop for Tab { fn drop(&mut self) { println!("tab {} went", self.0); self.1.tabs.lock().unwrap().retain(|t| t.0 != self.0) } }
+impl Drop for Tab { fn drop(&mut self) { println!("tab {} went", self.0); self.1.tabs.lock().unwrap().retain(|t| t.0 != self.0); self.1.theirs.lock().unwrap().went(self.0) } }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -79,10 +87,9 @@ fn main() {
             let mut all: serde_json::Value = serde_json::from_str(now.settings.lock().unwrap().as_deref().unwrap_or("{}")).unwrap();
             let change: serde_json::Value = serde_json::from_str(change).unwrap();
             for (k, v) in change.as_object().unwrap() { all[k] = v.clone() }
-            let told = now.theirs.lock().unwrap().changed(&all, std::time::Instant::now());
             *now.settings.lock().unwrap() = Some(all.to_string());
-            println!("told {}", told.is_some());
-            if let Some(t) = told { for x in &*now.tabs.lock().unwrap() { x.1(woke_pages::tell::changed(&t)) } }
+            let mut theirs = now.theirs.lock().unwrap();
+            for x in &*now.tabs.lock().unwrap() { if let Some(t) = theirs.news(x.0, &all) { println!("told {}", x.0); x.1(woke_pages::tell::changed(&t)) } }
             continue
         }
         let item = serde_json::json!({ "target": "price-check", "clipboard": line.replace("\\n", "\n"), "position": { "x": 900, "y": 400 }, "focusOverlay": true, "pressedMs": 1 });

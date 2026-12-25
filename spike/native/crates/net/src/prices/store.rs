@@ -2,6 +2,7 @@
 //! prices things or something that is always on follows them, sooner after a
 //! failure. Today's rules (background/Prices.ts, market/collector.ts).
 
+use woke_settings::played::Played;
 use super::book::{PriceBook, Row, poe1_path};
 use super::poe2::{self, DaysStore, Day1Table};
 use crate::client::{Client, Clock, Inner};
@@ -191,7 +192,7 @@ impl Prices {
         drop(s);
         self.0.wake.notify_all();
     }
-    /// What the next store can go on with, and going on with it. Before `set_league`.
+    /// What the next store can go on with, and going on with it. Before `play`.
     pub fn last(&self) -> Option<Last> {
         let mut s = lock(&self.0.state);
         s.keep(&*self.0.client.clock);
@@ -201,9 +202,9 @@ impl Prices {
         lock(&self.0.state).last = last;
     }
 
-    /// The league to price in: None for a private or Ruthless one. A change
-    /// drops the old league's prices at once.
-    pub fn set_league(&self, league: Option<&str>, poe2: bool) {
+    /// The game and league to price in. Another one drops the old prices at once.
+    pub fn play(&self, played: &Played) {
+        let (league, poe2) = (played.priced.as_deref(), played.poe2());
         let kept = {
             let mut s = lock(&self.0.state);
             if s.league.as_deref() == league && s.poe2 == poe2 {
@@ -243,6 +244,18 @@ impl Prices {
     /// Someone looks at prices: loads them if they are due.
     pub fn want(&self) {
         lock(&self.0.state).schedule.want(self.0.client.clock.now());
+        start(&self.0, false);
+    }
+
+    /// The player asks for another try after one that failed: now, not at its next turn. Prices
+    /// that are fresh stay, a running download is joined, and a pause of poe.ninja's is kept.
+    pub fn again(&self) {
+        if self.0.client.ninja_left() > 0. { return }
+        {
+            let mut s = lock(&self.0.state);
+            s.schedule.want(self.0.client.clock.now());
+            s.schedule.failed = f64::NEG_INFINITY;
+        }
         start(&self.0, false);
     }
 
@@ -341,9 +354,10 @@ fn start(shared: &Arc<Shared>, due: bool) {
 
 fn download(s: &Shared, league: &str, poe2: bool, cancel: &Cancel) -> Result<(f64, PriceBook), String> {
     let (at, text) = if poe2 { poe2_text(s, league, cancel)? } else { poe1_text(&s.client, league)? };
-    // They may have come with the page's, a few minutes ago.
+    // They may have come with the page's, a few minutes ago. In whole milliseconds, as today's app
+    // has it: saved prices are found again by this number, and it names their file.
     let age = s.client.clock.now() - at;
-    Ok((at, PriceBook::read(text, league, poe2, s.client.clock.wall() - age)?))
+    Ok((at, PriceBook::read(text, league, poe2, (s.client.clock.wall() - age).round())?))
 }
 
 fn poe1_text(c: &Inner, league: &str) -> Result<(f64, String), String> {

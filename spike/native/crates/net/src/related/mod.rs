@@ -12,7 +12,7 @@ pub mod tables;
 pub mod tips;
 pub mod unique;
 
-pub use sections::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Sub, SumLine, foul_url, price_text, ratio_text, uniques_on};
+pub use sections::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Sub, SumLine, foul_url, price_text, ratio_text, uniques_on, without_runic};
 pub use page::{item_url, wiki_url};
 pub use tips::Tips;
 
@@ -29,9 +29,9 @@ pub(crate) use re;
 
 /// `localeCompare` for item names: marks before digits before letters, accents
 /// only as a tie-break, then lower case first.
-pub(crate) fn locale_cmp(a: &str, b: &str) -> Ordering {
+pub fn locale_cmp(a: &str, b: &str) -> Ordering {
     use unicode_normalization::UnicodeNormalization;
-    const MARKS: &str = " _-,;:!?.'\"()[]{}@*/\\&#%+<=>|~$";
+    const MARKS: &str = "\t\n\r _-,;:!?.'\"()[]{}@*/\\&#%+<=>|~$";
     let rank = |c: char| match c {
         _ if c.is_alphabetic() => (3, c.to_lowercase().next().unwrap_or(c) as u32),
         _ if c.is_ascii_digit() => (2, c as u32),

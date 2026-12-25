@@ -174,7 +174,7 @@ impl Tour {
         let shade = |l: f32, t: f32, w: f32, h: f32| div().absolute().left(px(l)).top(px(t)).w(px(w.max(0.))).h(px(h.max(0.))).bg(ca(0, 0.45));
         let ring = div().absolute().left(px(l)).top(px(top)).w(px(r - l)).h(px(b - top)).border_2().border_color(ACCENT);
         let step = &STEPS[at];
-        let card = div().placed("tour").absolute().left(px(x)).top(px(y)).w(px(260.)).occlude().px(px(8.)).py(px(6.)).bg(PANEL_SOLID).border_1().border_color(ACCENT).num(XS).text_color(FG)
+        let card = div().placed("tour").absolute().left(px(x)).top(px(y)).w(px(260.)).occlude().px(px(8.)).py(px(6.)).bg(woke_ui::theme::POPUP).border_1().border_color(ACCENT).num(XS).text_color(FG)
             .shadow(vec![shadow(0., 4., 14., 0., ca(0, 0.55), false)]).when(known.is_none(), |d| d.opacity(0.))
             .child(mark("tour-card"))
             // The arrow: a sliver of the frame's colour towards the target.
@@ -218,9 +218,9 @@ impl Tour {
             div().flex().flex_col().w(px(250.)).gap(px(6.)).px(px(10.)).py(px(8.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
                 .child(div().num(SM).bold().text_color(ACCENT).child(t.name)).children(picture.map(|d| d.flex().flex_wrap().items_center().gap(px(3.)).min_h(px(22.)).num(XS)))
                 .child(div().flex_1().body(XS).child(t.text))
-                .when(can, |d| d.child(div().flex().child(button(("show", i)).border_color(ACCENT).text_color(GOLD_HI).child("Show me").on_click(cx.listener(move |this, _, w, cx| this.show(&TILES[i], w, cx))))))
+                .when(can, |d| d.child(div().flex().child(button(("show", i)).child("Show me").on_click(cx.listener(move |this, _, w, cx| this.show(&TILES[i], w, cx))))))
         }).collect::<Vec<_>>();
-        div().placed("filter-help").absolute().top(px(40.)).left(px(11.)).right(px(11.)).bottom(px(11.)).occlude().overflow_y_scroll().px(px(12.)).pt(px(10.)).pb(px(12.)).bg(PANEL_SOLID).border_t_1().border_color(ACCENT).text_color(FG)
+        div().placed("filter-help").absolute().top(px(40.)).left(px(11.)).right(px(11.)).bottom(px(11.)).occlude().overflow_y_scroll().px(px(12.)).pt(px(10.)).pb(px(12.)).bg(woke_ui::theme::POPUP).border_t_1().border_color(ACCENT).text_color(FG)
             .child(div().flex().items_center().gap(px(6.)).mb(px(10.)).child(div().label(LG).text_color(ACCENT).child("How the filter works")).child(div().flex_1())
                 .child(button("replay").child(icon('\u{f01e}', XS)).child(div().pl(px(5.)).child("Replay tour")).on_click(cx.listener(|this, _, _, cx| this.replay(cx))))
                 .child(ghost("help-close").child("Close").on_click(cx.listener(|this, _, _, cx| this.toggle_help(cx))))

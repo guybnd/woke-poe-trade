@@ -1,15 +1,16 @@
 //! Which league is priced in: last launch's until the game's list is read, then the pick.
-use super::{Ask, Checked, Open, Overlay, Shown};
+use super::{Ask, Checked, Open, Overlay, Shown, View, settings_game};
 use gpui::{Context, Window};
 use std::time::Duration;
 use woke_net::trade::leagues::Leagues;
+use woke_settings::played::Played;
 use woke_panel::{Banner, LeagueAct};
 
 impl Overlay {
     pub(super) fn start_leagues(&mut self, poe2: bool, cx: &mut Context<Self>) {
         self.leagues = Some(Leagues::new(poe2, woke_choices::league(&self.settings.borrow().value, poe2)));
         self.leagues_read = false;
-        self.league.clear();
+        self.played = Played::new(settings_game(self.game), "");
         self.use_league(cx);
         self.read_leagues(cx);
     }
@@ -67,27 +68,32 @@ impl Overlay {
     /// Prices in the picked league, once there is one.
     fn use_league(&mut self, cx: &mut Context<Self>) {
         let Some(l) = &self.leagues else { return };
-        let (picked, start, poe2) = (l.selected().unwrap_or_default().to_string(), l.started_at(), l.poe2);
-        // None: poe.ninja has no prices for it, and isn't asked.
-        let priced = l.popular().map(String::from);
+        let leagues: Vec<String> = l.list.iter().map(|l| l.id.clone()).collect();
+        let start = l.started_at();
+        let played = self.now_played();
+        let other = !played.same_place(&self.played);
         if let Some((market, s)) = &mut self.market {
-            s.leagues = l.list.iter().map(|l| l.id.clone()).collect::<Vec<_>>().into();
+            s.leagues = leagues.into();
             s.league_start = start;
-            if !picked.is_empty() {
-                market.prices.set_league(priced.as_deref(), poe2);
-                if picked != self.league { market.prices.want() }
+            if !played.league.is_empty() {
+                market.prices.play(&played);
+                if other { market.prices.want() }
             }
         }
-        if picked != self.league {
-            if self.log { println!("league: {picked}") }
-            self.league = picked;
+        if other {
+            if self.log { println!("league: {}", played.league) }
+            self.played = played;
+            self.know_items();
             self.marks_clear(cx);
+            // From one private league to another no price changes, which else tells the filter.
+            self.loot_prices(cx);
             // Once what is running now is done: the window can't be reached from here.
             if let Some(win) = self.win {
                 let me = cx.weak_entity();
-                cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| this.start_over(w, cx))); });
+                cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| this.league_changed(w, cx))); });
             }
         }
+        self.see_played();
         self.league_play(cx);
         self.stand(cx);
     }
@@ -119,15 +125,37 @@ impl Overlay {
             }
         }
     }
-    /// The open window's check again, in the league now picked. It doesn't search by itself.
-    fn start_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(Open { shown: Shown::Window(Checked { right, at, .. }), fade: Some(_), .. }) = &self.open else { return };
-        let (right, at) = (*right, *at);
+    /// The check on screen, and the last one, which the keys bring back, learn of the league now picked. They stay
+    /// as they were, in the league they were checked in, and search nothing. One there was no league for is made now.
+    fn league_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let up = match &self.open { Some(Open { shown: Shown::Window(c), fade: Some(_), .. }) => Some(c.clone()), _ => None };
+        let (league, sources) = (self.played.league.to_string(), self.market.as_ref().map(|(_, s)| s.clone()));
+        let mut told: Option<gpui::EntityId> = None;
+        for c in up.iter().chain(&self.last) {
+            let View::Check(p) = &c.view else { continue };
+            if league.is_empty() || told.replace(p.entity_id()) == Some(p.entity_id()) { continue }
+            let (start, leagues) = sources.as_ref().map_or((None, Default::default()), |s| (s.league_start, s.leagues.clone()));
+            p.update(cx, |p, cx| p.set_league(&league, start, leagues, cx));
+            if let Some(s) = &c.side { s.update(cx, |s, cx| s.set_league(&league, start, cx)) }
+        }
+        let seen = up.is_some();
+        if let Some(c) = up.as_ref().filter(|c| !league.is_empty() && matches!(c.view, View::Check(_))) {
+            self.judge_checked(c, window, cx);
+            return cx.notify();
+        }
+        // The small card's item is checked anew as it comes back.
+        let shut = self.last.clone().filter(|c| self.carded.is_none() && self.item.is_some() && (league.is_empty() || matches!(c.view, View::Odd(_))));
+        let Some(Checked { view, right, at, .. }) = up.or(shut) else { return };
+        let unit = match &view { View::Check(p) => Some(p.read(cx).currency()), View::Odd(_) => None };
         let Some(books) = self.books.clone() else { return };
-        let made = match &self.item { Some(i) => books.check_item((**i).clone(), &self.league), None => books.check(&self.text, &self.league) };
-        let Some(checked) = self.make(made, Ask::No, true, right, at, cx) else { return };
-        let events = self.hear(&checked, window, cx);
+        let made = match &self.item { Some(i) => books.check_in(i.clone(), &league, unit), None => books.check(&self.text, &league) };
+        // On screen without a league, it is a new check now.
+        let ask = if seen && self.item.is_some() && matches!(view, View::Odd(_)) { Ask::Itself } else { Ask::No };
+        let Some(checked) = self.make(made, ask, !seen || self.active || self.pinned, right, at, cx) else { return };
         self.last = Some(checked.clone());
+        if !seen { return }
+        self.judge_checked(&checked, window, cx);
+        let events = self.hear(&checked, window, cx);
         if let Some(open) = &mut self.open { (open.shown, open._events) = (Shown::Window(checked), events) }
         self.stand(cx);
         cx.notify();

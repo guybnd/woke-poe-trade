@@ -47,11 +47,17 @@ export default ({ game, how, say, where, gets }) => {
     if (isNew) { steps = true; told = false; if (how === 'types-early') gets(LINE) } else if (told) reload()
   }
   const toLevel = (n, quiet) => { set.by.level = n; if (how !== 'not-saved') write(); if (!quiet && (town || how === 'types-in-map')) reload() }
-  const steady = v => `Shows · ${v}`
-  const says = () => { const n = own ?? items[card] ?? 4; return n === 0 ? 'Hidden' : steady(['', 'Faint', 'Small', 'Clear', 'Big', 'Tink'][n]) }
+  const says = () => { const n = built ?? 4; return n === 0 ? 'Hidden' : ['', 'Small', 'Normal', 'Decent', 'Big', 'Tink'][n] }
+  // The step lit follows the filter as it was last built, a moment after the change; then the banner is there.
+  let built = null, lag = null
+  const build = () => { clearTimeout(lag); lag = setTimeout(() => { built = own ?? items[card] ?? 4; tell() }, 150) }
 
-  const edges = () => box
+  const tall = () => built !== null && built !== (items[card] ?? 4)
+  // The icon over the game, and the key that closed the overlay: with `lost-key` it counts as still held after a hover.
+  let hover = false, closed = null, held = null
+  const ICON = [40, 1000, 40, 40]
   function tell () {
+    where(set.savedLevel === undefined ? {} : { 'icon loot-filter': ICON, ...(hover && !up ? { 'card loot-filter': [40, 850, 300, 140] } : {}) }, {}, 'dock')
     if (!up) return where({})
     const a = {}, w = {}
     const [x, y, bw] = box
@@ -63,7 +69,7 @@ export default ({ game, how, say, where, gets }) => {
         if (dirty) a.changes = [x + 20, y + 300, 60, 20]; else a.reload = [x + 200, y + 300, 60, 20]
         if (fs.existsSync(path.join(before, `poe${game}`))) a.before = [x + 160, y + 300, 20, 20]
         if (page) Object.assign(a, { 'filter-help': [x + 10, y + 60, 580, 270], 'help-close': [x + 400, y + 64, 40, 20] })
-        if (steps) Object.assign(a, { 'new-file': [x + 200, y + 100, 300, 150], done: [x + 400, y + 220, 60, 20] })
+        if (steps) Object.assign(a, { 'new-file': [x + 200, y + 100, 300, 150], done: [x + 400, y + 220, 60, 20], later: [x + 330, y + 220, 60, 20] })
         if (!ours() && read(file) && !bar) w[`bar: ${set.wrote ? 'Your filter file was changed outside this app, so new prices wait.' : 'The filter in your game stays as it is until you press Save.'}`] = [x + 20, y + 90, 200, 20]
         if (bar) w[`bar: ${bar}`] = [x + 20, y + 90, 200, 20]
       }
@@ -73,7 +79,7 @@ export default ({ game, how, say, where, gets }) => {
       w[`card: ${card}`] = [300, 300, 90, 20]; w[`card says: ${says() === 'Hidden' ? 'Hidden' : 'Shows'}`] = [300, 330, 90, 20]; w[`card keys: ${says() === 'Hidden' ? 'Hide' : says()}${own === null ? ', By price' : ''}`] = [300, 340, 90, 20]
       w[`card why: ${area < 60 && how !== 'one-level' ? 'The levelling rules show it: rare.' : 'Its score is 12.'}`] = [300, 350, 90, 20]
       for (const k of [0, 1, 2, 3, 4, 5, 9]) a[`key-${k}`] = [300 + k * 25, 400, 22, 22]
-      Object.assign(a, { undo: [300, 440, 40, 20], save: [360, 440, 40, 20], go: [420, 300, 40, 20], 'card-right': [300 + wide, 300, 6, 200] })
+      Object.assign(a, { undo: [300, 440, 40, 20], save: [360, 440, 40, 20], go: [420, 300, 40, 20], 'card-right': [300 + wide, tall() ? 270 : 300, 6, tall() ? 260 : 200] }); if (tall()) a['banner-save'] = [500, 280, 40, 16]
     }
     if (note && !app.front) { w[note.text] = [400, 700, 200, 16]; a['button undo'] = [620, 700, 40, 16] }
     where(a, w)
@@ -86,7 +92,7 @@ export default ({ game, how, say, where, gets }) => {
     if (card) {
       const k = [0, 1, 2, 3, 4, 5, 9].find(k => on(`key-${k}`, x, y))
       if (k !== undefined) key(k)
-      else if (on('undo', x, y)) own = back.pop() ?? null
+      else if (on('undo', x, y)) { own = back.pop() ?? null; build() }
       else if (on('save', x, y)) { if (own !== null) items[card] = own; own = null; save(); card = null; up = open } else if (on('go', x, y)) { card = null; open = true }
       return
     }
@@ -102,14 +108,14 @@ export default ({ game, how, say, where, gets }) => {
     if (on('small', x, y)) { small = !small; return }
     if (on('how', x, y) && how !== 'dead') { page = true; return }
     if (on('close', x, y)) { open = page = false; up = !!card; return }
-    if (steps) { if (on('done', x, y)) { steps = false; told = true; reload() } return }
+    if (steps) { if (on('later', x, y)) { steps = false } if (on('done', x, y)) { steps = false; told = true; reload() } return }
     if (on('ladder', x, y)) { set.by.level = Math.floor((x - boxes.ladder[0]) / 30); dirty = true } else if (on('save', x, y)) save()
     else if (on('reload', x, y)) reload()
     else if (on('before', x, y)) menu = { kind: 'before', rows: [1] }
     else if (y < box[1] + 40 && x < box[0] + 700) { if (last && Date.now() - last < 400) { small = !small; last = null } else last = Date.now() }
   }
   const keepBox = () => { if (how !== 'forgets') fs.writeFileSync(placeFile, JSON.stringify(box)) }
-  function key (k) { if (how === 'keys-leak') gets(String(k)); if (how === 'dead-keys') return; back.push(own); own = k === 9 ? (delete items[card], null) : k }
+  function key (k) { if (how === 'keys-leak') gets(String(k)); if (how === 'dead-keys') return; back.push(own); own = k === 9 ? (delete items[card], null) : k; build() }
   function dragged (x, y, dx, dy) {
     if (card && on('card-right', x, y)) { wide += how === 'narrow' ? 0 : dx; return }
     if (!open || small) return
@@ -129,10 +135,13 @@ export default ({ game, how, say, where, gets }) => {
       if (what === 'click') clicked(...n)
       if (what === 'drag') dragged(n[0], n[1], n[2] - n[0], n[3] - n[1])
       if (what === 'right' && open && n[1] < box[1] + 40) menu = { kind: 'window', rows: [0, 1, 2] }
+      if (what === 'move') { hover = !up && n[0] >= 40 && n[0] < 80 && n[1] >= 1000 && n[1] < 1040; if (hover && how === 'lost-key') held = closed }
       if (what === 'key') {
-        if (rest === 'Alt+Shift+F') { open = up = true; app.front = false; if (how === 'key-leaks') gets('F') }
+        if (held === rest) { held = null; return }
+        if (!app.front && (rest === 'Shift+Space' || rest === 'Escape')) closed = rest
+        if (rest === 'Alt+Shift+F' && app.front) { open = up = true; app.front = false; if (how === 'key-leaks') gets('F') }
         if (rest === 'Alt+F') {
-          if (card) { if (how !== 'silent') say('Click into the game first, hover the item, then press Alt + F.') } else { card = item.split(/\r?\n/)[2]; up = true; app.front = false; own = null; back = [] }
+          if (card) { if (how !== 'silent') say('Click into the game first, hover the item, then press Alt + F.') } else { gets('Ctrl+C'); if (how === 'copies-twice') gets('Ctrl+C'); card = item.split(/\r?\n/)[2]; up = true; app.front = false; own = null; built = items[card] ?? 4; back = [] }
         }
         if (rest === 'Shift+Space') { app.front = !app.front; up = !app.front }
         if (rest === 'Escape') { card = null; menu = null; up = false; app.front = true }

@@ -125,6 +125,7 @@ struct Said {
     exchange: Mutex<Limits>,
     fetch: Mutex<Limits>,
     ledger: Mutex<Ledger>,
+    ninja: crate::prices::overview::Pause,
 }
 
 pub(crate) struct Inner {
@@ -184,6 +185,7 @@ fn too_soon(wait: &str) -> Response {
 }
 
 impl Inner {
+    pub(crate) fn ninja(&self) -> &crate::prices::overview::Pause { &self.owed.0.ninja }
     pub fn options(&self) -> ClientOptions {
         self.options.read().unwrap_or_else(|e| e.into_inner()).clone()
     }
@@ -420,7 +422,10 @@ impl Client {
         if req.host == "poe.ninja" && req.body.is_none() && crate::prices::shared::is_list(&req.path) {
             return self.0.lists.get(&self.0, req, true).map(|a| a.1);
         }
-        self.0.transport.send(req)
+        let answer = self.0.transport.send(req);
+        // The page's own reading of poe.ninja: said to one is said to all.
+        if req.host == "poe.ninja" && answer.as_ref().is_ok_and(|a| a.status == 429) { self.0.ninja().too_many(self.0.clock.now()) }
+        answer
     }
 
     /// Forgets kept searches and listings.
@@ -463,6 +468,9 @@ impl Client {
     pub fn leagues(&self) -> Job<Vec<League>> {
         self.job(|c, _| c.leagues())
     }
+
+    /// When the last trade search went out, whoever asked (milliseconds): what reads by itself makes way for it.
+    pub fn last_search(&self) -> f64 { *lock(&self.0.last_search) }
 
     /// How long until one more search and its listings could go out, in ms.
     pub fn search_wait(&self) -> f64 {

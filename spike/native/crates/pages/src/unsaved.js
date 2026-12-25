@@ -34,32 +34,56 @@ function unsavedKept ({ hear, tell }) {
     return app === undefined ? page : app
   }
 
-  let last = null
+  // What the app and the page both had when they went their own ways: the app's last
+  // settings, or the last save of the page that the app had heard by then. Null: not known yet.
+  let base = null
+  // Saves the app may not have heard yet, by their number since the page loaded.
+  let sent = 0
+  let waiting = []
+  const KEEPS = 64
   let echoes = []
   let asking = false
   let mine = null
+  const saves = (contents) => {
+    sent++
+    // The same again: heard with the first of them.
+    if (waiting.at(-1)?.contents === contents) return
+    waiting.push({ nth: sent, contents })
+    // The app answers each save, so this many wait only when it no longer listens.
+    if (waiting.length > KEEPS) waiting.splice(-2, 1)
+  }
+  const heard = (test) => {
+    const n = waiting.findLastIndex(test)
+    if (n !== -1) base = waiting.splice(0, n + 1).at(-1).contents
+  }
   return {
+    // The app has this many of the page's saves, and nothing new for it.
+    has (nth) { heard(w => w.nth <= nth) },
     // The page's words to the app. True: they were only an answer to this.
     said (name, payload) {
       if (name === 'CLIENT->MAIN::save-config' && !payload.isTemporary) {
         if (asking) mine = payload.contents
         else {
-          last = payload.contents
-          if (!payload.quiet) echoes = [...echoes, last].slice(-8)
+          saves(payload.contents)
+          if (!payload.quiet) echoes = [...echoes, payload.contents].slice(-8)
         }
       }
       return asking && (name === 'CLIENT->MAIN::save-config' || name === 'CLIENT->MAIN::config-flushed')
     },
-    // The app's settings, on their way to the page.
-    came (contents) {
+    // The app's settings, on their way to the page. `had`: how many of the page's saves
+    // are in them (app/src/held.rs); all, from one that doesn't count. `from`:
+    // what the page loaded with, the first time.
+    came (contents, { had = Infinity, from = null } = {}) {
       const echo = echoes.indexOf(contents)
-      const base = last
       if (echo !== -1) {
         // The page knows its own save by its text.
         echoes = echoes.slice(echo + 1)
+        heard(w => w.contents === contents)
         hear(contents)
         return
       }
+      base ??= from
+      heard(w => w.nth <= had)
       tell.theirs?.(contents)
       asking = true
       mine = null
@@ -70,10 +94,12 @@ function unsavedKept ({ hear, tell }) {
         const kept = one(JSON.parse(base), app, JSON.parse(mine))
         if (!same(kept, app)) whole = JSON.stringify(kept)
       }
+      // The app puts a save it hears only now together with these, so that is what both have then.
+      if (base !== null) waiting = waiting.map(w => ({ nth: w.nth, contents: JSON.stringify(one(JSON.parse(base), JSON.parse(contents), JSON.parse(w.contents))) }))
       echoes = []
-      last = whole
+      base = contents
       hear(whole)
-      if (whole !== contents) tell.save(whole)
+      if (whole !== contents) { saves(whole); tell.save(whole) }
     }
   }
 }

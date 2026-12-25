@@ -18,6 +18,7 @@ use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 use woke_core::{GameData, Namespace};
@@ -37,15 +38,21 @@ use woke_loot::{Ctx, LEVEL_NAMES, Str, own_base};
 /// A save that reached the file: one you asked for, and whether the file is new.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Saved { pub asked: bool, pub new: bool }
+/// How long a note with steps to do in the game stays.
+pub const STEPS_STAY: Duration = Duration::from_secs(15);
 pub enum FilterEvent {
     /// A line for the footer, for a few seconds.
     Toast(SharedString),
+    /// What a new filter file needs in the game first: it stays up longer (`STEPS_STAY`).
+    Steps(SharedString),
     /// The same, with a button that puts these settings and this Strictness back.
     Undoable(SharedString, Arc<Part>, usize),
     /// Another Strictness is saved, with a button that takes it back.
     Switched(SharedString, Back),
     /// The filter file is new or changed: `true` when you asked for it.
     Written(Saved),
+    /// The built filter was let go: nothing shows it now.
+    Rested,
 }
 /// The keys of the filter's page in Settings.
 pub const HOTKEYS: [&str; 5] = ["sampleHotkey", "editorHotkey", "reloadHotkey", "stricterHotkey", "looserHotkey"];
@@ -56,10 +63,27 @@ impl Job { pub fn ctx(&self) -> Ctx<'_> { self.tables.game.ctx(self.tuning) } }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Copied { pub name: String, pub level: usize, pub no_start: bool, pub created: bool }
 
+/// Something shows the filter: it stays built until this is dropped.
+#[must_use]
+pub struct Showing(#[allow(dead_code)] Rc<()>);
+/// What the dock says of a build that was let go.
+#[derive(Default)]
+pub(crate) struct Counts { waiting: usize, homeless: usize, /** In the safety net: single items, and stacks. */ pub net: (usize, usize) }
+impl Counts {
+    fn of(b: &Built) -> Counts {
+        Counts {
+            waiting: b.review.iter().filter(|m| !m.kept && m.snoozed.is_none()).count(), homeless: b.statuses.iter().filter(|s| !s.ok).count(),
+            net: (b.net.plain.len() + b.net.unique.len(), b.net.stacks.iter().flatten().map(|x| x.1.len()).sum()),
+        }
+    }
+}
+/// A build nothing shows is let go after this long: it holds some 10 MB.
+const REST: Duration = Duration::from_secs(20);
+
 /// An answer to waiting prices, to take back.
 struct Answered { undo: step_hold::Undo, logged: Vec<Logged>, soon: bool }
 /// What a save you asked for is for, when that is worth a word.
-pub(crate) enum OnceSaved { Switched(String), Rebuilt }
+pub(crate) enum OnceSaved { Switched(String), Rebuilt, /** A switch that something else tells of. */ Quiet }
 enum ToLog { Add(String, Vec<Logged>), Drop(String, Vec<Logged>) }
 
 pub struct Filter {
@@ -69,9 +93,13 @@ pub struct Filter {
     pub market: Market,
     /// The unit prices read in, picked once for the whole app.
     unit: PriceUnit,
-    /// The newest finished build. Older than `cfg` while `building`.
+    /// The newest finished build. Older than `cfg` while `building`. None before the first one, and
+    /// while nothing shows the filter (`show` builds it again).
     pub built: Option<Arc<Built>>,
     pub building: bool,
+    pub(crate) counts: Counts,
+    showing: Rc<()>,
+    resting: Option<gpui::Task<()>>,
     pub timeline: Timeline,
     /// What your changes to single rules were at each save, newest first.
     pub saves: Vec<Value>,
@@ -159,7 +187,7 @@ impl Filter {
                 let _ = this.update(cx, |_, cx| cx.notify());
             }).detach();
             Filter {
-                game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
+                game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, counts: Counts::default(), showing: Rc::default(), resting: None, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
                 saving: false, switching: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, page_rules: None, history_shut: false, grown: None, owed: false, keeping: Default::default(), builds: 0, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, picked: false, once_saved: None, hotkeys: HashMap::new(), writes: 0, before: vec![], leaves: None, looks: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
             }
         })
@@ -285,7 +313,7 @@ impl Filter {
     pub fn disk(&self) -> Disk { self.disk.clone() }
     pub(crate) fn disk_in_game(&self) -> bool { self.disk.in_game() }
     /// Prices that wait for your answer (the Price updates tab's count).
-    pub fn waiting(&self) -> usize { self.built.as_ref().map_or(0, |b| b.review.iter().filter(|m| !m.kept && m.snoozed.is_none()).count()) }
+    pub fn waiting(&self) -> usize { self.counts.waiting }
     /// Where the filter's sounds are read from.
     pub fn sounds(&self) -> sound::Places { sound::Places { public: self.public.clone(), folder: self.folder(), home: self.disk.home(), poe2: self.poe2() } }
     pub fn last_save(&self) -> Option<LastSave> { store::last_save(&self.cfg.rest) }
@@ -321,7 +349,7 @@ impl Filter {
         out
     }
     /// Changes of yours this version of the filter has no place for.
-    pub fn homeless(&self) -> usize { self.built.as_ref().map_or(0, |b| b.statuses.iter().filter(|s| !s.ok).count()) }
+    pub fn homeless(&self) -> usize { self.counts.homeless }
     pub fn undo_label(&self) -> Option<&str> { Some(&self.timeline.steps.get(self.timeline.at.checked_sub(1)?)?.label) }
     pub fn redo_label(&self) -> Option<&str> { Some(&self.timeline.steps.get(self.timeline.at)?.label) }
 
@@ -604,7 +632,7 @@ impl Filter {
         self.saving = true;
         self.error = None;
         self.save_next = Some(true);
-        if !self.building { self.write(cx) }
+        if self.built.is_none() { self.rebuild(cx) } else if !self.building { self.write(cx) }
         cx.notify();
     }
     /// The next build goes into the file; the game is told nothing.
@@ -744,15 +772,17 @@ impl Filter {
         if !self.ready() || !self.profiles.switch(id) { return false }
         (self.saving, self.switching) = (true, true);
         self.save_next = Some(true);
-        self.once_saved = said.map(OnceSaved::Switched);
+        self.once_saved = Some(said.map_or(OnceSaved::Quiet, OnceSaved::Switched));
         self.read_profile(cx);
         true
     }
-    /// What there is to say once a save you asked for is done. A new file's steps show by themselves.
+    /// Save itself was pressed, not a key's step, a rebuild or a switch.
+    pub(crate) fn save_pressed(&self) -> bool { self.once_saved.is_none() && !self.game_side.by_key }
+    /// What there is to say once a save you asked for is done.
     fn say_saved(&mut self, saved: bool, cx: &mut Context<Self>) {
         let (said, then) = match self.once_saved.take() {
-            Some(OnceSaved::Switched(said)) => (said, if !saved || self.is_new_in_game() { None } else if self.waits_for_reload() { Some("It loads in game once you're in town or your hideout.") } else { self.reload().map(|_| "The game is on it now.") }),
-            Some(OnceSaved::Rebuilt) if saved => ((if self.market.prices.is_some() { "Loot filter rebuilt with today's prices." } else { "Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list." }).to_string(), None),
+            Some(OnceSaved::Switched(said)) => (said, if !saved { None } else if self.is_new_in_game() { self.new_file_hint() } else if self.waits_for_reload() { Some("It loads in game once you're in town or your hideout.".into()) } else { self.reload().map(|_| "The game is on it now.".into()) }),
+            Some(OnceSaved::Rebuilt) if saved => ((if self.market.prices.is_some() { "Loot filter rebuilt with today's prices." } else { "Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list." }).to_string(), self.new_file_hint()),
             _ => return,
         };
         cx.emit(FilterEvent::Toast(match then { Some(t) => format!("{said} {t}"), None => said }.into()));
@@ -911,13 +941,39 @@ impl Filter {
             self.hold = built.hold.clone();
             self.keep_hold(cx);
         }
+        self.counts = Counts::of(&built);
         self.built = Some(Arc::new(built));
         self.builds += 1;
+        self.rest_later(cx);
         // An update's new defaults reach a saved filter by themselves, as prices do, with those in.
         let priced = !self.currency().on || self.market.prices.is_some() && !Filter::too_old(self.market.at);
         if self.save_next.is_none() && priced && !self.rejected && self.new_defaults() && self.follows() { self.save_next = Some(false) }
         if self.save_next.is_some() { self.write(cx) }
         cx.notify();
+    }
+    /// A build has landed since the start, though it may have been let go.
+    pub fn was_built(&self) -> bool { self.builds > 0 }
+    /// Something shows the filter from now on: one that was let go is built again.
+    pub fn show(&mut self, cx: &mut Context<Self>) -> Showing {
+        if self.built.is_none() && self.was_built() { self.rebuild(cx) }
+        Showing(self.showing.clone())
+    }
+    /// Lets the build go once nothing has shown it for a while.
+    fn rest_later(&mut self, cx: &mut Context<Self>) {
+        self.resting = Some(cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(REST).await;
+            let done = this.update(cx, |f, cx| {
+                if Rc::strong_count(&f.showing) > 1 || !f.settled() { return false }
+                // Counted with its rows, for as long as nothing changes.
+                f.by_hand();
+                f.let_go();
+                f.icons.take();
+                f.built = None;
+                cx.emit(FilterEvent::Rested);
+                true
+            });
+            if done.unwrap_or(true) { return }
+        }));
     }
     /// Writes the filter as it is built now.
     fn write(&mut self, cx: &mut Context<Self>) {

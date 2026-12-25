@@ -11,6 +11,8 @@ use crate::FAINT;
 #[derive(Default)]
 pub struct Toolkit { /** Key and text, the hotkeys' first. */ lines: Vec<(String, String)>, seen: Vec<String>, wake: u32 }
 
+/// What the app finds out by itself (app/src/overlay/health.rs).
+const OWN: [&str; 4] = ["hotkeys", "client-log", "game-settings", "pob-active-build"];
 /// The page of the settings that fixes it.
 fn page(key: &str) -> Option<&'static str> {
     match key { "hotkeys" => Some("Hotkeys"), "client-log" | "game-settings" => Some("Game & league"), _ => None }
@@ -38,11 +40,11 @@ impl Tool for Toolkit {
             _ => {}
         }
     }
-    /// "problem": `{key, text}`, text null once it's fixed. "problems": all there are.
+    /// "problem": `{key, text}`, text null once it's fixed. "problems": all the page knows of, but for those the app looks at itself.
     fn told(&mut self, what: &str, v: &Value, w: &mut World) {
         if what == "problems" {
-            self.lines.clear();
-            for p in v.as_array().into_iter().flatten() { self.told("problem", p, w) }
+            self.lines.retain(|l| OWN.contains(&l.0.as_str()));
+            for p in v.as_array().into_iter().flatten().filter(|p| !p["key"].as_str().is_some_and(|k| OWN.contains(&k))) { self.told("problem", p, w) }
             return
         }
         let Some(key) = v["key"].as_str().filter(|_| what == "problem") else { return };

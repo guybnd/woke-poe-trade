@@ -6,6 +6,7 @@
 use crate::image::{Image, Rect};
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
+use woke_base::sync::Anyway;
 
 /// How long a grab waits for the marks to go: a few drawings, then the next look tries again.
 const LONGEST: Duration = Duration::from_millis(250);
@@ -20,36 +21,36 @@ impl Marks {
     /// Where there are any, from the game window's corner: said by who draws
     /// them, before they show and once they're off the screen.
     pub fn at(&self, places: Vec<Rect>) {
-        self.state.lock().unwrap().places = places;
+        self.state.lock().anyway().places = places;
         self.changed.notify_all();
     }
     /// `tell`: they're to go for a moment (true), and may be back. From any thread.
-    pub fn told(&self, tell: impl Fn(bool) + Send + Sync + 'static) { *self.tell.lock().unwrap() = Some(Box::new(tell)) }
+    pub fn told(&self, tell: impl Fn(bool) + Send + Sync + 'static) { *self.tell.lock().anyway() = Some(Box::new(tell)) }
 
-    pub fn places(&self) -> Vec<Rect> { self.state.lock().unwrap().places.clone() }
+    pub fn places(&self) -> Vec<Rect> { self.state.lock().anyway().places.clone() }
     /// Off the screen until dropped. None: they didn't go in time.
     pub fn hide(&self) -> Option<Hidden<'_>> {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         s.holds += 1;
         let (first, until) = (s.holds == 1, Instant::now() + LONGEST);
         drop(s);
         let hidden = Hidden(self);
         if first { self.say(true) }
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         while !s.places.is_empty() {
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() { drop(s); return None }
-            s = self.changed.wait_timeout(s, left).unwrap().0;
+            s = self.changed.wait_timeout(s, left).anyway().0;
         }
         drop(s);
         Some(hidden)
     }
-    fn say(&self, hide: bool) { if let Some(t) = &*self.tell.lock().unwrap() { t(hide) } }
+    fn say(&self, hide: bool) { if let Some(t) = &*self.tell.lock().anyway() { t(hide) } }
 }
 pub struct Hidden<'a>(&'a Marks);
 impl Drop for Hidden<'_> {
     fn drop(&mut self) {
-        let mut s = self.0.state.lock().unwrap();
+        let mut s = self.0.state.lock().anyway();
         s.holds -= 1;
         let last = s.holds == 0;
         drop(s);

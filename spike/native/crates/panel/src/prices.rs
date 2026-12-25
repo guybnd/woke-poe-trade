@@ -152,7 +152,7 @@ impl Panel {
         self.has_tag() && self.stats().iter().all(|s| s.head().disabled) && self.preset().filters.added_mods.iter().all(|m| m.disabled)
     }
     pub(crate) fn retired(&self) -> bool {
-        is_retired(&self.item, &self.data, &self.preset().filters.trade.league)
+        is_retired(&self.item, &self.data, &self.title)
     }
     /// Nothing to search for: a dropped item, or a Chaos Orb, which trades in the game's own exchange.
     pub(crate) fn never_searches(&self) -> bool {
@@ -182,7 +182,11 @@ impl Panel {
         }
     }
     /// The price book changed.
-    pub fn prices_changed(&mut self, cx: &mut Context<Self>) {
+    pub fn prices_changed(&mut self, cx: &mut Context<Self>) { self.take_prices(true, cx) }
+    /// It is shown again: while it was shut nothing told it of prices. Its listings weighed again would count as a new
+    /// check of yours, so only when a league change left them without a divine's worth, or with one.
+    pub fn back_again(&mut self, cx: &mut Context<Self>) { self.take_prices(!self.is_weighed(), cx) }
+    fn take_prices(&mut self, weigh: bool, cx: &mut Context<Self>) {
         self.unid_rows();
         self.weigh_nightmare(cx);
         let Some(p) = &mut self.parts else { return };
@@ -190,14 +194,49 @@ impl Panel {
         if let Some((bulk, _)) = &p.bulk { bulk.update(cx, |b, cx| b.refresh(cx)) }
         p.rate.update(cx, |_, cx| cx.notify());
         p.verdict.update(cx, |_, cx| cx.notify());
-        if p.waiting && !p.about.market.prices.is_loading() {
+        // None come for a private league: then it waits for you.
+        if p.waiting && !p.about.market.prices.is_loading() && p.about.market.prices.book().updated_at.is_some() {
             p.waiting = false;
             if p.about.found().is_none() && p.bulk.is_none() && self.listings.is_none() { self.search(false, false, cx) }
         }
         self.reprice();
         self.load_chips(cx);
-        if self.listings.is_some() { self.recount(cx) }
+        if weigh && self.listings.is_some() { self.recount(cx) }
         cx.notify();
+    }
+
+    /// Another league is picked in the app. The check stays as it was: its ticks, numbers and listings, and the
+    /// league it searches in, which the button for who is asked then names. Nothing is searched.
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, leagues: Arc<[String]>, cx: &mut Context<Self>) {
+        (self.leagues, self.frame.leagues) = (leagues.clone(), leagues.clone());
+        if let Some(p) = &mut self.parts { (p.sources.league_start, p.sources.leagues) = (start, leagues) }
+        if self.title == league { return cx.notify() }
+        self.title = league.into();
+        self.listed_elsewhere();
+        self.read_league(cx);
+        let who = self.who(true);
+        if let Some((bulk, _)) = self.parts.as_ref().and_then(|p| p.bulk.as_ref()) { bulk.update(cx, |b, cx| b.set_who(who, cx)) }
+        // One that waits for prices goes on waiting for them.
+        let waits = self.parts.as_mut().is_some_and(|p| std::mem::take(&mut p.waiting));
+        self.prices_changed(cx);
+        if let Some(p) = &mut self.parts { p.waiting = waits }
+    }
+    /// poe.ninja's parts are of the league the check searches in.
+    fn read_league(&mut self, cx: &mut Context<Self>) {
+        let league = self.preset().filters.trade.league.clone();
+        let Some(p) = &mut self.parts else { return };
+        // When another one opened isn't known.
+        let start = if league == self.title { p.sources.league_start } else if league == p.about.league { p.about.league_start } else { None };
+        (p.about.league, p.about.league_start) = (league.clone(), start);
+        p.mark.update(cx, |m, cx| m.set_league(&league, start, cx));
+        p.verdict.update(cx, |v, cx| v.set_league(&league, start, cx));
+    }
+    /// The league to search in was picked in the check, or another of its searches is shown, which has its own.
+    pub(crate) fn league_follows(&mut self, cx: &mut Context<Self>) {
+        if self.parts.as_ref().is_none_or(|p| p.about.league == self.preset().filters.trade.league) { return }
+        self.read_league(cx);
+        self.load_chips(cx);
+        self.reprice();
     }
 
     /// Asks the exchange when it can answer, or nothing at all. True: no trade search.
@@ -241,6 +280,7 @@ impl Panel {
         cx.notify();
     }
     pub(crate) fn trade_changed(&mut self, cx: &mut Context<Self>) {
+        self.league_follows(cx);
         if self.parts.as_ref().is_some_and(|p| p.exchange) {
             let map = self.map_exchange();
             self.open_bulk(map, cx);
@@ -317,7 +357,7 @@ impl Panel {
     pub(crate) fn exchange_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let map = self.map_exchange()?;
         let help = Self::exchange_help(&map);
-        Some(woke_ui::widgets::button("exchange").h(look::tall(26.)).child("Exchange").tooltip(tip(help))
+        Some(woke_ui::widgets::bevel("exchange").h(look::tall(26.)).child("Exchange").tooltip(tip(help))
             .on_click(cx.listener(move |this, _, _, cx| { let map = this.map_exchange(); this.open_bulk(map, cx) })).into_any_element())
     }
 
@@ -328,11 +368,9 @@ impl Panel {
         let poe2 = self.data.is_poe2();
         let switch = super::item_menu::unit_switch(p.about.unit, poe2, Panel::pick_unit, cx);
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-            div().placed("unit-menu").occlude().min_w(px(200.)).p(px(4.)).flex().flex_col()
-                .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+            woke_ui::widgets::on_sheet(div().placed("unit-menu").occlude().min_w(px(200.)).p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
-                .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.shut_unit_menu(cx); }))
-                .child(switch))).with_priority(10).into_any_element())
+                .child(switch)).on_mouse_down_out(cx.listener(|this, _, _, cx| { this.shut_unit_menu(cx); })))).with_priority(10).into_any_element())
     }
     pub(crate) fn shut_unit_menu(&mut self, cx: &mut Context<Self>) -> bool {
         let open = self.parts.as_mut().and_then(|p| p.unit_menu.take()).is_some();

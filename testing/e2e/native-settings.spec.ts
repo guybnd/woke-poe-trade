@@ -133,7 +133,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect([wants(now, 'settings'), wants(now, 'woke-regex-library')]).toEqual(['hide', 'show'])
   })
 
-  test(`today's app: settings from another page close Settings, and it is saved closed (${game})`, async ({ overlay, fakeApp }) => {
+  test(`today's app: settings from another page show in Settings, which stays, and it is saved closed (${game})`, async ({ overlay, fakeApp }) => {
     await boot(overlay, game, c => setWants(c, 'settings', 'show'))
     await settle(overlay)
     await expect(head(overlay)).toBeHidden()
@@ -142,6 +142,9 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(wants(await flush(fakeApp), 'settings')).toBe('hide')
     await expect(head(overlay)).toBeVisible()
     await change(fakeApp, c => { c.fontSize = 17 })
-    await expect(head(overlay)).toBeHidden()
+    await settle(overlay)
+    await expect(head(overlay)).toBeVisible()
+    const now = await flush(fakeApp)
+    expect([now.fontSize, wants(now, 'settings')]).toEqual([17, 'hide'])
   })
 }

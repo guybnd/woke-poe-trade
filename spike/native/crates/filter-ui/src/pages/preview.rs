@@ -258,7 +258,7 @@ impl Preview {
         let r = x.rect;
         let picked = x.at < self.picks;
         let at = x.at;
-        let el = div().placed((if n == 0 { "drop" } else { "other" }, at)).absolute().left(px(r.x)).top(px(r.y)).w(px(r.w)).h(px(r.h)).cursor_pointer().hover(|s| s.opacity(0.8))
+        let el = div().placed((if n == 0 { "drop" } else { "other" }, at)).absolute().left(px(r.x)).top(px(r.y)).w(px(r.w)).h(px(r.h)).cursor(woke_ui::cursors::ROW).hover(|s| s.opacity(0.8))
             .child(label(d.drop.label.clone(), &look, x.fit, d.hidden()));
         // Lines round the label: a searched one, and one the other filter treats otherwise.
         let ring = |far: f32, w: f32| div().absolute().left(px(-far)).top(px(-far)).w(px(r.w + 2. * far)).h(px(r.h + 2. * far)).border(px(w)).border_color(ACCENT);

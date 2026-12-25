@@ -1,5 +1,6 @@
 //! The price check in its window: what is in it, top to bottom.
 use woke_ui::places::Placed as _;
+use super::allowance::{Meter, Metered};
 use super::frame::{Frame, Framed, note_box, plaque_left, shell};
 use super::{Escape, Panel};
 use gpui::{AnyElement, Context, MouseButton, Window, div, prelude::*, px};
@@ -10,6 +11,11 @@ impl Framed for Panel {
     fn frame(&mut self) -> &mut Frame { &mut self.frame }
     fn pinned(&self) -> bool { self.pinned }
     fn league(&self) -> String { self.title.clone() }
+}
+impl Metered for Panel {
+    fn meter(&mut self) -> &mut Meter { &mut self.frame.meter }
+    fn client(&self) -> Option<woke_net::Client> { self.frame.client.clone() }
+    fn poe2(&self) -> bool { self.frame.is_poe2() }
     fn told(&mut self, words: &'static str, undo: super::ties::Undo, cx: &mut Context<Self>) { self.say_with(words, Some(undo), cx) }
 }
 
@@ -42,13 +48,14 @@ impl Panel {
     fn note_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let words = self.note.clone()?;
         Some(div().relative().children(woke_ui::places::word(|| format!("note {words}"))).flex().items_center().gap(px(12.)).child(words).children(self.undo.as_ref().map(|_| {
-            woke_ui::widgets::button("note-undo").occlude().child("Undo").on_click(cx.listener(|this, _, _, cx| this.undo_note(cx)))
+            woke_ui::widgets::bevel("note-undo").occlude().child("Undo").on_click(cx.listener(|this, _, _, cx| this.undo_note(cx)))
         })).into_any_element())
     }
 }
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.tour_turn();
+        woke_ui::look::draws(self.data.is_poe2());
         // Each on its own: a fault in one leaves the others.
         let head = cx.part(self, window, |t, w, cx| t.header(w, cx));
         let mods = cx.part(self, window, |t, w, cx| t.mods(w, cx));

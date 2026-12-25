@@ -29,6 +29,7 @@ use windows::{
 };
 
 use crate::direct_manipulation::DirectManipulationHandler;
+use crate::rest::{FrameRest, FrameWish};
 use crate::graphics::{GraphicsRenderer, GraphicsSession};
 use crate::*;
 use gpui::*;
@@ -58,6 +59,8 @@ pub struct WindowsWindowState {
 
     pub callbacks: Callbacks,
     pub frame_signal: Arc<PlatformFrameSignal>,
+    /// Whether it wants a frame; the refresh thread rests when no window does.
+    pub(crate) wish: Arc<FrameWish>,
     pub input_handler: Cell<Option<PlatformInputHandler>>,
     pub ime_enabled: Cell<bool>,
     pub pending_surrogate: Cell<Option<u16>>,
@@ -79,6 +82,8 @@ pub struct WindowsWindowState {
 
     pub click_state: ClickState,
     pub current_cursor: Cell<Option<HCURSOR>>,
+    /// The mouse was last on what the app draws, not on the window's edges.
+    pub cursor_inside: Cell<bool>,
     /// Shared with [`WindowsPlatformState::cursor_visible`].
     pub cursor_visible: Arc<AtomicBool>,
     pub nc_button_pressed: Cell<Option<u32>>,
@@ -94,7 +99,7 @@ pub struct WindowsWindowState {
 }
 
 pub(crate) struct WindowsWindowInner {
-    hwnd: HWND,
+    pub(crate) hwnd: HWND,
     platform: Weak<WindowsPlatformInner>,
     pub(crate) destroyed: Cell<bool>,
     pub(crate) dialog_owner: Rc<crate::dialog::DialogOwner>,
@@ -125,6 +130,7 @@ impl WindowsWindowState {
         min_size: Option<Size<Pixels>>,
         appearance: WindowAppearance,
         draw_coordinator: Rc<DrawCoordinator>,
+        frame_rest: Arc<FrameRest>,
     ) -> Result<Self> {
         let scale_factor = {
             let monitor_dpi = unsafe { GetDpiForWindow(hwnd) } as f32;
@@ -174,6 +180,7 @@ impl WindowsWindowState {
             min_size,
             callbacks,
             frame_signal: Arc::new(PlatformFrameSignal::new()),
+            wish: Arc::new(FrameWish::new(frame_rest)),
             input_handler: Cell::new(input_handler),
             ime_enabled: Cell::new(true),
             pending_surrogate: Cell::new(pending_surrogate),
@@ -185,6 +192,7 @@ impl WindowsWindowState {
             force_render_pending: Cell::new(false),
             click_state,
             current_cursor: Cell::new(current_cursor),
+            cursor_inside: Cell::new(false),
             cursor_visible,
             nc_button_pressed: Cell::new(nc_button_pressed),
             display: Cell::new(display),
@@ -286,6 +294,7 @@ impl WindowsWindowInner {
             context.min_size,
             context.appearance,
             context.draw_coordinator.clone(),
+            context.frame_rest.clone(),
         )?;
 
         Ok(Rc::new(Self {
@@ -406,6 +415,7 @@ impl WindowsWindowInner {
 #[derive(Default)]
 pub(crate) struct Callbacks {
     pub(crate) request_frame: Cell<Option<Box<dyn FnMut(RequestFrameOptions)>>>,
+    pub(crate) frame_check: Cell<Option<Box<dyn Fn() -> bool>>>,
     pub(crate) input: Cell<Option<Box<dyn FnMut(PlatformInput) -> DispatchEventResult>>>,
     pub(crate) active_status_change: Cell<Option<Box<dyn FnMut(bool)>>>,
     pub(crate) visibility_change: Cell<Option<Box<dyn FnMut(WindowVisibility)>>>,
@@ -440,6 +450,7 @@ struct WindowCreateContext {
     windows_build_number: u32,
     graphics: GraphicsSession,
     draw_coordinator: Rc<DrawCoordinator>,
+    frame_rest: Arc<FrameRest>,
     parent_hwnd: Option<HWND>,
 }
 
@@ -468,6 +479,7 @@ impl WindowsWindow {
             windows_build_number,
             graphics,
             draw_coordinator,
+            frame_rest,
         } = creation_info;
         register_window_class(icon);
         let parent_hwnd = if params.kind == WindowKind::Dialog {
@@ -553,6 +565,7 @@ impl WindowsWindow {
             windows_build_number,
             graphics,
             draw_coordinator,
+            frame_rest,
             parent_hwnd,
         };
         let creation_result = unsafe {
@@ -927,6 +940,12 @@ impl PlatformWindow for WindowsWindow {
         true
     }
 
+    fn get_title(&self) -> String {
+        let mut title = [0; 128];
+        let len = unsafe { GetWindowTextW(self.inner.hwnd, &mut title) };
+        String::from_utf16_lossy(&title[..len.max(0) as usize])
+    }
+
     fn set_title(&mut self, title: &str) {
         unsafe { SetWindowTextW(self.inner.hwnd, &HSTRING::from(title)) }
             .inspect_err(|e| log::error!("Set title failed: {e}"))
@@ -987,6 +1006,15 @@ impl PlatformWindow for WindowsWindow {
 
     fn is_fullscreen(&self) -> bool {
         self.state.is_fullscreen()
+    }
+
+    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
+        let (wish, hwnd) = (self.state.wish.clone(), self.inner.hwnd);
+        Some(Rc::new(move || want_frame(&wish, hwnd)))
+    }
+
+    fn on_frame_check(&self, needs_frame: Box<dyn Fn() -> bool>) {
+        self.state.callbacks.frame_check.set(Some(needs_frame));
     }
 
     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
@@ -1733,11 +1761,26 @@ fn set_non_rude_hwnd(hwnd: HWND, non_rude: bool) {
     }
 }
 
+/// The window has something to draw. With the refresh thread at rest it's painted at once,
+/// as soon as the messages before it are through; else at the screen's next refresh.
+pub(crate) fn want_frame(wish: &FrameWish, hwnd: HWND) {
+    if wish.want() {
+        // A window that is gone, or going, has nothing to paint.
+        let _ = unsafe { RedrawWindow(Some(hwnd), None, None, RDW_INVALIDATE) };
+    }
+}
+
 /// Whether the window's contents can reach the screen: it's shown, not
 /// minimized, and not cloaked by DWM, which hides windows on other virtual
 /// desktops without changing their visible state.
 pub(crate) fn is_window_presentable(hwnd: HWND) -> bool {
     unsafe { IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool() && !is_cloaked(hwnd) }
+}
+
+/// Shown as far as the app goes, but minimized or cloaked: Windows may bring it back to the screen
+/// without telling. One that is hidden comes back with a message, see `FrameWish::shown`.
+pub(crate) fn is_window_kept_away(hwnd: HWND) -> bool {
+    unsafe { IsWindowVisible(hwnd).as_bool() && (IsIconic(hwnd).as_bool() || is_cloaked(hwnd)) }
 }
 
 fn is_cloaked(hwnd: HWND) -> bool {

@@ -34,6 +34,7 @@ use windows::{
     core::*,
 };
 
+use crate::rest::{Found, FrameRest, FrameWish, Linger, Next, Pace};
 use crate::graphics::{GraphicsSession, WINDOWING_REQUIRES_D3D11};
 use crate::*;
 use gpui::*;
@@ -42,6 +43,7 @@ use windows::Win32::Graphics::Gdi::{RDW_INVALIDATE, RedrawWindow};
 struct TrackedWindow {
     handle: SafeHwnd,
     frame_signal: Arc<PlatformFrameSignal>,
+    wish: Arc<FrameWish>,
     /// Whether the window was presentable at the last vsync. Only the vsync
     /// thread uses it.
     presentable: AtomicBool,
@@ -58,8 +60,8 @@ pub struct WindowsPlatform {
     raw_window_handles: Arc<RwLock<SmallVec<[TrackedWindow; 4]>>>,
     /// The windowing mode to start in, applied when `run` starts. Windowed when unset.
     initial_windowing: RefCell<Option<WindowingRequest>>,
-    /// Set to stop the current `VSyncProvider` thread, which runs while windowed.
-    vsync_stop: RefCell<Option<Arc<AtomicBool>>>,
+    /// The rest of the current `VSyncProvider` thread, which runs while windowed.
+    frame_rest: RefCell<Arc<FrameRest>>,
     // The below members will never change throughout the entire lifecycle of the app.
     /// Created with `headless()`: never windowed, and without a real text system.
     headless: bool,
@@ -121,7 +123,7 @@ impl WindowsPlatformState {
     fn new() -> Self {
         let callbacks = PlatformCallbacks::default();
         let jump_list = JumpList::new();
-        let current_cursor = load_cursor(CursorStyle::Arrow);
+        let current_cursor = load_cursor(CursorStyle::Arrow, unsafe { windows::Win32::UI::HiDpi::GetDpiForSystem() });
 
         Self {
             callbacks,
@@ -277,7 +279,7 @@ impl WindowsPlatform {
             handle,
             raw_window_handles,
             initial_windowing: RefCell::new(None),
-            vsync_stop: RefCell::new(None),
+            frame_rest: RefCell::default(),
             headless,
             icon,
             background_executor,
@@ -332,6 +334,7 @@ impl WindowsPlatform {
             windows_build_number: self.windows_build_number,
             graphics,
             draw_coordinator: self.inner.state.draw_coordinator.clone(),
+            frame_rest: self.frame_rest.borrow().clone(),
         })
     }
 
@@ -427,7 +430,9 @@ impl WindowsPlatform {
         let graphics = GraphicsSession::new(self.disable_direct_composition)?;
         let platform_window: SafeHwnd = self.handle.into();
         let validation_number = WPARAM(self.inner.validation_number);
-        let device_monitor = graphics.device_monitor(move |recovered| {
+        let rest = Arc::new(FrameRest::default());
+        let on_lost = rest.clone();
+        let device_monitor = graphics.device_monitor(move || on_lost.look_now(), move |recovered| {
             // The UI thread must finish installing this borrowed snapshot before the
             // monitor resumes. Posting the pointer instead would outlive the borrow.
             unsafe {
@@ -449,23 +454,21 @@ impl WindowsPlatform {
             }
         });
         *self.inner.state.graphics.borrow_mut() = Some(graphics);
-        self.begin_vsync_thread(device_monitor);
+        self.begin_vsync_thread(rest, device_monitor);
         Ok(())
     }
 
     /// Stops vsync and releases the graphics session. No window may be open.
     fn detach_gpu(&self) {
-        if let Some(stop) = self.vsync_stop.borrow_mut().take() {
-            // Not joined: the thread can be sending this thread a message. It exits after its
-            // next vsync, and drops its reference to the devices then.
-            stop.store(true, Ordering::Release);
-        }
+        // Not joined: the thread can be sending this thread a message. It exits after its
+        // next vsync, and drops its reference to the devices then.
+        self.frame_rest.borrow().stop();
         self.inner.state.graphics.borrow_mut().take();
     }
 
-    fn begin_vsync_thread(&self, mut device_monitor: impl FnMut() -> Result<()> + Send + 'static) {
-        let stop = Arc::new(AtomicBool::new(false));
-        *self.vsync_stop.borrow_mut() = Some(stop.clone());
+    /// `device_monitor` answers whether the device says by itself when it's lost.
+    fn begin_vsync_thread(&self, rest: Arc<FrameRest>, mut device_monitor: impl FnMut() -> Result<bool> + Send + 'static) {
+        *self.frame_rest.borrow_mut() = rest.clone();
         let validation_number = self.inner.validation_number;
         let all_windows = Arc::downgrade(&self.raw_window_handles);
 
@@ -473,24 +476,45 @@ impl WindowsPlatform {
             .name("VSyncProvider".to_owned())
             .spawn(move || {
                 let vsync_provider = VSyncProvider::new();
+                let mut linger = Linger::default();
+                let mut next = Next::Refresh;
+                let mut pace = Pace::default();
                 loop {
-                    let signal_source = vsync_provider.wait_for_vsync();
+                    // Awake it stays with the screen's own refresh, whatever its rate.
+                    let signal_source = if next == Next::Refresh {
+                        vsync_provider.wait_for_vsync()
+                    } else {
+                        FrameRequestSource::LocalSchedule
+                    };
                     let signal_at = PlatformFrameSignal::capture(gpui_scheduler::Instant::now);
-                    if stop.load(Ordering::Acquire) {
+                    if rest.stopped() {
                         break;
                     }
-                    if let Err(err) = device_monitor() {
-                        panic!("Device lost: {err}");
-                    }
+                    gpui::wakes::count(if next == Next::Refresh { "screen refresh" } else { "refresh thread's look" });
+                    let tells = match device_monitor() {
+                        Ok(tells) => tells,
+                        Err(err) => panic!("Device lost: {err}"),
+                    };
                     let Some(all_windows) = all_windows.upgrade() else {
                         break;
                     };
-                    for hwnd in all_windows.read().iter() {
-                        let presentable = is_window_presentable(hwnd.as_raw());
-                        if hwnd.presentable.swap(presentable, Ordering::Relaxed) != presentable {
+                    // Before the windows are looked at: what is wanted from here on is asked anew.
+                    let mut busy = rest.take_asked();
+                    let mut found = Found::Nothing;
+                    for window in all_windows.read().iter() {
+                        let wanted = window.wish.wanted();
+                        if !wanted && next == Next::Refresh {
+                            continue;
+                        }
+                        let presentable = is_window_presentable(window.as_raw());
+                        if next == Next::Look && (presentable || is_window_kept_away(window.as_raw())) {
+                            found = found.max(if wanted { Found::Waiting } else { Found::Still });
+                        }
+                        let changed = window.presentable.swap(presentable, Ordering::Relaxed) != presentable;
+                        if changed {
                             unsafe {
                                 PostMessageW(
-                                    Some(hwnd.as_raw()),
+                                    Some(window.as_raw()),
                                     WM_GPUI_PRESENTABILITY_CHANGED,
                                     WPARAM(validation_number),
                                     LPARAM(0),
@@ -498,20 +522,47 @@ impl WindowsPlatform {
                             }
                             .log_err();
                         }
-                        if let Some(signal_at) = signal_at {
-                            if presentable {
-                                hwnd.frame_signal.record(signal_at, signal_source);
-                            } else {
-                                // Hidden, minimized or cloaked windows may not
-                                // paint until shown, so don't latch a signal.
-                                hwnd.frame_signal.take();
+                        let paints = window.wish.seen(presentable, next);
+                        if !presentable {
+                            // Hidden, minimized or cloaked windows may not
+                            // paint until shown, so don't latch a signal.
+                            window.frame_signal.take();
+                            if !paints {
+                                continue;
                             }
+                        } else if next == Next::Look && !changed && !wanted {
+                            // Says so if it needs a frame that nobody asked for.
+                            gpui::wakes::count("window asked if it needs a frame");
+                            unsafe {
+                                PostMessageW(
+                                    Some(window.as_raw()),
+                                    WM_GPUI_FRAME_CHECK,
+                                    WPARAM(validation_number),
+                                    LPARAM(0),
+                                )
+                            }
+                            .log_err();
+                            continue;
                         }
+                        if let Some(signal_at) = signal_at.filter(|_| presentable) {
+                            window.frame_signal.record(signal_at, signal_source);
+                        }
+                        busy |= wanted && window.wish.asked_to_paint();
+                        gpui::wakes::count("paint asked for");
                         unsafe {
-                            RedrawWindow(Some(hwnd.as_raw()), None, None, RDW_INVALIDATE)
+                            RedrawWindow(Some(window.as_raw()), None, None, RDW_INVALIDATE)
                                 .ok()
                                 .log_err();
                         }
+                    }
+                    drop(all_windows);
+                    next = if !linger.over(busy) && (busy || next == Next::Refresh) {
+                        Next::Refresh
+                    } else {
+                        rest.rest(pace.rest(next, found, tells))
+                    };
+                    if next == Next::Stop {
+                        break;
                     }
                 }
             })
@@ -782,6 +833,7 @@ impl Platform for WindowsPlatform {
         self.raw_window_handles.write().push(TrackedWindow {
             handle: handle.into(),
             frame_signal: window.state.frame_signal.clone(),
+            wish: window.state.wish.clone(),
             presentable: AtomicBool::new(false),
         });
 
@@ -1014,14 +1066,26 @@ impl Platform for WindowsPlatform {
     }
 
     fn set_cursor_style(&self, style: CursorStyle) {
-        let hcursor = load_cursor(style);
+        let windows: SmallVec<[_; 4]> = self
+            .raw_window_handles
+            .read()
+            .iter()
+            .filter_map(|handle| window_from_hwnd(handle.as_raw()))
+            .collect();
+        // As big as the display of the window under the mouse has it.
+        let scale = windows
+            .iter()
+            .find(|window| window.state.hovered.get())
+            .or(windows.first())
+            .map_or(1.0, |window| window.state.scale_factor.get());
+        let hcursor = load_cursor(style, dpi_of(scale));
         if self.inner.state.current_cursor.get().map(|c| c.0) != hcursor.map(|c| c.0) {
-            self.post_message(
-                WM_GPUI_CURSOR_STYLE_CHANGED,
-                WPARAM(self.inner.validation_number),
-                LPARAM(hcursor.map_or(0, |c| c.0 as isize)),
-            );
             self.inner.state.current_cursor.set(hcursor);
+            // At once, not by a posted message: Windows asks for the cursor before it tells of a move,
+            // so what the mouse came to rest on would keep the last thing's until it moved again.
+            for window in &windows {
+                window.set_cursor(hcursor);
+            }
         }
     }
 
@@ -1511,9 +1575,7 @@ unsafe fn power_saving_status(lparam: LPARAM) -> Option<bool> {
 
 impl Drop for WindowsPlatform {
     fn drop(&mut self) {
-        if let Some(stop) = self.vsync_stop.borrow_mut().take() {
-            stop.store(true, Ordering::Release);
-        }
+        self.frame_rest.borrow().stop();
         unsafe {
             if let Some(notification) = self.suspend_resume_notification.borrow_mut().take() {
                 // SAFETY: notification was returned by RegisterSuspendResumeNotification.
@@ -1544,6 +1606,7 @@ pub(crate) struct WindowCreationInfo {
     pub(crate) graphics: GraphicsSession,
     /// Shared with [`WindowsPlatformState::draw_coordinator`] and every other window.
     pub(crate) draw_coordinator: Rc<DrawCoordinator>,
+    pub(crate) frame_rest: Arc<FrameRest>,
 }
 
 struct PlatformWindowCreateContext {

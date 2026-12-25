@@ -1,7 +1,7 @@
 //! The price check window's content: what the item is, its numbers and mods to
 //! search by, and the listings. Holds the open check and changes it in place.
 mod add;
-pub mod allowance;
+pub use woke_allowance as allowance;
 pub mod bulk_table;
 pub mod by_name;
 mod cards;
@@ -34,6 +34,7 @@ mod map_strip;
 mod cluster;
 mod magic_menu;
 mod maps;
+pub use maps::{mod_tip, rating_box};
 mod menu;
 mod name_facts;
 mod nightmare_strip;
@@ -48,12 +49,13 @@ mod prices;
 pub mod rate_chip;
 pub mod related;
 mod picker;
-mod save_box;
+pub mod save_box;
 mod saved_day;
 mod legacies;
 mod row;
 mod row_parts;
 pub mod ties;
+mod tables;
 mod tier_tip;
 mod slider;
 mod valdo_strip;
@@ -77,6 +79,7 @@ use woke_price::*;
 use woke_ui::text_input::{Field, FieldEvent};
 
 pub use edits::{BuildGear, Kit};
+pub use item_menu::Names;
 pub use frame::{Banner, Edge, Frame, LeagueAct};
 pub use odd::{Odd, UNSUPPORTED, View};
 pub use listings::Market;
@@ -192,7 +195,7 @@ pub struct Panel {
     leagues: Arc<[String]>,
     adding: add::Adding,
     picking: picker::Picking,
-    saving: save_box::Saving,
+    saving: Option<gpui::Entity<save_box::Saving>>,
     /// PoE 2's Mageblood lookup is unfolded.
     legacies_open: bool,
     web: Web,
@@ -245,11 +248,16 @@ impl Panel {
         panel
     }
 
-    /// Pinned open while you play.
     /// Checked with the key that keeps it open, or only while it is held.
     pub fn stays_open(&mut self, on: bool) { self.stays = on }
+    /// Its listings were weighed with the prices there are now: with a divine's worth, or with none for that league.
+    pub(crate) fn is_weighed(&self) -> bool {
+        let (Some(l), Some(m)) = (&self.listings, &self.market) else { return false };
+        l.rated == woke_net::prices::worth::Worth::of_listings(&m.prices.book(), self.kit.unit(), l.league()).rates.divine.is_some()
+    }
     /// What its search prices in, for the next check of the same item.
     pub fn currency(&self) -> Option<String> { self.preset().filters.trade.currency.clone() }
+    /// Pinned open while you play.
     pub fn set_pinned(&mut self, on: bool, cx: &mut Context<Self>) {
         self.pinned = on;
         cx.notify();

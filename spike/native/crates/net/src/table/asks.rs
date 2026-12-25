@@ -1,7 +1,7 @@
 //! The loaded listings as asks: what others want for one, to suggest a price from.
 
 use super::insight::DropReason;
-use crate::prices::units::Rates;
+use crate::prices::worth::Worth;
 use crate::trade::listing::Listing;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -25,24 +25,20 @@ pub struct Asks {
 }
 
 /// Leaves out what the verdict set aside as not a real price: a suggestion
-/// must never undercut bait.
-pub fn asks(listings: &[Listing], dropped: &HashMap<String, DropReason>, rates: &Rates) -> Asks {
+/// must never undercut bait. As today's (last-asks.ts), only asks in chaos,
+/// divines and PoE 2's exalts count: a rare at 1 Orb of Augmentation can be
+/// bought at once, so the verdict keeps it, and yours would go for 1 ex.
+pub fn asks(listings: &[Listing], dropped: &HashMap<String, DropReason>, worth: &Worth) -> Asks {
     let mut out = Asks { loaded: listings.len(), mine: listings.iter().filter(|l| l.is_mine).count(), ..Default::default() };
     let mut lowest = f64::INFINITY;
     for l in listings {
         let fake = dropped.get(&l.id).is_some_and(|why| !matches!(why, DropReason::Currency | DropReason::Mine));
-        if l.is_mine || !(l.price_amount > 0.0) || fake {
+        if l.is_mine || fake {
             continue;
         }
-        let rate = match l.price_currency.as_str() {
-            "chaos" => Some(1.0),
-            "divine" => rates.divine,
-            "exalted" => rates.exalt,
-            _ => None,
-        };
-        let Some(rate) = rate.filter(|r| *r > 0.0) else { continue };
+        let Some(chaos) = worth.plain(l) else { continue };
         let stack = l.stack_size.unwrap_or(1.0).max(1.0);
-        let each = l.price_amount * rate / stack;
+        let each = chaos / stack;
         out.chaos.push(each);
         if each < lowest {
             lowest = each;

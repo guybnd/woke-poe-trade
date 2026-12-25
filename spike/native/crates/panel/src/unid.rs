@@ -6,7 +6,7 @@ use super::item_tip::inspect::with_menu;
 use super::unid_art::{self, ArtLook, Guess};
 use super::{Kit, Panel};
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, prelude::*, px, relative};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use woke_core::parser::item::ItemRarity;
 use woke_core::{BaseType, ParsedItem, make_identified_unique};
 use woke_net::prices::units::{Rates, format_amount};
@@ -32,14 +32,12 @@ pub(crate) struct Picker {
 /// How long the tiles wait for the art and the prices. An answer after that marks its tile where it is.
 const HOLD: std::time::Duration = std::time::Duration::from_millis(1500);
 
-/// PoE 2's uniques that can't drop.
-static RULES: OnceLock<RuledOut> = OnceLock::new();
 impl Kit {
     /// Off the drawing thread, after the first check can open. Without it nothing is ruled out.
     pub fn read_unid_rules(&self) {
-        if !self.data.is_poe2() || RULES.get().is_some() { return }
+        if !self.data.is_poe2() { return }
         let read = std::fs::read_to_string(self.files().join("poe2/uniques.json")).ok().and_then(|t| RuledOut::read(&t));
-        if let Some(r) = read { let _ = RULES.set(r); }
+        if let Some(r) = read { let _ = self.ruled_out.set(r); }
     }
 }
 
@@ -56,7 +54,7 @@ impl Panel {
     }
     /// Finds what an unidentified unique can be. The only one it can be is taken right away.
     pub fn with_unid(mut self, cx: &mut Context<Self>) -> Panel {
-        let Some(of) = resolve(&self.data, &self.item, RULES.get()) else { return self };
+        let Some(of) = resolve(&self.data, &self.item, self.kit.ruled_out.get()) else { return self };
         let only = if of.fits.len() == 1 { Some(of.fits[0].clone()) } else { None };
         self.unid = Some(Picker { of, made: None, open: false, rows: vec![], order: None, late: false, guess: Guess::None });
         if only.is_none() { self.ask_art(cx) }
@@ -118,7 +116,7 @@ impl Panel {
         (next.art, next.saved, next.keep_magic) = (self.art.take(), self.saved.clone(), self.keep_magic.clone());
         next.filter_chip = self.filter_chip.take();
         (next.shelf, next.lists) = (self.shelf.clone(), self.lists);
-        if let Some(s) = self.saving.searches.clone() { next = next.with_searches(s, cx) }
+        if let Some(s) = self.saving.as_ref().map(|s| s.read(cx).searches()) { next = next.with_searches(s, cx) }
         if let Some(m) = self.market.clone() { next = next.with_market(m) }
         if let Some(s) = self.sources().cloned() { next = next.with_prices(s, cx) }
         *self = next;
@@ -159,7 +157,7 @@ impl Panel {
         for b in &u.of.on_base {
             let item = make_identified_unique(&self.data, b.clone(), &u.of.item);
             let ninja = book.as_ref().and_then(|k| k.for_exact_item(&item)).map(|f| f.row.chaos).filter(|c| *c > 0.);
-            let quote = self.sources().and_then(|s| s.unid.get(&self.title, &b.ref_name)).and_then(|q| q.chaos);
+            let quote = self.sources().and_then(|s| s.unid.get(&self.title, s.league_start, &b.ref_name)).and_then(|q| q.chaos);
             // One whose hidden roll sets its price: poe.ninja's one price for it misleads.
             let variable = is_variable(&b.ref_name, poe2);
             let (chaos, said) = if variable { (quote.or(ninja), quote) } else { (ninja, ninja) };
