@@ -413,6 +413,12 @@ fn prefetch<T>(at: &T) {
     let _ = at;
 }
 
+/// What a save adds to: waited for while another program has it. An error is no
+/// empty day, so nothing is ever written over one that couldn't be read.
+fn read_kept(file: &Path) -> Result<Option<Vec<u8>>, String> {
+    woke_base::file::read(file).map_err(|e| super::node::said(&e, "open", Some(file), None))
+}
+
 /// None is read the ordinary way.
 fn map(file: &Path) -> Option<Mmap> {
     // SAFETY: a day's file is only ever replaced by a new one, never written
@@ -530,7 +536,7 @@ impl Market {
                 None => {
                     // A day that can't be read right now is an error, not
                     // rewritten with only these rows.
-                    let before = match super::node::read(&file)? {
+                    let before = match read_kept(&file)? {
                         None => String::new(),
                         Some(b) => match checked(b) {
                             Some(t) => t,
@@ -841,13 +847,19 @@ impl Market {
             let (league, dir) = self.league(league)?;
             // Rows already in files are newer: they stay.
             let mut known: HashMap<String, HashSet<u64>> = HashMap::new();
-            let fresh: Vec<Fresh> = list.into_iter().map(|r| Fresh::new(r, word(r, "date"), RowText::Whole(text(r)))).filter(|r| {
-                let date = r.date.to_string();
-                !known.entry(date.clone()).or_insert_with(|| {
-                    let text = std::fs::read(dir.join("daily").join(format!("{}.json", safe_name(&date)))).ok().and_then(checked).unwrap_or_default();
-                    table(&text).iter().map(Row::id).collect()
-                }).contains(&r.id)
-            }).collect();
+            let mut fresh: Vec<Fresh> = vec![];
+            for r in list {
+                let r = Fresh::new(r, word(r, "date"), RowText::Whole(text(r)));
+                let ids = match known.entry(r.date.to_string()) {
+                    Entry::Occupied(e) => e.into_mut(),
+                    Entry::Vacant(e) => {
+                        // One that can't be read now ends the import, which is done again later.
+                        let text = read_kept(&day_file(&dir, &safe_name(&r.date)))?.and_then(checked).unwrap_or_default();
+                        e.insert(table(&text).iter().map(Row::id).collect())
+                    }
+                };
+                if !ids.contains(&r.id) { fresh.push(r) }
+            }
             if !fresh.is_empty() {
                 self.save_days(&league, &dir, fresh)?;
             }
@@ -1114,6 +1126,8 @@ mod tests {
             // Root may read anything.
             if File::open(day(&kept[0])).is_err() {
                 assert!(one.answer("market-save", &snap(50, json!([item("b", 10.)]))).unwrap().is_err());
+                let old = json!({ "daily": [{ "league": "L", "date": "2026-11-07", "type": "T", "name": "b", "variant": "", "chaos": 0 }] });
+                assert!(one.answer("market-import", &old).unwrap().is_err());
                 may(0o600);
                 assert_eq!(std::fs::read(day(&kept[0])).unwrap(), before);
             }

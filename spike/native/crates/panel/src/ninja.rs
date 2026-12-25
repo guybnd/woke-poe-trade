@@ -6,7 +6,7 @@ use super::cards::Special;
 use super::chart::Chart;
 use super::item_tip::inspect::with_menu;
 use gpui::{MouseButton, MouseDownEvent,
-    AnyElement, Context, Div, Entity, EventEmitter, PathBuilder, Pixels, Point, RenderImage, Rgba, ScrollDelta, ScrollEvent,
+    AnyElement, Context, Div, Entity, EventEmitter, PathBuilder, Pixels, Point, Rgba, ScrollDelta, ScrollEvent,
     Size, Window, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
 };
 use std::sync::Arc;
@@ -21,9 +21,9 @@ use woke_net::prices::trust::{CardChances, Doubt, card_cap, category_of_type, do
 use woke_net::prices::worth::Worth;
 use woke_net::prices::unid::{Shop, UnidPrices, identified_spread, range_text, trade_url, unid_read};
 use woke_net::prices::units::{PriceUnit, Rates, Show, ago_phrase, display_rounding};
-use woke_ui::art;
 use woke_ui::look;
 use woke_ui::parts::draw::{dot, ground, stroke};
+use woke_ui::parts::item_bar::name_bar;
 use woke_ui::parts::price::price_lines;
 pub use woke_ui::parts::price::{coin_file, price_text};
 use woke_ui::theme::*;
@@ -475,25 +475,8 @@ impl InstantCard {
     }
 
     fn head(&self, tint: Rgba, art: Option<&'static str>, cx: &mut Context<Self>) -> Div {
-        let soft = |a: f32| Rgba { a, ..tint };
-        let head = div().relative().flex().items_center().justify_center().min_h(z(26.)).px(z(26.)).py(z(2.)).label(z(13.)).text_color(tint);
-        let head = match art {
-            Some(kind) => head.child(canvas(|_, _, _| (), move |b, _, w, _| {
-                let get = |side: &str| art::image(&format!("item-frame/header-{kind}-{side}.png"));
-                let (Some(left), Some(middle), Some(right)) = (get("left"), get("middle"), get("right")) else { return };
-                let (width, h) = (f32::from(b.size.width), f32::from(b.size.height));
-                let scaled = |img: &RenderImage| { let s = img.size(0); s.width.0 as f32 * h / s.height.0 as f32 };
-                let (lw, mw, rw) = (scaled(&left), scaled(&middle), scaled(&right));
-                art::tile(w, &middle, b, (mw, h), ((width - mw) / 2., 0.));
-                art::whole(w, &left, gpui::bounds(b.origin, gpui::size(px(lw), px(h))));
-                art::whole(w, &right, gpui::bounds(b.origin + point(px(width - rw), px(0.)), gpui::size(px(rw), px(h))));
-            }).absolute().inset_0()),
-            // A card has no header art in the game: a band of its colour.
-            None => head.border_b_1().border_color(soft(0.7)).child(div().absolute().inset_0().flex()
-                .child(div().h_full().w(relative(0.22)).bg(linear_gradient(90., linear_color_stop(soft(0.08), 0.), linear_color_stop(soft(0.26), 1.))))
-                .child(div().h_full().flex_1().bg(soft(0.26)))
-                .child(div().h_full().w(relative(0.22)).bg(linear_gradient(90., linear_color_stop(soft(0.26), 0.), linear_color_stop(soft(0.08), 1.))))),
-        };
+        // A card has no header art in the game: a band of its colour.
+        let head = div().relative().flex().items_center().justify_center().min_h(z(26.)).px(z(26.)).py(z(2.)).label(z(13.)).text_color(tint).child(name_bar(art, false, false, tint));
         head.child(div().placed("instant-name").on_mouse_down(MouseButton::Right, self.menu(false, cx)).tooltip(with_menu(super::by_name::name_tip(&self.about.data, self.about.item.info.ref_name.clone()))).relative().flex().items_center().min_w_0().whitespace_nowrap()
             .child(div().mr(z(4.)).child(self.about.picture(13. * 1.4 * BIG))).child(self.about.name().to_string()))
     }

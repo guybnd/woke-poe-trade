@@ -136,6 +136,7 @@ impl Frame {
             Say::Away => cx.emit(FrameEvent::Away),
             Say::Small(on) => self.small(*on, cx),
             Say::ToGame => cx.emit(FrameEvent::ToGame),
+            Say::Settings => cx.emit(FrameEvent::Settings),
             Say::Note(text, undo) => self.note(text.clone(), undo.clone(), cx),
         }
     }

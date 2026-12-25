@@ -29,7 +29,7 @@ pub mod move_log;
 pub mod my_build;
 pub mod names;
 pub mod nav;
-mod new_file;
+pub mod new_file;
 pub mod notes;
 pub mod pages;
 pub mod parts;
@@ -57,7 +57,7 @@ mod window;
 pub use card::{CardEvent, ItemCard};
 pub use follow::Back;
 pub use in_game::{GameFilter, GameRun, game_filter};
-pub use model::{Filter, FilterEvent, HOTKEYS, Showing};
+pub use model::{Filter, FilterEvent, HOTKEYS, STEPS_STAY, Showing};
 pub use ladder::LEVEL_SHORT;
 pub use notes::{DockNote, DockReload};
 pub use store::{Disk, Market, app_version, keep_written};
@@ -77,7 +77,4 @@ fn warning(text: String) -> Stateful<Div> {
         .child(gpui::div().flex_none().text_color(WARN).child(icon('\u{f06a}', SM))).child(gpui::div().flex_1().min_w_0().children(woke_ui::places::word(|| format!("bar: {text}"))).child(text))
 }
 /// Its gold button.
-fn banner_button(id: impl Into<ElementId>) -> Stateful<Div> {
-    use look::*;
-    woke_ui::widgets::button(id)
-}
+fn banner_button(id: impl Into<ElementId>) -> Stateful<Div> { woke_ui::widgets::button(id) }

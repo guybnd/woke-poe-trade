@@ -78,6 +78,9 @@ function answers (ctx) {
 }
 const byName = up => l => l.every((n, i) => !i || (up ? 1 : -1) * l[i - 1].localeCompare(n, 'en') <= 0)
 
+/** For the parts of other windows the app draws itself. */
+export { answers, card, inBox, kept, keptOf, must, names, press, shut, spot, to, wordsIn, write }
+
 // ---- Market ----
 
 const market = part('market', 150, "Market has the saved answers' prices, sorts them both ways and finds one by its name, with its tooltip. One watched by its menu is counted on its tab. An alert typed for it is kept, Escape keeps what was. Both are there after a restart, and Undo brings back one that was taken off.", 'Only the first list of prices is read. How the map and the graphs look is in the pictures.', async (p, finds, ctx, s) => {

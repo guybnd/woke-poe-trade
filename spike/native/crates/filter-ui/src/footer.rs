@@ -45,7 +45,7 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     let copied = f.copied.as_ref().map(|x| format!("Saved {}, {}{}", x.name, LEVEL_NAMES[x.level], if x.no_start { " · League start: not included" } else { "" }));
     let saved = f.last_save().is_some();
     let file = div().flex().min_w_0().items_center().text_color(DIM).child(div().placed("file").truncate().child(f.file()).tooltip(tip("The file Save writes"))).map(|d| if dirty { d } else if f.waits_for_reload() {
-        let how = if f.new_file_steps().is_some() { "To use it, in Options › Game, press Reload next to Item Filter, then press Reload now" } else { "Press Reload now to use it" };
+        let how = if f.is_new_in_game() { "To use it, in Options › Game, press Reload next to Item Filter, then press Reload now" } else { "Press Reload now to use it" };
         d.child(div().placed("waits").flex_none().whitespace_nowrap().child(" · not in game yet").tooltip(tip(how)))
     } else if saved { d.child(" · saved") } else { d });
     let undo = f.undo_label().map(|l| {

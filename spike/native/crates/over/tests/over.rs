@@ -33,7 +33,7 @@ impl Desk {
                     return Some(Ok(json!([{ "ts": 5, "divine": 200, "items": [{ "type": "Essence", "name": "Screaming Essence of Misery", "chaos": 3 + n }] }]).to_string()));
                 }
                 a.lock().unwrap().push(op.into());
-                if op.starts_with("runeshape") { return Some(Ok(answers(op).to_string())) }
+                if op.starts_with("runeshape") { return Some(once.clone().map(|_| answers(op).to_string())) }
                 Some(once.clone().map(|v| v.to_string()))
             }),
             settings: settings.clone(),
@@ -55,7 +55,9 @@ impl Desk {
     fn key(&mut self, target: &str) -> bool { let o = self.over.clone(); let ours = self.cx.update_entity(&o, |o, cx| o.key(target, cx)); self.cx.run_until_parked(); ours }
     fn front(&mut self, front: bool) { let o = self.over.clone(); self.cx.update_entity(&o, |o, cx| o.front(front, cx)); self.cx.run_until_parked() }
     fn later(&mut self, secs: u64) { self.cx.advance_clock(Duration::from_secs(secs)); self.cx.run_until_parked() }
-    fn said(&self) -> Vec<OverEvent> { self.said.take() }
+    /// Without what is for a feature: that is `told_on`.
+    fn said(&self) -> Vec<OverEvent> { self.said.take().into_iter().filter(|e| !matches!(e, OverEvent::Tell { .. })).collect() }
+    fn told_on(&self) -> Vec<Value> { self.said.take().into_iter().filter_map(|e| match e { OverEvent::Tell { topic, data } => Some(json!([topic, data])), _ => None }).collect() }
 }
 fn reading() -> Value { json!({ "type": "reading", "reading": { "lines": ["Screaming Essence of Misery"], "at": { "x": 0.5, "y": 0.5 } } }) }
 fn running(on: bool) -> Value { json!({ "type": "state", "running": on }) }
@@ -99,6 +101,43 @@ fn read_once_pins_for_ten_seconds() {
     d.later(2);
     assert_eq!(d.said(), [OverEvent::Shows(false)]);
     assert_eq!(*d.asked.lock().unwrap(), ["essence-scan-once", "essence-scan-once"]);
+}
+
+/// The feature that lists what was found hears how it goes.
+#[test]
+fn read_once_is_told_on() {
+    let labels = json!([{ "lines": ["Screaming Essence of Misery"], "at": { "x": 0.5, "y": 0.5 } }]);
+    let mut d = Desk::new(Ok(json!({ "labels": labels })));
+    d.key("woke-essence-once:7");
+    assert_eq!(d.told_on(), [json!(["essence-scan", { "type": "once", "reading": true }]), json!(["essence-scan", { "type": "once", "labels": labels }])]);
+    let mut d = Desk::new(Err("Game window not found.".into()));
+    d.key("woke-essence-once:7");
+    assert_eq!(d.told_on()[1], json!(["essence-scan", { "type": "once", "failed": "Game window not found." }]));
+}
+/// A look for the rune under the mouse is no read of the panel: its window isn't told.
+#[test]
+fn a_rune_not_found_is_only_a_note() {
+    let mut d = Desk::of(Game::Poe2, Err("Game window not found.".into()));
+    assert!(d.key("woke-runeshape-carry:9"));
+    let said = d.said.borrow().clone();
+    assert_eq!(said, [OverEvent::Failed("Game window not found.".into())]);
+    d.said.take();
+    d.key("woke-runeshape-read:9");
+    assert_eq!(d.told_on(), [json!(["runeshape-scan", { "type": "once", "failed": "Game window not found." }])]);
+}
+#[test]
+fn the_scan_area_box_goes_with_the_overlay() {
+    let mut d = Desk::of(Game::Poe2, Ok(Value::Null));
+    assert!(d.key("woke-runeshape-area:9"));
+    let up = |d: &mut Desk| { let o = d.over.clone(); d.cx.update_entity(&o, |o, _| o.area().is_some()) };
+    assert_eq!((d.said(), up(&mut d)), (vec![OverEvent::Area], true));
+    let open = |d: &mut Desk, on: bool| { let o = d.over.clone(); d.cx.update_entity(&o, |o, cx| o.open(on, cx)); d.cx.run_until_parked() };
+    // It came with the overlay shut: that opens now.
+    open(&mut d, false);
+    assert!(up(&mut d));
+    open(&mut d, true);
+    open(&mut d, false);
+    assert_eq!((d.said(), up(&mut d)), (vec![OverEvent::Area], false));
 }
 
 #[test]

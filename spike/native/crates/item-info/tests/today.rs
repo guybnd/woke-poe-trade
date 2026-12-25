@@ -17,6 +17,21 @@ fn word(t: Tab) -> &'static str { match t { Tab::Site(s) => NAMES[s as usize], T
 fn pages(n: &Named, poe2: bool) -> [Value; 2] {
     [json!(Site::ALL.map(|s| n.url(s, poe2))), json!(Site::ALL.map(|s| n.sites(Some(s)).iter().map(|s| NAMES[*s as usize]).collect::<Vec<_>>()))]
 }
+/// As Ctrl + Space asks: only a rarity and a name. A base has its Craft of Exile tab and a unique none, as there.
+#[test]
+fn by_a_name_alone() {
+    for (game, base, unique, wiki, poedb) in [(Game::Poe1, "Sapphire Ring", "Mageblood", "https://www.poewiki.net/wiki/", "https://poedb.tw/us/"), (Game::Poe2, "Sapphire Ring", "Headhunter", "https://www.poe2wiki.net/wiki/", "https://poe2db.tw/us/")] {
+        let data = GameData::load(&native().join("../../renderer/public"), game).unwrap();
+        for (rarity, name) in [("Normal", base), ("Unique", unique), ("Currency", "Divine Orb")] {
+            let poe2 = game == Game::Poe2;
+            for (site, on) in [(Site::Wiki, wiki), (Site::Poedb, poedb)] {
+                let Press::Page(n, s) = press::of(site.target(), &format!("Rarity: {rarity}\n{name}"), Some(&data), poe2, false) else { panic!("{name}") };
+                assert_eq!((s, n.url(site, poe2)), (site, format!("{on}{}", name.replace(' ', "_"))));
+                assert_eq!(n.can_craft, rarity == "Normal", "{name}");
+            }
+        }
+    }
+}
 fn run(game: Game, name: &str) {
     let poe2 = game == Game::Poe2;
     let data = GameData::load(&native().join("../../renderer/public"), game).unwrap();

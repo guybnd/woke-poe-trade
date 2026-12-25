@@ -96,19 +96,7 @@ fn suggestions<N: std::ops::Deref<Target = str>>(popups: &Entity<Popups>, field:
     }).collect())
 }
 
-/// What a box is for. `now`: the number there is; `had`: the one that it was entered with, or handed over last.
-struct Calls { now: Option<f64>, had: Option<f64>, set: On<Option<f64>> }
-impl Calls {
-    /// Only what is new to both: a box just looked into doesn't undo what another one changed meanwhile.
-    fn give(me: &Entity<Calls>, v: Option<f64>, w: &mut Window, cx: &mut App) {
-        let set = me.update(cx, |c, _| {
-            let new = v != c.now && v != c.had;
-            if new || v == c.now { (c.now, c.had) = (v, v) }
-            new.then(|| c.set.clone())
-        });
-        if let Some(set) = set { set(v, w, cx) }
-    }
-}
+use super::entry::Calls;
 struct Boxed { field: Entity<Field>, /** Somebody types in it, until it has said that it was left. */ focused: bool, _heard: Subscription }
 /// A box with a number in it; Enter or leaving it hands over what was typed. What it's for never sees half a number.
 pub fn number_box(id: impl Into<SharedString>, v: f64, width: f32, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement {

@@ -160,7 +160,7 @@ pub enum Said {
     /// A box to pick a file opens.
     PickedFile,
     /// A window the app draws itself, asked for on the page.
-    OpenNative { kind: String, id: Option<i64> },
+    OpenNative { kind: String, id: Option<i64>, /** At a place in it. */ to: Value },
     /// The page of an item on another site, in Item info's window, which is the app's. `right`: the mouse was on that half.
     Lookup { site: String, item: Value, right: Option<bool> },
     /// What's new's Show me on such a window: the tab and the spot to show, if the line has them.
@@ -187,7 +187,8 @@ pub enum Said {
     /// The hotkeys and the few settings main acts on.
     HostConfig(Value),
     /// What the page keeps of its look, by name: as it starts, and on every change.
-    Look(Value),
+    /// With the number of the last look it was told of.
+    Look(Value, u64),
     Site(sites::Site),
     /// What the dock's icons show while you play, and their cards.
     Dock(Value),
@@ -373,7 +374,7 @@ impl Pages {
         if let Some(words) = v["heard"].as_str() { self.o.heard.keep(words); return Said::Nothing }
         if v["pickedFile"] == true { return Said::PickedFile }
         if v["fresh"] == true { return Said::Fresh { holds: v["holds"].as_str().map(Into::into) } }
-        if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
+        if let Some(all) = v.get("look") { return Said::Look(all.clone(), v["heard"].as_u64().unwrap_or(0)) }
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
         if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
         if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
@@ -382,7 +383,7 @@ impl Pages {
         if let Some(target) = v["toolKey"].as_str() { return Said::ToolKey(target.into()) }
         if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
         if let Some(site) = v["lookup"].as_str() { return Said::Lookup { site: site.into(), item: v["item"].clone(), right: v["right"].as_bool() } }
-        if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64() } }
+        if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64(), to: v["to"].clone() } }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
             return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true, listing: p["listing"].as_str().map(Into::into) };
@@ -560,6 +561,8 @@ pub mod tell {
     pub fn has(saves: u32) -> String { format!("!{{\"has\":{saves}}}") }
     /// May a new page take this one's place? `Said::Fresh` answers.
     pub fn fresh() -> String { r#"!{"fresh":true}"#.into() }
+    /// Settings › Look, changed in the app: by name, null for one put back (setup/src/looks.rs).
+    pub fn look(all: &Value) -> String { format!("!{all}") }
     /// Asks for the settings as the page has them; `Said::Flushed` follows the save.
     pub fn flush() -> String { event("MAIN->CLIENT::config-flush", Value::Null) }
     pub fn attached() -> String { event("MAIN->OVERLAY::overlay-attached", Value::Null) }
@@ -573,12 +576,10 @@ pub mod tell {
     pub fn item(target: &str, clipboard: &str, at: [f64; 2], focus: bool, pressed_ms: f64) -> String {
         event("MAIN->CLIENT::item-text", json!({ "target": target, "clipboard": clipboard, "px": { "x": at[0], "y": at[1] }, "focusOverlay": focus, "pressedMs": pressed_ms }))
     }
-    /// Nothing was under the mouse.
-    pub fn no_item(target: &str, at: [f64; 2]) -> String { event("MAIN->CLIENT::item-text-failed", json!({ "target": target, "px": { "x": at[0], "y": at[1] } })) }
     /// A line of the page's own that the game never got. `what`: "stash search" or
     /// "chat command". `busy`: the game was in front, but too many were waiting.
-    /// One without an id gets a note there, whoever sent it: say only the page's own.
-    pub fn chat_dropped(what: &str, text: &str, id: Option<&str>, busy: bool) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "what": what, "text": text, "id": id, "busy": busy } })) }
+    /// `id`: the page's own name for it. One without gets a note there too, so the app never tells of it.
+    pub fn chat_dropped(what: &str, text: &str, id: &str, busy: bool) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "what": what, "text": text, "id": id, "busy": busy } })) }
     pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
 }
 

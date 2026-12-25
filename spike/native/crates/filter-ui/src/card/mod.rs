@@ -10,7 +10,6 @@ use crate::footer::woke_reload::Reload;
 use crate::item_facts::item_facts;
 use crate::look::*;
 use crate::model::{Filter, FilterEvent, Showing};
-use crate::new_file;
 use crate::nav::{Focus, Gear, Loot, Nav, Tab};
 use crate::pages::PageCx;
 use crate::parts::bits::{empty, ghost, icon_button};
@@ -157,7 +156,6 @@ impl ItemCard {
     }
     /// Closes what is open over the card. False: nothing was.
     pub fn back_out(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.p.filter.read(cx).new_file_steps().is_some() { self.p.filter.update(cx, |f, cx| f.close_new_file(false, cx)); return true }
         let any = self.p.popups.read(cx).any();
         if any { self.p.popups.update(cx, |p, cx| p.close(cx)) }
         any
@@ -453,7 +451,7 @@ impl Render for ItemCard {
         };
         let toast = self.toast.as_ref().map(|t| div().absolute().bottom(px(56.)).left_0().right_0().flex().justify_center().child(
             div().max_w(px(400.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).child(t.0.clone())));
-        let (footer, banner, steps) = (self.footer(cx), self.banner(cx), new_file::steps(&self.p.filter, cx));
+        let (footer, banner) = (self.footer(cx), self.banner(cx));
         let (me, held, drawn) = (cx.entity().downgrade(), self.grab, self.drawn.clone());
         let follow = canvas(move |b, _, _| drawn.set(b), move |_, _, window, _| {
             let Some(g) = held else { return };
@@ -484,7 +482,7 @@ impl Render for ItemCard {
             }).absolute().top_0().left_0().size_full())
             .child(follow).child(div().placed("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor_move().on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| this.hold(Edge::Title, e, cx))).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Filter rule for this item".into())))
             .child(div().placed("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Close))))
-            .children(edges).children(toast).children(steps.map(|s| div().absolute().top(px(44.)).left_0().right_0().flex().justify_center().child(s))).child(self.p.popups.clone())
+            .children(edges).children(toast).child(self.p.popups.clone())
     }
 }
 

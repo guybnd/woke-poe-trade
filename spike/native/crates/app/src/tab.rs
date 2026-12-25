@@ -171,7 +171,6 @@ impl Line for Tab {
                 if let Some(back) = theirs.saved(self.id, Saved { value, text: &text, had: &had, quiet, altered }, &now) { host.tabs().say_to(self.id, &woke_pages::tell::changed(&back)) }
                 host.tabs().tell(&mut theirs, &now);
                 drop(theirs);
-                host.tell_setup();
             }
             said @ (Said::StashSearch(_) | Said::Chat { .. } | Said::Quit | Said::Restart) => host.tell(Word::Page(said)),
             _ => {}

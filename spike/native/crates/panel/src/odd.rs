@@ -5,7 +5,7 @@ use super::frame::{Frame, Framed, note_box, shell};
 use super::listings::Market;
 use super::ninja::coin_file;
 use super::{Kit, Panel, PanelEvent, Sources};
-use gpui::{AnyElement, App, ClipboardItem, Context, Div, Entity, EventEmitter, FontWeight, ScrollHandle, Subscription, Task, Window, canvas, div, prelude::*, px, relative};
+use gpui::{AnyElement, App, ClipboardItem, Context, Div, Entity, EventEmitter, FontWeight, ScrollHandle, Subscription, Task, Window, div, prelude::*, px, relative};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use woke_core::Namespace;
@@ -15,8 +15,8 @@ use woke_net::prices::worth::Worth;
 use woke_net::table::rows::{short_age, sort_by_value};
 use woke_net::trade::listing::Listing;
 use woke_price::odd::{NewItem, QuestItem, QuestTable, Section, quest_name, quest_sections};
-use woke_ui::art;
 use woke_ui::look;
+use woke_ui::parts::item_bar::name_bar;
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, item_picture, picture, tip};
 
@@ -185,19 +185,10 @@ impl Odd {
     /// The item as the game's tooltip shows it.
     fn quest_tip(&self, q: &QuestItem) -> Div {
         let poe2 = self.kit.data.is_poe2();
-        let bar = ["left", "middle", "right"].map(|side| poe2.then(|| art::image(&format!("item-frame/poe2/header-quest-{side}.png"))).flatten());
         let edge = if poe2 { ca(0xffffff, 0.06) } else { ca(0x4ae63a, 0.55) };
         div().flex().justify_center().child(div().min_w(px(240.)).max_w_full().flex().flex_col().bg(TIP_BG).border_1().border_color(edge)
             .child(div().relative().h(look::tall(34.)).px(px(34.)).flex().items_center().justify_center().label(px(17.)).text_color(QUEST)
-                .child(canvas(|_, _, _| (), move |b, _, w, _| {
-                    let [Some(left), Some(middle), Some(right)] = &bar else { return w.paint_quad(gpui::fill(b, gpui::Hsla::from(ca(0x4ae63a, 0.12)))) };
-                    let (x, y, wide, h) = (f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height));
-                    let scaled = |img: &gpui::RenderImage| { let s = img.size(0); s.width.0 as f32 * h / s.height.0 as f32 };
-                    let m = scaled(middle);
-                    art::tile(w, middle, b, (m, h), ((wide - m) / 2., 0.));
-                    art::whole(w, right, art::rect(x + wide - scaled(right), y, scaled(right), h));
-                    art::whole(w, left, art::rect(x, y, scaled(left), h));
-                }).absolute().top_0().left_0().size_full())
+                .map(|d| if poe2 { d.child(name_bar(Some("quest"), false, true, QUEST)) } else { d.bg(ca(0x4ae63a, 0.12)) })
                 .child(div().relative().child(q.name.clone())))
             .child(div().px(px(14.)).py(px(8.)).flex().flex_col().items_center().gap(px(6.))
                 .children(q.flavour.as_ref().map(|f| div().flex().flex_col().items_center().font_family("Fontin").italic().text_size(px(14.)).text_color(UNIQUE).children(f.split('\n').map(str::to_string))))

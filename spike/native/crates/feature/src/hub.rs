@@ -143,10 +143,12 @@ impl Features {
     /// searches begin with "woke-trade" too, and are Trade searches'.
     pub fn key(&self, target: &str) -> bool {
         let mut parts = target.splitn(3, ':');
-        let (Some(kind), Some(id), Some(what)) = (parts.next(), parts.next().and_then(|i| i.parse().ok()), parts.next()) else { return false };
+        let (Some(name), Some(id)) = (parts.next(), parts.next().and_then(|i| i.parse().ok())) else { return false };
+        // "woke-essence-scan:7": the key's name says all of it.
+        let what = parts.next().unwrap_or(name);
         let settings = self.app.settings();
         let owner = settings["widgets"].as_array().and_then(|w| w.iter().find(|w| w["wmId"] == id)).and_then(|w| w["wmType"].as_str());
-        let kind = owner.unwrap_or(kind);
+        let kind = owner.unwrap_or(name);
         let hub = self.hub();
         let mut its = hub.all.iter().filter(|e| e.one.takes_keys() && e.one.kinds().contains(&kind));
         let first = its.clone().find(|e| e.copy.is_none());

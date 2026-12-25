@@ -85,6 +85,10 @@ impl MenuTies for Menu {
         let plate = plate.to_owned();
         self.later(cx, move |o, cx| o.open_wiki(&plate, cx));
     }
+    fn lookup(&self, site: &'static str, plate: &str, cx: &mut App) {
+        let plate = plate.to_owned();
+        self.later(cx, move |o, cx| o.look_up(site, &plate, cx));
+    }
     fn watched(&self, kind: &str, name: &str, variant: &str) -> Option<bool> {
         let s = self.settings.borrow();
         if !s.widget_on(MARKET) || !s.widget(MARKET).is_object() { return None }
@@ -139,10 +143,19 @@ impl MenuTies for Menu {
 impl Overlay {
     /// As Item info's own wiki key opens it, on the side of the open check.
     fn open_wiki(&mut self, plate: &str, cx: &mut Context<Self>) {
-        let at = match self.open.as_ref().map(|o| &o.shown) { Some(Shown::Window(c)) => c.at, Some(Shown::Card { mouse, .. }) => *mouse, _ => (0, 0) };
+        let at = match self.open.as_ref().map(|o| &o.shown) { Some(Shown::Window(c)) => c.at, Some(Shown::Card { mouse, .. }) => *mouse, _ => platform::mouse_now() };
         // Those are of the screen.
         let at = (at.0 - self.rect.x, at.1 - self.rect.y);
         if !self.item_info("open-wiki", plate, at, cx) { return }
+        if self.open.is_some() && !self.pinned { self.close(cx) }
+        platform::send(Cmd::OpenOverlay);
+    }
+    /// A page of an item by its name, with the check in the way closed.
+    fn look_up(&mut self, site: &str, plate: &str, cx: &mut Context<Self>) {
+        let Some(site) = Site::of_name(site) else { return };
+        let press = press::of(site.target(), plate, self.books.as_ref().map(|b| &*b.kit.data), self.game == woke_core::Game::Poe2, false);
+        if let Press::No(why) = press { return self.note(why, cx) }
+        self.press_info(press, None);
         if self.open.is_some() && !self.pinned { self.close(cx) }
         platform::send(Cmd::OpenOverlay);
     }
@@ -150,7 +163,7 @@ impl Overlay {
     pub(super) fn item_info(&mut self, target: &str, text: &str, at: (i32, i32), cx: &mut Context<Self>) -> bool {
         let press = press::of(target, text, self.books.as_ref().map(|b| &*b.kit.data), self.game == woke_core::Game::Poe2, self.settings.borrow().module_on("map-mods"));
         match press {
-            Press::No(why) => { self.note(why, cx); false }
+            Press::No(why) => { self.say(format!("no page for the item of {target}")); self.say_note(why); self.note(why, cx); false }
             // As the map check's own key does it.
             Press::Map => { self.item_copied(woke_map_mods::feature::KIND, text, at); true }
             press => self.press_info(press, Some(f64::from(at.0) > f64::from(self.rect.w) / 2.)),

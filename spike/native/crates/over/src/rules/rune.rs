@@ -3,14 +3,16 @@
 //! the game's table; its glyph does when the reward can't be read. Ported from runes.ts.
 use super::text::{apart, compact, words};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 #[derive(Debug, Deserialize)]
-pub struct Rune { pub id: String, pub name: String, pub effect: String, pub weight: f64 }
+pub struct Rune { pub id: String, pub name: String, pub effect: String, pub weight: f64, /** /images/runeshape has a picture of it. */ #[serde(default)] pub icon: bool }
 #[derive(Deserialize)]
 struct Runes { runes: Vec<Rune> }
 static RUNES: LazyLock<Vec<Rune>> = LazyLock::new(|| serde_json::from_str::<Runes>(include_str!("../../../../../../renderer/src/web/woke/runeshape/data/runes.json")).expect("the app's own file").runes);
+pub fn all() -> &'static [Rune] { &RUNES }
 pub fn by_id(id: &str) -> Option<&'static Rune> { RUNES.iter().find(|r| r.id == id) }
 
 #[derive(Deserialize)]
@@ -159,6 +161,19 @@ pub type Named = (String, i64, String);
 /// What the player set for this tool.
 #[derive(Clone, Debug, Default)]
 pub struct Rules { pub weights: HashMap<String, f64>, pub carried: Vec<String>, pub glyphs: Vec<Named> }
+impl Rules {
+    /// From the tool's own settings.
+    pub fn of(tool: &Value) -> Rules {
+        let named = |g: &Value| Some((g[0].as_str()?.to_owned(), g[1].as_i64()?, g[2].as_str()?.to_owned())).filter(|_| g.as_array().is_some_and(|g| g.len() == 3));
+        Rules {
+            weights: tool["weights"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_f64()?))).collect()).unwrap_or_default(),
+            carried: carried(tool),
+            glyphs: tool["glyphs"].as_array().map(|g| g.iter().filter_map(named).collect()).unwrap_or_default(),
+        }
+    }
+}
+/// The runes you take to the next Remnant.
+pub fn carried(tool: &Value) -> Vec<String> { tool["carried"].as_array().map(|l| l.iter().filter_map(|c| c.as_str().map(str::to_owned)).collect()).unwrap_or_default() }
 
 /// The known glyph nearest to this one; the player's own win a tie.
 pub fn glyph(hash: &str, hue: i64, own: &[Named]) -> Option<String> {
@@ -174,10 +189,10 @@ pub struct Place { pub x: f64, pub y: f64, pub width: f64, pub height: f64 }
 /// What the reader found.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FoundKey { cell_index: usize, cell_count: usize, pub rect: Place, hash: String, hue: i64 }
+pub struct FoundKey { pub cell_index: usize, pub cell_count: usize, pub rect: Place, pub hash: String, pub hue: i64 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FoundRow { pub text: String, pub text_rect: Place, keys: Vec<FoundKey> }
+pub struct FoundRow { pub text: String, pub text_rect: Place, pub keys: Vec<FoundKey> }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]

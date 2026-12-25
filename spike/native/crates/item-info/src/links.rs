@@ -16,7 +16,8 @@ impl Site {
     /// As today's page calls its tab.
     pub fn of_name(name: &str) -> Option<Site> { match name { "wiki" => Some(Site::Wiki), "poedb" => Some(Site::Poedb), "coe" => Some(Site::Coe), _ => None } }
     /// What its key copies the item for.
-    pub fn of_target(target: &str) -> Option<Site> { match target { "open-wiki" => Some(Site::Wiki), "open-poedb" => Some(Site::Poedb), "open-craft-of-exile" => Some(Site::Coe), _ => None } }
+    pub fn target(self) -> &'static str { match self { Site::Wiki => "open-wiki", Site::Poedb => "open-poedb", Site::Coe => "open-craft-of-exile" } }
+    pub fn of_target(target: &str) -> Option<Site> { Site::ALL.into_iter().find(|s| s.target() == target) }
 }
 
 /// What the pages of an item are found by.

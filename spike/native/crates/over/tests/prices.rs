@@ -22,3 +22,23 @@ fn saved_and_live_are_the_same_as_today() {
     assert_eq!(saved.vaal(), live.vaal());
     assert_eq!(saved.rates(None, Default::default()), live.rates(None, Default::default()));
 }
+/// Whichever loaded last counts: a load is saved a moment after it came, or never with no tool on that saves.
+#[test]
+fn the_newest_prices_count() {
+    let is = {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../goldens/over/prices.json");
+        let g: Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+        PriceBook::read(g["feed"].to_string(), "Testleague", false, 50.).unwrap()
+    };
+    let saved = |ts: f64| Prices::saved(&json!([{ "ts": ts, "divine": 1, "items": [] }]).to_string());
+    let at = |s: Option<Prices>, b: Option<&PriceBook>| Prices::newest(s, b).and_then(|p| p.saved);
+    assert_eq!(at(saved(40.), Some(&is)), Some(50.));
+    assert!(!Prices::newest(saved(50.), Some(&is)).unwrap().has_essences(), "the same load: the saved one");
+    assert_eq!(at(None, Some(&is)), Some(50.));
+    let mut stand_in = is.clone();
+    stand_in.not_live = true;
+    // None loaded yet, or only last league's standing in.
+    assert_eq!(at(saved(40.), Some(&PriceBook::default())), Some(40.));
+    assert_eq!(at(saved(40.), Some(&stand_in)), Some(40.));
+    assert!(Prices::newest(None, Some(&PriceBook::default())).is_none());
+}

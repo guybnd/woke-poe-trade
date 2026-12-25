@@ -1,6 +1,6 @@
 <template>
   <div data-flip-weights>
-    <div class="font-medium">Drop weights</div>
+    <div class="font-medium" :data-setting="setting">Drop weights</div>
     <div :class="$style.hint">Weights are relative: changing one scales the rest. Your numbers stay through updates. Blank goes back to the listed weight, and 0 means it never comes up.</div>
     <WTabs :model-value="familyId" :options="tabs" @update:model-value="familyId = $event" />
     <div :class="[$style.row, $style.head]">
@@ -34,6 +34,8 @@ const $style = useCssModule()
 // A flip with a known result has no weights to set.
 const families = FAMILIES.filter(f => f.methods.some(m => m.id !== 'upgrade'))
 const tabs = families.map(f => ({ value: f.id, label: f.label }))
+// Found under each flip's name: the app's own Flips asks for the one it shows.
+const setting = families.map(f => `Drop weights: ${f.label}`).join(', ')
 const familyId = shallowRef(families.some(f => f.id === props.configWidget.family) ? props.configWidget.family! : families[0].id)
 const family = computed(() => familyById(familyId.value))
 

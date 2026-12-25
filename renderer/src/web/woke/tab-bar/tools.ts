@@ -1,6 +1,7 @@
 // Display info for the overlay tab bar: icon, name and group per widget type.
 import { MODULES, MODULE_GROUPS, ModuleGroup } from '@/web/woke/modules'
 import type { Anchor, WidgetMenu } from '@/web/overlay/widgets'
+import { DOCK_LIST_NAMES, DOCK_NAMES } from '../dock/dock'
 import { gameIcon, moduleIconForWidget } from '../ui/game-icons'
 
 // Stored on the menu widget's own config. Older configs have neither field.
@@ -188,6 +189,36 @@ export function launcherEntries<T extends { wmId: number, wmType: string, name: 
     }]
   })
   return [...entries, ...tabs.filter(tab => !known.has(tab.wmType)).map(placed)]
+}
+
+/** What a tool goes by besides the name All tools shows for it. */
+export interface OtherNames {
+  own: string[]
+  // Its page in Settings, where that holds several tools ("Market & flips").
+  page?: string
+}
+
+/** Its names on the Settings switches and the Hotkeys page (one module name), on the
+ * icon row, and of its page in Settings. `pages`: this game's, by the names shown. */
+export function otherToolNames (wmType: string, pages: Array<{ name: string, widgets?: string[] }>): OtherNames {
+  const mods = MODULES.filter(m => m.widgetTypes.includes(wmType))
+  const page = pages.find(p => p.widgets?.includes(wmType))
+  const alone = page?.widgets?.length === 1
+  const own = [...mods.map(m => m.name), ...mods.map(m => DOCK_NAMES[m.id] ?? DOCK_LIST_NAMES[m.id]), alone ? page.name : undefined]
+  return { own: [...new Set(own.filter((n): n is string => !!n))], page: alone ? undefined : page?.name }
+}
+
+/** The tools `q` (lower case) finds: by the name shown first, then by another name
+ * of its own. A shared Settings page's name only counts when nothing else does, so
+ * "market" doesn't list Soul cores. */
+export function findTools<T extends { name: string }> (q: string, entries: T[], namesOf: (entry: T) => OtherNames): { shown: T[], other: T[] } {
+  if (!q) return { shown: entries, other: [] }
+  const has = (name: string | undefined) => !!name?.toLowerCase().includes(q)
+  const shown = entries.filter(e => has(e.name))
+  const rest = entries.filter(e => !shown.includes(e)).map(e => ({ e, names: namesOf(e) }))
+  const own = rest.filter(r => r.names.own.some(has)).map(r => r.e)
+  if (shown.length || own.length) return { shown, other: own }
+  return { shown, other: rest.filter(r => has(r.names.page)).map(r => r.e) }
 }
 
 export interface ModuleGroupOf<T> {

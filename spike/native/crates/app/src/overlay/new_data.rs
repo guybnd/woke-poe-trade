@@ -115,7 +115,7 @@ impl Overlay {
         }
     }
     /// Nothing is open, and the loot filter isn't being saved.
-    fn quiet(&self, cx: &gpui::App) -> bool { self.open.is_none() && self.loot_up.is_none() && self.books.is_some() && self.filter.as_ref().is_none_or(|f| f.read(cx).settled()) }
+    fn quiet(&self, cx: &gpui::App) -> bool { self.open.is_none() && self.loot_up.is_none() && self.books.is_some() && self.filter.as_ref().is_none_or(|f| { let f = f.read(cx); f.settled() && f.new_file_steps().is_none() }) }
 
     fn change_books(&mut self, books: Arc<Books>, cx: &mut Context<Self>) {
         self.use_books(books, cx);

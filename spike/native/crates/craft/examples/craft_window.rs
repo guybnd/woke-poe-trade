@@ -1,0 +1,347 @@
+//! The Craft window off screen with real items, in both games: `craft_window <out folder> [poe1|poe2]`.
+//! On Linux. It's worked as a player does, and a step that does nothing fails it.
+#[cfg(not(target_os = "linux"))]
+fn main() {}
+#[cfg(target_os = "linux")]
+#[path = "../../window/examples/stage/mod.rs"]
+mod stage;
+#[cfg(target_os = "linux")]
+fn main() { linux::main() }
+#[cfg(target_os = "linux")]
+mod linux {
+use super::stage::Run;
+use serde_json::{Value, json};
+use std::io::Read;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use woke_craft::bench::Bench;
+use woke_craft::feature::{Craft, Do, KIND, State, TARGET};
+use woke_craft::ui::CraftWindow;
+use woke_feature::*;
+use woke_net::prices::book::PriceBook;
+use woke_settings::Game;
+use woke_ui::parts::{item::Named, popup::{Entry, Popups, open_menu}};
+
+fn here(to: &str) -> PathBuf { PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(to) }
+fn public() -> PathBuf { here("../../../../renderer/public") }
+
+#[derive(Default)]
+struct Fake { settings: Mutex<Arc<Value>> }
+impl App for Fake {
+    fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
+    fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
+    fn ask(&self, _: Option<Game>, op: &str, _: &Value) -> Asked { panic!("{op}") }
+    fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { vec![] }
+    fn chat(&self, _: &str) -> u32 { 0 }
+    fn search_stash(&self, _: &str) {}
+    fn sound(&self, _: Sound) {}
+    fn open(&self, _: &str, _: Value) {}
+    fn link(&self, _: &str) {}
+    fn alert(&self, _: &str, _: &str) {}
+    fn tell_page(&self, _: &str, _: Value) {}
+    fn data_root(&self, _: Game) -> PathBuf { public() }
+    fn log(&self, line: &str) { println!("log: {line}") }
+}
+struct Items(woke_panel::Names);
+impl woke_ui::parts::item::Items for Items {
+    fn picture(&self, of: &Named) -> Option<String> { self.0.picture(of) }
+    fn tip(&self, of: &Named, w: &mut gpui::Window, cx: &mut gpui::App) -> gpui::AnyView { self.0.tip(of, w, cx) }
+    fn is(&self, what: woke_ui::parts::item::Is, name: &str) -> bool { self.0.is(what, name) }
+    fn bases(&self, unique: &str) -> Vec<String> { self.0.bases(unique) }
+    fn menu(&self, _: &Named, more: Vec<Entry>, at: gpui::Point<gpui::Pixels>, popups: &gpui::Entity<Popups>, _: &mut gpui::Window, cx: &mut gpui::App) { open_menu("item-menu", more, at, popups, cx) }
+}
+fn copies(poe2: bool) -> Vec<String> {
+    let mut out = String::new();
+    flate2::read::GzDecoder::new(std::fs::File::open(here("../../goldens").join(if poe2 { "parser-poe2.ndjson.gz" } else { "parser-poe1.ndjson.gz" })).unwrap()).read_to_string(&mut out).unwrap();
+    out.lines().skip(1).map(|l| serde_json::from_str::<Value>(l).unwrap()["text"].as_str().unwrap().to_owned()).collect()
+}
+fn find(all: &[String], has: &[&str], not: &[&str]) -> String { all.iter().find(|t| has.iter().all(|h| t.contains(h)) && !not.iter().any(|n| t.contains(n))).unwrap_or_else(|| panic!("no item with {has:?}")).clone() }
+
+struct Play { h: Handle<Craft>, r: Run, all: Features, app: Arc<Fake> }
+impl Play {
+    fn new(out: PathBuf, poe2: bool, screen: (f32, f32)) -> Play {
+        let game = if poe2 { Game::Poe2 } else { Game::Poe1 };
+        let app = Arc::new(Fake::default());
+        let mut entry = <CraftWindow as woke_window::Body>::first(poe2);
+        for (k, v) in json!({ "wmId": 3, "wmType": KIND, "wmWants": "show" }).as_object().unwrap() { entry[k] = v.clone() }
+        *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [entry] }));
+        let all = Features::new(app.clone(), Played::new(game, "Mirage"));
+        let h = all.add(move || Craft::with(Some(7), Duration::from_secs(70)));
+        all.settings(&|_| true);
+        let text = json!([{ "type": "Currency", "lines": [{ "name": "Divine Orb", "chaos": 200 }, { "name": "Exalted Orb", "chaos": 10 }, { "name": "Orb of Annulment", "chaos": 24 }, { "name": "Orb of Alteration", "chaos": 0.2 }] }]).to_string();
+        all.prices(Arc::new(PriceBook::read(text, "Mirage", poe2, 1e12).unwrap()));
+        let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, screen, vec![entry], { let h = h.clone(); move |a| a.add(move |at, w, cx| CraftWindow::new(at, h.clone(), w, cx)) });
+        r.open(0, None);
+        Play { h, r, all, app }
+    }
+    fn until(&mut self, what: &str, f: impl Fn(&State) -> bool) -> Arc<State> {
+        let end = Instant::now() + Duration::from_secs(20);
+        loop {
+            if let Some(s) = self.h.state().filter(|s| f(s)) { self.r.settle(); return s }
+            assert!(Instant::now() < end, "{}: {what}", self.r.tag);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+    fn b(&self) -> Arc<Bench> { self.h.state().unwrap().bench.clone().unwrap() }
+    /// Does it, and waits for the item it makes.
+    fn makes(&mut self, what: &str, f: impl FnOnce(&mut Run)) -> Arc<Bench> { let rev = self.b().rev; f(&mut self.r); self.until(what, |s| s.bench.as_ref().is_some_and(|b| b.rev != rev)).bench.clone().unwrap() }
+    fn hand(&mut self, what: &str, f: impl FnOnce(&mut Run), is: impl Fn(&Bench) -> bool) -> Arc<Bench> { f(&mut self.r); self.until(what, |s| s.bench.as_ref().is_some_and(|b| is(b))).bench.clone().unwrap() }
+    fn copy(&mut self, text: &str) -> Arc<Bench> {
+        let run = self.h.state().and_then(|s| s.bench.as_ref().map(|b| b.run));
+        self.all.told(topics::ITEM, &json!({ "target": TARGET, "text": text, "position": { "x": 5, "y": 5 }, "screen": { "w": 1280, "h": 720 } }));
+        self.until("read", |s| s.bench.as_ref().is_some_and(|b| Some(b.run) != run)).bench.clone().unwrap()
+    }
+    /// How long one drawing takes with the mouse moving on it: the middle of some. A move draws twice.
+    fn speed(&mut self, what: &str) {
+        let at = self.r.at("card").center();
+        let mut all: Vec<f64> = (0..15).map(|n| { let from = Instant::now(); self.r.hover(gpui::point(at.x + gpui::px(n as f32), at.y)); from.elapsed().as_secs_f64() * 500. }).collect();
+        all.sort_by(f64::total_cmp);
+        println!("{} {what}: drawn in {:.1} ms (worst {:.1})", self.r.tag, all[7], all[14]);
+    }
+}
+
+fn mid(b: gpui::Bounds<gpui::Pixels>) -> gpui::Point<gpui::Pixels> { b.center() }
+fn off(p: gpui::Point<gpui::Pixels>, x: f32, y: f32) -> gpui::Point<gpui::Pixels> { gpui::point(p.x + gpui::px(x), p.y + gpui::px(y)) }
+
+fn play(out: PathBuf, poe2: bool) {
+    let all = copies(poe2);
+    let mut p = Play::new(out, poe2, (1920., 1080.));
+    // From scratch: a type, its bases, one of them, and Start.
+    p.r.wait("start");
+    p.r.shot("scratch");
+    p.r.click("craft-type");
+    p.r.wait("type-Ring");
+    p.r.shot("types");
+    p.r.click("type-Ring");
+    p.r.wait("base-0");
+    p.r.shot("bases");
+    for k in ["s", "a", "p", "p"] { p.r.key(k) }
+    p.r.settle();
+    assert_eq!(p.r.all("base-1").len(), 0, "one base has sapp in it");
+    p.r.click("base-0");
+    p.r.wait("scratch-card");
+    p.r.shot("scratch-picked");
+    p.r.click("quick-86");
+    p.r.click("start");
+    let s = p.until("started", |s| s.bench.is_some());
+    let b = s.bench.clone().unwrap();
+    assert_eq!((&*b.item.base, b.item.level, b.item.mods.len()), ("Sapphire Ring", 86, 0));
+
+    let body = &["Item Class: Body Armours", "{ Prefix Modifier"];
+    let not = &["Corrupted", "Mirrored", "Unidentified", "Fractured", "fractured", "desecrated"];
+    let rolls = |t: &String| t.lines().any(|l| woke_craft::rolls::rolls(l).iter().any(|r| r.hi - r.lo > 5. * r.step) && l.contains('('));
+    let rare = all.iter().find(|t| t.contains(body[0]) && t.contains("Rarity: Rare") && t.contains(body[1]) && !not.iter().any(|n| t.contains(n)) && rolls(t)).expect("a rare with rolls").clone();
+    let b = p.copy(&rare);
+    // What the Windows test goes by (tools/test/parts/craft-windows.mjs).
+    let step = p.r.at("step-0");
+    assert!(step.contains(&mid(p.r.at("step-now"))));
+    let orbs = p.r.all("Chaos Orb").len();
+    let at = mid(p.r.at("orb-chaos"));
+    p.r.hover(at);
+    p.r.later(Duration::from_millis(900));
+    assert!(p.r.all("Chaos Orb").len() > orbs, "its tooltip has its name");
+    p.r.hover(gpui::point(gpui::px(2.), gpui::px(2.)));
+    p.r.later(Duration::from_millis(900));
+    assert_eq!(p.r.all("Chaos Orb").len(), orbs);
+    let (list, words) = (p.r.at("prefixes"), p.r.all("row"));
+    assert!(words.iter().any(|b| list.contains(&mid(*b))), "rows of the prefixes");
+    p.r.shot("rare");
+    p.speed("a rare");
+    // Its level: a tick, the wheel over the box (once it rests), and the search.
+    p.r.click("ilvl-tick-75");
+    p.until("level 75", |s| s.bench.as_ref().is_some_and(|b| b.item.level == 75));
+    let at = mid(p.r.at("ilvl-box"));
+    p.r.wheel(at, 1.);
+    p.r.wheel(at, 1.);
+    assert_eq!(p.b().item.level, 75, "it waits for the wheel to rest");
+    p.r.later(Duration::from_millis(450));
+    p.until("level 77", |s| s.bench.as_ref().is_some_and(|b| b.item.level == 77));
+    // Levels one after another are one step.
+    p.makes("undo", |r| r.key("ctrl-z"));
+    assert!(p.b().item.level == b.item.level);
+    // A row opens its tiers; one is added, seen on the card, and taken off again.
+    let row = b.lists.iter().flat_map(|l| &l.rows).find(|r| r.of.state == woke_craft::rows::State::Can && r.of.tiers.len() > 1 && r.addable == false && !r.of.tiers[0].too_high);
+    println!("a row to open: {:?}", row.map(|r| &r.of.text));
+    let mods = b.item.mods.len();
+    let mut on = None;
+    for g in woke_craft::pool::Gen::BOTH { if on.is_none() && b.room(g, false) { on = b.lists[g].rows.iter().find(|r| r.of.state == woke_craft::rows::State::Can && r.of.tiers.len() > 1 && r.of.tiers.iter().any(|t| !t.too_high)).map(|r| (r.of.key.clone(), r.of.text.clone(), r.of.tiers.iter().find(|t| !t.too_high).unwrap().data.tier)) } }
+    let (key, text, tier) = on.expect("a row with tiers");
+    let first = woke_craft::text::no_range(&text).to_owned();
+    p.r.click(&text.split('\n').next().unwrap().to_owned());
+    let tier = format!("tier-{key}-{tier}");
+    p.r.wait(&tier);
+    p.r.shot("tiers");
+    let b = p.makes("add a tier", |r| r.click(&tier));
+    assert_eq!(b.item.mods.len(), mods + 1, "{first}");
+    p.r.shot("added");
+    let last = b.item.mods.len() - 1;
+    let n = woke_craft_card_order(&b).iter().position(|x| *x == last).unwrap();
+    // A click on it leads to its row; a right-click opens its menu.
+    p.r.click(&format!("mod-{n}"));
+    p.r.settle();
+    p.r.shot("led");
+    p.r.right(&format!("mod-{n}"));
+    p.r.wait("Remove it");
+    p.r.shot("menu");
+    let b = p.makes("fracture", |r| r.click("Fracture it (keeps it through rerolls)"));
+    assert!(b.item.mods[last].fractured);
+    p.r.shot("fractured");
+    p.r.right(&format!("mod-{n}"));
+    let b = p.makes("remove", |r| r.click("Remove it"));
+    assert_eq!(b.item.mods.len(), mods);
+    p.h.act(Do::Go(0));
+    p.until("at its start", |s| s.bench.as_ref().is_some_and(|b| b.at == 0));
+
+    // Its first number with a range, dragged and turned with the wheel.
+    let b = p.b();
+    let found = b.item.mods.iter().enumerate().find_map(|(at, m)| m.lines.iter().enumerate().find_map(|(j, l)| { let r = woke_craft::rolls::rolls(l); r.iter().position(|r| r.hi - r.lo > 3. * r.step).map(|k| (at, j, k, r[k])) })).expect("a roll");
+    let name = format!("roll-{}-{}-{}", found.0, found.1, found.2);
+    let now = move |b: &Bench| woke_craft::rolls::rolls(&b.item.mods[found.0].lines[found.1])[found.2].now;
+    let bar = p.r.at(&name);
+    p.r.hold(mid(bar), gpui::point(bar.right() + gpui::px(30.), bar.center().y));
+    p.r.shot("rolling");
+    let b = p.makes("roll", |r| r.release(gpui::point(bar.right() + gpui::px(30.), bar.center().y)));
+    assert_eq!(now(&b), found.3.hi);
+    let bar = mid(p.r.at(&name));
+    for _ in 0..3 { p.r.wheel(bar, -1.) }
+    p.until("three down", move |s| s.bench.as_ref().is_some_and(|b| now(b) == found.3.hi - 3. * found.3.step));
+    assert_eq!(p.b().steps.len(), 2, "one step for all of them");
+    let b = p.b();
+    let card = p.r.at("card");
+    p.r.left(gpui::point(card.center().x, card.top() + gpui::px(80.)));
+    assert_eq!(p.b().rev, b.rev, "nothing in hand: a click does nothing to it");
+    p.makes("undo", |r| r.click("undo"));
+
+    // A currency in hand: 1, the item, Space, Escape, and a click with it on the card.
+    let b = p.hand("pick up the first", |r| r.key("1"), |b| b.held);
+    println!("held {}", b.action().unwrap().name);
+    let card = p.r.at("card").center();
+    p.r.hover(card);
+    p.r.shot("held");
+    p.speed("held");
+    let b = p.makes("slam", |r| r.left(card));
+    println!("{}", b.steps[b.at].note);
+    p.r.shot("used");
+    if b.can_use { p.makes("space", |r| r.key("space")); }
+    assert!(p.r.back(3), "Escape puts it down");
+    p.until("down", |s| s.bench.as_ref().is_some_and(|b| !b.held && b.pick.is_some()));
+    assert!(!p.r.back(3), "then it's the window's");
+    p.r.right("picked");
+    p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none()));
+    p.r.click("log-head");
+    p.r.shot("log");
+    p.r.click("log-0");
+    p.until("the log leads back", |s| s.bench.as_ref().is_some_and(|b| b.at == 0));
+
+    // A Divine Orb in hand shows the totals, a Vaal Orb its outcomes.
+    p.hand("divine", |r| r.click("orb-divine"), |b| b.held);
+    p.until("totals", |s| s.divine.is_some());
+    p.r.shot("divine");
+    p.hand("vaal", |r| r.click("orb-vaal"), |b| b.held && b.view == woke_craft::bench::View::Corrupting);
+    p.r.shot("vaal");
+    p.speed("a Vaal Orb");
+    p.h.act(Do::LetGo);
+    p.until("let go", |s| s.bench.as_ref().is_some_and(|b| b.pick.is_none()));
+
+    // The search narrows both sides and the essences.
+    p.r.click("mod-search");
+    for k in ["l", "i", "f", "e"] { p.r.key(k) }
+    p.r.settle();
+    p.r.shot("search");
+    assert!(p.b().view == woke_craft::bench::View::Mods && p.b().at == 0, "keys go to the search");
+    p.r.click("clear");
+    p.r.click("filter-On item");
+    p.r.settle();
+    p.r.shot("filter");
+    p.r.click("filter-All");
+
+    // The bar between the two: dragged, and back.
+    let bar = mid(p.r.at("split"));
+    p.r.drag(bar, off(bar, -90., 0.));
+    let s = p.until("narrower", |s| s.left.is_some());
+    assert!((255. ..275.).contains(&s.left.unwrap()), "{:?}", s.left);
+    p.r.shot("narrow");
+    let bar = mid(p.r.at("split"));
+    p.r.press(gpui::MouseButton::Left, bar, 2, Default::default());
+    p.until("as it was", |s| s.left.is_none());
+
+    let amulet = find(&all, &["Item Class: Amulets", "Rarity: Rare", "{ Prefix"], &not[..3]);
+    p.copy(&amulet);
+    p.r.click("anoint-head");
+    p.r.click("anoint-head");
+    p.r.shot("amulet");
+    let unique = find(&all, &["Item Class: Body Armours", "Rarity: Unique", "{ Unique Modifier"], &not[..3]);
+    let b = p.copy(&unique);
+    p.r.shot("unique");
+    assert!(b.stacked());
+    p.speed("a unique");
+    let sword = find(&all, &["Critical", "Attacks per Second", "Rarity: Rare", "{ Prefix"], &not[..3]);
+    p.copy(&sword);
+    p.r.shot("weapon");
+    p.speed("a weapon");
+    if poe2 { poe2_only(&mut p, &all) }
+    let _ = &p.app;
+}
+/// The card's order of the item's mods: prefixes, then suffixes.
+fn woke_craft_card_order(b: &Bench) -> Vec<usize> { let mut o: Vec<usize> = (0..b.item.mods.len()).collect(); o.sort_by_key(|n| b.item.mods[*n].side == woke_craft::pool::Gen::Suffix); o }
+/// Bones and the Well, runes, omens, Liquid Emotions.
+fn poe2_only(p: &mut Play, all: &[String]) {
+    let rare = find(all, &["Item Class: Body Armours", "Rarity: Rare", "{ Prefix Modifier"], &["Corrupted", "Mirrored", "Unidentified", "Fractured", "fractured", "desecrated"]);
+    p.copy(&rare);
+    p.r.click("sockets-head");
+    p.r.wait("socket-more");
+    p.r.shot("runes");
+    let b = p.makes("a socket", |r| r.click("socket-more"));
+    let rune = format!("rune-{}", b.runes.iter().find(|r| r.group == woke_craft::runes::RuneGroup::Special).or(b.runes.first()).unwrap().name);
+    let at = mid(p.r.at(&rune));
+    p.r.hover(at);
+    p.r.settle();
+    p.r.shot("rune-hover");
+    let puts: Vec<_> = p.r.all("put");
+    let put = puts.into_iter().find(|b| b.top() < at.y && b.bottom() > at.y).unwrap();
+    let b = p.makes("socket it", |r| r.left(mid(put)));
+    assert_eq!(b.item.runes.len(), 1);
+    p.r.shot("socketed");
+    p.r.click("sockets-head");
+    // A bone, and the Well of Souls.
+    p.hand("bone", |r| r.click("orb-bone"), |b| b.held);
+    p.r.shot("bone");
+    let card = mid(p.r.at("card"));
+    p.makes("desecrate", |r| r.left(card));
+    p.r.wait("well-draw");
+    p.r.click("well-draw");
+    p.r.wait("well-opt-2");
+    p.r.shot("well");
+    let b = p.makes("keep one", |r| r.click("well-opt-1"));
+    assert!(b.item.mods.iter().all(|m| !m.unrevealed));
+    p.r.shot("kept");
+    // An omen for the exalt in hand.
+    p.h.act(Do::Go(0));
+    p.hand("exalt", |r| r.click("orb-exalt"), |b| b.held);
+    let omen = p.b().omens[0].0.name;
+    p.hand("omen", |r| r.click(&format!("omen-{omen}")), |b| b.omens[0].1);
+    p.r.shot("omen");
+    p.h.act(Do::LetGo);
+    let jewel = find(all, &["Item Class: Jewels", "Rarity: Rare", "{ Prefix"], &["Corrupted", "Mirrored", "Unidentified"]);
+    p.copy(&jewel);
+    p.r.shot("jewel");
+}
+pub fn main() {
+    let mut args = std::env::args().skip(1);
+    let out = PathBuf::from(args.next().expect("craft_window <out folder> [poe1|poe2]"));
+    let only = args.next();
+    let icons = here("../../../../testing/fixtures/icons");
+    woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
+    woke_panel::item_tip::set_data_root(public());
+    for poe2 in [false, true] {
+        if only.as_deref().is_some_and(|o| (o == "poe2") != poe2) { continue }
+        let data = Arc::new(woke_core::data::GameData::load(&public(), if poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap());
+        woke_ui::parts::item::set(Some(std::rc::Rc::new(Items(woke_panel::Names { data, league: "Mirage".into() }))));
+        play(out.clone(), poe2);
+    }
+    println!("done");
+    // The threads of the graphics driver outlive main.
+    std::process::exit(0)
+}
+}

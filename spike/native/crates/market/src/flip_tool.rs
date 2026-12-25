@@ -78,6 +78,8 @@ pub enum Do {
     Sort(By),
     /// A page of the settings, by its name.
     Settings(&'static str),
+    /// The settings at the drop weights, those of the family shown.
+    Weights,
 }
 
 #[derive(Default)]
@@ -242,6 +244,7 @@ impl Feature for Flips {
                 self.change(cx, |w| { if !w["methods"].is_object() { w["methods"] = json!({}) } w["methods"][family.id] = m.id().into() });
             }
             Do::Settings(page) => cx.open("settings", json!({ "page": page })),
+            Do::Weights => cx.open("settings", json!({ "page": "market", "find": format!("Drop weights: {}", self.open().0.label) })),
             Do::View(v) => self.change(cx, |w| w["tab"] = v.id().into()),
             Do::Sort(by) => { let s = self.sort(self.table.as_ref().is_some_and(|t| t.flip.has_volume())).click(by); self.change(cx, |w| w["sort"] = json!({ "key": s.by.id(), "dir": if s.desc { "desc" } else { "asc" } })) }
         }

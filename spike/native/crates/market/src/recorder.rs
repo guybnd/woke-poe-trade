@@ -13,10 +13,12 @@ pub struct Saved { pub league: String, pub poe2: bool, /** When the prices were 
 pub struct Recorder { last: Saved, /** Given to the files, so a book isn't saved twice. */ given: Option<(String, bool, f64)> }
 
 impl Feature for Recorder {
-    /// Those that hold prices in today's app (useMarketCollector, usePriceIndex).
+    /// Those that hold prices in today's app (useMarketCollector, usePriceIndex): with all of them off
+    /// it saves none, nor does this. The Jewel searcher does for its Forbidden tab, Boss runs for the
+    /// price check's Nightmare strip too. Net worth looks back in them, and there has them saved here.
     const KINDS: &'static [&'static str] = &[
         "woke-market-tracker", "woke-lab-gems", "woke-scarab-flip", "woke-disenchant", "woke-stacked-decks", "woke-boss-runs", "woke-session-analytics", "woke-trade",
-        "woke-loot-filter", "woke-mechanics", "woke-atlas-strategies", "woke-essence-scan", "woke-forbidden", "woke-scrying", "woke-net-worth",
+        "woke-loot-filter", "woke-mechanics", "woke-atlas-strategies", "woke-essence-scan", "woke-megalo", "woke-scrying", "woke-net-worth",
     ];
     /// Those have features of their own.
     const ONLY_LISTENS: bool = true;
