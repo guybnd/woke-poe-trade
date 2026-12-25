@@ -245,7 +245,7 @@ async function animations (p, finds, s, on) {
   await sleep(OVER)
   return finds.check(`Animations goes ${on ? 'on' : 'off'}, and is saved`, ok, String(config(s)?.animations))
 }
-const movement = part('movement', 150, "Settings comes into place while a click works at once: a page is picked while the window is still on its way. In PoE 1 the page of a tab (Drop weights, on Market's page) slides in. With Animations off all of it is there in the first picture.", `Each movement is made ${SLOWER} times as long for the pictures. That Windows' own switch for animations does the same, and what else moves (notes, menus, folds): those are tested without Windows.`, async (p, finds, ctx, s) => {
+const movement = part('movement', 150, "Settings comes into place while a click works at once: a page is picked while the window is still on its way. In PoE 1 the page of a tab (Drop weights, on the page of Market & flips) slides in. With Animations off all of it is there in the first picture.", `Each movement is made ${SLOWER} times as long for the pictures. That Windows' own switch for animations does the same, and what else moves (notes, menus, folds): those are tested without Windows.`, async (p, finds, ctx, s) => {
   glides.set(p, OVER)
   // Opened once by way of All tools, if it has no button yet.
   await page(p, 'Price check')
@@ -268,7 +268,9 @@ const movement = part('movement', 150, "Settings comes into place while a click 
     finds.check(`${on ? '' : 'off, '}a page of Settings is there at once, as today's`, comes.way < SAME && comes.after < SAME, told(comes))
     // Flips, whose drop weights are in tabs, is a tool of PoE 1.
     if (ctx.game !== 1) return
-    await page(p, 'Market')
+    await page(p, 'Market & flips')
+    const add = p.place('overlay', 'add-woke-scarab-flip')
+    if (add) { await p.click(middle(add)); await p.wait(() => !p.place('overlay', 'add-woke-scarab-flip'), 3000); await sleep(400) }
     if (!await onPage(p, 'Drop weights')) throw new NotReached(`no drop weights: ${names(p)}`)
     const tabs = () => p.places('overlay').filter(a => a[0].startsWith('tab-') && a[0] !== 'tab-list' && within(side(p, 'main'), a[1]))
     if (tabs().length < 2) throw new NotReached(`the drop weights have no tabs: ${names(p)}`)

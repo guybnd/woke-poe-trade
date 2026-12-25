@@ -111,7 +111,7 @@ function log ({ how, where }) {
 
 function moving ({ how, where, say }) {
   const file = path.join(kept, 'apt-data/config.json'), config = () => JSON.parse(fs.readFileSync(file, 'utf8')), TOOL = `tool-${config().widgets.find(x => x.wmType === 'settings').wmId}`
-  const PAGES = ['Price check', 'Look & icon row', 'Hotkeys', 'Market'], slower = Number(process.env.WOKE_SLOW_MOVES ?? 1)
+  const PAGES = ['Price check', 'Look & icon row', 'Hotkeys', 'Market & flips'], slower = Number(process.env.WOKE_SLOW_MOVES ?? 1)
   let open = false, page = PAGES[0], tab = 0, turn = 0, on = true, at = 0, over = 0, frames = 0, a = {}, w = {}, late = null
   const moves = (what, ms) => {
     frames += 5

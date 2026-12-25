@@ -193,7 +193,7 @@
    "proof": "Pictures: the count goes down with each check; the card shows on hover.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2145,7 +2145,7 @@
    ],
    "run": "check",
    "steps": "Ctrl + W in the price check, in the filter editor, in a tool.",
-   "proof": "Each shuts that window only; the game got no key (`got`). In a site it goes back to the game, as Escape does (`site-keys`).",
+   "proof": "Each shuts that window only; the game got no key (`got`).",
    "needs": "",
    "leaves": "",
    "proven": false,
@@ -3607,6 +3607,102 @@
    "group": "b"
   },
   {
+   "id": "scrollbars",
+   "row": "Scrollbars",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "A long list in a window, in the price check, in a menu and in Ctrl + Space; rest the mouse on each bar and drag it.",
+   "proof": "The game's worn track with a thumb that lights up, in a menu a dent; the list goes along.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "frames-of-menus-and-notes",
+   "row": "Frames of menus and notes",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Open a menu, a tooltip and one of the price check's small pop-ups; delete something, so that a note with Undo comes.",
+   "proof": "Each has the bronze double frame on stone.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "help-marks",
+   "row": "Help marks",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "settings",
+   "steps": "Rest the mouse on a few help coins in Settings.",
+   "proof": "The card is there at once, with bold names, lists and boxed keys where today's has them.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "carved-controls",
+   "row": "Carved controls",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "settings",
+   "steps": "Drag a slider, open a dropdown, rest the mouse on a window's close coin.",
+   "proof": "A carved track with a copper handle, a dark well with a gold arrow, a coin that lights up.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "window-title-bars",
+   "row": "Window title bars",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Market or Flips: rest the mouse on the title, on the prices' age and on a lower corner; make the window narrow.",
+   "proof": "Tips on all three, the date in the age's; two short lines at each lower corner; the buttons stand clear of the carved end.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "fonts-in-lists",
+   "row": "Fonts in lists",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Market's list and a search in the Regex library, today's app beside it.",
+   "proof": "Names in the game's font, numbers in Inter, codes in JetBrains Mono.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
    "id": "movement",
    "row": "Movement",
    "who": "script",
@@ -3615,8 +3711,8 @@
     2
    ],
    "run": "settings",
-   "steps": "With `WOKE_SLOW_MOVES=12` open Settings, click a page while the window still rises, go to another page; the same with Animations off.",
-   "proof": "Pictures: with it on the first one differs from the last, with it off it doesn't. The click works at once both times.",
+   "steps": "With `WOKE_SLOW_MOVES=12` open Settings and click a page while the window still rises; in PoE 1 pick another tab of the drop weights, on the page of Market & flips. The same with Animations off.",
+   "proof": "Pictures: with it on the window's and the tab's first one differ from the last, with it off they don't. The click works at once both times.",
    "needs": "",
    "leaves": "",
    "proven": false,
