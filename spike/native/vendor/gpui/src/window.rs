@@ -1225,12 +1225,36 @@ impl Frame {
             .unwrap_or_default()
     }
 
-    pub(crate) fn finish(&mut self, prev_frame: &mut Self) {
+    pub(crate) fn finish(&mut self, prev_frame: &mut Self, out_of_sight: &[EntityId]) {
         for element_state_key in &self.accessed_element_states {
             if let Some((element_state_key, element_state)) =
                 prev_frame.element_states.remove_entry(element_state_key)
             {
                 self.element_states.insert(element_state_key, element_state);
+            }
+        }
+        // What is left wasn't drawn this time. A list that goes while its view is drawn (another tab, a menu
+        // that shuts) is forgotten as ever: the next one there starts at its top.
+        let within = |key: &(GlobalElementId, TypeId), view: &EntityId| {
+            let is = |id: &ElementId| matches!(id, ElementId::View(v) if v == view);
+            key.0.iter().any(is)
+        };
+        let gone: Vec<EntityId> = (out_of_sight.iter().copied())
+            .filter(|view| !(self.accessed_element_states.iter()).any(|key| within(key, view)))
+            .collect();
+        if !gone.is_empty() {
+            for (key, state) in prev_frame.element_states.drain() {
+                if !gone.iter().any(|view| within(&key, view)) {
+                    continue;
+                }
+                let was = state
+                    .inner
+                    .downcast_ref::<Option<crate::InteractiveElementState>>();
+                if let Some(kept) = was.and_then(|s| s.as_ref()?.only_scrolled()) {
+                    let inner = Box::new(Some(kept));
+                    self.element_states
+                        .insert(key, ElementStateBox { inner, ..state });
+                }
             }
         }
 
@@ -1572,6 +1596,8 @@ pub struct Window {
     pub(crate) tooltip_let_go: bool,
     /// The tooltip on screen takes the mouse wheel: it stays while that turns.
     pub(crate) tooltip_takes_wheel: bool,
+    /// Views whose lists stay scrolled while they aren't drawn (`keep_scrolled`).
+    out_of_sight: Vec<EntityId>,
     pub(crate) next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>>,
     pub(crate) dirty_views: FxHashSet<EntityId>,
     focus_listeners: SingleSubscriberSet<AnyWindowFocusListener>,
@@ -2797,6 +2823,7 @@ impl Window {
             tooltip_bounds: None,
             tooltip_let_go: false,
             tooltip_takes_wheel: false,
+            out_of_sight: Vec::new(),
             dirty_views: FxHashSet::default(),
             focus_listeners: SingleSubscriberSet::new(),
             focus_lost_listeners: SingleSubscriberSet::new(),
@@ -4333,7 +4360,8 @@ impl Window {
 
         self.layout_engine.as_mut().unwrap().clear();
         self.text_system().finish_frame();
-        self.next_frame.finish(&mut self.rendered_frame);
+        self.next_frame
+            .finish(&mut self.rendered_frame, &self.out_of_sight);
 
         self.invalidator.set_phase(DrawPhase::Focus);
         let previous_focus_path = self.rendered_frame.focus_path();
@@ -4644,6 +4672,11 @@ impl Window {
     pub fn hide_tooltip(&mut self) {
         self.tooltip_let_go = true;
         self.refresh();
+    }
+    /// What was scrolled in these views stays so while they aren't drawn, until the next call. Without it
+    /// a list whose offset nobody keeps is at its top again after one frame out of sight.
+    pub fn keep_scrolled(&mut self, views: Vec<EntityId>) {
+        self.out_of_sight = views;
     }
     /// Where the tooltip on screen was last drawn: other programs' windows (a browser in one of ours) make room for it.
     pub fn tooltip_at(&self) -> Option<Bounds<Pixels>> {

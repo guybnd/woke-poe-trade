@@ -98,7 +98,7 @@ pub fn trade_searches(poe2: bool) -> Page {
         // Your own link is no ready-made one any more.
         let url = by(Doc::Tool, |e, _| e["url"].clone(), |e, v, _| { e["url"] = v; if let Some(e) = e.as_object_mut() { e.shift_remove("preset"); } });
         vec![
-            Row::text("url", "Link", at.at(url), if poe2 { "https://www.pathofexile.com/trade2/search/poe2/…" } else { "https://www.pathofexile.com/trade/search/…" }).wide()
+            Row::text("url", "Link", at.at(url), if poe2 { "https://www.pathofexile.com/trade2/search/poe2/…" } else { "https://www.pathofexile.com/trade/search/…" }).wide().whole()
                 .hint("Paste a pathofexile.com/trade search link. Live searches end in /live.").wrong(|t| (!trim(t).is_empty() && !link::valid(trim(t))).then(|| "This isn't a link".into())),
             Row::text("name", "Name", at.field("name"), ""),
             Row::text("category", "Folder", at.field("category"), "Flips, Gear"),
@@ -165,7 +165,7 @@ pub fn atlas(_poe2: bool) -> Page {
         vec![
             Row::text("name", "Name", at.field("name"), "Strategy name"),
             Row::text("league", "League", at.field("league"), "Optional"),
-            Row::text("tree", "Atlas tree link", url, "pathofexile.com, poeplanner or poeatlasplanner").wide(),
+            Row::text("tree", "Atlas tree link", url, "pathofexile.com, poeplanner or poeatlasplanner").wide().whole(),
             Row::text("tags", "Tags", tags(at.field("tags")), "with commas between them"),
             Row::lines("scarabs", "Scarabs", at.field("scarabs"), "One per line"),
             Row::lines("device", "Map device, crafting, sextants", at.field("device"), ""),
@@ -199,7 +199,7 @@ pub fn atlas(_poe2: bool) -> Page {
                 drop_draft(tool, &s["id"]);
                 if let (Some(at), Some(id)) = (tool["pointsAt"].as_object_mut(), s["id"].as_i64()) { at.remove(&id.to_string()); }
             }))])
-        .part("Atlas tree data", vec![Row::text("data", "Address", tool("dataUrl"), "https://raw.githubusercontent.com/grindinggear/atlastree-export/master/data.json").wide().hint("Leave it empty for GGG's own.")])
+        .part("Atlas tree data", vec![Row::text("data", "Address", tool("dataUrl"), "https://raw.githubusercontent.com/grindinggear/atlastree-export/master/data.json").wide().whole().hint("Leave it empty for GGG's own.")])
 }
 
 #[cfg(test)]

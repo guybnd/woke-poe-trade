@@ -55,7 +55,7 @@ index 000000000..6ce905709
 +    register_tooltip_mouse_handlers(&active, id, Rc::new(move |w, cx| Some((tip(text.clone(), w, cx), false))), Rc::new(move |w| hitbox.is_hovered(w)), Rc::new(move |w| at.get().contains(&w.mouse_position())), long, None, window);
 +}
 diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
-index cc1f97b6c..ad9f1cd58 100644
+index e597ea9a8..4b2052436 100644
 --- a/spike/native/vendor/gpui/src/elements/div.rs
 +++ b/spike/native/vendor/gpui/src/elements/div.rs
 @@ -2521,6 +2521,7 @@ impl Interactivity {
@@ -593,10 +593,10 @@ index 000000000..8be2bb75c
 +    }
 +}
 diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
-index f41f943c2..a78d9504f 100644
+index a7096ebe9..bbe080042 100644
 --- a/spike/native/vendor/gpui/src/window.rs
 +++ b/spike/native/vendor/gpui/src/window.rs
-@@ -4505,6 +4505,8 @@ impl Window {
+@@ -4533,6 +4533,8 @@ impl Window {
          self.invalidator.set_phase(DrawPhase::Prepaint);
          self.tooltip_bounds.take();
          self.tooltip_takes_wheel = false;
@@ -605,7 +605,7 @@ index f41f943c2..a78d9504f 100644
  
          self.a11y.sync_active_flag();
          if self.a11y.is_active() {
-@@ -7084,6 +7086,10 @@ impl Window {
+@@ -7117,6 +7119,10 @@ impl Window {
              return;
          }
  
@@ -616,7 +616,7 @@ index f41f943c2..a78d9504f 100644
          let mut mouse_listeners = mem::take(&mut self.rendered_frame.mouse_listeners);
  
          // Capture phase, events bubble from back to front. Handlers for this phase are used for
-@@ -7387,6 +7393,13 @@ impl Window {
+@@ -7420,6 +7426,13 @@ impl Window {
              return;
          }
  

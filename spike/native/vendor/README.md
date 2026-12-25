@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus thirteen changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus fourteen changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -97,8 +97,13 @@ The thirteenth is `sheer.patch`: in a part whose colours let more through than u
 shadow stays outside the box, as with the web, and what is painted can be made fainter (`Window::faded`).
 Apply it after `bars.patch`, whose `floats` it holds as well.
 
-The fourteenth is `page.patch`: what a web page does by itself and today's app counts on. Page Up, Page Down,
+The fourteenth is `keep-scrolled.patch`: `Window::keep_scrolled` names views whose lists stay scrolled while they
+aren't drawn. GPUI forgets a list's offset after one frame without it, unless the view keeps a handle. The tools' windows
+go out of sight under a price check and with the overlay, and come back as they were left; `crates/window/tests/scrolled.rs`
+proves it. Apply it after `sheer.patch`.
+
+The fifteenth is `page.patch`: what a web page does by itself and today's app counts on. Page Up, Page Down,
 Home and End scroll the part that is meant (`scroll_keys.rs`), a text that ends in "…" is shown whole under the
 mouse unless something round it has a tooltip (`cut_off.rs`), and inside `gpui::selectable` words can be
 selected and copied (`select.rs`). A key does the first and the last only when nothing else took it.
-`crates/ui/tests/keys.rs` proves all three. Apply it after `sheer.patch`.
+`crates/ui/tests/keys.rs` proves all three. Apply it after `keep-scrolled.patch`.

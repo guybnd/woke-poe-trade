@@ -178,6 +178,9 @@ impl Ink {
 
 mod hovered;
 mod keys;
+mod marks;
+#[cfg(all(test, target_os = "linux"))]
+mod marks_test;
 mod pinned;
 mod typing;
 
@@ -535,7 +538,7 @@ impl Play {
     fn set(&self) -> Set { woke_ui::look::art(self.core.world.poe2()) }
     fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { words: self.words.clone(), z, id, lies: Lies::InCard, scroll: None, set: self.set(), poe2: self.core.world.poe2(), play: cx.entity().downgrade(), popups: self.popups.clone(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())), box_of: self.typing.as_ref().filter(|t| t.id == id).and_then(|t| Some((t.own.as_ref()?.name.clone(), t.field.clone()))) } }
 
-    fn icon(&self, g: &Group, cx: &mut Context<Self>) -> AnyElement {
+    fn icon(&self, g: &Group, marks: &marks::Marks, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);
         let (hot, set) = (self.core.is_open(id) || self.core.menu() == Some(id), self.set());
         let lit = hot || l.glow;
@@ -561,6 +564,19 @@ impl Play {
             .child(slot)
             .children(l.progress.map(ring))
             .children(l.readouts.iter().enumerate().map(|(i, r)| whole(("readout", i), r.text.clone()).num(px(12.)).text_color(words(r.tone)).max_w(px(288.)).min_w(px(r.min_ch * 7.2))))
+            .on_hover(cx.listener(move |this, on: &bool, _, cx| this.hover(Spot::Icon(id), *on, cx)))
+            // The mouse was on it before the overlay opened: that's no coming, so `on_hover` says nothing.
+            .on_mouse_move(cx.listener(move |this, _, _, cx| if this.core.active && !this.core.is_over(Spot::Icon(id)) { this.hover(Spot::Icon(id), true, cx) }))
+            .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.down(id, cx) }))
+            .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.with(cx, |c| c.right(id)) }))
+            .on_click(cx.listener(move |this, _, _, cx| this.up(id, cx)))
+            .when(l.wheel, |d| d.on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
+                this.wheel(id, "wheel", e, cx)
+            })))
+            // Its name and what its clicks do, once the overlay is open: while you play the card says it.
+            .when(active && !hot, |d| d.tooltip(tip_acts(l.title.clone(), [l.wm_id.map(|_| (Act::Click, "Open".into())), Some((Act::Right, "Menu".into())), l.wheel.then(|| (Act::Wheel, "Step through".into()))].into_iter().flatten().collect(), None)));
+        // As pale as its icon.
+        let over = div().relative().size_full().when(beside && !hot && !self.core.is_over(Spot::Icon(id)), |d| d.opacity(0.85))
             .children(l.stack.as_ref().filter(|_| badge.is_none()).map(|s| {
                 let colour = match s.tone { Some(Tone::Up) => c(0x8fe39c), Some(Tone::Down) => c(0xff8a7d), _ => c(0xffffff) };
                 div().absolute().left(px(-15.)).bottom(px(-4.)).w(px(60.)).flex().justify_center().num(px(11.)).bold().line_height(px(11.)).text_color(colour).child(woke_ui::widgets::shaded(s.text.clone().into()))
@@ -574,19 +590,8 @@ impl Play {
                 let (colour, glows) = match led { Led::On => (UP, true), Led::Warn => (WARN, false), Led::Error => (DOWN, true) };
                 div().absolute().bottom(px(-1.)).right(px(-1.)).size(px(8.)).rounded_full().bg(colour).border_1().border_color(PANEL).when(glows, |d| d.shadow(vec![shadow(0., 0., 5., 0., colour, false)]))
             }))
-            .when(self.core.pins.has(id), |d| d.child(div().absolute().top(px(-5.)).left(px(-5.)).child(icon(glyph("fa-thumbtack"), XS).text_color(ACCENT))))
-            .on_hover(cx.listener(move |this, on: &bool, _, cx| this.hover(Spot::Icon(id), *on, cx)))
-            // The mouse was on it before the overlay opened: that's no coming, so `on_hover` says nothing.
-            .on_mouse_move(cx.listener(move |this, _, _, cx| if this.core.active && !this.core.is_over(Spot::Icon(id)) { this.hover(Spot::Icon(id), true, cx) }))
-            .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.down(id, cx) }))
-            .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.with(cx, |c| c.right(id)) }))
-            .on_click(cx.listener(move |this, _, _, cx| this.up(id, cx)))
-            .when(l.wheel, |d| d.on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
-                this.wheel(id, "wheel", e, cx)
-            })))
-            // Its name and what its clicks do, once the overlay is open: while you play the card says it.
-            .when(active && !hot, |d| d.tooltip(tip_acts(l.title.clone(), [l.wm_id.map(|_| (Act::Click, "Open".into())), Some((Act::Right, "Menu".into())), l.wheel.then(|| (Act::Wheel, "Step through".into()))].into_iter().flatten().collect(), None)));
-        div().relative().flex_none().child(own(body)).into_any_element()
+            .when(self.core.pins.has(id), |d| d.child(div().absolute().top(px(-5.)).left(px(-5.)).child(icon(glyph("fa-thumbtack"), XS).text_color(ACCENT))));
+        div().relative().flex_none().child(own(body)).child(marks.later(div().absolute().inset_0().child(own(over)))).into_any_element()
     }
 
     /// Where an icon stands in the row, as last laid out.
@@ -799,7 +804,8 @@ impl Play {
                 cx.notify();
             }))
             .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.grip_menu = Some(GripMenu { at: e.position, lit: None }); cx.notify() })));
-        let icons: Vec<AnyElement> = ids.iter().filter_map(|id| cx.part_if_any(self, window, |t, _, cx| { let groups = t.core.groups(); let g = groups.iter().find(|g| g.host.id == *id)?; Some(t.icon(g, cx)) })).collect();
+        let marks = marks::Marks::default();
+        let icons: Vec<AnyElement> = ids.iter().filter_map(|id| cx.part_if_any(self, window, |t, _, cx| { let groups = t.core.groups(); let g = groups.iter().find(|g| g.host.id == *id)?; Some(t.icon(g, &marks, cx)) })).collect();
         let raised = self.raised();
         let open: Vec<Id> = ids.into_iter().filter(|id| self.core.is_open(*id) || self.core.menu() == Some(*id)).collect();
         let popups = open.into_iter().filter_map(|id| cx.part_if_any(self, window, |t, _, cx| {
@@ -816,7 +822,7 @@ impl Play {
             .child(canvas(move |b, _, _| seen.set(b), |_, _, _, _| ()).absolute().inset_0())
             // Its badges stand out a little.
             .when(raised && size.width > px(0.), |d| d.child(self.lifts(6.)))
-            .child(own(grip)).children(icons).children(shelf);
+            .child(own(grip)).children(icons).child(marks.drawn()).children(shelf);
         let row = if raised { deferred(row).with_priority(1).into_any_element() } else { row.into_any_element() };
         Some((row, popups))
     }
