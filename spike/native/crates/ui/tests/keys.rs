@@ -179,7 +179,9 @@ fn the_keys_that_scroll(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("pageup home");
     cx.run_until_parked();
     assert_eq!(y(cx), 0.);
-    // In a box they are the box's.
+    // In a box they are the box's. Seen at its top first, as above.
+    cx.executor().advance_clock(std::time::Duration::from_millis(200));
+    cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx));
     click(cx, "list");
     click(cx, "field");
     cx.simulate_keystrokes("end");
