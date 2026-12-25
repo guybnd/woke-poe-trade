@@ -13,7 +13,7 @@ use woke_net::prices::units::Rates;
 use woke_net::prices::variable::is_variable;
 use woke_net::related::beasts::Recipe;
 use woke_net::related::made::can_make;
-use woke_net::related::tips::{Poe2Unique, Tips};
+use woke_net::related::tips::{GRANTS, Poe2Unique, Tips};
 use woke_net::related::unique::{Foul, MOST_EXPLICITS, MOST_IMPLICITS, foulborn, vestigial_of};
 use woke_net::related::{locale_cmp, uniques_on};
 use woke_panel::item_tip::implicits_of;
@@ -238,8 +238,11 @@ fn unique2_of(g: &Given, tips: &Tips, name: &str) -> Option<Unique> {
         if i > 0 && on.len() == 1 { covered.push(b.clone()) }
         let lines = |pick: fn(&Poe2Unique) -> &Vec<String>| of.map(|v| shown(pick(v)).collect::<Vec<String>>()).unwrap_or_default();
         let mut implicits: Vec<String> = lines(|v| &v.implicit).iter().map(|l| varies(l)).collect();
-        // On a base with no version of its own it has that base's own lines, if it had its first base's.
-        if i > 0 && on.is_empty() && first.as_ref().is_some_and(|f| *f == implicits) { implicits = implicits_of(&b) }
+        // On a base with no version of its own it has that base's own lines, if it had its first base's. A skill it grants itself stays.
+        if i > 0 && on.is_empty() && let Some(first) = &first {
+            let own: Vec<String> = implicits.iter().filter(|l| l.starts_with(GRANTS) && !first.contains(l)).cloned().collect();
+            if implicits.iter().filter(|l| !own.contains(l)).eq(first) { implicits = own.into_iter().chain(implicits_of(&b)).collect() }
+        }
         Variant { name: many.then(|| b.clone()), implicits, explicits: lines(|v| &v.explicit), base: b, priced: true, ..Variant::default() }
     }).collect();
     let all: Vec<Vec<String>> = variants.iter().map(|v| [&v.implicits[..], &v.explicits[..]].concat()).collect();

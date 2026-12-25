@@ -372,3 +372,100 @@ fn clicks_past_the_rules() {
     let b = d.on("remove", Edit::Mod(0, ModEdit::Remove));
     assert!(!b.item.fractured && b.item.mods.is_empty());
 }
+
+/// A fractured mod Craft's lists don't know, as a belt's "bonuses gained from right Equipped Ring", changed by hand.
+fn locked(poe2: bool) {
+    let mut d = Desk::new(poe2, Duration::from_secs(70));
+    let file = if poe2 { "poe2/FracturedFireResBody.txt" } else { "items/rare-body-fractured-fire-res.txt" };
+    let text = std::fs::read_to_string(public().join("../../testing/fixtures").join(file)).unwrap();
+    let text: Vec<&str> = text.lines().map(|l| if l.contains("Fire Resistance") { "18(15-20)% increased bonuses gained from right Equipped Ring (fractured)" } else { l }).collect();
+    d.copy(&text.join("\n"));
+    d.h.act(Do::Shown(true));
+    let was = d.until("read", |s| s.phase == Phase::Item).bench.clone().unwrap();
+    let at = was.item.mods.iter().position(|m| m.fractured).expect("the fractured mod");
+    let m = &was.item.mods[at];
+    assert!(was.item.fractured && m.data.is_none() && m.lines[0].contains("right Equipped Ring"));
+    let all = was.item.mods.len();
+    let undo = |d: &mut Desk| { let b = d.item("undo", Do::Step(-1)); assert!(b.item.fractured && b.item.mods.len() == all && b.item.mods[at].fractured && b.item.rarity == Rarity::Rare) };
+    // The mod stays, unlocked; its numbers; and off.
+    let b = d.on("unlock", Edit::Mod(at, ModEdit::Fracture));
+    assert!(!b.item.fractured && b.item.mods.len() == all && !b.item.mods[at].fractured);
+    undo(&mut d);
+    let b = d.on("best", Edit::Mod(at, ModEdit::Best));
+    assert!(b.item.fractured && b.item.mods[at].lines[0].starts_with("20(15-20)%"), "{:?}", b.item.mods[at].lines);
+    undo(&mut d);
+    let b = d.on("remove", Edit::Mod(at, ModEdit::Remove));
+    assert!(!b.item.fractured && b.item.mods.len() == all - 1 && b.steps[1].note == "Removed 18% increased bonuses gained from right Equipped Ring", "{}", b.steps[1].note);
+    undo(&mut d);
+    // White has no mods, by its button and by its rarity; Magic keeps the fractured one and one of the other side.
+    for to in [Do::White, Do::Rarity(Rarity::Normal)] {
+        let b = d.item("white", to);
+        assert!(b.item.rarity == Rarity::Normal && b.item.mods.is_empty() && !b.item.fractured);
+        undo(&mut d);
+    }
+    let b = d.item("magic", Do::Rarity(Rarity::Magic));
+    let sides = |g| b.item.mods.iter().filter(|m| m.side == g).map(|m| m.fractured).collect::<Vec<_>>();
+    assert_eq!((b.item.fractured, sides(Gen::Prefix), sides(Gen::Suffix)), (true, vec![false], vec![true]));
+    // White again from there: nothing left behind.
+    let b = d.item("white", Do::Rarity(Rarity::Normal));
+    assert!(b.item.mods.is_empty() && !b.item.fractured);
+    d.h.act(Do::Go(0));
+    d.until("at its start", |s| s.bench.as_ref().is_some_and(|b| b.at == 0));
+    if !poe2 {
+        // The game's Orb of Scouring leaves the fractured one, on a Magic item.
+        d.hand("scour in hand", Do::PickUp("scour".into()), |b| b.held);
+        let b = d.on("scour", Edit::Slam(None));
+        assert_eq!((b.item.rarity, b.item.fractured, b.item.mods.iter().map(|m| m.fractured).collect::<Vec<_>>()), (Rarity::Magic, true, vec![true]));
+    }
+}
+#[test]
+fn locked_poe1() { locked(false) }
+#[test]
+fn locked_poe2() { locked(true) }
+/// A fractured mod the lists do know comes off from its row there too.
+#[test]
+fn a_fractured_row_comes_off() {
+    for (poe2, file) in [(false, "items/rare-body-fractured-fire-res.txt"), (true, "poe2/FracturedFireResBody.txt")] {
+        let mut d = Desk::new(poe2, Duration::from_secs(70));
+        d.copy(&std::fs::read_to_string(public().join("../../testing/fixtures").join(file)).unwrap());
+        d.h.act(Do::Shown(true));
+        let b = d.until("read", |s| s.phase == Phase::Item).bench.clone().unwrap();
+        let at = b.item.mods.iter().position(|m| m.fractured).unwrap();
+        assert!(b.lists.iter().flat_map(|l| &l.rows).any(|r| r.of.on == Some(at) && r.removable));
+        let b = d.on("off", Edit::TakeOff(at));
+        assert!(!b.item.fractured && !b.item.mods.iter().any(|m| m.fractured));
+    }
+}
+/// What only a Rare can have: off on a Magic item, and one not revealed yet can be taken off.
+#[test]
+fn only_a_rares() {
+    use woke_craft::edits::{mod_step, rarity_step};
+    use woke_craft::item::{ItemMod, Mark, Marked};
+    let mut d = Desk::new(true, Duration::from_secs(70));
+    d.copy(&std::fs::read_to_string(public().join("../../testing/fixtures/poe2/FracturedFireResBody.txt")).unwrap());
+    d.h.act(Do::Shown(true));
+    let item = (*d.until("read", |s| s.phase == Phase::Item).bench.clone().unwrap().item).clone();
+    let plain: Vec<ItemMod> = item.mods.iter().filter(|m| m.side == Gen::Prefix).take(1).cloned().collect();
+    let magic = |mods: Vec<ItemMod>| rarity_step(&woke_craft::item::CraftItem { fractured: false, ..item.with(mods) }, Rarity::Magic).item.mods.clone();
+    let veiled = ItemMod { desecrated: true, unrevealed: true, ..ItemMod::new(Gen::Suffix) };
+    let bone = ItemMod { desecrated: true, ..item.mods.last().unwrap().clone() };
+    assert_eq!(magic([plain.clone(), vec![veiled.clone()]].concat()).len(), 1);
+    assert_eq!(magic([plain.clone(), vec![bone]].concat()).len(), 1);
+    let note = rarity_step(&item.with([plain.clone(), vec![veiled.clone()]].concat()), Rarity::Magic).note;
+    assert_eq!(note, "Made magic: the unrevealed suffix came off");
+    let step = mod_step(&item.with([plain.clone(), vec![veiled]].concat()), 1, &ModEdit::Remove, &mut || 0.5);
+    assert_eq!((step.item.mods.len(), step.note.as_str()), (1, "Removed the unrevealed suffix"));
+    // A mod that made room for two more takes the one past it along.
+    let mut giver = plain[0].clone();
+    giver.lines = vec!["+1 Suffix Modifier allowed".into()];
+    let last = item.mods.last().unwrap().clone();
+    let full = woke_craft::item::CraftItem { extra: woke_craft::item::room_in(&giver.lines), fractured: false, ..item.with(vec![giver, last.clone(), last.clone(), last.clone(), last]) };
+    let step = mod_step(&full, 0, &ModEdit::Remove, &mut || 0.5);
+    assert_eq!((step.item.mods.len(), step.item.extra), (3, None));
+    assert!(step.note.contains("no room for"), "{}", step.note);
+    // An Upgrading Forgemark goes, its mod stays; a Forgemark that is a mod itself goes.
+    let marked = |kind| Some(Marked { kind, grade: None, min_level: None, vial: None });
+    let up = magic(vec![ItemMod { mark: marked(Mark::Upgrade), ..plain[0].clone() }]);
+    assert!(up.len() == 1 && up[0].mark.is_none());
+    assert!(magic(vec![ItemMod { mark: marked(Mark::Forge), ..ItemMod::new(Gen::Prefix) }]).is_empty());
+}

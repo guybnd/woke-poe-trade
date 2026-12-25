@@ -235,6 +235,7 @@ struct Reader {
     sales: sales::Sales,
     poe2: poe2::Poe2,
     account_file: PathBuf,
+    /// One at a time says who is signed in, in memory, the file and to the windows.
     saving: Mutex<()>,
     /// Whether the windows were last told "signed in".
     told: AtomicBool,
@@ -283,15 +284,17 @@ impl Reader {
         write(&self.account_file, &text(&json!({ "account": name }))).map(|_| true)
     }
 
+    /// Signed out, here and in the file at once: between the two an answer
+    /// on its way (`is_in`) could still put its name back.
     fn nobody(&self) -> Result<(), String> {
         let _one = self.saving.lock().anyway();
+        self.stash.signed_out(self);
         write(&self.account_file, &text(&json!({ "account": null })))
     }
 
     /// A call was turned away: the login is over.
     fn login_lost(&self) {
         if self.site.live() && self.stash.account().is_some() {
-            self.stash.signed_out(self);
             let _ = self.nobody();
         }
     }
@@ -331,9 +334,9 @@ impl Reader {
             // No answer (offline, busy): what we knew.
             match reply.map(|r| read_account(r.status, &r.body)) {
                 Ok(Account::Out) if !self.login.is_good() => {
-                    self.stash.signed_out(self);
+                    let saved = self.nobody();
                     self.login.tell_again();
-                    self.nobody()?;
+                    saved?;
                 }
                 Ok(Account::In(name)) => {
                     if !self.is_in(&name, Some(before))? {
@@ -389,7 +392,6 @@ impl Reader {
         self.poe2.signed_out();
         self.set_signed_in(false);
         forget();
-        self.stash.signed_out(self);
         self.nobody()?;
         Ok(json!({ "signedIn": false, "account": null }))
     }
@@ -495,6 +497,12 @@ impl Reader {
             "poe2-stash-history" => match filled(&args["league"]) {
                 Some(league) => self.poe2.history(&league, &args["point"]).map(Out::Value),
                 None => value(Value::Null),
+            },
+            "poe2-stash-tabs" => match (filled(&args["league"]), self.account()) {
+                (Some(league), Some(account)) if args["out"].is_array() => self.poe2.pick_tabs(&league, &account, args).map(Out::Value),
+                (Some(_), None) if args["out"].is_array() => Err("sign in to pathofexile.com first".into()),
+                (Some(league), account) => value(self.poe2.tabs(&league, account.as_deref())),
+                _ => value(Value::Null),
             },
             "poe2-sync-exclusions" => {
                 let set = |keys: Vec<&'static str>| self.prefs.set(move |p| p.set_exclude(keys.iter().map(|k| (*k).into()).collect()));
@@ -811,7 +819,7 @@ impl Personal {
 /// (or, signing out, forgotten): `flush` waits for them. A read of the site,
 /// which can take minutes, saves whole files as it goes.
 pub fn saves(op: &str) -> bool {
-    const SAVES: [&str; 10] = [
+    const SAVES: [&str; 11] = [
         "personal-set",
         "experimental-set",
         "stash-sign-out",
@@ -822,11 +830,12 @@ pub fn saves(op: &str) -> bool {
         "poe2-stash-sync-set",
         "poe2-stash-sync-pause",
         "poe2-sync-exclusions",
+        "poe2-stash-tabs",
     ];
     SAVES.contains(&op)
 }
 
-const OPS: [&str; 18] = [
+const OPS: [&str; 19] = [
     "stash-auth-status",
     "stash-sign-in",
     "stash-sign-out",
@@ -845,4 +854,5 @@ const OPS: [&str; 18] = [
     "poe2-stash-sync-set",
     "poe2-sync-exclusions",
     "poe2-stash-sync-pause",
+    "poe2-stash-tabs",
 ];

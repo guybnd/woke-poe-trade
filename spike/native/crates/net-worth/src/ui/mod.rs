@@ -14,6 +14,7 @@ mod run_row;
 mod run_summary;
 mod runs;
 pub mod sold;
+mod tabs_two;
 mod two;
 mod up;
 
@@ -205,7 +206,7 @@ fn refresh(ui: &Ui, off: bool, says: Option<String>, label: impl Into<SharedStri
 
 impl Body for NetWorthWindow {
     const KIND: &'static str = KIND;
-    fn spec(poe2: bool) -> Spec { Spec { title: "Net worth", picture: Some("/images/divine.png"), width: if poe2 { 640. } else { 704. }, tall: Tall::Fits(0.85), least: (480., 260.) } }
+    fn spec(poe2: bool) -> Spec { Spec { title: "Net worth", picture: Some(if poe2 { "/images/poe2/divine.png" } else { "/images/divine.png" }), width: 704., tall: Tall::Fits(0.85), least: (480., 260.) } }
     fn first(_: bool) -> Value { json!({ "wmFlags": ["invisible-on-blur"], "wmTitle": "Net worth", "anchor": { "pos": "tl", "x": 10, "y": 12 }, "hotkey": null, "dockIcon": true }) }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let Some(ui) = self.ui(cx) else { return Head::default() };
@@ -224,6 +225,7 @@ impl Body for NetWorthWindow {
                 let cools = st.and_then(|x| x.next_sync_at).is_some_and(|n| n > ui.now);
                 let says = if cools { "Sync now waits 15 minutes after the last sync, to go easy on the trade site" } else { "Read your public tabs from the trade site now" };
                 all.push(refresh(&ui, busy || cools || asks || s.league.is_empty(), Some(says.into()), st.map_or("Sync now".into(), |x| x.button(ui.now)), || Do::ReadStash));
+                if s.sync.as_ref().is_some_and(|x| x.can_pick()) { all.push(icon_button("choose-tabs", '\u{f5fd}', "Choose which tabs count").on_click(ui.click(|v, _, _| v.two.tabs.toggle())).into_any_element()) }
             }
             View::Listed => all.push(refresh(&ui, busy || asks || s.league.is_empty(), Some("Read your Faustus listings: one trade search".into()), "Refresh", || Do::ReadListed)),
             _ => {
@@ -273,13 +275,14 @@ impl Body for NetWorthWindow {
     }
     fn back_out(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.edit.is_some() { self.edited(false, cx); return true }
+        if self.two.tabs.shut() { cx.notify(); return true }
         if self.state().is_some_and(|s| View::of(&s) == View::Runs) && self.runs_back(cx) { return true }
         if let Some(s) = self.state() && s.picker.is_some() && !s.needs_pick { self.feature.act(Do::Tabs(PickDo::Shut)); return true }
         false
     }
     fn key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(s) = self.state() else { return false };
-        if picking(&s) && !s.poe2 { return false }
+        if picking(&s) && !s.poe2 || s.poe2 && self.two.tabs.shown(&s) && View::of(&s) != View::Sales { return false }
         match View::of(&s) {
             View::Holdings => {
                 if let Some(by) = time_key(e, w).filter(|_| !s.poe2) {
@@ -325,6 +328,7 @@ impl NetWorthWindow {
             View::Sales if asks => one(parts::sign_in(ui, "Sign in to pathofexile.com to see your sales.")),
             View::Listed if asks => one(parts::sign_in(ui, "Sign in to pathofexile.com to see your Faustus listings.")),
             View::Sales => sold::draw(self, ui, w, cx),
+            _ if s.poe2 && self.two.tabs.shown(s) => tabs_two::draw(self, ui, w, cx),
             View::Listed => up::draw(self, ui, w, cx),
             _ if s.poe2 => { self.hold.settle(); two::draw(self, ui, w, cx) }
             View::Runs if s.worth.is_some() => runs::draw(self, ui, w, cx),
@@ -350,8 +354,10 @@ impl Render for NetWorthWindow {
         let mut page = self.page(&ui, v, w, cx);
         // Over the foot, which is the last of any page with more than one thing on it.
         if ui.poe2 && !ui.s.league.is_empty() {
-            let at = if page.len() > 1 { page.len() - 1 } else { page.len() };
-            page.splice(at..at, two::turn_on(&ui, &ui.s).into_iter().chain([allowance::draw(self, w, cx)]));
+            // The meter and the foot stand at the window's bottom, however little is above them.
+            let foot = (page.len() > 1).then(|| page.pop()).flatten();
+            if foot.is_none() { page.push(div().flex_1().into_any_element()) }
+            page.extend(two::turn_on(&ui, &ui.s).into_iter().chain([allowance::draw(self, w, cx)]).chain(foot));
         }
         root.children(head).children(banner).children(page).children(follow(&ui, self.held))
     }

@@ -2,6 +2,7 @@
 //! goldens' own rows.
 use woke_price as price;
 mod saved;
+mod as_today;
 
 use price::*;
 use price::look::kind::{self, Section};
@@ -45,7 +46,7 @@ fn parts_mine(parts: &[(String, Part)]) -> Vec<Value> {
     }])).collect()
 }
 
-struct Tally { rows: usize, lists: usize, skipped: usize, wrong: BTreeMap<String, (usize, Vec<String>)> }
+struct Tally { rows: usize, lists: usize, kept: usize, skipped: usize, wrong: BTreeMap<String, (usize, Vec<String>)> }
 impl Tally {
     fn check(&mut self, what: &str, at: &str, mine: Value, today: Value) {
         if mine == today { return }
@@ -120,6 +121,9 @@ fn cell(c: &tiles::Cell) -> Value {
 
 fn list(t: &mut Tally, at: &str, data: &GameData, item: &woke_core::ParsedItem, stats: &[FilterOrGroup], g: &Value) {
     t.lists += 1;
+    let (folded, kept) = as_today::fold_ticked(data, item, stats, &Shown::default());
+    t.kept += kept;
+    let stats = &folded[..];
     let l = order::layout(data, item, stats, &Shown::default());
     t.check("hidden count", at, json!(l.hidden), if g["hidden"].is_null() { json!(0) } else { g["hidden"].clone() });
     let mine: Vec<String> = l.lines.iter().map(|x| match x {
@@ -161,7 +165,7 @@ fn list(t: &mut Tally, at: &str, data: &GameData, item: &woke_core::ParsedItem, 
 fn compare(game: Game, name: &str) {
     let native = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().find(|p| p.join("goldens").is_dir()).expect("spike folder").to_path_buf();
     let data = GameData::load(&native.join("../../renderer/public"), game).expect("game data");
-    let mut t = Tally { rows: 0, lists: 0, skipped: 0, wrong: BTreeMap::new() };
+    let mut t = Tally { rows: 0, lists: 0, kept: 0, skipped: 0, wrong: BTreeMap::new() };
     for g in saved::lines(&native.join(format!("goldens/price/{name}.ndjson.gz"))) {
         let Some(panels) = g["panels"].as_object() else { continue };
         let item = saved::read(&data, &g);
@@ -188,6 +192,7 @@ fn compare(game: Game, name: &str) {
     }
     assert!(t.wrong.is_empty(), "{name} differs from today's app");
     assert!(t.lists > 100 && t.skipped == 0, "too few lists compared");
+    println!("{name}: {} ticked lines today's app folds away", t.kept);
 }
 
 #[test]

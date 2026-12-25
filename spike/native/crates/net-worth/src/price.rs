@@ -3,6 +3,7 @@
 //! unidentified unique whose worth is a hidden roll takes what another window
 //! looked up for it, or none. Ported from net-worth/prices.ts.
 use crate::item::{Item, Uniques};
+use crate::listed::Version;
 use crate::kinds::{gift_level, mod_variant, of as kind_of, only_by_mod, plain};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -124,6 +125,8 @@ pub struct Prices<'a> {
     unid: &'a dyn Fn(&str) -> Option<f64>,
     known: HashMap<String, Option<Arc<Priced>>>,
 }
+/// PoE 2's base of it, which its runemastered kind says in the type line only.
+fn own_base(i: &Item) -> &str { if i.base_type.is_empty() || is_runic_base(&i.type_line) { &i.type_line } else { &i.base_type } }
 impl<'a> Prices<'a> {
     /// `unid`: what an unidentified unique was looked up to sell for.
     pub fn new(book: &'a PriceBook, uniques: &'a Uniques, saved: &'a Saved, unid: &'a dyn Fn(&str) -> Option<f64>) -> Prices<'a> {
@@ -199,6 +202,14 @@ impl<'a> Prices<'a> {
         Some(self.price(any, Category::Other, Some(("ITEM", line, any.row.variant.as_deref()))))
     }
 
+    /// Whether a unique's price is its own, by its base. PoE 1's names have links and mods beside that.
+    /// `sockets`: poe.ninja's prices don't tell them apart, and buyers pay a lot for a second or third.
+    pub fn version(&self, i: &Item, sockets: usize) -> Version {
+        if !self.poe2 || !i.is_unique() { return Version::Any }
+        let rows = self.rows.variants("UNIQUE", i.unique_name());
+        let base = own_base(i);
+        if rows.is_empty() || rows.iter().any(|r| variant(r) == base || variant(r) == "Relic") { if sockets > 1 { Version::Sockets } else { Version::Own } } else { Version::Plain }
+    }
     fn unique(&self, i: &Item) -> Option<Priced> {
         let name = i.unique_name();
         if !self.poe2 {
@@ -216,7 +227,9 @@ impl<'a> Prices<'a> {
             }
         }
         let rows = self.rows.variants("UNIQUE", name);
-        let exact = self.rows.find("UNIQUE", name, None);
+        // PoE 2's rows are a base each.
+        let base = own_base(i);
+        let exact = self.rows.find("UNIQUE", name, None).or_else(|| if self.poe2 { self.rows.find("UNIQUE", name, Some(base)) } else { None });
         let runic = || is_runic_base(&i.type_line).then(|| rows.iter().find(|r| variant(r) == i.type_line)).flatten();
         let plain = exact.as_ref().or_else(runic).or_else(|| cheapest(own_bases(rows.iter().filter(|r| links_of(r) == 0.).collect()).into_iter()));
         let links = i.links.unwrap_or(0.);

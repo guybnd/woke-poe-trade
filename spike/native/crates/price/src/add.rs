@@ -310,7 +310,9 @@ impl Index {
         let e = self.entry(hit);
         let groups = groups_of(filters);
         let not = groups.iter().any(|g| g.id == group && g.kind == AddedGroupType::Not);
-        let least = hit.rune.as_ref().and_then(|r| r.value).or((e.of == LEGACY).then_some(1.)).filter(|_| !not);
+        // Without a number "# Empty Prefix Modifiers" would be any item at all.
+        let one = e.of == LEGACY || (hit.kind == Pseudo && e.stat_ref.starts_with("# Empty "));
+        let least = hit.rune.as_ref().and_then(|r| r.value).or(one.then_some(1.)).filter(|_| !not);
         let there = filters.added_mods.iter().position(|m| m.stat_ref == e.stat_ref && m.kind == hit.kind && home(m, &groups) == group);
         if let Some(i) = there {
             let m = &mut filters.added_mods[i];
@@ -321,7 +323,7 @@ impl Index {
         let trade_id = self.ids_for(data, item, gear, e, hit.kind);
         // The first group is the one a mod with no group sits in.
         let group = if group == groups[0].id { 0 } else { group };
-        filters.added_mods.push(AddedMod { stat_ref: e.stat_ref.clone(), group, weight: None, kind: hit.kind, trade_id, option: e.option, min: least, max: None, disabled: false });
+        filters.added_mods.push(AddedMod { stat_ref: e.stat_ref.clone(), group, weight: None, kind: hit.kind, trade_id, option: e.option, min: least, max: None, disabled: false, before_not: None });
         filters.added_mods.len() - 1
     }
 
@@ -393,6 +395,36 @@ pub fn remove_group(f: &mut ItemFilters, id: u32) {
     if id == groups[0].id { return }
     f.added_mods.retain(|m| home(m, &groups) != id);
     f.added_groups.retain(|g| g.id != id);
+}
+/// Into another group. In a Not its numbers go, as with an item's own mod: "items without it",
+/// not "without a good roll of it". They are back with it.
+pub fn move_to(f: &mut ItemFilters, at: usize, group: u32) {
+    let groups = real(f).clone();
+    let is_not = |id: u32| groups.iter().any(|g| g.id == id && g.kind == AddedGroupType::Not);
+    let Some(m) = f.added_mods.get_mut(at).filter(|_| groups.iter().any(|g| g.id == group)) else { return };
+    let from = home(m, &groups);
+    if from == group { return }
+    m.group = group;
+    if is_not(group) && !is_not(from) {
+        m.before_not = Some(BeforeNot { group: from, min: m.min.take(), max: m.max.take() });
+    } else if is_not(from) && !is_not(group) {
+        if let Some(was) = m.before_not.take().filter(|_| m.min.is_none() && m.max.is_none()) { (m.min, m.max) = (was.min, was.max) }
+        // The Not made for it goes with it.
+        if from != groups[0].id && !f.added_mods.iter().any(|m| home(m, &groups) == from) { remove_group(f, from) }
+    }
+}
+/// "Leave it out", and back to where it was.
+pub fn toggle_not(f: &mut ItemFilters, at: usize) {
+    let groups = real(f).clone();
+    let Some(m) = f.added_mods.get_mut(at) else { return };
+    m.disabled = false;
+    let from = home(m, &groups);
+    let left_out = groups.iter().any(|g| g.id == from && g.kind == AddedGroupType::Not);
+    let was = m.before_not.as_ref().map(|b| b.group);
+    let fits = |g: &&AddedGroup| (g.kind == AddedGroupType::Not) != left_out;
+    let to = groups.iter().find(|g| Some(g.id) == was && fits(g)).or_else(|| groups.iter().find(fits)).map(|g| g.id);
+    let to = to.unwrap_or_else(|| { let id = add_group(f); if !left_out { set_type(f, id, AddedGroupType::Not) } id });
+    move_to(f, at, to);
 }
 pub fn set_type(f: &mut ItemFilters, id: u32, to: AddedGroupType) {
     let range = |t| (t == AddedGroupType::Count, is_weighted(t));

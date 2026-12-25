@@ -202,7 +202,12 @@ pub struct AddedMod {
     pub min: Option<f64>,
     pub max: Option<f64>,
     pub disabled: bool,
+    /// While it is left out.
+    pub before_not: Option<BeforeNot>,
 }
+/// Where an added mod was before it went into a Not, and its numbers.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BeforeNot { pub group: u32, pub min: Option<f64>, pub max: Option<f64> }
 #[derive(Debug, Clone, PartialEq)]
 pub struct TemplateNotMod { pub stat_ref: String, pub trade_id: Vec<String> }
 
@@ -298,6 +303,8 @@ pub struct StatFilter {
     pub not: bool,
     /// A local mod already counted in a property total.
     pub in_total: bool,
+    /// Taken out of a pseudo total by opening it.
+    pub opened: bool,
     pub frac_lead: bool,
     pub map_mod: bool,
     pub map_line: bool,
@@ -327,7 +334,7 @@ impl StatFilter {
         StatFilter {
             id: RowId::default(), trade_id, stat_ref: stat_ref.into(), text: text.into(), tag, disabled: false,
             roll: None, option: None, sources: Vec::new(), hidden: None, not: false,
-            in_total: false, frac_lead: false, map_mod: false, map_line: false, valdo_void: false, map_kind: None,
+            in_total: false, opened: false, frac_lead: false, map_mod: false, map_line: false, valdo_void: false, map_kind: None,
             map_extra: false, room_strip: false, any_of: None, oils: Vec::new(), mercenary: None,
             reminder_text: None, origin: None, fold: None, tip: None, item_tip: None,
             cluster_spot: None, cluster_ring: None, families: Vec::new(),
@@ -336,6 +343,8 @@ impl StatFilter {
 }
 
 impl FilterOrGroup {
+    /// Whether the site hears of it: a mod shown by opening its total isn't in the search until it's ticked.
+    pub fn is_sent(&self) -> bool { !(self.head().opened && self.head().disabled) }
     /// The row, or every row in the group.
     pub fn rows(&self) -> &[StatFilter] {
         match self { FilterOrGroup::Row(r) => std::slice::from_ref(r), FilterOrGroup::Group(g) => &g.stats }

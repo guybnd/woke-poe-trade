@@ -290,7 +290,7 @@ impl Priced {
         };
         let ladder = div().placed("ladder").flex().flex_none().gap(px(2.)).w(px(LADDER)).children((1..=5u8).map(|k| mini(k, cat, f))).tooltip_show_delay(std::time::Duration::ZERO).tooltip({
             let (page, rows, filter, s) = (self.facts.clone(), self.rows.clone(), self.p.filter.clone(), s.clone());
-            move |_, cx| cx.new(|_| Ladder { page: page.clone(), rows: rows.clone(), filter: filter.clone(), s: s.clone() }).into()
+            move |_, cx| { gpui::tooltip_is(gpui::TipKind::Under); cx.new(|_| Ladder { page: page.clone(), rows: rows.clone(), filter: filter.clone(), s: s.clone() }).into() }
         });
         let set = { let filter = self.p.filter.clone(); on(move |m: Mode, _, cx: &mut App| filter.update(cx, |f, cx| f.edit_currency(cx, |c| edit::set_mode(c, cat, m)))) };
         let lit = look_set || custom || self.panel.is_some_and(|p| p.0 == cat);

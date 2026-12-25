@@ -112,7 +112,8 @@ pub fn act(id: &str) -> Option<u32> { act_id(id) }
 
 // PoE 2's areas by its own table, or by the shape of an id it doesn't know.
 fn claimable(id: &str) -> bool { has(id, "maphideout") && id.to_ascii_lowercase().starts_with("maphideout") && has(id, "_claimable") && id.to_ascii_lowercase().ends_with("_claimable") }
-fn side(id: &str) -> bool {
+/// PoE 2: reached from inside a map, and back to the same one.
+pub fn side(id: &str) -> bool {
     id.starts_with("Abyss_Depths") || id.starts_with("Abyss_Boss") || id == "Delirium_HungerBoss"
         || id.strip_prefix("ExpeditionSubArea_").is_some_and(|r| !r.starts_with("Kalguur_Act") && !(r.ends_with("Boss") && r.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')))
 }

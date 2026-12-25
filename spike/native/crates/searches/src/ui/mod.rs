@@ -127,7 +127,7 @@ impl SearchesWindow {
                 .children((s.saved.view != View::All).then(|| small("show-all").child(icon('\u{f03a}', XS)).child("Show all").on_click(cx.listener(|this, _, _, cx| this.view(View::All, cx)))))
         }
         let feature = self.feature.clone();
-        room.child(item_picture("/images/exa.png", 24.))
+        room.child(woke_ui::widgets::picture(woke_ui::parts::price::coin_file("ex", s.poe2), 24.))
             .child(div().placed("no-searches").child("No saved searches").tooltip(tip("Save one with the bookmark next to Trade in price check, or paste a trade link in Settings.")))
             .child(div().id("how").flex().items_center().gap(px(5.)).text_size(XS).text_color(FAINT).child(outline_icon('\u{f02e}', XS)).child("in price check").child(icon('\u{f30b}', XS)).child("a folder here").tooltip(tip("The bookmark next to Trade in price check saves its search into a folder here")))
             .child(small("paste-link").child(icon('\u{f0ea}', XS)).child("Paste a trade link").tooltip(tip("Paste a pathofexile.com/trade search link in Settings › Trade searches")).on_click(move |_, _, _| feature.act(Do::Settings)))
@@ -214,7 +214,7 @@ impl Host for SearchesWindow {
 
 impl Body for SearchesWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Trade searches", picture: Some("/images/exa.png"), width: 608., tall: Tall::Fits(0.7), least: (420., 220.) } }
+    fn spec(poe2: bool) -> Spec { Spec { title: "Trade searches", picture: Some(if poe2 { "/images/poe2/exa.png" } else { "/images/exa.png" }), width: 608., tall: Tall::Fits(0.7), least: (420., 220.) } }
     fn first(_: bool) -> Value { json!({ "wmTitle": "Trade searches", "anchor": { "pos": "tl", "x": 10, "y": 12 }, "enableHotkeys": true, "entries": [] }) }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         let sort = self.state().map(|s| s.saved.sort).unwrap_or_default();

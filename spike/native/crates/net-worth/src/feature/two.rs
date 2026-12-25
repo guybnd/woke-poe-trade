@@ -21,7 +21,7 @@ impl NetWorth {
             f.two.asked_points = true;
             self.points_of_two(key, Value::Null, cx);
         } else if let (Some(at), Some(points), Some(rows), None, true) = (done, &f.two.points, &f.two.rows, f.two.adding, priced) && !points.iter().any(|p| p.at == at) {
-            let scope = f.two.sync.as_ref().and_then(|s| s.status.scope());
+            let scope = f.two.sync.as_ref().and_then(|s| s.scope());
             let p = poe2::Point::of(at, rows, divine, scope, exalt).since(points);
             f.two.adding = Some(at);
             self.points_of_two(key, serde_json::to_value(p).unwrap_or_default(), cx);
@@ -33,8 +33,8 @@ impl NetWorth {
         let looked = self.looked_at();
         let Some(two) = self.full().map(|f| &mut f.two) else { return };
         let (true, Some(rows), Some(points)) = (looked, &two.rows, &two.points) else { two.against = None; return };
-        let (day, st) = (woke_clock::day_start(now), two.sync.as_ref().map(|s| &s.status));
-        let (scope, read_at) = (st.and_then(|s| s.scope()), st.and_then(|s| s.read_at));
+        let (day, sync) = (woke_clock::day_start(now), two.sync.as_ref());
+        let (scope, read_at) = (sync.and_then(|s| s.scope()), sync.and_then(|s| s.status.read_at));
         if !two.against.as_ref().is_some_and(|a| a.is_of(rows, points, &scope, read_at, day)) { two.against = Some(Arc::new(Against::of(rows, points, scope, read_at, day))) }
     }
     /// What moving prices did to what you held, over the hours' windows: a move
@@ -112,9 +112,10 @@ impl NetWorth {
         if sync.league != *league { return }
         self.two_off = false;
         let Some(f) = self.open(cx) else { return };
-        let sync = match &f.two.sync { Some(was) => sync.over(&was.items), None => sync };
+        let sync = match &f.two.sync { Some(was) => sync.over(&was.items).over_left(&was.left), None => sync };
         if !f.two.of.as_ref().is_some_and(|o| Arc::ptr_eq(&o.items, &sync.items)) { (f.two.rows, f.two.of) = (None, None) }
-        let read = poe2::listed(&sync);
+        // What you have up stays as it was until you picked: some of it may not count.
+        let read = poe2::listed(&sync).filter(|_| !sync.needs_pick());
         if let Some(f) = self.full() { (f.two.heard, f.two.again) = (true, None); (f.two.on, f.two.sync, f.two.adding, f.two.asked_points) = (Some(true), Some(sync), None, f.two.points.is_some()) }
         // What has a price is up for sale, first seen by the first sync that had it.
         if let Some((at, listings)) = read { self.merge(&league, listed::Read { at, listings, more: false }, cx) }
@@ -125,6 +126,25 @@ impl NetWorth {
             Ok(_) if on => { me.ask_two(false, cx); me.kinds_of_two(None, cx) }
             Ok(_) => me.heard_two(json!({ "off": true }), cx),
             Err(e) => me.tell(&format!("Couldn't change that: {e}"), None, cx),
+        });
+    }
+    /// Which tabs count from now on, in the sums and in Listed. `says`: a note, which can take it back.
+    pub(super) fn pick_two(&mut self, to: poe2::Choice, says: Option<String>, cx: &mut Cx<Self>) {
+        let key = self.whose(cx);
+        let Some(sync) = self.full().and_then(|f| f.two.sync.as_mut()).filter(|s| s.can_pick()) else { return };
+        // At once, so that another click goes on from this one.
+        let was = sync.choice.replace(Some(to.clone())).flatten();
+        // What counts is on its way.
+        if was.is_none() && let Some(f) = self.full() { f.two.heard = false }
+        let args = json!({ "league": *key.1, "out": to.out, "known": to.known });
+        cx.ask_later(Lane::Files, "poe2-stash-tabs", args, move |said, me, cx| {
+            if me.whose(cx) != key { return }
+            match said {
+                Ok(_) => if let Some(t) = says { me.tell(&t, was.map(|w| Do::CountTabs(w, None)), cx) },
+                Err(e) => { if let Some(s) = me.full().and_then(|f| f.two.sync.as_mut()) { s.choice = Some(was) } me.tell(&format!("Couldn't change that: {e}"), None, cx) }
+            }
+            me.ask_two(false, cx);
+            me.show(cx);
         });
     }
     /// The kinds a sync leaves out. `set`: from now on, and out of what is shown at once.
@@ -144,6 +164,6 @@ impl NetWorth {
     /// With nothing looking, only how the sync goes is kept.
     fn light(&mut self, _cx: &mut Cx<Self>) {
         if self.looked_at() { return }
-        if let Some(f) = self.full() && f.two.adding.is_none() && !f.two.owes_point() { (f.two.rows, f.two.of, f.two.heard) = (None, None, false); if let Some(s) = &mut f.two.sync { s.items = Arc::default() } }
+        if let Some(f) = self.full() && f.two.adding.is_none() && !f.two.owes_point() { (f.two.rows, f.two.of, f.two.heard) = (None, None, false); f.two.left = None; if let Some(s) = &mut f.two.sync { (s.items, s.left) = (Arc::default(), Arc::default()) } }
     }
 }

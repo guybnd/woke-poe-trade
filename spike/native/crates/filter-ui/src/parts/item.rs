@@ -8,6 +8,7 @@ use woke_loot::cats::Kind;
 use woke_loot::rows::Row;
 use woke_panel::item_tip::words_tip;
 use crate::look::*;
+use woke_ui::parts::item::{self, Is, Named};
 use woke_ui::widgets::item_picture;
 
 /// The tooltip of a named item, for `.tooltip(...)` on anything that names one.
@@ -15,6 +16,13 @@ use woke_ui::widgets::item_picture;
 pub fn name_tip(filter: &Entity<Filter>, name: impl Into<SharedString>, frame: &'static str, note: Option<String>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let (filter, name) = (filter.clone(), name.into());
     move |w, cx| {
+        let (is, kind) = match frame { "unique" => (Is::Unique, Some("UniqueArmour")), "gem" => (Is::Gem, Some("SkillGem")), _ => (Is::Item, None) };
+        // A note with its price in it says it once.
+        let priced = note.as_ref().is_some_and(|n| FROM.iter().any(|f| n.starts_with(f)));
+        if item::is(is, &name) || item::is(Is::Card, &name) {
+            let of = Named { note: note.clone().map(Into::into), unpriced: priced, ..Named::new(name.clone()).kind(kind) };
+            if let Some(tip) = item::tooltip(&of, w, cx) { return tip }
+        }
         let f = filter.read(cx);
         let (poe2, texts) = (f.poe2(), f.texts.clone());
         let mut parts = vec![];
@@ -31,11 +39,13 @@ pub fn name_tip(filter: &Entity<Filter>, name: impl Into<SharedString>, frame: &
 pub fn frame_of(r: &Row) -> &'static str {
     match r.cat.kind() { Kind::Uniques => "unique", Kind::Gems => "gem", Kind::Cards | Kind::Maps | Kind::Jewels | Kind::Flasks => "normal", _ => "currency" }
 }
+/// Where a price in a note comes from: yours, a guess, or the site.
+const FROM: [&str; 3] = ["Your price", "A guess", "poe.ninja"];
 /// Its price with where that comes from, as the tooltip's last line.
 pub fn price_note(f: &Filter, r: &Row) -> Option<String> { price_note_in(&f.rates(), r) }
 pub fn price_note_in(rates: &Rates, r: &Row) -> Option<String> {
     if r.kind == "gold" || r.none || r.chaos <= 0. { return None }
-    let from = if r.own { "Your price" } else if r.est { "A guess" } else { "poe.ninja" };
+    let from = FROM[if r.own { 0 } else if r.est { 1 } else { 2 }];
     Some(format!("{from}: {}", rates.text(r.chaos, Some(&r.name))))
 }
 pub fn picture(filter: &Filter, name: &str, size: f32) -> AnyElement {

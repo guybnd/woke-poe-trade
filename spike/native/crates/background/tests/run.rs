@@ -13,7 +13,7 @@ const HIDEOUT: &str = r#"2026/12/20 17:00:00 1 abc [DEBUG Client 1] Generating l
 const ME: &str = "<title>View Profile - Path of Exile - exile0#1000</title>";
 
 type Answer = Box<dyn Fn(&Request) -> Response + Send + Sync>;
-type Hook = Box<dyn Fn(&str, &Value) + Send + Sync>;
+type Hook = Arc<dyn Fn(&str, &Value) + Send + Sync>;
 
 /// The site, the login, the time and the windows.
 struct World {
@@ -64,7 +64,9 @@ impl Clock for World {
 struct Heard(Arc<World>);
 impl Events for Heard {
     fn send(&self, name: &str, payload: Value) {
-        if let Some(h) = &*self.0.hook.lock().unwrap() {
+        // Let go of first: what it does may say something too.
+        let hook = self.0.hook.lock().unwrap().clone();
+        if let Some(h) = hook {
             h(name, &payload);
         }
     }
@@ -172,7 +174,7 @@ fn the_one_before_goes_quiet_when_a_game_starts() {
     let w = Arc::new(World::new(|_| reply(200, &[], r#"{"result":[]}"#)));
     let heard = Arc::new(Mutex::new(0));
     let count = heard.clone();
-    *w.hook.lock().unwrap() = Some(Box::new(move |name, _| *count.lock().unwrap() += usize::from(name.ends_with("::game-log"))));
+    *w.hook.lock().unwrap() = Some(Arc::new(move |name, _| *count.lock().unwrap() += usize::from(name.ends_with("::game-log"))));
     let log = dir.join("Client.txt");
     let (old, new) = (app(&dir, Game::Poe1, &w), app(&dir, Game::Poe2, &w));
     for a in [&old, &new] {
@@ -258,6 +260,43 @@ fn a_late_answer_does_not_sign_you_in_again() {
     }
 }
 
+/// The same without luck: the sign-out comes while the answer is being taken
+/// in, and has to wait for the end of that, or its half would be undone.
+#[test]
+fn a_sign_out_waits_for_an_answer_being_taken_in() {
+    for game in GAMES {
+        for (op, args) in [("stash-auth-status", json!({ "verify": true })), ("stash-tab-list", Value::Null)] {
+            let dir = folder("between", game);
+            put(&dir, "apt-data/woke-app.json", r#"{"stashReader":true,"stashReaderChosen":true,"stashSignedIn":true}"#);
+            let w = Arc::new(World::new(|_| reply(200, &[], ME)));
+            let app = app(&dir, game, &w);
+            ask(&app, "stash-reader-config", json!({ "league": "Standard" }));
+            app.login_now(LoginNow::Kept);
+            let (to, out) = (Arc::downgrade(&app), Arc::new(Mutex::new(None)));
+            let (going, (tell, told)) = (out.clone(), channel());
+            let (told, between) = (Mutex::new(told), Arc::new(Mutex::new(vec![])));
+            let seen = between.clone();
+            *w.hook.lock().unwrap() = Some(Arc::new(move |_, p| {
+                if p["topic"] != "stash-reader" { return }
+                if p["data"]["account"].is_null() { return tell.send(()).unwrap_or(()) }
+                let app = to.upgrade().unwrap();
+                *going.lock().unwrap() = Some(std::thread::spawn(move || ask(&app, "stash-sign-out", Value::Null)));
+                // The windows hear nothing of it before this is over.
+                seen.lock().unwrap().push(told.lock().unwrap().recv_timeout(Duration::from_millis(300)).is_ok());
+            }));
+            ask(&app, op, args);
+            out.lock().unwrap().take().expect("the name was told").join().unwrap();
+            *w.hook.lock().unwrap() = None;
+            assert_eq!(*between.lock().unwrap(), [false], "{op}: it came in between");
+            assert_eq!(ask(&app, "stash-auth-status", Value::Null)["signedIn"], false, "{op}");
+            assert_eq!(ask(&app, "stash-reader-status", Value::Null)["account"], Value::Null, "{op}");
+            assert_eq!(ask(&app, "stash-reader-status", Value::Null)["error"]["kind"], "signed-out", "{op}");
+            assert_eq!(read(&dir, "woke-personal/account.json")["account"], Value::Null, "{op}");
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+}
+
 /// Who hears "signed in" can ask who it is.
 #[test]
 fn the_name_is_there_when_the_login_is_told() {
@@ -269,7 +308,7 @@ fn the_name_is_there_when_the_login_is_told() {
         let to = Arc::downgrade(&app);
         let seen = Arc::new(Mutex::new(vec![]));
         let said = seen.clone();
-        *w.hook.lock().unwrap() = Some(Box::new(move |_, p| {
+        *w.hook.lock().unwrap() = Some(Arc::new(move |_, p| {
             if p["topic"] == "personal" && p["data"]["signedIn"] == true {
                 let app = to.upgrade().unwrap();
                 said.lock().unwrap().push(std::thread::spawn(move || ask(&app, "stash-auth-status", Value::Null)).join().unwrap());
@@ -297,6 +336,33 @@ fn a_poe2_stash_file_without_its_time_is_no_end_of_the_app() {
         assert!(read(&dir, &format!("{own}/poe2-stash/Standard.json"))["readAt"].is_number());
         let _ = std::fs::remove_dir_all(dir);
     }
+}
+
+/// Your pick of tabs is each account's own, and told with the stash; what was read stays in it.
+#[test]
+fn the_tabs_picked_are_told_with_the_poe2_stash() {
+    let dir = folder("tabs", Game::Poe2);
+    signed_in(&dir);
+    let items = json!([{ "id": "a", "category": "currency", "tab": "~b/o 14 exalted" }, { "id": "b", "category": "currency", "tab": "Shop" }]);
+    put(&dir, "woke-personal-poe2/poe2-stash/Standard.json", &json!({ "version": 1, "league": "Standard", "account": "exile0#1000", "items": items, "readAt": 1 }).to_string());
+    let w = Arc::new(World::new(|_| reply(200, &[], "{}")));
+    let choice = json!({ "out": ["~b/o 14 exalted"], "known": ["~b/o 14 exalted", "Shop"] });
+    {
+        let app = app(&dir, Game::Poe2, &w);
+        let stash = ask(&app, "poe2-stash", json!({ "league": "Standard" }));
+        assert_eq!((&stash["tabChoice"], stash.as_object().unwrap().contains_key("tabChoice")), (&Value::Null, true));
+        let mut args = choice.clone();
+        args["league"] = "Standard".into();
+        assert_eq!(ask(&app, "poe2-stash-tabs", args), choice);
+        assert_eq!(ask(&app, "poe2-stash-tabs", json!({ "league": "Hardcore" })), Value::Null);
+    }
+    // Kept over a restart.
+    let stash = ask(&app(&dir, Game::Poe2, &w), "poe2-stash", json!({ "league": "Standard" }));
+    assert_eq!((&stash["tabChoice"], &stash["items"]), (&choice, &items));
+    put(&dir, "woke-personal/account.json", r#"{"account":"other#1"}"#);
+    assert_eq!(ask(&app(&dir, Game::Poe2, &w), "poe2-stash-tabs", json!({ "league": "Standard" })), Value::Null);
+    assert_eq!(w.calls(), 0);
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 /// A sale saved by today's app and read again is one sale, to the millisecond.

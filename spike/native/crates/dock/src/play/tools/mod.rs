@@ -12,4 +12,4 @@ pub fn all() -> Vec<Box<dyn Tool>> {
 }
 
 /// A tool's own window, by its kind.
-fn window(w: &World, kind: &str) -> Option<i64> { w.window(kind) }
+fn window(w: &World, kind: &'static str) -> super::look::Window { w.window(kind) }

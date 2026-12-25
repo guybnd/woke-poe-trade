@@ -28,7 +28,7 @@ impl Tool for LiveIcon {
         let Some(s) = self.state(w) else { return Look::of(w.facts, ID, "Live search", false) };
         let new = s.live.unseen;
         Look {
-            icon: "fas fa-bolt".into(), badge: (new > 0).then(|| new.to_string()), tone: if new > 0 { Tone::Down } else { Tone::Accent }, led: Some(Led::On), wm_id: w.window(KIND), wake: new as u32,
+            icon: "fas fa-bolt".into(), badge: (new > 0).then(|| new.to_string()), tone: if new > 0 { Tone::Down } else { Tone::Accent }, led: Some(Led::On), wm_id: Some(w.window(KIND)), wake: new as u32,
             menu: vec![
                 Choice::new("Stop live search", "fas fa-stop", "stop"),
                 Choice { disabled: new == 0, ..Choice::new("Mark results as seen", "fas fa-check-double", "seen") },

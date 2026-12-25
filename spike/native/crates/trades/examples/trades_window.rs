@@ -298,7 +298,9 @@ pub fn main() {
         p.r.shot("dock-pinned");
         let item = p.r.at("item").center();
         p.r.press(gpui::MouseButton::Right, item, 1, gpui::Modifiers::default());
-        let menu = p.r.wait("menu");
+        p.r.wait("menu");
+        // Its frame, not the list 6 in from it.
+        let menu = p.r.at("item-menu");
         assert!((menu.left() - item.x).abs() < gpui::px(4.) && (menu.top() - item.y).abs() < gpui::px(4.), "{menu:?} {item:?}");
         p.r.shot("dock-pinned-menu");
         std::mem::forget(p);

@@ -2,7 +2,7 @@
 //! click on a related item (today's ui/tooltip/item-menu-logic.ts).
 
 use super::re;
-use super::tips::{Poe2Unique, Tips, UniqueRow, UniqueTip};
+use super::tips::{GRANTS, Poe2Unique, Tips, UniqueRow, UniqueTip};
 use super::unique::{MOST_EXPLICITS, MOST_IMPLICITS, plain_line};
 use crate::prices::variable::is_variable;
 use std::collections::HashMap;
@@ -81,6 +81,8 @@ pub fn unique_mods(data: &GameData, tips: &Tips, info: &BaseType, variant: Optio
 pub fn unique_text(name: &str, base: &str, category: Option<&ItemCategory>, mods: &ModLines) -> String {
     let mut out = vec![format!("Item Class: {}", category.map_or("Unique", |c| c.as_str())), "Rarity: Unique".into(), name.into(), base.into()];
     for (header, lines) in [("{ Implicit Modifier }", &mods.implicits), ("{ Unique Modifier }", &mods.explicits)] {
+        // A copy's skill has a level of its own, which no search by name can know.
+        let lines: Vec<_> = lines.iter().filter(|l| !l.starts_with(GRANTS)).collect();
         if lines.is_empty() { continue }
         out.push("--------".into());
         for l in lines {

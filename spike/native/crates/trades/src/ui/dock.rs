@@ -75,7 +75,7 @@ impl Tool for TradesIcon {
         Look {
             badge: if s.unseen { Some("!".into()) } else { (s.count > 0).then(|| s.count.to_string()) },
             tone: if s.unseen { Tone::Warn } else if s.here { Tone::Up } else { Tone::Accent },
-            led: s.afk.then_some(Led::Warn), wm_id: w.window(KIND), wake: s.count as u32, card_width: 368., menu,
+            led: s.afk.then_some(Led::Warn), wm_id: Some(w.window(KIND)), wake: s.count as u32, card_width: 368., menu,
             ..Look::of(w.facts, ID, "Trades", s.in_dock)
         }
     }

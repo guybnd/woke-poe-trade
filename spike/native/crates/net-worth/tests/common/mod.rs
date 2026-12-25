@@ -28,6 +28,19 @@ pub fn same(what: &str, got: Value, want: &Value) {
     if let (Some(g), Some(w)) = (got.as_object(), want.as_object()) { for (k, w) in w { assert_eq!(g.get(k), Some(w), "{what}.{k:?}") } }
     panic!("{what}\n got {got}\nwant {want}")
 }
+/// Today's app takes the cheapest row of a PoE 2 unique that comes on several bases, and this one the row of its own base.
+/// With the cheapest alone there, both take that.
+pub fn one_base_each(prices: &str) -> String {
+    let mut book: Value = serde_json::from_str(prices).unwrap();
+    for o in book["overviews"].as_array_mut().unwrap().iter_mut().filter(|o| o["type"].as_str().unwrap().starts_with("Unique")) {
+        let lines = o["lines"].as_array_mut().unwrap();
+        let mut least: std::collections::HashMap<String, f64> = Default::default();
+        let of = |l: &Value| Some((l["name"].as_str()?.to_string(), l["chaos"].as_f64()?)).filter(|_| l["variant"].as_str().is_some_and(|v| !v.starts_with("Runemastered")));
+        for (name, chaos) in lines.iter().filter_map(of) { let least = least.entry(name).or_insert(chaos); *least = least.min(chaos) }
+        lines.retain(|l| of(l).is_none_or(|(name, chaos)| chaos == least[&name]));
+    }
+    book.to_string()
+}
 pub fn read<T: DeserializeOwned>(v: &Value) -> T { serde_json::from_value(v.clone()).unwrap() }
 pub fn public() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public") }
 pub fn data(poe2: bool) -> GameData { GameData::load(&public(), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap() }

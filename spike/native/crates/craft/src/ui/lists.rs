@@ -67,7 +67,7 @@ fn pill(p: Option<f64>) -> Div { match p.filter(|p| *p > 0.) { Some(p) => div().
 fn on_item(u: &U, r: &Row, id: SharedString, note: Div) -> Stateful<Div> {
     let at = r.of.on.unwrap_or_default();
     let d = div().placed(id).relative().flex().flex_none().justify_end().num(XS);
-    if !r.removable { return d.child(note).when(u.b.item.mods.get(at).is_some_and(|m| m.fractured), |d| d.tooltip(tip("Fractured: it stays on the item"))) }
+    if !r.removable { return d.child(note) }
     d.min_w(px(56.)).cursor(woke_ui::cursors::ROW).child(note.group_hover("row", |s| s.opacity(0.)))
         .child(div().absolute().inset_0().flex().items_center().justify_end().gap(px(3.)).text_color(DOWN).whitespace_nowrap().opacity(0.).group_hover("row", |s| s.opacity(1.)).child(icon('\u{f00d}', XS)).child("remove"))
         .tooltip(tip("Click to remove it from the item")).on_click(u.edit(move || Edit::TakeOff(at)))

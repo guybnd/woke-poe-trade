@@ -308,7 +308,7 @@ impl item::Items for Names {
         })
     }
     fn tip(&self, of: &item::Named, w: &mut Window, cx: &mut App) -> AnyView {
-        with_menu(super::by_name::kind_tip(&self.data, &of.name, of.kind.as_deref(), of.variant.as_deref(), of.note.as_deref(), of.instead.as_deref()))(w, cx)
+        with_menu(super::by_name::kind_tip(&self.data, of))(w, cx)
     }
     fn menu(&self, of: &item::Named, more: Vec<popup::Entry>, at: Point<Pixels>, popups: &Entity<popup::Popups>, _: &mut Window, cx: &mut App) {
         let Some(e) = self.entry(of, cx) else { return popup::open_menu("item-menu", more, at, popups, cx) };

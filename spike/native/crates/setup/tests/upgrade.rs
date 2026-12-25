@@ -57,6 +57,12 @@ fn lines(name: &str) -> Vec<Value> {
 fn plain(v: &Value) -> Value {
     let mut v = v.clone();
     for w in v["widgets"].as_array_mut().unwrap() { if w["wmType"] == "woke-stacked-decks" { w["seenUntil"] = 0.into() } }
+    // The Expedition Solver's easier keys are this app's own (settings/tests/upgrade.rs).
+    for w in v["widgets"].as_array_mut().unwrap().iter_mut().filter(|w| w["wmType"] == "woke-runeshape-scan") {
+        if w.as_object_mut().unwrap().shift_remove("keysJX").is_none() { continue }
+        assert_eq!((&w["hotkey"], &w["carryHotkey"]), (&json!("Alt + J"), &json!("Alt + X")));
+        (w["hotkey"], w["carryHotkey"]) = (Value::Null, "Alt + U".into());
+    }
     if v["woke"].is_null() { v.as_object_mut().unwrap().shift_remove("woke"); }
     v
 }

@@ -12,10 +12,11 @@ use woke_net::prices::special::VisceraTable;
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
-pub(crate) struct Augment { pub stats: Vec<String>, pub bonded: Vec<String> }
+pub(crate) struct Augment { pub stats: Vec<String>, pub bonded: Vec<String>, pub limit: Option<String> }
 #[derive(Default, Deserialize)]
 #[serde(default)]
-pub(crate) struct Stackable { pub stats: Vec<String>, pub text: Option<String>, pub help: Option<String>, pub augment: Option<Augment> }
+/// `now`: the text since the last patch, where it changed.
+pub(crate) struct Stackable { pub stats: Vec<String>, pub text: Option<String>, pub now: Option<String>, pub help: Option<String>, pub augment: Option<Augment> }
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub(crate) struct GemText { pub tags: Vec<String>, pub text: Option<String> }

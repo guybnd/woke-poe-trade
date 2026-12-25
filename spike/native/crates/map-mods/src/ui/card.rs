@@ -97,14 +97,14 @@ impl MapCheckWindow {
         let head = verdict(badge, ink, c.headline(), vec![c.sub.clone().into(), format!("Profile: {name}").into()]);
         let juice = k.juice.map(|score| {
             let props = div().flex().gap(px(4.)).children(k.props.iter().map(|(label, v)| div().flex().flex_1().flex_col().min_w_0().px(px(6.)).py(px(4.)).rounded(px(2.)).bg(PANEL_2).num(SM).child(div().truncate().text_color(DIM).child(*label)).child(format!("+{}%", num(*v)))));
-            section().child(div().flex().items_baseline().gap(px(8.)).child(group("Juice")).child(div().flex_1()).child(div().placed("juice").num(XL).semibold().text_color(ACCENT).child(num(score))).child(div().num(XS).text_color(DIM).child(format!("/ 100 · {}", juice_word(score)))))
+            section().child(div().flex().items_baseline().gap(px(8.)).child(group("Juice").flex_1()).child(div().placed("juice").num(XL).semibold().text_color(ACCENT).child(num(score))).child(div().num(XS).text_color(DIM).child(format!("/ 100 · {}", juice_word(score)))))
                 .child(div().flex().child(meter(score as f32 / 100., 6., ACCENT))).when(!k.props.is_empty(), |d| d.child(props))
         });
         let wanted: Vec<_> = k.mods.iter().filter(|m| m.rating == Rating::Good).collect();
         let goals = c.goals.as_ref().filter(|_| !k.unidentified).map(|goals| {
             let met = c.met();
             let edit = ghost("edit-rewards").child(if goals.is_empty() && wanted.is_empty() { "Set rewards" } else { "Edit rewards" }).child(icon('\u{f054}', px(8.))).on_click(cx.listener(|this, _, _, cx| this.to_window(true, cx)));
-            section().gap(px(4.)).child(div().flex().items_baseline().gap(px(8.)).child(group("Your rewards")).child(div().flex_1()).when(!goals.is_empty(), |d| d.child(div().num(XS).text_color(if c.all_met() { UP } else { DOWN }).child(format!("{met} of {} met{}", goals.len(), if c.any { " · any one" } else { "" })))))
+            section().gap(px(4.)).child(div().flex().items_baseline().gap(px(8.)).child(group("Your rewards").flex_1()).when(!goals.is_empty(), |d| d.child(div().num(XS).text_color(if c.all_met() { UP } else { DOWN }).child(format!("{met} of {} met{}", goals.len(), if c.any { " · any one" } else { "" })))))
                 .children(goals.iter().map(|g| div().flex().items_baseline().gap(px(10.)).num(SM).child(div().flex_1().child(g.label)).child(div().num(XS).text_color(DIM).child(format!("need {}", num(g.need))))
                     .child(div().flex().items_center().justify_end().gap(px(4.)).w(px(72.)).text_color(if g.met() { UP } else { DOWN }).child(format!("+{}%", num(g.value))).child(icon(if g.met() { '\u{f00c}' } else { '\u{f00d}' }, XS)))))
                 .child(div().flex().flex_wrap().items_center().gap(px(4.)).when(goals.is_empty() && wanted.is_empty(), |d| d.child(div().num(XS).text_color(DIM).child("No rewards set")))

@@ -27,9 +27,9 @@ pub fn image(path: &str) -> Option<Arc<RenderImage>> {
 }
 
 /// What every window of a tool is drawn with.
-const WINDOW: [&str; 23] = [
+const WINDOW: [&str; 25] = [
     "stone", "frame-thin", "titlebar-left", "titlebar-middle", "titlebar-right", "crest-centre", "crest-left", "crest-right", "crest-fill-l", "crest-fill-r", "close", "info",
-    "button", "button-hover", "button-pressed", "category", "checkbox-on", "checkbox-off", "scroll-track", "scroll-thumb-top", "scroll-thumb-mid", "scroll-thumb-bot", "slot",
+    "button", "button-hover", "button-pressed", "category", "checkbox-on", "checkbox-off", "scroll-track", "scroll-thumb-top", "scroll-thumb-mid", "scroll-thumb-bot", "slot", "close-hover", "slider-thumb",
 ];
 /// Reads those, about 0.6 MB, so that the first window has them when it opens. Not on a window's thread.
 pub fn read_ahead(set: Set) { for name in WINDOW { set.get(name); } }
@@ -110,7 +110,7 @@ pub fn rect(x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> {
     bounds(point(px(x), px(y)), size(px(w), px(h)))
 }
 
-fn natural(img: &RenderImage) -> (f32, f32) {
+pub fn natural(img: &RenderImage) -> (f32, f32) {
     let s = img.size(0);
     (s.width.0 as f32, s.height.0 as f32)
 }
@@ -157,6 +157,8 @@ pub fn whole(window: &mut Window, img: &Arc<RenderImage>, to: Bounds<Pixels>) {
 pub fn tile(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, tile: (f32, f32), from: (f32, f32)) {
     let (w, h) = (f32::from(area.size.width), f32::from(area.size.height));
     let (iw, ih) = natural(img);
+    // Two copies meet on one real pixel's edge: rounded each by itself, a hair apart, they left a line of the ground between them.
+    let on = |at: Pixels, w: &Window| w.pixel_snap(at);
     let start = |from: f32, step: f32| if from > 0. { from - (from / step).ceil() * step } else { from };
     let mut y = start(from.1, tile.1);
     while y < h {
@@ -166,7 +168,7 @@ pub fn tile(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, t
             let (l, t, r, b) = (x.max(0.), y.max(0.), (x + tile.0).min(w), (y + tile.1).min(h));
             if r > l && b > t {
                 let (kx, ky) = (iw / tile.0, ih / tile.1);
-                let to = bounds(area.origin + point(px(l), px(t)), size(px(r - l), px(b - t)));
+                let to = Bounds::from_corners(point(on(area.origin.x + px(l), window), on(area.origin.y + px(t), window)), point(on(area.origin.x + px(r), window), on(area.origin.y + px(b), window)));
                 part(window, img, ((l - x) * kx, (t - y) * ky, (r - l) * kx, (b - t) * ky), to);
             }
             x += tile.0;
@@ -294,6 +296,23 @@ pub fn crest(window: &mut Window, set: Set, title: Bounds<Pixels>) {
     if let Some(img) = set.get("crest-right") {
         whole(window, &img, rect(x + w - cap, y, cap, 60.));
     }
+}
+
+/// The game's Options header behind the title of Settings, `mid` its lettering's middle: PoE 1's wings and
+/// dome, PoE 2's hooded figure.
+pub fn options_crest(window: &mut Window, set: Set, mid: gpui::Point<Pixels>) {
+    let (high, up) = if set == Set::Poe1 { (96., 0.73) } else { (98., 0.779) };
+    let Some(img) = set.get("options-crest") else { return };
+    let (iw, ih) = natural(&img);
+    let wide = high * iw / ih;
+    whole(window, &img, rect(f32::from(mid.x) - wide / 2., f32::from(mid.y) - up * high, wide, high));
+}
+/// The game's bronze bar between two parts of a window: `down` its 12 pixels stand on end, else it lies, 8 high.
+pub fn rule(window: &mut Window, set: Set, area: Bounds<Pixels>, down: bool) {
+    let Some(img) = set.get(if down { "rule-v" } else { "rule-h" }) else { return };
+    let (iw, ih) = natural(&img);
+    let step = if down { (12., ih) } else { (iw * 8. / ih, 8.) };
+    tile(window, &img, area, step, (0., 0.));
 }
 
 #[cfg(test)]

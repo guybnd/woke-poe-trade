@@ -34,6 +34,7 @@ impl Render for Room {
             .child(at("item-2", 300., 140.).tooltip(item(self.big.clone())))
             .child(at("pick", 300., 180.).tooltip({ let show = item(self.big.clone()); move |w, cx| { let v = show(w, cx); gpui::tooltip_waits(Duration::from_millis(300)); gpui::tooltip_while_quiet(); v } }))
             .child(at("mark", 500., 100.).tooltip_show_delay(Duration::ZERO).tooltip(help_tip("a long explanation")))
+            .child(at("under", 740., 60.).tooltip({ let show = tip("a card of it"); move |w, cx| { let v = show(w, cx); gpui::tooltip_is(gpui::TipKind::Under); v } }))
             .child(at("nothing", 500., 140.).tooltip(|_, cx| cx.new(|_| Empty).into()))
             .child(div().id("list").absolute().left(px(100.)).top(px(300.)).w(px(300.)).h(px(100.)).overflow_y_scroll().track_scroll(&self.scroll).children((0..20usize).map(|i| {
                 let d = div().id(("row", i)).flex_none().h(px(40.)).w(px(300.));
@@ -144,6 +145,17 @@ fn a_help_marks_card_is_on_its_right_with_no_wait(cx: &mut TestAppContext) {
     t.go(MARK);
     t.after(0);
     assert_eq!(t.words().unwrap().origin, point(px(588.), px(96.)));
+}
+#[gpui::test]
+fn a_card_that_hangs_under_its_thing_stays_there(cx: &mut TestAppContext) {
+    let mut t = T::new(cx);
+    // Near the right edge of the window: no further than that lets it.
+    t.go(point(px(770.), px(70.)));
+    t.after(70);
+    let at = t.words().unwrap();
+    assert_eq!((at.top(), at.right()), (px(86.), px(792.)));
+    t.go(point(px(760.), px(75.)));
+    assert_eq!(t.words().unwrap().origin, at.origin);
 }
 #[gpui::test]
 fn one_too_tall_for_the_window_is_made_smaller_down_to_its_size_at_100(cx: &mut TestAppContext) {

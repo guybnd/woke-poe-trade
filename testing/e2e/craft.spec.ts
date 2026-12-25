@@ -544,7 +544,7 @@ test('Craft, PoE 2: a body armour shows its base Energy Shield before the total'
 
 // A mod on the item comes off from its row: hovering the row turns "on item"
 // into "✕ remove" in the same spot; a click takes it off as a step, undone
-// like any other. A fractured mod has no remove.
+// like any other, a fractured one too.
 for (const [game, fixture] of [['poe1', 'items/rare-body-armour-tiers.txt'], ['poe2', 'poe2/FracturedFireResBody.txt']] as const) {
   test(`Craft, ${game === 'poe2' ? 'PoE 2' : 'PoE 1'}: hovering a mod on the item offers remove; a click takes it off`, async ({ overlay }) => {
     const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
@@ -576,10 +576,11 @@ for (const [game, fixture] of [['poe1', 'items/rare-body-armour-tiers.txt'], ['p
     await expect(win.locator('[data-craft-last]')).toContainText('Removed ')
     await expect(win.locator('[data-craft-step]')).toHaveCount(2)
     if (game === 'poe2') {
-      // The fractured Fire Resistance stays: its note has no remove.
       const frac = win.locator('[data-craft-side="suffix"] [data-craft-row="on"]').filter({ hasText: 'Fire Resistance' })
-      await expect(frac.locator('[data-craft-on-note]')).toHaveAttribute('title', /Fractured/)
-      await expect(frac.locator('[data-craft-remove]')).toHaveCount(0)
+      await frac.hover()
+      await frac.locator('[data-craft-remove]').first().click()
+      await expect(mods).toHaveCount(before - 2)
+      await expect(win.locator('[data-craft-card] [data-craft-fractured]')).toHaveCount(0)
     }
   })
 }

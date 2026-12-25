@@ -73,6 +73,8 @@ pub struct Row {
     pub label: SharedString,
     /// Behind the "?".
     pub hint: SharedString,
+    /// The same, as it is now.
+    pub tells: Option<Words>,
     /// Under the label instead.
     pub shown: Option<Words>,
     /// More words the search finds it by.
@@ -105,8 +107,8 @@ pub enum Control {
     Switches(Vec<(Place, Option<When>)>),
     /// One of a few, side by side when they are short, else in a dropdown.
     Pick { at: Place, picks: Picks, side: bool },
-    /// One of a few, each with its picture over or beside its name.
-    Cards { at: Place, picks: Picks, picture: Picture },
+    /// One of a few, each with its picture beside its name. `columns`: so many next to each other, 0 as they fit. `says`: a quiet line under the name.
+    Cards { at: Place, picks: Picks, picture: Picture, columns: u16, says: Option<Rc<dyn Fn(&Value) -> SharedString>> },
     /// One of many in a row of chips. `own`: a last chip to type one that isn't there: its name, what it looks like, what it's for.
     Chips { at: Place, picks: Picks, own: Option<[&'static str; 3]> },
     /// Several of a few: a list of values.
@@ -222,7 +224,7 @@ pub struct Hands {
 // ---- rows ----
 
 fn row(id: impl Into<SharedString>, label: impl Into<SharedString>, control: Control) -> Row {
-    Row { id: id.into(), label: label.into(), hint: "".into(), shown: None, words: "", restart: false, wide: false, when: None, off: None, control, first: None, own: None, status: None, beside: vec![], sure: None }
+    Row { id: id.into(), label: label.into(), hint: "".into(), tells: None, shown: None, words: "", restart: false, wide: false, when: None, off: None, control, first: None, own: None, status: None, beside: vec![], sure: None }
 }
 /// Names for fixed values.
 pub fn picks(all: &'static [(&'static str, &'static str)]) -> Picks { Rc::new(move |_| all.iter().map(|(v, n)| (Value::from(*v), SharedString::from(*n))).collect()) }
@@ -237,7 +239,7 @@ impl Row {
         Row { first: Some(first.clone()), ..row(id, label, Control::Pick { at: at.or(first), picks, side: true }) }
     }
     pub fn switches(id: impl Into<SharedString>, label: impl Into<SharedString>, all: Vec<(Place, Option<When>)>) -> Row { row(id, label, Control::Switches(all)) }
-    pub fn cards(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, picks: Picks, picture: impl Fn(&Value, &See, &mut App) -> AnyElement + 'static) -> Row { Row { wide: true, ..row(id, label, Control::Cards { at, picks, picture: Rc::new(picture) }) } }
+    pub fn cards(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, picks: Picks, picture: impl Fn(&Value, &See, &mut App) -> AnyElement + 'static) -> Row { Row { wide: true, ..row(id, label, Control::Cards { at, picks, picture: Rc::new(picture), columns: 0, says: None }) } }
     pub fn chips(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, picks: Picks) -> Row { Row { wide: true, ..row(id, label, Control::Chips { at, picks, own: None }) } }
     pub fn block(id: impl Into<SharedString>, label: impl Into<SharedString>, words: impl Fn(&See) -> String + 'static) -> Row { Row { wide: true, ..row(id, label, Control::Block(Rc::new(words))) } }
     pub fn many(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, picks: Picks) -> Row { row(id, label, Control::Many { at, picks }) }
@@ -261,7 +263,11 @@ impl Row {
     pub fn own(id: impl Into<SharedString>, label: impl Into<SharedString>, draw: impl Fn(&See, &Hands, &mut Window, &mut App) -> AnyElement + 'static) -> Row { Row { wide: true, ..row(id, label, Control::Own(Rc::new(draw))) } }
 
     pub fn hint(mut self, hint: impl Into<SharedString>) -> Row { self.hint = hint.into(); self }
-    pub fn shown(mut self, words: impl Fn(&See) -> String + 'static) -> Row { self.shown = Some(Rc::new(words)); self }
+    pub fn tells(mut self, words: impl Fn(&See) -> String + 'static) -> Row { self.tells = Some(Rc::new(words)); self }
+    /// Of cards.
+    pub fn grid(mut self, n: u16) -> Row { if let Control::Cards { columns, .. } = &mut self.control { *columns = n } self }
+    pub fn each(mut self, f: impl Fn(&Value) -> SharedString + 'static) -> Row { if let Control::Cards { says, .. } = &mut self.control { *says = Some(Rc::new(f)) } self }
+    pub fn shown(mut self, words: impl Fn(&See) -> String + 'static) -> Row { self.shown = Some(Rc::new(words)); self.tells = None; self }
     pub fn words(mut self, words: &'static str) -> Row { self.words = words; self }
     pub fn status(mut self, words: impl Fn(&See) -> String + 'static) -> Row { self.status = Some(Rc::new(words)); self }
     pub fn beside(mut self, b: Button) -> Row { self.beside.push(b); self }
@@ -270,6 +276,8 @@ impl Row {
     pub fn typed(mut self, name: &'static str, like: &'static str, what: &'static str) -> Row { if let Control::Chips { own, .. } = &mut self.control { *own = Some([name, like, what]) } self }
     pub fn restart(mut self) -> Row { self.restart = true; self }
     pub fn wide(mut self) -> Row { self.wide = true; self }
+    /// The control beside its words after all.
+    pub fn beside_words(mut self) -> Row { self.wide = false; self }
     pub fn when(mut self, f: impl Fn(&See) -> bool + 'static) -> Row { self.when = Some(Rc::new(f)); self }
     pub fn off(mut self, f: impl Fn(&See) -> bool + 'static) -> Row { self.off = Some(Rc::new(f)); self }
     pub fn no_reset(mut self) -> Row { self.first = None; self }
