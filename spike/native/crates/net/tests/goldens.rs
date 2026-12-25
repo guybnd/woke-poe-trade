@@ -18,7 +18,8 @@ use woke_net::prices::{card, lookup, unid};
 use woke_net::table::bulk::{self, Market, Side};
 use woke_net::table::columns::{AddedRow, ListedStats, StatRow, added_columns, columns_that_fit, stat_columns_with_places};
 use woke_net::table::currency::{self, View};
-use woke_net::table::insight::{self, Worth};
+use woke_net::prices::worth::Worth;
+use woke_net::table::insight;
 use woke_net::table::local::{self, Change, Results};
 use woke_net::table::{asks, detail, rows, tip};
 use woke_net::trade::bulk::{Offer, split_answer, whisper_text};
@@ -428,7 +429,9 @@ fn insights(i: &Value) -> Value {
         .collect();
     let mut sorted: Vec<&rows::Row> = rows.iter().collect();
     rows::sort_by_value(&mut sorted, |r| ins.prices.get(&lead(r).listing.id).copied());
-    let a = asks::asks(&plain, &ins.dropped, &rates);
+    // Today's asks count chaos, divines and PoE 2's exalts alone, its quotes chaos and divines.
+    let few = |exalt: Option<f64>| Worth { rates, other: exalt.map(|e| ("exalted".into(), e)).into_iter().collect() };
+    let a = asks::asks(&plain, &ins.dropped, &few(rates.exalt));
     json!({
         "insight": ins,
         "rows": shown,
@@ -436,7 +439,7 @@ fn insights(i: &Value) -> Value {
         "unvalued": insight::one_unvalued_currency(&plain, &worth),
         "units": plain.iter().map(|l| worth.your_unit(l.price_amount, &l.price_currency)).collect::<Vec<_>>(),
         "asks": a,
-        "quote": unid::quote(&plain, unid::Worth { divine: rates.divine, exalt: None }, 3)
+        "quote": unid::quote(&plain, &few(None), 3)
     })
 }
 
