@@ -178,6 +178,13 @@ impl Full {
             stash: None, stash_of: None, moved: false, saved: Arc::default(), saved_of: None, waiting: 0, worth: None, rows: Arc::default(), two: Two::default(),
         }
     }
+    /// The line's points as the parts both games share hold them. PoE 2's are kept by the background, and marked as they are shown.
+    pub fn line(&self, poe2: bool) -> std::borrow::Cow<'_, [crate::ledger::Point]> {
+        if !poe2 { return (&self.ledger.get().points[..]).into() }
+        let mut l = Ledger { points: self.two.points.as_ref().map_or(vec![], |p| poe2::ledger(p)), ..Ledger::default() };
+        l.with_spends(&self.gains.get().0.0);
+        l.points.into()
+    }
     pub fn docs(&mut self) -> Vec<&mut dyn Kept> { vec![&mut self.history, &mut self.ledger, &mut self.gains, &mut self.prefs, &mut self.base, &mut self.tabs, &mut self.listed, &mut self.cheapest, &mut self.runs] }
     /// A file couldn't be read or written: its changes are only here.
     pub fn owes(&mut self) -> bool { self.docs().iter().any(|d| d.due().is_some()) }

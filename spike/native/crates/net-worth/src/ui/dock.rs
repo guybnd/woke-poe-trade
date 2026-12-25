@@ -72,7 +72,7 @@ fn shows(s: &State) -> Shows { Shows::read(s.set["glanceShows"].as_str().unwrap_
 /// The number under the icon: the run's profit while one goes on, else what the wheel picked.
 fn number(s: &State, now: i64) -> Option<Readout> {
     let (g, what) = match &s.run {
-        Some(r) => (glance::Glance { league: r.league.clone(), at: r.at, chaos: r.profit_chaos, net_chaos: Some(r.profit_chaos), divine: r.divine, ..glance::Glance::default() }, Shows::Change),
+        Some(r) => (glance::Glance { league: r.league.clone(), at: r.at, chaos: r.profit_chaos, net_chaos: Some(r.profit_chaos), divine: r.divine, exalt: s.unit.exalt.filter(|_| s.poe2), ..glance::Glance::default() }, Shows::Change),
         None => (s.glance.clone()?, shows(s)),
     };
     let (text, up) = g.words(what, now)?;
@@ -92,7 +92,7 @@ impl Tool for NetWorthIcon {
             let st = s.sync.as_ref().filter(|_| s.sync_on == Some(true)).map(|x| &x.status);
             let badge = if st.is_some_and(|x| x.running) { Some("…".into()) } else if st.is_some_and(|x| x.error.is_some()) { Some("!".into()) } else { stale };
             let stack = if s.sync_on == Some(false) || s.needs_pick { None } else { number(&s, now_ms()) };
-            return Look { badge, wheel: stack.is_some(), stack, menu: std::iter::once(open).chain((s.sync_on == Some(true)).then(|| Choice::new("Sync now", "fas fa-sync-alt", "read"))).collect(), ..look }
+            return Look { badge, wheel: stack.is_some(), glow: s.run.is_some(), stack, menu: std::iter::once(open).chain((s.sync_on == Some(true)).then(|| Choice::new("Sync now", "fas fa-sync-alt", "read"))).collect(), ..look }
         }
         let badge = if s.reader.running { Some("…".into()) } else if s.reader.error.is_some() { Some("!".into()) } else { stale };
         Look { badge, stack: number(&s, now_ms()), glow: s.run.is_some(), wheel: true, menu: vec![open, Choice::new("Read stash now", "fas fa-sync-alt", "read")], ..look }
@@ -100,7 +100,7 @@ impl Tool for NetWorthIcon {
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };
         let ui = self.ui(&s, ink);
-        let body = if s.poe2 { self.public(&ui, ink) } else { self.stash(&ui, ink, w.now) };
+        let body = if s.poe2 { self.public(&ui, ink, w.now) } else { self.stash(&ui, ink, w.now) };
         // A pinned card can be smaller.
         gpui::zoomed(ink.z, body.body(SM)).into_any_element()
     }
@@ -196,9 +196,11 @@ fn row(ui: &Ui, id: SharedString, icon: &str, count: String, name: &str, of: ite
 const NAMED: usize = 4;
 impl NetWorthIcon {
     /// As PoE 1's, a point of the line a sync. Without the sync: your sales, and what brings the rest.
-    fn public(&self, ui: &Ui, ink: &Ink) -> Div {
+    fn public(&self, ui: &Ui, ink: &Ink, now: f64) -> Div {
         let s = &ui.s;
         let synced = s.sync_on == Some(true);
+        let (tabs, run) = if synced && !s.needs_pick { self.which(frame().children(Self::stale(ui)), ui, ink) } else { (frame().children(Self::stale(ui)), None) };
+        if let Some(r) = run { return self.run(tabs, ui, ink, r, now) }
         let sold = two::sold_today(ui);
         let i = rate_window(s);
         let mut cells: Vec<AnyElement> = vec![];
@@ -212,7 +214,7 @@ impl NetWorthIcon {
             cells.push(cell("card-rate", "Per hour", r.per_hour.map_or(DIM, |h| tone(Some(h))), false, rate).tooltip(tip(two::rate_says(ui, i))).into_any_element());
         }
         if sold.count > 0 { cells.push(cell("card-sold", "Sold today", FG, false, ui.sum(sold.chaos, 12.)).tooltip(tip(format!("From {}", words::many(sold.count, "sale", "sales")))).into_any_element()) }
-        let all = frame().children(Self::stale(ui)).when(!cells.is_empty(), |d| d.child(strip(cells)));
+        let all = tabs.when(!cells.is_empty(), |d| d.child(strip(cells)));
         if synced && s.needs_pick {
             let (lead, more) = Start::Pick(s.sync.as_ref().map_or(0, |x| x.tabs.len())).words(&Default::default(), ui.now);
             return all.child(div().placed("card-pick").child(lead)).children(more.into_iter().map(dim))
@@ -262,9 +264,9 @@ impl NetWorthIcon {
         let off = st.running || st.next_sync_at.is_some_and(|n| n > ui.now) || s.signed_in == Some(false);
         let f = ui.feature.clone();
         let label = if st.running { "Syncing…".into() } else { st.button(ui.now) };
-        let foot = div().flex().items_center().gap(px(8.)).mt(px(2.)).child(div().flex_1()).child(dim(st.read_at.map_or("Not synced yet".into(), |a| format!("Synced {}", words::ago_phrase(a, ui.now)))).whitespace_nowrap())
+        let foot = div().flex().items_center().gap(px(8.)).mt(px(2.)).children(self.begin(ui, ink, st.read_at.is_some())).child(div().flex_1()).child(Self::read_line(ui))
             .child(small("card-refresh", Some('\u{f2f1}'), label, Some("Reads your public tabs from the trade site. It waits 15 minutes after the last sync"), off, move |_, _| f.act(Do::ReadStash)));
-        all.child(line).child(pick).children(head).children(two::changed(ui, NAMED)).children(none).children(doing).child(foot)
+        all.child(line).child(pick).children(head).children(two::changed(ui, NAMED)).children(none).children(doing).children(self.start(ui, ink)).child(foot)
     }
 }
 
@@ -281,12 +283,20 @@ impl NetWorthIcon {
         }
         if signed_out(s) { return all.child(dim("Signed out of pathofexile.com.")).child(div().flex().child(link("sign-in", GOLD).underline().child("Sign in in Settings").on_click(ui.tells(|| Do::Settings("Game & league"))))) }
         let all = all.children(reader.error.as_ref().map(|e| div().body(SM).text_color(WARN).child(e.message.clone())));
-        let Some(r) = &s.run else { return self.net_worth(all, ui, ink) };
+        let (all, run) = self.which(all, ui, ink);
+        match run { Some(r) => self.run(all, ui, ink, r, now), None => self.net_worth(all, ui, ink) }
+    }
+    /// With a run going on: its card or what the stash is worth, by the two tabs over them.
+    fn which<'a>(&self, all: Div, ui: &'a Ui, ink: &Ink) -> (Div, Option<&'a runs::Glance>) {
+        let Some(r) = &ui.s.run else { return (all, None) };
         let (go, back) = (ink.tells("tab", "worth"), ink.tells("tab", "run"));
         let all = all.child(div().flex().child(segmented("card-tabs", self.worth, &[(false, "Run", None, FG), (true, "Net worth", None, FG)], on(move |worth: bool, _: &mut Window, cx: &mut App| if worth { go(cx) } else { back(cx) }))));
-        if self.worth { self.net_worth(all, ui, ink) } else { self.run(all, ui, ink, r, now) }
+        (all, (!self.worth).then_some(r))
     }
-    fn read_line(ui: &Ui) -> Div { dim(ui.s.reader.last_read_at.map_or(String::new(), |a| format!("Read {}", words::ago_phrase(a, ui.now)))).whitespace_nowrap() }
+    fn read_line(ui: &Ui) -> Div {
+        if ui.poe2 { return dim(ui.s.sync.as_ref().and_then(|x| x.status.read_at).map_or("Not synced yet".into(), |a| format!("Synced {}", words::ago_phrase(a, ui.now)))).whitespace_nowrap() }
+        dim(ui.s.reader.last_read_at.map_or(String::new(), |a| format!("Read {}", words::ago_phrase(a, ui.now)))).whitespace_nowrap()
+    }
     /// What it's all worth: the stash, and what is listed when that counts.
     fn total(ui: &Ui) -> Option<(f64, Option<String>)> {
         let (stash, up) = (ui.s.worth.as_ref()?.chaos, ui.s.at_faustus);
@@ -305,7 +315,7 @@ impl NetWorthIcon {
         let profit = div().flex().items_baseline().gap(px(8.)).child(div().placed("run-profit").num(px(20.)).text_color(tone(Some(r.profit_chaos))).child(ui.change(r.profit_chaos, 18.))).child(dim("profit"));
         let pair = |id: &'static str, name: &'static str, ink: Rgba, c: f64| div().placed(id).flex().justify_between().items_baseline().gap(px(8.)).pb(px(2.)).border_b_1().border_color(LINE).child(div().text_color(ink).child(name)).child(div().text_color(tone(Some(c))).child(ui.change(c, 13.)));
         let outside = (r.faustus_chaos != 0.).then(|| [
-            pair("run-outside", "Outside the stash", FG, r.faustus_chaos).tooltip(tip("Listed at Faustus during the run, sold and not collected yet, and items held outside")),
+            pair("run-outside", if ui.poe2 { "Sold, not in your tabs" } else { "Outside the stash" }, FG, r.faustus_chaos).tooltip(tip(if ui.poe2 { "Sold during the run, and its currency isn't in your public tabs" } else { "Listed at Faustus during the run, sold and not collected yet, and items held outside" })),
             pair("run-total", "Total", GOLD, r.profit_chaos + r.faustus_chaos),
         ]);
         let ms = rated_ms(r.time, (r.time_to.unwrap_or(r.at) - r.start_at) as f64, s.hours.time, r.craft);
@@ -330,10 +340,10 @@ impl NetWorthIcon {
             .children(s.today.div.map(|d| { let (label, says) = glance::since(s.since_day.as_deref(), ui.now); div().id("fold-today").num(XS).text_color(tone(Some(d))).child(format!("{} {} {label}", if d >= 0. { "▲" } else { "▼" }, words::signed_shown(d))).tooltip(tip(says)) }))
             .child(div().flex_1()).child(icon('\u{f054}', px(10.)).text_color(DIM).group_hover("fold", |s| s.text_color(GOLD))).tooltip(tip("Show Net worth")).on_click(move |_, _, cx| over(cx));
         let can = !s.ledger.points.is_empty() && s.stopping.is_none();
-        let word = match s.stopping { Some(Phase::Stash) => "Reading stash…", Some(Phase::Listings) => "Stopping…", None if self.sure.is_some_and(|at| at > now) => "Stop the run?", None => "Stop" };
+        let word = match s.stopping { Some(Phase::Stash) => if ui.poe2 { "Syncing…" } else { "Reading stash…" }, Some(Phase::Listings) => "Stopping…", None if self.sure.is_some_and(|at| at > now) => "Stop the run?", None => "Stop" };
         let (stop, f) = (ink.tells("stop", ""), ui.feature.clone());
         let foot = div().flex().items_center().gap(px(8.)).mt(px(2.))
-            .child(small("card-stop", Some('\u{f04d}'), word, Some(if can { "Stop the run: reads your stash one last time and your Faustus listings, then shows the summary" } else { "Waiting for Net worth to load" }), !can, move |_, cx| stop(cx)).when(can, |d| d.text_color(DOWN)))
+            .child(small("card-stop", Some('\u{f04d}'), word, Some(if can { tab::stop_says(ui.poe2) } else { "Waiting for Net worth to load" }), !can, move |_, cx| stop(cx)).when(can, |d| d.text_color(DOWN)))
             .child(small("card-open-run", None, "Open run", None, false, move |_, _| f.act(Do::Open { tab: "runs", spot: None }))).child(div().flex_1()).child(Self::read_line(ui));
         all.child(head).child(profit).children(outside.into_iter().flatten()).child(stats).children(time.into_iter().flatten()).children(most).children(rows).child(fold).child(foot)
     }
@@ -401,17 +411,20 @@ impl NetWorthIcon {
         Some(div().flex().items_center().gap(px(8.)).mt(px(2.)).child(field).child(small("card-start-go", None, if ui.s.starting { "Starting…" } else { "Start" }, None, !can_start(&ui.s), move |_, cx| go(cx)))
             .child(div().placed("card-cancel").flex_none().text_color(DIM).cursor_pointer().hover(|s| s.text_color(DOWN)).child(icon('\u{f00d}', XS)).tooltip(tip("Cancel")).on_click(move |_, _, cx| no(cx))))
     }
-    fn foot(&self, ui: &Ui, ink: &Ink) -> Div {
-        let (s, r) = (&ui.s, &ui.s.reader);
-        let begin = (s.run.is_none() && self.naming.is_none() && r.last_read_at.is_some()).then(|| {
+    fn begin(&self, ui: &Ui, ink: &Ink, read: bool) -> Option<gpui::Stateful<Div>> {
+        let s = &ui.s;
+        (s.run.is_none() && self.naming.is_none() && read).then(|| {
             let last = s.runs.done.first().map_or("", |r| r.name.as_str());
             let (form, typed, can) = (ink.tells("naming", last), ink.types_words(NAME, last), can_start(s));
-            small("card-start", Some('\u{f04b}'), if s.starting { "Starting…" } else { "Start run" }, Some(if can { "Start a strategy run from the last read" } else { "Waiting for Net worth to load" }), !can, move |w, cx| { form(cx); typed(w, cx) })
-        });
+            small("card-start", Some('\u{f04b}'), if s.starting { "Starting…" } else { "Start run" }, Some(if can { if ui.poe2 { "Start a strategy run from the last sync" } else { "Start a strategy run from the last read" } } else { "Waiting for Net worth to load" }), !can, move |w, cx| { form(cx); typed(w, cx) })
+        })
+    }
+    fn foot(&self, ui: &Ui, ink: &Ink) -> Div {
+        let r = &ui.s.reader;
         let wait = ledger::refresh_wait(r.last_read_at, r.error.as_ref().and_then(|e| e.retry_at), ui.now);
         let label = if r.running { r.progress.as_ref().map_or("reading…".into(), |p| format!("reading {}/{}", p.done, p.total)) } else if wait > 0 { format!("in {} min", (wait + 59_999) / 60_000) } else { "Refresh".to_string() };
         let f = ui.feature.clone();
-        div().flex().items_center().gap(px(8.)).mt(px(2.)).children(begin).child(div().flex_1()).child(Self::read_line(ui))
+        div().flex().items_center().gap(px(8.)).mt(px(2.)).children(self.begin(ui, ink, r.last_read_at.is_some())).child(div().flex_1()).child(Self::read_line(ui))
             .child(small("card-refresh", Some('\u{f2f1}'), label, Some(if wait > 0 { "Reads wait 10 minutes after the last one" } else { "Read your stash now" }), r.running || wait > 0 || r.account.is_none(), move |_, _| f.act(Do::ReadStash)))
     }
 }

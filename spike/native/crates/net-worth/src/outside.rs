@@ -123,10 +123,12 @@ pub struct Sums { pub before: f64, pub faustus: f64, pub left_out_collected: f64
 fn known() -> impl Iterator<Item = &'static (&'static str, &'static str)> { POE1_TAGS.iter().filter(|t| matches!(t.0, "chaos" | "divine") || is_listed(t.0, false)) }
 fn orb(tag: &str) -> Option<&'static str> { known().find(|t| t.0 == tag).map(|t| t.1) }
 fn tag(orb: &str) -> Option<&'static str> { known().find(|t| t.1 == orb).map(|t| t.0) }
+/// PoE 2's rows go by more than the name: "5||Divine Orb".
+fn orb_of(key: &str) -> &str { key.strip_prefix("5|").and_then(|k| k.rsplit('|').next()).unwrap_or(key) }
 /// The currency a read brought, less what it took.
 pub fn arrivals(d: &Diff) -> Vec<Arrival> {
     let mut net: IndexMap<&str, f64> = IndexMap::new();
-    for (l, sign) in d.added.iter().map(|l| (l, 1.)).chain(d.removed.iter().map(|l| (l, -1.))) { if let Some(c) = tag(&l.key) { *net.entry(c).or_default() += sign * l.count } }
+    for (l, sign) in d.added.iter().map(|l| (l, 1.)).chain(d.removed.iter().map(|l| (l, -1.))) { if let Some(c) = tag(orb_of(&l.key)) { *net.entry(c).or_default() += sign * l.count } }
     net.into_iter().filter(|x| x.1 > 0.).map(|(c, n)| Arrival { at: d.at, c: c.into(), n }).collect()
 }
 

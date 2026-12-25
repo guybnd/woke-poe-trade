@@ -26,6 +26,17 @@ at Faustus and your runs, for PoE 1 and PoE 2. Ported from
   poe.ninja prices…", over the total it had last. The items are let go of while
   nothing looks, so there is such a moment at each opening; without words it
   would look like an empty stash.
+- **PoE 2 looks and works as PoE 1.** Today its Net worth is a small page of its
+  own. Here both games draw from the same parts: PoE 2's syncs are kept as PoE
+  1's reads are (`net-worth-poe2/`), so it has the chart's ranges, what came
+  and went with each sync, the hours, sessions and a number at the icon.
+- **PoE 2's first read.** The window, the icon's card and Settings offer it, and
+  say why nothing came (`poe2::Start`). You pick the tabs before any counts.
+- **PoE 2's runs.** Today it has none. One goes from a sync to a sync. What is
+  priced is in the tabs and counted there, so nothing is asked about listings,
+  and a sale counts as of the last sync: until then its item still does. Stop
+  syncs once more; when the trade site can't be asked yet, the run ends with the
+  last sync, or goes on when there was none since its start.
 - **PoE 2, the search box and the tab labels under Changed and Falling.** Today
   PoE 2's list ignores both while one of those chips is on: you type and nothing
   happens. Here they narrow the list, as they do in PoE 1, today and here.
