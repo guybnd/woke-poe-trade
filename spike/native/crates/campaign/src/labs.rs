@@ -24,8 +24,10 @@ pub enum Do {
     Browser(Lab),
     /// The hotkey while you play: the card stays up, or is let go.
     Hold,
-    /// The card was let go of some other way.
-    LetGo,
+    /// The card was let go of some other way. `opens`: for its window.
+    LetGo { opens: bool },
+    /// The day's layout in the window.
+    Show(Lab),
 }
 #[derive(Clone, PartialEq, Debug)]
 pub enum Picture { Loading, /** Its address. */ Here(String), Failed(String) }
@@ -186,13 +188,20 @@ impl Feature for Labs {
                 if self.now.open.is_none() && !(self.now.in_lab && self.now.layout.is_some()) { let lab = self.usual(); self.open(lab, cx) }
                 self.now.held = true;
             }
-            Do::LetGo => if self.now.held { self.let_go(cx) },
+            // The layout goes on in the window.
+            Do::LetGo { opens } => if self.now.held { if opens || cx.tool(LAB)["wmWants"] == "show" { self.now.held = false } else { self.let_go(cx) } },
+            Do::Show(lab) => { self.open(lab, cx); cx.open(LAB, Value::Null) }
         }
         cx.changed();
     }
     fn key(&mut self, _kind: &str, _id: i64, what: &str, cx: &mut Cx<Self>) {
         match what {
-            "overlay" => self.act(Do::Hold, cx),
+            // Over the game its card is what shows; with no icon there, or the overlay up, the window.
+            "overlay" if !cx.overlay_up() && !cx.settings()["woke"]["dock"]["hidden"].as_array().is_some_and(|h| h.iter().any(|i| i == "lab")) => self.act(Do::Hold, cx),
+            "overlay" if self.now.open.is_some() => { cx.change_tool(LAB, |w| w["wmWants"] = "hide".into()); self.act(Do::Close, cx) }
+            "overlay" if cx.overlay_up() => { let lab = self.usual(); self.act(Do::Show(lab), cx) }
+            // Seen once the overlay is.
+            "overlay" => { let lab = self.usual(); cx.change_tool(LAB, |w| w["wmWants"] = "show".into()); self.act(Do::Open(lab), cx) }
             "external" => { let lab = self.usual(); self.act(Do::Browser(lab), cx) }
             _ => {}
         }

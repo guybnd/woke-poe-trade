@@ -36,6 +36,7 @@ impl App for Fake {
                 let lines: Vec<_> = self.logs.lock().unwrap()[name].iter().filter(|l| (from..=to).contains(&l.1)).map(|l| l.0.clone()).collect();
                 json!({ "path": name, "lines": lines }).to_string()
             }
+            "character-sync" => "{}".into(),
             other => panic!("{other}"),
         })
     }

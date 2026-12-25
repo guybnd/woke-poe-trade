@@ -522,8 +522,8 @@ impl Play {
     fn scroll(&self, area: Spot) -> ScrollHandle { self.scrolls.borrow_mut().entry(area.number()).or_default().clone() }
     /// A card's inside, and those of the icons folded into it. `area`: what it scrolls in.
     fn inside(&self, id: Id, area: Spot, z: f32, cx: &Context<Self>) -> AnyElement {
-        let page = || Ink { scroll: Some(self.scroll(area)), ..self.ink(id, z, cx) };
-        match self.core.tool(id) { Some(t) => t.card(&self.core.world, &self.ink(id, z, cx)), None => match self.core.page_card(id) { Some(p) => p.draw(&page()), None => div().h(px(24. * z)).into_any_element() } }
+        let ink = Ink { scroll: Some(self.scroll(area)), ..self.ink(id, z, cx) };
+        match self.core.tool(id) { Some(t) => t.card(&self.core.world, &ink), None => match self.core.page_card(id) { Some(p) => p.draw(&ink), None => div().h(px(24. * z)).into_any_element() } }
     }
     fn card(&self, g: &Group, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);

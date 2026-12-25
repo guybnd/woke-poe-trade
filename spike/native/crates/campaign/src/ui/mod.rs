@@ -1,6 +1,7 @@
 //! The windows of the run timer and the lab. They only draw what their feature
 //! says, and ask it for what you click.
 pub mod lab;
+pub mod dock;
 mod review;
 pub mod timer;
 

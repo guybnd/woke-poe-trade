@@ -3,6 +3,7 @@
 //! campaign/, poe2/campaign/, poe2/run-timer.ts and lab/lab.ts; goldens/campaign
 //! holds what today's code answers.
 pub mod acts;
+pub mod build;
 pub mod feature;
 pub mod guide;
 pub mod lab;
@@ -15,5 +16,6 @@ pub mod runs;
 mod soft;
 pub mod timeline;
 pub mod timer;
+pub mod viscera;
 pub mod words;
 pub mod ui;

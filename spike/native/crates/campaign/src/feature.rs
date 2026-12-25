@@ -4,6 +4,7 @@
 //! the other: progress and runs in the tools' own settings, a file for each
 //! run's timeline.
 use crate::acts::{Campaign, Pill, table2};
+use crate::build::{Plan, plan};
 use crate::guide::Guide;
 use crate::marks::Pin;
 use crate::place::{Progress, Seen, options};
@@ -11,16 +12,20 @@ use crate::route::{Area2, Guide2, Step, hint, text};
 use crate::runs::{Habits, Rules, Run, Store};
 use crate::timeline::{self, FOLDER, Timeline};
 use crate::timer::{Removed, Timer};
+use crate::viscera::{self, Viscera};
 use crate::words::craft_chip;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use woke_feature::{Asked, Cx, Doc, Feature, Kept, Lane, Line, Log, Played, topics};
-use woke_settings::{Game, is_on};
+use woke_pob::in_use::{Live, build_of, no_points};
+use woke_settings::{Game, is_module_on, is_on};
 
 pub const GUIDE: &str = "woke-campaign";
 pub const TIMER: &str = "woke-run-timer";
+const BUILDS: &str = "woke-pob-builds";
+const PASSIVES: &str = "data/tree/passive-tree.json";
 /// A guide never used starts from so much of the log.
 const FIRST_LOOK: i64 = 12 * 3_600_000;
 
@@ -31,6 +36,10 @@ pub enum Do {
     Follow(String),
     /// Gems of the build bought or taken.
     Got(Vec<String>),
+    /// The build's file is read again: PoB may have saved it since.
+    Fresh,
+    /// The run timer's window opens, on this tab of it.
+    Runs(&'static str),
     /// The pinned step's line goes: for this run, or for good.
     HideStep { always: bool },
     Pause,
@@ -78,7 +87,18 @@ pub struct Card {
     pub steady: Option<(String, Option<String>)>,
     /// The step just come to, to show for a moment: another number, another step.
     pub peek: Option<(u32, String)>,
-    pub build: bool,
+    /// What the build in use says to get (PoE 1).
+    pub plan: Option<Arc<Plan>>,
+    /// What the boss of this zone drops, this league.
+    pub viscera: Vec<Viscera>,
+    /// The step keys, back and on, and the one that draws the build on the game's tree.
+    pub back_key: Option<String>,
+    pub on_key: Option<String>,
+    pub tree_key: Option<String>,
+    /// What the pinned step can be hidden for: "This run", "This character" or "For now".
+    pub now_is: &'static str,
+    /// The card's own key was pressed: another number, once more.
+    pub hold: u32,
     pub got: Vec<String>,
     pub quest_points: Option<i64>,
 }
@@ -132,10 +152,20 @@ pub struct Levelling {
     look: Value,
     peek: Option<(u32, String)>,
     session: i64,
+    hold: u32,
+    plan: Option<Arc<Plan>>,
+    /// What the plan was made of, and the number of the read that counts.
+    planned: Value,
+    tree_key: Option<String>,
+    read: u64,
+    /// The last read of your character, and which passives cost no point.
+    character: Value,
+    free: Option<Arc<HashSet<u64>>>,
+    viscera: Option<Vec<Viscera>>,
 }
 impl Default for Levelling {
     fn default() -> Levelling {
-        Levelling { game: Game::Poe1, guide: None, timer: None, kept: Default::default(), tl: None, of: 0, asked: HashSet::new(), without: HashSet::new(), looking: None, found: HashMap::new(), removed: None, look: Value::Null, peek: None, session: 0 }
+        Levelling { game: Game::Poe1, guide: None, timer: None, kept: Default::default(), tl: None, of: 0, asked: HashSet::new(), without: HashSet::new(), looking: None, found: HashMap::new(), removed: None, look: Value::Null, peek: None, session: 0, hold: 0, plan: None, planned: Value::Null, tree_key: None, read: 0, character: Value::Null, free: None, viscera: None }
     }
 }
 impl Levelling {
@@ -216,6 +246,8 @@ impl Levelling {
         self.look = cx.tool(GUIDE);
         self.read_guide(&Levelling::wants(cx, self.game, GUIDE), cx);
         self.read_timer(&Levelling::wants(cx, self.game, TIMER), cx);
+        self.know_viscera(cx);
+        self.look_at_build(false, cx);
         cx.changed();
     }
     /// Both in one go: a line of the log often changes both.
@@ -374,10 +406,64 @@ impl Levelling {
             shows: g.shows(), badge: g.badge(), asleep: s.asleep,
             peek: self.peek.clone().filter(|_| steady.is_none()),
             pins, steady,
-            build: self.look["showBuild"] != false && !self.poe2(),
+            plan: self.plan.clone(),
+            viscera: viscera::here(self.viscera.as_deref().unwrap_or_default(), &s.zone, g.game.act_of(&s.area_id)),
+            back_key: self.key_of("hotkeyPrev"), on_key: self.key_of("hotkeyNext"), tree_key: self.tree_key.clone(),
+            now_is: if self.run_goes() { "This run" } else if s.char_name.is_empty() { "For now" } else { "This character" },
+            hold: self.hold,
             got: s.gems_got.clone(),
             quest_points: s.quest_points,
         }
+    }
+    fn key_of(&self, k: &str) -> Option<String> { self.look[k].as_str().filter(|k| !k.is_empty()).map(Into::into) }
+    fn run_goes(&self) -> bool { self.timer.as_ref().and_then(|t| t.st.run.as_ref()).is_some_and(|r| !r.finished) }
+
+    // ---- the build in use ----
+
+    /// Reads it again where something it goes by is another. `anew`: also when nothing is.
+    fn look_at_build(&mut self, anew: bool, cx: &mut Cx<Self>) {
+        let settings = cx.settings();
+        let guide = self.guide.as_ref().filter(|_| !self.poe2() && self.look["showBuild"] != false && is_on(self.game, &settings, BUILDS));
+        let pob = cx.tool(BUILDS);
+        self.tree_key = if pob["treeHotkey"].is_null() && pob.get("treeHotkey").is_none() { Some("Alt + T".into()) } else { pob["treeHotkey"].as_str().map(Into::into) };
+        let Some((guide, (dir, rel, now))) = guide.and_then(|g| Some((g, build_of(&pob, &cx.tool(GUIDE), false)?))) else {
+            self.read += 1;
+            if self.plan.take().is_some() { cx.changed() }
+            self.planned = Value::Null;
+            return
+        };
+        let s = &guide.progress.at.state;
+        let town = guide.game.is_town(&s.area_id);
+        let live = self.free.as_ref().and_then(|free| Live::of(&self.character, &s.char_name, now.level, free));
+        let mark = json!([dir, rel, format!("{now:?}"), live.as_ref().map(|l| l.have), s.class_name, s.gems_got, town]);
+        if mark == self.planned && !anew { return }
+        self.planned = mark;
+        self.read += 1;
+        let (read, who, got) = (self.read, s.class_name.clone(), s.gems_got.clone());
+        cx.ask_later(Lane::Aside, "pob-xml", json!({ "dir": dir, "relPath": rel }), move |said, f, cx| {
+            if f.read != read { return }
+            // One that can't be read is as none; the builds window says why.
+            let xml = said.ok().and_then(|t| serde_json::from_str::<String>(&t).ok());
+            let new = xml.map(|x| Arc::new(plan(&x, &now, live.as_ref(), &who, &got, town)));
+            if new != f.plan { f.plan = new; cx.changed() }
+        });
+    }
+    /// Your real passive points say better than your level which tree you're on.
+    fn know_character(&mut self, status: &Value, cx: &mut Cx<Self>) {
+        self.character = status["snapshot"].clone();
+        if self.free.is_none() && self.character.is_object() {
+            let file = cx.data_root().join(PASSIVES);
+            self.free = std::fs::read(file).ok().and_then(|t| no_points(&serde_json::from_slice(&t).ok()?)).map(Arc::new);
+        }
+        self.look_at_build(false, cx);
+    }
+    fn know_viscera(&mut self, cx: &Cx<Self>) {
+        let on = !self.poe2() && self.guide.is_some() && is_module_on(self.game, &cx.settings(), "wickerman");
+        if !on { self.viscera = None } else if self.viscera.is_none() { self.viscera = Some(viscera::read(&cx.data_root())) }
+    }
+    /// The run timer's window: opened on this tab, or shut when it's there.
+    fn toggle_runs(&self, cx: &Cx<Self>) {
+        if cx.overlay_up() && cx.tool(TIMER)["wmWants"] == "show" { cx.change_tool(TIMER, |w| w["wmWants"] = "hide".into()) } else { cx.open(TIMER, json!({ "tab": "splits" })) }
     }
     /// After anything that happened: files, settings, windows.
     fn after(&mut self, cx: &mut Cx<Self>) {
@@ -386,6 +472,7 @@ impl Levelling {
         // Another run may be the one to put beside it now.
         if self.looking.is_some() { self.look_at(self.looking, cx) }
         self.save(cx);
+        self.look_at_build(false, cx);
         cx.changed();
     }
 }
@@ -406,7 +493,12 @@ impl Feature for Levelling {
             }),
         }
     }
-    fn start(&mut self, cx: &mut Cx<Self>) { self.session = cx.now(); self.read(cx) }
+    fn start(&mut self, cx: &mut Cx<Self>) {
+        self.session = cx.now();
+        self.read(cx);
+        // The read kept from before; nothing is asked of the site.
+        if !self.poe2() { cx.ask_later(Lane::Aside, topics::CHARACTER, json!({}), |said, f, cx| if let Some(s) = said.ok().and_then(|t| serde_json::from_str(&t).ok()) && !f.character.is_object() { f.know_character(&s, cx) }) }
+    }
 
     fn back_to(&self, cx: &Cx<Self>) -> Option<i64> {
         let guide = self.guide.as_ref().map(|g| match g.progress.at.state.updated_at { 0 => cx.now() - FIRST_LOOK, at => at });
@@ -433,7 +525,7 @@ impl Feature for Levelling {
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {
         if was.game == cx.played().game { return }
         self.stop(cx);
-        (self.looking, self.found) = (None, HashMap::new());
+        (self.looking, self.found, self.viscera, self.free) = (None, HashMap::new(), None, None);
         self.read(cx);
     }
     fn settings(&mut self, cx: &mut Cx<Self>) {
@@ -451,6 +543,8 @@ impl Feature for Levelling {
         let by = self.habits(&timer);
         if let Some(t) = &mut self.timer { t.by = by }
         self.save(cx);
+        self.know_viscera(cx);
+        self.look_at_build(false, cx);
         cx.changed();
     }
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {
@@ -472,6 +566,8 @@ impl Feature for Levelling {
             Do::HideStep { always: false } => { let key = self.hidden_for(); cx.change_tool(GUIDE, |w| w["stepHiddenFor"] = key.into()) }
             Do::HideStep { always: true } => cx.change_tool(GUIDE, |w| if let Some(p) = w["pins"].as_array_mut() { p.retain(|p| p != "step" && p != "hint") }),
             Do::Look(id) => { self.look_at(id, cx); cx.changed(); return }
+            Do::Fresh => return self.look_at_build(true, cx),
+            Do::Runs(tab) => return cx.open(TIMER, json!({ "tab": tab })),
             what => {
                 let Some(t) = &mut self.timer else { return };
                 match what {
@@ -494,8 +590,12 @@ impl Feature for Levelling {
         self.after(cx);
     }
     /// Newer shared data: PoE 2's guide is in it.
-    fn told(&mut self, topic: &str, _: &Value, cx: &mut Cx<Self>) {
-        if topic != topics::DATA || !self.poe2() || self.guide.is_none() { return }
+    fn told(&mut self, topic: &str, data: &Value, cx: &mut Cx<Self>) {
+        if topic == topics::CHARACTER && !self.poe2() { return self.know_character(data, cx) }
+        if topic != topics::DATA { return }
+        (self.viscera, self.free) = (None, None);
+        self.know_viscera(cx);
+        if !self.poe2() || self.guide.is_none() { return cx.changed() }
         let game = self.campaign(cx);
         if let Some(g) = &mut self.guide { g.set_game(game); self.kept[0].dirty = true }
         self.after(cx);
@@ -506,7 +606,9 @@ impl Feature for Levelling {
         match (kind, what) {
             (GUIDE, "next") if awake => self.act(Do::Step(1), cx),
             (GUIDE, "prev") if awake => self.act(Do::Step(-1), cx),
+            (GUIDE, "card") => { self.hold += 1; cx.changed() }
             (TIMER, "pause") => self.act(Do::Pause, cx),
+            (TIMER, "splits") => self.toggle_runs(cx),
             _ => {}
         }
     }

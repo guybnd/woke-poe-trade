@@ -44,6 +44,7 @@ impl App for Fake {
                 let (from, to) = (args["from"].as_i64().unwrap(), args["to"].as_i64().unwrap());
                 json!({ "path": "log", "lines": self.lines.iter().filter(|l| (from..=to).contains(&l.1)).map(|l| &l.0).collect::<Vec<_>>() }).to_string()
             }
+            "character-sync" => "{}".into(),
             other => panic!("{other}"),
         })
     }

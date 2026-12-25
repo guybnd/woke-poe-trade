@@ -114,6 +114,8 @@ impl Settings {
 fn module_on(book: &Book, settings: &Value, id: &str) -> bool {
     book.modules.iter().any(|m| m.id == id) && !settings["woke"]["off"].as_array().is_some_and(|off| off.iter().any(|o| o == id))
 }
+/// The same for one who only has the settings to read. False for a tool that game doesn't have.
+pub fn is_module_on(game: Game, settings: &Value, id: &str) -> bool { module_on(Book::of(game), settings, id) }
 /// Whether a kind of window is switched on in that game's tools, for one who only
 /// has the settings to read. Net worth goes by its reader too: `Settings::widget_on`.
 pub fn is_on(game: Game, settings: &Value, kind: &str) -> bool {

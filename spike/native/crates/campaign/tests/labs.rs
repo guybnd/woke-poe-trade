@@ -103,7 +103,7 @@ fn the_key_holds_the_card() {
     d.until("in", |s| here(s, Lab::Merciless));
     d.all.key("woke-lab:7:overlay");
     d.until("up", |s| s.held && s.open.is_none());
-    d.h.act(Do::LetGo);
+    d.h.act(Do::LetGo { opens: false });
     d.until("let go", |s| !s.held && here(s, Lab::Merciless));
     d.h.act(Do::Open(Lab::Normal));
     d.until("another", |s| here(s, Lab::Normal));

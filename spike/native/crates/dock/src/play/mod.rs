@@ -79,6 +79,8 @@ pub struct World {
     pub league: String,
     /// Icons whose card you pinned or keep open.
     pub kept: HashSet<Id>,
+    /// Icons put away: for good, a while, or where you are.
+    pub away: HashSet<Id>,
     /// Cards held open: by a click until the overlay shuts, or by a key until it comes again.
     pub held: HashMap<Id, Held>,
     out: Vec<PlayEvent>,
@@ -96,6 +98,8 @@ impl World {
     pub fn unpeek(&mut self, id: Id, key: Option<&str>) { self.asks.push((id, Ask::NoLine(key.map(Into::into)))) }
     /// Its card stays open while you play, or goes if it did: what a key does.
     pub fn hold(&mut self, id: Id) { self.asks.push((id, Ask::Hold)) }
+    /// That window is about to open.
+    pub fn opens(&self, window: i64) -> bool { self.out.iter().any(|e| matches!(e, PlayEvent::Open(id) if *id == window)) }
     pub fn poe2(&self) -> bool { self.facts.poe2 }
     pub fn change(&mut self, f: impl FnOnce(&mut Settings)) {
         f(&mut self.settings.borrow_mut());
@@ -246,7 +250,7 @@ impl Core {
     pub fn new(settings: Shared, now: f64, offset: f64) -> Core {
         let game = settings.borrow().game;
         let mut c = Core {
-            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
+            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
             tools: tools::all(game), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, item_menu: None, item_menu_due: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, notes: Notes::default(), found: false, active: false, blocked: false, seen: false,
@@ -331,6 +335,7 @@ impl Core {
     /// Asks every tool what it shows. After anything that may have changed it.
     pub fn look_again(&mut self) {
         self.world.kept = self.pins.0.iter().filter_map(|p| known(p.shows())).chain(self.held.keys().copied()).collect();
+        self.world.away = { let s = self.world.settings.borrow(); let row = Row::of(&s); row::ORDER.iter().copied().filter(|id| row.hidden(id) || self.away.is(&s, id, self.world.now)).collect() };
         let mut looks: Vec<(Id, Look)> = self.tools.iter().map(|t| (t.id(), t.look(&self.world))).collect();
         for (id, l) in &self.page { if !looks.iter().any(|(own, _)| own == id) { looks.push((id, l.clone())) } }
         for (id, l) in &looks {
