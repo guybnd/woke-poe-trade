@@ -785,7 +785,7 @@ const window = {
       await p.tap(O, 'fold')
       await c.quiet()
       finds.check('and come back', c.names(/^row-\d+$/).length > 0)
-    }),
+    }, { covers: [] }),
     of('filter-chip-menu', 60, "A mod's right-click menu picks when it is searched, and its slider sets its number.", null, async (c, finds, ctx) => {
       const { p } = ctx
       await c.window(ctx.game === 1 ? 'items/magic-ring.txt' : 'poe2/RareRubyJewel.txt')
