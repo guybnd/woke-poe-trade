@@ -158,7 +158,7 @@ impl MarketWindow {
             let Some(x) = &draw.shelf else { return div().into_any_element() };
             let Some(r) = x.rows.get(all[l.i]) else { return div().into_any_element() };
             let more = { let (s, at) = (draw.clone(), all[l.i]); move || links(&s, at) };
-            names(l.cells([name(&x.kind, r, draw.poe2), value(r, &draw), trend(r, &draw, x.reading)]), about(&x.kind, r, draw.picks.range), &popups, more).into_any_element()
+            names(l.cells([name(&x.kind, r, draw.poe2), value(r, &draw), trend(r, &draw, x.reading)]), about(&x.kind, r), &popups, more).into_any_element()
         }).tall(tall).key(move |i| x_keys.rows.get(keys[i]).map_or_else(Default::default, |r| format!("{}|{}|{}", x_keys.kind, r.name, r.variant).into()));
         vec![head, self.shelf.rows("prices", &cols, rows, w, cx).flex_1().min_h_0().into_any_element()]
     }
@@ -172,7 +172,7 @@ impl MarketWindow {
             let found = self.found_rows(s, x, &typed);
             let (Some(at), Some(place)) = (found.get(i).copied(), self.shelf.place(i)) else { return true };
             let Some(r) = x.rows.get(at) else { return true };
-            item::menu(&about(&x.kind, r, s.picks.range), links(s, at), gpui::point(place.left() + px(24.), place.bottom()), &self.at.popups, w, cx);
+            item::menu(&about(&x.kind, r), links(s, at), gpui::point(place.left() + px(24.), place.bottom()), &self.at.popups, w, cx);
             return true;
         }
         self.shelf.key(e, w, cx)
@@ -185,7 +185,11 @@ fn links(s: &Shown, at: usize) -> Vec<Entry> {
     let off = page.is_none();
     vec![entry("Open on poe.ninja", on(move |(), _: &mut Window, cx: &mut App| if let Some(p) = &page { woke_ui::open_link(p, cx) })).sign('\u{f35d}').off(off).into()]
 }
-fn about(kind: &str, r: &Price, range: Range) -> Named { named_of(kind, &r.name, &r.variant).note(browse::note(r, range)) }
+/// Its tooltip says how its price moved; one with no price says that.
+fn about(kind: &str, r: &Price) -> Named {
+    let of = named_of(kind, &r.name, &r.variant);
+    if r.est || r.chaos.is_none() { of.note(browse::NO_PRICE) } else { of }
+}
 fn name(kind: &str, r: &Price, poe2: bool) -> AnyElement {
     let words = if browse::two_lines(kind, &r.variant, poe2) {
         named(line(r.name.to_string(), rarity(kind)), Some(div().truncate().text_color(DIM).child(r.variant.to_string()).into_any_element()))

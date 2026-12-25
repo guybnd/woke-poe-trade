@@ -500,7 +500,8 @@ fn main() {
     let rolling = [one.clone(), two.clone()];
     let shots = shots(one, two, kept);
     let full = size(px(1620.), px(1800.));
-    let icons = fixtures.join("icons");
+    // `LOOK_ICONS`: another folder of game art, laid out as poecdn.com has it.
+    let icons = std::env::var_os("LOOK_ICONS").map_or(fixtures.join("icons"), PathBuf::from);
     // `LOOK_LATER=700` draws them that many ms on, for what moves by itself.
     let later: u64 = std::env::var("LOOK_LATER").ok().and_then(|n| n.parse().ok()).unwrap_or(60);
     // `LOOK_MOUSE=200,300` holds the mouse there.
@@ -1019,6 +1020,38 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         add(name, (1220., 780.), 2500, Box::new(move |w, cx| (vec![Part::Row(16., { lend(&shop, &kept, cx); names }.iter().map(|n| woke_panel::by_name::name_tip(&shop.data, *n)(w, cx)).collect())], false)));
     }
 
+    // One of every kind that stacks, and two as the Craft window has them: what they do for its item comes first.
+    for (name, poe2, gear, names) in [
+        ("stack-1a", false, "", &["Divine Orb", "Deafening Essence of Greed", "Essence of Hysteria"][..]),
+        ("stack-1b", false, "", &["Abrasive Catalyst", "Bloodstained Fossil", "Ambush Scarab", "Amber Oil"]),
+        ("stack-1c", false, "", &["Headhunter", "Craicic Vassal", "Sacrifice at Dusk", "Chaos Orb"]),
+        ("stack-1-craft", false, "Body Armours", &["Deafening Essence of Greed", "Essence of Hysteria"]),
+        ("stack-2a", true, "", &["Divine Orb", "Essence of Hysteria", "Perfect Jeweller's Orb", "Omen of Whittling"]),
+        ("stack-2b", true, "", &["Iron Rune", "Soul Core of Tacati", "Flesh Catalyst", "Uncut Spirit Gem"]),
+        ("stack-2c", true, "", &["Headhunter", "Liquid Paranoia", "Simulacrum", "Exalted Orb"]),
+        ("stack-2-craft", true, "Boots", &["Essence of Hysteria", "Iron Rune"]),
+    ] {
+        let shop = if poe2 { two.clone() } else { one.clone() };
+        let kept = kept.clone();
+        add(name, (1900., 760.), 2500, Box::new(move |w, cx| {
+            lend(&shop, &kept, cx);
+            woke_ui::parts::item::set(Some(std::rc::Rc::new(woke_panel::Names { data: shop.data.clone(), league: "Standard".into() })));
+            let of = |n: &&str| woke_ui::parts::item::Named { gear: Some(gear.into()).filter(|_| !gear.is_empty()), ..woke_ui::parts::item::Named::new(n.to_string()) };
+            (vec![Part::Row(14., names.iter().filter_map(|n| woke_ui::parts::item::tooltip(&of(n), w, cx)).collect())], false)
+        }));
+    }
+
+    // poe.ninja's rows that are named after what sets their price, not after an item.
+    {
+        let (shop, kept) = (one.clone(), kept.clone());
+        add("rows-1", (1620., 700.), 2500, Box::new(move |w, cx| {
+            lend(&shop, &kept, cx);
+            woke_ui::parts::item::set(Some(std::rc::Rc::new(woke_panel::Names { data: shop.data.clone(), league: "Standard".into() })));
+            let rows = [("Bastion of Hope", "ForbiddenJewel", "Forbidden Flesh, Guardian"), ("Axe Attacks deal 12% increased Damage with Hits and Ailments", "ClusterJewel", "8 passives, 84"), ("Map (Tier 16)", "Map", "T16, Gen-24")];
+            let tips = rows.iter().filter_map(|(n, k, v)| woke_ui::parts::item::tooltip(&woke_ui::parts::item::Named::new(*n).kind(Some(*k)).variant(Some(*v)), w, cx)).collect();
+            (vec![Part::Row(14., tips)], false)
+        }));
+    }
     // A beast, a listed gem version and a temple's room.
     let (shop, dir) = (one.clone(), kept.clone());
     add("name-others", (1220., 780.), 2500, Box::new(move |w, cx| {

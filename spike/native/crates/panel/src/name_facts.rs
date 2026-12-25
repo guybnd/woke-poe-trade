@@ -4,6 +4,7 @@
 //! base-tip-extras.ts, card-tip-extras.ts, essence-tip.ts and poe2/tip.ts.
 //! It reads files: off the window's thread.
 use super::files::{CARDS, DROPS, Lazy};
+use super::item_tip::stack::{Side, Slot};
 use super::ties::{Stash, Ties};
 use gpui::Rgba;
 use serde::Deserialize;
@@ -26,6 +27,7 @@ use woke_net::related::{Tips, uniques_on};
 use woke_ui::theme::*;
 
 pub(crate) type Line = Vec<(String, Rgba)>;
+pub(crate) const ON_BASE: &str = "Uniques that drop on this base";
 type Group = Vec<Line>;
 
 /// The app's prices as they are when the tooltip opens.
@@ -303,7 +305,7 @@ fn on_base(data: &GameData, tips: &Tips, name: &str, asked: Option<&Asked>) -> G
     }).collect();
     if all.is_empty() { return vec![] }
     all.sort_by(|a, b| a.off.is_some().cmp(&b.off.is_some()).then(b.chaos.unwrap_or(-1.).total_cmp(&a.chaos.unwrap_or(-1.))));
-    let mut out = vec![words("Uniques that drop on this base", FAINT)];
+    let mut out = vec![words(ON_BASE, FAINT)];
     let marked = all.iter().take(UNIQUES).any(|u| u.off.is_some());
     for u in all.iter().take(UNIQUES) {
         let mut line = words(&u.name, UNIQUE);
@@ -317,8 +319,8 @@ fn on_base(data: &GameData, tips: &Tips, name: &str, asked: Option<&Asked>) -> G
     out
 }
 
-/// "Weapons", "Two-hand weapons, Quiver": an essence's item classes in few words.
-fn slots(all: &[String]) -> String {
+/// "Weapons"; "Two-hand weapons" and "Quiver": an essence's item classes in few words.
+fn slots(all: &[String]) -> Vec<String> {
     const ONE: [&str; 8] = ["Claw", "Dagger", "One Handed Axe", "One Handed Mace", "One Handed Sword", "Sceptre", "Thrusting One Handed Sword", "Wand"];
     const TWO: [&str; 5] = ["Bow", "Staff", "Two Handed Axe", "Two Handed Mace", "Two Handed Sword"];
     let both: Vec<&str> = ONE.into_iter().chain(TWO).collect();
@@ -328,16 +330,15 @@ fn slots(all: &[String]) -> String {
         if group.iter().all(|s| left.contains(s)) { left.retain(|s| !group.contains(s)); out.push(word.into()) }
     }
     out.extend(left.into_iter().map(|s| s.replace(" Handed", "-handed").replace("Thrusting One-handed Sword", "Rapier")));
-    out.join(", ")
+    out
 }
-fn essence(name: &str) -> Group {
+/// What a PoE 1 essence forces, a row for each set of slots.
+pub(crate) fn essence(name: &str) -> Vec<Slot> {
     let essences = ESSENCES.read();
-    let Some(all) = essences.as_deref().and_then(|e| e.get(name)).filter(|e| !e.is_empty()) else { return vec![] };
-    [words("Forces one of these, by slot:", DIM)].into_iter().chain(all.iter().map(|f| {
-        let (on, lines, side) = match f { Forced::Sided(on, lines, side) => (on, lines, side.as_str()), Forced::Plain(on, lines) => (on, lines, "") };
-        let side = match side { "P" => "prefix ", "S" => "suffix ", _ => "" };
-        vec![(format!("{}: ", slots(on)), DIM), (side.into(), FAINT), (lines.join(", "), MAGIC)]
-    })).collect()
+    essences.as_deref().and_then(|e| e.get(name)).into_iter().flatten().map(|f| {
+        let (on, lines, side) = match f { Forced::Sided(on, lines, side) => (on, lines, Side::of(side)), Forced::Plain(on, lines) => (on, lines, None) };
+        Slot { on: slots(on), text: lines.join(", "), side, lit: false, ink: None }
+    }).collect()
 }
 
 /// A card's set against its reward, how rare it is and where it's likeliest.
@@ -389,7 +390,7 @@ fn map(name: &str, asked: Option<&Asked>) -> Vec<Group> {
 fn corpse(name: &str) -> Vec<Group> {
     let corpses = CORPSES.read();
     let Some(c) = corpses.as_deref().and_then(|all| all.get(name)) else { return vec![] };
-    vec![vec![words("Raise Spectre corpse", DIM), pair("Monster", c.c.clone())], c.a.iter().map(|l| words(l, MAGIC)).collect(), (c.m > 0).then(|| words("Mirage areas only", DIM)).into_iter().collect()]
+    vec![vec![pair("Monster", c.c.clone())], c.a.iter().map(|l| words(l, MAGIC)).collect(), (c.m > 0).then(|| words("Mirage areas only", DIM)).into_iter().collect()]
 }
 
 /// What each effect of a Viscera sells for, the dearest first: one price for the name would only be one effect's.
@@ -398,8 +399,7 @@ fn effects(mut rows: Vec<Row>, rates: &Rates) -> Group {
     rows.sort_by(|a, b| b.chaos.total_cmp(&a.chaos));
     if rows.is_empty() { return vec![] }
     let n = rows.len();
-    let mut out = vec![words(if n == 1 { "1 effect".into() } else { format!("{n} effects") }, DIM)];
-    out.extend(rows.into_iter().take(MOST).map(|r| vec![(r.variant.unwrap_or_default(), MAGIC), (format!("  {}", rates.price(r.chaos)), FG)]));
+    let mut out: Group = rows.into_iter().take(MOST).map(|r| vec![(r.variant.unwrap_or_default(), MAGIC), (format!("  {}", rates.price(r.chaos)), FG)]).collect();
     if n > MOST { out.push(words(format!("and {} more", n - MOST), FAINT)) }
     out
 }
@@ -463,9 +463,18 @@ fn beast(data: &GameData, name: &str) -> Vec<Group> {
     let Some(tips) = super::related::read_tips(data) else { return vec![] };
     // The game's own spelling put right, as today's.
     let lines: Group = tips.bestiary.with(name).flat_map(|r| [words(format!("{}: {}", r.g.replace("Modifer", "Modifier"), r.r), MAGIC)].into_iter().chain(r.n.iter().map(|n| words(n.clone(), DIM)))).collect();
-    if lines.is_empty() { vec![] } else { vec![vec![words("Blood Altar recipes", GOLD)], lines] }
+    if lines.is_empty() { vec![] } else { vec![vec![words("Blood Altar recipes", FAINT)], lines] }
 }
 
+/// What stands under its name in the bar: which kind of thing it is, where the name doesn't say.
+pub(crate) fn under(name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> String {
+    let Some(info) = info else { return String::new() };
+    if info.namespace == Namespace::CapturedBeast { return "Captured beast".into() }
+    if CORPSES.read().is_some_and(|c| c.contains_key(name)) { return "Raise Spectre corpse".into() }
+    if !is_viscera(info) { return String::new() }
+    match asked.map_or(0, |a| a.book.variants("ITEM", name).iter().filter(|r| r.variant.is_some()).count()) { 0 => "Viscera".into(), 1 => "Viscera \u{b7} 1 effect".into(), n => format!("Viscera \u{b7} {n} effects") }
+}
+pub(crate) fn is_viscera(info: &BaseType) -> bool { info.craftable.as_ref().is_some_and(|c| c.category.as_str() == "Viscera") }
 /// Everything of it, group by group. `info`: none for a name the data doesn't have.
 pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> Vec<Group> {
     let Some(info) = info else { return vec![] };
@@ -480,7 +489,6 @@ pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, aske
             let mut out = if !poe2 { base(name) } else if gear { base2(name, &copies) } else { vec![] };
             if !poe2 {
                 out.extend(corpse(name));
-                if name.contains("Essence of ") { out.push(essence(name)) }
                 if name.ends_with(" Map") { out.extend(map(name, asked)) }
             }
             if gear && !name.ends_with(" Map") {
@@ -496,7 +504,7 @@ pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, aske
         BASES.read().is_some_and(|b| b.contains_key(name)) && !CORPSES.read().is_some_and(|c| c.contains_key(name))
     };
     if let Some(a) = asked.filter(|_| !base) && matches!(info.namespace, Namespace::Item | Namespace::DivinationCard) {
-        if info.craftable.as_ref().is_some_and(|c| c.category.as_str() == "Viscera") { out.push(effects(a.book.variants("ITEM", name), &a.rates)) }
+        if is_viscera(info) { out.push(effects(a.book.variants("ITEM", name), &a.rates)) }
         out.push(held(name, info.namespace.as_str(), a, poe2).into_iter().collect());
     }
     out.retain(|g| !g.is_empty());
@@ -531,8 +539,9 @@ mod tests {
 
     #[test]
     fn essences_cards_and_maps() {
-        let e = read(Game::Poe1, "Deafening Essence of Anger");
-        assert_eq!(e[..2], ["Forces one of these, by slot:", "Amulet, Ring: suffix (31-34)% increased Fire Damage"], "{e:?}");
+        crate::item_tip::set_data_root(public());
+        let e = essence("Deafening Essence of Anger");
+        assert_eq!(e[0], Slot { on: vec!["Amulet".into(), "Ring".into()], text: "(31-34)% increased Fire Damage".into(), side: Some(Side::Suffix), lit: false, ink: None });
         let c = read(Game::Poe1, "The Doctor");
         assert!(c.iter().any(|l| l.starts_with("Likeliest in ")), "{c:?}");
         let m = top_tiers(&[("MovementVelocity", 86.), ("FireResistance", 84.), ("ColdResistance", 80.), ("Else", 90.)], false);
@@ -580,7 +589,7 @@ mod tests {
         assert_eq!(said(vec![held("Iron Rune", "ITEM", &two, true).into_iter().collect()]), ["You have 3 in public tabs"]);
         let row = |v: &str, chaos| Row { variant: Some(v.into()), chaos, ..Default::default() };
         let all = said(vec![effects(vec![row("Low", 1.), row("High", 9.)], &one.rates)]);
-        assert!(all[0] == "2 effects" && all[1].starts_with("High  ") && all[2].starts_with("Low  "), "{all:?}");
+        assert!(all[0].starts_with("High  ") && all[1].starts_with("Low  "), "{all:?}");
     }
     #[test]
     fn a_foulborn_ones_own_lines() {

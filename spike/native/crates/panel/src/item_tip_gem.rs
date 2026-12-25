@@ -2,7 +2,7 @@
 //! level and quality it is listed at, and a ring for each support socket.
 use woke_ui::places::Placed as _;
 use super::text::*;
-use super::named::{STRIP, Strip};
+use super::named::{ROOM, Strip};
 use super::{MIN, data_file, data_records, keywords};
 use gpui::{Bounds, Context, Div, Pixels, Rgba, Window, canvas, div, prelude::*, px};
 use serde_json::Value;
@@ -242,7 +242,7 @@ impl GemView {
     }
     /// With what it sells for under it.
     pub(crate) fn sell(&mut self, strip: Option<Strip>) {
-        if strip.is_some() { self.w = self.w.max(STRIP) }
+        if strip.is_some() { self.w = self.w.max(ROOM) }
         self.strip = strip;
     }
     fn change(&mut self, to: Option<i64>, tab: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -328,7 +328,7 @@ fn divider() -> impl IntoElement {
 }
 
 impl Render for GemView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // In place its words open under the pointer.
         let here = self.in_place.is_some();
         let line = |l: &Rc<Rich>| if here { l.draw_live(true).into_any_element() } else { l.draw().into_any_element() };
@@ -353,6 +353,6 @@ impl Render for GemView {
             })))
             .children(self.sections.iter().map(|(tabs, lines)| block().items_center().child(divider())
                 .when(!tabs.is_empty(), |d| d.child(tab_row(tabs, self.tab, cx))).children(lines.iter().map(line))))
-            .children(self.strip.as_ref().map(|s| s.draw(0x84c5bf)))
+            .children(self.strip.as_ref().map(|s| s.draw(0x84c5bf, w)))
     }
 }

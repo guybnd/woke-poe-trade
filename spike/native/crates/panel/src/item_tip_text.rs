@@ -26,8 +26,11 @@ pub const LINE_FACE: Face = face(LABEL, 15., FontWeight::NORMAL);
 pub const NAME_FACE: Face = face(LABEL, 18., FontWeight::NORMAL);
 pub const HEADING_FACE: Face = face(LABEL, 13., FontWeight::NORMAL);
 pub const FOOT_FACE: Face = face(BODY, 11.5, FontWeight::NORMAL);
-pub const NUMBER_FACE: Face = face(NUM, 13., FontWeight::SEMIBOLD);
-pub const RANGE_FACE: Face = face(NUM, 13., FontWeight::NORMAL);
+/// Numbers stand in the game's own font, as its tooltips have them.
+pub const NUMBER_FACE: Face = LINE_FACE;
+pub const RANGE_FACE: Face = LINE_FACE;
+/// What is written small on a badge.
+pub const BADGE_FACE: Face = face(NUM, 11.5, FontWeight::SEMIBOLD);
 pub const RAW_FACE: Face = Face { lead: 0., rise: 5., ..face(NUM, 11., FontWeight::NORMAL) };
 pub const DESC_FACE: Face = Face { italic: true, ..face(BODY, 15., FontWeight::NORMAL) };
 

@@ -343,7 +343,7 @@ impl Span {
     pub fn days(self) -> usize { match self { Span::Day => 1, Span::ThreeDays => 3, Span::Week => WEEK } }
     pub fn of(word: &str) -> Option<Span> { SPANS.iter().find(|s| s.1 == word).map(|s| s.0) }
 }
-const SPANS: [(Span, &str); 3] = [(Span::Day, "24h"), (Span::ThreeDays, "3d"), (Span::Week, "7d")];
+pub(crate) const SPANS: [(Span, &str); 3] = [(Span::Day, "24h"), (Span::ThreeDays, "3d"), (Span::Week, "7d")];
 
 /// 40% over the app's size, to read at a glance beside a stash cell.
 const BIG: f32 = 1.4;
@@ -385,6 +385,19 @@ pub(crate) fn span_of(row: &Row, span: Span, poe2: bool) -> Option<(Vec<f64>, f6
     let p = past(row.chaos, &row.graph, span.days(), poe2);
     Some((p.line(), p.change?, p.covers()))
 }
+
+thread_local! {
+    /// The days a tooltip's price line shows, and what keeps the player's pick.
+    static TIP_SPAN: std::cell::Cell<Span> = const { std::cell::Cell::new(Span::Week) };
+    static KEEP: std::cell::RefCell<Option<std::rc::Rc<dyn Fn(Span)>>> = const { std::cell::RefCell::new(None) };
+}
+pub(crate) fn tip_span() -> Span { TIP_SPAN.get() }
+pub(crate) fn pick_tip_span(span: Span) {
+    TIP_SPAN.set(span);
+    if let Some(keep) = KEEP.with_borrow(Clone::clone) { keep(span) }
+}
+/// Once, as the app starts: the days as last picked, and what keeps the next pick.
+pub fn tip_days(first: Span, keep: impl Fn(Span) + 'static) { TIP_SPAN.set(first); KEEP.set(Some(std::rc::Rc::new(keep))) }
 
 impl InstantCard {
     pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
@@ -500,11 +513,11 @@ impl InstantCard {
         let have = a.have();
         let doubt = a.doubt(f);
         block
-            .children(rows.iter().map(|r| div().flex().w_full().items_center().gap(z(10.)).num(z(19.)).line_height(relative(1.5)).text_color(c(0xffffff))
+            .children(rows.iter().map(|r| div().flex().w_full().items_center().gap(z(10.)).game_num(z(19.)).line_height(relative(1.5)).text_color(c(0xffffff))
                 .child(side(&r.left.n, r.left.of).justify_end())
                 .child(div().flex_none().text_size(z(11.5)).text_color(DIM).child("⇄"))
                 .child(side(&r.right.n, r.right.of))))
-            .when(rows.is_empty(), |d| d.child(div().num(z(19.)).text_color(c(0xffffff)).child("—")))
+            .when(rows.is_empty(), |d| d.child(div().game_num(z(19.)).text_color(c(0xffffff)).child("—")))
             .when(have > 1. && a.name() != "Chaos Orb", |d| {
                 let total = ninja_total(f.row.chaos * have, &a.stack_rates());
                 d.child(div().mt(z(2.)).flex().items_center().label(z(15.)).text_color(DIM).child(format!("Your {have} =\u{a0}"))

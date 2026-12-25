@@ -88,7 +88,7 @@ impl Line {
             p => kw.line(&p.text, LINE_FACE, color, skill.as_ref()),
         }).collect();
         if place.faint(&whole) { for s in &mut spans { s.color.a *= 0.6 } }
-        let small = Face { size: 11., lead: 1., ..NUMBER_FACE };
+        let small = Face { size: 11., lead: 1., ..BADGE_FACE };
         let quality = line.quality.map(|q| {
             let s = Span { color: roll_colour(q as f32), ..span(format!("{q}%"), small, FG) };
             (q as f32, Rc::new(lay(&[s], small, 100., true, window)))
