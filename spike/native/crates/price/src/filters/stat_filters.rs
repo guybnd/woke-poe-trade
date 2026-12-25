@@ -310,13 +310,30 @@ pub(super) fn promote_fractured(ctx: &mut Ctx) -> Result<(), Error> {
     Ok(())
 }
 
+/// Where the first of these mods stands on the item.
+pub(crate) fn place_on_item(item: &ParsedItem, sources: &[StatSource]) -> Option<usize> {
+    sources.iter().filter_map(|s| item.new_mods.iter().position(|m| Arc::ptr_eq(m, &s.modifier))).min()
+}
+
+/// Rows for lines that a total took in, unticked, with the marks a new check gives them.
+pub(crate) fn rows_of_lines(env: &Env, lines: Vec<StatCalculated>, range: f64) -> Result<Vec<StatFilter>, Error> {
+    let mut ctx = Ctx::new(env, range, lines);
+    ctx.push_lines()?;
+    tweaks::finish(&mut ctx)?;
+    let mut rows = std::mem::take(&mut ctx.filters);
+    // The item's own open sides come along.
+    rows.retain(|f| ctx.lines.iter().any(|c| same_line(f, c)));
+    for f in &mut rows {
+        (f.disabled, f.hidden, f.in_total, f.opened) = (true, None, true, true);
+        if env.data.is_poe2() { super::poe2::mark_origin(f) }
+    }
+    Ok(rows)
+}
+
 /// The local mods a property total is made of come back as unticked rows, placed
 /// by where their mod sits on the item, so the list reads like the game's tooltip.
 fn add_in_total_mods(ctx: &mut Ctx) -> Result<(), Error> {
-    let mods = &ctx.env.item.new_mods;
-    let place = |sources: &[StatSource]| {
-        sources.iter().filter_map(|s| mods.iter().position(|m| Arc::ptr_eq(m, &s.modifier))).min()
-    };
+    let place = |sources: &[StatSource]| place_on_item(ctx.env.item, sources);
     for line in std::mem::take(&mut ctx.in_total) {
         // An uncorrupted fractured mod is also a hidden Fractured row of the same
         // mod; this row replaces it.
@@ -338,7 +355,7 @@ fn add_in_total_mods(ctx: &mut Ctx) -> Result<(), Error> {
 }
 
 /// The row was made of this very line.
-fn same_line(row: &StatFilter, line: &StatCalculated) -> bool {
+pub(crate) fn same_line(row: &StatFilter, line: &StatCalculated) -> bool {
     row.tag != FilterTag::Property
         && !row.is_kind(ModifierType::Pseudo)
         && row.stat_ref == line.stat.ref_
@@ -350,7 +367,7 @@ fn same_line(row: &StatFilter, line: &StatCalculated) -> bool {
 
 /// The trade ids a line searches by; none for a line the site has no stat of.
 /// A PoE 2 relic's mods have "sanctum" ids of their own.
-fn stat_trade_id(stat: &Stat, kind: ModifierType, category: Option<&ItemCategory>) -> Vec<String> {
+pub(crate) fn stat_trade_id(stat: &Stat, kind: ModifierType, category: Option<&ItemCategory>) -> Vec<String> {
     let ids = &stat.trade.ids;
     let sanctum = ids.get("sanctum").filter(|_| category == Some(&SanctumRelic));
     sanctum.or_else(|| ids.get(kind.as_str())).unwrap_or_default().to_vec()

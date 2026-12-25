@@ -251,23 +251,23 @@ fn untick_spirit_mods(stats: &mut [FilterOrGroup]) {
 }
 
 /// A row whose every mod is desecrated (or crafted) wears that look.
+pub(super) fn mark_origin(row: &mut StatFilter) {
+    if row.origin.is_some() || row.is_kind(ModifierType::Pseudo) || row.tag == FilterTag::Property {
+        return;
+    }
+    let Some(origin) = row.sources.first().and_then(|s| s.modifier.info.origin) else { return };
+    if row.sources.iter().all(|s| s.modifier.info.origin == Some(origin)) {
+        row.origin = Some(match origin {
+            ModOrigin::Desecrated => Origin::Desecrated,
+            ModOrigin::Crafted => Origin::Crafted,
+        });
+    }
+}
 fn mark_origins(stats: &mut [FilterOrGroup]) {
-    let mark = |row: &mut StatFilter| {
-        if row.origin.is_some() || row.is_kind(ModifierType::Pseudo) || row.tag == FilterTag::Property {
-            return;
-        }
-        let Some(origin) = row.sources.first().and_then(|s| s.modifier.info.origin) else { return };
-        if row.sources.iter().all(|s| s.modifier.info.origin == Some(origin)) {
-            row.origin = Some(match origin {
-                ModOrigin::Desecrated => Origin::Desecrated,
-                ModOrigin::Crafted => Origin::Crafted,
-            });
-        }
-    };
     for stat in stats {
         match stat {
-            FilterOrGroup::Row(row) => mark(row),
-            FilterOrGroup::Group(group) => group.stats.iter_mut().for_each(mark),
+            FilterOrGroup::Row(row) => mark_origin(row),
+            FilterOrGroup::Group(group) => group.stats.iter_mut().for_each(mark_origin),
         }
     }
 }

@@ -220,8 +220,9 @@ impl Listings {
     }
 }
 
+/// The rows a search is about: their places in this list are the ones its columns and checks go by.
 fn stat_rows(stats: &[FilterOrGroup], poe2: bool) -> Vec<StatRow> {
-    stats.iter().map(|s| {
+    stats.iter().filter(|s| s.is_sent()).map(|s| {
         let r = s.head();
         StatRow {
             trade_id: r.trade_id.clone(), stat_ref: r.stat_ref.clone(), text: r.text.clone(), disabled: r.disabled,
@@ -300,7 +301,7 @@ impl Panel {
     fn columns(&self) -> Vec<Column> {
         let p = self.preset();
         let rows = stat_rows(&p.stats, self.data.is_poe2());
-        let places: Vec<Option<u8>> = p.stats.iter().map(|s| s.head().roll.as_ref().and_then(|r| r.dp_places)).collect();
+        let places: Vec<Option<u8>> = p.stats.iter().filter(|s| s.is_sent()).map(|s| s.head().roll.as_ref().and_then(|r| r.dp_places)).collect();
         let mut columns = cols::stat_columns_with_places(&rows, &places);
         let added: Vec<AddedRow> = p.filters.added_mods.iter().filter(|m| m.option.is_none()).map(|m| AddedRow {
             stat_ref: m.stat_ref.clone(), trade_id: m.trade_id.clone(), kind: format!("{:?}", m.kind).to_lowercase(), min: m.min, max: m.max, disabled: m.disabled, group: m.group,
@@ -759,7 +760,7 @@ impl Panel {
     fn body_with(&self, changes: &[Change]) -> Option<String> {
         if changes.is_empty() { return self.body().map(|b| b.to_string()) }
         let p = self.preset();
-        let mut stats = p.stats.clone();
+        let mut stats: Vec<_> = p.stats.iter().filter(|s| s.is_sent()).cloned().collect();
         for ch in changes {
             let row = stats[ch.row].head_mut();
             row.disabled = ch.disabled;
@@ -772,7 +773,7 @@ impl Panel {
     }
     /// This row filters the loaded listings.
     pub(crate) fn filters_here(&self, id: RowId) -> bool {
-        self.checks().iter().any(|c| self.stats().get(c.row).is_some_and(|s| s.head().id == id))
+        self.checks().iter().any(|c| self.stats().iter().filter(|s| s.is_sent()).nth(c.row).is_some_and(|s| s.head().id == id))
     }
     /// The tighter range on a column, for its header.
     fn range_here(&self, column: &Column) -> Option<String> {

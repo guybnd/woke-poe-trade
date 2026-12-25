@@ -790,6 +790,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     // What is round a check, and checks that aren't one: (picture, PoE 2, item, answers, league, steps)
     type Framed = (&'static str, bool, String, Site, &'static str, &'static [&'static str]);
     let read = |path: &str| std::fs::read_to_string(one.fixtures.join(format!("{path}.txt"))).unwrap();
+    let ruby_ring = || read("poe2/RareRingResLife").replace("Gold Ring", "Ruby Ring").replace("{ Implicit Modifier }", "{ Implicit Modifier \u{2014} Elemental, Fire, Resistance }").replace("12(6-15)% increased Rarity of Items found", "+25(20-30)% to Fire Resistance");
     let (armour, poe2_rare) = (one.item("rare-body-armour-tiers"), read("poe2/HighDamageRareItem"));
     let magic = "Item Class: Belts\r\nRarity: Magic\r\nStout Something of Nowhere\r\n--------\r\nItem Level: 80\r\n--------\r\n+20 to maximum Life\r\n";
     let shaped = "Item Class: Amulets\r\nRarity: Unique\r\nOnyx Amulet\r\n--------\r\nRequirements:\r\nLevel: 20\r\n--------\r\nItem Level: 85\r\n--------\r\n+12 to all Attributes (implicit)\r\n--------\r\nUnidentified\r\n";
@@ -829,6 +830,8 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("top-jack", false, one.item("unique-carcass-jack-6l"), Site::Listed, "Covens", &[]), ("top-colours", false, one.item("unique-carcass-jack-6l"), Site::Listed, "Covens", &["colours"]),
         ("top-cluster", false, one.item("rare-cluster-large"), Site::Listed, "Covens", &[]), ("top-magic", false, one.item("magic-ring"), Site::Listed, "Covens", &["scope"]),
         ("sweep-tick", false, one.item("rare-body-armour-tiers"), Site::Listed, "Covens", &["sweep=1 3"]), ("sweep-tick-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &["sweep=2 0"]),
+        ("unfold-closed", false, one.item("rare-ring"), Site::Listed, "Covens", &[]), ("unfold-open", false, one.item("rare-ring"), Site::Listed, "Covens", &["unfold=total Elemental"]),
+        ("unfold-closed-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &[]), ("unfold-open-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &["unfold=total Elemental"]), ("unfold-ticked-poe2", true, ruby_ring(), Site::Listed, "Forbidden Rites", &["unfold=total Elemental", "click=Fire", "click=Cold"]),
         ("sweep-ticked", false, one.item("rare-body-armour-tiers"), Site::Listed, "Covens", &["sweep=1 3", "sweep-drop"]),
         ("waiting-rows", false, armour.clone(), Site::Slow, "Covens", &["search"]), ("waiting-rows-poe2", true, poe2_rare.clone(), Site::Slow, "Forbidden Rites", &["search"]),
         ("waiting-old-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["search", "later:click=Attack Speed"]),

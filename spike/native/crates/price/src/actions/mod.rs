@@ -16,12 +16,14 @@ pub mod rolls;
 pub mod runes;
 pub mod scope;
 pub mod tiers;
+mod unfold;
 pub mod worth;
 
 pub use all::AllState;
 pub use exclude::{can_exclude, fractured_copy, fractured_only_ids, is_fractured_only};
 pub use menu::{Action, Entry, MenuItem};
 pub use tiers::Tiers;
+pub use unfold::is_total;
 
 use crate::filters::types::*;
 use crate::look::order::Shown;
@@ -49,6 +51,7 @@ pub struct Edits {
     base: HashMap<&'static str, base::BaseState>,
     white: HashMap<&'static str, rarity::White>,
     cluster: HashMap<&'static str, cluster::Own>,
+    unfolded: unfold::Unfolded,
 }
 
 impl Edits {
