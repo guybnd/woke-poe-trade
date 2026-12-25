@@ -101,7 +101,8 @@ const all = [
   }, { covers: [] }),
   part('ctrl-space-search/keys', 90, 'Down and Up pick another row and the side follows; Ctrl + Right shows one kind; a click on a row picks it.', '', async (p, finds) => {
     await openSearch(p, 'orb')
-    if (!finds.check('there are rows', await p.wait(() => searchRows(p).length > 2, 6000), searchSays(p))) return
+    // Not the things to try, which stand there until what is typed was looked up.
+    if (!finds.check('there are rows', await p.wait(() => { const r = searchRows(p); return r.length > 2 && /orb/i.test(r[0].name) }, 6000), searchSays(p))) return
     const side = () => { const b = p.place(O, 'title'); return b ? inIt(p, 'words').filter(a => within(b, a[1])).map(a => a[0]).join(' ') : searchSays(p) }
     const first = await p.shot('first')
     const was = searchSays(p)
