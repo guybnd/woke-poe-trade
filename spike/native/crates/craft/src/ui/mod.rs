@@ -181,14 +181,14 @@ impl CraftWindow {
         // The feature was made anew after a fault, and thinks it's shut.
         let Some(s) = self.state() else { return };
         if self.seen && !s.shown { self.feature.act(Do::Shown(true)) }
-        let Some(b) = &s.bench else { return };
+        let Some(b) = &s.bench else { self.slam = None; return };
         if self.was == (b.rev, b.run) { return }
         let new = self.was.1 != b.run;
         self.was = (b.rev, b.run);
         let own = Rc::make_mut(&mut self.own);
         (own.row, own.rune, own.outcome, own.level, own.clashes) = (None, None, None, None, None);
         self.steps.scroll_to_item(b.at);
-        if new { own.open.clear(); own.flash = None; own.outcomes.clear(); for h in self.sides.iter().chain([&self.main, &self.left]) { h.set_offset(point(px(0.), px(0.))) } }
+        if new { self.slam = None; own.open.clear(); own.flash = None; own.outcomes.clear(); for h in self.sides.iter().chain([&self.main, &self.left]) { h.set_offset(point(px(0.), px(0.))) } }
         // The wheel turned on while the last one was set.
         own.rolling = own.rolling.take().filter(|r| r.want != r.sent && b.steps[b.at].roll == Some((r.at, r.line))).map(|r| Rolling { rev: b.rev, sent: r.want, ..r });
         if let Some(r) = &own.rolling { self.feature.act(Do::On(b.rev, Edit::Roll { at: r.at, line: r.line, k: r.k, value: r.want })) }
@@ -307,7 +307,7 @@ impl CraftWindow {
         let Some(a) = b.action().filter(|_| b.held) else { return (None, false) };
         let picture = item::picture(&Named::new(a.name.to_string()));
         let cursor = picture.and_then(|at| woke_ui::cursors::hold(&at, &woke_ui::widgets::pixels(&at, w, cx)?));
-        match cursor { Some(c) => (Some(c.into_any_element()), false), None => (Some(self.at_mouse(self.mouse, -18.).size(px(44.)).child(pic(&a.name, 44., '\u{f51e}')).into_any_element()), true) }
+        match cursor { Some(c) => (Some(c.into_any_element()), false), None => (Some(self.at_mouse(self.mouse, -18.).size(px(24.)).child(pic(&a.name, 24., '\u{f51e}')).into_any_element()), true) }
     }
     fn at_mouse(&self, at: Point<Pixels>, by: f32) -> gpui::Div {
         let from = self.room.get().origin;
@@ -317,9 +317,9 @@ impl CraftWindow {
     fn used(&self) -> Option<AnyElement> {
         let (name, at, n) = self.slam.as_ref()?;
         let name = name.clone();
-        Some(self.at_mouse(*at, 4.4).with_animation(("slam", *n), Animation::new(Duration::from_millis(500)), move |d, t| {
+        Some(self.at_mouse(*at, 2.4).with_animation(("slam", *n), Animation::new(Duration::from_millis(500)), move |d, t| {
             let Some((scale, seen)) = slam_at(t) else { return d.hidden() };
-            let size = 44. * scale;
+            let size = 24. * scale;
             d.opacity(seen).child(div().absolute().left(px(-size / 2.)).top(px(-size / 2.)).size(px(size)).child(pic(&name, size, '\u{f51e}')))
         }).into_any_element())
     }

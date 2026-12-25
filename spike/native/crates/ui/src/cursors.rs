@@ -24,6 +24,8 @@ pub const CLOSER: CursorStyle = CursorStyle::IBeamCursorForVerticalLayout;
 pub const FARTHER: CursorStyle = CursorStyle::OperationNotAllowed;
 /// The gold lens over a price check's line while Ctrl is held. GPUI's word for a left edge.
 const LENS: CursorStyle = CursorStyle::ResizeLeft;
+/// Two ways across, over a number that is dragged: Ctrl makes no lens of it. GPUI's word for a column's edge.
+pub const NUMBER: CursorStyle = CursorStyle::ResizeColumn;
 /// The picture last given to `hold`. GPUI's word for a right edge.
 const HELD: CursorStyle = CursorStyle::ResizeRight;
 

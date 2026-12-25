@@ -1205,9 +1205,9 @@ impl Frame {
                 .into_inner()
         };
         let style = of(false);
-        // What one types in keeps its own, and so does a cursor for the whole window.
+        // What one types or drags a number in keeps its own, and so does a cursor for the whole window.
         if !window.modifiers.control
-            || style == Some(CursorStyle::IBeam)
+            || matches!(style, Some(CursorStyle::IBeam | CursorStyle::ResizeColumn))
             || self.cursor_styles.iter().any(|request| request.hitbox_id.is_none())
         {
             return style;
@@ -5221,7 +5221,8 @@ impl Window {
         });
     }
 
-    /// The cursor over `hitbox` while Ctrl is held, whatever lies in it, but for what one types in.
+    /// The cursor over `hitbox` while Ctrl is held, whatever lies in it, but for what one types in
+    /// (`IBeam`) or drags a number in (`ResizeColumn`).
     /// Nothing is drawn anew when the key goes down or up. Called during the paint phase.
     pub fn set_cursor_style_with_ctrl(&mut self, style: CursorStyle, hitbox: &Hitbox) {
         self.invalidator.debug_assert_paint();

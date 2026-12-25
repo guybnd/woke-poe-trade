@@ -266,7 +266,7 @@ impl Panel {
         if boxes {
             for (end, hint) in [(End2::Min, "min"), (End2::Max, "max")] {
                 let b = self.box_of(NumberBox::Row(id, end), hint, GOLD_HI, window, cx);
-                ends = ends.child(woke_ui::text_input::well(false).placed((hint, id.0 as usize)).tooltip(tip(Self::box_help(f, end == End2::Min))).w(look::tall(48.)).h(look::tall(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
+                ends = ends.child(woke_ui::text_input::well(false).cursor(woke_ui::cursors::NUMBER).placed((hint, id.0 as usize)).tooltip(tip(Self::box_help(f, end == End2::Min))).w(look::tall(48.)).h(look::tall(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
             }
             ends = ends.children(self.empty_boxes(f, cx));
         }

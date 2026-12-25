@@ -334,7 +334,7 @@ const rests = part('movement/rests', 480, 'With a window open and nothing moving
   finds.check('and nothing with all shut', shutNow.frames === 0, say(shutNow))
 })
 
-const hands = part('mouse-pointers/held', 150, 'With Ctrl held the mouse is a lens over a mod line of the price check, at once and only there; in a number box it stays the text pointer. In Craft the currency in your hand is the mouse, over the whole window, until you put it down.', 'How they look: a picture of the screen has no pointer in it.', async (p, finds, ctx) => {
+const hands = part('mouse-pointers/held', 150, 'With Ctrl held the mouse is a lens over a mod line of the price check, at once and only there; a number box keeps its own. In Craft the currency in your hand is the mouse, over the whole window, until you put it down.', 'How they look: a picture of the screen has no pointer in it.', async (p, finds, ctx) => {
   const z = ctx.screen.dpi / 96, move = at => p.act(`move ${at.map(Math.round).join(' ')}`)
   const shows = async (what, want) => {
     let now = ''
@@ -355,7 +355,7 @@ const hands = part('mouse-pointers/held', 150, 'With Ctrl held the mouse is a le
     await move([x + 6 * z, words[1]])
     await shows("and at the line's start", lens)
     const box = p.places('overlay').find(a => /^min-\d+$/.test(a[0]))
-    if (box) { await move(middle(box[1])); await shows("Windows' text pointer in a number box", /^windows text$/) }
+    if (box) { await move(middle(box[1])); await shows('two ways across on a number box', new RegExp(`^across ${Math.round(32 * z)}$`)) }
     await move(middle(p.place('overlay', 'close')))
     await shows('gold on the cross of the window', gold)
     await move(words)
@@ -385,7 +385,7 @@ const hands = part('mouse-pointers/held', 150, 'With Ctrl held the mouse is a le
   await shows('Escape puts it down', /^(dark|gold) /)
   finds.check('and Craft stays open', !!craft(), names(p))
   await p.overlay(false)
-}, { covers: ['mouse-pointers'] })
+}, { covers: [] })
 
 export default [
   area('mouse-held', [hands]),

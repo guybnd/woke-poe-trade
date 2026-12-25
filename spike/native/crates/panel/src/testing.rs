@@ -874,6 +874,7 @@ mod header {
             let rows = o.panel.read_with(o.cx, |p, _| p.sweepable());
             let on: Vec<bool> = o.panel.read_with(o.cx, |p, _| rows.iter().map(|r| !p.row(*r).unwrap().disabled).collect());
             assert!(on.contains(&true) && on.contains(&false), "{game:?}: both kinds of line");
+            let mut boxes = 0;
             for (id, on) in rows.iter().zip(on) {
                 let name: &'static str = format!("row-{}", id.0).leak();
                 let b = o.cx.debug_bounds(name).unwrap();
@@ -895,8 +896,10 @@ mod header {
                 let mut seen = std::collections::HashSet::new();
                 for x in (4..f32::from(b.size.width) as i32 - 4).step_by(6) { o.cx.simulate_mouse_move(point(b.left() + px(x as f32), at.y), None, ctrl); seen.insert(o.cx.cursor_style()); }
                 seen.remove(&LENS);
-                assert!(seen.iter().all(|c| on && *c == CursorStyle::IBeam), "{game:?} {name} ticked {on}: {seen:?}");
+                assert!(seen.iter().all(|c| on && *c == CursorStyle::ResizeColumn), "{game:?} {name} ticked {on}: {seen:?}");
+                boxes += usize::from(!seen.is_empty());
             }
+            assert!(boxes > 0, "{game:?}: no number box kept its own");
         }
     }
 
