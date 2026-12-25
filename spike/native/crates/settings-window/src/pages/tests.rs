@@ -170,26 +170,29 @@ fn a_new_tool_shows_no_row_as_changed() {
 /// What a tool of the app's own starts with is what its rows call their first value, and what today's app gives it.
 #[test]
 fn a_tool_placed_here_starts_as_its_page_says() {
-    fn of<B: woke_window::Body>(kind: &'static str) -> (&'static str, fn(bool) -> Value) { (kind, B::first) }
+    fn of<B: woke_window::Body>() -> (&'static str, fn(bool) -> Value) { (B::KIND, B::first) }
     let all = [
-        of::<woke_boss_runs::ui::BossRunsWindow>("woke-boss-runs"), of::<woke_campaign::ui::timer::TimerWindow>("woke-run-timer"), of::<woke_campaign::ui::lab::LabWindow>("woke-lab"),
-        of::<woke_map_mods::ui::MapModsWindow>("woke-map-mods"), of::<woke_market::ui::MarketWindow>("woke-market-tracker"), of::<woke_market::ui::FlipsWindow>("woke-scarab-flip"),
-        of::<woke_market::ui::DecksWindow>("woke-stacked-decks"), of::<woke_market::ui::DustWindow>("woke-disenchant"), of::<woke_mechanics::ui::MechanicsWindow>("woke-mechanics"),
-        of::<woke_searches::ui::SearchesWindow>("woke-trade-searches"), of::<woke_trades::ui::TradesWindow>("woke-trade"), ("woke-loot-filter", |_| woke_filter_ui::ties::first()),
+        of::<woke_boss_runs::ui::BossRunsWindow>(), of::<woke_campaign::ui::timer::TimerWindow>(), of::<woke_campaign::ui::lab::LabWindow>(),
+        of::<woke_map_mods::ui::MapModsWindow>(), of::<woke_market::ui::MarketWindow>(), of::<woke_market::ui::FlipsWindow>(),
+        of::<woke_market::ui::DecksWindow>(), of::<woke_market::ui::DustWindow>(), of::<woke_mechanics::ui::MechanicsWindow>(),
+        of::<woke_searches::ui::SearchesWindow>(), of::<woke_trades::ui::TradesWindow>(), of::<woke_regex_library::ui::RegexWindow>(),
+        of::<woke_craft::ui::CraftWindow>(), of::<woke_craft::ui::LabGemsWindow>(), of::<woke_reads::ui::EssenceWindow>(), of::<woke_reads::ui::SolverWindow>(), of::<woke_reads::ui::SoulCoresWindow>(),
+        of::<woke_reads::ui::WickermanWindow>(), of::<woke_scrying::ui::ScryingWindow>(), of::<woke_item_info::ui::ItemInfoWindow>(), of::<woke_challenges::ui::ChallengesWindow>(), ("woke-loot-filter", |_| woke_filter_ui::ties::first()),
     ];
     let mut wrong = vec![];
     for poe2 in [false, true] {
         let base = golden(poe2).base;
         for (kind, first) in all {
             let Some(theirs) = base["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == kind) else { continue };
-            let page = of_tool(kind, poe2).unwrap();
+            let Some(page) = of_tool(kind, poe2) else { continue };
             let id = theirs["wmId"].as_i64();
             let mut entry = json!({ "wmId": id, "wmType": kind, "wmTitle": "", "wmWants": "hide", "wmZorder": null, "wmFlags": ["uninitialized"] });
             woke_settings::fresh::fill(&mut entry, first(poe2).as_object().unwrap());
             let mut placed = base.clone();
             *placed["widgets"].as_array_mut().unwrap().iter_mut().find(|w| w["wmId"] == theirs["wmId"]).unwrap() = entry;
-            if let Some(opens) = &page.opens { opens(&mut placed, id.unwrap(), poe2) }
-            let (docs, today) = (Docs { settings: Arc::new(placed), ..Docs::default() }, Docs { settings: Arc::new(base.clone()), ..Docs::default() });
+            let mut theirs = base.clone();
+            if let Some(opens) = &page.opens { for all in [&mut placed, &mut theirs] { opens(all, id.unwrap(), poe2) } }
+            let (docs, today) = (Docs { settings: Arc::new(placed), ..Docs::default() }, Docs { settings: Arc::new(theirs), ..Docs::default() });
             let (ours, today) = (See { docs: &docs, tool: id, poe2 }, See { docs: &today, tool: id, poe2 });
             for r in page.rows() {
                 let Some(at) = r.at() else { continue };

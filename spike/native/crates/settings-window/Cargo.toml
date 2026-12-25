@@ -12,9 +12,11 @@ woke-feature = { path = "../feature" }
 woke-mechanics = { path = "../mechanics" }
 woke-net = { path = "../net" }
 woke-options = { path = "../options" }
+woke-regex-library = { path = "../regex-library" }
 woke-searches = { path = "../searches" }
 woke-settings = { path = "../settings" }
 woke-trades = { path = "../trades" }
+woke-tree = { path = "../tree" }
 woke-ui = { path = "../ui" }
 woke-window = { path = "../window" }
 futures = { version = "0.3", default-features = false }
@@ -30,9 +32,14 @@ image = "0.25"
 woke-panel = { path = "../panel" }
 woke-boss-runs = { path = "../boss-runs" }
 woke-campaign = { path = "../campaign" }
+woke-challenges = { path = "../challenges" }
+woke-craft = { path = "../craft" }
 woke-filter-ui = { path = "../filter-ui" }
+woke-item-info = { path = "../item-info" }
 woke-map-mods = { path = "../map-mods" }
 woke-market = { path = "../market" }
+woke-reads = { path = "../reads" }
+woke-scrying = { path = "../scrying" }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 gpui_renderer_wgpu = { version = "=0.3.0", default-features = false, features = ["test-support"] }
