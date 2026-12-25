@@ -4025,7 +4025,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
                 Some(ActiveTooltip::Visible { tooltip, is_hoverable }) => match tooltip.kind {
                     _ if *is_hoverable && tooltip_id.is_some_and(|id| id.is_hovered(window)) => false,
                     TipKind::Item { .. } if window.modifiers().alt => {
-                        !tooltip_id.is_some_and(|id| id.is_hovered(window))
+                        !tooltip_id.is_some_and(|id| id.is_hovered(window)) && !window.is_over_tooltip()
                     }
                     TipKind::Item { .. } => e.button == MouseButton::Right || !hovered,
                     TipKind::Words => true,

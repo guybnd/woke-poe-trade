@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus eighteen changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus nineteen changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -127,4 +127,9 @@ The eighteenth is `page.patch`: what a web page does by itself and today's app c
 Home and End scroll the part that is meant (`scroll_keys.rs`), a text that ends in "…" is shown whole under the
 mouse unless something round it has a tooltip (`cut_off.rs`), and inside `gpui::selectable` words can be
 selected and copied (`select.rs`). A key does the first and the last only when nothing else took it.
-`crates/ui/tests/keys.rs` proves all three. Apply it last.
+`crates/ui/tests/keys.rs` proves all three. Apply it after `tips.patch`.
+
+The nineteenth is `front.patch`: what is deferred with `OVER_ITEM_TOOLTIPS` is drawn over an item's tooltip and has
+the mouse before it, while hints in words stay over both. A word's card that was pinned in a tooltip lay behind that
+tooltip, since GPUI draws the tooltip after everything. `crates/ui/tests/front.rs` proves the order. Apply it after
+`page.patch`.
