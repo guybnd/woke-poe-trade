@@ -108,8 +108,8 @@ impl Transport for Saved {
         if std::env::var("WOKE_SAVED_SILENT").is_ok_and(|k| req.path.contains(&k)) { std::thread::sleep(std::time::Duration::from_secs(90)); return Err("no answer".into()) }
         let Some(body) = self.prices(req).or_else(|| self.answer(req).map(|v| v.to_string().into_bytes())) else { return Ok(Response { status: 404, ..Response::default() }) };
         // `WOKE_SAVED_LIMIT=12:60:60` for a tight one: calls, in seconds, then shut for seconds.
-        // Only for searches; the state it answers with counts them, as the site does.
-        let search = ["/search/", "/exchange/"].iter().any(|k| req.path.contains(k));
+        // Only for the trade site's searches; the state it answers with counts them, as the site does.
+        let search = counts(req);
         let rule = std::env::var("WOKE_SAVED_LIMIT").ok().filter(|_| search).unwrap_or_else(|| "100:1:0".into());
         let span: u64 = rule.split(':').nth(1).and_then(|s| s.parse().ok()).unwrap_or(1);
         let used = if search {
@@ -123,6 +123,18 @@ impl Transport for Saved {
         let limit = [("content-type", "application/json"), ("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", &rule), ("x-rate-limit-ip-state", &state)];
         Ok(Response { status: 200, headers: Headers(limit.map(|(k, v)| (k.into(), v.into())).into()), body })
     }
+}
+
+/// Whether the trade site's limit on searches counts it: poe.ninja's price lists have "/exchange/" in their address too.
+fn counts(req: &Request) -> bool { req.host == "www.pathofexile.com" && ["/search/", "/exchange/"].iter().any(|k| req.path.contains(k)) }
+
+#[cfg(test)]
+#[test]
+fn only_the_trade_sites_searches_count() {
+    let ask = |host: &str, path: &str| counts(&Request { host: host.into(), path: path.into(), body: None, headers: vec![], stay: false });
+    for path in ["/api/trade/search/Mirage", "/api/trade2/search/poe2/Forbidden%20Rites", "/api/trade/exchange/Mirage"] { assert!(ask("www.pathofexile.com", path), "{path}") }
+    assert!(!ask("www.pathofexile.com", "/api/trade2/fetch/1x0?query=s1"));
+    for path in ["/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes", "/poe1/api/economy/exchange/current/overview?type=Currency"] { assert!(!ask("poe.ninja", path), "{path}") }
 }
 
 #[cfg(test)]
