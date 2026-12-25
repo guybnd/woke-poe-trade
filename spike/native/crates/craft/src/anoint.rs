@@ -3,12 +3,55 @@
 use crate::Str;
 use crate::item::CraftItem;
 use crate::text::re;
+use serde::Deserialize;
+use serde_json::Value;
+use std::collections::HashSet;
+use std::path::Path;
 use woke_base::names::by_name;
-use woke_core::Game;
+use woke_core::data::{Stat, StatOrGroup};
+use woke_core::{Game, GameData};
+use woke_price::filters::pick_list::stat_lines;
+use woke_price::filters::pseudo::small::oils_of;
 
 /// A notable, what it gives, and the three oils or emotions it takes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Recipe { pub name: Str, pub stats: Vec<String>, pub oils: Vec<Str> }
+
+/// Every notable or keystone an amulet can be anointed with, once with each recipe.
+pub fn recipes(root: &Path, data: &GameData) -> Result<Vec<Recipe>, String> {
+    let read = |name: &str| std::fs::read(root.join("data").join(name)).map_err(|e| format!("{name}: {e}"));
+    fn json<T: for<'de> Deserialize<'de>>(name: &str, text: &[u8]) -> Result<T, String> { serde_json::from_slice(text).map_err(|e| format!("{name}: {e}")) }
+    let all: Vec<(String, Vec<String>, Vec<Str>)> = if data.game == Game::Poe2 {
+        #[derive(Default, Deserialize)]
+        #[serde(default)]
+        struct Node { kind: String, name: String, stats: Vec<String>, asc: Option<String>, recipe: Vec<Str> }
+        #[derive(Deserialize)]
+        struct File { nodes: Vec<Node> }
+        const NAME: &str = "poe2/passive-tree.json";
+        let file: File = json(NAME, &read(NAME)?)?;
+        file.nodes.into_iter().filter(|n| n.asc.is_none() && matches!(&*n.kind, "notable" | "keystone")).map(|n| (n.name, n.stats, n.recipe)).collect()
+    } else {
+        #[derive(Deserialize)]
+        struct File { nodes: Vec<Vec<Value>> }
+        const NAME: &str = "tree/passive-tree.json";
+        let file: File = json(NAME, &read(NAME)?)?;
+        // [id, x, y, kind, name, stats, ..]
+        file.nodes.iter().filter(|n| matches!(n.get(3).and_then(Value::as_str), Some("notable" | "key"))).filter_map(|n| {
+            let name = n.get(4)?.as_str()?.trim();
+            Some((name.to_owned(), n.get(5).and_then(|s| Vec::deserialize(s).ok()).unwrap_or_default(), oils(data, name).unwrap_or_default()))
+        }).collect()
+    };
+    let mut seen = HashSet::new();
+    Ok(all.into_iter().filter(|(name, _, oils)| !name.trim().is_empty() && oils.len() == 3 && seen.insert((name.trim().to_owned(), oils.clone())))
+        .map(|(name, stats, oils)| Recipe { name: name.trim().into(), stats: stats.iter().flat_map(|s| stat_lines(s)).collect(), oils }).collect())
+}
+/// The oils of a notable's enchant.
+fn oils(data: &GameData, name: &str) -> Option<Vec<Str>> {
+    let said = format!("Allocates {name}");
+    let recipe = |s: &Stat| s.anointments.as_ref()?.first().map(|a| a.oils.clone());
+    let found = match data.stat_by_ref(&said)? { StatOrGroup::Stat(s) => recipe(&s), StatOrGroup::Group(g) => g.stats.iter().find(|s| s.ref_ == said).and_then(recipe) }?;
+    Some(oils_of(&found)?.into_iter().map(Str::from).collect())
+}
 
 /// Only amulets take one (PoE 1 talismans are amulets too).
 pub fn takes_anoint(class: &str) -> bool { matches!(class, "Amulet" | "Amulets") }

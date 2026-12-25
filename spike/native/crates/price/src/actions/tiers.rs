@@ -269,16 +269,19 @@ fn load_poe2(data: &Path) -> Result<Tiers, TableError> {
 
 /// The PoE 1 table's name for an item's class: armour by what it defends with, a
 /// jewel by its base.
-pub fn class_key(item: &ParsedItem) -> Option<String> {
+fn class_key(item: &ParsedItem) -> Option<String> {
     let has = |v| js::truthy(v).is_some();
-    let category = item.category.as_ref()?.as_str();
+    gear_kind(item.category.as_ref()?.as_str(), &item.info.ref_name, [has(item.armour_ar), has(item.armour_ev), has(item.armour_es), has(item.armour_ward)])
+}
+/// `defends`: whether it has armour, evasion, energy shield and ward.
+pub fn gear_kind(category: &str, name: &str, defends: [bool; 4]) -> Option<String> {
     let armour = match category {
         "Helmet" => "Helmets",
         "Gloves" => "Gloves",
         "Boots" => "Boots",
         "Body Armour" => "Body_Armours",
         "Shield" => "Shields",
-        "Jewel" | "Abyss Jewel" => return Some(match item.info.ref_name.as_str() {
+        "Jewel" | "Abyss Jewel" => return Some(match name {
             "Crimson Jewel" => "Jewels_Crimson",
             "Viridian Jewel" => "Jewels_Viridian",
             "Cobalt Jewel" => "Jewels_Cobalt",
@@ -311,11 +314,10 @@ pub fn class_key(item: &ParsedItem) -> Option<String> {
         _ => return None,
     };
     // Ward bases roll their own mods.
-    if has(item.armour_ward) {
+    if defends[3] {
         return matches!(armour, "Helmets" | "Gloves" | "Boots").then(|| format!("{armour}_ward"));
     }
-    let defences = [(item.armour_ar, "str"), (item.armour_ev, "dex"), (item.armour_es, "int")];
-    let mut mine: Vec<&str> = defences.into_iter().filter(|d| has(d.0)).map(|d| d.1).collect();
+    let mut mine: Vec<&str> = ["str", "dex", "int"].into_iter().zip(defends).filter(|d| d.1).map(|d| d.0).collect();
     if mine.is_empty() { mine.push("str") }
     Some(format!("{armour}_{}", mine.join("_")))
 }

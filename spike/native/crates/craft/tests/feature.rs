@@ -1,0 +1,246 @@
+//! Craft as its window and the item key work it, with real items of both games.
+use serde_json::{Value, json};
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use woke_core::{Game, GameData};
+use woke_craft::anoint::{find_anoints, recipes};
+use woke_craft::bench::{Bench, View};
+use woke_craft::edits::{Comes, ModEdit};
+use woke_craft::feature::{Craft, Do, Edit, Fold, KIND, Phase, State, TARGET};
+use woke_craft::focus::Part;
+use woke_craft::item::Rarity;
+use woke_craft::pool::Gen;
+use woke_feature::*;
+use woke_net::prices::book::PriceBook;
+
+fn public() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public") }
+fn unzip(name: &str) -> String {
+    let mut out = String::new();
+    flate2::read::GzDecoder::new(std::fs::File::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../goldens").join(name)).unwrap()).read_to_string(&mut out).unwrap();
+    out
+}
+
+#[derive(Default)]
+struct Fake { settings: Mutex<Arc<Value>>, opened: Mutex<Vec<String>>, log: Mutex<Vec<String>> }
+impl App for Fake {
+    fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
+    fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
+    fn ask(&self, _: Option<woke_settings::Game>, op: &str, _: &Value) -> Asked { panic!("{op}") }
+    fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { vec![] }
+    fn chat(&self, _: &str) -> u32 { 0 }
+    fn search_stash(&self, _: &str) {}
+    fn sound(&self, _: Sound) {}
+    fn open(&self, kind: &str, _: Value) { self.opened.lock().unwrap().push(kind.into()) }
+    fn link(&self, _: &str) {}
+    fn alert(&self, _: &str, _: &str) {}
+    fn tell_page(&self, _: &str, _: Value) {}
+    fn data_root(&self, _: woke_settings::Game) -> PathBuf { public() }
+    fn log(&self, line: &str) { self.log.lock().unwrap().push(line.into()) }
+}
+struct Desk { h: Handle<Craft>, app: Arc<Fake>, all: Features, took: Vec<(String, Duration)> }
+impl Desk {
+    fn new(poe2: bool, keep: Duration) -> Desk {
+        let game = if poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 };
+        let app = Arc::new(Fake::default());
+        *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [{ "wmId": 3, "wmType": KIND, "hotkey": "Alt + C", "action": "chaos", "omens": [] }] }));
+        let all = Features::new(app.clone(), Played::new(game, "Mirage"));
+        let h = all.add(move || Craft::with(Some(7), keep));
+        all.settings(&|_| true);
+        let text = json!([{ "type": "Currency", "lines": [{ "name": "Divine Orb", "chaos": 200 }, { "name": "Exalted Orb", "chaos": 10 }] }]).to_string();
+        all.prices(Arc::new(PriceBook::read(text, "Mirage", poe2, 1e12).unwrap()));
+        Desk { h, app, all, took: vec![] }
+    }
+    fn copy(&self, text: &str) { self.all.told(topics::ITEM, &json!({ "target": TARGET, "text": text, "position": { "x": 5, "y": 5 }, "screen": { "w": 1280, "h": 720 } })) }
+    fn until(&mut self, what: &str, f: impl Fn(&State) -> bool) -> Arc<State> {
+        let from = Instant::now();
+        loop {
+            if let Some(s) = self.h.state().filter(|s| f(s)) { self.took.push((what.into(), from.elapsed())); return s }
+            assert!(from.elapsed() < Duration::from_secs(20), "{what}: {:?}", self.app.log.lock().unwrap());
+            std::thread::sleep(Duration::from_micros(200));
+        }
+    }
+    fn bench(&self) -> Arc<Bench> { self.h.state().unwrap().bench.clone().unwrap() }
+    /// Does it, and waits until the item is another.
+    fn item(&mut self, what: &str, d: Do) -> Arc<Bench> { let rev = self.bench().rev; self.h.act(d); self.until(what, |s| s.bench.as_ref().is_some_and(|b| b.rev != rev)).bench.clone().unwrap() }
+    fn on(&mut self, what: &str, e: Edit) -> Arc<Bench> { let rev = self.bench().rev; self.item(what, Do::On(rev, e)) }
+    fn hand(&mut self, what: &str, d: Do, f: impl Fn(&Bench) -> bool) -> Arc<Bench> { self.h.act(d); self.until(what, |s| s.bench.as_ref().is_some_and(|b| f(b))).bench.clone().unwrap() }
+}
+
+fn copies(poe2: bool) -> Vec<String> { unzip(if poe2 { "parser-poe2.ndjson.gz" } else { "parser-poe1.ndjson.gz" }).lines().skip(1).map(|l| serde_json::from_str::<Value>(l).unwrap()["text"].as_str().unwrap().to_owned()).collect() }
+fn find(all: &[String], has: &[&str], not: &[&str]) -> String {
+    all.iter().find(|t| has.iter().all(|h| t.contains(h)) && !not.iter().any(|n| t.contains(n))).unwrap_or_else(|| panic!("no item with {has:?}")).clone()
+}
+
+fn crafts(poe2: bool) {
+    let all = copies(poe2);
+    let mut d = Desk::new(poe2, Duration::from_secs(70));
+    let rare = find(&all, &["Item Class: Body Armours", "Rarity: Rare", "{ Prefix Modifier"], &["Corrupted", "Mirrored", "Unidentified", "Fractured", "fractured", "desecrated"]);
+    // The key works with the window shut: it opens it, and says it's loading.
+    d.copy(&rare);
+    let s = d.until("load and read", |s| s.phase == Phase::Item);
+    assert_eq!(*d.app.opened.lock().unwrap(), [KIND]);
+    d.h.act(Do::Shown(true));
+    let b = s.bench.clone().unwrap();
+    assert_eq!((b.steps.len(), b.steps[0].label.as_str(), b.action().map(|a| &*a.id)), (1, "Your item", Some("chaos")));
+    assert!(!b.held && b.can_use && b.lists.iter().any(|l| l.rows.iter().any(|r| r.of.chance.is_some())));
+    let bases = s.bases.clone().unwrap();
+    assert!(bases.all.len() > 300 && bases.types.len() > 3);
+    // Held, a click on the item uses it.
+    let b = d.hand("pick up", Do::PickUp("divine".into()), |b| b.held);
+    assert_eq!(b.view, View::Rolls);
+    d.until("divine totals", |s| s.divine.is_some());
+    d.hand("pick up", Do::PickUp("chaos".into()), |b| b.action().is_some_and(|a| &*a.id == "chaos"));
+    let b = d.on("chaos", Edit::Slam(None));
+    assert_eq!((b.steps.len(), b.steps[1].label.as_str(), b.steps[1].used.as_deref()), (2, "Chaos", Some("Chaos Orb")));
+    assert_eq!(d.h.state().unwrap().worth.get("Chaos Orb"), Some(&1.));
+    // A click on the item as it was does nothing on this one.
+    d.h.act(Do::On(b.rev - 1, Edit::Slam(None)));
+    // The held one again: let go, and kept so in the settings.
+    d.hand("let go", Do::PickUp("chaos".into()), |b| b.pick.is_none());
+    assert_eq!(d.bench().steps.len(), 2);
+    assert!(d.app.settings.lock().unwrap()["widgets"][0]["action"].is_null());
+    let b = d.item("undo", Do::Step(-1));
+    assert_eq!((b.at, b.steps.len(), b.before.is_some()), (0, 2, false));
+    d.item("redo", Do::Step(1));
+    // Dragging the level is one step; back to where it was, none.
+    let level = b.item.level;
+    d.item("level", Do::Level(75));
+    d.item("level", Do::Level(70));
+    let b = d.item("level", Do::Level(60));
+    assert_eq!((b.steps.len(), b.item.level), (3, 60));
+    let b = d.item("level", Do::Level(level));
+    assert_eq!((b.steps.len(), b.item.level), (2, level));
+    // A mod's roll, its removal and one from the list.
+    let r = b.rolls.iter().find(|r| r.values.iter().any(|v| v.hi > v.lo)).unwrap();
+    let k = r.values.iter().position(|v| v.hi > v.lo).unwrap();
+    let hi = r.values[k].hi;
+    let at = r.at;
+    d.on("roll", Edit::Roll { at: at.0, line: at.1, k, value: r.values[k].lo });
+    let b = d.on("roll", Edit::Roll { at: at.0, line: at.1, k, value: hi });
+    assert_eq!(b.steps.len(), 3);
+    assert_eq!(b.rolls.iter().find(|r| r.at == at).unwrap().values[k].now, hi);
+    let b = d.on("remove", Edit::Mod(0, ModEdit::Remove));
+    let row = Gen::BOTH.into_iter().flat_map(|g| &b.lists[g].rows).find(|r| r.of.state == woke_craft::rows::State::Can && b.room(r.of.side, false)).expect("room for one more");
+    let mods = b.item.mods.len();
+    let b = d.on("add", Edit::Add(row.of.tiers.iter().find(|t| !t.too_high).unwrap().data.clone(), Comes::default()));
+    assert_eq!(b.item.mods.len(), mods + 1);
+    // An essence in hand, its row's own one, and off it again.
+    let e = b.essences.iter().find(|e| e.1).or(b.essences.first()).unwrap().0.clone();
+    d.hand("essence", Do::Essence(e.essence.clone(), e.side), |b| b.held && b.pick.as_ref().is_some_and(|p| p.essence.is_some()));
+    assert!(d.h.state().unwrap().folds.part(&Part::Essences));
+    d.hand("essence off", Do::Essence(e.essence, e.side), |b| !b.held);
+    // Another base and back: its own mod list each time.
+    let other = bases.all.iter().find(|x| x.category == "Ring").unwrap();
+    let pool = d.bench().pool.clone();
+    let b = d.item("another base", Do::Base(other.name.clone()));
+    assert_ne!(b.pool.kind, pool.kind);
+    assert!(Arc::ptr_eq(&d.item("undo", Do::Step(-1)).pool, &pool));
+    d.item("white", Do::White);
+    assert_eq!(d.bench().item.rarity, Rarity::Normal);
+    d.item("rare", Do::Rarity(Rarity::Rare));
+    // The key on the same item carries on; another starts anew.
+    let run = d.bench().run;
+    d.copy(&rare);
+    d.h.act(Do::Fold(Fold::Anoint));
+    d.until("fold", |s| !s.folds.open(&Fold::Anoint));
+    assert_eq!(d.bench().run, run);
+    // A unique: one view, and what a Vaal Orb does to it.
+    let unique = find(&all, &["Rarity: Unique", "{ Unique Modifier"], &["Corrupted", "Mirrored", "Unidentified", "Jewel", "Flask", "Map", "Charm", "Waystone", "Tablet", "Relic"]);
+    d.copy(&unique);
+    let b = d.until("a unique", |s| s.bench.as_ref().is_some_and(|b| b.stacked())).bench.clone().unwrap();
+    assert!(b.run > run && !b.blocks.is_empty() && b.can_reset && b.lists.iter().all(|l| l.rows.is_empty()));
+    d.until("divine totals", |s| s.divine.is_some());
+    let b = d.hand("vaal", Do::PickUp("vaal".into()), |b| b.held);
+    assert!(b.can_use);
+    let b = d.on("vaal", Edit::Slam(None));
+    assert!(b.item.corrupted);
+    let b = d.item("magic from a unique", Do::Rarity(Rarity::Magic)); // PoE 1: the Vaal Orb can make it a rare.
+    assert!(!b.item.corrupted && !b.lists.prefix.rows.is_empty(), "{}", b.item.base);
+    // What can't be crafted says why, and the bases are there to start from.
+    d.copy("no item");
+    let s = d.until("not an item", |s| s.phase == Phase::Empty);
+    assert_eq!(s.why.as_deref(), Some("Couldn't read that item."));
+    // From scratch.
+    let base = s.bases.as_ref().unwrap().all.iter().find(|b| b.category == "Amulet").unwrap().name.clone();
+    d.h.act(Do::Start(base.clone(), 82));
+    let b = d.until("from scratch", |s| s.phase == Phase::Item).bench.clone().unwrap();
+    assert_eq!((b.item.rarity, b.item.level, b.steps[0].label.as_str()), (Rarity::Normal, 82, "New"));
+    let made = b.anoint.as_ref().unwrap().recipes.clone().unwrap();
+    let b = d.item("anoint", Do::Anoint(made[0].clone()));
+    assert_eq!(b.item.anoints, [made[0].name.to_string()]);
+    assert_eq!(d.app.settings.lock().unwrap()["widgets"][0]["lastBase"], json!(base));
+    if poe2 { poe2_only(&mut d, &all) }
+    // Newer files: the craft goes on.
+    d.all.told(topics::DATA, &Value::Null);
+    d.until("loading", |s| s.phase == Phase::Item && s.bases.is_none());
+    d.until("newer files", |s| s.bases.is_some());
+    assert!(d.bench().steps.len() > 1);
+    // Another game: nothing of it stays.
+    d.all.played(Played::new(if poe2 { woke_settings::Game::Poe1 } else { woke_settings::Game::Poe2 }, "Mirage"));
+    let s = d.until("the other game", |s| s.phase == Phase::Empty && s.bases.is_some());
+    assert!(s.bench.is_none() && (s.game == Game::Poe1) == poe2);
+    for (what, t) in &d.took { println!("{poe2} {what}: {t:?}") }
+    let log = d.app.log.lock().unwrap();
+    assert!(log.is_empty(), "{log:?}");
+}
+fn poe2_only(d: &mut Desk, all: &[String]) {
+    // A bone, the Well, a rune, a mark.
+    let base = d.h.state().unwrap().bases.as_ref().unwrap().all.iter().find(|b| b.category == "Ring").unwrap().name.clone();
+    d.h.act(Do::Start(base, 82));
+    d.until("ring", |s| s.bench.as_ref().is_some_and(|b| b.item.class.contains("Ring") && b.steps.len() == 1));
+    d.item("rare", Do::Rarity(Rarity::Rare));
+    let bone = d.bench().rail.iter().find(|o| o.now.family() == "bone").unwrap().now.id.clone();
+    let b = d.hand("bone", Do::PickUp(bone), |b| b.held);
+    assert!(!b.omens.is_empty() && b.focus.is_some());
+    let b = d.on("desecrate", Edit::Slam(None));
+    assert!(!b.held && b.well.as_ref().is_some_and(|w| w.any && w.shown.is_none()));
+    let b = d.hand("the Well", Do::DrawWell, |b| b.well.as_ref().is_some_and(|w| w.shown.is_some()));
+    assert_eq!(b.well.as_ref().unwrap().shown.as_ref().unwrap().three.len(), 3);
+    let b = d.on("reveal", Edit::Keep(1));
+    assert!(b.well.is_none() && b.steps.last().unwrap().odds.starts_with("Kept 1 of 3 shown, from "));
+    // An orb's grades by the wheel.
+    let b = d.hand("grade", Do::Grade("exalt".into(), true), |b| b.rail.iter().any(|o| &*o.id == "exalt" && o.mark == "II"));
+    assert!(b.rail.iter().find(|o| &*o.id == "exalt").unwrap().grades.len() == 3);
+    // A jewel's emotion, and one of another side.
+    d.copy(&find(all, &["Item Class: Jewels", "Rarity: Rare", "{ Prefix"], &["Corrupted", "Mirrored", "Unidentified"]));
+    let b = d.until("a jewel", |s| s.bench.as_ref().is_some_and(|b| !b.emotions.is_empty())).bench.clone().unwrap();
+    let (side, row) = b.emotions.iter().find_map(|(s, l)| Some((*s, l.iter().find(|r| r.1)?.0.clone()))).unwrap();
+    d.hand("emotion", Do::Emotion(row.name.clone(), side), |b| b.held);
+    let b = d.on("use emotion", Edit::Slam(None));
+    assert_eq!(b.steps.last().unwrap().used.as_ref(), Some(&row.name));
+}
+#[test]
+fn poe1() { crafts(false) }
+#[test]
+fn poe2() { crafts(true) }
+
+/// Shut, it lets the game's files go, and has the craft again when it opens.
+#[test]
+fn lets_go() {
+    let mut d = Desk::new(false, Duration::from_millis(100));
+    d.h.act(Do::Shown(true));
+    let base = d.until("bases", |s| s.bases.is_some()).bases.as_ref().unwrap().all[0].name.clone();
+    d.h.act(Do::Start(base, 80));
+    d.until("item", |s| s.bench.is_some());
+    d.item("magic", Do::Rarity(Rarity::Magic));
+    d.h.act(Do::Shown(false));
+    d.until("gone", |s| s.bench.is_none() && s.bases.is_none());
+    d.h.act(Do::Shown(true));
+    let b = d.until("back", |s| s.phase == Phase::Item).bench.clone().unwrap();
+    assert_eq!((b.steps.len(), b.at, b.item.rarity), (2, 1, Rarity::Magic));
+}
+
+/// The anoints of both games as today's app lists and finds them.
+#[test]
+fn anoints() {
+    for (game, name) in [(Game::Poe1, "poe1"), (Game::Poe2, "poe2")] {
+        let want: Value = serde_json::from_str(&unzip(&format!("craft/anoints-{name}.json.gz"))).unwrap();
+        let all = recipes(&public(), &GameData::load(&public(), game).unwrap()).unwrap();
+        let got: Vec<Value> = all.iter().map(|r| json!([&*r.name, r.stats, r.oils.iter().map(|o| &**o).collect::<Vec<_>>()])).collect();
+        for (a, b) in got.iter().zip(want["all"].as_array().unwrap()) { assert_eq!(a, b) }
+        assert_eq!(got.len(), want["all"].as_array().unwrap().len());
+        for f in want["found"].as_array().unwrap() { assert_eq!(json!(find_anoints(&all, f[0].as_str().unwrap(), 8).iter().map(|r| &*r.name).collect::<Vec<_>>()), f[1], "{}", f[0]) }
+    }
+}

@@ -3,6 +3,7 @@
 //! functions, checked against today's app (goldens/craft); no drawing in them.
 pub mod actions;
 pub mod anoint;
+pub mod bench;
 pub mod copy_text;
 pub mod colour;
 pub mod corrupting;
@@ -12,10 +13,12 @@ pub mod divine;
 pub mod edits;
 pub mod emotions;
 pub mod engine;
+pub mod feature;
 pub mod focus;
 pub mod gems;
 pub mod implicits;
 pub mod item;
+pub mod kit;
 pub mod metamods;
 pub mod numbers;
 pub mod pool;

@@ -41,7 +41,7 @@ struct Gear {
     #[serde(default)] alloy: Vec<Vec<f64>>,
 }
 #[derive(Deserialize)]
-struct File { texts: Vec<Str>, words: Vec<Str>, classes: crate::data::InOrder<Gear> }
+struct File { #[serde(default)] source: String, #[serde(default)] built: String, texts: Vec<Str>, words: Vec<Str>, classes: crate::data::InOrder<Gear> }
 
 /// A game's mods of every kind of gear. About 1 MB of JSON: read it off the window's thread.
 pub struct ModFile { file: File, pub game: Game }
@@ -49,6 +49,8 @@ impl ModFile {
     pub fn load(data: &std::path::Path, game: Game) -> Result<ModFile, String> {
         Ok(ModFile { file: crate::data::read(data, if game == Game::Poe2 { "poe2/mod-tiers.json" } else { "craft-mods.json" })?, game })
     }
+    /// Where it's from, and of when.
+    pub fn source(&self) -> String { format!("{}, {}", self.file.source, self.file.built) }
     pub fn has(&self, kind: &str) -> bool { self.gear(kind).is_some() }
     pub fn kinds(&self) -> impl Iterator<Item = &str> { self.file.classes.0.iter().map(|c| c.0.as_str()) }
     fn gear(&self, kind: &str) -> Option<&Gear> { self.file.classes.0.iter().find(|c| c.0 == kind).map(|c| &c.1) }

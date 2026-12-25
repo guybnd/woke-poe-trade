@@ -173,7 +173,8 @@ pub fn jewel_kind(base: &str) -> Option<&'static str> {
 /// An item's kind of gear in the data ("Helmets_str_int").
 pub fn kind_of(item: &ParsedItem, file: &ModFile) -> Option<Str> {
     if file.game == Game::Poe2 { return file.kind_of(&item.info.ref_name, item.info.craftable.as_ref()?.category.as_str(), item.info.tags.as_deref().unwrap_or(&[])).map(Str::from) }
-    let key = woke_price::actions::tiers::class_key(item)?;
+    let has = |v| woke_net::js::truthy(v).is_some();
+    let key = woke_price::actions::tiers::gear_kind(item.category.as_ref()?.as_str(), &item.info.ref_name, [has(item.armour_ar), has(item.armour_ev), has(item.armour_es), has(item.armour_ward)])?;
     file.has(&key).then(|| key.into())
 }
 
