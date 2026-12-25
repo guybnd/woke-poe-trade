@@ -75,11 +75,12 @@ Programs\woke-poe-trade-new, -left, -moving.json, -mend.exe    only while files 
   is still given out, looks at the disk, puts this app whole beside today's, waits for today's to
   close, asks once more, and only then exchanges the two, name by name after a list of it. An error
   puts every file back and opens today's app again; after a power cut Windows does it at the next sign-in.
-  No answer from the server counts as no.
+  No answer from the server counts as no. Today's app in another folder than the usual: it says so, and nothing changes.
 - **Back**: Settings › Install & updates, or the menu by the clock. A new version that ends badly three times in
   its first minute goes back by itself. One that isn't up (`guard::ready()`) after 90 seconds asks, and goes back by
   itself after 5 minutes. A copy of the starter in Windows' temp folder does it. When the
   kept folder isn't whole, today's own setup does it: the one in its updater's folder, or a download.
+  Who had a version before 1.330.10, or the portable one, gets 1.330.47: older ones can't leave updates alone.
 - **Then**: `woke-rollback.json`, the one file written in today's data, tells today's app to skip
   updates up to 1.999.999, so no later version of this one comes in by itself. The player undoes that in today's app:
   Settings › Install & updates, Undo beside "Skipping 1.999.999".
@@ -97,6 +98,9 @@ its programs built with neither lock. No `--before`: none of this app has been o
 - Stop: the number back to 0. Who has downloaded it already isn't given it either: the setup asks first.
 - An app that asked before the number changed asks again at its next start, or 6 hours later.
 - As long as this is the latest release, today's app gets no updates of its own.
+
+- To try on real Windows first: files held by antivirus, a pin on the taskbar, and today's setup looking for
+  running programs with PowerShell, which Wine only has a stand-in for.
 
 **Tried in Wine** with 1.330.47's own setup and updater: `packaging/today.sh` makes releases under the
 real names whose programs run in Wine only (`wine-build`), with addresses on this PC only.
