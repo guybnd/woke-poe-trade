@@ -1,5 +1,6 @@
 //! The map strips' common parts: Map mods' own settings, what each strip found
 //! out about the open check, a rating chip and the Any / Has / Not switch.
+use woke_ui::beside::Beside as _;
 use woke_base::lock;
 use woke_ui::places::Placed as _;
 use super::Panel;
@@ -332,7 +333,7 @@ impl Panel {
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
             woke_ui::widgets::on_sheet(div().placed("map-menu").occlude().min_w(px(120.)).p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
-                .children(lines)).on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.menu = None; cx.notify() })))).with_priority(10).into_any_element())
+                .children(lines)).shuts_beside(cx, |this, _| this.maps.menu.take().is_some()))).with_priority(10).into_any_element())
     }
 
     /// For off-screen drawing: a click on one part of a strip, `not=Extra Lightning`.
@@ -397,7 +398,7 @@ pub(crate) fn chevron(open: bool) -> gpui::Div { icon(if open { '\u{f077}' } els
 pub(crate) fn help(id: &'static str, text: &'static str) -> AnyElement {
     let plain = text.replace("**", "").replace("[[", "").replace("]]", "").replace("\n- ", "\n\u{2022} ");
     div().placed(id).flex().flex_none().items_center().justify_center().size(px(15.)).rounded_full().border_1().border_color(LINE_STRONG).text_color(DIM).text_size(XS)
-        .font_weight(FontWeight::SEMIBOLD).line_height(px(13.)).hover(|s| s.text_color(ACCENT).border_color(ACCENT).bg(ACCENT_SOFT)).cursor(woke_ui::cursors::HELP).tooltip(tip(plain))
+        .font_weight(FontWeight::SEMIBOLD).line_height(px(13.)).hover(|s| s.text_color(ACCENT).border_color(ACCENT).bg(ACCENT_SOFT)).cursor(woke_ui::cursors::HELP).tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(plain))
         .on_click(|_, _, cx| cx.stop_propagation()).child("?").into_any_element()
 }
 
@@ -417,7 +418,10 @@ impl Render for ModTip {
 pub fn mod_tip<H: Into<SharedString>, N: Into<SharedString>>(head: H, text: &str, notes: Vec<N>) -> impl Fn(&mut Window, &mut gpui::App) -> AnyView + 'static + use<H, N> {
     let lines: Vec<SharedString> = text.split('\n').map(str::trim).filter(|l| !l.is_empty()).map(|l| l.to_owned().into()).collect();
     let (head, notes): (SharedString, Vec<SharedString>) = (head.into(), notes.into_iter().map(Into::into).collect());
-    move |_, cx| cx.new(|_| ModTip { head: head.clone(), lines: lines.clone(), notes: notes.clone() }).into()
+    move |_, cx| {
+        woke_ui::widgets::beside_the_mouse(250);
+        cx.new(|_| ModTip { head: head.clone(), lines: lines.clone(), notes: notes.clone() }).into()
+    }
 }
 /// A unique's own picture.
 pub(crate) fn unique_picture(data: &woke_core::GameData, name: &str, size: f32) -> Option<AnyElement> {

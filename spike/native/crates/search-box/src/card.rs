@@ -138,7 +138,7 @@ impl SearchBox {
                 let text = match n { Some(n) => f2.with.replace("{n}", &woke_net::js::num(n)), None => f2.without.clone() };
                 me.update(cx, |b, cx| b.number(&text, cx));
             });
-            chip(f.value.is_some()).gap(px(6.)).placed(SharedString::from(format!("field {}", f.label))).child(f.label.clone()).child(plain_number(SharedString::from(format!("{} {}", e.id, f.label)), f.value, "any", 3.2 * f32::from(MD), set, w, cx))
+            chip(f.value.is_some()).gap(px(6.)).placed(SharedString::from(format!("field {}", f.label))).child(f.label.clone()).child(plain_number(SharedString::from(format!("{} {}", e.id, f.label)), woke_ui::steps::Steps::within(1., f64::from(f.max)).at(f.value), "any", 3.2 * f32::from(MD), set, w, cx))
         }))
     }
 
@@ -162,7 +162,7 @@ impl SearchBox {
         let say = |d: Div, t: &str| { let t: SharedString = t.to_string().into(); d.relative().children(word(|| t.clone())).child(t.clone()) };
         let note = r.note.as_ref().map(|n| {
             let d = div().body(SM).num(SM).text_color(DIM);
-            if wordy { say(d.flex_1().min_w_0().truncate(), n).id(("note", i * 1000 + j)).tooltip(tip(n.clone())).into_any_element() } else { say(d.flex_none(), n).into_any_element() }
+            if wordy { say(d.flex_1().min_w_0().truncate(), n).id(("note", i * 1000 + j)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(tip(n.clone())).into_any_element() } else { say(d.flex_none(), n).into_any_element() }
         });
         let value = match (r.chaos, &r.value) {
             (Some(low), _) => Some(match r.high.filter(|h| *h != low) { Some(high) => money.range(low, high, false), None => money.price(Some(low), r.bulk) }.into_any_element()),

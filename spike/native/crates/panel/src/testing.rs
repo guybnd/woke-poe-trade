@@ -621,6 +621,25 @@ mod kept {
         o.until("the one with a price", |p, _| p.listed_copies() == 1);
     }
 
+    fn the_coins_of_a_new_price_shut_alone(game: Game, name: &str, cx: &mut TestAppContext) {
+        let (coin, dir) = if game == Game::Poe2 { ("exalted", "net-worth-poe2") } else { ("chaos", "net-worth") };
+        let text = item(game, name);
+        let (own, base) = names(&text);
+        let files: Files = Arc::default();
+        files.lock().unwrap().insert(format!("{dir}/Standard-pending"), json!({ "league": "Standard", "readAt": 5000, "listings": [mine("a", &own, &base, 90., coin)], "firstSeen": { "a": 1000 } }));
+        let docs = shelf(&files, json!([]), json!({ "off": true }));
+        let mut o = open(game, &text, sells(coin), move |p, _| p.with_docs(docs, true), cx);
+        o.until("your listing", |p, _| p.listed_copies() == 1);
+        o.step("listed-pick=0");
+        o.step("listed-type=33");
+        o.panel.update(o.cx, |p, cx| { p.listed.coin_open = true; cx.notify() });
+        o.shuts_beside("the coins of a new price", |p| p.listed.coin_open);
+    }
+    #[gpui::test]
+    fn the_coins_of_a_new_price_shut_alone_poe1(cx: &mut TestAppContext) { the_coins_of_a_new_price_shut_alone(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn the_coins_of_a_new_price_shut_alone_poe2(cx: &mut TestAppContext) { the_coins_of_a_new_price_shut_alone(Game::Poe2, "RareItem", cx) }
+
     #[gpui::test]
     fn no_bar_without_net_worth_or_a_listing(cx: &mut TestAppContext) {
         for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
@@ -729,7 +748,7 @@ mod drawing {
             if create_presets(&data, &tables, &Arc::new(read), &Options::new("Standard")).is_err() { continue }
             let mut o = open(game, &text, empty(), |p, _| p, cx);
             o.cx.run_until_parked();
-            for step in ["details", "chart", "legacies"] { o.step(step) }
+            for step in ["chart", "legacies"] { o.step(step) }
             drawn += 1;
         }
         assert!(drawn > 40, "{drawn}");
@@ -817,6 +836,61 @@ mod header {
                 o.cx.simulate_keystrokes(key);
                 assert_eq!(out.get(), gets_out, "{game:?} {key}");
             }
+        }
+    }
+
+    /// Held over the rows, the mouse marks them, back and forth; nothing ticks or moves until it's let go.
+    #[gpui::test]
+    fn a_sweep_shows_first_and_ticks_when_let_go(cx: &mut TestAppContext) {
+        use gpui::{Bounds, Modifiers, MouseButton, Pixels, VisualTestContext, point, px, size};
+        use woke_price::RowId;
+        fn draw(cx: &mut VisualTestContext) { for _ in 0..2 { cx.run_until_parked(); cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) } }
+        fn place(o: &mut Open, id: RowId) -> Bounds<Pixels> { let name: &'static str = format!("row-{}", id.0).leak(); o.cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} isn't drawn")) }
+        // Its words, away from the boxes.
+        fn at(o: &mut Open, id: RowId) -> gpui::Point<Pixels> { let b = place(o, id); point(b.left() + px(60.), b.top() + px(12.)) }
+        for (game, name) in [(Game::Poe1, "rare-body-armour-tiers"), (Game::Poe2, "RareItem")] {
+            let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            o.cx.simulate_resize(size(px(700.), px(2000.)));
+            draw(o.cx);
+            let rows = o.panel.read_with(o.cx, |p, _| p.sweepable());
+            assert!(rows.len() >= 4, "{game:?}: {} rows", rows.len());
+            let ticks = |o: &mut Open| o.panel.read_with(o.cx, |p, _| rows.iter().map(|r| !p.row(*r).unwrap().disabled).collect::<Vec<_>>());
+            let marks = |o: &mut Open| o.panel.read_with(o.cx, |p, _| rows.iter().map(|r| p.will_be(*r)).collect::<Vec<_>>());
+            let (none, held) = (Modifiers::none(), Some(MouseButton::Left));
+            let before = ticks(&mut o);
+            let to = !before[0];
+            let places: Vec<_> = rows.iter().map(|r| place(&mut o, *r)).collect();
+            let spots: Vec<_> = rows.iter().map(|r| at(&mut o, *r)).collect();
+            o.cx.simulate_mouse_move(spots[0], None, none);
+            o.cx.simulate_mouse_down(spots[0], MouseButton::Left, none);
+            for (over, covered) in [(2, 3), (3, 4), (1, 2), (2, 3)] {
+                o.cx.simulate_mouse_move(spots[over], held, none);
+                draw(o.cx);
+                assert_eq!(marks(&mut o), (0..rows.len()).map(|i| (i < covered).then_some(to)).collect::<Vec<_>>(), "{game:?}: over row {over}");
+                assert_eq!(ticks(&mut o), before, "{game:?}: nothing ticks yet");
+                assert_eq!(rows.iter().map(|r| place(&mut o, *r)).collect::<Vec<_>>(), places, "{game:?}: nothing moves");
+            }
+            o.cx.simulate_mouse_up(spots[2], MouseButton::Left, none);
+            draw(o.cx);
+            assert_eq!(ticks(&mut o)[..3], [to; 3], "{game:?}: let go");
+            assert_eq!(ticks(&mut o)[3..], before[3..], "{game:?}: the rest stay");
+            assert!(marks(&mut o).iter().all(|m| m.is_none()), "{game:?}: no mark stays");
+            // With a key held there is no sweep.
+            let now = ticks(&mut o);
+            // An unticked row can go out of view.
+            let left = o.panel.read_with(o.cx, |p, _| p.sweepable());
+            let (first, second) = (at(&mut o, left[0]), at(&mut o, left[1]));
+            o.cx.simulate_mouse_down(first, MouseButton::Left, Modifiers::shift());
+            o.cx.simulate_mouse_move(second, held, Modifiers::shift());
+            assert!(marks(&mut o).iter().all(|m| m.is_none()), "{game:?}: a key is held");
+            o.cx.simulate_mouse_up(second, MouseButton::Left, Modifiers::shift());
+            draw(o.cx);
+            assert_eq!(ticks(&mut o), now);
+            // Let go out of the window's sight: it ends without a change.
+            o.cx.simulate_mouse_down(first, MouseButton::Left, none);
+            o.cx.simulate_mouse_move(second, held, none);
+            o.cx.simulate_mouse_move(first, None, none);
+            assert_eq!((marks(&mut o).iter().all(|m| m.is_none()), ticks(&mut o)), (true, now), "{game:?}: let go unseen");
         }
     }
 
@@ -952,6 +1026,118 @@ mod header {
     fn magic_items_remember_poe1(cx: &mut TestAppContext) { magic_items_remember(Game::Poe1, "magic-ring", "rings", cx) }
     #[gpui::test]
     fn magic_items_remember_poe2(cx: &mut TestAppContext) { magic_items_remember(Game::Poe2, "MagicRingLifeCast", "rings", cx) }
+
+    /// The name's click: any item of the kind, this base, as a base to craft on, and round again.
+    fn the_name_steps(game: Game, text: &str, base: bool, cx: &mut TestAppContext) {
+        use crate::magic_menu::Scope::{self, *};
+        let o = open(game, text, empty(), |p, _| p, cx);
+        let now = |o: &Open| o.panel.read_with(o.cx, |p, _| p.scope());
+        let body = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string());
+        let all: &[Scope] = if base { &[Any, Own, Base] } else { &[Any, Own] };
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.scopes()), all);
+        let from = now(&o);
+        let (mut seen, mut bodies) = (vec![], vec![]);
+        for _ in 0..all.len() {
+            seen.push(now(&o));
+            bodies.push(body(&o));
+            o.panel.update(o.cx, |p, cx| p.step_scope(cx));
+            o.cx.run_until_parked();
+        }
+        assert_eq!(now(&o), from, "round again");
+        seen.sort_by_key(|s| *s as usize);
+        assert_eq!(seen, all);
+        bodies.sort();
+        bodies.dedup();
+        assert_eq!(bodies.len(), all.len(), "each is a search of its own");
+    }
+    #[gpui::test]
+    fn the_name_steps_poe1(cx: &mut TestAppContext) { the_name_steps(Game::Poe1, &item(Game::Poe1, "rare-eldritch"), true, cx) }
+    #[gpui::test]
+    fn the_name_steps_poe2(cx: &mut TestAppContext) { the_name_steps(Game::Poe2, &item(Game::Poe2, "HighDamageRareItem").replace("Corrupted", ""), true, cx) }
+    #[gpui::test]
+    fn the_name_steps_without_a_base_search(cx: &mut TestAppContext) { the_name_steps(Game::Poe2, &item(Game::Poe2, "RareRingResLife"), false, cx) }
+
+    /// The base step leaves what a magic item's group starts on alone.
+    #[gpui::test]
+    fn the_base_step_is_not_remembered(cx: &mut TestAppContext) {
+        use crate::magic_menu::Scope;
+        let settings = Rc::new(RefCell::new(json!({ "widgets": [{ "wmType": "price-check" }] })));
+        let s = settings.clone();
+        let keep: KeepMagicBase = Rc::new(move |m, g, _| { woke_choices::keep_magic_base(&mut s.borrow_mut(), m, g); });
+        let text = item(Game::Poe1, "magic-ring").replace("Item Level: 7", "Item Level: 8");
+        let o = open(Game::Poe1, &text, empty(), |p, _| p.with_magic_base(keep), cx);
+        let kept = || settings.borrow()["widgets"][0]["wokeMagicBase"].clone();
+        assert!(o.panel.read_with(o.cx, |p, _| p.has_base_search()), "one worth crafting on");
+        let mut told = vec![];
+        for _ in 0..3 {
+            o.panel.update(o.cx, |p, cx| p.step_scope(cx));
+            o.cx.run_until_parked();
+            told.push((o.panel.read_with(o.cx, |p, _| p.scope()), kept()));
+        }
+        let rings = json!({ "mode": "group", "groups": ["rings"] });
+        assert_eq!(told, [(Scope::Own, rings.clone()), (Scope::Base, rings), (Scope::Any, Value::Null)]);
+    }
+
+    /// Near, Top and Base on every ticked mod, and what the box's edge says of them.
+    fn the_roll_buttons_work(game: Game, name: &str, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        let now = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.roll_now(), p.reminded().contains(&p.roll_now().unwrap_or("none").to_string())));
+        let words = o.panel.read_with(o.cx, |p, _| p.roll_words());
+        assert_eq!(words, ["Base", "Any", "Near", "Top", "By value"]);
+        assert_eq!(now(&o), (Some("Any"), false), "what it opened with isn't told");
+        let body = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string());
+        let before = body(&o);
+        for (step, word) in [("near", "Near"), ("value", "By value"), ("top", "Top"), ("base", "Base")] {
+            o.step(step);
+            assert_eq!(now(&o), (Some(word), true));
+            assert_ne!(body(&o), before, "{word} searches for something else");
+        }
+        o.step("base");
+        assert_eq!(now(&o).0, Some("Top"), "a second click on Base puts back what was");
+        o.step("any");
+        assert_eq!((now(&o), body(&o)), ((Some("Any"), false), before));
+    }
+    #[gpui::test]
+    fn the_roll_buttons_work_poe1(cx: &mut TestAppContext) { the_roll_buttons_work(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn the_roll_buttons_work_poe2(cx: &mut TestAppContext) { the_roll_buttons_work(Game::Poe2, "RareRingResLife", cx) }
+
+    /// By value is for rares with a list of wanted mods: not for a jewel or a unique in PoE 2.
+    #[gpui::test]
+    fn by_value_needs_a_list_in_poe2(cx: &mut TestAppContext) {
+        for name in ["RareRubyJewel", "UniqueItem"] {
+            let o = open(Game::Poe2, &item(Game::Poe2, name), empty(), |p, _| p, cx);
+            assert!(!o.panel.read_with(o.cx, |p, _| p.roll_words()).contains(&"By value"), "{name}");
+        }
+    }
+
+    /// "+ 1 empty" adds a line whose number can go to 2, for each side.
+    fn open_sides_count(game: Game, text: &str, names: [&str; 2], cx: &mut TestAppContext) {
+        let o = open(game, text, empty(), |p, _| p, cx);
+        for (side, name) in [1., 2.].into_iter().zip(names) {
+            let id = o.panel.read_with(o.cx, |p, _| woke_price::actions::rows(p.stats()).find(|r| woke_price::look::order::is_empty_row(r) && r.option == Some(side)).unwrap().id);
+            let line = |o: &Open| o.panel.read_with(o.cx, |p, _| (woke_price::look::text::row_text(p.row(id).unwrap()), p.body().unwrap().to_string()));
+            let listed = |o: &Open| o.panel.read_with(o.cx, |p, _| p.layout.lines.iter().any(|l| matches!(l, woke_price::look::order::Line::Row { at, .. } if p.stats()[*at].head().id == id)));
+            assert!(!listed(&o));
+            o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.tick(id)));
+            o.cx.run_until_parked();
+            let one = line(&o);
+            assert!(listed(&o) && one.0 == format!("1 {name}"), "{}", one.0);
+            o.panel.update(o.cx, |p, cx| p.set_number(crate::NumberBox::Row(id, crate::numbers::End2::Min), Some(2.), cx));
+            o.cx.run_until_parked();
+            let two = line(&o);
+            assert_eq!(two.0, format!("2 {name}es"));
+            assert_ne!(two.1, one.1, "the search asks for two");
+            assert!(two.1.contains("\"min\":2") || two.1.contains("\"min\":2.0"), "{}", two.1);
+        }
+    }
+    #[gpui::test]
+    fn open_sides_count_poe1(cx: &mut TestAppContext) { open_sides_count(Game::Poe1, &item(Game::Poe1, "rare-eldritch"), ["Empty or Crafted Prefix", "Empty or Crafted Suffix"], cx) }
+    #[gpui::test]
+    fn open_sides_count_poe2(cx: &mut TestAppContext) {
+        let two = "Item Class: Rings\r\nRarity: Rare\r\nDoom Loop\r\nRuby Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n{ Prefix Modifier \"Hale\" (Tier: 9) }\r\n+15(10-19) to maximum Life\r\n{ Suffix Modifier \"of the Newt\" (Tier: 8) }\r\n+8(6-10)% to Fire Resistance";
+        open_sides_count(Game::Poe2, two, ["Empty Prefix", "Empty Suffix"], cx)
+    }
 
     fn a_rolled_unique_swaps(game: Game, name: &str, cx: &mut TestAppContext) {
         let searches = Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -2118,4 +2304,88 @@ mod leagues {
             assert_eq!((o.panel.read_with(o.cx, |p, cx| p.listed_picked(cx)), &files.lock().unwrap()[&file]), ((Some("b".into()), Some(33.)), &kept));
         }
     }
+}
+
+/// Every menu of the check over the empty screen.
+mod beside {
+    use super::*;
+    /// A menu that is open, and the empty screen behind the check: the first press there shuts the menu, the next one leaves.
+    struct Beside { panel: Entity<Panel>, focus: gpui::FocusHandle, leaves: usize }
+    impl gpui::Render for Beside {
+        fn render(&mut self, _: &mut gpui::Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+            use gpui::prelude::*;
+            gpui::div().track_focus(&self.focus).size_full().relative().child(woke_ui::beside::starts())
+                .child(gpui::div().id("ground").absolute().size_full().on_mouse_down(gpui::MouseButton::Left, cx.listener(|s, _, _, cx| if !woke_ui::beside::shut_one(cx) { s.leaves += 1 })))
+                .child(gpui::div().absolute().top_0().left_0().w(gpui::px(520.)).h(gpui::px(900.)).occlude().child(self.panel.clone()))
+        }
+    }
+    impl Open<'_> {
+        pub(crate) fn shuts_beside(self, what: &str, is_open: impl Fn(&Panel) -> bool) {
+            self.shuts(what, |o| o.panel.read_with(o.cx, |p, _| is_open(p)))
+        }
+        fn shuts(mut self, what: &str, is_open: impl Fn(&mut Self) -> bool) {
+            let empty = gpui::point(gpui::px(1900.), gpui::px(850.));
+            let panel = self.panel.clone();
+            self.cx.simulate_resize(gpui::size(gpui::px(2000.), gpui::px(900.)));
+            // Else no box hears that it lost the keyboard.
+            self.cx.update(|w, _| w.activate_window());
+            let screen = self.cx.update(|w, cx| w.replace_root(cx, |_, cx| Beside { panel: panel.clone(), focus: cx.focus_handle(), leaves: 0 }));
+            self.cx.run_until_parked();
+            assert!(is_open(&mut self), "{what} is open");
+            for leaves in [0, 1] {
+                self.cx.simulate_mouse_move(empty, None, gpui::Modifiers::none());
+                self.cx.simulate_click(empty, gpui::Modifiers::none());
+                self.cx.run_until_parked();
+                let open = is_open(&mut self);
+                assert_eq!((open, screen.read_with(self.cx, |s, _| s.leaves)), (false, leaves), "{what}, press {}", leaves + 1);
+            }
+        }
+    }
+    fn every_menu_shuts_alone(game: Game, cx: &mut TestAppContext) {
+        let poe2 = game == Game::Poe2;
+        let (rare, magic, map) = if poe2 { ("RareItem", "MagicRingLifeCast", "RareWaystoneT15Corrupted") } else { ("rare-ring", "magic-ring", "map-rare-t16") };
+        type Is = fn(&Panel) -> bool;
+        let menus: [(&str, &str, Is); 9] = [
+            ("menu=", rare, |p| p.menu.is_some()), ("group=", rare, |p| p.adding.menu.is_some()), ("online", rare, |p| p.online.is_some()),
+            ("look", rare, |p| !p.frame_shut()), ("league", rare, |p| !p.frame_shut()), ("magic-menu", magic, |p| p.magic_menu.is_some()),
+            ("map=kinds", map, |p| p.maps.kinds_open), ("map=extras", map, |p| p.maps.extras_open), ("unit", rare, |p| p.parts.as_ref().is_some_and(|p| p.unit_menu.is_some())),
+        ];
+        for (step, name, is) in menus {
+            // The strip with those two is PoE 1's.
+            if poe2 && step.starts_with("map=") { continue }
+            let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            o.step(step);
+            o.shuts_beside(&format!("{game:?} {step}"), is);
+        }
+        let o = open(game, &item(game, rare), empty(), |p, _| p, cx);
+        let at = gpui::point(gpui::px(40.), gpui::px(40.));
+        o.panel.update(o.cx, |p, cx| p.open_name_menu(&crate::item_menu::Named::Item("Mageblood".into()), at, cx));
+        o.shuts_beside("an item's own menu", |p| p.item_menu.is_some());
+        let o = open(game, &item(game, map), empty(), |p, _| p, cx);
+        o.panel.update(o.cx, |p, cx| { p.maps.menu = Some(crate::maps::MapMenu::Profiles(at)); cx.notify() });
+        o.shuts_beside("a map's menu", |p| p.maps.menu.is_some());
+    }
+    #[gpui::test]
+    fn every_menu_shuts_alone_poe1(cx: &mut TestAppContext) {
+        every_menu_shuts_alone(Game::Poe1, cx);
+        let mut o = open(Game::Poe1, &item(Game::Poe1, "unique-forbidden-flame-unnatural-strength"), empty(), |p, _| p, cx);
+        o.until("the classes", |p, _| p.has_classes());
+        o.panel.update(o.cx, |p, cx| { p.picking.class_open = true; cx.notify() });
+        o.shuts_beside("the list of classes", |p| p.picking.class_open);
+    }
+    /// A list under a box: it shuts as the box loses the keyboard, a draw after the press.
+    #[gpui::test]
+    fn the_lists_under_a_box_shut_alone(cx: &mut TestAppContext) {
+        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
+            let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            o.step("type=life");
+            o.shuts(&format!("{game:?}: the mods found"), |o| o.panel.update_in(o.cx, |p, w, cx| p.finds_mods(w, cx)));
+        }
+        let text = std::fs::read_to_string(fixtures().join("pickers/poe1/cluster-large-fire.txt")).unwrap();
+        let mut o = open(Game::Poe1, &text, empty(), |p, _| p, cx);
+        o.step("cluster");
+        o.shuts_beside("the kinds of cluster jewel", |p| p.cluster.is_some());
+    }
+    #[gpui::test]
+    fn every_menu_shuts_alone_poe2(cx: &mut TestAppContext) { every_menu_shuts_alone(Game::Poe2, cx) }
 }

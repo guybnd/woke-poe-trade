@@ -6,7 +6,7 @@ use super::ninja::{About, coin_file};
 use super::no_answer::{Slow, silent_strip};
 use gpui::{
     AnyElement, ClickEvent, Context, Div, Entity, EventEmitter, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Subscription,
-    Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative,
+    Window, div, prelude::*, px,
 };
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -506,7 +506,7 @@ impl Render for BulkTable {
         let mut rows: Vec<AnyElement> = vec![];
         if loading {
             rows.extend((1..=WAITING_ROWS).map(|i| div().h(px(ROW)).px(px(8.)).flex().items_center().border_b_1().border_color(LINE_SOFT)
-                .child(div().h(px(9.)).rounded(px(2.)).w(relative((30. + (i * 17 % 45) as f32) / 100.)).bg(linear_gradient(90., linear_color_stop(BEVEL, 0.), linear_color_stop(PRESSED, 1.)))).into_any_element()));
+                .child(woke_ui::parts::states::waiting_bar(("waiting", i), px(9.), (30. + (i * 17 % 45) as f32) / 100.)).into_any_element()));
         } else if failed {
             let side = self.side;
             rows.push(div().flex().items_center().gap(px(6.)).px(px(8.)).py(px(4.)).num(MD).child(if self.sides.get(&side).is_some_and(|s| s.unanswered) { format!("{NO_ANSWER}.") } else { "These offers didn't load.".into() })

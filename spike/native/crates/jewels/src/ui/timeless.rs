@@ -1,5 +1,6 @@
 //! The Timeless jewel seed finder (PoE 1): pick a jewel, a socket and the stats you want, and every seed is gone
 //! through; the best stand beside the ring they change, with prices a click away.
+use woke_ui::beside::Beside as _;
 use super::bits::{Ask, MOD, bar_of, boxed_number, clear_button, grow, max_box, primary, save_mark};
 use super::ring::{Drawn, Ring, Scene};
 use super::{JewelWindow, Part, U};
@@ -326,7 +327,7 @@ impl JewelWindow {
             div().placed("options").flex().flex_col().flex_none().max_h(tall(208.)).overflow_y_scroll().track_scroll(&t.scrolls[1]).border_1().border_color(LINE).rounded(px(2.)).bg(WELL).body(SM).children(all.into_iter().enumerate().map(line)).children(none)
         });
         div().id("adder").track_focus(&t.near).flex().flex_col().flex_none().gap(px(4.)).pt(px(3.))
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| if std::mem::take(&mut this.timeless.adding) { cx.notify() }))
+            .shuts_beside(cx, |this, _| std::mem::take(&mut this.timeless.adding))
             .child(div().placed("add-stat").child(search(&t.find, 0., w, cx)).on_click(cx.listener(|this, _, _, cx| { this.timeless.adding = true; cx.notify() }))).children(list).into_any_element()
     }
 }
@@ -334,7 +335,7 @@ fn want(i: usize, x: &Want, s: &Rc<Setup>, r: &Rings, u: &U, w: &mut Window, cx:
     let id = |what: &str| SharedString::from(format!("{what}-{i}"));
     let change = |f: fn(&mut Vec<Want>, usize)| { let (s, key) = (s.clone(), x.key.clone()); u.click(move || Some(s.put_one(&key, f))) };
     let (feature, of, key) = (u.feature.clone(), s.clone(), x.key.clone());
-    let worth = boxed_number(SharedString::from(format!("worth-{i}")), Some(x.weight), "", 48., on(move |v: Option<f64>, _: &mut Window, cx: &mut App| {
+    let worth = boxed_number(SharedString::from(format!("worth-{i}")), woke_ui::steps::Steps::from(0.).by(5.).at(x.weight), "", 48., on(move |v: Option<f64>, _: &mut Window, cx: &mut App| {
         // One that isn't a worth: the box shows the last again.
         match v.filter(|v| *v >= 0.) { Some(v) => feature.act(Do::Change(of.put_one(&key, move |all, i| all[i].weight = v))), None => cx.refresh_windows() }
     }), w, cx).tooltip(tip("What one passive with this stat is worth. A lower roll counts for less."));

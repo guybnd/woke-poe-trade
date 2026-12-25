@@ -103,6 +103,7 @@ impl Overlay {
     pub(super) fn open_search(&mut self, text: &str, by: By, window: &mut Window, cx: &mut Context<Self>) {
         let start = Instant::now();
         if !self.settings.borrow().widget_on(KIND) { return self.say("search: not opened, it's switched off".into()) }
+        self.lent = false;
         // The filter isn't touched before that either: it would be made without the game's items.
         if self.books.is_none() {
             self.search.waits = Some((text.into(), by, start));

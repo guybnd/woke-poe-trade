@@ -731,9 +731,8 @@ impl Render for NinjaVerdict {
         verdict_box().id("verdict").on_mouse_down(MouseButton::Right, cx.listener(|_, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); cx.emit(NinjaEvent::UnitMenu(e.position)) })).child(body).child(if self.about.name() == "Chaos Orb" {
             row.child("Chaos for divines trades in the game's Currency Exchange")
         } else {
-            row.child(Self::button("live", "Check live offers").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child(key_cap("Enter"))
-                .when(glow, |d| d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10., 2., Rgba { a: 0.55, ..ACCENT }, false)]))
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(NinjaEvent::Search))))
+            row.child(super::header::glowing(glow, Self::button("live", "Check live offers").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child(key_cap("Enter"))
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(NinjaEvent::Search)))))
                 .child(format!("uses one {} search", if self.bulk { "exchange" } else { "trade" }))
         }).into_any_element()
     }

@@ -236,7 +236,7 @@ impl SessionsWindow {
         self.keep(cx);
         let (word, unit) = self.money().typed(&l.name);
         let was = l.chaos.filter(|c| *c > 0.).map_or(String::new(), |c| woke_net::js::num(woke_net::js::precision(c / unit, 6)));
-        let field = cx.new(|cx| { let mut f = Field::number("", w, cx); f.set(was.clone(), cx); f.select_all_text(cx); f });
+        let field = cx.new(|cx| { let mut f = Field::number("", w, cx).steps(woke_ui::steps::Steps::price()); f.set(was.clone(), cx); f.select_all_text(cx); f });
         let _heard = cx.subscribe(&field, |this, _, e, cx| if matches!(e, FieldEvent::Submit | FieldEvent::Blur) { this.keep(cx) });
         w.focus(&field.focus_handle(cx), cx);
         self.typing = Some(Typing { session, run, line, unit, word, was, field, _heard });

@@ -7,7 +7,7 @@ use super::in_sight::{Heights, in_sight_of};
 use super::look::*;
 use super::bits::icon_button;
 use super::on;
-use super::popup::{Entry, Popups, item, menu, open_menu, opener};
+use super::popup::{Entry, Popups, item, suggested, menu, open_menu, opener};
 use crate::places::{Placed as _, spot, word};
 use crate::text_input::{Field, FieldEvent, well};
 use gpui::{AnyElement, App, ClickEvent, Context, Div, DragMoveEvent, Entity, FocusHandle, Focusable, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, SharedString, Stateful, Subscription, Task, WeakEntity, Window, div, prelude::*, px, relative};
@@ -77,7 +77,7 @@ impl SavedTree {
         let heard = cx.subscribe_in(&field, w, |h: &mut H, field, e: &FieldEvent, w, cx| match e {
             FieldEvent::Changed => folders(h, cx),
             FieldEvent::Submit | FieldEvent::Blur => { let said = field.read(cx).text().to_string(); finish(h, said, w, cx) }
-            FieldEvent::Focus | FieldEvent::Step(_) => {}
+            FieldEvent::Focus | FieldEvent::Step(_) | FieldEvent::Rest => {}
         });
         SavedTree { tree: Tree::default(), popups: popups.clone(), field, under: Spot::default(), rows: HashMap::new(), held: None, drawn: Rc::new(List::new(vec![], Default::default())), heights: Heights::default(), empty: true, _heard: heard }
     }
@@ -151,7 +151,7 @@ fn folders<H: Host>(h: &mut H, cx: &mut Context<H>) {
     let found: Vec<String> = all.into_iter().filter(|f| f.to_lowercase().contains(&typed)).take(40).collect();
     if found.is_empty() { return s.shut(cx) }
     let (me, inner, at) = (cx.weak_entity(), s.popups.clone(), s.under.under());
-    s.popups.update(cx, |p, cx| p.show(FOLDERS, at, cx, move |_, _| menu(&inner, found.iter().map(|f| {
+    s.popups.update(cx, |p, cx| p.show(FOLDERS, at, cx, move |_, _| suggested(&inner, found.iter().map(|f| {
         let (me, to) = (me.clone(), f.clone());
         item(f.clone(), on(move |(), w: &mut Window, cx: &mut App| { let _ = me.update(cx, |h, cx| finish(h, to.clone(), w, cx)); })).into()
     }).collect())));

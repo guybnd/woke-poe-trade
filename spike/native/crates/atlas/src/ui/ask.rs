@@ -90,7 +90,7 @@ impl AtlasWindow {
                 .child(button("ask-drop").reach().h(woke_ui::look::tall(22.)).child(if kind == Kind::Window { "Close without saving" } else { "Hide without saving" }).tooltip(tip("Your changes stay as unsaved edits for next time")).on_click(act(|t, w, cx| t.answer(false, w, cx))))
                 .child(primary("ask-save").gap(px(5.)).child(icon('\u{f0c7}', XS)).child(format!("Save {}and {goes}", if many { "all " } else { "" })).on_click(act(|t, w, cx| t.answer(true, w, cx)))));
         // Dimmed all over, so it's on the screen wherever the window is.
-        let (screen, z) = (w.viewport_size(), w.zoom());
-        div().placed("unsaved-dim").w(screen.width / z - px(16.)).h(screen.height / z - px(16.)).flex().items_center().justify_center().bg(ca(0, 0.45)).rounded(px(4.)).on_mouse_down(MouseButton::Left, move |_, w, cx| { let _ = me.update(cx, |t, cx| keep(t, w, cx)); }).child(card).into_any_element()
+        let screen = w.viewport_size();
+        div().placed("unsaved-dim").w(screen.width - px(16.)).h(screen.height - px(16.)).flex().items_center().justify_center().bg(ca(0, 0.45)).rounded(px(4.)).on_mouse_down(MouseButton::Left, move |_, w, cx| { let _ = me.update(cx, |t, cx| keep(t, w, cx)); }).child(card).into_any_element()
     }
 }

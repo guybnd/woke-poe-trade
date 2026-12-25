@@ -182,8 +182,8 @@ impl MarketWindow {
     /// The alerts of an item, open or shut.
     fn edit(&mut self, of: ItemId, w: &mut Window, cx: &mut Context<Self>) {
         let make = |side: Side, w: &mut Window, cx: &mut Context<Self>| {
-            let field = cx.new(|cx| Field::number("off", w, cx));
-            let heard = cx.subscribe(&field, move |this, _, e: &FieldEvent, cx| if matches!(e, FieldEvent::Submit | FieldEvent::Blur) { this.keep(side, cx) });
+            let field = cx.new(|cx| Field::number("off", w, cx).steps(woke_ui::steps::Steps::price()));
+            let heard = cx.subscribe(&field, move |this, _, e: &FieldEvent, cx| if matches!(e, FieldEvent::Submit | FieldEvent::Blur | FieldEvent::Rest) { this.keep(side, cx) });
             ((side, field), heard)
         };
         let ((above, a), (below, b)) = (make(Side::Above, w, cx), make(Side::Below, w, cx));
@@ -199,7 +199,7 @@ impl MarketWindow {
     fn as_saved(&self, w: Option<&Window>, cx: &mut Context<Self>) {
         for (side, field) in self.editor.iter().flat_map(|e| &e.sides) {
             let Some(now) = self.alert_of(*side) else { continue };
-            if w.is_some_and(|w| field.read(cx).is_focused(w)) || field.read(cx).value() == now && (now.is_some() || field.read(cx).text().is_empty()) { continue }
+            if w.is_some_and(|w| field.read(cx).is_focused(w)) || field.read(cx).is_stepping() || field.read(cx).value() == now && (now.is_some() || field.read(cx).text().is_empty()) { continue }
             field.update(cx, |f, cx| f.set_value(now, cx));
         }
     }

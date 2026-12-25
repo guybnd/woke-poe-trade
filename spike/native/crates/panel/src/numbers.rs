@@ -281,6 +281,7 @@ impl Panel {
         self.changed(cx);
     }
     pub(crate) fn drop_drag(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(self.drag, Some(Drag::Paint { .. })) { self.finish_sweep(cx); return cx.notify() }
         let drag = self.drag.take();
         // The roll bar leaves you in the box of the end it set, to type over it.
         if let Some(Drag::Slide { row, end, moved: true, .. }) = drag {

@@ -127,8 +127,9 @@ impl BossRunsWindow {
     fn type_in(&mut self, what: What, was: String, unit: f64, w: &mut Window, cx: &mut Context<Self>) {
         self.keep(cx);
         let digits = !matches!(what, What::RunTime | What::Frags);
+        let steps = if matches!(what, What::Rate(_)) { woke_ui::steps::Steps::within(0., 100.).by(0.01) } else { woke_ui::steps::Steps::price() };
         let field = cx.new(|cx| {
-            let mut f = if digits { Field::number("", w, cx) } else { Field::new("", w, cx) };
+            let mut f = if digits { Field::number("", w, cx).steps(steps) } else { Field::new("", w, cx) };
             f.set(was.clone(), cx);
             f.select_all_text(cx);
             f

@@ -16,10 +16,11 @@ fn picture(cx: &mut HeadlessAppContext, name: &str, (game, active, zoom): (Game,
     // Not among what the app itself puts in the row.
     let mut first = first;
     for (k, v) in [("id", json!("trade")), ("title", json!("Trades")), ("show", json!(true)), ("icon", json!("fas fa-exchange-alt"))] { first[k] = v }
+    let opened = first["card"].is_object();
     let page = json!({ "icons": [first, { "id": "campaign", "title": "Campaign", "show": true, "icon": "fas fa-route" }] });
     let mut play = None;
     let w = cx.open_window(size(px(900.), px(700.)), |_, cx| {
-        let p = cx.new(|cx| { let mut p = Play::new(settings, 0., cx); p.state(true, active, false, cx); p.from_page(page, cx); p });
+        let p = cx.new(|cx| { let mut p = Play::new(settings, 0., cx); p.state(true, active, false, cx); p.from_page(page, cx); if opened { p.with(cx, |c| c.show_card("trade")) } p });
         play = Some(p.clone());
         cx.new(|_| Stage(p, zoom))
     }).unwrap();
@@ -58,4 +59,21 @@ fn marks_lie_over_the_next_icon() {
         assert_eq!(white(json!({}), &mut cx), 0, "{how:?}");
         assert!(white(json!({ "stack": { "text": "888888888" } }), &mut cx) > 3, "{how:?}: the number is cut off by the next icon");
     } } }
+}
+
+/// The game shows through an icon's slot as in today's app, and a card has the game's stone, not one flat colour.
+#[test]
+fn grounds_are_as_todays() {
+    let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
+    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
+    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/assets");
+    cx.update(|cx| woke_ui::init(&assets, cx));
+    for game in [Game::Poe1, Game::Poe2] {
+        let (shot, [a, b]) = picture(&mut cx, "ground", (game, false, 1.), json!({ "card": { "h": 200, "parts": [] } }));
+        let at = |x: f32, y: f32| shot.get_pixel(x as u32, y as u32).0;
+        let slot = at(b.left() + 10., b.bottom() - 10.);
+        assert!((40..70).contains(&slot[2]), "{game:?}: the slot is {slot:?}");
+        let card: std::collections::HashSet<_> = (0..60).flat_map(|x| (0..60).map(move |y| (x, y))).map(|(x, y)| at(a.left() + 100. + x as f32, a.top() - 200. + y as f32)).collect();
+        assert!(card.len() > 8 && card.iter().all(|p| p[0] < 90), "{game:?}: {} colours in the card's ground", card.len());
+    }
 }
