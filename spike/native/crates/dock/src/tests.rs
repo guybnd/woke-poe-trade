@@ -312,3 +312,33 @@ fn every_tool_opens(game: Game, cx: &mut TestAppContext) {
 fn every_tool_opens_poe1(cx: &mut TestAppContext) { every_tool_opens(Game::Poe1, cx) }
 #[gpui::test]
 fn every_tool_opens_poe2(cx: &mut TestAppContext) { every_tool_opens(Game::Poe2, cx) }
+
+/// Every name a tool has anywhere in the app finds it, on a new player's list and with all of them placed, and Enter opens
+/// it. A tool of the other game stays unknown.
+fn every_name_finds_its_tool(game: Game, cx: &mut TestAppContext) {
+    let book = woke_settings::Book::of(game);
+    let tools: Vec<_> = book.tools.iter().filter(|t| t.offered || ["woke-craft", "woke-stacked-decks"].contains(&t.kind.as_str()) && t.group != "Overlay").collect();
+    let mut o = Open::new(game, cx, |s| for t in &tools { let id = s.place(&t.kind); s.set_open(id, false) });
+    let mut by_another = 0;
+    for t in &tools {
+        for name in std::iter::once(&t.name).chain(&t.names).chain(&t.page) {
+            o.find(name);
+            assert!(o.act(|d, _, cx| d.found(cx).iter().flat_map(|g| &g.1).any(|e| e.kind == t.kind)), "{name}: {}", t.kind);
+        }
+        for name in t.names.iter().filter(|n| !t.name.contains(*n)) {
+            o.find(name);
+            o.act(|d, _, cx| d.open_first(cx));
+            assert_eq!(o.said(), [format!("open {}", t.kind)], "{name}");
+            by_another += 1;
+        }
+    }
+    assert!(by_another >= if game == Game::Poe1 { 5 } else { 1 }, "{by_another}");
+    for name in if game == Game::Poe1 { &["expedition solver"][..] } else { &["challenge guide", "lab layouts", "soul cores"] } {
+        o.find(name);
+        assert!(o.act(|d, _, cx| d.found(cx).iter().all(|g| g.1.is_empty())), "{name}");
+    }
+}
+#[gpui::test]
+fn every_name_poe1(cx: &mut TestAppContext) { every_name_finds_its_tool(Game::Poe1, cx) }
+#[gpui::test]
+fn every_name_poe2(cx: &mut TestAppContext) { every_name_finds_its_tool(Game::Poe2, cx) }

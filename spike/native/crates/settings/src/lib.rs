@@ -46,6 +46,10 @@ pub struct Tool {
     pub about: String,
     /// All tools lists it before it's placed.
     pub offered: bool,
+    /// What else the app calls it: its switch and page in Settings, its icon.
+    pub names: Vec<String>,
+    /// Its page in Settings, where that holds several tools.
+    pub page: Option<String>,
     pub keys: Vec<ToolKey>,
 }
 
