@@ -206,7 +206,8 @@ import { useI18n } from '@/web/i18n'
 import ToolIcon from './ToolIcon.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { MAX_UI_SIZE, MIN_UI_SIZE, nudgeUiSize, uiSize } from '../ui/ui-size'
-import { ICON_TOOL_NAMES, moduleSettingsPage, RAIL_DEFAULT_SIZE, RAIL_SIZES, RAIL_ZOOM, movePin, railAnchor, railDropEdge, stepRailSize, artFor, findTools, iconFor, groupByModule, launcherEntries, migrateToRail, otherToolNames, parseWidgetTitle, pickStarterPins, toolDescription } from './tools'
+import { ICON_TOOL_NAMES, moduleSettingsPage, RAIL_DEFAULT_SIZE, RAIL_SIZES, RAIL_ZOOM, movePin, railAnchor, railDropEdge, stepRailSize, artFor, findTools, iconFor, groupByModule, launcherEntries, migrateToRail, parseWidgetTitle, pickStarterPins, toolDescription } from './tools'
+import { otherToolNames } from './tool-names'
 import { loadAllIcons, namesOwnIcon } from './all-icons'
 import { pastedItemText } from '../search/pasted-item'
 import type { LauncherEntry, LauncherState, RailSize, TabBarConfig } from './tools'
@@ -802,7 +803,7 @@ const launcherFound = computed(() => {
     const names = otherToolNames(entry.wmType, settingsPages.value)
     // A label of the player's own hides the tool's name, which still finds it.
     const w = entry.tab && AppConfig().widgets.find(w => w.wmId === entry.tab!.wmId)
-    return { ...names, own: [...names.own, ...[typeName(entry.wmType)].filter(n => n !== entry.wmType), ...(w ? [parseWidgetTitle(w.wmTitle).title] : [])] }
+    return { ...names, own: [...names.own, ...[ICON_TOOL_NAMES[entry.wmType] ?? typeName(entry.wmType)].filter(n => n !== entry.wmType), ...(w ? [parseWidgetTitle(w.wmTitle).title] : [])] }
   })
 })
 const launcherMatches = computed(() => [...launcherFound.value.shown, ...launcherFound.value.other])
