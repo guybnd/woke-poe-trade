@@ -193,7 +193,7 @@
    "proof": "Pictures: each stays where it's dropped with Alt up; the two stand side by side, lines the other lacks are lit; Escape shuts the one under the mouse.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -209,7 +209,7 @@
    "proof": "Pictures: it stays over the game. `got`: the first click is the game's; with Alt held the game gets no click and the tooltip moves. `front` stays true.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -225,7 +225,7 @@
    "proof": "Pictures: the foot says \"Alt + click: keep open\"; the keyword's card stays after Alt is up.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -241,7 +241,7 @@
    "proof": "Pictures: both stay side by side, the word's card stays too. Known: in one already dragged off, words don't open their card.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -319,7 +319,7 @@
    "proof": "Pictures: the group's tick box changes colour between shots; the circle's card says how many wait; the small card says \"Watching\" and the item's name.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1765,7 +1765,7 @@
    "proof": "`js`: the page's count includes the price check's calls; nothing is sent past the limit of the made-up answers.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2766,7 +2766,7 @@
    "proof": "Pictures; `<kept>/loot/…/settings.json` has the level; Rebuild says what it did; the icon is there at once.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2952,7 +2952,7 @@
    "proof": "Picture: the picked currency is still there both times.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {

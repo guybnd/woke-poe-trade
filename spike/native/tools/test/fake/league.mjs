@@ -89,7 +89,12 @@ export default ({ game, how, say, where }) => {
     where(dock, {}, 'dock'); where(a, w)
   }
   const on = name => inside(mouse, places[name])
+  // A pinned check gets the mouse once it has rested there a quarter of a second; until then a click is the game's.
+  const CHECK = [890, 0, 700, 700]
+  let pinned = false, came = null
+  function rests () { came = inside(mouse, CHECK) ? came ?? Date.now() : null }
   function click () {
+    if (up === 'window' && pinned && (came === null || Date.now() - came < 250)) return
     typed = on('min-7')
     if (menu && inside(mouse, places['online-menu'])) { const l = LISTED[game].find(l => on(`w ${l}`)); if (l && how !== 'menu-deaf') { one.league = l; ask(one) } } else if (on('search')) ask(one)
     else if (on('words-7')) one.tick = true
@@ -110,11 +115,12 @@ export default ({ game, how, say, where }) => {
       if (what === 'item') text = fs.readFileSync(rest, 'utf8')
       if (what === 'type') { if (typed) one.min = rest; else words += rest }
       if (what === 'move' || what === 'click') { mouse = rest.split(' ').map(Number); card = inside(mouse, [900, 900, 40, 40]) || (card && inside(mouse, [900, 700, 300, 240])); menu = on('who') || (menu && inside(mouse, places['online-menu'])) }
+      if (what === 'move' || what === 'click') rests()
       if (what === 'click') click()
       if (what === 'key') {
-        if (rest === 'Ctrl+D') { up = /Divine Orb/.test(text) ? 'card' : 'window'; if (up === 'window') { title = league; one = { league, tick: false, min: '', listed: false } } say('check: copied 1 ms') }
+        if (rest === 'Ctrl+D') { pinned = false; up = /Divine Orb/.test(text) ? 'card' : 'window'; if (up === 'window') { title = league; one = { league, tick: false, min: '', listed: false } } say('check: copied 1 ms') }
         if (rest === 'Escape') up = null
-        if (rest === 'Ctrl+P') up = up ? null : 'window'
+        if (rest === 'Ctrl+P') { up = up ? null : 'window'; pinned = !!up }
         if (rest === 'Enter' && typing !== null && words) pick(words)
       }
       setImmediate(tell)
