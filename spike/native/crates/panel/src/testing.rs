@@ -792,6 +792,34 @@ mod header {
         }
     }
 
+    /// A right click on a mod and its Never, then Escape: the menu goes, and the next one gets out to the window that
+    /// shuts the check. With Shift counted as held (`vendor/gpui_platform_windows/src/held.rs`) only the menu went.
+    #[gpui::test]
+    fn escape_after_a_mods_menu_gets_out_to_the_window(cx: &mut TestAppContext) {
+        let out = Rc::new(std::cell::Cell::new(0));
+        cx.update(|cx| {
+            cx.bind_keys([gpui::KeyBinding::new("escape", crate::Escape, None)]);
+            let out = out.clone();
+            cx.on_action(move |_: &crate::Escape, _| out.set(out.get() + 1));
+        });
+        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
+            let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            let row = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.hidden.is_none()).unwrap().id);
+            for (key, gets_out) in [("shift-escape", 0), ("escape", 1)] {
+                out.set(0);
+                o.panel.update_in(o.cx, |p, w, cx| { p.open_menu(row, gpui::point(gpui::px(40.), gpui::px(40.)), cx); w.focus(&p.menu_focus, cx) });
+                o.cx.run_until_parked();
+                o.panel.update(o.cx, |p, cx| p.choose_tick(row, Some(false), cx));
+                o.cx.run_until_parked();
+                o.cx.simulate_keystrokes(key);
+                o.cx.run_until_parked();
+                assert_eq!((o.panel.read_with(o.cx, |p, _| p.menu.is_some()), out.get()), (false, 0), "{game:?} {key}: the menu first");
+                o.cx.simulate_keystrokes(key);
+                assert_eq!(out.get(), gets_out, "{game:?} {key}");
+            }
+        }
+    }
+
     /// Letting go of the roll bar leaves you in the box of the end it set.
     #[gpui::test]
     fn the_roll_bar_leaves_you_in_its_box(cx: &mut TestAppContext) {
