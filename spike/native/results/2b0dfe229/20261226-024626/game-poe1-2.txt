@@ -1,0 +1,954 @@
+   0.02  ## screen 2560 1440 144
+   1.00  ## app 2524 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 1" --rig --key "item-check.hotkey=Alt + I"
+   1.10    app: marks say {}
+   1.10    app: overlay where {"areas":[],"words":[]}
+   1.10    app: dock where {"areas":[],"words":[]}
+   1.10    app: filters where …\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   1.10    app: tools: nothing needs the page with no tool open
+   1.10    app: game: Woke test 1
+   1.10    app: filters where …\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   1.10    app: filters where …\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   1.10    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+   1.10    app: rig focus game=true overlay=false
+   1.10    app: window kept up by: nothing
+   1.10    app: filters where …\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   1.11    app: info [game log] PoE 1: follows …\data\game-poe1-2-8\poe1\Client.txt from 468
+   1.11    app: data: read in 11.0 ms
+   1.13    app: overlay where {"areas":[["scroll",[904,61,689,773]],["filters",[928,68,641,691]],["name",[928,68,201,36]],["rarity",[1137,69,112,34]],["corrupted",[929,114,151,34]],["influence-0",[1089,114,135,34]],["num-12",[1114,159,91,23]],["word",[1126,156,15,29]],["less",[1143,155,18,31]],["box ",[1162,155,21,31]],["more",[1184,155,18,31]],["num-13",[1207,159,91,23]],["word",[1219,156,15,29]],["less",[1236,155,18,31]],["box ",[1255,155,21,31]],["more",[1277,155,18,31]],["num-14",[1300,159,90,23]],["word",[1312,156,14,29]],["less",[1328,155,18,31]],["box ",[1347,155,21,31]],["more",[1369,155,18,31]],["num-0",[1404,69,162,23]],["word",[1416,66,47,29]],["less",[1504,65,18,31]],["box ",[1523,65,21,31]],["more",[1545,65,18,31]],["num-6",[1404,97,162,23]],["word",[1416,94,53,29]],["swap",[1470,102,20,13]],["less",[1492,92,18,32]],["box ",[1511,93,33,31]],["more",[1545,92,18,32]],["num-11",[1404,125,162,23]],["word",[1416,122,66,29]],["less",[1492,120,18,32]],["box ",[1511,121,33,31]],["more",[1545,120,18,32]],["es",[930,210,298,45]],["base",[1236,210,331,45]],["row-1",[930,276,637,87]],["tier-1",[936,289,30,27]],["text",[1064,285,213,29]],["compared-1",[1290,292,41,21]],["worth-1",[1344,291,60,24]],["min-1",[1411,286,70,34]],["box min",[1411,287,70,31]],["max-1",[1484,286,70,34]],["box max",[1484,287,70,31]],["any-value-1",[1383,286,26,34]],["slider-1",[1009,334,346,13]],["Any",[1412,329,45,23]],["Near",[1457,329,51,23]],["Top",[1509,329,44,23]],["full-prefix",[1004,392,29,27]],["row-6",[929,420,639,38]],["tier-6",[938,425,30,27]],["words-6",[1101,424,309,30]],["row-5",[930,462,637,87]],["unfold-5",[936,475,62,27]],["tier-5",[1005,475,30,27]],["text",[1071,471,273,29]],["worth-5",[1344,477,60,24]],["min-5",[1411,472,70,34]],["box min",[1411,473,70,31]],["max-5",[1484,472,70,34]],["box max",[1484,473,70,31]],["any-value-5",[1383,472,26,34]],["slider-5",[1009,520,346,13]],["Any",[1412,515,45,23]],["Near",[1457,515,51,23]],["Top",[1509,515,44,23]],["full-suffix",[998,559,29,27]],["row-3",[930,591,637,109]],["unfold-3",[936,604,62,27]],["tier-3",[1005,604,30,27]],["text",[1035,600,309,58]],["worth-3",[1344,606,60,24]],["min-3",[1411,601,70,34]],["box min",[1411,602,70,31]],["max-3",[1484,601,70,34]],["box max",[1484,602,70,31]],["any-value-3",[1383,601,26,34]],["slider-3",[1003,671,358,13]],["Any",[1412,666,45,23]],["Near",[1457,666,51,23]],["Top",[1509,666,44,23]],["add-0",[920,704,551,45]],["box Add a mod to search for…",[968,708,464,41]],["new-group",[1481,712,95,32]],["all",[939,182,49,29]],["fold",[998,182,119,29]],["hidden",[1127,182,83,29]],["all-Base",[1220,184,54,24]],["all-Any",[1275,184,50,24]],["all-Near",[1326,184,60,24]],["all-Top",[1387,184,48,24]],["all-By value",[1436,184,109,24]],["search",[929,772,118,37]],["bulk",[1055,772,140,37]],["trade",[1476,773,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,825]],["edge-bottom",[900,843,697,7]],["corner",[1591,832,18,18]]],"words":[["Body Armour",[928,68,177,36]],["1",[1162,155,21,31]],["1",[1255,155,21,31]],["6",[1347,155,21,31]],["6",[1523,65,21,31]],["86",[1511,93,33,31]],["20",[1511,121,33,31]],["Energy Shield: #",[1070,285,201,29]],["1089",[1411,287,70,31]],["",[1484,287,70,31]],["#% increased Energy Shield",[1101,424,309,30]],["+# total maximum Life ",[1077,471,261,29]],["110",[1411,473,70,31]],["",[1484,473,70,31]],["+#% total Elemental Resistance ",[1041,600,297,58]],["31",[1411,602,70,31]],["",[1484,602,70,31]],["",[968,708,464,41]],["+1 hidden",[943,180,83,29]],["league Standard",[1189,1,119,60]]]}
+   1.13    app: ready
+   9.47  ## ready
+   9.47    app: rig did restore on: open=false active=false pinned=false hidden=false
+   9.62    app: rig did hotkeys-only on: open=false active=false pinned=false hidden=false
+  10.02    app: hotkey Alt + F
+  10.02    app: item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 2 ms
+  10.02    app: filters where …\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+  10.02    app: check: copied 5.1 ms, built 7.2 ms
+  10.02    app: shown 7 ms after the key
+  10.15    app: overlay where {"areas":[["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[]}
+  10.15    app: loot filter read: PoE 1, never saved
+  10.17    app: Windows refused to change who is in front: in front is the game (0x15b09a0), the overlay is open; joined to its thread, error 0, 142 ms after a hotkey, let go by now
+  10.21    app: the overlay asked joined to the game and the overlay: given, 47 ms
+  10.21    app: rig focus game=false overlay=true
+  10.24    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[]}
+  10.25    app: the overlay is open, the mouse is on it
+  10.25    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[]}
+  10.29    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]]]}
+  10.35    app: steps: window shown 7.5, frame 8.3, render 8.3, painted 135.0, frame 139.4, render 139.4, painted 139.8, frame 157.7, render 157.8, painted 158.1, render 185.6, painted 185.9, frame 190.3, render 190.4, painted 190.7, frame 219.8, render 220.5, painted 221.3, frame 235.4, render 235.4, painted 235.8, frame 267.0, render 267.0, painted 273.4, frame 297.6, frame 328.7
+  11.00    app: the overlay is shut by overlay.rs:1525
+  11.00    app: overlay where {"areas":[],"words":[]}
+  11.00    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  11.00    app: rig focus game=true overlay=false
+  11.14    app: a window's pictures: read ahead in 2.4 ms
+  11.19  PASS Alt held and F, with an item, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 2 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl", "-F"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  11.43    app: hotkey Alt + F
+  11.94    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  11.94    app: no item text for woke-loot-filter
+  11.94    app: a note was shown
+  11.94    app: note: The game gave no item text for what is under the mouse.
+  11.94    app: window kept up by: dock
+  11.94    app: dock over the game: a note
+  11.94    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  12.25    app: the overlay's window answered after 308 ms
+  12.61  PASS Alt held and F, with no item, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-F", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  12.85    app: hotkey Alt + F
+  12.85    app: item key Alt + F: left Alt wasn't let go, right Alt was up, the clipboard changed after 3 ms
+  12.86    app: check: copied 6.0 ms, built 6.2 ms
+  12.86    app: shown 6 ms after the key
+  12.86    app: overlay where {"areas":[["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  13.01    app: rig focus game=false overlay=true
+  13.01    app: keys that nobody held any more counted as down, put right: 0x1b
+  13.01    app: window kept up by: a filter card, the open overlay
+  13.01    app: dock over the game: put away
+  13.03    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  13.06    app: the overlay is open, the mouse is on it
+  13.06    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1274,403,27]]]}
+  13.17    app: the overlay is shut by overlay.rs:1525
+  13.17    app: window kept up by: a filter card, dock
+  13.17    app: window kept up by: dock
+  13.17    app: dock over the game: a note
+  13.17    app: steps: frame 7.1, render 7.2, painted 8.8, frame 149.1, render 149.2, painted 150.7, frame 178.6, render 178.6, painted 179.4, frame 209.0, render 209.0, painted 209.6, frame 241.1, render 241.1, painted 242.2, frame 271.7, frame 288.2, frame 319.2, render 321.7, painted 322.7, frame 325.2
+  13.17    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  13.18    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  13.18    app: rig focus game=true overlay=false
+  13.36  PASS Alt let go together with F, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt wasn't let go, right Alt was up, the clipboard changed after 3 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "-F", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  13.61    app: hotkey Alt + F
+  13.61    app: item key Alt + F: left Alt wasn't let go, right Alt was up, the clipboard changed after 4 ms
+  13.61    app: check: copied 7.6 ms, built 7.9 ms
+  13.61    app: shown 8 ms after the key
+  13.62    app: overlay where {"areas":[["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  13.62    app: overlay where {"areas":[["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  13.63    app: rig focus game=false overlay=true
+  13.63    app: keys that nobody held any more counted as down, put right: 0x1b
+  13.63    app: window kept up by: a filter card, the open overlay
+  13.63    app: dock over the game: put away
+  13.63    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  13.67    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1274,403,27]]]}
+  13.68    app: the overlay is open, the mouse is on it
+  13.85    app: steps: frame 8.0, render 8.0, painted 8.8, render 16.8, painted 18.2, frame 28.4, render 28.5, painted 29.2, frame 59.3, render 59.3, painted 59.8, frame 90.9, render 90.9, painted 91.8, frame 122.4, frame 153.8, frame 185.9, frame 216.9, frame 247.6
+  13.93    app: the overlay is shut by overlay.rs:1525
+  13.93    app: window kept up by: a filter card, dock
+  13.93    app: window kept up by: dock
+  13.93    app: dock over the game: a note
+  13.93    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  13.94    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  13.94    app: rig focus game=true overlay=false
+  14.12  PASS Alt let go during the copy, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt wasn't let go, right Alt was up, the clipboard changed after 4 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "-F", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  14.37    app: hotkey Alt + F
+  14.87    app: item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard didn't change
+  14.87    app: no item text for woke-loot-filter
+  14.87    app: a note was shown
+  14.87    app: note: The game gave no item text for what is under the mouse.
+  15.19  PASS Alt let go right as the copy ends, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-F", "-Ctrl", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  15.43    app: hotkey Alt + F
+  15.68    app: hotkey Alt + F, its Alt up for a copy
+  15.95    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  15.95    app: no item text for woke-loot-filter
+  15.95    app: a note was shown
+  15.95    app: note: The game gave no item text for what is under the mouse.
+  15.99    app: hotkey Alt + F
+  16.83  PASS Alt held and F held, so that it repeats, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-F", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  17.08    app: hotkey Alt + F
+  17.18    app: hotkey Alt + F, its Alt up for a copy
+  17.58    app: item key Alt + F, Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  17.58    app: no item text for woke-loot-filter
+  17.58    app: a note was shown
+  17.58    app: note: The game gave no item text for what is under the mouse.
+  18.21  PASS Alt held and F twice, 100 ms apart, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F, Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-F", "-F", "-F", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  18.45    app: hotkey Alt + F
+  18.55    app: hotkey Alt + Q, its Alt up for a copy
+  18.95    app: item key Alt + F, Alt + Q: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard didn't change
+  18.95    app: no item text for woke-loot-filter
+  18.95    app: a note was shown
+  18.95    app: note: The game gave no item text for what is under the mouse.
+  18.95    app: no item text for price-check
+  18.95    app: a note was shown
+  18.95    app: note: No item under the mouse. Hover over an item and try again.
+  18.95    app: overlay where {"areas":[],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  19.58  PASS Alt held, F, and Q 100 ms later, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: true, ["item key Alt + F, Alt + Q: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-F", "-Q", "-Q", "-Ctrl"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  19.82    app: hotkey Alt + Q
+  19.83    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 4 ms
+  19.83    app: check: copied 8.8 ms, built 9.6 ms
+  19.83    app: shown 10 ms after the key
+  20.09    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  20.28    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  20.29  PASS Alt held and Q, whose check leaves the game the keyboard, Alt for 100 ms after it, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: false, ["item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 4 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Q", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  20.52    app: steps: frame 10.0, render 10.0, painted 270.4, frame 271.5, render 271.5, painted 272.2, frame 332.5, frame 395.2, frame 457.7, render 457.8, painted 459.3, frame 519.4, frame 581.1, frame 643.8, frame 705.8
+  20.54    app: hotkey Alt + Q
+  20.54    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 4 ms
+  20.54    app: check: copied 8.8 ms, built 10.0 ms
+  20.54    app: shown 10 ms after the key
+  20.59    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  20.96    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  21.07    app: steps: frame 55.3, render 55.4, painted 55.9, frame 118.2, render 118.3, painted 119.3, frame 179.9, frame 243.7, frame 304.4, frame 367.0, frame 430.4, render 430.4, painted 431.4, frame 493.5, frame 540.1
+  21.27  PASS Alt held and Q, whose check leaves the game the keyboard, Alt for 400 ms after it, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: false, ["item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 4 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Q", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  21.81    app: hotkey Alt + Q
+  21.81    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 1 ms
+  21.82    app: check: copied 4.6 ms, built 5.4 ms
+  21.82    app: shown 5 ms after the key
+  21.82    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  22.61    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  22.80    app: steps: frame 5.6, render 5.6, painted 6.2, frame 62.5, render 62.5, painted 63.3, frame 95.3, frame 157.5, frame 221.4, frame 797.9, render 797.9, painted 799.1, frame 860.5, frame 923.7, frame 985.6
+  23.15  PASS Alt held and Q, whose check leaves the game the keyboard, Alt for 1000 ms after it, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: false, ["item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 1 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Q", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  23.40    app: hotkey Ctrl + Alt + W
+  24.07    app: dock over the game: put away
+  24.07    app: window kept up by: a price check
+  24.07    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  24.07    app: item key Ctrl + Alt + W: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  24.07    app: no item text for open-wiki
+  24.07    app: a note was shown
+  24.07    app: note: No item under the mouse. Hover over an item and try again.
+  24.07    app: window kept up by: a price check, dock
+  24.07    app: dock over the game: a note
+  24.13    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  24.42  PASS Ctrl and Alt held and W, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain W: 0, no item: true, ["item key Ctrl + Alt + W: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Ctrl", "+Alt", "-W", "-Ctrl", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-W", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  24.67    app: hotkey Alt + Shift + J
+  25.43    app: item key Alt + Shift + J: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  25.43    app: no item text for open-poedb
+  25.43    app: a note was shown
+  25.43    app: note: No item under the mouse. Hover over an item and try again.
+  25.74  PASS Alt and Shift held and J, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain J: 0, no item: true, ["item key Alt + Shift + J: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Shift", "+Alt", "-J", "-Shift", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-J", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  25.99    app: hotkey Ctrl + D
+  25.99    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 3 ms
+  25.99    app: check: copied 6.0 ms, built 6.9 ms
+  25.99    app: shown 7 ms after the key
+  26.00    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  26.17    app: rig focus game=false overlay=true
+  26.17    app: keys that nobody held any more counted as down, put right: 0x1b
+  26.17    app: window kept up by: a price check, the open overlay
+  26.17    app: dock over the game: put away
+  26.19    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  26.22    app: the overlay is open, the mouse is on it
+  26.22    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1274,424,27]]]}
+  26.38    app: steps: frame 7.8, render 7.8, painted 8.4, frame 172.0, render 172.0, painted 173.2, frame 202.6, render 202.7, painted 203.3, frame 232.7, render 232.7, painted 233.5, frame 263.7, render 263.8, painted 264.7, frame 296.3, frame 326.0, frame 357.5, frame 390.1
+  26.44    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1274,424,27]]]}
+  26.82    app: the overlay is shut by overlay.rs:1525
+  26.82    app: window kept up by: a price check, dock
+  26.82    app: window kept up by: dock
+  26.82    app: dock over the game: a note
+  26.82    app: overlay where {"areas":[],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  26.82    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  26.82    app: rig focus game=true overlay=false
+  27.00  PASS Ctrl held and D, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain D: 0, no item: false, ["item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 3 ms"], Ok(()), clipboard "MINE", game ["+Ctrl", "-D", "+C", "-C", "looked: Ctrl down, Alt up", "-D", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  27.19    app: hotkey Alt + F
+  27.19    app: item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 2 ms
+  27.19    app: check: copied 4.8 ms, built 5.1 ms
+  27.19    app: shown 5 ms after the key
+  27.19    app: overlay where {"areas":[["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  27.69    app: the overlay's window answered after 496 ms
+  27.69    app: Windows refused to change who is in front: in front is the game (0x15b09a0), the overlay is open; joined to its thread, error 0, 502 ms after a hotkey, let go by now
+  27.73    app: the overlay asked joined to the game and the overlay: given, 38 ms
+  27.73    app: rig focus game=false overlay=true
+  27.73    app: keys that nobody held any more counted as down, put right: 0x1b
+  27.73    app: window kept up by: a filter card, the open overlay
+  27.73    app: dock over the game: put away
+  27.75    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  27.75    app: the overlay is shut by overlay.rs:1525
+  27.75    app: window kept up by: a filter card, dock
+  27.75    app: window kept up by: dock
+  27.75    app: dock over the game: a note
+  27.75    app: overlay where {"areas":[],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  27.75    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  27.75    app: rig focus game=true overlay=false
+  27.93  PASS a tap of 40 ms on Alt + F, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 2 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl", "-F", "-Alt"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  27.99    app: steps: frame 5.6, render 5.7, painted 7.2, frame 500.8, frame 529.2, render 529.2, painted 529.9, render 538.3, painted 538.9, render 557.6, painted 558.6, frame 560.7, painted 560.8, frame 561.9, painted 562.0, frame 623.3, painted 623.6, frame 684.1, painted 684.4, frame 746.3, frame 807.8
+  28.18    app: hotkey Alt + F
+  28.24    app: another one in front: in front is another window (0xa8203a8), the overlay is shut
+  28.24    app: rig focus game=false overlay=false
+  28.24    app: overlay where {"areas":[],"words":[]}
+  28.24    app: dock where {"areas":[],"words":[]}
+  28.68    app: item key Alt + F: left Alt was let go and not pressed again: the game wasn't in front all along, right Alt was up, the clipboard didn't change
+  28.68    app: the item for woke-loot-filter is dropped: another program is in front
+  29.05    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  29.05    app: rig focus game=true overlay=false
+  29.05    app: dock where {"areas":[],"words":[]}
+  29.05    app: overlay where {"areas":[],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  29.31    app: the overlay's window answered after 260 ms
+  29.66  PASS Alt held and F, and to another program meanwhile, and the game looks at the keys 0 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: the game wasn't in front all along, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-F", "-Ctrl"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  29.66    app: rig did hotkeys-only off: open=false active=false pinned=false hidden=false
+  30.27    app: memory: spare parts given back in 2.9 ms, with 0 answers the page had read (0.0 MB)
+  30.32    app: hotkey Alt + F
+  30.34    app: item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 19 ms
+  30.34    app: check: copied 22.3 ms, built 22.6 ms
+  30.34    app: shown 23 ms after the key
+  30.34    app: overlay where {"areas":[["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  30.79    app: dock over the game: put away
+  30.79    app: window kept up by: a filter card
+  30.79    app: the overlay's window answered after 453 ms
+  30.79    app: overlay where {"areas":[["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[]}
+  30.80    app: rig focus game=false overlay=true
+  30.80    app: keys that nobody held any more counted as down, put right: 0x1b
+  30.82    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]]]}
+  30.85    app: the overlay is open, the mouse is on it
+  30.86    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]]]}
+  31.01    app: steps: frame 22.9, render 23.0, painted 24.0, frame 476.6, render 476.6, painted 477.5, render 485.0, painted 485.3, frame 506.3, render 506.3, painted 508.0, frame 537.7, render 537.8, painted 538.4, frame 568.7, frame 600.6, frame 632.1, frame 661.8, frame 692.5
+  31.80    app: the overlay is shut by overlay.rs:1525
+  31.80    app: window kept up by: nothing
+  31.80    app: overlay where {"areas":[],"words":[]}
+  31.81    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  31.81    app: rig focus game=true overlay=false
+  31.99  PASS Alt held and F, with an item, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 19 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  32.23    app: hotkey Alt + F
+  33.06    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  33.06    app: no item text for woke-loot-filter
+  33.06    app: a note was shown
+  33.06    app: note: The game gave no item text for what is under the mouse.
+  33.06    app: window kept up by: dock
+  33.06    app: dock over the game: a note
+  33.06    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  33.41  PASS Alt held and F, with no item, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  33.65    app: hotkey Alt + F
+  33.67    app: item key Alt + F: left Alt wasn't let go, right Alt was up, the clipboard changed after 17 ms
+  33.67    app: check: copied 21.5 ms, built 21.9 ms
+  33.67    app: shown 22 ms after the key
+  33.68    app: overlay where {"areas":[["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  33.85    app: rig focus game=false overlay=true
+  33.85    app: keys that nobody held any more counted as down, put right: 0x1b
+  33.85    app: window kept up by: a filter card, the open overlay
+  33.85    app: dock over the game: put away
+  33.87    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  33.90    app: the overlay is open, the mouse is on it
+  33.90    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1274,403,27]]]}
+  33.98    app: the overlay is shut by overlay.rs:1525
+  33.98    app: window kept up by: a filter card, dock
+  33.98    app: window kept up by: dock
+  33.98    app: dock over the game: a note
+  33.99    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  33.99    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  33.99    app: rig focus game=true overlay=false
+  34.05    app: steps: frame 22.5, render 22.6, painted 24.1, frame 184.4, frame 213.9, render 213.9, painted 214.7, frame 246.6, render 246.7, painted 247.5, frame 277.8, render 277.8, painted 278.8, frame 308.8, render 332.1, painted 332.7, frame 334.4, painted 334.5, frame 370.1, painted 370.5, frame 401.5
+  34.17  PASS Alt let go together with F, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt wasn't let go, right Alt was up, the clipboard changed after 17 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "-F", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  34.42    app: hotkey Alt + F
+  34.44    app: item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard changed after 19 ms
+  34.44    app: check: copied 22.1 ms, built 22.3 ms
+  34.44    app: shown 22 ms after the key
+  34.44    app: overlay where {"areas":[["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  34.45    app: rig focus game=false overlay=true
+  34.45    app: keys that nobody held any more counted as down, put right: 0x1b
+  34.45    app: window kept up by: a filter card, the open overlay
+  34.45    app: dock over the game: put away
+  34.46    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  34.49    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1274,403,27]]]}
+  34.51    app: the overlay is open, the mouse is on it
+  34.68    app: steps: frame 22.9, render 23.0, painted 24.5, frame 41.5, render 41.6, painted 42.3, frame 72.3, render 72.3, painted 72.9, frame 103.2, render 103.2, painted 103.8, frame 134.2, frame 166.6, frame 197.8, frame 229.1, frame 259.0
+  34.76    app: the overlay is shut by overlay.rs:1525
+  34.76    app: window kept up by: a filter card, dock
+  34.76    app: window kept up by: dock
+  34.76    app: dock over the game: a note
+  34.76    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  34.76    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  34.76    app: rig focus game=true overlay=false
+  34.95  PASS Alt let go during the copy, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard changed after 19 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-F", "-Alt", "+Ctrl", "+C", "-C", "-Alt", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  35.19    app: hotkey Alt + F
+  35.70    app: item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard didn't change
+  35.70    app: no item text for woke-loot-filter
+  35.70    app: a note was shown
+  35.70    app: note: The game gave no item text for what is under the mouse.
+  36.02  PASS Alt let go right as the copy ends, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  36.27    app: hotkey Alt + F
+  36.52    app: hotkey Alt + F, its Alt up for a copy
+  36.78    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  36.78    app: no item text for woke-loot-filter
+  36.78    app: a note was shown
+  36.78    app: note: The game gave no item text for what is under the mouse.
+  36.82    app: hotkey Alt + F
+  37.95  PASS Alt held and F held, so that it repeats, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-F", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  38.20    app: hotkey Alt + F
+  38.30    app: hotkey Alt + F, its Alt up for a copy
+  38.89    app: item key Alt + F, Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  38.89    app: no item text for woke-loot-filter
+  38.89    app: a note was shown
+  38.89    app: note: The game gave no item text for what is under the mouse.
+  39.33  PASS Alt held and F twice, 100 ms apart, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F, Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-F", "-F", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  39.57    app: hotkey Alt + F
+  39.67    app: hotkey Alt + Q, its Alt up for a copy
+  40.13    app: item key Alt + F, Alt + Q: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard didn't change
+  40.13    app: no item text for woke-loot-filter
+  40.13    app: a note was shown
+  40.13    app: note: The game gave no item text for what is under the mouse.
+  40.13    app: no item text for price-check
+  40.13    app: check: copied 0.0 ms, built 0.0 ms
+  40.13    app: shown 0 ms after the key
+  40.14    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  40.14    app: rig focus game=false overlay=true
+  40.14    app: keys that nobody held any more counted as down, put right: 0x1b
+  40.14    app: window kept up by: a price check, the open overlay
+  40.14    app: dock over the game: put away
+  40.17    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  40.19    app: the overlay is open, the mouse is on it
+  40.20    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1274,403,27]]]}
+  40.40    app: steps: render 5.7, painted 6.6, frame 30.7, render 30.7, painted 31.2, frame 60.3, render 60.3, painted 60.7, frame 91.4, render 91.4, painted 92.0, frame 108.1, frame 139.3, frame 170.1, frame 202.1, frame 232.8, frame 265.0
+  40.70    app: the overlay is shut by overlay.rs:1525
+  40.70    app: window kept up by: a price check, dock
+  40.70    app: window kept up by: dock
+  40.70    app: dock over the game: a note
+  40.70    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  40.89  PASS Alt held, F, and Q 100 ms later, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: true, ["item key Alt + F, Alt + Q: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Q", "-Q", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  40.96    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  40.96    app: rig focus game=true overlay=false
+  41.13    app: hotkey Alt + Q
+  41.15    app: memory: spare parts given back in 0.7 ms, with 0 answers the page had read (0.0 MB)
+  41.15    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 17 ms
+  41.15    app: check: copied 20.8 ms, built 21.5 ms
+  41.16    app: shown 22 ms after the key
+  41.16    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  41.62  PASS Alt held and Q, whose check leaves the game the keyboard, Alt for 100 ms after it, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: false, ["item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 17 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "-Q", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  41.63    app: steps: frame 26.5, render 26.5, painted 27.6, frame 74.5, render 74.6, painted 75.8, frame 135.8, frame 199.8, frame 261.6, frame 323.7, frame 386.8, frame 434.4, frame 495.8
+  41.63    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  41.87    app: hotkey Alt + Q
+  41.88    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 17 ms
+  41.89    app: check: copied 21.1 ms, built 21.8 ms
+  41.89    app: shown 22 ms after the key
+  41.89    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  42.32    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  42.38    app: steps: frame 22.1, render 22.1, painted 22.7, frame 78.1, render 78.1, painted 79.0, frame 141.3, frame 204.2, frame 266.4, frame 329.4, frame 390.6, frame 453.1, render 453.2, painted 455.0, frame 513.7
+  42.61  PASS Alt held and Q, whose check leaves the game the keyboard, Alt for 400 ms after it, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: false, ["item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 17 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "-Q", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  42.85    app: hotkey Alt + Q
+  42.87    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 21 ms
+  42.87    app: check: copied 25.4 ms, built 26.1 ms
+  42.87    app: shown 26 ms after the key
+  42.88    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  43.32    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  44.11    app: steps: frame 26.5, render 26.5, painted 27.1, frame 345.6, render 345.7, painted 346.2, frame 404.1, frame 466.8, render 466.8, painted 467.6, frame 528.5, frame 591.1, frame 653.7, frame 1197.6, frame 1260.0
+  44.18  PASS Alt held and Q, whose check leaves the game the keyboard, Alt for 1000 ms after it, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: false, ["item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 21 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "-Q", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  44.43    app: hotkey Ctrl + Alt + W
+  44.94    app: item key Ctrl + Alt + W: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  44.94    app: no item text for open-wiki
+  44.94    app: a note was shown
+  44.94    app: note: No item under the mouse. Hover over an item and try again.
+  44.94    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  45.45  PASS Ctrl and Alt held and W, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain W: 0, no item: true, ["item key Ctrl + Alt + W: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Ctrl", "+Alt", "-W", "-Ctrl", "-Alt", "+Ctrl", "+C", "-C", "-W", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  45.70    app: hotkey Alt + Shift + J
+  46.20    app: item key Alt + Shift + J: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  46.20    app: no item text for open-poedb
+  46.20    app: a note was shown
+  46.20    app: note: No item under the mouse. Hover over an item and try again.
+  46.72  PASS Alt and Shift held and J, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain J: 0, no item: true, ["item key Alt + Shift + J: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Shift", "+Alt", "-J", "-Shift", "-Alt", "+Ctrl", "+C", "-C", "-J", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  46.97    app: hotkey Ctrl + D
+  46.98    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 18 ms
+  46.99    app: check: copied 20.6 ms, built 21.3 ms
+  46.99    app: shown 21 ms after the key
+  46.99    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  47.36    app: the overlay's window answered after 370 ms
+  47.37    app: rig focus game=false overlay=true
+  47.37    app: window kept up by: a price check, the open overlay
+  47.37    app: dock over the game: put away
+  47.39    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  47.42    app: the overlay is open, the mouse is on it
+  47.42    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1274,424,27]]]}
+  47.57    app: steps: frame 21.8, render 21.8, painted 22.4, frame 390.9, render 390.9, painted 391.3, frame 423.2, render 423.2, painted 423.9, frame 453.7, render 453.7, painted 454.4, frame 484.1, render 484.2, painted 484.6, frame 515.5, frame 546.6, frame 577.1, frame 608.0
+  47.80    app: the overlay is shut by overlay.rs:1525
+  47.80    app: window kept up by: a price check, dock
+  47.80    app: window kept up by: dock
+  47.80    app: dock over the game: a note
+  47.80    app: overlay where {"areas":[],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  47.98  PASS Ctrl held and D, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain D: 0, no item: false, ["item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 18 ms"], Ok(()), clipboard "MINE", game ["+Ctrl", "-D", "+C", "-C", "-D", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  48.19    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  48.20    app: rig focus game=true overlay=false
+  48.20    app: hotkey Alt + F
+  48.20    app: item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 18 ms
+  48.20    app: check: copied 30.5 ms, built 30.7 ms
+  48.20    app: shown 31 ms after the key
+  48.20    app: overlay where {"areas":[["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  48.20    app: rig focus game=false overlay=true
+  48.20    app: window kept up by: a filter card, the open overlay
+  48.20    app: dock over the game: put away
+  48.21    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  48.21    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["No item under the mouse. Hover over an item and try again.",[1071,1274,424,27]]]}
+  48.26    app: the overlay is open, the mouse is on it
+  48.45    app: steps: frame 32.3, render 32.3, painted 34.2, render 38.7, painted 39.3, render 41.4, painted 42.0, render 42.4, painted 42.9, frame 60.9, render 61.0, painted 61.4, frame 93.5, render 93.5, painted 94.1, frame 125.0, frame 155.6, frame 187.3, frame 218.7, frame 249.3, frame 281.0
+  48.52    app: the overlay is shut by overlay.rs:1525
+  48.52    app: window kept up by: a filter card, dock
+  48.52    app: window kept up by: dock
+  48.52    app: dock over the game: a note
+  48.52    app: overlay where {"areas":[],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  49.00    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  49.00    app: rig focus game=true overlay=false
+  49.00  PASS a tap of 40 ms on Alt + F, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 18 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  49.24    app: hotkey Alt + F
+  49.83    app: another one in front: in front is another window (0xa8203a8), the overlay is shut
+  49.83    app: rig focus game=false overlay=false
+  49.83    app: overlay where {"areas":[],"words":[]}
+  49.83    app: dock where {"areas":[],"words":[]}
+  49.83    app: item key Alt + F: left Alt was let go and not pressed again: the game wasn't in front all along, right Alt was up, the clipboard didn't change
+  49.83    app: the item for woke-loot-filter is dropped: another program is in front
+  50.13    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  50.13    app: rig focus game=true overlay=false
+  50.13    app: dock where {"areas":[],"words":[]}
+  50.13    app: overlay where {"areas":[],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  50.57    app: the overlay's window answered after 444 ms
+  50.74  PASS Alt held and F, and to another program meanwhile, and the game looks at the keys 16 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: the game wasn't in front all along, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  50.74    app: rig did hotkeys-only on: open=false active=false pinned=false hidden=false
+  50.81    app: memory: spare parts given back in 2.4 ms, with 0 answers the page had read (0.0 MB)
+  51.14    app: hotkey Alt + F
+  51.19    app: item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 53 ms
+  51.19    app: check: copied 59.4 ms, built 59.7 ms
+  51.19    app: shown 60 ms after the key
+  51.20    app: overlay where {"areas":[["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  51.20    app: rig focus game=false overlay=true
+  51.20    app: window kept up by: a filter card, the open overlay
+  51.20    app: dock over the game: put away
+  51.21    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[]}
+  51.23    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[]}
+  51.26    app: the overlay is open, the mouse is on it
+  51.32    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]]]}
+  51.41    app: steps: frame 60.2, render 60.2, painted 61.2, frame 75.6, render 75.6, painted 76.2, frame 91.8, render 91.8, painted 92.2, frame 122.6, render 122.6, painted 123.0, frame 152.6, frame 182.9, render 183.0, painted 185.0, frame 215.2, frame 245.8, frame 278.4
+  52.12    app: the overlay is shut by overlay.rs:1525
+  52.12    app: window kept up by: nothing
+  52.12    app: overlay where {"areas":[],"words":[]}
+  52.57    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  52.57    app: the overlay's window answered after 456 ms
+  52.58    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  52.58    app: rig focus game=true overlay=false
+  52.73  PASS Alt held and F, with an item, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 53 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  52.98    app: hotkey Alt + F
+  53.49    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  53.49    app: no item text for woke-loot-filter
+  53.49    app: a note was shown
+  53.49    app: note: The game gave no item text for what is under the mouse.
+  53.49    app: window kept up by: dock
+  53.49    app: dock over the game: a note
+  53.49    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  54.15  PASS Alt held and F, with no item, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  54.84    app: hotkey Alt + F
+  54.89    app: item key Alt + F: left Alt wasn't let go, right Alt was up, the clipboard changed after 54 ms
+  54.90    app: check: copied 59.6 ms, built 59.9 ms
+  54.90    app: shown 60 ms after the key
+  54.90    app: overlay where {"areas":[["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  54.91    app: rig focus game=false overlay=true
+  54.91    app: window kept up by: a filter card, the open overlay
+  54.91    app: dock over the game: put away
+  54.91    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  54.94    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1274,403,27]]]}
+  54.96    app: the overlay is open, the mouse is on it
+  55.12    app: steps: frame 60.5, render 60.5, painted 62.1, frame 77.2, render 77.2, painted 78.0, frame 108.2, render 108.2, painted 108.8, frame 138.9, render 138.9, painted 139.5, frame 155.3, frame 186.7, frame 218.0, frame 249.8, frame 280.2
+  55.21    app: the overlay is shut by overlay.rs:1525
+  55.21    app: window kept up by: a filter card, dock
+  55.21    app: window kept up by: dock
+  55.21    app: dock over the game: a note
+  55.21    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  55.22    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  55.22    app: rig focus game=true overlay=false
+  55.40  PASS Alt let go together with F, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt wasn't let go, right Alt was up, the clipboard changed after 54 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "-F", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  55.65    app: hotkey Alt + F
+  55.70    app: item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard changed after 53 ms
+  55.70    app: check: copied 57.1 ms, built 57.3 ms
+  55.70    app: shown 57 ms after the key
+  55.70    app: overlay where {"areas":[["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  55.71    app: rig focus game=false overlay=true
+  55.71    app: keys that nobody held any more counted as down, put right: 0x1b
+  55.71    app: window kept up by: a filter card, the open overlay
+  55.71    app: dock over the game: put away
+  55.73    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  55.76    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1274,403,27]]]}
+  55.76    app: the overlay is open, the mouse is on it
+  55.94    app: steps: frame 57.8, render 57.8, painted 59.4, frame 85.0, render 85.0, painted 85.8, frame 116.3, render 116.3, painted 117.2, frame 146.5, render 146.6, painted 147.3, frame 178.3, frame 209.4, frame 239.4, frame 270.9, frame 300.5
+  56.01    app: the overlay is shut by overlay.rs:1525
+  56.01    app: window kept up by: a filter card, dock
+  56.01    app: window kept up by: dock
+  56.01    app: dock over the game: a note
+  56.02    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  56.02    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  56.02    app: rig focus game=true overlay=false
+  56.20  PASS Alt let go during the copy, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard changed after 53 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-F", "-Alt", "+Ctrl", "+C", "-C", "-Alt", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  56.45    app: hotkey Alt + F
+  57.04    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  57.04    app: no item text for woke-loot-filter
+  57.04    app: a note was shown
+  57.04    app: note: The game gave no item text for what is under the mouse.
+  57.35  PASS Alt let go right as the copy ends, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  57.60    app: hotkey Alt + F
+  57.84    app: hotkey Alt + F, its Alt up for a copy
+  58.50    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  58.50    app: no item text for woke-loot-filter
+  58.50    app: a note was shown
+  58.50    app: note: The game gave no item text for what is under the mouse.
+  58.54    app: hotkey Alt + F
+  59.29  PASS Alt held and F held, so that it repeats, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-F", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  59.76    app: hotkey Alt + F
+  59.86    app: hotkey Alt + F, its Alt up for a copy
+  60.27    app: item key Alt + F, Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  60.27    app: no item text for woke-loot-filter
+  60.27    app: a note was shown
+  60.27    app: note: The game gave no item text for what is under the mouse.
+  61.23    app: memory a minute after launch: 83 MB (app 83)
+  61.28  PASS Alt held and F twice, 100 ms apart, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F, Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-F", "-F", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  61.53    app: hotkey Alt + F
+  61.63    app: hotkey Alt + Q, its Alt up for a copy
+  62.03    app: item key Alt + F, Alt + Q: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard didn't change
+  62.03    app: no item text for woke-loot-filter
+  62.03    app: a note was shown
+  62.03    app: note: The game gave no item text for what is under the mouse.
+  62.03    app: no item text for price-check
+  62.03    app: check: copied 0.0 ms, built 0.0 ms
+  62.03    app: shown 0 ms after the key
+  62.03    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  62.04    app: rig focus game=false overlay=true
+  62.04    app: keys that nobody held any more counted as down, put right: 0x1b
+  62.04    app: window kept up by: a price check, the open overlay
+  62.04    app: dock over the game: put away
+  62.07    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  62.10    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1274,403,27]]]}
+  62.10    app: the overlay is open, the mouse is on it
+  62.27    app: steps: frame 0.1, render 0.1, painted 1.0, frame 31.4, render 31.4, painted 32.1, frame 63.1, render 63.2, painted 64.0, frame 94.0, render 94.1, painted 95.1, frame 124.3, frame 155.9, frame 172.1, frame 203.4, frame 235.4
+  62.66    app: the overlay is shut by overlay.rs:1525
+  62.66    app: window kept up by: a price check, dock
+  62.66    app: window kept up by: dock
+  62.66    app: dock over the game: a note
+  62.66    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  62.66    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  62.66    app: rig focus game=true overlay=false
+  62.85  PASS Alt held, F, and Q 100 ms later, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: true, ["item key Alt + F, Alt + Q: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Q", "-Q", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  63.09    app: hotkey Alt + Q
+  63.15    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 53 ms
+  63.15    app: check: copied 61.2 ms, built 62.6 ms
+  63.15    app: shown 63 ms after the key
+  63.15    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  63.59    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  63.77  PASS Alt held and Q, whose check leaves the game the keyboard, Alt for 100 ms after it, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: false, ["item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 53 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "-Q", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  64.02    app: hotkey Alt + Q
+  64.07    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 52 ms
+  64.07    app: check: copied 58.4 ms, built 59.4 ms
+  64.07    app: shown 59 ms after the key
+  64.33    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  64.37    app: steps: frame 1235.9, frame 1235.9, render 1236.0, painted 1237.4, frame 1282.8
+  64.50    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  64.75  PASS Alt held and Q, whose check leaves the game the keyboard, Alt for 400 ms after it, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: false, ["item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 52 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "-Q", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  65.00    app: hotkey Alt + Q
+  65.05    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 53 ms
+  65.05    app: check: copied 58.6 ms, built 59.3 ms
+  65.05    app: shown 59 ms after the key
+  65.22    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  65.28    app: steps: frame 1202.8, frame 1202.8, render 1202.8, painted 1204.0, frame 1266.0
+  66.00    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  66.18    app: steps: 
+  66.33  PASS Alt held and Q, whose check leaves the game the keyboard, Alt for 1000 ms after it, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: false, ["item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 53 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "-Q", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  66.78    app: hotkey Ctrl + Alt + W
+  67.04    app: dock over the game: put away
+  67.04    app: window kept up by: a price check
+  67.04    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  67.46    app: item key Ctrl + Alt + W: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  67.46    app: no item text for open-wiki
+  67.46    app: a note was shown
+  67.46    app: note: No item under the mouse. Hover over an item and try again.
+  67.46    app: window kept up by: a price check, dock
+  67.46    app: dock over the game: a note
+  67.49    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  67.80  PASS Ctrl and Alt held and W, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain W: 0, no item: true, ["item key Ctrl + Alt + W: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Ctrl", "+Alt", "-W", "-Ctrl", "-Alt", "+Ctrl", "+C", "-C", "-W", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  68.05    app: hotkey Alt + Shift + J
+  68.55    app: item key Alt + Shift + J: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  68.55    app: no item text for open-poedb
+  68.55    app: a note was shown
+  68.55    app: note: No item under the mouse. Hover over an item and try again.
+  69.07  PASS Alt and Shift held and J, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain J: 0, no item: true, ["item key Alt + Shift + J: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Shift", "+Alt", "-J", "-Shift", "-Alt", "+Ctrl", "+C", "-C", "-J", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  69.32    app: hotkey Ctrl + D
+  69.37    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 53 ms
+  69.37    app: check: copied 56.1 ms, built 56.9 ms
+  69.37    app: shown 57 ms after the key
+  69.37    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  69.54    app: rig focus game=false overlay=true
+  69.54    app: keys that nobody held any more counted as down, put right: 0x1b
+  69.54    app: window kept up by: a price check, the open overlay
+  69.54    app: dock over the game: put away
+  69.56    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  69.59    app: the overlay is open, the mouse is on it
+  69.59    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1274,424,27]]]}
+  69.75    app: steps: frame 57.2, render 57.2, painted 57.8, frame 213.8, render 213.9, painted 214.9, frame 246.1, render 246.1, painted 246.7, frame 275.4, render 275.4, painted 275.9, frame 307.5, render 307.5, painted 308.7, frame 339.3, frame 370.8, frame 401.3, frame 431.8
+  69.78    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1274,424,27]]]}
+  70.14    app: the overlay is shut by overlay.rs:1525
+  70.14    app: window kept up by: a price check, dock
+  70.14    app: window kept up by: dock
+  70.14    app: dock over the game: a note
+  70.14    app: overlay where {"areas":[],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  70.15    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  70.15    app: rig focus game=true overlay=false
+  70.33  PASS Ctrl held and D, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain D: 0, no item: false, ["item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 53 ms"], Ok(()), clipboard "MINE", game ["+Ctrl", "-D", "+C", "-C", "-D", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  70.52    app: hotkey Alt + F
+  70.57    app: item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard changed after 53 ms
+  70.57    app: check: copied 58.5 ms, built 58.9 ms
+  70.57    app: shown 59 ms after the key
+  70.58    app: overlay where {"areas":[["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  71.03    app: the overlay's window answered after 454 ms
+  71.03    app: rig focus game=false overlay=true
+  71.03    app: keys that nobody held any more counted as down, put right: 0x1b
+  71.03    app: window kept up by: a filter card, the open overlay
+  71.03    app: dock over the game: put away
+  71.06    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  71.08    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["No item under the mouse. Hover over an item and try again.",[1071,1274,424,27]]]}
+  71.08    app: the overlay is shut by overlay.rs:1525
+  71.08    app: window kept up by: a filter card, dock
+  71.08    app: window kept up by: dock
+  71.08    app: dock over the game: a note
+  71.09    app: overlay where {"areas":[],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  71.09    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  71.09    app: rig focus game=true overlay=false
+  71.28  PASS a tap of 40 ms on Alt + F, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard changed after 53 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "-Alt", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  71.32    app: memory: spare parts given back in 2.4 ms, with 0 answers the page had read (0.0 MB)
+  71.32    app: steps: frame 59.7, render 59.7, painted 61.7, frame 512.9, frame 541.3, render 541.4, painted 542.1, render 570.6, painted 571.3, frame 573.2, painted 573.3, frame 576.5, painted 576.5, frame 635.6, painted 636.1, frame 697.9, frame 761.7, frame 808.1
+  71.52    app: hotkey Alt + F
+  71.63    app: another one in front: in front is another window (0xa8203a8), the overlay is shut
+  71.63    app: rig focus game=false overlay=false
+  71.63    app: overlay where {"areas":[],"words":[]}
+  71.63    app: dock where {"areas":[],"words":[]}
+  72.02    app: item key Alt + F: left Alt was let go and not pressed again: the game wasn't in front all along, right Alt was up, the clipboard didn't change
+  72.02    app: the item for woke-loot-filter is dropped: another program is in front
+  72.44    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  72.44    app: rig focus game=true overlay=false
+  72.44    app: dock where {"areas":[],"words":[]}
+  72.44    app: overlay where {"areas":[],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  73.34  PASS Alt held and F, and to another program meanwhile, and the game looks at the keys 50 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: the game wasn't in front all along, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  73.34    app: rig did hotkeys-only on: open=false active=false pinned=false hidden=false
+  73.55    app: dock over the game: put away
+  73.55    app: window kept up by: nothing
+  73.55    app: overlay where {"areas":[],"words":[]}
+  74.07    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  74.07    app: hotkey Alt + F
+  74.07    app: item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 127 ms
+  74.07    app: check: copied 251.4 ms, built 251.7 ms
+  74.07    app: shown 252 ms after the key
+  74.07    app: the overlay's window answered after 515 ms
+  74.07    app: overlay where {"areas":[["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[]}
+  74.08    app: rig focus game=false overlay=true
+  74.08    app: keys that nobody held any more counted as down, put right: 0x1b
+  74.10    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[]}
+  74.13    app: the overlay is open, the mouse is on it
+  74.13    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[]}
+  74.21    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]]]}
+  74.30    app: steps: frame 253.6, render 253.7, painted 254.6, frame 284.5, render 284.7, painted 285.3, frame 314.3, render 314.3, painted 314.7, frame 345.4, frame 361.1, render 361.1, painted 361.5, frame 392.3, render 392.3, painted 393.8, frame 423.8, frame 454.2, frame 485.3
+  74.71    app: the overlay is shut by overlay.rs:1525
+  74.72    app: overlay where {"areas":[],"words":[]}
+  74.90  PASS Alt held and F, with an item, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 127 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  74.94    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  74.94    app: rig focus game=true overlay=false
+  75.15    app: hotkey Alt + F
+  75.68    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  75.68    app: no item text for woke-loot-filter
+  75.68    app: a note was shown
+  75.68    app: note: The game gave no item text for what is under the mouse.
+  75.68    app: window kept up by: dock
+  75.68    app: dock over the game: a note
+  75.68    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  76.32  PASS Alt held and F, with no item, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  76.57    app: hotkey Alt + F
+  76.69    app: item key Alt + F: left Alt wasn't let go, right Alt was up, the clipboard changed after 124 ms
+  76.69    app: check: copied 128.2 ms, built 128.5 ms
+  76.69    app: shown 129 ms after the key
+  76.69    app: overlay where {"areas":[["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  77.01  PASS Alt let go together with F, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt wasn't let go, right Alt was up, the clipboard changed after 124 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "-F", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  77.20    app: the overlay's window answered after 510 ms
+  77.20    app: Windows refused to change who is in front: in front is the game (0x15b09a0), the overlay is open; joined to its thread, error 0, 639 ms after a hotkey, still held
+  77.24    app: the overlay asked joined to the game and the overlay: given, 40 ms
+  77.24    app: rig focus game=false overlay=true
+  77.24    app: window kept up by: a filter card, the open overlay
+  77.24    app: dock over the game: put away
+  77.25    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  77.25    app: Click into the game first, hover the item, then press Alt + F.
+  77.25    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["Click into the game first, hover the item, then press Alt + F.",[975,882,412,25]],["Click into the game first, hover the item, then press Alt + F.",[1077,1274,412,27]]]}
+  77.30    app: the overlay is open, the mouse is on it
+  77.42    app: steps: frame 129.1, render 129.1, painted 130.8, frame 638.3, frame 670.9, render 670.9, painted 671.9, render 676.4, painted 676.9, render 687.8, painted 688.5, render 689.0, painted 690.2, frame 701.7, render 701.7, painted 702.2, frame 732.9, render 732.9, painted 734.1, frame 764.3, render 764.4, painted 765.8, frame 794.3, frame 825.5, frame 856.1
+  78.53    app: the overlay is shut by overlay.rs:1525
+  78.53    app: window kept up by: a filter card, dock
+  78.53    app: window kept up by: dock
+  78.53    app: dock over the game: a note
+  78.53    app: overlay where {"areas":[],"words":[["Click into the game first, hover the item, then press Alt + F.",[1077,1338,412,27]]]}
+  78.72  FAIL Alt let go during the copy, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 0 copies, [], plain F: 0, no item: false, [], Ok(()), clipboard "MINE", game ["+Alt"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  78.80    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  78.80    app: rig focus game=true overlay=false
+  78.87  ## picture taken
+  78.96    app: hotkey Alt + F
+  79.47    app: item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard didn't change
+  79.47    app: no item text for woke-loot-filter
+  79.47    app: a note was shown
+  79.47    app: note: The game gave no item text for what is under the mouse.
+  79.48    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  79.79  PASS Alt let go right as the copy ends, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  80.04    app: hotkey Alt + F
+  80.29    app: hotkey Alt + F, its Alt up for a copy
+  80.55    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  80.55    app: no item text for woke-loot-filter
+  80.55    app: a note was shown
+  80.55    app: note: The game gave no item text for what is under the mouse.
+  81.00    app: hotkey Alt + F
+  81.27  PASS Alt held and F held, so that it repeats, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-F", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  81.52    app: hotkey Alt + F
+  81.62    app: hotkey Alt + F, its Alt up for a copy
+  82.02    app: item key Alt + F, Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  82.02    app: no item text for woke-loot-filter
+  82.02    app: a note was shown
+  82.02    app: note: The game gave no item text for what is under the mouse.
+  82.64  PASS Alt held and F twice, 100 ms apart, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: true, ["item key Alt + F, Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "-F", "-F", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  82.89    app: hotkey Alt + F
+  82.99    app: hotkey Alt + Q, its Alt up for a copy
+  83.68    app: item key Alt + F, Alt + Q: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard didn't change
+  83.68    app: no item text for woke-loot-filter
+  83.68    app: a note was shown
+  83.68    app: note: The game gave no item text for what is under the mouse.
+  83.68    app: no item text for price-check
+  83.68    app: check: copied 0.0 ms, built 0.0 ms
+  83.68    app: shown 0 ms after the key
+  83.69    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  83.69    app: rig focus game=false overlay=true
+  83.70    app: window kept up by: a price check, the open overlay
+  83.70    app: dock over the game: put away
+  83.71    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  83.74    app: the overlay is open, the mouse is on it
+  83.74    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1274,403,27]]]}
+  83.93    app: steps: frame 0.2, render 0.3, painted 1.4, frame 28.7, render 28.7, painted 29.4, frame 59.8, render 59.8, painted 60.3, frame 91.0, render 91.1, painted 91.8, frame 121.7, frame 153.2, frame 184.5, frame 215.8, frame 247.2
+  84.02    app: the overlay is shut by overlay.rs:1525
+  84.02    app: window kept up by: a price check, dock
+  84.02    app: window kept up by: dock
+  84.02    app: dock over the game: a note
+  84.02    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  84.02    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  84.02    app: rig focus game=true overlay=false
+  84.21  PASS Alt held, F, and Q 100 ms later, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: true, ["item key Alt + F, Alt + Q: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "-Q", "-Q", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  84.45    app: hotkey Alt + Q
+  84.58    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 124 ms
+  84.58    app: check: copied 129.0 ms, built 129.8 ms
+  84.58    app: shown 130 ms after the key
+  84.58    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  85.07    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  85.34  PASS Alt held and Q, whose check leaves the game the keyboard, Alt for 100 ms after it, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: false, ["item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 124 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "-Q", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  85.59    app: hotkey Alt + Q
+  85.72    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 125 ms
+  85.72    app: check: copied 129.4 ms, built 130.2 ms
+  85.72    app: shown 130 ms after the key
+  85.81    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  85.93    app: steps: frame 1352.1, frame 1352.1, render 1352.2, painted 1354.1, frame 1414.9, frame 1414.9, render 1415.0, painted 1416.1, frame 1477.4
+  86.32  PASS Alt held and Q, whose check leaves the game the keyboard, Alt for 400 ms after it, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: false, ["item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 125 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "-Q", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  86.57    app: hotkey Alt + Q
+  86.60    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  86.69    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 125 ms
+  86.70    app: check: copied 129.7 ms, built 130.5 ms
+  86.70    app: shown 130 ms after the key
+  86.70    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  86.77    app: steps: frame 1117.7, frame 1117.7, render 1117.8, painted 1118.4, frame 1180.6
+  87.57    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+  87.69    app: steps: 
+  87.90  PASS Alt held and Q, whose check leaves the game the keyboard, Alt for 1000 ms after it, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain Q: 0, no item: false, ["item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 125 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "-Q", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  88.14    app: hotkey Ctrl + Alt + W
+  88.66    app: item key Ctrl + Alt + W: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  88.66    app: no item text for open-wiki
+  88.66    app: a note was shown
+  88.66    app: note: No item under the mouse. Hover over an item and try again.
+  88.66    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  89.17  PASS Ctrl and Alt held and W, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain W: 0, no item: true, ["item key Ctrl + Alt + W: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Ctrl", "+Alt", "-W", "-Ctrl", "-Alt", "+Ctrl", "+C", "-C", "-W", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  89.41    app: hotkey Alt + Shift + J
+  89.92    app: item key Alt + Shift + J: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+  89.92    app: no item text for open-poedb
+  89.92    app: a note was shown
+  89.92    app: note: No item under the mouse. Hover over an item and try again.
+  90.44  PASS Alt and Shift held and J, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain J: 0, no item: true, ["item key Alt + Shift + J: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Shift", "+Alt", "-J", "-Shift", "-Alt", "+Ctrl", "+C", "-C", "-J", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  90.69    app: hotkey Ctrl + D
+  90.81    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 126 ms
+  90.81    app: check: copied 129.8 ms, built 130.8 ms
+  90.81    app: shown 131 ms after the key
+  90.81    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  91.03    app: rig focus game=false overlay=true
+  91.04    app: keys that nobody held any more counted as down, put right: 0x1b
+  91.04    app: window kept up by: a price check, the open overlay
+  91.04    app: dock over the game: put away
+  91.06    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  91.09    app: the overlay is open, the mouse is on it
+  91.09    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1274,424,27]]]}
+  91.24    app: steps: frame 131.3, render 131.3, painted 132.0, frame 345.7, render 345.7, painted 346.3, frame 378.0, render 378.0, painted 378.6, frame 408.9, render 408.9, painted 410.0, frame 440.6, render 440.6, painted 441.7, frame 471.4, frame 501.4, frame 532.4, frame 563.9
+  91.25    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]],["No item under the mouse. Hover over an item and try again.",[1071,1274,424,27]]]}
+  91.51    app: the overlay is shut by overlay.rs:1525
+  91.51    app: window kept up by: a price check, dock
+  91.51    app: window kept up by: dock
+  91.51    app: dock over the game: a note
+  91.51    app: overlay where {"areas":[],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  91.52    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  91.52    app: rig focus game=true overlay=false
+  91.70  PASS Ctrl held and D, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain D: 0, no item: false, ["item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 126 ms"], Ok(()), clipboard "MINE", game ["+Ctrl", "-D", "+C", "-C", "-D", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  91.88    app: hotkey Alt + F
+  92.01    app: item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard changed after 123 ms
+  92.01    app: check: copied 130.3 ms, built 130.6 ms
+  92.01    app: shown 131 ms after the key
+  92.02    app: overlay where {"areas":[["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  92.47    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  92.47    app: rig focus game=false overlay=true
+  92.47    app: window kept up by: a filter card, the open overlay
+  92.47    app: dock over the game: put away
+  92.47    app: the overlay's window answered after 459 ms
+  92.48    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  92.48    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]],["No item under the mouse. Hover over an item and try again.",[1071,1274,424,27]]]}
+  92.52    app: the overlay is open, the mouse is on it
+  92.68    app: steps: frame 131.4, render 131.4, painted 133.1, render 594.0, painted 594.7, frame 595.2, render 595.2, painted 595.9, frame 623.3, render 623.4, painted 624.1, frame 653.3, render 653.3, painted 653.8, frame 669.9, frame 700.8, frame 731.7, frame 763.0, frame 794.3
+  93.33    app: the overlay is shut by overlay.rs:1525
+  93.33    app: window kept up by: a filter card, dock
+  93.33    app: window kept up by: dock
+  93.33    app: dock over the game: a note
+  93.33    app: overlay where {"areas":[],"words":[["No item under the mouse. Hover over an item and try again.",[1071,1338,424,27]]]}
+  93.33    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  93.33    app: rig focus game=true overlay=false
+  93.33    app: keys that nobody held any more counted as down, put right: 0x1b
+  93.52  PASS a tap of 40 ms on Alt + F, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: the player let go too, right Alt was up, the clipboard changed after 123 ms"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "-Alt", "looked: Ctrl down, Alt up", "-Ctrl"] then ["-Esc"], in front WokeActsGame 0x15b09a0 of process 15788
+  93.76    app: hotkey Alt + F
+  93.94    app: another one in front: in front is another window (0xa8203a8), the overlay is shut
+  93.94    app: rig focus game=false overlay=false
+  93.94    app: overlay where {"areas":[],"words":[]}
+  93.94    app: dock where {"areas":[],"words":[]}
+  94.18    app: memory: spare parts given back in 2.3 ms, with 0 answers the page had read (0.0 MB)
+  94.27    app: item key Alt + F: left Alt was let go and not pressed again: the game wasn't in front all along, right Alt was up, the clipboard didn't change
+  94.27    app: the item for woke-loot-filter is dropped: another program is in front
+  94.92    app: dock over the game: put away
+  94.92    app: window kept up by: nothing
+  94.95    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  94.95    app: rig focus game=true overlay=false
+  94.95    app: dock where {"areas":[],"words":[]}
+  95.57  PASS Alt held and F, and to another program meanwhile, and the game looks at the keys 120 ms after the C: it copies once, no plain key, none stuck, the clipboard put back: Ok(()), 1 copies, ["looked: Ctrl down, Alt up"], plain F: 0, no item: false, ["item key Alt + F: left Alt was let go and not pressed again: the game wasn't in front all along, right Alt was up, the clipboard didn't change"], Ok(()), clipboard "MINE", game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl"] then [], in front WokeActsGame 0x15b09a0 of process 15788
+  95.75    app: hotkey Alt + F
+  95.77    app: item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 19 ms
+  95.77    app: check: copied 24.7 ms, built 24.9 ms
+  95.77    app: shown 25 ms after the key
+  95.78    app: overlay where {"areas":[["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[]}
+  95.79    app: rig focus game=false overlay=true
+  95.79    app: keys that nobody held any more counted as down, put right: 0x1b
+  95.80    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[]}
+  95.83    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,603,581,233]],["card-body",[903,657,551,111]],["editor",[1066,781,122,28]],["save",[1200,776,241,38]],["title",[888,603,581,54]],["close",[1426,612,30,30]],["card-right",[1461,657,8,160]],["card-bottom",[888,828,562,8]],["card-corner",[1450,817,19,19]]],"words":[]}
+  95.84    app: the overlay is open, the mouse is on it
+  95.89    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]]]}
+  96.01    app: steps: window shown 25.2, frame 26.0, render 26.0, painted 26.8, render 38.2, painted 38.6, frame 47.8, render 47.8, painted 48.4, frame 78.4, render 78.5, painted 78.9, frame 108.9, render 109.0, painted 109.3, frame 140.2, render 140.3, painted 141.9, frame 171.2, frame 202.3, frame 233.7, frame 265.0
+  96.47    app: the overlay is shut by overlay.rs:1525
+  96.47    app: overlay where {"areas":[],"words":[]}
+  96.62    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  96.62    app: rig focus game=true overlay=false
+  97.34    app: hotkey Alt + F, its Alt up for a copy
+  97.36    app: item key Alt + F: left Alt was let go and not pressed again: it opens the overlay, right Alt was up, the clipboard changed after 19 ms
+  97.36    app: check: copied 22.7 ms, built 22.9 ms
+  97.36    app: shown 23 ms after the key
+  97.36    app: overlay where {"areas":[["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]]]}
+  97.38    app: rig focus game=false overlay=true
+  97.38    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]]]}
+  97.39    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["item-card",[888,441,581,557]],["card-body",[903,495,551,435]],["area",[1234,523,45,24]],["area-level",[1258,523,21,24]],["go",[1291,516,146,38]],["icon",[1235,598,14,25]],["tour-end",[1399,725,27,27]],["tour-done",[1254,787,71,28]],["tour-next",[1331,786,95,38]],["key-9",[920,850,76,66]],["key-0",[1003,850,49,66]],["key-1",[1059,850,70,66]],["key-2",[1136,850,82,66]],["key-3",[1225,850,83,66]],["key-4",[1315,850,53,66]],["key-5",[1375,850,62,66]],["save",[1200,938,241,38]],["title",[888,441,581,54]],["close",[1426,450,30,30]],["card-right",[1461,495,8,484]],["card-bottom",[888,990,562,8]],["card-corner",[1450,979,19,19]]],"words":[["card: Black Mórrigan",[984,519,239,33]],["card says: Shows",[933,594,61,33]],["card keys: Filter decides",[933,594,61,33]],["card why: No rule on the Loot tab takes it, so it shows in the plain unique look.",[933,635,491,24]]]}
+  97.42    app: the overlay is open, the mouse is on it
+  97.57    app: steps: window shown 23.1, frame 23.8, render 23.8, painted 25.3, frame 36.1, render 36.1, painted 36.9, frame 45.5, render 45.5, painted 46.1, frame 77.0, render 77.0, painted 77.6, frame 109.8, frame 141.4, frame 171.3, frame 201.9, frame 233.2
+  98.12    app: the overlay is shut by overlay.rs:1525
+  98.12    app: overlay where {"areas":[],"words":[]}
+  98.15    app: another one in front: in front is the game (0x15b09a0), the overlay is shut
+  98.15    app: rig focus game=true overlay=false
+  98.55  PASS Alt + F twice with Alt held all along, the second after the first was seen: both copy, no plain key: the overlay opened: true, game ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl", "-Esc", "-F", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl", "-Esc"]
+  98.73    app: hotkey Alt + Q
+  98.76    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 20 ms
+  98.76    app: check: copied 25.7 ms, built 26.6 ms
+  98.76    app: shown 27 ms after the key
+  98.76    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  99.61    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["filter-chip",[1485,72,82,27]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  99.62    app: hotkey Alt + Q
+  99.64    app: item key Alt + Q: left Alt was let go and pressed again, right Alt was up, the clipboard changed after 19 ms
+  99.64    app: check: copied 23.4 ms, built 24.2 ms
+  99.64    app: shown 24 ms after the key
+  99.66    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  99.77    app: steps: frame 926.3, frame 926.3, render 926.3, painted 926.8, frame 973.9, frame 973.9, render 973.9, painted 975.1, frame 1036.9
+ 100.63  PASS Alt + Q twice with Alt held all along, the second after the first was seen: both copy, no plain key: the overlay opened: false, game ["+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "-Q", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Q", "-Alt", "+Ctrl", "+C", "-C", "-Q", "looked: Ctrl down, Alt up", "-Ctrl", "+Alt", "-Alt"]
+ 100.81    app: hotkey Alt + F
+ 101.33    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+ 101.33    app: no item text for woke-loot-filter
+ 101.33    app: a note was shown
+ 101.33    app: note: The game gave no item text for what is under the mouse.
+ 101.33    app: window kept up by: dock
+ 101.33    app: dock over the game: a note
+ 101.33    app: overlay where {"areas":[],"words":[["The game gave no item text for what is under the mouse.",[1081,1338,403,27]]]}
+ 101.52    app: steps: 
+ 101.97  PASS a click right after Alt + F is a plain click: ["+Alt", "-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "looked: Ctrl down, Alt up", "-Ctrl", "press", "let go", "+Alt", "-Alt"]
+ 102.15    app: hotkey Alt + F
+ 102.65    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+ 102.65    app: no item text for woke-loot-filter
+ 102.65    app: a note was shown
+ 102.65    app: note: The game gave no item text for what is under the mouse.
+ 103.08  PASS another key right after Alt + F reaches the game without our Ctrl: ["-F", "-Alt", "+Ctrl", "+C", "-C", "-F", "-Ctrl", "+G", "-G", "looked: Ctrl up, Alt up", "+Alt", "-Alt"]
+ 103.08  PASS no key stuck after that key: the game thinks [], Windows says []
+ 103.08    app: window kept up by: rig, dock
+ 103.08    app: rig did areas on: open=false active=false pinned=false hidden=false
+ 103.66    app: rig alt true
+ 104.11    app: hotkey Alt + F
+ 104.62    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+ 104.62    app: no item text for woke-loot-filter
+ 104.62    app: a note was shown
+ 104.62    app: note: The game gave no item text for what is under the mouse.
+ 105.59    app: rig alt false
+ 105.89  PASS the overlay stays on screen all through Alt + F: away 0 times
+ 106.32    app: rig alt true
+ 107.05    app: rig alt false
+ 107.05    app: hotkey Alt + F
+ 107.56    app: item key Alt + F: left Alt was let go and pressed again, right Alt was up, the clipboard didn't change
+ 107.56    app: no item text for woke-loot-filter
+ 107.56    app: a note was shown
+ 107.56    app: note: The game gave no item text for what is under the mouse.
+ 108.85  FAIL Alt held alone looks at the game, and Alt + F brings the overlay back for good: looked at the game: false, away 0 times after the F
+ 109.16    app: rig alt true
+ 109.31  ## picture taken
+ 109.44    app: rig alt false
+ 109.86  PASS and Alt held alone after a plain key looks at the game once more: looked at the game: true
+ 109.86    app: window kept up by: dock
+ 109.86    app: rig did areas off: open=false active=false pinned=false hidden=false
+ 110.02    app: rig did hotkeys-only off: open=false active=false pinned=false hidden=false
+ 110.17  PASS no key stuck after Alt + F with the dock's places on: the game thinks [], Windows says []
+ 110.17    app: rig did areas off: open=false active=false pinned=false hidden=false
+ 110.32    app: rig did restore on: open=false active=false pinned=false hidden=false
+ 112.70    app: dock over the game: put away
+ 112.70    app: window kept up by: nothing
+ 112.70    app: overlay where {"areas":[],"words":[]}
+ 112.80    app: rig did state: open=false active=false pinned=false hidden=false
+ 112.95  ## end item-keys-late rested
+ 113.28  ## left keys=[] clipboard=put back
