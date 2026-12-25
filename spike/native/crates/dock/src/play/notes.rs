@@ -29,7 +29,7 @@ impl Place {
 /// Whose Undo it is, when the app has it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Own { Scan, Strictness, /** A window of ours that was closed: its number in the settings, and its tool. */ Window(i64, &'static str) }
-pub enum Back { Icons(Undo, Option<Value>), Module(String), /** The page's own, by its number. */ Page(u64), /** A tool's: what it hears of, as of a click. */ Tool(Id, String, String), App(Own) }
+pub enum Back { Icons(Undo, Option<Value>), Module(String), /** The page's own, by its number. */ Page(u64), /** A tool's: what it hears of, as of a click. */ Tool(Id, String, String), /** Of what a line of an item's menu did, by its number. */ Menu(u32), App(Own) }
 
 pub struct Note {
     pub n: u64,
@@ -120,6 +120,7 @@ impl Core {
             Some(Back::Module(m)) => self.world.change(|s| s.set_module(&m, true)),
             Some(Back::Page(n)) => self.world.say(PlayEvent::Page(json!({ "do": "note-undo", "arg": n.to_string() }))),
             Some(Back::Tool(id, act, arg)) => self.act(id, &act, &arg),
+            Some(Back::Menu(n)) => self.menu_undone = Some(n),
             Some(Back::App(own)) => self.world.say(PlayEvent::Undo(own)),
             None => return false,
         }

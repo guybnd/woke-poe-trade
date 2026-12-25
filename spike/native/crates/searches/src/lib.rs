@@ -8,4 +8,5 @@ pub mod levelling;
 pub mod link;
 pub mod live;
 pub mod saved;
+pub mod search_box;
 pub mod ui;
