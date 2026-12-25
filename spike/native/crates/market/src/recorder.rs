@@ -18,6 +18,8 @@ impl Feature for Recorder {
         "woke-market-tracker", "woke-lab-gems", "woke-scarab-flip", "woke-disenchant", "woke-stacked-decks", "woke-boss-runs", "woke-session-analytics", "woke-trade",
         "woke-loot-filter", "woke-mechanics", "woke-atlas-strategies", "woke-essence-scan", "woke-forbidden", "woke-scrying", "woke-net-worth",
     ];
+    /// Those have features of their own.
+    const ONLY_LISTENS: bool = true;
     type State = Saved;
     type Do = ();
     fn state(&self) -> Saved { self.last.clone() }

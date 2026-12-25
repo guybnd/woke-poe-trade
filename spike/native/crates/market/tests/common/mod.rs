@@ -54,6 +54,7 @@ impl App for Fake {
     fn link(&self, _: &str) {}
     fn alert(&self, title: &str, body: &str) { self.told.lock().unwrap().push((title.into(), body.into())) }
     fn tell_page(&self, _: &str, _: Value) {}
+    fn data_root(&self, _: Game) -> std::path::PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public/data") }
     fn log(&self, line: &str) { self.logged.lock().unwrap().push(line.into()) }
 }
 pub fn game(poe2: bool) -> Game { if poe2 { Game::Poe2 } else { Game::Poe1 } }

@@ -111,7 +111,7 @@ pub struct Known { groups: Vec<Exchange>, labels: HashMap<String, String>, uniqu
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 struct Exchange { id: String, label: String, names: Vec<String> }
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
-struct Unique { name: String, #[serde(default)] unique: Base, #[serde(default)] tags: Vec<String> }
+struct Unique { name: String, #[serde(default)] unique: Base, #[serde(default)] tags: Vec<String>, /** The game dropped it. */ #[serde(default)] gone: serde_json::Value }
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 struct Base { #[serde(default)] base: String }
 
@@ -125,7 +125,7 @@ impl Known {
         struct File { groups: Vec<Exchange> }
         let groups = std::fs::read(root.join("poe2/exchange-groups.json")).ok().and_then(|b| serde_json::from_slice::<File>(&b).ok()).map(|f| f.groups).unwrap_or_default();
         let items = std::fs::read_to_string(root.join("poe2/en/items.ndjson")).unwrap_or_default();
-        Known::new(groups, items.lines().filter(|l| l.contains("\"namespace\":\"UNIQUE\"")).filter_map(|l| serde_json::from_str(l).ok()).collect())
+        Known::new(groups, items.lines().filter(|l| l.contains("\"namespace\":\"UNIQUE\"")).filter_map(|l| serde_json::from_str::<Unique>(l).ok()).filter(|u| matches!(u.gone, serde_json::Value::Null | serde_json::Value::Bool(false))).collect())
     }
     fn new(groups: Vec<Exchange>, uniques: Vec<Unique>) -> Known {
         let mut labels = HashMap::new();
@@ -307,7 +307,7 @@ pub fn sort(rows: &mut [Price], by: Sort, desc: bool) {
         Sort::Change => rows.sort_by(|a, b| last(a, b).then_with(|| match (a.change, b.change) {
             (Some(x), Some(y)) => turn(x.total_cmp(&y)),
             (None, None) => dear(a, b),
-            (x, _) => x.is_none().cmp(&true).reverse(),
+            (x, y) => x.is_none().cmp(&y.is_none()),
         })),
     }
 }

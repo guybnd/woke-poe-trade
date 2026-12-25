@@ -2,9 +2,11 @@
 //! every new price, and for its window what the shown tab needs, read only
 //! while it's in sight.
 use crate::alerts::{self, Side, Watched};
+use crate::browse::{self, Extras, Group, Known, Price, Range, Series, Sort};
 use crate::moves::{self, Corrupted, Day, Line, Measure, Mover, Period, Snapshot, Then};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 use woke_feature::{Asked, Cx, Feature, Lane, Played};
 use woke_net::prices::list::{Key, List};
@@ -33,6 +35,15 @@ pub struct Picks {
     pub thin: bool,
     /// The lowest price in Movers, in divines.
     pub least: f64,
+    /// The Prices tab: the category, and how its rows stand.
+    pub category: Option<String>,
+    pub range: Range,
+    pub sort: Sort,
+    pub desc: bool,
+    /// Without thin ones and those with no price.
+    pub sure: bool,
+    /// Of the skill gems there.
+    pub gems: Corrupted,
 }
 /// About 5 chaos or 5 exalts.
 pub const LEAST: f64 = 0.03;
@@ -48,6 +59,12 @@ impl Picks {
             corrupted: Corrupted::of(&word(&tool["corrupted"])),
             thin: tool["showThin"] == true,
             least: own["minDiv"].as_f64().filter(|m| *m >= 0.).unwrap_or(LEAST),
+            category: Some(word(&own["priceCategory"])).filter(|k| !k.is_empty()),
+            range: Range::of(&word(&tool["priceRange"])),
+            sort: Sort::of(&word(&tool["priceSort"])),
+            desc: tool["priceDesc"].as_bool().unwrap_or(true),
+            sure: tool["priceSkipThin"] == true,
+            gems: Corrupted::of(&word(&tool["priceCorrupted"])),
         }
     }
     /// Those that "Clear filters" puts back.
@@ -67,6 +84,18 @@ pub struct Row { pub watched: Watched, /** In chaos, by poe.ninja. */ pub now: O
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stopped { pub n: u32, pub name: String }
 
+/// What the Prices tab draws. Typing and its filters are the window's (`browse::filter`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shelf {
+    pub groups: Arc<Vec<Group>>,
+    pub extras: Arc<Extras>,
+    /// The category that is open, with its rows as they are sorted.
+    pub kind: Arc<str>,
+    pub rows: Arc<Vec<Price>>,
+    /// The saved prices for the range are being read.
+    pub reading: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct Shown {
     pub poe2: bool,
@@ -84,6 +113,8 @@ pub struct Shown {
     pub why: Option<Why>,
     pub divine_move: Option<f64>,
     pub stopped: Option<Stopped>,
+    /// While the Prices tab is in sight and poe.ninja's prices are here.
+    pub shelf: Option<Shelf>,
 }
 impl Shown {
     /// In town and in your hideout its icon is there while a price is past an alert.
@@ -106,6 +137,12 @@ pub enum Do {
     Corrupted(Corrupted),
     Thin(bool),
     ClearFilters,
+    Category(String),
+    Range(Range),
+    /// By this; again: the other way round.
+    Sort(Sort),
+    Sure(bool),
+    Gems(Corrupted),
     /// Watches it, or no longer.
     Watch(Id),
     Undo(u32),
@@ -153,6 +190,13 @@ pub struct Market {
     divine_move: Option<f64>,
     lines: HashMap<Id, Arc<Line>>,
     stopped: Option<(Stopped, Value)>,
+    /// PoE 2: what the game has, by the data folder it's from.
+    known: Option<(PathBuf, Arc<Known>)>,
+    /// The categories, of the prices loaded then.
+    groups: Option<(f64, Arc<Vec<Group>>, Arc<Extras>)>,
+    /// What was saved of a category over a range.
+    series: Read<(Id, Series)>,
+    shelf: Option<Shelf>,
     count: u32,
 }
 
@@ -218,12 +262,14 @@ impl Market {
             // Thousands of rows nobody looks at.
             (self.now, self.last, self.then, self.day, self.days, self.lines) = Default::default();
             (self.movers, self.why, self.divine_move) = Default::default();
+            (self.groups, self.series, self.shelf) = Default::default();
             return;
         }
         if self.now.is_none() { return self.last_saved(cx) }
         self.price_watched();
         if self.picks.tab == Tab::Movers || self.search { self.before(cx) }
         if self.picks.tab == Tab::Watchlist && !self.search { self.history(cx) }
+        if self.picks.tab == Tab::Prices { self.shelve(cx) } else { (self.series, self.shelf) = Default::default() }
         self.work();
     }
     fn league(&self) -> String { self.league.to_string() }
@@ -239,6 +285,46 @@ impl Market {
             if !me.last.answer(&of, None) || me.now.is_some() { return }
             if let Some(now) = got { me.take(now); me.again(cx) }
         });
+    }
+
+    /// The Prices tab: its categories, and the open one's rows.
+    fn shelve(&mut self, cx: &mut Cx<Self>) {
+        let book = cx.prices().clone();
+        let Some(now) = self.now.clone().filter(|n| n.live) else { self.shelf = None; return };
+        if self.groups.as_ref().is_none_or(|g| g.0 != now.at) {
+            let known = self.known(cx);
+            let extras = known.as_ref().map(|k| Extras::new(&book, &now.list, k)).unwrap_or_default();
+            self.groups = Some((now.at, Arc::new(browse::groups(&now.list, &extras, known.as_deref())), Arc::new(extras)));
+        }
+        let Some((_, groups, extras)) = self.groups.clone() else { return };
+        let all = || groups.iter().flat_map(|g| &g.all);
+        let Some(kind) = all().find(|c| Some(&*c.kind) == self.picks.category.as_deref()).or_else(|| all().next()).map(|c| c.kind.clone()) else { self.shelf = None; return };
+        let range = self.picks.range;
+        let what: Id = (kind.to_string(), range.id().into(), String::new());
+        if range.saved() {
+            let of: For = (self.league.clone(), now.at, what.clone());
+            if self.series.wants(&of) {
+                // New prices leave the old line there until it's read; another category or range doesn't.
+                if self.series.got.as_ref().is_some_and(|g| g.0 != what) { self.series.got = None }
+                let what = what.clone();
+                cx.ask_later(Lane::Files, "market-series", json!({ "league": self.league(), "type": &*kind, "span": range.ms() }), move |said, me, cx| {
+                    let got = said.ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+                    if me.series.answer(&of, Some((what, got))) { me.again(cx) }
+                });
+            }
+        }
+        let saved = self.series.got.as_ref().filter(|g| g.0 == what).map(|g| &g.1);
+        let mut rows = browse::rows(&book, &kind, extras.of(&kind));
+        browse::over(&mut rows, range, saved, now.at);
+        browse::sort(&mut rows, self.picks.sort, self.picks.desc);
+        self.shelf = Some(Shelf { reading: range.saved() && saved.is_none(), groups, extras, kind, rows: Arc::new(rows) });
+    }
+    /// Read once for each data there is. PoE 1 lists what poe.ninja has.
+    fn known(&mut self, cx: &Cx<Self>) -> Option<Arc<Known>> {
+        if !self.poe2 { return None }
+        let root = cx.data_root();
+        if self.known.as_ref().is_none_or(|k| k.0 != root) { self.known = Some((root.clone(), Arc::new(Known::load(&root)))) }
+        self.known.as_ref().map(|k| k.1.clone())
     }
 
     fn before(&mut self, cx: &mut Cx<Self>) {
@@ -316,7 +402,7 @@ impl Feature for Market {
         Shown {
             poe2: self.poe2, league: self.league.clone(), picks: self.picks.clone(), rates: self.rates, now: self.now.clone(),
             unseen: self.watched.iter().filter(|w| w.past.is_some_and(|p| !self.seen.contains(&(id(w), p)))).count(),
-            watched, then: self.compared().cloned(), movers: self.movers.clone(), why: self.why, divine_move: self.divine_move, stopped: self.stopped.as_ref().map(|s| s.0.clone()),
+            watched, then: self.compared().cloned(), movers: self.movers.clone(), why: self.why, divine_move: self.divine_move, stopped: self.stopped.as_ref().map(|s| s.0.clone()), shelf: self.shelf.clone(),
         }
     }
     fn start(&mut self, cx: &mut Cx<Self>) { self.place(cx) }
@@ -330,6 +416,8 @@ impl Feature for Market {
         if self.now.is_none() && self.watched.iter().any(|w| !self.prices.contains_key(&id(w))) { self.priced(cx) } else { self.again(cx) }
     }
 
+    fn told(&mut self, topic: &str, _: &Value, cx: &mut Cx<Self>) { if topic == woke_feature::topics::DATA && self.look { self.groups = None; self.again(cx) } }
+
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {
         let poe2 = self.poe2;
         match what {
@@ -341,6 +429,11 @@ impl Feature for Market {
             Do::Corrupted(c) => self.change(cx, |w| w["corrupted"] = c.id().into()),
             Do::Thin(on) => self.change(cx, |w| w["showThin"] = on.into()),
             Do::ClearFilters => self.change(cx, |w| { alerts::game_mut(w, poe2)["typeFilter"] = "".into(); w["corrupted"] = "any".into(); w["showThin"] = true.into() }),
+            Do::Category(k) => self.change(cx, |w| alerts::game_mut(w, poe2)["priceCategory"] = k.into()),
+            Do::Range(r) => self.change(cx, |w| w["priceRange"] = r.id().into()),
+            Do::Sort(by) => { let desc = if by == self.picks.sort { !self.picks.desc } else { by != Sort::Name }; self.change(cx, |w| { w["priceSort"] = by.id().into(); w["priceDesc"] = desc.into() }) }
+            Do::Sure(on) => self.change(cx, |w| w["priceSkipThin"] = on.into()),
+            Do::Gems(c) => self.change(cx, |w| w["priceCorrupted"] = c.id().into()),
             Do::Watch(i) => {
                 let mut was = None;
                 self.change(cx, |w| was = alerts::toggle(w, poe2, key(&i)));
