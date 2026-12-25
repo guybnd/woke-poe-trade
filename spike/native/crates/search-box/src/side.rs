@@ -58,7 +58,7 @@ impl SearchBox {
         let e = self.model.entry().cloned();
         let d = self.detail.clone().filter(|d| e.as_ref().is_some_and(|e| e.id == d.id));
         // What there is to do with it stays in sight, whatever the rest is scrolled to.
-        let bar = e.as_ref().and_then(|e| self.actions_bar(e, cx));
+        let bar = e.as_ref().and_then(|e| self.actions_bar(e, room, w, cx));
         let body: Vec<AnyElement> = match e {
             None => vec![],
             Some(e) => match e.what.clone() {
@@ -95,10 +95,10 @@ impl SearchBox {
                 .child(div().id("side").flex().flex_col().flex_1().min_h_0().px(px(16.)).py(px(12.)).body(MD).overflow_y_scroll().track_scroll(&self.side).children(body))).into_any_element()
     }
     /// An item's buttons, or a card's own.
-    fn actions_bar(&self, e: &Entry, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn actions_bar(&self, e: &Entry, room: f32, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         match &e.what {
-            What::Price(_) | What::Item(_) => Some(self.item_actions(e, None, cx)),
-            What::Card(c) => match &c.item { Some(it) => Some(self.item_actions(e, Some(&it.db_name), cx)), None => self.card_actions(c, cx) },
+            What::Price(_) | What::Item(_) => Some(self.item_actions(e, None, room, w, cx)),
+            What::Card(c) => match &c.item { Some(it) => Some(self.item_actions(e, Some(&it.db_name), room, w, cx)), None => self.card_actions(c, cx) },
             What::Do(_) => None,
         }
     }
@@ -257,7 +257,7 @@ impl SearchBox {
     fn shown<'a>(&self, u: &'a Unique) -> Option<&'a crate::detail::Variant> { u.variants.iter().find(|v| self.variant.is_some() && v.name == self.variant).or(u.variants.first()) }
     /// What its tooltip doesn't say, under it and as wide.
     pub(crate) fn unique(&self, u: &Unique, d: &Detail, e: &Entry, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let money = self.money();
+        let (money, poe2) = (self.money(), self.model.poe2);
         let found = e.mark.as_ref().map(|m| m.line.as_str());
         let is_lit = |l: &str| found.is_some_and(|f| plain_line(l) == f);
         let part = || div().flex().flex_col().flex_none().gap(px(3.));
@@ -278,14 +278,14 @@ impl SearchBox {
                     .map(|d| if on { d.border_color(MOD_FOULBORN).bg(PANEL_2) } else { d.border_color(gpui::transparent_black()).hover(|s| s.bg(PANEL_2)) })
                     .tooltip(tip(if on { "Trade site searches this Foulborn kind. Click to search the plain unique again" } else { "Pick to make Trade site search Foulborn copies" }))
                     .child(note(f.name.clone().unwrap_or_else(|| "Foulborn".into())).flex_none().w(wider(150.)).pt(px(1.)))
-                    .child(wide().flex().flex_col().children(f.adds.iter().map(|l| mod_line(l, MOD_FOULBORN, is_lit(l)))).children(f.replaces.iter().map(|l| mod_line(l, DIM, false).line_through())))
+                    .child(wide().flex().flex_col().children(f.adds.iter().enumerate().map(|(n, l)| mod_line(("adds", n), l, MOD_FOULBORN, is_lit(l), poe2))).children(f.replaces.iter().enumerate().map(|(n, l)| mod_line(("replaces", n), l, DIM, false, poe2).line_through())))
                     .children(f.chaos.map(|c| money.price(Some(c), true)))
                     .on_click(cx.listener(move |b, _, _, cx| { b.foul = if on { None } else { Some(pick.clone()) }; cx.notify() }))
             }))
         });
         let vestigial = (!u.vestigial.is_empty()).then(|| part().child(head("Vestigial").child(note("Enshrouded and charged in Timeless Conflict, it drops another unique of its slot with this").min_w_0().truncate()))
             .children(u.vestigial.iter().enumerate().map(|(i, m)| div().flex().items_start().gap(px(8.)).when(u.vestigial.len() > 1, |d| d.child(note(if i == 0 { "One of" } else { "or" }).flex_none().w(wider(46.)).pt(px(1.))))
-                .child(wide().flex().flex_col().children(m.iter().map(|l| mod_line(l, MOD_VESTIGIAL, is_lit(l))))))));
+                .child(wide().flex().flex_col().children(m.iter().enumerate().map(|(n, l)| mod_line(("vestigial", i * 1000 + n), l, MOD_VESTIGIAL, is_lit(l), poe2)))))));
         let dust = u.dust.as_ref().map(|t| note(format!("Disenchants for {t} at item level 84")));
         if mods.is_none() && foul.is_none() && vestigial.is_none() && dust.is_none() { return None }
         Some(div().flex().flex_none().justify_center().mt(px(12.)).child(div().flex().flex_col().w_full().max_w(px(OWN)).gap(px(12.)).children(mods).children(foul).children(vestigial).children(dust)).into_any_element())
@@ -361,9 +361,19 @@ impl SearchBox {
     // ---- an item's buttons ----
 
     /// `db`: what the database site's button says, a PoE 2 card's.
-    pub(crate) fn item_actions(&self, e: &Entry, db: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
-        let Some(it) = self.picked_item() else { return div().into_any_element() };
-        let sign = |c: char| icon(c, XS);
+    /// On one row: where they don't fit they go without their keys, which the foot says too, then without their signs, then only the first has words.
+    fn item_actions(&self, e: &Entry, db: Option<&str>, room: f32, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let mut less = 0;
+        while less < 3 && natural(self.item_buttons(e, db, less, cx), w, cx) > room { less += 1 }
+        self.item_buttons(e, db, less, cx).into_any_element()
+    }
+    fn item_buttons(&self, e: &Entry, db: Option<&str>, less: u8, cx: &mut Context<Self>) -> Div {
+        let Some(it) = self.picked_item() else { return div() };
+        // A button's sign, words and keys, as much of them as there is room for.
+        let inside = |d: Stateful<Div>, sign: char, words: &'static str, key: Option<&str>, first: bool| {
+            let bare = less > 2 && !first;
+            d.when(bare, |d| d.px(px(8.))).when(less < 2 || bare, |d| d.child(icon(sign, XS))).when(!bare, |d| d.child(words)).children(key.filter(|_| less < 1).map(keys))
+        };
         let sep = || div().flex_none().w(px(1.)).h(tall(20.)).mx(px(4.)).bg(LINE_STRONG);
         let act = |d: Stateful<Div>, says: String, key: Option<&str>| d.tooltip(tip_acts(says, vec![], key.map(|k| SharedString::from(k.to_string()))));
         let name = &it.name;
@@ -372,15 +382,15 @@ impl SearchBox {
         let craft = self.craft_key().map(|key| {
             let base = it.info.as_ref().is_some_and(|i| i.namespace != Namespace::Unique);
             let says = format!("Try currency on {name} in Craft{}.", if base { ": a Normal one at item level 82" } else { "" });
-            act(button("craft"), says, Some(&key).filter(|k| !k.is_empty()).map(|k| &**k)).child(sign('\u{f6e3}')).child("Craft").on_click(cx.listener(|b, e: &ClickEvent, w, cx| b.craft(Some(clicked(e, w)), cx)))
+            inside(act(button("craft"), says, Some(&key).filter(|k| !k.is_empty()).map(|k| &**k)), '\u{f6e3}', "Craft", None, false).on_click(cx.listener(|b, e: &ClickEvent, w, cx| b.craft(Some(clicked(e, w)), cx)))
         });
         let db = db.unwrap_or("poedb").to_string();
         let market = matches!(&e.what, What::Price(_)) && self.given.as_ref().is_some_and(|g| g.market);
         let shown = match &e.what { What::Price(p) => p.name.to_string(), _ => name.clone() };
         let small = |id: &'static str, sign: char| button(id).px(px(8.)).child(icon(sign, XS));
         div().flex().flex_1().min_w_0().flex_wrap().items_center().gap(px(4.))
-            .when(it.checks, |d| d.child(act(primary("check"), "Price it from live listings, here in the overlay.".into(), Some("Enter")).child(sign('\u{f51e}')).child("Price check").child(keys("Enter")).on_click(cx.listener(|b, e: &ClickEvent, w, cx| b.check(Some(clicked(e, w)), cx)))))
-            .child(act(trade, format!("Search the trade site for {name}."), Some(trade_key)).child(sign('\u{f362}')).child("Trade site").child(keys(trade_key)).on_click(cx.listener(|b, _, _, cx| b.trade(cx))))
+            .when(it.checks, |d| d.child(inside(act(primary("check"), "Price it from live listings, here in the overlay.".into(), Some("Enter")), '\u{f51e}', "Price check", Some("Enter"), true).on_click(cx.listener(|b, e: &ClickEvent, w, cx| b.check(Some(clicked(e, w)), cx)))))
+            .child(inside(act(trade, format!("Search the trade site for {name}."), Some(trade_key)), '\u{f362}', "Trade site", Some(trade_key), !it.checks).on_click(cx.listener(|b, _, _, cx| b.trade(cx))))
             .children(craft)
             .child(sep())
             .child(act(small("stash", '\u{f49e}'), "Find it in your stash.".into(), Some("Ctrl + F")).on_click(cx.listener(|b, _, _, cx| b.stash(cx))))
@@ -390,6 +400,5 @@ impl SearchBox {
                 .child(small("database", '\u{f1c0}').tooltip(tip(format!("Open the {db} page."))).on_click(cx.listener(|b, _, _, cx| b.database(cx)))))
             .child(act(button("copy"), "Copy the name.".into(), Some("Ctrl + Shift + C")).px(px(8.)).child(woke_ui::theme::outline_icon('\u{f0c5}', XS)).on_click(cx.listener(|b, _, _, cx| b.copy_name(cx))))
             .when(market, |d| d.child(small("market", '\u{f201}').tooltip(tip("Show it in the Market window.")).on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Market(shown.clone()))))))
-            .into_any_element()
     }
 }

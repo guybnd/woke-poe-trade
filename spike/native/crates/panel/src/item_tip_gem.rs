@@ -269,7 +269,7 @@ impl GemView {
             .children(self.icon.iter().map(|i| div().relative().flex_none().size(px(58.)).bg(c(0))
                 .child(div().absolute().top_0().left_0().child(picture("item-frame/poe2/skill-icon-frame.png", 58.)))
                 .child(div().absolute().top(px(5.)).left(px(5.)).child(picture(i, 48.)))))
-            .child(div().relative().flex().flex_col().child(self.name.draw_plain()).children(self.kind.iter().map(Rich::draw_plain)))
+            .child(div().relative().flex().flex_col().child(self.name.draw_plain()).children(self.kind.iter().map(|k| if self.in_place.is_some() { k.draw_live(true).into_any_element() } else { k.draw_plain().into_any_element() })))
             .child(div().absolute().top(px(8.)).right(px(if self.tier.is_some() { 46. } else { 10. })).flex().gap(px(2.)).children((0..self.sockets).map(|_| picture("item-frame/poe2/support-socket.png", 24.))))
             .children(self.tier.iter().map(|t| div().absolute().top(px(8.)).right(px(18.)).size(px(24.)).flex().items_center().justify_center()
                 .child(icon('\u{f3a5}', px(12.)).text_color(DIM))
@@ -320,6 +320,9 @@ fn divider() -> impl IntoElement {
 
 impl Render for GemView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // In place its words open under the pointer.
+        let here = self.in_place.is_some();
+        let line = |l: &Rc<Rich>| if here { l.draw_live(true).into_any_element() } else { l.draw().into_any_element() };
         let block = || div().relative().flex().flex_col().px(px(14.)).py(px(5.));
         let scene = self.scene.clone().and_then(|s| art::image(&s)).map(|img| {
             let s = img.size(0);
@@ -337,10 +340,10 @@ impl Render for GemView {
         super::Look::new(true, "").shell(self.w).children(wheel).children(scene).child(self.head())
             .child(block().children(self.left.iter().enumerate().map(|(i, l)| {
                 let bar = self.level.filter(|_| self.in_place.is_some() && i == self.level_row).map(|at| level_box(at, cx));
-                div().flex().items_center().gap(px(8.)).child(l.draw()).children(bar)
+                div().flex().items_center().gap(px(8.)).child(line(l)).children(bar)
             })))
             .children(self.sections.iter().map(|(tabs, lines)| block().items_center().child(divider())
-                .when(!tabs.is_empty(), |d| d.child(tab_row(tabs, self.tab, cx))).children(lines.iter().map(Rich::draw))))
+                .when(!tabs.is_empty(), |d| d.child(tab_row(tabs, self.tab, cx))).children(lines.iter().map(line))))
             .children(self.strip.as_ref().map(|s| s.draw(0x84c5bf)))
     }
 }

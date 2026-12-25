@@ -273,7 +273,7 @@ pub(crate) fn gem_by_name(name: &str, poe2: bool, of: Option<&Version>, shop: Op
     let (head, blocks) = laid(name, &look, sections(name, &look, of, prices.as_ref())?, MAX, window);
     let strip = prices.and_then(|p| Strip::of(p, false));
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), if strip.is_some() { STRIP } else { 0. }]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip, max: MAX };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip, max: MAX, live: false };
     Some(cx.new(|_| view).into())
 }
 
@@ -306,7 +306,7 @@ pub(super) fn skill_by_name(g: &super::Granted, window: &mut Window, cx: &mut Ap
     all.extend(at_twenty(&g.of, &look));
     let (head, blocks) = laid(&g.of, &look, all, MAX, window);
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX, live: false };
     Some(cx.new(|_| view).into())
 }
 /// A PoE 1 gem's in its place among other things. `version`: poe.ninja's word for it.
@@ -319,7 +319,7 @@ pub(super) fn gem_here(name: &str, version: Option<&str>, wide: f32, window: &mu
     let mut all = sections(name, &look, Some(&of), None)?;
     if quality == 0 && let Some(more) = at_twenty(name, &look) { all.push(more) }
     let (head, blocks) = laid(name, &look, all, wide, window);
-    let view = ItemTip { w: wide, look, head, blocks, foot: None, strip: None, max: wide };
+    let view = ItemTip { w: wide, look, head, blocks, foot: None, strip: None, max: wide, live: true };
     Some(cx.new(|_| view).into())
 }
 
