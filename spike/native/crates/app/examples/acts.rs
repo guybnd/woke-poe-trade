@@ -36,6 +36,8 @@ static DOWN: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
 /// The same of the other program's window.
 static OTHER: Mutex<Vec<String>> = Mutex::new(vec![]);
 static ITEM: Mutex<String> = Mutex::new(String::new());
+/// A window of the test stops for so many ms.
+const HANG: u32 = WM_APP + 1;
 /// How long the stand-in takes to copy it, in ms.
 static LAG: AtomicU64 = AtomicU64::new(0);
 static SAID: Mutex<Vec<String>> = Mutex::new(vec![]);
@@ -82,6 +84,7 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
     let got = |s: String| if game { GOT.lock().unwrap().push(s) } else { OTHER.lock().unwrap().push(s) };
     let vk = wp.0 as u16;
     match m {
+        HANG => wait(wp.0 as u64),
         WM_KEYDOWN | WM_SYSKEYDOWN => {
             if game { DOWN.lock().unwrap().insert(vk); }
             let again = lp.0 & (1 << 30) != 0;
@@ -754,6 +757,58 @@ fn hung_open(t: &mut Try, item: &std::path::Path) {
         t.say("once it answers it isn't open over the game", !open && t.playing(), format!("open: {open}, in front {}", who()));
     }
 }
+/// The game hangs, or a program that copied something: the app's keys are heard all the same.
+fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
+    const AT_ONCE: u64 = 700;
+    let hang = |h: HWND, ms: usize| { let _ = unsafe { PostMessageW(Some(h), HANG, WPARAM(ms), LPARAM(0)) }; wait(100) };
+    // The app logs a key as it hears it.
+    let hears = |key: &str| { let from = Instant::now(); while from.elapsed() < Duration::from_millis(2000) { if said().iter().any(|l| l.contains(&format!("hotkey {key}"))) { return from.elapsed().as_millis() as u64 } wait(5) } u64::MAX };
+    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+    t.fresh();
+    hang(t.game, 3500);
+    // This one opens the overlay, so it asks for the front of a game that hangs.
+    combo(&[VK_SHIFT, VK_SPACE]);
+    let first = hears("Shift + Space");
+    combo(&[VK_CONTROL, VK_SHIFT, VK_MENU, VK_SPACE]);
+    wait(400);
+    said();
+    combo(&[VK_F5]);
+    let next = hears("F5");
+    t.say("the game hangs: the overlay's key and the one after it are heard at once", first < AT_ONCE && next < AT_ONCE, format!("the overlay's {first} ms, F5 {next} ms, in front {}", who()));
+    wait(4000);
+    t.stuck("a hung game");
+
+    // It only promises a text, and Windows waits for it as somebody reads it.
+    t.tell("restore on");
+    t.fresh();
+    if open(other) { unsafe { let _ = EmptyClipboard(); let _ = SetClipboardData(TEXT, None); let _ = CloseClipboard(); } }
+    hang(other, 4500);
+    combo(&[VK_CONTROL, letter('D')]);
+    wait(900);
+    let (g, s) = (got(), said());
+    t.say("a program that promised a text hangs: the check key copies from the game, and the item arrives", g.iter().filter(|k| *k == "+C").count() == 1 && s.iter().any(|l| l.contains("can't be kept")) && s.iter().any(|l| l.starts_with("check: copied")), format!("{s:?}, {g:?}"));
+    wait(4000);
+    t.stuck("a hung program");
+
+    // And one after the other.
+    t.fresh();
+    if open(other) { unsafe { let _ = EmptyClipboard(); let _ = SetClipboardData(TEXT, None); let _ = CloseClipboard(); } }
+    hang(other, 4000);
+    combo(&[VK_CONTROL, letter('D')]);
+    let first = hears("Ctrl + D");
+    wait(300);
+    combo(&[VK_F5]);
+    let next = hears("F5");
+    t.say("a program that promised a text hangs: the keys after one another are heard at once", first < AT_ONCE && next < AT_ONCE, format!("the check key {first} ms, F5 {next} ms"));
+    wait(4500);
+    put_text(t.game, "");
+    t.fresh();
+    combo(&[VK_F5]);
+    wait(900);
+    let g = got();
+    t.say("once it answers a chat key types again", pastes(&g) == 1, format!("{g:?}"));
+    t.stuck("a promised text");
+}
 fn is_open(t: &mut Try) -> bool { said(); t.tell("state"); said().iter().any(|l| l.contains("did state: ") && l.contains("active=true")) }
 /// The overlay opens, and Windows leaves the front with the game.
 fn refused(t: &mut Try, other: HWND) {
@@ -1185,7 +1240,7 @@ fn toolkit(t: &mut Try) {
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 14] = [
+const PARTS: [(&str, Part); 15] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -1196,6 +1251,7 @@ const PARTS: [(&str, Part); 14] = [
     ("refused-front", |t, other, _| refused(t, other)),
     ("refused-by-windows", |t, other, files| refused_by_windows(t, other, &files[0])),
     ("hung-open", |t, _, files| hung_open(t, &files[0])),
+    ("hung-game", |t, other, files| hung_others(t, other, &files[0])),
     ("same-name", |t, _, _| same_name(t)),
     ("other-program", |t, other, files| went_elsewhere(t, other, &files[0])),
     ("hide-and-back", |t, _, files| back(t, &files[0])),

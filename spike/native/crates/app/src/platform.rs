@@ -920,10 +920,14 @@ fn force_foreground(target: HWND) -> bool {
         let (front, mut pid) = (GetForegroundWindow(), 0);
         let fg = GetWindowThreadProcessId(front, Some(&mut pid));
         // Joining its thread waits for it. From a window of ours no joining is needed: Windows lets
-        // the program in front say who is next. Should it refuse all the same, only one that answers is joined.
+        // the program in front say who is next. Only one that answers is joined: a game that hangs would hold
+        // every key with it. A game that loads or draws slowly gets longer, as without joining Windows may refuse.
         let ours = pid == std::process::id();
         let mut given = ours && SetForegroundWindow(target).as_bool();
-        let attach = !given && fg != 0 && fg != me && (!ours || overlay_window::answers(front)) && AttachThreadInput(me, fg, true).as_bool();
+        let answers = !given && fg != 0 && fg != me && overlay_window::answers(front, if ours { 50 } else { 250 });
+        // The player may have gone elsewhere in that time.
+        if !ours && GetForegroundWindow() != front { return false }
+        let attach = answers && AttachThreadInput(me, fg, true).as_bool();
         if !given { given = SetForegroundWindow(target).as_bool() }
         // `BringWindowToTop`, without waiting for whose it is.
         let _ = SetWindowPos(target, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);

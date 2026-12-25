@@ -328,6 +328,8 @@ impl GameActions {
         let mut all: Vec<Key> = pc.held().into_iter().map(|vk| Key { vk, down: false }).collect();
         all.extend(keys);
         let sent = there && pc.front() == Front::Game && pc.send(&all);
+        // The clipboard may have taken its time.
+        let now = pc.now();
         let due = if sent { now + RESTORE_AFTER } else { now };
         if sent { self.typed = Some(now) }
         if !sent || self.restore { self.owed = Some(Owed { kept, seq, due, until: due + RESTORE_LIMIT }) }

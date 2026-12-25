@@ -132,5 +132,5 @@ unsafe fn bare(w: HWND) {
         let _ = SetWindowPos(w, None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
 }
-/// Its thread takes a message within a moment.
-pub fn answers(w: HWND) -> bool { unsafe { SendMessageTimeoutW(w, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 50, None) }.0 != 0 }
+/// Its thread takes a message within so many ms.
+pub fn answers(w: HWND, ms: u32) -> bool { unsafe { SendMessageTimeoutW(w, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, ms, None) }.0 != 0 }
