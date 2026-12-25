@@ -363,7 +363,6 @@ const building = part('path-of-building-files', 90, "The builds of the game's ow
 
 /** Each: what is done in it, and what has to be there of it after a restart. */
 const EIGHT = {
-  },
   'woke-scrying': {
     use: async (p, finds, s, t) => {
       const seg = '.w-seg button', on = () => p.js(`[...${top(t)}.querySelectorAll('${seg}')].find(b => b.getAttribute('aria-pressed') === 'true')?.innerText.trim() ?? null`)
