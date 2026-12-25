@@ -18,6 +18,7 @@ use woke_net::prices::{card, lookup, unid};
 use woke_net::table::bulk::{self, Market, Side};
 use woke_net::table::columns::{AddedRow, ListedStats, StatRow, added_columns, columns_that_fit, stat_columns_with_places};
 use woke_net::table::currency::{self, View};
+use woke_net::prices::units::PriceUnit;
 use woke_net::prices::worth::Worth;
 use woke_net::table::insight;
 use woke_net::table::local::{self, Change, Results};
@@ -431,7 +432,7 @@ fn insights(i: &Value) -> Value {
     rows::sort_by_value(&mut sorted, |r| ins.prices.get(&lead(r).listing.id).copied());
     let a = asks::asks(&plain, &ins.dropped, &worth);
     // Today's quotes, without an exalt's rate, count chaos and divines.
-    let few = Worth { rates, other: HashMap::new() };
+    let few = Worth { rates: Rates { exalt: None, ..rates }, other: HashMap::new() };
     json!({
         "insight": ins,
         "rows": shown,
@@ -512,6 +513,25 @@ fn book(i: &Value, want: &Value, poe2: bool) -> Vec<String> {
         }
         diff(&format!("{at}.byName"), &by_name, &js(book.by_name(ns, name)), &mut out);
         diff(&format!("{at}.all"), &f["all"], &js(book.variants(ns, name).len()), &mut out);
+    }
+    // Asks in every orb of both games, by the book's own rates.
+    let (cases, wanted) = (i["asks"].as_array().expect("asks"), want["asks"].as_array().expect("asks"));
+    assert!(cases.len() > 300 && cases.len() == wanted.len());
+    for (case, want) in cases.iter().zip(wanted) {
+        let all = list(&case["listings"], grouped);
+        let plain: Vec<Listing> = all.iter().map(|g| g.listing.clone()).collect();
+        let times: HashMap<&str, u32> = all.iter().map(|g| (g.listing.id.as_str(), g.listed_times)).collect();
+        let pick = if poe2 { PriceUnit::Exalt } else { PriceUnit::Chaos };
+        let worth = Worth::of_listings(&book, pick, case["league"].as_str().unwrap_or(""));
+        let ins = insight::build(&plain, |l| times[l.id.as_str()], &worth, NOW);
+        let played = Worth::from_book(&book, pick, &book.league);
+        let got = json!({
+            "asks": asks::asks(&plain, &ins.dropped, &worth),
+            "insight": ins,
+            "units": if case["league"] == book.league.as_str() { js(plain.iter().map(|l| worth.your_unit(l.price_amount, &l.price_currency)).collect::<Vec<_>>()) } else { Value::Null },
+            "quotes": ([1, 3].map(|min| unid::quote(&plain, &played, min))),
+        });
+        diff(&format!(" asks {}", plain.iter().map(|l| format!("{} {}", l.price_amount, l.price_currency)).collect::<Vec<_>>().join(", ")), want, &got, &mut out);
     }
     out
 }
