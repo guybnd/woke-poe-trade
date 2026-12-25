@@ -515,7 +515,7 @@ impl Render for SettingsWindow {
             if let Some(p) = self.info(&id) { main.push(self.heading(p).into_any_element()) }
             for b in self.blocks(&id, &docs) { main.extend(self.draw(b, &docs, w, cx)) }
         } else { main.push(self.results(&typed, &docs, cx).into_any_element()) }
-        let report = self.reporting.then(|| self.draw_report(&docs.facts, cx));
+        let report = self.reporting.then(|| self.draw_report(cx));
         div().relative().flex().flex_1().min_h_0().min_w_0().track_focus(&self.focus).child(side).child(
             div().relative().flex().flex_col().flex_1().min_w_0().min_h_0().children(spot(|| "main"))
                 .child(div().id("main").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(16.)).pt(px(16.)).pb(px(32.)).pl(px(24.)).pr(px(24.)).children(main))

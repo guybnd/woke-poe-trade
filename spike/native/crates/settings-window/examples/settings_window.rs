@@ -328,6 +328,14 @@ fn work(p: &mut Play, poe2: bool) {
     assert!(p.r.back(ID), "Esc shuts it first");
     p.r.gone("report-title");
     p.go(json!({ "report": true }));
+    // A long text: where one types stays in sight, and it goes back to how it was.
+    p.r.click("report-text");
+    p.r.key("ctrl-end");
+    for _ in 0..40 { p.r.key("enter") }
+    p.r.shot("report-long");
+    let (foot, text) = (p.r.at("report-send"), p.r.at("report-text"));
+    assert!(text.bottom() <= foot.top() && p.r.find("report-title").is_none(), "the end is in sight: {text:?} {foot:?}");
+    for _ in 0..40 { p.r.key("backspace") }
     p.r.click("report-preview");
     let end = Instant::now() + Duration::from_secs(5);
     while !p.app.asked.lock().unwrap().iter().any(|a| a.0 == "issue-report") { p.r.settle(); assert!(Instant::now() < end, "no preview") }
