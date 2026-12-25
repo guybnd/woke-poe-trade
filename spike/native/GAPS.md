@@ -48,8 +48,6 @@ The native search box (branch `native-spike-search`, not in the count above) ans
 | Your maps: history, strategy runs, runs of a map, atlas progress | missing | missing | Sessions |
 | Your sales ("sold") | missing | missing | Net worth |
 | Faustus and trade listings, net worth per hour, what is worth selling | missing | - | Net worth |
-| Market's card and its movers | - | missing | Market |
-| Your character, your builds | missing | missing | Builds |
 
 ## All of it
 

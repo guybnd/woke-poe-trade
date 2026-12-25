@@ -131,6 +131,7 @@ pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
         all.push(Arc::new(woke_builds::search_box::Yours(h)));
     }
     all.extend(woke_campaign::offers::all());
+    all.extend(woke_market::offers::all());
     all.extend(woke_mechanics::offers::all());
     if let Some(h) = of.get::<NetWorth>() { all.extend(woke_net_worth::offers::all(&h)) }
     all
