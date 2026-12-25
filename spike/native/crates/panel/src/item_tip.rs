@@ -420,7 +420,9 @@ impl Render for Late {
     }
 }
 fn bare_now(data: &GameData, item: &Value, window: &mut Window, cx: &mut App) -> AnyView {
-    if let Some(tip) = tip_item(item) {
+    // A unique by name whose mods are all from a pool has none of its own.
+    let pooled = || item["byName"].as_bool().filter(|b| *b).map(|_| TipItem { rarity: "UNIQUE", name: item["name"].as_str().unwrap_or("").into(), base: item["baseType"].as_str().unwrap_or("").into(), ..TipItem::default() });
+    if let Some(tip) = tip_item(item).or_else(pooled) {
         let view = here::read(data, item, tip, &Place::default(), window, cx);
         return cx.new(|_| view).into();
     }

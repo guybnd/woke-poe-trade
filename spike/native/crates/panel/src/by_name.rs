@@ -219,11 +219,11 @@ impl NameTip {
         }
         let kind = info.as_ref().map(|i| i.namespace);
         let price = if kind == Some(Namespace::Gem) { None } else { cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, kind.unwrap_or_default().as_str(), &name, variant.as_deref(), count, data.is_poe2())).map(Rc::new) };
-        if matches!(kind, Some(Namespace::Item | Namespace::DivinationCard | Namespace::CapturedBeast)) {
+        if matches!(kind, Some(Namespace::Item | Namespace::DivinationCard | Namespace::CapturedBeast)) || kind.is_none() && !data.is_poe2() && name.ends_with(" Map") {
             let asked = cx.try_global::<Ties>().and_then(name_facts::Asked::now);
-            let (data, info) = (data.clone(), info.clone());
+            let (data, info, own) = (data.clone(), info.clone(), name.clone());
             let read = cx.background_spawn(async move { {
-                let name = info.as_ref().map_or("", |i| i.ref_name.as_str());
+                let name = info.as_ref().map_or(own.as_str(), |i| i.ref_name.as_str());
                 let essence = name.contains("Essence of ");
                 if essence && data.is_poe2() { read_sides() }
                 let slots = if essence && !data.is_poe2() { name_facts::essence(name) } else { vec![] };

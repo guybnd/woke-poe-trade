@@ -168,9 +168,14 @@ pub(crate) fn base_of(data: &GameData, name: &str) -> Vec<Group> {
     out.retain(|g| !g.is_empty());
     out
 }
-/// Some of the lines a unique with a pool of them may have, and how many there are.
+/// Some of the lines a unique with a pool of them may have, and how many there are. PoE 2's: what its random mods are,
+/// "Allocates <2-3 random notable passive skills>".
 pub(crate) fn pool(tips: &Tips, name: &str) -> Group {
     const SHOWN: usize = 6;
+    if let Some(u) = tips.poe2.get(name) {
+        let bare = |l: &str| l.strip_prefix('<').and_then(|l| l.strip_suffix('>')).unwrap_or(l).to_string();
+        return u.implicit.iter().chain(&u.explicit).filter(|l| l.contains('<') && !l.contains("(Hidden)")).map(|l| words(bare(l), MAGIC)).collect();
+    }
     let Some(r) = tips.uniques.get(name).and_then(|t| t.v.first()).filter(|r| r.e.len() > woke_net::related::unique::MOST_EXPLICITS) else { return vec![] };
     [words(format!("Rolls from {} possible mods, such as:", r.e.len()), DIM)].into_iter().chain(r.e.iter().take(SHOWN).map(|l| words(woke_net::related::unique::plain_line(l), MAGIC))).collect()
 }
@@ -191,8 +196,8 @@ pub(crate) fn dropped(data: &GameData, tips: &Tips, name: &str) -> Group {
     if data.is_poe2() {
         let Some(u) = tips.poe2.get(name) else { return vec![] };
         let from = u.drop.as_deref().and_then(finished);
-        let says = if u.removed { Some("Not in the game now.") } else if u.no_drop { Some(from.unwrap_or("Doesn't drop.")) } else { from.filter(|_| u.restricted) };
-        return says.map(|t| words(t, DIM)).into_iter().collect();
+        let (says, from) = if u.removed { ("Not in the game now", None) } else if u.no_drop { ("Doesn't drop", from) } else if u.restricted && from.is_some() { ("Not a random drop", from) } else { return vec![] };
+        return [words(says, DOWN)].into_iter().chain(from.map(|t| words(t, DIM))).collect();
     }
     let Some(d) = tips.drop_of(name).filter(|d| d.d.is_some() || d.r.is_some()) else { return vec![] };
     let head = d.s.as_deref().filter(|s| d.u.is_none() && *s != "No drop").map_or("Restricted drop: not a random drop on its base".into(), |s| format!("Not a random drop: {s}"));
@@ -369,20 +374,20 @@ fn card(name: &str, asked: Option<&Asked>) -> Vec<Group> {
     out
 }
 
-/// A map's tier and the cards that drop there, priciest first.
+/// The cards that drop in a map, priciest first, and what one is worth.
 fn map(name: &str, asked: Option<&Asked>) -> Vec<Group> {
-    const CARDS: usize = 6;
-    let Some(a) = asked else { return vec![] };
-    let Some(tip) = DROPS.read().map(|d| d.map_tip(name, |c| cards::card_price(&a.book, a.chances.as_deref(), c), |c| a.rates.price(c))).filter(|t| t.tier.is_some() || !t.cards.is_empty()) else { return vec![] };
-    let mut lines: Group = tip.cards.iter().take(CARDS).map(|c| {
+    let price = |c: &str| asked.and_then(|a| cards::card_price(&a.book, a.chances.as_deref(), c));
+    let Some(tip) = DROPS.read().map(|d| d.map_tip(name, price, |c| asked.map_or_else(String::new, |a| a.rates.price(c)))).filter(|t| t.tier.is_some() || !t.cards.is_empty()) else { return vec![] };
+    let cards: Group = tip.cards.iter().map(|c| {
         let mut line = words(&c.name, DIVINATION);
         line.extend(c.price.iter().map(|p| (format!("  {p}"), FG)));
         line.extend(c.one_in.iter().map(|n| (format!("  {n}"), DIM)));
         line
     }).collect();
-    if tip.cards.len() > CARDS { lines.push(words(format!("and {} more", tip.cards.len() - CARDS), FAINT)) }
-    if !lines.is_empty() { lines.insert(0, words("Cards that drop here", FAINT)) }
-    vec![tip.tier.map(|t| pair("Tier", t.to_string())).into_iter().collect(), lines]
+    vec![
+        vec![words("Divination cards here", FAINT)], if cards.is_empty() { vec![words("No cards listed", DIM)] } else { cards },
+        tip.average.map(|a| words(format!("About {a} per card from this map's list (by drop weight)"), DIM)).into_iter().collect(),
+    ]
 }
 
 fn corpse(name: &str) -> Vec<Group> {
@@ -466,7 +471,7 @@ fn beast(data: &GameData, name: &str) -> Vec<Group> {
 
 /// What stands under its name in the bar: which kind of thing it is, where the name doesn't say.
 pub(crate) fn under(name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> String {
-    let Some(info) = info else { return String::new() };
+    let Some(info) = info else { return DROPS.read().and_then(|d| d.map_tip(name, |_| None, |_| String::new()).tier).map_or_else(String::new, |t| format!("Map Tier {t}")) };
     if info.namespace == Namespace::CapturedBeast { return "Captured beast".into() }
     if CORPSES.read().is_some_and(|c| c.contains_key(name)) { return "Raise Spectre corpse".into() }
     if !is_viscera(info) { return String::new() }
@@ -475,7 +480,8 @@ pub(crate) fn under(name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Ask
 pub(crate) fn is_viscera(info: &BaseType) -> bool { info.craftable.as_ref().is_some_and(|c| c.category.as_str() == "Viscera") }
 /// Everything of it, group by group, and what is listed under those. `info`: none for a name the data doesn't have. `variant`: poe.ninja's word for which one.
 pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, variant: Option<&str>, asked: Option<&Asked>) -> (Vec<Group>, Option<List>) {
-    let Some(info) = info else { return (vec![], None) };
+    // PoE 1's maps by the name of their area are no items of the game's data.
+    let Some(info) = info else { return (if data.is_poe2() { vec![] } else { map(name, asked).into_iter().filter(|g| !g.is_empty()).collect() }, None) };
     let mut list = None;
     let poe2 = data.is_poe2();
     let mut out = match info.namespace {
@@ -546,6 +552,29 @@ mod tests {
         assert!(c.iter().any(|l| l.starts_with("Likeliest in ")), "{c:?}");
         let m = top_tiers(&[("MovementVelocity", 86.), ("FireResistance", 84.), ("ColdResistance", 80.), ("Else", 90.)], false);
         assert_eq!(m.iter().map(|l| l.iter().map(|p| p.0.as_str()).collect::<String>()).collect::<Vec<_>>(), ["Top tier needs", "Movement Speed: item level 86", "Resistances: item level 84"]);
+    }
+
+    #[test]
+    fn a_unique_of_random_mods_says_so() {
+        crate::item_tip::set_data_root(public());
+        for (game, name, first, count) in [(Game::Poe1, "Watcher's Eye", "Rolls from ", 7), (Game::Poe2, "Megalomaniac", "Allocates <2-3 random notable", 1), (Game::Poe2, "Against the Darkness", "2 random radius jewel modifiers", 1), (Game::Poe2, "Headhunter", "", 0)] {
+            let data = GameData::load(&public(), game).unwrap();
+            let all = said(vec![pool(&crate::related::read_tips(&data).unwrap(), name)]);
+            assert!(all.len() == count && all.first().is_none_or(|l| l.starts_with(first)), "{name}: {all:?}");
+        }
+    }
+
+    /// The game's data has no "Strand Map", only its area.
+    #[test]
+    fn a_map_says_its_cards() {
+        crate::item_tip::set_data_root(public());
+        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let a = asked(serde_json::json!([{ "type": "DivinationCard", "lines": [{ "name": "The Messenger", "chaos": 100 }] }]), false);
+        assert!(data.items_by_ref(Namespace::Item, "Strand Map").is_none_or(|l| l.is_empty()));
+        assert!(under("Strand Map", None, None).starts_with("Map Tier "));
+        let said = said(of(&data, "Strand Map", None, None, Some(&a)).0);
+        assert!(said[0] == "Divination cards here" && said[1].starts_with("The Messenger  ") && said[1].contains("  1 in "), "{said:?}");
+        assert!(said.last().unwrap().ends_with("per card from this map's list (by drop weight)"), "{said:?}");
     }
 
     #[test]

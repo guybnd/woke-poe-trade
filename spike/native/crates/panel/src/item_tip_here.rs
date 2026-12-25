@@ -129,7 +129,13 @@ pub(super) fn read(data: &GameData, item: &Value, tip: TipItem, place: &Place, w
     let place = if place.here { place } else { &by_name };
     let mut view = ItemTip::read(data, &with_numbers(data, tips, item.clone()), tip, place, window);
     {
-        if lines_of(item, "explicitMods").is_empty() { view.add([name_facts::pool(tips, name)].into_iter().filter(|g| !g.is_empty()).collect(), window) }
+        if data.is_poe2() || lines_of(item, "explicitMods").is_empty() {
+            // One in place can have them among its own.
+            let own = lines_of(item, "explicitMods");
+            let mut pool = name_facts::pool(tips, name);
+            pool.retain(|l| !own.iter().any(|o| o.trim_matches(['<', '>']) == l[0].0.trim_matches(['<', '>'])));
+            view.add([pool].into_iter().filter(|g| !g.is_empty()).collect(), window);
+        }
         let flavour = name_facts::flavour(data, tips, name);
         if !flavour.is_empty() {
             let face = Face { italic: true, ..LINE_FACE };

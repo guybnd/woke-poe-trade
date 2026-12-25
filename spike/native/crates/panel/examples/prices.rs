@@ -403,6 +403,7 @@ fn lend(shop: &Shop, kept: &Path, cx: &mut App) {
     }
     let game = if shop.data.is_poe2() { Game::Poe2 } else { Game::Poe1 };
     let kit = Kit::new(shop.data.clone(), Tables::load(&shop.public.join("data"), game).unwrap(), &shop.public.join("data"), &kept.join("lend"));
+    let _ = kit.tiers.set(woke_price::actions::Tiers::load(&shop.public.join("data"), game).unwrap());
     let market = shop.market(Site::Listed);
     let sources = Sources { history: History::new(&market.client, kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances: None, league_start: None, leagues: Arc::from([]) };
     cx.set_global(woke_panel::ties::Ties { market: Some(market), sources: Some(sources), kit: Some(Arc::new(kit)), menu: Some(std::rc::Rc::new(Menu)), stash: Some(Arc::new(woke_panel::ties::Stash::new(|_| Some(serde_json::json!({ "tabs": [{ "items": [{ "name": "", "typeLine": "Deafening Essence of Greed", "stack": 34 }, { "name": "", "typeLine": "Iron Rune", "stack": 1200 }] }] }))))), files: Some(own_files(shop.now)), bosses: Default::default() });
@@ -1031,6 +1032,8 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("stack-2b", true, "", &["Iron Rune", "Soul Core of Tacati", "Flesh Catalyst", "Uncut Spirit Gem"]),
         ("stack-2c", true, "", &["Headhunter", "Liquid Paranoia", "Simulacrum", "Exalted Orb"]),
         ("stack-2-craft", true, "Boots", &["Essence of Hysteria", "Iron Rune"]),
+        ("other-1a", false, "", &["Watcher's Eye", "Strand Map", "Craicic Vassal", "Vaal Regalia"]),
+        ("other-2a", true, "", &["Megalomaniac", "Mageblood", "Heavy Belt", "Vile Robe"]),
     ] {
         let shop = if poe2 { two.clone() } else { one.clone() };
         let kept = kept.clone();
