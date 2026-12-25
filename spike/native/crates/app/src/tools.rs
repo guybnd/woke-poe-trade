@@ -817,6 +817,8 @@ impl Tools {
         self.stand_own(&w.browser);
         // At rest it was told that nothing on it is.
         if self.seen && !self.own.0.is_empty() {
+            // The overlay opened with a site in it: its place takes clicks from here on, not after `stand_by`'s wait.
+            if first && self.resting && self.keep.waits() && self.trying.is_none() { return self.stand_up() }
             sites_seen(&w.browser, true);
             self.on_top(first)
         }
@@ -903,16 +905,20 @@ impl Tools {
             }).detach();
             return
         }
+        if !self.own.0.is_empty() { return self.stand_up() }
         cx.spawn(async move |this, cx| {
             // After the overlay's own first picture.
             cx.background_executor().timer(Duration::from_millis(100)).await;
-            let _ = this.update(cx, |this, _| if this.resting && this.seen && this.rests == nap && let Some(w) = &this.window {
-                w.browser.unseen(true, true);
-                w.browser.show(true);
-                if !this.own.0.is_empty() { sites_seen(&w.browser, true) }
-                this.on_top(true)
-            });
+            let _ = this.update(cx, |this, _| if this.resting && this.seen && this.rests == nap && this.own.0.is_empty() { this.stand_up() });
         }).detach();
+    }
+    /// Its window at rest, on screen under an open overlay's mouse: nothing of the page, and the sites of native windows.
+    fn stand_up(&self) {
+        let Some(w) = &self.window else { return };
+        w.browser.unseen(true, true);
+        w.browser.show(true);
+        if !self.own.0.is_empty() { sites_seen(&w.browser, true) }
+        self.on_top(true)
     }
     /// Something was clicked on a dock card that the page wrote.
     pub fn to_dock(&self, what: &Value) {
