@@ -229,10 +229,12 @@ mod tests {
         assert_eq!(granted("25% chance to Trigger Level 10 Summon Raging Spirit on Kill", false).unwrap().of, "Summon Raging Spirit");
         assert_eq!(granted("Trigger Decompose every 1.2 metres travelled", true).unwrap().of, "Decompose");
         assert_eq!(granted("Skills Socketed in your Boots are Supported by level 20 Trap", false).unwrap().of, "Trap Support");
-        // Skills that no gem has, and one whose name only a support has.
+        // Skills that no gem has.
         assert_eq!(granted("Triggers Level 20 Death Walk when Equipped", false).map(|g| (g.of, g.triggered)), Some(("Death Walk".into(), true)));
         assert_eq!(granted("Grants Summon Harbinger of Time Skill", false).map(|g| (g.of, g.level)), Some(("Summon Harbinger of Time".into(), None)));
         assert_eq!(granted("Trigger Curtain Call when your Marks Activate", true).unwrap().of, "Curtain Call");
-        assert!(granted("Grants 44 Life per Enemy Hit", false).is_none() && granted("Triggers Crater on Slam", true).is_none());
+        assert!(granted("Grants 44 Life per Enemy Hit", false).is_none());
+        // A support has this name too.
+        assert_eq!(granted("Grants Skill: Level (1-20) Unleash", true).map(|g| g.level), Some(Some((1, 20))));
     }
 }

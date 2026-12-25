@@ -140,7 +140,7 @@ pub(crate) fn layer(poe2: bool, over: bool) -> AnyElement {
         let mut e = if let Say::Skill(s) = &*say {
             let view = match skill { Some(v) => v, None => super::here::skill_view(s, w, cx)? };
             OPEN.with_borrow_mut(|o| if let Some(o) = o { o.skill = Some(view.clone()) });
-            let hint = Look::new(poe2, "").shell(0.).w_full().mt(px(-1.)).py(px(3.)).items_center().body(XS).text_color(DIM).child("Alt + click: keep open");
+            let hint = Look::new(poe2, "").shell(0.).w_auto().self_stretch().mt(px(-1.)).py(px(3.)).items_center().body(XS).text_color(DIM).child("Alt + click: keep open");
             div().relative().flex().flex_col().child(view).child(hint).children(woke_ui::places::spot(|| "word-card")).into_any_element()
         } else { card(&say, poe2, false, w) };
         let size = e.layout_as_root(AvailableSpace::min_size(), w, cx);

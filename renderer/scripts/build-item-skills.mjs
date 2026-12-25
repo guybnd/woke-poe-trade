@@ -428,7 +428,7 @@ async function buildPoe2 (openGame, statText) {
       if (!built[gem]) { notes.noLevels.push(name); continue }
       // The shared level requirements stay in gem-levels.json's head.
       const { requires, ...row } = built[gem]
-      levels[name] = requires && JSON.stringify(requires) !== JSON.stringify(old.requires) ? { ...row, requires } : row
+      levels[name] = positive(requires && JSON.stringify(requires) !== JSON.stringify(old.requires) ? { ...row, requires } : row)
     }
   }
   write('poe2/item-skills.json', { gems: sorted(gems), levels: sorted(levels) }, notes, game.version)
