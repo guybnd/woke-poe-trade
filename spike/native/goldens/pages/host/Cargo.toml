@@ -4,7 +4,11 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
+[features]
+heap = ["dep:backtrace"]
+
 [dependencies]
+backtrace = { version = "0.3", optional = true }
 woke-background = { path = "../background" }
 woke-net = { path = "../net" }
 woke-pages = { path = "../pages" }

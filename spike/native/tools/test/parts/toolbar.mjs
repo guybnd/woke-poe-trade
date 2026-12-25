@@ -8,7 +8,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part as played, start as starts } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
-import { gameFolder, mine, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
+import { gameFolder, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
 import { chartOnScreen, LAYOUT, leaveReads, POINT, readerOn, tellPage } from './net-worth.mjs'
 
 const show = v => JSON.stringify(v)
@@ -65,7 +65,7 @@ async function card (p, id) {
   return b && p.place('dock', `card ${id}`)
 }
 /** What could stand over the icons, for the message. */
-const inTheWay = async p => (p.asked ? `Open: ${(await p.tools())?.join(', ') || 'no tool'}. ` : '') + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
+const inTheWay = async p => `Under the mouse: ${await p.act('under')}. ` + (p.asked ? `Open: ${(await p.tools())?.join(', ') || 'no tool'}. ` : '') + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
 export async function mustCard (p, id) {
   await needIcon(p, id)
   const from = icon(p, id), b = await card(p, id)
@@ -172,6 +172,19 @@ const play = [
     await sleep(700)
     finds.check('with the mouse left on it the card is there after the overlay opened', await p.wait(() => p.place('dock', 'card whats-new'), 2500), await inTheWay(p))
     await p.keep('left-on-it')
+
+    // The overlay asks for the mouse again a moment after it opened. A card a real move has opened by then hears none of it.
+    await p.overlay(false)
+    await away(p)
+    await p.overlay(true)
+    await over(p, await needIcon(p, 'whats-new'))
+    let there = false, blinked = 0
+    for (const until = Date.now() + 2500; Date.now() < until; await sleep(20)) {
+      const now = !!p.place('dock', 'card whats-new')
+      if (there && !now) blinked++
+      there = now
+    }
+    finds.check('a card opened by a move right after the overlay stays open', there && !blinked, there ? `it went ${blinked} times` : await inTheWay(p))
     await p.overlay(false)
     await away(p)
   }, { covers: [] }),
@@ -310,7 +323,7 @@ const play = [
 // ---- the cards the tools' page draws ----
 
 const cards = [
-  part('dock-cards', 150, "The whole Campaign card with Step done and its buttons; a right click on an item's name and Copy; Log a kill opens its form.", "Step done, the character switch and the gems are only looked for and in the picture: they aren't pressed.", async (p, finds, game, ctx, s) => {
+  part('dock-cards', 150, "The whole Campaign card with Step done and its buttons; a right click on an item's name and Copy; Log a kill opens its form.", "Step done is pressed in campaign-guide. The character switch and the gems are only in the picture.", async (p, finds, game, ctx, s) => {
     game.enter('start'); await sleep(700); game.enter('next')
     await needIcon(p, 'campaign', 15000)
     await p.overlay(true)
@@ -318,8 +331,7 @@ const cards = [
     await p.click(middle(icon(p, 'campaign')))
     await sleep(600)
     finds.check('a click holds the Campaign card', await p.wait(() => p.place('dock', 'card campaign'), 3000))
-    const has = what => p.js(`!!document.querySelector('[data-native-card="campaign"] ${what}')`)
-    finds.check('it has Step done', await p.wait(() => has('button[aria-label="Step done"]'), 3000), await p.js(`document.querySelector('[data-native-card="campaign"]')?.textContent.trim().replace(/\\s+/g, ' ').slice(-200) ?? 'no card'`))
+    finds.check('it has Step done', await p.wait(() => at(p, 'on', p.place('dock', 'card campaign') ?? [0, 0, 0, 0]), 3000), names(p))
     await p.keep('campaign-whole')
     await p.key('Escape'); await p.overlay(false)
     await away(p)
@@ -671,13 +683,21 @@ const bar = [
       await press(q, 'Reset toolbar position and size')
     }
   }),
-  part('filter-dock-icon/rebuild', 200, "With the saved filter's prices of another league, the Loot filter icon's card says so, and its Rebuild writes the filter with this one's.", '', async (p, finds, game, ctx, s) => {
+  part('filter-dock-icon/rebuild', 200, "With the saved filter's prices of another league, and none yet for this one, the Loot filter icon's card says so, and its Rebuild writes the filter for this one.", "Prices of this league would go into the file by themselves. A file changed by hand waits for Save instead: a_file_changed_outside_stays_until_you_save.", async (p, finds, game, ctx, s) => {
     const file = await savedFilter(p, ctx, s), kept = path.join(s.kept, 'loot', `poe${ctx.game}`, 'settings.json')
     const league = () => { try { return JSON.parse(fs.readFileSync(kept, 'utf8')).savedPricesLeague ?? '' } catch { return '' } }
     const now = await p.wait(league, 5000, 200)
     if (!now) throw new NotReached('the first save had no prices of a league')
-    // Changed by hand too, so the new prices wait for a click and don't go in by themselves.
-    const q = await ctx.again({ before: () => { fs.writeFileSync(kept, JSON.stringify({ ...JSON.parse(fs.readFileSync(kept, 'utf8')), savedPricesLeague: 'Another league' })); mine(s.kept, ctx.game) } })
+    // Another league began: poe.ninja has nothing of it yet.
+    const q = await ctx.again({
+      saved: web => {
+        for (const d of ['http', 'native', 'poe2-trade2', 'ninja-history']) fs.cpSync(path.join(ctx.repo, 'testing/fixtures', d), path.join(web, d), { recursive: true })
+        for (const f of fs.readdirSync(path.join(web, 'http'))) if (/poe\.ninja/.test(f)) fs.rmSync(path.join(web, 'http', f), { recursive: true })
+        fs.rmSync(path.join(web, 'native/overviews.json'), { force: true })
+      },
+      before: () => fs.writeFileSync(kept, JSON.stringify({ ...JSON.parse(fs.readFileSync(kept, 'utf8')), savedPricesLeague: 'Another league' }))
+    })
+    const wrote = fs.statSync(file).mtimeMs
     game.enter('map')
     await q.overlay(true)
     await needIcon(q, 'loot-filter', 20000)
@@ -686,10 +706,10 @@ const bar = [
     if (!finds.check('the card has Rebuild', await q.wait(() => at(q, 'rebuild', q.place('dock', 'card loot-filter') ?? c), 45000), names(q))) return
     await q.keep('rebuild')
     await q.filters(gameFolder(s.kept, ctx.game))
-    finds.check('nothing is written before it', !whole(file) && league() === 'Another league', league())
+    finds.check('nothing is written before it', fs.statSync(file).mtimeMs === wrote && league() === 'Another league', league())
     await press(q, 'rebuild', c)
-    finds.check('it writes the filter', await q.wait(() => whole(file), 30000, 200))
-    finds.check("with this league's prices", await q.wait(() => league() === now, 5000, 200), `${now}, now ${league()}`)
+    finds.check('it writes the filter', await q.wait(() => fs.statSync(file).mtimeMs > wrote && whole(file), 30000, 200))
+    finds.check('for this league', await q.wait(() => league() === now, 5000, 200), `${now}, now ${league()}`)
     await mustCard(q, 'loot-filter')
     finds.check('and is no longer offered', await q.wait(() => !at(q, 'rebuild', q.place('dock', 'card loot-filter')), 5000))
   }, { covers: [] }),

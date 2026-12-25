@@ -1582,7 +1582,10 @@
   "native-scan-results.spec.ts": [],
   "native-settings.spec.ts": [],
   "native-setup.spec.ts": [],
+  "native-play-keys.spec.ts": [],
   "native-sites.spec.ts": [],
+  "native-tool-names.spec.ts": [],
+  "native-window-place.spec.ts": [],
   "native-windows-parts.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
