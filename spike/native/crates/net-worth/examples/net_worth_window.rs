@@ -132,6 +132,14 @@ impl Play {
         let site = Site::default();
         site.up.lock().unwrap().extend(UP.map(|(id, who, name, c, days)| (id, who, name, c, now_ms() - days * DAY - 3 * HOUR)));
         asks(&app, &site);
+        // Every tool's calls to the trade site, as the background tells them.
+        let count = |s: u32, f: u32| json!({ "searches": s, "fetches": f });
+        let at = now_ms();
+        app.says.lock().unwrap().insert("trade-allowance".into(), json!({ "at": at, "fetch": { "readAt": at - 4000, "blockedUntil": null, "fullest": { "hits": 21, "max": 50, "period": 60 } }, "search": { "readAt": at - 4000, "blockedUntil": null, "fullest": { "hits": 16, "max": 20, "period": 60 } },
+            "usage": [{ "period": 60, "byTool": { "price-check": count(6, 9), "stash-sync": if poe2 { count(9, 12) } else { count(0, 0) }, "other": count(1, 0) },
+                "byType": if poe2 { json!([{ "tool": "stash-sync", "key": "gem", "searches": 7, "fetches": 9 }, { "tool": "price-check", "key": "Rare belts", "searches": 6, "fetches": 9 }]) } else { json!([{ "tool": "price-check", "key": "Rare belts", "searches": 6, "fetches": 9 }]) } }] }));
+        app.says.lock().unwrap().insert("poe2-sync-exclusions".into(), json!({ "excluded": ["card"], "options": [{ "key": "gem", "label": "Skill gems" }, { "key": "card", "label": "Divination cards" }] }));
+        app.says.lock().unwrap().insert("poe2-stash-sync-pause".into(), json!({ "pausedUntil": null }));
         let (all, h) = begin(&app, game, LEAGUE);
         let r = Run::new(out.into(), tag, poe2, (1280., 1500.), vec![entry], { let h = h.clone(); move |a| a.add(move |at, w, cx| NetWorthWindow::new(at, h.clone(), None, w, cx)) });
         Play { h, r, app, all, by, id: 0 }
@@ -208,6 +216,33 @@ impl Play {
     fn until(&mut self, what: &str, f: impl Fn(&State) -> bool) { let _ = until(what, &self.h, f); self.r.settle() }
 }
 /// The app's own, but for the menu: what is in it needs the app's prices.
+/// The trade allowance at the foot: its card, and in PoE 2 leaving a kind out, taking that back and the pause.
+fn meter(p: &mut Play, poe2: bool) {
+    p.r.later(Duration::from_millis(400));
+    p.r.wait("allowance-search");
+    let on = p.r.at("allowance-search").center();
+    p.r.hover(on);
+    p.r.wait("allowance-card");
+    p.r.shot("allowance");
+    if !poe2 { assert!(!p.r.any("exclude-") && !p.r.any("pause-")); return p.r.hover(gpui::point(gpui::px(2.), gpui::px(2.))) }
+    p.r.click("exclude-gem");
+    p.r.settle();
+    p.r.wait("note-undo");
+    let asked = |p: &Play, op: &str| p.app.asked.lock().unwrap().iter().filter(|a| a.0 == op && a.1 != json!({})).map(|a| a.1.clone()).collect::<Vec<_>>();
+    assert_eq!(asked(p, "poe2-sync-exclusions"), [json!({ "category": "gem", "excluded": true })]);
+    p.r.shot("allowance-left-out");
+    p.r.click("note-undo");
+    p.r.settle();
+    assert_eq!(asked(p, "poe2-sync-exclusions")[1..], [json!({ "category": "gem", "excluded": false })]);
+    let on = p.r.at("allowance-search").center();
+    p.r.hover(on);
+    p.r.wait("allowance-card");
+    let pause = if p.r.any("pause-tip") { "pause-tip" } else { "pause-sync" };
+    p.r.click(pause);
+    p.r.settle();
+    assert_eq!(asked(p, "poe2-stash-sync-pause"), [json!({ "minutes": 60 })]);
+    p.r.hover(gpui::point(gpui::px(2.), gpui::px(2.)));
+}
 struct Items(woke_panel::Names);
 impl woke_ui::parts::item::Items for Items {
     fn picture(&self, of: &Named) -> Option<String> { self.0.picture(of) }
@@ -395,6 +430,7 @@ pub fn main() {
         p.until("the listings", |s| s.rows.len() == 4);
         p.set("view", "holdings".into());
         p.r.shot("holdings");
+        meter(&mut p, false);
         p.set("detailsOpen", false.into());
         p.r.shot("folded");
         for tab in ["sales", "listed", "runs"] { p.set("view", tab.into()); p.r.shot(tab) }
@@ -417,6 +453,7 @@ pub fn main() {
         p.until("the rows", |s| s.two.is_some() && s.sync_on == Some(true));
         p.r.settle();
         for tab in ["stash", "sales", "listed"] { p.set("poe2View", tab.into()); p.r.shot(tab) }
+        meter(&mut p, true);
         icon(&out, Game::Poe2, &mut p);
         std::mem::forget(p);
     }

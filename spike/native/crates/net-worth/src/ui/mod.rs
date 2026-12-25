@@ -1,6 +1,7 @@
 //! The Net worth window, in both games: what you hold, your sales, what is
 //! listed and, in PoE 1, your runs. It draws the feature's `State` and says
 //! what you do as a `Do`; only what you filter, sort and fold open is its own.
+mod allowance;
 mod bits;
 mod details;
 mod dock;
@@ -83,6 +84,7 @@ pub struct NetWorthWindow {
     second: Option<Task<()>>,
     /// The edge you drag, and how the window is cut meanwhile.
     held: Option<Grab>,
+    meter: woke_allowance::Meter,
     draft: Option<Layout>,
 }
 impl EventEmitter<Say> for NetWorthWindow {}
@@ -93,12 +95,13 @@ impl NetWorthWindow {
         let mut rings = feature.watch();
         cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| { this.hear(cx); cx.notify() }).is_err() { break } }).detach();
         if let Some(n) = &nights { woke_window::follow(n, cx) }
-        NetWorthWindow { at, feature, nights, focus: cx.focus_handle(), seen: false, told: 0, clock: None, edit: None, hold: hold::Hold::new(w, cx), sold: sold::SoldList::new(w, cx), up: up::Up::new(w, cx), picks: picks::Picks::new(w, cx), runs: runs::RunList::new(w, cx), two: two::Two::default(), second: None, held: None, draft: None }
+        NetWorthWindow { at, feature, nights, focus: cx.focus_handle(), seen: false, told: 0, clock: None, edit: None, hold: hold::Hold::new(w, cx), sold: sold::SoldList::new(w, cx), up: up::Up::new(w, cx), picks: picks::Picks::new(w, cx), runs: runs::RunList::new(w, cx), two: two::Two::default(), second: None, held: None, meter: Default::default(), draft: None }
     }
     /// What there is to show, unless you have just gone to the other game.
     fn state(&self) -> Option<Arc<State>> { self.feature.state().filter(|s| s.poe2 == self.at.poe2) }
     fn hear(&mut self, cx: &mut Context<Self>) {
         let Some(s) = self.state() else { return };
+        if let Some(site) = &s.site { self.meter.ask_with(site.ask.clone()) }
         // What you dragged is saved: from here on it's the settings'.
         if self.held.is_none() { self.draft = None }
         self.hold.heard(&s);
@@ -344,7 +347,8 @@ impl Render for NetWorthWindow {
         let v = View::of(&ui.s);
         let head = self.tabs(&ui, v, w, cx);
         let banner = self.banner(&ui.s, v);
-        let page = self.page(&ui, v, w, cx);
+        let mut page = self.page(&ui, v, w, cx);
+        if ui.poe2 && !ui.s.league.is_empty() { let at = if page.len() > 1 { page.len() - 1 } else { page.len() }; page.insert(at, allowance::draw(self, w, cx)) }
         root.children(head).children(banner).children(page).children(two::turn_on(&ui, &ui.s)).children(follow(&ui, self.held))
     }
 }
