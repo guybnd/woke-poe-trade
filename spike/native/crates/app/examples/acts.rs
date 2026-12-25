@@ -1219,9 +1219,10 @@ fn refused(t: &mut Try, other: HWND) {
 }
 
 /// The middle of the check's name, from its last "overlay where".
-fn on_check(all: &[String]) -> Option<(i32, i32)> {
+fn on_check(all: &[String]) -> Option<(i32, i32)> { on_part(all, "name") }
+fn on_part(all: &[String], part: &str) -> Option<(i32, i32)> {
     let v: serde_json::Value = all.iter().rev().find_map(|l| serde_json::from_str(l.strip_prefix("overlay where ")?).ok())?;
-    let at = v["areas"].as_array()?.iter().find(|a| a[0] == "name")?[1].as_array()?.iter().filter_map(|n| n.as_f64()).collect::<Vec<_>>();
+    let at = v["areas"].as_array()?.iter().find(|a| a[0] == part)?[1].as_array()?.iter().filter_map(|n| n.as_f64()).collect::<Vec<_>>();
     (at.len() == 4).then(|| ((at[0] + at[2] / 2.) as i32, (at[1] + at[3] / 2.) as i32))
 }
 fn state(t: &mut Try) -> String { said(); t.tell("state"); said().into_iter().find(|l| l.contains("did state: ")).unwrap_or("no word from the app".into()) }
@@ -1396,6 +1397,115 @@ fn quick_tap(t: &mut Try, other: HWND, item: &std::path::Path) {
     t.say("each of those checks had the keyboard", had == all, format!("{had} of {all} had the keyboard"));
 }
 
+/// Ctrl held and D pressed twice: one check, and never a plain D for the game or the overlay.
+fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
+    let items: Vec<String> = files.iter().take(2).map(|f| std::fs::read_to_string(f).unwrap()).collect();
+    let d = letter('D');
+    // Which of the two the check shows, by its last words.
+    let shows = |s: &[String]| -> Option<usize> {
+        let v: serde_json::Value = s.iter().rev().filter_map(|l| serde_json::from_str::<serde_json::Value>(l.strip_prefix("overlay where ")?).ok()).find(|v| v["areas"].as_array().is_some_and(|a| a.iter().any(|a| a[0] == "name")))?;
+        let words: Vec<&str> = v["words"].as_array()?.iter().filter_map(|w| w[0].as_str()).collect();
+        // By its name or base, else by what it is ("Body Armour"), where the two differ in that.
+        let class = |i: &String| i.lines().next().and_then(|l| l.strip_prefix("Item Class: ")).unwrap_or("").trim().trim_end_matches('s').to_string();
+        items.iter().position(|i| i.lines().skip(2).take(2).any(|l| !l.starts_with("--") && words.contains(&l.trim())))
+            .or_else(|| items.iter().position(|i| class(&items[0]) != class(&items[1]) && words.contains(&class(i).as_str())))
+    };
+    t.tell("restore on");
+    let opened = |t: &mut Try, s: &mut Vec<String>| { let from = Instant::now(); while from.elapsed() < Duration::from_millis(1500) && !(s.iter().any(|l| l.starts_with("check: copied")) && on_check(s).is_some()) { s.extend(said()); wait(10) } wait(200); s.extend(said()); t.ours() };
+    // (Wine lets go of every held key as the mouse moves, so it stays put there.)
+    let shut = |t: &mut Try| { combo(&[VK_ESCAPE]); let back = back_in(t, 1500); wait(300); back.is_some() };
+    for (what, moves, pinned) in [("on one item", false, false), ("the mouse on another item for the second", true, false), ("with another check pinned", false, true)] {
+        for lag in [15u64, 60] {
+            for gap in [20u64, 80, 400] {
+                t.fresh();
+                LAG.store(0, Ordering::Relaxed);
+                let mut pin = None;
+                if pinned {
+                    *ITEM.lock().unwrap() = items[1].clone();
+                    combo(&[VK_CONTROL, d]);
+                    let mut s = vec![];
+                    opened(t, &mut s);
+                    pin = on_part(&s, "pin");
+                    if let Some(at) = pin { go(at); click(); }
+                    shut(t);
+                    let s = state(t);
+                    if !(s.contains("pinned=true") && t.playing()) { t.say(&format!("Ctrl held and D twice, {what}: a check is pinned, with the game in front"), false, format!("{s}, in front {}", who())); continue }
+                    go((900, 700));
+                }
+                put_text(t.game, "MINE");
+                got();
+                said();
+                *ITEM.lock().unwrap() = items[0].clone();
+                LAG.store(lag, Ordering::Relaxed);
+                let from = Instant::now();
+                let until = |ms: u64| while from.elapsed() < Duration::from_millis(ms) { std::hint::spin_loop() };
+                keys(&[(VK_CONTROL, true), (d, true)]);
+                until(gap / 2);
+                keys(&[(d, false)]);
+                if moves { until(gap * 3 / 4); if std::env::var_os("WOKE_WINE").is_none() { mouse(MOUSEEVENTF_MOVE, 40, 0, 0) } *ITEM.lock().unwrap() = items[1].clone() }
+                until(gap);
+                keys(&[(d, true)]);
+                until(gap + 15);
+                keys(&[(d, false)]);
+                let mut s = vec![];
+                let ours = opened(t, &mut s);
+                wait(500);
+                s.extend(said());
+                keys(&[(VK_CONTROL, false)]);
+                wait(200);
+                s.extend(said());
+                let g = got();
+                let (checks, copies) = (s.iter().filter(|l| l.starts_with("check: copied")).count(), g.iter().filter(|k| *k == "+C").count());
+                let (plain, item, up) = (g.iter().filter(|k| k.ends_with('D') && !k.starts_with('-')).count(), shows(&s), overlay_shows(t.pid));
+                // Without the keyboard the hotkeys are on, and the second one checks once more, as today.
+                let kept = s.iter().any(|l| l.contains("open without the keyboard"));
+                let search = on_part(&s, "search-box").is_some();
+                // Off again by the same click on its pin.
+                if pinned && ours && let Some(at) = on_part(&s, "pin").or(pin) { go(at); click(); }
+                let back = shut(t);
+                let (g2, s2, free, clip) = (got(), state(t), t.free(&BTreeSet::from([VK_ESCAPE.0])), text(t.game));
+                // One in the moment between the copy and the check on screen takes the first one's place: the newest press counts.
+                let newer = copies == 2 && gap > lag && gap < lag + 40 && item == Some(if moves { 1 } else { 0 });
+                let right = (checks == 1 || (kept || newer) && checks == 2) && plain == 0 && up && !search && back && all_shut(&s2) && s2.contains("pinned=false") && free.is_ok() && clip == "MINE" && item.is_some() && (moves || item == Some(0));
+                t.say(&format!("Ctrl held and D twice, {gap} ms apart, {what}, copied after {lag} ms: one check, no plain D, nothing typed, and the clipboard is put back"), right,
+                    format!("{checks} checks, {copies} copies, plain D in the game: {plain}, it shows the item of press {:?}, the keyboard: {ours}, on screen: {up}, search open: {search}, shut: {back}, {s2}, {free:?}, clipboard {:?}, game {g:?} then {g2:?}", item.map(|i| i + 1), clip.lines().next().unwrap_or("")));
+                if !right { combo(&RESCUE); back_in(t, 1500); wait(200) }
+            }
+        }
+    }
+    LAG.store(0, Ordering::Relaxed);
+    // Refused the front: the hotkeys are on there, and Ctrl was let go for the overlay.
+    t.fresh();
+    put_text(t.game, "MINE");
+    t.tell("refuse on");
+    *ITEM.lock().unwrap() = items[0].clone();
+    got();
+    keys(&[(VK_CONTROL, true), (d, true)]);
+    wait(20);
+    keys(&[(d, false)]);
+    wait(600);
+    *ITEM.lock().unwrap() = items[1].clone();
+    keys(&[(d, true)]);
+    wait(20);
+    keys(&[(d, false)]);
+    wait(900);
+    keys(&[(VK_CONTROL, false)]);
+    wait(100);
+    let (g, s) = (got(), said());
+    let (checks, plain, item) = (s.iter().filter(|l| l.starts_with("check: copied")).count(), g.iter().filter(|k| k.ends_with('D') && !k.starts_with('-')).count(), shows(&s));
+    t.say("Ctrl held and D twice, where the check has no keyboard: the second one checks the item under the mouse, and the game gets no plain D", checks == 2 && plain == 0 && item == Some(1), format!("{checks} checks, plain D in the game: {plain}, it shows the item of press {:?}, game {g:?}", item.map(|i| i + 1)));
+    // Let go, D is the game's again.
+    combo(&[d]);
+    let g = got();
+    t.say("and with Ctrl let go D is the game's again, over the check too", line(&g) == "D" && t.playing(), format!("game {g:?}"));
+    combo(&[VK_ESCAPE]);
+    wait(300);
+    t.tell("refuse off");
+    let (s, clip) = (state(t), text(t.game));
+    t.say("and Escape shuts it, with the clipboard put back", all_shut(&s) && clip == "MINE", format!("{s}, clipboard {:?}", clip.lines().next().unwrap_or("")));
+    ITEM.lock().unwrap().clear();
+    t.stuck("the check key pressed twice");
+}
 /// A check opens while the player holds something. Windows may give the overlay the front the ordinary way, or joined to
 /// the game and the overlay (platform/shared.rs), which share their keys and the mouse for that moment: both must end the same.
 fn held_as_it_opens(t: &mut Try, item: &std::path::Path) {
@@ -1807,6 +1917,9 @@ fn profile(poe2: bool, files: bool) -> std::path::PathBuf {
     } else { &mut c };
     at["clientLog"] = log.to_str().unwrap().into();
     at["gameConfig"] = config.to_str().unwrap().into();
+    // Its icon is over the game all along, and "nothing of ours shows" couldn't be told.
+    if !c["woke"].is_object() { c["woke"] = serde_json::json!({}) }
+    c["woke"]["dock"] = serde_json::json!({ "x": 50, "y": 92, "centred": true, "vertical": false, "peeks": true, "noPeek": [], "hidden": ["net-worth"], "dismissed": {} });
     std::fs::write(dir.join("apt-data/config.json"), c.to_string()).unwrap();
     dir
 }
@@ -1983,7 +2096,7 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 22] = [
+const PARTS: [(&str, Part); 23] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -2000,6 +2113,7 @@ const PARTS: [(&str, Part); 22] = [
     ("hung-play", |t, other, files| hung_play(t, other, &files[0])),
     ("hung-game", |t, other, files| hung_others(t, other, &files[0])),
     ("quick-tap", |t, other, files| quick_tap(t, other, &files[0])),
+    ("check-key-twice", |t, _, files| check_key_twice(t, files)),
     ("held-as-it-opens", |t, _, files| held_as_it_opens(t, &files[0])),
     ("fast-keys", |t, _, files| fast_keys(t, &files[0])),
     ("same-name", |t, _, _| same_name(t)),
