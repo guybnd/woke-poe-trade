@@ -35,6 +35,9 @@ const POE2_NOW: f64 = 1_796_666_400_000.; // 2026-12-07 18:00 UTC
 /// As testing/e2e/merc-warrant.spec.ts writes one: the parser's format, not a copy from the game.
 const WARRANT: &str = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\n--------\nDetermination\n--------\nDash";
 
+/// Long lines and one of two rows. Written by hand in the game's format, not a copy from it.
+const FORMATION: &str = "Item Class: Body Armours\nRarity: Unique\nThe Fallen Formation\nLamellar Mail\n--------\nQuality: +23% (augmented)\nArmour: 577 (augmented)\nEvasion Rating: 522 (augmented)\n--------\nRequires: Level 65, 48 Str, 48 Dex\n--------\nSockets: S S\n--------\nItem Level: 68\n--------\nGrants Skill: Level 20 Enduring Legacy\n--------\n{ Implicit Modifier }\n18(15-20)% increased Cooldown Recovery Rate\n--------\n{ Unique Modifier — Defences }\n104(90-125)% increased Armour and Evasion\n{ Unique Modifier }\n+60 to Spirit\n{ Unique Modifier — Attribute }\n+20(10-20) to Strength and Dexterity\n{ Unique Modifier — Life }\n8.7(8-12) Life Regeneration per second\n{ Unique Modifier — Damage, Attack }\nAllies in your Presence gain added Attack Damage equal\nto 12(10-15)% of your main hand Weapon's damage\n--------\nCorrupted";
+
 #[derive(Clone)]
 struct StillClock(f64, Arc<AtomicU64>);
 impl Clock for StillClock {
@@ -47,7 +50,7 @@ impl Clock for StillClock {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Site { Offers, Empty, Busy, Slow, SideFails, Saved, Valdo, /** Trade searches find listings. */ Listed, /** The same, with half the allowance used. */ Half, /** Then refused. */ Locked, /** Shop listings, most with a travel pass. */ Doors, /** The same for one not signed in: none has a pass. */ SignedOut, /** Beasts, a few with the Blood Altar's keep mod. */ Beasts }
+enum Site { Offers, Empty, Busy, Slow, SideFails, Saved, Valdo, /** Trade searches find listings. */ Listed, /** The same, most corrupted, one twice, with two rune sockets. */ Runes, /** The same, with half the allowance used. */ Half, /** Then refused. */ Locked, /** Shop listings, most with a travel pass. */ Doors, /** The same for one not signed in: none has a pass. */ SignedOut, /** Beasts, a few with the Blood Altar's keep mod. */ Beasts }
 
 fn iso(ts: f64) -> String {
     let s = (ts / 1000.) as i64;
@@ -172,15 +175,18 @@ impl Saved {
         if doors && let Some(ids) = path.split("/fetch/").nth(1) {
             return Some(json!({ "result": ids.split('?').next()?.split(',').map(|id| self.listing(id)).collect::<Vec<_>>() }).to_string().into_bytes());
         }
-        let listed = matches!(self.site, Site::Listed | Site::Half | Site::Locked);
+        let listed = matches!(self.site, Site::Listed | Site::Runes | Site::Half | Site::Locked);
         if listed && has("/search/") { return Some(json!({ "id": "S", "total": 1234, "result": (0..12).map(|i| format!("row{i}")).collect::<Vec<_>>() }).to_string().into_bytes()) }
         if listed && has("/fetch/") {
             // price, coin, hours ago
             let rows = [(1.5, "divine", 0.2), (310., "chaos", 3.), (2., "divine", 30.), (355.5, "chaos", 200.), (2.25, "divine", 5.), (7., "exalted", 1.), (3., "divine", 60.), (3., "divine", 400.)];
+            let runes = self.site == Site::Runes;
             let made = |(i, (amount, coin, hours)): (usize, &(f64, &str, f64))| json!({ "id": format!("row{i}"), "listing": {
                 "method": "psapi", "indexed": iso(self.now - hours * 3_600_000.), "whisper": format!("@Seller{i} Hi"), "account": { "name": format!("seller{i}#1234"), "lastCharacterName": format!("Seller{i}"), "online": {} },
                 "price": { "type": "~price", "amount": amount, "currency": coin },
-            }, "item": { "name": "Doom Shell", "typeLine": "Astral Plate", "baseType": "Astral Plate", "frameType": 2, "ilvl": 80 + i, "identified": true, "explicitMods": [format!("+{} to maximum Life", 90 + i)] } });
+            }, "item": { "name": "Doom Shell", "typeLine": "Astral Plate", "baseType": "Astral Plate", "frameType": 2, "ilvl": 80 + i, "identified": true, "explicitMods": [format!("+{} to maximum Life", 90 + i)],
+                "corrupted": runes && i != 3, "doubleCorrupted": runes && i == 5, "sockets": if runes { json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }]) } else { json!([]) },
+                "socketedItems": if runes && i % 2 == 0 { json!([{ "socket": 0, "baseType": "Body Rune" }]) } else { json!([]) } } });
             return Some(json!({ "result": rows.iter().enumerate().map(made).collect::<Vec<_>>() }).to_string().into_bytes());
         }
         if let Some(body) = &req.body {
@@ -776,6 +782,12 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     let magic = "Item Class: Belts\r\nRarity: Magic\r\nStout Something of Nowhere\r\n--------\r\nItem Level: 80\r\n--------\r\n+20 to maximum Life\r\n";
     let shaped = "Item Class: Amulets\r\nRarity: Unique\r\nOnyx Amulet\r\n--------\r\nRequirements:\r\nLevel: 20\r\n--------\r\nItem Level: 85\r\n--------\r\n+12 to all Attributes (implicit)\r\n--------\r\nUnidentified\r\n";
     let framed: Vec<Framed> = vec![
+        // Lines nobody picked: each on one row while the row has room for it.
+        ("lines-poe2", true, FORMATION.into(), Site::Runes, "Forbidden Rites", &["click=Strength and Dexterity", "search"]),
+        ("lines-poe2-all", true, FORMATION.into(), Site::Runes, "Forbidden Rites", &["click=Strength and Dexterity", "click=Spirit", "click=Life Regen", "click=Armour and", "search"]),
+        ("lines-catalysed", false, one.item("unique-belt-catalysed"), Site::Listed, "Covens", &["search"]), ("lines-eldritch", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["search"]),
+        ("lines-cluster", false, one.item("rare-cluster-large"), Site::Listed, "Covens", &["search"]), ("lines-watchers-eye", false, one.item("unique-watchers-eye"), Site::Listed, "Covens", &["search"]),
+        ("lines-map", false, one.item("map-rare-t16-deadly"), Site::Listed, "Covens", &[]), ("lines-waystone", true, read("poe2/RareWaystoneT15Corrupted"), Site::Listed, "Forbidden Rites", &[]),
         ("frame-wide", false, armour.clone(), Site::Listed, "Covens", &["wide", "search", "craft"]), ("frame-wide-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["wide", "search", "craft"]),
         ("frame-seller", false, armour.clone(), Site::Listed, "Covens", &["search"]), ("frame-seller-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["search"]),
         ("frame-short", false, own("Orb of Annulment", "14/20"), Site::Offers, "Covens", &["moved"]),
