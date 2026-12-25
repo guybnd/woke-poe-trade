@@ -109,6 +109,8 @@ impl Overlay {
             Told::Away(id) => { self.settings.borrow_mut().set_open(id, false); self.windows_changed(cx) }
             Told::Settings(id) => self.settings_at(serde_json::json!({ "widget": id }), cx),
             Told::ToGame => self.leave(cx),
+            Told::Noted => self.play.icons.update(cx, |p, cx| p.end_foot(cx)),
+            Told::Notes => for n in self.windows.update(cx, |w, _| w.notes_left()) { self.note_left(n, cx) },
         }
     }
     /// Their entries in the settings are others.

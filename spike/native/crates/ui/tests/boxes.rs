@@ -6,11 +6,11 @@ use woke_ui::parts::entry::{lines_box, text_box, whole_box};
 use woke_ui::parts::hotkey::{Rules, hotkey};
 use woke_ui::parts::{On, on};
 
-struct Page { now: Value, sets: usize, /** The first box isn't there. */ gone: bool, /** The overlay is shut. */ away: bool, other: FocusHandle }
+struct Page { now: Value, sets: usize, /** The first box isn't there. */ gone: bool, /** The overlay is shut. */ away: bool, other: FocusHandle, /** Its feature hasn't answered yet. */ late: bool }
 impl Page {
     fn put<T: Into<Value> + 'static>(&self, key: &'static str, cx: &Context<Self>) -> On<T> {
         let me = cx.weak_entity();
-        on(move |v: T, _: &mut Window, cx: &mut App| { let v = v.into(); let _ = me.update(cx, |p, cx| { p.now[key] = v; p.sets += 1; cx.notify() }); })
+        on(move |v: T, _: &mut Window, cx: &mut App| { let v = v.into(); let _ = me.update(cx, |p, cx| { if !p.late { p.now[key] = v } p.sets += 1; cx.notify() }); })
     }
 }
 impl Render for Page {
@@ -32,7 +32,7 @@ impl Render for Page {
 fn page(cx: &mut TestAppContext) -> (Entity<Page>, &mut VisualTestContext) {
     cx.update(woke_ui::text_input::bind_keys);
     let first = json!({ "number": 2., "may": null, "one": "a", "whole": "b", "lines": "c", "key": "F5" });
-    let (page, cx) = cx.add_window_view(move |_, cx| Page { now: first, sets: 0, gone: false, away: false, other: cx.focus_handle() });
+    let (page, cx) = cx.add_window_view(move |_, cx| Page { now: first, sets: 0, gone: false, away: false, other: cx.focus_handle(), late: false });
     // Nothing hears that it was left in a window that isn't in front.
     cx.update(|w, _| w.activate_window());
     cx.run_until_parked();
@@ -97,13 +97,41 @@ fn what_was_typed_is_kept_when_its_page_goes(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_box_looked_into_undoes_nothing(cx: &mut TestAppContext) {
     let (page, cx) = page(cx);
-    for key in ["number", "may"] {
+    for (key, new) in [("number", json!(45.)), ("may", json!(45.)), ("one", json!("new")), ("whole", json!("new")), ("lines", json!("new"))] {
         click(cx, key);
-        page.update(cx, |p, cx| { p.now[key] = json!(45.); cx.notify() });
+        page.update(cx, |p, cx| { p.now[key] = new.clone(); cx.notify() });
         cx.run_until_parked();
         page.update_in(cx, |p, w, cx| w.focus(&p.other, cx));
         cx.run_until_parked();
-        assert_eq!(page.read_with(cx, |p, _| (p.now[key].clone(), p.sets)), (json!(45.), 0), "{key}");
+        assert_eq!(page.read_with(cx, |p, _| (p.now[key].clone(), p.sets)), (new, 0), "{key}");
+    }
+}
+
+/// A feature answers in its own time, and something else may change the value meanwhile.
+#[gpui::test]
+fn typing_back_to_an_earlier_value_counts(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    let is = |cx: &mut VisualTestContext, key: &str, v: Value| { page.update(cx, |p, cx| { p.now[key] = v; cx.notify() }); cx.run_until_parked() };
+    let leave = |cx: &mut VisualTestContext| { page.update_in(cx, |p, w, cx| w.focus(&p.other, cx)); cx.run_until_parked() };
+    is(cx, "one", json!(""));
+    click(cx, "one");
+    // Drawn before the answer is there, and then the answer comes.
+    page.update(cx, |p, _| p.late = true);
+    cx.simulate_input("x");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("backspace");
+    page.update(cx, |p, _| p.late = false);
+    is(cx, "one", json!("x"));
+    leave(cx);
+    assert_eq!(page.read_with(cx, |p, _| p.sets), 2, "both were handed over");
+    click(cx, "number");
+    for from in [1, 12] {
+        is(cx, "number", json!(from));
+        cx.simulate_keystrokes("ctrl-a");
+        cx.simulate_input("10");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert_eq!(page.read_with(cx, |p, _| p.now["number"].clone()), json!(10.), "from {from}");
     }
 }
 

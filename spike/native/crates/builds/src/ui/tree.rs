@@ -317,7 +317,7 @@ impl TreeView {
         });
         let side = self.side;
         div().flex().flex_none().items_center().gap(px(12.)).ml_auto().child(said).children(changes)
-            .child(button("totals").placed("totals").h(woke_ui::look::tall(22.)).gap(px(5.)).when(side, |d| d.bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI)).child(icon('\u{f03a}', XS)).child("Totals").on_click(cx.listener(|this, _, _, cx| { this.side = !this.side; this.row = None; cx.notify() }))).into_any_element()
+            .child(button("totals").placed("totals").gap(px(5.)).when(side, |d| d.text_color(c(0xfff3d6))).child(icon('\u{f03a}', XS)).child("Totals").on_click(cx.listener(|this, _, _, cx| { this.side = !this.side; this.row = None; cx.notify() }))).into_any_element()
     }
 }
 

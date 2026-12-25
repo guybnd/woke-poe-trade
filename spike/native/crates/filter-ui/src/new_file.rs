@@ -34,7 +34,7 @@ pub fn new_file(name: SharedString, poe2: bool, on_dock: bool, act: On<bool>) ->
                 .child(cell(true, '\u{f01e}')).child(cell(false, '\u{f07c}'))))
         .child(div().flex().justify_end().gap(px(8.)).px(px(12.)).pb(px(12.))
             .child(ghost("later").child("Later").tooltip(tip(if on_dock { "Your filter stays saved. The loot filter icon keeps these steps." } else { "Your filter stays saved. These steps come back at your next save." })).on_click(press(later, false)))
-            .child(button("done").border_color(ACCENT).text_color(GOLD_HI).child("I've done it").on_click(press(done, true)))).into_any_element()
+            .child(button("done").child("I've done it").on_click(press(done, true)))).into_any_element()
 }
 /// As the game's list shows it.
 pub fn listed_as(file: &str) -> SharedString { file.strip_suffix(".filter").unwrap_or(file).to_string().into() }

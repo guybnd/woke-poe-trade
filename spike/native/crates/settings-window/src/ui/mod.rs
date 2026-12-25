@@ -29,7 +29,7 @@ use woke_ui::parts::states::empty_with;
 use woke_ui::parts::{On, on};
 use woke_ui::places::{Placed as _, spot, word};
 use woke_ui::text_input::{Field, FieldEvent};
-use woke_ui::widgets::{button, picture_or, tip};
+use woke_ui::widgets::{bar_button, button, picture_or, tip};
 use woke_window::{At, Body, Head, Say, Spec, Tall};
 
 const GROUPS: [(&str, &str); 3] = [("general", "General"), ("modules", "Modules"), ("app", "App")];
@@ -122,9 +122,9 @@ fn art(a: &Art, size: f32, dark: bool) -> AnyElement {
     let inside = match &a.art { Some(src) => picture_or(src, size, plain), None => plain() };
     div().flex().flex_none().items_center().justify_center().size(px(size)).text_color(DIM).when(dark, |d| d.opacity(0.35)).child(inside).into_any_element()
 }
-fn small(id: impl Into<gpui::ElementId>, words: impl Into<SharedString>, main: bool) -> Stateful<Div> {
+fn small(id: impl Into<gpui::ElementId>, words: impl Into<SharedString>) -> Stateful<Div> {
     let words = words.into();
-    button(id).reach().h(woke_ui::look::tall(22.)).when(main, |b| b.bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI)).children(word(|| words.clone())).child(words)
+    button(id).reach().children(word(|| words.clone())).child(words)
 }
 
 impl SettingsWindow {
@@ -403,14 +403,14 @@ impl SettingsWindow {
                 let rows = self.parts(&b.cell, &p, docs, w, cx);
                 room.child(rows).when(!uses.is_empty(), |d| d.child(div().flex().flex_wrap().items_center().gap(px(8.)).pt(px(8.)).body(MD).text_color(DIM).child("Uses").children(uses.into_iter().map(|u| {
                     let where_ = self.info(u.page).map_or("", |p| p.name.as_str());
-                    small(SharedString::from(format!("uses-{}", u.label)), u.label, false).children(u.value.map(|v| div().text_color(if u.warn { WARN } else { DIM }).child(format!("· {v}")))).child(icon('\u{f061}', XS))
+                    small(SharedString::from(format!("uses-{}", u.label)), u.label).children(u.value.map(|v| div().text_color(if u.warn { WARN } else { DIM }).child(format!("· {v}")))).child(icon('\u{f061}', XS))
                         .tooltip(tip(format!("Set in {where_}"))).on_click(cx.listener(move |this, _, _, cx| { this.turn_to(u.page, cx); if u.page != "hotkeys" && u.page != "screen" { this.show(u.label, cx) } }))
                 }))))
             }
             What::Rows(p) => room.child(self.parts(&b.cell, &p, docs, w, cx)),
             What::Plain => room.child(div().py(px(8.)).body(MD).text_color(DIM).child("No settings of its own. Everything it needs is set above or in General.")),
             What::Missing(kind) => {
-                let add = small(SharedString::from(format!("add-{kind}")), format!("Add {}", b.title), true).on_click(cx.listener(move |this, _, _, _| { this.added = true; this.feature.act(Ask::Add(kind.clone())) })).into_any_element();
+                let add = small(SharedString::from(format!("add-{kind}")), format!("Add {}", b.title)).on_click(cx.listener(move |this, _, _, _| { this.added = true; this.feature.act(Ask::Add(kind.clone())) })).into_any_element();
                 room.child(empty_with(Some(woke_ui::parts::states::sign('\u{f055}')), "Not on your overlay yet. Add it to set it up; it stays hidden until you open it.", vec![add]))
             }
             What::Keys => { let id = self.page.clone(); let rows = self.keys_of(&id, docs, w, cx)?; room.child(rows) }
@@ -448,7 +448,7 @@ impl Body for SettingsWindow {
     fn first(_: bool) -> Value { json!({ "wmTitle": "Settings", "anchor": { "pos": "cc", "x": 50, "y": 50 } }) }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let last = self.undo.last().map(|s| s.label.clone());
-        let undo = small("undo", "Undo", false).child(icon('\u{f0e2}', XS)).when(last.is_none(), |b| b.opacity(0.4)).tooltip(tip(last.map_or("Changes save as you go. Nothing to undo yet.".into(), |l| format!("Undo {l} (Ctrl + Z)"))))
+        let undo = bar_button("undo").reach().children(word(|| String::from("Undo"))).child("Undo").child(icon('\u{f0e2}', XS)).when(last.is_none(), |b| b.opacity(0.4)).tooltip(tip(last.map_or("Changes save as you go. Nothing to undo yet.".into(), |l| format!("Undo {l} (Ctrl + Z)"))))
             .on_click(cx.listener(|this, _, _, cx| { this.take_back(cx); }));
         Head { keys: vec![("Ctrl + F", "Search settings"), ("Ctrl + Z", "Undo the last change")], buttons: vec![undo.into_any_element()], ..Head::default() }
     }

@@ -385,7 +385,9 @@ impl Play {
     /// The page's notes: see `Core::page_notes`.
     pub fn page_notes(&mut self, v: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.page_notes(v)) }
     /// One of the app's own, for this long.
+    pub fn say_left(&mut self, text: String, stays: Duration, since: std::time::Instant, own: Option<Own>, cx: &mut Context<Self>) -> bool { self.with(cx, |c| c.say_left(text, stays.as_secs_f64() * 1000., since, own)) }
     pub fn say_note(&mut self, text: String, stays: Duration, place: Place, own: Option<Own>, cx: &mut Context<Self>) { self.with(cx, |c| c.say_note(text, stays.as_secs_f64() * 1000., place, own)) }
+    pub fn end_foot(&mut self, cx: &mut Context<Self>) { self.with(cx, Core::end_foot) }
     pub fn end_beside(&mut self, cx: &mut Context<Self>) { self.with(cx, Core::end_beside) }
     /// `MouseOver`: the areas the mouse is in while the game has the keyboard.
     pub fn mouse_over(&mut self, ids: &[u32], cx: &mut Context<Self>) {

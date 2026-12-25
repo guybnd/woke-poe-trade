@@ -20,7 +20,6 @@ use woke_base::text::trim;
 use woke_feature::Handle;
 use woke_tree::paths::is_under;
 use woke_tree::{At as Place, Change, Kind, List};
-use woke_ui::look::tall;
 use woke_ui::parts::bits::{Spot, bare_icon, keys};
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
@@ -142,7 +141,7 @@ impl RegexWindow {
         if !s.library.is_empty() || self.form.is_some() { return None }
         let site = site_name(s.poe2);
         Some(empty_with(Some(picture("/images/stash.png", 32.)), format!("No saved searches yet. Add one, or build one on {site} and save it from there."), vec![
-            button("empty-new").reach().gap(px(5.)).child(icon('+', XS)).child("New").on_click(cx.listener(|this, _, w, cx| this.add(None, w, cx))).into_any_element(),
+            button("empty-new").reach().child(icon('+', XS)).child("New").on_click(cx.listener(|this, _, w, cx| this.add(None, w, cx))).into_any_element(),
             button("empty-site").reach().child(format!("Open {site}")).tooltip(tip(format!("Opens {site} beside the list"))).on_click(cx.listener(|this, _, _, cx| this.open_site(cx))).into_any_element(),
         ]).placed("no-regexes-at-all").map(|d| div().child(d)))
     }
@@ -296,12 +295,12 @@ impl Render for RegexWindow {
         let nothing = self.saved.is_empty().then(|| self.nothing(&s, cx)).flatten();
         let loose = self.loose(&s.library).map(|f| f.draw(w, cx));
         let site = site_name(s.poe2);
-        let new = button("new").reach().flex_none().h(tall(24.)).gap(px(5.)).child(icon('+', XS)).child("New").tooltip(tip("Add a search string")).on_click(cx.listener(|this, _, w, cx| this.add(None, w, cx)));
+        let new = button("new").reach().child(icon('+', XS)).child("New").tooltip(tip("Add a search string")).on_click(cx.listener(|this, _, w, cx| this.add(None, w, cx)));
         root.child(div().placed("filter").flex().flex_none().items_center().gap(px(6.)).px(px(12.)).pt(px(8.)).pb(px(6.)).child(div().flex_1().min_w_0().child(search(&self.filter, 0., w, cx))).child(new))
             .child(div().relative().flex().flex_col().flex_auto().min_h_0()
                 .child(div().placed("list").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(loose).child(rows).children(nothing))
                 .child(scrollbar("list-bar", &self.scroll, w, cx)))
             .child(div().flex().flex_none().justify_end().px(px(12.)).py(px(6.)).border_t_1().border_color(LINE)
-                .child(button("generate").reach().h(tall(22.)).gap(px(5.)).child(icon('\u{f35d}', XS)).child(format!("Generate on {site}")).tooltip(tip(format!("Opens {site} beside the list; save what you build straight into it"))).on_click(cx.listener(|this, _, _, cx| this.open_site(cx)))))
+                .child(button("generate").reach().child(icon('\u{f35d}', XS)).child(format!("Generate on {site}")).tooltip(tip(format!("Opens {site} beside the list; save what you build straight into it"))).on_click(cx.listener(|this, _, _, cx| this.open_site(cx)))))
     }
 }

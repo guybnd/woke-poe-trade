@@ -273,11 +273,11 @@ impl Panel {
         let glow = self.search_glows();
         let matched = self.matched();
         Some(div().flex().flex_wrap().items_center().gap(px(4.)).pt(px(8.))
-            .child(woke_ui::widgets::button("search").min_w(px(80.)).h(look::tall(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
+            .child(woke_ui::widgets::bevel("search").min_w(px(80.)).h(look::tall(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
                 .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_search(*on, cx)))
                 .when(glow, |d| d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10., 2., gpui::Rgba { a: 0.55, ..ACCENT }, false)]))
                 .on_click(cx.listener(|this, _, _, cx| { this.on_search = false; this.submit(cx) })))
-            .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::button("bulk").h(look::tall(26.)).child("Search bulk")
+            .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::bevel("bulk").h(look::tall(26.)).child("Search bulk")
                 .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
             .when_some(matched, |d, (fit, loaded, total)| d.child(div().placed("matched").min_w_0().truncate().mx(px(4.)).num(SM).text_color(INFO).flex().gap(px(4.))

@@ -552,6 +552,27 @@ fn a_note_of_the_page_shows_and_its_undo_goes_back() {
     }
 }
 
+/// A tool's window had it up when it was shut: it keeps its age among the others.
+#[test]
+fn a_note_that_a_window_left_goes_on() {
+    use std::time::{Duration, Instant};
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        c.state(true, false, false);
+        let before = Instant::now().checked_sub(Duration::from_secs(1)).unwrap();
+        assert!(c.say_left("Removed 1".into(), 4_000., before, Some(Own::Said(1))) && c.wanted());
+        c.said();
+        assert!(c.undo(None) && c.said().iter().any(|e| matches!(e, PlayEvent::Undo(Own::Said(1)))) && !c.wanted(), "{g:?}");
+        // "Window hidden" came up after it and stays; one said later takes its place.
+        c.say_note("Window hidden".into(), 10_000., Place::Foot, Some(Own::Window(3, "x")));
+        assert!(!c.say_left("Removed 2".into(), 4_000., before, Some(Own::Said(2))));
+        assert!(c.say_left("Removed 3".into(), 4_000., Instant::now(), None));
+        assert_eq!(c.notes.shown().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["Removed 3"]);
+        c.tick(c.world.now + 4_100.);
+        assert!(!c.wanted());
+    }
+}
+
 /// As ui/layer.ts: a newer note takes the older one's place, one elsewhere leaves it alone.
 #[test]
 fn several_notes_stand_where_each_belongs() {

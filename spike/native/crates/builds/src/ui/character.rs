@@ -51,7 +51,7 @@ impl BuildsWindow {
                 if c.pending || !c.looked { "Looking for your character's PoB import…".into() } else if s.me.name.is_empty() { "No PoB import of a character yet.".into() } else { format!("No PoB import of {} yet.", s.me.name) }
             } else if c.pending { "Reading your character…".into() } else { "Your character hasn't been read yet.".to_string() }),
         };
-        let little = |d: gpui::Stateful<Div>| d.h(woke_ui::look::tall(22.)).flex_none().gap(px(5.));
+        let little = |d: gpui::Stateful<Div>| d.gap(px(5.));
         let (again, says) = if s.poe2 { ("Look again", "Look in the builds folder again, after importing or re-importing in Path of Building") } else { ("Read now", "Read your character from pathofexile.com") };
         let pending = c.pending;
         let read = little(button("read-now")).placed("read-now").ml_auto().when(pending, |d| d.opacity(0.5)).child(icon('\u{f2f1}', XS)).child(again).tooltip(tip(says))
@@ -89,7 +89,7 @@ impl BuildsWindow {
             line.placed("notables").cursor_pointer().reach().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS).text_color(FAINT)).children(counts).tooltip(tip(if open { "Hide the notables" } else { "Show which notables" }))
                 .on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Set("notablesOpen", json!(!open))))).into_any_element()
         };
-        let show = a.it.tree_title.clone().map(|t| button("show-tree").placed("show-tree").h(woke_ui::look::tall(22.)).ml_auto().gap(px(5.)).child(icon('\u{f542}', XS)).child("Show on tree").on_click(cx.listener(move |this, _, w, cx| this.open_tree(&t, true, w, cx))));
+        let show = a.it.tree_title.clone().map(|t| button("show-tree").placed("show-tree").ml_auto().gap(px(5.)).child(icon('\u{f542}', XS)).child("Show on tree").on_click(cx.listener(move |this, _, w, cx| this.open_tree(&t, true, w, cx))));
         let named = |word: &'static str, all: &[Arc<Node>], c: Rgba| (open && !all.is_empty()).then(|| {
             let more = all.len().saturating_sub(NAMED);
             let text = format!("{word}: {}{}", all.iter().take(NAMED).map(|n| n.name.as_str()).collect::<Vec<_>>().join(", "), if more > 0 { format!(" and {more} more") } else { String::new() });

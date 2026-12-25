@@ -78,13 +78,13 @@ impl BuildsWindow {
             let boxed = |f: &gpui::Entity<Field>, w: &Window, cx: &App| well(f.read(cx).is_focused(w)).flex().flex_1().min_w_0().items_center().h(woke_ui::look::tall(24.)).px(px(6.)).child(div().flex_1().min_w_0().child(f.clone()));
             let empty = text.read(cx).text().trim().is_empty();
             out = out.child(div().flex().child(boxed(&name, w, cx))).child(div().flex().items_center().gap(px(4.)).child(boxed(&text, w, cx))
-                .child(button("regex-add").h(woke_ui::look::tall(24.)).when(empty, |d| d.opacity(0.5)).child("Add").on_click(cx.listener(|this, _, _, cx| this.add_regex(cx)))));
+                .child(button("regex-add").when(empty, |d| d.opacity(0.5)).child("Add").on_click(cx.listener(|this, _, _, cx| this.add_regex(cx)))));
         }
         if !s.others.regexes_on { return out.child(small("Turn on the Regex library in Settings › Modules to keep regexes here.")).into_any_element() }
         let place = regex_folder(rel).split('/').collect::<Vec<_>>().join(" › ");
         let to = rel.to_string();
         out.child(div().flex().flex_none().items_center().gap(px(8.)).child(small(format!("{}In the Regex library under {place}", if none { "None yet. " } else { "" })).min_w_0().truncate())
-            .children(self.regex.is_none().then(|| button("regex-new").h(woke_ui::look::tall(22.)).ml_auto().gap(px(5.)).child(icon('+', XS)).child("Add").on_click(cx.listener(move |this, _, w, cx| {
+            .children(self.regex.is_none().then(|| button("regex-new").ml_auto().gap(px(5.)).child(icon('+', XS)).child("Add").on_click(cx.listener(move |this, _, w, cx| {
                 let (name, text) = (cx.new(|cx| Field::new("Name, e.g. Gear to buy", w, cx)), cx.new(|cx| Field::new("\"t: \\+([5-9]\\d)% to f\"", w, cx)));
                 cx.subscribe(&text, |this: &mut Self, _, e, cx| if matches!(e, FieldEvent::Submit) { this.add_regex(cx) } else { cx.notify() }).detach();
                 w.focus(&gpui::Focusable::focus_handle(name.read(cx), cx), cx);
