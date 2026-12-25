@@ -264,7 +264,7 @@ const play = [
     game.enter(['MapWorldsTropicalIsland', 'Tropical Island', 83])
     finds.check('the icon comes in Tropical Island', await p.wait(() => icon(p, 'wickerman'), 12000), icons(p).join(', '))
     if (icon(p, 'wickerman')) {
-      const c = await mustCard(p, 'wickerman'), said = words(p, c).map(a => a[0]).join(' ')
+      const c = await mustCard(p, 'wickerman'), said = [...all(p, /^here-/, c), ...words(p, c)].map(a => a[0]).join(' ')
       finds.check('its card names the drop', /Primate Foot/.test(said), said)
       await p.keep('wickerman')
       await away(p)
@@ -483,13 +483,14 @@ const hovers = [
     game.enter('home'); await sleep(700); game.enter('map')
     await needIcon(p, 'session-analytics', 15000)
     await p.overlay(true)
-    const c = await mustCard(p, 'session-analytics'), tip = () => at(p, /^row tooltip/)
-    let shown = 0, asked = 0
+    const c = await mustCard(p, 'session-analytics'), tip = () => all(p, /^(row tooltip|tip )/)[0]?.[0]
+    let shown = 0, asked = 0, last = null
     for (const [, b] of words(p, c)) {
       if (asked >= 24) break
       asked++
       await p.act(`move ${middle(b).map(Math.round).join(' ')}`)
-      if (await p.wait(tip, 700)) { shown++; if (shown === 1) await p.keep('sessions-tile') }
+      const now = await p.wait(() => tip() !== last && tip(), 700)
+      if (now) { last = now; shown++; if (shown === 1) await p.keep('sessions-tile') }
     }
     finds.check('tiles say what they are', shown >= 3, `${shown} of ${asked} places on the card had a tooltip`)
     await p.act('move 5 5')
@@ -539,6 +540,13 @@ const bar = [
     const done = new Set(), folds = new Set()
     for (let i = 0; i < 40; i++) {
       await p.overlay(true)
+      // Left open at its place by the line before, it would show nothing new for one that goes there too.
+      if (await p.at('overlay', 'loot-filter', 600)) {
+        await p.key('Ctrl+W')
+        if (!await p.gone('overlay', 'loot-filter')) throw new NotReached("the loot filter's window didn't shut")
+        await sleep(400)
+        await p.overlay(true)
+      }
       const c = await mustCard(p, 'whats-new')
       const next = all(p, /^show-/, c).find(a => !done.has(a[0]))
       if (!next) {
@@ -559,8 +567,6 @@ const bar = [
       await p.keep(next[0])
       finds.check(`${next[0].slice(5)}: Show me opens something`, up, p.tools().join(', '))
       await p.tidy()
-      // Left open at this place, the next line that goes there would show nothing new.
-      if (at(p, 'loot-filter')) { await p.overlay(true); await p.key('Ctrl+W'); await p.gone('overlay', 'loot-filter') }
       if (!icon(p, 'whats-new')) break
     }
     if (!done.size) throw new NotReached(`no line has a Show me: ${names(p)}`)

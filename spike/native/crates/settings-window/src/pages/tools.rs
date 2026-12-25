@@ -3,12 +3,14 @@ use crate::data::{Data, Flip};
 use serde_json::{Value, json};
 use std::rc::Rc;
 use woke_options::{Around, Do, Doc, List, Page, Place, Row, See, all, button, by, fact, next_id, num, numbers, picks, tool};
+use woke_settings::game_fields::on_top;
 
 fn text(v: &Value) -> &str { v.as_str().unwrap_or("") }
 fn each(v: &Value) -> impl Iterator<Item = &Value> { v.as_array().into_iter().flatten() }
 /// A field of the first tool of that kind, from a page that isn't its own.
 pub fn of_first(kind: &'static str, name: &'static str) -> Place {
-    let (a, b) = (tool(name), tool(name));
+    let at = || if ["woke-loot-filter", "woke-pob-builds"].contains(&kind) { by_game(name) } else { tool(name) };
+    let (a, b) = (at(), at());
     let is = move |w: &Value| w["wmType"] == kind;
     by(Doc::All, move |v, x| each(&v["widgets"]).find(|w| is(w)).map_or(Value::Null, |w| a.read(w, x)), move |v, n, x| {
         if let Some(w) = v["widgets"].as_array_mut().and_then(|l| l.iter_mut().find(|w| is(w))) { b.write(w, n, x) }
@@ -24,6 +26,24 @@ fn per_game(name: &'static str, fresh: Value) -> Place {
         if !x.poe2 { return one.write(v, n, x) }
         if !v["poe2"].is_object() { v["poe2"] = fresh.clone() }
         two.write(v, n, x)
+    })
+}
+/// A field that the loot filter or PoB builds keeps for each game: at the top of the entry for the game that
+/// `fieldsGame` says, else under `byGame` (woke_settings::game_fields).
+fn by_game(name: &'static str) -> Place {
+    fn here(x: &Around) -> &'static str { if x.poe2 { "poe2" } else { "poe1" } }
+    let (a, b) = (tool(name), tool(name));
+    by(Doc::Tool, move |v, x| a.read(if on_top(v) == here(x) { v } else { &v["byGame"][here(x)] }, x), move |v, n, x| {
+        if on_top(v) == here(x) { return b.write(v, n, x) }
+        if n.is_null() && !v["byGame"][here(x)].is_object() { return }
+        if !v["byGame"].is_object() { v["byGame"] = json!({}) }
+        // What a game's first start puts there (loot-filter/game-fields.ts, pob-builds/game-fields.ts).
+        let fresh = if v["wmType"] == "woke-loot-filter" { json!({ "ownBase": true, "lootFresh": true }) } else {
+            json!({ "buildsDir": "", "pobExe": "", "pinned": [], "activeBuild": null, "followChars": {}, "followOff": [], "loadouts": {} })
+        };
+        let mine = &mut v["byGame"][here(x)];
+        if !mine.is_object() { *mine = fresh }
+        b.write(mine, n, x)
     })
 }
 /// PoE 2's stands under a name of its own.
@@ -50,8 +70,8 @@ pub fn pob_builds(poe2: bool) -> Page {
     let signed_in = |see: &See| see.on(&fact("signedIn"));
     let mut rows = vec![
         title(),
-        Row::folder("folder", "Builds folder", tool("buildsDir"), "Documents\\Path of Building\\Builds", "The usual one"),
-        Row::file("exe", "Path of Building", tool("pobExe"), &["exe"], "C:\\…\\Path of Building.exe", "The one installed on this PC").hint("\"Open in PoB\" starts this program on the build. Leave it empty to use the Path of Building installed on this PC."),
+        Row::folder("folder", "Builds folder", by_game("buildsDir"), "Documents\\Path of Building\\Builds", "The usual one"),
+        Row::file("exe", "Path of Building", by_game("pobExe"), &["exe"], "C:\\…\\Path of Building.exe", "The one installed on this PC").hint("\"Open in PoB\" starts this program on the build. Leave it empty to use the Path of Building installed on this PC."),
     ];
     if !poe2 {
         rows.extend([
@@ -277,9 +297,9 @@ fn saves_to(see: &See) -> String {
 pub fn loot_filter(_: bool) -> Page {
     let chat = tool("reloadViaChat").or(true);
     Page::new("woke-loot-filter").part("", vec![
-        Row::folder("folder", "Filter folder", tool("folder"), "Documents\\My Games\\Path of Exile", "The game's own"),
+        Row::folder("folder", "Filter folder", by_game("folder").or(""), "Documents\\My Games\\Path of Exile", "The game's own"),
         Row::note("saves", "Where saves go").shown(|see| format!("{}. Pick it in game once.", saves_to(see))),
-        Row::number("level", "Area level when unknown", tool("fallbackAreaLevel").as_(|v| v, |v| v.as_f64().map_or(Value::Null, |n| num(n.round()))), 83., (1., 86.), ""),
+        Row::number("level", "Area level when unknown", by_game("fallbackAreaLevel").as_(|v| v, |v| v.as_f64().map_or(Value::Null, |n| num(n.round()))), 83., (1., 86.), ""),
         Row::switch("chat", "Reload the filter in game after saving", chat.clone(), true).hint("Types [[/itemfilter]] and its name in chat."),
         Row::switch("safe", "Quick fixes reload at once only in town or hideout", tool("reloadWhenSafe"), true).off(move |see| !see.on(&chat)).hint("Elsewhere they wait for \"Reload now\". Automatic saves always wait: GGG's rules need a key press or click for every command."),
     ]).hint("Your edits are a list of changes, put back on our filter each time it opens.\n- Looks, steps, hidden items and your own rules all count.\n- After an app update, a change that no longer fits shows under **History**, to give it a new home.\n- If the chat command misses a change, press refresh by the filter in the game's Options › Game.")
@@ -433,4 +453,29 @@ pub fn search(poe2: bool) -> Page {
         Row::pick(format!("group-{}", g.name), g.name.clone(), at, "folded", picks(&[("open", "Open"), ("folded", "Folded"), ("off", "Off")])).shown(|_| g.note.clone())
     });
     Page::new("woke-search").part("What search shows", rows.collect()).hint("Open shows every result. Folded shows the top 3, then \"+N more\". Off leaves the group out, and the list end says so. Prices and answers always show in full, and a chip above the results shows its groups in full.")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn each_game_has_its_own_folder() {
+        let facts = json!({});
+        let (one, two) = (Around { poe2: false, facts: &facts }, Around { poe2: true, facts: &facts });
+        let at = by_game("folder");
+        let mut w = json!({ "wmType": "woke-loot-filter", "folder": "C:\\One", "native": {} });
+        at.write(&mut w, Value::Null, &two);
+        assert_eq!((w.get("byGame"), at.read(&w, &two)), (None, Value::Null));
+        at.write(&mut w, "C:\\Two".into(), &two);
+        assert_eq!((at.read(&w, &one), at.read(&w, &two)), (json!("C:\\One"), json!("C:\\Two")));
+        assert_eq!(w["byGame"]["poe2"], json!({ "ownBase": true, "lootFresh": true, "folder": "C:\\Two" }));
+        // As today's page leaves it once PoE 2 was played: its own fields at the top.
+        let mut w = woke_settings::game_fields::with_on_top(&w, "poe2").into_owned();
+        at.write(&mut w, "C:\\Three".into(), &two);
+        assert_eq!((&w["folder"], at.read(&w, &one)), (&json!("C:\\Three"), json!("C:\\One")));
+        // From Game & league and first setup, which go by the first entry of its kind.
+        let mut all = json!({ "widgets": [{ "wmType": "woke-loot-filter", "folder": "C:\\One" }] });
+        of_first("woke-loot-filter", "folder").write(&mut all, "C:\\Two".into(), &two);
+        assert_eq!((&all["widgets"][0]["folder"], &all["widgets"][0]["byGame"]["poe2"]["folder"]), (&json!("C:\\One"), &json!("C:\\Two")));
+    }
 }
