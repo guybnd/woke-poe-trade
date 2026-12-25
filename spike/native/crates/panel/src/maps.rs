@@ -1,5 +1,6 @@
 //! The map strips' common parts: Map mods' own settings, what each strip found
 //! out about the open check, a rating chip and the Any / Has / Not switch.
+use woke_base::lock;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, AnyView, ClickEvent, Context, Entity, FontWeight, MouseButton, MouseDownEvent, Pixels, Point, Render, Rgba, SharedString, Stateful, Subscription, Window, anchored, deferred, div, prelude::*, px};
@@ -7,7 +8,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 use woke_base::file::cache;
 use woke_boss_runs::nightmare::{self, Vaults};
 use woke_price::RowId;
@@ -59,7 +60,7 @@ impl Store {
             kept: kept.into(), data: data.into(), waystone: OnceLock::new(), remnants: OnceLock::new(), vaults: OnceLock::new(),
         }
     }
-    pub(crate) fn set(&self) -> MutexGuard<'_, MapMods> { self.set.lock().unwrap_or_else(PoisonError::into_inner) }
+    pub(crate) fn set(&self) -> MutexGuard<'_, MapMods> { lock(&self.set) }
     fn write(&self, name: &str, json: serde_json::Result<Vec<u8>>) {
         let _ = json.map(|b| cache(&self.kept.join(name), &b));
     }
@@ -94,10 +95,10 @@ impl Store {
         out
     }
     pub(crate) fn is_open(&self, name: &str, start: bool) -> bool {
-        self.folds.lock().ok().and_then(|f| f.get(name).copied()).unwrap_or(start)
+        lock(&self.folds).get(name).copied().unwrap_or(start)
     }
     pub(crate) fn fold(&self, name: &str, open: bool) {
-        let Ok(mut f) = self.folds.lock() else { return };
+        let mut f = lock(&self.folds);
         f.insert(name.into(), open);
         let _ = serde_json::to_vec(&*f).map(|b| cache(&self.kept.join("folds.json"), &b));
     }

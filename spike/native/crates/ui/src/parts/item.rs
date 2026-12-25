@@ -86,7 +86,7 @@ pub fn tipped(d: Stateful<Div>, of: Named) -> Stateful<Div> {
 /// Its menu, for a button that opens it.
 pub fn menu(of: &Named, more: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, w: &mut Window, cx: &mut App) {
     match items() {
-        Some(i) => i.menu(of, more, at, popups, w, cx),
+        Some(i) => i.menu(of, more.into_iter().chain(super::price::offered(at)).collect(), at, popups, w, cx),
         None => super::popup::open_menu("item-menu", more, at, popups, cx),
     }
 }

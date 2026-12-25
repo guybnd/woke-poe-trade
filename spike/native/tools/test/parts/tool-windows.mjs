@@ -16,10 +16,9 @@ import { undoRemoved, wants } from './windows.mjs'
 const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
 
-/** The page's tools of each game (Market and the small price tools are the app's own: market-windows.mjs), with the name All tools has them under and something that is only there with its contents drawn. */
+/** The page's tools of each game (Market and the small price tools are in market-windows.mjs, Boss runs in boss-runs.mjs), with the name All tools has them under and something that is only there with its contents drawn. */
 export const TOOLS = [
   ['woke-session-analytics', 'sessions', '[role="tab"]'],
-  ['woke-boss-runs', 'boss runs', 'button'],
   ['woke-map-mods', 'map mods', '[data-map-rate]'],
   ['woke-mechanics', 'league mechanics', '[data-mech]'],
   ['woke-run-timer', 'run timer', '[title="Start a run now"]'],

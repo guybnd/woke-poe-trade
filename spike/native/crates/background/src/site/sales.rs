@@ -15,6 +15,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use woke_net::http::Request;
+use woke_base::sync::{Anyway, on_panic};
 
 /// The limit is 15 calls in 3 hours, shared with your browser.
 const AUTO_EVERY_MS: f64 = 30. * 60_000.;
@@ -176,24 +177,24 @@ impl Sales {
 
     /// When a call last went out: the windows hear of one after it.
     pub fn last_fetch(&self) -> f64 {
-        self.state.lock().unwrap().last_fetch
+        self.state.lock().anyway().last_fetch
     }
 
     /// Signed in again: a read only turned away for that is due at once.
     pub fn signed_in(&self) {
-        let mut t = self.times.lock().unwrap();
+        let mut t = self.times.lock().anyway();
         if t.error.as_ref().is_some_and(|(_, e)| e.kind == "signed-out") {
             *t = Times::default();
         }
     }
 
     fn set_error(&self, league: &str, error: Option<Fail>) {
-        self.times.lock().unwrap().error = error.map(|e| (league.to_string(), e));
+        self.times.lock().anyway().error = error.map(|e| (league.to_string(), e));
     }
 
     /// The file, and this league's error unless its wait is over.
     fn reply(&self, r: &Reader, league: &str) -> String {
-        let error = self.times.lock().unwrap().error.clone().filter(|(l, _)| l == league).map(|(_, e)| e);
+        let error = self.times.lock().anyway().error.clone().filter(|(l, _)| l == league).map(|(_, e)| e);
         let error = error.filter(|e| !(e.kind == "rate-limited" && e.retry_at.is_some_and(|at| at <= r.site.now())));
         // Looked through once: megabytes.
         let is_ours = |f: &String| serde_json::from_str::<File>(f).ok().and_then(|f| ours(&f)).is_some();
@@ -206,26 +207,26 @@ impl Sales {
     /// old, Refresh when it is 5 minutes old.
     pub fn read(&self, r: &Reader, league: &str, mode: Mode) -> Result<String, String> {
         {
-            let mut st = self.state.lock().unwrap();
+            let mut st = self.state.lock().anyway();
             if let Some(other) = &st.running {
                 if other != league {
                     drop(st);
                     return Ok(self.reply(r, league));
                 }
                 st.waiting += 1;
-                st = self.done.wait_while(st, |st| st.answer.is_none()).unwrap();
+                st = self.done.wait_while(st, |st| st.answer.is_none()).anyway();
                 st.waiting -= 1;
                 let answer = if st.waiting > 0 { st.answer.clone() } else { st.answer.take() };
                 return answer.expect("a read that ended has an answer");
             }
             let now = r.site.now();
-            let mut t = self.times.lock().unwrap();
+            let mut t = self.times.lock().anyway();
             let due = match mode {
                 Mode::Saved => false,
                 Mode::Auto => now - t.last_auto >= AUTO_EVERY_MS,
                 Mode::Manual => now - t.last_try >= MANUAL_GAP_MS,
             };
-            let wait = self.limiter.lock().unwrap().delay(now);
+            let wait = self.limiter.lock().anyway().delay(now);
             if !due || !r.site.live() || wait > 0. {
                 // A quiet read just skips.
                 if due && r.site.live() && mode == Mode::Manual {
@@ -237,10 +238,18 @@ impl Sales {
             // Any read counts for the quiet ones.
             (t.last_try, st.last_fetch, t.last_auto) = (now, now, now);
             st.running = Some(league.to_string());
-            self.limiter.lock().unwrap().record(now);
+            self.limiter.lock().anyway().record(now);
         }
+        // Others wait for this one.
+        let ended = on_panic(|| {
+            let mut st = self.state.lock().anyway();
+            (st.answer, st.running) = ((st.waiting > 0).then(|| Err(super::BROKE.into())), None);
+            drop(st);
+            self.done.notify_all();
+        });
         let answer = self.ask(r, league);
-        let mut st = self.state.lock().unwrap();
+        drop(ended);
+        let mut st = self.state.lock().anyway();
         st.answer = (st.waiting > 0).then(|| answer.clone());
         st.running = None;
         drop(st);
@@ -260,7 +269,7 @@ impl Sales {
             Err(e) => return failed(Fail::new("failed", if e.is_empty() { super::NO_ANSWER } else { &e })),
         };
         let blocked = {
-            let mut l = self.limiter.lock().unwrap();
+            let mut l = self.limiter.lock().anyway();
             l.update(reply.status, &reply.headers, r.site.now());
             l.blocked_until
         };

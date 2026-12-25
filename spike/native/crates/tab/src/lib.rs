@@ -16,7 +16,7 @@ use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -68,7 +68,7 @@ pub(crate) struct Shared {
     stop: AtomicBool,
     listen: Option<Listen>,
 }
-pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
+pub(crate) use woke_base::lock;
 
 pub struct Server { shared: Arc<Shared>, at: SocketAddr, /** Another program had the usual port. */ pub moved: bool, threads: Vec<JoinHandle<()>> }
 

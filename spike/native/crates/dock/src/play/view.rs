@@ -4,7 +4,7 @@ use super::row::{self, For, Row};
 use super::shelf::{self, Side};
 use super::notes::{Back, Note, Own, Place};
 use super::{Core, Id, PlayEvent, Spot};
-use crate::{DIM, FAINT, PANEL, SLOT_LINE, Shared, caps, glyph, tool_icon};
+use crate::{DIM, FAINT, PANEL, SLOT_LINE, Shared, caps, carved, glyph, tool_icon};
 use gpui::*;
 use gpui::prelude::FluentBuilder as _;
 use serde_json::Value;
@@ -507,7 +507,7 @@ impl Play {
         };
         let slot = div().relative().flex_none().size(px(SLOT)).flex().items_center().justify_center()
             .map(|d| if !beside { d.bg(ca(0x18110a, 0.45)).shadow(edge(lit)) } else if lit { d.shadow(vec![shadow(0., 0., 0., 1., c(0xa8834c), true), shadow(0., 0., 12., 0., ca(0xd6a050, 0.45), true)]) } else { d.child(div().absolute().right_0().top_0().h_full().w(px(1.)).bg(SLOT_LINE)) })
-            .child(div().absolute().inset_0().opacity(if lit { 0.75 } else { 0.5 }).group_hover(SharedString::from(id), |s| s.opacity(0.75)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("slot") { art::whole(w, &img, b) }).size_full()))
+            .child(carved::slot_art(lit, set).group_hover(SharedString::from(id), |s| s.opacity(0.75)))
             .child(div().relative().text_color(ACCENT).child(tool_icon(l.art.as_deref(), sign(&l.icon), 22., 13.)));
         let icons = self.icons.clone();
         let badge = l.badge.as_ref().filter(|b| !b.is_empty());

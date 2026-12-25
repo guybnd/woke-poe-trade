@@ -12,6 +12,7 @@ use woke_loot::Str;
 use woke_loot::step_hold::{PriceReview, StepMove};
 use woke_net::js::civil_from_days;
 use woke_panel::chart::local;
+use woke_base::sync::Anyway;
 
 /// Days kept in the index per league: a long league and some.
 const LOG_DAYS: usize = 200;
@@ -72,7 +73,7 @@ fn commit(disk: &Disk, mut index: Leagues, league: &str) -> io::Result<()> {
 
 pub fn append(disk: &Disk, league: &str, moves: &[Logged]) -> io::Result<()> {
     if moves.is_empty() { return Ok(()) }
-    let _turn = TURN.lock().unwrap();
+    let _turn = TURN.lock().anyway();
     let mut index = read_index(disk)?;
     let mut by_day: BTreeMap<String, Vec<&Logged>> = BTreeMap::new();
     for m in moves { by_day.entry(day_of(m.at)).or_default().push(m) }
@@ -93,7 +94,7 @@ pub fn append(disk: &Disk, league: &str, moves: &[Logged]) -> io::Result<()> {
 /// Takes moves back out (Undo of an answer): by item and time.
 pub fn remove(disk: &Disk, league: &str, moves: &[Logged]) -> io::Result<()> {
     if moves.is_empty() { return Ok(()) }
-    let _turn = TURN.lock().unwrap();
+    let _turn = TURN.lock().anyway();
     let mut index = read_index(disk)?;
     let gone = |m: &Logged| moves.iter().any(|x| x.k == m.k && x.at == m.at && x.w == m.w);
     for day in moves.iter().map(|m| day_of(m.at)).collect::<HashSet<_>>() {
@@ -108,12 +109,12 @@ pub fn remove(disk: &Disk, league: &str, moves: &[Logged]) -> io::Result<()> {
 }
 /// The days of a league with moves, newest first.
 pub fn days(disk: &Disk, league: &str) -> Vec<(String, Count)> {
-    let _turn = TURN.lock().unwrap();
+    let _turn = TURN.lock().anyway();
     read_index(disk).unwrap_or_default().remove(league).unwrap_or_default().into_iter().rev().filter(|(_, n)| n.iter().sum::<u32>() > 0).collect()
 }
 /// A day's moves in a league, newest first.
 pub fn day(disk: &Disk, league: &str, day: &str) -> Vec<Logged> {
-    let _turn = TURN.lock().unwrap();
+    let _turn = TURN.lock().anyway();
     let mut out = read_day(disk, day).unwrap_or_default().remove(league).unwrap_or_default();
     out.reverse();
     out

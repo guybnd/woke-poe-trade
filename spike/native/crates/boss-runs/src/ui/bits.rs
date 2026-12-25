@@ -1,10 +1,9 @@
 //! Small things this window draws in several places.
 use super::{BossRunsWindow, words};
 use crate::feature::Shop;
-use gpui::{AnyElement, App, Context, Div, ElementId, Entity, Pixels, Rgba, SharedString, Stateful, Subscription, Window, canvas, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Div, ElementId, Entity, Pixels, Rgba, SharedString, Stateful, Subscription, Window, div, prelude::*, px};
 use woke_net::prices::list::Item;
 use woke_net::prices::units::Rates;
-use woke_ui::art::{self, Set};
 use woke_ui::look::{tall, wide};
 use woke_ui::parts::item::Named;
 use woke_ui::parts::look::*;
@@ -37,12 +36,6 @@ pub fn sign_of(v: f64) -> Rgba { if v >= 0. { UP } else { DOWN } }
 
 /// A tag, or with `clicks` a switch.
 pub fn chip(id: impl Into<ElementId>, on: bool, clicks: bool) -> Stateful<Div> { if clicks { states::chip_button(id, on) } else { states::chip(on).placed(id) } }
-/// The carved bar over a group of rows.
-pub fn group(words: &'static str, set: Set) -> Div {
-    div().relative().flex_none().flex().items_center().min_h(tall(26.)).mt(px(6.)).mb(px(4.)).px(px(32.)).label(MD).text_color(c(0xe3c48d))
-        .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("category") { art::plate(w, &img, b, 24., 20.) }).absolute().inset_0())
-        .child(div().relative().child(words))
-}
 /// The words over a number or a box.
 pub fn caps(text: impl Into<SharedString>) -> Div { div().label(MD).text_color(FAINT).child(text.into()) }
 pub fn boxed() -> Div { div().flex().flex_none().flex_col().gap(px(6.)).px(px(10.)).py(px(8.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(3.)) }

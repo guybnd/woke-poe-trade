@@ -7,6 +7,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
+use woke_base::sync::Anyway;
 
 /// In the order of the file.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -285,11 +286,11 @@ impl Prefs {
 
     /// The file is another one now: read it again.
     pub fn forget(&self) {
-        *self.state.lock().unwrap() = State::default();
+        *self.state.lock().anyway() = State::default();
     }
 
     pub fn get(&self) -> AppPrefs {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         if let Some(p) = &s.now {
             return p.clone();
         }
@@ -299,7 +300,7 @@ impl Prefs {
 
     /// With the stash reader's switches as they are this moment.
     pub fn fresh(&self) -> AppPrefs {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         let _file = woke_prefs_lock::hold();
         let mut p = self.loaded(&mut s);
         if s.unsaved.is_none() {
@@ -321,7 +322,7 @@ impl Prefs {
     /// Changes some of them, by their names in the file. Anything else in
     /// `patch`, or of the wrong kind, is left out. An error: nothing changed.
     pub fn set(&self, patch: &Value) -> Result<AppPrefs, String> {
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         let _file = woke_prefs_lock::hold();
         let mut from = self.loaded(&mut s);
         if s.unsaved.is_none() {
@@ -351,11 +352,11 @@ impl Prefs {
     pub fn wait(&self) -> bool {
         self.get();
         for ms in [100, 250, 500, 1000, 1000] {
-            if self.state.lock().unwrap().unsaved.is_none() {
+            if self.state.lock().anyway().unsaved.is_none() {
                 return false;
             }
             std::thread::sleep(Duration::from_millis(ms));
-            let mut s = self.state.lock().unwrap();
+            let mut s = self.state.lock().anyway();
             let _file = woke_prefs_lock::hold();
             if let Some(p) = self.again(&mut s) {
                 self.save(&p);
