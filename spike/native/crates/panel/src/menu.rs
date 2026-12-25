@@ -109,7 +109,7 @@ impl Panel {
 
 impl Panel {
     /// Does one thing a mouse would, for drawing it off screen: `click=text`,
-    /// `only=text`, `not=text`, `menu=text`, `area=II`, `details`,
+    /// `only=text`, `not=text`, `menu=text`, `area=II`,
     /// `hidden`, `base`, `value`, `any`, `near`, `top`, `search`, `exchange`, `chart`, `unit`, `online`.
     pub fn show(&mut self, step: &str, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let (what, text) = step.split_once('=').unwrap_or((step, ""));
@@ -136,14 +136,14 @@ impl Panel {
             ("save" | "save-folder" | "save-new" | "save-replace" | "save-list" | "save-now", _) => self.save_step(what, text, window, cx),
             ("listed-pick" | "listed-type" | "listed-save" | "listed-under" | "listed-match" | "listed-clear" | "listed-more", _) => self.listed_step(what, text, window, cx),
             ("list" | "take", _) => self.unid_step(what, cx),
-            ("scope", _) => self.swap_scope(cx),
+            ("scope", _) => self.step_scope(cx),
             ("unid-chip", _) => { if let Some(u) = &mut self.preset_mut().filters.unidentified { u.disabled = !u.disabled } self.changed(cx); self.unid_clicked(cx) }
             ("cluster" | "cluster-key" | "cluster-take", _) => self.cluster_step(what, text, window, cx),
             ("magic-menu", _) => self.open_magic_menu(gpui::point(px(60.), px(60.)), cx),
             ("tour", _) => { self.start_tour(); cx.notify() }
             ("next", _) => self.tour_next(cx),
             ("flash", _) => if let Some(s) = super::flash::SPOTS.iter().find(|s| **s == text) { self.flash(s, cx) },
-            ("details", _) => { self.details = !self.details; cx.notify() }
+            ("mods-fold", _) => { self.list_open = !self.list_open; cx.notify() }
             ("hidden", _) => { self.hidden_too = !self.hidden_too; self.changed(cx) }
             ("base", _) => self.price_as_base(cx),
             ("value", _) => self.roll_by_value(cx),
