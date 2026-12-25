@@ -1585,6 +1585,8 @@ pub struct Window {
     pub(crate) element_opacity: f32,
     /// See `wheel.rs`.
     pub(crate) reach: Edges<Pixels>,
+    /// How the thumb of the bar that is painted moves.
+    pub(crate) thumb: Option<(crate::Moving, f32)>,
     /// See `folds.rs`.
     pub(crate) fold_heads: Vec<crate::folds::Head>,
     pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
@@ -1604,6 +1606,8 @@ pub struct Window {
     pub(crate) tooltip_bounds: Option<TooltipBounds>,
     /// The tooltip on screen goes, whatever is under the pointer.
     pub(crate) tooltip_let_go: bool,
+    /// Which hitboxes of the last frame lie over an item's tooltip.
+    over_tooltip: Range<usize>,
     pub(crate) tips: crate::tips::Tips,
     /// The mouse left the window while this had the keyboard: nothing in it is under the mouse.
     pointer_away: bool,
@@ -2833,6 +2837,7 @@ impl Window {
             element_opacity: 1.0,
             fold_heads: Vec::new(),
             reach: Default::default(),
+            thumb: None,
             requested_autoscroll: None,
             last_text_input_configuration: None,
             focused_text_input: None,
@@ -2845,6 +2850,7 @@ impl Window {
             next_tooltip_id: TooltipId::default(),
             tooltip_bounds: None,
             tooltip_let_go: false,
+            over_tooltip: 0..0,
             tips: Default::default(),
             pointer_away: false,
             out_of_sight: Vec::new(),
@@ -4615,11 +4621,28 @@ impl Window {
         #[cfg(any(feature = "inspector", debug_assertions))]
         let inspector_element = self.prepaint_inspector(_inspector_width, cx);
 
-        self.prepaint_deferred_draws(cx);
+        let below = self.prepaint_deferred_draws(cx);
 
         let mut prompt_element = None;
         let mut active_drag_element = None;
         let mut tooltip_element = None;
+        // What stays over an item's tooltip takes the mouse before it, so it comes after it.
+        let over_tooltip = self.has_draws_over(below)
+            && self.prompt.is_none()
+            && cx.active_drag.is_none()
+            && {
+                // They aren't in this frame yet, and what they cover isn't under the mouse.
+                self.mouse_hit_test = if self.is_over_tooltip() {
+                    HitTest::default()
+                } else {
+                    self.next_frame.hit_test(self.mouse_position)
+                };
+                tooltip_element = self.prepaint_tooltip(true, cx);
+                tooltip_element.is_some()
+            };
+        let first_over = self.next_frame.hitboxes.len();
+        self.prepaint_draws_over(below, cx);
+        self.over_tooltip = first_over..self.next_frame.hitboxes.len();
         if let Some(prompt) = self.prompt.take() {
             let mut element = prompt.view.any_view().into_any_element();
             let prompt_layout_id = element.request_layout(self, cx);
@@ -4644,9 +4667,11 @@ impl Window {
             self.shut_tips();
             self.tips.item_up = false;
         } else {
-            // What lies over a thing by now counts for its tooltip.
-            self.mouse_hit_test = self.next_frame.hit_test(self.mouse_position);
-            tooltip_element = self.prepaint_tooltip(cx);
+            if !over_tooltip {
+                // What lies over a thing by now counts for its tooltip.
+                self.mouse_hit_test = self.next_frame.hit_test(self.mouse_position);
+                tooltip_element = self.prepaint_tooltip(false, cx);
+            }
             self.tooltip_let_go = false;
         }
 
@@ -4661,7 +4686,11 @@ impl Window {
         #[cfg(any(feature = "inspector", debug_assertions))]
         self.paint_inspector(inspector_element, cx);
 
-        self.paint_deferred_draws(cx);
+        self.paint_deferred_draws(false, cx);
+        if over_tooltip && let Some((mut tooltip_element, drawn)) = tooltip_element.take() {
+            self.as_drawn(&drawn, |window| tooltip_element.paint(window, cx));
+        }
+        self.paint_deferred_draws(true, cx);
 
         if let Some(mut prompt_element) = prompt_element {
             prompt_element.paint(self, cx);
@@ -4725,7 +4754,8 @@ impl Window {
         self.tooltip_bounds.as_ref().map(|t| t.bounds)
     }
 
-    fn prepaint_tooltip(&mut self, cx: &mut App) -> Option<(AnyElement, crate::zoom::Drawn)> {
+    /// `only_item`: none at all unless an item's comes first.
+    fn prepaint_tooltip(&mut self, only_item: bool, cx: &mut App) -> Option<(AnyElement, crate::zoom::Drawn)> {
         self.tips.item_up = false;
         let mut requests: Vec<TooltipRequest> =
             self.next_frame.tooltip_requests.iter().rev().flatten().cloned().collect();
@@ -4737,6 +4767,9 @@ impl Window {
             _ => 2,
         });
         for request in requests {
+            if only_item && !matches!(request.tooltip.kind, crate::TipKind::Item { .. }) {
+                return None;
+            }
             let mut element = request.tooltip.view.clone().into_any_element();
             let mut drawn = request.drawn.clone();
             let mut size = self.as_drawn(&drawn, |window| {
@@ -4824,7 +4857,41 @@ impl Window {
         Some(tooltip_bounds)
     }
 
-    fn prepaint_deferred_draws(&mut self, cx: &mut App) {
+    /// The mouse was last on something drawn with `OVER_ITEM_TOOLTIPS`.
+    pub(crate) fn is_over_tooltip(&self) -> bool {
+        let over = self.rendered_frame.hitboxes.get(self.over_tooltip.clone());
+        over.into_iter().flatten().any(|h| {
+            h.behavior == HitboxBehavior::BlockMouse
+                && h.bounds.intersect(&h.content_mask.bounds).contains(&self.mouse_position)
+        })
+    }
+
+    fn has_draws_over(&self, below: usize) -> bool {
+        self.next_frame.deferred_draws[..below].iter().any(|d| d.priority >= crate::OVER_ITEM_TOOLTIPS)
+    }
+
+    /// All but what is drawn over an item's tooltip. Says how many draws there were then.
+    fn prepaint_deferred_draws(&mut self, cx: &mut App) -> usize {
+        self.prepaint_draws(0, false, cx)
+    }
+
+    /// The rest, with what an item's tooltip and they themselves deferred since.
+    fn prepaint_draws_over(&mut self, below: usize, cx: &mut App) {
+        if !self.has_draws_over(below) {
+            return;
+        }
+        let order: SmallVec<[usize; 8]> = (0..below)
+            .filter(|ix| self.next_frame.deferred_draws[*ix].priority >= crate::OVER_ITEM_TOOLTIPS)
+            .collect();
+        let first = self.next_frame.deferred_draws.len();
+        for draw in &mut self.next_frame.deferred_draws[below..first] {
+            draw.priority = draw.priority.max(crate::OVER_ITEM_TOOLTIPS);
+        }
+        self.prepaint_round(order.into_iter().chain(below..first).collect(), cx);
+        self.prepaint_draws(first, true, cx);
+    }
+
+    fn prepaint_draws(&mut self, from: usize, over: bool, cx: &mut App) -> usize {
         assert_eq!(self.element_id_stack.len(), 0);
 
         // Process deferred draws in multiple rounds to support nesting.
@@ -4837,81 +4904,94 @@ impl Window {
         // slices on the next frame. Moving the draws out and re-appending them
         // shifts the indices of nested draws, causing reused subtrees to graft
         // the wrong deferred draws and panic in the dispatch tree.
-        let mut round_start = 0;
+        let mut round_start = from;
         let mut depth = 0;
         loop {
             let round_end = self.next_frame.deferred_draws.len();
             if round_start == round_end {
-                break;
+                break round_end;
             }
             // Limit maximum nesting depth to prevent infinite loops.
             assert!(depth < 10, "Exceeded maximum (10) deferred depth");
             depth += 1;
 
-            // Sort this round by priority.
-            let mut traversal_order = (round_start..round_end).collect::<SmallVec<[usize; 8]>>();
-            traversal_order.sort_by_key(|ix| self.next_frame.deferred_draws[*ix].priority);
-
-            for deferred_draw_ix in traversal_order {
-                let (element, parent_node, current_view, rem_size, absolute_offset, prepaint_range) = {
-                    let deferred_draw = &mut self.next_frame.deferred_draws[deferred_draw_ix];
-                    self.element_id_stack
-                        .clone_from(&deferred_draw.element_id_stack);
-                    self.text_style_stack
-                        .clone_from(&deferred_draw.text_style_stack);
-                    (
-                        deferred_draw.element.take(),
-                        deferred_draw.parent_node,
-                        deferred_draw.current_view,
-                        deferred_draw.rem_size,
-                        deferred_draw.absolute_offset,
-                        deferred_draw.prepaint_range.clone(),
-                    )
-                };
-                self.next_frame.dispatch_tree.set_active_node(parent_node);
-
-                let prepaint_start = self.prepaint_index();
-                if let Some(mut element) = element {
-                    let content_mask =
-                        self.next_frame.deferred_draws[deferred_draw_ix].content_mask;
-                    let drawn = self.next_frame.deferred_draws[deferred_draw_ix]
-                        .drawn
-                        .clone();
-                    let ((), accessed_entities) = cx.detect_accessed_entities(|cx| {
-                        self.draw_as(current_view, &drawn, |window| {
-                            window.with_rem_size(Some(rem_size), |window| {
-                                window.with_absolute_element_offset(absolute_offset, |window| {
-                                    window.with_content_mask(content_mask, |window| {
-                                        element.prepaint(window, cx);
-                                    });
-                                });
-                            });
-                        });
-                    });
-                    self.next_frame.deferred_draws[deferred_draw_ix].accessed_entities =
-                        accessed_entities;
-                    self.next_frame.deferred_draws[deferred_draw_ix].element = Some(element);
-                } else {
-                    cx.entities.extend_accessed(
-                        self.next_frame.deferred_draws[deferred_draw_ix]
-                            .accessed_entities
-                            .iter()
-                            .copied(),
-                    );
-                    self.reuse_prepaint(prepaint_range);
+            let mut round = SmallVec::<[usize; 8]>::new();
+            for ix in round_start..round_end {
+                let draw = &mut self.next_frame.deferred_draws[ix];
+                if over {
+                    draw.priority = draw.priority.max(crate::OVER_ITEM_TOOLTIPS);
                 }
-                let prepaint_end = self.prepaint_index();
-                self.next_frame.deferred_draws[deferred_draw_ix].prepaint_range =
-                    prepaint_start..prepaint_end;
+                if over || draw.priority < crate::OVER_ITEM_TOOLTIPS {
+                    round.push(ix);
+                }
             }
-
-            self.element_id_stack.clear();
-            self.text_style_stack.clear();
+            self.prepaint_round(round, cx);
             round_start = round_end;
         }
     }
 
-    fn paint_deferred_draws(&mut self, cx: &mut App) {
+    fn prepaint_round(&mut self, mut traversal_order: SmallVec<[usize; 8]>, cx: &mut App) {
+        // Sort this round by priority.
+        traversal_order.sort_by_key(|ix| self.next_frame.deferred_draws[*ix].priority);
+
+        for deferred_draw_ix in traversal_order {
+            let (element, parent_node, current_view, rem_size, absolute_offset, prepaint_range) = {
+                let deferred_draw = &mut self.next_frame.deferred_draws[deferred_draw_ix];
+                self.element_id_stack
+                    .clone_from(&deferred_draw.element_id_stack);
+                self.text_style_stack
+                    .clone_from(&deferred_draw.text_style_stack);
+                (
+                    deferred_draw.element.take(),
+                    deferred_draw.parent_node,
+                    deferred_draw.current_view,
+                    deferred_draw.rem_size,
+                    deferred_draw.absolute_offset,
+                    deferred_draw.prepaint_range.clone(),
+                )
+            };
+            self.next_frame.dispatch_tree.set_active_node(parent_node);
+
+            let prepaint_start = self.prepaint_index();
+            if let Some(mut element) = element {
+                let content_mask =
+                    self.next_frame.deferred_draws[deferred_draw_ix].content_mask;
+                let drawn = self.next_frame.deferred_draws[deferred_draw_ix]
+                    .drawn
+                    .clone();
+                let ((), accessed_entities) = cx.detect_accessed_entities(|cx| {
+                    self.draw_as(current_view, &drawn, |window| {
+                        window.with_rem_size(Some(rem_size), |window| {
+                            window.with_absolute_element_offset(absolute_offset, |window| {
+                                window.with_content_mask(content_mask, |window| {
+                                    element.prepaint(window, cx);
+                                });
+                            });
+                        });
+                    });
+                });
+                self.next_frame.deferred_draws[deferred_draw_ix].accessed_entities =
+                    accessed_entities;
+                self.next_frame.deferred_draws[deferred_draw_ix].element = Some(element);
+            } else {
+                cx.entities.extend_accessed(
+                    self.next_frame.deferred_draws[deferred_draw_ix]
+                        .accessed_entities
+                        .iter()
+                        .copied(),
+                );
+                self.reuse_prepaint(prepaint_range);
+            }
+            let prepaint_end = self.prepaint_index();
+            self.next_frame.deferred_draws[deferred_draw_ix].prepaint_range =
+                prepaint_start..prepaint_end;
+        }
+
+        self.element_id_stack.clear();
+        self.text_style_stack.clear();
+    }
+
+    fn paint_deferred_draws(&mut self, over: bool, cx: &mut App) {
         assert_eq!(self.element_id_stack.len(), 0);
 
         // Paint all deferred draws in priority order.
@@ -4923,6 +5003,9 @@ impl Window {
         let traversal_order = self.deferred_draw_traversal_order();
         let mut deferred_draws = mem::take(&mut self.next_frame.deferred_draws);
         for deferred_draw_ix in traversal_order {
+            if (deferred_draws[deferred_draw_ix].priority >= crate::OVER_ITEM_TOOLTIPS) != over {
+                continue;
+            }
             let deferred_draw = &mut deferred_draws[deferred_draw_ix];
             self.element_id_stack
                 .clone_from(&deferred_draw.element_id_stack);

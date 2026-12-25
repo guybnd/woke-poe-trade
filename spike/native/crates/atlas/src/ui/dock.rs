@@ -30,7 +30,7 @@ impl Tool for AtlasIcon {
     fn look(&self, w: &World) -> Look {
         let Some((s, of)) = self.state(w).and_then(|s| { let of = picked(&s)?.clone(); Some((s, of)) }) else { return Look::of(w.facts, ID, "Atlas strategy", false) };
         let menu = searches(&s, of.id).enumerate().flat_map(|(i, (name, _))| [Choice::new(format!("Search: {name}"), "fas fa-search", "search").arg(i.to_string()), Choice::new(format!("Copy: {name}"), "far fa-copy", "copy").arg(i.to_string())]).collect();
-        Look { wm_id: w.window(KIND), card_width: 336., menu, ..Look::of(w.facts, ID, if of.name.is_empty() { "Atlas strategy" } else { &of.name }, w.zone.kind == Some(Kind::Hideout)) }
+        Look { wm_id: Some(w.window(KIND)), card_width: 336., menu, ..Look::of(w.facts, ID, if of.name.is_empty() { "Atlas strategy" } else { &of.name }, w.zone.kind == Some(Kind::Hideout)) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };

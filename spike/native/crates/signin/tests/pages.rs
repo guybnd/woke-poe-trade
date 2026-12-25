@@ -138,7 +138,7 @@ fn net_worth_and_trades_have_all_their_answers() {
         ("game", json!({})), ("game-log-range", json!({ "from": 0, "to": 1 })), ("game-log-tail", json!({ "bytes": 10 })),
         ("market-at", json!({})), ("market-daily-date", json!({})), ("market-daily-item", json!({})), ("market-daily-prices", json!({})), ("market-latest", json!({})), ("market-series", json!({})),
         ("market-save", json!({})), ("market-import", json!({})), ("market-import-done", json!({})), ("market-import-status", json!({})),
-        ("poe2-stash", json!({})), ("poe2-stash-history", json!({})), ("poe2-stash-sync-set", json!({})), ("poe2-stash-sync-pause", json!({})), ("poe2-sync-exclusions", json!({})),
+        ("poe2-stash", json!({})), ("poe2-stash-history", json!({})), ("poe2-stash-sync-set", json!({})), ("poe2-stash-sync-pause", json!({})), ("poe2-sync-exclusions", json!({})), ("poe2-stash-tabs", json!({})),
         ("personal-flag", json!({})), ("personal-set", json!({ "on": true })), ("trade-allowance", json!({})), ("character-sync", json!({ "read": "now" })),
         ("stash-reader-config", json!({ "league": "L" })), ("stash-auth-status", json!({})), ("stash-cache", json!({})), ("stash-reader-status", json!({})), ("stash-reader-read", json!(null)),
         ("stash-tab-list", json!({})), ("stash-tab-choice", json!({ "league": "L" })), ("stash-tab-set-save", json!({ "league": "L" })), ("stash-tab-set-delete", json!({ "league": "L" })),

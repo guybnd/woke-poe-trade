@@ -67,6 +67,14 @@ impl Overlay {
         let now = self.windows.read(cx).any_stays(cx);
         if std::mem::replace(&mut self.stays, now) != now { self.on_screen(); cx.notify() }
     }
+    /// Which lies over which goes to the settings too, for the next start.
+    pub(super) fn keep_order(&self) {
+        // Somebody is reading them: the next save has it.
+        let Ok(mut s) = self.settings.try_borrow_mut() else { return };
+        let loot = s.widget("woke-loot-filter")["wmId"].as_i64().filter(|_| self.loot_up.is_some());
+        let open: Vec<i64> = self.layers.from_below().filter_map(|l| match l { Layer::Tool(id) => Some(id), Layer::Loot => loot, Layer::Check => None }).collect();
+        s.lie_so(&open);
+    }
     /// The lowest first, without what is out of sight for a window that is alone (`Body::ALONE`).
     pub(super) fn layers_drawn(&self, cx: &App) -> Vec<Layer> {
         let alone = self.by_itself(cx);
@@ -203,6 +211,7 @@ impl Overlay {
         self.cover_check(cx);
         let seen = self.windows_seen();
         if std::mem::replace(&mut self.layers.1, seen) == seen || !seen { return }
+        self.loot_back(cx);
         let Some(to) = self.front_focus(cx).filter(|_| window.focused(cx).is_none_or(|f| f == self.keys)) else { return };
         window.defer(cx, move |w, cx| w.focus(&to, cx));
         self.keys_here(cx);

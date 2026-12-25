@@ -5,9 +5,9 @@ use woke_ui::places::Placed as _;
 use super::numbers::{AddBox, NumberBox};
 use super::row::kind_colour;
 use super::Panel;
-use gpui::{AnyElement, Context, Entity, Focusable, KeyDownEvent, Rgba, SharedString, Subscription, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton, MouseDownEvent, Rgba, SharedString, Subscription, Window, div, prelude::*, px};
 use std::sync::Arc;
-use woke_price::actions::runes;
+use woke_price::actions::{Action, runes};
 use woke_price::add::{self, GROUP_TYPES, Gear, Hit, KINDS};
 use woke_price::look::kind::Kind;
 use woke_price::suggest::{self, From, Known};
@@ -169,16 +169,20 @@ impl Panel {
     }
     fn added_row(&mut self, at: usize, m: &AddedMod, group: AddedGroupType, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let off = m.disabled;
-        let mut row = div().flex().items_center().gap(px(6.)).px(px(6.)).py(px(3.))
+        // The same clicks as on the item's own mods.
+        let mut row = div().placed(("added", at)).debug_selector(|| format!("added-{at}"))
+            .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| { this.open_added_menu(at, e.position, cx); w.focus(&this.menu_focus, cx) }))
+            .flex().items_center().gap(px(6.)).px(px(6.)).py(px(3.))
             .child(div().placed(("tick", at)).flex_none().cursor_pointer().text_color(if off { DIM } else { GOLD_HI })
                 .tooltip(tip(if off { "Search with this mod" } else { "Leave this mod out of the search" }))
                 .child(tick_box(!off, px(13.)))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(m) = this.preset_mut().filters.added_mods.get_mut(at) { m.disabled = !m.disabled }
-                    this.changed(cx);
-                })))
+                .on_click(cx.listener(move |this, _, _, cx| this.tick_added(at, cx))))
             .child(div().placed(("kind", at)).flex_none().min_w(px(38.)).num(XS).text_color(DIM).tooltip(tip(KINDS[m.kind as usize].2)).child(add::label(m.kind).to_lowercase()));
-        let mut text = div().placed(("text", at)).flex_1().min_w_0().text_center().body(LG).text_color(colour(m.kind)).when(off, |d| d.opacity(0.5)).child(m.stat_ref.clone());
+        let mut text = div().placed(("text", at)).flex_1().min_w_0().text_center().label(LG).line_height(gpui::relative(1.3)).text_color(colour(m.kind)).cursor_pointer().when(off, |d| d.opacity(0.5)).child(m.stat_ref.clone())
+            .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| {
+                let keys = e.modifiers();
+                if keys.control { this.run_added(at, Action::SearchOnly, cx) } else if keys.alt { this.run_added(at, Action::Exclude, cx) } else { this.tick_added(at, cx) }
+            }));
         if m.kind == AddedModKind::Rune {
             let (data, item, line, not) = (self.data.clone(), self.item.clone(), m.stat_ref.clone(), group == AddedGroupType::Not);
             text = text.tooltip(move |w, cx| tip(rune_words(runes::giving(&data, &item, &line), not))(w, cx));
@@ -188,13 +192,21 @@ impl Panel {
             row = row.child(div().flex_none().text_color(DIM).child("\u{d7}")).child(div().placed(("weight", at)).child(self.add_box(AddBox::Weight(at), "1", 38., window, cx)).tooltip(tip("Weight: this mod's value counts this many times in the sum")));
         }
         row.child(self.add_box(AddBox::Min(at), "min", 52., window, cx)).child(self.add_box(AddBox::Max(at), "max", 52., window, cx))
-            .child(cross(("remove", at)).tooltip(tip("Remove")).on_click(cx.listener(move |this, _, _, cx| {
-                let mods = &mut this.preset_mut().filters.added_mods;
-                if at < mods.len() { mods.remove(at); }
-                this.boxes.retain(|b, _| !matches!(b, NumberBox::Add(_)));
-                this.changed(cx);
-            })))
+            .child(cross(("remove", at)).tooltip(tip("Remove")).on_click(cx.listener(move |this, _, _, cx| this.run_added(at, Action::Remove, cx))))
             .into_any_element()
+    }
+
+    fn tick_added(&mut self, at: usize, cx: &mut Context<Self>) {
+        if let Some(m) = self.preset_mut().filters.added_mods.get_mut(at) { m.disabled = !m.disabled }
+        self.changed(cx);
+    }
+    /// Does a line of its menu.
+    pub(crate) fn run_added(&mut self, at: usize, action: Action, cx: &mut Context<Self>) {
+        self.act(|p| p.run_added(at, action));
+        let left: Vec<u32> = add::groups_of(&self.preset().filters).iter().map(|g| g.id).collect();
+        self.adding.lines.retain(|l| left.contains(&l.0));
+        self.boxes.retain(|b, _| !matches!(b, NumberBox::Add(_)));
+        self.changed(cx);
     }
 
     fn add_box(&mut self, id: AddBox, hint: &'static str, width: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -297,6 +309,8 @@ impl Panel {
         out.into_any_element()
     }
 
+    #[cfg(test)]
+    pub(crate) fn found_mods(&self) -> Vec<String> { let index = self.kit.add_index(self.on_map()); self.adding.lines.iter().flat_map(|l| &l.1.hits).map(|h| index.entry(h).stat_ref.clone()).collect() }
     #[cfg(test)]
     pub(crate) fn finds_mods(&self, w: &Window, cx: &gpui::App) -> bool { self.adding.lines.iter().any(|l| l.1.field.read(cx).is_focused(w)) }
     /// The empty box's list, while it has the keyboard.

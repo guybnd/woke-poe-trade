@@ -879,6 +879,32 @@ const held = [
   })
 ]
 
+// ---- tools that were never opened ----
+
+/** The icons that come without their tool having an entry in the settings, and the tool each opens. */
+const NEVER = [['net-worth', 'woke-net-worth'], ['trade', 'woke-trade'], ['boss-runs', 'woke-boss-runs']]
+const never = [
+  part('never-opened', 120, "A tool that was never opened, and so isn't in the settings yet: a click on its icon while you play opens its window, and so does the line on its card.", 'The icons that only come with something to tell of, such as Market, Mechanics and the scans.', async (p, finds, game, ctx, s) => {
+    game.enter('boss')
+    game.offer('Kaltenhalt')
+    const entry = kind => config(s)?.widgets.find(w => w.wmType === kind)
+    for (const [i, [id, kind]] of NEVER.entries()) {
+      await needIcon(p, id, 12000)
+      finds.check(`${id}: not in the settings yet`, !entry(kind))
+      // The first by the line on its card, which the others have too.
+      const b = await mustCard(p, id), line = p.inside('overlay', b, 'open')
+      finds.check(`${id}: its card has the line that opens it`, line, names(p))
+      await p.keep(`never-${id}`)
+      if (i === 0 && line) await p.click(middle(line)); else await p.click(middle(await needIcon(p, id)))
+      finds.check(`${id}: its window opens`, await p.at('overlay', kind, 6000), names(p))
+      await p.keep(`never-${id}-open`)
+      if (!await p.front()) await p.key('Escape')
+      if (!await p.wait(() => p.front(), 3000)) throw new NotReached("the game didn't come back to the front")
+      await away(p)
+    }
+  }, { covers: [] })
+]
+
 // ---- what the app starts with ----
 
 const change = game => having(widget('woke-trade', { ping: false, trackBuying: true }), widget('woke-boss-runs'), widget('woke-campaign', { wmWants: 'show' }), c => { withFilter(c); c.widgets.at(-1).stricterHotkey = 'Ctrl + Alt + K' },
@@ -912,5 +938,6 @@ export default [
   area('toolbar', bar, c => Object.assign(c.widgets.find(w => w.wmType === 'price-check'), { hotkey: 'K', hotkeyHold: 'Alt' })),
   // Only what a new player has.
   area('toolbar-first', first, c => { c.woke.welcome = { due: true, labelOpens: 3 } }, { own: () => () => {}, before: () => {} }),
+  area('toolbar-never-opened', never, c => { c.widgets = c.widgets.filter(w => !NEVER.some(n => n[1] === w.wmType)) }, { page: false, own: () => () => {}, before: (kept, ctx) => { folder(kept, ctx); readerOn(kept) } }),
   area('toolbar-key-taken', held, c => { c.woke.hideAllHotkey = TAKEN }, { page: false, takes: [KEYS] })
 ]

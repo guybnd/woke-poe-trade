@@ -3,6 +3,7 @@
 //! unidentified unique whose worth is a hidden roll takes what another window
 //! looked up for it, or none. Ported from net-worth/prices.ts.
 use crate::item::{Item, Uniques};
+use crate::listed::Version;
 use crate::kinds::{gift_level, mod_variant, of as kind_of, only_by_mod, plain};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -44,6 +45,8 @@ pub struct Priced {
     pub category: Category,
     /// poe.ninja's last 7 days, in % since the first.
     pub graph: Option<Days>,
+    /// The same to judge it by (`PriceBook::settled`).
+    pub judged: Option<Days>,
     /// Whose price it is, of a gem or a Wombgift.
     pub variant: Option<String>,
     /// poe.ninja had none on 3 or more of those days.
@@ -111,6 +114,7 @@ fn own_bases<'h, 'a>(rows: Vec<&'h Hit<'a>>) -> Vec<&'h Hit<'a>> {
 
 /// One set of prices, each item looked up once.
 pub struct Prices<'a> {
+    book: &'a PriceBook,
     rows: Index<'a>,
     /// How many days the league has prices for: a new one's items aren't all thin.
     days: usize,
@@ -122,12 +126,14 @@ pub struct Prices<'a> {
     unid: &'a dyn Fn(&str) -> Option<f64>,
     known: HashMap<String, Option<Arc<Priced>>>,
 }
+/// PoE 2's base of it, which its runemastered kind says in the type line only.
+fn own_base(i: &Item) -> &str { if i.base_type.is_empty() || is_runic_base(&i.type_line) { &i.type_line } else { &i.base_type } }
 impl<'a> Prices<'a> {
     /// `unid`: what an unidentified unique was looked up to sell for.
     pub fn new(book: &'a PriceBook, uniques: &'a Uniques, saved: &'a Saved, unid: &'a dyn Fn(&str) -> Option<f64>) -> Prices<'a> {
         let rows = Index::new(book);
         let deck = rows.find("ITEM", "Stacked Deck", None).map(|h| h.row.chaos);
-        Prices { rows, days: book.feed_days(), divine: book.divine, poe2: book.poe2, deck, uniques, saved, unid, known: HashMap::new() }
+        Prices { book, rows, days: book.feed_days(), divine: book.divine, poe2: book.poe2, deck, uniques, saved, unid, known: HashMap::new() }
     }
 
     pub fn of(&mut self, i: &Item) -> Option<Arc<Priced>> {
@@ -152,7 +158,7 @@ impl<'a> Prices<'a> {
         // price here and one there (15.3c, 421.1c); The Doctor's 66.3c is the other way
         // round. One rule for both would be a change to both, so don't "fix" one alone.
         let p = self.look(i).map(|mut p| {
-            if let Some(g) = &p.graph { p.thin = graph_gaps(g, self.days) >= THIN_GAPS; p.one_day = priced_only_today(g, self.days) }
+            if let Some(g) = &p.judged { p.thin = graph_gaps(g, self.days) >= THIN_GAPS; p.one_day = priced_only_today(g, self.days) }
             Arc::new(p)
         });
         self.known.insert(key, p.clone());
@@ -160,7 +166,9 @@ impl<'a> Prices<'a> {
     }
 
     fn price(&self, h: &Hit, category: Category, saved: Option<(&str, &str, Option<&str>)>) -> Priced {
-        Priced { chaos: h.row.chaos, category, graph: h.row.graph.as_deref().map(Days::from), saved: saved.and_then(|(ns, name, v)| self.saved.of(ns, name, v)), ..Priced::default() }
+        let graph = h.row.graph.as_deref().map(Days::from);
+        let judged = graph.clone().map(|g| match self.book.settled(&g) { std::borrow::Cow::Borrowed(_) => g.clone(), std::borrow::Cow::Owned(o) => o.into() });
+        Priced { chaos: h.row.chaos, category, graph, judged, saved: saved.and_then(|(ns, name, v)| self.saved.of(ns, name, v)), ..Priced::default() }
     }
 
     fn look(&self, i: &Item) -> Option<Priced> {
@@ -195,6 +203,14 @@ impl<'a> Prices<'a> {
         Some(self.price(any, Category::Other, Some(("ITEM", line, any.row.variant.as_deref()))))
     }
 
+    /// Whether a unique's price is its own, by its base. PoE 1's names have links and mods beside that.
+    /// `sockets`: poe.ninja's prices don't tell them apart, and buyers pay a lot for a second or third.
+    pub fn version(&self, i: &Item, sockets: usize) -> Version {
+        if !self.poe2 || !i.is_unique() { return Version::Any }
+        let rows = self.rows.variants("UNIQUE", i.unique_name());
+        let base = own_base(i);
+        if rows.is_empty() || rows.iter().any(|r| variant(r) == base || variant(r) == "Relic") { if sockets > 1 { Version::Sockets } else { Version::Own } } else { Version::Plain }
+    }
     fn unique(&self, i: &Item) -> Option<Priced> {
         let name = i.unique_name();
         if !self.poe2 {
@@ -212,7 +228,9 @@ impl<'a> Prices<'a> {
             }
         }
         let rows = self.rows.variants("UNIQUE", name);
-        let exact = self.rows.find("UNIQUE", name, None);
+        // PoE 2's rows are a base each.
+        let base = own_base(i);
+        let exact = self.rows.find("UNIQUE", name, None).or_else(|| if self.poe2 { self.rows.find("UNIQUE", name, Some(base)) } else { None });
         let runic = || is_runic_base(&i.type_line).then(|| rows.iter().find(|r| variant(r) == i.type_line)).flatten();
         let plain = exact.as_ref().or_else(runic).or_else(|| cheapest(own_bases(rows.iter().filter(|r| links_of(r) == 0.).collect()).into_iter()));
         let links = i.links.unwrap_or(0.);
@@ -228,7 +246,7 @@ impl<'a> Prices<'a> {
     fn linked<'h>(&self, rows: &'h [Hit<'a>], links: f64, base: &str, plain: Option<&Hit>) -> Option<&'h Hit<'a>> {
         let all: Vec<_> = rows.iter().filter(|r| links_of(r) == links).collect();
         let own: Vec<_> = all.iter().copied().filter(|r| variant(r).split(", ").any(|p| p == base)).collect();
-        let row = cheapest(if own.is_empty() { all } else { own }.into_iter().filter(|r| r.row.graph.as_ref().is_none_or(|g| graph_gaps(g, self.days) < THIN_GAPS)));
+        let row = cheapest(if own.is_empty() { all } else { own }.into_iter().filter(|r| r.row.graph.as_ref().is_none_or(|g| graph_gaps(&self.book.settled(g), self.days) < THIN_GAPS)));
         row.filter(|r| plain.is_none_or(|p| r.row.chaos >= p.row.chaos)).or_else(|| if links > 5. { self.linked(rows, links - 1., base, plain) } else { None })
     }
 }

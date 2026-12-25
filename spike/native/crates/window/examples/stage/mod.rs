@@ -109,7 +109,8 @@ impl Run {
         let end = Instant::now() + Duration::from_secs(5);
         loop { self.settle(); if self.find(name).is_none() { return } assert!(Instant::now() < end, "{}: \"{name}\" stayed", self.tag) }
     }
-    pub fn hover(&mut self, p: Point<Pixels>) { self.raw(|w, cx| { w.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: p, pressed_button: None, modifiers: Default::default() }), cx); w.draw(cx).clear(cx); }); }
+    pub fn hover(&mut self, p: Point<Pixels>) { self.hover_with(p, Modifiers::default()) }
+    pub fn hover_with(&mut self, p: Point<Pixels>, modifiers: Modifiers) { self.raw(|w, cx| { w.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: p, pressed_button: None, modifiers }), cx); w.draw(cx).clear(cx); }); }
     pub fn press(&mut self, button: MouseButton, p: Point<Pixels>, click_count: usize, modifiers: Modifiers) {
         if button == MouseButton::Left && std::env::var_os("MOVES").is_some() { return self.moves(|r| r.pressed(button, p, click_count, modifiers)) }
         self.pressed(button, p, click_count, modifiers)

@@ -224,7 +224,7 @@ impl gpui::ScrollBars for GameBars {
         let set = worn();
         if let Some(img) = set.get("scroll-track") { crate::art::column(w, &img, bar) }
         let piece = |name: &str| set.get(&format!("scroll-thumb-{name}{}", if lit { "-lit" } else { "" }));
-        if let (Some(top), Some(mid), Some(foot)) = (piece("top"), piece("mid"), piece("bot")) { crate::art::thumb(w, [&top, &mid, &foot], thumb) }
+        if let (Some(top), Some(mid), Some(foot)) = (piece("top"), piece("mid"), piece("bot")) { w.with_thumb(|w| crate::art::thumb(w, [&top, &mid, &foot], thumb)) }
     }
 }
 /// The bar of what isn't in a window (App.vue).
@@ -232,7 +232,9 @@ struct Dents;
 impl gpui::ScrollBars for Dents {
     fn width(&self) -> Pixels { BAR }
     fn paint(&self, bar: Bounds<Pixels>, thumb: Bounds<Pixels>, _: bool, w: &mut Window) {
-        for (b, dark) in [(bar, 0.3), (thumb, 0.5)] { w.paint_inset_shadows(b, gpui::Corners::default(), &[shadow(0., 0., 6., 0., ca(0, dark), true)]) }
+        let dent = |b, dark, w: &mut Window| w.paint_inset_shadows(b, gpui::Corners::default(), &[shadow(0., 0., 6., 0., ca(0, dark), true)]);
+        dent(bar, 0.3, w);
+        w.with_thumb(|w| dent(thumb, 0.5, w));
     }
 }
 impl Surface {

@@ -2820,7 +2820,7 @@ impl Interactivity {
                                             && let Some(scroll) = &self.scroll_offset
                                         {
                                             let (at, scroll) = (-scroll.borrow().y, scroll.clone());
-                                            bar.paint(at, move |to| scroll.borrow_mut().y = -to, window);
+                                            bar.paint(at, glided.as_ref(), move |to| scroll.borrow_mut().y = -to, window);
                                         }
 
                                         if let Some(_hitbox) = hitbox {
@@ -4049,7 +4049,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
                 Some(ActiveTooltip::Visible { tooltip, is_hoverable }) => match tooltip.kind {
                     _ if *is_hoverable && tooltip_id.is_some_and(|id| id.is_hovered(window)) => false,
                     TipKind::Item { .. } if window.modifiers().alt => {
-                        !tooltip_id.is_some_and(|id| id.is_hovered(window))
+                        !tooltip_id.is_some_and(|id| id.is_hovered(window)) && !window.is_over_tooltip()
                     }
                     TipKind::Item { .. } => e.button == MouseButton::Right || !hovered,
                     TipKind::Words => true,

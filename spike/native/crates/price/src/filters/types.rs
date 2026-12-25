@@ -202,7 +202,12 @@ pub struct AddedMod {
     pub min: Option<f64>,
     pub max: Option<f64>,
     pub disabled: bool,
+    /// While it is left out.
+    pub before_not: Option<BeforeNot>,
 }
+/// Where an added mod was before it went into a Not, and its numbers.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BeforeNot { pub group: u32, pub min: Option<f64>, pub max: Option<f64> }
 #[derive(Debug, Clone, PartialEq)]
 pub struct TemplateNotMod { pub stat_ref: String, pub trade_id: Vec<String> }
 

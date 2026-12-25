@@ -59,7 +59,7 @@ pub fn rarity_for(item: &CraftItem, side: Gen, rare: bool) -> Option<Rarity> {
     let used = used(&item.mods);
     up[at..].iter().copied().find(|&r| {
         let l = limits(item, r);
-        // The other side's mods must fit it too (fractured ones stay on a Normal item).
+        // The other side's mods must fit it too.
         l[side] > used[side] && (r == item.rarity || used[side.other()] <= l[side.other()]) && (!rare || r == Rarity::Rare)
     })
 }

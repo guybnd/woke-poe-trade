@@ -355,6 +355,8 @@ pub struct Overlay {
     loot: Option<Entity<Editor>>,
     /// While it's open, which it stays beside a check and with the game in front (then unseen).
     loot_up: Option<LootWindow>,
+    /// The overlay hasn't been up yet: its window may have been left open the last time.
+    loot_left: bool,
     loot_place: Option<Position>,
     /// Where the steps for a new filter file were drawn.
     steps_drawn: Rc<Cell<Bounds<Pixels>>>,
@@ -1000,6 +1002,7 @@ impl Overlay {
     fn save_settings(&self) {
         self.keep_prices();
         if self.trial { return }
+        self.keep_order();
         let s = self.settings.borrow();
         // One that has the overlay to itself (Settings) doesn't open with the next start.
         // What of ours is alone (Item info, the map check) isn't opened by the settings at all.
@@ -1462,6 +1465,27 @@ impl Overlay {
     fn loot_open(&self, open: bool) {
         let mut s = self.settings.borrow_mut();
         if let Some(id) = s.widget("woke-loot-filter")["wmId"].as_i64() { s.set_open(id, open) }
+    }
+    /// How it lies among the others, by its entry in the settings: while that says it's open, and the tool is on.
+    fn loot_lies(&self) -> Option<i64> {
+        let s = self.settings.borrow();
+        let w = s.widget("woke-loot-filter");
+        (w["wmWants"] == "show" && s.widget_on("woke-loot-filter")).then(|| w["wmZorder"].as_i64().unwrap_or(0))
+    }
+    /// Its window was left open when the app last ended: it is there again as the overlay first comes, between the
+    /// others as it lay (`Settings::lie_so`).
+    pub(super) fn loot_back(&mut self, cx: &mut Context<Self>) {
+        let Some(win) = self.win.filter(|_| std::mem::take(&mut self.loot_left) && self.loot_up.is_none()) else { return };
+        // Switched off since, or shut: its icon counts it as shut too.
+        if self.loot_lies().is_none() { return self.loot_open(false) }
+        let me = cx.weak_entity();
+        cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| {
+            let Some(z) = this.loot_lies().filter(|_| this.loot_up.is_none()) else { return };
+            let over: Vec<Layer> = this.layers.from_below().filter(|l| matches!(l, Layer::Tool(id) if this.settings.borrow_mut().widget_by_id(*id).and_then(|w| w["wmZorder"].as_i64()).unwrap_or(0) > z)).collect();
+            this.open_loot_at(None, w, cx);
+            for l in &over { this.raise(*l, cx) }
+            if !over.is_empty() && let Some(to) = this.front_focus(cx) { w.focus(&to, cx) }
+        })); });
     }
     /// The loot filter's window: as it was left, or on a rule's own page.
     pub(crate) fn open_loot_at(&mut self, to: Option<(woke_filter_ui::altf::Rule, Option<woke_loot::rows::Row>)>, window: &mut Window, cx: &mut Context<Self>) {
@@ -2333,12 +2357,6 @@ fn open_settings(host: &Host, game: Game) -> Settings {
     let mut s = Settings::new(settings_game(game), host.start_settings());
     s.reader = host.reader();
     s.migrate_dock();
-    // Windows start shut: which are open is this run's own.
-    let open: Vec<i64> = s.widgets().iter().filter(|w| w["wmWants"] == "show").filter_map(|w| w["wmId"].as_i64()).collect();
-    for id in open { s.set_open(id, false) }
-    // The bar counts as a window in there. Saved as shut, today's app would show none.
-    let bar = s.menu()["wmId"].as_i64();
-    if let Some(id) = bar { s.set_open(id, true) }
     s
 }
 
@@ -2388,6 +2406,7 @@ pub fn run(args: &[String]) {
         if !listen.is_empty() { let host = host.clone(); woke_base::spawn("page listener", move || host.listen(&listen)); }
         if !test { crate::admin::start(host.setup.clone(), word) }
         host.with_looks(|l| looks::first(l, cx));
+        checks::keep_tip_days();
         let span = checks::first_span(|| host.setup.page_storage());
         let (first, sight, titled) = (host.clone(), host.clone(), stand_in.is_some());
         let own_title = host.setup.settings()["windowTitle"].as_str().unwrap_or("").to_string();
@@ -2398,6 +2417,15 @@ pub fn run(args: &[String]) {
             window_background: WindowBackgroundAppearance::Transparent, ..Default::default()
         }, move |window, cx| cx.new(|cx| {
             let mut settings = open_settings(&host, Game::Poe1);
+            let windows = cx.new(|_| {
+                let mut all = woke_window::Windows::new(false);
+                crate::features::windows(&host, &mut all);
+                woke_settings::opens::draws([all.kinds(), crate::features::NO_WINDOW.to_vec()].concat(), all.alone_kinds());
+                all
+            });
+            // What was left open is there again with the overlay, never with a price check. What goes with the overlay went with it.
+            let left = windows.read(cx);
+            settings.start_open(|w| w["wmType"].as_str().is_some_and(|k| match opens(k) { Opens::Native => !left.alone_kinds().contains(&k) && !left.goes(w), Opens::Filter => true, _ => false }));
             for (kind, prop, key) in &set { if let Some(w) = settings.widget_mut(kind) { w[prop] = match key.as_str() { "" => serde_json::Value::Null, "true" => true.into(), key => key.into() } } }
             let first_place = settings.widget("price-check")["wokeWindow"].clone();
             let settings: Shared = Rc::new(std::cell::RefCell::new(settings));
@@ -2423,12 +2451,6 @@ pub fn run(args: &[String]) {
             Overlay::join_sites(&tools, cx);
             crate::features::sites(&host.features, cx);
             let _tools = cx.subscribe_in(&tools, window, |this: &mut Overlay, _, e: &ToolsEvent, w, cx| this.tool_said(e, w, cx));
-            let windows = cx.new(|_| {
-                let mut all = woke_window::Windows::new(false);
-                crate::features::windows(&host, &mut all);
-                woke_settings::opens::draws([all.kinds(), crate::features::NO_WINDOW.to_vec()].concat(), all.alone_kinds());
-                all
-            });
             let _windows = cx.subscribe(&windows, |this: &mut Overlay, _, e, cx| this.window_told(e, cx));
             let me = cx.weak_entity();
             let _own_key = hotkey::goes_ahead(move |k, cx| me.upgrade().is_some_and(|o| o.read(cx).is_own_key(k)), window, cx);
@@ -2501,7 +2523,7 @@ pub fn run(args: &[String]) {
                 ties: Default::default(),
                 health: Default::default(),
                 search,
-                loot_up: None,
+                loot_up: None, loot_left: true,
                 loot_place: loot_window::saved_place(), steps_drawn: Rc::default(), filter_step: 0,
                 loot_rest: None,
                 stuck: None,

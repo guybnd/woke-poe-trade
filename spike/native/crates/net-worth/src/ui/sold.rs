@@ -18,6 +18,7 @@ use woke_ui::parts::choose::segmented;
 use woke_ui::parts::item::{self, Named, Whole};
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Entry, item as line};
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::profit::{Ask, Profit};
 use woke_ui::parts::reach::{ByKey as _, hold};
 use woke_ui::parts::search::search;
@@ -73,11 +74,11 @@ pub fn text_of(s: &Sale) -> String {
 }
 /// What it sold for: in the unit shown, or as it was sold where poe.ninja has no price for that.
 pub fn price_text(ui: &Ui, s: &Sale) -> (String, Option<f64>) {
-    match ui.s.rates.chaos(&s.price) { Some(c) => (ui.money.text(c), Some(c)), None => (format!("{} {}", format_amount(s.price.amount), sale::unit(&s.price.currency, ui.poe2)), None) }
+    match ui.s.rates.chaos(&s.price) { Some(c) => (ui.money.text(c), Some(c)), None => (super::up::set_text(&s.price, ui.poe2), None) }
 }
 pub fn price(ui: &Ui, s: &Sale, size: f32) -> gpui::Div {
     let (text, chaos) = price_text(ui, s);
-    if chaos.is_some() { ui.with_coin(text, size) } else { div().flex_none().whitespace_nowrap().child(text) }
+    if chaos.is_some() { ui.with_coin(text, size) } else { window_price(&text, 12., ui.poe2) }
 }
 /// Against poe.ninja's price now. `i`: its place in the sales.
 pub fn versus(ui: &Ui, i: usize, s: &Sale) -> Option<f64> { sale::versus(ui.s.rates.chaos(&s.price), ui.s.asks.get(i).copied().flatten(), s.stack) }
@@ -247,7 +248,7 @@ fn row(ui: &Ui, line: &Line, i: usize, s: &Sale) -> AnyElement {
     let menu = { let act = act.clone(); move || p.menu(&act) };
     line.cells([
         div().flex().items_center().gap(px(6.)).size_full().min_w_0().child(name).children(p.tag()).into_any_element(),
-        div().truncate().text_color(DIM).child(format!("{} {}", format_amount(s.price.amount), sale::unit(&s.price.currency, ui.poe2))).into_any_element(),
+        div().truncate().text_color(DIM).child(window_price(&super::up::set_text(&s.price, ui.poe2), 12., ui.poe2)).into_any_element(),
         div().text_color(if out { DIM } else { GOLD }).when(out, |d| d.line_through()).child(worth).into_any_element(),
         div().text_color(versus_ink(v)).whitespace_nowrap().child(if against.is_empty() { "—".into() } else { against }).into_any_element(),
         div().id("when").relative().flex().items_center().justify_end().size_full().text_color(DIM).whitespace_nowrap().child(line_marks::day_or_time(s.at, ui.now)).tooltip(tip(full_time(s.at))).child(p.acts(id.clone(), known.named().clone(), &ui.popups, &act)).into_any_element(),

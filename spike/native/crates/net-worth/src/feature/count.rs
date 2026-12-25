@@ -1,6 +1,6 @@
 //! A finished read of your stash: valued, set against the one before, and saved
 //! as a point of the chart, with no window open too. Ported from net-worth/store.ts.
-use super::files::Summed;
+use super::files::{LeftOut, Summed};
 use super::*;
 use crate::baseline::diff;
 use crate::guard::Guard;
@@ -117,7 +117,13 @@ impl NetWorth {
         }
         let days: Vec<(i64, Option<f64>)> = f.history.get().days.values().map(|d| (d.at, d.divine)).collect();
         keep(&mut self.sale_rates, sale::Rates::new(Some(&book), days.into_iter()));
-        if poe2 && let Some(sync) = f.two.sync.as_ref().filter(|_| f.two.heard) {
+        if poe2 && let Some(sync) = f.two.sync.as_ref().filter(|s| f.two.heard && !s.left.is_empty()) && !f.two.left.as_ref().is_some_and(|l| Arc::ptr_eq(&l.items, &sync.left) && Arc::ptr_eq(&l.book, &book)) {
+            let sums = poe2::value(&sync.left, |i| market(&mut prices, i).map(|p| (p.chaos, None)), &IndexMap::new(), &IndexSet::new());
+            f.two.left = Some(LeftOut { items: sync.left.clone(), book: book.clone(), tabs: Arc::new(sums.tabs) });
+        }
+        // Before you picked nothing counts: not as zero either.
+        if poe2 && f.two.sync.as_ref().is_some_and(|s| s.needs_pick()) { (f.two.rows, f.two.of) = (None, None) }
+        else if poe2 && let Some(sync) = f.two.sync.as_ref().filter(|_| f.two.heard) {
             let mine: IndexMap<String, f64> = serde_json::from_value(self.set.tool["poe2Prices"][&*league].clone()).unwrap_or_default();
             let out: IndexSet<String> = serde_json::from_value(self.set.tool["poe2Ignored"][&*league].clone()).unwrap_or_default();
             let same = f.two.rows.is_some() && f.two.of.as_ref().is_some_and(|o| Arc::ptr_eq(&o.items, &sync.items) && Arc::ptr_eq(&o.book, &book) && Arc::ptr_eq(&o.uniques, &uniques) && o.mine == mine && o.out == out && o.unids.iter().all(|(n, p)| unid(n) == *p));
@@ -133,7 +139,7 @@ impl NetWorth {
         // Your listings, each against poe.ninja's price for one.
         let listed = f.listed.get().0.clone();
         if listed.league != *league || !b.sales.known { return keep(&mut f.rows, vec![]) }
-        keep(&mut f.rows, listed::rows(&listed, &b.sales.list, &self.sale_rates, |s| market(&mut prices, &s.item()).map(|p| listed::Ninja { chaos: p.chaos, thin: p.thin }), now, stale));
+        keep(&mut f.rows, listed::rows(&listed, &b.sales.list, &self.sale_rates, |s| { let i = s.item(); market(&mut prices, &i).map(|p| listed::Ninja { chaos: p.chaos, thin: p.thin, version: prices.version(&i, listed::sockets(s)) }) }, now, stale));
         if poe2 { return }
         let items: Vec<(String, f64)> = f.rows.iter().map(|r| (listed.listings[r.at].id.clone(), (r.worth() * 100.).round() / 100.)).collect();
         if b.small.each.get().as_ref().is_none_or(|e| e.league != *league || e.items != items) { b.small.each.update(cx, move |e| *e = Some(listed::Counted { league: league.to_string(), at: now, items: items.clone() })); }

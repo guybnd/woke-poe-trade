@@ -184,11 +184,42 @@ mod play {
         p.r.shot("tooltip");
         p.shut();
         // The skill a unique gives opens its own tooltip from the unique's.
-        let skills = if poe2 { [("corpsewade", "Decompose", "skill"), ("fidelio", "Curtain Call", "item-skill")] } else { [("allelopathy", "Blight", "skill"), ("bubonic trail", "Death Walk", "item-skill")] };
+        let skills: &[(&str, &str, &str)] = if poe2 { &[("hallowed monarch", "Holyflame Link", "skill"), ("fidelio", "Curtain Call", "item-skill"), ("bone wand", "Bone Blast", "base-skill")] } else { &[("allelopathy", "Blight", "skill"), ("bubonic trail", "Death Walk", "item-skill")] };
         for (item, skill, shot) in skills {
             p.open(item, By::Click);
             { let at = p.r.at(&format!("skill {skill}")).center(); p.r.hover(at); p.r.later(Duration::from_secs(1)); }
             p.r.shot(shot);
+            p.shut();
+        }
+        // In a tooltip over a row, the same with Alt held.
+        let (base, skill) = if poe2 { ("lavish crown", "Holyflame Link") } else { ("satin gloves", "Blight") };
+        p.open(base, By::Click);
+        println!("{base}: {:?}", p.r.names().into_iter().filter(|n| n.starts_with("on-base")).collect::<Vec<_>>());
+        for i in 0..6 {
+            let Some(row) = p.r.names().into_iter().find(|n| *n == format!("on-base {i}")) else { break };
+            let at = p.r.at(&row).center();
+            p.r.hover(at); p.r.later(Duration::from_secs(1));
+            if !p.r.names().iter().any(|n| *n == format!("skill {skill}")) { p.r.hover(point(px(1.), px(1.))); continue }
+            let word = p.r.at(&format!("skill {skill}")).center();
+            for _ in 0..2 { p.r.hover_with(word, gpui::Modifiers::alt()); p.r.later(Duration::from_millis(300)); }
+            p.r.shot("alt-skill");
+            break
+        }
+        p.r.hover(point(px(1.), px(1.)));
+        p.shut();
+        // The row of another version changes the tooltip under the table, and none opens over it.
+        for (item, row, shot) in if poe2 { [("matsya", "price-1", "version")] } else { [("impresence", "price-2", "version")] } {
+            p.open(item, By::Click);
+            if p.r.names().iter().any(|n| n == row) { let at = p.r.at(row).center(); p.r.hover(at); p.r.later(Duration::from_secs(1)); p.r.shot(shot) } else { println!("{item}: no {row}") }
+            p.shut();
+        }
+        // An underlined word says what it means: on a unique, a base, what lies under a unique, a rune and a gem.
+        let words: &[(&str, &str, &str)] = if poe2 { &[("greentusk", "Parried", "unique"), ("gemini bow", "Projectile", "base"), ("iron rune", "Physical", "rune"), ("fireball", "Projectile", "gem")] } else { &[("tawm", "Onslaught", "unique")] };
+        for (item, _, shot) in words {
+            p.open(item, By::Click);
+            let all: Vec<String> = p.r.names().into_iter().filter(|n| n.starts_with("keyword ")).collect();
+            println!("{item}: {all:?}");
+            if let Some(first) = all.first() { let at = p.r.at(first).center(); p.r.hover(at); p.r.later(Duration::from_secs(1)); p.r.shot(&format!("word-{shot}")) }
             p.shut();
         }
         p.open("", By::Letters);

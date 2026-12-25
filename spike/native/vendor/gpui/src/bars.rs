@@ -15,7 +15,7 @@ use std::rc::Rc;
 pub trait ScrollBars {
     /// How wide it is, and how much less room there is beside it.
     fn width(&self) -> Pixels;
-    /// `lit`: the mouse is on the thumb, or holds it.
+    /// `lit`: the mouse is on the thumb, or holds it. The thumb is painted in [`Window::with_thumb`].
     fn paint(&self, bar: Bounds<Pixels>, thumb: Bounds<Pixels>, lit: bool, window: &mut Window);
 }
 thread_local! { static NOW: RefCell<Option<Rc<dyn ScrollBars>>> = const { RefCell::new(None) }; }
@@ -167,7 +167,7 @@ impl Bar {
         Bar { bars, hitbox, most, held: state.held.clone() }
     }
     /// `at`: how far down it is. `go` scrolls it to there.
-    pub fn paint(self, at: Pixels, go: impl Fn(Pixels) + 'static, window: &mut Window) {
+    pub fn paint(self, at: Pixels, glided: Option<&crate::wheel::Glided>, go: impl Fn(Pixels) + 'static, window: &mut Window) {
         let (bar, most) = (self.hitbox.bounds, f32::from(self.most));
         let high = f32::from(bar.size.height);
         if high < 1. || most <= 0. {
@@ -177,7 +177,9 @@ impl Bar {
         let thumb = Bounds::new(point(bar.left(), bar.top() + px(down)), size(bar.size.width, px(long)));
         let on = move |window: &Window, hitbox: &Hitbox| hitbox.is_hovered(window) && thumb.contains(&window.mouse_position());
         let lit = self.held.get().is_some() || on(window, &self.hitbox);
+        window.thumb = glided.map(|g| g.along((high - long) / most));
         self.bars.paint(bar, thumb, lit, window);
+        window.thumb = None;
         window.set_cursor_style(crate::CursorStyle::Arrow, &self.hitbox);
         let to = Rc::new(move |y: Pixels, grab: Pixels, window: &mut Window| {
             let part = f32::from(y - grab - bar.top()) / (high - long).max(1.);

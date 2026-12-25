@@ -1701,7 +1701,7 @@ impl Element for List {
         }));
         if let Some(bar) = prepaint.bar.take() {
             let (at, state) = (-self.state.scroll_px_offset_for_scrollbar().y, self.state.clone());
-            bar.paint(at, move |to| state.set_offset_from_scrollbar(point(px(0.), -to)), window);
+            bar.paint(at, prepaint.glided.as_ref(), move |to| state.set_offset_from_scrollbar(point(px(0.), -to)), window);
         }
     }
 }

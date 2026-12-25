@@ -366,7 +366,17 @@ impl Run {
         let league = i["league"].as_str().unwrap_or("");
         let answers: Vec<_> = poe2_prices::sources(league, &[]).into_iter().map(|s| { let kind = s.path.rsplit('=').next().unwrap_or(""); let a = i["answers"].get(kind).cloned(); (s, a) }).collect();
         let out = poe2_prices::overviews(league, &answers, &mut self.last_good, &mut self.days, None, num(&i["now"]));
-        json!({ "text": out.unwrap_or_else(|e| e), "days": self.days })
+        // Today's app fills the days before its record with the first price; here they're empty, and filled only to judge by.
+        let text = out.unwrap_or_else(|e| e);
+        let filled = PriceBook::read(text.clone(), league, true, num(&i["now"])).map(|b| {
+            let mut t = text[..text.rfind(",\"recorded\":[").expect("its days")].to_string() + "}";
+            for row in b.blocks.iter().filter(|x| !x.lookup_only).flat_map(|x| b.rows(x)) {
+                let line = |g: &[Option<f64>]| format!("\"graph\":{}", js(g.iter().map(|v| v.map_or(Value::Null, |v| if v.fract() == 0. { json!(v as i64) } else { json!(v) })).collect::<Vec<_>>()));
+                t = t.replacen(&line(&row.graph), &line(&b.settled(&row.graph)).replace("graph", "GRAPH"), 1);
+            }
+            t.replace("GRAPH", "graph")
+        });
+        json!({ "text": filled.unwrap_or(text), "days": self.days })
     }
 
     fn trust(&self, i: &Value) -> Value {

@@ -133,6 +133,12 @@ pub(crate) struct Glided {
     /// How far past its edges it's seen on its way.
     pub over: Edges<Pixels>,
 }
+impl Glided {
+    /// What goes along with it, the other way and so much less far.
+    pub fn along(&self, part: f32) -> (Moving, f32) {
+        (self.way.clone(), -f32::from(self.way.from().y) * part)
+    }
+}
 /// How this glides now. Asked once a frame, before what is in it has its place.
 pub(crate) fn glided(of: &Of, window: &Window, cx: &App) -> Option<Glided> {
     let id = window.handle.window_id();
@@ -202,6 +208,17 @@ impl Window {
         self.content_mask_stack.push(ContentMask { bounds: seen.extend(g.over) });
         let result = f(self);
         self.content_mask_stack.pop();
+        self.next_frame.scene.groups.back_to(depth);
+        result
+    }
+
+    /// Paints the thumb of a scroll bar ([`crate::ScrollBars`]): it goes along with what glides.
+    pub fn with_thumb<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        let Some((way, from)) = self.thumb.take() else { return f(self) };
+        let depth = self.next_frame.scene.groups.depth();
+        let (outer, scale) = (self.next_frame.scene.groups.now(), self.scale_factor());
+        self.next_frame.scene.groups.begin(Group::new(way, outer).from(from * scale));
+        let result = f(self);
         self.next_frame.scene.groups.back_to(depth);
         result
     }

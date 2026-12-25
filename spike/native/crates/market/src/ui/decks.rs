@@ -349,7 +349,7 @@ impl Tool for DecksIcon {
         let now = s.as_ref().and_then(|s| s.now.as_ref());
         let mut menu = vec![Choice::new("New session", "fas fa-redo", "new"), Choice::new("Open in window", "fas fa-up-right-from-square", "window")];
         if s.as_ref().is_some_and(|s| s.popup) { menu.push(Choice::new("Place the big-hit popup", "fas fa-grip-vertical", "place")) }
-        Look { wm_id: w.window(KIND), badge: now.map(|n| n.decks.to_string()), glow: now.is_some_and(|n| n.glow), card_width: 352., menu, ..Look::of(w.facts, self.id(), "Stacked decks", now.is_some()) }
+        Look { wm_id: Some(w.window(KIND)), badge: now.map(|n| n.decks.to_string()), glow: now.is_some_and(|n| n.glow), card_width: 352., menu, ..Look::of(w.facts, self.id(), "Stacked decks", now.is_some()) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some((n, sum)) = self.state(w).and_then(|s| Some((s.now.clone()?, s))).and_then(|(n, s)| Some((n.summary.clone()?, (n, s)))).map(|(sum, n)| (n, sum)) else { return div().into_any_element() };
@@ -401,7 +401,7 @@ impl Tool for DecksIcon {
             // Of the session it was typed for, also when that one ended meanwhile.
             _ if act.starts_with("price:") => if let (Some((id, name)), Some(n)) = (act[6..].split_once(IN), read(arg)) { self.0.act(Do::Price(id.into(), name.into(), Some(n))) },
             "place" => { self.0.act(Do::Place(true)); w.say(PlayEvent::Overlay) }
-            "window" => if let Some(id) = w.window(KIND) { w.say(PlayEvent::Open(id)) },
+            "window" => w.say(PlayEvent::Open(w.window(KIND))),
             _ => (),
         }
     }

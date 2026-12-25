@@ -8,7 +8,7 @@ use super::item_tip::named::Shop;
 use super::{Drag, Panel};
 use gpui::{AnyElement, ClickEvent, Context, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, StyledText, Window, div, prelude::*, px, relative};
 use woke_core::parser::mods::Eldritch;
-use woke_price::actions::Keys;
+use woke_price::actions::{self, Keys};
 use woke_price::actions::rolls::{self, RollPreset};
 use woke_price::look::kind::{self, Kind};
 use woke_price::look::order::Line;
@@ -112,16 +112,25 @@ impl Panel {
     fn pseudo_mark(&self, f: &StatFilter, open: Option<bool>, cx: &mut Context<Self>) -> AnyElement {
         let (id, n) = (f.id, f.sources.len());
         let d = div().placed(("unfold", id.0 as usize)).debug_selector(|| format!("unfold-{}", id.0)).flex_none().whitespace_nowrap().num(XS).semibold().text_color(kind_colour(kind::Kind::Pseudo));
-        let Some(open) = open else { return d.tooltip(tip(format!("A pseudo total: {n} mods added up"))).child("Pseudo").into_any_element() };
+        let what = if n == 1 { "A pseudo total, from one mod".to_owned() } else { format!("A pseudo total: {n} mods added up") };
+        let Some(open) = open else { return d.tooltip(tip(what)).child("Pseudo").into_any_element() };
+        let (it, them) = if n == 1 { ("mod", "it") } else { ("mods", "them") };
         d.cursor_pointer().underline().hover(|s| s.text_color(GOLD_HI))
-            .tooltip(tip(if open { "Click to fold its mods back into this total".to_owned() } else { format!("A pseudo total: {n} mods added up. Click to show them") }))
+            .tooltip(tip(if open { format!("Click to fold its {it} back into this total") } else { format!("{what}. Click to show {them}") }))
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); if !this.sweeping() { this.toggle_unfold(id, cx) } }))
             .child("Pseudo").into_any_element()
     }
 
-    /// The tier at the row's left; a total of several mods says it is one, and opens into them.
+    /// What stands at the row's left: the tier, and on a total also that it is one, which opens it.
     pub(crate) fn tier_mark(&self, f: &StatFilter, fact: &Fact, cx: &mut Context<Self>) -> AnyElement {
-        if woke_price::actions::is_total(f) { return self.pseudo_mark(f, fact.unfolded, cx) }
+        if !actions::is_total(f) { return self.mod_tier(f) }
+        let pseudo = self.pseudo_mark(f, fact.unfolded, cx);
+        // The tiers of several mods stand on the mods.
+        if f.sources.len() > 1 || (kind::tier(f).is_empty() && kind::eldritch_mark(f).is_none()) { return pseudo }
+        // With big text one over the other, or a ticked row's words have no room beside them.
+        div().flex().flex_none().map(|d| if !f.disabled && look::widened() > 1.2 { d.flex_col().items_start() } else { d.items_center().gap(px(5.)) }).child(pseudo).child(self.mod_tier(f)).into_any_element()
+    }
+    fn mod_tier(&self, f: &StatFilter) -> AnyElement {
         let d = self.tiers_on_hover(div().placed(("tier", f.id.0 as usize)), f).flex_none().min_w(px(20.)).whitespace_nowrap().num(XS).semibold().text_color(FAINT);
         let t = kind::tier(f);
         let d = d.relative().when(!t.is_empty(), |d| d.children(super::flash::mark("mod-tiers")));
@@ -224,12 +233,12 @@ impl Panel {
     fn line(&self, row: gpui::Stateful<gpui::Div>, f: &StatFilter, fact: &Fact, cx: &mut Context<Self>) -> AnyElement {
         let (id, look) = (f.id, kind::look(f));
         // The text stands in the middle until it needs the room beside the tier, and wraps only when the whole row is too short.
-        let words = self.words_on_hover(div().placed(("words", id.0 as usize)), f, None).flex().min_w_0().items_center().gap(px(6.)).label(LG).line_height(relative(1.35)).text_center().text_color(kind_colour(look.kind))
+        let words = self.words_on_hover(div().placed(("words", id.0 as usize)), f, None).flex().min_w_0().items_center().gap(px(6.)).label(LG).line_height(relative(1.35)).text_center().text_color(kind_colour(if actions::is_total(f) { kind::Kind::Pseudo } else { look.kind }))
             .children(Self::lead(&look)).children(gem_icon(f))
             .when(f.not, |d| d.child(not_tag()))
             .child(div().min_w_0().child(self.mod_text(f)).children(places::word(|| text::row_text(f))))
             .children(ring_spot(f));
-        let tier = woke_price::actions::is_total(f) || kind::eldritch_mark(f).is_some() || !kind::tier(f).is_empty() || !kind::mod_count(f).is_empty();
+        let tier = actions::is_total(f) || kind::eldritch_mark(f).is_some() || !kind::tier(f).is_empty() || !kind::mod_count(f).is_empty();
         row.flex().items_center().mx(px(6.)).py(px(3.)).px(px(2.)).rounded(px(2.)).cursor_pointer()
             .hover(|s| s.bg(ACCENT_SOFT).opacity(1.))
             .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
@@ -241,7 +250,8 @@ impl Panel {
 
     fn ticked(&mut self, row: gpui::Stateful<gpui::Div>, f: &StatFilter, fact: &Fact, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (id, look) = (f.id, kind::look(f));
-        let boxes = f.roll.is_some() && f.option.is_none() && f.oils.is_empty();
+        // An empty place's choice is its side: how many is still a number.
+        let boxes = f.roll.is_some() && (f.option.is_none() || woke_price::look::order::is_empty_row(f)) && f.oils.is_empty();
         let mut ends = div().group("boxes").relative().flex().flex_none().gap(px(1.));
         if boxes {
             for (end, hint) in [(End2::Min, "min"), (End2::Max, "max")] {
@@ -256,15 +266,16 @@ impl Panel {
             .tooltip(tip(if on { "Fractured copies only: click for any copy" } else { "Any copy: click for fractured only" }))
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.set_fractured_only(id, !on)) })));
         let past = slider_note(f);
-        let hidden = f.hidden.map(|why| div().placed("why").flex_none().child(icon('\u{f070}', px(11.)).text_color(FAINT)).tooltip(tip(hidden_reason(why))));
+        // Why it isn't listed by itself.
+        let help = match f.hidden { Some(why) => format!("{}. Not listed by itself: {}", look.label, hidden_reason(why)), None => look.label.clone() };
         let choice = self.support_choice(f, cx);
-        let more = choice.is_some() || bar.is_some() || pick.is_some() || fractured.is_some() || hidden.is_some();
+        let more = choice.is_some() || bar.is_some() || pick.is_some() || fractured.is_some();
         row.mx(px(6.)).my(px(2.)).pl(px(4.)).pr(px(8.)).py(px(6.)).flex().flex_col().border_1().border_color(FRAME).rounded(px(2.))
             .bg(vertical(ca(0xd4a64a, 0.10), ca(0xd4a64a, 0.04))).shadow(bevel_shadow())
             .child(div().flex().items_start()
                 .child(div().flex_1().flex().pt(px(3.)).child(self.tier_mark(f, fact, cx)))
                 .child(div().placed("text").flex().min_w_0().justify_center().items_start().gap(px(5.)).px(px(4.)).label(LG).line_height(relative(1.3)).text_center()
-                    .text_color(kind_colour(look.kind)).cursor_pointer().map(|d| self.words_on_hover(d, f, Some(look.label.clone().into())))
+                    .text_color(kind_colour(if actions::is_total(f) { kind::Kind::Pseudo } else { look.kind })).cursor_pointer().map(|d| self.words_on_hover(d, f, Some(help.into())))
                     .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
                     .children(Self::lead(&look)).children(gem_icon(f))
                     .when(f.not, |d| d.child(not_tag()))
@@ -276,7 +287,7 @@ impl Panel {
                     .children(self.quality_tag(f, fact, cx))
                     .children(if boxes { Self::roll_signs(f, fact.quality.is_some()) } else { vec![] })
                     .children(self.oil_price(f)).child(ends)))
-            .when(more, |d| d.child(div().flex().items_center().gap(px(8.)).mt(px(4.)).pl(px(20.)).children(hidden).children(fractured).children(choice)
+            .when(more, |d| d.child(div().flex().items_center().gap(px(8.)).mt(px(4.)).pl(px(20.)).children(fractured).children(choice)
                 .child(match bar { Some(bar) => bar, None => div().flex_1().into_any_element() }).children(pick)))
             .children(f.reminder_text.as_ref().map(|t| div().placed("reminder").ml(px(20.)).body(MD).italic().text_color(DIM).truncate().tooltip(tip(t.clone())).child(t.clone())))
             .children(past.map(|t| div().ml(px(20.)).body(MD).text_color(MAGIC).child(t)))

@@ -3,7 +3,7 @@
 //! like any other (its defences pick PoE 1's mod list).
 use crate::data::InOrder;
 use crate::engine::limits;
-use crate::item::{CraftItem, ItemMod, Rarity, jewel_kind};
+use crate::item::{CraftItem, ItemMod, Mark, Rarity, jewel_kind};
 use crate::metamods::{Blocked, blocked_by};
 use crate::pool::{CraftMod, ModFile, ModPool, Sides};
 use crate::text::RANGE;
@@ -212,19 +212,28 @@ pub fn carry_mods(mods: &[ItemMod], pool: &ModPool, cannot_roll: &[Blocked]) -> 
     (keep, gone)
 }
 
-/// The item at another rarity: the mods past its room come off, last first.
+/// The item at another rarity, by hand: what it has no room for comes off, last first. A white
+/// one has no mods at all. A fractured one is the first to stay on a Magic one (what Scouring
+/// leaves in PoE 1); a bone's mods and the marks are a Rare's only.
 pub fn with_rarity(item: &CraftItem, rarity: Rarity) -> (CraftItem, Vec<ItemMod>) {
+    // An Upgrading Forgemark lies on a mod that can stay without it.
+    let unmarked = |m: &ItemMod| ItemMod { mark: m.mark.clone().filter(|k| rarity == Rarity::Rare || k.kind != Mark::Upgrade), ..m.clone() };
+    let item = &item.with(item.mods.iter().map(unmarked).collect());
     let room = limits(item, rarity);
     let mut used = Sides::<i32>::default();
     let mut stay = vec![false; item.mods.len()];
-    let mut gone = vec![];
-    // Fractured mods first: they stay whatever happens, as Back to white keeps them.
+    let can = |m: &ItemMod| rarity == Rarity::Rare || !(m.desecrated || m.unrevealed || m.mark.is_some());
     for fractured in [true, false] {
         for (i, m) in item.mods.iter().enumerate().filter(|m| m.1.fractured == fractured) {
-            if m.unique || m.fractured || used[m.side] < room[m.side] { used[m.side] += 1; stay[i] = true } else { gone.push(m.clone()) }
+            if rarity != Rarity::Normal && (m.unique || (can(m) && used[m.side] < room[m.side])) { used[m.side] += 1; stay[i] = true }
         }
     }
+    let gone = item.pick(|i| !stay[i]);
     // A rare made here has no name of its own yet: it shows its base.
     let name = if rarity == Rarity::Rare && item.rarity == Rarity::Rare { &item.name } else { &item.base }.clone();
-    (CraftItem { rarity, name, ..item.with(item.pick(|i| stay[i])) }, gone)
+    let next = CraftItem { rarity, name, ..item.changed(item.pick(|i| stay[i])) };
+    // The room one of them gave went with it.
+    if next.extra == item.extra { return (next, gone) }
+    let (next, more) = with_rarity(&next, rarity);
+    (next, gone.into_iter().chain(more).collect())
 }

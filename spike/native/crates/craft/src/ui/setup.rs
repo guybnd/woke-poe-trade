@@ -211,11 +211,11 @@ pub fn strip(this: &CraftWindow, u: &U, w: &mut Window, cx: &mut Context<CraftWi
                 .on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch("quality", e, cx) { let to = (q + if up { 1 } else { -1 }).clamp(0, MAX_QUALITY); if to != q { wheel_tell(Do::Quality(to)) } }))
             .children([0, 20].map(|n| chip_button(("quality-set", n as usize), q == n).child(n.to_string()).on_click(u.click(move || Do::Quality(n)))))
     });
-    let white = b.can_reset && !(i.rarity == Rarity::Normal && !i.corrupted && i.mods.iter().all(|m| m.fractured));
+    let white = b.can_reset && !(i.rarity == Rarity::Normal && !i.corrupted && i.mods.is_empty());
     strip_box().child(spot.mark()).child(pick).child(div().flex().flex_none().gap(px(8.)).px(px(4.)).children(rarities))
         .when(!unique, |d| d.child(dot()).children(level(u, w, cx))).children(quality).child(grow())
         .child(button("uncorrupt").reach().child("Uncorrupt").off(!i.corrupted).tooltip(tip("As it was before it was corrupted. A copied item: its corruption's own lines come off")).when(i.corrupted, |d| d.on_click(u.click(|| Do::Uncorrupt))))
-        .child(icon_button("white", '\u{f12d}', "Back to white: takes every mod off but fractured ones, and any corruption").off(!white).when(white, |d| d.on_click(u.click(|| Do::White)))).into_any_element()
+        .child(icon_button("white", '\u{f12d}', "Back to white: takes every mod off, and any corruption").off(!white).when(white, |d| d.on_click(u.click(|| Do::White)))).into_any_element()
 }
 
 /// No item yet: a line on why, then a base and a level to start from.

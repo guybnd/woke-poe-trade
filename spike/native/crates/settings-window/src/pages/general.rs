@@ -284,6 +284,7 @@ pub fn modules_page(poe2: bool) -> Page {
         let who = move |see: &See| need.iter().flat_map(|n| modules::needing(see.all(), see.poe2, n)).map(|m| m.name.as_str()).collect::<Vec<_>>();
         Row::note(format!("service-{}", need[need.len() - 1]), label).shown(move |see| match who(see) { l if l.is_empty() => none.into(), l => format!("{used} {}", l.join(", ")) }).status(move |see| if who(see).is_empty() { "Off" } else { "On" }.into())
     };
+    if poe2 { p = p.ask(SYNC_KINDS, json!({})) }
     p.part("Shared services", vec![
         needs("Client.txt reader", &["log"], "Needed by", "No module needs it, so the game log is not read"),
         needs("poe.ninja refresh every 10 min", &["poll"], "Needed by", "Off; prices still load when you price check"),
@@ -304,11 +305,13 @@ pub fn stash(poe2: bool) -> Vec<Row> {
     rows.push(Row::buttons("experimental", "Experimental settings", vec![button("Hide", Do::Change(Doc::App, Rc::new(|v, _| v["experimental"] = false.into())))]).when(move |see| see.on(&app("experimental")) && !forced(see)));
     rows
 }
+/// The kinds a sync can leave out: a page that shows `sync` asks for them.
+pub const SYNC_KINDS: &str = "poe2-sync-exclusions";
 /// Net worth's page has them too.
 pub fn sync() -> Vec<Row> {
     let reads = |see: &See| see.on(&app("stashReader"));
     let syncs = move |see: &See| reads(see) && see.on(&app("poe2StashSync"));
-    let kinds: Picks = Rc::new(|see| each(&see.get(&asked("poe2-sync-exclusions"))["options"]).map(|o| (o["key"].clone(), text(&o["label"]).to_string().into())).collect());
+    let kinds: Picks = Rc::new(|see| each(&see.get(&asked(SYNC_KINDS))["options"]).map(|o| (o["key"].clone(), text(&o["label"]).to_string().into())).collect());
     vec![
         Row::switch("sync", "PoE 2 stash sync", app("poe2StashSync"), false).when(reads).words("experimental public tabs").status(|_| "experimental".into())
             .sure("Turn on PoE 2 stash sync?", "- It reads your **public** PoE 2 stash tabs through the trade site. Only public tabs are read: private ones are never counted.\n- Items in public tabs are visible to buyers and sell at the tab's price note.\n- It uses part of the same trade site allowance as price checks (at most a third, and it waits while a price check runs).\n- It is experimental: totals may be incomplete for a big stash.")

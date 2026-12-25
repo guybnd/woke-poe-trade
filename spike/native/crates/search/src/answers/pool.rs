@@ -149,7 +149,15 @@ struct Weapons(HashMap<String, Weapon>);
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub struct Facts { pub drops: HashMap<String, f64>, pub implicits: HashMap<String, Vec<String>> }
-impl Facts { pub fn of(w: &World) -> std::sync::Arc<Facts> { w.kept(|w| w.json("poe2/base-drops.json")) } }
+impl Facts {
+    pub fn of(w: &World) -> std::sync::Arc<Facts> {
+        w.kept(|w| {
+            let mut all: Facts = w.json("poe2/base-drops.json");
+            super::poe2::skills(w).give_bases(&mut all.implicits);
+            all
+        })
+    }
+}
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Facts2 { drops: HashMap<String, f64>, reqs: HashMap<String, Vec<f64>>, implicits: HashMap<String, Vec<String>>, #[serde(deserialize_with = "weapons")] weapons: Weapons }
@@ -170,7 +178,7 @@ impl Bases {
     fn read(w: &World) -> Bases {
         let mods = Mods::of(w);
         let (mut one, mut extra, mut two) = (HashMap::<String, Facts1>::new(), HashMap::<String, Extra1>::new(), Facts2::default());
-        if w.poe2 { two = w.json("poe2/base-drops.json") } else { (one, extra) = (w.json("tips/bases.json"), w.json("tips/base-extras.json")) }
+        if w.poe2 { two = w.json("poe2/base-drops.json"); super::poe2::skills(w).give_bases(&mut two.implicits) } else { (one, extra) = (w.json("tips/bases.json"), w.json("tips/base-extras.json")) }
         let mut seen = std::collections::HashSet::new();
         let mut list = vec![];
         for b in w.data.items("\"craftable\"", &[]) {

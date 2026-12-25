@@ -408,6 +408,10 @@ fn empty(league: &str, account: &str) -> Map<String, Value> {
     v.as_object().cloned().unwrap_or_default()
 }
 
+fn names(list: &Value) -> Vec<&str> {
+    list.as_array().into_iter().flatten().filter_map(Value::as_str).collect()
+}
+
 fn array(rows: &[&str]) -> String {
     format!("[{}]", rows.join(","))
 }
@@ -487,6 +491,25 @@ impl Poe2 {
         Ok(next)
     }
 
+    fn tabs_file(&self, league: &str) -> PathBuf {
+        self.dir.join(format!("{}.tabs.json", league_name(&league.into())))
+    }
+    /// Which tabs were left out, by name, and which there were to pick from.
+    /// Null: this account never picked in this league.
+    pub fn tabs(&self, league: &str, account: Option<&str>) -> Value {
+        let Some(v) = read_strict(&self.tabs_file(league)).ok().flatten() else { return Value::Null };
+        if !v["out"].is_array() || account.is_some_and(|a| s(&v["account"]) != a) {
+            return Value::Null;
+        }
+        json!({ "out": names(&v["out"]), "known": names(&v["known"]) })
+    }
+    pub fn pick_tabs(&self, league: &str, account: &str, args: &Value) -> Result<Value, String> {
+        let _one = self.writing.wait();
+        let out = names(&args["out"]);
+        write(&self.tabs_file(league), &text(&json!({ "version": 1, "league": league, "account": account, "out": out, "known": names(&args["known"]) })))?;
+        Ok(self.tabs(league, Some(account)))
+    }
+
     /// The saved stash, unless it is another account's.
     fn cache(&self, league: &str, account: Option<&str>) -> Option<(String, Parts)> {
         let file = utf8(std::fs::read(self.file(league)).ok()?);
@@ -520,17 +543,19 @@ impl Poe2 {
         });
         let now = r.site.now();
         let error = status.error.as_ref().filter(|e| !(e.kind == "rate-limited" && e.retry_at.is_some_and(|at| at <= now)));
-        self.shown(r, file, parts, &status, error, now)
+        self.shown(r, file, parts, &status, error, self.tabs(league, account), now)
     }
 
     /// A stash file's text with the rest of the reply in it. Items of left-out
     /// categories never reach the windows.
-    fn shown(&self, r: &Reader, mut file: String, parts: Parts, status: &Status, error: Option<&Fail>, now: f64) -> String {
+    #[allow(clippy::too_many_arguments)]
+    fn shown(&self, r: &Reader, mut file: String, parts: Parts, status: &Status, error: Option<&Fail>, tabs: Value, now: f64) -> String {
         let excluded = r.excluded();
         let mut more = Map::new();
         status.put(&mut more, error);
         more.insert("nextSyncAt".into(), self.next_sync_at(parts.read_at, now));
         more.insert("excluded".into(), json!(excluded));
+        more.insert("tabChoice".into(), tabs);
         let more = text(&more);
         if let Some(at) = parts.items.filter(|_| !excluded.is_empty()) {
             let kept = |raw: &&RawValue| {
@@ -721,7 +746,7 @@ impl Poe2 {
         let file = text(&std::mem::take(&mut sync.cache));
         {
             let parts = serde_json::from_str::<File>(&file).map_or(Parts { read_at: None, items: None }, |f| Parts::of(&file, &f));
-            self.shown(r, file, parts, &status, status.error.as_ref(), end)
+            self.shown(r, file, parts, &status, status.error.as_ref(), self.tabs(league, Some(account)), end)
         }
     }
 }
@@ -1003,9 +1028,13 @@ impl Sync<'_> {
         let now = self.r.site.now();
         let read_at = |i: &Value| i["readAt"].as_f64().unwrap_or(0.);
         let due: Vec<(&Seen, &Value)> = self.seen.iter().filter(|s| !self.fresh.contains_key(&s.id)).filter_map(|s| Some((s, self.known.get(&s.id)?))).collect();
-        let listed = |i: &Value| !i["ask"].is_null();
+        // What nobody counts isn't asked for at every sync: once a day will do.
+        let choice = self.p.tabs(self.league, Some(self.account));
+        let out: HashSet<&str> = names(&choice["out"]).into_iter().collect();
+        let counts = |i: &Value| !out.contains(s(&i["tab"]));
+        let listed = |i: &Value| !i["ask"].is_null() && counts(i);
         let mut stacks: Vec<&(&Seen, &Value)> =
-            due.iter().filter(|(_, i)| !listed(i) && (i["stack"].as_f64().unwrap_or(0.) > 1. || s(&i["category"]) == "currency")).collect();
+            due.iter().filter(|(_, i)| !listed(i) && counts(i) && (i["stack"].as_f64().unwrap_or(0.) > 1. || s(&i["category"]) == "currency")).collect();
         stacks.sort_by(|a, b| read_at(a.1).total_cmp(&read_at(b.1)));
         // Those that fit in the fetches they get, 10 a call per search.
         let (mut per, mut fetches) = (HashMap::<&str, usize>::new(), 0);

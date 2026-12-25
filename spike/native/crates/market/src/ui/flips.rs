@@ -269,7 +269,7 @@ impl Tool for FlipsIcon {
         let s = self.state(w);
         let best = s.as_ref().and_then(|s| s.best.as_ref());
         let copy = Choice { disabled: best.is_none(), ..Choice::new(best.map_or("Copy best supply".into(), |b| format!("Copy best supply: {}", short(&b.row.name))), "far fa-copy", "copy") };
-        Look { wm_id: w.window(KIND), menu: vec![copy], ..Look::of(w.facts, self.id(), "Flips", s.as_ref().is_some_and(|s| s.at.is_some() && s.home)) }
+        Look { wm_id: Some(w.window(KIND)), menu: vec![copy], ..Look::of(w.facts, self.id(), "Flips", s.as_ref().is_some_and(|s| s.at.is_some() && s.home)) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };

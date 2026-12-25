@@ -3,13 +3,13 @@
 use crate::Random;
 use crate::anoint::Recipe;
 use crate::engine::rarity_for;
-use crate::item::{CraftItem, ItemMod, Rarity, room_in, still_fractured};
+use crate::item::{CraftItem, ItemMod, Rarity, less, room_in};
 use crate::metamods::implicit_blocks;
-use crate::pool::{CraftMod, ModPool, Sides};
+use crate::pool::{CraftMod, ModPool};
 use crate::rolls::set_roll;
 use crate::runes::Rune;
 use crate::setup::{carry_mods, with_rarity};
-use crate::sim::{Step, free_sockets, rerolled, rolled_mod, socket};
+use crate::sim::{Step, free_sockets, mark_label, rerolled, rolled_mod, socket};
 use crate::text::{clean, s};
 use std::sync::Arc;
 use woke_core::Game;
@@ -22,15 +22,19 @@ pub const CRAFT_QUALITY: i32 = 20;
 pub const MAX_SOCKETS: i32 = 3;
 
 fn step(item: CraftItem, label: impl Into<String>, note: String) -> Step { Step { item: item.into(), label: label.into(), note, odds: YOURS.into(), used: None, uses: vec![], roll: None } }
-fn text(m: &ItemMod) -> String { m.lines.iter().map(|l| clean(l)).collect::<Vec<_>>().join(" / ") }
+/// What a note calls a mod: its text, or what it is while it has none.
+fn text(m: &ItemMod) -> String {
+    if m.unrevealed { return format!("the unrevealed {}", m.side.word()) }
+    if let (true, Some(k)) = (m.lines.is_empty(), &m.mark) { return format!("the {}", mark_label(k)) }
+    m.lines.iter().map(|l| clean(l)).collect::<Vec<_>>().join(" / ")
+}
 fn texts(list: &[ItemMod]) -> String { list.iter().map(text).collect::<Vec<_>>().join(", ") }
-fn with_mods(i: &CraftItem, mods: Vec<ItemMod>) -> CraftItem { CraftItem { fractured: still_fractured(i, &mods), ..i.with(mods) } }
 
 /// Onto another base. `white`: that base, white, `pool`: its mods, `implicits`: its own, when its copy shows a Vaal Orb's.
 pub fn base_step(i: &CraftItem, white: &CraftItem, pool: &ModPool, implicits: Option<&Vec<String>>) -> Step {
     let (mods, gone) = carry_mods(&i.mods, pool, &white.cannot_roll);
     let base = &white.base;
-    let mut next = CraftItem { base: base.clone(), class: white.class.clone(), kind: white.kind.clone(), cannot_roll: white.cannot_roll.clone(), base_room: white.base_room, ..with_mods(i, mods) };
+    let mut next = CraftItem { base: base.clone(), class: white.class.clone(), kind: white.kind.clone(), cannot_roll: white.cannot_roll.clone(), base_room: white.base_room, ..i.changed(mods) };
     if i.name == i.base { next.name = base.clone() }
     // Another kind of gear: its runes stay behind, with the room they gave.
     if white.class != i.class { next.extra = room_in(next.mods.iter().flat_map(|m| &m.lines)); next.runes = vec![]; next.rune_lines = vec![]; next.rune_sockets = None; next.sockets = 0; next.anoints = vec![] }
@@ -62,17 +66,14 @@ pub fn quality_step(i: &CraftItem, from: i32, q: i32) -> Step { step(also(i, |i|
 
 pub fn rarity_step(i: &CraftItem, r: Rarity) -> Step {
     let (item, gone) = with_rarity(i, r);
-    let note = format!("Made {}{}", r.word(), if gone.is_empty() { String::new() } else { format!(": no room for {}", texts(&gone)) });
+    let note = format!("Made {}{}", r.word(), if gone.is_empty() { String::new() } else { format!(": {} came off", texts(&gone)) });
     step(item, r.name(), note)
 }
-/// Back to white, as an Orb of Scouring: fractured mods stay.
+/// Back to white: every mod comes off, a fractured one too.
 pub fn white_step(i: &CraftItem, has_quality: bool) -> Step {
-    let mods = i.pick(|n| i.mods[n].fractured);
     let quality = if has_quality && i.quality == 0 { CRAFT_QUALITY } else { i.quality };
-    let mut note = "Back to white".to_owned();
-    if !mods.is_empty() { note += &format!(", {} fractured mod{} kept", mods.len(), s(mods.len())) }
-    if quality != i.quality { note += &format!(", quality {quality}%") }
-    step(CraftItem { rarity: Rarity::Normal, name: i.base.clone(), quality, ..i.with(mods) }, "White", note)
+    let note = if quality != i.quality { format!("Back to white, quality {quality}%") } else { "Back to white".into() };
+    step(CraftItem { quality, ..with_rarity(i, Rarity::Normal).0 }, "White", note)
 }
 
 #[derive(Clone, Debug)]
@@ -82,7 +83,7 @@ pub fn mod_step(i: &CraftItem, at: usize, how: &ModEdit, rnd: Random) -> Step {
     let m = &i.mods[at];
     let rolled = |rnd: Random| ItemMod { lines: rerolled(m, rnd), ..m.clone() };
     let (next, note) = match how {
-        ModEdit::Remove => return step(with_mods(i, i.pick(|n| n != at)), "Remove", format!("Removed {}", text(m))),
+        ModEdit::Remove => return taken_off(i, at),
         ModEdit::Fracture => (ItemMod { fractured: !m.fractured, ..m.clone() }, format!("{} {}", if m.fractured { "Unfractured" } else { "Fractured" }, text(m))),
         ModEdit::Reroll => { let next = rolled(rnd); let note = format!("Rerolled {}", text(&next)); (next, note) }
         ModEdit::Best => { let next = rolled(&mut || 0.999999); let note = format!("Best roll: {}", text(&next)); (next, note) }
@@ -90,10 +91,16 @@ pub fn mod_step(i: &CraftItem, at: usize, how: &ModEdit, rnd: Random) -> Step {
     };
     let mut mods = i.mods.clone();
     mods[at] = next;
-    step(with_mods(i, mods), "Edit", note)
+    step(i.changed(mods), "Edit", note)
+}
+/// One mod off, and those past the room it gave.
+fn taken_off(i: &CraftItem, at: usize) -> Step {
+    let next = i.changed(i.pick(|n| n != at));
+    let (next, gone) = if next.extra == i.extra { (next, vec![]) } else { fit_room(next) };
+    step(next, "Remove", format!("Removed {}{}", text(&i.mods[at]), no_room(&gone)))
 }
 /// Taken off from its row in the lists.
-pub fn remove_step(i: &CraftItem, at: usize) -> Step { Step { odds: PICKED.into(), ..step(i.without(at), "Remove", format!("Removed {}", text(&i.mods[at]))) } }
+pub fn remove_step(i: &CraftItem, at: usize) -> Step { Step { odds: PICKED.into(), ..taken_off(i, at) } }
 
 /// How a mod put on by hand comes: a bone's desecrated, the Reforging Bench's fractured. Only a Rare can have those.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -135,15 +142,9 @@ fn fit_room(i: CraftItem) -> (CraftItem, Vec<ItemMod>) {
     if i.rarity == Rarity::Unique { return (i, vec![]) }
     let (item, gone) = with_rarity(&i, i.rarity);
     if gone.is_empty() { return (i, gone) }
-    let fractured = still_fractured(&i, &item.mods);
-    (CraftItem { name: i.name, fractured, ..item }, gone)
+    (CraftItem { name: i.name, ..item }, gone)
 }
 fn no_room(gone: &[ItemMod]) -> String { if gone.is_empty() { String::new() } else { format!("; no room for {}", texts(gone)) } }
-fn less_room(i: &CraftItem, x: Option<Sides<i32>>) -> Option<Sides<i32>> {
-    let Some(x) = x else { return i.extra };
-    let was = i.extra.unwrap_or_default();
-    Some(Sides { prefix: was.prefix - x.prefix, suffix: was.suffix - x.suffix }).filter(|l| *l != Sides::default())
-}
 pub fn socket_step(i: &CraftItem, by: i32) -> Step { step(CraftItem { sockets: i.sockets + by, ..i.clone() }, "Sockets", format!("{} a socket: {} now", if by > 0 { "Added" } else { "Took off" }, i.sockets + by)) }
 /// A rune in, with a socket for it when none is free.
 pub fn rune_step(i: &CraftItem, r: &Rune) -> Step {
@@ -156,13 +157,13 @@ pub fn rune_step(i: &CraftItem, r: &Rune) -> Step {
 pub fn unsocket_step(i: &CraftItem, at: usize, r: Option<&Rune>) -> Step {
     let mut next = i.clone();
     let name = next.runes.remove(at);
-    next.extra = less_room(i, r.and_then(|r| r.effect.extra));
+    next.extra = less(i.extra, r.and_then(|r| r.effect.extra));
     let (item, gone) = fit_room(next);
     step(item, "Rune out", format!("Took out {name}{}", no_room(&gone)))
 }
 /// The runes a copy came with, all at once: it doesn't say which they are.
 pub fn empty_sockets_step(i: &CraftItem) -> Step {
-    let (item, gone) = fit_room(CraftItem { rune_lines: vec![], rune_sockets: None, extra: less_room(i, room_in(&i.rune_lines)), ..i.clone() });
+    let (item, gone) = fit_room(CraftItem { rune_lines: vec![], rune_sockets: None, extra: less(i.extra, room_in(&i.rune_lines)), ..i.clone() });
     step(item, "Runes out", format!("Took out its runes: {}{}", i.rune_lines.join(" / "), no_room(&gone)))
 }
 

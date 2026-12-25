@@ -190,7 +190,7 @@ impl Play {
             let keep = canvas(|_, _, _| (), move |_, _, w, _| {
                 let (card, own) = (card.clone(), own.clone());
                 w.on_mouse_event(move |e: &MouseDownEvent, phase, w, cx| {
-                    if !phase.capture() || e.button != MouseButton::Left || !e.modifiers.alt || !word.contains(&e.position) || kept::word_kept(key, cx) { return }
+                    if !phase.capture() || e.button != MouseButton::Left || !e.modifiers.alt || !word.contains(&e.position) || kept::is_covered(w) || kept::word_kept(key, cx) { return }
                     let (zoom, card, own) = (w.zoom(), card.clone(), own.clone());
                     let one = kept::WordCard { key, draw: Rc::new(move || card.draw(&own)), layer: Rc::new(|_| div().into_any_element()), word: word.center() * zoom, at: at * zoom, size: Rc::default(), zoom };
                     if kept::keep_word(one, false, cx) { cx.stop_propagation() }

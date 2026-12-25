@@ -83,11 +83,12 @@ fn lines(text: &str) -> impl Iterator<Item = Line<'_>> {
     })
 }
 
-/// What it was worth a week and a day ago.
-fn before(chaos: f64, graph: &[Option<f64>]) -> (Option<f64>, Option<f64>) {
+/// What it was worth a week and a day ago. `own`: by the app's own record,
+/// which may not go back a week; poe.ninja says itself what it calls one.
+fn before(chaos: f64, graph: &[Option<f64>], own: bool) -> (Option<f64>, Option<f64>) {
     let part = |v: Option<f64>| v.map(|v| 1. + v / 100.).filter(|p| *p > 0.);
     match (graph.len() == GRAPH_DAYS).then(|| part(graph[6])).flatten() {
-        Some(today) => (Some(chaos / today), part(graph[5]).map(|y| chaos * y / today)),
+        Some(today) => (Some(chaos / today).filter(|_| !own || graph[0].is_some()), part(graph[5]).map(|y| chaos * y / today)),
         None => (None, None),
     }
 }
@@ -109,7 +110,7 @@ impl PriceBook {
 
     fn read_list(&self) -> List {
         let blocks: Vec<(Arc<str>, Vec<Line>)> = self.listed().map(|b| (b.kind.as_str().into(), lines(self.lines(b)).collect())).collect();
-        let had = |rows: &[Line]| rows.iter().map(|r| r.graph.as_deref().map_or(0, graph_history)).max().unwrap_or(0);
+        let had = |rows: &[Line]| rows.iter().map(|r| r.graph.as_deref().map_or(0, |g| graph_history(&self.settled(g)))).max().unwrap_or(0);
         // Gaps count inside the days the league has prices for, or everything is thin in its first week.
         let days = blocks.iter().map(|b| had(&b.1)).max().unwrap_or(0);
         let deck = blocks.iter().flat_map(|b| &b.1).find(|r| r.name == "Stacked Deck" && r.chaos > 0.).map(|r| r.chaos);
@@ -119,9 +120,9 @@ impl PriceBook {
             let own = had(&rows).min(days);
             let category = category_of_type(&kind);
             for r in rows {
-                let gaps = r.graph.as_deref().map_or(0, |g| category_gaps(g, own, days));
+                let gaps = r.graph.as_deref().map_or(0, |g| category_gaps(&self.settled(g), own, days));
                 let graph = r.graph.unwrap_or_default();
-                let (d7, d1) = before(r.chaos, &graph);
+                let (d7, d1) = before(r.chaos, &graph, self.recorded.is_some());
                 let mut held = None;
                 if category != Category::Gear {
                     held = held_price(&Row { chaos: r.chaos, graph, ..Row::default() }, own, category, self.poe2);

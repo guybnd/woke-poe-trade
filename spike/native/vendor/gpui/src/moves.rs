@@ -79,6 +79,9 @@ impl Moving {
     pub(crate) fn slide_on(self, from: Point<Pixels>, takes: Duration, slope: f32) -> Moving {
         self.with(|of| of.slide = Some((from, takes, Ease::On(slope))))
     }
+    pub(crate) fn from(&self) -> Point<Pixels> {
+        self.0.slide.map_or(Point::default(), |s| s.0)
+    }
     /// It doesn't wait for its first frame.
     pub(crate) fn begin_at(&self, now: Instant) {
         self.0.began.set(Some(now));
