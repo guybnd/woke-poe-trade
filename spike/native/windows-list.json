@@ -2145,7 +2145,7 @@
    ],
    "run": "check",
    "steps": "Ctrl + W in the price check, in the filter editor, in a tool.",
-   "proof": "Each shuts that window only; the game got no key (`got`).",
+   "proof": "Each shuts that window only; the game got no key (`got`). In a site it goes back to the game, as Escape does (`site-keys`).",
    "needs": "",
    "leaves": "",
    "proven": false,
