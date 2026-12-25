@@ -112,7 +112,7 @@ impl SettingsWindow {
         });
         let shown = r.shown.as_ref().map(|f| f(&see)).filter(|t| !t.is_empty());
         let label = div().relative().flex().flex_wrap().items_center().gap(px(8.)).children(word(|| r.label.clone())).child(div().min_w_0().child(words(&r.label))).children(hint(id(format!("{}-hint", cell.key)), &r.hint))
-            .when(r.restart, |d| d.child(div().flex_none().px(px(6.)).border_1().border_color(WARN).rounded(px(2.)).num(XS).text_color(WARN).child("Restart to apply")));
+            .when(r.restart, |d| d.child(div().flex_none().px(px(6.)).border_1().border_color(WARN).rounded(px(2.)).num(XS).text_color(WARN).child("Restart to apply"))).children(self.tick_of(&cell));
         let left = div().flex().flex_col().min_w_0().when(!r.wide, |d| d.flex_1()).when(!r.label.is_empty(), |d| d.child(label))
             .children(shown.map(|t| { let t = words(&t); div().relative().mt(px(2.)).text_color(DIM).children(word(|| t.clone())).child(t) }));
         let status = r.status.as_ref().map(|f| f(&see)).filter(|t| !t.is_empty()).map(|t| div().relative().flex_none().text_color(DIM).children(word(|| t.clone())).child(t));
@@ -125,10 +125,9 @@ impl SettingsWindow {
                 .child(div().flex().gap(px(8.)).child(small("sure-yes", "Turn on", true).on_click(cx.listener(move |this, _, _, cx| { this.sure = None; if let Some(at) = &at { this.put(&yes, at, true.into(), name.clone(), false, cx) } cx.notify() })))
                     .child(small("sure-no", "Cancel", false).on_click(cx.listener(|this, _, _, cx| { this.sure = None; cx.notify() }))))
         });
-        let tick = self.tick_of(&cell);
         // Without words of its own it starts where they would.
         let bare = r.label.is_empty() && r.shown.is_none() && !matches!(r.control, Control::Buttons(_));
-        let right = div().flex().items_center().gap(px(8.)).children(tick).children(status).children(control).children(beside);
+        let right = div().flex().items_center().gap(px(8.)).children(status).children(control).children(beside);
         let line = if r.wide || bare { div().flex().flex_col().gap(px(8.)).w_full().child(left).child(right.w_full().flex_wrap()) } else { div().flex().items_center().gap(px(16.)).w_full().child(left).child(right.flex_none().max_w(relative(0.62)).flex_wrap().justify_end()) };
         frame(self, &cell, &name, back, off).flex_col().child(line).children(ask).into_any_element()
     }

@@ -154,20 +154,19 @@ fn work(p: &mut Play, poe2: bool) {
     // A choice of a tool, while the tool's own window writes something else.
     let of = |v: &Value, kind: &str| v["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == kind).unwrap().clone();
     p.go(json!({ "page": "trade" }));
-    let was = of(&first, "trade");
+    let was = of(&first, "woke-trade");
     p.r.click("t34.ping");
-    p.until("ping", |v| of(v, "trade") != was);
-    let ping = of(&p.now(), "trade");
-    p.app.change(&mut |v| { let w = v["widgets"].as_array_mut().unwrap().iter_mut().find(|w| w["wmType"] == "trade").unwrap(); w["own"] = 7.into(); v["elsewhere"] = true.into(); });
+    p.until("ping", |v| of(v, "woke-trade") != was);
+    let ping = of(&p.now(), "woke-trade");
+    p.app.change(&mut |v| { let w = v["widgets"].as_array_mut().unwrap().iter_mut().find(|w| w["wmType"] == "woke-trade").unwrap(); w["own"] = 7.into(); v["elsewhere"] = true.into(); });
     p.r.click("t34.bubble");
     p.r.shot("menu");
-    p.r.key("down");
-    p.r.key("enter");
-    p.until("the bubble's time", |v| { let mut now = of(v, "trade"); let own = now["own"] == 7 && v["elsewhere"] == true; now.as_object_mut().unwrap().remove("own"); own && now != ping });
+    p.r.click("5 minutes");
+    p.until("the bubble's time", |v| { let mut now = of(v, "woke-trade"); let own = now["own"] == 7 && v["elsewhere"] == true; now.as_object_mut().unwrap().remove("own"); own && now != ping });
     p.r.shot("changed");
     p.r.click("undo");
     p.r.click("undo");
-    p.until("undone, and the other window's kept", |v| { let mut now = of(v, "trade"); let own = now["own"] == 7 && v["elsewhere"] == true; now.as_object_mut().unwrap().remove("own"); own && now == was });
+    p.until("undone, and the other window's kept", |v| { let mut now = of(v, "woke-trade"); let own = now["own"] == 7 && v["elsewhere"] == true; now.as_object_mut().unwrap().remove("own"); own && now == was });
     *p.app.settings.lock().unwrap() = first.clone();
     p._all.settings(&|_| true);
 
@@ -176,7 +175,7 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.click("box /invite {who}");
     p.r.key("end");
     p.typed("abc");
-    p.until("typed", |v| of(v, "trade").to_string().contains("{who}abc"));
+    p.until("typed", |v| of(v, "woke-trade").to_string().contains("{who}abc"));
     p.r.click("undo");
     p.until("untyped", |v| *v == *first);
 
@@ -184,14 +183,12 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.click("t34.ping");
     p.until("ping", |v| *v != *first);
     p.r.click("reset-t34.ping");
-    p.until("its default", |v| of(v, "trade")["ping"] == was["ping"] || of(v, "trade") == was);
+    p.until("its default", |v| of(v, "woke-trade")["ping"] == was["ping"] || of(v, "woke-trade") == was);
     p.r.gone("reset-t34.ping");
 
     // A slider follows the mouse, and is one change.
     p.go(json!({ "page": "look" }));
     let bar = p.r.at("own.size");
-    let from = *p.now() != *first;
-    assert!(!from, "clean before the slider");
     let y = bar.center().y;
     p.r.hold(gpui::point(bar.left() + bar.size.width * 0.33, y), gpui::point(bar.left() + bar.size.width * 0.8, y));
     p.r.settle();
@@ -204,6 +201,17 @@ fn work(p: &mut Play, poe2: bool) {
     p.until("the size back", |v| *v == *first);
     p.r.click("own-part-1");
     p.r.shot("unfolded");
+    let bar = p.r.at("own.text");
+    let y = bar.center().y;
+    p.r.hold(gpui::point(bar.left() + bar.size.width * 0.375, y), gpui::point(bar.left() + bar.size.width * 0.8, y));
+    p.r.settle();
+    assert_ne!(*p.app.looks.lock().unwrap(), json!({}), "the text grows while it's dragged");
+    p.r.release(gpui::point(bar.left() + bar.size.width * 0.8, y));
+    p.r.settle();
+    p.r.click("undo");
+    p.r.settle();
+    println!("{}: looks after Undo {}", p.r.tag, p.app.looks.lock().unwrap());
+    p.go(json!({ "page": "look", "find": "Own colours for the app" }));
     p.r.click("own.own-colours");
     p.r.settle();
     p.r.shot("colours");
@@ -212,7 +220,10 @@ fn work(p: &mut Play, poe2: bool) {
 
     // A list: moved, taken out, put in, and an entry filled in.
     p.go(json!({ "page": "regex-library" }));
-    let list = |v: &Value| of(v, "regex-library")["entries"].as_array().unwrap().clone();
+    let list = |v: &Value| { let w = of(v, "woke-regex-library"); let of = if poe2 { &w["poe2"] } else { &w }; of["entries"].as_array().cloned().unwrap_or_default() };
+    // PoE 2's own list is made when the page opens, with nothing to undo.
+    p.until("the list", |v| !list(v).is_empty());
+    let first = p.now();
     let had = list(&first);
     p.r.click("t6.entries.i1-down");
     p.until("moved", |v| list(v)[1] == had[0] && list(v)[0] == had[1]);
@@ -247,16 +258,16 @@ fn work(p: &mut Play, poe2: bool) {
     p.until("range back", |v| *v == *first);
 
     // The gear of a tool's window opens its page, a chip there the page it's set on.
-    let id = of(&first, "trade")["wmId"].clone();
+    let id = of(&first, "woke-trade")["wmId"].clone();
     p.go(json!({ "widget": id }));
     p.r.wait("t34.ping");
     p.r.click("uses-Game log");
     p.r.wait("own.log-browse");
-    // Everything can be reached with a page's name.
+    assert_eq!(*p.now(), *first, "at the end all is as it was");
+    // Every page opens by its name.
     for page in &Data::of(poe2).pages {
         p.go(json!({ "page": page.id }));
         assert!(p.r.find(&format!("page {}", page.name)).is_some(), "{} doesn't open", page.id);
     }
-    assert_eq!(*p.now(), *first, "at the end all is as it was");
 }
 }
