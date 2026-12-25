@@ -110,6 +110,8 @@ pub struct SearchBox {
     unfolded: HashSet<usize>,
     /// A gem's tooltip drawn in the side.
     tip: Option<Gem>,
+    /// Any other item's.
+    placed: Option<side::InPlace>,
     root: FocusHandle,
     list: ScrollHandle,
     cog_list: ScrollHandle,
@@ -146,7 +148,7 @@ impl SearchBox {
         ];
         SearchBox {
             given: None, model: Model::default(), field, popups, up: false, by: By::Click, own: String::new(), corrupted: Corrupted::Any, cog: false, finding: None, again: false, queue: vec![], _tick: None,
-            detail: None, reading: None, then: HashMap::new(), asking: None, variant: None, foul: None, ladders: HashSet::new(), unfolded: HashSet::new(), tip: None, root: cx.focus_handle(), list: ScrollHandle::new(), cog_list: ScrollHandle::new(), side: ScrollHandle::new(), moved: false, refocus: false,
+            detail: None, reading: None, then: HashMap::new(), asking: None, variant: None, foul: None, ladders: HashSet::new(), unfolded: HashSet::new(), tip: None, placed: None, root: cx.focus_handle(), list: ScrollHandle::new(), cog_list: ScrollHandle::new(), side: ScrollHandle::new(), moved: false, refocus: false,
             held: None, tail: Tail::Gone, opens: woke_base::time::now_ms() as usize % 8, checking: None, ran_again: None, kept: view::kept(&Value::Null), screen: size(px(0.), px(0.)), drawn: Rc::default(), drag: None, _heard,
         }
     }
@@ -161,6 +163,7 @@ impl SearchBox {
         if self.drag.is_none() { self.kept = view::kept(entry) }
         let other = self.given.as_ref().is_some_and(|o| !Arc::ptr_eq(o.data(), g.data()));
         self.given = Some(g);
+        self.placed = None;
         if other { (self.detail, self.tip) = (None, None); self.model.start() }
         if self.up { self.read(true, cx); self.find(cx) }
         cx.notify();
@@ -168,7 +171,7 @@ impl SearchBox {
     /// The game changed or the data is let go: there is nothing to search till the next `give`.
     pub fn take_away(&mut self, cx: &mut Context<Self>) {
         self.shut(false, cx);
-        (self.given, self.detail, self.tip, self.finding, self.reading) = (None, None, None, None, None);
+        (self.given, self.detail, self.tip, self.placed, self.finding, self.reading) = (None, None, None, None, None, None);
         self.model = Model::default();
     }
     pub fn is_up(&self) -> bool { self.up }
@@ -322,8 +325,8 @@ impl SearchBox {
         let (Some(e), Some(g)) = (e, self.given.clone()) else { return };
         self.read_range(&e, &g, cx);
         let corrupted = self.corrupted;
-        // PoE 1's files are read once, on the first row that needs them.
-        if g.poe2() || woke_panel::related::tips_ready(g.data()).is_some() { self.detail = Some(Arc::new(Detail::of(&g, &e, corrupted))); return }
+        // The tooltips' files are read once, on the first row.
+        if woke_panel::item_tip::is_prepared(g.data()) { self.detail = Some(Arc::new(Detail::of(&g, &e, corrupted))); return }
         let made = cx.background_executor().spawn(async move { Arc::new(Detail::of(&g, &e, corrupted)) });
         self.reading = Some(cx.spawn(async move |this, cx| {
             let made = made.await;

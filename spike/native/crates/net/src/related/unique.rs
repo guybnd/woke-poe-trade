@@ -252,13 +252,14 @@ mod tests {
         UniqueRow { n: n.map(String::from), e: s(e), m: s(m), ..UniqueRow::default() }
     }
     fn tips() -> Tips {
-        let plain = UniqueTip { b: "Leather Belt".into(), v: vec![row(None, &["+(40-66) to Strength", "+(50-72) to maximum Life"], &[])] };
+        let plain = UniqueTip { b: "Leather Belt".into(), v: vec![row(None, &["+(40-66) to Strength", "+(50-72) to maximum Life"], &[])], ..UniqueTip::default() };
         let foul = UniqueTip {
             b: "Leather Belt".into(),
             v: vec![
                 row(Some("Culling"), &["+(50-72) to maximum Life"], &["Culling Strike"]),
                 row(Some("Culling, Soul"), &["+(40-66) to Strength"], &["Culling Strike", "Eat a [Soul|Soul]"]),
             ],
+            ..UniqueTip::default()
         };
         Tips { uniques: [("X".to_string(), plain), ("Foulborn X".to_string(), foul)].into(), ..Tips::default() }
     }
@@ -284,7 +285,7 @@ mod tests {
     #[test]
     fn versions_leave_out_links_and_the_one_base() {
         let rows = [(Some("Fire, Garb".to_string()), 5.0), (Some("Cold, Garb".into()), 9.0), (Some("Cold, Garb, 6L".into()), 90.0), (Some("Garb".into()), 1.0)];
-        let tip = UniqueTip { b: "Garb".into(), v: vec![row(Some("Fire"), &["life", "fire"], &[]), row(Some("Cold"), &["life", "cold"], &[])] };
+        let tip = UniqueTip { b: "Garb".into(), v: vec![row(Some("Fire"), &["life", "fire"], &[]), row(Some("Cold"), &["life", "cold"], &[])], ..UniqueTip::default() };
         let v = versions(Some(&tip), &rows, Some("Fire, Garb, 6L"), Some("Garb"));
         assert_eq!(v.iter().map(|v| (v.label.as_str(), v.own)).collect::<Vec<_>>(), [("Cold", false), ("Fire", true)]);
         assert_eq!(v[0].lines, ["cold"]);

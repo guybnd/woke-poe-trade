@@ -112,7 +112,7 @@ static TIPS: [OnceLock<Tips>; 2] = [OnceLock::new(), OnceLock::new()];
 /// Reads them the first time, so off the window's thread.
 pub fn read_tips(data: &GameData) -> Option<&'static Tips> {
     let root = data_root()?;
-    Some(TIPS[data.is_poe2() as usize].get_or_init(|| Tips::load(root, data)))
+    Some(TIPS[data.is_poe2() as usize].get_or_init(|| { super::name_facts::prepare(data.is_poe2()); Tips::load(root, data) }))
 }
 /// The same, if they were read already.
 pub fn tips_ready(data: &GameData) -> Option<&'static Tips> { TIPS[data.is_poe2() as usize].get() }

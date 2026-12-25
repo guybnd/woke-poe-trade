@@ -3,8 +3,7 @@
 //! recipes, where a card drops. No window code. It reads files the first time,
 //! so off the window's thread (`Detail::of`).
 use crate::given::Given;
-use serde::Deserialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::Arc;
 use woke_core::{BaseType, GameData, Namespace};
 use woke_net::prices::cards::{CardDrops, DropFacts};
@@ -14,10 +13,12 @@ use woke_net::prices::units::Rates;
 use woke_net::prices::variable::is_variable;
 use woke_net::related::beasts::Recipe;
 use woke_net::related::made::can_make;
-use woke_net::related::tips::{Drop, Tips};
+use woke_net::related::tips::{Poe2Unique, Tips};
 use woke_net::related::unique::{Foul, MOST_EXPLICITS, MOST_IMPLICITS, foulborn, vestigial_of};
 use woke_net::related::{locale_cmp, uniques_on};
+use woke_panel::item_tip::implicits_of;
 use woke_panel::related::read_tips;
+use woke_search::answers::{shown, varies};
 use woke_search::found::{Entry, What};
 use woke_search::items::{Corrupted, Priced, is_unique, plain_name, price_row};
 use woke_search_rows::text::one_line;
@@ -30,9 +31,12 @@ pub struct Line { pub label: String, pub item: Item, /** Why it may be a few fak
 pub struct Conv { pub name: String, pub rows: Vec<(f64, Option<f64>, Option<f64>)>, pub per_divine: Option<f64>, /** The small unit is the exalt. */ pub exalts: bool }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Variant { pub name: Option<String>, pub implicits: Vec<String>, pub explicits: Vec<String>, /** Those not every variant has. */ pub own: Vec<String>, /** Base, level, defences. */ pub facts: Vec<String>, /** poe.ninja prices it. */ pub priced: bool }
+pub struct Variant { pub name: Option<String>, pub implicits: Vec<String>, pub explicits: Vec<String>, /** Those not every variant has. */ pub own: Vec<String>, pub base: String, pub level: Option<f64>, /** poe.ninja prices it. */ pub priced: bool }
 #[derive(Clone, Debug, Default)]
-pub struct Unique { pub name: String, pub variants: Vec<Variant>, pub foulborn: Vec<Foul>, /** What poe.ninja asks for them, least and most. */ pub foul_range: Option<(f64, f64)>, pub vestigial: Vec<Vec<String>>, pub restricted: Option<String> }
+pub struct Unique { pub name: String, pub variants: Vec<Variant>, pub foulborn: Vec<Foul>, /** What poe.ninja asks for them, least and most. */ pub foul_range: Option<(f64, f64)>, pub vestigial: Vec<Vec<String>>, /** What it disenchants for at item level 84. */ pub dust: Option<String>, /** PoE 2: the bases whose "On ..." lines its versions already say. */ pub covered: Vec<String> }
+/// Whose own tooltip the side draws in place.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Whose { Unique, Base(String), /** A PoE 1 gem. */ Gem(String) }
 
 /// A unique on the picked base. `row`: what picking it shows.
 #[derive(Clone, Debug)]
@@ -56,6 +60,7 @@ pub struct Detail {
     /// The unique that drops unidentified with rolls worth looking at.
     pub unid: Option<String>,
     pub unique: Option<Unique>,
+    pub whose: Option<Whose>,
     pub on_base: Vec<OnBase>,
     pub altar: Option<Altar>,
     pub drops: Option<DropFacts>,
@@ -85,10 +90,11 @@ impl Detail {
         let info = info_of(data, e);
         let priced = match &e.what { What::Price(p) => Some(p.clone()), What::Card(c) if poe2 => c.item.as_ref().and_then(|i| card_prices(g, &i.namespace, &i.name)), _ => None };
         let foul = match &e.what { What::Price(p) => is_foul(&p.name), What::Item(_) => is_foul(&e.name), _ => false };
-        let unique = match &e.what { What::Card(_) => None, _ => info.as_ref().filter(|i| i.namespace == Namespace::Unique).map(|i| i.ref_name.clone()) };
-        // Only a unique's mods and a beast's recipes need the files; both are PoE 1's.
+        let unique = info.as_ref().filter(|i| i.namespace == Namespace::Unique && !foul).map(|i| i.ref_name.clone());
+        // The tooltips' own files, which only the first of them waits for.
+        woke_panel::item_tip::prepare(data);
         let beast = matches!(&e.what, What::Price(p) if &*p.kind == "Beast");
-        let tips = if poe2 || (unique.is_none() && !beast) { None } else { read_tips(data) };
+        let tips = if unique.is_none() && !beast { None } else { read_tips(data) };
         let base = match &e.what {
             What::Item(t) if t.ns == Namespace::Item => Some(&*t.ref_name),
             What::Price(p) if &*p.kind == "BaseType" => Some(&*p.name),
@@ -96,7 +102,12 @@ impl Detail {
         };
         let rolls = match &e.what { What::Price(p) => Some(&*p.name), What::Card(c) => c.id.strip_prefix("drop:"), _ => None };
         let card = match &e.what { What::Price(p) if &*p.kind == "DivinationCard" => Some(&*p.name), What::Item(t) if t.ns == Namespace::DivinationCard => Some(&*t.ref_name), _ => None };
+        let unique_facts = unique.as_deref().zip(tips).and_then(|(n, t)| if poe2 { unique2_of(g, t, n) } else { unique_of(g, t, n, e, corrupted) });
+        let gear = info.as_ref().filter(|i| i.namespace == Namespace::Item && woke_panel::item_tip::is_gear(data, &i.ref_name));
+        let gem = info.as_ref().filter(|i| i.namespace == Namespace::Gem && !poe2);
+        let whose = if unique_facts.as_ref().is_some_and(|u| !u.variants.is_empty()) { Some(Whose::Unique) } else { gear.map(|i| Whose::Base(i.ref_name.clone())).or(gem.map(|i| Whose::Gem(i.ref_name.clone()))) };
         Detail {
+            whose,
             id: e.id.clone(),
             checks: can_check(g, e, foul, info.as_ref()),
             info,
@@ -104,9 +115,9 @@ impl Detail {
             lines: priced.as_deref().map(|p| lines(g, p, &rates)).unwrap_or_default(),
             conv: priced.as_deref().filter(|p| &*p.kind == "Currency").and_then(|p| conversions(&p.name, p.high(), &rates)),
             unid: rolls.filter(|n| is_variable(n, poe2)).map(String::from),
-            unique: unique.as_deref().zip(tips).and_then(|(n, t)| unique_of(g, t, n, e, corrupted)),
+            unique: unique_facts,
             on_base: base.map(|b| on_base(g, b, corrupted)).unwrap_or_default(),
-            altar: tips.and_then(|t| altar(t, e, unique.as_deref())),
+            altar: tips.filter(|_| !poe2).and_then(|t| altar(t, e, unique.as_deref())),
             drops: card.and_then(|c| g.search.world.kept::<CardDrops>(|w| w.json("card-drops.json")).facts(c)),
             priced,
         }
@@ -150,29 +161,27 @@ pub fn amount(n: f64) -> String {
     woke_net::js::num(woke_net::js::precision(n, 2))
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct Base { ar: Option<[f64; 2]>, ev: Option<[f64; 2]>, es: Option<[f64; 2]>, l: Option<f64>, s: Option<f64>, d: Option<f64>, i: Option<f64> }
-#[derive(Default, Deserialize)]
-struct Bases(HashMap<String, Base>);
-
 fn unique_of(g: &Given, tips: &Tips, name: &str, e: &Entry, corrupted: Corrupted) -> Option<Unique> {
     let tip = tips.uniques.get(name);
     let info = g.data().items_by_ref(Namespace::Unique, name).and_then(|l| l.first().cloned());
     let own = info.as_ref().and_then(|i| i.unique.as_ref());
     let base = tip.map(|t| t.b.as_str()).filter(|b| !b.is_empty()).or(own.map(|u| u.base.as_str()));
-    let bases = g.search.world.kept::<Bases>(|w| w.json("tips/bases.json"));
     // Longer lists are a pool to roll from, not one item's mods.
     let rows: Vec<_> = tip.map_or(&[][..], |t| &t.v).iter().filter(|r| r.i.len() <= MOST_IMPLICITS && r.e.len() <= MOST_EXPLICITS && !(r.i.is_empty() && r.e.is_empty())).collect();
     let has = |r: &&woke_net::related::tips::UniqueRow, l: &String| r.i.contains(l) || r.e.contains(l);
     let sold = match &e.what { What::Price(p) if p.prices.iter().any(|v| !v.variant.is_empty()) => Some(&p.prices), _ => None };
-    let variants: Vec<Variant> = rows.iter().map(|r| Variant {
+    let mut variants: Vec<Variant> = rows.iter().map(|r| Variant {
         name: r.n.clone(), implicits: r.i.clone(), explicits: r.e.clone(),
         own: r.i.iter().chain(&r.e).filter(|l| !rows.iter().all(|r| has(r, l))).cloned().collect(),
-        facts: base.map(|b| facts(b, bases.0.get(b), r.l, own.and_then(|u| u.disenchant_value))).unwrap_or_default(),
+        base: base.unwrap_or_default().into(), level: r.l,
         // Only one poe.ninja prices by variant can be missing the one shown.
         priced: rows.len() < 2 || sold.is_none_or(|s| r.n.as_ref().is_none_or(|n| s.iter().any(|v| is_variant(&v.variant, n)))),
     }).collect();
+    // A pool, or one the data has no lines for: its base's numbers, and what every version has.
+    if variants.is_empty() && let Some(b) = base {
+        let m = info.as_ref().and_then(|i| woke_net::related::made::shown_mods(g.data(), tips, i)).unwrap_or_default();
+        variants.push(Variant { base: b.into(), implicits: m.implicits, explicits: m.explicits, priced: true, ..Variant::default() });
+    }
     let foul_name = format!("Foulborn {name}");
     let stock = g.stock();
     let prices = stock.find(corrupted, 1, |p| (is_unique(&p.kind) && *p.name == *foul_name).then_some(0));
@@ -184,32 +193,40 @@ fn unique_of(g: &Given, tips: &Tips, name: &str, e: &Entry, corrupted: Corrupted
     let vestigial = vestigial_of(tips, name);
     if variants.is_empty() && kinds.is_empty() && vestigial.is_empty() { return None }
     let foul_range = if kinds.is_empty() { None } else { prices.first().map(|p| (p.low(), p.high())) };
-    Some(Unique { name: name.into(), variants, foulborn: kinds, foul_range, vestigial, restricted: tips.drop_of(name).and_then(restricted) })
+    Some(Unique { name: name.into(), variants, foulborn: kinds, foul_range, vestigial, dust: own.and_then(|u| u.disenchant_value).and_then(dust), covered: vec![] })
 }
 /// poe.ninja adds the base to some variants: "4 Flasks, Heavy Belt" is our "4 Flasks".
 pub fn is_variant(sold: &str, name: &str) -> bool { sold == name || sold.strip_prefix(name).is_some_and(|r| r.starts_with(", ")) }
-fn restricted(d: &Drop) -> Option<String> {
-    const MOST: usize = 180;
-    if d.d.unwrap_or(0) == 0 && d.r.unwrap_or(0) == 0 { return None }
-    let t = d.t.as_deref().unwrap_or("Not a random drop on its base.");
-    Some(if t.chars().count() > MOST { format!("{}…", t.chars().take(MOST - 1).collect::<String>().trim_end()) } else { t.into() })
+fn dust(value: f64) -> Option<String> {
+    let dust = (value * 2500.).floor();
+    if dust <= 0. { return None }
+    Some(if dust >= 1000. { format!("{}k dust", woke_net::js::num((dust / 100.).round() / 10.)) } else { format!("{} dust", woke_net::js::num(dust)) })
 }
-/// Base, level, attributes, defences, and the dust it disenchants for at item level 84.
-fn facts(base: &str, b: Option<&Base>, level: Option<f64>, disenchant: Option<f64>) -> Vec<String> {
-    let num = woke_net::js::num;
-    let mut out = vec![base.to_string()];
-    let none = Base::default();
-    let b = b.unwrap_or(&none);
-    if let Some(l) = level.or(b.l).filter(|l| *l != 0.) { out.push(format!("Level {}", num(l))) }
-    for (v, word) in [(b.s, "Str"), (b.d, "Dex"), (b.i, "Int")] { if let Some(v) = v.filter(|v| *v != 0.) { out.push(format!("{} {word}", num(v))) } }
-    for (r, word) in [(b.ar, "Armour"), (b.ev, "Evasion"), (b.es, "Energy Shield")] {
-        if let Some([lo, hi]) = r { out.push(if lo == hi { format!("{word} {}", num(lo)) } else { format!("{word} {}–{}", num(lo), num(hi)) }) }
+/// A PoE 2 unique: one version for each base it comes on.
+fn unique2_of(g: &Given, tips: &Tips, name: &str) -> Option<Unique> {
+    let u = tips.poe2.get(name);
+    let mut bases: Vec<String> = u.and_then(|u| u.base.clone()).into_iter().collect();
+    for i in g.data().items_by_ref(Namespace::Unique, name).into_iter().flatten() {
+        if let Some(b) = i.unique.as_ref().map(|u| &u.base).filter(|b| !b.is_empty() && !bases.contains(b)) { bases.push(b.clone()) }
     }
-    if let Some(d) = disenchant.filter(|d| *d != 0.) {
-        let dust = (d * 2500.).floor();
-        out.push(if dust >= 1000. { format!("{}k dust", num((dust / 100.).round() / 10.)) } else { format!("{} dust", num(dust)) });
-    }
-    out
+    for b in u.into_iter().flat_map(|u| &u.variants).filter_map(|v| v.base.as_ref()) { if !bases.contains(b) { bases.push(b.clone()) } }
+    let many = bases.len() > 1;
+    let mut covered = vec![];
+    let first = bases.first().map(|b| implicits_of(b));
+    let mut variants: Vec<Variant> = bases.into_iter().enumerate().map(|(i, b)| {
+        // Its first base has its own lines; another's are those of the version on it.
+        let on: Vec<_> = u.into_iter().flat_map(|u| &u.variants).filter(|v| v.base.as_ref() == Some(&b)).collect();
+        let of = if i == 0 { u } else { on.first().copied().or(u) };
+        if i > 0 && on.len() == 1 { covered.push(b.clone()) }
+        let lines = |pick: fn(&Poe2Unique) -> &Vec<String>| of.map(|v| shown(pick(v)).collect::<Vec<String>>()).unwrap_or_default();
+        let mut implicits: Vec<String> = lines(|v| &v.implicit).iter().map(|l| varies(l)).collect();
+        // On a base with no version of its own it has that base's own lines, if it had its first base's.
+        if i > 0 && on.is_empty() && first.as_ref().is_some_and(|f| *f == implicits) { implicits = implicits_of(&b) }
+        Variant { name: many.then(|| b.clone()), implicits, explicits: lines(|v| &v.explicit), own: vec![], base: b, level: u.and_then(|u| u.level), priced: true }
+    }).collect();
+    let all: Vec<Vec<String>> = variants.iter().map(|v| [&v.implicits[..], &v.explicits[..]].concat()).collect();
+    for (v, own) in variants.iter_mut().zip(&all) { v.own = own.iter().filter(|l| !all.iter().all(|a| a.contains(l))).cloned().collect() }
+    (!variants.is_empty()).then(|| Unique { name: name.into(), variants, covered, ..Unique::default() })
 }
 
 /// Every unique on a base: the priced ones, dearest first, then the rest by name.

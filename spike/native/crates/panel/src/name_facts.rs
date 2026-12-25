@@ -15,7 +15,9 @@ use woke_net::prices::trust::CardChances;
 use woke_net::prices::units::Rates;
 use woke_net::prices::variable::is_variable;
 use woke_net::prices::book::{PriceBook, Row};
+use woke_base::text::finished;
 use woke_net::related::made::make;
+use woke_net::related::numbers::Base as Numbers;
 use woke_net::related::recipe::cards_for;
 use woke_net::related::tables::{ABYSS, TIMELESS};
 use woke_net::related::unique::{foulborn, vestigial_of};
@@ -113,6 +115,69 @@ fn base(name: &str) -> Vec<Group> {
     out.push(x.im.iter().map(|l| words(l, MAGIC)).collect());
     if !x.iv.is_empty() { out.push([words("One of these:", DIM)].into_iter().chain(x.iv.iter().map(|v| words(v.join(", "), MAGIC))).collect()) }
     out
+}
+
+/// The same as numbers a unique's own mods work on, and its class where the game says it.
+pub(crate) fn numbers_of(data: &GameData, name: &str) -> (Numbers, Option<String>) {
+    let copies = data.items_by_ref(Namespace::Item, name).unwrap_or_default();
+    let class = copies.iter().find_map(|i| i.craftable.as_ref()).map(|c| c.category.as_str().to_string());
+    if !data.is_poe2() {
+        let Some(b) = BASES.get().and_then(|all| all.get(name)) else { return Default::default() };
+        let own = Numbers { armour: b.ar, evasion: b.ev, shield: b.es, ward: b.wd, physical: b.ph, elements: vec![], crit: b.cr / 100., attacks: if b.at > 0. { 1000. / b.at } else { 0. }, level: b.l, needs: [b.s, b.d, b.i] };
+        return (own, class.filter(|_| b.at > 0.));
+    }
+    let Some(b) = BASES2.get() else { return Default::default() };
+    let armour = copies.iter().find_map(|i| i.armour.clone()).unwrap_or_default();
+    let mut own = Numbers { armour: armour.ar, evasion: armour.ev, shield: armour.es, ward: armour.ward, ..Numbers::default() };
+    if let Some(Weapon2(lo, hi, attack, crit, ele)) = b.weapons.get(name) {
+        own.physical = (*hi > 0.).then_some([*lo, *hi]);
+        own.elements = ele.iter().map(|(kind, r)| (format!("{}{}", kind[..1].to_uppercase(), &kind[1..]), *r)).collect();
+        own.elements.sort_by(|a, b| a.0.cmp(&b.0));
+        (own.crit, own.attacks) = (crit / 100., if *attack > 0. { 1000. / attack } else { 0. });
+    }
+    let [level, s, d, i] = b.reqs.get(name).copied().unwrap_or_default();
+    (own.level, own.needs) = (level, [s, d, i]);
+    (own, class)
+}
+/// The lines a PoE 2 base has by itself.
+pub(crate) fn implicits2(name: &str) -> Vec<String> { BASES2.get().and_then(|b| b.implicits.get(name)).cloned().unwrap_or_default() }
+/// Reads the files a unique's numbers come from.
+pub(crate) fn prepare(poe2: bool) { if poe2 { BASES2.read(); FLASKS2.read(); } else { BASES.read(); EXTRAS.read(); } }
+/// A gear base's own numbers and lines. Nothing for what isn't gear.
+pub(crate) fn base_of(data: &GameData, name: &str) -> Vec<Group> {
+    let copies = data.items_by_ref(Namespace::Item, name).unwrap_or_default();
+    let gear = copies.iter().filter_map(|i| i.craftable.as_ref()).any(|c| !data.is_poe2() || GEAR2.contains(&c.category.as_str()));
+    let mut out = if !gear || name.ends_with(" Map") { vec![] } else if data.is_poe2() { base2(name, &copies) } else { base(name) };
+    out.retain(|g| !g.is_empty());
+    out
+}
+/// A unique's flavour text, line by line.
+pub(crate) fn flavour(data: &GameData, tips: &Tips, name: &str) -> Vec<String> {
+    let plain = name.strip_prefix("Foulborn ").unwrap_or(name);
+    if data.is_poe2() { return tips.poe2.get(plain).into_iter().flat_map(|u| &u.flavour).filter_map(|l| finished(l)).map(String::from).collect() }
+    let Some(text) = tips.uniques.get(name).or(tips.uniques.get(plain)).and_then(|t| t.f.as_deref()) else { return vec![] };
+    // Its glyphs, "<<HBG01>>", are the game's own.
+    let mut clean = String::new();
+    let mut rest = text;
+    while let Some((before, (_, after))) = rest.split_once("<<").and_then(|(b, r)| Some((b, r.split_once(">>")?))) { clean += before; rest = after }
+    clean += rest;
+    super::cards::markup(clean.trim()).into_iter().map(|l| l.into_iter().map(|p| p.0).collect()).collect()
+}
+/// Where it comes from, when that isn't a random drop.
+pub(crate) fn dropped(data: &GameData, tips: &Tips, name: &str) -> Group {
+    if data.is_poe2() {
+        let Some(u) = tips.poe2.get(name) else { return vec![] };
+        let from = u.drop.as_deref().and_then(finished);
+        let says = if u.removed { Some("Not in the game now.") } else if u.no_drop { Some(from.unwrap_or("Doesn't drop.")) } else { from.filter(|_| u.restricted) };
+        return says.map(|t| words(t, DIM)).into_iter().collect();
+    }
+    let Some(d) = tips.drop_of(name).filter(|d| d.d.is_some() || d.r.is_some()) else { return vec![] };
+    let head = d.s.as_deref().filter(|s| d.u.is_none() && *s != "No drop").map_or("Restricted drop: not a random drop on its base".into(), |s| format!("Not a random drop: {s}"));
+    [words(head, DOWN)].into_iter().chain(d.t.as_ref().map(|t| words(t.clone(), DIM))).collect()
+}
+/// What the game shows as its sockets.
+pub(crate) fn sockets(tips: &Tips, name: &str) -> Group {
+    tips.uniques.get(name).into_iter().flat_map(|t| &t.h).filter(|h| h.contains("Socket")).map(|h| words(h.clone(), DIM)).collect()
 }
 fn charges(each: f64, most: f64) -> Line {
     vec![("Consumes ".into(), DIM), (each.to_string(), FG), (" of ".into(), DIM), (most.to_string(), FG), (" Charges on use".into(), DIM)]

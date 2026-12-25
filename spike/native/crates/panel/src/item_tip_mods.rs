@@ -1,7 +1,7 @@
 //! A listed item's mods as the game's Alt view lays them out: the mod's name and
 //! tier, then its lines, each that can roll with a bar filled to its roll.
 use super::text::*;
-use super::{Look, implicits};
+use super::{Look, Place, implicits};
 use gpui::{AnyElement, Bounds, Div, FontWeight, Hsla, PathBuilder, Pixels, Rgba, Window, canvas, div, fill, hsla, linear_color_stop, linear_gradient, point, prelude::*, px, relative};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -16,8 +16,7 @@ use woke_ui::widgets::picture;
 
 /// The margins either side of the mods: tiers with no name go in the left one,
 /// and the right one keeps the text in the middle.
-const MARGIN: f32 = 52. + 8.;
-const MIDDLE: f32 = super::MAX - 2. - 12. - 2. * MARGIN;
+pub(super) const MARGIN: f32 = 52. + 8.;
 const RANGE: Rgba = c(0xd9c48f);
 
 struct Line {
@@ -31,6 +30,8 @@ struct Line {
 pub struct Group {
     /// Room above it.
     pub gap: f32,
+    /// Room either side of its lines.
+    margin: f32,
     heading: Option<(Rc<Rich>, Option<String>)>,
     tags: Vec<(String, bool)>,
     mark: Option<EldritchMark>,
@@ -66,7 +67,7 @@ fn side_colour(side: Option<Side>) -> Rgba {
 }
 
 impl Line {
-    fn read(line: &ModLine, named: bool, look: Look, kw: &Keywords, spots: &HashMap<String, ClusterSpot>, window: &Window) -> Line {
+    fn read(line: &ModLine, named: bool, look: Look, kw: &Keywords, spots: &HashMap<String, ClusterSpot>, place: &Place, window: &Window) -> Line {
         let color = match line.kind {
             LineKind::Plain => MAGIC,
             LineKind::Crafted => MOD_CRAFTED,
@@ -76,12 +77,19 @@ impl Line {
             LineKind::Vestigial => MOD_VESTIGIAL,
             LineKind::Foulborn => MOD_FOULBORN,
         };
-        let spans: Vec<Span> = line.parts.iter().flat_map(|p| match p {
+        let whole: String = line.parts.iter().filter(|p| !p.raw).map(|p| p.text.as_str()).collect();
+        let color = place.shade(&whole).unwrap_or(color);
+        let skill = place.skill(&whole);
+        let mut spans: Vec<Span> = line.parts.iter().flat_map(|p| match p {
             p if p.number => vec![span(p.text.as_str(), NUMBER_FACE, c(0xffffff))],
             p if p.raw => vec![span(p.text.as_str(), RAW_FACE, c(0x8888ff))],
             p if p.range => vec![span(p.text.as_str(), RANGE_FACE, RANGE)],
-            p => kw.spans(&p.text, LINE_FACE, color),
+            p => match skill.as_ref().and_then(|s| Some((s, p.text.split_once(&s.name)?))) {
+                Some((s, (before, after))) => [kw.spans(before, LINE_FACE, color), vec![s.span(color)], kw.spans(after, LINE_FACE, color)].concat(),
+                None => kw.spans(&p.text, LINE_FACE, color),
+            },
         }).collect();
+        if place.faint(&whole) { for s in &mut spans { s.color.a *= 0.6 } }
         let small = Face { size: 11., lead: 1., ..NUMBER_FACE };
         let quality = line.quality.map(|q| {
             let s = Span { color: roll_colour(q as f32), ..span(format!("{q}%"), small, FG) };
@@ -92,7 +100,7 @@ impl Line {
             (*s, Rc::new(lay(&[span(format!("{} pts", s.points), f, side_colour(s.side))], f, 100., true, window)))
         });
         Line {
-            text: Rc::new(lay(&spans, LINE_FACE, MIDDLE, false, window)), quality, spot,
+            text: Rc::new(lay(&spans, LINE_FACE, place.middle(), false, window)), quality, spot,
             corrupt: line.corruption.as_ref().is_some_and(|k| implicits().is_corruption(k)),
             icon: line.source.as_ref().filter(|_| !named).map(|s| file(&s.icon)),
         }
@@ -101,7 +109,7 @@ impl Line {
     fn draw(&self) -> Div {
         let under = if self.quality.is_some() { 4. } else { 2. };
         let hang = |d: Div| d.absolute().left(relative(1.));
-        div().flex().justify_center().child(div().relative().flex_none().w(px(self.text.w)).pb(px(under)).child(self.text.draw())
+        div().flex().justify_center().child(div().relative().flex_none().w(px(self.text.w)).pb(px(under)).child(self.text.draw_with_skills())
             .when(self.corrupt, |d| d.child(diamond().absolute().left(px(-16.)).top(px(4.75))))
             .children(self.icon.iter().map(|i| div().absolute().left(px(-21.)).top(px((self.text.h + under) / 2. - 9.)).child(picture(i, 16.))))
             .children(self.spot.iter().map(|(s, t)| hang(div()).top_0().bottom_0().flex().items_center().child(spot(s, t))))
@@ -188,7 +196,7 @@ fn badge(tag: &str, crafted: bool, by_name: bool) -> AnyElement {
 }
 
 impl Group {
-    pub fn read(heading: &str, lines: &[&ModLine], look: Look, kw: &Keywords, spots: &HashMap<String, ClusterSpot>, window: &Window) -> Group {
+    pub fn read(heading: &str, lines: &[&ModLine], look: Look, kw: &Keywords, spots: &HashMap<String, ClusterSpot>, place: &Place, window: &Window) -> Group {
         let named = !heading.is_empty();
         // Two mods can share a name, so a group can hold more than one tier.
         let mut tags: Vec<(String, bool)> = vec![];
@@ -196,22 +204,22 @@ impl Group {
             if !tags.iter().any(|t| t.0 == *tag) { tags.push((tag.clone(), lines[0].kind == LineKind::Crafted)) }
         }
         Group {
-            gap: 0., tags,
-            heading: named.then(|| (Rc::new(lay(&[span(heading, HEADING_FACE, DIM)], HEADING_FACE, MIDDLE - 80., false, window)), lines.iter().find_map(|l| l.source.as_ref()).map(|s| file(&s.icon)))),
+            gap: 0., margin: place.margin(), tags,
+            heading: named.then(|| (Rc::new(lay(&[span(heading, HEADING_FACE, DIM)], HEADING_FACE, place.middle() - 80., false, window)), lines.iter().find_map(|l| l.source.as_ref()).map(|s| file(&s.icon)))),
             mark: lines[0].eldritch.as_ref().filter(|_| !named).and_then(|k| implicits().eldritch_mark(k)),
-            lines: lines.iter().map(|l| Line::read(l, named, look, kw, spots, window)).collect(),
+            lines: lines.iter().map(|l| Line::read(l, named, look, kw, spots, place, window)).collect(),
         }
     }
 
     /// With the section's own sides.
     pub fn width(&self) -> f32 {
         let head = self.heading.as_ref().map_or(0., |(t, icon)| t.w + if icon.is_some() { 20. } else { 0. } + 4. + 26. * self.tags.len() as f32);
-        self.lines.iter().map(|l| l.text.w).fold(head, f32::max) + 2. * MARGIN + 12.
+        self.lines.iter().map(|l| l.text.w).fold(head, f32::max) + 2. * self.margin + 12.
     }
 
     pub fn draw(&self) -> Div {
         let badges = |by_name: bool| self.tags.iter().map(move |(t, crafted)| badge(t, *crafted, by_name));
-        div().relative().flex().flex_col().px(px(MARGIN)).mt(px(self.gap))
+        div().relative().flex().flex_col().px(px(self.margin)).mt(px(self.gap))
             .children(self.heading.as_ref().map(|(text, icon)| div().flex().justify_center().h(px(text.h))
                 .children(icon.iter().map(|i| div().flex_none().mr(px(5.)).pt(px(0.5)).child(picture(i, 15.))))
                 .child(text.draw())
