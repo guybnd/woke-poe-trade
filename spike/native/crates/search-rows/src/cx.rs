@@ -27,7 +27,8 @@ pub struct Cx<'a> {
     pub on: &'a dyn Fn(&str) -> bool,
     /// What an unidentified one sells for, when anybody looked it up.
     pub unid: &'a dyn Fn(&str) -> Option<f64>,
-    /// The settings of a tool's window; none while it's off.
+    /// The settings of a tool's window; none while it's off, but for League
+    /// mechanics': the Syndicate rewards written over there always count.
     pub tool: &'a dyn Fn(&str) -> Option<serde_json::Value>,
     /// The maps the player ran, as Sessions logged them; none until they're read.
     pub ran: Option<&'a [Ran]>,

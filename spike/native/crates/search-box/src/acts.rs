@@ -1,4 +1,5 @@
 //! What Enter, the keys and the side's buttons do.
+use crate::detail::{can_check, viscera};
 use crate::given::Given;
 use crate::model::Want;
 use crate::{Event, SearchBox};
@@ -45,7 +46,7 @@ impl SearchBox {
         let g = self.given.as_ref()?;
         let info = match d { Some(d) => d.info.clone(), None => crate::detail::info_of(g.data(), e) };
         let foul = plain_name(&e.name) != e.name || self.foul.is_some();
-        let checks = match &e.what { What::Card(c) => checks(c), _ => !foul && (self.viscera(e).is_some() || info.as_ref().is_some_and(|i| i.namespace == Namespace::Unique || woke_net::related::made::can_make(i, g.poe2()))) };
+        let checks = match &e.what { What::Card(c) => checks(c), _ => can_check(g, e, foul, info.as_ref()) };
         Some(Picked { name: if matches!(e.what, What::Card(_)) { name.into() } else { e.name.clone() }, info, foul, checks })
     }
     /// The picked card's item, PoE 2's.
@@ -55,13 +56,6 @@ impl SearchBox {
         let (g, it) = (self.given.as_ref()?, self.picked_item()?);
         g.craft.clone().filter(|_| it.info.is_some_and(|i| crafts(g.data(), &i)))
     }
-    /// A Viscera as if one of that version was copied.
-    fn viscera(&self, e: &Entry) -> Option<String> {
-        let g = self.given.as_ref().filter(|g| !g.poe2() && g.settings.module_on("wickerman"))?;
-        let (name, effect) = match &e.what { What::Price(p) => (&*p.name, (p.prices.len() == 1).then(|| &*p.prices[0].variant)), What::Item(t) => (&*t.ref_name, None), _ => return None };
-        woke_search::answers::viscera_text(&g.search.world, name, effect)
-    }
-
     pub(crate) fn press(&mut self, p: Press, cx: &mut Context<Self>) {
         if self.waits(cx) && self.queue.len() < 20 { return self.queue.push(p) }
         self.do_press(p, cx);
@@ -72,6 +66,8 @@ impl SearchBox {
             Press::Chip(on) => { self.model.step_chip(on); self.picked(cx) }
             Press::Enter => self.run(cx),
             Press::Trade => if self.picked_item().is_some() { self.trade(cx) } else { self.run(cx) },
+            // A card's own button is what Enter does, price check or not.
+            Press::Check if self.card_item().is_some() => self.run(cx),
             Press::Check => match self.picked_item() { Some(it) if it.checks => self.check(None, cx), Some(_) => {} None => self.run(cx) },
             Press::Stash => self.stash(cx),
             Press::Copy => self.copy_name(cx),
@@ -133,7 +129,7 @@ impl SearchBox {
     }
     /// None: there is no league to search in.
     fn page(&self, url: Option<&str>, cx: &mut Context<Self>) {
-        let Some(url) = url else { return self.say(NO_LEAGUE, cx) };
+        let Some(url) = url.filter(|u| !u.is_empty()) else { return self.say(NO_LEAGUE, cx) };
         let url = url.to_owned();
         match ties(cx).filter(|_| url.contains("/trade")) { Some(t) => t.trade(&url, cx), None => woke_ui::open_link(&url, cx) }
     }
@@ -145,7 +141,7 @@ impl SearchBox {
         let Some(e) = self.model.entry().cloned() else { return };
         self.remember(&e, cx);
         if let What::Card(c) = &e.what { return if let Some(a) = c.actions.first() { self.act(&a.does.clone(), cx) } }
-        if let Some(text) = self.viscera(&e) { cx.emit(Event::CheckText(text)); return self.shut(false, cx) }
+        if let Some(text) = self.given.as_ref().and_then(|g| viscera(g, &e)) { cx.emit(Event::CheckText(text)); return self.shut(false, cx) }
         let Some(info) = self.picked_item().and_then(|i| i.info) else { return self.say(NO_CHECK, cx) };
         // One price: that version is meant.
         let variant = match &e.what { What::Price(p) if p.prices.len() == 1 && !p.prices[0].variant.is_empty() => Some(p.prices[0].variant.to_string()), _ => None };
@@ -171,6 +167,7 @@ impl SearchBox {
         if g.league.is_empty() { return self.page(None, cx) }
         let url = match &it.info {
             Some(i) => item_url(&g.client, g.data(), &g.league, i, it.foul, g.everyone),
+            None if matches!(&e.what, What::Price(p) if woke_search::items::is_unique(&p.kind)) => unique_url(&g, &it.name, it.foul),
             None => named_url(&g, &it.name),
         };
         self.page(Some(&url), cx);
@@ -250,10 +247,15 @@ pub(crate) fn pin_of(i: &Item) -> Pin { Pin { kind: i.kind.to_string(), name: i.
 /// A PoE 2 item card is price checked when that is what Enter does.
 pub(crate) fn checks(c: &Card) -> bool { matches!(c.actions.first().map(|a| &a.does), Some(Does::CheckItem { .. })) }
 /// For what the game's data has no record of.
-fn named_url(g: &Given, name: &str) -> String {
-    let status = if g.everyone { "available" } else { "securable" };
-    let body = serde_json::json!({ "query": { "status": { "option": status }, "type": name, "stats": [{ "type": "and", "filters": [] }] }, "sort": { "price": "asc" } });
-    woke_net::client::trade_link(&g.client.options(), &g.league, &body, None)
+fn named_url(g: &Given, name: &str) -> String { url_of(g, serde_json::json!({ "type": name })) }
+/// A unique only the price list knows, by its plain name: Foulborn copies alone, or none of them.
+fn unique_url(g: &Given, name: &str, foul: bool) -> String {
+    url_of(g, serde_json::json!({ "name": plain_name(name), "filters": { "misc_filters": { "filters": { "foulborn_item": { "option": foul.to_string() } } } } }))
+}
+fn url_of(g: &Given, mut query: serde_json::Value) -> String {
+    query["status"] = serde_json::json!({ "option": if g.everyone { "available" } else { "securable" } });
+    query["stats"] = serde_json::json!([{ "type": "and", "filters": [] }]);
+    woke_net::client::trade_link(&g.client.options(), &g.league, &serde_json::json!({ "query": query, "sort": { "price": "asc" } }), None)
 }
 /// Gear or a jewel, or a unique on one.
 fn crafts(data: &GameData, info: &BaseType) -> bool {

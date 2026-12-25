@@ -67,6 +67,16 @@ pub fn info_of(data: &GameData, e: &Entry) -> Option<Arc<BaseType>> {
     let (ns, name) = e.item()?;
     data.items_by_ref(space(ns)?, name)?.first().cloned()
 }
+/// A Viscera as if one of that version was copied, while the Wickerman's tools are on.
+pub fn viscera(g: &Given, e: &Entry) -> Option<String> {
+    if g.poe2() || !g.settings.module_on("wickerman") { return None }
+    let (name, effect) = match &e.what { What::Price(p) => (&*p.name, (p.prices.len() == 1).then(|| &*p.prices[0].variant)), What::Item(t) => (&*t.ref_name, None), _ => return None };
+    woke_search::answers::viscera_text(&g.search.world, name, effect)
+}
+/// Whether the price check can be opened on it. A Foulborn one is searched on trade: the data has the plain one alone.
+pub fn can_check(g: &Given, e: &Entry, foul: bool, info: Option<&Arc<BaseType>>) -> bool {
+    !foul && (info.is_some_and(|i| can_make(i, g.poe2())) || viscera(g, e).is_some())
+}
 fn is_foul(name: &str) -> bool { plain_name(name) != name }
 
 impl Detail {
@@ -88,7 +98,7 @@ impl Detail {
         let card = match &e.what { What::Price(p) if &*p.kind == "DivinationCard" => Some(&*p.name), What::Item(t) if t.ns == Namespace::DivinationCard => Some(&*t.ref_name), _ => None };
         Detail {
             id: e.id.clone(),
-            checks: !foul && info.as_ref().is_some_and(|i| can_make(i, poe2)),
+            checks: can_check(g, e, foul, info.as_ref()),
             info,
             foul,
             lines: priced.as_deref().map(|p| lines(g, p, &rates)).unwrap_or_default(),

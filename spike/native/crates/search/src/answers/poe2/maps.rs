@@ -74,7 +74,8 @@ pub fn atlas(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let on = (cx.on)(SESSIONS);
     let card = |sub: String| Card::new("poe2:atlas", "Atlas", "Atlas progress", sub, "fas fa-map").actions(on.then(|| Action::tool("Open Sessions", SESSIONS)));
     let end = Section::line("From the maps Sessions logs. Citadels and the atlas layout aren't in the game log, so they aren't shown.");
-    let Some(ran) = cx.ran.or(if on { None } else { Some(&[]) }) else { return vec![card("Reading your map log…".into()).section(Section::line("Reading every map Sessions has logged."))] };
+    // Not read: that is no "nothing logged".
+    let Some(ran) = cx.ran.or(if on { None } else { Some(&[]) }) else { return vec![card("From the maps Sessions logs".into()).section(Section::line("Sessions lists every map you ran.")).section(end)] };
     let areas = w.kept(|w| w.json::<Areas>("poe2/areas.json"));
     let (mut maps, mut names, mut towers, mut uniques, mut tiers, mut tower_runs, mut above) = (0, BTreeSet::new(), BTreeSet::new(), BTreeSet::new(), BTreeMap::<i64, usize>::new(), 0, 0);
     for r in mine(ran, cx) {

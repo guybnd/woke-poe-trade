@@ -244,8 +244,9 @@ impl Read<'_> {
         let kind = kind_line(e, &self.index);
         let icon = if gear::is_web(&e.icon) || e.icon.starts_with('/') { &e.icon } else { e.kind.icon() };
         let item = CardItem { name: e.name.clone(), namespace: e.ns.as_str().into(), trade: self.trade(e), wiki: wiki_page(&e.name), db: db_page(true, &page_name(&e.name)), db_name: "poe2db".into() };
+        let can_check = self.w.data.items_by_ref(e.ns, &e.name).is_some_and(|l| l.first().is_some_and(|i| woke_net::related::made::can_make(i, true)));
         let card = Card::new(e.id(), e.kind.group(), &e.name, chaos.map_or(kind.clone(), |c| format!("{kind} · {}", cx.rates.price(c))), icon).tip(Tip::of(&e.name)).sections(out)
-            .action(Action::new("Price check", Does::CheckItem { name: e.name.clone(), namespace: e.ns.as_str().into() }));
+            .action(if can_check { Action::new("Price check", Does::CheckItem { name: e.name.clone(), namespace: e.ns.as_str().into() }) } else { Action::url("Trade site", item.trade.clone().unwrap_or_default()) });
         Card { item: Some(item), ..card }
     }
     /// The trade site's page for it; none without a league.

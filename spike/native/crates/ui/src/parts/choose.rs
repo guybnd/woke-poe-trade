@@ -112,10 +112,21 @@ pub fn number_or_none(id: impl Into<SharedString>, v: Option<f64>, none: &'stati
 }
 #[allow(clippy::too_many_arguments)]
 fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static str, width: f32, can_be_none: bool, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+    let (field, at) = number_field(id, v, none, can_be_none, false, set, window, cx);
+    well(field.read(cx).is_focused(window)).relative().flex().flex_none().items_center().w(px(width)).h(crate::look::tall(22.)).px(px(5.)).children(at).child(div().flex_1().min_w_0().child(field))
+        .when(!unit.is_empty(), |d| d.child(div().flex_none().num(XS).text_color(FAINT).child(unit))).into_any_element()
+}
+/// `number_or_none` with no box of its own, as wide as it's told and to the right: for a chip.
+pub fn plain_number(id: impl Into<SharedString>, v: Option<f64>, none: &'static str, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+    let (field, at) = number_field(id.into(), v, none, true, true, set, window, cx);
+    div().relative().flex_none().w(px(width)).children(at).child(field).into_any_element()
+}
+#[allow(clippy::too_many_arguments)]
+fn number_field(id: SharedString, v: Option<f64>, none: &'static str, can_be_none: bool, plain: bool, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> (Entity<Field>, Option<AnyElement>) {
     let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, |_, _| None::<(Option<f64>, On<Option<f64>>)>);
     calls.update(cx, |c, _| *c = Some((v, set)));
     let state = window.use_keyed_state(id.clone(), cx, move |window, cx| {
-        let field = cx.new(|cx| { let mut f = Field::number(none, window, cx); f.set_value(v, cx); f });
+        let field = cx.new(|cx| { let f = Field::number(none, window, cx); let mut f = if plain { f.plain() } else { f }; f.set_value(v, cx); f });
         let heard = cx.subscribe_in(&field, window, move |_: &mut Boxed, field, e: &FieldEvent, window, cx| {
             let typing = can_be_none && matches!(e, FieldEvent::Changed);
             if !typing && !matches!(e, FieldEvent::Submit | FieldEvent::Blur) { return }
@@ -133,7 +144,6 @@ fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static st
     let field = state.read(cx).field.clone();
     let focused = field.read(cx).is_focused(window);
     if !focused && field.read(cx).value() != v { field.update(cx, |f, cx| f.set_value(v, cx)) }
-    let at = can_be_none.then(|| crate::places::spot(move || id.clone())).flatten();
-    well(focused).relative().flex().flex_none().items_center().w(px(width)).h(crate::look::tall(22.)).px(px(5.)).children(at).child(div().flex_1().min_w_0().child(field))
-        .when(!unit.is_empty(), |d| d.child(div().flex_none().num(XS).text_color(FAINT).child(unit))).into_any_element()
+    let at = can_be_none.then(|| crate::places::spot(move || id.clone())).flatten().map(IntoElement::into_any_element);
+    (field, at)
 }

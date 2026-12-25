@@ -223,6 +223,7 @@ impl Overlay {
             // PoE 2's map runs are Sessions' to hand over.
             ran: None,
             everyone: !Choices::read(&settings.value, poe2).merchant_only, craft: self.craft_key(), ui_size: look::now().ui_size as u32, version: crate::updates::version().into(),
+            saved: Some(super::checks::saved_prices(&self.host)),
             settings: Arc::new(settings),
         }))
     }
@@ -313,7 +314,7 @@ impl Overlay {
                 self.shut_search(cx);
                 self.ask_rail("craft", &json!({ "ns": info.namespace.as_str(), "name": info.ref_name.to_string(), "x": f32::from(at.x) * self.scale, "y": f32::from(at.y) * self.scale }).to_string(), cx)
             }
-            Asks::Market(name) => { self.open_tool(None, MARKET, &Value::Null, window, cx); if opens(MARKET) == Opens::Page { self.ask_rail("market", name, cx) } }
+            Asks::Market(name) => { self.open_tool(None, MARKET, &json!({ "search": name }), window, cx); if opens(MARKET) == Opens::Page { self.ask_rail("market", name, cx) } }
             Asks::Exchange => self.read_exchange(cx),
             Asks::Unid(name) => if let (Some((m, sources)), Some(b)) = (&self.market, &self.books) {
                 let worth = Worth::of(&m.prices.book().rates(b.kit.unit()));
@@ -338,8 +339,6 @@ impl Overlay {
         let (least, most, step) = UI_SIZES;
         let size = (look::now().ui_size + by as f32 * step).clamp(least, most);
         self.keep_look(look::UI_SIZE, &size.to_string(), "ui-size", cx);
-        // A page that isn't there has to hear it too: its own size wins when it starts.
-        self.ask_rail("ui-size", &size.to_string(), cx);
         self.note_at(format!("UI size {size}%"), SIZE_NOTE, Place::Foot, None, cx);
         self.search_anew(cx);
     }

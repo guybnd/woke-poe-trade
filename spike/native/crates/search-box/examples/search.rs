@@ -24,12 +24,17 @@ mod play {
     use woke_search_rows::saved::SavedItems;
     use woke_settings::{Game, Settings};
 
+    /// As if each thing had cost 50 chaos at the start of Market's range.
+    fn saved_half(ask: Value) -> Option<Value> {
+        let name = ask["names"][0].as_str()?;
+        Some(serde_json::json!({ "times": [0], "rows": { format!("{name}\0"): [50.] } }))
+    }
     /// Nothing here goes out.
     struct Nobody;
     impl woke_net::http::Transport for Nobody { fn send(&self, _: &woke_net::http::Request) -> Result<woke_net::http::Response, String> { Err("off".into()) } }
     struct Play { r: Run, b: Entity<SearchBox>, given: Given, told: std::rc::Rc<std::cell::RefCell<Vec<Event>>> }
     fn copy(g: &Given) -> Given {
-        Given { search: g.search.clone(), settings: g.settings.clone(), shelf: g.shelf.clone(), loading: g.loading, unit: g.unit, league: g.league.clone(), league_start: g.league_start, offers: g.offers.clone(), unid: g.unid.clone(), ran: g.ran.clone(), exchange: g.exchange.clone(), client: g.client.clone(), everyone: g.everyone, craft: g.craft.clone(), market: g.market, ui_size: g.ui_size, version: g.version.clone() }
+        Given { search: g.search.clone(), settings: g.settings.clone(), shelf: g.shelf.clone(), loading: g.loading, unit: g.unit, league: g.league.clone(), league_start: g.league_start, offers: g.offers.clone(), unid: g.unid.clone(), ran: g.ran.clone(), exchange: g.exchange.clone(), client: g.client.clone(), everyone: g.everyone, craft: g.craft.clone(), market: g.market, saved: g.saved.clone(), ui_size: g.ui_size, version: g.version.clone() }
     }
     impl Play {
         fn new(out: &Path, game: &str, public: &Path) -> Play {
@@ -45,10 +50,11 @@ mod play {
             let mut settings = Settings::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, first["settings"].take());
             if settings.widget_mut("woke-search").is_none() { settings.value["widgets"].as_array_mut().unwrap().push(serde_json::json!({ "wmType": "woke-search", "wmId": 9001 })) }
             settings.widget_mut("woke-search").unwrap()["hotkey"] = "Ctrl + Space".into();
+            if let (Ok(r), Some(m)) = (std::env::var("RANGE"), settings.widget_mut("woke-market-tracker")) { m["priceRange"] = r.into() }
             let given = Given {
                 search: Arc::new(Search::new(World::new(data, public))), settings: Arc::new(settings), shelf: Shelf::new(Arc::new(book)), loading: false, unit: Default::default(), league, league_start: None,
                 offers: { let mut all: Vec<Arc<dyn woke_search_rows::Offers>> = vec![Arc::new(SavedItems(vec![Arc::new(Regexes), Arc::new(Strategies)]))]; all.extend(woke_mechanics::offers::all()); all }, unid: Arc::new(|_| Unid::Unknown), ran: Some(Arc::new(vec![])), exchange: Reading::Waiting,
-                client: woke_net::Client::on(woke_net::client::ClientOptions { poe2, ..Default::default() }, Arc::new(Nobody), Default::default()), everyone: false, craft: Some("Alt + C".into()), market: true, ui_size: 100, version: "1.0.0".into(),
+                client: woke_net::Client::on(woke_net::client::ClientOptions { poe2, ..Default::default() }, Arc::new(Nobody), Default::default()), everyone: false, craft: Some("Alt + C".into()), market: true, saved: Some(Arc::new(saved_half)), ui_size: 100, version: "1.0.0".into(),
             };
             let told: std::rc::Rc<std::cell::RefCell<Vec<Event>>> = Default::default();
             let mut r = Run::new(out.into(), game, poe2, (1920., 1080.), vec![], |_| {});
@@ -108,6 +114,7 @@ mod play {
         woke_panel::item_tip::set_data_root(public.clone());
         for game in ["poe1", "poe2"] {
             let mut p = Play::new(&out, game, &public);
+            if queries == ["--time"] { time(&mut p, game, &public); std::mem::forget(p); continue }
             let all: Vec<&str> = if !queries.is_empty() { queries.iter().map(String::as_str).collect() } else if game == "poe1" {
                 vec!["", "?", "headhunter", "mageblood", "divine", "leather belt", "lightning strike", "vaal grace", "watcher's eye", "the doctor", "craiceann", "fire resistance", "life gem", "50d/c", "vendor recipe", "shaper", "settings", "oriath", "boots", "zzqx"]
             } else { vec!["", "?", "headhunter", "ingenuity", "fireball", "divine", "heavy belt", "iron rune", "waystone", "arbiter", "life", "zzqx"] };
@@ -120,6 +127,23 @@ mod play {
             p.told.borrow_mut().clear();
             std::mem::forget(p);
         }
+    }
+    /// From the key to the box drawn on screen, in ms: cold first, with nothing read or made yet, then 11 more.
+    fn time(p: &mut Play, game: &str, public: &Path) {
+        let mut took = vec![];
+        for i in 0..12 {
+            if i == 0 {
+                p.given.search = Arc::new(Search::new(World::new(p.given.data().clone(), public)));
+                p.given.shelf = Shelf::new(p.given.shelf.book.clone());
+            }
+            let (from, g, b) = (Instant::now(), Arc::new(copy(&p.given)), p.b.clone());
+            p.r.with(|_, w, cx| b.update(cx, |b, cx| { b.give(g, cx); b.open("", By::Click, w, cx) }));
+            p.r.release(point(px(0.), px(0.)));
+            took.push(format!("{:.1}", from.elapsed().as_secs_f64() * 1000.));
+            p.found();
+            p.shut();
+        }
+        println!("{game} native: {} ms", took.join(" "));
     }
     /// The keys and the mouse.
     fn work(p: &mut Play, poe2: bool) {

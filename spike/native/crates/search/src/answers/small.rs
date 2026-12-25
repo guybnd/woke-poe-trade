@@ -41,9 +41,11 @@ pub fn keys(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         .action(Action::search("Change hotkeys", "hotkeys settings"))]
 }
 
-/// `Hint(title)`: words about it, not a search. `With(tool)`: only while that is on.
+/// `Hint(title)`: words about it, not a search. `Of(id, tool)`: only while that kind of answer is
+/// here and its tool, if any, is on. `Ran(tool)`: the same of the maps you ran. `Part(id, words)`:
+/// with other words while that kind isn't here; "ran" stands for the maps you ran.
 #[derive(Clone, Copy)]
-enum Try { Says, Live, With(&'static str), Hint(&'static str) }
+enum Try { Says, Live, Of(&'static str, &'static str), Ran(&'static str), Part(&'static str, &'static str), Hint(&'static str) }
 use Try::*;
 type Example = (&'static str, &'static str, &'static str, Try);
 const EXAMPLES1: [Example; 21] = [
@@ -54,8 +56,8 @@ const EXAMPLES1: [Example; 21] = [
     ("dunes map", "Its divination cards, odds and value", "fa-map", Says),
     ("valdo headhunter", "Valdo maps with that reward, priced", "fa-box-open", Says),
     ("vault", "All four Templar Vaults and their rewards", "fa-vault", Says),
-    ("sold", "Today's and this week's sales", "fa-handshake", With("woke-net-worth")),
-    ("awakened enlighten", "Where it drops, drop chance", "fa-gift", Says),
+    ("sold", "Today's and this week's sales", "fa-handshake", Of("sales", "woke-net-worth")),
+    ("awakened enlighten", "Where it drops, drop chance", "fa-gift", Of("boss-drops", "")),
     ("rustic sash", "Weapon + sash + whetstone → 40-84% inc. phys", "fa-store", Says),
     ("herald of ash", "Quest reward and vendors, by class", "fa-gem", Says),
     ("item rarity", "Every unique with that mod, priced", "fa-list", Says),
@@ -70,10 +72,10 @@ const EXAMPLES1: [Example; 21] = [
     ("any words", "poewiki and poedb search", "fa-book", Hint("Search the web")),
 ];
 const EXAMPLES2: [Example; 18] = [
-    ("headhunter", "poe.ninja price, mods and where it drops", "fa-coins", Says),
+    ("headhunter", "poe.ninja price, mods and where it drops", "fa-coins", Part("boss-drops", "poe.ninja price and mods")),
     ("1 div in ex", "Value in exalts", "fa-calculator", Live),
     ("2 div + 30 ex", "Sums with currency at poe.ninja prices", "fa-calculator", Live),
-    ("burial bog", "Its boss and your runs this league", "fa-map", Says),
+    ("burial bog", "Its boss and your runs this league", "fa-map", Part("ran", "Its boss and what it says")),
     ("waystone mods more rarity", "Waystone mods that add rarity, best first", "fa-scroll", Says),
     ("exalted", "Omens for an Exalted Orb, priced", "fa-eye", Says),
     ("life boots", "Essences that add life to boots, each tier priced", "fa-flask", Says),
@@ -82,8 +84,8 @@ const EXAMPLES2: [Example; 18] = [
     ("unid gold ring", "Every unique it can be, priced", "fa-question", Says),
     ("item rarity", "Every unique with that mod, priced", "fa-list", Says),
     ("breach", "What its panel prices, best first", "fa-circle-notch", Says),
-    ("atlas", "Your maps, towers and highest tier this league", "fa-globe", With("woke-session-analytics")),
-    ("death", "Your last death and the waystone's mods", "fa-skull-crossbones", With("woke-session-analytics")),
+    ("atlas", "Your maps, towers and highest tier this league", "fa-globe", Ran("woke-session-analytics")),
+    ("death", "Your last death and the waystone's mods", "fa-skull-crossbones", Of("death-recap", "woke-session-analytics")),
     ("league", "Which day of the league it is", "fa-calendar-day", Says),
     ("keys", "Every hotkey you have set and every mouse trick", "fa-keyboard", Says),
     ("a saved name or folder", "Your regexes, trade searches and PoB builds", "fa-bookmark", Hint("Find your saved items")),
@@ -91,7 +93,10 @@ const EXAMPLES2: [Example; 18] = [
 ];
 pub fn examples(w: &World, ask: &Ask) -> Vec<Card> {
     let list: &[Example] = if ask.cx.poe2 { &EXAMPLES2 } else { &EXAMPLES1 };
-    list.iter().filter(|e| !matches!(e.3, With(tool) if !(ask.cx.on)(tool))).map(|(q, shows, icon, how)| {
+    let has = |id: &str| if id == "ran" { ask.cx.ran.is_some() } else { ask.offers.iter().any(|o| o.id() == id) };
+    let on = |tool: &str| tool.is_empty() || (ask.cx.on)(tool);
+    list.iter().filter(|e| match e.3 { Of(id, tool) => has(id) && on(tool), Ran(tool) => has("ran") && on(tool), _ => true }).map(|(q, shows, icon, how)| {
+        let shows = match how { Part(id, less) if !has(id) => less, _ => shows };
         let live = matches!(how, Live).then(|| sums::calc(w, q, ask).into_iter().chain(sums::currency(w, q, ask)).next().map(|c| c.name)).flatten();
         let (title, button, search) = if let Hint(title) = how { (title.to_string(), "Type anything".into(), "") } else { (format!("Try \"{q}\""), format!("Search \"{q}\""), *q) };
         Card::new(format!("example:{q}"), "Things to try", *q, live.unwrap_or(shows.to_string()), format!("fas {icon}")).title(title).section(Section::line(*shows)).action(Action::search(button, search))

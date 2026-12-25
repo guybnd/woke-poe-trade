@@ -9,7 +9,7 @@ use woke_search::found::Entry;
 use woke_search_rows::{Action, Card, Cell, Does, Head, Row, Rung, Section, Sort, Table, TableRow, Tip};
 use woke_ui::look::{row_height, tall, wide as wider};
 use woke_ui::parts::bits::{icon_button, text_width};
-use woke_ui::parts::choose::number_or_none;
+use woke_ui::parts::choose::plain_number;
 use woke_ui::parts::item::{Named, art};
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
@@ -65,11 +65,12 @@ impl SearchBox {
         let level = c.sections.iter().find_map(|s| s.tip.as_ref()).filter(|t| t.own.is_none()).and_then(|t| self.gem(&t.name, room, w, cx)).and_then(|v| v.read(cx).level());
         for (i, s) in c.sections.iter().enumerate() {
             let mut part = div().flex().flex_col().flex_none().when(i > 0 || priced, |d| d.mt(px(8.))).children(s.label.as_ref().map(|l| caps(l.clone()).flex_none().pb(px(2.)).border_b_1().border_color(LINE)));
-            // Margins that meet count once.
-            let more = !s.rows.is_empty() || s.table.is_some();
-            if !s.fields.is_empty() { part = part.child(self.fields(e, s, w, cx)) }
+            // Margins that meet count once: the title's or the section's with its first words', and the last words' with a table's.
+            let more = !s.rows.is_empty() || s.table.as_ref().is_some_and(|t| t.numeric);
+            let first = s.label.is_none();
+            if !s.fields.is_empty() { part = part.child(self.fields(e, s, w, cx).when(!first, |d| d.mt(px(4.))).when(more && s.text.is_empty() || s.tip.is_some(), |d| d.mb(px(4.)))) }
             part = part.children(s.tip.as_ref().and_then(|t| self.tip_in_place(t, room, w, cx)));
-            part = part.children(s.text.iter().enumerate().map(|(n, t)| { let t: SharedString = t.clone().into(); div().relative().mt(px(4.)).when(n + 1 == s.text.len() && more, |d| d.mb(px(4.))).text_color(DIM).children(word(|| t.clone())).child(t.clone()) }));
+            part = part.children(s.text.iter().enumerate().map(|(n, t)| { let t: SharedString = t.clone().into(); div().relative().when(n > 0 || !first || !s.fields.is_empty() || s.tip.is_some(), |d| d.mt(px(4.))).when(n + 1 == s.text.len() && more, |d| d.mb(px(4.))).text_color(DIM).children(word(|| t.clone())).child(t.clone()) }));
             let pictures = s.rows.iter().any(|r| r.item.is_some());
             for (j, r) in s.rows.iter().enumerate().filter(|r| says_something(r.1)) { part = part.child(self.line(i, j, r, pictures, cx)) }
             if let Some(t) = &s.table { part = part.child(self.table(i, t, level, room, w, cx)) }
@@ -87,17 +88,17 @@ impl SearchBox {
         b.on_click(cx.listener(move |b, _, _, cx| b.does(&does, cx)))
     }
 
-    fn fields(&self, e: &Entry, s: &Section, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn fields(&self, e: &Entry, s: &Section, w: &mut Window, cx: &mut Context<Self>) -> Div {
         let me = cx.entity();
-        div().flex().flex_none().flex_wrap().gap(px(8.)).my(px(4.)).children(s.fields.iter().map(|f| {
+        div().flex().flex_none().flex_wrap().gap(px(8.)).children(s.fields.iter().map(|f| {
             let (me, f2) = (me.clone(), f.clone());
             let set = on(move |n: Option<f64>, _: &mut Window, cx: &mut App| {
                 let n = n.map(|n| n.round()).filter(|n| *n > 0.).map(|n| n.min(f64::from(f2.max)));
                 let text = match n { Some(n) => f2.with.replace("{n}", &woke_net::js::num(n)), None => f2.without.clone() };
                 me.update(cx, |b, cx| b.number(&text, cx));
             });
-            chip(f.value.is_some()).placed(SharedString::from(format!("field {}", f.label))).child(f.label.clone()).child(number_or_none(SharedString::from(format!("{} {}", e.id, f.label)), f.value, "any", "", 44., set, w, cx))
-        })).into_any_element()
+            chip(f.value.is_some()).gap(px(6.)).placed(SharedString::from(format!("field {}", f.label))).child(f.label.clone()).child(plain_number(SharedString::from(format!("{} {}", e.id, f.label)), f.value, "any", 3.2 * f32::from(MD), set, w, cx))
+        }))
     }
 
     /// An item's tooltip in its place among the rest.
@@ -187,7 +188,8 @@ impl SearchBox {
         let place = |k: usize| div().flex().flex_col().flex_none().w(px(wide.get(k).copied().unwrap_or(40.))).when(k + 1 < n, |d| d.pr(px(GAP))).when(right(k), |d| d.items_end().text_right());
 
         let heads = div().flex().flex_none().items_end().mt(px(4.)).pb(px(2.)).border_b_1().border_color(LINE).label(MD).text_color(DIM).children(t.head.iter().enumerate().map(|(k, h)| match h {
-            Head::Text(h) => place(k).child(h.clone()).into_any_element(),
+            // No words, no line: nothing but the rule under it.
+            Head::Text(h) => place(k).children((!h.is_empty()).then(|| h.clone())).into_any_element(),
             Head::Full { pre, text, title, sub } => place(k).id(("head", at * 100 + k)).when_some(title.clone(), |d, t| d.tooltip(tip(t))).children(pre.as_ref().map(|p| div().text_size(SM).opacity(0.7).child(p.clone()))).child(div().line_height(relative(1.2)).child(text.clone()))
                 .children(sub.as_ref().map(|s| div().num(SM).text_color(GOLD).child(s.clone()))).into_any_element(),
         }));

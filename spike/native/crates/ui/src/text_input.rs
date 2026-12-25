@@ -132,6 +132,8 @@ impl Field {
     pub fn number(placeholder: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Field { numeric: true, align: TextAlign::Center, colour: GOLD_HI.into(), ..Field::new(placeholder, window, cx) }
     }
+    /// To the right, in the words' own colour.
+    pub fn plain(self) -> Self { Field { align: TextAlign::Right, colour: theme::FG.into(), hint: theme::DIM.into(), ..self } }
     /// Up, Down and the wheel step it: `FieldEvent::Step`, and `wheel::notch` where it is drawn.
     pub fn stepped(mut self) -> Self {
         self.steps = true;

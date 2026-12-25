@@ -76,3 +76,31 @@ fn cards_as_today(game: &str) {
 fn poe1_cards() { cards_as_today("poe1") }
 #[test]
 fn poe2_cards() { cards_as_today("poe2") }
+
+/// What other tools answer isn't suggested while they don't.
+#[test]
+fn nothing_is_suggested_that_has_no_answer() {
+    for (game, gone, words) in [("poe1", &["sold", "awakened enlighten"][..], None), ("poe2", &["atlas", "death"][..], Some(("burial bog", "Its boss and what it says")))] {
+        let app = App::new(game);
+        let named = |cards: Vec<woke_search_rows::Card>| -> Vec<(String, String)> { cards.into_iter().map(|c| (c.name, c.sub)).collect() };
+        let (all, alone) = (named(app.ask(|a| woke_search::answers::small::examples(&app.search.world, a))), named(app.alone(|a| woke_search::answers::small::examples(&app.search.world, a))));
+        for g in gone { assert!(all.iter().any(|e| e.0 == *g) && !alone.iter().any(|e| e.0 == *g), "{game} {g}") }
+        assert_eq!(all.len(), alone.len() + gone.len());
+        if let Some((name, sub)) = words { assert!(alone.contains(&(name.into(), sub.into()))) }
+    }
+}
+#[test]
+fn poe2_atlas_without_runs() {
+    let app = App::new("poe2");
+    for q in ["atlas", "towers"] {
+        let c = app.alone(|a| woke_search::cards(&app.search, q, a)).into_iter().find(|c| c.id == "poe2:atlas").expect(q);
+        assert!(!c.sub.contains("Reading") && !c.sub.contains("Nothing"), "{}", c.sub);
+    }
+}
+/// What the price check can't read goes to the trade site.
+#[test]
+fn poe2_enter_on_what_has_no_price_check() {
+    let app = App::new("poe2");
+    let first = |q: &str| app.cards(q).into_iter().find(|c| c.name.to_lowercase() == q && c.item.is_some()).expect(q).actions[0].label.clone();
+    assert_eq!((first("timeless jewel"), first("headhunter")), ("Trade site".into(), "Price check".into()));
+}
