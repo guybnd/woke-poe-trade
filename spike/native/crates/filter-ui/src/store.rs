@@ -21,6 +21,7 @@ use woke_loot::step_hold::{self, StepHold};
 use woke_loot::tuning::Game;
 use woke_loot::{GameTables, dust, files, js, ranks, validate};
 use woke_net::prices::book::PriceBook;
+use woke_base::sync::Anyway;
 
 pub fn now() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_millis() as f64) }
 
@@ -72,7 +73,7 @@ impl Market {
     pub fn heeding(mut self, cfg: &Config) -> Market {
         // A median move crossing the line again must not switch the mode on and off.
         static SETTLED: Mutex<std::collections::BTreeSet<String>> = Mutex::new(std::collections::BTreeSet::new());
-        let mut settled = SETTLED.lock().unwrap();
+        let mut settled = SETTLED.lock().anyway();
         if self.start.is_none() && self.prices.as_ref().is_some_and(|p| woke_loot::compose::settled(&p.items)) { settled.insert(self.league.clone()); }
         if settled.contains(&self.league) { self.start = None }
         if cfg.presets.currency.start_off.as_deref() == Some(self.league.as_str()) { self.start = None }
@@ -236,11 +237,11 @@ impl Why {
         }
     }
 }
-pub fn held(disk: &Disk, name: &str) -> Option<Arc<str>> { HELD.lock().unwrap().as_ref()?.get(&before::key(&disk.filters().join(name))).map(|h| h.0.clone()) }
-pub fn held_why(disk: &Disk, name: &str) -> Option<Why> { HELD.lock().unwrap().as_ref()?.get(&before::key(&disk.filters().join(name))).map(|h| h.1) }
+pub fn held(disk: &Disk, name: &str) -> Option<Arc<str>> { HELD.lock().anyway().as_ref()?.get(&before::key(&disk.filters().join(name))).map(|h| h.0.clone()) }
+pub fn held_why(disk: &Disk, name: &str) -> Option<Why> { HELD.lock().anyway().as_ref()?.get(&before::key(&disk.filters().join(name))).map(|h| h.1) }
 /// The game has read the file as it is now.
 pub fn unhold(disk: &Disk, name: &str) { unhold_at(&disk.filters().join(name)) }
-pub(crate) fn unhold_at(path: &Path) { if let Some(h) = HELD.lock().unwrap().as_mut() { h.remove(&before::key(path)); } }
+pub(crate) fn unhold_at(path: &Path) { if let Some(h) = HELD.lock().anyway().as_mut() { h.remove(&before::key(path)); } }
 
 /// Writes a filter into its folder. In the game's, what someone else wrote there is
 /// kept first (before.rs). `keep`: the game runs on with the version there, so that
@@ -258,7 +259,7 @@ pub fn write_with(disk: &Disk, name: &str, text: &str, keep: Option<Why>, place:
     before::put(disk, &files::filter_path(&dir, name)?, text, place, || { sounds(); if let Some(why) = keep {
         let at = before::key(&dir.join(name));
         let old = if held(disk, name).is_none() { files::read(&dir, name, false).ok().filter(|t| t != text) } else { None };
-        let mut held = HELD.lock().unwrap();
+        let mut held = HELD.lock().anyway();
         let held = held.get_or_insert_default();
         if let Some(old) = old { held.insert(at.clone(), (old.into(), Why::default())); }
         if let Some((_, w)) = held.get_mut(&at) { *w = Why { prices: w.prices || why.prices, update: w.update || why.update } }

@@ -69,7 +69,7 @@ impl SettingsWindow {
         let open = !p.folded || kept == Some(true) || self.open.contains(&key);
         let mut out = div().flex().flex_col().flex_none();
         if !p.title.is_empty() {
-            let head = section_title(p.title.clone()).gap(px(8.));
+            let head = section_title(p.title.clone()).gap(px(8.)).when_some(self.met(&p.title, true), |d, spot| d.relative().bg(ACCENT_SOFT).child(spot.mark()));
             out = out.child(if p.folded {
                 let (at, cell, label) = (p.open_at.clone(), cell.clone(), p.title.clone());
                 div().placed(key.clone()).cursor_pointer().reach().child(head.child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS).text_color(DIM))).on_click(cx.listener(move |this, _, _, cx| {

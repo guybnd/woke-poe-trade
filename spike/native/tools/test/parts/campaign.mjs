@@ -56,7 +56,7 @@ async function press (p, name, box, how = 'click') {
   await sleep(300)
 }
 /** A tool's own window, opened as a player does. */
-async function open (p, type, name) {
+export async function open (p, type, name) {
   await p.overlay(true)
   if (!p.place('overlay', type)) {
     await p.allTools()
@@ -68,7 +68,7 @@ async function open (p, type, name) {
   await sleep(600)
   return up && p.place('overlay', type)
 }
-async function must (p, type, name) { const w = await open(p, type, name); if (!w) throw new NotReached(`${name} didn't open: ${names(p)}`); return w }
+export async function must (p, type, name) { const w = await open(p, type, name); if (!w) throw new NotReached(`${name} didn't open: ${names(p)}`); return w }
 /** The window's own cross. */
 export async function shutOwn (p, type) {
   await press(p, 'close', () => p.place('overlay', type))

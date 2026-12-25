@@ -18,6 +18,7 @@ mod overlay_window;
 
 use crate::game_actions::{Ask, Front, GameActions, Kept, Key, Lost, Out, Pc, What, Who};
 use crate::touch::{self, Act, Touch};
+use woke_base::sync::Anyway;
 pub use crate::touch::{HitArea, Rect};
 use woke_pages::hover::Button;
 use std::cell::Cell;
@@ -227,7 +228,7 @@ pub fn type_line(text: impl Into<String>) -> u32 {
 /// The main screen, for what is laid out before a game says where it is.
 pub fn screen() -> Rect { let of = |i| unsafe { GetSystemMetrics(i) }; Rect { x: 0, y: 0, w: of(SM_CXSCREEN), h: of(SM_CYSCREEN) } }
 pub fn send(c: Cmd) {
-    CMDS.lock().unwrap().push_back(c);
+    CMDS.lock().anyway().push_back(c);
     wake();
 }
 fn wake() {
@@ -375,7 +376,7 @@ fn run(titles: Vec<String>) {
             match msg.message {
                 WM_CMD => {
                     loop {
-                        let Some(c) = CMDS.lock().unwrap().pop_front() else { break };
+                        let Some(c) = CMDS.lock().anyway().pop_front() else { break };
                         command(c, &mut actions, &mut pc);
                     }
                 }

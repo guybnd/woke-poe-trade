@@ -176,7 +176,7 @@ impl Dock {
         let column = (width - px(20. + 4. * 14.)) / 5.;
         let columns: Vec<AnyElement> = groups.iter().map(|(label, items)| {
             let head = (!items.is_empty()).then(|| div().relative().h(tall(32.)).mb(px(4.)).flex().items_center().justify_center()
-                .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("category") { art::plate(w, &img, b, 24., 22.) }).absolute().inset_0())
+                .child(carved::bar(set, 22.))
                 .child(div().relative().label(XL).text_color(c(0xe3c48d)).whitespace_nowrap().child(label.clone())));
             div().w(column).flex_none().flex().flex_col().children(head).children(items.iter().map(|e| self.tool_row(e, fresh(e), cx))).into_any_element()
         }).collect();

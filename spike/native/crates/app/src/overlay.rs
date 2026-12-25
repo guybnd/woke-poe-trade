@@ -452,12 +452,13 @@ impl Overlay {
                 // As in today's app, the page used last gets it: you check an item in a tab beside the game.
                 if self.host.tabs().takes(|| game_actions::item_for_tab(&target, &text, at, focus_overlay, pressed)) { return }
                 let corner = (self.rect.x, self.rect.y);
-                self.host.features.told(woke_feature::topics::ITEM, &serde_json::json!({ "text": &text, "position": { "x": at.0 - corner.0, "y": at.1 - corner.1 } }));
+                self.item_copied(&target, &text, (at.0 - corner.0, at.1 - corner.1));
                 let copy = |text: &str| game_actions::item(&target, text, at, corner, focus_overlay, pressed);
                 match target.as_str() {
                     keys::PRICE_CHECK => { self.check(&text, at, focus_overlay, pressed, window, cx); game_actions::hand(copy(&text)); }
                     keys::FILTER_RULE => { game_actions::hand(copy(&text)); self.open_rule(text, at, pressed, window, cx) }
                     // A price check in the way closes: the tools don't show under one.
+                    t if game_actions::drawn_here(t) => { game_actions::hand(copy(&text)); if focus_overlay && !self.pinned { self.close(cx) } }
                     _ => if !game_actions::hand(copy(&text)) { self.other(&target, cx) } else if focus_overlay && !self.pinned { self.close(cx) },
                 }
             }
@@ -851,6 +852,7 @@ impl Overlay {
             Word::Character(status) => self.loot_character(&status, cx),
             Word::MapMods(c) => self.keep_maps(&c.0, &c.1, cx),
             // `to` is for a window of ours: a page opens as it was.
+            Word::Over(what) => self.marks_told(&what, cx),
             Word::Open(kind, to) => self.open_later(None, &kind, to, cx),
             Word::PricesAgain => if let Some((m, _)) = &self.market { m.prices.again() },
             Word::Log(line) => self.say(line),
@@ -931,8 +933,10 @@ impl Overlay {
         // What shows while you play keeps its pictures.
         if !self.drawn_in_play() { woke_ui::art::let_go(cx) }
         gpui::spare::let_go(cx);
+        // The files of the tools' page: it has read them, and asks again for what it wants again.
+        let (files, bytes) = woke_web::body::let_go();
         crate::memory::let_go();
-        self.say(format!("memory: spare parts given back in {:.1} ms", ms(start.elapsed())));
+        self.say(format!("memory: spare parts given back in {:.1} ms, with {files} answers the page had read ({:.1} MB)", ms(start.elapsed()), bytes as f64 / 1048576.));
     }
     /// The dock shows whenever the overlay has the keyboard, but not over a price check.
     fn dock_up(&self) -> bool {
@@ -1011,7 +1015,7 @@ impl Overlay {
                     // What reading the item data and starting up left behind.
                     let _ = this.update(cx, |this, cx| this.give_back(cx));
                     cx.background_executor().timer(Duration::from_secs(20)).await;
-                    let memory = cx.background_spawn(async { crate::memory::line() }).await;
+                    let memory = cx.background_spawn(async { crate::memory::weigh().0 }).await;
                     let _ = this.update(cx, |this, _| this.say(format!("memory a minute after launch: {memory}")));
                 }).detach();
                 cx.notify();
@@ -1511,10 +1515,15 @@ impl Overlay {
         })
     }
 
+    /// For the features: an item was copied, by the key of `target`. `at`: from the game's corner, on a `screen` of that size.
+    fn item_copied(&self, target: &str, text: &str, at: (i32, i32)) {
+        self.host.features.told(woke_feature::topics::ITEM, &serde_json::json!({ "target": target, "text": text, "position": { "x": at.0, "y": at.1 }, "screen": { "w": self.rect.w, "h": self.rect.h } }));
+    }
     /// Craft on the checked item, as its own key's copy would open it. The tools don't show under a price check.
     fn craft(&mut self, text: &str, at: Point<Pixels>, cx: &mut Context<Self>) {
         let at = ((f32::from(at.x) * self.scale) as i32, (f32::from(at.y) * self.scale) as i32);
-        if !game_actions::hand(game_actions::item("woke-craft-item", text, at, (0, 0), true, Instant::now())) { return self.say("no tools to open Craft in".into()) }
+        self.item_copied("woke-craft-item", text, at);
+        if !game_actions::hand(game_actions::item("woke-craft-item", text, at, (0, 0), true, Instant::now())) && !game_actions::drawn_here("woke-craft-item") { return self.say("no tools to open Craft in".into()) }
         if !self.pinned { self.close(cx) }
         platform::send(Cmd::OpenOverlay);
     }
@@ -2140,7 +2149,7 @@ pub fn run(args: &[String]) {
         // A test over a stand-in quits it as the menu by the clock does, which a test hasn't got.
         if quits {
             let word = word.clone();
-            std::thread::spawn(move || for l in std::io::stdin().lines().map_while(Result::ok) { if l == "quit" && word.unbounded_send(Word::Quit).is_err() { return } });
+            woke_base::spawn("words typed in", move || for l in std::io::stdin().lines().map_while(Result::ok) { if l == "quit" && word.unbounded_send(Word::Quit).is_err() { return } });
         }
         if !test { crate::tray::start(word.clone()) }
         let tips = word.clone();
@@ -2150,7 +2159,7 @@ pub fn run(args: &[String]) {
         #[cfg(feature = "test-build")]
         crate::made_up::listen(host.clone());
         crate::memory::step("the host of the pages");
-        if !listen.is_empty() { let host = host.clone(); std::thread::spawn(move || host.listen(&listen)); }
+        if !listen.is_empty() { let host = host.clone(); woke_base::spawn("page listener", move || host.listen(&listen)); }
         if !test { crate::admin::start(host.setup.clone(), word) }
         host.with_looks(|l| looks::first(l, cx));
         let span = checks::first_span(|| host.setup.page_storage());

@@ -3,7 +3,7 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
@@ -38,10 +38,7 @@ pub struct Job<T> {
     cancel: Cancel,
 }
 
-/// A panic elsewhere mustn't take the app's network side down with it.
-pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
-}
+pub(crate) use woke_base::lock;
 
 /// Hands the answer over when dropped, so a job that panicked still ends.
 struct Finish<T>(Arc<Shared<T>>, Option<Result<T, String>>);

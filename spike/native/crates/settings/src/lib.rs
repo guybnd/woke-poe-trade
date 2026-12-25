@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 pub mod dock;
 pub mod help;
 pub mod keys;
+pub mod game_fields;
 pub mod merge;
 pub mod fresh;
 pub mod opens;

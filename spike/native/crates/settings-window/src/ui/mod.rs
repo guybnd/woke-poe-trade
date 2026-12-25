@@ -40,8 +40,8 @@ const FLASH: Duration = Duration::from_millis(1800);
 
 /// One change, to take back.
 struct Step { doc: Doc, label: SharedString, /** The row, for what flows. */ key: Option<SharedString>, before: Arc<Value>, after: Arc<Value>, at: Instant }
-/// A row to scroll to and light up.
-struct Target { label: String, spot: Spot, until: Instant, there: bool, /** Drawn already in this draw: only the first is it. */ met: bool }
+/// A row, or the heading of a part, to scroll to and light up.
+struct Target { label: String, /** A heading, not a row. */ heading: bool, spot: Spot, until: Instant, there: bool, /** Drawn already in this draw: only the first is it. */ met: bool }
 /// What is brought into sight: the row looked for, the page in the list, or the one lit among those found.
 #[derive(Clone, Copy, PartialEq)]
 enum Of { Row, Page, Hit }
@@ -266,7 +266,7 @@ impl SettingsWindow {
     /// The row with these words: its heading unfolded, scrolled to and lit for a moment.
     fn show(&mut self, label: &str, cx: &mut Context<Self>) {
         let (id, needle, docs) = (self.page.clone(), label.to_lowercase(), self.docs());
-        let mut needle = needle;
+        let (mut needle, mut heading) = (needle, false);
         // Words that no row has: a row's other words, its explanation, or its heading.
         let has = |t: &str| t.to_lowercase().contains(&needle);
         let (mut best, mut opens) = (None, vec![]);
@@ -274,23 +274,26 @@ impl SettingsWindow {
             let (What::Switches(p, _) | What::Rows(p)) = &b.what else { continue };
             let see = See { docs: &docs, tool: b.cell.tool, poe2: self.poe2 };
             for (i, part) in p.parts.iter().enumerate().filter(|(_, p)| p.when.as_ref().is_none_or(|f| f(&see))) {
+                let fold = || part.folded.then(|| rows::fold_key(&b.cell, i));
+                if has(&part.title) && part.rows.iter().any(|r| r.here(&see)) && best.as_ref().is_none_or(|b: &(u8, _, _)| b.0 > 2) { best = Some((2, part.title.to_lowercase(), fold())) }
                 for r in part.rows.iter().filter(|r| r.here(&see)) {
                     let name = if r.label.is_empty() { &r.id } else { &r.label };
-                    let how = if has(name) { 0 } else if has(r.words) { 1 } else if has(&part.title) { 2 } else if has(&r.hint) || r.shown.as_ref().is_some_and(|f| has(&f(&see))) { 3 } else { continue };
+                    let how = if has(name) { 0 } else if has(r.words) { 1 } else if has(&r.hint) || r.shown.as_ref().is_some_and(|f| has(&f(&see))) { 3 } else { continue };
                     if how == 0 && part.folded { opens.push(rows::fold_key(&b.cell, i)) }
-                    if best.as_ref().is_none_or(|b: &(u8, _, _)| how < b.0) { best = Some((how, name.to_lowercase(), part.folded.then(|| rows::fold_key(&b.cell, i)))) }
+                    if best.as_ref().is_none_or(|b: &(u8, _, _)| how < b.0) { best = Some((how, name.to_lowercase(), fold())) }
                 }
             }
         }
         self.open.extend(opens);
-        if let Some((1.., name, fold)) = best { needle = name; self.open.extend(fold) }
-        self.target = Some(Target { label: needle, spot: Spot::default(), until: Instant::now() + FLASH, there: false, met: false });
+        if let Some((how @ 1.., name, fold)) = best { (needle, heading) = (name, how == 2); self.open.extend(fold) }
+        self.target = Some(Target { label: needle, heading, spot: Spot::default(), until: Instant::now() + FLASH, there: false, met: false });
         cx.spawn(async move |this, cx| { cx.background_executor().timer(FLASH).await; let _ = this.update(cx, |this, cx| { if this.target.as_ref().is_some_and(|t| t.until <= Instant::now()) { this.target = None } cx.notify() }); }).detach();
         cx.notify();
     }
     /// Whether these words are the row looked for; its place is taken then.
-    fn is_target(&mut self, label: &str) -> Option<Spot> {
-        let t = self.target.as_mut().filter(|t| !t.met && label.to_lowercase().contains(&t.label))?;
+    fn is_target(&mut self, label: &str) -> Option<Spot> { self.met(label, false) }
+    fn met(&mut self, label: &str, heading: bool) -> Option<Spot> {
+        let t = self.target.as_mut().filter(|t| !t.met && t.heading == heading && label.to_lowercase().contains(&t.label))?;
         t.met = true;
         Some(t.spot.clone())
     }

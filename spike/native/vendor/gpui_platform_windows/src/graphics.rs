@@ -24,8 +24,9 @@ mod unavailable {
 
         pub(crate) fn device_monitor(
             &self,
+            _on_lost: impl Fn() + Send + Sync + 'static,
             _on_recovered: impl Fn(&Self) + Send + 'static,
-        ) -> fn() -> Result<()> {
+        ) -> fn() -> Result<bool> {
             match *self {}
         }
 

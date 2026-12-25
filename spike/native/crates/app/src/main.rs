@@ -38,6 +38,7 @@ mod sign_in;
 mod tab;
 mod tools;
 mod touch;
+mod threads;
 mod tray;
 mod typed;
 mod updates;

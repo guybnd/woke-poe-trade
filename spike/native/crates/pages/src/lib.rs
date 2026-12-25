@@ -136,7 +136,9 @@ pub enum Said {
     /// A card's button needs the whole overlay.
     OpenOverlay,
     /// `seen`: the last of the app's settings that it had by then, by number (`tell::changed_after`); 0 for none.
-    Save { value: Value, text: String, temporary: bool, quiet: bool, seen: u32 },
+    /// `had`: the settings that it was made from, of a page that has no such numbers (a browser tab).
+    /// `from`: the same as that page held them before anyone changed something, if that's not the same text.
+    Save { value: Value, text: String, temporary: bool, quiet: bool, seen: u32, had: Option<Value>, from: Option<Value> },
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
     Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
@@ -336,7 +338,7 @@ impl Pages {
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
             "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(whole).filter(|w| settings_shaped(&w.0)) {
-                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true, seen: p["seen"].as_u64().unwrap_or(0) as u32 },
+                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true, seen: p["seen"].as_u64().unwrap_or(0) as u32, had: settings_in(&p["had"]), from: settings_in(&p["from"]) },
                 None => Said::Nothing,
             },
             "CLIENT->MAIN::user-action" => {
@@ -419,7 +421,7 @@ impl Pages {
             };
             (this.say)(words);
         });
-        let Some(lane) = lane else { std::thread::spawn(job); return };
+        let Some(lane) = lane else { woke_base::spawn("page call", job); return };
         let mut lanes = self.lanes.lock().unwrap_or_else(|e| e.into_inner());
         let to = lanes.entry(lane).or_insert_with(|| {
             let (to, jobs) = channel::<Job>();
@@ -580,6 +582,7 @@ pub mod tell {
     pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
 }
 
+fn settings_in(text: &Value) -> Option<Value> { text.as_str().and_then(whole).map(|w| w.0).filter(settings_shaped) }
 /// The app writes into these, which only an object takes.
 fn settings_shaped(v: &Value) -> bool { v.is_object() && v.get("woke").is_none_or(|w| w.is_object() || w.is_null()) }
 
@@ -719,6 +722,8 @@ mod tests {
         let Said::Save { value, text, .. } = pages.hear(r#"{"name":"CLIENT->MAIN::save-config","payload":{"contents":"{\"a\":\"b\\ud83d\"}"}}"#) else { panic!("not saved") };
         let seen = |more: &str| match pages.hear(&format!(r#"{{"name":"CLIENT->MAIN::save-config","payload":{{"contents":"{{}}"{more}}}}}"#)) { Said::Save { seen, .. } => seen, _ => panic!("not saved") };
         assert_eq!((seen(""), seen(r#","quiet":true,"seen":3"#)), (0, 3));
+        let had = |more: &str| match pages.hear(&format!(r#"{{"name":"CLIENT->MAIN::save-config","payload":{{"contents":"{{}}"{more}}}}}"#)) { Said::Save { had, .. } => had, _ => panic!("not saved") };
+        assert_eq!([had(""), had(r#","had":null"#), had(r#","had":"[]""#), had(r#","had":"{\"a\":1}""#)], [None, None, None, Some(json!({ "a": 1 }))]);
         assert_eq!((value, text.as_str()), (json!({ "a": "b\u{fffd}" }), r#"{"a":"b\ufffd"}"#));
     }
     /// A page's words, whatever they are: nothing done, and nothing breaks.

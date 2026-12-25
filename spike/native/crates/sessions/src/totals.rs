@@ -170,7 +170,10 @@ impl Session {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Range { Week, League, All }
-impl Range { pub fn of(v: &Value) -> Range { match v.as_str() { Some("7d") => Range::Week, Some("all") => Range::All, _ => Range::League } } }
+impl Range {
+    pub fn of(v: &Value) -> Range { match v.as_str() { Some("7d") => Range::Week, Some("all") => Range::All, _ => Range::League } }
+    pub fn id(self) -> &'static str { match self { Range::Week => "7d", Range::League => "league", Range::All => "all" } }
+}
 /// A week is this league's week.
 pub fn in_view(s: &Session, range: Range, league: &str, now: i64) -> bool { (range == Range::All || s.league == league) && (range != Range::Week || s.ended_at >= now - 7 * 86_400_000) }
 

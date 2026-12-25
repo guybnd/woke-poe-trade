@@ -64,11 +64,15 @@ impl Run {
     pub fn settle(&mut self) { for _ in 0..3 { std::thread::sleep(Duration::from_millis(30)); self.cx.advance_clock(Duration::from_millis(20)); self.cx.run_until_parked(); self.raw(|w, _| w.refresh()) } }
     /// So much later, for what runs by the clock.
     pub fn later(&mut self, by: Duration) { self.cx.advance_clock(by); self.settle() }
-    pub fn all(&mut self, name: &str) -> Vec<Bounds<Pixels>> {
-        let scale = self.with(|_, w, _| w.scale_factor());
+    /// The areas and the words on the screen, as a Windows test gets them.
+    pub fn places(&mut self) -> [Vec<places::Place>; 2] {
         // Measured pictures of a window need a second look.
         for _ in 0..3 { self.raw(|w, cx| { w.refresh(); let _ = places::taken(); w.draw(cx).clear(cx); }); }
-        let [areas, words] = places::taken();
+        places::taken()
+    }
+    pub fn all(&mut self, name: &str) -> Vec<Bounds<Pixels>> {
+        let scale = self.with(|_, w, _| w.scale_factor());
+        let [areas, words] = self.places();
         areas.iter().chain(&words).filter(|a| a.0 == name).map(|(_, b)| { let at = |i: usize| px(b[i] as f32 / scale); Bounds::new(point(at(0), at(1)), size(at(2), at(3))) }).collect()
     }
     /// What the app itself says of its places in a test, `overlay where {...}`, in real pixels.
@@ -107,6 +111,7 @@ impl Run {
     pub fn left(&mut self, p: Point<Pixels>) { self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn click(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn right(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Right, p, 1, Modifiers::default()) }
+    pub fn right_at(&mut self, p: Point<Pixels>) { self.press(MouseButton::Right, p, 1, Modifiers::default()) }
     pub fn drag(&mut self, from: Point<Pixels>, to: Point<Pixels>) { self.hold(from, to); self.release(to) }
     /// Pressed there and moved here, still held.
     pub fn hold(&mut self, from: Point<Pixels>, to: Point<Pixels>) {

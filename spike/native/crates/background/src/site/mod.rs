@@ -33,11 +33,14 @@ use trade::{Allowance, Traffic};
 use woke_core::js::trim;
 use woke_net::http::{Headers, Request, Transport};
 use woke_net::session::{Account, read_account};
+use woke_base::sync::Anyway;
 
 const SITE: &str = "www.pathofexile.com";
 const ACCOUNT_PAGE: &str = "/my-account";
 const SIGNED_OUT: &str = "Signed out of pathofexile.com. Sign in again in Settings › Game & league.";
 const NO_ANSWER: &str = "pathofexile.com did not answer.";
+/// A read that ended in a panic.
+const BROKE: &str = "Something went wrong while reading. Try again.";
 
 re!(WINDOW, r#""wmType":(?:[^\S\x{85}]|\x{feff})*"woke-net-worth""#);
 re!(AREA, r#"Generating level [0-9]+ area "[^"]+""#);
@@ -89,16 +92,16 @@ pub struct Stopped(Mutex<bool>, Condvar);
 
 impl Stopped {
     fn set(&self) {
-        *self.0.lock().unwrap() = true;
+        *self.0.lock().anyway() = true;
         self.1.notify_all();
     }
     pub fn is(&self) -> bool {
-        *self.0.lock().unwrap()
+        *self.0.lock().anyway()
     }
     /// Sleeps this long, or until it is set.
     pub fn wait(&self, ms: f64) {
-        let on = self.0.lock().unwrap();
-        let _ = self.1.wait_timeout_while(on, Duration::from_secs_f64(ms.max(0.) / 1000.), |stopped| !*stopped).unwrap();
+        let on = self.0.lock().anyway();
+        let _ = self.1.wait_timeout_while(on, Duration::from_secs_f64(ms.max(0.) / 1000.), |stopped| !*stopped).anyway();
     }
 }
 
@@ -265,7 +268,7 @@ impl Reader {
     /// site answered when there had been that many. False: signed out or turned off since, and nothing is
     /// changed: a sign-out waits for the same lock before it writes "nobody".
     fn is_in(&self, name: &str, sign_outs: Option<u64>) -> Result<bool, String> {
-        let _one = self.saving.lock().unwrap();
+        let _one = self.saving.lock().anyway();
         if !self.site.live() || sign_outs.is_some_and(|n| self.sign_outs.load(SeqCst) != n) {
             return Ok(false);
         }
@@ -281,7 +284,7 @@ impl Reader {
     }
 
     fn nobody(&self) -> Result<(), String> {
-        let _one = self.saving.lock().unwrap();
+        let _one = self.saving.lock().anyway();
         write(&self.account_file, &text(&json!({ "account": null })))
     }
 
@@ -451,7 +454,7 @@ impl Reader {
             },
             "trade-history" => {
                 let Some(league) = filled(&args["league"]).or_else(|| self.stash.league()) else { return Some(value(Value::Null)) };
-                *self.sales_league.lock().unwrap() = Some(league.clone());
+                *self.sales_league.lock().anyway() = Some(league.clone());
                 let mode = match args["read"].as_str().filter(|_| self.site.may_ask()) {
                     Some("manual") => Mode::Manual,
                     Some("auto") => Mode::Auto,
@@ -478,7 +481,7 @@ impl Reader {
                     return Some(value(json!({ "off": true })));
                 }
                 let league = {
-                    let mut last = self.poe2_league.lock().unwrap();
+                    let mut last = self.poe2_league.lock().anyway();
                     *last = filled(&args["league"]).or(last.take());
                     last.clone()
                 };
@@ -551,7 +554,7 @@ impl Reader {
             self.later("character", |r| drop(r.character.read(r, false)));
         }
         if self.game == Game::Poe2 && poe2::enters_hub(lines) && self.prefs.get().poe2 {
-            let league = self.poe2_league.lock().unwrap().clone();
+            let league = self.poe2_league.lock().anyway().clone();
             if let Some(l) = league {
                 self.start_poe2(&l, false);
             }
@@ -559,7 +562,7 @@ impl Reader {
         if !lines.iter().any(|l| HIDEOUT.is_match(l)) {
             return;
         }
-        let league = self.stash.league().or_else(|| self.sales_league.lock().unwrap().clone());
+        let league = self.stash.league().or_else(|| self.sales_league.lock().anyway().clone());
         if let Some(league) = league.filter(|_| self.stash.account().is_some()) {
             self.later("sales", move |r| {
                 let before = r.sales.last_fetch();
@@ -625,7 +628,7 @@ impl Personal {
     /// personal.flag keeps the reader on.
     fn forced(&self) -> bool {
         let mut first = false;
-        let forced = *self.forced.lock().unwrap().get_or_insert_with(|| {
+        let forced = *self.forced.lock().anyway().get_or_insert_with(|| {
             first = true;
             self.kept.join("personal.flag").is_file()
         });
@@ -636,18 +639,18 @@ impl Personal {
     }
 
     fn reader(&self) -> Option<Arc<Reader>> {
-        let _one = self.switching.lock().unwrap();
+        let _one = self.switching.lock().anyway();
         self.forced();
-        self.on.lock().unwrap().clone()
+        self.on.lock().anyway().clone()
     }
 
     fn state(&self) -> Value {
         let forced = self.forced();
-        state(self.on.lock().unwrap().is_some(), forced, &self.prefs)
+        state(self.on.lock().anyway().is_some(), forced, &self.prefs)
     }
 
     fn turn_on(&self, forced: bool) {
-        if self.on.lock().unwrap().is_some() {
+        if self.on.lock().anyway().is_some() {
             return;
         }
         // PoE 1 keeps the folder it always had. One account for both games: there.
@@ -679,7 +682,7 @@ impl Personal {
             poe2_league: Mutex::default(),
             sales_league: Mutex::default(),
         });
-        *self.on.lock().unwrap() = Some(r.clone());
+        *self.on.lock().anyway() = Some(r.clone());
         r.site.log(&format!("info [personal] stash reader on{}.", if forced { " (personal.flag)" } else { "" }));
         if let Some(account) = stash::saved_account(&r.account_file) {
             r.set_signed_in(true);
@@ -697,7 +700,7 @@ impl Personal {
     /// now on. This one still answers a window that kept it.
     pub fn leave(&self) {
         self.left.store(true, SeqCst);
-        let on = self.on.lock().unwrap().clone();
+        let on = self.on.lock().anyway().clone();
         if let Some(r) = on {
             r.poe2.leave();
         }
@@ -710,14 +713,14 @@ impl Personal {
     }
 
     fn take(&self) -> Option<Arc<Reader>> {
-        let r = self.on.lock().unwrap().take()?;
+        let r = self.on.lock().anyway().take()?;
         r.site.stopped.set();
         Some(r)
     }
 
     fn set_on(&self, on: bool) -> Value {
         let _turn = self.turns.wait();
-        let one = self.switching.lock().unwrap();
+        let one = self.switching.lock().anyway();
         let mut off = None;
         if !self.forced() {
             // Off signs out, so on again starts signed out.
@@ -743,7 +746,7 @@ impl Personal {
             let _ = r.nobody();
             r.site.log("info [personal] stash reader off.");
         }
-        let _one = self.switching.lock().unwrap();
+        let _one = self.switching.lock().anyway();
         self.state()
     }
 
@@ -752,12 +755,12 @@ impl Personal {
         match op {
             "trade-allowance" => Some(Ok(Out::Text(self.run.allowance.snapshot(self.signed.clock.now())))),
             "personal-flag" => {
-                let _one = self.switching.lock().unwrap();
+                let _one = self.switching.lock().anyway();
                 value(self.state())
             }
             "personal-set" => value(self.set_on(args["on"] == json!(true))),
             "experimental-set" => {
-                let _one = self.switching.lock().unwrap();
+                let _one = self.switching.lock().anyway();
                 let unlocked = args["unlocked"] == json!(true);
                 if !self.forced() {
                     self.prefs.set(move |p| p.experimental = unlocked);
@@ -797,7 +800,7 @@ impl Personal {
             let data = parse(data.as_bytes()).expect("our own JSON");
             self.events.send("MAIN->CLIENT::woke-event", json!({ "topic": "trade-allowance", "data": data }));
         }
-        let on = self.on.lock().unwrap().clone();
+        let on = self.on.lock().anyway().clone();
         if let Some(r) = on {
             r.poe2.on_trade(kind, status, headers, now);
         }

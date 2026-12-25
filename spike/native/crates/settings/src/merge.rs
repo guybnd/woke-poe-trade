@@ -1,6 +1,10 @@
 //! Two holders of one settings file: this app, and a page of today's app shown
-//! in a browser window. Each works on its own copy and saves it whole.
+//! in a browser window. Each works on its own copy and saves it whole. The page's
+//! own rules are the same: ipc/merge-settings.ts.
+use crate::game_fields::{on_top, with_on_top};
 use serde_json::{Map, Value};
+use std::borrow::Cow;
+use std::collections::HashSet;
 
 /// What `ours` and `theirs` each changed since `base`, together; ours wins
 /// where both changed the same thing. Windows go by their id, so a save from
@@ -10,7 +14,7 @@ pub fn merge(base: &Value, ours: &Value, theirs: &Value) -> Value {
     if theirs == base { return ours.clone() }
     match (base, ours, theirs) {
         (Value::Object(b), Value::Object(o), Value::Object(t)) => Value::Object(objects(b, o, t)),
-        (Value::Array(b), Value::Array(o), Value::Array(t)) => by_id(b, o, t).or_else(|| words(b, o, t)).or_else(|| in_place(b, o, t)).unwrap_or_else(|| ours.clone()),
+        (Value::Array(b), Value::Array(o), Value::Array(t)) => by_id(b, o, t).or_else(|| in_place(b, o, t)).unwrap_or_else(|| ours.clone()),
         _ => ours.clone(),
     }
 }
@@ -23,8 +27,17 @@ fn objects(b: &Map<String, Value>, o: &Map<String, Value>, t: &Map<String, Value
     out
 }
 
-/// None: gone, as one side took it out and the other left it alone.
+/// Saved by a page of the other game (setup can be for either): with this one's on top.
 fn one(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Option<Value> {
+    let Some(ours) = o.filter(|o| is_tool(o)) else { return one_game(b, o, t) };
+    let (b, t) = (b.map(|w| as_ours(w, ours)), t.map(|w| as_ours(w, ours)));
+    one_game(b.as_deref(), o, t.as_deref())
+}
+fn as_ours<'a>(w: &'a Value, ours: &Value) -> Cow<'a, Value> {
+    if w["wmType"] == ours["wmType"] { with_on_top(w, on_top(ours)) } else { Cow::Borrowed(w) }
+}
+/// None: gone, as one side took it out and the other left it alone.
+fn one_game(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Option<Value> {
     match (b, o, t) {
         // Filled in once and bare on one side: field by field that can end up
         // with neither its contents nor the mark that has them filled in.
@@ -40,6 +53,12 @@ fn one(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Option<Value>
             t["wmWants"] = o["wmWants"].clone();
             Some(t)
         }
+        (None, Some(o), Some(t)) if is_tool(o) && bare(t) && !bare(o) => Some(o.clone()),
+        // Made on both sides.
+        (None, Some(Value::Object(o)), Some(Value::Object(t))) if o.get("wmType") == t.get("wmType") => Some(Value::Object(objects(&Map::new(), o, t))),
+        (None, Some(Value::Array(o)), Some(Value::Array(t))) if o.is_empty() || t.is_empty() || o.iter().chain(t).all(Value::is_string) => {
+            Some(by_id(&[], o, t).unwrap_or_else(|| Value::Array(o.clone())))
+        }
         (None, Some(o), Some(_)) => Some(o.clone()),
         (Some(b), Some(kept), None) | (Some(b), None, Some(kept)) => (kept != b).then(|| kept.clone()),
         (None, o, t) => o.or(t).cloned(),
@@ -50,14 +69,52 @@ fn one(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Option<Value>
 /// A window as `Settings::place` adds it.
 fn bare(v: &Value) -> bool { v["wmFlags"].as_array().is_some_and(|f| f.iter().any(|f| f == "uninitialized")) }
 
+fn is_tool(v: &Value) -> bool { v["wmId"].is_i64() }
+/// A list of names (the tools switched off, a build's order) goes by the names.
+fn id(v: &Value) -> Option<&Value> {
+    if v.is_string() { return Some(v) }
+    v.get("wmId").filter(|i| i.is_i64()).or_else(|| v.get("id").filter(|i| i.is_i64() || i.is_string()))
+}
+fn find(l: &[Value], at: &Value) -> Option<usize> { l.iter().position(|v| id(v) == Some(at)) }
+
+/// Entries of two pages that were given the same number, the highest plus one. With one name they
+/// are the same entry, which a page sent twice. A run's number is when it started: every page with
+/// the timer open writes down the same run.
+fn another(a: &Value, b: &Value) -> bool {
+    if a == b { return false }
+    if is_tool(a) { return a["wmType"] != b["wmType"] }
+    let named = a["name"].as_str().is_some_and(|n| !n.is_empty());
+    a["id"].as_i64().is_some_and(|i| i < 1_000_000_000) && !(named && a["name"] == b["name"])
+}
+/// `o` with the numbers its new entries have next to `t`. Both came from `b`.
+fn renumbered(b: &[Value], o: &[Value], t: &[Value]) -> Vec<Value> {
+    let is_new = |v: &Value| id(v).is_some_and(|i| find(b, i).is_none());
+    let new_of = |l: &[Value], kind: &Value| l.iter().filter(|v| is_tool(v) && v["wmType"] == *kind && is_new(v)).cloned().collect::<Vec<_>>();
+    let mut top = o.iter().chain(t).filter_map(|v| id(v)?.as_i64()).max().unwrap_or(0).max(0);
+    o.iter().map(|v| {
+        if !is_new(v) { return v.clone() }
+        let mut v = v.clone();
+        // A tool's first window, placed on both sides: one window.
+        if is_tool(&v) && !b.iter().any(|w| is_tool(w) && w["wmType"] == v["wmType"]) && let [there] = &new_of(t, &v["wmType"])[..] && new_of(o, &v["wmType"]).len() == 1 {
+            v["wmId"] = there["wmId"].clone();
+            return v
+        }
+        if id(&v).and_then(|i| find(t, i)).is_some_and(|i| another(&v, &t[i])) {
+            top += 1;
+            let key = if is_tool(&v) { "wmId" } else { "id" };
+            v[key] = top.into();
+        }
+        v
+    }).collect()
+}
+
 /// Windows, and what a window keeps a list of by id: Map mods' profiles, say,
 /// rated in the price check while its page has them open too.
 /// None unless every entry of all three has an id of its own.
 fn by_id(b: &[Value], o: &[Value], t: &[Value]) -> Option<Value> {
-    fn id(v: &Value) -> Option<&Value> { v.get("wmId").filter(|i| i.is_i64()).or_else(|| v.get("id").filter(|i| i.is_i64() || i.is_string())) }
-    fn find(l: &[Value], at: &Value) -> Option<usize> { l.iter().position(|v| id(v) == Some(at)) }
-    let own = |l: &[Value]| l.iter().enumerate().all(|(i, v)| id(v).is_some_and(|at| find(l, at) == Some(i)));
+    let own = |l: &[Value]| { let mut seen = HashSet::new(); l.iter().all(|v| id(v).is_some_and(|at| seen.insert(at))) };
     if ![b, o, t].into_iter().all(own) { return None }
+    let o = &renumbered(b, o, t)[..];
     // Whoever put them in another order has it their way.
     let moved = !o.iter().map(id).eq(b.iter().map(id));
     let (first, then) = if moved { (o, t) } else { (t, o) };
@@ -70,16 +127,8 @@ fn by_id(b: &[Value], o: &[Value], t: &[Value]) -> Option<Value> {
     Some(Value::Array(out))
 }
 
-/// Names in a list (what is off, hidden, seen): each that one side put in or took out.
-fn words(b: &[Value], o: &[Value], t: &[Value]) -> Option<Value> {
-    if ![b, o, t].into_iter().flatten().all(Value::is_string) { return None }
-    // Whoever only put them in another order has it their way.
-    let same = |x: &[Value], y: &[Value]| x.len() == y.len() && x.iter().all(|v| y.contains(v));
-    if same(b, t) { return Some(o.into()) }
-    if same(b, o) && o != b { return Some(o.iter().filter(|v| t.contains(v)).chain(t.iter().filter(|v| !o.contains(v))).cloned().collect()) }
-    Some(t.iter().filter(|v| !b.contains(v) || o.contains(v)).chain(o.iter().filter(|v| !b.contains(v) && !t.contains(v))).cloned().collect())
-}
 /// Entries with no name of their own (the chat commands): each by its place, while neither side added, took out or moved one.
+/// The page's rules take one side's whole list here.
 fn in_place(b: &[Value], o: &[Value], t: &[Value]) -> Option<Value> {
     if b.len() != o.len() || b.len() != t.len() || ![b, o, t].into_iter().flatten().all(Value::is_object) { return None }
     let moved = |l: &[Value]| l.iter().zip(b).any(|(v, was)| v != was && b.contains(v));
@@ -138,12 +187,45 @@ mod tests {
             } } }
         }
     }
+    /// The same cases as renderer/test/woke/merge-settings.test.ts; what is new here comes first.
+    #[test]
+    fn what_both_made_stays() {
+        let all = |b: Value, o: Value, t: Value, out: Value| assert_eq!(merge(&b, &o, &t), out);
+        all(json!({ "off": ["a", "b"] }), json!({ "off": ["a", "b", "mine"] }), json!({ "off": ["b", "theirs"] }), json!({ "off": ["b", "mine", "theirs"] }));
+        all(json!({}), json!({ "off": ["mine"] }), json!({ "off": ["theirs"] }), json!({ "off": ["mine", "theirs"] }));
+        all(json!({}), json!({ "l": [] }), json!({ "l": [{ "id": 1 }] }), json!({ "l": [{ "id": 1 }] }));
+        all(json!({ "l": ["a"] }), json!({ "l": ["b", "b"] }), json!({ "l": ["c"] }), json!({ "l": ["b", "b"] }));
+        all(json!({ "l": [1, 2] }), json!({ "l": [1, 3] }), json!({ "l": [0, 2] }), json!({ "l": [1, 3] }));
+        all(json!({}), json!({ "o": { "a": 1 } }), json!({ "o": { "b": 1 } }), json!({ "o": { "b": 1, "a": 1 } }));
+        let l = |e: &[(i64, &str)]| json!(e.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>());
+        all(l(&[(1, "a")]), l(&[(1, "a"), (2, "b")]), l(&[(1, "a"), (2, "c")]), l(&[(1, "a"), (3, "b"), (2, "c")]));
+        all(json!([]), json!([{ "id": 1, "name": "a", "n": 2 }]), json!([{ "id": 1, "name": "a", "n": 1 }]), json!([{ "id": 1, "name": "a", "n": 2 }]));
+        // A run that both timed.
+        let run = |ms: i64| json!([{ "id": 1_766_600_000_000_i64, "ms": ms }]);
+        all(json!([]), run(6_600_003), run(6_600_000), run(6_600_003));
+        let tool = |id: i64, kind: &str| json!({ "wmId": id, "wmType": kind });
+        all(json!([tool(1, "a")]), json!([tool(1, "a"), tool(2, "b")]), json!([tool(1, "a"), tool(2, "c")]), json!([tool(1, "a"), tool(3, "b"), tool(2, "c")]));
+        all(json!([]), json!([tool(1, "y")]), json!([tool(1, "x"), tool(2, "y")]), json!([tool(2, "y"), tool(1, "x")]));
+    }
+    #[test]
+    fn a_page_of_the_other_game_mixes_nothing() {
+        for (here, there) in [("poe1", "poe2"), ("poe2", "poe1")] {
+            let on = |game: &str, a: &str, b: &str| with_on_top(&json!({ "wmId": 1, "wmType": "woke-loot-filter", "strictAuto": a, "byGame": { "poe2": { "strictAuto": b } } }), game).into_owned();
+            let w = |v: Value| json!({ "widgets": [v] });
+            // `ours` has its own game on top and changed that; `theirs` the other.
+            let (a, b) = if here == "poe1" { ("new", "2") } else { ("1", "new") };
+            assert_eq!(merge(&w(on(there, "1", "2")), &w(on(here, a, b)), &w(on(there, "1", "2"))), w(on(here, a, b)));
+            let (c, d) = if here == "poe1" { ("new", "far") } else { ("far", "new") };
+            let far = if here == "poe1" { on(there, "1", "far") } else { on(there, "far", "2") };
+            assert_eq!(merge(&w(on(there, "1", "2")), &w(on(here, a, b)), &w(far)), w(on(here, c, d)));
+        }
+    }
     #[test]
     fn a_name_put_in_or_taken_out_leaves_the_others() {
         let m = |b: Value, o: Value, t: Value| merge(&b, &o, &t);
         // X switched off, then Z on elsewhere, then the first taken back.
         assert_eq!(m(json!(["z", "x"]), json!(["z"]), json!(["x"])), json!([]));
-        assert_eq!(m(json!(["a"]), json!(["a", "b"]), json!(["a", "c"])), json!(["a", "c", "b"]));
+        assert_eq!(m(json!(["a"]), json!(["a", "b"]), json!(["a", "c"])), json!(["a", "b", "c"]));
         assert_eq!(m(json!(["a", "b"]), json!(["b", "a"]), json!(["a", "b", "c"])), json!(["b", "a", "c"]));
         let c = |text: &str, key: Value| json!({ "text": text, "hotkey": key });
         assert_eq!(m(json!([c("/a", Value::Null), c("/b", Value::Null)]), json!([c("/a", "F5".into()), c("/b", Value::Null)]), json!([c("/a", Value::Null), c("/bb", Value::Null)])), json!([c("/a", "F5".into()), c("/bb", Value::Null)]));

@@ -14,6 +14,9 @@ and its tests in `loot-filter.test.mjs`.
 | `tool-windows.mjs`, `windows.mjs` | the tools' own windows |
 | `campaign.mjs` | the Campaign guide, the Run timer and the Labyrinth |
 | `trade-windows.mjs` | Trades and Trade searches. `trades-read.mjs` reads them, and offers on Trades' card, for any part |
+| `boss-runs.mjs` | Boss runs: its window, icon and card |
+| `map-mods.mjs` | Map mods and the card of a copied map. `rowOf`, `rate` and `ratingsOf` for any part that rates a mod |
+| `market-windows.mjs` | Market with its alerts, Flips, Stacked decks and Disenchant |
 | `log.mjs` | lines of the game's log: areas, sessions, trades, and going on with no tool open |
 | `loot-filter.mjs`, `loot-editor.mjs`, `game.mjs`, `keys.mjs`, `stops.mjs`, `reads.mjs` | the filter, the game and its keys, the guard, on-screen reads |
 

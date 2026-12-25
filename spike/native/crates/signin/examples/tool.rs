@@ -387,7 +387,7 @@ mod on_windows {
         d.tools.under(vec![[400, 250, 100, 100]]);
         if is_front() { println!("  the tools have the keyboard already") } else { check("a window of the app lies over it", soon(|| !is_at(550, 400) && is_at(250, 300))) }
         // Never a click on someone else's window.
-        if is_at(250, 300) && click(250, 300) {
+        if soon(|| is_at(250, 300)) && click(250, 300) {
             check("clicked, the app has the keyboard", soon(is_front));
             check("the site has it, as the app is told", soon(|| HELD.load(SeqCst)));
             check("it lies in front now", soon(|| is_at(550, 400)));
@@ -445,7 +445,7 @@ mod on_windows {
         check("Forward too, now", forward);
         ask(Ask::Run { call: 5, code: signed::LIVE_ROWS.into() });
         check("a live search's rows", d.until("\"call\":5").contains("\"count\":2"));
-        if is_at(250, 300) && click(250, 300) {
+        if soon(|| is_at(250, 300)) && click(250, 300) {
             check("it says that it has the keyboard", d.hears("\"held\":true").is_some());
             if is_front() { press(0x1b); check("Escape goes to its window", d.hears("\"key\":\"Escape\"").is_some_and(|w| w.contains(&id.to_string()))) }
         } else { check("it can be clicked", false) }

@@ -35,8 +35,9 @@ The fifth is `idle.patch`: the screen refresh thread rests while no window needs
 frame. The published crate asks every window to paint at every refresh of the screen,
 14,400 times a minute at 240 Hz, with nothing to draw. Now a window says that it wants a
 frame, by GPUI's own frame waker, which the Windows side never used, and the thread
-sleeps when none does. How it works, and what the slow look every two seconds is for, is
-written at the top of `gpui_platform_windows/src/rest.rs`; `crates/ui/tests/rest.rs`
+sleeps when none does: with no window on the screen till one is there, and with one that stands
+still it looks after 2, 4, 8, 16 and then every 32 seconds. A lost graphics device is told by Windows
+(`gpui_renderer_d3d11/src/lost.rs`). How it works, and what the look is for, is written at the top of `gpui_platform_windows/src/rest.rs`; `crates/ui/tests/rest.rs`
 proves it. What wants a frame:
 
 - a window that became dirty (`notify`, `refresh`), also from a timer or another thread;
@@ -46,6 +47,7 @@ proves it. What wants a frame:
 - a touchpad's gesture, which is only read while drawing;
 - a window that comes on the screen, and one whose graphics device was lost.
 
+It also gives names to the threads GPUI and Windows' thread pool run its work on.
 `gpui/src/wakes.rs` counts what woke the app (`WOKE_WAKES`, `crates/app/src/wakes.rs`).
 A frame that nobody asked for is found by the slow look and written to the log as a
 fault. Apply it after `trim.patch`.

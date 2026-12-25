@@ -371,3 +371,52 @@ fn a_game_s_files_are_one_for_everybody() {
     assert!(woke_background::files_of(&dir, Game::Poe1, "stash-reader-read", &Value::Null).is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A read that ends in a panic: who waited for it is told so, and the next one runs.
+#[test]
+fn a_read_that_broke_off_is_over() {
+    use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+    for (game, op, args) in [
+        (Game::Poe1, "trade-history", json!({ "league": "Standard", "read": "manual" })),
+        (Game::Poe2, "trade-history", json!({ "league": "Standard", "read": "manual" })),
+        (Game::Poe1, "stash-reader-read", Value::Null),
+        (Game::Poe1, "character-sync", json!({ "read": "now" })),
+        (Game::Poe2, "poe2-stash", json!({ "league": "Standard", "read": "manual" })),
+    ] {
+        let dir = folder(&format!("broke-{op}"), game);
+        signed_in(&dir);
+        put(&dir, "woke-personal/tabs.json", r#"{"Standard":{"choice":{"template":"league","ids":[]},"sets":[]}}"#);
+        let w = Arc::new(World::new(|_| {
+            // Time for the other one to come and wait.
+            std::thread::sleep(Duration::from_millis(300));
+            resume_unwind(Box::new(()))
+        }));
+        let app = app(&dir, game, &w);
+        ask(&app, "stash-reader-config", json!({ "league": "Standard" }));
+        let one = || catch_unwind(AssertUnwindSafe(|| app.answer(op, &args)));
+        let (done, over) = channel();
+        std::thread::scope(|s| {
+            for _ in 0..2 {
+                let (done, one) = (done.clone(), &one);
+                s.spawn(move || {
+                    let _ = done.send(one());
+                });
+                wait("the first asks", || w.calls() == 1);
+            }
+            let said: Vec<_> = (0..2).map(|_| over.recv_timeout(Duration::from_secs(10)).expect(op)).collect();
+            if op != "poe2-stash" {
+                assert_eq!(said.iter().filter(|s| s.is_err()).count(), 1, "{op}");
+                let other = format!("{:?}", said.iter().find_map(|s| s.as_ref().ok()));
+                assert!(other.contains("Something went wrong"), "{op}: {other}");
+            }
+        });
+        if op == "poe2-stash" {
+            wait("the sync ends", || ask(&app, op, json!({ "league": "Standard" }))["running"] == false);
+        }
+        *w.now.lock().unwrap() += 24. * 3_600_000.;
+        let _ = one();
+        wait(op, || w.calls() == 2);
+        drop(app);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

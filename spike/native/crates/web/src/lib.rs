@@ -12,6 +12,7 @@
 mod empty;
 mod ending;
 mod loader;
+pub mod body;
 pub mod page;
 pub mod vault;
 mod window;
