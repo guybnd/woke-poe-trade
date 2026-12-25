@@ -1,10 +1,11 @@
 //! PoE 2 has no stash to read but the tabs you made public, which the trade
 //! site lists: their items as the same rows, by kind, and a point a sync. Ported
 //! from net-worth/poe2-ledger.ts and poe2-stash.ts.
+use crate::away::{Away, Weigh};
 use crate::item::Item;
 use crate::ledger::{Drawn, numbers, plain};
 use crate::price::{Category, Days};
-use crate::sale::{Place, Price, Sale};
+use crate::sale::{Place, Price, Sale, one};
 use crate::value::{Line, Off};
 use indexmap::{IndexMap, IndexSet};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -21,6 +22,7 @@ use woke_sessions::saved::{num, num_or, rows, soft, whole, whole_or};
 /// price (no currency: no note).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Held { pub sale: Sale, pub category: String, pub read_at: i64 }
+impl Weigh for Held {}
 impl Held {
     pub fn tab(&self) -> &str { self.sale.tab.as_ref().map(|t| t.name.as_str()).filter(|n| !n.is_empty()).unwrap_or("Unnamed tab") }
     pub fn asks(&self) -> bool { !self.sale.price.currency.is_empty() }
@@ -28,30 +30,57 @@ impl Held {
     pub fn key(&self) -> String { let s = &self.sale; if matches!(s.frame, 5 | 6) { format!("{}|{}|{}", s.frame, s.name, s.type_line) } else { format!("id|{}", s.id) } }
     pub fn kind(&self) -> &'static str { kind(&self.sale.icon, &self.category, self.sale.frame) }
 }
+/// As the background sends it: a sale's own fields, all named here. With `flatten` each item would be held in a general form first, half of the time it all takes.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Sent {
+    #[serde(deserialize_with = "soft")]
+    id: String,
+    #[serde(deserialize_with = "soft")]
+    name: String,
+    #[serde(deserialize_with = "soft")]
+    type_line: String,
+    #[serde(deserialize_with = "soft")]
+    base_type: String,
+    #[serde(rename = "frameType", deserialize_with = "whole")]
+    frame: i64,
+    #[serde(deserialize_with = "soft")]
+    icon: String,
+    #[serde(deserialize_with = "one")]
+    stack: f64,
+    #[serde(deserialize_with = "soft")]
+    ilvl: Option<f64>,
+    #[serde(deserialize_with = "soft")]
+    corrupted: bool,
+    #[serde(deserialize_with = "soft")]
+    gem_level: Option<f64>,
+    #[serde(deserialize_with = "soft")]
+    quality: Option<f64>,
+    #[serde(deserialize_with = "soft")]
+    map_tier: Option<f64>,
+    #[serde(deserialize_with = "soft")]
+    links: Option<f64>,
+    tip: Option<Arc<Value>>,
+    #[serde(deserialize_with = "soft")]
+    tab: String,
+    #[serde(deserialize_with = "soft")]
+    x: Option<f64>,
+    #[serde(deserialize_with = "soft")]
+    y: Option<f64>,
+    #[serde(deserialize_with = "soft")]
+    ask: Option<Price>,
+    #[serde(deserialize_with = "whole")]
+    indexed: i64,
+    #[serde(deserialize_with = "whole")]
+    read_at: i64,
+    #[serde(deserialize_with = "soft")]
+    category: String,
+}
 impl<'de> Deserialize<'de> for Held {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Held, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Sent {
-            #[serde(flatten)]
-            sale: Sale,
-            #[serde(default, deserialize_with = "soft")]
-            tab: String,
-            #[serde(default, deserialize_with = "soft")]
-            x: Option<f64>,
-            #[serde(default, deserialize_with = "soft")]
-            y: Option<f64>,
-            #[serde(default, deserialize_with = "soft")]
-            ask: Option<Price>,
-            #[serde(default, deserialize_with = "whole")]
-            indexed: i64,
-            #[serde(default, deserialize_with = "whole")]
-            read_at: i64,
-            #[serde(default, deserialize_with = "soft")]
-            category: String,
-        }
-        let s = Sent::deserialize(d)?;
-        Ok(Held { sale: Sale { at: s.indexed, price: s.ask.unwrap_or_default(), tab: Some(Place { name: s.tab, x: s.x, y: s.y }), ..s.sale }, category: s.category, read_at: s.read_at })
+        let Sent { id, name, type_line, base_type, frame, icon, stack, ilvl, corrupted, gem_level, quality, map_tier, links, tip, tab, x, y, ask, indexed, read_at, category } = Sent::deserialize(d)?;
+        let sale = Sale { id, at: indexed, name, type_line, base_type, frame, icon, stack, ilvl, corrupted, gem_level, quality, map_tier, links, price: ask.unwrap_or_default(), tip, tab: Some(Place { name: tab, x, y }) };
+        Ok(Held { sale, category, read_at })
     }
 }
 
@@ -94,14 +123,24 @@ pub struct Status {
     pub read_once: Option<Option<Vec<String>>>,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Sync { pub league: String, pub items: Arc<Vec<Held>>, pub status: Status }
+pub struct Sync { pub league: String, pub items: Arc<Away<Held>>, pub status: Status }
 impl Sync {
     pub fn read(v: Value) -> Option<Sync> {
         let status = Status::deserialize(&v).ok()?;
         let Value::Object(mut o) = v else { return None };
         let items = o.remove("items").filter(Value::is_array)?;
-        Some(Sync { league: o["league"].as_str()?.into(), items: Arc::new(rows(items)), status })
+        Some(Sync { league: o["league"].as_str()?.into(), items: Arc::new(rows(items).into()), status })
     }
+    /// The same straight from the answer's text, its items never in a general form. None: `read` has to look at it.
+    pub fn of(text: &str) -> Option<Sync> {
+        #[derive(Deserialize)]
+        struct Reply { league: String, items: Vec<Held>, #[serde(flatten)] rest: serde_json::Map<String, Value> }
+        let Reply { league, items, rest } = serde_json::from_str(text).ok()?;
+        if rest.get("off") == Some(&Value::Bool(true)) || rest.get("statusOnly") == Some(&Value::Bool(true)) { return None }
+        Some(Sync { league, items: Arc::new(items.into()), status: Status::deserialize(Value::Object(rest)).ok()? })
+    }
+    /// The items it had, where they are the same: what is made from them stays too.
+    pub fn over(mut self, had: &Arc<Away<Held>>) -> Sync { if self.items == *had { self.items = had.clone() } self }
 }
 /// Missing, null, or there.
 fn given<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(d: D) -> Result<Option<Option<T>>, D::Error> { let v = Value::deserialize(d)?; Ok(if v.is_null() { Some(None) } else { serde_json::from_value(v).ok().map(Some) }) }
@@ -198,7 +237,9 @@ pub struct TabSum { pub name: String, pub count: usize, pub chaos: f64 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Rows {
     /// In the order they were found, those that don't count among them.
-    pub lines: Vec<Line>,
+    pub lines: Away<Line>,
+    /// The kind of each.
+    pub kind_of: Vec<&'static str>,
     /// The item of each, by its place in the sync: its tooltip.
     pub first: Vec<usize>,
     pub chaos: f64,
@@ -247,6 +288,7 @@ pub fn value(items: &[Held], mut price: impl FnMut(&Item) -> Option<(f64, Option
             }
         }
         out.first.push(g.first);
+        out.kind_of.push(kind);
         out.lines.push(Line {
             key: key.into(), name: name.clone(), icon, category: category(kind), count: g.count, unit: unit.unwrap_or(0.), chaos, tabs: g.tabs, frame: h.sale.frame, tip: name, variant: None,
             graph: found.and_then(|p| p.1), mine: own.is_some(), ninja, off, held: None, solid: None, released: None,
@@ -335,14 +377,14 @@ fn comparable(a: &Point, b: &Point) -> bool { match (&a.scope, &b.scope) { (Some
 /// your own price moves with you, not the market.
 fn split(before: &Point, now: &Point) -> Option<Split> {
     if !comparable(before, now) { return None }
-    let parts = |p: &'_ Point| Some((p.counts.clone()?, p.units.clone()?, p.own.clone()?, p.out.clone()?));
+    fn parts(p: &Point) -> Option<(&IndexMap<String, f64>, &IndexMap<String, f64>, &[String], &[String])> { Some((p.counts.as_ref()?, p.units.as_ref()?, p.own.as_deref()?, p.out.as_deref()?)) }
     let ((had, was, own, out), (has, is, own2, out2)) = (parts(before)?, parts(now)?);
-    let own: std::collections::HashSet<String> = own.into_iter().chain(own2).collect();
-    let out: std::collections::HashSet<String> = out.into_iter().chain(out2).collect();
+    let own: std::collections::HashSet<&String> = own.iter().chain(own2).collect();
+    let out: std::collections::HashSet<&String> = out.iter().chain(out2).collect();
     let mut s = Split::default();
     for key in had.keys().chain(has.keys().filter(|k| !had.contains_key(*k))).filter(|k| !out.contains(*k)) {
         let n = |m: &IndexMap<String, f64>| m.get(key).copied();
-        let (had, has, was, is) = (n(&had).unwrap_or(0.), n(&has).unwrap_or(0.), n(&was), n(&is));
+        let (had, has, was, is) = (n(had).unwrap_or(0.), n(has).unwrap_or(0.), n(was), n(is));
         s.gain += (has - had) * is.or(was).unwrap_or(0.);
         if let (Some(was), Some(is), false) = (was, is, own.contains(key)) { s.held.was += had * was; s.held.now += had * is }
     }
