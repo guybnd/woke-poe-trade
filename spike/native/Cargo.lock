@@ -7403,12 +7403,19 @@ name = "woke-campaign"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
  "serde",
  "serde_json",
  "woke-background",
  "woke-base",
+ "woke-clock",
  "woke-feature",
  "woke-settings",
+ "woke-ui",
+ "woke-window",
 ]
 
 [[package]]

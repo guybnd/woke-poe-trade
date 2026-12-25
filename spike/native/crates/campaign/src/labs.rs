@@ -48,6 +48,13 @@ pub struct Shown {
     pub peek: Option<(u32, String)>,
     /// Layouts load by themselves.
     pub by_itself: bool,
+    /// The one the hotkey opens, and that key.
+    pub usual: Option<Lab>,
+    pub key: Option<String>,
+    /// The player's own words.
+    pub notes: String,
+    /// Of the character levelling, where the guide knows it.
+    pub level: Option<i64>,
 }
 impl Shown {
     /// The icon is there.
@@ -67,6 +74,10 @@ impl Labs {
     fn read(&mut self, cx: &Cx<Self>) {
         self.tool = if is_on(self.game, &cx.settings(), LAB) { cx.tool(LAB) } else { Value::Null };
         self.now.by_itself = self.tool["autoOpen"] != false;
+        self.now.usual = Some(self.usual());
+        self.now.key = self.tool["hotkeyOverlay"].as_str().map(Into::into);
+        self.now.notes = woke_base::text::trim(self.tool["notes"].as_str().unwrap_or("")).into();
+        self.now.level = cx.tool(crate::feature::GUIDE)["state"]["level"].as_i64();
     }
     fn setting(&self, k: &str) -> Option<Lab> { Lab::of(self.tool[k].as_str()?) }
     fn usual(&self) -> Lab { self.setting("defaultDifficulty").unwrap_or(Lab::Uber) }
@@ -156,7 +167,13 @@ impl Feature for Labs {
         self.read(cx);
         cx.changed();
     }
-    fn settings(&mut self, cx: &mut Cx<Self>) { self.read(cx); cx.changed() }
+    fn settings(&mut self, cx: &mut Cx<Self>) {
+        let was = (self.tool["wmWants"] == "show").then(|| self.now.clone());
+        self.read(cx);
+        // Its window was closed: the layout goes with it, unless its card is held up.
+        if was.is_some() && self.tool["wmWants"] == "hide" && !self.now.held { self.close(cx) }
+        if was.is_none_or(|w| w != self.now) { cx.changed() }
+    }
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {
         match what {
             Do::Open(lab) => self.open(lab, cx),

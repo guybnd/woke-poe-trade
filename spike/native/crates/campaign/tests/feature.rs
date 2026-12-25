@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use woke_campaign::acts::Campaign;
-use woke_campaign::feature::{Do, Found, GUIDE, Levelling, SharedFiles, Shown, TIMER};
+use woke_campaign::feature::{Do, Found, GUIDE, Levelling, Shown, TIMER};
 use woke_campaign::guide::Guide;
 use woke_campaign::place::Progress;
 use woke_campaign::runs::{Habits, Rules, Run, Store};
@@ -78,9 +78,8 @@ fn new_settings(since: i64) -> Value {
 }
 impl Desk {
     fn new(app: &Arc<Fake>, game: Game) -> Desk {
-        let files: SharedFiles = Arc::new(|_| None);
         let all = Features::new(app.clone(), Played::new(game, "Mirage"));
-        let h = all.add(move || Levelling::new(files.clone()));
+        let h = all.add(Levelling::default);
         let d = Desk { app: app.clone(), all, h };
         d.told(game);
         d

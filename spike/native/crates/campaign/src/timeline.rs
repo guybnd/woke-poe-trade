@@ -313,8 +313,8 @@ impl Review {
         for (r, key) in nth(&mine).into_iter().enumerate() { mine[r].cmp_took = theirs.get(&key).copied().flatten() }
         mine
     }
-    /// Under the bars when none is pointed at: "22 zones · 3:10 in town · ☠ 2".
-    pub fn summary(&self, deaths: usize) -> String {
+    /// Under the bars when none is pointed at: "22 zones · 3:10 in town".
+    pub fn summary(&self) -> String {
         let visits = self.visits();
         let mut zones: Vec<&str> = visits.iter().filter(|v| !v.town).map(|v| v.area.as_str()).collect();
         zones.sort_unstable();
@@ -322,7 +322,6 @@ impl Review {
         let mut out = format!("{} {}", zones.len(), if zones.len() == 1 { "zone" } else { "zones" });
         let town = town_sec(&visits);
         if town > 0 { out += &format!(" · {} in town", crate::words::clock(town * 1000)) }
-        if deaths > 0 { out += &format!(" · ☠ {deaths}") }
         out
     }
 

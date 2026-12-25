@@ -16,16 +16,13 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use woke_feature::{Asked, Cx, Doc, Feature, Kept, Lane, Line, Log, Played};
+use woke_feature::{Asked, Cx, Doc, Feature, Kept, Lane, Line, Log, Played, topics};
 use woke_settings::{Game, is_on};
 
 pub const GUIDE: &str = "woke-campaign";
 pub const TIMER: &str = "woke-run-timer";
 /// A guide never used starts from so much of the log.
 const FIRST_LOOK: i64 = 12 * 3_600_000;
-
-/// The app's shared data files by name ("poe2/campaign-route.json"), the newest it has.
-pub type SharedFiles = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 pub enum Do {
     /// A step on (1) or back (-1).
@@ -48,8 +45,6 @@ pub enum Do {
     Undo,
     /// A run's timeline is looked at, or none any more.
     Look(Option<i64>),
-    /// Newer shared data came.
-    NewData,
 }
 
 /// What the guide's card and icon draw from.
@@ -119,7 +114,6 @@ fn put(settings: &mut Value, kind: &str, poe2: bool, keys: &Map<String, Value>) 
 fn who_key(poe2: bool) -> &'static str { if poe2 { "charNamePoe2" } else { "charName" } }
 
 pub struct Levelling {
-    files: SharedFiles,
     game: Game,
     guide: Option<Guide>,
     timer: Option<Timer>,
@@ -139,18 +133,22 @@ pub struct Levelling {
     peek: Option<(u32, String)>,
     session: i64,
 }
-impl Levelling {
-    pub fn new(files: SharedFiles) -> Levelling {
-        Levelling { files, game: Game::Poe1, guide: None, timer: None, kept: Default::default(), tl: None, of: 0, asked: HashSet::new(), without: HashSet::new(), looking: None, found: HashMap::new(), removed: None, look: Value::Null, peek: None, session: 0 }
+impl Default for Levelling {
+    fn default() -> Levelling {
+        Levelling { game: Game::Poe1, guide: None, timer: None, kept: Default::default(), tl: None, of: 0, asked: HashSet::new(), without: HashSet::new(), looking: None, found: HashMap::new(), removed: None, look: Value::Null, peek: None, session: 0 }
     }
+}
+impl Levelling {
     fn poe2(&self) -> bool { self.game == Game::Poe2 }
-    fn campaign(&self) -> Campaign {
+    fn campaign(&self, cx: &Cx<Self>) -> Campaign {
         if !self.poe2() { return Campaign::poe1() }
         #[derive(Deserialize)]
         struct Table { areas: HashMap<String, Area2> }
+        let data = cx.data_root().join("data/poe2");
+        let file = |name: &str| std::fs::read_to_string(data.join(name)).ok();
         // The app's own when a newer one can't be read.
-        let guide: Guide2 = (self.files)("poe2/campaign-route.json").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| serde_json::from_str(include_str!("../../../../../renderer/public/data/poe2/campaign-route.json")).expect("the app's own file"));
-        let areas = (self.files)("poe2/areas.json").and_then(|t| serde_json::from_str::<Table>(&t).ok()).map_or_else(table2, |t| t.areas);
+        let guide: Guide2 = file("campaign-route.json").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| serde_json::from_str(include_str!("../../../../../renderer/public/data/poe2/campaign-route.json")).expect("the app's own file"));
+        let areas = file("areas.json").and_then(|t| serde_json::from_str::<Table>(&t).ok()).map_or_else(table2, |t| t.areas);
         Campaign::poe2(guide, Some(&areas))
     }
 
@@ -186,13 +184,13 @@ impl Levelling {
         });
     }
     fn wants(cx: &Cx<Self>, game: Game, kind: &str) -> Value { if is_on(game, &cx.settings(), kind) { cx.tool(kind) } else { Value::Null } }
-    fn read_guide(&mut self, w: &Value) {
+    fn read_guide(&mut self, w: &Value, cx: &Cx<Self>) {
         self.peek = None;
         self.guide = (!w.is_null()).then(|| {
             let p = part(w, self.poe2());
             let progress = Progress::read(p);
             self.kept[0] = Entry::read(progress.save(self.poe2()), p);
-            Guide::new(self.campaign(), progress, w[who_key(self.poe2())].as_str().unwrap_or("").into())
+            Guide::new(self.campaign(cx), progress, w[who_key(self.poe2())].as_str().unwrap_or("").into())
         });
     }
     fn habits(&self, w: &Value) -> Habits { Habits { auto_start: w["autoStart"] != false, only: w[who_key(self.poe2())].as_str().unwrap_or("").into(), bosses: w["subSplits"] != false } }
@@ -216,7 +214,7 @@ impl Levelling {
         self.game = cx.played().game;
         Levelling::fill(cx, self.game);
         self.look = cx.tool(GUIDE);
-        self.read_guide(&Levelling::wants(cx, self.game, GUIDE));
+        self.read_guide(&Levelling::wants(cx, self.game, GUIDE), cx);
         self.read_timer(&Levelling::wants(cx, self.game, TIMER), cx);
         cx.changed();
     }
@@ -443,7 +441,7 @@ impl Feature for Levelling {
         if self.look != cx.tool(GUIDE) { Levelling::fill(cx, self.game) }
         self.look = cx.tool(GUIDE);
         let [guide, timer] = [GUIDE, TIMER].map(|k| Levelling::wants(cx, self.game, k));
-        if self.guide.is_some() == guide.is_null() || self.guide.is_some() && self.kept[0].is_other(part(&guide, poe2)) { self.read_guide(&guide) }
+        if self.guide.is_some() == guide.is_null() || self.guide.is_some() && self.kept[0].is_other(part(&guide, poe2)) { self.read_guide(&guide, cx) }
         if self.timer.is_some() == timer.is_null() || self.timer.is_some() && self.kept[1].is_other(part(&timer, poe2)) { self.read_timer(&timer, cx) }
         if let Some(g) = &mut self.guide {
             g.only = guide[who_key(poe2)].as_str().unwrap_or("").into();
@@ -474,7 +472,6 @@ impl Feature for Levelling {
             Do::HideStep { always: false } => { let key = self.hidden_for(); cx.change_tool(GUIDE, |w| w["stepHiddenFor"] = key.into()) }
             Do::HideStep { always: true } => cx.change_tool(GUIDE, |w| if let Some(p) = w["pins"].as_array_mut() { p.retain(|p| p != "step" && p != "hint") }),
             Do::Look(id) => { self.look_at(id, cx); cx.changed(); return }
-            Do::NewData => { if self.poe2() && self.guide.is_some() { let game = self.campaign(); if let Some(g) = &mut self.guide { g.set_game(game); self.kept[0].dirty = true } } }
             what => {
                 let Some(t) = &mut self.timer else { return };
                 match what {
@@ -494,6 +491,13 @@ impl Feature for Levelling {
         }
         self.look = cx.tool(GUIDE);
         if let Some(t) = &mut self.timer { t.put_steps() }
+        self.after(cx);
+    }
+    /// Newer shared data: PoE 2's guide is in it.
+    fn told(&mut self, topic: &str, _: &Value, cx: &mut Cx<Self>) {
+        if topic != topics::DATA || !self.poe2() || self.guide.is_none() { return }
+        let game = self.campaign(cx);
+        if let Some(g) = &mut self.guide { g.set_game(game); self.kept[0].dirty = true }
         self.after(cx);
     }
     fn key(&mut self, kind: &str, _id: i64, what: &str, cx: &mut Cx<Self>) {

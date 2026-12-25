@@ -228,7 +228,7 @@ fn review(w: &mut Wrong, rules: Rules, l: &Value) {
     same("steps", v.steps(Some(&c)).iter().map(|s| json!({ "index": s.index, "text": s.text, "act": s.act, "t": s.t, "took": s.took, "cmpTook": s.cmp_took })).collect());
     same("levels", json!(v.tl.levels()));
     same("deaths", json!(v.tl.deaths()));
-    same("summary", json!(v.summary(v.tl.deaths())));
+    same("summary", json!(match v.tl.deaths() { 0 => v.summary(), n => format!("{} · ☠ {n}", v.summary()) }));
     same("cutEnd", json!(v.end));
     same("cutRun", json!({ "elapsedMs": v.run.elapsed_ms, "splits": v.run.splits, "marks": v.run.marks }));
 }

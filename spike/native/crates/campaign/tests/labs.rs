@@ -147,7 +147,7 @@ fn not_by_itself_and_not_in_the_other_game() {
     d.went("2_Labyrinth_1", 55, "Halls");
     d.until("which one is known", |s| s.lab() == Some(Lab::Cruel) && s.layout.is_none());
     d.all.played(Played::new(Game::Poe2, ""));
-    d.until("nothing", |s| *s == Shown { by_itself: s.by_itself, ..Shown::default() });
+    d.until("nothing", |s| *s == Shown { by_itself: s.by_itself, usual: s.usual, ..Shown::default() });
     let two = Desk::new(Game::Poe2);
     two.went("Labyrinth_Airlock", 33, "Aspirants' Plaza");
     std::thread::sleep(Duration::from_millis(30));
