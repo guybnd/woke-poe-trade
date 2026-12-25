@@ -16,7 +16,7 @@ export default ({ game, how, say, where, gets }) => {
   function draw () {
     const a = {}, w = {}
     if (view && !front) {
-      const page = view !== 'card', x = right && how !== 'wrong-side' ? 1800 : 100, wide = page && how !== 'stays-small' ? 780 : 360
+      const page = view !== 'card', x = page && how === 'page-moves' ? 700 : right && how !== 'wrong-side' ? 1800 : 100, wide = page && how !== 'stays-small' ? 1534 : 360
       a['item-check'] = [x, 60, wide, 700]; a.close = [x + wide - 24, 62, 20, 20]
       if (view === 'card') {
         a.card = [x, 90, wide, 200]
