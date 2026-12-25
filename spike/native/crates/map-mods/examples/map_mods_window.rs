@@ -110,6 +110,38 @@ fn one(out: PathBuf) {
     p.r.click("save-it");
     p.until("saved", |_, a| a.entry("woke-regex-library").is_object());
     p.r.shot("saved");
+    // Saved again it only gets another name; another search of that name overwrites it.
+    p.r.click("save");
+    p.r.wait("save-box");
+    p.r.shot("rename");
+    p.r.click("cancel");
+    // A rating given in the price check shows here: it's the same settings.
+    p.app.change(&mut |v| for w in v["widgets"].as_array_mut().unwrap() { if w["wmType"] == KIND { w["profiles"][0]["ratings"]["Monsters are Hexproof"] = "deadly".into() } });
+    p.told();
+    p.until("told", |s, _| s.entry.as_ref().is_some_and(|e| e.set.profile().ratings(woke_price::maps::settings::Mode::Maps).get("Monsters are Hexproof").is_some()));
+    // Typed, and a mod is found; Escape clears it first.
+    p.r.click("min-quantity");
+    for k in ["8", "0", "enter"] { p.r.key(k) }
+    p.is("minimum", "/profiles/0/mins/quantity", |v| v == 80.);
+    p.r.click("t17-mods");
+    p.is("no T17", "/profiles/0/hideT17", |v| v == true);
+    p.r.shot("no-t17");
+    p.r.click("t17-mods");
+    p.is("T17", "/profiles/0/hideT17", |v| v != true);
+    p.r.click("sort");
+    p.r.shot("sort-menu");
+    p.r.click("More currency");
+    p.r.wait("want-all");
+    p.r.shot("sorted");
+    let row = p.r.at("mod-1").center();
+    p.r.hover(row);
+    p.r.later(Duration::from_millis(900));
+    p.r.shot("mod-tooltip");
+    p.r.click("want-all");
+    p.is("wanted", "/profiles/0/ratings", |v| v.as_object().is_some_and(|o| o.values().filter(|r| *r == "good").count() > 5));
+    p.r.click("sort");
+    p.r.click("Rated first");
+    p.r.shot("wanted");
     for t in ["Heist", "Charts", "Planner"] { p.r.click(t); p.r.settle(); p.r.shot(&t.to_lowercase()) }
     p.r.wait("search-trade");
     p.r.click("plan-1");
