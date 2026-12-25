@@ -7,6 +7,8 @@ import { NotReached } from '../runner.mjs'
 import { middle, part } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { gameFolder, withFilter } from './loot-filter.mjs'
+import { shutOwn, must } from './campaign.mjs'
+import { MAP, MOD, find, rate, ratingOf, rowOf } from './map-mods.mjs'
 import desktop from './desktop.mjs'
 import filterFolder from './filter-folder.mjs'
 import takeOver from './import.mjs'
@@ -417,24 +419,18 @@ const off = part('tool-hotkeys/switched-off', 170, "Switched off on All modules,
   await shut(p)
 })
 
-const MAP = 'woke-map-mods', RED = (r, g, b) => r > 170 && g < 135 && b < 125 && r - g > 70
+const RED = (r, g, b) => r > 170 && g < 135 && b < 125 && r - g > 70
 const oneSet = part('map-and-item-strips/one-set', 150, "A mod rated Bad in Map mods is Bad on the price check's strip, a click there that changes it changes the window, and both keep it over a restart.", '', async (p, finds, ctx, s) => {
-  const find = ctx.game === 1 ? 'temporal chains' : 'penetrates', mod = ctx.game === 1 ? 'Temporal Chains' : 'Penetrat'
-  const inside = `document.querySelector('#overlay-window > [data-wm-type="${MAP}"]')`
-  const list = async q => {
-    await q.overlay(true)
-    if (!await q.wait(() => q.shows(MAP), 1000)) await q.must(MAP, 'map mods')
-    if (!await q.wait(() => q.js(`!!${inside}?.querySelector('input[placeholder]')`), 8000)) throw new NotReached('Map mods has no box to search in')
-    await q.press('input[placeholder]', MAP)
-    await q.key('Ctrl+A')
-    await q.act(`type ${find}`)
-    await sleep(900)
-  }
-  /** The chip of the mod's row says deadly (Bad), warn (Care), good (Want) or ok. */
-  const CHIP = `[...${inside}.querySelectorAll('[data-map-rate]')].find(e => new RegExp(${show(mod)}, 'i').test(e.parentElement.textContent))`
-  const rating = q => q.js(`${CHIP}?.dataset.mapRate ?? null`)
+  const mod = MOD[ctx.game]
+  const list = async q => { await must(q, MAP, 'map mods'); await find(q, mod.type) }
+  const now = () => ratingOf(s, ctx.game)
   const chips = q => q.places('overlay').filter(a => /^rate-\d+$/.test(a[0]))
-  const bad = async (q, name) => { await q.act('move 5 5'); await sleep(400); const pic = await q.shot(name); return chips(q).filter(a => pic.share(a[1], RED).share > 0.04) }
+  const bad = async (q, name, inWindow = false) => {
+    await q.act('move 5 5'); await sleep(400)
+    const pic = await q.shot(name), row = inWindow ? rowOf(q, mod.words) : null
+    if (inWindow && row === null) throw new NotReached(`Map mods lists no mod with "${mod.type}"`)
+    return chips(q).filter(a => (row === null || a[0] === `rate-${row}`) && pic.share(a[1], RED).share > 0.04)
+  }
   const strip = async q => {
     await mustCheck(q, ctx, 'map')
     if (!chips(q).length && q.place('overlay', 'map-head')) await q.tap('overlay', 'map-head')
@@ -444,30 +440,31 @@ const oneSet = part('map-and-item-strips/one-set', 150, "A mod rated Bad in Map 
   const none = await bad(p, 'strip-before')
   finds.check('before, no mod is Bad on the strip', !none.length, `${none.length} of ${chips(p).length}`)
   await shut(p)
+  const free = now()
+  if (free !== 'ok') throw new NotReached(`the mod is rated ${free} already on a new player's`)
   await list(p)
-  const was = await rating(p)
-  if (was === null) throw new NotReached(`Map mods lists no mod with "${mod}"`)
-  if (was !== 'ok') throw new NotReached(`the mod is rated ${was} already on a new player's`)
-  const spot = await p.js(`(() => { const r = ${CHIP}.getBoundingClientRect(), z = devicePixelRatio; return [r.x * z, r.y * z, r.width * z, r.height * z] })()`)
-  await p.click(middle(spot))
-  const first = await p.wait(async () => { const r = await rating(p); return r !== 'ok' && r }, 2000) || 'ok'
+  await rate(p, mod.words)
+  await p.wait(() => now() !== 'ok', 4000)
+  const first = now()
   if (!finds.check('a click in Map mods rates it Bad', first === 'deadly', first)) return
   await p.keep('window-bad')
-  await sleep(800)
+  await shutOwn(p, MAP)
   await strip(p)
   const one = await bad(p, 'strip-bad')
   if (!finds.check('the strip has one Bad mod', one.length === 1, `${one.length} of ${chips(p).length}`)) return
   await p.click(middle(one[0][1]))
   await sleep(700)
   finds.check('a click on it there changes it', !(await bad(p, 'strip-next')).length)
+  await p.wait(() => now() !== first, 4000)
+  const next = now()
   await shut(p)
+  finds.check('and is saved as another rating', next !== first && next !== 'ok', `${first}, then ${next}`)
   await list(p)
-  const next = await rating(p)
-  finds.check('and the window has the new rating', next !== null && next !== first && next !== 'ok', `${first}, then ${next}`)
+  finds.check('the window has no Bad on it either', !(await bad(p, 'window-next', true)).length, names(p))
+  await shutOwn(p, MAP)
   await sleep(1500)
   const q = await ctx.again()
-  await list(q)
-  finds.check('after a restart too', await rating(q) === next, `${next}, then ${await rating(q)}`)
+  finds.check('after a restart too', now() === next, `${next}, then ${now()}`)
   await strip(q)
   finds.check('and the strip has it as well', chips(q).length > 0 && !(await bad(q, 'strip-restarted')).length, names(q))
   await q.keep('strip-restarted-look')

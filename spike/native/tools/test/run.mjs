@@ -33,10 +33,11 @@ import idleCost from './parts/idle-cost.mjs'
 import memoryRounds from './parts/memory-rounds.mjs'
 import campaign from './parts/campaign.mjs'
 import bossRuns from './parts/boss-runs.mjs'
+import mapMods from './parts/map-mods.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns]
+export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...mapMods]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {
