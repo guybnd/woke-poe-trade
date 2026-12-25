@@ -49,7 +49,7 @@ impl Prices<'_> {
         let r = &g.rows[i];
         let full = &r.of.name;
         let bar = linear_gradient(90., linear_color_stop(ACCENT.alpha(0.16), 0.), linear_color_stop(ACCENT.alpha(0.07), 1.));
-        let small = || div().flex_none().whitespace_nowrap().body(XS).text_color(FAINT);
+        let small = || div().flex_none().whitespace_nowrap().body(SM).text_color(FAINT);
         let name = div().placed(SharedString::from(format!("{full}-{}", r.of.variant))).flex().items_center().gap(px(5.)).min_w_0()
             .children(r.kind.is_none().then(|| picture(&r.of, 18.))).child(div().min_w_0().line_height(relative(1.2)).line_clamp(2).child(r.short.clone().unwrap_or_else(|| full.to_string())));
         row().id((SharedString::from(format!("row-{at}")), i)).gap(px(5.))
