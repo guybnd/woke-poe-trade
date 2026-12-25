@@ -27,7 +27,7 @@ impl Render for Stage {
     }
 }
 
-pub struct Run { cx: HeadlessAppContext, win: WindowHandle<Stage>, out: PathBuf, pub tag: String }
+pub struct Run { cx: HeadlessAppContext, win: WindowHandle<Stage>, out: PathBuf, pub tag: String, moved: usize, tried: std::collections::HashSet<String> }
 impl Run {
     /// `add`: puts the tool's windows in. `entries`: theirs in the settings.
     pub fn new(out: PathBuf, tag: &str, poe2: bool, screen: (f32, f32), entries: Vec<Value>, add: impl FnOnce(&mut Windows)) -> Run {
@@ -55,7 +55,7 @@ impl Run {
                 Stage { all, order: vec![], told: vec![], entries, over: None }
             })
         }).unwrap();
-        let mut r = Run { cx, win, out, tag: tag.into() };
+        let mut r = Run { cx, win, out, tag: tag.into(), moved: 0, tried: Default::default() };
         // In front, or no box hears that it was left.
         r.with(|s, w, cx| { w.activate_window(); s.all.update(cx, |a, cx| a.see(true, cx)) });
         r
@@ -111,6 +111,10 @@ impl Run {
     }
     pub fn hover(&mut self, p: Point<Pixels>) { self.raw(|w, cx| { w.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: p, pressed_button: None, modifiers: Default::default() }), cx); w.draw(cx).clear(cx); }); }
     pub fn press(&mut self, button: MouseButton, p: Point<Pixels>, click_count: usize, modifiers: Modifiers) {
+        if button == MouseButton::Left && std::env::var_os("MOVES").is_some() { return self.moves(|r| r.pressed(button, p, click_count, modifiers)) }
+        self.pressed(button, p, click_count, modifiers)
+    }
+    fn pressed(&mut self, button: MouseButton, p: Point<Pixels>, click_count: usize, modifiers: Modifiers) {
         self.hover(p);
         self.raw(|w, cx| {
             w.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button, position: p, modifiers, click_count, first_mouse: false }), cx);
@@ -122,6 +126,23 @@ impl Run {
     pub fn wheel(&mut self, p: Point<Pixels>, by: f32) { self.hover(p); self.raw(|w, cx| { w.dispatch_event(PlatformInput::Scroll(ScrollEvent { position: p, delta: ScrollDelta::Lines(point(0., by)), ..Default::default() }), cx); }) }
     pub fn left(&mut self, p: Point<Pixels>) { self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn click(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Left, p, 1, Modifiers::default()) }
+    /// With MOVES set: pictures of what a click moves, on its way.
+    fn moves(&mut self, press: impl FnOnce(&mut Self)) {
+        self.cx.update(|cx| cx.set_reduce_motion(false));
+        self.places();
+        press(self);
+        // What the click asked of another thread comes a little later.
+        for _ in 0..20 { self.raw(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }); if self.with(|_, w, _| w.is_moving()) { break } std::thread::sleep(Duration::from_millis(5)); self.cx.run_until_parked() }
+        if self.with(|_, w, _| w.is_moving()) {
+            self.moved += 1;
+            for ms in [0, 25, 60, 200] {
+                self.with(|_, w, cx| w.show_at(Duration::from_millis(ms), cx));
+                self.cx.capture_screenshot(self.win.into()).unwrap().save(self.out.join(format!("moves-{}-{:02}-{ms:03}.png", self.tag, self.moved))).unwrap();
+            }
+        }
+        self.cx.update(|cx| cx.set_reduce_motion(true));
+        self.raw(|w, _| w.refresh());
+    }
     pub fn right(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Right, p, 1, Modifiers::default()) }
     pub fn right_at(&mut self, p: Point<Pixels>) { self.press(MouseButton::Right, p, 1, Modifiers::default()) }
     pub fn drag(&mut self, from: Point<Pixels>, to: Point<Pixels>) { self.hold(from, to); self.release(to) }
@@ -150,6 +171,14 @@ impl Run {
     pub fn place(&mut self, id: i64) -> Bounds<Pixels> { let _ = self.find("title"); self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).place(cx).0) }
     pub fn shot(&mut self, name: &str) {
         self.settle();
+        if std::env::var_os("MOVES").is_some() {
+            let heads = ["fold", "group ", "quits", "head", "below", "history", "cheap", "run-before", "details", "tabs-open", "day", "presets", "saved-ones", "next", "notables", "more-rolls", "tips", "totals-fold", "stage", "open", "row ", "all", "dir", "Leveling", "base"];
+            for n in self.names() {
+                if self.tried.len() > 40 || self.tried.contains(&n) || !heads.iter().any(|h| n.starts_with(h)) { continue }
+                self.tried.insert(n.clone());
+                for _ in 0..2 { let was = self.moved; if self.find(&n).is_some() { self.click(&n); self.settle() } if self.moved > was { println!("{} {:02} {n}", self.tag, self.moved) } }
+            }
+        }
         if std::env::var_os("DRAW_TIMES").is_some() { let mut t: Vec<_> = (0..21).map(|_| self.draw_time()).collect(); t.sort(); println!("{name}-{}: a drawing takes {:.2} ms", self.tag, t[10].as_secs_f64() * 1000.) }
         let all = self.cx.capture_screenshot(self.win.into()).unwrap();
         // The windows and what lies over them, not the empty game round them.

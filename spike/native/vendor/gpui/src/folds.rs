@@ -85,7 +85,9 @@ impl Fold {
             return Some(Part::Around);
         }
         let inside = self.inside.contains(&index);
-        if (inside || self.rows && index >= self.inside.end) && self.by > 0. && top >= self.head - 1. && top < self.head + self.by - 1. {
+        // By its middle: a row may start a little under the head's foot, and each letter is a shape of its own.
+        let middle = (top + foot) / 2.;
+        if (inside || self.rows && index >= self.inside.end) && self.by > 0. && top >= self.head - 1. && middle < self.head + self.by {
             return Some(Part::New);
         }
         if inside {
