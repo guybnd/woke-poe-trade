@@ -1,0 +1,133 @@
+//! Every price of a book as one list: what the Market shows, what is saved as
+//! history, and what every tool counts with. Read once for whoever asks while
+//! somebody still holds it; the book keeps none.
+use super::book::{Block, GRAPH_DAYS, PriceBook, Row, graph_history};
+use super::trust::{CardChances, Category, Held, category_gaps, category_of_type, held_price, with_drop_rate};
+use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
+use std::sync::Arc;
+
+/// An item's category, name and variant ("" for none).
+pub type Key<'a> = (&'a str, &'a str, &'a str);
+
+/// As it's saved, field for field in today's order.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Item {
+    #[serde(rename = "type")]
+    pub kind: Arc<str>,
+    pub name: Arc<str>,
+    pub variant: Arc<str>,
+    /// poe.ninja's price.
+    pub chaos: f64,
+    /// Of the last 7 days, those without a price.
+    pub gaps: u32,
+    /// A week and a day ago, by poe.ninja's line.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub d7: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub d1: Option<f64>,
+    /// PoE 2: what was traded, in divines.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vol: Option<f64>,
+    /// It looks fake: what counts instead.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub held: Option<Held>,
+}
+impl Item {
+    pub fn key(&self) -> Key<'_> { (&self.kind, &self.name, &self.variant) }
+    /// The price to count with; none for one that looks fake and has no other.
+    pub fn counted(&self) -> Option<f64> { self.held.as_ref().map_or(Some(self.chaos), |h| h.chaos.filter(|c| *c > 0.)) }
+    /// poe.ninja prices gems only when corrupted: "21/20c".
+    pub fn corrupted(&self) -> bool { &*self.kind == "SkillGem" && self.variant.ends_with('c') }
+}
+
+/// In the book's order, which settles who comes first of the same name.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct List { pub items: Vec<Item>, /** A Divine Orb in chaos. */ pub divine: Option<f64>, /** PoE 2: an Exalted Orb in chaos. */ pub exalt: Option<f64> }
+impl List {
+    pub fn new(items: Vec<Item>, poe2: bool) -> List {
+        let orb = |name: &str| items.iter().find(|i| i.key() == ("Currency", name, "")).map(|i| i.chaos);
+        let (divine, exalt) = (orb("Divine Orb").filter(|c| *c >= 1.), orb("Exalted Orb").filter(|c| poe2 && *c > 0.));
+        List { items, divine, exalt }
+    }
+    pub fn find(&self, key: Key) -> Option<&Item> { self.items.iter().find(|i| i.key() == key) }
+    /// Each with the price to count: one that looks fake at its usual price, or left out.
+    pub fn counted(&self) -> impl Iterator<Item = (&Item, f64)> { self.items.iter().filter_map(|i| Some((i, i.counted()?))) }
+}
+
+/// A row as poe.ninja has it, its line over the last days with it.
+#[derive(Deserialize)]
+pub struct Line<'a> {
+    #[serde(borrow)]
+    pub name: Cow<'a, str>,
+    #[serde(default, borrow)]
+    pub variant: Option<Cow<'a, str>>,
+    pub chaos: f64,
+    #[serde(default)]
+    pub graph: Option<Vec<Option<f64>>>,
+    #[serde(default)]
+    pub vol: Option<f64>,
+}
+
+/// Rows of a block hold no objects, so the first "}" ends one.
+fn lines(text: &str) -> impl Iterator<Item = Line<'_>> {
+    let mut at = 0;
+    std::iter::from_fn(move || loop {
+        let from = at + memchr::memmem::find(&text.as_bytes()[at..], b"{\"name\":")?;
+        at = from + memchr::memchr(b'}', &text.as_bytes()[from..])? + 1;
+        if let Ok(l) = serde_json::from_str(&text[from..at]) { return Some(l) }
+    })
+}
+
+/// What it was worth a week and a day ago.
+fn before(chaos: f64, graph: &[Option<f64>]) -> (Option<f64>, Option<f64>) {
+    let part = |v: Option<f64>| v.map(|v| 1. + v / 100.).filter(|p| *p > 0.);
+    match (graph.len() == GRAPH_DAYS).then(|| part(graph[6])).flatten() {
+        Some(today) => (Some(chaos / today), part(graph[5]).map(|y| chaos * y / today)),
+        None => (None, None),
+    }
+}
+
+impl PriceBook {
+    /// The categories in the list: not those only lookups find, nor the base
+    /// types (tens of thousands, by level and influence).
+    pub fn listed(&self) -> impl Iterator<Item = &Block> { self.blocks.iter().filter(|b| !b.lookup_only && b.kind != "BaseType") }
+
+    pub fn lines_of(&self, b: &Block) -> impl Iterator<Item = Line<'_>> { lines(self.lines(b)) }
+
+    pub fn list(&self) -> Arc<List> {
+        let mut kept = self.list.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(l) = kept.upgrade() { return l }
+        let l = Arc::new(self.read_list());
+        *kept = Arc::downgrade(&l);
+        l
+    }
+
+    fn read_list(&self) -> List {
+        let blocks: Vec<(Arc<str>, Vec<Line>)> = self.listed().map(|b| (b.kind.as_str().into(), lines(self.lines(b)).collect())).collect();
+        let had = |rows: &[Line]| rows.iter().map(|r| r.graph.as_deref().map_or(0, graph_history)).max().unwrap_or(0);
+        // Gaps count inside the days the league has prices for, or everything is thin in its first week.
+        let days = blocks.iter().map(|b| had(&b.1)).max().unwrap_or(0);
+        let deck = blocks.iter().flat_map(|b| &b.1).find(|r| r.name == "Stacked Deck" && r.chaos > 0.).map(|r| r.chaos);
+        let (cards, none): (_, Arc<str>) = (CardChances::known(), "".into());
+        let mut items = Vec::with_capacity(blocks.iter().map(|b| b.1.len()).sum());
+        for (kind, rows) in blocks {
+            let own = had(&rows).min(days);
+            let category = category_of_type(&kind);
+            for r in rows {
+                let gaps = r.graph.as_deref().map_or(0, |g| category_gaps(g, own, days));
+                let graph = r.graph.unwrap_or_default();
+                let (d7, d1) = before(r.chaos, &graph);
+                let mut held = None;
+                if category != Category::Gear {
+                    held = held_price(&Row { chaos: r.chaos, graph, ..Row::default() }, own, category, self.poe2);
+                    if category == Category::Cards { held = with_drop_rate(r.chaos, held, cards.chance(&r.name), deck) }
+                }
+                let variant = r.variant.filter(|v| !v.is_empty()).map_or_else(|| none.clone(), |v| (&*v).into());
+                items.push(Item { kind: kind.clone(), name: (&*r.name).into(), variant, chaos: r.chaos, gaps, d7, d1, vol: r.vol, held });
+            }
+        }
+        List::new(items, self.poe2)
+    }
+}

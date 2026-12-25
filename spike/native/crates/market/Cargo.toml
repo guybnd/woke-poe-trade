@@ -1,0 +1,17 @@
+[package]
+name = "woke-market"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-choices = { path = "../choices" }
+woke-settings = { path = "../settings" }
+woke-base = { path = "../base" }
+woke-feature = { path = "../feature" }
+woke-net = { path = "../net" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+flate2 = "1"
