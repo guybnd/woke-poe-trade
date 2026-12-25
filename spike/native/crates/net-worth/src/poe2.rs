@@ -479,7 +479,7 @@ fn split_at(points: &[Point], i: usize) -> Option<Split> {
     if i == 0 { return None }
     match p.held { Some(held) => Some(Split { gain: p.gain.flatten()?, held: held? }), None => split(&points[i - 1], p) }
 }
-fn gain_at(points: &[Point], i: usize) -> Option<f64> { split_at(points, i).map(|s| s.gain) }
+pub fn gain_at(points: &[Point], i: usize) -> Option<f64> { split_at(points, i).map(|s| s.gain) }
 
 /// Since the last sync before `day_start`, or today's first. None when nothing
 /// of today can be told.

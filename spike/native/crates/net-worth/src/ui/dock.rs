@@ -84,9 +84,17 @@ impl Tool for NetWorthIcon {
     fn look(&self, w: &World) -> Look {
         let Some(s) = self.state(w) else { return Look::of(w.facts, ID, "Net worth", false) };
         let look = Look { wm_id: Some(w.window(KIND)), card_width: 400., ..Look::of(w.facts, ID, "Net worth", s.set["dockIcon"] != false) };
-        if s.poe2 { return Look { menu: (s.sync_on == Some(true)).then(|| Choice::new("Sync now", "fas fa-sync-alt", "read")).into_iter().collect(), ..look } }
-        let badge = if s.reader.running { Some("…".into()) } else if s.reader.error.is_some() { Some("!".into()) } else { (s.home && s.stale_new && s.stale > 0).then(|| s.stale.to_string()) };
-        Look { badge, stack: number(&s, now_ms()), glow: s.run.is_some(), wheel: true, menu: vec![Choice::new("Open net worth", "fas fa-window-maximize", "open"), Choice::new("Read stash now", "fas fa-sync-alt", "read")], ..look }
+        let stale = (s.home && s.stale_new && s.stale > 0).then(|| s.stale.to_string());
+        let open = Choice::new("Open net worth", "fas fa-window-maximize", "open");
+        if s.poe2 {
+            // The sync's own way of PoE 1's marks: it reads, it couldn't, or what has been up for long.
+            let st = s.sync.as_ref().filter(|_| s.sync_on == Some(true)).map(|x| &x.status);
+            let badge = if st.is_some_and(|x| x.running) { Some("…".into()) } else if st.is_some_and(|x| x.error.is_some()) { Some("!".into()) } else { stale };
+            let stack = if s.sync_on == Some(false) || s.needs_pick { None } else { number(&s, now_ms()) };
+            return Look { badge, wheel: stack.is_some(), stack, menu: std::iter::once(open).chain((s.sync_on == Some(true)).then(|| Choice::new("Sync now", "fas fa-sync-alt", "read"))).collect(), ..look }
+        }
+        let badge = if s.reader.running { Some("…".into()) } else if s.reader.error.is_some() { Some("!".into()) } else { stale };
+        Look { badge, stack: number(&s, now_ms()), glow: s.run.is_some(), wheel: true, menu: vec![open, Choice::new("Read stash now", "fas fa-sync-alt", "read")], ..look }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };
@@ -152,6 +160,19 @@ fn dim(text: impl Into<SharedString>) -> Div { div().body(SM).text_color(DIM).ch
 fn strip(cells: Vec<AnyElement>) -> Div {
     div().placed_strip().flex().border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).children(cells.into_iter().enumerate().map(|(i, c)| div().flex_1().min_w_0().overflow_hidden().px(px(6.)).py(px(4.)).when(i > 0, |d| d.border_l_1().border_color(LINE)).child(c)))
 }
+impl NetWorthIcon {
+    /// What the icon's count is, and the way to them.
+    fn stale(ui: &Ui) -> Option<Div> {
+        let s = &ui.s;
+        (s.stale > 0).then(|| {
+            let days = woke_net::js::num(s.set["staleDays"].as_f64().unwrap_or(crate::listed::STALE_DAYS).max(1.));
+            let dot = || div().child("·");
+            div().flex().flex_wrap().gap_x(px(4.)).body(SM).child(format!("{} unsold for {days}+ days", words::many(s.stale, "listing", "listings"))).child(dot())
+                .child(small_link("stale-show", "Show").text_color(ACCENT).on_click(ui.tells(|| Do::Open { tab: "listed", spot: Some("stale") })))
+                .when(s.stale_new, |d| d.child(dot()).child(small_link("stale-hide", "Hide").tooltip(tip("Hide the number on the icon until another listing goes stale")).on_click(ui.tells(|| Do::HideStale))))
+        })
+    }
+}
 trait Strip { fn placed_strip(self) -> Self; }
 impl Strip for Div { fn placed_strip(self) -> Div { self.relative().children(woke_ui::places::spot(|| "strip")) } }
 fn cell(id: &'static str, name: impl Into<SharedString>, ink: Rgba, big: bool, value: impl IntoElement) -> gpui::Stateful<Div> {
@@ -189,7 +210,7 @@ impl NetWorthIcon {
             cells.push(cell("card-rate", "Per hour", r.per_hour.map_or(DIM, |h| tone(Some(h))), false, rate).tooltip(tip(two::rate_says(ui, i))).into_any_element());
         }
         if sold.count > 0 { cells.push(cell("card-sold", "Sold today", FG, false, ui.sum(sold.chaos, 12.)).tooltip(tip(format!("From {}", words::many(sold.count, "sale", "sales")))).into_any_element()) }
-        let all = frame().when(!cells.is_empty(), |d| d.child(strip(cells)));
+        let all = frame().children(Self::stale(ui)).when(!cells.is_empty(), |d| d.child(strip(cells)));
         if synced && s.needs_pick {
             let found = s.sync.as_ref().map_or(0, |x| x.tabs.len());
             return all.child(div().placed("card-pick").child(format!("Found {}. Pick which ones count.", words::many(found, "public tab", "public tabs")))).child(dim("Nothing is counted until you do, so dump tabs can stay out."))
@@ -233,14 +254,7 @@ impl NetWorthIcon {
 impl NetWorthIcon {
     fn stash(&self, ui: &Ui, ink: &Ink, now: f64) -> Div {
         let s = &ui.s;
-        let stale = (s.stale > 0).then(|| {
-            let days = woke_net::js::num(s.set["staleDays"].as_f64().unwrap_or(crate::listed::STALE_DAYS).max(1.));
-            let dot = || div().child("·");
-            div().flex().flex_wrap().gap_x(px(4.)).body(SM).child(format!("{} unsold for {days}+ days", words::many(s.stale, "listing", "listings"))).child(dot())
-                .child(small_link("stale-show", "Show").text_color(ACCENT).on_click(ui.tells(|| Do::Open { tab: "listed", spot: Some("stale") })))
-                .when(s.stale_new, |d| d.child(dot()).child(small_link("stale-hide", "Hide").tooltip(tip("Hide the number on the icon until another listing goes stale")).on_click(ui.tells(|| Do::HideStale))))
-        });
-        let all = frame().children(stale);
+        let all = frame().children(Self::stale(ui));
         let reader = &s.reader;
         if !s.open {
             let text = match (&reader.error, reader.last_read_at) { (Some(e), _) => e.message.clone(), _ if reader.running => "Reading your stash…".into(), (_, Some(at)) => format!("Read {}. Click to open.", words::ago_phrase(at, ui.now)), _ => "Not read yet. Click to open.".into() };

@@ -98,6 +98,9 @@ pub struct Glance {
     pub net_chaos: Option<f64>,
     #[serde(deserialize_with = "soft", serialize_with = "num_or")]
     pub divine: Option<f64>,
+    /// PoE 2: what is under a divine is told in exalts.
+    #[serde(deserialize_with = "soft", serialize_with = "num_or", skip_serializing_if = "Option::is_none")]
+    pub exalt: Option<f64>,
     /// Both of that day only.
     #[serde(deserialize_with = "soft", serialize_with = "num_or")]
     pub per_hour_chaos: Option<f64>,
@@ -153,14 +156,15 @@ impl Glance {
     pub fn words(&self, s: Shows, now: i64) -> Option<(String, Option<bool>)> {
         let chaos = self.chaos_of(s, now)?;
         let div = self.divine.filter(|d| *d > 0. && chaos.abs() >= *d);
-        let amount = format_amount(div.map_or(chaos, |d| chaos / d).abs());
+        let small = self.exalt.filter(|e| *e > 0.);
+        let amount = format_amount(div.or(small).map_or(chaos, |d| chaos / d).abs());
         let total = s == Shows::Total;
-        if amount == "0" { return total.then(|| ("0c".into(), None)) }
-        let unit = format!("{}{}", if div.is_some() { "d" } else { "c" }, if s == Shows::PerHour { "/h" } else { "" });
+        if amount == "0" { return total.then(|| (if small.is_some() { "0ex" } else { "0c" }.into(), None)) }
+        let unit = format!("{}{}", if div.is_some() { "d" } else if small.is_some() { "ex" } else { "c" }, if s == Shows::PerHour { "/h" } else { "" });
         let sign = if chaos < 0. { "−" } else if total { "" } else { "+" };
         Some((format!("{sign}{amount}{unit}"), (!total).then_some(chaos > 0.)))
     }
     pub fn label(&self, s: Shows, now: i64) -> String {
-        match &self.today_from { Some(f) if s == Shows::Today && !f.is_empty() && self.of_day(now) => woke_base::text::capital(&since(Some(f), self.at).0), _ => s.label().into() }
+        match &self.today_from { Some(f) if s == Shows::Today && !f.is_empty() && self.of_day(now) => woke_base::text::capital(&since(Some(f), self.at).0), _ if s == Shows::Change && self.exalt.is_some() => "Since last sync".into(), _ => s.label().into() }
     }
 }
