@@ -3,7 +3,7 @@ use crate::SearchBox;
 use crate::acts::{pin_of, watched};
 use crate::detail::{Altar, Conv, Detail, OnBase, Unique, amount, is_variant};
 use crate::draw::*;
-use crate::given::{Price, Unid};
+use crate::given::{Price, Range, Unid};
 use crate::model::Want;
 use crate::Event;
 use gpui::{AnyElement, ClickEvent, Context, Div, SharedString, Stateful, Window, div, prelude::*, px};
@@ -25,6 +25,8 @@ use woke_ui::widgets::{button, tip, tip_acts};
 
 /// Under this the past prices make room for the names.
 const NARROW: f32 = 560.;
+/// The same with Market's range beside them.
+const NARROW_RANGE: f32 = 710.;
 const CELL: f32 = 88.;
 const CHANGE: f32 = 52.;
 const BUTTONS: f32 = 50.;
@@ -105,15 +107,24 @@ impl SearchBox {
 
     // ---- prices ----
 
+    /// Market's range, and whether there's room for what things cost before.
+    fn columns(&self, room: f32) -> (Option<Range>, bool) {
+        let range = self.given.as_ref().and_then(|g| g.range());
+        (range, room > if range.is_some() { NARROW_RANGE } else { NARROW } * woke_ui::look::widened())
+    }
     pub(crate) fn price_rows(&self, d: &Detail, room: f32, cx: &mut Context<Self>) -> AnyElement {
-        let (money, past) = (self.money(), room > NARROW * woke_ui::look::widened());
+        let (money, (range, past)) = (self.money(), self.columns(room));
         let word = |t: &'static str, n: f32| cell(n).child(caps(t));
-        let head = head("Variant").justify_between().gap(px(6.)).child(div().flex().flex_none().gap(px(6.)).child(word("Now", CELL)).when(past, |d| d.child(word("24h ago", CELL)).child(word("7d ago", CELL))).child(word("24h", CHANGE)).child(word("7d", CHANGE)).child(cell(BUTTONS)));
+        let says = |id: &'static str, n: f32, text: String, r: Range| cell(n).id(id).tooltip(tip(format!("{}, from the prices this app saves about every 30 minutes (the Market window's range)", r.long))).child(caps(text));
+        let head = head("Variant").justify_between().gap(px(6.)).child(div().flex().flex_none().gap(px(6.)).child(word("Now", CELL))
+            .when(past, |d| d.children(range.map(|r| says("range-ago", CELL, format!("{} ago", r.label), r))).child(word("24h ago", CELL)).child(word("7d ago", CELL)))
+            .children(range.map(|r| says("range", CHANGE, r.label.into(), r))).child(word("24h", CHANGE)).child(word("7d", CHANGE)).child(cell(BUTTONS)));
         let lines = self.lines();
         let shown = d.unique.as_ref().filter(|u| u.variants.len() > 1).and_then(|u| self.shown(u)).and_then(|v| v.name.clone());
         let rows = d.lines.iter().enumerate().map(|(i, l)| {
             let it = &l.item;
-            let of = Tip { name: it.name.to_string(), kind: Some(it.kind.to_string()), variant: (!it.variant.is_empty()).then(|| it.variant.to_string()), own: None };
+            let of = Tip { name: it.name.to_string(), kind: Some(it.kind.to_string()), variant: (!it.variant.is_empty()).then(|| it.variant.to_string()), ..Tip::default() };
+            let then = self.then.get(&format!("{}\0{}", it.name, it.variant)).copied();
             let pinned = lines.pins.contains(&pin_of(it));
             let (pin, watch) = (it.clone(), it.clone());
             let star = watched(it, cx).map(|on| {
@@ -125,14 +136,15 @@ impl SearchBox {
                 .child(wide().flex().items_center().gap(px(5.)).child(div().min_w_0().truncate().child(l.label.clone()))
                     .children(l.doubt.clone().map(|t| div().placed(("doubt", i)).flex_none().text_color(WARN).child(icon('\u{f071}', XS)).tooltip(tip(t)))))
                 .child(cell(CELL).child(money.price(Some(it.chaos), true)).children(l.thin.as_ref().map(|t| thin(format!("thin {i}"), t))))
-                .when(past, |d| d.child(cell(CELL).opacity(0.75).child(money.price(it.d1, true))).child(cell(CELL).opacity(0.75).child(money.price(it.d7, true))))
+                .when(past, |d| d.when(range.is_some(), |d| d.child(cell(CELL).opacity(0.75).child(money.price(then, true)))).child(cell(CELL).opacity(0.75).child(money.price(it.d1, true))).child(cell(CELL).opacity(0.75).child(money.price(it.d7, true))))
+                .when(range.is_some(), |d| d.child(cell(CHANGE).child(delta(since(it.chaos, then)))))
                 .child(cell(CHANGE).child(delta(since(it.chaos, it.d1)))).child(cell(CHANGE).child(delta(since(it.chaos, it.d7))))
                 .child(cell(BUTTONS).gap(px(2.)).child(icon_button(("pin", i), '\u{f08d}', "Pin to compare").when(pinned, |d| d.text_color(ACCENT)).on_click(cx.listener(move |b, _, _, cx| b.pin(&pin, cx)))).children(star))
         });
         div().flex().flex_col().flex_none().child(head).children(rows).into_any_element()
     }
     pub(crate) fn unid_row(&self, d: &Detail, room: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (name, g, past) = (d.unid.clone()?, self.given.as_ref()?, room > NARROW * woke_ui::look::widened());
+        let (name, g, (range, past)) = (d.unid.clone()?, self.given.as_ref()?, self.columns(room));
         let (had, says) = match (g.unid)(&name) {
             Unid::Sells { chaos, listings, at } => (Some((chaos, at)), format!("Middle of the cheapest 10 of {listings} unidentified instant buyouts on trade.")),
             _ => (None, "One trade search for unidentified copies.".to_string()),
@@ -144,7 +156,7 @@ impl SearchBox {
         };
         let ago = had.filter(|h| h.1 > 0.).map(|h| woke_net::prices::units::ago_phrase(Some(h.1), woke_base::time::now_ms() as f64));
         Some(row().placed("unidentified").tooltip(tip(says)).child(wide().flex().gap(px(4.)).child("Unidentified on trade").children(ago.map(|a| div().text_color(DIM).child(format!("· {a}")))))
-            .child(cell(CELL).child(price)).when(past, |d| d.child(cell(CELL)).child(cell(CELL))).child(cell(CHANGE)).child(cell(CHANGE)).child(cell(BUTTONS)).into_any_element())
+            .child(cell(CELL).child(price)).when(past, |d| d.children(range.map(|_| cell(CELL))).child(cell(CELL)).child(cell(CELL))).children(range.map(|_| cell(CHANGE))).child(cell(CHANGE)).child(cell(CHANGE)).child(cell(BUTTONS)).into_any_element())
     }
     pub(crate) fn conv(&self, c: &Conv, e: &Entry) -> AnyElement {
         const N: f32 = 90.;

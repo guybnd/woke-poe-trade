@@ -22,12 +22,12 @@ use keys::Tail;
 use model::{Line, Model, Want, is_search};
 use serde_json::Value;
 use std::cell::Cell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use woke_core::BaseType;
-use woke_search::found::{Section, What};
+use woke_search::found::{Entry, Section, What};
 use woke_search::items::Corrupted;
 use woke_search_rows::Does;
 use woke_ui::parts::On;
@@ -99,6 +99,9 @@ pub struct SearchBox {
     _tick: Option<Task<()>>,
     detail: Option<Arc<Detail>>,
     reading: Option<Task<()>>,
+    /// What each version cost at the start of Market's range, by name and variant.
+    then: HashMap<String, f64>,
+    asking: Option<Task<()>>,
     /// Which of a unique's variants, and which of its Foulborn kinds.
     variant: Option<String>,
     foul: Option<Option<String>>,
@@ -143,7 +146,7 @@ impl SearchBox {
         ];
         SearchBox {
             given: None, model: Model::default(), field, popups, up: false, by: By::Click, own: String::new(), corrupted: Corrupted::Any, cog: false, finding: None, again: false, queue: vec![], _tick: None,
-            detail: None, reading: None, variant: None, foul: None, ladders: HashSet::new(), unfolded: HashSet::new(), tip: None, root: cx.focus_handle(), list: ScrollHandle::new(), cog_list: ScrollHandle::new(), side: ScrollHandle::new(), moved: false, refocus: false,
+            detail: None, reading: None, then: HashMap::new(), asking: None, variant: None, foul: None, ladders: HashSet::new(), unfolded: HashSet::new(), tip: None, root: cx.focus_handle(), list: ScrollHandle::new(), cog_list: ScrollHandle::new(), side: ScrollHandle::new(), moved: false, refocus: false,
             held: None, tail: Tail::Gone, opens: woke_base::time::now_ms() as usize % 8, checking: None, ran_again: None, kept: view::kept(&Value::Null), screen: size(px(0.), px(0.)), drawn: Rc::default(), drag: None, _heard,
         }
     }
@@ -317,6 +320,7 @@ impl SearchBox {
             self.side.set_offset(Default::default());
         } else if !anew { return }
         let (Some(e), Some(g)) = (e, self.given.clone()) else { return };
+        self.read_range(&e, &g, cx);
         let corrupted = self.corrupted;
         // PoE 1's files are read once, on the first row that needs them.
         if g.poe2() || woke_panel::related::tips_ready(g.data()).is_some() { self.detail = Some(Arc::new(Detail::of(&g, &e, corrupted))); return }
@@ -324,6 +328,20 @@ impl SearchBox {
         self.reading = Some(cx.spawn(async move |this, cx| {
             let made = made.await;
             let _ = this.update(cx, |b, cx| if b.model.entry().is_some_and(|e| e.id == made.id) { b.detail = Some(made); cx.notify() });
+        }));
+    }
+    /// The picked row's prices as this PC saved them, back to the start of Market's range.
+    fn read_range(&mut self, e: &Entry, g: &Arc<Given>, cx: &mut Context<Self>) {
+        self.asking = None;
+        let (Some(range), Some(saved), What::Price(p)) = (g.range(), g.saved.clone(), &e.what) else { return self.then.clear() };
+        let ask = serde_json::json!({ "league": g.league, "type": &*p.kind, "span": range.ms, "names": [&*p.name] });
+        let read = cx.background_executor().spawn(async move {
+            let got = saved(ask)?;
+            Some(got["rows"].as_object()?.iter().filter_map(|(k, line)| Some((k.clone(), line.get(0)?.as_f64().filter(|v| *v > 0.)?))).collect::<HashMap<_, _>>())
+        });
+        self.asking = Some(cx.spawn(async move |this, cx| {
+            let then = read.await.unwrap_or_default();
+            let _ = this.update(cx, |b, cx| { b.then = then; cx.notify() });
         }));
     }
     /// A click on a row.

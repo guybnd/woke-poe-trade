@@ -46,10 +46,15 @@ pub struct Given {
     pub craft: Option<String>,
     /// Market has a window to show an item in.
     pub market: bool,
+    /// What this PC saved of the prices, for Market's range under a day.
+    pub saved: Option<woke_panel::SavedPrices>,
     /// In percent.
     pub ui_size: u32,
     pub version: Arc<str>,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Range { pub label: &'static str, pub long: &'static str, pub ms: u32 }
 
 /// How the prices are: the dot at the foot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,7 +70,7 @@ impl Given {
 
     pub fn ask<T>(&self, corrupted: Corrupted, run: impl FnOnce(&Ask) -> T) -> T {
         let on = |k: &str| self.settings.widget_on(k);
-        let tool = |k: &str| Some(self.settings.widget(k)).filter(|w| !w.is_null() && self.settings.widget_on(k)).cloned();
+        let tool = |k: &str| Some(self.settings.widget(k)).filter(|w| !w.is_null() && (k == "woke-mechanics" || self.settings.widget_on(k))).cloned();
         let unid = |n: &str| match (self.unid)(n) { Unid::Sells { chaos, .. } => Some(chaos), _ => None };
         let world = &self.search.world;
         let cx = Cx {
@@ -75,6 +80,16 @@ impl Given {
         run(&Ask { cx, settings: &self.settings, offers: &self.offers, corrupted, exchange: self.exchange.clone(), version: &self.version, ui_size: self.ui_size })
     }
     pub fn find(&self, typed: &str, corrupted: Corrupted) -> Vec<Section> { self.ask(corrupted, |a| self.search.find(typed, a)) }
+
+    /// Market's range, when the table hasn't got it already and this PC saves prices for it: PoE 1's alone.
+    pub fn range(&self) -> Option<Range> {
+        const HOUR: u32 = 3_600_000;
+        if self.poe2() || !self.market || self.saved.is_none() || self.league.is_empty() { return None }
+        let (label, long, hours) = match self.settings.widget("woke-market-tracker")["priceRange"].as_str()? {
+            "3h" => ("3h", "Last 3 hours", 3), "6h" => ("6h", "Last 6 hours", 6), "12h" => ("12h", "Last 12 hours", 12), "2d" => ("2d", "Last 2 days", 48), _ => return None,
+        };
+        Some(Range { label, long, ms: hours * HOUR })
+    }
 
     /// How the prices are, what the foot says of them, and its hover.
     pub fn prices_say(&self) -> (Price, String, String) {

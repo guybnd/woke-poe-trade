@@ -223,6 +223,7 @@ impl Overlay {
             // PoE 2's map runs are Sessions' to hand over.
             ran: None,
             everyone: !Choices::read(&settings.value, poe2).merchant_only, craft: self.craft_key(), ui_size: look::now().ui_size as u32, version: crate::updates::version().into(),
+            saved: Some(super::checks::saved_prices(&self.host)),
             settings: Arc::new(settings),
         }))
     }

@@ -15,6 +15,12 @@ use woke_search_rows::saved::{Keeps, Saved, SavedItems};
 use woke_search_rows::{Card, Cx, Offers, Prices};
 use woke_settings::{Game, Settings};
 
+struct Silent(&'static str);
+impl Offers for Silent {
+    fn id(&self) -> &'static str { self.0 }
+    fn look_up(&self, _: &str, _: &Cx) -> Vec<Card> { vec![] }
+}
+
 pub struct App { pub poe2: bool, pub searches: Vec<Value>, pub now: f64, pub start: Option<f64>, pub settings: Settings, pub prices: Prices, pub search: Search, offers: Vec<Arc<dyn Offers>> }
 impl App {
     pub fn new(game: &str) -> App {
@@ -31,6 +37,8 @@ impl App {
         let settings = Settings::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, first["settings"].take());
         let mut offers: Vec<Arc<dyn Offers>> = vec![Arc::new(SavedItems(vec![Arc::new(Regexes), Arc::new(Strategies), Arc::new(OneBuild)]))];
         offers.extend(woke_mechanics::offers::all());
+        // Other tools' answers: here in name, so that all is suggested as today.
+        offers.extend(["sales", "boss-drops", "death-recap"].map(|id| Arc::new(Silent(id)) as Arc<dyn Offers>));
         App { poe2, searches: lines.collect(), now: first["now"].as_f64().unwrap(), start: first["start"].as_f64(), settings, prices: Prices::new(Arc::new(book)), search: Search::new(World::new(data, &root)), offers }
     }
     pub fn ask<T>(&self, run: impl FnOnce(&Ask) -> T) -> T {
@@ -40,6 +48,8 @@ impl App {
         let cx = Cx { poe2: self.poe2, league: &self.prices.book.league, league_start: self.start, now: self.now, prices: &self.prices, rates: self.prices.book.rates(Default::default()), data: &self.search.world.data, root: &self.search.world.root, on: &on, unid: &|_| None, tool: &tool, ran: Some(&[]) };
         run(&Ask { cx, settings: &self.settings, offers: &self.offers, corrupted: Corrupted::Any, exchange: exchange(), version: "0.0.00000", ui_size: 100 })
     }
+    /// With nothing from other tools, and no map runs read.
+    pub fn alone<T>(&self, run: impl FnOnce(&Ask) -> T) -> T { self.ask(|a| run(&Ask { cx: Cx { ran: None, rates: a.cx.rates.clone(), ..a.cx }, settings: a.settings, offers: &[], corrupted: a.corrupted, exchange: exchange(), version: a.version, ui_size: a.ui_size })) }
     pub fn find(&self, q: &str) -> Vec<Section> { self.ask(|a| self.search.find(q, a)) }
     pub fn cards(&self, q: &str) -> Vec<Card> { self.ask(|a| woke_search::cards(&self.search, q, a)) }
 }
