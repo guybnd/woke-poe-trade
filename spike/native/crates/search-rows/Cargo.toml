@@ -11,4 +11,3 @@ woke-net = { path = "../net" }
 unicode-normalization = "0.1"
 serde = { workspace = true }
 serde_json = { workspace = true }
-unicode-normalization = "0.1"
