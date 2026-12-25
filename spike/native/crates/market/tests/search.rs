@@ -21,7 +21,7 @@ fn as_today() {
     let data = Arc::new(GameData::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public"), Game::Poe2).unwrap());
     let all = lines("search-poe2");
     for w in all[0]["words"].as_array().unwrap() { assert_eq!(w[1], offers::asked(w[0].as_str().unwrap()), "{w}") }
-    let (mut movers, mut found) = (0, 0);
+    let (mut movers, mut found, mut left_out) = (0, 0, 0);
     for (n, c) in all.iter().enumerate().skip(1) {
         let prices = Prices::new(Arc::new(PriceBook::read(c["text"].as_str().unwrap().into(), "L", true, 0.).unwrap()));
         let cards = ask("movers", true, &prices, &data, Some(&c["tool"]));
@@ -36,12 +36,18 @@ fn as_today() {
             want[0]["sections"][0]["rows"][w.1]["value"] = json!(cards[0].sections[0].rows[w.1].value);
             assert_ne!(cards[0].sections[0].rows[w.1].value.as_deref(), Some("No price"));
         }
+        // Today's card measured moves in chaos when the exalt has no price from yesterday, and called them exalts: left out here.
+        let list = &prices.list;
+        if list.exalt.is_some() && list.items.iter().find(|i| i.key() == ("Currency", "Exalted Orb", "")).is_none_or(|i| i.d1.is_none()) {
+            want[0]["sections"].as_array_mut().unwrap().retain(|s| s["label"] != "Moved most today");
+            left_out += 1;
+        }
         movers += usize::from(cards[0].sections.iter().any(|s| s.label.as_deref() == Some("Moved most today")));
         same(&format!("case {n}"), serde_json::to_value(&cards).unwrap(), &want);
         // PoE 1's search has no such card, and a tool that's off says nothing.
         assert!(ask("movers", false, &prices, &data, Some(&c["tool"])).is_empty() && ask("movers", true, &prices, &data, None).is_empty());
     }
-    assert!(movers > 60 && found > 0, "{movers} {found}");
+    assert!(movers > 60 && found > 0 && left_out < 20, "{movers} {found} {left_out}");
 }
 #[test]
 fn before_prices_load() {

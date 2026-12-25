@@ -456,7 +456,7 @@ mod tests {
 
     #[test]
     fn versions_by_level_then_quality() {
-        let row = |v: &str, chaos: f64| Row { name: "X".into(), variant: Some(v.into()), chaos, graph: vec![], vol: None, list: None, est: None };
+        let row = |v: &str, chaos: f64| Row { name: "X".into(), variant: Some(v.into()), chaos, ..Row::default() };
         let rates = Rates { divine: Some(200.), exalt: None, pick: PriceUnit::default() };
         let mut p = Prices { rates, row: None, held: None, versions: vec![row("21/20c", 400.), row("1", 1.), row("20/20", 30.)] };
         let read = |p: &Prices| versions(p).iter().map(|l| l.iter().map(|x| x.0.as_str()).collect::<String>()).collect::<Vec<_>>();

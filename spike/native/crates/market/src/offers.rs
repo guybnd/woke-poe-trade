@@ -38,7 +38,11 @@ const SMALLEST: f64 = 0.005;
 /// Barely traded ones are left out, as in Movers (today's card goes by PoE 1's rule there).
 fn moved(list: &List) -> Vec<(&Item, f64)> {
     let orb = |i: &Item| i.key() == ("Currency", "Exalted Orb", "");
-    let ratio = list.exalt.and_then(|now| Some(list.items.iter().find(|i| orb(i))?.d1.filter(|t| *t > 0.)? / now)).unwrap_or(1.);
+    let ratio = match list.exalt {
+        // The exalt has no price from yesterday: moves in exalts can't be told.
+        Some(now) => { let Some(then) = list.items.iter().find(|i| orb(i)).and_then(|i| i.d1).filter(|t| *t > 0.) else { return vec![] }; then / now }
+        None => 1.,
+    };
     let least = list.exalt.map_or(0., |e| LEAST * e);
     let mut out: Vec<(&Item, f64)> = list.items.iter()
         .filter(|i| i.chaos >= least && thin_mark(i.gaps, i.vol, true).is_none() && !orb(i))

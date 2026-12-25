@@ -258,19 +258,19 @@ pub(crate) fn day_change(graph: &[Option<f64>]) -> Option<f64> {
 /// poe.ninja's rows, then what it has no price for, each over its 7 days.
 pub fn rows(book: &PriceBook, kind: &str, extra: &[Extra]) -> Vec<Price> {
     let mut seen = HashSet::new();
-    // A row that has no line at all says nothing of its days.
-    let mut lined = vec![];
+    // What each is judged by. A row that has no line at all says nothing of its days.
+    let mut judged: Vec<Option<Vec<Option<f64>>>> = vec![];
     let mut out: Vec<Price> = book.listed().find(|b| b.kind == kind).into_iter().flat_map(|b| book.lines_of(b)).filter_map(|r| {
         let (name, variant): (Arc<str>, Arc<str>) = ((&*r.name).into(), r.variant.as_deref().unwrap_or_default().into());
         if !seen.insert((name.clone(), variant.clone())) { return None }
-        lined.push(r.graph.is_some());
+        judged.push(r.judged().map(<[_]>::to_vec));
         let graph = r.graph.unwrap_or_default();
         let week = past::past(r.chaos, &graph, WEEK, book.poe2);
         Some(Price { name, variant, chaos: Some(r.chaos), vol: r.vol, week, day: day_change(&graph), graph, poe2: book.poe2, ..Price::default() })
     }).collect();
     let days = book.feed_days();
-    let own = out.iter().map(|r| graph_history(&book.settled(&r.graph))).max().unwrap_or(0).min(days);
-    for (r, _) in out.iter_mut().zip(lined).filter(|r| r.1) { r.gaps = category_gaps(&book.settled(&r.graph), own, days) }
+    let own = judged.iter().flatten().map(|g| graph_history(g)).max().unwrap_or(0).min(days);
+    for (r, g) in out.iter_mut().zip(&judged) { r.gaps = g.as_ref().map_or(0, |g| category_gaps(g, own, days)) }
     out.extend(extra.iter().map(|e| Price { name: e.name.clone(), variant: e.variant.clone(), chaos: e.chaos, est: e.chaos.is_some(), ..Price::default() }));
     out
 }
