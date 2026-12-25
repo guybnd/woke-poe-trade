@@ -12,7 +12,7 @@ pub mod tables;
 pub mod tips;
 pub mod unique;
 
-pub use sections::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Sub, SumLine, foul_url, price_text, ratio_text, uniques_on};
+pub use sections::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Sub, SumLine, foul_url, price_text, ratio_text, uniques_on, without_runic};
 pub use page::{item_url, wiki_url};
 pub use tips::Tips;
 

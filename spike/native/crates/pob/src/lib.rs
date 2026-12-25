@@ -17,6 +17,7 @@ pub mod pasted;
 mod share;
 mod text;
 mod timeless;
+pub use folder::Entry;
 
 use launch::{Desk, Flavour};
 use serde_json::{Value, json};
@@ -166,9 +167,7 @@ impl Pob {
     /// Your character as a build, always in "Live": the only file written over,
     /// and only when this app wrote it.
     fn live(&self, root: &Path, xml: String, name: &str) -> Result<String, String> {
-        let safe: String = name.chars().flat_map(|c| if c.is_ascii_alphanumeric() || matches!(c, '_' | ' ' | '-') { vec![c] } else { vec!['_'; c.len_utf16()] }).collect();
-        let safe: String = safe.trim().chars().take(60).collect();
-        let rel = format!("Live/{}.xml", if safe.is_empty() { "character" } else { &safe });
+        let rel = live_path(name);
         let full = folder::build(root, Some(&rel))?;
         let _one = self.changing.lock().unwrap();
         if disk::text(&full).is_ok_and(|was| !was.contains(LIVE_MARK)) { return Err(format!("{rel} isn't a file this app wrote, so it was left as it is.")) }
@@ -177,6 +176,12 @@ impl Pob {
         self.seen.lock().unwrap().remove(&full);
         Ok(rel)
     }
+}
+/// Where in the builds folder your character of that name is kept.
+pub fn live_path(name: &str) -> String {
+    let safe: String = name.chars().flat_map(|c| if c.is_ascii_alphanumeric() || matches!(c, '_' | ' ' | '-') { vec![c] } else { vec!['_'; c.len_utf16()] }).collect();
+    let safe: String = safe.trim().chars().take(60).collect();
+    format!("Live/{}.xml", if safe.is_empty() { "character" } else { &safe })
 }
 /// PoB's text of one item, for the tests.
 #[doc(hidden)]

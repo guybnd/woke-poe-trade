@@ -84,6 +84,10 @@ pub struct Tree {
     pub divider: bool,
 }
 impl Tree {
+    /// One not from a build: your character's.
+    pub fn made(title: &str, ids: &[u64], masteries: BTreeMap<u64, u64>) -> Tree {
+        Tree { title: title.into(), url: String::new(), is_active: false, nodes: ids.iter().map(|id| Num(*id as f64)).collect(), jewels: vec![], sockets: vec![], masteries, ascendancy: None, attributes: BTreeMap::new(), weapon_sets: BTreeMap::new(), tree_version: None, divider: false }
+    }
     /// The passives taken, by id.
     pub fn ids(&self) -> impl Iterator<Item = u64> + '_ { self.nodes.iter().map(|n| n.0 as u64) }
 }

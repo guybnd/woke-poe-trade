@@ -732,7 +732,7 @@ fn namespace(text: &str) -> Option<Namespace> {
 }
 
 /// A PoE 2 unique's runic copies go while it has another row.
-fn without_runic(rows: Vec<PriceRow>) -> Vec<PriceRow> {
+pub fn without_runic(rows: Vec<PriceRow>) -> Vec<PriceRow> {
     let runic = |r: &PriceRow| r.variant.as_deref().is_some_and(|v| v.split(", ").any(is_runic_base));
     if rows.iter().all(runic) { rows } else { rows.into_iter().filter(|r| !runic(r)).collect() }
 }
