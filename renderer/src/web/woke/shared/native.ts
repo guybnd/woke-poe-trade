@@ -6,8 +6,14 @@ const list = () => (globalThis as { wokeNative?: string[] }).wokeNative
 export function inNativeApp (): boolean {
   return list() != null
 }
-export function drawnNatively (part: 'big-hit' | 'notices' | 'price-check' | 'scan-marks' | 'tree-marks' | 'woke-loot-filter'): boolean {
+export function drawnNatively (part: string): boolean {
   return list()?.includes(part) ?? false
+}
+// These two still do work of their own on the page, with the window drawn there.
+const STAYS = ['menu', 'price-check', 'woke-loot-filter']
+/** A tool whose window, data and settings are all the app's: nothing of it runs here. */
+export function windowIsNative (wmType: string): boolean {
+  return !STAYS.includes(wmType) && drawnNatively(wmType)
 }
 /** The app shows its browser window for a tool the page opens by itself. */
 export function tellOpened (id: number, kind: string): void {
@@ -37,10 +43,10 @@ export function heardBefore (): string | undefined {
 }
 // What's new's Show me on a window the native app draws: the app opens it on
 // the spot. False: the page's own window does.
-export function showMeNatively (wmType: string, spot?: string): boolean {
+export function showMeNatively (wmType: string, spot?: string, tab?: string): boolean {
   if (!list()?.includes(wmType)) return false
   const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
-  app?.postMessage('!' + JSON.stringify({ showMe: wmType, spot }))
+  app?.postMessage('!' + JSON.stringify({ showMe: wmType, spot, tab }))
   return app != null
 }
 // Ctrl+Space's loot filter commands: the native app steps the filter it draws.

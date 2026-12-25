@@ -10,11 +10,12 @@
     <!-- A window fades shut in --w-dur-out instead of popping. Opening keeps each panel's own
          rise (.w-enter), which replays when it shows again. -->
     <Transition v-for="widget of drawn" :key="widget.wmId" name="w-close">
-      <component :is="registry.getWidgetComponent(widget.wmType)"
+      <!-- One the native app draws is only a mark here: it tells the app that the page opened it. -->
+      <component :is="windowIsNative(widget.wmType) ? 'i' : registry.getWidgetComponent(widget.wmType)"
         v-show="isVisible(widget.wmId)"
         :id="`widget-${widget.wmId}`"
         :data-wm-type="widget.wmType"
-        :config="widget" />
+        :config="windowIsNative(widget.wmType) ? undefined : widget" />
     </Transition>
     <pre v-if="!active && AppConfig().logKeys"
       class="widget-default-style absolute inset-x-0 mx-auto mt-6 p-4 overflow-hidden"
@@ -50,7 +51,7 @@ import { addRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
 import { bindHintsConfig, setOverlayOpen } from '@/web/woke/shared/hints'
 import { installCtrlHeld } from '@/web/woke/ui/ctrl-held'
 import { installMouseBack } from '@/web/woke/ui/mouse-back-close'
-import { inNativeApp, tellFilePick, tellOpened } from '@/web/woke/shared/native'
+import { inNativeApp, tellFilePick, tellOpened, windowIsNative } from '@/web/woke/shared/native'
 import { CLICK_FLOOR } from '@/web/woke/ui/see-through'
 import { useBackdrop } from './backdrop'
 import type { WidgetManager } from './interfaces'

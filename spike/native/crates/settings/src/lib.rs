@@ -11,6 +11,7 @@ pub mod dock;
 pub mod help;
 pub mod keys;
 pub mod merge;
+pub mod fresh;
 pub mod opens;
 pub mod played;
 

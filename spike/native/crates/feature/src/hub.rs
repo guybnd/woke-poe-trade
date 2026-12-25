@@ -12,10 +12,11 @@ use std::time::{Duration, Instant};
 
 /// Anything one can hear, whichever it is.
 #[derive(Clone)]
-enum News { Opened(Opened), Lines(Arc<[Line]>, u64), Played(Played), Prices(Arc<PriceBook>), Settings, Key(String, i64, String), Sent(u32, Result<(), Unsent>), Told(Arc<str>, Arc<Value>), Stop }
+enum News { Opened(Opened), Lines(Arc<[Line]>, u64), Played(Played), Prices(Arc<PriceBook>), Settings, Key(String, i64, String, bool), Sent(u32, Result<(), Unsent>), Told(Arc<str>, Arc<Value>), Stop }
 
 trait One: Send + Sync {
     fn kinds(&self) -> &'static [&'static str];
+    fn takes_keys(&self) -> bool;
     /// `after`: the one that ran before, which may still be writing.
     fn start(&self, app: Arc<dyn App>, played: Played, after: Option<JoinHandle<()>>) -> JoinHandle<()>;
     fn hear(&self, n: News);
@@ -24,6 +25,7 @@ trait One: Send + Sync {
 struct Kind<F: Feature> { handle: Handle<F>, make: Arc<dyn Fn() -> F + Send + Sync> }
 impl<F: Feature> One for Kind<F> {
     fn kinds(&self) -> &'static [&'static str] { F::KINDS }
+    fn takes_keys(&self) -> bool { !F::ONLY_LISTENS }
     fn start(&self, app: Arc<dyn App>, played: Played, after: Option<JoinHandle<()>>) -> JoinHandle<()> { run::start(&self.handle, self.make.clone(), app, played, after) }
     fn hear(&self, n: News) {
         self.handle.send(match n {
@@ -32,7 +34,7 @@ impl<F: Feature> One for Kind<F> {
             News::Played(p) => Msg::Played(p),
             News::Prices(book) => Msg::Prices(book),
             News::Settings => Msg::Settings,
-            News::Key(kind, id, what) => Msg::Key(kind, id, what),
+            News::Key(kind, id, what, up) => Msg::Key(kind, id, what, up),
             News::Sent(id, how) => Msg::Sent(id, how),
             News::Told(topic, data) => Msg::Told(topic, data),
             News::Stop => Msg::Stop,
@@ -138,8 +140,8 @@ impl Features {
         let owner = settings["widgets"].as_array().and_then(|w| w.iter().find(|w| w["wmId"] == id)).and_then(|w| w["wmType"].as_str());
         let kind = owner.unwrap_or(kind);
         let hub = self.hub();
-        let Some(e) = hub.all.iter().find(|e| e.one.kinds().contains(&kind)) else { return false };
-        e.one.hear(News::Key(kind.into(), id, what.into()));
+        let Some(e) = hub.all.iter().find(|e| e.one.takes_keys() && e.one.kinds().contains(&kind)) else { return false };
+        e.one.hear(News::Key(kind.into(), id, what.into(), self.app.overlay_up()));
         true
     }
     /// Every feature hears of it: a number none of its own is no news to it.

@@ -10,6 +10,7 @@ woke-made-up = { path = "../made-up" }
 woke-core = { path = "../core" }
 woke-settings = { path = "../settings" }
 woke-dock = { path = "../dock" }
+woke-window = { path = "../window" }
 woke-feature = { path = "../feature" }
 woke-price = { path = "../price" }
 woke-choices = { path = "../choices" }

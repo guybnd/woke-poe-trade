@@ -19,6 +19,7 @@ pub mod search;
 pub mod slider;
 pub mod spark;
 pub mod strip;
+pub mod tabs;
 pub mod tick;
 pub mod tiles;
 pub mod zoomable;

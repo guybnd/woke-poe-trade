@@ -1089,13 +1089,14 @@ const tools = {
       if (!finds.check('it opens a box', await p.at(O, 'save-box'))) return
       await p.key('Ctrl+A')
       await p.act(`type ${name}`)
+      finds.check('the box holds the name typed', await p.wait(() => c.word(name), 2000), c.words(p.place(O, 'save-box') ?? [0, 0, 0, 0]).join(' / '))
       await p.keep('box')
       await p.key('Enter')
       finds.check('Enter saves and shuts it', await p.gone(O, 'save-box'))
       await c.quiet()
       await p.keep('saved')
-      const has = () => { const t = widget(JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')), SEARCHES); return JSON.stringify(ctx.game === 2 ? t?.poe2?.entries : t?.entries)?.includes(name) }
-      finds.check('the settings have it', await p.wait(has, 5000))
+      const list = () => { try { const t = widget(JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')), SEARCHES); return (ctx.game === 2 ? t?.poe2 : t)?.entries } catch { return null } }
+      finds.check('the settings have it', await p.wait(() => list()?.some(e => e.name === name), 5000), `saved: ${JSON.stringify(list()?.map(e => e.name))}`)
       await c.rest()
       await p.must(SEARCHES, 'trade searches')
       finds.check('Trade searches has it', await p.wait(() => p.js(`${inTool(SEARCHES)}.includes(${JSON.stringify(name)})`), 8000, 200))
@@ -1222,17 +1223,26 @@ const tools = {
       await c.tells('the step', 'filter-tier', /Loot filter: \S/)
       await p.keep('step')
     }, { games: [1], app: true }),
-    of('small-price-check-bits/watch', 40, "Watch on the small card's menu says so, and Market has it.", null, async (c, finds, ctx, s) => {
+    of('small-price-check-bits/watch', 40, "The menu of a currency's small card has no Watch, as in today's app; a divination card's has it, says so, and Market has the card.", null, async (c, finds, ctx, s) => {
       const { p } = ctx
-      if (!finds.check('the small card opens', await c.check(c.of('divine')) === 'card')) return
-      await c.right(p.place(O, 'instant-name'))
-      await p.at(O, 'item-menu')
-      if (!p.place(O, 'Watch')) await p.tap(O, 'More')
-      if (!finds.check('its menu has Watch', await p.at(O, 'Watch'), c.names(/^[A-Z]/).join(', '))) return
+      const menu = async item => {
+        if (!finds.check(`the small card opens: ${item}`, await c.check(item) === 'card')) return false
+        await c.right(p.place(O, 'instant-name'))
+        return finds.check(`and its menu: ${item}`, await p.at(O, 'item-menu') && await p.at(O, 'More'), c.names(/^[A-Z]/).join(', '))
+      }
+      if (!await menu(c.of('divine'))) return
+      finds.check("a currency's has no Watch", !p.place(O, 'Watch'))
+      await p.keep('currency')
+      // PoE 2 has no divination cards.
+      if (ctx.game === 2) return
+      await c.rest()
+      if (!await menu('items/card-the-doctor.txt')) return
+      if (!finds.check("a divination card's has Watch", await p.at(O, 'Watch'), c.names(/^[A-Z]/).join(', '))) return
       await p.tap(O, 'Watch')
-      finds.check('it says Watching', await p.wait(() => p.said('Watching Divine Orb') || c.word(/Watching Divine Orb/), 3000))
+      finds.check('it says Watching', await p.wait(() => p.said('Watching The Doctor') || c.word(/Watching The Doctor/), 3000))
       await p.keep('watching')
-      finds.check('Market has it', await p.wait(() => fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8').includes('"name":"Divine Orb"') || /"name":\s*"Divine Orb"/.test(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')), 5000))
+      const list = () => { try { return widget(JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')), MARKET)?.watchlist } catch { return null } }
+      finds.check('Market has it', await p.wait(() => list()?.some(w => w.name === 'The Doctor'), 5000), JSON.stringify(list()))
     }, { app: true, covers: [] })
   ]
 }

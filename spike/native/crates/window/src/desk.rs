@@ -3,18 +3,20 @@
 //! entry in the settings, since a player can have a tool twice.
 use crate::frame::{Frame, FrameEvent};
 use crate::place::Kept;
-use crate::{At, Body, Held, Spec};
-use gpui::{App, Bounds, Context, Entity, EventEmitter, Pixels, SharedString, Subscription, Task, Window, prelude::*};
+use crate::{At, Body, Held, Shelf, Spec};
+use gpui::{App, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, SharedString, Subscription, Task, Window, prelude::*};
 use serde_json::Value;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+use woke_core::GameData;
 use woke_ui::parts::popup::Popups;
 
 /// Closed this long, a window's body is let go.
 const REST: Duration = Duration::from_secs(60);
 
 type Make = Rc<dyn Fn(At, &mut Window, &mut App) -> Rc<dyn Held>>;
-struct Kind { name: &'static str, spec: fn(bool) -> Spec, make: Make }
+struct Kind { name: &'static str, spec: fn(bool) -> Spec, first: fn(bool) -> Value, make: Make }
 struct One { id: i64, frame: Entity<Frame>, open: bool, /** Lets it go. */ rest: Option<Task<()>>, _heard: Subscription }
 
 /// What the app does for them.
@@ -26,17 +28,25 @@ pub enum Told {
     ToGame,
 }
 
-pub struct Windows { kinds: Vec<Kind>, all: Vec<One>, poe2: bool, /** The overlay is up. */ seen: bool, count: usize }
+pub struct Windows { kinds: Vec<Kind>, all: Vec<One>, poe2: bool, /** They can be seen: the overlay is up. */ seen: bool, count: usize, data: Shelf }
 impl EventEmitter<Told> for Windows {}
 
 impl Windows {
-    pub fn new(poe2: bool) -> Windows { Windows { kinds: vec![], all: vec![], poe2, seen: false, count: 0 } }
+    pub fn new(poe2: bool) -> Windows { Windows { kinds: vec![], all: vec![], poe2, seen: false, count: 0, data: Shelf::default() } }
     /// One line per tool, in crates/app/src/features.rs.
     pub fn add<B: Body>(&mut self, make: impl Fn(At, &mut Window, &mut Context<B>) -> B + 'static) {
         let make = Rc::new(make);
-        self.kinds.push(Kind { name: B::KIND, spec: B::spec, make: Rc::new(move |at, w, cx| { let make = make.clone(); Rc::new(cx.new(|cx| make(at, w, cx))) }) });
+        self.kinds.push(Kind { name: B::KIND, spec: B::spec, first: B::first, make: Rc::new(move |at, w, cx| { let make = make.clone(); Rc::new(cx.new(|cx| make(at, w, cx))) }) });
     }
-    /// It's drawn here, not by today's page.
+    /// Those drawn here, not by today's page.
+    pub fn kinds(&self) -> Vec<&'static str> { self.kinds.iter().map(|k| k.name).collect() }
+    /// What an entry of that tool starts with.
+    pub fn first(&self, kind: &str) -> Option<Value> { self.kinds.iter().find(|k| k.name == kind).map(|k| (k.first)(self.poe2)) }
+    /// The game's items and mods, once they are read, and again when they are newer.
+    pub fn use_data(&self, data: Option<Arc<GameData>>, cx: &mut App) {
+        self.data.put(data);
+        for o in &self.all { o.frame.update(cx, |_, cx| cx.notify()) }
+    }
     pub fn has(&self, kind: &str) -> bool { self.kinds.iter().any(|k| k.name == kind) }
     pub fn is_open(&self, id: i64) -> bool { self.frame(id).is_some() }
     /// Of an open one.
@@ -65,7 +75,7 @@ impl Windows {
         if !self.all.iter().any(|o| o.id == id) {
             let popups = cx.new(|_| Popups::alone());
             let (poe2, kept) = (self.poe2, Kept::read(entry));
-            let (name, spec, body) = (k.name, (k.spec)(poe2), (k.make)(At { id, poe2, popups: popups.clone() }, w, cx));
+            let (name, spec, body) = (k.name, (k.spec)(poe2), (k.make)(At { id, poe2, data: self.data.clone(), popups: popups.clone() }, w, cx));
             let frame = cx.new(|cx| Frame::new(name, spec, poe2, body, popups, kept, cx));
             let _heard = cx.subscribe(&frame, move |this: &mut Windows, _, e: &FrameEvent, cx| match e {
                 FrameEvent::Raised => cx.emit(Told::Front(id)),
@@ -121,8 +131,10 @@ impl Windows {
         if std::mem::replace(&mut self.seen, on) == on { return }
         for o in self.all.iter().filter(|o| o.open) { o.frame.update(cx, |f, cx| f.sight(on, cx)) }
     }
-    /// "Next time: Alt + G from the game".
-    pub fn next_time(&self, id: i64, keys: SharedString, cx: &mut App) { if let Some(f) = self.frame(id) { f.update(cx, |f, cx| f.next_time(keys, cx)) } }
+    /// "Next time: Alt + G from the game": `what` is what the key does.
+    pub fn next_time(&self, id: i64, keys: SharedString, what: &'static str, cx: &mut App) { if let Some(f) = self.frame(id) { f.update(cx, |f, cx| f.next_time(keys, what, cx)) } }
+    /// Where the keyboard goes when what had it in there is gone.
+    pub fn focus(&self, id: i64, cx: &App) -> Option<FocusHandle> { Some(self.frame(id)?.read(cx).body.focus(cx)) }
     /// Escape, for the one in front. False: it had nothing open.
     pub fn back_out(&self, id: i64, w: &mut Window, cx: &mut App) -> bool { self.frame(id).cloned().is_some_and(|f| f.update(cx, |f, cx| f.back_out(w, cx))) }
     /// What they cover, their menus too, on the screen.
