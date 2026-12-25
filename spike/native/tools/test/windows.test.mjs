@@ -19,7 +19,7 @@ test('the keys `wants` gives a tool are those it gives itself as it is added', a
   const named = Object.fromEntries([...(web('shared/scan-key.ts') + web('runeshape/widget.ts') + web('loot-filter/widget.ts')).matchAll(/const (\w+_KEY) = '(.+?)'/g)].map(m => [m[1], m[2]]))
   for (const [type, folder] of Object.entries(from)) {
     const init = /export function init\w+Widget \(w: \w+\) \{\n([\s\S]*?)\n\}/.exec(web(`${folder}/widget.ts`))[1]
-    const own = Object.fromEntries([...init.matchAll(/^ {2}w\.(\w*[hH]otkey) = (?:'(.+?)'|(\w+_KEY))$/gm)].map(m => [m[1], m[2] ?? named[m[3]]]))
+    const own = Object.fromEntries([...init.matchAll(/^ {2}(?:if \(w\.\w+ === undefined\) )?w\.(\w*[hH]otkey) = (?:'(.+?)'|(\w+_KEY))$/gm)].map(m => [m[1], m[2] ?? named[m[3]]]))
     assert.deepEqual(KEYS[type], own, type)
   }
   // No other tool has keys of its own that its page doesn't fill in for a saved one.
