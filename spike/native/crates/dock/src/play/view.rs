@@ -220,6 +220,8 @@ pub struct Play {
     popups: Entity<Popups>,
     pressed: Option<(Id, bool)>,
     menu_of: Option<Id>,
+    /// The core knows of the open one: before that it isn't one that was shut.
+    menu_known: bool,
     undos: Vec<(u32, On<()>)>,
     window: Option<AnyWindowHandle>,
     /// Told to the page: Alt is down over a tooltip.
@@ -248,7 +250,7 @@ impl Play {
         cx.subscribe(&popups, |this, _, did: &Did, cx| this.menu_did(did, cx)).detach();
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), popups: popups.clone(), pressed: None, menu_of: None, undos: vec![], window: None, alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), popups: popups.clone(), pressed: None, menu_of: None, menu_known: false, undos: vec![], window: None, alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -270,7 +272,7 @@ impl Play {
         let r = f(&mut self.core);
         self.off_card();
         // Shut by a press beside it, Escape, its card gone, or the mouse away from it.
-        if !self.core.own_menu() && self.popups.read(cx).any() { self.popups.update(cx, |p, cx| p.close(cx)) }
+        if self.menu_known && !self.core.own_menu() { self.menu_known = false; self.popups.update(cx, |p, cx| p.close(cx)) }
         if let Some(n) = self.core.menu_undone.take() && let Some(i) = self.undos.iter().position(|u| u.0 == n) && let Some(w) = self.window {
             let undo = self.undos.remove(i).1;
             cx.defer(move |cx| { let _ = w.update(cx, |_, w, cx| undo((), w, cx)); });
@@ -308,8 +310,12 @@ impl Play {
                 let at = self.press_at;
                 if right { popups.update(cx, |p, _| p.put(at)) }
                 self.with(cx, |c| c.own_menu_up(id));
+                self.menu_known = true;
             }
-            (false, _) if self.core.own_menu() => { self.with(cx, Core::shut_item_menu); }
+            (false, _) if self.core.own_menu() => {
+                self.menu_known = false;
+                self.with(cx, Core::shut_item_menu);
+            }
             _ => cx.notify(),
         }
     }

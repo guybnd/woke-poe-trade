@@ -10,6 +10,7 @@ woke-core = { path = "../core" }
 woke-dock = { path = "../dock" }
 woke-feature = { path = "../feature" }
 woke-net = { path = "../net" }
+woke-pages = { path = "../pages" }
 woke-price = { path = "../price" }
 woke-search-rows = { path = "../search-rows" }
 woke-tree = { path = "../tree" }

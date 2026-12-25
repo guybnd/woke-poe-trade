@@ -13,8 +13,15 @@ use woke_window::{Told, Windows};
 pub struct Stage { pub all: Entity<Windows>, pub order: Vec<i64>, pub entries: Vec<Value>, pub told: Vec<Told>, /** Over the windows: the icons of the dock. */ pub over: Option<AnyView> }
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The pages of other sites go where their panes are, as the app does it.
+        woke_window::site::begin();
+        let me = self.all.clone();
+        let places = canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |w, cx| {
+            let at = woke_window::site::placed(me.read(cx), |_| woke_window::site::Front { at: vec![], named: vec![] }, w.scale_factor(), cx);
+            woke_window::site::place(&at, cx)
+        })).size_0();
         let all = self.all.read(cx);
-        div().size_full().bg(rgb(0x0b0b0b)).children(self.order.iter().filter_map(|id| all.frame(*id).cloned())).children(self.over.clone())
+        div().size_full().bg(rgb(0x0b0b0b)).children(self.order.iter().filter_map(|id| all.frame(*id).cloned())).children(self.over.clone()).child(places)
     }
 }
 

@@ -18,6 +18,7 @@ use woke_base::time::now_ms;
 use woke_feature::log::Opened;
 use woke_feature::*;
 use woke_net::prices::book::PriceBook;
+use woke_ui::parts::{item::Named, on, popup::{Did, Entry, Popups, item, open_menu}};
 use woke_settings::{Game, Settings};
 use woke_trades::feature::{Around, KIND, Trades};
 use woke_dock::play::{Play as Dock, Spot};
@@ -109,6 +110,19 @@ fn offers(poe2: bool) -> [(&'static str, &'static str); 4] {
 fn sale(id: u32, dir: &str, item: &str, amount: f64, chaos: Option<f64>, ago_h: i64) -> Value {
     json!({ "id": format!("s{id}"), "dir": dir, "who": "Ignithor", "item": item, "qty": 1, "price": { "amount": amount, "currency": "div" }, "chaos": chaos, "divine": 200, "league": "Mirage", "at": now_ms() - ago_h * 3_600_000 })
 }
+/// The app's own, but for the menu: what is in it needs the app's prices.
+struct Items(woke_panel::Names);
+impl woke_ui::parts::item::Items for Items {
+    fn picture(&self, of: &Named) -> Option<String> { self.0.picture(of) }
+    fn tip(&self, of: &Named, w: &mut gpui::Window, cx: &mut gpui::App) -> gpui::AnyView { self.0.tip(of, w, cx) }
+    fn is(&self, what: woke_ui::parts::item::Is, name: &str) -> bool { self.0.is(what, name) }
+    fn bases(&self, unique: &str) -> Vec<String> { self.0.bases(unique) }
+    fn menu(&self, of: &Named, mut more: Vec<Entry>, at: gpui::Point<gpui::Pixels>, popups: &gpui::Entity<Popups>, _: &mut gpui::Window, cx: &mut gpui::App) {
+        let (name, inner) = (of.name.clone(), popups.clone());
+        more.insert(0, item("Copy name", on(move |(), _, cx| inner.update(cx, |_, cx| cx.emit(Did(format!("Copied {name}").into(), None))))).into());
+        open_menu("item-menu", more, at, popups, cx)
+    }
+}
 pub fn main() {
     let out = PathBuf::from(std::env::args().nth(1).expect("trades_window <out folder>"));
     let public = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
@@ -118,7 +132,7 @@ pub fn main() {
     for game in [Game::Poe1, Game::Poe2] {
         let poe2 = game == Game::Poe2;
         let data = Arc::new(woke_core::data::GameData::load(&public, if poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap());
-        woke_ui::parts::item::set(Some(std::rc::Rc::new(woke_panel::Names { data, league: "Mirage".into() })));
+        woke_ui::parts::item::set(Some(std::rc::Rc::new(Items(woke_panel::Names { data, league: "Mirage".into() }))));
         let tag = if poe2 { "poe2" } else { "poe1" };
         let four = offers(poe2);
 
@@ -231,8 +245,8 @@ pub fn main() {
         let menu_up = |p: &mut Play| { let d = d.clone(); p.r.with(|_, _, cx| d.read(cx).core().own_menu()) };
         let item = p.r.at("item").center();
         p.r.press(gpui::MouseButton::Right, item, 1, gpui::Modifiers::default());
-        p.r.wait("menu");
         p.r.shot("dock-item-menu");
+        p.r.wait("menu");
         p.mouse_on(&d, &[Spot::Popup]);
         p.r.later(Duration::from_millis(600));
         assert!(menu_up(&mut p) && p.r.find("dismiss").is_some());
@@ -244,8 +258,17 @@ pub fn main() {
         p.mouse_on(&d, &[Spot::Card("trade")]);
         // One beside another: the second takes the first one's place. A press on the card shuts it.
         for _ in 0..2 { p.r.press(gpui::MouseButton::Right, item, 1, gpui::Modifiers::default()); p.r.wait("menu"); assert!(menu_up(&mut p)) }
-        let title = p.r.at("title").center();
-        p.r.left(title);
+        // What a line did is said by the icon.
+        p.r.click("Copy name");
+        p.r.gone("menu");
+        p.r.settle();
+        p.r.shot("dock-item-note");
+        p.mouse_on(&d, &[Spot::Card("trade")]);
+        p.r.wait("dismiss");
+        p.r.press(gpui::MouseButton::Right, item, 1, gpui::Modifiers::default());
+        p.r.wait("menu");
+        let top = p.r.all("item").into_iter().map(|b| b.center()).min_by(|a, b| a.y.partial_cmp(&b.y).unwrap()).unwrap();
+        p.r.left(gpui::point(top.x, top.y + gpui::px(48.)));
         p.r.gone("menu");
         assert!(!menu_up(&mut p) && p.r.find("dismiss").is_some());
         p.write(": AFK mode is now ON. Autoreply \"This player is AFK.\"");

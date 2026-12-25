@@ -1,7 +1,7 @@
 //! Trade searches as a part of the app that works with no window open
 //! (SHARED.md): the hotkeys of saved searches, the list, and what a live search
-//! on the trade site has brought. The site's page itself is its window's: that
-//! one opens `Shown::site` and answers with `Do::Rows`.
+//! on the trade site has brought. The site's page goes by `Shown::site`, with the
+//! window shut too (`ui::led`), and answers with `Do::Rows`.
 use crate::change::{self, Undo};
 use crate::live::{Live, Rows};
 use crate::saved::{Saved, Search, Sort, View};
@@ -20,7 +20,7 @@ pub struct Site {
     pub visit: u32,
     pub id: i64,
     pub url: String,
-    /// It brings new results by itself: `live::SCRIPT` is run on it every `live::EVERY`, seen or not.
+    /// It brings new results by itself: `woke_pages::signed::LIVE_ROWS` is run on it every `live::EVERY`, seen or not.
     pub live: bool,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -75,7 +75,7 @@ pub enum Do {
     Copied(usize),
     Undo(u32),
     NoteOver(u32),
-    /// What `live::SCRIPT` answered, on that visit's page.
+    /// What was read there, on that visit's page.
     Rows(u32, Rows),
     /// The page of that visit is gone for good: you signed out, or it kept crashing.
     SiteOver(u32),

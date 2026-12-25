@@ -7763,6 +7763,7 @@ dependencies = [
  "woke-dock",
  "woke-feature",
  "woke-net",
+ "woke-pages",
  "woke-panel",
  "woke-price",
  "woke-search-rows",
