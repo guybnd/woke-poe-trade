@@ -21,7 +21,7 @@ use woke_ui::parts::profit::{Ask, Profit};
 use woke_ui::parts::reach::{ByKey as _, hold};
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{chip_button, empty_with, no_match, sign};
-use woke_ui::parts::table::{Col, Line, Rows, Sort, Table, heads, key_line, stepped, time_key};
+use woke_ui::parts::table::{Col, Line, Rows, Sort, Table, key_line, stepped, time_key};
 use woke_ui::parts::{On, on};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent};
@@ -222,7 +222,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let f = ui.clone();
     let top = v.sold.table.clone();
     let now = Sort { by: sort.by.id(), down: !sort.up };
-    all.push(heads(&cols, now, on(move |to: Sort, _: &mut Window, _: &mut App| if let Some(by) = Column::ALL.into_iter().find(|c| c.id() == to.by) { top.top(); f.set("salesSort", sale::Sort { by, up: !to.down }.saved()) })).into_any_element());
+    all.push(v.sold.table.heads(&cols, now, on(move |to: Sort, _: &mut Window, _: &mut App| if let Some(by) = Column::ALL.into_iter().find(|c| c.id() == to.by) { top.top(); f.set("salesSort", sale::Sort { by, up: !to.down }.saved()) })).into_any_element());
     if cut.rows.is_empty() {
         let find = v.sold.find.clone();
         all.push(if query.trim().is_empty() { div().px(px(PAD)).py(px(8.)).num(SM).text_color(DIM).child("No sales of this type here.") } else { no_match(&query, None, on(move |(), _: &mut Window, cx: &mut App| find.update(cx, |f, cx| f.set("", cx)))) }.into_any_element());

@@ -16,7 +16,7 @@ use woke_net::prices::units::format_amount;
 use woke_ui::parts::item::{self, Whole};
 use woke_ui::parts::look::*;
 use woke_ui::parts::profit::{Ask, Profit};
-use woke_ui::parts::table::{Col, Rows, Sort, Table, heads};
+use woke_ui::parts::table::{Col, Rows, Sort, Table};
 use woke_ui::parts::{On, on};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::Field;
@@ -128,7 +128,7 @@ pub fn table(ui: &Ui, s: Show, w: &mut Window, cx: &mut App) -> Vec<AnyElement> 
     ];
     if s.week { cols.push(Col::new("week", "7d").wide(56.).right()) }
     cols.push(Col::new("tab", "Tab").up_first().right());
-    let head = heads(&cols, s.list.sort, ui.does(|v, to: Sort, _, _| { v.items_mut().sort = to; v.items_mut().table.top() }));
+    let head = s.list.table.heads(&cols, s.list.sort, ui.does(|v, to: Sort, _, _| { v.items_mut().sort = to; v.items_mut().table.top() }));
     if s.rows.is_empty() {
         let all = s.filtered.then(|| button("show-all").child("Show all").on_click(ui.click(|v, _, cx| v.clear_filters(cx))));
         return vec![head.into_any_element(), div().flex().flex_1().gap(px(8.)).px(px(PAD)).py(px(8.)).num(SM).text_color(DIM).child(div().pt(px(4.)).child("Nothing matches.")).children(all).into_any_element()];

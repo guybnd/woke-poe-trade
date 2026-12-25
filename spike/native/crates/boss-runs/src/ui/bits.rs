@@ -9,7 +9,7 @@ use woke_ui::parts::item::Named;
 use woke_ui::parts::look::*;
 use woke_ui::parts::picker::{Found, picker};
 use woke_ui::parts::popup::Popups;
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::{on, states};
 use woke_ui::places::Placed as _;
@@ -27,9 +27,9 @@ impl Money {
     pub fn show(self, id: impl Into<ElementId>, chaos: Option<f64>, size: Pixels) -> Stateful<Div> {
         let d = div().placed(id).flex().flex_none().num(size);
         match chaos {
-            Some(c) => d.child(price_text(&words::cost(&self.rates, c), size.into(), self.poe2)),
+            Some(c) => d.child(window_price(&words::cost(&self.rates, c), size.into(), self.poe2)),
             // Its menu has the units as well.
-            None => d.text_color(FAINT).child(price_text("\u{2014}", size.into(), self.poe2)).tooltip(tip("No poe.ninja price yet")),
+            None => d.text_color(FAINT).child(window_price("\u{2014}", size.into(), self.poe2)).tooltip(tip("No poe.ninja price yet")),
         }
     }
 }

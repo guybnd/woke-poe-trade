@@ -6,6 +6,16 @@ const DAY: i64 = 86_400_000;
 /// `Date.now()`.
 pub fn now_ms() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64) }
 
+/// How long ago, from its milliseconds: "just now", "4m", "2h", "3d".
+pub fn ago(ms: i64) -> String {
+    match ms.max(0) / 60_000 {
+        0 => "just now".into(),
+        m if m < 60 => format!("{m}m"),
+        m if m < 1440 => format!("{}h", m / 60),
+        m => format!("{}d", m / 1440),
+    }
+}
+
 /// Days since 1970 of a calendar date (Howard Hinnant's civil calendar).
 pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };

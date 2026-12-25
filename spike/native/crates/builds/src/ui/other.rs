@@ -15,7 +15,7 @@ use woke_pob::in_use::{Loadout, real};
 use woke_pob::model::note_runs;
 use woke_searches::feature::{Do as Search, Where};
 use woke_tree::paths;
-use woke_ui::parts::bits::{icon_button, info, keys, switch};
+use woke_ui::parts::bits::{check, icon_button, info, keys};
 use woke_ui::parts::choose::choose;
 use woke_ui::parts::entry::lines_box;
 use woke_ui::parts::look::*;
@@ -42,7 +42,7 @@ impl BuildsWindow {
         let sets = skills.filter(|_| used && real(&o.d.skill_sets).len() > 1).map(|t| div().pb(px(4.)).text_color(DIM).child(format!("Uses {t}{}.", gear.filter(|g| *g != t).map_or(String::new(), |g| format!(" and {g}")))));
         div().placed("rules").flex().flex_col().flex_none().child(head).children(sets).children(r.all.iter().map(|&(key, words, lit)| {
             div().placed(key).flex().flex_none().items_center().justify_between().gap(px(12.)).py(px(4.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach().hover(|s| s.bg(LINE_SOFT))
-                .child(words).child(switch("switch", lit)).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Rule(key, !lit))))
+                .child(words).child(check("switch", lit)).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Rule(key, !lit))))
         })).into_any_element()
     }
 

@@ -4,7 +4,7 @@ use super::{BossRunsWindow, Tab, words};
 use crate::calc::{Weighed, rank};
 use crate::feature::Do;
 use crate::prefs::{Edit, Sort};
-use gpui::{Context, Div, IntoElement, MouseButton, MouseDownEvent, SharedString, Stateful, Window, div, prelude::*, px};
+use gpui::{Context, Div, IntoElement, MouseButton, MouseDownEvent, SharedString, Stateful, div, prelude::*, px};
 use std::collections::HashSet;
 use woke_ui::look::{art, wide};
 use woke_ui::parts::group;
@@ -12,18 +12,16 @@ use woke_ui::parts::item::{self, Named};
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Entry, item as line};
 use woke_ui::parts::on;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::skeleton;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::places::Placed as _;
 use woke_ui::widgets::tip;
 
 impl BossRunsWindow {
-    pub(super) fn list(&self, waits: bool, win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn list(&self, waits: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let s = self.now.clone();
-        let bar = scrollbar("bosses-bar", &self.scroll[0], win, cx);
-        let around = |list: Stateful<Div>| div().relative().flex().flex_col().flex_none().w(wide(256.)).border_r_1().border_color(LINE).child(list).child(bar);
-        let list = div().placed("bosses").flex().flex_col().flex_1().min_h_0().pb(px(8.)).pr(px(9.)).overflow_y_scroll().track_scroll(&self.scroll[0]);
+        let around = |list: Stateful<Div>| div().relative().flex().flex_col().flex_none().w(wide(256.)).border_r_1().border_color(LINE).child(list);
+        let list = div().placed("bosses").flex().flex_col().flex_1().min_h_0().pb(px(8.)).overflow_y_scroll().track_scroll(&self.scroll[0]);
         if waits { return around(list.child(skeleton("waits", 9))) }
         let r = rank(&s.bosses, s.sort);
         let set = art(s.poe2);
@@ -38,7 +36,7 @@ impl BossRunsWindow {
             .when(!varies.is_empty() && !s.poe2, |d| {
                 let busy = varies.iter().any(|n| s.asked.contains(*n));
                 d.child(div().flex().flex_none().flex_wrap().gap_x(px(4.)).px(PAD).py(px(6.)).num(XS).text_color(DIM)
-                    .child(format!("* Leaves out {} unidentified {} with no price yet.", varies.len(), if varies.len() == 1 { "unique" } else { "uniques" }))
+                    .child(div().max_w_full().child(format!("* Leaves out {} unidentified {} with no price yet.", varies.len(), if varies.len() == 1 { "unique" } else { "uniques" })))
                     .child(div().placed("check-varies").text_color(ACCENT).when(!busy, |d| d.cursor_pointer().reach().hover(|s| s.underline()).on_click(cx.listener(|this, _, _, _| this.of.act(Do::LookUp { all: true })))).child(if busy { "Checking…" } else { "Check them" }))
                     .child(div().text_color(FAINT).child("· 1 trade search each")))
             }))
@@ -62,7 +60,7 @@ impl BossRunsWindow {
             .hover(|s| s.bg(ACCENT_SOFT)).when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
             .child(div().flex().items_center().gap(px(8.)).body(MD)
                 .child(item::art(&entry, 16., '\u{f54c}')).child(div().flex_1().min_w_0().truncate().when(!known, |d| d.text_color(DIM)).child(b.name.clone())).child(end))
-            .when(known, |d| d.child(div().num(SM).text_color(DIM).truncate().child(words::subline(w))))
+            .when(known, |d| d.child(div().body(SM).text_color(DIM).truncate().child(words::subline(w))))
             .on_click(cx.listener(move |this, _, _, cx| { this.keep(cx); this.edit(Edit::Select(picked.clone())) }))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| { let m = this.boss_menu(&id, cx); this.menu(e, m, cx) }))
     }

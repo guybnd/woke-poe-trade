@@ -167,7 +167,7 @@ impl SettingsWindow {
             .child(div().flex_none().body(MD).text_color(DIM).child(SharedString::from("Opens a pre-filled issue on GitHub in your browser. You can edit it there before sending. Needs a GitHub account.")));
         let (rooms, cards) = (r.drawn.clone(), r.drawn.clone());
         let (typed, caret, scroll) = (text.clone(), r.caret.clone(), r.scroll.clone());
-        let card = div().placed("report").relative().occlude().flex().flex_none().flex_col().w(px(440.)).max_w_full().max_h_full().bg(PANEL_SOLID).border_1().border_color(FRAME).rounded(px(3.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.7), false)])
+        let card = div().placed("report").relative().occlude().flex().flex_none().flex_col().w(px(440.)).max_w_full().max_h_full().bg(woke_ui::theme::POPUP).border_1().border_color(FRAME).rounded(px(3.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.7), false)])
             .child(canvas(move |b, _, _| cards.set((cards.get().0, b)), |_, _, _, _| {}).absolute().size_full())
             .child(head).child(form)
             // The text grows with its lines, and the form scrolls: where one types stays in sight.

@@ -418,7 +418,7 @@ impl Ranks {
         let ranks = self.wide;
         let cols = rows.iter().any(|r| matches!(r, Row::Base { .. })).then(|| {
             let col = |id: &'static str, w: f32, words: &'static str, says: &'static str| div().placed(id).flex().flex_none().w(px(w)).justify_end().child(words).when(!says.is_empty(), |d| d.tooltip(tip(says)));
-            div().flex().flex_none().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).pl(px(8.)).pr(px(8.)).bg(c(0x14100c)).num(XS).text_color(DIM).whitespace_nowrap()
+            div().flex().flex_none().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).pl(px(8.)).pr(px(8.) + self.scroll.bar_room()).bg(c(0x14100c)).num(XS).text_color(DIM).whitespace_nowrap()
                 .child(div().flex_none().w(px(26.))).child(div().flex_1().child("Base")).child(col("level", LEVEL, "Level", "Drop level: the lowest area level it drops in")).child(div().flex_none().w(px(DOTS)))
                 .child(col("extra", EXTRA, if self.scored { "Extra" } else { "" }, if self.scored { "Extra score in points, on top of the rank" } else { "" })).child(col("rank", ranks, "Rank", "Its rank in the filter").justify_center())
         });

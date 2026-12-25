@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use woke_base::place::{DRAG_FROM, Screen, Sides, Start, clamp_drag, stretched};
 use woke_ui::art;
-use woke_ui::parts::bits::{ghost, keys, measured, text_width};
+use woke_ui::parts::bits::{ghost, keys, measured, spaced_width};
 use woke_ui::parts::help::help;
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Did, Popups, item, menu};
@@ -23,6 +23,9 @@ pub const SMALL: (f32, f32) = (256., BAR);
 /// Nothing lies under the solid part of the edge.
 const INSET: f32 = 11.;
 const NOTE: Duration = Duration::from_secs(5);
+/// A window lower than this has its note beside it, where there is this much room.
+const SHORT: f64 = 300.;
+const NOTE_ROOM: f64 = 80.;
 /// "Next time: Alt + G from the game" (shared/key-peek.ts).
 const NEXT_TIME: Duration = Duration::from_secs(3);
 
@@ -55,6 +58,8 @@ pub struct Frame {
     screen: Screen,
     /// On the screen as last drawn, in its pixels.
     drawn: Rc<Cell<Bounds<Pixels>>>,
+    /// Where its note is, on the screen: beside a low window, so not in what that covers.
+    noted: Rc<Cell<Bounds<Pixels>>>,
     drag: Option<Drag>,
     /// The points it can be held by are shown.
     choosing: bool,
@@ -80,7 +85,7 @@ impl Frame {
     pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, w: &Window, cx: &mut Context<Self>) -> Frame {
         let [seen, said] = body.heard(cx);
         let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
-        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
+        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), noted: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
     }
     /// How big it may be now: its width, its height if it has one, and the most.
     fn size(&self, s: Screen, z: f64) -> (f64, Option<f64>, f64) {
@@ -112,6 +117,12 @@ impl Frame {
     }
     /// Where it is drawn now, and where its open menu is.
     pub fn place(&self, cx: &App) -> (Bounds<Pixels>, Option<Bounds<Pixels>>) { (self.drawn.get(), self.popups.read(cx).place()) }
+    /// All it covers on the screen: itself, its note, its open menu.
+    pub fn covers(&self, cx: &App) -> impl Iterator<Item = Bounds<Pixels>> {
+        let (at, menu) = self.place(cx);
+        let note = (self.note.is_some() && self.kept.small.is_none()).then(|| self.noted.get());
+        std::iter::once(at).chain(note).chain(menu).filter(|b| b.size.width > Pixels::ZERO)
+    }
     pub(crate) fn close_menu(&self, cx: &mut Context<Self>) { self.popups.update(cx, |p, cx| if p.any() { p.close(cx) }) }
     /// Seen while you play.
     pub fn stays(&self) -> bool { self.body.pins() && self.kept.pinned }
@@ -343,16 +354,16 @@ impl Frame {
         let right = if set == art::Set::Poe2 { 14. } else { 10. };
         let gear = !small && self.body.has_settings();
         let ends = div().flex().flex_none().items_center().gap(px(6.))
-            .children(gear.then(|| div().placed("settings").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f013}', XS)).tooltip(tip("Edit")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Settings)))))
+            .children(gear.then(|| div().placed("settings").flex().items_center().justify_center().size(px(22.)).cursor_pointer().text_color(STEEL).hover(|s| s.text_color(STEEL_LIT)).child(icon('\u{f013}', XS)).tooltip(tip("Edit")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Settings)))))
             .children((!small && self.body.pins()).then(|| {
                 let on = self.kept.pinned;
-                div().placed("pin").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(if on { ACCENT } else { GOLD }).hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f08d}', XS))
+                div().placed("pin").flex().items_center().justify_center().size(px(22.)).cursor_pointer().text_color(if on { ACCENT } else { STEEL }).hover(|s| s.text_color(STEEL_LIT)).child(icon('\u{f08d}', XS))
                     .tooltip(tip(if on { "Pinned: stays open while you play. Click to unpin" } else { "Pin: stay open when you go back to the game" })).on_click(cx.listener(|f, _, _, cx| f.pin(cx)))
             }))
-            .children((small || self.body.shrinks()).then(|| div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx)))))
+            .children((small || self.body.shrinks()).then(|| div().placed("small").flex().items_center().justify_center().size(px(22.)).cursor_pointer().text_color(STEEL).hover(|s| s.text_color(STEEL_LIT)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx)))))
             .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|f, _, _, cx| f.shut(false, cx))));
         let (clear, measure) = measured("ends", 60., w, cx);
-        let wide = text_width(&words, LABEL, f32::from(LG) * gpui::text_scale(), w);
+        let wide = spaced_width(&words, LABEL, SPACED, f32::from(LG) * gpui::text_scale(), w);
         if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. } - if self.body.pins() { 26. } else { 0. }) }
         let own = (!small).then(|| self.head(head));
         let ends = div().absolute().top(px(7.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
@@ -363,10 +374,10 @@ impl Frame {
         let title = if crest {
             // The picture stands in the crest's dome.
             let up = if set == art::Set::Poe1 { 20. } else { 25. };
-            div().absolute().top_0().left_0().right_0().h(px(BAR)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded(words))
+            div().absolute().top_0().left_0().right_0().h(px(BAR)).flex().items_center().justify_center().label(LG).spaced(SPACED).text_color(c(0xf3e2bd)).child(shaded(words))
                 .children(picture_of.map(|p| div().absolute().top(px(BAR / 2. - 1. - up - 11.)).left_0().right_0().flex().justify_center().child(item_picture(&p, 22.))))
         } else {
-            div().absolute().top_0().left(px(52.)).right(px(clear + right + 8.)).h(px(BAR)).flex().items_center().label(LG).text_color(c(0xf3e2bd)).child(div().min_w_0().truncate().child(words))
+            div().absolute().top_0().left(px(52.)).right(px(clear + right + 8.)).h(px(BAR)).flex().items_center().label(LG).spaced(SPACED).text_color(c(0xe7d3a8)).child(div().min_w_0().truncate().child(words))
         };
         let paint = canvas(|_, _, _| (), move |b, _, w, _| {
             art::title_bar(w, set, b);
@@ -420,13 +431,24 @@ impl Frame {
                 })).into_any_element())
         }).collect()
     }
-    fn note_drawn(&self, cx: &mut Context<Self>) -> Option<Div> {
+    /// Over the window's foot. A window of a few rows would have its only ones under it, so there it
+    /// stands below the window, or above where the screen ends. `high`: the window, in its own pixels.
+    fn note_drawn(&self, high: f64, (over, under): (f64, f64), cx: &mut Context<Self>) -> Option<Div> {
         let n = self.note.as_ref()?;
         let undo = n.undo.is_some().then(|| ghost("note-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(|f, _, w, cx| { f.undo_note(w, cx); })));
-        Some(div().absolute().bottom(px(20.)).left(px(INSET)).right(px(INSET)).flex().justify_center().child(
-            div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().relative().child(crate::site::over()).child(div().min_w_0().child(n.text.clone()).children(woke_ui::places::word(|| n.text.clone()))).children(undo)))
+        let (cell, me) = (self.noted.clone(), cx.entity().downgrade());
+        // A page of a window behind it makes way for it.
+        let told = canvas(move |b, w, cx| { let b = b.map(|v| v * w.zoom()); if cell.replace(b) != b { w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); }) } }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
+        let place = div().absolute().left(px(INSET)).right(px(INSET)).flex().justify_center();
+        let place = if high >= SHORT || over.max(under) < NOTE_ROOM { place.bottom(px(20.)) } else if under >= NOTE_ROOM { place.top(relative(1.)).pt(px(4.)) } else { place.bottom(relative(1.)).pb(px(24.)) };
+        Some(place.child(
+            div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().relative().child(crate::site::over()).child(told).child(div().min_w_0().child(n.text.clone()).children(woke_ui::places::word(|| n.text.clone()))).children(undo)))
     }
 }
+/// The title bar's own buttons, and the space between a title's letters.
+const STEEL: Rgba = c(0xb39a73);
+const STEEL_LIT: Rgba = c(0xf0dcb2);
+const SPACED: f32 = 0.04;
 /// In a bar too narrow for all of it the title stays readable: the key goes first, then the age.
 fn spare(head: &mut Head, room: f32) {
     let needs = |h: &Head| 26. + 14. * h.lights.len() as f32 + 26. * h.buttons.len() as f32
@@ -496,7 +518,7 @@ impl Render for Frame {
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }).absolute().size_full())
                 .child(title)
                 .children(self.next_time.as_ref().map(|n| div().absolute().top(px(BAR + 4.)).right(px(6.)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).whitespace_nowrap().child(crate::site::over()).child("Next time:").child(keys(&n.0)).child(n.1)))
-                .children(self.note_drawn(cx)).child(crate::site::inside(None)).child(self.popups.clone())
+                .children(self.note_drawn(known / z, (at.top / z, (s.h - at.top - known) / z), cx)).child(crate::site::inside(None)).child(self.popups.clone())
         };
         let (cell, me) = (self.drawn.clone(), cx.entity().downgrade());
         let measure = canvas(move |b, w, cx| if cell.replace(b) != b {
@@ -513,7 +535,7 @@ impl Render for Frame {
                 let focus = f.body.focus(cx);
                 if !focus.contains_focused(w, cx) { w.focus(&focus, cx) }
             }))
-            .child(woke_ui::look::window(z as f32, inside)).child(measure)
+            .child(woke_ui::look::panel(z as f32, inside)).child(measure)
             .when(!small, |d| d.children(self.edges(cx))).children(self.holds(cx)).children(self.ears(cx));
         let (n, fade) = self.fade;
         if fade.is_zero() { return window.into_any_element() }

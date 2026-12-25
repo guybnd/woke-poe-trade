@@ -3,7 +3,7 @@
 use super::On;
 use super::look::*;
 use crate::places::Placed as _;
-use crate::widgets::button;
+use crate::widgets::{button, tip};
 use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, ElementId, Rgba, SharedString, Stateful, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use std::time::Duration;
 
@@ -26,7 +26,7 @@ pub enum Tone { Error, Warn, Info }
 /// A line over the rows, with one button that fixes it (WBanner). The last good rows stay under it.
 pub fn banner(tone: Tone, text: impl Into<SharedString>, buttons: Vec<AnyElement>) -> Div {
     let ink = match tone { Tone::Error => DOWN, Tone::Warn => WARN, Tone::Info => INFO };
-    div().flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).num(SM).text_color(FG).bg(Rgba { a: 0.1, ..ink }).border_b_1().border_color(Rgba { a: 0.3, ..ink })
+    div().flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).body(SM).text_color(FG).bg(Rgba { a: 0.1, ..ink }).border_b_1().border_color(Rgba { a: 0.3, ..ink })
         .child(icon(if tone == Tone::Info { '\u{f05a}' } else { '\u{f06a}' }, SM).flex_none().text_color(ink)).child(div().flex_1().min_w_0().child(text.into())).children(buttons)
 }
 
@@ -56,9 +56,34 @@ pub fn delta(change: Option<f64>) -> Div {
     div().flex_none().whitespace_nowrap().num(MD).text_color(if text == "—" { FAINT } else if text.starts_with('−') { DOWN } else { UP }).child(text)
 }
 
+/// How old the prices at a window's foot are: a light, and "just now" (WAgeDot). `at`: when they were read; `loading`: they are on
+/// their way. Green for `age.0` minutes, amber till `age.1`, then faint.
+pub fn age_light(at: Option<i64>, loading: bool, age: (i64, i64), source: &str, w: &mut Window, cx: &mut App) -> Stateful<Div> {
+    // The words change by the minute.
+    w.use_keyed_state("age-minute", cx, |_, cx| cx.spawn(async move |this, cx| loop {
+        cx.background_executor().timer(Duration::from_secs(60)).await;
+        if this.update(cx, |_, cx| cx.notify()).is_err() { return }
+    }));
+    let now = woke_base::time::now_ms();
+    let at = at.filter(|t| *t > 0);
+    let mins = at.map(|t| (now - t).max(0) / 60_000);
+    let ink = match mins { _ if loading => GOLD, Some(m) if m < age.0 => UP, Some(m) if m < age.1 => WARN, _ => FAINT };
+    let words = if loading { "loading".into() } else { at.map_or("—".into(), |t| woke_base::time::ago(now - t)) };
+    let title = match at { _ if loading => format!("Reading prices from {source}"), Some(t) => format!("Prices from {source}, read {}", read_at(t, now)), None => format!("No prices from {source} yet") };
+    let light = div().flex_none().size(px(6.)).rounded_full().bg(ink);
+    let light = if loading { light.with_animation("age-pulse", Animation::new(Duration::from_millis(1200)).repeat(), |d, t| d.opacity(1. - 0.75 * (1. - (2. * t - 1.).abs()))).into_any_element() } else { light.into_any_element() };
+    div().placed("prices-age").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(if ink == FAINT { FAINT } else { DIM }).whitespace_nowrap().child(light).child(words).tooltip(tip(title))
+}
+/// "at 09:05", "yesterday at 09:05", "2026-12-22 at 09:05", on this PC's clock.
+fn read_at(at: i64, now: i64) -> String {
+    let ((h, m), day) = (woke_clock::time_of_day(at), woke_clock::day_start(at));
+    let clock = format!("at {h:02}:{m:02}");
+    if day == woke_clock::day_start(now) { clock } else if day == woke_clock::day_start(woke_clock::day_start(now) - 1) { format!("yesterday {clock}") } else { format!("{} {clock}", woke_clock::day_key(at)) }
+}
+
 /// A small box with a word or a number in it (WChip). `lit`: it's on. `chip_button` is one to click.
 pub fn chip(lit: bool) -> Div {
-    div().flex().flex_none().items_center().gap(px(4.)).px(px(7.)).py(px(1.)).label(MD).line_height(px(16.)).whitespace_nowrap().rounded(px(2.)).border_1()
+    div().flex().flex_none().items_center().gap(px(4.)).px(px(7.)).py(px(1.)).label(MD).spaced(0.03).line_height(px(16.)).whitespace_nowrap().rounded(px(2.)).border_1()
         .map(|d| if lit { d.border_color(FRAME_HI).text_color(GOLD_HI).bg(CHIP_ON) } else { d.border_color(CHIP_LINE).text_color(DIM).bg(CHIP_GROUND) })
 }
 pub fn chip_button(id: impl Into<ElementId>, lit: bool) -> Stateful<Div> {
@@ -71,7 +96,7 @@ pub fn list_row(id: impl Into<ElementId>, lit: bool, line: impl IntoElement, und
     use super::reach::ByKey as _;
     div().placed(id).relative().flex().flex_none().items_center().gap(px(2.)).pr(px(6.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach().hover(|s| s.bg(ACCENT_SOFT))
         .when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT))).on_click(move |_, w, cx| pick(w, cx))
-        .child(div().flex().flex_col().flex_1().min_w_0().gap(px(1.)).py(px(6.)).pl(px(12.)).num(MD).text_color(FG).child(div().flex().items_center().gap(px(8.)).min_w_0().child(line)).children(under.map(|u| div().num(SM).text_color(DIM).min_w_0().truncate().child(u))))
+        .child(div().flex().flex_col().flex_1().min_w_0().gap(px(1.)).py(px(6.)).pl(px(12.)).num(MD).text_color(FG).child(div().flex().items_center().gap(px(8.)).min_w_0().child(line)).children(under.map(|u| div().body(SM).text_color(DIM).min_w_0().truncate().child(u))))
         .when(!buttons.is_empty(), |d| d.child(div().flex().flex_none().gap(px(2.)).children(buttons)))
 }
 #[cfg(test)]

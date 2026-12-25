@@ -30,7 +30,7 @@ use woke_ui::parts::reach::{ByKey as _, typing};
 use woke_ui::parts::search::search;
 use woke_ui::parts::spark::{Level, Moment, Spark, marked};
 use woke_ui::parts::states::{Tone, banner, chip_button, delta, empty_with, no_match, sign as big_sign, skeleton};
-use woke_ui::parts::table::{Col, Line, Rows, Sort, Table, heads, one_line};
+use woke_ui::parts::table::{Col, Line, Rows, Sort, Table, one_line};
 use woke_ui::parts::tabs::{tab, tabs};
 use woke_ui::parts::{On, on};
 use woke_ui::text_input::{Field, FieldEvent, well};
@@ -306,7 +306,7 @@ impl MarketWindow {
             }
         }).tall(move |i| highs[i]).skip(move |i| skip[i]).key(move |i| keys[i].key());
         let body = as_high(sum, self.list.rows("list", &cols, rows, w, cx));
-        if watching { vec![body] } else { vec![heads(&cols, Sort { by: "", down: true }, on(|_, _: &mut Window, _: &mut App| ())).into_any_element(), body] }
+        if watching { vec![body] } else { vec![self.list.heads(&cols, Sort { by: "", down: true }, on(|_, _: &mut Window, _: &mut App| ())).into_any_element(), body] }
     }
     fn found(&mut self, s: &Arc<Shown>, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         if s.now.is_none() { return vec![self.waiting(s, 8)] }
@@ -351,7 +351,7 @@ impl MarketWindow {
         let p = &s.picks;
         let mut d = div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).p(px(8.)).child(div().placed("find").w_full().flex_none().child(search(&self.find, 0., w, cx)));
         if p.tab == Tab::Movers || searching {
-            d = d.child(segmented("period", p.period, &Period::ALL.map(|x| (x, x.id(), None, ACCENT)), self.ask(Do::Period)));
+            d = d.child(segmented("period", p.period, &Period::ALL.map(|x| (x, x.id(), None, ACCENT)), self.ask(Do::Period)).min_h(woke_ui::look::row_height()));
             if !searching {
                 let mut kinds: Vec<Arc<str>> = s.now.iter().flat_map(|n| n.list.items.iter().map(|i| i.kind.clone())).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
                 // One the prices don't have now is still what is picked.
@@ -362,7 +362,7 @@ impl MarketWindow {
             d = d.child(corrupted_button("corrupted", p.corrupted, s.poe2, self.ask(Do::Corrupted)));
             if !searching {
                 let (set, thin) = (self.ask(Do::Thin), p.thin);
-                d = d.child(chip_button("skip-thin", !thin).child(icon('\u{f06a}', XS)).child("Skip low confidence").tooltip(tip(skip_thin_title(s.poe2))).on_click(move |_, w, cx| set(!thin, w, cx)));
+                d = d.child(chip_button("skip-thin", !thin).min_h(woke_ui::look::row_height()).child(icon('\u{f06a}', XS)).child("Skip low confidence").tooltip(tip(skip_thin_title(s.poe2))).on_click(move |_, w, cx| set(!thin, w, cx)));
             }
         }
         d.into_any_element()
@@ -516,7 +516,7 @@ impl Tool for MarketIcon {
             let x = &r.watched;
             let above = x.past == Some(Side::Above);
             names(div().placed(SharedString::from(format!("past-{}", x.name))), named_of(&x.kind, &x.name, &x.variant), ink.popups(), Vec::new).flex().items_center().justify_between().gap(ink.px(8.)).child(full_name(&x.kind, &x.name, &x.variant).text_color(FG).text_size(ink.px(13.)))
-                .child(div().flex().flex_none().items_center().gap(ink.px(4.)).text_color(if above { UP } else { DOWN }).children(r.now.map(|c| price_text(&s.rates.format(c, Show::Auto, x.name == "Exalted Orb"), 13. * ink.z, s.poe2))).children(x.past.and_then(|p| x.text(p, &s.rates))))
+                .child(div().flex().flex_none().items_center().gap(ink.px(4.)).text_color(if above { UP } else { DOWN }).children(r.now.map(|c| window_price(&s.rates.format(c, Show::Auto, x.name == "Exalted Orb"), 13. * ink.z, s.poe2))).children(x.past.and_then(|p| x.text(p, &s.rates))))
         };
         let divine = s.rates.divine.filter(|d| *d > 0.).map(|d| match s.rates.exalt.filter(|e| *e > 0.) { Some(e) => format!("Divine {} ex · poe.ninja", js::num(js::round(d / e))), None => format!("Divine {}c · poe.ninja", js::num(js::round(d))) });
         ink.col(2.).px(ink.px(PAD)).pt(ink.px(4.)).pb(ink.px(6.)).num(ink.px(13.)).children(s.past().map(row)).children(divine.map(|d| div().mt(ink.px(4.)).num(ink.px(11.)).text_color(FAINT).child(d))).into_any_element()

@@ -66,7 +66,7 @@ impl MapModsWindow {
             Goal::Two(_) => plan2::GOALS.iter().map(|r| div().id(r.key()).flex().flex_none().justify_end().w(px(wide)).child(reward_pic(*r).draw(14.)).tooltip(tip(format!("More {}", r.word()))).into_any_element()).collect(),
         };
         let row = || div().flex().w_full().items_center().gap(px(6.)).px(px(PAD));
-        let head = row().flex_none().py(px(4.)).num(XS).text_color(DIM).border_b_1().border_color(LINE_SOFT).child(div().flex_none().w(px(13.)))
+        let head = row().pr(px(PAD) + self.plan.bar_room()).flex_none().py(px(4.)).num(XS).text_color(DIM).border_b_1().border_color(LINE_SOFT).child(div().flex_none().w(px(13.)))
             .child(div().flex().flex_1().items_center().gap(px(4.)).child("Mod").child(affix(true)).child("prefix").child(affix(false)).child("suffix")).children(heads);
         let rows = p.rows.iter().enumerate().map(|(i, r)| {
             let (on_it, left) = (p.ticked.contains(&r.key), p.left.contains(&r.key));
@@ -102,7 +102,7 @@ impl MapModsWindow {
                 .children(cells.into_iter().map(|(t, goal)| div().flex_none().w(px(wide)).text_right().whitespace_nowrap().when(goal && !off, |d| d.text_color(ACCENT).semibold()).child(t)))
                 .into_any_element()
         });
-        let list = div().id("plan-rows").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().children(rows).when(p.rows.is_empty(), |d| d.child(empty_with(Some(sign('\u{f002}')), "No waystone mod adds this.", vec![])));
+        let list = div().id("plan-rows").track_scroll(&self.plan).flex().flex_col().flex_1().min_h_0().overflow_y_scroll().children(rows).when(p.rows.is_empty(), |d| d.child(empty_with(Some(sign('\u{f002}')), "No waystone mod adds this.", vec![])));
         div().flex().flex_col().flex_1().min_h_0().child(top).child(head).child(list).into_any_element()
     }
     fn plan_side(&self, n: &Now, p: &Planned, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {

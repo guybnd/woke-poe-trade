@@ -24,7 +24,7 @@ use woke_ui::parts::item::{Named, art, tipped};
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
 use woke_ui::parts::popup::{Entry, Item, item, menu, opener};
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::skeleton;
@@ -164,7 +164,7 @@ impl Table {
         let p = self.u.s.seed(&self.scope, seed, self.now);
         let d = div().placed(SharedString::from(format!("price-{seed}"))).flex().justify_end().min_w(px(24.)).px(px(2.)).num(SM).cursor_pointer().reach().hover(|s| s.underline()).tooltip(tip(price_title(seed, p, self.s.max_div)));
         let d = match p {
-            Some(Price::Listed(l)) => d.child(chaos(l, self.u.s.rates.divine).map_or_else(|| div().child(raw(l)), |c| price_text(&self.u.s.rates.format(c, Show::Auto, false), 12., false))),
+            Some(Price::Listed(l)) => d.child(chaos(l, self.u.s.rates.divine).map_or_else(|| div().child(raw(l)), |c| window_price(&self.u.s.rates.format(c, Show::Auto, false), 12., false))),
             other => d.text_color(DIM).child(price_word(other, self.s.max_div)),
         };
         let (u, ask) = (self.u.clone(), self.ask(vec![seed]));

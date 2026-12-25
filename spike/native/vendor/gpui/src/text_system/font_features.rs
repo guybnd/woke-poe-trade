@@ -3,6 +3,8 @@ use std::sync::Arc;
 
 use schemars::{JsonSchema, json_schema};
 
+const LETTER_SPACING: &str = "wlsp";
+
 /// The OpenType features that can be configured for a given font.
 #[derive(Clone, Eq, PartialEq, Hash)]
 pub struct FontFeatures(pub Arc<Vec<(String, u32)>>);
@@ -20,6 +22,19 @@ impl FontFeatures {
     /// Disables `calt`.
     pub fn disable_ligatures() -> Self {
         Self(Arc::new(vec![("calt".into(), 0)]))
+    }
+
+    /// Not in the published crate: these, with every letter so much further from the next, in ems, as
+    /// the web's `letter-spacing`. No font has a feature of this name, so none is changed by it.
+    pub fn with_letter_spacing(mut self, em: f32) -> Self {
+        let all = Arc::make_mut(&mut self.0);
+        all.retain(|(tag, _)| tag != LETTER_SPACING && tag != "liga");
+        // Letters that are drawn as one can't stand apart.
+        all.extend([("liga".into(), 0), (LETTER_SPACING.into(), (em * 1000.).round() as u32)]);
+        self
+    }
+    pub(crate) fn letter_spacing(&self) -> Option<f32> {
+        self.0.iter().find(|(tag, _)| tag == LETTER_SPACING).map(|(_, v)| *v as f32 / 1000.)
     }
 
     /// Get the tag name list of the font OpenType features

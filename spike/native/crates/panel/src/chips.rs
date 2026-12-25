@@ -76,7 +76,7 @@ pub(crate) fn alpha(a: f32, colour: Rgba) -> Rgba { Rgba { a, ..colour } }
 
 /// A hover card's box.
 pub(crate) fn card(width: f32) -> Div {
-    div().w(px(width)).px(px(12.)).py(px(8.)).flex().flex_col().gap(px(6.)).bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(2.))
+    div().w(px(width)).px(px(12.)).py(px(8.)).flex().flex_col().gap(px(6.)).bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(2.))
         .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 12., 30., 0., ca(0, 0.7), false)]).num(SM).text_color(FG)
 }
 

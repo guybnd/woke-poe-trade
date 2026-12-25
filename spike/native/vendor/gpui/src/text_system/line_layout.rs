@@ -672,6 +672,7 @@ pub(crate) struct LineLayoutCache {
     platform_text_system: Arc<dyn PlatformTextSystem>,
     /// Advances when [`TextSystem::add_fonts`] successfully changes the font database.
     font_generation: Arc<AtomicUsize>,
+    letter_spacing: super::LetterSpacing,
     /// Records the generation represented by both frame caches.
     cached_font_generation: AtomicUsize,
 }
@@ -707,6 +708,7 @@ impl LineLayoutCache {
     pub fn new(
         platform_text_system: Arc<dyn PlatformTextSystem>,
         font_generation: Arc<AtomicUsize>,
+        letter_spacing: super::LetterSpacing,
     ) -> Self {
         let cached_font_generation = font_generation.load(Ordering::Acquire);
         Self {
@@ -714,6 +716,7 @@ impl LineLayoutCache {
             wrap_scratch: RefCell::default(),
             platform_text_system,
             font_generation,
+            letter_spacing,
             cached_font_generation: AtomicUsize::new(cached_font_generation),
         }
     }
@@ -913,6 +916,7 @@ impl LineLayoutCache {
                 .platform_text_system
                 .layout_line(&text, font_size, runs);
 
+            space_letters(&mut layout, font_size, runs, &self.letter_spacing.read());
             if let Some(force_width) = force_width {
                 apply_force_width_to_layout(&mut layout, force_width);
             }
@@ -948,6 +952,40 @@ impl LineLayoutCache {
             .store(font_generation, Ordering::Release);
         font_generation
     }
+}
+
+/// As the web's `letter-spacing`: so much after each letter, the last one too.
+fn space_letters(
+    layout: &mut LineLayout,
+    font_size: Pixels,
+    runs: &[FontRun],
+    spacing: &FxHashMap<FontId, f32>,
+) {
+    if spacing.is_empty() || !runs.iter().any(|run| spacing.contains_key(&run.font_id)) {
+        return;
+    }
+    // By where in the text a letter is: another font may have drawn it.
+    let of = |index: usize| {
+        let mut end = 0;
+        let run = runs.iter().find(|run| {
+            end += run.len;
+            index < end
+        });
+        run.and_then(|run| spacing.get(&run.font_id)).map_or(px(0.), |em| font_size * *em)
+    };
+    let (mut more, mut last) = (px(0.), None);
+    for run in layout.runs.iter_mut() {
+        for glyph in run.glyphs.glyphs.iter_mut() {
+            if let Some(last) = last
+                && last != glyph.index
+            {
+                more += of(last);
+            }
+            last = Some(glyph.index);
+            glyph.position.x += more;
+        }
+    }
+    layout.width += more + last.map_or(px(0.), of);
 }
 
 // Combining marks (e.g. Thai vowel signs, Arabic diacritics) are shaped by
@@ -1360,10 +1398,10 @@ mod tests {
             font_id: FontId(1),
         }];
 
-        let cold_cache = LineLayoutCache::new(Arc::new(NoopTextSystem::new()), Arc::default());
+        let cold_cache = LineLayoutCache::new(Arc::new(NoopTextSystem::new()), Arc::default(), Arc::default());
         let cold = cold_cache.layout_wrapped_line("ab", px(0.), &runs, Some(px(0.)), None);
 
-        let warm_cache = LineLayoutCache::new(Arc::new(NoopTextSystem::new()), Arc::default());
+        let warm_cache = LineLayoutCache::new(Arc::new(NoopTextSystem::new()), Arc::default(), Arc::default());
         warm_cache.layout_wrapped_line("ab", px(0.), &runs, Some(-px(0.)), None);
         let warm = warm_cache.layout_wrapped_line("ab", px(0.), &runs, Some(px(0.)), None);
 
@@ -1377,7 +1415,7 @@ mod tests {
             len: text.len(),
             font_id: FontId(1),
         }];
-        let cache = LineLayoutCache::new(Arc::new(NoopTextSystem::new()), Arc::default());
+        let cache = LineLayoutCache::new(Arc::new(NoopTextSystem::new()), Arc::default(), Arc::default());
 
         let unclamped = cache.layout_wrapped_line(text, px(14.), &runs, Some(px(50.)), None);
         assert!(unclamped.wrap_boundaries.len() > 1);

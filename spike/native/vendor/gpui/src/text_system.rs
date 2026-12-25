@@ -239,9 +239,14 @@ pub struct TextSystem {
     wrapper_pool: Mutex<FxHashMap<FontIdWithSize, Vec<CharWidthCache>>>,
     fallback_font_stack: SmallVec<[Font; 2]>,
     font_generation: Arc<AtomicUsize>,
+    letter_spacing: LetterSpacing,
     missing_glyph_reporter: Arc<MissingGlyphReporter>,
     missing_glyph_receiver: Mutex<Option<MissingGlyphReceiver>>,
 }
+
+/// Not in the published crate: how much further apart the letters of a font are, in ems
+/// (`FontFeatures::with_letter_spacing`).
+pub(crate) type LetterSpacing = Arc<RwLock<FxHashMap<FontId, f32>>>;
 
 #[derive(Clone)]
 enum CachedFont {
@@ -275,6 +280,7 @@ impl TextSystem {
                 font("Arial"), // macOS, Windows
             ],
             font_generation: Arc::default(),
+            letter_spacing: Arc::default(),
             missing_glyph_reporter: Arc::new(MissingGlyphReporter {
                 generation: missing_glyph_generation.clone(),
                 sender,
@@ -419,7 +425,8 @@ impl TextSystem {
     pub fn layout_width(&self, font_id: FontId, font_size: Pixels, ch: char) -> Pixels {
         let mut buffer = [0; 4];
         let buffer = ch.encode_utf8(&mut buffer);
-        self.platform_text_system
+        let spacing = self.letter_spacing.read().get(&font_id).map_or(px(0.), |em| font_size * *em);
+        spacing + self.platform_text_system
             .layout_line(
                 buffer,
                 font_size,
@@ -590,7 +597,12 @@ impl TextSystem {
                     cached.clone()
                 } else {
                     let cached = match self.platform_text_system.font_id(candidate) {
-                        Ok(font_id) => CachedFont::Direct(font_id),
+                        Ok(font_id) => {
+                            if let Some(em) = candidate.features.letter_spacing() {
+                                self.letter_spacing.write().insert(font_id, em);
+                            }
+                            CachedFont::Direct(font_id)
+                        }
                         Err(error) => CachedFont::Missing(Arc::new(error)),
                     };
                     font_ids.with_upgraded(|font_ids| {
@@ -664,6 +676,7 @@ impl WindowTextSystem {
             line_layout_cache: LineLayoutCache::new(
                 text_system.platform_text_system.clone(),
                 text_system.font_generation.clone(),
+                text_system.letter_spacing.clone(),
             ),
             font_runs_buffer: Cell::default(),
             font_cache: RefCell::new(WindowFontCache {

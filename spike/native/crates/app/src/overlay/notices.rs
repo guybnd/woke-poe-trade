@@ -95,7 +95,7 @@ impl Overlay {
         if !self.active || self.settings.borrow().widget("settings")["wmWants"] == "show" { return None }
         let n = &self.notices;
         let pill = |id: &'static str, sign: char, color: Rgba, text: SharedString| div().placed(id).occlude().flex().items_center().gap(px(8.)).pl(px(12.)).pr(px(6.)).py(px(4.)).body(SM).text_color(FG)
-            .bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded_full().shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).whitespace_nowrap()
+            .bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded_full().shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).whitespace_nowrap()
             .child(icon(sign, SM).text_color(color)).child(div().relative().children(places::word(|| text.clone())).child(text));
         let update = n.update.as_ref().filter(|u| n.hidden_update.as_ref() != Some(&u.version)).map(|u| {
             let version = u.version.clone();

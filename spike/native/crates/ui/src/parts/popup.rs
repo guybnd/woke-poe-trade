@@ -114,8 +114,7 @@ pub fn menu_under(top: Option<AnyElement>, popups: &Entity<Popups>, entries: Vec
             .when_some(act, |d, act| d.on_click(move |_, w, cx| { popups.update(cx, |p, cx| p.close(cx)); act((), w, cx) }))
             .into_any_element()
     });
-    div().placed("menu").min_w(px(least)).max_w(px(most)).max_h(px(480.)).overflow_y_scroll().p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG)
-        .rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG).children(top).children(lines.collect::<Vec<_>>()).into_any_element()
+    crate::widgets::on_sheet(div().placed("menu").min_w(px(least)).max_w(px(most)).max_h(px(480.)).overflow_y_scroll().p(px(4.)).flex().flex_col().body(MD).text_color(FG).children(top).children(lines.collect::<Vec<_>>())).into_any_element()
 }
 
 /// Opens a popup under `spot` on a click.

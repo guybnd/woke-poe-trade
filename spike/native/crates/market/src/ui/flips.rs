@@ -13,8 +13,8 @@ use woke_ui::parts::bits::info;
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::item::{self, Named, names};
 use woke_ui::parts::on;
-use woke_ui::parts::states::{chip_button, empty_with, skeleton};
-use woke_ui::parts::table::{Col, Rows, Sort, Table, heads, one_line};
+use woke_ui::parts::states::{age_light, empty_with, skeleton};
+use woke_ui::parts::table::{Col, Rows, Sort, Table, one_line};
 use woke_ui::parts::tabs::{tab, tabs};
 use woke_ui::parts::tiles::{Tile, cells};
 use woke_ui::widgets::button;
@@ -60,7 +60,7 @@ impl FlipsWindow {
     fn settings(&self, id: &'static str, sign: char, words: &'static str, at: (&'static str, &'static str)) -> AnyElement { let f = self.feature.clone(); button(id).child(icon(sign, XS)).child(words).on_click(move |_, _, _| f.act(Do::Settings(at.0, at.1))).into_any_element() }
     fn note(&self, i: usize, n: &Note, kind: &'static str) -> AnyElement {
         let art = n.item.map(|name| names(div().placed("opener").flex_none(), Named::new(name).kind(Some(kind)), &self.at.popups, Vec::new).child(item::art(&Named::new(name).kind(Some(kind)), 16., '\u{f49e}')));
-        chip(false).placed(("note", i)).num(SM).when(n.warn, |d| d.text_color(WARN).border_color(Rgba { a: 0.45, ..WARN }).child(icon('\u{f071}', XS))).children(art).child(price_text(&n.label, f32::from(SM), false)).tooltip(tip(n.title.clone())).into_any_element()
+        chip(false).placed(("note", i)).when(n.warn, |d| d.text_color(WARN).border_color(Rgba { a: 0.45, ..WARN }).child(icon('\u{f071}', XS))).children(art).child(window_price(&n.label, f32::from(SM), false)).tooltip(tip(n.title.clone())).into_any_element()
     }
     /// What goes in, what comes out, and how many are worth it: the sentences are on hover.
     fn verdict(&self, s: &Shown) -> Option<AnyElement> {
@@ -72,26 +72,26 @@ impl FlipsWindow {
         if let Some(strip) = s.strip() {
             let many = strip.count as usize;
             let mut left = div().flex().flex_none().items_center().gap(px(4.)).child(div().flex().items_center().child(art(&strip.item, kind)).children((1..many.min(3)).map(|_| div().flex_none().ml(px(-12.)).child(item::art(&Named::new(strip.item.to_string()).kind(Some(kind)), 22., FLIP))))).child(div().text_color(FAINT).child(format!("×{many}")));
-            if let (Some(force), Flip::Pool(m)) = (s.method.lifeforce(), flip) { left = left.child(div().text_color(FAINT).child("+")).child(art(&force, "Currency")).child(price_text(&s.rates.price(m.cost), f32::from(MD), false)) }
+            if let (Some(force), Flip::Pool(m)) = (s.method.lifeforce(), flip) { left = left.child(div().text_color(FAINT).child("+")).child(art(&force, "Currency")).child(window_price(&s.rates.price(m.cost), f32::from(MD), false)) }
             let right = div().flex().flex_none().items_center().gap(px(4.)).map(|d| match (&strip.into, strip.average) {
                 (Some(into), _) => d.child(art(into, kind)).child(div().text_color(FAINT).child("×1")),
-                (_, Some(avg)) => d.child(div().placed("die").child(icon('\u{f522}', LG)).text_color(GOLD).tooltip(tip("A random item from the pool"))).child(div().text_color(DIM).child("avg")).child(price_text(&s.rates.price(avg), f32::from(MD), false).semibold()),
+                (_, Some(avg)) => d.child(div().placed("die").child(icon('\u{f522}', LG)).text_color(GOLD).tooltip(tip("A random item from the pool"))).child(div().text_color(DIM).child("avg")).child(window_price(&s.rates.price(avg), f32::from(MD), false).semibold()),
                 _ => d,
             });
             let n = s.table.as_ref().map_or(0, |t| t.buy.len());
             return Some(band().flex_wrap().items_center().gap(px(6.)).child(left).child(icon('\u{f30b}', MD).text_color(GOLD)).child(right).child(div().flex_1()).child(notes())
-                .child(chip(n > 0).placed("worth").num(SM).child(div().semibold().text_color(if n > 0 { UP } else { FAINT }).child(n.to_string())).child("worth it").tooltip(tip(s.verdict()))).tooltip(tip(s.verdict_line())).into_any_element());
+                .child(chip(n > 0).placed("worth").child(div().semibold().text_color(if n > 0 { UP } else { FAINT }).child(n.to_string())).child("worth it").tooltip(tip(s.verdict()))).tooltip(tip(s.verdict_line())).into_any_element());
         }
         let named = |name: &str| { let of = Named::new(name.to_string()).kind(Some(kind)); names(div().placed(SharedString::from(format!("name-{name}"))).flex_none(), of, &self.at.popups, Vec::new).child(short(name)) };
         let words = || div().flex().flex_wrap().items_center().gap_x(px(4.)).text_color(DIM);
-        let over = |title: String, under: Div| band().flex_col().gap(px(3.)).child(div().text_size(LG).semibold().child(title)).child(under).child(notes()).into_any_element();
+        let over = |title: String, under: Div| band().flex_col().gap(px(3.)).child(div().label(LG).spaced(0.03).text_color(GOLD).child(title)).child(under).child(notes()).into_any_element();
         if let Some((low, high)) = s.range() {
-            let of = |x: &(Arc<str>, f64)| div().flex().items_center().gap(px(4.)).child(named(&x.0)).child("at").child(price_text(&s.rates.price(x.1), f32::from(MD), false));
+            let of = |x: &(Arc<str>, f64)| div().flex().items_center().gap(px(4.)).child(named(&x.0)).child("at").child(window_price(&s.rates.price(x.1), f32::from(MD), false));
             return Some(over("No odds measured".into(), words().child(format!("{} {}s give back 1 other: from", js::num(s.method.inputs), s.family.noun)).child(of(&low)).child("to").child(of(&high))));
         }
         if let Flip::Tribes(l) = flip && !l.is_empty() {
             return Some(match s.best_tribe().and_then(|t| Some((t, t.each?, t.cheapest.as_ref()?))) {
-                Some((t, each, cheap)) => over(format!("Best 3 for 1: {}", t.tribe), words().child(price_text(&format!("+{}", s.rates.price(each)), f32::from(MD), false)).child("each, putting in").child(named(&cheap.name)).child("at").child(price_text(&s.rates.price(cheap.chaos), f32::from(MD), false))),
+                Some((t, each, cheap)) => over(format!("Best 3 for 1: {}", t.tribe), words().child(window_price(&format!("+{}", s.rates.price(each)), f32::from(MD), false)).child("each, putting in").child(named(&cheap.name)).child("at").child(window_price(&s.rates.price(cheap.chaos), f32::from(MD), false))),
                 None => over("No tribe is worth 3 for 1 right now".into(), words().child("3 Tattoos of one tribe give 1 random Tattoo of that tribe")),
             });
         }
@@ -132,7 +132,7 @@ impl FlipsWindow {
         let all = lines.clone();
         let rows = Rows::new(lines.len(), move |l, _, _| {
             let p = |id: &'static str, c: f64| price(id, Some(c), false, &s.rates, false).into_any_element();
-            let text = |t: String, ink: Rgba| price_text(&t, f32::from(MD), false).text_color(ink).into_any_element();
+            let text = |t: String, ink: Rgba| window_price(&t, f32::from(MD), false).text_color(ink).into_any_element();
             let name = |r: &Row| flip_name(kind, &r.name, &r.item, r.rare_cheap, Some(r.source).filter(|_| r.into.is_none()), 0.);
             let row = &all[l.i];
             let cells = match row {
@@ -148,7 +148,7 @@ impl FlipsWindow {
                     vec![
                         div().flex().min_w_0().items_center().gap(px(6.)).child(icon(if *open { '\u{f0d7}' } else { '\u{f0da}' }, XS).w(px(8.)).text_color(FAINT)).child(item::art(&Named::new(tribe_icon(t.tribe)).kind(Some(kind)), 20., FLIP)).child(line(t.tribe, FG)).children(mark).into_any_element(),
                         p("average", t.average),
-                        div().flex().items_center().gap(px(4.)).min_w_0().children(t.cheapest.as_ref().map(|c| names(div().placed("cheapest").min_w_0().truncate().child(role(&c.name)), Named::new(c.name.to_string()).kind(Some(kind)), &popups, Vec::new))).children(t.cheapest.as_ref().map(|c| price_text(&s.rates.price(c.chaos), f32::from(MD), false))).into_any_element(),
+                        div().flex().items_center().gap(px(4.)).min_w_0().children(t.cheapest.as_ref().map(|c| names(div().placed("cheapest").min_w_0().truncate().child(role(&c.name)), Named::new(c.name.to_string()).kind(Some(kind)), &popups, Vec::new))).children(t.cheapest.as_ref().map(|c| window_price(&s.rates.price(c.chaos), f32::from(MD), false))).into_any_element(),
                         t.each.map_or_else(|| price("each", None, false, &s.rates, false).into_any_element(), |e| text(s.signed(e), gain(e))),
                     ]
                 }
@@ -171,14 +171,14 @@ impl FlipsWindow {
         let rows = if matches!(t.flip, Flip::Tribes(_)) { rows.open(on(move |i, _: &mut Window, cx: &mut App| if let Line::Tribe(t, open) = &lines[i] { let _ = me.update(cx, |this, cx| { this.tribe = (!open).then_some(t.tribe); cx.notify() }); })) } else { rows };
         // The window is as high as its rows, and they scroll where there is no room for them.
         let body = div().flex().flex_col().flex_auto().min_h_0().h(one_line() * count as f32).child(self.table.rows("flips", &cols, rows, w, cx));
-        [heads(&cols, sorted, sort).into_any_element(), body.into_any_element()]
+        [self.table.heads(&cols, sorted, sort).into_any_element(), body.into_any_element()]
     }
     /// The chances and what they are worth.
     fn odds(&self, s: &Shown, t: &Numbers) -> AnyElement {
         let Some(o) = &t.odds else { return div().into_any_element() };
         let kind = s.family.kind;
         let top = o.buckets.iter().flat_map(|b| [b.chance, b.value]).fold(0.0001, f64::max);
-        let tiles = s.cells().into_iter().enumerate().map(|(i, c)| { let t = Tile::new(c.label, price_text(&c.value, f32::from(if i == 0 { LG } else { MD }), false)).tip(c.title).ink(if c.gold { GOLD } else { FG }); if i == 0 { t.big() } else { t } }).collect();
+        let tiles = s.cells().into_iter().enumerate().map(|(i, c)| { let t = Tile::new(c.label, window_price(&c.value, f32::from(if i == 0 { LG } else { MD }), false)).tip(c.title).ink(if c.gold { GOLD } else { FG }); if i == 0 { t.big() } else { t } }).collect();
         let key = |ink: Rgba, words: &'static str| div().flex().items_center().gap(px(4.)).child(div().w(px(10.)).h(px(7.)).rounded(px(2.)).bg(ink)).child(words);
         let bar = |part: f64, ink: Rgba| div().h(px(7.)).min_w(px(1.)).w(gpui::relative((part / top) as f32)).rounded(px(2.)).bg(ink);
         let cell = |wide: f32| div().flex_none().w(woke_ui::look::wide(wide)).text_right();
@@ -244,15 +244,17 @@ impl Render for FlipsWindow {
         let methods: Vec<_> = s.family.methods.iter().map(|m| (m.how, m.label, None, ACCENT)).collect();
         let views = s.views();
         let (method, view) = (self.turn(Do::Method), self.turn(Do::View));
-        let views = div().flex().gap(px(6.)).children((views.len() > 1).then_some(views).into_iter().flatten().enumerate().map(|(i, v)| { let view = view.clone(); chip_button(("view", i), v == s.view).child(s.view_name(v)).on_click(move |_, w, cx| view(v, w, cx)) }));
-        let tools = div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(px(PAD)).py(px(8.)).border_b_1().border_color(LINE_SOFT).when(methods.len() > 1, |d| d.child(segmented("method", s.method.how, &methods, method))).child(views);
+        let named: Vec<_> = views.iter().map(|v| (*v, s.view_name(*v), None, ACCENT)).collect();
+        let views = (views.len() > 1).then(|| segmented("view", s.view, &named, view).min_h(woke_ui::look::row_height()));
+        let tools = div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(px(PAD)).py(px(8.)).border_b_1().border_color(LINE_SOFT).when(methods.len() > 1, |d| d.child(segmented("method", s.method.how, &methods, method).min_h(woke_ui::look::row_height()))).children(views);
         let to_weights = self.feature.clone();
         let weights = matches!(s.table.as_deref().map(|t| &t.flip), Some(Flip::Pool(_) | Flip::Range(_) | Flip::Tribes(_)));
         root.child(div().flex_none().px(px(8.)).pt(px(8.)).child(tabs("families", &s.family.id, families, woke_ui::look::art(false), pick, w, cx)))
             .when(methods.len() > 1 || s.views().len() > 1, |d| d.child(tools)).children(self.verdict(&s)).children(self.page(&s, w, cx))
             .child(div().flex().flex_none().items_center().gap(px(8.)).min_h(woke_ui::look::tall(30.)).border_t_1().border_color(LINE_SOFT).px(px(PAD)).py(px(4.))
-                .child(chip(false).placed("source").flex_shrink(1.).min_w_0().num(SM).child(icon('\u{f24e}', XS)).child(div().min_w_0().truncate().child(s.source())).tooltip(tip(s.source_title())))
-                .when(weights, |d| d.child(button("weights").child(icon('\u{f1de}', XS)).child("Weights").on_click(move |_, _, _| to_weights.act(Do::Weights)))))
+                .child(chip(false).placed("source").flex_shrink(1.).min_w_0().child(icon('\u{f24e}', XS)).child(div().min_w_0().truncate().child(s.source())).tooltip(tip(s.source_title())))
+                .when(weights, |d| d.child(button("weights").child(icon('\u{f1de}', XS)).child("Weights").on_click(move |_, _, _| to_weights.act(Do::Weights))))
+                .child(div().flex_1()).child(age_light(s.at.map(|t| t as i64), s.at.is_none() && !s.league.is_empty(), (40, 180), "poe.ninja", w, cx)))
     }
 }
 

@@ -30,7 +30,6 @@ use woke_ui::parts::choose::segmented;
 use woke_ui::parts::item;
 use woke_ui::parts::look::*;
 use woke_ui::parts::profit::{self, Ask, Profit};
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{chip, chip_button};
 use woke_ui::parts::table::{Col, Sort, heads};
 use woke_ui::parts::on;
@@ -207,8 +206,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     if !s.runs.done.is_empty() { all.push(past(v, ui, w, cx)) }
     let scroll = v.runs.scroll.clone();
     vec![div().relative().flex().flex_col().flex_auto().min_h_0()
-        .child(div().id("runs").flex().flex_col().flex_auto().min_h_0().gap(px(12.)).p(px(PAD)).overflow_y_scroll().track_scroll(&scroll).children(all))
-        .child(div().absolute().top_0().bottom_0().right_0().w(px(8.)).child(scrollbar("runs-bar", &scroll, w, cx))).into_any_element()]
+        .child(div().id("runs").flex().flex_col().flex_auto().min_h_0().gap(px(12.)).p(px(PAD)).overflow_y_scroll().track_scroll(&scroll).children(all)).into_any_element()]
 }
 
 /// A name, from the last read or the point of the chart you clicked.
@@ -483,7 +481,7 @@ fn columns(v: &mut NetWorthWindow, ui: &Ui, x: &Opened, w: &mut Window, cx: &mut
 
 // ---- those that are over, side by side ----
 
-const WIDE: [f32; 7] = [0., 52., 46., 80., 54., 40., 132.];
+const WIDE: [f32; 7] = [0., 52., 46., 80., 54., 40., 142.];
 fn past(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> AnyElement {
     let (s, by_name, sort) = (&ui.s, v.runs.by_name, v.runs.sort);
     let rows = v.runs.past.get((Same(s.runs.clone()), s.worth.clone().map(Same), s.hours.time, by_name, sort), || {

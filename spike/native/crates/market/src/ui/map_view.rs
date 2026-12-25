@@ -91,7 +91,7 @@ impl MarketWindow {
             .child(price_as("picked-price", Some(text), None, s.poe2))
             .child(div().placed("picked-change").child(delta(i.change.map(|c| c / 100.))).tooltip(tip("Change over the last 24 hours")))
             .child(div().flex_1())
-            .child(div().placed("picked-worth").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(FAINT).child(if uniques { "Listed" } else { "Traded a day" }).child(price_text(&grouped(&rates.price(i.worth)), f32::from(XS), s.poe2)))
+            .child(div().placed("picked-worth").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(FAINT).child(if uniques { "Listed" } else { "Traded a day" }).child(window_price(&grouped(&rates.price(i.worth)), f32::from(XS), s.poe2)))
             .child(icon_button("close-history", '\u{f00d}', "Close price history").on_click(move |_, _, _| f.act(Do::Pick(None))));
         let ranges = if can.len() > 1 {
             segmented("history-range", range, &can.iter().map(|r| (*r, r.label(), None, ACCENT)).collect::<Vec<_>>(), on(move |r, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { (this.range, this.mouse) = (r, None); cx.notify() }); })).into_any_element()

@@ -30,7 +30,6 @@ use woke_ui::parts::on;
 use woke_ui::parts::popup::{Entry, item};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::saved_tree::{self, Host, Line, SavedTree};
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{Tone, banner, empty_with, no_match};
 use woke_ui::places::{Placed as _, word};
@@ -352,6 +351,6 @@ impl Render for AtlasWindow {
         let top = match &self.import { Some(b) => b.clone().into_any_element(), None => search(&self.filter, 0., w, cx) };
         root.children(s.library.has_scarabs().then(|| banner(Tone::Warn, "Scarabs and the old atlas tree leave in 3.30. Redo a 3.29 strategy's tree and pick its Threads.", vec![]).placed("scarabs")))
             .child(div().placed("filter").flex_none().px(px(12.)).pt(px(8.)).pb(px(6.)).child(top))
-            .child(div().relative().flex().flex_col().flex_auto().min_h_0().child(div().placed("list").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).child(rows).children(nothing)).child(scrollbar("list-bar", &self.scroll, w, cx)))
+            .child(div().relative().flex().flex_col().flex_auto().min_h_0().child(div().placed("list").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).child(rows).children(nothing)))
     }
 }

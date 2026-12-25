@@ -10,7 +10,7 @@ use woke_ui::parts::choose::segmented_told;
 use woke_ui::parts::item::{Named, art, names};
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::Popups;
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::strip::{Fill, Mark, Part, strip};
 use woke_ui::parts::tiles::{Tile, tiles};
 use woke_ui::parts::{On, on};
@@ -55,7 +55,7 @@ pub fn parts(s: &State, n: &Night) -> Vec<Part> {
 
 fn tile(s: &State, n: &Night, t: &Fact, from: Option<&Earned>, hours: &str) -> Tile {
     let money = Money(s.desk.rates);
-    let price = |text: String| price_text(&text, MD.into(), s.poe2).into_any_element();
+    let price = |text: String| window_price(&text, MD.into(), s.poe2).into_any_element();
     let plain = |text: String| div().children(word(|| format!("{} {text}", t.label))).child(text).into_any_element();
     let shown = match t.value {
         None => Tile::none(t.label),
@@ -87,7 +87,7 @@ fn best(s: &State, n: &Night, b: &Best, popups: &Entity<Popups>) -> impl IntoEle
     let named = Named::new(SharedString::from(b.item().to_string()));
     div().flex().items_center().gap(px(4.)).min_w_0().child(art(&named, 16., '\u{f005}'))
         .child(names(div().placed("best-drop"), named, popups, Vec::new).min_w_0().truncate().child(b.name.clone())).child("·")
-        .child(price_text(&Money(s.desk.rates).night(b.chaos, n.divine), SM.into(), s.poe2))
+        .child(window_price(&Money(s.desk.rates).night(b.chaos, n.divine), SM.into(), s.poe2))
 }
 
 /// `selected` and `pick`: a map, by when you entered it.

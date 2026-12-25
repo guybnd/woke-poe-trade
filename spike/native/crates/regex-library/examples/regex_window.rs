@@ -234,6 +234,8 @@ pub fn main() {
         p.r.open(0, Some(json!({ "saved": "5" })));
         p.until("unfolded", |p| p.saved()["closedFolders"] == json!([]));
         p.r.wait("saved-5");
+        // The keyboard follows a frame after the row.
+        p.r.settle();
         p.r.key("f2");
         p.r.wait("saved-field");
         assert!(p.r.back(4), "the keyboard is on the row");

@@ -242,7 +242,7 @@ impl Render for NameTip {
         let note = self.noted();
         // Not while its text is still being read.
         let instead = self.instead.as_deref().filter(|_| self.whole.is_none() && named::is_read(self.data.is_poe2())).map(gem_lines);
-        if let Some(view) = &self.whole { return over_note(view.clone(), note).children(self.price.as_ref().map(|p| tip_frame().p(px(0.)).mt(px(2.)).child(p.draw()))) }
+        if let Some(view) = &self.whole { return over_note(view.clone(), note).children(self.price.as_ref().map(|p| tip_frame().p(px(6.)).mt(px(2.)).child(p.draw()))) }
         let ink = match self.info.as_ref().map(|i| (i.namespace, i.trade_tag.is_some())) {
             Some((Namespace::Unique, _)) => UNIQUE,
             Some((Namespace::Gem, _)) => GEM,

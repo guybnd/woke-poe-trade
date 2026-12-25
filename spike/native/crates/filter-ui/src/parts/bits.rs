@@ -4,6 +4,14 @@ use gpui::Rgba;
 use woke_loot::style::Colour;
 use crate::look::*;
 
+/// A switch and its words, as the filter's window has them: they slide.
+pub fn toggle(id: impl Into<gpui::ElementId>, is_on: bool, words: impl Into<gpui::SharedString>, set: woke_ui::parts::On<bool>) -> gpui::Stateful<gpui::Div> {
+    use gpui::prelude::*;
+    use woke_ui::{parts::reach::ByKey as _, places::Placed as _};
+    gpui::div().placed(id).flex().flex_none().items_center().gap(gpui::px(8.)).body(MD).text_color(FG).cursor_pointer().reach()
+        .on_click(move |_, w, cx| set(!is_on, w, cx)).child(slide("switch", is_on)).child(words.into())
+}
+
 /// Each step's bar colour (LOOT_STEP_CSS).
 pub const STEP_CSS: [Rgba; 6] = [c(0x3b372f), c(0x6d6250), c(0xa08d5e), c(0xcdb27a), c(0xffe196), c(0xff4040)];
 

@@ -16,9 +16,8 @@ use woke_ui::parts::choose::{choose, number_box};
 use woke_ui::parts::item::{Named, art, names, tipped};
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::Popups;
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{chip, empty_with, skeleton};
 use woke_ui::parts::tabs::{tab, tabs};
 use woke_ui::parts::{On, on};
@@ -41,7 +40,7 @@ fn row(id: impl Into<ElementId>) -> Stateful<Div> { div().placed(id).flex().flex
 fn heads() -> Div { div().flex().flex_none().items_center().gap(px(8.)).min_h(tall(24.)).px(PAD).border_b_1().border_color(LINE_SOFT).label(MD).text_color(GOLD) }
 /// A cell at the right of a row.
 fn cell(width: f32) -> Div { div().flex().flex_none().items_center().justify_end().gap(px(3.)).w(wide(width)).num(MD) }
-fn price(rates: &Rates, chaos: f64) -> Div { price_text(&rates.format(chaos, Show::Auto, false), MD.into(), false) }
+fn price(rates: &Rates, chaos: f64) -> Div { window_price(&rates.format(chaos, Show::Auto, false), MD.into(), false) }
 fn price_or_none(id: impl Into<ElementId>, rates: &Rates, chaos: Option<f64>) -> AnyElement {
     match chaos { Some(v) => price(rates, v).into_any_element(), None => div().placed(id).text_color(FAINT).child("—").tooltip(tip("No poe.ninja price yet")).into_any_element() }
 }
@@ -178,7 +177,7 @@ impl Render for LabGemsWindow {
         let Some(sums) = s.sums.clone() else { return root.child(div().flex_none().px(PAD).pb(px(6.)).num(SM).text_color(DIM).child("Waiting for poe.ninja prices.")).child(skeleton("lab-gems-load", 8)) };
         let rows = if s.set.one_gem { self.bases(&s, &sums, cx) } else { self.colours(&s, &sums) };
         root.children(self.runner(&s, &sums)).child(div().relative().flex().flex_col().flex_auto().min_h_0()
-            .child(div().placed("gems").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(rows)).child(scrollbar("gems-bar", &self.scroll, w, cx)))
+            .child(div().placed("gems").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(rows)))
     }
 }
 
@@ -199,7 +198,7 @@ impl Tool for LabGemsIcon {
             let words = |t: &'static str| div().flex_1().child(t);
             let Some(sums) = &s.sums else { return line.child(words("no prices yet")) };
             let r = &sums.rolls[c as usize];
-            let money = |v: f64, size: Pixels| div().num(size).child(price_text(&s.rates.format(v, Show::Auto, false), size.into(), false));
+            let money = |v: f64, size: Pixels| div().num(size).child(window_price(&s.rates.format(v, Show::Auto, false), size.into(), false));
             let line = match r.top.first() {
                 Some(g) => line.child(tipped(div().placed(SharedString::from(format!("lab-top-{}", c.name()))), gem(&g.name, s.set.state)).flex_1().min_w_0().truncate().child(g.name.to_string())).child(money(g.chaos.unwrap_or(0.), ink.px(13.))),
                 None => line.child(words(if sums.prices.thin_in(c) > 0 { "only thin prices" } else { "no prices yet" })),

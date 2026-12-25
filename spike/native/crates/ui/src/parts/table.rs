@@ -5,7 +5,7 @@
 //! and filter them when they change, not in `render`.
 use super::look::*;
 use super::reach::{ByKey, typing};
-use super::{On, scrollbar::scrollbar};
+use super::On;
 use crate::places::Placed as _;
 use crate::widgets::tip;
 use gpui::{AnyElement, App, Bounds, Div, KeyDownEvent, MouseButton, Pixels, ScrollHandle, SharedString, Stateful, Window, canvas, div, point, prelude::*, px, size};
@@ -55,10 +55,10 @@ impl Col {
 }
 /// The heads over the rows. It keeps its place while they scroll.
 pub fn heads(cols: &[Col], sort: Sort, set: On<Sort>) -> Div {
-    div().flex().flex_none().items_center().gap(px(8.)).min_h(crate::look::tall(24.)).px(px(12.)).border_b_1().border_color(LINE).label(XS).text_color(FAINT)
+    div().flex().flex_none().items_center().gap(px(8.)).min_h(crate::look::tall(24.)).px(px(12.)).border_b_1().border_color(ROW_FADE).label(MD).spaced(0.04).text_color(GOLD)
         .children(cols.iter().map(|c| {
             let lit = c.sorts && sort.by == c.id;
-            let arrow = || lit.then(|| icon(if sort.down { '\u{f0d7}' } else { '\u{f0d8}' }, px(9.)));
+            let arrow = || lit.then(|| icon(if sort.down { '\u{f0d7}' } else { '\u{f0d8}' }, px(11.)));
             let word = div().placed(SharedString::from(format!("sort-{}", c.id))).flex().min_w_0().items_center().gap(px(3.)).whitespace_nowrap().when(lit, |d| d.text_color(ACCENT))
                 .children(arrow().filter(|_| c.right)).child(c.label.clone()).children(arrow().filter(|_| !c.right))
                 .when_some(c.title.clone(), |d, t| d.tooltip(tip(t)))
@@ -105,7 +105,7 @@ impl Line {
     /// The row without cells, for one that isn't cut in columns.
     pub fn row(&self) -> Stateful<Div> {
         let (i, table, open) = (self.i, self.table.clone(), self.open.clone());
-        div().placed(("row", i)).relative().flex().items_center().size_full().gap(px(8.)).px(px(12.)).border_b_1().border_color(LINE_SOFT).num(MD).text_color(FG)
+        div().placed(("row", i)).relative().flex().items_center().size_full().gap(px(8.)).px(px(12.)).border_b_1().border_color(ROW_FADE).num(MD).text_color(FG)
             .hover(|s| s.bg(ACCENT_SOFT)).when(self.picked, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
             // The arrows go on from here.
             .on_mouse_down(MouseButton::Left, move |_, w, _| if table.picked.replace(Some(i)) != Some(i) { w.refresh() })
@@ -138,8 +138,13 @@ impl Table {
         let (b, tops) = (self.scroll.bounds(), self.last.borrow().as_ref()?.tops());
         Some(Bounds::new(point(b.left(), b.top() + self.scroll.offset().y + *tops.get(i)?), size(b.size.width, *tops.get(i + 1)? - tops[i])))
     }
+    /// `heads` for these rows: they stay over their columns beside a scroll bar too.
+    pub fn heads(&self, cols: &[Col], sort: Sort, set: On<Sort>) -> Div {
+        // A bar takes its room from the rows and not from what is over them.
+        heads(cols, sort, set).pr(px(12.) + self.scroll.bar_room())
+    }
     /// The rows, filling the room that is left. `cols` as given to `heads`.
-    pub fn rows(&self, id: &'static str, cols: &[Col], rows: Rows, w: &mut Window, cx: &mut App) -> Div {
+    pub fn rows(&self, id: &'static str, cols: &[Col], rows: Rows, _: &mut Window, _: &mut App) -> Div {
         self.follow(&rows);
         *self.last.borrow_mut() = Some(rows.clone());
         let (cols, table, tops): (Rc<[Col]>, _, _) = (cols.into(), self.clone(), rows.tops());
@@ -163,7 +168,6 @@ impl Table {
         }, |_, made, window, cx| for mut row in made { row.paint(window, cx) }).flex_none().w_full().h(all);
         div().relative().flex().flex_col().flex_1().min_h_0()
             .child(div().placed(id).flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).child(inside))
-            .child(scrollbar((id, 1usize), &self.scroll, w, cx))
     }
     /// The keys every table has, for your `Body::key`: the arrows pick a row,
     /// Enter opens it. True when it was one of them.

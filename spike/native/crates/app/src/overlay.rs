@@ -1090,7 +1090,7 @@ impl Overlay {
         cx.spawn(async move |this, cx| {
             let (books, took) = books.await;
             // Its game closed meanwhile, or another one is loading.
-            let late = |this: &gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| this.update(cx, |this, _| this.loads != load).unwrap_or(true);
+            let late = move |this: &gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| this.update(cx, |this, _| this.loads != load).unwrap_or(true);
             if late(&this, cx) {
                 // The tools' page works on with no game. Another load starts it itself.
                 let _ = this.update(cx, |this, cx| if !this.found { this.tools.update(cx, |t, cx| t.warm(cx)) });
@@ -1113,6 +1113,18 @@ impl Overlay {
                 this.say("ready".into());
                 this.greeting = !this.titled;
                 this.tools.update(cx, |t, cx| t.warm(cx));
+                // What every tool's window is drawn with, read while nothing goes on, so the first one to open doesn't wait for it.
+                cx.spawn(async move |this, cx| {
+                    let mut wait = 10;
+                    loop {
+                        cx.background_executor().timer(Duration::from_secs(wait)).await;
+                        if late(&this, cx) { return }
+                        if !this.update(cx, |this, _| this.open.is_some() || this.active).unwrap_or(true) { break }
+                        wait = 5;
+                    }
+                    let took = cx.background_spawn(async move { let start = Instant::now(); woke_ui::art::read_ahead(woke_ui::look::art(game == Game::Poe2)); ms(start.elapsed()) }).await;
+                    let _ = this.update(cx, |this, _| this.say(format!("a window's pictures: read ahead in {took:.1} ms")));
+                }).detach();
                 cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(Duration::from_secs(40)).await;
                     // What reading the item data and starting up left behind.

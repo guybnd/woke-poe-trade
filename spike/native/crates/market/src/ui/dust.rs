@@ -15,7 +15,7 @@ use woke_ui::parts::popup::item;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{Tone, banner, chip_button, empty_with, skeleton};
-use woke_ui::parts::table::{Col, Rows, Sort, Table, heads, key_line, two_lines};
+use woke_ui::parts::table::{Col, Rows, Sort, Table, key_line, two_lines};
 use woke_ui::parts::on;
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::button;
@@ -79,8 +79,8 @@ impl DustWindow {
         let rest = s.league.is_empty() || s.counting || s.too_soon;
         let thin = s.filters.skip_thin;
         let first = div().flex().flex_wrap().items_center().gap(px(8.))
-            .child(segmented("rank", s.filters.rank, &ranks, pick)).child(search(&self.find, 160., w, cx))
-            .child(chip_button("skip-thin", thin).child(icon('\u{f06a}', XS)).child("Skip low confidence").tooltip(tip("Leave out uniques poe.ninja had no price for on 3 or more of the last 7 days")).on_click({ let (f, table) = (self.feature.clone(), self.table.clone()); move |_, _, _| { table.top(); f.act(Do::SkipThin(!thin)) } }))
+            .child(segmented("rank", s.filters.rank, &ranks, pick).min_h(woke_ui::look::row_height())).child(search(&self.find, 160., w, cx))
+            .child(chip_button("skip-thin", thin).min_h(woke_ui::look::row_height()).child(icon('\u{f06a}', XS)).child("Skip low confidence").tooltip(tip("Leave out uniques poe.ninja had no price for on 3 or more of the last 7 days")).on_click({ let (f, table) = (self.feature.clone(), self.table.clone()); move |_, _, _| { table.top(); f.act(Do::SkipThin(!thin)) } }))
             .child(ghost("count-listings").child(icon('\u{f5fd}', XS)).child(words).tooltip(tip(s.recount_title())).map(|d| if rest { d.opacity(0.5).cursor_default() } else { d.on_click(self.act(Do::Count)) }))
             .child(div().ml_auto().child(info("about", INFO)));
         let limits = [Limit::Dust, Limit::Chaos, Limit::Gold, Limit::Worth].into_iter().filter(|l| *l != Limit::Worth || s.filters.rank == Rank::Gold);
@@ -128,7 +128,7 @@ impl DustWindow {
             names(l.cells(cells).when(ticked, |d| d.opacity(0.45)), Named::new(r.name.to_string()), &popups, more).into_any_element()
         }).tall(|_| two_lines()).key(move |i| keyed.rows[i].name.to_string().into());
         // Nothing sorts here: the ranking does.
-        [heads(&cols, Sort { by: "", down: true }, on(|_, _: &mut Window, _: &mut App| ())).into_any_element(), self.table.rows("uniques", &cols, rows, w, cx).into_any_element()]
+        [self.table.heads(&cols, Sort { by: "", down: true }, on(|_, _: &mut Window, _: &mut App| ())).into_any_element(), self.table.rows("uniques", &cols, rows, w, cx).into_any_element()]
     }
     fn clear(&self, n: usize) -> impl Fn(&mut Context<Self>) + 'static {
         let f = self.feature.clone();

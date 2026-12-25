@@ -396,6 +396,12 @@ fn market(out: PathBuf, poe2: bool) {
     p.until("not watched", |s| s.watched.len() == 3);
     p.r.click("note-undo");
     p.until("back", |s| s.watched.len() == 4);
+    // The note about the others doesn't lie over the only one left: its alerts open with it still up.
+    for left in (1..4).rev() { p.r.click("star"); p.until("one less", |s| s.watched.len() == left); p.r.settle() }
+    p.r.at("note");
+    p.r.click("alerts");
+    p.r.wait("editor");
+    p.r.shot("one-left");
 
     // From the search over the game: whatever was filtered.
     p.r.open(0, Some(json!({ "search": "divine orb" })));

@@ -22,7 +22,6 @@ fn day_of(at: i64) -> i64 { let (y, m, d) = woke_clock::local_date(at); days_fro
 /// "09:05" on this PC's clock.
 pub fn clock(at: i64) -> String { let (h, m) = woke_clock::time_of_day(at); format!("{h:02}:{m:02}") }
 /// "Today", "Yesterday", "Tue, Dec 22".
-pub fn day_name(at: i64, now: i64) -> String { name_of(day_of(at), day_of(now)) }
 fn name_of(day: i64, today: i64) -> String {
     const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     // 1970 began on a Thursday.

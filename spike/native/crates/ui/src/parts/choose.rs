@@ -6,7 +6,7 @@ use super::popup::{Entry, Popups, item, menu};
 use super::reach::ByKey;
 use super::{On, on};
 use super::look::*;
-use gpui::{AnyElement, App, Div, ElementId, Entity, Rgba, SharedString, Stateful, Subscription, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Div, ElementId, Entity, Rgba, SharedString, Stateful, Subscription, Window, div, linear_color_stop, linear_gradient, prelude::*, px};
 use std::sync::Arc;
 use crate::text_input::{Field, FieldEvent, well};
 
@@ -44,10 +44,17 @@ pub fn segmented_some<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, n
     parts_of(id, now, all.into_iter().map(|(v, label, says, can)| (v, label, None, GOLD_HI, says, can)), set)
 }
 fn parts_of<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: impl Iterator<Item = (T, SharedString, Option<char>, Rgba, SharedString, bool)>, set: On<T>) -> Stateful<Div> {
-    div().placed(id).flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.enumerate().map(|(i, (v, label, sign, ink, says, can))| {
+    let sheen = |a, z| linear_gradient(180., linear_color_stop(c(a), 0.), linear_color_stop(c(z), 1.));
+    div().placed(id).flex().flex_none().p(px(1.)).rounded(px(2.)).bg(sheen(0x8a6a3a, 0x4a3418)).shadow(vec![shadow(0., 0., 0., 1., c(0), false)]).children(all.enumerate().map(|(i, (v, label, sign, ink, says, can))| {
         let (lit, set) = (v == now, set.clone());
-        div().placed(i).flex().flex_1().items_center().justify_center().gap(px(5.)).px(px(10.)).h(crate::look::tall(22.)).label(SM).whitespace_nowrap().map(|d| if can { d.cursor_pointer().reach() } else { d.opacity(0.45) })
-            .when(i > 0, |d| d.border_l_1().border_color(LINE)).when(lit, |d| d.bg(ACCENT_SOFT).text_color(ink)).when(!lit, |d| d.text_color(DIM)).when(!lit && can, |d| d.hover(|s| s.text_color(FG)))
+        // Good and bad keep their own colour; any other lights up as the open tab does.
+        let tone = ink == UP || ink == DOWN;
+        div().placed(i).relative().flex().flex_1().items_center().justify_center().gap(px(5.)).px(px(9.)).min_h(crate::look::tall(22.)).label(MD).spaced(0.03).whitespace_nowrap().map(|d| if can { d.cursor_pointer().reach() } else { d.opacity(0.45) })
+            .when(i > 0, |d| d.border_l_1().border_color(c(0)))
+            .map(|d| if !lit { d.bg(sheen(0x211a12, 0x16110c)).text_color(c(0xa89878)).when(can, |d| d.hover(|s| s.text_color(c(0xe6d2a8)))) } else {
+                let d = d.bg(sheen(0x3a2a16, 0x241a0e)).text_color(if tone { ink } else { super::tabs::lit_ink() });
+                if tone { d.child(div().absolute().left_0().right_0().bottom_0().h(px(1.)).bg(ink)) } else { d.child(super::tabs::lit_foot()) }
+            })
             .children(sign.map(|s| icon(s, XS))).children(crate::places::word(|| label.clone())).child(label).when(!says.is_empty(), |d| d.tooltip(crate::widgets::tip(says)))
             .on_click(move |_, w, cx| if !lit && can { set(v, w, cx) })
     }))

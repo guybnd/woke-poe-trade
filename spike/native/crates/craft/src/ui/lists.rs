@@ -191,7 +191,7 @@ fn blood(u: &U) -> AnyElement {
     }))).into_any_element()
 }
 
-fn side(u: &U, g: Gen, scroll: &ScrollHandle, w: &mut Window, cx: &mut App) -> AnyElement {
+fn side(u: &U, g: Gen, scroll: &ScrollHandle) -> AnyElement {
     let (b, list, slots) = (&u.b, &u.b.lists[g], u.b.slots[g]);
     let fold = Fold::Part(Part::Side(g));
     let open = u.s.folds.open(&fold);
@@ -232,14 +232,13 @@ fn side(u: &U, g: Gen, scroll: &ScrollHandle, w: &mut Window, cx: &mut App) -> A
         inside.extend(main);
         inside.extend(more);
     }
-    scrolls(if g == Gen::Prefix { "prefixes" } else { "suffixes" }, head.into_any_element(), scroll, inside, w, cx).into_any_element()
+    scrolls(if g == Gen::Prefix { "prefixes" } else { "suffixes" }, head.into_any_element(), scroll, inside).into_any_element()
 }
 /// Two boxes that never move: beside each other where there's room.
-pub fn pair(id: &'static str, w: &mut Window, cx: &mut App, make: impl FnOnce(&mut Window, &mut App) -> [AnyElement; 2]) -> AnyElement {
+pub fn pair(id: &'static str, w: &mut Window, cx: &mut App, two: [AnyElement; 2]) -> AnyElement {
     let (width, mark) = measured(id, 900., w, cx);
-    let two = make(w, cx);
     div().relative().flex().when(width < 576., |d| d.flex_col()).flex_1().min_h_0().gap(px(8.)).child(mark).children(two).into_any_element()
 }
 pub fn sides(u: &U, scroll: &[ScrollHandle; 2], w: &mut Window, cx: &mut App) -> AnyElement {
-    pair("craft-sides", w, cx, |w, cx| [side(u, Gen::Prefix, &scroll[0], w, cx), side(u, Gen::Suffix, &scroll[1], w, cx)])
+    pair("craft-sides", w, cx, [side(u, Gen::Prefix, &scroll[0]), side(u, Gen::Suffix, &scroll[1])])
 }

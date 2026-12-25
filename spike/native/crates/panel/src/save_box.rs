@@ -289,7 +289,7 @@ impl Saving {
         let row = |id, on: bool, picked: bool| div().placed(("replace", id)).flex().flex_none().items_center().gap(px(6.)).h(look::tall(24.)).px(px(8.)).label(MD).cursor_pointer()
             .when(on, |d| d.bg(ACCENT_SOFT)).when(picked, |d| d.text_color(GOLD));
         let list = b.picks.map(|lit| div().id("replace-list").absolute().top(look::tall(28.)).left_0().right_0().max_h(px(192.)).overflow_y_scroll().track_scroll(&b.scroll).occlude().py(px(2.)).flex().flex_col()
-            .bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+            .bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
             .children(b.options().into_iter().enumerate().map(|(i, (id, words))| row(i, i == lit, id == b.replace)
                 .when(id.is_none(), |d| d.child(icon('\u{2b}', px(11.)).text_color(FAINT))).child(div().min_w_0().truncate().child(words))
                 .on_hover(cx.listener(move |this, on: &bool, _, cx| if let (true, Some(b)) = (*on, &mut this.open) { b.picks = Some(i); cx.notify() }))
@@ -323,7 +323,7 @@ impl Saving {
         let left = (b.from.right() - px(WIDE)).min(view.width - px(WIDE + 4.)).max(px(4.));
         let panel = div().placed("save-box").occlude().relative().w(px(WIDE)).pt(px(8.)).px(px(12.)).pb(px(12.)).flex().flex_col().gap(px(8.)).body(MD).text_color(FG)
             .when(tall.is_none(), |d| d.opacity(0.))
-            .bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+            .bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| if e.keystroke.key == "tab" { this.save_tab(e.keystroke.modifiers.shift, w, cx); cx.stop_propagation() }))
             // Asked for after this drawing: a refresh during it does nothing.
