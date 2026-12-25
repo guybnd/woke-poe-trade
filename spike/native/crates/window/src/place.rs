@@ -72,6 +72,17 @@ impl Kept {
         }
     }
 }
+/// Today's app kept some windows' sizes by a name of their own (WPanel's `size-key`): moves one to
+/// where this window has its own, or the page beside it (`beside`: it was `list` narrower than
+/// all). For the tool's feature, as it reads its settings. False: there was none to move.
+pub fn move_size(entry: &mut Value, name: &str, beside: Option<f64>) -> bool {
+    let Some(sizes) = entry["wokeSizes"].as_object_mut() else { return false };
+    let Some(mut size) = sizes.shift_remove(name) else { return false };
+    let to = if beside.is_some() { BESIDE } else { "main" };
+    if let (Some(list), Some(w)) = (beside, size["w"].as_f64()) { size["w"] = (w - list).max(ROOM).into() }
+    if !sizes.contains_key(to) && size.is_object() { sizes.insert(to.into(), size); }
+    true
+}
 /// `Body::PIN`: whether it stays while you play. Today's app goes by the flag.
 pub fn write_pin(entry: &mut Value, on: bool) {
     let Some(e) = entry.as_object_mut() else { return };

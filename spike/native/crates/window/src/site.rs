@@ -103,6 +103,8 @@ impl Site {
     pub fn go(&mut self, url: impl Into<String>, cx: &mut Context<Self>) {
         self.asked = url.into();
         (self.at, self.title, self.failed) = (String::new(), SharedString::default(), false);
+        // What the page before still answers isn't the new one's.
+        if let Some(r) = &mut self.reads { r.call = None }
         if self.there { self.loads = self.ask(Ask::Go(self.asked.clone()), cx) } else if self.reads.is_some() { self.open(cx); }
         cx.notify();
     }

@@ -14,6 +14,7 @@ use std::time::Duration;
 use woke_boss_runs::feature::BossRuns;
 use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
 use woke_campaign::{feature::{GUIDE, Levelling}, labs::Labs, ui::{dock::{GuideIcon, LabIcon, TimerIcon}, lab::LabWindow, timer::TimerWindow}};
+use woke_challenges::{feature::Challenges, ui::{ChallengesIcon, ChallengesWindow}};
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_mechanics::{feature::Mechanics, ui::{MechanicsIcon, MechanicsWindow}};
@@ -57,6 +58,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
     to.add(Disenchant::default);
     to.add(Regexes::default);
     to.add(ItemInfo::default);
+    to.add(Challenges::default);
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -82,6 +84,7 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Disenchant>() { to.add(move |at, w, cx| DustWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Regexes>() { to.add(move |at, w, cx| RegexWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Challenges>() { to.add(move |at, w, cx| ChallengesWindow::new(h.clone(), at, w, cx)) }
 }
 /// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 1] = [GUIDE];
@@ -89,6 +92,7 @@ pub const NO_WINDOW: [&str; 1] = [GUIDE];
 /// wants it, with the window shut too.
 pub fn sites(of: &Features, cx: &mut gpui::App) {
     if let Some(h) = of.get::<Searches>() { woke_searches::ui::led(&h, cx) }
+    if let Some(h) = of.get::<Challenges>() { woke_challenges::ui::led(&h, cx) }
 }
 /// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
 pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
@@ -107,6 +111,7 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     if let Some(h) = of.get::<Market>() { to.add(&h, |h, _| Some(Box::new(MarketIcon(h))), cx) }
     if let Some(h) = of.get::<Flips>() { to.add(&h, |h, _| Some(Box::new(FlipsIcon(h))), cx) }
     if let Some(h) = of.get::<Decks>() { to.add(&h, |h, _| Some(Box::new(DecksIcon(h))), cx) }
+    if let Some(h) = of.get::<Challenges>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(ChallengesIcon::new(h)) as _), cx) }
 }
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {

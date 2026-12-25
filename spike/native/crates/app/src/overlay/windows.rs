@@ -124,6 +124,8 @@ impl Overlay {
             let Some(w) = s.widget_by_id(id) else { return };
             w.clone()
         };
+        // Switched on just now, its feature must be there to hear that its window opens.
+        self.features_settings();
         let to = Some(to).filter(|t| !t.is_null());
         self.windows.update(cx, |w, cx| w.open(&entry, to, fade_now(), window, cx));
         // Whole again, if it was its bar alone: before anyone reads the old place.
@@ -143,7 +145,12 @@ impl Overlay {
     }
     /// Its own key: over the game it opens, and shuts again.
     pub(super) fn toggle_own(&mut self, id: i64, kind: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.active && self.windows.read(cx).is_drawn(id) { return self.shut_own(id, cx) }
+        if self.active && self.windows.read(cx).is_drawn(id) {
+            self.shut_own(id, cx);
+            // The guide is looked up in the middle of a fight: its key takes you back too.
+            if kind == woke_challenges::KIND { self.leave(cx) }
+            return
+        }
         if !self.active { self.settings.borrow_mut().key_known(kind); }
         self.open_own(id, &Value::Null, window, cx);
         platform::send(Cmd::OpenOverlay);
