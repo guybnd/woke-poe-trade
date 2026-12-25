@@ -1449,7 +1449,7 @@ fn not_ours(s: &[String], what: &str) -> bool {
     if named && !ours { println!("UNPROVEN {what}: another program had the clipboard open, {by:?}") }
     named && !ours
 }
-fn is_open(t: &mut Try) -> bool { said(); t.tell("state"); said().iter().any(|l| l.contains("did state: ") && l.contains("active=true")) }
+fn is_open(t: &mut Try) -> bool { state(t).contains("active=true") }
 /// The overlay opens, and Windows leaves the front with the game.
 fn refused(t: &mut Try, other: HWND) {
     fn opened(t: &mut Try) { t.fresh(); t.tell("refuse on"); t.tell("open"); wait(500); }
@@ -1499,7 +1499,17 @@ fn on_part(all: &[String], part: &str) -> Option<(i32, i32)> {
     let at = v["areas"].as_array()?.iter().find(|a| a[0] == part)?[1].as_array()?.iter().filter_map(|n| n.as_f64()).collect::<Vec<_>>();
     (at.len() == 4).then(|| ((at[0] + at[2] / 2.) as i32, (at[1] + at[3] / 2.) as i32))
 }
-fn state(t: &mut Try) -> String { said(); t.tell("state"); said().into_iter().find(|l| l.contains("did state: ")).unwrap_or("no word from the app".into()) }
+/// Its thread may be a moment at something else, on a busy PC: a second is no hang.
+fn state(t: &mut Try) -> String {
+    said();
+    t.tell("state");
+    let from = Instant::now();
+    loop {
+        if let Some(l) = said().into_iter().find(|l| l.contains("did state: ")) { return l }
+        if from.elapsed() > Duration::from_millis(1000) { return "no word from the app".into() }
+        wait(10)
+    }
+}
 fn all_shut(s: &str) -> bool { s.contains("open=false active=false") }
 /// `opens` brings a check up, and Windows may give it the keyboard or not. Whichever it is, the player can do with it what
 /// they want, and the game has its keys. How often it had the keyboard, of how many.

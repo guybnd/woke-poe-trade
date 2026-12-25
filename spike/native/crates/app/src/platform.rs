@@ -1482,7 +1482,8 @@ fn ask_to_open(again: bool, anywhere: bool) -> Option<u32> {
     let new = again || !lock(&OPENING).waits();
     let n = lock(&OPENING).ask(again, anywhere, since_start());
     if new {
-        with(|s| { s.own_opens = false; s.opening = (since_start(), s.check_at.filter(|_| again && !anywhere)) });
+        let now = since_start();
+        with(|s| { s.own_opens = false; s.opening = (now, s.check_at.filter(|_| again && !anywhere)) });
         end_opens_timer();
         let t = unsafe { SetTimer(None, TIMER_OPENS, answers::LATE.as_millis() as u32 + 20, None) };
         with(|s| s.opens_timer = t);
