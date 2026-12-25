@@ -46,7 +46,7 @@ impl BuildsWindow {
         };
         let there = who.is_some();
         let head = match who {
-            Some((name, when, says)) => div().flex().min_w_0().items_baseline().child(div().placed("who").min_w_0().truncate().child(name)).child(small(when).id("when").flex_none().when_some(says, |d, t| d.tooltip(tip(t)))),
+            Some((name, when, says)) => div().flex().min_w_0().items_baseline().child(div().placed("who").min_w_0().truncate().child(name)).child(small(when).id("when").min_w_0().truncate().map(|mut d| { d.style().flex_shrink = Some(1000.); d }).when_some(says, |d, t| d.tooltip(tip(t)))),
             None => div().text_color(DIM).child(if s.poe2 {
                 if c.pending || !c.looked { "Looking for your character's PoB import…".into() } else if s.me.name.is_empty() { "No PoB import of a character yet.".into() } else { format!("No PoB import of {} yet.", s.me.name) }
             } else if c.pending { "Reading your character…".into() } else { "Your character hasn't been read yet.".to_string() }),
@@ -94,7 +94,7 @@ impl BuildsWindow {
             let more = all.len().saturating_sub(NAMED);
             let text = format!("{word}: {}{}", all.iter().take(NAMED).map(|n| n.name.as_str()).collect::<Vec<_>>().join(", "), if more > 0 { format!(" and {more} more") } else { String::new() });
             let looks = [(0..word.len() + 1, gpui::HighlightStyle { color: Some(FAINT.into()), ..Default::default() })];
-            div().num(XS).pt(px(4.)).text_color(c).child(gpui::StyledText::new(text).with_highlights(looks))
+            div().body(SM).pt(px(4.)).text_color(c).child(gpui::StyledText::new(text).with_highlights(looks))
         });
         out.child(div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).child(line).children(show)).children(named("Take", &d.added_names, ACCENT)).children(named("Refund", &d.removed_names, DOWN)).into_any_element()
     }
@@ -114,7 +114,7 @@ impl BuildsWindow {
         };
         let col = |id: &'static str, words: &'static str, x: Side| div().flex().flex_col().flex_none().gap(px(1.)).child(small(words)).children(x.res.into_iter().enumerate().map(|(n, (t, c, says))| div().id((id, n)).num(MD).text_color(c).child(t).when_some(says, |d, t| d.tooltip(tip(t)))))
             .children(x.attr.iter().map(|v| div().num(MD).child(v.to_string())));
-        let names = div().flex().flex_col().flex_none().gap(px(1.)).w(woke_ui::look::wide(96.)).child(small(" ")).children(RESISTS.iter().zip(INKS).map(|(r, c)| div().num(MD).text_color(gpui::rgb(c)).child(*r))).children(ATTRIBUTES.iter().map(|a| div().num(MD).text_color(DIM).child(*a)));
+        let names = div().flex().flex_col().flex_none().gap(px(1.)).w(woke_ui::look::wide(96.)).child(small(" ")).children(RESISTS.iter().zip(INKS).map(|(r, c)| div().text_color(gpui::rgb(c)).child(*r))).children(ATTRIBUTES.iter().map(|a| div().text_color(DIM).child(*a)));
         let mut out = div().placed("defences").flex().flex_col().flex_none().child(caps("Resists and attributes"))
             .child(div().flex().flex_none().gap(px(16.)).child(names).child(col("you", "You", now)).children(then.map(|x| col("build", "With the build's gear", x))))
             .child(small(if s.poe2 { "As Path of Building worked them out when each file was saved." } else { "From your gear, tree, jewels and auras, after the acts' penalty. Pantheon, flasks, charges, abyss jewels in gear and other buffs aren't counted." }).pt(px(4.)));
@@ -132,7 +132,7 @@ impl BuildsWindow {
                     out = out.child(row().child(name).child(dim(format!("needs {}", n.short.join(", "))).flex_none().text_color(DOWN)));
                 }
             }
-            Defences::Two(d) if !d.needs.is_empty() => out = out.child(caps("Can't use yet")).children(d.needs.iter().map(|(attr, need, have)| row().child(div().min_w_0().truncate().child("The build's gear and skills, with your gear now")).child(dim(format!("need {need} {attr}, you have {have}")).flex_none().text_color(DOWN)))),
+            Defences::Two(d) if !d.needs.is_empty() => out = out.child(caps("Can't use yet")).children(d.needs.iter().map(|(attr, need, have)| row().child(div().min_w_0().child("The build's gear and skills, with your gear now")).child(dim(format!("need {need} {attr}, you have {have}")).min_w_0().text_color(DOWN)))),
             _ => {}
         }
         out.into_any_element()
@@ -140,7 +140,7 @@ impl BuildsWindow {
     /// What differs, the cheapest unique first.
     fn to_buy(&mut self, s: &Shown, a: &Against, cx: &mut Context<Self>) -> Option<AnyElement> {
         if a.get.rows.is_empty() { return None }
-        let sum = (a.get.chaos > 0.).then(|| div().ml_auto().flex().items_center().gap(px(4.)).num(SM).text_color(DIM).children(a.get.at_least.then_some("from")).child(price(Some(a.get.chaos), &s.rates, s.poe2)).child("to finish"));
+        let sum = (a.get.chaos > 0.).then(|| div().ml_auto().flex().items_center().gap(px(4.)).label(MD).spaced(0.).children(a.get.at_least.then_some("from")).child(price(Some(a.get.chaos), &s.rates, s.poe2)).child("to finish"));
         let mut out = div().placed("to-buy").flex().flex_col().flex_none().child(caps_row().child("Next to buy").children(sum));
         for (i, u) in a.get.rows.iter().enumerate() { out = out.child(self.buy(i, u, s, cx)) }
         Some(out.into_any_element())
@@ -160,12 +160,12 @@ impl BuildsWindow {
     fn worn(&mut self, s: &Shown, a: &Against) -> AnyElement {
         let mut out = div().placed("worn").flex().flex_col().flex_none().child(caps("Gear"));
         if a.it.gear.is_empty() { out = out.child(dim("No gear in the build's item set.")) }
-        for (i, r) in a.it.gear.iter().enumerate() { out = out.child(self.pair(("gear", i), small(slot_label(&r.slot).to_string()).into_any_element(), &r.build, &r.worn, r.fit)) }
+        for (i, r) in a.it.gear.iter().enumerate() { out = out.child(self.pair(("gear", i), div().text_color(FAINT).child(slot_label(&r.slot).to_string()).into_any_element(), &r.build, &r.worn, r.fit)) }
         if !a.it.jewels.is_empty() { out = out.child(caps("Jewels")) }
         for (i, r) in a.it.jewels.iter().enumerate() {
             let (short, says) = if r.socket.is_empty() { if s.poe2 { ("Socket".into(), "A jewel socket".into()) } else { ("Cluster".into(), "A socket on a cluster jewel".into()) } }
                 else { let t = r.socket.strip_suffix("Jewel Socket").unwrap_or(&r.socket).trim(); (if t.is_empty() { "Socket".into() } else { t.to_string() }, r.socket.clone()) };
-            out = out.child(self.pair(("jewel", i), small(short).id("socket").truncate().tooltip(tip(says)).into_any_element(), &r.build, &r.worn, r.fit));
+            out = out.child(self.pair(("jewel", i), div().text_color(FAINT).child(short).id("socket").truncate().tooltip(tip(says)).into_any_element(), &r.build, &r.worn, r.fit));
         }
         out.into_any_element()
     }
@@ -176,7 +176,7 @@ impl BuildsWindow {
         };
         let (build, worn) = (side("build", build, "—"), side("worn", worn, "empty"));
         let (word, c) = match fit { Fit::Match => ("match", UP), Fit::Base => ("same base", UP), Fit::Differs => ("differs", DOWN), Fit::Missing => ("missing", DOWN), Fit::Extra => ("not in build", FAINT) };
-        div().placed(id).flex().flex_none().items_baseline().gap(px(6.)).py(px(1.)).min_w_0().child(div().flex_none().w(woke_ui::look::wide(88.)).child(place)).child(build).child(worn).child(div().flex().flex_none().justify_end().w(woke_ui::look::wide(72.)).num(XS).text_color(c).child(word)).into_any_element()
+        div().placed(id).flex().flex_none().items_baseline().gap(px(6.)).py(px(1.)).min_w_0().child(div().flex_none().w(woke_ui::look::wide(88.)).child(place)).child(build).child(worn).child(div().flex().flex_none().justify_end().w(woke_ui::look::wide(72.)).body(XS).text_color(c).child(word)).into_any_element()
     }
     /// Each link's gems: those you have, those you miss and those you have too many.
     fn socketed(&mut self, s: &Shown, o: &Open, a: &Against) -> AnyElement {

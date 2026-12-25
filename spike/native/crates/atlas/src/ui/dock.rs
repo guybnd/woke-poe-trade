@@ -50,7 +50,7 @@ impl Tool for AtlasIcon {
             .children(map_cost(of, &s).map(|c| row(8.).placed("per-map").justify_between().child(div().text_color(DIM).child("Per map")).child(money(c).text_color(ACCENT))))
             .children(Some(trim(&of.device)).filter(|d| !d.is_empty()).map(|d| div().placed("device").text_size(ink.px(11.5)).text_color(DIM).child(d.to_string())))
             .children(searches(&s, of.id).enumerate().map(|(i, (name, text))| row(4.).text_size(ink.px(11.5)).child(div().flex_none().max_w(ink.px(96.)).truncate().text_color(DIM).child(name)).child(div().flex_1().min_w_0().truncate().mono(ink.px(11.)).child(text))
-                .child(ink.button(("copy", i), "copy", &i.to_string()).child(outline_icon('\u{f0c5}', px(11.))))))
+                .child(ink.does(div().flex().flex_none().items_center().justify_center().size(ink.px(24.)).text_color(DIM), ("copy", i), "copy", &i.to_string()).hover(|s| s.text_color(GOLD_HI)).child(outline_icon('\u{f0c5}', px(11.))))))
             .into_any_element()
     }
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {

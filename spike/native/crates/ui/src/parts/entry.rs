@@ -3,7 +3,7 @@ use super::look::*;
 use super::On;
 use crate::text_input::{Field, FieldEvent, well};
 use crate::widgets::button;
-use gpui::{AnyElement, App, Div, Entity, Rgba, SharedString, Subscription, Window, div, prelude::*, px};
+use gpui::{App, Div, Entity, Rgba, SharedString, Subscription, Window, div, prelude::*, px};
 
 /// What a box is for. `now`: what there is.
 pub(super) struct Calls<T: 'static> {
@@ -82,7 +82,7 @@ fn one(id: &SharedString, now: &str, like: &SharedString, bad: bool, live: bool,
     well(focused).when(bad, |d| d.border_color(DOWN)).flex().items_center().h(crate::look::tall(26.)).px(px(8.)).child(div().flex_1().min_w_0().child(field))
 }
 /// Several lines: it grows with them, and scrolls past a dozen or so.
-pub fn lines_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedString>, set: On<String>, window: &mut Window, cx: &mut App) -> AnyElement {
+pub fn lines_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedString>, set: On<String>, window: &mut Window, cx: &mut App) -> Div {
     let id = id.into();
     let field = field(&id, now, &like.into(), true, true, set, window, cx);
     let focused = field.read(cx).is_focused(window);
@@ -90,7 +90,7 @@ pub fn lines_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedS
     well(focused).w_full().min_h(crate::look::tall(64.)).cursor_text().line_height(crate::look::tall(18.)).px(px(8.)).py(px(5.))
         // Under the last line too, the whole box is to click in; the window round it would take the keyboard back.
         .on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| { w.prevent_default(); let f = gpui::Focusable::focus_handle(to.read(cx), cx); if !f.is_focused(w) { w.focus(&f, cx) } })
-        .child(field).into_any_element()
+        .child(field)
 }
 /// What is at a path, in a word.
 #[derive(Clone, PartialEq, Debug)]

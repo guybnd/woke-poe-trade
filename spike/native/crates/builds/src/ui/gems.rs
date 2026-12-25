@@ -70,7 +70,7 @@ impl BuildsWindow {
         let art = item::art(&named, size, ' ');
         let d = div().placed(id).flex().items_center().gap(px(5.)).min_w_0().max_w_full().text_color(ink(&letter(name, s))).when(how.off, |d| d.opacity(0.5)).child(art)
             .child(div().min_w_0().truncate().when(how.struck, |d| d.line_through()).children(word(|| text.clone())).child(text))
-            .children(mine.map(|m| div().flex_none().num(XS).text_color(m.ink()).child(m.text())));
+            .children(mine.map(|m| div().flex_none().num(SM).text_color(m.ink()).child(m.text())));
         names(d, named, &self.at.popups, Vec::new)
     }
     /// The gems of one link under each other, joined as sockets are. PoB knows the group and no sockets, so the dots have the gems' colours.
@@ -80,7 +80,7 @@ impl BuildsWindow {
         let line = |(i, x): (usize, &&Gem)| {
             let c = colour(&letter(&x.name, s));
             let mine = if x.enabled { yours(s, &x.name, x.level, x.quality) } else { None };
-            let level = x.level.map(|l| div().ml_auto().flex().flex_none().num(XS).text_color(FAINT)
+            let level = x.level.map(|l| div().ml_auto().flex().flex_none().num(SM).text_color(FAINT)
                 .children(mine.map(|m| div().text_color(m.ink()).child(m.text())).map(|d| div().flex().child(d).child(div().px(px(3.)).child("·")))).child(format!("{l}/{}", x.quality.unwrap_or(0.))));
             div().relative().flex().items_center().gap(px(6.)).min_w_0().h(woke_ui::look::tall(20.))
                 .child(div().flex_none().size(px(8.)).rounded_full().map(|d| if on(i) { d.bg(c) } else { d.border_1().border_color(FAINT) }))
