@@ -21,7 +21,7 @@ index a126f1f70..923571ec1 100644
      /// Given the bounds of the tooltip, checks whether the tooltip should still be visible and
      /// updates its state accordingly. This is needed atop the hovered element's mouse move handler
 diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
-index 4c7b7cccd..a7a41e3a6 100644
+index 4c7b7cccd..10df2736e 100644
 --- a/spike/native/vendor/gpui/src/elements/div.rs
 +++ b/spike/native/vendor/gpui/src/elements/div.rs
 @@ -24,9 +24,10 @@ use crate::{
@@ -329,7 +329,7 @@ index 4c7b7cccd..a7a41e3a6 100644
 +                    }
 +                    TipKind::Item { .. } => e.button == MouseButton::Right || !hovered,
 +                    TipKind::Words => true,
-+                    TipKind::Help => !hovered,
++                    TipKind::Help | TipKind::Under => !hovered,
 +                },
 +                Some(ActiveTooltip::WaitingForHide { .. } | ActiveTooltip::Muted) => false,
 +            };
@@ -613,7 +613,7 @@ index 4c7b7cccd..a7a41e3a6 100644
 +        let whole = own.unwrap_or_else(|| match said.kind {
 +            TipKind::Item { .. } => crate::tips::REST,
 +            TipKind::Words => window.words_wait(cx),
-+            TipKind::Help => Duration::ZERO,
++            TipKind::Help | TipKind::Under => Duration::ZERO,
 +        });
 +        let settle = window.tips_settle(cx).filter(|_| is_item);
 +        if let Some(more) = settle.max(whole.checked_sub(waited).filter(|d| !d.is_zero())) {
@@ -621,7 +621,7 @@ index 4c7b7cccd..a7a41e3a6 100644
 +            return Some(more);
 +        }
 +        // Never beside an item's.
-+        if said.kind != TipKind::Help && !is_item && window.tips.item_up && own != Some(Duration::ZERO) {
++        if said.kind == TipKind::Words && window.tips.item_up && own != Some(Duration::ZERO) {
 +            return end(None);
 +        }
 +        show_tooltip(&active_tooltip, self, made, Said { wait: own, ..said }, None, window);
@@ -971,15 +971,15 @@ index 9fbe2397f..21cd969cb 100644
  
 diff --git a/spike/native/vendor/gpui/src/tips.rs b/spike/native/vendor/gpui/src/tips.rs
 new file mode 100644
-index 000000000..aa45c43dc
+index 000000000..a13ee33ae
 --- /dev/null
 +++ b/spike/native/vendor/gpui/src/tips.rs
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,174 @@
 +//! When a tooltip shows, when it doesn't, and where it stands: the rules of the web app's tooltips
 +//! (title-tip.ts, item-tip.ts, GameTooltip.vue and help-tip.ts there), for every window.
 +//!
-+//! Three kinds, told apart by what the tooltip's maker says with [`tooltip_is`] while it is built:
-+//! words (a button's hint), an item's own, and the card of a help mark.
++//! Four kinds, told apart by what the tooltip's maker says with [`tooltip_is`] while it is built:
++//! words (a button's hint), an item's own, the card of a help mark, and one that hangs under its thing.
 +use crate::{App, Bounds, Pixels, Point, Size, Window, point, px};
 +use gpui_scheduler::Instant;
 +use std::cell::Cell;
@@ -999,6 +999,8 @@ index 000000000..aa45c43dc
 +    },
 +    /// A help mark's card: at once, on the mark's right.
 +    Help,
++    /// A card of what it hangs under, as long as the pointer is on that: at once, from its left edge.
++    Under,
 +}
 +
 +/// Before an item's tooltip shows, and before anything is asked what it is.
@@ -1133,6 +1135,11 @@ index 000000000..aa45c43dc
 +            let x = if right + size.width <= all.width - EDGE { right } else { (of.left() - EDGE - size.width).max(EDGE) };
 +            point(x, within(of.top() - px(4.), size.height, all.height))
 +        }
++        TipKind::Under => {
++            let below = of.bottom() + px(6.);
++            let y = if below + size.height <= all.height - EDGE { below } else { (of.top() - px(6.) - size.height).max(EDGE) };
++            point(within(of.left(), size.width, all.width), y)
++        }
 +    }
 +}
 +
@@ -1143,7 +1150,7 @@ index 000000000..aa45c43dc
 +    room.min(1.).max((1. / zoom).min(1.))
 +}
 diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
-index 832bf91a6..79dfa1113 100644
+index 832bf91a6..df5e989a1 100644
 --- a/spike/native/vendor/gpui/src/window.rs
 +++ b/spike/native/vendor/gpui/src/window.rs
 @@ -54,7 +54,6 @@ use std::{
@@ -1272,7 +1279,7 @@ index 832bf91a6..79dfa1113 100644
 +        // The innermost of each sort; what needs no wait first, then an item's.
 +        requests.sort_by_key(|r| match r.tooltip.kind {
 +            _ if r.tooltip.at_once => 0,
-+            crate::TipKind::Help => 0,
++            crate::TipKind::Help | crate::TipKind::Under => 0,
 +            crate::TipKind::Item { .. } => 1,
 +            _ => 2,
 +        });
@@ -1305,7 +1312,7 @@ index 832bf91a6..79dfa1113 100644
 +            match request.tooltip.kind {
 +                crate::TipKind::Item { .. } => self.tips.item_up = true,
 +                crate::TipKind::Words => self.words_seen(cx),
-+                crate::TipKind::Help => {}
++                crate::TipKind::Help | crate::TipKind::Under => {}
 +            }
              self.tooltip_bounds = Some(TooltipBounds {
 -                id: tooltip_request.id,

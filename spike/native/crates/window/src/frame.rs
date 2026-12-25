@@ -15,7 +15,7 @@ use woke_ui::parts::reach::{typing, walk};
 use woke_ui::parts::{On, on, price};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
-use woke_ui::widgets::{item_picture, picture, shaded, tip};
+use woke_ui::widgets::{item_picture, shaded, tip};
 
 /// The title bar's height, and that bar alone.
 pub const BAR: f32 = 40.;
@@ -361,7 +361,7 @@ impl Frame {
                     .tooltip(tip(if on { "Pinned: stays open while you play. Click to unpin" } else { "Pin: stay open when you go back to the game" })).on_click(cx.listener(|f, _, _, cx| f.pin(cx)))
             }))
             .children((small || self.body.shrinks()).then(|| div().placed("small").flex().items_center().justify_center().size(px(22.)).cursor_pointer().text_color(STEEL).hover(|s| s.text_color(STEEL_LIT)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx)))))
-            .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|f, _, _, cx| f.shut(false, cx))));
+            .child(div().placed("close").cursor_pointer().child(woke_ui::parts::bits::close_coin(set)).tooltip(tip("Close")).on_click(cx.listener(|f, _, _, cx| f.shut(false, cx))));
         let (clear, measure) = measured("ends", 60., w, cx);
         let wide = spaced_width(&words, LABEL, SPACED, f32::from(LG) * gpui::text_scale(), w);
         if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. } - if self.body.pins() { 26. } else { 0. }) }

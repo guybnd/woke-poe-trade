@@ -2177,7 +2177,7 @@ impl Overlay {
                         w.defer(cx, move |_, cx| { let _ = overlay.update(cx, |this, cx| this.placed(screen, cx)); });
                     }, |_, _, _, _| ()).absolute().size_full()
                 };
-                div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(x).top(at.y).child(look::window(z, card.clone())).child(measure(size)))
+                div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(x).top(at.y).child(look::window(z, look::barred(card.clone()))).child(measure(size)))
                     .child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(lists).top(at.y).child(look::check(z, side.clone())).child(measure(side_size)))
             }
         };

@@ -266,7 +266,7 @@ impl Render for SearchBox {
         // What the side has for its words: its columns go by it.
         let room = f32::from(own_w) - 2. * INSET - woke_ui::look::wide(LIST).as_f32() - 32.;
         let set = woke_ui::look::art(self.model.poe2);
-        let list = if self.cog { self.draw_cog(w, cx) } else { self.draw_list(w, cx) };
+        let list = if self.cog { self.draw_cog(cx) } else { self.draw_list(cx) };
         let inside = div().flex().flex_col().flex_1().min_h_0().mx(px(INSET)).mb(px(INSET)).mt(px(1.)).overflow_hidden()
             .children(self.pins(cx)).child(self.find_bar(z, cx)).children(self.chips(cx))
             .child(div().flex().flex_1().min_h_0()
@@ -289,6 +289,6 @@ impl Render for SearchBox {
         let measure = canvas(move |b, _, _| cell.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full();
         use CursorStyle::{ResizeLeftRight as ACROSS, ResizeUpDown as DOWN, ResizeUpLeftDownRight as FALLS, ResizeUpRightDownLeft as RISES};
         let edges = woke_window::edges(cx.listener(|b, (by, e): &(Sides, MouseDownEvent), _, cx| { b.refocus = true; b.grab(Some(*by), e.position, cx) }), [ACROSS, DOWN, FALLS, RISES]);
-        div().absolute().left(px(at.left as f32)).top(px(at.top as f32)).occlude().child(woke_ui::look::window(zoom, body)).child(measure).children(edges).children(self.ears(s, z, cx)).into_any_element()
+        div().absolute().left(px(at.left as f32)).top(px(at.top as f32)).occlude().child(woke_ui::look::window(zoom, woke_ui::look::barred(body))).child(measure).children(edges).children(self.ears(s, z, cx)).into_any_element()
     }
 }

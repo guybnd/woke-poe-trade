@@ -1790,6 +1790,17 @@ mod shown {
         cx.simulate_mouse_up(p, MouseButton::Left, alt);
         assert!(at(cx, "kept-word-0").is_some());
         assert!(inspect::open().is_none(), "its word is open already");
+        // It is over the tooltip its word is in, which the mouse would hit there too.
+        let x = at(cx, "word-close").unwrap().center();
+        assert!(at(cx, "item-tip").is_some());
+        cx.simulate_mouse_move(x, None, alt);
+        shows(cx);
+        cx.simulate_click(x, alt);
+        assert!(at(cx, "kept-word-0").is_none(), "its X is on top");
+        cx.simulate_mouse_move(p, None, alt);
+        shows(cx);
+        cx.simulate_mouse_down(p, MouseButton::Left, alt);
+        cx.simulate_mouse_up(p, MouseButton::Left, alt);
         cx.simulate_mouse_move(OFF, None, Modifiers::none());
         let card = at(cx, "kept-word-0").expect("it stays");
         assert!(tips.update(cx, |t, cx| t.escape(card.center(), cx)));

@@ -25,3 +25,5 @@ Loot filter labels are the game's: `as_in_game` keeps "Text size" off them.
 - To see it: `LOOK_SET="woke.textScale=150 woke.uiSize=160 woke.density=compact" ./look.sh pic out.png price poe2`.
 - The mouse: `crate::cursors` names today's cursors. What is clicked has `cursor_pointer()` and gets the gold line by itself, so what can't be clicked now has `cursor_default()`.
 - A tooltip: `tip(..)` is a hint in words, `help_tip(..)` (with `tooltip_show_delay(Duration::ZERO)`) a help mark's card. One of a thing in the game goes through `kept::wrap`, or says `beside_the_mouse(ms)` as it is made. When it shows and where is never the window's own to say: `vendor/gpui/src/tips.rs`.
+- **Scroll bars.** Nothing draws its own. `look::panel` and `look::check` put the game's carved bar on all that scrolls in them; other windows wrap what they draw in `look::barred`, a menu in `look::dented` (`widgets::on_sheet` does it).
+- A slider is `parts::slider`, a dropdown `parts::choose`, a window's close coin `bits::close_coin`: today's look is in them. What marks a place on a slider keeps `slider::HANDLE / 2.` from both ends, as the handle's middle does.

@@ -19,7 +19,6 @@ use woke_ui::look::{tall, wide as wider};
 use woke_ui::parts::bits::{icon_button, keys, text_width};
 use woke_ui::parts::item::Named;
 use woke_ui::parts::look::*;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{chip, chip_button, delta};
 use woke_ui::places::Placed as _;
 use woke_ui::widgets::{button, tip, tip_acts};
@@ -93,8 +92,7 @@ impl SearchBox {
         div().relative().flex().flex_col().flex_1().min_h_0()
             .children(bar.map(|b| div().placed("side-actions").flex().flex_none().px(px(16.)).py(px(8.)).border_b_1().border_color(LINE_SOFT).child(b)))
             .child(div().relative().flex().flex_col().flex_1().min_h_0()
-                .child(div().id("side").flex().flex_col().flex_1().min_h_0().px(px(16.)).py(px(12.)).body(MD).overflow_y_scroll().track_scroll(&self.side).children(body))
-                .child(scrollbar("side-bar", &self.side, w, cx))).into_any_element()
+                .child(div().id("side").flex().flex_col().flex_1().min_h_0().px(px(16.)).py(px(12.)).body(MD).overflow_y_scroll().track_scroll(&self.side).children(body))).into_any_element()
     }
     /// An item's buttons, or a card's own.
     fn actions_bar(&self, e: &Entry, room: f32, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {

@@ -30,7 +30,7 @@ pub(crate) fn open() -> Option<Arc<Say>> { OPEN.with_borrow(|o| o.as_ref().map(|
 
 /// A word that says more, where it stands in this frame.
 pub(super) fn word(say: &Arc<Say>, at: Bounds<Pixels>, w: &Window) {
-    if !alt(w) || !at.contains(&w.mouse_position()) { return }
+    if !alt(w) || !at.contains(&w.mouse_position()) || kept::is_covered(w) { return }
     OPEN.with_borrow_mut(|o| {
         // Its card may lie over other words.
         if o.as_ref().is_some_and(|o| Arc::ptr_eq(&o.say, say) || o.card.is_some_and(|c| c.contains(&w.mouse_position()))) { return }
