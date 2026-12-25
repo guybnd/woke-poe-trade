@@ -1678,14 +1678,20 @@ fn press_fast(list: &[&[VIRTUAL_KEY]], every: u64) {
 fn fast_keys(t: &mut Try, item: &std::path::Path) {
     const OWN: &[VIRTUAL_KEY] = &[VK_SHIFT, VK_SPACE];
     const ESC: &[VIRTUAL_KEY] = &[VK_ESCAPE];
-    // Both kinds of end: a lost press leaves the other one.
-    const ALL: [(&str, bool, &[&[VIRTUAL_KEY]], bool); 5] = [
+    // How it ends doesn't show two lost presses, nor an own key lost before Escape: the app says how many of those counted.
+    const ALL: [(&str, bool, &[&[VIRTUAL_KEY]], bool); 6] = [
         ("Escape, the overlay's key, Escape", true, &[ESC, OWN, ESC], false),
         ("Escape, the overlay's key", true, &[ESC, OWN], true),
         ("the overlay's key four times", false, &[OWN, OWN, OWN, OWN], false),
         ("the overlay's key three times", false, &[OWN, OWN, OWN], true),
         ("the overlay's key, Escape", false, &[OWN, ESC], false),
+        ("the overlay's key, Escape, the overlay's key", false, &[OWN, ESC, OWN], true),
     ];
+    fn counted(t: &mut Try) -> usize {
+        said();
+        t.tell("own");
+        said().iter().find_map(|l| l.split_once("the own key counted ")?.1.split(' ').next()?.parse().ok()).unwrap_or(usize::MAX)
+    }
     // What opens by a key and goes elsewhere to come up again: see `Try::stuck_but`.
     let normal = BTreeSet::from([VK_SHIFT.0, VK_ESCAPE.0]);
     ITEM.lock().unwrap().clear();
@@ -1702,16 +1708,18 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
                     wait(300);
                 }
                 let began = t.ours() == opened;
+                let before = counted(t);
                 got();
                 said();
                 press_fast(list, every);
                 wait(500);
                 let (s, g) = (said(), got());
                 let (open, front) = (is_open(t), who());
-                let right = began && open == ends_open && if ends_open { t.ours() } else { t.playing() && !overlay_shows(t.pid) };
+                let (own, all) = (counted(t).wrapping_sub(before), list.iter().filter(|k| **k == OWN).count());
+                let right = began && own == all && open == ends_open && if ends_open { t.ours() } else { t.playing() && !overlay_shows(t.pid) };
                 if right { fine += 1 } else {
                     let told: Vec<&String> = s.iter().filter(|l| ["hotkey ", "overlay", "focus "].iter().any(|w| l.contains(w)) && !l.starts_with("overlay where")).collect();
-                    saw.push(format!("began right: {began}, open: {open}, in front {front}, game {g:?}, the app {told:?}"));
+                    saw.push(format!("began right: {began}, {own} of {all} presses of its key counted, open: {open}, in front {front}, game {g:?}, the app {told:?}"));
                 }
                 if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
             }
@@ -1729,8 +1737,19 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
     wait(400);
     let open = is_open(t);
     t.say("the overlay's key held for a second opens it, once", seen.iter().all(|s| *s) && t.ours() && open, format!("ours in front at each repeat {seen:?}, then {}", who()));
+    // The other way: it shuts at once, and the repeats don't bring it back.
+    if !t.ours() { t.fresh(); combo(OWN); wait(700); }
+    let began = t.ours();
+    keys(&[(VK_SHIFT, true), (VK_SPACE, true)]);
+    wait(500);
+    let mut seen = vec![t.playing()];
+    for _ in 0..20 { keys(&[(VK_SPACE, true)]); wait(33); seen.push(t.playing()) }
+    keys(&[(VK_SPACE, false), (VK_SHIFT, false)]);
+    wait(400);
+    let open = is_open(t);
+    t.say("held with the overlay open it shuts it, once", began && seen.iter().all(|s| *s) && t.playing() && !open, format!("open at first: {began}, the game in front at each repeat {seen:?}, then {}", who()));
     if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
-    t.stuck_but("the overlay's key held", &normal);
+    t.stuck_but("the overlay's key held", &BTreeSet::from([VK_SHIFT.0, VK_ESCAPE.0, VK_SPACE.0]));
     *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
     works_again(t, "after all that");
 }

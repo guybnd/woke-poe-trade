@@ -9,22 +9,37 @@
 /// A key held repeats within a second, whatever the keyboard's settings: one not heard of for longer was let go unheard,
 /// in a program with more rights than this one say.
 const SILENT: u32 = 1100;
+/// What hears a press, a hotkey say, has the time of the press, or a little later.
+const NEAR: u32 = 100;
 /// The key itself, whoever has the keyboard. Never told anything, all here is as if there were no such thing.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct OwnKey { down: bool, /** Nothing was done for this press yet. */ new: bool, last: u32 }
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OwnKey { down: bool, last: u32, /** When it went down. */ since: u32, /** The presses nothing was done for yet. */ presses: Vec<u32> }
 impl OwnKey {
-    pub const fn new() -> OwnKey { OwnKey { down: false, new: false, last: 0 } }
     /// The player's key, never one this app sent. `at`: in Windows' ticks, as everywhere here.
     pub fn told(&mut self, down: bool, at: u32) {
-        self.new |= down && !self.is_down(at);
+        if down && !self.is_down(at) {
+            // Without what is held beside it this is any key: most of them mean nothing here.
+            self.presses.retain(|p| at.wrapping_sub(*p) < 1000);
+            self.presses.push(at);
+            self.since = at;
+        }
         (self.down, self.last) = (down, at);
     }
     fn is_down(&self, at: u32) -> bool { self.down && at.wrapping_sub(self.last) as i32 <= SILENT as i32 }
-    /// Something heard it. Whether it counts, once for each press. `repeats`: what else is known says it's one still held.
-    pub fn acts(&mut self, repeats: bool, at: u32) -> bool { std::mem::take(&mut self.new) || !self.is_down(at) && !repeats }
+    /// Something heard it, pressed at `at`. Whether it counts, once for each press: what heard an earlier one may be
+    /// slower than what heard this. `repeats`: what else is known says it's one still held.
+    pub fn acts(&mut self, repeats: bool, at: u32) -> bool {
+        match self.presses.iter().rposition(|p| at.wrapping_sub(*p) <= NEAR) {
+            Some(i) => { self.presses.remove(i); true }
+            None => !self.is_down(at) && !repeats,
+        }
+    }
     /// Still held since the press that counted, as far as was told.
-    pub fn held(&self) -> bool { self.down && !self.new }
+    pub fn held(&self) -> bool { self.down && !self.presses.contains(&self.since) }
 }
+
+/// Said at `at`, for what was so before the overlay's key opened it with a press at `press`: that press is the newer word.
+pub fn outdated(at: u32, press: u32) -> bool { (1..5000).contains(&press.wrapping_sub(at)) }
 
 /// Escape was the game's, though the overlay's key had been pressed before it: the overlay wasn't in front yet.
 /// Both in Windows' ticks, which come every 16 ms: with the same one it's the game's too, as shutting twice does no harm.
@@ -35,7 +50,7 @@ mod tests {
     use super::*;
     #[test]
     fn every_quick_press_counts_and_a_held_key_once() {
-        let mut k = OwnKey::new();
+        let mut k = OwnKey::default();
         // Pressed and let go again and again: whatever the hotkey's own guard or the window says.
         for (n, repeats) in [false, true, true, true].into_iter().enumerate() {
             let at = 1000 + n as u32 * 20;
@@ -57,16 +72,30 @@ mod tests {
         assert!(!k.held() && k.acts(true, 6120), "let go and pressed anew");
     }
     #[test]
-    fn a_press_heard_behind_the_next_one_counts_once() {
-        let mut k = OwnKey::new();
-        // Two presses were over before anything was done for them, and then came one message for both.
-        for (n, down) in [true, false, true, false].into_iter().enumerate() { k.told(down, 1000 + n as u32 * 10) }
-        assert!(k.acts(true, 1040));
-        assert!(!k.acts(true, 1040), "a repeat, as nothing new was pressed");
+    fn a_press_heard_late_leaves_the_next_one_alone() {
+        // The overlay's thread was busy, and the keyboard is two presses on.
+        let two = || { let mut k = OwnKey::default(); for (down, at) in [(true, 1000), (false, 1010), (true, 1020)] { k.told(down, at) } k };
+        let mut k = two();
+        assert!(k.acts(false, 1000) && !k.held(), "nothing was done for the second one yet");
+        assert!(k.acts(false, 1020) && k.held());
+        assert!(!k.acts(true, 1500), "a repeat");
+        // The second one as a hotkey, sooner than the first.
+        let mut k = two();
+        assert!(k.acts(false, 1025) && k.held() && k.acts(true, 1000));
+        assert!(!k.acts(true, 1500));
+        // Typed long before, with nothing held beside it.
+        let mut k = OwnKey::default();
+        k.told(true, 1000);
+        assert!(!k.acts(true, 1400));
+    }
+    #[test]
+    fn what_was_said_before_a_press_doesnt_undo_it() {
+        assert!(outdated(1000, 1016) && !outdated(1016, 1016) && !outdated(1040, 1016));
+        assert!(!outdated(1000, 9000), "no clock to go by");
     }
     #[test]
     fn without_the_keyboards_word_it_is_as_before() {
-        let mut k = OwnKey::new();
+        let mut k = OwnKey::default();
         assert!(k.acts(false, 1000) && !k.acts(true, 1000) && !k.held());
         // It went down here and up where nobody told: the key isn't dead for that.
         k.told(true, 2000);
