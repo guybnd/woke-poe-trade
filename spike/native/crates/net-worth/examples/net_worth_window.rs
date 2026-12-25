@@ -359,7 +359,19 @@ fn icon(out: &std::path::Path, game: Game, p: &mut Play) {
     p.until("the card's numbers", |s| s.open);
     p.r.shot("card");
     let _ = out;
-    if poe2 { return }
+    if poe2 {
+        let was = p.app.sync.lock().unwrap().clone();
+        let mut said = was.clone();
+        said["tabChoice"] = Value::Null;
+        *p.app.sync.lock().unwrap() = said.clone();
+        p.all.told("poe2-stash", &said);
+        p.until("it asks which", |s| s.needs_pick);
+        p.r.shot("card-pick");
+        *p.app.sync.lock().unwrap() = was.clone();
+        p.all.told("poe2-stash", &was);
+        p.until("it counts again", |s| !s.needs_pick);
+        return
+    }
     p.mouse_on(&d, &[Spot::Card("net-worth")]);
     p.r.click("card-stop");
     p.r.shot("card-stop");

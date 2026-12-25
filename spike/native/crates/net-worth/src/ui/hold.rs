@@ -235,14 +235,14 @@ fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Contex
         .children(rate).children(sold).children(faustus).children(run).children((line.is_some() || numbers.is_some()).then(|| div().flex_1())).children(line).children(numbers).children(toggle)
 }
 
-struct Label { id: String, name: String, count: String, ink: Option<gpui::Rgba>, says: String }
+struct Label { id: String, name: String, /** None: its items can't be read. */ chaos: Option<f64>, ink: Option<gpui::Rgba>, says: String }
 fn labels(ui: &Ui, worth: &Worth) -> Vec<Label> {
     let s = &ui.s;
     s.stash.iter().flat_map(|x| x.tabs.iter().zip(&worth.tabs)).map(|(t, chaos)| {
-        let of = |count: String, says: String| Label { id: t.id.clone(), name: t.name.clone(), count, ink: t.colour.as_deref().and_then(colour), says };
-        if tabs::unreadable(&t.kind) { return of("not readable".into(), "pathofexile.com sends none of this tab's items".into()) }
+        let of = |chaos: Option<f64>, says: String| Label { id: t.id.clone(), name: t.name.clone(), chaos, ink: t.colour.as_deref().and_then(colour), says };
+        if tabs::unreadable(&t.kind) { return of(None, "pathofexile.com sends none of this tab's items".into()) }
         let by = s.ledger.tab_chaos.prev.get(&t.id).map(|p| chaos - p).filter(|c| ui.money.of(*c).abs() >= 0.05);
-        of(ui.amount(*chaos), format!("{}: {} ({}){}", t.name, ui.amount(*chaos), ui.money.raw(*chaos), by.map_or(String::new(), |c| format!(" · {} since the read before", ui.said(c)))))
+        of(Some(*chaos), format!("{}: {} ({}){}", t.name, ui.amount(*chaos), ui.money.raw(*chaos), by.map_or(String::new(), |c| format!(" · {} since the read before", ui.said(c)))))
     }).collect()
 }
 /// One line with your tabs in it. When they don't fit it fades out, and opens to all of them.
@@ -251,7 +251,7 @@ fn tab_line(v: &NetWorthWindow, ui: &Ui, worth: &Worth, w: &mut Window, cx: &mut
     let count = all.len();
     let one = |l: &Label| {
         let (id, lit) = (l.id.clone(), picked.contains(&l.id));
-        tab_label(SharedString::from(format!("tab {}", l.id)), l.name.clone(), l.count.clone(), l.ink, lit, false).tooltip(tip(l.says.clone())).on_click(ui.click(move |v, _, _| {
+        tab_label(SharedString::from(format!("tab {}", l.id)), l.name.clone(), l.chaos.map_or_else(|| div().child("not readable"), |c| ui.sum(c, 11.)), l.ink, lit, false).tooltip(tip(l.says.clone())).on_click(ui.click(move |v, _, _| {
             let t = &mut v.hold.picks.tabs;
             if t.contains(&id) { t.retain(|x| *x != id) } else { t.push(id.clone()) }
             v.hold.list.table.top();

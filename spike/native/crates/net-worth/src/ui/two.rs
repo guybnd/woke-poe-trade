@@ -36,6 +36,7 @@ use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::{button, tip};
 
 const SELL_RULE: &str = "held 1 div or more, down today and over the week on poe.ninja";
+pub const TODAY: &str = "Items gained and lost since the last sync before today";
 /// How high the line is.
 const HIGH: f32 = 96.;
 
@@ -72,7 +73,7 @@ fn told(ui: &Ui, rows: &Arc<Rows>, items: &Arc<Away<Held>>, read_at: Option<i64>
 }
 /// "+0.42": under one of the unit it takes a digit more than PoE 1's.
 fn signed(ui: &Ui, chaos: f64) -> String { words::signed_by(ui.money.of(chaos), |x| if x >= 100. { format_amount(x) } else { woke_net::js::to_fixed(x, if x >= 1. { 1 } else { 2 }) }) }
-fn change(ui: &Ui, chaos: f64, size: f32) -> Div { ui.with_coin(signed(ui, chaos), size).text_color(tone(Some(chaos))) }
+pub fn change(ui: &Ui, chaos: f64, size: f32) -> Div { ui.with_coin(signed(ui, chaos), size).text_color(tone(Some(chaos))) }
 fn count(n: usize, one: &str, more: &str) -> String { words::many(n, one, more) }
 
 /// A line beside the list, with the item's own tooltip and menu.
@@ -127,7 +128,7 @@ fn summary(ui: &Ui, t: &Told, total: Option<f64>) -> Div {
     let globe = || icon('\u{f0ac}', px(10.)).text_color(UP);
     div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).num(SM)
         .child(div().placed("total").num(px(20.)).map(|d| match total { Some(c) => d.child(ui.sum(c, 18.)).tooltip(tip(ui.money.raw(c))), None => d.child("—") }))
-        .children(t.today.map(|c| div().placed("today").flex().items_center().gap(px(4.)).text_color(tone(Some(c))).child(change(ui, c, 13.)).child("today").tooltip(tip("Items gained and lost since the last sync before today"))))
+        .children(t.today.map(|c| div().placed("today").flex().items_center().gap(px(4.)).text_color(tone(Some(c))).child(change(ui, c, 13.)).child("today").tooltip(tip(TODAY))))
         .children(s.hours.each[i].per_hour.map(|p| div().placed("rate").flex().items_center().child(change(ui, p, 13.)).child(div().text_color(tone(Some(p))).child("/h\u{a0}")).child(div().text_color(DIM).child(rates::WINDOWS[i]))))
         .children((sold.count > 0).then(|| link("sold-today", GOLD).child("Sold").child(ui.sum(sold.chaos, 13.)).child("today").tooltip(tip(format!("{} today. Click for the Sales view", count(sold.count, "sale", "sales")))).on_click(ui.tells(|| View::Sales.save(true)))))
         .children((t.priced.0 > 0).then(|| link("priced", GOLD).child(globe()).map(|d| if t.priced.1 > 0. { d.child("Priced").child(ui.sum(t.priced.1, 13.)) } else { d.child(format!("{} priced", t.priced.0)) })
@@ -136,6 +137,12 @@ fn summary(ui: &Ui, t: &Told, total: Option<f64>) -> Div {
 }
 /// Today's sales, without those you left out.
 pub fn sold_today(ui: &Ui) -> sale::Totals { sale::Totals::of(ui.s.sales.list.iter().filter(|x| !ui.s.out.sale.contains(&x.id) && sale::Range::Today.keeps(x.at, ui.now)), &ui.s.rates) }
+
+/// What "Per hour" stands for.
+pub fn rate_says(ui: &Ui, i: usize) -> String {
+    let h = &ui.s.hours;
+    format!("{}\nPoE 2 reads your stash at each sync (at most hourly), so the rate moves when a sync lands.", rates::tip(i, &h.each[i], h.from_log, h.time, |c| ui.amount(c)))
+}
 
 // ---- the line, and what you make an hour ----
 
@@ -155,15 +162,15 @@ fn halves(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorth
     let left = block().child(div().flex().items_center().justify_between().gap(px(8.)).child(caps("Stash")).child(div().num(XS).text_color(DIM).child(count(series.len(), "sync", "syncs")))).child(line);
 
     let i = rate_window(s);
-    let (h, r) = (&s.hours, &s.hours.each[i]);
+    let r = &s.hours.each[i];
     let f = ui.clone();
     let head = div().flex().flex_wrap().items_center().justify_between().gap(px(8.)).child(caps("Per hour"))
         .child(segmented("rate-window", i, &[(0, "1h", None, FG), (1, "2h", None, FG), (2, "3h", None, FG), (3, "today", None, FG)], woke_ui::parts::on(move |i: usize, _: &mut Window, _: &mut App| f.set("rateWindow", rates::WINDOWS[i]))));
     let big = match r.per_hour { Some(p) => div().flex().items_center().text_color(tone(Some(p))).child(change(ui, p, 16.)).child("/h"), None => div().child(if r.hub_only { "No maps" } else { "—" }) };
-    let says = format!("{}\nPoE 2 reads your stash at each sync (at most hourly), so the rate moves when a sync lands.", rates::tip(i, r, h.from_log, h.time, |c| ui.amount(c)));
+    let says = rate_says(ui, i);
     let tiles = div().flex().gap(px(12.)).child(div().placed("rate-big").flex().flex_col().gap(px(1.)).flex_none().child(caps("Per hour")).child(div().num(px(18.)).child(big)).tooltip(tip(says)))
         .child(div().flex_1().min_w_0().child(number("Maps", r.maps.to_string())))
-        .child(div().flex_1().min_w_0().child(number("Stash", div().text_color(tone(Some(r.chaos))).child(signed(ui, r.chaos))).tooltip(tip("Items gained and lost in this window, from sync to sync"))))
+        .child(div().flex_1().min_w_0().child(number("Stash", change(ui, r.chaos, 13.)).tooltip(tip("Items gained and lost in this window, from sync to sync"))))
         .child(div().flex_1().min_w_0().child(number("Played", span(r.rate_ms))));
     let moved = Some(s.moved[i]).filter(|m| ui.money.of(*m).abs() >= 0.01).map(|m| div().placed("price-moves").flex().items_center().justify_between().gap(px(8.)).num(SM).text_color(DIM).child("Price moves").child(change(ui, m, 13.))
         .tooltip(tip(format!("Price changes on items you already had{}. Not part of Per hour, Today or Since last sync", if ui.money.divine.is_some() { ", against divines" } else { "" }))));
@@ -175,6 +182,17 @@ fn halves(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorth
 
 // ---- what changed, sold and moved ----
 
+fn change_line(ui: &Ui, rows: &Rows, items: &[Held], c: &poe2::Change) -> AnyElement {
+    let l = &rows.lines[c.line];
+    let value = if c.chaos == 0. { div().child("—") } else { change(ui, c.chaos, 12.) };
+    small_line(ui, format!("change {}", l.key), known(items, rows, c.line), &l.icon, ink_of(l.frame), format!("{}{} {}", if c.count > 0. { '+' } else { '−' }, format_amount(c.count.abs()), l.name), value)
+}
+/// The first of what came and went with the last sync, for the icon's card.
+pub fn changed(ui: &Ui, most: usize) -> Vec<AnyElement> {
+    let (Some(a), Some(sync)) = (&ui.s.against, &ui.s.sync) else { return vec![] };
+    a.since.iter().flat_map(|x| x.changes.iter().take(most)).map(|c| change_line(ui, &a.rows, &sync.items, c)).collect()
+}
+pub fn last_sold(ui: &Ui, most: usize) -> Vec<AnyElement> { ui.s.sales.list.iter().take(most).map(|x| small_line(ui, format!("sold {}", x.id), Known::of(x, true), &x.icon, ink_of(x.frame), x.label(), div().text_color(GOLD).child(window_price(&super::up::set_text(&x.price, true), 12., true)))).collect() }
 fn columns(v: &NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>) -> Div {
     let (s, rows) = (&ui.s, &t.rows);
     let head = |name: &'static str, right: Option<AnyElement>| div().flex().items_center().justify_between().gap(px(8.)).mb(px(4.)).child(caps(name)).children(right);
@@ -182,17 +200,13 @@ fn columns(v: &NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>) -> Di
 
     let mut came = vec![head("Since last sync", t.since.as_ref().and_then(|x| x.chaos).map(|c| div().placed("since-total").num(SM).child(change(ui, c, 13.)).into_any_element())).into_any_element()];
     let changes = t.since.as_ref().map_or(&[][..], |x| &x.changes);
-    for c in changes.iter().take(8) {
-        let l = &rows.lines[c.line];
-        let value = div().text_color(tone(Some(c.chaos))).child(if c.chaos == 0. { "—".into() } else { signed(ui, c.chaos) });
-        came.push(small_line(ui, format!("change {}", l.key), known(items, rows, c.line), &l.icon, ink_of(l.frame), format!("{}{} {}", if c.count > 0. { '+' } else { '−' }, format_amount(c.count.abs()), l.name), value));
-    }
+    came.extend(changes.iter().take(8).map(|c| change_line(ui, rows, items, c)));
     if changes.is_empty() { came.push(dim(if t.since.is_some() { "Nothing changed." } else if s.points.len() > 1 { "Shows once two syncs in a row cover the same items." } else { "Shows from the second sync on." })) }
 
     let mut middle = vec![];
     if !s.sales.list.is_empty() {
         middle.push(head("Sold", Some(div().num(XS).text_color(DIM).child(s.sales.list.len().to_string()).into_any_element())).into_any_element());
-        middle.extend(s.sales.list.iter().take(4).map(|x| small_line(ui, format!("sold {}", x.id), Known::of(x, true), &x.icon, ink_of(x.frame), x.label(), div().text_color(GOLD).child(window_price(&super::up::set_text(&x.price, true), 12., true)))));
+        middle.extend(last_sold(ui, 4));
         middle.push(div().flex().mb(px(8.)).child(div().placed("all-sales").mt(px(2.)).pl(px(22.)).num(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(GOLD)).child("All sales ›").on_click(ui.tells(|| View::Sales.save(true)))).into_any_element());
     }
     middle.push(head("Where it is", None).into_any_element());
@@ -204,7 +218,7 @@ fn columns(v: &NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>) -> Di
     if rows.kinds.is_empty() { middle.push(dim("Nothing with a poe.ninja price yet.")) }
 
     let mut moves = vec![head("Price moves today", None).into_any_element()];
-    moves.extend(t.moves.iter().map(|m| { let l = &rows.lines[m.at]; small_line(ui, format!("move {}", l.key), known(items, rows, m.at), &l.icon, FG, l.name.to_string(), div().text_color(tone(Some(m.change))).child(format!("{} ({})", words::percent(Some(m.change)), signed(ui, m.chaos)))) }));
+    moves.extend(t.moves.iter().map(|m| { let l = &rows.lines[m.at]; small_line(ui, format!("move {}", l.key), known(items, rows, m.at), &l.icon, FG, l.name.to_string(), div().flex().items_center().gap(px(6.)).text_color(tone(Some(m.change))).child(words::percent(Some(m.change))).child(change(ui, m.chaos, 12.))) }));
     if t.moves.is_empty() { moves.push(dim("No big moves today.")) }
 
     let col = |n: f32, first: bool, inside: Vec<AnyElement>| { let mut d = div(); d.style().flex_grow = Some(n); d.flex_basis(px(0.)).min_w_0().flex().flex_col().gap(px(2.)).px(px(PAD)).py(px(8.)).when(!first, |d| d.border_l_1().border_color(LINE)).children(inside) };
@@ -222,7 +236,7 @@ fn tab_line(v: &mut NetWorthWindow, ui: &Ui, t: &Told) -> Div {
         .children(t.rows.tabs_by_worth().into_iter().map(|i| {
             let x = &t.rows.tabs[i];
             let name = x.name.clone();
-            tab_label(SharedString::from(format!("tab {name}")), name.clone(), x.count.to_string(), None, picked.contains(&name), true).tooltip(tip(format!("{name}: public · {} {}", ui.money.text(x.chaos), match ui.money.unit() { "d" => "div", "ex" => "ex", _ => "chaos" })))
+            tab_label(SharedString::from(format!("tab {name}")), name.clone(), ui.sum(x.chaos, 11.), None, picked.contains(&name), true).tooltip(tip(format!("{name}: public · {} · {}", count(x.count, "item", "items"), ui.money.raw(x.chaos))))
                 .on_click(ui.click(move |v, _, _| { let t = &mut v.hold.picks.tabs; if t.contains(&name) { t.retain(|x| *x != name) } else { t.push(name.clone()) } v.hold.list.table.top() }))
         }))
         .children(match &picked[..] { [one] => leave_out(ui, one), _ => None })

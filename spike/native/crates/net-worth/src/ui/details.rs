@@ -255,7 +255,7 @@ fn hour_part(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Cont
             number("Hideout", span(r.times.hub)).tooltip(tip(x.tip)),
             number("Sold", if sold.chaos != 0. { sum(sold.chaos) } else { div().child(ui.with_coin("0", 13.)) }).tooltip(tip(format!("{} in the window, counted when they sold. Their currency reaches the stash when you collect it", words::many(sold.count, "sale", "sales")))),
             number("Stash in hideout", x.chaos.map_or_else(|| div().child("—"), sum)).tooltip(tip(x.stash_tip)),
-            number("Net", sum(r.chaos)).children(moved.filter(|m| ui.money.of(*m).abs() >= 0.05).map(|m| div().num(XS).text_color(DIM).truncate().child(format!("incl. {} inflation", ui.said(m))))).tooltip(tip(words::net_tip(r, moved, sold.chaos, |c| ui.said(c)))),
+            number("Net", sum(r.chaos)).children(moved.filter(|m| ui.money.of(*m).abs() >= 0.05).map(|m| div().num(XS).text_color(DIM).truncate().flex().items_center().gap(px(3.)).child("incl.").child(ui.change(m, 11.)).child("inflation"))).tooltip(tip(words::net_tip(r, moved, sold.chaos, |c| ui.said(c)))),
         ]).pt(px(8.)).border_t_1().border_dashed().border_color(LINE)
     });
     let moved = s.basket.as_ref().map(|b| {
@@ -343,7 +343,7 @@ fn changes_col(v: &NetWorthWindow, ui: &Ui, n: &Now, tonight: Option<&Session>, 
         for i in &g.sales { rows.push(sale_line(ui, SaleLine { id: format!("feed {} {i}", g.group.key).into(), at: *i, sale: &s.sales.list[*i], lead: "Sold ", beside: None, end: None }, w, cx)) }
         for c in g.lines.iter().take(5) { rows.push(change_line(ui, &n.known, &g.group.key, c, edit.as_ref(), w, cx)) }
         if g.lines.len() > 5 { rows.push(div().num(XS).text_color(DIM).child(format!("+{} more", g.lines.len() - 5)).into_any_element()) }
-        for r in spends { let (at, mark) = (r.at, r.mark); rows.push(div().flex().items_center().justify_between().gap(px(6.)).num(XS).text_color(DIM).child(div().id(("spend-says", at as usize)).min_w_0().truncate().child(r.text).tooltip(tip("Purchases count 0 toward profit per hour or in Sessions"))).child(small_link(("spend", at as usize), r.label).text_color(ACCENT).on_click(ui.tells(move || Do::Spend { at, mark, chaos: None }))).into_any_element()) }
+        for r in spends { let (at, mark) = (r.at, r.mark); rows.push(div().flex().items_center().justify_between().gap(px(6.)).num(XS).text_color(DIM).child(div().id(("spend-says", at as usize)).flex().items_center().gap(px(3.)).min_w_0().overflow_hidden().whitespace_nowrap().child(div().min_w_0().truncate().child(r.text)).children(r.not.map(|c| div().flex().flex_none().gap(px(3.)).child(ui.sum(c, 11.)).child("not counted"))).tooltip(tip("Purchases count 0 toward profit per hour or in Sessions"))).child(small_link(("spend", at as usize), r.label).text_color(ACCENT).on_click(ui.tells(move || Do::Spend { at, mark, chaos: None }))).into_any_element()) }
     }
     if groups.len() > most { rows.push(small_link("older", format!("Show older ({})", groups.len() - most)).mt(px(4.)).on_click(ui.click(|v, _, _| v.hold.more.more += GROUPS)).into_any_element()) }
     out.push(div().id("changes-list").flex().flex_col().gap(px(1.)).pr(px(2.)).when(!fixed, |d| d.max_h(px(320.)).overflow_y_scroll()).children(rows).into_any_element());
@@ -358,7 +358,7 @@ pub fn change_line(ui: &Ui, known: &Known, group: &str, c: &Change, edit: Option
     let value = ui.with_coin(format!("{}{}", if up { '+' } else { '−' }, ui.money.text(chaos)), 13.).when(!out, |d| d.text_color(if up { UP } else { DOWN }));
     hold_line(ui, Held { id: format!("{group} {}{}", if up { '+' } else { '-' }, c.key).into(), key: &c.key, icon: &c.icon, name: &c.name, text, held: known.line(&c.key), like: known.called(&c.name), prefs: &ui.s.prefs, title: ui.money.raw(chaos) }, value, edit, w, cx)
 }
-struct SpendRow { at: i64, text: String, spent: bool, label: &'static str, mark: Option<&'static str> }
+struct SpendRow { at: i64, text: String, /** Of a purchase: what isn't counted. */ not: Option<f64>, spent: bool, label: &'static str, mark: Option<&'static str> }
 /// The reads of a group that are purchases, cancel one or lost currency, each
 /// with its switch. A loss without a divine of currency in it has none here:
 /// maps eat scarabs at every read. The line offers them all.
@@ -370,8 +370,9 @@ fn spend_rows(ui: &Ui, g: &Group, shares: &HashMap<i64, (usize, Share)>) -> Vec<
         let (label, mark) = ledger::mark_action(x, r.back)?;
         if x.mark.is_none() && x.auto.is_none() && r.back == 0. && x.cash_chaos.is_none_or(|c| c > -small) { return None }
         let when = if g.reads.len() > 1 { format!("{}: ", ledger::clock(*at)) } else { String::new() };
-        let what = if r.spent > 0. { format!("Purchase, {} not counted", ui.amount(r.spent)) } else if r.back != 0. { format!("Back from a purchase, {} not counted", ui.amount(r.back)) } else if x.net_chaos < 0. { "Counted as a loss".into() } else { "Counted as profit".into() };
-        Some(SpendRow { at: *at, text: format!("{when}{what}"), spent: r.spent > 0., label, mark })
+        let what = if r.spent > 0. { "Purchase,".into() } else if r.back != 0. { "Back from a purchase,".into() } else if x.net_chaos < 0. { "Counted as a loss".into() } else { "Counted as profit".to_string() };
+        let not = if r.spent > 0. { Some(r.spent) } else { Some(r.back).filter(|b| *b != 0.) };
+        Some(SpendRow { at: *at, text: format!("{when}{what}"), not, spent: r.spent > 0., label, mark })
     }).collect()
 }
 
@@ -416,8 +417,7 @@ pub fn move_line(ui: &Ui, m: &ledger::Move, l: &crate::value::Line, edit: Option
 }
 /// One kind and what it holds, as a bar: a click shows only that.
 pub fn kind_row(ui: &Ui, id: &'static str, picture: &str, name: impl Into<SharedString>, chaos: f64, share: f64, lit: bool) -> Stateful<Div> {
-    // The narrower one of PoE 2 has no coins.
-    let (name_wide, sum) = if ui.poe2 { (96., div().w(px(44.)).child(ui.money.text(chaos))) } else { (118., div().w(px(62.)).child(ui.sum(chaos, 13.))) };
+    let (name_wide, sum) = if ui.poe2 { (96., div().w(px(56.)).child(ui.sum(chaos, 12.))) } else { (118., div().w(px(62.)).child(ui.sum(chaos, 13.))) };
     div().placed(id).relative().flex().flex_none().items_center().gap(px(6.)).px(px(4.)).py(px(2.)).num(SM).cursor_pointer().reach().hover(|s| s.bg(PANEL_2)).when(lit, |d| d.bg(PANEL_3).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(GOLD)))
         .child(div().flex().flex_none().items_center().gap(px(6.)).w(px(name_wide)).overflow_hidden().whitespace_nowrap().child(art(picture, 16.)).child(name.into()))
         .child(div().flex_1().min_w_0().child(div().h(px(8.)).min_w(px(2.)).w(relative(share.clamp(0., 1.) as f32)).bg(linear_gradient(90., linear_color_stop(Rgba { a: 0.5, ..GOLD }, 0.), linear_color_stop(GOLD, 1.)))))
