@@ -48,7 +48,10 @@ export default ({ game, how, say, where, gets }) => {
     const row = (i, said) => { const at = [X, Y + 120 + i * 30, W, 28]; put(`row-${i}`, at, said); return at }
     if (opened === MARKET) {
       ['Prices', 'Map', 'Watchlist'].forEach((t, i) => put(`tab-${t}`, [X + 10 + i * 100, Y + 40, 90, 24]))
-      if (tab === 'Prices') { put('filter', [X + 10, Y + 70, 300, 20]); put('sort-name', [X + 10, Y + 95, 60, 20]); shelf().forEach((r, i) => row(i, [r[0], ...(how === 'no-price' ? [] : [`${r[1]} c`])])) }
+      if (tab === 'Prices') { put('filter', [X + 10, Y + 70, 300, 20]); put('sort-name', [X + 10, Y + 95, 60, 20]); shelf().forEach((r, i) => row(i, [r[0], ...(how === 'no-price' ? [] : [`${r[1]} c`])]))
+        // The next is cut off at the list's end: only its price can be read.
+        if (shelf().length > 2) put(`row-${shelf().length}`, [X, Y + 120 + shelf().length * 30, W, 9], ['1925 c'])
+      }
       if (tab === 'Map') for (let i = 0; i < 6; i++) put(`tile-${i}`, [X + i * 100, Y + 100, 90, 90])
       if (tab === 'Watchlist') {
         list().watchlist.forEach((w, i) => { const at = row(i, [w.name, ...alerts(w)]); put('star', [X + 5, at[1] + 4, 20, 20]); put('alerts', [X + 450, at[1] + 4, 100, 20]) })
