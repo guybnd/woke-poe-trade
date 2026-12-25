@@ -322,6 +322,6 @@ fn what_waited_beside_an_old_file_does_not_cover_it() {
         a.edit(|v| v["fontSize"] = 29.into());
         assert_eq!(a.last_try(Duration::from_secs(5)), woke_setup::End::Saved);
         assert_eq!(files::parse(&f.get("config.json").unwrap()).unwrap()["fontSize"], 29);
-        assert!(f.all().iter().any(|(k, t)| k.starts_with("config.before-upgrade") && *t == was), "{held}: {:?}", f.all().keys());
+        assert!(f.all().iter().any(|(k, t)| k.starts_with("config.before-upgrade") && *t == was), "{held}: {:?}", f.all().iter().map(|(k, t)| (k.clone(), t.chars().take(40).collect::<String>())).collect::<Vec<_>>());
     }
 }

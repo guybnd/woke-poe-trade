@@ -927,6 +927,7 @@ impl Overlay {
             Word::LogOpened => self.read_back(cx),
             Word::Zones(lines) => { self.moved = true; self.zones(&lines, cx); self.play.icons.update(cx, |p, cx| p.log(&lines, cx)) }
             Word::Scan(said) => self.marks_heard(&said, cx),
+            Word::Signed(is) => self.signed(is, cx),
             Word::Character(status) => self.loot_character(&status, cx),
             Word::MapMods(c) => self.keep_maps(&c.0, &c.1, cx),
             Word::Over(what) => self.marks_told(&what, cx),

@@ -68,6 +68,8 @@ pub enum Word {
     Scan(Value),
     /// The last read of your character from pathofexile.com, and how it went.
     Character(Value),
+    /// Signed in to pathofexile.com, or no longer, or the reader that asks for it was switched.
+    Signed(bool),
     /// What a browser tab asks of the overlay.
     Page(Said),
     /// Picked at the icon: today's page in a browser tab, or a link to it for another device.
@@ -234,6 +236,7 @@ impl woke_background::Events for Events {
         }
         if name == "MAIN->CLIENT::game-log-opened" { let _ = self.tell.unbounded_send(Word::LogOpened); }
         if name == "MAIN->CLIENT::woke-event" && let Some(topic) = payload["topic"].as_str() { self.features.told(topic, &payload["data"]) }
+        if payload["topic"] == "personal" { let d = &payload["data"]; let _ = self.tell.unbounded_send(Word::Signed(d["on"] != false && d["signedIn"] == true)); }
         if payload["topic"] == "character-sync" { let _ = self.tell.unbounded_send(Word::Character(payload["data"].clone())); }
         self.mouths.say(&woke_pages::event(name, payload))
     }
