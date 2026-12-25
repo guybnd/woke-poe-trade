@@ -9,6 +9,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, player } from '../player.mjs'
 import { Picture } from '../png.mjs'
 import { sleep } from '../session.mjs'
+import craftWindows, { CRAFT, GEMS } from './craft-windows.mjs'
 import marketWindows, { DECKS, DUST, FLIPS, MARKET } from './market-windows.mjs'
 import { ITEMS, config } from './settings-page.mjs'
 import { undoRemoved, wants } from './windows.mjs'
@@ -16,7 +17,7 @@ import { undoRemoved, wants } from './windows.mjs'
 const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
 
-/** The page's tools of each game (Boss runs is in boss-runs.mjs, Market and the small price tools in market-windows.mjs), with the name All tools has them under and something that is only there with its contents drawn. */
+/** The page's tools of each game (Boss runs is in boss-runs.mjs, Market and the small price tools in market-windows.mjs, Craft and Lab gems in craft-windows.mjs), with the name All tools has them under and something that is only there with its contents drawn. */
 export const TOOLS = [
   ['woke-session-analytics', 'sessions', '[role="tab"]'],
   ['woke-map-mods', 'map mods', '[data-map-rate]'],
@@ -26,7 +27,6 @@ export const TOOLS = [
   ['woke-trade-searches', 'trade searches', '[data-row]'],
   ['woke-trade', 'trades', '[role="tab"]'],
   ['woke-megalo', 'jewel searcher', 'button'],
-  ['woke-craft', 'craft', '[data-craft-scratch]'],
   ['woke-regex-library', 'regex library', '[data-row]'],
   ['woke-runeshape-scan', 'expedition solver', 'button', 2],
   ['woke-soul-cores', 'soul cores', '[data-soul-core]', 1],
@@ -35,7 +35,6 @@ export const TOOLS = [
   ['woke-essence-scan', 'essence scan', 'button', 1],
   ['woke-atlas-strategies', 'atlas strategies', 'button', 1],
   ['woke-lab', 'lab layouts', 'button', 1],
-  ['woke-lab-gems', 'lab gems', '[role="tab"]', 1],
   ['woke-challenges', 'challenge guide', '[data-challenges-hide-done]', 1],
   ['woke-watchers-eye', "watcher's eye", '[data-qa="we-add-open"]', 1]
 ].map(([type, name, sign, game]) => ({ type, name, sign, game }))
@@ -43,7 +42,7 @@ const nameOf = type => TOOLS.find(t => t.type === type).name
 /** Every tool of the game in the settings, as a player has them who put all of them on. */
 const all = (c, game) => {
   // One nowhere yet is as the toolbar adds it, so the tool gives itself its own key and place: `wants` skips that.
-  for (const t of [...TOOLS, { type: MARKET }, { type: FLIPS, game: 1 }, { type: DECKS, game: 1 }, { type: DUST, game: 1 }]) if ((!t.game || t.game === game) && !c.widgets.some(w => w.wmType === t.type)) wants(c, t.type, { wmFlags: ['uninitialized'], anchor: undefined })
+  for (const t of [...TOOLS, { type: MARKET }, { type: CRAFT }, { type: GEMS, game: 1 }, { type: FLIPS, game: 1 }, { type: DECKS, game: 1 }, { type: DUST, game: 1 }]) if ((!t.game || t.game === game) && !c.widgets.some(w => w.wmType === t.type)) wants(c, t.type, { wmFlags: ['uninitialized'], anchor: undefined })
 }
 
 // ---- a window of a tool ----
@@ -150,24 +149,7 @@ const SITE = game => `https://www.pathofexile.com/${game === 2 ? 'trade2/search/
 /** The item's own name in the text the game copies. */
 const itsName = (ctx, file) => fs.readFileSync(path.join(ctx.repo, 'testing/fixtures', file), 'utf8').split(/\r?\n/).filter(Boolean)[2]
 
-const others = part('other-tool-windows', 150, "Craft holds the item it was given from the price check, the search finds a unique and opens it, Map check has the map's mods, and the run timer runs on while it is shut. Each comes back after it was shut.", 'What the numbers in them say.', async (p, finds, ctx) => {
-  const ring = ITEMS[ctx.game].ring, name = itsName(ctx, ring)
-  await p.overlay(false)
-  await p.item(ring)
-  await p.key('Ctrl+D')
-  await p.tap('overlay', 'craft', 8000)
-  if (finds.check('Craft opens from the price check', await p.wait(() => p.shows('woke-craft'), 6000))) {
-    finds.check('with the item', await p.wait(async () => (await text(p, 'woke-craft', '[data-craft-card]')).includes(name), 6000), `${name}; it says ${(await text(p, 'woke-craft')).slice(0, 200)}`)
-    if (await shut(p, finds, 'woke-craft')) {
-      await p.overlay(false)
-      await p.item(ring)
-      await p.key('Alt+C')
-      finds.check('Alt + C brings it back with the item', await p.wait(async () => await p.shows('woke-craft') && (await text(p, 'woke-craft', '[data-craft-card]')).includes(name), 6000), (await text(p, 'woke-craft')).slice(0, 200))
-    }
-  }
-  await p.key('Escape')
-  await p.overlay(false)
-
+const others = part('other-tool-windows', 150, "The search finds a unique and opens it, Map check has the map's mods, and the run timer runs on while it is shut. Each comes back after it was shut.", 'What the numbers in them say.', async (p, finds, ctx) => {
   const search = async () => { await p.key('Ctrl+Space'); return p.wait(() => p.shows('woke-search'), 6000) }
   if (finds.check('Ctrl + Space opens the search', await search())) {
     await p.act('type headhunter')
@@ -427,14 +409,6 @@ const live = part('alert-live-search', 90, "A new result of a live search is cou
 
 /** Each: what is done in it, and what has to be there of it after a restart. */
 const EIGHT = {
-  'woke-lab-gems': {
-    use: async (p, finds, s, t) => {
-      await tap(p, t, '[data-lab-switch="skip-thin"]')
-      await tap(p, t, '[role="tab"]', 'Specific gem')
-      finds.check('Lab gems: the other tab shows', await p.wait(() => p.js(`${top(t)}.querySelector('[role="tab"][aria-selected="true"]')?.textContent.includes('Specific gem') ?? false`), 2000))
-    },
-    still: async (p, t) => await p.js(`${top(t)}.querySelector('[role="tab"][aria-selected="true"]')?.textContent.includes('Specific gem') ?? false`)
-  },
   'woke-soul-cores': {
     use: async (p, finds, s, t) => {
       s.core = await p.wait(() => p.js(`${top(t)}.querySelector('[data-soul-core][aria-pressed="false"]')?.dataset.soulCore ?? null`), 5000)
@@ -671,6 +645,7 @@ export const putBuilds = (user, game, repo) => { const to = folder(user, game); 
 
 const builds = ctx => ({ before: kept => putBuilds(path.join(kept, 'user'), ctx.game, ctx.repo) })
 export default [
+  ...craftWindows,
   ...marketWindows,
   { name: 'tool-windows', page: true, start: 90000, open: open(builds), parts: [others, regex, save, building, data] },
   { name: 'tool-windows-bare', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.bare(c, ctx.game) })), parts: [campaign] },

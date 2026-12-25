@@ -133,6 +133,19 @@ fn play(out: PathBuf, poe2: bool) {
     let rolls = |t: &String| t.lines().any(|l| woke_craft::rolls::rolls(l).iter().any(|r| r.hi - r.lo > 5. * r.step) && l.contains('('));
     let rare = all.iter().find(|t| t.contains(body[0]) && t.contains("Rarity: Rare") && t.contains(body[1]) && !not.iter().any(|n| t.contains(n)) && rolls(t)).expect("a rare with rolls").clone();
     let b = p.copy(&rare);
+    // What the Windows test goes by (tools/test/parts/craft-windows.mjs).
+    let step = p.r.at("step-0");
+    assert!(step.contains(&mid(p.r.at("step-now"))));
+    let orbs = p.r.all("Chaos Orb").len();
+    let at = mid(p.r.at("orb-chaos"));
+    p.r.hover(at);
+    p.r.later(Duration::from_millis(900));
+    assert!(p.r.all("Chaos Orb").len() > orbs, "its tooltip has its name");
+    p.r.hover(gpui::point(gpui::px(2.), gpui::px(2.)));
+    p.r.later(Duration::from_millis(900));
+    assert_eq!(p.r.all("Chaos Orb").len(), orbs);
+    let (list, words) = (p.r.at("prefixes"), p.r.all("row"));
+    assert!(words.iter().any(|b| list.contains(&mid(*b))), "rows of the prefixes");
     p.r.shot("rare");
     p.speed("a rare");
     // Its level: a tick, the wheel over the box (once it rests), and the search.

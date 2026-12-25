@@ -15,7 +15,7 @@ use woke_ui::look::{tall, wide};
 use woke_ui::parts::bits::{icon_button, info, words};
 use woke_ui::parts::look::*;
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::places::Placed as _;
+use woke_ui::places::{Placed as _, spot};
 use woke_ui::text_input::wheel;
 use woke_ui::widgets::{button, tip};
 
@@ -54,6 +54,7 @@ pub fn steps(u: &U, scroll: &ScrollHandle) -> AnyElement {
         let chip = div().placed(("step", i)).flex().flex_none().items_center().justify_center().gap(px(4.)).min_w(px(26.)).h(tall(26.)).px(px(4.)).border_1().rounded(px(2.)).body(SM).text_color(DIM).whitespace_nowrap().cursor_pointer().reach()
             .map(|d| if now { d.border_color(FRAME_LIT).bg(CHIP_ON).text_color(FG) } else { d.border_color(CHIP_LINE).bg(CHIP_GROUND).hover(|s| s.border_color(FRAME_HI)) })
             .on_click(u.click(move || Do::Go(i)));
+        let chip = chip.relative().when(now, |d| d.children(spot(|| "step-now")));
         let chip = match &s.used {
             Some(n) => named(chip, n).child(pic(n, 18., '\u{f111}')),
             None if i == 0 => chip.child(icon('\u{f024}', XS)).tooltip(tip(format!("{}\nClick to go back to your item (Ctrl+Z steps back one)", s.note))),

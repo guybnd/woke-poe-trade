@@ -125,7 +125,9 @@ pub fn main() {
     p.r.click("skip-thin");
     p.until("counts them", |s| !s.set.skip_thin);
     // The bases of single gems.
-    p.r.click("Specific gem");
+    p.r.at("ev-Red");
+    p.r.at("state-20/20");
+    p.r.click("tab-Specific gem");
     let one = p.until("bases", |s| s.set.one_gem).sums.clone().unwrap();
     assert_eq!(p.saved()["view"], "specific");
     let base = one.picks[0].pick.base.clone();
