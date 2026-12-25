@@ -2,6 +2,7 @@
 //! (ClusterTypePick.vue). Picking never searches: the Search button lights up.
 use woke_ui::places::Placed as _;
 use super::Panel;
+use super::magic_menu::Scope;
 use gpui::{AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton, ScrollHandle, Subscription, Window, deferred, div, prelude::*, px};
 use woke_core::data::Namespace;
 use woke_price::actions::cluster::{self, ClusterPick, ClusterSize, cluster_types, match_types, own_type, picked_size};
@@ -43,16 +44,18 @@ impl Panel {
         format!("{} \u{b7} {}", picked_size(&self.edits, id, own).base(), cluster::type_name(&self.edits, id, self.stats(), own).unwrap_or_else(|| "any type".into()))
     }
 
-    /// "This size" / "Any size": the switch the name has on other items.
+    /// "Any size", "This size", "As a base": the steps the name has on other items.
     pub(crate) fn cluster_scope(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.cluster_size()?;
-        let on = self.preset().filters.search_relaxed.as_ref()?.disabled;
-        Some(woke_ui::widgets::chip("cluster-scope", on).when(on, |d| d.bg(ACCENT_SOFT)).child(if on { "This size" } else { "Any size" })
-            .tooltip(tip(if on { "Searching this size only. Click to search every size." } else { "Searching every size. Click to search this size only." }))
-            .on_click(cx.listener(|this, _, _, cx| {
-                if let Some(r) = &mut this.preset_mut().filters.search_relaxed { r.disabled = !r.disabled }
-                this.changed(cx);
-            })).into_any_element())
+        if self.scopes().len() < 2 { return None }
+        let next = if self.has_base_search() { "price it as a base to craft on" } else { "search every size" };
+        let (on, word, help) = match self.scope() {
+            Scope::Any => (false, "Any size", "Searching every size. Click to search this size only.".to_string()),
+            Scope::Own => (true, "This size", format!("Searching this size only. Click to {next}.")),
+            Scope::Base => (true, "As a base", "Searching it as a base to craft on: this size and item level. Click to search every size by its mods.".into()),
+        };
+        Some(woke_ui::widgets::chip("cluster-scope", on).when(on, |d| d.bg(ACCENT_SOFT)).child(word).tooltip(tip(help))
+            .on_click(cx.listener(|this, _, _, cx| this.step_scope(cx))).into_any_element())
     }
 
     fn cluster_now(&self, own: ClusterSize) -> Option<ClusterPick> { cluster::current_type(&self.data, &self.edits, self.preset().id, self.stats(), own) }

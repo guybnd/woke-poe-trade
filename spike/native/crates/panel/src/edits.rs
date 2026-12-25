@@ -10,15 +10,12 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use woke_choices::{Choices, Ticks};
 use woke_core::{GameData, ParsedItem};
-use woke_core::parser::modifiers::StatSource;
-use woke_core::parser::mods::ParsedModifier;
 use woke_net::prices::units::PriceUnit;
 use woke_price::actions::rolls::{self, RollPreset};
 use woke_price::actions::runes::Pools;
 use woke_price::add::{Blood, Gear, Index};
 use woke_price::suggest::{self, Known};
 use woke_price::actions::{self, Action, AllState, Keys, Tiers, number, scope, worth};
-use woke_price::look::order::Line;
 use woke_price::maps::layout_without;
 use woke_price::look::slider::End;
 use woke_price::tables::Tables;
@@ -109,8 +106,6 @@ pub(crate) struct Fact {
 pub(crate) struct Facts {
     rows: HashMap<RowId, Fact>,
     pub all: Option<AllState>,
-    /// The mods to list under each total.
-    pub sources: HashMap<RowId, Vec<StatSource>>,
     pub base: bool,
 }
 impl Facts {
@@ -141,21 +136,10 @@ impl Panel {
             facts
         });
         if !self.maps.owned.is_empty() { self.facts.all = Some(self.beside_strips(|p| p.act(|p| p.all_state()))) }
-        // Each mod once, under the first line it feeds; faded lines get what's left.
-        let mut listed: Vec<Arc<ParsedModifier>> = Vec::new();
-        let mut sources = HashMap::new();
-        for late in [false, true] {
-            for line in &self.layout.lines {
-                let Line::Row { at, faded } = line else { continue };
-                let FilterOrGroup::Row(f) = &self.stats()[*at] else { continue };
-                if *faded != late || f.option.is_some() || f.sources.len() < 2 { continue }
-                let new: Vec<StatSource> = f.sources.iter().filter(|s| !listed.iter().any(|m| Arc::ptr_eq(m, &s.modifier))).cloned().collect();
-                listed.extend(new.iter().map(|s| s.modifier.clone()));
-                if !new.is_empty() { sources.insert(f.id, new); }
-            }
-        }
-        self.facts.sources = sources;
+        if !self.opened.iter().any(|o| o.0 == self.presets.active) { let now = self.roll_now(); self.opened.push((self.presets.active, now)) }
     }
+    /// The roll button this search had on as it opened.
+    pub(crate) fn opened_with(&self) -> Option<&'static str> { self.opened.iter().find(|o| o.0 == self.presets.active)?.1 }
     /// After any change to the check.
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
         self.lay_out();

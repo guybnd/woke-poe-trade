@@ -18,7 +18,8 @@ pub struct Verdict { pub mark: Mark, pub title: SharedString, /// It has a rule 
 pub struct GoToRule;
 
 #[derive(Default)]
-pub struct FilterChip { verdict: Option<Verdict>, open: bool, /// Open as the mouse went down: the menu shuts before its chip hears the click.
+pub struct FilterChip { verdict: Option<Verdict>, /// Just its mark, where the line is full.
+    pub(crate) short: bool, open: bool, /// Open as the mouse went down: the menu shuts before its chip hears the click.
     was: bool }
 impl EventEmitter<GoToRule> for FilterChip {}
 impl FilterChip {
@@ -30,11 +31,11 @@ impl Render for FilterChip {
         let opens = cx.listener(|this: &mut Self, _: &gpui::ClickEvent, _, cx| { this.open = !std::mem::take(&mut this.was); cx.stop_propagation(); cx.notify() });
         let pill = div().flex().flex_none().items_center().gap(px(4.)).h(look::tall(18.)).px(px(6.)).rounded_full().whitespace_nowrap().num(XS);
         let chip = if v.mark == Mark::Small {
-            pill.placed("filter-chip").border_1().border_color(LINE_STRONG).text_color(WARN).bg(ca(0xe3b341, 0.12)).child(icon('\u{f422}', px(9.))).child("Small label in your filter").tooltip(tip(v.title.clone()))
+            pill.placed("filter-chip").border_1().border_color(LINE_STRONG).text_color(WARN).bg(ca(0xe3b341, 0.12)).child(icon('\u{f422}', px(9.))).when(!self.short, |d| d.child("Small label in your filter")).tooltip(tip(v.title.clone()))
                 .when(v.rule, |d| d.child(div().placed("fix").flex().items_center().gap(px(3.)).px(px(6.)).rounded_full().bg(CHIP_ON).text_color(FG).cursor_pointer().hover(|s| s.bg(ACCENT).text_color(c(0))).child("Fix").child(icon('\u{f0d7}', px(9.))).tooltip(tip("Go to its rule")).on_click(opens)))
         } else {
             let shown = v.mark == Mark::Shown;
-            pill.placed("filter-chip").text_color(if v.mark == Mark::Dear { DOWN } else { DIM }).when(v.mark == Mark::Dear, |d| d.bg(ca(0xe0675a, 0.12))).child("Filter:").child(div().font_weight(gpui::FontWeight::BOLD).text_color(if shown { UP } else { DOWN }).child(if shown { "✓" } else { "✗" })).tooltip(tip(v.title.clone()))
+            pill.placed("filter-chip").text_color(if v.mark == Mark::Dear { DOWN } else { DIM }).when(v.mark == Mark::Dear, |d| d.bg(ca(0xe0675a, 0.12))).when(!self.short, |d| d.child("Filter:")).child(div().font_weight(gpui::FontWeight::BOLD).text_color(if shown { UP } else { DOWN }).child(if shown { "✓" } else { "✗" })).tooltip(tip(v.title.clone()))
                 .when(v.rule, |d| d.cursor_pointer().hover(|s| s.text_color(FG).bg(CHIP_ON)).on_click(opens))
         };
         let chip = chip.capture_any_mouse_down(cx.listener(|this, _, _, _| this.was = this.open));

@@ -97,6 +97,7 @@ Ticket WOKEPOET-1148. The full list is `/home/guy/work/shrink-app-picks.md` on t
 - Not in today's app any more, so not here: the build fit chip, Filters in the look menu, the Rows layout's fold headings.
 - PoE 2: a fake price jump that only your own saved prices show is not marked, as in today's app.
 - Your own checks from today's app come along and show in the chart: a search is written down in the same order as today's, so it has the same name (`goldens/price/names-*`).
+- On purpose not as in today's app (Guy's picks, 25 December 2026): the shorter top (`panel/src/top.rs`): switches that say their own name, no Pseudo / Base item switch (a click on the name steps through the three searches), All / Mods N of M / +N hidden / the roll buttons on the mod box's edge while the mouse is over it, no Mod details, coloured prefix and suffix edges, and Base / Any / Near / Top in PoE 2. By value in PoE 2 waits for a list of what its mods are worth.
 - Left as they are, side by side in `pictures/price-check-final`: the item level tile stands at the top right, so a cluster jewel's title is cut at another place; "Add a mod" isn't slanted; the lit Pseudo tab is brighter; "By value" has a ≈; the table's headings stand a little to the side while it is empty.
 - PoE 2's "18%" chip shows no icon in offline pictures. Open: it may only be the missing picture.
 - Long names cut at a different width than today's.

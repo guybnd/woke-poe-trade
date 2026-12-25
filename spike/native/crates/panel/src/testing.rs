@@ -729,7 +729,7 @@ mod drawing {
             if create_presets(&data, &tables, &Arc::new(read), &Options::new("Standard")).is_err() { continue }
             let mut o = open(game, &text, empty(), |p, _| p, cx);
             o.cx.run_until_parked();
-            for step in ["details", "chart", "legacies"] { o.step(step) }
+            for step in ["chart", "legacies"] { o.step(step) }
             drawn += 1;
         }
         assert!(drawn > 40, "{drawn}");
@@ -952,6 +952,109 @@ mod header {
     fn magic_items_remember_poe1(cx: &mut TestAppContext) { magic_items_remember(Game::Poe1, "magic-ring", "rings", cx) }
     #[gpui::test]
     fn magic_items_remember_poe2(cx: &mut TestAppContext) { magic_items_remember(Game::Poe2, "MagicRingLifeCast", "rings", cx) }
+
+    /// The name's click: any item of the kind, this base, as a base to craft on, and round again.
+    fn the_name_steps(game: Game, text: &str, base: bool, cx: &mut TestAppContext) {
+        use crate::magic_menu::Scope::{self, *};
+        let o = open(game, text, empty(), |p, _| p, cx);
+        let now = |o: &Open| o.panel.read_with(o.cx, |p, _| p.scope());
+        let body = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string());
+        let all: &[Scope] = if base { &[Any, Own, Base] } else { &[Any, Own] };
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.scopes()), all);
+        let from = now(&o);
+        let (mut seen, mut bodies) = (vec![], vec![]);
+        for _ in 0..all.len() {
+            seen.push(now(&o));
+            bodies.push(body(&o));
+            o.panel.update(o.cx, |p, cx| p.step_scope(cx));
+            o.cx.run_until_parked();
+        }
+        assert_eq!(now(&o), from, "round again");
+        seen.sort_by_key(|s| *s as usize);
+        assert_eq!(seen, all);
+        bodies.sort();
+        bodies.dedup();
+        assert_eq!(bodies.len(), all.len(), "each is a search of its own");
+    }
+    #[gpui::test]
+    fn the_name_steps_poe1(cx: &mut TestAppContext) { the_name_steps(Game::Poe1, &item(Game::Poe1, "rare-eldritch"), true, cx) }
+    #[gpui::test]
+    fn the_name_steps_poe2(cx: &mut TestAppContext) { the_name_steps(Game::Poe2, &item(Game::Poe2, "HighDamageRareItem").replace("Corrupted", ""), true, cx) }
+    #[gpui::test]
+    fn the_name_steps_without_a_base_search(cx: &mut TestAppContext) { the_name_steps(Game::Poe2, &item(Game::Poe2, "RareRingResLife"), false, cx) }
+
+    /// The base step leaves what a magic item's group starts on alone.
+    #[gpui::test]
+    fn the_base_step_is_not_remembered(cx: &mut TestAppContext) {
+        use crate::magic_menu::Scope;
+        let settings = Rc::new(RefCell::new(json!({ "widgets": [{ "wmType": "price-check" }] })));
+        let s = settings.clone();
+        let keep: KeepMagicBase = Rc::new(move |m, g, _| { woke_choices::keep_magic_base(&mut s.borrow_mut(), m, g); });
+        let text = item(Game::Poe1, "magic-ring").replace("Item Level: 7", "Item Level: 8");
+        let o = open(Game::Poe1, &text, empty(), |p, _| p.with_magic_base(keep), cx);
+        let kept = || settings.borrow()["widgets"][0]["wokeMagicBase"].clone();
+        assert!(o.panel.read_with(o.cx, |p, _| p.has_base_search()), "one worth crafting on");
+        let mut told = vec![];
+        for _ in 0..3 {
+            o.panel.update(o.cx, |p, cx| p.step_scope(cx));
+            o.cx.run_until_parked();
+            told.push((o.panel.read_with(o.cx, |p, _| p.scope()), kept()));
+        }
+        let rings = json!({ "mode": "group", "groups": ["rings"] });
+        assert_eq!(told, [(Scope::Own, rings.clone()), (Scope::Base, rings), (Scope::Any, Value::Null)]);
+    }
+
+    /// Near, Top and Base on every ticked mod, and what the box's edge says of them.
+    fn the_roll_buttons_work(game: Game, name: &str, by_value: bool, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        let now = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.roll_now(), p.reminded().contains(&p.roll_now().unwrap_or("none").to_string())));
+        let words = o.panel.read_with(o.cx, |p, _| p.roll_words());
+        assert_eq!(words, if by_value { vec!["Base", "Any", "Near", "Top", "By value"] } else { vec!["Base", "Any", "Near", "Top"] });
+        assert_eq!(now(&o), (Some("Any"), false), "what it opened with isn't told");
+        let body = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string());
+        let before = body(&o);
+        for (step, word) in [("near", "Near"), ("top", "Top"), ("base", "Base")] {
+            o.step(step);
+            assert_eq!(now(&o), (Some(word), true));
+            assert_ne!(body(&o), before, "{word} searches for something else");
+        }
+        o.step("base");
+        assert_eq!(now(&o).0, Some("Top"), "a second click on Base puts back what was");
+        o.step("any");
+        assert_eq!((now(&o), body(&o)), ((Some("Any"), false), before));
+    }
+    #[gpui::test]
+    fn the_roll_buttons_work_poe1(cx: &mut TestAppContext) { the_roll_buttons_work(Game::Poe1, "rare-ring", true, cx) }
+    #[gpui::test]
+    fn the_roll_buttons_work_poe2(cx: &mut TestAppContext) { the_roll_buttons_work(Game::Poe2, "RareRingResLife", false, cx) }
+
+    /// "+ 1 empty" adds a line whose number can go to 2, for each side.
+    fn open_sides_count(game: Game, text: &str, names: [&str; 2], cx: &mut TestAppContext) {
+        let o = open(game, text, empty(), |p, _| p, cx);
+        for (side, name) in [1., 2.].into_iter().zip(names) {
+            let id = o.panel.read_with(o.cx, |p, _| woke_price::actions::rows(p.stats()).find(|r| woke_price::look::order::is_empty_row(r) && r.option == Some(side)).unwrap().id);
+            let line = |o: &Open| o.panel.read_with(o.cx, |p, _| (woke_price::look::text::row_text(p.row(id).unwrap()), p.body().unwrap().to_string()));
+            let listed = |o: &Open| o.panel.read_with(o.cx, |p, _| p.layout.lines.iter().any(|l| matches!(l, woke_price::look::order::Line::Row { at, .. } if p.stats()[*at].head().id == id)));
+            assert!(!listed(&o));
+            o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.tick(id)));
+            o.cx.run_until_parked();
+            let one = line(&o);
+            assert!(listed(&o) && one.0 == format!("1 {name}"), "{}", one.0);
+            o.panel.update(o.cx, |p, cx| p.set_number(crate::NumberBox::Row(id, crate::numbers::End2::Min), Some(2.), cx));
+            o.cx.run_until_parked();
+            let two = line(&o);
+            assert_eq!(two.0, format!("2 {name}es"));
+            assert_ne!(two.1, one.1, "the search asks for two");
+            assert!(two.1.contains("\"min\":2") || two.1.contains("\"min\":2.0"), "{}", two.1);
+        }
+    }
+    #[gpui::test]
+    fn open_sides_count_poe1(cx: &mut TestAppContext) { open_sides_count(Game::Poe1, &item(Game::Poe1, "rare-eldritch"), ["Empty or Crafted Prefix", "Empty or Crafted Suffix"], cx) }
+    #[gpui::test]
+    fn open_sides_count_poe2(cx: &mut TestAppContext) {
+        let two = "Item Class: Rings\r\nRarity: Rare\r\nDoom Loop\r\nRuby Ring\r\n--------\r\nItem Level: 80\r\n--------\r\n{ Prefix Modifier \"Hale\" (Tier: 9) }\r\n+15(10-19) to maximum Life\r\n{ Suffix Modifier \"of the Newt\" (Tier: 8) }\r\n+8(6-10)% to Fire Resistance";
+        open_sides_count(Game::Poe2, two, ["Empty Prefix", "Empty Suffix"], cx)
+    }
 
     fn a_rolled_unique_swaps(game: Game, name: &str, cx: &mut TestAppContext) {
         let searches = Arc::new(std::sync::atomic::AtomicUsize::new(0));

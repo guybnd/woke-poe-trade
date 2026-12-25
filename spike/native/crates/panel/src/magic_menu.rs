@@ -28,6 +28,11 @@ const GROUPS: [(&str, &str, &[&str], char); 10] = [
     ("jewels", "Jewels", &["Cobalt Jewel", "Sapphire"], '\u{f3a5}'),
 ];
 
+pub(crate) const BASE_ITEM: &str = "filters.preset_base_item";
+/// What the name searches: any item of its kind, its base only, or it as a base to craft on.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Scope { Any, Own, Base }
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Mode { Never, Group, Always }
 fn mode_of(m: &MagicBase) -> Mode { match m { MagicBase::Never => Mode::Never, MagicBase::Groups(_) => Mode::Group, MagicBase::Always => Mode::Always } }
@@ -45,17 +50,55 @@ impl Panel {
         match self.kit.player().magic_base { MagicBase::Never => false, MagicBase::Always => true, MagicBase::Groups(g) => g.iter().any(|x| x == group) }
     }
 
+    /// The searches the name steps through, and the one it is on. Not a pair of
+    /// tabs any more: the base search is the last step (Guy's pick, 25 December 2026).
+    pub(crate) fn scopes(&self) -> Vec<Scope> {
+        let kinds = self.presets.presets.iter().find(|p| p.id != BASE_ITEM).is_some_and(|p| p.filters.search_relaxed.is_some());
+        [(Scope::Any, kinds), (Scope::Own, true), (Scope::Base, self.has_base_search())].into_iter().filter(|s| s.1).map(|s| s.0).collect()
+    }
+    pub(crate) fn has_base_search(&self) -> bool { self.presets.presets.iter().any(|p| p.id == BASE_ITEM) }
+    pub(crate) fn scope(&self) -> Scope {
+        if self.presets.active == BASE_ITEM { return Scope::Base }
+        if self.preset().filters.search_relaxed.as_ref().is_some_and(|r| !r.disabled) { Scope::Any } else { Scope::Own }
+    }
+    fn next_scope(&self) -> Scope {
+        let all = self.scopes();
+        let at = all.iter().position(|s| *s == self.scope()).unwrap_or(0);
+        all[(at + 1) % all.len()]
+    }
     /// The name's tooltip: what is searched, what a click does, and the menu.
-    pub(crate) fn scope_help(&self, own: bool) -> String {
-        let now = if own { "Searching this base type only." } else { "Searching any item of this category." };
-        let click = format!("Click: search {}", if own { "any item of this category" } else { "this base type only" });
-        match self.magic_group() {
-            None => format!("{now}\n{click}."),
+    pub(crate) fn scope_help(&self) -> String {
+        let now = match self.scope() {
+            Scope::Any => "Searching by its mods, on any item of this kind.",
+            Scope::Own => "Searching by its mods, on this base only.",
+            Scope::Base => "Searching it as a base to craft on: this base and item level.",
+        };
+        let next = self.next_scope();
+        let click = match next {
+            Scope::Any => "Click: by its mods, on any item of this kind",
+            Scope::Own => "Click: only this base",
+            Scope::Base => "Click: price it as a base to craft on",
+        };
+        // What a magic item starts on is only about the first two.
+        match self.magic_group().filter(|_| next != Scope::Base) {
+            None if self.magic_group().is_none() => format!("{now}\n{click}."),
+            None => format!("{now}\n{click}.\nRight-click: when magic items use the base type."),
             Some(_) if self.magic_mode() == Mode::Group => format!("{now}\n{click}, and remember it for magic items like this.\nRight-click: when magic items use the base type."),
             Some(_) => format!("{now}\n{click} (this check only).\nRight-click: when magic items use the base type."),
         }
     }
-    /// A click on the name.
+    /// A click on the name: the next of its searches.
+    pub(crate) fn step_scope(&mut self, cx: &mut Context<Self>) {
+        match self.next_scope() {
+            Scope::Base => self.switch_preset(BASE_ITEM, cx),
+            to => {
+                let Some(id) = self.presets.presets.iter().map(|p| p.id).find(|id| *id != BASE_ITEM) else { return };
+                self.switch_preset(id, cx);
+                if self.scope() != to { self.swap_scope(cx) }
+            }
+        }
+    }
+    /// This kind of item, or its base only. Remembered for a magic item's group.
     pub(crate) fn swap_scope(&mut self, cx: &mut Context<Self>) {
         let Some(r) = &mut self.preset_mut().filters.search_relaxed else { return };
         r.disabled = !r.disabled;
