@@ -1,9 +1,13 @@
 import fs from 'fs/promises'
 import path from 'path'
 import { pathToFileURL } from 'url'
+import { withStartMemory } from './wasm-memory'
 
 let tessModule: any
 export let tessApi: any
+
+// Enough to load the model and read with it; more is added when a read needs it.
+const START_MEMORY = 32 * 1024 * 1024
 
 const langMap = new Map([['en', 'eng']])
 
@@ -16,7 +20,8 @@ export async function init (binDir: string, anyPlatform = false) {
   }
 
   const tessInstantiate = (await import(pathToFileURL(path.join(binDir, 'tesseract-core-simd.js')).href)).default
-  tessModule = await tessInstantiate()
+  const wasm = await fs.readFile(path.join(binDir, 'tesseract-core-simd.wasm'))
+  tessModule = await tessInstantiate({ wasmBinary: withStartMemory(wasm, START_MEMORY) })
   tessApi = new tessModule.TessBaseAPI()
 }
 
