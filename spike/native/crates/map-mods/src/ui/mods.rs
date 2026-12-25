@@ -159,7 +159,7 @@ impl MapModsWindow {
         let all: Vec<(&Preset, Rating)> = all.iter().filter(|p| Some(p.id) != leave).map(|p| (p, shared_rating(ratings, p.mods))).collect();
         let shown: Vec<_> = all.iter().filter(|p| open || p.1 != Rating::Ok).collect();
         let hidden = all.len() - shown.len();
-        let look = |id: String, r: Rating| div().placed(SharedString::from(id)).flex_none().px(px(8.)).py(px(1.)).num(SM).rounded_full().border_1().whitespace_nowrap().cursor_pointer().reach()
+        let look = |id: String, r: Rating| div().placed(SharedString::from(id)).flex_none().px(px(8.)).py(px(1.)).num(SM).rounded(px(2.)).border_1().whitespace_nowrap().cursor_pointer().reach()
             .map(|d| if r == Rating::Ok { d.text_color(DIM).border_color(LINE).bg(PANEL_2).hover(|s| s.text_color(FG)) } else { d.text_color(ink(r)).border_color(Rgba { a: 0.45, ..ink(r) }).bg(Rgba { a: 0.13, ..ink(r) }) });
         let (fold, unfold) = (n.tell.clone(), n.tell.clone());
         wrap().min_w_0()
@@ -209,7 +209,7 @@ impl MapModsWindow {
                 all.push(div().id("more").flex().flex_none().justify_end().w(px(MORE)).child("More").tooltip(tip("More currency, maps, threads, div cards or scarabs from a T17 mod")).into_any_element());
                 heads(all)
             });
-            return col.child(top).children(head).child(self.listed(n, tab, cx)).into_any_element();
+            return col.child(top).children(head.map(|h| h.pr(px(PAD) + self.rows.bar()))).child(self.listed(n, tab, cx)).into_any_element();
         }
         let Some(mods) = book.two().and_then(|b| b.mods.as_ref()) else { return waiting(true, "the waystone mods", &n.tell).into_any_element() };
         let tablets = list == List::Tablets;
@@ -230,7 +230,7 @@ impl MapModsWindow {
             top.child(wrap().child(chip(None)).children(kinds.into_iter().map(|k| chip(Some(k)))))
         } else { top.child(self.presets(n, &WAYSTONE_PRESETS, list, ratings, None, cx)) };
         let head = (!tablets).then(|| heads(Reward::ALL.iter().map(|r| div().id(r.key()).flex().flex_none().justify_end().w(px(COLUMN)).child(reward_pic(*r).draw(14.)).tooltip(tip(r.word())).into_any_element()).collect()));
-        col.child(top).children(head).child(self.listed(n, tab, cx)).into_any_element()
+        col.child(top).children(head.map(|h| h.pr(px(PAD) + self.rows.bar()))).child(self.listed(n, tab, cx)).into_any_element()
     }
     fn sorting(&self, n: &Now, b: &One, t17: bool, cx: &mut Context<Self>) -> Div {
         let me = cx.weak_entity();

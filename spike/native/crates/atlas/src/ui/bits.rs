@@ -12,7 +12,7 @@ use woke_net::prices::units::Rates;
 use woke_ui::parts::item::{self, Named};
 use woke_ui::parts::look::*;
 use woke_ui::parts::passive::{Frame, Passive};
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::widgets::picture_or;
 
 pub fn plural(n: usize, word: &str) -> String { format!("{n} {word}{}", if n == 1 { "" } else { "s" }) }
@@ -26,7 +26,7 @@ pub fn unit(maps: u64, fights: u64) -> &'static str { match (maps, fights) { (_,
 /// Without the "The" most mechanics start with.
 pub fn short(mechanic: &str) -> &str { mechanic.strip_prefix("The ").unwrap_or(mechanic) }
 
-pub fn price(chaos: f64, r: &Rates) -> Div { price_text(&r.price(chaos), f32::from(SM), false).num(SM) }
+pub fn price(chaos: f64, r: &Rates) -> Div { window_price(&r.price(chaos), f32::from(SM), false).num(SM) }
 
 /// A type's picture alone, or in its mechanic's colour (`edged`).
 pub fn thread_picture(kind: &str, size: f32) -> AnyElement {

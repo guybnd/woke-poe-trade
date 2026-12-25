@@ -24,6 +24,14 @@ pub fn image(path: &str) -> Option<Arc<RenderImage>> {
     loaded
 }
 
+/// What every window of a tool is drawn with.
+const WINDOW: [&str; 23] = [
+    "stone", "frame-thin", "titlebar-left", "titlebar-middle", "titlebar-right", "crest-centre", "crest-left", "crest-right", "crest-fill-l", "crest-fill-r", "close", "info",
+    "button", "button-hover", "button-pressed", "category", "checkbox-on", "checkbox-off", "scroll-track", "scroll-thumb-top", "scroll-thumb-mid", "scroll-thumb-bot", "slot",
+];
+/// Reads those, about 0.6 MB, so that the first window has them when it opens. Not on a window's thread.
+pub fn read_ahead(set: Set) { for name in WINDOW { set.get(name); } }
+
 fn decode(bytes: &[u8]) -> Option<Arc<RenderImage>> {
     let mut pixels = image::load_from_memory(bytes).ok()?.into_rgba8();
     // A 1px wide strip would blend with its neighbours in the texture when stretched.
@@ -103,6 +111,29 @@ pub fn rect(x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> {
 fn natural(img: &RenderImage) -> (f32, f32) {
     let s = img.size(0);
     (s.width.0 as f32, s.height.0 as f32)
+}
+
+/// The picture over and over from the top down, as wide as `to`.
+pub fn column(window: &mut Window, img: &Arc<RenderImage>, to: Bounds<Pixels>) {
+    let (iw, ih) = natural(img);
+    let step = ih * f32::from(to.size.width) / iw;
+    let (mut y, high) = (0., f32::from(to.size.height));
+    while y < high && step > 0. {
+        let h = step.min(high - y);
+        part(window, img, (0., 0., iw, ih * h / step), bounds(to.origin + point(px(0.), px(y)), size(to.size.width, px(h))));
+        y += step;
+    }
+}
+/// A scroll bar's thumb: its two ends, and the middle between them.
+pub fn thumb(window: &mut Window, [top, mid, foot]: [&Arc<RenderImage>; 3], to: Bounds<Pixels>) {
+    let end = |img: &RenderImage| { let (w, h) = natural(img); (to.size.width * (h / w)).min(to.size.height / 2.) };
+    let (a, b) = (end(top), end(foot));
+    let at = |y: Pixels, h: Pixels| bounds(point(to.left(), y), size(to.size.width, h));
+    whole(window, top, at(to.top(), a));
+    let between = at(to.top() + a, to.size.height - a - b);
+    // A few lines high in PoE 1's art, and all of them alike.
+    if natural(mid).1 > 4. { column(window, mid, between) } else { whole(window, mid, between) }
+    whole(window, foot, at(to.bottom() - b, b));
 }
 
 /// Draws the part `(x, y, w, h)` of the image, in its own pixels, stretched over `to`.

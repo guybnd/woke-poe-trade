@@ -12,7 +12,7 @@ use std::rc::Rc;
 use woke_net::prices::units::Show;
 use woke_ui::parts::item::{Named, art, tipped};
 use woke_ui::parts::look::*;
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::Field;
@@ -135,7 +135,7 @@ impl U {
     pub fn money(&self, id: impl Into<ElementId>, chaos: Option<f64>, of: &str) -> Stateful<Div> {
         let d = div().placed(id).flex().flex_none().num(SM).text_color(FG);
         match chaos {
-            Some(v) => d.child(price_text(&self.s.rates.format(v, if of == "Divine Orb" { Show::Chaos } else { Show::Auto }, of == "Exalted Orb"), SM.into(), self.poe2)),
+            Some(v) => d.child(window_price(&self.s.rates.format(v, if of == "Divine Orb" { Show::Chaos } else { Show::Auto }, of == "Exalted Orb"), SM.into(), self.poe2)),
             None => d.text_color(FAINT).child("–").tooltip(tip("No price on poe.ninja")),
         }
     }

@@ -6373,6 +6373,11 @@ impl Window {
         bounds
     }
 
+    /// Not in the published crate: it is placed by itself and takes no room among the others.
+    pub(crate) fn floats(&self, layout_id: LayoutId) -> bool {
+        self.layout_engine.as_ref().unwrap().floats(layout_id)
+    }
+
     /// This method should be called during `prepaint`. You can use
     /// the returned [Hitbox] during `paint` or in an event handler
     /// to determine whether the inserted hitbox was the topmost.

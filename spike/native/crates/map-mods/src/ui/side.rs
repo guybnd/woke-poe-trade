@@ -86,12 +86,12 @@ impl MapModsWindow {
         let how = if list.poe2() { "When the search is too long, leave out wanted mods first, then avoided ones, longest first" } else { "When the search is too long, leave out wanted mods first, then avoided mods that aren't in a preset, longest first" };
         let words = format!("Trim to fit: {}. {how}", if trim { "on" } else { "off" });
         let name = if list.poe2() { folder.to_owned() } else { let p = &n.own.set.profile().name; format!("{folder}: {}", if p.is_empty() { "Unnamed" } else { p }) };
-        div().flex().items_center().gap(px(6.))
+        // With a key on Paste they are too wide for one line.
+        div().flex().flex_wrap().items_center().gap(px(6.))
             .child(small("copy", Some(if self.copied.is_some() { '\u{f00c}' } else { '\u{f0c5}' }), "Copy", off).when(!off, |d| d.on_click(cx.listener(move |this, _, _, cx| this.copy(&copy, cx)))))
             .child(small("paste", Some('\u{f002}'), "Paste", off).children(key).tooltip(tip("Paste in stash: type it into the open stash's search box")).when(!off, |d| d.on_click(move |_, _, _| tell(Do::Paste(paste.clone())))))
             .child(ghost("save").child(icon('\u{f02e}', XS)).child("Save…").tooltip(tip("Keep this search in the Regex library")).when(off, |d| d.opacity(0.45).cursor_default()).when(!off, |d| d.on_click(cx.listener(move |this, _, w, cx| this.start_save(&save, &name, folder, w, cx)))))
-            .child(div().flex_1())
-            .child(div().placed("trim").flex().flex_none().items_center().justify_center().w(px(26.)).h(px(24.)).rounded(px(2.)).border_1().cursor_pointer().reach().map(|d| if trim { d.text_color(GOLD_HI).bg(CHIP_ON).border_color(FRAME_HI) } else { d.text_color(DIM).bg(CHIP_GROUND).border_color(CHIP_LINE) })
+            .child(div().placed("trim").ml_auto().flex().flex_none().items_center().justify_center().w(px(26.)).h(px(24.)).rounded(px(2.)).border_1().cursor_pointer().reach().map(|d| if trim { d.text_color(GOLD_HI).bg(CHIP_ON).border_color(FRAME_HI) } else { d.text_color(DIM).bg(CHIP_GROUND).border_color(CHIP_LINE) })
                 .hover(|s| s.border_color(FRAME_HI)).child(icon('\u{f0c4}', XS)).tooltip(tip(words)).on_click(move |_, _, _| trimmed(Do::Trim(list, !trim))))
     }
 

@@ -62,6 +62,7 @@ mod text_system;
 mod util;
 mod view;
 mod window;
+mod bars;
 mod zoom;
 
 #[cfg(feature = "profiler")]
@@ -152,6 +153,7 @@ pub use text_system::*;
 pub use util::{FutureExt, Timeout};
 pub use view::*;
 pub use window::*;
+pub use bars::{Barred, ScrollBars, with_scroll_bars};
 pub use zoom::{Palette, Zoomed, recolored, set_text_scale, text_scale, with_text, zoomed};
 
 #[cfg(not(target_family = "wasm"))]

@@ -73,6 +73,7 @@ pub struct MapModsWindow {
     copied: Option<Task<()>>,
     flash: Option<Task<()>>,
     right: ScrollHandle,
+    plan: ScrollHandle,
 }
 impl EventEmitter<Say> for MapModsWindow {}
 impl Focusable for MapModsWindow { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
@@ -89,7 +90,7 @@ impl MapModsWindow {
         cx.observe(&find, |_, _, cx| cx.notify()).detach();
         MapModsWindow {
             at, told: feature.state().and_then(|s| s.note.as_ref().map(|n| n.n)).unwrap_or(0), feature, focus: cx.focus_handle(), seen: false, tab: Tab::Mods(List::Maps), find, filter: Filter::All, sort: None, order: Ratings::default(), view: None, anew: None,
-            rows: Rows::default(), made: None, wantable: vec![], counts: (0, 0), saving: None, copied: None, flash: None, right: ScrollHandle::new(),
+            rows: Rows::default(), made: None, wantable: vec![], counts: (0, 0), saving: None, copied: None, flash: None, right: ScrollHandle::new(), plan: ScrollHandle::new(),
         }
     }
     /// What there is to show, unless you have just gone to the other game.

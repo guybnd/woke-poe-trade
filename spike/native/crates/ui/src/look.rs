@@ -114,7 +114,8 @@ pub fn set_art(poe2: bool, art: Set, cx: &mut App) {
     look.art[usize::from(poe2)] = art;
     set(look, cx);
 }
-/// The height of a table row: "Row density" and the text size.
+/// The height of a table row, and of what stands in a window's toolbar (buttons, boxes, chips, switches
+/// alike): "Row density" and the text size.
 pub fn row_height() -> Pixels { NOW.with_borrow(|n| gpui::px(n.0.row() * n.0.text / 100.)) }
 
 /// A box as high as its one line of text needs: `height` at the usual text size.
@@ -169,13 +170,37 @@ fn frame_colors(own: Colors, fade: f32) -> Vec<(Rgba, Rgba)> {
 }
 
 /// A window of the app at its size, letting the game through as picked.
-pub fn window(zoom: f32, child: impl IntoElement) -> Surface { Surface { zoom, frame: false, child: None, make: Some(child.into_any_element()), parts: 0..0 } }
+pub fn window(zoom: f32, child: impl IntoElement) -> Surface { Surface { zoom, frame: false, panel: false, child: None, make: Some(child.into_any_element()), parts: 0..0 } }
+/// A tool's window: quiet words are lighter on its stone floor than elsewhere, and what scrolls in it has the game's bar (poe-content.css).
+pub fn panel(zoom: f32, child: impl IntoElement) -> Surface { Surface { panel: true, ..window(zoom, gpui::with_scroll_bars(Rc::new(GameBars), child)) } }
 /// The same for the dock, which also wears the player's own colours.
 pub fn frame(zoom: f32, child: impl IntoElement) -> Surface { Surface { frame: true, ..window(zoom, child) } }
 
-pub struct Surface { zoom: f32, frame: bool, make: Option<gpui::AnyElement>, child: Option<Zoomed>, parts: std::ops::Range<usize> }
+pub struct Surface { zoom: f32, frame: bool, panel: bool, make: Option<gpui::AnyElement>, child: Option<Zoomed>, parts: std::ops::Range<usize> }
+/// Dim and faint words in a window.
+const QUIET: [(Rgba, Rgba); 2] = [(DIM, c(0xbcae95)), (FAINT, c(0x8d7e67))];
+thread_local! { /** A window's colours, by how much of the game they let through. */ static PANEL: RefCell<Option<(f32, Rc<Palette>)>> = const { RefCell::new(None) }; }
+
+/// How wide a scroll bar is in a window, for what stands over a list and lines up with it.
+pub const BAR: Pixels = gpui::px(14.);
+/// The game's scroll bar: a worn track, and a thumb that lights up under the mouse.
+struct GameBars;
+impl gpui::ScrollBars for GameBars {
+    fn width(&self) -> Pixels { BAR }
+    fn paint(&self, bar: Bounds<Pixels>, thumb: Bounds<Pixels>, lit: bool, w: &mut Window) {
+        let set = worn();
+        if let Some(img) = set.get("scroll-track") { crate::art::column(w, &img, bar) }
+        let piece = |name: &str| set.get(&format!("scroll-thumb-{name}{}", if lit { "-lit" } else { "" }));
+        if let (Some(top), Some(mid), Some(foot)) = (piece("top"), piece("mid"), piece("bot")) { crate::art::thumb(w, [&top, &mid, &foot], thumb) }
+    }
+}
 impl Surface {
     fn palette(&self, solid: bool) -> Option<Rc<Palette>> {
+        if self.panel { return Some(PANEL.with_borrow_mut(|had| {
+            let fade = if solid { 1. } else { now().opacity / 100. };
+            if had.as_ref().is_none_or(|h| h.0 != fade) { *had = Some((fade, Rc::new(Palette::new(QUIET.into_iter().chain(if fade < 1. { surfaces(fade) } else { vec![] }))))) }
+            had.as_ref().expect("made").1.clone()
+        })) }
         NOW.with_borrow(|(look, see, frame)| match (self.frame, look.colors, frame) {
             // Solid under the mouse, in its own colours.
             (true, Some(own), Some(_)) if solid && look.opacity < 100. => Some(Rc::new(Palette::new(frame_colors(own, 1.)))),

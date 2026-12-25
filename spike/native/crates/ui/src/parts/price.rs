@@ -109,14 +109,23 @@ fn split_price(text: &str) -> Vec<(String, Option<&'static str>)> {
     out
 }
 
-fn coin(unit: &str, size: f32, poe2: bool) -> Div {
-    div().flex_none().ml(px(size * 0.08)).child(picture(coin_file(unit, poe2), size.max(12.)))
+/// How far a coin stands from the number, and how big it is.
+type Coins = (f32, f32);
+/// By the size of the text, in the price check.
+fn beside(size: f32) -> Coins { (size * 0.08, size.max(12.)) }
+/// In a window, at any size of the text (WPrice).
+const IN_WINDOW: Coins = (3., 16.);
+fn coin(unit: &str, (gap, size): Coins, poe2: bool) -> Div {
+    div().flex_none().ml(px(gap)).child(picture(coin_file(unit, poe2), size))
 }
 
 /// A price on one line, each unit as its coin. `size` is the text's own.
-pub fn price_text(text: &str, size: f32, poe2: bool) -> Div {
+pub fn price_text(text: &str, size: f32, poe2: bool) -> Div { priced(text, size, beside(size), poe2) }
+/// The same in a tool's window, with the coins its tables have.
+pub fn window_price(text: &str, size: f32, poe2: bool) -> Div { priced(text, size, IN_WINDOW, poe2) }
+fn priced(text: &str, size: f32, coins: Coins, poe2: bool) -> Div {
     let parts = split_price(text).into_iter().map(|(t, unit)| {
-        div().flex().flex_none().items_center().child(SharedString::from(t)).children(unit.map(|u| coin(u, size, poe2)))
+        div().flex().flex_none().items_center().child(SharedString::from(t)).children(unit.map(|u| coin(u, coins, poe2)))
     });
     div().flex().flex_none().items_center().whitespace_nowrap().text_size(px(size)).children(parts)
         .map(is_price)
@@ -132,7 +141,7 @@ pub fn price_lines(text: &str, size: f32, poe2: bool) -> Div {
         words.into_iter().enumerate().map(move |(i, w)| (w, unit.filter(|_| i == last)))
     });
     div().flex().flex_wrap().items_center().text_size(px(size)).children(words.map(|(w, unit)| {
-        div().flex().flex_none().items_center().whitespace_nowrap().child(SharedString::from(w)).children(unit.map(|u| coin(u, size, poe2)))
+        div().flex().flex_none().items_center().whitespace_nowrap().child(SharedString::from(w)).children(unit.map(|u| coin(u, beside(size), poe2)))
     }))
 }
 

@@ -22,7 +22,6 @@ use woke_ui::parts::look::*;
 use woke_ui::parts::on;
 use woke_ui::parts::popup::Popups;
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{Tone, banner, chip_button, skeleton};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent, well};
@@ -293,7 +292,7 @@ impl Render for EyeWindow {
             body.push(div().placed(SharedString::from(format!("group-{a}"))).flex().flex_col().flex_none().gap(px(1.)).child(head).children(rows).into_any_element())
         }
         let foot = self.foot(&u, &v, &mods, cx);
-        root.child(div().relative().flex().flex_col().flex_auto().min_h_0().child(div().placed("eye").flex().flex_col().flex_auto().min_h_0().gap(px(10.)).p(px(8.)).overflow_y_scroll().track_scroll(&self.scroll).children(body)).child(scrollbar("eye-bar", &self.scroll, w, cx)))
+        root.child(div().relative().flex().flex_col().flex_auto().min_h_0().child(div().placed("eye").flex().flex_col().flex_auto().min_h_0().gap(px(10.)).p(px(8.)).overflow_y_scroll().track_scroll(&self.scroll).children(body)))
             .child(div().flex_none().px(px(8.)).pb(px(6.)).child(foot))
             .children(self.saving.clone().and_then(|s| s.update(cx, |s, cx| s.layer(w, cx))))
     }

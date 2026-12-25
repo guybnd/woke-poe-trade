@@ -105,6 +105,11 @@ pub trait Type: Styled + Sized {
     fn num(self, size: Pixels) -> Self {
         self.font_family(NUM).font_features(TABULAR.clone()).text_size(size)
     }
+    /// Every letter so much further from the next, in ems (the page's `letter-spacing`). Numbers and
+    /// key caps in it (`num`) stand as they do.
+    fn spaced(self, em: f32) -> Self {
+        self.font_features(FontFeatures::default().with_letter_spacing(em))
+    }
     fn body(self, size: Pixels) -> Self {
         self.font_family(BODY).font_weight(FontWeight::NORMAL).text_size(size)
     }

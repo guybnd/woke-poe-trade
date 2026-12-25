@@ -153,7 +153,7 @@ impl Overlay {
         let (fade, opened, z) = (super::fade_now(), w.opened, self.panel_zoom());
         let window = div().absolute().left(b.origin.x).top(b.origin.y).w(b.size.width).h(b.size.height).occlude()
             .when(!front, |d| d.capture_any_mouse_down(cx.listener(|this, _, _, cx| this.raise(Layer::Loot, cx))))
-            .child(woke_ui::look::window(z, div().relative().size_full().child(w.editor.clone()).children(w.next_time.as_ref().map(|n| super::dock::next_time_line(&n.0).top(px(44.))))))
+            .child(woke_ui::look::panel(z, div().relative().size_full().child(w.editor.clone()).children(w.next_time.as_ref().map(|n| super::dock::next_time_line(&n.0).top(px(44.))))))
             .when(w.small.is_none(), |d| d
                 .child(edge("loot-left", -1, 0, ACROSS).left_0().top(px(14.)).bottom(px(14.)).w(px(6.)))
                 .child(edge("loot-right", 1, 0, ACROSS).right_0().top(px(14.)).bottom(px(14.)).w(px(6.)))

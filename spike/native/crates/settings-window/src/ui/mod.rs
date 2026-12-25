@@ -23,7 +23,6 @@ use woke_options::{Around, Do, Doc, Docs, Page, Place, See};
 use woke_ui::parts::bits::{Spot, info, words};
 use woke_ui::parts::look::*;
 use woke_ui::parts::reach::{ByKey, typing};
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::empty_with;
 use woke_ui::parts::{On, on};
@@ -368,8 +367,7 @@ impl SettingsWindow {
         div().flex().flex_none().flex_col().w(woke_ui::look::wide(228.)).min_h_0().border_r_1().border_color(LINE)
             .child(div().p(px(8.)).flex_none().child(search(&self.typed, 0., w, cx)))
             .child(div().relative().flex().flex_col().flex_1().min_h_0().children(spot(|| "list"))
-                .child(div().id("nav").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.list).children(rows))
-                .child(div().absolute().top_0().bottom_0().right_0().w(px(8.)).child(scrollbar("nav-bar", &self.list, w, cx))))
+                .child(div().id("nav").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.list).children(rows)))
     }
     fn nav_row(&self, p: &'static PageInfo, docs: &Docs, problems: usize, cx: &mut Context<Self>) -> Stateful<Div> {
         let (lit, off, of) = (self.page == p.id, self.is_off(p, docs), self.switched(p));
@@ -518,8 +516,7 @@ impl Render for SettingsWindow {
         let report = self.reporting.then(|| self.draw_report(cx));
         div().relative().flex().flex_1().min_h_0().min_w_0().track_focus(&self.focus).child(side).child(
             div().relative().flex().flex_col().flex_1().min_w_0().min_h_0().children(spot(|| "main"))
-                .child(div().id("main").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(16.)).pt(px(16.)).pb(px(32.)).pl(px(24.)).pr(px(24.)).children(main))
-                .child(div().absolute().top_0().bottom_0().right_0().w(px(8.)).child(scrollbar("main-bar", &self.scroll, w, cx)))).children(report)
+                .child(div().id("main").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(16.)).pt(px(16.)).pb(px(32.)).pl(px(24.)).pr(px(24.)).children(main))).children(report)
     }
 }
 /// The "?" of a row, with its words.

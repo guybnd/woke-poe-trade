@@ -1,7 +1,7 @@
 //! The one style editor: a rule, a step, a section and an item all open this
 //! one (StyleEditor.vue): size, colours, sound, beam and map icon.
 use woke_ui::places::Placed as _;
-use super::bits::{COLOURS, NONE, SHAPES, Spot, css, game_colour, glyph, icon_button, switch};
+use super::bits::{COLOURS, NONE, SHAPES, Spot, css, game_colour, glyph, icon_button, slide};
 use super::choose::{segmented, select};
 use super::ink;
 use super::label::{NAMED, PACK, SIZE, label, numbered, sound_name};
@@ -147,7 +147,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
             .child(div().placed(title).flex().flex_1().min_w_0().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).border_1().border_color(NONE).rounded(px(2.)).num(SM).text_color(DIM).cursor_pointer().hover(|s| s.border_color(LINE)).reach()
                 .child(icon(if open == Some(n) { '\u{f078}' } else { '\u{f054}' }, px(9.))).child(div().flex_none().child(title)).child(div().flex().flex_auto().min_w_0().justify_end().child(now))
                 .on_click(move |_, _, cx| mem.update(cx, |m, cx| { m.open = if m.open == Some(n) { None } else { Some(n) }; cx.notify() })))
-            .child(switch(SharedString::from(format!("{title}-on")), is_on).tooltip(tip(format!("Turn {} {}", title.to_lowercase(), if is_on { "off" } else { "on" }))).on_click(move |_, w, cx| flip(!is_on, w, cx)))
+            .child(slide(SharedString::from(format!("{title}-on")), is_on).tooltip(tip(format!("Turn {} {}", title.to_lowercase(), if is_on { "off" } else { "on" }))).on_click(move |_, w, cx| flip(!is_on, w, cx)))
     };
     let body = || div().px(px(6.)).pt(px(2.)).pb(px(6.)).num(SM).flex().flex_col().gap(px(4.));
     let words = |t: String| div().min_w_0().truncate().num(XS).child(t).into_any_element();

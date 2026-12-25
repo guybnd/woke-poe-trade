@@ -14,9 +14,8 @@ use woke_ui::parts::bits::{ghost, info};
 use woke_ui::parts::choose::{choose, segmented};
 use woke_ui::parts::item::{self, Named, names};
 use woke_ui::parts::look::*;
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{Tone, banner, chip, chip_button, list_row, skeleton};
 use woke_ui::parts::{group, on};
 use woke_ui::places::Placed as _;
@@ -76,7 +75,7 @@ impl ScryingWindow {
     fn money(&self, id: impl Into<ElementId>, chaos: Option<f64>, size: Pixels) -> Stateful<Div> {
         let d = div().placed(id).flex().flex_none().num(size);
         match chaos {
-            Some(c) => d.child(price_text(&self.now.rates.price(c), size.into(), false)),
+            Some(c) => d.child(window_price(&self.now.rates.price(c), size.into(), false)),
             None => d.text_color(FAINT).child("\u{2014}").tooltip(tip("No poe.ninja price yet")),
         }
     }
@@ -93,9 +92,9 @@ impl ScryingWindow {
         let (sort, per_map) = (self.of.clone(), self.of.clone());
         let busy = !s.asked.is_empty();
         div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).p(px(8.))
-            .child(segmented("sort", s.sort, &[(Sort::Gain, "Gain / map", None, GOLD_HI), (Sort::Payback, "Pays back", None, GOLD_HI)], on(move |v, _, _| sort.act(Do::Sort(v)))))
+            .child(segmented("sort", s.sort, &[(Sort::Gain, "Gain / map", None, GOLD_HI), (Sort::Payback, "Pays back", None, GOLD_HI)], on(move |v, _, _| sort.act(Do::Sort(v)))).min_h(woke_ui::look::row_height()))
             .child(choose("cards", &s.per_map, steps(s.per_map).into_iter().map(|n| (n, cards_label(n).into())).collect(), &self.at.popups, on(move |n, _, _| per_map.act(Do::PerMap(n)))).tooltip(tip("Cards per map")))
-            .child(chip_button("price-orbs", busy).child(icon(if busy { '\u{f110}' } else { '\u{f002}' }, XS)).child("Price orbs")
+            .child(chip_button("price-orbs", busy).min_h(woke_ui::look::row_height()).child(icon(if busy { '\u{f110}' } else { '\u{f002}' }, XS)).child("Price orbs")
                 .tooltip(tip("Look up the Scrying Orb of the top maps poe.ninja has no price for on trade. One search every 10 seconds, kept for an hour."))
                 .on_click(cx.listener(|this, _, _, cx| if this.now.trades && this.now.ready {
                     match this.now.to_price(woke_base::time::now_ms() as f64) { Ok(all) => this.of.act(Do::Price(all)), Err(why) => cx.emit(Say::Note(why.into(), None)) }
@@ -119,10 +118,9 @@ impl ScryingWindow {
                 None => self.money("baseline", s.baseline, SM).text_color(DIM).tooltip(tip("Your map's own cards per run: every gain is over this")),
             })
     }
-    fn list(&self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn list(&self) -> impl IntoElement + use<> {
         let s = self.now.clone();
-        let bar = scrollbar("maps-bar", &self.scroll[0], w, cx);
-        let rows = div().placed("maps").flex().flex_col().flex_1().min_h_0().pb(px(8.)).pr(px(9.)).overflow_y_scroll().track_scroll(&self.scroll[0]);
+        let rows = div().placed("maps").flex().flex_col().flex_1().min_h_0().pb(px(8.)).overflow_y_scroll().track_scroll(&self.scroll[0]);
         let rows = if !s.ready || s.prices_at.is_none() { rows.child(skeleton("waits", 9)) } else {
             let r = &s.ranked;
             let set = art(false);
@@ -132,7 +130,7 @@ impl ScryingWindow {
                     std::iter::once(head).chain(all.iter().map(|i| self.map(&s.rows[*i], s.open == Some(*i), words != "Worth scrying").into_any_element())).collect::<Vec<_>>()
                 }))
         };
-        div().flex().flex_col().flex_none().w(wide(256.)).border_r_1().border_color(LINE).when(s.ready, |d| d.child(self.yours())).child(div().relative().flex().flex_col().flex_1().min_h_0().child(rows).child(bar))
+        div().flex().flex_col().flex_none().w(wide(256.)).border_r_1().border_color(LINE).when(s.ready, |d| d.child(self.yours())).child(div().relative().flex().flex_col().flex_1().min_h_0().child(rows))
     }
     fn map(&self, r: &Row, lit: bool, dim: bool) -> impl IntoElement + use<> {
         let line = div().flex().flex_1().min_w_0().items_center().gap(px(8.)).child(picture(MAP, 16.))
@@ -150,7 +148,7 @@ impl ScryingWindow {
 
     // ---- the one that is open ----
 
-    fn detail(&self, r: &Row, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn detail(&self, r: &Row) -> impl IntoElement + use<> {
         let named = Named::new(r.map.clone());
         let head = |i: usize, words: &'static str| col(COLS[i]).child(words);
         let act = |make: fn(String) -> Do| { let (me, map) = (self.of.clone(), r.map.clone()); move |_: &gpui::ClickEvent, _: &mut Window, _: &mut gpui::App| me.act(make(map.clone())) };
@@ -161,7 +159,7 @@ impl ScryingWindow {
                 .child(name).child(col(COLS[0]).num(MD).text_color(DIM).child(format!("1 in {}", js::locale(c.one_in))))
                 .child(col(COLS[1]).child(self.money("price", c.price, MD))).child(col(COLS[2]).child(self.money("adds", c.adds, MD)))
         });
-        div().placed("detail").relative().flex().flex_col().flex_1().min_w_0().min_h_0().child(div().placed(SharedString::from(format!("detail-{}", r.map))).flex().flex_col().flex_1().min_h_0().pr(px(9.)).overflow_y_scroll().track_scroll(&self.scroll[1])
+        div().placed("detail").relative().flex().flex_col().flex_1().min_w_0().min_h_0().child(div().placed(SharedString::from(format!("detail-{}", r.map))).flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll[1])
             .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).pt(px(10.)).pb(px(6.)).child(picture(MAP, 28.))
                 .child(names(div().id("name"), named, &self.at.popups, Vec::new).flex_1().min_w_0().truncate().label(XL).child(label(&r.map).to_string())).child(chip(false).child(format!("T{}", r.tier))))
             .child(self.hero(r, act))
@@ -170,7 +168,6 @@ impl ScryingWindow {
                 .children(listings.map(|n| div().placed("on-trade").num(XS).text_color(FAINT).child(format!("{} on trade", js::locale(n))))))
             .child(div().flex().flex_none().items_center().gap(px(8.)).min_h(tall(24.)).px(PAD).border_b_1().border_color(LINE_SOFT).label(MD).text_color(GOLD).child(div().flex_1().child("Card")).child(head(0, "Chance")).child(head(1, "Price")).child(head(2, "Adds")))
             .children(rows))
-            .child(scrollbar("detail-bar", &self.scroll[1], w, cx))
     }
     fn hero<C: Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static>(&self, r: &Row, act: impl Fn(fn(String) -> Do) -> C) -> Div {
         let cell = |name: &'static str, help: Option<&'static str>, value: AnyElement| div().flex().flex_col().flex_1().min_w_0()
@@ -178,7 +175,7 @@ impl ScryingWindow {
         let quiet = |id: &'static str, words: &'static str| div().placed(id).num(SM).text_color(FAINT).child(words).into_any_element();
         let orb = match r.orb {
             _ if self.now.asked.contains(&r.map) => div().placed("orb-asked").text_color(DIM).child(icon('\u{f110}', MD)).into_any_element(),
-            Some(o) => div().placed("orb").flex().items_center().gap(px(4.)).child(price_text(&self.now.rates.price(o.chaos), XL.into(), false)).when(o.ninja, |d| d.child(div().num(XS).text_color(FAINT).child("poe.ninja")))
+            Some(o) => div().placed("orb").flex().items_center().gap(px(4.)).child(window_price(&self.now.rates.price(o.chaos), XL.into(), false)).when(o.ninja, |d| d.child(div().num(XS).text_color(FAINT).child("poe.ninja")))
                 .tooltip(tip(if o.ninja { "poe.ninja's price for this map's Scrying Orb" } else { "From trade listings" })).into_any_element(),
             None if self.now.none_listed.contains(&r.map) => quiet("orb-none", "none listed"),
             None => ghost("orb-price").child(icon('\u{f002}', XS)).child("Price").tooltip(tip("Look up this map's Scrying Orb on trade")).on_click(act(Do::PriceOne)).into_any_element(),
@@ -200,7 +197,7 @@ fn card(c: &Card) -> Named { Named::new(c.name.clone()).kind(Some("DivinationCar
 fn col(width: f32) -> Div { div().flex().flex_none().items_center().justify_end().w(wide(width)) }
 
 impl Render for ScryingWindow {
-    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let root = div().track_focus(&self.focus).flex().flex_col().flex_1().min_h_0();
         let Some(s) = self.of.state() else { return root };
         // The feature was made anew after a fault, and thinks it's shut.
@@ -211,6 +208,6 @@ impl Render for ScryingWindow {
         // Another map starts at its top.
         if let Some(r) = open.filter(|r| r.map != self.last) { self.last = r.map.clone(); self.scroll[1].set_offset(Default::default()) }
         root.child(self.tools(cx)).when(s.prices_at.is_none(), |d| d.child(banner(Tone::Info, "Waiting for poe.ninja prices.", vec![])))
-            .child(div().flex().flex_1().min_h_0().border_t_1().border_color(LINE).child(self.list(w, cx)).children(open.map(|r| self.detail(r, w, cx))))
+            .child(div().flex().flex_1().min_h_0().border_t_1().border_color(LINE).child(self.list()).children(open.map(|r| self.detail(r))))
     }
 }

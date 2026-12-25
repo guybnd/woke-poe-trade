@@ -19,11 +19,10 @@ use woke_ui::parts::item::{self, Named, names};
 use woke_ui::parts::popup::{Entry, item as entry};
 use woke_ui::parts::price::coin_file;
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::search::search;
 use woke_ui::parts::spark::{Moment, Spark, marked};
-use woke_ui::parts::states::{chip_button, delta, empty_with, no_match, sign as big_sign, skeleton};
-use woke_ui::parts::table::{Col, Rows, Sort, heads, key_line, one_line, stepped, time_key, two_lines};
+use woke_ui::parts::states::{age_light, chip_button, delta, empty_with, no_match, sign as big_sign, skeleton};
+use woke_ui::parts::table::{Col, Rows, Sort, key_line, one_line, stepped, time_key, two_lines};
 use woke_ui::parts::on;
 
 /// What decides which rows are shown.
@@ -83,7 +82,8 @@ impl MarketWindow {
         };
         let side = self.categories(s, w, cx);
         out.push(div().flex().flex_1().min_h_0().border_t_1().border_color(LINE).child(side).child(div().flex().flex_col().flex_1().min_w_0().min_h_0().children(rows)).into_any_element());
-        out.extend(shown.map(|(x, found)| foot(s, x, found.len())));
+        let age = age_light(s.now.as_ref().map(|n| n.at as i64), s.now.is_none() && !s.league.is_empty(), (40, 180), "poe.ninja", w, cx);
+        out.extend(shown.map(|(x, found)| foot(s, x, found.len(), age)));
         out
     }
     fn shelf_tools(&self, s: &Shown, open: Option<&Category>, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -93,9 +93,9 @@ impl MarketWindow {
         let (me, sure) = (cx.weak_entity(), p.sure);
         div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).p(px(8.))
             .child(div().placed("filter").flex_1().min_w(px(160.)).child(search(&self.filter, 0., w, cx)))
-            .child(div().placed("range-is").flex_none().child(segmented("range", p.range, &Range::ALL.map(|r| (r, r.id(), None, ACCENT)), does(Do::Range))).tooltip(tip(range_title(p.range))))
+            .child(div().placed("range-is").flex_none().child(segmented("range", p.range, &Range::ALL.map(|r| (r, r.id(), None, ACCENT)), does(Do::Range)).min_h(woke_ui::look::row_height())).tooltip(tip(range_title(p.range))))
             .children(gems)
-            .child(chip_button("skip-thin", sure).child("Skip low confidence").tooltip(tip(skip_thin_title(s.poe2))).on_click(move |_, _, cx| { let _ = me.update(cx, |this, _| this.shelf_does(Do::Sure(!sure))); }))
+            .child(chip_button("skip-thin", sure).min_h(woke_ui::look::row_height()).child("Skip low confidence").tooltip(tip(skip_thin_title(s.poe2))).on_click(move |_, _, cx| { let _ = me.update(cx, |this, _| this.shelf_does(Do::Sure(!sure))); }))
             .into_any_element()
     }
     /// Hits for the typed word in the other categories: a click goes there, the word kept.
@@ -132,13 +132,13 @@ impl MarketWindow {
             }
         }
         if s.shelf.is_none() && !s.league.is_empty() && !s.late { list = list.child(skeleton("load-side", 10)) }
-        div().relative().flex_none().w(px(wide)).max_w(relative(0.35)).min_h_0().border_r_1().border_color(LINE).child(list).child(scrollbar(("categories-bar", 1usize), &self.side, w, cx)).into_any_element()
+        div().relative().flex_none().w(px(wide)).max_w(relative(0.35)).min_h_0().border_r_1().border_color(LINE).child(list).into_any_element()
     }
     fn shelf_rows(&mut self, s: &Arc<Shown>, x: &Shelf, label: &str, found: Rc<Vec<usize>>, typed: &str, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let p = &s.picks;
         let cols = [Col::new("name", "Name").up_first(), Col::new("value", "Value").wide(104.).right(), Col::new("change", p.range.long()).wide(136.).right().title(head_title(p.range))];
         let sort = { let me = cx.weak_entity(); on(move |to: Sort, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, _| this.shelf_does(Do::Sort(By::of(to.by)))); }) };
-        let head = heads(&cols, Sort { by: p.sort.id(), down: p.desc }, sort).into_any_element();
+        let head = self.shelf.heads(&cols, Sort { by: p.sort.id(), down: p.desc }, sort).into_any_element();
         if found.is_empty() {
             let empty = if typed.is_empty() { empty_with(Some(big_sign('\u{f002}')), format!("No {} here.", label.to_lowercase()), vec![]) } else {
                 let me = cx.weak_entity();
@@ -194,7 +194,7 @@ fn value(r: &Price, s: &Shown) -> AnyElement {
     let (main, sub) = browse::units(&r.name, chaos, &s.rates);
     let text = worth(r, chaos, main, &s.rates);
     if r.est { return price_as("value", Some(text), None, s.poe2).opacity(0.55).italic().tooltip(tip(ESTIMATE)).into_any_element() }
-    let under = sub.map(|u| div().text_color(FAINT).child(price_text(&grouped(&worth(r, chaos, u, &s.rates)), f32::from(XS), s.poe2)));
+    let under = sub.map(|u| div().text_color(FAINT).child(window_price(&grouped(&worth(r, chaos, u, &s.rates)), f32::from(XS), s.poe2)));
     div().flex().flex_col().items_end().line_height(relative(1.15)).child(price_as("value", Some(text), thin_mark(r.gaps, r.vol, s.poe2).map(|t| t.text()), s.poe2)).children(under).into_any_element()
 }
 fn trend(r: &Price, s: &Shown, reading: bool) -> AnyElement {
@@ -208,7 +208,7 @@ fn trend(r: &Price, s: &Shown, reading: bool) -> AnyElement {
     let line = (r.line.len() > 1).then(|| div().flex_none().w(woke_ui::look::wide(64.)).h(px(20.)).child(marked("line", Spark { values: r.line.clone(), times: r.times.clone(), moments, levels: vec![] })));
     div().flex().items_center().justify_end().gap(px(8.)).children(line).child(delta(Some(change / 100.)).min_w(woke_ui::look::wide(51.)).flex().justify_end()).into_any_element()
 }
-fn foot(s: &Shown, x: &Shelf, shown: usize) -> AnyElement {
+fn foot(s: &Shown, x: &Shelf, shown: usize, age: impl IntoElement) -> AnyElement {
     let (all, est) = (x.rows.len(), x.rows.iter().filter(|r| r.est).count());
     let none = x.rows.iter().filter(|r| r.chaos.is_none()).count();
     let box_ = |id: &'static str, title: String| chip(false).placed(id).num(XS).tooltip(tip(title));
@@ -223,5 +223,5 @@ fn foot(s: &Shown, x: &Shelf, shown: usize) -> AnyElement {
         .child(box_("shown", format!("{shown} of {all} {} shown", if all == 1 { "item" } else { "items" })).child(format!("{shown}/{all}")))
         .children((est > 0).then(|| box_("estimates", ESTIMATE.into()).child(format!("{est} est."))))
         .children((none > 0).then(|| box_("unpriced", browse::NO_PRICE.into()).child(format!("{none} × —"))))
-        .children(divine).into_any_element()
+        .children(divine).child(age).into_any_element()
 }

@@ -15,9 +15,8 @@ use woke_ui::look::{row_height, tall, wide};
 use woke_ui::parts::item::{self, Named, art, tipped};
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Entry, item as choice, open_menu};
-use woke_ui::parts::price::price_text;
+use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{empty_with, skeleton};
 use woke_ui::parts::tiles::{Tile, cells};
 use woke_ui::parts::{bars, bits, in_sight::in_sight, on};
@@ -83,7 +82,7 @@ impl SessionsWindow {
         cx.notify();
     }
 
-    pub(super) fn history(&mut self, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn history(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(l) = self.listing() else { return if self.now.maps_error.is_empty() { skeleton("history-waits", 6).into_any_element() } else { div().into_any_element() } };
         if l.empty {
             return empty_with(Some(item_picture(MAP, 24.)), "Run a map. Maps show here as you run them. They're read from the game's log.", vec![]).into_any_element()
@@ -109,8 +108,7 @@ impl SessionsWindow {
         }
         // The list has an `id` alone: a place would be a child before the first row, which it counts from.
         div().placed("history").relative().flex().flex_col().flex_1().min_h_0()
-            .child(div().id("history-rows").flex().flex_col().flex_1().min_h_0().pb(px(8.)).overflow_y_scroll().track_scroll(&self.scroll[0]).children(rows))
-            .child(scrollbar("history-bar", &self.scroll[0], w, cx)).into_any_element()
+            .child(div().id("history-rows").flex().flex_col().flex_1().min_h_0().pb(px(8.)).overflow_y_scroll().track_scroll(&self.scroll[0]).children(rows)).into_any_element()
     }
 
     fn totals(&self, l: &Listing, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -159,7 +157,7 @@ impl SessionsWindow {
         let (title, date) = words::day(d.at, now_ms());
         let at = d.at;
         let avg = d.avg_ms.map_or(String::new(), |ms| format!(" · avg {}", words::clock(ms)));
-        let money = (d.reads > 0).then(|| div().flex().child("\u{a0}· ").child(div().text_color(sign_of(d.chaos)).child(price_text(&self.money().day(d.chaos, d.rate, d.div), XS.into(), self.now.poe2))));
+        let money = (d.reads > 0).then(|| div().flex().child("\u{a0}· ").child(div().text_color(sign_of(d.chaos)).child(window_price(&self.money().day(d.chaos, d.rate, d.div), XS.into(), self.now.poe2))));
         div().placed(("day", at as usize)).flex().items_center().size_full().gap(px(8.)).px(PAD).pt(px(6.)).border_b_1().border_color(LINE_STRONG).cursor_pointer().reach()
             .child(caret(open)).child(div().label(px(13.5)).text_color(ACCENT).child(title)).when(!date.is_empty(), |x| x.child(div().num(XS).text_color(DIM).child(date)))
             .children(word(|| words::maps(d.maps))).child(div().ml_auto().flex().num(XS).text_color(DIM).child(format!("{}{avg}", words::maps(d.maps))).children(money))
@@ -171,7 +169,7 @@ impl SessionsWindow {
         div().placed(("read", r.at as usize)).flex().items_center().size_full().gap(px(8.)).px(PAD).num(XS)
             .child(div().flex_none().w(wide(TIME)).border_t_1().border_dashed().border_color(LINE_STRONG))
             .child(div().flex_1().min_w_0().truncate().text_color(DIM).children(word(|| words::read_line(r, money))).child(words::read_line(r, money)))
-            .child(div().text_color(sign_of(r.chaos)).child(price_text(&words::signed(r.chaos, |c| money.row(c, r.rate)), XS.into(), self.now.poe2)))
+            .child(div().text_color(sign_of(r.chaos)).child(window_price(&words::signed(r.chaos, |c| money.row(c, r.rate)), XS.into(), self.now.poe2)))
             .tooltip(tip(words::read(r, money)))
     }
     fn row(&self, id: SharedString, at: i64) -> Stateful<Div> {

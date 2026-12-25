@@ -77,3 +77,14 @@ The ninth is `keys-let-go.patch`: every thread has its own record of which keys 
 then leaves a key down in ours that was let go in the game (Shift + Space, which shuts the overlay at the press).
 The next Escape was then Shift + Escape and shut nothing. The record is put right when a window comes to the front and at each key
 pressed (`gpui_platform_windows/src/held.rs`); `crates/ui/tests/held.rs` proves the rule. Apply it after `idle.patch`.
+
+The tenth is `bars.patch`: inside `with_scroll_bars` everything that scrolls down gets a bar, drawn as
+the caller says, and its children have that much less room, as with the web's `overflow: auto`
+(`gpui/src/bars.rs`). A tool's window draws the game's bar with it (`look::panel` in `crates/ui/src/look.rs`).
+A child that only covers its box no longer counts as something to scroll: with padding it left the box
+scrollable by the padding. A `list` keeps what it knew of its rows' heights when its width changes.
+`crates/ui/tests/table.rs` proves it. Apply it after `faults.patch` and `zoom.patch`.
+
+The eleventh is `letters.patch`: `FontFeatures::with_letter_spacing(em)`, the web's `letter-spacing`, for
+which GPUI has no word (`space_letters` in `gpui/src/text_system/line_layout.rs`). Ligatures are off with it.
+Apply it after `zoom.patch`.

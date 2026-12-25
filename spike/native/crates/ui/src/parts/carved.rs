@@ -10,7 +10,7 @@ pub fn bar(set: Set, end: f32) -> impl IntoElement {
 }
 /// The bar over a group of rows, with its words. What follows them is a child of it: a count, a fold arrow, a chip.
 pub fn group(words: impl Into<SharedString>, set: Set) -> Div {
-    div().relative().flex_none().flex().items_center().gap(px(8.)).min_h(tall(26.)).mt(px(6.)).mb(px(4.)).px(px(32.)).label(MD).text_color(c(0xe3c48d))
+    div().relative().flex_none().flex().items_center().gap(px(8.)).min_h(tall(26.)).mt(px(6.)).mb(px(4.)).px(px(32.)).label(MD).spaced(0.04).text_color(c(0xe3c48d))
         .child(bar(set, 20.)).child(div().relative().child(words.into()))
 }
 

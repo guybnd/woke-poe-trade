@@ -26,7 +26,6 @@ use woke_ui::parts::on;
 use woke_ui::parts::popup::{Entry, item};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::saved_tree::{self, Host, Line, SavedTree};
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{chip, empty_with, no_match};
 use woke_ui::places::{Placed as _, word};
@@ -304,8 +303,7 @@ impl Render for RegexWindow {
         let new = button("new").reach().child(icon('+', XS)).child("New").tooltip(tip("Add a search string")).on_click(cx.listener(|this, _, w, cx| this.add(None, w, cx)));
         root.child(div().placed("filter").flex().flex_none().items_center().gap(px(6.)).px(px(12.)).pt(px(8.)).pb(px(6.)).child(div().flex_1().min_w_0().child(search(&self.filter, 0., w, cx))).child(new))
             .child(div().relative().flex().flex_col().flex_auto().min_h_0()
-                .child(div().placed("list").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(loose).child(rows).children(nothing))
-                .child(scrollbar("list-bar", &self.scroll, w, cx)))
+                .child(div().placed("list").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(loose).child(rows).children(nothing)))
             .child(div().flex().flex_none().justify_end().px(px(12.)).py(px(6.)).border_t_1().border_color(LINE)
                 .child(button("generate").reach().child(icon('\u{f35d}', XS)).child(format!("Generate on {site}")).tooltip(tip(format!("Opens {site} beside the list; save what you build straight into it"))).on_click(cx.listener(|this, _, _, cx| this.open_site(cx)))))
     }

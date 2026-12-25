@@ -21,7 +21,6 @@ use woke_ui::parts::bits::icon_button;
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{Tone, banner, chip_button, no_match, skeleton};
 use woke_ui::places::Placed as _;
@@ -222,7 +221,7 @@ impl Render for ChallengesWindow {
             .child(div().flex().flex_none().items_center().gap(px(4.)).p(px(6.)).child(div().flex_1().min_w_0().child(search(&self.filter, 0., w, cx)))
                 .child(chip_button("hide-done", s.hide_done).child(icon('\u{f00c}', XS)).child(format!("Done {done}")).tooltip(tip(if s.hide_done { "Show finished" } else { "Hide finished" })).on_click({ let (of, on) = (self.of.clone(), !s.hide_done); move |_, _, _| of.act(Do::HideDone(on)) })))
             .child(div().relative().flex().flex_col().flex_1().min_h_0()
-                .child(div().placed("list").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(rows)).child(scrollbar("list-bar", &self.scroll, w, cx)))
+                .child(div().placed("list").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(rows)))
             .child(div().flex_none().px(px(8.)).py(px(4.)).num(XS).text_color(DIM).child("Guide by CraniumCarnage"))
     }
 }

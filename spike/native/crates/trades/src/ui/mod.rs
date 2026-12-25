@@ -10,7 +10,7 @@ mod offer;
 pub use dock::TradesIcon;
 use crate::feature::{Do, KIND, Shown, Trades};
 use futures::StreamExt;
-use gpui::{AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Rgba, SharedString, Stateful, Task, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Rgba, Stateful, Task, Window, div, prelude::*, px};
 use crate::replies;
 use serde_json::{Value, json};
 use std::rc::Rc;
@@ -24,6 +24,7 @@ use woke_ui::parts::look::*;
 use woke_ui::parts::on;
 use woke_ui::parts::popup::Popups;
 use woke_ui::parts::reach::ByKey;
+use woke_ui::parts::states::age_light;
 use woke_ui::parts::tabs::{tab, tabs};
 use woke_ui::places::Placed as _;
 use woke_ui::widgets::{Act, bevel, button, item_picture, tip};
@@ -84,7 +85,7 @@ impl TradesWindow {
             if this.update(cx, |_, cx| cx.notify()).is_err() { break }
         }));
     }
-    fn foot(&self, s: &Shown, tell: &Tell) -> Div {
+    fn foot(&self, s: &Shown, tell: &Tell, w: &mut Window, cx: &mut App) -> Div {
         let cues = div().flex().items_center().gap(px(10.)).mr_auto();
         let cues = if s.on_log { cues.child(cue("cue-remove", Act::Right.sign().into_any_element(), "remove", "Right-click a trade to remove it")) } else {
             cues.children(s.step_key.as_ref().map(|k| cue("cue-step", keys(k).into_any_element(), "next step", "Next step for the top offer")))
@@ -92,7 +93,7 @@ impl TradesWindow {
         };
         div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(5.)).border_t_1().border_color(LINE).num(SM).text_color(DIM).child(cues)
             .children((!s.on_log && s.step_key.is_none()).then(|| { let tell = tell.clone(); chip("set-key").child(icon('\u{f11c}', XS)).child("set key").tooltip(tip(SET_KEY)).on_click(move |_, _, _| tell(Do::Settings)) }))
-            .child(prices_age(s.prices_at))
+            .child(age_light(s.prices_at, false, (15, 120), "poe.ninja", w, cx))
     }
 }
 
@@ -108,14 +109,6 @@ fn chip(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
 /// A small button; the lit one is what's next.
 fn small(id: impl Into<gpui::ElementId>, lit: bool) -> Stateful<Div> {
     bevel(id).reach().h(woke_ui::look::tall(22.)).gap(px(4.)).when(lit, |d| d.bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI))
-}
-/// How old the prices are (WAgeDot).
-fn prices_age(at: Option<i64>) -> Stateful<Div> {
-    let mins = at.map(|t| (now_ms() - t).max(0) / 60_000);
-    let ink = match mins { Some(m) if m < 15 => UP, Some(m) if m < 120 => WARN, _ => FAINT };
-    let words: SharedString = at.map_or("—".into(), |t| woke_net::prices::units::ago(Some(t as f64), now_ms() as f64).into());
-    let title: SharedString = at.map_or("No prices from poe.ninja yet".into(), |t| format!("Prices from poe.ninja, read {} at {}", log::day_name(t, now_ms()), log::clock(t)).into());
-    div().placed("prices-age").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(if ink == FAINT { FAINT } else { DIM }).whitespace_nowrap().child(div().flex_none().size(px(6.)).rounded_full().bg(ink)).child(words).tooltip(tip(title))
 }
 /// What is said where nothing is: a picture, a few words, and what to do.
 fn nothing(id: &'static str, picture: &str, words: &'static str, title: &'static str) -> Stateful<Div> {
@@ -166,7 +159,7 @@ impl Render for TradesWindow {
             });
             page.children(none).children(offers(&s, Some(&self.at.popups), &tell)).children(history::history(&s, self.older, more, Some(&self.at.popups), &tell))
         };
-        root.children(problem).child(head).child(page).child(self.foot(&s, &tell))
+        root.children(problem).child(head).child(page).child(self.foot(&s, &tell, window, cx))
     }
 }
 

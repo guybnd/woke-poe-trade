@@ -14,9 +14,8 @@ use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Entry, item as choice, open_menu};
 use woke_ui::parts::profit::{Ask, Profit, said};
 use woke_ui::parts::reach::{ByKey as _, hold};
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{chip_button, empty_with, sign, skeleton};
-use woke_ui::parts::table::{Col, Rows, Sort, heads};
+use woke_ui::parts::table::{Col, Rows, Sort};
 use woke_ui::parts::{bits, choose, on};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent, well};
@@ -104,7 +103,7 @@ impl SessionsWindow {
         };
         let of = self.of.clone();
         let export = button("export").reach().child(icon('\u{f6dd}', XS)).child("Export CSV").on_click(move |_, _, _| of.act(Do::Export(list.iter().map(|s| s.id.clone()).collect())));
-        page.child(heads(&cols, NO_SORT, on(|_, _, _| {}))).child(self.sessions.rows("old-sessions", &cols, rows, w, cx))
+        page.child(self.sessions.heads(&cols, NO_SORT, on(|_, _, _| {}))).child(self.sessions.rows("old-sessions", &cols, rows, w, cx))
             .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).child(export).child(div().num(XS).text_color(DIM).children(word(|| s.desk.exported.clone())).child(s.desk.exported.clone()))).into_any_element()
     }
 
@@ -137,8 +136,7 @@ impl SessionsWindow {
         }), w, cx);
         div().flex().flex_col().flex_1().min_h_0().child(head).children(none.map(|t| div().flex_none().px(PAD).pb(px(6.)).num(XS).text_color(DIM).child(t)))
             .child(div().relative().flex().flex_col().flex_1().min_h_0()
-                .child(div().placed("runs").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll[1]).children(runs).children(before))
-                .child(scrollbar("runs-bar", &self.scroll[1], w, cx)))
+                .child(div().placed("runs").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll[1]).children(runs).children(before)))
             .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).border_t_1().border_color(LINE_SOFT).child(div().num(XS).text_color(DIM).child("Strategy")).child(div().w(wide(192.)).child(rename)).child(div().flex_1())
                 .child(bits::ghost("remove").child(icon('\u{f1f8}', XS)).child("Remove").tooltip(tip("You can undo")).on_click(cx.listener(move |this, _, _, cx| this.remove(&gone, cx))))).into_any_element()
     }
@@ -271,7 +269,7 @@ impl SessionsWindow {
                 money.plain(Some(t.typical)).into_any_element(), div().text_color(DIM).child(money.plain(Some(t.best))).into_any_element(), div().text_color(DIM).child(format!("{}m", woke_net::js::to_fixed(t.minutes, 1))).into_any_element(),
             ]).into_any_element()
         });
-        div().flex().flex_col().flex_1().min_h_0().child(heads(&cols, NO_SORT, on(|_, _, _| {}))).child(self.tiles.rows("old-maps", &cols, rows, w, cx)).into_any_element()
+        div().flex().flex_col().flex_1().min_h_0().child(self.tiles.heads(&cols, NO_SORT, on(|_, _, _| {}))).child(self.tiles.rows("old-maps", &cols, rows, w, cx)).into_any_element()
     }
 }
 /// Its lists keep the order they were saved in.

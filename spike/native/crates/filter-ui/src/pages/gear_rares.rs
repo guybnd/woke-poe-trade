@@ -411,7 +411,7 @@ impl Render for Rares {
         let (width, me) = (self.width.clone(), cx.entity());
         div().track_focus(&self.focus).on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| if e.keystroke.modifiers.control && e.keystroke.key == "v" { this.paste(cx); cx.stop_propagation() }))
             .flex().flex_col().size_full().min_h_0().gap(px(6.)).px(px(10.)).pt(px(6.)).pb(px(8.)).child(top).child(ruler)
-            .child(div().relative().flex().flex_col().flex_1().min_h_0().child(canvas(move |b, _, cx| if (width.get() - f32::from(b.size.width) + 64.).abs() > 0.5 { width.set(f32::from(b.size.width) - 64.); me.update(cx, |_, cx| cx.notify()) }, |_, _, _, _| ()).absolute().size_full())
-                .child(div().placed("gear-body").flex_1().min_h_0().overflow_y_scroll().pr(px(64.)).child(body)).child(side))
+            .child(div().relative().flex().flex_col().flex_1().min_h_0()
+                .child(div().placed("gear-body").flex_1().min_h_0().overflow_y_scroll().pr(px(64.)).child(div().relative().child(canvas(move |b, _, cx| if (width.get() - f32::from(b.size.width)).abs() > 0.5 { width.set(f32::from(b.size.width)); me.update(cx, |_, cx| cx.notify()) }, |_, _, _, _| ()).absolute().size_full()).child(body))).child(side))
     }
 }
