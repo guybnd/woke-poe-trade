@@ -773,16 +773,16 @@ impl Tools {
                 s.value = now;
                 // Sent before it heard of the last settings: a tool just opened is still shut in
                 // these. The page puts them together with its save itself, once it knows we have that.
+                if owed { w.browser.say(tell::has(w.held.heard())) }
                 if owed && self.trying.is_none() {
                     drop(s);
-                    w.browser.say(tell::has(w.held.heard()));
                     cx.emit(ToolsEvent::Changed);
                     return self.pass()
                 }
                 // The unseen try catches up with the game's log too: only the tool it opened isn't yours to keep.
                 if let Some(id) = self.trying { s.set_open(id, false) }
                 // It waits for its own save to come back.
-                w.browser.say(if quiet { tell::has(w.held.heard()) } else { tell::echo(&text, w.held.heard()) });
+                if !owed { w.browser.say(if quiet { tell::has(w.held.heard()) } else { tell::echo(&text, w.held.heard()) }) }
                 drop(s);
                 cx.emit(ToolsEvent::Changed);
             }

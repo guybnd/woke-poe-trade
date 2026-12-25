@@ -343,8 +343,8 @@ pub fn heard(id: u64, what: Heard, cx: &mut App) {
 /// The browser ended, or goes now: every page went with it. What it still says of them is
 /// nobody's news, so this is told by who lets go of it.
 pub fn gone_all(cx: &mut App) { for s in all(cx) { s.update(cx, |s, cx| if s.there { s.went(cx) }) } }
-/// There is no browser for them, and none comes by itself: each offers another try.
-pub fn fail_all(cx: &mut App) { for s in all(cx) { s.update(cx, |s, cx| if !s.there && !s.asked.is_empty() { s.failed = true; cx.notify() }) } }
+/// There is no browser for them, and none comes by itself: each offers another try, and one that is read isn't any more.
+pub fn fail_all(cx: &mut App) { for s in all(cx) { s.update(cx, |s, cx| if !s.there && !s.asked.is_empty() { s.failed = true; s.over(cx); cx.notify() }) } }
 /// The browser is there: those that wait for it open.
 pub fn ready(cx: &mut App) {
     for s in all(cx) { s.update(cx, |s, cx| { if s.reads.is_some() { s.open(cx); } cx.notify() }) }
