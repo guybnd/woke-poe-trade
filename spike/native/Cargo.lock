@@ -7626,6 +7626,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-map-mods"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-core",
+ "woke-feature",
+ "woke-panel",
+ "woke-price",
+ "woke-search-rows",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
+]
+
+[[package]]
 name = "woke-net"
 version = "0.0.0"
 dependencies = [
