@@ -5,6 +5,7 @@ import { applyConfig } from './woke/shared/apply-config'
 import { inNativeApp, windowIsNative } from './woke/shared/native'
 import { Host } from '@/web/background/IPC'
 import type { HostConfig } from '@ipc/types'
+import { mergeSettingsText } from '@ipc/merge-settings'
 import type * as widget from './overlay/widgets'
 import { nextWidgetId } from './overlay/next-id'
 import { LOOT_FILTER_TYPE, lootOnForAll, seedLootFilterWidget } from './woke/loot-filter/widget'
@@ -65,6 +66,42 @@ let _lastSavedText: string | null = null
 // is older than what we hold (a panel mounting after the save has set itself
 // up since), so taking it would undo that.
 const _ownSavesInFlight: string[] = []
+// The settings this page's copy was made from: as it last loaded, saved or was
+// sent them. What it holds beyond that is its own change.
+let _had: string | null = null
+// The same as this page held it before anyone changed something, when that's
+// another text: brought to today's shape, with the defaults its tools fill in.
+let _from: string | null = null
+// The newest that main is known to have: what it sent. And `_from` of that.
+let _told: string | null = null
+let _toldFrom: string | null = null
+function heard (contents: string | null) {
+  _told = contents
+  _toldFrom = null
+}
+export function setConfigHad (contents: string | null, from: string | null = null) {
+  _had = contents
+  _from = from
+}
+/** The page has just started: nothing in its settings is a change yet. */
+export function configStarted () {
+  if (_had == null) return
+  const text = JSON.stringify(toRaw(_config.value))
+  _from = text === _had ? null : text
+  _toldFrom = _from
+}
+/** The tools have filled in what the file didn't have (an update, a game's first
+ *  start): saved, so that a browser tab doesn't take it for a change of its own. */
+export function saveFilledIn () {
+  if (!Host.isElectron || inNativeApp() || window.location.hash === '#setup' || _had == null) return
+  if (JSON.stringify(toRaw(_config.value)) !== _had) saveConfig()
+}
+/** Settings text of another page the way this one holds it, with this start's game on top. */
+export function configHeard (): Config {
+  const config = JSON.parse(_had!) as Config
+  for (const fn of _onConfigTaken) fn(config)
+  return config
+}
 
 export function AppConfig (): Config
 export function AppConfig<T extends widget.Widget> (type: string): T | undefined
@@ -132,7 +169,8 @@ function sendSave (payload: { contents: string, isTemporary: boolean, quiet?: bo
   // The other pages weren't told of this one: the next save has to go out,
   // also when it's back to what they were told last.
   else if (payload.contents !== _lastSavedText) _lastSavedText = null
-  Host.sendEvent({ name: 'CLIENT->MAIN::save-config', payload })
+  Host.sendEvent({ name: 'CLIENT->MAIN::save-config', payload: { ...payload, ...(inNativeApp() ? { had: null } : { had: _had, ...(_from != null && { from: _from }) }) } })
+  setConfigHad(payload.contents)
 }
 
 // woke: for a window that can't close to save (Settings), and for quitting. The
@@ -161,6 +199,7 @@ export async function initConfig () {
     if (own !== -1) {
       // Echoes come back in order, so earlier ones were lost or already seen.
       _ownSavesInFlight.splice(0, own + 1)
+      heard(e.contents)
       // Settings changes the size in place; the echo was what applied it.
       applyFontSize()
       return
@@ -169,7 +208,12 @@ export async function initConfig () {
     // Our echoes after it bring them back, so apply those as before.
     _ownSavesInFlight.length = 0
     _lastSavedText = e.contents
-    updateConfig(JSON.parse(e.contents))
+    // What changed here and isn't saved yet stays: the next save has it.
+    // In the native app's own windows its page script has done that (unsaved.js).
+    const next = _had == null || inNativeApp() ? e.contents : mergeSettingsText(_from ?? _had, JSON.stringify(toRaw(_config.value)), e.contents)
+    setConfigHad(e.contents)
+    heard(e.contents)
+    updateConfig(JSON.parse(next))
     for (const run of configReplaced) run()
   })
 
@@ -182,7 +226,17 @@ export async function initConfig () {
     })
   }
 
+  // A save may not have got there, nor what others saved to here: this one has
+  // all that changed since main was last heard.
+  Host.onLineBack = () => {
+    if (!_config.value) return
+    setConfigHad(_told, _toldFrom)
+    saveConfigQuietly()
+  }
+
   const contents = await Host.getConfig()
+  setConfigHad(contents)
+  heard(contents)
   if (!contents) {
     updateConfig(defaultConfig())
     return

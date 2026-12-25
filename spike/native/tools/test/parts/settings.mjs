@@ -10,6 +10,7 @@ import { gameFolder, withFilter } from './loot-filter.mjs'
 import desktop from './desktop.mjs'
 import filterFolder from './filter-folder.mjs'
 import takeOver from './import.mjs'
+import { wants } from './windows.mjs'
 import { IN, ITEMS, TOP, area, check, config, files, hold, isOn, listed, looks, mustCheck, names, of, page, pct, press, row, rows, said, saved, search, seen, show, shut, slide, text, tickAlways, turn, widget, windowUp, without } from './settings-page.mjs'
 
 // ---- the parts ----
@@ -539,6 +540,95 @@ const inMap = part('tips-and-tours/map', 120, "In a map three price checks show 
   await shut(p)
 })
 
+// ---- many changes at once ----
+
+const LINES = ['Put back what was on the clipboard', 'Say when the overlay is ready'].map(l => `${of(l)} .w-toggle`)
+// More than are used: one that a build draws itself isn't on the page.
+const MOVED = [['woke-regex-library', 'Regex library'], ['woke-pob-builds', 'PoB builds'], ['woke-boss-runs', 'Boss runs'], ['woke-market-tracker', 'Market'], ['woke-trade-searches', 'Trade searches'], ['woke-megalo', 'Jewel searcher']]
+const BAR = '[data-widget-drag]', NEAR = 40
+const hurry = part('settings-in-a-hurry', 280, "Four tools opened, moved and shut one right after the other, three times over, with two switches of Settings between: every last place and switch is in the file, on the screen when each is opened again, and after a restart. So is a change made right before the app quits, and a tool stays shut that was shut.", "A window that this build draws itself: these are the page's. Two changes at the very same moment: that is tried in every order by crates/pages/tests and renderer/test/woke/native-unsaved.test.ts.", async (p, finds, ctx, s) => {
+  const tools = []
+  for (const [type, name] of MOVED) {
+    if (tools.length === 4) break
+    if (await p.open(type, name)) tools.push({ type, name })
+    await p.tidy()
+  }
+  if (tools.length < 3) throw new NotReached(`only ${tools.map(t => t.name).join(', ') || 'none'} of these is a window of the page here`)
+  // No waiting but for what a hand needs: the window, and that it moved.
+  const open = async (q, t) => {
+    await q.overlay(true)
+    await q.allTools()
+    await q.act(`type ${t.name.toLowerCase()}`)
+    await sleep(150)
+    await q.key('Enter')
+    if (!await q.wait(() => q.box(BAR, t.type), 10000, 30)) throw new NotReached(`${t.name} didn't open: ${await q.tools()}`)
+  }
+  const shutIt = async (q, t) => {
+    const b = await q.box(`${BAR} button[aria-label="Hide"]`, t.type) ?? await q.box('button[aria-label="Hide"]', t.type) ?? await q.box('button[title="Close"]', t.type)
+    if (!b) throw new NotReached(`${t.name} has no button to shut it`)
+    await q.click(middle(b))
+  }
+  const spot = (i, n) => [140 + i * 60 + (n % 2) * 260, 70 + i * 40 + n * 60]
+  const move = async (q, t, [x, y]) => {
+    const was = await q.box(BAR, t.type), hold = [was[0] + 90, was[1] + Math.round(was[3] / 2)]
+    // It may stand about there already.
+    if (Math.hypot(x - was[0], y - was[1]) < NEAR * 3) x += NEAR * 5
+    await q.act(`drag ${hold.join(' ')} ${x + 90} ${Math.round(y + was[3] / 2)}`)
+    const now = await q.wait(async () => { const b = await q.box(BAR, t.type); return b && Math.hypot(b[0] - was[0], b[1] - was[1]) > NEAR ? b : null }, 1500, 30)
+    if (!now) throw new NotReached(`${t.name} didn't move from ${was}`)
+    t.before = was
+    t.at = now
+  }
+  const on = {}, switches = async (q, want) => {
+    await page(q, 'Look & icon row')
+    for (const sw of LINES) { await turn(q, sw, want); on[sw] = want }
+    await shutIt(q, { type: IN, name: 'Settings' })
+  }
+  for (let n = 0; n < 3; n++) {
+    for (const [i, t] of tools.entries()) {
+      await open(p, t)
+      await move(p, t, spot(i, n))
+      await shutIt(p, t)
+      if (i === 1) await switches(p, n % 2 === 0)
+    }
+  }
+  await p.overlay(false)
+  await sleep(3000)
+
+  const places = () => Object.fromEntries(tools.map(t => [t.name, widget(config(s), t.type)?.anchor]))
+  const right = async (q, when) => {
+    const c = config(s)
+    finds.check(`${when}: both switches are in the file`, c?.restoreClipboard === on[LINES[0]] && c?.showAttachNotification === on[LINES[1]], show([c?.restoreClipboard, c?.showAttachNotification, on]))
+    finds.check(`${when}: the tools are shut in the file`, c && tools.every(t => widget(c, t.type)?.wmWants === 'hide'), show(tools.map(t => [t.name, widget(c, t.type)?.wmWants])))
+    await q.overlay(true)
+    await sleep(700)
+    const up = await q.tools() ?? null
+    finds.check(`${when}: and on the screen`, up && !tools.some(t => up.includes(t.type)), show(up))
+    for (const t of tools) {
+      await open(q, t)
+      await sleep(400)
+      const b = await q.box(BAR, t.type)
+      finds.check(`${when}: ${t.name} is where it was put last`, b && Math.hypot(b[0] - t.at[0], b[1] - t.at[1]) < NEAR, `${b}, put at ${t.at}, before that at ${t.before}`)
+      await shutIt(q, t)
+    }
+    await page(q, 'Look & icon row')
+    for (const sw of LINES) finds.check(`${when}: ${sw} is as clicked`, await isOn(q, sw) === on[sw], show(await isOn(q, sw)))
+    await shutIt(q, { type: IN, name: 'Settings' })
+  }
+  await right(p, 'after the hurry')
+  await p.keep('after-the-hurry')
+  // Changed and gone: nothing waits for the file here.
+  const last = tools[0]
+  await open(p, last)
+  await move(p, last, [520, 330])
+  await shutIt(p, last)
+  const q = await ctx.again(), had = places()
+  await right(q, 'after a restart')
+  await q.overlay(false)
+  await sleep(1500)
+  finds.check('and looking at them changed no place in the file', show(places()) === show(had), `${show(had)}, then ${show(places())}`)
+}, { covers: [] })
+
 export default [
   area('settings-pages', [appLog, performance, essence, newKey]),
   area('settings-check', [priceCheck]),
@@ -552,6 +642,7 @@ export default [
   area('settings-tips', [tips], { change: withFilter, before: kept => { for (const g of [1, 2]) fs.mkdirSync(gameFolder(kept, g), { recursive: true }) } }),
   area('settings-tips-map', [inMap], { change: c => Object.assign(widget(c, 'price-check'), { hotkey: 'K', hotkeyHold: 'Alt' }) }),
   area('settings-file', [file]),
+  area('settings-hurry', [hurry], { change: c => { c.woke.hints = without; for (const [type, wmTitle] of MOVED) wants(c, type, { wmTitle, anchor: undefined }) } }),
   ...takeOver,
   ...desktop,
   ...filterFolder

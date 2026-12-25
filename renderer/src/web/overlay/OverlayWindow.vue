@@ -96,8 +96,6 @@ function openedOutside (wmId: number) {
   wm.hide(wmId)
   wm.show(wmId)
 }
-// Only when the settings were swapped under it. The echo of our own save would
-// close a Settings window opened just after that save went out.
 // The native app's dock opens windows through the settings, so there it stays;
 // what else opening does (in front, Settings makes way) is done here.
 const openIds = () => wm.widgets.value.filter(w => w.wmWants === 'show').map(w => w.wmId)
@@ -113,7 +111,7 @@ configReplaced.add(() => {
     const before = wereOpen
     // The app's own windows were opened there already.
     for (const w of wm.widgets.value) if (w.wmWants === 'show' && !before.includes(w.wmId) && !windowIsNative(w.wmType)) openedOutside(w.wmId)
-  } else if (front.value.wmType === 'settings') wm.hide(front.value.wmId)
+  }
   // Setup for the other game doesn't send this one's hotkeys itself.
   pushHostConfig()
 })
