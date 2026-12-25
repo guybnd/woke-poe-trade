@@ -164,6 +164,8 @@ const typing = part('trade-searches-window', 150, 'The saved searches of the gam
   await tapIn(p, SEARCHES, 'filter')
   await p.act('type belt')
   finds.check('typing in the list filters again', await p.wait(() => row(2) && !row(1) && !row(3), 3000), names(p, windowOf(p, SEARCHES)))
+  // What it hears, it says over the network: a while later on a busy PC.
+  await sleep(1000)
   finds.check('and the page hears none of it', !said.length, show(said))
   await p.key('Ctrl+A'); await p.key('Delete')
   await p.wait(() => row(1) && row(3), 3000)
@@ -192,8 +194,13 @@ const alone = part('site-without-the-page', 120, "With nothing that needs the to
   let at = null
   const inPage = async () => { at = page(); if (!at) throw new NotReached(`no page beside the list: ${names(p, windowOf(p, SEARCHES))}`); said.length = 0; await p.click([at[0] + at[2] / 2, at[1] + at[3] * 0.6]); return p.wait(() => said.includes('click'), 2000) }
   const back = async () => await openWindow(p, SEARCHES, 'trade searches') && await spot(p, SEARCHES, 'beside', 4000)
+  p.mark()
   await tapIn(p, SEARCHES, 'saved-1')
+  const clicked = Date.now()
   if (!finds.check('a click opens the page beside the list', await spot(p, SEARCHES, 'beside', 6000) && await p.wait(() => said.includes('up'), 20000), `${names(p, windowOf(p, SEARCHES))}; the page: ${show(said)}`)) return
+  // From no browser at all to a site that runs: its start and the page that holds sites, not all of today's page.
+  finds.check('soon after the click', Date.now() - clicked < 5000, `${Date.now() - clicked} ms`)
+  finds.check("on a page of its own, without today's", p.said('tools: the browser starts for a site'), p.since().filter(l => l.includes('tools: ')).join(' | '))
   // After the browser's own first rest, which is when it once went out of sight.
   await sleep(3000)
   await p.keep('beside')

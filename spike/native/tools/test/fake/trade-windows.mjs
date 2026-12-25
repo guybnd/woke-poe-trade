@@ -97,6 +97,7 @@ export default ({ game, how, say, where, gets }) => {
     if (url.host === 'www.pathofexile.com') { if (how !== 'says-nothing') over = true; if (how === 'drops') list = list.filter(x => x !== e); return tell() }
     over = false
     origin = url.origin
+    if (!site && how !== 'whole-page') say('tools: the browser starts for a site')
     site = { live: /\/live(\?|$)/.test(e.url) }
     total = null
     const page = await fetch(url).then(a => a.text())
