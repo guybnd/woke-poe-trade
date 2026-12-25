@@ -10,6 +10,7 @@ use gpui::{App, Context, Pixels, Point, WeakEntity};
 use serde_json::{Value, json};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 use std::cell::Cell;
 use woke_panel::ties::{MenuTies, Stash, Ties, Undo};
 use woke_panel::Names;
@@ -66,13 +67,14 @@ impl MenuTies for Menu {
         let name = name.to_owned();
         self.later(cx, move |o, cx| { platform::open_overlay_now(); o.search_for(&name, cx) });
     }
-    fn check(&self, item: woke_core::ParsedItem, at: Point<Pixels>, cx: &mut App) {
+    fn check(&self, item: woke_core::ParsedItem, listing: Option<String>, at: Point<Pixels>, cx: &mut App) {
         let it = self.overlay.clone();
         // Once the window asking is done: the check opens in it.
         cx.defer(move |cx| {
             let Some(win) = it.read_with(cx, |o, _| o.win).ok().flatten() else { return };
             let _ = win.update(cx, |_, w, cx| it.update(cx, |o, cx| {
                 let at = (o.rect.x + (f32::from(at.x) * o.scale) as i32, o.rect.y + (f32::from(at.y) * o.scale) as i32);
+                o.reprice = listing.map(|id| (id, Instant::now()));
                 o.check_made(None, at, move |books, league| books.check_item(item, league), w, cx);
             }));
         });

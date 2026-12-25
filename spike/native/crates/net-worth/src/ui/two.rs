@@ -5,7 +5,7 @@ use super::details::{kind_row, number, press, split};
 use super::hold::{hint, rate_window};
 use super::items::{self, Row, Show};
 use super::line::{self, Piece};
-use super::parts::{cue, hide_chip, progress, tab_label};
+use super::parts::{cue, foot, hide_chip, progress, read_age, tab_label};
 use super::sold::{Known, unit_switch};
 use super::{NetWorthWindow, View};
 use crate::feature::{Do, State};
@@ -88,7 +88,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     v.second = waits.is_some().then(|| cx.spawn(async move |this, cx| { cx.background_executor().timer(Duration::from_secs(1)).await; let _ = this.update(cx, |_, cx| cx.notify()); }));
     if st.running { let words = st.words(); all.push(progress(if words.is_empty() { "Reading your public tabs".into() } else { words }, st.progress.map(|p| (p.done, p.total)), waits, !items.is_empty()).into_any_element()) }
     // Not counted yet: what it was worth last stands meanwhile, above.
-    if s.two.is_none() && (s.two_waits || !items.is_empty()) {
+    if uncounted(&s, items.len()) {
         v.hold.rows = None;
         if !st.running { all.push(empty_with(Some(sign('\u{f252}')), if s.two_fails { "Couldn't read what your tabs had. Trying again…" } else if s.two_waits { "Reading what your tabs had…" } else { "Waiting for poe.ninja prices…" }, vec![]).into_any_element()) }
         all.push(cues(v, ui, &t, items.len()).into_any_element());
@@ -264,11 +264,15 @@ fn list(v: &mut NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Vec<Held>>, w: &m
     all
 }
 
+/// There are tabs, but what they hold isn't there yet, or not summed.
+fn uncounted(s: &State, items: usize) -> bool { s.two.is_none() && (s.two_waits || items > 0) }
 /// What wasn't counted.
 fn cues(v: &NetWorthWindow, ui: &Ui, t: &Told, items: usize) -> Div {
     let (p, st) = (&v.hold.picks, ui.s.sync.as_ref().map(|x| x.status.clone()).unwrap_or_default());
     let flips = |f: fn(&mut super::hold::Picks)| ui.does(move |v, (), _, _| f(&mut v.hold.picks));
-    let mut all = vec![cue("cue-tabs", '\u{f0ac}', count(t.rows.tabs.len(), "public tab", "public tabs"), "Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings.", None)];
+    let mut all = vec![];
+    // How many there are isn't known before they are counted.
+    if !uncounted(&ui.s, items) { all.push(cue("cue-tabs", '\u{f0ac}', count(t.rows.tabs.len(), "public tab", "public tabs"), "Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings.", None)) }
     if t.rows.unpriced > 0 { all.push(cue("cue-unpriced", '\u{f059}', format!("{} no price", t.rows.unpriced), format!("No poe.ninja price. Click to {}", if p.unpriced { "hide them" } else { "list them, to set your own" }), Some((p.unpriced, flips(|p| p.unpriced = !p.unpriced))))) }
     if t.rows.ignored > 0 { all.push(cue("cue-out", '\u{f05e}', format!("{} left out", t.rows.ignored), format!("Left out of the total by you. Click to {}", if p.ignored { "hide them" } else { "list them" }), Some((p.ignored, flips(|p| p.ignored = !p.ignored))))) }
     let rest = if st.running { String::new() } else { st.rest(items) };
@@ -277,7 +281,7 @@ fn cues(v: &NetWorthWindow, ui: &Ui, t: &Told, items: usize) -> Div {
     let label = |k: &str| ui.s.kinds["options"].as_array().and_then(|l| l.iter().find(|o| o["key"] == k)).and_then(|o| o["label"].as_str()).unwrap_or(k).to_string();
     let left = st.left_out(label);
     if !left.is_empty() { all.push(cue("cue-kinds", '\u{f0b0}', left.clone(), left, None)) }
-    div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).border_t_1().border_color(LINE).children(all)
+    foot(all.into_iter().map(IntoElement::into_any_element).collect(), read_age(ui, "Public tabs", st.read_at, st.running))
 }
 /// Under your sales while the sync is off.
 pub fn turn_on(ui: &Ui, s: &State) -> Option<AnyElement> {

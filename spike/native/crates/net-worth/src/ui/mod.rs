@@ -326,7 +326,7 @@ impl NetWorthWindow {
             View::Listed if asks => one(parts::sign_in(ui, "Sign in to pathofexile.com to see your Faustus listings.")),
             View::Sales => sold::draw(self, ui, w, cx),
             View::Listed => up::draw(self, ui, w, cx),
-            _ if s.poe2 => two::draw(self, ui, w, cx),
+            _ if s.poe2 => { self.hold.settle(); two::draw(self, ui, w, cx) }
             View::Runs if s.worth.is_some() => runs::draw(self, ui, w, cx),
             _ if picking(s) => picks::draw(self, ui, w, cx),
             _ if s.worth.is_none() && s.reader.running => one(parts::progress("Reading your tabs", s.reader.progress.as_ref().map(|p| (p.done, p.total)), None, false)),
@@ -348,8 +348,12 @@ impl Render for NetWorthWindow {
         let head = self.tabs(&ui, v, w, cx);
         let banner = self.banner(&ui.s, v);
         let mut page = self.page(&ui, v, w, cx);
-        if ui.poe2 && !ui.s.league.is_empty() { let at = if page.len() > 1 { page.len() - 1 } else { page.len() }; page.insert(at, allowance::draw(self, w, cx)) }
-        root.children(head).children(banner).children(page).children(two::turn_on(&ui, &ui.s)).children(follow(&ui, self.held))
+        // Over the foot, which is the last of any page with more than one thing on it.
+        if ui.poe2 && !ui.s.league.is_empty() {
+            let at = if page.len() > 1 { page.len() - 1 } else { page.len() };
+            page.splice(at..at, two::turn_on(&ui, &ui.s).into_iter().chain([allowance::draw(self, w, cx)]));
+        }
+        root.children(head).children(banner).children(page).children(follow(&ui, self.held))
     }
 }
 /// The box that is open, for the rows to look in.

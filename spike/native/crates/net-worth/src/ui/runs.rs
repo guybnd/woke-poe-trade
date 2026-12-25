@@ -123,11 +123,11 @@ fn profit_title(ui: &Ui, o: &OpenRun) -> String {
 fn ink(n: Option<f64>) -> Rgba { tone(n.filter(|n| n.abs() >= 0.05)) }
 /// What an item's tooltip goes by: the one you hold, else its name.
 pub fn known(v: &NetWorthWindow, ui: &Ui, key: Option<&str>, name: &str) -> Known {
-    let held = ui.s.worth.as_ref().map(|worth| v.hold.known.get((Same(worth.clone()), ui.s.divine.map(f64::to_bits)), || super::hold::Known::of(worth, ui.s.divine)));
+    let held = super::hold::known_of(&v.hold.known, &ui.s);
     Known::Name(name_of(held.as_deref(), key, name))
 }
 pub fn name_of(held: Option<&super::hold::Known>, key: Option<&str>, name: &str) -> woke_ui::parts::item::Named {
-    match key.and_then(|k| held?.line(k)) { Some(l) => named(&l.tip, l.frame, l.variant.as_ref()), None => named(words::plain_name(name), -1, None) }
+    match key.and_then(|k| held?.line(k)).or_else(|| held?.called(name)) { Some(l) => named(&l.tip, l.frame, l.variant.as_ref()), None => named(words::plain_name(name), -1, None) }
 }
 
 // ---- what you do ----

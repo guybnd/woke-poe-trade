@@ -183,7 +183,7 @@ fn chart_part(v: &NetWorthWindow, ui: &Ui, n: &Now, l: &Layout, beside: bool, to
     let empty = series.len() < 2;
     let least = l.chart.unwrap_or(if beside { 80. } else { 60. }) as f32;
     let (u, piece) = (ui.clone(), p.clone());
-    let line = div().relative().child(sized(&d.wide[1], true)).child(sized(&d.high[0], false)).map(|d| if beside { d.flex_1().min_h(px(least)) } else { d.flex_none().h(px(least)) })
+    let line = div().placed("line-room").relative().child(sized(&d.wide[1], true)).child(sized(&d.high[0], false)).map(|d| if beside { d.flex_1().min_h(px(least)) } else { d.flex_none().h(px(least)) })
         .child(if empty { div().size_full().flex().items_center().justify_center().num(XS).text_color(DIM).child("The line fills in as you refresh.").into_any_element() } else {
             div().absolute().top_0().left_0().size_full().child(fit(move |_, h, _, _| chart("worth-line", line::chart_of(&u, &piece, h, true), line::hover(&u, &piece, part, wide.get(), point_at.clone(), Some(press.clone()))).into_any_element())).into_any_element()
         });
@@ -204,12 +204,12 @@ pub fn press(ui: &Ui, p: &Piece, can_start: bool) -> On<(usize, gpui::Point<gpui
     ui.does(move |v, (i, at): (usize, gpui::Point<gpui::Pixels>), w, cx| {
         let field = cx.new(|cx| { let mut f = Field::number("", w, cx); f.set(line::dropped(&p.series[i]), cx); f });
         v.hold.more.spent = Some(field.clone());
-        let (from, p, was) = (p.series[i].at, p.clone(), ui2.clone());
+        let (from, p, was, known) = (p.series[i].at, p.clone(), ui2.clone(), super::hold::known_of(&v.hold.known, &ui2.s));
         let start: Option<On<i64>> = can_start.then(|| was.does(|v, at: i64, _, _| { v.hold.more.run_from = Some(at); v.feature.act(View::Runs.save(false)) }));
         ui2.popups.update(cx, |pop, cx| pop.toggle(SharedString::from(format!("read {from}")), at, cx, move |w, cx| {
             // As things are now: a mark you just set shows.
             let Some(s) = was.feature.state() else { return div().into_any_element() };
-            line::card(&Ui { s, ..was.clone() }, &p, i, &field, start.clone(), w, cx)
+            line::card(&Ui { s, ..was.clone() }, &p, i, known.as_deref(), &field, start.clone(), w, cx)
         }));
     })
 }
@@ -231,8 +231,13 @@ fn hour_part(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Cont
     let four = |a: [Stateful<Div>; 4]| { let [a, b, c, d] = a; div().flex().gap(px(12.)).child(grows(div(), 1.3).child(a)).children([b, c, d].map(|x| grows(div(), 1.).child(x))) };
     use woke_sessions::rates::RateTime;
     let (with_hub, with_off) = (h.time != RateTime::Play, h.time == RateTime::All);
+    let (u, figure) = (ui.clone(), (r.per_hour.map_or_else(|| if r.hub_only { "No maps" } else { "—" }.to_string(), |p| ui.money.signed(p)), r.per_hour.map(|p| p.total_cmp(&0.)), ui.money.coin()));
+    let big = woke_ui::parts::roll::roll("rate-roll", figure, 22., move |(t, way, coin)| {
+        let ink = tone(way.map(|w| w as i8 as f64));
+        if way.is_some() { u.with_coin_of(t.clone(), coin, 16.) } else { div().child(t.clone()) }.text_color(ink).into_any_element()
+    }, w, cx);
     let tiles = four([
-        div().placed("rate-big").flex().flex_col().gap(px(1.)).child(caps("Per hour")).child(div().num(px(18.)).text_color(tone(r.per_hour)).child(rate(16.))).tooltip(help(rate_tip(ui, i))),
+        div().placed("rate-big").flex().flex_col().gap(px(1.)).child(caps("Per hour")).child(div().num(px(18.)).child(big)).tooltip(help(rate_tip(ui, i))),
         number("Maps", r.maps.to_string()),
         number("Median map", r.median_map.map_or("—".into(), rates::short_span)).tooltip(tip("The middle map's time: short visits barely move it")),
         number("Played", span(r.rate_ms)).tooltip(tip(words::played_tip(r, h.from_log, with_hub, with_off))),
@@ -350,7 +355,7 @@ pub fn change_line(ui: &Ui, known: &Known, group: &str, c: &Change, edit: Option
     let out = ui.s.prefs.ignored.contains(&c.key);
     let text = if count > 1. { format!("{} × {}", format_amount(count), c.name) } else { c.name.clone() };
     let value = ui.with_coin(format!("{}{}", if up { '+' } else { '−' }, ui.money.text(chaos)), 13.).when(!out, |d| d.text_color(if up { UP } else { DOWN }));
-    hold_line(ui, Held { id: format!("{group} {}{}", if up { '+' } else { '-' }, c.key).into(), key: &c.key, icon: &c.icon, name: &c.name, text, held: known.line(&c.key), prefs: &ui.s.prefs, title: ui.money.raw(chaos) }, value, edit, w, cx)
+    hold_line(ui, Held { id: format!("{group} {}{}", if up { '+' } else { '-' }, c.key).into(), key: &c.key, icon: &c.icon, name: &c.name, text, held: known.line(&c.key), like: known.called(&c.name), prefs: &ui.s.prefs, title: ui.money.raw(chaos) }, value, edit, w, cx)
 }
 struct SpendRow { at: i64, text: String, spent: bool, label: &'static str, mark: Option<&'static str> }
 /// The reads of a group that are purchases, cancel one or lost currency, each
@@ -406,7 +411,7 @@ fn side_col(v: &NetWorthWindow, ui: &Ui, n: &Now, [sold, place, moves]: [bool; 3
 }
 pub fn move_line(ui: &Ui, m: &ledger::Move, l: &crate::value::Line, edit: Option<&OpenBox>, w: &mut Window, cx: &mut App) -> AnyElement {
     let value = div().flex().items_center().text_color(tone(Some(m.change))).child(format!("{} (", words::percent(Some(m.change)))).child(ui.change(m.chaos, 13.)).child(")");
-    hold_line(ui, Held { id: format!("move {}", l.key).into(), key: &l.key, icon: &l.icon, name: &l.name, text: l.name.to_string(), held: Some(l), prefs: &ui.s.prefs, title: ui.money.raw(m.chaos) }, value, edit, w, cx)
+    hold_line(ui, Held { id: format!("move {}", l.key).into(), key: &l.key, icon: &l.icon, name: &l.name, text: l.name.to_string(), held: Some(l), like: None, prefs: &ui.s.prefs, title: ui.money.raw(m.chaos) }, value, edit, w, cx)
 }
 /// One kind and what it holds, as a bar: a click shows only that.
 pub fn kind_row(ui: &Ui, id: &'static str, picture: &str, name: impl Into<SharedString>, chaos: f64, share: f64, lit: bool) -> Stateful<Div> {
