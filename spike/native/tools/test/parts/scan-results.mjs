@@ -148,7 +148,8 @@ const bar = mine('runes-bar', 2, 120, 'In a map the runes you carry stand in a b
   go('MapBloomingField', 80, 72)
   finds.check('another map clears the list', await saved(p, s, SOLVER, w => w.carried.length === 0) && await p.wait(() => !at('carried-bar'), 3000), show(list()))
   await p.overlay(true)
-  await undo(p)
+  // Its note stands over the icons, not in the tool's window.
+  await p.tap('overlay', 'button undo')
   finds.check('and Undo brings it back', await saved(p, s, SOLVER, w => show(w.carried) === '["power"]'), show(list()))
   await p.overlay(false)
 })
