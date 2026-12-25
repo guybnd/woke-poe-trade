@@ -269,7 +269,7 @@ fn with_the_overlay_shut_its_a_note(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_steps_outlast_a_switch_of_profile(cx: &mut TestAppContext) {
+fn a_switch_of_profile_shuts_the_steps(cx: &mut TestAppContext) {
     both(cx, true, |mut r, _| {
         r.act(|f, cx| f.save(cx));
         let first = r.filter.read_with(&r.cx, |f, _| f.file());
@@ -278,12 +278,16 @@ fn the_steps_outlast_a_switch_of_profile(cx: &mut TestAppContext) {
         let second = r.filter.read_with(&r.cx, |f, _| f.file());
         assert!(first != second);
         assert_eq!((steps(&r), r.last().0.as_str()), (Some(second.clone()), "Switched to Second."));
-        // Back to the first, which exists: still about the second, and done tells the game nothing.
+        // Back to the first, which the game doesn't list either: its note has the steps, the pop-up is gone.
         let id = r.filter.read_with(&r.cx, |f, _| f.profiles.list().iter().map(|p| p["id"].as_u64().unwrap()).find(|id| *id != f.profiles.active()).unwrap());
         r.act(|f, cx| assert!(f.switch_profile(id, cx)));
-        assert_eq!(steps(&r), Some(second));
-        r.act(|f, cx| f.close_new_file(true, cx));
         assert_eq!((steps(&r), r.sent.borrow().len(), reload(&r).unwrap().new_file), (None, 0, true));
+        assert_eq!(r.last().0, format!("Switched to {}. To use it, in Options › Game, press Reload next to Item Filter.", r.filter.read_with(&r.cx, |f, _| f.profile_name(id))));
+        // The second one goes to the first as well, by itself: no pop-up for that.
+        let other = r.filter.read_with(&r.cx, |f, _| f.profiles.list().iter().map(|p| p["id"].as_u64().unwrap()).find(|x| *x != id).unwrap());
+        r.act(|f, cx| assert!(f.switch_profile(other, cx)));
+        r.act(|f, cx| f.delete_profile(other, cx));
+        assert_eq!((steps(&r), r.sent.borrow().len(), r.filter.read_with(&r.cx, |f, _| f.file())), (None, 0, first));
         r.act(|f, cx| f.reload_now(cx));
         assert_eq!(r.sent.borrow().len(), 1);
     });

@@ -155,7 +155,7 @@ pub fn say(words: &str) {
 }
 #[derive(Clone, Default)]
 struct Region {
-    spots: Option<Vec<[i32; 4]>>, under: Vec<[i32; 4]>, active: bool, unseen: bool,
+    spots: Option<Vec<[i32; 4]>>, under: Vec<[i32; 4]>, /** Lies in front with the keyboard here too. */ over: Vec<[i32; 4]>, active: bool, unseen: bool,
     /// The page's own tools aren't to be seen, only what stands in `own`.
     away: bool,
     /// Sites in windows drawn elsewhere, each less what lies over it.
@@ -179,6 +179,10 @@ pub fn spots(list: Option<&[[i32; 4]]>) {
 }
 pub fn under(front: Vec<[i32; 4]>) {
     REGION.with(|r| r.borrow_mut().under = front);
+    cut();
+}
+pub fn under_always(over: Vec<[i32; 4]>) {
+    REGION.with(|r| r.borrow_mut().over = over);
     cut();
 }
 pub fn active(on: bool) {
@@ -206,7 +210,7 @@ pub fn unseen(on: bool, forget: bool) {
 }
 fn cut() {
     let Some(window) = window_of() else { return };
-    let Region { spots, under, active, unseen, away, own, own_keys } = REGION.with(|r| r.borrow().clone());
+    let Region { spots, under, over: always, active, unseen, away, own, own_keys } = REGION.with(|r| r.borrow().clone());
     let spots = if unseen || away { Some(vec![]) } else { spots };
     unsafe {
         // Held: the whole of it, while something on it is dragged.
@@ -220,6 +224,7 @@ fn cut() {
         let mix = |spot, how| onto(all, spot, how);
         for spot in list { mix(spot, RGN_OR) }
         if !active || own_keys { for front in under { mix(front, RGN_DIFF) } }
+        for front in always { mix(front, RGN_DIFF) }
         for (at, over) in own {
             let one = CreateRectRgn(0, 0, 0, 0);
             onto(one, at, RGN_OR);

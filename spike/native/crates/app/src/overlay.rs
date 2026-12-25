@@ -340,6 +340,8 @@ pub struct Overlay {
     loot_place: Option<Position>,
     /// Where the steps for a new filter file were drawn.
     steps_drawn: Rc<Cell<Bounds<Pixels>>>,
+    /// The last step of Stricter or Looser: one before it has nothing more to say.
+    filter_step: u32,
     /// Its window closed: its pages go in a while, unless it opens again.
     loot_rest: Option<Task<()>>,
     /// When the overlay's own key last came as one still held.
@@ -446,7 +448,7 @@ impl Overlay {
                 self.playing(cx);
                 if game { self.on_screen() }
                 if game { self.greet(window, cx) }
-                if game { self.web.read(cx).show_trade(false) } else if overlay && self.open.is_some() { self.web.read(cx).show_trade(self.by_itself(cx).is_none()) }
+                if game { self.web.read(cx).show_trade(false) } else if overlay && self.open.is_some() { self.web.read(cx).show_trade(self.trade_seen(cx)) }
                 self.see_tools(window.viewport_size(), cx);
                 cx.notify();
             }
@@ -875,12 +877,13 @@ impl Overlay {
         let seen = self.windows_seen();
         let play = self.stays_seen();
         let own = self.windows.update(cx, |w, cx| { w.see_or_play(seen, play, cx); if seen { w.cover(cx) } else { vec![] } });
-        let front = loot.into_iter().chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden)).chain(self.steps_at(cx))
-            .map(|b| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)).collect();
+        let front = loot.into_iter().chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden));
+        let real = |b: Bounds<Pixels>| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32);
+        let (front, over) = (front.map(real).collect(), self.steps_at(cx).map(real).into_iter().collect());
         // Out of sight nothing draws that would say so.
         if !seen { woke_window::site::place(&[], cx) }
         let sites = if seen { self.sites_at.clone() } else { vec![] };
-        self.tools.update(cx, |t, cx| { t.under(front); let any = !sites.is_empty(); t.own(sites, !on); t.show(on || any, cx) });
+        self.tools.update(cx, |t, cx| { t.under(front); t.under_always(over); let any = !sites.is_empty(); t.own(sites, !on); t.show(on || any, cx) });
     }
     fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
@@ -1297,7 +1300,9 @@ impl Overlay {
             let said = words.clone();
             let _ = this.update(cx, |this, cx| this.note_back(words.into(), undo, cx));
             let Some(back) = back else { return };
+            let Ok(mine) = this.update(cx, |this, _| { this.filter_step += 1; this.filter_step }) else { return };
             while filter.update(cx, |f, _| f.saving) { cx.background_executor().timer(tick).await }
+            if this.update(cx, |this, _| this.filter_step != mine).unwrap_or(true) { return }
             let failed = filter.update(cx, |f, cx| f.error.is_some().then(|| f.step_back(back, cx)));
             if let Some(words) = failed { let _ = this.update(cx, |this, cx| this.note(words, cx)); return }
             // The step made a new file, or the game still can't see one: how to use it.
@@ -2267,7 +2272,7 @@ pub fn run(args: &[String]) {
                 typed: Default::default(),
                 ties: Default::default(),
                 loot_up: None,
-                loot_place: loot_window::saved_place(), steps_drawn: Rc::default(),
+                loot_place: loot_window::saved_place(), steps_drawn: Rc::default(), filter_step: 0,
                 loot_rest: None,
                 held_key: None,
                 unused: None,

@@ -228,6 +228,7 @@ fn obey(cmd: Cmd) {
     unsafe {
         match cmd {
             Cmd::Under(front) => page::under(front),
+            Cmd::UnderAlways(over) => page::under_always(over),
             Cmd::Unseen(on, forget) => page::unseen(on, forget),
             Cmd::Rest(asleep) => {
                 page::spots(Some(&[]));

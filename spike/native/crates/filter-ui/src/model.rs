@@ -83,7 +83,7 @@ const REST: Duration = Duration::from_secs(20);
 /// An answer to waiting prices, to take back.
 struct Answered { undo: step_hold::Undo, logged: Vec<Logged>, soon: bool }
 /// What a save you asked for is for, when that is worth a word.
-pub(crate) enum OnceSaved { Switched(String), Rebuilt }
+pub(crate) enum OnceSaved { Switched(String), Rebuilt, /** A switch that something else tells of. */ Quiet }
 enum ToLog { Add(String, Vec<Logged>), Drop(String, Vec<Logged>) }
 
 pub struct Filter {
@@ -772,7 +772,7 @@ impl Filter {
         if !self.ready() || !self.profiles.switch(id) { return false }
         (self.saving, self.switching) = (true, true);
         self.save_next = Some(true);
-        self.once_saved = said.map(OnceSaved::Switched);
+        self.once_saved = Some(said.map_or(OnceSaved::Quiet, OnceSaved::Switched));
         self.read_profile(cx);
         true
     }
