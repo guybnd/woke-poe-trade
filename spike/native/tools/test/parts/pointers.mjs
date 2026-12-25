@@ -31,8 +31,8 @@ export default [{
         const game = await p.act('pointer')
         finds.check("over the game it is the game's", /^(windows|none|another)/.test(game), game)
         await shows('dark on an icon of the toolbar', `dark ${side}`, icon && middle(icon))
-        const card = await mustCard(p, 'net-worth'), line = p.inside('overlay', card, 'open')
-        await shows('gold on the line of its card, the game in front', `gold ${side}`, line && middle(line))
+        const card = await mustCard(p, 'net-worth'), opens = p.inside('overlay', card, 'open')
+        await shows('gold on the line of its card, the game in front', `gold ${side}`, opens && middle(opens))
         finds.check('the game is still in front', await p.front())
         await move([5, 5]); await sleep(600)
 
