@@ -142,7 +142,7 @@ impl Line for Tab {
         match said {
             Said::Ready if std::mem::take(&mut self.behind) => {}
             Said::Ready => host.tabs().front.store(self.id, Relaxed),
-            Said::Save { value, text, temporary, quiet } => {
+            Said::Save { value, text, temporary, quiet, .. } => {
                 let now = host.setup.settings();
                 if self.afar && names_new_paths(&value, &now) {
                     host.tell(Word::Log("tab: another device may not change a file or program in the settings".into()));
