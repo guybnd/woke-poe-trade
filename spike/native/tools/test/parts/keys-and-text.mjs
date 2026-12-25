@@ -56,6 +56,8 @@ export async function menus (p, { check, keep }) {
   await p.key('Up')
   await p.key('Enter')
   await p.gone('overlay', 'menu', 2000)
+  // The list goes a frame before the box says what was picked.
+  await p.wait(async () => await valueOf(p, COIN) !== last, 2000)
   const before = await valueOf(p, COIN)
   check('Up takes the one before it', before !== last, before)
   await open()
@@ -63,6 +65,7 @@ export async function menus (p, { check, keep }) {
   await p.act(`type ${last.slice(0, 3)}`)
   await p.key('Enter')
   await p.gone('overlay', 'menu', 2000)
+  await p.wait(async () => await valueOf(p, COIN) === last, 2000)
   check('typing its first letters finds one', await valueOf(p, COIN) === last, await valueOf(p, COIN))
   await open()
   await p.key('Home')
@@ -127,7 +130,8 @@ export async function typed (p, { check, has }) {
   if (!await has(c => c.windowTitle === 'first second')) throw new NotReached('a typed title is not saved')
   const at = await boxOf(p, TITLE), left = p.places('overlay').filter(a => within(at, a[1])).pop()?.[1] ?? at
   await sleep(700)
-  const spot = [left[0] + 24, left[1] + left[3] / 2]
+  // Well inside the first word, in a narrow font too.
+  const spot = [left[0] + 12, left[1] + left[3] / 2]
   await p.click(spot)
   await p.click(spot)
   await p.act('type x')
