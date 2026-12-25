@@ -139,9 +139,9 @@ export default ({ game, how, say, where, gets }) => {
       if (what === 'key') {
         if (held === rest) { held = null; return }
         if (!app.front && (rest === 'Shift+Space' || rest === 'Escape')) closed = rest
-        if (rest === 'Alt+Shift+F') { open = up = true; app.front = false; if (how === 'key-leaks') gets('F') }
+        if (rest === 'Alt+Shift+F' && app.front) { open = up = true; app.front = false; if (how === 'key-leaks') gets('F') }
         if (rest === 'Alt+F') {
-          if (card) { if (how !== 'silent') say('Click into the game first, hover the item, then press Alt + F.') } else { card = item.split(/\r?\n/)[2]; up = true; app.front = false; own = null; built = items[card] ?? 4; back = [] }
+          if (card) { if (how !== 'silent') say('Click into the game first, hover the item, then press Alt + F.') } else { gets('Ctrl+C'); if (how === 'copies-twice') gets('Ctrl+C'); card = item.split(/\r?\n/)[2]; up = true; app.front = false; own = null; built = items[card] ?? 4; back = [] }
         }
         if (rest === 'Shift+Space') { app.front = !app.front; up = !app.front }
         if (rest === 'Escape') { card = null; menu = null; up = false; app.front = true }

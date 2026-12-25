@@ -143,7 +143,7 @@ export class Player {
   /** Lines of the app since `mark()`. */
   mark () { this.#from = this.session.log.length; return this }
   /** The same lines, without the time in front of each. */
-  since () { return this.session.log.slice(this.#from).map(l => l.slice(9)) }
+  since () { return this.session.log.slice(this.#from).map(l => l.replace(/^ *\d+\.\d\d  /, '')) }
   /**
    * Whether the app logged this since then, anywhere in a line: many begin with who says it (`tools: `).
    * A single word is the line's beginning, so `ready` isn't found in the middle of another.

@@ -159,8 +159,8 @@ const closing = part('closing-key-after-a-hover', 120, "The filter's window open
       if (!shut && !await p.front()) await p.overlay(false)
       if (!await p.front()) throw new NotReached('the overlay stays open')
     }
-    // Closed by that key: this is the press that is let go in the game.
-    if (!p.place('overlay', 'loot-filter')) { await open(p); await cross() }
+    // Closed by that key: this is the press that is let go in the game. With the overlay still up its key isn't the app's.
+    if (await p.front()) { await open(p); await cross() }
     await once('')
     const icon = await p.at('dock', 'icon loot-filter', 5000)
     if (!icon) throw new NotReached('no Loot filter icon over the game')
@@ -329,7 +329,7 @@ export default [
       await p.tap('overlay', 'key-0')
       finds.check('the tile 0 hides it too', await p.wait(() => /hid/i.test(says() ?? ''), 4000), says())
       let got = await p.got()
-      finds.check('the game got none of the keys', !got, got)
+      finds.check('the game copied the item once, for Alt + F, and got none of the keys', got === 'Ctrl+C', got)
 
       // The rebuilt filter brings a banner to the card, which makes it taller: only then it stands still.
       await p.at('overlay', 'banner-save', 8000)

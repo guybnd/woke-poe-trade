@@ -13,7 +13,7 @@ const WRONG = {
   'auto-strictness': [['mid-map', /in the map it stays/], ['not-saved', /in the file too/], ['dead-undo', /Undo brings the old/], ['auto-types', /the game got no key/]],
   'area-level': [['one-level', /levelling rules decide/]],
   'filter-level-keys': [['types-in-map', /out in a map nothing/], ['twice', /typed once/], ['not-saved', /one step, in the file/]],
-  'alt-f-card': [['dead-keys', /key \d sets \w+/], ['keys-leak', /none of the keys/], ['silent', /go to the game first/], ['narrow', /drags it wider/]],
+  'alt-f-card': [['dead-keys', /key \d sets \w+/], ['keys-leak', /none of the keys/], ['copies-twice', /copied the item once/], ['silent', /go to the game first/], ['narrow', /drags it wider/]],
   'filter-place': [['both-sides', /left edge moves alone/]],
   'filter-window': [['forgets', /after a restart/], ['jumps', /Reset size/]],
   'filter-in-the-game-folder': [['writes-at-start', /left the other's filter alone/], ['overwrites', /what lay there was kept/], ['bad-copy', /what lay there was kept/], ['copies-again', /keeps the one copy/], ['not-back', /back to the byte/], ['twice', /, once/]],

@@ -109,6 +109,8 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         match m {
             WM_KEYDOWN if wp.0 == 0x43 && GetKeyState(VK_CONTROL.0 as i32) < 0 => {
                 ASKED.fetch_add(1, Ordering::Relaxed);
+                // Told each time it's asked, in order with its other keys: a copy asked twice is two.
+                GOT.lock().unwrap().push("Ctrl+C".into());
                 // Not SetTimer: that one only ticks every 16 ms.
                 std::thread::sleep(Duration::from_millis(COPY_MS));
                 let text: Vec<u16> = ITEM.lock().unwrap().encode_utf16().chain([0]).collect();
@@ -569,7 +571,7 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     let asked = ASKED.load(Ordering::Relaxed);
     press(&[(VK_CONTROL, true)]);
     wait(40);
-    // Twice, as an impatient hand does.
+    // Twice, as an impatient hand does: at most one copy for each.
     for _ in 0..2 { combo(&[k(0x44)]); wait(120) }
     press(&[(VK_CONTROL, false)]);
     wait(1200);
@@ -578,7 +580,7 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     combo(&[VK_ESCAPE]);
     wait(600);
     let saw = got();
-    say("Escape shuts it, and the game got no stray key", front() && saw.is_empty(), saw);
+    say("Escape shuts it, and the game got no stray key", front() && matches!(saw.as_str(), "Ctrl+C" | "Ctrl+C Ctrl+C"), saw);
 
     // The loot filter: opened by name, then its stricter and looser keys, which only say a word at the foot of the screen.
     let before = grab(0, 0, sw, sh);
