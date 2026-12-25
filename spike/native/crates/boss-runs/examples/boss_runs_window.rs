@@ -20,10 +20,12 @@ use std::time::{Duration, Instant};
 use woke_base::time::now_ms;
 use woke_boss_runs::feature::{BossRuns, Do, KIND, Outside};
 use woke_boss_runs::prices::Quote;
-use woke_boss_runs::ui::BossRunsWindow;
+use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
+use woke_dock::play::{Play as Dock, Spot};
+use woke_feature::log::Opened;
 use woke_feature::*;
 use woke_net::prices::book::{PriceBook, namespace_for_type};
-use woke_settings::Game;
+use woke_settings::{Game, Settings};
 
 fn repo() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..") }
 
@@ -38,7 +40,7 @@ impl Outside for Trade {
     fn unid_page(&self, _: &Played, name: &str) -> Option<String> { Some(format!("https://example.test/{name}")) }
 }
 #[derive(Default)]
-struct Fake { settings: Mutex<Arc<Value>>, all: OnceLock<Weak<Features>>, links: Mutex<Vec<String>> }
+struct Fake { settings: Mutex<Arc<Value>>, all: OnceLock<Weak<Features>>, links: Mutex<Vec<String>>, opened: Mutex<Vec<(String, Value)>> }
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) {
@@ -52,7 +54,7 @@ impl App for Fake {
     fn chat(&self, _: &str) -> u32 { 0 }
     fn search_stash(&self, _: &str) {}
     fn sound(&self, _: Sound) {}
-    fn open(&self, _: &str, _: Value) {}
+    fn open(&self, kind: &str, to: Value) { self.opened.lock().unwrap().push((kind.into(), to)) }
     fn link(&self, url: &str) { self.links.lock().unwrap().push(url.into()) }
     fn alert(&self, _: &str, _: &str) {}
     fn tell_page(&self, _: &str, _: Value) {}
@@ -101,7 +103,7 @@ impl Play {
         if prices { all.prices(book(poe2)) }
         let mine = h.clone();
         let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, screen, vec![entry], move |a| a.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)));
-        r.open(0, None);
+        if more["closed"].is_null() { r.open(0, None) }
         Play { r, app, all, trade, h: mine, poe2 }
     }
     /// What is saved, once it's as wanted: 5 s at most.
@@ -136,12 +138,58 @@ pub fn main() {
         std::mem::forget(p);
         let mut p = Play::new(out.clone(), poe2, (1280., 800.), json!({}), true);
         steps(&mut p);
+        std::mem::forget(p);
+        let kill = json!({ "ts": now_ms(), "drops": [{ "name": if poe2 { "Hand of Wisdom and Action" } else { "Dawnbreaker" }, "qty": 1 }] });
+        let mine = if poe2 { json!({ "poe2": { "kills": { "poe2-xesht": [kill] } }, "closed": true }) } else { json!({ "kills": { "uber-exarch": [kill] }, "tier": "pinnacle", "closed": true }) };
+        let mut p = Play::new(out.clone(), poe2, (1280., 800.), mine, true);
+        icon(&mut p);
         println!("{}: all steps", p.r.tag);
         std::mem::forget(p);
     }
     std::process::exit(0);
 }
 
+/// Over the game, in a boss's arena: the icon and its card.
+fn icon(p: &mut Play) {
+    let h = p.h.clone();
+    let mut set = Settings::new(if p.poe2 { Game::Poe2 } else { Game::Poe1 }, json!({ "widgets": [{ "wmId": 3, "wmType": KIND }] }));
+    let id = set.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == KIND)).unwrap().id.clone();
+    set.set_module(&id, true);
+    let d = p.r.with(|s, _, cx| {
+        use gpui::AppContext as _;
+        let d = cx.new(|cx| { let mut d = Dock::new(std::rc::Rc::new(std::cell::RefCell::new(set)), 0., cx); d.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx); d.state(true, false, false, cx); d });
+        s.over = Some(d.clone().into());
+        d
+    });
+    let look = |p: &mut Play| { let d = d.clone(); p.r.with(|_, _, cx| d.read(cx).core().look("boss-runs").map(|l| (l.badge.clone(), l.show))) };
+    let line = |t: &str, n: u32| format!("2026/11/04 21:40:0{n} {n} cff94598 [DEBUG Client 21088] {t}");
+    p.all.log_opened(Opened { path: "a".into(), poe2: p.poe2, id: 1, at: 0 });
+    let enter = |p: &mut Play, area: &str, n: u32| p.all.log_lines("a", &[line(area, n)], |_| Some(now_ms()), n as u64);
+    enter(p, "Generating level 65 area \"HideoutLuxurious\" with seed 1", 1);
+    p.r.settle();
+    assert_ne!(look(p).map(|l| l.1), Some(true));
+    enter(p, if p.poe2 { "Generating level 82 area \"BreachDomain_01\" with seed 5" } else { "Generating level 85 area \"MapWorldsPrimordialBoss3\" with seed 5" }, 2);
+    let end = Instant::now() + Duration::from_secs(5);
+    while look(p) != Some((Some("1".into()), true)) { p.r.settle(); assert!(Instant::now() < end, "no icon: {:?}", look(p)) }
+    let on = |p: &mut Play, s: Spot| { let (d, n) = (d.clone(), s.number()); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.mouse_over(&[n], cx))); p.r.settle() };
+    on(p, Spot::Icon("boss-runs"));
+    p.r.wait("average");
+    on(p, Spot::Card("boss-runs"));
+    p.r.shot("card");
+    // "Log a kill" of its menu, and a click with the overlay up.
+    let act = |p: &mut Play, act: &'static str| { let d = d.clone(); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| c.act("boss-runs", act, "")))) };
+    let boss = if p.poe2 { "poe2-xesht" } else { "uber-exarch" };
+    act(p, "log");
+    p.saved("the arena's", |s| s["selected"] == boss);
+    let end = Instant::now() + Duration::from_secs(5);
+    while *p.app.opened.lock().unwrap() != [(KIND.to_string(), json!({ "log": boss }))] { p.r.settle(); assert!(Instant::now() < end, "its window never opened") }
+    if !p.poe2 { p.saved("not hidden", |s| s["tier"] == "all") }
+    p.r.with(|s, _, _| s.over = None);
+    p.r.open(0, Some(json!({ "log": boss })));
+    p.r.wait("save-kill");
+    act(p, "activate");
+    p.r.gone("save-kill");
+}
 fn steps(p: &mut Play) {
     let (boss, drop) = if p.poe2 { ("poe2-arbiter-of-ash", "Morior Invictus") } else { ("uber-maven", "Progenesis") };
     p.r.wait(&format!("boss-{boss}"));
