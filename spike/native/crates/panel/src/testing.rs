@@ -1138,13 +1138,13 @@ mod allowance {
             let mut o = o;
             o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); cx.notify() });
             settle(&mut o);
-            let line = |o: &Open| o.panel.read_with(o.cx, |p, _| p.frame.traffic().unwrap());
+            let line = |o: &Open| o.panel.read_with(o.cx, |p, _| p.frame.meter.traffic(p.frame.client.as_ref().unwrap()));
             assert_eq!(line(&o).why().unwrap(), ("5 searches in 10 s (limit 5): 3 price checks, 2 stash sync.".into(), 2));
             // Only PoE 2 has a stash sync.
             assert_eq!(line(&o).sync.is_some(), game == Game::Poe2);
             if game == Game::Poe1 { continue }
             for (minutes, left) in [(60, 3_600_000.), (0, 0.)] {
-                o.panel.update(o.cx, |p, cx| p.ask_app("poe2-stash-sync-pause", json!({ "minutes": minutes }), cx));
+                o.panel.update(o.cx, |p, cx| crate::allowance::ask_app(p, "poe2-stash-sync-pause", json!({ "minutes": minutes }), cx));
                 o.cx.run_until_parked();
                 assert_eq!(line(&o).sync.unwrap().paused_for, left);
             }
@@ -1162,7 +1162,7 @@ mod allowance {
             Some(json!({}))
         });
         let o = open(Game::Poe2, &item(Game::Poe2, "RareItem"), empty(), |p, _| p, cx);
-        o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); p.leave_out_of_sync("gem", cx) });
+        o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); crate::allowance::leave_out(p, "gem", cx) });
         o.cx.run_until_parked();
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.note.clone()).as_deref(), Some("Left out of the stash sync"));
         let undo = o.panel.update(o.cx, |p, _| p.undo.clone()).unwrap();

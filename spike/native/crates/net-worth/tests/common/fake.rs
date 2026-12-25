@@ -21,14 +21,12 @@ pub struct Fake {
     /// The answer to "stash-reader-read".
     pub read: Mutex<Option<Asked>>, pub opened: Mutex<Vec<Value>>, pub client: Mutex<Option<Client>>,
     /// What the background answers to the rest, and what it was asked.
-    pub says: Mutex<HashMap<String, Value>>, pub asked: Mutex<Vec<(String, Value)>>, pub clocks: AtomicI64, pub slow: AtomicI64, pub held: Mutex<String>, pub fails: AtomicBool,
+    pub says: Mutex<HashMap<String, Value>>, pub asked: Mutex<Vec<(String, Value)>>, pub clocks: AtomicI64, pub asking: AtomicI64, pub slow: AtomicI64, pub held: Mutex<String>, pub fails: AtomicBool,
     /// What the features were told of each other.
     pub heard: Mutex<Vec<(String, Value)>>,
 }
-impl App for Fake {
-    fn settings(&self) -> Arc<Value> { Arc::new(self.settings.lock().unwrap().clone()) }
-    fn change(&self, f: &mut dyn FnMut(&mut Value)) { f(&mut self.settings.lock().unwrap()) }
-    fn ask(&self, _: Option<Game>, op: &str, args: &Value) -> Asked {
+impl Fake {
+    fn answer(&self, op: &str, args: &Value) -> Asked {
         let at = || format!("{}/{}", args["collection"].as_str().unwrap(), args["key"].as_str().unwrap());
         if self.locked.load(SeqCst) && op.starts_with("doc-") { return Err("held by another program".into()) }
         let held = self.held.lock().unwrap().clone();
@@ -44,7 +42,17 @@ impl App for Fake {
             "market-daily-prices" => self.days.lock().unwrap().to_string(),
             "trade-history" => json!({ "league": args["league"], "readAt": self.now.load(std::sync::atomic::Ordering::SeqCst).max(1), "sales": *self.sales.lock().unwrap(), "error": null }).to_string(),
             "poe2-stash" => self.sync.lock().unwrap().to_string(),
-            "poe2-sync-exclusions" => json!({ "excluded": [], "options": [] }).to_string(),
+            "poe2-sync-exclusions" => {
+                let mut says = self.says.lock().unwrap();
+                let all = says.entry(op.into()).or_insert_with(|| json!({ "excluded": [], "options": [] }));
+                if let Some(kind) = args["category"].as_str() {
+                    self.asked.lock().unwrap().push((op.into(), args.clone()));
+                    let out = all["excluded"].as_array_mut().unwrap();
+                    out.retain(|k| k != kind);
+                    if args["excluded"] == true { out.push(kind.into()) }
+                }
+                all.to_string()
+            }
             "poe2-stash-history" => {
                 // Through the background's own code, as the file is kept.
                 let mut p = self.points.lock().unwrap();
@@ -61,6 +69,16 @@ impl App for Fake {
                 return self.says.lock().unwrap().get(op).map(Value::to_string).ok_or(format!("nobody asked for {op}"));
             }
         })
+    }
+}
+impl App for Fake {
+    fn settings(&self) -> Arc<Value> { Arc::new(self.settings.lock().unwrap().clone()) }
+    fn change(&self, f: &mut dyn FnMut(&mut Value)) { f(&mut self.settings.lock().unwrap()) }
+    fn ask(&self, _: Option<Game>, op: &str, args: &Value) -> Asked {
+        self.asking.fetch_add(1, SeqCst);
+        let said = self.answer(op, args);
+        self.asking.fetch_sub(1, SeqCst);
+        said
     }
     /// Whole: how far back is reckoned from this PC's own clock.
     fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> {
@@ -138,3 +156,14 @@ impl Transport for Site {
     }
 }
 pub fn asks(app: &Fake, site: &Site) { *app.client.lock().unwrap() = Some(Client::with(ClientOptions { account_name: "me#1".into(), ..Default::default() }, Box::new(site.clone()), Box::new(Fast(Instant::now())))) }
+/// Waits until nothing is asked any more and the feature rests: a read that comes sooner than that is minutes away in the game.
+pub fn rests(app: &Fake) {
+    let mut last = (app.clocks.load(SeqCst), Instant::now());
+    let end = Instant::now() + Duration::from_secs(10);
+    while last.1.elapsed() < Duration::from_millis(25) {
+        assert!(Instant::now() < end, "it never rests");
+        std::thread::sleep(Duration::from_millis(1));
+        let now = app.clocks.load(SeqCst);
+        if now != last.0 || app.asking.load(SeqCst) > 0 { last = (now, Instant::now()) }
+    }
+}

@@ -1022,7 +1022,7 @@ impl Panel {
         let t = &l.table;
         let v = &t.view;
         let link = |cx: &mut Context<Self>| self.small("browser", false).tooltip(tip("Open this search on the trade site")).child("Browser").on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }));
-        let why = |limited: bool, cx: &mut Context<Self>| if limited { super::allowance::why(&self.frame, cx) } else { None };
+        let why = |limited: bool, cx: &mut Context<Self>| if limited { super::allowance::why(&self.frame.meter, self.frame.client.as_ref(), cx) } else { None };
         if let Some(e) = &v.error {
             return Some(div().mt(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
                 .relative().children(woke_ui::places::word(|| format!("failed {}", words::failure(e)))).child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(e))

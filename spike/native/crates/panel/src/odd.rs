@@ -1,6 +1,7 @@
 //! The window for a check that isn't a price: a quest item's notes, an item
 //! too new for the data, one that can't be read, and no league to price in.
 use woke_ui::places::Placed as _;
+use super::allowance::{Meter, Metered};
 use super::frame::{Frame, Framed, note_box, shell};
 use super::listings::Market;
 use super::ninja::coin_file;
@@ -49,6 +50,11 @@ impl Framed for Odd {
     fn frame(&mut self) -> &mut Frame { &mut self.frame }
     fn pinned(&self) -> bool { self.pinned }
     fn league(&self) -> String { self.league.clone() }
+}
+impl Metered for Odd {
+    fn meter(&mut self) -> &mut Meter { &mut self.frame.meter }
+    fn client(&self) -> Option<woke_net::Client> { self.frame.client.clone() }
+    fn poe2(&self) -> bool { self.frame.is_poe2() }
     // An item that was read has its own window.
     fn told(&mut self, _: &'static str, _: super::ties::Undo, _: &mut Context<Self>) {}
 }
