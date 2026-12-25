@@ -373,6 +373,14 @@ export function poe2Granted (t, itemLines) {
   return { gems, ambiguous: [...new Set(ambiguous)], unknown }
 }
 
+/**
+ * Skills of one name that are another skill on another version of the item:
+ * Byrnabas has a cold tornado (Storm Caster) or a lightning one. The app takes
+ * the element in brackets where the item's other lines are of it.
+ */
+const VERSIONS = { 'Storm Caster (Lightning)': 'SkillGemByrnabasTornadoLightning' }
+const idOf = (bases, gem) => bases[gem.BaseItemType]?.Id.split('/').pop()
+
 /** "take -5% less Damage" is 5% less: the game's own handler for it isn't one we have. */
 const positive = (row) => JSON.parse(JSON.stringify(row).replace(/-(\d+(?:\.\d+)?%) (less|reduced)\b/g, '$1 $2'))
 
@@ -403,17 +411,21 @@ async function buildPoe2 (openGame, statText) {
 
   const text = read('poe2/item-text.json').gems
   const old = read('poe2/gem-levels.json')
-  const chosen = new Set(granted.values())
-  const only = { ...game, table: async (name, ...rest) => { const rows = await game.table(name, ...rest); return name === 'SkillGems' ? rows.filter(r => chosen.has(r._index)) : rows } }
-  const rows = (await poe2ItemText(only, { words })).gems
   const src = await poe2Gems(game, LEVELS)
-  // The gems the app knows, as build-poe2-gem-levels.mjs has them, and these.
-  const known = new Set(readFileSync(join(DATA, 'poe2/en/items.ndjson'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'GEM').map(i => i.name))
-  // One gem per name, so readGems has nothing left to choose; the supports keep theirs.
-  const chosenIds = new Set([...chosen].map(g => bases[skillGems[g].BaseItemType].Id))
-  const chosenNames = new Set([...chosen].map(g => bases[skillGems[g].BaseItemType].Name))
-  for (const n of chosenNames) known.add(n)
-  const built = readGems(Object.fromEntries(Object.entries(src.gems).filter(([id, g]) => chosenIds.has(id) || !chosenNames.has(g.base_item.display_name))), src.skills, known)
+  /** The rows of some gems, by the gem's name. */
+  const rowsOf = async (chosen) => {
+    const only = { ...game, table: async (name, ...rest) => { const rows = await game.table(name, ...rest); return name === 'SkillGems' ? rows.filter(r => chosen.has(r._index)) : rows } }
+    const rows = (await poe2ItemText(only, { words })).gems
+    // The gems the app knows, as build-poe2-gem-levels.mjs has them, and these.
+    const known = new Set(readFileSync(join(DATA, 'poe2/en/items.ndjson'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'GEM').map(i => i.name))
+    // One gem per name, so readGems has nothing left to choose; the supports keep theirs.
+    const chosenIds = new Set([...chosen].map(g => bases[skillGems[g].BaseItemType].Id))
+    const chosenNames = new Set([...chosen].map(g => bases[skillGems[g].BaseItemType].Name))
+    for (const n of chosenNames) known.add(n)
+    const built = readGems(Object.fromEntries(Object.entries(src.gems).filter(([id, g]) => chosenIds.has(id) || !chosenNames.has(g.base_item.display_name))), src.skills, known)
+    return { rows, built }
+  }
+  const { rows, built } = await rowsOf(new Set(granted.values()))
 
   const gems = {}
   const levels = {}
@@ -430,6 +442,15 @@ async function buildPoe2 (openGame, statText) {
       const { requires, ...row } = built[gem]
       levels[name] = positive(requires && JSON.stringify(requires) !== JSON.stringify(old.requires) ? { ...row, requires } : row)
     }
+  }
+  for (const [name, id] of Object.entries(VERSIONS)) {
+    const g = skillGems.findIndex(r => idOf(bases, r) === id)
+    const gem = g < 0 ? undefined : bases[skillGems[g].BaseItemType].Name
+    const { rows, built } = await rowsOf(new Set([g]))
+    if (!gem || !rows[gem]?.text || !built[gem]) throw new Error(`${name}: ${id} isn't in the game's files as it was`)
+    const { requires, ...row } = built[gem]
+    gems[name] = positive(rows[gem])
+    levels[name] = positive(row)
   }
   write('poe2/item-skills.json', { gems: sorted(gems), levels: sorted(levels) }, notes, game.version)
 }

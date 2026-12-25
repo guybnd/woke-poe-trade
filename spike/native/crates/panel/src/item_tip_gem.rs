@@ -228,7 +228,7 @@ impl GemView {
         let picture = |dir: &str| Some(format!("{dir}/{slug}.webp")).filter(|p| art::image(p).is_some());
         let left: Vec<Rc<Rich>> = left;
         let icon = picture("poe2-skill-icons");
-        let name = Rc::new(lay(&[span(tip.name.as_str(), NAME_FACE, c(0x84c5bf))], NAME_FACE, most, true, window));
+        let name = Rc::new(lay(&[span(item["shown"].as_str().unwrap_or(&tip.name), NAME_FACE, c(0x84c5bf))], NAME_FACE, most, true, window));
         let head = name.w + 42. + if icon.is_some() { 68. } else { 0. };
         let inner = left.iter().chain(sections.iter().flat_map(|s| &s.1)).map(|r| r.w + 28.).fold(head, f32::max);
         Some(GemView {
