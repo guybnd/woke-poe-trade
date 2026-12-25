@@ -257,7 +257,7 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
   const did = async line => { const told = await p.act(line); if (told !== 'true') throw new NotReached(`${line}: ${told}`) }
   /** A picture of the game's window wherever it is: `at` its corner on the screen. */
   const look = async name => {
-    const file = `${ctx.name}-over-${name}`.replace(/[^\w-]/g, '_'), at = await p.act(`shot ${file}`)
+    const file = `${p.ctx.name}-over-${name}`.replace(/[^\w-]/g, '_'), at = await p.act(`shot ${file}`)
     if (at === 'none') throw new NotReached(`no picture ${name} to measure`)
     return { at, pic: Picture.read(path.join(p.shots, `${file}.png`)) }
   }
@@ -270,7 +270,8 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
   const bar = await spot(p, LIB, 'title'), box = whole()
   if (!bar) throw new NotReached('the Regex library has no title bar')
   const first = await look('first'), { w, h } = first.pic
-  const [w2, h2] = [Math.round(w * 0.8), Math.round(h * 0.8)]
+  // Clear of the taskbar: that lies over any game that doesn't fill the screen.
+  const [w2, h2] = [Math.round(w * 0.8), Math.round(h * 0.8)], bottom = Math.round(60 * z)
   if (box[0] + box[2] > w2 - 40 || box[1] + box[3] > h2 - 40) throw new NotReached(`the window at ${show(box)} doesn't fit a game of ${w2} x ${h2}`)
   /** How much of `box` is other in one picture than in another, looked for there `by` pixels off. */
   const other = (pic, than, box, by = 0) => pic.share(box, (r, g, b, x, y) => { const i = ((y + by) * than.w + x + by) * than.each, d = than.data; return Math.max(Math.abs(d[i] - r), Math.abs(d[i + 1] - g), Math.abs(d[i + 2] - b)) > 24 }).share
@@ -294,8 +295,8 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
   let page = null
   try {
     for (const [name, to] of [
-      ['moved', [w - w2, h - h2, w2, h2]],
-      ['another shape', [40, 30, w2, Math.round(h * 0.95)]],
+      ['moved', [w - w2, h - h2 - bottom, w2, h2]],
+      ['another shape', [40, 30, w2, h - 30 - bottom]],
       ['the whole screen again', [0, 0, w, h]]
     ]) {
       await p.overlay(false)
