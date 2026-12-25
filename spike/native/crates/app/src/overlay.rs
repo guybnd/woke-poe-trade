@@ -1067,6 +1067,8 @@ impl Overlay {
     /// A click beside everything, or the overlay's own key: back to the game.
     #[track_caller]
     fn leave(&mut self, cx: &mut Context<Self>) {
+        // A box that asked for the keyboard, and never got it.
+        if !self.active { self.boxed = false }
         if self.pinned { self.say_who("left"); platform::send(Cmd::FocusGame) } else { self.shut(cx) }
     }
     /// A note may quote a chat line, a buyer or a name the player gave: its words go to a test only, never to the log.

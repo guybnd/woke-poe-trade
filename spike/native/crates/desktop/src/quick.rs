@@ -37,7 +37,7 @@ impl OwnKey {
     pub fn hotkey(&mut self, at: u32) {
         // Told by the keyboard as well. One let go of since is another press, of the key without what is held beside it.
         let near = if self.is_down(at) { NEAR } else { TICK };
-        if self.presses.iter().any(|p| at.wrapping_sub(*p) <= near) { return }
+        if self.presses.iter().any(|p| at.wrapping_sub(*p) <= near) { self.by_hotkey |= self.is_down(at); return }
         // Its end has the same time, or is taken in already as this comes late.
         let ended = self.ended.take().filter(|end| before(at, *end));
         let new = !self.is_down(at);
@@ -56,9 +56,9 @@ impl OwnKey {
     }
     /// For the log: what the keyboard told last, before `at`.
     pub fn words(&self, at: u32) -> String { format!("the keyboard told of it {} ms before, as {}", at.wrapping_sub(self.last) as i32, if self.down { "down" } else { "up" }) }
-    /// It counts as down at `at`, and Windows may be asked whether it is. Not after a hotkey: this app sends the end of
+    /// It counts as held since it did something, and Windows may be asked whether it is. Not after a hotkey: this app sends the end of
     /// its key itself then, so that Windows has one still held as up.
-    pub fn to_ask(&self, at: u32) -> bool { self.is_down(at) && !self.by_hotkey }
+    pub fn to_ask(&self, at: u32) -> bool { self.is_down(at) && self.held() && !self.by_hotkey }
     /// Windows was asked at `at`, and has the key up: its end was told to nobody here.
     pub fn is_up(&mut self, at: u32) { if self.to_ask(at) { self.told(false, at) } }
     /// Still held since the press that counted, as far as was told.
@@ -128,8 +128,16 @@ mod tests {
         assert!(!k.to_ask(1500) && k.held());
         k.hotkey(1940);
         assert!(!k.acts(false, 1940) && !k.to_ask(1940));
-        // The end told after all, late: it's no end of a press to come.
+        // Told by both, it was a hotkey all the same.
         k.told(false, 2000);
+        k.told(true, 2500);
+        k.hotkey(2500);
+        assert!(k.acts(false, 2500) && !k.to_ask(2510));
+        k.is_up(2510);
+        k.told(true, 2900);
+        assert!(!k.acts(false, 2900));
+        // The end told after all, late: it's no end of a press to come.
+        k.told(false, 2950);
         k.told(true, 3000);
         assert!(k.acts(false, 3000));
         k.is_up(3040);

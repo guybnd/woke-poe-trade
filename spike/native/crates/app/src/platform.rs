@@ -556,7 +556,7 @@ fn run(titles: Vec<String>) {
                             log("the overlay's key in a site");
                             if LEAVING.load(Ordering::SeqCst) || !with(|s| s.open) { own_key_pressed(msg.time) }
                             else if with(|s| if s.site_told { s.site_again = if s.site_again.is_some() { None } else { Some(msg.time) }; false } else { s.site_told = true; true }) { emit(Event::SiteKey) }
-                        }
+                        } else { own_ignored(false, msg.time) }
                     }
                     else if let Some(hk) = with(|s| s.hotkeys.get((id - FIRST_ID) as usize).cloned()) {
                         let hk = with_its_alt(hk);
@@ -902,10 +902,10 @@ fn own_opening_ends() -> bool {
     not_opened(false);
     true
 }
-/// Said once a hold.
+/// Said once or twice a hold: its repeats come closer than this, but for the first one.
 fn own_ignored(repeats: bool, at: u32) {
     static SAID: Mutex<Option<Instant>> = Mutex::new(None);
-    if lock(&SAID).replace(Instant::now()).is_some_and(|t| t.elapsed() <= Duration::from_secs(1)) { return }
+    if lock(&SAID).replace(Instant::now()).is_some_and(|t| t.elapsed() <= Duration::from_millis(300)) { return }
     log(format!("the overlay's own key came as one still held, so it does nothing: {}, {}", if repeats { "it came as a repeat" } else { "it came as a new one" }, with(|s| s.own_key.words(at))))
 }
 fn own_key_pressed(at: u32) {
