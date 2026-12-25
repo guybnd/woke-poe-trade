@@ -10,7 +10,7 @@ use woke_ui::art;
 use woke_ui::parts::bits::{ghost, keys, measured, text_width};
 use woke_ui::parts::help::help;
 use woke_ui::parts::look::*;
-use woke_ui::parts::popup::{Popups, item, menu};
+use woke_ui::parts::popup::{Did, Popups, item, menu};
 use woke_ui::parts::reach::{typing, walk};
 use woke_ui::parts::{On, on};
 use woke_ui::places::Placed as _;
@@ -54,7 +54,7 @@ pub struct Frame {
     /// Body and frame both know: not told twice.
     in_sight: bool,
     pub(crate) fade: (usize, Duration),
-    _heard: [Subscription; 2],
+    _heard: [Subscription; 3],
 }
 impl EventEmitter<FrameEvent> for Frame {}
 
@@ -67,7 +67,8 @@ fn zoom_of(s: Screen) -> f64 { f64::from(woke_ui::look::now().panel_zoom(s.h as 
 
 impl Frame {
     pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, cx: &mut Context<Self>) -> Frame {
-        let _heard = body.heard(cx);
+        let [seen, said] = body.heard(cx);
+        let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
         Frame { screen: Screen { w: 1920., h: 1080. }, kind, spec, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
     }
     /// How big it may be now: its width, its height if it has one, and the most.
