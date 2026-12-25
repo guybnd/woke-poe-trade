@@ -15,7 +15,7 @@ use woke_base::text::trim;
 use woke_core::data::Namespace;
 use woke_net::js::encode_uri_component;
 use woke_pob::in_use::{From, Gems};
-use woke_search_rows::text::{Typed, norm};
+use woke_search_rows::text::{Typed, letters_of as letters, norm, small};
 use woke_search_rows::{Action, Card, Cx, Offers, Row, Section, Table, TableRow, Tip};
 
 /// All of them, for the app's list.
@@ -33,7 +33,6 @@ impl<T> Read<T> {
         new
     }
 }
-fn letters(t: &str) -> usize { t.encode_utf16().count() }
 fn page(name: &str) -> String { encode_uri_component(&name.replace(' ', "_")) }
 
 // ---- PoE 1's zones ----
@@ -59,7 +58,7 @@ pub fn zones(game: &Campaign) -> Vec<Zone> {
     let (route, said) = game.all_of_it();
     let areas = &game.data.areas;
     let mut out: IndexMap<String, Zone> = IndexMap::new();
-    let mut add = |id: &str, out: &mut IndexMap<String, Zone>| -> Option<usize> {
+    let add = |id: &str, out: &mut IndexMap<String, Zone>| -> Option<usize> {
         let a = areas.get(id)?;
         if let Some(i) = out.get_index_of(id) { return Some(i) }
         let home = a.parent.as_ref().and_then(|p| areas.get(p)).map(|t| t.name.clone());
@@ -120,12 +119,12 @@ fn zone_card(z: &Zone) -> Card {
     let sections = [
         Some(Section::rows(facts)),
         (!z.bosses.is_empty()).then(|| Section::rows(bosses.collect()).label("Bosses")),
-        z.trial.then(|| Section::text(vec!["One of the six trials for the Labyrinth is here.".into()]).label("Trial of Ascendancy")),
+        z.trial.then(|| Section::line("One of the six trials for the Labyrinth is here.").label("Trial of Ascendancy")),
         list("Quest objectives", &z.objectives),
         (!z.quests.is_empty()).then(|| Section::rows(quests.collect()).label("Quests handed in here")),
         list("Crafting recipes", &z.crafts),
-        (!z.next.is_empty()).then(|| Section::text(vec![z.next.join(", ")]).label("Next on the route")),
-        Some(Section::text(vec!["From the levelling route (exile-leveling). Bosses are the ones the route kills.".into()])),
+        (!z.next.is_empty()).then(|| Section::line(z.next.join(", ")).label("Next on the route")),
+        Some(Section::line("From the levelling route (exile-leveling). Bosses are the ones the route kills.")),
     ];
     Card {
         id: format!("zone:{}", z.id), group: "Zones".into(), name: z.name.clone(),
@@ -141,7 +140,7 @@ pub struct Zones(Read<Vec<Zone>>);
 impl Zones { fn read(&self, cx: &Cx) -> Arc<Vec<Zone>> { self.0.get(cx, |_| zones(&Campaign::poe1())) } }
 impl Offers for Zones {
     fn id(&self) -> &'static str { "zones" }
-    fn order(&self) -> i32 { 240 }
+    fn order(&self, _: bool) -> i32 { 240 }
     fn open(&self, cx: &Cx) { if !cx.poe2 { self.read(cx); } }
     fn look_up(&self, typed: &str, cx: &Cx) -> Vec<Card> {
         // "the" alone matches nothing. "lunaris temple" is four zones in two acts, "lunaris" six.
@@ -164,7 +163,7 @@ pub struct Zones2(Read<(Campaign, Route)>);
 impl Zones2 { fn read(&self, cx: &Cx) -> Arc<(Campaign, Route)> { self.0.get(cx, |cx| { let game = Campaign::load(cx.root, true); let route = game.route(Options::default()); (game, route) }) } }
 impl Offers for Zones2 {
     fn id(&self) -> &'static str { "campaign" }
-    fn order(&self) -> i32 { 80 }
+    fn order(&self, _: bool) -> i32 { 80 }
     fn open(&self, cx: &Cx) { if cx.poe2 { self.read(cx); } }
     fn look_up(&self, typed: &str, cx: &Cx) -> Vec<Card> {
         const MOST: usize = 6;
@@ -211,7 +210,7 @@ fn drop_of(name: &str) -> Option<Drop> {
     // Those stopped dropping in 3.28; Exceptional gems replaced them.
     let mut text = vec!["Awakened supports no longer drop anywhere since 3.28: only old copies remain, traded in Standard. The Exceptional gems replaced them.".to_string()];
     let greater = if plain == "Blasphemy Support" { "Eldritch Blasphemy Support".into() } else { format!("Greater {plain}") };
-    if let Some(d) = ALL.get(&greater).filter(|_| is_gem(&greater)) { text.push(format!("Its replacement, {greater}: {}.", woke_search_rows::text::small(&d.sub))) }
+    if let Some(d) = ALL.get(&greater).filter(|_| is_gem(&greater)) { text.push(format!("Its replacement, {greater}: {}.", small(&d.sub))) }
     Some(Drop { sub: "No longer drops: Standard trade only".into(), text, voidstone: false })
 }
 fn is_gem(name: &str) -> bool { Gems::load().find(name).is_some_and(|g| !g.other && g.name == name) }
@@ -262,7 +261,7 @@ impl GemSources {
 }
 impl Offers for GemSources {
     fn id(&self) -> &'static str { "gems" }
-    fn order(&self) -> i32 { 140 }
+    fn order(&self, _: bool) -> i32 { 140 }
     fn open(&self, cx: &Cx) { if !cx.poe2 { self.read(cx); } }
     fn look_up(&self, typed: &str, cx: &Cx) -> Vec<Card> {
         const MOST: usize = 3;
@@ -318,7 +317,7 @@ impl RunCard {
 }
 impl Offers for RunCard {
     fn id(&self) -> &'static str { "run-timer" }
-    fn order(&self) -> i32 { 82 }
+    fn order(&self, _: bool) -> i32 { 82 }
     fn look_up(&self, typed: &str, cx: &Cx) -> Vec<Card> {
         if !cx.poe2 || !RunCard::meant(typed) { return vec![] }
         // Its settings have every run: the feature saves with each change.

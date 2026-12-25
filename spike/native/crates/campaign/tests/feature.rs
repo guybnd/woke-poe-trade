@@ -376,7 +376,7 @@ fn told_lines(said: &[&str]) -> Lines {
 }
 #[test]
 fn the_build_says_what_to_get() {
-    let lines = told_lines(&["Generating level 1 area \"1_1_1\" with seed 5", ": Mia (Witch) is now level 2", "Generating level 1 area \"1_1_town\" with seed 5"]);
+    let lines = told_lines(&["Generating level 1 area \"1_1_1\" with seed 5", ": Mia (Witch) is now level 14", "Generating level 1 area \"1_1_town\" with seed 5"]);
     let app = fake(Game::Poe1, &lines);
     app.settings.lock().unwrap()["widgets"].as_array_mut().unwrap().push(json!({ "wmId": 21, "wmType": "woke-pob-builds", "activeBuild": "Showcase.xml", "buildsDir": "builds", "loadouts": {} }));
     *app.build.lock().unwrap() = Some(std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../testing/fixtures/pob/Showcase.xml")).unwrap());
