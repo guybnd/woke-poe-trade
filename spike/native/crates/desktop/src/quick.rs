@@ -51,6 +51,8 @@ impl OwnKey {
             None => !self.is_down(at) && !repeats,
         }
     }
+    /// For the log: what the keyboard told last, before `at`.
+    pub fn words(&self, at: u32) -> String { format!("the keyboard told of it {} ms before, as {}", at.wrapping_sub(self.last) as i32, if self.down { "down" } else { "up" }) }
     /// Still held since the press that counted, as far as was told.
     pub fn held(&self) -> bool { self.down && !self.presses.contains(&self.since) }
 }

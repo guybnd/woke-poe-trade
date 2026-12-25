@@ -728,7 +728,7 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
             else {
                 // Said once a hold.
                 static SAID: Mutex<Option<Instant>> = Mutex::new(None);
-                if lock(&SAID).replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1)) { log("the overlay's own key came as one still held, so it does nothing") }
+                if lock(&SAID).replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1)) { log(format!("the overlay's own key came as one still held, so it does nothing: {}, {}", if repeats { "the window says so" } else { "the window says it is new" }, with(|s| s.own_key.words(at)))) }
             }
         }
         Cmd::OwnKeyTook => { catch_up(at, actions, pc); own_acts(false, at); }
