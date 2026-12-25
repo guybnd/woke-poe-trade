@@ -7331,6 +7331,8 @@ dependencies = [
  "windows 0.62.2",
  "woke-background",
  "woke-base",
+ "woke-boss-runs",
+ "woke-campaign",
  "woke-capture",
  "woke-choices",
  "woke-core",
@@ -7350,10 +7352,12 @@ dependencies = [
  "woke-pob",
  "woke-price",
  "woke-screen",
+ "woke-searches",
  "woke-settings",
  "woke-setup",
  "woke-signin",
  "woke-tab",
+ "woke-trades",
  "woke-ui",
  "woke-web",
  "woke-window",
@@ -7382,6 +7386,57 @@ dependencies = [
 [[package]]
 name = "woke-base"
 version = "0.0.0"
+
+[[package]]
+name = "woke-boss-runs"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-choices",
+ "woke-clock",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
+ "woke-net",
+ "woke-panel",
+ "woke-play",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
+]
+
+[[package]]
+name = "woke-campaign"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "woke-background",
+ "woke-base",
+ "woke-clock",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
+ "woke-net",
+ "woke-pob",
+ "woke-search-rows",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
+]
 
 [[package]]
 name = "woke-capture"
@@ -7437,6 +7492,7 @@ name = "woke-dock"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "futures",
  "gpui",
  "gpui_platform",
  "gpui_renderer_wgpu",
@@ -7582,6 +7638,16 @@ dependencies = [
  "windows-sys 0.61.2",
  "woke-base",
  "woke-core",
+ "woke-settings",
+]
+
+[[package]]
+name = "woke-options"
+version = "0.0.0"
+dependencies = [
+ "gpui",
+ "serde_json",
+ "woke-ui",
 ]
 
 [[package]]
@@ -7637,11 +7703,24 @@ dependencies = [
  "serde_json",
  "woke-background",
  "woke-base",
+ "woke-boss-runs",
  "woke-choices",
  "woke-core",
  "woke-net",
  "woke-price",
+ "woke-settings",
  "woke-ui",
+]
+
+[[package]]
+name = "woke-play"
+version = "0.0.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-feature",
 ]
 
 [[package]]
@@ -7687,6 +7766,80 @@ dependencies = [
  "image",
  "serde_json",
  "woke-base",
+]
+
+[[package]]
+name = "woke-search"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-clock",
+ "woke-core",
+ "woke-net",
+ "woke-search-rows",
+ "woke-settings",
+]
+
+[[package]]
+name = "woke-search-rows"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+ "woke-base",
+ "woke-core",
+ "woke-net",
+]
+
+[[package]]
+name = "woke-searches"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "regex",
+ "serde_json",
+ "url",
+ "woke-base",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
+ "woke-net",
+ "woke-pages",
+ "woke-panel",
+ "woke-price",
+ "woke-search-rows",
+ "woke-settings",
+ "woke-tree",
+ "woke-ui",
+ "woke-window",
+]
+
+[[package]]
+name = "woke-sessions"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-clock",
+ "woke-core",
+ "woke-feature",
+ "woke-net",
+ "woke-play",
+ "woke-price",
+ "woke-settings",
 ]
 
 [[package]]
@@ -7744,6 +7897,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-trades"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-choices",
+ "woke-clock",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
+ "woke-net",
+ "woke-panel",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
+]
+
+[[package]]
+name = "woke-tree"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "serde_json",
+ "woke-base",
+]
+
+[[package]]
 name = "woke-ui"
 version = "0.0.0"
 dependencies = [
@@ -7753,6 +7941,7 @@ dependencies = [
  "image",
  "serde_json",
  "woke-base",
+ "woke-tree",
 ]
 
 [[package]]
@@ -7779,6 +7968,8 @@ dependencies = [
  "woke-base",
  "woke-core",
  "woke-feature",
+ "woke-pages",
+ "woke-settings",
  "woke-ui",
 ]
 

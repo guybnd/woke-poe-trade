@@ -93,7 +93,7 @@ fn main() {
             pages.join(Arc::new(Logs(s["logs"].clone())));
             pages.perf.watch(Arc::new(Paper));
             pages.perf.mark("overlay window created");
-            let script = format!("{}\n{}", setup.page_script().unwrap_or_default(), pages.script(None, &["menu", "price-check", "woke-loot-filter", "notices"], &woke_ui::look::KEYS));
+            let script = format!("{}\n{}", setup.page_script().unwrap_or_default(), pages.script(None, &["menu", "price-check", "woke-loot-filter", "notices"], &[], &woke_ui::look::KEYS));
             out(json!({ "ready": { "script": script, "wantsSetup": setup.wants_setup(false) } }));
             now = Some((setup, pages));
             continue;
@@ -104,7 +104,7 @@ fn main() {
                 Said::Save { value, text, temporary: false, quiet, .. } if setup_window => {
                     if let Some(back) = held.lock().unwrap().saved(&setup, value, &text, quiet) { out(json!({ "say": woke_pages::tell::changed(&back) })) }
                 }
-                Said::Save { text, temporary, quiet, .. } => setup.save(&text, temporary, quiet),
+                Said::Save { text, temporary, quiet, .. } => setup.replace(&text, temporary, quiet),
                 Said::Flushed => { setup.event("CLIENT->MAIN::config-flushed", &Value::Null); }
                 Said::Ready => out(json!({ "desk": "page ready" })),
                 Said::Look(all) => looks = all,

@@ -71,7 +71,7 @@ impl Overlay {
     /// The marks lie under every window.
     pub(super) fn marks_drawn(&self) -> Option<Entity<Over>> { (!self.hidden).then(|| self.marks.over.clone()) }
     /// What is on screen with the game in front.
-    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up || self.notices.keys || self.notices.left_open.on || self.rig_up() || self.play.seen || self.kept.seen }
+    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up || self.notices.keys || self.notices.left_open.on || self.rig_up() || self.play.seen || self.kept.seen || self.stays && self.found }
     /// To the log, when it changes: everything that keeps the window over the game,
     /// by name. What the dock shows there is a line of its own ("dock over the game").
     pub(super) fn say_holding(&self) {
@@ -82,7 +82,7 @@ impl Overlay {
             Open { shown: Shown::Rule { .. }, .. } => "a filter card",
             Open { shown: Shown::Ready, .. } => "the ready note",
         });
-        let rest = [(self.active, "the open overlay"), (self.hidden, "hide all"), (self.marks.up, "marks"), (self.kept.seen, "a kept tooltip"), (self.notices.keys, "log keys"), (self.notices.left_open.on, "settings left open"), (self.rig_up(), "rig"), (self.play.seen, "dock")];
+        let rest = [(self.active, "the open overlay"), (self.hidden, "hide all"), (self.marks.up, "marks"), (self.kept.seen, "a kept tooltip"), (self.stays && self.found, "a pinned window"), (self.notices.keys, "log keys"), (self.notices.left_open.on, "settings left open"), (self.rig_up(), "rig"), (self.play.seen, "dock")];
         let all: Vec<&str> = open.into_iter().chain(rest.into_iter().filter(|r| r.0).map(|r| r.1)).collect();
         let now = if all.is_empty() { "nothing".into() } else { all.join(", ") };
         if *self.holding.borrow() == now { return }
@@ -115,7 +115,7 @@ impl Overlay {
     /// The mouse's Back button, where nothing else took it: to the game, as Escape does.
     /// The loot filter's own window keeps it for its folders.
     pub(super) fn mouse_back(&mut self, at: Point<Pixels>, screen: Size<Pixels>, cx: &mut Context<Self>) {
-        if !self.hidden && self.loot_up.is_some() && self.active && self.loot_standing(screen).contains(&at) { return }
+        if self.active && self.loot_seen(cx) && self.loot_standing(screen).contains(&at) { return }
         if self.active { self.leave(cx) } else { self.close(cx); platform::send(Cmd::FocusGame) }
     }
     /// Back on the price check itself: it closes and the overlay stays. A pinned

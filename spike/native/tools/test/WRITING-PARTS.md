@@ -12,6 +12,8 @@ and its tests in `loot-filter.test.mjs`.
 | `toolbar.mjs` | the toolbar and its cards, pins, notes, All tools |
 | `settings.mjs` | the Settings pages |
 | `tool-windows.mjs`, `windows.mjs` | the tools' own windows |
+| `campaign.mjs` | the Campaign guide, the Run timer and the Labyrinth |
+| `trade-windows.mjs` | Trades and Trade searches. `trades-read.mjs` reads them, and offers on Trades' card, for any part |
 | `log.mjs` | lines of the game's log: areas, sessions, trades, and going on with no tool open |
 | `loot-filter.mjs`, `loot-editor.mjs`, `game.mjs`, `keys.mjs`, `stops.mjs`, `reads.mjs` | the filter, the game and its keys, the guard, on-screen reads |
 
@@ -38,7 +40,7 @@ something there? Ask the thread "Finish the native game actions" and it's added 
   what it takes; past it the part is a FAIL and the app is shut.
 - The id is the row's id in `windows-list.json`. A part that proves other rows, or more than one,
   says so in a last argument: `{ covers: ['pins', 'dock-layout'] }`; one that is on no list says
-  `{ covers: [] }`. Two parts with one id, two that prove the same row, or an id that isn't on the
+  `{ covers: [] }`. A long one that no usual run should play says `named: true`: only `--only` with its id starts it. Two parts with one id, two that prove the same row, or an id that isn't on the
   list: the run stops before it starts anything.
 - **Both games, always.** `ctx.game` is 1 or 2. Use a real item of each from `testing/fixtures`.
 - Put parts that need the same start in one area. They run in the order they stand in. Another
@@ -58,7 +60,7 @@ something there? Ask the thread "Finish the native game actions" and it's added 
 | `title` | the stand-in game's window: it has to end in 1 or 2, which tells the app the game |
 | `page: false` | for parts that never ask the tools' page: the price check, the toolbar, the filter. Starts sooner |
 | `change: c => {}` | the settings: a new player's of that game, to change in place |
-| a tool added in `change` | `wmFlags: ['invisible-on-blur']` with an `anchor`, as a player has had it for a while (`wants` of `parts/windows.mjs`). With `['uninitialized']` it opens its window at the start, over whatever is clicked |
+| a tool added in `change` | `wants(c, 'woke-map-mods', {...})` of `parts/windows.mjs`: as a player has had it for a while, shut and with the keys it gives itself when it's added. A new player has it nowhere, and then `Alt + M` checks a map all the same. An entry made by hand with `wmFlags: ['invisible-on-blur']` and no key has none: the page puts `null` there. `['uninitialized']` is what the toolbar writes as a tool is added: the tool then fills in its keys and place, and most open their window, over whatever is clicked. Only for a part about adding a tool |
 | `keys: ['price-check.hotkeyLocked=Ctrl + Alt + D']` | hotkeys for this start only. With one, **settings aren't saved**: to test saving, set them in `change` |
 | `takes: ['Ctrl+Alt+J']` | hotkeys another program has before the app starts |
 | `flags` | more of the app's own arguments |
@@ -110,6 +112,7 @@ compared after each, also after those the app makes itself, and one process of t
 | `p.act('other')`, `'other-got'`, `'game'` | another program's window in front, over a corner of the game that runs on; the keys that one was sent; it's shut and the game is in front again. `'true'`, or `'false: why'` where Windows refused: then the part can't go on |
 | `p.act('place 100 50 1280 720')`, `'minimise'`, `'restore'` | the game's window there, minimised, and back: `'true'` or `'false: why'`. Restored, it need not be in front: `game` asks for that |
 | `p.act('over')` | whether the overlay is on the screen, by Windows' word |
+| `p.act('under')` | the kind of window a click would go to where the mouse is, by its class: `woke-tools` is the tools' browser window |
 | `p.act('browser 9333 <folder>')` | Edge without a window, asked by that port, for what a player opens in a browser of his own: `up`, `none` without Edge, `refused` for a folder outside this run's. All it keeps goes in that folder, so make it with `ctx.folder(name)`, or under `s.kept`. It reaches only this PC, runs inside the app's guard, and ends with `p.act('browser')` or with the start |
 | `p.act('move 5 5')` | also `right x y`, `wheel -120`, `back`, `drag x y x y`, `down Alt`, `up Alt` |
 | `p.overlay(true)`, `p.front()` | the overlay opened or shut; whether the game is in front |

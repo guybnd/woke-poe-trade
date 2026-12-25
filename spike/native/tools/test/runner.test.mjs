@@ -21,14 +21,14 @@ test('all well: both games, one start an area, and nothing left', async () => {
   const root = pc(), { code, said } = await play(root, [], { WOKE_EXTRA: 'of the player' })
   assert.equal(code, 0, said)
   const r = results(root)
-  assert.equal(r.results.length, 1 + 12 * 2 + 1 + 2 + 4)
+  assert.equal(r.results.length, 1 + 14 * 2 + 1 + 2 + 4)
   assert.ok(r.results.every(x => x.result === 'PASS'), said)
   const s = starts(root)
   assert.equal(s.length, 2 + 1 + 2 + 4, 'parts of an area share the app')
   assert.ok(s.every(x => x.args.includes('--title') && x.extra === null && [x.kept, x.home].every(f => f.startsWith(path.join(root, 'out/data')))))
   assert.deepEqual(fs.readdirSync(path.join(root, 'out/data')), [], 'the folders of the run are gone')
   assert.deepEqual(alive(root), [])
-  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /32 PASS[\s\S]*doesn't show/)
+  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /36 PASS[\s\S]*doesn't show/)
   assert.ok(fs.existsSync(path.join(r.dir, 'files')), 'the pictures of the reads are kept')
 })
 test('a failure, a hang, a crash and one that leaves a mess: each is its own, and the next starts afresh', { timeout: 180000 }, async () => {
@@ -166,7 +166,7 @@ test("an app that won't start: the rest is not reached, and it says so", async (
   const root = pc(), { code } = await play(root, ['--game', '1'], { FAKE_DO: '{"start":"fail"}' })
   const r = results(root).results.filter(x => x.area === 'game')
   assert.equal(code, 1)
-  assert.deepEqual(r.map(x => x.result), ['FAIL', 'FAIL', ...Array(10).fill('NOT REACHED')])
+  assert.deepEqual(r.map(x => x.result), ['FAIL', 'FAIL', ...Array(12).fill('NOT REACHED')])
 })
 test("the app's own guard says no: a mistake of the script, and the run stops there", async () => {
   const root = pc(), { code, said } = await play(root, [], { FAKE_GUARD: '1' })
@@ -265,6 +265,41 @@ test('a real folder that changed fails the whole run at once', async () => {
   const r = results(root)
   assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /\*\*THE RUN FAILED/)
   assert.equal(of(r, 'overlay-keys', 1).result, 'NOT REACHED', 'nothing is played after it')
+})
+test("the keyboard's lights are as before the run, whatever became of the part that changed one", async () => {
+  const { play: run, NotReached } = await import('./runner.mjs')
+  const WAS = 'CapsLock=off NumLock=on ScrollLock=off', ON = 'CapsLock=on NumLock=on ScrollLock=off'
+  const go = async (run1, { stuck = false, stop = false } = {}) => {
+    let lit = WAS, seen = null, ended = 0
+    const ctx = {}, root = pc(), change = () => { lit = ON }
+    const parts = [{ id: 'one', limit: 200, run: (s, f) => { f.check('a', true); return run1(change, f, ctx) } }, { id: 'two', run: async (s, f) => { seen = lit; f.check('b', true); return true } }]
+    const done = await run({ areas: [{ name: 'x', games: [1], open: async () => ({ log: [], close: async () => { ended++ }, picture: async () => false }), parts }], games: [1], wanted: () => true, dir: path.join(root, 'r'), ctx, say: () => {}, lights: { read: () => lit, put: was => { if (stuck) return 'no front'; lit = was; return '' } } })
+    return { lit, seen, ended, done, sum: fs.readFileSync(path.join(root, 'r/summary.md'), 'utf8') }
+  }
+  const ways = { passes: async c => { c(); return true }, fails: async (c, f) => { c(); f.check('no', false) }, throws: async c => { c(); throw new Error('the app is gone') }, 'gives up': async c => { c(); throw new NotReached('no') }, hangs: c => { c(); return new Promise(() => {}) } }
+  for (const [how, part] of Object.entries(ways)) {
+    const r = await go(part)
+    assert.deepEqual([r.lit, r.seen, r.done.fine, r.ended], [WAS, WAS, false, 2], how)
+    assert.deepEqual(r.done.run.left, ["one poe1 changed the keyboard's lights: CapsLock was off"], how)
+    assert.match(r.sum, /one poe1 changed the keyboard's lights/)
+  }
+  const none = await go(async () => true)
+  assert.deepEqual([none.done.fine, none.done.run.left, none.ended], [true, [], 1])
+  const stopped = await go(async (c, f, ctx) => { c(); await ctx.stop('it was stopped by hand'); return true })
+  assert.deepEqual([stopped.lit, stopped.seen], [WAS, null])
+  // What can't be put back is said once, with what to press, and not blamed on the parts after it.
+  const stuck = await go(ways.passes, { stuck: true })
+  assert.equal(stuck.done.run.left.length, 2, stuck.done.run.left.join('; '))
+  assert.match(stuck.done.run.left[1], /NOT as before the run: CapsLock was off\. Press it once by hand \(no front\)/)
+})
+test("run.mjs asks guard for the lights, and has it put them back", async () => {
+  const root = pc(), file = path.join(root, 'lights'), p = begin(root, ['--only', 'dock-mouse', '--game', '1'])
+  while (!p.said.includes('guard-stops')) await new Promise(resolve => setTimeout(resolve, 20))
+  fs.writeFileSync(file, 'CapsLock=off NumLock=off ScrollLock=off')
+  const { code, said } = await p.done
+  assert.equal(code, 1, said)
+  assert.match(said, /left behind: (dock-mouse poe1|[\w-]+-poe1-\d) changed the keyboard's lights: NumLock was on/)
+  assert.equal(fs.readFileSync(file, 'utf8'), 'CapsLock=off NumLock=on ScrollLock=off')
 })
 test('what was left behind is said, and is no clean run', async () => {
   const root = pc(), { code, said } = await play(root, ['--only', 'dock-mouse', '--game', '1'], { FAKE_LEFT: '## left keys=[160] clipboard=put back' })

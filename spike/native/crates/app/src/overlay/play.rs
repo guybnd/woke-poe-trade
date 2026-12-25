@@ -18,10 +18,11 @@ pub(super) struct Playing {
 }
 
 /// `test`: a script plays, and clicks by what the log says of where things are.
-pub(super) fn new(settings: woke_dock::Shared, test: bool, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
+pub(super) fn new(settings: woke_dock::Shared, test: bool, features: &woke_feature::Features, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
     let play = cx.new(|cx| {
         let mut p = Play::new(settings, woke_panel::chart::local(0.) / 60_000., cx);
         p.stored_pins(super::place::load::<String>("pins.json").as_deref(), cx);
+        crate::features::icons(features, &mut p, cx);
         if test { p.tell_where() }
         p
     });
@@ -42,7 +43,7 @@ impl Overlay {
     }
     fn see_play(&mut self, on: bool) { if std::mem::replace(&mut self.play.seen, on) != on { self.on_screen() } }
     pub(super) fn league_play(&self, cx: &mut Context<Self>) {
-        self.play.icons.update(cx, |p, cx| p.league(&self.league, cx));
+        self.play.icons.update(cx, |p, cx| p.league(&self.played.league, cx));
     }
     fn play_said(&mut self, e: &PlayEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {

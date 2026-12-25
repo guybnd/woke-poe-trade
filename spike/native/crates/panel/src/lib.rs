@@ -34,6 +34,7 @@ mod map_strip;
 mod cluster;
 mod magic_menu;
 mod maps;
+pub use maps::{mod_tip, rating_box};
 mod menu;
 mod name_facts;
 mod nightmare_strip;
@@ -77,6 +78,7 @@ use woke_price::*;
 use woke_ui::text_input::{Field, FieldEvent};
 
 pub use edits::{BuildGear, Kit};
+pub use item_menu::Names;
 pub use frame::{Banner, Edge, Frame, LeagueAct};
 pub use odd::{Odd, UNSUPPORTED, View};
 pub use listings::Market;

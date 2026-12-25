@@ -77,6 +77,16 @@ pub(crate) fn priced_tip(data: &Arc<GameData>, name: impl Into<String>, shop: Op
         wrap(view, poe2, cx)
     }
 }
+/// The same where a list says what it is, in poe.ninja's word ("UniqueArmour"), and which version. `note`: its own lines under the rest.
+pub(crate) fn kind_tip(data: &Arc<GameData>, name: &str, kind: Option<&str>, variant: Option<&str>, note: Option<&str>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let (data, name, variant, note) = (data.clone(), name.to_owned(), variant.map(String::from), note.map(String::from));
+    let is = kind.map(woke_net::prices::book::namespace_for_type);
+    move |_, cx| {
+        let (data, name, variant, note, poe2) = (data.clone(), name.clone(), variant.clone(), note.clone(), data.is_poe2());
+        let view = cx.new(|cx| NameTip { note, ..NameTip::of(data, name, is, variant, cx) }).into();
+        wrap(view, poe2, cx)
+    }
+}
 /// A gem at one of the versions poe.ninja lists, with what a click on it does.
 pub fn version_tip(data: &Arc<GameData>, name: String, key: &str, note: &'static str) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let (data, version) = (data.clone(), Version { key: key.into(), note });
@@ -109,14 +119,23 @@ struct NameTip {
     facts: Vec<Vec<name_facts::Line>>,
     /// Its price, as of when it opened.
     price: Option<named::Priced>,
+    /// Of the row it's on.
+    note: Option<String>,
     /// The item tooltip, once a unique's mods or a gem's text are read.
     whole: Option<AnyView>,
 }
 impl NameTip {
-    fn new(data: Arc<GameData>, name: String, shop: Option<Shop>, version: Option<Version>, cx: &mut Context<Self>) -> NameTip {
+    fn new(data: Arc<GameData>, name: String, shop: Option<Shop>, version: Option<Version>, cx: &mut Context<Self>) -> NameTip { NameTip::made(data, name, shop, version, None, None, cx) }
+    fn of(data: Arc<GameData>, name: String, is: Option<&'static str>, variant: Option<String>, cx: &mut Context<Self>) -> NameTip {
+        let version = variant.clone().filter(|_| is == Some("GEM")).map(|key| Version { key, note: "" });
+        NameTip::made(data, name, None, version, is, variant, cx)
+    }
+    fn made(data: Arc<GameData>, name: String, shop: Option<Shop>, version: Option<Version>, is: Option<&'static str>, variant: Option<String>, cx: &mut Context<Self>) -> NameTip {
         // poe.ninja's Foulborn uniques share their unique's data.
         let plain = name.strip_prefix("Foulborn ").unwrap_or(&name);
-        let info = [Namespace::Unique, Namespace::Gem, Namespace::DivinationCard, Namespace::CapturedBeast, Namespace::Item].into_iter()
+        let mut all = [Namespace::Unique, Namespace::Gem, Namespace::DivinationCard, Namespace::CapturedBeast, Namespace::Item];
+        all.sort_by_key(|ns| is != Some(ns.as_str()));
+        let info = all.into_iter()
             .find_map(|ns| data.items_by_ref(ns, plain).and_then(|l| l.first().cloned()));
         match info.as_ref().map(|i| i.namespace) {
             Some(Namespace::Unique) => {
@@ -138,7 +157,7 @@ impl NameTip {
             _ => CARDS.want(cx, |_: &mut NameTip, _| {}),
         }
         let kind = info.as_ref().map(|i| i.namespace);
-        let price = if kind == Some(Namespace::Gem) { None } else { cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, kind.unwrap_or_default().as_str(), &name, data.is_poe2())) };
+        let price = if kind == Some(Namespace::Gem) { None } else { cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, kind.unwrap_or_default().as_str(), &name, variant.as_deref(), data.is_poe2())) };
         if matches!(kind, Some(Namespace::Item | Namespace::DivinationCard | Namespace::CapturedBeast)) {
             let asked = cx.try_global::<Ties>().and_then(name_facts::Asked::now);
             let (data, info) = (data.clone(), info.clone());
@@ -146,7 +165,7 @@ impl NameTip {
             cx.spawn(async move |this, cx| { let facts = read.await; let _ = this.update(cx, |this, cx| { this.facts = facts; cx.notify() }); }).detach();
         }
         let shop = shop.or_else(|| cx.try_global::<Ties>().and_then(Shop::now));
-        NameTip { data, name, info, shop, version, facts: vec![], price, whole: None }
+        NameTip { data, name, info, shop, version, facts: vec![], price, note: None, whole: None }
     }
     fn unique(&self, window: &mut Window, cx: &mut App) -> Option<AnyView> {
         let info = self.info.as_ref().filter(|i| i.namespace == Namespace::Unique)?;
@@ -189,11 +208,29 @@ impl NameTip {
         out.retain(|g| !g.is_empty());
         out
     }
+    fn noted(&self) -> Vec<Div> { self.note.as_deref().map(note_lines).unwrap_or_default() }
+}
+fn note_lines(note: &str) -> Vec<Div> { note.lines().map(|l| lit(l.into(), div().max_w_full().text_color(DIM)).child(l.to_string())).collect() }
+/// An item's tooltip with its row's own lines in a frame under it.
+fn over_note(view: AnyView, note: Vec<Div>) -> Div {
+    div().flex().flex_col().items_start().child(view).when(!note.is_empty(), |d| d.child(tip_frame().mt(px(2.)).flex().flex_col().children(note)))
+}
+struct Noted { view: AnyView, note: String }
+impl Render for Noted { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { over_note(self.view.clone(), note_lines(&self.note)) } }
+/// One item with its own mods, and its row's own lines under it.
+pub(crate) fn whole_tip(data: &Arc<GameData>, item: &Arc<serde_json::Value>, note: Option<&str>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let (data, item, note) = (data.clone(), item.clone(), note.map(String::from));
+    move |w, cx| {
+        let view = super::item_tip::bare(&data, &item, w, cx);
+        let view = match &note { Some(n) => cx.new(|_| Noted { view, note: n.clone() }).into(), None => view };
+        wrap(view, data.is_poe2(), cx)
+    }
 }
 impl Render for NameTip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.whole.is_none() { self.whole = self.unique(window, cx).or_else(|| self.gem(window, cx)) }
-        if let Some(view) = &self.whole { return div().flex().flex_col().items_start().child(view.clone()).children(self.price.as_ref().map(|p| tip_frame().p(px(0.)).mt(px(2.)).child(p.draw()))) }
+        let note = self.noted();
+        if let Some(view) = &self.whole { return over_note(view.clone(), note).children(self.price.as_ref().map(|p| tip_frame().p(px(0.)).mt(px(2.)).child(p.draw()))) }
         let ink = match self.info.as_ref().map(|i| (i.namespace, i.trade_tag.is_some())) {
             Some((Namespace::Unique, _)) => UNIQUE,
             Some((Namespace::Gem, _)) => GEM,
@@ -207,6 +244,7 @@ impl Render for NameTip {
             .children(self.words().into_iter().map(|g| div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center().children(g)))
             .children(self.facts.iter().map(|g| div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center()
                 .children(g.iter().map(|l| lit(l.iter().map(|p| p.0.as_str()).collect(), div().w_full().flex().flex_wrap().justify_center()).children(l.iter().map(|(t, ink)| div().max_w_full().text_color(*ink).child(whole(t))))))))
+            .when(!note.is_empty(), |d| d.child(div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center().children(note)))
             .children(self.price.as_ref().map(|p| div().w_full().mt(px(6.)).child(p.draw())))
     }
 }

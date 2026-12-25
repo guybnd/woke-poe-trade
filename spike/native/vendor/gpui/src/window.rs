@@ -1546,7 +1546,7 @@ pub struct Window {
     /// a given rem size.
     rem_size_override_stack: SmallVec<[Pixels; 8]>,
     pub(crate) viewport_size: Size<Pixels>,
-    layout_engine: Option<TaffyLayoutEngine>,
+    pub(crate) layout_engine: Option<TaffyLayoutEngine>,
     pub(crate) root: Option<AnyView>,
     pub(crate) element_id_stack: ElementIdStack,
     pub(crate) text_style_stack: Vec<TextStyleRefinement>,
@@ -4642,6 +4642,10 @@ impl Window {
     pub fn hide_tooltip(&mut self) {
         self.tooltip_let_go = true;
         self.refresh();
+    }
+    /// Where the tooltip on screen was last drawn: other programs' windows (a browser in one of ours) make room for it.
+    pub fn tooltip_at(&self) -> Option<Bounds<Pixels>> {
+        self.tooltip_bounds.as_ref().map(|t| t.bounds)
     }
     /// From a tooltip while it is painted: the wheel is its own this frame.
     pub fn keep_tooltip_on_wheel(&mut self) {

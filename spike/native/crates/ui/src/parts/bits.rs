@@ -34,8 +34,12 @@ pub fn info(id: impl Into<ElementId>, text: &str) -> Stateful<Div> {
 /// A bare icon to click (w-icon-btn).
 pub fn icon_button(id: impl Into<ElementId>, sign: char, title: impl Into<SharedString>) -> Stateful<Div> {
     let title: SharedString = title.into();
+    bare_icon(id, sign).tooltip(tip(title))
+}
+/// The same with no words of its own yet: they get the key that does it too (`tip_acts`).
+pub fn bare_icon(id: impl Into<ElementId>, sign: char) -> Stateful<Div> {
     div().placed(id).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).text_color(DIM).cursor_pointer().reach()
-        .hover(|s| s.text_color(FG).bg(PANEL_2)).tooltip(tip(title)).child(icon(sign, XS))
+        .hover(|s| s.text_color(FG).bg(PANEL_2)).child(icon(sign, XS))
 }
 /// A small flat button (WButton ghost, sm).
 pub fn ghost(id: impl Into<ElementId>) -> Stateful<Div> {

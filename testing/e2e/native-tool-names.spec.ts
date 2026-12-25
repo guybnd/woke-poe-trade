@@ -18,10 +18,20 @@ interface Settings { widgets: Array<{ wmType: string, wmTitle: string, wmWants: 
 for (const game of [1, 2] as const) {
   test(`PoE ${game}: every tool's name in the Windows test finds that tool first in All tools`, async ({ overlay, fakeApp, page }) => {
     test.setTimeout(180_000)
-    const { TOOLS, SETTINGS } = await import(pathToFileURL(path.join(tools, 'parts/tool-windows.mjs')).href) as { TOOLS: Tool[], SETTINGS: { tools: (c: unknown, game: number) => void } }
+    const { EVERY, SETTINGS } = await import(pathToFileURL(path.join(tools, 'parts/tool-windows.mjs')).href) as { EVERY: Tool[], SETTINGS: { tools: (c: unknown, game: number) => void } }
     await page.addInitScript(() => { (window as unknown as { wokeNative: string[] }).wokeNative = [] })
     if (game === 2) await routePoe2(overlay)
-    await overlay.boot({ game: `poe${game}`, overlayActive: true, patch: c => { if (game === 2) poe2League(c); SETTINGS.tools(c, game) } })
+    // Those the test adds are as the toolbar adds them here, without the title it has for each: that comes from the page.
+    await overlay.boot({
+      game: `poe${game}`,
+      overlayActive: true,
+      patch: c => {
+        if (game === 2) poe2League(c)
+        const had = new Set(c.widgets.map((w: { wmType: string }) => w.wmType))
+        SETTINGS.tools(c, game)
+        for (const w of c.widgets) if (!had.has(w.wmType)) Object.assign(w, { wmFlags: ['uninitialized'], wmTitle: '', anchor: undefined })
+      }
+    })
     const flushed = async () => {
       fakeApp.clearReceived()
       fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::config-flush', payload: undefined })
@@ -29,7 +39,7 @@ for (const game of [1, 2] as const) {
       return JSON.parse(fakeApp.lastSavedContents()!) as Settings
     }
     const send = (c: Settings) => { fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: JSON.stringify(c) } }) }
-    const mine = TOOLS.filter(t => !t.game || t.game === game)
+    const mine = EVERY.filter(t => !t.game || t.game === game)
     // Each gives itself its title as it first shows.
     await expect.poll(async () => { const c = await flushed(); return mine.filter(t => !c.widgets.find(w => w.wmType === t.type)?.wmTitle).map(t => t.type) }, { timeout: 30_000 }).toEqual([])
 
@@ -39,6 +49,12 @@ for (const game of [1, 2] as const) {
       send(c)
       return c
     }
+    // A new tool shows itself once, a moment after it has its title: only then do they stay shut.
+    await expect(async () => {
+      await shutAll()
+      await page.waitForTimeout(700)
+      expect((await flushed()).widgets.filter(w => w.wmWants === 'show' && w.wmType !== 'menu').map(w => w.wmType)).toEqual([])
+    }).toPass({ timeout: 30_000 })
     const wrong: string[] = []
     for (const t of mine) {
       await shutAll()

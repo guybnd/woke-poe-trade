@@ -69,6 +69,23 @@ pub struct Scene {
 
 #[expect(missing_docs)]
 impl Scene {
+    pub(crate) fn shrink(&mut self) {
+        self.paint_operations.shrink_to_fit();
+        self.layers.shrink_to_fit();
+        self.paths.shrink_to_fit();
+        self.shadows.shrink_to_fit();
+        self.quads.shrink_to_fit();
+        self.underlines.shrink_to_fit();
+        self.monochrome_sprites.shrink_to_fit();
+        self.subpixel_sprites.shrink_to_fit();
+        self.polychrome_sprites.shrink_to_fit();
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn room(&self) -> usize {
+        self.paint_operations.capacity() + self.quads.capacity() + self.polychrome_sprites.capacity()
+    }
+
     pub fn clear(&mut self) {
         self.paint_operations.clear();
         self.primitive_bounds.clear();

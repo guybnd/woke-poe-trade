@@ -46,14 +46,16 @@ mod linux {
         fn search_keys(&self) -> Option<String> { Some("Ctrl + Space".into()) }
         fn search(&self, name: &str, _: &mut App) { println!("  app: search: {name}") }
         fn wiki(&self, plate: &str, _: &mut App) { println!("  app: wiki: {}", plate.replace('\n', " / ")) }
-        fn watched(&self, _: &str, name: &str) -> Option<bool> { Some(WATCHED.with_borrow(|w| w.iter().any(|n| n == name))) }
+        fn watched(&self, _: &str, name: &str, _: &str) -> Option<bool> { Some(WATCHED.with_borrow(|w| w.iter().any(|n| n == name))) }
         fn menu_hint(&self) -> bool { true }
         fn menu_known(&self, _: &mut App) {}
-        fn watch(&self, _: &str, name: &str, on: bool, _: &mut App) -> woke_panel::ties::Undo {
+        fn watch(&self, _: &str, name: &str, _: &str, on: bool, _: &mut App) -> woke_panel::ties::Undo {
             let was = WATCHED.with_borrow(Vec::clone);
             WATCHED.with_borrow_mut(|w| { w.retain(|n| n != name); if on { w.push(name.into()) } });
             Rc::new(move |_| WATCHED.set(was.clone()))
         }
+        fn check(&self, _: woke_core::ParsedItem, _: gpui::Point<gpui::Pixels>, _: &mut App) {}
+        fn trade(&self, _: &str, _: &mut App) {}
     }
     type Ask = Arc<dyn Fn(&str, &serde_json::Value) -> Option<serde_json::Value> + Send + Sync>;
     /// What the app's other parts keep in its folder, from their own files, without the site.
@@ -299,7 +301,7 @@ mod linux {
             let league = leagues.selected().unwrap_or("Standard").to_string();
             println!("  app: league: {league}");
             let prices = Prices::new(&client, kept.clone(), files, || {});
-            prices.set_league(leagues.popular(), poe2);
+            prices.play(&woke_settings::played::Played::new(if poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 }, leagues.popular().unwrap_or_default()));
             prices.want();
             for _ in 0..200 { if !prices.book().is_empty() && !prices.is_loading() { break } std::thread::sleep(Duration::from_millis(20)) }
             let weights = include_str!("../../../../../renderer/src/web/woke/stacked-decks/pl-weights.json");
@@ -307,7 +309,7 @@ mod linux {
             let market = Market { client, prices: Arc::new(prices) };
             let f = self::files(kept.clone(), poe2);
             cx.set_global(woke_panel::ties::Ties { market: Some(market.clone()), sources: Some(sources.clone()), kit: Some(kit.clone()), menu: Some(Rc::new(Menu)), stash: Some(Arc::new(woke_panel::ties::Stash::new({ let f = f.clone(); move |l| f(if poe2 { "poe2-stash" } else { "stash-cache" }, &serde_json::json!({ "league": l })) }))),
-                files: Some(f.clone()), bosses: woke_net::nightmare::BossRuns::read(settings["widgets"].as_array().and_then(|l| l.iter().find(|w| w["wmType"] == "woke-boss-runs")).unwrap_or(&serde_json::Value::Null)).into() });
+                files: Some(f.clone()), bosses: woke_boss_runs::prefs::Prefs::read(settings["widgets"].as_array().and_then(|l| l.iter().find(|w| w["wmType"] == "woke-boss-runs")).unwrap_or(&serde_json::Value::Null), false).into() });
             let tips = KeptTips::host(cx);
             let folds = Arc::new(Folds::open(&kept));
             let stand = cx.new(|cx| Stand { kit, market, sources, league, leagues, settings: Rc::new(RefCell::new(settings)), shown: None, last: RefCell::default(), right: true, at: Default::default(), text: String::new(), asked: Instant::now(), pinned: false, active: false, files: f, tips, keys: cx.focus_handle(), heard: vec![], folds });

@@ -32,7 +32,7 @@ export default ({ game, how, say, where, gets }) => {
     for (const i of icons()) dock[`icon ${i}`] = place(i)
     if (open) {
       const [x, y] = dock[`card ${open}`] = card(open)
-      if (open === 'trade') words['Invite'] = [x + 10, y + 60, 60, 20]
+      if (open === 'trade') seen.Invite = [x + 10, y + 60, 60, 20]
       if (open === 'wickerman') words['Primate Foot'] = [x + 10, y + 60, 90, 20]
       if (open === 'toolkit') said[how === 'no-key' ? 'A hotkey is taken' : `${KEY} is used by another program`] = [x + 10, y + 40, 300, 20]
       if (open === 'challenges') seen.synced = [x + 300, y + 4, 60, 20]
@@ -51,7 +51,7 @@ export default ({ game, how, say, where, gets }) => {
     where(dock, words, 'dock'); where(seen, said)
     places = { ...dock, ...seen, ...words }
   }
-  let places = {}, front = true, /** Where the open overlay last saw the mouse. */ stood = ''
+  let places = {}, front = true, opened = 0, /** Where the open overlay last saw the mouse. */ stood = ''
   const on = name => inside(mouse, places[name])
   /** A pin takes the mouse once it rested on it, or with the overlay open. */
   const held = () => inside(mouse, pinned()) && (!app.front || (rested && Date.now() - rested > 900))
@@ -80,7 +80,7 @@ export default ({ game, how, say, where, gets }) => {
   }
   const app = {
     get front () { return front },
-    set front (on) { front = on; if (!on && how === 'opens-blind') { open = null; setImmediate(tell) } },
+    set front (on) { front = on; if (!on && how === 'opens-blind') { open = null; setImmediate(tell) } if (!on && how === 'blinks' && ++opened === 4) setTimeout(() => { const was = open; open = null; tell(); setTimeout(() => { open = was; tell() }, 150) }, 1200) },
     heard (what, rest) {
       const n = rest.split(' ').map(Number)
       if (['move', 'click', 'right', 'drag'].includes(what)) moved(n.slice(0, 2))

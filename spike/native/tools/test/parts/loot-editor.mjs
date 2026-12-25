@@ -97,8 +97,8 @@ async function search (p, what) {
 const taken = (p, name) => p.js(`(() => {
   for (const g of document.querySelectorAll('[data-wm-type="${SEARCH}"] button')) {
     const t = g.textContent.replace(/\\s+/g, ' ').trim()
-    const m = t.startsWith(${JSON.stringify(name)}) && /(Shown|Hidden) by (.*)$/.exec(t)
-    if (m) return m[1] + ' by ' + m[2].trim()
+    const m = t.startsWith(${JSON.stringify(name)}) && /(Unique: )?(Shown|Hidden) by (.*)$/.exec(t)
+    if (m) return (m[1] ?? '') + m[2] + ' by ' + m[3].trim()
   }
   return null })()`)
 
@@ -412,8 +412,10 @@ export default [
       }
       await shut(p)
     }),
-    part('filter-in-ctrl-space/item-step', 200, "What Ctrl + Space says of a currency and of a base is what the filter's own search says; at the strictest it's another answer, and with the filter off none.", '', async (p, finds, ctx, s) => {
+    part('filter-in-ctrl-space/item-step', 200, "What Ctrl + Space says of a currency and of the unique on a base is what the filter's own search says; at the strictest it's another answer, and with the filter off none.", '', async (p, finds, ctx, s) => {
       const g = ctx.game, to = await saved(p, ctx, s), ITEMS = ['Exalted Orb', 'Orb of Transmutation', 'Sapphire Ring']
+      // Ctrl + Space knows a base only as the unique on it, as in today's app, and says so. The editor's line of the base is a rare one's, so it's asked for the unique.
+      const inEditor = name => (name === 'Sapphire Ring' ? 'Dream Fragments' : name)
       const ask = async q => {
         const out = {}
         for (const name of ITEMS) { await search(q, name); await q.wait(() => taken(q, name), 6000, 200); await sleep(2300); await q.key('Back'); await q.act(`type ${name.at(-1)}`); await sleep(900); out[name] = await taken(q, name); await q.key('Escape') }
@@ -423,12 +425,12 @@ export default [
         const out = {}
         await open(p)
         // No Escape in between: it goes back to the game, as in today's app, also from the search.
-        for (const name of ITEMS) { await find(p, name); await p.wait(() => foundSays(p, name), 4000); out[name] = foundSays(p, name) }
+        for (const name of ITEMS) { const as = inEditor(name); await find(p, as); await p.wait(() => foundSays(p, as), 4000); out[name] = foundSays(p, as) }
         await shut(p)
         return out
       }
       const agree = (a, b, when) => {
-        for (const name of ITEMS) finds.check(`${name} ${when}: shown or hidden as in the editor`, a[name] && b[name] && /^Hidden/.test(a[name]) === /Hidden/.test(b[name]), `${a[name]}; the editor: ${b[name]}`)
+        for (const name of ITEMS) finds.check(`${name} ${when}: shown or hidden as in the editor`, a[name] && b[name] && /Hidden by/.test(a[name]) === /Hidden/.test(b[name]), `${a[name]}; the editor: ${b[name]}`)
         for (const name of ITEMS.slice(0, 2)) {
           const at = stepOf(whole(to), name)
           if (/^s\d$/.test(at ?? '') && a[name]?.startsWith('Shown')) finds.check(`${name} ${when}: by the step of the file`, a[name].includes(['', 'Small', 'Normal', 'Decent', 'Big', 'Tink'][at[1]]), `${a[name]}, the file ${at}`)
@@ -436,6 +438,7 @@ export default [
       }
       const soft = await ask(p)
       await p.keep('answer')
+      finds.check('a base is said to be the unique on it', soft['Sapphire Ring']?.startsWith('Unique: '), soft['Sapphire Ring'])
       agree(soft, await own(), 'at first')
       for (let n = level(s, g) + 1; n <= 6; n++) {
         await p.key(STRICTER)

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Player } from './player.mjs'
 
 const NATIVE = fileURLToPath(new URL('../../', import.meta.url))
 const code = dir => fs.readdirSync(path.join(NATIVE, dir), { recursive: true, withFileTypes: true })
@@ -19,11 +20,31 @@ test("nothing writes the overlay's record of which keys are down", () => {
   assert.deepEqual(said.map(f => path.relative(NATIVE, f)), [])
 })
 
+// `p.since` was called in five parts and the player had none: each of them ended there, first seen on Windows.
+test('the player has all that the parts ask of it', () => {
+  const made = new Player({ log: [], over: false, until: () => {} }, 0, '', {})
+  const parts = path.join(NATIVE, 'tools/test/parts'), missing = []
+  // Other things that are called `p` there: a pinned essence, a page of the browser, a request.
+  const others = { 'price-check.mjs': ['query'], 'tool-windows.mjs': ['url'], 'reads.mjs': ['rows', 'total', 'verdict'], 'tab.mjs': ['type'] }
+  let asked = 0
+  for (const file of fs.readdirSync(parts)) {
+    // The comments and the words between plain quotes ask nothing.
+    const text = fs.readFileSync(path.join(parts, file), 'utf8').replace(/^\s*(\/\/|\*|\/\*).*$/gm, '')
+    for (const [, name] of text.matchAll(/(?<![\w.$])(?:p2?|q|player)\.([a-zA-Z_]\w*)/g)) {
+      asked++
+      if (name !== 'mjs' && !(name in made) && !others[file]?.includes(name)) missing.push(`${file}: p.${name}`)
+    }
+  }
+  assert.ok(asked > 1500, `only ${asked} calls read`)
+  assert.deepEqual([...new Set(missing)], [])
+})
+
 // The window's thread keeps its state behind one borrow. Windows calls the mouse hook from within calls of its own
 // (a title asked of a window of ours, for one): with the state borrowed around such a call the app ended, about
 // every other time the overlay opened under a moving mouse.
 test("nothing is asked of Windows, and nothing sent, while the platform's state is borrowed", () => {
-  const text = fs.readFileSync(path.join(NATIVE, 'crates/app/src/platform.rs'), 'utf8').replace(/\/\/.*/g, '').replace('S.with(|s| f(&mut s.borrow_mut()))', '')
+  const files = [path.join(NATIVE, 'crates/app/src/platform.rs'), ...code('crates/app/src/platform')]
+  const text = files.map(f => fs.readFileSync(f, 'utf8')).join('\n').replace(/\/\/.*/g, '').replace('S.with(|s| f(&mut s.borrow_mut()))', '')
   const pure = ['clock', 'gone', 'ticks', 'parse_keys', 'if', 'match', 'while', 'move'], odd = []
   let seen = 0
   for (let at = 0; (at = text.indexOf('with(|s| ', at)) >= 0; at++) {
@@ -36,5 +57,15 @@ test("nothing is asked of Windows, and nothing sent, while the platform's state 
     if (calls.length || /\bunsafe\b/.test(body)) odd.push(`${calls.join(', ')} in: ${body.replace(/\s+/g, ' ').slice(0, 120)}`)
   }
   assert.ok(seen > 100, `only ${seen} read`)
+  assert.deepEqual(odd, [])
+})
+
+// Windows does these on the window's own thread, and the asker waits for it. With the overlay hung, the input
+// thread would hold every hotkey with it, also the one that gives the game back (WOKEPOET-1181).
+test("only one thread asks for what waits for the overlay's window", () => {
+  const waits = /\b(?:SetWindowLongPtrW|SetLayeredWindowAttributes|BringWindowToTop|ShowWindow|SendMessageW)\s*\(|\bSetWindowPos\((?!.*SWP_ASYNCWINDOWPOS)/
+  const files = [path.join(NATIVE, 'crates/app/src/platform.rs'), ...code('crates/app/src/platform')].filter(f => !f.endsWith('overlay_window.rs'))
+  // The catcher's window belongs to the input thread itself.
+  const odd = files.flatMap(f => fs.readFileSync(f, 'utf8').split('\n').map(l => l.replace(/\/\/.*/, '')).filter(l => waits.test(l) && !(f.endsWith('catcher.rs') && /hwnd\(window\)|Attributes\(w,/.test(l))))
   assert.deepEqual(odd, [])
 })

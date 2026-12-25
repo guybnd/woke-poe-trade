@@ -90,9 +90,9 @@ fn a_save_from_an_older_copy_keeps_what_was_saved_since() {
     let kept = folder("over");
     let (a, _) = app(&kept);
     let all = |league: &str, size: u32| json!({ "widgets": [], "leagueId": league, "fontSize": size });
-    a.save(&all("Standard", 16).to_string(), false, true);
+    a.replace(&all("Standard", 16).to_string(), false, true);
     let had = a.settings();
-    a.save(&all("Mirage", 16).to_string(), false, true);
+    a.replace(&all("Mirage", 16).to_string(), false, true);
     assert_eq!(*a.save_since(&had, &all("Standard", 20)), all("Mirage", 20));
     assert_eq!(*a.settings(), all("Mirage", 20));
     // It still holds the old league when it saves again.
@@ -185,7 +185,7 @@ fn quick() {
     (0..10_000).for_each(|_| drop(a.settings()));
     let look = from.elapsed() / 10_000;
     let from = Instant::now();
-    a.save(&big.to_string(), false, false);
+    a.replace(&big.to_string(), false, false);
     let save = from.elapsed();
     println!("{} KB: first {first:?}, each look {look:?}, a save returns after {save:?}", big.to_string().len() / 1024);
     assert!(first < Duration::from_millis(500) && look < Duration::from_micros(50) && save < Duration::from_millis(200));
@@ -211,14 +211,14 @@ fn log_keys_is_off_at_every_start() {
         let page = |a: &Setup| serde_json::from_str::<Value>(a.host_state(Value::Null)["contents"].as_str().unwrap()).unwrap();
         assert_eq!(page(&a)["logKeys"], false);
         // Turned on again it works, for every window of this run, and a page that loads anew has it.
-        a.save(old, false, false);
+        a.replace(old, false, false);
         assert_eq!(a.settings()["logKeys"], true);
         let told = heard.0.lock().unwrap().iter().rfind(|(n, _)| n == "MAIN->CLIENT::config-changed").unwrap().1["contents"].clone();
         assert_eq!(told, old, "a page knows its own save by its text");
         a.store_flushed();
         assert_eq!(on_disk(&kept), json!({ "widgets": [], "logKeys": false, "league": "Mirage" }), "no start finds it on");
         assert_eq!(page(&a)["logKeys"], true);
-        a.save(r#"{"widgets":[],"logKeys":true,"league":"Standard"}"#, false, false);
+        a.replace(r#"{"widgets":[],"logKeys":true,"league":"Standard"}"#, false, false);
         assert_eq!(a.settings()["logKeys"], true, "another setting leaves it on");
         a.store_flushed();
         drop(a);

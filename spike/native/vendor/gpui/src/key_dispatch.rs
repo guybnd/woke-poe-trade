@@ -150,6 +150,14 @@ impl DispatchTree {
         }
     }
 
+    pub(crate) fn made_of(&self) -> (Rc<RefCell<Keymap>>, Rc<ActionRegistry>) {
+        (self.keymap.clone(), self.action_registry.clone())
+    }
+
+    pub(crate) fn shrink(&mut self) {
+        self.nodes.shrink_to_fit();
+    }
+
     pub fn clear(&mut self) {
         self.node_stack.clear();
         self.context_stack.clear();

@@ -6,9 +6,16 @@
 //! get [`Event`]s back through the callback given to [`start`]. Positions are
 //! physical screen pixels.
 //!
+//! This thread never waits for the overlay's: what would is asked by `overlay_window`, on a
+//! thread of its own. `catcher` takes the clicks on the dock, `clipboard` reads and writes it.
+//!
 //! Ported from the earlier overlay test (PR 79) and today's app:
 //! Shortcuts.ts, HostClipboard.ts, synthetic-keys.ts, OverlayWindow.ts,
 //! WidgetAreaTracker.ts.
+mod catcher;
+mod clipboard;
+mod overlay_window;
+
 use crate::game_actions::{Ask, Front, GameActions, Kept, Key, Lost, Out, Pc, What, Who};
 use crate::touch::{self, Act, Touch};
 pub use crate::touch::{HitArea, Rect};
@@ -21,7 +28,6 @@ use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::System::DataExchange::*;
-use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -465,7 +471,7 @@ fn done(list: Vec<Out>) {
 fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
     match c {
         // The game may have been found before the window was made: place it over the game now.
-        Cmd::Overlay(h) => { with(|s| { s.overlay = h; s.rect = Rect::default() }); clicks::OVERLAY.store(h, Ordering::SeqCst); bare(); click_through(true); place(); }
+        Cmd::Overlay(h) => { with(|s| { s.overlay = h; s.rect = Rect::default() }); overlay_window::is(h); place(); }
         Cmd::Friend(w) => {
             with(|s| s.friends.push(w));
             on_foreground();
@@ -618,193 +624,11 @@ fn watch() {
     watch_keys();
 }
 
-/// Over the place under the mouse, while the game has the keyboard, lies a small
-/// window nobody sees. It takes the clicks there and hands them to the overlay,
-/// which lets every real click through. So a click never makes Windows turn to
-/// the overlay's thread, and the game keeps the keyboard; and with that thread
-/// hung, only the place itself is dead: this one belongs to the platform thread.
-mod catcher {
-    use super::*;
-    use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, GetStockObject, HBRUSH, MapWindowPoints};
-    thread_local!(static AT: Cell<(isize, Option<Rect>)> = const { Cell::new((0, None)) });
-    /// The mouse on a place is on the window here, not on the overlay's.
-    pub static ON: AtomicBool = AtomicBool::new(false);
-    /// What the overlay has yet to take, one [`HANDED`] for each. Of moves only the
-    /// newest since the last button waits, not the hundreds behind a slow drawing.
-    static WAITING: Mutex<VecDeque<(u32, usize, isize)>> = Mutex::new(VecDeque::new());
-    pub const HANDED: u32 = WM_APP + 0x3A1;
-    pub static AGAIN: woke_desktop::again::Again = woke_desktop::again::Again::new();
-    /// What the overlay shows as the mouse's pointer.
-    static POINTER: AtomicIsize = AtomicIsize::new(0);
-
-    fn overlay() -> HWND { hwnd(clicks::OVERLAY.load(Ordering::SeqCst)) }
-    fn hand(m: u32, w: usize, l: isize) {
-        let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
-        if m == WM_MOUSEMOVE && let Some(last) = waiting.back_mut().filter(|e| e.0 == m) { return *last = (m, w, l) }
-        waiting.push_back((m, w, l));
-        if unsafe { PostMessageW(Some(overlay()), HANDED, WPARAM(0), LPARAM(0)) }.is_err() { waiting.pop_back(); }
-    }
-    /// Where the clicks are ours may have changed.
-    pub fn follow() {
-        let (mut window, was) = AT.get();
-        // A press that landed on it is still down: Windows brings its end here too, as long as it lies there.
-        let pressed = window != 0 && unsafe { GetCapture() } == hwnd(window) && !buttons_down().is_empty();
-        let (next, from, open) = with(|s| (s.touch.catch(was, pressed), s.rect, s.open));
-        if next == was { return }
-        unsafe {
-            if window == 0 {
-                match make() { Ok(w) => window = w.0 as isize, Err(e) => { log(format!("the window for clicks on the dock: {e}")); return } }
-            }
-            AT.set((window, next));
-            match next {
-                Some(r) => {
-                    ON.store(true, Ordering::SeqCst);
-                    let _ = SetWindowPos(hwnd(window), Some(HWND_TOPMOST), from.x + r.x, from.y + r.y, r.w, r.h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-                }
-                None => {
-                    let _ = ShowWindow(hwnd(window), SW_HIDE);
-                    ON.store(false, Ordering::SeqCst);
-                    // Its end goes elsewhere: a drag ends here, and nothing was clicked.
-                    if pressed && !open { hand(WM_LBUTTONUP, 0, 0xFFFF_FFFF) }
-                    // Nothing on it is under the mouse any more. The toolkit only puts a button
-                    // out on a move, and an open overlay gets real ones.
-                    if !open { hand(WM_MOUSEMOVE, 0, 0xFFFF_FFFF) }
-                    hand(WM_MOUSELEAVE, 0, 0);
-                }
-            }
-        }
-    }
-    /// The overlay has opened. While the game was played it heard nothing of the mouse, and the toolkit
-    /// takes a move to where it last saw it for none: what is there now would never know. So it hears that
-    /// the mouse was away, and where it is, if nothing lies over it there. The overlay asks for it once it knows
-    /// that it's open and has drawn itself so: told sooner, it would take the mouse for one over the game.
-    /// Nothing is said to one that has moved since: what a real move opened there stays as it is.
-    pub fn mouse_again(slipped: bool) {
-        if !AGAIN.wanted(slipped) { return }
-        let mut at = POINT::default();
-        unsafe {
-            if !buttons_down().is_empty() || GetCursorPos(&mut at).is_err() { return }
-            let on = WindowFromPoint(at);
-            log(format!("the overlay is open, the mouse is on {}", if on == overlay() { "it" } else if on == hwnd(AT.get().0) { "the window for clicks on the dock" } else if on.0 as isize == with(|s| s.game) { "the game" } else { "another window" }));
-            if on != overlay() { return }
-            let mut on = [at];
-            MapWindowPoints(None, Some(overlay()), &mut on);
-            let at = (on[0].y as u16 as isize) << 16 | on[0].x as u16 as isize;
-            AGAIN.told(at);
-            hand(WM_MOUSELEAVE, 0, 0);
-            hand(WM_MOUSEMOVE, 0, at);
-        }
-    }
-    unsafe fn make() -> windows::core::Result<HWND> {
-        unsafe {
-            let class = windows::core::w!("WokeCatcher");
-            RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(proc), lpszClassName: class, hbrBackground: HBRUSH(GetStockObject(BLACK_BRUSH).0), ..Default::default() });
-            let w = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, class, PCWSTR::null(), WS_POPUP, 0, 0, 0, 0, None, None, None, None)?;
-            // The least that Windows still counts as there: at 0 clicks go through.
-            SetLayeredWindowAttributes(w, COLORREF(0), 1, LWA_ALPHA)?;
-            POINTER.store(LoadCursorW(None, IDC_ARROW)?.0 as isize, Ordering::SeqCst);
-            Ok(w)
-        }
-    }
-    unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-        unsafe {
-            match m {
-                WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
-                WM_SETCURSOR => { SetCursor(Some(HCURSOR(POINTER.load(Ordering::SeqCst) as *mut _))); return LRESULT(1) }
-                WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONDOWN | WM_RBUTTONUP | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_XBUTTONDOWN | WM_XBUTTONUP => {
-                    let mut at = [POINT { x: l.0 as i16 as i32, y: (l.0 >> 16) as i16 as i32 }];
-                    MapWindowPoints(Some(h), Some(overlay()), &mut at);
-                    let l = LPARAM((at[0].y as u16 as isize) << 16 | at[0].x as u16 as isize);
-                    if matches!(m, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN) { SetCapture(h); }
-                    // Windows' own buttons still down, in the low word: a drag goes on until the last.
-                    else if m != WM_MOUSEMOVE && w.0 & 0x73 == 0 { let _ = ReleaseCapture(); }
-                    hand(m, w.0, l.0);
-                    if matches!(m, WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP | WM_XBUTTONUP) && w.0 & 0x73 == 0 { follow() }
-                    if m == WM_LBUTTONUP { log(format!("click on a place: {}", in_front())) }
-                    return LRESULT(if matches!(m, WM_XBUTTONDOWN | WM_XBUTTONUP) { 1 } else { 0 });
-                }
-                // In the screen's pixels already.
-                WM_MOUSEWHEEL | WM_MOUSEHWHEEL => { hand(m, w.0, l.0); return LRESULT(0) }
-                _ => {}
-            }
-            DefWindowProcW(h, m, w, l)
-        }
-    }
-    /// On the overlay's thread: a mouse message handed on, done as if it were a real one.
-    pub unsafe fn handed(h: HWND, then: impl Fn(u32, WPARAM, LPARAM) -> LRESULT) -> LRESULT {
-        let next = WAITING.lock().unwrap_or_else(|e| e.into_inner()).pop_front();
-        let Some((m, w, l)) = next.map(|(m, w, l)| (m, WPARAM(w), LPARAM(l))) else { return LRESULT(0) };
-        if m == WM_MOUSELEAVE { return then(m, w, l) }
-        unsafe {
-            // Windows tells a thread of Shift and its like only along with real input. That record of the keys is
-            // only read around here, never written: a Space that closed the overlay and was let go in the game
-            // would stay down in it, and the next Shift + Space would count as one held.
-            let done = if GetForegroundWindow() == h { then(m, w, l) } else { gpui_platform_windows::with_keys_as_held(|| then(m, w, l)) };
-            // The toolkit takes the mouse for a drag. The catcher has it.
-            if GetCapture() == h { let _ = ReleaseCapture(); }
-            if m == WM_MOUSEMOVE {
-                AGAIN.heard(l.0);
-                then(WM_SETCURSOR, WPARAM(h.0 as usize), LPARAM((WM_MOUSEMOVE as isize) << 16 | HTCLIENT as isize));
-                POINTER.store(GetCursor().0 as isize, Ordering::SeqCst);
-            }
-            done
-        }
-    }
-}
 /// For the log: who has the front, and whether that's the game or the overlay.
 fn in_front() -> String {
     let fg = unsafe { GetForegroundWindow() };
-    let who = if fg.0.is_null() { "nobody" } else if fg.0 as isize == clicks::OVERLAY.load(Ordering::SeqCst) { "the overlay" } else if fg.0 as isize == now().window { "the game" } else { "another window" };
+    let who = if fg.0.is_null() { "nobody" } else if fg.0 as isize == overlay_window::get() { "the overlay" } else if fg.0 as isize == now().window { "the game" } else { "another window" };
     format!("in front is {who} ({:#x}), the overlay is {}", fg.0 as isize, if IS_OPEN.load(Ordering::SeqCst) { "open" } else { "shut" })
-}
-
-/// Whether clicks go through the window, a style only its own thread can change
-/// on it: Windows asks that thread, and waits. So this one asks from a third
-/// thread where it mustn't wait. While the game is played it lets them through
-/// all along, so a window that hangs then holds none (see `catcher`). Opened, it
-/// has them, and one that hangs keeps them until it answers.
-mod clicks {
-    use super::*;
-    pub static OVERLAY: AtomicIsize = AtomicIsize::new(0);
-    static THROUGH: AtomicBool = AtomicBool::new(true);
-    static CHANGING: Mutex<()> = Mutex::new(());
-    static HELPER: OnceLock<std::thread::Thread> = OnceLock::new();
-
-    /// Waits for the window's thread.
-    pub fn now(through: bool) {
-        THROUGH.store(through, Ordering::SeqCst);
-        apply();
-    }
-    pub fn soon(through: bool) {
-        THROUGH.store(through, Ordering::SeqCst);
-        HELPER.get_or_init(|| std::thread::Builder::new().name("clicks".into()).stack_size(256 << 10).spawn(|| loop { std::thread::park(); apply() }).unwrap().thread().clone()).unpark();
-    }
-    fn apply() {
-        // Windows waits for the window's thread in here, and may call this one meanwhile with who is in
-        // front now. The loop below sees what that asked for; the lock would never come free.
-        thread_local!(static IN: Cell<bool> = const { Cell::new(false) });
-        if IN.replace(true) { return }
-        change();
-        IN.set(false);
-    }
-    fn change() {
-        let _one = CHANGING.lock().unwrap_or_else(|e| e.into_inner());
-        let ov = OVERLAY.load(Ordering::SeqCst);
-        if ov == 0 { return }
-        loop {
-            let on = THROUGH.load(Ordering::SeqCst);
-            unsafe {
-                let ex = GetWindowLongPtrW(hwnd(ov), GWL_EXSTYLE);
-                // Only while the game is played. There a click would take the front from it
-                // before the window is even asked (WM_MOUSEACTIVATE); the open overlay takes
-                // it back from a tool's browser window with a click.
-                let (t, l) = ((WS_EX_TRANSPARENT | WS_EX_NOACTIVATE).0 as isize, WS_EX_LAYERED.0 as isize);
-                let next = if on { ex | l | t } else { (ex | l) & !t };
-                if next != ex { SetWindowLongPtrW(hwnd(ov), GWL_EXSTYLE, next); let _ = SetLayeredWindowAttributes(hwnd(ov), COLORREF(0), 255, LWA_ALPHA); }
-            }
-            if THROUGH.load(Ordering::SeqCst) == on { return }
-        }
-    }
 }
 
 // ---- The game window ----
@@ -999,7 +823,16 @@ fn on_foreground() {
     let open = is_overlay && !typing;
     if is_game == was_game && open == was_open && typing == was_typing { place(); return }
     with(|s| { s.game_active = is_game; s.open = open });
-    if was_open != open { click_through(!open) }
+    if was_open != open {
+        click_through(!open);
+        // Windows may have told of the next one while that waited: the rest was done for it.
+        if with(|s| (s.game_active, s.open)) != (is_game, open) {
+            // But for the hotkeys: it took them for those of the one before.
+            let (wants, has) = with(|s| (s.game_active || s.kept, s.registered > 0));
+            if wants != has { if wants { register() } else { unregister() } }
+            return
+        }
+    }
     // Asked by us, there is a line of who did it before this one.
     if was_open && !open && !with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING) { log(format!("the overlay lost the front unasked, to {}", if is_game { "the game" } else if fg == 0 { "nobody" } else { "another program" })) }
     if !open { site_key(None) }
@@ -1020,12 +853,10 @@ static IS_OPEN: AtomicBool = AtomicBool::new(false);
 /// game or the overlay has focus.
 fn place() {
     let (game, overlay, show, last) = with(|s| (s.game, s.overlay, (s.show || s.quiet) && !gone(s) && (s.game_active || s.open || s.typing), s.rect));
-    let ov = hwnd(overlay);
     IS_OPEN.store(with(|s| s.open), Ordering::SeqCst);
     touch_state();
-    // While the dock is up all game long, a window that hangs mustn't hold this thread.
-    let quiet = with(|s| s.quiet);
-    let later = if quiet { SWP_ASYNCWINDOWPOS } else { SET_WINDOW_POS_FLAGS(0) };
+    // While the dock is up all game long nothing comes after this that needs it done.
+    let wait = !with(|s| s.quiet);
     unsafe {
         let mut r = last;
         if game != 0 && !IsIconic(hwnd(game)).as_bool() {
@@ -1037,32 +868,15 @@ fn place() {
         }
         if r != last && r.w > 0 {
             with(|s| s.rect = r);
-            if overlay != 0 { let _ = SetWindowPos(ov, None, r.x, r.y, r.w, r.h, SWP_NOACTIVATE | SWP_NOZORDER | later); }
+            if overlay != 0 { overlay_window::ask(wait, |o| o.at = Some(r)) }
             let dpi = GetDpiForWindow(hwnd(game)).max(96);
             emit(Event::GameRect { rect: r, scale: dpi as f32 / 96.0 });
         }
         *NOW.lock().unwrap_or_else(|e| e.into_inner()) = with(|s| Now { window: s.game, game: (s.game != 0).then_some(s.rect), focused: s.game_active, open: s.open });
         if overlay == 0 { return }
-        let visible = IsWindowVisible(ov).as_bool();
-        if show && !visible {
-            crate::overlay::mark("window shown");
-            let _ = SetWindowPos(ov, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW | later);
-        } else if !show && visible {
-            if quiet { let _ = ShowWindowAsync(ov, SW_HIDE); } else { let _ = ShowWindow(ov, SW_HIDE); }
-        }
+        if show && !IsWindowVisible(hwnd(overlay)).as_bool() { crate::overlay::mark("window shown") }
     }
-}
-
-/// The window comes with a caption's frame: a white line along the game's top
-/// edge, and 8 px lost at the other three.
-fn bare() {
-    let ov = with(|s| s.overlay);
-    unsafe {
-        let style = GetWindowLongPtrW(hwnd(ov), GWL_STYLE);
-        let frame = (WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX).0 as isize;
-        SetWindowLongPtrW(hwnd(ov), GWL_STYLE, (style & !frame) | WS_POPUP.0 as isize);
-        let _ = SetWindowPos(hwnd(ov), None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    }
+    overlay_window::ask(wait, |o| o.shown = show);
 }
 
 /// On the window's own thread. A hidden window stays "to be painted" whatever
@@ -1095,7 +909,7 @@ pub fn calm(window: isize) {
     unsafe { let _ = SetWindowSubclass(hwnd(window), Some(proc), 1, 0); }
 }
 
-fn click_through(on: bool) { clicks::now(on) }
+fn click_through(on: bool) { overlay_window::ask(true, |o| o.through = on) }
 
 // ---- Focus ----
 
@@ -1103,10 +917,20 @@ fn click_through(on: bool) { clicks::now(on) }
 fn force_foreground(target: HWND) -> bool {
     unsafe {
         let me = GetCurrentThreadId();
-        let fg = GetWindowThreadProcessId(GetForegroundWindow(), None);
-        let attach = fg != 0 && fg != me && AttachThreadInput(me, fg, true).as_bool();
-        let given = SetForegroundWindow(target).as_bool();
-        let _ = BringWindowToTop(target);
+        let (front, mut pid) = (GetForegroundWindow(), 0);
+        let fg = GetWindowThreadProcessId(front, Some(&mut pid));
+        // Joining its thread waits for it. From a window of ours no joining is needed: Windows lets
+        // the program in front say who is next. Only one that answers is joined: a game that hangs would hold
+        // every key with it. A game that loads or draws slowly gets longer, as without joining Windows may refuse.
+        let ours = pid == std::process::id();
+        let mut given = ours && SetForegroundWindow(target).as_bool();
+        let answers = !given && fg != 0 && fg != me && overlay_window::answers(front, if ours { 50 } else { 250 });
+        // The player may have gone elsewhere in that time.
+        if !ours && GetForegroundWindow() != front { return false }
+        let attach = answers && AttachThreadInput(me, fg, true).as_bool();
+        if !given { given = SetForegroundWindow(target).as_bool() }
+        // `BringWindowToTop`, without waiting for whose it is.
+        let _ = SetWindowPos(target, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         if attach { let _ = AttachThreadInput(me, fg, false); }
         if !given { log(format!("Windows refused to change who is in front: {}", in_front())) }
         given
@@ -1149,19 +973,16 @@ fn open_now() {
 /// front: it shuts first, as it does with the front.
 fn shut_kept() { if with(|s| s.kept) { focus_game() } }
 
-fn focus_game() { give_back(false) }
-/// `stuck`: the overlay's thread may be what hangs, so nothing here waits for it.
-fn give_back(stuck: bool) {
+fn focus_game() {
     let (game, open) = with(|s| (s.game, s.open));
     if !open || game == 0 { return }
     // The player went to another program: it stays in front, the overlay just goes.
     if elsewhere() { return on_foreground() }
     with(|s| s.asked_front = Some(Instant::now()));
-    if stuck { clicks::soon(true) } else { click_through(true) }
+    click_through(true);
     // It never left the front, so Windows has nothing to say.
     if with(|s| s.kept) && unsafe { GetForegroundWindow() }.0 as isize == game { return on_foreground() }
-    // Joining the front window's thread waits for it: only when Windows won't have it otherwise.
-    if !(stuck && unsafe { SetForegroundWindow(hwnd(game)) }.as_bool()) { force_foreground(hwnd(game)); }
+    force_foreground(hwnd(game));
     // The rest follows from Windows saying the game has focus (on_foreground).
 }
 
@@ -1204,8 +1025,8 @@ impl Pc for Windows {
     }
     fn send(&mut self, keys: &[Key]) -> bool { woke_background::log::soon(); send_keys(&keys.iter().map(|k| key(k.vk, k.down)).collect::<Vec<_>>()) }
     fn copy(&mut self, ctrl_held: bool, alt_held: bool) { copy_keys(ctrl_held, alt_held) }
-    fn read(&mut self, whole: bool) -> Option<Kept> { read_clipboard(whole) }
-    fn write(&mut self, what: &Kept) -> bool { write_clipboard(what) }
+    fn read(&mut self, whole: bool) -> Option<Kept> { clipboard::read(whole) }
+    fn write(&mut self, what: &Kept) -> bool { clipboard::write(what) }
     fn seq(&self) -> u32 { unsafe { GetClipboardSequenceNumber() } }
 }
 
@@ -1343,10 +1164,10 @@ fn over_stash(at: POINT, game: Rect) -> bool {
 fn rescue() {
     log("rescue hotkey: clicks go back to the game");
     // First, and without waiting for the window: it may be what hangs.
-    clicks::soon(true);
+    overlay_window::ask(false, |o| o.through = true);
     touched(with(|s| s.touch.rescue(clock())));
     stop_track();
-    give_back(true);
+    focus_game();
 }
 
 // ---- Hotkeys ----
@@ -1527,70 +1348,6 @@ unsafe extern "system" fn on_key(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
 fn left_alt(down: bool, sent: bool) {
     if !sent { with(|s| s.alt_released = !down) }
     else if down && with(|s| s.alt_released) { send_keys(&[key(VK_LMENU.0, false)]); }
-}
-
-// ---- Clipboard ----
-
-const CF_UNICODETEXT: u32 = 13;
-/// A picture, then files. Windows makes the first from any other kind of picture.
-const WHOLE: [u32; 2] = [17, 15];
-fn open_clipboard() -> bool {
-    // Another program can hold it for a moment.
-    for _ in 0..5 {
-        if unsafe { OpenClipboard(None) }.is_ok() { return true }
-        std::thread::sleep(Duration::from_millis(1));
-    }
-    false
-}
-/// Its bytes, from an open clipboard.
-fn part(format: u32) -> Option<Vec<u8>> {
-    unsafe {
-        if IsClipboardFormatAvailable(format).is_err() { return None }
-        let g = HGLOBAL(GetClipboardData(format).ok()?.0);
-        let p = GlobalLock(g) as *const u8;
-        if p.is_null() { return None }
-        let bytes = std::slice::from_raw_parts(p, GlobalSize(g)).to_vec();
-        let _ = GlobalUnlock(g);
-        Some(bytes)
-    }
-}
-/// None: another program holds it. `whole`: a picture or files too, when there's no text.
-fn read_clipboard(whole: bool) -> Option<Kept> {
-    if !open_clipboard() { return None }
-    let text = part(CF_UNICODETEXT).map(|b| {
-        let w: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).take_while(|c| *c != 0).collect();
-        String::from_utf16_lossy(&w)
-    });
-    let out = match text {
-        Some(t) if !t.is_empty() => Kept::Text(t),
-        _ if whole => WHOLE.into_iter().find_map(|f| part(f).map(|b| Kept::Data(f, b))).unwrap_or(Kept::Nothing),
-        _ => Kept::Nothing,
-    };
-    unsafe { let _ = CloseClipboard(); }
-    Some(out)
-}
-fn write_clipboard(what: &Kept) -> bool {
-    let (format, bytes) = match what {
-        Kept::Nothing => (CF_UNICODETEXT, vec![0; 2]),
-        Kept::Text(t) => (CF_UNICODETEXT, t.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect()),
-        Kept::Data(f, b) => (*f, b.clone()),
-    };
-    if !open_clipboard() { return false }
-    unsafe {
-        let mut done = false;
-        if EmptyClipboard().is_ok() && let Ok(g) = GlobalAlloc(GMEM_MOVEABLE, bytes.len().max(1)) {
-            let p = GlobalLock(g) as *mut u8;
-            if !p.is_null() {
-                std::ptr::copy_nonoverlapping(bytes.as_ptr(), p, bytes.len());
-                let _ = GlobalUnlock(g);
-                // Windows owns it from here, but only if it took it.
-                done = SetClipboardData(format, Some(HANDLE(g.0))).is_ok();
-            }
-            if !done { let _ = GlobalFree(Some(g)); }
-        }
-        let _ = CloseClipboard();
-        done
-    }
 }
 
 // ---- The mouse, while a quick check is up ----

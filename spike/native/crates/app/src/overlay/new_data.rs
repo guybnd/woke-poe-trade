@@ -48,6 +48,7 @@ impl Overlay {
         if let Some((market, _)) = &self.market { market.prices.read_from(books.root.join("data")) }
         if crate::features::data_is(super::settings_game(self.game), &books.root) { self.host.features.told(woke_feature::topics::DATA, &serde_json::Value::Null) }
         if let Some(set) = &books.set { self.say(format!("data: version {}", set.version)) }
+        crate::boss_runs::data_is(&books.kit.data);
         self.windows.update(cx, |w, cx| w.use_data(Some(books.kit.data.clone()), cx));
         self.books = Some(books);
         self.apply_choices(cx);
@@ -121,7 +122,7 @@ impl Overlay {
         self.price_dock(cx);
         // The last check, for the key with nothing under the mouse: by the new data too.
         if let Some(Checked { view: View::Check(p), right, at, .. }) = self.last.take() && let Some(books) = self.books.clone() {
-            let made = match &self.item { Some(i) => books.check_in(i.clone(), &self.league, Some(p.read(cx).currency())), None => books.check(&self.text, &self.league) };
+            let made = match &self.item { Some(i) => books.check_in(i.clone(), &self.played.league, Some(p.read(cx).currency())), None => books.check(&self.text, &self.played.league) };
             self.last = self.make(made, Ask::No, true, right, at, cx);
         }
         // Read again; the saved file gets the new items now.

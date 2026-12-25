@@ -160,9 +160,11 @@ pub enum Said {
     /// A window the app draws itself, asked for on the page.
     OpenNative { kind: String, id: Option<i64> },
     /// What's new's Show me on such a window: the tab and the spot to show, if the line has them.
-    ShowMe { kind: String, id: Option<i64>, tab: String, spot: String },
+    ShowMe { kind: String, id: Option<i64>, tab: String, spot: String, /** One of the things saved in it, picked in Ctrl + Space. */ saved: Option<String> },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
     FilterKey(String),
+    /// Ctrl+Space's row for a hotkey of a tool that is all the app's, by the key's own name.
+    ToolKey(String),
     /// Ctrl+Space in PoE 2: what the filter does with these items. Told as a
     /// "loot-filter-takes" event.
     FilterTakes(Value),
@@ -242,10 +244,10 @@ impl Pages {
     fn parts(&self) -> Vec<Arc<dyn Part>> { self.parts.read().unwrap_or_else(|e| e.into_inner()).clone() }
 
     /// The script the page starts with. `key` opens and closes the overlay;
-    /// `native`: the windows the app draws itself, by type.
+    /// `native`: the windows the app draws itself, by type; `alone`: those of them that hide all others.
     /// `looks`: the names in the page's storage that `Said::Look` tells.
-    pub fn script(&self, key: Option<&str>, native: &[&str], looks: &[&str]) -> String {
-        include_str!("shim.js").replacen("/*setup*/{ key: null, native: [] }", &json!({ "key": key, "native": native }).to_string(), 1)
+    pub fn script(&self, key: Option<&str>, native: &[&str], alone: &[&str], looks: &[&str]) -> String {
+        include_str!("shim.js").replacen("/*setup*/{ key: null, native: [], alone: [] }", &json!({ "key": key, "native": native, "alone": alone }).to_string(), 1)
             .replacen("/*looks*/[]", &json!(looks).to_string(), 1).replacen("/*unsaved*/", include_str!("unsaved.js"), 1).replacen("/*holds*/", include_str!("holds.js"), 1)
             .replacen("/*heard*/undefined", &json!(self.o.heard.words()).to_string(), 1)
     }
@@ -371,8 +373,9 @@ impl Pages {
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
         if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
         if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
-        if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), id: v["id"].as_i64(), tab: v["tab"].as_str().unwrap_or("").into(), spot: v["spot"].as_str().unwrap_or("").into() } }
+        if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), id: v["id"].as_i64(), tab: v["tab"].as_str().unwrap_or("").into(), spot: v["spot"].as_str().unwrap_or("").into(), saved: v["saved"].as_str().map(Into::into) } }
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
+        if let Some(target) = v["toolKey"].as_str() { return Said::ToolKey(target.into()) }
         if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64() } }
         if let Some(p) = v.get("priceCheck") {
@@ -643,7 +646,7 @@ mod tests {
             config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: heard.clone(),
         }, Arc::new(|_| ()));
         let gets = |p: &Pages| {
-            let script = p.script(None, &[], &[]);
+            let script = p.script(None, &[], &[], &[]);
             let words = script.split("window.wokeHeard = ").nth(1).unwrap().lines().next().unwrap().to_string();
             serde_json::from_str::<String>(&words).unwrap()
         };

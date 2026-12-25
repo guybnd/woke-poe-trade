@@ -18,11 +18,10 @@ use woke_core::Game;
 use woke_feature::log::Opened;
 use woke_feature::{Features, topics};
 use woke_net::Client;
-use woke_setup::held::Held;
+use woke_setup::held::{Copied, Held};
 use woke_pages::log::Goes;
 use woke_pages::{Pages, Part, Said, Watched};
 use woke_pob::Pob;
-use woke_settings::merge::merge;
 use woke_setup::{Ask, Setup};
 use woke_web::{Browser, Event, Mouth, Options, Own, Place, page};
 
@@ -73,6 +72,8 @@ pub enum Word {
     MapMods(Box<(woke_price::maps::settings::MapMods, woke_price::maps::settings::MapMods)>),
     /// A feature wants that tool's window opened, there.
     Open(String, Value),
+    /// The player wants the prices tried again, after a download that failed.
+    PricesAgain,
     Log(String),
 }
 
@@ -97,8 +98,8 @@ pub struct Host {
     playing: Mutex<Playing>,
     /// Where the marks of a scan are over the game: the same for each game played.
     pub marks: Arc<woke_screen::marks::Marks>,
-    /// The settings as the native windows last had them all: what they change is told from these.
-    had: Mutex<Arc<Value>>,
+    /// The native windows' copy of the settings.
+    copied: Mutex<Copied>,
     /// And as the setup window has them, while it's open.
     setup_has: Mutex<Option<Held>>,
     /// The setup window, while it's open.
@@ -128,6 +129,15 @@ impl Part for Settings {
     fn event(&self, name: &str, payload: &Value) -> bool {
         if name == "CLIENT->MAIN::update-host-config" { self.0.event(name, payload); }
         false
+    }
+}
+/// poe.ninja's pages of a category, for the features.
+struct Ninja(Client);
+impl Part for Ninja {
+    fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.answer_text(op, args).map(|r| r.and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))) }
+    fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> {
+        use woke_net::prices::overview::{OP, PAUSED};
+        match op { OP => Some(self.0.overview_text(args)), PAUSED => Some(Ok(self.0.pause_text())), _ => None }
     }
 }
 struct Builds(Pob);
@@ -273,46 +283,36 @@ impl Host {
         let read = setup.clone();
         let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
         updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
-        let host = Arc::new(Host { setup, features, chats, log: Arc::default(), mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), had: Mutex::default(), setup_has: Mutex::default(), window: Mutex::default(), offline, heard: woke_pages::Heard::new(), ui });
+        let host = Arc::new(Host { setup, features, chats, log: Arc::default(), mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), copied: Mutex::default(), setup_has: Mutex::default(), window: Mutex::default(), offline, heard: woke_pages::Heard::new(), ui });
         let _ = own.set(Arc::downgrade(&host));
         host
     }
 
     /// The settings, for the native windows: they hold a copy from here on.
-    pub fn start_settings(&self) -> Value {
-        let now = self.setup.settings();
-        *lock(&self.had) = now.clone();
-        (*now).clone()
-    }
+    pub fn start_settings(&self) -> Value { lock(&self.copied).start(&self.setup) }
     /// The settings as the native windows and the page have them together. What
     /// changed in them is saved: a change of the setup window's or a tab's that
     /// they haven't heard of yet stays, and reaches them as `Word::Settings`.
     /// Never waits for the disk. The page was told already.
     pub fn save(&self, mine: &Value) {
         debug_assert_eq!(std::thread::current().id(), self.ui);
-        let mut had = lock(&self.had);
-        let now = self.setup.save_since(&had, mine);
-        // They hold `mine`: what else is in `now` is news to them.
-        *had = if *now == *mine { now } else { Arc::new(mine.clone()) };
-        drop(had);
-        // The setup window and the tabs hold copies of their own.
-        self.tell_setup();
-        self.mouths.tabs.changed(&self.setup);
+        lock(&self.copied).save(&self.setup, mine);
+        self.tell_copies();
     }
-    /// From any other thread: only what differs from `had` is changed. The overlay
-    /// and its page hear of it as `Word::Settings`.
-    pub fn save_from_elsewhere(&self, had: &Arc<Value>, mine: &Value) {
-        self.setup.save_since(had, mine);
+    /// A change by something that holds no copy, on any thread. The overlay and its page hear
+    /// of it as `Word::Settings`.
+    pub fn change(&self, f: impl FnOnce(&mut Value)) -> bool {
+        let changed = self.setup.edit(f);
+        if changed { self.tell_copies() }
+        changed
+    }
+    /// The setup window and the tabs hold copies of their own.
+    fn tell_copies(&self) {
         self.tell_setup();
         self.mouths.tabs.changed(&self.setup);
     }
     /// The settings as they are now, with what the native windows changed and haven't saved.
-    pub fn take_settings(&self, mine: &Value) -> Value {
-        let (mut had, now) = (lock(&self.had), self.setup.settings());
-        let all = merge(&had, mine, &now);
-        *had = now;
-        all
-    }
+    pub fn take_settings(&self, mine: &Value) -> Value { lock(&self.copied).take(&self.setup, mine) }
     /// The setup window hears of the settings as they are now, unless it has them.
     pub(crate) fn tell_setup(&self) {
         // Held while it's said, so that it hears of two changes in their order.
@@ -482,6 +482,7 @@ impl Host {
         // Links to builds lead to other sites, and never with the login.
         let web = client.as_ref().and_then(|_| woke_net::saved::plain().ok());
         let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone(), self.tell.clone(), self.log.clone()))];
+        if let Some(c) = &client { parts.push(Arc::new(Ninja(c.clone()))) }
         if let Some(s) = sight { parts.push(s) }
         let mouths = self.mouths.clone();
         let load: Arc<Mutex<Option<Load>>> = Arc::default();
@@ -555,7 +556,7 @@ impl Host {
             let Some(this) = this.upgrade() else { return };
             match e {
                 Event::Said(words) => match pages.hear(&words) {
-                    Said::Save { text, temporary: true, quiet, .. } => this.setup.save(&text, true, quiet),
+                    Said::Save { text, temporary: true, quiet, .. } => this.setup.replace(&text, true, quiet),
                     Said::Save { value, text, quiet, .. } => this.setup_saved(value, &text, quiet),
                     Said::Restart => { let _ = this.tell.unbounded_send(Word::Restart); }
                     Said::Quit => { let _ = this.tell.unbounded_send(Word::Quit); }
@@ -587,7 +588,7 @@ impl Host {
         };
         // The looks brought over from today's app go in before the page reads them.
         let looks = self.setup.page_script().unwrap_or_default();
-        Own { desk: Arc::new(desk), script: format!("{looks}\n{}", pages.script(key, &[&NATIVE, woke_settings::opens::drawn()].concat(), &woke_ui::look::KEYS)) }
+        Own { desk: Arc::new(desk), script: format!("{looks}\n{}", pages.script(key, &[&NATIVE, woke_settings::opens::drawn()].concat(), woke_settings::opens::alone(), &woke_ui::look::KEYS)) }
     }
 
     /// Before the app ends: what the features and the pages hold is written. 3 s at most.
