@@ -71,7 +71,8 @@ impl Dock {
         let rule = || div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(LINE).into_any_element();
         let mut of = vec![div().px(px(8.)).pt(px(5.)).pb(px(3.)).label(MD).text_color(DIM).child(tab.name.clone()).into_any_element()];
         let t = tab.clone();
-        of.push(self.line(if tab.open { '\u{f070}' } else { '\u{f06e}' }, if tab.open { "Close window" } else { "Open" }, true, false, cx, move |this, _, cx| { this.close_popup(cx); this.toggle(&t, cx) }));
+        let shuts = tab.open && self.alone.is_none_or(|a| a == id);
+        of.push(self.line(if shuts { '\u{f070}' } else { '\u{f06e}' }, if shuts { "Close window" } else { "Open" }, true, false, cx, move |this, _, cx| { this.close_popup(cx); this.toggle(&t, cx) }));
         of.push(self.line('\u{f08d}', if tab.pinned { "Unpin from the toolbar" } else { "Pin to the toolbar" }, true, false, cx, move |this, _, cx| { this.change(cx, |s| s.toggle_pin(id)); this.close_popup(cx) }));
         if tab.pinned && !tab.icon_only {
             let i = pins.iter().position(|p| p.id == id);

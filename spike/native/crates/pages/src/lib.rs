@@ -244,10 +244,10 @@ impl Pages {
     fn parts(&self) -> Vec<Arc<dyn Part>> { self.parts.read().unwrap_or_else(|e| e.into_inner()).clone() }
 
     /// The script the page starts with. `key` opens and closes the overlay;
-    /// `native`: the windows the app draws itself, by type.
+    /// `native`: the windows the app draws itself, by type; `alone`: those of them that hide all others.
     /// `looks`: the names in the page's storage that `Said::Look` tells.
-    pub fn script(&self, key: Option<&str>, native: &[&str], looks: &[&str]) -> String {
-        include_str!("shim.js").replacen("/*setup*/{ key: null, native: [] }", &json!({ "key": key, "native": native }).to_string(), 1)
+    pub fn script(&self, key: Option<&str>, native: &[&str], alone: &[&str], looks: &[&str]) -> String {
+        include_str!("shim.js").replacen("/*setup*/{ key: null, native: [], alone: [] }", &json!({ "key": key, "native": native, "alone": alone }).to_string(), 1)
             .replacen("/*looks*/[]", &json!(looks).to_string(), 1).replacen("/*unsaved*/", include_str!("unsaved.js"), 1).replacen("/*holds*/", include_str!("holds.js"), 1)
             .replacen("/*heard*/undefined", &json!(self.o.heard.words()).to_string(), 1)
     }
@@ -646,7 +646,7 @@ mod tests {
             config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: heard.clone(),
         }, Arc::new(|_| ()));
         let gets = |p: &Pages| {
-            let script = p.script(None, &[], &[]);
+            let script = p.script(None, &[], &[], &[]);
             let words = script.split("window.wokeHeard = ").nth(1).unwrap().lines().next().unwrap().to_string();
             serde_json::from_str::<String>(&words).unwrap()
         };

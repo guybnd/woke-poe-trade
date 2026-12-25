@@ -93,7 +93,7 @@ fn main() {
             pages.join(Arc::new(Logs(s["logs"].clone())));
             pages.perf.watch(Arc::new(Paper));
             pages.perf.mark("overlay window created");
-            let script = format!("{}\n{}", setup.page_script().unwrap_or_default(), pages.script(None, &["menu", "price-check", "woke-loot-filter", "notices"], &woke_ui::look::KEYS));
+            let script = format!("{}\n{}", setup.page_script().unwrap_or_default(), pages.script(None, &["menu", "price-check", "woke-loot-filter", "notices"], &[], &woke_ui::look::KEYS));
             out(json!({ "ready": { "script": script, "wantsSetup": setup.wants_setup(false) } }));
             now = Some((setup, pages));
             continue;

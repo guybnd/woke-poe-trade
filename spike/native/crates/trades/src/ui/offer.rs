@@ -14,7 +14,7 @@ use woke_ui::parts::bits::keys;
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Entry, Popups};
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::places::{Placed as _, word};
+use woke_ui::places::{Placed as _, spot, word};
 use woke_ui::widgets::{Act, tip, tip_acts, whole};
 
 pub struct Look<'a> { pub now: i64, pub game: Game, pub rows: Rows, pub first: bool, /** All of it is shown. */ pub open: bool, /** The next step's key, on the offer it is for. */ pub key: Option<&'a str>, /** Where an item's menu opens. */ pub popups: Option<&'a Entity<Popups>> }
@@ -48,9 +48,9 @@ pub fn offer(o: &Offer, r: Option<&Row>, l: Look, tell: &Tell) -> AnyElement {
     let unsent = r.and_then(|r| r.unsent.as_deref());
     let status = status(o, unsent.is_some());
     let faint = |d: Div| if closed { d.opacity(0.55) } else { d };
-    let price = || div().flex_none().num(MD).whitespace_nowrap().text_color(if o.dir == Dir::Sell { ACCENT } else { FG }).child(price_label(o.price.as_ref(), l.game));
+    let price = || div().flex_none().num(MD).whitespace_nowrap().text_color(if o.dir == Dir::Sell { ACCENT } else { FG }).children(word(|| price_label(o.price.as_ref(), l.game))).child(price_label(o.price.as_ref(), l.game));
     let time = || div().flex_none().num(MD).whitespace_nowrap().text_color(FAINT).child(age(o, l.now));
-    let again = (o.repeats > 0).then(|| div().id("again").child(tag(None).child(format!("×{}", o.repeats + 1))).tooltip(tip(format!("Whispered {} times", o.repeats + 1))));
+    let again = (o.repeats > 0).then(|| div().id("again").children(spot(|| format!("whispered-{}", o.repeats + 1))).child(tag(None).child(format!("×{}", o.repeats + 1))).tooltip(tip(format!("Whispered {} times", o.repeats + 1))));
     let item_name = || name(&o.item, o.qty, o.bulk, l.popups.map(|p| (p, Box::new(Vec::new) as Box<dyn Fn() -> Vec<Entry>>)));
     let who = || div().min_w_0().truncate().bold().children(word(|| o.who.clone())).child(o.who.clone());
 
@@ -68,7 +68,7 @@ pub fn offer(o: &Offer, r: Option<&Row>, l: Look, tell: &Tell) -> AnyElement {
         let line = faint(div().flex().flex_1().min_w_0().items_center().gap(px(6.)))
             .child(picture(&o.item, o.bulk))
             // A place of its own on every row, so that the names line up.
-            .child(div().flex().flex_none().justify_center().w(woke_ui::look::tall(20.)).children(status.map(|(sign, says, ink)| div().id("status").child(tag(ink).px_0().w(woke_ui::look::tall(18.)).child(icon(sign, XS))).tooltip(tip(says)))))
+            .child(div().flex().flex_none().justify_center().w(woke_ui::look::tall(20.)).children(status.map(|(sign, says, ink)| div().id("status").children(spot(|| format!("is {says}"))).child(tag(ink).px_0().w(woke_ui::look::tall(18.)).child(icon(sign, XS))).tooltip(tip(says)))))
             .child(who().flex_none().max_w(woke_ui::look::wide(112.))).children(again)
             .child(item_name().flex_1().text_color(DIM));
         let right = match step {
@@ -90,7 +90,7 @@ pub fn offer(o: &Offer, r: Option<&Row>, l: Look, tell: &Tell) -> AnyElement {
         });
         let time = div().relative().flex().flex_none().items_center().justify_end().ml_auto().child(time().when(over.is_some(), |d| d.group_hover(id.clone(), |s| s.invisible()))).children(over);
         div().flex().flex_col().gap(px(2.))
-            .child(div().flex().items_center().gap(px(6.)).min_h(woke_ui::look::tall(20.)).child(faint(div().flex().min_w_0().items_center().gap(px(6.))).child(who()).children(status.map(|(sign, says, ink)| tag(ink).child(icon(sign, XS)).child(says))).children(again)).child(time))
+            .child(div().flex().items_center().gap(px(6.)).min_h(woke_ui::look::tall(20.)).child(faint(div().flex().min_w_0().items_center().gap(px(6.))).child(who()).children(status.map(|(sign, says, ink)| tag(ink).children(spot(|| format!("is {says}"))).child(icon(sign, XS)).child(says))).children(again)).child(time))
             .child(faint(div().flex().items_center().gap(px(6.)).min_h(woke_ui::look::tall(20.))).child(picture(&o.item, o.bulk)).child(item_name()).child(price().ml_auto()).children(delta))
     };
     let head = div().id("head").child(head).when(!closed, |d| d.cursor_pointer().reach().on_click(act(Do::Expand(o.id.clone()))));
@@ -121,7 +121,9 @@ fn all_of_it(o: &Offer, r: Option<&Row>, l: &Look, tell: &Tell) -> Vec<AnyElemen
         if let Some(was) = before { path = path.child(div().flex_1().min_w(px(6.)).max_w(px(18.)).h(px(2.)).bg(if was == StepState::Done { GOLD } else { LINE_STRONG })) }
         before = Some(state);
         let (name, now) = (replies::name(*s), state == StepState::Now);
-        let step = small(name, now).children(match state { StepState::Done => Some(icon('\u{f00c}', XS).text_color(GOLD)), StepState::Missed => Some(icon('\u{f071}', XS)), _ => None }).child(name).children(l.key.filter(|_| now).map(keys))
+        // Where it stands, for a test: "now Trade".
+        let stands = spot(|| format!("{} {name}", match state { StepState::Done => "done", StepState::Now => "now", StepState::Missed => "missed", _ => "later" }));
+        let step = small(name, now).children(stands).children(match state { StepState::Done => Some(icon('\u{f00c}', XS).text_color(GOLD)), StepState::Missed => Some(icon('\u{f071}', XS)), _ => None }).child(name).children(l.key.filter(|_| now).map(keys))
             .map(|d| match state {
                 StepState::Done => d.text_color(DIM).border_color(Rgba { a: 0.4, ..GOLD }).tooltip(tip_acts(format!("{name}: done"), vec![(Act::Click, "Send again".into())], None)),
                 StepState::Missed => d.text_color(WARN).border_color(Rgba { a: 0.45, ..WARN }).tooltip(tip(format!("{name}: not sent"))),
