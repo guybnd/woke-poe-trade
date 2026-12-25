@@ -8,6 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 use woke_net::prices::book::{GRAPH_DAYS, PriceBook, graph_history, slug_for_type, type_for_slug};
 use woke_net::prices::list::List;
+use woke_net::prices::past::{self, Past, WEEK, days_text};
 use woke_net::prices::trust::{category_gaps, thin_mark};
 use woke_net::prices::units::{PriceUnit, Rates, worth_a_divine};
 use woke_net::related::locale_cmp;
@@ -207,7 +208,7 @@ impl Range {
     /// From the prices the app saved: poe.ninja has one a day.
     pub fn saved(self) -> bool { self.ms() < 72. * HOUR }
     /// Days of poe.ninja's own line that cover it.
-    fn days(self) -> Option<usize> { match self { Range::H24 => Some(1), Range::D2 => Some(2), Range::D3 => Some(3), _ => None } }
+    pub fn days(self) -> Option<usize> { match self { Range::H24 => Some(1), Range::D2 => Some(2), Range::D3 => Some(3), Range::D7 => Some(WEEK), _ => None } }
 }
 
 /// What the app saved over a range ("market-series"): a price at each time, by name and variant.
@@ -225,20 +226,30 @@ pub struct Price {
     pub est: bool,
     pub gaps: u32,
     pub vol: Option<f64>,
-    /// Over 7 days and since yesterday, in %, by poe.ninja.
-    pub week: Option<f64>,
+    /// The week, by the days it has a price of.
+    pub week: Past,
+    /// Since yesterday, in %.
     pub day: Option<f64>,
+    poe2: bool,
     graph: Vec<Option<f64>>,
     /// Over the picked time: its prices, when they were (empty if it can't be told), and the change in %.
     pub line: Vec<f64>,
     pub times: Vec<f64>,
     pub change: Option<f64>,
+    /// How many days the change is over, when its prices don't go back as far as was asked.
+    pub short: Option<usize>,
 }
-impl Price { fn value(&self) -> f64 { self.chaos.unwrap_or(0.) } }
+impl Price {
+    fn value(&self) -> f64 { self.chaos.unwrap_or(0.) }
+    /// Its line and change over `asked` days, as far as there are prices.
+    fn goes(&mut self, p: Past, asked: usize, now: f64) {
+        self.short = Some(p.covers()).filter(|n| *n < asked);
+        (self.line, self.times) = p.days.iter().map(|d| (d.chaos, now - d.ago as f64 * DAY)).unzip();
+        self.change = p.change;
+    }
+}
 
 pub(crate) fn part(v: Option<f64>) -> Option<f64> { v.map(|v| 1. + v / 100.).filter(|p| *p > 0.) }
-/// poe.ninja has a line for it, not only zeros ("Not enough data" there).
-fn moved(graph: &[Option<f64>]) -> bool { graph.iter().any(|v| v.is_some_and(|v| v != 0.)) }
 pub(crate) fn day_change(graph: &[Option<f64>]) -> Option<f64> {
     let [.., before, today] = graph else { return None };
     Some(((1. + (*today)? / 100.) / part(*before)? - 1.) * 100.)
@@ -254,39 +265,28 @@ pub fn rows(book: &PriceBook, kind: &str, extra: &[Extra]) -> Vec<Price> {
         if !seen.insert((name.clone(), variant.clone())) { return None }
         lined.push(r.graph.is_some());
         let graph = r.graph.unwrap_or_default();
-        let week = graph.last().copied().flatten().filter(|_| moved(&graph));
-        Some(Price { name, variant, chaos: Some(r.chaos), vol: r.vol, week, day: day_change(&graph), graph, ..Price::default() })
+        let week = past::past(r.chaos, &graph, WEEK, book.poe2);
+        Some(Price { name, variant, chaos: Some(r.chaos), vol: r.vol, week, day: day_change(&graph), graph, poe2: book.poe2, ..Price::default() })
     }).collect();
     let days = book.feed_days();
-    let own = out.iter().map(|r| graph_history(&r.graph)).max().unwrap_or(0).min(days);
-    for (r, _) in out.iter_mut().zip(lined).filter(|r| r.1) { r.gaps = category_gaps(&r.graph, own, days) }
+    let own = out.iter().map(|r| graph_history(&book.settled(&r.graph))).max().unwrap_or(0).min(days);
+    for (r, _) in out.iter_mut().zip(lined).filter(|r| r.1) { r.gaps = category_gaps(&book.settled(&r.graph), own, days) }
     out.extend(extra.iter().map(|e| Price { name: e.name.clone(), variant: e.variant.clone(), chaos: e.chaos, est: e.chaos.is_some(), ..Price::default() }));
     out
-}
-
-/// The last `count` days of poe.ninja's line, up to today's price at `now`.
-fn by_days(r: &Price, count: usize, now: f64) -> (Vec<f64>, Vec<f64>) {
-    let tail = &r.graph[r.graph.len().saturating_sub(count)..];
-    let Some(today) = part(tail.last().copied().flatten()) else { return (vec![], vec![]) };
-    tail.iter().enumerate().filter_map(|(i, v)| Some((r.value() * part(*v)? / today, now - (tail.len() - 1 - i) as f64 * DAY))).unzip()
 }
 
 /// Gives each row its line and change over the range. `saved`: None while it's read.
 pub fn over(rows: &mut [Price], range: Range, saved: Option<&Series>, now: f64) {
     for r in rows {
-        (r.line, r.times, r.change) = Default::default();
+        (r.line, r.times, r.change, r.short) = Default::default();
         let Some(chaos) = r.chaos.filter(|_| !r.est) else { continue };
-        if range == Range::D7 { (r.line, r.times) = by_days(r, GRAPH_DAYS, now); r.change = r.week }
+        if range == Range::D7 { r.goes(r.week.clone(), WEEK, now) }
         else if range.saved() && saved.is_none() { continue }
         else if let Some((own, first, times)) = saved.filter(|_| range.saved()).and_then(|s| { let own = s.rows.get(&format!("{}\0{}", r.name, r.variant))?; Some((own, (*own.first()?).filter(|f| *f > 0.)?, &s.times)) }) {
             (r.line, r.times) = own.iter().zip(times).filter_map(|(v, t)| Some((v.filter(|v| *v > 0.)?, *t))).chain([(chaos, now)]).unzip();
             r.change = Some((chaos / first - 1.) * 100.);
         }
-        else if let Some(days) = range.days().filter(|d| r.graph.len() > *d) {
-            (r.line, r.times) = by_days(r, days + 1, now);
-            let first = part(r.graph[r.graph.len() - days - 1]);
-            r.change = part(r.graph.last().copied().flatten()).filter(|_| moved(&r.graph)).and_then(|today| Some((today / first? - 1.) * 100.));
-        }
+        else if let Some(days) = range.days() { r.goes(past::past(chaos, &r.graph, days, r.poe2), days, now) }
         if r.line.len() < 2 { r.times.clear() }
     }
 }
@@ -367,9 +367,14 @@ pub fn percent(v: f64) -> String {
 pub fn note(r: &Price, range: Range) -> String {
     if r.est || r.chaos.is_none() { return NO_PRICE.into() }
     let said = |c: Option<f64>| c.map_or("not enough data".into(), percent);
-    let mut out = format!("1 day: {} · 7 days: {}", said(r.day), said(r.week));
-    if range != Range::D7 { out += &format!(" · {}: {}", range.long(), said(r.change)) }
-    let off = r.gaps.min(7) as usize;
-    let days = if r.gaps == 0 { "Priced every day".into() } else { format!("No price on about {} of every 7 days", r.gaps) };
-    format!("{out}\n{}{}  {days}", "●".repeat(7 - off), "○".repeat(off))
+    let mut out = format!("1 day: {}", said(r.day));
+    // A shorter past isn't called a week.
+    let covers = if r.week.change.is_some() { r.week.covers() } else { WEEK };
+    if covers == WEEK { out += &format!(" · 7 days: {}", said(r.week.change)) } else if covers > 1 { out += &format!(" · {}: {}", days_text(covers), said(r.week.change)) }
+    if range != Range::D7 && r.short.is_none() { out += &format!(" · {}: {}", range.long(), said(r.change)) }
+    // Today last. A row poe.ninja sent no line for says nothing of its days.
+    let had: Vec<bool> = (0..GRAPH_DAYS).rev().map(|ago| r.graph.is_empty() || r.week.days.iter().any(|d| d.ago == ago)).collect();
+    let count = had.iter().filter(|h| **h).count();
+    let days = if r.graph.is_empty() { return out } else if count == GRAPH_DAYS { "Priced every day".into() } else if r.poe2 { format!("Saved prices of {count} of the last 7 days") } else { format!("Priced on {count} of the last 7 days") };
+    format!("{out}\n{}  {days}", had.iter().map(|h| if *h { '●' } else { '○' }).collect::<String>())
 }

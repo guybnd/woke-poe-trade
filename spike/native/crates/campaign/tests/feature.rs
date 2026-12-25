@@ -81,9 +81,10 @@ fn new_settings(since: i64) -> Value {
     json!({ "widgets": [entry(18, GUIDE), entry(19, TIMER)] })
 }
 impl Desk {
-    fn new(app: &Arc<Fake>, game: Game) -> Desk {
+    fn new(app: &Arc<Fake>, game: Game) -> Desk { Desk::after(app, game, false) }
+    fn after(app: &Arc<Fake>, game: Game, open: bool) -> Desk {
         let all = Features::new(app.clone(), Played::new(game, "Mirage"));
-        let h = all.add(Levelling::default);
+        let h = all.add(move || Levelling::as_before(move || open));
         let d = Desk { app: app.clone(), all, h };
         d.told(game);
         d
@@ -312,6 +313,42 @@ fn looked_at_removed_and_back() {
     d.end();
     assert!(!app.docs.lock().unwrap().contains_key(&b.to_string()) && app.docs.lock().unwrap().contains_key(&a.to_string()));
     assert!(store(&app, game).timeline_trash.is_empty());
+}
+
+/// "Quit early" stays as you left it, also after a restart.
+#[test]
+fn runs_quit_early_stay_open_or_folded() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let app = fake(game, &evening(game, if game == Game::Poe2 { 4 } else { 8 }));
+        for open in [true, false] {
+            let d = Desk::new(&app, game);
+            let s = d.until("started", |s| s.timer.is_some());
+            assert_eq!(s.quits, !open, "folded at first, then as it was left");
+            d.h.act(Do::Quits(open));
+            d.until("the other way", |s| s.quits == open);
+            d.end();
+        }
+        let d = Desk::new(&app, game);
+        assert!(!d.until("started", |s| s.timer.is_some()).quits);
+        d.end();
+    }
+}
+
+#[test]
+fn quit_early_starts_as_in_the_app_you_had() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let app = fake(game, &evening(game, if game == Game::Poe2 { 4 } else { 8 }));
+        for was in [false, true] {
+            let d = Desk::after(&app, game, was);
+            assert_eq!(d.until("started", |s| s.timer.is_some()).quits, was, "{game:?}");
+            // Folded here once, what it was before counts no more.
+            if was { d.h.act(Do::Quits(false)); d.until("folded", |s| !s.quits); }
+            d.end();
+        }
+        let d = Desk::after(&app, game, true);
+        assert!(!d.until("started", |s| s.timer.is_some()).quits, "{game:?}");
+        d.end();
+    }
 }
 
 #[test]

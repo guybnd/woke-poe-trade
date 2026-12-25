@@ -66,7 +66,7 @@ pub fn offer(o: &Offer, r: Option<&Row>, l: Look, tell: &Tell) -> AnyElement {
     let head = if one_line {
         let step = o.next().filter(|_| !closed);
         let line = faint(div().flex().flex_1().min_w_0().items_center().gap(px(6.)))
-            .child(picture(&o.item, o.bulk))
+            .children(picture(&o.item, o.bulk))
             // A place of its own on every row, so that the names line up.
             .child(div().flex().flex_none().justify_center().w(woke_ui::look::tall(20.)).children(status.map(|(sign, says, ink)| div().id("status").children(spot(|| format!("is {says}"))).child(tag(ink).px_0().w(woke_ui::look::tall(18.)).child(icon(sign, XS))).tooltip(tip(says)))))
             .child(who().flex_none().max_w(woke_ui::look::wide(112.))).children(again)
@@ -91,7 +91,7 @@ pub fn offer(o: &Offer, r: Option<&Row>, l: Look, tell: &Tell) -> AnyElement {
         let time = div().relative().flex().flex_none().items_center().justify_end().ml_auto().child(time().when(over.is_some(), |d| d.group_hover(id.clone(), |s| s.invisible()))).children(over);
         div().flex().flex_col().gap(px(2.))
             .child(div().flex().items_center().gap(px(6.)).min_h(woke_ui::look::tall(20.)).child(faint(div().flex().min_w_0().items_center().gap(px(6.))).child(who()).children(status.map(|(sign, says, ink)| tag(ink).children(spot(|| format!("is {says}"))).child(icon(sign, XS)).child(says))).children(again)).child(time))
-            .child(faint(div().flex().items_center().gap(px(6.)).min_h(woke_ui::look::tall(20.))).child(picture(&o.item, o.bulk)).child(item_name()).child(price().ml_auto()).children(delta))
+            .child(faint(div().flex().items_center().gap(px(6.)).min_h(woke_ui::look::tall(20.))).children(picture(&o.item, o.bulk)).child(item_name()).child(price().ml_auto()).children(delta))
     };
     let head = div().id("head").child(head).when(!closed, |d| d.cursor_pointer().reach().on_click(act(Do::Expand(o.id.clone()))));
     div().placed(id.clone()).group(id).flex().flex_none().flex_col().gap(px(2.)).px(px(PAD)).py(px(4.)).when(!l.first, |d| d.border_t_1().border_color(LINE)).child(head)

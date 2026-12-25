@@ -6,7 +6,7 @@ use super::{Block, Head, ItemTip, Look, MIN, data_records, gem, keywords};
 use crate::Market;
 use crate::ties::Ties;
 use woke_net::prices::variable::is_variable;
-use crate::ninja::{price_text, spark};
+use crate::ninja::{SPANS, pick_tip_span, price_text, span_of, spark, tip_span};
 use gpui::{AnyView, App, Div, Rgba, Window, div, prelude::*, px};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
@@ -16,8 +16,9 @@ use woke_base::text::finished;
 use woke_core::data::Records;
 use woke_net::prices::book::{Query, Row};
 use woke_net::prices::trust::{category_of_ns, held_price};
-use woke_net::prices::units::{PriceUnit, Rates, bulk_per_divine, format_amount};
+use woke_net::prices::units::{PriceUnit, Rates, Show, bulk_per_divine, format_amount};
 use woke_net::table::tip::TipItem;
+use woke_ui::places::Placed as _;
 use woke_ui::theme::*;
 
 /// As wide as the page's tooltip gets.
@@ -42,6 +43,8 @@ impl PerQuality {
 }
 /// The note of a skill that an item gives: it asks for nothing of its own, and the item is where it's from.
 const GIVEN: &str = "given";
+/// The same of one that something else sets off.
+const TRIGGERED: &str = "triggered";
 /// A copy of a gem as poe.ninja lists it ("20/20c"), and what a click on it does.
 #[derive(Clone)]
 pub(crate) struct Version { pub key: String, pub note: &'static str }
@@ -121,15 +124,17 @@ impl Priced {
         let held = held_price(&row, book.feed_days(), category_of_ns(ns), poe2).map(|h| h.text(&rates));
         Some(Priced::One(Strip { rates, row, held, poe2 }))
     }
-    pub fn draw(&self) -> Div {
-        let line = || div().flex().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).num(SM).text_color(DIM);
+    /// The last row of a tooltip's box, as wide as it is. `edge`: the colour of the box's own.
+    pub fn draw(&self, edge: u32, w: &Window) -> Div {
         match self {
-            Priced::One(s) => s.draw(0x6b5636),
-            Priced::Unid(price, poe2) => line().relative().children(woke_ui::places::word(|| format!("sells for {price} unidentified"))).text_color(FG).child(price_text(price, 13., *poe2)).child(div().text_color(DIM).child("unidentified")),
-            Priced::Varies => line().relative().children(woke_ui::places::word(|| "sells for what its roll makes it")).child("Price depends on the hidden roll"),
+            Priced::One(s) => s.draw(edge, w),
+            Priced::Unid(price, poe2) => foot(edge).child(line().children(woke_ui::places::word(|| format!("sells for {price} unidentified"))).child(price_text(price, 15., *poe2).text_color(FG)).child("unidentified")),
+            Priced::Varies => foot(edge).child(line().children(woke_ui::places::word(|| "sells for what its roll makes it")).child("Price depends on the hidden roll")),
         }
     }
 }
+fn foot(edge: u32) -> Div { div().w_full().flex().flex_col().gap(px(3.)).px(px(12.)).pt(px(5.)).pb(px(6.)).bg(ca(0xffffff, 0.03)).border_t_1().border_color(ca(edge, 0.4)) }
+fn line() -> Div { div().relative().w_full().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(2.)).game_num(MD).text_color(DIM) }
 
 /// What a gem sells for, as of when its tooltip opened.
 struct Prices { rates: Rates, row: Option<Row>, held: Option<String>, versions: Vec<Row> }
@@ -144,41 +149,83 @@ impl Prices {
     }
 }
 
-/// The strip under a tooltip: poe.ninja's price and its last 7 days.
+/// What it sells for and how that moved: poe.ninja's price and its line over the days the player picked.
 pub(crate) struct Strip { rates: Rates, row: Row, held: Option<String>, poe2: bool }
-/// Room for it on one line.
-pub(super) const STRIP: f32 = 300.;
+/// Room for it.
+pub(super) const ROOM: f32 = 330.;
+/// A price as it reads on a row of `name`. An orb in its own coin would always be 1: a Divine Orb reads in
+/// the small one, and the small one itself as how many a divine buys.
+fn reads(rates: &Rates, name: &str, chaos: f64) -> String {
+    let small = match (rates.small_exalt(), rates.exalt) { (Some(_), _) => "Exalted Orb", _ => "Chaos Orb" };
+    let own = Rates { pick: if rates.pick == PriceUnit::Divine { PriceUnit::Exalt } else { rates.pick }, ..*rates };
+    match name {
+        "Divine Orb" => own.format(chaos, Show::Chaos, false),
+        n if n == small => match rates.divine.filter(|d| *d > 0. && chaos > 0.) {
+            Some(d) => format!("1 div / {}", woke_net::js::locale((d / chaos).round())),
+            None => rates.price(chaos),
+        },
+        _ => rates.unit_price(chaos),
+    }
+}
 impl Strip {
     fn of(p: Prices, poe2: bool) -> Option<Strip> { Some(Strip { row: p.row?, rates: p.rates, held: p.held, poe2 }) }
-    pub(super) fn draw(&self, edge: u32) -> Div {
-        let (r, chaos) = (&self.rates, self.row.chaos);
-        let dim = |t: String| div().flex_none().text_color(DIM).child(t);
+    pub(super) fn draw(&self, edge: u32, w: &Window) -> Div {
+        let (r, chaos, name) = (&self.rates, self.row.chaos, self.row.name.as_str());
         let small = r.to_small(chaos);
+        let price = reads(r, name, chaos);
+        let orb = matches!(name, "Divine Orb" | "Exalted Orb" | "Chaos Orb");
         // Cheap ones the way traders say it: how many for one chaos.
-        let each = if r.unit_price(chaos).contains('/') || bulk_per_divine(small, r.divine.map(|d| r.to_small(d))).is_some() {
-            format!("({}{} each)", format_amount(small), r.small_suffix())
+        let each = if orb { None } else if price.contains('/') || bulk_per_divine(small, r.divine.map(|d| r.to_small(d))).is_some() {
+            Some(format!("{}{} each", format_amount(small), r.small_suffix()))
         } else if small > 0. && small < 1. {
             let n = 1. / small;
-            format!("each ({} per {})", if n >= 10. { format!("{}", n.round()) } else { format!("{n:.1}") }, r.small_suffix().trim())
-        } else {
-            "each".into()
-        };
-        let graph: Vec<f64> = self.row.graph.iter().flatten().copied().collect();
-        let change = graph.last().map(|v| {
-            let abs = v.abs();
+            Some(format!("{} per {}", if n >= 10. { format!("{}", n.round()) } else { format!("{n:.1}") }, r.small_suffix().trim()))
+        } else { None };
+        let mut most = 0;
+        // A longer time with no more days of prices than a shorter one says nothing new.
+        let spans = SPANS.map(|(s, _)| (s, span_of(&self.row, s, self.poe2).filter(|t| { let more = t.2 > most; most = most.max(t.2); more })));
+        // The picked days, or the most there are prices for.
+        let picked = tip_span();
+        let shown = spans.iter().find(|s| s.0 == picked && s.1.is_some()).or_else(|| spans.iter().rev().find(|s| s.1.is_some())).and_then(|s| Some((s.0, s.1.as_ref()?)));
+        let change = shown.map(|(_, (_, change, _))| {
+            let abs = change.abs();
             let n = if abs >= 10. { format!("{}", abs.round()) } else { format!("{abs:.1}") };
-            (format!("{}{n}%", if *v >= 0. { '+' } else { '\u{2212}' }), if *v >= 0. { UP } else { DOWN })
-        }).unwrap_or(("\u{2014}".into(), FAINT));
-        let line = || div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(2.)).px(px(12.)).py(px(6.)).bg(ca(0xffffff, 0.03)).border_t_1().border_color(ca(edge, 0.4)).num(SM);
-        div().relative().flex().flex_col().children(woke_ui::places::word(|| format!("sells for {}", r.unit_price(chaos))))
-            .child(line().child(price_text(&r.unit_price(chaos), 13., self.poe2)).child(dim(each)).children(self.row.variant.clone().map(dim))
-                .child(div().ml_auto().flex_none().flex().gap(px(4.)).child(div().text_color(change.1).child(change.0)).child(dim("7d".into())))
-                .when(graph.len() > 1, |d| d.child(div().flex_none().w(px(72.)).child(spark(graph, 20.)))))
+            div().ml_auto().flex_none().text_color(if *change >= 0. { UP } else { DOWN }).child(format!("{}{n}%", if *change >= 0. { '+' } else { '\u{2212}' }))
+        });
+        let top = line().children(woke_ui::places::word(|| format!("sells for {price}"))).child(price_text(&price, 15., self.poe2).text_color(FG))
+            .children(each.map(|t| div().flex_none().child(t))).children(self.row.variant.clone().map(|v| div().min_w_0().child(v))).children(change);
+        // It can be clicked only while it stays put.
+        let left = div().flex().flex_none().items_center().w(px(LEFT)).h(px(20.)).map(|d| if woke_ui::kept::holds(w) {
+            d.child(div().flex().gap(px(2.)).children(spans.iter().map(|(s, t)| {
+                let (s, on, has) = (*s, shown.is_some_and(|x| x.0 == *s), t.is_some());
+                div().placed(format!("tip-days-{}", s.word())).px(px(5.)).border_1().rounded(px(2.)).border_color(ca(0, 0.))
+                    // The days there really are prices of.
+                    .child(t.as_ref().filter(|t| t.2 < s.days()).map_or(s.word().to_string(), |t| format!("{}d", t.2)))
+                    .map(|d| if !has { d.opacity(0.35) } else if on { d.text_color(GOLD_HI).border_color(ca(edge, 0.6)).bg(ca(edge, 0.12)) } else {
+                        d.cursor_pointer().hover(|h| h.text_color(FG)).on_click(move |_, w, cx| { cx.stop_propagation(); pick_tip_span(s); w.refresh() })
+                    })
+            })))
+        } else { d.children(shown.map(|(_, t)| if t.2 == 1 { "Price, last 24 hours".into() } else { format!("Price, last {} days", if t.2 >= crate::ninja::Span::Week.days() { 7 } else { t.2 }) })) });
+        let end = |t: String| div().flex_none().child(price_text(&t, 12., self.poe2));
+        let under = match shown {
+            Some((_, (points, ..))) => {
+                let first = points.first().map(|p| reads(r, name, *p)).filter(|t| !t.contains('/') && !price.contains('/'));
+                line().flex_nowrap().child(left).children(first.clone().map(end)).child(div().flex_1().min_w(px(40.)).child(spark(points.clone(), 20.))).children(first.is_some().then(|| end(price.clone())))
+            }
+            None => line().child("Too few days of prices for a line yet"),
+        };
+        let gaps = shown.map_or(0, |(_, t)| (t.2 + 1).saturating_sub(t.0.len()));
+        foot(edge).child(top).child(under)
+            .children((gaps > 0).then(|| line().game_num(px(12.)).child(format!("No price on {gaps} of those days: the line skips {}", if gaps == 1 { "it" } else { "them" }))))
             .children(self.held.clone().map(|t| line().text_color(WARN).child(div().min_w_0().child(t))))
     }
 }
+/// The picker's room, or the words' that stand there till it can be used.
+const LEFT: f32 = 122.;
 
 const NO_LEVEL: u32 = 999;
+/// A line without its numbers: an item's own level of a gem can change one that every other level shares.
+fn shape(line: &str) -> String { line.chars().filter(|c| !c.is_ascii_digit() && !"+-.".contains(*c)).collect() }
 /// "20/20c": level, quality, corrupted.
 fn version(variant: &str) -> (u32, u32, bool) {
     let mut n = variant.trim_end_matches('c').split('/').map(|n| n.parse().ok());
@@ -218,7 +265,7 @@ fn source(name: &str, table: &HashMap<String, Source>) -> Option<String> {
 /// A PoE 1 gem at level 1, or as `of` is, as the game's tooltip groups it, then its versions and where to get it.
 fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Prices>) -> Option<Vec<Vec<Vec<Span>>>> {
     let texts = TEXTS.get()?;
-    let given = of.is_some_and(|v| v.note == GIVEN);
+    let given = of.is_some_and(|v| [GIVEN, TRIGGERED].contains(&v.note));
     let g = if given { texts.given(name) } else { texts.gem(name) }?;
     let (level, quality, corrupted) = of.map_or((1, 0, false), |v| version(&v.key));
     // Above what the data holds (a corrupted 23): the highest it has.
@@ -233,7 +280,7 @@ fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Price
     let mut figures = if unsure { vec![] } else { vec![pair("Level", level.to_string())] };
     if let Some(m) = g.cm { figures.push(pair("Cost & Reservation Multiplier", format!("{m}%"))) }
     if let Some(c) = row.c.as_ref().filter(|_| !unsure) { figures.push(pair("Cost", c.clone())) }
-    if let Some(ms) = g.ct.filter(|_| !g.t.iter().any(|t| t == "Attack")) { figures.push(pair("Cast Time", format!("{:.2} sec", ms / 1000.))) }
+    if let Some(ms) = g.ct.filter(|_| of.is_none_or(|v| v.note != TRIGGERED) && !g.t.iter().any(|t| t == "Attack")) { figures.push(pair("Cast Time", format!("{:.2} sec", ms / 1000.))) }
     if quality > 0 { figures.push(pair("Quality", format!("+{quality}%"))) }
     let needs: Vec<String> = row.r.filter(|r| *r > 0.).map(|r| format!("Level {r}")).into_iter()
         .chain([(row.a.s, "Str"), (row.a.d, "Dex"), (row.a.i, "Int")].into_iter().filter_map(|(n, w)| Some(format!("{} {w}", n.filter(|n| *n > 0.)?)))).collect();
@@ -242,7 +289,7 @@ fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Price
         figures,
         if given || needs.is_empty() { vec![] } else { vec![[words("Requires ", look.label), vec![span(needs.join(", "), LINE_FACE, look.value)]].concat()] },
         g.d.iter().filter_map(|d| finished(d)).map(|d| words(d, GEM)).collect(),
-        g.st.iter().chain(row.x.iter().filter(|_| !unsure)).cloned().chain(texts.at(name, &g, quality)).filter_map(|l| Some(words(finished(&l)?, MAGIC))).collect(),
+        g.st.iter().filter(|l| !given || !row.x.iter().any(|x| shape(x) == shape(l))).chain(row.x.iter().filter(|_| !unsure)).cloned().chain(texts.at(name, &g, quality)).filter_map(|l| Some(words(finished(&l)?, MAGIC))).collect(),
         if *at != level { vec![words(&format!("Numbers at level {at}: the game data stops there"), DIM)] } else { vec![] },
         if corrupted { vec![words("Corrupted", MOD_CORRUPTED)] } else { vec![] },
     ];
@@ -267,9 +314,9 @@ pub(crate) fn gem_by_name(name: &str, poe2: bool, of: Option<&Version>, shop: Op
     }
     let look = look_of(name)?;
     let (head, blocks) = laid(name, &look, sections(name, &look, of, prices.as_ref())?, MAX, window);
-    let strip = prices.and_then(|p| Strip::of(p, false));
-    let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), if strip.is_some() { STRIP } else { 0. }]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip, max: MAX };
+    let strip = prices.and_then(|p| Strip::of(p, false)).map(|s| Rc::new(Priced::One(s)));
+    let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), if strip.is_some() { ROOM } else { 0. }]).fold(0., f32::max);
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip, max: MAX, live: false };
     Some(cx.new(|_| view).into())
 }
 
@@ -282,9 +329,9 @@ fn laid(name: &str, look: &Look, sections: Vec<Vec<Vec<Span>>>, max: f32, window
     (Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, look, max, window), blocks)
 }
 
-/// Whether there is a text for a skill of this name.
-pub(super) fn knows(name: &str, poe2: bool) -> bool {
-    if poe2 { return gem::is_read() && gem::texts().is_some_and(|t| t.knows(name)) }
+/// Whether there is a text for a skill of this name, or for a support where `support`.
+pub(super) fn knows(name: &str, support: bool, poe2: bool) -> bool {
+    if poe2 { return gem::is_read() && gem::texts().is_some_and(|t| t.knows(name, support)) }
     TEXTS.get().and_then(|t| t.gem(name)).is_some_and(|g| g.d.is_some() || !g.st.is_empty() || !g.lv.is_empty())
 }
 /// What quality adds, as PoE 2's tooltip says it.
@@ -297,12 +344,12 @@ fn at_twenty(name: &str, look: &Look) -> Option<Vec<Vec<Span>>> {
 /// A PoE 1 skill an item gives, at the level it gives it.
 pub(super) fn skill_by_name(g: &super::Granted, window: &mut Window, cx: &mut App) -> Option<AnyView> {
     let look = look_of(&g.of)?;
-    let of = Version { key: g.level.map(|l| l.1.to_string()).unwrap_or_default(), note: GIVEN };
+    let of = Version { key: g.level.map(|l| l.1.to_string()).unwrap_or_default(), note: if g.triggered { TRIGGERED } else { GIVEN } };
     let mut all = sections(&g.of, &look, Some(&of), None)?;
     all.extend(at_twenty(&g.of, &look));
     let (head, blocks) = laid(&g.of, &look, all, MAX, window);
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX, live: false };
     Some(cx.new(|_| view).into())
 }
 /// A PoE 1 gem's in its place among other things. `version`: poe.ninja's word for it.
@@ -315,7 +362,7 @@ pub(super) fn gem_here(name: &str, version: Option<&str>, wide: f32, window: &mu
     let mut all = sections(name, &look, Some(&of), None)?;
     if quality == 0 && let Some(more) = at_twenty(name, &look) { all.push(more) }
     let (head, blocks) = laid(name, &look, all, wide, window);
-    let view = ItemTip { w: wide, look, head, blocks, foot: None, strip: None, max: wide };
+    let view = ItemTip { w: wide, look, head, blocks, foot: None, strip: None, max: wide, live: true };
     Some(cx.new(|_| view).into())
 }
 
@@ -451,6 +498,18 @@ mod tests {
         assert_eq!(from("Awakened Empower Support").as_deref(), Some("Drops from Uber Maven"));
         assert_eq!(from("Fireball of Nowhere").as_deref(), Some("Transfigured Fireball: Divine Font in the Labyrinth"));
         assert_eq!(from("Nothing"), None);
+    }
+
+    /// Guy's picture: a Divine Orb at "1 divine each".
+    #[test]
+    fn an_orb_is_never_one_of_itself() {
+        let two = Rates { divine: Some(300.), exalt: Some(0.75), pick: PriceUnit::Exalt };
+        let one = Rates { exalt: None, divine: Some(180.), ..two };
+        assert_eq!([reads(&two, "Divine Orb", 300.), reads(&two, "Exalted Orb", 0.75), reads(&two, "Chaos Orb", 1.)], ["400 ex", "1 div / 400", "1.3 ex"]);
+        assert_eq!([reads(&one, "Divine Orb", 180.), reads(&one, "Chaos Orb", 1.)], ["180 c", "1 div / 180"]);
+        // Whatever unit the player reads prices in.
+        assert_eq!([PriceUnit::Divine, PriceUnit::Chaos].map(|pick| reads(&Rates { pick, ..two }, "Divine Orb", 300.)), ["400 ex", "300 c"]);
+        assert_eq!(reads(&two, "Mirror of Kalandra", 3000.), "10 div");
     }
 
     #[test]

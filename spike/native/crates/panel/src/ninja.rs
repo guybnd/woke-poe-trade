@@ -13,7 +13,8 @@ use std::sync::Arc;
 use woke_core::parser::item::ItemRarity;
 use woke_core::parser::meta::ItemCategory;
 use woke_core::{GameData, Namespace, ParsedItem};
-use woke_net::prices::book::{Found, graph_history};
+use woke_net::prices::book::{Found, Row, graph_history};
+use woke_net::prices::past::{WEEK, days_text, past};
 use woke_net::prices::card::{data_age, ninja_price, ninja_rates, ninja_total};
 use woke_net::prices::history::{ChartRange, History, Point as Reading, series_change};
 use woke_net::prices::lookup::{is_instant_kind, is_unid_variable_unique};
@@ -339,9 +340,10 @@ pub enum Span {
 impl Span {
     /// As today's app keeps it.
     pub fn word(self) -> &'static str { SPANS.iter().find(|s| s.0 == self).map_or("24h", |s| s.1) }
+    pub fn days(self) -> usize { match self { Span::Day => 1, Span::ThreeDays => 3, Span::Week => WEEK } }
     pub fn of(word: &str) -> Option<Span> { SPANS.iter().find(|s| s.1 == word).map(|s| s.0) }
 }
-const SPANS: [(Span, &str); 3] = [(Span::Day, "24h"), (Span::ThreeDays, "3d"), (Span::Week, "7d")];
+pub(crate) const SPANS: [(Span, &str); 3] = [(Span::Day, "24h"), (Span::ThreeDays, "3d"), (Span::Week, "7d")];
 
 /// 40% over the app's size, to read at a glance beside a stash cell.
 const BIG: f32 = 1.4;
@@ -377,16 +379,25 @@ pub fn instant_place(mouse: Point<Pixels>, card: Size<Pixels>, screen: Size<Pixe
     point(left, (mouse.y - px(12.)).min(screen.height - card.height).max(px(0.)))
 }
 
-/// A line's values, and its change in percent when it covers the whole span.
-fn ninja_span(chaos: f64, graph: &[Option<f64>], days: usize) -> (Vec<f64>, Option<f64>) {
-    let Some(tail) = graph.len().checked_sub(days + 1).map(|from| &graph[from..]) else { return (vec![], None) };
-    let part = |v: Option<f64>| v.map(|v| 1. + v / 100.).filter(|p| *p > 0.);
-    let Some(last) = part(tail[tail.len() - 1]) else { return (vec![], None) };
-    let line = tail.iter().filter_map(|v| Some(chaos * part(*v)? / last)).collect();
-    // All zeros is poe.ninja's "not enough data".
-    let flat = graph.iter().all(|v| v.is_none_or(|v| v == 0.));
-    (line, part(tail[0]).filter(|_| !flat).map(|first| (last / first - 1.) * 100.))
+/// The line of a time, its change in %, and how many days that is over: fewer
+/// than asked for when there are no older prices. None: nothing to draw.
+pub(crate) fn span_of(row: &Row, span: Span, poe2: bool) -> Option<(Vec<f64>, f64, usize)> {
+    let p = past(row.chaos, &row.graph, span.days(), poe2);
+    Some((p.line(), p.change?, p.covers()))
 }
+
+thread_local! {
+    /// The days a tooltip's price line shows, and what keeps the player's pick.
+    static TIP_SPAN: std::cell::Cell<Span> = const { std::cell::Cell::new(Span::Week) };
+    static KEEP: std::cell::RefCell<Option<std::rc::Rc<dyn Fn(Span)>>> = const { std::cell::RefCell::new(None) };
+}
+pub(crate) fn tip_span() -> Span { TIP_SPAN.get() }
+pub(crate) fn pick_tip_span(span: Span) {
+    TIP_SPAN.set(span);
+    if let Some(keep) = KEEP.with_borrow(Clone::clone) { keep(span) }
+}
+/// Once, as the app starts: the days as last picked, and what keeps the next pick.
+pub fn tip_days(first: Span, keep: impl Fn(Span) + 'static) { TIP_SPAN.set(first); KEEP.set(Some(std::rc::Rc::new(keep))) }
 
 impl InstantCard {
     pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
@@ -465,21 +476,15 @@ impl InstantCard {
         self.set_span(SPANS[next % SPANS.len()].0, cx);
     }
 
-    /// The line, its change, and whether it is the app's own.
-    fn trend(&self, f: &Found) -> (Vec<f64>, Option<f64>, bool) {
-        let (chaos, graph) = (f.row.chaos, &f.row.graph);
+    /// The line, its change, how many days that is over, and whether it is the app's own.
+    fn trend(&self, f: &Found) -> Option<(Vec<f64>, f64, usize, bool)> {
+        let chaos = f.row.chaos;
         if self.span == Span::Day && let Some(first) = self.day.first().filter(|v| **v > 0.) {
             let mut line: Vec<f64> = self.day.iter().copied().filter(|v| *v > 0.).collect();
             line.push(chaos);
-            return (line, Some((chaos / first - 1.) * 100.), true);
+            return Some((line, (chaos / first - 1.) * 100., 1, true));
         }
-        let days = match self.span {
-            Span::Day => 1,
-            Span::ThreeDays => 3,
-            Span::Week => graph.len().saturating_sub(1).max(1),
-        };
-        let (line, change) = ninja_span(chaos, graph, days);
-        if change.is_none() { (vec![], None, false) } else { (line, change, false) }
+        span_of(&f.row, self.span, self.about.poe2()).map(|(line, change, days)| (line, change, days, self.about.poe2()))
     }
 
     fn head(&self, tint: Rgba, art: Option<&'static str>, cx: &mut Context<Self>) -> Div {
@@ -508,11 +513,11 @@ impl InstantCard {
         let have = a.have();
         let doubt = a.doubt(f);
         block
-            .children(rows.iter().map(|r| div().flex().w_full().items_center().gap(z(10.)).num(z(19.)).line_height(relative(1.5)).text_color(c(0xffffff))
+            .children(rows.iter().map(|r| div().flex().w_full().items_center().gap(z(10.)).game_num(z(19.)).line_height(relative(1.5)).text_color(c(0xffffff))
                 .child(side(&r.left.n, r.left.of).justify_end())
                 .child(div().flex_none().text_size(z(11.5)).text_color(DIM).child("⇄"))
                 .child(side(&r.right.n, r.right.of))))
-            .when(rows.is_empty(), |d| d.child(div().num(z(19.)).text_color(c(0xffffff)).child("—")))
+            .when(rows.is_empty(), |d| d.child(div().game_num(z(19.)).text_color(c(0xffffff)).child("—")))
             .when(have > 1. && a.name() != "Chaos Orb", |d| {
                 let total = ninja_total(f.row.chaos * have, &a.stack_rates());
                 d.child(div().mt(z(2.)).flex().items_center().label(z(15.)).text_color(DIM).child(format!("Your {have} =\u{a0}"))
@@ -523,9 +528,10 @@ impl InstantCard {
 
     fn graph(&self, f: &Found, cx: &mut Context<Self>) -> AnyElement {
         let has = graph_history(&f.row.graph) > 1 || f.row.graph.iter().flatten().count() > 1 || !self.day.is_empty();
-        let (line, change, own) = self.trend(f);
-        let long = match self.span { Span::Day => "24 hours", Span::ThreeDays => "3 days", Span::Week => "7 days" };
-        let from = if own { "the prices this app saves about every 30 minutes" } else { "poe.ninja's daily prices" };
+        let (line, change, own) = self.trend(f).map_or((vec![], None, false), |(line, change, days, own)| (line, Some((change, days)), own));
+        let long = match (change, self.span) { (Some((_, days)), span) if days < span.days() => days_text(days), (_, Span::Day) => "24 hours".into(), (_, Span::ThreeDays) => "3 days".into(), (_, Span::Week) => "7 days".to_string() };
+        let short = change.filter(|c| c.1 < self.span.days()).map_or(String::new(), |c| format!(" in {}", days_text(c.1)));
+        let from = if own { "the prices this app saves" } else { "poe.ninja's daily prices" };
         let tan = |a: f32| ca(0xaa9e82, a);
         let updated = self.about.updated();
         div().placed("instant-graph").flex_1().min_w_0().flex().flex_col().items_center().gap(z(2.)).px(z(6.)).pt(z(4.)).pb(z(5.))
@@ -542,7 +548,7 @@ impl InstantCard {
             } else if has {
                 d.child(div().py(z(8.)).text_size(z(11.)).child("No change yet"))
             } else { d })
-            .children(change.map(|ch| div().placed("instant-change").child(change_text(ch.round(), "")).tooltip(tip(format!("Change over the last {long}, from {from}")))))
+            .children(change.map(|(ch, _)| div().placed("instant-change").child(change_text(ch.round(), &short)).tooltip(tip(format!("Change over the last {long}, from {from}")))))
             .child(div().placed("instant-badge").text_size(z(11.)).opacity(0.8).map(|d| if self.about.name() == "Chaos Orb" {
                 d.tooltip(tip("This is used to provide instant pricing without any delay. Chaos for divines trades in the game's Currency Exchange."))
             } else { d.tooltip(tip("This is used to provide instant pricing without any delay. For live data, press Space")) }).child(if updated.is_empty() { "poe.ninja".into() } else { format!("poe.ninja, {updated}") }))
@@ -696,7 +702,7 @@ impl NinjaVerdict {
         let price = ninja_price(f.row.chaos, &rates, a.name() == "Divine Orb");
         // It rolls when it changes while you look: new prices, or another unit.
         let main = woke_ui::parts::roll::roll("verdict-price", price.main.clone(), 32., move |t: &String| headline(t, poe2).into_any_element(), w, cx).flex_none().placed("verdict-price");
-        let line: Vec<f64> = f.row.graph.iter().flatten().copied().collect();
+        let week = span_of(&f.row, Span::Week, poe2);
         let updated = a.updated();
         let small = |t: &str| price_text(t, 11.5, poe2);
         let total = (self.need > 1.).then(|| ninja_total(f.row.chaos * self.need, &a.stack_rates()));
@@ -706,7 +712,7 @@ impl NinjaVerdict {
                 .child(div().placed("ninja-badge").flex_none().text_size(XS).semibold().line_height(px(14.)).px(px(5.)).border_1().border_color(NINJA_BLUE).rounded(px(2.)).text_color(NINJA_BLUE)
                     .child("POE.NINJA").tooltip(tip("This is used to provide instant pricing without any delay. For live data, press Enter")))
                 .child(if updated.is_empty() { "Cached price".into() } else { format!("Cached price, updated {updated}") }).child(div().flex_1())
-                .when_some(line.last().copied(), |d, week| d.child(div().w(px(32.)).flex_none().child(spark(line.clone(), 14.))).child(change_text(week.round(), " 7d"))))
+                .when_some(week, |d, (line, week, days)| d.child(div().w(px(32.)).flex_none().child(spark(line, 14.))).child(change_text(week.round(), &if days < WEEK { format!(" {days}d") } else { " 7d".into() }))))
             .child(div().flex().flex_wrap().items_baseline().gap_x(px(8.)).child(main)
                 .child(div().flex().items_center().num(SM).text_color(DIM)
                     .when(price.each, |d| d.child("each")).when(price.each && after, |d| d.child("\u{a0}·\u{a0}"))

@@ -137,6 +137,10 @@ const OVER: &[Shot] = &[
     ("help", &[Ui(|e, _, cx| e.tour().clone().update(cx, |t, cx| { t.end(cx); t.toggle_help(cx) }))]),
     ("new-file", &[Ui(|e, _, cx| { e.back_out(cx); e.show_new_file(cx) })]),
     ("share", &[Key("escape"), Ui(|e, w, cx| { e.back_out(cx); e.filter().clone().update(cx, |f, cx| f.close_new_file(false, cx)); e.share().clone().update(cx, |s, cx| s.start(false, w, cx)) })]),
+    ("share-long", &[Ui(|e, w, cx| {
+        e.filter().clone().update(cx, |f, cx| { let id = f.profiles.active(); f.rename_profile(id, "WWW My Mirage mapping filter for maps MW", cx) });
+        e.share().clone().update(cx, |s, cx| s.start(false, w, cx));
+    })]),
     ("import", &[Ui(|e, w, cx| e.share().clone().update(cx, |s, cx| {
         s.start(true, w, cx);
         s.paste(&friends_code(), cx);
@@ -486,6 +490,11 @@ fn main() {
                     if done { break }
                     cx.background_executor().timer(Duration::from_millis(20)).await;
                 };
+                // The filter isn't read yet.
+                if !in_game && "loading".contains(&only) {
+                    let img = win.update(cx, |_, w, cx| { w.draw(cx).clear(cx); w.render_to_image() }).unwrap().unwrap();
+                    img.save(out.join(format!("{tag}-loading.png"))).unwrap();
+                }
                 settled(cx).await;
                 win.update(cx, |_, _, cx| editor.read(cx).tour().clone().update(cx, |t, cx| t.end(cx))).unwrap();
                 win.update(cx, |_, _, cx| card.update(cx, |c, cx| c.end_tour(cx))).unwrap();

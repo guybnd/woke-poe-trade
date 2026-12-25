@@ -399,6 +399,8 @@ fn poe2_text(s: &Shared, league: &str, cancel: &Cancel) -> Result<(f64, String),
     let now = s.client.clock.wall();
     let store = DaysStore(&s.store_dir);
     let mut days = store.load(league);
+    let kinds: Vec<&str> = answers.iter().map(|a| &*a.0.kind).collect();
+    store.fill(league, &mut days, &kinds, now);
     // Read only in a new league's first week.
     let day1 = crate::trade::leagues::poe2_league_start(league).and_then(|_| Day1Table::read(&data_dir));
     let text = poe2::overviews(league, &answers, &mut lock(&s.last_good), &mut days, day1.as_ref(), now)?;

@@ -53,12 +53,27 @@ fn expedition_as_today() {
         assert!(same(&json!(rune::read(text)), &r[1]), "{text:?}\nours  {}\ntoday {}", json!(rune::read(text)), r[1]);
         assert!(same(&json!(table.reward(text)), &r[2]), "{text:?}\nours  {}\ntoday {}", json!(table.reward(text)), r[2]);
     }
+    // Native names more of them: a glyph whose colour was misread.
+    let mut more = 0;
+    let named = |v: &Value| v.as_array().unwrap().iter().flat_map(|r| r["keys"].as_array().unwrap()).map(|k| k["runeId"].as_str().map(str::to_owned)).collect::<Vec<_>>();
     for s in list("scored") {
         let rows: Vec<rune::FoundRow> = serde_json::from_value(s["rows"].clone()).unwrap();
         let set = rune::Rules { weights: serde_json::from_value(s["set"]["weights"].clone()).unwrap(), carried: serde_json::from_value(s["set"]["carried"].clone()).unwrap(), glyphs: serde_json::from_value(s["set"]["glyphs"].clone()).unwrap() };
         let got = json!(rune::score(&rows, &table, &set));
+        let (mine, today) = (named(&got), named(&s["is"]));
+        if mine != today && mine.len() == today.len() && mine.iter().zip(&today).all(|(m, t)| m == t || t.is_none()) { more += 1; continue }
         assert!(same(&got, &s["is"]), "{}\nours  {got}\ntoday {}", s["rows"], s["is"]);
     }
+    println!("{more} panels with more runes named");
+    assert!(more > 0);
+    // Off the screenshots: Rage in black ink read without a colour, Power in purple too; and what is no rune.
+    for (hash, hue, want) in [("dfb5c98988beac8d", -1, Some("rage")), ("53d4b2c8b2ccd432", -1, Some("power")), ("ebcbd3d244c6d077", 1, Some("prismatic")), ("55968eb2aed47457", -1, None), ("ab339b9bd5535353", 1, None)] {
+        assert_eq!(rune::glyph(hash, hue, &[]).as_deref(), want, "{hash}");
+        let on_list = want.map_or(format!("glyph:{hash}"), str::to_owned);
+        assert_eq!(rune::carried(&json!({ "carried": [format!("glyph:{hash}"), on_list] })), [on_list.clone()]);
+    }
+    let of = |c| rune::all().iter().filter(|r| r.colour() == c).map(|r| r.id.as_str()).collect::<Vec<_>>();
+    assert_eq!((of(rune::Colour::Gold), of(rune::Colour::Silver), of(rune::Colour::Purple)), (vec!["opulent"], vec!["wisdom"], vec!["bond", "death", "life", "oath", "power", "soul", "time"]));
     for t in list("tips") {
         let lines: Vec<String> = serde_json::from_value(t[0].clone()).unwrap();
         assert_eq!(rune::of_tooltip(&lines).map(|r| r.id.as_str()), t[1].as_str(), "{t}");

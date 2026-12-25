@@ -456,6 +456,15 @@ impl Play {
             _ => {}
         }
     }
+    /// While an icon keeps its card shut (`Core::quiet`): the mouse may leave before the icon knew it was there.
+    fn left_yet(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        let id = self.core.quiet().filter(|_| self.core.active)?;
+        let me = cx.entity().downgrade();
+        Some(canvas(|_, _, _| (), move |_, _, w, _| w.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
+            if !phase.capture() { return }
+            let _ = me.update(cx, |p, cx| if p.icons.borrow().get(&id).is_some_and(|b| !b.contains(&e.position)) { p.core.mouse_left(); cx.notify() });
+        })).absolute().size_0())
+    }
     fn ears(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.drag.as_ref()?;
         let me = cx.entity();
@@ -491,6 +500,7 @@ impl Play {
     }
     /// The mouse went from the overlay straight onto a page: the toolkit tells no part of ours that it left.
     fn mouse_gone(&mut self, cx: &mut Context<Self>) {
+        self.core.mouse_left();
         if self.core.active && self.drag.is_none() && !self.core.over.is_empty() { self.with(cx, |c| c.mouse(HashSet::new())); }
     }
     /// What is over the windows now.
@@ -574,7 +584,7 @@ impl Play {
                 this.wheel(id, "wheel", e, cx)
             })))
             // Its name and what its clicks do, once the overlay is open: while you play the card says it.
-            .when(active && !hot, |d| d.tooltip(tip_acts(l.title.clone(), [l.wm_id.map(|_| (Act::Click, "Open".into())), Some((Act::Right, "Menu".into())), l.wheel.then(|| (Act::Wheel, "Step through".into()))].into_iter().flatten().collect(), None)));
+            .when(active && !hot && !self.core.is_quiet(id), |d| d.tooltip(tip_acts(l.title.clone(), [l.wm_id.map(|_| (Act::Click, "Open".into())), Some((Act::Right, "Menu".into())), l.wheel.then(|| (Act::Wheel, "Step through".into()))].into_iter().flatten().collect(), None)));
         // As pale as its icon.
         let over = div().relative().size_full().when(beside && !hot && !self.core.is_over(Spot::Icon(id)), |d| d.opacity(0.85))
             .children(l.stack.as_ref().filter(|_| badge.is_none()).map(|s| {
@@ -616,7 +626,7 @@ impl Play {
         let inside = if menu { self.menu(g, cx) } else { self.card(g, cx) };
         let sheet =
             card_window(self.set()).id(("card", spot.number() as usize)).w(px(width)).child(self.area(spot, true, move |b| { cards.borrow_mut().insert(id, b); }))
-                .child(div().id("inside").track_scroll(&self.scroll(spot)).max_h(screen.height * 0.7 - px(2. * THIN)).overflow_y_scroll().child(inside))
+                .child(woke_ui::look::dented(div().id("inside").track_scroll(&self.scroll(spot)).max_h(screen.height * 0.7 - px(2. * THIN)).overflow_y_scroll().child(inside)))
                 .on_hover(cx.listener(move |this, _, w, cx| { let at = w.mouse_position(); this.on_card(id, at, cx) }))
                 // Back from a page the toolkit takes it for never gone, see `mouse_gone`.
                 .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| if this.core.active && !this.core.is_over(spot) { this.on_card(id, e.position, cx) }))
@@ -969,7 +979,7 @@ impl Render for Play {
             div().absolute().left(ink.px(k.r.0)).top(ink.px(k.r.1)).w(ink.px(k.r.2)).h(ink.px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
         });
         let me = cx.entity().downgrade();
-        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(popups.into_iter().flatten()).children(notes).children(menu).child(self.popups.clone()).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx)).children(self.press_elsewhere(cx))
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(popups.into_iter().flatten()).children(notes).children(menu).child(self.popups.clone()).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx)).children(self.press_elsewhere(cx)).children(self.left_yet(cx))
             // Drawn after all of it was laid out.
             .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }
@@ -1310,6 +1320,68 @@ mod tests {
     fn the_overlay_opens_under_the_mouse_poe1(cx: &mut TestAppContext) { opened_under_the_mouse(Game::Poe1, cx) }
     #[gpui::test]
     fn the_overlay_opens_under_the_mouse_poe2(cx: &mut TestAppContext) { opened_under_the_mouse(Game::Poe2, cx) }
+    /// Opening a tool from its icon or its card's "Open" line: the card goes at once, and comes back
+    /// only for a mouse that was elsewhere. `playing`: with the overlay still shut.
+    fn makes_way(game: Game, playing: bool, by_line: bool, cx: &mut TestAppContext) {
+        let why = format!("{game:?}, playing {playing}, by its line {by_line}");
+        let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+        woke_ui::places::on();
+        let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
+        let opened = Rc::new(Cell::new(0));
+        let count = opened.clone();
+        cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| if matches!(e, PlayEvent::Open(super::super::look::Window::Own(12))) { count.set(count.get() + 1) }).detach());
+        let draw = |cx: &mut gpui::VisualTestContext| for _ in 0..3 { woke_ui::places::taken(); cx.update(|w, _| w.refresh()); cx.run_until_parked() };
+        // A click of today's would keep this one open: `pinnable`.
+        play.update(cx, |p, cx| { p.state(true, !playing, false, cx); p.from_page(json!({ "icons": [{ "id": "campaign", "title": "Campaign", "show": true, "pinnable": true, "wmId": 12, "card": { "h": 200, "parts": [] } }] }), cx) });
+        draw(cx);
+        let icon = Spot::Icon("campaign");
+        let is_open = |cx: &mut gpui::VisualTestContext| play.read_with(cx, |p, _| p.core.is_open("campaign"));
+        // The game side says where the mouse is while you play.
+        let mouse = |at: Point<Pixels>, on: &[Spot], cx: &mut gpui::VisualTestContext| {
+            let ids: Vec<u32> = on.iter().map(|s| s.number()).collect();
+            play.update(cx, |p, cx| p.mouse_over(&ids, cx));
+            cx.simulate_mouse_move(at, None, Modifiers::none());
+        };
+        let later = |cx: &mut gpui::VisualTestContext| { play.update(cx, |p, cx| p.with(cx, |c| { let t = c.world.now + 500.; c.tick(t) })); draw(cx) };
+        let at = play.read_with(cx, |p, _| p.icons.borrow()["campaign"].center());
+        mouse(at, &[icon], cx);
+        later(cx);
+        assert!(is_open(cx), "{why}: its card, before");
+        let press = if by_line {
+            let z = cx.update(|w, _| w.scale_factor());
+            let all = woke_ui::places::taken().concat();
+            let b = all.iter().find(|a| a.0 == "open").unwrap_or_else(|| panic!("{why}: {all:?}")).1.map(|v| v as f32 / z);
+            let at = point(px(b[0] + b[2] / 2.), px(b[1] + b[3] / 2.));
+            mouse(at, &[Spot::Card("campaign")], cx);
+            at
+        } else { at };
+        cx.simulate_mouse_down(press, MouseButton::Left, Modifiers::none());
+        if by_line { cx.simulate_mouse_up(press, MouseButton::Left, Modifiers::none()) }
+        assert!(by_line || !playing || opened.get() == 1, "{why}: with the button down");
+        if playing {
+            // The areas are gone for a moment before the overlay is up.
+            play.update(cx, |p, cx| { p.mouse_over(&[], cx); p.mouse_over(&[icon.number()], cx); p.state(true, true, false, cx) });
+        }
+        if !by_line { cx.simulate_mouse_up(press, MouseButton::Left, Modifiers::none()) }
+        assert_eq!((opened.get(), is_open(cx)), (1, false), "{why}: opened once, and the card gone at once");
+        for by in [0., 1., 2.] {
+            cx.simulate_mouse_move(press + point(px(by), px(0.)), None, Modifiers::none());
+            later(cx);
+            assert!(!is_open(cx), "{why}: it stays away");
+        }
+        cx.simulate_mouse_move(point(px(3.), px(3.)), None, Modifiers::none());
+        later(cx);
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        later(cx);
+        assert!(is_open(cx), "{why}: back for a mouse that comes again");
+        // One pinned was asked for.
+        play.update(cx, |p, cx| p.with(cx, |c| { c.pin("campaign", None); c.click("campaign") }));
+        assert_eq!((opened.get(), play.read_with(cx, |p, _| p.core.pins.has("campaign"))), (2, true), "{why}: its pin stays");
+    }
+    #[gpui::test]
+    fn a_card_makes_way_for_its_window_poe1(cx: &mut TestAppContext) { for (playing, line) in [(true, false), (true, true), (false, false), (false, true)] { makes_way(Game::Poe1, playing, line, cx) } }
+    #[gpui::test]
+    fn a_card_makes_way_for_its_window_poe2(cx: &mut TestAppContext) { for (playing, line) in [(true, false), (true, true), (false, false), (false, true)] { makes_way(Game::Poe2, playing, line, cx) } }
     fn in_a_card(game: Game, cx: &mut TestAppContext) {
         let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
         let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));

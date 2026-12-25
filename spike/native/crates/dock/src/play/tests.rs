@@ -874,3 +874,15 @@ fn an_icon_from_another_crate() {
         assert!(heard.take().contains(&"wheel 1".to_string()));
     }
 }
+
+/// A card's hint put away stays away for every later start, and can be had back.
+#[test]
+fn a_hint_goes_for_good_and_comes_back() {
+    let mut s = Settings::new(Game::Poe2, json!({ "widgets": [], "woke": { "dock": { "x": 10, "closedTips": ["other"] } } }));
+    row::set_tip(&mut s, "steps", false);
+    row::set_tip(&mut s, "steps", false);
+    let mut again = Settings::new(Game::Poe2, serde_json::from_str(&s.value.to_string()).unwrap());
+    assert_eq!((row::Row::of(&again).tip_closed("steps"), &again.value["woke"]["dock"]["closedTips"]), (true, &json!(["other", "steps"])));
+    row::set_tip(&mut again, "steps", true);
+    assert!(!row::Row::of(&again).tip_closed("steps") && row::Row::of(&again).tip_closed("other"));
+}

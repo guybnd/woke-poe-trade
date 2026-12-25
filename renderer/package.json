@@ -11,6 +11,8 @@
     "tip-data": "node scripts/build-tip-data.mjs",
     "poe1-wiki-uniques": "node scripts/build-poe1-wiki-uniques.mjs",
     "gem-tips": "node scripts/build-gem-tips.mjs",
+    "poe2-granted-skills": "node scripts/build-poe2-granted-skills.mjs",
+    "item-skills": "node scripts/build-item-skills.mjs",
     "base-tips": "node scripts/build-base-tips.mjs",
     "craft-data": "node scripts/build-craft-data.mjs",
     "gem-colors": "node scripts/build-gem-colors.mjs",

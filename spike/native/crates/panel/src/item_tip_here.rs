@@ -2,7 +2,7 @@
 //! in, its flavour and where it drops, and the same drawn in place, in a window
 //! that is about the item. There the skills its lines grant or trigger have
 //! their own tooltip under the pointer.
-use super::inspect::wrap;
+use super::inspect::Say;
 use super::mods::MARGIN;
 use super::text::*;
 use super::{Block, Head, ItemTip, Look, MAX, MIN, gem, named};
@@ -11,59 +11,79 @@ use crate::related::{foul_json, read_tips, tips_ready, unique_json};
 use gpui::{AnyView, App, Hsla, Rgba, Window, prelude::*};
 use serde_json::{Value, json};
 use std::rc::Rc;
+use std::sync::Arc;
 use woke_core::GameData;
 use woke_net::related::made::ModLines;
 use woke_net::related::numbers::{Gives, Numbers, gives, numbers};
 use woke_net::related::unique::{MOST_IMPLICITS, plain_line};
 use woke_net::related::Tips;
-use woke_net::table::tip::{TipItem, tip_item};
+use woke_net::related::tips::GRANTS;
+use woke_net::table::tip::{TipItem, mod_text, skill_lines, tip_item};
 use woke_ui::theme::*;
 
 /// How a tooltip is laid out, and what of it is marked.
+#[derive(Clone)]
 pub(crate) struct Place {
     pub max: f32,
     margin: f32,
     /// Drawn in place, where the pointer reaches its words.
-    here: bool,
-    poe2: bool,
+    pub here: bool,
+    /// Its numbers are what it can roll, not what it did.
+    pub ranges: bool,
     lit: Option<String>,
     faint: Vec<String>,
 }
-impl Default for Place { fn default() -> Place { Place { max: MAX, margin: MARGIN, here: false, poe2: false, lit: None, faint: vec![] } } }
+impl Default for Place { fn default() -> Place { Place { max: MAX, margin: MARGIN, here: false, ranges: false, lit: None, faint: vec![] } } }
 impl Place {
+    pub fn of_ranges(self, ranges: bool) -> Place { Place { ranges, ..self } }
     pub fn margin(&self) -> f32 { self.margin }
     /// What the lines of its mods have.
     pub fn middle(&self) -> f32 { self.max - 2. - 12. - 2. * self.margin }
     pub fn shade(&self, line: &str) -> Option<Rgba> { self.lit.as_ref().filter(|l| *l == line).map(|_| GOLD_HI) }
     pub fn faint(&self, line: &str) -> bool { self.faint.iter().any(|l| l == line) }
-    pub fn skill(&self, line: &str) -> Option<Granted> { if self.here { granted(line, self.poe2) } else { None } }
 }
 
 /// A skill a line of an item grants, triggers or supports with.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Granted { /** As the line says it. */ pub name: String, /** Its gem or skill in the data. */ pub of: String, /** The least and most level it comes at. */ pub level: Option<(u32, u32)>, pub poe2: bool }
+pub struct Granted { /** As the line says it. */ pub name: String, /** Its gem or skill in the data. */ pub of: String, /** The least and most level it comes at. */ pub level: Option<(u32, u32)>, /** It isn't cast. */ pub triggered: bool, pub poe2: bool }
 impl Granted {
-    pub(crate) fn span(&self, color: Rgba) -> Span { Span { under: Some(Hsla::from(Rgba { a: 0.7, ..color })), skill: Some(Rc::new(self.clone())), ..span(self.name.as_str(), LINE_FACE, color) } }
+    pub(super) fn span(&self, face: Face, color: Rgba) -> Span { Span { under: Some(Hsla::from(Rgba { a: 0.7, ..color })), say: Some(Arc::new(Say::Skill(self.clone()))), ..span(self.name.as_str(), face, color) } }
 }
 /// The skill of a line, where there is something to say of it. Nothing until the gems' files are read.
-pub fn granted(line: &str, poe2: bool) -> Option<Granted> {
+pub fn granted(line: &str, poe2: bool) -> Option<Granted> { granted_on(line, &[], poe2) }
+/// The same on an item with these lines: Byrnabas's Storm Caster is a cold or a lightning one, by its other mods. Nothing where they don't tell.
+pub(super) fn granted_on(line: &str, item: &[String], poe2: bool) -> Option<Granted> {
     let Gives { level, rest, supports } = gives(line)?;
+    let triggered = line.contains("rigger");
     let words: Vec<&str> = rest.split(' ').collect();
     // The longest that is a name: "Summon Raging Spirit on Kill".
     (1..=words.len()).rev().find_map(|n| {
         let name = words[..n].join(" ").trim_end_matches([',', '.']).to_string();
         let support = format!("{name} Support");
-        let of = supports.then_some(support).into_iter().chain([name.clone()]).find(|t| named::knows(t, poe2))?;
-        Some(Granted { name, of, level, poe2 })
+        let of = supports.then_some(support).into_iter().chain([name.clone()]).find(|t| named::knows(t, supports, poe2))?;
+        Some(Granted { name, of, level, triggered, poe2 })
+    }).and_then(|g| {
+        let other = format!("{} (Lightning)", g.of);
+        if !poe2 || !named::knows(&other, false, true) { return Some(g) }
+        let has = |what: [&str; 2]| item.iter().any(|l| what.iter().any(|w| l.contains(w)));
+        match (has(["Cold Resistance", "Cannot be Chilled"]), has(["Lightning Resistance", "Cannot be Shocked"])) {
+            (true, false) => Some(g),
+            (false, true) => Some(Granted { of: other, ..g }),
+            _ => None,
+        }
     })
 }
+/// Its line of an item, whose skills' texts aren't read yet.
+pub(super) fn waits(item: &Value, poe2: bool) -> bool {
+    let gives_one = || item["grantedSkills"].as_array().is_some_and(|l| !l.is_empty()) || item.as_object().into_iter().flatten().filter(|(k, _)| k.ends_with("Mods")).filter_map(|(_, v)| v.as_array()).flatten().any(|l| gives(&mod_text(l)).is_some());
+    !named::is_read(poe2) && gives_one()
+}
 /// The whole tooltip of a skill an item gives: at the level it gives it, and what quality adds.
-pub fn skill_card(g: &Granted, window: &mut Window, cx: &mut App) -> Option<AnyView> {
-    let view = if g.poe2 {
+pub(super) fn skill_view(g: &Granted, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+    if g.poe2 {
         let level = g.level.map(|l| json!([{ "name": "Level", "values": [[l.1.to_string(), 0]] }]));
-        cx.new_opt(gem::GemView::read(&json!({ "frameType": 4, "typeLine": g.of, "properties": level, "given": true }), window))?
-    } else { named::skill_by_name(g, window, cx)? };
-    Some(wrap(view, g.poe2, cx))
+        cx.new_opt(gem::GemView::read(&json!({ "frameType": 4, "typeLine": g.of, "shown": g.name, "properties": level, "given": true, "triggered": g.triggered }), window))
+    } else { named::skill_by_name(g, window, cx) }
 }
 trait NewOpt { fn new_opt<V: Render>(&mut self, v: Option<V>) -> Option<AnyView>; }
 impl NewOpt for App { fn new_opt<V: Render>(&mut self, v: Option<V>) -> Option<AnyView> { v.map(|v| self.new(|_| v).into()) } }
@@ -74,7 +94,7 @@ fn lines_of(item: &Value, key: &str) -> Vec<String> { item[key].as_array().into_
 fn with_numbers(data: &GameData, tips: &Tips, mut item: Value) -> Value {
     let (Some(name), Some(base)) = (item["name"].as_str(), item["baseType"].as_str().filter(|b| !b.is_empty())) else { return item };
     let plain = name.strip_prefix("Foulborn ").unwrap_or(name);
-    let own = [lines_of(&item, "implicitMods"), lines_of(&item, "explicitMods")].concat();
+    let own = [skill_lines(&item).into_iter().map(|l| format!("{GRANTS}{l}")).collect(), lines_of(&item, "implicitMods"), lines_of(&item, "explicitMods")].concat();
     let (bases, class) = name_facts::numbers_of(data, base);
     let poe1 = tips.uniques.get(name).or(tips.uniques.get(plain));
     // Each set of mods it may have, and the level it asks for with them.
@@ -138,7 +158,7 @@ pub fn in_place(data: &GameData, of: &Here, wide: f32, window: &Window, cx: &mut
     item["exact"] = of.exact.into();
     if let Some(l) = of.level { item["level"] = l.into() }
     let tip = tip_item(&item).unwrap_or_else(|| TipItem { rarity: "UNIQUE", name: of.name.clone(), base: of.mods.base.clone(), ..TipItem::default() });
-    let place = Place { max: wide, margin: 10., here: true, poe2: data.is_poe2(), lit: of.lit.as_deref().map(plain_line), faint: of.faint.iter().map(|l| plain_line(l)).collect() };
+    let place = Place { max: wide, margin: 10., here: true, ranges: true, lit: of.lit.as_deref().map(plain_line), faint: of.faint.iter().map(|l| plain_line(l)).collect() };
     let mut view = read(data, &item, tip, &place, window, cx);
     view.w = wide;
     Some(cx.new(|_| view).into())
@@ -153,17 +173,14 @@ pub fn base_in_place(data: &GameData, name: &str, wide: f32, window: &Window, cx
     let groups = name_facts::base_of(data, name);
     if groups.is_empty() { return None }
     let head = Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, &look, wide, window);
-    let mut view = ItemTip { w: wide.max(MIN.min(wide)), look, head, blocks: vec![], foot: None, strip: None, max: wide };
+    let mut view = ItemTip { w: wide.max(MIN.min(wide)), look, head, blocks: vec![], foot: None, strip: None, max: wide, live: true };
     let ink = |c: Rgba| if c == DIM { look.label } else if c == FG { look.value } else { c };
     for g in groups {
         let lines = g.into_iter().map(|l| {
             let whole: String = l.iter().map(|p| p.0.as_str()).collect();
             let skill = granted(&whole, look.poe2);
             let kw = super::keywords(look.poe2);
-            let spans: Vec<Span> = l.into_iter().flat_map(|(t, c)| match skill.as_ref().and_then(|s| Some((s, t.split_once(&s.name)?))) {
-                Some((s, (a, b))) => [kw.spans(a, LINE_FACE, ink(c)), vec![s.span(ink(c))], kw.spans(b, LINE_FACE, ink(c))].concat(),
-                None => kw.spans(&t, LINE_FACE, ink(c)),
-            }).collect();
+            let spans: Vec<Span> = l.into_iter().flat_map(|(t, c)| kw.line(&t, LINE_FACE, ink(c), skill.as_ref())).collect();
             Rc::new(lay(&spans, LINE_FACE, wide - 2. - 28., false, window))
         }).collect();
         view.blocks.push(Block::Lines(lines));
@@ -223,6 +240,17 @@ mod tests {
         assert_eq!(granted("25% chance to Trigger Level 10 Summon Raging Spirit on Kill", false).unwrap().of, "Summon Raging Spirit");
         assert_eq!(granted("Trigger Decompose every 1.2 metres travelled", true).unwrap().of, "Decompose");
         assert_eq!(granted("Skills Socketed in your Boots are Supported by level 20 Trap", false).unwrap().of, "Trap Support");
-        assert!(granted("Grants 44 Life per Enemy Hit", false).is_none() && granted("Trigger Curtain Call when your Marks Activate", true).is_none());
+        // Skills that no gem has.
+        assert_eq!(granted("Triggers Level 20 Death Walk when Equipped", false).map(|g| (g.of, g.triggered)), Some(("Death Walk".into(), true)));
+        assert_eq!(granted("Grants Summon Harbinger of Time Skill", false).map(|g| (g.of, g.level)), Some(("Summon Harbinger of Time".into(), None)));
+        assert_eq!(granted("Trigger Curtain Call when your Marks Activate", true).unwrap().of, "Curtain Call");
+        assert!(granted("Grants 44 Life per Enemy Hit", false).is_none());
+        // A support has this name too.
+        // One name for two skills: the belt's other mods tell which.
+        let storm = |other: &str| granted_on("Grants Skill: Level 12 Storm Caster", &[other.into()], true).map(|g| g.of);
+        assert_eq!(storm("Cannot be Chilled").as_deref(), Some("Storm Caster"));
+        assert_eq!(storm("+34% to Lightning Resistance").as_deref(), Some("Storm Caster (Lightning)"));
+        assert_eq!(storm("+50 to maximum Mana"), None);
+        assert_eq!(granted("Grants Skill: Level (1-20) Unleash", true).map(|g| g.level), Some(Some((1, 20))));
     }
 }

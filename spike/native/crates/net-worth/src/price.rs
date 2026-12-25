@@ -45,6 +45,8 @@ pub struct Priced {
     pub category: Category,
     /// poe.ninja's last 7 days, in % since the first.
     pub graph: Option<Days>,
+    /// The same to judge it by (`PriceBook::settled`).
+    pub judged: Option<Days>,
     /// Whose price it is, of a gem or a Wombgift.
     pub variant: Option<String>,
     /// poe.ninja had none on 3 or more of those days.
@@ -112,6 +114,7 @@ fn own_bases<'h, 'a>(rows: Vec<&'h Hit<'a>>) -> Vec<&'h Hit<'a>> {
 
 /// One set of prices, each item looked up once.
 pub struct Prices<'a> {
+    book: &'a PriceBook,
     rows: Index<'a>,
     /// How many days the league has prices for: a new one's items aren't all thin.
     days: usize,
@@ -130,7 +133,7 @@ impl<'a> Prices<'a> {
     pub fn new(book: &'a PriceBook, uniques: &'a Uniques, saved: &'a Saved, unid: &'a dyn Fn(&str) -> Option<f64>) -> Prices<'a> {
         let rows = Index::new(book);
         let deck = rows.find("ITEM", "Stacked Deck", None).map(|h| h.row.chaos);
-        Prices { rows, days: book.feed_days(), divine: book.divine, poe2: book.poe2, deck, uniques, saved, unid, known: HashMap::new() }
+        Prices { book, rows, days: book.feed_days(), divine: book.divine, poe2: book.poe2, deck, uniques, saved, unid, known: HashMap::new() }
     }
 
     pub fn of(&mut self, i: &Item) -> Option<Arc<Priced>> {
@@ -155,7 +158,7 @@ impl<'a> Prices<'a> {
         // price here and one there (15.3c, 421.1c); The Doctor's 66.3c is the other way
         // round. One rule for both would be a change to both, so don't "fix" one alone.
         let p = self.look(i).map(|mut p| {
-            if let Some(g) = &p.graph { p.thin = graph_gaps(g, self.days) >= THIN_GAPS; p.one_day = priced_only_today(g, self.days) }
+            if let Some(g) = &p.judged { p.thin = graph_gaps(g, self.days) >= THIN_GAPS; p.one_day = priced_only_today(g, self.days) }
             Arc::new(p)
         });
         self.known.insert(key, p.clone());
@@ -163,7 +166,9 @@ impl<'a> Prices<'a> {
     }
 
     fn price(&self, h: &Hit, category: Category, saved: Option<(&str, &str, Option<&str>)>) -> Priced {
-        Priced { chaos: h.row.chaos, category, graph: h.row.graph.as_deref().map(Days::from), saved: saved.and_then(|(ns, name, v)| self.saved.of(ns, name, v)), ..Priced::default() }
+        let graph = h.row.graph.as_deref().map(Days::from);
+        let judged = graph.clone().map(|g| match self.book.settled(&g) { std::borrow::Cow::Borrowed(_) => g.clone(), std::borrow::Cow::Owned(o) => o.into() });
+        Priced { chaos: h.row.chaos, category, graph, judged, saved: saved.and_then(|(ns, name, v)| self.saved.of(ns, name, v)), ..Priced::default() }
     }
 
     fn look(&self, i: &Item) -> Option<Priced> {
@@ -241,7 +246,7 @@ impl<'a> Prices<'a> {
     fn linked<'h>(&self, rows: &'h [Hit<'a>], links: f64, base: &str, plain: Option<&Hit>) -> Option<&'h Hit<'a>> {
         let all: Vec<_> = rows.iter().filter(|r| links_of(r) == links).collect();
         let own: Vec<_> = all.iter().copied().filter(|r| variant(r).split(", ").any(|p| p == base)).collect();
-        let row = cheapest(if own.is_empty() { all } else { own }.into_iter().filter(|r| r.row.graph.as_ref().is_none_or(|g| graph_gaps(g, self.days) < THIN_GAPS)));
+        let row = cheapest(if own.is_empty() { all } else { own }.into_iter().filter(|r| r.row.graph.as_ref().is_none_or(|g| graph_gaps(&self.book.settled(g), self.days) < THIN_GAPS)));
         row.filter(|r| plain.is_none_or(|p| r.row.chaos >= p.row.chaos)).or_else(|| if links > 5. { self.linked(rows, links - 1., base, plain) } else { None })
     }
 }

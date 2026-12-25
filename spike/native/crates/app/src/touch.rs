@@ -821,6 +821,24 @@ mod tests {
         t.alt(true);
         assert_eq!(t.areas(&[], OFF, &[], 3.), [Act::Alt(false)]);
     }
+    /// A carried rune (woke_reads::ui::Bar) has another number while the mouse is on it.
+    #[test]
+    fn a_carried_rune_under_the_mouse_stays_with_alt_held_and_never_takes_a_click() {
+        let rune = |id| HitArea { id, rect: Rect { x: 1000, y: 1000, w: 60, h: 60 }, takes: false };
+        let (on, far, mut t) = ((1030, 1030), rune(0x5000_0000), rig());
+        t.areas(&[far, ICON], OFF, &[], 1.);
+        assert!(!t.stays());
+        to(&mut t, on, 2.);
+        assert_eq!(t.over, [far.id]);
+        let near = rune(0x7800_0000);
+        assert_eq!(t.areas(&[near, ICON], on, &[], 3.), [Act::Over(vec![near.id])]);
+        t.alt(true);
+        assert_eq!(t.peek(true, on, &[], 279.), []);
+        assert!(t.stays() && !t.taken() && t.over == [near.id]);
+        t.pressed(Button::Left, on, 300.);
+        t.released(Button::Left, on, 310.);
+        assert!(!t.taken());
+    }
     #[test]
     fn alt_held_to_see_the_game_leaves_the_kept_tooltip_to_be_dragged() {
         let tip = |takes| HitArea { id: KEPT + 1, rect: Rect { x: 1000, y: 1000, w: 200, h: 100 }, takes };

@@ -2,7 +2,7 @@
 //! level and quality it is listed at, and a ring for each support socket.
 use woke_ui::places::Placed as _;
 use super::text::*;
-use super::named::{STRIP, Strip};
+use super::named::{ROOM, Strip};
 use super::{MIN, data_file, data_records, keywords};
 use gpui::{Bounds, Context, Div, Pixels, Rgba, Window, canvas, div, prelude::*, px};
 use serde_json::Value;
@@ -29,9 +29,16 @@ const DIMMED: Rgba = c(0x848484);
 /// The `item_` ones: the skills only an item gives.
 pub(super) struct Texts { gems: Records, item_gems: Option<Records>, levels: Option<Records>, item_levels: Option<Records>, requires: Value }
 impl Texts {
-    fn gem(&self, name: &str) -> Option<Value> { self.gems.get(name).or_else(|| self.item_gems.as_ref()?.get(name)) }
-    fn level(&self, name: &str) -> Option<Value> { self.levels.as_ref().and_then(|l| l.get(name)).or_else(|| self.item_levels.as_ref()?.get(name)) }
-    pub fn knows(&self, name: &str) -> bool { self.gem(name).is_some() }
+    /// `given`: the skill an item gives, whose name a support can have too ("Unleash").
+    fn gem(&self, name: &str, given: bool) -> Option<Value> {
+        let [gem, item] = [Some(&self.gems), self.item_gems.as_ref()].map(|r| r.and_then(|r| r.get(name)));
+        if given { item.or(gem) } else { gem.or(item) }
+    }
+    fn level(&self, name: &str, given: bool) -> Option<Value> {
+        let [gem, item] = [&self.levels, &self.item_levels].map(|r| r.as_ref().and_then(|r| r.get(name)));
+        if given { item.or(gem) } else { gem.or(item) }
+    }
+    pub fn knows(&self, name: &str, support: bool) -> bool { self.gem(name, !support).is_some_and(|g| support || g["class"] != "support") }
 }
 static READ: Table<Texts> = Table::new();
 pub(super) fn is_read() -> bool { READ.is_settled() }
@@ -124,8 +131,9 @@ impl GemView {
         // By name for the level: its type isn't the same on every gem.
         let tip = gem_tip(item, first("Level", u64::MAX), first("Quality", 6))?;
         let texts = texts()?;
-        let g = texts.gem(&tip.name)?;
-        let l = texts.level(&tip.name).unwrap_or_default();
+        let given = item["given"] == true;
+        let g = texts.gem(&tip.name, given)?;
+        let l = texts.level(&tip.name, given).unwrap_or_default();
         let support = g["class"] == "support";
         let variant = tip.variant.as_ref().map(|v| {
             let mut n = v.trim_end_matches('c').split('/').map(|n| n.parse::<i64>().unwrap_or(0));
@@ -139,7 +147,16 @@ impl GemView {
         let level = if to.is_some() { to } else if variant.is_some() { Some(least.map_or(asked, |m| m.max(asked))) } else { least };
         let at = have.iter().rev().find(|h| **h <= level.unwrap_or(1)).or(have.first()).copied();
         let none = Value::Null;
-        let row = at.map_or(&none, |a| &l["levels"][a.to_string()]);
+        // An item that doesn't say at which level it gives it: only what every level has.
+        let unsure = given && variant.is_none() && have.len() > 1;
+        let of_level = |n: i64| &l["levels"][n.to_string()];
+        let same = have.first().zip(have.last()).filter(|_| unsure).map(|(a, z)| {
+            let mut row = of_level(*a).clone();
+            if let Some(r) = row.as_object_mut() { r.retain(|k, v| of_level(*z)[k.as_str()] == *v) }
+            row
+        });
+        let (level, at) = if unsure { (None, None) } else { (level, at) };
+        let row = same.as_ref().unwrap_or_else(|| at.map_or(&none, of_level));
         let table = if l["requires"].is_array() { &l["requires"] } else { &texts.requires };
         let needs = match (level, table.as_array()) {
             (Some(n), Some(t)) if !support && !t.is_empty() && !l.is_null() => t[(n.max(0) as usize).min(t.len() - 1)].as_f64().unwrap_or(0.),
@@ -166,11 +183,11 @@ impl GemView {
         if attack {
             if let Some(v) = shown(&row["speed"]) { pair("Attack Speed", format!("{v}% of base"), VALUE) }
             if let Some(v) = shown(&row["damage"]).map(|v| damage.unwrap_or(v)) { pair("Attack Damage", format!("{v}%"), VALUE) }
-        } else if let Some(v) = shown(&l["cast"]).filter(|_| !support) { pair("Cast Time", format!("{v} sec"), VALUE) }
+        } else if let Some(v) = shown(&l["cast"]).filter(|_| !support && item["triggered"] != true) { pair("Cast Time", format!("{v} sec"), VALUE) }
         if let Some(v) = shown(&row["cooldown"]) { pair("Cooldown Time", format!("{v} sec"), VALUE) }
         if let Some(v) = shown(&l["crit"]) { pair("Critical Hit Chance", format!("{}%", shown(&tab["crit"]).unwrap_or(v)), VALUE) }
         let value = |s: String| span(s, LINE_FACE, VALUE);
-        if needs > 1. && item["given"] != true {
+        if needs > 1. && !given {
             let mut line = [text("Requires: ", OTHER), vec![value(format!("Level {needs}"))]].concat();
             for (split, name) in l["attributes"].as_array().filter(|_| !support).into_iter().flatten().zip(["Str", "Dex", "Int"]) {
                 let n = attribute(needs, split.as_i64().unwrap_or(0));
@@ -179,7 +196,7 @@ impl GemView {
             rows.push(line);
         }
         let weapons: Vec<&str> = list(&l["weapons"]).collect();
-        if !weapons.is_empty() && !support && item["given"] != true { rows.push([text("Requires: ", OTHER), text(&weapons.join(", "), VALUE)].concat()) }
+        if !weapons.is_empty() && !support && !given { rows.push([text("Requires: ", OTHER), text(&weapons.join(", "), VALUE)].concat()) }
         let left = rows.iter().map(|r| Rc::new(lay(r, LINE_FACE, room, true, window))).collect();
 
         let mid = |spans: Vec<Span>| Rc::new(lay(&spans, LINE_FACE, room, false, window));
@@ -204,14 +221,15 @@ impl GemView {
         }
         let (words, tier) = source(&g);
         // Where to get the gem isn't what an item that gives the skill is asked.
-        if item["given"] != true { sections.push((vec![], vec![mid(text(&words, DIMMED))])) }
+        if !given { sections.push((vec![], vec![mid(text(&words, DIMMED))])) }
 
         // The app's pictures are named after the gem.
-        let slug = tip.name.split(|ch: char| !ch.is_ascii_alphanumeric()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
+        let called = item["shown"].as_str().unwrap_or(&tip.name);
+        let slug = called.split(|ch: char| !ch.is_ascii_alphanumeric()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
         let picture = |dir: &str| Some(format!("{dir}/{slug}.webp")).filter(|p| art::image(p).is_some());
         let left: Vec<Rc<Rich>> = left;
         let icon = picture("poe2-skill-icons");
-        let name = Rc::new(lay(&[span(tip.name.as_str(), NAME_FACE, c(0x84c5bf))], NAME_FACE, most, true, window));
+        let name = Rc::new(lay(&[span(called, NAME_FACE, c(0x84c5bf))], NAME_FACE, most, true, window));
         let head = name.w + 42. + if icon.is_some() { 68. } else { 0. };
         let inner = left.iter().chain(sections.iter().flat_map(|s| &s.1)).map(|r| r.w + 28.).fold(head, f32::max);
         Some(GemView {
@@ -224,7 +242,7 @@ impl GemView {
     }
     /// With what it sells for under it.
     pub(crate) fn sell(&mut self, strip: Option<Strip>) {
-        if strip.is_some() { self.w = self.w.max(STRIP) }
+        if strip.is_some() { self.w = self.w.max(ROOM) }
         self.strip = strip;
     }
     fn change(&mut self, to: Option<i64>, tab: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -260,7 +278,7 @@ impl GemView {
             .children(self.icon.iter().map(|i| div().relative().flex_none().size(px(58.)).bg(c(0))
                 .child(div().absolute().top_0().left_0().child(picture("item-frame/poe2/skill-icon-frame.png", 58.)))
                 .child(div().absolute().top(px(5.)).left(px(5.)).child(picture(i, 48.)))))
-            .child(div().relative().flex().flex_col().child(self.name.draw_plain()).children(self.kind.iter().map(Rich::draw_plain)))
+            .child(div().relative().flex().flex_col().child(self.name.draw_plain()).children(self.kind.iter().map(|k| if self.in_place.is_some() { k.draw_live(true).into_any_element() } else { k.draw_plain().into_any_element() })))
             .child(div().absolute().top(px(8.)).right(px(if self.tier.is_some() { 46. } else { 10. })).flex().gap(px(2.)).children((0..self.sockets).map(|_| picture("item-frame/poe2/support-socket.png", 24.))))
             .children(self.tier.iter().map(|t| div().absolute().top(px(8.)).right(px(18.)).size(px(24.)).flex().items_center().justify_center()
                 .child(icon('\u{f3a5}', px(12.)).text_color(DIM))
@@ -310,7 +328,10 @@ fn divider() -> impl IntoElement {
 }
 
 impl Render for GemView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // In place its words open under the pointer.
+        let here = self.in_place.is_some();
+        let line = |l: &Rc<Rich>| if here { l.draw_live(true).into_any_element() } else { l.draw().into_any_element() };
         let block = || div().relative().flex().flex_col().px(px(14.)).py(px(5.));
         let scene = self.scene.clone().and_then(|s| art::image(&s)).map(|img| {
             let s = img.size(0);
@@ -328,10 +349,10 @@ impl Render for GemView {
         super::Look::new(true, "").shell(self.w).children(wheel).children(scene).child(self.head())
             .child(block().children(self.left.iter().enumerate().map(|(i, l)| {
                 let bar = self.level.filter(|_| self.in_place.is_some() && i == self.level_row).map(|at| level_box(at, cx));
-                div().flex().items_center().gap(px(8.)).child(l.draw()).children(bar)
+                div().flex().items_center().gap(px(8.)).child(line(l)).children(bar)
             })))
             .children(self.sections.iter().map(|(tabs, lines)| block().items_center().child(divider())
-                .when(!tabs.is_empty(), |d| d.child(tab_row(tabs, self.tab, cx))).children(lines.iter().map(Rich::draw))))
-            .children(self.strip.as_ref().map(|s| s.draw(0x84c5bf)))
+                .when(!tabs.is_empty(), |d| d.child(tab_row(tabs, self.tab, cx))).children(lines.iter().map(line))))
+            .children(self.strip.as_ref().map(|s| s.draw(0x84c5bf, w)))
     }
 }

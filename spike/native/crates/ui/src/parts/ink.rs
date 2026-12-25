@@ -29,6 +29,15 @@ pub fn rgb([h, s, v]: [f64; 3]) -> [f64; 3] {
     [f(5.), f(3.), f(1.)]
 }
 pub fn hex(c: [f64; 3]) -> String { format!("#{:02x}{:02x}{:02x}", c[0] as u8, c[1] as u8, c[2] as u8) }
+/// Its place filled with that very colour, whatever colours the window wears. `other`: a round one, half of each.
+pub fn swatch(ink: Rgba, other: Option<Rgba>) -> impl IntoElement {
+    canvas(|_, _, _| (), move |b, _, w, _| w.plain(|w| {
+        let Some(other) = other else { return w.paint_quad(gpui::fill(b, ink)) };
+        let (r, half) = (b.size.width / 2., gpui::size(b.size.width / 2., b.size.height));
+        w.paint_quad(gpui::fill(Bounds { origin: b.origin, size: half }, ink).corner_radii(gpui::Corners { top_left: r, bottom_left: r, ..Default::default() }));
+        w.paint_quad(gpui::fill(Bounds { origin: b.origin + gpui::point(r, px(0.)), size: half }, other).corner_radii(gpui::Corners { top_right: r, bottom_right: r, ..Default::default() }));
+    })).size_full()
+}
 pub fn from_hex(t: &str) -> Option<[f64; 3]> {
     let t = t.trim().trim_start_matches('#');
     if t.len() != 6 || !t.is_ascii() { return None }

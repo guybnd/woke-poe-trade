@@ -2,6 +2,7 @@
 //! so it has both from the moment it's switched on, wherever that was: Setup, an
 //! import, All tools (today's Config.ts and OverlayWindow.vue, which do it only
 //! while the page runs).
+use crate::upgrade::OLD_CARRY_KEY;
 use crate::{Settings, text, truthy};
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
@@ -51,14 +52,29 @@ impl Settings {
         }
         changed
     }
-    fn add_scan(&mut self, kind: &str, mut entry: Map<String, Value>) {
+    /// Takes out of a scan's first settings the keys that something else has.
+    fn spare_keys(&self, entry: &mut Map<String, Value>) {
         let price = self.widget("price-check");
         let check = format!("{} + {}", text(&price["hotkeyHold"]), text(&price["hotkey"]));
         let mut used = vec![parts(&check)];
         keys_in(&self.value, &mut used);
         // The two scans share a key: they are never in one game.
         for w in self.widgets().iter().filter(|w| !SCANS.iter().any(|s| w["wmType"] == s.0)) { keys_in(w, &mut used) }
-        for v in entry.values_mut() { if v.as_str().is_some_and(|k| is_key(k) && used.contains(&parts(k))) { *v = Value::Null } }
+        let taken = |k: &str| is_key(k) && used.contains(&parts(k));
+        // The old one does as well as none.
+        if entry.get("carryHotkey").and_then(Value::as_str).is_some_and(taken) { entry["carryHotkey"] = OLD_CARRY_KEY.into() }
+        for v in entry.values_mut() { if v.as_str().is_some_and(taken) { *v = Value::Null } }
+    }
+    /// What a bare entry of a scan, put there from All tools, is filled in with. None: it's no scan, or has its keys.
+    pub fn first_of_scan(&self, i: usize, first: &Map<String, Value>) -> Option<Map<String, Value>> {
+        let w = self.widgets().get(i)?;
+        if !SCANS.iter().any(|s| w["wmType"] == s.0) || w.get("hotkey").is_some() { return None }
+        let mut first = first.clone();
+        self.spare_keys(&mut first);
+        Some(first)
+    }
+    fn add_scan(&mut self, kind: &str, mut entry: Map<String, Value>) {
+        self.spare_keys(&mut entry);
         let id = self.widgets().iter().filter_map(|w| w["wmId"].as_i64()).max().unwrap_or(0) + 1;
         entry.extend([("wmId".into(), id.into()), ("wmType".into(), kind.into()), ("wmWants".into(), "hide".into()), ("wmZorder".into(), Value::Null)]);
         if let Some(list) = self.value["widgets"].as_array_mut() { list.push(entry.into()) }
@@ -74,7 +90,7 @@ mod tests {
     fn first(kind: &str) -> Option<Value> {
         Some(match kind {
             "woke-essence-scan" => json!({ "wmFlags": ["invisible-on-blur"], "wmTitle": "Essence scan", "hotkey": "Alt + V", "onceHotkey": null }),
-            _ => json!({ "wmFlags": ["invisible-on-blur"], "wmTitle": "Expedition Solver", "hotkey": null, "scanHotkey": "Alt + Q", "carryHotkey": "Alt + U" }),
+            _ => json!({ "wmFlags": ["invisible-on-blur"], "wmTitle": "Expedition Solver", "hotkey": "Alt + J", "scanHotkey": "Alt + Q", "carryHotkey": "Alt + X" }),
         })
     }
     fn with(game: Game, off: &[&str], more: Value) -> Settings {
@@ -113,14 +129,20 @@ mod tests {
     }
     #[test]
     fn a_key_in_use_is_left_out() {
-        let mut s = with(Game::Poe2, &[], json!([{ "wmId": 7, "wmType": "woke-trade", "keys": [{ "key": "U + Alt" }] }, { "wmId": 8, "wmType": "woke-essence-scan", "hotkey": "Alt + Q" }]));
+        let mut s = with(Game::Poe2, &[], json!([{ "wmId": 7, "wmType": "woke-trade", "keys": [{ "key": "X + Alt" }] }, { "wmId": 8, "wmType": "woke-essence-scan", "hotkey": "Alt + Q" }]));
         assert!(s.add_scans(Some([false; 2]), first));
         let w = s.widget("woke-runeshape-scan");
         // The essence scan is never in the same game: its key doesn't count.
         assert_eq!((&w["wmId"], &w["scanHotkey"]), (&json!(9), &json!("Alt + Q")));
-        assert_eq!(w["carryHotkey"], json!("Alt + U"), "no key as it's written");
-        s = with(Game::Poe2, &[], json!([{ "wmId": 7, "wmType": "woke-trade", "keys": [{ "key": "Alt + U" }] }]));
+        assert_eq!(w["carryHotkey"], json!("Alt + X"), "no key as it's written");
+        s = with(Game::Poe2, &[], json!([{ "wmId": 7, "wmType": "woke-trade", "keys": [{ "key": "Alt + X" }] }]));
         assert!(s.add_scans(Some([false; 2]), first));
-        assert_eq!(s.widget("woke-runeshape-scan")["carryHotkey"], Value::Null);
+        let w = s.widget("woke-runeshape-scan");
+        assert_eq!((&w["hotkey"], &w["carryHotkey"]), (&json!("Alt + J"), &json!("Alt + U")));
+        // Put there bare from All tools, with both in use.
+        s = with(Game::Poe2, &[], json!([{ "wmId": 7, "wmType": "woke-trade", "keys": [{ "key": "Alt + J" }, { "key": "Alt + X" }, { "key": "Alt + U" }] }, { "wmId": 8, "wmType": "woke-runeshape-scan", "wmFlags": ["uninitialized"] }]));
+        let new = s.first_of_scan(2, first("woke-runeshape-scan").unwrap().as_object().unwrap()).unwrap();
+        assert_eq!((&new["hotkey"], &new["carryHotkey"], &new["scanHotkey"]), (&Value::Null, &Value::Null, &json!("Alt + Q")));
+        assert!(s.first_of_scan(1, &new).is_none());
     }
 }

@@ -255,6 +255,18 @@ fn solver(out: &Path, g: &Value) {
     for rune in ["power", "moon", "arcane", "tidal"] { h.act(woke_reads::solver::Do::Carry(rune.into())) }
     p.saved("carried", |s| s["carried"].as_array().unwrap().len() == 4);
     p.r.shot("carried");
+    // One of each colour, and one that stays without a name. What it is shows at once.
+    let was = h.state().unwrap().carried.iter().map(|c| c.id.clone()).collect::<Vec<_>>();
+    for rune in ["opulent", "wisdom", "glyph:ab339b9bd5535353"] { h.act(woke_reads::solver::Do::Carry(rune.into())) }
+    p.saved("each colour", |s| s["carried"].as_array().unwrap().len() == was.len() + 3);
+    p.r.settle();
+    p.r.shot("colours");
+    let at = p.r.at("rune-glyph:ab339b9bd5535353");
+    p.r.hover(at.center());
+    p.r.later(Duration::from_millis(50));
+    p.r.shot("no-name");
+    for rune in ["opulent", "wisdom", "glyph:ab339b9bd5535353"] { h.act(woke_reads::solver::Do::Carry(rune.into())) }
+    p.saved("those off again", |s| s["carried"].as_array().unwrap().len() == was.len());
     p.r.click("rune-moon");
     p.saved("one less", |s| s["carried"].as_array().unwrap().len() == 3);
     p.r.click("clear");
@@ -266,6 +278,44 @@ fn solver(out: &Path, g: &Value) {
     let d = p.dock("runeshape-scan", &h, SolverIcon::new);
     p.over(&d, Spot::Card("runeshape-scan"));
     p.r.shot("card");
+    // The instructions go for good, and the ? has them back.
+    let closed = |p: &mut Play| { let d = d.clone(); p.r.with(|_, _, cx| { let s = d.read(cx).core().world.settings.clone(); let s = s.borrow().value["woke"]["dock"]["closedTips"].clone(); s }) };
+    p.r.click("help-close");
+    p.over(&d, Spot::Card("runeshape-scan"));
+    assert_eq!(closed(&mut p), json!(["scan-steps"]));
+    p.r.shot("card-short");
+    p.all.told("runeshape-scan", &json!({ "type": "state", "running": false }));
+    p.r.settle();
+    p.r.shot("card-short-passive");
+    p.r.click("help-open");
+    p.over(&d, Spot::Card("runeshape-scan"));
+    assert_eq!(closed(&mut p), json!([]));
+    p.r.at("legend");
+    // The runes over the game, in the map they were taken in: as they come, with the mouse on one, and named.
+    p.enter("MapSteppe", "Steppe", 79);
+    for rune in ["opulent", "wisdom", "glyph:ab339b9bd5535353"] { h.act(woke_reads::solver::Do::Carry(rune.into())) }
+    p.until("the bar", |_| h.state().is_some_and(|s| s.bar && s.carried.len() == 6));
+    let set = Settings::new(Game::Poe2, json!({ "widgets": [] }));
+    let of = h.clone();
+    let bar = p.r.with(move |s, _, cx| {
+        let bar = cx.new(|cx| { let mut b = Bar::new(of, Rc::new(std::cell::RefCell::new(set)), Rc::new(|_| false), cx); b.state(true, false, cx); b });
+        s.order.clear();
+        s.over = Some(bar.clone().into());
+        bar
+    });
+    p.r.settle();
+    p.r.at("carried-bar");
+    p.r.shot("bar");
+    let b = bar.clone();
+    p.r.with(|_, _, cx| b.update(cx, |b, cx| b.mouse_over(&[0x5000_0001], cx)));
+    p.r.shot("bar-tip");
+    h.act(woke_reads::solver::Do::Names(true));
+    p.saved("names", |s| s["barNames"] == true);
+    p.r.with(|_, _, cx| bar.update(cx, |b, cx| b.state(true, true, cx)));
+    p.r.settle();
+    let at = p.r.at("rune-opulent");
+    p.r.hover(at.center());
+    p.r.shot("bar-names");
     std::mem::forget(p);
 }
 }
