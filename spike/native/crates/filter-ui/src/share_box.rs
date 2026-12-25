@@ -233,7 +233,7 @@ impl ShareBox {
         let name = f.profile_name(f.profiles.active());
         let (title, says) = if o.import { ("Import a shared filter".to_string(), "Paste a code from another Woke player, or open their file. Nothing changes until you pick where it goes.") }
             else { (format!("Share “{name}”"), "Your whole filter as a code or file other Woke players can import. Folders, hotkeys and prices stay out.") };
-        let head = div().flex().items_center().gap(px(8.)).child(div().text_color(DIM).child(icon(if o.import { '\u{f56f}' } else { '\u{f1e0}' }, SM))).child(woke_ui::parts::carved::head(title)).child(info("share-info", says)).child(div().flex_1())
+        let head = div().flex().items_center().gap(px(8.)).child(div().text_color(DIM).child(icon(if o.import { '\u{f56f}' } else { '\u{f1e0}' }, SM))).child(woke_ui::parts::carved::head(title).flex_shrink(1.).min_w_0()).child(info("share-info", says)).child(div().flex_1())
             .child(icon_button("share-close", '\u{f00d}', "Close").on_click(cx.listener(|this, _, _, cx| this.close(cx))));
         // An older code can hold nothing this version reads.
         let none = o.code.as_ref().is_some_and(|s| parts_of(s).is_empty());
