@@ -9,7 +9,11 @@ use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
-use woke_feature::{Asked, Cx, Feature, Lane, Played};
+use std::time::Duration;
+use woke_feature::facts::Facts;
+use woke_feature::zone::Zone;
+use woke_feature::{Asked, Cx, Feature, Lane, Log, Played};
+use woke_net::prices::book::{PriceBook, Query, namespace_for_type};
 use woke_net::prices::history::{Point, league_series, ninja_week};
 use woke_net::prices::list::{Key, List};
 use woke_net::prices::poe2::utc_day;
@@ -89,8 +93,9 @@ pub struct Row { pub watched: Watched, /** In chaos, by poe.ninja. */ pub now: O
 pub struct Stopped { pub n: u32, pub name: String }
 
 /// What the Prices tab draws. Typing and its filters are the window's (`browse::filter`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Shelf {
+    book: Arc<PriceBook>,
     pub groups: Arc<Vec<Group>>,
     pub extras: Arc<Extras>,
     /// The category that is open, with its rows as they are sorted.
@@ -98,6 +103,13 @@ pub struct Shelf {
     pub rows: Arc<Vec<Price>>,
     /// The saved prices for the range are being read.
     pub reading: bool,
+}
+impl Shelf {
+    /// The row's page on poe.ninja.
+    pub fn page(&self, r: &Price) -> Option<String> {
+        let variant = Some(r.variant.to_string()).filter(|v| !v.is_empty());
+        Some(self.book.find(&Query::new(namespace_for_type(&self.kind), &r.name, variant.as_deref()))?.url)
+    }
 }
 
 /// What the Map tab draws.
@@ -131,6 +143,10 @@ pub struct Shown {
     pub rates: Rates,
     /// Only while its window is in sight; none yet while they load.
     pub now: Option<Now>,
+    /// poe.ninja's have been waited for long enough: they aren't coming by themselves.
+    pub late: bool,
+    /// The player is in town or in a hideout.
+    pub home: bool,
     pub watched: Vec<Row>,
     /// Those past an alert that the player hasn't looked at.
     pub unseen: usize,
@@ -184,6 +200,10 @@ pub enum Do {
     Alert(Id, Side, Option<f64>),
     /// The card opened, or "Mark alerts as seen".
     Seen,
+    /// poe.ninja's prices, now.
+    Again,
+    /// Opens Settings on this page.
+    Settings(&'static str),
 }
 
 /// Read from the files, and what for. What is there stays until the new is read.
@@ -206,6 +226,10 @@ pub struct Market {
     picks: Picks,
     rates: Rates,
     now: Option<Now>,
+    zone: Zone,
+    /// From when on poe.ninja's prices are `late`, in ms; none while nobody waits for them.
+    wait: Option<f64>,
+    late: bool,
     /// The last prices the app saved, until poe.ninja's are here.
     last: Read<Now>,
     watched: Vec<Watched>,
@@ -242,6 +266,10 @@ pub struct Market {
     count: u32,
 }
 
+/// A download takes a few seconds.
+const LATE_MS: f64 = 10_000.;
+/// How far back in the log to look for the zone you are in.
+const BACK_MS: i64 = 3 * 3_600_000;
 fn id(w: &Watched) -> Id { (w.kind.clone(), w.name.clone(), w.variant.clone()) }
 fn orb() -> Id { ("Currency".into(), "Exalted Orb".into(), String::new()) }
 
@@ -261,7 +289,7 @@ impl Market {
 
     /// Another game or league: nothing read for the last one shows in it.
     fn place(&mut self, cx: &mut Cx<Self>) {
-        *self = Market { look: self.look, search: self.search, seen: std::mem::take(&mut self.seen), count: self.count, poe2: cx.played().poe2(), league: cx.played().league.clone(), ..Market::default() };
+        *self = Market { look: self.look, search: self.search, zone: std::mem::take(&mut self.zone), seen: std::mem::take(&mut self.seen), count: self.count, poe2: cx.played().poe2(), league: cx.played().league.clone(), ..Market::default() };
         self.read(cx);
         self.priced(cx);
     }
@@ -306,8 +334,10 @@ impl Market {
             (self.movers, self.why, self.divine_move) = Default::default();
             (self.groups, self.series, self.shelf) = Default::default();
             (self.map, self.picked, self.history) = Default::default();
+            (self.wait, self.late) = Default::default();
             return;
         }
+        if self.now.as_ref().is_some_and(|n| n.live) || self.league.is_empty() { (self.wait, self.late) = Default::default() } else { self.wait_for(cx, Duration::ZERO) }
         if self.now.is_none() { return self.last_saved(cx) }
         self.price_watched();
         if self.picks.tab == Tab::Movers || self.search { self.before(cx) }
@@ -315,6 +345,13 @@ impl Market {
         if self.picks.tab == Tab::Prices { self.shelve(cx) } else { (self.series, self.shelf) = Default::default() }
         if self.picks.tab == Tab::Map { self.lay(cx) } else { (self.map, self.picked, self.history) = Default::default() }
         self.work();
+    }
+    /// For poe.ninja's prices, after `pause`.
+    fn wait_for(&mut self, cx: &mut Cx<Self>, pause: Duration) {
+        let now = cx.now() as f64;
+        let end = *self.wait.get_or_insert(now + pause.as_millis() as f64 + LATE_MS);
+        self.late = now >= end;
+        if !self.late { cx.tick_in(Duration::from_millis((end - now) as u64 + 1)) }
     }
     fn league(&self) -> String { self.league.to_string() }
 
@@ -359,7 +396,7 @@ impl Market {
         let mut rows = browse::rows(&book, &kind, extras.of(&kind));
         browse::over(&mut rows, range, saved, now.at);
         browse::sort(&mut rows, self.picks.sort, self.picks.desc);
-        self.shelf = Some(Shelf { reading: range.saved() && saved.is_none(), groups, extras, kind, rows: Arc::new(rows) });
+        self.shelf = Some(Shelf { book, reading: range.saved() && saved.is_none(), groups, extras, kind, rows: Arc::new(rows) });
     }
     /// The Map tab: its tiles, and the picked one's prices.
     fn lay(&mut self, cx: &mut Cx<Self>) {
@@ -491,12 +528,18 @@ impl Feature for Market {
     fn state(&self) -> Shown {
         let watched: Vec<Row> = self.watched.iter().map(|w| { let i = id(w); Row { now: self.prices.get(&i).copied(), line: self.lines.get(&i).cloned(), watched: w.clone() } }).collect();
         Shown {
-            poe2: self.poe2, league: self.league.clone(), picks: self.picks.clone(), rates: self.rates, now: self.now.clone(),
+            poe2: self.poe2, league: self.league.clone(), picks: self.picks.clone(), rates: self.rates, now: self.now.clone(), late: self.late, home: self.zone.at_home(),
             unseen: self.watched.iter().filter(|w| w.past.is_some_and(|p| !self.seen.contains(&(id(w), p)))).count(),
             watched, then: self.compared().cloned(), movers: self.movers.clone(), why: self.why, divine_move: self.divine_move, stopped: self.stopped.as_ref().map(|s| s.0.clone()), shelf: self.shelf.clone(), map: self.map.clone(),
         }
     }
     fn start(&mut self, cx: &mut Cx<Self>) { self.place(cx) }
+    fn back_to(&self, cx: &Cx<Self>) -> Option<i64> { Some(cx.now() - BACK_MS) }
+    fn log(&mut self, log: Log<'_>, cx: &mut Cx<Self>) {
+        let was = self.zone.at_home();
+        for l in log.lines() { if let Some(said) = &l.said { self.zone.hear(Facts::of(cx.played().game), said, log.live()); } }
+        if was != self.zone.at_home() { cx.changed() }
+    }
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) { if !was.same_place(cx.played()) { self.place(cx) } }
     fn prices(&mut self, cx: &mut Cx<Self>) { self.priced(cx) }
     fn settings(&mut self, cx: &mut Cx<Self>) {
@@ -539,6 +582,13 @@ impl Feature for Market {
             Do::Undo(n) => if let Some((_, was)) = self.stopped.take_if(|s| s.0.n == n) { self.change(cx, |w| alerts::back(w, poe2, &was)) },
             Do::Alert(i, side, typed) => { let rates = self.rates; self.change(cx, |w| alerts::set(w, poe2, key(&i), side, typed, &rates)) }
             Do::Seen => { self.seen = self.watched.iter().filter_map(|w| Some((id(w), w.past?))).collect(); cx.changed() }
+            Do::Again => {
+                (self.wait, self.late) = Default::default();
+                let pause = cx.prices_again();
+                self.wait_for(cx, pause);
+                cx.changed();
+            }
+            Do::Settings(page) => cx.open("settings", json!({ "page": page })),
         }
     }
 }

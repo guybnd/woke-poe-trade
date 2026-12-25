@@ -7,6 +7,7 @@ pub mod deck_tool;
 pub mod decks;
 pub mod dust;
 pub mod feature;
+pub mod find;
 pub mod flip_tool;
 mod flip_weights;
 pub mod flips;
