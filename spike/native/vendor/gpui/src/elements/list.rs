@@ -913,6 +913,7 @@ impl StateInner {
             );
         }
 
+        window.tips_scrolled(cx);
         cx.notify(current_view);
     }
 

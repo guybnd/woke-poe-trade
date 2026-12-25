@@ -161,7 +161,7 @@ impl Special {
             let t = t.clone();
             div().placed(("drop", i)).flex().flex_none().items_center().px(z(7.)).py(z(1.)).label(z(13.)).line_height(z(16.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).text_color(DIM).whitespace_nowrap()
                 .child(m.label().to_string()).children(m.tier.map(|t| div().ml(z(4.)).text_size(z(11.5)).child(format!("T{t}"))))
-                .tooltip(move |_, cx| cx.new(|_| MapTipView(t.clone())).into())
+                .tooltip(move |_, cx| { woke_ui::widgets::beside_the_mouse(60); cx.new(|_| MapTipView(t.clone())).into() })
         });
         let quiet = |t: &str| div().text_color(DIM).child(t.to_string());
         let other = match &facts.other[..] {

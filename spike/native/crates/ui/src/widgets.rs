@@ -92,6 +92,18 @@ pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> A
     move |_, cx| cx.new(|_| Tip(text.clone())).into()
 }
 
+/// The card of a help mark: on its right. The mark opens it with no wait (`tooltip_show_delay`).
+pub fn help_tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    let show = tip(text);
+    move |w, cx| { gpui::tooltip_is(gpui::TipKind::Help); show(w, cx) }
+}
+/// Said while the tooltip of a thing in the game is made that isn't made with `kept::wrap`: it
+/// stands beside the mouse and goes along, after `wait` ms.
+pub fn beside_the_mouse(wait: u64) {
+    gpui::tooltip_is(gpui::TipKind::Item { around: px(0.) });
+    gpui::tooltip_waits(std::time::Duration::from_millis(wait));
+}
+
 /// A line that ends in "…" where it doesn't fit, and then shows whole on hover (title-tip.ts).
 pub fn whole(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     let text = text.into();

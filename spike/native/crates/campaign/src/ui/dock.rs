@@ -222,7 +222,7 @@ impl Drawn<'_> {
         let (as_drawn, full) = (drawn.layout().clone(), text(&s.parts));
         let said = full.clone();
         // An item's own where the mouse is on its name, else the whole step where it's cut.
-        let drawn = InteractiveText::new("words", drawn).tooltip(move |at, w, cx| match items.iter().find(|i| i.0.contains(&at)) {
+        let drawn = InteractiveText::new("words", drawn).tooltip_ranges(items.iter().map(|i| i.0.clone()).collect()).tooltip(move |at, w, cx| match items.iter().find(|i| i.0.contains(&at)) {
             Some((_, of)) => tooltip(of, w, cx),
             None => (as_drawn.text() != line).then(|| tip(full.clone())(w, cx)),
         });

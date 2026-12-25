@@ -40,7 +40,7 @@ pub fn essences(u: &U) -> Option<AnyElement> {
         let on = held.is_some_and(|h| h.emotion.is_none() && h.essence == e.essence);
         let takes = b.essences.iter().any(|x| x.1 && x.0.essence == e.essence && x.0.side == e.side);
         let (name, side) = (e.essence.clone(), e.side);
-        named(div().placed(SharedString::from(format!("ess-{}-{}", e.side.word(), e.essence))).flex().items_center().justify_center().h(px(32.)).border_1().rounded(px(2.)).bg(CHIP_GROUND).cursor_pointer().reach(), &e.essence)
+        to_pick(div().placed(SharedString::from(format!("ess-{}-{}", e.side.word(), e.essence))).flex().items_center().justify_center().h(px(32.)).border_1().rounded(px(2.)).bg(CHIP_GROUND).cursor_pointer().reach(), &e.essence, 300)
             .map(|d| if on { d.border_color(GOLD_HI).shadow(vec![shadow(0., 0., 6., 0., ca(0xffd278, 0.45), false)]) } else { d.border_color(CHIP_LINE).hover(|s| s.border_color(ACCENT)) }).when(!takes, |d| d.opacity(0.38))
             .child(pic(&e.essence, 26., '\u{f0c3}')).on_click(u.click(move || Do::Essence(name.clone(), side)))
     };
@@ -88,7 +88,7 @@ pub fn emotions(u: &U) -> Option<AnyElement> {
                 picked(div().placed(SharedString::from(format!("emo-{}-{}", side.map_or("none", Gen::word), r.name))), on).flex().items_center().gap(px(8.)).pl(px(5.)).pr(px(8.)).py(px(2.)).border_b_1().body(SM).when(!takes, |d| d.opacity(0.45))
                     .when(adds, |d| d.cursor_pointer().reach().on_click(u.click(move || Do::Emotion(name.clone(), side))))
                     .child(div().flex_none().child(pic(&r.name, 20., '\u{f043}')))
-                    .child(div().flex().flex_none().flex_col().w(wide(letters * 6.4)).line_height(relative(1.2)).child(named(div().placed("name").truncate().text_color(GOLD_HI), &r.name).child(short(&r.name))).child(div().body(XS).text_color(FAINT).child(grade(r.grade))))
+                    .child(div().flex().flex_none().flex_col().w(wide(letters * 6.4)).line_height(relative(1.2)).child(to_pick(div().placed("name").truncate().text_color(GOLD_HI), &r.name, 300).child(short(&r.name))).child(div().body(XS).text_color(FAINT).child(grade(r.grade))))
                     .child(div().flex().flex_col().flex_1().min_w_0().when(!adds, |d| d.text_color(DIM).child("nothing")).children(r.adds.iter().enumerate().map(|(k, a)| div().flex().flex_wrap().gap(px(4.)).child(mod_line(k, &a.text, true)).when(k < last, |d| d.child(div().body(XS).text_color(FAINT).child("or"))))))
             }))
     })));
@@ -119,7 +119,7 @@ pub fn anoint(u: &U, field: &Entity<Field>, w: &mut Window, cx: &mut App) -> Opt
                     picked(div().placed(SharedString::from(format!("anoint-{}", r.name))), lit).flex().items_center().gap(px(8.)).pl(px(5.)).pr(px(8.)).py(px(2.)).border_b_1().body(SM).cursor_pointer().reach()
                         .on_click(move |_, _, cx| { cx.stop_propagation(); if !lit { tell(Do::Anoint((*put).clone())) } field.update(cx, |f, cx| { f.set("", cx); cx.emit(FieldEvent::Changed) }) })
                         .child(div().flex().flex_col().flex_1().min_w_0().child(div().truncate().text_color(GOLD_HI).child(r.name.to_string())).child(whole(("stats", n), stats).body(XS).text_color(DIM)))
-                        .child(div().flex().flex_none().gap(px(2.)).children(r.oils.iter().enumerate().map(|(k, o)| named(div().placed(("oil", k)), o).child(pic(o, 20., '\u{f043}')))))
+                        .child(div().flex().flex_none().gap(px(2.)).children(r.oils.iter().enumerate().map(|(k, o)| to_pick(div().placed(("oil", k)), o, 300).child(pic(o, 20., '\u{f043}')))))
                         .child(div().flex().flex_none().justify_end().min_w(px(51.)).child(u.money(("anoint-cost", n), u.sum(&r.oils), "")))
                 })))
         }

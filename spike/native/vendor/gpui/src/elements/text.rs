@@ -3,7 +3,7 @@ use crate::{
     HighlightStyle, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Size, TextOverflow,
     TextRun, TextStyle, TooltipId, TruncateFrom, WhiteSpace, Window, WrappedLine,
-    WrappedLineLayout, register_tooltip_mouse_handlers, set_tooltip_on_window,
+    WrappedLineLayout, TipSource, end_tooltip, register_tooltip_mouse_handlers, set_tooltip_on_window,
 };
 use anyhow::Context as _;
 use gpui_util::ResultExt;
@@ -1089,6 +1089,7 @@ pub struct InteractiveText {
         Option<Box<dyn Fn(&[Range<usize>], InteractiveTextClickEvent, &mut Window, &mut App)>>,
     hover_listener: Option<Box<dyn Fn(Option<usize>, MouseMoveEvent, &mut Window, &mut App)>>,
     tooltip_builder: Option<Rc<dyn Fn(usize, &mut Window, &mut App) -> Option<AnyView>>>,
+    tooltip_ranges: Vec<Range<usize>>,
     tooltip_id: Option<TooltipId>,
     clickable_ranges: Vec<Range<usize>>,
 }
@@ -1105,6 +1106,9 @@ pub struct InteractiveTextState {
     hovered_index: Rc<Cell<Option<usize>>>,
     active_tooltip: Rc<RefCell<Option<ActiveTooltip>>>,
     long_press_tooltip_active: Rc<Cell<bool>>,
+    tooltip_source: Rc<Cell<TipSource>>,
+    /// Which of the ranges the tooltip was made for.
+    tooltip_range: Rc<Cell<Option<usize>>>,
 }
 
 /// InteractiveTest is a wrapper around StyledText that adds mouse interactions.
@@ -1117,6 +1121,7 @@ impl InteractiveText {
             click_listener: None,
             hover_listener: None,
             tooltip_builder: None,
+            tooltip_ranges: Vec::new(),
             tooltip_id: None,
             clickable_ranges: Vec::new(),
         }
@@ -1157,6 +1162,12 @@ impl InteractiveText {
         builder: impl Fn(usize, &mut Window, &mut App) -> Option<AnyView> + 'static,
     ) -> Self {
         self.tooltip_builder = Some(Rc::new(builder));
+        self
+    }
+
+    /// The parts of the text that have a tooltip of their own: from one to the next another shows.
+    pub fn tooltip_ranges(mut self, ranges: Vec<Range<usize>>) -> Self {
+        self.tooltip_ranges = ranges;
         self
     }
 }
@@ -1220,6 +1231,11 @@ impl Element for InteractiveText {
                 self.text
                     .prepaint(None, inspector_id, bounds, state, window, cx);
                 let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
+                if let Some(interactive_state) = interactive_state.as_ref() {
+                    interactive_state
+                        .tooltip_source
+                        .set(TipSource { bounds: hitbox.bounds, hitbox: Some(hitbox.id) });
+                }
                 (hitbox, interactive_state)
             },
         )
@@ -1316,10 +1332,33 @@ impl Element for InteractiveText {
 
                 if let Some(tooltip_builder) = self.tooltip_builder.clone() {
                     let active_tooltip = interactive_state.active_tooltip.clone();
+                    let range_at = Rc::new({
+                        let (ranges, text_layout) = (self.tooltip_ranges.clone(), text_layout.clone());
+                        move |window: &Window| {
+                            let at = text_layout.index_for_position(window.mouse_position()).ok()?;
+                            ranges.iter().position(|r| r.contains(&at))
+                        }
+                    });
+                    window.on_mouse_event({
+                        let (active_tooltip, range_at) = (active_tooltip.clone(), range_at.clone());
+                        let made_for = interactive_state.tooltip_range.clone();
+                        move |_: &MouseMoveEvent, phase, window, cx| {
+                            // The one for the next range comes as if the mouse was new here.
+                            if phase.capture()
+                                && !window.modifiers().alt
+                                && matches!(*active_tooltip.borrow(), Some(ActiveTooltip::Visible { .. }))
+                                && range_at(window) != made_for.get()
+                            {
+                                end_tooltip(&active_tooltip, None, window, cx);
+                            }
+                        }
+                    });
                     let build_tooltip = Rc::new({
                         let tooltip_is_hoverable = false;
                         let text_layout = text_layout.clone();
+                        let (range_at, made_for) = (range_at.clone(), interactive_state.tooltip_range.clone());
                         move |window: &mut Window, cx: &mut App| {
+                            made_for.set(range_at(window));
                             text_layout
                                 .index_for_position(window.mouse_position())
                                 .ok()
@@ -1328,16 +1367,15 @@ impl Element for InteractiveText {
                         }
                     });
 
-                    // Use bounds instead of testing hitbox since this is called during prepaint.
                     let check_is_hovered_during_prepaint = Rc::new({
-                        let source_bounds = hitbox.bounds;
+                        let source = interactive_state.tooltip_source.clone();
                         let text_layout = text_layout.clone();
                         let pending_mouse_down = interactive_state.mouse_down_index.clone();
                         move |window: &Window| {
                             text_layout
                                 .index_for_position(window.mouse_position())
                                 .is_ok()
-                                && source_bounds.contains(&window.mouse_position())
+                                && source.get().hitbox.is_some_and(|h| h.is_hovered(window))
                                 && pending_mouse_down.get().is_none()
                         }
                     });
@@ -1363,6 +1401,7 @@ impl Element for InteractiveText {
                         check_is_hovered_during_prepaint,
                         interactive_state.long_press_tooltip_active.clone(),
                         None,
+                        Some(interactive_state.tooltip_source.clone()),
                         window,
                     );
                 }
