@@ -300,7 +300,7 @@ impl NetWorthIcon {
         let point_at: On<Option<f32>> = on(move |at: Option<f32>, _: &mut Window, cx: &mut App| if part.replace(at) != at { again(cx) });
         let (u, piece, known) = (ui.clone(), p.clone(), hold::known_of(&self.known, &ui.s));
         let press = on(move |(n, at): (usize, gpui::Point<gpui::Pixels>), w: &mut Window, cx: &mut App| {
-            let field = cx.new(|cx| { let mut f = Field::number("", w, cx); f.set(line::dropped(&piece.series[n]), cx); f });
+            let field = cx.new(|cx| { let mut f = Field::number("", w, cx).steps(woke_ui::steps::Steps::from(0.).by(0.1)); f.set(line::dropped(&piece.series[n]), cx); f });
             let (was, piece, known) = (u.clone(), piece.clone(), known.clone());
             u.popups.update(cx, |pop, cx| pop.toggle(SharedString::from(format!("read {}", piece.series[n].at)), at, cx, move |w, cx| {
                 let Some(s) = was.feature.state() else { return div().into_any_element() };

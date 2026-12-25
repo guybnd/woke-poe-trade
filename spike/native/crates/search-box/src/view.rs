@@ -261,7 +261,7 @@ impl Render for SearchBox {
             .children(self.pins(cx)).child(self.find_bar(z, cx)).children(self.chips(cx))
             .child(div().flex().flex_1().min_h_0()
                 .child(div().relative().flex().flex_col().flex_none().w(woke_ui::look::wide(LIST)).min_h_0().border_r_1().border_color(LINE).child(list))
-                .child(div().relative().flex().flex_col().flex_1().min_w_0().min_h_0().child(self.draw_side(room, w, cx))))
+                .child(div().relative().flex().flex_col().flex_1().min_w_0().min_h_0().child(gpui::selectable("words", self.draw_side(room, w, cx)))))
             .children(self.foot(cx));
         let body = div().placed("search-box").track_focus(&self.root).relative().flex().flex_col().w(own_w).h(own_h).text_color(FG).body(MD).line_height(relative(1.45)).border_1().border_color(c(0))
             .capture_key_down(cx.listener(Self::key)).capture_key_up(cx.listener(Self::key_up))

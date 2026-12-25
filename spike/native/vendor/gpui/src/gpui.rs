@@ -63,6 +63,9 @@ mod util;
 mod view;
 mod window;
 mod bars;
+mod cut_off;
+pub mod scroll_keys;
+pub mod select;
 mod zoom;
 
 #[cfg(feature = "profiler")]
@@ -153,6 +156,8 @@ pub use text_system::*;
 pub use util::{FutureExt, Timeout};
 pub use view::*;
 pub use window::*;
+pub use cut_off::set_cut_off_tip;
+pub use select::{Selectable, clear_selection, selectable, selected_text, set_selection_colour};
 pub use bars::{Barred, ScrollBars, with_scroll_bars};
 pub use zoom::{Palette, Zoomed, recolored, set_text_scale, text_scale, with_text, zoomed};
 

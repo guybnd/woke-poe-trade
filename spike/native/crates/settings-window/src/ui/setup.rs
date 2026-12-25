@@ -271,9 +271,9 @@ impl Render for SetupWindow {
             .child(match &self.note { Some(n) => div().flex_1().min_w_0().text_color(DOWN).child(n.clone()), None => div().flex_1().min_w_0().text_color(FAINT).child("You can change all of this later in Settings.") })
             .when(self.step > 0, |d| d.child(small("back", "Back").on_click(cx.listener(|this, _, _, cx| this.go(this.step - 1, cx)))))
             .child(small("next", if last { "Finish" } else { "Next" }).when(self.finishing, |b| b.opacity(0.45)).on_click(cx.listener(move |this, _, _, cx| if last { this.finish(cx) } else { this.go(this.step + 1, cx) })));
-        div().size_full().flex().bg(PANEL_SOLID).text_color(FG).body(MD).track_focus(&self.focus).on_key_down(cx.listener(Self::key)).child(self.rail(&now, cx)).child(
+        div().size_full().flex().bg(PANEL_SOLID).text_color(FG).body(MD).track_focus(&self.focus).on_key_down(cx.listener(Self::key)).child(self.rail(&now, cx)).child(gpui::selectable("words",
             div().flex().flex_col().flex_1().min_w_0().child(div().relative().flex().flex_col().flex_1().min_h_0()
-                .child(div().id("step").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(12.)).px(px(26.)).py(px(22.)).children(body))).child(foot))
+                .child(div().id("step").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(12.)).px(px(26.)).py(px(22.)).children(body))).child(foot)))
             .child(self.popups.clone())
     }
 }

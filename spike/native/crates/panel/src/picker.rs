@@ -210,7 +210,7 @@ impl Panel {
             let events = cx.subscribe(&field, |this: &mut Panel, _, e: &FieldEvent, cx| match e {
                 FieldEvent::Submit => this.take_pick(cx),
                 FieldEvent::Changed | FieldEvent::Focus => { (this.picking.sel, this.picking.shut) = (0, false); cx.notify() }
-                FieldEvent::Blur | FieldEvent::Step(_) => cx.notify(),
+                FieldEvent::Blur | FieldEvent::Step(_) | FieldEvent::Rest => cx.notify(),
             });
             self.picking.field = Some((field, events));
         }

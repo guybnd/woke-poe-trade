@@ -34,6 +34,7 @@ import idleCost from './parts/idle-cost.mjs'
 import memoryRounds from './parts/memory-rounds.mjs'
 import campaign from './parts/campaign.mjs'
 import ctrlSpace from './parts/ctrl-space.mjs'
+import keysAndText from './parts/keys-and-text.mjs'
 import bossRuns from './parts/boss-runs.mjs'
 import smallTools from './parts/small-tools.mjs'
 import sessions from './parts/sessions.mjs'
@@ -45,7 +46,7 @@ import builds from './parts/builds.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...hungPage, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...mapMods, ...itemInfo, ...scanResults, ...sessions, ...smallTools, ...builds, ...atlas, ...ctrlSpace]
+export const AREAS = [...stops, ...game, ...keys, ...hungPage, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...mapMods, ...itemInfo, ...scanResults, ...sessions, ...smallTools, ...builds, ...atlas, ...ctrlSpace, ...keysAndText]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {

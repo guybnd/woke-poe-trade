@@ -71,10 +71,12 @@ fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, wid
     div().placed(id).cursor_pointer().hover(|s| s.underline()).child(text.into()).on_click(move |_, window, cx| {
         let set = set.clone();
         state.update(cx, |s, cx| {
-            let field = cx.new(|cx| { let mut f = Field::number("", window, cx); f.set_value((!v.is_nan()).then_some(v), cx); f.select_all_text(cx); f });
+            let field = cx.new(|cx| { let mut f = Field::number("", window, cx).stepped(); f.set_value((!v.is_nan()).then_some(v), cx); f.select_all_text(cx); f });
             let focus = field.read(cx).focus_handle(cx);
             window.focus(&focus, cx);
             s._heard = Some(cx.subscribe_in(&field, window, move |s, field, e: &FieldEvent, w, cx| {
+                // The arrows only change what the box shows: Enter or leaving saves it.
+                if let FieldEvent::Step(up) = *e { return field.update(cx, |f, cx| { let n = f.value().or(s.given).unwrap_or(0.); f.set_value(Some(notch(n, if up { 1. } else { -1. }, signed)), cx) }) }
                 if !matches!(e, FieldEvent::Submit | FieldEvent::Blur) || s.field.is_none() { return }
                 s.turn += 1;
                 let was = s.given.unwrap_or(v);

@@ -164,7 +164,7 @@ fn level(u: &U, w: &mut Window, cx: &mut App) -> Vec<AnyElement> {
     let turn = |id: &'static str| { let me = u.me.clone(); move |e: &ScrollEvent, _: &mut Window, cx: &mut App| if let Some(up) = wheel::notch(id, e, cx) { let to = (now + turned(e, up)).clamp(1, MAX_LEVEL); let _ = me.update(cx, |this, cx| this.turn_level(to, cx)); } };
     // It spans the levels that matter for crafting, and widens to reach another.
     let (lo, hi) = (now.min(60), now.max(88));
-    let typed = number_box("ilvl", now as f64, 44., set(u.tell.clone()), w, cx);
+    let typed = number_box("ilvl", woke_ui::steps::Steps::within(1., MAX_LEVEL as f64).keys_only().at(now as f64), 44., set(u.tell.clone()), w, cx);
     let (at, bar) = slider("ilvl-range", now as f64, Range { min: lo as f64, max: hi as f64, step: 1. }, false, set(u.tell.clone()), w, cx);
     let ticks = TICKS.iter().enumerate().map(|(k, n)| {
         let (n, from, pool) = (*n, if k > 0 { TICKS[k - 1] } else { 0 }, u.b.pool.clone());
@@ -207,7 +207,7 @@ pub fn strip(this: &CraftWindow, u: &U, w: &mut Window, cx: &mut Context<CraftWi
     let quality = (!unique && b.has_quality).then(|| {
         let (tell, wheel_tell, q) = (u.tell.clone(), u.tell.clone(), i.quality);
         div().flex().flex_none().items_center().gap(px(6.)).child(dot()).child(lab("Q"))
-            .child(div().placed("quality-box").flex().items_center().gap(px(2.)).child(number_box("quality", q as f64, 40., on(move |v: f64, _: &mut Window, _: &mut App| tell(Do::Quality((v.round() as i32).clamp(0, MAX_QUALITY)))), w, cx)).child(div().num(SM).text_color(DIM).child("%")).tooltip(tip("Quality: type it, or scroll over it"))
+            .child(div().placed("quality-box").flex().items_center().gap(px(2.)).child(number_box("quality", woke_ui::steps::Steps::within(0., MAX_QUALITY as f64).keys_only().at(q as f64), 40., on(move |v: f64, _: &mut Window, _: &mut App| tell(Do::Quality((v.round() as i32).clamp(0, MAX_QUALITY)))), w, cx)).child(div().num(SM).text_color(DIM).child("%")).tooltip(tip("Quality: type it, or scroll over it"))
                 .on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch("quality", e, cx) { let to = (q + if up { 1 } else { -1 }).clamp(0, MAX_QUALITY); if to != q { wheel_tell(Do::Quality(to)) } }))
             .children([0, 20].map(|n| chip_button(("quality-set", n as usize), q == n).child(n.to_string()).on_click(u.click(move || Do::Quality(n)))))
     });
@@ -238,7 +238,7 @@ pub fn scratch(this: &mut CraftWindow, st: &State, bases: &Bases, w: &mut Window
     div().flex().flex_col().gap(px(8.)).p(px(8.))
         .child(div().flex().flex_wrap().items_center().gap(px(4.)).body(SM).text_color(DIM).children(st.why.clone().map(|t| div().text_color(DOWN).child(t))).map(|d| match &st.hotkey { Some(k) => d.child("Hover an item in game and press").child(keys(k)).child(", or start from a base:"), None => d.child("Start from a base:") }))
         .child(strip_box().child(spot.mark()).child(lab("Item")).child(pick).child(lab("Item level"))
-            .child(div().placed("scratch-ilvl").child(number_box("scratch-level", now as f64, 48., on(move |v: f64, _: &mut Window, cx: &mut App| typed(v.round() as i32, cx)), w, cx)).on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch("scratch", e, cx) { turns(now + turned(e, up), cx) }))
+            .child(div().placed("scratch-ilvl").child(number_box("scratch-level", woke_ui::steps::Steps::within(1., 100.).keys_only().at(now as f64), 48., on(move |v: f64, _: &mut Window, cx: &mut App| typed(v.round() as i32, cx)), w, cx)).on_scroll(move |e: &ScrollEvent, _, cx| if let Some(up) = wheel::notch("scratch", e, cx) { turns(now + turned(e, up), cx) }))
             .child(div().flex().flex_none().gap(px(2.)).children(QUICK.map(|n| { let set = quick.clone(); chip_button(("quick", n as usize), n == now).child(n.to_string()).on_click(move |_, _, cx| set(n, cx)) }))).child(grow())
             .child(primary("start").child("Start").off(name.is_none()).when_some(name, |d, name| d.on_click(move |_, _, _| tell(Do::Start(name.clone(), now))))))
         .child(card).into_any_element()

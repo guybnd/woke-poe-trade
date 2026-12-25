@@ -96,3 +96,9 @@ Apply it after `zoom.patch`.
 The thirteenth is `sheer.patch`: in a part whose colours let more through than usual ("Panel opacity") a box's
 shadow stays outside the box, as with the web, and what is painted can be made fainter (`Window::faded`).
 Apply it after `bars.patch`, whose `floats` it holds as well.
+
+The fourteenth is `page.patch`: what a web page does by itself and today's app counts on. Page Up, Page Down,
+Home and End scroll the part that is meant (`scroll_keys.rs`), a text that ends in "…" is shown whole under the
+mouse unless something round it has a tooltip (`cut_off.rs`), and inside `gpui::selectable` words can be
+selected and copied (`select.rs`). A key does the first and the last only when nothing else took it.
+`crates/ui/tests/keys.rs` proves all three. Apply it after `sheer.patch`.

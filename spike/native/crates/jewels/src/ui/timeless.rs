@@ -334,7 +334,7 @@ fn want(i: usize, x: &Want, s: &Rc<Setup>, r: &Rings, u: &U, w: &mut Window, cx:
     let id = |what: &str| SharedString::from(format!("{what}-{i}"));
     let change = |f: fn(&mut Vec<Want>, usize)| { let (s, key) = (s.clone(), x.key.clone()); u.click(move || Some(s.put_one(&key, f))) };
     let (feature, of, key) = (u.feature.clone(), s.clone(), x.key.clone());
-    let worth = boxed_number(SharedString::from(format!("worth-{i}")), Some(x.weight), "", 48., on(move |v: Option<f64>, _: &mut Window, cx: &mut App| {
+    let worth = boxed_number(SharedString::from(format!("worth-{i}")), woke_ui::steps::Steps::from(0.).by(5.).at(x.weight), "", 48., on(move |v: Option<f64>, _: &mut Window, cx: &mut App| {
         // One that isn't a worth: the box shows the last again.
         match v.filter(|v| *v >= 0.) { Some(v) => feature.act(Do::Change(of.put_one(&key, move |all, i| all[i].weight = v))), None => cx.refresh_windows() }
     }), w, cx).tooltip(tip("What one passive with this stat is worth. A lower roll counts for less."));

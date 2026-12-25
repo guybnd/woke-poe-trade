@@ -97,7 +97,7 @@ impl SearchBox {
                 let text = match n { Some(n) => f2.with.replace("{n}", &woke_net::js::num(n)), None => f2.without.clone() };
                 me.update(cx, |b, cx| b.number(&text, cx));
             });
-            chip(f.value.is_some()).gap(px(6.)).placed(SharedString::from(format!("field {}", f.label))).child(f.label.clone()).child(plain_number(SharedString::from(format!("{} {}", e.id, f.label)), f.value, "any", 3.2 * f32::from(MD), set, w, cx))
+            chip(f.value.is_some()).gap(px(6.)).placed(SharedString::from(format!("field {}", f.label))).child(f.label.clone()).child(plain_number(SharedString::from(format!("{} {}", e.id, f.label)), woke_ui::steps::Steps::within(1., f64::from(f.max)).at(f.value), "any", 3.2 * f32::from(MD), set, w, cx))
         }))
     }
 

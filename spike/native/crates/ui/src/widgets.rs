@@ -2,7 +2,7 @@
 use super::places::{Placed as _, spot, word};
 use super::art::Set;
 use super::theme::*;
-use gpui::{Bounds, HitboxBehavior, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, canvas, AnyElement, AnyView, App, Context, Div, ElementId, Empty, Render, Rgba, SharedString, Stateful, StyledText, Window, div, prelude::*, px, relative};
+use gpui::{Bounds, HitboxBehavior, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, canvas, AnyElement, AnyView, App, Context, Div, ElementId, Render, Rgba, SharedString, Stateful, Window, div, prelude::*, px, relative};
 
 /// A button of a tool's window: the game's own metal plate, lit under the mouse and dark when held,
 /// as today's `.w-btn`. All are of one height, and what's next looks like any other.
@@ -92,14 +92,13 @@ pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> A
     move |_, cx| cx.new(|_| Tip(text.clone())).into()
 }
 
-/// A line that ends in "…" where it doesn't fit, and then shows whole on hover (title-tip.ts).
+/// A line that ends in "…" where it doesn't fit. As any such text it then shows whole on hover, unless what it stands in has a tooltip.
 pub fn whole(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     let text = text.into();
-    let line = StyledText::new(text.clone());
-    let drawn = line.layout().clone();
-    div().id(id).min_w_0().truncate().child(line).children(word(|| text.clone()))
-        .tooltip(move |_, cx| if drawn.text() == *text { cx.new(|_| Empty).into() } else { cx.new(|_| Tip(text.clone())).into() })
+    div().id(id).min_w_0().truncate().child(text.clone()).children(word(|| text.clone()))
 }
+/// A text that was cut off, whole.
+pub(crate) fn whole_tip(text: SharedString, _: &mut Window, cx: &mut App) -> AnyView { cx.new(|_| Tip(text)).into() }
 
 /// What the mouse does with a thing, said under its name: a small mouse with
 /// the part that does it lit, and a word (mouse-glyph.ts).

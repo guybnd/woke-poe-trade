@@ -74,7 +74,7 @@ impl Panel {
             FieldEvent::Submit => this.take_cluster(cx),
             FieldEvent::Changed => { if let Some(l) = &mut this.cluster { l.typed(cx) } cx.notify() }
             FieldEvent::Blur => { this.cluster = None; cx.notify() }
-            FieldEvent::Focus | FieldEvent::Step(_) => {}
+            FieldEvent::Focus | FieldEvent::Step(_) | FieldEvent::Rest => {}
         });
         let tab = picked_size(&self.edits, id, size);
         let sel = self.cluster_now(size).and_then(|n| types[tab as usize].iter().position(|t| t.stat_ref == n.stat_ref)).unwrap_or(0);

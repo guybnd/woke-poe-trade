@@ -1005,6 +1005,7 @@ mod tests {
     /// A name cut short shows whole on hover, one that fits shows nothing.
     #[gpui::test]
     fn a_cut_name_shows_whole(cx: &mut TestAppContext) {
+        cx.update(|cx| woke_ui::init("nowhere".as_ref(), cx));
         struct Names;
         impl Render for Names {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -1069,6 +1070,7 @@ mod tests {
     }
     #[gpui::test]
     fn a_long_line_of_the_shelf_shows_whole(cx: &mut TestAppContext) {
+        cx.update(|cx| woke_ui::init("nowhere".as_ref(), cx));
         const LONG: &str = "Buyer_two wants Headhunter Leather Belt of the very long name that no line of the shelf has room for, 5 chaos";
         for (game, zoom) in [Game::Poe1, Game::Poe2].into_iter().flat_map(|g| [0.75, 1., 1.33].map(|z| (g, z))) {
             let mut book = Book::of(game).default.clone();

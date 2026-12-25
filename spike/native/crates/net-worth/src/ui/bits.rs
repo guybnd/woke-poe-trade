@@ -182,7 +182,7 @@ pub struct Priced { pub id: SharedString, pub key: String, pub chaos: Option<f64
 impl NetWorthWindow {
     pub(super) fn edit(&mut self, p: Priced, w: &mut Window, cx: &mut Context<Self>) {
         let was = self.typed(p.chaos, p.div);
-        let field = cx.new(|cx| { let mut f = Field::number("", w, cx); f.set(was.clone(), cx); f.select_all_text(cx); f });
+        let field = cx.new(|cx| { let mut f = Field::number("", w, cx).steps(woke_ui::steps::Steps::price()); f.set(was.clone(), cx); f.select_all_text(cx); f });
         w.focus(&field.focus_handle(cx), cx);
         let heard = cx.subscribe_in(&field, w, |v, f, e: &FieldEvent, _, cx| match e {
             FieldEvent::Submit => v.edited(true, cx),
