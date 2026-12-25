@@ -146,7 +146,11 @@ fn game_of(p: &Played) -> Game { if p.poe2() { Game::Poe2 } else { Game::Poe1 } 
 fn files_of(g: Game) -> woke_settings::Game { if g == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 } }
 /// A file of this game's, whatever is played by the time it's written.
 fn save(cx: &mut Cx<Trades>, game: Game, op: &'static str, args: Value, failed: impl FnOnce(String, &mut Desk) + Send + 'static) {
-    cx.ask_later_in(files_of(game), Lane::Files, op, args, move |said, f, cx| if let (Err(e), Some(t)) = (said, &mut f.tables[game as usize]) { failed(e, &mut t.desk); cx.changed() });
+    cx.ask_later_in(files_of(game), Lane::Files, op, args, move |said, f, cx| match said {
+        // Sessions sums them up, on today's page.
+        Ok(_) => if op.starts_with("trades-") { cx.tell_page("trades-changed", Value::Null) },
+        Err(e) => if let Some(t) = &mut f.tables[game as usize] { failed(e, &mut t.desk); cx.changed() },
+    });
 }
 impl Hands for Here<'_, '_> {
     fn now(&self) -> i64 { self.cx.now() }

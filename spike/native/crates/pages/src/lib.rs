@@ -152,7 +152,7 @@ pub enum Said {
     /// A window the app draws itself, asked for on the page.
     OpenNative { kind: String, id: Option<i64> },
     /// What's new's Show me on such a window: the tab and the spot to show, if the line has them.
-    ShowMe { kind: String, id: Option<i64>, tab: String, spot: String },
+    ShowMe { kind: String, id: Option<i64>, tab: String, spot: String, /** One of the things saved in it, picked in Ctrl + Space. */ saved: Option<String> },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
     FilterKey(String),
     /// Ctrl+Space's row for a hotkey of a tool that is all the app's, by the key's own name.
@@ -365,7 +365,7 @@ impl Pages {
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
         if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
         if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
-        if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), id: v["id"].as_i64(), tab: v["tab"].as_str().unwrap_or("").into(), spot: v["spot"].as_str().unwrap_or("").into() } }
+        if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), id: v["id"].as_i64(), tab: v["tab"].as_str().unwrap_or("").into(), spot: v["spot"].as_str().unwrap_or("").into(), saved: v["saved"].as_str().map(Into::into) } }
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
         if let Some(target) = v["toolKey"].as_str() { return Said::ToolKey(target.into()) }
         if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
