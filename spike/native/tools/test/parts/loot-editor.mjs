@@ -498,6 +498,9 @@ export default [
       const ask = async q => {
         const out = {}
         for (const name of ITEMS) { await openSearch(q, name); await q.wait(() => taken(q, name), 6000, 200); await sleep(2300); await q.key('Back'); await q.act(`type ${name.at(-1)}`); await sleep(900); out[name] = await taken(q, name); await q.key('Escape') }
+        // The editor's key comes next, and only the game in front has it heard.
+        await q.wait(() => q.front(), 3000)
+        await sleep(300)
         return out
       }
       const own = async () => {
