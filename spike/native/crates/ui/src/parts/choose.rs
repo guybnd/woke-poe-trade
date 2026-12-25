@@ -28,12 +28,12 @@ pub fn choose<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: 
     })
 }
 /// Buttons side by side, one lit (WSegmented). Each: value, words, icon, colour when lit.
-pub fn segmented<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: &[(T, &'static str, Option<char>, Rgba)], set: On<T>) -> Stateful<Div> {
+pub fn segmented<T: Copy + PartialEq + 'static, S: Clone + Into<SharedString>>(id: impl Into<ElementId>, now: T, all: &[(T, S, Option<char>, Rgba)], set: On<T>) -> Stateful<Div> {
     div().placed(id).flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.iter().enumerate().map(|(i, (v, label, sign, ink))| {
         let (lit, set, v) = (*v == now, set.clone(), *v);
         div().placed(i).flex().flex_1().items_center().justify_center().gap(px(5.)).px(px(10.)).h(crate::look::tall(22.)).label(SM).whitespace_nowrap().cursor_pointer().reach()
             .when(i > 0, |d| d.border_l_1().border_color(LINE)).when(lit, |d| d.bg(ACCENT_SOFT).text_color(*ink)).when(!lit, |d| d.text_color(DIM).hover(|s| s.text_color(FG)))
-            .children(sign.map(|s| icon(s, XS))).child(*label).on_click(move |_, w, cx| if !lit { set(v, w, cx) })
+            .children(sign.map(|s| icon(s, XS))).child(Into::<SharedString>::into(label.clone())).on_click(move |_, w, cx| if !lit { set(v, w, cx) })
     }))
 }
 
@@ -91,23 +91,34 @@ fn suggestions<N: std::ops::Deref<Target = str>>(popups: &Entity<Popups>, field:
 struct Boxed { field: Entity<Field>, _heard: Subscription }
 /// A box with a number in it; Enter or leaving it hands over what was typed.
 pub fn number_box(id: impl Into<SharedString>, v: f64, width: f32, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement {
-    let id: SharedString = id.into();
-    let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, |_, _| None::<(f64, On<f64>)>);
+    boxed(id.into(), Some(v), "", "", width, false, on(move |n: Option<f64>, w: &mut Window, cx: &mut App| if let Some(n) = n { set(n, w, cx) }), window, cx)
+}
+/// The same for a number there needn't be: empty it shows `none`, and emptied it hands over None. `unit` stands behind it.
+pub fn number_or_none(id: impl Into<SharedString>, v: Option<f64>, none: &'static str, unit: &'static str, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+    boxed(id.into(), v, none, unit, width, true, set, window, cx)
+}
+#[allow(clippy::too_many_arguments)]
+fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static str, width: f32, can_be_none: bool, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+    let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, |_, _| None::<(Option<f64>, On<Option<f64>>)>);
     calls.update(cx, |c, _| *c = Some((v, set)));
-    let state = window.use_keyed_state(id, cx, move |window, cx| {
-        let field = cx.new(|cx| { let mut f = Field::number("", window, cx); f.set_value(Some(v), cx); f });
+    let state = window.use_keyed_state(id.clone(), cx, move |window, cx| {
+        let field = cx.new(|cx| { let mut f = Field::number(none, window, cx); f.set_value(v, cx); f });
         let heard = cx.subscribe_in(&field, window, move |_: &mut Boxed, field, e: &FieldEvent, window, cx| {
             if !matches!(e, FieldEvent::Submit | FieldEvent::Blur) { return }
             let (field, calls) = (field.clone(), calls.clone());
             window.defer(cx, move |w, cx| {
                 let Some((was, set)) = calls.read(cx).clone() else { return };
-                match field.read(cx).value() { Some(n) if n != was => set(n, w, cx), Some(_) => {} None => field.update(cx, |f, cx| f.set_value(Some(was), cx)) }
+                let (now, blank) = { let f = field.read(cx); (f.value(), f.text().trim().is_empty()) };
+                if now == was { return }
+                if now.is_some() || (can_be_none && blank) { set(now, w, cx) } else { field.update(cx, |f, cx| f.set_value(was, cx)) }
             });
         });
         Boxed { field, _heard: heard }
     });
     let field = state.read(cx).field.clone();
     let focused = field.read(cx).is_focused(window);
-    if !focused && field.read(cx).value() != Some(v) { field.update(cx, |f, cx| f.set_value(Some(v), cx)) }
-    well(focused).flex().flex_none().items_center().w(px(width)).h(crate::look::tall(22.)).px(px(5.)).child(div().flex_1().min_w_0().child(field)).into_any_element()
+    if !focused && field.read(cx).value() != v { field.update(cx, |f, cx| f.set_value(v, cx)) }
+    let at = can_be_none.then(|| crate::places::spot(move || id.clone())).flatten();
+    well(focused).relative().flex().flex_none().items_center().w(px(width)).h(crate::look::tall(22.)).px(px(5.)).children(at).child(div().flex_1().min_w_0().child(field))
+        .when(!unit.is_empty(), |d| d.child(div().flex_none().num(XS).text_color(FAINT).child(unit))).into_any_element()
 }

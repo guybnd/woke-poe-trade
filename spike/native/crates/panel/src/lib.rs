@@ -34,6 +34,7 @@ mod map_strip;
 mod cluster;
 mod magic_menu;
 mod maps;
+pub use maps::{mod_tip, rating_box};
 mod menu;
 mod name_facts;
 mod nightmare_strip;
