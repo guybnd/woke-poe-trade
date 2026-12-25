@@ -4,10 +4,14 @@
 pub mod alerts;
 pub mod browse;
 pub mod feature;
+pub mod flip_tool;
+mod flip_weights;
+pub mod flips;
 pub mod map;
 pub mod moves;
 pub mod pages;
 pub mod recorder;
 
 pub use feature::{Do, KIND, Market, Shown, Tab};
+pub use flip_tool::Flips;
 pub use recorder::Recorder;

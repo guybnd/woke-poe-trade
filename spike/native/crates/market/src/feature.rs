@@ -4,7 +4,7 @@
 use crate::alerts::{self, Side, Watched};
 use crate::browse::{self, Extras, Group, Known, Price, Range, Series, Sort};
 use crate::map::{self, Sizes, Tile, View, What};
-use crate::moves::{self, Corrupted, Day, Line, Measure, Mover, Period, Snapshot, Then};
+use crate::moves::{self, Corrupted, Day, Line, Measure, Mover, Period, Then};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -323,9 +323,7 @@ impl Market {
         let of: For = (self.league.clone(), 0., Id::default());
         if self.league.is_empty() || !self.last.wants(&of) { return }
         cx.ask_later(Lane::Files, "market-latest", json!({ "league": self.league(), "count": 1 }), move |said, me, cx| {
-            let snap = said.ok().and_then(|t| serde_json::from_str::<Vec<Snapshot>>(&t).ok()).and_then(|l| l.into_iter().next());
-            let poe2 = me.poe2;
-            let got = snap.map(|s| Now { list: Arc::new(List::new(once(s.items), poe2)), at: s.ts, live: false });
+            let got = said.ok().and_then(|t| crate::pages::last_saved(&t, me.poe2)).map(|(at, list)| Now { list: Arc::new(list), at, live: false });
             if !me.last.answer(&of, None) || me.now.is_some() { return }
             if let Some(now) = got { me.take(now); me.again(cx) }
         });
@@ -483,11 +481,6 @@ impl Market {
     }
     /// Of the period picked, not one that was before.
     fn compared(&self) -> Option<&Arc<Then>> { self.then.got.as_ref().filter(|t| t.0 == self.picks.period).map(|t| &t.1) }
-}
-/// Snapshots of before December 2026 have some rows twice.
-fn once(items: Vec<woke_net::prices::list::Item>) -> Vec<woke_net::prices::list::Item> {
-    let mut seen = HashSet::new();
-    items.into_iter().filter(|i| seen.insert((i.kind.clone(), i.name.clone(), i.variant.clone()))).collect()
 }
 
 impl Feature for Market {
