@@ -224,11 +224,12 @@ impl GemView {
         if !given { sections.push((vec![], vec![mid(text(&words, DIMMED))])) }
 
         // The app's pictures are named after the gem.
-        let slug = tip.name.split(|ch: char| !ch.is_ascii_alphanumeric()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
+        let called = item["shown"].as_str().unwrap_or(&tip.name);
+        let slug = called.split(|ch: char| !ch.is_ascii_alphanumeric()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
         let picture = |dir: &str| Some(format!("{dir}/{slug}.webp")).filter(|p| art::image(p).is_some());
         let left: Vec<Rc<Rich>> = left;
         let icon = picture("poe2-skill-icons");
-        let name = Rc::new(lay(&[span(tip.name.as_str(), NAME_FACE, c(0x84c5bf))], NAME_FACE, most, true, window));
+        let name = Rc::new(lay(&[span(called, NAME_FACE, c(0x84c5bf))], NAME_FACE, most, true, window));
         let head = name.w + 42. + if icon.is_some() { 68. } else { 0. };
         let inner = left.iter().chain(sections.iter().flat_map(|s| &s.1)).map(|r| r.w + 28.).fold(head, f32::max);
         Some(GemView {

@@ -50,7 +50,9 @@ impl Granted {
     pub(super) fn span(&self, face: Face, color: Rgba) -> Span { Span { under: Some(Hsla::from(Rgba { a: 0.7, ..color })), say: Some(Arc::new(Say::Skill(self.clone()))), ..span(self.name.as_str(), face, color) } }
 }
 /// The skill of a line, where there is something to say of it. Nothing until the gems' files are read.
-pub fn granted(line: &str, poe2: bool) -> Option<Granted> {
+pub fn granted(line: &str, poe2: bool) -> Option<Granted> { granted_on(line, &[], poe2) }
+/// The same on an item with these lines: Byrnabas's Storm Caster is a cold or a lightning one, by its other mods. Nothing where they don't tell.
+pub(super) fn granted_on(line: &str, item: &[String], poe2: bool) -> Option<Granted> {
     let Gives { level, rest, supports } = gives(line)?;
     let triggered = line.contains("rigger");
     let words: Vec<&str> = rest.split(' ').collect();
@@ -60,6 +62,15 @@ pub fn granted(line: &str, poe2: bool) -> Option<Granted> {
         let support = format!("{name} Support");
         let of = supports.then_some(support).into_iter().chain([name.clone()]).find(|t| named::knows(t, supports, poe2))?;
         Some(Granted { name, of, level, triggered, poe2 })
+    }).and_then(|g| {
+        let other = format!("{} (Lightning)", g.of);
+        if !poe2 || !named::knows(&other, false, true) { return Some(g) }
+        let has = |what: [&str; 2]| item.iter().any(|l| what.iter().any(|w| l.contains(w)));
+        match (has(["Cold Resistance", "Cannot be Chilled"]), has(["Lightning Resistance", "Cannot be Shocked"])) {
+            (true, false) => Some(g),
+            (false, true) => Some(Granted { of: other, ..g }),
+            _ => None,
+        }
     })
 }
 /// Its line of an item, whose skills' texts aren't read yet.
@@ -71,7 +82,7 @@ pub(super) fn waits(item: &Value, poe2: bool) -> bool {
 pub(super) fn skill_view(g: &Granted, window: &mut Window, cx: &mut App) -> Option<AnyView> {
     if g.poe2 {
         let level = g.level.map(|l| json!([{ "name": "Level", "values": [[l.1.to_string(), 0]] }]));
-        cx.new_opt(gem::GemView::read(&json!({ "frameType": 4, "typeLine": g.of, "properties": level, "given": true, "triggered": g.triggered }), window))
+        cx.new_opt(gem::GemView::read(&json!({ "frameType": 4, "typeLine": g.of, "shown": g.name, "properties": level, "given": true, "triggered": g.triggered }), window))
     } else { named::skill_by_name(g, window, cx) }
 }
 trait NewOpt { fn new_opt<V: Render>(&mut self, v: Option<V>) -> Option<AnyView>; }
@@ -235,6 +246,11 @@ mod tests {
         assert_eq!(granted("Trigger Curtain Call when your Marks Activate", true).unwrap().of, "Curtain Call");
         assert!(granted("Grants 44 Life per Enemy Hit", false).is_none());
         // A support has this name too.
+        // One name for two skills: the belt's other mods tell which.
+        let storm = |other: &str| granted_on("Grants Skill: Level 12 Storm Caster", &[other.into()], true).map(|g| g.of);
+        assert_eq!(storm("Cannot be Chilled").as_deref(), Some("Storm Caster"));
+        assert_eq!(storm("+34% to Lightning Resistance").as_deref(), Some("Storm Caster (Lightning)"));
+        assert_eq!(storm("+50 to maximum Mana"), None);
         assert_eq!(granted("Grants Skill: Level (1-20) Unleash", true).map(|g| g.level), Some(Some((1, 20))));
     }
 }

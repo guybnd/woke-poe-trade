@@ -236,7 +236,7 @@ impl ItemTip {
         if let Some(level) = tip.item_level.filter(|l| *l != 0.) { lines(vec![one("Item Level: ", &level.to_string())], &mut blocks) }
         lines(tip.granted_skills.iter().map(|g| {
             let color = place.shade(&format!("{GRANTS}{g}")).unwrap_or(look.value);
-            line([vec![span(GRANTS, LINE_FACE, look.label)], kw.line(g, LINE_FACE, color, granted(&format!("{GRANTS}{g}"), poe2).as_ref())].concat())
+            line([vec![span(GRANTS, LINE_FACE, look.label)], kw.line(g, LINE_FACE, color, here::granted_on(&format!("{GRANTS}{g}"), &worded, poe2).as_ref())].concat())
         }).collect(), &mut blocks);
 
         let spots = clusters(item);
