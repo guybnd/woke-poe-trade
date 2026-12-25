@@ -263,21 +263,29 @@ const window = {
         await c.quiet()
       }
       const top = () => String(lines()[0])
-      // Letters large enough that the list is longer than the screen, however high that is.
-      for (let size = Math.round([16, 20][ctx.game - 1] * Math.max(1, ctx.screen.h / 1080)); ; size += 6) {
+      // Letters large enough that the list is longer than the screen, however high that is, up to the largest the app takes; then more listings.
+      const LARGEST = 32
+      for (let size = Math.min(LARGEST, Math.round([16, 20][ctx.game - 1] * Math.max(1, ctx.screen.h / 1080))); ; size = Math.min(LARGEST, size + 6)) {
         c = await ctx.again({ before: kept => edit(kept, all => { was ??= all.fontSize ?? 16; all.fontSize = size }) })
         p = c.player
         await c.window(c.of('rare'))
         if (p.place(O, 'search')) await p.tap(O, 'search')
         if (!await p.at(O, 'count', 8000)) throw new NotReached('no list came')
         await c.quiet()
-        for (let n = 0; n < 12 && lines().length < 3; n++) await wheel(-120)
-        const at = top()
-        await wheel(-120)
-        const moved = lines().length > 2 && top() !== at
-        await wheel(120)
-        if (moved) break
-        if (size > 44) throw new NotReached(`the wheel moves no line with letters of ${size}: ${lines().length} fit`)
+        const moves = async () => {
+          for (let n = 0; n < 12 && lines().length < 3; n++) await wheel(-120)
+          const at = top()
+          await wheel(-120)
+          const moved = lines().length > 2 && top() !== at
+          await wheel(120)
+          return moved
+        }
+        if (await moves()) break
+        if (size < LARGEST) continue
+        const had = lines().length
+        if (p.place(O, 'load-more')) { await p.tap(O, 'load-more'); await p.wait(() => lines().length > had, 5000); await c.quiet() }
+        if (await moves()) break
+        throw new NotReached(`the wheel moves no line with letters of ${size}: ${lines().length} fit`)
       }
       /** The seller a line is of: its own word is as wide as the line. */
       const seller = box => p.places(O, 'words').find(a => a[1].every((v, i) => Math.abs(v - box[i]) < 3))?.[0]
@@ -560,7 +568,8 @@ const window = {
       await c.tells("poe.ninja's price", 'ninja-mark', /poe\.ninja[^]*Click for the chart/)
       await p.keep('card')
       await p.tap(O, 'ninja-mark')
-      finds.check('a click on it opens the graph', await p.at(O, 'price-chart'))
+      // poe.ninja has no history of PoE 2's uniques: its graph opens and says so, with the link to the site.
+      finds.check('a click on it opens the graph', await p.at(O, ctx.game === 1 ? 'price-chart' : 'chart-link'))
       await c.quiet()
       await p.keep('chart')
     }),
