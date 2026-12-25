@@ -50,9 +50,10 @@ const POE1: &[Kind] = &[
 const LAST: i32 = 1000;
 const POE2: &[Kind] = &[
     k(-20, "calc", sums::calc), k(-10, "currency", sums::currency),
-    k(10, "items", |w, typed, ask| items(w, typed, &ask.cx)), k(30, "uncut-gems", poe2::uncut::look_up), k(30, "web", small::web), k(40, "answers", times::poe2),
+    k(10, "items", |w, typed, ask| items(w, typed, &ask.cx)), k(20, "mod-tiers", poe2::mod_tiers::look_up), k(30, "uncut-gems", poe2::uncut::look_up), k(30, "web", small::web), k(40, "answers", times::poe2),
+    k(40, "omens", poe2::omens::look_up), k(42, "essences", poe2::essences::look_up), k(44, "corruption", poe2::corruption::look_up), k(45, "socketables", poe2::socketables::look_up),
     k(55, "unique-lists", uniques::look_up), k(56, "gear-lists", gear::look_up), k(57, "skill-lists", skills::look_up),
-    k(58, "trade-words", trade::words), k(59, "affix-names", trade::affixes),
+    k(58, "trade-words", trade::words), k(59, "affix-names", trade::affixes), k(59, "charms", poe2::charms::look_up), k(60, "trials", poe2::trials::look_up), k(60, "unid", poe2::unid::look_up),
     k(61, "quality", quality::look_up), k(62, "regex-words", stash::look_up), k(63, "price-1", sums::others), k(63, "price-2", worth::history), k(63, "price-3", worth::compare),
     k(65, "instill", passives::anoints), k(65, "keywords", keywords::look_up), k(70, "quest-items", quest::look_up), k(70, "tree", passives::look_up), k(75, "megalo", jewels::searcher), k(76, "mageblood", jewels::mageblood),
     k(LAST + 10, "keys", small::keys),

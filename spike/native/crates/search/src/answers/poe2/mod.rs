@@ -9,8 +9,16 @@ use woke_net::related::locale_cmp;
 use woke_net::related::tips::Poe2Unique;
 use woke_search_rows::Row;
 
+pub mod charms;
+pub mod corruption;
+pub mod essences;
 pub mod gem_levels;
 pub mod items;
+pub mod mod_tiers;
+pub mod omens;
+pub mod socketables;
+pub mod trials;
+pub mod unid;
 pub mod uncut;
 
 /// What the game and its wiki say of an item.
