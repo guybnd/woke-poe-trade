@@ -364,6 +364,8 @@ pub struct Overlay {
     pub(crate) filter: Option<Entity<Filter>>,
     /// What the last switch of the strictness can go back to, and what the filter knows of the game and the build.
     undo: Option<Back>,
+    /// The Undo of the last note that a tool's window left behind, and its number.
+    left: (u64, Option<woke_ui::parts::On<()>>),
     /// Letters typed beside every box, until search has the keyboard.
     typed: crate::typed::Typed,
     ties: loot_ties::Ties,
@@ -2320,6 +2322,7 @@ pub fn run(args: &[String]) {
                 layers: Default::default(), sites_at: vec![],
                 loot: None,
                 undo: None,
+                left: (0, None),
                 typed: Default::default(),
                 ties: Default::default(),
                 loot_up: None,

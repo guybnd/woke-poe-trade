@@ -137,6 +137,7 @@ impl Body for TradesWindow {
   "hide" for one that is alone even while it's open.
 - **`cx.emit(Say::..)`** closes it (`Away`: for a page in the browser or another tool, so the overlay stays), makes it small, gives the game the keyboard,
   or puts a note at its foot; with an Undo that Ctrl + Z does too.
+- A note (`Say::Note`) goes on over the game, with its Undo, when its window is shut or the overlay goes: its Undo must work with the window gone.
 - The frame is not yours: title, crest, buttons, double-click, right-click menu
   (a row with a menu of its own stops the event), moving, eight edges, the
   anchor, which window is in front, fade, zoom, Tab, "/".

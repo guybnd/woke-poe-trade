@@ -28,7 +28,7 @@ impl Place {
 }
 /// Whose Undo it is, when the app has it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Own { Scan, Strictness, /** A window of ours that was closed: its number in the settings, and its tool. */ Window(i64, &'static str) }
+pub enum Own { Scan, Strictness, /** A window of ours that was closed: its number in the settings, and its tool. */ Window(i64, &'static str), /** What a tool's window said before it went, by the app's number for it. */ Said(u64) }
 pub enum Back { Icons(Undo, Option<Value>), Module(String), /** The page's own, by its number. */ Page(u64), /** A tool's: what it hears of, as of a click. */ Tool(Id, String, String), /** Of what a line of an item's menu did, by its number. */ Menu(u32), App(Own) }
 
 pub struct Note {
@@ -78,6 +78,14 @@ impl Core {
     }
     fn put_note(&mut self, text: String, ms: f64, place: Place, back: Option<Back>, clicks: bool) {
         self.notes.put(Note { n: 0, text, place, clicks: clicks && back.is_some(), back, until: self.world.now + ms, since: Instant::now(), click_only: false, page: None, there: false });
+    }
+    /// One that a tool's window had up when it went. It keeps its age, so it takes no newer one's place. False: it isn't shown.
+    pub fn say_left(&mut self, text: String, ms: f64, since: Instant, own: Option<Own>) -> bool {
+        if self.notes.shown().any(|n| n.place == Place::Foot && n.since > since) { return false }
+        self.put_note(text, ms, Place::Foot, own.map(Back::App), false);
+        if let Some(n) = self.notes.all.last_mut() { n.since = since }
+        self.look_again();
+        true
     }
     /// The one the app put beside the others is over.
     pub fn end_beside(&mut self) { self.notes.all.retain(|n| n.place != Place::Beside); self.look_again() }
