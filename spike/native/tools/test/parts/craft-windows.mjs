@@ -20,7 +20,8 @@ const win = p => p.place(O, CRAFT)
 const within = (p, name) => { const w = win(p); return w && p.inside(O, w, name) }
 /** The item's words: its name, its base and its mods. */
 const says = p => { const c = within(p, 'card'); return c ? wordsIn(p, c) : [] }
-const mods = p => { const c = within(p, 'card'); return c ? inBox(p, c).filter(a => /^mod-\d+$/.test(a[0])).map(a => wordsIn(p, a[1]).join(' / ')) : [] }
+/** The mods it has. One the last step took off stands there struck through, without words of its own. */
+const mods = p => { const c = within(p, 'card'); return c ? inBox(p, c).filter(a => /^mod-\d+$/.test(a[0])).map(a => wordsIn(p, a[1]).join(' / ')).filter(Boolean) : [] }
 /** Every step so far, and the one you're at. */
 const steps = p => (win(p) ? inBox(p, win(p)).filter(a => /^step-\d+$/.test(a[0])).length : 0)
 const now = p => (win(p) ? inBox(p, win(p)).find(a => /^step-\d+$/.test(a[0]) && p.inside(O, a[1], 'step-now'))?.[0] ?? null : null)
