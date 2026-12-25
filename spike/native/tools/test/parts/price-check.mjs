@@ -1172,7 +1172,7 @@ const tools = {
     of('uniques-by-name/search', 60, "A unique picked in Ctrl + Space is checked, without an item copied.", null, async (c, finds, ctx) => {
       const { p } = ctx, name = ctx.game === 1 ? 'Headhunter' : 'Andvarius'
       await openSearch(p, name.toLowerCase())
-      if (!finds.check('it finds the unique', await p.wait(() => searchRow(p, name) && searchNames(p).includes('check'), 8000), searchSays(p).slice(0, 300))) return
+      if (!finds.check('it finds the unique', await p.wait(() => searchRow(p, name), 8000), searchSays(p).slice(0, 300))) return
       await p.keep('search')
       c.mark()
       const on = await pressIn(p, 'check')

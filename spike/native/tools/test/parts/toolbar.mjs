@@ -31,8 +31,8 @@ const all = (p, name, box = null, kind = 'areas') => p.places('overlay', kind).f
 const at = (p, name, box, kind) => all(p, name, box, kind)[0]?.[1] ?? null
 const icons = p => p.places('dock').flatMap(a => (a[0].startsWith('icon ') ? [a[0].slice(5)] : []))
 const icon = (p, id) => p.place('dock', `icon ${id}`)
-/** The words of a card the page draws, from left to right. */
-const words = (p, box) => p.places('dock', 'words').filter(a => meet(a[1], box))
+/** The words of a card: the page's cards tell them in `dock where`, the app's own in `overlay where`. */
+const words = (p, box) => [...p.places('dock', 'words'), ...p.places('overlay', 'words')].filter(a => meet(a[1], box))
 /** The items on the Boss runs card, `[name, place]`, from the top. */
 const drops = (p, card) => all(p, /^here-/, card).map(a => [a[0].slice(5), a[1]]).filter(a => a[0][0] !== a[0][0].toLowerCase()).sort((a, b) => a[1][1] - b[1][1])
 const names = p => [...new Set(p.places('overlay').map(a => a[0]))].slice(0, 60).join(', ')
@@ -458,7 +458,7 @@ async function chart (p, finds) {
   await sleep(500)
   const [x, y, w, h] = spark(), to = share => p.act(`move ${Math.round(x + w * share)} ${Math.round(y + h / 2)}`)
   /** What is said of the read under the mouse. */
-  const said = () => p.places('dock', 'words').find(a => a[0].startsWith('reading '))?.[0]
+  const said = () => [...p.places('dock', 'words'), ...p.places('overlay', 'words')].find(a => a[0].startsWith('reading '))?.[0]
   const point = not => p.wait(() => said() !== not && said(), 3000)
   await to(0.05)
   const first = await point()
@@ -559,6 +559,8 @@ const bar = [
       await p.keep(next[0])
       finds.check(`${next[0].slice(5)}: Show me opens something`, up, p.tools().join(', '))
       await p.tidy()
+      // Left open at this place, the next line that goes there would show nothing new.
+      if (at(p, 'loot-filter')) { await p.overlay(true); await p.key('Ctrl+W'); await p.gone('overlay', 'loot-filter') }
       if (!icon(p, 'whats-new')) break
     }
     if (!done.size) throw new NotReached(`no line has a Show me: ${names(p)}`)

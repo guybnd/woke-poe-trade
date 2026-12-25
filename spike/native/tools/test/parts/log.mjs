@@ -51,7 +51,7 @@ async function card (p, of) {
   if (!await p.wait(() => p.place('dock', name), 3000)) throw new Error(`${name} didn't open under the mouse`)
   await sleep(400)
 }
-const wordsOf = (p, of) => { const at = p.place('dock', ICON[of].replace('icon', 'card')); return at ? p.places('dock', 'words').filter(a => { const c = cross(a[1], at); return c[2] > 0 && c[3] > 0 }) : [] }
+const wordsOf = (p, of) => { const at = p.place('dock', ICON[of].replace('icon', 'card')); return at ? [...p.places('dock', 'words'), ...p.places('overlay', 'words')].filter(a => { const c = cross(a[1], at); return c[2] > 0 && c[3] > 0 }) : [] }
 const text = (p, of) => (of === 'trades' ? wordsIn(p, cardOf(p)).join(' ') : wordsOf(p, of).map(a => a[0]).join(' '))
 
 /** The next step of an offer on the card. */
