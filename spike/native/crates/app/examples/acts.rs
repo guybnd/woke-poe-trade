@@ -1662,9 +1662,82 @@ fn toolkit(t: &mut Try) {
     }
 }
 
+/// A player quicker than the overlay: each press goes down `every` ms after the last one, and up halfway to the next.
+fn press_fast(list: &[&[VIRTUAL_KEY]], every: u64) {
+    let from = Instant::now();
+    // To the ms: a sleep alone may take a tick of Windows' clock.
+    let until = |ms: u64| while from.elapsed() < Duration::from_millis(ms) { std::hint::spin_loop() };
+    for (n, press) in list.iter().enumerate() {
+        until(n as u64 * every);
+        keys(&press.iter().map(|k| (*k, true)).collect::<Vec<_>>());
+        until(n as u64 * every + every / 2);
+        keys(&press.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
+    }
+}
+/// Escape and the overlay's own key, 20 to 80 ms from one press to the next: each counts, and one held counts once.
+fn fast_keys(t: &mut Try, item: &std::path::Path) {
+    const OWN: &[VIRTUAL_KEY] = &[VK_SHIFT, VK_SPACE];
+    const ESC: &[VIRTUAL_KEY] = &[VK_ESCAPE];
+    // Both kinds of end: a lost press leaves the other one.
+    const ALL: [(&str, bool, &[&[VIRTUAL_KEY]], bool); 5] = [
+        ("Escape, the overlay's key, Escape", true, &[ESC, OWN, ESC], false),
+        ("Escape, the overlay's key", true, &[ESC, OWN], true),
+        ("the overlay's key four times", false, &[OWN, OWN, OWN, OWN], false),
+        ("the overlay's key three times", false, &[OWN, OWN, OWN], true),
+        ("the overlay's key, Escape", false, &[OWN, ESC], false),
+    ];
+    // What opens by a key and goes elsewhere to come up again: see `Try::stuck_but`.
+    let normal = BTreeSet::from([VK_SHIFT.0, VK_ESCAPE.0]);
+    ITEM.lock().unwrap().clear();
+    for every in [20, 40, 80] {
+        for (what, opened, list, ends_open) in ALL {
+            let (mut fine, mut saw) = (0, vec![]);
+            const ROUNDS: usize = 2;
+            for _ in 0..ROUNDS {
+                t.fresh();
+                if opened {
+                    combo(OWN);
+                    let from = Instant::now();
+                    while !t.ours() && from.elapsed() < Duration::from_millis(2000) { wait(10) }
+                    wait(300);
+                }
+                let began = t.ours() == opened;
+                got();
+                said();
+                press_fast(list, every);
+                wait(500);
+                let (s, g) = (said(), got());
+                let (open, front) = (is_open(t), who());
+                let right = began && open == ends_open && if ends_open { t.ours() } else { t.playing() && !overlay_shows(t.pid) };
+                if right { fine += 1 } else {
+                    let told: Vec<&String> = s.iter().filter(|l| ["hotkey ", "overlay", "focus "].iter().any(|w| l.contains(w)) && !l.starts_with("overlay where")).collect();
+                    saw.push(format!("began right: {began}, open: {open}, in front {front}, game {g:?}, the app {told:?}"));
+                }
+                if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
+            }
+            t.say(&format!("{every} ms from press to press, {what}: it ends {}", if ends_open { "open, with the keyboard" } else { "shut, with the game in front" }), fine == ROUNDS, format!("{fine} of {ROUNDS}; {}", saw.join("; ")));
+        }
+        t.stuck_but(&format!("presses {every} ms from each other"), &normal);
+    }
+    // Held for longer than Windows waits with its repeats.
+    t.fresh();
+    keys(&[(VK_SHIFT, true), (VK_SPACE, true)]);
+    wait(500);
+    let mut seen = vec![t.ours()];
+    for _ in 0..20 { keys(&[(VK_SPACE, true)]); wait(33); seen.push(t.ours()) }
+    keys(&[(VK_SPACE, false), (VK_SHIFT, false)]);
+    wait(400);
+    let open = is_open(t);
+    t.say("the overlay's key held for a second opens it, once", seen.iter().all(|s| *s) && t.ours() && open, format!("ours in front at each repeat {seen:?}, then {}", who()));
+    if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
+    t.stuck_but("the overlay's key held", &normal);
+    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+    works_again(t, "after all that");
+}
+
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 19] = [
+const PARTS: [(&str, Part); 20] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -1680,6 +1753,7 @@ const PARTS: [(&str, Part); 19] = [
     ("hung-item", |t, _, files| hung_item(t, &files[0])),
     ("hung-play", |t, other, files| hung_play(t, other, &files[0])),
     ("hung-game", |t, other, files| hung_others(t, other, &files[0])),
+    ("fast-keys", |t, _, files| fast_keys(t, &files[0])),
     ("same-name", |t, _, _| same_name(t)),
     ("other-program", |t, other, files| went_elsewhere(t, other, &files[0])),
     ("hide-and-back", |t, _, files| back(t, &files[0])),
