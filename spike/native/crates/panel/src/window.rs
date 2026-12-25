@@ -42,13 +42,14 @@ impl Panel {
     fn note_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let words = self.note.clone()?;
         Some(div().relative().children(woke_ui::places::word(|| format!("note {words}"))).flex().items_center().gap(px(12.)).child(words).children(self.undo.as_ref().map(|_| {
-            woke_ui::widgets::button("note-undo").occlude().child("Undo").on_click(cx.listener(|this, _, _, cx| this.undo_note(cx)))
+            woke_ui::widgets::bevel("note-undo").occlude().child("Undo").on_click(cx.listener(|this, _, _, cx| this.undo_note(cx)))
         })).into_any_element())
     }
 }
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.tour_turn();
+        woke_ui::look::draws(self.data.is_poe2());
         // Each on its own: a fault in one leaves the others.
         let head = cx.part(self, window, |t, w, cx| t.header(w, cx));
         let mods = cx.part(self, window, |t, w, cx| t.mods(w, cx));

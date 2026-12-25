@@ -239,12 +239,12 @@ impl MapModsWindow {
         let row = div().flex().w_full().items_center().gap(px(8.)).num(XS).text_color(DIM).child("Sort").child(sort.tooltip(tip("Order the list by what each mod adds to a map")));
         let row = row.when(b.bonuses.is_none(), |d| {
             let tell = n.tell.clone();
-            d.child(pill("no-rewards", Some(WARN)).child(warn()).child("No reward numbers").tooltip(tip("The file with what each mod adds to a map didn't load"))).child(small("read-again", Some('\u{f01e}'), "Try again", false, false).on_click(move |_, _, _| tell(Do::Again)))
+            d.child(pill("no-rewards", Some(WARN)).child(warn()).child("No reward numbers").tooltip(tip("The file with what each mod adds to a map didn't load"))).child(small("read-again", Some('\u{f01e}'), "Try again", false).on_click(move |_, _, _| tell(Do::Again)))
         });
         let tell = n.tell.clone();
         let row = row.child(toggle("t17-mods", t17, "T17 mods", on(move |on: bool, _: &mut Window, _: &mut App| tell(Do::HideT17(!on))))).child(div().flex_1());
         let Some(by) = self.sort.filter(|_| !self.wantable.is_empty()) else { return row };
-        row.child(small("want-all", Some('\u{f00c}'), format!("Want all {} with {}", self.wantable.len(), by.label().to_lowercase()), false, false).tooltip(tip(WANT_ALL)).on_click(cx.listener(|this, _, _, cx| {
+        row.child(small("want-all", Some('\u{f00c}'), format!("Want all {} with {}", self.wantable.len(), by.label().to_lowercase()), false).tooltip(tip(WANT_ALL)).on_click(cx.listener(|this, _, _, cx| {
             if let Some(n) = this.now() { this.sort_after(&n.own); (n.tell)(Do::Rate(List::Maps, this.wantable.clone(), Rating::Good)) }
             cx.notify();
         })))

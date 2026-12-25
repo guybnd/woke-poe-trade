@@ -19,7 +19,7 @@ use woke_ui::widgets::{button, tip};
 
 /// The one button that does what a form is for.
 pub(super) fn primary(id: &'static str, words: impl Into<SharedString>, can: bool) -> gpui::Stateful<Div> {
-    button(id).h(tall(22.)).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child(words.into()).map(|d| if can { d.reach() } else { d.opacity(0.45).cursor_default() })
+    button(id).child(words.into()).map(|d| if can { d.reach() } else { d.opacity(0.45).cursor_default() })
 }
 /// One of its boxes. `mono`: for the search itself.
 pub(super) fn box_of(id: &'static str, field: &Entity<Field>, mono: bool, w: &Window, cx: &App) -> Div {

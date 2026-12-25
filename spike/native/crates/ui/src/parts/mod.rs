@@ -15,6 +15,7 @@ pub mod hotkey;
 pub mod in_sight;
 pub mod ink;
 pub mod item;
+pub mod item_bar;
 pub mod item_text;
 pub mod look;
 mod mark_labels;

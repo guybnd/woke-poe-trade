@@ -6,7 +6,7 @@ use super::*;
 use serde_json::json;
 
 pub(super) struct Typing { pub id: Id, pub u: u32, pub field: Entity<Field>, /** The game had the keyboard before. */ asked: bool, /** A tool's own: its name, and what was in it. */ pub own: Option<Own>, _events: Subscription }
-pub(super) struct Own { pub name: SharedString, was: String }
+pub(super) struct Own { pub name: SharedString, was: String, /** For words: told letter by letter. */ words: bool }
 
 impl Play {
     /// Before each drawing: a box the page opened or gave up.
@@ -36,18 +36,20 @@ impl Play {
         self.typing = Some(Typing { id, u, field, asked, own: None, _events });
         if asked { cx.emit(PlayEvent::Keyboard(Some(self.core.area_of(id, pin).number()))) }
     }
-    /// A number on a tool's own card is clicked.
-    pub(super) fn open_box(&mut self, id: Id, name: SharedString, now: &str, window: &mut Window, cx: &mut Context<Self>) {
+    /// A number on a tool's own card is clicked, or its place for `words`.
+    pub(super) fn open_box(&mut self, id: Id, name: SharedString, now: &str, words: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.own_done(true, cx);
         let Some(pin) = self.core.open.iter().find(|o| o.0 == id).map(|o| o.1) else { return };
         self.box_done(cx);
-        let field = new_field(now.into(), String::new(), true, window, cx);
-        let _events = cx.subscribe(&field, |this: &mut Play, _, e: &FieldEvent, cx| match e {
-            FieldEvent::Submit | FieldEvent::Blur => this.own_done(true, cx),
+        let field = new_field(now.into(), String::new(), !words, window, cx);
+        let _events = cx.subscribe(&field, move |this: &mut Play, f, e: &FieldEvent, cx| match e {
+            FieldEvent::Submit => { let name = this.typing.as_ref().and_then(|t| t.own.as_ref()).filter(|o| o.words).map(|o| o.name.clone()); this.own_done(true, cx); if let Some(n) = name { this.with(cx, |c| c.act(id, &format!("{n}:enter"), "")) } }
+            FieldEvent::Blur => this.own_done(true, cx),
+            FieldEvent::Changed if words => { let text = f.read(cx).text().to_string(); let name = this.typing.as_ref().and_then(|t| t.own.as_ref()).map(|o| o.name.clone()); if let Some(n) = name { this.with(cx, |c| c.act(id, &n, &text)) } }
             FieldEvent::Changed | FieldEvent::Focus | FieldEvent::Step(_) => (),
         });
         let asked = !self.core.active;
-        self.typing = Some(Typing { id, u: 0, field, asked, own: Some(Own { name, was: now.into() }), _events });
+        self.typing = Some(Typing { id, u: 0, field, asked, own: Some(Own { name, was: now.into(), words }), _events });
         self.core.typing = Some(id);
         if asked { cx.emit(PlayEvent::Keyboard(Some(self.core.area_of(id, pin).number()))) }
         cx.notify();
@@ -67,7 +69,12 @@ impl Play {
         let Some(t) = self.typing.take_if(|t| t.own.is_some()) else { return };
         self.core.typing = None;
         if t.asked && !self.core.active { cx.emit(PlayEvent::Keyboard(None)) }
-        let (own, now) = (t.own.unwrap(), t.field.read(cx).text().trim().replace(',', "."));
+        let own = t.own.unwrap();
+        if own.words {
+            if !keep { self.with(cx, |c| c.act(t.id, &format!("{}:escape", own.name), "")) }
+            return cx.notify();
+        }
+        let now = t.field.read(cx).text().trim().replace(',', ".");
         if keep && now != own.was { self.with(cx, |c| c.act(t.id, &own.name, &now)) }
         cx.notify();
     }
@@ -167,7 +174,7 @@ mod tests {
         fn act(&mut self, act: &str, arg: &str, _: &mut super::super::super::World) { self.0.borrow_mut().push(format!("{act} {arg}")) }
     }
     /// What the tool heard, and how the keyboard went.
-    fn own(game: Game, keys: &str, cx: &mut TestAppContext) -> (Vec<String>, Vec<bool>) {
+    fn own(game: Game, keys: &str, words: bool, cx: &mut TestAppContext) -> (Vec<String>, Vec<bool>) {
         cx.update(|cx| { woke_ui::text_input::bind_keys(cx); cx.bind_keys([gpui::KeyBinding::new("escape", Escape, Some("Overlay"))]) });
         let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
         let (mut play, heard) = (None, Rc::new(RefCell::new(vec![])));
@@ -178,7 +185,7 @@ mod tests {
         let tool = Priced(heard.clone());
         play.update(cx, |p, cx| { p.state(true, false, false, cx); p.with(cx, |c| { c.tools.retain(|t| t.id() != "stacked-decks"); c.tools.push(Box::new(tool)); c.look_again(); c.show_card("stacked-decks") }) });
         cx.run_until_parked();
-        cx.update(|w, cx| play.update(cx, |p, cx| p.open_box("stacked-decks", "price:A".into(), "12", w, cx)));
+        cx.update(|w, cx| play.update(cx, |p, cx| p.open_box("stacked-decks", "price:A".into(), "12", words, w, cx)));
         cx.run_until_parked();
         // The mouse is off the card, and it stays as long as the box does.
         play.update(cx, |p, cx| p.with(cx, |c| { c.due.insert("stacked-decks", (0., false)); let now = c.world.now; c.tick(now); assert!(c.is_open("stacked-decks")) }));
@@ -191,12 +198,23 @@ mod tests {
     fn a_tools_own_box_tells_what_was_typed_once(cx: &mut TestAppContext) {
         for game in [Game::Poe1, Game::Poe2] {
             let both = vec![true, false];
-            assert_eq!(own(game, "7 5 enter", cx), (vec!["price:A 75".to_string()], both.clone()));
-            assert_eq!(own(game, "7 escape", cx), (vec![], both.clone()));
-            assert_eq!(own(game, "enter", cx), (vec![], both.clone()), "the same as before");
-            assert_eq!(own(game, "9 lost", cx), (vec!["price:A 9".to_string()], both.clone()));
-            assert_eq!(own(game, "9 elsewhere", cx), (vec!["price:A 9".to_string()], both.clone()));
-            assert_eq!(own(game, "9 inside escape", cx), (vec![], both), "a press in the box leaves it open");
+            assert_eq!(own(game, "7 5 enter", false, cx), (vec!["price:A 75".to_string()], both.clone()));
+            assert_eq!(own(game, "7 escape", false, cx), (vec![], both.clone()));
+            assert_eq!(own(game, "enter", false, cx), (vec![], both.clone()), "the same as before");
+            assert_eq!(own(game, "9 lost", false, cx), (vec!["price:A 9".to_string()], both.clone()));
+            assert_eq!(own(game, "9 elsewhere", false, cx), (vec!["price:A 9".to_string()], both.clone()));
+            assert_eq!(own(game, "9 inside escape", false, cx), (vec![], both), "a press in the box leaves it open");
+        }
+    }
+    #[gpui::test]
+    fn a_box_for_words_tells_each_letter(cx: &mut TestAppContext) {
+        for game in [Game::Poe1, Game::Poe2] {
+            let both = vec![true, false];
+            let said = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+            assert_eq!(own(game, "a , enter", true, cx), (said(&["price:A a", "price:A a,", "price:A:enter "]), both.clone()));
+            assert_eq!(own(game, "enter", true, cx), (said(&["price:A:enter "]), both.clone()), "the same as before counts too");
+            assert_eq!(own(game, "a escape", true, cx), (said(&["price:A a", "price:A:escape "]), both.clone()));
+            assert_eq!(own(game, "a elsewhere", true, cx), (said(&["price:A a"]), both));
         }
     }
 }

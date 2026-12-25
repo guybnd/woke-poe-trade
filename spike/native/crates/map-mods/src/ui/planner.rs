@@ -121,7 +121,7 @@ impl MapModsWindow {
         let tell = n.tell.clone();
         let note = p.problem.clone().or_else(|| match &p.no_stat[..] { [] => None, all => Some(format!("The trade site has no filter for {}: it counts the rest.", if let [one] = all { one.clone() } else { format!("{} of the ticked mods", all.len()) })) });
         let trade = part(false).child(group("Trade search")).child(hint(format!("{}. The trade site counts the mods itself, so any number works.", asked(p)))).children(note.map(|t| div().id("trade-note").num(XS).text_color(WARN).child(t).when(p.no_stat.len() > 1, |d| d.tooltip(tip(p.no_stat.join(", "))))))
-            .child(div().flex().child(small("search-trade", Some('\u{f35d}'), "Search trade", true, off).when(!off, |d| d.on_click(move |_, _, _| tell(Do::Trade)))));
+            .child(div().flex().child(small("search-trade", Some('\u{f35d}'), "Search trade", off).when(!off, |d| d.on_click(move |_, _, _| tell(Do::Trade)))));
         let s = &p.search;
         let about = (!two && s.usable()).then(|| if s.least > 3 {
             format!("There was room, so each mod is searched by {} or more characters of its text where its text allows, instead of the shortest 3.\n- Longer text is less likely to also match a rare map's random name.\n- It shortens again by itself when you tick more mods.", s.least)
@@ -134,8 +134,8 @@ impl MapModsWindow {
             let (copy, paste, tell) = (s.text.clone(), s.text.clone(), n.tell.clone());
             stash.child(woke_ui::text_input::well(false).px(px(8.)).py(px(6.)).child(code(&s.text, s.problem.as_deref().unwrap_or("Tick mods to build a search"))))
                 .when(!s.is_empty(), |d| d.child(div().flex().items_center().gap(px(8.)).num(XS).text_color(DIM).child(meter(s.len() as f32 / MAX_SEARCH as f32, 4., UP)).child(format!("{} / {MAX_SEARCH}", s.len()))))
-                .child(div().flex().items_center().gap(px(8.)).child(small("copy", Some(if self.copied.is_some() { '\u{f00c}' } else { '\u{f0c5}' }), "Copy", false, off).when(!off, |d| d.on_click(cx.listener(move |this, _, _, cx| this.copy(&copy, cx)))))
-                    .child(small("paste", Some('\u{f002}'), "Paste in stash", false, off).tooltip(tip("Type it into the open stash's search box")).when(!off, |d| d.on_click(move |_, _, _| tell(Do::Paste(paste.clone()))))))
+                .child(div().flex().items_center().gap(px(8.)).child(small("copy", Some(if self.copied.is_some() { '\u{f00c}' } else { '\u{f0c5}' }), "Copy", off).when(!off, |d| d.on_click(cx.listener(move |this, _, _, cx| this.copy(&copy, cx)))))
+                    .child(small("paste", Some('\u{f002}'), "Paste in stash", off).tooltip(tip("Type it into the open stash's search box")).when(!off, |d| d.on_click(move |_, _, _| tell(Do::Paste(paste.clone()))))))
         };
         div().flex().flex_col().child(need).child(trade).child(stash).into_any_element()
     }

@@ -252,7 +252,7 @@ impl Panel {
         };
         let none = ticked.is_empty();
         let foot = rooms.iter().any(|r| r.row.is_some()).then(|| div().mt(px(3.)).pt(px(5.)).border_t_1().border_color(LINE_STRONG).flex().items_center().gap(px(6.))
-            .child(button("search-ticked").h(look::tall(20.)).px(px(8.)).label(SM).gap(px(5.)).child(icon('\u{f5fd}', px(10.))).child("Search all ticked").tooltip(tip(title)).when(none, |d| d.opacity(0.45))
+            .child(button("search-ticked").child(icon('\u{f5fd}', px(10.))).child("Search all ticked").tooltip(tip(title)).when(none, |d| d.opacity(0.45))
                 .when(!none, |d| d.on_click(cx.listener(|this, _, _, cx| { let t = temple::ticked(this.stats(), &this.extras.strips.rooms); this.open_rooms(&t, cx) }))))
             .child(div().placed("ticked-count").child(count(ticked.len())).tooltip(tip(sum))));
         let title: SharedString = "Open rooms: poe.ninja's price for a Chronicle with the room. Tick the rooms to search a Chronicle with all of them.".into();

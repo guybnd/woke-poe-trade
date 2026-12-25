@@ -76,3 +76,39 @@ for (const game of [1, 2] as const) {
     else expect(now, 'WOKE_TITLES=1 with one worker writes titles.json anew').toEqual(kept[`poe${game}`])
   })
 }
+
+// Memory and processor time are measured after rounds of every window (tools/test/rounds.mjs), by the same presses
+// in the native app and in this one. A window that doesn't open or shut here would make those rounds unequal.
+for (const game of [1, 2] as const) {
+  test(`PoE ${game}: a round opens and shuts every window of today's app`, async ({ overlay, fakeApp, page }) => {
+    test.setTimeout(240_000)
+    const { round, settings, windowsOf } = await import(pathToFileURL(path.join(tools, 'rounds.mjs')).href)
+    if (game === 2) await routePoe2(overlay)
+    await overlay.boot({
+      game: `poe${game}`,
+      patch: c => {
+        if (game === 2) poe2League(c)
+        settings(c, game)
+      }
+    })
+    await page.waitForTimeout(2500)
+    const KEYS: Record<string, string> = { Shift: 'Shift', Alt: 'Alt', Space: ' ' }
+    const act = async (line: string) => {
+      const [word, ...rest] = line.split(' '), said = rest.join(' '), [x, y] = rest.map(Number)
+      if (word === 'front') return String(fakeApp.game.focused)
+      if (word === 'click') await page.mouse.click(x, y)
+      if (word === 'move') await page.mouse.move(x, y)
+      if (word === 'type') await page.keyboard.type(said)
+      if (word === 'key') {
+        if (said === 'Shift+Space') { if (fakeApp.game.focused) await overlay.pressHotkey(overlay.config.overlayKey); else fakeApp.focusGame(true) } else if (fakeApp.game.focused) await overlay.pressHotkey(said.split('+').join(' + '))
+        else await page.keyboard.press(said.split('+').map(k => KEYS[k] ?? k).join('+'))
+      }
+      return 'true'
+    }
+    const saw: string[] = []
+    const { opened, wrong } = await round({ act, places: () => [], dpi: 96, js: (code: string) => page.evaluate(code) }, game, (t: Tool) => { saw.push(t.type) })
+    expect(wrong).toEqual([])
+    expect(opened).toBe(windowsOf(game).length)
+    expect(saw).toEqual(windowsOf(game).map((t: Tool) => t.type))
+  })
+}

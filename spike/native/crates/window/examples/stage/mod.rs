@@ -60,6 +60,8 @@ impl Run {
     }
     pub fn with<R>(&mut self, f: impl FnOnce(&mut Stage, &mut Window, &mut Context<Stage>) -> R) -> R { let r = self.win.update(&mut self.cx, f).unwrap(); self.cx.run_until_parked(); r }
     fn raw(&mut self, f: impl FnOnce(&mut Window, &mut App)) { let w: AnyWindowHandle = self.win.into(); self.cx.update(|cx| w.update(cx, |_, w, cx| { w.draw(cx).clear(cx); f(w, cx) }).unwrap()); self.cx.run_until_parked() }
+    /// How long one drawing of it all takes, of parts that changed or not.
+    pub fn draw_time(&mut self) -> Duration { let mut t = Duration::ZERO; self.raw(|w, cx| { w.refresh(); let at = Instant::now(); w.draw(cx).clear(cx); t = at.elapsed() }); t }
     /// Lets what other threads have said reach the window.
     pub fn settle(&mut self) { for _ in 0..3 { std::thread::sleep(Duration::from_millis(30)); self.cx.advance_clock(Duration::from_millis(20)); self.cx.run_until_parked(); self.raw(|w, _| w.refresh()) } }
     /// So much later, for what runs by the clock.

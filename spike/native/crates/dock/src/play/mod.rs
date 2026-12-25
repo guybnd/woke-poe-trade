@@ -128,6 +128,8 @@ pub trait Tool {
     fn act(&mut self, _act: &str, _arg: &str, _w: &mut World) {}
     /// The overlay opened or shut.
     fn overlay(&mut self, _on: bool, _w: &mut World) {}
+    /// You are in another area.
+    fn moved(&mut self, _w: &mut World) {}
     /// Its card opened or shut.
     fn opened(&mut self, _on: bool, _w: &mut World) {}
     /// Its card is held open now (`World::held`), or let go: by its key, a click, its window, or its icon gone.
@@ -441,7 +443,10 @@ impl Core {
             }
             if said == Said::Opening { moved = true }
         }
-        if moved { self.look_again() }
+        if moved {
+            for t in &mut self.tools { t.moved(&mut self.world) }
+            self.look_again()
+        }
     }
     /// What the page keeps, whole every time: `{icons: [{id, title, show, …, lines}],
     /// problems: [{key, text}]}`.

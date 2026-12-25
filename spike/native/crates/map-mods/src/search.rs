@@ -2,12 +2,13 @@
 //! (TypeScript's search.ts) and PoE 2's of waystones or tablets (waystone-regex.ts).
 use crate::entry::Options;
 use crate::lists::{Lists, also};
-use crate::texts::{CHART_LINES, CHART_TOOLTIP, HEIST_TOOLTIP, POE2_TOOLTIP, PRESETS};
+use crate::texts::{CHART_LINES, CHART_TOOLTIP, HEIST_TOOLTIP, PRESETS};
 use crate::token::{Around, Input, Min, Search, at_least, build, trimmed};
 use std::collections::HashSet;
 use woke_core::GameData;
 use woke_price::maps::poe2::Family;
 use woke_price::maps::settings::{Mode, Rating, Ratings};
+use woke_price::maps::waystones::{POE2_TOOLTIP, Reward, total_prefix};
 
 /// What a PoE 1 tab's search is made against, kept while the data is.
 pub struct Ground { maps: (Vec<String>, Vec<String>), heist: (Vec<String>, Vec<String>), charts: (Vec<String>, Vec<String>) }
@@ -55,7 +56,7 @@ impl Number {
     /// "+56%", "2".
     pub fn shown(self, n: f64) -> String { if self == Number::Revives { woke_price::maps::num(n) } else { format!("+{}%", woke_price::maps::num(n)) } }
     /// The end of its line, that no other line has. A real plus: "-60%" never meets a minimum.
-    pub(crate) fn prefix(self) -> &'static str { [r"em rarity: \+", r"ck size: \+", r"op chance: \+", "ives available: "][self as usize] }
+    pub(crate) fn prefix(self) -> &'static str { match self { Number::Rarity => total_prefix(Reward::Rarity), Number::Pack => total_prefix(Reward::Pack), Number::Waystones => total_prefix(Reward::Waystones), Number::Revives => "ives available: " } }
     /// The search's term for at least `n`. Waystone Drop Chance can be over 999%.
     fn term(self, n: f64) -> String { format!("\"{}{}{}\"", self.prefix(), at_least(n, if self == Number::Waystones { 4 } else { 3 }), if self == Number::Revives { "" } else { "%" }) }
 }
