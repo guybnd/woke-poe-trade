@@ -28,8 +28,11 @@ pub fn from_text(text: &str) -> Option<Named> {
         let (name, base) = (&plain[..*at], &plain[at + 1..]);
         if bases(name).iter().any(|b| b == base) { return Some(Named::new(name.to_owned())) }
     }
-    // A rare, where only the base can be known.
-    cuts.iter().map(|at| &plain[at + 1..]).find(|base| is(Is::Item, base)).map(|base| Named::new(base.to_owned()))
+    // A rare or a magic item, where only the base can be known. A magic one can have a suffix after it: "Engraved Knife of Shocking".
+    std::iter::once(plain.len()).chain(plain.rmatch_indices(" of ").map(|m| m.0)).find_map(|end| {
+        let rest = &plain[..end];
+        std::iter::once(rest).chain(rest.match_indices(' ').map(|m| &rest[m.0 + 1..])).find(|base| is(Is::Item, base)).map(|base| Named::new(base.to_owned()))
+    })
 }
 /// A title that is exactly one item's name. "Sapphire Ring, Ruby Ring" isn't.
 pub fn from_name(text: &str) -> Option<Named> {
@@ -64,6 +67,8 @@ mod tests {
         set(Some(std::rc::Rc::new(Few)));
         let name = |t: &str| from_text(t).map(|n| n.name.to_string());
         for (text, is) in [("Divine Orb", "Divine Orb"), (" The  Doctor ", "The Doctor"), ("Windscream, Reinforced Greaves", "Windscream"), ("Windscream Reinforced Greaves", "Windscream"), ("Foulborn Windscream Reinforced Greaves", "Foulborn Windscream"), ("Dying Sun Ruby Flask", "Dying Sun"), ("Doom Fang Titan Greaves", "Titan Greaves"), ("Doom Fang, Titan Greaves", "Titan Greaves"), ("Level Up", "Level Up")] { assert_eq!(name(text).as_deref(), Some(is), "{text}") }
+        // A magic item's base stands between its prefix and its suffix, or first.
+        for text in ["Seething Ruby Flask of Staunching", "Ruby Flask of Staunching", "Seething Ruby Flask", "Ruby Flask of the Order of Two"] { assert_eq!(name(text).as_deref(), Some("Ruby Flask"), "{text}") }
         // Its name on another base is no such unique.
         assert_eq!(name("Windscream Titan Greaves").as_deref(), Some("Titan Greaves"));
         for text in ["", " ", "nothing at all", "level 21 20% Nothing", "Mjölnir über Ring"] { assert_eq!(name(text), None, "{text}") }

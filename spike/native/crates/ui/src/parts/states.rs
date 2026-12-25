@@ -4,7 +4,7 @@ use super::On;
 use super::look::*;
 use crate::places::Placed as _;
 use crate::widgets::{button, tip};
-use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, ElementId, Rgba, SharedString, Stateful, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
+use gpui::{Animation, AnimationExt as _, AnyElement, App, Div, ElementId, Pixels, Rgba, SharedString, Stateful, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use std::time::Duration;
 
 /// Nothing here: what goes here and how to fill it, with a button or two that do
@@ -30,14 +30,18 @@ pub fn banner(tone: Tone, text: impl Into<SharedString>, buttons: Vec<AnyElement
         .child(icon(if tone == Tone::Info { '\u{f05a}' } else { '\u{f06a}' }, SM).flex_none().text_color(ink)).child(div().flex_1().min_w_0().child(text.into())).children(buttons)
 }
 
+/// A grey bar with a light passing through it, `wide` of its row: something is on its way.
+pub fn waiting_bar(id: impl Into<ElementId>, high: Pixels, wide: f32) -> Div {
+    div().relative().h(high).w(relative(wide)).rounded(px(2.)).overflow_hidden().bg(PANEL_2).child(
+        div().absolute().top_0().h_full().w(relative(4.)).flex()
+            .children((0..4).map(|i| { let (a, b) = if i % 2 == 0 { (PANEL_2, PANEL_3) } else { (PANEL_3, PANEL_2) }; div().w(relative(0.25)).h_full().bg(linear_gradient(90., linear_color_stop(a, 0.), linear_color_stop(b, 1.))) }))
+            .with_animation(id, Animation::new(Duration::from_millis(1400)).repeat().with_max_fps(30.), |d, t| d.left(relative(2. * t - 2.))))
+}
 /// Grey rows while the first ones are on their way (WSkeleton). Later ones: keep the rows, and `Head::busy`.
 pub fn skeleton(id: impl Into<SharedString>, rows: usize) -> Div {
     const WIDE: [f32; 6] = [0.58, 0.44, 0.51, 0.36, 0.62, 0.47];
     let id: SharedString = id.into();
-    let bar = |n: usize, wide: f32| div().relative().h(px(10.)).w(relative(wide)).rounded(px(2.)).overflow_hidden().bg(PANEL_2).child(
-        div().absolute().top_0().h_full().w(relative(4.)).flex()
-            .children((0..4).map(|i| { let (a, b) = if i % 2 == 0 { (PANEL_2, PANEL_3) } else { (PANEL_3, PANEL_2) }; div().w(relative(0.25)).h_full().bg(linear_gradient(90., linear_color_stop(a, 0.), linear_color_stop(b, 1.))) }))
-            .with_animation(ElementId::from((id.clone(), n)), Animation::new(Duration::from_millis(1400)).repeat(), |d, t| d.left(relative(2. * t - 2.))));
+    let bar = |n: usize, wide: f32| waiting_bar((id.clone(), n), px(10.), wide);
     div().flex().flex_col().flex_none().children((0..rows).map(|i| div().flex().items_center().justify_between().h(crate::look::row_height()).px(px(12.)).border_b_1().border_color(LINE_SOFT)
         .child(bar(i * 2, WIDE[i % WIDE.len()])).child(bar(i * 2 + 1, 0.1 + ((i + 1) * 7 % 9) as f32 / 100.))))
 }

@@ -44,8 +44,8 @@ impl Render for Style {
         let old = old_look(&p.look).map(|says| div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(px(10.)).py(px(8.)).bg(PANEL_2).rounded(px(2.)).num(SM)
             .child(format!("Every label still follows sliders you set earlier: {says}."))
             .child(button("look-reset").child(icon('\u{f0e2}', XS)).child(div().pl(px(5.)).child("Back to 100%")).tooltip(tip("Drop these: every label as its own step, section and rule say")).on_click(cx.listener(|this, _, _, cx| this.edit(cx, |p| p.look = LabelLook { on: false, size: 100., background: 100., colour: 100. })))));
-        let size_box = number_box("bigger-size", size, 64., num(|v| (v.fract() == 0. && (25. ..=45.).contains(&v)).then_some(v), |p, v| p.bigger.size = v), window, cx);
-        let volume_box = number_box("volume-percent", percent, 56., num(|v| (5. ..=100.).contains(&v).then(|| js::round(v)), |p, v| p.volume.percent = v), window, cx);
+        let size_box = number_box("bigger-size", woke_ui::steps::Steps::within(25., 45.).at(size), 64., num(|v| (v.fract() == 0. && (25. ..=45.).contains(&v)).then_some(v), |p, v| p.bigger.size = v), window, cx);
+        let volume_box = number_box("volume-percent", woke_ui::steps::Steps::within(5., 100.).at(percent), 56., num(|v| (5. ..=100.).contains(&v).then(|| js::round(v)), |p, v| p.volume.percent = v), window, cx);
         let ink = |n: &str| COLOURS.iter().find(|c| c.0 == n).map_or(FG, |c| c.1);
         let dot = |n: &'static str| div().flex().items_center().gap(px(4.)).child(div().size(px(8.)).rounded_full().bg(ink(n))).child(n);
         div().placed("style").size_full().overflow_y_scroll().flex().flex_col().gap(px(8.)).px(px(10.)).pt(px(8.)).pb(px(12.)).children(old)

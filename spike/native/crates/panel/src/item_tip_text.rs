@@ -3,6 +3,7 @@
 //! the game's keywords underlined.
 use gpui::{App, Bounds, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, Pixels, Rgba, ShapedLine, SharedString, TextAlign, TextRun, Window, canvas, fill, font, point, prelude::*, px, size};
 use super::inspect::Say;
+use woke_ui::places::Placed as _;
 use woke_ui::kept::{light_line, line_placed, says};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -50,12 +51,14 @@ pub struct Span {
     pub under: Option<Hsla>,
     /// What it says with Alt held.
     pub say: Option<Arc<Say>>,
+    /// The skill it names, whose tooltip opens over it where the pointer can get there.
+    pub skill: Option<Rc<super::Granted>>,
 }
 pub fn span(text: impl Into<String>, face: Face, color: Rgba) -> Span {
-    Span { text: text.into(), face, color: color.into(), under: None, say: None }
+    Span { text: text.into(), face, color: color.into(), under: None, say: None, skill: None }
 }
 
-struct Seg { x: f32, baseline: f32, width: f32, line: ShapedLine, under: Option<Hsla>, say: Option<Arc<Say>> }
+struct Seg { x: f32, baseline: f32, width: f32, line: ShapedLine, under: Option<Hsla>, say: Option<Arc<Say>>, skill: Option<Rc<super::Granted>> }
 
 /// Shaped and broken into lines, ready to paint.
 pub struct Rich { pub w: f32, pub h: f32, segs: Vec<Seg>, text: String }
@@ -132,7 +135,7 @@ pub fn lay(spans: &[Span], strut: Face, max: f32, left: bool, window: &Window) -
         let mut x = if left { 0. } else { (w - width) / 2. };
         for (i, line) in shaped {
             let width = f32::from(line.width);
-            segs.push(Seg { x, baseline: baseline - spans[i].face.rise, width, line, under: spans[i].under, say: spans[i].say.clone() });
+            segs.push(Seg { x, baseline: baseline - spans[i].face.rise, width, line, under: spans[i].under, say: spans[i].say.clone(), skill: spans[i].skill.clone() });
             x += width;
         }
     }
@@ -165,6 +168,18 @@ impl Rich {
             if let super::inspect::Say::Keyword { term, .. } = &**say { woke_ui::places::line(&format!("keyword {term}"), at, w) }
             super::inspect::word(say, at, w);
         }
+    }
+    pub fn has_skill(&self) -> bool { self.segs.iter().any(|s| s.skill.is_some()) }
+    /// With the tooltip of each skill it names over that skill's words.
+    pub fn draw_with_skills(self: &Rc<Self>) -> gpui::Stateful<gpui::Div> {
+        let over = self.segs.iter().filter_map(|s| {
+            let skill = s.skill.clone()?;
+            // `granted` only names skills that have a text.
+            Some(gpui::div().placed(SharedString::from(format!("skill {}", skill.name))).absolute().left(px(s.x)).top(px(s.baseline - f32::from(s.line.ascent))).w(px(s.width)).h(px(f32::from(s.line.ascent + s.line.descent) + 3.))
+                .tooltip(move |w, cx| super::skill_card(&skill, w, cx).unwrap_or_else(|| cx.new(|_| gpui::Empty).into())))
+        });
+        // Two lines can name one skill.
+        gpui::div().id(SharedString::from(self.text.clone())).relative().flex_none().child(self.draw()).children(over.collect::<Vec<_>>())
     }
     pub fn draw(self: &Rc<Self>) -> gpui::Canvas<()> { self.placed(true) }
     /// The name bar's and the foot's, which two tooltips don't compare.

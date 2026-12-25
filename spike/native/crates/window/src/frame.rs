@@ -508,11 +508,11 @@ impl Render for Frame {
             inside.border_1().border_color(c(0)).child(crate::site::inside(Some(cx.entity_id())))
                 .child(art::floor(set))
                 .child(div().flex().flex_col().flex_1().min_h_0().mt(px(BAR)).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(woke_ui::look::VEIL).map(|d| match beside {
-                    None => d.child(self.body.view()),
+                    None => d.child(gpui::selectable("words", self.body.view())),
                     Some((b, room)) => {
                         let list = self.parts((b.width.into(), room as usize), s, z)[0];
-                        d.flex_row().child(div().flex().flex_col().flex_none().min_h_0().w(own(list) - px(2. * INSET + 2.)).child(self.body.view()))
-                            .child(div().placed("beside").flex().flex_col().flex_1().min_w_0().min_h_0().border_l_1().border_color(LINE_STRONG).child(b.view))
+                        d.flex_row().child(div().flex().flex_col().flex_none().min_h_0().w(own(list) - px(2. * INSET + 2.)).child(gpui::selectable("words", self.body.view())))
+                            .child(div().placed("beside").flex().flex_col().flex_1().min_w_0().min_h_0().border_l_1().border_color(LINE_STRONG).child(gpui::selectable("beside-words", b.view)))
                     }
                 }))
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }).absolute().size_full())

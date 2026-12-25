@@ -5,6 +5,7 @@
 pub mod beasts;
 mod family;
 pub mod made;
+pub mod numbers;
 mod page;
 pub mod recipe;
 mod sections;

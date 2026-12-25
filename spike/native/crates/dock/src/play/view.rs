@@ -842,7 +842,7 @@ impl Play {
         if !rows.is_empty() { rows.push(div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(LINE).into_any_element()) }
         rows.push(line(away.len(), "row-settings".into(), &Choice::new("Icon row settings", "fas fa-cog", ""), cx));
         let up = at.y > screen.height / 2.;
-        Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
+        Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_any_mouse_down(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
             .child(div().absolute().left(at.x.min(screen.width - px(280.)).max(px(EDGE))).map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).child(window(self.set()).child(self.lifts(0.)).child(div().p(px(4.)).min_w(px(200.)).children(rows))))).with_priority(3).into_any_element())
     }
     /// What was just done, with its Undo: by the icon it was about, or where it belongs.
@@ -912,10 +912,7 @@ const THIN: f32 = 6.;
 fn window(set: Set) -> Div { div().relative().occlude().p(px(THIN)).text_size(px(13.)).text_color(FG).child(crate::sheet(set, THIN, 1.)) }
 /// An icon's card or menu: the same frame on plain black, as today's.
 fn card_window(set: Set) -> Div {
-    div().relative().occlude().p(px(THIN)).text_size(px(13.)).text_color(FG).child(div().absolute().inset_0()
-        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 8., 24., 0., ca(0, 0.7), false)])
-        .child(canvas(|_, _, _| (), move |b, _, w, _| { w.paint_quad(fill(b, ca(0x090807, 0.97))); art::thin_frame(w, set, b, THIN) }).absolute().inset_0())
-        .child(div().absolute().inset(px(THIN)).shadow(vec![shadow(0., 0., 12., 2., ca(0, 0.45), true)])))
+    div().relative().occlude().p(px(THIN)).text_size(px(13.)).text_color(FG).child(woke_ui::widgets::sheet(set, THIN, 1.))
 }
 /// A row of a menu.
 fn choice(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> { choice_line(id, a).when(!a.disabled, |d| d.hover(|s| s.bg(ACCENT_SOFT))) }
@@ -1011,6 +1008,7 @@ mod tests {
     /// A name cut short shows whole on hover, one that fits shows nothing.
     #[gpui::test]
     fn a_cut_name_shows_whole(cx: &mut TestAppContext) {
+        cx.update(|cx| woke_ui::init("nowhere".as_ref(), cx));
         struct Names;
         impl Render for Names {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -1075,6 +1073,7 @@ mod tests {
     }
     #[gpui::test]
     fn a_long_line_of_the_shelf_shows_whole(cx: &mut TestAppContext) {
+        cx.update(|cx| woke_ui::init("nowhere".as_ref(), cx));
         const LONG: &str = "Buyer_two wants Headhunter Leather Belt of the very long name that no line of the shelf has room for, 5 chaos";
         for (game, zoom) in [Game::Poe1, Game::Poe2].into_iter().flat_map(|g| [0.75, 1., 1.33].map(|z| (g, z))) {
             let mut book = Book::of(game).default.clone();

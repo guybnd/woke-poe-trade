@@ -12,10 +12,10 @@ mod listed;
 pub mod listed_rules;
 mod chips;
 pub mod craft;
-mod details;
 pub mod frame;
 mod chip_art;
 mod odd;
+mod top;
 mod tour;
 mod unid;
 mod unid_art;
@@ -136,8 +136,8 @@ enum Drag {
     Number { target: NumberBox, from: Point<Pixels>, start: f64, drag: number::Drag },
     /// An end of a roll bar.
     Slide { row: RowId, end: End, track: Bounds<Pixels>, /** It set a number. */ moved: bool },
-    /// Down the rows, ticking or unticking each.
-    Paint { first: RowId, on: bool, moved: bool },
+    /// Down the rows: each from the first to the last is marked with what letting go makes it.
+    Paint { first: RowId, last: RowId, on: bool },
 }
 
 pub struct Panel {
@@ -152,8 +152,11 @@ pub struct Panel {
     layout: Layout,
     facts: edits::Facts,
     list_open: bool,
-    /// "Mod details".
-    details: bool,
+    /// How the mod box's edge fits, and what that went by.
+    tab_fit: list::TabFit,
+    tab_key: Option<(u32, u32, String)>,
+    /// The roll button each search opened with.
+    opened: Vec<(&'static str, Option<&'static str>)>,
     /// The ticks and boxes "By value" left.
     by_value: Option<Vec<edits::Tick>>,
     menu: Option<menu::Menu>,
@@ -235,7 +238,7 @@ impl Panel {
         let mut panel = Panel {
             frame, shelf: None, log: Default::default(), listed: Default::default(), lists: false, unid: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
-            hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
+            hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, tab_fit: Default::default(), tab_key: None, opened: vec![], by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_at: std::time::Instant::now(), note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
             drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), item_menu: None, me: cx.weak_entity(), magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: Default::default(), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), no_trade: vec![],
@@ -312,6 +315,7 @@ impl Panel {
             }
             FieldEvent::Submit => this.search(false, false, cx),
             FieldEvent::Step(up) => this.step(id, *up, cx),
+            FieldEvent::Rest => {}
             // However it was reached: typing in it turns it on.
             FieldEvent::Focus => this.enter_box(id, cx),
             FieldEvent::Blur => this.left_box(id, cx),

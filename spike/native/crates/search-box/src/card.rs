@@ -1,7 +1,7 @@
 //! A card's side: its sections, each with numbers to set, words, lines, a
 //! table and how it is sorted, and its buttons.
 use crate::SearchBox;
-use crate::detail::Detail;
+use crate::detail::{Detail, Whose};
 use crate::draw::*;
 use gpui::{AnyElement, App, Context, Div, SharedString, Window, div, prelude::*, px, relative};
 use woke_panel::item_tip::GemView;
@@ -47,6 +47,33 @@ fn share(wants: &[(f32, f32)], room: f32) -> Vec<f32> {
     wants.iter().map(|w| w.0 + (room - least).max(0.) * if give > 0. { (w.1 - w.0) / give } else { 0. }).collect()
 }
 
+/// The row a PoE 2 item's card starts with.
+const NINJA: &str = "poe.ninja";
+/// A card's section without what the price table and the item's own tooltip say. `d`: with that tooltip drawn.
+fn unsaid(i: usize, s: &Section, table: bool, d: Option<&Detail>) -> Option<Section> {
+    let mut s = s.clone();
+    if i == 0 {
+        if table { s.rows.retain(|r| r.label != NINJA) }
+        if d.is_some() { s.rows.retain(|r| r.label == NINJA) }
+        let nothing = s.rows.is_empty() && s.text.is_empty() && s.table.is_none() && s.fields.is_empty() && s.tip.is_none() && s.sort.is_none();
+        return (!nothing).then_some(s);
+    }
+    let Some(d) = d else { return Some(s) };
+    let said = match (&d.whose, s.label.as_deref()) {
+        (Some(Whose::Unique), Some(l)) => matches!(l, "Base" | "Bases" | "Implicit" | "Mods" | "Where it drops") || l.strip_prefix("On ").is_some_and(|b| d.unique.as_ref().is_some_and(|u| u.covered.iter().any(|c| c == b))),
+        // Its flavour.
+        (Some(Whose::Unique), None) => s.table.is_none() && s.rows.is_empty(),
+        (Some(Whose::Base(_)), Some(l)) => l == "Implicit",
+        _ => false,
+    };
+    (!said).then_some(s)
+}
+/// As wide as the longest name of a section's lines, with its picture.
+fn names_width(rows: &[Row], pictures: bool, w: &Window) -> f32 {
+    let size = f32::from(MD) * gpui::text_scale();
+    rows.iter().filter(|r| r.value.is_some() || r.chaos.is_some() || r.note.is_some()).map(|r| text_width(&r.label, BODY, size, w)).fold(0., f32::max).ceil() + 2. + if pictures { MIDDLE + 8. } else { 0. }
+}
+
 impl SearchBox {
     /// The gem's own tooltip in the side, `room` wide. Kept while the same gem is shown, so its level is too.
     fn gem(&mut self, name: &str, room: f32, w: &mut Window, cx: &mut Context<Self>) -> Option<gpui::Entity<GemView>> {
@@ -59,11 +86,21 @@ impl SearchBox {
     }
 
     pub(crate) fn draw_card(&mut self, e: &Entry, c: &Card, d: Option<&Detail>, room: f32, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut out = vec![self.title(e, None)];
-        if let Some(d) = d.filter(|d| d.priced.is_some()) { out.push(self.price_rows(d, room, cx)); out.extend(d.conv.as_ref().map(|v| self.conv(v, e))) }
-        let priced = out.len() > 1;
+        let mut out = self.title_or_none(e, None, d);
+        let titled = !out.is_empty();
+        let table = d.is_some_and(|d| d.priced.is_some());
+        if let Some(d) = d.filter(|_| table) { out.push(self.price_rows(d, room, w, cx)); out.extend(d.conv.as_ref().map(|v| self.conv(v, e))) }
+        let own = d.and_then(|d| self.own_tip(e, d, room, w, cx));
+        // What the table and the tooltip already say isn't said again.
+        let sections: Vec<(usize, Section)> = c.sections.iter().enumerate().filter_map(|(i, s)| Some((i, unsaid(i, s, table, d.filter(|_| own.is_some()))?))).collect();
+        let price = |s: &Section| s.rows.first().is_some_and(|r| r.label == NINJA);
+        // With no table its price still comes before the tooltip.
+        let (mut own, mut under) = (own, d.and_then(|d| self.unique(d.unique.as_ref()?, d, e, cx)));
+        let mut priced = out.len() > usize::from(titled);
         let level = c.sections.iter().find_map(|s| s.tip.as_ref()).filter(|t| t.own.is_none()).and_then(|t| self.gem(&t.name, room, w, cx)).and_then(|v| v.read(cx).level());
-        for (i, s) in c.sections.iter().enumerate() {
+        for (i, s) in &sections {
+            let i = *i;
+            if !price(s) && let Some(t) = own.take() { out.push(t); out.extend(under.take()); priced = true }
             let mut part = div().flex().flex_col().flex_none().when(i > 0 || priced, |d| d.mt(px(8.))).children(s.label.as_ref().map(|l| caps(l.clone()).flex_none().pb(px(2.)).border_b_1().border_color(LINE)));
             // Margins that meet count once: the title's or the section's with its first words', and the last words' with a table's.
             let more = !s.rows.is_empty() || s.table.as_ref().is_some_and(|t| t.numeric);
@@ -72,16 +109,20 @@ impl SearchBox {
             part = part.children(s.tip.as_ref().and_then(|t| self.tip_in_place(t, room, w, cx)));
             part = part.children(s.text.iter().enumerate().map(|(n, t)| { let t: SharedString = t.clone().into(); div().relative().when(n > 0 || !first || !s.fields.is_empty() || s.tip.is_some(), |d| d.mt(px(4.))).when(n + 1 == s.text.len() && more, |d| d.mb(px(4.))).text_color(DIM).children(word(|| t.clone())).child(t.clone()) }));
             let pictures = s.rows.iter().any(|r| r.item.is_some());
-            for (j, r) in s.rows.iter().enumerate().filter(|r| says_something(r.1)) { part = part.child(self.line(i, j, r, pictures, cx)) }
+            let column = names_width(&s.rows, pictures, w);
+            for (j, r) in s.rows.iter().enumerate().filter(|r| says_something(r.1)) { part = part.child(self.line(i, j, r, pictures, column, cx)) }
             if let Some(t) = &s.table { part = part.child(self.table(i, t, level, room, w, cx)) }
             part = part.children(s.sort.as_ref().map(|t| self.sort(i, t, cx)));
             out.push(part.into_any_element());
         }
-        out.push(match &c.item {
-            Some(it) => self.item_actions(e, Some(&it.db_name), cx),
-            None => div().flex().flex_none().flex_wrap().gap(px(4.)).when(!c.actions.is_empty(), |d| d.mt(px(12.))).children(c.actions.iter().enumerate().map(|(i, a)| self.action(button(("act", i)).child(a.label.clone()), a, cx))).into_any_element(),
-        });
+        out.extend(own);
+        out.extend(under);
         out
+    }
+    /// The buttons of a card that isn't an item.
+    pub(crate) fn card_actions(&self, c: &Card, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if c.actions.is_empty() { return None }
+        Some(div().flex().flex_1().min_w_0().flex_wrap().gap(px(4.)).children(c.actions.iter().enumerate().map(|(i, a)| self.action(button(("act", i)).child(a.label.clone()), a, cx))).into_any_element())
     }
     fn action(&self, b: gpui::Stateful<Div>, a: &Action, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         let does = a.does.clone();
@@ -97,7 +138,7 @@ impl SearchBox {
                 let text = match n { Some(n) => f2.with.replace("{n}", &woke_net::js::num(n)), None => f2.without.clone() };
                 me.update(cx, |b, cx| b.number(&text, cx));
             });
-            chip(f.value.is_some()).gap(px(6.)).placed(SharedString::from(format!("field {}", f.label))).child(f.label.clone()).child(plain_number(SharedString::from(format!("{} {}", e.id, f.label)), f.value, "any", 3.2 * f32::from(MD), set, w, cx))
+            chip(f.value.is_some()).gap(px(6.)).placed(SharedString::from(format!("field {}", f.label))).child(f.label.clone()).child(plain_number(SharedString::from(format!("{} {}", e.id, f.label)), woke_ui::steps::Steps::within(1., f64::from(f.max)).at(f.value), "any", 3.2 * f32::from(MD), set, w, cx))
         }))
     }
 
@@ -108,28 +149,29 @@ impl SearchBox {
         Some(div().flex_none().child(g).into_any_element())
     }
 
-    fn line(&self, i: usize, j: usize, r: &Row, pictures: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// `column`: how wide the names of its section are, so what they say stands right beside them.
+    fn line(&self, i: usize, j: usize, r: &Row, pictures: bool, column: f32, cx: &mut Context<Self>) -> AnyElement {
         let (money, wordy) = (self.money(), wordy(r));
         let label: SharedString = r.label.clone().into();
         let picture = pictures.then(|| match &r.item {
             Some(t) => art(&Named::new(t.name.clone()).kind(t.kind.clone()).variant(t.variant.clone()), MIDDLE, '\u{f128}'),
             None => div().flex_none().size(px(MIDDLE)).into_any_element(),
         });
-        let name = div().flex().items_center().gap(px(8.)).min_w_0().map(|d| if wordy { d.flex_none().max_w(relative(0.55)) } else { d.flex_grow(1.).flex_shrink(1.) }).children(picture)
+        let name = div().flex().items_center().gap(px(8.)).min_w_0().map(|d| if r.value.is_none() && r.chaos.is_none() && r.note.is_none() { d.flex_1() } else { d.flex_none().w(px(column)).max_w(relative(0.55)) }).children(picture)
             .child(div().relative().min_w_0().truncate().when(r.dim, |d| d.text_color(DIM)).children(word(|| label.clone())).child(label.clone()));
         let say = |d: Div, t: &str| { let t: SharedString = t.to_string().into(); d.relative().children(word(|| t.clone())).child(t.clone()) };
         let note = r.note.as_ref().map(|n| {
             let d = div().body(SM).num(SM).text_color(DIM);
-            if wordy { say(d.flex_1().min_w_0().truncate().text_right(), n).id(("note", i * 1000 + j)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(tip(n.clone())).into_any_element() } else { say(d.flex_none().ml_auto(), n).into_any_element() }
+            if wordy { say(d.flex_1().min_w_0().truncate(), n).id(("note", i * 1000 + j)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(tip(n.clone())).into_any_element() } else { say(d.flex_none(), n).into_any_element() }
         });
         let value = match (r.chaos, &r.value) {
             (Some(low), _) => Some(match r.high.filter(|h| *h != low) { Some(high) => money.range(low, high, false), None => money.price(Some(low), r.bulk) }.into_any_element()),
-            (None, Some(v)) => Some(say(div().min_w_0().text_right().map(|d| if wordy { d.flex_1() } else { d.flex_shrink(1.).max_w(relative(0.72)) }).when(r.dim, |d| d.text_color(DIM)), v).into_any_element()),
+            (None, Some(v)) => Some(say(div().min_w_0().map(|d| if r.note.is_some() { d.flex_shrink(1.) } else { d.flex_1() }).when(r.dim, |d| d.text_color(DIM)), v).into_any_element()),
             _ => None,
         };
         let act = r.action.as_ref().map(|a| self.action(icon_button(("line-act", i * 1000 + j), if matches!(a.does, Does::Trade(_)) { '\u{f002}' } else { '\u{f061}' }, a.label.clone()), a, cx));
-        let d = div().placed(("line", i * 1000 + j)).flex().flex_none().items_center().justify_between().gap(px(12.)).min_h(row_height()).border_b_1().border_color(LINE_SOFT);
-        maybe_about(d, r.item.as_ref(), &self.popups).child(name).children(note).children(value).children(act).into_any_element()
+        let d = div().placed(("line", i * 1000 + j)).flex().flex_none().items_center().gap(px(12.)).min_h(row_height()).border_b_1().border_color(LINE_SOFT);
+        maybe_about(d, r.item.as_ref(), &self.popups).child(name).children(value).children(note).children(act).into_any_element()
     }
 
     fn sort(&self, i: usize, s: &Sort, cx: &mut Context<Self>) -> AnyElement {

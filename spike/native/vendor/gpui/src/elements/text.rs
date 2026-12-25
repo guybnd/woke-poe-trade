@@ -273,10 +273,10 @@ impl Element for &'static str {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         text_layout: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        text_layout.prepaint(bounds, self)
+        text_layout.prepaint(bounds, self, window)
     }
 
     fn paint(
@@ -339,10 +339,10 @@ impl Element for SharedString {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         text_layout: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        text_layout.prepaint(bounds, self.as_ref())
+        text_layout.prepaint(bounds, self.as_ref(), window)
     }
 
     fn paint(
@@ -557,10 +557,10 @@ impl Element for StyledText {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         _: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        self.layout.prepaint(bounds, &self.text)
+        self.layout.prepaint(bounds, &self.text, window)
     }
 
     fn paint(
@@ -596,6 +596,8 @@ struct TextLayoutInner {
     truncate_width: Option<Pixels>,
     size: Option<Size<Pixels>>,
     bounds: Option<Bounds<Pixels>>,
+    /// It ends in "…" and nothing around it has a tooltip.
+    cut: Option<crate::cut_off::CutOff>,
 }
 
 /// What a text element's size depends on, and where its measurement is stored for
@@ -780,6 +782,7 @@ impl TextMeasure {
                 truncate_width,
                 size: Some(size),
                 bounds: None,
+                cut: None,
             });
         }
         size
@@ -804,6 +807,7 @@ impl TextLayoutInner {
             truncate_width: self.truncate_width,
             size: self.size,
             bounds: None,
+            cut: None,
         }
     }
 }
@@ -858,16 +862,35 @@ impl TextLayout {
         }
     }
 
-    fn prepaint(&self, bounds: Bounds<Pixels>, text: &str) {
+    fn prepaint(&self, bounds: Bounds<Pixels>, text: &str, window: &mut Window) {
         let mut element_state = self.0.borrow_mut();
         let element_state = element_state
             .as_mut()
             .with_context(|| format!("measurement has not been performed on {text}"))
             .unwrap();
         element_state.bounds = Some(bounds);
+        // In a line that wasn't cut the letters are the same, so few are compared.
+        let cut = element_state.truncate_width.is_some()
+            && (element_state.len != text.len()
+                || element_state.lines.first().is_some_and(|l| !text.starts_with(l.text.as_ref())));
+        element_state.cut = if cut { crate::cut_off::place(text, bounds, window) } else { None };
+    }
+
+    /// What was measured: the lines, how high one is, and where they were put.
+    pub(crate) fn measured<R>(&self, f: impl FnOnce(&[WrappedLine], Pixels, Bounds<Pixels>) -> R) -> R {
+        let state = self.0.borrow();
+        let state = state.as_ref().expect("measurement has not been performed");
+        f(&state.lines, state.line_height, state.bounds.unwrap_or_default())
     }
 
     fn paint(&self, text: &str, window: &mut Window, cx: &mut App) {
+        let cut = self.0.borrow_mut().as_mut().and_then(|state| state.cut.take());
+        if let Some(cut) = cut {
+            crate::cut_off::listen(cut, window);
+        }
+        if let Some(bounds) = self.0.borrow().as_ref().and_then(|state| state.bounds) {
+            crate::select::paint(text, self, bounds, window);
+        }
         self.paint_lines(TextPaintPass::All, window, cx)
             .with_context(|| format!("failed to paint {text}"))
             .unwrap();

@@ -157,6 +157,9 @@
   background-color: rgba(9, 8, 7, 0.97);
   background-image: var(--w-floor);
   background-position: -11px -7px;
+  /* The toolbar's cards size and place their corner marks: without this they'd have 10px of floor. */
+  background-size: auto;
+  background-repeat: repeat;
   border: 6px solid transparent !important;
   border-image: var(--art-frame-thin) 11 / 6px stretch !important;
   border-radius: 0 !important;

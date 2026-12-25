@@ -1,7 +1,9 @@
 //! A cluster jewel's title: its size and type, and a list to search another
 //! (ClusterTypePick.vue). Picking never searches: the Search button lights up.
+use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::Panel;
+use super::magic_menu::Scope;
 use gpui::{AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton, ScrollHandle, Subscription, Window, deferred, div, prelude::*, px};
 use woke_core::data::Namespace;
 use woke_price::actions::cluster::{self, ClusterPick, ClusterSize, cluster_types, match_types, own_type, picked_size};
@@ -43,16 +45,18 @@ impl Panel {
         format!("{} \u{b7} {}", picked_size(&self.edits, id, own).base(), cluster::type_name(&self.edits, id, self.stats(), own).unwrap_or_else(|| "any type".into()))
     }
 
-    /// "This size" / "Any size": the switch the name has on other items.
+    /// "Any size", "This size", "As a base": the steps the name has on other items.
     pub(crate) fn cluster_scope(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.cluster_size()?;
-        let on = self.preset().filters.search_relaxed.as_ref()?.disabled;
-        Some(woke_ui::widgets::chip("cluster-scope", on).when(on, |d| d.bg(ACCENT_SOFT)).child(if on { "This size" } else { "Any size" })
-            .tooltip(tip(if on { "Searching this size only. Click to search every size." } else { "Searching every size. Click to search this size only." }))
-            .on_click(cx.listener(|this, _, _, cx| {
-                if let Some(r) = &mut this.preset_mut().filters.search_relaxed { r.disabled = !r.disabled }
-                this.changed(cx);
-            })).into_any_element())
+        if self.scopes().len() < 2 { return None }
+        let next = if self.has_base_search() { "price it as a base to craft on" } else { "search every size" };
+        let (on, word, help) = match self.scope() {
+            Scope::Any => (false, "Any size", "Searching every size. Click to search this size only.".to_string()),
+            Scope::Own => (true, "This size", format!("Searching this size only. Click to {next}.")),
+            Scope::Base => (true, "As a base", "Searching it as a base to craft on: this size and item level. Click to search every size by its mods.".into()),
+        };
+        Some(woke_ui::widgets::chip("cluster-scope", on).when(on, |d| d.bg(ACCENT_SOFT)).child(word).tooltip(tip(help))
+            .on_click(cx.listener(|this, _, _, cx| this.step_scope(cx))).into_any_element())
     }
 
     fn cluster_now(&self, own: ClusterSize) -> Option<ClusterPick> { cluster::current_type(&self.data, &self.edits, self.preset().id, self.stats(), own) }
@@ -74,7 +78,7 @@ impl Panel {
             FieldEvent::Submit => this.take_cluster(cx),
             FieldEvent::Changed => { if let Some(l) = &mut this.cluster { l.typed(cx) } cx.notify() }
             FieldEvent::Blur => { this.cluster = None; cx.notify() }
-            FieldEvent::Focus | FieldEvent::Step(_) => {}
+            FieldEvent::Focus | FieldEvent::Step(_) | FieldEvent::Rest => {}
         });
         let tab = picked_size(&self.edits, id, size);
         let sel = self.cluster_now(size).and_then(|n| types[tab as usize].iter().position(|t| t.stat_ref == n.stat_ref)).unwrap_or(0);
@@ -142,7 +146,7 @@ impl Panel {
         }).collect::<Vec<_>>();
         let key = |k: &'static str| div().num(XS).px(px(4.)).h(look::tall(15.)).flex().items_center().rounded(px(2.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).child(k);
         let hint = |keys: Vec<&'static str>, words: &'static str| div().flex().items_center().gap(px(3.)).children(keys.into_iter().map(key)).child(words);
-        let drop = div().placed("cluster-drop").occlude().absolute().top(look::tall(28.)).left_0().w(px(300.)).flex().flex_col().label(LG).text_color(FG)
+        let drop = div().placed("cluster-drop").shuts_with_its_box().occlude().absolute().top(look::tall(28.)).left_0().w(px(300.)).flex().flex_col().label(LG).text_color(FG)
             .border_1().border_color(GOLD_FADE).bg(woke_ui::theme::POPUP).shadow(vec![shadow(0., 6., 16., 0., ca(0, 0.6), false)])
             // The mouse going down leaves the typing where it is.
             .on_mouse_down(MouseButton::Left, |_, w, cx| { w.prevent_default(); cx.stop_propagation() })

@@ -42,7 +42,7 @@ pub fn mod_lines(tip: &UniqueTip, variant: Option<&str>) -> Option<ModLines> {
 pub fn shown_mods(data: &GameData, tips: &Tips, info: &BaseType) -> Option<ModLines> {
     unique_mods(data, tips, info, None).or_else(|| {
         let tip = tips.uniques.get(&info.ref_name).filter(|_| !data.is_poe2())?;
-        mod_lines(&UniqueTip { b: tip.b.clone(), v: tip.v.iter().filter(|r| !r.i.is_empty() || !r.e.is_empty()).cloned().collect() }, None)
+        mod_lines(&UniqueTip { b: tip.b.clone(), v: tip.v.iter().filter(|r| !r.i.is_empty() || !r.e.is_empty()).cloned().collect(), ..UniqueTip::default() }, None)
     })
 }
 /// One Foulborn kind's lines and those only it has; the first kind when none is named.
@@ -306,7 +306,7 @@ mod tests {
     #[test]
     fn a_version_takes_its_own_mods() {
         let row = |n: &str, e: &[&str]| UniqueRow { n: Some(n.into()), e: e.iter().map(|s| s.to_string()).collect(), ..UniqueRow::default() };
-        let tip = UniqueTip { b: "Ring".into(), v: vec![row("Fire", &["a", "f"]), row("Cold", &["a", "c"])] };
+        let tip = UniqueTip { b: "Ring".into(), v: vec![row("Fire", &["a", "f"]), row("Cold", &["a", "c"])], ..UniqueTip::default() };
         assert_eq!(mod_lines(&tip, Some("Cold")).unwrap().explicits, ["a", "c"]);
         assert_eq!(mod_lines(&tip, None).unwrap().explicits, ["a"]);
         let mods = ModLines { base: "Ring".into(), implicits: vec![], explicits: vec!["+(10-20) to [Life|Life]".into()] };

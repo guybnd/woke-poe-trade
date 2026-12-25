@@ -203,7 +203,7 @@ fn chart_part(v: &NetWorthWindow, ui: &Ui, n: &Now, l: &Layout, beside: bool, to
 pub fn press(ui: &Ui, p: &Piece, can_start: bool) -> On<(usize, gpui::Point<gpui::Pixels>)> {
     let (ui2, p) = (ui.clone(), p.clone());
     ui.does(move |v, (i, at): (usize, gpui::Point<gpui::Pixels>), w, cx| {
-        let field = cx.new(|cx| { let mut f = Field::number("", w, cx); f.set(line::dropped(&p.series[i]), cx); f });
+        let field = cx.new(|cx| { let mut f = Field::number("", w, cx).steps(woke_ui::steps::Steps::from(0.).by(0.1)); f.set(line::dropped(&p.series[i]), cx); f });
         v.hold.more.spent = Some(field.clone());
         let (from, p, was, known) = (p.series[i].at, p.clone(), ui2.clone(), super::hold::known_of(&v.hold.known, &ui2.s));
         let start: Option<On<i64>> = can_start.then(|| was.does(|v, at: i64, _, _| { v.hold.more.run_from = Some(at); v.feature.act(View::Runs.save(false)) }));
