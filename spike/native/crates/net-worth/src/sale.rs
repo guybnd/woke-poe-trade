@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use woke_net::js::{num as text, round};
 use woke_net::prices::book::PriceBook;
-use woke_net::prices::tags::{NINJA_CURRENCY, POE2_TAGS};
+use woke_net::prices::tags::{POE2_TAGS, is_listed};
 use woke_net::prices::units::PriceUnit;
 use woke_net::prices::worth::Worth;
 use woke_net::related::locale_cmp;
@@ -154,7 +154,7 @@ impl Rates {
         let Some(book) = book else { return Rates { of: HashMap::from([("chaos".into(), 1.)]), days: vec![] } };
         let mut all = Worth::from_book(book, PriceUnit::default(), &book.league).other;
         // PoE 1 sums up those it always did; a sale in another orb says so.
-        if !book.poe2 { all.retain(|tag, _| NINJA_CURRENCY.iter().any(|t| t.0 == tag)) }
+        if !book.poe2 { all.retain(|tag, _| is_listed(tag, false)) }
         all.insert("chaos".into(), 1.);
         if let Some(d) = book.divine.filter(|d| *d != 0.) { all.insert("divine".into(), d); }
         Rates { of: all, days: days.filter_map(|(at, d)| Some((at, d.filter(|d| *d > 0.)?))).collect() }
