@@ -91,6 +91,15 @@ describe('loading', () => {
     expect(fs.readFileSync(cfg(), 'utf8')).toBe('{"a":"backup","widgets":[]}')
   })
 
+  it('a second load never takes the temporary copy of an earlier run', async () => {
+    write('config.json.tmp', '{"a":"temporary","widgets":[]}')
+    // Can't be read: a folder in its place.
+    fs.mkdirSync(cfg())
+    const { store } = make()
+    expect([await store.load(), await store.load()]).toEqual([null, null])
+    expect(store.notice).toBe('unreadable')
+  })
+
   it('two loads at once move the file aside only once', async () => {
     write('config.json', 'nonsense')
     write('config.backup.json', '{"a":"backup","widgets":[]}')

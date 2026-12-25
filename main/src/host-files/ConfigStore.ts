@@ -75,18 +75,10 @@ export class ConfigStore {
     return this.now
   }
 
+  // Read once: the page's load after the server's must not move anything aside
+  // again, nor find an earlier run's temporary copy where the first found none.
   private async read (): Promise<string | null> {
-    if (!this.firstLoad) {
-      this.firstLoad = this.loadFirst()
-      return await this.firstLoad
-    }
-    // A later page load in this run shouldn't move anything aside again.
-    const first = await this.firstLoad
-    try {
-      return await fs.readFile(this.cfgPath, 'utf8')
-    } catch {
-      return first
-    }
+    return await (this.firstLoad ??= this.loadFirst())
   }
 
   // Null when the file doesn't exist. Throws if it's there but stays unreadable.
