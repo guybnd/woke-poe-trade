@@ -13,11 +13,41 @@ index 7bd29ffc6..37d2f44cb 100644
  /// An element which delays the painting of its child until after all of
  /// its ancestors, while keeping its layout as part of the current element tree.
  pub struct Deferred {
+diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
+index 7a195edc2..6b7dc3e81 100644
+--- a/spike/native/vendor/gpui/src/elements/div.rs
++++ b/spike/native/vendor/gpui/src/elements/div.rs
+@@ -4025,7 +4025,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
+                 Some(ActiveTooltip::Visible { tooltip, is_hoverable }) => match tooltip.kind {
+                     _ if *is_hoverable && tooltip_id.is_some_and(|id| id.is_hovered(window)) => false,
+                     TipKind::Item { .. } if window.modifiers().alt => {
+-                        !tooltip_id.is_some_and(|id| id.is_hovered(window))
++                        !tooltip_id.is_some_and(|id| id.is_hovered(window)) && !window.is_over_tooltip()
+                     }
+                     TipKind::Item { .. } => e.button == MouseButton::Right || !hovered,
+                     TipKind::Words => true,
 diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
-index f50aee5eb..965a928ae 100644
+index f50aee5eb..f2d570bd3 100644
 --- a/spike/native/vendor/gpui/src/window.rs
 +++ b/spike/native/vendor/gpui/src/window.rs
-@@ -4598,11 +4598,21 @@ impl Window {
+@@ -1596,6 +1596,8 @@ pub struct Window {
+     pub(crate) tooltip_bounds: Option<TooltipBounds>,
+     /// The tooltip on screen goes, whatever is under the pointer.
+     pub(crate) tooltip_let_go: bool,
++    /// Which hitboxes of the last frame lie over an item's tooltip.
++    over_tooltip: Range<usize>,
+     pub(crate) tips: crate::tips::Tips,
+     /// The mouse left the window while this had the keyboard: nothing in it is under the mouse.
+     pointer_away: bool,
+@@ -2834,6 +2836,7 @@ impl Window {
+             next_tooltip_id: TooltipId::default(),
+             tooltip_bounds: None,
+             tooltip_let_go: false,
++            over_tooltip: 0..0,
+             tips: Default::default(),
+             pointer_away: false,
+             out_of_sight: Vec::new(),
+@@ -4598,11 +4601,28 @@ impl Window {
          #[cfg(any(feature = "inspector", debug_assertions))]
          let inspector_element = self.prepaint_inspector(_inspector_width, cx);
  
@@ -32,15 +62,22 @@ index f50aee5eb..965a928ae 100644
 +            && self.prompt.is_none()
 +            && cx.active_drag.is_none()
 +            && {
-+                self.mouse_hit_test = self.next_frame.hit_test(self.mouse_position);
++                // They aren't in this frame yet, and what they cover isn't under the mouse.
++                self.mouse_hit_test = if self.is_over_tooltip() {
++                    HitTest::default()
++                } else {
++                    self.next_frame.hit_test(self.mouse_position)
++                };
 +                tooltip_element = self.prepaint_tooltip(true, cx);
 +                tooltip_element.is_some()
 +            };
++        let first_over = self.next_frame.hitboxes.len();
 +        self.prepaint_draws_over(below, cx);
++        self.over_tooltip = first_over..self.next_frame.hitboxes.len();
          if let Some(prompt) = self.prompt.take() {
              let mut element = prompt.view.any_view().into_any_element();
              let prompt_layout_id = element.request_layout(self, cx);
-@@ -4627,9 +4637,11 @@ impl Window {
+@@ -4627,9 +4647,11 @@ impl Window {
              self.shut_tips();
              self.tips.item_up = false;
          } else {
@@ -55,7 +92,7 @@ index f50aee5eb..965a928ae 100644
              self.tooltip_let_go = false;
          }
  
-@@ -4644,7 +4656,11 @@ impl Window {
+@@ -4644,7 +4666,11 @@ impl Window {
          #[cfg(any(feature = "inspector", debug_assertions))]
          self.paint_inspector(inspector_element, cx);
  
@@ -68,7 +105,7 @@ index f50aee5eb..965a928ae 100644
  
          if let Some(mut prompt_element) = prompt_element {
              prompt_element.paint(self, cx);
-@@ -4708,7 +4724,8 @@ impl Window {
+@@ -4708,7 +4734,8 @@ impl Window {
          self.tooltip_bounds.as_ref().map(|t| t.bounds)
      }
  
@@ -78,7 +115,7 @@ index f50aee5eb..965a928ae 100644
          self.tips.item_up = false;
          let mut requests: Vec<TooltipRequest> =
              self.next_frame.tooltip_requests.iter().rev().flatten().cloned().collect();
-@@ -4720,6 +4737,9 @@ impl Window {
+@@ -4720,6 +4747,9 @@ impl Window {
              _ => 2,
          });
          for request in requests {
@@ -88,11 +125,20 @@ index f50aee5eb..965a928ae 100644
              let mut element = request.tooltip.view.clone().into_any_element();
              let mut drawn = request.drawn.clone();
              let mut size = self.as_drawn(&drawn, |window| {
-@@ -4807,7 +4827,32 @@ impl Window {
+@@ -4807,7 +4837,41 @@ impl Window {
          Some(tooltip_bounds)
      }
  
 -    fn prepaint_deferred_draws(&mut self, cx: &mut App) {
++    /// The mouse was last on something drawn with `OVER_ITEM_TOOLTIPS`.
++    pub(crate) fn is_over_tooltip(&self) -> bool {
++        let over = self.rendered_frame.hitboxes.get(self.over_tooltip.clone());
++        over.into_iter().flatten().any(|h| {
++            h.behavior == HitboxBehavior::BlockMouse
++                && h.bounds.intersect(&h.content_mask.bounds).contains(&self.mouse_position)
++        })
++    }
++
 +    fn has_draws_over(&self, below: usize) -> bool {
 +        self.next_frame.deferred_draws[..below].iter().any(|d| d.priority >= crate::OVER_ITEM_TOOLTIPS)
 +    }
@@ -122,7 +168,7 @@ index f50aee5eb..965a928ae 100644
          assert_eq!(self.element_id_stack.len(), 0);
  
          // Process deferred draws in multiple rounds to support nesting.
-@@ -4820,81 +4865,94 @@ impl Window {
+@@ -4820,81 +4884,94 @@ impl Window {
          // slices on the next frame. Moving the draws out and re-appending them
          // shifts the indices of nested draws, causing reused subtrees to graft
          // the wrong deferred draws and panic in the dispatch tree.
@@ -275,7 +321,7 @@ index f50aee5eb..965a928ae 100644
          assert_eq!(self.element_id_stack.len(), 0);
  
          // Paint all deferred draws in priority order.
-@@ -4906,6 +4964,9 @@ impl Window {
+@@ -4906,6 +4983,9 @@ impl Window {
          let traversal_order = self.deferred_draw_traversal_order();
          let mut deferred_draws = mem::take(&mut self.next_frame.deferred_draws);
          for deferred_draw_ix in traversal_order {

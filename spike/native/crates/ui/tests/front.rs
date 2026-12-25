@@ -78,6 +78,21 @@ impl<'a> T<'a> {
     fn press(&mut self, at: Point<Pixels>) { self.cx.simulate_mouse_move(at, None, Modifiers::alt()); self.order(); self.cx.simulate_click(at, Modifiers::alt()); }
 }
 
+/// Both dragged off, the second a little over the first.
+fn two_kept(t: &mut T) -> (gpui::Bounds<Pixels>, gpui::Bounds<Pixels>) {
+    for (at, to) in [(ONE, point(px(300.), px(100.))), (TWO, point(px(340.), px(140.)))] {
+        t.hover(at);
+        let grip = t.place("tip-handle").origin + point(px(20.), px(10.));
+        t.drag(grip, to);
+        t.cx.simulate_mouse_move(OFF, None, Modifiers::none());
+    }
+    // Dropped on the first it stood beside it.
+    let grip = t.place("kept-2").origin + point(px(20.), px(10.));
+    t.drag(grip, point(px(500.), px(300.)));
+    t.cx.simulate_mouse_move(OFF, None, Modifiers::none());
+    (t.place("kept-1"), t.place("kept-2"))
+}
+
 #[gpui::test]
 fn a_words_card_is_over_the_tooltip_it_was_opened_from(cx: &mut TestAppContext) {
     let mut t = T::new(cx);
@@ -129,18 +144,8 @@ fn it_goes_along_when_its_tooltip_is_dragged_off(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_pressed_tooltip_comes_to_the_front_with_its_own(cx: &mut TestAppContext) {
     let mut t = T::new(cx);
-    for (at, to) in [(ONE, point(px(300.), px(100.))), (TWO, point(px(340.), px(140.)))] {
-        t.hover(at);
-        let grip = t.place("tip-handle").origin + point(px(20.), px(10.));
-        t.drag(grip, to);
-        t.cx.simulate_mouse_move(OFF, None, Modifiers::none());
-    }
-    // Dropped on the first it stood beside it: apart again, a little over it.
-    let grip = t.place("kept-2").origin + point(px(20.), px(10.));
-    t.drag(grip, point(px(500.), px(300.)));
-    t.cx.simulate_mouse_move(OFF, None, Modifiers::none());
+    let (one, two) = two_kept(&mut t);
     assert_eq!(t.order(), ["one", "two"]);
-    let (one, two) = (t.place("kept-1"), t.place("kept-2"));
     t.press(one.origin + point(px(60.), px(80.)));
     assert_eq!(t.order(), ["two", "one"]);
     t.pin("word", one.center(), one.center(), true);
@@ -184,4 +189,75 @@ fn cards_stay_while_something_is_dragged(cx: &mut TestAppContext) {
     assert_eq!(t.order(), ["word"]);
     t.cx.simulate_mouse_up(from + point(px(20.), px(20.)), MouseButton::Left, Modifiers::none());
     assert_eq!(t.order(), ["word"]);
+}
+/// With no card left the order is only who was pressed last.
+#[gpui::test]
+fn a_closed_card_leaves_nothing_behind(cx: &mut TestAppContext) {
+    let mut t = T::new(cx);
+    let (one, two) = two_kept(&mut t);
+    t.hover(TWO);
+    let word = t.place("item-tip").center();
+    t.pin("word", word, point(px(560.), px(20.)), false);
+    t.cx.simulate_mouse_move(OFF, None, Modifiers::none());
+    t.press(two.origin + point(px(190.), px(100.)));
+    assert_eq!(t.order(), ["one", "word", "two"]);
+    let x = t.place("word-close").center();
+    t.press(x);
+    assert_eq!(t.order(), ["one", "two"]);
+    t.press(one.origin + point(px(10.), px(60.)));
+    assert_eq!(t.order(), ["two", "one"]);
+}
+/// A word of the front one is that one's, also where another's card lies under it.
+#[gpui::test]
+fn a_card_belongs_to_the_one_its_word_was_seen_in(cx: &mut TestAppContext) {
+    let mut t = T::new(cx);
+    let (one, two) = two_kept(&mut t);
+    let both = two.origin + point(px(60.), px(80.));
+    t.pin("word", one.origin + point(px(20.), px(80.)), both - point(px(20.), px(20.)), true);
+    t.press(two.origin + point(px(10.), px(110.)));
+    assert_eq!(t.order(), ["one", "word", "two"]);
+    t.pin("its own", both, both, true);
+    assert_eq!(t.order(), ["one", "two", "its own"]);
+    t.press(two.origin + point(px(10.), px(60.)));
+    assert_eq!(t.order(), ["one", "two", "its own"]);
+}
+/// What a card covers isn't under the mouse: its tooltip goes, and none comes.
+#[gpui::test]
+fn a_row_under_a_card_shows_nothing(cx: &mut TestAppContext) {
+    let mut t = T::new(cx);
+    t.hover(TWO);
+    let word = t.place("item-tip").center();
+    t.pin("word", word, point(px(60.), px(10.)), false);
+    t.hover(ONE);
+    t.cx.simulate_mouse_move(ONE, None, Modifiers::none());
+    assert_eq!(t.order(), ["one", "word"]);
+    t.cx.simulate_mouse_move(point(px(80.), px(30.)), None, Modifiers::none());
+    assert_eq!(t.order(), ["word"]);
+}
+/// A press on it isn't one beside the tooltip, which would send that away.
+#[gpui::test]
+fn a_press_on_a_card_leaves_the_tooltip(cx: &mut TestAppContext) {
+    let mut t = T::new(cx);
+    t.hover(ONE);
+    let word = t.place("item-tip").center();
+    t.pin("word", word, point(px(400.), px(200.)), false);
+    t.press(point(px(450.), px(250.)));
+    assert_eq!(t.order(), ["one", "word"]);
+    t.press(OFF);
+    assert_eq!(t.order(), ["word"]);
+}
+/// A word under a tooltip that was pressed to the front doesn't hear the mouse.
+#[gpui::test]
+fn what_is_covered_is_told(cx: &mut TestAppContext) {
+    let mut t = T::new(cx);
+    let (one, two) = two_kept(&mut t);
+    let (both, only) = (two.origin + point(px(60.), px(80.)), one.origin + point(px(10.), px(60.)));
+    let covered = |t: &mut T, at| { t.cx.simulate_mouse_move(at, None, Modifiers::none()); t.order(); t.cx.update(|w, _| kept::is_covered(w)) };
+    assert!(!covered(&mut t, both), "the one at the pointer is over the kept ones");
+    t.pin("word", one.center(), both - point(px(5.), px(5.)), true);
+    assert!(covered(&mut t, both) && !covered(&mut t, only));
+    t.press(both);
+    let x = t.place("word-close").center();
+    t.press(x);
+    assert!(!covered(&mut t, both));
 }

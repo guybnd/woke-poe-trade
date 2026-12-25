@@ -1596,6 +1596,8 @@ pub struct Window {
     pub(crate) tooltip_bounds: Option<TooltipBounds>,
     /// The tooltip on screen goes, whatever is under the pointer.
     pub(crate) tooltip_let_go: bool,
+    /// Which hitboxes of the last frame lie over an item's tooltip.
+    over_tooltip: Range<usize>,
     pub(crate) tips: crate::tips::Tips,
     /// The mouse left the window while this had the keyboard: nothing in it is under the mouse.
     pointer_away: bool,
@@ -2834,6 +2836,7 @@ impl Window {
             next_tooltip_id: TooltipId::default(),
             tooltip_bounds: None,
             tooltip_let_go: false,
+            over_tooltip: 0..0,
             tips: Default::default(),
             pointer_away: false,
             out_of_sight: Vec::new(),
@@ -4608,11 +4611,18 @@ impl Window {
             && self.prompt.is_none()
             && cx.active_drag.is_none()
             && {
-                self.mouse_hit_test = self.next_frame.hit_test(self.mouse_position);
+                // They aren't in this frame yet, and what they cover isn't under the mouse.
+                self.mouse_hit_test = if self.is_over_tooltip() {
+                    HitTest::default()
+                } else {
+                    self.next_frame.hit_test(self.mouse_position)
+                };
                 tooltip_element = self.prepaint_tooltip(true, cx);
                 tooltip_element.is_some()
             };
+        let first_over = self.next_frame.hitboxes.len();
         self.prepaint_draws_over(below, cx);
+        self.over_tooltip = first_over..self.next_frame.hitboxes.len();
         if let Some(prompt) = self.prompt.take() {
             let mut element = prompt.view.any_view().into_any_element();
             let prompt_layout_id = element.request_layout(self, cx);
@@ -4825,6 +4835,15 @@ impl Window {
         });
 
         Some(tooltip_bounds)
+    }
+
+    /// The mouse was last on something drawn with `OVER_ITEM_TOOLTIPS`.
+    pub(crate) fn is_over_tooltip(&self) -> bool {
+        let over = self.rendered_frame.hitboxes.get(self.over_tooltip.clone());
+        over.into_iter().flatten().any(|h| {
+            h.behavior == HitboxBehavior::BlockMouse
+                && h.bounds.intersect(&h.content_mask.bounds).contains(&self.mouse_position)
+        })
     }
 
     fn has_draws_over(&self, below: usize) -> bool {
