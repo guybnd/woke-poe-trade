@@ -118,6 +118,25 @@ fn work(p: &mut Play, poe2: bool) {
     p.until("map mods off", |v| off(v) != had);
     p.r.key("ctrl-z");
     p.until("map mods back", |v| *v == *first);
+    if !poe2 {
+        // A mod the game no longer has can be taken out of the ratings; one it has stays.
+        const KNOWN: &str = "Players cannot Regenerate Life, Mana or Energy Shield";
+        const GONE: &str = "Monsters are made of cheese";
+        let rate = |v: &mut Value, r: Value| { let w = v["widgets"].as_array_mut().unwrap().iter_mut().find(|w| w["wmType"] == "woke-map-mods").unwrap(); let p = &mut w["profiles"][0]["ratings"]; std::mem::replace(p, r) };
+        let had = std::cell::Cell::new(Value::Null);
+        p.app.change(&mut |v| had.set(rate(v, json!({ KNOWN: "deadly", GONE: "warn" }))));
+        p._all.settings(&|_| true);
+        p.r.settle();
+        p.go(json!({ "page": "about" }));
+        p.go(json!({ "page": "map-mods" }));
+        p.r.wait("t27.gone-c-b0");
+        p.r.shot("rated-gone");
+        p.r.click("t27.gone-c-b0");
+        p.until("the dead rating out", |v| { let t = v.to_string(); t.contains(KNOWN) && !t.contains(GONE) });
+        p.app.change(&mut |v| { rate(v, had.take()); });
+        p._all.settings(&|_| true);
+        p.r.settle();
+    }
     // The search, worked with the keys.
     p.r.key("ctrl-f");
     p.typed("sound");
