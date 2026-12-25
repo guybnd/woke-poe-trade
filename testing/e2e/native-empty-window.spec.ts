@@ -6,17 +6,14 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
+import { pageScript } from './native-shim'
 import type { Overlay } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
 test.skip(!!process.env.WOKE_NATIVE_HOST, 'has the page script already')
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const PARTS = fileURLToPath(new URL('../../spike/native/crates/pages/src/', import.meta.url))
-const part = (name: string) => fs.readFileSync(PARTS + name, 'utf8')
-const SHIM = () => part('shim.js').replace('native: [] }', "native: ['menu', 'price-check', 'woke-loot-filter', 'big-hit', 'tree-marks', 'scan-marks', 'notices'] }")
-  .replace('/*unsaved*/', () => part('unsaved.js')).replace('/*holds*/', () => part('holds.js'))
-  .replace("'wss://woke.invalid/events'", "'ws://' + location.host + '/events'")
+const SHIM = () => pageScript({ line: true })
 
 /** The browser's channel to the app, over the fake app's own line. What the page script says of itself is kept in `told`. */
 async function native (page: Page) {

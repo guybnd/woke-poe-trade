@@ -3,6 +3,7 @@ import type { Component } from 'vue'
 import { pushHostConfig, configFilledIn } from '@/web/Config'
 import type { WidgetSpec } from '@/web/overlay/interfaces'
 import { captureVueError } from './app/report'
+import { codeLoaded, loadsLater } from './early-keys'
 import { codeIs } from './shared/empty-window'
 import { inNativeApp } from './shared/native'
 
@@ -16,12 +17,14 @@ export function lazyWidget (spec: WidgetSpec, load: () => Promise<{ default: Com
   // another address is it asked for again. Its error has the address.
   let file: string | undefined
   let nth = 0
+  loadsLater(spec.type)
   return Object.assign(defineAsyncComponent({
     loader: async () => {
       codeIs(spec.type, 'on its way')
       const m = await (file ? import(/* @vite-ignore */ `${file}?again=${++nth}`) as ReturnType<typeof load> : load())
       codeIs(spec.type, 'there')
       hostConfigAfterMount()
+      codeLoaded(spec.type)
       return m
     },
     // Vue keeps it as failed too, and the window would stay away until a restart.

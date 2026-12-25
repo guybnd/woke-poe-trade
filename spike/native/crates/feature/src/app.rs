@@ -20,6 +20,7 @@ pub trait App: Send + Sync + 'static {
     /// Changes the settings as they are at that moment, saves them, and tells every window.
     fn change(&self, f: &mut dyn FnMut(&mut Value));
     /// What today's page can ask of its main process: "doc-put", "sessions-list", "trades-add". Waits for the answer.
+    /// A file written with "doc-put" is told to every feature, as `topics::DOC`.
     /// `game`: whose files it's about, which needn't be the one played now; none for what is the same in both.
     fn ask(&self, game: Option<Game>, op: &str, args: &Value) -> Asked;
     /// Whole lines of a log between two places in it, from the first written at
@@ -48,8 +49,6 @@ pub trait App: Send + Sync + 'static {
     fn over(&self, _what: Value) {}
     /// An event for today's pages that are still open.
     fn tell_page(&self, topic: &str, data: Value);
-    /// The same for the features (`Features::told`).
-    fn tell_all(&self, _topic: &str, _data: Value) {}
     /// The folder with the newest data of that game: what `GameData::load` and its like take.
     fn data_root(&self, _game: Game) -> PathBuf { PathBuf::new() }
     /// Asks for poe.ninja's prices at once. How long it can't be asked yet: then nothing was done.

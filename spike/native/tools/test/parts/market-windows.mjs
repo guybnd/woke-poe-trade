@@ -328,15 +328,10 @@ const toWeights = part('flips-weights', 45, "Weights in Flips opens the settings
   await press(p, FLIPS, essences()[0])
   const family = wordsIn(p, essences()[1])[0] ?? 'Essences'
   await press(p, FLIPS, 'weights')
-  // The app's own window says it in words; a page is asked where it has them.
-  const own = () => p.place(O, SETTINGS), page = '[data-flip-weights] [data-setting]'
-  finds.check('it opens the settings', await p.wait(async () => own() || await p.shows(SETTINGS), 10000), names(p))
-  const seen = async () => {
-    if (own()) return wordsIn(p, own()).some(w => w.startsWith('Drop weights') && w.includes(family))
-    const [main, at] = [await p.box('main', SETTINGS), await p.box(page, SETTINGS)]
-    return !!main && !!at && within(middle(at), main)
-  }
-  finds.check('with the drop weights in view', await p.wait(seen, 4000, 150), own() ? show(wordsIn(p, own()).slice(0, 40)) : show(await p.box(page, SETTINGS)))
+  const own = () => p.place(O, SETTINGS)
+  finds.check('it opens the settings', await p.wait(own, 10000), names(p))
+  const seen = () => own() && wordsIn(p, own()).some(w => w.startsWith('Drop weights') && w.includes(family))
+  finds.check('with the drop weights in view', await p.wait(seen, 4000, 150), own() ? show(wordsIn(p, own()).slice(0, 40)) : names(p))
   await p.keep('flips-weights')
   if (own()) finds.check('the settings shut', await shut(p, SETTINGS))
   await p.overlay(true)

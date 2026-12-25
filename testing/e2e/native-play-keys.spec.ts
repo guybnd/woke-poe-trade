@@ -1,6 +1,6 @@
 // Parts of the Windows test (spike/native/tools/test/parts/play-keys.mjs) on the page alone. `trade-keys` whole: whether
 // it finds the offers where the page has them, and what each key types. Of `tool-hotkeys` what it reads off the page,
-// Campaign's card. Only on request, as native-windows-parts.spec.ts.
+// Campaign's card. Only on request.
 import path from 'path'
 import { fileURLToPath, pathToFileURL } from 'url'
 import { test, expect } from './harness'

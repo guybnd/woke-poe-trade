@@ -9,7 +9,7 @@ use crate::sale::{Rates, Sale};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use woke_net::prices::tags::{NINJA_CURRENCY, POE1_TAGS};
+use woke_net::prices::tags::{POE1_TAGS, is_listed};
 use woke_sessions::saved::{no, num, num_or, soft, whole};
 
 /// Currency that came into the stash at a read.
@@ -120,7 +120,7 @@ impl Outside {
 pub struct Sums { pub before: f64, pub faustus: f64, pub left_out_collected: f64, pub left_out: f64 }
 
 /// The currencies a sale's money is told apart by, today's.
-fn known() -> impl Iterator<Item = &'static (&'static str, &'static str)> { POE1_TAGS.iter().filter(|t| matches!(t.0, "chaos" | "divine") || NINJA_CURRENCY.iter().any(|n| n.0 == t.0)) }
+fn known() -> impl Iterator<Item = &'static (&'static str, &'static str)> { POE1_TAGS.iter().filter(|t| matches!(t.0, "chaos" | "divine") || is_listed(t.0, false)) }
 fn orb(tag: &str) -> Option<&'static str> { known().find(|t| t.0 == tag).map(|t| t.1) }
 fn tag(orb: &str) -> Option<&'static str> { known().find(|t| t.1 == orb).map(|t| t.0) }
 /// The currency a read brought, less what it took.

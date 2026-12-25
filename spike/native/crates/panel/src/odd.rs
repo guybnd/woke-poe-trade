@@ -147,7 +147,7 @@ impl Odd {
         cx.notify();
     }
     fn worth(&self) -> Option<Worth> {
-        Some(Worth::from_book(&self.market.as_ref()?.prices.book(), self.kit.unit(), &self.league))
+        Some(Worth::of_listings(&self.market.as_ref()?.prices.book(), self.kit.unit(), &self.league))
     }
     fn link(&self, item: &NewItem) -> String {
         let opts = self.market.as_ref().map(|m| m.client.options()).unwrap_or_else(|| woke_net::ClientOptions { poe2: self.kit.data.is_poe2(), ..Default::default() });

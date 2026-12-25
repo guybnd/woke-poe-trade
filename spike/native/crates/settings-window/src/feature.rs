@@ -314,6 +314,8 @@ impl Feature for Options {
                 (form["names"], form["open"]) = (json!(woke_settings::report::names(&s.value)), open.into());
                 cx.ask_later(Lane::Aside, "issue-report", form, move |a, me, cx| {
                     let a = a.and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string()));
+                    // Each is made on a thread of its own: one asked for before the last answer comes too late.
+                    if me.facts["report"]["nth"].as_u64().is_some_and(|n| n > u64::from(nth)) { return }
                     me.facts["report"] = match a { Ok(issue) => json!({ "nth": nth, "issue": issue }), Err(e) => json!({ "nth": nth, "error": e }) };
                     cx.changed();
                 });

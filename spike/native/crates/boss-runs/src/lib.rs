@@ -6,6 +6,7 @@ pub mod feature;
 pub mod luck;
 pub mod nightmare;
 pub mod notes;
+pub mod offers;
 pub mod prefs;
 pub mod prices;
 pub mod table;

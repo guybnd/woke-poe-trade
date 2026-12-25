@@ -11,8 +11,8 @@ use crate::FAINT;
 #[derive(Default)]
 pub struct Toolkit { /** Key and text, the hotkeys' first. */ lines: Vec<(String, String)>, seen: Vec<String>, wake: u32 }
 
-/// What the app finds out by itself (settings-window/src/health.rs).
-const OWN: [&str; 3] = ["hotkeys", "client-log", "game-settings"];
+/// What the app finds out by itself (app/src/overlay/health.rs).
+const OWN: [&str; 4] = ["hotkeys", "client-log", "game-settings", "pob-active-build"];
 /// The page of the settings that fixes it.
 fn page(key: &str) -> Option<&'static str> {
     match key { "hotkeys" => Some("Hotkeys"), "client-log" | "game-settings" => Some("Game & league"), _ => None }

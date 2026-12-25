@@ -69,7 +69,7 @@ async function card (p, id) {
   return b && p.place('dock', `card ${id}`)
 }
 /** What could stand over the icons, for the message. */
-const inTheWay = async p => `Under the mouse: ${await p.act('under')}. ` + (p.asked ? `Open: ${(await p.tools())?.join(', ') || 'no tool'}. ` : '') + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
+const inTheWay = async p => `Under the mouse: ${await p.act('under')}. ` + `Open: ${p.tools().join(', ') || 'no tool'}. ` + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
 export async function mustCard (p, id) {
   await needIcon(p, id)
   const from = icon(p, id), b = await card(p, id)
@@ -527,7 +527,7 @@ const bar = [
     p.mark()
     await p.key('Ctrl+Space')
     finds.check('the hotkey arrives', await p.wait(() => p.said('hotkey Ctrl + Space'), 2000))
-    if (!await p.wait(() => searchUp(p), 5000)) throw new NotReached(`Ctrl + Space didn't open the search. Open: ${(await p.tools())?.join(', ') || 'no tool'}. The game is ${await p.front() ? '' : 'not '}in front`)
+    if (!await p.wait(() => searchUp(p), 5000)) throw new NotReached(`Ctrl + Space didn't open the search. Open: ${p.tools().join(', ') || 'no tool'}. The game is ${await p.front() ? '' : 'not '}in front`)
     await sleep(400)
     await p.act('type keys')
     finds.check('"keys" is answered with your hotkeys', await p.wait(() => /Shift/.test(searchSays(p)), 5000), searchSays(p).slice(0, 300))
@@ -554,10 +554,10 @@ const bar = [
       done.add(next[0])
       const old = new Set(p.places('overlay').map(a => a[0]))
       await p.click(middle(next[1]))
-      const up = await p.wait(async () => (await p.tools())?.length || p.places('overlay').filter(a => !old.has(a[0]) && !/^(tip|seen-|show-|fold-|group-|note-)/.test(a[0])).length > 3, 9000)
+      const up = await p.wait(async () => p.tools().length || p.places('overlay').filter(a => !old.has(a[0]) && !/^(tip|seen-|show-|fold-|group-|note-)/.test(a[0])).length > 3, 9000)
       await sleep(700)
       await p.keep(next[0])
-      finds.check(`${next[0].slice(5)}: Show me opens something`, up, (await p.tools())?.join(', '))
+      finds.check(`${next[0].slice(5)}: Show me opens something`, up, p.tools().join(', '))
       await p.tidy()
       if (!icon(p, 'whats-new')) break
     }
@@ -603,7 +603,7 @@ const bar = [
         await sleep(400)
         await press(p, `tool-${own}`)
       } else {
-        // All tools has moved with the size: not where p.open looks for it.
+        // All tools has moved with the size: not where p.allTools looks for it.
         await launcher(p)
         await p.act(`type ${name}`)
         await sleep(350)
@@ -737,7 +737,7 @@ const bar = [
       finds.check(`no check is up before the one of ${from}`, !checkUp(p))
       p.mark()
       await p.key('Ctrl+V')
-      finds.check(`an item of ${from} is price checked`, await p.wait(() => checkUp(p), 5000), `${names(p)}; tools ${show(await p.tools())}; ${s.log.slice(-5).join(' | ')}`)
+      finds.check(`an item of ${from} is price checked`, await p.wait(() => checkUp(p), 5000), `${names(p)}; tools ${show(p.tools())}; ${s.log.slice(-5).join(' | ')}`)
       await p.keep(`pasted-${from.replaceAll(' ', '-')}`)
       await p.key('Escape')
       await p.wait(() => !checkUp(p), 2500)

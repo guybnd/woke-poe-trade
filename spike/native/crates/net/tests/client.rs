@@ -449,14 +449,13 @@ fn a_game_started_again_still_owes_the_site_its_wait() {
 
 /// PoE 2 asks mostly in exalts; an orb with no price known counts for nothing.
 #[test]
-fn unid_listings_in_every_orb() {
+fn unid_listings_in_chaos_divines_and_exalts() {
     let at = |amount: f64, currency: &str| woke_net::trade::listing::Listing { price_amount: amount, price_currency: currency.into(), ..Default::default() };
     let all = [at(90.0, "chaos"), at(2.0, "exalted"), at(1.0, "divine"), at(5.0, "regal")];
-    let quote = |worth: Worth, min| woke_net::prices::unid::quote(&all, &worth, min);
-    assert_eq!(quote(worth(&[("exalted", 50.0)]), 3), Some(100.0));
-    assert_eq!(quote(worth(&[]), 2), Some(145.0));
-    assert_eq!(quote(worth(&[("exalted", 50.0), ("regal", 1.0)]), 4), Some(95.0));
-    assert_eq!(quote(Worth::default(), 2), None);
+    let quote = |exalt, min| woke_net::prices::unid::quote(&all, &Worth { rates: Rates { exalt, ..worth(&[]).rates }, ..worth(&[("exalted", 8.0), ("regal", 1.0)]) }, min);
+    // PoE 1 has no rate for exalts there, though they have a price.
+    assert_eq!([quote(Some(50.0), 3), quote(None, 2), quote(None, 3)], [Some(100.0), Some(145.0), None]);
+    assert_eq!(woke_net::prices::unid::quote(&all, &Worth::default(), 2), None);
 }
 
 #[test]
