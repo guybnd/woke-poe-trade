@@ -30,6 +30,8 @@ const CAMPAIGN: &str = "woke-campaign";
 pub trait Outside: Send + Sync + 'static {
     /// The game's items, to find a unique's price with.
     fn data(&self, game: Game) -> Option<Arc<GameData>>;
+    /// The folder the app came with. Newer data that it downloads has no pictures with it.
+    fn pictures(&self) -> std::path::PathBuf;
 }
 
 /// A build in the list. `id`: its row, the same one after its file moved.
@@ -463,8 +465,8 @@ impl Builds {
     }
     fn load_passives(&mut self, cx: &mut Cx<Self>) {
         if self.passives.is_some() || std::mem::replace(&mut self.reading_passives, true) { return }
-        let (root, poe2) = (cx.data_root(), self.poe2);
-        cx.later(Lane::Aside, move || Passives::load(&root, poe2), move |p, f, cx| {
+        let (root, pictures, poe2) = (cx.data_root(), self.outside.pictures(), self.poe2);
+        cx.later(Lane::Aside, move || Passives::load(&root, poe2).map(|mut p| { p.root = pictures; p }), move |p, f, cx| {
             if f.poe2 != poe2 { return }
             match p {
                 Ok(p) => {

@@ -61,7 +61,10 @@ impl App for Fake {
     fn log(&self, line: &str) { self.faults.lock().unwrap().push(line.into()) }
 }
 pub struct Data;
-impl Outside for Data { fn data(&self, g: Game) -> Option<Arc<GameData>> { GameData::load(&public(), if two(g) { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).ok().map(Arc::new) } }
+impl Outside for Data {
+    fn data(&self, g: Game) -> Option<Arc<GameData>> { GameData::load(&public(), if two(g) { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).ok().map(Arc::new) }
+    fn pictures(&self) -> PathBuf { public() }
+}
 
 /// Both games have settings and a folder of builds; the other's must never change.
 pub struct Run { pub app: Arc<Fake>, pub all: Features, pub h: Handle<Builds>, pub game: Game }

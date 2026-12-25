@@ -88,7 +88,7 @@ pub struct Class { pub name: String, pub start: u64, #[serde(default)] overrides
 
 pub struct Passives {
     pub poe2: bool,
-    /// The app's data folder: its pictures are there too.
+    /// Where the tree's pictures are.
     pub root: PathBuf,
     pub nodes: Nodes,
     /// The game's jewel sockets in its own order: a read's jewel is a place in it.
