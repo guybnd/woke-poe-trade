@@ -93,7 +93,7 @@ mod on_windows {
             let (up, is_up) = channel();
             let desk = |_| page::Answer::new(200, "text/html", b"<title>Tools</title><body style='background:#000'><script>chrome.webview.postMessage('here')</script>".to_vec());
             // As the app opens it.
-            let tools = Browser::open(Options::tools(kept, [100, 100, 1000, 700], Own { desk: Arc::new(desk), script: "window.made=1".into(), waits: false }), move |e| match e {
+            let tools = Browser::open(Options::tools(kept, [100, 100, 1000, 700], Own { desk: Arc::new(desk), script: "window.made=1".into(), alone: false }), move |e| match e {
                 Event::Said(_) => { let _ = up.send(()); }
                 Event::Ending => if let Some(s) = SITES.with(|s| s.borrow_mut().take()) { s.clear() },
                 Event::Failed(e) => println!("  the tools' window: {e}"),

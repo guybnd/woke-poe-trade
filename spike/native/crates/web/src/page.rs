@@ -140,8 +140,10 @@ pub fn hand_over() {
 pub fn stage() -> Option<HWND> { window_of() }
 /// Its browser, for one of those: at once, or when it is there. It starts for the first that asks.
 pub fn browser(what: impl FnOnce(&ICoreWebView2Environment) + 'static) { super::window::on_engine(Box::new(what)) }
-/// After the page that is the window's own: that one waits until an earlier run's browser let go of the folder.
-pub fn once_up(what: impl FnOnce() + 'static) { super::window::on_page(Box::new(move |_, _| what())) }
+/// One of those is there. In a window with no page of its own the browser is known by them. `over`: it keeps ending by itself.
+pub fn joined(view: &ICoreWebView2, over: impl Fn() + 'static) -> Result<()> { super::window::joined(view, over) }
+/// The last of those goes, by `close`: the browser stays for the next.
+pub fn keep(close: impl FnOnce() + 'static) { super::window::keep(close) }
 /// For another thread's words to it.
 pub fn mouth() -> Option<super::Mouth> { super::window::mouth_of() }
 /// For `WOKE_WAKES`: what kind of message it was, never what it says.
