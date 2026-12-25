@@ -72,8 +72,7 @@ impl RateChip {
     fn ladder(&self, v: &DivRate) -> impl IntoElement + use<> {
         let poe2 = self.poe2;
         let divine = move |size: f32| picture(coin_file("div", poe2), size);
-        div().px(px(10.)).pt(px(6.)).pb(px(7.)).bg(TIP_BG).border_1().border_color(FRAME).rounded(px(2.))
-            .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+        woke_ui::widgets::framed(div().px(px(10.)).pt(px(6.)).pb(px(7.))
             .text_color(FG).num(SM).line_height(px(16.7)).whitespace_nowrap()
             .child(div().flex().items_center().gap(px(5.)).pb(px(4.)).mb(px(3.)).border_b_1().border_color(LINE).child(divine(13.8))
                 .child(div().label(SM).text_color(GOLD).child("Divine Orb")).child(div().flex_1()).child(price_text(&v.text, 11.5, poe2).pl(px(14.))))
@@ -82,7 +81,7 @@ impl RateChip {
                 .child(div().px(px(8.)).text_color(FAINT).child("→"))
                 .child(div().flex().flex_1().justify_end().child(price_text(&r.text, 11.5, poe2)))))
             .child(div().mt(px(4.)).pt(px(4.)).border_t_1().border_color(LINE).flex().items_center().gap(px(10.)).text_size(XS).text_color(FAINT)
-                .child("From poe.ninja").child(div().flex_1()).child(div().flex().items_center().gap(px(4.)).child(key_cap("Right-click")).child("unit")))
+                .child("From poe.ninja").child(div().flex_1()).child(div().flex().items_center().gap(px(4.)).child(key_cap("Right-click")).child("unit"))))
     }
 }
 

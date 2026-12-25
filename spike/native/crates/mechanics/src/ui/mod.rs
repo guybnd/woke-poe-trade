@@ -22,6 +22,7 @@ use woke_net::prices::trust::skip_thin_title;
 use woke_ui::look::{art, wide};
 use woke_ui::parts::item::names;
 use woke_ui::parts::look::*;
+use woke_ui::parts::carved::{group_fold, rule_down};
 use woke_ui::parts::{group, on, slot};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::{chip, chip_button};
@@ -106,7 +107,7 @@ impl MechanicsWindow {
         let p = self.now.prefs.clone();
         let names = p.names;
         let all = table(self.now.poe2).mechanics.iter().filter(|m| !p.hidden.contains(&m.id)).map(|m| self.slot(m, m.id == open.id, names, cx)).collect::<Vec<_>>();
-        div().flex().flex_none().flex_col().when(names, |d| d.w(wide(136.))).border_r_1().border_color(LINE)
+        div().flex().flex_none().flex_col().when(names, |d| d.w(wide(136.)))
             .child(div().relative().flex().flex_1().min_h_0()
                 .child(div().placed("mechanics").flex().flex_col().flex_1().gap(px(2.)).py(px(6.)).px(px(4.)).overflow_y_scroll().track_scroll(&self.scroll[0]).children(all)))
             .child(div().placed("names").flex().flex_none().items_center().justify_center().h(woke_ui::look::tall(24.)).border_t_1().border_color(LINE).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG))
@@ -157,10 +158,9 @@ impl MechanicsWindow {
             }));
         }
         let open = self.now.prefs.tips;
-        let head = group("Rules of thumb", set).placed("tips").cursor_pointer().reach().child(count(v.of.tips.len()))
+        let head = group_fold("Rules of thumb", set, open).pr(px(18.)).placed("tips").cursor_pointer().reach().child(count(v.of.tips.len()))
             // To go when WOKEPOET-156 rewrites the guide for 3.30.
             .when(!self.now.poe2, |d| d.child(chip(false).id("guide-version").relative().text_color(WARN).border_color(WARN.alpha(0.45)).child("3.29").tooltip(tip("Written for 3.29: many mechanics change in 3.30, and this guide is being updated."))))
-            .child(div().relative().flex_1()).child(icon(if open { '\u{f107}' } else { '\u{f105}' }, SM).relative().flex_none())
             .on_click(cx.listener(move |this, _, _, _| this.edit(Edit::Tips(!open))));
         out.push(head.into_any_element());
         if open {
@@ -196,8 +196,9 @@ impl Render for MechanicsWindow {
             .child(div().placed(id).flex().flex_col().flex_1().min_h_0().pb(px(8.)).overflow_y_scroll().track_scroll(&self.scroll[i]).children(rows));
         let (drops, help) = (self.drops(&v, w, cx), self.help(&v, cx));
         let (drops, help) = (col("drops", 1, drops), col("help", 2, help));
-        root.child(div().flex().flex_1().min_h_0().child(self.rail(v.of, cx))
-            .child(drops.flex_basis(px(0.)).flex_grow(1.3).border_r_1().border_color(LINE)).child(help.flex_basis(px(0.)).flex_grow(1.)))
+        let set = art(s.poe2);
+        root.child(div().flex().flex_1().min_h_0().child(self.rail(v.of, cx)).child(rule_down(set))
+            .child(drops.flex_basis(px(0.)).flex_grow(1.3)).child(rule_down(set)).child(help.flex_basis(px(0.)).flex_grow(1.)))
     }
 }
 #[cfg(test)]

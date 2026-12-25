@@ -839,7 +839,8 @@ fn items_late(t: &mut Try, other: HWND, files: &[std::path::PathBuf]) {
         let told: Vec<&String> = s.iter().filter(|l| l.contains("item key ")).collect();
         let end = told.len() == 1 && (ends.is_empty() || ends.iter().any(|e| told[0].contains(e)));
         let failed = s.iter().any(|l| l.starts_with("no item text for "));
-        // What the item opened.
+        // What the item opened, once it's there: Escape before that is the game's.
+        if with_item && ends == ["it opens the overlay"] { let from = Instant::now(); while t.playing() && from.elapsed() < Duration::from_millis(2500) { wait(10) } wait(150); }
         for _ in 0..3 { if t.playing() { break } combo(&[VK_ESCAPE]); back_in(t, 800); wait(150); }
         let (free, clip, g2) = (t.free(&BTreeSet::from([VK_CONTROL.0, VK_MENU.0, VK_SHIFT.0, VK_ESCAPE.0, main.0])), text(t.game), got());
         let right = played.is_ok() && copies == 1 && looked.iter().all(|l| *l == "looked: Ctrl down, Alt up") && looked.len() == 1 && plain == 0 && end && (failed != with_item || ends == [AWAY]) && free.is_ok() && clip == "MINE";
@@ -849,6 +850,8 @@ fn items_late(t: &mut Try, other: HWND, files: &[std::path::PathBuf]) {
     const AGAIN: &str = "let go and pressed again";
     const GO: &[&str] = &["left Alt wasn't let go", "the player let go too", "pressed again:", "it opens the overlay", AGAIN];
     for late in [0i64, 16, 50, 120] {
+        // Windows may tell of a hotkey's press as the hotkey only, where Wine tells of the key too.
+        t.tell(if late == 16 { "hotkeys-only off" } else { "hotkeys-only on" });
         round(t, late, "Alt held and F, with an item", f, true, &["it opens the overlay"], &|_| { keys(&[(VK_MENU, true)]); wait(60); tap(f); wait(500); Ok(()) });
         round(t, late, "Alt held and F, with no item", f, false, &[AGAIN], &|_| {
             keys(&[(VK_MENU, true)]);
@@ -871,17 +874,27 @@ fn items_late(t: &mut Try, other: HWND, files: &[std::path::PathBuf]) {
         });
         round(t, late, "Alt held and F twice, 100 ms apart", f, false, &[AGAIN], &|_| { keys(&[(VK_MENU, true)]); wait(60); tap(f); wait(85); tap(f); wait(700); Ok(()) });
         round(t, late, "Alt held, F, and Q 100 ms later", q, false, &["Alt + F, Alt + Q"], &|_| { keys(&[(VK_MENU, true)]); wait(60); tap(f); wait(85); tap(q); wait(700); Ok(()) });
-        round(t, late, "Alt held and Q, whose check leaves the game the keyboard", q, true, &[AGAIN], &|t| {
-            keys(&[(VK_MENU, true)]);
-            wait(60);
-            tap(q);
-            wait(500);
-            if !t.playing() { return Err("the game lost the keyboard".into()) }
-            if up(VK_MENU) && !held_by_game(VK_MENU) { return Err("Alt isn't down again".into()) }
-            if !overlay_shows(t.pid) { return Err("the check doesn't show".into()) }
-            keys(&[(VK_MENU, false)]);
-            Ok(())
-        });
+        for hold in [100u64, 400, 1000] {
+            // On screen soon after the item came, and from then on for as long as Alt is held.
+            round(t, late, &format!("Alt held and Q, whose check leaves the game the keyboard, Alt for {hold} ms after it"), q, true, &[AGAIN], &|t| {
+                keys(&[(VK_MENU, true)]);
+                wait(60);
+                tap(q);
+                let (from, mut away, mut looks) = (Instant::now(), vec![], 0);
+                let first = late as u64 + 80;
+                while from.elapsed() < Duration::from_millis(hold.max(first + 60)) {
+                    let at = from.elapsed().as_millis();
+                    if at >= first as u128 { looks += 1; if !overlay_shows(t.pid) { away.push(at) } }
+                    wait(20);
+                }
+                let (playing, down) = (t.playing(), !up(VK_MENU) || held_by_game(VK_MENU));
+                keys(&[(VK_MENU, false)]);
+                if !playing { return Err("the game lost the keyboard".into()) }
+                if !down { return Err("Alt isn't down again".into()) }
+                if !away.is_empty() { return Err(format!("the check doesn't show in {} of {looks} looks, first after {} ms, last after {}", away.len(), away[0], away[away.len() - 1])) }
+                Ok(())
+            });
+        }
         for (what, held) in [("Ctrl and Alt held and W", [VK_CONTROL, VK_MENU]), ("Alt and Shift held and J", [VK_SHIFT, VK_MENU])] {
             let k = letter(if held[0] == VK_CONTROL { 'W' } else { 'J' });
             round(t, late, what, k, false, &[AGAIN], &|_| { keys(&[(held[0], true), (held[1], true)]); wait(60); tap(k); wait(700); Ok(()) });
@@ -977,7 +990,29 @@ fn items_late(t: &mut Try, other: HWND, files: &[std::path::PathBuf]) {
     keys(&[(VK_MENU, false)]);
     wait(300);
     t.say("the overlay stays on screen all through Alt + F", away == 0 && overlay_shows(t.pid), format!("away {away} times"));
+    // Held alone it looks at the game, and the F brings the overlay back at once.
+    t.fresh();
+    wait(300);
+    keys(&[(VK_MENU, true)]);
+    wait(500);
+    let through = !overlay_shows(t.pid);
+    tap(f);
+    wait(150);
+    let (from, mut away) = (Instant::now(), 0);
+    while from.elapsed() < Duration::from_millis(900) { away += !overlay_shows(t.pid) as usize; wait(10) }
+    keys(&[(VK_MENU, false)]);
+    wait(300);
+    t.say("Alt held alone looks at the game, and Alt + F brings the overlay back for good", through && away == 0 && overlay_shows(t.pid), format!("looked at the game: {through}, away {away} times after the F"));
+    tap(letter('G'));
+    wait(300);
+    keys(&[(VK_MENU, true)]);
+    wait(500);
+    let through = !overlay_shows(t.pid);
+    keys(&[(VK_MENU, false)]);
+    wait(200);
+    t.say("and Alt held alone after a plain key looks at the game once more", through && overlay_shows(t.pid), format!("looked at the game: {through}"));
     t.tell("areas off");
+    t.tell("hotkeys-only off");
     t.stuck("Alt + F with the dock's places on");
     LOOKS.store(-1, Ordering::Relaxed);
 }
@@ -1473,7 +1508,9 @@ fn usable(t: &mut Try, other: HWND, what: &str, opens: impl Fn(&mut Try)) -> (us
             "a click on it" => {
                 go(at.unwrap());
                 click();
-                wait(400);
+                let from = Instant::now();
+                while !(t.ours() && is_open(t)) && from.elapsed() < Duration::from_millis(2500) { wait(50) }
+                wait(200);
                 let (g, open) = (got(), is_open(t));
                 t.say(&format!("{what}, it has no keyboard: a click on it gives it the keyboard"), t.ours() && open && !has(&g, "press"), format!("in front {}, open: {open}, game {g:?}", who()));
                 combo(&[VK_ESCAPE]);

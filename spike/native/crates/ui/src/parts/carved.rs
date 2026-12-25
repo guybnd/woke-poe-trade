@@ -9,9 +9,15 @@ pub fn bar(set: Set, end: f32) -> impl IntoElement {
     canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("category") { art::plate(w, &img, b, 24., end) }).absolute().inset_0()
 }
 /// The bar over a group of rows, with its words. What follows them is a child of it: a count, a fold arrow, a chip.
-pub fn group(words: impl Into<SharedString>, set: Set) -> Div {
+pub fn group(words: impl Into<SharedString>, set: Set) -> Div { plate(set).child(said(words)) }
+/// The same over what folds: the arrow before its words points right when it's folded, down when it's open.
+pub fn group_fold(words: impl Into<SharedString>, set: Set, open: bool) -> Div {
+    plate(set).gap(px(6.)).child(div().relative().flex_none().text_color(DIM).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, MD * 0.7))).child(said(words))
+}
+fn said(words: impl Into<SharedString>) -> Div { div().relative().min_w_0().truncate().child(words.into()) }
+fn plate(set: Set) -> Div {
     div().relative().flex_none().flex().items_center().gap(px(8.)).min_h(tall(26.)).mt(px(6.)).mb(px(4.)).px(px(32.)).label(MD).spaced(0.04).text_color(c(0xe3c48d))
-        .child(bar(set, 20.)).child(div().relative().min_w_0().truncate().child(words.into()))
+        .child(bar(set, 20.))
 }
 /// The same for a head within a part of a window: as wide as its place, words close to its ends. Let it `flex_shrink` where its words can be long.
 pub fn head(words: impl Into<SharedString>) -> Div { group(words, crate::look::worn()).px(px(20.)) }

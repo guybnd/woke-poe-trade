@@ -31,7 +31,7 @@ impl Panel {
                 Side::Uses(n) => d.child(div().flex_none().text_size(XS).text_color(DIM).child(format!("{} {} left", num(*n), if *n == 1. { "use" } else { "uses" }))),
                 Side::None => d,
             });
-        Some(div().flex().flex_col().gap(px(2.)).px(px(6.)).py(px(4.)).border_1().border_color(LINE).rounded(px(4.)).bg(RAISED).body(MD).text_color(FG)
+        Some(div().flex().flex_col().gap(px(2.)).px(px(6.)).py(px(4.)).border_1().border_color(LINE).rounded(px(4.)).bg(RAISED).label(MD).text_color(FG)
             .child(head).children(f.note.map(note))
             .children(f.rows.iter().enumerate().map(|(i, r)| div().flex().items_center().gap(px(8.)).text_size(SM)
                 .child(self.rate_chip_for(("rate", i), Rated::Poe2(f.tab, r.key.clone()), r.rating, None, cx))

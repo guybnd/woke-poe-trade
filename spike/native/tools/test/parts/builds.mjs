@@ -53,7 +53,8 @@ async function press (p, name, kind = 'areas', box = () => win(p)) {
 /** The window, opened as a player does. */
 export async function open (p) {
   await p.overlay(true)
-  if (!win(p)) {
+  // One that was left open comes a moment after the overlay.
+  if (!await p.wait(() => win(p), 700)) {
     await p.allTools()
     await p.act('type pob builds')
     await sleep(350)

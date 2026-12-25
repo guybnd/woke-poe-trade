@@ -19,7 +19,7 @@ use woke_ui::parts::On;
 use woke_ui::parts::popup::{Did, Popups};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::look::tall;
-use woke_ui::places::{Placed as _, word};
+use woke_ui::places::Placed as _;
 use woke_ui::theme::*;
 use woke_ui::widgets::{Act, tip, tip_acts, whole};
 use keys::GripMenu;
@@ -868,21 +868,27 @@ impl Play {
             // At the foot of the screen it stands clear of a row that is there.
             let foot = || row.filter(|r| r.bottom() > screen.height - far(140.)).map(|r| Bounds::new(point(screen.width / 2., r.top()), size(px(0.), r.size.height)));
             let beside = icon.or_else(|| if matches!(n.place, Place::At(..)) { None } else { foot() });
+            // About as high as it will be: lines of 38 letters beside an Undo, else 57.
+            let tall = px(24. + 20. * gpui::text_scale() * n.text.chars().count().div_ceil(if n.back.is_some() { 38 } else { 57 }) as f32);
             // Above what it is about if there's room, else below.
             let (x, y, up) = match (beside, n.place) {
-                (Some(b), _) if b.top() > far(60.) => (b.center().x, b.top() - far(6.), true),
+                (Some(b), _) if b.top() > far(10.) + tall => (b.center().x, b.top() - far(6.), true),
                 (Some(b), _) => (b.center().x, b.bottom() + far(6.), false),
-                (None, Place::At(x, y)) => (screen.width * x as f32, (screen.height * y as f32).min(screen.height - far(44.)), false),
+                (None, Place::At(x, y)) => (screen.width * x as f32, screen.height * y as f32, false),
                 (None, _) => (screen.width / 2., screen.height - far(40.), true),
             };
             let line = self.note_line(n, cx);
-            match spots.iter_mut().find(|s| s.2 == up && (s.0 - x).abs() < px(364.) && (s.1 - y).abs() < px(32.)) { Some(s) => s.3.push(line), None => spots.push((x, y, up, vec![line])) }
+            match spots.iter_mut().find(|s| s.2 == up && (s.0 - x).abs() < px(376.) && (s.1 - y).abs() < px(46.)) { Some(s) => s.3.push(line), None => spots.push((x, y, up, vec![line])) }
         }
         spots.into_iter().map(|(x, y, up, mut lines)| {
             if !up { lines.reverse() }
             // The whole of it stays on screen beside an icon near the edge.
-            let left = (x - px(180.)).min(screen.width - px(364.)).max(px(4.));
-            deferred(div().absolute().left(left).w(px(360.)).flex().flex_col().items_center().gap(px(4.)).map(|d| if up { d.bottom(screen.height - y) } else { d.top(y) }).children(lines)).with_priority(3).into_any_element()
+            let left = (x - px(186.)).min(screen.width - px(376.)).max(px(4.));
+            // They push the room between them and the screen's edge together before they leave the screen.
+            let room = |high: Pixels| div().h(high.max(px(0.))).flex_shrink(1.).min_h_0();
+            let lines = lines.into_iter().map(|l| div().flex_none().max_w_full().child(l));
+            deferred(div().absolute().left(left).w(px(372.)).top(px(4.)).bottom(px(4.)).flex().flex_col().items_center().map(|d| if up { d.justify_end() } else { d.child(room(y - px(4.))) })
+                .child(div().flex_none().w_full().flex().flex_col().items_center().gap(px(4.)).children(lines)).when(up, |d| d.child(room(screen.height - y - px(4.))))).with_priority(3).into_any_element()
         }).collect()
     }
     fn note_line(&self, n: &Note, cx: &mut Context<Self>) -> AnyElement {
@@ -890,16 +896,11 @@ impl Play {
         let spot = Spot::Button(90 + (id % 10) as u32);
         // Without an Undo to click it takes no clicks meant for the game.
         let takes = n.back.is_some() && (n.clicks || self.core.active);
-        div().relative().flex().items_center().gap(px(8.)).max_w(px(360.)).pl(px(10.)).pr(px(6.)).py(px(5.)).bg(c(0x29241d)).border_1().border_color(LINE_STRONG).rounded(px(4.))
-            .shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.5), false)]).body(SM).text_color(FG).child(div().min_w_0().child(n.text.clone()).children(word(|| n.text.clone())))
-            .child(self.lifts(0.))
-            .when(takes, |d| d.occlude().child(self.area(spot, true, |_| ())))
-            .when(n.back.is_some(), |d| d
-                .child(div().id(("note-undo", id)).relative().flex_none().px(px(4.)).text_color(ACCENT).font_weight(FontWeight::SEMIBOLD).cursor_pointer().hover(|s| s.underline()).child("Undo").children(woke_ui::places::spot(|| "button undo"))
-                    // Of a note over the game that isn't the icons' own, only the word itself takes a click.
-                    .when(!takes, |d| d.occlude().child(self.area(spot, true, |_| ())))
-                    .on_click(cx.listener(move |this, _, _, cx| { this.with(cx, |c| c.undo(Some(id))); })))
-                .child(caps("Ctrl + Z", 1.).flex_none()))
+        let undo = n.back.is_some().then(|| woke_ui::widgets::undo_word(("note-undo", id)).children(woke_ui::places::spot(|| "button undo"))
+            // Of a note over the game that isn't the icons' own, only the word itself takes a click.
+            .when(!takes, |d| d.occlude().child(self.area(spot, true, |_| ())))
+            .on_click(cx.listener(move |this, _, _, cx| { this.with(cx, |c| c.undo(Some(id))); })));
+        woke_ui::widgets::note(n.text.clone(), undo).child(self.lifts(0.)).when(takes, |d| d.occlude().child(self.area(spot, true, |_| ())))
             .into_any_element()
     }
 }
